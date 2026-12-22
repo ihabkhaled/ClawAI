@@ -529,6 +529,29 @@ const ALLOW_LIST = new Map([
 // every other entry, but they are not part of the discovery (so they are never "stale" for want of a hit).
 const UNDISCOVERED = new Map([
   [
+    'apps/claw-file-service/src/common/utilities/link-download.utility.ts',
+    {
+      scans: [
+        {
+          // The scan comes before anything parses, converts or stores the fetched bytes.
+          scanSite: `${FILES}/services/link-file.service.ts`,
+          anchor: 'async deliver(',
+          window: 900,
+          needle: 'this.files.scanBeforeUse(',
+          before: 'this.produce(',
+        },
+        {
+          scanSite: FILES_SERVICE,
+          anchor: 'async scanBeforeUse(',
+          window: 400,
+          needle: 'this.runSecurityChecks(',
+        },
+      ],
+      reason:
+        'a link a user wrote in chat (ADR-315): fetched through the pinned egress with a size cap, then the whole pipeline runs before the bytes are parsed, converted or stored; upload-internal scans the stored output again',
+    },
+  ],
+  [
     'apps/claw-live-service/src/modules/highlights/media/services/highlight-acquire-stage.service.ts',
     {
       scanSite:

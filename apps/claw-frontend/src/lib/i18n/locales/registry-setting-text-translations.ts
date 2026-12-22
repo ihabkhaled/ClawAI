@@ -2,8 +2,10 @@ import { AUTH_ABUSE_ACCOUNTS_SETTING_TEXT } from '@/lib/i18n/locales/registry-se
 import { AUTH_SESSIONS_CREDIT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-sessions-credit';
 import { CHAT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat';
 import { CHAT_DEEP_RESEARCH_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat-deep-research';
+import { CHAT_LINK_FILES_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat-link-files';
 import { DEEP_RESEARCH_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/deep-research';
 import { FILE_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/file';
+import { FILE_LINKS_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/file-links';
 import { PAYMENT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/payment';
 import { RESEARCH_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research';
 import { RESEARCH_ADMISSION_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-admission';
@@ -34,9 +36,11 @@ export const REGISTRY_SETTING_TEXT: RegistrySettingTextDictionary = {
   ...ROUTING_SETTING_TEXT,
   ...CHAT_SETTING_TEXT,
   ...CHAT_DEEP_RESEARCH_SETTING_TEXT,
+  ...CHAT_LINK_FILES_SETTING_TEXT,
   ...THREADS_SETTING_TEXT,
   ...THREAD_GENERATION_SETTING_TEXT,
   ...FILE_SETTING_TEXT,
+  ...FILE_LINKS_SETTING_TEXT,
   ...RESEARCH_SETTING_TEXT,
   ...RESEARCH_WORKER_SETTING_TEXT,
   ...RESEARCH_DEEP_SETTING_TEXT,

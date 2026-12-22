@@ -24,6 +24,7 @@ export {
   ArchiveResultCode,
 } from './archive-operation.enum';
 export * from './archive-operation.constants';
+export { LinkFileFormat, LinkFileResultCode } from './link-file.enum';
 export { AuditSeverity } from './audit-severity.enum';
 export { HealthCheckStatus, ServiceStatus } from './health-status.enum';
 export { LocalModelRole } from './local-model-role.enum';

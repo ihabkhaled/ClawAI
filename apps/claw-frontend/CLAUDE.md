@@ -2278,3 +2278,10 @@ The Try panel shows a failed try's fixed sentence from the server's `reason` fie
 A reply with `metadata.archiveResult` is rendered by `ArchiveResultNotice` from translated codes (`archive.*` in
 `archive-translations.ts`, 13 locales), not from the stored text. A failed file generation shows
 `fileFailureText(errorCode)` before the server message.
+
+## A file answer is an ordinary reply with real files (ADR-315, 2026-12-22)
+
+chat-service can answer a send with a finished file instead of a model run. The files are in `metadata.deliveredFileIds`,
+read only through `readDeliveredFileIds` and shown by the normal attachment list; an archive reply keeps its own notice.
+A Compare, Consensus, Escalation or Deep research send may return `fileAnswer: true`: the reply is already in the thread,
+so refresh it and never show a "models are processing" toast or wait for a run.

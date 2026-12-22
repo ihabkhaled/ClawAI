@@ -119,7 +119,7 @@ describe('FileTunableSettingsModule (a real Nest app over an in-memory Prisma)',
     expect(status).toBe(200);
     expect(body['scope']).toBe('file');
     const items = body['items'] as Array<Record<string, unknown>>;
-    expect(items).toHaveLength(25);
+    expect(items).toHaveLength(36);
     expect(items.find((item) => item['key'] === KEY)).toMatchObject({
       key: KEY,
       min: 2,

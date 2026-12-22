@@ -75,15 +75,18 @@ export function useInThreadCompare({
     onSuccess: async (answer) => {
       // A Deep research start: the job, the user message and its card are in this thread already, and the
       // lanes answer when the sources are ready. The composer empties only now, so a refusal kept the draft.
-      if (answer.deepResearch === true) {
+      if (answer.deepResearch === true || answer.fileAnswer === true) {
         setPrompt('');
         pluginMentions.clear();
         setResearch(DEFAULT_RESEARCH_OPTIONS);
       }
-      showToast.success({
-        title: t('compare.title'),
-        description: t('compare.modelsProcessing'),
-      });
+      // A file answer is already in the thread: nothing is being processed.
+      if (answer.fileAnswer !== true) {
+        showToast.success({
+          title: t('compare.title'),
+          description: t('compare.modelsProcessing'),
+        });
+      }
       setSelectedFileIds([]);
       await queryClient.invalidateQueries({ queryKey: queryKeys.threads.all });
       await queryClient.invalidateQueries({

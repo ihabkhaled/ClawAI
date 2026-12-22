@@ -120,6 +120,7 @@ import {
   pipelineLabTargets,
   selectedLabTargets,
 } from '../utilities/lab-model-target.utility';
+import { compareReviewConfigs } from '../utilities/compare-judge.utility';
 import { runAsLabRun, runAsLabRunKeepingStandInPrices } from '../utilities/lab-run.utility';
 import type { LabModelTarget } from '../types/lab-run.types';
 import { ChatMessagesRepository } from '../repositories/chat-messages.repository';
@@ -254,6 +255,9 @@ import {
   type MessageRoutedData,
   type ThreadSettings,
 } from '../types/execution.types';
+import { SurfaceFileTurnManager } from '../managers/surface-file-turn.manager';
+import type { SurfaceFileSend, SurfaceFileTurnAnswer } from '../types/surface-file-turn.types';
+import { fileSendCompareResponse } from '../utilities/surface-file-turn.utility';
 import { type ConsensusResponse } from '../types/consensus.types';
 import { type EscalationChainResponse } from '../types/escalation-chain.types';
 import { type AnswerRepairResponse } from '../types/answer-repair.types';
@@ -261,11 +265,7 @@ import { type TaskDecompositionResponse } from '../types/task-decomposition.type
 import { type BestOfNResponse } from '../types/best-of-n.types';
 import { type CostEnsembleResponse } from '../types/cost-ensemble.types';
 import { type VerifyResponse } from '../types/verifier.types';
-import {
-  type ParallelCriticConfig,
-  type ParallelJudgeConfig,
-  type ParallelResponse,
-} from '../types/parallel.types';
+import { type ParallelResponse } from '../types/parallel.types';
 import { type PipelineResponse } from '../types/pipeline.types';
 import { type RolePackResponse } from '../types/role-pack.types';
 import { type ParallelMessageDto } from '../dto/parallel-message.dto';
@@ -375,6 +375,10 @@ import {
 } from '../utilities/research-record.utility';
 import { NO_ARCHIVE_TURN } from '../constants/archive-turn.constants';
 import { ArchiveTurnManager } from '../managers/archive-turn.manager';
+import { LinkFileTurnManager } from '../managers/link-file-turn.manager';
+import { isGenerationProvider, isMediaProvider } from '../utilities/generation-provider.utility';
+import { bringsItsOwnSource } from '../utilities/link-file-source.utility';
+import type { LinkFileReply } from '../types/link-file-turn.types';
 import { readPasswords, redactArchivePasswords } from '../utilities/archive-password.utility';
 import { askedForAPassword, lastArchiveResult } from '../utilities/archive-turn.utility';
 import type { SentMessageDto } from '../types/sent-message.types';
@@ -394,6 +398,15 @@ export class ChatMessagesService implements OnModuleInit {
   @Optional()
   @Inject(ArchiveTurnManager)
   private readonly archiveTurn?: ArchiveTurnManager;
+
+  // ADR-315: the file behind a link or an attachment, handed back before any model writes one.
+  @Inject(LinkFileTurnManager)
+  private readonly linkFileTurn?: LinkFileTurnManager;
+
+  // Absent -> a surface send that asks for a file runs its models.
+  @Optional()
+  @Inject(SurfaceFileTurnManager)
+  private readonly surfaceFileTurn?: SurfaceFileTurnManager;
 
   constructor(
     private readonly chatMessagesRepository: ChatMessagesRepository,
@@ -1548,14 +1561,11 @@ export class ChatMessagesService implements OnModuleInit {
       return this.compareDeepResponse(dto, deep);
     }
     const thread = await this.resolveCompareThread(userId, dto);
-    const judgeConfig: ParallelJudgeConfig = {
-      enabled: dto.judgeEnabled === true,
-      model: dto.judgeModel ?? null,
-    };
-    const criticConfig: ParallelCriticConfig = {
-      enabled: dto.criticEnabled === true,
-      model: dto.criticModel ?? null,
-    };
+    const file = await this.answerFileSend(userId, thread.id, localOnly, dto);
+    if (file !== null) {
+      return fileSendCompareResponse(file);
+    }
+    const { judgeConfig, criticConfig } = compareReviewConfigs(dto);
     return runAsLabRunKeepingStandInPrices(() =>
       runInLocalOnlyScope(localOnly, () =>
         this.parallelExecutionManager.executeParallel(
@@ -1758,6 +1768,25 @@ export class ChatMessagesService implements OnModuleInit {
     }
   }
 
+  // ADR-315: a send that asks for the file itself is answered once by the platform; no model runs.
+  private async answerFileSend(
+    userId: string,
+    threadId: string,
+    localOnly: LocalOnlyTurn | undefined,
+    send: SurfaceFileSend,
+  ): Promise<SurfaceFileTurnAnswer | null> {
+    const answered = await runInLocalOnlyScope(localOnly, async () =>
+      this.surfaceFileTurn?.answer({
+        userId,
+        threadId,
+        content: send.content,
+        fileIds: send.fileIds,
+        pluginRefs: send.pluginRefs,
+      }),
+    );
+    return answered ?? null;
+  }
+
   private async resolveCompareThread(userId: string, dto: ParallelMessageDto): Promise<ChatThread> {
     return resolveOrchestrationThread(this.chatThreadsRepository, userId, {
       threadId: dto.threadId,
@@ -1795,20 +1824,23 @@ export class ChatMessagesService implements OnModuleInit {
       contextPackIds: dto.contextPackIds,
     });
 
-    return runAsLabRunKeepingStandInPrices(() =>
-      runInLocalOnlyScope(localOnly, () =>
-        this.consensusExecutionManager.executeConsensus(
-          userId,
-          thread.id,
-          dto.content,
-          dto.models,
-          dto.fileIds,
-          researchMode,
-          dto.researchProviderId,
-          userToken,
-          dto.pluginRefs,
+    return (
+      (await this.answerFileSend(userId, thread.id, localOnly, dto)) ??
+      runAsLabRunKeepingStandInPrices(() =>
+        runInLocalOnlyScope(localOnly, () =>
+          this.consensusExecutionManager.executeConsensus(
+            userId,
+            thread.id,
+            dto.content,
+            dto.models,
+            dto.fileIds,
+            researchMode,
+            dto.researchProviderId,
+            userToken,
+            dto.pluginRefs,
+          ),
         ),
-      ),
+      )
     );
   }
 
@@ -1823,14 +1855,13 @@ export class ChatMessagesService implements OnModuleInit {
     const researchStep = dto.chain.find(
       (step) => step.researchMode !== undefined && step.researchMode !== ResearchMode.NONE,
     );
-    const chainResearchMode = researchStep?.researchMode;
     const entitlements = await this.accessControlService.assertCanSendMessage(userId, {
       requirePermission: Permission.ESCALATION_CHAIN_USE,
       requireFeature: 'allowEscalationChain',
     });
-    const researchMode = await this.gateOrchestrationResearch(userId, chainResearchMode);
+    const researchMode = await this.gateOrchestrationResearch(userId, researchStep?.researchMode);
     const localOnly = await this.checkLabPicks(userId, dto.threadId, listedChoices(dto.chain));
-    const typed = { ...dto, researchMode: chainResearchMode };
+    const typed = { ...dto, researchMode: researchStep?.researchMode };
     await this.assertLabEntry(userId, entitlements, typed, listedLabTargets(dto.chain), false);
     const deep = await this.startDeepSurface(
       DeepResearchSurfaceKind.ESCALATION,
@@ -1848,20 +1879,23 @@ export class ChatMessagesService implements OnModuleInit {
       contextPackIds: dto.contextPackIds,
     });
 
-    return runAsLabRunKeepingStandInPrices(() =>
-      runInLocalOnlyScope(localOnly, () =>
-        this.escalationChainManager.executeEscalationChain(
-          userId,
-          thread.id,
-          dto.content,
-          dto.chain,
-          dto.fileIds,
-          researchMode,
-          userToken,
-          researchStep?.researchProviderId,
-          dto.pluginRefs,
+    return (
+      (await this.answerFileSend(userId, thread.id, localOnly, dto)) ??
+      runAsLabRunKeepingStandInPrices(() =>
+        runInLocalOnlyScope(localOnly, () =>
+          this.escalationChainManager.executeEscalationChain(
+            userId,
+            thread.id,
+            dto.content,
+            dto.chain,
+            dto.fileIds,
+            researchMode,
+            userToken,
+            researchStep?.researchProviderId,
+            dto.pluginRefs,
+          ),
         ),
-      ),
+      )
     );
   }
 
@@ -2709,7 +2743,8 @@ export class ChatMessagesService implements OnModuleInit {
   }
 
   /** The reply file-service's result wrote: stored and ended like any answer, with no model and no tokens. */
-  private async completeArchiveTurn(
+  /** A reply the platform wrote itself from another service's result: no model, no tokens. */
+  private async completeFixedReply(
     payload: MessageRoutedData,
     reply: NonNullable<ArchiveTurnOutcome['reply']>,
     thread: ChatThread,
@@ -2781,6 +2816,29 @@ export class ChatMessagesService implements OnModuleInit {
   }
 
   /**
+   * A link or file asked for by this turn (ADR-315). Files the archive step read for the model are
+   * its turn, unless the message brings a link or file of its own.
+   */
+  private async askedFile(
+    payload: MessageRoutedData,
+    thread: ChatThread,
+    messages: ChatMessage[],
+    archiveFileCount: number,
+  ): Promise<LinkFileReply | null> {
+    if (archiveFileCount > 0 && !bringsItsOwnSource(messages)) {
+      return null;
+    }
+    const reply = await this.linkFileTurn?.handle({
+      userId: thread.userId,
+      threadId: payload.threadId,
+      messages,
+      isGenerationTurn: isGenerationProvider(payload.selectedProvider),
+      isMediaTurn: isMediaProvider(payload.selectedProvider),
+    });
+    return reply ?? null;
+  }
+
+  /**
    * What happens to a turn before any answering model: a confirmed "save this" (ADR-134) or a
    * request about an uploaded archive (ADR-312) is answered here. Otherwise the window and the
    * files the model reads, with archive passwords taken out of the words.
@@ -2804,14 +2862,19 @@ export class ChatMessagesService implements OnModuleInit {
       await this.completeSaveTurn(payload, contextSave.outcome, thread, readable, startedAt);
       return { answered: true };
     }
-    const archive =
-      (await this.archiveTurn?.handle({
-        userId: thread.userId,
-        threadId: payload.threadId,
-        messages: routedMessages,
-      })) ?? NO_ARCHIVE_TURN;
+    const archived = await this.archiveTurn?.handle({
+      userId: thread.userId,
+      threadId: payload.threadId,
+      messages: routedMessages,
+    });
+    const archive = archived ?? NO_ARCHIVE_TURN;
     if (archive.reply !== null) {
-      await this.completeArchiveTurn(payload, archive.reply, thread);
+      await this.completeFixedReply(payload, archive.reply, thread);
+      return { answered: true };
+    }
+    const linked = await this.askedFile(payload, thread, routedMessages, archive.fileIds.length);
+    if (linked) {
+      await this.completeFixedReply(payload, linked, thread);
       return { answered: true };
     }
     return {

@@ -904,3 +904,26 @@ shared `@claw/shared-settings-nest` package: `modules/tunable-settings/` owns th
   columns have no foreign key, and `AccountPurgeManager` nulls them first when an admin account is erased (`anonymiseSettingsActor`).
 - **Metrics**: `claw_file_settings_*` joins `GET /api/v1/metrics` through `FileMediaMetricsService.registerSection` (scrape job
   `claw-file-media`). Never put a setting value in a label or log.
+
+## Delivering a linked or owned file (ADR-315, 2026-12-22)
+
+`POST internal/files/deliver` (`FilesLinkInternalController`, `ServiceTokenGuard`) answers a `LinkFileResultCode`.
+`LinkFileService` loads the link (`downloadLink`, pinned egress) or the user's own file, takes the type from the bytes,
+calls `FilesService.scanBeforeUse`, and only then keeps, converts, extracts or zips. Never parse before the scan.
+`RENDER_NEEDED` hands text to chat for file-generation-service. Limits: `file.link.maxDownloadMb`,
+`file.link.downloadTimeoutMs`, `file.link.smallerScalePercent` (`resize`, images only), and for every converted
+picture `file.link.maxImageSidePx`, `file.link.maxImageMegapixels`, `file.link.imageTimeoutSeconds`.
+
+- `FILES_USE` is checked first, as for an upload. Audio, video and archives handed back are stored unprocessed
+  (`createInternalFile(body, { handBack: true })`): processing would charge transcription credit.
+- **Never parse an untrusted web page on the event loop**: `readablePage` runs in a worker under
+  `file.link.pageReadTimeoutMs`.
+- The renderer reads `render.markdown` as Markdown: build it with `link-markdown.utility.ts` (tables, hard breaks,
+  escapes), never pass raw text.
+
+- **Bound what you build while building it** (`bounded-rows.utility.ts`, `*ToBoundedMarkdown`, `eachElement`):
+  never pad to a source's own column or row count, and check passed-through Markdown with `fitsTableLimits`.
+- `pageReadSlots` refuses after its wait; the other budgets start anyway. A slot is freed only after the worker is gone.
+
+**Never log a file name or a storage path** (the path ends in the name): a delivered link is named after its URL, which
+can be a secret share token. Log the file id, type and size. `files.service-no-filename-logs.spec.ts` checks this.

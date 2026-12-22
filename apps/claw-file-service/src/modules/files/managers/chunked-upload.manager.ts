@@ -203,9 +203,7 @@ export class ChunkedUploadManager {
       createdAt: new Date().toISOString(),
     };
     this.writeManifest(manifest);
-    this.logger.log(
-      `init: opened upload session ${uploadId} for "${args.filename}" (${String(args.totalChunks)} chunks)`,
-    );
+    this.logger.log(`init: opened upload session ${uploadId} (${String(args.totalChunks)} chunks)`);
     return { uploadId, totalChunks: manifest.totalChunks, receivedChunks: [], complete: false };
   }
 

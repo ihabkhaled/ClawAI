@@ -27,6 +27,7 @@ import {
   deleteFile,
   openStoredFile,
   readFile,
+  readStoredFile,
   saveFile,
   sendStoredFile,
   writeStoredFile,
@@ -124,6 +125,8 @@ import {
 } from '../types/owner-file-view.types';
 import { toChunkPreview } from '../utilities/chunk-preview.utility';
 import { toOwnerFileView } from '../utilities/owner-file-view.utility';
+import { LINK_STORED_ONLY_TEXT } from '../constants/link-file.constants';
+import { isStoredOnlyOnHandBack } from '../utilities/link-file.utility';
 
 @Injectable()
 export class FilesService {
@@ -149,14 +152,17 @@ export class FilesService {
    * claw-workspace-service for Gmail attachments. Runs the full
    * FileSecurityManager pipeline (ClamAV + magic byte + extension blocklist).
    */
-  async createInternalFile(body: CreateInternalFileBody): Promise<FileRow> {
+  async createInternalFile(
+    body: CreateInternalFileBody,
+    options: { handBack?: boolean } = {},
+  ): Promise<FileRow> {
     this.logger.log(
-      `createInternalFile: ingest "${body.filename}" mimeType=${body.mimeType} sourceObjectId=${body.sourceWorkspaceObjectId ?? 'none'}`,
+      `createInternalFile: ingest mimeType=${body.mimeType} sourceObjectId=${body.sourceWorkspaceObjectId ?? 'none'}`,
     );
     this.validateMimeType(body.mimeType);
     const buffer = Buffer.from(body.contentBase64, 'base64');
     this.validateFileSize(buffer.length);
-    return this.withinMemoryBudget(body.filename, buffer.length, async () => {
+    return this.withinMemoryBudget('internal ingest', buffer.length, async () => {
       const declaredMimeType = await resolveUploadMimeType(body.mimeType, buffer);
       await this.runSecurityChecks(body.filename, declaredMimeType, buffer);
       // HEIC / AVIF / TIFF / BMP are stored as the JPEG every model can read.
@@ -178,8 +184,21 @@ export class FilesService {
         retentionExpiresAt: this.computeRetentionExpiry(),
       });
       this.publishUploadCompleted(file);
-      this.startExtraction(file);
+      await this.readUnlessHandedBack(file, options.handBack === true);
       return file;
+    });
+  }
+
+  /** A file handed back to its asker is kept, not read, when reading it could cost credit (ADR-315). */
+  private async readUnlessHandedBack(file: FileRow, handBack: boolean): Promise<void> {
+    if (!handBack || !isStoredOnlyOnHandBack(file.mimeType)) {
+      this.startExtraction(file);
+      return;
+    }
+    await this.filesRepository.saveExtractionResult(file.id, {
+      extractedText: LINK_STORED_ONLY_TEXT,
+      extractionError: null,
+      status: FileIngestionStatus.COMPLETED,
     });
   }
 
@@ -187,7 +206,7 @@ export class FilesService {
     // Checked before the line below: only an allowlisted type is written to the log.
     this.validateMimeType(dto.mimeType);
     this.logger.log(
-      `uploadFile: uploading file "${dto.filename}" (${dto.mimeType}, ${String(dto.sizeBytes)} bytes) for user ${userId}`,
+      `uploadFile: uploading a file (${dto.mimeType}, ${String(dto.sizeBytes)} bytes) for user ${userId}`,
     );
     this.validateFileSize(dto.sizeBytes);
     const contentBuffer = dto.content ? Buffer.from(dto.content, 'base64') : Buffer.alloc(0);
@@ -272,7 +291,7 @@ export class FilesService {
   private async prepareChunkedUpload(userId: string, uploadId: string): Promise<CreateFileData> {
     const { manifest, buffer } = await this.chunkedUploadManager.reassemble(userId, uploadId);
     this.logger.log(
-      `completeChunkedUpload: reassembled ${String(manifest.totalChunks)} chunks for "${manifest.filename}" (${String(buffer.length)} bytes)`,
+      `completeChunkedUpload: reassembled ${String(manifest.totalChunks)} chunks (${String(buffer.length)} bytes)`,
     );
     try {
       return await this.prepareUpload(userId, manifest.filename, manifest.mimeType, buffer);
@@ -287,7 +306,7 @@ export class FilesService {
     dto: UploadFileDto,
     contentBuffer: Buffer,
   ): Promise<FileRow> {
-    return this.withinMemoryBudget(dto.filename, contentBuffer.length, async () => {
+    return this.withinMemoryBudget('upload', contentBuffer.length, async () => {
       const record = await this.prepareUpload(userId, dto.filename, dto.mimeType, contentBuffer);
       return this.saveUploadRecord({ ...record, purpose: dto.purpose }, toSttHintInput(dto));
     });
@@ -338,9 +357,7 @@ export class FilesService {
   /** Create the row, then publish and start extraction, as every upload path does. */
   private async saveUploadRecord(record: CreateFileData, hints?: SttHintInput): Promise<FileRow> {
     const file = await this.createRow(record);
-    this.logger.log(
-      `persistUploadedFile: uploaded file ${file.id} "${file.filename}" (security checks passed)`,
-    );
+    this.logger.log(`persistUploadedFile: uploaded file ${file.id} (security checks passed)`);
     this.publishUploadCompleted(file);
     this.startExtraction(file, hints);
     return file;
@@ -439,6 +456,30 @@ export class FilesService {
   }
 
   /**
+   * Scans bytes another part of this service fetched, before anything parses them (rule 73, ADR-315).
+   * Throws the shared refusal (422, or 503 when the scanner is the sole failing check).
+   */
+  async scanBeforeUse(filename: string, mimeType: string, buffer: Buffer): Promise<void> {
+    await this.withinMemoryBudget('scan before use', buffer.length, () =>
+      this.runSecurityChecks(filename, mimeType, buffer),
+    );
+  }
+
+  /** The owner's stored file as bytes, null when there is none for this user (ADR-315). */
+  async readOwnedFile(
+    fileId: string,
+    userId: string,
+    maxBytes: number,
+  ): Promise<{ filename: string; mimeType: string; buffer: Buffer | null } | null> {
+    const file = await this.filesRepository.findById(fileId, { metadataOnly: true });
+    if (file === null || file.userId !== userId) {
+      return null;
+    }
+    const buffer = file.sizeBytes > maxBytes ? null : await readStoredFile(file.storagePath);
+    return { filename: file.filename, mimeType: file.mimeType, buffer };
+  }
+
+  /**
    * The upload pipeline's one entry: filename, magic bytes, archive shape, ClamAV. Throws the shared
    * refusal (422, or 503 when the scanner is the sole failing check). Rule 73: a refusal is never logged
    * with the file's name.
@@ -517,7 +558,7 @@ export class FilesService {
       throw new EntityNotFoundException('File', id);
     }
     this.validateOwnership(file, userId);
-    this.logger.debug(`getFile: found file ${id} "${file.filename}" (${file.mimeType})`);
+    this.logger.debug(`getFile: found file ${id} (${file.mimeType})`);
     const placeholderIds = await this.filesRepository.findPlaceholderIds([id]);
     return toOwnerFileView(
       withOwnerFacingIngestionStatus(withPlaceholderMarker(file, placeholderIds)),
@@ -789,9 +830,7 @@ export class FilesService {
     this.validateOwnership(file, userId);
 
     const sizeBytes = await this.streamStoredFile(file, res, 'private, max-age=3600');
-    this.logger.debug(
-      `downloadFile: completed — fileId=${id}, filename="${file.filename}", bytes=${String(sizeBytes)}`,
-    );
+    this.logger.debug(`downloadFile: completed — fileId=${id}, bytes=${String(sizeBytes)}`);
     this.publishFileDownloaded(file, userId, 'BROWSER');
   }
 
@@ -803,9 +842,7 @@ export class FilesService {
     }
 
     const sizeBytes = await this.streamStoredFile(file, res, 'public, max-age=86400');
-    this.logger.debug(
-      `downloadFilePublic: completed — fileId=${id}, filename="${file.filename}", bytes=${String(sizeBytes)}`,
-    );
+    this.logger.debug(`downloadFilePublic: completed — fileId=${id}, bytes=${String(sizeBytes)}`);
     // Internal route — downloadedBy is 'system' (the service token).
     this.publishFileDownloaded(file, 'system', 'INTERNAL_API');
   }
@@ -860,9 +897,7 @@ export class FilesService {
     mimeType: string;
     base64Data: string;
   }): Promise<{ fileId: string }> {
-    this.logger.log(
-      `storeImage: storing image "${data.filename}" (${data.mimeType}) for user ${data.userId}`,
-    );
+    this.logger.log(`storeImage: storing an image (${data.mimeType}) for user ${data.userId}`);
     this.validateMimeType(data.mimeType);
     const contentBuffer = Buffer.from(data.base64Data, 'base64');
     this.validateFileSize(contentBuffer.length);
@@ -875,7 +910,7 @@ export class FilesService {
     );
 
     this.logger.log(
-      `storeImage: stored ${file.id} "${file.filename}" (${String(contentBuffer.length)} bytes, security checks passed)`,
+      `storeImage: stored ${file.id} (${String(contentBuffer.length)} bytes, security checks passed)`,
     );
     return { fileId: file.id };
   }
@@ -890,7 +925,7 @@ export class FilesService {
     base64Data: string,
     extra: SiblingStoredExtra,
   ): Promise<FileRow> {
-    return this.withinMemoryBudget(file.filename, buffer.length, async () => {
+    return this.withinMemoryBudget('store image', buffer.length, async () => {
       await this.runSecurityChecks(file.filename, file.mimeType, buffer);
       const safeName = this.fileSecurityManager.getSanitizedFilename(file.filename);
       const storagePath = await writeStoredFile(uniqueStoredName(safeName), buffer);
@@ -1097,12 +1132,12 @@ export class FilesService {
       );
       if (documentExtension !== undefined) {
         const text = await extractTextFromDocument(documentExtension, buffer);
-        this.logger.debug(`extractText: "${dto.filename}" ${String(text.length)} chars`);
+        this.logger.debug(`extractText: document ${String(text.length)} chars`);
         return { text, pages: [{ number: 1, text }], totalPages: 1, isScanned: false };
       }
       const extraction = await this.readPdfForCaller(buffer, dto.pages);
       this.logger.debug(
-        `extractText: "${dto.filename}" ${String(extraction.pages.length)}/${String(extraction.totalPages)} pages, ${String(extraction.text.length)} chars`,
+        `extractText: pdf ${String(extraction.pages.length)}/${String(extraction.totalPages)} pages, ${String(extraction.text.length)} chars`,
       );
       return {
         text: extraction.text,

@@ -26,7 +26,7 @@ export function useDeepResearchHandover(): UseDeepResearchHandoverReturn {
 
   const handOver = useCallback(
     (answer: DeepResearchAcceptedAnswer): boolean => {
-      if (answer.deepResearch !== true) {
+      if (answer.deepResearch !== true && answer.fileAnswer !== true) {
         return false;
       }
       router.push(ROUTES.CHAT_THREAD(answer.threadId));

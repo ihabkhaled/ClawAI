@@ -40,3 +40,11 @@ export const BMP_HEIGHT_OFFSET = 22;
 export const BMP_HEADER_MIN_BYTES = 26;
 export const BMP_BYTES_PER_PIXEL_RGBA = 4;
 export const OPAQUE_ALPHA = 255;
+
+/** A converted picture that would exceed the pixel limits (ADR-315). */
+export const IMAGE_TOO_LARGE_CODE = 'IMAGE_TOO_LARGE';
+export const IMAGE_CONVERSION_TIMEOUT_CODE = 'IMAGE_CONVERSION_TIMEOUT';
+/** invariant(external-library): how sharp words the error of its own `timeout`. */
+export const SHARP_TIMEOUT_PREFIX = 'timeout';
+/** invariant(provider-limit): EXIF orientations 5 to 8 swap width and height. */
+export const EXIF_FIRST_TURNED_ORIENTATION = 5;

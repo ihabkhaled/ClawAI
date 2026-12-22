@@ -118,3 +118,9 @@ root barrel (security-watchdog export downloads, ADR-277).
 `model-context-window` matches OpenAI by family (`gpt-5` and every later generation: 400,000 tokens), so a new
 `gpt-6` id gets a real window on the day it appears instead of the assumed default. chat-service sizes the reply
 from it. A dev container built before this needs the package rebuilt.
+
+## Markdown made from real content (ADR-315, 2026-12-22)
+
+`markdown-source` turns rows and plain lines into Markdown that renders as the same rows and lines: user text is escaped
+and building stops at the caller's cell and character limits. Never pad rows to the widest one before checking a limit.
+`prompt-echo` recognises a generated file that only repeats the request.

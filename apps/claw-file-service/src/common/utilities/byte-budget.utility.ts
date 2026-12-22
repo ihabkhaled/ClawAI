@@ -12,6 +12,8 @@ import type { ByteBudgetWaiter } from '../types/byte-budget.types';
  * - A task that throws gives its place back.
  * - Waiting has a limit (`maxWaitMs`): a place held by a task that never finishes must not stop every
  *   later file for ever, so a task that has waited that long starts anyway.
+ * - Unless the budget is given a `refusal`: then that task is refused with it instead, and the limit
+ *   is never passed. For work whose count must hold (a worker thread each).
  */
 export class ByteBudget {
   private free: number;
@@ -21,6 +23,7 @@ export class ByteBudget {
     private readonly capacityBytes: number,
     private readonly bypassBytes: number,
     private readonly maxWaitMs: number,
+    private readonly refusal?: () => Error,
   ) {
     this.free = capacityBytes;
   }
@@ -64,13 +67,12 @@ export class ByteBudget {
       this.free -= weight;
       return Promise.resolve();
     }
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         const index = this.waiting.indexOf(waiter);
         if (index >= 0) {
           this.waiting.splice(index, 1);
-          this.free -= weight;
-          resolve();
+          this.expire(weight, resolve, reject);
           this.admit();
         }
       }, this.maxWaitMs);
@@ -85,6 +87,16 @@ export class ByteBudget {
       };
       this.waiting.push(waiter);
     });
+  }
+
+  /** A task that waited its whole limit: refused when the budget says so, else started anyway. */
+  private expire(weight: number, start: () => void, reject: (error: Error) => void): void {
+    if (this.refusal !== undefined) {
+      reject(this.refusal());
+      return;
+    }
+    this.free -= weight;
+    start();
   }
 
   private release(weight: number): void {

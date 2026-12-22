@@ -15,6 +15,8 @@ const FS_PATHS_CHECKED = [
   // resolveSafeOutputPath).
   'src/common/utilities/seven-zip.utility.ts',
   'src/modules/files/managers/archive-repack.manager.ts',
+  // Zips one linked file inside its own temp folder, under a name linkFileName cleaned.
+  'src/modules/files/services/link-file.service.ts',
 ];
 
 export default backendConfig({

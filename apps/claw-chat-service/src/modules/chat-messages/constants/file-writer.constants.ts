@@ -57,7 +57,7 @@ export const FILE_FORMAT_KEYWORDS: ReadonlyArray<readonly [string, RegExp]> = [
 ];
 
 /** "as a pdf", "to Excel", "into slides": the format the user wants, when several are named. */
-export const FILE_FORMAT_TARGET_PREFIX = /\b(?:as|to|into|in)\s+(?:an?\s+)?$/iu;
+export const FILE_FORMAT_TARGET_PREFIX = /\b(?:as|to|into|in) (?:a |an )?$/iu;
 
 export const DEFAULT_FILE_FORMAT = 'TXT';
 
@@ -65,7 +65,7 @@ export const DEFAULT_FILE_FORMAT = 'TXT';
 export const WHOLE_CODE_FENCE = /^```[\w+#.-]*\n([\s\S]*?)\n?```$/u;
 
 export const FILE_WRITER_BASE_PROMPT =
-  'You write the content of a {FORMAT} file the user asked for. Output only what goes inside the file: no preamble, no explanation, no "here is your file". A standing instruction about how to open or end a chat reply (a greeting, a sign-off, a marker) does not apply to a file: never add it.';
+  'You write the content of a {FORMAT} file the user asked for. Output only what goes inside the file: no preamble, no explanation, no "here is your file". A standing instruction about how to open or end a chat reply (a greeting, a sign-off, a marker) does not apply to a file: never add it. Never write the request itself as the content. If you cannot produce real content for it (for example it needs a page or file you were not given), reply with exactly NO_FILE_CONTENT: followed by one sentence saying why, in the language of the request.';
 
 /**
  * How the file writer should shape its output for each format. Every rich

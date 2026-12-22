@@ -19,10 +19,13 @@
 // disk here, so the limits are per-entry and total in-memory bytes.
 
 import { HttpStatus, Logger } from '@nestjs/common';
+import { DOCUMENT_TEXT_MAX_CHARS } from '../../modules/files/constants/extract-text.constants';
+import type { BoundedSheets, SheetRows, TableLimits } from '../types/sheet-rows.types';
+import { BoundedRows } from './bounded-rows.utility';
 import StreamZip from 'node-stream-zip';
 import { BusinessException } from '../errors/business.exception';
 import { displayEntryName } from './display-entry-name.utility';
-import { elementsOf } from './xml-elements.utility';
+import { eachElement, elementsOf } from './xml-elements.utility';
 import {
   DOCX_DOCUMENT_ENTRY,
   OOXML_MAX_ENTRY_COUNT,
@@ -31,6 +34,10 @@ import {
   OOXML_PART_SUFFIX,
   PPTX_NOTES_ENTRY_PATTERN,
   PPTX_SLIDE_ENTRY_PATTERN,
+  XLSX_BEFORE_A,
+  XLSX_CELL_COLUMN,
+  XLSX_COLUMN_LETTERS,
+  XLSX_MAX_COLUMNS,
   XLSX_SHARED_STRINGS_ENTRY,
   XLSX_WORKBOOK_ENTRY,
   XLSX_WORKSHEET_ENTRY_PATTERN,
@@ -59,9 +66,16 @@ export async function extractTextFromXlsx(filePath: string): Promise<string> {
       .sort(byTrailingNumber);
 
     const blocks: string[] = [];
+    // A shared string can be repeated by every cell: stop once the text is over the document limit,
+    // which the caller cuts and says so.
+    let room = DOCUMENT_TEXT_MAX_CHARS + 1;
     for (const [index, entryName] of worksheetEntries.entries()) {
+      if (room <= 0) {
+        break;
+      }
       const xml = await readEntryText(zip, entryName, budget);
-      const rows = parseSheetRows(xml, sharedStrings);
+      const rows = parseSheetRows(xml, sharedStrings, room);
+      room -= rows.reduce((sum, row) => sum + row.length + 1, 0);
       if (rows.length === 0) {
         continue;
       }
@@ -74,6 +88,40 @@ export async function extractTextFromXlsx(filePath: string): Promise<string> {
       `extractTextFromXlsx: ${String(worksheetEntries.length)} sheet(s), ${String(text.length)} chars`,
     );
     return text;
+  } finally {
+    await closeQuietly(zip);
+  }
+}
+
+/**
+ * A workbook's sheets as rows of cells, each cell in its own column even when empty cells were left
+ * out of the file (ADR-315), up to the limits for the whole workbook.
+ */
+export async function extractSheetsFromXlsx(
+  filePath: string,
+  limits: TableLimits,
+): Promise<BoundedSheets> {
+  const zip = new StreamZip.async({ file: filePath, storeEntries: true });
+  try {
+    const entryNames = await readEntryNames(zip);
+    const budget = new EntryBudget();
+    const sharedStrings = await readSharedStrings(zip, entryNames, budget);
+    const sheetNames = await readSheetNames(zip, entryNames, budget);
+    const worksheetEntries = entryNames
+      .filter((name) => XLSX_WORKSHEET_ENTRY_PATTERN.test(name))
+      .sort(byTrailingNumber);
+    const collected = new BoundedRows(limits);
+    const sheets: SheetRows[] = [];
+    for (const [index, entryName] of worksheetEntries.entries()) {
+      if (collected.full) {
+        break;
+      }
+      const xml = await readEntryText(zip, entryName, budget);
+      addSheetCells(xml, sharedStrings, limits.maxColumns, collected);
+      const name = sheetNames.at(index) ?? `Sheet ${String(index + 1)}`;
+      sheets.push({ name, rows: collected.takeTable() });
+    }
+    return { sheets, cut: collected.cut };
   } finally {
     await closeQuietly(zip);
   }
@@ -187,18 +235,75 @@ async function readSheetNames(
   );
 }
 
-function parseSheetRows(xml: string, sharedStrings: string[]): string[] {
+function parseSheetRows(xml: string, sharedStrings: string[], maxChars: number): string[] {
   const rows: string[] = [];
-  for (const row of elementsOf(xml, 'row')) {
-    const cells = elementsOf(row.inner, 'c').map((cell) =>
-      readCellValue(cell.attributes, cell.inner, sharedStrings),
-    );
+  let used = 0;
+  for (const row of eachElement(xml, 'row')) {
+    const cells: string[] = [];
+    for (const cell of eachElement(row.inner, 'c')) {
+      const value = readCellValue(cell.attributes, cell.inner, sharedStrings);
+      cells.push(value);
+      used += value.length + 1;
+      if (used > maxChars) {
+        break;
+      }
+    }
     // A row of nothing but empty cells is layout, not content.
     if (cells.some((cell) => cell.length > 0)) {
       rows.push(cells.join('\t'));
     }
+    if (used > maxChars) {
+      break;
+    }
   }
   return rows;
+}
+
+/** Each row's cells by column; a cell past the column limit is left out, never padded up to. */
+function addSheetCells(
+  xml: string,
+  sharedStrings: string[],
+  maxColumns: number,
+  collected: BoundedRows,
+): void {
+  for (const row of eachElement(xml, 'row')) {
+    const cells: string[] = [];
+    let beyond = false;
+    let next = 0;
+    for (const cell of eachElement(row.inner, 'c')) {
+      const column = columnIndex(cell.attributes) ?? next;
+      next = column + 1;
+      const value = readCellValue(cell.attributes, cell.inner, sharedStrings);
+      if (column >= maxColumns) {
+        beyond ||= value !== '';
+        continue;
+      }
+      while (cells.length < column) {
+        cells.push('');
+      }
+      cells.splice(column, 1, value);
+    }
+    collected.cut ||= beyond;
+    if (cells.some((cell) => cell.length > 0)) {
+      collected.add(cells);
+    }
+    if (collected.full) {
+      return;
+    }
+  }
+}
+
+/** `r="C3"` is column 2. Undefined without a reference, or past the last column Excel has. */
+function columnIndex(attributes: string): number | undefined {
+  const letters = XLSX_CELL_COLUMN.exec(attributes)?.[1];
+  if (letters === undefined) {
+    return undefined;
+  }
+  let column = 0;
+  for (let at = 0; at < letters.length; at += 1) {
+    column = column * XLSX_COLUMN_LETTERS + (letters.charCodeAt(at) - XLSX_BEFORE_A);
+  }
+  return column > XLSX_MAX_COLUMNS ? undefined : column - 1;
 }
 
 function readCellValue(attributes: string, body: string, sharedStrings: string[]): string {

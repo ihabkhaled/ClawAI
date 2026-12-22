@@ -216,3 +216,8 @@ user id, and file-service's own account purge removes them (ADR-266); an asset w
 deleted needs nothing more. Redis holds nothing per user. Nothing is kept. The same event id is re-published at +1h and
 +24h (`round` 1 and 2); the handler is idempotent and finds nothing the second time. Any failure throws, so the broker
 retries 3 times (5/10/15 s) and then dead-letters. Log lines carry the event id, round and counts, never the user id.
+
+## No file made of nothing (ADR-315)
+
+`POST /internal/generate` refuses blank content and content that only repeats the prompt, and an unknown format is
+refused (`UNSUPPORTED_FILE_FORMAT`, 422) instead of being written as TXT.

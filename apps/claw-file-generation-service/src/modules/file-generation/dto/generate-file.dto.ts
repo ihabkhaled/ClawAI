@@ -1,3 +1,4 @@
+import { isEmptyOrPromptEcho } from '@claw/shared-utilities';
 import { z } from 'zod';
 
 import { FileFormat } from '../../../generated/prisma';
@@ -8,19 +9,25 @@ import {
   GENERATE_MAX_PROMPT_CHARS,
 } from '../constants/file-asset.constants';
 
-export const generateFileSchema = z.object({
-  prompt: z.string().min(1).max(GENERATE_MAX_PROMPT_CHARS),
-  content: z.string().min(1).max(GENERATE_MAX_CONTENT_CHARS),
-  // A free string here reached Prisma and failed there as a 500.
-  format: z.nativeEnum(FileFormat),
-  provider: z.string().min(1).max(50),
-  model: z.string().min(1).max(100),
-  userId: z.string().min(1).max(100),
-  threadId: z.string().max(100).optional(),
-  userMessageId: z.string().max(100).optional(),
-  assistantMessageId: z.string().max(100).optional(),
-  filename: z.string().max(255).optional(),
-});
+export const generateFileSchema = z
+  .object({
+    prompt: z.string().min(1).max(GENERATE_MAX_PROMPT_CHARS),
+    content: z.string().min(1).max(GENERATE_MAX_CONTENT_CHARS),
+    // A free string here reached Prisma and failed there as a 500.
+    format: z.nativeEnum(FileFormat),
+    provider: z.string().min(1).max(50),
+    model: z.string().min(1).max(100),
+    userId: z.string().min(1).max(100),
+    threadId: z.string().max(100).optional(),
+    userMessageId: z.string().max(100).optional(),
+    assistantMessageId: z.string().max(100).optional(),
+    filename: z.string().max(255).optional(),
+  })
+  // A file is never made of the request handed back, or of nothing (ADR-315).
+  .refine((body) => !isEmptyOrPromptEcho(body.content, body.prompt), {
+    message: 'The content is empty or only repeats the request',
+    path: ['content'],
+  });
 
 export type GenerateFileDto = z.infer<typeof generateFileSchema>;
 

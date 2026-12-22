@@ -23,6 +23,11 @@ import { HarnessCouncilService } from './services/harness-council.service';
 import { ResearchGateService } from './services/research-gate.service';
 import { ArchiveOperationClient } from './clients/archive-operation.client';
 import { ArchiveTurnManager } from './managers/archive-turn.manager';
+import { FileRenderClient } from './clients/file-render.client';
+import { GeneratedAssetClient } from './clients/generated-asset.client';
+import { LinkFileClient } from './clients/link-file.client';
+import { LinkFileTurnManager } from './managers/link-file-turn.manager';
+import { SurfaceFileTurnManager } from './managers/surface-file-turn.manager';
 import { NarrationService } from './services/narration.service';
 import { ResearchOrchestratorManager } from './managers/research-orchestrator.manager';
 import { SearchContinuationManager } from './managers/search-continuation.manager';
@@ -198,6 +203,12 @@ import { DeepResearchReportConsumer } from './services/deep-research-report.cons
     // Open, extract and re-pack an uploaded archive (ADR-312).
     ArchiveOperationClient,
     ArchiveTurnManager,
+    // ADR-315: the file behind a link or an attachment, handed back in the asked format.
+    LinkFileClient,
+    FileRenderClient,
+    GeneratedAssetClient,
+    LinkFileTurnManager,
+    SurfaceFileTurnManager,
     SurfaceLongIoManager,
     SurfacePromisedSearchManager,
     ChatMessagesService,

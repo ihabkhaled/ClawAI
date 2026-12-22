@@ -2806,3 +2806,24 @@ Both models failing delivers a sources-only PARTIAL in the chat message and writ
 - The reply to the source-password question never locks the new archive, whatever the planner answered
   (`withoutAnswerAsNewPassword`); only the interrupted request can ask for that.
 - Only the normal send path runs it. Compare, Consensus and Escalation do not yet.
+
+## Handing back a linked or attached file (ADR-315, 2026-12-22)
+
+`LinkFileTurnManager` runs in `stepBeforeTheModel`, after the archive step, when the newest message holds a link or a
+file, or is short enough to point at an earlier one (`link-file-source.utility.ts`: upload, delivery, generated
+picture or document, link). A planner model (`chat.message.routed`, rules/59) answers `DELIVER`, `ASK` or `NONE`.
+
+- Never require a word such as "file" or "convert"; new short phrases go in `link-file-turn.short.spec.ts`.
+- The reply is built from file-service's result code, in 13 languages; never announce a file it did not store.
+- `fallbackLinkPlan` delivers only a bare type, or a generation turn with at most `chat.linkFileFallbackMaxWords`
+  words besides the type (any count for a binary type on a source in the same message). Do not turn it into a word list.
+- `decideWriterFormat` runs before the writer: a binary type is refused, another unknown type goes to `.txt` AND says so.
+  Everyday words (`EVERYDAY_WORD_FORMATS`) are a type in prose only when dotted or alone. From words alone it refuses
+  only the one type named, closing a short request (`chat.writerFormatTargetMaxWords`), never a `*.ext` pattern.
+- With no planner, a picture or video turn (`isMediaTurn`) is taken over only by a bare type.
+- An archive in the thread does not switch the step off: `askedFile` runs it unless the archive step read files and
+  the message brings no link or file of its own.
+- Media hosts are matched on every subdomain (`deliverableLink`); add a new short domain to `MEDIA_PLATFORM_HOSTS`.
+- A blank, reasoning-only, echoed or `NO_FILE_CONTENT:` writer reply makes no file and releases the allowance.
+- Delivered file ids are `metadata.deliveredFileIds`; the result is `metadata.linkFile`.
+- Compare, Consensus and Escalation run it through `SurfaceFileTurnManager` (`answerFileSend`); never copy it into a surface.

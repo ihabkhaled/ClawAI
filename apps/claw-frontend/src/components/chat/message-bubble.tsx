@@ -78,6 +78,7 @@ import {
   readDeepResearchJobId,
   readDeepResearchSuggestion,
 } from '@/utilities/deep-research-chat.utility';
+import { readDeliveredFileIds } from '@/utilities/delivered-files.utility';
 import { readFileLimit } from '@/utilities/file-limit.utility';
 import { readImageMaskRefusal } from '@/utilities/image-mask-refusal.utility';
 import { readMediaGenerations } from '@/utilities/media-generation.utility';
@@ -159,6 +160,7 @@ function MessageBubbleBase({
   const planFeatureRefusal = readPlanFeatureRefusal(metadata);
   const imageMaskRefusal = readImageMaskRefusal(metadata);
   const archiveResult = isUser ? null : readArchiveResult(metadata);
+  const deliveredFileIds = isUser ? [] : readDeliveredFileIds(metadata);
   const isNotice =
     fileLimit !== null ||
     planFeatureRefusal !== null ||
@@ -342,6 +344,7 @@ function MessageBubbleBase({
             />
           ) : null}
           {archiveResult === null ? null : <ArchiveResultNotice result={archiveResult} />}
+          {deliveredFileIds.length > 0 ? <MessageAttachments fileIds={deliveredFileIds} /> : null}
           {!isUser && fileLimit !== null ? (
             <FileLimitNotice used={fileLimit.used} limit={fileLimit.limit} />
           ) : null}

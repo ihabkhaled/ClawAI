@@ -123,7 +123,7 @@ export class ZipExpansionManager {
     passwordAttempts: number,
   ): Promise<void> {
     this.logger.log(
-      `expandArchive: starting parentFileId=${parentFile.id} filename=${parentFile.filename} depth=${String(expansion.depth)}`,
+      `expandArchive: starting parentFileId=${parentFile.id} depth=${String(expansion.depth)}`,
     );
     // Re-extraction safety: if the parent archive is being reprocessed, drop
     // any stale chunks left over from a previous attempt so the audit trail

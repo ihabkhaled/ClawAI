@@ -13,7 +13,9 @@ import {
   DOCUMENT_TEXT_EXTENSIONS,
   DOCUMENT_TEXT_MAX_CHARS,
 } from '../../modules/files/constants/extract-text.constants';
+import type { BoundedSheets, TableLimits } from '../types/sheet-rows.types';
 import {
+  extractSheetsFromXlsx,
   extractTextFromDocxBounded,
   extractTextFromPptx,
   extractTextFromXlsx,
@@ -62,6 +64,13 @@ export function capDocumentText(text: string): string {
   const cut = text.lastIndexOf('\n', DOCUMENT_TEXT_MAX_CHARS);
   const kept = text.slice(0, cut > 0 ? cut : DOCUMENT_TEXT_MAX_CHARS);
   return `${kept}\n[Text cut: the document is longer than ${String(DOCUMENT_TEXT_MAX_CHARS)} characters]`;
+}
+
+export async function extractSheetsFromDocument(
+  buffer: Buffer,
+  limits: TableLimits,
+): Promise<BoundedSheets> {
+  return withTemporaryFile('.xlsx', buffer, (path) => extractSheetsFromXlsx(path, limits));
 }
 
 export async function extractTextFromDocument(extension: string, buffer: Buffer): Promise<string> {

@@ -232,6 +232,13 @@ describe('orchestration parity with normal chat', () => {
     });
   });
 
+  it('Compare, Consensus and Escalation run the shared file step before their models (ADR-315)', () => {
+    const service = source('services/chat-messages.service.ts');
+    expect(
+      service.match(/this\.answerFileSend\(userId, thread\.id, localOnly, dto\)/g),
+    ).toHaveLength(3);
+  });
+
   it('the judge and critic call models through the chat chokepoint', () => {
     const text = source('managers/judge-referee.manager.ts');
     expect(text).toContain('callProvider');

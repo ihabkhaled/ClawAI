@@ -221,9 +221,6 @@
     "apps/claw-chat-service/src/modules/chat-messages/constants/context-composer.constants.ts": {
       "security/detect-unsafe-regex": 1
     },
-    "apps/claw-chat-service/src/modules/chat-messages/constants/file-writer.constants.ts": {
-      "security/detect-unsafe-regex": 1
-    },
     "apps/claw-chat-service/src/modules/chat-messages/constants/runtime-v2-model-output.constants.ts": {
       "security/detect-unsafe-regex": 2
     },
@@ -269,10 +266,6 @@
     },
     "apps/claw-chat-service/src/modules/chat-messages/utilities/cost-estimator.utility.ts": {
       "security/detect-object-injection": 1
-    },
-    "apps/claw-chat-service/src/modules/chat-messages/utilities/file-format.utility.ts": {
-      "security/detect-object-injection": 2,
-      "unicorn/prefer-ternary": 2
     },
     "apps/claw-chat-service/src/modules/chat-messages/utilities/final-metrics.utility.ts": {
       "security/detect-object-injection": 1
@@ -412,9 +405,6 @@
     },
     "apps/claw-file-generation-service/src/modules/file-generation/constants/file-asset.constants.ts": {
       "security/detect-non-literal-regexp": 2
-    },
-    "apps/claw-file-generation-service/src/modules/file-generation/utilities/document-table.utility.ts": {
-      "security/detect-object-injection": 1
     },
     "apps/claw-file-generation-service/src/modules/file-generation/utilities/docx-document.utility.ts": {
       "security/detect-object-injection": 2

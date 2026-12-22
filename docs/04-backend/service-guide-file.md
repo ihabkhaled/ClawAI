@@ -403,6 +403,27 @@ The new archive is a ZIP (default) or a 7z; no other format is written. It is bu
 byte for byte, AES-256 when a password is given (ZipCrypto only for a ZIP that Windows Explorer must open), and stored as
 the user's own file. ClamAV unreachable refuses. Limits are in the table below.
 
+## Delivering a linked or owned file (ADR-315)
+
+| Method | Path                    | Auth          | Does                                                              |
+| ------ | ----------------------- | ------------- | ----------------------------------------------------------------- |
+| POST   | /internal/files/deliver | service token | Fetch a link or read the user's file, scan it, hand back the file |
+
+The body is `userId`, `format` and one of `url` or `fileId`; the answer is a `LinkFileResultCode`. Every byte is scanned
+before it is parsed or stored; a scanner that is down refuses. `file.link.maxDownloadMb` (25) and
+`file.link.downloadTimeoutMs` (20000) bound the fetch. An optional `resize` (images only) makes a smaller copy,
+`file.link.smallerScalePercent` (50) of each side when no size is given; otherwise `CANNOT_RESIZE`. A converted picture
+is bounded by `file.link.maxImageSidePx` (10000), `file.link.maxImageMegapixels` (40) and
+`file.link.imageTimeoutSeconds` (30) and runs under the shared file-memory budget. Logs carry file ids, never names or
+storage paths.
+
+The caller needs `FILES_USE`. A web page is read in a worker stopped after `file.link.pageReadTimeoutMs` (5000).
+Audio, video and archives are handed back without transcription or extraction. Codes added: `URL_TOO_LONG`,
+`OUTPUT_TOO_LARGE`, `PAGE_TOO_COMPLEX`, `NOT_ALLOWED`, `TABLE_TOO_LARGE`, `BUSY`.
+Conversion limits: `file.link.maxTableColumns` (200), `file.link.maxTableCells` (50000, workbooks),
+`file.link.maxDocumentTableCells` (10000, PDF/DOCX/HTML), `file.link.maxRenderChars` (500000). Text for the renderer keeps tables, lines and literal
+Markdown marks.
+
 ## ZIP archive expansion
 
 Uploads that are an archive — ZIP, and since batch A2 also 7z, RAR (4 and 5),

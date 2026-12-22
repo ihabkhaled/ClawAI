@@ -187,3 +187,9 @@ creator info with its limits, the create request, the post view and the admin ap
 `HighlightTiktokPostStatus`, `HighlightTiktokPrivacy` (no default). Constants: `HIGHLIGHT_TIKTOK_CONSENT_VERSION` and
 `HIGHLIGHT_TIKTOK_TITLE_MAX_CHARS`. The policy adds twelve `tiktok*` limits and `HighlightErrorCode` the
 `HIGHLIGHT_TIKTOK_*` codes. Account status, app state and availability reuse the `HighlightYoutube*` enums.
+
+## Link and attachment hand-back (ADR-315, 2026-12-22)
+
+`DeliverFileRequest` and `DeliverFileResponse` are what chat-service and file-service exchange to hand a linked or owned
+file back in a `LinkFileFormat`. Only `DELIVERED` carries a file and only `RENDER_NEEDED` carries text to lay out; every
+other `LinkFileResultCode` is an honest refusal the chat reply explains.

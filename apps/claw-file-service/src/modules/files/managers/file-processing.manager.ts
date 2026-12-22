@@ -163,19 +163,19 @@ export class FileProcessingManager {
     }
 
     if (mimeType === MIME_TYPE_DOCX) {
-      this.logger.debug(`extractText: parsing DOCX "${filename}"`);
+      this.logger.debug('extractText: parsing DOCX');
       return extractTextFromDocxBounded(storagePath);
     }
 
     // XLSX and PPTX are ZIP containers. Decoding one as UTF-8 yields deflate
     // noise, which is what this branch used to hand the models for a workbook.
     if (mimeType === MIME_TYPE_XLSX) {
-      this.logger.debug(`extractText: parsing XLSX "${filename}"`);
+      this.logger.debug('extractText: parsing XLSX');
       return extractTextFromXlsx(storagePath);
     }
 
     if (mimeType === MIME_TYPE_PPTX) {
-      this.logger.debug(`extractText: parsing PPTX "${filename}"`);
+      this.logger.debug('extractText: parsing PPTX');
       return extractTextFromPptx(storagePath);
     }
 
@@ -183,7 +183,7 @@ export class FileProcessingManager {
       (RTF_MIME_TYPES as readonly string[]).includes(mimeType) ||
       filename.toLowerCase().endsWith('.rtf')
     ) {
-      this.logger.debug(`extractText: stripping RTF control words from "${filename}"`);
+      this.logger.debug('extractText: stripping RTF control words');
       return extractTextFromRtf(buffer);
     }
 
@@ -196,7 +196,7 @@ export class FileProcessingManager {
     // queues the probe / transcript AFTER the write, so a fast job can never
     // be overwritten by the placeholder that requested it.
     if (mimeType.startsWith('video/')) {
-      this.logger.debug(`extractText: video "${filename}" — preserving binary payload`);
+      this.logger.debug('extractText: video — preserving binary payload');
       return `${VIDEO_PLACEHOLDER_PREFIX}${filename}]`;
     }
 
@@ -209,11 +209,11 @@ export class FileProcessingManager {
     // row is written; queueing it from here would race the write and let a fast
     // transcript be overwritten by the placeholder that requested it.
     if (mimeType.startsWith('audio/')) {
-      this.logger.debug(`extractText: audio "${filename}" — preserving binary payload`);
+      this.logger.debug('extractText: audio — preserving binary payload');
       return `${AUDIO_PLACEHOLDER_PREFIX}${filename}]`;
     }
 
-    this.logger.debug(`extractText: text file "${filename}" (${mimeType}) — UTF-8 decode`);
+    this.logger.debug(`extractText: text file (${mimeType}) — UTF-8 decode`);
     return buffer.toString('utf-8');
   }
 

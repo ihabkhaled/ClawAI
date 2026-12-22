@@ -1,7 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { AppConfig } from '../../../app/config/app.config';
 import axios from 'axios';
 import { buildInterServiceAuthHeader, httpPost } from '@common/utilities';
+import { BusinessException } from '../../../common/errors';
 import { FORMAT_TO_EXTENSION, FORMAT_TO_MIME_TYPE } from '../../../common/constants';
 import { type StoreFileResponse } from '../types/file-generation.types';
 import { convertToTxt } from '../adapters/txt.adapter';
@@ -59,9 +60,13 @@ export class FileExecutionManager {
         result = await convertToZip(content);
         break;
       default:
-        this.logger.debug(`convert: unknown format "${format}" — falling back to TXT`);
-        result = await convertToTxt(content);
-        break;
+        // Never another format in the place of the asked one (ADR-315).
+        this.logger.warn(`convert: unknown format "${format}"`);
+        throw new BusinessException(
+          `This service cannot write a ${upperFormat} file`,
+          'UNSUPPORTED_FILE_FORMAT',
+          HttpStatus.UNPROCESSABLE_ENTITY,
+        );
     }
     this.logger.debug(`convert: conversion complete — outputSize=${String(result.length)} bytes`);
     return result;

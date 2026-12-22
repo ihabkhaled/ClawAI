@@ -17,14 +17,18 @@ import type { XmlElement } from '../types/xml-element.types';
  * after it can close either.
  */
 export function elementsOf(xml: string, tag: string): XmlElement[] {
+  return [...eachElement(xml, tag)];
+}
+
+/** The same elements one at a time, so a reader with a limit can stop without building them all. */
+export function* eachElement(xml: string, tag: string): Generator<XmlElement> {
   const open = `<${tag}`;
   const close = `</${tag}>`;
-  const found: XmlElement[] = [];
   let position = 0;
   while (position < xml.length) {
     const start = xml.indexOf(open, position);
     if (start === -1) {
-      return found;
+      return;
     }
     const nameEnd = start + open.length;
     const next = xml.charAt(nameEnd);
@@ -34,7 +38,7 @@ export function elementsOf(xml: string, tag: string): XmlElement[] {
     }
     const tagEnd = xml.indexOf('>', nameEnd);
     if (tagEnd === -1) {
-      return found;
+      return;
     }
     if (xml.charAt(tagEnd - 1) === '/') {
       position = tagEnd + 1;
@@ -42,10 +46,9 @@ export function elementsOf(xml: string, tag: string): XmlElement[] {
     }
     const end = xml.indexOf(close, tagEnd + 1);
     if (end === -1) {
-      return found;
+      return;
     }
-    found.push({ attributes: xml.slice(nameEnd, tagEnd), inner: xml.slice(tagEnd + 1, end) });
+    yield { attributes: xml.slice(nameEnd, tagEnd), inner: xml.slice(tagEnd + 1, end) };
     position = end + close.length;
   }
-  return found;
 }

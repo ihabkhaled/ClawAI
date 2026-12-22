@@ -74,6 +74,8 @@ export const XLSX_SHEET_NAME_FORBIDDEN = /[[\]:*?/\\]/gu;
 export const XLSX_SHEET_NAME_EDGE_CHARS = "'";
 export const XLSX_MAX_SHEET_NAME = 31;
 export const XLSX_MAX_SHEETS = 50;
+// invariant(provider-limit): the most characters one Excel cell holds.
+export const XLSX_MAX_CELL_CHARS = 32_767;
 /** Column width in characters, bounded so one long cell cannot hide the rest. */
 export const XLSX_MIN_COLUMN_WIDTH = 8;
 export const XLSX_MAX_COLUMN_WIDTH = 60;

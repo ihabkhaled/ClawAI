@@ -2456,6 +2456,11 @@
         "source": "apps/claw-file-service/src/modules/files/controllers/files-internal.controller.ts"
       },
       {
+        "method": "POST",
+        "route": "/internal/files/deliver",
+        "source": "apps/claw-file-service/src/modules/files/controllers/files-link-internal.controller.ts"
+      },
+      {
         "method": "GET",
         "route": "/internal/files/download-internal/:id",
         "source": "apps/claw-file-service/src/modules/files/controllers/files-internal.controller.ts"
@@ -6056,5 +6061,5 @@
     ]
   },
   "generated": true,
-  "total": 1202
+  "total": 1203
 }

@@ -18,9 +18,10 @@ import {
  * available" regardless of how the connectors were configured.
  */
 export function isGenerationProvider(provider: string): boolean {
-  return (
-    provider.startsWith(IMAGE_PROVIDER_PREFIX) ||
-    provider.startsWith(VIDEO_PROVIDER_PREFIX) ||
-    provider === FILE_GENERATION_PROVIDER
-  );
+  return isMediaProvider(provider) || provider === FILE_GENERATION_PROVIDER;
+}
+
+/** True for a provider that draws a picture or makes a video. */
+export function isMediaProvider(provider: string): boolean {
+  return provider.startsWith(IMAGE_PROVIDER_PREFIX) || provider.startsWith(VIDEO_PROVIDER_PREFIX);
 }

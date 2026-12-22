@@ -37,3 +37,4 @@ export { ImageMaskRefusalCode } from './image-mask-refusal-code.enum';
 export { ContextSaveStatus } from './context-save-status.enum';
 export { SaveContentSource } from './save-content-source.enum';
 export { ArchiveTurnAction } from './archive-turn-action.enum';
+export { LinkFileTurnAction } from './link-file-turn-action.enum';

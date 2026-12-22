@@ -3,6 +3,7 @@ import { ProviderRequestBodyManager } from './provider-request-body.manager';
 import { ProviderConnectorConfigManager } from './provider-connector-config.manager';
 import { ProviderTransportManager } from './provider-transport.manager';
 import { ImageGenerationDispatchManager } from './image-generation-dispatch.manager';
+import { FileRenderClient } from '../clients/file-render.client';
 import { FileGenerationDispatchManager } from './file-generation-dispatch.manager';
 import { OllamaToolLoopManager } from './ollama-tool-loop.manager';
 import { ProviderStreamTransportManager } from './provider-stream-transport.manager';
@@ -73,6 +74,8 @@ export class ChatExecutionLanesManager {
       deps.fileWriterCandidates,
       deps.localModelSelection,
       deps.callProvider,
+      new FileRenderClient(),
+      deps.settings,
     );
     this.recovery = new ProviderRecoveryManager(
       logger,

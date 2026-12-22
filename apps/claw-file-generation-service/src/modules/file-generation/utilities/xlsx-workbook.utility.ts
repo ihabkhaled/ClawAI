@@ -8,6 +8,7 @@ import {
   XLSX_XML_HEADER,
 } from '../constants/xlsx.constants';
 import {
+  XLSX_MAX_CELL_CHARS,
   XLSX_MAX_COLUMN_WIDTH,
   XLSX_MAX_SHEET_NAME,
   XLSX_MAX_SHEETS,
@@ -135,14 +136,19 @@ function xml(value: string): string {
     .replaceAll('"', '&quot;');
 }
 
+/** The widest row. A loop: spreading a very long sheet into Math.max overflows the stack. */
+function columnCount(sheet: SheetSpec): number {
+  return sheet.rows.reduce((most, row) => Math.max(most, row.length), 1);
+}
+
 function worksheet(sheet: SheetSpec): string {
-  const columns = Math.max(...sheet.rows.map((row) => row.length), 1);
+  const columns = columnCount(sheet);
   const widths = Array.from({ length: columns }, (_, column) =>
     Math.min(
       XLSX_MAX_COLUMN_WIDTH,
-      Math.max(
+      sheet.rows.reduce(
+        (widest, row) => Math.max(widest, (row.at(column) ?? '').length + 2),
         XLSX_MIN_COLUMN_WIDTH,
-        ...sheet.rows.map((row) => (row.at(column) ?? '').length + 2),
       ),
     ),
   );
@@ -169,11 +175,18 @@ function worksheet(sheet: SheetSpec): string {
   return `${XLSX_XML_HEADER}<worksheet xmlns="${XLSX_MAIN_NS}" xmlns:r="${XLSX_REL_NS}"><sheetViews><sheetView workbookViewId="0"${sheet.rtl ? ' rightToLeft="1"' : ''}>${pane}</sheetView></sheetViews><cols>${cols}</cols><sheetData>${rows}</sheetData>${filter}</worksheet>`;
 }
 
+/** Excel cannot open a workbook with a longer cell. A cut never leaves half a character. */
+function cellText(value: string): string {
+  return value.length <= XLSX_MAX_CELL_CHARS
+    ? value
+    : value.slice(0, XLSX_MAX_CELL_CHARS).replace(/[\uD800-\uDBFF]$/u, '');
+}
+
 function cell(reference: string, value: string, header: boolean): string {
   const style = header ? ' s="1"' : '';
   return !header && isPlainNumber(value)
     ? `<c r="${reference}"${style}><v>${value.trim()}</v></c>`
-    : `<c r="${reference}" t="inlineStr"${style}><is><t xml:space="preserve">${xml(value)}</t></is></c>`;
+    : `<c r="${reference}" t="inlineStr"${style}><is><t xml:space="preserve">${xml(cellText(value))}</t></is></c>`;
 }
 
 function workbook(sheets: SheetSpec[]): string {
@@ -185,7 +198,7 @@ function workbook(sheets: SheetSpec[]): string {
     .join('');
   const filters = sheets
     .map((sheet, index) => {
-      const columns = Math.max(...sheet.rows.map((row) => row.length), 1);
+      const columns = columnCount(sheet);
       return sheet.hasHeader && sheet.rows.length > 1
         ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${String(index)}" hidden="1">'${xml(sheet.name).replaceAll("'", "''")}'!$A$1:$${columnName(columns - 1)}$${String(sheet.rows.length)}</definedName>`
         : '';

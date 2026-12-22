@@ -19,6 +19,8 @@ import {
   compareJudgeOutputSchema,
 } from '../constants/compare-judge.constants';
 import { REVIEW_ORIGINAL_INSTRUCTIONS_FRAME } from '../constants/judge-referee.constants';
+import type { ParallelMessageDto } from '../dto/parallel-message.dto';
+import type { ParallelCriticConfig, ParallelJudgeConfig } from '../types/parallel.types';
 import type {
   CompareJudgeLaneInput,
   CompareJudgeLaneResult,
@@ -416,4 +418,15 @@ export function resolveLaneJudgeState(
         judgeState: CompareJudgeState.UNAVAILABLE,
         judgeErrorState: CompareJudgeState.UNAVAILABLE,
       };
+}
+
+/** The optional judge and critic a Compare send asked for. */
+export function compareReviewConfigs(dto: ParallelMessageDto): {
+  judgeConfig: ParallelJudgeConfig;
+  criticConfig: ParallelCriticConfig;
+} {
+  return {
+    judgeConfig: { enabled: dto.judgeEnabled === true, model: dto.judgeModel ?? null },
+    criticConfig: { enabled: dto.criticEnabled === true, model: dto.criticModel ?? null },
+  };
 }

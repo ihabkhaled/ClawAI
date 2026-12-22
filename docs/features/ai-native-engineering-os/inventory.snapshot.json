@@ -2483,6 +2483,11 @@
           "source": "apps/claw-file-service/src/modules/files/controllers/files-internal.controller.ts"
         },
         {
+          "method": "POST",
+          "route": "/internal/files/deliver",
+          "source": "apps/claw-file-service/src/modules/files/controllers/files-link-internal.controller.ts"
+        },
+        {
           "method": "GET",
           "route": "/internal/files/download-internal/:id",
           "source": "apps/claw-file-service/src/modules/files/controllers/files-internal.controller.ts"
@@ -14959,7 +14964,7 @@
       },
       "@claw/shared-utilities": {
         "runner": "vitest",
-        "testFiles": 69
+        "testFiles": 70
       },
       "claw-agent-service": {
         "runner": "vitest",
@@ -14975,7 +14980,7 @@
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 549
+        "testFiles": 556
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -14987,15 +14992,15 @@
       },
       "claw-file-generation-service": {
         "runner": "vitest",
-        "testFiles": 27
+        "testFiles": 30
       },
       "claw-file-service": {
         "runner": "vitest",
-        "testFiles": 161
+        "testFiles": 169
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1475
+        "testFiles": 1477
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -16007,7 +16012,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 70,
-    "endpointCount": 1202,
+    "endpointCount": 1203,
     "envVarCount": 429,
     "eventCount": 200,
     "frontendRouteCount": 226,
@@ -16019,7 +16024,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 8,
     "staleClaimCount": 0,
-    "totalTestFiles": 4863,
+    "totalTestFiles": 4884,
     "workspaceCount": 32
   }
 }

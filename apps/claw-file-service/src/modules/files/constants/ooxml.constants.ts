@@ -88,3 +88,11 @@ export const STORED_NAME_TAIL_MAX_CHARS = 120;
 
 export const UTF8_BOM_BYTES: readonly number[] = [0xef, 0xbb, 0xbf];
 export const XML_WHITESPACE: ReadonlySet<string> = new Set([' ', '\t', '\n', '\r']);
+
+/** A cell reference's column letters. */
+export const XLSX_CELL_COLUMN = /\br="([A-Z]{1,3})\d+"/u;
+// invariant(provider-limit): 26 column letters, the code before 'A', Excel's last column.
+export const XLSX_COLUMN_LETTERS = 26;
+export const XLSX_BEFORE_A = 64;
+// invariant(provider-limit): the last column a worksheet can have.
+export const XLSX_MAX_COLUMNS = 16_384;

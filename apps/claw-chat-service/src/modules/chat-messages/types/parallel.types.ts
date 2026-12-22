@@ -124,6 +124,8 @@ export type ParallelResponse = {
   failedCount: number;
   judgeEnabled: boolean;
   judgeModel: string | null;
+  /** True when the send asked for a file itself (ADR-315): the reply is in the thread, no model ran. */
+  fileAnswer?: boolean;
 };
 
 // Compare-mode research enricher options surfaced from the DTO down to the

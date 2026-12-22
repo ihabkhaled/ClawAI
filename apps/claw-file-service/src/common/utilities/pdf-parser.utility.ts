@@ -73,9 +73,17 @@ async function readPdfText(
   const capped = capPages(
     (result.pages ?? []).map((page) => ({ number: page.num, text: page.text })),
   );
-  const body = capDocumentText(result.text);
+  // Joined from the pages: `result.text` carries the library's "-- 1 of 1 --" lines, which would read
+  // as the document's words and give an image-only PDF some.
+  const body = capDocumentText(
+    (result.pages ?? [])
+      .map((page) => page.text)
+      .join('\n\n')
+      .trim(),
+  );
+  // The note is about text that is there: alone it would pass for the document's words.
   const text =
-    cutAt && totalPages !== undefined
+    body !== '' && cutAt && totalPages !== undefined
       ? `${body}\n[Text cut: the document has ${String(totalPages)} pages, only the first ${String(PDF_TEXT_MAX_PAGES)} were read]`
       : body;
   const isScanned = await looksScanned(parser, text, capped, scannedThreshold);

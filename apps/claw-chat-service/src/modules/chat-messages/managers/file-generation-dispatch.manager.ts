@@ -1,12 +1,12 @@
 import { latestUserTurnText } from '../utilities/quoted-turn.utility';
+import { isEmptyOrPromptEcho } from '@claw/shared-utilities';
 import { type Logger } from '@nestjs/common';
+import { type CachedSettingsReader } from '@claw/shared-settings';
 import { LocalModelRole, PaygSurface, TokenLedgerContext } from '@claw/shared-types';
 import { randomUUID } from 'node:crypto';
-import { AppConfig } from '../../../app/config/app.config';
-import { buildInterServiceAuthHeader, httpRequest } from '../../../common/utilities';
 import { BusinessException } from '../../../common/errors';
 import { FILE_GENERATION_PROVIDER } from '../../../common/constants';
-import type { FileGenerateResponse, LlmResponse, ThreadSettings } from '../types/execution.types';
+import type { LlmResponse, ThreadSettings } from '../types/execution.types';
 import type { AssembledContext } from '../types/context.types';
 import { type LocalModelSelectionService } from '../services/local-model-selection.service';
 import { type AccessControlService } from '../services/access-control.service';
@@ -14,7 +14,6 @@ import { PAYG_WORKFLOW_FILE_CONTENT } from '../constants/payg.constants';
 import { type FileWriterCandidatesClient } from '../clients/file-writer-candidates.client';
 import type { FileContentCandidate, FileContentCandidateOptions } from '../types/file-writer.types';
 import {
-  detectRequestedFileFormat,
   fileLimitResponse,
   fileWriterMemories,
   fileWriterSystemPrompt,
@@ -23,6 +22,18 @@ import {
 import { stripWriterReasoning, toFileContentCandidates } from '../utilities/file-writer.utility';
 import { buildFileGenerationExecutionOptions } from '../utilities/execution-options.utility';
 import { isPaygRefusal } from '../utilities/payg-refusal.utility';
+import { splitBufferedReasoning } from '../utilities/buffered-reasoning.utility';
+import { FileRenderClient } from '../clients/file-render.client';
+import {
+  cancelledFileReply,
+  fileRefusalReply,
+  formatNote,
+} from '../utilities/file-refusal.utility';
+import { authoritativeTurnIntent } from '../utilities/turn-intent.utility';
+import { decideWriterFormat, writerRefusalReason } from '../utilities/writer-format.utility';
+import type { WriterFormatDecision, WrittenFile } from '../types/link-file-turn.types';
+import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
+import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
 import type { ChatProviderCaller } from '../types/chat-execution-collaborators.types';
 
 /**
@@ -36,7 +47,27 @@ export class FileGenerationDispatchManager {
     private readonly fileWriterCandidates: FileWriterCandidatesClient,
     private readonly localModelSelection: LocalModelSelectionService | undefined,
     private readonly callProvider: ChatProviderCaller,
+    private readonly renderer: FileRenderClient = new FileRenderClient(),
+    private readonly tunables?: CachedSettingsReader,
   ) {}
+
+  /** The routed intent's format first (ADR-218): the keyword list misses most languages. */
+  private formatFor(
+    context: AssembledContext,
+    prompt: string,
+    chosen: string | undefined,
+  ): WriterFormatDecision {
+    const intent = authoritativeTurnIntent(context.turnIntent);
+    return decideWriterFormat({
+      chosen,
+      named: intent?.kind === 'FILE' ? intent.fileFormat : undefined,
+      prompt,
+      targetMaxWords: readChatSetting(
+        this.tunables,
+        chatSettingsRegistry.settings.writerFormatTargetMaxWords,
+      ),
+    });
+  }
 
   async callFileGenerationService(
     context: AssembledContext,
@@ -49,8 +80,19 @@ export class FileGenerationDispatchManager {
       `callFileGenerationService: starting file generation writer=${fileWriters?.preferred ? `${fileWriters.preferred.provider}/${fileWriters.preferred.model}` : 'list'} localOnly=${String(fileWriters?.localOnly === true)}`,
     );
     const prompt = latestUserTurnText(context.threadMessages) ?? 'generate a file';
-    // The routed intent's format first (ADR-218): the keyword list misses most languages.
-    const format = fileWriters?.format ?? detectRequestedFileFormat(prompt);
+    const decision = this.formatFor(context, prompt, fileWriters?.format);
+    if (decision.refused) {
+      // Never a .txt in place of a type nothing here can write (ADR-315).
+      this.logger.warn(`callFileGenerationService: cannot write format=${decision.named}`);
+      return fileRefusalReply(
+        prompt,
+        'UNSUPPORTED_FORMAT',
+        { format: decision.named },
+        startTime,
+        usedFallback,
+      );
+    }
+    const { format } = decision;
     this.logger.debug(
       `callFileGenerationService: prompt length=${String(prompt.length)} format=${format}`,
     );
@@ -66,59 +108,90 @@ export class FileGenerationDispatchManager {
       );
       return fileLimitResponse(reservation, startTime, usedFallback);
     }
-    let contentResponse: LlmResponse;
-    let contentFallbackUsed: boolean;
-    let generationId: string;
+    let written: WrittenFile;
     try {
-      ({ contentResponse, contentFallbackUsed } = await this.runFileContentPhase(
+      written = await this.writeAndRender(
         context,
+        prompt,
         format,
         startTime,
         usedFallback,
         threadSettings,
         fileWriters,
-      ));
-      if (contentResponse.finishReason === 'cancelled') {
-        // Stopped while the text was written: no file is made and the allowance goes back.
-        await this.accessControlService.settleFeature(reservation.reservationId, 'RELEASE');
-        return {
-          content: '',
-          provider: FILE_GENERATION_PROVIDER,
-          model: 'auto',
-          latencyMs: Date.now() - startTime,
-          finishReason: 'cancelled',
-          usedFallback: usedFallback || contentFallbackUsed,
-        };
-      }
-      const fileContent = unwrapWholeCodeFence(
-        stripWriterReasoning(contentResponse.content),
-        format,
-      );
-      generationId = await this.dispatchFileGeneration(
-        prompt,
-        fileContent,
-        format,
-        contentResponse,
-        context.userId,
       );
     } catch (error) {
       await this.accessControlService.settleFeature(reservation.reservationId, 'RELEASE');
       throw error;
     }
+    if (!written.made) {
+      await this.accessControlService.settleFeature(reservation.reservationId, 'RELEASE');
+      return written.response;
+    }
     await this.accessControlService.settleFeature(reservation.reservationId, 'CONSUME');
+    const { generationId } = written;
     const latencyMs = Date.now() - startTime;
     this.logger.log(
       `callFileGenerationService: completed format=${format} generationId=${generationId} latencyMs=${String(latencyMs)}`,
     );
     return {
-      content: `Generating ${format.toLowerCase()} file...`,
+      content: `Generating ${format.toLowerCase()} file...${formatNote(prompt, decision)}`,
       provider: FILE_GENERATION_PROVIDER,
       model: 'auto',
       latencyMs,
       finishReason: 'stop',
-      usedFallback: usedFallback || contentFallbackUsed,
+      usedFallback: written.usedFallback,
       fileGenerationId: generationId,
     };
+  }
+
+  // Has the writer produce the text and hands it over. `made: false` means no file exists.
+  private async writeAndRender(
+    context: AssembledContext,
+    prompt: string,
+    format: string,
+    startTime: number,
+    usedFallback: boolean,
+    threadSettings: ThreadSettings | undefined,
+    fileWriters: FileContentCandidateOptions | undefined,
+  ): Promise<WrittenFile> {
+    const { contentResponse, contentFallbackUsed } = await this.runFileContentPhase(
+      context,
+      format,
+      startTime,
+      usedFallback,
+      threadSettings,
+      fileWriters,
+    );
+    const fellBack = usedFallback || contentFallbackUsed;
+    if (contentResponse.finishReason === 'cancelled') {
+      // Stopped while the text was written: no file is made and the allowance goes back.
+      return { made: false, response: cancelledFileReply(startTime, fellBack) };
+    }
+    const fileContent = unwrapWholeCodeFence(stripWriterReasoning(contentResponse.content), format);
+    const reason = writerRefusalReason(fileContent);
+    // Reasoning with no answer after it is an empty result, whatever its length.
+    const answered = splitBufferedReasoning(contentResponse.content).content;
+    if (reason !== null || answered.trim() === '' || isEmptyOrPromptEcho(fileContent, prompt)) {
+      // Nothing real was written: no file, and the reply says why.
+      this.logger.warn(`writeAndRender: no real content format=${format}`);
+      const response = fileRefusalReply(
+        prompt,
+        reason ? 'CANNOT_WRITE' : 'NO_CONTENT',
+        { reason: reason ?? '' },
+        startTime,
+        fellBack,
+      );
+      return { made: false, response };
+    }
+    const generationId = await this.renderer.generate({
+      prompt,
+      content: fileContent,
+      format,
+      provider: contentResponse.provider,
+      model: contentResponse.model,
+      userId: context.userId,
+    });
+    return { made: true, generationId, usedFallback: fellBack };
   }
 
   private async runFileContentPhase(
@@ -185,40 +258,6 @@ export class FileGenerationDispatchManager {
       );
     }
     return { contentResponse, contentFallbackUsed };
-  }
-
-  private async dispatchFileGeneration(
-    prompt: string,
-    fileContent: string,
-    format: string,
-    contentResponse: LlmResponse,
-    userId: string,
-  ): Promise<string> {
-    const config = AppConfig.get();
-    const response = await httpRequest<FileGenerateResponse>({
-      url: `${config.FILE_GENERATION_SERVICE_URL}/api/v1/internal/file-generations/generate`,
-      method: 'POST',
-      headers: { Authorization: buildInterServiceAuthHeader() },
-      body: {
-        prompt,
-        content: fileContent,
-        format,
-        provider: contentResponse.provider,
-        model: contentResponse.model,
-        userId,
-      },
-      timeoutMs: 30_000,
-    });
-    if (!response.ok) {
-      this.logger.error(
-        `dispatchFileGeneration: file-gen service returned error status=${String(response.status)}`,
-      );
-      throw new BusinessException(
-        `File generation service returned status ${String(response.status)}`,
-        'FILE_GENERATION_SERVICE_REQUEST_FAILED',
-      );
-    }
-    return response.data.generationId;
   }
 
   /**

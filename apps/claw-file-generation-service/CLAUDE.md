@@ -135,3 +135,11 @@ retries 3 times (5/10/15 s) and then dead-letters. Log lines carry the event id,
 
 `describeGenerationFailure` (`utilities/generation-failure.utility.ts`) turns a failure into a stored code and a
 user-safe message (store timeout, store failure, conversion). Add new failure causes there, never raw error text.
+
+## No file made of nothing (ADR-315, 2026-12-22)
+
+- `POST /internal/generate` refuses blank content and content that only repeats the prompt (`isEmptyOrPromptEcho`).
+- `FileExecutionManager.convert` throws `UNSUPPORTED_FILE_FORMAT` for an unknown type. Never add a TXT fallback.
+
+- **A workbook Excel can open**: a cell is cut at 32,767 characters, and row widths are found with a loop, never
+  `Math.max(...rows)` (a long sheet overflows the stack). `linked-content-render.spec.ts` opens the produced files.

@@ -2297,3 +2297,10 @@ Production job (Free plan): the search ran (153 sources, vendor money spent) and
 - A definite refusal is 429 `DEEP_RESEARCH_WRITER_ALLOWANCE_EXHAUSTED` (message key `deepResearch.writerAllowanceExhausted`, `details.reason` the billing code, `PAYG_FREE_ALLOWANCE_EXHAUSTED` or `PAYG_CREDIT_EXHAUSTED`). It comes before research-service is asked, so no job row, no count and no search spend.
 - Never refused: an included (exempt) model, an administrator, a plan with no credit metering and no cap. A wallet that cannot be read (auth-service down, odd reply) is logged and the start goes through: the reservation at the write step stays the one gate, and its refusal still ends the report as before. Known limit: the check needs at least one free request or some credit, not enough for a whole report, and it uses chat's list of credit connectors (`isCreditSpendingProvider`) rather than auth's live connector policy.
 - No new setting: the wallet read reuses `chat.deepResearchStartTimeoutMs`.
+
+## Linked and attached files (ADR-315)
+
+A message with a link or a file, or a short follow-up to an earlier one ("png please"), asks a planner model whether
+the user wants that file back. If so chat-service calls file-service `POST /internal/files/deliver` (and file-generation-service when the type
+must be rendered) and replies from the result, with `metadata.deliveredFileIds`. Timeouts and the fallback size are
+`chat.linkFile*` settings.

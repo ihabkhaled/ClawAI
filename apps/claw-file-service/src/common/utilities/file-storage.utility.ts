@@ -21,10 +21,9 @@ export function uniqueStoredName(safeName: string, prefix = ''): string {
 }
 
 function sanitizeFilename(filename: string): string {
-  logger.debug(`sanitizeFilename: sanitizing "${filename}"`);
+  // A name is never logged here or below: a delivered link names its file after a path that can be a secret.
   const basename = path.basename(filename);
   const sanitized = basename.replaceAll(/[^a-zA-Z0-9._-]/g, '_');
-  logger.debug(`sanitizeFilename: result="${sanitized}"`);
   return sanitized;
 }
 
@@ -40,23 +39,22 @@ function ensureWithinStorageRoot(resolvedPath: string, storageRoot: string): voi
 }
 
 export function saveFile(filename: string, content: Buffer): string {
-  logger.log(`saveFile: saving file "${filename}" (${String(content.length)} bytes)`);
+  logger.log(`saveFile: saving ${String(content.length)} bytes`);
   const config = AppConfig.get();
   const safeFilename = sanitizeFilename(filename);
   const storagePath = path.join(config.FILE_STORAGE_PATH, safeFilename);
 
-  logger.debug(`saveFile: resolved storagePath="${storagePath}"`);
   ensureWithinStorageRoot(storagePath, config.FILE_STORAGE_PATH);
 
   const dir = path.dirname(storagePath);
   if (!fs.existsSync(dir)) {
-    logger.debug(`saveFile: creating directory "${dir}"`);
+    logger.debug('saveFile: creating the storage directory');
     fs.mkdirSync(dir, { recursive: true });
   }
 
   logger.debug('saveFile: writing file to disk');
   fs.writeFileSync(storagePath, content);
-  logger.log(`saveFile: file saved successfully at "${storagePath}"`);
+  logger.log('saveFile: file saved successfully');
   return storagePath;
 }
 
@@ -70,7 +68,7 @@ export async function writeStoredFile(filename: string, content: Buffer): Promis
   ensureWithinStorageRoot(storagePath, config.FILE_STORAGE_PATH);
   await fs.promises.mkdir(path.dirname(storagePath), { recursive: true });
   await fs.promises.writeFile(storagePath, content);
-  logger.log(`writeStoredFile: saved ${String(content.length)} bytes at "${storagePath}"`);
+  logger.log(`writeStoredFile: saved ${String(content.length)} bytes`);
   return storagePath;
 }
 
@@ -97,7 +95,7 @@ export async function copyStoredFile(storagePath: string, destination: string): 
 }
 
 export function deleteFile(storagePath: string): void {
-  logger.log(`deleteFile: deleting file at "${storagePath}"`);
+  logger.log('deleteFile: deleting a stored file');
   const config = AppConfig.get();
   ensureWithinStorageRoot(storagePath, config.FILE_STORAGE_PATH);
 
@@ -135,7 +133,7 @@ export function readStagedEntry(entryPath: string): Buffer {
 }
 
 export function readFile(storagePath: string): Buffer {
-  logger.log(`readFile: reading file at "${storagePath}"`);
+  logger.log('readFile: reading a stored file');
   const config = AppConfig.get();
   ensureWithinStorageRoot(storagePath, config.FILE_STORAGE_PATH);
 

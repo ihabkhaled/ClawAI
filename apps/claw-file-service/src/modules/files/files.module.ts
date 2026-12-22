@@ -6,6 +6,8 @@ import { FilesScanStreamController } from './controllers/files-scan-stream.contr
 import { ScanStreamService } from './services/scan-stream.service';
 import { FileArchiveController } from './controllers/file-archive.controller';
 import { FilesArchiveInternalController } from './controllers/files-archive-internal.controller';
+import { FilesLinkInternalController } from './controllers/files-link-internal.controller';
+import { LinkFileService } from './services/link-file.service';
 import { ArchiveRepackManager } from './managers/archive-repack.manager';
 import { ArchiveOperationService } from './services/archive-operation.service';
 import { FilesService } from './services/files.service';
@@ -51,6 +53,8 @@ import { TranscriptionCostReportService } from './services/transcription-cost-re
     FileArchiveController,
     FilesInternalController,
     FilesArchiveInternalController,
+    // ADR-315: the real bytes behind a link or an owned file, in the asked format.
+    FilesLinkInternalController,
     FilesScanStreamController,
     FilesMediaInternalController,
   ],
@@ -62,6 +66,7 @@ import { TranscriptionCostReportService } from './services/transcription-cost-re
     // ADR-312: what chat asks of an archive (open, extract, re-pack).
     ArchiveOperationService,
     ArchiveRepackManager,
+    LinkFileService,
     FilesRepository,
     FileChunksRepository,
     FileProcessingManager,

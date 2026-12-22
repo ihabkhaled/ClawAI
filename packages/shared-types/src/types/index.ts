@@ -346,3 +346,10 @@ export type {
   MediaLinkFetchRequest,
   MediaLinkFetchResponse,
 } from './media-link.type';
+export type {
+  DeliverFileRequest,
+  DeliverFileResponse,
+  DeliveredFileOutput,
+  DeliverRenderContent,
+  DeliverResize,
+} from './link-file.type';

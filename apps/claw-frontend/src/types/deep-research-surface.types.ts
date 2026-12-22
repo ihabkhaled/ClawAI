@@ -8,6 +8,8 @@ import type { DeepResearchSurfaceFields, ResearchOptions } from '@/types/researc
  */
 export type DeepResearchAcceptedFlag = {
   deepResearch?: boolean;
+  /** A file was asked for itself (ADR-315): the reply is already in the thread. */
+  fileAnswer?: boolean;
 };
 
 /** The accepted answer a surface hands to `handOver`. */

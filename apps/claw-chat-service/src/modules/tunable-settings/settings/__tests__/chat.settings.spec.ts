@@ -74,6 +74,14 @@ describe('chat settings registry', () => {
     ['archiveLookupMaxFiles', 10],
     ['archiveHistoryMessages', 6],
     ['archivePlannerMinOutputTokens', 120],
+    ['linkFileTimeoutMs', 90_000],
+    ['linkFilePlannerMinOutputTokens', 200],
+    ['linkFileFallbackMaxChars', 80],
+    ['linkFileFallbackMaxWords', 1],
+    ['writerFormatTargetMaxWords', 5],
+    ['linkFileFollowUpMaxChars', 160],
+    ['linkFileContextTurns', 6],
+    ['linkFileContextTurnMaxChars', 200],
   ] as const)('%s defaults to the value the old constant had', (name, expected) => {
     expect(settings[name].default).toBe(expected);
   });
@@ -100,6 +108,14 @@ describe('chat settings registry', () => {
     ['archiveLookupMaxFiles', 1, 50, 1, 'count'],
     ['archiveHistoryMessages', 1, 20, 1, 'count'],
     ['archivePlannerMinOutputTokens', 60, 2_000, 20, 'tokens'],
+    ['linkFileTimeoutMs', 10_000, 290_000, 10_000, 'ms'],
+    ['linkFilePlannerMinOutputTokens', 60, 2_000, 20, 'tokens'],
+    ['linkFileFallbackMaxChars', 0, 400, 10, 'characters'],
+    ['linkFileFallbackMaxWords', 0, 5, 1, 'count'],
+    ['writerFormatTargetMaxWords', 1, 20, 1, 'count'],
+    ['linkFileFollowUpMaxChars', 0, 1_000, 10, 'characters'],
+    ['linkFileContextTurns', 0, 20, 1, 'count'],
+    ['linkFileContextTurnMaxChars', 40, 1_000, 20, 'characters'],
     ['providerBreakerOpenMs', 60_000, 3_600_000, 60_000, 'ms'],
     ['deepResearchReportWords', 2000, 6000, 500, 'count'],
     ['deepResearchReportWordsLarge', 2000, 6000, 500, 'count'],
@@ -119,7 +135,7 @@ describe('chat settings registry', () => {
 
   it('keeps every key under the chat scope with a unit, description, group and appliesAt', () => {
     expect(chatSettingsRegistry.scope).toBe('chat');
-    expect(chatSettingsRegistry.definitions).toHaveLength(46);
+    expect(chatSettingsRegistry.definitions).toHaveLength(54);
     for (const definition of chatSettingsRegistry.definitions) {
       expect(definition.key.startsWith('chat.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -271,6 +287,13 @@ describe('chat settings registry', () => {
       'chat.deepResearchWriterLockTtlMs',
       'chat.generationConcurrencyMaxPerUser',
       'chat.generationConcurrencySlotTtlMs',
+      'chat.linkFileContextTurnMaxChars',
+      'chat.linkFileContextTurns',
+      'chat.linkFileFallbackMaxChars',
+      'chat.linkFileFallbackMaxWords',
+      'chat.linkFileFollowUpMaxChars',
+      'chat.linkFilePlannerMinOutputTokens',
+      'chat.linkFileTimeoutMs',
       'chat.maxPromptTemplatesPerUser',
       'chat.mediaToolCallsPerAnswer',
       'chat.mediaToolTurnBudget',
@@ -284,6 +307,7 @@ describe('chat settings registry', () => {
       'chat.runtimeV2TransientProviderRetries',
       'chat.webFetchesPerAnswer',
       'chat.webSearchesPerAnswer',
+      'chat.writerFormatTargetMaxWords',
     ]);
   });
 });

@@ -15,8 +15,12 @@ export function firstTableRows(markdown: string): string[][] | null {
 
 /** A table as rows of plain-text cells, header first, padded to one width. */
 export function tableRows(table: TableBlock): string[][] {
-  const columns = Math.max(table.header.length, ...table.rows.map((row) => row.length), 1);
+  // A loop: spreading a very long table into Math.max overflows the stack.
+  const columns = table.rows.reduce(
+    (most, row) => Math.max(most, row.length),
+    Math.max(table.header.length, 1),
+  );
   const toRow = (cells: TableBlock['header']): string[] =>
-    Array.from({ length: columns }, (_, index) => inlineText(cells[index] ?? []).trim());
+    Array.from({ length: columns }, (_, index) => inlineText(cells.at(index) ?? []).trim());
   return [...(table.header.length > 0 ? [toRow(table.header)] : []), ...table.rows.map(toRow)];
 }

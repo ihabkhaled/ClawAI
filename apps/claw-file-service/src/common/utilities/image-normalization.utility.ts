@@ -3,6 +3,7 @@ import bmp from 'bmp-js';
 import convertHeic from 'heic-convert';
 import sharp from 'sharp';
 import { BusinessException } from '../errors';
+import { wholeFileMemoryBudget } from './whole-file-memory-budget.utility';
 import {
   BMP_BYTES_PER_PIXEL_RGBA,
   BMP_HEADER_MIN_BYTES,
@@ -10,8 +11,11 @@ import {
   BMP_IMAGE_MIME_TYPES,
   BMP_MAX_PIXELS,
   BMP_WIDTH_OFFSET,
+  EXIF_FIRST_TURNED_ORIENTATION,
   HEIC_JPEG_QUALITY,
   HEIF_IMAGE_MIME_TYPES,
+  IMAGE_CONVERSION_TIMEOUT_CODE,
+  IMAGE_TOO_LARGE_CODE,
   NORMALIZED_IMAGE_BACKGROUND,
   NORMALIZED_IMAGE_CODE,
   NORMALIZED_IMAGE_EXTENSION,
@@ -19,10 +23,14 @@ import {
   OPAQUE_ALPHA,
   SHARP_IMAGE_MIME_TYPES,
   SHARP_JPEG_QUALITY,
+  SHARP_TIMEOUT_PREFIX,
 } from '../../modules/files/constants/image-normalization.constants';
-import type {
-  NormalizedImageUpload,
-  NormalizeImageInput,
+import {
+  type ImageLimits,
+  type ImageSize,
+  type NormalizedImageUpload,
+  type NormalizeImageInput,
+  type PixelSize,
 } from '../../modules/files/types/image-normalization.types';
 
 const logger = new Logger('ImageNormalization');
@@ -137,4 +145,130 @@ export async function normalizeImageUpload(
     logger.warn(`normalizeImageUpload: ${mimeType} did not decode: ${reason}`);
     throw decodeFailure('the file is damaged or uses an unsupported variant');
   }
+}
+
+/**
+ * A real format conversion of an already scanned image (ADR-315): the pixels are re-encoded, nothing
+ * is redrawn. An animated source gives its first frame. The result is never wider, taller or larger
+ * in pixels than the limits, the decode holds its place in the shared memory budget, and the
+ * encoder is stopped at the time limit. Throws a typed 422 when it cannot be done.
+ */
+export async function convertImage(
+  buffer: Buffer,
+  mimeType: string,
+  target: 'png' | 'jpg' | 'webp',
+  limits: ImageLimits,
+  size?: ImageSize,
+): Promise<Buffer> {
+  try {
+    const input = await decodableImage(buffer, mimeType, limits);
+    const source = await uprightSize(input);
+    const output = boundedSize(source, limits, size);
+    const pixels = source.width * source.height + output.width * output.height;
+    return await wholeFileMemoryBudget.run(pixels * BMP_BYTES_PER_PIXEL_RGBA, () => {
+      const image = sharp(input, { failOn: 'error' })
+        .timeout({ seconds: limits.timeoutSeconds })
+        .rotate();
+      if (size !== undefined) {
+        image.resize({ ...output, fit: 'fill' });
+      }
+      return encodeImage(image, target);
+    });
+  } catch (error: unknown) {
+    if (error instanceof BusinessException) {
+      throw error;
+    }
+    const reason = error instanceof Error ? error.message : 'unknown';
+    logger.warn(`convertImage: ${mimeType} -> ${target} failed: ${reason}`);
+    if (reason.startsWith(SHARP_TIMEOUT_PREFIX)) {
+      throw new BusinessException(
+        'This image took too long to convert.',
+        IMAGE_CONVERSION_TIMEOUT_CODE,
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
+    }
+    throw decodeFailure('the file is damaged or uses an unsupported variant');
+  }
+}
+
+/** HEIC and BMP are decoded first. Their size is unknown until then, so they take the largest place. */
+async function decodableImage(
+  buffer: Buffer,
+  mimeType: string,
+  limits: ImageLimits,
+): Promise<Buffer> {
+  const heif = HEIF_IMAGE_MIME_TYPES.has(mimeType);
+  return !heif && !BMP_IMAGE_MIME_TYPES.has(mimeType)
+    ? buffer
+    : wholeFileMemoryBudget.run(limits.maxPixels * BMP_BYTES_PER_PIXEL_RGBA, () =>
+        heif ? heifToJpeg(buffer) : bmpToJpeg(buffer),
+      );
+}
+
+function encodeImage(
+  image: ReturnType<typeof sharp>,
+  target: 'png' | 'jpg' | 'webp',
+): Promise<Buffer> {
+  if (target === 'png') {
+    return image.png().toBuffer();
+  }
+  return target === 'webp'
+    ? image.webp({ quality: SHARP_JPEG_QUALITY }).toBuffer()
+    : image
+        .flatten({ background: NORMALIZED_IMAGE_BACKGROUND })
+        .jpeg({ quality: SHARP_JPEG_QUALITY })
+        .toBuffer();
+}
+
+/** Width and height as a viewer shows them, after the camera's rotation flag. */
+async function uprightSize(input: Buffer): Promise<PixelSize> {
+  const meta = await sharp(input).metadata();
+  const turned = (meta.orientation ?? 1) >= EXIF_FIRST_TURNED_ORIENTATION;
+  const width = meta.width ?? 1;
+  const height = meta.height ?? 1;
+  return turned ? { width: height, height: width } : { width, height };
+}
+
+/**
+ * The size of the output, in the source's shape. An asked size is cut down to the limits; a plain
+ * conversion is never shrunk behind the user's back, so one over the limits is refused.
+ */
+function boundedSize(source: PixelSize, limits: ImageLimits, size?: ImageSize): PixelSize {
+  const largest = Math.min(
+    limits.maxSidePx / source.width,
+    limits.maxSidePx / source.height,
+    Math.sqrt(limits.maxPixels / (source.width * source.height)),
+  );
+  if (size === undefined) {
+    if (largest < 1) {
+      throw new BusinessException(
+        'This image has more pixels than can be converted.',
+        IMAGE_TOO_LARGE_CODE,
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
+    }
+    return source;
+  }
+  const asked = askedScale(source, size);
+  const scale = Math.min(asked, largest);
+  const whole = asked > largest ? Math.floor : Math.round;
+  return {
+    width: Math.max(1, whole(source.width * scale)),
+    height: Math.max(1, whole(source.height * scale)),
+  };
+}
+
+function askedScale(source: PixelSize, size: ImageSize): number {
+  if (size.scalePercent !== undefined) {
+    return size.scalePercent / 100;
+  }
+  return Math.min(
+    size.width === undefined ? Number.POSITIVE_INFINITY : size.width / source.width,
+    size.height === undefined ? Number.POSITIVE_INFINITY : size.height / source.height,
+  );
+}
+
+export async function imageSize(buffer: Buffer): Promise<{ width: number; height: number }> {
+  const { width, height } = await sharp(buffer).metadata();
+  return { width: width ?? 0, height: height ?? 0 };
 }
