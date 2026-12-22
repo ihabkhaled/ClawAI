@@ -155,6 +155,32 @@ describe('ArchiveTurnManager', () => {
     });
   });
 
+  // Seen live: the planner once answered the reply with "lock the new zip with it".
+  describe('the reply that opens the archive', () => {
+    const replyTo = async (request: string): Promise<void> => {
+      answer = '{"action":"REPACKAGE","newPassword":"SECRET_1","format":"ZIP"}';
+      await handle([
+        user(request, ['arc']),
+        assistant(ArchiveResultCode.PASSWORD_REQUIRED),
+        user(PASSWORD),
+      ]);
+    };
+
+    it('does not lock the new zip with it', async () => {
+      await replyTo('extract all of it into a zip');
+
+      expect(call()['protection']).toBe(ArchiveOutputProtection.NONE);
+      expect(call()).not.toHaveProperty('outputPassword');
+    });
+
+    it('keeps the protection the interrupted request asked for', async () => {
+      await replyTo('zip it with a password');
+
+      expect(call()['protection']).toBe(ArchiveOutputProtection.PASSWORD);
+      expect(call()).not.toHaveProperty('outputPassword');
+    });
+  });
+
   describe('a new password is never a guess', () => {
     beforeEach(() => {
       state = OPEN;

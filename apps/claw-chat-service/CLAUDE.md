@@ -2803,4 +2803,6 @@ Both models failing delivers a sources-only PARTIAL in the chat message and writ
   `archive-password-messages.spec.ts` holds the sentences users really wrote: add to it, never weaken it.
 - Every history read for a model or search goes through `redactArchiveHistory`; a single message leaving goes
   through `redactArchivePasswords`. Keep that true for any new sender.
+- The reply to the source-password question never locks the new archive, whatever the planner answered
+  (`withoutAnswerAsNewPassword`); only the interrupted request can ask for that.
 - Only the normal send path runs it. Compare, Consensus and Escalation do not yet.

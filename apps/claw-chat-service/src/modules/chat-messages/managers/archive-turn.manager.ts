@@ -25,6 +25,7 @@ import {
   lastArchiveResult,
   protectionOf,
   withMessagePassword,
+  withoutAnswerAsNewPassword,
 } from '../utilities/archive-turn.utility';
 import type {
   ArchiveOperationCall,
@@ -177,7 +178,7 @@ export class ArchiveTurnManager {
       readChatSetting(this.tunables, chatSettingsRegistry.settings.archivePlannerMinOutputTokens),
       parseArchivePlan,
     );
-    return answered ?? fallbackPlan(turn);
+    return answered === null ? fallbackPlan(turn) : withoutAnswerAsNewPassword(turn, answered);
   }
 
   private toCall(userId: string, turn: ArchiveTurnState, plan: ArchivePlan): ArchiveOperationCall {

@@ -74,16 +74,45 @@ export function fallbackPlan(turn: ArchiveTurnState): ArchivePlan {
   );
 }
 
+// The reply to "what is its password?" opens the archive: the new file is locked only if the
+// interrupted request asked for that, whatever the planner answered.
+export function withoutAnswerAsNewPassword(turn: ArchiveTurnState, plan: ArchivePlan): ArchivePlan {
+  const { previousResult, latest, latestPasswords, latestClear, passwords, target } = turn;
+  const chosen =
+    plan.newPassword.kind === 'CANDIDATE' ? passwords.at(plan.newPassword.index) : undefined;
+  const isAnswer =
+    ASKED_FOR_ARCHIVE_PASSWORD.has(previousResult ?? '') &&
+    latestPasswords.length === 1 &&
+    chosen === latestPasswords[0];
+  if (!isAnswer) {
+    return plan;
+  }
+  const own = fallbackArchivePlan(
+    latest.content,
+    target.locked,
+    passwords.length,
+    latestClear.length,
+  );
+  const interrupted = interruptedRequest(turn);
+  return FILE_ACTIONS.has(own.action) || interrupted === undefined
+    ? plan
+    : { ...plan, newPassword: interrupted.newPassword };
+}
+
+// The request that was interrupted: a wrong guess or a bare answer in between is not it.
+function interruptedRequest(turn: ArchiveTurnState): ArchivePlan | undefined {
+  return turn.earlier
+    .map((message) => requestOf(message, turn))
+    .find((plan) => FILE_ACTIONS.has(plan.action));
+}
+
 // An answer to the last reply's question carries on the request that asked it.
 function followUpPlan(turn: ArchiveTurnState): ArchivePlan | null {
   const { previousResult, latestPasswords, latest } = turn;
   if (previousResult === null) {
     return null;
   }
-  // The request that was interrupted: a wrong guess or a bare answer in between is not it.
-  const interrupted = turn.earlier
-    .map((message) => requestOf(message, turn))
-    .find((plan) => FILE_ACTIONS.has(plan.action));
+  const interrupted = interruptedRequest(turn);
   const picked = ASKED_FOR_FORMAT.has(previousResult) ? namedFormatOf(latest.content) : undefined;
   if (picked !== undefined && interrupted !== undefined) {
     return { ...interrupted, action: ArchiveTurnAction.REPACKAGE, format: picked };

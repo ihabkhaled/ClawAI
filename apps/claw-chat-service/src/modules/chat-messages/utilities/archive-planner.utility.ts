@@ -46,6 +46,7 @@ export function buildArchivePlannerPrompt(input: ArchivePlannerInput): string {
     'newPassword is only about the NEW archive: the SECRET it must be protected with; SAME for "the same password as the original"; UNSPECIFIED when protection is asked for but no password is given; null when no protection is asked for.',
     'A follow-up such as "try again" or "now" repeats the earlier request.',
     'When the previous step asked for the archive password and the latest message gives it, keep the action of the earlier request.',
+    'The password that answers that question opens the archive: it is never the newPassword.',
     'When the previous step asked for the new password and the latest message gives it, action is REPACKAGE, newPassword is that SECRET and format stays as before.',
     'When the previous step said a format or a password cannot be used and the latest message picks ZIP or 7Z, action is REPACKAGE and the password request stays as before.',
   ].join('\n');

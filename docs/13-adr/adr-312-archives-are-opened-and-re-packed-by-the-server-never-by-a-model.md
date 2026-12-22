@@ -37,6 +37,8 @@ On 2026-12-21 a user could not get a password-protected 7z opened or turned into
    (7-Zip is WASM, in process). The user's own message keeps what the user typed.
    - **What may protect a new archive:** only a value next to a password label, or the reply to our password
      question. A labelled value too unsure to set (several words, no quotes) is never set; the user is asked.
+     The answer to "what is this archive's password?" only opens it: it never locks the new archive, even when the
+     planner says so; the new file is locked only if the interrupted request asked for that.
    - **What is only tried and hidden:** in a message that mentions a password, or answers our question, every word
      mixing letters, digits and one of `!@#$%^&*~` (not `- . _ /`, so `iPhone-15` and `user_id2` stay; letters and digits
      are enough in a reply that is not a question). People write "here it is X", with nothing that marks the value.
