@@ -2,7 +2,7 @@
 
 Batch: file-studio-release-1
 Date: 2026-12-22
-Commits: pending
+Commits: d85f17885
 Verdict: PARTIAL
 
 First of two releases (expand, then use): auth-service and file-generation-service learn enum values that the next
