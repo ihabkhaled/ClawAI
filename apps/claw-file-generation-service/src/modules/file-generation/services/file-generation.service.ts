@@ -6,11 +6,15 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
-import { FileGenerationStatus } from '../../../generated/prisma';
+import { FileGenerationKind, FileGenerationStatus } from '../../../generated/prisma';
 import { FileGenerationRepository } from '../repositories/file-generation.repository';
 import { FileExecutionManager } from '../managers/file-execution.manager';
 import { FileGenerationEventsService } from './file-generation-events.service';
-import { FORMAT_TO_EXTENSION, FORMAT_TO_MIME_TYPE } from '../../../common/constants';
+import {
+  FORMAT_TO_EXTENSION,
+  FORMAT_TO_MIME_TYPE,
+  WRITABLE_FORMATS,
+} from '../../../common/constants';
 import {
   EXPORT_MODEL,
   EXPORT_PROMPT,
@@ -105,12 +109,9 @@ export class FileGenerationService implements OnModuleInit, OnModuleDestroy {
   async rebuildForUser(generationId: string, userId: string): Promise<FileGenerationRecord> {
     const generation = await this.getByIdForUser(generationId, userId);
     if ((generation.content ?? '').length === 0) {
-      throw new BusinessException(
-        'Nothing to rebuild this file from',
-        'FILE_CONTENT_UNAVAILABLE',
-        HttpStatus.CONFLICT,
-      );
+      throw this.nothingToRebuildFrom();
     }
+    this.refuseNextReleaseFile(generation);
     this.logger.log(`rebuildForUser: rebuilding ${generationId}`);
     await this.repository.updateStatus(generationId, FileGenerationStatus.QUEUED, {
       errorCode: undefined,
@@ -265,6 +266,7 @@ export class FileGenerationService implements OnModuleInit, OnModuleDestroy {
   }
 
   async retryGeneration(generationId: string): Promise<FileGenerationRecord> {
+    this.refuseNextReleaseFile(await this.getById(generationId));
     this.logger.log(`retryGeneration: retrying file generation ${generationId}`);
     await this.repository.updateStatus(generationId, FileGenerationStatus.QUEUED, {
       errorCode: undefined,
@@ -273,6 +275,27 @@ export class FileGenerationService implements OnModuleInit, OnModuleDestroy {
     this.logger.log(`file_generation.retried id=${generationId}`);
     void this.processJob(generationId);
     return this.getById(generationId);
+  }
+
+  /**
+   * A file of the next release, met after a rollback to this one: its content can be a specification, and it needs a
+   * renderer this release does not have. Trying would turn a finished file into a failed one.
+   */
+  private refuseNextReleaseFile({ kind, format }: FileGenerationRecord): void {
+    if (
+      kind !== FileGenerationKind.DOCUMENT ||
+      !WRITABLE_FORMATS.some((writable) => writable === format)
+    ) {
+      throw this.nothingToRebuildFrom();
+    }
+  }
+
+  private nothingToRebuildFrom(): BusinessException {
+    return new BusinessException(
+      'Nothing to rebuild this file from',
+      'FILE_CONTENT_UNAVAILABLE',
+      HttpStatus.CONFLICT,
+    );
   }
 
   private async processJob(generationId: string): Promise<void> {

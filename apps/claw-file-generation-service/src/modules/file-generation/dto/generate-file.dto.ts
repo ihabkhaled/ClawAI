@@ -1,7 +1,7 @@
 import { isEmptyOrPromptEcho } from '@claw/shared-utilities';
 import { z } from 'zod';
 
-import { FileFormat } from '../../../generated/prisma';
+import { WRITABLE_FORMATS } from '../../../common/constants';
 import { RENDER_PDF_MAX_CONTENT_CHARS } from '../constants/document-render.constants';
 import {
   EXPORT_MAX_CONTENT_CHARS,
@@ -14,7 +14,7 @@ export const generateFileSchema = z
     prompt: z.string().min(1).max(GENERATE_MAX_PROMPT_CHARS),
     content: z.string().min(1).max(GENERATE_MAX_CONTENT_CHARS),
     // A free string here reached Prisma and failed there as a 500.
-    format: z.nativeEnum(FileFormat),
+    format: z.enum(WRITABLE_FORMATS),
     provider: z.string().min(1).max(50),
     model: z.string().min(1).max(100),
     userId: z.string().min(1).max(100),
@@ -45,7 +45,7 @@ export type ListFileGenerationsQueryDto = z.infer<typeof listFileGenerationsQuer
  */
 export const exportFileSchema = z.object({
   content: z.string().min(1).max(EXPORT_MAX_CONTENT_CHARS),
-  format: z.nativeEnum(FileFormat),
+  format: z.enum(WRITABLE_FORMATS),
   title: z.string().trim().max(120).optional(),
 });
 

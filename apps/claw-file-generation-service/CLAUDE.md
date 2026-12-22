@@ -64,7 +64,8 @@ npm run prisma:generate  # Regenerate Prisma client
 - `render-pdf` accepts `RENDER_PDF_MAX_CONTENT_CHARS` (600,000, Live exports with captions); the user export keeps
   its own smaller cap.
 - The internal `generate` prompt must accept chat's whole message (100k). A
-  `format` is `z.nativeEnum(FileFormat)` everywhere.
+  `format` is one of `WRITABLE_FORMATS`, never a free string: the database enum also knows the formats of the next
+  release (expand, then use), which this one can read but not make.
 
 ## Rendering (ADR-107)
 

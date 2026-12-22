@@ -1262,6 +1262,8 @@ test('every compose up names its services from a closed list, so no path can rea
   const allowed = new Set([
     '"$CLAMAV_SERVICE"',
     '"$HIGHLIGHT_SCANNER_SERVICE"',
+    // A literal application service of the services file (convert-worker-compose.test.mjs pins it).
+    '"$CONVERT_WORKER_SERVICE"',
     '"$FILE_SERVICE"',
     '"${BULK_SERVICES[@]}"',
     '"${OTHER_IMAGE_SERVICES[@]}"',

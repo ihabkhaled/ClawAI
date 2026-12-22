@@ -238,7 +238,7 @@
         "FileGenerationAsset",
         "FileGenerationEvent"
       ],
-      "testFiles": 30,
+      "testFiles": 31,
       "testRunner": "vitest"
     },
     {

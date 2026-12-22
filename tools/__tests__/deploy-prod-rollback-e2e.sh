@@ -5,14 +5,22 @@
 # Runs the REAL scripts/deploy-prod.sh in a throwaway git repository against a
 # throwaway compose project whose services can be made deliberately unhealthy:
 # first deployment, several services at once, a scaled service, a failed build,
-# a service that was already broken, and a release that applied a migration.
+# a service that was already broken, a release that applied a migration, one
+# whose rows the previous image cannot read (scripts/rollback), and a release
+# that adds a service and an internal network to a running one.
 #
 # Two engines, the same assertions:
 #   bash tools/__tests__/deploy-prod-rollback-e2e.sh
-#       a REAL Docker daemon (tiny alpine images, about three minutes)
+#       a REAL Docker daemon (tiny alpine images, about twelve minutes)
 #   CLAW_ROLLBACK_REHEARSAL_FAKE=1 bash tools/__tests__/deploy-prod-rollback-e2e.sh
 #       a fake daemon, no Docker needed; this is what CI runs
 #       (tools/__tests__/deploy-prod.test.mjs)
+#
+# A deployment is run by the deployer of the PREVIOUS release (the script copies
+# itself before the checkout moves), so the first release that adds something
+# meets the old script. CLAW_NETWORK_REHEARSAL_DEPLOYER=<path of a deploy-prod.sh>
+# runs the new-network scenario with that one:
+#   git show <deployed sha>:scripts/deploy-prod.sh >/tmp/old.sh
 #
 # With a real daemon it cannot touch another stack:
 #   * the copy of the deployer it runs has its compose project renamed to
@@ -251,13 +259,16 @@ fi
 
 # ─── The deployer under test, renamed to the throwaway project ───────────────
 mkdir -p "$WORK/deployer" "$WORK/bin"
-sed -e "s/^COMPOSE_PROJECT=\"claw\"\$/COMPOSE_PROJECT=\"$PROJECT\"/" \
-  -e "s/^    -p claw\$/    -p $PROJECT/" \
-  "$REPO_ROOT/scripts/deploy-prod.sh" | tr -d '\r' >"$DEPLOYER"
-if grep -qE -- '^[[:space:]]*-p claw$|^COMPOSE_PROJECT="claw"$' "$DEPLOYER" || ! grep -q -- "$PROJECT" "$DEPLOYER"; then
-  echo "refusing to run: the deployer's compose project could not be renamed away from 'claw'"
-  exit 2
-fi
+install_deployer() {
+  sed -e "s/^COMPOSE_PROJECT=\"claw\"\$/COMPOSE_PROJECT=\"$PROJECT\"/" \
+    -e "s/^    -p claw\$/    -p $PROJECT/" \
+    "$1" | tr -d '\r' >"$DEPLOYER"
+  if grep -qE -- '^[[:space:]]*-p claw$|^COMPOSE_PROJECT="claw"$' "$DEPLOYER" || ! grep -q -- "$PROJECT" "$DEPLOYER"; then
+    echo "refusing to run: the deployer's compose project could not be renamed away from 'claw'"
+    exit 2
+  fi
+}
+install_deployer "$REPO_ROOT/scripts/deploy-prod.sh"
 
 cat >"$WORK/bin/docker" <<WRAPPER
 #!/usr/bin/env bash
@@ -522,6 +533,131 @@ assert_equals "it does not claim there is no previous image for it" "$(printf '%
 wait_all_healthy web
 assert_equals "web is back on v1" "$(releases_of web)" "healthy v1"
 assert_equals "the other services are back and healthy" "$(releases_of chat)" "healthy v1"
+
+# ─── 8. A migration whose rows the previous image cannot read ────────────────
+# auth-service, 2026-12-22: the previous Prisma client refuses every plan that has a rule with an enum value it does
+# not know, so putting the image back is not enough. A person runs scripts/rollback/<migration>.sql; the deployer names
+# the file on both ways back and never runs it.
+MIGRATION='20261222000000_rbproof_rows'
+SQL='DELETE FROM rbproof_rows;'
+UNREADABLE="THE OLDER IMAGE CANNOT READ the rows $MIGRATION wrote"
+write_service extra healthy v1
+write_service web healthy v1
+SHA_V8="$(commit 'v8: all good again')"
+deploy "$SHA_V8" >/dev/null
+mkdir -p "$SRC/apps/claw-web/prisma/migrations/$MIGRATION" "$SRC/scripts/rollback"
+printf "ALTER TYPE kind ADD VALUE 'NEW';\nINSERT 1;\n" >"$SRC/apps/claw-web/prisma/migrations/$MIGRATION/migration.sql"
+printf '%s\n' "$SQL" >"$SRC/scripts/rollback/$MIGRATION.sql"
+write_service web healthy v9
+write_service worker broken v9
+out="$(deploy "$(commit 'v9: rows the previous web cannot read, and worker broken')")"
+SHA_V9="$(git -C "$SRC" rev-parse HEAD)"
+echo "--- failed release with unreadable rows output ---"
+printf '%s\n' "$out" | sed -n '/ROLLING BACK/,$p'
+echo "---------------------------------------------------"
+wait_all_healthy web
+assert_contains "the rollback says which rows the older image cannot read" "$out" "$UNREADABLE"
+assert_contains "and names the file a person runs" "$out" "git show $SHA_V9:scripts/rollback/$MIGRATION.sql"
+assert_equals "it never runs that file" "$(printf '%s\n' "$out" | grep -c "$SQL")" "0"
+assert_equals "web is back on v1" "$(releases_of web)" "healthy v1"
+
+write_service worker healthy v1
+SHA_V10="$(commit 'v10: the same release, repaired')"
+out="$(deploy "$SHA_V10")"
+status=$?
+assert_equals "the repaired release succeeds" "$status" "0"
+assert_equals "and names no rollback file" "$(printf '%s\n' "$out" | grep -c "$UNREADABLE")" "0"
+out="$(CLAW_DEPLOY_ALLOW_ROLLBACK=1 deploy "$SHA_V8")"
+status=$?
+assert_equals "an operator's own rollback to the older commit succeeds" "$status" "0"
+[ "$status" -ne 0 ] && printf '%s\n' "$out" | tail -n 40
+# Run while a newer container is still up, that one would write the rows again: so only at the end.
+assert_contains "it says so too, once the older containers are up" "${out#*Deployment successful.}" "$UNREADABLE"
+assert_contains "and names the file in the release it leaves" "$out" "git show $SHA_V10:scripts/rollback/$MIGRATION.sql"
+assert_equals "web runs the older release" "$(releases_of web)" "healthy v1"
+
+# ─── 9. A release that adds a service and a network to a running one ─────────
+# The file studio: convert-worker, and an internal network it shares with file-service only.
+networks_of() {
+  local cid
+  for cid in $(containers "$1"); do
+    "$REAL_DOCKER" inspect --format '{{range $name, $_ := .NetworkSettings.Networks}}{{println $name}}{{end}}' "$cid"
+  done | grep . | sort | tr '\n' ' ' | sed 's/ $//'
+}
+compose_with() { # <with|without the worker>
+  sed -i '/^  file-service:$/,$d' "$SRC/docker/docker-compose.prod.services.yml"
+  local service
+  for service in file-service convert-worker; do
+    [ "$service" = convert-worker ] && [ "$1" = without ] && continue
+    printf '  %s:\n    build:\n      context: ..\n      dockerfile: apps/claw-%s/Dockerfile\n' "$service" "$service"
+    printf '    restart: unless-stopped\n    stop_grace_period: 1s\n    init: true\n'
+    printf "    healthcheck:\n      test: ['CMD', 'grep', '-q', '^healthy', '/app/state']\n"
+    printf '      interval: 1s\n      timeout: 3s\n      retries: 2\n      start_period: 0s\n    networks:\n'
+    [ "$service" = file-service ] && printf '      - default\n'
+    [ "$1" = with ] && printf '      - convert-link\n'
+  done >>"$SRC/docker/docker-compose.prod.services.yml"
+  if [ "$1" = with ]; then
+    printf 'networks:\n  convert-link:\n    name: %s-convert-link\n    driver: bridge\n    internal: true\n' "$PROJECT"
+    printf '    driver_opts:\n      com.docker.network.bridge.gateway_mode_ipv4: isolated\n'
+    printf "      com.docker.network.bridge.inhibit_ipv4: 'true'\n"
+  fi >>"$SRC/docker/docker-compose.prod.services.yml"
+}
+everything_healthy() {
+  local service
+  for service in web chat worker extra file-service; do
+    wait_all_healthy "$service"
+    printf '%s=%s;' "$service" "$(health_of "$service" | tr ' ' '\n' | sort | uniq -c | tr -s ' ' | sed 's/^ //')"
+  done
+}
+ALL_HEALTHY='web=1 healthy;chat=4 healthy;worker=1 healthy;extra=1 healthy;file-service=1 healthy;'
+
+compose_with without
+write_service file-service healthy v1
+deploy "$(commit 'v11: file-service, no worker yet')" >/dev/null
+assert_equals "before: every service is healthy" "$(everything_healthy)" "$ALL_HEALTHY"
+
+[ -n "${CLAW_NETWORK_REHEARSAL_DEPLOYER:-}" ] && install_deployer "$CLAW_NETWORK_REHEARSAL_DEPLOYER"
+WORKER_FIRST="$(grep -c '^ensure_convert_worker_first()' "$DEPLOYER" || true)"
+echo "new-network scenario with a deployer that brings the worker up first: $WORKER_FIRST"
+
+compose_with with
+write_service convert-worker broken v12
+write_service file-service healthy v12
+file_service_before="$(containers file-service)"
+out="$(deploy "$(commit 'v12: the new worker does not start')")"
+status=$?
+assert_equals "a worker that does not start fails the release" "$([ "$status" -ne 0 ] && echo nonzero || echo zero)" "nonzero"
+assert_equals "and every running service is up" "$(everything_healthy)" "$ALL_HEALTHY"
+assert_equals "file-service runs the previous release" "$(releases_of file-service)" "healthy v1"
+assert_equals "the worker is gone" "$(containers convert-worker)" ""
+if [ "$WORKER_FIRST" = 1 ]; then
+  assert_equals "file-service was never replaced" "$(containers file-service)" "$file_service_before"
+fi
+
+write_service convert-worker healthy v13
+write_service web broken v13
+out="$(deploy "$(commit 'v13: the worker is fine, another service is not')")"
+status=$?
+assert_equals "a release that fails elsewhere is rolled back" "$([ "$status" -ne 0 ] && echo nonzero || echo zero)" "nonzero"
+assert_equals "every service is up again" "$(everything_healthy)" "$ALL_HEALTHY"
+assert_equals "file-service runs the previous release again" "$(releases_of file-service)" "healthy v1"
+assert_equals "no failed rollback is reported" "$(printf '%s' "$out" | grep -c 'ROLLBACK FAILED' || true)" "0"
+if [ "$FAKE" != 1 ]; then
+  assert_equals "file-service left the new network" "$(networks_of file-service)" "${PROJECT}_default"
+fi
+
+write_service web healthy v1
+SHA_V14="$(commit 'v14: the release that adds the worker, repaired')"
+out="$(deploy "$SHA_V14")"
+status=$?
+assert_equals "the repaired release succeeds, with the network of the failed one still there" "$status" "0"
+[ "$status" -ne 0 ] && printf '%s\n' "$out" | tail -n 40
+assert_equals "every service is up" "$(everything_healthy)" "$ALL_HEALTHY"
+assert_equals "the worker runs" "$(health_of convert-worker)" "healthy"
+if [ "$FAKE" != 1 ]; then
+  assert_equals "file-service is on both networks" "$(networks_of file-service)" "$PROJECT-convert-link ${PROJECT}_default"
+  assert_equals "the worker is on the new one only" "$(networks_of convert-worker)" "$PROJECT-convert-link"
+fi
 
 printf '\n%s passed, %s failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

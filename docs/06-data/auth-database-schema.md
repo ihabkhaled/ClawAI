@@ -116,6 +116,13 @@ See `docs/13-adr/adr-140-dynamic-trial-length.md`.
 Migrations `20261013100000_add_plugins_plan_gate`, `20261013120000_add_plugin_calls_feature` (the `PlanFeatureKey` value) and
 `20261013120100_plugin_calls_plan_limits`.
 
+### FILE_TRANSFORM (2026-12-22)
+
+`20261222100000_add_file_transform_feature` adds the value `FILE_TRANSFORM` (files made without AI) to `PlanFeatureKey`, alone,
+one release before any plan has a number for it (expand, then use). A Prisma client refuses a whole query when one row holds a
+value it does not know (`Value 'FILE_TRANSFORM' not found in enum`), so a rollback must land on a release that knows it, or no
+plan can be read. Until the next release nothing reserves it and the Usage page has no row for it.
+
 ### credit_free_allowance_usage
 
 > Amended 2026-10-02: `provider` is always `'*'` (one total per user per month across all credit connectors). Migration `20261002120000_free_allowance_single_total` folds old per-provider rows into it.

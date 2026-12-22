@@ -1,4 +1,8 @@
-import { type FileFormat, type FileGenerationStatus } from '../../../generated/prisma';
+import {
+  type FileFormat,
+  type FileGenerationKind,
+  type FileGenerationStatus,
+} from '../../../generated/prisma';
 
 export type FileGenerationRecord = {
   id: string;
@@ -9,6 +13,7 @@ export type FileGenerationRecord = {
   prompt: string;
   content: string | null;
   format: FileFormat;
+  kind: FileGenerationKind;
   filename: string | null;
   title: string | null;
   description: string | null;

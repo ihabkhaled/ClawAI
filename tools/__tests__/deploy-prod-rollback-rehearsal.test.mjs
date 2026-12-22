@@ -12,19 +12,21 @@ import { repoPath } from '../lib/repo.mjs';
 
 const gitBash = 'C:/Program Files/Git/bin/bash.exe';
 const bashBinary = process.platform === 'win32' && existsSync(gitBash) ? gitBash : 'bash';
-// Same limit as the end-to-end rehearsal in deploy-prod.test.mjs: past 7 minutes it is hung.
+// Same limit as the end-to-end rehearsal in deploy-prod.test.mjs: past 7 minutes it is hung. A real daemon builds
+// images and waits for real healthchecks: 12 minutes were measured, 25 is hung.
 const REHEARSAL_TIMEOUT_MS = 420_000;
+const REAL_DOCKER_TIMEOUT_MS = 1_500_000;
 
 // A failed deployment used to leave the broken image under :latest and the
 // broken containers running (v1.239.0, auth-service down until the next
 // release). The behaviour is proven by this rehearsal: the real deployer, a
 // fake daemon. The same file runs against a real daemon when
-// CLAW_DEPLOY_DOCKER_REHEARSAL=1 (about three minutes, opt-in).
+// CLAW_DEPLOY_DOCKER_REHEARSAL=1 (about twelve minutes, opt-in).
 function runRollbackRehearsal(fake) {
   const result = spawnSync(bashBinary, ['tools/__tests__/deploy-prod-rollback-e2e.sh'], {
     encoding: 'utf8',
     cwd: repoPath(),
-    timeout: REHEARSAL_TIMEOUT_MS,
+    timeout: fake ? REHEARSAL_TIMEOUT_MS : REAL_DOCKER_TIMEOUT_MS,
     killSignal: 'SIGKILL',
     env: { ...process.env, CLAW_ROLLBACK_REHEARSAL_FAKE: fake ? '1' : '0' },
   });

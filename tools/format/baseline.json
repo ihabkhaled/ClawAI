@@ -564,7 +564,6 @@
     "docs/04-backend/repository-layer-patterns.md": "2c63b1490029db86c98ad0ddd5a99765a1b8d1a24714ce40dfbf3a5877e6ae7d",
     "docs/04-backend/service-guide-workspace-activation.md": "76f0c54d287a319960bcb41aa3b94bc702d79bb70b3dd1fa9839fe79aa1f7790",
     "docs/04-backend/service-layer-patterns.md": "5ab18d17b1e5f64d292aad0c9770a317a42f6367e757756c130c602c33bef532",
-    "docs/06-data/filegen-database-schema.md": "ba8989c0ee59d9d023c9881edeb60b10c1d637ed20c0ec370ed45bc48e02ced2",
     "docs/06-data/memory-database-schema.md": "1e0c80e61cd404f3f8b48acc86938064505be54a7d79e2414007418e5f1103a9",
     "docs/06-data/ollama-database-schema.md": "ac24f7da96685c82865f1c73bbd4206b933c9ed7908412254ce6ddacc2efcf1e",
     "docs/07-integrations/comfyui-integration.md": "591a3de3c996f8eda5a9aaaa28abe72a0e8712f4d492de3982eb889284113142",

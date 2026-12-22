@@ -513,7 +513,10 @@ docker compose --env-file .env -p claw -f docker/docker-compose.prod.databases.y
 The checkout stays on the failed commit after a rollback, so a hand-run
 `compose up` there combines the new compose file with the previous images.
 And because a deployment runs the deployer that was on disk when it started, the
-release that first ships the rollback is not protected by it.
+release that first ships the rollback is not protected by it. The same holds for
+every later change of the deployer: land it in a push of its own, before the
+release that needs it. A push that changes only `scripts/` moves the checkout
+and rebuilds nothing.
 
 ## 3. Deployment state
 

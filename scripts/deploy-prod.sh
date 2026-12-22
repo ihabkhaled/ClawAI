@@ -103,7 +103,9 @@
 #     untracked host state this box owns (.env, certs/, .deploy/,
 #     infra/nginx/public-tls/*.conf)
 #   * reverse a Prisma migration — the prod entrypoint runs `migrate deploy`
-#     forward only (scripts/docker-entrypoint.prod.sh)
+#     forward only (scripts/docker-entrypoint.prod.sh). When the previous image
+#     cannot read rows a migration wrote, it says so and names the SQL a person
+#     runs (scripts/rollback, report_unreadable_rows)
 #   * print .env or any secret
 #
 # Docker disk clean-up (owner order 2026-12-14: production keeps its disk at about
@@ -371,6 +373,11 @@ OTHER_IMAGE_SERVICES=()
 # ensure_file_service_first recreates it ALONE and waits for it BEFORE those callers are recreated.
 FILE_SERVICE="file-service"
 FILE_SERVICE_RECREATED=0
+
+# The file conversion worker, called by file-service only. ensure_convert_worker_first recreates it ALONE and waits for
+# it BEFORE file-service, so a new file-service never meets a worker that is missing or of the previous release.
+CONVERT_WORKER_SERVICE="convert-worker"
+CONVERT_WORKER_RECREATED=0
 
 # file-service's scanner (ADR-262). It is declared in the DATABASES compose file, which the deployer otherwise never
 # applies, so its pinned image and infra/clamav-fileservice/clamd.conf used to reach production only by hand.
@@ -2083,8 +2090,31 @@ applied_migrations() {
   done
 }
 
+# A migration that only adds can still stop the previous image: its Prisma client refuses a whole query when one row
+# holds an enum value it does not know (FILE_TRANSFORM, 2026-12-22: a rolled-back auth-service could read no plan).
+# The value and the rows therefore belong in two releases. When one release carries both, it ships
+# scripts/rollback/<migration>.sql. This deployer never runs that file, because it never reverses a migration; it names
+# it, so that a person can.
+#
+# report_unreadable_rows <commit that holds the migrations>
+report_unreadable_rows() {
+  local commit="$1" shipped path app migration
+  shipped="$(grep -E '^apps/[^/]+/prisma/migrations/[^/]+/migration\.sql$' "$CHANGED_FILES_FILE" 2>/dev/null || true)"
+  # shellcheck disable=SC2046
+  for path in $shipped; do
+    app="${path%%/prisma/*}"
+    migration="$(basename "$(dirname "$path")")"
+    git cat-file -e "$commit:scripts/rollback/$migration.sql" 2>/dev/null || continue
+    # Without a new value in this change, the image that goes back knows them all.
+    git grep -q 'ADD VALUE' "$commit" -- $(printf '%s\n' "$shipped" | grep -F "$app/") || continue
+    err "  THE OLDER IMAGE CANNOT READ the rows $migration wrote. Run this file by hand NOW"
+    err "  (docs/PRODUCTION_DEPLOYMENT.md, 2.5a): git show $commit:scripts/rollback/$migration.sql"
+  done
+}
+
 report_migrations() {
   local applied="$1" shipped
+  report_unreadable_rows "$DEPLOYMENT_TARGET_SHA"
   shipped="$(grep -E '/prisma/migrations/[^/]+/migration\.sql$' "$CHANGED_FILES_FILE" 2>/dev/null || true)"
   if [ -n "$applied" ]; then
     err "  DATABASE MIGRATIONS RAN during this deployment and were NOT reversed:"
@@ -2369,6 +2399,36 @@ ensure_highlight_scanner() {
   fi
   if [ "$scanner_planned" = "1" ]; then
     rm -f "$HIGHLIGHT_PENDING_FILE"
+  fi
+}
+
+# Recreates the file conversion worker ALONE and waits for it BEFORE file-service, its only caller, is recreated.
+#
+# This is the first container move of a release that adds the worker, and so also the moment compose creates the new
+# network the two share. A network or a worker that cannot start therefore fails the deployment here, with every
+# application container still running as it was; the recorded SHA is unchanged. The worker has no replicas and no
+# state, so a plain recreate is safe. Only when the worker is in the plan; nothing changes otherwise.
+ensure_convert_worker_first() {
+  local svc planned=0
+  CONVERT_WORKER_RECREATED=0
+  for svc in "${PLAN_SERVICES[@]}"; do
+    [ "$svc" = "$CONVERT_WORKER_SERVICE" ] && planned=1
+  done
+  [ "$planned" = "1" ] || return 0
+
+  section "conversion worker first (alone, before file-service, its only caller):"
+  set_deployment_phase "deploying" "$CONVERT_WORKER_SERVICE"
+  if ! compose up -d --no-deps --no-build "$CONVERT_WORKER_SERVICE"; then
+    err ""
+    dump_diagnostics "$CONVERT_WORKER_SERVICE"
+    die "docker compose up failed for $CONVERT_WORKER_SERVICE. file-service was not recreated; the recorded deployed SHA is unchanged."
+  fi
+  CONVERT_WORKER_RECREATED=1
+  set_deployment_phase "verifying" "$CONVERT_WORKER_SERVICE"
+  if ! wait_for_service_health "$CONVERT_WORKER_SERVICE"; then
+    err ""
+    dump_diagnostics "$CONVERT_WORKER_SERVICE"
+    die "$CONVERT_WORKER_SERVICE did not become healthy within ${HEALTH_TIMEOUT_SECONDS}s. file-service was not recreated; the recorded deployed SHA is unchanged (docs/04-backend/service-guide-convert-worker.md, 'Rollout order')."
   fi
 }
 
@@ -3024,6 +3084,8 @@ main() {
   section "ClawAI Production Deployment"
   log ""
   log "Checkout:  $PROJECT_ROOT"
+  # Networks and `up` behave differently between releases of both (memory/deployment-lessons.md): keep the versions.
+  log "Docker:    engine $(docker version --format '{{.Server.Version}}' 2>/dev/null || printf unknown), compose $(docker compose version --short 2>/dev/null || printf unknown)"
   log "Requested: $target_rev"
 
   assert_clean_tree
@@ -3271,11 +3333,16 @@ main() {
   # The Highlight upload scanner first (ADR-259): healthy before the worker is recreated, or the deployment fails
   # here with no application container touched.
   ensure_highlight_scanner
+  # The conversion worker next, alone and healthy before file-service, its only caller, is recreated.
+  ensure_convert_worker_first
   # file-service next (ADR-262), alone and healthy before live, plugin and workspace (its callers) are recreated.
   ensure_file_service_first
   BULK_SERVICES=()
   for svc in "${PLAN_SERVICES[@]}"; do
     if [ "$svc" = "$FILE_SERVICE" ] && [ "$FILE_SERVICE_RECREATED" = "1" ]; then
+      continue
+    fi
+    if [ "$svc" = "$CONVERT_WORKER_SERVICE" ] && [ "$CONVERT_WORKER_RECREATED" = "1" ]; then
       continue
     fi
     if [ "$(service_container_ids "$svc" | grep -c . || true)" -gt 1 ]; then
@@ -3354,6 +3421,10 @@ main() {
   log ""
   log "Deployment successful."
   log "Recorded deployed SHA: $new_sha"
+  # An older commit deployed on purpose. Only now: a newer container that restarts would write the rows again.
+  if [ -n "$old_sha" ] && git merge-base --is-ancestor "$new_sha" "$old_sha" 2>/dev/null; then
+    report_unreadable_rows "$old_sha"
+  fi
 
   backup_after_release || true
 

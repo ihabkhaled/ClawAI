@@ -1,3 +1,5 @@
+import { type FileFormat } from '../../generated/prisma';
+
 export const FORMAT_TO_MIME_TYPE: Record<string, string> = {
   TXT: 'text/plain',
   MD: 'text/markdown',
@@ -9,6 +11,18 @@ export const FORMAT_TO_MIME_TYPE: Record<string, string> = {
   XLSX: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   PPTX: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   ZIP: 'application/zip',
+  ICS: 'text/calendar',
+  VCF: 'text/vcard',
+  SRT: 'application/x-subrip',
+  VTT: 'text/vtt',
+  IPYNB: 'application/x-ipynb+json',
+  TEX: 'application/x-tex',
+  EPUB: 'application/epub+zip',
+  STL: 'model/stl',
+  ODT: 'application/vnd.oasis.opendocument.text',
+  RTF: 'application/rtf',
+  PNG: 'image/png',
+  SVG: 'image/svg+xml',
 };
 
 export const FORMAT_TO_EXTENSION: Record<string, string> = {
@@ -22,4 +36,30 @@ export const FORMAT_TO_EXTENSION: Record<string, string> = {
   XLSX: 'xlsx',
   PPTX: 'pptx',
   ZIP: 'zip',
+  ICS: 'ics',
+  VCF: 'vcf',
+  SRT: 'srt',
+  VTT: 'vtt',
+  IPYNB: 'ipynb',
+  TEX: 'tex',
+  EPUB: 'epub',
+  STL: 'stl',
+  ODT: 'odt',
+  RTF: 'rtf',
+  PNG: 'png',
+  SVG: 'svg',
 };
+
+/** What this release can write. The database knows more: the formats of the next release, so its rows can be read. */
+export const WRITABLE_FORMATS = [
+  'TXT',
+  'MD',
+  'PDF',
+  'DOCX',
+  'CSV',
+  'JSON',
+  'HTML',
+  'XLSX',
+  'PPTX',
+  'ZIP',
+] as const satisfies readonly FileFormat[];

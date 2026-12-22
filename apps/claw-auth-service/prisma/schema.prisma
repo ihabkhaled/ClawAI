@@ -841,6 +841,8 @@ enum PlanFeatureKey {
   CONTEXT_PACKS
   /// AI-written files (F3d, ADR-110). Exports of existing answers never count.
   FILE_GENERATION
+  /// One file made without AI: convert, edit, trim, merge or zip. A count per UTC day, no tokens.
+  FILE_TRANSFORM
   /// One plugin or MCP tool call (plugins-and-mcp-design.md section 5). Reserved by plugin-service per invoke.
   PLUGIN_CALLS
   /// One Thread generation job (ADR-242), capped by the plan's two Thread columns; it has no feature rule.

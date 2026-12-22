@@ -30,6 +30,27 @@ enum FileFormat {
   XLSX
   PPTX
   ZIP
+  ICS
+  VCF
+  SRT
+  VTT
+  IPYNB
+  TEX
+  EPUB
+  STL
+  ODT
+  RTF
+  PNG
+  SVG
+}
+
+/// Which renderer makes the file: PDF, ZIP and TXT can come from more than one.
+enum FileGenerationKind {
+  DOCUMENT
+  NICHE
+  VISUAL
+  PROJECT
+  TRANSLATION
 }
 
 model FileGeneration {
@@ -41,6 +62,7 @@ model FileGeneration {
   prompt             String
   content            String?              @db.Text
   format             FileFormat
+  kind               FileGenerationKind   @default(DOCUMENT)
   filename           String?
   /// Named by the AI's own title, else the request (F3c, ADR-109).
   title              String?

@@ -224,6 +224,25 @@ describe('UsageViewService Thread allowance row', () => {
     });
   });
 
+  it('has no row for files made without AI: the plans have no number for them yet', async () => {
+    const evaluateObserved = vi.fn(({ feature }) => Promise.resolve({ feature }));
+    const service = new UsageViewService(
+      { sumTotalTokens: vi.fn().mockResolvedValue(0) } as never,
+      { findUserById: vi.fn().mockResolvedValue({ role: 'ADMIN', activePlanId: null }) } as never,
+      { findEffectiveForUser: vi.fn() } as never,
+      { evaluate: vi.fn(), evaluateObserved } as never,
+      { snapshot: vi.fn() } as never,
+      DEEP_RESEARCH_ALLOWANCE as never,
+      SWITCH_ON as never,
+    );
+
+    const view = await service.getForUser('u1');
+
+    const shown = view.features.map(({ feature }) => feature);
+    expect(shown).toContain(PlanFeatureKey.FILE_GENERATION);
+    expect(shown).not.toContain(PlanFeatureKey.FILE_TRANSFORM);
+  });
+
   it('has no Deep research row while the feature is not public, and does not even read its allowance', async () => {
     DEEP_RESEARCH_ALLOWANCE.usageRow.mockClear();
     const service = new UsageViewService(

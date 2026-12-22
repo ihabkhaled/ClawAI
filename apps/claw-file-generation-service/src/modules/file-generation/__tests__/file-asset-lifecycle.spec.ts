@@ -20,6 +20,7 @@ const generation = (overrides: Record<string, unknown> = {}) => ({
   userId: 'owner',
   content: '# Report\n\nBody',
   format: 'PDF',
+  kind: 'DOCUMENT',
   filename: 'Quarterly Report',
   status: 'COMPLETED',
   createdAt: NOW,

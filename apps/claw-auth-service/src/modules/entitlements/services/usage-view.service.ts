@@ -112,7 +112,10 @@ export class UsageViewService {
       false,
     );
     const shown = Object.values(PlanFeatureKey).filter(
-      (feature) => deepResearchPublic || feature !== PlanFeatureKey.DEEP_RESEARCH,
+      (feature) =>
+        // This release only knows the value, so that it can read the rows of the next one, which offers it.
+        feature !== PlanFeatureKey.FILE_TRANSFORM &&
+        (deepResearchPublic || feature !== PlanFeatureKey.DEEP_RESEARCH),
     );
     return Promise.all(
       shown.map((feature) => {
