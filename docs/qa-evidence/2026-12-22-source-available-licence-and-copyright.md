@@ -2,7 +2,7 @@
 
 Batch: license-no-selling
 Date: 2026-12-22
-Commits: (fill in after committing)
+Commits: 67274df4e
 Verdict: PARTIAL
 
 Every lane is filled in. PASS needs the command and its real output (or a path, a count, a
