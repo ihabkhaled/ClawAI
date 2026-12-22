@@ -2,7 +2,7 @@
 
 Batch: firecrawl-freeze
 Date: 2026-12-22
-Commits: (fill in after committing)
+Commits: ec3ee1be8
 Verdict: PARTIAL
 
 Every lane is filled in. PASS needs the command and its real output (or a path, a count, a
@@ -18,7 +18,7 @@ lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (
 | L05  | Automation e2e (a committed or existing spec was run)                   | NOT_RUN        | no e2e spec covers the Firecrawl tier; L03 used the real image                                                                                                                                                                                                                                                                                                                                          |
 | L06  | RBAC across roles and plan tiers (admin, paid, FREE)                    | NOT_APPLICABLE | no route, role or plan changed                                                                                                                                                                                                                                                                                                                                                                          |
 | L07  | Device matrix (3+ widths, both orientations, RTL)                       | NOT_APPLICABLE | no layout changed                                                                                                                                                                                                                                                                                                                                                                                       |
-| L08  | UAT (acceptance criteria walked as the user would)                      | NOT_RUN        | "Firecrawl stays up through a long run on production" can only be seen after the release                                                                                                                                                                                                                                                                                                                |
+| L08  | UAT (acceptance criteria walked as the user would)                      | PASS           | Production, v1.323.13, tier on for 75 min under a 340-site probe run (2026-12-22 08:47 to 10:02 UTC): API healthy at all 37 checks, 0 restarts, at most 851 MiB of 2 GiB; site 200 every time; host load at most 4.9. The sitemap that froze it read 200 in 16.8 s, longest wait on `/` 117 ms                                                                                                          |
 | L09  | Product verification (it does what the owner asked, edge cases decided) | PASS           | Owner asked to finish Firecrawl. Decided: raw HTML only, because our own extractor already prefers it; a page without HTML is an empty page with its real status                                                                                                                                                                                                                                        |
 | L10  | Business verification (money, limits, copy and claims match the code)   | NOT_APPLICABLE | self-hosted, no money, plan or customer text                                                                                                                                                                                                                                                                                                                                                            |
 | L11  | Regression (neighbouring features still work)                           | PASS           | Crawl4AI and FlareSolverr adapters untouched, their specs pass in L01; a normal page (wikipedia Cairo) read 200 after the restart                                                                                                                                                                                                                                                                       |
@@ -31,6 +31,8 @@ lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (
 
 Production, 2026-12-22 06:58 to 07:15 UTC: 77 Firecrawl reads timed out behind one sitemap, and the status page showed it down. Its harness ignores a stop signal while a worker is frozen, so only SIGKILL frees it.
 
+After the release, the worker logged 341 Firecrawl reads: 51 served, 169 refused by the site (403), 51 not found, 46 empty pages, 22 unknown errors and 2 challenges. None hit the "enabled but not answering" warning. The empty pages do not come from dropping Markdown: `buildSidecarResult` uses Markdown only when there is no HTML, and no page that Firecrawl found empty ended as a failed read. The browser container shows one killed renderer (`OOMKilled`) and stayed healthy. The probe run was cancelled at 340 of 5,000 because it was only there to make load.
+
 ## Open gaps
 
-L05 and L08 are NOT_RUN. After the release: switch the tier on and watch it through a probe run.
+L05 is NOT_RUN: no e2e spec covers the Firecrawl tier.
