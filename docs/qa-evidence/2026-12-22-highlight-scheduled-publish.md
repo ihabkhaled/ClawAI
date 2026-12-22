@@ -2,7 +2,7 @@
 
 Batch: highlight-scheduled-publish
 Date: 2026-12-22
-Commits: (fill in after committing)
+Commits: 1598229ee
 Verdict: PARTIAL
 
 Every lane is filled in. PASS needs the command and its real output (or a path, a count, a
