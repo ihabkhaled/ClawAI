@@ -118,6 +118,8 @@ describe('Post to TikTok dialog', () => {
     expect(
       await screen.findByText(englishT('highlights.tiktok.unauditedNote')),
     ).toBeInTheDocument();
+    // It names the audit, says the TikTok account must be private and offers the download.
+    expect(englishT('highlights.tiktok.unauditedNote')).toMatch(/audit.*private.*download/isu);
     await userEvent.click(privacyBox());
     expect(
       await screen.findByRole('option', {

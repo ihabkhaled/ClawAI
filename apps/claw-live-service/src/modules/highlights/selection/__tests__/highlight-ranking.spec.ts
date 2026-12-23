@@ -173,6 +173,44 @@ describe('panel scores', () => {
     expect(scoreHighlightCandidates(inputOf([a], flagged(1)))[0]?.dropReason).toBeNull();
   });
 
+  it('keeps a whole short video that judges call an advert, and skips an advert inside a longer one', () => {
+    const flagged = (candidate: HighlightStoredCandidate): HighlightJurorVote[] =>
+      panel(candidate, [9, 9, 9]).map((vote) => ({
+        ...vote,
+        flags: [HighlightModerationFlag.AD_OR_SPONSOR],
+      }));
+    const whole = candidateOf(0, { startMs: 0, endMs: 27_334 });
+    const wholeInput = {
+      ...inputOf([whole], flagged(whole)),
+      timeline: emptyTimeline(27_900),
+    };
+    // The same words, as a stretch of a 30-minute video: that is still an advert to skip.
+    const inside = candidateOf(0, { startMs: 0, endMs: 27_334 });
+    const insideInput = inputOf([inside], flagged(inside));
+
+    expect(scoreHighlightCandidates(wholeInput)[0]?.dropReason).toBeNull();
+    expect(chosenOf(wholeInput, 1)).toEqual(['c01']);
+    expect(scoreHighlightCandidates(insideInput)[0]?.dropReason).toBe(
+      HighlightDropReason.PROMOTIONAL,
+    );
+    // A judge who refuses it only as an advert, with middling scores: no penalty, and it stays.
+    const refused = flagged(whole).map((vote) => ({ ...vote, keep: false }));
+    const middling = panel(whole, [6, 6, 6]).map((vote, index) => ({
+      ...vote,
+      keep: false,
+      flags: refused[index]?.flags ?? [],
+    }));
+    expect(
+      scoreHighlightCandidates({ ...wholeInput, votes: middling }).map((scored) => [
+        scored.dropReason,
+        scored.flags,
+      ]),
+    ).toEqual([[null, []]]);
+    // Whole video or not, a weak video is still refused: the quality floor is never relaxed.
+    const weak = { ...inputOf([whole], panel(whole, [3, 3, 3])), timeline: emptyTimeline(27_900) };
+    expect(scoreHighlightCandidates(weak)[0]?.dropReason).toBe(HighlightDropReason.LOW_QUALITY);
+  });
+
   it('takes the category two judges named, with the best fit among those', () => {
     const a = candidateOf(0);
     const votes = [

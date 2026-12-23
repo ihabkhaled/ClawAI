@@ -78,6 +78,12 @@ export const HIGHLIGHT_TIKTOK_RETRYABLE_ERRORS: ReadonlySet<string> = new Set([
   'reached_active_user_cap',
   'spam_risk_too_many_posts',
 ]);
+/**
+ * TikTok's answer to a public post from a client whose Content Posting API audit has not passed. It
+ * means the admin `audited` switch was turned on too early: the switch is turned off again at once.
+ */
+export const HIGHLIGHT_TIKTOK_UNAUDITED_ERROR =
+  'unaudited_client_can_only_post_to_private_accounts';
 /** A post TikTok accepted and then failed: nothing was published, and these are worth another try. */
 export const HIGHLIGHT_TIKTOK_RETRYABLE_FAIL_REASONS: ReadonlySet<string> = new Set([
   'internal',

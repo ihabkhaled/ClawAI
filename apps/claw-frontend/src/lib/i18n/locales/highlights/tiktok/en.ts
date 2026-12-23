@@ -50,10 +50,10 @@ export const highlightsTiktokEn: HighlightTiktokLocaleTranslation = {
     privacyLabel: 'Who can watch this video',
     privacyPlaceholder: 'Choose who can watch',
     unauditedNote:
-      'Only "Only me" is possible: TikTok has not reviewed ClawAI\'s app yet. Your TikTok account must also be private when the video is posted.',
+      'TikTok has not finished auditing ClawAI for public posting, so only "Only me" is possible for now, and your TikTok account must be private when the video is posted. To post publicly, download the clip and upload it in TikTok yourself.',
     brandedPrivateNote: 'Branded content visibility cannot be set to private.',
     brandedUnaudited:
-      'Not available yet: branded content cannot be private, and until TikTok reviews the app only private posts are possible.',
+      'Not available yet: branded content cannot be private, and until TikTok finishes auditing ClawAI only private posts are possible.',
     interactionsTitle: 'Allow users to',
     allowComment: 'Comment',
     allowDuet: 'Duet',
@@ -109,7 +109,29 @@ export const highlightsTiktokEn: HighlightTiktokLocaleTranslation = {
     postedAt: 'Posted at {time}',
     cancel: 'Cancel post',
     cancelError: 'The post could not be cancelled.',
-    failReason: "TikTok's reason: {reason}",
+    failReason:
+      'Try again in a few minutes, or download the clip and upload it in TikTok. Code for support: {reason}',
+    failReasons: {
+      unaudited:
+        'TikTok has not finished auditing ClawAI for public posting, so it accepts private posts only for now. Post as "Only me" with your TikTok account set to private, or download the clip and upload it in TikTok yourself.',
+      domainNotVerified:
+        "TikTok could not confirm ClawAI's download address. This is a setup problem on our side, not yours. For now, download the clip and upload it in TikTok.",
+      videoPullFailed: 'TikTok could not download the clip. Try posting it again in a few minutes.',
+      privacyMismatch:
+        'The viewing choice you made is no longer available on your TikTok account. Check your TikTok privacy settings and post again.',
+      tooManyPosts:
+        'Your TikTok account reached its daily limit for posts made by apps. Try again tomorrow.',
+      banned:
+        'TikTok does not let this account post through apps. Upload the clip in TikTok yourself.',
+      userCap:
+        'TikTok reached its daily limit for ClawAI posts. Try again tomorrow, or download the clip and upload it in TikTok.',
+      rateLimit: 'TikTok asked ClawAI to slow down. Try again in a few minutes.',
+      videoRejected:
+        'TikTok did not accept this video file (format, length or frame rate). Download the clip and try uploading it in TikTok.',
+      reconnect: 'TikTok no longer lets ClawAI post for you. Connect your TikTok account again.',
+      cancelledAtTikTok: 'The post was cancelled on TikTok.',
+      tiktokSide: 'TikTok had an error of its own. Try posting again in a few minutes.',
+    },
     processingHint: 'TikTok is processing the video. This can take a few minutes.',
     publishedHint: 'It can take a few minutes to show on your profile.',
     untitledClip: 'Clip without a caption',
@@ -135,9 +157,9 @@ export const highlightsTiktokEn: HighlightTiktokLocaleTranslation = {
     tiktokSecretRequired: 'Enter the secret for this client key.',
     tiktokPullUrlPrefix: 'Download address whose domain TikTok must verify',
     tiktokCopyPullUrl: 'Copy download address',
-    tiktokAudited: 'TikTok has audited this app',
+    tiktokAudited: "ClawAI has passed TikTok's Content Posting API audit",
     tiktokAuditedHint:
-      'Turn on only after TikTok says the Content Posting API audit passed. Until then only "Only me" posts are accepted.',
+      'This is TikTok\'s Content Posting API audit, not the app review: an approved app can still be unaudited. Keep it off until TikTok says the audit passed. While it is off only "Only me" posts are accepted, and ClawAI turns it off by itself if TikTok refuses a public post.',
     tiktokNotConfigured: 'Not configured: waiting for the TikTok client key and secret',
     tiktokMissingKey: 'The client key is missing.',
     tiktokMissingRedirect:
@@ -152,7 +174,8 @@ export const highlightsTiktokEn: HighlightTiktokLocaleTranslation = {
     tiktokStep4:
       'In URL properties, verify the domain of the download address shown below (domain form, DNS TXT record).',
     tiktokStep5: 'Paste the client key and secret here, switch the app on and save.',
-    tiktokStep6: 'Apply for the audit, and turn on the audited switch only after it passes.',
+    tiktokStep6:
+      'Apply for the Content Posting API audit (separate from the app review) and turn on the audit switch only after TikTok says it passed.',
     tiktokScheduleMaxGapMinutes: 'TikTok: longest gap between posts (minutes)',
     tiktokDefaultGapMinutes: 'TikTok: suggested gap between posts (minutes)',
     tiktokScheduleMaxHoldHours: 'TikTok: longest wait before a post (hours)',
@@ -184,7 +207,7 @@ export const highlightsTiktokEn: HighlightTiktokLocaleTranslation = {
     tiktokConsentRequired: 'Agree to the statement before posting.',
     tiktokClipTooLong: 'A clip is longer than this TikTok account can post.',
     tiktokPrivateOnly:
-      'Until TikTok reviews the app, only "Only me" posts are possible, from a private account.',
+      'TikTok has not finished auditing ClawAI for public posting. For now only "Only me" posts from a private TikTok account work, or download the clip and upload it in TikTok.',
     tiktokDuplicate: 'This clip is already waiting or posted on this TikTok account.',
     tiktokPendingLimit: 'Too many posts are waiting. Cancel one or wait for some to be sent.',
     tiktokHoldExpired: 'The post could not be sent in time and was stopped.',

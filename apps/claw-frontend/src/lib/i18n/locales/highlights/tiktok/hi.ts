@@ -47,10 +47,10 @@ export const highlightsTiktokHi: HighlightTiktokLocaleTranslation = {
     privacyLabel: 'यह वीडियो कौन देख सकता है',
     privacyPlaceholder: 'चुनें कौन देख सकता है',
     unauditedNote:
-      'केवल "सिर्फ़ मैं" संभव है: TikTok ने ClawAI के ऐप की अभी जाँच नहीं की है। पोस्ट होते समय आपका TikTok खाता भी निजी होना चाहिए।',
+      'TikTok ने अभी ClawAI का सार्वजनिक पोस्टिंग के लिए ऑडिट पूरा नहीं किया है, इसलिए फ़िलहाल केवल "सिर्फ़ मैं" संभव है, और पोस्ट होते समय आपका TikTok खाता निजी होना चाहिए। सार्वजनिक रूप से पोस्ट करने के लिए क्लिप डाउनलोड करें और खुद TikTok में अपलोड करें।',
     brandedPrivateNote: 'ब्रांडेड कंटेंट को निजी नहीं रखा जा सकता।',
     brandedUnaudited:
-      'अभी उपलब्ध नहीं: ब्रांडेड कंटेंट निजी नहीं हो सकता, और TikTok की जाँच तक केवल निजी पोस्ट संभव हैं।',
+      'अभी उपलब्ध नहीं: ब्रांडेड कंटेंट निजी नहीं हो सकता, और जब तक TikTok ClawAI का ऑडिट पूरा नहीं करता, केवल निजी पोस्ट संभव हैं।',
     interactionsTitle: 'उपयोगकर्ताओं को अनुमति दें',
     allowComment: 'टिप्पणी',
     allowDuet: 'डुएट',
@@ -103,7 +103,27 @@ export const highlightsTiktokHi: HighlightTiktokLocaleTranslation = {
     postedAt: '{time} पर पोस्ट हुआ',
     cancel: 'पोस्ट रद्द करें',
     cancelError: 'पोस्ट रद्द नहीं हो सकी।',
-    failReason: 'TikTok का कारण: {reason}',
+    failReason:
+      'कुछ मिनट बाद फिर कोशिश करें, या क्लिप डाउनलोड करके TikTok में अपलोड करें। सहायता के लिए कोड: {reason}',
+    failReasons: {
+      unaudited:
+        'TikTok ने अभी ClawAI का सार्वजनिक पोस्टिंग के लिए ऑडिट पूरा नहीं किया है, इसलिए फ़िलहाल वह केवल निजी पोस्ट स्वीकार करता है। अपने TikTok खाते को निजी रखकर "सिर्फ़ मैं" के रूप में पोस्ट करें, या क्लिप डाउनलोड करके खुद TikTok में अपलोड करें।',
+      domainNotVerified:
+        'TikTok ClawAI का डाउनलोड पता सत्यापित नहीं कर सका। यह हमारी ओर की सेटअप समस्या है, आपकी नहीं। फ़िलहाल क्लिप डाउनलोड करके TikTok में अपलोड करें।',
+      videoPullFailed: 'TikTok क्लिप डाउनलोड नहीं कर सका। कुछ मिनट बाद फिर पोस्ट करके देखें।',
+      privacyMismatch:
+        'आपने जो देखने वाले चुने थे, वह विकल्प अब आपके TikTok खाते में उपलब्ध नहीं है। TikTok की गोपनीयता सेटिंग जाँचें और फिर पोस्ट करें।',
+      tooManyPosts: 'आपका TikTok खाता ऐप्स से पोस्ट की दैनिक सीमा तक पहुँच गया है। कल फिर कोशिश करें।',
+      banned: 'TikTok इस खाते को ऐप्स के ज़रिए पोस्ट नहीं करने देता। क्लिप खुद TikTok में अपलोड करें।',
+      userCap:
+        'TikTok ClawAI की पोस्ट की दैनिक सीमा तक पहुँच गया है। कल फिर कोशिश करें, या क्लिप डाउनलोड करके TikTok में अपलोड करें।',
+      rateLimit: 'TikTok ने ClawAI से धीमे चलने को कहा है। कुछ मिनट बाद फिर कोशिश करें।',
+      videoRejected:
+        'TikTok ने यह वीडियो फ़ाइल स्वीकार नहीं की (फ़ॉर्मैट, लंबाई या फ़्रेम रेट)। क्लिप डाउनलोड करके TikTok में अपलोड करके देखें।',
+      reconnect: 'TikTok अब ClawAI को आपकी ओर से पोस्ट नहीं करने देता। अपना TikTok खाता फिर से जोड़ें।',
+      cancelledAtTikTok: 'पोस्ट TikTok पर रद्द कर दी गई।',
+      tiktokSide: 'TikTok की ओर से ही त्रुटि हुई। कुछ मिनट बाद फिर पोस्ट करें।',
+    },
     processingHint: 'TikTok वीडियो प्रोसेस कर रहा है। कुछ मिनट लग सकते हैं।',
     publishedHint: 'प्रोफ़ाइल पर दिखने में कुछ मिनट लग सकते हैं।',
     untitledClip: 'बिना कैप्शन की क्लिप',
@@ -129,9 +149,9 @@ export const highlightsTiktokHi: HighlightTiktokLocaleTranslation = {
     tiktokSecretRequired: 'इस क्लाइंट की का सीक्रेट डालें।',
     tiktokPullUrlPrefix: 'डाउनलोड पता जिसका डोमेन TikTok को सत्यापित करना है',
     tiktokCopyPullUrl: 'डाउनलोड पता कॉपी करें',
-    tiktokAudited: 'TikTok ने इस ऐप का ऑडिट कर लिया है',
+    tiktokAudited: 'ClawAI ने TikTok का Content Posting API ऑडिट पास कर लिया है',
     tiktokAuditedHint:
-      'तभी चालू करें जब TikTok बताए कि Content Posting API ऑडिट पास हो गया। तब तक केवल "सिर्फ़ मैं" पोस्ट स्वीकार होती हैं।',
+      'यह TikTok का Content Posting API ऑडिट है, ऐप समीक्षा नहीं: मंज़ूर ऐप भी ऑडिट के बिना हो सकता है। जब तक TikTok ऑडिट पास होने की सूचना न दे, इसे बंद रखें। बंद रहने पर केवल "सिर्फ़ मैं" पोस्ट स्वीकार होते हैं, और TikTok किसी सार्वजनिक पोस्ट को मना करे तो ClawAI इसे खुद बंद कर देता है।',
     tiktokNotConfigured: 'सेट नहीं: TikTok की क्लाइंट की और सीक्रेट चाहिए',
     tiktokMissingKey: 'क्लाइंट की नहीं है।',
     tiktokMissingRedirect: 'सर्वर का पता बदल गया: ऐप फिर सेव करें और TikTok पर रीडायरेक्ट पता बदलें।',
@@ -144,7 +164,8 @@ export const highlightsTiktokHi: HighlightTiktokLocaleTranslation = {
     tiktokStep4:
       'URL properties में नीचे दिए डाउनलोड पते का डोमेन सत्यापित करें (डोमेन रूप, DNS TXT रिकॉर्ड)।',
     tiktokStep5: 'क्लाइंट की और सीक्रेट यहाँ पेस्ट करें, ऐप चालू करें और सेव करें।',
-    tiktokStep6: 'ऑडिट के लिए आवेदन करें, और पास होने के बाद ही ऑडिट स्विच चालू करें।',
+    tiktokStep6:
+      'Content Posting API ऑडिट के लिए आवेदन करें (ऐप समीक्षा से अलग) और ऑडिट स्विच तभी चालू करें जब TikTok बताए कि वह पास हो गया।',
     tiktokScheduleMaxGapMinutes: 'TikTok: पोस्ट के बीच अधिकतम अंतर (मिनट)',
     tiktokDefaultGapMinutes: 'TikTok: पोस्ट के बीच सुझाया अंतर (मिनट)',
     tiktokScheduleMaxHoldHours: 'TikTok: पोस्ट से पहले अधिकतम इंतज़ार (घंटे)',
@@ -175,7 +196,8 @@ export const highlightsTiktokHi: HighlightTiktokLocaleTranslation = {
     tiktokDisclosureInvalid: 'कंटेंट घोषणा के विकल्प जाँचें।',
     tiktokConsentRequired: 'पोस्ट करने से पहले कथन से सहमत हों।',
     tiktokClipTooLong: 'एक क्लिप इस खाते की सीमा से लंबी है।',
-    tiktokPrivateOnly: 'TikTok की जाँच तक केवल निजी खाते से "सिर्फ़ मैं" पोस्ट संभव हैं।',
+    tiktokPrivateOnly:
+      'TikTok ने अभी ClawAI का सार्वजनिक पोस्टिंग के लिए ऑडिट पूरा नहीं किया है। फ़िलहाल निजी TikTok खाते से केवल "सिर्फ़ मैं" पोस्ट काम करते हैं, या क्लिप डाउनलोड करके TikTok में अपलोड करें।',
     tiktokDuplicate: 'यह क्लिप इस खाते पर पहले से रुकी या पोस्ट है।',
     tiktokPendingLimit: 'बहुत सी पोस्ट रुकी हैं। कोई रद्द करें या इंतज़ार करें।',
     tiktokHoldExpired: 'पोस्ट समय पर नहीं भेजी जा सकी और रोक दी गई।',

@@ -15,6 +15,7 @@ import type {
 
 import {
   HIGHLIGHT_TIKTOK_AUTH_ORIGIN,
+  HIGHLIGHT_TIKTOK_FAIL_REASON_KEYS,
   HIGHLIGHT_TIKTOK_PRIVACY_ORDER,
   HIGHLIGHT_TIKTOK_REPOSTABLE_STATUSES,
 } from '@/constants/highlight-tiktok.constants';
@@ -133,6 +134,12 @@ export function highlightTiktokDisclosureNoteKey(disclosure: HighlightTiktokDisc
   return disclosure.yourBrand
     ? 'highlights.tiktok.labelPromotional'
     : 'highlights.tiktok.disclosureRequired';
+}
+
+/** The sentence for a reason TikTok gave, or null when it has none and the word is shown as sent. */
+export function highlightTiktokFailReasonKey(reason: string | null): string | null {
+  const key = reason === null ? undefined : HIGHLIGHT_TIKTOK_FAIL_REASON_KEYS.get(reason);
+  return key === undefined ? null : `highlights.tiktok.failReasons.${key}`;
 }
 
 /** The first thing still missing, in the order of the form. */

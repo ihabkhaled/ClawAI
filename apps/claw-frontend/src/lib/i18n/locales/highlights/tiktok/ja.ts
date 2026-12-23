@@ -51,10 +51,10 @@ export const highlightsTiktokJa: HighlightTiktokLocaleTranslation = {
     privacyLabel: 'この動画を視聴できる人',
     privacyPlaceholder: '視聴できる人を選択',
     unauditedNote:
-      '選べるのは「自分のみ」だけです。TikTok はまだ ClawAI のアプリを審査していません。投稿時には TikTok アカウントも非公開である必要があります。',
+      'TikTok による ClawAI の公開投稿向け監査がまだ完了していないため、現在選べるのは「自分のみ」だけで、投稿時には TikTok アカウントも非公開である必要があります。公開で投稿するには、クリップをダウンロードして TikTok で自分でアップロードしてください。',
     brandedPrivateNote: 'ブランドコンテンツは非公開にできません。',
     brandedUnaudited:
-      'まだ利用できません。ブランドコンテンツは非公開にできず、TikTok の審査までは非公開の投稿のみ可能です。',
+      'まだ利用できません。ブランドコンテンツは非公開にできず、TikTok による ClawAI の監査が完了するまでは非公開の投稿のみ可能です。',
     interactionsTitle: 'ユーザーに許可する操作',
     allowComment: 'コメント',
     allowDuet: 'デュエット',
@@ -107,7 +107,32 @@ export const highlightsTiktokJa: HighlightTiktokLocaleTranslation = {
     postedAt: '{time} に投稿',
     cancel: '投稿をキャンセル',
     cancelError: '投稿をキャンセルできませんでした。',
-    failReason: 'TikTok の理由: {reason}',
+    failReason:
+      '数分後にもう一度お試しいただくか、クリップをダウンロードして TikTok でアップロードしてください。サポート用コード: {reason}',
+    failReasons: {
+      unaudited:
+        'TikTok による ClawAI の公開投稿向け監査がまだ完了していないため、現在は非公開の投稿のみ受け付けられます。TikTok アカウントを非公開にして「自分のみ」で投稿するか、クリップをダウンロードして TikTok で自分でアップロードしてください。',
+      domainNotVerified:
+        'TikTok が ClawAI のダウンロードアドレスを確認できませんでした。これはお客様ではなく当社側の設定の問題です。当面はクリップをダウンロードして TikTok でアップロードしてください。',
+      videoPullFailed:
+        'TikTok がクリップをダウンロードできませんでした。数分後にもう一度投稿してください。',
+      privacyMismatch:
+        '選んだ公開範囲は、お使いの TikTok アカウントでは使えなくなりました。TikTok のプライバシー設定を確認して、もう一度投稿してください。',
+      tooManyPosts:
+        'お使いの TikTok アカウントは、アプリ経由の投稿の 1 日の上限に達しました。明日もう一度お試しください。',
+      banned:
+        'TikTok はこのアカウントのアプリ経由の投稿を認めていません。クリップは TikTok で自分でアップロードしてください。',
+      userCap:
+        'TikTok の ClawAI 投稿の 1 日の上限に達しました。明日もう一度お試しいただくか、クリップをダウンロードして TikTok でアップロードしてください。',
+      rateLimit:
+        'TikTok から ClawAI に速度を落とすよう求められました。数分後にもう一度お試しください。',
+      videoRejected:
+        'TikTok がこの動画ファイル（形式、長さ、フレームレート）を受け付けませんでした。クリップをダウンロードして TikTok でアップロードしてみてください。',
+      reconnect:
+        'TikTok が ClawAI による代理投稿を許可しなくなりました。TikTok アカウントをもう一度接続してください。',
+      cancelledAtTikTok: '投稿は TikTok 側で取り消されました。',
+      tiktokSide: 'TikTok 側でエラーが発生しました。数分後にもう一度投稿してください。',
+    },
     processingHint: 'TikTok が動画を処理しています。数分かかることがあります。',
     publishedHint: 'プロフィールに表示されるまで数分かかることがあります。',
     untitledClip: 'キャプションのないクリップ',
@@ -133,9 +158,9 @@ export const highlightsTiktokJa: HighlightTiktokLocaleTranslation = {
     tiktokSecretRequired: 'このクライアントキーのシークレットを入力してください。',
     tiktokPullUrlPrefix: 'TikTok がドメインを確認するダウンロード用アドレス',
     tiktokCopyPullUrl: 'ダウンロード用アドレスをコピー',
-    tiktokAudited: 'TikTok の監査に合格済み',
+    tiktokAudited: 'TikTok の Content Posting API 監査に合格済み',
     tiktokAuditedHint:
-      'TikTok が Content Posting API の監査合格を通知してからオンにしてください。それまでは「自分のみ」の投稿だけが受け付けられます。',
+      'これは TikTok の Content Posting API 監査で、アプリ審査ではありません。審査に通ったアプリでも監査が未完了のことがあります。TikTok が監査合格を伝えるまでオフのままにしてください。オフの間は「自分のみ」の投稿だけが受け付けられ、TikTok が公開投稿を拒否した場合は ClawAI が自動でオフにします。',
     tiktokNotConfigured: '未設定: TikTok のクライアントキーとシークレットが必要です',
     tiktokMissingKey: 'クライアントキーがありません。',
     tiktokMissingRedirect:
@@ -150,7 +175,8 @@ export const highlightsTiktokJa: HighlightTiktokLocaleTranslation = {
     tiktokStep4:
       'URL properties で下のダウンロード用アドレスのドメインを確認します（ドメイン形式、DNS TXT レコード）。',
     tiktokStep5: 'クライアントキーとシークレットを貼り付け、アプリをオンにして保存します。',
-    tiktokStep6: '監査を申請し、合格後にのみ監査済みをオンにします。',
+    tiktokStep6:
+      'Content Posting API の監査（アプリ審査とは別）を申請し、TikTok が合格を伝えてから監査スイッチをオンにします。',
     tiktokScheduleMaxGapMinutes: 'TikTok: 投稿間隔の上限（分）',
     tiktokDefaultGapMinutes: 'TikTok: 投稿間隔の初期値（分）',
     tiktokScheduleMaxHoldHours: 'TikTok: 投稿までの最長待ち時間（時間）',
@@ -182,7 +208,7 @@ export const highlightsTiktokJa: HighlightTiktokLocaleTranslation = {
     tiktokConsentRequired: '投稿前に同意してください。',
     tiktokClipTooLong: 'このアカウントで投稿できる長さを超えるクリップがあります。',
     tiktokPrivateOnly:
-      'TikTok の審査までは、非公開アカウントからの「自分のみ」の投稿のみ可能です。',
+      'TikTok による ClawAI の公開投稿向け監査がまだ完了していません。現在は非公開の TikTok アカウントからの「自分のみ」の投稿だけが可能です。または、クリップをダウンロードして TikTok でアップロードしてください。',
     tiktokDuplicate: 'このクリップはこのアカウントで待機中か投稿済みです。',
     tiktokPendingLimit: '待機中の投稿が多すぎます。キャンセルするか、送信を待ってください。',
     tiktokHoldExpired: '期限内に送信できず、投稿を停止しました。',

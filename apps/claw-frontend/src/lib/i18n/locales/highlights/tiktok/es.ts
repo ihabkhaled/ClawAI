@@ -51,10 +51,10 @@ export const highlightsTiktokEs: HighlightTiktokLocaleTranslation = {
     privacyLabel: 'Quién puede ver este video',
     privacyPlaceholder: 'Elige quién puede verlo',
     unauditedNote:
-      'Solo es posible «Solo yo»: TikTok aún no ha revisado la app de ClawAI. Además, tu cuenta de TikTok debe ser privada al publicar.',
+      'TikTok aún no ha terminado de auditar ClawAI para publicar de forma pública, así que por ahora solo es posible «Solo yo», y tu cuenta de TikTok debe ser privada al publicar. Para publicar de forma pública, descarga el clip y súbelo tú mismo en TikTok.',
     brandedPrivateNote: 'El contenido de marca no puede ser privado.',
     brandedUnaudited:
-      'Aún no disponible: el contenido de marca no puede ser privado y, hasta que TikTok revise la app, solo se puede publicar en privado.',
+      'Aún no disponible: el contenido de marca no puede ser privado y, hasta que TikTok termine de auditar ClawAI, solo se puede publicar en privado.',
     interactionsTitle: 'Permitir a los usuarios',
     allowComment: 'Comentar',
     allowDuet: 'Dúo',
@@ -109,7 +109,30 @@ export const highlightsTiktokEs: HighlightTiktokLocaleTranslation = {
     postedAt: 'Publicado el {time}',
     cancel: 'Cancelar publicación',
     cancelError: 'No se pudo cancelar la publicación.',
-    failReason: 'Motivo de TikTok: {reason}',
+    failReason:
+      'Inténtalo en unos minutos, o descarga el clip y súbelo en TikTok. Código para soporte: {reason}',
+    failReasons: {
+      unaudited:
+        'TikTok aún no ha terminado de auditar ClawAI para publicar de forma pública, así que por ahora solo acepta publicaciones privadas. Publica como «Solo yo» con tu cuenta de TikTok en privado, o descarga el clip y súbelo tú mismo en TikTok.',
+      domainNotVerified:
+        'TikTok no pudo confirmar la dirección de descarga de ClawAI. Es un problema de configuración nuestro, no tuyo. Por ahora, descarga el clip y súbelo en TikTok.',
+      videoPullFailed: 'TikTok no pudo descargar el clip. Inténtalo de nuevo en unos minutos.',
+      privacyMismatch:
+        'La opción de quién puede verlo que elegiste ya no está disponible en tu cuenta de TikTok. Revisa la privacidad en TikTok y publica de nuevo.',
+      tooManyPosts:
+        'Tu cuenta de TikTok alcanzó el límite diario de publicaciones hechas por apps. Inténtalo mañana.',
+      banned:
+        'TikTok no permite que esta cuenta publique mediante apps. Sube el clip tú mismo en TikTok.',
+      userCap:
+        'TikTok alcanzó su límite diario de publicaciones de ClawAI. Inténtalo mañana, o descarga el clip y súbelo en TikTok.',
+      rateLimit: 'TikTok pidió a ClawAI ir más despacio. Inténtalo en unos minutos.',
+      videoRejected:
+        'TikTok no aceptó este archivo de video (formato, duración o fotogramas por segundo). Descarga el clip e intenta subirlo en TikTok.',
+      reconnect:
+        'TikTok ya no deja que ClawAI publique por ti. Conecta de nuevo tu cuenta de TikTok.',
+      cancelledAtTikTok: 'La publicación se canceló en TikTok.',
+      tiktokSide: 'TikTok tuvo un error propio. Inténtalo de nuevo en unos minutos.',
+    },
     processingHint: 'TikTok está procesando el video. Puede tardar unos minutos.',
     publishedHint: 'Puede tardar unos minutos en aparecer en tu perfil.',
     untitledClip: 'Clip sin texto',
@@ -135,9 +158,9 @@ export const highlightsTiktokEs: HighlightTiktokLocaleTranslation = {
     tiktokSecretRequired: 'Introduce el secreto de esta clave de cliente.',
     tiktokPullUrlPrefix: 'Dirección de descarga cuyo dominio TikTok debe verificar',
     tiktokCopyPullUrl: 'Copiar dirección de descarga',
-    tiktokAudited: 'TikTok ha auditado esta app',
+    tiktokAudited: 'ClawAI ha superado la auditoría de la Content Posting API de TikTok',
     tiktokAuditedHint:
-      'Actívalo solo cuando TikTok confirme que la auditoría de Content Posting API se aprobó. Hasta entonces solo se aceptan publicaciones «Solo yo».',
+      'Es la auditoría de la Content Posting API de TikTok, no la revisión de la app: una app aprobada puede seguir sin auditar. Déjalo apagado hasta que TikTok diga que la auditoría se superó. Mientras esté apagado solo se aceptan publicaciones «Solo yo», y ClawAI lo apaga solo si TikTok rechaza una publicación pública.',
     tiktokNotConfigured: 'Sin configurar: faltan la clave de cliente y el secreto de TikTok',
     tiktokMissingKey: 'Falta la clave de cliente.',
     tiktokMissingRedirect:
@@ -152,7 +175,8 @@ export const highlightsTiktokEs: HighlightTiktokLocaleTranslation = {
     tiktokStep4:
       'En URL properties verifica el dominio de la dirección de descarga de abajo (forma de dominio, registro DNS TXT).',
     tiktokStep5: 'Pega aquí la clave de cliente y el secreto, activa la app y guarda.',
-    tiktokStep6: 'Solicita la auditoría y activa «auditada» solo cuando se apruebe.',
+    tiktokStep6:
+      'Solicita la auditoría de la Content Posting API (distinta de la revisión de la app) y activa el interruptor de auditoría solo cuando TikTok diga que se superó.',
     tiktokScheduleMaxGapMinutes: 'TikTok: intervalo máximo entre publicaciones (minutos)',
     tiktokDefaultGapMinutes: 'TikTok: intervalo sugerido entre publicaciones (minutos)',
     tiktokScheduleMaxHoldHours: 'TikTok: espera máxima antes de publicar (horas)',
@@ -185,7 +209,7 @@ export const highlightsTiktokEs: HighlightTiktokLocaleTranslation = {
     tiktokConsentRequired: 'Acepta la declaración antes de publicar.',
     tiktokClipTooLong: 'Un clip es más largo de lo que esta cuenta puede publicar.',
     tiktokPrivateOnly:
-      'Hasta que TikTok revise la app, solo se puede publicar en «Solo yo» desde una cuenta privada.',
+      'TikTok aún no ha terminado de auditar ClawAI para publicar de forma pública. Por ahora solo funcionan las publicaciones «Solo yo» desde una cuenta privada de TikTok, o descarga el clip y súbelo en TikTok.',
     tiktokDuplicate: 'Este clip ya está en espera o publicado en esta cuenta.',
     tiktokPendingLimit: 'Hay demasiadas publicaciones en espera. Cancela alguna o espera.',
     tiktokHoldExpired: 'La publicación no se pudo enviar a tiempo y se detuvo.',

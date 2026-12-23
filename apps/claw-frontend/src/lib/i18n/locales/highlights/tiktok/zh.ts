@@ -47,9 +47,10 @@ export const highlightsTiktokZh: HighlightTiktokLocaleTranslation = {
     privacyLabel: '谁可以观看此视频',
     privacyPlaceholder: '选择观看范围',
     unauditedNote:
-      '目前只能选择“仅自己”：TikTok 尚未审核 ClawAI 的应用。发布时你的 TikTok 账号也必须为私密账号。',
+      'TikTok 尚未完成对 ClawAI 公开发布的审核，目前只能选择“仅自己”，且发布时你的 TikTok 账号必须为私密账号。若要公开发布，请下载视频片段，自己在 TikTok 中上传。',
     brandedPrivateNote: '品牌内容的可见范围不能设为私密。',
-    brandedUnaudited: '暂不可用：品牌内容不能设为私密，而在 TikTok 审核应用之前只能私密发布。',
+    brandedUnaudited:
+      '暂不可用：品牌内容不能设为私密，而在 TikTok 完成对 ClawAI 的审核之前只能私密发布。',
     interactionsTitle: '允许用户',
     allowComment: '评论',
     allowDuet: '合拍',
@@ -100,7 +101,26 @@ export const highlightsTiktokZh: HighlightTiktokLocaleTranslation = {
     postedAt: '已于 {time} 发布',
     cancel: '取消发布',
     cancelError: '无法取消发布。',
-    failReason: 'TikTok 给出的原因：{reason}',
+    failReason: '请几分钟后重试，或下载视频片段并在 TikTok 中上传。支持代码：{reason}',
+    failReasons: {
+      unaudited:
+        'TikTok 尚未完成对 ClawAI 公开发布的审核，目前只接受私密发布。请将 TikTok 账号设为私密并选择“仅自己”发布，或下载视频片段后自己在 TikTok 中上传。',
+      domainNotVerified:
+        'TikTok 无法确认 ClawAI 的下载地址。这是我们这边的设置问题，不是你的问题。目前请下载视频片段后在 TikTok 中上传。',
+      videoPullFailed: 'TikTok 无法下载该视频片段。请几分钟后再试一次。',
+      privacyMismatch:
+        '你选择的可见范围在你的 TikTok 账号中已不可用。请检查 TikTok 隐私设置后重新发布。',
+      tooManyPosts: '你的 TikTok 账号已达到通过应用发布的每日上限。请明天再试。',
+      banned: 'TikTok 不允许此账号通过应用发布。请自己在 TikTok 中上传视频片段。',
+      userCap:
+        'TikTok 已达到 ClawAI 发布的每日上限。请明天再试，或下载视频片段后在 TikTok 中上传。',
+      rateLimit: 'TikTok 要求 ClawAI 放慢速度。请几分钟后再试。',
+      videoRejected:
+        'TikTok 不接受此视频文件（格式、时长或帧率）。请下载视频片段后尝试在 TikTok 中上传。',
+      reconnect: 'TikTok 不再允许 ClawAI 代你发布。请重新连接你的 TikTok 账号。',
+      cancelledAtTikTok: '该发布已在 TikTok 上取消。',
+      tiktokSide: 'TikTok 自身出现错误。请几分钟后再次发布。',
+    },
     processingHint: 'TikTok 正在处理视频，可能需要几分钟。',
     publishedHint: '可能需要几分钟才会显示在你的主页上。',
     untitledClip: '无文案的片段',
@@ -126,9 +146,9 @@ export const highlightsTiktokZh: HighlightTiktokLocaleTranslation = {
     tiktokSecretRequired: '请输入此客户端标识对应的密钥。',
     tiktokPullUrlPrefix: '需由 TikTok 验证域名的下载地址',
     tiktokCopyPullUrl: '复制下载地址',
-    tiktokAudited: 'TikTok 已审核此应用',
+    tiktokAudited: 'ClawAI 已通过 TikTok 的 Content Posting API 审核',
     tiktokAuditedHint:
-      '仅在 TikTok 确认通过 Content Posting API 审核后开启。在此之前只接受“仅自己”的发布。',
+      '这是 TikTok 的 Content Posting API 审核，不是应用审核：已获批的应用仍可能未通过此审核。在 TikTok 通知审核通过之前请保持关闭。关闭时只接受“仅自己”的发布，如果 TikTok 拒绝公开发布，ClawAI 会自动将其关闭。',
     tiktokNotConfigured: '未配置：等待填写 TikTok 的客户端标识和密钥',
     tiktokMissingKey: '缺少客户端标识。',
     tiktokMissingRedirect: '服务器地址已更改：请重新保存应用，并更新 TikTok 中的回调地址。',
@@ -140,7 +160,8 @@ export const highlightsTiktokZh: HighlightTiktokLocaleTranslation = {
     tiktokStep3: '在 Login Kit 中添加下方显示的回调地址，须完全一致。',
     tiktokStep4: '在 URL properties 中验证下方下载地址的域名（域名形式，DNS TXT 记录）。',
     tiktokStep5: '在此粘贴客户端标识和密钥，开启应用并保存。',
-    tiktokStep6: '申请审核，通过后才开启“已审核”。',
+    tiktokStep6:
+      '申请 Content Posting API 审核（与应用审核分开），并且只在 TikTok 通知审核通过后才打开审核开关。',
     tiktokScheduleMaxGapMinutes: 'TikTok：发布间隔上限（分钟）',
     tiktokDefaultGapMinutes: 'TikTok：建议发布间隔（分钟）',
     tiktokScheduleMaxHoldHours: 'TikTok：发布前最长等待时间（小时）',
@@ -170,7 +191,8 @@ export const highlightsTiktokZh: HighlightTiktokLocaleTranslation = {
     tiktokDisclosureInvalid: '请检查内容披露选项。',
     tiktokConsentRequired: '发布前请同意声明。',
     tiktokClipTooLong: '有片段超过了此账号可发布的时长。',
-    tiktokPrivateOnly: '在 TikTok 审核应用前，只能从私密账号发布“仅自己”的内容。',
+    tiktokPrivateOnly:
+      'TikTok 尚未完成对 ClawAI 公开发布的审核。目前只有从私密 TikTok 账号发布“仅自己”的内容可用，或者下载视频片段后在 TikTok 中上传。',
     tiktokDuplicate: '此片段已在该账号等待发布或已发布。',
     tiktokPendingLimit: '待发布任务过多，请取消部分或稍候。',
     tiktokHoldExpired: '发布未能按时发送，已停止。',

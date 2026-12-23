@@ -1,8 +1,9 @@
 # Runbook: switch on Highlight Studio's TikTok posting
 
 Optional posting of clips to the user's TikTok ([ADR-314](../13-adr/adr-314-highlight-tiktok-publishing.md)). It is built
-and tested against a fake TikTok. **It has never run against the real TikTok**, and the web screens for it are a separate
-change. Keys are entered on an admin screen or the admin API; no env var is needed.
+and tested against a fake TikTok. It has run against the real TikTok three times: one post failed for an unverified domain
+(2026-12-22, fixed), one published as **Only me** on a private account (sandbox, 2026-12-22), and one public post was
+refused because the audit had not passed (2026-12-23, see Audit). **Nothing has been posted publicly yet.** Keys are entered on an admin screen or the admin API; no env var is needed.
 
 TikTok's portal pages and rules change. The facts below were read from developers.tiktok.com on 2026-12-22; check them
 again if a screen does not match.
@@ -70,25 +71,57 @@ then save the production key and secret, then connect again. A sign-in made with
 Everyone needs the audit as well. On 2026-12-23 an approved production app was still refused with
 `unaudited_client_can_only_post_to_private_accounts`; a private **Only me** post had worked the day before.
 
+What TikTok's documentation says (read 2026-12-23):
+
+- Unaudited clients "can only post contents in `SELF_ONLY` viewership", "up to 5 users" may post "in a 24 hour window", and
+  "all user accounts using the API client to post must be set to private at the time of posting"
+  ([Content Sharing Guidelines](https://developers.tiktok.com/doc/content-sharing-guidelines)). "Until your app passes the
+  Content Posting API audit, every direct post is restricted to private viewing"
+  ([Get started](https://developers.tiktok.com/doc/content-posting-api-get-started)).
+- The refusal for a public post is `unaudited_client_can_only_post_to_private_accounts` (403): "Your app hasn't passed the
+  Content Posting API audit" ([Direct Post reference](https://developers.tiktok.com/doc/content-posting-api-reference-direct-post)).
+- **Audit length and how the answer arrives: not stated** in any of these pages. Apply on the
+  [audit form](https://developers.tiktok.com/application/content-posting-api) and watch the developer portal and the
+  developer account's email.
+- The **Upload** route (`video.upload`: the clip lands in the user's TikTok inbox as a draft that the user finishes and posts
+  in TikTok) needs the Content Posting API product and an app "approved for the `video.upload` scope". Its pages mention no
+  audit and no private-only rule, but they do not say that an unaudited app may use it either. At most 5 unposted drafts per
+  user in 24 hours; 6 requests a minute
+  ([Upload reference](https://developers.tiktok.com/doc/content-posting-api-reference-upload-video),
+  [Overview](https://developers.tiktok.com/docs/en/content-posting-api-overview)). ClawAI does not use it: it needs a new scope
+  and a change to the TikTok app, which is a decision for the owner, not a code change.
+
 A public video before the audit: make the account private, post as **Only me**, then make the account public and change that
-post to **Everyone** in the TikTok app. Or upload the file by hand.
+post to **Everyone** in the TikTok app. Or download the clip and upload it by hand.
+
+**The `audited` switch** (admin screen, `PUT /api/v1/highlights/admin/tiktok-app`) means "TikTok has passed the Content
+Posting API audit". It is not the app review. It stays **off** until TikTok says the audit passed. While it is off the post form
+offers only **Only me** and says the TikTok account must be private. If it is on by mistake, the first public post TikTok
+refuses turns it off again by itself (a warning is logged) and the user sees a plain message. Public posts queued before it went
+off fail at send time, without asking TikTok, with the same message; the user queues them again as **Only me**.
 
 9. Submit the app for review, then apply for the
    [**Content Posting API audit**](https://developers.tiktok.com/application/content-posting-api) (Direct Post). TikTok checks the post form
    against its Content Sharing Guidelines.
 10. **Only after TikTok says the audit passed**, save the app again with `"audited": true`. Set it earlier and TikTok
-    refuses public posts with `unaudited_client_can_only_post_to_private_accounts`.
+    refuses public posts with `unaudited_client_can_only_post_to_private_accounts`. Then post one clip as **Everyone** from a
+    public test account and check it in the TikTok app before telling users.
 
 ## When it goes wrong
 
-| What you see                                | Meaning and fix                                                             |
-| ------------------------------------------- | --------------------------------------------------------------------------- |
-| `failReason: url_ownership_unverified`      | Step 5 is not done, or `CLAW_HOSTNAME` is another domain.                   |
-| `failReason: video_pull_failed`             | TikTok could not download: check the public site, TLS and nginx.            |
-| `failReason: privacy_level_option_mismatch` | The account's privacy settings changed since the post was queued.           |
-| `HIGHLIGHT_TIKTOK_OUTCOME_UNKNOWN`          | No answer from TikTok. Look in the account; ClawAI never sends it again.    |
-| `HIGHLIGHT_TIKTOK_HOLD_EXPIRED`             | It could not be sent within `tiktokScheduleMaxHoldHours` (app off, outage). |
-| Account `REAUTH_REQUIRED`                   | The user connects the account again.                                        |
+| What you see                                                     | Meaning and fix                                                                                                                              |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `failReason: unaudited_client_can_only_post_to_private_accounts` | The audit has not passed. The user sees "TikTok has not finished auditing ClawAI" and what to do; ClawAI turned `audited` off. Leave it off. |
+| `failReason: url_ownership_unverified`                           | Step 5 is not done, or `CLAW_HOSTNAME` is another domain.                                                                                    |
+| `failReason: video_pull_failed`                                  | TikTok could not download: check the public site, TLS and nginx.                                                                             |
+| `failReason: privacy_level_option_mismatch`                      | The account's privacy settings changed since the post was queued.                                                                            |
+| `HIGHLIGHT_TIKTOK_OUTCOME_UNKNOWN`                               | No answer from TikTok. Look in the account; ClawAI never sends it again.                                                                     |
+| `HIGHLIGHT_TIKTOK_HOLD_EXPIRED`                                  | It could not be sent within `tiktokScheduleMaxHoldHours` (app off, outage).                                                                  |
+| Account `REAUTH_REQUIRED`                                        | The user connects the account again.                                                                                                         |
+
+Every `failReason` TikTok gives that a user can act on is shown in the user's language (13 locales,
+`highlights.tiktok.failReasons.*`); a word without a sentence tells the user what to do and gives the word as a code for support. To add one, add it to
+`HIGHLIGHT_TIKTOK_FAIL_REASON_KEYS` and give its sentence in every locale.
 
 To stop all posting at once, save the app with `"enabled": false`, or use the Highlight kill switch. Waiting posts stay
 queued and resume at the same pace when it is switched on again.

@@ -48,10 +48,10 @@ export const highlightsTiktokAr: HighlightTiktokLocaleTranslation = {
     privacyLabel: 'من يمكنه مشاهدة هذا الفيديو',
     privacyPlaceholder: 'اختر من يمكنه المشاهدة',
     unauditedNote:
-      'المتاح "أنا فقط" لا غير: لم تراجع TikTok تطبيق ClawAI بعد. ويجب أن يكون حسابك على TikTok خاصًا وقت النشر.',
+      'لم تنتهِ TikTok بعد من تدقيق ClawAI للنشر العلني، لذا المتاح الآن "أنا فقط" فقط، ويجب أن يكون حسابك على TikTok خاصًا وقت النشر. للنشر العلني نزّل المقطع وارفعه بنفسك في TikTok.',
     brandedPrivateNote: 'لا يمكن ضبط ظهور المحتوى الدعائي لعلامة تجارية على خاص.',
     brandedUnaudited:
-      'غير متاح بعد: لا يمكن أن يكون المحتوى المموَّل خاصًا، ولا يُسمح إلا بالمنشورات الخاصة حتى تراجع TikTok التطبيق.',
+      'غير متاح بعد: لا يمكن أن يكون المحتوى المموَّل خاصًا، ولا يُسمح إلا بالمنشورات الخاصة حتى تُنهي TikTok تدقيق ClawAI.',
     interactionsTitle: 'السماح للمستخدمين بـ',
     allowComment: 'التعليق',
     allowDuet: 'الدويتو',
@@ -103,7 +103,25 @@ export const highlightsTiktokAr: HighlightTiktokLocaleTranslation = {
     postedAt: 'نُشر في {time}',
     cancel: 'إلغاء المنشور',
     cancelError: 'تعذّر إلغاء المنشور.',
-    failReason: 'السبب من TikTok: {reason}',
+    failReason: 'حاول مرة أخرى بعد بضع دقائق، أو نزّل المقطع وارفعه في TikTok. رمز للدعم: {reason}',
+    failReasons: {
+      unaudited:
+        'لم تنتهِ TikTok بعد من تدقيق ClawAI للنشر العلني، فهي تقبل المنشورات الخاصة فقط الآن. انشر بخيار "أنا فقط" مع ضبط حسابك على TikTok كخاص، أو نزّل المقطع وارفعه بنفسك في TikTok.',
+      domainNotVerified:
+        'تعذّر على TikTok التحقق من عنوان التنزيل الخاص بـ ClawAI. هذه مشكلة إعداد من جهتنا لا من جهتك. نزّل المقطع الآن وارفعه في TikTok.',
+      videoPullFailed: 'تعذّر على TikTok تنزيل المقطع. أعد المحاولة بعد بضع دقائق.',
+      privacyMismatch:
+        'خيار من يمكنه المشاهدة الذي اخترته لم يعد متاحًا في حسابك على TikTok. راجع إعدادات الخصوصية في TikTok ثم انشر مجددًا.',
+      tooManyPosts: 'بلغ حسابك على TikTok الحد اليومي للمنشورات عبر التطبيقات. حاول غدًا.',
+      banned: 'لا تسمح TikTok لهذا الحساب بالنشر عبر التطبيقات. ارفع المقطع بنفسك في TikTok.',
+      userCap: 'بلغت TikTok الحد اليومي لمنشورات ClawAI. حاول غدًا، أو نزّل المقطع وارفعه في TikTok.',
+      rateLimit: 'طلبت TikTok من ClawAI التمهّل. حاول بعد بضع دقائق.',
+      videoRejected:
+        'لم تقبل TikTok ملف الفيديو هذا (الصيغة أو المدة أو معدل الإطارات). نزّل المقطع وجرّب رفعه في TikTok.',
+      reconnect: 'لم تعد TikTok تسمح لـ ClawAI بالنشر نيابةً عنك. اربط حسابك على TikTok من جديد.',
+      cancelledAtTikTok: 'أُلغي المنشور على TikTok.',
+      tiktokSide: 'حدث خطأ لدى TikTok نفسها. حاول النشر مجددًا بعد بضع دقائق.',
+    },
     processingHint: 'يعالج TikTok الفيديو. قد يستغرق ذلك بضع دقائق.',
     publishedHint: 'قد يستغرق ظهوره في ملفك بضع دقائق.',
     untitledClip: 'مقطع بلا وصف',
@@ -129,9 +147,9 @@ export const highlightsTiktokAr: HighlightTiktokLocaleTranslation = {
     tiktokSecretRequired: 'أدخل السر الخاص بمفتاح العميل هذا.',
     tiktokPullUrlPrefix: 'عنوان التنزيل الذي يجب أن يتحقق TikTok من نطاقه',
     tiktokCopyPullUrl: 'نسخ عنوان التنزيل',
-    tiktokAudited: 'راجعت TikTok هذا التطبيق',
+    tiktokAudited: 'اجتاز التطبيق تدقيق Content Posting API لدى TikTok',
     tiktokAuditedHint:
-      'فعّله فقط بعد أن تعلن TikTok نجاح تدقيق Content Posting API. حتى ذلك الحين لا تُقبل إلا منشورات "أنا فقط".',
+      'هذا هو تدقيق Content Posting API لدى TikTok وليس مراجعة التطبيق: قد يكون التطبيق معتمدًا وغير مُدقَّق بعد. أبقِه مُعطَّلًا حتى تعلن TikTok نجاح التدقيق. وما دام مُعطَّلًا لا تُقبل إلا منشورات "أنا فقط"، ويعطّله ClawAI تلقائيًا إذا رفضت TikTok منشورًا علنيًا.',
     tiktokNotConfigured: 'غير مُجهَّز: بانتظار مفتاح العميل والسر من TikTok',
     tiktokMissingKey: 'مفتاح العميل مفقود.',
     tiktokMissingRedirect:
@@ -144,7 +162,8 @@ export const highlightsTiktokAr: HighlightTiktokLocaleTranslation = {
     tiktokStep3: 'في Login Kit أضف عنوان إعادة التوجيه الظاهر أدناه كما هو تمامًا.',
     tiktokStep4: 'في URL properties تحقّق من نطاق عنوان التنزيل أدناه (صيغة النطاق، سجل DNS TXT).',
     tiktokStep5: 'الصق مفتاح العميل والسر هنا، ثم فعّل التطبيق واحفظ.',
-    tiktokStep6: 'قدّم طلب التدقيق، ولا تفعّل خيار المراجعة إلا بعد نجاحه.',
+    tiktokStep6:
+      'قدّم طلب تدقيق Content Posting API (منفصل عن مراجعة التطبيق)، ولا تفعّل خيار التدقيق إلا بعد أن تعلن TikTok نجاحه.',
     tiktokScheduleMaxGapMinutes: 'TikTok: أطول فاصل بين المنشورات (دقائق)',
     tiktokDefaultGapMinutes: 'TikTok: الفاصل المقترح بين المنشورات (دقائق)',
     tiktokScheduleMaxHoldHours: 'TikTok: أطول انتظار قبل النشر (ساعات)',
@@ -175,7 +194,8 @@ export const highlightsTiktokAr: HighlightTiktokLocaleTranslation = {
     tiktokDisclosureInvalid: 'راجع خيارات الإفصاح عن المحتوى.',
     tiktokConsentRequired: 'وافق على النص قبل النشر.',
     tiktokClipTooLong: 'أحد المقاطع أطول مما يمكن لهذا الحساب نشره.',
-    tiktokPrivateOnly: 'حتى تراجع TikTok التطبيق، لا تُقبل إلا منشورات "أنا فقط" من حساب خاص.',
+    tiktokPrivateOnly:
+      'لم تنتهِ TikTok بعد من تدقيق ClawAI للنشر العلني. حاليًا لا يعمل إلا النشر بخيار "أنا فقط" من حساب TikTok خاص، أو نزّل المقطع وارفعه في TikTok.',
     tiktokDuplicate: 'هذا المقطع منتظر أو منشور بالفعل على هذا الحساب.',
     tiktokPendingLimit: 'توجد منشورات منتظرة كثيرة. ألغِ أحدها أو انتظر إرسال بعضها.',
     tiktokHoldExpired: 'تعذّر إرسال المنشور في وقته فأُوقف.',

@@ -1,5 +1,6 @@
 import { HighlightTiktokPostStatus, HighlightTiktokPrivacy } from '@claw/shared-types';
 
+import { HighlightTiktokFailReason } from '@/enums/highlight-tiktok-fail-reason.enum';
 import { HighlightScheduleProblem } from '@/enums/highlight.enum';
 import type { HighlightTiktokForm } from '@/types/highlight-tiktok.types';
 
@@ -70,6 +71,31 @@ export const HIGHLIGHT_TIKTOK_CANCELLABLE_POST_STATUSES: ReadonlySet<HighlightTi
 export const HIGHLIGHT_TIKTOK_REPOSTABLE_STATUSES: ReadonlySet<HighlightTiktokPostStatus> = new Set(
   [HighlightTiktokPostStatus.FAILED, HighlightTiktokPostStatus.CANCELLED],
 );
+
+/**
+ * The words TikTok sends as the reason of a refused or failed post, and the sentence key each one is
+ * shown with (`highlights.tiktok.failReasons.<key>`). A word not listed is shown as TikTok sent it.
+ */
+export const HIGHLIGHT_TIKTOK_FAIL_REASON_KEYS: ReadonlyMap<string, HighlightTiktokFailReason> =
+  new Map([
+    ['unaudited_client_can_only_post_to_private_accounts', HighlightTiktokFailReason.UNAUDITED],
+    ['url_ownership_unverified', HighlightTiktokFailReason.DOMAIN_NOT_VERIFIED],
+    ['video_pull_failed', HighlightTiktokFailReason.VIDEO_PULL_FAILED],
+    ['privacy_level_option_mismatch', HighlightTiktokFailReason.PRIVACY_MISMATCH],
+    ['spam_risk_too_many_posts', HighlightTiktokFailReason.TOO_MANY_POSTS],
+    ['spam_risk_user_banned_from_posting', HighlightTiktokFailReason.BANNED],
+    ['reached_active_user_cap', HighlightTiktokFailReason.USER_CAP],
+    ['rate_limit_exceeded', HighlightTiktokFailReason.RATE_LIMIT],
+    ['file_format_check_failed', HighlightTiktokFailReason.VIDEO_REJECTED],
+    ['duration_check_failed', HighlightTiktokFailReason.VIDEO_REJECTED],
+    ['frame_rate_check_failed', HighlightTiktokFailReason.VIDEO_REJECTED],
+    ['auth_removed', HighlightTiktokFailReason.RECONNECT],
+    ['scope_not_authorized', HighlightTiktokFailReason.RECONNECT],
+    ['access_token_invalid', HighlightTiktokFailReason.RECONNECT],
+    ['token_not_authorized_for_specified_user', HighlightTiktokFailReason.RECONNECT],
+    ['publish_cancelled', HighlightTiktokFailReason.CANCELLED_AT_TIKTOK],
+    ['internal', HighlightTiktokFailReason.TIKTOK_SIDE],
+  ]);
 
 /** A `datetime-local` time is cut to the minute, so "now" may read up to this far in the past. */
 // invariant(unit): one minute in milliseconds, the precision of the time input

@@ -62,7 +62,8 @@ Facts from TikTok's developer documentation, read 2026-12-22:
    user's access too. A closed gate (feature, kill switch, app off) holds the queue, also when it closes while a send
    is being prepared: the post waits and is never failed for it.
 8. **Off by default.** An administrator enters the TikTok app (client key, sealed client secret), switches it on, and
-   marks it audited only after TikTok's audit. Until then only `SELF_ONLY` is accepted.
+   marks it audited only after TikTok's Content Posting API audit (not the app review). Until then only `SELF_ONLY` is
+   accepted, and a public post that TikTok still refuses as unaudited turns the switch off again by itself.
 9. **One refresh at a time**, per process by one shared promise and across replicas by a short database lease; the
    rotated refresh token is stored before the access token is used. A lost answer to a refresh can cost the grant (the
    user reconnects): TikTok gives no way to repeat it.
@@ -98,6 +99,14 @@ Optional keys of the Highlight policy (absent means the default).
 - There is no retry button: a failed clip is queued again while its results live; after that it is gone.
 - No notification or live event for TikTok posts yet: the page asks `GET /highlights/tiktok/posts`.
 - Rolling back to a build without this leaves the queue in place and posts nothing.
+
+## Trade-off: the audited switch turns itself off (2026-12-23)
+
+- **Chosen:** one `unaudited_client_can_only_post_to_private_accounts` answer switches `audited` off for everybody.
+- **Instead of:** leaving it on and failing each post, which offers every user a choice that cannot work.
+- **Cost:** if TikTok ever sends that answer by mistake, an administrator must switch it on again; the log says so.
+- **Whole short videos:** a clip that is the user's complete video is not refused as an advert. The quality floor still
+  applies, so a weak promo can still give no clip.
 
 ## Rejected
 

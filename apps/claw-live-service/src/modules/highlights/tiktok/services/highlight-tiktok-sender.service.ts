@@ -17,6 +17,7 @@ import {
   HIGHLIGHT_TIKTOK_POST_LEASE_MS,
   HIGHLIGHT_TIKTOK_RETRYABLE_ERRORS,
   HIGHLIGHT_TIKTOK_TIMINGS,
+  HIGHLIGHT_TIKTOK_UNAUDITED_ERROR,
 } from '../constants/highlight-tiktok.constants';
 import { HighlightTiktokResultKind } from '../enums/highlight-tiktok-result-kind.enum';
 import { HighlightTiktokAccountRepository } from '../repositories/highlight-tiktok-account.repository';
@@ -32,6 +33,7 @@ import type {
 } from '../types/highlight-tiktok.types';
 import { highlightTiktokLimits } from '../utilities/highlight-tiktok-limits.utility';
 import { signHighlightTiktokPullToken } from '../utilities/highlight-tiktok-pull-token.utility';
+import { HighlightTiktokAppService } from './highlight-tiktok-app.service';
 import { HighlightTiktokGateService } from './highlight-tiktok-gate.service';
 import { HighlightTiktokTokenService } from './highlight-tiktok-token.service';
 
@@ -53,6 +55,7 @@ export class HighlightTiktokSenderService {
     private readonly client: HighlightTiktokClient,
     private readonly holds: HighlightTiktokHoldAdapter,
     private readonly gate: HighlightTiktokGateService,
+    private readonly app: HighlightTiktokAppService,
     @Inject(HIGHLIGHT_TIKTOK_TIMINGS) private readonly timings: HighlightTiktokTimings,
   ) {}
 
@@ -219,6 +222,16 @@ export class HighlightTiktokSenderService {
     }
     this.logger.warn(`post ${post.id}: TikTok refused it (${answer.code})`);
     if (answer.code === 'access_token_invalid') this.tokens.forget(String(post.accountId));
+    if (answer.code === HIGHLIGHT_TIKTOK_UNAUDITED_ERROR) {
+      // The post's own result first: a failure to turn the switch off must not leave it looking sent.
+      await this.fail(
+        context,
+        HighlightErrorCode.HIGHLIGHT_TIKTOK_UNAUDITED_PRIVATE_ONLY,
+        answer.code,
+      );
+      await this.app.markUnaudited();
+      return;
+    }
     const { maxAttempts } = highlightTiktokLimits(gate.policy);
     if (HIGHLIGHT_TIKTOK_RETRYABLE_ERRORS.has(answer.code) && attempt < maxAttempts) {
       await this.later(context);

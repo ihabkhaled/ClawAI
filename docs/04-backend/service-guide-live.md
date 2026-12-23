@@ -884,9 +884,8 @@ them to `PRIVATE` first. Cancelling a middle clip leaves its gap open.
   claim, the refresh lease, the one-time state, the quota counters and the double-submit key on real Postgres. A refused
   `channels.list` because the YouTube Data API is not enabled now answers `HIGHLIGHT_YOUTUBE_NOT_CONFIGURED`.
 
-**TikTok publishing ([ADR-314](../13-adr/adr-314-highlight-tiktok-publishing.md), 2026-12-22: tested on a fake
-TikTok, never run against TikTok, migration `20261222120000_highlight_tiktok_posts` applied only to a throwaway local
-Postgres, no web page, not deployed).** Setup: [runbook](../11-runbooks/runbook-tiktok-publish-setup.md).
+**TikTok publishing ([ADR-314](../13-adr/adr-314-highlight-tiktok-publishing.md), 2026-12-22, live: a real
+"Only me" post worked, public posting waits for TikTok's audit; first tested on a fake TikTok, migration `20261222120000_highlight_tiktok_posts` applied and the web pages shipped).** Setup: [runbook](../11-runbooks/runbook-tiktok-publish-setup.md).
 
 | Route (under `/api/v1/highlights`)     | What it does                                                        |
 | -------------------------------------- | ------------------------------------------------------------------- |
@@ -1574,7 +1573,9 @@ cannot be cut is skipped and the candidate is judged on its sweep sheet alone.
    languages) is a part no clip may touch; in the last 15% of the video (at least 60 s, at most 5 minutes) it takes
    everything after it. The OBSERVE and judge prompts
    refuse them too, and two judges that are at least half of the panel flagging `AD_OR_SPONSOR` drop the candidate
-   (`PROMOTIONAL`).
+   (`PROMOTIONAL`). One exception: a candidate that is the whole source (starts and ends within 1 s of its edges) is the
+   user's own complete short video, so it is marked `WHOLE VIDEO` for the judges, who are told it is never
+   `AD_OR_SPONSOR`, and `PROMOTIONAL` does not drop it. The quality floor still applies.
 
 A transcript stored before the migration has no pauses: only the gaps between chunks count, as before.
 

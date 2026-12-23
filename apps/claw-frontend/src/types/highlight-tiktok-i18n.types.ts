@@ -1,5 +1,6 @@
 import type { HighlightTiktokPostStatus, HighlightTiktokPrivacy } from '@claw/shared-types';
 
+import type { HighlightTiktokFailReason } from '@/enums/highlight-tiktok-fail-reason.enum';
 import type { HighlightErrorMessage } from '@/enums/highlight.enum';
 
 /** `highlights.admin.tiktok*`: the TikTok app form and the labels of its policy settings. */
@@ -134,7 +135,10 @@ export type HighlightTiktokLocaleTranslation = {
     postedAt: string;
     cancel: string;
     cancelError: string;
+    /** Shown for a reason TikTok gave that has no sentence of its own below; `{reason}` is TikTok's word. */
     failReason: string;
+    /** One plain sentence per reason TikTok gives that a user can understand or act on. */
+    failReasons: Record<HighlightTiktokFailReason, string>;
     processingHint: string;
     publishedHint: string;
     untitledClip: string;

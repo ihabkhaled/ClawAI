@@ -1712,7 +1712,8 @@ and `ThreadArticleMarkdown`. A new markdown renderer must do the same and add `r
   YouTube schedule helpers; the 60-minute hold and the daily roll-over are shown as estimates, the server decides.
   After posting, only the posted shape's files may be deleted, never promise the whole clip is. UI:
   `components/highlights/*tiktok*`, logic `hooks/highlights/use-*tiktok*` and `utilities/highlight-tiktok*.utility.ts`,
-  words `lib/i18n/locales/highlights/tiktok/`.
+  words `lib/i18n/locales/highlights/tiktok/`. A refusal TikTok names is shown as a sentence: add its code to
+  `HIGHLIGHT_TIKTOK_FAIL_REASON_KEYS`, the `HighlightTiktokFailReason` enum and `failReasons` in all 13 locales.
 
 - A model name is shown through `highlightModelName` (the `models/` catalog prefix is not for people). "Best first"
   sorts by `rank`; live-service ranks by score, so never re-rank in the browser.

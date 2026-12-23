@@ -36,6 +36,7 @@ import {
   highlightVerification,
   highlightVoteQuality,
 } from './highlight-juror-score.utility';
+import { isHighlightWholeSource } from './highlight-whole-source.utility';
 
 /** The second that enough judges asked for: the middle of the largest group that agrees. */
 export function highlightAgreedEdge(suggested: readonly number[]): number | null {
@@ -106,12 +107,31 @@ function dropReasonOf(parts: {
   return parts.keeps === 0 ? HighlightDropReason.NOT_RECOMMENDED : null;
 }
 
+/**
+ * The user's own complete short video is never refused for being an advert: that flag is taken off, and a "no" that
+ * came with it counts as a "yes". The scores stay as given, so a weak video still falls under the quality floor.
+ */
+function withoutAdvertVerdict(votes: readonly HighlightJurorVote[]): HighlightJurorVote[] {
+  return votes.map((vote) =>
+    vote.flags.includes(HighlightModerationFlag.AD_OR_SPONSOR)
+      ? {
+          ...vote,
+          keep: true,
+          flags: vote.flags.filter((flag) => flag !== HighlightModerationFlag.AD_OR_SPONSOR),
+        }
+      : vote,
+  );
+}
+
 function scoreCandidate(
   candidate: HighlightStoredCandidate,
-  votes: HighlightJurorVote[],
+  given: HighlightJurorVote[],
   percentiles: ReadonlyMap<string, number>,
   input: HighlightRankingInput,
 ): HighlightScoredCandidate {
+  const votes = isHighlightWholeSource(candidate, input.timeline.durationMs)
+    ? withoutAdvertVerdict(given)
+    : given;
   const qualities = votes.map(highlightVoteQuality);
   const raw = highlightMedian(qualities) / 10;
   const keeps = votes.filter((vote) => vote.keep).length;

@@ -427,7 +427,7 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
   locks and conditional updates (two tests fail with the advisory locks removed). Run it after any change to a
   repository here. Google is faked only by overriding the DI token in a spec: never add a setting that can move it.
 
-## Highlight Studio TikTok posting (ADR-314, 2026-12-22: built, tested on a fake TikTok, never run against TikTok)
+## Highlight Studio TikTok posting (ADR-314, 2026-12-22: live; only "Only me" posts have worked, public posting waits for the audit)
 
 `modules/highlights/tiktok`. Setup: [runbook](../../docs/11-runbooks/runbook-tiktok-publish-setup.md). Off until the
 Highlight feature is on AND an administrator enables a configured app (`PUT highlights/admin/tiktok-app`).
@@ -454,7 +454,11 @@ Highlight feature is on AND an administrator enables a configured app (`PUT high
 - **A gate that closes mid-send holds the post** (`QUEUED`, same time); it never fails it.
 - **TikTok's audit rules are server-enforced** at queue and again at send: privacy from the creator's own options with
   no default, switches off unless the creator allows them, disclosure, consent version, maximum duration; an app not
-  marked audited may only post `SELF_ONLY`.
+  marked audited may only post `SELF_ONLY`. `audited` is TikTok's **Content Posting API audit**, not the app review, and
+  stays off until TikTok says it passed. If TikTok still answers a public post with
+  `unaudited_client_can_only_post_to_private_accounts`, the sender fails that post as
+  `HIGHLIGHT_TIKTOK_UNAUDITED_PRIVATE_ONLY` and turns `audited` off itself (`markUnaudited`); public posts queued earlier
+  fail the same way at send time, without asking TikTok.
 - TikTok allows one pending sign-in state per user in the shared table, so starting a TikTok sign-in drops a pending
   YouTube one and the other way round.
 

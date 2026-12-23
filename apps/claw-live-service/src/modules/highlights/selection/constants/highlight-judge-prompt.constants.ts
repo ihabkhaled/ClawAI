@@ -73,6 +73,9 @@ export const HIGHLIGHT_JUDGE_SYSTEM_PROMPT = [
   'An advert, a sponsor read, an intro or end card, an outro or sign-off, and a request to',
   'subscribe, follow, visit a site or watch more are never highlights: set keep to false and add',
   'AD_OR_SPONSOR.',
+  'A candidate marked WHOLE VIDEO is the entire short video the user brought: it is the content',
+  'itself, so it is never AD_OR_SPONSOR, even when it promotes something. Judge it on hook, payoff',
+  'and whether it stands alone, like any other clip.',
   'The viewer reads why: describe only that clip, and never write a candidate id or compare it',
   'with another candidate there (duplicateOf is the field for that).',
   'Lines under BEFORE THE CLIP and AFTER THE CLIP are not part of it: use them only to see whether',
@@ -99,6 +102,8 @@ export const HIGHLIGHT_JUDGE_SYSTEM_PROMPT = [
 export const HIGHLIGHT_JUDGE_LANGUAGE_LINE = 'Write every why in';
 export const HIGHLIGHT_JUDGE_CATEGORY_LINE = 'Allowed categories:';
 export const HIGHLIGHT_JUDGE_CANDIDATE_LINE = 'CANDIDATE';
+/** Written by this service beside a candidate that is the whole source, never taken from the data. */
+export const HIGHLIGHT_JUDGE_WHOLE_VIDEO_MARK = ' (WHOLE VIDEO)';
 /** Speech around a candidate, named so a judge never takes it for the clip's own words. */
 export const HIGHLIGHT_JUDGE_BEFORE_LINE = 'BEFORE THE CLIP, NOT IN IT:';
 export const HIGHLIGHT_JUDGE_AFTER_LINE = 'AFTER THE CLIP, NOT IN IT:';
