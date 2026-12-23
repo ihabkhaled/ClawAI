@@ -830,7 +830,8 @@ AUTO research is no longer a yes/no gate inside the POST. See
   `AppLanguageInterceptor` → `harnessLanguageOf`); a model line in another language is left out (`harnessLine`). The answer
   follows the newest message (`linkedLanguageNoteFields`, on every chat turn). For "ok", an emoji or a product name, code
   names the language: the user's earlier messages (or the answer a short one got), then the app's, then English.
-  A short follow-up whose language code can read (`seenLanguageOf`) has it named in the note as well.
+  A short follow-up whose language code can read (`seenLanguageOf`) has it named in the note as well. The note
+  ends with that language too, so web sources in another one do not decide it.
 - `NarrationService` keeps the turn's work log in `claw:chat:narration:<threadId>`
   and streams each milestone as a `narration` frame; `storeAssistantResponse`
   copies it to `metadata.narration`. `ResearchProgressBridgeService` streams

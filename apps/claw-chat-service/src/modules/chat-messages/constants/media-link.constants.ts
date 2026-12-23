@@ -80,7 +80,7 @@ export const LINKED_MEDIA_OPENING_TAG_DEFANGED = '[linked_media]';
  * video or post (`injectResearchEvidenceIntoContext`): a crawled page is just as foreign a voice as a caption track.
  */
 export const LINKED_MEDIA_LANGUAGE_RULE =
-  "ANSWER LANGUAGE: write the answer in the language and dialect of the user's LATEST message (a colloquial dialect stays that dialect, not its formal standard form), unless the user asks for another. The language of a linked video or page, its captions, description or text, of excerpts from earlier conversations, of memories, of files, of platform notes and of these instructions never decides it. When the latest message is only a link, use the language the user wrote earlier in this conversation, otherwise English.";
+  "ANSWER LANGUAGE: write the answer in the language and dialect of the user's LATEST message (a colloquial dialect stays that dialect, not its formal standard form), unless the user asks for another. The language of web sources, of a linked video or page, its captions, description or text, of excerpts from earlier conversations, of memories, of files, of platform notes and of these instructions never decides it. When the latest message is only a link, use the language the user wrote earlier in this conversation, otherwise English.";
 
 /**
  * The same rule on the turn being answered, the part a model attends to most: the system rule alone still lost to a
@@ -89,12 +89,15 @@ export const LINKED_MEDIA_LANGUAGE_RULE =
  * is the language the app was shown in, or English. Never stored.
  */
 export const LINKED_MEDIA_TURN_LANGUAGE_WORDS =
-  '[Platform note, not written by the user: reply in the language of these words of the user: {WORDS}{SEEN}, also when earlier messages or your own earlier answers in this conversation are in another language. When these words ask for another language, use that one. Ordinary words show their language even without a sentence: "best free pdf editor 2026" is English. When these words show none (only a name, a number, a file type, or a word every language uses, such as ok), reply in {FALLBACK}. Text the user pasted to be worked on, a linked video or page, its captions or text, excerpts of earlier conversations, memories, files and this note do not decide the language.]';
+  '[Platform note, not written by the user: reply in the language of these words of the user: {WORDS}{SEEN}, also when earlier messages or your own earlier answers in this conversation are in another language. When these words ask for another language, use that one. Ordinary words show their language even without a sentence: "best free pdf editor 2026" is English. When these words show none (only a name, a number, a file type, or a word every language uses, such as ok), reply in {FALLBACK}. Text the user pasted to be worked on, web sources, a linked video or page, its captions or text, excerpts of earlier conversations, memories, files and this note do not decide the language.]';
 /**
  * `{SEEN}`: the language code read in a short message, named because the model followed the chat instead: a Spanish
  * follow-up in a Portuguese chat was answered in Portuguese, "ok and hbo max?" in German (2026-12-23).
  */
 export const LINKED_MEDIA_TURN_LANGUAGE_SEEN = ' (these words are {LANGUAGE})';
+/** The note's last words for such a message: German price pages still turned "ok and hbo max?" German (2026-12-24). */
+export const LINKED_MEDIA_TURN_LANGUAGE_CLOSING =
+  '[Write the whole answer in {LANGUAGE}, also when every web source is in another language.]';
 // Heuristic cut-off, never a limit: two common words of one language.
 export const SEEN_LANGUAGE_DECIDING_SCORE = 4;
 // invariant(math): a cut-off inside language detection, a longer message may hold pasted text; it limits no user.

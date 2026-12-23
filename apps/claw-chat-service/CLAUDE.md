@@ -2350,6 +2350,7 @@ sends those queries with `round` = n and `excludeUrls` = every URL already read;
   the user's earlier messages, or the answer a short one got (`earlierLanguageOf`), then the app's (`fallbackLanguageOf`),
   then English. For a bare name or number (`isNameOnly`) that language leads the note; said last, models ignored it.
   A short message code can read is named too (`seenLanguageOf`: "these words are Spanish"), never when it may quote text.
+  That note ends with the language (`LINKED_MEDIA_TURN_LANGUAGE_CLOSING`), or foreign web sources decide it.
   A common word two languages share belongs in both word lists, or it decides alone ("in" made German English).
 - **Narration uses the existing kinds** (no new `NarrationKind`; UI strings follow): `BACK_TO_AI {round}`,
   `REPLANNED {round, queries}`, `SEARCH_STARTED {query, round, queries, languages}`, `SEARCH_DONE {count, warnings,

@@ -111,7 +111,9 @@ describe('linkedLanguageNoteFields', () => {
     ['ok and hbo max?', 'wie viel kostet netflix', 'English'],
     ['und in münchen?', 'how much is a kebab in berlin', 'German'],
   ])('names the language of a short follow-up in another language: %s', (message, before, name) => {
-    expect(noteFor('fr', before, message)).toContain(`(these words are ${name})`);
+    const note = noteFor('fr', before, message);
+    expect(note).toContain(`(these words are ${name})`);
+    expect(note.split('\n').at(-1)).toContain(`Write the whole answer in ${name}, `);
   });
 
   it.each([

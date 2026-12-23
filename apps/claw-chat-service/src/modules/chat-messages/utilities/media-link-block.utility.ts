@@ -29,6 +29,7 @@ import {
   LINKED_MEDIA_TAG,
   LINKED_MEDIA_TIMES_ASK,
   LINKED_MEDIA_TRANSCRIPT_REASONS,
+  LINKED_MEDIA_TURN_LANGUAGE_CLOSING,
   LINKED_MEDIA_TURN_LANGUAGE_EARLIER,
   LINKED_MEDIA_TURN_LANGUAGE_LINK_ONLY,
   LINKED_MEDIA_TURN_LANGUAGE_NAME_ONLY,
@@ -383,7 +384,7 @@ function linkedMediaLanguageReminder(message: string, fallback: string): string 
       ? LINKED_MEDIA_TURN_LANGUAGE_NAME_ONLY
       : LINKED_MEDIA_TURN_LANGUAGE_WORDS;
     const seen = seenLanguageOf(message.trim(), words);
-    return note
+    const reminder = note
       .replace('{FALLBACK}', () => fallback)
       .replace('{SEEN}', () =>
         seen === undefined
@@ -391,6 +392,9 @@ function linkedMediaLanguageReminder(message: string, fallback: string): string 
           : LINKED_MEDIA_TURN_LANGUAGE_SEEN.replace('{LANGUAGE}', () => languageNameOf(seen)),
       )
       .replace('{WORDS}', () => quoted);
+    return seen === undefined
+      ? reminder
+      : `${reminder}\n${LINKED_MEDIA_TURN_LANGUAGE_CLOSING.replace('{LANGUAGE}', () => languageNameOf(seen))}`;
   }
   const note =
     words.length === 0 ? LINKED_MEDIA_TURN_LANGUAGE_LINK_ONLY : LINKED_MEDIA_TURN_LANGUAGE_NO_WORDS;

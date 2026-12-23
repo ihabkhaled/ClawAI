@@ -35,6 +35,8 @@ The answer had the same weakness: an English message after Arabic turns was answ
 - A short message whose language code can read has it named in the note ("these words are Spanish"). Without it a Spanish
   follow-up in a Portuguese chat was answered in Portuguese and "ok and hbo max?" in German. Text that may be quoted is
   not named, because the request around it can be in another language.
+- That note also ends with the language, because German price pages still turned the answer to "ok and hbo max?" German
+  (2026-12-24). The longer system rule was tried there first and overflowed an 8,192-token window.
 - Only a single bare tag counts ("ar"). A browser sends its own list ("en-US,en;q=0.9") when a page does not set the
   header, for example a page opened before this version, and that is not the app's language.
 - A client that names no language (an API caller, the editor extension) gets the message's language in the work log.
