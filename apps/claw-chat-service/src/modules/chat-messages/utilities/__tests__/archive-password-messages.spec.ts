@@ -202,7 +202,7 @@ describe('the short labels "pass" and "pw"', () => {
 describe('a very large paste', () => {
   it('is masked quickly', () => {
     const paste = Array.from(
-      { length: 6000 },
+      { length: 12_000 },
       (_unused, index) => `the password is Ab#${String(index)}x9 ok.`,
     ).join('\n');
     const history = [
@@ -211,15 +211,12 @@ describe('a very large paste', () => {
       user(paste),
       user('unzip with password Made#up77'),
     ];
-    // The fastest of three runs: a slow pattern is slow every time, a busy machine is not.
-    const runs = [1, 2, 3].map(() => {
-      const startedAt = performance.now();
-      const read = said(history);
-      return { read, took: performance.now() - startedAt };
-    });
+    const startedAt = performance.now();
 
-    expect(Math.min(...runs.map((run) => run.took))).toBeLessThan(600);
-    expect(runs[0]?.read.at(-1)).toBe('unzip with password [password hidden]');
+    const read = said(history);
+
+    expect(performance.now() - startedAt).toBeLessThan(4000);
+    expect(read.at(-1)).toBe('unzip with password [password hidden]');
   });
 });
 

@@ -500,7 +500,7 @@ describe('hostile and broken input', () => {
     const names = Array.from({ length: 1000 }, (_, at) => `${String(at)}/${'a/'.repeat(2000)}f`);
     const started = Date.now();
     expect(uniqueNames(names)).toEqual(names);
-    expect(Date.now() - started).toBeLessThan(5000);
+    expect(Date.now() - started).toBeLessThan(10_000);
   });
 });
 

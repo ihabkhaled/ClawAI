@@ -8,6 +8,7 @@ import {
   fileTryEndVerdict,
   isFileTryChargeId,
   parseFileHoldKey,
+  parseFileTryRefund,
 } from '../file-try-end';
 
 describe('fileTryEndVerdict: whose fault ended a file try', () => {
@@ -161,5 +162,30 @@ describe('parseFileHoldKey', () => {
     expect(parseFileHoldKey('file:once:6a1c')).toBeNull();
     expect(parseFileHoldKey('filetry:m1:0:w1')).toBeNull();
     expect(parseFileHoldKey('')).toBeNull();
+  });
+});
+
+describe('parseFileTryRefund: what auth-service answered', () => {
+  it('reads each of the four answers, without anything extra', () => {
+    const refunded = { state: 'REFUNDED', tokens: 1200, creditMicroUsd: 0 };
+    expect(parseFileTryRefund({ ...refunded, extra: 1 })).toEqual(refunded);
+    expect(parseFileTryRefund({ state: 'NOT_OWED', tokens: 5 })).toEqual({ state: 'NOT_OWED' });
+    expect(parseFileTryRefund({ state: 'CAPPED' })).toEqual({ state: 'CAPPED' });
+    expect(parseFileTryRefund({ state: 'PENDING' })).toEqual({ state: 'PENDING' });
+  });
+
+  it.each([
+    ['nothing', undefined],
+    ['null', null],
+    ['a text', 'REFUNDED'],
+    ['an unknown state', { state: 'DONE', tokens: 1, creditMicroUsd: 1 }],
+    ['no figures', { state: 'REFUNDED' }],
+    ['no credit figure', { state: 'REFUNDED', tokens: 1 }],
+    ['a figure as text', { state: 'REFUNDED', tokens: '1', creditMicroUsd: 0 }],
+    ['a negative figure', { state: 'REFUNDED', tokens: -1, creditMicroUsd: 0 }],
+    ['a broken figure', { state: 'REFUNDED', tokens: 0.5, creditMicroUsd: 0 }],
+    ['a figure beyond counting', { state: 'REFUNDED', tokens: 0, creditMicroUsd: 2 ** 60 }],
+  ])('promises no refund on %s', (_, answer) => {
+    expect(parseFileTryRefund(answer)).toEqual({ state: 'PENDING' });
   });
 });

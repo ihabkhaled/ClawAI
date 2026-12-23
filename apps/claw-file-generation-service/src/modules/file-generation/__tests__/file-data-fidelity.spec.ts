@@ -22,7 +22,7 @@ describe('zip of many same-named code blocks', () => {
         message: expect.stringContaining('at most 50 files'),
       }),
     );
-    expect(performance.now() - started).toBeLessThan(500);
+    expect(performance.now() - started).toBeLessThan(2000);
   });
 
   it('still numbers copies in order, and skips a name already taken', () => {

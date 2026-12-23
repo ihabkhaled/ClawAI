@@ -54,6 +54,13 @@ install, and failed on `ERR_MODULE_NOT_FOUND 'yaml'`. Locally (node_modules pres
    matrix values, shell pipelines, docker, curl or git push are listed as skipped, so read that list: a skipped step is
    not a proven one. A multi-line script is skipped as a whole, but the `node <file>` files it starts are still
    import-checked: a tool that a no-install job loads must not statically import a package (load it lazily).
+   The receipt runs the suites without CI's environment and without coverage. For a large change, run each changed
+   workspace the way the `test` job of `ci.yml` does: export its `env` block, add `--coverage` and the floor printed by
+   `node tools/coverage/thresholds.mjs flags <workspace>`. On 2026-12-23 that difference turned four suites red after a
+   green receipt: a named `*_SERVICE_URL` switches on the allow-list of internal hosts, the coverage counter makes a
+   loop over characters 4 to 12 times slower, and a coverage floor is only checked when every test passes. Give a speed test
+   an input on which slow code needs many seconds and a limit several times what clean code takes on CI, and prove it
+   by making the code slow once.
 2. **Push** through the hooks (`git push`, never `--no-verify`). Check the real exit code and
    `git log origin/<branch>..HEAD` is empty.
 3. **After the push.** `npm run ci:watch -- --sha <sha>` (default: `HEAD`). It prints one line per run and job as it

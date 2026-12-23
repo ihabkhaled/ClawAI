@@ -534,7 +534,7 @@ describe('a workbook that wants too much', () => {
       }).join('');
       const started = Date.now();
       await editWith({ maxCalculationMs: 200, maxCalculatedFormulas: 5000 }, lines);
-      expect(Date.now() - started).toBeLessThan(6000);
+      expect(Date.now() - started).toBeLessThan(15_000);
     },
     20_000,
   );

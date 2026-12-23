@@ -145,14 +145,14 @@ describe('talk and code around the word password', () => {
 
 describe('a hostile message', () => {
   it.each([
-    ['one long word before the label', `${'a'.repeat(60_000)} password`],
-    ['the label repeated', 'password '.repeat(8000)],
-    ['a long run of punctuation', `password ${'.'.repeat(60_000)}x`],
+    ['one long word before the label', `${'a'.repeat(120_000)} password`],
+    ['the label repeated', 'password '.repeat(12_000)],
+    ['a long run of punctuation', `password ${'.'.repeat(120_000)}x`],
   ])('is read quickly: %s', (_name, text) => {
     const startedAt = performance.now();
     redactArchivePasswords(text, true);
 
-    expect(performance.now() - startedAt).toBeLessThan(500);
+    expect(performance.now() - startedAt).toBeLessThan(2500);
   });
 });
 

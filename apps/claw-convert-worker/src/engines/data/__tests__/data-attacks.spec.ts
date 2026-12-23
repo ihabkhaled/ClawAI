@@ -159,21 +159,23 @@ describe('data engine: a cell that starts like a formula is text in every output
 });
 
 describe('data engine: the patterns that read a sheet stay linear on hostile text', () => {
-  const MEGA = 1_000_000;
+  // Slow code needs minutes for these, linear code a fraction of a second. On CI the coverage counter makes every
+  // character cost tens of times more: ten times longer texts took 16 seconds there and proved nothing more.
+  const LONG_RUN = 100_000;
   // Each text is hostile to one pattern: many starts, one start that never ends, odd quotes, long
   // prefixes. A formula marker comes first so the formula patterns run too.
   it.each([
-    ['many starts', '<c '.repeat(MEGA)],
-    ['one start, endless attributes', `<c ${'a="x" '.repeat(MEGA)}`],
-    ['odd quotes', `<c ${'"'.repeat(2 * MEGA + 1)}`],
-    ['mixed quotes', `<c ${`'"`.repeat(MEGA)}`],
-    ['endless blanks', `<c ${' '.repeat(4 * MEGA)}`],
-    ['repeated reference words', `<c${' r'.repeat(2 * MEGA)}`],
-    ['a blank run after the word r', `<c r${' '.repeat(4 * MEGA)}`],
-    ['long prefixes', `<${'a'.repeat(21)}:c `.repeat(MEGA / 10)],
-    ['prefix without colon', `<${'a'.repeat(4 * MEGA)}`],
-    ['formula cells without an end', '<c r="A1" t="e"><f>'.repeat(MEGA / 10)],
-    ['type attribute scan', `<c ${'x '.repeat(2 * MEGA)}t="`],
+    ['many starts', '<c '.repeat(LONG_RUN)],
+    ['one start, endless attributes', `<c ${'a="x" '.repeat(LONG_RUN)}`],
+    ['odd quotes', `<c ${'"'.repeat(2 * LONG_RUN + 1)}`],
+    ['mixed quotes', `<c ${`'"`.repeat(LONG_RUN)}`],
+    ['endless blanks', `<c ${' '.repeat(4 * LONG_RUN)}`],
+    ['repeated reference words', `<c${' r'.repeat(2 * LONG_RUN)}`],
+    ['a blank run after the word r', `<c r${' '.repeat(4 * LONG_RUN)}`],
+    ['long prefixes', `<${'a'.repeat(21)}:c `.repeat(LONG_RUN / 4)],
+    ['prefix without colon', `<${'a'.repeat(4 * LONG_RUN)}`],
+    ['formula cells without an end', '<c r="A1" t="e"><f>'.repeat(LONG_RUN / 4)],
+    ['type attribute scan', `<c ${'x '.repeat(2 * LONG_RUN)}t="`],
   ])('reads %s in a fraction of a second', async (_, hostile) => {
     const file = await workbook(`<f/>${hostile}`);
     const start = performance.now();

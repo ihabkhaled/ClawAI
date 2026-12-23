@@ -54,7 +54,7 @@ describe('CSV', () => {
     expect(toCsvCell('\u200Bplain')).toBe('"\u200Bplain"');
     const started = Date.now();
     toCsvCell(`${'\u200B'.repeat(200_000)}x`);
-    expect(Date.now() - started).toBeLessThan(500);
+    expect(Date.now() - started).toBeLessThan(2000);
   });
 
   it('quotes per RFC 4180 and serializes objects and nulls', () => {

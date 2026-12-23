@@ -102,6 +102,8 @@ describe('file-service, file-generation-service and auth-service agree on reserv
     app.setGlobalPrefix('api/v1');
     await app.listen(0, '127.0.0.1');
     caller.authUrl = await app.getUrl();
+    // A process that names any service (CI does) may call only the hosts it names (`assertSafeRequestUrl`).
+    vi.stubEnv('AUTH_SERVICE_URL', caller.authUrl);
 
     shared = {
       ...(await import(join(SHARED, 'entitlements-adapter.ts'))),
@@ -132,6 +134,7 @@ describe('file-service, file-generation-service and auth-service agree on reserv
   afterAll(async () => {
     vi.doUnmock(join(FILE_GENERATION, 'app/config/app.config.ts'));
     vi.doUnmock(FILE_GENERATION_CONSTANTS);
+    vi.unstubAllEnvs();
     vi.resetModules();
     await app.close();
   });
