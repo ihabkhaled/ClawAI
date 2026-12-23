@@ -145,6 +145,9 @@ supplies them is **unknown until the first real sign-in**; if it fails, add `aut
 `POST /api/v1/plugins/admin/curated/publish-ready`; run again while `remaining` is above 0). It publishes only the platforms whose
 tool list answers. A platform that lists tools only after sign-in is published on the first user's own connection.
 
+**Prove a few first.** The same call with `{"slugs": ["github", "gmail"]}` publishes only the named platforms, so users are not
+offered one nobody has signed in to yet. Publish the next ones when their row in section 7 passed; add `"dryRun": true` to look first.
+
 **Check the apps were saved:** `GET /api/v1/plugins/admin/oauth-apps` shows `hasSecret` per app; the audit log
 (`GET /api/v1/plugins/admin/audit?limit=50`) shows `OAUTH_APP_SAVED` with the name and slugs, no values.
 

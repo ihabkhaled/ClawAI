@@ -30,6 +30,7 @@ import {
   ADMIN_NOTES_MAX,
   AUDIT_PAGE_DEFAULT,
   AUDIT_PAGE_MAX,
+  CURATED_LIST_MAX,
   PLAN_SLUG_PATTERN,
   PLAN_SLUGS_MAX,
   PROBE_CREDENTIAL_MAX,
@@ -128,6 +129,8 @@ export const publishReadyBodySchema = z.strictObject({
   dryRun: z.boolean().default(false),
   /** Publish platforms that list their tools only after sign-in (read later with each user's own connection). */
   includeSignInOnly: z.boolean().default(true),
+  /** Only these platforms, so an administrator can prove a few before the rest is offered. Left out: every ready one. */
+  slugs: z.array(z.string().regex(SLUG_PATTERN)).min(1).max(CURATED_LIST_MAX).optional(),
 });
 
 export const curatedStateBodySchema = z.strictObject({ enabled: z.boolean() });

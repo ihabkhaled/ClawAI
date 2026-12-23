@@ -27,7 +27,7 @@ import { PLATFORM_SEED_BY_SLUG } from '../constants/platform-seeds';
 import { UNVERIFIED_SERVER_URL } from '../constants/curated-seeds.constants';
 import { CURATED_FIRST_VERSION, CURATED_PLACEHOLDER_TOOL } from '../constants/curation.constants';
 import { PLATFORM_PROBE_POOL_SIZE, SIGN_IN_DETAIL } from '../constants/platform-publish.constants';
-import { type CuratedAuthBody } from '../dto/curation.dto';
+import { type CuratedAuthBody, type PublishReadyBody } from '../dto/curation.dto';
 import { CuratedManifestManager } from '../managers/curated-manifest.manager';
 import { CuratedProbeManager } from '../managers/curated-probe.manager';
 import { CuratedCatalogRepository } from '../repositories/curated-catalog.repository';
@@ -62,10 +62,7 @@ export class PlatformPublishService {
     private readonly audit: AdminAuditService,
   ) {}
 
-  async run(
-    adminId: string,
-    options: { dryRun: boolean; includeSignInOnly: boolean },
-  ): Promise<PlatformPublishResult> {
+  async run(adminId: string, options: PublishReadyBody): Promise<PlatformPublishResult> {
     const [records, appSlugs, max] = await Promise.all([
       this.repository.findAllCurated(false),
       this.readiness.appSlugs(),
@@ -74,6 +71,7 @@ export class PlatformPublishService {
     const rows: PlatformPublishRow[] = [];
     const ready: Array<{ record: CuratedRecord; manifest: PluginManifest }> = [];
     for (const record of records) {
+      if (options.slugs !== undefined && !options.slugs.includes(record.slug)) continue;
       const manifest = this.draftManifest(record);
       if (manifest === null) continue;
       const mode = this.readiness.modeOf(record.slug, manifest);

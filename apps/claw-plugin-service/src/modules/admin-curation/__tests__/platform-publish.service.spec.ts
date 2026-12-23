@@ -7,6 +7,7 @@ import { PlatformReadinessManager } from '../../platform-connections/managers/pl
 import { PLATFORM_SEEDS } from '../constants/platform-seeds';
 import { UNVERIFIED_SERVER_URL } from '../constants/curated-seeds.constants';
 import { CURATED_PLACEHOLDER_TOOL } from '../constants/curation.constants';
+import { publishReadyBodySchema } from '../dto/curation.dto';
 import { PlatformAppMode } from '../types/platform-seed.types';
 import { PlatformPublishOutcome } from '../types/platform-publish.types';
 import { platformAppMode } from '../utilities/platform-seed-auth.utility';
@@ -95,6 +96,23 @@ describe('PlatformPublishService', () => {
       send_message: RiskLevel.WRITE,
     });
     expect(auditRepository.write).toHaveBeenCalledTimes(1);
+  });
+
+  it('publishes only the platforms the administrator named', async () => {
+    const { service, repository } = await build([open, discovery]);
+    const result = await service.run(ADMIN_ID, { ...OPEN, slugs: [open] });
+    expect(result).toMatchObject({ checked: 1, published: 1, remaining: 0 });
+    expect(result.rows.map((row) => row.slug)).toEqual([open]);
+    expect(repository.records.get(discovery)).toMatchObject({
+      status: CatalogStatus.DRAFT,
+      globallyEnabled: false,
+    });
+  });
+
+  it('refuses a list that is empty or not made of slugs', () => {
+    expect(publishReadyBodySchema.safeParse({ slugs: [] }).success).toBe(false);
+    expect(publishReadyBodySchema.safeParse({ slugs: ['../x'] }).success).toBe(false);
+    expect(publishReadyBodySchema.safeParse({ slugs: ['github'] }).success).toBe(true);
   });
 
   it('writes nothing in a dry run', async () => {
