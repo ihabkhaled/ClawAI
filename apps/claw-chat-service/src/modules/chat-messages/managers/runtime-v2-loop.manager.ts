@@ -81,6 +81,7 @@ import type { PaygCallOptions } from '../types/payg.types';
 import { RuntimeV2RunStopService } from '../services/runtime-v2-run-stop.service';
 import { AccessControlService } from '../services/access-control.service';
 import { ChatExecutionManager } from './chat-execution.manager';
+import { NativeToolCatalogManager } from './native-tool-catalog.manager';
 import { ContextAssemblyManager } from './context-assembly.manager';
 import { ChatContextGatewayManager } from './chat-context-gateway.manager';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
@@ -97,6 +98,9 @@ import {
 @Injectable()
 export class RuntimeV2LoopManager {
   private readonly logger = new Logger(RuntimeV2LoopManager.name);
+
+  /** Decides nothing of its own: asks what the request builders will do with this run's tools. */
+  private readonly toolCatalogs = new NativeToolCatalogManager();
 
   constructor(
     private readonly messages: ChatMessagesRepository,
@@ -310,6 +314,10 @@ export class RuntimeV2LoopManager {
       provider: binding.provider,
       model: binding.model,
       maxOutputTokens: RUNTIME_V2_OUTPUT_RESERVE_TOKENS,
+      crossThreadMaxTokens: readChatSetting(
+        this.settings,
+        chatSettingsRegistry.settings.agentOtherChatsMaxTokens,
+      ),
       routingMode: RoutingMode.MANUAL_MODEL,
       // F030: images the tool returned ride the ordinary attachment path. The
       // tool-result message is the last user-role turn, so a seeing lane gets
@@ -324,7 +332,7 @@ export class RuntimeV2LoopManager {
     });
     return {
       ...context,
-      systemPrompt: [context.systemPrompt, buildRuntimeV2ModelInstruction(binding.toolDefinitions)]
+      systemPrompt: [context.systemPrompt, this.modelInstruction(binding)]
         .filter((value): value is string => value !== null)
         .join('\n\n'),
       // Differs on every turn, so it stays out of the cached prefix.
@@ -708,6 +716,17 @@ export class RuntimeV2LoopManager {
     );
   }
 
+  private modelInstruction(binding: RuntimeV2BoundInput): string {
+    return buildRuntimeV2ModelInstruction(
+      binding.toolDefinitions,
+      this.toolCatalogs.carriesToolsNatively(
+        binding.provider,
+        binding.model,
+        runtimeV2TurnExecutionOptions(binding.toolDefinitions),
+      ),
+    );
+  }
+
   /** Context for the run's first turn, before any tool has been called. */
   private async buildFirstTurnContext(
     binding: RuntimeV2BoundInput,
@@ -725,7 +744,11 @@ export class RuntimeV2LoopManager {
       provider: binding.provider,
       model: binding.model,
       maxOutputTokens: RUNTIME_V2_OUTPUT_RESERVE_TOKENS,
-      personaInstruction: buildRuntimeV2ModelInstruction(binding.toolDefinitions),
+      personaInstruction: this.modelInstruction(binding),
+      crossThreadMaxTokens: readChatSetting(
+        this.settings,
+        chatSettingsRegistry.settings.agentOtherChatsMaxTokens,
+      ),
       routingMode: payload.routingMode as RoutingMode,
     });
     return context;

@@ -127,6 +127,17 @@ export function modelCatalogEntry(definition: ToolDefinitionDto): Record<string,
     : { ...base, deferred: true };
 }
 
+/** One catalog entry whose description and schema travel as a native tool: what identifies it. */
+export function modelCatalogIdentity(definition: ToolDefinitionDto): Record<string, unknown> {
+  return {
+    name: definition.name,
+    version: definition.version,
+    operations: definition.operations,
+    targetIds: definition.targetIds,
+    ...(definition.deferred === undefined ? {} : { deferred: true }),
+  };
+}
+
 /** The extra instruction a catalog with deferred entries needs; null when it has none. */
 export function deferredCatalogInstruction(
   definitions: readonly ToolDefinitionDto[],

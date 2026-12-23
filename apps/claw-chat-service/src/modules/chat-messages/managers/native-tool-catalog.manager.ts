@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { AppConfig } from '../../../app/config/app.config';
+import { ANTHROPIC_PROVIDER } from '../../../common/constants';
 import { ProviderToolDialect } from '../../../common/enums';
 import { OPENAI_RESPONSES_MAX_TOOLS } from '../constants/openai-responses.constants';
 import type { ExecutionOptions } from '../types/execution-options.types';
@@ -74,6 +75,31 @@ export class NativeToolCatalogManager {
       return undefined;
     }
     return translated;
+  }
+
+  /**
+   * Whether the request built for this model will carry the tools natively.
+   *
+   * Asked before the prompt is written, so a catalog the provider receives as
+   * tools is not written out in full a second time. The same resolver the body
+   * builders use answers it, so the two cannot disagree on the provider table,
+   * the byte budget or a model's tool limit.
+   */
+  carriesToolsNatively(
+    provider: string,
+    model: string,
+    executionOptions: ExecutionOptions | undefined,
+  ): boolean {
+    const catalog = this.resolveNativeToolCatalog(
+      provider,
+      ProviderToolDialect.OPENAI,
+      executionOptions,
+      model,
+    );
+    // The native-PDF body shape drops the tools (see buildCloudProviderRequestBody).
+    const bodyDropsTools =
+      provider === ANTHROPIC_PROVIDER && AppConfig.get().ENABLE_ANTHROPIC_NATIVE_PDF;
+    return catalog !== undefined && !bodyDropsTools;
   }
 
   // Reverse-maps provider tool calls onto Runtime tool identity. Rebuilding the

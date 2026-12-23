@@ -96,6 +96,13 @@ export type ChatContextRequest = {
   maxOutputTokens?: number;
 
   /**
+   * The most the user's other conversations may add, in tokens. Absent means
+   * the ordinary share of the window. A coding-agent run sets it, because its
+   * context is sent again on every step (ADR-087, ADR-325).
+   */
+  crossThreadMaxTokens?: number;
+
+  /**
    * Every model this ONE context will be sent to — compare's lanes.
    *
    * The shared context is budgeted against the smallest of their real windows,

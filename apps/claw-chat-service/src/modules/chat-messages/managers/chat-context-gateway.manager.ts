@@ -82,10 +82,7 @@ export class ChatContextGatewayManager {
     const { windowed, linkedFileIds } = await this.withLinksRead(request, loaded);
 
     const baseSettings = this.extractThreadSettings(thread);
-    const withReserve =
-      request.maxOutputTokens === undefined
-        ? baseSettings
-        : { ...(baseSettings ?? {}), maxTokens: request.maxOutputTokens };
+    const withReserve = this.withCallLimits(baseSettings, request);
     const threadSettings =
       request.provider === undefined && request.laneTargets !== undefined
         ? await this.withSmallestLaneWindow(withReserve, request.laneTargets)
@@ -371,6 +368,21 @@ export class ChatContextGatewayManager {
           qualityThreshold: thread.qualityThreshold,
           maxReRouteAttempts: thread.maxReRouteAttempts,
         };
+  }
+
+  /** The answer reserve and the ceiling on other conversations this call names, over the thread's own settings. */
+  private withCallLimits(
+    settings: ThreadSettings | undefined,
+    { maxOutputTokens, crossThreadMaxTokens }: ChatContextRequest,
+  ): ThreadSettings | undefined {
+    if (maxOutputTokens === undefined && crossThreadMaxTokens === undefined) {
+      return settings;
+    }
+    return {
+      ...settings,
+      ...(maxOutputTokens === undefined ? {} : { maxTokens: maxOutputTokens }),
+      ...(crossThreadMaxTokens === undefined ? {} : { crossThreadMaxTokens }),
+    };
   }
 
   /**

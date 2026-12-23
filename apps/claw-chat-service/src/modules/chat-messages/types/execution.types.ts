@@ -507,6 +507,8 @@ export type ThreadSettings = {
    * treated as false — never as "probably fine". ADR-087.
    */
   useCrossThreadContext?: boolean | null;
+  /** A ceiling on what those conversations add, in tokens. Absent: only the share of the window. */
+  crossThreadMaxTokens?: number;
   /**
    * The thread's memory and context-pack switches. Absent means ON — both
    * columns default to true. They were stored and shown in the UI but never

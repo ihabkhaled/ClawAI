@@ -138,6 +138,21 @@ export const chatSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
     danger: SettingDanger.Caution,
     failMode: SettingFailMode.Default,
   }),
+  agentOtherChatsMaxTokens: defineSetting({
+    key: 'chat.agentOtherChatsMaxTokens',
+    type: SettingType.Int,
+    default: 1_500,
+    min: 0,
+    max: 20_000,
+    step: 100,
+    unit: 'tokens',
+    description:
+      'The most other conversations of the same user may add to one coding-agent step, in tokens. A run sends its whole context again on every step, so a large value is paid for many times in one request. 0 means the coding agent never reads other conversations. A user who turned other conversations off is not affected.',
+    group: 'Coding agent',
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
   modelResearchSearchesPerRun: defineSetting({
     key: 'chat.modelResearchSearchesPerRun',
     type: SettingType.Int,

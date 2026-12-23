@@ -2125,6 +2125,7 @@ are built: [watchdog UI](../../docs/05-frontend/watchdog-explorer-ui.md); what t
 ## Registry settings page (ADR-295, 2026-12-12)
 
 - `/admin/settings/[scope]` is the ONE page for every service registry setting; a new setting appears with no frontend edit.
+- `chat.agentOtherChatsMaxTokens` (ADR-325, the most a coding agent step may take from other chats) has its 13-language text in `lib/i18n/locales/registry-setting-text/chat.ts`.
   A new scope also needs a name in `registry-setting-scope-translations.ts`: the area menu shows it, not the code.
   Never add a per-feature settings screen or write a bound, default or range in the frontend: validate with the `min`,
   `max` and `options` the server sent (`utilities/registry-settings.utility.ts`) and show the server's own sentence.

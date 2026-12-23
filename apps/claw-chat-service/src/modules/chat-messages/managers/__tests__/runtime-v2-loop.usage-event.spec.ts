@@ -1,6 +1,16 @@
 import { type Mock, vi } from 'vitest';
 import { RuntimeV2LoopManager } from '../runtime-v2-loop.manager';
 
+vi.mock('../../../../app/config/app.config', () => ({
+  AppConfig: {
+    get: () => ({
+      CHAT_NATIVE_TOOL_CALLING_ENABLED: true,
+      CHAT_TOOL_CATALOG_MAX_BYTES: 262_144,
+      ENABLE_ANTHROPIC_NATIVE_PDF: false,
+    }),
+  },
+}));
+
 /**
  * F108: each paid model call of a run publishes its settled cost, for PAYG only.
  *

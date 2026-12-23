@@ -28,6 +28,8 @@ describe('chat settings registry', () => {
     ['runtimeV2TransientProviderRetries', 3],
     // RUNTIME_V2_EMPTY_RESPONSE_RETRIES = 2
     ['runtimeV2EmptyResponseRetries', 2],
+    // New in ADR-325: other chats used to take 15% of the window on every agent step
+    ['agentOtherChatsMaxTokens', 1_500],
     // MODEL_RESEARCH_MAX_SEARCHES_PER_RUN = 4
     ['modelResearchSearchesPerRun', 4],
     // PLUGIN_DEFAULT_MAX_CALLS_PER_TURN = 6
@@ -104,6 +106,7 @@ describe('chat settings registry', () => {
     ['maxPromptTemplatesPerUser', 10, 2000, 10, 'prompts'],
     ['runtimeV2TransientProviderRetries', 0, 6, 1, 'retries'],
     ['runtimeV2EmptyResponseRetries', 0, 4, 1, 'retries'],
+    ['agentOtherChatsMaxTokens', 0, 20_000, 100, 'tokens'],
     ['modelResearchSearchesPerRun', 0, 20, 1, 'searches'],
     ['pluginCallsPerTurn', 1, 20, 1, 'calls'],
     ['mediaToolCallsPerAnswer', 0, 10, 1, 'calls'],
@@ -154,7 +157,7 @@ describe('chat settings registry', () => {
 
   it('keeps every key under the chat scope with a unit, description, group and appliesAt', () => {
     expect(chatSettingsRegistry.scope).toBe('chat');
-    expect(chatSettingsRegistry.definitions).toHaveLength(63);
+    expect(chatSettingsRegistry.definitions).toHaveLength(64);
     for (const definition of chatSettingsRegistry.definitions) {
       expect(definition.key.startsWith('chat.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -273,6 +276,7 @@ describe('chat settings registry', () => {
 
   it('holds no key outside the keys a production reader exists for', () => {
     expect([...chatSettingsRegistry.keys()].sort()).toEqual([
+      'chat.agentOtherChatsMaxTokens',
       'chat.archiveHistoryMessages',
       'chat.archiveIngestionPollMs',
       'chat.archiveIngestionWaitMs',

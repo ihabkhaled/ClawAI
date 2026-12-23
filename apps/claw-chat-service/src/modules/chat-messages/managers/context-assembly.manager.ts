@@ -434,10 +434,7 @@ export class ContextAssemblyManager {
     const crossThread = await this.crossThread.retrieve({
       userId,
       currentThreadId: threadMessages.at(-1)?.threadId ?? '',
-      // Other threads' messages are account memory in all but name: a stored
-      // marker from an old chat reached a `useMemory: false` agent run this way
-      // (1 in 3 runs) while the memory block itself was correctly empty.
-      enabled: threadSettings?.useCrossThreadContext === true && threadSettings.useMemory !== false,
+      ...this.crossThreadAccess(threadSettings),
       intent: lastUserContent,
       availableInputTokens: modelBudget.availableInputTokens,
     });
@@ -463,6 +460,20 @@ export class ContextAssemblyManager {
       crossThread,
       selected,
     };
+  }
+
+  /** Whether the user's other conversations may be read here, and the most they may add. */
+  private crossThreadAccess(settings: ThreadSettings | undefined): {
+    enabled: boolean;
+    maxTokens?: number;
+  } {
+    // Other threads' messages are account memory in all but name: a stored
+    // marker from an old chat reached a `useMemory: false` agent run this way
+    // (1 in 3 runs) while the memory block itself was correctly empty.
+    const enabled = settings?.useCrossThreadContext === true && settings.useMemory !== false;
+    return settings?.crossThreadMaxTokens === undefined
+      ? { enabled }
+      : { enabled, maxTokens: settings.crossThreadMaxTokens };
   }
 
   private logResearchAssembly(prepared: PreparedContextAssembly): void {

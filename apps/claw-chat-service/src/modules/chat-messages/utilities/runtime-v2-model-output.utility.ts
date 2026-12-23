@@ -26,6 +26,7 @@ import {
   deferredCatalogInstruction,
   deferredMismatch,
   modelCatalogEntry,
+  modelCatalogIdentity,
 } from './runtime-v2-deferred-tools.utility';
 
 export {
@@ -37,12 +38,25 @@ export {
 };
 export type { RuntimeV2ModelOutput };
 
-export function buildRuntimeV2ModelInstruction(definitions: readonly ToolDefinitionDto[]): string {
+/**
+ * The protocol and the tools the run admitted.
+ *
+ * `sentNatively` says the same request already carries every description and
+ * input schema as native tools. The catalog is re-sent on every step, so
+ * writing them out again cost thousands of tokens a step for nothing; what is
+ * left is the exact names a request written as text must use.
+ */
+export function buildRuntimeV2ModelInstruction(
+  definitions: readonly ToolDefinitionDto[],
+  sentNatively = false,
+): string {
   const deferred = deferredCatalogInstruction(definitions);
   return [
     RUNTIME_V2_MODEL_INSTRUCTION,
-    'Use only a tool, version, operation, and targetId listed in this admitted catalog:',
-    JSON.stringify(definitions.map(modelCatalogEntry)),
+    sentNatively
+      ? 'Use only a tool, version, operation, and targetId listed in this admitted catalog. The description and input schema of each are in the tools attached to this request:'
+      : 'Use only a tool, version, operation, and targetId listed in this admitted catalog:',
+    JSON.stringify(definitions.map(sentNatively ? modelCatalogIdentity : modelCatalogEntry)),
     ...(deferred === null ? [] : [deferred]),
   ].join('\n');
 }
