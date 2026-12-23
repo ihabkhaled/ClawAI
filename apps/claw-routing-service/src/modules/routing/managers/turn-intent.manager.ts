@@ -29,6 +29,7 @@ import type {
   TurnIntentRequest,
 } from '../types/turn-intent.types';
 import { isChainServiceable, resolveChain } from '../utilities/router-chain-resolution.utility';
+import { unreadableParts } from '../utilities/file-answer.utility';
 import { fallbackFileIntent } from '../utilities/file-fallback.utility';
 import {
   applyFileIntent,
@@ -172,6 +173,10 @@ export class TurnIntentManager {
     this.logger.log(
       `classify: turn intent=${outcome.decision.intent} confidence=${String(outcome.decision.confidence)}`,
     );
+    const unreadable = limits.enabled ? unreadableParts(outcome.decision.file) : null;
+    if (unreadable !== null) {
+      this.logger.warn(`classify: file part unreadable (${unreadable}) — the words decide`);
+    }
     return applyFileIntent(outcome.decision, request, limits);
   }
 

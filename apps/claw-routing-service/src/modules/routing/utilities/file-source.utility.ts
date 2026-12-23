@@ -10,10 +10,18 @@ import {
   type FileSourceHandle,
 } from '@claw/shared-types';
 import { FILE_URL_IN_TEXT } from '../constants/file-fallback.constants';
-import { FILE_BYTES_OPS, FILE_JOINING_OPS } from '../constants/file-intent-answer.constants';
+import {
+  FILE_BYTES_OPS,
+  FILE_EARLIER_WORDS,
+  FILE_JOINING_OPS,
+  FILE_NEEDS_SOURCE_ACTIONS,
+  LISTED_HANDLE,
+} from '../constants/file-intent-answer.constants';
 import { FILE_AFTER_HOST } from '../constants/file-manifest.constants';
+import { FILE_LATIN_TERM } from '../constants/file-text.constants';
 import type { FileManifest, FileManifestItem } from '../types/file-understanding.types';
 import { bareAddress } from './file-manifest.utility';
+import { normalizeFileText } from './file-normalize.utility';
 
 /** What the previous answer was when it left a file behind; the publisher lists that file as FILE1. */
 const MADE_A_FILE: ReadonlySet<string> = new Set(['FILE', 'IMAGE', 'VIDEO', 'AUDIO']);
@@ -100,6 +108,41 @@ export function newestCopies(
     names.add(name);
     return isNew;
   });
+}
+
+/** "The previous one to word". Takes normalised text. */
+function saysEarlier(text: string): boolean {
+  const padded = ` ${text.replaceAll(/[^\p{L}\p{M}\p{N}]+/gu, ' ')} `;
+  return FILE_EARLIER_WORDS.map(normalizeFileText).some((word) =>
+    padded.includes(FILE_LATIN_TERM.test(word) ? ` ${word} ` : word),
+  );
+}
+
+/**
+ * The files a short request means when the model names the wrong ones. A file sent with "add page
+ * numbers" is the file to number, not the one the last answer made; and a handle nobody listed says
+ * only that a file is meant. Empty means: find the likely one.
+ */
+export function sourcesMeant(
+  { action, sources }: { action: FileAction; sources: readonly string[] },
+  message: string,
+  manifest: FileManifest,
+): string[] {
+  const listed = (written: string): FileManifestItem | undefined =>
+    manifest.items.find((item) => item.handle === written.trim().toUpperCase());
+  const isUnlisted = (written: string): boolean =>
+    LISTED_HANDLE.test(written.trim()) && listed(written) === undefined;
+  const text = normalizeFileText(message);
+  const attached = attachedNow(manifest);
+  const isNamed = ({ name }: FileManifestItem): boolean =>
+    text.includes(normalizeFileText(name)) && attached.every((item) => item.name !== name);
+  const isForgotten = (written: string): boolean => {
+    const item = listed(written);
+    return item?.handle.startsWith('FILE') === true && !isNamed(item);
+  };
+  const isWork = FILE_NEEDS_SOURCE_ACTIONS.has(action);
+  const forgotNew = attached.length > 0 && !saysEarlier(text) && sources.every(isForgotten);
+  return isWork && (forgotNew || sources.every(isUnlisted)) ? [] : [...sources];
 }
 
 /** A new lock may go on a file made from the last answer; taking one off needs the locked file. */

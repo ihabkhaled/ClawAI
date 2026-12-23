@@ -232,10 +232,15 @@ describe('applyFileIntent (the gate after the model)', () => {
     expect(out.intent).toBe('TEXT');
   });
 
-  it('asks when the handle is invented, the source is ambiguous or the format is missing', () => {
-    expect(gate(file({ sources: ['ATT9'] }), DOCX).fileIntent?.ambiguity?.missing).toBe(
-      FileMissing.SOURCE,
-    );
+  it('takes the only file for an invented handle, and asks when it could be several', () => {
+    const invented = file({ sources: ['ATT9'] });
+    expect(gate(invented, DOCX).fileIntent?.sources).toEqual(['ATT1']);
+    const two = manifestOf(['ATT1', 'a.csv'], ['ATT2', 'b.csv']);
+    expect(gate(invented, two).fileIntent?.ambiguity?.missing).toBe(FileMissing.SOURCE);
+    expect(gate(invented, NONE).fileIntent?.sources ?? []).toEqual([]);
+  });
+
+  it('asks when the source is ambiguous or the format is missing', () => {
     const two = manifestOf(['ATT1', 'a.csv'], ['ATT2', 'b.csv']);
     expect(gate(file({ sources: [] }), two).fileIntent?.ambiguity).toEqual({
       missing: FileMissing.SOURCE,

@@ -18,6 +18,9 @@
 | Packages | npm workspaces (`packages/*`, `apps/*`)                                                                                                                                                         |
 
 Root `overrides` pins audited transitive dependencies across the workspace.
+`@xmldom/xmldom` stays on `^0.8`: the safety check of drawings (SVG) parses with it, so 0.9 needs that check tested
+against the new parser first.
+
 `multer` is pinned to `^2.5.0`, the fixed release for the pending-file-filter
 denial-of-service advisory; verify with `node tools/security/npm-audit.mjs`.
 

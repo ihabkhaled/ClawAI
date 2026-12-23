@@ -161,6 +161,8 @@ export function actionNamed(value: unknown): unknown {
   return CHAT_ACTIONS.has(name) ? FileAction.ANSWER_ONLY : name;
 }
 
+const NOT_REFUSED: ReadonlySet<string> = new Set(['', 'null', 'none', 'no', 'false']);
+
 const REMARK_KEYS: ReadonlySet<string> = new Set([
   'reason',
   'reasoning',
@@ -172,12 +174,20 @@ const REMARK_KEYS: ReadonlySet<string> = new Set([
   'confidence',
   'filename',
   'title',
+  // Copied from the answer around it, where they are read.
+  'fileFormat',
+  'intent',
 ]);
 
 function withoutRemarks(value: unknown): unknown {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
     ? Object.fromEntries(Object.entries(value).filter(([key]) => !REMARK_KEYS.has(key)))
     : value;
+}
+
+/** "No refusal" written as a word. Any other unknown word still fails: it may be a real refusal. */
+function notRefused(value: unknown): unknown {
+  return typeof value === 'string' && NOT_REFUSED.has(value.trim().toLowerCase()) ? null : value;
 }
 
 /** One name where a list belongs is a list of one. */
@@ -224,12 +234,12 @@ export const fileIntentAnswerSchema = z.preprocess(
     ),
     ops: z.array(fileOpSchema).max(MAX_LIST).default([]),
     changesWords: z.boolean().nullable().optional().catch(null),
-    ambiguity: ambiguitySchema,
-    refusal: z.enum(FileRefusal).nullable().default(null),
+    ambiguity: ambiguitySchema.catch(null),
+    refusal: z.preprocess(notRefused, z.enum(FileRefusal).nullable().default(null)),
     library: librarySchema,
     destination: z.enum(FileDestination).nullable().optional().catch(null),
     language: languageTag.catch('und'),
-    reply: z.string().max(2_000).optional(),
+    reply: z.string().max(2_000).optional().catch(undefined),
   }),
 );
 
@@ -272,6 +282,42 @@ export const FILE_NEEDS_SOURCE_ACTIONS: ReadonlySet<FileAction> = new Set([
   FileAction.FETCH,
   FileAction.ARCHIVE,
 ]);
+
+/** The shape of a handle of the manifest, listed or not. */
+export const LISTED_HANDLE = /^(?:ATT|FILE|LINK)\d{1,3}$/iu;
+
+/** Words that point at a file from before this message. Latin ones match whole words only. */
+export const FILE_EARLIER_WORDS: readonly string[] = [
+  ...['previous', 'earlier', 'older', 'old', 'prior', 'el fat', 'elli fat'],
+  ...['السابق', 'السابقة', 'القديم', 'القديمة', 'اللي فات', 'اللي قبل', 'قبلي', 'پچھل', 'پرانی'],
+  ...['précédent', 'précédente', 'ancien', 'ancienne', 'anterior', 'viejo', 'vieja', 'antigo'],
+  ...[
+    'antiga',
+    'antiguo',
+    'antigua',
+    'precedente',
+    'vecchio',
+    'vecchia',
+    'vorherige',
+    'vorherigen',
+  ],
+  ...[
+    'vorige',
+    'vorigen',
+    'alte',
+    'alten',
+    'vorig',
+    'oude',
+    'eerdere',
+    'förra',
+    'forrige',
+    'gamla',
+  ],
+  ...['poprzedni', 'poprzednia', 'stary', 'önceki', 'eski', 'sebelumnya', 'lama', 'trước', 'cũ'],
+  ...['предыдущ', 'прошл', 'старый', 'старую', 'попередн', 'προηγούμεν', 'παλιό', 'קודם', 'הישן'],
+  ...['قبلی', 'قدیمی', 'पिछल', 'पुरान', 'আগের', 'ก่อนหน้า', 'เก่า'],
+  ...['之前', '上一个', '上一個', '上个', '旧', '舊', '前の', '以前', '이전', '예전'],
+];
 
 /** They write on the page, so models often call them a change of the words as well. */
 export const FILE_WRITING_OPS: ReadonlySet<FileOpType> = new Set([

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FileAction, FileMissing, FileOpType, FileRefusal } from '@claw/shared-types';
 import type { FileManifest, FileUnderstandingLimits } from '../types/file-understanding.types';
 import type { PreviousTurnKind, TurnIntentAnswer } from '../types/turn-intent.types';
+import { unreadableParts } from '../utilities/file-answer.utility';
 import { parseFileManifest } from '../utilities/file-manifest.utility';
 import { applyFileIntent, buildTurnIntentPrompt } from '../utilities/turn-intent.utility';
 
@@ -492,6 +493,101 @@ describe('a follow-up whose reading names the work but not the file', () => {
     const numbered = { type: 'sort', column: 2 };
     const answer = { action: 'edit', sources: ['ATT1'], outputFormats: ['same'], ops: [numbered] };
     expect(gate(answer, table, { message: 'sort by 2' }).fileIntent?.ops).toEqual([numbered]);
+  });
+
+  it('never trusts a column number the user did not write', () => {
+    const table = chatWith(['ATT1', 'people.csv']);
+    const read = (op: object, message: string): unknown =>
+      gate(
+        {
+          action: 'edit',
+          sources: ['ATT1'],
+          outputFormats: ['same'],
+          ops: [op],
+          changesWords: false,
+        },
+        table,
+        { message },
+      ).fileIntent;
+    const over = (column: number): object => ({
+      type: 'filter',
+      column,
+      comparator: 'gt',
+      value: 30,
+    });
+    const guesses: [object, string][] = [
+      [over(2), 'only people over 30'],
+      [over(30), 'only people over 30'],
+      [{ type: 'sort', column: 1 }, 'رتبهم بالسن'],
+      [{ type: 'columns', keep: [1, 3] }, 'only names and ages'],
+    ];
+    for (const [op, message] of guesses) {
+      expect(read(op, message)).toMatchObject({ action: 'edit', ops: [], changesWords: true });
+    }
+    const told: [object, string][] = [
+      [over(2), 'column 2 over 30'],
+      [{ type: 'sort', column: 3 }, 'رتب بالعمود ٣'],
+      [{ type: 'dedupe' }, 'remove duplicates'],
+    ];
+    for (const [op, message] of told) expect(read(op, message)).toMatchObject({ ops: [op] });
+  });
+
+  it('works on the file sent now when the model names an older or an unknown one', () => {
+    const files = chatWith(['ATT1', 'report.pdf'], ['FILE1', 'ages.pdf'], ['FILE2', 'people.csv']);
+    const numbers = (sources: string[], message: string): unknown =>
+      gate({ action: 'edit', sources, ops: [{ type: 'page_numbers' }] }, files, {
+        message,
+        previous: 'FILE',
+      }).fileIntent?.sources;
+    expect(numbers(['FILE1'], 'add page numbers')).toEqual(['ATT1']);
+    expect(numbers(['ATT2'], 'add page numbers')).toEqual(['ATT1']);
+    expect(numbers(['FILE1'], 'add page numbers to ages.pdf')).toEqual(['FILE1']);
+    expect(numbers(['FILE1', 'ATT1'], 'add page numbers')).toEqual(['FILE1', 'ATT1']);
+    for (const earlier of [
+      'add page numbers to the old one',
+      'رقم صفحات الملف السابق',
+      '给之前的加页码',
+    ]) {
+      expect(numbers(['FILE1'], earlier)).toEqual(['FILE1']);
+    }
+    expect(numbers(['FILE1'], 'add page numbers in bold to the folder copy')).toEqual(['ATT1']);
+    const twins = chatWith(['ATT1', 'report.pdf'], ['FILE1', 'report.pdf']);
+    const twin = { action: 'edit', sources: ['FILE1'], ops: [{ type: 'page_numbers' }] };
+    expect(gate(twin, twins, { message: 'number report.pdf' }).fileIntent?.sources).toEqual([
+      'ATT1',
+    ]);
+    const gone = { action: 'convert', sources: ['budget.xlsx'], outputFormats: ['pdf'] };
+    expect(gate(gone, files, { message: 'budget.xlsx to pdf' }).fileIntent?.action).toBe('ask');
+    const erase = { action: 'delete_files', sources: ['FILE1'] };
+    expect(gate(erase, files, { message: 'delete it' }).fileIntent?.sources).not.toContain('ATT1');
+  });
+
+  it('reads an answer that writes "none" or copies fields around it', () => {
+    const table = chatWith(['ATT1', 'people.csv']);
+    const answer = { action: 'convert', sources: ['ATT1'], outputFormats: ['pdf'] };
+    for (const slip of [
+      { refusal: 'none' },
+      { refusal: '' },
+      { ambiguity: { missing: 'none', choices: [] } },
+      { fileFormat: 'csv', intent: 'FILE' },
+      { reply: { text: 'x' } },
+    ]) {
+      const { fileIntent } = gate({ ...answer, ...slip }, table, {
+        message: 'as a printable page',
+      });
+      expect(fileIntent).toMatchObject({ action: 'convert', sources: ['ATT1'], refusal: null });
+    }
+    const refused = gate({ ...answer, refusal: 'illegal' }, table, {
+      message: 'as a printable page',
+    });
+    expect(refused.fileIntent?.action).toBe('ask');
+  });
+
+  it('says for the log which part was unreadable, never what was said', () => {
+    const file = { action: 'edit', sources: ['ATT1'], ops: [{ type: 'secret words' }] };
+    expect(unreadableParts(file)).toBe('ops.0.type:invalid_union');
+    expect(unreadableParts({ ...file, ops: null })).toBeNull();
+    expect(unreadableParts(undefined)).toBeNull();
   });
 
   it('asks before page numbers or a watermark turn into a new text', () => {

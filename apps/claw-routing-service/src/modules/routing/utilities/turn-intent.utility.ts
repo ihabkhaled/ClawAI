@@ -61,8 +61,9 @@ import {
   settleWithWords,
   withSearchKind,
 } from './file-intent-gate.utility';
-import { withoutNulls } from './file-answer.utility';
+import { withoutGuessedColumns, withoutNulls } from './file-answer.utility';
 import { renderFileManifest } from './file-manifest.utility';
+import { sourcesMeant } from './file-source.utility';
 import { asksForADocument, pointsToAFile } from './file-pointer.utility';
 import { extractJsonObject } from './router-decision-validation.utility';
 
@@ -243,8 +244,9 @@ function readFileIntent(
   const parsed = fileIntentAnswerSchema.safeParse(file);
   if (parsed.success && answer.confidence >= limits.askConfidence) {
     const { message, previousTurnKind } = request;
+    const asked = withoutGuessedColumns(parsed.data, message);
     const gated = gateFileIntent(
-      parsed.data,
+      { ...asked, sources: sourcesMeant(asked, message, manifest) },
       answer.confidence,
       manifest,
       limits,
