@@ -61,7 +61,8 @@ const shown = (xml) =>
         .replaceAll('\n', ' ')
         .replaceAll(/<(?:w|a):br(?:\/>|>.*?<\/a:br>)/gsu, '\n')
         .replaceAll('<w:tab/>', '\t')
-        .replaceAll(/<[^>]*>/gu, ''),
+        .split(/<[^>]*>/u)
+        .join(''),
     ),
   );
 

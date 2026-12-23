@@ -11,7 +11,7 @@ import {
 import type { GeminiRouterAdapter } from '../../adapters/gemini-router.adapter';
 import type { LegacyLocalRouterAdapter } from '../../adapters/legacy-local-router.adapter';
 import type { OllamaCloudRouterAdapter } from '../../adapters/ollama-cloud-router.adapter';
-import { TURN_INTENT_DEADLINE_MS } from '../../constants/turn-intent.constants';
+import { fileUnderstandingSettings } from '../../settings/file-understanding.settings';
 import type { RouterConfigurationRepository } from '../../repositories/router-configuration.repository';
 import type { RouterConfigurationSnapshot } from '../../types/router-chain-resolution.types';
 import type { RouterInferenceResponse } from '../../types/router-inference.types';
@@ -150,12 +150,18 @@ describe('TurnIntentManager', () => {
     await expect(manager.classify({ message: 'hello' })).resolves.toBeNull();
   });
 
-  it('uses the short deadline, never above the snapshot budget', async () => {
+  it('waits as long as the settings say, never above the snapshot budget', async () => {
     const { manager, coordinator } = build([ok(answer('TEXT'))]);
     const spy = vi.spyOn(coordinator, 'runValidated');
     await manager.classify({ message: 'hello', userId: 'u1' });
     const options = spy.mock.calls[0]?.[1];
-    expect(options?.totalDeadlineMs).toBe(TURN_INTENT_DEADLINE_MS);
+    expect(options?.totalDeadlineMs).toBe(fileUnderstandingSettings.turnIntentTimeoutMs.default);
+    // The chain is timed for a one-line decision; this answer is longer (live, 2026-12-23).
+    for (const entry of options?.chain ?? []) {
+      expect(entry.attemptTimeoutMs).toBeGreaterThanOrEqual(
+        fileUnderstandingSettings.turnIntentAttemptTimeoutMs.default,
+      );
+    }
     // Metered like a router call: the sender's wallet travels.
     expect(options?.userId).toBe('u1');
 

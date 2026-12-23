@@ -13,6 +13,7 @@ import {
   OFFICE_TEXT_EDITS,
   officeEditPlanSchema,
   onlyConvertSchema,
+  SHORT_REQUESTS_COUNT,
   TABLE_OPS,
   TABLE_TEXT_EDITS,
   tableOpsSchema,
@@ -41,6 +42,7 @@ export function buildOfficeEditPrompt(input: EditQuestion): string {
     'Turn the request into exact edits of an Office file. The engine applies them and leaves every other byte alone.',
     `Allowed operations: ${OFFICE_EDITS_BY_FORMAT.get(input.format) ?? OFFICE_TEXT_EDITS}.`,
     'Copy "find" and "anchor" exactly from the file text below, short but unique. Write new text in the language of the text it replaces, unless the request says otherwise.',
+    SHORT_REQUESTS_COUNT,
     'If the request cannot be done with these operations, or the place it means is not in the text, answer {"operations":[]}.',
     ...onlyConvertLine(input),
     `Answer with JSON only: {"operations":[...]}. ${DATA_NOT_ORDERS}`,
@@ -57,6 +59,7 @@ export function buildTableEditPrompt(input: EditQuestion): string {
     ...(replaces
       ? [`For single values or rows answer {"operations":[...]} with: ${TABLE_TEXT_EDITS}.`]
       : []),
+    SHORT_REQUESTS_COUNT,
     'Use one of the shapes, never both. If the request cannot be done exactly this way, answer {"operations":[]}.',
     ...onlyConvertLine(input),
     `Answer with JSON only. ${DATA_NOT_ORDERS}`,

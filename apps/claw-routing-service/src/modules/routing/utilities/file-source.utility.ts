@@ -3,10 +3,14 @@ import {
   FileFormat,
   FileInputFamily,
   type FileIntent,
+  FileMissing,
+  type FileOp,
+  FileOpType,
+  FilePasswordMode,
   type FileSourceHandle,
 } from '@claw/shared-types';
 import { FILE_URL_IN_TEXT } from '../constants/file-fallback.constants';
-import { FILE_JOINING_OPS } from '../constants/file-intent-answer.constants';
+import { FILE_BYTES_OPS, FILE_JOINING_OPS } from '../constants/file-intent-answer.constants';
 import { FILE_AFTER_HOST } from '../constants/file-manifest.constants';
 import type { FileManifest, FileManifestItem } from '../types/file-understanding.types';
 import { bareAddress } from './file-manifest.utility';
@@ -77,4 +81,70 @@ export function sourcesFor(
   return attached.length > 1 && bringsTogether(intent, attached)
     ? attached.map((item) => item.handle)
     : null;
+}
+
+/**
+ * "Sound only" after a smaller copy of a clip: of earlier files with one name the newest is meant.
+ * Work that needs several files keeps them all.
+ */
+export function newestCopies(
+  { action, ops, sources }: FileIntent,
+  { items }: FileManifest,
+): FileSourceHandle[] {
+  const needsAll = action === FileAction.ARCHIVE || ops.some((op) => FILE_JOINING_OPS.has(op.type));
+  const names = new Set<string>();
+  return sources.filter((handle) => {
+    const name = items.find((item) => item.handle === handle)?.name;
+    if (needsAll || name === undefined || !handle.startsWith('FILE')) return true;
+    const isNew = !names.has(name);
+    names.add(name);
+    return isNew;
+  });
+}
+
+/** A new lock may go on a file made from the last answer; taking one off needs the locked file. */
+function needsBytes(op: FileOp): boolean {
+  return op.type === FileOpType.PASSWORD
+    ? op.mode !== FilePasswordMode.ADD
+    : FILE_BYTES_OPS.has(op.type);
+}
+
+/** Work on the "last answer" when that answer was a line such as "Here is archive.zip.". */
+function tookTheReply(
+  intent: FileIntent,
+  likely: FileManifestItem,
+  previousTurnKind?: string,
+): boolean {
+  if (intent.sources.join() !== 'THREAD' || intent.action === FileAction.DELETE_FILES) return false;
+  // A clip may come with a summary in words, so only work on its bytes is surely about the clip.
+  const hasWords =
+    likely.family === FileInputFamily.VIDEO || likely.family === FileInputFamily.AUDIO;
+  return intent.ops.some(needsBytes) || (previousTurnKind === 'FILE' && !hasWords);
+}
+
+/**
+ * The model knew the work but not the file: it asked which one, or took the short reply of the last
+ * turn for the material. When one file is likely, that file is meant. A change that names no type
+ * keeps the type of the file, so that is no question either.
+ */
+export function withLikelyFile(
+  intent: FileIntent,
+  manifest: FileManifest,
+  previousTurnKind?: string,
+): FileIntent {
+  const missing = intent.ambiguity?.missing;
+  const likely = likelySource(manifest, previousTurnKind);
+  if (typeof likely === 'string') return intent;
+  const asks = intent.action === FileAction.ASK;
+  const isKnown =
+    missing === FileMissing.SOURCE ||
+    missing === FileMissing.CONTENT ||
+    (missing === FileMissing.FORMAT && intent.ops.length > 0);
+  const isSettled = asks && isKnown && intent.ops.length + intent.outputFormats.length > 0;
+  const fromReply = tookTheReply(intent, likely, previousTurnKind);
+  if (!fromReply && !(isSettled && intent.sources.length === 0)) return intent;
+  const sourced = { ...intent, sources: [likely.handle] };
+  if (!isSettled) return sourced;
+  const action = intent.ops.length > 0 ? FileAction.EDIT : FileAction.CONVERT;
+  return { ...sourced, action, ambiguity: null };
 }

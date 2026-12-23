@@ -390,7 +390,7 @@ describe('XLSX, PPTX, subtitles and text', () => {
       translate: () => 'a\n\n00:09 --> 00:10\nb',
     });
     const out = result.output.toString('utf8');
-    expect(out.match(/-->/gu)).toHaveLength(1);
+    expect(out.split('-->')).toHaveLength(2);
     expect(out).toContain('NOTE keep me');
   });
 

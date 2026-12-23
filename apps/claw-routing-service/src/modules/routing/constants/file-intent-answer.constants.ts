@@ -185,12 +185,36 @@ function listOf(value: unknown): unknown {
   return typeof value === 'string' ? [value] : value;
 }
 
+/** Work on a table that names a column by a number. */
+const TABLE_OPS: ReadonlySet<unknown> = new Set([
+  FileOpType.SORT,
+  FileOpType.FILTER,
+  FileOpType.COLUMNS,
+  FileOpType.DEDUPE,
+]);
+
+/**
+ * "Sort by age": the model sees no table, so it writes the name where a number belongs. That is a
+ * change of the content, which chat plans with the table open.
+ */
+function namedColumns(value: unknown): unknown {
+  const ops = (value as { ops?: unknown } | null)?.ops;
+  if (!Array.isArray(ops)) return value;
+  const usable = ops.filter(
+    (op: unknown) =>
+      !TABLE_OPS.has((op as { type?: unknown } | null)?.type) || fileOpSchema.safeParse(op).success,
+  );
+  return usable.length === ops.length
+    ? value
+    : { ...(value as object), ops: usable, changesWords: true };
+}
+
 /**
  * The `file` object of a classifier answer: the model's part of `FileIntent`. Remarks it adds are left
  * out; any other key nobody knows is refused, because it may say where to look or what to change.
  */
 export const fileIntentAnswerSchema = z.preprocess(
-  withoutRemarks,
+  (value) => namedColumns(withoutRemarks(value)),
   z.strictObject({
     action: z.preprocess(actionNamed, z.enum(FileAction)),
     sources: z.preprocess(listOf, z.array(z.string().max(MAX_FILE_NAME)).max(MAX_LIST).default([])),
@@ -225,7 +249,9 @@ export const TURN_INTENT_FILE_INSTRUCTION = [
   'Comparing two files is edit with op compare and both handles; letters or certificates from a template and a table is create with op mail_merge and both handles; pictures into one video is create "mp4" with the picture handles; a photo of a table to a sheet is convert "xlsx".',
   'A QR code, chart, flowchart or diagram is "intent":"FILE" with create "png" ("svg" when a vector is asked), never a painted picture; its data may be a listed CSV.',
   'ops items: {"type":"trim","startSec":n,"endSec":n}, {"type":"resize","width":n,"height":n}, {"type":"crop","x":n,"y":n,"width":n,"height":n}, {"type":"compress","targetBytes":n}, {"type":"pages","ranges":[{"from":n,"to":n}],"drop":true to remove them}, {"type":"split","every":n}, {"type":"reorder","order":[n]}, {"type":"rotate","degrees":90}, {"type":"merge"}, {"type":"mute"}, {"type":"volume","gainDb":n}, {"type":"speed","factor":n}, {"type":"frames","atSec":n}, {"type":"columns","keep":[n]}, {"type":"sheets","keep":[n]}, {"type":"entries","include":[n]}, {"type":"filter","column":n,"comparator":"eq|ne|gt|lt|contains","value":v}, {"type":"sort","column":n,"descending":true}, {"type":"dedupe"}, {"type":"translate","targetLanguage":"fr"}, {"type":"compare"}, {"type":"mail_merge"}, {"type":"password","mode":"add|remove","passwordRef":"SECRET_1"}, {"type":"metadata","keep":false}, {"type":"page_numbers","start":n}, {"type":"watermark","text":"the user’s words"}; [] when none. Columns, sheets, entries and pages count from 1. Leave out a value the user did not give; never write null for it.',
-  'changesWords is true when an edit, convert or pack also changes what the file says or how its text looks: a title, a number, a cell, a paragraph, bold ("fix the title and lock it", "غير السعر وابعته pdf", "add eggs and zip it"). No operation covers that, so it is said here, beside every other operation asked for.',
+  'changesWords is true when an edit, convert or pack also changes what the file says or how its text looks: a title, a number, a cell, a paragraph, bold ("fix the title and lock it", "غير السعر وابعته pdf", "add eggs and zip it"). No operation covers that, so it is said here, beside every other operation asked for. Page numbers, a watermark and a password are operations, never changesWords.',
+  'Crop to a shape with no size given is a resize that fills it: a square picture {"type":"resize","width":1080,"height":1080,"fit":"cover"}, a square video 720 by 720, 16:9 is 1280 by 720, 9:16 is 720 by 1280.',
+  'Sort, filter and columns by a column name: leave the operation out and say changesWords, the table is read later.',
   'Passwords in the message are replaced by SECRET_1, SECRET_2: use that name, never ask what it stands for.',
   'A request to convert, edit, fetch or archive a listed file is "intent":"FILE", even though it works on an attachment.',
 ].join('\n');
@@ -247,6 +273,12 @@ export const FILE_NEEDS_SOURCE_ACTIONS: ReadonlySet<FileAction> = new Set([
   FileAction.ARCHIVE,
 ]);
 
+/** They write on the page, so models often call them a change of the words as well. */
+export const FILE_WRITING_OPS: ReadonlySet<FileOpType> = new Set([
+  FileOpType.PAGE_NUMBERS,
+  FileOpType.WATERMARK,
+]);
+
 /** Actions on a file whose own words can change on the way. */
 export const REWORDING_ACTIONS: ReadonlySet<FileAction> = new Set([
   FileAction.CONVERT,
@@ -261,10 +293,38 @@ export const FILE_JOINING_OPS: ReadonlySet<FileOpType> = new Set([
   FileOpType.MAIL_MERGE,
 ]);
 
+/** Work on the bytes of a file. The words of an answer have no lock, length, pages or frame. */
+export const FILE_BYTES_OPS: ReadonlySet<FileOpType> = new Set([
+  FileOpType.PAGES,
+  FileOpType.REORDER,
+  FileOpType.SPLIT,
+  FileOpType.ROTATE,
+  FileOpType.TRIM,
+  FileOpType.RESIZE,
+  FileOpType.CROP,
+  FileOpType.COMPRESS,
+  FileOpType.VOLUME,
+  FileOpType.SPEED,
+  FileOpType.MUTE,
+  FileOpType.FRAMES,
+  FileOpType.ENTRIES,
+]);
+
 /** Actions on the user's stored files. They make no new file, so no writer or generator runs. */
 export const FILE_LIBRARY_ACTIONS: ReadonlySet<FileAction> = new Set([
   FileAction.SEARCH_FILES,
   FileAction.DELETE_FILES,
   FileAction.SEND_FILE,
+]);
+/** Some models copy the description of the field instead of writing the sentence. */
+export const FILE_REPLY_COPIED = 'only for ask or refuse';
+
+/** What file-service can filter stored files by; any other type is found by its extension. */
+export const FILE_LIBRARY_KINDS: ReadonlySet<FileInputFamily> = new Set([
+  FileInputFamily.IMAGE,
+  FileInputFamily.AUDIO,
+  FileInputFamily.VIDEO,
+  FileInputFamily.PDF,
+  FileInputFamily.ARCHIVE,
 ]);
 export const FILE_REPLY_LINK = /(?:https?:\/\/|www\.)\S+/giu;

@@ -14,7 +14,6 @@ import { OllamaCloudRouterAdapter } from '../adapters/ollama-cloud-router.adapte
 import {
   TURN_INTENT_CACHE_MAX_ENTRIES,
   TURN_INTENT_CACHE_TTL_MS,
-  TURN_INTENT_DEADLINE_MS,
   TURN_INTENT_MIN_CONFIDENCE,
 } from '../constants/turn-intent.constants';
 import { fileUnderstandingSettings } from '../settings/file-understanding.settings';
@@ -154,8 +153,14 @@ export class TurnIntentManager {
         limits.enabled ? request : { ...request, fileManifest: undefined },
         limits.maxSources,
       ),
-      chain: preferTurnIntentModels(resolution.runnable),
-      totalDeadlineMs: Math.min(TURN_INTENT_DEADLINE_MS, snapshot.totalDeadlineMs),
+      chain: preferTurnIntentModels(
+        resolution.runnable,
+        this.read(fileUnderstandingSettings.turnIntentAttemptTimeoutMs),
+      ),
+      totalDeadlineMs: Math.min(
+        this.read(fileUnderstandingSettings.turnIntentTimeoutMs),
+        snapshot.totalDeadlineMs,
+      ),
       maxAttempts: snapshot.maxAttempts,
       minConfidence: TURN_INTENT_MIN_CONFIDENCE,
       validator: turnIntentValidator(),

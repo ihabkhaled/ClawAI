@@ -366,3 +366,237 @@ describe('a format written as a word', () => {
     });
   });
 });
+
+/** What the real model answered on the live site on 2026-12-23. */
+describe('a follow-up whose reading names the work but not the file', () => {
+  const ZIPPED = chatWith(['FILE1', 'archive.zip'], ['FILE2', 'notes.txt'], ['FILE3', 'other.txt']);
+  const MADE = chatWith(['FILE1', 'Volcanoes.pdf']);
+  const CLIP = chatWith(['FILE1', 'clip.mp3'], ['FILE2', 'clip.mp4']);
+  const unlock = { type: 'password', mode: 'remove', passwordRef: 'SECRET_1' };
+  const trim = { type: 'trim', startSec: 0, endSec: 2 };
+  const toArabic = { type: 'translate', targetLanguage: 'ar' };
+  const after = (message: string): Turn => ({ message, previous: 'FILE' });
+
+  it('takes the file just made, not the line that handed it over', () => {
+    const answer = { action: 'edit', sources: ['THREAD'], ops: [unlock] };
+    const turn = after('now without the password');
+    expect(gate(answer, ZIPPED, turn).fileIntent).toMatchObject({
+      action: 'edit',
+      sources: ['FILE1'],
+      ops: [unlock],
+      ambiguity: null,
+    });
+    const cut = { ...answer, ops: [trim] };
+    expect(gate(cut, CLIP, after('first 2 seconds only')).fileIntent?.sources).toEqual(['FILE1']);
+  });
+
+  it('does the work instead of asking for what is there', () => {
+    for (const missing of ['content', 'source']) {
+      for (const sources of [[], ['THREAD']]) {
+        const answer = { action: 'ask', sources, ops: [trim], ambiguity: { missing, choices: [] } };
+        const { fileIntent } = gate(answer, CLIP, after('first 2 seconds only'));
+        expect(fileIntent).toMatchObject({ action: 'edit', sources: ['FILE1'], ambiguity: null });
+      }
+    }
+  });
+
+  it('keeps the type of the file when only a change is named, and answers in the words used', () => {
+    const answer = {
+      action: 'ask',
+      sources: ['THREAD'],
+      ops: [toArabic],
+      ambiguity: { missing: 'format', choices: [] },
+      language: 'ar',
+    };
+    expect(gate(answer, MADE, after('again but in arabic')).fileIntent).toMatchObject({
+      action: 'edit',
+      sources: ['FILE1'],
+      ops: [toArabic],
+      language: 'en',
+    });
+  });
+
+  it.each([
+    ['7z', '7z', ZIPPED, 'FILE1'],
+    ['word', 'docx', MADE, 'FILE1'],
+    ['and json', 'json', chatWith(['FILE1', 'people.xlsx'], ['FILE2', 'people.csv']), 'FILE1'],
+    ['word', 'docx', PDF, 'ATT1'],
+    ['excel', 'xlsx', chatWith(['ATT1', 'people.csv']), 'ATT1'],
+  ])(
+    'converts for "%s", and never writes a new %s from memory',
+    (message, format, chat, handle) => {
+      const answer = { action: 'create', sources: [], outputFormats: [format], ops: [] };
+      const { fileIntent } = gate(answer, chat, after(message));
+      expect(fileIntent?.action).not.toBe('create');
+      expect(fileIntent).toMatchObject({ sources: [handle], outputFormats: [format] });
+    },
+  );
+
+  it('never puts the request itself in the file when the message holds nothing else', () => {
+    const paste = (format: string): object => ({
+      action: 'convert',
+      sources: ['PASTE'],
+      outputFormats: [format],
+      ops: [],
+    });
+    for (const message of ['хочу это в ворде', 'これをワードで', 'bunu word yap', '이거 워드로']) {
+      const followUp = gate(paste('docx'), NOTHING, { message, previous: 'TEXT' });
+      expect(followUp.fileIntent).toMatchObject({ action: 'convert', sources: ['THREAD'] });
+      // With no answer to use yet, the chat asks what to put in it.
+      expect(gate(paste('docx'), NOTHING, { message }).fileIntent?.sources).toEqual(['THREAD']);
+      const photo = gate(paste('docx'), PHOTO, { message });
+      expect(photo.fileIntent?.sources).toEqual(['ATT1']);
+    }
+    const real = { message: 'buy milk and eggs as pdf', previous: 'TEXT' } as const;
+    expect(gate(paste('pdf'), NOTHING, real).fileIntent?.sources).toEqual(['PASTE']);
+    const pasted = { message: 'name,age\nSara,30\nas pdf', previous: 'TEXT' } as const;
+    expect(gate(paste('pdf'), NOTHING, pasted).fileIntent?.sources).toEqual(['PASTE']);
+  });
+
+  it('mails or deletes a file, never the line that handed it over', () => {
+    const files = chatWith(['FILE1', 'logo.png'], ['FILE2', 'logo.svg']);
+    const send = { action: 'send_file', sources: ['THREAD'], destination: 'email' };
+    const turn = { message: 'send it to my email' };
+    for (const previous of ['FILE', 'IMAGE'] as const) {
+      expect(gate(send, files, { ...turn, previous }).fileIntent?.sources).toEqual(['FILE1']);
+    }
+    // No file was just made and two could be meant; and a delete is never a guess.
+    expect(gate(send, files, { ...turn, previous: 'TEXT' }).fileIntent?.action).toBe('ask');
+    const remove = { action: 'delete_files', sources: ['THREAD'] };
+    const asked = gate(remove, files, { message: 'delete it', previous: 'FILE' }).fileIntent;
+    expect(asked?.action).toBe('ask');
+  });
+
+  it('leaves a column called by its name to the step that reads the table', () => {
+    const table = chatWith(['ATT1', 'people.csv']);
+    const lock = { type: 'password', mode: 'add', passwordRef: 'SECRET_1' };
+    for (const op of [
+      { type: 'sort', column: 'age' },
+      { type: 'columns', keep: ['name'] },
+      { type: 'filter', column: 'age', comparator: 'gt', value: 30 },
+      { type: 'dedupe', columns: ['name'] },
+    ]) {
+      const answer = {
+        action: 'edit',
+        sources: ['ATT1'],
+        outputFormats: ['same'],
+        ops: [op, lock],
+      };
+      expect(gate(answer, table, { message: 'sort by age' }).fileIntent).toMatchObject({
+        action: 'edit',
+        sources: ['ATT1'],
+        ops: [lock],
+        changesWords: true,
+      });
+    }
+    const numbered = { type: 'sort', column: 2 };
+    const answer = { action: 'edit', sources: ['ATT1'], outputFormats: ['same'], ops: [numbered] };
+    expect(gate(answer, table, { message: 'sort by 2' }).fileIntent?.ops).toEqual([numbered]);
+  });
+
+  it('asks before page numbers or a watermark turn into a new text', () => {
+    for (const op of [{ type: 'page_numbers' }, { type: 'watermark', text: 'DRAFT' }]) {
+      const answer = { action: 'edit', sources: ['ATT1'], ops: [op], changesWords: true };
+      const { fileIntent } = gate(answer, PDF, { message: 'put DRAFT on it' });
+      expect(fileIntent).toMatchObject({ ops: [op], mayChangeWords: true });
+      expect(fileIntent).not.toHaveProperty('changesWords');
+    }
+  });
+
+  it('takes the newest copy, not the older one as well', () => {
+    const copies = chatWith(['FILE1', 'clip.mp4'], ['FILE2', 'clip.mp4']);
+    const both = { action: 'convert', sources: ['FILE1', 'FILE2'], outputFormats: ['mp3'] };
+    const sources = (answer: object, files: FileManifest, message: string): unknown =>
+      gate(answer, files, { message, previous: 'FILE' }).fileIntent?.sources;
+    expect(sources(both, copies, 'sound only')).toEqual(['FILE1']);
+    const others = chatWith(['FILE1', 'clip.mp4'], ['FILE2', 'party.mp4']);
+    expect(sources(both, others, 'both as mp3')).toEqual(['FILE1', 'FILE2']);
+    const zip = { action: 'archive', sources: ['FILE1', 'FILE2'], outputFormats: ['zip'] };
+    expect(sources(zip, copies, 'zip both versions')).toEqual(['FILE1', 'FILE2']);
+    const compare = { ...both, action: 'edit', outputFormats: ['pdf'], ops: [{ type: 'compare' }] };
+    expect(sources(compare, copies, 'compare the two')).toEqual(['FILE1', 'FILE2']);
+  });
+
+  it('lists only the type that was asked for', () => {
+    const find = (message: string, library: object | null = null): unknown =>
+      gate({ action: 'search_files', library }, NOTHING, { message }).fileIntent?.library;
+    expect(find('find my pdf files')).toEqual({ kind: 'pdf' });
+    expect(find('اعرض ملفات البي دي اف')).toEqual({ kind: 'pdf' });
+    expect(find('my word files')).toEqual({ name: '.docx' });
+    expect(find('my word files', { kind: 'document' })).toEqual({ name: '.docx' });
+    expect(find('the pdf about rent', { name: 'rent' })).toEqual({ name: 'rent' });
+    expect(find('show my files')).toBeUndefined();
+  });
+
+  it('drops a reply that only repeats what the field is for', () => {
+    const reply = 'only for ask or refuse, short, in that language';
+    const asked = gate({ action: 'refuse', refusal: 'unsupported', reply }, PHOTO).fileIntent;
+    expect(asked).not.toHaveProperty('reply');
+  });
+
+  it('converts "jpg pls" instead of offering to mail the file', () => {
+    const send = { action: 'send_file', sources: ['ATT1'], destination: 'email' };
+    for (const message of ['jpg pls', 'jpg please', 'png لو سمحت']) {
+      expect([
+        message,
+        gate(send, chatWith(['ATT1', 'sunset.heic']), { message }).fileIntent?.action,
+      ]).toEqual([message, 'convert']);
+    }
+    for (const message of [
+      'send it to my email',
+      'email me this as jpg',
+      'ابعتها على الايميل',
+      'to drive pls',
+    ]) {
+      expect(gate(send, PHOTO, { message }).fileIntent).toMatchObject({ action: 'send_file' });
+    }
+  });
+
+  it('leaves a change of the last answer in the chat when no file and no type is named', () => {
+    const change = { action: 'edit', sources: ['THREAD'], outputFormats: ['same'], ops: [] };
+    const talk = (message: string): Turn => ({ message, previous: 'TEXT' });
+    for (const message of [
+      'make it shorter',
+      'پی دی اف رو قبلا فرستادم',
+      'ana ba3at el pdf embare7',
+      'I already sent the pdf',
+      'اختصرها',
+    ]) {
+      const fetched = gate(
+        { ...change, action: 'fetch', outputFormats: [] },
+        NOTHING,
+        talk(message),
+      );
+      expect(fetched.fileIntent?.action).toBe('answer_only');
+      expect(gate(change, NOTHING, talk(message))).toMatchObject({
+        intent: 'TEXT',
+        fileIntent: { action: 'answer_only' },
+      });
+    }
+    const asFile = gate(change, NOTHING, talk('give me that as a file')).fileIntent;
+    expect(asFile?.action).not.toBe('answer_only');
+  });
+
+  it('still makes a new file, reads a summary and asks where it should', () => {
+    const create = { action: 'create', sources: [], outputFormats: ['pdf'], ops: [] };
+    expect(gate(create, PDF, after('pdf about volcanoes')).fileIntent).toMatchObject({
+      action: 'create',
+      sources: [],
+    });
+    // The words that came with a clip are its summary.
+    const summary = { action: 'convert', sources: ['THREAD'], outputFormats: ['pdf'], ops: [] };
+    expect(gate(summary, CLIP, after('put that in a pdf')).fileIntent?.sources).toEqual(['THREAD']);
+    const lock = { ...summary, ops: [{ ...unlock, mode: 'add' }] };
+    const answered = { message: 'as a pdf with password SECRET_1', previous: 'TEXT' as const };
+    expect(gate(lock, MADE, answered).fileIntent?.sources).toEqual(['THREAD']);
+    const several = chatWith(['FILE1', 'a.mp4'], ['FILE2', 'b.mp4']);
+    const which = {
+      action: 'ask',
+      sources: [],
+      ops: [trim],
+      ambiguity: { missing: 'source', choices: [] },
+    };
+    const open = { message: 'first 2 seconds only', previous: 'TEXT' as const };
+    expect(gate(which, several, open).fileIntent?.action).toBe('ask');
+  });
+});

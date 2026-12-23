@@ -114,3 +114,6 @@ export async function edit(options: {
   }
   return { result, parts, dispose };
 }
+
+/** The words of a part without its tags. */
+export const wordsOf = (xml: string): string => xml.replaceAll(/<[^>]*>/gu, '');

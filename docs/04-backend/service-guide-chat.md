@@ -2028,6 +2028,9 @@ The send is not awaited and never throws. A new model call outside the chokepoin
 videos among chat's own search results, are read through live-service. It works with research on or off. live-service
 decides what a platform link is, so chat has no host list.
 
+A few words that name a file type beside such links ("mp3 <link>") want the file itself, so no research is planned and the
+page is not crawled (`wantsFileOfPlatformLink`; the crawl held the answer back for 56 seconds on the live site, 2026-12-23).
+
 | Step     | Where                                                                                     |
 | -------- | ----------------------------------------------------------------------------------------- |
 | Describe | `MediaLinkClient.describe`: at most 2 pasted links, then 3 search results                 |
@@ -2338,6 +2341,7 @@ Production job (Free plan): the search ran (153 sources, vendor money spent) and
   engine cannot do alone is chained: a job before (pages, columns, unlock), the lane, a job after (merge, watermark,
   smaller size, password last). An operation or a source with no place is named in the answer, in 13 languages, with the
   types in which the whole request works.
+- PDFs and pictures "made" into one PDF with a merge are joined as they are (`joinsPages`), never written again.
 - Several sources: one job if the engine takes them together; for a merge each is brought to the type and joined there;
   otherwise each is made. Files only a writer can make come one at a time and the others are named.
 - CREATE from a source is written by a model from its text. Only joined photos, a comparison and letters are made by a program.

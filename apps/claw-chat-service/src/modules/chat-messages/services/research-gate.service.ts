@@ -61,6 +61,7 @@ import {
   parseCrawlFollowUp,
   parseResearchPlan,
 } from '../utilities/research-plan.utility';
+import { wantsFileOfPlatformLink } from '../utilities/platform-file-request.utility';
 import { HarnessCouncilService } from './harness-council.service';
 
 /**
@@ -318,6 +319,17 @@ export class ResearchGateService {
     known?: ResearchKnownAddresses,
   ): Promise<ResearchPlan> {
     const userUrls = detectPromptUrls(message);
+    return wantsFileOfPlatformLink(message, userUrls)
+      ? this.unansweredPlan('', [])
+      : this.planTurn(message, userUrls, { attachmentDigest, conversation }, known);
+  }
+
+  private async planTurn(
+    message: string,
+    userUrls: string[],
+    { attachmentDigest, conversation }: { attachmentDigest: string; conversation: string },
+    known?: ResearchKnownAddresses,
+  ): Promise<ResearchPlan> {
     const planOptions: ResearchPlanOptions = {
       hasAttachments: attachmentDigest.length > 0,
       defaultMaxPages: readChatSetting(

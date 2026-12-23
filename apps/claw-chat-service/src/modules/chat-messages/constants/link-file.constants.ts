@@ -120,3 +120,6 @@ export const FILE_NAME_STEM = /[\p{L}\p{N}]\.$/u;
 
 // invariant(wire): words that may follow the asked type ("please", "file", "من فضلك").
 export const WRITER_TARGET_TAIL_WORDS = 2;
+
+// invariant(wire): the longest order for the file behind a platform link; more words ask about it too.
+export const PLATFORM_FILE_ORDER_WORDS = 8;

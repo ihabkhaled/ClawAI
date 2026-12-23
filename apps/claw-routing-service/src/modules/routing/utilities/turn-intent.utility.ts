@@ -3,6 +3,7 @@ import {
   FileAction,
   type FileIntent,
   FileMissing,
+  FileOpType,
   type TurnIntentPayload,
   type TurnIntentSource,
 } from '@claw/shared-types';
@@ -42,6 +43,7 @@ import type {
 } from '../types/turn-intent.types';
 import {
   actionNamed,
+  FILE_NEEDS_SOURCE_ACTIONS,
   fileIntentAnswerSchema,
   TURN_INTENT_FILE_INSTRUCTION,
 } from '../constants/file-intent-answer.constants';
@@ -53,7 +55,12 @@ import type {
 import { FILE_UNKNOWN_LANGUAGE } from '../constants/file-text.constants';
 import { fallbackFileIntent } from './file-fallback.utility';
 import { languageOfWords } from './file-language.utility';
-import { gateFileIntent, kindForFileIntent, settleWithWords } from './file-intent-gate.utility';
+import {
+  gateFileIntent,
+  kindForFileIntent,
+  settleWithWords,
+  withSearchKind,
+} from './file-intent-gate.utility';
 import { withoutNulls } from './file-answer.utility';
 import { renderFileManifest } from './file-manifest.utility';
 import { asksForADocument, pointsToAFile } from './file-pointer.utility';
@@ -177,6 +184,20 @@ function asksAboutNothing({ action, outputFormats, ops, reply, library }: FileIn
   return action === FileAction.ASK && isBare && reply === undefined && library === undefined;
 }
 
+/** "Make it shorter" about the last answer, with no file and no type named, is answered in the chat. */
+function isAboutTheAnswer(
+  { action, sources, outputFormats }: FileIntent,
+  message: string,
+): boolean {
+  return (
+    FILE_NEEDS_SOURCE_ACTIONS.has(action) &&
+    sources.join() === 'THREAD' &&
+    outputFormats.length === 0 &&
+    !pointsToAFile(message) &&
+    !asksForADocument(message)
+  );
+}
+
 /**
  * A FILE answer whose file part cannot be used. The model writer would invent a document instead of
  * working on the user's file, so a plain short request is read without the model. Anything else
@@ -231,11 +252,17 @@ function readFileIntent(
     );
     // An answer to an open question means more than its own words.
     if (manifest.pendingQuestion !== undefined) return gated;
-    const words = fallbackFileIntent({ message, manifest, previousTurnKind }, limits);
+    // Read as a follow-up even when it is the first message: that shows whether it holds material.
+    const readAfter = gated.sources.join() === 'PASTE' ? 'TEXT' : undefined;
+    const words = fallbackFileIntent(
+      { message, manifest, previousTurnKind: previousTurnKind ?? readAfter },
+      limits,
+    );
     const settled = settleWithWords(gated, words);
-    return asksAboutNothing(settled) && isAboutNoFile(request, manifest, limits)
+    return (asksAboutNothing(settled) && isAboutNoFile(request, manifest, limits)) ||
+      isAboutTheAnswer(settled, message)
       ? { ...settled, action: FileAction.ANSWER_ONLY, ambiguity: null }
-      : settled;
+      : withSearchKind(settled, message);
   }
   // No file part and nothing to work on: new content, which the writer makes.
   const isNewContent =
@@ -253,15 +280,28 @@ function readFileIntent(
     : null;
 }
 
-/** The reply is written in the language of the message, also when the model named none. */
+function primaryLanguage(tag: string): string {
+  return tag.toLowerCase().split('-').at(0) ?? '';
+}
+
+/**
+ * The reply is written in the language of the message, also when the model named none, or named the
+ * language the file is to be translated into ("again but in arabic").
+ */
 function withLanguage(
   intent: FileIntent,
   message: string,
   limits: FileUnderstandingLimits,
 ): FileIntent {
-  return intent.language === FILE_UNKNOWN_LANGUAGE && message.length <= limits.fallbackMaxChars
-    ? { ...intent, language: languageOfWords(message) }
-    : intent;
+  if (message.length > limits.fallbackMaxChars) return intent;
+  const isTarget = intent.ops.some(
+    (op) =>
+      op.type === FileOpType.TRANSLATE &&
+      primaryLanguage(op.targetLanguage) === primaryLanguage(intent.language),
+  );
+  if (intent.language !== FILE_UNKNOWN_LANGUAGE && !isTarget) return intent;
+  const language = languageOfWords(message);
+  return isTarget && language === FILE_UNKNOWN_LANGUAGE ? intent : { ...intent, language };
 }
 
 /**
@@ -344,6 +384,7 @@ export function heuristicTurnIntentPayload(
  */
 export function preferTurnIntentModels(
   chain: readonly RouterChainEntryInput[],
+  attemptTimeoutMs = 0,
   preferred: readonly string[] = TURN_INTENT_PREFERRED_MODEL_IDS,
 ): RouterChainEntryInput[] {
   const rank = (entry: RouterChainEntryInput): number => {
@@ -352,5 +393,10 @@ export function preferTurnIntentModels(
   };
   return [...chain]
     .sort((left, right) => rank(left) - rank(right) || left.order - right.order)
-    .map((entry, index) => ({ ...entry, order: index + 1 }));
+    .map((entry, index) => ({
+      ...entry,
+      order: index + 1,
+      // The chain is timed for a one-line routing decision; this answer is longer.
+      attemptTimeoutMs: Math.max(entry.attemptTimeoutMs, attemptTimeoutMs),
+    }));
 }

@@ -14,8 +14,11 @@ import {
   FILE_INTENT_MAX_REPLY,
   FILE_JOINING_OPS,
   FILE_LIBRARY_ACTIONS,
+  FILE_LIBRARY_KINDS,
   FILE_NEEDS_SOURCE_ACTIONS,
+  FILE_REPLY_COPIED,
   FILE_REPLY_LINK,
+  FILE_WRITING_OPS,
   REWORDING_ACTIONS,
 } from '../constants/file-intent-answer.constants';
 import { FILE_FAMILY_BY_FORMAT } from '../constants/file-terms.constants';
@@ -26,8 +29,14 @@ import type {
   FileUnderstandingLimits,
   ModelFileAnswer,
 } from '../types/file-understanding.types';
-import { attachedNow, likelySource, sourcesFor } from './file-source.utility';
-import { formatNamed } from './file-text.utility';
+import {
+  attachedNow,
+  likelySource,
+  newestCopies,
+  sourcesFor,
+  withLikelyFile,
+} from './file-source.utility';
+import { findFormatMentions, formatNamed } from './file-text.utility';
 
 function ask(intent: FileIntent, missing: FileMissing, choices: string[] = []): FileIntent {
   return { ...intent, action: FileAction.ASK, ambiguity: { missing, choices } };
@@ -64,6 +73,10 @@ function handleOf(written: string, { items }: FileManifest): string {
   return (byHandle ?? (byName.length === 1 ? byName[0] : undefined))?.handle ?? written;
 }
 
+function isSentence(reply: string | undefined): reply is string {
+  return reply !== undefined && reply !== '' && !reply.toLowerCase().startsWith(FILE_REPLY_COPIED);
+}
+
 function baseIntent(answer: ModelFileAnswer, confidence: number): FileIntent {
   const reply = answer.reply
     ?.replaceAll(FILE_REPLY_LINK, '')
@@ -79,14 +92,18 @@ function baseIntent(answer: ModelFileAnswer, confidence: number): FileIntent {
     refusal: answer.refusal,
     ...libraryPart(answer),
     language: answer.language,
-    ...(reply === undefined || reply.length === 0 ? {} : { reply }),
+    ...(isSentence(reply) ? { reply } : {}),
     confidence,
   };
 }
 
 /** A model that left the field out has not said no, so a small question settles it later. */
-function wordingPart({ action, changesWords }: ModelFileAnswer): Partial<FileIntent> {
+function wordingPart({ action, changesWords, ops }: ModelFileAnswer): Partial<FileIntent> {
   if (!REWORDING_ACTIONS.has(action)) return {};
+  // A new text would lose the page layout, so a small question settles these too.
+  if (changesWords === true && ops.some((op) => FILE_WRITING_OPS.has(op.type))) {
+    return { mayChangeWords: true };
+  }
   if (changesWords === true) return { changesWords };
   return changesWords === false ? {} : { mayChangeWords: true };
 }
@@ -129,6 +146,7 @@ function withSource(
     attached.some((handle) => handle === intent.sources[0]) &&
     intent.ops.some((op) => FILE_JOINING_OPS.has(op.type));
   if (isOneOfSeveral) return { ...intent, sources: attached };
+  if (intent.sources.length > 1) return { ...intent, sources: newestCopies(intent, manifest) };
   if (intent.sources.length > 0 || !FILE_NEEDS_SOURCE_ACTIONS.has(intent.action)) return intent;
   const sources = sourcesFor(intent, manifest, previousTurnKind);
   return sources === null
@@ -162,6 +180,26 @@ function storedSource(
   return byKind ? only(candidates.filter((item) => item.family === kind)) : undefined;
 }
 
+/** "Find my pdf files" when the model left the type out: without it every file would be listed. */
+export function withSearchKind(intent: FileIntent, message: string): FileIntent {
+  const { action, library } = intent;
+  const isListed = library?.kind !== undefined && FILE_LIBRARY_KINDS.has(library.kind);
+  const [mention] = findFormatMentions(message);
+  if (
+    action !== FileAction.SEARCH_FILES ||
+    isListed ||
+    library?.name !== undefined ||
+    mention === undefined
+  ) {
+    return intent;
+  }
+  const kind = FILE_FAMILY_BY_FORMAT.get(mention.format);
+  const which =
+    kind !== undefined && FILE_LIBRARY_KINDS.has(kind) ? { kind } : { name: `.${mention.format}` };
+  const { kind: _, ...dates } = library ?? {};
+  return { ...intent, library: { ...dates, ...which } };
+}
+
 /** Finding, deleting and sending stored files: no output format, and never a guessed file to delete. */
 function gateLibrary(
   intent: FileIntent,
@@ -170,7 +208,10 @@ function gateLibrary(
 ): FileIntent {
   const plain: FileIntent = { ...intent, outputFormats: [], ops: [] };
   if (intent.action === FileAction.SEARCH_FILES) return { ...plain, sources: [] };
-  if (intent.sources.length > 0) return plain;
+  // "Send it" about the line "Here is logo.png.": words are no stored file, so the file is looked up.
+  const stored = intent.sources.filter((handle) => handle !== 'THREAD' && handle !== 'PASTE');
+  if (stored.length > 0) return { ...plain, sources: stored };
+  plain.sources = [];
   const source = storedSource(intent, manifest, previousTurnKind);
   if (source !== undefined) return { ...plain, sources: [source.handle] };
   return intent.library === undefined
@@ -210,7 +251,11 @@ export function gateFileIntent(
   previousTurnKind?: string,
 ): FileIntent {
   const sources = answer.sources.map((written) => handleOf(written, manifest));
-  const intent = baseIntent({ ...answer, sources }, confidence);
+  const intent = withLikelyFile(
+    baseIntent({ ...answer, sources }, confidence),
+    manifest,
+    previousTurnKind,
+  );
   // A plain answer is never a refusal: a question about fraud is not fraud.
   if (confidence < limits.askConfidence || intent.action === FileAction.ANSWER_ONLY) {
     return { ...intent, action: FileAction.ANSWER_ONLY, ambiguity: null, refusal: null };
@@ -257,10 +302,16 @@ export function settleWithWords(gated: FileIntent, words: FileIntent | null): Fi
     words.action === FileAction.EDIT &&
     sameFormats(gated, words) &&
     gated.sources.join() === words.sources.join();
-  const lostTheAnswer =
+  // "Word" about the PDF just sent: a new document would be written from memory, not converted.
+  const lostTheSource =
     gated.action === FileAction.CREATE &&
     gated.sources.length === 0 &&
-    words.sources.join() === 'THREAD' &&
+    words.sources.length > 0 &&
+    sameFormats(gated, words);
+  // "хочу это в ворде" holds no material of its own: the file would say only that sentence.
+  const tookTheRequest =
+    gated.sources.join() === 'PASTE' &&
+    !words.sources.includes('PASTE') &&
     sameFormats(gated, words);
   // "Zip them" with one of the two files named.
   const lostAFile =
@@ -268,7 +319,14 @@ export function settleWithWords(gated: FileIntent, words: FileIntent | null): Fi
     words.sources.length > gated.sources.length &&
     gated.sources.every((handle) => words.sources.includes(handle)) &&
     sameFormats(gated, words);
-  return gated.action === FileAction.ASK || isUnfinished || isSwapped || lostTheAnswer || lostAFile
+  // "jpg pls" says a type and no address: the file is wanted here, in that type.
+  const isNoDelivery =
+    gated.action === FileAction.SEND_FILE &&
+    words.action === FileAction.CONVERT &&
+    words.outputFormats.length > 0;
+  const isMisread =
+    isNoDelivery || isUnfinished || isSwapped || lostTheSource || tookTheRequest || lostAFile;
+  return gated.action === FileAction.ASK || isMisread
     ? {
         ...words,
         language: gated.language === FILE_UNKNOWN_LANGUAGE ? words.language : gated.language,

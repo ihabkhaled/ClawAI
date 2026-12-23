@@ -31,6 +31,8 @@ describe('routing settings registry', () => {
     // SYNCED_PRICE_MAX_CHANGE_FACTOR = 20 (and 20 is also the highest the setting allows)
     ['syncedPriceMaxChangeFactor', 20],
     // File requests: new keys, the default is what the reader falls back to
+    ['turnIntentTimeoutMs', 5_000],
+    ['turnIntentAttemptTimeoutMs', 3_500],
     ['fileIntentMaxOps', 6],
     ['fileIntentMaxSources', 10],
     ['fileIntentAskConfidencePercent', 60],
@@ -42,7 +44,7 @@ describe('routing settings registry', () => {
   });
 
   it('keeps every key under the routing scope with a unit, description, group and appliesAt', () => {
-    expect(routingSettingsRegistry.definitions).toHaveLength(16);
+    expect(routingSettingsRegistry.definitions).toHaveLength(18);
     for (const definition of routingSettingsRegistry.definitions) {
       expect(definition.key.startsWith('routing.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -73,6 +75,8 @@ describe('routing settings registry', () => {
       // The default IS the maximum: the setting can only make the price guard stricter (ADR-299).
       'routing.syncedPriceMaxChangeFactor': [2, 20],
       'routing.fileIntentEnabled': [undefined, undefined],
+      'routing.turnIntentTimeoutMs': [1_000, 15_000],
+      'routing.turnIntentAttemptTimeoutMs': [500, 15_000],
       'routing.fileIntentMaxOps': [1, 12],
       'routing.fileIntentMaxSources': [1, 50],
       'routing.fileIntentAskConfidencePercent': [0, 100],
@@ -93,6 +97,8 @@ describe('routing settings registry', () => {
       'semanticAnalyzerMaxAttempts',
       'cloudRouterMaxCandidates',
       'fileIntentEnabled',
+      'turnIntentTimeoutMs',
+      'turnIntentAttemptTimeoutMs',
       'fileIntentMaxOps',
       'fileIntentMaxSources',
       'fileIntentAskConfidencePercent',
@@ -221,6 +227,8 @@ describe('routing settings registry', () => {
       'routing.semanticAnalyzerMaxAttempts',
       'routing.semanticAnalyzerTimeoutMs',
       'routing.syncedPriceMaxChangeFactor',
+      'routing.turnIntentAttemptTimeoutMs',
+      'routing.turnIntentTimeoutMs',
     ]);
   });
 });

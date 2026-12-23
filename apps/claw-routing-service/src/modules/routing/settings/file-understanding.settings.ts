@@ -45,6 +45,18 @@ export const fileUnderstandingSettings = {
     danger: SettingDanger.Caution,
     failMode: SettingFailMode.Default,
   }),
+  turnIntentTimeoutMs: int(
+    'routing.turnIntentTimeoutMs',
+    [5_000, 1_000, 15_000],
+    'ms',
+    'Longest wait for the models that read what a message asks for. After it, keywords decide.',
+  ),
+  turnIntentAttemptTimeoutMs: int(
+    'routing.turnIntentAttemptTimeoutMs',
+    [3_500, 500, 15_000],
+    'ms',
+    'Longest wait for one model that reads what a message asks for, before the next one is tried.',
+  ),
   fileIntentMaxOps: int(
     'routing.fileIntentMaxOps',
     [6, 1, 12],

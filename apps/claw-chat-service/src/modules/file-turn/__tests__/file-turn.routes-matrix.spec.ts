@@ -17,7 +17,7 @@ import { FileLane } from '../enums/file-lane.enum';
 import type { FilePart, FileRoute, RouteAnswer, RoutesAsk } from '../types/file-route.types';
 import type { FileRef } from '../types/file-turn.types';
 import { familyOfRef } from '../utilities/file-format.utility';
-import { routesFor } from '../utilities/file-route.utility';
+import { joinsPages, routesFor } from '../utilities/file-route.utility';
 import { pastedDataFormat } from '../utilities/pasted-text.utility';
 import { FORMATS, opSets, sourceSets } from './support/file-matrix';
 
@@ -146,7 +146,8 @@ function faultsOf(ask: RoutesAsk, { routes, left, blocked }: RouteAnswer): strin
         choice.lane !== FileLane.WRITE &&
         !(choice.lane === FileLane.TRANSFORM && choice.action === FileAction.CREATE) &&
         !translates &&
-        !pairs
+        !pairs &&
+        !joinsPages(ask)
       ) {
         faults.push('new content asked for, a conversion given');
       }

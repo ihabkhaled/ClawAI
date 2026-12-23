@@ -623,21 +623,31 @@ such as `ATT1`), the same classifier call also fills `turnIntent.file`. There is
   older `detectFileIntent`, which uses the same word classes to leave code and talk about a format in chat. With
   `fileIntentEnabled` off only `detectFileIntent` runs. A Runtime V2 agent run is never a file job.
 - A request that names no source means what is attached now, then the file the last answer made, then the only file of the
-  chat, then the last answer. A delete never guesses, and a send that names a stored file looks that file up.
+  chat, then the last answer. The same holds when the model asks which file, points at the last answer ("Here is a.zip."), or
+  calls a bare "word" new content: the real model does all three, and new content would be written from memory, not converted
+  (measured on the live site, 2026-12-23). Text "of this message" (`PASTE`) is taken only when the message holds more than
+  the request, or the file would say "put this in Word". "Make it shorter" about the last answer, with no file and no type
+  named, stays in chat. A delete never guesses, and a send that names a stored file looks that file up. "Find my pdf files" lists that type only.
+  Of earlier files with one name the newest is meant ("sound only" after a smaller copy of a clip), unless the work joins files.
+- **Tables and page writing:** the model sees no table, so a column called by its name ("sort by age") is left to chat, which plans
+  the change with the table open. Page numbers or a watermark that the model also calls new words are checked by a short question
+  first, because a new text loses the page layout. "Crop to a square" is a resize that fills the shape.
 - Finding, deleting and sending a file are published as an ordinary text turn; chat does the work from `turnIntent.file`.
 - A user's local-only choice keeps the message away from cloud models here too.
 - How well live models read these requests is not measured. `apps/claw-routing-service/scripts/classifier-accuracy.mjs` sends
   100 cases of the test table to the real model (paid; `--dry-run` sends nothing, `--export <file>` writes the cases).
 
-| Setting (`routing.`)             | Default | Bounds      | What                                  |
-| -------------------------------- | ------- | ----------- | ------------------------------------- |
-| `fileIntentEnabled`              | on      |             | Off: file requests are read as before |
-| `fileIntentMaxOps`               | 6       | 1 to 12     | Operations in one request             |
-| `fileIntentMaxSources`           | 10      | 1 to 50     | Files in one request                  |
-| `fileIntentAskConfidencePercent` | 60      | 0 to 100    | Below this, ask                       |
-| `fileFallbackMaxChars`           | 160     | 20 to 1,000 | Longest message the fallback acts on  |
-| `fileFallbackMaxWords`           | 14      | 1 to 40     | The same, in words                    |
-| `fileFallbackMaxCreateWords`     | 30      | 3 to 200    | The same, for "write me a ..."        |
+| Setting (`routing.`)             | Default | Bounds          | What                                      |
+| -------------------------------- | ------- | --------------- | ----------------------------------------- |
+| `fileIntentEnabled`              | on      |                 | Off: file requests are read as before     |
+| `turnIntentTimeoutMs`            | 5,000   | 1,000 to 15,000 | Longest wait for the reading of a message |
+| `turnIntentAttemptTimeoutMs`     | 3,500   | 500 to 15,000   | The same, for one model                   |
+| `fileIntentMaxOps`               | 6       | 1 to 12         | Operations in one request                 |
+| `fileIntentMaxSources`           | 10      | 1 to 50         | Files in one request                      |
+| `fileIntentAskConfidencePercent` | 60      | 0 to 100        | Below this, ask                           |
+| `fileFallbackMaxChars`           | 160     | 20 to 1,000     | Longest message the fallback acts on      |
+| `fileFallbackMaxWords`           | 14      | 1 to 40         | The same, in words                        |
+| `fileFallbackMaxCreateWords`     | 30      | 3 to 200        | The same, for "write me a ..."            |
 
 Code: `settings/file-understanding.settings.ts`, `constants/file-format-aliases.constants.ts`, module notes in
 [`modules/routing/CLAUDE.md`](../../apps/claw-routing-service/src/modules/routing/CLAUDE.md).

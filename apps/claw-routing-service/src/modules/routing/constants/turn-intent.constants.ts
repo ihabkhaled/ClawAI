@@ -37,13 +37,6 @@ export const turnIntentAnswerSchema = z
   .strict();
 
 /**
- * Short on purpose: the classifier sits in front of every AUTO and MANUAL turn,
- * so it may cost far less than the router's own budget. Never above the
- * snapshot's `totalDeadlineMs`.
- */
-export const TURN_INTENT_DEADLINE_MS = 2_500;
-
-/**
  * Below this a valid answer is LOW_CONFIDENCE and the walk moves on; an
  * exhausted walk returns null and keywords decide, as before ADR-218.
  */

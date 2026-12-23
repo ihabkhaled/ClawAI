@@ -2,7 +2,7 @@ import { FileErrorCode, FileFormat, FileOpType } from '@claw/shared-types';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { EditOpKind, EditReason } from '../enums/office-edit.enum';
-import { docx, edit, pptx, rels, run, xlsx, zipOf } from './office.fixture';
+import { docx, edit, pptx, rels, run, wordsOf, xlsx, zipOf } from './office.fixture';
 
 /** What an edit must leave behind it: the look, the direction, the locks and no stale result. */
 
@@ -81,7 +81,7 @@ describe('Word: what an edit leaves', () => {
   describe('an anchor', () => {
     const set = { kind: EditOpKind.SET_PARAGRAPH, anchor: 'Results', text: 'Outcome' };
     const texts = (xml: string): string[] =>
-      [...xml.matchAll(/<w:p>.*?<\/w:p>/gsu)].map(([item]) => item.replaceAll(/<[^>]*>/gu, ''));
+      [...xml.matchAll(/<w:p>.*?<\/w:p>/gsu)].map(([item]) => wordsOf(item));
 
     it.each([
       ['is the paragraph', ['See Results', 'Results', 'Results of May'], 1],

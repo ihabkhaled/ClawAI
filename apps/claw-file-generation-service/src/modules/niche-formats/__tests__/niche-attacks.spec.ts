@@ -73,7 +73,7 @@ describe('a value in a calendar, a contact or a subtitle cannot add structure to
     const text = 'hello\n\n2\n00:00:05,000 --> 00:00:06,000\nforged\n\nNOTE x';
     for (const format of [FileFormat.SRT, FileFormat.VTT]) {
       const file = await made(format, { cues: [{ startMs: 0, endMs: 1000, text }] });
-      expect(file.match(/-->/gu)).toHaveLength(1);
+      expect(file.split('-->')).toHaveLength(2);
       // A blank line ends a cue: the text must not hold one.
       expect(file.trim().split(/\n\n/u)).toHaveLength(format === FileFormat.VTT ? 2 : 1);
     }

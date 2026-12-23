@@ -243,6 +243,24 @@ describe('every operation is carried out on the way to another type', () => {
     expect(replyOf(outcome).response.fileGenerationId).toBe('generation-1');
   });
 
+  it.each([FileAction.CREATE, FileAction.CONVERT, FileAction.EDIT])(
+    'joins a PDF and a photo when the model calls it %s',
+    async (action) => {
+      const { harness } = await attached(['report.pdf', 'photo.png'], 'merge these', {
+        action,
+        outputFormats: ['pdf'],
+        ops: [OPS[FileOpType.MERGE]],
+      });
+      const jobs = jobsOf(harness);
+      expect(jobs).toHaveLength(1);
+      expect(jobs[0]).toMatchObject({
+        sources: [{ fileId: 'up-1' }, { fileId: 'up-2' }],
+        outputFormats: ['pdf'],
+        ops: [OPS[FileOpType.MERGE]],
+      });
+    },
+  );
+
   it('joins files of different types into one', async () => {
     const { harness, outcome } = await attached(['a.docx', 'b.pdf', 'c.png'], 'one pdf', {
       action: FileAction.CONVERT,

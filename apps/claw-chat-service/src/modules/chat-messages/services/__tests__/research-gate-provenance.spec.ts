@@ -61,6 +61,15 @@ describe('ResearchGateService.plan address provenance', () => {
     expect(firstTurn.saysInfoIsMissing).toBeUndefined();
   });
 
+  // Live site, 2026-12-23: this crawled the platform for 56 seconds and then asked about the file.
+  it('plans no research, and asks no model, when the file behind a platform link is wanted', async () => {
+    const plan = await service.plan('mp3 https://www.youtube.com/watch?v=jNQXAC9IVRw');
+    expect(plan).toMatchObject({ action: PlannedResearchAction.ANSWER, urls: [], query: null });
+    expect(mockedHttpRequest).not.toHaveBeenCalled();
+    // The answer queued above was never asked for, and must not reach the next test.
+    mockedHttpRequest.mockReset();
+  });
+
   it('searches instead of opening an address the planner made up', async () => {
     planned(['https://www.prisma.io/docs']);
 

@@ -35,7 +35,8 @@ import { isReadable, place, typesOf, worksOn } from './file-route-place.utility'
  * operation has a place in it and every source is read by it: in one job when one engine can do it
  * all, else in a chain. What fits nowhere is named, so it is said and never dropped.
  */
-export function routesFor(ask: RoutesAsk, engines: Engines): RouteAnswer {
+export function routesFor(asked: RoutesAsk, engines: Engines): RouteAnswer {
+  const ask = joinsPages(asked) ? { ...asked, action: FileAction.EDIT } : asked;
   const { sources, ops } = ask;
   if (ask.rewords === true && ops.some(isJoin) && isAllWords(ask)) {
     return writtenTogether(ask, engines);
@@ -288,6 +289,17 @@ export function sourceNames({ parts }: FileRoute): string {
 
 function none(blocked: FileOpType[], left: readonly FileRef[] = []): RouteAnswer {
   return { routes: [], left: [...left], blocked: [...new Set(blocked)] };
+}
+
+/** "Merge these" with PDFs and photos: pages are put together, whatever the model calls it. */
+export function joinsPages({ action, sources, format, ops }: RoutesAsk): boolean {
+  return (
+    action === FileAction.CREATE &&
+    format === FileFormat.PDF &&
+    sources.length > 1 &&
+    ops.some(isJoin) &&
+    sources.every((ref) => isFamily(ref, FileInputFamily.PDF, FileInputFamily.IMAGE))
+  );
 }
 
 function isJoin(op: FileOp): boolean {

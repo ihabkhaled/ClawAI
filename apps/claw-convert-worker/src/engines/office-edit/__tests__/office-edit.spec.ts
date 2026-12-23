@@ -7,7 +7,7 @@ import { rawZip } from '../../archive/__tests__/fixtures';
 import { EditOpKind, EditReason } from '../enums/office-edit.enum';
 import { officeEditTranslations } from '../office-edit-translations';
 import { officeEditEngine } from '../office-edit.engine';
-import { docx, edit, pptx, rels, run, xlsx, zipOf } from './office.fixture';
+import { docx, edit, pptx, rels, run, wordsOf, xlsx, zipOf } from './office.fixture';
 
 const disposers: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -55,9 +55,7 @@ describe('word documents', () => {
       operations: [replace('النور', 'الأمل')],
     });
     expect(result).toMatchObject({ ok: true, outputs: [{ format: FileFormat.DOCX }] });
-    expect(text(parts, 'word/document.xml').replaceAll(/<[^>]+>/gu, '')).toContain(
-      'عقد شركة الأمل للتجارة',
-    );
+    expect(wordsOf(text(parts, 'word/document.xml'))).toContain('عقد شركة الأمل للتجارة');
     expect(text(parts, 'word/header1.xml')).toContain('الأمل');
     expect(text(parts, 'word/styles.xml')).toBe(styles);
   });
@@ -90,7 +88,7 @@ describe('word documents', () => {
       ],
     });
     const plain = text(parts, 'word/document.xml').replaceAll('</w:p>', '|');
-    expect(plain.replaceAll(/<[^>]+>/gu, '')).toBe('New title|Clause two|Clause 2b|Nov|10|Dec|12|');
+    expect(wordsOf(plain)).toBe('New title|Clause two|Clause 2b|Nov|10|Dec|12|');
   });
 
   it.each([

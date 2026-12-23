@@ -1,6 +1,7 @@
 import type { OversizedFile } from '../types/oversized-file.types';
 import { randomUUID } from 'node:crypto';
 import { DeepResearchFollowUpManager } from './deep-research-follow-up.manager';
+import { wantsFileOfPlatformLink } from '../utilities/platform-file-request.utility';
 import {
   hasGithubRepositoryEvidence,
   highestCitableSourceNumber,
@@ -853,7 +854,9 @@ ${citation.snippet ?? ''}`);
     // paid web fetch, so a plan without the research unlock gets none here —
     // the same rule resolveAutoResearchMode applies on the request path.
     const hasCrawlTarget =
-      promptUrls.length > 0 && (await this.accessControl.hasResearchAccess(userId));
+      promptUrls.length > 0 &&
+      !wantsFileOfPlatformLink(intent, promptUrls) &&
+      (await this.accessControl.hasResearchAccess(userId));
     // AUTO must be RESOLVED here, not merely compared against NONE.
     //
     // It is the default mode, and `AUTO !== NONE`, so an unresolved comparison
