@@ -562,6 +562,36 @@ describe('a follow-up whose reading names the work but not the file', () => {
     expect(gate(erase, files, { message: 'delete it' }).fileIntent?.sources).not.toContain('ATT1');
   });
 
+  it('takes "add water 90" to a table as a change of it, never as a watermark', () => {
+    const sheet = chatWith(['ATT1', 'costs.xlsx']);
+    const mark = {
+      action: 'edit',
+      sources: ['costs'],
+      outputFormats: ['xlsx'],
+      ops: [{ type: 'watermark', text: 'water' }],
+      ambiguity: { missing: 'format', choices: ['PDF'] },
+    };
+    const read = (message: string, manifest = sheet): unknown =>
+      gate(mark, manifest, { message }).fileIntent;
+    expect(read('add water 90 in planned')).toMatchObject({
+      action: 'edit',
+      sources: ['ATT1'],
+      ops: [],
+      changesWords: true,
+      ambiguity: null,
+    });
+    for (const message of [
+      'add a watermark',
+      'ضيف علامة مائية',
+      'pon una marca de agua',
+      '加水印',
+    ]) {
+      expect(read(message)).toMatchObject({ ops: [{ type: 'watermark' }] });
+    }
+    const pdf = gate({ ...mark, sources: ['ATT1'] }, PDF, { message: 'add water' });
+    expect(pdf.fileIntent).toMatchObject({ ops: [{ type: 'watermark' }] });
+  });
+
   it('follows clear words about the file just sent when the model calls them chat', () => {
     const clip = chatWith(['ATT1', 'clip.mp4'], ['FILE1', 'old.mp4']);
     const chat = { action: 'answer_only', sources: ['ATT1'] };
@@ -673,6 +703,33 @@ describe('a follow-up whose reading names the work but not the file', () => {
     expect(sources(zip, copies, 'zip both versions')).toEqual(['FILE1', 'FILE2']);
     const compare = { ...both, action: 'edit', outputFormats: ['pdf'], ops: [{ type: 'compare' }] };
     expect(sources(compare, copies, 'compare the two')).toEqual(['FILE1', 'FILE2']);
+  });
+
+  it('changes the file just made, not the one it was made from', () => {
+    const made = chatWith(['FILE1', 'clip.mp3'], ['FILE2', 'clip.mp4']);
+    const cut = { type: 'trim', startSec: 0, endSec: 2 };
+    const read = (message: string, sources: string[], outputFormats = ['same']): unknown => {
+      const answer = { action: 'edit', sources, outputFormats, ops: [cut] };
+      return gate(answer, made, { message, previous: 'FILE' }).fileIntent;
+    };
+    for (const message of ['first 2 seconds only', 'اول ثانيتين بس', 'first 2 seconds']) {
+      for (const sources of [['FILE2'], ['FILE1', 'FILE2'], ['FILE1']]) {
+        expect(read(message, sources)).toMatchObject({
+          sources: ['FILE1'],
+          outputFormats: ['mp3'],
+          ops: [cut],
+        });
+      }
+    }
+    for (const message of [
+      'first 2 seconds of the video',
+      'first 2 seconds of clip.mp4',
+      'first 2 seconds of the original',
+      'first 2 seconds of the second one',
+      'first 2 seconds of the previous one',
+    ]) {
+      expect(read(message, ['FILE2'], ['mp4'])).toMatchObject({ sources: ['FILE2'] });
+    }
   });
 
   it('lists only the type that was asked for', () => {

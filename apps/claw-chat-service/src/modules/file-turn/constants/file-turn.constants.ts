@@ -44,6 +44,10 @@ export const REPLY_BY_REASON: ReadonlyMap<string, FileTurnReplyKey> = new Map<
   [FILE_STOPPED_REASON, 'stopped'],
   // file-service made it for an earlier delivery of this request and no longer has the answer.
   ['already_finished', 'notFinished'],
+  // The planned change names a place the file does not have: trying again would not help.
+  ['target_not_found', 'badEdit'],
+  ['target_ambiguous', 'badEdit'],
+  ['bad_plan', 'badEdit'],
 ]);
 /** "3000 px wide" of a tiny logo, a crop past the edge: nothing is wrong with the file's size. */
 export const UNREACHABLE_LIMITS: ReadonlySet<string> = new Set([

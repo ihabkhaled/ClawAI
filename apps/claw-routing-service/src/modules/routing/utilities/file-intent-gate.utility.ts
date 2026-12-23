@@ -274,6 +274,21 @@ function sameFormats(left: FileIntent, right: FileIntent): boolean {
   return left.outputFormats.join() === right.outputFormats.join();
 }
 
+function opTypes({ ops }: FileIntent): string {
+  return ops.map((op) => op.type).join();
+}
+
+/** "First 2 seconds only" after "sound only": the same change, on the clip it was made from. */
+function isOnOlderFile(gated: FileIntent, words: FileIntent): boolean {
+  return (
+    gated.action === FileAction.EDIT &&
+    words.action === FileAction.EDIT &&
+    opTypes(gated) === opTypes(words) &&
+    gated.sources.every((handle) => handle.startsWith('FILE')) &&
+    gated.sources.join() !== words.sources.join()
+  );
+}
+
 /** "Sound only" with a video sent in the same message: the words are clear, whatever a model says. */
 export function isWorkOnAttached(words: FileIntent | null): boolean {
   return (
@@ -322,14 +337,10 @@ export function settleWithWords(gated: FileIntent, words: FileIntent | null): Fi
     words.action === FileAction.CONVERT &&
     words.outputFormats.length > 0;
   const isIgnored = gated.action === FileAction.ANSWER_ONLY && isWorkOnAttached(words);
-  const isMisread =
-    isIgnored ||
-    isNoDelivery ||
-    isUnfinished ||
-    isSwapped ||
-    lostTheSource ||
-    tookTheRequest ||
-    lostAFile;
+  const isMisread = [
+    ...[isIgnored, isNoDelivery, isUnfinished, isSwapped, lostTheSource, tookTheRequest, lostAFile],
+    isOnOlderFile(gated, words),
+  ].some(Boolean);
   return gated.action === FileAction.ASK || isMisread
     ? {
         ...words,

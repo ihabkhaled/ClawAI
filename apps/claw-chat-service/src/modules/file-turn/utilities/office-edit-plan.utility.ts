@@ -26,7 +26,12 @@ import {
 } from '../constants/office-edit-plan.constants';
 import type { EditPlan, EditQuestion, PlannerPrompt } from '../types/file-route.types';
 import { shownOps } from './file-work.utility';
-import { hasLooseAmount, knowsItsCells, workbookText } from './workbook-cells.utility';
+import {
+  countsItself,
+  hasLooseAmount,
+  knowsItsCells,
+  workbookText,
+} from './workbook-cells.utility';
 
 /** The question the type of the file calls for. */
 export function questionFor(question: EditQuestion): PlannerPrompt {
@@ -137,10 +142,13 @@ export function parseOfficeEditPlan(
     return { kind: 'ONLY_CONVERT' };
   }
   const plan = officeEditPlanSchema.safeParse(value);
-  if (!plan.success || plan.data.operations.some(hasFormulaInRow)) {
+  if (!plan.success) {
     return null;
   }
   const planned = plan.data.operations;
+  if (planned.some(hasFormulaInRow) || countsItself(planned)) {
+    return null;
+  }
   const isSure =
     cells === undefined ||
     (knowsItsCells(planned, cells) && !hasLooseAmount(planned, cells, request ?? ''));

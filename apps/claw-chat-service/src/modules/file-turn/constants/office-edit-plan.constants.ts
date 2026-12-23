@@ -76,7 +76,7 @@ export const OFFICE_EDITS_BY_FORMAT: ReadonlyMap<FileFormat, string> = new Map([
   ],
   [
     FileFormat.XLSX,
-    '{"kind":"set_cell","sheet":"name","cell":"B2","value":12} or with "formula":"=SUM(B2:B9)" in place of value (a formula never goes in value, and value is never null), {"kind":"append_rows","sheet":"name","rows":[["a",1]]}, {"kind":"replace_text","find":"old","replace":"new"}, {"kind":"freeze_panes","rows":1,"columns":0}. Leave sheet out for the first sheet. A new column is set_cell in the first free column: its header, then a cell for each row that has a known value. append_rows holds plain values, never a formula: a new total row is set_cell in the first free row, its label and then a SUM formula under every column of amounts. append_rows is refused in a sheet with a total: there write the new row over the total row with set_cell, and the total one row lower with a formula that covers the new row too',
+    '{"kind":"set_cell","sheet":"name","cell":"B2","value":12} or with "formula":"=SUM(B2:B9)" in place of value (a formula never goes in value, and value is never null), {"kind":"append_rows","sheet":"name","rows":[["a",1]]}, {"kind":"replace_text","find":"old","replace":"new"}, {"kind":"freeze_panes","rows":1,"columns":0}. Leave sheet out for the first sheet. A new column is set_cell in the first free column: its header, then a cell for each row that has a known value. append_rows holds plain values, never a formula: a new total row is set_cell in the first free row, its label and then a SUM formula under every column of amounts. A blank row above a total is free for a new row. append_rows is refused in a sheet with a total: there write the new row over the total row with set_cell, and the total one row lower with a formula that covers the new row too',
   ],
 ]);
 
@@ -86,6 +86,9 @@ export const CELLS_ARE_NAMED =
 
 /** The names in a plain formula: a few sum functions and cells. What is left has to be arithmetic. */
 export const PLAIN_FORMULA_FUNCTION = /\b(?:SUM|AVERAGE|MIN|MAX|COUNT)(?=\()/gu;
+/** The words of a formula. A cell of another sheet keeps its `!`, so it is no plain cell. */
+export const FORMULA_WORD = /[$\w!:]+/gu;
+export const PLAIN_CELL = /^[A-Z]{1,3}\d{1,7}$/u;
 export const FORMULA_CELL = /\$?[A-Z]{1,3}\$?\d{1,7}/gu;
 export const PLAIN_ARITHMETIC = /^[-\d.,:+*/() ]*\d[-\d.,:+*/() ]*$/u;
 

@@ -66,4 +66,11 @@ describe('why no file came out', () => {
     expect(said).toMatch(/No file was made\./u);
     expect(said).not.toMatch(/again|size limit/iu);
   });
+
+  it('asks what to change when the place is not in the file, rather than to try again', () => {
+    for (const reason of ['target_not_found', 'target_ambiguous', 'bad_plan']) {
+      const said = failureText(FileErrorCode.CONVERSION_FAILED, 'en', { reason });
+      expect(said).toContain('Say which text or cell to change');
+    }
+  });
 });

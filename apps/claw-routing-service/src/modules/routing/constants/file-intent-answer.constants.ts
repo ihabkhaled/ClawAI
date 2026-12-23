@@ -396,3 +396,9 @@ export const FILE_LIBRARY_KINDS: ReadonlySet<FileInputFamily> = new Set([
   FileInputFamily.ARCHIVE,
 ]);
 export const FILE_REPLY_LINK = /(?:https?:\/\/|www\.)\S+/giu;
+
+/** A file of rows and cells: no watermark goes on it. */
+export const TABLE_FILE_NAME = /\.(?:xlsx|csv|tsv|ods|json|xml|yaml|yml)$/iu;
+/** How people write "watermark" or "stamp", whatever the language; "water" alone is none of them. */
+export const WATERMARK_WORDS =
+  /water[\s-]?mark|stamp|wasserzeichen|filigran|marca[\s-]?(?:de |d['’])[aá]gua|watermerk|vattenst|vandm[aæ]rk|vannmerk|vesileima|znak\S* wodn|vodoznak|vodotisk|водян|υδατογρ|مائي|مايي|واترمارك|ختم|סימן מים|水印|浮水印|透かし|워터마크|वॉटरमार्क|ลายน้ำ|tanda air|thủy vân/iu;

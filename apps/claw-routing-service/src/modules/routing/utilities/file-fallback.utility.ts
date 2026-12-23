@@ -12,6 +12,7 @@ import { FILE_FAMILY_BY_FORMAT } from '../constants/file-terms.constants';
 import { FILE_LEXICONS } from '../constants/file-lexicon.constants';
 import { FILE_UNKNOWN_LANGUAGE } from '../constants/file-text.constants';
 import { FILE_INLINE_FORMATS, FILE_READABLE_FAMILIES } from '../constants/file-request.constants';
+import type { FileEditTokens } from '../types/file-edit-words.types';
 import type { FileBareRequest, FileReading } from '../types/file-lexicon.types';
 import type {
   FileFallbackRequest,
@@ -167,6 +168,23 @@ function fromNothing(
   return creatable === null ? null : intentOf(FileAction.CREATE, format, []);
 }
 
+/** "Of the video" when the file at hand is a sound, or another listed file by its name. */
+function meansAnother(
+  { action, sources }: FileIntent,
+  tokens: FileEditTokens,
+  { message, manifest }: FileFallbackRequest,
+): boolean {
+  const item = manifest.items.find(({ handle }) => handle === sources[0]);
+  if (action !== FileAction.EDIT || sources.length !== 1 || item === undefined) return false;
+  const text = normalizeFileText(message);
+  const says = (kind: 'image' | 'video'): boolean => tokens.some((token) => token.kind === kind);
+  return (
+    (says('video') && item.family !== FileInputFamily.VIDEO) ||
+    (says('image') && item.family !== FileInputFamily.IMAGE) ||
+    manifest.items.some(({ name }) => name !== item.name && text.includes(normalizeFileText(name)))
+  );
+}
+
 /**
  * "First 10 seconds only", "لفها يمين", "email it to me" about the file just sent or just made, and
  * "where is my contract file" about a stored one. Every word is known, or it is chat.
@@ -181,7 +199,9 @@ function fromEdit(text: string, request: FileFallbackRequest): FileIntent | null
     stored === null
       ? fromFileEdit(asked, manifest, previousTurnKind)
       : fromStoredFile(asked, manifest);
-  return intent === null ? null : { ...intent, language: languageOfEdit(tokens) };
+  return intent === null || meansAnother(intent, tokens, request)
+    ? null
+    : { ...intent, language: languageOfEdit(tokens) };
 }
 
 /**

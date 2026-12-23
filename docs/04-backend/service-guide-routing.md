@@ -646,7 +646,11 @@ such as `ATT1`), the same classifier call also fills `turnIntent.file`. There is
 - Measured on the live site with the real model (2026-12-23): of 100 short messages in 34 languages and dialects 95 were right on
   v1.328.0 and 100 on v1.328.2. `apps/claw-routing-service/scripts/classifier-accuracy.mjs` sends 100 cases of the test table to the real model (paid; `--dry-run` sends nothing, `--export <file>` writes the cases).
 - Work on a file sent in the same message is followed when the words say it whole ("sound only" with a video), also when the
-  model answers that it is chat. About an earlier file the model's reading stands.
+  model answers that it is chat. About an earlier file the model's reading stands, with one exception: a short change that names
+  no file ("first 2 seconds only" after "sound only") is about the file just made, not the one it was made from
+  (`isOnOlderFile`). "Of the video", a file name or "the previous one" keeps the model's choice (`meansAnother`).
+- **A table takes no watermark** (`withoutGuessedWatermark`): "add water 90 in planned" with an xlsx, csv or json is a change of the
+  table, unless a word for watermark or stamp is in the message (`WATERMARK_WORDS`).
 
 | Setting (`routing.`)             | Default | Bounds          | What                                      |
 | -------------------------------- | ------- | --------------- | ----------------------------------------- |

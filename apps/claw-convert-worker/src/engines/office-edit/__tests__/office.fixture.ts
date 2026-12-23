@@ -116,4 +116,8 @@ export async function edit(options: {
 }
 
 /** The words of a part without its tags. */
-export const wordsOf = (xml: string): string => xml.replaceAll(/<[^>]*>/gu, '');
+export const wordsOf = (xml: string): string =>
+  xml
+    .split('<')
+    .map((piece) => piece.slice(piece.indexOf('>') + 1))
+    .join('');

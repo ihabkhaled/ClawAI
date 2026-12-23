@@ -3,8 +3,10 @@ import {
   FILE_ANSWER_MAX_DEPTH,
   FILE_ANSWER_NAME_DEPTH,
   fileIntentAnswerSchema,
+  TABLE_FILE_NAME,
+  WATERMARK_WORDS,
 } from '../constants/file-intent-answer.constants';
-import type { ModelFileAnswer } from '../types/file-understanding.types';
+import type { FileManifest, ModelFileAnswer } from '../types/file-understanding.types';
 import { normalizeFileText } from './file-normalize.utility';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -51,6 +53,23 @@ export function withoutGuessedColumns(answer: ModelFileAnswer, message: string):
   };
   const ops = answer.ops.filter(isWritten);
   return ops.length === answer.ops.length ? answer : { ...answer, ops, changesWords: true };
+}
+
+/**
+ * "Add water 90" to a sheet of costs was read as a watermark. A table takes none, so without a word for
+ * one the request is about what the table says.
+ */
+export function withoutGuessedWatermark(
+  answer: ModelFileAnswer,
+  message: string,
+  { items }: FileManifest,
+): ModelFileAnswer {
+  const ops = answer.ops.filter(({ type }) => type !== FileOpType.WATERMARK);
+  const isTable = items.some(
+    ({ handle, name }) => answer.sources.includes(handle) && TABLE_FILE_NAME.test(name),
+  );
+  const isGuess = ops.length < answer.ops.length && isTable && !WATERMARK_WORDS.test(message);
+  return isGuess ? { ...answer, ops, changesWords: true, ambiguity: null, refusal: null } : answer;
 }
 
 /** Which parts of a file answer cannot be read, for the log: places and codes, never what was said. */

@@ -41,7 +41,8 @@ describe('the plan of an Office edit', () => {
 
   it('makes a plain sum a formula, and leaves every other text a text', () => {
     for (const formula of ['=B4-C4', '=SUM(B2:B3)', '=SUM($B$2:$B$9)*1.14', '=(B2+C2)/2']) {
-      expect(planned([cell({ value: formula })])).toEqual([cell({ formula })]);
+      const place = { cell: 'D9' };
+      expect(planned([cell({ ...place, value: formula })])).toEqual([cell({ ...place, formula })]);
     }
     for (const value of [
       '=HYPERLINK("http://a.example","x")',
@@ -64,6 +65,18 @@ describe('the plan of an Office edit', () => {
   it('refuses a formula in an appended row, which would stand there as text', () => {
     expect(planned([{ kind: 'append_rows', rows: [['Total', '=SUM(B2:B3)']] }])).toBeNull();
     expect(planned([{ kind: 'append_rows', rows: [['Total', '= about 5']] }])).not.toBeNull();
+  });
+
+  it('refuses a total that counts itself', () => {
+    const total = (formula: string): unknown => planned([cell({ cell: 'B8', formula })]);
+    for (const formula of ['=SUM(B4:B9)', '=SUM(A1:C8)', '=B8+1', 'SUM($B$4:$B$8)']) {
+      expect(total(formula)).toBeNull();
+    }
+    for (const formula of ['=SUM(B4:B7)', '=SUM(C4:C9)', '=Notes!B8+1', '=B80']) {
+      expect(total(formula)).not.toBeNull();
+    }
+    expect(planned([cell({ cell: 'B8', value: '=SUM(B4:B9)' })])).toBeNull();
+    expect(planned([cell({ cell: 'B8', value: 'see B8' })])).not.toBeNull();
   });
 
   it('leaves other operations as they are and an empty plan no plan', () => {

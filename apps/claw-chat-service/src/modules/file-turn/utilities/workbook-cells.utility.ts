@@ -2,6 +2,7 @@ import {
   XLSX_BEFORE_A,
   XLSX_COLUMN_LETTERS,
 } from '../../chat-messages/constants/workbook-cells.constants';
+import { FORMULA_WORD, PLAIN_CELL } from '../constants/office-edit-plan.constants';
 import type { WorkbookCells, WorkbookSheet } from '../../chat-messages/types/workbook-cells.types';
 
 /**
@@ -70,6 +71,34 @@ export function hasLooseAmount(
     });
     const isEmptyRow = filled.length > 0 && filled.every((place) => place.row !== row);
     return isEmptyRow && !isNamed && !request.toUpperCase().includes(ref);
+  });
+}
+
+/** A total that counts itself, as when the new row went below it: Excel shows an error or a 0. */
+export function countsItself(operations: readonly Record<string, unknown>[]): boolean {
+  return operations.some(({ cell: ref, formula, value }) => {
+    const text = [formula, value].find((entry) => typeof entry === 'string' && entry !== '');
+    if (typeof ref !== 'string' || typeof text !== 'string') {
+      return false;
+    }
+    const isFormula = typeof formula === 'string' || text.startsWith('=');
+    const own = placeOf(ref);
+    return (
+      isFormula &&
+      [...text.matchAll(FORMULA_WORD)].some(([word]) => {
+        const corners = word.replaceAll('$', '').split(':');
+        const [from, to = from] = corners.map(placeOf);
+        return (
+          corners.every((corner) => PLAIN_CELL.test(corner)) &&
+          from !== undefined &&
+          to !== undefined &&
+          own.column >= from.column &&
+          own.column <= to.column &&
+          own.row >= from.row &&
+          own.row <= to.row
+        );
+      })
+    );
   });
 }
 
