@@ -196,7 +196,8 @@ landed in `router_attempts` and went no further.
   construction rather than by reconciliation.
 - **Fails closed, degrades to local.** A refused reservation — exhausted credit
   OR an unreachable auth-service — becomes `RouterErrorCode.BUDGET_EXCEEDED`,
-  which is REQUEST-scoped, so the walk stops, `tryCloudRouting` returns null and
+  which is PROVIDER-scoped (2026-12-23): that provider is skipped and every other
+  one needs its own hold. When none answers, `tryCloudRouting` returns null and
   AUTO mode drops to the local heuristic router. The user gets an answer, not a
   refusal (D4).
 - **Classification is auth-service's, never this service's.** A local model

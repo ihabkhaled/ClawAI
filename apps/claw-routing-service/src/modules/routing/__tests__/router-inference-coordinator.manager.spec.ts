@@ -388,38 +388,37 @@ describe('RouterInferenceCoordinatorManager', () => {
   });
 
   describe('request-scoped stops', () => {
-    it.each([
-      RouterErrorCode.CANCELLED,
-      RouterErrorCode.BUDGET_EXCEEDED,
-      RouterErrorCode.POLICY_BLOCKED,
-    ])('stops the whole walk on %s rather than trying the next entry', async (code) => {
-      const gemini = fakeProvider(RouterProvider.GEMINI, [fail(code)]);
-      const ollama = fakeProvider(RouterProvider.OLLAMA_CLOUD, [ok(goodAnswer('dep_c'))]);
+    it.each([RouterErrorCode.CANCELLED, RouterErrorCode.POLICY_BLOCKED])(
+      'stops the whole walk on %s rather than trying the next entry',
+      async (code) => {
+        const gemini = fakeProvider(RouterProvider.GEMINI, [fail(code)]);
+        const ollama = fakeProvider(RouterProvider.OLLAMA_CLOUD, [ok(goodAnswer('dep_c'))]);
 
-      const result = await coordinator.run(
-        new Map([
-          [RouterProvider.GEMINI, gemini.adapter],
-          [RouterProvider.OLLAMA_CLOUD, ollama.adapter],
-        ]),
-        options({
-          chain: [
-            entry({ entryId: 'e1', order: 1 }),
-            entry({
-              entryId: 'e2',
-              order: 2,
-              provider: RouterProvider.OLLAMA_CLOUD,
-              deploymentId: 'dep_c',
-            }),
-          ],
-        }),
-      );
+        const result = await coordinator.run(
+          new Map([
+            [RouterProvider.GEMINI, gemini.adapter],
+            [RouterProvider.OLLAMA_CLOUD, ollama.adapter],
+          ]),
+          options({
+            chain: [
+              entry({ entryId: 'e1', order: 1 }),
+              entry({
+                entryId: 'e2',
+                order: 2,
+                provider: RouterProvider.OLLAMA_CLOUD,
+                deploymentId: 'dep_c',
+              }),
+            ],
+          }),
+        );
 
-      expect(ollama.requests).toHaveLength(0);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.code).toBe(code);
-      }
-    });
+        expect(ollama.requests).toHaveLength(0);
+        expect(result.ok).toBe(false);
+        if (!result.ok) {
+          expect(result.code).toBe(code);
+        }
+      },
+    );
   });
 
   describe('budgets', () => {

@@ -66,7 +66,15 @@ then save the production key and secret, then connect again. A sign-in made with
 
 ## Audit
 
-9. Submit the app for review, then apply for the **Content Posting API audit** (Direct Post). TikTok checks the post form
+**Two approvals, not one.** "Live" and "approved" in the portal is the app review: sign-in and `video.publish` work. Posting to
+Everyone needs the audit as well. On 2026-12-23 an approved production app was still refused with
+`unaudited_client_can_only_post_to_private_accounts`; a private **Only me** post had worked the day before.
+
+A public video before the audit: make the account private, post as **Only me**, then make the account public and change that
+post to **Everyone** in the TikTok app. Or upload the file by hand.
+
+9. Submit the app for review, then apply for the
+   [**Content Posting API audit**](https://developers.tiktok.com/application/content-posting-api) (Direct Post). TikTok checks the post form
    against its Content Sharing Guidelines.
 10. **Only after TikTok says the audit passed**, save the app again with `"audited": true`. Set it earlier and TikTok
     refuses public posts with `unaudited_client_can_only_post_to_private_accounts`.

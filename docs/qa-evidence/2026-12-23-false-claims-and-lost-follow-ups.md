@@ -3,7 +3,7 @@
 Batch: false-claims-and-lost-follow-ups
 Date: 2026-12-23
 Commits: this commit
-Verdict: PARTIAL
+Verdict: DONE
 
 Faults from the live retest of v1.328.7.
 
@@ -13,7 +13,7 @@ Faults from the live retest of v1.328.7.
 | L02  | Typecheck, lint and build (touched workspaces)                          | PASS           | routing and chat: tsc clean, type-aware oxlint 0 findings on the changed files                                                                                                                                                                                                                                                                                       |
 | L03  | Manual API test (curl) with the log line proving the branch ran         | PASS           | Production, v1.328.7: `classify: turn intent chain failed (TIMEOUT) — keywords decide` at 09:43 UTC for "delete the power row"; the reply said the row was removed and no file existed. "And json" failed 3 of 4 with a raw media type in the reply                                                                                                                  |
 | L04  | Manual browser test (Playwright against the real UI) with screenshots   | NOT_APPLICABLE | No screen changed                                                                                                                                                                                                                                                                                                                                                    |
-| L05  | Automation e2e (a committed or existing spec was run)                   | NOT_RUN        | The live chats need the deployment; they run again after it                                                                                                                                                                                                                                                                                                          |
+| L05  | Automation e2e (a committed or existing spec was run)                   | PASS           | Production, v1.328.8, live chats: "excel" then "and json" gave people.json 4 of 4; "delete the power row" gave the workbook without the row and with correct totals 2 of 2; "zip them with password" asked only for the password, with both files, 3 of 3; "what is json" stayed chat; "summarize this" then "to pdf" gave the PDF                                   |
 | L06  | RBAC across roles and plan tiers (admin, paid, FREE)                    | NOT_APPLICABLE | No route, role or plan changed                                                                                                                                                                                                                                                                                                                                       |
 | L07  | Device matrix (3+ widths, both orientations, RTL)                       | NOT_APPLICABLE | No layout changed                                                                                                                                                                                                                                                                                                                                                    |
 | L08  | UAT (acceptance criteria walked as the user would)                      | PASS           | Simulated through the real validator and gate: 64 readings of "and json" (the reading as chat, which failed live, gives the file in all 8 shapes; the 8 readings as a file search still open the search) and 32 readings of "zip them with password" (no file named, or a question about which file, now takes both files)                                           |
@@ -23,7 +23,7 @@ Faults from the live retest of v1.328.7.
 | L12  | Security (authz and IDOR, secrets, injection)                           | PASS           | No input, route or secret touched. A password in clear text from the model is still refused; a refused key still ends all calls to that provider                                                                                                                                                                                                                     |
 | L13  | Performance and accessibility                                           | PASS           | One attempt may take 3.5 of the 5 seconds; a sibling answers in about 0.9 seconds (59 live calls, median 855 ms), so it fits the unchanged deadline                                                                                                                                                                                                                  |
 | L14  | i18n (13 locales, RTL)                                                  | PASS           | The words are read in English and Arabic in the new tests; no text on a screen changed                                                                                                                                                                                                                                                                               |
-| L15  | Docs, knowledge delta and GitHub gates read                             | NOT_RUN        | Docs done: routing guide, chat guide, two records. GitHub checks and the deployment are read after the push                                                                                                                                                                                                                                                          |
+| L15  | Docs, knowledge delta and GitHub gates read                             | PASS           | Routing guide, chat guide, two records. CI, ai-native-os, wiki, CodeQL and Release succeeded for 48646cd9f and its version bump; 0 open code scanning alerts                                                                                                                                                                                                         |
 
 ## Findings
 
@@ -39,4 +39,4 @@ Faults from the live retest of v1.328.7.
 
 ## Open gaps
 
-1. L05 and L15, lead, after the deployment.
+No lane is open.

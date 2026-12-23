@@ -826,9 +826,6 @@
       "sort-imports": 1,
       "unicorn/prefer-ternary": 1
     },
-    "apps/claw-routing-service/src/modules/routing/__tests__/router-inference-coordinator-payg.spec.ts": {
-      "sort-imports": 1
-    },
     "apps/claw-routing-service/src/modules/routing/__tests__/router-shadow-evaluation.manager.spec.ts": {
       "sort-imports": 1
     },

@@ -41,7 +41,8 @@ import {
  * - a malformed answer earns exactly one stricter re-ask, then the chain moves on;
  * - a decision naming an ineligible deployment is refused, never trusted;
  * - low confidence is a distinct outcome from provider failure;
- * - cancellation, budget and policy stop the walk instead of routing around it.
+ * - cancellation and policy stop the walk instead of routing around it;
+ * - a refused credit hold skips that provider only: a free model may still answer.
  */
 @Injectable()
 export class RouterInferenceCoordinatorManager {
@@ -307,8 +308,9 @@ export class RouterInferenceCoordinatorManager {
     if (hold === null) {
       // FAILS CLOSED. Exhausted credit and an unreachable auth-service are
       // treated alike on purpose: neither is a licence to spend a provider's
-      // money unbounded. BUDGET_EXCEEDED is REQUEST-scoped, so the walk stops
-      // and `tryCloudRouting` returns null, which drops AUTO mode to the local
+      // money unbounded. BUDGET_EXCEEDED is PROVIDER-scoped: this provider is
+      // skipped and the next one asks for its own hold. When none is granted,
+      // `tryCloudRouting` returns null, which drops AUTO mode to the local
       // heuristic router instead of refusing the user's message. That is D4
       // exactly: degrade to local, never take the product down.
       return {

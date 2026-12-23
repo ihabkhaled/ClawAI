@@ -275,8 +275,9 @@ unmetered rather than billed to a guess. One hold per ATTEMPT (keyed
 granted `maxOutputTokens` is always what reaches the provider, which is what
 makes an overspend impossible by construction. A refused reservation — exhausted
 credit or an unreachable auth-service alike — becomes `BUDGET_EXCEEDED`, which
-is REQUEST-scoped, so AUTO mode drops to the local heuristic router rather than
-refusing the user's message.
+skips that provider only (2026-12-23): a free model may still answer, and no call is
+made without its own hold. When none answers, AUTO mode drops to the local heuristic
+router rather than refusing the user's message.
 
 ## Key Constants
 
@@ -609,7 +610,10 @@ Connector snapshot `modalitiesOut` now comes from the shared id classifier (`IMA
 Ollama Cloud served other models. The walk dropped every other model of the provider after the first 5xx, so nothing read the
 messages and "excel sheet of home costs" got advice instead of a file. Now a 5xx or a timeout (`OVERLOAD_ROUTER_ERRORS`)
 sends the provider's other models to the end of the walk: other providers first, then those, each once, inside the same deadline and
-attempt limit. A rate limit, a network or a key error still skips the provider. A failed reading is not cached. Symptom and check:
+attempt limit. A rate limit, a network or a key error still skips the provider. A failed reading is not cached.
+**The backup is Gemini (owner, 2026-12-23):** the last entry of the published chain is `gemini-3.5-flash-lite`. It is asked as soon as one
+Ollama Cloud model is overloaded (about 3% of the routing calls of the two weeks before), and it is paid from the sender's credit; without credit
+it is skipped and the other free models are asked. Admin, router configuration, removes it. Symptom and check:
 [runbook](../11-runbooks/runbook-routing-misclassification.md#file-requests-get-advice-instead-of-a-file).
 
 ### File requests (ADR-318, 2026-12-22)
