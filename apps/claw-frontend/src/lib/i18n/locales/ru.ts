@@ -19,6 +19,7 @@ import { deepResearchPlanRu } from './deep-research-plan/ru';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessRu } from './feature-access/ru';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
+import { fileStudioRu } from './file-studio/ru';
 import { highlightPlansRu } from './highlight-plans/ru';
 import { highlightsRu } from './highlights/ru';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -70,6 +71,7 @@ import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
+import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
 
 export const ru: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.ru,
@@ -498,6 +500,7 @@ export const ru: TranslationDictionary = {
   },
   chat: {
     fileLibrary: FILE_LIBRARY_TRANSLATIONS.ru,
+    fileCard: fileStudioRu,
     credit: {
       modelBadge: 'Расходует кредит',
       badgeLabel: 'Кредит',
@@ -1596,6 +1599,9 @@ export const ru: TranslationDictionary = {
     fileLimitTitle: 'Дневной лимит файлов ИИ исчерпан',
     fileLimitBody:
       'Сегодня вы создали {used} из {limit} файлов с ИИ по вашему тарифу. Лимит обновится завтра. Скачивание ответов по-прежнему работает, а более высокий тариф увеличивает лимит.',
+    fileTaskLimitTitle: 'Дневной лимит файловых задач исчерпан',
+    fileTaskLimitBody:
+      'Вы использовали {used} из {limit} файловых задач на сегодня в вашем тарифе (конвертация, упаковка и распаковка файлов, без ИИ). Лимит обновится завтра, а более высокий тариф его повышает.',
     exportAnswer: 'Скачать как',
     exportFailed: 'Не удалось экспортировать этот ответ. Попробуйте ещё раз.',
     expandAnswer: 'Развернуть',
@@ -5391,6 +5397,10 @@ export const ru: TranslationDictionary = {
       orchestrationLabsHint:
         'Продвинутые мультимодельные рабочие процессы. Для каждой также требуется соответствующее разрешение, предоставленное роли пользователя.',
       unlimitedPlaceholder: 'Без ограничений',
+      maxFileGenerationsPerDay: 'Файлы, созданные ИИ, в день',
+      maxFileTransformsPerDay: 'Конвертации и правки файлов в день',
+      filesPerDayHint: 'Пусто: значение платформы по умолчанию. 0 отключает.',
+      filesPerDayInvalid: 'Введите целое число от 0 до 100000 или отметьте «Без ограничений».',
       submitting: 'Сохранение...',
       submitCreate: 'Создать тариф',
       submitUpdate: 'Сохранить изменения',
@@ -5794,6 +5804,7 @@ export const ru: TranslationDictionary = {
         IMAGE: 'Изображение',
         VIDEO: 'Видео',
         FILE_GENERATION: 'Генерация файла',
+        FILE_TRANSFORM: 'Конвертация и редактирование файлов',
         CODING_AGENT: 'Агент кода',
         WORKSPACE_ACTION: 'Действие рабочей области',
         ROUTING: 'Маршрутизация',
@@ -6017,6 +6028,7 @@ export const ru: TranslationDictionary = {
       empty: 'Потребление пока не зафиксировано.',
       usedOfLimit: '{used} из {limit}',
       usedUnlimited: 'Израсходовано {used}',
+      refunded: USAGE_REFUND_TRANSLATIONS.ru,
     },
     features: {
       title: 'Что входит в тариф',
@@ -6032,6 +6044,7 @@ export const ru: TranslationDictionary = {
       MEMORY: 'Память',
       CONTEXT_PACKS: 'Наборы контекста',
       FILE_GENERATION: 'Файлы, созданные ИИ',
+      FILE_TRANSFORM: 'Конвертация и редактирование файлов',
       PLUGIN_CALLS: 'Вызовы плагинов',
       THREAD_GENERATION: 'Созданные Thread',
       DEEP_RESEARCH: 'Глубокое исследование',
@@ -6459,7 +6472,7 @@ export const ru: TranslationDictionary = {
           'опишите изображение прямо в текущей беседе и получите его в той же ветке вместе с промптом, который его создал.',
         fileGenName: 'Генерация файлов и документов',
         fileGenDesc:
-          'экспортируйте любой ответ в формате PDF, DOCX, CSV, HTML, Markdown, TXT или JSON.',
+          'напишите новый файл, преобразуйте или исправьте свой либо экспортируйте любой ответ в PDF, DOCX, XLSX, PPTX, HTML, Markdown, TXT или ZIP.',
       },
       architecture: {
         title: 'Построено как независимые сервисы, а не единый монолит',

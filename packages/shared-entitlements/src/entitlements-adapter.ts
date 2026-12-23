@@ -1,5 +1,6 @@
 import type { ClientSurface } from '@claw/shared-types';
 import type { EntitlementsLookupOptions } from './entitlements-lookup.types';
+import { type FileTryRefund, type FileTryTurn, parseFileTryRefund } from './file-try';
 import type { UserEntitlements } from './types';
 
 export class EntitlementsRequestError extends Error {
@@ -10,6 +11,17 @@ export class EntitlementsRequestError extends Error {
     super(`Entitlements request failed with ${errorCode}`);
     this.name = 'EntitlementsRequestError';
   }
+}
+
+// invariant(wire): waits out a restart of auth-service, and ends long before it frees an unsettled hold
+const SETTLE_AGAIN_AFTER_MS = [2_000, 5_000, 10_000, 20_000, 40_000, 80_000];
+
+// What fetch throws when nothing answered, and when the time was up.
+const NO_ANSWER: ReadonlySet<string> = new Set(['TypeError', 'AbortError']);
+
+/** No answer, or one that says nothing about the request itself. */
+function isAway(error: unknown): boolean {
+  return error instanceof Error && (/ 5\d\d$/u.test(error.message) || NO_ANSWER.has(error.name));
 }
 
 export type EntitlementsAdapterOptions = {
@@ -51,6 +63,11 @@ export type QuotaFinalizeInput = {
   settledReservationIds?: string[];
   /** Which app asked (analytics only). Optional: an older auth-service ignores it. */
   clientKind?: ClientSurface;
+  /**
+   * The call's name when it belongs to a file try (`fileTryChargeId`): the quota then keeps a row of exactly what it
+   * counted, so a try that fails on our side can give these tokens back. Optional: an older auth-service ignores it.
+   */
+  chargeId?: string;
 };
 
 export type ResearchUsageFeature = 'WEB_SEARCH' | 'WEB_FETCH' | 'WEB_EXTRACT';
@@ -63,15 +80,21 @@ export type FeatureUsageInput = {
 
 /**
  * Features that are reserved before the work and settled after (F3d, ADR-110):
- * AI-written files, and research-service's web search, web fetch and web extraction.
+ * AI-written files, non-AI file work (FILE_TRANSFORM, no tokens), and research-service's web search, web fetch and web extraction.
  */
-export type ReservedFeature = 'FILE_GENERATION' | 'WEB_SEARCH' | 'WEB_FETCH' | 'WEB_EXTRACT';
+export type ReservedFeature =
+  'FILE_GENERATION' | 'FILE_TRANSFORM' | 'WEB_SEARCH' | 'WEB_FETCH' | 'WEB_EXTRACT';
 
 export type FeatureReservationInput = {
   userId: string;
   feature: ReservedFeature;
   /** Idempotency key: a retry of the same request reuses its reservation. */
   requestId: string;
+  /**
+   * Any random id of this run. The hold then carries a lease the run must renew (`keepFeatureLease`), and a
+   * repeat of the request takes over a hold whose lease ran out: its owner died.
+   */
+  leaseOwner?: string;
 };
 
 /**
@@ -79,7 +102,19 @@ export type FeatureReservationInput = {
  * (admin, no plan) and has nothing to settle.
  */
 export type FeatureReservation =
-  | { allowed: true; reservationId: string | null }
+  | {
+      allowed: true;
+      reservationId: string | null;
+      /** This requestId was already running (RESERVED) or delivered (CONSUMED). Absent or null: run it now. */
+      existing?: 'RESERVED' | 'CONSUMED' | null;
+      /** The first run died and this caller has its hold now. Its file may exist: look before making it again. */
+      takenOver?: true;
+      /**
+       * Seconds until this hold can be taken over if nobody renews it. With `existing: 'RESERVED'` the first run
+       * is alive now; ask again after this long. Null or absent: no lease, so nobody can tell.
+       */
+      leaseSeconds?: number | null;
+    }
   | {
       allowed: false;
       reason: 'FEATURE_DISABLED' | 'FEATURE_TRIAL_EXHAUSTED';
@@ -89,6 +124,24 @@ export type FeatureReservation =
     };
 
 export type FeatureSettlementOutcome = 'CONSUME' | 'RELEASE';
+
+/**
+ * Why a hold is given back when the work did not fail. Only a failure counts towards the hourly cap. `BUSY`: a part
+ * of the platform was full or away and never got the file; never for one that had the file and failed on it.
+ */
+export type FeatureReleaseReason = 'HANDED_OVER' | 'CANCELLED' | 'BUSY';
+
+export type FeatureSettlementDetails = {
+  /** With RELEASE only. Absent: the work failed. */
+  reason?: FeatureReleaseReason;
+  /**
+   * With RELEASE only: how the try ended, an error code or a cause from `FILE_TRY_END_CODES`. It decides whether the
+   * model tokens of the try are given back. Absent (or not known): they are not.
+   */
+  code?: string;
+  /** Settles only while this run still has the lease. */
+  leaseOwner?: string;
+};
 
 // Thin client over the auth-service internal entitlement + quota endpoints.
 // Fetches fresh per call (no stale cache) so a plan/role change applies on the
@@ -213,15 +266,78 @@ export class EntitlementsAdapter {
     );
   }
 
-  /** Counts a delivered run, or gives back one whose work failed. */
+  /**
+   * Counts a delivered run, or gives back one whose work failed. `settled` is false when the hold was
+   * already settled and nothing changed; an older auth-service answers nothing. Throws at once when
+   * auth-service is away, and goes on trying in the background: settling twice changes nothing.
+   */
   async settleFeatureUsage(
     reservationId: string,
     outcome: FeatureSettlementOutcome,
-  ): Promise<void> {
-    await this.request<undefined>('POST', '/api/v1/internal/quota/features/settle', {
+    details: FeatureSettlementDetails = {},
+  ): Promise<{ settled: boolean } | undefined> {
+    const settle = async (body: object): Promise<{ settled: boolean } | undefined> =>
+      this.request('POST', '/api/v1/internal/quota/features/settle', {
+        reservationId,
+        outcome,
+        ...body,
+      });
+    const { reason, code, leaseOwner } = details;
+    const owner = leaseOwner === undefined ? {} : { leaseOwner };
+    const because = reason === undefined ? {} : { reason };
+    // An auth-service from before this reason or code refuses the call; the hold must still be given back, so it is
+    // asked again with less: without the code first (the reason it knew stays), then without either.
+    const bodies: object[] = [{ ...because, ...(code === undefined ? {} : { code }), ...owner }];
+    if (code !== undefined) bodies.push({ ...because, ...owner });
+    if (reason !== undefined) bodies.push(owner);
+    for (const [index, body] of bodies.entries()) {
+      try {
+        return await settle(body);
+      } catch (error: unknown) {
+        const isRefused = error instanceof Error && error.message.endsWith(' 400');
+        if (!isRefused || index === bodies.length - 1) {
+          if (isAway(error)) this.settleLater(() => settle(body));
+          throw error;
+        }
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * Asks for the refund of the model tokens of one file try, now: the turn is named by its message and regenerate
+   * counter. The answer is runtime-checked and fails closed to `PENDING`, which says and promises nothing: a refund is
+   * only ever claimed from a `REFUNDED` answer. An auth-service from before this answers 404, which throws.
+   */
+  async refundFileTry(input: { userId: string } & FileTryTurn): Promise<FileTryRefund> {
+    const raw = await this.request<unknown>(
+      'POST',
+      '/api/v1/internal/quota/features/refund-try',
+      input,
+    );
+    return parseFileTryRefund(raw);
+  }
+
+  /** Says the run is alive. `renewed` is false once the hold was settled or taken over. */
+  async renewFeatureLease(
+    reservationId: string,
+    leaseOwner: string,
+  ): Promise<{ renewed: boolean }> {
+    return this.request('POST', '/api/v1/internal/quota/features/renew', {
       reservationId,
-      outcome,
+      leaseOwner,
     });
+  }
+
+  /** Without it a file made during a restart of auth-service would never be counted. */
+  private settleLater(settle: () => Promise<unknown>, tries = 0): void {
+    const delay = SETTLE_AGAIN_AFTER_MS.at(tries);
+    if (delay === undefined) return;
+    setTimeout(() => {
+      settle().catch((error: unknown) => {
+        if (isAway(error)) this.settleLater(settle, tries + 1);
+      });
+    }, delay).unref();
   }
 
   private async request<T>(method: string, path: string, body?: unknown): Promise<T> {

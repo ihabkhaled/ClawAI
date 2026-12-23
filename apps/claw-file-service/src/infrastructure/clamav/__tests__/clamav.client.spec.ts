@@ -134,10 +134,34 @@ describe('ClamavClient', () => {
         clean: false,
         outcome: ClamScanOutcome.UNAVAILABLE,
         reason: ANTIVIRUS_UNAVAILABLE_REASON,
+        neverReached: true,
       });
       expect(instream.mock.calls.length).toBeGreaterThan(5);
       expect(error).toHaveBeenCalledTimes(1);
     });
+
+    // The file itself may have brought it down: it must not pass for an outage of ours.
+    it.each([
+      ['a crash', { code: 'ECONNRESET' }],
+      ['silence', { code: 'ETIMEDOUT' }],
+      ['a close with no reply', { code: 'CLAMAV_EMPTY_REPLY' }],
+      ['a host that went away', { code: 'EHOSTUNREACH', syscall: 'read' }],
+    ])(
+      'was reached when it ended in %s, however often it is refused after',
+      async (_name, fields) => {
+        instream
+          .mockRejectedValueOnce(Object.assign(new Error('boom'), fields))
+          .mockRejectedValue(refused());
+        const pending = client.scan(Buffer.from('x'));
+        await vi.advanceTimersByTimeAsync(CLAMAV_SCAN_DEADLINE_MS);
+
+        expect(await pending).toEqual({
+          clean: false,
+          outcome: ClamScanOutcome.UNAVAILABLE,
+          reason: ANTIVIRUS_UNAVAILABLE_REASON,
+        });
+      },
+    );
 
     it('never leaks the internal IP into the reason or the logs', async () => {
       instream.mockRejectedValue(refused());

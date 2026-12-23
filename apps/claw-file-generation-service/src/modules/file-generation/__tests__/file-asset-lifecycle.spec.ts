@@ -45,7 +45,9 @@ function build(repoOverrides: Record<string, unknown> = {}) {
     findAsset: vi.fn().mockResolvedValue(asset()),
     findExpiredAssets: vi.fn().mockResolvedValue([]),
     markAssetExpired: vi.fn().mockResolvedValue(undefined),
-    updateStatus: vi.fn().mockResolvedValue(generation()),
+    requeue: vi.fn().mockResolvedValue(true),
+    countActiveByUser: vi.fn().mockResolvedValue(0),
+    findNextQueued: vi.fn().mockResolvedValue(null),
     createEvent: vi.fn(),
     createAsset: vi.fn().mockResolvedValue(asset()),
     setAssetUrls: vi.fn().mockResolvedValue(asset()),
@@ -141,7 +143,7 @@ describe('FileGenerationService asset lifecycle', () => {
     const { service, repo } = build();
 
     await service.rebuildForUser('gen-1', 'owner');
-    expect(repo.updateStatus).toHaveBeenCalledWith('gen-1', 'QUEUED', expect.anything());
+    expect(repo.requeue).toHaveBeenCalledWith('gen-1', expect.arrayContaining(['COMPLETED']));
 
     await expect(service.rebuildForUser('gen-1', 'stranger')).rejects.toThrow();
   });

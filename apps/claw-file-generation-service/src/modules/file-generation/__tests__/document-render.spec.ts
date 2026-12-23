@@ -5,7 +5,7 @@ import { convertToCsv } from '../adapters/csv.adapter';
 import { convertToDocx } from '../adapters/docx.adapter';
 import { convertToHtml } from '../adapters/html.adapter';
 import { convertToJson } from '../adapters/json.adapter';
-import { PdfRenderer } from '../adapters/pdf.adapter';
+import { convertToPdf } from '../adapters/pdf.adapter';
 import { BlockKind, InlineKind, TableAlign } from '../enums/document-node.enum';
 import type { DocumentBlock, TextNode } from '../types/markdown-document.types';
 import { documentTitleFromFilename } from '../utilities/file-asset.utility';
@@ -166,17 +166,17 @@ describe('Typst source', () => {
   });
 
   // The whole injection defence: answer text is only ever a string literal.
-  it('prints Typst code in an answer instead of running it', () => {
+  it('prints Typst code in an answer instead of running it', async () => {
     const hostile = '#read("/etc/passwd") ]#set text(fill: red)[ #import "x.typ" $x$ <label> @ref';
     const blocks = parseMarkdownDocument(hostile);
     const source = renderTypstDocument(blocks, documentMeta(blocks, null));
 
     expect(source).toContain(typstString(hostile));
-    expect(new PdfRenderer().render(hostile, null).subarray(0, 5).toString()).toBe('%PDF-');
+    expect((await convertToPdf(hostile, null)).subarray(0, 5).toString()).toBe('%PDF-');
   });
 
   it('gives a right-to-left paragraph its own direction', () => {
-    const blocks = parseMarkdownDocument('Intro\n\nمرحبا بالعالم');
+    const blocks = parseMarkdownDocument('A long introduction written in English\n\nمرحبا بالعالم');
     expect(renderTypstDocument(blocks, documentMeta(blocks, null))).toContain(
       '#set text(dir: rtl)',
     );
@@ -184,18 +184,18 @@ describe('Typst source', () => {
 });
 
 describe('rendered files', () => {
-  it('renders every block kind and script to a PDF', () => {
-    const pdf = new PdfRenderer().render(RICH, 'Quarterly plan');
+  it('renders every block kind and script to a PDF', async () => {
+    const pdf = await convertToPdf(RICH, 'Quarterly plan');
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
     expect(pdf.length).toBeGreaterThan(5_000);
   });
 
-  it('renders a long answer without truncating it', () => {
+  it('renders a long answer without truncating it', async () => {
     const long = Array.from(
       { length: 2_000 },
       (_, index) => `Paragraph ${String(index)} with some words.`,
     ).join('\n\n');
-    expect(new PdfRenderer().render(long, null).length).toBeGreaterThan(20_000);
+    expect((await convertToPdf(long, null)).length).toBeGreaterThan(20_000);
   });
 
   it('writes Word structures, not Markdown syntax', async () => {
@@ -240,7 +240,7 @@ describe('rendered files', () => {
   // `|---|` row, markdown-it saw a paragraph, and the CSV was one column.
   it('reads a pipe table that is missing its separator row', () => {
     const csv = convertToCsv('|المنتج|السعر|\n|منتج 1|100|\n|منتج 2|200|').toString();
-    expect(csv).toBe('المنتج,السعر\nمنتج 1,100\nمنتج 2,200\n');
+    expect(csv).toBe('\uFEFFالمنتج,السعر\nمنتج 1,100\nمنتج 2,200\n');
   });
 
   it('does not invent a table from a single pipe line', () => {

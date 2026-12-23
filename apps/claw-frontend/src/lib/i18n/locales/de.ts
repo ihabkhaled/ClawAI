@@ -19,6 +19,7 @@ import { deepResearchPlanDe } from './deep-research-plan/de';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessDe } from './feature-access/de';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
+import { fileStudioDe } from './file-studio/de';
 import { highlightPlansDe } from './highlight-plans/de';
 import { highlightsDe } from './highlights/de';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -70,6 +71,7 @@ import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
+import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
 
 export const de: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.de,
@@ -503,6 +505,7 @@ export const de: TranslationDictionary = {
   },
   chat: {
     fileLibrary: FILE_LIBRARY_TRANSLATIONS.de,
+    fileCard: fileStudioDe,
     credit: {
       modelBadge: 'Verbraucht Guthaben',
       badgeLabel: 'Guthaben',
@@ -1632,6 +1635,9 @@ export const de: TranslationDictionary = {
     fileLimitTitle: 'Tageslimit für KI-Dateien erreicht',
     fileLimitBody:
       'Sie haben heute {used} von {limit} KI-erstellten Dateien Ihres Plans genutzt. Das Limit wird morgen zurückgesetzt. Herunterladen als funktioniert weiterhin für jede Antwort, und ein höherer Plan hebt das Limit an.',
+    fileTaskLimitTitle: 'Das heutige Limit für Dateiaufgaben ist erreicht',
+    fileTaskLimitBody:
+      'Du hast heute {used} von {limit} Dateiaufgaben deines Tarifs genutzt (Dateien umwandeln, packen und entpacken, ohne KI). Das Limit wird morgen zurückgesetzt, und ein höherer Tarif erhöht es.',
     exportAnswer: 'Herunterladen als',
     exportFailed: 'Diese Antwort konnte nicht exportiert werden. Versuche es erneut.',
     expandAnswer: 'Vergrößern',
@@ -5457,6 +5463,10 @@ export const de: TranslationDictionary = {
       orchestrationLabsHint:
         'Erweiterte Multi-Modell-Workflows. Jede davon benötigt zusätzlich die passende Berechtigung in der Rolle des Nutzers.',
       unlimitedPlaceholder: 'Unbegrenzt',
+      maxFileGenerationsPerDay: 'KI-erstellte Dateien pro Tag',
+      maxFileTransformsPerDay: 'Dateiumwandlungen und -bearbeitungen pro Tag',
+      filesPerDayHint: 'Leer bedeutet Plattform-Standard. 0 schaltet es aus.',
+      filesPerDayInvalid: 'Gib eine ganze Zahl von 0 bis 100000 ein oder wähle „Unbegrenzt“.',
       submitting: 'Wird gespeichert...',
       submitCreate: 'Tarif erstellen',
       submitUpdate: 'Änderungen speichern',
@@ -5864,6 +5874,7 @@ export const de: TranslationDictionary = {
         IMAGE: 'Bild',
         VIDEO: 'Video',
         FILE_GENERATION: 'Dateigenerierung',
+        FILE_TRANSFORM: 'Dateien umwandeln und bearbeiten',
         CODING_AGENT: 'Coding-Agent',
         WORKSPACE_ACTION: 'Workspace-Aktion',
         ROUTING: 'Routing',
@@ -6091,6 +6102,7 @@ export const de: TranslationDictionary = {
       empty: 'Noch keine Nutzung erfasst.',
       usedOfLimit: '{used} von {limit}',
       usedUnlimited: '{used} verbraucht',
+      refunded: USAGE_REFUND_TRANSLATIONS.de,
     },
     features: {
       title: 'Enthaltene Funktionen',
@@ -6106,6 +6118,7 @@ export const de: TranslationDictionary = {
       MEMORY: 'Gedächtnis',
       CONTEXT_PACKS: 'Kontextpakete',
       FILE_GENERATION: 'KI-erstellte Dateien',
+      FILE_TRANSFORM: 'Dateien umwandeln und bearbeiten',
       PLUGIN_CALLS: 'Plugin-Aufrufe',
       THREAD_GENERATION: 'Erstellte Threads',
       DEEP_RESEARCH: 'Tiefenrecherche',
@@ -6538,7 +6551,7 @@ export const de: TranslationDictionary = {
           'beschreiben Sie ein Bild in der Unterhaltung, in der Sie sich bereits befinden, und erhalten Sie es zusammen mit dem Prompt, der es erzeugt hat, direkt im Gesprächsverlauf zurück.',
         fileGenName: 'Datei- und Dokumentenerzeugung',
         fileGenDesc:
-          'exportieren Sie jede Antwort als PDF, DOCX, CSV, HTML, Markdown, TXT oder JSON.',
+          'schreiben Sie eine neue Datei, wandeln oder bearbeiten Sie eine vorhandene, oder exportieren Sie jede Antwort als PDF, DOCX, XLSX, PPTX, HTML, Markdown, TXT oder ZIP.',
       },
       architecture: {
         title: 'Aufgebaut als eigenständige Dienste, nicht als ein Monolith',

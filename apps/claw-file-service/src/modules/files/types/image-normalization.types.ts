@@ -15,4 +15,10 @@ export type ImageSize = { width?: number; height?: number; scalePercent?: number
 export type PixelSize = { width: number; height: number };
 
 /** What a converted picture may never exceed, from the `file.link.*` settings. */
-export type ImageLimits = { maxSidePx: number; maxPixels: number; timeoutSeconds: number };
+export type ImageLimits = {
+  maxSidePx: number;
+  maxPixels: number;
+  timeoutSeconds: number;
+  /** Aborts when nobody waits for the image any more. */
+  signal?: AbortSignal | undefined;
+};

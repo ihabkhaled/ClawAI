@@ -3,6 +3,8 @@
 - Status: Accepted (2026-12-04). Both sides built. chat-service is tested on fakes only; live-service through HTTP
   on fake tools, with its argument lists run once with real yt-dlp and ffmpeg on one public YouTube video. No full
   turn on a running stack, not deployed.
+- Extended by: [ADR-320](adr-320-platform-audio-and-video-are-handed-back-behind-an-admin-switch.md) (2026-12-22): the user may
+  also get the audio or video as a file.
 - Amends: [ADR-243](adr-243-research-validation-and-media.md) (point 9) and
   [ADR-251](adr-251-research-transcribes-only-media-the-user-linked.md) (point 6, "never YouTube" and the other refused
   sites). Both are replaced **for links read by chat**, pasted or found by its search. research-service's own caption

@@ -121,7 +121,10 @@ describe('plan-catalog seeder run() and the free allowance', () => {
           findUnique: vi.fn().mockResolvedValue({ id: 'price' }),
           create: vi.fn().mockResolvedValue({}),
         },
-        planFeatureRule: { upsert: vi.fn().mockResolvedValue({}) },
+        planFeatureRule: {
+          upsert: vi.fn().mockResolvedValue({}),
+          count: vi.fn().mockResolvedValue(0),
+        },
         userPlanAssignment: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
       },
     };

@@ -40,6 +40,16 @@ const FEATURE_SHOTS: Partial<Record<MarketingSceneId, object>> = {
     width: 925,
     height: 848,
   },
+  [MarketingSceneId.FILES_CONVERTED]: {
+    src: '/marketing/files-from-chat/converted-files.webp',
+    width: 920,
+    height: 496,
+  },
+  [MarketingSceneId.FILES_SCAN_TO_SHEET]: {
+    src: '/marketing/files-from-chat/scan-to-sheet.webp',
+    width: 920,
+    height: 494,
+  },
 };
 const APP_SCENE_IDS = SCENE_IDS.filter((id) => FEATURE_SHOTS[id] === undefined);
 

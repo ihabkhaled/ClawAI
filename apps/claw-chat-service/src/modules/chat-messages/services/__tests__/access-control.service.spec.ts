@@ -9,6 +9,7 @@ const finalizeQuota = vi.fn();
 const recordFeatureUsage = vi.fn();
 const reserveFeatureUsage = vi.fn();
 const settleFeatureUsage = vi.fn();
+const refundFileTry = vi.fn();
 // Exposure is a network call to connector-service; the harness stubs it so the
 // suite tests the gate's decision, not connectivity. Default: exposed.
 const isExposed = vi.fn().mockResolvedValue(true);
@@ -38,6 +39,7 @@ vi.mock('@claw/shared-entitlements', async () => {
         recordFeatureUsage: (...args: unknown[]) => recordFeatureUsage(...args),
         reserveFeatureUsage: (...args: unknown[]) => reserveFeatureUsage(...args),
         settleFeatureUsage: (...args: unknown[]) => settleFeatureUsage(...args),
+        refundFileTry: (...args: unknown[]) => refundFileTry(...args),
       };
     }),
   };
@@ -453,6 +455,41 @@ describe('AccessControlService', () => {
     ).resolves.toBeUndefined();
   });
 
+  it('names a call of a file try on the quota, and leaves any other call unnamed (ADR-319)', async () => {
+    finalizeQuota.mockResolvedValue(undefined);
+    const call = {
+      userId: 'u1',
+      planId: null,
+      inputTokens: 10,
+      outputTokens: 20,
+      provider: 'OPENAI',
+      model: 'gpt-4o',
+    };
+
+    await service.recordUsage({ ...call, chargeId: 'filetry:m1:0:w.0.abc' });
+    await service.recordUsage(call);
+
+    expect(finalizeQuota.mock.calls[0]?.[0]).toMatchObject({ chargeId: 'filetry:m1:0:w.0.abc' });
+    expect(finalizeQuota.mock.calls[1]?.[0]).not.toHaveProperty('chargeId');
+  });
+
+  it('asks auth-service for the refund of a file turn, and never throws or promises when it cannot', async () => {
+    refundFileTry.mockResolvedValueOnce({ state: 'REFUNDED', tokens: 1_069, creditMicroUsd: 0 });
+    await expect(
+      service.refundFileTry('u1', { userMessageId: 'm1', regenerateCounter: 0 }),
+    ).resolves.toEqual({ state: 'REFUNDED', tokens: 1_069, creditMicroUsd: 0 });
+    expect(refundFileTry).toHaveBeenCalledWith({
+      userId: 'u1',
+      userMessageId: 'm1',
+      regenerateCounter: 0,
+    });
+
+    refundFileTry.mockRejectedValueOnce(new Error('auth-service away'));
+    await expect(
+      service.refundFileTry('u1', { userMessageId: 'm1', regenerateCounter: 0 }),
+    ).resolves.toEqual({ state: 'PENDING' });
+  });
+
   it('records feature usage with the caller-provided idempotency key', async () => {
     recordFeatureUsage.mockImplementationOnce(async () => {});
 
@@ -775,6 +812,22 @@ describe('AccessControlService', () => {
       await service.settleFeature(null, 'CONSUME');
       expect(settleFeatureUsage).toHaveBeenCalledTimes(1);
       expect(settleFeatureUsage).toHaveBeenCalledWith('r1', 'CONSUME');
+    });
+
+    it('says which run holds the slot, and why it is given back', async () => {
+      reserveFeatureUsage.mockResolvedValueOnce({ allowed: true, reservationId: 'r1' });
+      await service.reserveFeature('u1', 'FILE_TRANSFORM', 'req-3', 'run-1');
+      expect(reserveFeatureUsage).toHaveBeenCalledWith({
+        userId: 'u1',
+        feature: 'FILE_TRANSFORM',
+        requestId: 'req-3',
+        leaseOwner: 'run-1',
+      });
+
+      const details = { leaseOwner: 'run-1', reason: 'CANCELLED' } as const;
+      settleFeatureUsage.mockResolvedValue(undefined);
+      await service.settleFeature('r1', 'RELEASE', details);
+      expect(settleFeatureUsage).toHaveBeenCalledWith('r1', 'RELEASE', details);
     });
 
     it('never throws when settling fails', async () => {

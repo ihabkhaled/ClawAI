@@ -77,8 +77,8 @@ Seeded from `USER_DEFAULT_PERMISSIONS` in
 `CHAT_READ_OWN`, `CHAT_DELETE_OWN`, `WORKSPACE_VIEW`, `WORKSPACE_APP_CONFIG_VIEW`,
 `WORKSPACE_CONNECT_OWN`, `WORKSPACE_READ_OWN`, `WORKSPACE_SYNC_OWN`,
 `WORKSPACE_ACTION_OWN`, `MODEL_USE_ALLOWED`, `AGENT_USE`, `RESEARCH_USE`,
-`LIVE_USE` (ADR-221), `HIGHLIGHTS_USE` (2026-11-29), among others. The constant is the full list.
-Everything else (memory/context management pages, files, observability, admin) is
+`LIVE_USE` (ADR-221), `HIGHLIGHTS_USE` (2026-11-29), `FILES_USE`, among others. The constant is the full list.
+Everything else (memory/context management pages, observability, admin) is
 withheld by default and admin-grantable per role.
 
 ## `_OWN` vs `ADMIN_*` vs `_VIEW`
@@ -220,5 +220,20 @@ Authenticated public contributions do not require generation entitlement.
 | `GET /api/v1/admin/tunable-settings/:key/history` | auth    | `ADMIN_SYSTEM_VIEW`     |
 | `PUT /api/v1/admin/tunable-settings/:key`         | auth    | `ADMIN_SETTINGS_MANAGE` |
 | `DELETE /api/v1/admin/tunable-settings/:key`      | auth    | `ADMIN_SETTINGS_MANAGE` |
+
+The other services that host settings use the same two permissions under their own prefix. New on 2026-12-22:
+`/api/v1/live/admin/tunable-settings` (platform media), `/api/v1/workspace/admin/tunable-settings` (delivery) and
+`/api/v1/file-generations/admin/tunable-settings` (file rendering).
+
+## Files from chat (2026-12-22)
+
+| Action                                  | Gate                                                                                      |
+| --------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Convert, edit, pack or hand back a file | `FILES_USE`, read by file-service before any byte; unreadable permissions refuse          |
+| Find or delete own files                | Signed-in owner; every id is checked; a foreign id is 404                                 |
+| Answer the delete card                  | Owner of the message                                                                      |
+| Send a file (`/workspace/deliveries`)   | Signed-in owner; only to their own email or their own writable Drive connection (ADR-321) |
+
+## Who may change settings
 
 `ADMIN_SETTINGS_MANAGE` is ADMIN-only (in the admin catalogue, in no default user grant). A key may name a stricter `editPermission`.

@@ -352,4 +352,6 @@ export type {
   DeliveredFileOutput,
   DeliverRenderContent,
   DeliverResize,
+  FileSlotKey,
+  FileSlotLimit,
 } from './link-file.type';

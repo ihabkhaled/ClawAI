@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { AttachmentPreviewKind } from '@/enums/attachment-preview-kind.enum';
 import { useAttachmentFilePreview } from '@/hooks/chat/use-attachment-file-preview';
 import type { AttachmentFilePreviewProps } from '@/types/attachment-preview.types';
+import { fileActionName } from '@/utilities/file-card.utility';
 import { getFileTypeDescriptor } from '@/utilities/file-type-icon.utility';
 
 /**
@@ -34,7 +35,7 @@ export function AttachmentFilePreview({
         <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded ${tone}`}>
           <Icon className="h-4 w-4" aria-hidden="true" />
         </span>
-        <FileNameLabel filename={filename} className="flex-1 text-sm font-medium" />
+        <FileNameLabel filename={filename} className="text-sm font-medium" />
       </div>
 
       {previewText === null ? null : (
@@ -63,6 +64,7 @@ export function AttachmentFilePreview({
             size="sm"
             onClick={view}
             disabled={isLoading}
+            aria-label={fileActionName(t('chat.attachment.view'), filename)}
             className="touch:min-h-11 h-8 gap-1 px-2 text-xs"
           >
             {isLoading ? (
@@ -79,6 +81,7 @@ export function AttachmentFilePreview({
           size="sm"
           onClick={download}
           disabled={isLoading}
+          aria-label={fileActionName(t('chat.attachment.download'), filename)}
           className="touch:min-h-11 h-8 gap-1 px-2 text-xs"
         >
           {isLoading ? (

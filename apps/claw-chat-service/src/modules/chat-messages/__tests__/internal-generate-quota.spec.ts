@@ -128,6 +128,24 @@ describe('internal generate records token-quota usage', () => {
     },
   );
 
+  // A caller that writes its own ledger line for the call (file translation) names the hold there.
+  it('tells the caller which hold already wrote the usage row', async () => {
+    const reply = await manager.generateOnce(args({ surface: PaygSurface.FILE_GENERATION }));
+
+    expect(reply.settledReservationIds).toEqual(['res-1']);
+  });
+
+  it.each([
+    ['the finalize gave no answer', undefined],
+    ['another call settled the shared hold', { ...SETTLED, settled: false }],
+  ])('names no hold to the caller when %s', async (_why, outcome) => {
+    access.finalizeCredit.mockResolvedValue(outcome);
+
+    const reply = await manager.generateOnce(args());
+
+    expect(reply).not.toHaveProperty('settledReservationIds');
+  });
+
   it('names no hold when the credit finalize gave no answer', async () => {
     access.finalizeCredit.mockResolvedValue(undefined);
 

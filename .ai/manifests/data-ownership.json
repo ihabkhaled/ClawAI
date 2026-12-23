@@ -76,6 +76,7 @@
         "SystemSetting",
         "ThreadJobBudget",
         "ThreadJobBudgetCall",
+        "TokenCallCharge",
         "TokenUsageLedger",
         "TunableSetting",
         "TunableSettingHistory",
@@ -140,7 +141,9 @@
       "prismaModels": [
         "FileGeneration",
         "FileGenerationAsset",
-        "FileGenerationEvent"
+        "FileGenerationEvent",
+        "TunableSetting",
+        "TunableSettingHistory"
       ],
       "service": "claw-file-generation-service"
     },
@@ -231,7 +234,9 @@
         "LiveTranslation",
         "LiveUsageCharge",
         "LiveUsageMonth",
-        "LiveViewerSession"
+        "LiveViewerSession",
+        "TunableSetting",
+        "TunableSettingHistory"
       ],
       "service": "claw-live-service"
     },
@@ -466,10 +471,13 @@
         "AiActionPolicy",
         "AutoSuggestRun",
         "DigestSnapshot",
+        "FileDeliveryReceipt",
         "ImplPromptHandoff",
         "SuggestionDeduplication",
         "SuggestionTriggerRule",
         "SyncCadenceDefault",
+        "TunableSetting",
+        "TunableSettingHistory",
         "UserAutomationPreference",
         "UserDigestPreference",
         "UserEmailSignature",

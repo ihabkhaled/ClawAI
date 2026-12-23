@@ -10,10 +10,12 @@ import {
 } from '@/components/ui/table';
 import type { UserUsageModelsTableProps } from '@/types/admin-usage-analytics.types';
 import { formatMicroUsd } from '@/utilities/billing-dashboard.utility';
+import { internalProviderLabel, isInternalProvider } from '@/utilities/message-model-label.utility';
 
 /**
  * Every model the user called, under the provider/connector it went through.
- * Provider codes and model ids are identifiers, never translated. Cost is a
+ * Provider codes and model ids are identifiers, never translated, except the platform's own
+ * file-tool replies, which read "File tools" instead of "CLAW" and "file-turn". Cost is a
  * decimal string rendered with BigInt maths, never a float.
  */
 export function UserUsageModelsTable({
@@ -44,8 +46,12 @@ export function UserUsageModelsTable({
           <TableBody>
             {models.map((line) => (
               <TableRow key={`${line.provider}:${line.model}`}>
-                <TableCell className="font-medium break-all">{line.model}</TableCell>
-                <TableCell>{line.provider}</TableCell>
+                <TableCell className="font-medium break-all">
+                  {isInternalProvider(line.provider)
+                    ? internalProviderLabel(line.provider, t)
+                    : line.model}
+                </TableCell>
+                <TableCell>{isInternalProvider(line.provider) ? '—' : line.provider}</TableCell>
                 <TableCell className="text-end">{line.requests.toLocaleString()}</TableCell>
                 <TableCell className="text-end">{line.inputTokens.toLocaleString()}</TableCell>
                 <TableCell className="text-end">{line.outputTokens.toLocaleString()}</TableCell>

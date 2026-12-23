@@ -45,6 +45,16 @@ describe('auth settings registry', () => {
     ['deepResearchClaimStaleSeconds', 60],
     ['deepResearchClaimWaitSeconds', 3],
     ['deepResearchClaimPollMs', 100],
+    // Daily file allowances of a plan with no rule (owner decision 2026-12-22): new keys, no old constant.
+    ['fileTransformsPerDayDefault', 20],
+    ['fileGenerationsPerDayDefault', 15],
+    ['fileReservationLeaseSeconds', 120],
+    ['fileReservationStaleSeconds', 3_600],
+    ['fileFailuresPerHour', 30],
+    ['fileTryRefundsPerHour', 10],
+    ['fileTryRefundDelaySeconds', 20],
+    ['fileTryRefundMaxAttempts', 40],
+    ['fileTryRefundSweepBatch', 50],
   ] as const)('%s defaults to the value the old constant had', (name, expected) => {
     expect(settings[name].default).toBe(expected);
   });
@@ -61,7 +71,7 @@ describe('auth settings registry', () => {
   });
 
   it('keeps every key under the auth scope with a unit, description, group and appliesAt', () => {
-    expect(authSettingsRegistry.definitions).toHaveLength(25);
+    expect(authSettingsRegistry.definitions).toHaveLength(34);
     for (const definition of authSettingsRegistry.definitions) {
       expect(definition.key.startsWith('auth.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);

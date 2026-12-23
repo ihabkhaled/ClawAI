@@ -1,0 +1,140 @@
+# File conversion worker (`claw-convert-worker`)
+
+Opens users' existing files with real programs (ffmpeg, qpdf, poppler, tesseract, 7-Zip, sharp and others)
+and answers with new ones. It is the most exposed code in the stack, so it is the least trusted container: no secret,
+no database, no internet, and one caller. The decision is
+[ADR-317](../13-adr/adr-317-file-service-is-the-only-caller-of-an-isolated-conversion-worker.md).
+
+| Fact       | Value                                                                                                   |
+| ---------- | ------------------------------------------------------------------------------------------------------- |
+| Compose    | `convert-worker` (container `claw-convert-worker`), both services files                                 |
+| Port       | 4023, plain HTTP, never published, no nginx route                                                       |
+| Network    | `claw-convert-link`: internal, no host address, members `convert-worker` and `file-service` only        |
+| Caller     | claw-file-service, through `CONVERT_WORKER_URL` (set by compose, never in `.env`)                       |
+| Runtime    | Plain Node, no NestJS; one forked process per job                                                       |
+| Settings   | `convert.*` and `office-edit.*`, hosted by file-service and sent with each job (rule 76)                |
+| Code notes | [`apps/claw-convert-worker/CLAUDE.md`](../../apps/claw-convert-worker/CLAUDE.md)                        |
+| Contract   | [`packages/shared-convert`](../../packages/shared-convert/CLAUDE.md): settings, limits, framing, client |
+
+## How a file travels
+
+1. chat-service plans the turn and asks file-service. It never calls the worker.
+2. file-service checks the owner, scans every input (ClamAV and the other checks, rule 73), prepares the job from the
+   admin settings and sends it.
+3. The worker runs one engine in its own process, checks the result and answers with the bytes.
+4. file-service scans and verifies every output (`@claw/shared-output-verify`), then stores it with the origin of its
+   sources.
+
+## Endpoints
+
+| Route                | What                                                                                       |
+| -------------------- | ------------------------------------------------------------------------------------------ |
+| `GET /api/v1/health` | 200 with the engine list, running and waiting jobs                                         |
+| `POST /api/v1/jobs`  | One job: a length-prefixed JSON header, then the input bytes; the answer has the same form |
+
+There is no token. The network is the whole access control, which is why nothing else may ever join it.
+
+## Engines
+
+What each engine can make from what is one table in code, `FILE_CAPABILITY_MATRIX` (`packages/shared-types/src/file/matrix`);
+chat, file-service and the worker all read it, and `matrix.spec.ts` fails when the worker disagrees. In short:
+
+| Engine        | Makes                                                                                      | Can also                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| `pdf`         | PDF, PNG, JPG, TXT                                                                         | merge, split, rotate, reorder and drop pages, passwords, shrink             |
+| `image`       | PNG, JPG, WEBP, GIF, ICO, TIFF, BMP, PDF, SVG                                              | resize, crop, compress to a size, animation, QR codes; opens HEIC           |
+| `audio`       | MP3, WAV, M4A, OGG, OPUS, FLAC, AAC (read only), and the sound of any video above          | trim, join, speed, volume; converts subtitles                               |
+| `video`       | MP4, WEBM, MOV, MKV, GIF, AVI, MPG (MPEG-PS/TS), OGV (read only), still pictures, SRT, VTT | trim, join, resize, crop, mute, speed, frames, subtitles, picture slideshow |
+| `data`        | CSV, TSV, JSON, XLSX, YAML, XML, TOML, SQL, PARQUET, ODS                                   | choose columns and sheets, filter, sort, remove duplicates, merge, split    |
+| `office-edit` | DOCX, XLSX, PPTX                                                                           | change words and cells, reorder and drop slides                             |
+| `archive`     | ZIP, 7Z, TAR, TAR.GZ                                                                       | take single files out; opens RAR, never writes it                           |
+| `ocr`         | TXT, MD, DOCX, XLSX, CSV, searchable PDF                                                   | read scans and photos                                                       |
+| `compare`     | a report as TXT, MD, HTML, DOCX, CSV, JSON or XLSX                                         | two files, text or tables                                                   |
+| `mail-merge`  | DOCX, TXT, MD, HTML, ZIP                                                                   | one letter per row of a sheet                                               |
+
+**Formulas after an edit.** `office-edit` works out the totals an edit changed, so a phone preview shows them and the next
+conversion or comparison works. It saves a result only when Excel would certainly give the same. A formula it cannot be sure
+of (`NOW`, `MEDIAN`, an array, a table reference, another file) has no result until Excel or LibreOffice opens the file, and
+converting that file answers `formula_values`. The work has three admin limits: `office-edit.maxCalculatedFormulas` (50,000; 0
+switches it off), `office-edit.maxCalculationMs` (5 seconds) and `office-edit.maxCalculationBytes` (50 MB of sheets). Why our own code:
+[ADR-322](../13-adr/adr-322-excel-totals-after-an-edit-are-worked-out-by-our-own-small-evaluator.md). Details:
+[engine notes](../../apps/claw-convert-worker/src/engines/office-edit/CLAUDE.md).
+
+Not built: Office to PDF with its layout (needs LibreOffice and more memory), running a user's code, removing a picture's
+background.
+
+An answer is `ok: false` with a `FileErrorCode` and its numbers, or `ok: true` with the files, the loss notes, the inputs that
+failed and, per output, the inputs it was made from, so the origin of each file is exact.
+
+## Limits
+
+Production has about 4 GB of free memory, so the container is small and hard-limited:
+
+| Limit           | Value                      | Why                                                                     |
+| --------------- | -------------------------- | ----------------------------------------------------------------------- |
+| Memory          | 2 GB, no swap              | The engine smoke peaks at 330 MiB, 30 jobs sent at once at 1,061 MiB    |
+| CPU             | 2                          | A video job cannot starve the stack                                     |
+| Processes       | 256                        | A decoder cannot fork without end                                       |
+| `oom_score_adj` | 800                        | Under memory pressure the kernel ends this container before any other   |
+| Files           | read-only, `/tmp` 512 MB   | Job files live in `/tmp`, are wiped after each job, and count as memory |
+| Rights          | no capability, no new ones | Runs as user 1001                                                       |
+
+**A waiting job holds no space.** The worker reads the job's description, waits for a free place, and only then takes the
+bytes; the place is given on once the job's files are deleted. So `/tmp` holds the running jobs only: with the defaults two of
+50 MB in and 50 MB out and one audio or video job. Until 2026-12-22 the bytes came first, and eight 50 MB jobs at once filled
+it: two of them were refused as damaged files. Raising `convert.concurrency` or the size limits needs a larger `/tmp` too.
+
+How many jobs run at once, how many wait, and every size, time and page limit are admin settings.
+
+`tools/__tests__/convert-worker-compose.test.mjs` holds all of this in every compose file.
+
+## Health
+
+health-service cannot reach the worker, so file-service checks it and reports `services.convertWorker` in its own health
+answer: `up`, `down`, or `disabled` when `convert.enabled` is off. That becomes the `convert-worker` row on the status
+page, under Files, and the `claw_service_up` series. A worker that is down makes file-service `degraded`, never `down`:
+uploads and downloads keep working and a conversion answers that the service is unavailable.
+
+## Rollout order
+
+`scripts/deploy-prod.sh` recreates the worker **alone and waits for it to be healthy** before file-service
+(`ensure_convert_worker_first`), then file-service alone, then the rest. A worker that does not start ends the
+deployment with every other container still running as it was. A rollback removes the container of a release that added
+the worker; the empty network stays and is reused. The first release that carries the worker is still run by the deployer
+of the release before it, which brings file-service up first; see the
+[deployment guide](../08-runtime-devops/deployment-guide.md).
+
+The network `claw-convert-link` is new, and adding one is safe in a staged deployment. Renaming one that is in use is
+what took the site down on 2026-12-11 ([deployment lessons](../../memory/deployment-lessons.md)). Two guards:
+
+- `tools/__tests__/compose-networks-are-append-only.test.mjs` fails when an existing production network is renamed,
+  removed or changed.
+- `node scripts/qa/compose-network-rollout-proof.mjs` rehearses the rollout, the rollback and a second rollout with real
+  containers in a throwaway project, and shows that the old mistake still fails there.
+
+Production needs nothing new in `.env`, no database and no manual step for this service.
+
+## Check it
+
+```bash
+docker build -f apps/claw-convert-worker/Dockerfile -t claw-convert-worker:smoke .
+bash scripts/qa/convert-worker-smoke.sh claw-convert-worker:smoke
+```
+
+The script starts the image with the production limits and no network, runs every engine once with its real programs, and
+fails on any wrong result or on a process killed for memory. The image job of CI runs it whenever the worker or
+`packages/shared-convert` changes.
+
+## When it goes wrong
+
+What to do about a failed file card, a busy queue, a stuck job, a scanner that is down and a rollback is in the
+[runbook](../11-runbooks/runbook-convert-worker.md), with every `convert.*`, `office-edit.*` and `file.transform.*` setting.
+
+| Symptom                                         | Look at                                                                                           |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Status page: `convert-worker` down              | `docker logs claw-convert-worker`; file-service keeps working without it                          |
+| Every conversion answers `ENGINE_UNAVAILABLE`   | `convert.enabled` and the engine's switch in the admin settings, then the worker's health         |
+| `BUSY`, with `turnedAway` on the answer         | The queue is full. Raise the job settings only if memory allows it                                |
+| `BUSY` without it                               | The job ran out of scratch space while it worked                                                  |
+| The container restarts under load               | `docker inspect` for `OOMKilled`; lower the size or job settings before touching the memory limit |
+| A deployment stops at "conversion worker first" | The worker's own log is printed there; nothing else was recreated                                 |

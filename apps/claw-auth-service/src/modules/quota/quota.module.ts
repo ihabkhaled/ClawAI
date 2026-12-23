@@ -8,6 +8,7 @@ import { ThreadAllowanceService } from './services/thread-allowance.service';
 import { TokenLedgerRepository } from './repositories/token-ledger.repository';
 import { WeightedUsageRepository } from './repositories/weighted-usage.repository';
 import { FeatureUsageRepository } from './repositories/feature-usage.repository';
+import { TokenCallChargeRepository } from './repositories/token-call-charge.repository';
 import { ProviderCostMetricsInternalController } from './controllers/provider-cost-metrics-internal.controller';
 import { ProviderCostMetricsService } from './services/provider-cost-metrics.service';
 import { UnbilledThinkingRepository } from './repositories/unbilled-thinking.repository';
@@ -30,6 +31,7 @@ import { UnbilledThinkingService } from './services/unbilled-thinking.service';
     TokenLedgerRepository,
     WeightedUsageRepository,
     FeatureUsageRepository,
+    TokenCallChargeRepository,
     ProviderCostMetricsService,
     UnbilledThinkingRepository,
     UnbilledThinkingService,
@@ -41,6 +43,7 @@ import { UnbilledThinkingService } from './services/unbilled-thinking.service';
     TokenLedgerRepository,
     WeightedUsageRepository,
     FeatureUsageRepository,
+    TokenCallChargeRepository,
     UnbilledThinkingService,
   ],
 })

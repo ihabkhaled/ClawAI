@@ -1012,6 +1012,15 @@ fake edges; keep it green when a stage's inputs or ports change.
   (absent = on, never seeded, unreadable policy = off). Keep both timeouts under chat's (30 s, 240 s).
 - Never log a link whole or yt-dlp's text. The stored file name never holds the title.
 
+## Platform media hand-back and stored settings (2026-12-22; real image and one real YouTube clip run, file-service stubbed; not deployed)
+
+- `modules/platform-media` hands back the audio or video of a public link. Rules:
+  [its CLAUDE.md](src/modules/platform-media/CLAUDE.md). It imports `MediaLinksModule`, so slots, quotas and gates are shared.
+- `modules/tunable-settings` hosts scope `platform-media` (`@claw/shared-settings`, tables `TunableSetting` and
+  `TunableSettingHistory`) at `live/admin/tunable-settings`. Live has no global `PermissionGuard`, so the module adds it to
+  this route. The highlight worker's database role has no grant on these tables. A new scope adds a file under `settings/`.
+- `GET /api/v1/metrics` (public, `claw_live_*`) reports settings health.
+
 ## Constraints that bite
 
 - **ffmpeg is a runtime dependency.** Both Dockerfiles install it and fail the build when `ffmpeg`/`ffprobe` are missing.

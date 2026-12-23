@@ -357,3 +357,11 @@ reading of the switches; confirmed by the owner 2026-09-30 (REQ-CHAT-002); "Use 
 stop a chat reading other chats. Risk: SEC-006. The settings copy no longer says the switch is off by default (it has been on
 by default since 2026-09-17; D1 above describes the original decision) — do not
 restore that sentence.
+
+## Addendum (2026-12-22): a file password is hidden in what is quoted
+
+The excerpts quote another chat's messages as typed, and a stack run with made-up passwords found a quoted
+passphrase reaching a model in a different chat. Each chat's messages are now passed through the same hiding as the
+current chat's history (`withoutPasswords`, ADR-312 item 5) before they are scored or quoted: a password written next to a
+label, one that looks like a password, and a reply to our own password question never reach the prompt, the
+receipt or the research request. The repository carries the stored row so the question that came before a reply is known.

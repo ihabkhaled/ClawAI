@@ -178,24 +178,18 @@ export class CrossThreadRetrievalRepository {
           where: { threadId, thread: { userId }, role: { in: ['USER', 'ASSISTANT'] } },
           orderBy: { createdAt: 'desc' },
           take: perThread,
-          select: {
-            id: true,
-            threadId: true,
-            role: true,
-            content: true,
-            createdAt: true,
-            thread: { select: { title: true } },
-          },
+          include: { thread: { select: { title: true } } },
         }),
       ),
     );
-    return slices.flat().map((row) => ({
-      messageId: row.id,
-      threadId: row.threadId,
-      threadTitle: row.thread.title,
-      role: row.role,
-      content: row.content,
-      createdAt: row.createdAt,
+    return slices.flat().map(({ thread, ...stored }) => ({
+      messageId: stored.id,
+      threadId: stored.threadId,
+      threadTitle: thread.title,
+      role: stored.role,
+      content: stored.content,
+      createdAt: stored.createdAt,
+      stored,
     }));
   }
 }

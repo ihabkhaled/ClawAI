@@ -311,6 +311,37 @@ describe('AudioGenerationService', () => {
       expect(view.id).toBe('gen-1');
     });
 
+    it('gives the owner the stored file of the sound that was made, once it was', async () => {
+      const done = row({
+        id: 'gen-2',
+        status: AudioGenerationStatus.COMPLETED,
+        assets: [
+          {
+            id: 'a1',
+            generationId: 'gen-2',
+            storageKey: 'file-2',
+            url: '/api/v1/files/download/file-2',
+            downloadUrl: '/api/v1/files/download/file-2',
+            mimeType: 'audio/mpeg',
+            sizeBytes: 5,
+            durationSeconds: 3,
+          },
+        ],
+      });
+      repo['findById']!.mockResolvedValueOnce(row());
+      expect(await service.getStoredFileForUser('gen-1', 'user-1')).toEqual({ fileId: null });
+
+      repo['findById']!.mockResolvedValueOnce(
+        row({ status: AudioGenerationStatus.FAILED, supersededById: 'gen-2' }),
+      ).mockResolvedValueOnce(done);
+      expect(await service.getStoredFileForUser('gen-1', 'user-1')).toEqual({ fileId: 'file-2' });
+
+      repo['findById']!.mockResolvedValue(done);
+      await expect(service.getStoredFileForUser('gen-2', 'stranger')).rejects.toMatchObject({
+        code: 'ENTITY_NOT_FOUND',
+      });
+    });
+
     it('cancels idempotently and reports the row status', async () => {
       repo['findById']!.mockResolvedValue(row({ status: AudioGenerationStatus.CANCELLED }));
       repo['cancelIfActive']!.mockResolvedValue(false);

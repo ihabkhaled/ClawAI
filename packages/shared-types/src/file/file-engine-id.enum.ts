@@ -1,0 +1,20 @@
+/** One per matrix file under `matrix/`. Slideshows run on `video` (same queue, same limits). */
+export enum FileEngineId {
+  CREATE = 'create',
+  DATA = 'data',
+  ARCHIVE = 'archive',
+  IMAGE = 'image',
+  AUDIO = 'audio',
+  VIDEO = 'video',
+  PDF = 'pdf',
+  NICHE = 'niche',
+  VISUALS = 'visuals',
+  LINK = 'link',
+  OFFICE = 'office',
+  OFFICE_EDIT = 'office-edit',
+  OCR = 'ocr',
+  PROJECT = 'project',
+  COMPARE = 'compare',
+  MAIL_MERGE = 'mail-merge',
+  TRANSLATE = 'translate',
+}

@@ -21,18 +21,19 @@ Prisma schema: apps/claw-file-service/prisma/schema.prisma
 
 Stores uploaded file metadata and optionally the full content.
 
-| Column           | Type                | Nullable | Default     | Constraints | Description                        |
-| ---------------- | ------------------- | -------- | ----------- | ----------- | ---------------------------------- |
-| id               | String (CUID)       | NO       | `cuid()`    | PK          | File identifier                    |
-| user_id          | String              | NO       | -           | -           | Owning user ID                     |
-| filename         | String              | NO       | -           | -           | Original filename                  |
-| mime_type        | String              | NO       | -           | -           | MIME type (e.g., text/plain)       |
-| size_bytes       | Int                 | NO       | -           | -           | File size in bytes                 |
-| storage_path     | String              | NO       | -           | -           | Path on disk (FILE_STORAGE_PATH)   |
-| content          | String              | YES      | -           | -           | Full text content (for text files) |
-| ingestion_status | FileIngestionStatus | NO       | `COMPLETED` | -           | Processing status                  |
-| created_at       | DateTime            | NO       | `now()`     | -           | Upload timestamp                   |
-| updated_at       | DateTime            | NO       | auto        | -           | Last update timestamp              |
+| Column           | Type                | Nullable | Default     | Constraints | Description                                                                                                                                                                                                      |
+| ---------------- | ------------------- | -------- | ----------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| id               | String (CUID)       | NO       | `cuid()`    | PK          | File identifier                                                                                                                                                                                                  |
+| user_id          | String              | NO       | -           | -           | Owning user ID                                                                                                                                                                                                   |
+| filename         | String              | NO       | -           | -           | Original filename                                                                                                                                                                                                |
+| mime_type        | String              | NO       | -           | -           | MIME type (e.g., text/plain)                                                                                                                                                                                     |
+| size_bytes       | Int                 | NO       | -           | -           | File size in bytes                                                                                                                                                                                               |
+| storage_path     | String              | NO       | -           | -           | Path on disk (FILE_STORAGE_PATH)                                                                                                                                                                                 |
+| content          | String              | YES      | -           | -           | Full text content (for text files)                                                                                                                                                                               |
+| ingestion_status | FileIngestionStatus | NO       | `COMPLETED` | -           | Processing status                                                                                                                                                                                                |
+| provenance       | Json                | YES      | -           | -           | Where the bytes came from (`origin`, platform, hash of the address); null = an ordinary upload. Added 2026-12-22 (`20261222120000_add_file_provenance`); everything made from the file carries the strictest one |
+| created_at       | DateTime            | NO       | `now()`     | -           | Upload timestamp                                                                                                                                                                                                 |
+| updated_at       | DateTime            | NO       | auto        | -           | Last update timestamp                                                                                                                                                                                            |
 
 **Indexes**:
 

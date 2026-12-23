@@ -27,6 +27,7 @@ const BACKEND_SERVICES = [
   'threads-service',
   'plugin-service',
   'live-service',
+  'convert-worker',
 ];
 
 const POLLING_SETTINGS = [

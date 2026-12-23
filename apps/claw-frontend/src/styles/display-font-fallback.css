@@ -1,0 +1,48 @@
+/*
+ * The stand-in for the display font (Archivo) until its file arrives.
+ *
+ * next/font's own stand-in is `local("Arial")` with no weight, so an 800 title was set in Arial Regular with a
+ * synthesised bold, about 9% narrower than Archivo 800: the title of /features/files-from-chat wrapped to
+ * three lines when the font swapped in and the page shifted (CLS 0.206 at 412 px, 2026-12-23).
+ *
+ * Here each weight uses the real Arial Bold (or its metric twins Liberation Sans and Arimo) and a size-adjust
+ * measured from the Latin glyph widths of Archivo at that weight, over the English page titles: 95.3% at 600,
+ * 98.7% at 700, 103.7% at 800 (+-1.5% per title). The ascent and descent overrides are the font's own
+ * (0.878 and 0.21 em) divided by the size-adjust, as next/font computes them. Nothing here is downloaded.
+ * If Archivo changes, measure again (`display-font-fallback.test.ts` names the weights).
+ */
+@font-face {
+  font-family: ArchivoFallback;
+  font-style: normal;
+  font-weight: 600;
+  src:
+    local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Arimo Bold');
+  size-adjust: 95.3%;
+  ascent-override: 92.13%;
+  descent-override: 22.04%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: ArchivoFallback;
+  font-style: normal;
+  font-weight: 700;
+  src:
+    local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Arimo Bold');
+  size-adjust: 98.7%;
+  ascent-override: 88.96%;
+  descent-override: 21.28%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: ArchivoFallback;
+  font-style: normal;
+  font-weight: 800;
+  src:
+    local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Arimo Bold');
+  size-adjust: 103.7%;
+  ascent-override: 84.67%;
+  descent-override: 20.25%;
+  line-gap-override: 0%;
+}

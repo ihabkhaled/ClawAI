@@ -95,6 +95,16 @@ finalize failed, gets finalize's row. See the
 [chat](../04-backend/service-guide-chat.md#one-meter-for-the-web-app-and-the-coding-agent-2026-11-30) and
 [auth](../04-backend/service-guide-auth.md#one-usage-row-per-metered-call-2026-11-30) guides.
 
+### A file try that ends through our fault gives its tokens back (ADR-319, 2026-12-23)
+
+The model that writes a file, and the model steps of a file turn, are charged as the user's call. When no file comes out through our
+fault the tokens come back, by name: the call carries the request id `filetry:<userMessageId>:<regenerateCounter>:<tag>`, chat passes it as
+`chargeId` to `internal/quota/finalize`, and auth-service stores one `token_call_charges` row per call beside the usual counters. The refund
+(`POST /internal/quota/features/refund-try`) gives back exactly those rows once each: it decrements the day, week and month counters
+that still exist (never below zero, never into a later window), subtracts the tokens from the day's `token_usage_ledger.total_tokens` and adds
+them to `refunded_tokens`. `weighted_usage_records` are never touched, so the provider cost stays on the books. A credit-paying user is
+refunded through `internal/credit/job-refund` (reason `NO_FILE`) on the same ids. The usage view returns `refunded` beside `used`.
+
 ## 2. Judge-as-a-role
 
 The judge is no longer "the local Ollama AUTO model." Any enabled cloud connector

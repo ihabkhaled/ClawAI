@@ -58,6 +58,7 @@ import type {
   ZipExtractionThresholds,
 } from '../types/zip-expansion.types';
 import { type FileRow } from '../types/files.types';
+import { provenanceToKeep } from '../utilities/file-provenance.utility';
 
 @Injectable()
 export class ZipExpansionManager {
@@ -356,6 +357,7 @@ export class ZipExpansionManager {
         storagePath,
         // A child lives exactly as long as the archive it came from.
         retentionExpiresAt: parentFile.retentionExpiresAt,
+        provenance: provenanceToKeep(parentFile.provenance),
       },
       parentFile.id,
       entry.archivePath,

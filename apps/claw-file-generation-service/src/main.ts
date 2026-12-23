@@ -16,6 +16,7 @@ function resolveHttpsOptions(): { cert: Buffer; key: Buffer } | undefined {
     return undefined;
   }
   try {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- paths come from this container's own environment
     return { cert: fs.readFileSync(certPath), key: fs.readFileSync(keyPath) };
   } catch (error) {
     process.stderr.write(
@@ -29,6 +30,8 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bufferLogs: true,
     httpsOptions: resolveHttpsOptions(),
+    // Open event streams would otherwise hold the shutdown until Docker kills the container.
+    forceCloseConnections: true,
   });
   app.useLogger(app.get(Logger));
   app.use(helmet());
@@ -55,6 +58,9 @@ async function bootstrap(): Promise<void> {
     // RabbitMQ not available â€” continue with pino only
   }
 
+  // A deploy sends SIGTERM: the queue hands its running files to the next server. The exit is ours: node
+  // is PID 1 in the image, where Nest's re-sent signal does nothing.
+  app.enableShutdownHooks(['SIGTERM', 'SIGINT'], { useProcessExit: true });
   await app.listen(process.env['PORT'] ?? AppConfig.get().FILE_GENERATION_PORT);
 }
 

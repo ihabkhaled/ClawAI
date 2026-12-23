@@ -1,9 +1,8 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { CachedSettingsReader } from '@claw/shared-settings';
-import { type DeliverFileResponse, LinkFileResultCode } from '@claw/shared-types';
-import { randomUUID } from 'node:crypto';
+import { type DeliverResize, type LinkFileFormat, LinkFileResultCode } from '@claw/shared-types';
 
-import { MessageRole } from '../../../generated/prisma';
+import { type ChatMessage, MessageRole } from '../../../generated/prisma';
 import { FILE_GENERATION_PROVIDER } from '../../../common/constants';
 import { LinkFileTurnAction } from '../../../common/enums';
 import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
@@ -22,12 +21,18 @@ import { ResearchGateService } from '../services/research-gate.service';
 import type { LlmResponse } from '../types/execution.types';
 import type {
   LinkAnswerTurn,
+  LinkDeliverAnswer,
   LinkFilePlan,
   LinkFileReply,
+  LinkFileSource,
   LinkFileSources,
   LinkFileTurnRequest,
 } from '../types/link-file-turn.types';
+import type { FileSlot } from '../types/file-render.types';
+import { startFileWork } from '../../file-turn/utilities/file-job.utility';
 import { redactArchiveHistory } from '../utilities/archive-history.utility';
+import { fileTurnText } from '../../file-turn/utilities/file-turn-reply.utility';
+import { fileSlotOf, renderWithAllowance } from '../utilities/file-allowance.utility';
 import { fileLimitResponse } from '../utilities/file-format.utility';
 import {
   buildLinkPlannerPrompt,
@@ -121,46 +126,97 @@ export class LinkFileTurnManager {
     if (plan.action === LinkFileTurnAction.NONE) {
       return null;
     }
-    if (plan.action === LinkFileTurnAction.ASK) {
-      return this.reply(plan.question ?? '', LinkFileTurnAction.ASK, '', startedAt);
-    }
-    return this.deliver(request, latest.content, plan, sources, startedAt);
+    startFileWork();
+    return plan.action === LinkFileTurnAction.ASK
+      ? this.reply(plan.question ?? '', LinkFileTurnAction.ASK, '', startedAt)
+      : this.deliverPlanned(request, latest, plan, sources, startedAt);
   }
 
-  private async deliver(
+  private async deliverPlanned(
     request: LinkFileTurnRequest,
-    prompt: string,
+    latest: ChatMessage,
     plan: LinkFilePlan,
     sources: LinkFileSources,
     startedAt: number,
   ): Promise<LinkFileReply> {
+    const prompt = latest.content;
     const locale = linkReplyLocale(plan.language, prompt);
     const format = plan.format ?? formatOfLink(plan.formatName, sources.url);
     if (format === null) {
       const text = linkReplyText('UNSUPPORTED_FORMAT', locale, { format: plan.formatName });
       return this.reply(text, 'UNSUPPORTED_FORMAT', '', startedAt);
     }
-    const { generation, ...source } = sourceOf(plan, sources);
-    if (generation !== undefined) {
-      const fileId = await this.generated.fileIdOf(generation, request.userId);
-      if (fileId === null) {
-        const text = linkReplyText(LinkFileResultCode.FILE_NOT_FOUND, locale);
-        return this.reply(text, LinkFileResultCode.FILE_NOT_FOUND, '', startedAt);
-      }
-      source.fileId = fileId;
-    }
-    const resize = plan.resize === undefined ? {} : { resize: plan.resize };
-    const result = await this.files.deliver(
-      { userId: request.userId, format, ...source, ...resize },
-      readChatSetting(this.tunables, chatSettingsRegistry.settings.linkFileTimeoutMs),
+    return this.deliver(
+      {
+        userId: request.userId,
+        prompt,
+        format,
+        locale,
+        startedAt,
+        fromEarlier: sources.fromEarlier,
+        slot: fileSlotOf(latest),
+      },
+      sourceOf(plan, sources),
+      plan.resize,
     );
-    this.logger.log(`deliver: thread=${request.threadId} result=${result.code}`);
-    const turn = { userId: request.userId, prompt, format, locale, startedAt };
-    return this.answer({ ...turn, fromEarlier: sources.fromEarlier }, result);
   }
 
-  private async answer(turn: LinkAnswerTurn, result: DeliverFileResponse): Promise<LinkFileReply> {
+  /** Fetches, converts and answers. Also the step of a turn whose request was already read. */
+  async deliver(
+    turn: LinkAnswerTurn,
+    source: LinkFileSource,
+    resize?: DeliverResize,
+  ): Promise<LinkFileReply> {
+    const { userId, format, locale, startedAt } = turn;
+    const { generation, ...given } = source;
+    const missing = LinkFileResultCode.FILE_NOT_FOUND;
+    if (generation !== undefined) {
+      const fileId = await this.generated.fileIdOf(generation, userId);
+      if (fileId === null) {
+        return this.reply(linkReplyText(missing, locale), missing, '', startedAt);
+      }
+      given.fileId = fileId;
+    }
+    const result = await this.fetch(userId, format, given, turn.slot, resize);
+    this.logger.log(`deliver: user=${userId} result=${result.code}`);
+    return this.answer(turn, result);
+  }
+
+  /**
+   * file-service's result alone. `slot` is the allowance the file takes; null for a caller that goes
+   * on working with it, whose own file is the one counted.
+   */
+  fetch(
+    userId: string,
+    format: LinkFileFormat,
+    source: { url?: string; fileId?: string },
+    slot: FileSlot | null,
+    resize?: DeliverResize,
+  ): Promise<LinkDeliverAnswer> {
+    return this.files.deliver(
+      {
+        userId,
+        format,
+        ...source,
+        reservation: slot,
+        ...(resize === undefined ? {} : { resize }),
+      },
+      readChatSetting(this.tunables, chatSettingsRegistry.settings.linkFileTimeoutMs),
+    );
+  }
+
+  private async answer(turn: LinkAnswerTurn, result: LinkDeliverAnswer): Promise<LinkFileReply> {
     const { locale, startedAt } = turn;
+    if (result.planLimit !== undefined) {
+      const response = fileLimitResponse(
+        result.planLimit,
+        startedAt,
+        false,
+        'FILE_TRANSFORM',
+        locale,
+      );
+      return { response, metadata: {} };
+    }
     if (result.code === LinkFileResultCode.DELIVERED && result.output !== undefined) {
       const name = result.output.filename;
       const text = `${linkReplyText('delivered', locale, { name })}${defaultNotes(turn, result)}`;
@@ -185,30 +241,41 @@ export class LinkFileTurnManager {
   }
 
   // The source's own text, laid out by file-generation-service. No writer model: nothing is invented.
-  private async render(turn: LinkAnswerTurn, result: DeliverFileResponse): Promise<LinkFileReply> {
+  private async render(turn: LinkAnswerTurn, result: LinkDeliverAnswer): Promise<LinkFileReply> {
     const { userId, prompt, locale, startedAt } = turn;
     const format = turn.format.toUpperCase();
-    const reservation = await this.access.reserveFeature(userId, 'FILE_GENERATION', randomUUID());
-    if (!reservation.allowed) {
-      return { response: fileLimitResponse(reservation, startedAt, false), metadata: {} };
-    }
-    let generationId: string;
-    try {
-      generationId = await this.renderer.generate({
+    // Laid out without a model, so it counts as file work, not as an AI-written file.
+    const rendered = await renderWithAllowance(this.access, this.renderer, {
+      feature: 'FILE_TRANSFORM',
+      slot: turn.slot,
+      locale,
+      body: {
         prompt,
         content: result.render?.markdown ?? '',
         format,
         provider: LINK_FILE_PROVIDER,
         model: LINK_FILE_MODEL,
         userId,
-      });
-    } catch (error: unknown) {
-      await this.access.settleFeature(reservation.reservationId, 'RELEASE');
-      this.logger.warn(`render: ${error instanceof Error ? error.message : 'error'}`);
-      const text = linkReplyText('FAILED', locale);
+      },
+    });
+    if (rendered.state === 'LIMIT') {
+      const response = fileLimitResponse(
+        rendered.refusal,
+        startedAt,
+        false,
+        'FILE_TRANSFORM',
+        locale,
+      );
+      return { response, metadata: {} };
+    }
+    if (rendered.state !== 'MADE') {
+      this.logger.warn(`render: ${rendered.state}`);
+      const text =
+        rendered.state === 'GONE'
+          ? fileTurnText('notFinished', locale)
+          : linkReplyText('FAILED', locale);
       return this.reply(text, LinkFileResultCode.FAILED, result.sourceName, startedAt);
     }
-    await this.access.settleFeature(reservation.reservationId, 'CONSUME');
     const cut = result.render?.truncated === true ? ` ${linkReplyText('truncated', locale)}` : '';
     const made = linkReplyText('rendering', locale, { name: result.sourceName, format });
     const reply = this.reply(
@@ -223,7 +290,7 @@ export class LinkFileTurnManager {
         ...reply.response,
         provider: FILE_GENERATION_PROVIDER,
         model: 'auto',
-        fileGenerationId: generationId,
+        fileGenerationId: rendered.generationId,
       },
     };
   }

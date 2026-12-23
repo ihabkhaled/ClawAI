@@ -15,6 +15,7 @@ import type { MessageProvenanceProps } from '@/types';
 import type { ResearchRoadmapSummary } from '@/types/research-notice.types';
 import { estimateCost, formatMilliseconds } from '@/utilities';
 import { codeLabel } from '@/utilities/code-label.utility';
+import { internalProviderLabel, isInternalProvider } from '@/utilities/message-model-label.utility';
 import { researchRoadmapLine } from '@/utilities/research-evidence-label.utility';
 
 export function MessageProvenance({ message }: MessageProvenanceProps) {
@@ -55,6 +56,9 @@ export function MessageProvenance({ message }: MessageProvenanceProps) {
               ? `${codeLabel(ROUTE_STAGE_LABEL_KEYS, step.stage, t)}: `
               : '';
           const unknown = t('codeLabels.messageDetails.unknown');
+          if (isInternalProvider(step.provider)) {
+            return `${stagePrefix}${internalProviderLabel(step.provider, t)}`;
+          }
           const display = step.displayName ?? step.model ?? unknown;
           const provider = step.provider ?? unknown;
           return `${stagePrefix}${provider}/${display}`;
@@ -97,12 +101,14 @@ export function MessageProvenance({ message }: MessageProvenanceProps) {
               <div>
                 <span className="text-muted-foreground">{t('chat.provenanceProvider')}: </span>
                 <Badge variant="outline" className="text-xs">
-                  {providerDisplayName(message.provider)}
+                  {isInternalProvider(message.provider)
+                    ? internalProviderLabel(message.provider, t)
+                    : providerDisplayName(message.provider)}
                 </Badge>
               </div>
             ) : null}
 
-            {message.model !== null ? (
+            {message.model !== null && !isInternalProvider(message.provider) ? (
               <div>
                 <span className="text-muted-foreground">{t('chat.provenanceModel')}: </span>
                 <Badge variant="outline" className="text-xs">

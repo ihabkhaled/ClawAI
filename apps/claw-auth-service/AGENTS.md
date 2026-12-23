@@ -22,9 +22,9 @@ change type needs (`rules/23-git-commits-hooks-and-release-gates.md`, gate matri
 ## Ownership (generated)
 - Port: 4001
 - Database: postgresql
-- Prisma models: AbuseSignal, AbuseSuspension, BannedDeviceMark, CreditFreeAllowanceUsage, CreditLedgerEntry, CreditPackage, CreditPackageVersion, DeepResearchAdmission, DeploymentCredential, DeviceAuthorizationGrant, EmailChangeRequest, EmailVerificationToken, EntitlementInboxEvent, FeatureUsageRecord, OpsAccessToken, PasswordResetToken, Plan, PlanFeatureRule, PlanModelAccess, PlanPriceVersion, PlanRetirementMigration, PlanTrialRedemption, PushSubscription, Role, RolePermission, SeedExecution, Session, SessionAdminAudit, SystemSetting, ThreadJobBudget, ThreadJobBudgetCall, TokenUsageLedger, TunableSetting, TunableSettingHistory, UnbilledThinkingRecord, User, UserClientPresence, UserCreditWallet, UserDeletionOutboxEvent, UserDevice, UserNotification, UserNotificationPreference, UserPlanAssignment, WeightedUsageRecord
-- API endpoints: 186 (see `.ai/manifests/api-endpoints.json`)
-- Test files: 336 (vitest)
+- Prisma models: AbuseSignal, AbuseSuspension, BannedDeviceMark, CreditFreeAllowanceUsage, CreditLedgerEntry, CreditPackage, CreditPackageVersion, DeepResearchAdmission, DeploymentCredential, DeviceAuthorizationGrant, EmailChangeRequest, EmailVerificationToken, EntitlementInboxEvent, FeatureUsageRecord, OpsAccessToken, PasswordResetToken, Plan, PlanFeatureRule, PlanModelAccess, PlanPriceVersion, PlanRetirementMigration, PlanTrialRedemption, PushSubscription, Role, RolePermission, SeedExecution, Session, SessionAdminAudit, SystemSetting, ThreadJobBudget, ThreadJobBudgetCall, TokenCallCharge, TokenUsageLedger, TunableSetting, TunableSettingHistory, UnbilledThinkingRecord, User, UserClientPresence, UserCreditWallet, UserDeletionOutboxEvent, UserDevice, UserNotification, UserNotificationPreference, UserPlanAssignment, WeightedUsageRecord
+- API endpoints: 188 (see `.ai/manifests/api-endpoints.json`)
+- Test files: 352 (vitest)
 - Depends on: @claw/shared-auth, @claw/shared-constants, @claw/shared-rabbitmq, @claw/shared-settings, @claw/shared-types, @claw/shared-utilities
 
 ## Before editing

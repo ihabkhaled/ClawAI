@@ -638,6 +638,11 @@ jobs:
           exit-code: '1'
           # research-service ships Chromium: its scan needs longer than Trivy's 5 minute default.
           timeout: 20m
+      # The only place CI meets the worker's real programs (ffmpeg, qpdf, poppler, tesseract, 7zz): every engine
+      # once, over the real protocol, inside the limits and the lockdown of docker-compose.prod.services.yml.
+      - name: Run every conversion engine inside the image
+        if: ${{ !cancelled() && steps.image.outcome == 'success' && matrix.dockerfile == 'apps/claw-convert-worker/Dockerfile' }}
+        run: bash scripts/qa/convert-worker-smoke.sh claw-scan:ci
 
   submodule-integrity:
     name: Submodule pointer integrity (coding-agent)

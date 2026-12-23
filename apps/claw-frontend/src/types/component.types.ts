@@ -1359,7 +1359,6 @@ export type ImageCompletedStateProps = {
 
 export type FileLoadingStateProps = {
   status: string;
-  prompt: string;
   format?: string;
 };
 
@@ -1382,7 +1381,14 @@ export type FileCompletedStateProps = {
 };
 
 /** The numbers a file-limit notice shows (ADR-110). */
-export type FileLimitNoticeData = { used: number; limit: number };
+export type FileLimitNoticeData = {
+  used: number;
+  limit: number;
+  /** The refusal is for failed jobs within an hour, not for the files of the day. */
+  tooManyFailures?: boolean;
+  /** File work done without an AI (convert, pack, unpack): not the allowance of AI-written files. */
+  isFileTask?: boolean;
+};
 
 export type FileLimitNoticeProps = FileLimitNoticeData;
 
@@ -1399,7 +1405,6 @@ export type FileExpiredStateProps = {
 
 export type FileGenerationBubbleProps = {
   generationId: string;
-  prompt: string;
   onRegenerate?: () => void;
 };
 

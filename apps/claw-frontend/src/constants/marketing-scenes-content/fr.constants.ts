@@ -110,5 +110,13 @@ export const FR_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption:
         'Un résumé peut venir des sous-titres et de la description, sans télécharger la vidéo.',
     },
+    [MarketingSceneId.FILES_CONVERTED]: {
+      alt: 'Une conversation ClawAI où deux fichiers PDF sont joints à la demande « merge both » ; la réponse est un seul PDF terminé avec les boutons Ouvrir et Télécharger.',
+      caption: 'Joignez deux PDF, demandez de les fusionner et recevez un seul fichier.',
+    },
+    [MarketingSceneId.FILES_SCAN_TO_SHEET]: {
+      alt: "Une conversation ClawAI où la photo d'un tableau imprimé est jointe à la demande « to excel » ; la réponse est le tableur terminé, avec un bouton Télécharger et une note qui nomme les cellules à vérifier.",
+      caption: 'Photographiez un tableau, demandez Excel et voyez quelles cellules vérifier.',
+    },
   },
 };

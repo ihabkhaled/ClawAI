@@ -16,6 +16,7 @@ import type { ThreadSettings } from './execution.types';
 import type { ResearchOptions } from './research-options.types';
 import type { ResearchRunResponse } from './research.types';
 import type { TurnIntentPayload } from '@claw/shared-types';
+import type { FileWork } from '../../file-turn/types/file-work.types';
 import type { ResearchClaimView } from './research-validation.types';
 
 export type FileChunkResponse = {
@@ -69,6 +70,8 @@ export type WorkspaceCitation = {
 export type PluginTurn = { threadId?: string | undefined; messageId?: string | undefined };
 
 export type AssembledContext = {
+  /** The exact file this turn has to write, read from the request before any model (file-turn). */
+  fileWork?: FileWork;
   /** The fenced evidence block of the thread's platform links (ADR-271); untrusted, rendered after research. */
   mediaLinkEvidence?: string;
   /** Files downloaded from a public link: their transcript is rendered inside an untrusted fence. */

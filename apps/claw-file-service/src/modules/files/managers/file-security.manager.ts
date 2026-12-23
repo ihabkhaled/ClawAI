@@ -11,6 +11,10 @@ import {
 import { sniffArchiveFormat } from '../../../common/utilities/archive-format.utility';
 import { readStreamHead } from '../../../common/utilities/stream-head.utility';
 import { CLAMAV_STREAM_IDLE_TIMEOUT_MS } from '../../../common/constants/clamav.constants';
+import {
+  inspectMarkedPackage,
+  isMarkedPackageMimeType,
+} from '../../../common/utilities/marked-package-check.utility';
 import { inspectOoxmlPackage } from '../../../common/utilities/ooxml-package-check.utility';
 import { throwIfSecurityRefused } from '../../../common/utilities/security-verdict.utility';
 import { FileMediaMetricsService } from '../../metrics/services/file-media-metrics.service';
@@ -61,6 +65,15 @@ export class FileSecurityManager {
       checks.push({ name: 'ooxml_package', passed: ooxmlCheck.valid, reason: ooxmlCheck.reason });
     }
 
+    if (isMarkedPackageMimeType(mimeType)) {
+      const packageCheck = inspectMarkedPackage(buffer, mimeType);
+      checks.push({
+        name: 'document_package',
+        passed: packageCheck.valid,
+        reason: packageCheck.reason,
+      });
+    }
+
     const scanResult = await this.clamav.scan(buffer);
     this.metrics?.recordAntivirusScan(scanResult.outcome);
     checks.push({ name: 'antivirus_scan', passed: scanResult.clean, reason: scanResult.reason });
@@ -81,7 +94,12 @@ export class FileSecurityManager {
       this.logger.debug(`runAllChecks: a file passed all ${String(checks.length)} security checks`);
     }
 
-    return { passed: allPassed, checks, antivirusUnavailable };
+    return {
+      passed: allPassed,
+      checks,
+      antivirusUnavailable,
+      ...(antivirusUnavailable && scanResult.neverReached ? { scannerNeverReached: true } : {}),
+    };
   }
 
   /**

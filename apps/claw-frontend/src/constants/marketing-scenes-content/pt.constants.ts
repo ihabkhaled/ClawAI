@@ -109,5 +109,13 @@ export const PT_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: 'Uma conversa no ClawAI com um link do YouTube e um resumo com marcações de tempo sobre o eclipse lunar, que informa que o vídeo não foi baixado e que o texto vem da transcrição e da descrição.',
       caption: 'Um resumo pode vir das legendas e da descrição, sem baixar o vídeo.',
     },
+    [MarketingSceneId.FILES_CONVERTED]: {
+      alt: 'Uma conversa do ClawAI em que dois arquivos PDF estão anexados ao pedido «merge both» e a resposta é um único PDF pronto, com os botões Abrir e Baixar.',
+      caption: 'Anexe dois PDFs, peça para juntá-los e receba um só arquivo.',
+    },
+    [MarketingSceneId.FILES_SCAN_TO_SHEET]: {
+      alt: 'Uma conversa do ClawAI em que a foto de uma tabela impressa está anexada ao pedido «to excel» e a resposta é a planilha pronta, com um botão Baixar e uma nota que indica as células a conferir.',
+      caption: 'Fotografe uma tabela, peça Excel e veja quais células conferir.',
+    },
   },
 };

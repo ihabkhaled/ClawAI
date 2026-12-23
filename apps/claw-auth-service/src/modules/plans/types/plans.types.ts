@@ -2,6 +2,7 @@ import { type DeepResearchJobSize, type FeatureAccessMap } from '@claw/shared-ty
 import {
   type EntitlementGrantType,
   type Plan,
+  type PlanFeatureRule,
   type PlanLifecycleStatus,
   type PlanModelAccess,
   type PlanModelAccessMode,
@@ -9,7 +10,10 @@ import {
 
 // Prisma Plan joined with its model-access rows — the shape repositories
 // return and services map to PlanView.
-export type PlanWithAccess = Plan & { modelAccess: PlanModelAccess[] };
+export type PlanWithAccess = Plan & {
+  modelAccess: PlanModelAccess[];
+  featureRules?: PlanFeatureRule[];
+};
 
 export type PlanFeatureGates = {
   allowCompareMode: boolean;
@@ -80,6 +84,9 @@ export type PlanView = {
   maxUserMcpServers: number | null;
   /** Plugin tool calls per UTC day. Null = unlimited, 0 = disabled. */
   maxPluginCallsPerDay: number | null;
+  /** Daily file counts from the plan's feature rules. Absent = no rule, the registry default applies. */
+  maxFileGenerationsPerDay?: number | null;
+  maxFileTransformsPerDay?: number | null;
   /** ENABLED, LOCKED (upgrade offer) or HIDDEN per product feature (ADR-242). */
   featureAccess: FeatureAccessMap;
   /** Thread generations per UTC month. Null = no monthly cap, 0 = none. */
@@ -155,6 +162,8 @@ export type CreatePlanData = {
   maxInstalledPlugins?: number | null;
   maxUserMcpServers?: number | null;
   maxPluginCallsPerDay?: number | null;
+  maxFileGenerationsPerDay?: number | null;
+  maxFileTransformsPerDay?: number | null;
   featureAccess?: Partial<FeatureAccessMap>;
   maxThreadGenerationsPerMonth?: number | null;
   maxThreadGenerationsLifetime?: number | null;

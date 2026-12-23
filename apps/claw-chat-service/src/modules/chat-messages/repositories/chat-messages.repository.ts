@@ -381,6 +381,28 @@ export class ChatMessagesRepository {
     });
   }
 
+  /** Writes the end of a delete card only while it still waits, so a late click never hides a result. */
+  async closeFileDelete(id: string, metadata: Prisma.InputJsonValue): Promise<boolean> {
+    const { count } = await this.prisma.chatMessage.updateMany({
+      where: { id, metadata: { path: ['fileDelete', 'status'], equals: 'NEEDS_CONFIRM' } },
+      data: { metadata: toPostgresSafeJson(metadata) },
+    });
+    return count > 0;
+  }
+
+  /** One more run of this user turn: `metadata.fileRunCounter`, in one statement so none is lost. */
+  async countFileRerun(id: string): Promise<void> {
+    await this.prisma.$executeRaw`
+      UPDATE "chat_messages"
+      SET "metadata" = jsonb_set(
+        CASE WHEN jsonb_typeof("metadata") = 'object' THEN "metadata" ELSE '{}'::jsonb END,
+        '{fileRunCounter}',
+        to_jsonb(CASE WHEN jsonb_typeof("metadata" -> 'fileRunCounter') = 'number'
+          THEN ("metadata" ->> 'fileRunCounter')::numeric + 1 ELSE 1 END)
+      )
+      WHERE "id" = ${id}`;
+  }
+
   /**
    * Rewrites an assistant message in place (the Deep research report, a section at a time). Returns false when the
    * message is gone, which is how the writer learns the chat or the account was deleted and stops spending tokens.

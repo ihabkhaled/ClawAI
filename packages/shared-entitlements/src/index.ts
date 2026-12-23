@@ -4,13 +4,34 @@ export {
   type EntitlementsAdapterOptions,
   type QuotaReserveResult,
   type QuotaFinalizeInput,
+  type FeatureReleaseReason,
   type FeatureReservation,
   type FeatureReservationInput,
+  type FeatureSettlementDetails,
   type FeatureSettlementOutcome,
   type FeatureUsageInput,
   type ReservedFeature,
   type ResearchUsageFeature,
 } from './entitlements-adapter';
+export { fileReservationKey, keepFeatureLease, runWithFileAllowance } from './file-allowance';
+export {
+  FILE_TRY_END_CODES,
+  fileTryChargeId,
+  fileTryChargePrefix,
+  fileTryEndVerdict,
+  isFileTryChargeId,
+  parseFileHoldKey,
+  parseFileTryRefund,
+  type FileTryEndCode,
+  type FileTryRefund,
+  type FileTryTurn,
+} from './file-try';
+export type {
+  FeatureLease,
+  FileAllowanceRunInput,
+  FileAllowanceRunResult,
+  FileReservationKeyParts,
+} from './file-allowance.types';
 export { CREDIT_UNLOCKABLE_FEATURES } from './credit-unlockable-features.constants';
 export { describeEntitlementsFailure } from './describe-failure';
 export {

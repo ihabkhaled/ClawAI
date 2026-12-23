@@ -23,11 +23,13 @@ import { highlightMediaSafeRequestLog } from '../modules/highlights/delivery/uti
 import { HighlightsModule } from '../modules/highlights/highlights.module';
 import { HistoryModule } from '../modules/history/history.module';
 import { MediaLinksModule } from '../modules/media-links/media-links.module';
+import { PlatformMediaModule } from '../modules/platform-media/platform-media.module';
 import { PolicyModule } from '../modules/policy/policy.module';
 import { ProcessingModule } from '../modules/processing/processing.module';
 import { RealtimeModule } from '../modules/realtime/realtime.module';
 import { SessionsModule } from '../modules/sessions/sessions.module';
 import { SourcesModule } from '../modules/sources/sources.module';
+import { LiveTunableSettingsModule } from '../modules/tunable-settings/tunable-settings.module';
 import { PrismaModule } from '../infrastructure/database/prisma/prisma.module';
 import { RedisModule } from '../infrastructure/redis/redis.module';
 
@@ -87,6 +89,9 @@ import { RedisModule } from '../infrastructure/redis/redis.module';
     HighlightGatewayModule,
     // Chat's link analysis (internal routes, ADR-271).
     MediaLinksModule,
+    // The admin-tunable settings of this service (rule 76) and the platform audio/video hand-back.
+    LiveTunableSettingsModule,
+    PlatformMediaModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: AuthGuard },

@@ -6,9 +6,11 @@ import { type QuotaRejectionWindow } from '../../../common/enums/quota-rejection
 // Using the Prisma type here keeps the whole path cast-free.
 import {
   type FeatureUsageRecord,
+  type FeatureUsageState,
   type PlanFeatureKey,
   type PlanFeatureWindow,
 } from '../../../generated/prisma';
+import { type FeatureReleaseCause } from '../enums/feature-release-cause.enum';
 
 export type QuotaSnapshot = {
   dailyLimit: number;
@@ -43,6 +45,8 @@ export type FinalizeInput = {
   planId: string | null;
   reservationId: string;
   estimate: number;
+  /** The token hold to settle; its own estimate, day, week and month are then used. */
+  holdId?: string | undefined;
   actualTotalTokens: number;
   inputTokens: number;
   outputTokens: number;
@@ -52,7 +56,12 @@ export type FinalizeInput = {
   settledReservationIds?: readonly string[] | undefined;
   // Which app made the call. Analytics only; absent = unknown.
   clientKind?: ClientSurface | undefined;
+  /** The call belongs to a file try (ADR-319): what is counted is kept, so a refund can give back exactly it. */
+  chargeId?: string | undefined;
 };
+
+/** A token reservation as Redis keeps it: what was taken, from whom, and from which periods. */
+export type TokenHold = { userId: string; estimate: number; reservedAt: string };
 
 // The plan-derived ceilings a reservation is checked against. `null` means
 // unlimited and `0` means disabled — they are deliberately distinct, so the
@@ -198,13 +207,51 @@ export type FeatureAllowanceSnapshot = {
   window: string | null;
 };
 
+/** A hold that counts. A RELEASED one is taken again as a new hold, so it is never reported as existing. */
+export type LiveHoldState = Exclude<FeatureUsageState, 'RELEASED'>;
+
+/** Who runs the work under a hold, and until when it counts as alive without a renewal. */
+export type HoldLease = { owner: string; expiresAt: Date };
+
+/** How a hold is settled: `reason` when the work did not fail, `leaseOwner` when only that run may settle it. */
+export type HoldSettlement = {
+  reason?: FeatureReleaseCause | undefined;
+  /** How the try ended (`FILE_TRY_END_CODES`): decides whether the model tokens of the try are given back. */
+  code?: string | undefined;
+  leaseOwner?: string | undefined;
+};
+
+/** Present only when the caller asked for a lease. */
+export type FeatureReserveInput = {
+  userId: string;
+  planId: string | null;
+  feature: PlanFeatureKey;
+  requestId: string;
+  billingPeriodKey: string | null;
+  /** Names the run that takes the hold; without it the hold has no lease. */
+  leaseOwner?: string | undefined;
+};
+
+export type HoldLeaseAnswer = {
+  /** The run that had this hold died; the caller has it now. */
+  takenOver?: true;
+  /** Seconds until the hold can be taken over unless it is renewed; null when nobody can tell. */
+  leaseSeconds?: number | null;
+};
+
+/** A hold this call took or found: `existing` names what it found. */
+export type HeldFeature = { existing: LiveHoldState | null; takenOver?: true };
+
 export type FeatureReservationResult =
-  | { ok: true; reservationId: string }
+  // `existing`: the state this requestId was already in; null or absent for a new hold.
+  | ({ ok: true; reservationId: string; existing?: LiveHoldState | null } & HoldLeaseAnswer)
   | {
       ok: false;
       reason: 'FEATURE_DISABLED' | 'FEATURE_TRIAL_EXHAUSTED';
       used: number;
       limit: number;
+      /** Set when the cap is not the plan's: HOUR for too many failed files. */
+      window?: string;
     };
 
 // What the repository's capped reservation reports: the row now holding the run,
@@ -220,6 +267,7 @@ export type FeatureHoldInput = {
   window: PlanFeatureWindow;
   periodKey: string;
   requestId: string;
+  lease?: HoldLease | undefined;
 };
 
 /** One ceiling a new run must stay under: how many, and which of the user's runs count. */
@@ -271,6 +319,8 @@ export type TokenUsageBreakdown = {
   outputTokens: number;
   totalTokens: number;
   requestCount: number;
+  /** Already taken off the figures above: the tokens given back for file tries that failed on our side. */
+  refundedTokens: number;
 };
 
 /** The refused half of {@link FeatureReservationDecision}: what stopped the run and how much is used. */
@@ -288,4 +338,10 @@ export type FeatureReservationRefusal = {
  * nothing to settle.
  */
 export type FeatureReservationDecision =
-  { allowed: true; reservationId: string | null } | FeatureReservationRefusal;
+  | ({
+      allowed: true;
+      reservationId: string | null;
+      /** RESERVED: this requestId is already running. CONSUMED: it already delivered. */
+      existing?: LiveHoldState | null;
+    } & HoldLeaseAnswer)
+  | FeatureReservationRefusal;

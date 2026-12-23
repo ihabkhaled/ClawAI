@@ -1,3 +1,4 @@
+import { DE_FILES_FROM_CHAT_CONTENT } from '@/constants/files-from-chat-content/de.constants';
 import { FeatureCapability } from '@/enums/feature-capability.enum';
 import type { FeaturesFlagshipDictionary } from '@/types/features-cluster.types';
 
@@ -7,8 +8,7 @@ export const DE_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
   cardSummaries: {
     [FeatureCapability.MULTIMODAL_AI]:
       'Sprach- und Videonachrichten, ein Helfer, der Bilder für Modelle ohne Bildverständnis beschreibt, und Routing, das ein Modell wählt, das mit dem Anhang umgehen kann.',
-    [FeatureCapability.FILES_FROM_CHAT]:
-      'Bitten Sie in normaler Sprache um ein PDF, eine Tabelle oder eine Präsentation und erhalten Sie eine echte Datei zurück, benannt von dem Modell, das sie geschrieben hat.',
+    [FeatureCapability.FILES_FROM_CHAT]: DE_FILES_FROM_CHAT_CONTENT.cardSummary,
     [FeatureCapability.SMART_ATTACHMENTS]:
       'Ziehen Sie Dokumente, Code, Medien oder ganze Archive in den Chat; jeder Upload wird auf Viren geprüft und sein Text für das Modell extrahiert.',
     [FeatureCapability.NARRATED_RESEARCH]:
@@ -91,62 +91,7 @@ export const DE_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
       productNote:
         'Sprach- und Videonachrichten, Transkription und modalitätsbewusstes Routing sind ausgeliefert; der Bild-Helfer ist eine Planfunktion, die ein Betreiber durch Zuweisen eines Helfermodells einschaltet.',
     },
-    [FeatureCapability.FILES_FROM_CHAT]: {
-      seo: {
-        title: 'Dateien aus dem Chat: PDF, DOCX, XLSX, PPTX und ZIP',
-        description:
-          'Bitten Sie ClawAI in normaler Sprache um ein Dokument, eine Tabelle, eine Präsentation oder ein Archiv und laden Sie eine echte Datei in einem von zehn Formaten herunter, vom Modell benannt und zusammengefasst.',
-        keywords: ['PDF mit KI erstellen', 'Tabelle mit KI erstellen', 'KI-PowerPoint-Generator'],
-      },
-      eyebrow: 'Funktion',
-      title: 'Dateien aus dem Chat',
-      summary:
-        'Sagen Sie „mach daraus ein PDF“ oder „pack das in eine Tabelle“, und ClawAI gibt Ihnen eine Datei statt eines Textblocks zum Kopieren. Das Modell schreibt den Inhalt, ein Format-Adapter baut die Datei, und das Ergebnis liegt im Gespräch zum Herunterladen bereit.',
-      sections: [
-        {
-          id: 'ten-formats-from-plain-language',
-          heading: 'Zehn Dateiformate aus einer Anfrage in normaler Sprache',
-          paragraphs: [
-            'Eine Anfrage wie „erstelle ein PDF von diesem Plan“ oder „exportiere die Tabelle als CSV“ wird erkannt und an die Dateigenerierung weitergegeben. Unterstützt werden PDF, DOCX, XLSX, PPTX, ZIP, HTML, Markdown, reiner Text, CSV und JSON — jedes Format mit eigenem Adapter, sodass eine Tabelle echte Zellen und eine Präsentation echte Folien hat statt einer einzigen langen Seite.',
-          ],
-        },
-        {
-          id: 'named-by-the-model',
-          heading: 'Benannt und zusammengefasst vom Modell, das sie geschrieben hat',
-          paragraphs: [
-            'Statt „Dokument (3).pdf“ gibt das Modell jeder Datei einen aussagekräftigen Titel mit bis zu 120 Zeichen und eine Zusammenfassung in einem Satz, die auf der Dateikarte im Chat erscheinen. Titel auf Arabisch, Chinesisch, Hindi oder in jeder anderen Schrift bleiben so erhalten, wie sie geschrieben wurden, statt transliteriert zu werden.',
-            'Unabhängig davon lässt sich jede einzelne Antwort mit einem Klick als Markdown, TXT, HTML, DOCX, PDF, XLSX, PPTX oder ZIP exportieren. Diese Exporte wandeln eine bereits vorhandene Antwort um und zählen daher nie gegen Ihr tägliches Dateikontingent.',
-          ],
-        },
-        {
-          id: 'downloads-and-allowances',
-          heading: 'Private Downloads und ein Tageskontingent in jedem Plan',
-          paragraphs: [
-            'Nur die Person, die eine Datei erstellt hat, kann sie über einen authentifizierten Link herunterladen. Der Download bleibt eine Stunde lang verfügbar; danach können Sie dieselbe Datei kostenlos neu erstellen oder das Modell bitten, sie mit frischem Inhalt neu zu generieren.',
-            'Jeder Plan, auch Free, hat ein vom Betreiber festgelegtes Tageskontingent für KI-geschriebene Dateien; höhere Stufen erhöhen es oder heben die Grenze auf. Für das Schreiben selbst gilt zusätzlich Ihr normales Nutzungskontingent, und es greift jeweils die Grenze, die zuerst erreicht wird.',
-          ],
-        },
-      ],
-      faq: [
-        {
-          question: 'Welche Dateiformate kann ClawAI erstellen?',
-          answer:
-            'Zehn: PDF, DOCX, XLSX, PPTX, ZIP, HTML, Markdown, reiner Text, CSV und JSON. Der Antwort-Export deckt acht davon ab — Markdown, TXT, HTML, DOCX, PDF, XLSX, PPTX und ZIP.',
-        },
-        {
-          question: 'Warum funktioniert mein Download-Link nicht mehr?',
-          answer:
-            'Generierte Dateien bleiben eine Stunde lang herunterladbar. Danach öffnen Sie die Dateikarte und erstellen die Datei neu — gleicher Inhalt, kostenlos — oder bitten das Modell, sie neu zu generieren, wenn sie umgeschrieben werden soll.',
-        },
-        {
-          question: 'Gibt es eine Grenze, wie viele Dateien ich erzeugen kann?',
-          answer:
-            'Ja, ein vom Betreiber festgelegtes Tageskontingent pro Plan, das auch im Free-Plan verfügbar ist. Der Export einer bereits vorhandenen Antwort zählt nicht dagegen.',
-        },
-      ],
-      productNote:
-        'Die Dateigenerierung ist ein eigener Dienst mit einem Adapter pro Format und einer eigenen Abrechnungsfläche (FILE_GENERATION), getrennt von der normalen Chat-Nutzung.',
-    },
+    [FeatureCapability.FILES_FROM_CHAT]: DE_FILES_FROM_CHAT_CONTENT.page,
     [FeatureCapability.SMART_ATTACHMENTS]: {
       seo: {
         title: 'Intelligente Anhänge: Archive, Medien und Virenscan',

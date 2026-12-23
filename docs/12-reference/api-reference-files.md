@@ -167,6 +167,9 @@ Store a base64-encoded image as a file. Used by image-service.
 
 Response: `{ "fileId": "clfile..." }`
 
+Optional: `expiresAt` (ISO time, the bytes are swept after it) and `idempotencyKey` (1 to 200 characters). The same user, key and
+bytes answer the same `fileId` however often they are sent.
+
 ### POST /internal/files/scan
 
 [ADR-262](../13-adr/adr-262-every-byte-path-of-file-service-is-scanned-and-the-scan-is-callable.md). Service token. The whole
@@ -179,7 +182,7 @@ upload security pipeline (filename, magic bytes, archive shape, ClamAV) over byt
 
 Response: `200 { "clean": true }`. A refusal is the upload's: `422 FILE_SECURITY_CHECK_FAILED` (reason codes in the
 message, and as `reasonCodes`, e.g. `["filename_validation","dangerous_extension"]` or `["antivirus_scan"]`), or
-`503 ANTIVIRUS_UNAVAILABLE` with `reasonCodes: ["antivirus_unavailable"]` when the scanner is the only failing check (retryable). `400` for a body that
+`503 ANTIVIRUS_UNAVAILABLE` with `reasonCodes: ["antivirus_unavailable"]` when the scanner is the only failing check (retryable), and, on internal routes only (never on a route a user reaches), `scannerNeverReached: true` when it was away and never got the file. A found threat reads `antivirus_scan: infected` in the 422 message; the signature name is only in the log. `400` for a body that
 breaks the contract (strict: unknown fields refused).
 
 ### POST /internal/files/transcribe-chunk

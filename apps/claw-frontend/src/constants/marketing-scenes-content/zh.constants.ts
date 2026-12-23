@@ -108,5 +108,13 @@ export const ZH_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: 'ClawAI 聊天界面：粘贴了 YouTube 链接，回答按时间点总结月食原理，并说明没有下载视频，内容来自转录文本和视频简介。',
       caption: '摘要可以只依据字幕和简介，无需下载视频。',
     },
+    [MarketingSceneId.FILES_CONVERTED]: {
+      alt: 'ClawAI 聊天：请求「merge both」附带两个 PDF 文件，回复是一个完成的 PDF，带有打开和下载按钮。',
+      caption: '附上两个 PDF，请求合并，得到一个文件。',
+    },
+    [MarketingSceneId.FILES_SCAN_TO_SHEET]: {
+      alt: 'ClawAI 聊天：请求「to excel」附带一张打印表格的照片，回复是完成的电子表格，带有下载按钮和一条指出需要核对的单元格的说明。',
+      caption: '拍下表格，要求转成 Excel，并看到哪些单元格需要核对。',
+    },
   },
 };

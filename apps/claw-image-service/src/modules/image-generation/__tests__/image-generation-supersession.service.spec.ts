@@ -18,7 +18,10 @@ import { ImageMediaMetricsService } from '../../metrics/services/image-media-met
 import type { ImageExecutionManager } from '../managers/image-execution.manager';
 import type { ImageGenerationEventsService } from '../services/image-generation-events.service';
 import type { ImageGenerationRepository } from '../repositories/image-generation.repository';
-import type { ExecuteImageInput } from '../types/image-generation.types';
+import type {
+  ExecuteImageInput,
+  ImageGenerationAssetRecord,
+} from '../types/image-generation.types';
 import {
   baseRecord,
   buildInMemoryImageRepo,
@@ -147,6 +150,28 @@ describe('ImageGenerationService — supersession, reference reuse and progress'
       expect(view.supersededById).toBe(successorId);
       expect(view.latest.id).toBe(successorId);
       expect(view.latest.status).toBe(ImageGenerationStatus.COMPLETED);
+    });
+
+    it('gives the owner the stored file of the picture the fallback made, and a stranger a 404', async () => {
+      build();
+      execute.mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce(OK);
+      const rootId = await enqueueAuto();
+      // The stand-in keeps no output assets: what the job stored is put on its row here.
+      const stored = repo.createAsset.mock.calls[0]?.[0] as ImageGenerationAssetRecord;
+      const made = repo.rows.get(stored.generationId) ?? baseRecord();
+      repo.rows.set(made.id, { ...made, assets: [stored] });
+
+      expect(await service.getStoredFileForUser(rootId, OWNER)).toEqual({ fileId: 'file-out' });
+      const error = await captureError(service.getStoredFileForUser(rootId, STRANGER));
+      expect(error.getStatus()).toBe(HttpStatus.NOT_FOUND);
+    });
+
+    it('has no stored file for a picture that never came out', async () => {
+      build();
+      execute.mockRejectedValue(new Error('down'));
+      const rootId = await enqueueAuto();
+
+      expect(await service.getStoredFileForUser(rootId, OWNER)).toEqual({ fileId: null });
     });
 
     it('names the successor ON the FAILED event, so a live listener can switch before it closes', async () => {

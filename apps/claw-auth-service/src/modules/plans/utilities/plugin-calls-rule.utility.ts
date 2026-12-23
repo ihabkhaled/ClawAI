@@ -1,5 +1,5 @@
-import { PlanFeatureAccessMode, PlanFeatureWindow } from '../../../generated/prisma';
 import { type FeatureRuleValues } from '../types/feature-rule-values.types';
+import { toDailyCountRule } from './daily-count-rule.utility';
 
 /**
  * The PLUGIN_CALLS feature rule that a plan's `maxPluginCallsPerDay` column means.
@@ -8,23 +8,5 @@ import { type FeatureRuleValues } from '../types/feature-rule-values.types';
  * so every write to the column goes through here to keep them from drifting.
  */
 export function toPluginCallsRule(maxPluginCallsPerDay: number | null): FeatureRuleValues {
-  if (maxPluginCallsPerDay === null) {
-    return {
-      accessMode: PlanFeatureAccessMode.ENABLED,
-      limit: null,
-      window: PlanFeatureWindow.DAY,
-    };
-  }
-  if (maxPluginCallsPerDay === 0) {
-    return {
-      accessMode: PlanFeatureAccessMode.DISABLED,
-      limit: null,
-      window: PlanFeatureWindow.DAY,
-    };
-  }
-  return {
-    accessMode: PlanFeatureAccessMode.LIMITED,
-    limit: maxPluginCallsPerDay,
-    window: PlanFeatureWindow.DAY,
-  };
+  return toDailyCountRule(maxPluginCallsPerDay);
 }

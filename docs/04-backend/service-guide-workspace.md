@@ -46,6 +46,7 @@ The workspace service is Claw's integration layer for external tools and knowled
 10. detect and resolve object-link relationships between synced objects (knowledge graph)
 11. classify AI-action approval decisions into per-user learned preferences that feed back into generation
 12. let a connector owner grant another user scoped access without transferring ownership
+13. send one of the user's own files to their own email or Drive, after they confirm
 
 ---
 
@@ -330,29 +331,30 @@ That keeps workspace grounding inside service boundaries:
 
 ## Key Environment Variables
 
-| Variable                                                                                | Purpose                                                                |
-| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `WORKSPACE_DATABASE_URL`                                                                | PostgreSQL connection string                                           |
-| `WORKSPACE_PORT`                                                                        | HTTP port                                                              |
-| `WORKSPACE_SERVICE_URL`                                                                 | Internal service URL                                                   |
-| `PG_WORKSPACE_USER` / `PG_WORKSPACE_PASSWORD` / `PG_WORKSPACE_DB` / `PG_WORKSPACE_PORT` | Database container config                                              |
-| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`                                             | GitHub OAuth                                                           |
-| `SLACK_CLIENT_ID` / `SLACK_CLIENT_SECRET`                                               | Slack OAuth                                                            |
-| `JIRA_CLIENT_ID` / `JIRA_CLIENT_SECRET`                                                 | Jira OAuth                                                             |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`                                             | Google OAuth                                                           |
-| `ENCRYPTION_KEY`                                                                        | Token encryption                                                       |
-| `WORKSPACE_SCHEDULER_ENABLED`                                                           | Master kill-switch for the background sync scheduler (default `true`)  |
-| `WORKSPACE_SCHEDULER_TICK_CRON`                                                         | Cron expression for the scheduler tick (default `*/30 * * * * *`)      |
-| `WORKSPACE_SYNC_STALE_DETECTOR_CRON`                                                    | Cron expression for the stale detector (default `*/60 * * * * *`)      |
-| `WORKSPACE_SYNC_STALE_MULTIPLIER`                                                       | Flip to DEGRADED when `lastSyncAt < now - N × cadence` (default `3`)   |
-| `WORKSPACE_SYNC_DEFAULT_INTERVAL_SECONDS`                                               | Fallback cadence when no SyncCadenceDefault row exists (default `600`) |
-| `WORKSPACE_SYNC_MAX_CONCURRENT_GLOBAL`                                                  | Global concurrency cap for sync runs (default `20`)                    |
-| `WORKSPACE_SYNC_MAX_CONCURRENT_PER_PROVIDER`                                            | Per-provider cap (default `5`)                                         |
-| `WORKSPACE_SYNC_MAX_CONCURRENT_PER_CONNECTOR`                                           | Per-connector cap (default `1`)                                        |
-| `WORKSPACE_SYNC_RETRY_MAX_ATTEMPTS`                                                     | Retry attempts before DLQ (default `3`)                                |
-| `WORKSPACE_SYNC_RETRY_BASE_MS`                                                          | Exponential backoff base (default `1000`)                              |
-| `WORKSPACE_SYNC_RETRY_JITTER_MS`                                                        | Jitter cap added on top of backoff (default `500`)                     |
-| `WORKSPACE_SYNC_DLQ_ROUTING_PREFIX`                                                     | DLQ routing-key prefix (default `workspace.sync.dlq`)                  |
+| Variable                                                                                  | Purpose                                                                                                 |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `WORKSPACE_DATABASE_URL`                                                                  | PostgreSQL connection string                                                                            |
+| `WORKSPACE_PORT`                                                                          | HTTP port                                                                                               |
+| `WORKSPACE_SERVICE_URL`                                                                   | Internal service URL                                                                                    |
+| `PG_WORKSPACE_USER` / `PG_WORKSPACE_PASSWORD` / `PG_WORKSPACE_DB` / `PG_WORKSPACE_PORT`   | Database container config                                                                               |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`                                               | GitHub OAuth                                                                                            |
+| `SLACK_CLIENT_ID` / `SLACK_CLIENT_SECRET`                                                 | Slack OAuth                                                                                             |
+| `JIRA_CLIENT_ID` / `JIRA_CLIENT_SECRET`                                                   | Jira OAuth                                                                                              |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`                                               | Google OAuth                                                                                            |
+| `ENCRYPTION_KEY`                                                                          | Token encryption                                                                                        |
+| `CONTACT_EMAIL_ENABLED`, `CONTACT_EMAIL_PROVIDER`, `CONTACT_EMAIL_FROM`, `CONTACT_SMTP_*` | Email delivery of a file. Shared with every service that sends mail; without them email delivery is off |
+| `WORKSPACE_SCHEDULER_ENABLED`                                                             | Master kill-switch for the background sync scheduler (default `true`)                                   |
+| `WORKSPACE_SCHEDULER_TICK_CRON`                                                           | Cron expression for the scheduler tick (default `*/30 * * * * *`)                                       |
+| `WORKSPACE_SYNC_STALE_DETECTOR_CRON`                                                      | Cron expression for the stale detector (default `*/60 * * * * *`)                                       |
+| `WORKSPACE_SYNC_STALE_MULTIPLIER`                                                         | Flip to DEGRADED when `lastSyncAt < now - N × cadence` (default `3`)                                    |
+| `WORKSPACE_SYNC_DEFAULT_INTERVAL_SECONDS`                                                 | Fallback cadence when no SyncCadenceDefault row exists (default `600`)                                  |
+| `WORKSPACE_SYNC_MAX_CONCURRENT_GLOBAL`                                                    | Global concurrency cap for sync runs (default `20`)                                                     |
+| `WORKSPACE_SYNC_MAX_CONCURRENT_PER_PROVIDER`                                              | Per-provider cap (default `5`)                                                                          |
+| `WORKSPACE_SYNC_MAX_CONCURRENT_PER_CONNECTOR`                                             | Per-connector cap (default `1`)                                                                         |
+| `WORKSPACE_SYNC_RETRY_MAX_ATTEMPTS`                                                       | Retry attempts before DLQ (default `3`)                                                                 |
+| `WORKSPACE_SYNC_RETRY_BASE_MS`                                                            | Exponential backoff base (default `1000`)                                                               |
+| `WORKSPACE_SYNC_RETRY_JITTER_MS`                                                          | Jitter cap added on top of backoff (default `500`)                                                      |
+| `WORKSPACE_SYNC_DLQ_ROUTING_PREFIX`                                                       | DLQ routing-key prefix (default `workspace.sync.dlq`)                                                   |
 
 ---
 
@@ -463,6 +465,37 @@ file-service's `POST /api/v1/internal/files/scan` when the draft is created or e
 the adapter relays them to Microsoft or Google. Infected, blocked or unjudged (scanner down) is refused and nothing is sent. The
 codes are the upload ones: `FILE_SECURITY_CHECK_FAILED` (422) and `ANTIVIRUS_UNAVAILABLE` (503). Detail:
 [service-guide-workspace-security.md](service-guide-workspace-security.md) section 5 and the service's `CLAUDE.md`.
+
+## Sending a file to yourself (ADR-321, 2026-12-22)
+
+| Method   | Path                                               | Purpose                                                                                                             |
+| -------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/api/v1/workspace/deliveries`                     | `{ fileId, channel: EMAIL or DRIVE, connectorId?, language?, requestId? }`: says what would go where, sends nothing |
+| `POST`   | `/api/v1/workspace/deliveries/:id/confirm`         | `{ confirm: true }`: sends it, once per `requestId` (the chat message), however often it is asked                   |
+| `GET`    | `/api/v1/workspace/deliveries/requests/:requestId` | `{ state, destination, url }`: what became of it, for the card after a reload                                       |
+| `DELETE` | `/api/v1/workspace/deliveries/:id`                 | Drops the request                                                                                                   |
+
+- Any signed-in user, for their own file. There is no recipient field: email goes to the account's address, Drive to the user's own
+  writable connection (one shared by a colleague does not count).
+- Confirm checks the owner, the switches, the limits and the size again, scans the exact bytes and then sends. A scanner that is down
+  refuses. nginx gives this one route 1,200 seconds, because a cut there would make the user send twice.
+- `DELIVERY_UNCERTAIN` (504) means the mail server or Drive did not answer: the file may have arrived. Never retry it by code.
+- Platform media keeps its origin in the mail text and on the Drive file; an admin switch stops it.
+- Each confirmed attempt publishes `audit.event` without the address or the name. audit-service stores it as a `file_delivery` row.
+- One row per request in `file_delivery_receipts` (`FileDeliveryReceipt`, migration `20261222190000_file_delivery_receipts`): the user, the
+  chat message, the state (`SENDING`, `SENT`, `UNCERTAIN`) and the channel; unique per user and message. A second confirm finds the row and sends
+  nothing, and a reload reads it. It holds no address, file name or content.
+
+| Setting (`delivery.`)                                      | Default                 | Bounds                |
+| ---------------------------------------------------------- | ----------------------- | --------------------- |
+| `email_enabled`, `drive_enabled`, `platform_media_enabled` | on                      |                       |
+| `email_max_bytes` / `drive_max_bytes`                      | 10,000,000 / 15,000,000 | 1 to 15,000,000       |
+| `max_per_hour` / `max_per_day`                             | 10 / 30                 | 1 to 500 / 1 to 5,000 |
+| `confirm_ttl_seconds`                                      | 600                     | 30 to 3,600           |
+| `timeout_seconds`                                          | 60                      | 5 to 300              |
+
+Settings route: `/api/v1/workspace/admin/tunable-settings`, tables `TunableSetting` and `TunableSettingHistory` (migration
+`20261222180000_workspace_tunable_settings`). Tested with fake mail and Drive servers only; not deployed.
 
 ## Related Docs
 

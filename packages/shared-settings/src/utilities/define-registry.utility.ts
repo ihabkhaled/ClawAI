@@ -61,6 +61,42 @@ function checkRelation(
   }
 }
 
+function assertDefaultsHold(
+  scope: string,
+  relations: readonly SettingRelation[],
+  byKey: ReadonlyMap<string, AnySettingDefinition>,
+): void {
+  const defaults = new Map<string, SettingValue>(
+    [...byKey.values()].map((definition): [string, SettingValue] => [
+      definition.key,
+      definition.default,
+    ]),
+  );
+  const broken = findRelationViolations(relations, defaults);
+  if (broken.length > 0) {
+    throw invalid(scope, `the defaults break: ${broken.map(describeRelation).join('; ')}`);
+  }
+}
+
+function buildRegistry<D extends SettingDefinitionMap>(
+  scopes: readonly [string, ...string[]],
+  settings: D,
+  byKey: ReadonlyMap<string, AnySettingDefinition>,
+  relations: readonly SettingRelation[],
+): SettingsRegistry<D> {
+  const keys = Object.freeze([...byKey.keys()]);
+  return Object.freeze({
+    scope: scopes[0],
+    scopes: Object.freeze([...new Set(scopes)]),
+    settings,
+    definitions: Object.freeze([...byKey.values()]),
+    relations: Object.freeze([...relations]),
+    get: (key: string): AnySettingDefinition | undefined => byKey.get(key),
+    has: (key: string): boolean => byKey.has(key),
+    keys: (): readonly string[] => keys,
+  });
+}
+
 /**
  * Groups the definitions of one scope behind a typed accessor map and checks the whole set at
  * once: duplicate keys, keys outside the scope, relations over keys that do not exist, and
@@ -75,29 +111,34 @@ export function defineRegistry<D extends SettingDefinitionMap>(
     throw invalid(scope, 'the scope must be lowercase letters, digits and hyphens');
   }
   const byKey = indexDefinitions(scope, defs);
-  const relations = [...(options.relations ?? [])];
+  const relations = options.relations ?? [];
   for (const relation of relations) {
     checkRelation(scope, relation, byKey);
   }
-  const defaults = new Map<string, SettingValue>(
-    [...byKey.values()].map((definition): [string, SettingValue] => [
-      definition.key,
-      definition.default,
-    ]),
-  );
-  const broken = findRelationViolations(relations, defaults);
-  if (broken.length > 0) {
-    throw invalid(scope, `the defaults break: ${broken.map(describeRelation).join('; ')}`);
+  assertDefaultsHold(scope, relations, byKey);
+  return buildRegistry([scope], defs, byKey, relations);
+}
+
+/**
+ * One registry for a service that hosts settings of other scopes beside its own (file-service holds
+ * `file.*` and the convert worker's `convert.*`). Several registries of one scope may be combined
+ * too. The accessor map and the scope name stay the host's; every other registry keeps its own map.
+ */
+export function combineRegistries<D extends SettingDefinitionMap>(
+  host: SettingsRegistry<D>,
+  ...others: readonly SettingsRegistry[]
+): SettingsRegistry<D> {
+  const byKey = new Map<string, AnySettingDefinition>();
+  for (const definition of [host, ...others].flatMap((registry) => registry.definitions)) {
+    if (byKey.has(definition.key)) {
+      throw invalid(host.scope, `the key "${definition.key}" is defined twice`);
+    }
+    byKey.set(definition.key, definition);
   }
-  const definitions = Object.freeze([...byKey.values()]);
-  const keys = Object.freeze([...byKey.keys()]);
-  return Object.freeze({
-    scope,
-    settings: defs,
-    definitions,
-    relations: Object.freeze(relations),
-    get: (key: string): AnySettingDefinition | undefined => byKey.get(key),
-    has: (key: string): boolean => byKey.has(key),
-    keys: (): readonly string[] => keys,
-  });
+  return buildRegistry(
+    [host.scope, ...[host, ...others].flatMap((registry) => registry.scopes)],
+    host.settings,
+    byKey,
+    [host, ...others].flatMap((registry) => registry.relations),
+  );
 }

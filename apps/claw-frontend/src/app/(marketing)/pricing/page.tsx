@@ -44,6 +44,8 @@ export default async function PricingPage(): Promise<React.ReactElement> {
       {await DeepResearchTeaser({ locale, showPlanLine: true })}
       {/* Watching a linked video follows the plan's video limit; the page that explains it is linked here. */}
       <FeaturePageTeaser locale={locale} capability={FeatureCapability.LINKS_IN_CHAT} />
+      {/* Creating and converting files has its own daily numbers per plan; the page that explains them. */}
+      <FeaturePageTeaser locale={locale} capability={FeatureCapability.FILES_FROM_CHAT} />
       <MarketingRequestSceneGallery page={MarketingScenePage.PRICING} />
       <MarketingVideoSection placement={MarketingVideoPlacement.PRICING} />
     </>

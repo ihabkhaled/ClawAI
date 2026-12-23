@@ -15,7 +15,11 @@ WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 COPY packages/shared-auth/package.json packages/shared-auth/
 COPY packages/shared-constants/package.json packages/shared-constants/
+COPY packages/shared-entitlements/package.json packages/shared-entitlements/
+COPY packages/shared-output-verify/package.json packages/shared-output-verify/
 COPY packages/shared-rabbitmq/package.json packages/shared-rabbitmq/
+COPY packages/shared-settings/package.json packages/shared-settings/
+COPY packages/shared-settings-nest/package.json packages/shared-settings-nest/
 COPY packages/shared-types/package.json packages/shared-types/
 COPY packages/shared-utilities/package.json packages/shared-utilities/
 COPY apps/claw-file-generation-service/package.json apps/claw-file-generation-service/
@@ -26,7 +30,11 @@ RUN --mount=type=cache,id=claw-npm,target=/root/.npm \
     --workspace=claw-file-generation-service \
     --workspace=packages/shared-auth \
     --workspace=packages/shared-constants \
+    --workspace=packages/shared-entitlements \
+    --workspace=packages/shared-output-verify \
     --workspace=packages/shared-rabbitmq \
+    --workspace=packages/shared-settings \
+    --workspace=packages/shared-settings-nest \
     --workspace=packages/shared-types \
     --workspace=packages/shared-utilities
 
@@ -36,7 +44,11 @@ RUN --mount=type=cache,id=claw-npm,target=/root/.npm \
     --workspace=claw-file-generation-service \
     --workspace=packages/shared-auth \
     --workspace=packages/shared-constants \
+    --workspace=packages/shared-entitlements \
+    --workspace=packages/shared-output-verify \
     --workspace=packages/shared-rabbitmq \
+    --workspace=packages/shared-settings \
+    --workspace=packages/shared-settings-nest \
     --workspace=packages/shared-types \
     --workspace=packages/shared-utilities
 # --ignore-scripts skips Prisma's download, and the runtime user must never have to fetch an engine.
@@ -56,6 +68,10 @@ RUN cd /app/packages/shared-constants && npm run build \
  && cd /app/packages/shared-types && npm run build \
  && cd /app/packages/shared-utilities && npm run build \
  && cd /app/packages/shared-rabbitmq && npm run build \
+ && cd /app/packages/shared-settings && npm run build \
+ && cd /app/packages/shared-settings-nest && npm run build \
+ && cd /app/packages/shared-output-verify && npm run build \
+ && cd /app/packages/shared-entitlements && npm run build \
  && cd /app/packages/shared-auth && npm run build
 RUN npx --no-install prisma generate
 RUN npm run build
@@ -68,11 +84,12 @@ FROM node:26-bookworm-slim AS runner
 RUN node -e "const[a,b,c]=process.versions.node.split('.').map(Number),f={22:[23,4],24:[22,1],26:[12,1]}[a];if(!(a>26||f&&(b>f[0]||b===f[0]&&c>=f[1]))){console.error('Node '+process.version+' is below the CVE-2026-111497 floor');process.exit(1)}"
 # Noto fonts: PDFs are typeset by Typst, which needs a font for every script
 # the 13 app locales use (Arabic, Persian, Hindi, Thai, Chinese, Japanese…).
-# Without them it falls back to a Latin font and prints empty boxes (ADR-107).
+# Without them it falls back to a Latin font and prints empty boxes (ADR-107),
+# and without the emoji one every emoji of an answer is a box.
 # The server runs `node` only. npm carries its own libraries, which fail the image scan (ADR-246).
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
   && apt-get install -y --no-install-recommends openssl ca-certificates wget \
-  fonts-noto-core fonts-noto-cjk \
+  fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji \
   && rm -rf /var/lib/apt/lists/* \
   && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 ENV NODE_ENV=production
@@ -80,6 +97,11 @@ WORKDIR /app
 RUN addgroup --system --gid 1001 nestjs
 RUN adduser --system --uid 1001 nestjs
 COPY --from=builder /app/apps/claw-file-generation-service/dist ./dist
+# Fails the build, not the first request, if a renderer's own process is missing.
+RUN test -f dist/modules/niche-formats/worker/niche.worker.js \
+  && test -f dist/modules/project-bundle/worker/project.worker.js \
+  && test -f dist/modules/visuals/render/render-child.js
+COPY apps/claw-file-generation-service/src/modules/visuals/THIRD_PARTY_NOTICES.md ./THIRD_PARTY_NOTICES.md
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=prod-deps /app/apps/claw-file-generation-service/node_modules ./dist/node_modules
 COPY --from=builder /app/apps/claw-file-generation-service/package.json ./package.json

@@ -288,6 +288,54 @@ describe('a Runtime V2 model call on the shared meter', () => {
     });
   });
 
+  describe('a paid call of a file try (ADR-319)', () => {
+    const callAs = (paygCall: PaygCallOptions): Promise<unknown> =>
+      manager.callProvider(
+        'OPENAI',
+        'gpt-5',
+        context(),
+        Date.now(),
+        false,
+        undefined,
+        'AUTO',
+        agentOptions,
+        TokenLedgerContext.FILE_GENERATION,
+        paygCall,
+      );
+    const fileCall = (requestId: string): PaygCallOptions => ({
+      surface: PaygSurface.FILE_GENERATION,
+      workflow: 'file-writer',
+      requestId,
+      threadId: 'thread-1',
+    });
+
+    it('returns only once its charge is saved, so a refund asked for next finds it', async () => {
+      const gate = new EventTarget();
+      const saved = new Promise((resolve) => {
+        gate.addEventListener('open', resolve, { once: true });
+      });
+      finalizeQuota.mockImplementation(async () => {
+        await saved;
+        order.push('quota-record');
+      });
+
+      const call = callAs(fileCall('filetry:m1:0:w.0.abc')).then(() => order.push('returned'));
+      await vi.waitFor(() => expect(finalizeQuota).toHaveBeenCalledTimes(1));
+      gate.dispatchEvent(new Event('open'));
+      await call;
+
+      expect(order).toEqual(['credit-finalize', 'quota-record', 'returned']);
+    });
+
+    it('still returns the answer when the charge cannot be saved', async () => {
+      finalizeQuota.mockRejectedValue(new Error('auth down'));
+
+      await expect(callAs(fileCall('filetry:m1:0:w.0.abc'))).resolves.toMatchObject({
+        content: 'answer',
+      });
+    });
+  });
+
   describe('one usage row per metered call (M1.4)', () => {
     const recorded = (): Record<string, unknown> =>
       (finalizeQuota.mock.calls[0]?.[0] ?? {}) as Record<string, unknown>;

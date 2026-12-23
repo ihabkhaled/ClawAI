@@ -17,18 +17,33 @@ import { ResearchGateService } from '../services/research-gate.service';
 import { readUserPasswords } from '../utilities/archive-history.utility';
 import { maskPasswords } from '../utilities/archive-password.utility';
 import { buildArchivePlannerPrompt, parseArchivePlan } from '../utilities/archive-planner.utility';
-import { buildArchiveReply } from '../utilities/archive-reply.utility';
+import { startFileWork } from '../../file-turn/utilities/file-job.utility';
+import { fileSlotOf } from '../utilities/file-allowance.utility';
+import { fileLimitResponse } from '../utilities/file-format.utility';
+import { archiveReplyLocale, buildArchiveReply } from '../utilities/archive-reply.utility';
 import {
+  openArchiveRequest,
+  openRequestMetadata,
+  planOfReading,
+  resumedPlan,
+  settlePackaging,
+  withPlainDigits,
+} from '../utilities/archive-request.utility';
+import {
+  deliveredIdsOf,
   fallbackPlan,
   fileIdsOf,
   gavePassword,
+  isReadAsItIs,
   lastArchiveResult,
   protectionOf,
   withMessagePassword,
   withoutAnswerAsNewPassword,
 } from '../utilities/archive-turn.utility';
+import type { ConfirmationLocale } from '../types/save-to-context.types';
 import type {
   ArchiveOperationCall,
+  ArchiveOperationResponse,
   ArchivePlan,
   ArchiveStateResponse,
   ArchiveTarget,
@@ -36,6 +51,7 @@ import type {
   ArchiveTurnPasswords,
   ArchiveTurnRequest,
   ArchiveTurnState,
+  FoundArchive,
 } from '../types/archive-turn.types';
 
 /**
@@ -61,7 +77,7 @@ export class ArchiveTurnManager {
     if (turn === null) {
       return null;
     }
-    const plan = await this.plan(turn);
+    const plan = await this.plan(turn, request);
     this.logger.log(
       `handle: thread=${request.threadId} file=${turn.target.fileId} action=${plan.action} locked=${String(turn.target.locked)} candidates=${String(turn.passwords.length)}`,
     );
@@ -69,14 +85,13 @@ export class ArchiveTurnManager {
     if (plan.action === ArchiveTurnAction.NONE) {
       return passThrough([]);
     }
+    const isRead = plan.action === ArchiveTurnAction.READ;
+    if (!isRead) {
+      startFileWork();
+    }
     const target = await this.afterIngestion(turn.target, request.userId);
     const readable = target.attachedNow ? [] : [target.fileId];
-    const isRead = plan.action === ArchiveTurnAction.READ;
-    // Nothing to open, or only some entries are locked and no password was given: just read it.
-    if (
-      isRead &&
-      (!target.locked || (turn.passwords.length === 0 && target.ingestionStatus === 'COMPLETED'))
-    ) {
+    if (isRead && isReadAsItIs(turn, target)) {
       return passThrough(readable);
     }
     const result = await this.files.run(
@@ -84,6 +99,17 @@ export class ArchiveTurnManager {
       readChatSetting(this.tunables, chatSettingsRegistry.settings.archiveOperationTimeoutMs),
     );
     this.logger.log(`handle: thread=${request.threadId} result=${result.code}`);
+    if (result.planLimit !== undefined) {
+      const locale = this.localeOf(request, turn);
+      const response = fileLimitResponse(
+        result.planLimit,
+        startedAt,
+        false,
+        'FILE_TRANSFORM',
+        locale,
+      );
+      return { reply: { response, metadata: {} }, fileIds: [] };
+    }
     if (isRead && result.code === ArchiveResultCode.UNLOCKED) {
       return passThrough([target.fileId]);
     }
@@ -93,10 +119,51 @@ export class ArchiveTurnManager {
     if (isRead && target.ingestionStatus === 'COMPLETED' && !gavePassword(turn)) {
       return passThrough(readable);
     }
-    return {
-      reply: buildArchiveReply(result, target.filename, Date.now() - startedAt),
-      fileIds: [],
-    };
+    const isRepacked = plan.action === ArchiveTurnAction.REPACKAGE;
+    const tookMs = Date.now() - startedAt;
+    const locale = this.localeOf(request, turn);
+    const reply = buildArchiveReply(result, target.filename, tookMs, isRepacked, locale);
+    const metadata = { ...reply.metadata, ...openRequestMetadata(result.code, plan, turn) };
+    return { reply: { ...reply, metadata }, fileIds: [] };
+  }
+
+  /**
+   * The files inside this archive, opened with a password of the chat when it has one. With `only`
+   * those files are handed over, under the turn's slot.
+   */
+  async contents(
+    request: ArchiveTurnRequest,
+    known: readonly string[],
+    only?: string[],
+  ): Promise<ArchiveOperationResponse | null> {
+    const turn = await this.readTurn(request);
+    if (turn === null) {
+      return null;
+    }
+    const { fileId } = await this.afterIngestion(turn.target, request.userId);
+    const passwords = [...new Set([...known, ...turn.passwords])];
+    return this.files.run(
+      {
+        fileId,
+        userId: request.userId,
+        passwords: passwords.slice(0, ARCHIVE_OPERATION_MAX_PASSWORDS),
+        protection: ArchiveOutputProtection.NONE,
+        ...(only === undefined
+          ? { action: ArchiveOperationAction.UNLOCK, withFiles: true as const }
+          : {
+              action: ArchiveOperationAction.EXTRACT,
+              only,
+              reservation: fileSlotOf(turn.latest),
+            }),
+      },
+      readChatSetting(this.tunables, chatSettingsRegistry.settings.archiveOperationTimeoutMs),
+    );
+  }
+
+  /** The language of the reply: the one routing read, else the words of the user's own messages. */
+  private localeOf(request: ArchiveTurnRequest, turn: ArchiveTurnState): ConfirmationLocale {
+    const language = request.step?.intent.language ?? request.language;
+    return archiveReplyLocale(request.messages, turn.passwords, language);
   }
 
   private async readTurn(request: ArchiveTurnRequest): Promise<ArchiveTurnState | null> {
@@ -105,12 +172,34 @@ export class ArchiveTurnManager {
     if (latest === undefined) {
       return null;
     }
-    const target = await this.findArchive(users, request.userId);
-    if (target === null) {
+    const { messages, userId, step } = request;
+    const openRequest = openArchiveRequest(messages);
+    const uploads = users.flatMap((message) => fileIdsOf(message));
+    const named = step?.fileId ?? openRequest?.fileId;
+    const found =
+      named === undefined
+        ? await this.findArchive(request.withDelivered === true ? messages : users, userId)
+        : await this.archiveOf(named, userId);
+    if (found === null) {
       return null;
     }
-    const previousResult = lastArchiveResult(request.messages);
-    return { target, latest, previousResult, ...this.passwordsOf(request.messages) };
+    const target = {
+      ...found,
+      attachedNow: fileIdsOf(latest).includes(found.fileId),
+      delivered: !uploads.includes(found.fileId),
+    };
+    const passwords = this.passwordsOf(messages);
+    return {
+      target,
+      latest,
+      previousResult: lastArchiveResult(messages),
+      openRequest,
+      interrupted:
+        openRequest === null
+          ? null
+          : resumedPlan(openRequest, passwords.earlier, passwords.passwords),
+      ...passwords,
+    };
   }
 
   // The latest message's clear values come first: SECRET_1 and index 0 point at them.
@@ -124,36 +213,48 @@ export class ArchiveTurnManager {
     const before = read.slice(0, -1).slice(-history).reverse();
     const latestClear = mine?.clear ?? [];
     const latestPasswords = mine?.hidden ?? [];
-    const all = [...latestClear, ...latestPasswords, ...before.flatMap((entry) => entry.hidden)];
+    const all = withPlainDigits([
+      ...latestClear,
+      ...latestPasswords,
+      ...before.flatMap((entry) => entry.hidden),
+    ]);
     return {
       earlier: before.map((entry) => entry.message),
       latestPasswords,
       latestClear,
       passwords: [...new Set(all)].slice(0, ARCHIVE_OPERATION_MAX_PASSWORDS),
-      clearPasswords: [...latestClear, ...before.flatMap((entry) => entry.clear)],
+      clearPasswords: withPlainDigits([...latestClear, ...before.flatMap((entry) => entry.clear)]),
     };
   }
 
-  // The newest attached archive: this message's files first, then earlier ones.
-  private async findArchive(users: ChatMessage[], userId: string): Promise<ArchiveTarget | null> {
+  /** The newest archive of these messages: this message's files first, then earlier ones. */
+  private async findArchive(
+    messages: readonly ChatMessage[],
+    userId: string,
+  ): Promise<FoundArchive | null> {
     const limit = readChatSetting(
       this.tunables,
       chatSettingsRegistry.settings.archiveLookupMaxFiles,
     );
     let asked = 0;
-    for (let index = users.length - 1; index >= 0; index -= 1) {
-      for (const fileId of fileIdsOf(users.at(index))) {
+    for (const message of [...messages].reverse()) {
+      for (const fileId of [...deliveredIdsOf(message), ...fileIdsOf(message)]) {
         if (asked >= limit) {
           return null;
         }
         asked += 1;
-        const state = await this.fileState(fileId, userId);
-        if (state?.isArchive === true) {
-          return { ...state, fileId, attachedNow: index === users.length - 1 };
+        const found = await this.archiveOf(fileId, userId);
+        if (found !== null) {
+          return found;
         }
       }
     }
     return null;
+  }
+
+  private async archiveOf(fileId: string, userId: string): Promise<FoundArchive | null> {
+    const state = await this.fileState(fileId, userId);
+    return state?.isArchive === true ? { ...state, fileId } : null;
   }
 
   private fileState(fileId: string, userId: string): Promise<ArchiveStateResponse | null> {
@@ -164,7 +265,23 @@ export class ArchiveTurnManager {
     );
   }
 
-  private async plan(turn: ArchiveTurnState): Promise<ArchivePlan> {
+  private async plan(
+    turn: ArchiveTurnState,
+    { step, isGenerationTurn }: ArchiveTurnRequest,
+  ): Promise<ArchivePlan> {
+    const answered = await this.askedPlan(turn);
+    const plan = answered ?? fallbackPlan(turn);
+    // Routing read work on this very archive: a model that is down, or one that sees no request in
+    // it, never sends the turn on to a generator that would invent a file.
+    const isLost =
+      plan.action === ArchiveTurnAction.NONE ||
+      (plan.action === ArchiveTurnAction.READ && (answered === null || isGenerationTurn === true));
+    const chosen = isLost && step !== undefined ? planOfReading(step.intent, turn) : plan;
+    return settlePackaging(chosen, turn, step?.intent);
+  }
+
+  /** Null when no model answered, or it saw no request where a password goes on with one. */
+  private async askedPlan(turn: ArchiveTurnState): Promise<ArchivePlan | null> {
     const prompt = buildArchivePlannerPrompt({
       filename: turn.target.filename,
       locked: turn.target.locked,
@@ -178,7 +295,11 @@ export class ArchiveTurnManager {
       readChatSetting(this.tunables, chatSettingsRegistry.settings.archivePlannerMinOutputTokens),
       parseArchivePlan,
     );
-    return answered === null ? fallbackPlan(turn) : withoutAnswerAsNewPassword(turn, answered);
+    const isAnswer =
+      answered?.action === ArchiveTurnAction.NONE &&
+      turn.interrupted !== null &&
+      turn.latestPasswords.length > 0;
+    return answered === null || isAnswer ? null : withoutAnswerAsNewPassword(turn, answered);
   }
 
   private toCall(userId: string, turn: ArchiveTurnState, plan: ArchivePlan): ArchiveOperationCall {
@@ -200,6 +321,7 @@ export class ArchiveTurnManager {
       ...protectionOf(withMessagePassword(turn, plan), turn),
       ...(plan.format === undefined ? {} : { format: plan.format }),
       ...(plan.windowsCompatible ? { windowsCompatible: true } : {}),
+      reservation: fileSlotOf(turn.latest),
     };
   }
 

@@ -13,7 +13,7 @@ import type { UseComposerAttachmentsParams, UseComposerAttachmentsReturn } from 
 import type { PendingComposerUpload } from '@/types/composer-attachment.types';
 import { logger, showToast } from '@/utilities';
 import { resolveApiErrorMessage } from '@/utilities/api-error-message.utility';
-import { classifyUploadError } from '@/utilities/composer-attachment.utility';
+import { classifyUploadError, describeRefusedFile } from '@/utilities/composer-attachment.utility';
 import { resolveUploadMimeType } from '@/utilities/upload-mime.utility';
 
 // Shared paste / drop / file-input / recorder ingestion for every composer
@@ -164,9 +164,12 @@ export function useComposerAttachments({
         };
         const parsed = uploadFileSchema.safeParse(metadata);
         if (!parsed.success) {
-          const reason = parsed.error.issues[0]?.message ?? null;
-          settle(localId, { state: ComposerAttachmentState.Unsupported, reason });
-          showToast.error({ title: t('files.fileUploadFailed'), description: reason ?? undefined });
+          const refusal = describeRefusedFile(parsed.error.issues[0], t);
+          settle(localId, refusal);
+          showToast.error({
+            title: t('files.fileUploadFailed'),
+            description: refusal.reason ?? undefined,
+          });
           continue;
         }
         const pending: PendingComposerUpload = { key: localId, ...metadata, file };

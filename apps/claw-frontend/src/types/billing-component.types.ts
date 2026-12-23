@@ -65,6 +65,8 @@ export type UsageWindowBarProps = {
   label: string;
   window: UsageWindow;
   t: TranslateFunction;
+  /** The app language, for the digits of the tokens-given-back line. Optional: the line then uses the browser's. */
+  locale?: string;
 };
 
 export type UsageOverviewCardProps = {

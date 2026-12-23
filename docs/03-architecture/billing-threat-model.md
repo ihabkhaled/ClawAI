@@ -334,6 +334,48 @@ choice, never refused). A failed quota record is only logged, as in chat.
 - **Attack:** claim a spend of 0 to get a full refund of a delivered report. **Control:** the spend comes from research-service's own cost ledger on its CONSUME (the server-to-server token only); the browser never sends it.
 - **Residual:** credit 0 is the existing refusal (no hold is attempted); a job whose report is delivered keeps the platform fee even if the report is short, as for any stopped job.
 
+### Daily file allowance (2026-12-22, `FILE_TRANSFORM` and `FILE_GENERATION`; real Postgres, not run live)
+
+- **Attack:** send many file jobs at once to pass the daily count. **Control:** the count and the hold are one transaction under a per-user,
+  per-feature advisory lock; 12 simultaneous requests against a cap of 5 held exactly 5 on real Postgres.
+- **Attack:** redeliver or replay one request to get a second file for one slot, or to have one run release the other's count.
+  **Control:** the key is built from server facts (`file:<message>:<operation>:<regenerate>`); a second delivery answers `existing` and the
+  caller does no work; `settle` changes only a `RESERVED` row and answers `settled: false` otherwise.
+- **Attack:** call an AI job a plain conversion so it costs no tokens. **Control:** the server picks the feature, never the request body; model
+  work inside a file turn (an edit plan, a platform summary) goes through `FileHelperModelManager`, the user's own call path, so it is
+  charged as tokens. Never through `ResearchGateService.askPlanner`, which charges nobody. The owner allowed the charge (2026-12-22).
+- **Attack:** set a plan number out of range or as another user. **Control:** the plan API needs `ADMIN_PLANS_MANAGE`, takes 0 to 100,000 or `null`,
+  and writes the actor and both numbers to the action log. The internal routes accept only the service token.
+- **Attack:** pin holds by crashing jobs, or let them pin a user out. **Control:** a hold older than `auth.fileReservationStaleSeconds` (1 hour) is freed on that
+  user's next file request. A job that delivers after that is not counted, so the setting must stay above the longest job.
+- **Attack:** stop file jobs on purpose, or convert through a link or an archive, to work for free. **Control:** a stopped job gives its slot
+  back and makes no file; links, archives and conversions take their slot in one place (`FileSlotManager` of file-service), where the work is done.
+- **Attack:** retry a failed AI file to have it counted as a plain one, or the other way round. **Control:** the job keeps the feature it was
+  reserved as and every retry reserves that one.
+- **Attack:** kill or outlast a translation so its token reservation is settled on another day or never. **Control:** the reservation has a name,
+  is written on the job before it is taken, and is settled once against its own day, week and month.
+- **Attack:** send jobs that always fail, since a failed job is free (owner decision). **Control:** `auth.fileFailuresPerHour` (30) caps the failed
+  runs of both features per user and hour; past it a reserve is refused. The worker's one media job at a time, its queue, timeout and input
+  limits, and the edge rate limits bound the rest. **Residual:** administrators are not capped, and neither are runs made while a reserve cannot be reached.
+- **Attack:** make failing jobs look like "busy", which is not counted as a failure. **Control:** no caller of the public API names the reason.
+  file-service and file-generation-service say `BUSY` only when the worker or the scanner never got the file; the worker's server, not the engine
+  that reads the file, marks an answer `turnedAway`. Running out of time, memory or disk after the start is a failure, and so is a scan or
+  a save where one try did connect: a file that kills the scanner is counted, although every later try finds it gone.
+- **Attack:** get platform audio or video without end, since it takes no daily slot. **Control:** `platform-media.perUserPerDay` (20) with its size,
+  length and one-at-a-time limits (ADR-320). The hand-back itself costs no tokens and no slot; only the summary uses a model, and it is charged as tokens
+  (owner allowed, 2026-12-22).
+- **Attack (ADR-319, 2026-12-23):** cause "our fault" on purpose to get free model output, or to be paid back twice. **Control:** the refund of the tokens
+  of a failed file try is decided by one pure rule over the release code (`fileTryEndVerdict`; Stop, the user's own file or scan failure, a plan limit,
+  a writer's own refusal and any unknown code are never ours) and by the whole turn (one delivered file, or one open hold, ends it). It moves only the
+  calls named `filetry:<userMessageId>:<regenerateCounter>:<tag>` in `token_call_charges`, each once (a Redis marker, then a database claim in the
+  same transaction as the ledger), never above what was charged, never across users, never into a rolled-over window. The credit side reuses
+  `CreditJobRefundService` (once per hold, `pending` while a hold is open). The text of a failed try is never shown, and `auth.fileTryRefundsPerHour`
+  (10 per user and hour) caps the refunds; past it the tokens stay charged (`CAPPED`). **Residual:** a refund followed by a retry that delivers a file
+  costs us that model call; a crafted file that makes our own worker fail is bounded only by the cap; the free credit-connector request count of a refunded
+  call is not given back; translation jobs meter themselves and are not covered.
+- **Residual:** administrators and users with no plan are observed, never limited, so their duplicate deliveries are not detected either.
+- **Residual:** if auth-service cannot be reached the calling service decides; ADR-110 lets a count (not money) fail open.
+
 ## 3. What ClawAI is _not_
 
 **Tokenization does not make this PCI compliant.** Using hosted checkout means

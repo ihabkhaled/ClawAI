@@ -149,6 +149,10 @@ updates:
     directory: /apps/claw-security-watchdog
     schedule:
       interval: weekly
+  - package-ecosystem: docker
+    directory: /apps/claw-convert-worker
+    schedule:
+      interval: weekly
 
   # GitHub Actions used by .github/workflows/*.yml
   - package-ecosystem: github-actions

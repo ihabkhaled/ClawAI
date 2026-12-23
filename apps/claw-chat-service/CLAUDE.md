@@ -198,6 +198,25 @@ delivery already made releases its hold instead.
   delegated branch of `reservePaygHold` do.
 - Spec: `turn-charged-once.spec.ts`.
 
+## A file try that ends through our fault gives its tokens back (ADR-319, 2026-12-23)
+
+The model that writes a file (`FileGenerationDispatchManager`, ledger context `FILE_GENERATION`) and the model steps of a file turn
+(`FileHelperModelManager`: office edit plan, platform summary) are the user's call, charged by the chokepoint above. A try that ends with no file
+through our fault gets those tokens back.
+
+- **Every call of a try is named.** Its `requestId` is `filetry:<userMessageId>:<regenerateCounter>:<tag>` (`file-try-charge.utility.ts`: `writerCallId`,
+  `fileTryCallId`, `chargeIdOf`; 128 characters at most, no colon inside a part). `settlePaygHold` and `recordChokepointUsage` pass it on as
+  `chargeId` to `internal/quota/finalize`, and a credit hold keeps it as its request id. A new model call inside a file try must be given one.
+- **Say how a try ended.** `hold.release(reason, code)` carries a code; `file-try-end.utility.ts` (`thrownTryEnd`, `isOurFaultEnd`) maps a thrown error
+  (a Stop is `CANCELLED`, never ours). Whether a code is ours is one pure function, `fileTryEndVerdict` in `@claw/shared-types`; do not re-decide it here.
+- **Ask for the refund in one place per path.** The writer path calls `withRefundNotice` (`file-try-refund-notice.utility.ts`) after the release; the file-turn
+  path calls `withRefundedOutcome` (`file-turn/utilities/file-try-refund-outcome.utility.ts`) once in `FileDispatchManager.run`. Both go through
+  `AccessControlService.refundFileTry`, which never throws (a failed ask is `PENDING`: auth-service's sweeper finishes it).
+- **The sentence "nothing was charged" (13 languages, `FILE_TRY_REFUNDED_TEXT`) is added only when auth-service answers `REFUNDED`.** Never say it on any
+  other answer. A failed file whose reply was already sent (a job that fails later) gets the refund from the sweeper; the file card shows the state.
+- Specs: `file-generation-dispatch.refund.spec.ts`, `file-try-refund-notice.utility.spec.ts`, `file-try-end.utility.spec.ts`,
+  `file-try-charge.utility.spec.ts`, `file-turn/__tests__/file-try-refund-outcome.utility.spec.ts`.
+
 ## Chat billing gaps: quota, deadlines, caller holds, picked reviewers (2026-11-29)
 
 Four rules. Each had a failing spec first. Not run live.
@@ -1077,7 +1096,12 @@ text>)` again. Credit refusals → `ProviderCreditExhaustedException`
   failure.
 - A refusal returns `fileLimitResponse`, which becomes
   `metadata.type='file_limit'` on the message. Never throw it: the send
-  already returned 201.
+  already returned 201. File work done without a model (convert, pack, unpack, resize) is another
+  allowance (`FILE_TRANSFORM`): its refusal passes `'FILE_TRANSFORM'` and the locale, says "file tasks", and
+  stores `fileLimit.feature`, so the card never says "AI-written files".
+- A writer that answers with a refusal or an apology (`writer-decline.utility.ts`: short, opens with a refusal to
+  help, 13 languages and spoken Arabic) is shown as chat text, makes no file and gives the place back
+  (`HANDED_OVER`). A real letter of apology is content and still becomes a file.
 - `reserveFeature` fails open when auth-service is unreachable. That is
   deliberate: a plan limit is a business rule, not security.
 
@@ -2796,7 +2820,9 @@ Both models failing delivers a sources-only PARTIAL in the chat message and writ
 - The planner also names the output format (ZIP, 7z or other) and whether Windows Explorer must open it.
 - A planner model picks read / extract / re-pack / nothing; `archive-planner.utility.ts` is only the fallback.
 - It answers with a fixed reply plus `metadata.archiveResult`. Never let a model write or zip extracted bytes, and
-  never announce a file before file-service says it is stored.
+  never announce a file before file-service says it is stored. The reply is in the user's language (13, from
+  `archive-replies.constants.ts`; `archiveReplyLocale` takes the routed language, else the newest message with words
+  of its own, never a password). `FILES_NOT_ALLOWED` and `PERMISSIONS_UNREAD` have their own sentences.
 - Passwords come from the user's messages (`archive-password.utility.ts`). Only `clear` values (by a label, or the reply
   to our question) may protect a new archive. A word taken for its shape is only tried and hidden, and only in a message
   that mentions a password or answers us. Only `kept` values are hidden on other turns; always whole words.
@@ -2805,7 +2831,74 @@ Both models failing delivers a sources-only PARTIAL in the chat message and writ
   through `redactArchivePasswords`. Keep that true for any new sender.
 - The reply to the source-password question never locks the new archive, whatever the planner answered
   (`withoutAnswerAsNewPassword`); only the interrupted request can ask for that.
-- Only the normal send path runs it. Compare, Consensus and Escalation do not yet.
+- It runs as one lane of the file turn below, on every chat surface.
+
+## The file turn (ADR-318, 2026-12-22)
+
+`modules/file-turn` is the one place a message becomes file work, on every surface (rules/59). Routing's model
+reads the message; `FileTurnManager` finds the sources and hands the job over. Never add a second path beside it.
+
+- Who makes a format comes from the capability matrix (`routesFor`), never from a model. A new engine row in
+  `@claw/shared-types` is picked up without a change here.
+- **One rule for every lane:** a way is taken only when every asked operation has a place in it and every source is read
+  by it. `laneOffers` says what each lane takes, `routesFor` puts the rest in a job before or after it (`FileChainManager`,
+  one slot, step files removed), and what fits nowhere comes back in `blocked` or `left` and is said by name. Never pick a
+  lane that ignores an operation, and never read `sources[0]` alone.
+- A wording change beside an operation or a type (`changesWords`, or `mayChangeWords` settled by the helper) is part of the
+  plan (`FilePlan.rewords`): only a lane that rewrites or edits the text may take it. Never drop it for the operation.
+- `file-turn.routes-matrix.spec.ts` and `file-turn.property.spec.ts` fail when an operation or a source disappears
+  without a word. After a change here run them wide: `FILE_MATRIX_EVERY=1` (three minutes) and `FILE_PROPERTY_EVERY=311`.
+- CREATE from a source is always written by a model, never a plain conversion. A table is never typed again by a model:
+  the edit plan gives data operations or exact replacements, and a translation goes through a workbook.
+- A writer that stopped for length is asked to go on (`written-content.utility.ts`); a file still cut, or a new version of
+  a source longer than what a model is given, is refused, never handed over. File names go to a writer as quoted data.
+- `NONE` with no source = the turn goes on to the models; `WORK` = one writer model writes it; `REPLY` = answered.
+- Never consume an allowance slot here. The service that verified the file does; chat only gives a slot back when no
+  job started. The key is message, slot number and `fileRunCounter` (raised by regenerate and edit).
+- A question keeps its sources and its request (`metadata.fileTurn.pending`); an exact answer is finished with no
+  model (`completePending`), anything else goes back to routing as `pendingQuestion`.
+- A password never reaches a model, a log or metadata; a delete token never leaves the server. Deleting needs the
+  card's click or a plain yes; sending only ever writes a card.
+- Read a yes with `readConfirmation(text, question)` only: an unknown word, a condition or a question is never a yes.
+- What a password is for comes from `passwordPurposes`: a lock stays `SECRET_n` everywhere, a Wi-Fi password for a sign is
+  printed. `settlePasswords` adds a lock routing missed. Never mask or unmask by yourself.
+- A model call of a file step goes through `FileHelperModelManager.ask`, so the user pays for it. Never
+  `ResearchGateService.askPlanner`, which charges nobody.
+- `file-turn.cases.spec.ts` runs every row of `tools/file-cases` with a scripted planner and with none. Add the
+  sentence there first. `NO_FILE` and `NEAREST_TYPE` list what no engine makes: shorten them, never lengthen them
+  to pass.
+- Call `startFileWork()` before anything is made, fetched or changed. A surface asks `claims()`, which ends there: work
+  that starts without it would run inside the send's own request, and twice.
+- A surface (Compare, Consensus, Escalation, the labs) never makes the file in its request. It stores the message,
+  publishes `message.routed` with `fileTurnOnly` and answers at once. A `fileTurnOnly` turn never reaches a model.
+- `message.routed` is delivered again after a restart. A repeat looks up the job of its reservation; while the first run
+  holds the lease it throws `FileStillRunningError`, which only `handleChatTurn` catches (it waits and asks again). Never
+  turn it into a fallback, an error row or "already handled".
+- Service calls take their wait and Stop from `fileCallLimits`. Stop releases the slot as `CANCELLED`; a hold passed on
+  (`holdId`) is settled by the service that got it, never here.
+- **A Stop carried over routing's reading must outlive it** (2026-12-23). A Stop pressed before the turn reaches
+  chat-service finds no run and is carried (`STREAM_CANCEL_CARRY_TTL_SECONDS`, four times `FILE_WORK_LOOK_MAX_MS`, 120 s); the next `register` for the thread
+  starts stopped. At 20 s it expired while routing read the message (up to 25 s), the turn ran to the end and the user's
+  Stop did nothing. The next send, edit or regenerate forgets a carry (`forgetCarriedStop`). Never shorten it again.
+- **A Stop that crosses the end of a job gives the file, not "stopped"**: when the hang-up fails, `FileTransformClient.runOnce`
+  asks file-service for the slot's finished result first. A file that was made and stored is handed over; the slot is
+  already counted, so "stopped, no file" would charge for a file the user never sees.
+- A stopped turn that keeps a finished file says so (`stoppedPart`, 13 languages), so the user is not left to guess why
+  one of three formats is missing. The release reason stays `CANCELLED`, which is how a Stop is told from our own fault.
+- **Names of files made from several files** (`file-output-name.utility.ts`, words in `FILE_OUTPUT_WORDS`, 13
+  languages): a join is `merged.<ext>` (`MERGE` in the ops of a job with two or more sources), a pack of several files
+  is `archive.<ext>`, a translation is `<own name>-<language tag>.<ext>` (`stock-table-ar.xlsx`). `workerRequest` sends
+  them as `outputName`; `renderBodyOf` as `filename`, kept to 200 characters so the 255 of the renderer holds. A name the
+  plan already set (the Office edit keeps the file's own) is never replaced. file-service still sanitises every name.
+- **Progress of a file turn** (`FileJob.step`, `fileStepSink`): `reading` when the turn is known to be file work
+  (`startFileWork`), `making` and `checking` around each converter call (`FileTransformClient.run`). They go out as
+  `RESPONSE_STREAMING` stages `file-turn:<step>`, labels in `FILE_STEP_LABELS` (13 languages); the panel updates a stage by
+  its id. After a Stop the last step is left open, the Stop reply closes the panel. When the file step starts it clears the
+  narration log, and a `FILE` turn says "back to the model" only after the file step (`narrateAnswering`): a conversion has
+  no model to go back to. The planner's "I can answer directly" line is written before routing and is already streamed.
+- **Doubtful cells are said once, in the reply text** (`resultNotes`): the text is stored, survives a reload, copy,
+  export and speech, and is in the chat's language. `resultsReply` removes `info.ocr.numbersToCheck` from
+  `metadata.fileTransform.results`, so the card (`file-result-notes.utility.ts` in the frontend) has nothing to repeat.
 
 ## Handing back a linked or attached file (ADR-315, 2026-12-22)
 

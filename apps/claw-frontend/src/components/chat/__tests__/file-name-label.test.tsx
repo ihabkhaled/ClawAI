@@ -13,4 +13,17 @@ describe('FileNameLabel', () => {
     // `truncate` alone wraps anywhere on touch (globals.css); it must never be the clipping class here.
     expect(label.className).not.toMatch(/(^|\s)truncate(\s|$)/u);
   });
+
+  it('starts beside its icon whichever way the name is written', () => {
+    // A block as wide as the card puts an Arabic name at the far edge of an English card, and the reverse.
+    render(<FileNameLabel filename="تقرير.pdf" />);
+    const label = screen.getByText('تقرير.pdf');
+    expect(label).toHaveClass('w-fit', 'max-w-full');
+    expect(label).toHaveAttribute('dir', 'auto');
+  });
+
+  it('leaves out direction marks that make a program look like a picture', () => {
+    render(<FileNameLabel filename={'holiday\u202Egpj.exe'} />);
+    expect(screen.getByText('holidaygpj.exe')).toHaveAttribute('title', 'holidaygpj.exe');
+  });
 });

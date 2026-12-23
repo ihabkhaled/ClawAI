@@ -138,7 +138,7 @@ describe('InternalFileGenerationController', () => {
       retryGeneration: vi.fn(),
     };
     eventsMock = { subscribe: vi.fn() };
-    pdfMock = { render: vi.fn().mockReturnValue(Buffer.from('%PDF-1.7')) };
+    pdfMock = { render: vi.fn().mockResolvedValue(Buffer.from('%PDF-1.7')) };
     const module: TestingModule = await Test.createTestingModule({
       controllers: [InternalFileGenerationController],
       providers: [
@@ -160,9 +160,9 @@ describe('InternalFileGenerationController', () => {
     expect(result).toEqual({ generationId: 'g1', status: 'QUEUED', format: 'PDF' });
   });
 
-  it('render-pdf streams the rendered bytes with no-store and stores nothing', () => {
+  it('render-pdf streams the rendered bytes with no-store and stores nothing', async () => {
     const response = { setHeader: vi.fn(), send: vi.fn() };
-    controller.renderPdf({ content: '# History', title: 'Keynote' }, response as never);
+    await controller.renderPdf({ content: '# History', title: 'Keynote' }, response as never);
     expect(pdfMock.render).toHaveBeenCalledWith('# History', 'Keynote');
     expect(response.setHeader).toHaveBeenCalledWith('Content-Type', 'application/pdf');
     expect(response.setHeader).toHaveBeenCalledWith('Cache-Control', 'private, no-store');

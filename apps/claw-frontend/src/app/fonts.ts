@@ -28,6 +28,9 @@ export const editorialDisplay = localFont({
   display: 'swap',
   variable: '--font-editorial-display',
   preload: false,
+  // Our own stand-in (`styles/display-font-fallback.css`): the generated one was Arial Regular, 9% too narrow at 800.
+  adjustFontFallback: false,
+  fallback: ['ArchivoFallback'],
 });
 
 export const editorialMono = localFont({

@@ -1,33 +1,49 @@
 import {
   HttpStatus,
+  Inject,
   Injectable,
   Logger,
   type OnModuleDestroy,
   type OnModuleInit,
+  Optional,
 } from '@nestjs/common';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
+import { CachedSettingsReader } from '@claw/shared-settings';
+import { FileFormat as ContractFormat } from '@claw/shared-types';
 import { FileGenerationKind, FileGenerationStatus } from '../../../generated/prisma';
 import { FileGenerationRepository } from '../repositories/file-generation.repository';
 import { FileExecutionManager } from '../managers/file-execution.manager';
+import { FileRenderManager } from '../managers/file-render.manager';
+import { SourceFileClient } from '../clients/source-file.client';
+import { TranslationModelClient } from '../clients/translation-model.client';
+import { documentTranslationSettings, DocumentTranslator } from '../../document-translation';
 import { FileGenerationEventsService } from './file-generation-events.service';
+import { SharedFileOutputVerifier } from './file-output.verifier';
+import { FileGenerationAllowance } from './file-generation-allowance';
+import { FileGenerationJobRunner } from './file-generation-job.runner';
+import { FileGenerationQueue } from './file-generation-queue';
+import { FileGenerationSettings } from './file-generation-settings';
+import { JobTokenHolds } from './job-token-holds';
+import { FILE_GENERATION_SETTINGS } from '../constants/file-generation.settings';
 import {
-  FORMAT_TO_EXTENSION,
-  FORMAT_TO_MIME_TYPE,
-  WRITABLE_FORMATS,
-} from '../../../common/constants';
+  FILE_OUTPUT_VERIFIER,
+  FINISHED_STATUSES,
+  RETRYABLE_STATUSES,
+} from '../constants/file-generation-queue.constants';
+import {
+  type FileAllowanceFeature,
+  type FileOutputVerifier,
+} from '../types/file-generation-queue.types';
+import { FORMAT_TO_EXTENSION } from '../../../common/constants';
 import {
   EXPORT_MODEL,
   EXPORT_PROMPT,
   EXPORT_PROVIDER,
   FILE_ASSET_SWEEP_BATCH,
   FILE_ASSET_SWEEP_INTERVAL_MS,
-  FILE_ASSET_TTL_MS,
 } from '../constants/file-asset.constants';
 import { cleanTitle, deriveFileIdentity, filenameBase } from '../utilities/file-identity.utility';
-import { describeGenerationFailure } from '../utilities/generation-failure.utility';
 import {
-  documentTitleFromFilename,
-  fileAssetDownloadPath,
   isAssetExpired,
   safeDownloadFilename,
   toGenerationView,
@@ -35,12 +51,19 @@ import {
 } from '../utilities/file-asset.utility';
 import {
   type FileAssetDownload,
-  type FileGenerationAssetRecord,
   type FileGenerationRecord,
   type FileGenerationView,
+  type FileIdentity,
   type GenerateFileParams,
-  TERMINAL_STATUSES,
 } from '../types/file-generation.types';
+import { type RenderOptions } from '../types/file-render-job.types';
+import { reservationEvents } from '../utilities/job-hold.utility';
+import {
+  contentFormatOf,
+  kindOf,
+  renderOptionsOf,
+  specTitle,
+} from '../utilities/render-kind.utility';
 import { type ExportFileDto, type ListFileGenerationsQueryDto } from '../dto/generate-file.dto';
 import { BusinessException } from '../../../common/errors';
 
@@ -48,25 +71,63 @@ import { BusinessException } from '../../../common/errors';
 export class FileGenerationService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(FileGenerationService.name);
 
+  private sweepTimer: ReturnType<typeof setInterval> | null = null;
+  private readonly settings: FileGenerationSettings;
+  private readonly allowance: FileGenerationAllowance;
+  private readonly queue: FileGenerationQueue;
+
   constructor(
     private readonly repository: FileGenerationRepository,
     private readonly executionManager: FileExecutionManager,
     private readonly eventsService: FileGenerationEventsService,
-    private readonly rabbitMQ: RabbitMQService,
-  ) {}
-
-  private sweepTimer: ReturnType<typeof setInterval> | null = null;
+    rabbitMQ: RabbitMQService,
+    @Optional() settingsReader?: CachedSettingsReader,
+    @Optional() @Inject(FILE_OUTPUT_VERIFIER) verifier?: FileOutputVerifier,
+  ) {
+    this.settings = new FileGenerationSettings(settingsReader);
+    this.allowance = new FileGenerationAllowance(repository);
+    const tokens = new JobTokenHolds(repository);
+    const renderer = new FileRenderManager(
+      executionManager,
+      this.settings,
+      new SourceFileClient(),
+      new DocumentTranslator(new TranslationModelClient(), tokens, () =>
+        this.settings.valuesOf(documentTranslationSettings),
+      ),
+    );
+    const runner = new FileGenerationJobRunner(
+      repository,
+      renderer,
+      executionManager,
+      eventsService,
+      rabbitMQ,
+      this.allowance,
+      verifier ?? new SharedFileOutputVerifier(this.settings),
+      this.settings,
+      tokens,
+    );
+    this.queue = new FileGenerationQueue(
+      repository,
+      runner,
+      this.allowance,
+      eventsService,
+      this.settings,
+      tokens,
+    );
+  }
 
   onModuleInit(): void {
     this.sweepTimer = setInterval(() => {
       void this.sweepExpiredAssets();
     }, FILE_ASSET_SWEEP_INTERVAL_MS);
+    this.queue.start();
   }
 
-  onModuleDestroy(): void {
+  async onModuleDestroy(): Promise<void> {
     if (this.sweepTimer !== null) {
       clearInterval(this.sweepTimer);
     }
+    await this.queue.stop();
   }
 
   /**
@@ -92,7 +153,7 @@ export class FileGenerationService implements OnModuleInit, OnModuleDestroy {
         HttpStatus.GONE,
       );
     }
-    const extension = FORMAT_TO_EXTENSION[generation.format] ?? 'txt';
+    const extension = FORMAT_TO_EXTENSION[generation.format];
     return {
       stream: await this.executionManager.openStoredFile(asset.storageKey),
       mimeType: asset.mimeType,
@@ -108,16 +169,26 @@ export class FileGenerationService implements OnModuleInit, OnModuleDestroy {
    */
   async rebuildForUser(generationId: string, userId: string): Promise<FileGenerationRecord> {
     const generation = await this.getByIdForUser(generationId, userId);
-    if ((generation.content ?? '').length === 0) {
-      throw this.nothingToRebuildFrom();
+    const { sourceFileId } = (generation.renderOptions ?? {}) as RenderOptions;
+    const hasInput = (generation.content ?? '').length > 0 || sourceFileId !== undefined;
+    // A translation is not free: it would call the model and spend tokens again.
+    if (!hasInput || generation.kind === FileGenerationKind.TRANSLATION) {
+      throw new BusinessException(
+        'Nothing to rebuild this file from',
+        'FILE_CONTENT_UNAVAILABLE',
+        HttpStatus.CONFLICT,
+      );
     }
-    this.refuseNextReleaseFile(generation);
+    // Only a file that was delivered once rebuilds for free; a failed one is retried and counted.
+    if (generation.status !== FileGenerationStatus.COMPLETED && generation.assets.length === 0) {
+      throw this.notRetryable();
+    }
+    await this.assertRoomFor(userId);
     this.logger.log(`rebuildForUser: rebuilding ${generationId}`);
-    await this.repository.updateStatus(generationId, FileGenerationStatus.QUEUED, {
-      errorCode: undefined,
-      errorMessage: undefined,
-    });
-    void this.processJob(generationId);
+    if (!(await this.repository.requeue(generationId, FINISHED_STATUSES))) {
+      throw this.notRetryable();
+    }
+    void this.queue.pump();
     return this.getById(generationId);
   }
 
@@ -143,37 +214,44 @@ export class FileGenerationService implements OnModuleInit, OnModuleDestroy {
     return swept;
   }
 
+  /**
+   * Queues text that is already written. It is never refused for a full queue: a model was paid for
+   * the text, so refusing here would lose it. The queue's own limits decide when it runs.
+   *
+   * One reservation is one file: a repeated request answers the job it already has. A failed job gave its reservation
+   * back, so there the caller took it again and wants a new one.
+   */
   async enqueueGeneration(params: GenerateFileParams): Promise<FileGenerationRecord> {
-    const identity = deriveFileIdentity(params.content, params.prompt, params.format);
-    const extension = FORMAT_TO_EXTENSION[params.format] ?? 'txt';
-    // An export's title is the user's; it is cleaned like any other name.
-    const requested = params.filename === undefined ? '' : cleanTitle(params.filename);
-    const title = requested === '' ? identity.title : requested;
-    const filename =
-      requested === ''
-        ? `${identity.filenameBase}.${extension}`
-        : `${filenameBase(requested)}.${extension}`;
-
-    const record = await this.repository.create({
-      userId: params.userId,
-      threadId: params.threadId,
-      userMessageId: params.userMessageId,
-      assistantMessageId: params.assistantMessageId,
-      prompt: params.prompt,
-      content: params.content,
-      format: params.format,
-      filename,
-      title,
-      ...(identity.description === null ? {} : { description: identity.description }),
-      provider: params.provider,
-      model: params.model,
-    });
-
-    await this.repository.createEvent({
-      generationId: record.id,
-      status: 'QUEUED',
-      payloadJson: { format: record.format, filename },
-    });
+    const known = await this.jobOfReservation(params);
+    if (known !== null) {
+      this.logger.log(`enqueueGeneration: repeat of ${known.id}`);
+      return known;
+    }
+    const kind = kindOf(params);
+    const renderOptions = renderOptionsOf(params);
+    const { description, filename, title } = this.namesOf(params, kind);
+    const record = await this.repository.create(
+      {
+        userId: params.userId,
+        threadId: params.threadId,
+        userMessageId: params.userMessageId,
+        assistantMessageId: params.assistantMessageId,
+        prompt: params.prompt,
+        content: params.content,
+        format: params.format,
+        kind,
+        ...(renderOptions === undefined ? {} : { renderOptions }),
+        filename,
+        title,
+        ...(description === null ? {} : { description }),
+        provider: params.provider,
+        model: params.model,
+      },
+      [
+        { format: params.format, kind, filename },
+        ...reservationEvents(params.reservationId, params.reservationFeature),
+      ],
+    );
 
     this.eventsService.publish({
       generationId: record.id,
@@ -184,7 +262,7 @@ export class FileGenerationService implements OnModuleInit, OnModuleDestroy {
     });
 
     this.logger.log(`file_generation.enqueued id=${record.id} format=${record.format}`);
-    void this.processJob(record.id);
+    void this.queue.pump();
 
     return record;
   }
@@ -192,6 +270,19 @@ export class FileGenerationService implements OnModuleInit, OnModuleDestroy {
   async getById(id: string): Promise<FileGenerationRecord> {
     const record = await this.repository.findById(id);
     if (!record) {
+      throw new BusinessException(
+        'File generation not found',
+        'FILE_GENERATION_NOT_FOUND',
+        HttpStatus.NOT_FOUND,
+      );
+    }
+    return record;
+  }
+
+  /** The job a reservation was used for, so a caller that lost its answer finds the file again. */
+  async getByReservation(userId: string, reservationId: string): Promise<FileGenerationRecord> {
+    const record = await this.repository.findByReservation(userId, reservationId);
+    if (record === null) {
       throw new BusinessException(
         'File generation not found',
         'FILE_GENERATION_NOT_FOUND',
@@ -218,6 +309,7 @@ export class FileGenerationService implements OnModuleInit, OnModuleDestroy {
    * converters, owner-only download and one-hour life as a generated file.
    */
   async exportForUser(userId: string, dto: ExportFileDto): Promise<FileGenerationRecord> {
+    await this.assertRoomFor(userId);
     return this.enqueueGeneration({
       userId,
       prompt: EXPORT_PROMPT,
@@ -265,199 +357,120 @@ export class FileGenerationService implements OnModuleInit, OnModuleDestroy {
     return this.retryGeneration(generationId);
   }
 
+  /** Only a failed job runs again, a bounded number of times. */
   async retryGeneration(generationId: string): Promise<FileGenerationRecord> {
-    this.refuseNextReleaseFile(await this.getById(generationId));
-    this.logger.log(`retryGeneration: retrying file generation ${generationId}`);
-    await this.repository.updateStatus(generationId, FileGenerationStatus.QUEUED, {
-      errorCode: undefined,
-      errorMessage: undefined,
-    });
+    // Counted, and its holds read, before the status is read: a retry that is already counted is then seen running, so two
+    // clicks on one failure always reserve under the same key.
+    const retries = await this.repository.countFlaggedEvents(generationId, 'retried');
+    const holds = await this.allowance.open(generationId);
+    const generation = await this.getById(generationId);
+    if (!RETRYABLE_STATUSES.includes(generation.status)) {
+      throw this.notRetryable();
+    }
+    if (retries >= this.settings.get(FILE_GENERATION_SETTINGS.maxRetries)) {
+      throw new BusinessException(
+        'This file has been retried too many times; ask for it again in the chat',
+        'FILE_RETRY_LIMIT',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    await this.assertRoomFor(generation.userId);
+    const hold = await this.allowance.reserveForRetry(
+      generationId,
+      generation.userId,
+      retries + 1,
+      holds,
+    );
+    if (!hold.allowed) {
+      const { used, limit, window } = hold;
+      throw new BusinessException(
+        'Your file allowance is used up',
+        'FILE_ALLOWANCE_EXHAUSTED',
+        HttpStatus.TOO_MANY_REQUESTS,
+        { used, limit, window },
+      );
+    }
+    if (!(await this.requeueRetry(generationId, hold.reservationId, hold.feature))) {
+      throw this.notRetryable();
+    }
     this.logger.log(`file_generation.retried id=${generationId}`);
-    void this.processJob(generationId);
+    void this.queue.pump();
     return this.getById(generationId);
   }
 
-  /**
-   * A file of the next release, met after a rollback to this one: its content can be a specification, and it needs a
-   * renderer this release does not have. Trying would turn a finished file into a failed one.
-   */
-  private refuseNextReleaseFile({ kind, format }: FileGenerationRecord): void {
-    if (
-      kind !== FileGenerationKind.DOCUMENT ||
-      !WRITABLE_FORMATS.some((writable) => writable === format)
-    ) {
-      throw this.nothingToRebuildFrom();
+  private async jobOfReservation({
+    reservationId,
+    userId,
+  }: GenerateFileParams): Promise<FileGenerationRecord | null> {
+    const known =
+      reservationId === undefined
+        ? null
+        : await this.repository.findByReservation(userId, reservationId);
+    return known === null || RETRYABLE_STATUSES.includes(known.status) ? null : known;
+  }
+
+  /** The retry and its hold are written together, or the slot goes back. */
+  private async requeueRetry(
+    id: string,
+    reservationId: string | null,
+    feature?: FileAllowanceFeature,
+  ): Promise<boolean> {
+    let queued = false;
+    try {
+      queued = await this.repository.requeue(id, RETRYABLE_STATUSES, [
+        { retried: true },
+        ...reservationEvents(reservationId ?? undefined, feature),
+      ]);
+    } finally {
+      if (!queued && reservationId !== null) {
+        await this.allowance.releaseUnused(id, reservationId);
+      }
+    }
+    return queued;
+  }
+
+  private namesOf(
+    params: GenerateFileParams,
+    kind: FileGenerationKind,
+  ): { title: string; filename: string; description: string | null } {
+    const { description, filenameBase: base, title } = this.identityOf(params, kind);
+    // An export's title is the user's; it is cleaned like any other name.
+    const requested = cleanTitle(
+      params.filename ?? (kind === FileGenerationKind.DOCUMENT ? '' : specTitle(params.content)),
+    );
+    const extension = FORMAT_TO_EXTENSION[params.format];
+    return requested === ''
+      ? { title, filename: `${base}.${extension}`, description }
+      : { title: requested, filename: `${filenameBase(requested)}.${extension}`, description };
+  }
+
+  /** Only Markdown names a file by its heading; a spec, a manifest or a cue list does not. */
+  private identityOf(params: GenerateFileParams, kind: FileGenerationKind): FileIdentity {
+    if (kind === FileGenerationKind.DOCUMENT) {
+      return deriveFileIdentity(params.content, params.prompt, params.format);
+    }
+    const isText =
+      kind === FileGenerationKind.NICHE && contentFormatOf(params) === ContractFormat.MD;
+    return deriveFileIdentity(isText ? params.content : '', params.prompt, 'MD');
+  }
+
+  private async assertRoomFor(userId: string): Promise<void> {
+    const limit = this.settings.get(FILE_GENERATION_SETTINGS.maxActiveJobsPerUser);
+    if ((await this.repository.countActiveByUser(userId)) >= limit) {
+      throw new BusinessException(
+        `You already have ${String(limit)} files being made; wait for one to finish`,
+        'FILE_GENERATION_BUSY',
+        HttpStatus.TOO_MANY_REQUESTS,
+        { limit },
+      );
     }
   }
 
-  private nothingToRebuildFrom(): BusinessException {
+  private notRetryable(): BusinessException {
     return new BusinessException(
-      'Nothing to rebuild this file from',
-      'FILE_CONTENT_UNAVAILABLE',
+      'This file cannot be run again right now',
+      'FILE_GENERATION_NOT_RETRYABLE',
       HttpStatus.CONFLICT,
     );
-  }
-
-  private async processJob(generationId: string): Promise<void> {
-    const generation = await this.repository.findById(generationId);
-    if (!generation || (TERMINAL_STATUSES as readonly string[]).includes(generation.status)) {
-      return;
-    }
-
-    await this.transitionStatus(generationId, 'STARTING', generation);
-    await this.transitionStatus(generationId, 'CONVERTING', generation);
-
-    try {
-      await this.runSuccessfulConversion(generationId, generation);
-    } catch (error: unknown) {
-      await this.handleProcessJobFailure(generationId, generation, error);
-    }
-  }
-
-  private async runSuccessfulConversion(
-    generationId: string,
-    generation: FileGenerationRecord,
-  ): Promise<void> {
-    const buffer = await this.executionManager.convert(
-      generation.content ?? '',
-      generation.format,
-      generation.title ?? documentTitleFromFilename(generation.filename),
-    );
-
-    await this.transitionStatus(generationId, 'FINALIZING', generation);
-
-    const fileId = await this.persistGeneratedFile(generation, buffer);
-    const asset = await this.persistGeneratedAsset(generationId, generation, fileId, buffer.length);
-
-    await this.repository.updateStatus(generationId, FileGenerationStatus.COMPLETED, {
-      completedAt: new Date(),
-      latencyMs: Date.now() - generation.createdAt.getTime(),
-    });
-
-    await this.publishCompletionEvents(generationId, generation, fileId, asset);
-
-    this.logger.log(`file_generation.completed id=${generationId} format=${generation.format}`);
-  }
-
-  private async persistGeneratedFile(
-    generation: FileGenerationRecord,
-    buffer: Buffer,
-  ): Promise<string> {
-    const filename =
-      generation.filename ?? this.executionManager.generateFilename(generation.format);
-    return this.executionManager.storeFile({
-      userId: generation.userId,
-      filename,
-      format: generation.format,
-      buffer,
-    });
-  }
-
-  private async persistGeneratedAsset(
-    generationId: string,
-    generation: FileGenerationRecord,
-    fileId: string,
-    sizeBytes: number,
-  ): Promise<FileGenerationAssetRecord> {
-    const mimeType = FORMAT_TO_MIME_TYPE[generation.format] ?? 'application/octet-stream';
-    const created = await this.repository.createAsset({
-      generationId,
-      storageKey: fileId,
-      url: '',
-      downloadUrl: '',
-      mimeType,
-      sizeBytes,
-      expiresAt: new Date(Date.now() + FILE_ASSET_TTL_MS),
-    });
-    // The browser only ever sees this path: it names the asset, not the
-    // stored file, and the controller checks the owner on every download.
-    return this.repository.setAssetUrls(
-      created.id,
-      fileAssetDownloadPath(generationId, created.id),
-    );
-  }
-
-  private async publishCompletionEvents(
-    generationId: string,
-    generation: FileGenerationRecord,
-    fileId: string,
-    asset: FileGenerationAssetRecord,
-  ): Promise<void> {
-    const assetSummary = {
-      id: asset.id,
-      url: asset.url,
-      downloadUrl: asset.downloadUrl,
-      mimeType: asset.mimeType,
-      sizeBytes: asset.sizeBytes,
-      // The chat shows "available for N min" from these the moment the file lands.
-      expiresAt: asset.expiresAt?.toISOString() ?? null,
-      expiredAt: null,
-      createdAt: asset.createdAt.toISOString(),
-    };
-
-    await this.repository.createEvent({
-      generationId,
-      status: 'COMPLETED',
-      payloadJson: { assets: [assetSummary] },
-    });
-
-    this.eventsService.publish({
-      generationId,
-      status: 'COMPLETED',
-      provider: generation.provider,
-      model: generation.model,
-      format: generation.format,
-      assets: [assetSummary],
-    });
-
-    void this.rabbitMQ.publish('file.generated', {
-      generationId,
-      userId: generation.userId,
-      threadId: generation.threadId,
-      format: generation.format,
-      fileId,
-    });
-  }
-
-  private async handleProcessJobFailure(
-    generationId: string,
-    generation: FileGenerationRecord,
-    error: unknown,
-  ): Promise<void> {
-    const errorMsg = error instanceof Error ? error.message : 'Unknown error';
-    this.logger.error(`file_generation.failed id=${generationId}: ${errorMsg}`);
-    const failure = describeGenerationFailure(error);
-
-    await this.repository.updateStatus(generationId, FileGenerationStatus.FAILED, {
-      errorCode: failure.code,
-      errorMessage: failure.message,
-      completedAt: new Date(),
-    });
-
-    this.eventsService.publish({
-      generationId,
-      status: 'FAILED',
-      provider: generation.provider,
-      model: generation.model,
-      errorCode: failure.code,
-      errorMessage: failure.message,
-    });
-  }
-
-  private async transitionStatus(
-    generationId: string,
-    status: FileGenerationStatus,
-    generation: FileGenerationRecord,
-  ): Promise<void> {
-    const extra = status === FileGenerationStatus.STARTING ? { startedAt: new Date() } : {};
-    await this.repository.updateStatus(generationId, status, extra);
-    await this.repository.createEvent({ generationId, status });
-    this.eventsService.publish({
-      generationId,
-      status,
-      provider: generation.provider,
-      model: generation.model,
-      format: generation.format,
-    });
   }
 }

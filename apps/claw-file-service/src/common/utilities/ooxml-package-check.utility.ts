@@ -70,7 +70,8 @@ export function inspectOoxmlPackage(buffer: Buffer): FileValidationResult {
   return { valid: true, reason: 'ooxml_package_ok' };
 }
 
-function readCentralDirectory(buffer: Buffer): OoxmlPackagePart[] | 'too_many_parts' | null {
+/** Every entry of a ZIP whose structure is beyond doubt; null for one that readers could disagree on. */
+export function readCentralDirectory(buffer: Buffer): OoxmlPackagePart[] | 'too_many_parts' | null {
   const end = readEndRecord(buffer);
   if (end === null) {
     return null;
@@ -212,7 +213,11 @@ function isSafePartName(name: string): boolean {
   );
 }
 
-function readPart(buffer: Buffer, part: OoxmlPackagePart): Buffer | 'too_large' | 'unreadable' {
+/** One small part, inflated under a hard cap. */
+export function readPart(
+  buffer: Buffer,
+  part: OoxmlPackagePart,
+): Buffer | 'too_large' | 'unreadable' {
   const header = part.localHeaderOffset;
   if ((part.flags & ZIP_ENCRYPTED_FLAG) !== 0) {
     return 'unreadable';

@@ -320,7 +320,6 @@
     "apps/claw-chat-service/src/modules/chat-messages/constants/speech.constants.ts::TTS_VOICE_CANDIDATES_TIMEOUT_MS": "3000",
     "apps/claw-chat-service/src/modules/chat-messages/constants/speech.constants.ts::TTS_VOICE_CANDIDATES_TTL_MS": "60000",
     "apps/claw-chat-service/src/modules/chat-messages/constants/stream-cancellation.constants.ts::STREAM_CANCEL_ACTIVE_TTL_SECONDS": "3600",
-    "apps/claw-chat-service/src/modules/chat-messages/constants/stream-cancellation.constants.ts::STREAM_CANCEL_CARRY_TTL_SECONDS": "20",
     "apps/claw-chat-service/src/modules/chat-messages/constants/stream-progress.constants.ts::METRICS_THROTTLE_MS": "80",
     "apps/claw-chat-service/src/modules/chat-messages/constants/stream-progress.constants.ts::SIMULATED_CHUNK_DELAY_MS": "14",
     "apps/claw-chat-service/src/modules/chat-messages/constants/task-decomposition.constants.ts::DECOMPOSITION_TIMEOUT_MS": "60000",

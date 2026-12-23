@@ -2,6 +2,7 @@ import { HttpStatus, NotFoundException } from '@nestjs/common';
 import { ExecutionContextHost } from '@nestjs/core/helpers/execution-context-host';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { BusinessException } from '../../../common/errors';
 import { GlobalExceptionFilter } from '../global-exception.filter';
 
 // The error body-parser throws, built the way `http-errors` builds it.
@@ -59,6 +60,23 @@ describe('GlobalExceptionFilter', () => {
 
     expect(sent.status).toBe(HttpStatus.INTERNAL_SERVER_ERROR);
     expect(sent.body).toMatchObject({ message: 'Internal server error' });
+  });
+
+  it('sends the numbers of a refused allowance, and nothing else from the details', () => {
+    const details = { used: 15, limit: 15, planId: 'internal' };
+    const sent = send(new BusinessException('Used up', 'FILE_ALLOWANCE_EXHAUSTED', 429, details));
+
+    expect(sent.body).toMatchObject({ code: 'FILE_ALLOWANCE_EXHAUSTED', used: 15, limit: 15 });
+    expect(sent.body).not.toHaveProperty('planId');
+  });
+
+  it('sends the window of a refused allowance only when it is a word', () => {
+    const body = (window: unknown) =>
+      send(new BusinessException('x', 'FILE_ALLOWANCE_EXHAUSTED', 429, { used: 1, window })).body;
+
+    expect(body('HOUR')).toMatchObject({ used: 1, window: 'HOUR' });
+    expect(body(null)).not.toHaveProperty('window');
+    expect(body({ planId: 'internal' })).not.toHaveProperty('window');
   });
 
   it('still maps an HttpException to its own status', () => {

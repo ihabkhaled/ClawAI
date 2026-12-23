@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { EntitlementsService } from '../../../entitlements/services/entitlements.service';
+import { FileTryRefundService } from '../../../entitlements/services/file-try-refund.service';
 import { UnbilledThinkingRepository } from '../../repositories/unbilled-thinking.repository';
 import { FeatureUsageConsumptionService } from '../../services/feature-usage-consumption.service';
 import { QuotaService } from '../../services/quota.service';
@@ -44,6 +45,7 @@ describe('POST internal/quota/unbilled-thinking (ADR-267)', () => {
         { provide: QuotaService, useValue: quota },
         { provide: EntitlementsService, useValue: {} },
         { provide: FeatureUsageConsumptionService, useValue: {} },
+        { provide: FileTryRefundService, useValue: {} },
       ],
     }).compile();
     app = moduleRef.createNestApplication({ logger: false });

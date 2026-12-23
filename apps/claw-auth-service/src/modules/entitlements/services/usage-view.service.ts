@@ -89,9 +89,13 @@ export class UsageViewService {
     periodKey: string,
     limit: number | null,
   ): Promise<UsageWindowView> {
-    const used = await this.ledger.sumTotalTokens({ userId, ...range });
+    const [used, refunded] = await Promise.all([
+      this.ledger.sumTotalTokens({ userId, ...range }),
+      this.ledger.sumRefundedTokens({ userId, ...range }),
+    ]);
     return {
       used,
+      refunded,
       limit,
       remaining: limit === null ? null : Math.max(0, limit - used),
       periodKey,
@@ -112,10 +116,7 @@ export class UsageViewService {
       false,
     );
     const shown = Object.values(PlanFeatureKey).filter(
-      (feature) =>
-        // This release only knows the value, so that it can read the rows of the next one, which offers it.
-        feature !== PlanFeatureKey.FILE_TRANSFORM &&
-        (deepResearchPublic || feature !== PlanFeatureKey.DEEP_RESEARCH),
+      (feature) => deepResearchPublic || feature !== PlanFeatureKey.DEEP_RESEARCH,
     );
     return Promise.all(
       shown.map((feature) => {

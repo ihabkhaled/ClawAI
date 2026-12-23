@@ -4,3 +4,12 @@ declare module '*?raw' {
   const content: string;
   export default content;
 }
+
+// Vite's `import.meta.glob`, for specs that read a whole folder without building a file path at
+// run time. Only Vitest transforms it; production code never calls it.
+interface ImportMeta {
+  glob<T = unknown>(
+    pattern: string | string[],
+    options: { query?: string; import?: string; eager: true },
+  ): Record<string, T>;
+}

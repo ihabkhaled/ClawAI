@@ -1,5 +1,9 @@
 import { type Logger } from '@nestjs/common';
-import { BusinessException, PickedModelFailedException } from '../../../common/errors';
+import {
+  BusinessException,
+  FileStillRunningError,
+  PickedModelFailedException,
+} from '../../../common/errors';
 import type { LlmResponse, MessageRoutedData, ThreadSettings } from '../types/execution.types';
 import type {
   CandidateChainState,
@@ -357,7 +361,8 @@ export class CandidateChainManager {
     try {
       return await this.runCandidateInner(args);
     } catch (error: unknown) {
-      if (error instanceof BusinessException && error.code === 'STREAM_CANCELLED') {
+      const isWaiting = error instanceof FileStillRunningError;
+      if (isWaiting || (error instanceof BusinessException && error.code === 'STREAM_CANCELLED')) {
         throw error;
       }
       this.emitCandidateFailure(

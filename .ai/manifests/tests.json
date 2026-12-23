@@ -8,9 +8,17 @@
       "runner": "vitest",
       "testFiles": 5
     },
+    "@claw/shared-convert": {
+      "runner": "vitest",
+      "testFiles": 3
+    },
     "@claw/shared-entitlements": {
       "runner": "vitest",
-      "testFiles": 15
+      "testFiles": 16
+    },
+    "@claw/shared-output-verify": {
+      "runner": "vitest",
+      "testFiles": 5
     },
     "@claw/shared-rabbitmq": {
       "runner": "vitest",
@@ -18,7 +26,7 @@
     },
     "@claw/shared-settings": {
       "runner": "vitest",
-      "testFiles": 6
+      "testFiles": 7
     },
     "@claw/shared-settings-nest": {
       "runner": "vitest",
@@ -26,11 +34,11 @@
     },
     "@claw/shared-types": {
       "runner": "vitest",
-      "testFiles": 13
+      "testFiles": 16
     },
     "@claw/shared-utilities": {
       "runner": "vitest",
-      "testFiles": 71
+      "testFiles": 72
     },
     "claw-agent-service": {
       "runner": "vitest",
@@ -38,15 +46,15 @@
     },
     "claw-audit-service": {
       "runner": "vitest",
-      "testFiles": 51
+      "testFiles": 52
     },
     "claw-auth-service": {
       "runner": "vitest",
-      "testFiles": 336
+      "testFiles": 352
     },
     "claw-chat-service": {
       "runner": "vitest",
-      "testFiles": 556
+      "testFiles": 618
     },
     "claw-client-logs-service": {
       "runner": "vitest",
@@ -56,17 +64,21 @@
       "runner": "vitest",
       "testFiles": 77
     },
+    "claw-convert-worker": {
+      "runner": "vitest",
+      "testFiles": 41
+    },
     "claw-file-generation-service": {
       "runner": "vitest",
-      "testFiles": 31
+      "testFiles": 63
     },
     "claw-file-service": {
       "runner": "vitest",
-      "testFiles": 169
+      "testFiles": 196
     },
     "claw-frontend": {
       "runner": "vitest",
-      "testFiles": 1479
+      "testFiles": 1497
     },
     "claw-health-service": {
       "runner": "vitest",
@@ -78,7 +90,7 @@
     },
     "claw-live-service": {
       "runner": "vitest",
-      "testFiles": 350
+      "testFiles": 355
     },
     "claw-llamacpp-service": {
       "runner": "vitest",
@@ -106,7 +118,7 @@
     },
     "claw-routing-service": {
       "runner": "vitest",
-      "testFiles": 168
+      "testFiles": 177
     },
     "claw-security-watchdog": {
       "runner": "vitest",
@@ -126,9 +138,9 @@
     },
     "claw-workspace-service": {
       "runner": "vitest",
-      "testFiles": 141
+      "testFiles": 147
     }
   },
   "generated": true,
-  "total": 4888
+  "total": 5119
 }

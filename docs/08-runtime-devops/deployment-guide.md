@@ -401,6 +401,36 @@ failure) when the scanner's signatures are older than two days. The whole ordere
 live-service migrations and what they lock, the post-deploy checks and the rollback are in the runbook, "Rollout of the
 every-byte-scanned release" and "Rollback of the every-byte-scanned release".
 
+**The conversion worker comes before file-service.** `ensure_convert_worker_first` recreates `convert-worker` alone and
+waits for it, after the scanners and before `ensure_file_service_first`, because file-service is its only caller. A
+worker that does not come up fails the deployment there (`file-service was not recreated`). A deployment runs the deployer
+of the release before it, so the first release that carries the worker is still ordered the old way: file-service first,
+the worker with the rest. That is safe too: file-service boots without the worker and answers 200 `degraded`, and a
+worker that fails puts everything back. Rehearsed with the old deployer (`CLAW_NETWORK_REHEARSAL_DEPLOYER`) in
+`tools/__tests__/deploy-prod-rollback-e2e.sh`.
+
+**A deployment runs the deployer that was on disk when it started.** A new step in `scripts/deploy-prod.sh` therefore works from the
+**next** release on. When a feature needs a new step, ship the script one release earlier; the file studio is such a case
+([order](../11-runbooks/runbook-convert-worker.md#first-deploy)).
+
+**Rows an older image cannot read.** Migrations are never reversed. A new enum value makes the previous image fail as soon as one row holds it,
+whether the migration or the new code wrote that row. **So release the value first, alone, and the rows one release later** (expand, then
+use): the image a failed deployment goes back to then reads them, with nothing to run. Push the second release only when the first is the
+deployed one. For going back further, commit `scripts/rollback/<migration>.sql` beside such a migration
+(`tools/__tests__/rollback-sql.test.mjs` requires it). It moves what the older image cannot read into a `rolled_back_<table>` table and
+forgets the migration; the migration, run again by the next release, puts the rows back and drops that table. It must be safe to run
+twice. The deployer never runs it: it names it, and a person runs it once the older image is up
+([commands](../11-runbooks/runbook-convert-worker.md#rollback)). Rehearse a new one with the Prisma clients of both releases:
+`node scripts/qa/rollback-sql-proof.mjs`.
+
+**Networks are only ever added in a staged deployment.** Renaming a production network that is in use leaves services
+down (2026-12-11), and compose 5.8 does not apply a change of a used network's options at all. The guard is
+`tools/__tests__/compose-networks-are-append-only.test.mjs`; the rehearsal with real containers is
+`node scripts/qa/compose-network-rollout-proof.mjs`. A rename needs a planned stop of every member. Production is Docker
+29.7.1 (2026-12-14); its compose version is not recorded. Docker published that engine with compose 5.3.1 and, three days
+later, 5.4.0, so both were rehearsed besides 5.8.1. Adding the network and rolling back work on all three; only 5.4.0 and
+newer reproduce the outage of 2026-12-11, 5.3.1 does not. The deployer now prints both versions at the top of its log.
+
 `scripts/deploy-prod.sh` plans such a pair as one unit:
 
 | Step     | What the deployer does                                                                                                                                                                      |

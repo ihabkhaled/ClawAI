@@ -1,5 +1,5 @@
 import { answersPasswordQuestion } from './archive-history.utility';
-import { redactArchivePasswords } from './archive-password.utility';
+import { clean, maskPasswords, readPasswords } from './archive-password.utility';
 import { withQuotedContext } from './quoted-turn.utility';
 import {
   ATTACHMENT_ONLY_KIND_LINES,
@@ -120,11 +120,25 @@ export function withAttachmentOnlyUserTurn<T extends { role: string; content: st
  * routes on the quoted text, which is what the turn is actually about.
  */
 export function resolveRoutingContent(content: string, metadata: unknown): string {
-  // Routing needs the request, never an archive password written with it (ADR-312).
-  return redactArchivePasswords(
+  // Routing needs the request, never a password written with it (ADR-312). Numbered, so an operation
+  // can name the one it means without anyone but this service knowing it.
+  return maskPasswords(
+    withQuotedContext(resolveAttachmentRoutingContent(content, metadata), metadata),
+    routedSecrets(content, metadata),
+  );
+}
+
+/** The values `SECRET_1`, `SECRET_2` stand for in what routing read, in that order. */
+export function routedSecrets(content: string, metadata: unknown): string[] {
+  const { hidden } = readPasswords(
     withQuotedContext(resolveAttachmentRoutingContent(content, metadata), metadata),
     answersPasswordQuestion(metadata),
   );
+  // "password new-88, and send it": locked with the comma, the file would open for nobody.
+  return hidden.filter((value) => {
+    const spoken = clean(value);
+    return spoken === value || !hidden.includes(spoken);
+  });
 }
 
 /** True when a stored user row carries files. */

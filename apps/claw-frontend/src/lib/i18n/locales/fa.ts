@@ -19,6 +19,7 @@ import { deepResearchPlanFa } from './deep-research-plan/fa';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessFa } from './feature-access/fa';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
+import { fileStudioFa } from './file-studio/fa';
 import { highlightPlansFa } from './highlight-plans/fa';
 import { highlightsFa } from './highlights/fa';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -70,6 +71,7 @@ import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
+import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
 
 export const fa: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.fa,
@@ -495,6 +497,7 @@ export const fa: TranslationDictionary = {
   },
   chat: {
     fileLibrary: FILE_LIBRARY_TRANSLATIONS.fa,
+    fileCard: fileStudioFa,
     credit: {
       modelBadge: 'اعتبار مصرف می‌کند',
       badgeLabel: 'اعتبار',
@@ -1569,6 +1572,9 @@ export const fa: TranslationDictionary = {
     fileLimitTitle: 'به سقف روزانه فایل‌های هوش مصنوعی رسیدید',
     fileLimitBody:
       'امروز {used} از {limit} فایل هوش مصنوعی طرح خود را ساخته‌اید. این سقف فردا بازنشانی می‌شود. دانلود پاسخ‌ها همچنان کار می‌کند و طرح بالاتر سقف را افزایش می‌دهد.',
+    fileTaskLimitTitle: 'سقف کارهای فایل امروز پر شد',
+    fileTaskLimitBody:
+      'امروز {used} از {limit} کار فایل طرح خود را استفاده کرده‌اید (تبدیل، فشرده‌سازی و بازکردن فایل‌ها، بدون هوش مصنوعی). سقف فردا دوباره تنظیم می‌شود و طرح بالاتر آن را بیشتر می‌کند.',
     exportAnswer: 'دانلود به‌صورت',
     exportFailed: 'صدور این پاسخ ممکن نشد. دوباره تلاش کنید.',
     expandAnswer: 'بزرگ‌نمایی',
@@ -5333,6 +5339,10 @@ export const fa: TranslationDictionary = {
       orchestrationLabsHint:
         'گردش کار پیشرفته و چند مدل. برای فعال شدن هر کدام، مجوز متناظر آن نیز باید به نقش کاربر اعطا شده باشد.',
       unlimitedPlaceholder: 'نامحدود',
+      maxFileGenerationsPerDay: 'فایل‌های نوشته‌شده با هوش مصنوعی در روز',
+      maxFileTransformsPerDay: 'تبدیل و ویرایش فایل در روز',
+      filesPerDayHint: 'خالی یعنی مقدار پیش‌فرض پلتفرم. 0 آن را خاموش می‌کند.',
+      filesPerDayInvalid: 'عددی صحیح از 0 تا 100000 وارد کنید یا «نامحدود» را انتخاب کنید.',
       submitting: 'در حال ذخیره...',
       submitCreate: 'طرح ایجاد کنید',
       submitUpdate: 'ذخیره تغییرات',
@@ -5735,6 +5745,7 @@ export const fa: TranslationDictionary = {
         IMAGE: 'تصویر',
         VIDEO: 'ویدیو',
         FILE_GENERATION: 'تولید فایل',
+        FILE_TRANSFORM: 'تبدیل و ویرایش فایل',
         CODING_AGENT: 'عامل برنامه‌نویسی',
         WORKSPACE_ACTION: 'اقدام فضای کاری',
         ROUTING: 'مسیریابی',
@@ -5955,6 +5966,7 @@ export const fa: TranslationDictionary = {
       empty: 'هنوز استفاده ای ثبت نشده است.',
       usedOfLimit: '{used} از {limit}',
       usedUnlimited: '{used} استفاده شده است',
+      refunded: USAGE_REFUND_TRANSLATIONS.fa,
     },
     features: {
       title: 'ویژگی های گنجانده شده است',
@@ -5970,6 +5982,7 @@ export const fa: TranslationDictionary = {
       MEMORY: 'حافظه',
       CONTEXT_PACKS: 'بسته های زمینه',
       FILE_GENERATION: 'فایل‌های نوشته‌شده با هوش مصنوعی',
+      FILE_TRANSFORM: 'تبدیل و ویرایش فایل',
       PLUGIN_CALLS: 'فراخوانی افزونه‌ها',
       THREAD_GENERATION: 'Threadهای ساخته‌شده',
       DEEP_RESEARCH: 'پژوهش عمیق',
@@ -6391,7 +6404,8 @@ export const fa: TranslationDictionary = {
         imageDesc:
           'تصویری را در مکالمه‌ای که قبلاً در آن حضور دارید توصیف کنید و آن را در کنار پیامی که آن را تولید کرده است، در تاپیک بازگردانید.',
         fileGenName: 'تولید فایل و سند',
-        fileGenDesc: 'هر پاسخی را به عنوان PDF، DOCX، CSV، HTML، Markdown، TXT یا JSON صادر کنید.',
+        fileGenDesc:
+          'فایل تازه بنویسید، فایل خود را تبدیل یا ویرایش کنید، یا هر پاسخ را به‌صورت PDF، DOCX، XLSX، PPTX، HTML، Markdown، TXT یا ZIP خروجی بگیرید.',
       },
       architecture: {
         title: 'به عنوان خدمات مستقل ساخته شده است، نه یکپارچه',

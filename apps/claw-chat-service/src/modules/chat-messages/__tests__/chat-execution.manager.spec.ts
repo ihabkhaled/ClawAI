@@ -1502,7 +1502,7 @@ describe('ChatExecutionManager', () => {
     });
   });
 
-  it('consumes one AI-file allowance once the file is queued', async () => {
+  it('holds one AI-file allowance and hands it to the job, which consumes it when the file is real', async () => {
     vi.spyOn(FileWriterCandidatesClient.prototype, 'resolve').mockResolvedValue([]);
     httpRequest
       .mockResolvedValueOnce({
@@ -1530,12 +1530,17 @@ describe('ChatExecutionManager', () => {
       false,
     );
 
+    // The last word names this run, so a repeat of the turn can tell whether it is still alive.
     expect(accessControl.reserveFeature).toHaveBeenCalledWith(
       expect.any(String),
       'FILE_GENERATION',
       expect.any(String),
+      expect.any(String),
     );
-    expect(accessControl.settleFeature).toHaveBeenCalledWith('feature-res-1', 'CONSUME');
+    expect(httpRequest.mock.calls.at(-1)?.at(0)).toMatchObject({
+      body: { reservationId: 'feature-res-1', reservationFeature: 'FILE_GENERATION' },
+    });
+    expect(accessControl.settleFeature).not.toHaveBeenCalled();
   });
 
   it('gives the allowance back when the file cannot be written', async () => {
@@ -1552,7 +1557,9 @@ describe('ChatExecutionManager', () => {
       )
       .catch(() => {});
 
-    expect(accessControl.settleFeature).toHaveBeenCalledWith('feature-res-1', 'RELEASE');
+    expect(accessControl.settleFeature).toHaveBeenCalledWith('feature-res-1', 'RELEASE', {
+      code: 'INTERNAL_ERROR',
+    });
     expect(accessControl.settleFeature).not.toHaveBeenCalledWith('feature-res-1', 'CONSUME');
   });
 

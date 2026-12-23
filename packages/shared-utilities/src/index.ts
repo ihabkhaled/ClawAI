@@ -33,3 +33,4 @@ export * from './pinned-egress';
 export * from './gemini-thinking';
 export * from './private-key';
 export * from './markdown-source';
+export * from './scratch-directory';

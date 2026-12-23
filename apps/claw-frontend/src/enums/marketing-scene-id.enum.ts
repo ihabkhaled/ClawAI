@@ -1,7 +1,8 @@
 /**
  * The real product screenshots used on the public marketing pages. The value is also the file
  * name: `public/marketing/app/<value>.png`, except the `LINKS_*` shots, which are
- * `public/marketing/links-in-chat/<value>.webp`.
+ * `public/marketing/links-in-chat/<value>.webp`, and the `FILES_*` shots, which are
+ * `public/marketing/files-from-chat/<value>.webp`.
  */
 export enum MarketingSceneId {
   CHAT_CONVERSATION = 'chat-conversation',
@@ -30,4 +31,6 @@ export enum MarketingSceneId {
   MOBILE_DASHBOARD = 'mobile-dashboard',
   LINKS_WATCHED_VIDEO = 'watched-video-answer',
   LINKS_CAPTIONS_ANSWER = 'captions-only-answer',
+  FILES_CONVERTED = 'converted-files',
+  FILES_SCAN_TO_SHEET = 'scan-to-sheet',
 }

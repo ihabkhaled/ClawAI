@@ -18,6 +18,7 @@ import type { ComplexityClassification } from './complexity.types';
 import type { RoutingExplanation } from './explanation.types';
 import type { NamedModelSlot } from './named-model-request.types';
 import type { PickedModelSubstitute } from './picked-model-substitute.types';
+import type { FileManifest } from './file-understanding.types';
 import type { PreviousTurnKind, TurnIntentSlot } from './turn-intent.types';
 import type { WorkflowAvailability } from '../../workflows/types/live-workflow-selector.types';
 
@@ -27,6 +28,8 @@ export interface RoutingContext {
   namedModelSlot?: NamedModelSlot;
   /** Written by the turn-intent step (ADR-218); read by evaluateRoute to attach `turnIntent`. */
   turnIntentSlot?: TurnIntentSlot;
+  /** The files and links of this turn, from `message.created` (file understanding v2). */
+  fileManifest?: FileManifest;
   /**
    * What the previous assistant turn produced (chat-service `previousTurnKind`,
    * ADR-218), so "regenerate" re-does that kind. Absent = unknown.

@@ -1,8 +1,7 @@
 import * as fsp from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { CachedSettingsReader } from '@claw/shared-settings';
 import { ENTITLEMENTS_ADAPTER, type EntitlementsAdapter } from '@claw/shared-entitlements';
 import {
@@ -11,9 +10,19 @@ import {
   LinkFileResultCode,
   Permission,
 } from '@claw/shared-types';
-import { type BoundedMarkdown, escapeMarkdown } from '@claw/shared-utilities';
+import {
+  type BoundedMarkdown,
+  createScratchDirectory,
+  escapeMarkdown,
+  sweepScratchDirectories,
+} from '@claw/shared-utilities';
 
+import {
+  DOCUMENT_SCRATCH_PREFIX,
+  LINK_ZIP_SCRATCH_PREFIX,
+} from '../../../common/constants/scratch-prefix.constants';
 import { ArchiveFormat } from '../../../common/enums/archive-format.enum';
+import { FileSlotMiss } from '../../../common/enums/file-slot-miss.enum';
 import { LinkFileStep } from '../../../common/enums/link-file-step.enum';
 import { LinkSourceKind } from '../../../common/enums/link-source-kind.enum';
 import {
@@ -27,6 +36,7 @@ import { downloadLink } from '../../../common/utilities/link-download.utility';
 import { extractTextFromPdf } from '../../../common/utilities/pdf-parser.utility';
 import { readablePage } from '../../../common/utilities/readable-page.utility';
 import { createSevenZipArchive } from '../../../common/utilities/seven-zip.utility';
+import { decodeText } from '../../../common/utilities/text-decode.utility';
 import type { TableLimits } from '../../../common/types/sheet-rows.types';
 import type { ImageLimits, ImageSize } from '../types/image-normalization.types';
 import { fileSettingsRegistry } from '../../tunable-settings/settings/file.settings';
@@ -37,8 +47,11 @@ import {
   PIXELS_PER_MEGAPIXEL,
 } from '../constants/link-file.constants';
 import { BYTES_PER_MEGABYTE } from '../constants/zip-expansion.constants';
+import { linkProvenance } from '../utilities/file-provenance.utility';
 import { ALLOWED_MIME_TYPES, MAX_FILE_SIZE } from '../types/files.types';
 import type { DeliverFileDto } from '../dto/deliver-file.dto';
+import { deliveredLinkFileSchema } from '../dto/file-slot.dto';
+import { FileSlotManager } from '../managers/file-slot.manager';
 import type { LinkSource, LinkSourceOutcome, ReadablePage } from '../types/link-file.types';
 import {
   delivered,
@@ -60,16 +73,28 @@ import { FilesService } from './files.service';
  * parse, convert or store. Every failure is a typed code; nothing is ever made up in its place.
  */
 @Injectable()
-export class LinkFileService {
+export class LinkFileService implements OnModuleInit {
   private readonly logger = new Logger(LinkFileService.name);
 
   constructor(
     private readonly files: FilesService,
     private readonly settings: CachedSettingsReader,
     @Inject(ENTITLEMENTS_ADAPTER) private readonly entitlements: EntitlementsAdapter,
+    private readonly slots: FileSlotManager,
   ) {}
 
-  async deliver(request: DeliverFileDto): Promise<DeliverFileResponse> {
+  /** A crash skips the cleanup of a zip or a document read; the restarted process does it before its first one. */
+  async onModuleInit(): Promise<void> {
+    const swept =
+      (await sweepScratchDirectories(LINK_ZIP_SCRATCH_PREFIX)) +
+      (await sweepScratchDirectories(DOCUMENT_SCRATCH_PREFIX));
+    if (swept > 0) {
+      this.logger.warn(`onModuleInit: removed ${String(swept)} folder(s) a crash left behind`);
+    }
+  }
+
+  /** `signal` aborts when the caller hung up. */
+  async deliver(request: DeliverFileDto, signal?: AbortSignal): Promise<DeliverFileResponse> {
     const barred = await this.barred(request);
     if (barred !== null) {
       return this.refusal(barred, '');
@@ -84,7 +109,7 @@ export class LinkFileService {
     const { source } = loaded;
     try {
       await this.files.scanBeforeUse(source.filename, source.mimeType, source.buffer);
-      const result = await this.produce(request, source);
+      const result = await this.produce(request, source, signal);
       this.logger.log(
         `deliver: user=${request.userId} from=${source.fileId === undefined ? 'link' : 'file'} mime=${source.mimeType} format=${request.format} result=${result.code}`,
       );
@@ -126,7 +151,8 @@ export class LinkFileService {
       return { ok: false, code: LinkFileResultCode.UNSUPPORTED_TYPE };
     }
     const filename = linkFileName(download.dispositionName, download.finalUrl, mimeType);
-    return { ok: true, source: { filename, mimeType, buffer: download.buffer } };
+    const provenance = linkProvenance(download.finalUrl);
+    return { ok: true, source: { filename, mimeType, buffer: download.buffer, provenance } };
   }
 
   private async fromStoredFile(fileId: string, userId: string): Promise<LinkSourceOutcome> {
@@ -137,23 +163,30 @@ export class LinkFileService {
     if (file.buffer === null) {
       return { ok: false, code: LinkFileResultCode.TOO_LARGE };
     }
-    const { filename, mimeType, buffer } = file;
-    return { ok: true, source: { filename, mimeType, buffer, fileId } };
+    const { filename, mimeType, buffer, provenance } = file;
+    return { ok: true, source: { filename, mimeType, buffer, fileId, provenance } };
   }
 
-  private async produce(request: DeliverFileDto, source: LinkSource): Promise<DeliverFileResponse> {
+  private async produce(
+    request: DeliverFileDto,
+    source: LinkSource,
+    signal: AbortSignal | undefined,
+  ): Promise<DeliverFileResponse> {
     const { format, userId } = request;
+    const counted = async (
+      make: () => Promise<DeliverFileResponse>,
+    ): Promise<DeliverFileResponse> => this.underSlot(request, source, signal, make);
     switch (planLinkFile(source.mimeType, format, request.resize !== undefined)) {
       case LinkFileStep.KEEP:
         return this.keep(userId, source);
       case LinkFileStep.IMAGE:
-        return this.asImage(userId, source, format, request.resize);
+        return counted(() => this.asImage(request, source, signal));
       case LinkFileStep.TEXT:
-        return this.asText(userId, source, format);
+        return counted(() => this.asText(userId, source, format, signal));
       case LinkFileStep.RENDER:
-        return this.forRenderer(source, format);
+        return this.forRenderer(source, format, signal);
       case LinkFileStep.ZIP:
-        return this.asZip(userId, source);
+        return counted(() => this.asZip(userId, source));
       case LinkFileStep.NONE:
         return this.refusal(
           request.resize === undefined
@@ -166,6 +199,45 @@ export class LinkFileService {
     }
   }
 
+  /**
+   * A file made here takes one daily slot. The bytes as they are take none, and neither does text for the renderer:
+   * the caller holds that file's slot.
+   */
+  private async underSlot(
+    { reservation, userId }: DeliverFileDto,
+    source: LinkSource,
+    signal: AbortSignal | undefined,
+    make: () => Promise<DeliverFileResponse>,
+  ): Promise<DeliverFileResponse> {
+    const { filename, mimeType } = source;
+    const outcome = await this.slots.run<DeliverFileResponse>({
+      userId,
+      reservation,
+      make: async () => {
+        try {
+          return await make();
+        } catch (error: unknown) {
+          // Every reader of web pages was taken: the page was not read at all.
+          if (failureCode(error) !== LinkFileResultCode.BUSY) {
+            throw error;
+          }
+          return this.refusal(LinkFileResultCode.BUSY, filename, undefined, mimeType);
+        }
+      },
+      signal,
+      isDelivered: (result) => result.code === LinkFileResultCode.DELIVERED,
+      isTurnedAway: (result) => result.code === LinkFileResultCode.BUSY,
+      answerSchema: deliveredLinkFileSchema,
+    });
+    if ('value' in outcome) {
+      return outcome.value;
+    }
+    const isGone = 'miss' in outcome && outcome.miss === FileSlotMiss.GONE;
+    const code = isGone ? LinkFileResultCode.FAILED : LinkFileResultCode.BUSY;
+    const refused = this.refusal(code, filename, undefined, mimeType);
+    return 'planLimit' in outcome ? { ...refused, planLimit: outcome.planLimit } : refused;
+  }
+
   private async keep(userId: string, source: LinkSource): Promise<DeliverFileResponse> {
     return source.fileId !== undefined
       ? delivered(source, source.fileId, source.filename, source.mimeType, source.buffer)
@@ -173,14 +245,13 @@ export class LinkFileService {
   }
 
   private async asImage(
-    userId: string,
+    { format, resize, userId }: DeliverFileDto,
     source: LinkSource,
-    format: LinkFileFormat,
-    resize?: DeliverFileDto['resize'],
+    signal: AbortSignal | undefined,
   ): Promise<DeliverFileResponse> {
     const target = imageTarget(format, source.mimeType);
     const size = resize === undefined ? undefined : this.sizeOf(resize);
-    const limits = this.imageLimits();
+    const limits = { ...this.imageLimits(), signal };
     const bytes = await convertImage(source.buffer, source.mimeType, target.format, limits, size);
     const name = nameWithMime(source.filename, target.mimeType);
     const stored = await this.store(userId, source, name, target.mimeType, bytes);
@@ -210,8 +281,9 @@ export class LinkFileService {
     userId: string,
     source: LinkSource,
     format: LinkFileFormat,
+    signal: AbortSignal | undefined,
   ): Promise<DeliverFileResponse> {
-    const page = await this.readText(source);
+    const page = await this.readText(source, signal);
     if (page === null) {
       return this.unreadable(source);
     }
@@ -223,8 +295,9 @@ export class LinkFileService {
   private async forRenderer(
     source: LinkSource,
     format: LinkFileFormat,
+    signal: AbortSignal | undefined,
   ): Promise<DeliverFileResponse> {
-    const page = await this.readText(source);
+    const page = await this.readText(source, signal);
     if (page === null) {
       return this.unreadable(source);
     }
@@ -298,19 +371,23 @@ export class LinkFileService {
   }
 
   /** The source's own words. Null when it has none (a scanned PDF, an empty page). */
-  private async readText(source: LinkSource): Promise<ReadablePage | null> {
+  private async readText(
+    source: LinkSource,
+    signal: AbortSignal | undefined,
+  ): Promise<ReadablePage | null> {
     const title = source.filename.replace(/\.[\p{L}\p{N}]{1,8}$/u, '');
     const kind = sourceKind(source.mimeType);
     if (kind === LinkSourceKind.HTML) {
       const page = await readablePage(
         source.buffer.toString('utf8'),
         this.settings.get(fileSettingsRegistry.settings.linkPageReadTimeoutMs),
+        signal,
       );
       return page === null ? null : { title: page.title || title, markdown: page.markdown };
     }
     let markdown = '';
     if (kind === LinkSourceKind.TEXT) {
-      markdown = source.buffer.toString('utf8');
+      markdown = decodeText(source.buffer);
     } else if (kind === LinkSourceKind.PDF) {
       markdown = (await extractTextFromPdf(source.buffer)).text;
     } else if (kind === LinkSourceKind.DOCUMENT) {
@@ -322,7 +399,7 @@ export class LinkFileService {
   }
 
   private async asZip(userId: string, source: LinkSource): Promise<DeliverFileResponse> {
-    const directory = await fsp.mkdtemp(join(tmpdir(), 'claw-link-zip-'));
+    const directory = await createScratchDirectory(LINK_ZIP_SCRATCH_PREFIX);
     try {
       const sourceDir = join(directory, 'in');
       const outDir = join(directory, 'out');
@@ -359,7 +436,13 @@ export class LinkFileService {
       return this.refusal(LinkFileResultCode.OUTPUT_TOO_LARGE, source.filename);
     }
     const row = await this.files.createInternalFile(
-      { userId, filename, mimeType, contentBase64: buffer.toString('base64') },
+      {
+        userId,
+        filename,
+        mimeType,
+        contentBase64: buffer.toString('base64'),
+        ...(source.provenance === undefined ? {} : { provenance: source.provenance }),
+      },
       { handBack: true },
     );
     return delivered(source, row.id, row.filename, row.mimeType, buffer, row.sizeBytes);

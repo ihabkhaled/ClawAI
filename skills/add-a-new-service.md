@@ -214,6 +214,21 @@ bash scripts/ensure-prod-env.sh --env /srv/clawai/.env --check   # on the server
 git grep -n "^<name>-service|" scripts/prod-required-env.manifest
 ```
 
+### A worker only one service calls (example: `convert-worker`, 2026-12-22)
+
+A container that opens hostile bytes gets the opposite of sections 4 to 7: no TLS name, no nginx route, no `.env` rule,
+no secret and no published port. Instead:
+
+- [ ] One new internal network holding only it and its caller, in every compose file that declares it, with a guard test
+      over all compose files (`tools/__tests__/convert-worker-compose.test.mjs`).
+- [ ] Its caller reports it in its own health answer; `DEPENDENCY_PROBES` turns that into the status row, and
+      `REPORTED_BY_ITS_CALLER` in `every-service-wired-for-production.test.mjs` names the pair.
+- [ ] `scripts/deploy-prod.sh` makes it healthy alone before its caller, with a case in `deploy-prod-e2e.sh`.
+- [ ] A new network goes into `compose-networks-are-append-only.test.mjs`. Never rename one that is in use
+      (`node scripts/qa/compose-network-rollout-proof.mjs` shows why).
+- [ ] The watchdog knows it (`apps/claw-security-watchdog/src/watchers/container/known-services.ts`), or its first start
+      in production is reported as a threat.
+
 ## 8. Health, status page, metrics
 
 - [ ] `apps/claw-health-service/src/modules/health/constants/health.constants.ts`: `SERVICE_URLS` entry

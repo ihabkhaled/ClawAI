@@ -85,6 +85,7 @@ ClawAI ("Every AI, one workspace" — see [product vision](../01-executive-conte
 | 14  | **workspace**       | 4014 | PostgreSQL `claw_workspace`        | External workspace sync, search, object graph, actions       |
 | 15  | **agent**           | 4015 | PostgreSQL `claw_agent`            | Desktop agent sessions, command approval, repos, file events |
 | 21  | **plugin**          | 4021 | PostgreSQL `claw_plugin`           | Plugin and MCP catalog, installs, consent, credentials       |
+| 23  | **convert-worker**  | 4023 | None                               | Converts and edits existing files in an isolated container   |
 | --  | **frontend**        | 3000 | --                                 | Next.js 16 UI                                                |
 | --  | **nginx**           | 4000 | --                                 | Reverse proxy, route mapping                                 |
 

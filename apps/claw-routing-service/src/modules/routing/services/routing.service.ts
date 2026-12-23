@@ -91,6 +91,7 @@ import type {
   RoutingEducationSnapshot,
 } from '../types/routing-education.types';
 import { parseAttachmentModality } from '../utilities/attachment-modality.utility';
+import { parseFileManifest } from '../utilities/file-manifest.utility';
 import { parsePreviousTurnKind } from '../utilities/turn-intent.utility';
 import { mustStayOnPremise } from '../utilities/local-only-routing.utility';
 
@@ -561,6 +562,7 @@ export class RoutingService implements OnModuleInit {
       // ADR-218: what the previous assistant turn produced, so "regenerate"
       // re-does that kind. Unknown values read as absent (older publisher).
       previousTurnKind: parsePreviousTurnKind(payload['previousTurnKind']),
+      fileManifest: parseFileManifest(payload['fileManifest']),
       pickedModelSupportsTools: await this.pickedModelSupportsTools(parsed),
       ...attachments,
     };

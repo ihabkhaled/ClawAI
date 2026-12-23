@@ -15,6 +15,7 @@
 | A service won't start / crash-loops                                                                                   | [runbook-service-crash.md](runbook-service-crash.md) → check Docker logs, DB reachability, migrations                                                                                            |
 | A deployed service crash-loops after a release (Nest cannot resolve dependencies)                                     | [runbook-prod-service-crash-loop.md](runbook-prod-service-crash-loop.md) → docker logs, module providers, compile spec                                                                           |
 | Uploads rejected: `antivirus_scan … ECONNREFUSED …:3310`                                                              | [runbook-clamav-unreachable.md](runbook-clamav-unreachable.md) → clamd died (OOM) inside a still-running container; restart, watchdog prevents recurrence                                        |
+| Converting, editing, trimming or zipping a file from chat fails or waits; status page: File conversion worker Down    | [runbook-convert-worker.md](runbook-convert-worker.md) → health, the code on the failed card, busy or stuck jobs, limits, switches, first deploy, rollback                                       |
 | Proving that every upload entry point refuses infected bytes and fails closed (after an upload or scanner change)     | [runbook-upload-scan-proof.md](runbook-upload-scan-proof.md) → `node --env-file=.env scripts/qa/upload-scan-proof.mjs --test-signature --internal`; local dev stack only, restores ClamAV        |
 | Status page: "Web scraper: Crawl4AI/FlareSolverr/Firecrawl" Down; research degraded                                   | [runbook-scraper-sidecar-down.md](runbook-scraper-sidecar-down.md) → enabled row but container/profile not started, missing Crawl4AI token, or OOM                                               |
 | Server unreachable / CPU 100% / disk full after deploys                                                               | [runbook-server-overloaded-by-builds.md](runbook-server-overloaded-by-builds.md) → `docker system df`, `.deploy/history.log`; releases no longer rebuild every image (ADR-123)                   |
@@ -72,6 +73,7 @@
 - [runbook-watchdog-database-monitor.md](runbook-watchdog-database-monitor.md) — the watchdog's read-only database users
 - [runbook-watchdog-host-collector.md](runbook-watchdog-host-collector.md) — the host program that feeds the container, network and fail2ban watchers
 - [runbook-clamav-unreachable.md](runbook-clamav-unreachable.md)
+- [runbook-convert-worker.md](runbook-convert-worker.md) — file conversions from chat: health, limits, switches, first deploy, rollback
 - [runbook-upload-scan-proof.md](runbook-upload-scan-proof.md) — the dynamic proof (EICAR through every upload entry point, then scanner down) before an upload change is called done
 - [runbook-scraper-sidecar-down.md](runbook-scraper-sidecar-down.md)
 - [runbook-public-feedback-spam.md](runbook-public-feedback-spam.md)

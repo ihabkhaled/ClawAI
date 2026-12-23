@@ -93,6 +93,7 @@ Links messages to files via fileId. Types include `document`, `image`, etc.
 | POST   | /:id/context-save         | Answer a save's "which pack?" card: `{packId}` or `{newPack: true}`; owner-only, saves once (ADR-134)                                                                |
 | POST   | /:id/save-to-context      | One-click "Save as context pack / Save to memory" on a message: `{target: MEMORY                                                                                     | CONTEXT_PACK, packId?}`; owner-only, no model involved, idempotent on the message id (`MessageSaveToContextService`) |
 | POST   | /:id/regenerate           | Answer again; optional `{routingMode AUTO/MANUAL_MODEL, provider, model}`; same plan/quota check as a send (ADR-132)                                                 |
+| POST   | /:messageId/file-delete   | Answer the delete card: `{confirm}`; owner-only (404), works once, a second click returns the same card, 409 `FILE_DELETE_NOT_FOUND` without a request (ADR-321)     |
 | POST   | /parallel                 | Send prompt to 2-5 models simultaneously                                                                                                                             |
 | POST   | /consensus                | Build a consensus answer from multiple models                                                                                                                        |
 | POST   | /escalation-chain         | Escalate to stronger models if needed                                                                                                                                |
@@ -232,13 +233,17 @@ sentence. Anything unrecognised stays a toast rather than being guessed at.
 
 ## Inter-Service HTTP Calls
 
-| Target Service    | Purpose                                                                    |
-| ----------------- | -------------------------------------------------------------------------- |
-| memory-service    | Fetch user memories, pack items                                            |
-| workspace-service | Fetch grounded workspace search results                                    |
-| file-service      | Fetch attachment text + ingestion state                                    |
-| connector-service | Execute LLM calls; per-model media capability (`models-snapshot`, ADR-120) |
-| ollama-service    | Execute local Ollama calls                                                 |
+| Target Service          | Purpose                                                                                            |
+| ----------------------- | -------------------------------------------------------------------------------------------------- |
+| memory-service          | Fetch user memories, pack items                                                                    |
+| workspace-service       | Fetch grounded workspace search results                                                            |
+| file-service            | Fetch attachment text + ingestion state                                                            |
+| file-service            | `files/transform` and its capabilities, `files/deliver`, `file-manage` search and delete (ADR-318) |
+| routing-service         | `internal/routing/turn-intent`: the file request of a Compare, Consensus, Escalation or lab send   |
+| live-service            | `platform-media/deliver`: audio or video of a platform link (ADR-320)                              |
+| file-generation-service | `file-generations/generate`: render, and write a file                                              |
+| connector-service       | Execute LLM calls; per-model media capability (`models-snapshot`, ADR-120)                         |
+| ollama-service          | Execute local Ollama calls                                                                         |
 
 ## Key Managers
 
@@ -249,7 +254,8 @@ sentence. Anything unrecognised stays a toast rather than being guessed at.
 - **QualityCheckManager** -- scores response quality (5 signals), recommends re-routing for weak answers
 - **ParallelExecutionManager** -- executes the same prompt against 2-5 models simultaneously via `Promise.allSettled`
 - **JudgeRefereeManager** -- runs the Critic → Judge quality pipeline on top of a single-answer response (chat, consensus, escalation — see [Judge + Critic Pipeline](#judge--critic-pipeline) below)
-- **CompareJudgeManager** -- Compare's judge: ONE comparative call that ranks every completed lane together (ADR-116 — see [Compare's Comparative Judge](#compares-comparative-judge-adr-114) below)
+- **CompareJudgeManager** -- Compare's judge: ONE comparative call that ranks every completed lane together (ADR-116 — see [Compare's Comparative Judge](#compares-comparative-judge-adr-116) below)
+- **FileTurnManager** -- decides what a message asks of a file, on every surface (see [Files from chat](#files-from-chat-adr-318-2026-12-22) below)
 
 ### Where `ChatExecutionManager`'s code lives
 
@@ -447,7 +453,7 @@ a turn. Rules that follow from it:
 
 **This section describes single-answer review (chat, regenerate, consensus,
 escalation) only. Compare does not use this pipeline any more — see
-[Compare's Comparative Judge](#compares-comparative-judge-adr-114) below.**
+[Compare's Comparative Judge](#compares-comparative-judge-adr-116) below.**
 
 ### When the pipeline runs
 
@@ -1819,7 +1825,7 @@ Every chat surface reaches research-service through one client, `utilities/resea
 
 ## Turn intent (ADR-218, 2026-11-22)
 
-Routing publishes `turnIntent` on `message.routed`; `turn-intent.utility.ts` parses it. A `MODEL` intent is authoritative: `TEXT` blocks `detectFileGenerationFollowUp`, `detectImageFollowUp`, `detectVideoRequest`, `detectImageFromAttachment` and media-tool creation; `FILE`/`IMAGE_*`/`VIDEO`/`AUDIO_*` need no trigger words. `HEURISTIC` or absent keeps the keyword rules (rule 67). chat-service sends `previousTurnKind` on every `message.created` (new, regenerate, edit-and-rerun). The assistant row stores `turnIntent` and, when a picked generation-only model was replaced by a chat model, `intentPickOverridden` (rendered as a notice). Compare, Consensus, Escalation and labs do not receive `message.routed` and still use the keyword rules.
+Routing publishes `turnIntent` on `message.routed`; `turn-intent.utility.ts` parses it. A `MODEL` intent is authoritative: `TEXT` blocks `detectFileGenerationFollowUp`, `detectImageFollowUp`, `detectVideoRequest`, `detectImageFromAttachment` and media-tool creation; `FILE`/`IMAGE_*`/`VIDEO`/`AUDIO_*` need no trigger words. `HEURISTIC` or absent keeps the keyword rules (rule 67). chat-service sends `previousTurnKind` on `message.created` (new, regenerate, edit-and-rerun) once the thread has an answer; the first message goes without it. The assistant row stores `turnIntent` and, when a picked generation-only model was replaced by a chat model, `intentPickOverridden` (rendered as a notice). Compare, Consensus, Escalation and labs do not receive `message.routed` and still use the keyword rules.
 
 ## Update 2026-11-29 - linear text readers and Compare lane abort
 
@@ -2073,6 +2079,9 @@ decides what a platform link is, so chat has no host list.
   assistant row for that user message exists from the event's own `timestamp` on (`hasAnswerSince`). A regenerate or
   edit publishes a later timestamp, so it still runs. If the check itself fails, the turn is answered. A restart before
   anything is stored runs the turn again without billing it again (next section).
+- **Two deliveries of one turn never run together.** A lost broker connection delivers a turn again while its first run is
+  still alive. `TurnRunStore` (Redis lock per turn, 20 s, renewed while the run lives) lets one run; the other waits, then
+  finds the answer or goes on in place of a run that died. Redis down: both run, as before.
 - **A link that was not read says why.** Only login wall, captcha, rate limit, forbidden and script-only pages are
   reported as "the platform blocked it". Not found, unsupported, unavailable and a refused scan each narrate their own
   code (`PLATFORM_CONTENT_FAILURE_CODES`). When a video was described but its download failed, the model is told the
@@ -2298,9 +2307,136 @@ Production job (Free plan): the search ran (153 sources, vendor money spent) and
 - Never refused: an included (exempt) model, an administrator, a plan with no credit metering and no cap. A wallet that cannot be read (auth-service down, odd reply) is logged and the start goes through: the reservation at the write step stays the one gate, and its refusal still ends the report as before. Known limit: the check needs at least one free request or some credit, not enough for a whole report, and it uses chat's list of credit connectors (`isCreditSpendingProvider`) rather than auth's live connector policy.
 - No new setting: the wallet read reuses `chat.deepResearchStartTimeoutMs`.
 
+## Files from chat (ADR-318, 2026-12-22)
+
+`modules/file-turn` turns `turnIntent.file` into work. The end-to-end picture is in
+[file-studio-architecture](../03-architecture/file-studio-architecture.md); this is chat's part. Not deployed.
+
+**Order inside `FileTurnManager`**
+
+1. An answer to what chat asked last: yes or no to a delete, the right to use a video, a password, a missing format.
+2. Without a file intent, the older archive (ADR-312) and link (ADR-315) steps, as before.
+3. The sources: named, attached now, newest file, newest link, last answer. Text pasted in the message counts too.
+4. Refuse, ask one question, find, delete, send, or hand each format to its lane.
+
+| Class                    | Does                                                                                                   |
+| ------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `FileRefsManager`        | Gives every file, link and answer a handle; builds the manifest routing sees (names and types only)    |
+| `FileDispatchManager`    | Plans each format with `routesFor`, asks or refuses in words, hands the rest to the maker              |
+| `FileMakerManager`       | Makes the planned files and names every one that is left; gives a writer its order                     |
+| `FileChainManager`       | Makes one file in several steps under one slot, and removes what was made on the way                   |
+| `WrittenFileManager`     | Turns a writer's text into the file, then has the worker put on the lock, the pages or the size        |
+| `OfficeEditPlanManager`  | Asks a model for the list of changes to a Word, Excel or PowerPoint file; the worker applies them      |
+| `PlatformFileManager`    | Asks for the right to use the media, gets every link in every asked type, adds a short summary         |
+| `FileHelperModelManager` | The model calls of a file step (edit plan, video summary), charged to the user like an answer          |
+| `FileLibraryManager`     | Search, delete card, send card                                                                         |
+| `SurfaceFileTurnManager` | Decides if a send on Compare, Consensus, Escalation or a lab is file work and queues it as a chat turn |
+
+**How a file is made (`file-route.utility.ts`)**
+
+- One rule: a way is taken only when every asked operation has a place in it and every source is read by it. What one
+  engine cannot do alone is chained: a job before (pages, columns, unlock), the lane, a job after (merge, watermark,
+  smaller size, password last). An operation or a source with no place is named in the answer, in 13 languages, with the
+  types in which the whole request works.
+- Several sources: one job if the engine takes them together; for a merge each is brought to the type and joined there;
+  otherwise each is made. Files only a writer can make come one at a time and the others are named.
+- CREATE from a source is written by a model from its text. Only joined photos, a comparison and letters are made by a program.
+- A table is changed by data operations or by replacing exact values that occur once, never typed again. A translated
+  table goes through a workbook so every cell stays.
+- A translation is sent the first of the admin's writers that is available; with none it is refused before a slot is taken.
+- A writer that stops for length goes on where it stopped, like a long answer (ADR-231). A file that is still cut,
+  or a new version of a source longer than a model is given, is refused and says why.
+- Every job of a turn has its own `operationIndex`, the second try with OCR too, so a repeat finds the right job. The
+  allowance slot goes with the last job (`holdId`).
+- A change of the wording beside a type or an operation ("change the tenant and lock it") is done first, then the rest.
+  Routing says so with `changesWords`. With `mayChangeWords`, or a verb of change in the message, one small question
+  to the helper model settles it. The answer names every operation done, the wording change included. A file sent in
+  its own type and in another ("change 12 to 15, pdf and word") is the edited file in both, never the original. A pack
+  ("add eggs and zip it") says `changesWords` too; a text file that only a writer can change is packed as it is and the
+  answer says the text was not changed.
+- An edited file keeps its name. Subtitles added to a video are a soft track, and the answer says that.
+- "Make the text selectable" on a scan makes a searchable PDF with OCR; the pages keep their picture.
+- A file still inside an archive ("take out the csv and make it excel") is taken out first (`archived-source.utility.ts`):
+  the named one, else the ones of the wanted type's kind, else the only one that can become it. Several that fit are asked about.
+
+**Rules**
+
+- A password is masked before any model reads the message and sent as `secrets` beside the operation. It is never stored.
+- Short numbers, plain words and values given without a label count as passwords too, for every file type and language.
+  A password the user wants to read in the file (a Wi-Fi sign) is content: the writer gets it as written. A lock that
+  routing missed is added, and a new password that could be a remark is asked for in quotes.
+  The words beside a lock ("lock with abc 123") are read as the password (`bare-lock-value.utility.ts`). The comma or full
+  stop of the sentence is never part of it. After "lock with" a value of letters and digits is a password from 4
+  characters ("xl-91"), from 6 when no lock word stands before it; beside a file a number right after a lock word
+  ("pdf مقفول 3131") is one too.
+- Files of one name in a list to choose from ("which one?", found files, the delete question) get the day, then the size, then
+  the age, only as far as needed to tell them apart (`fileLabels`, 13 languages).
+- A cut names the part that is left ("0:10–…"). A place or an object after "password" ("on the file", "protect it") is
+  never taken as the password.
+- Only a plain agreement is a yes. A condition, a denial, a question, another type or an unknown word is not, so no
+  right is recorded and nothing is deleted on doubt. A message that does not answer the open question replaces it.
+- Pasted text goes into the file as pasted; only a sentence at its start or end that is recognised as the request is left
+  out. With nothing pasted the earlier message that is plainly material is used, else chat asks for the content.
+- Platform links: all links and types are handed back up to `chat.platformMediaMaxFiles`, the rest is named. A trim or a
+  type live-service does not make is done on the fetched file, and is checked before anything is fetched.
+- A lane that is switched off is known from `GET files/transform/capabilities`, kept for 60 seconds. An unknown answer means on.
+- A pair the matrix does not have is refused by name, with up to six formats that work.
+- A scanned PDF that has no text is tried again with OCR.
+- Regenerate raises a counter that is part of the allowance key, so it counts as a new file; a redelivered event does not.
+- The delete token stays in Redis and is taken once. Chat never prepares or confirms a delivery: the browser does.
+- Repair, the judge and critic, and the lanes of a Deep research run do not run the file turn.
+
+**A surface send, a restart, Stop**
+
+- A surface asks `FileTurnManager.claims`, which runs the turn and stops where the work would start (`startFileWork`).
+  File work is stored as a user message, published as `message.routed` with `fileTurnOnly`, and the send answers
+  `fileAnswer: true` at once. If the broker refuses, the message gets an honest answer in the same request.
+- The surface waits `chat.surfaceFileReadWaitMs` for routing's reading. Routing gives up after 2.5 seconds. Without a
+  reading only a message with a link or a file asks the older planner. Words alone never decide that a message is not
+  file work.
+- A turn delivered again after a restart looks up the job of its reservation and hands over that file. If the first run
+  may still be alive it waits (`chat.fileRepeatMaxWaitMs`), then makes the file or says it could not be finished.
+- The last converter step of a turn carries the number its slot was taken under, steps before it the next numbers. When
+  the counted file exists but its answer was lost with the process, `GET files/transform/finished` gives it back.
+- A file that cannot be looked up because file-service is away stays in the list (`away`): the turn says the service is not
+  available. It is never asked for again and never replaced by a new file.
+- Stop aborts the service call that is running and gives the slot back as `CANCELLED`. Formats that were ready are kept.
+- A Stop pressed before the turn reaches chat-service is carried for 120 s (`STREAM_CANCEL_CARRY_TTL_SECONDS`); routing's
+  reading takes up to 25 s, and the old 20 s let the turn run on. A Stop that arrives as a job ends gives the finished file
+  (`FileTransformClient` asks `files/transform/finished` first). A kept file beside a stopped format says "stopped" in the
+  reply (`stoppedPart`).
+- Names: a joined file is `merged`, a pack of several files `archive` (both in the chat's language), a translation
+  `<name>-<language>`; any name the plan already carries wins.
+- Progress: `reading`, `making`, `checking` are stages `file-turn:<step>` of the runtime progress stream (13 languages); no
+  new event type. Starting file work clears the narration log; a `FILE` turn says "back to the model" only when a writer runs.
+- Doubtful cells (`numbersToCheck`) are in the reply text only. The text is stored; the card does not repeat them.
+- Each output format is one call to file-service, so a slow format never loses a finished one. All of them share
+  `chat.fileTurnMaxWaitMs`.
+- file-service counts the files it makes: chat sends the slot as `reservation`, or `null` when the bytes only feed a
+  later step. A refusal comes back as `planLimit`; `window: HOUR` means too many failures, not a used-up day.
+
+**Metadata on the reply**: `fileTurn`, `fileTransform.results`, `fileDelete` (`NEEDS_CONFIRM`, `DELETED`, `PARTIAL`, `FAILED`,
+`EXPIRED`, `CANCELLED`), `fileSend` (`fileId`, `channel`, and `filename` to show before the first click) and
+`deliveredFileIds`.
+
+A picture, video or sound the chat generated is a source like an upload: `file-candidates.utility.ts` reads it from the
+message and `GeneratedAssetClient` asks image-service for its stored file (`/internal/{images,videos,audio}/:id/stored-file`).
+
+| Setting                            | Default | Bounds            | What                                          |
+| ---------------------------------- | ------- | ----------------- | --------------------------------------------- |
+| `chat.fileTurnMaxWaitMs`           | 540,000 | 30,000 to 590,000 | One turn's wait for its files, all formats    |
+| `chat.fileRepeatMaxWaitMs`         | 300,000 | 10,000 to 590,000 | A repeated turn's wait for the first run      |
+| `chat.surfaceFileReadWaitMs`       | 4,000   | 1,000 to 25,000   | A surface's wait for routing's reading        |
+| `chat.fileTurnMaxItems`            | 12      | 1 to 60           | Files and links of the chat shown to routing  |
+| `chat.platformMediaTimeoutMs`      | 200,000 | 30,000 to 290,000 | Wait for audio or video of a platform link    |
+| `chat.platformMediaMaxFiles`       | 4       | 1 to 10           | Files fetched from platform links per message |
+| `chat.fileEditPlanMaxChars`        | 20,000  | 1,000 to 200,000  | Text of an Office file the edit planner reads |
+| `chat.fileEditPlanMinOutputTokens` | 1,500   | 200 to 8,000      | Room for the planner's answer                 |
+| `chat.projectWriterMaxRounds`      | 6       | 1 to 20           | Calls to the writer for one project ZIP       |
+
 ## Linked and attached files (ADR-315)
 
-A message with a link or a file, or a short follow-up to an earlier one ("png please"), asks a planner model whether
+This step is one lane of the file turn above, and still runs by itself when routing sends no file intent. A message with a link or a file, or a short follow-up to an earlier one ("png please"), asks a planner model whether
 the user wants that file back. If so chat-service calls file-service `POST /internal/files/deliver` (and file-generation-service when the type
 must be rendered) and replies from the result, with `metadata.deliveredFileIds`. Timeouts and the fallback size are
 `chat.linkFile*` settings.

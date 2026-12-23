@@ -96,6 +96,21 @@ const build = (
 };
 
 describe('TurnIntentManager', () => {
+  it('gates the file part and publishes it when the turn carries a manifest', async () => {
+    const raw = JSON.stringify({
+      intent: 'TEXT',
+      fileFormat: null,
+      confidence: 0.9,
+      file: { action: 'convert', sources: ['ATT1'], outputFormats: ['exe'], language: 'en' },
+    });
+    const { manager } = build([ok(raw)]);
+    const gated = await manager.classify({
+      message: 'exe please',
+      fileManifest: { items: [{ handle: 'ATT1', name: 'a.docx', family: null }] },
+    });
+    expect(gated?.fileIntent).toMatchObject({ action: 'refuse', refusal: 'unsupported' });
+  });
+
   it('parses a valid answer', async () => {
     const { manager } = build([ok(answer('FILE', 0.92, 'pdf'))]);
     const result = await manager.classify({ message: 'make this a pdf', userId: 'u1' });

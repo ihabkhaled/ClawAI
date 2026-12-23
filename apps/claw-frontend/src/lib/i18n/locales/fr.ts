@@ -19,6 +19,7 @@ import { deepResearchPlanFr } from './deep-research-plan/fr';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessFr } from './feature-access/fr';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
+import { fileStudioFr } from './file-studio/fr';
 import { highlightPlansFr } from './highlight-plans/fr';
 import { highlightsFr } from './highlights/fr';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -70,6 +71,7 @@ import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
+import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
 
 export const fr: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.fr,
@@ -498,6 +500,7 @@ export const fr: TranslationDictionary = {
   },
   chat: {
     fileLibrary: FILE_LIBRARY_TRANSLATIONS.fr,
+    fileCard: fileStudioFr,
     credit: {
       modelBadge: 'Consomme du crédit',
       badgeLabel: 'Crédit',
@@ -1620,6 +1623,9 @@ export const fr: TranslationDictionary = {
     fileLimitTitle: 'Limite quotidienne de fichiers IA atteinte',
     fileLimitBody:
       'Vous avez créé aujourd’hui {used} fichiers IA sur les {limit} de votre forfait. La limite se réinitialise demain. Télécharger en fonctionne toujours sur chaque réponse, et un forfait supérieur relève la limite.',
+    fileTaskLimitTitle: 'Limite quotidienne de tâches sur fichiers atteinte',
+    fileTaskLimitBody:
+      'Vous avez utilisé {used} des {limit} tâches sur fichiers de votre forfait aujourd’hui (convertir, compresser et décompresser des fichiers, sans IA). La limite se réinitialise demain, et un forfait supérieur la relève.',
     exportAnswer: 'Télécharger en',
     exportFailed: "Impossible d'exporter cette réponse. Réessayez.",
     expandAnswer: 'Agrandir',
@@ -5449,6 +5455,10 @@ export const fr: TranslationDictionary = {
       orchestrationLabsHint:
         'Flux de travail multi-modèles avancés. Chacun nécessite également que l’autorisation correspondante soit accordée au rôle de l’utilisateur.',
       unlimitedPlaceholder: 'Illimité',
+      maxFileGenerationsPerDay: 'Fichiers rédigés par l’IA par jour',
+      maxFileTransformsPerDay: 'Conversions et modifications de fichiers par jour',
+      filesPerDayHint: 'Vide applique la valeur par défaut de la plateforme. 0 désactive.',
+      filesPerDayInvalid: 'Saisissez un nombre entier de 0 à 100000 ou cochez « Illimité ».',
       submitting: 'Enregistrement...',
       submitCreate: 'Créer le forfait',
       submitUpdate: 'Enregistrer les modifications',
@@ -5859,6 +5869,7 @@ export const fr: TranslationDictionary = {
         IMAGE: 'Image',
         VIDEO: 'Vidéo',
         FILE_GENERATION: 'Génération de fichier',
+        FILE_TRANSFORM: 'Conversions et modifications de fichiers',
         CODING_AGENT: 'Agent de code',
         WORKSPACE_ACTION: 'Action d’espace',
         ROUTING: 'Routage',
@@ -6085,6 +6096,7 @@ export const fr: TranslationDictionary = {
       empty: 'Aucune consommation enregistrée pour l’instant.',
       usedOfLimit: '{used} sur {limit}',
       usedUnlimited: '{used} utilisés',
+      refunded: USAGE_REFUND_TRANSLATIONS.fr,
     },
     features: {
       title: 'Fonctionnalités incluses',
@@ -6100,6 +6112,7 @@ export const fr: TranslationDictionary = {
       MEMORY: 'Mémoire',
       CONTEXT_PACKS: 'Packs de contexte',
       FILE_GENERATION: 'Fichiers rédigés par l’IA',
+      FILE_TRANSFORM: 'Conversions et modifications de fichiers',
       PLUGIN_CALLS: 'Appels de plugins',
       THREAD_GENERATION: 'Threads créés',
       DEEP_RESEARCH: 'Recherche approfondie',
@@ -6534,7 +6547,7 @@ export const fr: TranslationDictionary = {
           "décrivez une image dans la conversation où vous êtes déjà et récupérez-la dans le fil, aux côtés du prompt qui l'a produite.",
         fileGenName: 'Génération de fichiers et de documents',
         fileGenDesc:
-          "exportez n'importe quelle réponse en PDF, DOCX, CSV, HTML, Markdown, TXT ou JSON.",
+          'rédigez un nouveau fichier, convertissez ou modifiez un des vôtres, ou exportez n’importe quelle réponse en PDF, DOCX, XLSX, PPTX, HTML, Markdown, TXT ou ZIP.',
       },
       architecture: {
         title: 'Conçu comme des services indépendants, non comme un monolithe',

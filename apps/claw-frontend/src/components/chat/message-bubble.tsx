@@ -20,8 +20,12 @@ import { ContextReceiptButton } from '@/components/chat/context-receipt-button';
 import { ContextSaveCard } from '@/components/chat/context-save-card';
 import { CreditClampedNotice } from '@/components/chat/credit-clamped-notice';
 import { CreditFallbackNotice } from '@/components/chat/credit-fallback-notice';
+import { DeliveredFiles } from '@/components/chat/delivered-files';
+import { FileDeleteCard } from '@/components/chat/file-delete-card';
 import { FileGenerationBubble } from '@/components/chat/file-generation-bubble';
 import { FileLimitNotice } from '@/components/chat/file-limit-notice';
+import { FileSendCard } from '@/components/chat/file-send-card';
+import { FileTransformNotice } from '@/components/chat/file-transform-notice';
 import { ImageGenerationBubble } from '@/components/chat/image-generation-bubble';
 import { ImageMaskRefusalNotice } from '@/components/chat/image-mask-refusal-notice';
 import { IntentPickOverriddenNotice } from '@/components/chat/intent-pick-overridden-notice';
@@ -79,10 +83,18 @@ import {
   readDeepResearchSuggestion,
 } from '@/utilities/deep-research-chat.utility';
 import { readDeliveredFileIds } from '@/utilities/delivered-files.utility';
+import { readFileDelete } from '@/utilities/file-delete-request.utility';
 import { readFileLimit } from '@/utilities/file-limit.utility';
+import { readFileReplyText } from '@/utilities/file-reply-text.utility';
+import { readFileSend } from '@/utilities/file-send.utility';
+import { readFileTransform } from '@/utilities/file-transform.utility';
 import { readImageMaskRefusal } from '@/utilities/image-mask-refusal.utility';
 import { readMediaGenerations } from '@/utilities/media-generation.utility';
-import { getStoredNarration } from '@/utilities/narration.utility';
+import {
+  describeAnsweringModel,
+  isInternalProvider,
+} from '@/utilities/message-model-label.utility';
+import { getStoredNarration, withoutPlannerLine } from '@/utilities/narration.utility';
 import {
   offersPickedModelRecovery,
   readCreditFallback,
@@ -120,13 +132,13 @@ function MessageBubbleBase({
     | undefined;
   const displayedProvider = routeRoadmap?.finalProvider ?? message.provider;
   const displayedModel = routeRoadmap?.finalModel ?? message.model;
-  const providerModel = [displayedProvider, displayedModel ?? 'unknown']
-    .filter(Boolean)
-    .join(' / ');
+  const providerModel = describeAnsweringModel(displayedProvider, displayedModel, t);
   const routerModel =
     typeof routeRoadmap?.routerModel === 'string' ? routeRoadmap.routerModel : null;
   const routeSummary =
-    message.routingMode === RoutingMode.AUTO && routerModel
+    message.routingMode === RoutingMode.AUTO &&
+    routerModel &&
+    !isInternalProvider(displayedProvider)
       ? describeRoute(routerModel, displayedModel ?? t('codeLabels.messageDetails.unknown'), t)
       : null;
   const researchSummary = routeRoadmap?.research;
@@ -161,11 +173,19 @@ function MessageBubbleBase({
   const imageMaskRefusal = readImageMaskRefusal(metadata);
   const archiveResult = isUser ? null : readArchiveResult(metadata);
   const deliveredFileIds = isUser ? [] : readDeliveredFileIds(metadata);
-  const isNotice =
+  const fileTransform = isUser ? null : readFileTransform(metadata);
+  const fileDelete = isUser ? null : readFileDelete(metadata);
+  const fileSend = isUser ? null : readFileSend(metadata);
+  const fileReplyText = isUser ? null : readFileReplyText(metadata, message.content);
+  // These cards say everything the stored text says, in the reader's language.
+  const replacesText =
+    fileDelete !== null ||
+    fileSend !== null ||
     fileLimit !== null ||
     planFeatureRefusal !== null ||
     imageMaskRefusal !== null ||
     archiveResult !== null;
+  const isNotice = replacesText || fileTransform !== null;
   const fileGenerationId =
     typeof metadata?.['generationId'] === 'string' && isFileGeneration
       ? metadata['generationId']
@@ -189,6 +209,10 @@ function MessageBubbleBase({
   );
   const storedReasoning = getStoredReasoning(message);
   const storedNarration = isUser ? [] : getStoredNarration(message.metadata);
+  // A reply the platform wrote for a file never opens with the research planner's "I can answer directly".
+  const shownNarration = isInternalProvider(message.provider)
+    ? withoutPlannerLine(storedNarration)
+    : storedNarration;
   // What actually reached the model per attachment (`metadata.fileDelivery`,
   // written by chat-service on single-chat turns too). Empty = no chip.
   const fileDelivery = isUser ? [] : resolveFileDelivery(message);
@@ -290,9 +314,9 @@ function MessageBubbleBase({
         {/* The work log that led to this answer, ABOVE it and outside it: the
             answer stays its own bubble, and the log is collapsed so it never
             stands between the reader and the reply. */}
-        {storedNarration.length > 0 ? (
+        {shownNarration.length > 0 ? (
           <div className="w-full min-w-0">
-            <NarrationLog entries={storedNarration} isLive={false} t={t} />
+            <NarrationLog entries={shownNarration} isLive={false} t={t} />
           </div>
         ) : null}
 
@@ -326,6 +350,9 @@ function MessageBubbleBase({
               {contextFileIds.length > 0 ? <MessageAttachments fileIds={contextFileIds} /> : null}
             </>
           ) : null}
+          {fileReplyText === null || replacesText ? null : (
+            <BidiPlainText content={fileReplyText} />
+          )}
           {!isUser && isImageGeneration && imageGenerationId ? (
             <ImageGenerationBubble
               generationId={imageGenerationId}
@@ -339,15 +366,29 @@ function MessageBubbleBase({
           {!isUser && isFileGeneration && fileGenerationId ? (
             <FileGenerationBubble
               generationId={fileGenerationId}
-              prompt={message.content}
               onRegenerate={onRegenerate ? () => onRegenerate(message.id) : undefined}
             />
           ) : null}
           {archiveResult === null ? null : <ArchiveResultNotice result={archiveResult} />}
-          {deliveredFileIds.length > 0 ? <MessageAttachments fileIds={deliveredFileIds} /> : null}
-          {!isUser && fileLimit !== null ? (
-            <FileLimitNotice used={fileLimit.used} limit={fileLimit.limit} />
+          {deliveredFileIds.length > 0 ? (
+            <DeliveredFiles
+              files={deliveredFileIds.map((fileId) => ({ fileId, filename: null }))}
+            />
           ) : null}
+          {fileTransform === null ? null : (
+            <FileTransformNotice view={fileTransform} messageId={message.id} />
+          )}
+          {fileDelete === null ? null : (
+            <FileDeleteCard
+              request={fileDelete}
+              messageId={message.id}
+              threadId={message.threadId}
+            />
+          )}
+          {fileSend === null ? null : (
+            <FileSendCard request={{ ...fileSend, requestId: message.id }} />
+          )}
+          {!isUser && fileLimit !== null ? <FileLimitNotice {...fileLimit} /> : null}
           {!isUser && imageMaskRefusal !== null ? (
             <ImageMaskRefusalNotice code={imageMaskRefusal} />
           ) : null}
@@ -366,6 +407,7 @@ function MessageBubbleBase({
           !isVideoGeneration &&
           !isFileGeneration &&
           !isNotice &&
+          fileReplyText === null &&
           (deepResearchJobId === null || hasVisibleAssistantContent)
             ? assistantContent
             : null}

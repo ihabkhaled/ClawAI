@@ -478,7 +478,17 @@ service, a SIGTERM or the orphan guard.
    never stop serving.
 4. **All services of the release go back together**, the healthy ones too, so
    production matches the recorded SHA.
-5. Each recreated service is waited for, and the log ends with a **Rollback
+5. **The previous image must be able to read the new rows.** A Prisma client
+   refuses a whole query when one row holds an enum value it does not know. So a
+   new value lands one release before the first row that uses it (expand, then
+   use), and going back one release needs nobody. For going back further, or
+   when one release carried both, `scripts/rollback/<migration>.sql` exists (a
+   guard requires it: `tools/__tests__/rollback-sql.test.mjs`). The deployer
+   never runs it. It prints `THE OLDER IMAGE CANNOT READ the rows` with the file's
+   name: run it at once, as one transaction, on that service's database
+   ([commands](11-runbooks/runbook-convert-worker.md#rollback)). The rows are
+   kept in `rolled_back_*` tables and the next release puts them back.
+6. Each recreated service is waited for, and the log ends with a **Rollback
    summary**. The exit status stays non-zero.
 
 | Summary line                                    | Meaning                                                                                    | What to do                                                 |
@@ -490,6 +500,7 @@ service, a SIGTERM or the orphan guard.
 | `Not covered by rollback`                       | Image-only containers, `clamav` and nginx configuration keep what this release gave them   | Check each; the scanners have their own rules (§2.3a)      |
 | `DATABASE MIGRATIONS RAN ... NOT reversed`      | A new container applied them; the previous image now runs against the new schema           | Fix forward. Never reverse a migration by hand             |
 | `This release carries database migrations`      | The release has migration files but no new container logged applying one                   | Check `_prisma_migrations` before assuming nothing changed |
+| `THE OLDER IMAGE CANNOT READ the rows`          | The way back goes past the release that added the value, so that image fails on the rows   | Run the `scripts/rollback` file it names, at once          |
 
 A migration that failed half way can stop the previous image from starting too
 (`prisma migrate deploy` refuses a database with a failed migration). That shows
@@ -630,7 +641,9 @@ CLAW_DEPLOY_ALLOW_ROLLBACK=1 bash scripts/deploy-prod.sh <older-sha>
 ```
 
 This does **not** reverse any Prisma migration — only forward-compatible
-schema changes can be safely rolled back at the application layer. If the
+schema changes can be safely rolled back at the application layer. When the
+older image cannot read rows a migration wrote, it prints the
+`scripts/rollback/<migration>.sql` file that a person then runs (§2.5a). If the
 target commit's schema is incompatible with the newer data already written,
 this is a manual database recovery, not something this script can do safely.
 

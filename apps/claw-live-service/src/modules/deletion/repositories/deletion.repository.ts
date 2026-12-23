@@ -84,7 +84,7 @@ export class DeletionRepository {
    * What is left of a deleted account's metering, in ONE transaction. Nothing here is content: the
    * free-seconds counters go, the ledger rows (`LiveUsageCharge`, `LiveOwedCharge`) keep their amounts
    * and lose the user and the session (replaced by `placeholder`, a random id nothing maps back), and
-   * an administrator's name is taken off the policy versions it signed. An owed charge still open is
+   * an administrator's id is taken off the policy versions and the settings it changed. An owed charge still open is
    * closed first by `deleteForScope` (WAIVED: there is no wallet left to collect from), so none
    * vanishes unrecorded. A second run matches nothing.
    */
@@ -103,6 +103,14 @@ export class DeletionRepository {
       await tx.livePolicyVersion.updateMany({
         where: { createdBy: userId },
         data: { createdBy: null },
+      });
+      await tx.tunableSetting.updateMany({
+        where: { updatedByUserId: userId },
+        data: { updatedByUserId: null },
+      });
+      await tx.tunableSettingHistory.updateMany({
+        where: { actorUserId: userId },
+        data: { actorUserId: null },
       });
     });
   }

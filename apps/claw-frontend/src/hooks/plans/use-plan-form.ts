@@ -16,6 +16,7 @@ import type {
   UsePlanFormResult,
 } from '@/types';
 import { microUsdToUsdInput } from '@/utilities/micro-usd-input.utility';
+import { fileCapToInput, resetFileCaps } from '@/utilities/plan-file-cap.utility';
 
 const numToStr = (value: number | null): string => (value === null ? '' : String(value));
 
@@ -41,6 +42,8 @@ const fromPlan = (plan: PlanView): PlanFormState => ({
   maxInstalledPlugins: numToStr(plan.maxInstalledPlugins),
   maxUserMcpServers: numToStr(plan.maxUserMcpServers),
   maxPluginCallsPerDay: numToStr(plan.maxPluginCallsPerDay ?? null),
+  maxFileGenerationsPerDay: fileCapToInput(plan.maxFileGenerationsPerDay),
+  maxFileTransformsPerDay: fileCapToInput(plan.maxFileTransformsPerDay),
   featureAccess: plan.featureAccess ?? PLAN_FORM_DEFAULTS.featureAccess,
   maxThreadGenerationsPerMonth: numToStr(plan.maxThreadGenerationsPerMonth ?? null),
   maxThreadGenerationsLifetime: numToStr(plan.maxThreadGenerationsLifetime ?? null),
@@ -102,6 +105,8 @@ const buildPayload = (state: PlanFormState): Record<string, unknown> => ({
   maxInstalledPlugins: state.maxInstalledPlugins,
   maxUserMcpServers: state.maxUserMcpServers,
   maxPluginCallsPerDay: state.maxPluginCallsPerDay,
+  maxFileGenerationsPerDay: state.maxFileGenerationsPerDay,
+  maxFileTransformsPerDay: state.maxFileTransformsPerDay,
   featureAccess: state.featureAccess,
   maxThreadGenerationsPerMonth: state.maxThreadGenerationsPerMonth,
   maxThreadGenerationsLifetime: state.maxThreadGenerationsLifetime,
@@ -193,11 +198,11 @@ export function usePlanForm(initial: PlanView | null): UsePlanFormResult {
   const buildUpdateRequest = useCallback((): UpdatePlanRequest | null => {
     const result = updatePlanSchema.safeParse(buildPayload(state));
     if (result.success) {
-      return result.data as UpdatePlanRequest;
+      return { ...result.data, ...resetFileCaps(initial, state) } as UpdatePlanRequest;
     }
     collectErrors(result.error.issues);
     return null;
-  }, [state, collectErrors]);
+  }, [initial, state, collectErrors]);
 
   return { state, setField, fieldErrors, buildCreateRequest, buildUpdateRequest };
 }

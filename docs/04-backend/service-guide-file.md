@@ -32,6 +32,7 @@ The file service handles file uploads, local storage, content extraction, and ch
 | isExtracted     | Boolean             | True for a file extracted from an archive |
 | archivePath     | String?             | Path inside that archive, e.g. docs/a.md  |
 | purpose         | FilePurpose         | LIBRARY (default) or IMAGE_MASK           |
+| provenance      | Json?               | Origin; null is an ordinary upload        |
 
 > `content` and `extractedText` are not interchangeable, and the difference is
 > the whole of ADR-095. `content` is base64 of the bytes as uploaded — correct
@@ -198,16 +199,19 @@ than `STALE_PROCESSING_TIMEOUT_MS` (10 min) as FAILED. It runs only on its cron
 
 ### What each format extracts with
 
-| MIME / extension  | Extractor                                                                                         |
-| ----------------- | ------------------------------------------------------------------------------------------------- |
-| `application/pdf` | `pdf-parse`, falling back to OCR when the text layer is shorter than `SCANNED_PDF_CHAR_THRESHOLD` |
-| `.docx`           | `extractTextFromDocxBounded` — `word/document.xml` only, one line per paragraph (mammoth removed) |
-| `.xlsx`           | `ooxml-parser.utility` — sharedStrings + sheet parts, one TSV line per row, grouped by sheet name |
-| `.pptx`           | `ooxml-parser.utility` — slide parts in numeric order, plus speaker notes                         |
-| `.rtf`            | `rtf-parser.utility` — strips control words, font and colour tables                               |
-| `image/*`         | tesseract OCR when `OCR_ENABLED`, else a filename placeholder                                     |
-| `video/*`         | A filename placeholder; the bytes go to the model natively where supported                        |
-| everything else   | UTF-8 decode                                                                                      |
+| MIME / extension  | Extractor                                                                                          |
+| ----------------- | -------------------------------------------------------------------------------------------------- |
+| `application/pdf` | `pdf-parse`, falling back to OCR when the text layer is shorter than `SCANNED_PDF_CHAR_THRESHOLD`  |
+| `.docx`           | `extractTextFromDocxBounded` — `word/document.xml` only, one line per paragraph (mammoth removed)  |
+| `.xlsx`           | `ooxml-parser.utility` — sharedStrings + sheet parts, one TSV line per row, grouped by sheet name  |
+| `.pptx`           | `ooxml-parser.utility` — slide parts in numeric order, plus speaker notes                          |
+| `.rtf`            | `rtf-parser.utility` — strips control words, font and colour tables                                |
+| ODT, ODS, ODP     | `extractTextFromOpenDocument` — `content.xml`, a line per paragraph or row, a tab between cells    |
+| EPUB, Parquet     | Not read: stored, and convertible, and the model is told so                                        |
+| STL (3D model)    | Not read: stored, and the model is told so. Binary size must match its triangle count, or text STL |
+| `image/*`         | tesseract OCR when `OCR_ENABLED`, else a filename placeholder                                      |
+| `video/*`         | A filename placeholder; the bytes go to the model natively where supported                         |
+| everything else   | UTF-8 decode                                                                                       |
 
 XLSX used to be `buffer.toString('utf-8')` over a ZIP container, and PPTX was
 accepted for upload with no extractor at all.
@@ -230,7 +234,8 @@ image/audio/video, archive entries, and since ADR-262 also `extract-text`, `tran
 
 The frontend maps `ANTIVIRUS_UNAVAILABLE` to `files.antivirusUnavailable` (13
 locales) and a 422 `FILE_SECURITY_CHECK_FAILED` to `mediaUi.uploadRefusal.*` (infected, unsupported type, other) by the check names in its message (`fileUploadErrorKey`); never the English text. `GET /api/v1/health` includes `services.clamav` from a real clamd
-`zPING` → `PONG` (2 s timeout); clamd down makes the service `degraded`, HTTP 200.
+`zPING` → `PONG` (2 s timeout); clamd down makes the service `degraded`, HTTP 200. `services.convertWorker` works the same way (health route of the convert
+worker, 2 s; `disabled` while `convert.enabled` is off).
 Constants: `src/common/constants/clamav.constants.ts`. Runbook:
 [`runbook-clamav-unreachable.md`](../11-runbooks/runbook-clamav-unreachable.md).
 
@@ -262,8 +267,8 @@ contentBase64 }`, strict; **at most 15,000,000 bytes decoded** (20,000,000 base6
   Callers pass the name and type they will store the file under. Never logs content or names.
 - **Machine field on a refusal:** the 422 and 503 bodies carry `reasonCodes: string[]` next to `code` and the unchanged English
   `message`: the failed checks' stable names (`filename_validation`, `magic_bytes`, `zip_bomb_detection`, `antivirus_scan`) each
-  followed by its reason name (`dangerous_extension`, `double_extension_attack`, `mime_magic_mismatch`, ...); `["antivirus_unavailable"]`
-  on a 503. Never a signature name, file name or content. Clients read the codes, not the sentence. The frontend (`fileUploadErrorKey`) does: codes first, the message text only for an older backend with no `reasonCodes`.
+  followed by its reason name (`dangerous_extension`, `double_extension_attack`, `mime_magic_mismatch`, ...); `["antivirus_unavailable"]` (and, on `/internal/` routes only, the body `scannerNeverReached: true` when no try connected)
+  on a 503. Never a signature name, file name or content, in the codes or in the `message` (a found threat reads `antivirus_scan: infected`). Clients read the codes, not the sentence. The frontend (`fileUploadErrorKey`) does: codes first, the message text only for an older backend with no `reasonCodes`.
 - No scan failure is logged with the file's name (`runAllChecks` and `runSecurityChecks` log type and size).
 - **Chunked staging** (`ChunkedUploadManager`): a chunk that takes the staged bytes over the declared size is 413
   `CHUNKED_UPLOAD_EXCEEDS_DECLARED_SIZE`; a user with `file.chunkedUploadMaxOpenSessionsPerUser` open sessions (default and
@@ -401,7 +406,92 @@ removal, so retries do not depend on the broker.
 
 The new archive is a ZIP (default) or a 7z; no other format is written. It is built from the stored child files,
 byte for byte, AES-256 when a password is given (ZipCrypto only for a ZIP that Windows Explorer must open), and stored as
-the user's own file. ClamAV unreachable refuses. Limits are in the table below.
+the user's own file. ClamAV unreachable refuses. Limits are in the table below. Extracting and re-packing take one daily
+`FILE_TRANSFORM` slot, named by `reservation` in the body; unlocking takes none.
+
+## Converting and editing files
+
+Why this service alone calls the worker: [ADR-317](../13-adr/adr-317-file-service-is-the-only-caller-of-an-isolated-conversion-worker.md).
+The whole path from a chat message: [file-studio-architecture](../03-architecture/file-studio-architecture.md).
+
+| Method | Path                                   | Auth          | Does                                                                  |
+| ------ | -------------------------------------- | ------------- | --------------------------------------------------------------------- |
+| POST   | /internal/files/transform              | service token | Convert, edit or pack the user's files; one result per asked format   |
+| GET    | /internal/files/transform/capabilities | service token | The engines that are on, formats per request, longest wait per format |
+
+Body: `userId`, `reservation` (`userMessageId`, `operationIndex`, `regenerateCounter`), `action` (`create`, `convert`, `edit`,
+`archive`), optional `engine`, `sources` (`[{ fileId }]`), `texts` (`[{ format, content, name? }]`, inputs that are not stored files),
+`outputFormats`, `ops`, and optional `outputName`, `locale` and `secrets` (passwords an operation names by `passwordRef`).
+
+Answer: `results`, one per format in the asked order. `ok: true` has `outputs` (`fileId`, `filename`, `mimeType`, `sizeBytes`,
+`format`), `lossNotes` (always tell the user), `missed` (parts of a batch that are not there) and `info`. `ok: false` has a
+`FileErrorCode` and `errorParams`.
+
+Every source is owner-checked and scanned before the convert worker sees it; every output is scanned, reopened and checked before it
+is stored. One daily `FILE_TRANSFORM` slot is taken per format, counted only when a file was stored. Files from a platform
+(`provenance.origin = platform`) are refused when `file.transform.platformSourcesEnabled` is off.
+
+Sources and outputs wait in `claw-transform-<host>-<process>-*` folders under the temp folder. Each request removes its own; what a
+crash left behind is removed when the service starts again, never a folder of another replica or of a running process. The same
+holds for `claw-link-zip-*` (a file packed as a zip) and `claw-extract-*` (a document whose text is read).
+
+`store-generated-audio` (MP3, M4A, WAV) and `store-generated-video` (MP4) take an optional `provenance` (`origin`, `platform`,
+`sourceHash`; anything else is 400), and so does `upload-internal`. No job follows the first two; a platform file stored there
+also says it was not read, so opening it later cannot start a charged one.
+
+| Key                                     | Default | Bounds      | Replaces |
+| --------------------------------------- | ------- | ----------- | -------- |
+| `file.transform.maxFormats`             | 4       | 1 to 8      | new      |
+| `file.transform.maxConcurrent`          | 8       | 1 to 32     | new      |
+| `file.transform.maxConcurrentPerUser`   | 2       | 1 to 10     | new      |
+| `file.transform.maxWaitMs`              | 60000   | 0 to 180000 | new      |
+| `file.transform.maxWaiting`             | 60      | 0 to 500    | new      |
+| `file.transform.maxWaitingPerUser`      | 4       | 0 to 50     | new      |
+| `file.transform.replayMinutes`          | 60      | 5 to 1440   | new      |
+| `file.transform.platformSourcesEnabled` | on      | on / off    | new      |
+
+**A request over the limit waits its turn** (`TransformSlotsManager`). First come, first served; a user who already has
+`maxConcurrentPerUser` running is passed over until one of theirs ends, and may have `maxWaitingPerUser` in the line, so one account
+never holds up the others. `BUSY` (`service_full` or `user_full`) comes after `maxWaitMs`, or at once when the line is full. A waiting
+request is only its JSON body: no file is read, no folder made and no daily slot taken before its turn. A slot chat already holds
+(`reservation.holdId`) is kept alive by chat, which renews its lease until the answer. A caller that hangs up or presses Stop leaves
+the line; a shutdown answers everybody in it `BUSY`. The limits and the line are in memory, so they hold per process: two replicas
+work on twice as many.
+
+The longest honest answer for one output format, at the default settings. `capabilities` tells chat this sum:
+
+| Wait                                                             | Longest   |
+| ---------------------------------------------------------------- | --------- |
+| A place here (`file.transform.maxWaitMs`)                        | 60 s      |
+| A slot in the convert worker (`convert.queueWaitMs`)             | 60 s      |
+| Sending the bytes and fetching the result (`REQUEST_TIMEOUT_MS`) | 120 s     |
+| The job (`convert.timeoutMs`)                                    | 120 s     |
+| Checking the finished file (`output.verify.timeout_ms`)          | 20 s      |
+| **Sum**                                                          | **380 s** |
+
+It must stay below the 540 s a chat turn waits for all of its files (`chat.fileTurnMaxWaitMs`; the browser stops at 600 s). Not in the
+sum: a source over 1 MiB may wait up to 90 s for the shared file memory. nginx is not part of it: every chat surface answers the send
+first and makes the file afterwards, and the answer comes over the event stream (read timeout one day). A video or audio job has one worker
+slot, so several at once can still end in the worker's own `BUSY` after its 60 s.
+
+Links and archives never had this refusal: they wait in lines of their own, first come first served. A page waits up to 30 s for one of 2 readers
+(then `BUSY`), a picture up to 90 s for file memory, an archive up to 300 s for the one packing place; after the last two waits the work starts
+anyway. A caller that leaves is taken out of these lines too, and its daily slot comes back as cancelled, not failed.
+
+**Busy is not a failed file.** Where no place was free and the user's file was not touched, the daily slot goes back with the reason `BUSY`,
+which does not count towards `auth.fileFailuresPerHour`: the worker answered `turnedAway` (its line was full or the wait ran out), or no page
+reader came free in 30 s. Everything that began counts as before: a worker that ran out of disk also answers `BUSY`, without `turnedAway`.
+
+**Nor is an outage of ours.** The same reason is used when no connection to the worker could be made, and when the virus scanner was away. The
+file is still refused. The scanner counts as away only when every try of that scan failed before it connected (`scannerNeverReached: true`
+in the 503 body of an internal route, beside the unchanged `reasonCodes`). One try that connected and then broke, stayed silent or was closed without a verdict is a
+failed file, since the file itself may have stopped the scanner. A worker that was reached and then broke, timed out or answered an error counts too.
+
+This service also stores and serves the settings of the worker (`convert.*`, `office-edit.*`) and of the check of a finished file
+(`output.verify.*`), on the same admin routes. The worker is reached at `CONVERT_WORKER_URL` (default `http://convert-worker:4023`).
+
+`modules/file-manage` (`internal/file-manage/search`, `delete-preview`, `delete-confirm`) lets chat find and delete the user's own
+files; a delete needs the token of the list the user said yes to.
 
 ## Delivering a linked or owned file (ADR-315)
 
@@ -409,7 +499,9 @@ the user's own file. ClamAV unreachable refuses. Limits are in the table below.
 | ------ | ----------------------- | ------------- | ----------------------------------------------------------------- |
 | POST   | /internal/files/deliver | service token | Fetch a link or read the user's file, scan it, hand back the file |
 
-The body is `userId`, `format` and one of `url` or `fileId`; the answer is a `LinkFileResultCode`. Every byte is scanned
+The body is `userId`, `format` and one of `url` or `fileId`; the answer is a `LinkFileResultCode`. A picture in another format
+or size, the text of a page or a ZIP takes one daily `FILE_TRANSFORM` slot, named by `reservation` (null: an input of a step that
+is counted itself); the bytes as they are take none. `planLimit` on the answer means the plan allows no more files today. Every byte is scanned
 before it is parsed or stored; a scanner that is down refuses. `file.link.maxDownloadMb` (25) and
 `file.link.downloadTimeoutMs` (20000) bound the fetch. An optional `resize` (images only) makes a smaller copy,
 `file.link.smallerScalePercent` (50) of each side when no size is given; otherwise `CANNOT_RESIZE`. A converted picture
@@ -455,6 +547,7 @@ error: the archive row ends `FAILED`, `extractionError` holds
 | `file.archive.compressionRatioThreshold` | `1000`                     | Per-entry `uncompressed / compressed` ratio above which the archive is rejected as a likely ZIP bomb.              |
 | `file.archive.repackMaxTotalMb`          | `200`                      | Largest total the chat will pack into a new ZIP (at most 400).                                                     |
 | `file.archive.repackMaxEntries`          | `2000`                     | Most files the chat will pack into a new ZIP.                                                                      |
+| `file.archive.looseMaxFiles`             | `10`                       | Most files "unzip" hands back one by one; an archive with more comes back as one new ZIP.                          |
 | `file.archive.maxPasswordCandidates`     | `6`                        | Most words from the chat tried as the password in one turn.                                                        |
 | `file.archive.replySkippedMaxNames`      | `10`                       | Most left-out files a chat reply names; the rest are only counted.                                                 |
 | `ZIP_TEMP_EXTRACTION_PATH` (env)         | `/tmp/claw-zip-extraction` | Staging directory, a 1 GB `tmpfs` in dev + prod compose. Holds bytes only while one archive is expanded or packed. |
@@ -1006,7 +1099,15 @@ A password-protected PDF answers 422 `PDF_PASSWORD_PROTECTED` and a damaged one 
 
 **Rows no job follows.** `store-image` and the published share copy start no extraction, so they are
 stored `COMPLETED` (until 2026-12-03 they stayed `PENDING` for ever). Their text is read the first
-time the file is used.
+time the file is used. `store-image` takes an optional `expiresAt` (ISO time, 2026-12-22): the row's
+`retentionExpiresAt` is the earlier of that and the user's plan, so the daily retention sweep removes the
+bytes of a job that died before it recorded them. It also takes an optional `idempotencyKey` (up to 200 characters,
+2026-12-22): the same user, key and bytes always name the same row id, so a caller that lost the answer sends it again and gets
+the first file, never a second copy.
+
+**Text saved as UTF-16 (2026-12-22).** Files with a UTF-16 byte-order mark are decoded before they are checked and
+read (`common/utilities/text-decode.utility.ts`), so a `.srt`, `.vtt`, `.ics` or `.vcf` from a Windows program is
+accepted. Text that still holds a zero character after decoding is refused as binary.
 
 **Office documents too (2026-11-01).** The same call reads `.docx`, `.xlsx`, `.pptx`
 and `.rtf` (`documentTextExtension`, `extractTextFromDocument` in

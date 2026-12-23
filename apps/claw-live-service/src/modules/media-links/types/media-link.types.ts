@@ -1,4 +1,5 @@
 import type {
+  FileOrigin,
   MediaLinkCaptionSource,
   MediaLinkDescribeItem,
   MediaLinkDescription,
@@ -57,11 +58,23 @@ export type MediaLinkToolResult = { exitCode: number | null; stdout: string; lin
 
 export type MediaLinkMedia = { path: string; extension: string; mimeType: string; bytes: number };
 
+/**
+ * Where a platform file came from (`FileProvenance` of the file contract, all parts present). Every
+ * file this service stores from a link carries it, and file-service gives it to whatever is made from it.
+ */
+export type MediaLinkProvenance = {
+  origin: FileOrigin.PLATFORM;
+  platform: string;
+  /** SHA-256 (first 16 hex) of the canonical watch URL: identifies the source without keeping it. */
+  sourceHash: string;
+};
+
 export type MediaLinkStoreRequest = {
   userId: string;
   filename: string;
   mimeType: string;
   path: string;
+  provenance: MediaLinkProvenance;
 };
 
 /** The whole request's signal (its caller and its time limit) and when that limit ends. */

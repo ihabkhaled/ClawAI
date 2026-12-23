@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { AttachmentPreviewKind } from '@/enums/attachment-preview-kind.enum';
 import { useAttachmentMediaPreview } from '@/hooks/chat/use-attachment-media-preview';
 import type { AttachmentMediaPreviewProps } from '@/types/attachment-preview.types';
+import { fileActionName } from '@/utilities/file-card.utility';
 import { getVideoLabelKey } from '@/utilities/media-recording.utility';
 
 /**
@@ -17,12 +18,17 @@ export function AttachmentMediaPreview({
   mimeType,
   kind,
   media,
+  isDelivered = false,
 }: AttachmentMediaPreviewProps): React.ReactElement {
   const { t, blobUrl, isLoading, error, play, download, posterSrc, durationLabel, posterAlt } =
     useAttachmentMediaPreview(fileId, filename, mimeType, media);
-  const kindLabel = t(
-    kind === AttachmentPreviewKind.Audio ? 'chat.attachment.voiceNote' : getVideoLabelKey(filename),
-  );
+  const noteLabelKey =
+    kind === AttachmentPreviewKind.Audio ? 'chat.attachment.voiceNote' : getVideoLabelKey(filename);
+  const kindLabel = t(isDelivered ? 'chat.attachment.play' : noteLabelKey);
+  const playText = t('chat.attachment.play');
+  // The accessible name must contain the visible text (WCAG 2.5.3), so voice control can say it.
+  const visibleLabel = isLoading ? t('chat.attachment.loading') : kindLabel;
+  const playName = visibleLabel === playText ? playText : `${playText} ${visibleLabel}`;
 
   // A recorded voice/video note has no caption track of its own — the
   // `<track>` below is a real (empty) captions track rather than a suppressed
@@ -59,17 +65,20 @@ export function AttachmentMediaPreview({
             {filename}
           </video>
         )}
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={download}
-          className="touch:min-h-11 h-8 gap-1 px-2 text-xs"
-          data-testid="attachment-media-download"
-        >
-          <Download className="h-3.5 w-3.5" aria-hidden="true" />
-          {t('chat.attachment.download')}
-        </Button>
+        {isDelivered ? null : (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={download}
+            aria-label={fileActionName(t('chat.attachment.download'), filename)}
+            className="touch:min-h-11 h-8 gap-1 px-2 text-xs"
+            data-testid="attachment-media-download"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            {t('chat.attachment.download')}
+          </Button>
+        )}
       </div>
     );
   }
@@ -94,7 +103,7 @@ export function AttachmentMediaPreview({
             size="sm"
             onClick={play}
             disabled={isLoading}
-            aria-label={t('chat.attachment.play')}
+            aria-label={playName}
             className="touch:min-h-11 min-w-0 gap-1.5"
           >
             {isLoading ? (
@@ -133,7 +142,7 @@ export function AttachmentMediaPreview({
         size="sm"
         onClick={play}
         disabled={isLoading}
-        aria-label={t('chat.attachment.play')}
+        aria-label={playName}
         className="touch:min-h-11 gap-1.5"
       >
         {isLoading ? (

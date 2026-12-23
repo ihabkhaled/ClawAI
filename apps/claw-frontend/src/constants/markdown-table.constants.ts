@@ -35,10 +35,6 @@ export const MARKDOWN_TABLE_SILENT_MARKER_INDEX = -1;
 
 export const MARKDOWN_TABLE_DOWNLOAD_NAME = 'table.csv';
 export const MARKDOWN_TABLE_CSV_MIME = 'text/csv;charset=utf-8';
-/** A signed plain number cannot run as a formula, so it keeps its sign unmarked. */
-export const MARKDOWN_TABLE_PLAIN_NUMBER = /^[+-]?\d[\d.,]*%?$/u;
-/** What a spreadsheet may run as a formula, including the full-width forms. */
-export const MARKDOWN_TABLE_FORMULA_START = /^[=+\-@\t\r＝＋－＠]/u;
 
 /** Block structure of a markdown line, for the one-pass scan that runs before the parser. */
 export const MARKDOWN_LINE_BREAK_SPLIT = /(\r\n|\r|\n)/u;

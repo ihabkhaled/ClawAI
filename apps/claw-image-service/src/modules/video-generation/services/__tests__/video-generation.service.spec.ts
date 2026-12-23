@@ -479,6 +479,47 @@ describe('VideoGenerationService', () => {
       expect(json).not.toContain('"userId"');
     });
 
+    describe('the stored file of a clip', () => {
+      const clip = (fileId: string): VideoGenerationRecord['assets'][number] => ({
+        id: 'a1',
+        generationId: 'gen-1',
+        storageKey: fileId,
+        url: `/api/v1/files/download/${fileId}`,
+        downloadUrl: `/api/v1/files/download/${fileId}`,
+        mimeType: 'video/mp4',
+        sizeBytes: 5,
+        durationSeconds: 4,
+        role: 'OUTPUT' as never,
+      });
+      const done = VideoGenerationStatus.COMPLETED;
+
+      it('is given to the owner, also when a fallback model made the clip', async () => {
+        repo['findById']!.mockResolvedValueOnce(
+          row({ status: VideoGenerationStatus.FAILED, supersededById: 'gen-2' }),
+        ).mockResolvedValueOnce(row({ id: 'gen-2', status: done, assets: [clip('file-2')] }));
+
+        expect(await service.getStoredFileForUser('gen-1', 'user-1')).toEqual({ fileId: 'file-2' });
+      });
+
+      it('is null until the clip was delivered: running, failed, or stopped at the last moment', async () => {
+        repo['findById']!.mockResolvedValueOnce(row());
+        expect(await service.getStoredFileForUser('gen-1', 'user-1')).toEqual({ fileId: null });
+
+        repo['findById']!.mockResolvedValueOnce(
+          row({ status: VideoGenerationStatus.CANCELLED, assets: [clip('file-1')] }),
+        );
+        expect(await service.getStoredFileForUser('gen-1', 'user-1')).toEqual({ fileId: null });
+      });
+
+      it('is a 404 for anybody else', async () => {
+        repo['findById']!.mockResolvedValue(row({ status: done, assets: [clip('file-1')] }));
+
+        await expect(service.getStoredFileForUser('gen-1', 'stranger')).rejects.toMatchObject({
+          code: 'ENTITY_NOT_FOUND',
+        });
+      });
+    });
+
     it('follows the AUTO chain to the head and returns it as `latest`', async () => {
       repo['findById']!.mockResolvedValueOnce(
         row({ status: VideoGenerationStatus.FAILED, supersededById: 'gen-2' }),

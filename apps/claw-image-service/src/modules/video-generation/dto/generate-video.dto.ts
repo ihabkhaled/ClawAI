@@ -35,3 +35,8 @@ export type LinkVideoAssistantMessageDto = z.infer<typeof linkVideoAssistantMess
 export const cancelVideoSchema = z.object({ userId: z.string().min(1).max(100) });
 
 export type CancelVideoDto = z.infer<typeof cancelVideoSchema>;
+
+/** Query of the internal stored-file route: the owner the row must belong to. */
+export const storedVideoFileQuerySchema = z.object({ userId: z.string().min(1).max(100) });
+
+export type StoredVideoFileQueryDto = z.infer<typeof storedVideoFileQuerySchema>;

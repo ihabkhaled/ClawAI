@@ -6,12 +6,14 @@ import {
   HttpStatus,
   Param,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 
 import { Public } from '../../../app/decorators/public.decorator';
 import { ServiceTokenGuard } from '../../../app/guards/service-token.guard';
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
+import type { StoredFileRef } from '../../../common/types';
 import {
   type CancelVideoDto,
   cancelVideoSchema,
@@ -19,6 +21,8 @@ import {
   generateVideoSchema,
   type LinkVideoAssistantMessageDto,
   linkVideoAssistantMessageSchema,
+  type StoredVideoFileQueryDto,
+  storedVideoFileQuerySchema,
 } from '../dto/generate-video.dto';
 import { VideoGenerationService } from '../services/video-generation.service';
 
@@ -47,6 +51,16 @@ export class InternalVideoController {
   @Get(':generationId')
   async getGeneration(@Param('generationId') generationId: string): Promise<unknown> {
     return this.videoService.getById(generationId);
+  }
+
+  /** The file-service id of the finished media, for its owner only: "make that an mp3". */
+  @Public()
+  @Get(':generationId/stored-file')
+  async getStoredFile(
+    @Param('generationId') generationId: string,
+    @Query(new ZodValidationPipe(storedVideoFileQuerySchema)) query: StoredVideoFileQueryDto,
+  ): Promise<StoredFileRef> {
+    return this.videoService.getStoredFileForUser(generationId, query.userId);
   }
 
   @Public()

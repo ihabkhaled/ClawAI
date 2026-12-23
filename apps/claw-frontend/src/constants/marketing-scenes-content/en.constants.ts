@@ -110,5 +110,13 @@ export const EN_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption:
         'A summary can come from the captions and description, without downloading the video.',
     },
+    [MarketingSceneId.FILES_CONVERTED]: {
+      alt: 'A ClawAI chat where two PDF files are attached to the request “merge both” and the reply is a single finished PDF with Open and Download buttons.',
+      caption: 'Attach two PDFs, ask to merge them, and get one file back.',
+    },
+    [MarketingSceneId.FILES_SCAN_TO_SHEET]: {
+      alt: 'A ClawAI chat where a photo of a printed table is attached to the request “to excel” and the reply is the finished spreadsheet with a Download button and a note naming the cells to check.',
+      caption: 'Photograph a table, ask for Excel, and see which cells to check.',
+    },
   },
 };

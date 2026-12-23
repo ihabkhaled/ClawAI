@@ -9,7 +9,11 @@ function build(batches: string[][]) {
   const deleteMany = vi.fn(async (args: { where: { id: { in: string[] } } }) => ({
     count: args.where.id.in.length,
   }));
-  const prisma = { fileGeneration: { findMany, deleteMany } };
+  const prisma = {
+    fileGeneration: { findMany, deleteMany },
+    tunableSetting: { updateMany: vi.fn(async () => ({ count: 0 })) },
+    tunableSettingHistory: { updateMany: vi.fn(async () => ({ count: 0 })) },
+  };
   return { prisma, repository: new AccountDeletionRepository(prisma as never) };
 }
 
@@ -28,6 +32,21 @@ describe('FileGeneration AccountDeletionRepository', () => {
       where: { userId: 'user-1', id: { in: ['g1', 'g2'] } },
     });
     expect(counts.generations).toEqual({ removed: 2, exhausted: false });
+  });
+
+  it('takes the account id of a deleted admin off the settings they changed', async () => {
+    const { prisma, repository } = build([]);
+
+    await repository.deleteAllForUser('admin-1');
+
+    expect(prisma.tunableSetting.updateMany).toHaveBeenCalledWith({
+      where: { updatedByUserId: 'admin-1' },
+      data: { updatedByUserId: null },
+    });
+    expect(prisma.tunableSettingHistory.updateMany).toHaveBeenCalledWith({
+      where: { actorUserId: 'admin-1' },
+      data: { actorUserId: null },
+    });
   });
 
   it('second run finds nothing and deletes nothing', async () => {

@@ -1,4 +1,5 @@
-import type { TurnIntentKind, TurnIntentPayload } from '@claw/shared-types';
+import type { FileIntent, TurnIntentKind } from '@claw/shared-types';
+import type { FileAwareTurnIntentPayload, FileManifest } from './file-understanding.types';
 
 /**
  * What the previous assistant turn in the thread produced. Sent by
@@ -15,6 +16,10 @@ export interface TurnIntentAnswer {
   intent: TurnIntentKind;
   fileFormat: string | null;
   confidence: number;
+  /** The raw `file` object of the answer; validated on its own so a bad one never loses the kind. */
+  file?: unknown;
+  /** Set after the deterministic gate, only when the turn carried a file manifest. */
+  fileIntent?: FileIntent;
 }
 
 /** What the classifier is told about one turn. */
@@ -27,6 +32,8 @@ export interface TurnIntentRequest {
   attachmentMimeTypes?: readonly string[];
   /** MANUAL only: what the picked model can produce. */
   pickedModelKind?: PickedModelKind;
+  /** Present when the publisher speaks file understanding v2. */
+  fileManifest?: FileManifest;
 }
 
 export interface TurnIntentCacheEntry {
@@ -43,5 +50,5 @@ export interface TurnIntentCacheEntry {
 export interface TurnIntentSlot {
   classified?: boolean;
   answer?: TurnIntentAnswer | null;
-  payload?: TurnIntentPayload;
+  payload?: FileAwareTurnIntentPayload;
 }

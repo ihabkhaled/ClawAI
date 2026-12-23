@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { planFilesPerDaySchema } from './plan-file-allowance.dto';
 import { trialDaysSchema } from './plan-trial.dto';
 import {
   planDeepResearchJobsSchema,
@@ -54,6 +55,9 @@ export const createPlanSchema = z
     maxInstalledPlugins: z.number().int().min(0).max(10_000).nullable().optional(),
     maxUserMcpServers: z.number().int().min(0).max(1_000).nullable().optional(),
     maxPluginCallsPerDay: z.number().int().min(0).max(1_000_000).nullable().optional(),
+    // Daily file counts (no tokens), stored as feature rules: null = unlimited, 0 = off, omitted = unchanged.
+    maxFileGenerationsPerDay: planFilesPerDaySchema.optional(),
+    maxFileTransformsPerDay: planFilesPerDaySchema.optional(),
     // Whole product features: ENABLED, LOCKED (upgrade offer) or HIDDEN (ADR-242).
     featureAccess: planFeatureAccessSchema.optional(),
     // The Thread allowance: per UTC month, and for the life of the account. null = no cap, 0 = none.

@@ -41,6 +41,9 @@ model File {
   archivePath         String?             @map("archive_path")
   extractionMetadata  Json?               @map("extraction_metadata")
   purpose             FilePurpose         @default(LIBRARY)
+  // Where the content first came from (`FileProvenance` in shared-types), carried by every file made
+  // from it. Null: the user's own upload, and every row older than the column.
+  provenance          Json?
   createdAt           DateTime            @default(now()) @map("created_at")
   updatedAt           DateTime            @updatedAt @map("updated_at")
 

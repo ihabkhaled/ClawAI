@@ -156,6 +156,43 @@ describe('StreamCancellationService', () => {
       expect(service.isActive('thread-1')).toBe(false);
     });
 
+    it('goes on to the run after a step that was over before the Stop was read', async () => {
+      const { service, redis } = build({ carried: true });
+      service.register('thread-1');
+      service.release('thread-1');
+      await vi.waitFor(() =>
+        expect(redis.set).toHaveBeenCalledWith(
+          `${STREAM_CANCEL_CARRY_KEY_PREFIX}thread-1`,
+          '1',
+          'EX',
+          STREAM_CANCEL_CARRY_TTL_SECONDS,
+        ),
+      );
+    });
+
+    it('stops the run that started in the meantime', async () => {
+      const { service, redis } = build({ carried: true });
+      redis.del.mockImplementationOnce(() => new Promise((done) => setTimeout(() => done(1), 5)));
+      service.register('thread-1');
+      service.release('thread-1');
+      redis.del.mockResolvedValue(0);
+      const next = service.register('thread-1');
+      await vi.waitFor(() => expect(next.signal.aborted).toBe(true));
+      expect(StreamCancellationService.wasReplaced(next.signal)).toBe(false);
+      expect(service.isActive('thread-1')).toBe(false);
+    });
+
+    it('is forgotten when the user sends the next message', async () => {
+      const { service, redis } = build();
+      await service.forgetCarriedStop('thread-1');
+      expect(redis.del).toHaveBeenCalledWith(`${STREAM_CANCEL_CARRY_KEY_PREFIX}thread-1`);
+    });
+
+    it('never fails a new message when Redis cannot be read', async () => {
+      const { service } = build({ delRejects: true });
+      await expect(service.forgetCarriedStop('thread-1')).resolves.toBeUndefined();
+    });
+
     it('leaves a run alone when no Stop was carried', async () => {
       const { service, redis } = build();
       const controller = service.register('thread-1');

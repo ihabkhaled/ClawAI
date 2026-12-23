@@ -31,6 +31,8 @@ export const turnIntentAnswerSchema = z
     intent: z.enum(TURN_INTENT_KINDS),
     fileFormat: z.string().min(1).max(16).nullable().default(null),
     confidence: z.number().min(0).max(1),
+    // Parsed by `fileIntentAnswerSchema`, apart, so a drifted file part never loses the kind.
+    file: z.unknown().optional(),
   })
   .strict();
 

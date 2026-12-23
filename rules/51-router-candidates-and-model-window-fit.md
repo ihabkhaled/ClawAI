@@ -41,7 +41,8 @@ model was sent a 16.7k-token prompt.
    model gets a role, not a constant — runbook
    [`skills/add-a-helper-model-role.md`](../skills/add-a-helper-model-role.md).
 8. **File intent needs a file word.** Change `detectFileIntent` only together
-   with its case table (`file-intent.utility.spec.ts`), and add any new false
+   with its case tables (`file-intent.utility.spec.ts` and
+   `file-intent-topics.spec.ts`), and add any new false
    positive to it first.
 
 ## Added 2026-09-25 (ADR-119)

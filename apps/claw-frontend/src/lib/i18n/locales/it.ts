@@ -19,6 +19,7 @@ import { deepResearchPlanIt } from './deep-research-plan/it';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessIt } from './feature-access/it';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
+import { fileStudioIt } from './file-studio/it';
 import { highlightPlansIt } from './highlight-plans/it';
 import { highlightsIt } from './highlights/it';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -70,6 +71,7 @@ import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
+import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
 
 export const it: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.it,
@@ -499,6 +501,7 @@ export const it: TranslationDictionary = {
   },
   chat: {
     fileLibrary: FILE_LIBRARY_TRANSLATIONS.it,
+    fileCard: fileStudioIt,
     credit: {
       modelBadge: 'Consuma credito',
       badgeLabel: 'Credito',
@@ -1624,6 +1627,9 @@ export const it: TranslationDictionary = {
     fileLimitTitle: 'Limite giornaliero di file IA raggiunto',
     fileLimitBody:
       'Oggi hai creato {used} di {limit} file con IA del tuo piano. Il limite si azzera domani. Scarica come funziona ancora su ogni risposta, e un piano superiore alza il limite.',
+    fileTaskLimitTitle: 'Limite giornaliero di attività sui file raggiunto',
+    fileTaskLimitBody:
+      'Hai usato {used} delle {limit} attività sui file di oggi del tuo piano (convertire, comprimere e decomprimere file, senza IA). Il limite si azzera domani e un piano superiore lo alza.',
     exportAnswer: 'Scarica come',
     exportFailed: 'Impossibile esportare questa risposta. Riprova.',
     expandAnswer: 'Espandi',
@@ -5427,6 +5433,10 @@ export const it: TranslationDictionary = {
       orchestrationLabsHint:
         'Flussi di lavoro avanzati multi-modello. Ciascuno richiede inoltre l’autorizzazione corrispondente concessa al ruolo dell’utente.',
       unlimitedPlaceholder: 'Illimitato',
+      maxFileGenerationsPerDay: 'File scritti dall’IA al giorno',
+      maxFileTransformsPerDay: 'Conversioni e modifiche di file al giorno',
+      filesPerDayHint: 'Vuoto usa il valore predefinito della piattaforma. 0 disattiva.',
+      filesPerDayInvalid: 'Inserisci un numero intero da 0 a 100000 oppure seleziona "Illimitato".',
       submitting: 'Salvataggio...',
       submitCreate: 'Crea piano',
       submitUpdate: 'Salva modifiche',
@@ -5834,6 +5844,7 @@ export const it: TranslationDictionary = {
         IMAGE: 'Immagine',
         VIDEO: 'Video',
         FILE_GENERATION: 'Generazione file',
+        FILE_TRANSFORM: 'Conversioni e modifiche di file',
         CODING_AGENT: 'Agente di codice',
         WORKSPACE_ACTION: 'Azione workspace',
         ROUTING: 'Routing',
@@ -6063,6 +6074,7 @@ export const it: TranslationDictionary = {
       empty: 'Nessun consumo registrato per ora.',
       usedOfLimit: '{used} di {limit}',
       usedUnlimited: '{used} utilizzati',
+      refunded: USAGE_REFUND_TRANSLATIONS.it,
     },
     features: {
       title: 'Funzioni incluse',
@@ -6078,6 +6090,7 @@ export const it: TranslationDictionary = {
       MEMORY: 'Memoria',
       CONTEXT_PACKS: 'Pacchetti di contesto',
       FILE_GENERATION: 'File scritti dall’IA',
+      FILE_TRANSFORM: 'Conversioni e modifiche di file',
       PLUGIN_CALLS: 'Chiamate ai plugin',
       THREAD_GENERATION: 'Thread creati',
       DEEP_RESEARCH: 'Ricerca approfondita',
@@ -6505,7 +6518,8 @@ export const it: TranslationDictionary = {
         imageDesc:
           'descrivi un’immagine nella conversazione in cui ti trovi già e la ricevi nel thread, insieme al prompt che l’ha prodotta.',
         fileGenName: 'Generazione di file e documenti',
-        fileGenDesc: 'esporta qualsiasi risposta come PDF, DOCX, CSV, HTML, Markdown, TXT o JSON.',
+        fileGenDesc:
+          'scrivi un file nuovo, converti o modifica uno che hai già, oppure esporta qualsiasi risposta come PDF, DOCX, XLSX, PPTX, HTML, Markdown, TXT o ZIP.',
       },
       architecture: {
         title: 'Costruito come servizi indipendenti, non un unico monolite',

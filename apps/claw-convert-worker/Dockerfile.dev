@@ -1,0 +1,28 @@
+FROM node:26-bookworm-slim
+RUN node -e "const[a,b,c]=process.versions.node.split('.').map(Number),f={22:[23,4],24:[22,1],26:[12,1]}[a];if(!(a>26||f&&(b>f[0]||b===f[0]&&c>=f[1]))){console.error('Node '+process.version+' is below the CVE-2026-111497 floor');process.exit(1)}"
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+    ffmpeg qpdf poppler-utils 7zip libarchive-tools libheif-examples util-linux \
+    fontconfig fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji \
+    tesseract-ocr tesseract-ocr-eng tesseract-ocr-ara tesseract-ocr-deu tesseract-ocr-spa \
+    tesseract-ocr-fra tesseract-ocr-ita tesseract-ocr-por tesseract-ocr-rus tesseract-ocr-jpn \
+    tesseract-ocr-chi-sim tesseract-ocr-chi-tra tesseract-ocr-hin tesseract-ocr-fas tesseract-ocr-tha \
+    tesseract-ocr-urd tesseract-ocr-heb tesseract-ocr-ben tesseract-ocr-kor tesseract-ocr-vie \
+  && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+
+COPY package.json ./package.json
+COPY tools/typescript/ ./tools/typescript/
+COPY .npmrc ./.npmrc
+COPY packages/ ./packages/
+COPY apps/claw-convert-worker/ ./apps/claw-convert-worker/
+
+RUN npm install --ignore-scripts --legacy-peer-deps
+RUN cd packages/shared-constants && npm run build
+RUN cd packages/shared-types && npm run build
+RUN cd packages/shared-settings && npm run build
+RUN cd packages/shared-convert && npm run build
+
+WORKDIR /app/apps/claw-convert-worker
+RUN chmod +x docker-entrypoint.dev.sh
+EXPOSE 4023
+CMD ["./docker-entrypoint.dev.sh"]

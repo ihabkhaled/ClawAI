@@ -10,6 +10,7 @@ import { useWhyThisModelPanel } from '@/hooks/chat/use-why-this-model-panel';
 import { useTranslation } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { WhyThisModelPanelProps } from '@/types';
+import { describeAnsweringModel } from '@/utilities/message-model-label.utility';
 
 export function WhyThisModelPanel({ message }: WhyThisModelPanelProps): React.ReactElement | null {
   const { t } = useTranslation();
@@ -74,7 +75,7 @@ export function WhyThisModelPanel({ message }: WhyThisModelPanelProps): React.Re
           <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-3">
             <WhyThisModelRow label={t('whyThisModel.selectedModel')}>
               <span className="font-medium">
-                {selectedProvider ?? '—'} / {selectedModel ?? '—'}
+                {describeAnsweringModel(selectedProvider, selectedModel, t) ?? '—'}
               </span>
             </WhyThisModelRow>
             <WhyThisModelRow label={t('whyThisModel.workflow')}>

@@ -21,6 +21,7 @@ blast radius, so they carry the strictest wiring rules.
    - `@claw/shared-rabbitmq` — `RabbitMQModule`/`RabbitMQService` (retry + DLQ), `StructuredLogger`.
    - `@claw/shared-entitlements` — plan/feature gate evaluation.
    - `@claw/shared-settings` — the pure registry rules (rule 76); `@claw/shared-settings-nest` — its NestJS module, one `TunableSettingsModule.register({...})` per service (ADR-300).
+   - `@claw/shared-convert` — settings, limits, protocol and client of the file conversion worker; `@claw/shared-output-verify` — the check of a finished file before it is stored.
 2. **Promote on the second copy.** The moment a helper exists identically in two
    services, move it to `@claw/shared-utilities` and import in both.
 3. **Compile with TypeScript 7.** Shared packages build via

@@ -88,7 +88,9 @@ Four rules follow from it:
   add a third upload entry point, it must call it too. A row created without it
   sits at PENDING forever and keeps the file-list poller alive. A path that
   deliberately starts none (generated media, `store-image`, the share copy) must
-  store `ingestionStatus: COMPLETED`.
+  store `ingestionStatus: COMPLETED`. `store-image` takes an optional `expiresAt`: the row's
+  `retentionExpiresAt` is the earlier of it and the user's plan, so bytes whose maker died are still swept. An optional
+  `idempotencyKey` makes the row id (user, key and bytes): a repeated store answers the first file. Never make that id random again.
 - **`ingestionStatus` is load-bearing.** `PENDING`/`PROCESSING` means "not yet",
   never "empty". A reader that treats an unfinished row as a blank file
   reintroduces the original bug in a new place.
@@ -142,6 +144,8 @@ wire protocol only (INSTREAM, PING); never open a clamd socket anywhere else.
   (`up`/`down`/`disabled`). clamd down is `degraded` with HTTP 200 — never let it
   fail the container healthcheck; restarting file-service does not fix clamd.
   health-service reads that key for the "Antivirus scanner" status component.
+- The same answer has `services.convertWorker` (`ConvertWorkerHealthClient`, 2 s, only this service can reach the worker):
+  `disabled` while `convert.enabled` is off, `down` is `degraded` with HTTP 200. The service starts and runs without the worker.
 - nginx `/api/v1/files` `proxy_read_timeout 150s` must stay above the deadline.
 - **The reply `…OK` is read as clean, so clamd's own config is part of this contract** (ADR-262): the `clamav` service is
   pinned by digest and mounts `infra/clamav-fileservice/clamd.conf` (limits 2147483647, `AlertExceedsMax yes`); clamd skips an
@@ -161,18 +165,19 @@ shape, ClamAV) BEFORE any parser, workspace, ffprobe, ffmpeg, hold, provider or 
 ONE place, `throwIfSecurityRefused` (`common/utilities/security-verdict.utility.ts`): **422 `FILE_SECURITY_CHECK_FAILED`** with
 reason codes, or **503 `ANTIVIRUS_UNAVAILABLE`** when the scanner is the sole failing check. Never write a second mapping.
 
-| Entry point                                                     | Scan site (before what)                                                                                    |
-| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `POST /files/upload`, `upload/chunked/:id/complete`             | `FilesService.prepareUpload` -> `runSecurityChecks` (before storage); chunked: once, on the assembled file |
-| `POST /internal/files/upload-internal`                          | `createInternalFile` -> `runSecurityChecks`                                                                |
-| `store-image`, `store-generated-audio`, `store-generated-video` | `storeSiblingBytes` -> `runSecurityChecks` (`store-image` body is zod-validated)                           |
-| archive entries                                                 | `ZipExpansionManager.onboardSingleEntry` -> `runAllChecks` per entry                                       |
-| `POST /files/extract-text`                                      | `FilesService.extractText` -> `runSecurityChecks`, inside `wholeFileMemoryBudget`, before pdfjs/OOXML/RTF  |
-| `POST /files/transcribe-text`                                   | `TranscriptionReadManager.read` -> `security.assertClean`, before the size gates, ffprobe, hold, provider  |
-| `POST /internal/files/transcribe-media`                         | `TranscriptionMediaManager.prepare` -> `scanRefusal`, before ffprobe, ffmpeg, provider                     |
-| `POST /internal/files/transcribe-chunk`                         | `TranscriptionChunkManager.transcribe` -> `security.assertClean`, before the length probe and provider     |
-| `POST /artifacts`                                               | `ArtifactsService.assertScanned` (after the NUL check), before the row is written                          |
-| `POST /internal/files/scan` (service token)                     | `FilesService.scanBytes` -> `runSecurityChecks`; stores nothing                                            |
+| Entry point                                                     | Scan site (before what)                                                                                     |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `POST /files/upload`, `upload/chunked/:id/complete`             | `FilesService.prepareUpload` -> `runSecurityChecks` (before storage); chunked: once, on the assembled file  |
+| `POST /internal/files/upload-internal`                          | `createInternalFile` -> `runSecurityChecks`                                                                 |
+| `store-image`, `store-generated-audio`, `store-generated-video` | `storeSiblingBytes` -> `runSecurityChecks` (`store-image` body is zod-validated)                            |
+| archive entries                                                 | `ZipExpansionManager.onboardSingleEntry` -> `runAllChecks` per entry                                        |
+| `POST /files/extract-text`                                      | `FilesService.extractText` -> `runSecurityChecks`, inside `wholeFileMemoryBudget`, before pdfjs/OOXML/RTF   |
+| `POST /files/transcribe-text`                                   | `TranscriptionReadManager.read` -> `security.assertClean`, before the size gates, ffprobe, hold, provider   |
+| `POST /internal/files/transcribe-media`                         | `TranscriptionMediaManager.prepare` -> `scanRefusal`, before ffprobe, ffmpeg, provider                      |
+| `POST /internal/files/transcribe-chunk`                         | `TranscriptionChunkManager.transcribe` -> `security.assertClean`, before the length probe and provider      |
+| `POST /artifacts`                                               | `ArtifactsService.assertScanned` (after the NUL check), before the row is written                           |
+| `POST /internal/files/scan` (service token)                     | `FilesService.scanBytes` -> `runSecurityChecks`; stores nothing                                             |
+| `POST /internal/files/transform` (service token)                | `TransformSourceManager` -> `assertClean` before the worker sees a byte; `storeDerivedFile` for each output |
 
 - **Routes that store nothing scan under a neutral name** (`byte-scan.constants.ts`: `document.pdf`, `recording.mp3`,
   `chunk.audio`, `artifact.txt`), never the caller's: it can be a path or a link and is not stored. The type is what the
@@ -197,7 +202,7 @@ reason codes, or **503 `ANTIVIRUS_UNAVAILABLE`** when the scanner is the sole fa
 - **The refusal body carries `reasonCodes: string[]`** (additive, `FileSecurityRefusalException` + `GlobalExceptionFilter`): the stable
   names of the checks that failed, `filename_validation`, `magic_bytes`, `zip_bomb_detection`, `antivirus_scan`, each followed by its
   reason name without detail (`dangerous_extension`, `double_extension_attack`, `mime_magic_mismatch`, `invalid_characters`, ...);
-  a 503 carries `["antivirus_unavailable"]`. Never a signature name, file name or content (the antivirus check contributes
+  a 503 carries `["antivirus_unavailable"]` (and the body `scannerNeverReached: true` when no try connected, on `/api/v1/internal/` routes only: to a user it would tell whether their file reached the scanner). Never a signature name, file name or content, in the codes or in the `message` (a found threat reads `antivirus_scan: infected`, an unreadable reply `antivirus_scan: unexpected_response`; the signature stays in the log) (the antivirus check contributes
   its name only, except an unreadable scanner reply, which is `antivirus_unexpected_response` instead: see the 2026-12-03 section
   below; an Office package refusal adds `ooxml_package`). The English `message` is unchanged and is not for clients to parse: read `code` and `reasonCodes`.
   `transcribe-media` has no such body (it answers `200 REFUSED` with `reason`).
@@ -252,6 +257,18 @@ deletion the database refuses waits in `FILE_STORAGE_PATH/.pending-deletions/`.
 `DeletedAccountsRepository.record` must stay a no-op for a repeat of an open deletion and must reopen a completed one
 (`round > 0`); do not make a repeat an error. Stored names carry no owner, so a per-user disk sweep is not possible.
 
+## Converting and editing files, and where a file came from (2026-12-22)
+
+- `modules/file-transform` is the only caller of claw-convert-worker (its own CLAUDE.md). Never add a second one, and never
+  store a file made from a user's file with `createInternalFile`: `storeDerivedFile` keeps the bytes as they are and verifies them.
+- `files.provenance` says where a file came from; null is an ordinary upload. Everything made from a file **inherits** it
+  (`provenanceToKeep`, `inheritProvenance`): archive entries, re-packs, conversions, share copies. A value that cannot be read counts
+  as `platform`. Media from a platform never gets a public copy.
+- live-service sends `provenance` on both of its routes. A file the user asked to **have** goes to `store-generated-audio` /
+  `-video`: no job, ever. With origin `platform` the row also gets `LINK_STORED_ONLY_TEXT`, because a video row without a text is
+  read on the user's credit the first time a message opens it. A link the user asked **about** goes to `upload-internal` and is read.
+  There is no "skip processing" flag: the route decides.
+
 ## Opening and re-packing from chat (ADR-312, 2026-12-22)
 
 chat-service calls `GET internal/files/:id/archive-state` and `POST internal/files/:id/archive-operation`
@@ -260,6 +277,8 @@ chat-service calls `GET internal/files/:id/archive-state` and `POST internal/fil
 tmpfs staging (inside `archiveExpansionSlots`) and writes a ZIP (default) or a 7z, AES-256 with a password.
 Only those two are written (`ARCHIVE_OUTPUT_KINDS`); RAR and others answer `OUTPUT_FORMAT_UNSUPPORTED`.
 `windowsCompatible` makes a ZipCrypto ZIP, reported as `weakEncryption`. 7z uses `-mx=1`: packing blocks the loop.
+`EXTRACT` with no lock and no format hands back the children themselves (`output` and `output.others`), up to
+`file.archive.looseMaxFiles`. `UNLOCK` with `withFiles` lists them, so chat can work on one ("the csv in it as excel").
 RAR input tests use real archives in `common/utilities/__tests__/__fixtures__/rar/` (ISC, see its LICENSE).
 
 - Passwords are engine arguments only: never logged, stored, returned or put in an event.
@@ -654,8 +673,8 @@ Full mechanism: [`service-guide-file.md`](../../docs/04-backend/service-guide-fi
 ## Generated audio is stored, never transcribed (multimodal batch 9, 2026-09-25)
 
 `POST /internal/files/store-generated-audio` (service token, Zod
-`storeGeneratedAudioSchema`: `userId`, `filename`, `mimeType` ∈ {`audio/mpeg`,
-`audio/wav`}, base64 ≤ the 50 MB file cap, optional `transcript` ≤ 20,000) stores
+`storeGeneratedAudioSchema`: `userId`, `filename`, `mimeType` ∈ {`audio/mpeg`, `audio/mp4`,
+`audio/wav`}, base64 ≤ the 50 MB file cap, optional `transcript` ≤ 20,000 and `provenance`) stores
 the audio chat-service synthesised for a reply's owner ("Read aloud").
 
 - Same security pipeline as an upload (magic bytes, ClamAV, sanitized name).
@@ -904,6 +923,18 @@ shared `@claw/shared-settings-nest` package: `modules/tunable-settings/` owns th
   columns have no foreign key, and `AccountPurgeManager` nulls them first when an admin account is erased (`anonymiseSettingsActor`).
 - **Metrics**: `claw_file_settings_*` joins `GET /api/v1/metrics` through `FileMediaMetricsService.registerSection` (scrape job
   `claw-file-media`). Never put a setting value in a label or log.
+
+## The daily slot of a file made here (2026-12-22)
+
+`FileSlotManager` is the only place of this service that takes a `FILE_TRANSFORM` slot: for a conversion or edit
+(`file-transform`), a link or owned file in another image, text or ZIP form (`LinkFileService`) and an extracted or
+packed archive (`ArchiveOperationService`, reserved after the password checks). Bytes as they are, text handed to the
+renderer and opening an archive take none.
+
+- `reservation` in the request names the slot (`fileReservationKey`): a repeat gets the kept answer, never a second file or
+  count. `null`: an input of a step counted later. Absent (an older chat-service): counted under a one-time key.
+- `planLimit` on an answer means the plan refused; the link code is then `BUSY` and the archive code `FAILED`.
+- Never reserve in a controller, a caller or a second place: chat-service takes no slot for these files.
 
 ## Delivering a linked or owned file (ADR-315, 2026-12-22)
 

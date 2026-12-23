@@ -9,6 +9,8 @@ import {
   PLAN_DEEP_RESEARCH_JOBS_LIMIT,
   PLAN_DEEP_RESEARCH_PRICE_MAX_MICRO_USD,
   PLAN_DEEP_RESEARCH_PRICE_MIN_MICRO_USD,
+  PLAN_FILE_CAP_UNLIMITED,
+  PLAN_FILES_PER_DAY_LIMIT,
   PLAN_CREDIT_FREE_REQUESTS_LIMIT,
   PLAN_MAX_INSTALLED_PLUGINS_LIMIT,
   PLAN_MAX_PLUGIN_CALLS_PER_DAY_LIMIT,
@@ -186,6 +188,25 @@ const deepResearchCostField = z
   })
   .transform((value): number | null => parseDeepResearchCost(value) ?? null);
 
+const filesPerDayError = { error: 'adminPlans.form.filesPerDayInvalid' };
+/** Blank = left out, so the platform default stays; `unlimited` = null; else a whole number up to the bound. */
+const filesPerDayField = z.preprocess(
+  (value: unknown): unknown => (value === PLAN_FILE_CAP_UNLIMITED ? null : blankToUndefined(value)),
+  z
+    .union(
+      [
+        z.null(),
+        z.coerce
+          .number()
+          .int(filesPerDayError)
+          .min(0, filesPerDayError)
+          .max(PLAN_FILES_PER_DAY_LIMIT, filesPerDayError),
+      ],
+      filesPerDayError,
+    )
+    .optional(),
+);
+
 const featureStateField = z.nativeEnum(FeatureAccessState);
 
 export const createPlanSchema = z.object({
@@ -262,6 +283,8 @@ export const createPlanSchema = z.object({
     (value: unknown): unknown => (blankToUndefined(value) === undefined ? null : value),
     z.union([z.null(), z.coerce.number().int().min(0).max(PLAN_MAX_PLUGIN_CALLS_PER_DAY_LIMIT)]),
   ),
+  maxFileGenerationsPerDay: filesPerDayField,
+  maxFileTransformsPerDay: filesPerDayField,
   // Free requests per credit connector per month. Blank is an explicit null
   // (unlimited); 0 turns the allowance off. Error text is a translation key.
   creditConnectorFreeRequestsPerMonth: z

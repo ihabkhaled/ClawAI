@@ -1,3 +1,4 @@
+import { JA_FILES_FROM_CHAT_CONTENT } from '@/constants/files-from-chat-content/ja.constants';
 import { FeatureCapability } from '@/enums/feature-capability.enum';
 import type { FeaturesFlagshipDictionary } from '@/types/features-cluster.types';
 
@@ -7,8 +8,7 @@ export const JA_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
   cardSummaries: {
     [FeatureCapability.MULTIMODAL_AI]:
       '音声メモと動画メモ、画像を認識できないモデルのために画像を説明するヘルパー、そして添付ファイルを扱えるモデルを選ぶルーティング。',
-    [FeatureCapability.FILES_FROM_CHAT]:
-      'PDF、スプレッドシート、スライド資料を普段の言葉で頼むと、実際のファイルが返ってきます。ファイル名は作成したモデルが付けます。',
+    [FeatureCapability.FILES_FROM_CHAT]: JA_FILES_FROM_CHAT_CONTENT.cardSummary,
     [FeatureCapability.SMART_ATTACHMENTS]:
       '文書、コード、メディア、アーカイブ丸ごとをチャットにドロップ。すべてのアップロードはウイルススキャンされ、テキストが抽出されてモデルに渡されます。',
     [FeatureCapability.NARRATED_RESEARCH]:
@@ -90,62 +90,7 @@ export const JA_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
       productNote:
         '音声メモと動画メモ、文字起こし、モダリティを考慮したルーティングは出荷済みです。ビジョンヘルパーはプランの機能で、運営者がヘルパーモデルを割り当てることで有効になります。',
     },
-    [FeatureCapability.FILES_FROM_CHAT]: {
-      seo: {
-        title: 'チャットからファイル作成：PDF・DOCX・XLSX・PPTX・ZIP',
-        description:
-          'ClawAIに文書、スプレッドシート、スライド資料、アーカイブを普段の言葉で頼むと、10種類の形式のいずれかで実際のファイルをダウンロードできます。ファイル名と要約はモデルが付けます。',
-        keywords: ['AI PDF 作成', 'AI スプレッドシート 作成', 'AI パワーポイント 生成'],
-      },
-      eyebrow: '機能',
-      title: 'チャットからファイル作成',
-      summary:
-        '「これをPDFにして」「それをスプレッドシートにまとめて」と言えば、コピーするためのテキストの塊ではなく、ファイルそのものが手に入ります。内容はモデルが書き、形式ごとのアダプターがファイルを組み立て、完成したファイルはすぐダウンロードできる状態で会話の中に置かれます。',
-      sections: [
-        {
-          id: 'ten-formats-from-plain-language',
-          heading: '普段の言葉のリクエストから10種類のファイル形式',
-          paragraphs: [
-            '「この計画をPDFにして」「表をCSVで書き出して」といったリクエストは認識され、ファイル生成に回されます。対応形式はPDF、DOCX、XLSX、PPTX、ZIP、HTML、Markdown、プレーンテキスト、CSV、JSONです。それぞれ専用のアダプターで作られるため、スプレッドシートには本物のセルが、スライド資料には本物のスライドがあり、長い1ページにまとめられることはありません。',
-          ],
-        },
-        {
-          id: 'named-by-the-model',
-          heading: '作成したモデルが名前と要約を付ける',
-          paragraphs: [
-            '「document (3).pdf」ではなく、モデルが各ファイルに最大120文字のわかりやすいタイトルと1文の要約を付け、チャット内のファイルカードに表示します。アラビア語、中国語、ヒンディー語など、どの文字で書かれたタイトルも、翻字されずに書かれたまま保持されます。',
-            'これとは別に、どの回答も1クリックでMarkdown、TXT、HTML、DOCX、PDF、XLSX、PPTX、ZIPとしてエクスポートできます。これらのエクスポートは既にある回答を変換するだけなので、1日のファイル割り当てには一切カウントされません。',
-          ],
-        },
-        {
-          id: 'downloads-and-allowances',
-          heading: '本人だけのダウンロードと、すべてのプランにある1日の割り当て',
-          paragraphs: [
-            'ファイルをダウンロードできるのは、それを作成した本人だけで、認証付きのリンクを通じて行います。ダウンロードは1時間有効です。それを過ぎても同じファイルを無料で再作成できますし、新しい内容で作り直すようモデルに頼むこともできます。',
-            'Freeを含むすべてのプランには、運営者が設定するAI作成ファイルの1日の割り当てがあり、上位のプランほど上限が引き上げられるか、上限がなくなります。文章を書く部分には通常の利用割り当ても適用され、先に達した方の上限が適用されます。',
-          ],
-        },
-      ],
-      faq: [
-        {
-          question: 'ClawAIはどのファイル形式を作成できますか？',
-          answer:
-            '10種類です。PDF、DOCX、XLSX、PPTX、ZIP、HTML、Markdown、プレーンテキスト、CSV、JSON。回答のエクスポートはそのうち8種類（Markdown、TXT、HTML、DOCX、PDF、XLSX、PPTX、ZIP）に対応しています。',
-        },
-        {
-          question: 'ダウンロードリンクが使えなくなったのはなぜですか？',
-          answer:
-            '生成されたファイルは1時間ダウンロードできます。それを過ぎたら、ファイルカードを開いて再作成してください（同じ内容で、費用はかかりません）。書き直してほしい場合は、モデルに再生成を頼んでください。',
-        },
-        {
-          question: '生成できるファイルの数に上限はありますか？',
-          answer:
-            'はい。運営者が設定するプランごとの1日の割り当てがあり、Freeプランでも利用できます。既にある回答のエクスポートはカウントされません。',
-        },
-      ],
-      productNote:
-        'ファイル生成は独立したサービスで、形式ごとに1つのアダプターを持ち、通常のチャット利用とは別の独自の計量区分（FILE_GENERATION）で記録されます。',
-    },
+    [FeatureCapability.FILES_FROM_CHAT]: JA_FILES_FROM_CHAT_CONTENT.page,
     [FeatureCapability.SMART_ATTACHMENTS]: {
       seo: {
         title: 'スマート添付：アーカイブ、メディア、ウイルススキャン',

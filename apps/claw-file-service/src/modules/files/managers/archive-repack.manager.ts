@@ -34,32 +34,40 @@ import { freeName } from '../utilities/archive-staging-name.utility';
 export class ArchiveRepackManager {
   private readonly logger = new Logger(ArchiveRepackManager.name);
 
-  /** Builds the archive in staging, hands it to `consume`, and removes the staging directory. */
+  /**
+   * Builds the archive in staging, hands it to `consume`, and removes the staging directory. A caller whose `signal`
+   * aborts while it waits for its turn is not packed for.
+   */
   async withPackedArchive<T>(
     files: ReadonlyArray<ArchiveChildFile>,
     options: ArchivePackOptions,
     consume: (packed: PackedArchive) => Promise<T>,
+    signal?: AbortSignal,
   ): Promise<T> {
     // The staging area is tmpfs, which is memory: packing takes the expansion's turns.
-    return archiveExpansionSlots.run(1, async () => {
-      const root = path.join(
-        AppConfig.get().ZIP_TEMP_EXTRACTION_PATH,
-        `${ARCHIVE_REPACK_DIR_PREFIX}${randomUUID()}`,
-      );
-      const inputDir = path.join(root, ARCHIVE_REPACK_INPUT_DIR);
-      const outputDir = path.join(root, ARCHIVE_REPACK_OUTPUT_DIR);
-      try {
-        await fs.promises.mkdir(inputDir, { recursive: true });
-        await fs.promises.mkdir(outputDir, { recursive: true });
-        await this.stage(files, inputDir);
-        const stagedPath = await this.pack(inputDir, outputDir, options);
-        const { size } = await fs.promises.stat(stagedPath);
-        this.logger.log(`withPackedArchive: files=${String(files.length)} bytes=${String(size)}`);
-        return await consume({ stagedPath, sizeBytes: size });
-      } finally {
-        await fs.promises.rm(root, { recursive: true, force: true });
-      }
-    });
+    return archiveExpansionSlots.run(
+      1,
+      async () => {
+        const root = path.join(
+          AppConfig.get().ZIP_TEMP_EXTRACTION_PATH,
+          `${ARCHIVE_REPACK_DIR_PREFIX}${randomUUID()}`,
+        );
+        const inputDir = path.join(root, ARCHIVE_REPACK_INPUT_DIR);
+        const outputDir = path.join(root, ARCHIVE_REPACK_OUTPUT_DIR);
+        try {
+          await fs.promises.mkdir(inputDir, { recursive: true });
+          await fs.promises.mkdir(outputDir, { recursive: true });
+          await this.stage(files, inputDir);
+          const stagedPath = await this.pack(inputDir, outputDir, options);
+          const { size } = await fs.promises.stat(stagedPath);
+          this.logger.log(`withPackedArchive: files=${String(files.length)} bytes=${String(size)}`);
+          return await consume({ stagedPath, sizeBytes: size });
+        } finally {
+          await fs.promises.rm(root, { recursive: true, force: true });
+        }
+      },
+      signal,
+    );
   }
 
   private async stage(files: ReadonlyArray<ArchiveChildFile>, inputDir: string): Promise<void> {

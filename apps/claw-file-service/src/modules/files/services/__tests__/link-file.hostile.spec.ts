@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LinkFileFormat, LinkFileResultCode, Permission } from '@claw/shared-types';
 
 import { downloadLink } from '../../../../common/utilities/link-download.utility';
+import { fileSlots } from '../../__tests__/support/file-slots.helper';
 import { LinkFileService } from '../link-file.service';
 
 // A small hostile file must not cost the service its memory or its event loop (ADR-315).
@@ -30,7 +31,12 @@ function setup(overrides: Record<string, number> = {}) {
   const entitlements = {
     getEntitlements: vi.fn(async () => ({ isAdmin: false, permissions: [Permission.FILES_USE] })),
   };
-  return new LinkFileService(files as never, settings as never, entitlements as never);
+  return new LinkFileService(
+    files as never,
+    settings as never,
+    entitlements as never,
+    fileSlots(entitlements),
+  );
 }
 
 async function deliver(

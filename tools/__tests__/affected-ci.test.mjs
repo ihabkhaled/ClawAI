@@ -125,6 +125,26 @@ test('deploy paths and production Dockerfiles are detected for the conditional C
   );
 });
 
+test('a change to conversion code builds the worker image, so its engines run with the real programs', () => {
+  const image = ['apps/claw-convert-worker/Dockerfile'];
+  for (const file of [
+    'apps/claw-convert-worker/src/engines/pdf/pdf.engine.ts',
+    'apps/claw-convert-worker/scripts/smoke.mjs',
+    'packages/shared-convert/src/protocol/frame.utility.ts',
+  ]) {
+    assert.deepEqual(changedDockerfiles([file]), image, file);
+  }
+  // Named once when its Dockerfile changed too; documentation and other packages build nothing.
+  assert.deepEqual(changedDockerfiles([...image, 'apps/claw-convert-worker/src/main.ts']), image);
+  assert.deepEqual(
+    changedDockerfiles([
+      'apps/claw-convert-worker/CLAUDE.md',
+      'packages/shared-types/src/index.ts',
+    ]),
+    [],
+  );
+});
+
 // The frontend's ~3,600 tests were the longest job in CI; vitest --shard
 // splits them. Every other suite is one job of its own.
 test('the test matrix shards the workspaces that need it, and only those', () => {

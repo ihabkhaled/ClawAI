@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
+import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { type Readable, type Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -130,6 +131,18 @@ export async function sendStoredFile(stream: Readable, target: Writable): Promis
 export function readStagedEntry(entryPath: string): Buffer {
   ensureWithinStorageRoot(entryPath, AppConfig.get().ZIP_TEMP_EXTRACTION_PATH);
   return fs.readFileSync(entryPath);
+}
+
+/** A file this service staged in a private temporary folder; the path is never a user's. */
+export async function readStagedFile(stagedPath: string): Promise<Buffer> {
+  ensureWithinStorageRoot(stagedPath, tmpdir());
+  return fs.promises.readFile(stagedPath);
+}
+
+/** Writes a new file in such a folder. It never replaces one that is there. */
+export async function writeStagedFile(stagedPath: string, content: Buffer): Promise<void> {
+  ensureWithinStorageRoot(stagedPath, tmpdir());
+  await fs.promises.writeFile(stagedPath, content, { mode: 0o600, flag: 'wx' });
 }
 
 export function readFile(storagePath: string): Buffer {

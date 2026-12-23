@@ -17,7 +17,7 @@ const json = (file) => JSON.parse(read(file));
 const lock = json('package-lock.json');
 
 const SERVICES = readdirSync(repoPath('apps'))
-  .filter((app) => /^claw-(?:.+-service|frontend)$/u.test(app))
+  .filter((app) => /^claw-(?:.+-service|frontend|convert-worker)$/u.test(app))
   .filter((app) => existsSync(repoPath(`apps/${app}/Dockerfile`)))
   .sort();
 const BACKENDS = SERVICES.filter((app) => app !== 'claw-frontend');
@@ -82,8 +82,8 @@ const builtPackages = (app) =>
     ].map((match) => match[1]),
   );
 
-test('all 23 production images are checked', () => {
-  assert.equal(SERVICES.length, 23, SERVICES.join(', '));
+test('all 24 production images are checked', () => {
+  assert.equal(SERVICES.length, 24, SERVICES.join(', '));
 });
 
 test('no production image resolves a dependency outside the lockfile', () => {
@@ -221,7 +221,8 @@ test('a Prisma service has its migration engine in the image and calls Prisma fr
 
 test('no production image ships npm, and no production entrypoint calls it', () => {
   for (const app of SERVICES) {
-    const runner = runLines(stages(app).at(-1)).join('\n');
+    const final = stages(app).at(-1);
+    const runner = runLines({ lines: inheritedLines(app, final) }).join('\n');
     assert.match(runner, /apt-get upgrade -y --no-install-recommends/u, `${app} skips OS updates`);
     assert.match(
       runner,

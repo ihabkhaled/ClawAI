@@ -15,6 +15,8 @@ import {
   type FileDeletionReason,
   type FileDownloadedPayload,
   type FileDownloadMethod,
+  FileOrigin,
+  type FileProvenance,
   type FileUploadCompletedPayload,
   type FileUploadStartedPayload,
 } from '@claw/shared-types';
@@ -32,8 +34,15 @@ import {
   sendStoredFile,
   writeStoredFile,
 } from '../../../common/utilities';
-import { copyIntoStorage, uniqueStoredName } from '../../../common/utilities/file-storage.utility';
-import { resolveUploadMimeType } from '../../../common/utilities/archive-format.utility';
+import {
+  copyIntoStorage,
+  readStagedFile,
+  uniqueStoredName,
+} from '../../../common/utilities/file-storage.utility';
+import {
+  isArchiveMimeType,
+  resolveUploadMimeType,
+} from '../../../common/utilities/archive-format.utility';
 import {
   contentReadBudget,
   wholeFileMemoryBudget,
@@ -56,6 +65,7 @@ import {
 import {
   EXTRACTION_NEVER_STARTED_MESSAGE,
   EXTRACTION_REQUIRED_MIME_TYPES,
+  UNREAD_BINARY_TEXT_BY_MIME,
 } from '../constants/file-processing.constants';
 import { throwIfSecurityRefused } from '../../../common/utilities/security-verdict.utility';
 import { VIDEO_PROCESSING_STALE_MS } from '../constants/video-processing.constants';
@@ -86,10 +96,12 @@ import {
   type FileContentOptions,
   type FileIngestionState,
   type InternalFileContentResponse,
+  type OwnedFileBytes,
 } from '../types/internal-file.types';
 import {
   ALLOWED_MIME_TYPES,
   type CreateFileData,
+  type DerivedFile,
   type ExtractedTextResult,
   type FileRow,
   MAX_FILE_SIZE,
@@ -125,6 +137,9 @@ import {
 } from '../types/owner-file-view.types';
 import { toChunkPreview } from '../utilities/chunk-preview.utility';
 import { toOwnerFileView } from '../utilities/owner-file-view.utility';
+import { provenanceToKeep } from '../utilities/file-provenance.utility';
+import { storedFileId } from '../utilities/stored-file-id.utility';
+import { PRISMA_UNIQUE_VIOLATION } from '../constants/stored-file-id.constants';
 import { LINK_STORED_ONLY_TEXT } from '../constants/link-file.constants';
 import { isStoredOnlyOnHandBack } from '../utilities/link-file.utility';
 
@@ -156,6 +171,7 @@ export class FilesService {
     body: CreateInternalFileBody,
     options: { handBack?: boolean } = {},
   ): Promise<FileRow> {
+    const provenance = provenanceToKeep(body.provenance);
     this.logger.log(
       `createInternalFile: ingest mimeType=${body.mimeType} sourceObjectId=${body.sourceWorkspaceObjectId ?? 'none'}`,
     );
@@ -182,6 +198,7 @@ export class FilesService {
         storagePath,
         content: stored.converted ? stored.buffer.toString('base64') : body.contentBase64,
         retentionExpiresAt: this.computeRetentionExpiry(),
+        ...(provenance === undefined ? {} : { provenance }),
       });
       this.publishUploadCompleted(file);
       await this.readUnlessHandedBack(file, options.handBack === true);
@@ -195,10 +212,49 @@ export class FilesService {
       this.startExtraction(file);
       return;
     }
+    await this.keepUnread(file);
+  }
+
+  /** The row ends here: no job follows it, and what a model is shown says so. */
+  private async keepUnread(file: FileRow): Promise<void> {
     await this.filesRepository.saveExtractionResult(file.id, {
       extractedText: LINK_STORED_ONLY_TEXT,
       extractionError: null,
       status: FileIngestionStatus.COMPLETED,
+    });
+  }
+
+  /**
+   * A file made from the user's own files (a conversion, an edit): scanned like an upload, then
+   * judged by `verify` (it throws for a file that must not be handed over), then kept byte for byte.
+   * An upload's image is turned into JPEG; an asked-for TIFF must stay a TIFF.
+   */
+  async storeDerivedFile(
+    derived: DerivedFile,
+    verify: (bytes: Buffer) => Promise<void>,
+  ): Promise<FileRow> {
+    const { userId, filename, mimeType, stagedPath, sizeBytes, provenance } = derived;
+    this.validateFileSize(sizeBytes);
+    return this.withinMemoryBudget('derived file', sizeBytes, async () => {
+      const buffer = await readStagedFile(stagedPath);
+      await this.runSecurityChecks(filename, mimeType, buffer);
+      await verify(buffer);
+      const safeName = this.fileSecurityManager.getSanitizedFilename(filename);
+      const storagePath = await writeStoredFile(uniqueStoredName(safeName), buffer);
+      const file = await this.createRow({
+        userId,
+        filename: safeName,
+        mimeType,
+        sizeBytes: buffer.length,
+        storagePath,
+        // An archive is only downloaded; everything else can be attached to a later turn.
+        content: isArchiveMimeType(mimeType) ? null : buffer.toString('base64'),
+        retentionExpiresAt: this.computeRetentionExpiry(),
+        ...(provenance === null ? {} : { provenance }),
+      });
+      this.publishUploadCompleted(file);
+      await this.readUnlessHandedBack(file, true);
+      return file;
     });
   }
 
@@ -368,12 +424,31 @@ export class FilesService {
    * is refused, and its bytes go too: with no row, nothing would ever remove them (ADR-266).
    */
   private async createRow(data: CreateFileData): Promise<FileRow> {
-    const file = await this.filesRepository.create(data);
+    let file: FileRow | null;
+    try {
+      file = await this.filesRepository.create(data);
+    } catch (error: unknown) {
+      return this.sameStoreRow(data, error);
+    }
     if (file === null) {
       deleteFile(data.storagePath);
       throw new AccountDeletedError();
     }
     return file;
+  }
+
+  /** One store sent twice at the same time: the later one drops its copy of the bytes for the row that won. */
+  private async sameStoreRow(data: CreateFileData, error: unknown): Promise<FileRow> {
+    if (data.id === undefined || Reflect.get(Object(error), 'code') !== PRISMA_UNIQUE_VIOLATION) {
+      throw error;
+    }
+    deleteFile(data.storagePath);
+    const kept = await this.filesRepository.findRowById(data.id);
+    if (kept === null) {
+      throw error;
+    }
+    this.logger.log(`sameStoreRow: ${kept.id} was stored by an earlier call`);
+    return kept;
   }
 
   /**
@@ -470,13 +545,19 @@ export class FilesService {
     fileId: string,
     userId: string,
     maxBytes: number,
-  ): Promise<{ filename: string; mimeType: string; buffer: Buffer | null } | null> {
+  ): Promise<OwnedFileBytes | null> {
     const file = await this.filesRepository.findById(fileId, { metadataOnly: true });
     if (file === null || file.userId !== userId) {
       return null;
     }
     const buffer = file.sizeBytes > maxBytes ? null : await readStoredFile(file.storagePath);
-    return { filename: file.filename, mimeType: file.mimeType, buffer };
+    const provenance = provenanceToKeep(file.provenance);
+    return {
+      filename: file.filename,
+      mimeType: file.mimeType,
+      buffer,
+      ...(provenance === undefined ? {} : { provenance }),
+    };
   }
 
   /**
@@ -896,17 +977,29 @@ export class FilesService {
     filename: string;
     mimeType: string;
     base64Data: string;
+    expiresAt?: Date;
+    idempotencyKey?: string;
   }): Promise<{ fileId: string }> {
     this.logger.log(`storeImage: storing an image (${data.mimeType}) for user ${data.userId}`);
     this.validateMimeType(data.mimeType);
     const contentBuffer = Buffer.from(data.base64Data, 'base64');
     this.validateFileSize(contentBuffer.length);
+    const id = storedFileId(data.userId, data.idempotencyKey, contentBuffer);
+    if (id !== undefined && (await this.filesRepository.findById(id, { metadataOnly: true }))) {
+      this.logger.log(`storeImage: ${id} was stored by an earlier call`);
+      return { fileId: id };
+    }
     const file = await this.storeSiblingBytes(
       { userId: data.userId, filename: data.filename, mimeType: data.mimeType },
       contentBuffer,
       data.base64Data,
       // No job follows, so PENDING would be for ever. Text is read when the file is first used.
-      { ingestionStatus: FileIngestionStatus.COMPLETED, extractedText: null },
+      {
+        ingestionStatus: FileIngestionStatus.COMPLETED,
+        extractedText: UNREAD_BINARY_TEXT_BY_MIME.get(data.mimeType) ?? null,
+        retentionExpiresAt: this.earlierExpiry(data.expiresAt),
+        ...(id === undefined ? {} : { id }),
+      },
     );
 
     this.logger.log(
@@ -956,7 +1049,7 @@ export class FilesService {
       { userId: data.userId, filename: data.filename, mimeType: data.mimeType },
       buffer,
       data.base64Data,
-      { ingestionStatus: FileIngestionStatus.COMPLETED, extractedText: data.transcript ?? null },
+      this.siblingMediaExtra(data.provenance, data.transcript),
     );
     this.logger.log(
       `storeGeneratedAudio: stored ${file.id} (${data.mimeType}, ${String(buffer.length)} bytes)`,
@@ -976,12 +1069,25 @@ export class FilesService {
       { userId: data.userId, filename: data.filename, mimeType: data.mimeType },
       buffer,
       data.base64Data,
-      { ingestionStatus: FileIngestionStatus.COMPLETED, extractedText: null },
+      this.siblingMediaExtra(data.provenance),
     );
     this.logger.log(
       `storeGeneratedVideo: stored ${file.id} (${data.mimeType}, ${String(buffer.length)} bytes)`,
     );
     return { fileId: file.id };
+  }
+
+  /**
+   * No job follows either media route. Platform media also says it was not read: a video row without a
+   * text is read, on the user's credit, the first time a message opens it (`healLegacyRowIfNeeded`).
+   */
+  private siblingMediaExtra(provenance?: FileProvenance, transcript?: string): SiblingStoredExtra {
+    const unread = provenance?.origin === FileOrigin.PLATFORM ? LINK_STORED_ONLY_TEXT : null;
+    return {
+      ingestionStatus: FileIngestionStatus.COMPLETED,
+      extractedText: transcript ?? unread,
+      ...(provenance === undefined ? {} : { provenance }),
+    };
   }
 
   /**
@@ -994,6 +1100,7 @@ export class FilesService {
     mimeType: string;
     stagedPath: string;
     sizeBytes: number;
+    provenance?: FileProvenance;
   }): Promise<{ fileId: string; filename: string }> {
     const safeName = this.fileSecurityManager.getSanitizedFilename(data.filename);
     const storagePath = await copyIntoStorage(uniqueStoredName(safeName), data.stagedPath);
@@ -1007,6 +1114,7 @@ export class FilesService {
       retentionExpiresAt: this.computeRetentionExpiry(),
       ingestionStatus: FileIngestionStatus.COMPLETED,
       extractedText: null,
+      ...(data.provenance === undefined ? {} : { provenance: data.provenance }),
     });
     this.logger.log(`storeArchiveOutput: stored ${file.id} (${String(data.sizeBytes)} bytes)`);
     return { fileId: file.id, filename: file.filename };
@@ -1062,6 +1170,12 @@ export class FilesService {
       return null;
     }
 
+    const provenance = provenanceToKeep(source.provenance);
+    if (provenance?.origin === FileOrigin.PLATFORM) {
+      this.logger.warn(`createPublishedCopy: refusing platform media ${sourceFileId}`);
+      return null;
+    }
+
     const buffer = readFile(source.storagePath);
     const storagePath = saveFile(uniqueStoredName(source.filename, 'share-'), buffer);
     const copy = await this.createRow({
@@ -1075,6 +1189,7 @@ export class FilesService {
       ingestionStatus: FileIngestionStatus.COMPLETED,
       // The whole point: no expiry, so the retention sweep never reaps it.
       retentionExpiresAt: null,
+      ...(provenance === undefined ? {} : { provenance }),
     });
 
     this.logger.log(`createPublishedCopy: ${sourceFileId} -> ${copy.id} (no retention)`);
@@ -1100,6 +1215,13 @@ export class FilesService {
     const millisPerDay = 24 * 60 * 60 * 1000;
     return new Date(Date.now() + days * millisPerDay);
   }
+
+  /** The end time the maker of a file gave, unless the retention of every file comes first. */
+  private earlierExpiry(asked: Date | undefined): Date | null {
+    const planned = this.computeRetentionExpiry();
+    return asked === undefined || (planned !== null && planned < asked) ? planned : asked;
+  }
+
   /**
    * Text from bytes the caller already has, without keeping them.
    *

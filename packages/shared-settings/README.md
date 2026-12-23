@@ -42,6 +42,10 @@ its own bounds, `min > max`, a `model_id` with no `modelRole`, an enum default n
 options, a duplicate key, a key outside the scope, a relation over a missing or non-numeric
 key, and a relation the defaults themselves break.
 
+A service that hosts another scope's settings beside its own passes
+`combineRegistries(own, other, ...)` to `TunableSettingsModule.register`: one table, one seed, one admin
+screen, and rows of every hosted scope are known (never reported as orphans).
+
 Types: `int`, `bigint`, `float`, `bool`, `enum`, `duration_s`, `micro_usd`, `model_id`.
 `bigint` and `micro_usd` are held as `bigint` and travel as decimal strings. Nothing in the
 source rounds or loosely parses a number (a spec scans the source for it).

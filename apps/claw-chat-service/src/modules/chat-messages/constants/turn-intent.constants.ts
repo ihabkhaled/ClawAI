@@ -2,6 +2,7 @@ import type { TurnIntentKind, TurnIntentSource } from '@claw/shared-types';
 import { z } from 'zod';
 
 import { MediaKind } from '../enums/media-kind.enum';
+import { fileIntentSchema } from '../../file-turn/constants/file-intent.constants';
 import type { PreviousTurnKind } from '../types/turn-intent.types';
 
 /** Every intent kind routing can send (ADR-218); anything else on the wire is ignored. */
@@ -27,6 +28,8 @@ export const turnIntentSchema = z.object({
   confidence: z.number().min(0).max(1),
   source: z.enum(TURN_INTENT_SOURCES),
   pickOverridden: z.object({ provider: z.string().min(1), model: z.string().min(1) }).optional(),
+  // A file part that cannot be read is dropped alone: the turn then uses the older file steps.
+  file: fileIntentSchema.optional().catch(undefined),
 });
 
 /** Only a model's reading of the turn overrides the keyword rules; HEURISTIC keeps them. */

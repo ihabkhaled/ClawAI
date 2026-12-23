@@ -44,6 +44,8 @@ export const TEXT_LIKE_MIME_EXACT = new Set([
   'application/javascript',
   'application/typescript',
   'application/sql',
+  'application/x-subrip',
+  'application/x-ipynb+json',
 ]);
 
 // Formats whose bytes are not text but which file-service extracts text FROM.
@@ -59,6 +61,10 @@ export const EXTRACTABLE_DOCUMENT_MIME_EXACT = new Set([
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  // OpenDocument text is read by file-service since the file studio (2026-12-22).
+  'application/vnd.oasis.opendocument.text',
+  'application/vnd.oasis.opendocument.spreadsheet',
+  'application/vnd.oasis.opendocument.presentation',
   'application/rtf',
   'text/rtf',
   // A ZIP is delivered as the manifest file-service writes into its

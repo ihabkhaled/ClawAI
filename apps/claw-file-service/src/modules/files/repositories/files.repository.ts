@@ -514,6 +514,8 @@ export class FilesRepository {
         mimeType: true,
         ingestionStatus: true,
         extractionError: true,
+        extractionMetadata: true,
+        storagePath: true,
       },
     });
   }

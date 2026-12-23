@@ -418,6 +418,10 @@ export const queryKeys = {
     healthEvents: (id: string) =>
       [...queryKeys.workspaceConnectors.all, 'healthEvents', id] as const,
   },
+  fileSends: {
+    all: ['fileSends'] as const,
+    receipt: (requestId: string) => [...queryKeys.fileSends.all, requestId] as const,
+  },
   workspaceSyncHealth: {
     all: ['workspaceSyncHealth'] as const,
     dashboard: () => [...queryKeys.workspaceSyncHealth.all, 'dashboard'] as const,

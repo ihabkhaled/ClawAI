@@ -67,6 +67,7 @@ function messageRow(
     role: 'USER',
     content,
     createdAt,
+    stored: { id: messageId, threadId, role: 'USER', content, metadata: null, createdAt } as never,
   };
 }
 

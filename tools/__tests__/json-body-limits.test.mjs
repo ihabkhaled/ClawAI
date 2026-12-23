@@ -10,9 +10,15 @@ import test from 'node:test';
 const root = path.resolve(import.meta.dirname, '..', '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
-// Not Nest HTTP apps: the web app, the editor extension, and the watchdog (a plain `node:http` server
-// whose two body readers are capped at 64 KiB and 4 KiB).
-const NOT_EXPRESS = new Set(['claw-frontend', 'claw-coding-agent', 'claw-security-watchdog']);
+// Not Nest HTTP apps: the web app, the editor extension, the watchdog (a plain `node:http` server whose two body
+// readers are capped at 64 KiB and 4 KiB), and the convert worker (a plain `node:http` server that reads no JSON
+// body: a job is a binary frame, and the last test of this file pins its caps).
+const NOT_EXPRESS = new Set([
+  'claw-frontend',
+  'claw-coding-agent',
+  'claw-security-watchdog',
+  'claw-convert-worker',
+]);
 
 const singleLimit = (file, needle = "const JSON_BODY_LIMIT = '100kb';") => ({
   wiring: [file, /\.useBodyParser\('json', \{ limit: (?:LIVE_)?JSON_BODY_LIMIT \}\)/],
@@ -199,3 +205,13 @@ for (const [service, record] of RECORDED) {
     });
   }
 }
+
+test('claw-convert-worker caps the header of a job and the bytes it accepts', () => {
+  const protocol = read('packages/shared-convert/src/protocol/protocol.constants.ts');
+  assert.ok(protocol.includes('MAX_HEADER_BYTES = 1_048_576;'), 'the one JSON part: 1 MiB');
+  const frame = read('packages/shared-convert/src/protocol/frame.utility.ts');
+  assert.match(frame, /length === 0 \|\| length > MAX_HEADER_BYTES/u);
+  const handler = read('apps/claw-convert-worker/src/core/http/job-handler.ts');
+  // Never the limits a caller sent as they are: they are clamped to the maximum of each setting.
+  assert.match(handler, /clampJobLimits\(header\.limits\)/u);
+});

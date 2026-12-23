@@ -40,3 +40,14 @@ describe('known compose services: deep research worker', () => {
     );
   });
 });
+
+describe('known compose services: file conversion worker', () => {
+  it('knows convert-worker as a backend service, once, so a root process in it is still reported', () => {
+    expect(DEFAULT_KNOWN_COMPOSE_SERVICES.filter((s) => s === 'convert-worker')).toHaveLength(1);
+    expect(DEFAULT_BACKEND_COMPOSE_SERVICES).toContain('convert-worker');
+  });
+
+  it('allows it no outside host at all', () => {
+    expect(ALLOWED_EGRESS_SERVICES.some((r) => r.containerPattern.includes('convert'))).toBe(false);
+  });
+});

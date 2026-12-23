@@ -156,6 +156,7 @@ curl http://localhost:4000/api/v1/health
 | claw-agent-service           | Microservice  | 4015         | 4015          |
 | claw-research-service        | Microservice  | 4016         | 4016          |
 | claw-workspace-service       | Microservice  | 4017         | 4017          |
+| claw-convert-worker          | Microservice  | none         | 4023          |
 | claw-frontend                | Next.js       | 3000         | 3000          |
 | claw-nginx                   | Reverse Proxy | 4000         | 80            |
 | claw-pg-auth                 | PostgreSQL    | 5441         | 5432          |
@@ -175,6 +176,9 @@ curl http://localhost:4000/api/v1/health
 | claw-rabbitmq                | RabbitMQ      | 5672 / 15672 | 5672 / 15672  |
 | claw-ollama                  | Ollama        | 11434        | 11434         |
 | claw-clamav                  | ClamAV        | 3310         | 3310          |
+
+`claw-convert-worker` publishes no port and has no `.env` line: only `claw-file-service` can reach it, on the private network
+`claw-convert-link` ([service guide](../04-backend/service-guide-convert-worker.md)).
 
 ---
 
@@ -335,7 +339,7 @@ This installs dependencies for all workspaces:
 - Root workspace (shared tooling)
 - All 17 service apps
 - `apps/claw-frontend` (Next.js)
-- All <!-- count:sharedPackages -->8<!-- /count --> shared packages
+- All <!-- count:sharedPackages -->10<!-- /count --> shared packages
 
 ### 3. Build Shared Packages
 

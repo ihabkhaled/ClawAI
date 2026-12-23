@@ -116,3 +116,7 @@ export const DATA_FILE_FORMATS: readonly string[] = ['CSV', 'JSON'];
 /** English text of the file-limit reply; the chat shows a translated notice (ADR-110). */
 export const FILE_LIMIT_FALLBACK_TEXT =
   "You've used today's AI-written files on your plan ({used} of {limit}). It resets tomorrow; Download as on any answer still works.";
+
+/** The same when the hourly limit on files that failed is reached: the day's files are not used up. */
+export const FILE_FAILED_TOO_OFTEN_TEXT =
+  "Too many files failed in the last hour, so new ones are paused for now. Try again in a while; your plan's files for today are not used up.";

@@ -64,6 +64,13 @@
         "docker/docker-compose.dev.services.yml",
         "docker/docker-compose.prod.services.yml"
       ],
+      "name": "convert-worker"
+    },
+    {
+      "files": [
+        "docker/docker-compose.dev.services.yml",
+        "docker/docker-compose.prod.services.yml"
+      ],
       "name": "crawl4ai"
     },
     {

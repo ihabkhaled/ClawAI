@@ -193,6 +193,62 @@ describe('EntitlementsAdapter feature reservations', () => {
   });
 });
 
+describe('EntitlementsAdapter settlement while auth-service is away', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+  const settle = (): Promise<unknown> =>
+    new EntitlementsAdapter({ authServiceUrl: 'http://auth:4001' }).settleFeatureUsage(
+      'r1',
+      'CONSUME',
+      { leaseOwner: 'run-1' },
+    );
+
+  it.each([
+    ['no answer', () => Promise.reject(new TypeError('fetch failed'))],
+    ['a 503', () => Promise.resolve(new Response('{}', { status: 503 }))],
+  ])('says so at once and counts the file when it is back, after %s', async (_name, down) => {
+    const request = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementationOnce(down)
+      .mockImplementationOnce(down)
+      .mockImplementation(async () => new Response('{"settled":true}', { status: 200 }));
+
+    await expect(settle()).rejects.toThrow();
+    await vi.advanceTimersByTimeAsync(600_000);
+
+    expect(request).toHaveBeenCalledTimes(3);
+    expect(new Set(request.mock.calls.map(([, init]) => init?.body)).size).toBe(1);
+  });
+
+  it('gives up after its last try', async () => {
+    const request = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('fetch failed'));
+
+    await expect(settle()).rejects.toThrow();
+    await vi.advanceTimersByTimeAsync(600_000);
+    const tries = request.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(600_000);
+
+    expect(request).toHaveBeenCalledTimes(tries);
+    expect(tries).toBeLessThan(10);
+  });
+
+  it('never repeats a refusal', async () => {
+    const request = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => new Response('{}', { status: 404 }));
+
+    await expect(settle()).rejects.toThrow();
+    await vi.advanceTimersByTimeAsync(600_000);
+
+    expect(request).toHaveBeenCalledOnce();
+  });
+});
+
 // TD-035: auth-service's internal quota and entitlement endpoints answer only
 // a caller holding the shared INTER_SERVICE_AUTH_TOKEN. Without this header a
 // service gets 401, so every call must carry it.

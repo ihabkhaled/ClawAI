@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { REGISTRY_SETTINGS_API_BASES } from '@/constants/registry-settings.constants';
 import { Locale } from '@/enums/locale.enum';
 import { REGISTRY_SETTING_GROUP_TRANSLATIONS } from '@/lib/i18n/locales/registry-setting-group-translations';
+import { REGISTRY_SETTING_SCOPE_TRANSLATIONS } from '@/lib/i18n/locales/registry-setting-scope-translations';
 import { REGISTRY_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text-translations';
 import { REGISTRY_SETTING_UNIT_TRANSLATIONS } from '@/lib/i18n/locales/registry-setting-unit-translations';
 import type { RegistrySettingLocaleTexts } from '@/types/registry-settings-i18n.types';
@@ -18,13 +19,57 @@ import type { RegistrySettingLocaleTexts } from '@/types/registry-settings-i18n.
  * REGISTRY_SETTINGS_API_BASES and one more text file; the two last tests below fail when any of the three is missing.
  * A scope may hold a hyphen (`thread-generation`): its keys start `thread-generation.`, its settings file is
  * `thread-generation.settings.ts` and its text file `registry-setting-text/thread-generation.ts`.
+ *
+ * `files` are read as text. `declared` files build their settings with a helper (`flag('convert.pdf.merge.enabled', ...)`),
+ * so they are run and the guard reads the definitions they really export. `prefixes` are the keys a scope serves
+ * besides its own (file-service also serves `convert.*`).
  */
 const APPS = path.resolve(__dirname, '../../../../..');
+const REPO = path.resolve(APPS, '..');
 const SETTINGS_DIR = 'src/modules/tunable-settings/settings';
-const SCOPES = [
-  { scope: 'auth', service: 'claw-auth-service', files: ['auth.settings.ts'] },
+const CONVERT_SETTINGS = [
+  'archive',
+  'audio',
+  'compare',
+  'convert-worker',
+  'data',
+  'image',
+  'mail-merge',
+  'ocr',
+  'office-edit',
+  'pdf',
+  'slideshow',
+  'video',
+].map((name) => `packages/shared-convert/src/settings/${name}.settings.ts`);
+const OUTPUT_VERIFY_SETTINGS = 'packages/shared-output-verify/src/verify.settings.ts';
+/** These two only join registries that are guarded file by file; running them would load a whole service. */
+const JOINED_REGISTRIES = [
+  'apps/claw-file-service/src/modules/tunable-settings/settings/hosted.settings.ts',
+  'apps/claw-file-generation-service/src/modules/tunable-settings/settings/file-generation-host.settings.ts',
+];
+type ScopeRow = {
+  scope: string;
+  service: string;
+  files: readonly string[];
+  declared?: readonly string[];
+  prefixes?: readonly string[];
+};
+const SCOPES: readonly ScopeRow[] = [
+  {
+    scope: 'auth',
+    service: 'claw-auth-service',
+    files: ['auth.settings.ts'],
+    declared: ['apps/claw-auth-service/src/modules/quota/settings/file-quota.settings.ts'],
+  },
   { scope: 'payment', service: 'claw-payment-service', files: ['payment.settings.ts'] },
-  { scope: 'routing', service: 'claw-routing-service', files: ['routing.settings.ts'] },
+  {
+    scope: 'routing',
+    service: 'claw-routing-service',
+    files: ['routing.settings.ts'],
+    declared: [
+      'apps/claw-routing-service/src/modules/routing/settings/file-understanding.settings.ts',
+    ],
+  },
   { scope: 'chat', service: 'claw-chat-service', files: ['chat.settings.ts'] },
   { scope: 'threads', service: 'claw-threads-service', files: ['threads.settings.ts'] },
   {
@@ -32,7 +77,48 @@ const SCOPES = [
     service: 'claw-thread-generation-service',
     files: ['thread-generation.settings.ts'],
   },
-  { scope: 'file', service: 'claw-file-service', files: ['file.settings.ts'] },
+  {
+    scope: 'file',
+    service: 'claw-file-service',
+    files: ['file.settings.ts'],
+    declared: [
+      'apps/claw-file-service/src/modules/file-manage/settings/file-manage.settings.ts',
+      'apps/claw-file-service/src/modules/file-transform/settings/file-transform.settings.ts',
+      ...CONVERT_SETTINGS,
+      OUTPUT_VERIFY_SETTINGS,
+    ],
+    prefixes: ['convert.', 'office-edit.', 'output.'],
+  },
+  {
+    scope: 'filegen',
+    service: 'claw-file-generation-service',
+    files: [],
+    declared: [
+      'document-translation/settings/document-translation.settings.ts',
+      'file-generation/constants/file-generation.settings.ts',
+      'file-generation/constants/file-render.settings.ts',
+      'niche-formats/settings/niche-formats.settings.ts',
+      'project-bundle/settings/project-bundle.settings.ts',
+      'visuals/settings/visuals.settings.ts',
+    ].map((file) => `apps/claw-file-generation-service/src/modules/${file}`),
+    prefixes: ['doctranslate.', 'filerender.', 'niche.', 'project.', 'visuals.'],
+  },
+  {
+    scope: 'delivery',
+    service: 'claw-workspace-service',
+    files: [],
+    declared: [
+      'apps/claw-workspace-service/src/modules/tunable-settings/settings/delivery.settings.ts',
+    ],
+  },
+  {
+    scope: 'platform-media',
+    service: 'claw-live-service',
+    files: [],
+    declared: [
+      'apps/claw-live-service/src/modules/tunable-settings/settings/platform-media.settings.ts',
+    ],
+  },
   {
     scope: 'research',
     service: 'claw-research-service',
@@ -47,7 +133,7 @@ const SCOPES = [
       'deep-planner.settings.ts',
     ],
   },
-] as const;
+];
 const LOCALES = Object.values(Locale);
 const FOREIGN = LOCALES.filter((locale) => locale !== Locale.EN);
 /** Names and codes that must survive translation untouched wherever the English text has them. */
@@ -71,6 +157,8 @@ const KEPT_AS_WRITTEN = [
   '"too many AI replies in progress"',
   '"prompt library full"',
 ];
+/** The English text uses the word, not the name: "Compare two files" is not the Compare feature. */
+const PLAIN_WORDS = new Set(['convert.compare.enabled:Compare']);
 /** Words several languages really share with English (unit abbreviations, loanwords, one-word cognates). */
 const SAME_AS_ENGLISH = new Set([
   'unit:ms:de',
@@ -119,6 +207,31 @@ const SAME_AS_ENGLISH = new Set([
   'unit:pixels:fr',
   'unit:pixels:pt',
   'unit:megapixels:pt',
+  'unit:dB:de',
+  'unit:dB:es',
+  'unit:dB:fr',
+  'unit:dB:it',
+  'unit:dB:pt',
+  'unit:kbit/s:de',
+  'unit:kbit/s:es',
+  'unit:kbit/s:fr',
+  'unit:kbit/s:it',
+  'unit:kbit/s:pt',
+  'unit:aliases:pt',
+  'unit:dpi:de',
+  'unit:dpi:it',
+  'unit:dpi:pt',
+  'unit:formats:fr',
+  'unit:series:es',
+  'unit:points:fr',
+  'unit:megabytes:es',
+  'unit:megabytes:pt',
+  'unit:min:es',
+  'unit:min:fr',
+  'unit:min:it',
+  'unit:min:pt',
+  'unit:triangles:fr',
+  'unit:segments:fr',
   'group:Sessions:fr',
   'group:Notifications:fr',
   'group:Plugins:de',
@@ -174,6 +287,17 @@ function readSettingsFile(service: string, file: string): SourceSetting[] {
   });
 }
 
+/** Repo paths of every `*.settings.ts` below a source folder, wherever a service keeps it. */
+function settingsFilesUnder(folder: string): string[] {
+  const root = path.join(REPO, folder);
+  if (!existsSync(root)) {
+    return [];
+  }
+  return readdirSync(root, { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith('.settings.ts'))
+    .map((file) => `${folder}/${file.replaceAll('\\', '/')}`);
+}
+
 function missingLocales(texts: RegistrySettingLocaleTexts | undefined): string[] {
   const present = Object.entries(texts ?? {}).filter(([, text]) => text.trim() !== '');
   return LOCALES.filter((locale) => !present.some(([code]) => code === locale));
@@ -189,22 +313,65 @@ function copiedFromEnglish(
   );
 }
 
-function lostNames(english: string, translated: string): string[] {
-  return KEPT_AS_WRITTEN.filter((name) => english.includes(name) && !translated.includes(name));
+function lostNames(key: string, english: string, translated: string): string[] {
+  return KEPT_AS_WRITTEN.filter(
+    (name) =>
+      english.includes(name) && !translated.includes(name) && !PLAIN_WORDS.has(`${key}:${name}`),
+  );
 }
 
-for (const { scope, service, files } of SCOPES) {
+function isDefinition(value: object): value is SourceSetting {
+  return 'key' in value && 'description' in value && 'default' in value;
+}
+
+/** Every setting definition an export holds: a definition, a registry, or a record of them. */
+function collectDefinitions(value: unknown, seen: Set<unknown>): SourceSetting[] {
+  if (typeof value !== 'object' || value === null || seen.has(value)) {
+    return [];
+  }
+  seen.add(value);
+  if (isDefinition(value)) {
+    const { key, group, unit, description } = value;
+    return [{ key, group, unit: unit ?? '', description }];
+  }
+  return Object.values(value).flatMap((entry) => collectDefinitions(entry, seen));
+}
+
+async function runSettingsFile(file: string): Promise<SourceSetting[]> {
+  const exported: unknown = await import(/* @vite-ignore */ path.join(REPO, file));
+  const settings = collectDefinitions({ ...(exported as object) }, new Set());
+  expect(settings.length, `${file} exports no setting`).toBeGreaterThan(0);
+  return settings;
+}
+
+const DECLARED = new Map<string, SourceSetting[]>(
+  await Promise.all(
+    SCOPES.filter((row) => existsSync(path.join(APPS, row.service))).map(
+      async (row) =>
+        [row.scope, (await Promise.all((row.declared ?? []).map(runSettingsFile))).flat()] as const,
+    ),
+  ),
+);
+
+for (const { scope, service, files, prefixes = [] } of SCOPES) {
   // A frontend-only checkout has no sibling service to read and skips; a service that is there but lost its registry file fails.
   const present = existsSync(path.join(APPS, service));
   describe.skipIf(!present)(`registry setting text: ${scope}`, () => {
-    const settings = present ? readSettings(service, files) : [];
+    const written = present ? readSettings(service, files) : [];
+    const settings = [...written, ...(DECLARED.get(scope) ?? [])];
+
+    it('serves every key once', () => {
+      const keys = settings.map((setting) => setting.key);
+      expect(keys.length).toBeGreaterThan(0);
+      expect(keys.filter((key, index) => keys.indexOf(key) !== index)).toEqual([]);
+    });
 
     it('reads every registered key once', () => {
       const source = files
         .map((file) => readFileSync(path.join(APPS, service, SETTINGS_DIR, file), 'utf8'))
         .join('\n');
-      const written = [...source.matchAll(/\bkey:\s*'([^']+)'/gu)].map((match) => match[1]);
-      expect(settings.map((setting) => setting.key)).toEqual(written);
+      const inSource = [...source.matchAll(/\bkey:\s*'([^']+)'/gu)].map((match) => match[1]);
+      expect(written.map((setting) => setting.key)).toEqual(inSource);
     });
 
     it.each(settings.map((setting) => [setting.key, setting] as const))(
@@ -224,7 +391,7 @@ for (const { scope, service, files } of SCOPES) {
         for (const locale of LOCALES) {
           expect(entry.title[locale].length, `${key} title ${locale}`).toBeLessThanOrEqual(90);
           expect(
-            lostNames(entry.description.en, entry.description[locale]),
+            lostNames(key, entry.description.en, entry.description[locale]),
             `${key} ${locale}`,
           ).toEqual([]);
         }
@@ -242,7 +409,9 @@ for (const { scope, service, files } of SCOPES) {
     it('has no text for a key the registry no longer has', () => {
       const registered = new Set(settings.map((setting) => setting.key));
       const orphans = Object.keys(REGISTRY_SETTING_TEXT).filter(
-        (key) => key.startsWith(`${scope}.`) && !registered.has(key),
+        (key) =>
+          [`${scope}.`, ...prefixes].some((prefix) => key.startsWith(prefix)) &&
+          !registered.has(key),
       );
       expect(orphans).toEqual([]);
     });
@@ -288,6 +457,16 @@ describe('registry setting scopes are wired end to end', () => {
     }
   });
 
+  it('names every scope in the admin menu in every locale', () => {
+    expect(Object.keys(REGISTRY_SETTING_SCOPE_TRANSLATIONS).sort()).toEqual(
+      Object.keys(REGISTRY_SETTINGS_API_BASES).sort(),
+    );
+    for (const [scope, texts] of Object.entries(REGISTRY_SETTING_SCOPE_TRANSLATIONS)) {
+      expect(missingLocales(texts), scope).toEqual([]);
+      expect(copiedFromEnglish(texts, 'scope', scope)).toEqual([]);
+    }
+  });
+
   it.each(Object.keys(REGISTRY_SETTINGS_API_BASES))(
     'scope "%s" has registry setting text under its own key prefix',
     (scope) => {
@@ -299,19 +478,19 @@ describe('registry setting scopes are wired end to end', () => {
     },
   );
 
-  it.skipIf(!existsSync(APPS))(
+  it.skipIf(!existsSync(path.join(APPS, 'claw-auth-service')))(
     'every service that ships a registry settings file has a guard row',
     () => {
-      const services = readdirSync(APPS).filter((name) =>
-        existsSync(path.join(APPS, name, SETTINGS_DIR)),
-      );
-      const found = services.flatMap((service) =>
-        readdirSync(path.join(APPS, service, SETTINGS_DIR))
-          .filter((file) => file.endsWith('.settings.ts'))
-          .map((file) => `${service}/${file}`),
-      );
-      const guarded = SCOPES.flatMap((row) => row.files.map((file) => `${row.service}/${file}`));
-      expect(found.sort()).toEqual(guarded.sort());
+      const found = [
+        ...readdirSync(APPS).flatMap((name) => settingsFilesUnder(`apps/${name}/src/modules`)),
+        ...settingsFilesUnder('packages/shared-convert/src'),
+        ...settingsFilesUnder('packages/shared-output-verify/src'),
+      ];
+      const guarded = SCOPES.flatMap((row) => [
+        ...row.files.map((file) => `apps/${row.service}/${SETTINGS_DIR}/${file}`),
+        ...(row.declared ?? []),
+      ]);
+      expect(found.sort()).toEqual([...guarded, ...JOINED_REGISTRIES].sort());
     },
   );
 });

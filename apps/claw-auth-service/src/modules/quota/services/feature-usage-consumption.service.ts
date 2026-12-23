@@ -4,7 +4,7 @@ import { EntitlementsService } from '../../entitlements/services/entitlements.se
 import { FeaturePolicyService } from './feature-policy.service';
 import { type PlanFeatureKey } from '../../../generated/prisma';
 import { FeatureSettlement } from '../enums/feature-settlement.enum';
-import type { FeatureReservationDecision } from '../types/quota.types';
+import type { FeatureReservationDecision, HoldSettlement } from '../types/quota.types';
 
 @Injectable()
 export class FeatureUsageConsumptionService {
@@ -44,10 +44,14 @@ export class FeatureUsageConsumptionService {
    * `record` above only counts; this is the first metered feature that can
    * say no. Admins and plan-less callers are observed, never refused.
    */
-  async reserve(input: {
+  async reserve({
+    leaseOwner,
+    ...input
+  }: {
     userId: string;
     feature: PlanFeatureKey;
     requestId: string;
+    leaseOwner?: string | undefined;
   }): Promise<FeatureReservationDecision> {
     const entitlements = await this.entitlements.getEnforcedForUser(input.userId);
     if (entitlements.isAdmin || entitlements.plan === null) {
@@ -58,9 +62,11 @@ export class FeatureUsageConsumptionService {
       ...input,
       planId: entitlements.plan.id,
       billingPeriodKey: null,
+      ...(leaseOwner === undefined ? {} : { leaseOwner }),
     });
     if (reservation.ok) {
-      return { allowed: true, reservationId: reservation.reservationId };
+      const { ok, ...held } = reservation;
+      return { allowed: ok, ...held };
     }
     const snapshot = await this.policy.evaluate({
       userId: input.userId,
@@ -76,15 +82,21 @@ export class FeatureUsageConsumptionService {
       reason: reservation.reason,
       used: reservation.used,
       limit: reservation.limit,
-      window: snapshot.window,
+      window: reservation.window ?? snapshot.window,
     };
   }
 
-  async settle(reservationId: string, outcome: FeatureSettlement): Promise<void> {
-    if (outcome === FeatureSettlement.CONSUME) {
-      await this.policy.consume(reservationId);
-      return;
-    }
-    await this.policy.release(reservationId);
+  async settle(
+    reservationId: string,
+    outcome: FeatureSettlement,
+    settlement: HoldSettlement = {},
+  ): Promise<boolean> {
+    return outcome === FeatureSettlement.CONSUME
+      ? this.policy.consume(reservationId, settlement)
+      : this.policy.release(reservationId, settlement);
+  }
+
+  async renewLease(reservationId: string, leaseOwner: string): Promise<boolean> {
+    return this.policy.renewLease(reservationId, leaseOwner);
   }
 }

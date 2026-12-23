@@ -19,6 +19,7 @@ import { deepResearchPlanJa } from './deep-research-plan/ja';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessJa } from './feature-access/ja';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
+import { fileStudioJa } from './file-studio/ja';
 import { highlightPlansJa } from './highlight-plans/ja';
 import { highlightsJa } from './highlights/ja';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -70,6 +71,7 @@ import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
+import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
 
 export const ja: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.ja,
@@ -498,6 +500,7 @@ export const ja: TranslationDictionary = {
   },
   chat: {
     fileLibrary: FILE_LIBRARY_TRANSLATIONS.ja,
+    fileCard: fileStudioJa,
     credit: {
       modelBadge: 'クレジットを消費',
       badgeLabel: 'クレジット',
@@ -1572,6 +1575,9 @@ export const ja: TranslationDictionary = {
     fileLimitTitle: '本日の AI ファイル上限に達しました',
     fileLimitBody:
       '本日はプランの AI 作成ファイル {limit} 件のうち {used} 件を使用しました。上限は明日リセットされます。回答のダウンロードは引き続き利用でき、上位プランでは上限が上がります。',
+    fileTaskLimitTitle: '本日のファイル作業の上限に達しました',
+    fileTaskLimitBody:
+      'プランの本日のファイル作業 {limit} 件のうち {used} 件を使用しました（ファイルの変換・圧縮・展開。AI は使いません）。上限は明日リセットされ、上位プランでは上限が上がります。',
     exportAnswer: '形式を選んでダウンロード',
     exportFailed: 'この回答をエクスポートできませんでした。もう一度お試しください。',
     expandAnswer: '拡大',
@@ -5341,6 +5347,10 @@ export const ja: TranslationDictionary = {
       orchestrationLabsHint:
         '高度なマルチモデル ワークフローです。それぞれ、ユーザーのロールに対応する権限も別途付与する必要があります。',
       unlimitedPlaceholder: '無制限',
+      maxFileGenerationsPerDay: '1日あたりのAI作成ファイル数',
+      maxFileTransformsPerDay: '1日あたりのファイル変換・編集回数',
+      filesPerDayHint: '空欄はプラットフォームの既定値を使います。0 でオフになります。',
+      filesPerDayInvalid: '0 から 100000 の整数を入力するか「無制限」を選んでください。',
       submitting: '保存中...',
       submitCreate: 'プランの作成',
       submitUpdate: '変更を保存',
@@ -5745,6 +5755,7 @@ export const ja: TranslationDictionary = {
         IMAGE: '画像',
         VIDEO: '動画',
         FILE_GENERATION: 'ファイル生成',
+        FILE_TRANSFORM: 'ファイルの変換と編集',
         CODING_AGENT: 'コーディングエージェント',
         WORKSPACE_ACTION: 'ワークスペース操作',
         ROUTING: 'ルーティング',
@@ -5962,7 +5973,8 @@ export const ja: TranslationDictionary = {
       error: '使用状況を読み込めませんでした。',
       empty: '使用状況はまだ記録されていません。',
       usedOfLimit: '{used}/{limit}',
-      usedUnlimited: '{used} 中古',
+      usedUnlimited: '{used} 使用済み',
+      refunded: USAGE_REFUND_TRANSLATIONS.ja,
     },
     features: {
       title: '含まれる機能',
@@ -5978,6 +5990,7 @@ export const ja: TranslationDictionary = {
       MEMORY: 'メモリ',
       CONTEXT_PACKS: 'コンテキスト パック',
       FILE_GENERATION: 'AI が作成したファイル',
+      FILE_TRANSFORM: 'ファイルの変換と編集',
       PLUGIN_CALLS: 'プラグイン呼び出し',
       THREAD_GENERATION: '作成した Thread',
       DEEP_RESEARCH: 'ディープリサーチ',
@@ -6401,7 +6414,7 @@ export const ja: TranslationDictionary = {
           'は、すでに参加している会話内の画像を説明し、それを生成したプロンプトとともにスレッドに戻します。',
         fileGenName: 'ファイルとドキュメントの生成',
         fileGenDesc:
-          'は、回答を PDF、DOCX、CSV、HTML、Markdown、TXT、または JSON としてエクスポートします。',
+          '新しいファイルの作成、手元のファイルの変換や編集、回答の PDF、DOCX、XLSX、PPTX、HTML、Markdown、TXT、ZIP への書き出しができます。',
       },
       architecture: {
         title: '1 つのモノリスではなく、独立したサービスとして構築',

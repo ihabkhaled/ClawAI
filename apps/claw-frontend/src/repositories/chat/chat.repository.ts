@@ -115,6 +115,11 @@ export const chatRepository = {
     return response.data;
   },
 
+  /** The user's yes or no to a listed file delete. The server keeps the list and its one-time token. */
+  async answerFileDelete(messageId: string, confirm: boolean): Promise<void> {
+    await apiClient.post(`/chat-messages/${messageId}/file-delete`, { confirm });
+  },
+
   /** Answers the "which pack?" card of a chat save (ADR-134). */
   async chooseContextSavePack(
     messageId: string,

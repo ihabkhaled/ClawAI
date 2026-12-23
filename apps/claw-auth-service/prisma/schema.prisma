@@ -573,6 +573,9 @@ model TokenUsageLedger {
   totalTokens    Int      @default(0) @map("total_tokens")
   requestCount   Int      @default(0) @map("request_count")
   modelBreakdown Json?    @map("model_breakdown")
+  /// Tokens given back for file tries that failed on our side (ADR-319). `totalTokens` is already net of them,
+  /// so an older image that never reads this column still shows what the user really used.
+  refundedTokens Int      @default(0) @map("refunded_tokens")
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
@@ -892,6 +895,14 @@ enum FeatureUsageState {
   RELEASED
 }
 
+/// Why a hold was given back although the work did not fail. A failed run has no reason.
+enum FeatureReleaseReason {
+  /// Another hold counts the file instead.
+  HANDED_OVER
+  /// The user stopped it.
+  CANCELLED
+}
+
 enum WeightedUsageState {
   RESERVED
   FINALIZED
@@ -987,13 +998,53 @@ model FeatureUsageRecord {
   consumedAt DateTime?         @map("consumed_at")
   releasedAt DateTime?         @map("released_at")
 
+  /// Null on a released hold: the run failed, which counts towards `auth.fileFailuresPerHour`.
+  releaseReason  FeatureReleaseReason? @map("release_reason")
+  /// The run that holds it, and until when it is known to be alive. Null: the caller asked for no lease.
+  leaseOwner     String?               @map("lease_owner")
+  leaseExpiresAt DateTime?             @map("lease_expires_at")
+
+  /// Why a released hold ended: a release cause or an error code (`FILE_TRY_END_CODES`). Null: the caller said nothing.
+  releaseCode String? @map("release_code")
+  /// The refund of the model tokens of this try (ADR-319). Null: none owed. PENDING: owed, not finished.
+  /// DONE: recorded. CAPPED: owed, withheld by `auth.fileTryRefundsPerHour`. Plain text, so an older image reads it.
+  tryRefundState    String?   @map("try_refund_state")
+  tryRefundAt       DateTime? @map("try_refund_at")
+  tryRefundAttempts Int       @default(0) @map("try_refund_attempts")
+
   // Makes reservation idempotent per request — a retried request reuses its
   // reservation instead of burning a second trial.
   @@unique([userId, feature, requestId])
   @@index([userId, feature, periodKey, state])
   // Admin analytics: tools delivered in a time window.
   @@index([state, consumedAt])
+  // The sweep that finishes the refunds still owed.
+  @@index([tryRefundState, releasedAt])
   @@map("feature_usage_records")
+}
+
+/// One model call made for a file try, as the token quota counted it (ADR-319). Written only for a call that names a
+/// charge id; a refund gives back exactly these tokens once, to the windows they were counted in. The row is kept
+/// after the refund, so the usage page can show it.
+model TokenCallCharge {
+  id           String    @id @default(cuid())
+  userId       String    @map("user_id")
+  /// The request id of the call (`filetry:<message>:<regenerate>:<call>`), also the id of its credit hold.
+  chargeId     String    @map("charge_id") @db.VarChar(200)
+  inputTokens  Int       @map("input_tokens")
+  outputTokens Int       @map("output_tokens")
+  totalTokens  Int       @map("total_tokens")
+  /// The UTC day, ISO week and month the tokens were counted in. A refund never moves a later period.
+  ledgerDate   String    @map("ledger_date")
+  dayKey       String    @map("day_key")
+  weekKey      String    @map("week_key")
+  monthKey     String    @map("month_key")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  refundedAt   DateTime? @map("refunded_at")
+
+  @@index([userId, chargeId])
+  @@index([createdAt])
+  @@map("token_call_charges")
 }
 
 /// User-selected aggregate credit ceiling for one Threads generation job.

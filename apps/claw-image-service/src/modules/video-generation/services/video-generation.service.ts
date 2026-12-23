@@ -8,6 +8,7 @@ import {
 } from '../../../common/constants';
 import { VideoFailureCode } from '../../../common/enums';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
+import type { StoredFileRef } from '../../../common/types';
 import { VideoGenerationStatus } from '../../../generated/prisma';
 import { ImagePlanGateManager } from '../../image-generation/managers/image-plan-gate.manager';
 import { type GenerateVideoDto } from '../dto/generate-video.dto';
@@ -92,15 +93,15 @@ export class VideoGenerationService {
   /** Owner only. A stranger gets the same 404 as a missing id. */
   async getWithLatestForUser(id: string, userId: string): Promise<VideoGenerationWithLatest> {
     const row = await this.requireOwned(id, userId);
-    let head = row;
-    for (let hop = 0; hop < VIDEO_CHAIN_MAX_HOPS && head.supersededById !== null; hop += 1) {
-      const next = await this.repository.findById(head.supersededById);
-      if (next?.userId !== userId) {
-        break;
-      }
-      head = next;
-    }
+    const head = await this.headOf(row);
     return { ...toVideoView(row), latest: toVideoView(head) };
+  }
+
+  /** Owner only. The file of the row that delivered: a fallback or a retry may have made it. */
+  async getStoredFileForUser(id: string, userId: string): Promise<StoredFileRef> {
+    const head = await this.headOf(await this.requireOwned(id, userId));
+    const isDone = head.status === VideoGenerationStatus.COMPLETED;
+    return { fileId: isDone ? (head.assets.at(0)?.storageKey ?? null) : null };
   }
 
   /** Idempotent: 200 with the row's status after the call. */
@@ -147,6 +148,19 @@ export class VideoGenerationService {
     assistantMessageId: string,
   ): Promise<number> {
     return this.repository.linkAssistantMessage(id, userId, assistantMessageId);
+  }
+
+  /** The last row of the supersession chain that belongs to the same owner. */
+  private async headOf(row: VideoGenerationRecord): Promise<VideoGenerationRecord> {
+    let head = row;
+    for (let hop = 0; hop < VIDEO_CHAIN_MAX_HOPS && head.supersededById !== null; hop += 1) {
+      const next = await this.repository.findById(head.supersededById);
+      if (next?.userId !== row.userId) {
+        break;
+      }
+      head = next;
+    }
+    return head;
   }
 
   private async requireOwned(id: string, userId: string): Promise<VideoGenerationRecord> {

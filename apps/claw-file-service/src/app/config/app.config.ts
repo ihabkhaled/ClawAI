@@ -27,6 +27,9 @@ const appConfigSchema = z.object({
   // Image-only, created with the local-ai compose profile. Empty string turns
   // the LOCAL transcription candidate off; the default is the compose service.
   LOCAL_SPEECH_BASE_URL: z.string().default('http://speech:8000'),
+  // The isolated process that decodes existing bytes for POST /internal/files/transform. It has no
+  // published port and shares one internal network with this service only, so it takes no token.
+  CONVERT_WORKER_URL: z.string().min(1).default('http://convert-worker:4023'),
   // F025 — canonical origin for published-artifact URLs. Already in the root
   // .env (chat-service builds share URLs from it) and loaded via env_file.
   // Read from configuration, NEVER from a request Host header.

@@ -127,8 +127,17 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
   filename, magic-byte, archive-bomb and ClamAV verdict first; an unsure scanner refuses. A new entry point fails
   `tools/__tests__/upload-entry-points-scanned.test.mjs` until it is listed with its scan site; the table is
   [upload-entry-points.md](upload-entry-points.md) ([rules/73](../rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md)).
-- **A tunable number is a registry setting, not a constant or an env var.** auth, payment, routing, chat, threads, thread-generation, file and research each host their own
-  `tunable_settings` + `tunable_setting_history` tables behind `@claw/shared-settings` (the last four use the shared Nest module `@claw/shared-settings-nest`, ADR-300 and ADR-301: one `TunableSettingsModule.register` per service, the actor resolver is required; live-service has none, its forgiveness window stays a constant because forgiveness cannot be undone); an admin edits them at
+- **Only file-service may talk to the convert worker.** It runs ffmpeg, qpdf, tesseract and other decoders on users' bytes, so it has no
+  secret, no database and no internet, and its network `claw-convert-link` (no token on it) has exactly two members. Its settings live in
+  file-service and travel with each job. Deploy it before file-service, and file-service before live-service (strict request bodies)
+  ([ADR-317](../docs/13-adr/adr-317-file-service-is-the-only-caller-of-an-isolated-conversion-worker.md)).
+- **A file is claimed only when it is stored, and its origin never gets lost.** Both services that store files run
+  `@claw/shared-output-verify` first; a result carries the strictest origin of its sources (`platform` over `link` over `upload`).
+  Sending and deleting need the user's own second request; chat never confirms
+  ([ADR-321](../docs/13-adr/adr-321-sending-or-deleting-a-file-needs-the-users-own-confirmation.md)).
+- **file-service holds two copies of pdf.js, and both write to one global.** Load them only through `readyPdfReaders`.
+- **A tunable number is a registry setting, not a constant or an env var.** auth, payment, routing, chat, threads, thread-generation, file, research, file-generation, live and workspace each host their own
+  `tunable_settings` + `tunable_setting_history` tables behind `@claw/shared-settings` (from threads on they use the shared Nest module `@claw/shared-settings-nest`, ADR-300 and ADR-301: one `TunableSettingsModule.register` per service, the actor resolver is required; live-service hosts only platform media, its forgiveness window stays a constant because forgiveness cannot be undone); an admin edits them at
   `/admin/settings/<scope>` with a reason, bounds and an audit row, live within the 60 s cache. The seeder is `ON CONFLICT DO NOTHING`:
   never turn it into an upsert. Never check the whole codebase locally to land one ([rules/76](../rules/76-business-and-operational-numbers-are-registry-settings.md),
   [rules/77](../rules/77-work-lands-in-small-slices.md) item 14, [runbook](../docs/11-runbooks/runbook-registry-settings.md)).

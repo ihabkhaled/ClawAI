@@ -727,7 +727,9 @@
   }
 
   .editorial-page-shell__title {
-    max-width: 16ch;
+    /* 16ch of Archivo 800 ("0" is 0.625em wide), written in em: `ch` is measured in whichever font is on screen, so
+       the box was 8% narrower in the stand-in font and the title wrapped again when Archivo arrived. */
+    max-width: 10em;
     margin-block-start: 1.25rem;
     font-size: clamp(2.7rem, 8vw, 6.5rem);
     overflow-wrap: anywhere;
@@ -837,7 +839,7 @@
   }
 
   .editorial-routing-rail__title {
-    max-width: 15ch;
+    max-width: 9.375em; /* 15ch of Archivo 800, in em for the same reason as the page title */
     font-size: clamp(1.9rem, 5vw, 3.5rem);
   }
 

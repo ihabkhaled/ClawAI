@@ -200,6 +200,7 @@ All paths are under `/api/v1`. Verified against the controllers 2026-09-25.
 | GET    | `/images/:id/events` (SSE)                       | Bearer header (`connectSse`)                        | `ImageGenerationOwnerGuard` → 404 before the stream opens | Live status events                                  |
 | POST   | `/internal/images/generate`                      | `Authorization: Service <INTER_SERVICE_AUTH_TOKEN>` | caller is trusted (chat-service)                          | Enqueue a generation                                |
 | GET    | `/internal/images/:generationId`                 | Service token                                       | —                                                         | Read any generation                                 |
+| GET    | `/internal/images/:generationId/stored-file`     | Service token                                       | `userId` in the query → 404                               | `{ fileId }` of the stored picture, or null         |
 | POST   | `/internal/images/:generationId/retry`           | Service token                                       | —                                                         | Retry                                               |
 | POST   | `/internal/images/:generationId/retry-alternate` | Service token                                       | —                                                         | Alternate-model retry                               |
 | GET    | `/internal/images/:generationId/events` (SSE)    | Service token                                       | —                                                         | Live status events                                  |
@@ -514,6 +515,13 @@ the missing-id 404, idempotent, safe on finished rows):
   by the execution path when the in-flight provider call returns and finds the row CANCELLED.
 - `POST /internal/{videos,audio}/:id/assistant-message`, body `{userId, assistantMessageId}` (images
   already had it), answer `{linked}`. Audio stores it in `audio_generations.assistant_message_id`.
+
+### The stored file of a generated picture, video or sound (2026-12-22)
+
+`GET /internal/{images,videos}/:generationId/stored-file?userId=` and `GET /internal/audio/:id/stored-file?userId=`
+answer `{ fileId }`, so chat-service can work on "make that video an mp3". The owner is checked (a stranger gets the
+missing-id 404), a row replaced by a fallback or a retry is followed to the one that delivered, and `fileId` is null
+until that row is COMPLETED. Methods: `getStoredFileForUser` in the three generation services.
 
 ## Base URLs are trimmed in one pass (2026-11-29)
 

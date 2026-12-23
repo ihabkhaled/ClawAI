@@ -124,18 +124,19 @@ The `RoutingDecision` record stores `complexityClass`, a structured `explanation
 
 ## API Endpoints
 
-| Method | Path                      | Description                                        |
-| ------ | ------------------------- | -------------------------------------------------- |
-| GET    | /policies                 | List routing policies (paginated)                  |
-| POST   | /policies                 | Create policy (ADMIN)                              |
-| PATCH  | /policies/:id             | Update policy (ADMIN)                              |
-| DELETE | /policies/:id             | Delete policy (ADMIN)                              |
-| GET    | /decisions                | List recent routing decisions                      |
-| POST   | /evaluate                 | Evaluate routing for a message                     |
-| POST   | /replay                   | Replay historical decisions against current router |
-| GET    | /education/snapshot       | Latest router education snapshot                   |
-| GET    | /education/model-profiles | Learned model profiles                             |
-| GET    | /education/topic-profiles | Learned topic profiles                             |
+| Method | Path                          | Description                                                                        |
+| ------ | ----------------------------- | ---------------------------------------------------------------------------------- |
+| GET    | /policies                     | List routing policies (paginated)                                                  |
+| POST   | /policies                     | Create policy (ADMIN)                                                              |
+| PATCH  | /policies/:id                 | Update policy (ADMIN)                                                              |
+| DELETE | /policies/:id                 | Delete policy (ADMIN)                                                              |
+| GET    | /decisions                    | List recent routing decisions                                                      |
+| POST   | /evaluate                     | Evaluate routing for a message                                                     |
+| POST   | /replay                       | Replay historical decisions against current router                                 |
+| POST   | /internal/routing/turn-intent | Turn kind and file request of a send that has no `message.created` (service token) |
+| GET    | /education/snapshot           | Latest router education snapshot                                                   |
+| GET    | /education/model-profiles     | Learned model profiles                                                             |
+| GET    | /education/topic-profiles     | Learned topic profiles                                                             |
 
 `GET /routing/model-sizes` (`MODEL_USE_ALLOWED`, 2026-11-28, ADR-234) lists every live model's context window and
 parameter count (`{ provider, modelKey, contextWindowTokens, parameterCountBillions, activeParameterCountBillions }`,
@@ -604,6 +605,43 @@ Connector snapshot `modalitiesOut` now comes from the shared id classifier (`IMA
 
 `TurnIntentManager` (`managers/turn-intent.manager.ts`) runs the published router chain through `RouterInferenceCoordinatorManager.runValidated` with its own prompt and Zod schema (`constants/turn-intent.constants.ts`). Input: message head and tail (1,500 + 1,500 characters), `previousTurnKind` from `message.created`, attachment mime types, the picked model's kind. Short deadline; any failure returns null and the keyword detectors decide (`source: HEURISTIC`). PAYG-metered like router calls. Result cached per turn in memory. Not called for privacy-enforced, LOCAL_ONLY/PRIVACY_FIRST or Runtime V2 turns. A generation-only pick with a `TEXT` answer at confidence ≥ 0.7 becomes an AUTO text decision with `pickOverridden`. Reason tags `intent_model_<kind>`, `intent_pick_overridden`. Off whenever the router configuration is disabled. Rule: [67](../../rules/67-turn-intent-is-semantic-keywords-are-only-the-fallback.md).
 
+### File requests (ADR-318, 2026-12-22)
+
+When `message.created` carries `fileManifest` (the names and types of the chat's files, links and last answer, under handles
+such as `ATT1`), the same classifier call also fills `turnIntent.file`. There is no second call.
+
+- The model names handles, formats and operations only. `gateFileIntent` drops an unknown handle, format or value.
+- `changesWords` tells chat that the text must change too, beside a type or an operation. When the model leaves the field
+  out, and the plain words do not explain the whole message, the reading carries `mayChangeWords` and chat asks once.
+  A pack (`archive`) carries them like a convert; opening an archive is never asked about in chat.
+- Below the confidence setting, with more than one reading, the action becomes `ASK` with one short question.
+- With no model, `fallbackFileIntent` reads the words of 31 languages and dialects (`constants/file-lexicon-*.constants.ts`).
+  A bare request ("png please", "صغرها") works on the one possible file or the last answer; a document with its own subject
+  ("make a pdf about sleep") is new content; anything else, code included, is chat. "Summarize this pdf" is a question about
+  a file, not a request for one.
+- Without the list of files (evaluate endpoint, replays, a list that could not be read) the same reading goes first, then the
+  older `detectFileIntent`, which uses the same word classes to leave code and talk about a format in chat. With
+  `fileIntentEnabled` off only `detectFileIntent` runs. A Runtime V2 agent run is never a file job.
+- A request that names no source means what is attached now, then the file the last answer made, then the only file of the
+  chat, then the last answer. A delete never guesses, and a send that names a stored file looks that file up.
+- Finding, deleting and sending a file are published as an ordinary text turn; chat does the work from `turnIntent.file`.
+- A user's local-only choice keeps the message away from cloud models here too.
+- How well live models read these requests is not measured. `apps/claw-routing-service/scripts/classifier-accuracy.mjs` sends
+  100 cases of the test table to the real model (paid; `--dry-run` sends nothing, `--export <file>` writes the cases).
+
+| Setting (`routing.`)             | Default | Bounds      | What                                  |
+| -------------------------------- | ------- | ----------- | ------------------------------------- |
+| `fileIntentEnabled`              | on      |             | Off: file requests are read as before |
+| `fileIntentMaxOps`               | 6       | 1 to 12     | Operations in one request             |
+| `fileIntentMaxSources`           | 10      | 1 to 50     | Files in one request                  |
+| `fileIntentAskConfidencePercent` | 60      | 0 to 100    | Below this, ask                       |
+| `fileFallbackMaxChars`           | 160     | 20 to 1,000 | Longest message the fallback acts on  |
+| `fileFallbackMaxWords`           | 14      | 1 to 40     | The same, in words                    |
+| `fileFallbackMaxCreateWords`     | 30      | 3 to 200    | The same, for "write me a ..."        |
+
+Code: `settings/file-understanding.settings.ts`, `constants/file-format-aliases.constants.ts`, module notes in
+[`modules/routing/CLAUDE.md`](../../apps/claw-routing-service/src/modules/routing/CLAUDE.md).
+
 ## Model size: context window and parameter count (ADR-234, 2026-11-28)
 
 Every model list in the product writes "1M context · 750B params" beside the model. The numbers come from
@@ -794,7 +832,7 @@ moment of use; the last, the price-move guard, is the one exception and is descr
 | `routing.syncedPriceMaxChangeFactor`  | 20      | 2 to 20 (1), integer       | dangerous | `SYNCED_PRICE_MAX_CHANGE_FACTOR` |
 
 The three breaker keys are read by `CircuitBreakerManager`; a breaker already open keeps counting from when it opened. The planner and
-analyzer keys are read by `AiRoutePlannerManager` and `SemanticIntentAnalyzerManager` on every call. A timeout or network error in the
+analyzer keys are read by `AIRoutePlannerManager` and `SemanticIntentAnalyzerManager` on every call. A timeout or network error in the
 analyzer is never retried; only an invalid JSON reply uses a further attempt.
 
 `routing.cloudRouterMaxCandidates` is how many models the cloud router lists in its prompt. `CloudRouterEligibilityManager.resolveEligibleDeployments`

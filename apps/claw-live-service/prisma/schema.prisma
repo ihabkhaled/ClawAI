@@ -1845,3 +1845,35 @@ model HighlightScannerHealth {
 
   @@map("highlight_scanner_health")
 }
+
+/// Admin-tunable settings of this service (rule 76, ADR-295, ADR-300). The boot seeder inserts the
+/// registry defaults with ON CONFLICT DO NOTHING; an admin's value is never overwritten. The actor is
+/// an opaque auth-service user id with no foreign key.
+model TunableSetting {
+  id              String   @id @default(cuid())
+  key             String   @unique @db.VarChar(128)
+  value           String   @db.Text
+  version         Int      @default(1)
+  defaultHash     String?  @map("default_hash") @db.VarChar(64)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at")
+  updatedByUserId String?  @map("updated_by_user_id")
+
+  @@map("tunable_settings")
+}
+
+/// Append-only: one row per admin change or reset, written in the change's own transaction.
+model TunableSettingHistory {
+  id          String   @id @default(cuid())
+  key         String   @db.VarChar(128)
+  action      String   @db.VarChar(16)
+  oldValue    String?  @map("old_value") @db.Text
+  newValue    String?  @map("new_value") @db.Text
+  version     Int
+  reason      String   @db.VarChar(500)
+  actorUserId String?  @map("actor_user_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([key, createdAt])
+  @@index([actorUserId])
+  @@map("tunable_setting_history")
+}

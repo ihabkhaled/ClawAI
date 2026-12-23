@@ -316,6 +316,10 @@ proxy_read_timeout    60s;   # Time to read response from upstream (overridden f
 
 These apply to all non-SSE routes. SSE endpoints override `proxy_read_timeout` to 86400s (24 hours).
 
+**Chat surfaces outlast the file look.** Compare, Consensus, Escalation and the labs ask whether a message wants a file
+before they answer (at most 55 s). Their locations read for 60 s or more, checked by
+`tools/__tests__/nginx-surface-file-timeouts.test.mjs`. The file itself is made after the answer.
+
 **Scan-backed routes outlast the scanner.** file-service waits up to 90 s for a restarting ClamAV
 (`CLAMAV_SCAN_DEADLINE_MS`) before it answers `503 ANTIVIRUS_UNAVAILABLE`; the 60 s default would turn that into a `504`.
 Every route whose request waits on the scan therefore reads longer than 100 s, in both edge files: `/api/v1/files` (150 s
@@ -326,8 +330,14 @@ before it is stored) and the regex location for `POST /api/v1/workspace/chains/:
 `CHAIN_RUN_RESPONSE_WAIT_MS` (20 s): a chain of up to 20 sequential steps that is still going answers `RUNNING` and
 finishes on its own, so its length cannot cause a `504`; a scanner outage fails the upload step as `(503)` in the run
 record. Action approve and bulk approve execute after the response, and the AI-action approval queue never executes.
+The regex location for `POST /api/v1/workspace/deliveries/:id/confirm` reads for 1200 s in both files: it reads the file, scans it and
+mails or uploads it in one request, and its one-use id is spent first, so a `504` would make the user send the file twice. The test
+below computes the longest case from the highest timeout an admin can set.
 Live audio waits at most 15 s, and the Highlight chunk route does not wait: its check runs in the worker afterwards.
 `tools/__tests__/nginx-scan-route-timeouts.test.mjs` fails when one of them drops below 100 s.
+
+**The convert worker has no location, on purpose.** nginx is not on its network, and file-service is its only caller. A conversion is part of
+a chat turn, so no conversion time limit shows up here.
 
 ---
 

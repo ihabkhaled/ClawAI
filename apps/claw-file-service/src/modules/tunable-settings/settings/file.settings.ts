@@ -21,6 +21,8 @@ import {
   STT_MODEL_ROLE,
 } from '../../files/constants/stt-accuracy.constants';
 import { CHUNKED_UPLOAD_OPEN_SESSIONS_CEILING } from '../../files/constants/chunked-upload.constants';
+import { fileManageSettings } from '../../file-manage/settings/file-manage.settings';
+import { fileTransformSettings } from '../../file-transform/settings/file-transform.settings';
 import { TUNABLE_SETTINGS_SCOPE } from '../constants/tunable-settings.constants';
 
 /**
@@ -378,6 +380,21 @@ const archiveSettings = {
     danger: SettingDanger.Caution,
     failMode: SettingFailMode.Default,
   }),
+  archiveLooseMaxFiles: defineSetting({
+    key: 'file.archive.looseMaxFiles',
+    type: SettingType.Int,
+    default: 10,
+    min: 1,
+    max: 50,
+    step: 1,
+    unit: 'count',
+    description:
+      'The most files "unzip" hands back one by one in a chat reply. An archive with more comes back as one new ZIP.',
+    group: ARCHIVE_GROUP,
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.None,
+    failMode: SettingFailMode.Default,
+  }),
   archiveReplySkippedMaxNames: defineSetting({
     key: 'file.archive.replySkippedMaxNames',
     type: SettingType.Int,
@@ -584,4 +601,6 @@ export const fileSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
   ...sttSettings,
   ...archiveSettings,
   ...linkSettings,
+  ...fileManageSettings,
+  ...fileTransformSettings,
 });

@@ -1,4 +1,15 @@
-import { Archive, FileCode, FileSpreadsheet, FileText, Presentation } from 'lucide-react';
+import {
+  Archive,
+  BookOpen,
+  Box,
+  CalendarDays,
+  Captions,
+  Contact,
+  FileCode,
+  FileSpreadsheet,
+  FileText,
+  Presentation,
+} from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 
 import { FileIngestionStatus } from '@/enums';
@@ -32,6 +43,20 @@ describe('getFileTypeDescriptor', () => {
     ['application/zip', 'bundle.zip', Archive],
     ['application/json', 'data.json', FileCode],
     ['application/pdf', 'report.pdf', FileText],
+    // An e-book's type contains "zip", and it is no archive.
+    ['application/epub+zip', 'novel.epub', BookOpen],
+    ['application/vnd.oasis.opendocument.text', 'plan.odt', FileText],
+    ['application/vnd.oasis.opendocument.spreadsheet', 'budget.ods', FileSpreadsheet],
+    ['application/vnd.oasis.opendocument.presentation', 'deck.odp', Presentation],
+    ['application/vnd.apache.parquet', 'table.parquet', FileSpreadsheet],
+    ['text/tab-separated-values', 'table.tsv', FileSpreadsheet],
+    ['text/calendar', 'trip.ics', CalendarDays],
+    ['text/vcard', 'ali.vcf', Contact],
+    ['application/x-subrip', 'movie.srt', Captions],
+    ['text/vtt', 'movie.vtt', Captions],
+    ['application/x-ipynb+json', 'work.ipynb', FileCode],
+    ['', 'work.ipynb', FileCode],
+    ['model/stl', 'part.stl', Box],
   ])('%s → the right icon', (mime, name, icon) => {
     expect(getFileTypeDescriptor(mime, name).Icon).toBe(icon);
   });

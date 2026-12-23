@@ -1,5 +1,11 @@
 import { createHash } from 'node:crypto';
-import type { TurnIntentPayload, TurnIntentSource } from '@claw/shared-types';
+import {
+  FileAction,
+  type FileIntent,
+  FileMissing,
+  type TurnIntentPayload,
+  type TurnIntentSource,
+} from '@claw/shared-types';
 import { FILE_GENERATION_PROVIDER } from '../constants/routing.constants';
 import {
   PREVIOUS_TURN_KINDS,
@@ -34,6 +40,23 @@ import type {
   TurnIntentAnswer,
   TurnIntentRequest,
 } from '../types/turn-intent.types';
+import {
+  actionNamed,
+  fileIntentAnswerSchema,
+  TURN_INTENT_FILE_INSTRUCTION,
+} from '../constants/file-intent-answer.constants';
+import type {
+  FileAwareTurnIntentPayload,
+  FileManifest,
+  FileUnderstandingLimits,
+} from '../types/file-understanding.types';
+import { FILE_UNKNOWN_LANGUAGE } from '../constants/file-text.constants';
+import { fallbackFileIntent } from './file-fallback.utility';
+import { languageOfWords } from './file-language.utility';
+import { gateFileIntent, kindForFileIntent, settleWithWords } from './file-intent-gate.utility';
+import { withoutNulls } from './file-answer.utility';
+import { renderFileManifest } from './file-manifest.utility';
+import { asksForADocument, pointsToAFile } from './file-pointer.utility';
 import { extractJsonObject } from './router-decision-validation.utility';
 
 /**
@@ -56,13 +79,17 @@ export function excerptTurnMessage(
 }
 
 /** The full classifier prompt: instruction, turn facts, then the delimited message. */
-export function buildTurnIntentPrompt(request: TurnIntentRequest): string {
+export function buildTurnIntentPrompt(request: TurnIntentRequest, maxFiles = 0): string {
   const attachments = (request.attachmentMimeTypes ?? []).slice(
     0,
     TURN_INTENT_MAX_ATTACHMENT_TYPES,
   );
+  const manifest = request.fileManifest;
   return [
     TURN_INTENT_INSTRUCTION,
+    ...(manifest === undefined
+      ? []
+      : [TURN_INTENT_FILE_INSTRUCTION, renderFileManifest(manifest, maxFiles)]),
     '',
     `PREVIOUS_ASSISTANT_TURN_KIND: ${request.previousTurnKind ?? 'UNKNOWN'}`,
     `ATTACHMENTS: ${attachments.length === 0 ? 'none' : attachments.join(', ')}`,
@@ -115,6 +142,7 @@ export function turnIntentCacheKey(request: TurnIntentRequest): string {
     request.previousTurnKind ?? '-',
     request.pickedModelKind ?? '-',
     (request.attachmentMimeTypes ?? []).join(','),
+    request.fileManifest === undefined ? '-' : JSON.stringify(request.fileManifest),
     digest,
   ].join('|');
 }
@@ -124,6 +152,142 @@ export function parsePreviousTurnKind(value: unknown): PreviousTurnKind | undefi
   return PREVIOUS_TURN_KINDS.find((kind) => kind === value);
 }
 
+/** Whether an answer that is not FILE still says that something is to be done with one. */
+function namesFileWork(file: unknown): boolean {
+  const action: unknown =
+    typeof file === 'object' && file !== null ? Reflect.get(file, 'action') : '';
+  return (
+    typeof action === 'string' && action !== '' && actionNamed(action) !== FileAction.ANSWER_ONLY
+  );
+}
+
+/** "File" with nothing behind it: no file in the chat, and no word of the message about one. */
+function isAboutNoFile(
+  { message }: TurnIntentRequest,
+  manifest: FileManifest,
+  limits: FileUnderstandingLimits,
+): boolean {
+  const isShort = message.length <= limits.fallbackMaxChars;
+  return manifest.items.length === 0 && isShort && !pointsToAFile(message);
+}
+
+/** A question that names nothing the user said: no type, no change, no words of the model. */
+function asksAboutNothing({ action, outputFormats, ops, reply, library }: FileIntent): boolean {
+  const isBare = outputFormats.length === 0 && ops.length === 0;
+  return action === FileAction.ASK && isBare && reply === undefined && library === undefined;
+}
+
+/**
+ * A FILE answer whose file part cannot be used. The model writer would invent a document instead of
+ * working on the user's file, so a plain short request is read without the model. Anything else
+ * becomes a question, or a chat answer when a question is already open or no file is meant.
+ */
+function rejectedFileIntent(
+  answer: TurnIntentAnswer,
+  request: TurnIntentRequest,
+  manifest: FileManifest,
+  limits: FileUnderstandingLimits,
+): FileIntent {
+  const { message, previousTurnKind } = request;
+  const plain = fallbackFileIntent({ message, manifest, previousTurnKind }, limits);
+  if (plain !== null) return plain;
+  const [first, ...others] = manifest.items;
+  const several = others.length > 0;
+  const asked = manifest.pendingQuestion !== undefined || isAboutNoFile(request, manifest, limits);
+  return {
+    action: asked ? FileAction.ANSWER_ONLY : FileAction.ASK,
+    sources: first === undefined || several ? [] : [first.handle],
+    outputFormats: [],
+    ops: [],
+    ambiguity: asked
+      ? null
+      : {
+          missing: several ? FileMissing.SOURCE : FileMissing.VALUE,
+          choices: several ? manifest.items.slice(0, 4).map((item) => item.name) : [],
+        },
+    refusal: null,
+    language: 'und',
+    confidence: answer.confidence,
+  };
+}
+
+/** The file part of an answer after its schema and the gate, or null when the turn has none. */
+function readFileIntent(
+  answer: TurnIntentAnswer,
+  request: TurnIntentRequest,
+  manifest: FileManifest,
+  limits: FileUnderstandingLimits,
+): FileIntent | null {
+  const file = withoutNulls(answer.file);
+  const parsed = fileIntentAnswerSchema.safeParse(file);
+  if (parsed.success && answer.confidence >= limits.askConfidence) {
+    const { message, previousTurnKind } = request;
+    const gated = gateFileIntent(
+      parsed.data,
+      answer.confidence,
+      manifest,
+      limits,
+      previousTurnKind,
+    );
+    // An answer to an open question means more than its own words.
+    if (manifest.pendingQuestion !== undefined) return gated;
+    const words = fallbackFileIntent({ message, manifest, previousTurnKind }, limits);
+    const settled = settleWithWords(gated, words);
+    return asksAboutNothing(settled) && isAboutNoFile(request, manifest, limits)
+      ? { ...settled, action: FileAction.ANSWER_ONLY, ambiguity: null }
+      : settled;
+  }
+  // No file part and nothing to work on: new content, which the writer makes.
+  const isNewContent =
+    file === undefined &&
+    manifest.items.length === 0 &&
+    (answer.fileFormat !== null ||
+      request.message.length > limits.fallbackMaxChars ||
+      asksForADocument(request.message));
+  if (answer.intent === 'FILE') {
+    return isNewContent ? null : rejectedFileIntent(answer, request, manifest, limits);
+  }
+  const { message, previousTurnKind } = request;
+  return !parsed.success && namesFileWork(file)
+    ? fallbackFileIntent({ message, manifest, previousTurnKind }, limits)
+    : null;
+}
+
+/** The reply is written in the language of the message, also when the model named none. */
+function withLanguage(
+  intent: FileIntent,
+  message: string,
+  limits: FileUnderstandingLimits,
+): FileIntent {
+  return intent.language === FILE_UNKNOWN_LANGUAGE && message.length <= limits.fallbackMaxChars
+    ? { ...intent, language: languageOfWords(message) }
+    : intent;
+}
+
+/**
+ * Runs the answer's `file` part through its schema and the deterministic gate. Without a manifest, or
+ * with the switch off, the answer stands exactly as before.
+ */
+export function applyFileIntent(
+  answer: TurnIntentAnswer,
+  request: TurnIntentRequest,
+  limits: FileUnderstandingLimits,
+): TurnIntentAnswer {
+  const { file: _file, ...plain } = answer;
+  const manifest = request.fileManifest;
+  if (manifest === undefined || !limits.enabled) return plain;
+  const read = readFileIntent(answer, request, manifest, limits);
+  if (read === null) return plain;
+  const fileIntent = withLanguage(read, request.message, limits);
+  const intent = kindForFileIntent(answer.intent, fileIntent, manifest);
+  return {
+    ...plain,
+    intent,
+    fileFormat: intent === 'FILE' ? (fileIntent.outputFormats[0] ?? plain.fileFormat) : null,
+    fileIntent,
+  };
+}
+
 /**
  * The published payload for a classifier answer. IMAGE_EDIT without an attached
  * image cannot be an edit, so it is published as the generation it becomes.
@@ -131,7 +295,7 @@ export function parsePreviousTurnKind(value: unknown): PreviousTurnKind | undefi
 export function modelTurnIntentPayload(
   answer: TurnIntentAnswer,
   hasAttachedImage: boolean,
-): TurnIntentPayload {
+): FileAwareTurnIntentPayload {
   const kind =
     answer.intent === 'IMAGE_EDIT' && !hasAttachedImage ? 'IMAGE_GENERATE' : answer.intent;
   return {
@@ -139,6 +303,22 @@ export function modelTurnIntentPayload(
     confidence: answer.confidence,
     source: 'MODEL',
     ...(kind === 'FILE' && answer.fileFormat !== null ? { fileFormat: answer.fileFormat } : {}),
+    ...(answer.fileIntent === undefined ? {} : { file: answer.fileIntent }),
+  };
+}
+
+/** The payload for a reading of the words alone. A stored file is found or sent, never generated. */
+export function wordsTurnIntentPayload(
+  file: FileIntent,
+  manifest: FileManifest,
+): FileAwareTurnIntentPayload {
+  const kind = kindForFileIntent('FILE', file, manifest);
+  return {
+    kind,
+    ...(kind === 'FILE' ? { fileFormat: file.outputFormats[0] } : {}),
+    confidence: file.confidence,
+    source: 'HEURISTIC',
+    file,
   };
 }
 

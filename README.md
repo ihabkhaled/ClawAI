@@ -304,6 +304,7 @@ claw/
 │   ├── claw-thread-generation-service/ # Durable Threads generation jobs (:4020)
 │   ├── claw-plugin-service/          # Plugin and MCP catalog, installs, consent (:4021)
 │   ├── claw-live-service/            # Live Intelligence: live-stream analysis (:4022)
+│   ├── claw-convert-worker/          # File conversion worker (:4023, internal, called by file-service only)
 │   ├── claw-security-watchdog/       # Security watchdog: AI-assisted host monitoring, admin dashboard API (:4100, internal)
 │   └── claw-coding-agent/            # VS Code Coding Agent (submodule, separate repository)
 ├── packages/
@@ -312,6 +313,10 @@ claw/
 │   ├── shared-rabbitmq/              # @claw/shared-rabbitmq
 │   ├── shared-auth/                  # @claw/shared-auth
 │   ├── shared-entitlements/          # @claw/shared-entitlements
+│   ├── shared-settings/              # @claw/shared-settings
+│   ├── shared-settings-nest/         # @claw/shared-settings-nest
+│   ├── shared-convert/               # @claw/shared-convert
+│   ├── shared-output-verify/         # @claw/shared-output-verify
 │   └── shared-utilities/             # @claw/shared-utilities
 ├── docs/                             # Documentation and ADRs
 ├── infra/                            # Docker, nginx, and deployment configs

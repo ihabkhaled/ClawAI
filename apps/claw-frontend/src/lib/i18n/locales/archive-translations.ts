@@ -37,6 +37,7 @@ export const ARCHIVE_TRANSLATIONS: Record<Locale, ArchiveLocaleTranslation> = {
       'Protected with AES-256 using your password. Open it with 7-Zip or WinRAR; the built-in Windows unzip cannot.',
     weakEncryptionNote:
       'Protected with classic ZipCrypto so Windows Explorer can open it. This protection is weak and can be broken; ask for AES-256 for anything sensitive.',
+    noPasswordNote: 'This copy has no password.',
     skippedNote: 'Left out (unsafe, too large or unreadable): {count}',
     reasonNote: 'Reason code: {reason}',
     fileFailures: {
@@ -77,6 +78,7 @@ export const ARCHIVE_TRANSLATIONS: Record<Locale, ArchiveLocaleTranslation> = {
       'محمي بتشفير AES-256 بكلمة المرور التي اخترتها. افتحه باستخدام 7-Zip أو WinRAR؛ أداة ويندوز المدمجة لا تستطيع ذلك.',
     weakEncryptionNote:
       'محمي بتشفير ZipCrypto القديم ليتمكن مستكشف ويندوز من فتحه. هذه الحماية ضعيفة ويمكن كسرها؛ اطلب AES-256 للملفات الحساسة.',
+    noPasswordNote: 'هذه النسخة بلا كلمة مرور.',
     skippedNote: 'لم تُضمَّن (غير آمنة أو كبيرة جدًا أو غير قابلة للقراءة): {count}',
     reasonNote: 'رمز السبب: {reason}',
     fileFailures: {
@@ -118,6 +120,7 @@ export const ARCHIVE_TRANSLATIONS: Record<Locale, ArchiveLocaleTranslation> = {
       'Mit AES-256 und deinem Passwort geschützt. Öffne es mit 7-Zip oder WinRAR; die integrierte Windows-Funktion kann das nicht.',
     weakEncryptionNote:
       'Mit dem alten ZipCrypto geschützt, damit der Windows-Explorer die Datei öffnen kann. Dieser Schutz ist schwach und kann gebrochen werden; verlange AES-256 für Vertrauliches.',
+    noPasswordNote: 'Diese Kopie hat kein Passwort.',
     skippedNote: 'Weggelassen (unsicher, zu groß oder unlesbar): {count}',
     reasonNote: 'Grundcode: {reason}',
     fileFailures: {
@@ -162,6 +165,7 @@ export const ARCHIVE_TRANSLATIONS: Record<Locale, ArchiveLocaleTranslation> = {
       'Protegido con AES-256 y tu contraseña. Ábrelo con 7-Zip o WinRAR; la función integrada de Windows no puede.',
     weakEncryptionNote:
       'Protegido con el antiguo ZipCrypto para que el Explorador de Windows pueda abrirlo. Esta protección es débil y se puede romper; pide AES-256 para datos sensibles.',
+    noPasswordNote: 'Esta copia no tiene contraseña.',
     skippedNote: 'Omitidos (no seguros, demasiado grandes o ilegibles): {count}',
     reasonNote: 'Código del motivo: {reason}',
     fileFailures: {
@@ -204,6 +208,7 @@ export const ARCHIVE_TRANSLATIONS: Record<Locale, ArchiveLocaleTranslation> = {
       'با AES-256 و گذرواژهٔ شما محافظت شده است. آن را با 7-Zip یا WinRAR باز کنید؛ ابزار داخلی ویندوز نمی‌تواند.',
     weakEncryptionNote:
       'با ZipCrypto قدیمی محافظت شده تا کاوشگر ویندوز بتواند آن را باز کند. این محافظت ضعیف است و شکسته می‌شود؛ برای موارد حساس AES-256 بخواهید.',
+    noPasswordNote: 'این نسخه رمز ندارد.',
     skippedNote: 'کنار گذاشته‌شده (ناامن، بیش از حد بزرگ یا ناخوانا): {count}',
     reasonNote: 'کد دلیل: {reason}',
     fileFailures: {
@@ -244,6 +249,7 @@ export const ARCHIVE_TRANSLATIONS: Record<Locale, ArchiveLocaleTranslation> = {
       'Protégé en AES-256 avec votre mot de passe. Ouvrez-le avec 7-Zip ou WinRAR ; la fonction intégrée de Windows ne le peut pas.',
     weakEncryptionNote:
       'Protégé avec l’ancien ZipCrypto pour que l’Explorateur Windows puisse l’ouvrir. Cette protection est faible et peut être cassée ; demandez AES-256 pour les données sensibles.',
+    noPasswordNote: 'Cette copie n’a pas de mot de passe.',
     skippedNote: 'Laissés de côté (dangereux, trop volumineux ou illisibles) : {count}',
     reasonNote: 'Code du motif : {reason}',
     fileFailures: {
@@ -283,6 +289,7 @@ export const ARCHIVE_TRANSLATIONS: Record<Locale, ArchiveLocaleTranslation> = {
       'आपके पासवर्ड के साथ AES-256 से सुरक्षित। इसे 7-Zip या WinRAR से खोलें; Windows का अंतर्निहित टूल नहीं खोल सकता।',
     weakEncryptionNote:
       'पुराने ZipCrypto से सुरक्षित, ताकि Windows Explorer इसे खोल सके। यह सुरक्षा कमज़ोर है और तोड़ी जा सकती है; संवेदनशील चीज़ों के लिए AES-256 माँगें।',
+    noPasswordNote: 'इस कॉपी पर कोई पासवर्ड नहीं है।',
     skippedNote: 'छोड़ी गई (असुरक्षित, बहुत बड़ी या अपठनीय): {count}',
     reasonNote: 'कारण कोड: {reason}',
     fileFailures: {
@@ -322,6 +329,7 @@ export const ARCHIVE_TRANSLATIONS: Record<Locale, ArchiveLocaleTranslation> = {
       'Protetto con AES-256 e la tua password. Aprilo con 7-Zip o WinRAR; la funzione integrata di Windows non può.',
     weakEncryptionNote:
       'Protetto con il vecchio ZipCrypto perché Esplora file di Windows possa aprirlo. Questa protezione è debole e si può violare; chiedi AES-256 per i dati sensibili.',
+    noPasswordNote: 'Questa copia non ha password.',
     skippedNote: 'Esclusi (non sicuri, troppo grandi o illeggibili): {count}',
     reasonNote: 'Codice del motivo: {reason}',
     fileFailures: {
@@ -366,6 +374,7 @@ export const ARCHIVE_TRANSLATIONS: Record<Locale, ArchiveLocaleTranslation> = {
       '指定のパスワードで AES-256 暗号化されています。7-Zip または WinRAR で開いてください。Windows 標準の機能では開けません。',
     weakEncryptionNote:
       'Windows のエクスプローラーで開けるよう、従来の ZipCrypto で保護しています。この保護は弱く、破られる可能性があります。機密データには AES-256 を指定してください。',
+    noPasswordNote: 'このコピーにはパスワードがありません。',
     skippedNote: '除外 (安全でない、大きすぎる、または読み取れない): {count}',
     reasonNote: '理由コード: {reason}',
     fileFailures: {
@@ -407,6 +416,7 @@ export const ARCHIVE_TRANSLATIONS: Record<Locale, ArchiveLocaleTranslation> = {
       'Protegido com AES-256 e a sua senha. Abra com 7-Zip ou WinRAR; o recurso nativo do Windows não consegue.',
     weakEncryptionNote:
       'Protegido com o antigo ZipCrypto para o Explorador do Windows conseguir abrir. Essa proteção é fraca e pode ser quebrada; peça AES-256 para dados sensíveis.',
+    noPasswordNote: 'Esta cópia não tem senha.',
     skippedNote: 'Deixados de fora (inseguros, grandes demais ou ilegíveis): {count}',
     reasonNote: 'Código do motivo: {reason}',
     fileFailures: {
@@ -447,6 +457,7 @@ export const ARCHIVE_TRANSLATIONS: Record<Locale, ArchiveLocaleTranslation> = {
       'Защищён AES-256 с вашим паролем. Открывайте в 7-Zip или WinRAR: встроенный архиватор Windows не сможет.',
     weakEncryptionNote:
       'Защищён старым ZipCrypto, чтобы его открыл Проводник Windows. Эта защита слабая и взламывается; для важных данных просите AES-256.',
+    noPasswordNote: 'У этой копии нет пароля.',
     skippedNote: 'Не включены (небезопасны, слишком велики или не читаются): {count}',
     reasonNote: 'Код причины: {reason}',
     fileFailures: {
@@ -482,6 +493,7 @@ export const ARCHIVE_TRANSLATIONS: Record<Locale, ArchiveLocaleTranslation> = {
       'ป้องกันด้วย AES-256 โดยใช้รหัสผ่านของคุณ เปิดด้วย 7-Zip หรือ WinRAR เครื่องมือในตัวของ Windows เปิดไม่ได้',
     weakEncryptionNote:
       'ป้องกันด้วย ZipCrypto แบบเดิมเพื่อให้ Windows Explorer เปิดได้ การป้องกันนี้อ่อนและถูกถอดได้ หากเป็นข้อมูลสำคัญให้ขอ AES-256',
+    noPasswordNote: 'สำเนานี้ไม่มีรหัสผ่าน',
     skippedNote: 'รายการที่ไม่ได้รวม (ไม่ปลอดภัย ใหญ่เกินไป หรืออ่านไม่ได้): {count}',
     reasonNote: 'รหัสเหตุผล: {reason}',
     fileFailures: {
@@ -513,6 +525,7 @@ export const ARCHIVE_TRANSLATIONS: Record<Locale, ArchiveLocaleTranslation> = {
       '已使用您的密码进行 AES-256 加密。请用 7-Zip 或 WinRAR 打开；Windows 自带解压功能无法打开。',
     weakEncryptionNote:
       '已使用传统 ZipCrypto 加密，以便 Windows 资源管理器打开。这种保护很弱，可被破解；敏感内容请要求 AES-256。',
+    noPasswordNote: '此副本没有密码。',
     skippedNote: '未包含（不安全、过大或无法读取）：{count}',
     reasonNote: '原因代码：{reason}',
     fileFailures: {

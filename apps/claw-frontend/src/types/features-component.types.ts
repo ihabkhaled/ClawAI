@@ -3,6 +3,7 @@ import type { Locale } from '@/enums/locale.enum';
 import type {
   FeatureCapabilityCard,
   FeatureCapabilitySiblingLink,
+  FeatureRequestExamplesCopy,
 } from '@/types/features-cluster.types';
 
 export type FeatureCapabilityCardsProps = {
@@ -21,4 +22,8 @@ export type FeaturePageTeaserProps = {
 
 export type FeatureCapabilityPageProps = {
   capability: FeatureCapability;
+};
+
+export type FeatureRequestExamplesProps = {
+  copy: FeatureRequestExamplesCopy;
 };

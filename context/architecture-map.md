@@ -20,7 +20,7 @@ ComfyUI, Stable Diffusion), with memory, context packs, workspace connectors,
 and a desktop agent — all behind one authenticated gateway.
 
 It is an **npm-workspace monorepo**: **<!-- count:services -->22<!-- /count --> NestJS microservices + 1 Next.js
-frontend + <!-- count:sharedPackages -->8<!-- /count --> shared packages** = <!-- count:workspaces -->32<!-- /count --> workspaces (each with a `package.json` under
+frontend + <!-- count:sharedPackages -->10<!-- /count --> shared packages** = <!-- count:workspaces -->35<!-- /count --> workspaces (each with a `package.json` under
 `apps/`/`packages/`; the frontend counts as an app). See
 [workspace-map.md](workspace-map.md).
 
@@ -210,11 +210,13 @@ Full rules in [frontend-architecture.md](frontend-architecture.md) and
 
 ## Shared packages (the seams)
 
-Six packages under `packages/` carry everything cross-service. The rule:
+Ten packages under `packages/` carry everything cross-service. The rule:
 **types → `@claw/shared-types`, values → `@claw/shared-constants`, functions →
 `@claw/shared-utilities`**, plus `@claw/shared-auth` (guards/decorators),
 `@claw/shared-rabbitmq` (event bus module), `@claw/shared-entitlements` (plan
-gates), `@claw/shared-settings` (admin-editable registry settings, rule 76) and `@claw/shared-settings-nest` (its NestJS module, ADR-300). Internal dependency edges are in
+gates), `@claw/shared-settings` (admin-editable registry settings, rule 76) and `@claw/shared-settings-nest` (its NestJS module, ADR-300), `@claw/shared-convert` (settings,
+limits and protocol of the file conversion worker) and `@claw/shared-output-verify` (the check of a finished file
+before it is stored). Internal dependency edges are in
 `.ai/manifests/workspace-dependency-graph.json`. See
 [package-boundaries.md](package-boundaries.md).
 

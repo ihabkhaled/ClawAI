@@ -13,11 +13,27 @@
       "to": "@claw/shared-utilities"
     },
     {
+      "from": "@claw/shared-convert",
+      "to": "@claw/shared-settings"
+    },
+    {
+      "from": "@claw/shared-convert",
+      "to": "@claw/shared-types"
+    },
+    {
       "from": "@claw/shared-entitlements",
       "to": "@claw/shared-constants"
     },
     {
       "from": "@claw/shared-entitlements",
+      "to": "@claw/shared-types"
+    },
+    {
+      "from": "@claw/shared-output-verify",
+      "to": "@claw/shared-settings"
+    },
+    {
+      "from": "@claw/shared-output-verify",
       "to": "@claw/shared-types"
     },
     {
@@ -193,6 +209,18 @@
       "to": "@claw/shared-utilities"
     },
     {
+      "from": "claw-convert-worker",
+      "to": "@claw/shared-convert"
+    },
+    {
+      "from": "claw-convert-worker",
+      "to": "@claw/shared-settings"
+    },
+    {
+      "from": "claw-convert-worker",
+      "to": "@claw/shared-types"
+    },
+    {
       "from": "claw-file-generation-service",
       "to": "@claw/shared-auth"
     },
@@ -202,7 +230,23 @@
     },
     {
       "from": "claw-file-generation-service",
+      "to": "@claw/shared-entitlements"
+    },
+    {
+      "from": "claw-file-generation-service",
+      "to": "@claw/shared-output-verify"
+    },
+    {
+      "from": "claw-file-generation-service",
       "to": "@claw/shared-rabbitmq"
+    },
+    {
+      "from": "claw-file-generation-service",
+      "to": "@claw/shared-settings"
+    },
+    {
+      "from": "claw-file-generation-service",
+      "to": "@claw/shared-settings-nest"
     },
     {
       "from": "claw-file-generation-service",
@@ -222,7 +266,15 @@
     },
     {
       "from": "claw-file-service",
+      "to": "@claw/shared-convert"
+    },
+    {
+      "from": "claw-file-service",
       "to": "@claw/shared-entitlements"
+    },
+    {
+      "from": "claw-file-service",
+      "to": "@claw/shared-output-verify"
     },
     {
       "from": "claw-file-service",
@@ -307,6 +359,14 @@
     {
       "from": "claw-live-service",
       "to": "@claw/shared-rabbitmq"
+    },
+    {
+      "from": "claw-live-service",
+      "to": "@claw/shared-settings"
+    },
+    {
+      "from": "claw-live-service",
+      "to": "@claw/shared-settings-nest"
     },
     {
       "from": "claw-live-service",
@@ -615,6 +675,14 @@
     {
       "from": "claw-workspace-service",
       "to": "@claw/shared-rabbitmq"
+    },
+    {
+      "from": "claw-workspace-service",
+      "to": "@claw/shared-settings"
+    },
+    {
+      "from": "claw-workspace-service",
+      "to": "@claw/shared-settings-nest"
     },
     {
       "from": "claw-workspace-service",

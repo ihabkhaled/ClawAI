@@ -195,7 +195,7 @@ describe('name and title trims stay linear on 200,000 hostile characters', () =>
     within(() => {
       const blocks = parseMarkdownDocument(`# a${"'".repeat(200_000)}b\n\n| x |\n| --- |\n| 1 |\n`);
       expect(blocks.some((block) => block.kind === BlockKind.TABLE)).toBe(true);
-      const [sheet] = sheetsFor(blocks, { title: 'T', rtl: false });
+      const [sheet] = sheetsFor(blocks, { title: 'T', rtl: false, language: null });
       expect(sheet?.name).toHaveLength(31);
     });
   });

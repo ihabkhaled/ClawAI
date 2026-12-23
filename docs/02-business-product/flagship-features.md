@@ -63,14 +63,25 @@ Public page: `/features/links-in-chat` (rule 66), linked from the footer, the fe
 multimodal and research pages. The feature is not deployed. The page shows two real screenshots; one needs a retake and
 a demo video is pending: [retake guide](../features/links-in-chat/marketing-screenshots.md).
 
-## 2. Files from chat — Shipped
+## 2. Files from chat — Shipped, file studio built and not deployed
 
-| Capability                                                                                                              | Evidence                                                                  | Limits                                                             |
-| ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| The AI writes PDF (typeset by Typst), Word, Excel, PowerPoint and Zip bundles — plus CSV, HTML, Markdown, text and JSON | `apps/claw-file-generation-service/src/modules/file-generation/adapters/` | Spreadsheet cells never run as formulas                            |
-| The AI names its files from its own title, in any language                                                              | `utilities/file-identity.utility.ts`                                      | —                                                                  |
-| Daily AI-file allowance per plan, refused before the model writes                                                       | `chat-execution.manager.ts` → auth `features/reserve`                     | Numbers in `docs/business/plan-allowances.md`; exports never count |
-| Download any answer as MD, TXT, HTML, DOCX, PDF, XLSX, PPTX or ZIP with no model call                                   | `apps/claw-frontend/src/components/chat/answer-export-menu.tsx`           | —                                                                  |
+Creating files, exports and the daily AI-file count are live. The last three rows are the **file studio** (2026-12-22): in the code, not yet
+deployed or tested end to end ([QA record](../qa-evidence/2026-12-22-file-studio.md)). What it does and does not do:
+[product specification](file-generation-spec.md).
+
+| Capability                                                                                                              | Evidence                                                                                                            | Limits                                                                                                  |
+| ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| The AI writes PDF (typeset by Typst), Word, Excel, PowerPoint and Zip bundles — plus CSV, HTML, Markdown, text and JSON | `apps/claw-file-generation-service/src/modules/file-generation/adapters/`                                           | Spreadsheet cells never run as formulas                                                                 |
+| The AI names its files from its own title, in any language                                                              | `utilities/file-identity.utility.ts`                                                                                | —                                                                                                       |
+| Daily AI-file allowance per plan, refused before the model writes                                                       | `chat-execution.manager.ts` → auth `features/reserve`                                                               | Numbers in `docs/business/plan-allowances.md`; exports never count                                      |
+| Download any answer as MD, TXT, HTML, DOCX, PDF, XLSX, PPTX or ZIP with no model call                                   | `apps/claw-frontend/src/components/chat/answer-export-menu.tsx`                                                     | —                                                                                                       |
+| Convert and edit a file from a short request in chat: data, pictures, short audio and video, PDF pages, scans, archives | `packages/shared-types/src/file/matrix/` (the one table of supported work), `apps/claw-convert-worker/src/engines/` | No Office to PDF with layout; video 60 s, audio 5 min, scans 20 pages by default (`convert.*` settings) |
+| Whole-file work: translate, compare, fill a template per row, pictures to a short video                                 | `apps/claw-chat-service/src/modules/file-turn/`, `apps/claw-convert-worker/src/engines/`                            | A translated PDF does not keep its layout                                                               |
+| Email a file to yourself or save it to your own Google Drive, after a click                                             | `apps/claw-frontend/src/components/chat/file-send-card.tsx`, workspace-service `delivery.settings.ts`               | Own address or own connection only; email needs SMTP settings                                           |
+
+Public page: `/features/files-from-chat` (13 locales). Its claims and numbers are tested against the capability table and the
+setting defaults; feature screenshots and a demo video are still missing
+([capture guide](../features/files-from-chat/marketing-screenshots.md)).
 
 Decisions: [ADR-105](../13-adr/adr-105-answer-export-through-the-file-pipeline.md),
 [ADR-107](../13-adr/adr-107-one-markdown-parser-typst-pdf.md),
@@ -81,14 +92,14 @@ Decisions: [ADR-105](../13-adr/adr-105-answer-export-through-the-file-pipeline.m
 
 ## 3. Smart attachments — Shipped
 
-| Capability                                                                                            | Evidence                                                                                                 | Limits                                                                   |
-| ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Archives expand as a tree: ZIP, 7z, RAR/RAR5, TAR, GZIP, BZIP2, XZ                                    | `apps/claw-file-service/src/common/utilities/seven-zip.utility.ts` (7-Zip WASM; ZIP via node-stream-zip) | —                                                                        |
-| Password-protected archive: retry the password in the chat                                            | `file-archive.controller.ts` `POST :id/archive-password`; `archive-attachment-card.tsx`                  | 3 attempts                                                               |
-| Ask in chat to open an archive (ZIP, 7z, RAR, TAR, GZIP) and get its files back as ZIP or 7z, AES-256 | `archive-turn.manager.ts`; `archive-operation.service.ts` (ADR-312)                                      | No RAR output; ZIP password ASCII only; not in Compare/Consensus         |
-| Drop files anywhere on the chat panel; send with no text                                              | `apps/claw-frontend/src/components/chat/chat-panel-dropzone.tsx`                                         | —                                                                        |
-| Owner-only downloads that expire after an hour                                                        | `FileGenerationOwnerGuard`, `FILE_ASSET_TTL_MS`                                                          | **AI-generated files only**, not uploads; an expired file can be rebuilt |
-| Every upload is virus-scanned (ClamAV) and refused if the scanner is down                             | `FilesService.runSecurityChecks` → `ClamavClient.scan`                                                   | Production refuses to boot with `CLAMAV_ENABLED=false` (ADR-262)         |
+| Capability                                                                                            | Evidence                                                                                                 | Limits                                                                                                           |
+| ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Archives expand as a tree: ZIP, 7z, RAR/RAR5, TAR, GZIP, BZIP2, XZ                                    | `apps/claw-file-service/src/common/utilities/seven-zip.utility.ts` (7-Zip WASM; ZIP via node-stream-zip) | —                                                                                                                |
+| Password-protected archive: retry the password in the chat                                            | `file-archive.controller.ts` `POST :id/archive-password`; `archive-attachment-card.tsx`                  | 3 attempts                                                                                                       |
+| Ask in chat to open an archive (ZIP, 7z, RAR, TAR, GZIP) and get its files back as ZIP or 7z, AES-256 | `archive-turn.manager.ts`; `archive-operation.service.ts` (ADR-312)                                      | No RAR output; ZIP password ASCII only; in Compare, Consensus and the labs only once the file studio is deployed |
+| Drop files anywhere on the chat panel; send with no text                                              | `apps/claw-frontend/src/components/chat/chat-panel-dropzone.tsx`                                         | —                                                                                                                |
+| Owner-only downloads that expire after an hour                                                        | `FileGenerationOwnerGuard`, `FILE_ASSET_TTL_MS`                                                          | **AI-generated files only**, not uploads; an expired file can be rebuilt                                         |
+| Every upload is virus-scanned (ClamAV) and refused if the scanner is down                             | `FilesService.runSecurityChecks` → `ClamavClient.scan`                                                   | Production refuses to boot with `CLAMAV_ENABLED=false` (ADR-262)                                                 |
 
 Decisions: [ADR-104](../13-adr/adr-104-expiring-owner-only-file-downloads.md),
 [ADR-114](../13-adr/adr-114-seven-zip-wasm-for-every-archive-format.md).

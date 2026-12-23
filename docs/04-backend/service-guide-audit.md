@@ -96,6 +96,13 @@ The audit service subscribes to events from multiple services:
 | file.video_process_requested  | Audit row `file`, LOW — `mimeType` only (no filename)                        |
 | file.video_process_completed  | Audit row `file`, LOW — duration, audio status, segment count, processing ms |
 | file.video_process_failed     | Audit row `file`, ERROR — `reasonCode` only (free-text `reason` dropped)     |
+| audit.event                   | Audit row, `entityType` = `resource`, listed detail keys only                |
+
+`audit.event` is the general audit line of workspace-service (`file_delivery`) and research-service (`deep_research_job`,
+`search_provider.*`). `AuditEventConsumer` (2026-12-22) reads it as untrusted input: `AUDIT_EVENT_DETAIL_KEYS` lists the
+details that are stored, as short plain values; an unknown action is kept and an unknown severity becomes LOW. The event
+has no id, so the row's Mongo `_id` is made from its content and a repeated delivery stores nothing new. A failed write is
+rethrown (retry, then dead letter). Lines published before this consumer was deployed were never kept.
 
 The three `file.video_process_*` rows come from `VideoProcessAuditConsumer`
 (`src/modules/audits/consumers/video-process.consumer.ts`, added 2026-09-29).

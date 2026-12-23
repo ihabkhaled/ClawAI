@@ -96,6 +96,7 @@ export function ChatThreadShell(props: ChatThreadShellProps): React.ReactElement
             {props.thread ? (
               <ChatThreadRoutingMeta
                 routingMode={props.thread.routingMode}
+                lastProvider={props.thread.lastProvider}
                 lastModel={props.thread.lastModel}
               />
             ) : null}

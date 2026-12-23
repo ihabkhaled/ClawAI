@@ -19,6 +19,7 @@ import { deepResearchPlanTh } from './deep-research-plan/th';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessTh } from './feature-access/th';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
+import { fileStudioTh } from './file-studio/th';
 import { highlightPlansTh } from './highlight-plans/th';
 import { highlightsTh } from './highlights/th';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -70,6 +71,7 @@ import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
+import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
 
 export const th: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.th,
@@ -474,6 +476,7 @@ export const th: TranslationDictionary = {
   },
   chat: {
     fileLibrary: FILE_LIBRARY_TRANSLATIONS.th,
+    fileCard: fileStudioTh,
     credit: {
       modelBadge: 'ใช้เครดิต',
       badgeLabel: 'เครดิต',
@@ -1489,6 +1492,9 @@ export const th: TranslationDictionary = {
     fileLimitTitle: 'ถึงขีดจำกัดไฟล์ AI ของวันนี้แล้ว',
     fileLimitBody:
       'วันนี้คุณสร้างไฟล์ด้วย AI ไปแล้ว {used} จาก {limit} ไฟล์ตามแผนของคุณ ขีดจำกัดจะรีเซ็ตพรุ่งนี้ การดาวน์โหลดคำตอบยังใช้ได้ และแผนที่สูงกว่าจะเพิ่มขีดจำกัด',
+    fileTaskLimitTitle: 'ถึงขีดจำกัดงานไฟล์ของวันนี้แล้ว',
+    fileTaskLimitBody:
+      'วันนี้คุณใช้งานไฟล์ไปแล้ว {used} จาก {limit} งานในแพ็กเกจ (แปลง บีบอัด และแตกไฟล์โดยไม่ใช้ AI) ขีดจำกัดจะรีเซ็ตพรุ่งนี้ และแพ็กเกจที่สูงขึ้นจะเพิ่มขีดจำกัดให้',
     exportAnswer: 'ดาวน์โหลดเป็น',
     exportFailed: 'ไม่สามารถส่งออกคำตอบนี้ได้ ลองอีกครั้ง',
     expandAnswer: 'ขยาย',
@@ -5144,6 +5150,10 @@ export const th: TranslationDictionary = {
       orchestrationLabs: 'ห้องปฏิบัติการประสานงาน',
       orchestrationLabsHint: 'เวิร์กโฟลว์หลายโมเดลขั้นสูง แต่ละแบบยังต้องได้รับสิทธิ์การใช้งานที่ตรงกันในบทบาทผู้ใช้ด้วย',
       unlimitedPlaceholder: 'ไม่จำกัด',
+      maxFileGenerationsPerDay: 'ไฟล์ที่ AI เขียนต่อวัน',
+      maxFileTransformsPerDay: 'การแปลงและแก้ไขไฟล์ต่อวัน',
+      filesPerDayHint: 'เว้นว่างเพื่อใช้ค่าเริ่มต้นของแพลตฟอร์ม 0 คือปิด',
+      filesPerDayInvalid: 'ใส่จำนวนเต็ม 0 ถึง 100000 หรือเลือก "ไม่จำกัด"',
       submitting: 'ประหยัด...',
       submitCreate: 'สร้างแผน',
       submitUpdate: 'บันทึกการเปลี่ยนแปลง',
@@ -5536,6 +5546,7 @@ export const th: TranslationDictionary = {
         IMAGE: 'รูปภาพ',
         VIDEO: 'วิดีโอ',
         FILE_GENERATION: 'สร้างไฟล์',
+        FILE_TRANSFORM: 'การแปลงและแก้ไขไฟล์',
         CODING_AGENT: 'เอเจนต์เขียนโค้ด',
         WORKSPACE_ACTION: 'การทำงานเวิร์กสเปซ',
         ROUTING: 'การกำหนดเส้นทาง',
@@ -5748,6 +5759,7 @@ export const th: TranslationDictionary = {
       empty: 'ยังไม่มีการบันทึกการใช้งาน',
       usedOfLimit: '{used} ของ {limit}',
       usedUnlimited: '{used} ใช้แล้ว',
+      refunded: USAGE_REFUND_TRANSLATIONS.th,
     },
     features: {
       title: 'คุณสมบัติที่รวมอยู่',
@@ -5763,6 +5775,7 @@ export const th: TranslationDictionary = {
       MEMORY: 'หน่วยความจำ',
       CONTEXT_PACKS: 'แพ็คบริบท',
       FILE_GENERATION: 'ไฟล์ที่ AI เขียน',
+      FILE_TRANSFORM: 'การแปลงและแก้ไขไฟล์',
       PLUGIN_CALLS: 'การเรียกใช้ปลั๊กอิน',
       THREAD_GENERATION: 'Thread ที่สร้าง',
       DEEP_RESEARCH: 'การค้นคว้าเชิงลึก',
@@ -6164,7 +6177,8 @@ export const th: TranslationDictionary = {
         imageName: 'การสร้างภาพ',
         imageDesc: 'อธิบายภาพในการสนทนาที่คุณสนทนาอยู่และนำภาพนั้นกลับมาในชุดข้อความ ควบคู่ไปกับข้อความแจ้งที่เกิดขึ้น',
         fileGenName: 'การสร้างไฟล์และเอกสาร',
-        fileGenDesc: 'ส่งออกคำตอบใด ๆ เป็น PDF, DOCX, CSV, HTML, Markdown, TXT หรือ JSON',
+        fileGenDesc:
+          'เขียนไฟล์ใหม่ แปลงหรือแก้ไขไฟล์ที่คุณมี หรือส่งออกคำตอบใด ๆ เป็น PDF, DOCX, XLSX, PPTX, HTML, Markdown, TXT หรือ ZIP',
       },
       architecture: {
         title: 'สร้างขึ้นเป็นบริการอิสระ ไม่ใช่เสาหินเดียว',

@@ -2,6 +2,10 @@
 
 - Status: Accepted
 - Date: 2026-12-22
+- Extended by: [ADR-318](adr-318-one-file-turn-in-chat-plans-all-file-work.md) (same day): this step is now one lane of the file turn. It
+  still runs by itself when routing sends no file intent. The labs that answer in the thread now run it too, except Repair
+  and the judge; the image, PDF, audio and video limits below apply to this lane only. A laid-out document counts as `FILE_TRANSFORM`
+  ([ADR-319](adr-319-files-made-without-ai-cost-no-tokens-and-have-a-daily-count.md)).
 
 ## Context
 
@@ -21,7 +25,7 @@ Four things combined:
 ## Decision
 
 - **A chat step before any model writes a file** (`LinkFileTurnManager`). When a message is about a
-  link or a file, a planner model ([rule 67](../../rules/67-decisions-ask-a-model-never-only-a-word-list.md))
+  link or a file, a planner model ([rule 67](../../rules/67-turn-intent-is-semantic-keywords-are-only-the-fallback.md))
   answers `DELIVER` or `NONE` with the format. The reply is written from file-service's result, in
   the user's language, so a file is claimed only when it exists.
 - **A few words are enough.** No word such as "file" or "convert" is needed. A short follow-up

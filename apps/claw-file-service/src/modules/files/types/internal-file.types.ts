@@ -1,4 +1,4 @@
-import { type VideoProcessingFailureReason } from '@claw/shared-types';
+import { type FileProvenance, type VideoProcessingFailureReason } from '@claw/shared-types';
 import { type TranscriptionCreditRefusalCode } from '../../../common/enums';
 import { type FileIngestionStatus } from '../../../generated/prisma';
 
@@ -9,6 +9,17 @@ export type CreateInternalFileBody = {
   // base64-encoded content body
   contentBase64: string;
   sourceWorkspaceObjectId?: string;
+  /** Where the bytes came from; the row and everything made from it keep it. */
+  provenance?: FileProvenance;
+};
+
+/** The owner's stored file. `buffer` is null when it is larger than the caller accepts. */
+export type OwnedFileBytes = {
+  filename: string;
+  mimeType: string;
+  buffer: Buffer | null;
+  /** Absent: an ordinary upload. */
+  provenance?: FileProvenance;
 };
 
 /**

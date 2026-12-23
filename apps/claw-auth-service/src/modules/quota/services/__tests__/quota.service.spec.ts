@@ -187,7 +187,7 @@ describe('QuotaService', () => {
         provider: 'OPENAI',
         model: 'gpt-4o',
       }),
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(true);
     expect(ledger.addUsage).toHaveBeenCalled();
   });
 

@@ -966,7 +966,7 @@ crash between the hold and the insert:
 `audit.event` line (resource `deep_research_job`, event `finish`: status, stop reason, pages read, sources; ids and counters
 only), counts the end for K3 (`deep_jobs_total`), then calls `DeepJobSettlementService.settle`. A late report calls it with
 `first = false`: settled again (idempotent), never audited or counted twice. There is no `research.deep_job.finished` event any
-more (2026-12-17): it had a publisher and no consumer, and audit-service already consumes `audit.event`. **The count and the dollar go back unless the
+more (2026-12-17): it had a publisher and no consumer. audit-service stores these lines since 2026-12-22 (`AuditEventConsumer`). **The count and the dollar go back unless the
 owner got a REPORT.** Settlement is a pure function of the saved row: CONSUME when the job ended COMPLETED or
 COMPLETED_PARTIAL with `reportMarkdown` set (a partial report counts, a list of sources does not) or was cancelled after
 a search was ANSWERED (`searchCalls` or sources; a search charged and lost in a crash does not count); RELEASE for a

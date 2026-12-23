@@ -7,7 +7,8 @@
     "packages/*",
     "apps/claw-*-service",
     "apps/claw-frontend",
-    "apps/claw-security-watchdog"
+    "apps/claw-security-watchdog",
+    "apps/claw-convert-worker"
   ],
   "scripts": {
     "affected:build": "node tools/affected/index.mjs build",
@@ -46,6 +47,7 @@
     "coverage:measure": "node tools/coverage/measure.mjs",
     "coverage:raise-floors": "node tools/coverage/thresholds.mjs raise-floors",
     "coverage:thresholds": "node tools/coverage/thresholds.mjs check",
+    "file-cases": "node tools/file-cases/run.mjs",
     "format": "prettier --write \"**/*.{ts,tsx,json,md,css}\"",
     "format:baseline": "node tools/format/ratchet.mjs baseline",
     "format:check": "node tools/format/ratchet.mjs check",
@@ -116,6 +118,7 @@
     "eslint-plugin-security": "^4.2.1",
     "eslint-plugin-unicorn": "80.0.0",
     "husky": "^9.1.7",
+    "jiti": "^2.7.0",
     "lint-staged": "^17.7.0",
     "oxlint": "1.98.0",
     "oxlint-tsgolint": "7.1.2000",

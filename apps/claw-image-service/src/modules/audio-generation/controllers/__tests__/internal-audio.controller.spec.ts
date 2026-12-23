@@ -42,3 +42,13 @@ describe('InternalAudioController cancel and link', () => {
     expect(linkAudioAssistantMessageSchema.safeParse({ userId: 'u1' }).success).toBe(false);
   });
 });
+
+describe('InternalAudioController stored file', () => {
+  it('asks for the file as the named owner', async () => {
+    const service = { getStoredFileForUser: vi.fn().mockResolvedValue({ fileId: 'f1' }) };
+    const controller = new InternalAudioController(service as never);
+
+    expect(await controller.getStoredFile('g1', { userId: 'u1' })).toEqual({ fileId: 'f1' });
+    expect(service.getStoredFileForUser).toHaveBeenCalledWith('g1', 'u1');
+  });
+});

@@ -29,7 +29,7 @@ describe('file settings registry', () => {
   });
 
   it('keeps every key under the file scope with a unit, description and group', () => {
-    expect(fileSettingsRegistry.definitions).toHaveLength(36);
+    expect(fileSettingsRegistry.definitions).toHaveLength(50);
     for (const definition of fileSettingsRegistry.definitions) {
       expect(definition.key.startsWith('file.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -57,6 +57,7 @@ describe('file settings registry', () => {
     expect([...fileSettingsRegistry.keys()].sort()).toEqual(
       [
         'file.archive.compressionRatioThreshold',
+        'file.archive.looseMaxFiles',
         'file.archive.maxEntryCount',
         'file.archive.maxExtractedSizeMb',
         'file.archive.maxNestingDepth',
@@ -76,6 +77,19 @@ describe('file settings registry', () => {
         'file.link.maxDocumentTableCells',
         'file.link.maxDownloadMb',
         'file.link.smallerScalePercent',
+        'file.manage.confirmTtlSeconds',
+        'file.manage.deleteMaxFiles',
+        'file.manage.enabled',
+        'file.manage.scanMaxRows',
+        'file.manage.searchMaxResults',
+        'file.transform.maxConcurrent',
+        'file.transform.maxConcurrentPerUser',
+        'file.transform.maxFormats',
+        'file.transform.maxWaiting',
+        'file.transform.maxWaitingPerUser',
+        'file.transform.maxWaitMs',
+        'file.transform.platformSourcesEnabled',
+        'file.transform.replayMinutes',
         'file.stt.callsPerCandidate',
         'file.stt.contextMaxChars',
         'file.stt.easyLanguageModel',
@@ -134,6 +148,8 @@ describe('file settings registry', () => {
       ['repackMaxEntries', 0],
       ['maxPasswordCandidates', 0],
       ['maxPasswordCandidates', 11],
+      ['looseMaxFiles', 0],
+      ['looseMaxFiles', 51],
       ['replySkippedMaxNames', 0],
       ['replySkippedMaxNames', 51],
     ])('refuses %s = %s', (name, value) => {

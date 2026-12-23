@@ -24,11 +24,12 @@ describe('FilesService rows that no extraction job follows', () => {
   let create: Mock;
   let processFile: Mock;
   let service: FilesService;
+  let source: Record<string, unknown>;
 
   beforeEach(() => {
     create = vi.fn().mockResolvedValue({ id: 'file-1' } as File);
     processFile = vi.fn().mockResolvedValue(undefined);
-    const findById = vi.fn().mockResolvedValue({
+    source = {
       id: 'source',
       userId: 'user-1',
       filename: 'chart.png',
@@ -36,7 +37,8 @@ describe('FilesService rows that no extraction job follows', () => {
       sizeBytes: 9,
       storagePath: '/data/uploads/chart.png',
       content: PNG_BASE64,
-    });
+    };
+    const findById = vi.fn(async () => source);
     service = new FilesService(
       { create, findById } as never,
       {} as never,
@@ -78,5 +80,22 @@ describe('FilesService rows that no extraction job follows', () => {
       }),
     );
     expect(processFile).not.toHaveBeenCalled();
+  });
+
+  it('never makes a public copy of media fetched from a platform', async () => {
+    source = { ...source, provenance: { origin: 'platform', platform: 'youtube' } };
+
+    expect(await service.createPublishedCopy('source')).toBeNull();
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('a copy keeps the origin of its source', async () => {
+    source = { ...source, provenance: { origin: 'link' } };
+
+    await service.createPublishedCopy('source');
+
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ provenance: { origin: 'link' } }),
+    );
   });
 });

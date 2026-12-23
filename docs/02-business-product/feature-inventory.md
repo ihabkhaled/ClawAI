@@ -641,7 +641,8 @@ AI-powered image generation from text prompts, supporting multiple providers and
 
 ## 8. File Generation
 
-AI-powered document generation from prompts, supporting multiple output formats.
+Making, converting and editing files from a chat message. What is supported, the limits and the rules are in the
+[file studio specification](file-generation-spec.md); this section lists the generated-file jobs only.
 
 ### 8.1 File Generation (via Chat)
 
@@ -656,8 +657,8 @@ AI-powered document generation from prompts, supporting multiple output formats.
 
 **Acceptance Criteria:**
 
-- The internal API accepts prompt, content (up to 10MB), format (max 10 chars), provider, model, userId.
-- Optional: threadId, userMessageId, assistantMessageId, filename.
+- A job is a row, so a restart loses nothing. It is started again after a crash and failed after its attempt and waiting limits.
+- A file is offered only after it was opened and checked. A file that cannot be made is a clear error, never a text file.
 - Generation status is streamed via SSE at GET /api/v1/file-generations/:id/events.
 
 ### 8.2 File Generation List and Retrieval
@@ -687,8 +688,8 @@ AI-powered document generation from prompts, supporting multiple output formats.
 
 **Acceptance Criteria:**
 
-- POST /api/v1/file-generations/:id/retry creates a new generation attempt.
-- Returns the new generation ID and status.
+- POST /api/v1/file-generations/:id/retry runs the same job again, up to the retry limit.
+- POST /api/v1/file-generations/:id/rebuild makes an expired file again without a model call.
 
 ---
 

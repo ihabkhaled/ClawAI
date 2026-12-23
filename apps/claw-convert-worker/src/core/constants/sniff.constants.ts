@@ -1,0 +1,43 @@
+import { FileFormat } from '@claw/shared-types';
+
+/** Binary formats whose first bytes are checked, with the `file-type` names that count as them. */
+export const SNIFFED_FORMATS: ReadonlyMap<FileFormat, readonly string[]> = new Map([
+  [FileFormat.PDF, ['pdf']],
+  [FileFormat.PNG, ['png', 'apng']],
+  [FileFormat.JPG, ['jpg']],
+  [FileFormat.WEBP, ['webp']],
+  [FileFormat.GIF, ['gif']],
+  [FileFormat.ICO, ['ico']],
+  [FileFormat.TIFF, ['tif']],
+  [FileFormat.BMP, ['bmp']],
+  [FileFormat.HEIC, ['heic']],
+  [FileFormat.MP3, ['mp3']],
+  [FileFormat.WAV, ['wav']],
+  [FileFormat.M4A, ['m4a', 'mp4']],
+  [FileFormat.OGG, ['ogg', 'oga', 'opus']],
+  [FileFormat.OPUS, ['opus', 'ogg', 'oga']],
+  [FileFormat.FLAC, ['flac']],
+  [FileFormat.AAC, ['aac']],
+  [FileFormat.MP4, ['mp4', 'm4v']],
+  [FileFormat.MOV, ['mov', 'mp4']],
+  [FileFormat.WEBM, ['webm']],
+  [FileFormat.MKV, ['mkv', 'webm']],
+  [FileFormat.AVI, ['avi']],
+  // `file-type` calls MPEG transport streams "mts".
+  [FileFormat.MPG, ['mpg', 'mts']],
+  [FileFormat.OGV, ['ogv']],
+  [FileFormat.ZIP, ['zip']],
+  [FileFormat.SEVEN_Z, ['7z']],
+  [FileFormat.TAR, ['tar']],
+  // `file-type` looks inside a gzip and says `tar.gz` when it holds a tar.
+  [FileFormat.GZ, ['gz', 'tar.gz']],
+  [FileFormat.TAR_GZ, ['tar.gz', 'gz']],
+  [FileFormat.DOCX, ['docx', 'zip']],
+  [FileFormat.XLSX, ['xlsx', 'zip']],
+  [FileFormat.PPTX, ['pptx', 'zip']],
+  [FileFormat.ODT, ['odt', 'zip']],
+  [FileFormat.ODS, ['ods', 'zip']],
+  [FileFormat.ODP, ['odp', 'zip']],
+  [FileFormat.EPUB, ['epub', 'zip']],
+  [FileFormat.PARQUET, ['parquet']],
+]);

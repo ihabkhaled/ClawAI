@@ -85,11 +85,11 @@ ClawAI is a fully functional local-first AI orchestration platform with <!-- cou
 
 ## What Is In Progress
 
-### File Generation (Beta)
+### File studio (built 2026-12-22, not deployed)
 
-- 7 format adapters implemented (PDF, DOCX, CSV, HTML, MD, TXT, JSON)
-- Two-phase approach working (LLM content -> format conversion)
-- Needs: PDF formatting quality, DOCX templates, error handling refinement
+- Convert, edit, combine and send files from a short chat message ([specification](file-generation-spec.md))
+- Next: deploy in the order of the [runbook](../11-runbooks/runbook-convert-worker.md#first-deploy), test end to end, screenshots and video for the page
+- Waits for more server memory: Office to PDF with the same layout, running code, removing a picture's background
 
 ---
 

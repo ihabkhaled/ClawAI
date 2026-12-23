@@ -8,10 +8,10 @@ Decisions: [ADR-295](../13-adr/adr-295-business-and-operational-numbers-are-regi
 [ADR-301](../13-adr/adr-301-second-money-panel-and-first-adopters-of-the-shared-registry-module.md) ·
 Screen: [admin registry settings](../05-frontend/admin-registry-settings.md)
 
-Eight services host a registry: **auth**, **payment**, **routing**, **chat**, and (on the shared `@claw/shared-settings-nest` module,
+These services host a registry: **auth**, **payment**, **routing**, **chat**, and (on the shared `@claw/shared-settings-nest` module,
 [ADR-300](../13-adr/adr-300-shared-tunable-settings-nest-module.md), first keys in [ADR-301](../13-adr/adr-301-second-money-panel-and-first-adopters-of-the-shared-registry-module.md))
-**threads**, **thread-generation**, **file** and **research**. Each has its own `tunable_settings` and `tunable_setting_history` tables and the page
-`/admin/settings/<scope>`. **live-service has no registry on purpose** (its one candidate number stays a constant, ADR-301).
+**threads**, **thread-generation**, **file**, **research**, **file-generation**, **workspace** and **live**. Each has its own `tunable_settings` and `tunable_setting_history` tables and the page
+`/admin/settings/<scope>`. live-service had none until the file studio (2026-12-22) gave it the limits for platform links.
 
 | Service           | Scope               | Route prefix (under `/api/v1`)             | Metric prefix of the settings series |
 | ----------------- | ------------------- | ------------------------------------------ | ------------------------------------ |
@@ -23,9 +23,17 @@ Eight services host a registry: **auth**, **payment**, **routing**, **chat**, an
 | thread-generation | `thread-generation` | `admin/thread-generation/tunable-settings` | `claw_threadgen_settings_*`          |
 | file              | `file`              | `files/admin/tunable-settings`             | `claw_file_settings_*`               |
 | research          | `research`          | `admin/research/tunable-settings`          | `claw_research_settings_*`           |
+| file-generation   | `filegen`           | `file-generations/admin/tunable-settings`  | `claw_filegen_settings_*`            |
+| workspace         | `delivery`          | `workspace/admin/tunable-settings`         | `claw_workspace_settings_*`          |
+| live              | `platform-media`    | `live/admin/tunable-settings`              | `claw_live_settings_*`               |
+
+**The convert worker has no database, so it has no registry.** Its limits (`convert.*`, `office-edit.*`) and those of the output
+check (`output.verify.*`) are on the **file** page: file-service hosts them and sends the values with each job
+([runbook](runbook-convert-worker.md#limits)).
 
 `admin/threads`, `admin/thread-generation` and `admin/research` need their own nginx location to the service (added in `infra/nginx/locations.conf`), because the generic `/api/v1/admin`
-prefix goes to auth-service; `files/admin` is already covered by `/api/v1/files`.
+prefix goes to auth-service. `files/admin`, `file-generations/admin`, `workspace/admin` and `live/admin` are already covered by the
+location of their service.
 
 ## Change a number
 
@@ -47,7 +55,7 @@ prefix goes to auth-service; `files/admin` is already covered by `/api/v1/files`
 ## When the registry cannot be read
 
 - A key with failMode **Default** serves its default (or the last valid value it cached); a key with **Refuse** refuses the request it guards.
-- Alerts: `ClawAuthSettings*`, `ClawPaymentSettings*`, `ClawRoutingSettings*`, `ClawChatSettings*` plus `ClawThreadsSettings*`, `ClawThreadGenSettings*`, `ClawFileSettings*`, `ClawResearchSettings*` (rules in `infra/prometheus/rules/<service>-settings.rules.yml`) and the two cap alerts `ClawThreadGenClaimsDeferredSustained` and `ClawFileChunkedUploadSessionCapHit` (invalid value, load failures, stale
+- Alerts: `ClawAuthSettings*`, `ClawPaymentSettings*`, `ClawRoutingSettings*`, `ClawChatSettings*` plus `ClawThreadsSettings*`, `ClawThreadGenSettings*`, `ClawFileSettings*`, `ClawResearchSettings*`, `ClawLiveSettings*`, `ClawWorkspaceSettings*`, `ClawFileGenSettings*` (rules in `infra/prometheus/rules/<service>-settings.rules.yml`) and the two cap alerts `ClawThreadGenClaimsDeferredSustained` and `ClawFileChunkedUploadSessionCapHit` (invalid value, load failures, stale
   cache, unexpected change burst, replicas on different versions). Series are `claw_<service>_settings_*`; a value never appears in a label.
 - Check the database: the two tables exist and `tunable_settings` has one row per key (the boot seeder adds missing keys and never overwrites).
 

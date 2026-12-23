@@ -44,6 +44,9 @@ describe('buildFileDeliveryEntries', () => {
       ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'report.docx'],
       ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'revenue.xlsx'],
       ['application/vnd.openxmlformats-officedocument.presentationml.presentation', 'deck.pptx'],
+      ['application/vnd.oasis.opendocument.text', 'letter.odt'],
+      ['application/vnd.oasis.opendocument.spreadsheet', 'budget.ods'],
+      ['application/vnd.oasis.opendocument.presentation', 'deck.odp'],
       ['application/rtf', 'contract.rtf'],
       ['text/rtf', 'contract.rtf'],
     ])('records %s as EXTRACTED_TEXT', (mimeType, filename) => {

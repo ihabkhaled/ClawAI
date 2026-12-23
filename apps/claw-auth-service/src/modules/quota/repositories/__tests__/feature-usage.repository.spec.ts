@@ -99,6 +99,20 @@ const buildFake = (options: { enforceLock: boolean; seed?: Row[] }) => {
   });
 
   const prisma = {
+    featureUsageRecord: {
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where: { id: string; state: string };
+        data: Partial<Row>;
+      }) => {
+        await tick();
+        const found = rows.filter((r) => r.id === where.id && r.state === where.state);
+        for (const one of found) Object.assign(one, data);
+        return { count: found.length };
+      },
+    },
     $transaction: async <T>(run: (tx: ReturnType<typeof makeTx>) => Promise<T>): Promise<T> => {
       let release: () => void = () => {};
       const held = new Promise<void>((resolve) => {
@@ -299,6 +313,54 @@ describe('FeatureUsageRepository.reserveWithinLimit', () => {
         held: true,
       });
     });
+  });
+});
+
+describe('FeatureUsageRepository: one requestId delivered twice', () => {
+  it('names a new hold, a run in flight and a delivered run apart', async () => {
+    const { repository } = buildFake({ enforceLock: true });
+    const reserve = () => repository.reserveWithinLimit(reserveParams('file:m1:0:0', 5));
+
+    const first = await reserve();
+    expect(first).toMatchObject({ held: true, existing: null });
+    await expect(reserve()).resolves.toMatchObject({ held: true, existing: 'RESERVED' });
+
+    const id = first.held ? first.record.id : '';
+    await repository.consume(id);
+    await expect(reserve()).resolves.toMatchObject({ held: true, existing: 'CONSUMED' });
+  });
+
+  it('gives a released run back as a new hold', async () => {
+    const released = row({ requestId: 'r1', state: FeatureUsageState.RELEASED });
+    const { repository } = buildFake({ enforceLock: true, seed: [released] });
+
+    await expect(repository.reserveWithinLimit(reserveParams('r1', 1))).resolves.toMatchObject({
+      held: true,
+      existing: null,
+    });
+  });
+
+  it('starts only one of two deliveries that arrive together', async () => {
+    const { repository } = buildFake({ enforceLock: true });
+
+    const outcomes = await Promise.all([
+      repository.reserveWithinLimit(reserveParams('same', 5)),
+      repository.reserveWithinLimit(reserveParams('same', 5)),
+    ]);
+
+    expect(outcomes.map((o) => (o.held ? o.existing : 'refused')).sort()).toEqual([
+      'RESERVED',
+      null,
+    ]);
+  });
+
+  it('says when a settlement changed nothing', async () => {
+    const { repository, rows } = buildFake({ enforceLock: true, seed: [row({ id: 'r' })] });
+
+    await expect(repository.release('r')).resolves.toBe(true);
+    await expect(repository.consume('r')).resolves.toBe(false);
+    await expect(repository.release('r')).resolves.toBe(false);
+    expect(rows[0]?.state).toBe(FeatureUsageState.RELEASED);
   });
 });
 

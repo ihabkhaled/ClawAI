@@ -19,6 +19,8 @@ export type CostEnsembleResponse = {
   threadId: string;
   /** True when the send picked Deep research: the job started, the models answer when its sources are ready. */
   deepResearch?: boolean;
+  /** True when the send asked for a file: it was answered once and no lab step ran. */
+  fileAnswer?: boolean;
 };
 
 export type RawClassification = {

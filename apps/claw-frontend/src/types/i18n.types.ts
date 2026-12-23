@@ -45,6 +45,7 @@ import type { SpeechCostsLocaleTranslation } from '@/types/speech-cost-i18n.type
 
 import type { DeepResearchPlanTranslation } from './deep-research-plan-i18n.types';
 import type { FeatureAccessTranslation } from './feature-access-i18n.types';
+import type { FileStudioLocaleTranslation } from './file-studio-i18n.types';
 
 export type TranslationDictionary = {
   /** Admin sessions page, system-wide session actions and their errors (ADR-204). */
@@ -457,6 +458,7 @@ export type TranslationDictionary = {
   };
   chat: {
     fileLibrary: FileLibraryLocaleTranslation;
+    fileCard: FileStudioLocaleTranslation;
     credit: {
       modelBadge: string;
       badgeLabel: string;
@@ -1435,6 +1437,8 @@ export type TranslationDictionary = {
     fileDownloadFailed: string;
     fileLimitTitle: string;
     fileLimitBody: string;
+    fileTaskLimitTitle: string;
+    fileTaskLimitBody: string;
     // "Download as" and "Expand" on every AI answer (F2).
     exportAnswer: string;
     exportFailed: string;
@@ -5193,6 +5197,10 @@ export type TranslationDictionary = {
       orchestrationLabs: string;
       orchestrationLabsHint: string;
       unlimitedPlaceholder: string;
+      maxFileGenerationsPerDay: string;
+      maxFileTransformsPerDay: string;
+      filesPerDayHint: string;
+      filesPerDayInvalid: string;
       submitting: string;
       submitCreate: string;
       submitUpdate: string;
@@ -5579,6 +5587,7 @@ export type TranslationDictionary = {
         IMAGE: string;
         VIDEO: string;
         FILE_GENERATION: string;
+        FILE_TRANSFORM: string;
         CODING_AGENT: string;
         WORKSPACE_ACTION: string;
         ROUTING: string;
@@ -5787,6 +5796,8 @@ export type TranslationDictionary = {
       empty: string;
       usedOfLimit: string;
       usedUnlimited: string;
+      /** Tokens given back for a file we could not make (ADR-319), one text per plural form; `{count}`. */
+      refunded: PluralForms;
     };
     features: {
       title: string;
@@ -5802,6 +5813,7 @@ export type TranslationDictionary = {
       MEMORY: string;
       CONTEXT_PACKS: string;
       FILE_GENERATION: string;
+      FILE_TRANSFORM: string;
       PLUGIN_CALLS: string;
       THREAD_GENERATION: string;
       DEEP_RESEARCH: string;
@@ -7336,6 +7348,7 @@ export type UsageAnalyticsLocaleTranslation = {
     WEB_FETCH: string;
     WEB_EXTRACT: string;
     FILE_GENERATION: string;
+    FILE_TRANSFORM: string;
     COMPARE_MODE: string;
     JUDGE_MODE: string;
     RESEARCH_MODE: string;
@@ -7931,6 +7944,8 @@ export type MediaUiLocaleTranslation = {
     uploadFailedReason: string;
     processingFailedReason: string;
     unsupportedReason: string;
+    tooLargeReason: string;
+    emptyReason: string;
     remove: string;
     cancelled: string;
     cancelledHint: string;

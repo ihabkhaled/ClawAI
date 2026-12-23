@@ -4,7 +4,7 @@ RUN node -e "const[a,b,c]=process.versions.node.split('.').map(Number),f={22:[23
 # binaries with no musl variant. Alpine would fail to load the TypeScript 7 compiler.
 # Noto fonts for Typst PDFs in every app locale (ADR-107).
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates wget \
-  fonts-noto-core fonts-noto-cjk \
+  fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji \
   && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
@@ -26,6 +26,10 @@ RUN cd packages/shared-constants && npm run build
 RUN cd packages/shared-types && npm run build
 RUN cd packages/shared-utilities && npm run build
 RUN cd packages/shared-rabbitmq && npm run build
+RUN cd packages/shared-settings && npm run build
+RUN cd packages/shared-settings-nest && npm run build
+RUN cd packages/shared-output-verify && npm run build
+RUN cd packages/shared-entitlements && npm run build
 RUN cd packages/shared-auth && npm run build
 
 WORKDIR /app/apps/claw-file-generation-service

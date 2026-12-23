@@ -80,7 +80,7 @@ Last updated: 2026-04-11
 | F-026 | Route Evaluation          | GA     | Test routing decisions without sending actual messages                                 |
 | F-027 | Decision History          | GA     | Paginated routing decision audit trail per thread                                      |
 | F-028 | Image Intent Detection    | GA     | 90+ keywords for image generation routing                                              |
-| F-029 | File Generation Detection | GA     | Regex-based verb + format detection for file export routing                            |
+| F-029 | File Generation Detection | GA     | A model reads the request; keywords are only the fallback                              |
 | F-030 | Fallback Chain            | GA     | Primary -> fallback -> local Ollama -> error                                           |
 | F-031 | Provider Health Check     | GA     | Only routes to healthy, active connectors                                              |
 | F-032 | Routing Replay Lab        | GA     | Re-run historical routing decisions against the current router and compare old vs new  |
@@ -156,7 +156,7 @@ Last updated: 2026-04-11
 
 | #     | Feature                | Status | Description                                                |
 | ----- | ---------------------- | ------ | ---------------------------------------------------------- |
-| F-100 | File Upload            | GA     | Upload JSON, CSV, Markdown, plain text files               |
+| F-100 | File Upload            | GA     | Documents, sheets, pictures, audio, video and archives     |
 | F-101 | File Chunking          | GA     | Automatic chunking for context injection                   |
 | F-102 | File List              | GA     | Paginated list with filename, size, type, ingestion status |
 | F-103 | File Context Injection | GA     | Chunks included in prompt during context assembly          |
@@ -187,17 +187,21 @@ Last updated: 2026-04-11
 
 ## 8. File Generation
 
-| #     | Feature              | Status | Description                                                      |
-| ----- | -------------------- | ------ | ---------------------------------------------------------------- |
-| F-140 | 7 Format Export      | Beta   | PDF, DOCX, CSV, HTML, Markdown, TXT, JSON                        |
-| F-141 | Two-Phase Generation | Beta   | Phase 1: LLM generates content; Phase 2: format adapter converts |
-| F-142 | File Download        | Beta   | Download generated files via API                                 |
-| F-143 | Intent Detection     | GA     | Routing detects "create a PDF", "export as CSV" etc.             |
+| #     | Feature              | Status | Description                                                       |
+| ----- | -------------------- | ------ | ----------------------------------------------------------------- |
+| F-140 | File Creation        | GA     | PDF, Word, Excel, PowerPoint, CSV, HTML, Markdown, TXT, JSON, ZIP |
+| F-141 | Two-Phase Generation | GA     | A model writes the content; a renderer makes the real file        |
+| F-142 | File Download        | GA     | Owner-only downloads that expire; the file can be rebuilt         |
+| F-143 | Intent Detection     | GA     | A model reads short requests in any language                      |
+| F-144 | File Studio          | Beta   | Convert, edit, combine and send files. Built, not deployed        |
+
+What each kind of file can become, the limits and what is left out on purpose: [file studio specification](file-generation-spec.md).
 
 ### User Stories
 
 - **F-140**: "As an analyst, I want to say 'generate a CSV report of the analysis' and download the file."
 - **F-141**: "As a user, I want to export my conversation summary as a PDF document."
+- **F-144**: "As a user, I want to attach a file, type one word, and get the file I meant."
 
 ---
 
@@ -298,11 +302,11 @@ Last updated: 2026-04-11
 | Connectors            | 6      | 0     | 0          | 0       | 6      |
 | File Management       | 4      | 0     | 0          | 0       | 4      |
 | Image Generation      | 5      | 0     | 0          | 0       | 5      |
-| File Generation       | 1      | 3     | 0          | 0       | 4      |
+| File Generation       | 4      | 1     | 0          | 0       | 5      |
 | Workspace             | 5      | 0     | 0          | 0       | 5      |
 | Local Agent Runtime   | 4      | 0     | 0          | 0       | 4      |
 | Auth & Authz          | 5      | 0     | 0          | 0       | 5      |
 | Audit & Observability | 6      | 0     | 0          | 0       | 6      |
 | Settings              | 5      | 0     | 0          | 0       | 5      |
 | Infrastructure        | 5      | 0     | 0          | 0       | 5      |
-| **Total**             | **92** | **3** | **0**      | **0**   | **95** |
+| **Total**             | **95** | **1** | **0**      | **0**   | **96** |

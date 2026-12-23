@@ -1,6 +1,7 @@
 import { HttpStatus } from '@nestjs/common';
 import {
   ANTIVIRUS_CHECK_NAME,
+  ANTIVIRUS_FOUND_REASON,
   ANTIVIRUS_UNAVAILABLE_ERROR_CODE,
   ANTIVIRUS_UNAVAILABLE_MESSAGE,
   ANTIVIRUS_UNAVAILABLE_REASON_CODE,
@@ -37,6 +38,21 @@ export function securityReasonCodes(result: FileSecurityCheckResult): string[] {
   return [...codes];
 }
 
+function publicReason(check: { name: string; reason: string }): string {
+  if (check.name !== ANTIVIRUS_CHECK_NAME) {
+    return check.reason;
+  }
+  if (check.reason.startsWith(ANTIVIRUS_UNEXPECTED_REASON_PREFIX)) {
+    return ANTIVIRUS_UNEXPECTED_REASON_PREFIX;
+  }
+  return check.reason === ANTIVIRUS_UNAVAILABLE_REASON_CODE ? check.reason : ANTIVIRUS_FOUND_REASON;
+}
+
+/** The file was refused because our scanner was away and never got it. Not true of a scanner that failed on the file. */
+export function isScannerNeverReached(error: unknown): boolean {
+  return error instanceof FileSecurityRefusalException && error.scannerNeverReached;
+}
+
 /**
  * The ONE mapping from the security pipeline's verdict to an HTTP refusal, shared by every route that
  * takes bytes (ADR-262). A scanner that is the sole failing check is a retryable 503, never a verdict on
@@ -50,12 +66,13 @@ export function throwIfSecurityRefused(result: FileSecurityCheckResult): void {
       ANTIVIRUS_UNAVAILABLE_ERROR_CODE,
       HttpStatus.SERVICE_UNAVAILABLE,
       [ANTIVIRUS_UNAVAILABLE_REASON_CODE],
+      result.scannerNeverReached,
     );
   }
   if (!result.passed) {
     const reasons = result.checks
       .filter((check) => !check.passed)
-      .map((check) => `${check.name}: ${check.reason}`)
+      .map((check) => `${check.name}: ${publicReason(check)}`)
       .join('; ');
     throw new FileSecurityRefusalException(
       `File rejected by security checks: ${reasons}`,

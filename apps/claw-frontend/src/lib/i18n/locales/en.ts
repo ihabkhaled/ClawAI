@@ -19,6 +19,7 @@ import { deepResearchPlanEn } from './deep-research-plan/en';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessEn } from './feature-access/en';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
+import { fileStudioEn } from './file-studio/en';
 import { highlightPlansEn } from './highlight-plans/en';
 import { highlightsEn } from './highlights/en';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -70,6 +71,7 @@ import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
+import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
 
 export const en: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.en,
@@ -495,6 +497,7 @@ export const en: TranslationDictionary = {
   },
   chat: {
     fileLibrary: FILE_LIBRARY_TRANSLATIONS.en,
+    fileCard: fileStudioEn,
     credit: {
       modelBadge: 'Uses credit',
       badgeLabel: 'Credit',
@@ -1567,6 +1570,9 @@ export const en: TranslationDictionary = {
     fileLimitTitle: "Today's AI file limit is reached",
     fileLimitBody:
       'You have created {used} of {limit} AI-written files today on your plan. The limit resets tomorrow. Download as on any answer still works, and a higher plan raises the limit.',
+    fileTaskLimitTitle: "Today's file task limit is reached",
+    fileTaskLimitBody:
+      'You have used {used} of {limit} file tasks today on your plan (converting, packing and unpacking files, with no AI). The limit resets tomorrow, and a higher plan raises it.',
     exportAnswer: 'Download as',
     exportFailed: 'Could not export this answer. Try again.',
     expandAnswer: 'Expand',
@@ -5303,6 +5309,10 @@ export const en: TranslationDictionary = {
       orchestrationLabsHint:
         'Advanced multi-model workflows. Each also needs the matching permission granted to the user’s role.',
       unlimitedPlaceholder: 'Unlimited',
+      maxFileGenerationsPerDay: 'AI-written files per day',
+      maxFileTransformsPerDay: 'File conversions and edits per day',
+      filesPerDayHint: 'Empty uses the platform default. 0 turns it off.',
+      filesPerDayInvalid: 'Enter a whole number from 0 to 100000, or tick Unlimited.',
       submitting: 'Saving...',
       submitCreate: 'Create plan',
       submitUpdate: 'Save changes',
@@ -5706,6 +5716,7 @@ export const en: TranslationDictionary = {
         IMAGE: 'Image',
         VIDEO: 'Video',
         FILE_GENERATION: 'File generation',
+        FILE_TRANSFORM: 'File conversions and edits',
         CODING_AGENT: 'Coding agent',
         WORKSPACE_ACTION: 'Workspace action',
         ROUTING: 'Routing',
@@ -5924,6 +5935,7 @@ export const en: TranslationDictionary = {
       empty: 'No usage recorded yet.',
       usedOfLimit: '{used} of {limit}',
       usedUnlimited: '{used} used',
+      refunded: USAGE_REFUND_TRANSLATIONS.en,
     },
     features: {
       title: 'Included features',
@@ -5939,6 +5951,7 @@ export const en: TranslationDictionary = {
       MEMORY: 'Memory',
       CONTEXT_PACKS: 'Context packs',
       FILE_GENERATION: 'AI-written files',
+      FILE_TRANSFORM: 'File conversions and edits',
       PLUGIN_CALLS: 'Plugin calls',
       THREAD_GENERATION: 'Thread creations',
       DEEP_RESEARCH: 'Deep research',
@@ -6357,7 +6370,8 @@ export const en: TranslationDictionary = {
         imageDesc:
           'describe an image in the conversation you are already in and get it back in the thread, alongside the prompt that produced it.',
         fileGenName: 'File & document generation',
-        fileGenDesc: 'export any answer as PDF, DOCX, CSV, HTML, Markdown, TXT, or JSON.',
+        fileGenDesc:
+          'write a new file, convert or edit one you have, or export any answer as PDF, DOCX, XLSX, PPTX, HTML, Markdown, TXT or ZIP.',
       },
       architecture: {
         title: 'Built as independent services, not one monolith',

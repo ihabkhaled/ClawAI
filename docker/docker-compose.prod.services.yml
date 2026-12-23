@@ -214,6 +214,9 @@ services:
     # interpolated from the root .env at compose-up time.
     environment:
       OCR_ENABLED: ${OCR_ENABLED:-false}
+      # The file conversion worker, on the network only the two of them share. A constant of the stack, never an
+      # .env value: production needs nothing new in .env for it.
+      CONVERT_WORKER_URL: http://convert-worker:4023
     ports:
       - '127.0.0.1:4006:4006'
     volumes:
@@ -239,6 +242,56 @@ services:
       start_period: 30s
     networks:
       - claw-network
+      # The conversion worker, and nothing else.
+      - convert-link
+
+  # File conversion worker (file studio). It opens users' files with ffmpeg, qpdf, poppler, tesseract, 7-Zip and
+  # friends, so it holds nothing worth taking: no env_file, no secret, no certificate, no volume, no port, and one
+  # internal network whose only other member is file-service, its only caller. Every limit it obeys is a
+  # convert.* setting that file-service sends with the job. Pinned by tools/__tests__/convert-worker-compose.test.mjs.
+  convert-worker:
+    labels:
+      claw.service: convert-worker
+    logging: *claw-logging
+    build:
+      context: ..
+      dockerfile: apps/claw-convert-worker/Dockerfile
+    container_name: claw-convert-worker
+    restart: unless-stopped
+    init: true
+    read_only: true
+    # The only writable place: job files, wiped after each job. It counts against mem_limit.
+    tmpfs:
+      - /tmp:size=512m,mode=1777
+    # Measured inside these limits (2026-12-22): the engine smoke peaks at 330 MiB, 30 jobs sent at once at 1,061 MiB,
+    # no OOM kill. The kernel kills this container long before any other.
+    cpus: 2
+    mem_limit: 2g
+    memswap_limit: 2g
+    pids_limit: 256
+    oom_score_adj: 800
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
+    environment:
+      CONVERT_WORKER_PORT: '4023'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4023/api/v1/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    # NEVER claw-network: nothing authenticates a job but this network.
+    networks:
+      - convert-link
 
   audit-service:
     labels:
@@ -844,6 +897,11 @@ services:
     container_name: claw-file-generation-service
     restart: unless-stopped
     env_file: ../.env
+    environment:
+      # Every service listens on HTTPS only and the code default is http, so these are constants of the stack, never an
+      # .env value: without them a counted file or a translation fails on an old .env.
+      AUTH_SERVICE_URL: https://auth-service:4001
+      CHAT_SERVICE_URL: https://chat-service:4002
     ports:
       - '127.0.0.1:4013:4013'
     volumes:
@@ -2020,6 +2078,14 @@ networks:
   highlight-scan-uplink:
     name: claw-highlight-scan-uplink
     driver: bridge
+  # file-service <-> convert-worker, and nothing else. No route out, no address for the host.
+  convert-link:
+    name: claw-convert-link
+    driver: bridge
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.inhibit_ipv4: 'true'
   # live-service <-> video-downloader, and nothing else. No route out.
   downloader-link:
     name: claw-downloader-link

@@ -235,6 +235,10 @@ const MEDIA_SCRAPES = {
   'claw-payment-settings': { host: 'payment-service', port: 4018 },
   // The routing settings registry's health (ADR-295 addendum).
   'claw-routing-settings': { host: 'routing-service', port: 4004 },
+  // The settings registries of live, workspace and file generation (ADR-300).
+  'claw-live-settings': { host: 'live-service', port: 4022 },
+  'claw-workspace-settings': { host: 'workspace-service', port: 4014 },
+  'claw-file-generation-settings': { host: 'file-generation-service', port: 4013 },
 };
 
 // A panel that queries a metric nobody declares is an empty panel that reads as

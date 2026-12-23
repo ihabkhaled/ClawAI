@@ -102,7 +102,7 @@
       "file": "rules/05-frontend-components-and-hooks.md"
     },
     {
-      "bytes": 16422,
+      "bytes": 15889,
       "file": "rules/05-infra-rules.md"
     },
     {
@@ -154,7 +154,7 @@
       "file": "rules/13-external-library-wrappers-and-adapters.md"
     },
     {
-      "bytes": 5105,
+      "bytes": 5285,
       "file": "rules/14-shared-packages.md"
     },
     {
@@ -290,7 +290,7 @@
       "file": "rules/47-client-bundle-weight-and-barrel-boundaries.md"
     },
     {
-      "bytes": 7401,
+      "bytes": 7675,
       "file": "rules/48-lint-and-test-only-what-changed.md"
     },
     {
@@ -302,7 +302,7 @@
       "file": "rules/50-agentic-research-loop-and-narration.md"
     },
     {
-      "bytes": 11646,
+      "bytes": 11683,
       "file": "rules/51-router-candidates-and-model-window-fit.md"
     },
     {
@@ -390,7 +390,7 @@
       "file": "rules/72-production-images-install-from-the-lockfile.md"
     },
     {
-      "bytes": 8709,
+      "bytes": 9538,
       "file": "rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md"
     },
     {
@@ -402,7 +402,7 @@
       "file": "rules/75-a-new-service-is-not-done-until-it-runs-in-production.md"
     },
     {
-      "bytes": 12552,
+      "bytes": 12790,
       "file": "rules/76-business-and-operational-numbers-are-registry-settings.md"
     },
     {
@@ -416,7 +416,7 @@
   ],
   "skills": [
     {
-      "bytes": 55859,
+      "bytes": 58156,
       "file": "skills/00-index.md"
     },
     {
@@ -472,6 +472,10 @@
       "file": "skills/add-a-fetch-strategy.md"
     },
     {
+      "bytes": 8168,
+      "file": "skills/add-a-file-engine-or-format.md"
+    },
+    {
       "bytes": 3703,
       "file": "skills/add-a-grafana-dashboard.md"
     },
@@ -488,7 +492,7 @@
       "file": "skills/add-a-media-generation-provider.md"
     },
     {
-      "bytes": 24804,
+      "bytes": 25908,
       "file": "skills/add-a-new-service.md"
     },
     {
@@ -524,6 +528,10 @@
       "file": "skills/add-a-source-to-the-research-catalog.md"
     },
     {
+      "bytes": 4889,
+      "file": "skills/add-a-spreadsheet-function-to-the-evaluator.md"
+    },
+    {
       "bytes": 33351,
       "file": "skills/add-a-voice-note-or-transcription-path.md"
     },
@@ -536,7 +544,7 @@
       "file": "skills/add-an-answer-export-format.md"
     },
     {
-      "bytes": 6410,
+      "bytes": 6631,
       "file": "skills/add-an-archive-format.md"
     },
     {
@@ -548,7 +556,7 @@
       "file": "skills/add-an-outbound-http-destination.md"
     },
     {
-      "bytes": 7495,
+      "bytes": 7561,
       "file": "skills/add-an-upload-path.md"
     },
     {
@@ -568,7 +576,7 @@
       "file": "skills/add-library-adapter.md"
     },
     {
-      "bytes": 4031,
+      "bytes": 4383,
       "file": "skills/add-migration.md"
     },
     {
@@ -776,7 +784,7 @@
       "file": "skills/meter-a-paid-provider-call.md"
     },
     {
-      "bytes": 4396,
+      "bytes": 4397,
       "file": "skills/navigate-codebase.md"
     },
     {
@@ -852,6 +860,10 @@
       "file": "skills/run-the-file-model-matrix.md"
     },
     {
+      "bytes": 5246,
+      "file": "skills/run-the-file-studio-stack.md"
+    },
+    {
       "bytes": 7299,
       "file": "skills/run-the-qa-team.md"
     },
@@ -860,7 +872,7 @@
       "file": "skills/run-threads-generation-queue.md"
     },
     {
-      "bytes": 11567,
+      "bytes": 11920,
       "file": "skills/secure-every-change.md"
     },
     {
@@ -870,6 +882,10 @@
     {
       "bytes": 9519,
       "file": "skills/ship-a-feature-marketing-page.md"
+    },
+    {
+      "bytes": 4192,
+      "file": "skills/sync-the-watchdog-to-the-standalone-repo.md"
     },
     {
       "bytes": 4591,

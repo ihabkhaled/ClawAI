@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { FileTurnManager } from '../../../file-turn/managers/file-turn.manager';
 import { ChatMessagesService } from '../chat-messages.service';
 
 // A chat that holds an archive still takes a file the message itself asks for (ADR-315).
@@ -10,12 +11,18 @@ function setup(archiveFileIds: string[] | null) {
   const handle = vi.fn(async () => reply);
   const completeFixedReply = vi.fn();
   const service = Object.assign(Object.create(ChatMessagesService.prototype), {
-    archiveTurn: {
-      handle: vi.fn(async () =>
-        archiveFileIds === null ? null : { reply: null, fileIds: archiveFileIds },
-      ),
-    },
-    linkFileTurn: { handle },
+    // Routing sent no reading of files, so the archive and link steps decide for themselves.
+    fileTurn: new FileTurnManager(
+      {
+        handle: vi.fn(async () =>
+          archiveFileIds === null ? null : { reply: null, fileIds: archiveFileIds },
+        ),
+      } as never,
+      { handle } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    ),
     completeFixedReply,
   }) as { stepBeforeTheModel: (...args: unknown[]) => Promise<{ answered: boolean }> };
   const run = (content: string, metadata: Record<string, unknown> | null = null) =>

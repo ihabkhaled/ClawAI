@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { RuntimeProgressPanel } from '@/components/chat/runtime-progress';
@@ -78,5 +78,33 @@ describe('RuntimeProgressPanel', () => {
     );
     expect(screen.getByText(/OPENAI\/gpt-4o-mini/)).toBeInTheDocument();
     expect(screen.getByText('chat.tryingFallback')).toBeInTheDocument();
+  });
+  // A file job (convert, merge, make a file) sends progress steps but no token stream, so the
+  // Cancel button that lives in the live-stream card never showed and nobody could stop it.
+  it('offers Cancel on the progress card while a file job runs without a token stream', () => {
+    const onCancel = vi.fn();
+    render(<RuntimeProgressPanel onCancel={onCancel} isCancelling={false} />);
+    fireEvent.click(screen.getByRole('button', { name: 'chat.stream.cancel' }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps Cancel disabled while the cancel request is in flight', () => {
+    render(<RuntimeProgressPanel onCancel={vi.fn()} isCancelling />);
+    expect(screen.getByRole('button', { name: 'chat.stream.cancel' })).toBeDisabled();
+  });
+
+  it('shows one Cancel button, not two, when a token stream is live', () => {
+    render(
+      <RuntimeProgressPanel
+        onCancel={vi.fn()}
+        streamLive={{ content: 'partial', reasoning: '', isStreaming: true }}
+      />,
+    );
+    expect(screen.getAllByRole('button', { name: 'chat.stream.cancel' })).toHaveLength(1);
+  });
+
+  it('has no Cancel button when the caller gives none', () => {
+    render(<RuntimeProgressPanel />);
+    expect(screen.queryByRole('button', { name: 'chat.stream.cancel' })).not.toBeInTheDocument();
   });
 });

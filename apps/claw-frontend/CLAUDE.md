@@ -56,6 +56,13 @@ Every `PaygSurface` has a line on the usage page: add it to the surface label ma
 `constants/credit.constants.ts`, to `billing.credit.surface.*` in `types/i18n.types.ts` and in all
 13 locales. `LIVE_ENHANCE` (Live "Enhance") is the latest.
 
+## Tokens given back show under their usage bar (ADR-319, 2026-12-23)
+
+`UsageWindowBar` shows `window.refunded` (tokens returned for a file we could not make) as a small line under the bar, only
+when it is a finite number above 0; a missing field (older auth-service) reads as 0. The text is the plural phrase
+`billing.usage.refunded.<form>` (`usage-refund-translations.ts`, all six forms filled), the count is formatted with the app
+locale by `formatRefundedTokensText`. Keep the live modal and wallet chip free of it.
+
 ## The production image: one writable directory (2026-11-30)
 
 The runtime stage copies the standalone build as root and runs as `nextjs` (uid 1001). `.next/cache` is the one
@@ -1520,7 +1527,8 @@ The API-kind list also offers `BLUESKY_SEARCH`, `MASTODON_TAG` and `LEMMY_SEARCH
 
 - A file name in a tile or card uses `FileNameLabel` (`components/chat/file-name-label.tsx`): one line, clipped with
   `truncate-fixed`. Plain `truncate` wraps anywhere on touch screens (globals.css) and broke a long name into one
-  syllable per line inside a fixed-height tile, overflowing the composer tray.
+  syllable per line inside a fixed-height tile, overflowing the composer tray. The label is `w-fit`: as a full-width
+  block an Arabic name stood at the far edge of an English card, away from its icon.
 - A card with its own surface inside the user bubble sets its own text colour (`bg-card text-card-foreground`,
   `bg-muted text-foreground`): the bubble is `text-primary-foreground`, which in dark mode is dark, so the name and the
   Open / Download buttons were dark on a dark card. Checked in a phone browser in both themes.
@@ -1645,7 +1653,7 @@ and `ThreadArticleMarkdown`. A new markdown renderer must do the same and add `r
   of 5,000 units (1 per cell, 1 per row, 3 per table; about 4,500 cells). A cell is the larger of what a row
   writes and what it draws. Within the limits the input is the **same string**.
 - A cut table keeps its first part, then a note (13 locales) with a CSV built on click; formula-like cells get an
-  apostrophe and every cell is quoted. Past the budget a table is only in the download.
+  apostrophe (`csvSafeCell`, `@claw/shared-types`: the one guard, no own pattern) and every cell is quoted. Past the budget a table is only in the download.
 - Fenced, indented and raw HTML blocks are never cut. The line scan models only the CommonMark structure that
   decides this, including micromark's own quirks; `markdown-table-limit.parser.test.ts` checks it against the
   real parser with seeded random documents. Change a scan rule only with that test green.
@@ -2107,6 +2115,7 @@ are built: [watchdog UI](../../docs/05-frontend/watchdog-explorer-ui.md); what t
 ## Registry settings page (ADR-295, 2026-12-12)
 
 - `/admin/settings/[scope]` is the ONE page for every service registry setting; a new setting appears with no frontend edit.
+  A new scope also needs a name in `registry-setting-scope-translations.ts`: the area menu shows it, not the code.
   Never add a per-feature settings screen or write a bound, default or range in the frontend: validate with the `min`,
   `max` and `options` the server sent (`utilities/registry-settings.utility.ts`) and show the server's own sentence.
 - Reading is `ADMIN_SYSTEM_VIEW` (route), writing `ADMIN_SETTINGS_MANAGE` plus the row's `canEdit`. Every write sends
@@ -2293,3 +2302,62 @@ chat-service can answer a send with a finished file instead of a model run. The 
 read only through `readDeliveredFileIds` and shown by the normal attachment list; an archive reply keeps its own notice.
 A Compare, Consensus, Escalation or Deep research send may return `fileAnswer: true`: the reply is already in the thread,
 so refresh it and never show a "models are processing" toast or wait for a run.
+
+## The generated-file card
+
+1. Components `components/chat/file-*`; every text is in `locales/file-studio/<locale>.ts`, mounted at `chat.fileCard`.
+2. The server's `errorMessage` is never shown. A new `FileErrorCode` needs its key in `file-failure.utility.ts`
+   and a sentence per language (`file-card.utility.test.ts` fails otherwise). A refusal code also goes in
+   `FILE_REFUSED_ERROR_CODES`, so no Retry is offered. A new `errorParams.reason` or engine note goes in
+   `constants/file-reason.constants.ts`; one that is not there keeps the plain sentence of its code.
+   `file-studio-readers.utility.test.ts` reads the services' reason enums and fails on one with neither a sentence nor
+   a row in its list of codes the error sentence already covers.
+3. Watching is bounded (`utilities/file-watch.utility.ts`): stream, then polling with backoff, then a
+   "Check again" card. A download answered 410 shows the expired card.
+4. A refused project lists its problems from `resultInfo.issues` (`fileProjectIssues`). A refusal whose `window` is
+   `HOUR` is about failed jobs, not the files of the day, and offers no plan.
+5. A new upload type needs its extension in `UPLOAD_MIME_BY_EXTENSION` (`constants/upload-mime.constants.ts`): an
+   unlabelled file is stored as octet-stream and its text never reaches the model. A browser name file-service does
+   not know goes in `UPLOAD_MIME_ALIASES`.
+
+## Converted, deleted and sent files in a reply
+
+1. `metadata.fileTransform` (`{ results }`, as file-service answers) shows `FileTransformNotice`: files, "Download all",
+   what was not made and why, notes. `metadata.fileDelete` shows `FileDeleteCard`; `metadata.fileSend` shows
+   `FileSendCard`. Each is read by a `read...` utility that returns null for a shape it does not know.
+2. A delete or a send happens only on the user's click. The browser never holds the delete token, and rendering an old
+   message calls no server.
+3. After the final send click an answer without a known code is `DELIVERY_UNCERTAIN`, never a plain failure: the file
+   may have arrived.
+4. The reply text stays above converted and generated files (`readFileReplyText`): it carries notes such as "I used
+   report.docx from earlier" that are nowhere else. It is plain text, never Markdown, because it holds file names. Only
+   the delete, send, limit and archive cards replace it, in the reader's language.
+5. A picture, player or archive the chat hands back is drawn in `DeliveredFileFrame` (name and Download); pass
+   `isDelivered` to `MessageAttachments`. The same file attached by the user has neither.
+6. When a delete or send card is answered, focus moves to its outcome (`focus-when-shown.utility.ts`).
+7. Red text on the grey bubble needs `dark:text-red-400`, and a failure card is `bg-card`: `text-destructive` on
+   `bg-destructive/5` there is below 4.5:1 in both themes.
+8. Plan form: a blank files-per-day field means "platform default" and is left out of the request, or sent as `DEFAULT` when
+   the plan had its own cap; "Unlimited" is null.
+9. A reply the platform wrote itself carries the provider `CLAW` (model `file-turn`) or `FILE_GENERATION` (model `auto`),
+   the `InternalProvider` enum. A reader never sees those names: `describeAnsweringModel`, `describeExportedModel` and
+   `internalProviderLabel` (`message-model-label.utility.ts`) turn them into "File tools" (`chat.fileCard.toolsBadge`, 13
+   languages; exports keep the English word), and a reply that names nothing gets no badge. Used by the message badge, the
+   provenance and why-this-model panels, the thread header (`ChatThreadRoutingMeta`), the thread list preview, Markdown
+   export, the public share view and the admin per-user usage table. A new place that prints a provider and a model goes
+   through it. Not mapped here: the credit-ledger model column (no provider on the row) and snapshots a service wrote.
+10. A card's Download and Open buttons are named `fileActionName(label, filename)`: the visible word first, then the file
+    name (WCAG 2.5.3 Label in Name), in every language.
+11. The Files page refuses an oversize or empty file with the composer's translated sentence (`describeRefusedFileSentence`),
+    never an English string.
+12. Doubtful cells are named only in the reply text. The card no longer reads `ocr.numbersToCheck` (there is no
+    `chat.fileCard.ocr.checkNumbers`); an old stored card that still has the field shows nothing extra.
+13. A file turn reports stages `file-turn:<step>` (`FILE_TURN_STAGE_PREFIX`). Once one exists the live work log drops the research
+    planner's PLANNED line ("I can answer directly"), and so does the stored log of a platform-written reply
+    (`hasFileTurnStage`, `withoutPlannerLine`).
+14. The display font (Archivo, `editorialDisplay`) has its own metric-matched stand-in: `adjustFontFallback: false`,
+    `fallback: ['ArchivoFallback']`, three weighted `@font-face` rules over `local('Arial Bold')` in
+    `styles/display-font-fallback.css` (size-adjust 95.3 / 98.7 / 103.7 %). next/font's own stand-in was `local("Arial")` with
+    no weight, 8.8 % narrower than Archivo 800, and the title of `/features/files-from-chat` gained a line when the font
+    arrived (CLS 0.206 at 412 px). Page titles are boxed in `em`, not `ch` (`ch` is the width of "0" in whichever font is on
+    screen). Where Arial is absent (Android) the stand-in does not apply; the title can still move one line.

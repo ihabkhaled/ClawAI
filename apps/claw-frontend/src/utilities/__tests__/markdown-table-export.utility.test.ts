@@ -22,6 +22,9 @@ describe('markdownTableCsvCell', () => {
     '＝1+1',
     '＠x',
     ' =1+1',
+    '\u200B=1+1',
+    '\u202E+cmd|calc',
+    '\uFE66SUM(A1)',
   ])('stops %s from running as a formula', (cell) => {
     expect(markdownTableCsvCell(cell).startsWith(`"'`)).toBe(true);
   });

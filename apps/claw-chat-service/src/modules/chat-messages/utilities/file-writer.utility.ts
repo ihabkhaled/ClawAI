@@ -109,6 +109,11 @@ export function stripWriterReasoning(content: string): string {
   return answer === '' ? content : answer;
 }
 
+/** Set on a send of a surface: the file step alone answers it, no model does. */
+export function fileTurnOnlyField(raw: unknown): { fileTurnOnly?: true } {
+  return raw === true ? { fileTurnOnly: true } : {};
+}
+
 /** `{ fileWriter }` when the event carries a well-formed one, else `{}`. */
 export function fileWriterField(raw: unknown): { fileWriter?: FileContentCandidate } {
   const fileWriter = parseFileWriter(raw);

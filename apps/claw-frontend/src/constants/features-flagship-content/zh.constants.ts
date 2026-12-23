@@ -1,3 +1,4 @@
+import { ZH_FILES_FROM_CHAT_CONTENT } from '@/constants/files-from-chat-content/zh.constants';
 import { FeatureCapability } from '@/enums/feature-capability.enum';
 import type { FeaturesFlagshipDictionary } from '@/types/features-cluster.types';
 
@@ -7,8 +8,7 @@ export const ZH_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
   cardSummaries: {
     [FeatureCapability.MULTIMODAL_AI]:
       '语音与视频留言、为看不见图像的模型描述图片的辅助模型，以及能挑选可处理该附件的模型的路由。',
-    [FeatureCapability.FILES_FROM_CHAT]:
-      '用日常语言要一份 PDF、电子表格或演示文稿，就能拿到一个真正的文件，并由撰写它的模型命名。',
+    [FeatureCapability.FILES_FROM_CHAT]: ZH_FILES_FROM_CHAT_CONTENT.cardSummary,
     [FeatureCapability.SMART_ATTACHMENTS]:
       '把文档、代码、媒体甚至整个压缩包拖进聊天；每次上传都会经过病毒扫描，并为模型提取其中的文本。',
     [FeatureCapability.NARRATED_RESEARCH]:
@@ -89,62 +89,7 @@ export const ZH_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
       productNote:
         '语音与视频留言、转写以及感知模态的路由均已上线；视觉辅助是一项方案功能，由运营方通过指定辅助模型来开启。',
     },
-    [FeatureCapability.FILES_FROM_CHAT]: {
-      seo: {
-        title: '从聊天生成文件：PDF、DOCX、XLSX、PPTX 与 ZIP',
-        description:
-          '用日常语言向 ClawAI 要一份文档、电子表格、演示文稿或压缩包，即可下载 PDF、DOCX、XLSX、PPTX、ZIP 等十种格式之一的真实文件，并由模型为它命名和撰写摘要。',
-        keywords: ['AI 生成 PDF', 'AI 创建电子表格', 'AI 演示文稿生成器'],
-      },
-      eyebrow: '功能',
-      title: '从聊天生成文件',
-      summary:
-        '说一句“把这个做成 PDF”或“把那些放进电子表格”，ClawAI 交给你的就是一个文件，而不是一段需要你复制的文字。模型撰写内容，格式适配器构建文件，结果就放在对话里，随时可以下载。',
-      sections: [
-        {
-          id: 'ten-formats-from-plain-language',
-          heading: '一句日常语言请求，十种文件格式',
-          paragraphs: [
-            '像“把这份计划做成 PDF”或“把这张表导出为 CSV”这样的请求会被识别出来，并交给文件生成处理。支持的格式有 PDF、DOCX、XLSX、PPTX、ZIP、HTML、Markdown、纯文本、CSV 和 JSON——每种格式都有自己的适配器，因此电子表格有真正的单元格，演示文稿有真正的幻灯片，而不是一整张长页面。',
-          ],
-        },
-        {
-          id: 'named-by-the-model',
-          heading: '由撰写它的模型命名并概括',
-          paragraphs: [
-            '模型会为每个文件起一个最长 120 个字符的描述性标题，并写一句话摘要，显示在聊天中的文件卡片上，而不是“document (3).pdf”这样的名字。阿拉伯文、中文、印地文或任何其他文字的标题都会按原样保留，不会被音译。',
-            '另外，任何一条回答都可以一键导出为 Markdown、TXT、HTML、DOCX、PDF、XLSX、PPTX 或 ZIP。这些导出只是转换你已有的回答，因此永远不会占用你每日的文件额度。',
-          ],
-        },
-        {
-          id: 'downloads-and-allowances',
-          heading: '私密下载，以及每个方案都有的每日额度',
-          paragraphs: [
-            '只有创建文件的人才能通过经过身份验证的链接下载它。下载链接在一小时内有效；之后你可以免费重新构建同一个文件，或者让模型用新内容重新生成。',
-            '每个方案（包括免费方案）都有一个由运营方设定的 AI 撰写文件每日额度，更高的档位会提高或取消这个上限。撰写本身同样计入你的常规用量额度，以先达到的那个限制为准。',
-          ],
-        },
-      ],
-      faq: [
-        {
-          question: 'ClawAI 能创建哪些文件格式？',
-          answer:
-            '十种：PDF、DOCX、XLSX、PPTX、ZIP、HTML、Markdown、纯文本、CSV 和 JSON。回答导出支持其中八种——Markdown、TXT、HTML、DOCX、PDF、XLSX、PPTX 和 ZIP。',
-        },
-        {
-          question: '为什么我的下载链接失效了？',
-          answer:
-            '生成的文件在一小时内可以下载。之后请打开文件卡片重新构建——内容相同，不收费——如果想要重写内容，也可以让模型重新生成。',
-        },
-        {
-          question: '我能生成的文件数量有上限吗？',
-          answer:
-            '有，每个方案都有一个由运营方设定的每日额度，免费方案同样可用。导出你已有的回答不计入这个额度。',
-        },
-      ],
-      productNote:
-        '文件生成是一个独立的服务，每种格式对应一个适配器，并有自己的计量维度（FILE_GENERATION），与普通聊天用量分开。',
-    },
+    [FeatureCapability.FILES_FROM_CHAT]: ZH_FILES_FROM_CHAT_CONTENT.page,
     [FeatureCapability.SMART_ATTACHMENTS]: {
       seo: {
         title: '智能附件：压缩包、媒体与病毒扫描',

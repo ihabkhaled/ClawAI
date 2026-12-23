@@ -1,0 +1,39 @@
+{
+  "name": "@claw/shared-output-verify",
+  "version": "1.327.1",
+  "private": true,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "typecheck": "node ../../tools/typescript/run-ts7.mjs --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/typecheck.tsbuildinfo",
+    "build": "node ../../tools/typescript/build.mjs -p tsconfig.build.json",
+    "lint": "oxlint --type-aware src/",
+    "lint:fix": "oxlint --type-aware src/ --fix",
+    "test": "vitest run",
+    "test:related": "vitest related --run --passWithNoTests",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@claw/shared-settings": "*",
+    "@claw/shared-types": "*",
+    "csv-parse": "^7.0.3",
+    "fast-xml-parser": "^5.12.1",
+    "hyparquet": "^1.35.3",
+    "pdfjs-dist": "^6.5.438",
+    "smol-toml": "^1.9.1",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@swc/core": "^1.16.31",
+    "docx": "^9.19.0",
+    "hyparquet-writer": "^0.18.12",
+    "jszip": "^3.10.2",
+    "pdf-lib": "^1.17.1",
+    "pptxgenjs": "^4.0.1",
+    "tsc-alias": "^1.9.12",
+    "typescript": "6.0.3",
+    "unplugin-swc": "^2.0.0",
+    "vitest": "5.1.2"
+  },
+  "type": "module"
+}

@@ -19,6 +19,8 @@ import { BillingEntitlementReconcileConsumer } from './consumers/billing-entitle
 import { EntitlementReconciliationService } from './services/entitlement-reconciliation.service';
 import { PaymentEntitlementClient } from './clients/payment-entitlement.client';
 import { FeatureUsageConsumptionService } from '../quota/services/feature-usage-consumption.service';
+import { FileTryRefundService } from './services/file-try-refund.service';
+import { FileTryRefundSweeperService } from './services/file-try-refund-sweeper.service';
 import { RuntimeAdmissionInternalController } from './controllers/runtime-admission-internal.controller';
 import { RuntimeAdmissionService } from './services/runtime-admission.service';
 import { ThreadJobBudgetInternalController } from './controllers/thread-job-budget-internal.controller';
@@ -57,6 +59,8 @@ import { DeepResearchAllowanceModule } from '../deep-research-allowance/deep-res
     EntitlementReconciliationService,
     PaymentEntitlementClient,
     FeatureUsageConsumptionService,
+    FileTryRefundService,
+    FileTryRefundSweeperService,
     RuntimeAdmissionService,
     ThreadJobBudgetRepository,
     ThreadJobBudgetFreeMeterRepository,

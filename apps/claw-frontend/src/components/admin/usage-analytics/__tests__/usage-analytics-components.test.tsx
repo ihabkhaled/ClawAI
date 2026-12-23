@@ -51,6 +51,19 @@ describe('UserUsageModelsTable', () => {
     expect(screen.getByText('USD 1.234567')).toBeTruthy();
   });
 
+  it('says "File tools" for the platform file-tool lane, never CLAW or file-turn', () => {
+    render(
+      <UserUsageModelsTable
+        models={[model({ provider: 'CLAW', model: 'file-turn' })]}
+        truncated={false}
+        t={t}
+      />,
+    );
+    expect(screen.getByText('chat.fileCard.toolsBadge')).toBeTruthy();
+    expect(screen.queryByText('CLAW')).toBeNull();
+    expect(screen.queryByText('file-turn')).toBeNull();
+  });
+
   it('says so when nothing was used, and when the list was cut', () => {
     const { rerender } = render(<UserUsageModelsTable models={[]} truncated={false} t={t} />);
     expect(screen.getByText('usageAnalytics.modelsEmpty')).toBeTruthy();

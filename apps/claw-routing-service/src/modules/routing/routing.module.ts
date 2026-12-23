@@ -7,6 +7,8 @@ import { GeminiRouterAdapter } from './adapters/gemini-router.adapter';
 import { LegacyLocalRouterAdapter } from './adapters/legacy-local-router.adapter';
 import { OllamaCloudRouterAdapter } from './adapters/ollama-cloud-router.adapter';
 import { RoutingController } from './controllers/routing.controller';
+import { TurnIntentInternalController } from './controllers/turn-intent-internal.controller';
+import { TurnIntentService } from './services/turn-intent.service';
 import { ConnectorCredentialService } from './services/connector-credential.service';
 import { RoutingService } from './services/routing.service';
 import { CloudRouterManager } from './managers/cloud-router.manager';
@@ -47,7 +49,7 @@ import { RouterShadowEvaluationManager } from './managers/router-shadow-evaluati
   // reasons over — before this it was handed the deterministic pick with every
   // capability field blank.
   imports: [IntelligenceModule, WorkflowsModule, RouterModelsModule, TunableSettingsModule],
-  controllers: [RoutingController],
+  controllers: [RoutingController, TurnIntentInternalController],
   providers: [
     RoutingService,
     RoutingManager,
@@ -87,6 +89,7 @@ import { RouterShadowEvaluationManager } from './managers/router-shadow-evaluati
     NamedModelRequestManager,
     // ADR-218: model-decided turn intent, on the router's chain and wallet.
     TurnIntentManager,
+    TurnIntentService,
     LlamacppHealthManager,
     RoutingPoliciesRepository,
     RoutingDecisionsRepository,

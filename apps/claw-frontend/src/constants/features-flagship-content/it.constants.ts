@@ -1,3 +1,4 @@
+import { IT_FILES_FROM_CHAT_CONTENT } from '@/constants/files-from-chat-content/it.constants';
 import { FeatureCapability } from '@/enums/feature-capability.enum';
 import type { FeaturesFlagshipDictionary } from '@/types/features-cluster.types';
 
@@ -7,8 +8,7 @@ export const IT_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
   cardSummaries: {
     [FeatureCapability.MULTIMODAL_AI]:
       'Note vocali e video, un assistente che descrive le immagini ai modelli che non vedono, e un instradamento che sceglie un modello capace di gestire l’allegato.',
-    [FeatureCapability.FILES_FROM_CHAT]:
-      'Chiedi un PDF, un foglio di calcolo o una presentazione a parole tue e ricevi un file vero, con il nome dato dal modello che l’ha scritto.',
+    [FeatureCapability.FILES_FROM_CHAT]: IT_FILES_FROM_CHAT_CONTENT.cardSummary,
     [FeatureCapability.SMART_ATTACHMENTS]:
       'Trascina in chat documenti, codice, file multimediali o interi archivi; ogni caricamento viene analizzato dall’antivirus e il suo testo estratto per il modello.',
     [FeatureCapability.NARRATED_RESEARCH]:
@@ -90,66 +90,7 @@ export const IT_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
       productNote:
         'Note vocali e video, trascrizione e instradamento consapevole della modalità sono già rilasciati; l’assistente visivo è una funzionalità di piano che un operatore attiva assegnando un modello di supporto.',
     },
-    [FeatureCapability.FILES_FROM_CHAT]: {
-      seo: {
-        title: 'File dalla chat: PDF, DOCX, XLSX, PPTX e ZIP',
-        description:
-          'Chiedi a ClawAI un documento, un foglio di calcolo, una presentazione o un archivio a parole tue e scarica un file vero in uno di dieci formati, con nome e riassunto scritti dal modello.',
-        keywords: [
-          'generare PDF con AI',
-          'creare fogli di calcolo con AI',
-          'generatore PowerPoint AI',
-        ],
-      },
-      eyebrow: 'Funzionalità',
-      title: 'File dalla chat',
-      summary:
-        'Di’ «trasformalo in PDF» o «mettilo in un foglio di calcolo» e ClawAI ti consegna un file, non un blocco di testo da copiare. Il modello scrive il contenuto, un adattatore di formato costruisce il file e il risultato resta nella conversazione, pronto da scaricare.',
-      sections: [
-        {
-          id: 'ten-formats-from-plain-language',
-          heading: 'Dieci formati di file da una richiesta a parole tue',
-          paragraphs: [
-            'Una richiesta come «crea un PDF di questo piano» o «esporta la tabella in CSV» viene riconosciuta e inviata alla generazione di file. I formati supportati sono PDF, DOCX, XLSX, PPTX, ZIP, HTML, Markdown, testo semplice, CSV e JSON — ognuno costruito dal proprio adattatore, così un foglio di calcolo ha celle vere e una presentazione ha diapositive vere invece di un’unica lunga pagina.',
-          ],
-        },
-        {
-          id: 'named-by-the-model',
-          heading: 'Nome e riassunto dati dal modello che l’ha scritto',
-          paragraphs: [
-            'Invece di «documento (3).pdf», il modello assegna a ogni file un titolo descrittivo fino a 120 caratteri e un riassunto di una frase, che compaiono sulla scheda del file in chat. I titoli in arabo, cinese, hindi o in qualsiasi altra scrittura restano come sono stati scritti, senza traslitterazione.',
-            'A parte questo, qualsiasi singola risposta si può esportare con un clic in Markdown, TXT, HTML, DOCX, PDF, XLSX, PPTX o ZIP. Queste esportazioni convertono una risposta che hai già, quindi non contano mai nel tuo limite giornaliero di file.',
-          ],
-        },
-        {
-          id: 'downloads-and-allowances',
-          heading: 'Download privati, e un limite giornaliero su ogni piano',
-          paragraphs: [
-            'Solo chi ha creato un file può scaricarlo, tramite un link autenticato. Il download resta disponibile per un’ora; dopo puoi ricostruire lo stesso file gratuitamente, oppure chiedere al modello di rigenerarlo con contenuti nuovi.',
-            'Ogni piano, compreso Free, ha un limite giornaliero di file scritti dall’AI fissato dall’operatore, e i piani superiori lo alzano o lo eliminano. Alla scrittura in sé si applica anche il tuo normale limite di utilizzo, e vale quello che viene raggiunto per primo.',
-          ],
-        },
-      ],
-      faq: [
-        {
-          question: 'Quali formati di file può creare ClawAI?',
-          answer:
-            'Dieci: PDF, DOCX, XLSX, PPTX, ZIP, HTML, Markdown, testo semplice, CSV e JSON. L’esportazione delle risposte ne copre otto — Markdown, TXT, HTML, DOCX, PDF, XLSX, PPTX e ZIP.',
-        },
-        {
-          question: 'Perché il mio link di download ha smesso di funzionare?',
-          answer:
-            'I file generati restano scaricabili per un’ora. Dopo, apri la scheda del file e ricostruiscilo — stesso contenuto, senza costi — oppure chiedi al modello di rigenerarlo se vuoi che venga riscritto.',
-        },
-        {
-          question: 'C’è un limite al numero di file che posso generare?',
-          answer:
-            'Sì, un limite giornaliero per piano fissato dall’operatore, disponibile anche sul piano Free. Esportare una risposta che hai già non conta ai fini di questo limite.',
-        },
-      ],
-      productNote:
-        'La generazione di file è un servizio a sé, con un adattatore per ogni formato e una propria superficie di misurazione (FILE_GENERATION), separata dal normale utilizzo della chat.',
-    },
+    [FeatureCapability.FILES_FROM_CHAT]: IT_FILES_FROM_CHAT_CONTENT.page,
     [FeatureCapability.SMART_ATTACHMENTS]: {
       seo: {
         title: 'Allegati intelligenti: archivi, media e scansione antivirus',

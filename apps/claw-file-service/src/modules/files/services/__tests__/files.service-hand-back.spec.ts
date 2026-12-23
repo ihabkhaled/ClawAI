@@ -33,17 +33,18 @@ function setup() {
     { processFile } as never,
     {} as never,
   );
-  const store = (mimeType: string, options?: { handBack: boolean }) =>
+  const store = (mimeType: string, options?: { handBack: boolean }, extra: object = {}) =>
     service.createInternalFile(
       {
         userId: 'u1',
         filename: 'a.bin',
         mimeType,
         contentBase64: Buffer.from('bytes').toString('base64'),
+        ...extra,
       },
       options,
     );
-  return { store, processFile, saveExtractionResult };
+  return { store, create, processFile, saveExtractionResult };
 }
 
 describe('a handed-back audio, video or archive is never processed (no transcription charge)', () => {
@@ -69,6 +70,16 @@ describe('a handed-back audio, video or archive is never processed (no transcrip
 
     await store('text/plain', { handBack: true });
 
+    expect(processFile).toHaveBeenCalled();
+  });
+
+  it('platform media stored to be read keeps its origin and is read', async () => {
+    const { store, create, processFile } = setup();
+    const provenance = { origin: 'platform', platform: 'YOUTUBE' };
+
+    await store('video/mp4', undefined, { provenance });
+
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ provenance }));
     expect(processFile).toHaveBeenCalled();
   });
 

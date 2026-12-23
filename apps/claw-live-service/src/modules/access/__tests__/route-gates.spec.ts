@@ -98,11 +98,14 @@ const ROUTES: Readonly<Record<string, Gate | readonly [Gate, Enforcement]>> = {
   // Chat link analysis: chat-service's calls, never a user's.
   'POST internal/media-links/describe': 'SERVICE',
   'POST internal/media-links/fetch': 'SERVICE',
+  'POST internal/platform-media/deliver': 'SERVICE',
 
   // Highlight Studio
   'GET highlights/config': 'STATUS',
   // The plan limits for visitors (marketing and pricing pages): not behind the feature switch, no price.
   'GET highlights/plans': 'PUBLIC',
+  // Read by Prometheus on the Docker network; nginx never routes it (tools/__tests__ metrics checks).
+  'GET metrics': 'PUBLIC',
   'POST highlights/sources/probe': newWork(
     'highlights/media/services/highlight-probe-route.service.ts',
   ),

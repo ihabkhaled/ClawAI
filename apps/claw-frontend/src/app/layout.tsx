@@ -13,6 +13,7 @@ import { getDirection, getHtmlLanguage, isSupportedLocale } from '@/utilities/lo
 
 import { editorialDisplay, editorialMono, inter } from './fonts';
 import '@/styles/animations.css';
+import '@/styles/display-font-fallback.css';
 import './globals.css';
 import { Providers } from './providers';
 

@@ -47,6 +47,8 @@ export const DEFAULT_KNOWN_COMPOSE_SERVICES: readonly string[] = [
   'highlight-worker',
   // yt-dlp, run away from live-service's secrets
   'video-downloader',
+  // Opens users' files for file-service: no secret, no port, one internal network
+  'convert-worker',
 
   // Security watchdog and its own database (ADR-274)
   'security-watchdog',
@@ -126,6 +128,7 @@ export const DEFAULT_BACKEND_COMPOSE_SERVICES: readonly string[] = [
   'thread-generation-service',
   'plugin-service',
   'live-service',
+  'convert-worker',
 ];
 
 /**

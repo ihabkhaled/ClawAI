@@ -346,10 +346,21 @@ describe('a format only the renderer writes', () => {
       result: rendered,
     });
     expect(generate).toHaveBeenCalledWith(
-      expect.objectContaining({ content: '# Solar\n\nThe page text.', format: 'PDF' }),
+      expect.objectContaining({
+        content: '# Solar\n\nThe page text.',
+        format: 'PDF',
+        reservationId: 'r1',
+      }),
     );
     expect(reply?.response.fileGenerationId).toBe('gen-1');
-    expect(access.settleFeature).toHaveBeenCalledWith('r1', 'CONSUME');
+    // No model wrote it, and the renderer consumes the slot once the file is verified.
+    expect(access.reserveFeature).toHaveBeenCalledWith(
+      'u1',
+      'FILE_TRANSFORM',
+      expect.any(String),
+      expect.any(String),
+    );
+    expect(access.settleFeature).not.toHaveBeenCalled();
   });
 
   it('refuses before rendering when the file allowance is used up', async () => {

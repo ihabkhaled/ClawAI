@@ -20,6 +20,7 @@ test('the standalone coding-agent submodule is not absorbed by npm workspaces', 
     'apps/claw-*-service',
     'apps/claw-frontend',
     'apps/claw-security-watchdog',
+    'apps/claw-convert-worker',
   ]);
   assert.equal(
     Object.hasOwn(lockfile.packages, EXTENSION_PATH),

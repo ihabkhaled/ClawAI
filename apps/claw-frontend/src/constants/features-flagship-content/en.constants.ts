@@ -1,3 +1,4 @@
+import { EN_FILES_FROM_CHAT_CONTENT } from '@/constants/files-from-chat-content/en.constants';
 import { FeatureCapability } from '@/enums/feature-capability.enum';
 import type { FeaturesFlagshipDictionary } from '@/types/features-cluster.types';
 
@@ -7,8 +8,7 @@ export const EN_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
   cardSummaries: {
     [FeatureCapability.MULTIMODAL_AI]:
       'Voice and video notes, a helper that describes images for models that cannot see, and routing that picks a model able to handle the attachment.',
-    [FeatureCapability.FILES_FROM_CHAT]:
-      'Ask for a PDF, a spreadsheet or a slide deck in plain language and get a real file back, named by the model that wrote it.',
+    [FeatureCapability.FILES_FROM_CHAT]: EN_FILES_FROM_CHAT_CONTENT.cardSummary,
     [FeatureCapability.SMART_ATTACHMENTS]:
       'Drop documents, code, media or whole archives into the chat; every upload is virus-scanned and its text extracted for the model.',
     [FeatureCapability.NARRATED_RESEARCH]:
@@ -90,62 +90,7 @@ export const EN_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
       productNote:
         'Voice and video notes, transcription and modality-aware routing are shipped; the vision helper is a plan feature that an operator switches on by assigning a helper model.',
     },
-    [FeatureCapability.FILES_FROM_CHAT]: {
-      seo: {
-        title: 'Files from chat: PDF, DOCX, XLSX, PPTX and ZIP',
-        description:
-          'Ask ClawAI for a document, spreadsheet, slide deck or archive in plain language and download a real file in one of ten formats, named and summarised by the model.',
-        keywords: ['AI generate PDF', 'AI create spreadsheet', 'AI PowerPoint generator'],
-      },
-      eyebrow: 'Feature',
-      title: 'Files from chat',
-      summary:
-        'Say “make this a PDF” or “put that in a spreadsheet” and ClawAI hands you a file, not a block of text to copy. The model writes the content, a format adapter builds the file, and the result sits in the conversation ready to download.',
-      sections: [
-        {
-          id: 'ten-formats-from-plain-language',
-          heading: 'Ten file formats from a plain-language request',
-          paragraphs: [
-            'A request such as “create a PDF of this plan” or “export the table as CSV” is recognised and sent to file generation. The supported formats are PDF, DOCX, XLSX, PPTX, ZIP, HTML, Markdown, plain text, CSV and JSON — each built by its own adapter, so a spreadsheet has real cells and a slide deck has real slides rather than one long page.',
-          ],
-        },
-        {
-          id: 'named-by-the-model',
-          heading: 'Named and summarised by the model that wrote it',
-          paragraphs: [
-            'Instead of “document (3).pdf”, the model gives each file a descriptive title of up to 120 characters and a one-sentence summary, which appear on the file card in the chat. Titles in Arabic, Chinese, Hindi or any other script are kept as written rather than transliterated.',
-            'Separately, any single answer can be exported with one click as Markdown, TXT, HTML, DOCX, PDF, XLSX, PPTX or ZIP. Those exports convert an answer you already have, so they never count against your daily file allowance.',
-          ],
-        },
-        {
-          id: 'downloads-and-allowances',
-          heading: 'Private downloads, and a daily allowance on every plan',
-          paragraphs: [
-            'Only the person who created a file can download it, through an authenticated link. The download stays available for one hour; after that you can rebuild the same file for free, or ask the model to regenerate it with fresh content.',
-            'Every plan, including Free, has a daily allowance of AI-written files set by the operator, and higher tiers raise it or remove the cap. Your normal usage allowance also applies to the writing itself, and whichever limit is reached first applies.',
-          ],
-        },
-      ],
-      faq: [
-        {
-          question: 'Which file formats can ClawAI create?',
-          answer:
-            'Ten: PDF, DOCX, XLSX, PPTX, ZIP, HTML, Markdown, plain text, CSV and JSON. Answer export covers eight of them — Markdown, TXT, HTML, DOCX, PDF, XLSX, PPTX and ZIP.',
-        },
-        {
-          question: 'Why did my download link stop working?',
-          answer:
-            'Generated files stay downloadable for one hour. After that, open the file card and rebuild it — the same content, at no cost — or ask the model to regenerate it if you want it rewritten.',
-        },
-        {
-          question: 'Is there a limit on how many files I can generate?',
-          answer:
-            'Yes, a daily allowance per plan that the operator sets, and it is available on Free as well. Exporting an answer you already have does not count toward it.',
-        },
-      ],
-      productNote:
-        'File generation is its own service with one adapter per format and its own metered surface (FILE_GENERATION), separate from ordinary chat usage.',
-    },
+    [FeatureCapability.FILES_FROM_CHAT]: EN_FILES_FROM_CHAT_CONTENT.page,
     [FeatureCapability.SMART_ATTACHMENTS]: {
       seo: {
         title: 'Smart attachments: archives, media and virus scanning',

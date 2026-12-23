@@ -1,5 +1,5 @@
 import type { AddressResolver } from '@claw/shared-utilities';
-import type { LinkFileResultCode } from '@claw/shared-types';
+import type { FileProvenance, LinkFileResultCode } from '@claw/shared-types';
 
 export type LinkDownloadOptions = {
   maxBytes: number;
@@ -18,6 +18,8 @@ export type LinkSource = {
   buffer: Buffer;
   /** Set when the source is already a stored file of the user's. */
   fileId?: string;
+  /** Kept by every file made from the source. Absent: an ordinary upload. */
+  provenance?: FileProvenance;
 };
 
 export type LinkSourceOutcome =

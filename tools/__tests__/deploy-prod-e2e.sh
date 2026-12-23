@@ -574,13 +574,44 @@ assert_equals "an unhealthy file-service does not record the SHA" "$(deployed_sh
 assert_contains "an unhealthy file-service records failed status" "$(cat "$PROD/.deploy/status.json")" '"state":"failed"'
 assert_contains "an unhealthy file-service keeps the bounded failure code" "$(cat "$PROD/.deploy/status.json")" '"failureCode":"DEPLOYMENT_FAILED"'
 
-# file-service alone changed: it is recreated and waited for; no caller moves.
+# ─── The conversion worker is healthy ALONE before file-service, its only caller ─
+# Its first release also creates the network the two share, so this is the first container move of that release.
 printf '%s\n' "$SHA_FS_BROKEN" >"$PROD/.deploy/deployed-sha"
+SHA_CONVERT="$(commit_two apps/claw-convert-worker/src/main.ts apps/claw-file-service/src/main.ts 'conversion worker and file-service code')"
+reset_docker_log
+out="$(deploy "$SHA_CONVERT")"
+assert_contains "a conversion worker plus file-service deployment succeeds" "$out" "Deployment successful"
+assert_equals "the conversion worker is recreated exactly once" "$(up_line_count convert-worker)" "1"
+assert_equals "file-service is recreated exactly once after the worker" "$(up_line_count file-service)" "1"
+cw_line="$(up_line_number convert-worker)"
+fs_line="$(up_line_number file-service)"
+assert_equals "the conversion worker is recreated ALONE" "$(sed -n "${cw_line:-0}p" "$CLAW_STUB_LOG" | grep -c 'file-service' || true)" "0"
+health_line="$(first_line_after 'inspect.*cid-convert-worker' "${cw_line:-0}")"
+if [ -n "$health_line" ] && [ -n "$fs_line" ] && [ "$cw_line" -lt "$health_line" ] && [ "$health_line" -lt "$fs_line" ]; then
+  ok "the conversion worker is recreated and inspected for health BEFORE file-service is recreated"
+else
+  bad "the conversion worker is recreated and inspected for health BEFORE file-service is recreated" "worker: ${cw_line:-none}, health: ${health_line:-none}, file-service: ${fs_line:-none}"
+fi
+assert_equals "the conversion worker deployment is recorded" "$(deployed_sha)" "$SHA_CONVERT"
+
+# The worker does not turn healthy: file-service and everything else keep running as they were.
+SHA_CONVERT_BROKEN="$(commit_two apps/claw-convert-worker/src/main.ts apps/claw-file-service/src/main.ts 'conversion worker that will not start')"
+reset_docker_log
+out="$(CLAW_STUB_UNHEALTHY_CID=cid-convert-worker deploy "$SHA_CONVERT_BROKEN")"
+assert_contains "an unhealthy conversion worker is named" "$out" "convert-worker did not become healthy"
+assert_contains "the failure says file-service was not recreated" "$out" "file-service was not recreated"
+assert_contains "the failure dumps the worker's logs" "$out" "last 200 log lines: convert-worker"
+assert_equals "no application container moves after a failed conversion worker" "$(grep -c ' up -d .*\(file-service\|live-service\|plugin-service\|workspace-service\)' "$CLAW_STUB_LOG" || true)" "0"
+assert_equals "an unhealthy conversion worker does not record the SHA" "$(deployed_sha)" "$SHA_CONVERT"
+
+# file-service alone changed: it is recreated and waited for; no caller moves.
+printf '%s\n' "$SHA_CONVERT_BROKEN" >"$PROD/.deploy/deployed-sha"
 SHA_FS_ONLY="$(commit_change apps/claw-file-service/src/main.ts 'file-service code only')"
 reset_docker_log
 out="$(deploy "$SHA_FS_ONLY")"
 assert_contains "a file-service-only deployment succeeds" "$out" "Deployment successful"
 assert_equals "file-service alone is recreated once" "$(up_line_count file-service)" "1"
+assert_equals "the conversion worker is not touched when it is not in the plan" "$(up_line_count convert-worker)" "0"
 assert_equals "no caller moves for a file-service-only change" "$(grep -c ' up -d .*\(live-service\|plugin-service\|workspace-service\|highlight-worker\)' "$CLAW_STUB_LOG" || true)" "0"
 assert_equals "the file-service-only deployment is recorded" "$(deployed_sha)" "$SHA_FS_ONLY"
 

@@ -1,7 +1,7 @@
 import { detectUrlsInText } from '@claw/shared-utilities';
 
 import { type ChatMessage, MessageRole } from '../../../generated/prisma';
-import { DELIVERED_FILE_IDS_METADATA_KEY } from '../constants/link-file.constants';
+import { DELIVERED_FILE_IDS_METADATA_KEY, GENERATED_KINDS } from '../constants/link-file.constants';
 import type { GeneratedRef, LinkFilePlan, LinkFileSources } from '../types/link-file-turn.types';
 import { fileIdsOf } from './archive-turn.utility';
 import { deliverableLink, namedFormat } from './link-file-planner.utility';
@@ -113,13 +113,8 @@ function metadataOf(message: ChatMessage, key: string): unknown {
 function generationOf(message: ChatMessage): GeneratedRef | undefined {
   const type = metadataOf(message, 'type');
   const id = metadataOf(message, 'generationId');
-  if (typeof id !== 'string') {
-    return undefined;
-  }
-  if (type === 'image_generation') {
-    return { kind: 'image', id };
-  }
-  return type === 'file_generation' ? { kind: 'file', id } : undefined;
+  const kind = typeof type === 'string' ? GENERATED_KINDS.get(type) : undefined;
+  return typeof id === 'string' && kind !== undefined ? { kind, id } : undefined;
 }
 
 function deliveredFileIdOf(message: ChatMessage): string | undefined {

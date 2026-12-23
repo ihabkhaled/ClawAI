@@ -44,6 +44,7 @@ export class MediaLinkFileStoreClient {
         filename: request.filename,
         mimeType: request.mimeType,
         contentBase64: bytes.toString('base64'),
+        provenance: request.provenance,
       }),
       signal: AbortSignal.timeout(MEDIA_LINK_STORE_TIMEOUT_MS),
     });

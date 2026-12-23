@@ -55,6 +55,11 @@ export const cancelAudioSchema = z.object({ userId: z.string().min(1).max(100) }
 
 export type CancelAudioDto = z.infer<typeof cancelAudioSchema>;
 
+/** Query of the internal stored-file route: the owner the row must belong to. */
+export const storedAudioFileQuerySchema = z.object({ userId: z.string().min(1).max(100) });
+
+export type StoredAudioFileQueryDto = z.infer<typeof storedAudioFileQuerySchema>;
+
 export const linkAudioAssistantMessageSchema = z.object({
   userId: z.string().min(1).max(100),
   assistantMessageId: z.string().min(1).max(100),

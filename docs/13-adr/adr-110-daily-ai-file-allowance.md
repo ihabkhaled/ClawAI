@@ -69,6 +69,10 @@ metered feature could refuse a request.
   ([TD-035](../14-risk-debt/technical-debt.md)), as does
   `internal/users/:id/entitlements`.
 
+**Amended 2026-12-22:** administrators now edit the daily count through the plan API (`maxFileGenerationsPerDay`), a plan with no rule gets
+`auth.fileGenerationsPerDayDefault` (15) instead of a refusal, and files made without AI have their own count, `FILE_TRANSFORM`
+([plan numbers](../business/plan-allowances.md)). `features/settle` now answers `{settled}` with 200.
+
 ## Verified
 
 - **Specs:**

@@ -389,10 +389,37 @@ export const FILE_INTENT_NEGATIONS: readonly string[] = [
   '别',
 ];
 
+/** "PDF istemiyorum": the word that cancels stands behind the format. */
+export const FILE_INTENT_LATE_NEGATIONS: readonly string[] = [
+  'istemiyorum',
+  'istemem',
+  'نمیخوام',
+  'نمی خوام',
+  'نمیخواهم',
+  'نمی خواهم',
+  'نہیں چاہیے',
+  'नहीं चाहिए',
+  'いりません',
+  'いらない',
+  '必要ない',
+  '말고',
+  '필요 없',
+  'চাই না',
+  'नको',
+  'வேண்டாம்',
+  'వద్దు',
+  'mesh 3ayez',
+  'mesh 3awez',
+  'msh 3ayez',
+];
+
 export const FILE_INTENT_NEGATION_WINDOW = 3;
 
 /** Punctuation trimmed from both ends of a word before it is compared ("pdf." is "pdf"). */
 export const FILE_INTENT_WORD_EDGE_PUNCTUATION = ".'-";
+
+/** Code files: "write utils.py" asks for one, however much of the message is about code. */
+export const FILE_INTENT_CODE_EXTENSION = /\.(py|ts|js|sql)\b/u;
 
 /** File extensions typed literally (".pdf", "report.docx"). */
 export const FILE_INTENT_EXTENSION =

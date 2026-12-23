@@ -126,6 +126,9 @@ export type MessageRoutedData = {
   namedModelPrompt?: string;
   // The user named a model that could not be used; the answer says so.
   namedModelNotice?: NamedModelNoticePayload;
+  // A Compare, Consensus, Escalation or lab send that was read as file work: no model was chosen, so
+  // the file step answers it or says that it could not.
+  fileTurnOnly?: true;
   // ADR-218: what the turn should produce, read by a model in any language. A
   // MODEL intent replaces the keyword follow-up rules; absent/HEURISTIC keeps them.
   turnIntent?: TurnIntentPayload;
@@ -136,6 +139,8 @@ export type MessageRoutedData = {
 };
 
 export type LlmResponse = {
+  /** Set by the file lane when its file came from the converter: the metadata its card reads. */
+  fileTurnMetadata?: Record<string, unknown>;
   content: string;
   provider: string;
   model: string;
@@ -664,8 +669,17 @@ export type GeminiNativeChatRequest = {
 export type CloudProviderRequestBody =
   OpenAiChatRequest | OllamaChatRequest | AnthropicMessagesRequest | GeminiNativeChatRequest;
 
-/** Why an AI-written file was refused, with the numbers the notice shows (ADR-110). */
-export type FileLimitNotice = { used: number; limit: number; window: string | null };
+/**
+ * Why a file was refused, with the numbers the notice shows (ADR-110). `feature` is set only for
+ * file work done without a model (convert, pack, unpack): the card then names file tasks, not
+ * AI-written files.
+ */
+export type FileLimitNotice = {
+  used: number;
+  limit: number;
+  window: string | null;
+  feature?: 'FILE_TRANSFORM';
+};
 
 /** Which plan feature a turn needed and did not have (ADR-122). */
 export type PlanFeatureRefusalNotice = { feature: PlanFeature };

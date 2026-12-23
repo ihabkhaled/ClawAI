@@ -2,10 +2,12 @@ import { VideoProcessingFailureReason } from '@claw/shared-types';
 
 import {
   COMPOSER_ATTACHMENT_CANCELLED_HINT_KEY,
+  COMPOSER_ATTACHMENT_EMPTY_KEY,
   COMPOSER_ATTACHMENT_PROCESSING_FAILED_KEY,
   COMPOSER_ATTACHMENT_PROCESSING_HINT_KEY,
   COMPOSER_ATTACHMENT_REMOVE_KEY,
   COMPOSER_ATTACHMENT_STATE_LABEL_KEYS,
+  COMPOSER_ATTACHMENT_TOO_LARGE_KEY,
   COMPOSER_ATTACHMENT_UNNAMED_KEY,
   COMPOSER_ATTACHMENT_UNSUPPORTED_KEY,
   COMPOSER_ATTACHMENT_UNSUPPORTED_STATUS,
@@ -15,11 +17,13 @@ import {
 import { FILE_UPLOAD_REFUSAL_KEYS } from '@/constants/file-upload-error.constants';
 import { ComposerAttachmentState } from '@/enums/composer-attachment-state.enum';
 import { FileIngestionStatus } from '@/enums/file-ingestion-status.enum';
+import { MAX_UPLOAD_FILE_MB } from '@/lib/validation/file.schema';
 import { ApiClientError } from '@/services/shared/api-client';
 import type {
   ComposerAttachmentChip,
   ComposerAttachmentChipDraft,
   ComposerAttachmentFileStatus,
+  ComposerUploadEntryPatch,
   ResolveComposerAttachmentChipsInput,
 } from '@/types/composer-attachment.types';
 import type { TranslateFunction } from '@/types/i18n.types';
@@ -121,6 +125,40 @@ export function classifyUploadError(error: unknown): ComposerAttachmentState {
     (error.status === COMPOSER_ATTACHMENT_UNSUPPORTED_STATUS ||
       fileUploadErrorKey(error) === FILE_UPLOAD_REFUSAL_KEYS.unsupportedType);
   return unsupported ? ComposerAttachmentState.Unsupported : ComposerAttachmentState.Failed;
+}
+
+/**
+ * What the chip says about a file the app refuses before it uploads anything. The schema's own text is
+ * English and names no reason a person can act on, so it is never shown: a file over the cap is "too
+ * large" and an empty one is "empty", both a failed attachment (the type is fine); only a broken name or
+ * type is Unsupported, with no detail.
+ */
+export function describeRefusedFile(
+  issue: { code?: string; path?: ReadonlyArray<PropertyKey> } | undefined,
+  t: TranslateFunction,
+): ComposerUploadEntryPatch {
+  const isSize = issue?.path?.[0] === 'sizeBytes';
+  if (isSize && issue?.code === 'too_big') {
+    return {
+      state: ComposerAttachmentState.Failed,
+      reason: t(COMPOSER_ATTACHMENT_TOO_LARGE_KEY, { max: MAX_UPLOAD_FILE_MB }),
+    };
+  }
+  if (isSize) {
+    return { state: ComposerAttachmentState.Failed, reason: t(COMPOSER_ATTACHMENT_EMPTY_KEY) };
+  }
+  return { state: ComposerAttachmentState.Unsupported, reason: null };
+}
+
+/**
+ * The one sentence a page without chips (the Files page) shows for a file refused before it uploads: the
+ * same words as the composer chip, never the schema's English.
+ */
+export function describeRefusedFileSentence(
+  issue: { code?: string; path?: ReadonlyArray<PropertyKey> } | undefined,
+  t: TranslateFunction,
+): string {
+  return describeRefusedFile(issue, t).reason ?? t(COMPOSER_ATTACHMENT_UNSUPPORTED_KEY);
 }
 
 /**

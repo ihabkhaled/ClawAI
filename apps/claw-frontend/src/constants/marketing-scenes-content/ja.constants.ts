@@ -108,5 +108,13 @@ export const JA_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: 'ClawAIのチャット画面。YouTubeリンクと月食の仕組みを時刻付きでまとめた回答があり、動画はダウンロードせず、文字起こしと説明文に基づくと書かれている。',
       caption: '動画をダウンロードせず、字幕と説明文から要約できることもあります。',
     },
+    [MarketingSceneId.FILES_CONVERTED]: {
+      alt: 'ClawAIのチャット。依頼「merge both」に2つのPDFファイルが添付され、返信は「開く」と「ダウンロード」ボタン付きの完成した1つのPDFです。',
+      caption: '2つのPDFを添付して結合を頼むと、1つのファイルが返ってきます。',
+    },
+    [MarketingSceneId.FILES_SCAN_TO_SHEET]: {
+      alt: 'ClawAIのチャット。依頼「to excel」に印刷された表の写真が添付され、返信は「ダウンロード」ボタンと確認が必要なセルを示すメモが付いた完成したスプレッドシートです。',
+      caption: '表を撮影してExcelを頼むと、確認すべきセルが分かります。',
+    },
   },
 };

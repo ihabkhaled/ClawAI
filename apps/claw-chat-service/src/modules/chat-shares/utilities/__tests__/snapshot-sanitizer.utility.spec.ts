@@ -54,6 +54,20 @@ describe('buildSnapshotMessages', () => {
     expect(JSON.stringify(messages)).not.toContain('vault:8200');
   });
 
+  it('publishes what a file reply says, and never the ids of the files', () => {
+    const content = 'Here is report.pdf. I used report.docx from earlier in this chat.';
+    const messages = buildSnapshotMessages([
+      makeMessage({
+        role: MessageRole.ASSISTANT,
+        content,
+        metadata: { fileTurn: {}, deliveredFileIds: ['private-file-id'] },
+      }),
+    ]);
+
+    expect(messages[0]?.content).toBe(content);
+    expect(JSON.stringify(messages)).not.toContain('private-file-id');
+  });
+
   it('strips every internal field from the copied message', () => {
     const [message] = buildSnapshotMessages([makeMessage()]);
 

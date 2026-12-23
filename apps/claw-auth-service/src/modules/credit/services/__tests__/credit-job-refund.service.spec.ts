@@ -157,6 +157,21 @@ describe('CreditJobRefundService', () => {
     });
   });
 
+  it('words the ledger row for the kind of job, so a file refund never says clips', async () => {
+    await service.refund({ ...INPUT, reason: 'NO_FILE' });
+
+    expect(applyJobRefunds).toHaveBeenLastCalledWith(
+      expect.objectContaining({ reason: 'Refund: no file was made' }),
+    );
+
+    rows = [...settled('r1', 100n, 20n), ...settled('r2', 0n, 7n)];
+    applyJobRefunds.mockClear();
+    await service.refund(INPUT);
+    expect(applyJobRefunds).toHaveBeenLastCalledWith(
+      expect.objectContaining({ reason: 'Refund: the job delivered no clips' }),
+    );
+  });
+
   it('waits while any hold is still open', async () => {
     holds.push({ requestId: 'hlm:job:pick:repair', reservationId: 'r3' });
     rows.push(row('r3', CreditLedgerKind.RESERVATION));

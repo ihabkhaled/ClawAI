@@ -166,6 +166,46 @@ describe('ByteBudget', () => {
     expect(budget.queued).toBe(0);
   });
 
+  it('a caller that leaves gives up its place in the line, and the next one moves up', async () => {
+    const budget = new ByteBudget(100 * MIB, MIB, MAX_WAIT_MS);
+    const started: string[] = [];
+    const holder = heldTask(started, 'holder');
+    const large = heldTask(started, 'large');
+    const small = heldTask(started, 'small');
+    const caller = new AbortController();
+    const held = budget.run(60 * MIB, holder.task);
+    const gone = budget.run(60 * MIB, large.task, caller.signal);
+    const next = budget.run(30 * MIB, small.task);
+
+    caller.abort();
+
+    await expect(gone).rejects.toMatchObject({ name: 'AbortError' });
+    await settle();
+    expect(started).toEqual(['holder', 'small']);
+    expect(budget.queued).toBe(0);
+    holder.finish();
+    small.finish();
+    await Promise.all([held, next]);
+    await expect(budget.run(100 * MIB, async () => 'whole')).resolves.toBe('whole');
+  });
+
+  it('a caller that left before it asked starts nothing, and one that leaves later changes nothing', async () => {
+    const budget = new ByteBudget(100 * MIB, MIB, MAX_WAIT_MS);
+    const started: string[] = [];
+    const task = heldTask(started, 'running');
+    const caller = new AbortController();
+    const running = budget.run(60 * MIB, task.task, caller.signal);
+    caller.abort();
+
+    await expect(budget.run(1, async () => 'ran', caller.signal)).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+    expect(budget.wouldWait(60 * MIB)).toBe(true);
+    task.finish();
+    await expect(running).resolves.toBe('running');
+    expect(budget.wouldWait(100 * MIB)).toBe(false);
+  });
+
   describe('a wait that never ends', () => {
     beforeEach(() => {
       vi.useFakeTimers();

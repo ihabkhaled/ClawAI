@@ -7,6 +7,12 @@ import {
   RESEARCH_ALLOWANCE_FEATURES,
 } from '../constants/research-allowance.constants';
 import { upsertFeatureRuleOn } from '../utilities/feature-rule-write.utility';
+import { splitFileAllowance } from '../utilities/file-allowance-rule.utility';
+import {
+  type PlanFileAllowanceChange,
+  type PlanFileAllowanceFields,
+  type PlanFileRuleWrite,
+} from '../types/plan-file-allowance.types';
 import { toPluginCallsRule } from '../utilities/plugin-calls-rule.utility';
 import { addTrialDays } from '../utilities/trial-expiry.utility';
 import {
@@ -32,13 +38,16 @@ export class PlansRepository {
   async findAll(): Promise<PlanWithAccess[]> {
     return this.prisma.plan.findMany({
       where: { lifecycleStatus: 'ACTIVE' },
-      include: { modelAccess: true },
+      include: { modelAccess: true, featureRules: true },
       orderBy: { displayOrder: 'asc' },
     });
   }
 
   async findById(id: string): Promise<PlanWithAccess | null> {
-    return this.prisma.plan.findUnique({ where: { id }, include: { modelAccess: true } });
+    return this.prisma.plan.findUnique({
+      where: { id },
+      include: { modelAccess: true, featureRules: true },
+    });
   }
 
   async findBySlug(slug: string): Promise<PlanWithAccess | null> {
@@ -137,7 +146,8 @@ export class PlansRepository {
   // reservation enforces. Two separate writes could commit one and lose the
   // other, leaving the payload and the enforced cap in disagreement. A new plan
   // also gets its uncapped web search and web fetch rules in the same write.
-  async create(data: Prisma.PlanCreateInput): Promise<PlanWithAccess> {
+  async create(input: Prisma.PlanCreateInput & PlanFileAllowanceFields): Promise<PlanWithAccess> {
+    const { data, rules } = splitFileAllowance(input);
     const planId = await this.prisma.$transaction(async (tx) => {
       const plan = await tx.plan.create({ data });
       await upsertFeatureRuleOn(
@@ -149,14 +159,34 @@ export class PlansRepository {
       for (const feature of RESEARCH_ALLOWANCE_FEATURES) {
         await upsertFeatureRuleOn(tx, plan.id, feature, OPEN_RESEARCH_ALLOWANCE_RULE);
       }
+      // A custom plan with no number given keeps no row: the registry default applies, live.
+      await this.writeFileRules(tx, plan.id, rules);
       return plan.id;
     });
     return this.findById(planId) as Promise<PlanWithAccess>;
   }
 
+  private async writeFileRules(
+    tx: Prisma.TransactionClient,
+    planId: string,
+    rules: readonly PlanFileRuleWrite[],
+  ): Promise<void> {
+    for (const { feature, rule } of rules) {
+      if (rule === null) {
+        await tx.planFeatureRule.deleteMany({ where: { planId, feature } });
+      } else {
+        await upsertFeatureRuleOn(tx, planId, feature, rule);
+      }
+    }
+  }
+
   // Re-derives the rule only when the update touches the column, so an unrelated
   // edit (a rename) never rewrites enforcement.
-  async update(id: string, data: Prisma.PlanUpdateInput): Promise<PlanWithAccess> {
+  async update(
+    id: string,
+    input: Prisma.PlanUpdateInput & PlanFileAllowanceChange,
+  ): Promise<PlanWithAccess> {
+    const { data, rules } = splitFileAllowance(input);
     await this.prisma.$transaction(async (tx) => {
       const plan = await tx.plan.update({ where: { id }, data });
       if (data.maxPluginCallsPerDay !== undefined) {
@@ -167,6 +197,7 @@ export class PlansRepository {
           toPluginCallsRule(plan.maxPluginCallsPerDay),
         );
       }
+      await this.writeFileRules(tx, id, rules);
     });
     return this.findById(id) as Promise<PlanWithAccess>;
   }

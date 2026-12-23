@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { FILE_TURN_REPLIES } from '../../../file-turn/constants/file-turn-replies.constants';
 import { LINK_FILE_REPLIES } from '../../constants/link-file-replies.constants';
 import { FileGenerationDispatchManager } from '../file-generation-dispatch.manager';
 
@@ -81,7 +82,10 @@ describe('FileGenerationDispatchManager: no junk file', () => {
 
     expect(generate).not.toHaveBeenCalled();
     expect(response.fileGenerationId).toBeUndefined();
-    expect(access.settleFeature).toHaveBeenCalledWith('r1', 'RELEASE');
+    expect(access.settleFeature).toHaveBeenCalledWith('r1', 'RELEASE', {
+      reason: 'HANDED_OVER',
+      code: 'NO_CONTENT',
+    });
     expect(access.settleFeature).not.toHaveBeenCalledWith('r1', 'CONSUME');
   });
 
@@ -109,6 +113,25 @@ describe('FileGenerationDispatchManager: no junk file', () => {
     expect(generate).toHaveBeenCalledOnce();
     expect(response.fileGenerationId).toBe('gen-1');
   });
+
+  it.each([
+    ['make a txt about cats', 'en'],
+    ['اعمل ملف txt عن القطط', 'ar'],
+  ] as const)(
+    'says in the user language that the service is away, and calls it no failure of the user: %s',
+    async (prompt, locale) => {
+      const { run, generate, access } = setup('Cats sleep for most of the day.');
+      generate.mockRejectedValue(new Error('ECONNREFUSED'));
+
+      const response = await run(prompt);
+
+      expect(response.content).toBe(FILE_TURN_REPLIES[locale].unavailable);
+      expect(response.fileGenerationId).toBeUndefined();
+      expect(access.settleFeature).toHaveBeenCalledExactlyOnceWith('r1', 'RELEASE', {
+        reason: 'BUSY',
+      });
+    },
+  );
 
   it('says when the .txt was its own choice', async () => {
     const { run } = setup('A short list.');

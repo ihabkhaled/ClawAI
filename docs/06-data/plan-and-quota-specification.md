@@ -125,6 +125,14 @@ plan within the item limits above.
 Pro 1000, Team and Scale 5000, Unlimited no cap. The editable value is `Plan.maxPluginCallsPerDay` (`null` unlimited, `0`
 disabled); its rule row is derived from it and written in the same transaction as the plan. See `apps/claw-auth-service/CLAUDE.md`.
 
+`FILE_TRANSFORM` (a file made without AI: convert, edit, trim, merge, zip; window `DAY`; no tokens) is Free 20, Starter 60, Plus 150,
+Pro 500, Team, Scale and Unlimited 2000. `FILE_GENERATION` (AI-written files) keeps its numbers. Both are rule rows with no plan
+column; the plan API reads and writes them as `maxFileTransformsPerDay` and `maxFileGenerationsPerDay` (`null` no cap, `0` off,
+absent = the plan has no rule). A plan with no rule uses `auth.fileTransformsPerDayDefault` (20) or
+`auth.fileGenerationsPerDayDefault` (15), read live; sending `'DEFAULT'` in a plan update removes the rule. A failed run costs nothing, and
+`auth.fileFailuresPerHour` (30) caps the failed runs of both features per user and hour. A failed file try that was our fault also gets its model tokens back
+(ADR-319, 2026-12-23; `auth.fileTryRefundsPerHour` caps the refunds at 10 per user and hour).
+
 `WEB_SEARCH` and `WEB_FETCH` are reserved by research-service and enforced (2026-11-30). All seven seeded plans
 (free, starter, plus, pro, team, scale, unlimited) allow both without a cap. A plan with no rule for them is uncapped
 too, and a new plan is created with the two uncapped rules. A `LIMITED` figure counts units: one per search provider

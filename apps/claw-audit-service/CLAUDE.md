@@ -86,6 +86,14 @@ under the server). Severity LOW, except a call whose status is not `OK` and `nee
 `constants/plugin-audit.constants.ts` are copied, as short plain values: never add arguments, results or a URL path. A
 failed write is **rethrown** (retry, then dead letter).
 
+## The general `audit.event` (2026-12-22)
+
+`AuditEventConsumer` stores the audit lines of workspace-service (`file_delivery`) and research-service
+(`deep_research_job`, `search_provider.*`): `entityType` = `resource`, `entityId` = `resourceId`. Only the detail keys in
+`constants/audit-event.constants.ts` are copied: **a sender that adds a detail adds its key there**, never an address, a
+file name, a topic or a key. The event has no id, so the row's `_id` comes from its content (`createAuditLogOnce`) and a
+repeat writes nothing. A failed write is **rethrown** (retry, then dead letter).
+
 ## Forced password change (ADR-265)
 
 - A caller who still has to change their password gets 403 `PASSWORD_CHANGE_REQUIRED`. The global

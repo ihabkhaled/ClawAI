@@ -54,6 +54,11 @@ export const cancelImageSchema = z.object({ userId: z.string().min(1).max(100) }
 
 export type CancelImageDto = z.infer<typeof cancelImageSchema>;
 
+/** Query of the internal stored-file route: the owner the row must belong to. */
+export const storedImageFileQuerySchema = z.object({ userId: z.string().min(1).max(100) });
+
+export type StoredImageFileQueryDto = z.infer<typeof storedImageFileQuerySchema>;
+
 export const listImagesQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),

@@ -6,13 +6,15 @@
 // every outcome. Bounds are the parsers' own (ADR-053, ADR-095).
 
 import * as fsp from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+import { createScratchDirectory } from '@claw/shared-utilities';
 
 import {
   DOCUMENT_TEXT_EXTENSIONS,
   DOCUMENT_TEXT_MAX_CHARS,
 } from '../../modules/files/constants/extract-text.constants';
+import { DOCUMENT_SCRATCH_PREFIX } from '../constants/scratch-prefix.constants';
 import type { BoundedSheets, TableLimits } from '../types/sheet-rows.types';
 import {
   extractSheetsFromXlsx,
@@ -32,7 +34,7 @@ async function withTemporaryFile<T>(
   buffer: Buffer,
   read: (filePath: string) => Promise<T>,
 ): Promise<T> {
-  const directory = await fsp.mkdtemp(join(tmpdir(), 'claw-extract-'));
+  const directory = await createScratchDirectory(DOCUMENT_SCRATCH_PREFIX);
   try {
     const filePath = join(directory, `document${extension}`);
     await fsp.writeFile(filePath, buffer, { mode: 0o600 });

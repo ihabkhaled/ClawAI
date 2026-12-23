@@ -108,5 +108,13 @@ export const AR_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: 'محادثة في ClawAI فيها رابط YouTube ملصق وملخص موقّت لكيفية حدوث خسوف القمر، يذكر أن الفيديو لم يُنزَّل وأن النص مأخوذ من نسخة كلامه ووصفه.',
       caption: 'يمكن أن يأتي الملخص من الترجمة النصية والوصف دون تنزيل الفيديو.',
     },
+    [MarketingSceneId.FILES_CONVERTED]: {
+      alt: 'محادثة في ClawAI أُرفق فيها ملفا PDF بالطلب «merge both»، والرد ملف PDF واحد جاهز مع زرّي فتح وتنزيل.',
+      caption: 'أرفق ملفي PDF، واطلب دمجهما، واحصل على ملف واحد.',
+    },
+    [MarketingSceneId.FILES_SCAN_TO_SHEET]: {
+      alt: 'محادثة في ClawAI أُرفقت فيها صورة لجدول مطبوع بالطلب «to excel»، والرد جدول بيانات جاهز مع زر تنزيل وملاحظة تذكر الخلايا التي يجب التحقق منها.',
+      caption: 'صوّر جدولًا، واطلب Excel، وانظر أي الخلايا تحتاج إلى مراجعة.',
+    },
   },
 };

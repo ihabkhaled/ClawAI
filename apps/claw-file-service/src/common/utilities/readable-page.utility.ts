@@ -22,10 +22,14 @@ import { pageReadSlots } from './whole-file-memory-budget.utility';
  * stopped at the time limit, so no page can hold the event loop. Null when the page has no text;
  * throws PAGE_TOO_COMPLEX when it cannot be read in time.
  */
-export async function readablePage(html: string, timeoutMs: number): Promise<ReadablePage | null> {
+export async function readablePage(
+  html: string,
+  timeoutMs: number,
+  signal?: AbortSignal,
+): Promise<ReadablePage | null> {
   const unreadable =
     html.length === 0 || html.length > LINK_PAGE_MAX_PARSE_CHARS || tooManyTags(html);
-  return unreadable ? null : pageReadSlots.run(1, () => readInWorker(html, timeoutMs));
+  return unreadable ? null : pageReadSlots.run(1, () => readInWorker(html, timeoutMs), signal);
 }
 
 function readInWorker(html: string, timeoutMs: number): Promise<ReadablePage | null> {

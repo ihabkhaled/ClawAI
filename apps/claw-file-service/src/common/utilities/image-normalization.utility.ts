@@ -151,7 +151,8 @@ export async function normalizeImageUpload(
  * A real format conversion of an already scanned image (ADR-315): the pixels are re-encoded, nothing
  * is redrawn. An animated source gives its first frame. The result is never wider, taller or larger
  * in pixels than the limits, the decode holds its place in the shared memory budget, and the
- * encoder is stopped at the time limit. Throws a typed 422 when it cannot be done.
+ * encoder is stopped at the time limit. Throws a typed 422 when it cannot be done, and the reason of
+ * `limits.signal` when that aborts while the image waits for its place.
  */
 export async function convertImage(
   buffer: Buffer,
@@ -165,7 +166,7 @@ export async function convertImage(
     const source = await uprightSize(input);
     const output = boundedSize(source, limits, size);
     const pixels = source.width * source.height + output.width * output.height;
-    return await wholeFileMemoryBudget.run(pixels * BMP_BYTES_PER_PIXEL_RGBA, () => {
+    const convert = (): Promise<Buffer> => {
       const image = sharp(input, { failOn: 'error' })
         .timeout({ seconds: limits.timeoutSeconds })
         .rotate();
@@ -173,9 +174,14 @@ export async function convertImage(
         image.resize({ ...output, fit: 'fill' });
       }
       return encodeImage(image, target);
-    });
+    };
+    return await wholeFileMemoryBudget.run(
+      pixels * BMP_BYTES_PER_PIXEL_RGBA,
+      convert,
+      limits.signal,
+    );
   } catch (error: unknown) {
-    if (error instanceof BusinessException) {
+    if (error instanceof BusinessException || limits.signal?.aborted === true) {
       throw error;
     }
     const reason = error instanceof Error ? error.message : 'unknown';
@@ -200,8 +206,10 @@ async function decodableImage(
   const heif = HEIF_IMAGE_MIME_TYPES.has(mimeType);
   return !heif && !BMP_IMAGE_MIME_TYPES.has(mimeType)
     ? buffer
-    : wholeFileMemoryBudget.run(limits.maxPixels * BMP_BYTES_PER_PIXEL_RGBA, () =>
-        heif ? heifToJpeg(buffer) : bmpToJpeg(buffer),
+    : wholeFileMemoryBudget.run(
+        limits.maxPixels * BMP_BYTES_PER_PIXEL_RGBA,
+        () => (heif ? heifToJpeg(buffer) : bmpToJpeg(buffer)),
+        limits.signal,
       );
 }
 

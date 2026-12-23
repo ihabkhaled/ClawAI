@@ -7,7 +7,7 @@ export const ARCHIVE_PASSWORD_LABEL_PATTERNS: readonly RegExp[] = [
   /\bpwd\b/giu,
   /\bpw(?=[:=])/giu,
   /mot de passe|contraseña|\bclave\b|\bsenha\b|passwort|kennwort/giu,
-  /parola d'ordine|пароль|पासवर्ड|รหัสผ่าน|密码|密碼|口令|パスワード/giu,
+  /parola d'ordine|парол(?:ь|я|ю|ем|е)(?!\p{L})|पासवर्ड|รหัสผ่าน|密码|密碼|口令|パスワード/giu,
   /پسورد|گذرواژه|رمز عبور|رمز المرور|رمز السر|رمز/gu,
   /كلمة السر|كلمه السر|كلمة سر|كلمه سر/gu,
   /كلمة المرور|كلمه المرور|كلمة مرور|كلمه مرور/gu,
@@ -77,8 +77,12 @@ export const ARCHIVE_PASSWORD_FILLERS: ReadonlySet<string> = new Set([
 
 /** Words that follow a label in ordinary talk and are never taken for the password. */
 export const ARCHIVE_PASSWORD_STOPWORDS: ReadonlySet<string> = new Set([
+  'protect',
+  'protecting',
   'protected',
   'protection',
+  'lock',
+  'encrypt',
   'wrong',
   'correct',
   'right',
@@ -416,6 +420,10 @@ export const ARCHIVE_SENTENCE_TAIL_PATTERN = /(?:です|だ)$/u;
 
 /** A shorter value would blank half of every message it is taken out of. */
 export const ARCHIVE_PASSWORD_MIN_CHARS = 3;
+// invariant(security): the shortest letters-and-digits value taken after "lock with" when only the file stands before it ("xl-91").
+export const ARCHIVE_ORDERED_MIXED_MIN_CHARS = 4;
+// invariant(security): the shortest letters-and-digits word taken as a password with no order beside it; a parsing rule.
+export const ARCHIVE_MIXED_MIN_CHARS = 6;
 
 export const ARCHIVE_NO_PASSWORD_READING: PasswordValues = { clear: [], hidden: [] };
 

@@ -33,6 +33,7 @@ import { TURN_INTENT_PICK_OVERRIDE_MIN_CONFIDENCE } from '../constants/turn-inte
 import {
   heuristicTurnIntentPayload,
   modelTurnIntentPayload,
+  wordsTurnIntentPayload,
 } from '../utilities/turn-intent.utility';
 import type { EligibleDeploymentRecord } from '../types/model-deployment.types';
 import type { RouterDecisionPayload } from '../types/router-inference.types';
@@ -440,13 +441,15 @@ export class RoutingManager {
     context: RoutingContext,
     localOnly: boolean,
   ): RoutingDecisionResult | null {
+    const exact = this.exactFileRequest(context);
+    if (exact !== null) return exact;
     const intent = this.imageIntentOf(context);
     if (intent === MultimodalImageIntent.EDIT) {
       return this.buildImageEditDecision(context, localOnly);
     }
     return intent === MultimodalImageIntent.GENERATE
       ? this.explicitImageGeneration(context, localOnly)
-      : this.detectFileGenerationRequest(context);
+      : this.fallbackFileRequest(context);
   }
 
   /** An image generation request outside AUTO. */
@@ -494,6 +497,7 @@ export class RoutingManager {
             previousTurnKind: context.previousTurnKind,
             attachmentMimeTypes: context.attachmentMimeTypes,
             pickedModelKind,
+            fileManifest: context.fileManifest,
           });
     if (slot !== undefined) {
       slot.classified = true;
@@ -511,7 +515,11 @@ export class RoutingManager {
     context: RoutingContext,
     decision: RoutingDecisionResult | null,
   ): RoutingDecisionResult | null {
-    if (decision !== null && context.turnIntentSlot !== undefined) {
+    if (
+      decision !== null &&
+      context.turnIntentSlot !== undefined &&
+      context.turnIntentSlot.payload === undefined
+    ) {
       context.turnIntentSlot.payload = heuristicTurnIntentPayload(decision);
     }
     return decision;
@@ -988,6 +996,8 @@ export class RoutingManager {
   }
 
   private tryImageOrFileGeneration(context: RoutingContext): RoutingDecisionResult | null {
+    const exact = this.exactFileRequest(context);
+    if (exact !== null) return exact;
     this.logger.debug('handleAuto: checking for image generation request');
     const imageResult = this.detectImageRequest(context);
     if (imageResult) {
@@ -995,7 +1005,7 @@ export class RoutingManager {
       return imageResult;
     }
     this.logger.debug('handleAuto: checking for file generation request');
-    const fileResult = this.detectFileGenerationRequest(context);
+    const fileResult = this.fallbackFileRequest(context);
     if (fileResult) {
       this.logger.log(
         'handleAuto: file generation request detected — routing to file-gen provider',
@@ -1003,6 +1013,35 @@ export class RoutingManager {
       return fileResult;
     }
     return null;
+  }
+
+  /** "png" or "smaller" about a file of the chat works on its bytes, before a picture is drawn. */
+  private exactFileRequest(context: RoutingContext): RoutingDecisionResult | null {
+    const known = context.fileManifest?.items.length ?? 0;
+    return known === 0 ? null : this.fallbackFileRequest(context);
+  }
+
+  /**
+   * The file half of the no-model path. An agent run (Runtime V2) makes files with its tools, so it
+   * is never a file job. With the list of the chat's files the strict reading decides alone. Without
+   * it (replays, the evaluate endpoint, a list that could not be read) or with the reading switched
+   * off, the keyword detector is left with what that reading cannot judge: a long message, or
+   * "export the report" with no format.
+   */
+  private fallbackFileRequest(context: RoutingContext): RoutingDecisionResult | null {
+    if (context.runtimeV2 === true) return null;
+    const { message, fileManifest, previousTurnKind } = context;
+    const reader = this.turnIntent?.readsFiles === true ? this.turnIntent : undefined;
+    const manifest = fileManifest ?? { items: [] };
+    const file = reader?.fallback({ message, manifest, previousTurnKind }) ?? null;
+    const isListed = reader !== undefined && fileManifest !== undefined;
+    if (file === null) return isListed ? null : this.detectFileGenerationRequest(context);
+    const payload = wordsTurnIntentPayload(file, manifest);
+    if (isListed && context.turnIntentSlot !== undefined) context.turnIntentSlot.payload = payload;
+    // A stored file is found or sent by chat-service: no generator, and any model may stand by.
+    return payload.kind === 'TEXT'
+      ? null
+      : this.buildFileGenerationDecision(context, 'file_intent_fallback');
   }
 
   private tryCapabilityRouting(context: RoutingContext): RoutingDecisionResult | null {
@@ -2326,7 +2365,10 @@ export class RoutingManager {
   ): boolean {
     const { message } = context;
     if (decision.provider === FILE_GENERATION_PROVIDER) {
-      return this.detectFileGenerationRequest({ message } as RoutingContext) === null;
+      return (
+        context.runtimeV2 === true ||
+        this.detectFileGenerationRequest({ message } as RoutingContext) === null
+      );
     }
 
     if (decision.provider.startsWith('IMAGE_')) {

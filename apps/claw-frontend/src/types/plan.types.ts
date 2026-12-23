@@ -1,5 +1,6 @@
 import type { DeepResearchJobSize, FeatureAccessMap, PaygWalletSnapshot } from '@claw/shared-types';
 
+import type { PLAN_FILE_CAP_DEFAULT, PLAN_FILE_CAP_FIELDS } from '@/constants/plan.constants';
 import type { QuotaWindowKind } from '@/enums/quota-window-kind.enum';
 import type { UseMyUsageByClientReturn } from '@/types/client-surface.types';
 import type { PlanFeatureRow } from '@/types/feature-access.types';
@@ -83,6 +84,9 @@ export type PlanView = {
   maxUserMcpServers: number | null;
   /** Metered plugin calls per day. null = unlimited, 0 = disabled. Absent from an older auth-service. */
   maxPluginCallsPerDay?: number | null;
+  /** Files per UTC day. null = unlimited, 0 = off, absent = the platform default applies. */
+  maxFileGenerationsPerDay?: number | null;
+  maxFileTransformsPerDay?: number | null;
   /** The plan's state per product feature (ADR-242). Absent from an older auth-service. */
   featureAccess?: FeatureAccessMap;
   /** Thread creations per UTC month and for the account's life. null = no cap, 0 = none. */
@@ -193,6 +197,9 @@ export type CreatePlanRequest = {
   maxInstalledPlugins?: number | null;
   maxUserMcpServers?: number | null;
   maxPluginCallsPerDay?: number | null;
+  /** null sets unlimited; omitted keeps the platform default or the plan's value. */
+  maxFileGenerationsPerDay?: number | null;
+  maxFileTransformsPerDay?: number | null;
   /** null sets unlimited; omitted leaves the plan's value untouched. */
   creditConnectorFreeRequestsPerMonth?: number | null;
   /** null clears the meter; omitted leaves it untouched. */
@@ -225,7 +232,10 @@ export type CreatePlanRequest = {
   allowPlugins?: boolean;
 };
 
-export type UpdatePlanRequest = Partial<CreatePlanRequest>;
+export type UpdatePlanRequest = Partial<Omit<CreatePlanRequest, PlanFileCapField>> & {
+  /** `DEFAULT` drops the plan's own cap, so the platform default applies again. */
+  [Field in PlanFileCapField]?: number | null | typeof PLAN_FILE_CAP_DEFAULT;
+};
 
 export type UpdatePlanModelAccessRequest = {
   models: PlanModelAccessInput[];
@@ -374,6 +384,9 @@ export type PlanFormState = {
   maxUserMcpServers: string;
   /** Blank = unlimited, 0 = disabled. */
   maxPluginCallsPerDay: string;
+  /** Blank = the platform default (not sent), `unlimited` = no cap, 0 = off. */
+  maxFileGenerationsPerDay: string;
+  maxFileTransformsPerDay: string;
   creditConnectorFreeRequestsPerMonth: string;
   /** Dollars, as typed. Blank = no meter. */
   creditConnectorFreeBudgetUsd: string;
@@ -417,6 +430,9 @@ export type PlanFormAliasFields = {
   deepResearchOveragePriceMicroUsd: string;
   deepResearchMaxCostMicroUsdPerJob: string;
 };
+
+/** The plan form's two files-per-day fields. */
+export type PlanFileCapField = (typeof PLAN_FILE_CAP_FIELDS)[number];
 
 export type PlanFormFieldErrors = Partial<
   Record<keyof PlanFormState | keyof PlanFormAliasFields, string>

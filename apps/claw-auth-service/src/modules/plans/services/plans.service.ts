@@ -27,6 +27,12 @@ import {
 import { PLAN_FEATURE_ACCESS_CHANGED_ACTION } from '../constants/plan-feature-access.constants';
 import { type PlanFeatureAccessSnapshot } from '../types/plan-feature-access.types';
 import { toNumberOrNull } from '../utilities/plan-bigint.utility';
+import { toFileAllowanceFields } from '../utilities/file-allowance-rule.utility';
+import {
+  type PlanFileAllowanceChange,
+  type PlanFileAllowanceFields,
+} from '../types/plan-file-allowance.types';
+import { PLAN_FILE_ALLOWANCE_CHANGED_ACTION } from '../constants/plan-file-allowance.constants';
 import { resolveTrialDaysRemaining } from '../../admin-statistics/utilities/trial-days-remaining.utility';
 import {
   describeQuotaWindowConflicts,
@@ -138,6 +144,7 @@ export class PlansService {
     this.logger.log(`createPlan: slug=${dto.slug}`);
     const view = this.toView(await this.plansRepository.create(toPlanWriteData(dto)));
     this.auditFeatureAccess(view.id, actorId, null, toFeatureAccessSnapshot(view));
+    this.auditFileAllowance(view.id, actorId, dto);
     return view;
   }
 
@@ -163,6 +170,7 @@ export class PlansService {
       toFeatureAccessSnapshot(current),
       toFeatureAccessSnapshot(view),
     );
+    this.auditFileAllowance(id, actorId, dto);
     return view;
   }
 
@@ -180,6 +188,19 @@ export class PlansService {
       action: PLAN_FEATURE_ACCESS_CHANGED_ACTION,
       service: PlansService.name,
       metadata: { planId, actorId, before, after },
+    });
+  }
+
+  /** Who set or removed a daily file count. Silent when the write carried neither. */
+  private auditFileAllowance(planId: string, actorId: string, dto: PlanFileAllowanceChange): void {
+    const { maxFileGenerationsPerDay, maxFileTransformsPerDay } = dto;
+    if (maxFileGenerationsPerDay === undefined && maxFileTransformsPerDay === undefined) return;
+    this.structuredLogger.logAction({
+      level: LogLevel.INFO,
+      message: `Plan file allowance set on plan ${planId}`,
+      action: PLAN_FILE_ALLOWANCE_CHANGED_ACTION,
+      service: PlansService.name,
+      metadata: { planId, actorId, maxFileGenerationsPerDay, maxFileTransformsPerDay },
     });
   }
 
@@ -652,7 +673,7 @@ export class PlansService {
       maxInstalledPlugins: plan.maxInstalledPlugins,
       maxUserMcpServers: plan.maxUserMcpServers,
       maxPluginCallsPerDay: plan.maxPluginCallsPerDay,
-      ...toPlanFeatureFields(plan),
+      ...this.toFeatureAndFileFields(plan),
       creditConnectorFreeRequestsPerMonth: plan.creditConnectorFreeRequestsPerMonth,
       creditConnectorFreeBudgetMicroUsd: toNumberOrNull(plan.creditConnectorFreeBudgetMicroUsd),
       creditConnectorFreeMaxModelOutputMicroUsd: toNumberOrNull(
@@ -678,6 +699,12 @@ export class PlansService {
       createdAt: plan.createdAt,
       updatedAt: plan.updatedAt,
     };
+  }
+
+  private toFeatureAndFileFields(
+    plan: PlanWithAccess,
+  ): PlanFeatureAccessSnapshot & PlanFileAllowanceFields {
+    return { ...toPlanFeatureFields(plan), ...toFileAllowanceFields(plan.featureRules) };
   }
 
   private toFeatureGates(plan: PlanWithAccess): PlanFeatureGates {

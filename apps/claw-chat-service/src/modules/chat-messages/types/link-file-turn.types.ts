@@ -1,8 +1,17 @@
-import type { DeliverResize, LinkFileFormat, LinkFileResultCode } from '@claw/shared-types';
+import type { FeatureReleaseReason } from '@claw/shared-entitlements';
+import type {
+  DeliverFileRequest,
+  DeliverFileResponse,
+  DeliverResize,
+  LinkFileFormat,
+  LinkFileResultCode,
+} from '@claw/shared-types';
 
 import type { ChatMessage } from '../../../generated/prisma';
 import type { LinkFileTurnAction } from '../../../common/enums';
+import type { MediaKind } from '../enums/media-kind.enum';
 import type { LlmResponse } from './execution.types';
+import type { FilePlanLimit, FileSlot } from './file-render.types';
 import type { ConfirmationLocale } from './save-to-context.types';
 
 export type LinkReplyKey =
@@ -20,7 +29,8 @@ export type LinkReplyKey =
 
 export type LinkReplyTemplates = Readonly<Record<LinkReplyKey, string>>;
 
-export type GeneratedRef = { kind: 'image' | 'file'; id: string };
+/** Something this chat made earlier, by the kind of service that keeps it. */
+export type GeneratedRef = { kind: `${MediaKind}` | 'file'; id: string };
 
 /** What the message can be about: a link written in it, a file attached to it, or an earlier one. */
 export type LinkFileSources = {
@@ -67,7 +77,20 @@ export type WriterFormatDecision =
 /** What the writer path ended with: a render job, or a reply that claims no file. */
 export type WrittenFile =
   | { made: true; generationId: string; usedFallback: boolean }
-  | { made: false; response: LlmResponse };
+  | {
+      made: false;
+      response: LlmResponse;
+      /** Why the slot goes back; null when another service counts or releases it. */
+      release: FeatureReleaseReason | null;
+      /** How the try ended when the reason alone does not say it (ADR-319). */
+      releaseCode?: string;
+    };
+
+/** `reservation` null: the file is only the input of a later step, which is counted itself. */
+export type LinkDeliverCall = DeliverFileRequest & { reservation: FileSlot | null };
+
+/** `planLimit` comes first: the file was not handed over because the plan allows no more. */
+export type LinkDeliverAnswer = DeliverFileResponse & { planLimit?: FilePlanLimit | undefined };
 
 /** What the reply is written from, besides file-service's result. */
 export type LinkAnswerTurn = {
@@ -77,4 +100,9 @@ export type LinkAnswerTurn = {
   locale: ConfirmationLocale;
   startedAt: number;
   fromEarlier: boolean;
+  /** The allowance slot the file takes, whichever service makes it. */
+  slot: FileSlot;
 };
+
+/** Where the thing to hand back is: exactly one of the three. */
+export type LinkFileSource = { url?: string; fileId?: string; generation?: GeneratedRef };

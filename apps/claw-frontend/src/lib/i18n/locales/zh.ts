@@ -19,6 +19,7 @@ import { deepResearchPlanZh } from './deep-research-plan/zh';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessZh } from './feature-access/zh';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
+import { fileStudioZh } from './file-studio/zh';
 import { highlightPlansZh } from './highlight-plans/zh';
 import { highlightsZh } from './highlights/zh';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -70,6 +71,7 @@ import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
+import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
 
 export const zh: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.zh,
@@ -472,6 +474,7 @@ export const zh: TranslationDictionary = {
   },
   chat: {
     fileLibrary: FILE_LIBRARY_TRANSLATIONS.zh,
+    fileCard: fileStudioZh,
     credit: {
       modelBadge: '消耗额度',
       badgeLabel: '额度',
@@ -1480,6 +1483,9 @@ export const zh: TranslationDictionary = {
     fileLimitTitle: '今日 AI 文件额度已用完',
     fileLimitBody:
       '今天您已使用套餐中 {limit} 个 AI 文件中的 {used} 个。额度将于明天重置。任何回答仍可下载，升级套餐可提高额度。',
+    fileTaskLimitTitle: '今日文件任务已达上限',
+    fileTaskLimitBody:
+      '你的套餐今天的文件任务已用 {used}/{limit}（转换、压缩和解压文件，不使用 AI）。限额明天重置，更高的套餐可提高限额。',
     exportAnswer: '下载为',
     exportFailed: '无法导出此回答，请重试。',
     expandAnswer: '展开',
@@ -5106,6 +5112,10 @@ export const zh: TranslationDictionary = {
       orchestrationLabs: '编排实验室',
       orchestrationLabsHint: '进阶多模型工作流程，每一项还需要为用户角色单独授予对应权限才能使用。',
       unlimitedPlaceholder: '无限',
+      maxFileGenerationsPerDay: '每日 AI 生成文件数',
+      maxFileTransformsPerDay: '每日文件转换与编辑次数',
+      filesPerDayHint: '留空则使用平台默认值。0 表示关闭。',
+      filesPerDayInvalid: '请输入 0 到 100000 的整数，或勾选“无限”。',
       submitting: '保存...',
       submitCreate: '创建计划',
       submitUpdate: '保存更改',
@@ -5496,6 +5506,7 @@ export const zh: TranslationDictionary = {
         IMAGE: '图像',
         VIDEO: '视频',
         FILE_GENERATION: '文件生成',
+        FILE_TRANSFORM: '文件转换与编辑',
         CODING_AGENT: '编码代理',
         WORKSPACE_ACTION: '工作区操作',
         ROUTING: '路由',
@@ -5706,7 +5717,8 @@ export const zh: TranslationDictionary = {
       error: '我们无法加载您的使用情况。',
       empty: '尚未记录使用情况。',
       usedOfLimit: '已使用 {used}，上限 {limit}',
-      usedUnlimited: '{used} 二手',
+      usedUnlimited: '已使用 {used}',
+      refunded: USAGE_REFUND_TRANSLATIONS.zh,
     },
     features: {
       title: '包含的功能',
@@ -5722,6 +5734,7 @@ export const zh: TranslationDictionary = {
       MEMORY: '记忆',
       CONTEXT_PACKS: '上下文包',
       FILE_GENERATION: 'AI 生成的文件',
+      FILE_TRANSFORM: '文件转换与编辑',
       PLUGIN_CALLS: '插件调用',
       THREAD_GENERATION: '已创建的 Thread',
       DEEP_RESEARCH: '深度研究',
@@ -6111,7 +6124,8 @@ export const zh: TranslationDictionary = {
         imageName: '图像生成',
         imageDesc: '在您已经参与的对话中描述一个图像，然后将其连同生成它的提示一起返回到线程中。',
         fileGenName: '文件和文档生成',
-        fileGenDesc: '将任何答案导出为 PDF、DOCX、CSV、HTML、Markdown、TXT 或 JSON。',
+        fileGenDesc:
+          '撰写新文件，转换或编辑你已有的文件，或将任何回答导出为 PDF、DOCX、XLSX、PPTX、HTML、Markdown、TXT 或 ZIP。',
       },
       architecture: {
         title: '作为独立服务构建，而不是一个整体',

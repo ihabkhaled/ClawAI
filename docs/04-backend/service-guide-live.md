@@ -25,18 +25,20 @@ design (about 7-12 s).
 
 ## Modules (`src/modules`)
 
-| Module        | Owns                                                                                                                                                                                      |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| sources       | URL resolve (platform registry, HLS, fixture), Twitch server-pull resolver, SSRF guard with pinned DNS (host or host-suffix pin), HLS fetcher, same-origin HLS proxy, fixture broadcaster |
-| processing    | one run per processing key; DB lease with generation fence (`run-coordinator`, `fenced-run-writer`); reconciler (claims expired leases); worker; summary, translation and vision managers |
-| realtime      | SSE stream, Redis event bus and replay buffer (`Last-Event-ID`)                                                                                                                           |
-| sessions      | viewer sessions, presence, heartbeat, coverage, reaper, `sendBeacon` close, usage                                                                                                         |
-| billing       | free seconds, 60 s blocks, fixed-price PAYG through auth-service, grace                                                                                                                   |
-| history       | paginated history, feed within coverage, versions, export (PDF, Markdown, TXT)                                                                                                            |
-| enhance       | user-picked model rewrite of one card, estimate first                                                                                                                                     |
-| deletion      | history deletion, `user.deleted` consumer, orphan-run sweeper                                                                                                                             |
-| admin, policy | overview, stop a run, versioned policy (`LivePolicyVersion`), rollback                                                                                                                    |
-| highlights    | Highlight Studio: 16 global sub-modules, `contracts/` and `shared/`. Built 2026-11-29/30 (routes, engine, all stages, billing, delivery, YouTube); seeded off, not live (ADR-237)         |
+| Module           | Owns                                                                                                                                                                                      |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| sources          | URL resolve (platform registry, HLS, fixture), Twitch server-pull resolver, SSRF guard with pinned DNS (host or host-suffix pin), HLS fetcher, same-origin HLS proxy, fixture broadcaster |
+| processing       | one run per processing key; DB lease with generation fence (`run-coordinator`, `fenced-run-writer`); reconciler (claims expired leases); worker; summary, translation and vision managers |
+| realtime         | SSE stream, Redis event bus and replay buffer (`Last-Event-ID`)                                                                                                                           |
+| sessions         | viewer sessions, presence, heartbeat, coverage, reaper, `sendBeacon` close, usage                                                                                                         |
+| billing          | free seconds, 60 s blocks, fixed-price PAYG through auth-service, grace                                                                                                                   |
+| history          | paginated history, feed within coverage, versions, export (PDF, Markdown, TXT)                                                                                                            |
+| enhance          | user-picked model rewrite of one card, estimate first                                                                                                                                     |
+| deletion         | history deletion, `user.deleted` consumer, orphan-run sweeper                                                                                                                             |
+| admin, policy    | overview, stop a run, versioned policy (`LivePolicyVersion`), rollback                                                                                                                    |
+| highlights       | Highlight Studio: 16 global sub-modules, `contracts/` and `shared/`. Built 2026-11-29/30 (routes, engine, all stages, billing, delivery, YouTube); seeded off, not live (ADR-237)         |
+| platform-media   | Hands audio or video of a public platform link back as a file (ADR-320); see the last section                                                                                             |
+| tunable-settings | The admin settings of `platform-media` (rule 76)                                                                                                                                          |
 
 **A run never stays alive with nothing to do it** (2026-12-03). When no worker can be built for a claimed run, the
 reconciler ends it `FAILED` with a safe reason (`STOPPED` if it was already stopping). Each pass also moves a live run
@@ -61,6 +63,7 @@ older than 60 s that no open session holds to `STOPPING`. Detail: the architectu
 | `DELETE /history`, `DELETE /history/:id`                                | delete history; financial rows stay                                        |
 | `GET /admin/overview`, `POST /admin/runs/:runId/stop`                   | staff: live runs, lag, money; stop one run                                 |
 | `GET /admin/policy`, `PUT /admin/policy`, `POST /admin/policy/rollback` | versioned policy                                                           |
+| `/admin/tunable-settings` (`GET`, `PUT` and `DELETE` a key, history)    | admin settings of platform media                                           |
 
 Full request and response shapes: [architecture section 9](../03-architecture/live-intelligence-architecture.md).
 
@@ -1956,7 +1959,8 @@ Decision: [ADR-271](../13-adr/adr-271-chat-reads-and-watches-public-platform-lin
 
 `fetch` of a post with no video stores its one public picture (10 MB, JPEG/PNG/GIF/WebP, 3 redirects) and answers
 `durationSeconds: 0`. Same daily cap, slot and kill switch as a video. `maxDurationSeconds: 0` asks for a picture
-only. Captions are scanned before they are read.
+only. Captions are scanned before they are read. The stored file carries `provenance` (`origin: platform`, the platform, a
+hash of the watch URL), so what is made from it is still platform media.
 
 An item has an empty `transcript` only when the platform lists no usable track, or the track was read and holds no
 words (or came only in a format that cannot be read). A listed track that could not be read fails the item instead
@@ -1985,3 +1989,34 @@ directory and are removed after every request. A fetch holds up to about 70 MB o
 file-service.
 
 **Ticket for a system-side failure (2026-12-15, ADR-305).** The finished-event outbox (API role; the worker role has no broker client, ADR-237) also publishes `highlight.job_failed` for a FAILED job whose code is on our side. audit-service files one system ticket per job (`highlights-generation:<jobId>`). A user-side failure publishes nothing; a publish error is logged and never changes the job.
+
+## Platform media as a file (ADR-320, 2026-12-22)
+
+`POST /api/v1/internal/platform-media/deliver` (service token, chat-service only):
+`{ userId, url, format: mp3 | m4a | mp4, rightsConfirmed, language }`. It always answers with `ok`: the stored file with its
+origin and a `summarySource` for chat's summary, or a `code` with a sentence in the user's language and the limit.
+
+Order: switches and rights, link registry, daily count, length, download, scan, ffmpeg, check of the result, store. Links, address
+guard, download and scan are those of [chat link analysis](#chat-link-analysis-adr-271-2026-12-04). It never logs in, sends cookies
+or uses the paid fetch of ADR-302, and storing starts no paid transcription.
+
+Codes: `DISABLED`, `FORMAT_OFF`, `RIGHTS_NOT_CONFIRMED`, `UNSUPPORTED_LINK`, `BLOCKED_BY_SITE`, `NOT_PUBLIC`, `LIVE_STREAM`,
+`DOWNLOAD_DISABLED`, `TOO_LONG`, `TOO_LARGE`, `LIMIT_REACHED`, `STORAGE_LIMIT_REACHED`, `UNSAFE_FILE`, `NO_AUDIO_TRACK`,
+`NO_VIDEO_TRACK`, `VERIFY_FAILED`, `BUSY`, `TIMEOUT`, `UNAVAILABLE`.
+
+| Setting (`platform-media.`)                         | Default       | Bounds            |
+| --------------------------------------------------- | ------------- | ----------------- |
+| `enabled`, `mp3Enabled`, `m4aEnabled`, `mp4Enabled` | on            |                   |
+| `maxVideoSeconds` / `maxAudioSeconds`               | 60 / 300      | 5 to 1,800        |
+| `maxVideoBytes` / `maxAudioBytes`                   | 25 MB / 15 MB | 1 to 50 MB        |
+| `maxVideoHeight`                                    | 720           | 144 to 1,080      |
+| `concurrency`                                       | 1             | 1 to 4            |
+| `timeoutMs`                                         | 120,000       | 10,000 to 170,000 |
+| `perUserPerDay`                                     | 20            | 0 to 500          |
+
+They are on the admin settings screen under `/api/v1/live/admin/tunable-settings` and apply from the next request. The Live policy
+switches `chatMediaLinksEnabled` and `youtubeDownloadEnabled` also turn it off. Tables: `TunableSetting`,
+`TunableSettingHistory` (migration `20261222180000_live_tunable_settings`).
+
+Deploy file-service first: an older one refuses the origin field, and the answer is `UNAVAILABLE`. Tested with one real public
+19-second clip; every other platform with a fake downloader. Not deployed.

@@ -38,6 +38,12 @@ export class ApiClientError extends Error {
   // A file the file-service refused (422) or could not check (503), ADR-262: the stable names of the
   // checks that said so (`magic_bytes`, `antivirus_scan`, ...). Never a signature, a file name or text.
   reasonCodes?: string[];
+  // The number behind a LIMIT_EXCEEDED refusal (a size in MB, a daily count).
+  limit?: number;
+  // FILE_ALLOWANCE_EXHAUSTED only: how much of `limit` is used, and what it counts over
+  // (`DAY`, or `HOUR` for too many failed files).
+  used?: number;
+  window?: string;
 
   constructor(params: {
     message: string;
@@ -50,6 +56,9 @@ export class ApiClientError extends Error {
     banPermanent?: boolean;
     autoSuspended?: boolean;
     reasonCodes?: string[];
+    limit?: number;
+    used?: number;
+    window?: string;
   }) {
     super(params.message);
     this.name = 'ApiClientError';
@@ -62,6 +71,9 @@ export class ApiClientError extends Error {
     this.banPermanent = params.banPermanent;
     this.autoSuspended = params.autoSuspended;
     this.reasonCodes = params.reasonCodes;
+    this.limit = params.limit;
+    this.used = params.used;
+    this.window = params.window;
   }
 }
 
@@ -225,6 +237,9 @@ function toApiClientError(error: unknown): ApiClientError {
           banPermanent?: boolean;
           autoSuspended?: boolean;
           reasonCodes?: unknown;
+          limit?: unknown;
+          used?: unknown;
+          window?: unknown;
         };
       };
     };
@@ -264,6 +279,18 @@ function toApiClientError(error: unknown): ApiClientError {
         isServerError && !API_CODE_PASSTHROUGH_SERVER_STATUSES.has(status)
           ? undefined
           : readReasonCodes(axiosError.response?.data?.reasonCodes),
+      limit:
+        !isServerError && typeof axiosError.response?.data?.limit === 'number'
+          ? axiosError.response.data.limit
+          : undefined,
+      used:
+        !isServerError && typeof axiosError.response?.data?.used === 'number'
+          ? axiosError.response.data.used
+          : undefined,
+      window:
+        !isServerError && typeof axiosError.response?.data?.window === 'string'
+          ? axiosError.response.data.window
+          : undefined,
     });
   }
   return new ApiClientError({ message: 'Network error', status: 0 });

@@ -99,6 +99,10 @@ export function buildTokenUsageMetaPart(llmResponse: LlmResponse): Record<string
 }
 
 export function buildGenerationMetaPart(llmResponse: LlmResponse): Record<string, unknown> {
+  return { ...llmResponse.fileTurnMetadata, ...generationOutcome(llmResponse) };
+}
+
+function generationOutcome(llmResponse: LlmResponse): Record<string, unknown> {
   if (llmResponse.imageGenerationId) {
     return { type: 'image_generation', generationId: llmResponse.imageGenerationId };
   }

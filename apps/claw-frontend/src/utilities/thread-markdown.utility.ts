@@ -1,6 +1,7 @@
 import { MessageRole } from '@/enums';
 import type { ChatMessage, ThreadMarkdownInput } from '@/types';
 import { trimWhere } from '@/utilities/char-trim.utility';
+import { describeExportedModel } from '@/utilities/message-model-label.utility';
 
 /**
  * The label a role gets in the exported file.
@@ -17,10 +18,8 @@ const ROLE_LABEL: Record<MessageRole, string> = {
 };
 
 function formatAttribution(message: ChatMessage): string {
-  const parts = [message.provider, message.model].filter(
-    (part): part is string => typeof part === 'string' && part.length > 0,
-  );
-  return parts.length > 0 ? ` — ${parts.join(' / ')}` : '';
+  const names = describeExportedModel(message.provider, message.model);
+  return names === null ? '' : ` — ${names}`;
 }
 
 function formatMessage(message: ChatMessage): string {

@@ -136,6 +136,7 @@ const scansOf = (entry) =>
   ];
 const FILES = 'apps/claw-file-service/src/modules/files';
 const FILES_SERVICE = `${FILES}/services/files.service.ts`;
+const TRANSFORM = 'apps/claw-file-service/src/modules/file-transform';
 
 const ALLOW_LIST = new Map([
   // ----- file-service: the reference pipeline (FileSecurityManager.runAllChecks via runSecurityChecks) -----
@@ -157,6 +158,39 @@ const ALLOW_LIST = new Map([
       anchor: 'async completeChunkedUpload(',
       reason:
         'POST /files/upload/chunked/*: the assembled file is scanned at complete, never per chunk',
+    },
+  ],
+  [
+    `${TRANSFORM}/dto/file-transform.dto.ts`,
+    {
+      scans: [
+        {
+          // Text pasted in chat becomes an input file only after its scan.
+          scanSite: `${TRANSFORM}/managers/transform-source.manager.ts`,
+          anchor: 'private async textSource(',
+          window: 900,
+          needle: 'fileSecurityManager.assertClean(',
+          before: 'writeStagedFile(',
+        },
+        {
+          // A stored file is scanned again before the conversion worker opens it.
+          scanSite: `${TRANSFORM}/managers/transform-source.manager.ts`,
+          anchor: 'private async scannedRow(',
+          window: 700,
+          needle: 'fileSecurityManager.assertClean(',
+          before: 'path: storagePath',
+        },
+        {
+          // What the worker answers is scanned before it is stored.
+          scanSite: FILES_SERVICE,
+          anchor: 'async storeDerivedFile(',
+          window: 900,
+          needle: 'this.runSecurityChecks(',
+          before: 'writeStoredFile(',
+        },
+      ],
+      reason:
+        'POST /internal/files/transform: every input is scanned before the isolated conversion worker gets it, and every file it answers is scanned before it is stored',
     },
   ],
   [
@@ -245,6 +279,38 @@ const ALLOW_LIST = new Map([
       window: 600,
       reason:
         'POST /internal/files/scan: the one scan other services call; the whole pipeline, nothing kept',
+    },
+  ],
+  [
+    'apps/claw-file-service/src/modules/file-transform/dto/file-transform.dto.ts',
+    {
+      scans: [
+        {
+          scanSite:
+            'apps/claw-file-service/src/modules/file-transform/managers/transform-source.manager.ts',
+          anchor: 'private async scannedRow(',
+          window: 700,
+          needle: 'fileSecurityManager.assertClean(',
+          before: 'detectMimeTypeFromBytes(',
+        },
+        {
+          scanSite:
+            'apps/claw-file-service/src/modules/file-transform/managers/transform-source.manager.ts',
+          anchor: 'private async textSource(',
+          window: 900,
+          needle: 'fileSecurityManager.assertClean(',
+          before: 'writeStagedFile(',
+        },
+        {
+          scanSite: FILES_SERVICE,
+          anchor: 'async storeDerivedFile(',
+          window: 900,
+          needle: 'this.runSecurityChecks(',
+          before: 'writeStoredFile(',
+        },
+      ],
+      reason:
+        'POST /internal/files/transform: stored files and pasted text are scanned before the isolated worker sees a byte; each file it answers is scanned and reopened before it is stored',
     },
   ],
   [

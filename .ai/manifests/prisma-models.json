@@ -57,6 +57,7 @@
       "SystemSetting",
       "ThreadJobBudget",
       "ThreadJobBudgetCall",
+      "TokenCallCharge",
       "TokenUsageLedger",
       "TunableSetting",
       "TunableSettingHistory",
@@ -98,7 +99,9 @@
     "claw-file-generation-service": [
       "FileGeneration",
       "FileGenerationAsset",
-      "FileGenerationEvent"
+      "FileGenerationEvent",
+      "TunableSetting",
+      "TunableSettingHistory"
     ],
     "claw-file-service": [
       "DeletedAccount",
@@ -174,7 +177,9 @@
       "LiveTranslation",
       "LiveUsageCharge",
       "LiveUsageMonth",
-      "LiveViewerSession"
+      "LiveViewerSession",
+      "TunableSetting",
+      "TunableSettingHistory"
     ],
     "claw-llamacpp-service": [
       "BinaryRelease",
@@ -351,10 +356,13 @@
       "AiActionPolicy",
       "AutoSuggestRun",
       "DigestSnapshot",
+      "FileDeliveryReceipt",
       "ImplPromptHandoff",
       "SuggestionDeduplication",
       "SuggestionTriggerRule",
       "SyncCadenceDefault",
+      "TunableSetting",
+      "TunableSettingHistory",
       "UserAutomationPreference",
       "UserDigestPreference",
       "UserEmailSignature",

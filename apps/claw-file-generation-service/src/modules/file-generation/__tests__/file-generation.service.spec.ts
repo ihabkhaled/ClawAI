@@ -1,4 +1,4 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { FileGenerationService } from '../services/file-generation.service';
 import { type FileGenerationRepository } from '../repositories/file-generation.repository';
 import { type FileExecutionManager } from '../managers/file-execution.manager';
@@ -35,7 +35,8 @@ const mockRepo = (): Partial<Record<keyof FileGenerationRepository, Mock>> => ({
   findById: vi.fn().mockResolvedValue({ ...mockRecord, status: 'COMPLETED', assets: [] }),
   findByUserId: vi.fn().mockResolvedValue([mockRecord]),
   countByUserId: vi.fn().mockResolvedValue(1),
-  updateStatus: vi.fn().mockResolvedValue(mockRecord),
+  countActiveByUser: vi.fn().mockResolvedValue(0),
+  findNextQueued: vi.fn().mockResolvedValue(null),
   createEvent: vi.fn().mockResolvedValue(void 0),
   createAsset: vi.fn().mockResolvedValue({
     id: 'asset-1',
@@ -92,7 +93,6 @@ describe('FileGenerationService', () => {
       expect(result.id).toBe('fg-1');
       expect(result.status).toBe('QUEUED');
       expect(repo.create).toHaveBeenCalled();
-      expect(repo.createEvent).toHaveBeenCalledWith(expect.objectContaining({ status: 'QUEUED' }));
       expect(eventsService.publish).toHaveBeenCalledWith(
         expect.objectContaining({ status: 'QUEUED', generationId: 'fg-1' }),
       );

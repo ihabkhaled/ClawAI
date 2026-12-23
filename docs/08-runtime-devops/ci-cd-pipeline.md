@@ -78,6 +78,9 @@ Oxlint reports are reviewed in `tools/lint/reviewed-warnings.json`; `npm run lin
 A root-invariant change (lockfile, root config, CI, tooling) or an unavailable
 comparison base selects every workspace.
 
+The conversion worker's image is also built when `apps/claw-convert-worker` or `packages/shared-convert` changes, and
+the job then runs every engine inside it with the production limits (`scripts/qa/convert-worker-smoke.sh`).
+
 `image-scan` runs once per changed production Dockerfile. Reproduce it with the same Trivy version the pinned
 action installs (0.70.0 on 2026-11-30; the job log names it). The image scan runs with `timeout: 20m`: the
 research image ships Chromium and did not finish within Trivy's 5 minute default. A finding is fixed in the image, never ignored
@@ -150,7 +153,9 @@ Rollback guard (`scripts/deploy-prod.sh`,
 after the build started puts the previous images and containers back and still exits non-zero.
 `tools/__tests__/deploy-prod-rollback-e2e.sh` runs the real deployer through a first deployment, a two-service release
 with a migration, a scaled service, a failed build, an already broken service and a release that adds a new service (its
-containers, absent from the previous compose file, are removed and reported as removed, never as a failed rollback); the `deploy-rehearsal` job runs it
+containers, absent from the previous compose file, are removed and reported as removed, never as a failed rollback), a
+migration whose rows the previous image cannot read (`scripts/rollback`), and a release that adds a worker and an internal
+network to running services, broken and repaired; the `deploy-rehearsal` job runs it
 against a fake daemon, and `CLAW_DEPLOY_DOCKER_REHEARSAL=1 npm run knowledge:test:rehearsal` also runs it against a
 real one.
 

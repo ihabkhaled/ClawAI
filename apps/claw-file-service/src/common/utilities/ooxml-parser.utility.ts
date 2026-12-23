@@ -26,6 +26,7 @@ import StreamZip from 'node-stream-zip';
 import { BusinessException } from '../errors/business.exception';
 import { displayEntryName } from './display-entry-name.utility';
 import { eachElement, elementsOf } from './xml-elements.utility';
+import { ODF_CONTENT_ENTRY } from '../../modules/files/constants/marked-package.constants';
 import {
   DOCX_DOCUMENT_ENTRY,
   OOXML_MAX_ENTRY_COUNT,
@@ -53,7 +54,7 @@ const logger = new Logger('OoxmlParserUtility');
  * headings so a model can cite "the Q3 Revenue sheet" instead of "sheet 1".
  */
 export async function extractTextFromXlsx(filePath: string): Promise<string> {
-  logger.debug(`extractTextFromXlsx: reading ${filePath}`);
+  logger.debug('extractTextFromXlsx: reading a workbook');
   const zip = new StreamZip.async({ file: filePath, storeEntries: true });
   try {
     const entryNames = await readEntryNames(zip);
@@ -136,7 +137,7 @@ export async function extractSheetsFromXlsx(
  * only; headers, footers, notes and comments are not read.
  */
 export async function extractTextFromDocxBounded(filePath: string): Promise<string> {
-  logger.debug(`extractTextFromDocxBounded: reading ${filePath}`);
+  logger.debug('extractTextFromDocxBounded: reading a document');
   const zip = new StreamZip.async({ file: filePath, storeEntries: true });
   try {
     const entryNames = await readEntryNames(zip);
@@ -150,6 +151,34 @@ export async function extractTextFromDocxBounded(filePath: string): Promise<stri
   }
 }
 
+/** The words of an ODT, ODS or ODP: a line per paragraph or row, a tab between the cells of a row. */
+export async function extractTextFromOpenDocument(filePath: string): Promise<string> {
+  const zip = new StreamZip.async({ file: filePath, storeEntries: true });
+  try {
+    const entryNames = await readEntryNames(zip);
+    return entryNames.includes(ODF_CONTENT_ENTRY)
+      ? parseOpenDocumentText(await readEntryText(zip, ODF_CONTENT_ENTRY, new EntryBudget()))
+      : '';
+  } finally {
+    await closeQuietly(zip);
+  }
+}
+
+/** One pass per kind of tag, and no pattern reads past the next tag, so the cost is linear. */
+function parseOpenDocumentText(xml: string): string {
+  const flat = xml
+    .replaceAll(/<\/text:p>(?=<\/table:table-cell>)/g, '')
+    .replaceAll(/<\/table:table-cell>|<text:tab\b[^<>]*>/g, '\t')
+    .replaceAll(/<\/text:[ph]>|<\/table:table-row>|<text:line-break\b[^<>]*>/g, '\n')
+    .replaceAll(/<text:s\b[^<>]*>/g, ' ');
+  const between = Array.from(flat.matchAll(/<[^<>]*>|([^<]+|<)/g), ([, text = '']) => text);
+  return decodeXmlEntities(between.join(''))
+    .split('\n')
+    .map((line) => line.trimEnd())
+    .filter((line) => line !== '')
+    .join('\n');
+}
+
 /**
  * Flattens a deck to one block per slide, in slide order, with speaker notes.
  *
@@ -157,7 +186,7 @@ export async function extractTextFromDocxBounded(filePath: string): Promise<stri
  * notes while the slide itself carries three words and a chart.
  */
 export async function extractTextFromPptx(filePath: string): Promise<string> {
-  logger.debug(`extractTextFromPptx: reading ${filePath}`);
+  logger.debug('extractTextFromPptx: reading a deck');
   const zip = new StreamZip.async({ file: filePath, storeEntries: true });
   try {
     const entryNames = await readEntryNames(zip);
@@ -520,7 +549,7 @@ async function closeQuietly(zip: StreamZip.StreamZipAsync): Promise<void> {
     await zip.close();
   } catch (error: unknown) {
     logger.warn(
-      `closeQuietly: failed to close archive — ${error instanceof Error ? error.message : 'unknown'}`,
+      `closeQuietly: failed to close archive — ${error instanceof Error ? error.name : 'unknown'}`,
     );
   }
 }

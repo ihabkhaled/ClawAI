@@ -72,6 +72,7 @@ const LEGITIMATE_UNCHANGED_VALUES = new Set([
   'OpenAI',
   'github_pat_…',
   'llama.cpp',
+  'mm',
   'ms',
   // Security-watchdog heartbeat domain labels: product/technical names, not ordinary words.
   'MCP',

@@ -106,9 +106,9 @@ describe('QuotaService.finalize and the credit hold row', () => {
   it('keeps the row when the check cannot be made: a call is never lost', async () => {
     weighted.countSettledHolds.mockRejectedValue(new Error('db down'));
 
-    await expect(
-      service.finalize(input({ settledReservationIds: ['hold-1'] })),
-    ).resolves.toBeUndefined();
+    await expect(service.finalize(input({ settledReservationIds: ['hold-1'] }))).resolves.toBe(
+      true,
+    );
 
     expect(weighted.recordSettledUsage).toHaveBeenCalledTimes(1);
     expectCounted();

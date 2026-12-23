@@ -1,6 +1,6 @@
 # Package Boundaries
 
-The <!-- count:sharedPackages -->8<!-- /count --> shared packages under `packages/` carry everything that crosses a service
+The <!-- count:sharedPackages -->10<!-- /count --> shared packages under `packages/` carry everything that crosses a service
 boundary at compile time. Ground truth: `.ai/manifests/packages.json`,
 `workspace-dependency-graph.json`.
 
@@ -26,6 +26,8 @@ copies with imports (extend-don't-parallelize).
 | **`@claw/shared-entitlements`**  | plan feature gates (`allowCompareMode`, `allowJudgeMode`, `allowMemory`, …) enforced by chat `AccessControlService` + FE `useFeatureGates`                                                                                                                                                                               | shared-types                                                     |
 | **`@claw/shared-settings`**      | typed settings registry: definitions, bounds validation, cached reader with last-known-good, seed planning, update contract (ADR-295, rule 76); pure TypeScript, no Nest or Prisma                                                                                                                                       | zod only                                                         |
 | **`@claw/shared-settings-nest`** | the NestJS side of the registry: `TunableSettingsModule.register({...})` (seeder, Prisma repository, audited admin API, metrics, reader provider) and a controller factory; a service passes its registry, Prisma client, actor resolver, exception, metrics class and route prefix (ADR-300); Nest is a peer dependency | shared-settings, shared-rabbitmq, shared-types, shared-utilities |
+| **`@claw/shared-convert`**       | what file-service needs to call the conversion worker and the worker needs to answer: every `convert.*` and `office-edit.*` setting, limits, the frame, schemas and `sendJob`                                                                                                                                            |
+| **`@claw/shared-output-verify`** | `verifyOutput(...)`: the last check of a finished file before it is stored; never replaces the security scan (rule 73)                                                                                                                                                                                                   |
 
 Recent additions to the leaf packages (2026-10-13): `shared-types` gained the `PLUGINS_*` permissions and the owner-only Thread generation
 progress, save-proposal and observability page contracts; `shared-constants` gained `PLUGIN_SERVICE` / `PLUGIN_SERVICE_PORT` (4021);
@@ -41,7 +43,7 @@ leaves; `shared-utilities` and `shared-rabbitmq` → both leaves;
 - **Every service** imports `shared-constants`, `shared-types`,
   `shared-utilities`.
 - **All except health** import `shared-rabbitmq`.
-- **`shared-entitlements`** is imported by audit, chat, connector, file,
+- **`shared-entitlements`** is imported by audit, chat, connector, file, file-generation,
   llamacpp, memory, ollama, research, routing, server-logs, workspace.
 - **`shared-auth`** is imported only by agent, payment, research, workspace.
 - **`health`** imports `shared-utilities` **only**.

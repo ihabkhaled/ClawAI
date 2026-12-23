@@ -1,6 +1,7 @@
 import { type FileFormat } from '../../generated/prisma';
 
-export const FORMAT_TO_MIME_TYPE: Record<string, string> = {
+/** Typed by format, so a new format without a type or an extension does not compile. */
+export const FORMAT_TO_MIME_TYPE: Readonly<Record<FileFormat, string>> = {
   TXT: 'text/plain',
   MD: 'text/markdown',
   PDF: 'application/pdf',
@@ -25,7 +26,7 @@ export const FORMAT_TO_MIME_TYPE: Record<string, string> = {
   SVG: 'image/svg+xml',
 };
 
-export const FORMAT_TO_EXTENSION: Record<string, string> = {
+export const FORMAT_TO_EXTENSION: Readonly<Record<FileFormat, string>> = {
   TXT: 'txt',
   MD: 'md',
   PDF: 'pdf',
@@ -49,17 +50,3 @@ export const FORMAT_TO_EXTENSION: Record<string, string> = {
   PNG: 'png',
   SVG: 'svg',
 };
-
-/** What this release can write. The database knows more: the formats of the next release, so its rows can be read. */
-export const WRITABLE_FORMATS = [
-  'TXT',
-  'MD',
-  'PDF',
-  'DOCX',
-  'CSV',
-  'JSON',
-  'HTML',
-  'XLSX',
-  'PPTX',
-  'ZIP',
-] as const satisfies readonly FileFormat[];

@@ -247,7 +247,10 @@ describe('AttachmentMediaPreview', () => {
     expect(screen.getByTestId('attachment-video-duration')).toHaveTextContent(
       'mediaUi.video.duration',
     );
-    expect(screen.getByRole('button', { name: 'chat.attachment.play' })).toBeInTheDocument();
+    // The name must contain the visible label (WCAG 2.5.3): a voice-control user says what they see.
+    expect(screen.getByRole('button', { name: /chat\.attachment\.play/ })).toBeInTheDocument();
+    const playButton = screen.getByRole('button', { name: /chat\.attachment\.play/ });
+    expect(playButton).toHaveAccessibleName(`chat.attachment.play ${playButton.textContent ?? ''}`);
     expect(screen.queryByTestId('attachment-media-preview')).not.toBeInTheDocument();
     expect(mockUseAttachmentMediaPreview).toHaveBeenLastCalledWith(
       'f1',
@@ -277,5 +280,7 @@ describe('AttachmentMediaPreview', () => {
 
     expect(screen.queryByTestId('attachment-video-thumbnail')).not.toBeInTheDocument();
     expect(screen.getByTestId('attachment-media-preview')).toBeInTheDocument();
+    const playButton = screen.getByRole('button', { name: /chat\.attachment\.play/ });
+    expect(playButton).toHaveAccessibleName(`chat.attachment.play ${playButton.textContent ?? ''}`);
   });
 });

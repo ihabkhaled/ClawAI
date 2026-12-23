@@ -286,6 +286,13 @@ export type ArchivePasswordDialogProps = {
 
 export type MessageAttachmentItemProps = {
   fileId: string;
+  /** The chat made or fetched it: it gets its name and a download button. */
+  isDelivered?: boolean;
+};
+
+export type MessageAttachmentsProps = {
+  fileIds: string[];
+  isDelivered?: boolean;
 };
 
 export type ArchiveTreeIndentStyle = CSSProperties;

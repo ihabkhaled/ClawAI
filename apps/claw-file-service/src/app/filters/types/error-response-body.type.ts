@@ -17,5 +17,7 @@ export interface ErrorResponseBody extends SettingsErrorDetails {
   failedAttempts?: unknown[];
   /** A file the security pipeline refused (422) or could not check (503): the stable check names, never text. */
   reasonCodes?: string[];
+  /** Beside a 503 of the scanner: it was away and never got the file. Says whose fault it was, not what to do. */
+  scannerNeverReached?: true;
   timestamp: string;
 }

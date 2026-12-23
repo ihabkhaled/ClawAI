@@ -6,6 +6,7 @@ import {
   MessageEvent,
   Param,
   Post,
+  Query,
   Res,
   Sse,
   UseGuards,
@@ -23,6 +24,8 @@ import {
   generateFileSchema,
   type RenderPdfDto,
   renderPdfSchema,
+  type ReservationOwnerDto,
+  reservationOwnerSchema,
 } from '../dto/generate-file.dto';
 
 @Controller('internal/file-generations')
@@ -38,11 +41,11 @@ export class InternalFileGenerationController {
   @Public()
   @Post('render-pdf')
   @HttpCode(200)
-  renderPdf(
+  async renderPdf(
     @Body(new ZodValidationPipe(renderPdfSchema)) dto: RenderPdfDto,
     @Res() response: Response,
-  ): void {
-    const pdf = this.pdfRenderService.render(dto.content, dto.title ?? null);
+  ): Promise<void> {
+    const pdf = await this.pdfRenderService.render(dto.content, dto.title ?? null);
     response.setHeader('Content-Type', 'application/pdf');
     response.setHeader('Cache-Control', 'private, no-store');
     response.send(pdf);
@@ -55,6 +58,20 @@ export class InternalFileGenerationController {
   ): Promise<{ generationId: string; status: string; format: string }> {
     const record = await this.fileGenService.enqueueGeneration(dto);
     return { generationId: record.id, status: record.status, format: record.format };
+  }
+
+  /** The job made under a reservation, for a caller that lost the answer of `generate`. */
+  @Public()
+  @Get('by-reservation/:reservationId')
+  async getByReservation(
+    @Param('reservationId') reservationId: string,
+    @Query(new ZodValidationPipe(reservationOwnerSchema)) { userId }: ReservationOwnerDto,
+  ): Promise<{ generationId: string; status: string; format: string }> {
+    const { id, status, format } = await this.fileGenService.getByReservation(
+      userId,
+      reservationId,
+    );
+    return { generationId: id, status, format };
   }
 
   @Public()

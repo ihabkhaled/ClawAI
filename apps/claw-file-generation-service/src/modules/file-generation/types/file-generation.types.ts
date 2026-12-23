@@ -1,8 +1,13 @@
+import { type FileFormat as ContractFormat, type FileErrorParams } from '@claw/shared-types';
+
 import {
   type FileFormat,
   type FileGenerationKind,
   type FileGenerationStatus,
+  type Prisma,
 } from '../../../generated/prisma';
+import { type FileAllowanceFeature } from './file-generation-queue.types';
+import { type RenderOptions } from './file-render-job.types';
 
 export type FileGenerationRecord = {
   id: string;
@@ -14,6 +19,8 @@ export type FileGenerationRecord = {
   content: string | null;
   format: FileFormat;
   kind: FileGenerationKind;
+  /** `RenderOptions`; never sent to a user. */
+  renderOptions: Prisma.JsonValue;
   filename: string | null;
   title: string | null;
   description: string | null;
@@ -22,6 +29,10 @@ export type FileGenerationRecord = {
   status: FileGenerationStatus;
   errorCode: string | null;
   errorMessage: string | null;
+  errorParams: Prisma.JsonValue;
+  lossNotes: string[];
+  /** `RenderInfo`: notes, skipped rows, the project report or the issues of a refused project. */
+  resultInfo: Prisma.JsonValue;
   startedAt: Date | null;
   completedAt: Date | null;
   latencyMs: number | null;
@@ -60,6 +71,12 @@ export type GenerateFileParams = {
   prompt: string;
   content: string;
   format: FileFormat;
+  /** Which renderer; without it the format decides. */
+  kind?: FileGenerationKind;
+  contentFormat?: ContractFormat;
+  sourceFileId?: string;
+  targetLanguage?: string;
+  project?: RenderOptions['project'];
   provider: string;
   model: string;
   userId: string;
@@ -67,6 +84,9 @@ export type GenerateFileParams = {
   userMessageId?: string;
   assistantMessageId?: string;
   filename?: string;
+  /** The allowance held by the caller; settled here once the file is made or has failed. */
+  reservationId?: string;
+  reservationFeature?: FileAllowanceFeature;
 };
 
 export type StoreFileResponse = {
@@ -81,6 +101,8 @@ export type FileGenerationEventPayload = {
   format?: string;
   errorCode?: string | null;
   errorMessage?: string | null;
+  errorParams?: FileErrorParams;
+  lossNotes?: readonly string[];
   assets?: Array<{
     id: string;
     url: string;
@@ -90,13 +112,24 @@ export type FileGenerationEventPayload = {
   }>;
 };
 
+export type RenderRequestFields = Pick<
+  GenerateFileParams,
+  'format' | 'kind' | 'contentFormat' | 'sourceFileId' | 'targetLanguage' | 'project'
+> & { content: string };
+
 export const TERMINAL_STATUSES = ['COMPLETED', 'FAILED', 'TIMED_OUT', 'CANCELLED'] as const;
+
+/** A row of a user's list: without what the file was made from. */
+export type FileGenerationListRow = Omit<FileGenerationRecord, 'content' | 'renderOptions'>;
+
+/** What the queue needs to start a job. */
+export type QueuedJob = { id: string; kind: FileGenerationKind };
 
 /** An asset as a user sees it: no storage key, so no file-service id leaks. */
 export type FileGenerationAssetView = Omit<FileGenerationAssetRecord, 'storageKey'>;
 
 /** A generation as a user sees it. */
-export type FileGenerationView = Omit<FileGenerationRecord, 'assets' | 'content'> & {
+export type FileGenerationView = Omit<FileGenerationListRow, 'assets'> & {
   assets: FileGenerationAssetView[];
 };
 

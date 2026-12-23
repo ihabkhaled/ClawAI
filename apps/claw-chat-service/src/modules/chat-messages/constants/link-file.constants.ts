@@ -1,6 +1,7 @@
 import { LinkFileFormat } from '@claw/shared-types';
 
 import { LinkFileTurnAction } from '../../../common/enums';
+import type { GeneratedRef } from '../types/link-file-turn.types';
 
 export const LINK_FILE_DELIVER_PATH = '/api/v1/internal/files/deliver';
 
@@ -10,6 +11,20 @@ export const LINK_FILE_MODEL = 'link-file';
 
 export const LINK_FILE_METADATA_KEY = 'linkFile';
 export const DELIVERED_FILE_IDS_METADATA_KEY = 'deliveredFileIds';
+
+/** Which service keeps what a message made, by the message's `metadata.type`. */
+export const GENERATED_KINDS: ReadonlyMap<string, GeneratedRef['kind']> = new Map([
+  ['image_generation', 'image'],
+  ['video_generation', 'video'],
+  ['file_generation', 'file'],
+]);
+
+/** image-service's internal routes, by kind of media. */
+export const GENERATED_MEDIA_PATHS: ReadonlyMap<string, string> = new Map([
+  ['image', '/api/v1/internal/images'],
+  ['video', '/api/v1/internal/videos'],
+  ['audio', '/api/v1/internal/audio'],
+]);
 
 /** How a user names a format in Latin letters, whatever language the rest of the message is in. */
 export const LINK_FORMAT_ALIASES: ReadonlyMap<string, LinkFileFormat> = new Map([

@@ -9,6 +9,7 @@ import {
   TURN_INTENT_METADATA_KEY,
   turnIntentSchema,
 } from '../constants/turn-intent.constants';
+import { DELIVERED_FILE_IDS_METADATA_KEY } from '../constants/link-file.constants';
 import { MEDIA_GENERATIONS_METADATA_KEY } from '../constants/media-tools.constants';
 import type { AssembledContext } from '../types/context.types';
 import type { PreviousTurnKind, TurnRow } from '../types/turn-intent.types';
@@ -17,7 +18,7 @@ import type { PreviousTurnKind, TurnRow } from '../types/turn-intent.types';
 export function turnIntentField(raw: unknown): { turnIntent?: TurnIntentPayload } {
   const parsed = turnIntentSchema.safeParse(raw);
   if (!parsed.success) return {};
-  const { kind, fileFormat, confidence, source, pickOverridden } = parsed.data;
+  const { kind, fileFormat, confidence, source, pickOverridden, file } = parsed.data;
   return {
     turnIntent: {
       kind,
@@ -25,6 +26,7 @@ export function turnIntentField(raw: unknown): { turnIntent?: TurnIntentPayload 
       source,
       ...(fileFormat === undefined ? {} : { fileFormat }),
       ...(pickOverridden === undefined ? {} : { pickOverridden }),
+      ...(file === undefined ? {} : { file }),
     },
   };
 }
@@ -78,17 +80,23 @@ export function buildTurnIntentMetaPart(
 /**
  * What the latest assistant answer was, for routing's `previousTurnKind`: a follow-up such
  * as "make it blue" means something else after a picture than after a paragraph. TEXT when
- * the thread has no answer yet or the answer was ordinary text.
+ * the answer was ordinary text, nothing when the thread has no answer yet: "write my CV in word" is
+ * then a new file and never one made from an answer that is not there.
  */
-export function previousTurnKind(rows: readonly TurnRow[]): PreviousTurnKind {
+export function previousTurnKind(rows: readonly TurnRow[]): PreviousTurnKind | undefined {
   const lastAssistant = [...rows].reverse().find((row) => row.role === 'ASSISTANT');
-  const metadata = lastAssistant?.metadata;
+  if (lastAssistant === undefined) return undefined;
+  const { metadata } = lastAssistant;
   if (typeof metadata !== 'object' || metadata === null) return 'TEXT';
   const type: unknown = Reflect.get(metadata, 'type');
   const fromType =
     typeof type === 'string' ? PREVIOUS_TURN_KIND_BY_METADATA_TYPE.get(type) : undefined;
+  const delivered: unknown = Reflect.get(metadata, DELIVERED_FILE_IDS_METADATA_KEY);
+  const handedBack = Array.isArray(delivered) && delivered.length > 0 ? 'FILE' : 'TEXT';
   return (
-    fromType ?? lastMediaCardKind(Reflect.get(metadata, MEDIA_GENERATIONS_METADATA_KEY)) ?? 'TEXT'
+    fromType ??
+    lastMediaCardKind(Reflect.get(metadata, MEDIA_GENERATIONS_METADATA_KEY)) ??
+    handedBack
   );
 }
 

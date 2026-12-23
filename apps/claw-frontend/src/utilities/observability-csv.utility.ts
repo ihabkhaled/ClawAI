@@ -1,22 +1,17 @@
-import type { AdminObsEntityRow } from '@claw/shared-types';
+import { type AdminObsEntityRow, csvSafeCell } from '@claw/shared-types';
 
-import {
-  CSV_BYTE_ORDER_MARK,
-  FORMULA_START,
-  NEEDS_QUOTES,
-} from '@/constants/observability-pages.constants';
+import { CSV_BYTE_ORDER_MARK, NEEDS_QUOTES } from '@/constants/observability-pages.constants';
 
 /**
- * One CSV cell. A value a spreadsheet would run as a formula (`=`, `+`, `-`, `@`)
- * is prefixed with an apostrophe so an email or name can never execute, and a
+ * One CSV cell. A value a spreadsheet would run as a formula is prefixed with an
+ * apostrophe (`csvSafeCell`), so an email or name can never execute, and a
  * value with a comma, quote or line break is quoted with quotes doubled.
  */
 export function csvCell(value: string | number | null): string {
   if (typeof value === 'number') {
     return String(value);
   }
-  const text = value ?? '';
-  const safe = FORMULA_START.test(text) ? `'${text}` : text;
+  const safe = csvSafeCell(value ?? '');
   return NEEDS_QUOTES.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 

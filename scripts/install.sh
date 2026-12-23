@@ -1564,6 +1564,8 @@ NEXT_PUBLIC_ADSENSE_SHARED_CHAT_INLINE_SLOT=
 NEXT_PUBLIC_ADSENSE_SHARED_CHAT_BOTTOM_SLOT=
 # Public contact form (/api/contact). Server-only ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â SMTP creds never reach the
 # browser. OFF by default; set ENABLED=true + PROVIDER=smtp with credentials.
+# The same settings mail a file to its owner (workspace-service, file delivery). Off or incomplete: that delivery
+# answers "not available" and nothing else changes; no service needs them to boot.
 CONTACT_EMAIL_ENABLED=false
 CONTACT_EMAIL_PROVIDER=none
 CONTACT_EMAIL_FROM=no-reply@claw-ai.co
@@ -1728,6 +1730,7 @@ PLUGIN_SERVICE_URL=https://plugin-service:4021
 LIVE_SERVICE_URL=https://live-service:4022
 # The video downloader is set on live-service by the compose files (YTDLP_RUNNER_URL,
 # YTDLP_RUNNER_PROXY_HOST); never set the pair here.
+# The same for the file conversion worker (CONVERT_WORKER_URL on file-service): never set it here.
 LLAMACPP_SERVICE_URL=https://llamacpp-service:4017
 
 # =============================================================================

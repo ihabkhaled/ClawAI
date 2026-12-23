@@ -1,0 +1,21 @@
+# shared-convert
+
+Everything a service needs to call the convert worker, and the worker needs to answer. No I/O except
+`sendJob`. Used by claw-file-service (the only caller) and claw-convert-worker.
+
+- **Settings** (`src/settings/`): every `convert.*` and `office-edit.*` setting (rules/76). The host registers
+  them once: `combineRegistries(ownRegistry, ...CONVERT_REGISTRIES)`. A new engine adds its file, a line in
+  `ENGINE_SETTINGS` and `ENGINE_SWITCHES`, and its texts in 13 locales.
+- **Calling**: `prepareJob(request, settingsReader)` refuses what is switched off or too big and builds the
+  header; `sendJob({ baseUrl, header, inputPaths, outputDir, signal })` sends the bytes and writes the outputs
+  as `<index>.<format>`. Every failure is an error code; it rejects only on the caller's own abort.
+  `turnedAway` on a refusal: the worker never took the job (full, or no connection). Never set once it was connected otherwise.
+  Every job has a connection of its own, and the worker reads the whole body before it answers, a refusal too:
+  a kept or cut connection turned another job's refusal into "engine unavailable".
+- **Before and after** (the host's duty, rules/73): owner check and scan the inputs; verify
+  (`@claw/shared-output-verify`) and scan the outputs, then store them with `inheritProvenance` of the inputs
+  in `output.sources` (absent = all of them).
+- **Protocol** (`src/protocol/`): `[uint32 header length][JSON header][file bytes]...` both ways. The header
+  carries format, size, label name, ops, limits, queue, engine settings, locale and `secrets` (passwords: never
+  log a header). The caller validates the reply too: the worker decodes hostile files.
+- **OCR**: `reply.info.ocr` says how sure the reading is; show it.

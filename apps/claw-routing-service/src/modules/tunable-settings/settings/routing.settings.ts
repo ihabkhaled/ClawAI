@@ -7,6 +7,7 @@ import {
   SettingType,
 } from '@claw/shared-settings';
 
+import { fileUnderstandingSettings } from '../../routing/settings/file-understanding.settings';
 import { TUNABLE_SETTINGS_SCOPE } from '../constants/tunable-settings.constants';
 
 /**
@@ -17,7 +18,7 @@ import { TUNABLE_SETTINGS_SCOPE } from '../constants/tunable-settings.constants'
  * trip a breaker because the registry was unreadable would stop routing, which is worse than the old numbers.
  * The three breaker keys decide when a provider is taken out of rotation, so they are dangerous (a written
  * reason of ten characters and a change alert); the planner and analyzer keys decide how long a routing turn
- * may wait on the router model, so they are caution.
+ * may wait on the router model, so they are caution. The file-understanding keys live beside their reader.
  */
 export const routingSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
   cbFailureThreshold: defineSetting({
@@ -157,4 +158,5 @@ export const routingSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
     danger: SettingDanger.Dangerous,
     failMode: SettingFailMode.Refuse,
   }),
+  ...fileUnderstandingSettings,
 });

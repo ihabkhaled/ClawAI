@@ -68,6 +68,8 @@ const mockMessage = {
 
 const mockMessagesRepository = (): Record<keyof ChatMessagesRepository, Mock> => ({
   create: vi.fn(),
+  countFileRerun: vi.fn(),
+  closeFileDelete: vi.fn(),
   updateAssistantContent: vi.fn().mockResolvedValue(true),
   findLatestByThreadIdAndRole: vi.fn(),
   createUserMessageWithinDailyLimit: vi.fn(),
@@ -207,6 +209,54 @@ describe('ChatMessagesService', () => {
   // Multimodal batch 8: message.created carries the attachments' real mime
   // types and the modalities they need, so AUTO ranks by modality fit; the
   // AUTO research planner sees a short digest of their derived text.
+  describe('the files of the thread on message.created', () => {
+    const manifest = vi.fn();
+    const items = [{ handle: 'FILE1', name: 'photo.jpg' }];
+
+    beforeEach(() => {
+      manifest.mockReset().mockResolvedValue({ items });
+      Object.assign(service, { fileRefs: { manifest } });
+      threadsRepo.findById?.mockResolvedValue(mockThread);
+      messagesRepo.findRecentByThreadId.mockResolvedValue([
+        { ...mockMessage, id: 'msg-0', content: 'here', createdAt: new Date(0) },
+      ]);
+    });
+
+    it('sends the list a new turn can act on, read from the turn and what came before it', async () => {
+      await service.createMessage('user-1', { threadId: 'thread-1', content: 'png' }, '');
+
+      expect(rabbitMQ.publish).toHaveBeenCalledWith(
+        EventPattern.MESSAGE_CREATED,
+        expect.objectContaining({ fileManifest: { items } }),
+      );
+      const [user, rows] = manifest.mock.calls[0] as [string, { id: string }[]];
+      expect(user).toBe('user-1');
+      expect(rows.map((row) => row.id)).toEqual(['msg-0', 'msg-1']);
+    });
+
+    it('still sends the message when the list cannot be read', async () => {
+      manifest.mockRejectedValue(new Error('file-service down'));
+
+      await service.createMessage('user-1', { threadId: 'thread-1', content: 'png' }, '');
+
+      const [, payload] = (rabbitMQ.publish?.mock.calls[0] ?? []) as [string, object];
+      expect(payload).toMatchObject({ messageId: 'msg-1' });
+      expect(payload).not.toHaveProperty('fileManifest');
+    });
+
+    it('counts an edited turn as a new run, so its file is not taken for a repeat', async () => {
+      messagesRepo.findById.mockResolvedValue({ ...mockMessage, originalContent: null });
+
+      await service.editAndRerunMessage('msg-1', 'user-1', 'as webp');
+
+      expect(messagesRepo.countFileRerun).toHaveBeenCalledWith('msg-1');
+      expect(rabbitMQ.publish).toHaveBeenCalledWith(
+        EventPattern.MESSAGE_CREATED,
+        expect.objectContaining({ fileManifest: { items }, regenerate: true }),
+      );
+    });
+  });
+
   describe('attachment modality on message.created', () => {
     const attachmentInfo = {
       mimeTypes: vi.fn(async () => Promise.resolve(['video/mp4', 'image/png'])),
@@ -1284,13 +1334,15 @@ describe('ChatMessagesService', () => {
           routingMode: 'LOCAL_ONLY',
         });
 
-        await runLab('executeVerify', {
-          ...base,
-          requestedProvider: 'OPENAI',
-          requestedModel: 'gpt-4o',
-        });
-
-        expect(mocks()['verifierManager']?.['executeVerify']).toHaveBeenCalled();
+        // Refused as not theirs, which says nothing about how that thread is set up.
+        await expect(
+          runLab('executeVerify', {
+            ...base,
+            requestedProvider: 'OPENAI',
+            requestedModel: 'gpt-4o',
+          }),
+        ).rejects.toMatchObject({ code: 'FORBIDDEN_THREAD_ACCESS' });
+        expect(mocks()['verifierManager']?.['executeVerify']).not.toHaveBeenCalled();
       });
 
       it('refuses a privacy-first thread with no local model with the privacy message', async () => {

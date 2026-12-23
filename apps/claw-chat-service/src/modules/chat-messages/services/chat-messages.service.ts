@@ -16,6 +16,7 @@ import { RabbitMQService, StructuredLogger } from '@claw/shared-rabbitmq';
 import {
   type ContextSaveMode,
   EventPattern,
+  type FileManifestPayload,
   LogLevel,
   Permission,
   type RouterTraceEvent,
@@ -144,12 +145,17 @@ import { RolePackManager } from '../managers/role-pack.manager';
 import { routerTraceEmittedSchema } from '../dto/router-trace.dto';
 import { TurnClientStore } from '../repositories/turn-client.store';
 import { TurnChargeRepository } from '../repositories/turn-charge.repository';
+import { TurnRunStore } from '../repositories/turn-run.store';
 import { runAsChargedTurn, turnChargeKey } from '../utilities/turn-charge.utility';
 import { runWithClientSurface } from '../utilities/client-surface.utility';
 import { RouterTraceStreamService } from './router-trace-stream.service';
 import { RuntimeV2LoopManager } from '../managers/runtime-v2-loop.manager';
 import { ZeroRetentionService } from './zero-retention.service';
-import { THREAD_HISTORY_FETCH_LIMIT, VIDEO_PROVIDER_PREFIX } from '../../../common/constants';
+import {
+  FILE_GENERATION_PROVIDER,
+  THREAD_HISTORY_FETCH_LIMIT,
+  VIDEO_PROVIDER_PREFIX,
+} from '../../../common/constants';
 import { ModelContextWindowClient } from '../clients/model-context-window.client';
 import { ChatStreamService } from './chat-stream.service';
 import { AccessControlService } from './access-control.service';
@@ -272,6 +278,7 @@ import { type ParallelMessageDto } from '../dto/parallel-message.dto';
 import { type VerifyMessageDto } from '../dto/verify-message.dto';
 import { type PipelineMessageDto } from '../dto/pipeline-message.dto';
 import {
+  onThread,
   orchestrationThreadTitle,
   resolveOrchestrationThread,
 } from '../utilities/orchestration-thread.utility';
@@ -279,6 +286,7 @@ import { type RolePackMessageDto } from '../dto/role-pack-message.dto';
 import {
   BusinessException,
   EntityNotFoundException,
+  FileStillRunningError,
   PickedModelFailedException,
 } from '../../../common/errors';
 import type { SuggestedModel } from '../types/picked-model-fallback.types';
@@ -324,7 +332,11 @@ import {
   withNamedModelNotice,
   withNamedModelPrompt,
 } from '../utilities/named-model.utility';
-import { fileWriterField, rerouteFileFollowUp } from '../utilities/file-writer.utility';
+import {
+  fileTurnOnlyField,
+  fileWriterField,
+  rerouteFileFollowUp,
+} from '../utilities/file-writer.utility';
 import {
   authoritativeTurnIntent,
   previousTurnKind,
@@ -337,7 +349,12 @@ import {
   privacyFirstRefusal,
 } from '../utilities/privacy-first-refusal.utility';
 import { IMAGE_TURN_INTENTS, PREVIOUS_TURN_LOOKBACK } from '../constants/turn-intent.constants';
-import type { PreviousTurnAnchor, PreviousTurnKind } from '../types/turn-intent.types';
+import { TURN_RUN_RETRY_MS } from '../constants/turn-run.constants';
+import type {
+  CreatedTurnFields,
+  PreviousTurnAnchor,
+  PreviousTurnKind,
+} from '../types/turn-intent.types';
 import {
   redactProviderText,
   sanitizeUserFacingErrorMessage,
@@ -373,12 +390,7 @@ import {
   extractResearchBundle,
   extractResearchSummary,
 } from '../utilities/research-record.utility';
-import { NO_ARCHIVE_TURN } from '../constants/archive-turn.constants';
-import { ArchiveTurnManager } from '../managers/archive-turn.manager';
-import { LinkFileTurnManager } from '../managers/link-file-turn.manager';
 import { isGenerationProvider, isMediaProvider } from '../utilities/generation-provider.utility';
-import { bringsItsOwnSource } from '../utilities/link-file-source.utility';
-import type { LinkFileReply } from '../types/link-file-turn.types';
 import { readPasswords, redactArchivePasswords } from '../utilities/archive-password.utility';
 import { askedForAPassword, lastArchiveResult } from '../utilities/archive-turn.utility';
 import type { SentMessageDto } from '../types/sent-message.types';
@@ -389,24 +401,47 @@ import {
 } from '../utilities/archive-history.utility';
 import type { ArchiveTurnOutcome } from '../types/archive-turn.types';
 import type { PreModelStep } from '../types/pre-model-step.types';
+import { FileTurnOutcomeKind } from '../../file-turn/enums/file-turn-outcome-kind.enum';
+import type { FileTurnOutcome } from '../../file-turn/types/file-turn.types';
+import { FileRefsManager } from '../../file-turn/managers/file-refs.manager';
+import { FileTurnManager } from '../../file-turn/managers/file-turn.manager';
+import { latestUserMessage } from '../../file-turn/utilities/file-candidates.utility';
+import { openFileJob, runFileJob } from '../../file-turn/utilities/file-job.utility';
+import { fileStepSink } from '../../file-turn/utilities/file-step-progress.utility';
+import { FileStepName } from '../../file-turn/enums/file-step-name.enum';
+import { fileTurnLocale } from '../../file-turn/utilities/file-turn-locale.utility';
+import {
+  endedByStop,
+  reply as fileReply,
+  nothing,
+} from '../../file-turn/utilities/file-turn-outcome.utility';
+import { fileTurnReply, fileTurnText } from '../../file-turn/utilities/file-turn-reply.utility';
+import { waitsForFilePassword } from '../../file-turn/utilities/file-turn-state.utility';
 
 @Injectable()
 export class ChatMessagesService implements OnModuleInit {
   private readonly logger = new Logger(ChatMessagesService.name);
   private readonly structuredLogger: StructuredLogger;
   // A property, not a constructor argument: specs build this service positionally.
+  // Everything a turn does with a file (archives ADR-312, links ADR-315, conversion, delivery).
   @Optional()
-  @Inject(ArchiveTurnManager)
-  private readonly archiveTurn?: ArchiveTurnManager;
+  @Inject(FileTurnManager)
+  private readonly fileTurn?: FileTurnManager;
 
-  // ADR-315: the file behind a link or an attachment, handed back before any model writes one.
-  @Inject(LinkFileTurnManager)
-  private readonly linkFileTurn?: LinkFileTurnManager;
+  // Absent -> routing gets no file list and reads the message without one.
+  @Optional()
+  @Inject(FileRefsManager)
+  private readonly fileRefs?: FileRefsManager;
 
   // Absent -> a surface send that asks for a file runs its models.
   @Optional()
   @Inject(SurfaceFileTurnManager)
   private readonly surfaceFileTurn?: SurfaceFileTurnManager;
+
+  // Absent -> a turn delivered twice while its first run is alive is answered twice.
+  @Optional()
+  @Inject(TurnRunStore)
+  private readonly turnRuns?: TurnRunStore;
 
   constructor(
     private readonly chatMessagesRepository: ChatMessagesRepository,
@@ -437,8 +472,7 @@ export class ChatMessagesService implements OnModuleInit {
     // Optional for the same reason. Absent → "save this as memory" is an
     // ordinary chat turn, as before owner feature 11.
     @Optional() private readonly saveToContext?: SaveToContextManager,
-    // Optional for the same reason. Absent → the image row's
-    // `assistantMessageId` stays null, as before batch 10a closed.
+    // Optional for the same reason. Absent → the image row's `assistantMessageId` stays null.
     @Optional() private readonly imageGenerationLink?: ImageGenerationLinkClient,
     // Before zeroRetention, which was added after it: specs build this service positionally, and a new
     // optional dependency in the middle shifts every argument after it.
@@ -746,7 +780,8 @@ export class ChatMessagesService implements OnModuleInit {
     }
     try {
       const recent = await this.chatMessagesRepository.findRecentByThreadId(dto.threadId, 4);
-      const asked = askedForAPassword(lastArchiveResult([...(recent ?? [])].reverse()));
+      const window = [...(recent ?? [])].reverse();
+      const asked = askedForAPassword(lastArchiveResult(window)) || waitsForFilePassword(window);
       return asked ? { ...dto, answersArchivePassword: true } : dto;
     } catch (error: unknown) {
       // Unknown: a short message kept from the router costs less than a password sent to it.
@@ -817,6 +852,7 @@ export class ChatMessagesService implements OnModuleInit {
     // A fresh work log for this turn; the previous turn's log is already stored
     // on its answer.
     await this.narration.reset(dto.threadId);
+    await this.streamCancellation?.forgetCarriedStop(dto.threadId);
 
     const message = await this.storeUserMessage(userId, dto, routingMode, quotes, entitlements);
 
@@ -872,20 +908,52 @@ export class ChatMessagesService implements OnModuleInit {
     const modality = await this.resolveAttachmentModality(userId, dto.fileIds, async () =>
       Promise.resolve(this.planHasVision(entitlements)),
     );
-    const previous = await this.previousTurnKindField(message);
+    const [previous, files] = await Promise.all([
+      this.previousTurnKindField(message),
+      this.fileManifestField(userId, message),
+    ]);
     // Saved before the event goes out: the answer has no token to read it from.
     await this.turnClients?.remember(message.id);
     return (): void =>
       this.publishMessageCreatedForPlan(message, userId, routing, entitlements, {
         ...modality,
         ...previous,
+        ...files,
       });
+  }
+
+  /**
+   * `{ fileManifest }` for message.created: the files and links this turn can act on, by name and
+   * type. `{}` when they cannot be read: routing then decides as it did before.
+   */
+  private async fileManifestField(
+    userId: string,
+    turn: ChatMessage,
+  ): Promise<{ fileManifest?: FileManifestPayload }> {
+    if (this.fileRefs === undefined) {
+      return {};
+    }
+    try {
+      const recent = await this.chatMessagesRepository.findRecentByThreadId(
+        turn.threadId,
+        THREAD_HISTORY_FETCH_LIMIT,
+      );
+      const before = recent
+        .filter((row) => row.id !== turn.id && row.createdAt <= turn.createdAt)
+        .reverse();
+      return { fileManifest: await this.fileRefs.manifest(userId, [...before, turn]) };
+    } catch (error: unknown) {
+      this.logger.warn(
+        `fileManifestField: not read for ${turn.id} - ${error instanceof Error ? error.message : 'error'}`,
+      );
+      return {};
+    }
   }
 
   /**
    * `{ previousTurnKind }` for message.created (ADR-218): what the answer before this user
    * turn was, so routing's intent model reads "make it blue" after a picture as an edit.
-   * `{}` when it cannot be read: routing then decides from the message alone.
+   * `{}` when there is none yet or it cannot be read: routing then decides from the message alone.
    */
   private async previousTurnKindField(
     turn: PreviousTurnAnchor,
@@ -898,7 +966,8 @@ export class ChatMessagesService implements OnModuleInit {
       const before = recent
         .filter((row) => row.id !== turn.id && row.createdAt <= turn.createdAt)
         .reverse();
-      return { previousTurnKind: previousTurnKind(before) };
+      const kind = previousTurnKind(before);
+      return kind === undefined ? {} : { previousTurnKind: kind };
     } catch (error: unknown) {
       this.logger.warn(
         `previousTurnKindField: not read for ${turn.id} - ${error instanceof Error ? error.message : 'error'}`,
@@ -912,7 +981,7 @@ export class ChatMessagesService implements OnModuleInit {
     userId: string,
     routing: ResolvedMessageRouting,
     entitlements: UserEntitlements | null,
-    modality: AttachmentModalityFields & { previousTurnKind?: PreviousTurnKind },
+    modality: CreatedTurnFields,
   ): void {
     this.publishMessageCreated(
       message,
@@ -1561,7 +1630,7 @@ export class ChatMessagesService implements OnModuleInit {
       return this.compareDeepResponse(dto, deep);
     }
     const thread = await this.resolveCompareThread(userId, dto);
-    const file = await this.answerFileSend(userId, thread.id, localOnly, dto);
+    const file = await this.answerFileSend(userId, onThread(thread.id), localOnly, dto);
     if (file !== null) {
       return fileSendCompareResponse(file);
     }
@@ -1768,23 +1837,50 @@ export class ChatMessagesService implements OnModuleInit {
     }
   }
 
-  // ADR-315: a send that asks for the file itself is answered once by the platform; no model runs.
+  // A send that asks for a file is answered once, as in normal chat; the surface's models do not run.
   private async answerFileSend(
     userId: string,
-    threadId: string,
+    thread: { threadId?: string | undefined; openThread: () => Promise<string> },
     localOnly: LocalOnlyTurn | undefined,
     send: SurfaceFileSend,
   ): Promise<SurfaceFileTurnAnswer | null> {
     const answered = await runInLocalOnlyScope(localOnly, async () =>
       this.surfaceFileTurn?.answer({
         userId,
-        threadId,
+        ...thread,
         content: send.content,
         fileIds: send.fileIds,
         pluginRefs: send.pluginRefs,
       }),
     );
     return answered ?? null;
+  }
+
+  /** The same for a lab, which opens its thread only when it runs. */
+  private async answerLabFile(
+    userId: string,
+    label: string,
+    localOnly: LocalOnlyTurn | undefined,
+    send: SurfaceFileSend & {
+      threadId?: string | undefined;
+      contextPackIds?: string[] | undefined;
+    },
+  ): Promise<{ messageId: string; threadId: string; fileAnswer: true } | null> {
+    const openThread = async (): Promise<string> =>
+      (
+        await resolveOrchestrationThread(this.chatThreadsRepository, userId, {
+          threadId: send.threadId,
+          title: orchestrationThreadTitle(label, send.content),
+          routingMode: RoutingMode.AUTO,
+          contextPackIds: send.contextPackIds,
+        })
+      ).id;
+    // A given thread is checked to be the user's before anything in it is read.
+    const threadId = send.threadId ? await openThread() : undefined;
+    const answer = await this.answerFileSend(userId, { threadId, openThread }, localOnly, send);
+    return answer === null
+      ? null
+      : { messageId: answer.messageId, threadId: answer.threadId, fileAnswer: true };
   }
 
   private async resolveCompareThread(userId: string, dto: ParallelMessageDto): Promise<ChatThread> {
@@ -1825,7 +1921,7 @@ export class ChatMessagesService implements OnModuleInit {
     });
 
     return (
-      (await this.answerFileSend(userId, thread.id, localOnly, dto)) ??
+      (await this.answerFileSend(userId, onThread(thread.id), localOnly, dto)) ??
       runAsLabRunKeepingStandInPrices(() =>
         runInLocalOnlyScope(localOnly, () =>
           this.consensusExecutionManager.executeConsensus(
@@ -1880,7 +1976,7 @@ export class ChatMessagesService implements OnModuleInit {
     });
 
     return (
-      (await this.answerFileSend(userId, thread.id, localOnly, dto)) ??
+      (await this.answerFileSend(userId, onThread(thread.id), localOnly, dto)) ??
       runAsLabRunKeepingStandInPrices(() =>
         runInLocalOnlyScope(localOnly, () =>
           this.escalationChainManager.executeEscalationChain(
@@ -1955,13 +2051,18 @@ export class ChatMessagesService implements OnModuleInit {
       request,
       localOnly,
     );
-    return deep !== null
-      ? { ...deep, deepResearch: true }
-      : runAsLabRun(() =>
-          runInLocalOnlyScope(localOnly, () =>
-            this.taskDecompositionManager.executeDecomposition(userId, request, userToken),
-          ),
-        );
+    if (deep !== null) {
+      return { ...deep, deepResearch: true };
+    }
+    const file = await this.answerLabFile(userId, 'Decompose', localOnly, request);
+    return (
+      file ??
+      runAsLabRun(() =>
+        runInLocalOnlyScope(localOnly, () =>
+          this.taskDecompositionManager.executeDecomposition(userId, request, userToken),
+        ),
+      )
+    );
   }
 
   async executeBestOfN(
@@ -1982,13 +2083,18 @@ export class ChatMessagesService implements OnModuleInit {
       request,
       localOnly,
     );
-    return deep !== null
-      ? { ...deep, deepResearch: true }
-      : runAsLabRun(() =>
-          runInLocalOnlyScope(localOnly, () =>
-            this.bestOfNManager.executeBestOfN(userId, request, userToken),
-          ),
-        );
+    if (deep !== null) {
+      return { ...deep, deepResearch: true };
+    }
+    const file = await this.answerLabFile(userId, 'Best of N', localOnly, request);
+    return (
+      file ??
+      runAsLabRun(() =>
+        runInLocalOnlyScope(localOnly, () =>
+          this.bestOfNManager.executeBestOfN(userId, request, userToken),
+        ),
+      )
+    );
   }
 
   async executeCostEnsemble(
@@ -2014,13 +2120,18 @@ export class ChatMessagesService implements OnModuleInit {
       request,
       localOnly,
     );
-    return deep !== null
-      ? { ...deep, deepResearch: true }
-      : runAsLabRun(() =>
-          runInLocalOnlyScope(localOnly, () =>
-            this.costEnsembleManager.executeCostEnsemble(userId, request, userToken),
-          ),
-        );
+    if (deep !== null) {
+      return { ...deep, deepResearch: true };
+    }
+    const file = await this.answerLabFile(userId, 'Cost ensemble', localOnly, request);
+    return (
+      file ??
+      runAsLabRun(() =>
+        runInLocalOnlyScope(localOnly, () =>
+          this.costEnsembleManager.executeCostEnsemble(userId, request, userToken),
+        ),
+      )
+    );
   }
 
   async executeVerify(
@@ -2051,13 +2162,18 @@ export class ChatMessagesService implements OnModuleInit {
       request,
       localOnly,
     );
-    return deep !== null
-      ? { ...deep, deepResearch: true }
-      : runAsLabRun(() =>
-          runInLocalOnlyScope(localOnly, () =>
-            this.verifierManager.executeVerify(userId, request, userToken),
-          ),
-        );
+    if (deep !== null) {
+      return { ...deep, deepResearch: true };
+    }
+    const file = await this.answerLabFile(userId, 'Verify', localOnly, request);
+    return (
+      file ??
+      runAsLabRun(() =>
+        runInLocalOnlyScope(localOnly, () =>
+          this.verifierManager.executeVerify(userId, request, userToken),
+        ),
+      )
+    );
   }
 
   async executePipeline(
@@ -2078,13 +2194,18 @@ export class ChatMessagesService implements OnModuleInit {
       request,
       localOnly,
     );
-    return deep !== null
-      ? { ...deep, deepResearch: true }
-      : runAsLabRun(() =>
-          runInLocalOnlyScope(localOnly, () =>
-            this.pipelineManager.executePipeline(userId, request, userToken),
-          ),
-        );
+    if (deep !== null) {
+      return { ...deep, deepResearch: true };
+    }
+    const file = await this.answerLabFile(userId, 'Pipeline', localOnly, request);
+    return (
+      file ??
+      runAsLabRun(() =>
+        runInLocalOnlyScope(localOnly, () =>
+          this.pipelineManager.executePipeline(userId, request, userToken),
+        ),
+      )
+    );
   }
 
   async executeRolePack(
@@ -2110,13 +2231,18 @@ export class ChatMessagesService implements OnModuleInit {
       request,
       localOnly,
     );
-    return deep !== null
-      ? { ...deep, deepResearch: true }
-      : runAsLabRun(() =>
-          runInLocalOnlyScope(localOnly, () =>
-            this.rolePackManager.executeRolePack(userId, request, userToken),
-          ),
-        );
+    if (deep !== null) {
+      return { ...deep, deepResearch: true };
+    }
+    const file = await this.answerLabFile(userId, 'Role pack', localOnly, request);
+    return (
+      file ??
+      runAsLabRun(() =>
+        runInLocalOnlyScope(localOnly, () =>
+          this.rolePackManager.executeRolePack(userId, request, userToken),
+        ),
+      )
+    );
   }
 
   /**
@@ -2250,6 +2376,7 @@ export class ChatMessagesService implements OnModuleInit {
     }
 
     const thread = await this.ownedThreadForReview(message.threadId, userId);
+    await this.streamCancellation?.forgetCarriedStop(message.threadId);
 
     // The button lives on the ASSISTANT bubble, so `id` is an assistant row.
     // Routing must be told about the USER turn it answered: the consumer looks
@@ -2336,13 +2463,27 @@ export class ChatMessagesService implements OnModuleInit {
    * What a re-run event adds beyond the plan fields. It also saves which app
    * asked, before the event goes out: the answer has no token to read it from.
    */
-  private async rerunEventFields(
-    userId: string,
-    turn: ChatMessage,
-  ): Promise<AttachmentModalityFields & { previousTurnKind?: PreviousTurnKind }> {
+  private async rerunEventFields(userId: string, turn: ChatMessage): Promise<CreatedTurnFields> {
     await this.turnClients?.remember(turn.id);
     const modality = await this.resolveRerunAttachmentModality(userId, turn);
-    return { ...modality, ...(await this.previousTurnKindField(turn)) };
+    await this.countRerun(turn.id);
+    return {
+      ...modality,
+      ...(await this.previousTurnKindField(turn)),
+      ...(await this.fileManifestField(userId, turn)),
+    };
+  }
+
+  // A new run may make its file again: without a new number the allowance calls it a repeat.
+  private async countRerun(messageId: string): Promise<void> {
+    if (this.fileRefs === undefined) {
+      return;
+    }
+    try {
+      await this.chatMessagesRepository.countFileRerun(messageId);
+    } catch (error: unknown) {
+      this.logger.warn(`countRerun: ${error instanceof Error ? error.message : 'error'}`);
+    }
   }
 
   // The user row an answer recorded as `metadata.sourceMessageId`, when it still exists.
@@ -2428,6 +2569,7 @@ export class ChatMessagesService implements OnModuleInit {
       throw new EntityNotFoundException('ChatThread', message.threadId);
     }
     this.validateOwnership(thread, userId);
+    await this.streamCancellation?.forgetCarriedStop(message.threadId);
     if (isDeepResearchTurn(message.metadata) && this.deepResearchStart !== undefined) {
       return this.editDeepResearchTurn(
         this.deepResearchStart,
@@ -2644,10 +2786,10 @@ export class ChatMessagesService implements OnModuleInit {
     this.chatStreamService.emitRequestAccepted(payload.threadId);
     // Back to the model the user chose (or the router picked), which now writes
     // the answer from whatever the research steps gathered.
-    await this.narration.append(payload.threadId, {
-      kind: NarrationKind.AI_THINKING,
-      params: { model: payload.selectedModel ?? '' },
-    });
+    // A file turn says it after the file step: a conversion has no model to go back to.
+    if (payload.fileTurnOnly !== true && payload.turnIntent?.kind !== 'FILE') {
+      await this.narrateAnswering(payload);
+    }
 
     // The guarded region starts HERE, not at the model call.
     //
@@ -2665,6 +2807,10 @@ export class ChatMessagesService implements OnModuleInit {
     try {
       await this.answerRoutedMessage(payload, startedAt, progress);
     } catch (error: unknown) {
+      if (error instanceof FileStillRunningError) {
+        // Nothing failed: an earlier delivery of this turn is at work, and the caller waits for it.
+        throw error;
+      }
       await this.handleMessageRoutedFailure(
         error,
         payload,
@@ -2707,15 +2853,19 @@ export class ChatMessagesService implements OnModuleInit {
     if (step.answered) {
       return;
     }
-    const { contextSave, turns, fileIds } = step;
+    const { contextSave, turns, fileIds, fileWork } = step;
     const threadSettings = await this.withModelContextWindow(
       this.extractThreadSettings(thread),
       payload.selectedProvider,
       payload.selectedModel,
     );
     const latestUserMetadata = this.extractLatestUserMetadata(routedMessages);
-    const effectivePayload = await this.applyFollowUpOverrides(payload, thread, turns);
-    const namedContext = await this.withNoWebNote(
+    // A file to write goes to the file lane whatever model was routed for the words.
+    const effectivePayload =
+      fileWork === undefined
+        ? await this.applyFollowUpOverrides(payload, thread, turns)
+        : { ...payload, selectedProvider: FILE_GENERATION_PROVIDER, selectedModel: 'auto' };
+    const assembled = await this.withNoWebNote(
       await this.assembleRoutedContext(
         payload,
         thread,
@@ -2727,6 +2877,7 @@ export class ChatMessagesService implements OnModuleInit {
       thread,
       latestUserMetadata,
     );
+    const namedContext = fileWork === undefined ? assembled : { ...assembled, fileWork };
     await this.runLlmAndStore(
       effectivePayload,
       payload,
@@ -2742,7 +2893,6 @@ export class ChatMessagesService implements OnModuleInit {
     );
   }
 
-  /** The reply file-service's result wrote: stored and ended like any answer, with no model and no tokens. */
   /** A reply the platform wrote itself from another service's result: no model, no tokens. */
   private async completeFixedReply(
     payload: MessageRoutedData,
@@ -2816,31 +2966,8 @@ export class ChatMessagesService implements OnModuleInit {
   }
 
   /**
-   * A link or file asked for by this turn (ADR-315). Files the archive step read for the model are
-   * its turn, unless the message brings a link or file of its own.
-   */
-  private async askedFile(
-    payload: MessageRoutedData,
-    thread: ChatThread,
-    messages: ChatMessage[],
-    archiveFileCount: number,
-  ): Promise<LinkFileReply | null> {
-    if (archiveFileCount > 0 && !bringsItsOwnSource(messages)) {
-      return null;
-    }
-    const reply = await this.linkFileTurn?.handle({
-      userId: thread.userId,
-      threadId: payload.threadId,
-      messages,
-      isGenerationTurn: isGenerationProvider(payload.selectedProvider),
-      isMediaTurn: isMediaProvider(payload.selectedProvider),
-    });
-    return reply ?? null;
-  }
-
-  /**
    * What happens to a turn before any answering model: a confirmed "save this" (ADR-134) or a
-   * request about an uploaded archive (ADR-312) is answered here. Otherwise the window and the
+   * request for file work (ADR-312, ADR-315) is answered here. Otherwise the window and the
    * files the model reads, with archive passwords taken out of the words.
    */
   private async stepBeforeTheModel(
@@ -2857,32 +2984,87 @@ export class ChatMessagesService implements OnModuleInit {
     // "Remember this / add this to my context" (ADR-134): a planner model decides and the saves
     // run before the answer, so the answering model can confirm them. The keyword path, confirmed
     // without a model call, runs only when no planner answers (owner feature 11, rules/57).
-    const contextSave = await this.resolveContextSave(thread.userId, payload.threadId, readable);
+    const contextSave =
+      payload.fileTurnOnly === true
+        ? null
+        : await this.resolveContextSave(thread.userId, payload.threadId, readable);
     if (contextSave?.kind === 'LEGACY') {
       await this.completeSaveTurn(payload, contextSave.outcome, thread, readable, startedAt);
       return { answered: true };
     }
-    const archived = await this.archiveTurn?.handle({
-      userId: thread.userId,
-      threadId: payload.threadId,
-      messages: routedMessages,
-    });
-    const archive = archived ?? NO_ARCHIVE_TURN;
-    if (archive.reply !== null) {
-      await this.completeFixedReply(payload, archive.reply, thread);
+    const files = await this.fileStep(payload, thread, routedMessages);
+    if (files.kind === FileTurnOutcomeKind.REPLY) {
+      await this.completeFixedReply(payload, files.reply, thread);
       return { answered: true };
     }
-    const linked = await this.askedFile(payload, thread, routedMessages, archive.fileIds.length);
-    if (linked) {
-      await this.completeFixedReply(payload, linked, thread);
-      return { answered: true };
+    if (payload.fileTurnOnly !== true && payload.turnIntent?.kind === 'FILE') {
+      await this.narrateAnswering(payload);
     }
     return {
       answered: false,
       contextSave,
       turns: readable,
-      fileIds: withArchiveFileIds(fileIds, archive.fileIds),
+      fileIds: withArchiveFileIds(fileIds, files.fileIds),
+      ...(files.kind === FileTurnOutcomeKind.WORK ? { fileWork: files.work } : {}),
     };
+  }
+
+  /** "Back to the model": the answering model takes over from the steps before it. */
+  private async narrateAnswering(payload: MessageRoutedData): Promise<void> {
+    await this.narration.append(payload.threadId, {
+      kind: NarrationKind.AI_THINKING,
+      params: { model: payload.selectedModel ?? '' },
+    });
+  }
+
+  private async fileStep(
+    payload: MessageRoutedData,
+    thread: ChatThread,
+    messages: ChatMessage[],
+  ): Promise<FileTurnOutcome> {
+    const { fileTurn } = this;
+    if (fileTurn === undefined) {
+      return nothing([]);
+    }
+    const startedAt = Date.now();
+    const request = {
+      userId: thread.userId,
+      threadId: payload.threadId,
+      messages,
+      turnIntent: payload.turnIntent,
+      isGenerationTurn: isGenerationProvider(payload.selectedProvider),
+      isMediaTurn: isMediaProvider(payload.selectedProvider),
+    };
+    const latest = latestUserMessage(messages);
+    const locale =
+      latest === undefined
+        ? 'en'
+        : fileTurnLocale(payload.turnIntent?.file?.language, latest, messages);
+    const progress = fileStepSink(this.chatStreamService, payload.threadId, locale);
+    const job = openFileJob(
+      this.streamCancellation,
+      payload.threadId,
+      readChatSetting(this.tunables, chatSettingsRegistry.settings.fileTurnMaxWaitMs),
+      (step, state) => {
+        if (step === FileStepName.READING && state === 'active') {
+          // The research steps before routing wrote their plan for a chat answer; the file work is not one.
+          void this.narration.reset(payload.threadId);
+        }
+        progress(step, state);
+      },
+    );
+    try {
+      const outcome = await runFileJob(job, () => fileTurn.handle(request));
+      const isLeftOpen = payload.fileTurnOnly === true && outcome.kind === FileTurnOutcomeKind.NONE;
+      if (!job.stopped() && !isLeftOpen) {
+        return outcome;
+      }
+      return job.stopped()
+        ? endedByStop(outcome, locale, startedAt)
+        : fileReply(fileTurnReply(fileTurnText('notFinished', locale), startedAt));
+    } finally {
+      job.close();
+    }
   }
 
   /**
@@ -3695,26 +3877,108 @@ export class ChatMessagesService implements OnModuleInit {
     await this.zeroRetention.markChatTurn(threadId, messageId);
   }
 
+  /** Answers an ordinary chat turn, once, however often the broker delivers it. */
+  private async handleChatTurn(parsed: MessageRoutedData): Promise<void> {
+    const endRun = await this.beginRun(parsed);
+    if (endRun === null) {
+      return;
+    }
+    try {
+      await this.runChatTurn(parsed);
+    } finally {
+      await endRun();
+    }
+  }
+
   /**
-   * Answers an ordinary chat turn, and purges it once it has ended — answered
+   * The right to answer this turn. A second delivery waits while the first one is alive and goes on in
+   * its place when it died. Null: the other one answered, or is still at it after all that time.
+   */
+  private async beginRun(turn: MessageRoutedData): Promise<(() => Promise<void>) | null> {
+    if (this.turnRuns === undefined) {
+      return async () => {};
+    }
+    const { fileRepeatMaxWaitMs } = chatSettingsRegistry.settings;
+    const giveUpAt = Date.now() + readChatSetting(this.tunables, fileRepeatMaxWaitMs);
+    for (;;) {
+      const endRun = await this.turnRuns.begin(turnChargeKey(turn));
+      if (endRun !== null) {
+        return endRun;
+      }
+      this.logger.warn(`beginRun: message ${turn.messageId} is being answered by another delivery`);
+      if (Date.now() >= giveUpAt || (await this.wasAlreadyAnswered(turn))) {
+        return null;
+      }
+      await new Promise((resolve) => {
+        setTimeout(resolve, TURN_RUN_RETRY_MS);
+      });
+    }
+  }
+
+  /**
+   * Runs an ordinary chat turn, and purges it once it has ended — answered
    * or failed — when its request asked for zero data retention (F055).
    */
-  private async handleChatTurn(parsed: MessageRoutedData): Promise<void> {
+  private async runChatTurn(parsed: MessageRoutedData): Promise<void> {
     const zeroRetention = (await this.zeroRetention?.isChatTurnMarked(parsed.messageId)) === true;
+    const turn = zeroRetention ? { ...parsed, zeroRetention } : parsed;
     try {
-      if (await this.wasAlreadyAnswered(parsed)) {
+      const { fileRepeatMaxWaitMs } = chatSettingsRegistry.settings;
+      const giveUpAt = Date.now() + readChatSetting(this.tunables, fileRepeatMaxWaitMs);
+      let running = await this.answerOnce(turn);
+      while (running !== null && Date.now() < giveUpAt) {
+        // The other service says how long; it is never waited for past the limit of this one.
+        let waitMs = giveUpAt - Date.now();
+        if (running.retryAfterMs < waitMs) waitMs = running.retryAfterMs;
         this.logger.warn(
-          `handleChatTurn: message ${parsed.messageId} already has its answer; redelivery ignored`,
+          `handleChatTurn: message ${turn.messageId} waits ${String(waitMs)}ms for an earlier run's file`,
         );
-        return;
+        await new Promise((resolve) => {
+          setTimeout(resolve, waitMs);
+        });
+        running = await this.answerOnce(turn);
       }
-      // A restart before the answer is stored delivers this turn again: it is answered again,
-      // and what the first run already billed is not billed twice.
-      await runAsChargedTurn(this.turnCharges, turnChargeKey(parsed), () =>
-        this.handleMessageRouted(zeroRetention ? { ...parsed, zeroRetention } : parsed),
-      );
+      if (running !== null) {
+        await this.endUnfinishedRepeat(turn, running);
+      }
     } finally {
       if (zeroRetention) await this.zeroRetention?.purgeChatTurn(parsed.threadId, parsed.messageId);
+    }
+  }
+
+  /**
+   * One run of a delivered turn. A restart before the answer is stored delivers it again: it is
+   * answered again, and what the first run already billed is not billed twice. Not null when that
+   * first run is still making the turn's file.
+   */
+  private async answerOnce(turn: MessageRoutedData): Promise<FileStillRunningError | null> {
+    if (await this.wasAlreadyAnswered(turn)) {
+      this.logger.warn(
+        `answerOnce: message ${turn.messageId} already has its answer; redelivery ignored`,
+      );
+      return null;
+    }
+    try {
+      await runAsChargedTurn(this.turnCharges, turnChargeKey(turn), () =>
+        this.handleMessageRouted(turn),
+      );
+      return null;
+    } catch (error: unknown) {
+      if (error instanceof FileStillRunningError) {
+        return error;
+      }
+      throw error;
+    }
+  }
+
+  /** The earlier run neither ended nor handed its file over in time: the turn says so and ends. */
+  private async endUnfinishedRepeat(
+    turn: MessageRoutedData,
+    running: FileStillRunningError,
+  ): Promise<void> {
+    const thread = await this.chatThreadsRepository.findById(turn.threadId);
+    if (thread !== null) {
+      await this.completeFixedReply(turn, fileTurnReply(running.notFinished, Date.now()), thread);
     }
   }
 
@@ -3774,6 +4038,7 @@ export class ChatMessagesService implements OnModuleInit {
       ...namedModelFields(payload['namedModelPrompt'], payload['namedModelNotice']),
       // ADR-218: what the turn should produce; absent from an older routing-service.
       ...turnIntentField(payload['turnIntent']),
+      ...fileTurnOnlyField(payload['fileTurnOnly']),
     };
   }
 
@@ -4228,7 +4493,7 @@ export class ChatMessagesService implements OnModuleInit {
     modelAccessMode: string | undefined,
     allowedCostClasses: string[],
     freeModelPriceCap: number | null,
-    modality: AttachmentModalityFields & { previousTurnKind?: PreviousTurnKind },
+    modality: CreatedTurnFields,
   ): void {
     void this.rabbitMQService.publish(EventPattern.MESSAGE_CREATED, {
       messageId: message.id,

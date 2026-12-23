@@ -132,6 +132,11 @@
           "limit": 15,
           "window": "DAY"
         },
+        "FILE_TRANSFORM": {
+          "accessMode": "LIMITED",
+          "limit": 20,
+          "window": "DAY"
+        },
         "PLUGIN_CALLS": {
           "accessMode": "LIMITED",
           "limit": 20,
@@ -254,6 +259,11 @@
           "limit": 30,
           "window": "DAY"
         },
+        "FILE_TRANSFORM": {
+          "accessMode": "LIMITED",
+          "limit": 60,
+          "window": "DAY"
+        },
         "PLUGIN_CALLS": {
           "accessMode": "LIMITED",
           "limit": 100,
@@ -372,6 +382,11 @@
         "FILE_GENERATION": {
           "accessMode": "LIMITED",
           "limit": 75,
+          "window": "DAY"
+        },
+        "FILE_TRANSFORM": {
+          "accessMode": "LIMITED",
+          "limit": 150,
           "window": "DAY"
         },
         "PLUGIN_CALLS": {
@@ -494,6 +509,11 @@
           "limit": 200,
           "window": "DAY"
         },
+        "FILE_TRANSFORM": {
+          "accessMode": "LIMITED",
+          "limit": 500,
+          "window": "DAY"
+        },
         "PLUGIN_CALLS": {
           "accessMode": "LIMITED",
           "limit": 1000,
@@ -612,6 +632,11 @@
         "FILE_GENERATION": {
           "accessMode": "ENABLED",
           "limit": null,
+          "window": "DAY"
+        },
+        "FILE_TRANSFORM": {
+          "accessMode": "LIMITED",
+          "limit": 2000,
           "window": "DAY"
         },
         "PLUGIN_CALLS": {
@@ -734,6 +759,11 @@
           "limit": null,
           "window": "DAY"
         },
+        "FILE_TRANSFORM": {
+          "accessMode": "LIMITED",
+          "limit": 2000,
+          "window": "DAY"
+        },
         "PLUGIN_CALLS": {
           "accessMode": "LIMITED",
           "limit": 5000,
@@ -852,6 +882,11 @@
         "FILE_GENERATION": {
           "accessMode": "ENABLED",
           "limit": null,
+          "window": "DAY"
+        },
+        "FILE_TRANSFORM": {
+          "accessMode": "LIMITED",
+          "limit": 2000,
           "window": "DAY"
         },
         "PLUGIN_CALLS": {

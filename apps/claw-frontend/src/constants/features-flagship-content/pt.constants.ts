@@ -1,3 +1,4 @@
+import { PT_FILES_FROM_CHAT_CONTENT } from '@/constants/files-from-chat-content/pt.constants';
 import { FeatureCapability } from '@/enums/feature-capability.enum';
 import type { FeaturesFlagshipDictionary } from '@/types/features-cluster.types';
 
@@ -7,8 +8,7 @@ export const PT_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
   cardSummaries: {
     [FeatureCapability.MULTIMODAL_AI]:
       'Notas de voz e de vídeo, um assistente que descreve imagens para modelos que não enxergam e um roteamento que escolhe um modelo capaz de lidar com o anexo.',
-    [FeatureCapability.FILES_FROM_CHAT]:
-      'Peça um PDF, uma planilha ou uma apresentação em linguagem natural e receba um arquivo de verdade, nomeado pelo modelo que o escreveu.',
+    [FeatureCapability.FILES_FROM_CHAT]: PT_FILES_FROM_CHAT_CONTENT.cardSummary,
     [FeatureCapability.SMART_ATTACHMENTS]:
       'Solte documentos, código, mídia ou arquivos compactados inteiros no chat; cada envio passa por antivírus e tem o texto extraído para o modelo.',
     [FeatureCapability.NARRATED_RESEARCH]:
@@ -95,62 +95,7 @@ export const PT_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
       productNote:
         'Notas de voz e de vídeo, transcrição e roteamento sensível à modalidade já estão disponíveis; o assistente de visão é um recurso de plano que o operador ativa ao atribuir um modelo assistente.',
     },
-    [FeatureCapability.FILES_FROM_CHAT]: {
-      seo: {
-        title: 'Arquivos a partir do chat: PDF, DOCX, XLSX, PPTX e ZIP',
-        description:
-          'Peça à ClawAI um documento, uma planilha, uma apresentação ou um arquivo compactado em linguagem natural e baixe um arquivo de verdade em um de dez formatos, nomeado e resumido pelo modelo.',
-        keywords: ['gerar PDF com IA', 'criar planilha com IA', 'gerador de PowerPoint com IA'],
-      },
-      eyebrow: 'Recurso',
-      title: 'Arquivos a partir do chat',
-      summary:
-        'Diga «transforme isto em PDF» ou «coloque isso em uma planilha» e a ClawAI entrega um arquivo, não um bloco de texto para copiar. O modelo escreve o conteúdo, um adaptador de formato monta o arquivo e o resultado fica na conversa, pronto para baixar.',
-      sections: [
-        {
-          id: 'ten-formats-from-plain-language',
-          heading: 'Dez formatos de arquivo a partir de um pedido em linguagem natural',
-          paragraphs: [
-            'Um pedido como «crie um PDF deste plano» ou «exporte a tabela como CSV» é reconhecido e enviado para a geração de arquivos. Os formatos aceitos são PDF, DOCX, XLSX, PPTX, ZIP, HTML, Markdown, texto simples, CSV e JSON — cada um montado por seu próprio adaptador, para que uma planilha tenha células de verdade e uma apresentação tenha slides de verdade, e não uma única página comprida.',
-          ],
-        },
-        {
-          id: 'named-by-the-model',
-          heading: 'Nomeado e resumido pelo modelo que o escreveu',
-          paragraphs: [
-            'Em vez de «documento (3).pdf», o modelo dá a cada arquivo um título descritivo de até 120 caracteres e um resumo de uma frase, que aparecem no cartão do arquivo no chat. Títulos em árabe, chinês, hindi ou qualquer outra escrita são mantidos como foram escritos, sem transliteração.',
-            'À parte disso, qualquer resposta pode ser exportada com um clique como Markdown, TXT, HTML, DOCX, PDF, XLSX, PPTX ou ZIP. Essas exportações convertem uma resposta que você já tem, por isso nunca contam para a sua cota diária de arquivos.',
-          ],
-        },
-        {
-          id: 'downloads-and-allowances',
-          heading: 'Downloads privados e uma cota diária em todos os planos',
-          paragraphs: [
-            'Só a pessoa que criou um arquivo pode baixá-lo, por meio de um link autenticado. O download fica disponível por uma hora; depois disso, você pode reconstruir o mesmo arquivo de graça ou pedir ao modelo que o gere novamente com conteúdo novo.',
-            'Todos os planos, incluindo o Free, têm uma cota diária de arquivos escritos por IA definida pelo operador, e os níveis mais altos a aumentam ou removem o limite. Sua cota de uso normal também se aplica à escrita em si, e vale o limite que for atingido primeiro.',
-          ],
-        },
-      ],
-      faq: [
-        {
-          question: 'Quais formatos de arquivo a ClawAI consegue criar?',
-          answer:
-            'Dez: PDF, DOCX, XLSX, PPTX, ZIP, HTML, Markdown, texto simples, CSV e JSON. A exportação de respostas cobre oito deles — Markdown, TXT, HTML, DOCX, PDF, XLSX, PPTX e ZIP.',
-        },
-        {
-          question: 'Por que meu link de download parou de funcionar?',
-          answer:
-            'Os arquivos gerados ficam disponíveis para download por uma hora. Depois disso, abra o cartão do arquivo e reconstrua-o — o mesmo conteúdo, sem custo — ou peça ao modelo que o gere de novo se quiser que ele seja reescrito.',
-        },
-        {
-          question: 'Existe um limite de quantos arquivos posso gerar?',
-          answer:
-            'Sim, uma cota diária por plano definida pelo operador, e ela também está disponível no Free. Exportar uma resposta que você já tem não conta para essa cota.',
-        },
-      ],
-      productNote:
-        'A geração de arquivos é um serviço próprio, com um adaptador por formato e sua própria superfície de medição (FILE_GENERATION), separada do uso comum do chat.',
-    },
+    [FeatureCapability.FILES_FROM_CHAT]: PT_FILES_FROM_CHAT_CONTENT.page,
     [FeatureCapability.SMART_ATTACHMENTS]: {
       seo: {
         title: 'Anexos inteligentes: arquivos compactados, mídia e antivírus',

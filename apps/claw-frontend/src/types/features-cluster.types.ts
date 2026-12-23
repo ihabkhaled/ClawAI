@@ -2,10 +2,37 @@ import type { FeatureCapability } from '@/enums/feature-capability.enum';
 import type { Locale } from '@/enums/locale.enum';
 import type { PublicPageSeoCopy } from '@/types/content-registry.types';
 
+export type FeatureCapabilityItem = {
+  title: string;
+  body: string;
+};
+
 export type FeatureCapabilitySection = {
   id: string;
   heading: string;
   paragraphs: readonly [string, ...string[]];
+  /** A titled list under the paragraphs: formats, operations, limits. */
+  items?: readonly [FeatureCapabilityItem, ...FeatureCapabilityItem[]];
+};
+
+/** What was attached and what came back, for one example request. */
+export type FeatureRequestOutcome = {
+  given: string;
+  made: string;
+};
+
+/**
+ * Short requests as people type them, one per site language. The requests themselves are the same on
+ * every translation (`FILE_REQUEST_EXAMPLES`); only the explanation around them is translated.
+ */
+export type FeatureRequestExamplesCopy = {
+  heading: string;
+  intro: string;
+  /** Accessible names of the two halves of an outcome. */
+  givenLabel: string;
+  madeLabel: string;
+  note: string;
+  outcomes: Readonly<Record<Locale, FeatureRequestOutcome>>;
 };
 
 export type FeatureCapabilityFaqEntry = {
@@ -24,6 +51,8 @@ export type FeatureCapabilityContent = {
   title: string;
   summary: string;
   sections: readonly [FeatureCapabilitySection, ...FeatureCapabilitySection[]];
+  /** Only the files-from-chat page has these today; drawn after the first section. */
+  requestExamples?: FeatureRequestExamplesCopy;
   faq: readonly [FeatureCapabilityFaqEntry, ...FeatureCapabilityFaqEntry[]];
   /**
    * The ClawAI feature, routing mode or connector set this page documents, in
@@ -67,6 +96,12 @@ export type FeaturesFlagshipDictionary = {
   capabilitiesIntro: string;
   cardSummaries: Readonly<Record<FeatureFlagshipCapability, string>>;
   capabilities: Readonly<Record<FeatureFlagshipCapability, FeatureCapabilityContent>>;
+};
+
+/** One locale's copy of the files-from-chat page, in its own module because of its size. */
+export type FilesFromChatContent = {
+  cardSummary: string;
+  page: FeatureCapabilityContent;
 };
 
 /** A locale's original six-page dictionary, before the flagship merge. */

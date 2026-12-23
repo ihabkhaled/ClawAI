@@ -56,41 +56,41 @@ export enum EventPattern {
 
 ## Publisher/Consumer Matrix
 
-| Event                           | Publisher | Consumers      | Purpose                         |
-| ------------------------------- | --------- | -------------- | ------------------------------- |
-| `user.created`                  | auth      | audit          | Audit new user creation         |
-| `user.login`                    | auth      | audit          | Audit login events              |
-| `user.logout`                   | auth      | audit          | Audit logout events             |
-| `user.role_changed`             | auth      | none           | Role enum moved                 |
-| `rbac.role_assigned`            | auth      | audit          | Who gave which role (ADR-240)   |
-| `rbac.role_permissions_changed` | auth      | audit          | Who changed a role (ADR-240)    |
-| `user.deactivated`              | auth      | audit          | Audit deactivation              |
-| `plugin.installed`              | plugin    | audit          | Who installed which plugin      |
-| `plugin.uninstalled`            | plugin    | audit          | Who removed which plugin        |
-| `plugin.invoked`                | plugin    | audit          | One row per tool call           |
-| `plugin.server.registered`      | plugin    | audit          | A user added an own MCP server  |
-| `plugin.server.needs_review`    | plugin    | audit          | A server's tool list changed    |
-| `message.created`               | chat      | routing        | Trigger routing decision        |
-| `message.routed`                | routing   | chat           | Trigger AI execution            |
-| `message.completed`             | chat      | audit, memory  | Record usage + extract memories |
-| `connector.created`             | connector | audit          | Audit connector creation        |
-| `connector.updated`             | connector | audit          | Audit connector changes         |
-| `connector.deleted`             | connector | audit          | Audit connector deletion        |
-| `connector.synced`              | connector | audit, routing | Update model availability       |
-| `connector.health_checked`      | connector | audit, routing | Update connector status         |
-| `routing.decision_made`         | routing   | audit          | Audit routing decisions         |
-| `file.uploaded`                 | file      | -              | (no consumers yet)              |
-| `file.chunked`                  | file      | -              | (no consumers yet)              |
-| `memory.extracted`              | memory    | audit          | Audit memory extraction         |
-| `audit.event`                   | all       | audit          | Generic audit events            |
-| `log.server`                    | all       | server-logs    | Structured log ingestion        |
-| `image.generated`               | image     | audit          | Audit image generation          |
-| `image.failed`                  | image     | audit          | Audit image failures            |
-| `file.generated`                | file-gen  | audit          | Audit file generation           |
-| `file_generation.failed`        | file-gen  | audit          | Audit file gen failures         |
-| `model.pulled`                  | ollama    | routing        | Invalidate model cache          |
-| `model.deleted`                 | ollama    | routing        | Invalidate model cache          |
-| `catalog.updated`               | ollama    | -              | (no consumers yet)              |
+| Event                           | Publisher           | Consumers      | Purpose                                                                       |
+| ------------------------------- | ------------------- | -------------- | ----------------------------------------------------------------------------- |
+| `user.created`                  | auth                | audit          | Audit new user creation                                                       |
+| `user.login`                    | auth                | audit          | Audit login events                                                            |
+| `user.logout`                   | auth                | audit          | Audit logout events                                                           |
+| `user.role_changed`             | auth                | none           | Role enum moved                                                               |
+| `rbac.role_assigned`            | auth                | audit          | Who gave which role (ADR-240)                                                 |
+| `rbac.role_permissions_changed` | auth                | audit          | Who changed a role (ADR-240)                                                  |
+| `user.deactivated`              | auth                | audit          | Audit deactivation                                                            |
+| `plugin.installed`              | plugin              | audit          | Who installed which plugin                                                    |
+| `plugin.uninstalled`            | plugin              | audit          | Who removed which plugin                                                      |
+| `plugin.invoked`                | plugin              | audit          | One row per tool call                                                         |
+| `plugin.server.registered`      | plugin              | audit          | A user added an own MCP server                                                |
+| `plugin.server.needs_review`    | plugin              | audit          | A server's tool list changed                                                  |
+| `message.created`               | chat                | routing        | Trigger routing decision                                                      |
+| `message.routed`                | routing             | chat           | Trigger AI execution                                                          |
+| `message.completed`             | chat                | audit, memory  | Record usage + extract memories                                               |
+| `connector.created`             | connector           | audit          | Audit connector creation                                                      |
+| `connector.updated`             | connector           | audit          | Audit connector changes                                                       |
+| `connector.deleted`             | connector           | audit          | Audit connector deletion                                                      |
+| `connector.synced`              | connector           | audit, routing | Update model availability                                                     |
+| `connector.health_checked`      | connector           | audit, routing | Update connector status                                                       |
+| `routing.decision_made`         | routing             | audit          | Audit routing decisions                                                       |
+| `file.uploaded`                 | file                | -              | (no consumers yet)                                                            |
+| `file.chunked`                  | file                | -              | (no consumers yet)                                                            |
+| `memory.extracted`              | memory              | audit          | Audit memory extraction                                                       |
+| `audit.event`                   | research, workspace | audit          | Generic audit lines, stored once each since 2026-12-22 (`AuditEventConsumer`) |
+| `log.server`                    | all                 | server-logs    | Structured log ingestion                                                      |
+| `image.generated`               | image               | audit          | Audit image generation                                                        |
+| `image.failed`                  | image               | audit          | Audit image failures                                                          |
+| `file.generated`                | file-gen            | audit          | Audit file generation                                                         |
+| `file_generation.failed`        | file-gen            | audit          | Audit file gen failures                                                       |
+| `model.pulled`                  | ollama              | routing        | Invalidate model cache                                                        |
+| `model.deleted`                 | ollama              | routing        | Invalidate model cache                                                        |
+| `catalog.updated`               | ollama              | -              | (no consumers yet)                                                            |
 
 ---
 

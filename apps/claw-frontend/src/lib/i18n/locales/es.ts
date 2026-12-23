@@ -19,6 +19,7 @@ import { deepResearchPlanEs } from './deep-research-plan/es';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessEs } from './feature-access/es';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
+import { fileStudioEs } from './file-studio/es';
 import { highlightPlansEs } from './highlight-plans/es';
 import { highlightsEs } from './highlights/es';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -70,6 +71,7 @@ import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
+import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
 
 export const es: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.es,
@@ -499,6 +501,7 @@ export const es: TranslationDictionary = {
   },
   chat: {
     fileLibrary: FILE_LIBRARY_TRANSLATIONS.es,
+    fileCard: fileStudioEs,
     credit: {
       modelBadge: 'Consume crédito',
       badgeLabel: 'Crédito',
@@ -1610,6 +1613,9 @@ export const es: TranslationDictionary = {
     fileLimitTitle: 'Has alcanzado el límite diario de archivos con IA',
     fileLimitBody:
       'Hoy has creado {used} de {limit} archivos con IA de tu plan. El límite se restablece mañana. Descargar como sigue funcionando en cualquier respuesta, y un plan superior amplía el límite.',
+    fileTaskLimitTitle: 'Se alcanzó el límite de tareas de archivos de hoy',
+    fileTaskLimitBody:
+      'Has usado {used} de {limit} tareas de archivos hoy en tu plan (convertir, comprimir y descomprimir archivos, sin IA). El límite se restablece mañana, y un plan superior lo aumenta.',
     exportAnswer: 'Descargar como',
     exportFailed: 'No se pudo exportar esta respuesta. Inténtalo de nuevo.',
     expandAnswer: 'Ampliar',
@@ -5420,6 +5426,10 @@ export const es: TranslationDictionary = {
       orchestrationLabsHint:
         'Flujos de trabajo multimodelo avanzados. Cada uno también requiere el permiso correspondiente concedido al rol del usuario.',
       unlimitedPlaceholder: 'Ilimitado',
+      maxFileGenerationsPerDay: 'Archivos escritos por IA al día',
+      maxFileTransformsPerDay: 'Conversiones y ediciones de archivos al día',
+      filesPerDayHint: 'Vacío usa el valor predeterminado de la plataforma. 0 lo desactiva.',
+      filesPerDayInvalid: 'Escribe un número entero de 0 a 100000 o marca «Ilimitado».',
       submitting: 'Guardando...',
       submitCreate: 'Crear plan',
       submitUpdate: 'Guardar cambios',
@@ -5825,6 +5835,7 @@ export const es: TranslationDictionary = {
         IMAGE: 'Imagen',
         VIDEO: 'Vídeo',
         FILE_GENERATION: 'Generación de archivos',
+        FILE_TRANSFORM: 'Conversión y edición de archivos',
         CODING_AGENT: 'Agente de código',
         WORKSPACE_ACTION: 'Acción de espacio',
         ROUTING: 'Enrutamiento',
@@ -6048,6 +6059,7 @@ export const es: TranslationDictionary = {
       empty: 'Todavía no se ha registrado consumo.',
       usedOfLimit: '{used} de {limit}',
       usedUnlimited: '{used} consumidos',
+      refunded: USAGE_REFUND_TRANSLATIONS.es,
     },
     features: {
       title: 'Funciones incluidas',
@@ -6063,6 +6075,7 @@ export const es: TranslationDictionary = {
       MEMORY: 'Memoria',
       CONTEXT_PACKS: 'Paquetes de contexto',
       FILE_GENERATION: 'Archivos creados por IA',
+      FILE_TRANSFORM: 'Conversión y edición de archivos',
       PLUGIN_CALLS: 'Llamadas a plugins',
       THREAD_GENERATION: 'Threads creados',
       DEEP_RESEARCH: 'Investigación profunda',
@@ -6489,7 +6502,8 @@ export const es: TranslationDictionary = {
         imageDesc:
           'describa una imagen en la conversación en la que ya se encuentra y recíbala en la misma conversación, junto con el prompt que la produjo.',
         fileGenName: 'Generación de archivos y documentos',
-        fileGenDesc: 'exporte cualquier respuesta en PDF, DOCX, CSV, HTML, Markdown, TXT o JSON.',
+        fileGenDesc:
+          'escriba un archivo nuevo, convierta o edite uno que ya tenga, o exporte cualquier respuesta en PDF, DOCX, XLSX, PPTX, HTML, Markdown, TXT o ZIP.',
       },
       architecture: {
         title: 'Construido como servicios independientes, no como un único monolito',

@@ -1,32 +1,39 @@
 import { UnprocessableEntityException } from '@nestjs/common';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// The Typst native binding is not needed: the renderer is stubbed below.
-vi.mock('@myriaddreamin/typst-ts-node-compiler', () => ({ NodeCompiler: { create: vi.fn() } }));
-
-import { PdfRenderer } from '../../adapters/pdf.adapter';
+import { convertToPdf } from '../../adapters/pdf.adapter';
 import { PdfRenderService } from '../pdf-render.service';
 
+vi.mock('../../adapters/pdf.adapter', () => ({ convertToPdf: vi.fn() }));
+
 describe('PdfRenderService', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
+  beforeEach(() => {
+    vi.mocked(convertToPdf).mockReset();
   });
 
-  it('returns the rendered PDF bytes for Markdown', () => {
+  it('returns the rendered PDF bytes for Markdown', async () => {
     const bytes = Buffer.from('%PDF-1.7');
-    const render = vi.spyOn(PdfRenderer.prototype, 'render').mockReturnValue(bytes);
+    vi.mocked(convertToPdf).mockResolvedValue(bytes);
+    const settings = { get: () => false };
 
-    const result = new PdfRenderService().render('# Live history', 'History');
+    const result = await new PdfRenderService(settings as never).render(
+      '# Live history',
+      'History',
+    );
 
     expect(result).toBe(bytes);
-    expect(render).toHaveBeenCalledWith('# Live history', 'History');
+    expect(convertToPdf).toHaveBeenCalledWith(
+      '# Live history',
+      'History',
+      // The admin's values, never the seeded ones.
+      expect.objectContaining({ refuseTruncatedEnabled: false }),
+    );
   });
 
-  it('maps a renderer failure to 422 without echoing the content', () => {
-    vi.spyOn(PdfRenderer.prototype, 'render').mockImplementation(() => {
-      throw new Error('PDF rendering failed');
-    });
+  it('maps a renderer failure to 422 without echoing the content', async () => {
+    vi.mocked(convertToPdf).mockRejectedValue(new Error('CONVERSION_FAILED:render'));
 
-    expect(() => new PdfRenderService().render('secret transcript', null)).toThrow(
+    await expect(new PdfRenderService().render('secret transcript', null)).rejects.toThrow(
       new UnprocessableEntityException('PDF_RENDER_FAILED'),
     );
   });

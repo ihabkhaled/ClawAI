@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { buildThrottlerOptions, SessionRevocationGuard } from '@claw/shared-auth';
+import { EntitlementsModule } from '@claw/shared-entitlements';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import { RabbitMQModule } from '@claw/shared-rabbitmq';
@@ -9,6 +10,7 @@ import type { IncomingMessage } from 'node:http';
 import { PrismaModule } from '../infrastructure/database/prisma/prisma.module';
 import { RedisModule } from '../infrastructure/redis/redis.module';
 
+import { AppConfig } from './config/app.config';
 import { AuthGuard } from './guards/auth.guard';
 import { RolesGuard } from './guards/roles.guard';
 import { GlobalExceptionFilter } from './filters/global-exception.filter';
@@ -16,6 +18,7 @@ import { LoggingInterceptor } from './interceptors/logging.interceptor';
 
 import { FileGenerationModule } from '../modules/file-generation/file-generation.module';
 import { AccountDeletionModule } from '../modules/account-deletion/account-deletion.module';
+import { FileGenerationTunableSettingsModule } from '../modules/tunable-settings/tunable-settings.module';
 import { HealthModule } from '../modules/health/health.module';
 
 @Module({
@@ -61,8 +64,13 @@ import { HealthModule } from '../modules/health/health.module';
         serviceName: 'file-generation-service',
       }),
     }),
+    EntitlementsModule.forRoot({
+      authServiceUrl: AppConfig.get().AUTH_SERVICE_URL,
+      interServiceToken: AppConfig.get().INTER_SERVICE_AUTH_TOKEN,
+    }),
     PrismaModule,
     RedisModule,
+    FileGenerationTunableSettingsModule,
     FileGenerationModule,
     AccountDeletionModule,
     HealthModule,

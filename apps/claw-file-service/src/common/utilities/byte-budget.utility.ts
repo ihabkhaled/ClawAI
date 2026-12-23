@@ -14,6 +14,7 @@ import type { ByteBudgetWaiter } from '../types/byte-budget.types';
  *   later file for ever, so a task that has waited that long starts anyway.
  * - Unless the budget is given a `refusal`: then that task is refused with it instead, and the limit
  *   is never passed. For work whose count must hold (a worker thread each).
+ * - A task given a `signal` leaves the line as soon as its caller does, and rejects with the signal's reason.
  */
 export class ByteBudget {
   private free: number;
@@ -38,12 +39,13 @@ export class ByteBudget {
     return bytes >= this.bypassBytes && !this.canStartNow(this.weighed(bytes));
   }
 
-  async run<T>(bytes: number, task: () => Promise<T>): Promise<T> {
+  async run<T>(bytes: number, task: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+    signal?.throwIfAborted();
     if (bytes < this.bypassBytes) {
       return task();
     }
     const weight = this.weighed(bytes);
-    await this.acquire(weight);
+    await this.acquire(weight, signal);
     try {
       return await task();
     } finally {
@@ -62,19 +64,27 @@ export class ByteBudget {
     return this.waiting.length === 0 && weight <= this.free;
   }
 
-  private acquire(weight: number): Promise<void> {
+  private acquire(weight: number, signal?: AbortSignal): Promise<void> {
     if (this.canStartNow(weight)) {
       this.free -= weight;
       return Promise.resolve();
     }
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
+      const leaveLine = (end: () => void): void => {
         const index = this.waiting.indexOf(waiter);
         if (index >= 0) {
           this.waiting.splice(index, 1);
-          this.expire(weight, resolve, reject);
+          end();
           this.admit();
         }
+      };
+      const hangUp = (): void => {
+        clearTimeout(timer);
+        leaveLine(() => reject(signal?.reason as Error));
+      };
+      const timer = setTimeout(() => {
+        signal?.removeEventListener('abort', hangUp);
+        leaveLine(() => this.expire(weight, resolve, reject));
       }, this.maxWaitMs);
       // A waiting upload must not keep the process alive on its own.
       timer.unref();
@@ -82,9 +92,11 @@ export class ByteBudget {
         weight,
         start: () => {
           clearTimeout(timer);
+          signal?.removeEventListener('abort', hangUp);
           resolve();
         },
       };
+      signal?.addEventListener('abort', hangUp, { once: true });
       this.waiting.push(waiter);
     });
   }

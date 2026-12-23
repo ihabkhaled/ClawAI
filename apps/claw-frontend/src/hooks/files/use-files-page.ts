@@ -4,6 +4,7 @@ import { usePagination } from '@/hooks/use-pagination';
 import { useTranslation } from '@/lib/i18n';
 import { uploadFileSchema } from '@/lib/validation/file.schema';
 import { logger } from '@/utilities';
+import { describeRefusedFileSentence } from '@/utilities/composer-attachment.utility';
 import { resolveUploadMimeType } from '@/utilities/upload-mime.utility';
 
 import { useDeleteFile } from './use-delete-file';
@@ -42,14 +43,14 @@ export function useFilesPage() {
         sizeBytes: file.size,
       });
       if (!result.success) {
-        setFileValidationError(result.error.issues[0]?.message ?? 'Invalid file');
+        setFileValidationError(describeRefusedFileSentence(result.error.issues[0], t));
         return;
       }
       setFileValidationError(null);
       setUploadingFilename(file.name);
       uploadFile(file, { onSettled: () => setUploadingFilename(null) });
     },
-    [uploadFile],
+    [t, uploadFile],
   );
 
   const deleteConfirm = useFileDeleteConfirm(files, deleteFile);

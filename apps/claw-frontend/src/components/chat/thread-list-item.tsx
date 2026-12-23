@@ -30,7 +30,7 @@ export function ThreadListItem({
   const messageCount = thread._count?.messages ?? 0;
   const hasActions = onPin !== undefined || onArchive !== undefined;
   const title = thread.title ?? t('chat.untitled');
-  const previewSnippet = buildThreadPreviewSnippet(thread.lastProvider, thread.lastModel);
+  const previewSnippet = buildThreadPreviewSnippet(thread.lastProvider, thread.lastModel, t);
 
   return (
     <div

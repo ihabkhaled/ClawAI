@@ -130,3 +130,11 @@ and building stops at the caller's cell and character limits. Never pad rows to 
 `createSmtpEmailTransport` adds the ClawAI copyright line and the `https://claw-ai.co` link to any text or HTML
 body that does not already carry it. Do not add a second footer in a caller, and never send through nodemailer
 directly.
+
+## scratch-directory (2026-12-22)
+
+`createScratchDirectory(prefix)` makes a private temp folder named after the host and the process.
+`sweepScratchDirectories(prefix)`, called in `onModuleInit`, removes what dead processes of the same host left and never a
+folder of another host (container) or of a running process, so several replicas may share a host. Use both for any new
+temp folder that holds bytes of a user: a `finally` does not run in a killed process. Used by file-service
+(`claw-transform-`, `claw-link-zip-`, `claw-extract-`) and live-service (`claw-platform-media-`).

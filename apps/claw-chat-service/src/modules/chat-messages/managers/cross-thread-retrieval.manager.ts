@@ -19,6 +19,7 @@ import {
   type CrossThreadSelection,
   CrossThreadSkipReason,
 } from '../types/cross-thread-retrieval.types';
+import { withoutPasswords } from '../utilities/cross-thread-passwords.utility';
 import { entityOverlap, hasEntities, lexicalOverlap } from '../utilities/history-relevance.utility';
 import { estimateTokensFromText } from '../utilities/token-estimator.utility';
 import { meaningfulTokenCount } from '../utilities/intent-tokens.utility';
@@ -126,7 +127,10 @@ export class CrossThreadRetrievalManager {
 
     const searchedThreadIds = scoredThreads.map((entry) => entry.candidate.threadId);
     this.logRanking(scoredThreads);
-    const rows = await this.repository.findMessagesForThreads(args.userId, searchedThreadIds);
+    // What another chat said about a password is not for a model, in this chat or any: hidden before it is scored or quoted.
+    const rows = withoutPasswords(
+      await this.repository.findMessagesForThreads(args.userId, searchedThreadIds),
+    );
 
     // Relevance decides WHICH messages are eligible; recency decides which of
     // them survive the budget. Ranking the fill by score meant a token ceiling

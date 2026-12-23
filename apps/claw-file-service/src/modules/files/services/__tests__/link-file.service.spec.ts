@@ -6,6 +6,7 @@ import { LinkFileFormat, LinkFileResultCode, Permission } from '@claw/shared-typ
 import { downloadLink } from '../../../../common/utilities/link-download.utility';
 import { FileSecurityRefusalException } from '../../../../common/errors/file-security-refusal.exception';
 import { fileSettingsRegistry } from '../../../tunable-settings/settings/file.settings';
+import { fileSlots } from '../../__tests__/support/file-slots.helper';
 import { LinkFileService } from '../link-file.service';
 
 // The socket layer is covered by link-file.utility.spec; here it hands over chosen bytes.
@@ -44,7 +45,12 @@ function setup() {
   const entitlements = {
     getEntitlements: vi.fn(async () => ({ isAdmin: false, permissions: [Permission.FILES_USE] })),
   };
-  const service = new LinkFileService(files as never, settings as never, entitlements as never);
+  const service = new LinkFileService(
+    files as never,
+    settings as never,
+    entitlements as never,
+    fileSlots(entitlements),
+  );
   return { service, files, stored, order };
 }
 
@@ -123,6 +129,29 @@ describe('LinkFileService: the real bytes in the asked format', () => {
 
     expect(result.output?.filename).toBe('data.zip');
     expect(stored[0]?.bytes.subarray(0, 2).toString()).toBe('PK');
+  });
+
+  it('marks what came from a link, and passes on the origin of a stored file', async () => {
+    const { service, files } = setup();
+    serve(await png(), 'image/png', 'claw-hero.png');
+    await service.deliver(link(LinkFileFormat.JPG));
+
+    const provenance = { origin: 'platform', platform: 'youtube' };
+    files.readOwnedFile.mockResolvedValueOnce({
+      filename: 'me.png',
+      mimeType: 'image/png',
+      buffer: await png(),
+      provenance,
+    });
+    await service.deliver({ userId: 'u1', fileId: 'f1', format: LinkFileFormat.JPG });
+
+    const kept = files.createInternalFile.mock.calls.map(
+      ([body]) => (body as { provenance?: unknown }).provenance,
+    );
+    expect(kept).toEqual([
+      { origin: 'link', sourceHash: expect.stringMatching(/^[0-9a-f]{64}$/u) },
+      provenance,
+    ]);
   });
 
   it('converts a stored file of the user, and names a missing one', async () => {

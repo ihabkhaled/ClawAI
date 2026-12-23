@@ -151,6 +151,7 @@ import { hasNativeToolCatalog } from '../utilities/provider-request-shape.utilit
 import { isGenerationResponse } from '../utilities/candidate-attempt.utility';
 import { cancelledCall, estimatePromptTokens } from '../utilities/prompt-estimate.utility';
 import { isPaygRefusal } from '../utilities/payg-refusal.utility';
+import { chargeIdOf } from '../utilities/file-try-charge.utility';
 import { ProviderRequestBodyManager } from './provider-request-body.manager';
 import { ProviderConnectorConfigManager } from './provider-connector-config.manager';
 import { ProviderTransportManager } from './provider-transport.manager';
@@ -1289,16 +1290,19 @@ export class ChatExecutionManager implements OnModuleInit {
       ...(hold.clamped ? { paygClamped: true } : {}),
       ...this.fileDeliveryPart(context, provider, model),
     };
+    const chargeId = chargeIdOf(paygCall);
     const { settledCost, recorded } = await this.settlePaygHold(
       hold,
       tagged,
       context.userId,
       paygCall?.threadId,
+      chargeId,
     );
     this.settleLabCall(lab, tagged, recorded);
     // The next turn of an agent run may be served by another replica, which has
     // no in-flight claim of this call: its gate must find the tokens counted.
-    if (isRuntimeAgentCall(paygCall)) {
+    // A file try is refunded by its saved charges (ADR-319), so each is saved before the try can end.
+    if (isRuntimeAgentCall(paygCall) || chargeId !== undefined) {
       await recorded;
     }
     // F108: the cost rides on the response only when auth-service named the
@@ -1755,9 +1759,7 @@ export class ChatExecutionManager implements OnModuleInit {
     // Reserving here as well would debit one generation twice, and the response
     // carries no usage to reconcile the second hold against.
     if (isPaygDelegatedProvider(args.provider)) {
-      // That service bills on its own, so a turn run again must not ask it twice (ADR-286).
-      await assertTurnMayStartGeneration();
-      return paygUnmeteredHold(args.requestedMax);
+      return this.delegatedHold(args.provider, args.requestedMax);
     }
     // Typed as `string`, but this is the last gate before real money is spent and
     // the value reaches us from assembled context that several callers build by
@@ -1800,6 +1802,15 @@ export class ChatExecutionManager implements OnModuleInit {
             : {}),
           requestedMaxOutputTokens: args.requestedMax,
         });
+  }
+
+  /** That service bills on its own, so a turn run again must not ask it twice (ADR-286). */
+  private async delegatedHold(provider: string, requestedMax: number): Promise<PaygHold> {
+    // A file is not asked twice either: its own hold answers a repeated turn with the same file.
+    if (provider !== FILE_GENERATION_PROVIDER) {
+      await assertTurnMayStartGeneration();
+    }
+    return paygUnmeteredHold(requestedMax);
   }
 
   /** The OpenAI-compatible body of a call. Not private: specs reach it here. */
@@ -1963,13 +1974,19 @@ export class ChatExecutionManager implements OnModuleInit {
     response: LlmResponse,
     userId: string,
     threadId?: string,
+    chargeId?: string,
   ): Promise<{ settledCost: number | undefined; recorded: Promise<void> }> {
     let outcome: PaygFinalizeOutcome | undefined;
     let recorded: Promise<void> = Promise.resolve();
     try {
       outcome = await this.finalizePaygHold(hold, response);
     } finally {
-      recorded = this.recordChokepointUsage(userId, response, settledHoldIds(hold, outcome));
+      recorded = this.recordChokepointUsage(
+        userId,
+        response,
+        settledHoldIds(hold, outcome),
+        chargeId,
+      );
       this.recordUnbilledThinking(
         userId,
         response,
@@ -2079,11 +2096,13 @@ export class ChatExecutionManager implements OnModuleInit {
     userId: string,
     response: ChokepointUsage,
     settledReservationIds: readonly string[] = [],
+    chargeId?: string,
   ): Promise<void> {
     if (!userId) {
       return Promise.resolve();
     }
     return this.accessControlService.recordUsage({
+      ...(chargeId === undefined ? {} : { chargeId }),
       userId,
       planId: null,
       inputTokens: response.inputTokens ?? 0,
@@ -2227,6 +2246,11 @@ export class ChatExecutionManager implements OnModuleInit {
     return isGenerationProvider(provider)
       ? this.fileDispatch.firstFileWriter()
       : { provider, model };
+  }
+
+  /** The admin's file writers a step may ask a short question, local ones only on a local-only turn. */
+  async fileWriters(): Promise<{ provider: string; model: string }[]> {
+    return this.fileDispatch.fileWriters({ localOnly: currentLocalOnlyTurn() !== undefined });
   }
 
   // The providers that make a file, a video or an image rather than text:

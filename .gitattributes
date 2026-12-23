@@ -28,3 +28,11 @@ docker/*.yml text eol=lf
 infra/clamav/* text eol=lf
 # Same for file-service's clamd: the container copies this file over its own config at every start (ADR-262).
 infra/clamav-fileservice/* text eol=lf
+
+# Test fixtures that must keep every byte. Git read one .ods as text and changed its line ends, which broke the file.
+*.ods binary
+*.odt binary
+*.xlsx binary
+*.docx binary
+*.pptx binary
+*.parquet binary

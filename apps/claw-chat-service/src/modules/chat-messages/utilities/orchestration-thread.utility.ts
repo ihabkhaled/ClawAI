@@ -11,6 +11,14 @@ export function orchestrationThreadTitle(label: string, content: string | undefi
   return `${label}: ${(content ?? '').slice(0, ORCHESTRATION_THREAD_TITLE_CONTENT_CHARS)}`;
 }
 
+/** A thread that is already open, as the file step of a surface takes it. */
+export function onThread(threadId: string): {
+  threadId: string;
+  openThread: () => Promise<string>;
+} {
+  return { threadId, openThread: () => Promise.resolve(threadId) };
+}
+
 /**
  * The ONE way an orchestration surface obtains its thread.
  *

@@ -11,12 +11,22 @@ import {
   quotaWindowKey,
   secondsUntilEndOfUtcDay,
   secondsUntilEndOfWindow,
+  tokenHoldTtlSeconds,
   utcDateString,
 } from '../constants/quota.constants';
 import { QuotaWindow } from '@claw/shared-types';
 import { LEGACY_QUOTA_WINDOWS, NON_DAY_QUOTA_WINDOWS } from '../constants/quota-window.constants';
 import { limitForWindow, periodKeyForWindow } from '../utilities/quota-window.utility';
-import { ADJUST_QUOTA_LUA, RESERVE_QUOTA_LUA } from '../constants/quota-redis.constants';
+import {
+  ADJUST_QUOTA_LUA,
+  GIVE_BACK_TOKENS_LUA,
+  RESERVE_QUOTA_LUA,
+  RESERVE_TOKEN_HOLD_LUA,
+  SETTLE_TOKEN_HOLD_LUA,
+  TOKEN_HOLD_SETTLED,
+  tokenHoldKey,
+  tokenRefundMarkerKey,
+} from '../constants/quota-redis.constants';
 import {
   buildAdjustArgv,
   buildPeriodKeys,
@@ -25,6 +35,7 @@ import {
   parseReserveOutcome,
   readQuotaCounterTtls,
 } from '../utilities/quota-reservation.utility';
+import { type ChargeToGiveBack } from '../types/file-try-refund.types';
 import {
   type FinalizeInput,
   type QuotaAdjustmentDeltas,
@@ -33,6 +44,7 @@ import {
   type QuotaWindowLimits,
   type QuotaWindowUsage,
   type ReserveResult,
+  type TokenHold,
   type WeightedFinalizeInput,
   type WeightedReservationInput,
   type WeightedReserveResult,
@@ -119,8 +131,19 @@ export class QuotaService {
   // Atomically reserve `estimate` tokens. INCRBY is atomic, so concurrent
   // requests can't both slip past the last slot — if the post-increment total
   // exceeds the limit we DECRBY (release) and reject.
-  async reserve(userId: string, dailyLimit: number, estimate: number): Promise<ReserveResult> {
+  async reserve(
+    userId: string,
+    dailyLimit: number,
+    estimate: number,
+    holdId?: string,
+  ): Promise<ReserveResult> {
     const now = new Date();
+    if (holdId !== undefined) {
+      return this.reserveHold({ userId, estimate, reservedAt: now.toISOString() }, dailyLimit, {
+        holdId,
+        now,
+      });
+    }
     const date = utcDateString(now);
     const key = quotaKey(userId, date);
     const client = this.redis.getClient();
@@ -131,31 +154,114 @@ export class QuotaService {
     }
     if (total > dailyLimit) {
       await client.decrby(key, estimate);
-      const used = Math.max(0, total - estimate);
-      this.logger.warn(`reserve: quota exceeded user=${userId} used=${used} limit=${dailyLimit}`);
-      return {
-        ok: false,
-        reason: 'QUOTA_EXCEEDED',
-        snapshot: {
-          dailyLimit,
-          used,
-          remaining: Math.max(0, dailyLimit - used),
-          windows: [{ window: QuotaWindow.DAY, limit: dailyLimit, used }],
-        },
-      };
+      return this.exceeded(userId, dailyLimit, Math.max(0, total - estimate));
     }
     await this.applyNonDayWindowDelta(userId, estimate, now);
     return { ok: true, reservationId: randomUUID(), estimate };
   }
 
+  private exceeded(userId: string, dailyLimit: number, used: number): ReserveResult {
+    this.logger.warn(`reserve: quota exceeded user=${userId} used=${used} limit=${dailyLimit}`);
+    return {
+      ok: false,
+      reason: 'QUOTA_EXCEEDED',
+      snapshot: {
+        dailyLimit,
+        used,
+        remaining: Math.max(0, dailyLimit - used),
+        windows: [{ window: QuotaWindow.DAY, limit: dailyLimit, used }],
+      },
+    };
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // Named token holds. A job that runs for minutes, over a restart or over
+  // midnight must be settled once, against the periods it was reserved in.
+  // ───────────────────────────────────────────────────────────────────────────
+
+  private static holdKeys(holdId: string, userId: string, at: Date): string[] {
+    return [
+      tokenHoldKey(holdId),
+      ...LEGACY_QUOTA_WINDOWS.map((window) =>
+        quotaWindowKey(userId, window, periodKeyForWindow(window, at)),
+      ),
+    ];
+  }
+
+  private async reserveHold(
+    hold: TokenHold,
+    dailyLimit: number,
+    { holdId, now }: { holdId: string; now: Date },
+  ): Promise<ReserveResult> {
+    const keys = QuotaService.holdKeys(holdId, hold.userId, now);
+    const argv = [
+      hold.estimate,
+      dailyLimit,
+      JSON.stringify(hold),
+      tokenHoldTtlSeconds(now),
+      ...LEGACY_QUOTA_WINDOWS.map((window) => secondsUntilEndOfWindow(window, now)),
+    ];
+    const answer = (await this.redis
+      .getClient()
+      .eval(RESERVE_TOKEN_HOLD_LUA, keys.length, ...keys, ...argv)) as [number, string];
+    return answer[0] === 0
+      ? this.exceeded(hold.userId, dailyLimit, Number(answer[1]))
+      : { ok: true, reservationId: holdId, estimate: hold.estimate };
+  }
+
+  /**
+   * Closes a hold, whoever comes first. `reservedAt` names its day, week and month; null when Redis no longer knows
+   * the hold (its counters are gone with it, or it was never taken) or when it was closed before.
+   */
+  private async settleHold(
+    holdId: string,
+    userId: string,
+    actualTokens: number,
+  ): Promise<{ closedBefore: boolean; reservedAt: Date | null }> {
+    const stored = await this.redis.get(tokenHoldKey(holdId));
+    if (stored === null) {
+      return { closedBefore: false, reservedAt: null };
+    }
+    if (stored === TOKEN_HOLD_SETTLED) {
+      return { closedBefore: true, reservedAt: null };
+    }
+    const hold = JSON.parse(stored) as TokenHold;
+    if (hold.userId !== userId) {
+      this.logger.error(`settleHold: hold ${holdId} is not of user=${userId}`);
+      return { closedBefore: true, reservedAt: null };
+    }
+    const reservedAt = new Date(hold.reservedAt);
+    const keys = QuotaService.holdKeys(holdId, userId, reservedAt);
+    const closed = await this.redis
+      .getClient()
+      .eval(SETTLE_TOKEN_HOLD_LUA, keys.length, ...keys, actualTokens - hold.estimate);
+    return closed === 1
+      ? { closedBefore: false, reservedAt }
+      : { closedBefore: true, reservedAt: null };
+  }
+
   // Reconcile the reservation with actual usage: adjust the Redis counter by
-  // (actual - estimate) and persist to the durable ledger.
-  async finalize(input: FinalizeInput): Promise<void> {
+  // (actual - estimate) and persist to the durable ledger. False when the named
+  // hold was settled before: nothing is counted twice.
+  async finalize(input: FinalizeInput): Promise<boolean> {
+    let now = new Date();
+    if (input.holdId === undefined) {
+      await this.applyWindowDelta(input.userId, input.actualTotalTokens - input.estimate, now);
+    } else {
+      const outcome = await this.settleHold(input.holdId, input.userId, input.actualTotalTokens);
+      if (outcome.closedBefore) {
+        this.logger.warn(`finalize: hold ${input.holdId} was settled before`);
+        return false;
+      }
+      if (outcome.reservedAt === null) {
+        // The estimate is gone from the counters too, so the whole usage is counted now.
+        await this.applyWindowDelta(input.userId, input.actualTotalTokens, now);
+      } else {
+        now = outcome.reservedAt;
+      }
+    }
     this.metrics?.recordModelRequest(input.clientKind);
-    const now = new Date();
     const date = utcDateString(now);
-    const delta = input.actualTotalTokens - input.estimate;
-    await this.applyWindowDelta(input.userId, delta, now);
     await this.ledger.addUsage({
       userId: input.userId,
       planId: input.planId,
@@ -163,6 +269,17 @@ export class QuotaService {
       inputTokens: input.inputTokens,
       outputTokens: input.outputTokens,
       totalTokens: input.actualTotalTokens,
+      // A call of a file try keeps what was counted, in the periods it was counted in, so it can be given back.
+      ...(input.chargeId === undefined
+        ? {}
+        : {
+            charge: {
+              chargeId: input.chargeId,
+              dayKey: periodKeyForWindow(QuotaWindow.DAY, now),
+              weekKey: periodKeyForWindow(QuotaWindow.WEEK, now),
+              monthKey: periodKeyForWindow(QuotaWindow.MONTH, now),
+            },
+          }),
     });
     if (!(await this.recordedByCreditHold(input))) {
       await this.recordAttribution(input, now);
@@ -170,6 +287,31 @@ export class QuotaService {
     this.logger.debug(
       `finalize: user=${input.userId} actual=${input.actualTotalTokens} estimate=${input.estimate}`,
     );
+    return true;
+  }
+
+  /**
+   * Takes the tokens of one charged call off the day, week and month counters they were counted in, once however
+   * often it is asked for. A period that is over is not touched: its counter is gone, and the one running now never
+   * gains for it. Never below zero. The daily ledger is the caller's, in the step that marks the charge refunded.
+   */
+  async giveBackToWindows(charge: ChargeToGiveBack): Promise<boolean> {
+    const keys = [
+      tokenRefundMarkerKey(charge.id),
+      quotaWindowKey(charge.userId, QuotaWindow.DAY, charge.dayKey),
+      quotaWindowKey(charge.userId, QuotaWindow.WEEK, charge.weekKey),
+      quotaWindowKey(charge.userId, QuotaWindow.MONTH, charge.monthKey),
+    ];
+    const moved = await this.redis
+      .getClient()
+      .eval(
+        GIVE_BACK_TOKENS_LUA,
+        keys.length,
+        ...keys,
+        charge.totalTokens,
+        tokenHoldTtlSeconds(new Date()),
+      );
+    return moved === 1;
   }
 
   // A metered call already has its usage row: the credit hold wrote it and
@@ -213,10 +355,15 @@ export class QuotaService {
   }
 
   // Release a reservation when the request failed before consuming tokens.
-  async release(userId: string, estimate: number): Promise<void> {
+  // False when the named hold was settled before or never taken.
+  async release(userId: string, estimate: number, holdId?: string): Promise<boolean> {
+    if (holdId !== undefined) {
+      return (await this.settleHold(holdId, userId, 0)).reservedAt !== null;
+    }
     const now = new Date();
     await this.applyWindowDelta(userId, -estimate, now);
     this.logger.debug(`release: user=${userId} estimate=${estimate}`);
+    return true;
   }
 
   // ───────────────────────────────────────────────────────────────────────────

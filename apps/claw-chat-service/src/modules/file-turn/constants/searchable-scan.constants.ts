@@ -1,0 +1,3 @@
+/** "make the text selectable", "searchable pdf", "ocr this", in the 13 UI languages. */
+export const SEARCHABLE_PATTERN =
+  /(?<![\p{Script=Latin}\p{N}])(?:ocr|searchable|selectable|(?:durchsuch|auswähl|markier)bar\p{L}*|(?:texto|pdf) (?:buscable|seleccionable|pesquisável|selecionável)|(?:recherch|sélectionn)able|(?:ricercabile|selezionabile))(?![\p{Script=Latin}\p{N}])|(?:قابل|يمكن|ينفع) ?(?:ل(?:ل)?(?:بحث|نسخ|تحديد)|تحديد|نسخ|البحث|اتحدد|يتحدد|يتنسخ)|قابل (?:جستجو|انتخاب|کپی)|(?:सर्च|चयन|कॉपी) (?:करने )?योग्य|(?:検索|選択|コピー)(?:可能|でき)|(?:可搜索|可搜尋|可选中|可選取|可复制|可複製)|(?:доступн\p{L}* для поиска|с возможностью поиска|выделяем\p{L}*|копируем\p{L}*)|(?:ค้นหา|เลือก|คัดลอก)ข้อความได้/iu;

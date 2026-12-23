@@ -109,5 +109,13 @@ export const IT_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: "Una chat di ClawAI con un link YouTube e un riassunto con i tempi sull'eclissi lunare, che dice che il video non è stato scaricato e che il testo viene dalla trascrizione e dalla descrizione.",
       caption: 'Un riassunto può nascere da sottotitoli e descrizione, senza scaricare il video.',
     },
+    [MarketingSceneId.FILES_CONVERTED]: {
+      alt: 'Una chat di ClawAI in cui due file PDF sono allegati alla richiesta «merge both» e la risposta è un unico PDF pronto, con i pulsanti Apri e Scarica.',
+      caption: 'Allega due PDF, chiedi di unirli e ricevi un solo file.',
+    },
+    [MarketingSceneId.FILES_SCAN_TO_SHEET]: {
+      alt: 'Una chat di ClawAI in cui la foto di una tabella stampata è allegata alla richiesta «to excel» e la risposta è il foglio di calcolo pronto, con un pulsante Scarica e una nota che indica le celle da controllare.',
+      caption: 'Fotografa una tabella, chiedi Excel e vedi quali celle controllare.',
+    },
   },
 };

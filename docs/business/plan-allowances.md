@@ -130,6 +130,57 @@ token pace ($0.05, 50,000 tokens) usually binds before the 15th large file.
 Stored as `plan_feature_rules` rows (`FILE_GENERATION`, `DAY`); a change is
 one row, and it survives redeploys.
 
+A plan with no `FILE_GENERATION` rule (a new custom plan) gets `auth.fileGenerationsPerDayDefault` (15) since
+2026-12-22; before that it was refused.
+
+## Files made without AI per day (2026-12-22)
+
+Owner decision: converting, editing, trimming, merging or zipping a file runs no model, so it costs **no tokens**. It
+is a count per UTC day.
+
+| Plan                                    | Files made without AI / day |
+| --------------------------------------- | --------------------------: |
+| Free                                    |                          20 |
+| Starter                                 |                          60 |
+| Plus                                    |                         150 |
+| Pro                                     |                         500 |
+| Team                                    |                       2,000 |
+| Scale                                   |                       2,000 |
+| Unlimited                               |                       2,000 |
+| Custom plans that existed on 2026-12-22 |                          20 |
+| Custom plans made later                 |   the admin setting (20) \* |
+
+\* `auth.fileTransformsPerDayDefault`, used while the plan has no number of its own.
+
+- Stored as `plan_feature_rules` rows (`FILE_TRANSFORM`, `DAY`). The admin plan API sets both daily counts with
+  `maxFileTransformsPerDay` and `maxFileGenerationsPerDay`: a number, `null` (no cap) or `0` (off). A change is audited and
+  survives redeploys and reseeds.
+- Only a file that was checked and delivered counts: one slot per finished file, so "as pdf and word" takes two. A failed job gives its
+  slot back. A slot held by a job that died comes back after `auth.fileReservationStaleSeconds`.
+- What counts as what:
+
+  | Work                                                                   | AI-written count | Without-AI count | Tokens  |
+  | ---------------------------------------------------------------------- | :--------------: | :--------------: | :-----: |
+  | Convert, trim, merge, zip, OCR, compare, fill a template               |        no        |       yes        |   no    |
+  | Change words or cells in an Office file (a model writes the plan)      |        no        |       yes        |  plan   |
+  | Text or a link the user gave, laid out as a document with no AI writer |        no        |       yes        |   no    |
+  | A new file the AI writes                                               |       yes        |        no        |   yes   |
+  | A whole document translated                                            |        no        |       yes        |   yes   |
+  | Audio or video from a platform link, with its summary                  |        no        |        no        | summary |
+  | Exporting an answer the user already has                               |        no        |        no        |   no    |
+
+- Platform links are limited per user per day by `platform-media.perUserPerDay` (20), not by the plan. The owner allowed charging them in
+  tokens (2026-12-22). The file itself is free; the summary is a model call made through `FileHelperModelManager`, the user's own call path,
+  so it is paid in tokens like any answer. The same holds for the plan of an Office edit.
+- Failed jobs are free, so they have a cap of their own: `auth.fileFailuresPerHour` (30) per user and hour, for both counts together.
+- **What a failed file costs the user (owner decision 2026-12-23, ADR-319):** nothing, when our own fault means no file came out (our renderer,
+  worker, scanner or storage was away, full or refused what our model wrote; our service restarted; our timeout; the chosen model returned nothing
+  usable). Then the daily place **and** the AI tokens of that try come back (a user on credit gets the credit back), and the reply says so.
+  It costs what it cost when the user pressed Stop, the user's own file is broken, locked, too big or unsupported, the plan limit was reached, or
+  a file was delivered (one of two formats delivered is a delivery). Refunds are capped at `auth.fileTryRefundsPerHour` (10) per user and hour.
+- Why it is built this way: [ADR-319](../13-adr/adr-319-files-made-without-ai-cost-no-tokens-and-have-a-daily-count.md).
+- Nothing here changes a margin number: this work uses our own processor, not a paid provider.
+
 ## Media features per plan (ADR-122, 2026-09-25)
 
 Owner decision: **Free keeps the basics, paid gets everything.** Image

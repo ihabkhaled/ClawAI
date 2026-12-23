@@ -367,7 +367,10 @@ describe('platform-paid chunk: every billed attempt reaches the caller once', ()
     const json = vi.fn();
     const response = { status: vi.fn(() => ({ json })) };
     const host = {
-      switchToHttp: () => ({ getResponse: () => response }),
+      switchToHttp: () => ({
+        getRequest: () => ({ originalUrl: '/api/v1/internal/files/transcribe' }),
+        getResponse: () => response,
+      }),
     } as unknown as ArgumentsHost;
 
     new GlobalExceptionFilter().catch(error, host);

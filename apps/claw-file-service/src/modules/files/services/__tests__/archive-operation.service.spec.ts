@@ -3,6 +3,7 @@
 // read back byte for byte. Only the database, ClamAV and RabbitMQ are faked.
 
 import { randomBytes } from 'node:crypto';
+import { once } from 'node:events';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -28,12 +29,15 @@ import { type FilesRepository } from '../../repositories/files.repository';
 import { type FileChunksRepository } from '../../repositories/file-chunks.repository';
 import { type ClamavClient } from '../../../../infrastructure/clamav/clamav.client';
 import { type File, FileIngestionStatus } from '../../../../generated/prisma';
+import { archiveExpansionSlots } from '../../../../common/utilities/whole-file-memory-budget.utility';
 import { buildWithSevenZip } from '../../../../common/utilities/__tests__/__fixtures__/archive-fixtures';
 import {
   createSettingsReader,
   storedRow,
 } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { type ArchiveOperationRequest } from '../../types/archive-operation.types';
+import { FakeEntitlements } from '../../../file-transform/__tests__/support/transform-app.helper';
+import { fileSlots } from '../../__tests__/support/file-slots.helper';
 
 const { dirs } = vi.hoisted(() => ({ dirs: { root: '', storage: '', staging: '' } }));
 
@@ -148,10 +152,13 @@ async function unzip(
 describe('ArchiveOperationService on real archives', () => {
   let rows: Map<string, File>;
   let delivered: Map<string, Buffer>;
+  let deliveredFrom: unknown[];
   let scannedNames: string[];
   let security: { runAllChecks: ReturnType<typeof vi.fn> };
   let clamav: { ping: ReturnType<typeof vi.fn> };
   let service: ArchiveOperationService;
+  let auth: FakeEntitlements;
+  let redis: Map<string, string>;
   let settings: ReturnType<typeof createSettingsReader>;
   let storedSettings: StoredSettingRow[];
   let sequence: number;
@@ -164,6 +171,7 @@ describe('ArchiveOperationService on real archives', () => {
     fs.mkdirSync(dirs.staging);
     rows = new Map();
     delivered = new Map();
+    deliveredFrom = [];
     scannedNames = [];
     sequence = 0;
     security = {
@@ -239,6 +247,8 @@ describe('ArchiveOperationService on real archives', () => {
       ),
     } as unknown as FilesRepository;
 
+    auth = new FakeEntitlements();
+    redis = new Map();
     storedSettings = [];
     settings = createSettingsReader(async () => storedSettings);
     const expansion = new ZipExpansionManager(
@@ -253,11 +263,14 @@ describe('ArchiveOperationService on real archives', () => {
       settings,
     );
     const filesService = {
-      storeArchiveOutput: vi.fn(async (data: { filename: string; stagedPath: string }) => {
-        const fileId = `out-${String(delivered.size + 1)}`;
-        delivered.set(fileId, fs.readFileSync(data.stagedPath));
-        return { fileId, filename: data.filename };
-      }),
+      storeArchiveOutput: vi.fn(
+        async (data: { filename: string; stagedPath: string; provenance?: unknown }) => {
+          deliveredFrom.push(data.provenance);
+          const fileId = `out-${String(delivered.size + 1)}`;
+          delivered.set(fileId, fs.readFileSync(data.stagedPath));
+          return { fileId, filename: data.filename };
+        },
+      ),
     } as unknown as FilesService;
     service = new ArchiveOperationService(
       repository,
@@ -267,7 +280,127 @@ describe('ArchiveOperationService on real archives', () => {
       new ArchiveRepackManager(),
       clamav as unknown as ClamavClient,
       settings,
+      fileSlots(auth, redis),
+      auth as never,
     );
+  });
+
+  // Finding 3: packing and extraction are file work, and file work takes a daily slot.
+  describe('the daily slot', () => {
+    const reservation = { userMessageId: 'message-1', operationIndex: 0, regenerateCounter: 0 };
+    const KEY = 'file:message-1:0:0';
+    const plain = async (): Promise<string> =>
+      upload(await buildWithSevenZip('zip', FILES, []), 'zip');
+
+    it.each([ArchiveOperationAction.REPACKAGE, ArchiveOperationAction.EXTRACT])(
+      'counts one for %s, and a repeat gets the same file',
+      async (action) => {
+        const id = await plain();
+        const made = await run(id, { action, reservation });
+
+        expect(made.code).toBe(ArchiveResultCode.DELIVERED);
+        expect([...auth.holds]).toEqual([[KEY, 'CONSUMED']]);
+        expect(await run(id, { action, reservation })).toEqual(made);
+        expect(delivered.size).toBe(action === ArchiveOperationAction.REPACKAGE ? 1 : 0);
+        expect([...auth.holds]).toEqual([[KEY, 'CONSUMED']]);
+      },
+    );
+
+    it('counts nothing for opening an archive, or for a password that does not fit', async () => {
+      const id = await plain();
+      await run(id, { action: ArchiveOperationAction.UNLOCK, reservation });
+      const locked = await upload(
+        await buildWithSevenZip('zip', FILES, [`-p${SOURCE_PASSWORD}`, '-mem=AES256']),
+        'zip',
+      );
+      const refused = await run(locked, { passwords: ['not it'], reservation });
+
+      expect(refused.code).toBe(ArchiveResultCode.WRONG_PASSWORD);
+      expect(auth.reserved).toEqual([]);
+    });
+
+    it('packs nothing when the plan allows no more, and says the numbers', async () => {
+      auth.denied = { reason: 'FEATURE_TRIAL_EXHAUSTED', used: 20, limit: 20, window: 'DAY' };
+
+      expect(await run(await plain(), { reservation })).toMatchObject({
+        code: ArchiveResultCode.FAILED,
+        planLimit: { used: 20, limit: 20, window: 'DAY' },
+      });
+      expect(delivered.size).toBe(0);
+    });
+
+    // Money test 2026-12-22: an extract for an account without FILES_USE took a daily slot and made a file.
+    it.each([ArchiveOperationAction.EXTRACT, ArchiveOperationAction.REPACKAGE])(
+      'does %s for nobody without the file permission, takes no slot and makes nothing',
+      async (action) => {
+        auth.permissions = [];
+
+        expect(await run(await plain(), { action, reservation })).toMatchObject({
+          code: ArchiveResultCode.FAILED,
+          reasonCode: 'FILES_NOT_ALLOWED',
+        });
+        expect(auth.reserved).toEqual([]);
+        expect(delivered.size).toBe(0);
+      },
+    );
+
+    it('refuses, and works nothing, while the permissions cannot be read', async () => {
+      auth.isDown = true;
+
+      expect(await run(await plain(), { reservation })).toMatchObject({
+        code: ArchiveResultCode.FAILED,
+        reasonCode: 'PERMISSIONS_UNREAD',
+      });
+      expect(auth.reserved).toEqual([]);
+    });
+
+    it('answers a foreign archive as not found before it says anything about permissions', async () => {
+      auth.permissions = [];
+      const id = await plain();
+
+      await expect(run(id, { userId: 'someone-else', reservation })).rejects.toMatchObject({
+        status: 404,
+      });
+    });
+
+    it('answers a repeat while the first still packs as still processing', async () => {
+      auth.holds.set(KEY, 'RESERVED');
+
+      expect((await run(await plain(), { reservation })).code).toBe(
+        ArchiveResultCode.STILL_PROCESSING,
+      );
+      expect(delivered.size).toBe(0);
+    });
+
+    it('a caller that leaves while it waits to pack is not packed for, and pays nothing', async () => {
+      const id = await plain();
+      const others = new AbortController();
+      const busy = archiveExpansionSlots.run(1, () => once(others.signal, 'abort'));
+      const stop = new AbortController();
+      const asked = run(id, { reservation }, stop.signal);
+      await vi.waitFor(() => expect(archiveExpansionSlots.queued).toBe(1));
+
+      stop.abort();
+
+      await expect(asked).rejects.toMatchObject({ name: 'AbortError' });
+      expect(archiveExpansionSlots.queued).toBe(0);
+      expect(auth.reasons).toEqual(['CANCELLED']);
+      others.abort();
+      await busy;
+      expect(delivered.size).toBe(0);
+    });
+
+    it('a caller that leaves behind another request for the same archive never starts', async () => {
+      const id = await plain();
+      const stop = new AbortController();
+      const first = run(id, { reservation });
+      const second = run(id, { reservation: { ...reservation, operationIndex: 5 } }, stop.signal);
+      stop.abort();
+
+      await expect(second).rejects.toMatchObject({ name: 'AbortError' });
+      expect((await first).code).toBe(ArchiveResultCode.DELIVERED);
+      expect(auth.reserved).toEqual([KEY]);
+    });
   });
 
   afterEach(() => {
@@ -311,15 +444,29 @@ describe('ArchiveOperationService on real archives', () => {
   const run = (
     fileId: string,
     over: Partial<ArchiveOperationRequest> = {},
+    signal?: AbortSignal,
   ): ReturnType<ArchiveOperationService['run']> =>
-    service.run({
-      fileId,
-      userId: USER,
-      action: ArchiveOperationAction.REPACKAGE,
-      passwords: [],
-      protection: ArchiveOutputProtection.NONE,
-      ...over,
-    });
+    service.run(
+      {
+        fileId,
+        userId: USER,
+        action: ArchiveOperationAction.REPACKAGE,
+        passwords: [],
+        protection: ArchiveOutputProtection.NONE,
+        ...over,
+      },
+      signal,
+    );
+
+  it('a re-packed archive keeps the origin of the uploaded one', async () => {
+    const id = await upload(await buildWithSevenZip('zip', FILES, []), 'zip');
+    const provenance = { origin: 'platform', platform: 'youtube' };
+    rows.set(id, { ...(rows.get(id) as File), provenance });
+
+    await run(id);
+
+    expect(deliveredFrom).toEqual([provenance]);
+  });
 
   describe.each(VARIANTS)('%s', (_label, format, switches, password) => {
     const given = password === undefined ? [] : ['not this one', password];
@@ -558,6 +705,73 @@ describe('ArchiveOperationService on real archives', () => {
     expect(rows.get(result.output?.fileId ?? '')?.parentFileId).toBe(id);
   });
 
+  describe('an archive of several files, taken apart', () => {
+    const extract = { action: ArchiveOperationAction.EXTRACT };
+
+    it.each([undefined, SOURCE_PASSWORD])(
+      'hands back every file as itself (password: %s)',
+      async (password) => {
+        const lock = password === undefined ? [] : [`-p${password}`];
+        const id = await upload(await buildWithSevenZip('7z', FILES, lock), '7z');
+
+        const { code, output, fileCount } = await run(id, {
+          ...extract,
+          passwords: password === undefined ? [] : [password],
+        });
+
+        expect(code).toBe(ArchiveResultCode.DELIVERED);
+        const handed = [output, ...(output?.others ?? [])];
+        expect(handed).toHaveLength(fileCount);
+        expect(handed.every((one) => rows.get(one?.fileId ?? '')?.parentFileId === id)).toBe(true);
+        expect(new Set(handed.map((one) => one?.fileId)).size).toBe(Object.keys(FILES).length);
+        expect(delivered.size).toBe(0);
+      },
+    );
+
+    it('makes one ZIP when there are more than an admin allows, or a password is asked', async () => {
+      storedSettings = [storedRow('file.archive.looseMaxFiles', '2')];
+      const id = await upload(await buildWithSevenZip('zip', FILES), 'zip');
+      const many = await run(id, extract);
+
+      expect(many.output?.filename).toBe('source-repacked.zip');
+      expect(many.output?.others).toBeUndefined();
+      const locked = await run(id, {
+        ...extract,
+        protection: ArchiveOutputProtection.PASSWORD,
+        outputPassword: NEW_PASSWORD,
+      });
+      expect(locked.output?.encrypted).toBe(true);
+    });
+
+    it('hands back only the files that are named, never one of another archive', async () => {
+      const id = await upload(await buildWithSevenZip('zip', FILES), 'zip');
+      const other = await upload(await buildWithSevenZip('zip', { 'x.txt': 'x' }), 'zip');
+      const list = async (of: string): Promise<string[]> =>
+        (
+          (await run(of, { action: ArchiveOperationAction.UNLOCK, withFiles: true })).files ?? []
+        ).map(({ fileId }) => fileId);
+      const [first = '', second = ''] = await list(id);
+      const [foreign = ''] = await list(other);
+
+      const made = await run(id, { ...extract, only: [second, foreign] });
+      expect(made).toMatchObject({ fileCount: 1, output: { fileId: second } });
+      expect(made.output?.others).toBeUndefined();
+      expect((await run(other, { ...extract, only: [first] })).code).toBe(
+        ArchiveResultCode.NOTHING_TO_PACK,
+      );
+    });
+
+    it('lists what is inside for UNLOCK only when it is asked', async () => {
+      const id = await upload(await buildWithSevenZip('zip', FILES), 'zip');
+      const unlock = { action: ArchiveOperationAction.UNLOCK };
+
+      expect((await run(id, unlock)).files).toBeUndefined();
+      const { files = [] } = await run(id, { ...unlock, withFiles: true });
+      expect(files.map(({ filename }) => filename)).toContain('numbers.csv');
+      expect(files).toHaveLength(Object.keys(FILES).length);
+    });
+  });
+
   it('opens and reports an archive without packing anything for UNLOCK', async () => {
     const bytes = await buildWithSevenZip('7z', FILES, [`-p${SOURCE_PASSWORD}`, '-mhe=on']);
     const id = await upload(bytes, '7z');
@@ -672,6 +886,23 @@ describe('ArchiveOperationService on real archives', () => {
     await expect(service.getState(id, 'someone-else')).rejects.toThrow(/not found/iu);
     expect(delivered.size).toBe(0);
   });
+
+  it.each([
+    ['7z', [`-p${SOURCE_PASSWORD}`, '-mhe=on'], true],
+    ['zip', [`-p${SOURCE_PASSWORD}`, '-mem=AES256'], true],
+    ['zip', [], false],
+  ] as const)(
+    'says whether a %s it packed itself is locked (%j)',
+    async (format, options, locked) => {
+      const id = await upload(await buildWithSevenZip(format, FILES, [...options]), format);
+      // What storeArchiveOutput writes: finished, and never opened.
+      const { COMPLETED: ingestionStatus } = FileIngestionStatus;
+      const own = { ingestionStatus, extractionMetadata: null, extractionError: null };
+      rows.set(id, { ...(rows.get(id) as File), ...own });
+
+      expect(await service.getState(id, USER)).toMatchObject({ isArchive: true, locked });
+    },
+  );
 
   it('leaves no staging directory behind', async () => {
     const id = await upload(await buildWithSevenZip('zip', FILES), 'zip');

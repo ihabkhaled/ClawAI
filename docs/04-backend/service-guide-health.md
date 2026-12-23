@@ -113,6 +113,7 @@ into rows of their own in `checkAll()`:
 | Row                           | Source           | Body field                           | Status component                                                           |
 | ----------------------------- | ---------------- | ------------------------------------ | -------------------------------------------------------------------------- |
 | `clamav`                      | file-service     | `services.clamav`                    | `antivirus` — "Antivirus scanner (ClamAV)"                                 |
+| `convert-worker`              | file-service     | `services.convertWorker`             | `convert-worker` under the Files component                                 |
 | `highlight-clamav`            | live-service     | `services.highlightClamav`           | `highlight-antivirus` — "Video upload scanner (ClamAV)"                    |
 | `highlight-clamav-signatures` | live-service     | `services.highlightClamavSignatures` | `highlight-antivirus` (down alone reads Degraded)                          |
 | `crawl4ai`                    | research-service | `services.crawl4ai`                  | `web-scraper-crawl4ai` — "Web scraper: Crawl4AI"                           |

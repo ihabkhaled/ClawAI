@@ -4,6 +4,7 @@ import { LinkFileFormat, LinkFileResultCode, Permission } from '@claw/shared-typ
 
 import { downloadLink } from '../../../../common/utilities/link-download.utility';
 import { MAX_FILE_SIZE } from '../../types/files.types';
+import { fileSlots } from '../../__tests__/support/file-slots.helper';
 import { LinkFileService } from '../link-file.service';
 
 vi.mock('../../../../common/utilities/link-download.utility', () => ({ downloadLink: vi.fn() }));
@@ -48,7 +49,12 @@ function setup(options: Setup = {}) {
       };
     }),
   };
-  const service = new LinkFileService(files as never, settings as never, entitlements as never);
+  const service = new LinkFileService(
+    files as never,
+    settings as never,
+    entitlements as never,
+    fileSlots(entitlements),
+  );
   return { service, files, stored };
 }
 

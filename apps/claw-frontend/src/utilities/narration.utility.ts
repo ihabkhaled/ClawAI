@@ -1,3 +1,4 @@
+import { FILE_TURN_STAGE_PREFIX } from '@/constants/file-studio.constants';
 import {
   MEDIA_LINK_FAILURE_KEYS,
   MEDIA_TRANSCRIPT_REFUSAL_KEYS,
@@ -8,6 +9,7 @@ import {
 import { FETCH_STRATEGY_KEYS } from '@/constants/research.constants';
 import { Locale } from '@/enums/locale.enum';
 import { NarrationKind } from '@/enums/narration-kind.enum';
+import type { VisibleProgressStage } from '@/types/chat.types';
 import type { TranslateFunction } from '@/types/i18n.types';
 import type { NarrationEntry } from '@/types/narration.types';
 import { formatNarratedProviders } from '@/utilities/context-warning.utility';
@@ -29,6 +31,19 @@ export function appendNarrationEntry(
   return entry === undefined || entries.some((line) => line.id === entry.id)
     ? [...entries]
     : [...entries, entry];
+}
+
+/** True once the turn has reported a file step ("Reading your file", "Making the file", "Checking the result"). */
+export function hasFileTurnStage(stages: readonly VisibleProgressStage[] | undefined): boolean {
+  return stages?.some((stage) => stage.id.startsWith(FILE_TURN_STAGE_PREFIX)) ?? false;
+}
+
+/**
+ * The work log of a file turn without the research planner's opening line. "I can answer directly" is
+ * about a question, and is wrong for a turn that read, made and checked a file.
+ */
+export function withoutPlannerLine(entries: readonly NarrationEntry[]): NarrationEntry[] {
+  return entries.filter((entry) => entry.kind !== NarrationKind.PLANNED);
 }
 
 /** Kinds where the AI is speaking in its own words, rendered as the AI. */

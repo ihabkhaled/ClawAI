@@ -5,6 +5,8 @@ export {
 } from './business.exception';
 export { SpeechProviderError } from './speech-provider.error';
 export { StreamCeilingError, StreamIdleTimeoutError } from './stream-timeout.errors';
+export { FileStillRunningError } from './file-still-running.error';
+export { FileWorkFoundError } from './file-work-found.error';
 export { LaneTimeoutError } from './lane-timeout.error';
 export { ProviderCreditExhaustedException } from './provider-credit-exhausted.exception';
 export { ProviderOutputLimitException } from './provider-output-limit.exception';

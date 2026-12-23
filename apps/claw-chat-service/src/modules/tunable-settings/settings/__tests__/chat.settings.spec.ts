@@ -82,6 +82,15 @@ describe('chat settings registry', () => {
     ['linkFileFollowUpMaxChars', 160],
     ['linkFileContextTurns', 6],
     ['linkFileContextTurnMaxChars', 200],
+    ['fileTurnMaxItems', 12],
+    ['fileTurnMaxWaitMs', 540_000],
+    ['fileRepeatMaxWaitMs', 300_000],
+    ['surfaceFileReadWaitMs', 4_000],
+    ['platformMediaTimeoutMs', 200_000],
+    ['platformMediaMaxFiles', 4],
+    ['fileEditPlanMaxChars', 20_000],
+    ['fileEditPlanMinOutputTokens', 1_500],
+    ['projectWriterMaxRounds', 6],
   ] as const)('%s defaults to the value the old constant had', (name, expected) => {
     expect(settings[name].default).toBe(expected);
   });
@@ -116,6 +125,15 @@ describe('chat settings registry', () => {
     ['linkFileFollowUpMaxChars', 0, 1_000, 10, 'characters'],
     ['linkFileContextTurns', 0, 20, 1, 'count'],
     ['linkFileContextTurnMaxChars', 40, 1_000, 20, 'characters'],
+    ['fileTurnMaxItems', 1, 60, 1, 'count'],
+    ['fileTurnMaxWaitMs', 30_000, 590_000, 10_000, 'ms'],
+    ['fileRepeatMaxWaitMs', 10_000, 590_000, 10_000, 'ms'],
+    ['surfaceFileReadWaitMs', 1_000, 25_000, 1_000, 'ms'],
+    ['platformMediaTimeoutMs', 30_000, 290_000, 10_000, 'ms'],
+    ['platformMediaMaxFiles', 1, 10, 1, 'count'],
+    ['fileEditPlanMaxChars', 1_000, 200_000, 1_000, 'characters'],
+    ['fileEditPlanMinOutputTokens', 200, 8_000, 100, 'tokens'],
+    ['projectWriterMaxRounds', 1, 20, 1, 'count'],
     ['providerBreakerOpenMs', 60_000, 3_600_000, 60_000, 'ms'],
     ['deepResearchReportWords', 2000, 6000, 500, 'count'],
     ['deepResearchReportWordsLarge', 2000, 6000, 500, 'count'],
@@ -129,13 +147,14 @@ describe('chat settings registry', () => {
   });
 
   // fetch gives up on the response headers after 300 s, whatever the caller's own timer says.
-  it('offers no archive wait the HTTP client cannot keep', () => {
+  it('offers no archive or platform wait the HTTP client cannot keep', () => {
     expect(settings.archiveOperationTimeoutMs.max).toBeLessThan(300_000);
+    expect(settings.platformMediaTimeoutMs.max).toBeLessThan(300_000);
   });
 
   it('keeps every key under the chat scope with a unit, description, group and appliesAt', () => {
     expect(chatSettingsRegistry.scope).toBe('chat');
-    expect(chatSettingsRegistry.definitions).toHaveLength(54);
+    expect(chatSettingsRegistry.definitions).toHaveLength(63);
     for (const definition of chatSettingsRegistry.definitions) {
       expect(definition.key.startsWith('chat.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -285,6 +304,11 @@ describe('chat settings registry', () => {
       'chat.deepResearchWarnSmallOutputTokens',
       'chat.deepResearchWriterListCacheMs',
       'chat.deepResearchWriterLockTtlMs',
+      'chat.fileEditPlanMaxChars',
+      'chat.fileEditPlanMinOutputTokens',
+      'chat.fileRepeatMaxWaitMs',
+      'chat.fileTurnMaxItems',
+      'chat.fileTurnMaxWaitMs',
       'chat.generationConcurrencyMaxPerUser',
       'chat.generationConcurrencySlotTtlMs',
       'chat.linkFileContextTurnMaxChars',
@@ -298,13 +322,17 @@ describe('chat settings registry', () => {
       'chat.mediaToolCallsPerAnswer',
       'chat.mediaToolTurnBudget',
       'chat.modelResearchSearchesPerRun',
+      'chat.platformMediaMaxFiles',
+      'chat.platformMediaTimeoutMs',
       'chat.pluginCallsPerTurn',
+      'chat.projectWriterMaxRounds',
       'chat.providerBreakerOpenMs',
       'chat.researchMaxRounds',
       'chat.researchPlannerMaxPages',
       'chat.researchRoundsBudgetMs',
       'chat.runtimeV2EmptyResponseRetries',
       'chat.runtimeV2TransientProviderRetries',
+      'chat.surfaceFileReadWaitMs',
       'chat.webFetchesPerAnswer',
       'chat.webSearchesPerAnswer',
       'chat.writerFormatTargetMaxWords',

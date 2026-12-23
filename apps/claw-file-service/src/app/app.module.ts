@@ -18,6 +18,8 @@ import { RolesGuard } from './guards/roles.guard';
 import { GlobalExceptionFilter } from './filters/global-exception.filter';
 import { LoggingInterceptor } from './interceptors/logging.interceptor';
 
+import { FileManageModule } from '../modules/file-manage/file-manage.module';
+import { FileTransformModule } from '../modules/file-transform/file-transform.module';
 import { FilesModule } from '../modules/files/files.module';
 import { HealthModule } from '../modules/health/health.module';
 import { MetricsModule } from '../modules/metrics/metrics.module';
@@ -73,6 +75,8 @@ import { FileTunableSettingsModule } from '../modules/tunable-settings/tunable-s
     ClamavModule,
     ScheduleModule.forRoot(),
     FilesModule,
+    FileManageModule,
+    FileTransformModule,
     HealthModule,
     MetricsModule,
     FileTunableSettingsModule,

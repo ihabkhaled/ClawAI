@@ -988,3 +988,15 @@ attaches) or the Live page (live analysis and recorded summaries on their own su
 `links-in-chat-feature-page.test.tsx`; it names no platform and no platform count. `FeaturePageTeaser` (server only,
 the page's own title and summary) links it from the homepage and pricing. The research page's captions paragraph was
 changed in 13 locales: it no longer says ClawAI never asks YouTube for captions, because chat now does for links.
+
+## 13. Files in chat page (2026-12-22)
+
+`/features/files-from-chat` keeps its URL and capability (`FeatureCapability.FILES_FROM_CHAT`) and was rewritten to cover
+creating, converting, editing and delivering files. A second page would have competed with it for the same searches. Its
+review date is `FEATURES_FILES_REVIEW_DATE`; its copy lives in `src/constants/files-from-chat-content/<locale>.constants.ts`
+and is imported by the flagship content files. Two parts of the capability page are new and optional for every page:
+`items` (a list under a section) and `requestExamples` (one short request in each site language, marked with `lang` and
+`dir`). `files-from-chat-feature-page.test.tsx` checks every named format against the capability matrix and every number
+against the setting default, in 13 locales. Changing one of those defaults, or the scan languages, changes the copy.
+The header links the page through `/features`; the footer, homepage and pricing link it directly. The page does not
+mention files made from platform links, and says that Office to PDF with the same layout is not available.

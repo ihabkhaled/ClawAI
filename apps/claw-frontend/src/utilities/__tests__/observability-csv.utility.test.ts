@@ -22,10 +22,22 @@ describe('csvCell', () => {
     expect(csvCell('two\nlines')).toBe('"two\nlines"');
   });
 
+  it.each(['\n=1+1', '\u200B=1+1', '\uFF1D1+1', '\uFF20SUM(A1)'])(
+    'defuses the hidden formula start %j',
+    (value) => {
+      expect(csvCell(value).replace(/^"/u, '').startsWith("'")).toBe(true);
+    },
+  );
+
+  it('leaves a signed number as it is: it cannot run', () => {
+    expect(csvCell('+1')).toBe('+1');
+    expect(csvCell('-2')).toBe('-2');
+  });
+
   it('defuses a value a spreadsheet would run as a formula', () => {
     expect(csvCell('=HYPERLINK("http://evil")')).toBe('"\'=HYPERLINK(""http://evil"")"');
-    expect(csvCell('+1')).toBe("'+1");
-    expect(csvCell('-2')).toBe("'-2");
+    expect(csvCell('+cmd|calc')).toBe("'+cmd|calc");
+    expect(csvCell('-2+3')).toBe("'-2+3");
     expect(csvCell('@SUM(A1)')).toBe("'@SUM(A1)");
   });
 });

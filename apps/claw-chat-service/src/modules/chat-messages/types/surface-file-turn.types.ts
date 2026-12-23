@@ -2,7 +2,9 @@ import type { PluginRef } from './plugin-tools.types';
 
 export type SurfaceFileTurnRequest = {
   userId: string;
-  threadId: string;
+  /** Absent on a run with no chat yet: one is opened only when a file answer has to be stored. */
+  threadId?: string | undefined;
+  openThread: () => Promise<string>;
   content: string;
   fileIds?: string[] | undefined;
   pluginRefs?: readonly PluginRef[] | undefined;

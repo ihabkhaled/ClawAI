@@ -19,6 +19,7 @@ import { deepResearchPlanHi } from './deep-research-plan/hi';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessHi } from './feature-access/hi';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
+import { fileStudioHi } from './file-studio/hi';
 import { highlightPlansHi } from './highlight-plans/hi';
 import { highlightsHi } from './highlights/hi';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -70,6 +71,7 @@ import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
+import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
 
 export const hi: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.hi,
@@ -487,6 +489,7 @@ export const hi: TranslationDictionary = {
   },
   chat: {
     fileLibrary: FILE_LIBRARY_TRANSLATIONS.hi,
+    fileCard: fileStudioHi,
     credit: {
       modelBadge: 'क्रेडिट उपयोग करता है',
       badgeLabel: 'क्रेडिट',
@@ -1523,6 +1526,9 @@ export const hi: TranslationDictionary = {
     fileLimitTitle: 'आज की AI फ़ाइल सीमा पूरी हो गई',
     fileLimitBody:
       'आज आपने अपनी योजना की {limit} में से {used} AI फ़ाइलें बनाई हैं। सीमा कल रीसेट होगी। किसी भी उत्तर को डाउनलोड करना अब भी काम करता है, और ऊँची योजना सीमा बढ़ाती है।',
+    fileTaskLimitTitle: 'आज की फ़ाइल कार्य सीमा पूरी हो गई',
+    fileTaskLimitBody:
+      'आपने आज अपने प्लान के {limit} फ़ाइल कार्यों में से {used} उपयोग कर लिए हैं (फ़ाइलें बदलना, ज़िप करना और खोलना, बिना AI के)। सीमा कल फिर शुरू होगी, और ऊँचा प्लान सीमा बढ़ाता है।',
     exportAnswer: 'इस रूप में डाउनलोड करें',
     exportFailed: 'यह उत्तर निर्यात नहीं हो सका। फिर से कोशिश करें।',
     expandAnswer: 'बड़ा करें',
@@ -5221,6 +5227,10 @@ export const hi: TranslationDictionary = {
       orchestrationLabsHint:
         'उन्नत मल्टी-मॉडल वर्कफ़्लो। इनमें से प्रत्येक के लिए उपयोगकर्ता की भूमिका में संबंधित अनुमति भी दी जानी चाहिए।',
       unlimitedPlaceholder: 'असीमित',
+      maxFileGenerationsPerDay: 'प्रतिदिन AI से लिखी फ़ाइलें',
+      maxFileTransformsPerDay: 'प्रतिदिन फ़ाइल रूपांतरण और संपादन',
+      filesPerDayHint: 'खाली का मतलब प्लेटफ़ॉर्म का डिफ़ॉल्ट मान। 0 इसे बंद करता है।',
+      filesPerDayInvalid: '0 से 100000 तक पूर्ण संख्या लिखें या "असीमित" चुनें।',
       submitting: 'सहेजा जा रहा है...',
       submitCreate: 'योजना बनाएँ',
       submitUpdate: 'परिवर्तन सहेजें',
@@ -5620,6 +5630,7 @@ export const hi: TranslationDictionary = {
         IMAGE: 'छवि',
         VIDEO: 'वीडियो',
         FILE_GENERATION: 'फ़ाइल जनरेशन',
+        FILE_TRANSFORM: 'फ़ाइल रूपांतरण और संपादन',
         CODING_AGENT: 'कोडिंग एजेंट',
         WORKSPACE_ACTION: 'वर्कस्पेस क्रिया',
         ROUTING: 'रूटिंग',
@@ -5835,6 +5846,7 @@ export const hi: TranslationDictionary = {
       empty: 'अभी तक कोई उपयोग दर्ज नहीं हुआ।',
       usedOfLimit: '{limit} में से {used}',
       usedUnlimited: '{used} उपयोग किए गए',
+      refunded: USAGE_REFUND_TRANSLATIONS.hi,
     },
     features: {
       title: 'शामिल सुविधाएँ',
@@ -5850,6 +5862,7 @@ export const hi: TranslationDictionary = {
       MEMORY: 'स्मृति',
       CONTEXT_PACKS: 'संदर्भ पैक',
       FILE_GENERATION: 'AI द्वारा लिखी फ़ाइलें',
+      FILE_TRANSFORM: 'फ़ाइल रूपांतरण और संपादन',
       PLUGIN_CALLS: 'प्लगइन कॉल',
       THREAD_GENERATION: 'बनाए गए Thread',
       DEEP_RESEARCH: 'गहन शोध',
@@ -6264,7 +6277,7 @@ export const hi: TranslationDictionary = {
           'जिस बातचीत में आप पहले से हैं उसी में इमेज का वर्णन करें और उसे उसी थ्रेड में, उसे बनाने वाले प्रॉम्प्ट के साथ, वापस पाएँ।',
         fileGenName: 'फ़ाइल और डॉक्यूमेंट जनरेशन',
         fileGenDesc:
-          'किसी भी उत्तर को PDF, DOCX, CSV, HTML, Markdown, TXT या JSON के रूप में निर्यात करें।',
+          'नई फ़ाइल लिखवाएँ, अपनी फ़ाइल बदलें या संपादित करें, या किसी भी उत्तर को PDF, DOCX, XLSX, PPTX, HTML, Markdown, TXT या ZIP के रूप में निर्यात करें।',
       },
       architecture: {
         title: 'स्वतंत्र सेवाओं के रूप में बनाया गया, एक मोनोलिथ के रूप में नहीं',

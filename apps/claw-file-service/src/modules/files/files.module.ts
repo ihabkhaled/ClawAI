@@ -18,6 +18,8 @@ import { FileProcessingManager } from './managers/file-processing.manager';
 import { FileSecurityManager } from './managers/file-security.manager';
 import { ChunkedUploadManager } from './managers/chunked-upload.manager';
 import { FileRemovalManager } from './managers/file-removal.manager';
+import { FileSlotManager } from './managers/file-slot.manager';
+import { FileReplayRepository } from './repositories/file-replay.repository';
 import { FileRetentionSweeperManager } from './managers/file-retention-sweeper.manager';
 import { ZipExpansionManager } from './managers/zip-expansion.manager';
 import { ArchiveRecoveryManager } from './managers/archive-recovery.manager';
@@ -67,6 +69,9 @@ import { TranscriptionCostReportService } from './services/transcription-cost-re
     ArchiveOperationService,
     ArchiveRepackManager,
     LinkFileService,
+    // The daily slot of a file made from the user's own files; file-transform uses it too.
+    FileSlotManager,
+    FileReplayRepository,
     FilesRepository,
     FileChunksRepository,
     FileProcessingManager,
@@ -118,6 +123,7 @@ import { TranscriptionCostReportService } from './services/transcription-cost-re
     FilesRepository,
     FileChunksRepository,
     FileSecurityManager,
+    FileSlotManager,
     // Account deletion (ADR-266) removes files and half-finished uploads through these.
     FileRemovalManager,
     ChunkedUploadManager,

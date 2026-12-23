@@ -11,6 +11,7 @@ import { ObservabilityRepository } from './repositories/observability.repository
 import { AdminUsageAuditConsumer } from './consumers/admin-usage-audit.consumer';
 import { RbacAuditConsumer } from './consumers/rbac-audit.consumer';
 import { PluginAuditConsumer } from './consumers/plugin-audit.consumer';
+import { AuditEventConsumer } from './consumers/audit-event.consumer';
 import { AuditEventManager } from './managers/audit-event.manager';
 import { AiActionAuditConsumer } from './consumers/ai-action.consumer';
 import { ChatShareAuditConsumer } from './consumers/chat-share.consumer';
@@ -41,6 +42,7 @@ import { UsageLedger, UsageLedgerSchema } from './schemas/usage-ledger.schema';
     AdminUsageAuditConsumer,
     RbacAuditConsumer,
     PluginAuditConsumer,
+    AuditEventConsumer,
     AuditEventManager,
     WorkspaceSyncAuditConsumer,
     WorkspaceActionAuditConsumer,

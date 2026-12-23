@@ -232,3 +232,30 @@ commit-specific fingerprints (`tools/security/.gitleaksignore`), never as a wide
 
 **Related.** [rules/69](../rules/69-security-pass-on-every-change.md),
 [skills/secure-every-change](../skills/secure-every-change.md), `tools/security/scan-lib.mjs`.
+
+### Two versions of one library in a process can share a global (2026-12-22)
+
+**What happened.** file-service gained a check that reopens finished PDFs. It loads a newer pdf.js than the upload reader.
+Both write their worker to the same global, so after the first check every PDF upload became unreadable, and in the other
+order the check failed. Each part passed its own tests.
+
+**The durable lesson.** Separate `node_modules` folders do not isolate a library that writes to `globalThis`. Load order then
+becomes behaviour.
+
+**How to apply.** When a process gets a second copy of a library, search it for `globalThis` writes and test both orders in one
+process. In file-service load pdf.js only through `readyPdfReaders`.
+
+**Related.** `two-pdf-readers.spec.ts` in claw-file-service.
+
+### An honest answer the caller cannot parse looks like an outage (2026-12-22)
+
+**What happened.** The conversion worker answered with a reason, but a column title was longer than the caller's schema allowed, or
+the header was over a 64 KB cap. The caller dropped the reply and told the user the engine was unavailable.
+
+**The durable lesson.** A strict reply check turns any overlong text into a false outage, and the real reason is lost.
+
+**How to apply.** The sender shortens free text (names, titles) to the contract's limits before it answers. Test the contract with the
+longest legal values, and log a reply that fails the check as a contract error, not as an outage.
+
+**Related.** [ADR-317](../docs/13-adr/adr-317-file-service-is-the-only-caller-of-an-isolated-conversion-worker.md);
+`packages/shared-convert`.

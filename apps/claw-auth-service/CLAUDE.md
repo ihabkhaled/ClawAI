@@ -534,6 +534,25 @@ Rule: [28-billing-integrity-and-api-contracts](../../rules/28-billing-integrity-
 - VS Code, headless and API clients send no `Origin` and keep the old shapes. Never make them depend on a cookie.
 - A QA script that sends `Origin` is treated as a browser.
 
+## A failed file try gives its tokens back when it was our fault (ADR-319, 2026-12-23)
+
+Module rules are in `src/modules/quota/CLAUDE.md`; the wiring is here.
+
+- **Where it lives.** `entitlements/services/file-try-refund.service.ts` (the refund of one turn), `file-try-refund-sweeper.service.ts` (the durable retry,
+  `@Interval` 15 s behind the Redis lock `claw:job:file-try-refund-sweep`), `quota/repositories/token-call-charge.repository.ts` (the per-call rows),
+  `quota/utilities/file-try-turn.utility.ts` (the verdict over a turn's holds) and `fileTryEndVerdict` in `@claw/shared-types` (which code is ours).
+  auth-service cannot depend on `@claw/shared-entitlements`, so the vocabulary is in shared-types.
+- **Money moves in this order, per charge row:** Redis `GIVE_BACK_TOKENS_LUA` (marker `quota:refunded:<rowId>` with NX, day/week/month keys only
+  if they still exist, floor 0), then one database transaction (`refunded_at IS NULL` claim, `token_usage_ledger.total_tokens` down with `GREATEST(..., 0)`,
+  `refunded_tokens` up). A crash between the two is repaired by the repeat: the marker is already set, the claim is not. Never edit `weighted_usage_records`.
+- **Credit:** `CreditJobRefundService.refund({ reason: 'NO_FILE' })` on the union of charge ids and the credit ledger RESERVATION request ids with the
+  turn's prefix. `pending` (a hold still open) keeps the turn `PENDING`.
+- **The cap `auth.fileTryRefundsPerHour` is read, then the refund is written**: concurrent turns of one user can overshoot it by the number of turns in
+  flight, as the Threads refund cap does. Each refund is still exactly-once. Do not add a global lock without a decision.
+- **Rollback to v1.327.x:** the change is additive (table `token_call_charges`, columns `refunded_tokens`, `release_code`, `try_refund_*`, no enum value).
+  `total_tokens` stays the net figure, so an older image shows correct usage.
+- **Not covered:** the free credit-connector request count of a refunded call, translation jobs, a turn with no file hold.
+
 ## Media plan gates (ADR-122, 2026-09-25)
 
 `Plan.allowImageGeneration` / `allowHelperVision` / `allowTextToSpeech`
@@ -586,6 +605,16 @@ plan with `ON CONFLICT DO NOTHING`, so a re-run never re-enables or overwrites a
 `plugin-calls-plan-gate.spec.ts`, `plugin-calls-reservation.spec.ts`, `plans.service.plugin-calls.spec.ts`,
 `plans.repository.plugin-calls.spec.ts` (one-transaction rollback), `feature-usage.repository.spec.ts` (serialised interleaving,
 with a no-lock control, and the retry cases), `plan-billing.repository.spec.ts`.
+
+### Files made without AI are metered as `FILE_TRANSFORM` (2026-12-22)
+
+A count per UTC day, no tokens: free 20, starter 60, plus 150, pro 500, team, scale and unlimited 2000. It has no plan column: the
+rule row is the only copy, written by `PlansRepository` from `maxFileTransformsPerDay` (and `maxFileGenerationsPerDay` for
+`FILE_GENERATION`). A plan with no rule uses the `auth.file*PerDayDefault` settings, not a refusal. Fresh installs take
+`plan-catalog.json`; existing ones the migrations `20261222100000_add_file_transform_feature` and
+`20261222100100_plan_file_transform_allowance`. Real-Postgres spec: `file-allowance.postgres.spec.ts` (needs `FILE_ALLOWANCE_PG_URL`,
+a throwaway database). The first migration ships one release before the second, so the image a rollback lands on reads the rows:
+`docs/06-data/auth-database-schema.md`. Module rules: `src/modules/quota/CLAUDE.md`.
 
 ## Free credit-connector requests (ADR-142, 2026-10-01)
 

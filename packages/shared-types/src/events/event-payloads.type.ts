@@ -15,6 +15,7 @@ import {
   type RoutingMode,
   type UserRole,
 } from '../enums';
+import type { FileIntent, FileManifestPayload } from '../file';
 import type {
   FileArchiveExpandedPayload,
   FileChunkedPayload,
@@ -168,6 +169,8 @@ export interface MessageCreatedPayload extends BaseEventPayload {
    * eligible in AUTO only for these.
    */
   transformableModalities?: RequiredModality[];
+  /** The files and links this turn can act on. Absent = no file dispatch on the publisher's side. */
+  fileManifest?: FileManifestPayload;
 }
 
 /** Why a model the user named in the prompt ("use grok") could not answer it. */
@@ -204,6 +207,8 @@ export interface TurnIntentPayload {
    * turn is TEXT: the turn was answered by a chat model instead, and the UI says so.
    */
   pickOverridden?: { provider: string; model: string };
+  /** What file work the turn asks for. Only when the publisher sent a `fileManifest`. */
+  file?: FileIntent;
 }
 
 export interface MessageRoutedPayload extends BaseEventPayload {

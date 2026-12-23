@@ -14,7 +14,7 @@ import {
   TUNABLE_SETTINGS_METRICS_PREFIX,
   TUNABLE_SETTINGS_ROUTE_PREFIX,
 } from './constants/tunable-settings.constants';
-import { fileSettingsRegistry } from './settings/file.settings';
+import { hostedSettingsRegistry } from './settings/hosted.settings';
 import { FileSettingsActorResolver } from './utilities/file-settings-actor.resolver';
 import { toSettingsException } from './utilities/settings-exception.utility';
 
@@ -27,7 +27,7 @@ import { toSettingsException } from './utilities/settings-exception.utility';
 @Module({
   imports: [
     TunableSettingsModule.register({
-      registry: fileSettingsRegistry,
+      registry: hostedSettingsRegistry,
       imports: [MetricsModule],
       prisma: PrismaService,
       actorResolver: FileSettingsActorResolver,

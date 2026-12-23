@@ -36,16 +36,16 @@ export const DANGEROUS_EXTENSIONS = new Set([
   '.workflow',
 ]);
 
+// The start of a picture, then its first block, whichever that is: ffmpeg writes a comment (FE) first and
+// Photoshop its own data (ED). A block is C0 to FE.
+const JPEG_SIGNATURES: Buffer[] = Array.from({ length: 0xfe - 0xc0 + 1 }, (_, index) =>
+  Buffer.from([0xff, 0xd8, 0xff, 0xc0 + index]),
+);
+
 export const MIME_TO_MAGIC_BYTES: Record<string, Buffer[]> = {
   'application/pdf': [Buffer.from([0x25, 0x50, 0x44, 0x46])],
   'image/png': [Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])],
-  'image/jpeg': [
-    Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
-    Buffer.from([0xff, 0xd8, 0xff, 0xe1]),
-    Buffer.from([0xff, 0xd8, 0xff, 0xe2]),
-    Buffer.from([0xff, 0xd8, 0xff, 0xdb]),
-    Buffer.from([0xff, 0xd8, 0xff, 0xee]),
-  ],
+  'image/jpeg': JPEG_SIGNATURES,
   'image/gif': [Buffer.from('GIF87a'), Buffer.from('GIF89a')],
   'image/webp': [Buffer.from('RIFF')],
   'application/zip': [Buffer.from([0x50, 0x4b, 0x03, 0x04])],
@@ -127,7 +127,36 @@ export const RELABELLABLE_MEDIA_MIME_TYPES: ReadonlySet<string> = new Set([
   'image/tiff',
   'image/bmp',
   'video/x-matroska',
+  // Any OS without the matching app sends these as octet-stream, and each would be decoded as text.
+  'application/vnd.oasis.opendocument.text',
+  'application/vnd.oasis.opendocument.spreadsheet',
+  'application/vnd.oasis.opendocument.presentation',
+  'application/epub+zip',
+  'application/vnd.apache.parquet',
 ]);
+
+/** A Parquet file starts and ends with these four bytes; an encrypted one says PARE and is refused. */
+export const PARQUET_MAGIC = Buffer.from('PAR1');
+
+// invariant(wire): a binary STL is an 80-byte header, a 32-bit triangle count, then 50 bytes a triangle.
+export const STL_HEADER_BYTES = 80;
+export const STL_COUNT_BYTES = 4;
+// invariant(wire): twelve 32-bit floats and a 16-bit attribute
+export const STL_TRIANGLE_BYTES = 50;
+/** What the first lines of a text STL hold. */
+export const STL_TEXT_START = /^\s*solid\b/u;
+export const STL_TEXT_FACET = /\bfacet\s+normal\b/u;
+
+/** How a text format that names itself must begin (after a byte order mark and blank lines). */
+export const TEXT_FORMAT_START: ReadonlyMap<string, RegExp> = new Map([
+  ['text/calendar', /^BEGIN:VCALENDAR/iu],
+  ['text/vcard', /^BEGIN:VCARD/iu],
+  ['text/vtt', /^WEBVTT/u],
+  ['application/x-subrip', /^\d+[ \t]*\r?\n\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}[ \t]*-->/u],
+  ['application/x-ipynb+json', /^\{/u],
+]);
+/** Enough for the marker behind any blank lines a writer leaves. */
+export const TEXT_FORMAT_HEAD_BYTES = 4096;
 
 export const EBML_HEADER = Buffer.from([0x1a, 0x45, 0xdf, 0xa3]);
 export const MATROSKA_DOCTYPE = Buffer.from('matroska');
@@ -154,6 +183,7 @@ export const HEVC_NAL_TYPE_MASK = 0x3f;
 export const AUDIO_MIME_DETECTION_ALIASES: Readonly<Record<string, readonly string[]>> = {
   'audio/webm': ['audio/webm'],
   'audio/ogg': ['audio/ogg'],
+  'audio/opus': ['audio/ogg'],
   'audio/mpeg': ['audio/mpeg'],
   'audio/mp4': ['audio/mp4'],
   'audio/x-m4a': ['audio/mp4'],

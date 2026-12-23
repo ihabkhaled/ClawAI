@@ -19,6 +19,7 @@ import { deepResearchPlanAr } from './deep-research-plan/ar';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessAr } from './feature-access/ar';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
+import { fileStudioAr } from './file-studio/ar';
 import { highlightPlansAr } from './highlight-plans/ar';
 import { highlightsAr } from './highlights/ar';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -70,6 +71,7 @@ import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
+import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
 
 export const ar: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.ar,
@@ -486,6 +488,7 @@ export const ar: TranslationDictionary = {
   },
   chat: {
     fileLibrary: FILE_LIBRARY_TRANSLATIONS.ar,
+    fileCard: fileStudioAr,
     credit: {
       modelBadge: 'يستهلك رصيدًا',
       badgeLabel: 'الرصيد',
@@ -1525,6 +1528,9 @@ export const ar: TranslationDictionary = {
     fileLimitTitle: 'تم بلوغ حد ملفات الذكاء الاصطناعي لليوم',
     fileLimitBody:
       'أنشأت {used} من {limit} ملفات بالذكاء الاصطناعي اليوم في خطتك. يُعاد ضبط الحد غدًا. لا يزال تنزيل أي إجابة متاحًا، والخطة الأعلى ترفع الحد.',
+    fileTaskLimitTitle: 'تم بلوغ حد مهام الملفات لليوم',
+    fileTaskLimitBody:
+      'استخدمت {used} من {limit} من مهام الملفات اليوم في خطتك (تحويل الملفات وضغطها وفك ضغطها بلا ذكاء اصطناعي). يُعاد ضبط الحد غدًا، والخطة الأعلى ترفعه.',
     exportAnswer: 'تنزيل بصيغة',
     exportFailed: 'تعذّر تصدير هذه الإجابة. حاول مرة أخرى.',
     expandAnswer: 'توسيع',
@@ -5221,6 +5227,10 @@ export const ar: TranslationDictionary = {
       orchestrationLabsHint:
         'سير عمل متقدم متعدد النماذج، ولكل ميزة منها إذن مطابق يجب منحه لدور المستخدم أيضًا.',
       unlimitedPlaceholder: 'غير محدود',
+      maxFileGenerationsPerDay: 'الملفات المكتوبة بالذكاء الاصطناعي يوميًا',
+      maxFileTransformsPerDay: 'عمليات تحويل الملفات وتعديلها يوميًا',
+      filesPerDayHint: 'الفراغ يعني استخدام القيمة الافتراضية للمنصة، و0 يعطّل الميزة.',
+      filesPerDayInvalid: 'أدخل عددا صحيحا من 0 إلى 100000، أو اختر «غير محدود».',
       submitting: 'جارٍ الحفظ...',
       submitCreate: 'إنشاء الخطة',
       submitUpdate: 'حفظ التغييرات',
@@ -5619,6 +5629,7 @@ export const ar: TranslationDictionary = {
         IMAGE: 'صورة',
         VIDEO: 'فيديو',
         FILE_GENERATION: 'توليد ملف',
+        FILE_TRANSFORM: 'تحويل الملفات وتعديلها',
         CODING_AGENT: 'وكيل برمجي',
         WORKSPACE_ACTION: 'إجراء مساحة عمل',
         ROUTING: 'توجيه',
@@ -5834,6 +5845,7 @@ export const ar: TranslationDictionary = {
       empty: 'لم يُسجَّل أي استخدام بعد.',
       usedOfLimit: '{used} من {limit}',
       usedUnlimited: 'تم استخدام {used}',
+      refunded: USAGE_REFUND_TRANSLATIONS.ar,
     },
     features: {
       title: 'الميزات المشمولة',
@@ -5849,6 +5861,7 @@ export const ar: TranslationDictionary = {
       MEMORY: 'الذاكرة',
       CONTEXT_PACKS: 'حزم السياق',
       FILE_GENERATION: 'ملفات يكتبها الذكاء الاصطناعي',
+      FILE_TRANSFORM: 'تحويل الملفات وتعديلها',
       PLUGIN_CALLS: 'استدعاءات الإضافات',
       THREAD_GENERATION: 'إنشاءات Thread',
       DEEP_RESEARCH: 'البحث المعمّق',
@@ -6257,7 +6270,8 @@ export const ar: TranslationDictionary = {
         imageDesc:
           'صِف صورة ضمن المحادثة التي أنت فيها بالفعل، واحصل عليها داخل المحادثة نفسها، إلى جانب الطلب الذي أنتجها.',
         fileGenName: 'توليد الملفات والمستندات',
-        fileGenDesc: 'صدِّر أي إجابة بصيغة PDF أو DOCX أو CSV أو HTML أو Markdown أو TXT أو JSON.',
+        fileGenDesc:
+          'اكتب ملفاً جديداً، أو حوّل ملفاً لديك أو عدّله، أو صدّر أي إجابة بصيغة PDF أو DOCX أو XLSX أو PPTX أو HTML أو Markdown أو TXT أو ZIP.',
       },
       architecture: {
         title: 'مبنيّ كخدمات مستقلة، لا ككتلة واحدة',

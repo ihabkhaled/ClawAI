@@ -9,31 +9,32 @@ Rules every backend service shares (commands, absolute rules, Docker rebuild, ch
 
 ## Quick Reference Table
 
-| #   | Service                                                 | App Name                         | Port | Database                              | Primary Purpose                                               |
-| --- | ------------------------------------------------------- | -------------------------------- | ---- | ------------------------------------- | ------------------------------------------------------------- |
-| 1   | Auth                                                    | `claw-auth-service`              | 4001 | PostgreSQL (`claw_auth`)              | Authentication, user management, sessions, RBAC               |
-| 2   | Chat                                                    | `claw-chat-service`              | 4002 | PostgreSQL (`claw_chat`)              | Threads, messages, context assembly, AI execution             |
-| 3   | Connector                                               | `claw-connector-service`         | 4003 | PostgreSQL (`claw_connectors`)        | Cloud AI provider management, model sync, health              |
-| 4   | Routing                                                 | `claw-routing-service`           | 4004 | PostgreSQL (`claw_routing`)           | Intelligent model routing, policies, decisions                |
-| 5   | Memory                                                  | `claw-memory-service`            | 4005 | PostgreSQL (`claw_memory`, pgvector)  | Memory CRUD, extraction, context packs                        |
-| 6   | File                                                    | `claw-file-service`              | 4006 | PostgreSQL (`claw_files`)             | File upload, storage, chunking, download                      |
-| 7   | Audit                                                   | `claw-audit-service`             | 4007 | MongoDB (`claw_audit`)                | Audit trail, usage ledger, cost/latency analytics             |
-| 8   | Ollama                                                  | `claw-ollama-service`            | 4008 | PostgreSQL (`claw_ollama`)            | Local model management, pull, generate, roles                 |
-| 9   | Health                                                  | `claw-health-service`            | 4009 | None                                  | Aggregated health checks across downstream services           |
-| 10  | Client Logs                                             | `claw-client-logs-service`       | 4010 | MongoDB (`claw_client_logs`)          | Frontend log ingestion, search, stats (TTL 30d)               |
-| 11  | Server Logs                                             | `claw-server-logs-service`       | 4011 | MongoDB (`claw_server_logs`)          | Backend structured logs, search, stats (TTL 30d)              |
-| 12  | Image                                                   | `claw-image-service`             | 4012 | PostgreSQL (`claw_images`)            | Image generation orchestration (DALL-E, Gemini, SD)           |
-| 13  | File Generation                                         | `claw-file-generation-service`   | 4013 | PostgreSQL (`claw_file_generations`)  | File format conversion (PDF, DOCX, CSV, HTML, etc.)           |
-| 14  | Workspace                                               | `claw-workspace-service`         | 4014 | PostgreSQL (`claw_workspace`)         | Workspace connectors, sync, search, objects, actions          |
-| 15  | Agent                                                   | `claw-agent-service`             | 4015 | PostgreSQL (`claw_agent`)             | Desktop agent sessions, terminal approval, repos, FS events   |
-| 16  | Research                                                | `claw-research-service`          | 4016 | PostgreSQL                            | Search, fetch, and research evidence                          |
-| 17  | llama.cpp                                               | `claw-llamacpp-service`          | 4017 | PostgreSQL                            | Local llama.cpp runtime                                       |
-| 18  | Payment                                                 | `claw-payment-service`           | 4018 | PostgreSQL                            | Checkout, subscriptions, invoices, refunds                    |
-| 19  | [Threads](service-guide-threads.md)                     | `claw-threads-service`           | 4019 | PostgreSQL (`claw_threads`)           | Owner generation handoff and private publication revisions    |
-| 20  | [Thread Generation](service-guide-thread-generation.md) | `claw-thread-generation-service` | 4020 | PostgreSQL (`claw_thread_generation`) | Durable isolated generation jobs and review pipeline          |
-| 21  | [Plugin](service-guide-plugin.md)                       | `claw-plugin-service`            | 4021 | PostgreSQL (`claw_plugin`)            | Plugin and MCP catalog, installs, consent                     |
-| 22  | [Live](service-guide-live.md)                           | `claw-live-service`              | 4022 | PostgreSQL (`claw_live`) + Redis      | Live Intelligence: shared live-stream analysis, usage billing |
-| 23  | [Security Watchdog](service-guide-security-watchdog.md) | `claw-security-watchdog`         | 4100 | MongoDB (`claw_security_watchdog`)    | AI-assisted host monitoring; admin dashboard API (internal)   |
+| #   | Service                                                   | App Name                         | Port | Database                              | Primary Purpose                                                                                  |
+| --- | --------------------------------------------------------- | -------------------------------- | ---- | ------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| 1   | Auth                                                      | `claw-auth-service`              | 4001 | PostgreSQL (`claw_auth`)              | Authentication, user management, sessions, RBAC                                                  |
+| 2   | Chat                                                      | `claw-chat-service`              | 4002 | PostgreSQL (`claw_chat`)              | Threads, messages, context assembly, AI execution                                                |
+| 3   | Connector                                                 | `claw-connector-service`         | 4003 | PostgreSQL (`claw_connectors`)        | Cloud AI provider management, model sync, health                                                 |
+| 4   | Routing                                                   | `claw-routing-service`           | 4004 | PostgreSQL (`claw_routing`)           | Intelligent model routing, policies, decisions                                                   |
+| 5   | Memory                                                    | `claw-memory-service`            | 4005 | PostgreSQL (`claw_memory`, pgvector)  | Memory CRUD, extraction, context packs                                                           |
+| 6   | File                                                      | `claw-file-service`              | 4006 | PostgreSQL (`claw_files`)             | File upload, storage, chunking, download                                                         |
+| 7   | Audit                                                     | `claw-audit-service`             | 4007 | MongoDB (`claw_audit`)                | Audit trail, usage ledger, cost/latency analytics                                                |
+| 8   | Ollama                                                    | `claw-ollama-service`            | 4008 | PostgreSQL (`claw_ollama`)            | Local model management, pull, generate, roles                                                    |
+| 9   | Health                                                    | `claw-health-service`            | 4009 | None                                  | Aggregated health checks across downstream services                                              |
+| 10  | Client Logs                                               | `claw-client-logs-service`       | 4010 | MongoDB (`claw_client_logs`)          | Frontend log ingestion, search, stats (TTL 30d)                                                  |
+| 11  | Server Logs                                               | `claw-server-logs-service`       | 4011 | MongoDB (`claw_server_logs`)          | Backend structured logs, search, stats (TTL 30d)                                                 |
+| 12  | Image                                                     | `claw-image-service`             | 4012 | PostgreSQL (`claw_images`)            | Image generation orchestration (DALL-E, Gemini, SD)                                              |
+| 13  | File Generation                                           | `claw-file-generation-service`   | 4013 | PostgreSQL (`claw_file_generations`)  | Makes new files from text: documents, slides, charts, projects, translations                     |
+| 14  | Workspace                                                 | `claw-workspace-service`         | 4014 | PostgreSQL (`claw_workspace`)         | Workspace connectors, sync, search, objects, actions, sending a file to its owner                |
+| 15  | Agent                                                     | `claw-agent-service`             | 4015 | PostgreSQL (`claw_agent`)             | Desktop agent sessions, terminal approval, repos, FS events                                      |
+| 16  | Research                                                  | `claw-research-service`          | 4016 | PostgreSQL                            | Search, fetch, and research evidence                                                             |
+| 17  | llama.cpp                                                 | `claw-llamacpp-service`          | 4017 | PostgreSQL                            | Local llama.cpp runtime                                                                          |
+| 18  | Payment                                                   | `claw-payment-service`           | 4018 | PostgreSQL                            | Checkout, subscriptions, invoices, refunds                                                       |
+| 19  | [Threads](service-guide-threads.md)                       | `claw-threads-service`           | 4019 | PostgreSQL (`claw_threads`)           | Owner generation handoff and private publication revisions                                       |
+| 20  | [Thread Generation](service-guide-thread-generation.md)   | `claw-thread-generation-service` | 4020 | PostgreSQL (`claw_thread_generation`) | Durable isolated generation jobs and review pipeline                                             |
+| 21  | [Plugin](service-guide-plugin.md)                         | `claw-plugin-service`            | 4021 | PostgreSQL (`claw_plugin`)            | Plugin and MCP catalog, installs, consent                                                        |
+| 22  | [Live](service-guide-live.md)                             | `claw-live-service`              | 4022 | PostgreSQL (`claw_live`) + Redis      | Live Intelligence: shared live-stream analysis, usage billing; platform audio and video as files |
+| 23  | [File conversion worker](service-guide-convert-worker.md) | `claw-convert-worker`            | 4023 | none                                  | Converts and edits existing files; internal network with file-service only                       |
+| 24  | [Security Watchdog](service-guide-security-watchdog.md)   | `claw-security-watchdog`         | 4100 | MongoDB (`claw_security_watchdog`)    | AI-assisted host monitoring; admin dashboard API (internal)                                      |
 
 ---
 
@@ -150,6 +151,9 @@ Core chat functionality. Manages threads and messages, assembles context (memori
 - Ollama Service -- HTTP (`/internal/ollama/router-model`)
 - Image Service -- HTTP (`/internal/images/generate`)
 - File Generation Service -- HTTP (`/internal/file-generations/generate`)
+- File Service -- HTTP (`/internal/files/transform`, `/internal/files/deliver`, `/internal/file-manage/*`, ADR-318)
+- Live Service -- HTTP (`/internal/platform-media/deliver`, ADR-320)
+- Routing Service -- HTTP (`/internal/routing/turn-intent`)
 
 **Health Endpoint**: `GET /api/v1/health`
 
@@ -601,6 +605,7 @@ Orchestrates image generation across cloud providers (OpenAI DALL-E 3, Google Ge
 - `SSE /images/:id/events` -- Real-time generation progress (public)
 - `POST /internal/images/generate` -- Enqueue image generation (internal, public)
 - `GET /internal/images/:generationId` -- Get generation status (internal, public)
+- `GET /internal/images/:generationId/stored-file` -- Stored file id of the result, for its owner (internal, public)
 - `POST /internal/images/:generationId/retry` -- Retry (internal, public)
 - `POST /internal/images/:generationId/retry-alternate` -- Retry alternate (internal, public)
 - `SSE /internal/images/:generationId/events` -- Progress events (internal, public)
@@ -631,7 +636,7 @@ Orchestrates image generation across cloud providers (OpenAI DALL-E 3, Google Ge
 
 **Port**: 4013 | **Database**: PostgreSQL (`claw_file_generations`) | **ORM**: Prisma
 
-Converts LLM-generated text content into downloadable files. Supports 7 output formats: PDF, DOCX, CSV, HTML, Markdown, JSON, and TXT. Async generation with SSE progress events.
+Makes new files from text: documents, niche formats, charts, project ZIPs and translations. Jobs wait in its own table; progress is an SSE stream. Guide: [service-guide-filegen](service-guide-filegen.md).
 
 **Controllers**:
 
@@ -646,27 +651,29 @@ Converts LLM-generated text content into downloadable files. Supports 7 output f
 - `GET /file-generations` -- List user's file generations (paginated)
 - `GET /file-generations/:id` -- Get file generation by ID
 - `POST /file-generations/:id/retry` -- Retry failed generation
-- `SSE /file-generations/:id/events` -- Real-time generation progress (public)
-- `POST /internal/file-generations/generate` -- Enqueue file generation (internal, public)
-- `GET /internal/file-generations/:generationId` -- Get generation status (internal, public)
-- `POST /internal/file-generations/:generationId/retry` -- Retry (internal, public)
-- `SSE /internal/file-generations/:generationId/events` -- Progress events (internal, public)
+- `SSE /file-generations/:id/events` -- Real-time generation progress (owner only)
+- `POST /internal/file-generations/generate` -- Enqueue file generation (service token)
+- `GET /internal/file-generations/:generationId` -- Get generation status (service token)
+- `POST /internal/file-generations/:generationId/retry` -- Retry (service token)
+- `SSE /internal/file-generations/:generationId/events` -- Progress events (service token)
 
 **Key Services**: `FileGenerationService`, `FileGenerationEventsService`, `FileExecutionManager`
 
 **Database Tables**:
 
-- `FileGeneration` -- content, format, status, resultUrl, error, userId
+- `FileGeneration` -- text, format, kind, status, error, result; also the job queue
 - `FileGenerationAsset` -- generated file assets
 - `FileGenerationEvent` -- generation event log
 
-**Events Published**: None
+**Events Published**: `file.generated`, `file_generation.failed`
 
 **Events Consumed**: None
 
 **Inter-Service Dependencies**:
 
-- File Service -- HTTP (for storing generated files)
+- File Service -- HTTP (stores files, reads a source file)
+- Auth Service -- HTTP (settles the daily slot)
+- Chat Service -- HTTP (model calls of a translation)
 
 **Health Endpoint**: `GET /api/v1/health`
 
@@ -706,6 +713,7 @@ External workspace integration layer. Manages provider connectors, OAuth, sync r
 - `POST /workspace/actions/:id/approve` -- Approve action
 - `POST /workspace/actions/:id/reject` -- Reject action
 - `POST /internal/workspace/search` -- Internal search for chat context assembly
+- `POST /workspace/deliveries`, `POST /workspace/deliveries/:id/confirm`, `DELETE /workspace/deliveries/:id`, `GET /workspace/deliveries/requests/:requestId` -- Send a file to its owner, in two steps (ADR-321)
 
 **Key Services**: `WorkspaceConnectorService`, `WorkspaceSearchService`, `WorkspaceActionService`, `WorkspaceOAuthService`
 
@@ -882,6 +890,13 @@ Chat Service
   -> Ollama Service     (GET /internal/ollama/router-model)
   -> Image Service      (POST /internal/images/generate)
   -> File Gen Service   (POST /internal/file-generations/generate)
+  -> File Service       (POST /internal/files/transform, /internal/files/deliver, /internal/file-manage/*)
+  -> Live Service       (POST /internal/platform-media/deliver)
+  -> Routing Service    (POST /internal/routing/turn-intent)
+
+File Service
+  -> Convert Worker     (POST /api/v1/jobs; its only caller)
+  -> Auth Service       (POST /internal/quota/features/reserve, /settle)
 
 Routing Service
   -> Connector Service  (GET /internal/connectors/config)
@@ -896,6 +911,8 @@ Image Service
 
 File Generation Service
   -> File Service       (POST /internal/files/store-image)
+  -> Auth Service       (POST /internal/quota/features/settle)
+  -> Chat Service       (POST /internal/chat/generate, translations)
 
 Agent Service
   -> Auth Service       (JWT validation via shared-auth)

@@ -7,7 +7,9 @@ Compose files. The complete profile contains <!-- count:services -->22<!-- /coun
 databases, shared infrastructure, a reverse proxy, the frontend, and optional
 local-AI runtimes.
 
-All containers share the `claw-network` bridge network and read environment variables from a single root `.env` file.
+Almost all containers share the `claw-network` bridge network and read environment variables from a single root `.env` file. The
+exceptions are the ones that open untrusted files or pages: they sit on their own networks and get no `.env`
+([file conversion worker](#file-conversion-worker-convert-worker-network-claw-convert-link), highlight worker, scraping sidecars).
 
 ---
 
@@ -40,7 +42,7 @@ All containers share the `claw-network` bridge network and read environment vari
 | claw-rabbitmq             | rabbitmq:3-management-alpine | 5672/15672 | 5672/15672    | Message broker with management UI      |
 | claw-ollama               | ollama/ollama:latest         | 11434      | 11434         | Local AI runtime (LLM inference)       |
 
-### Backend Services (21 containers)
+### Backend Services
 
 | Container                      | Dockerfile                                         | Host Port | Purpose                          |
 | ------------------------------ | -------------------------------------------------- | --------- | -------------------------------- |
@@ -66,6 +68,7 @@ All containers share the `claw-network` bridge network and read environment vari
 | claw-thread-generation-service | apps/claw-thread-generation-service/Dockerfile.dev | 4020      | Durable Thread generation jobs   |
 | claw-plugin-service            | apps/claw-plugin-service/Dockerfile.dev            | 4021      | Plugin and MCP catalog           |
 | claw-live-service              | apps/claw-live-service/Dockerfile.dev              | 4022      | Live stream analysis (ffmpeg)    |
+| claw-convert-worker            | apps/claw-convert-worker/Dockerfile.dev            | none      | Opens and converts users' files  |
 
 **One image, two production containers (Highlight Studio, 2026-11-29).** Development runs ONE
 `claw-live-service` with `LIVE_ROLE=all`: the API, Live Intelligence and the Highlight Studio worker in one
@@ -360,7 +363,7 @@ docker logs claw-chat-service --tail=50 -f
 
 ## Network Topology
 
-All containers are connected to the `claw-network` bridge network. Services communicate using Docker DNS hostnames that match the service name in `docker/docker-compose.dev.services.yml` / `docker/docker-compose.dev.databases.yml`:
+The containers below are connected to the `claw-network` bridge network. Services communicate using Docker DNS hostnames that match the service name in `docker/docker-compose.dev.services.yml` / `docker/docker-compose.dev.databases.yml`:
 
 ```
 claw-network (bridge)
@@ -387,6 +390,10 @@ claw-network (bridge)
   |
   +-- Proxy + Frontend
         nginx:80 (host 4000), frontend:3000
+
+claw-convert-link (internal: no internet, no host address)
+  |
+  +-- convert-worker:4023, file-service
 ```
 
 Nginx resolves service hostnames using Docker's internal DNS (`127.0.0.11`) with 5s TTL, allowing it to survive service restarts without becoming stale.
@@ -504,6 +511,16 @@ Proof of these boundaries, local only:
 
 ---
 
+### File conversion worker (`convert-worker`, network `claw-convert-link`)
+
+Opens users' files with ffmpeg, qpdf, poppler, tesseract, 7-Zip and others, away from everything of value: no
+`env_file`, no secret, no volume, no published port, a read-only root with a 512 MB `/tmp`, 2 CPUs, 2 GB of memory
+without swap and 256 processes. Its one network is internal, has no address on the host, and holds only it and
+file-service, which finds it through `CONVERT_WORKER_URL`. Development runs the same service with its source mounted.
+Limits, health and rollout: [service-guide-convert-worker](../04-backend/service-guide-convert-worker.md).
+
+---
+
 ### Native tools inside service images (ffmpeg, multimodal batch 7)
 
 `claw-file-service` installs Debian's `ffmpeg` (which provides `ffprobe`) in
@@ -555,7 +572,7 @@ prune` empties it; the next build downloads again.
 
 ### Published service ports (production)
 
-In `docker/docker-compose.prod.services.yml` every backend service port (4001-4022) is published on `127.0.0.1` only (`'127.0.0.1:4003:4003'`), so the internet cannot reach an internal route such as `/api/v1/internal/*`. Services reach each other by container name on the Docker network, health checks run inside the container, and nginx proxies by container name, so nothing needs the host port. Only nginx (80, 443, 4000) and the frontend (3000) stay public. Host-side tools (`curl`, Playwright, smoke scripts) still work on the server itself; from another machine use an SSH tunnel. The dev compose files are unchanged. In production a placeholder `INTER_SERVICE_AUTH_TOKEN` (anything containing `change-me`) now stops the service at boot.
+In `docker/docker-compose.prod.services.yml` every backend service port (4001-4022) is published on `127.0.0.1` only (`'127.0.0.1:4003:4003'`), and `convert-worker` (4023) is not published at all, so the internet cannot reach an internal route such as `/api/v1/internal/*`. Services reach each other by container name on the Docker network, health checks run inside the container, and nginx proxies by container name, so nothing needs the host port. Only nginx (80, 443, 4000) and the frontend (3000) stay public. Host-side tools (`curl`, Playwright, smoke scripts) still work on the server itself; from another machine use an SSH tunnel. The dev compose files are unchanged. In production a placeholder `INTER_SERVICE_AUTH_TOKEN` (anything containing `change-me`) now stops the service at boot.
 
 ## Resource Requirements
 

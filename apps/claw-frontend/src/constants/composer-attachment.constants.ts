@@ -54,6 +54,10 @@ export const COMPOSER_ATTACHMENT_UPLOAD_FAILED_KEY = 'mediaUi.attachmentState.up
 export const COMPOSER_ATTACHMENT_PROCESSING_FAILED_KEY =
   'mediaUi.attachmentState.processingFailedReason';
 export const COMPOSER_ATTACHMENT_UNSUPPORTED_KEY = 'mediaUi.attachmentState.unsupportedReason';
+
+/** A file the app refuses before any upload because of its size: over the cap, or empty. */
+export const COMPOSER_ATTACHMENT_TOO_LARGE_KEY = 'mediaUi.attachmentState.tooLargeReason';
+export const COMPOSER_ATTACHMENT_EMPTY_KEY = 'mediaUi.attachmentState.emptyReason';
 export const COMPOSER_ATTACHMENT_UNNAMED_KEY = 'chat.attachedFile';
 /** The note under a video whose processing the owner stopped. */
 export const COMPOSER_ATTACHMENT_CANCELLED_HINT_KEY = 'mediaUi.attachmentState.cancelledHint';

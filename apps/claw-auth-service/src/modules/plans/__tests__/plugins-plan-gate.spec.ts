@@ -178,7 +178,10 @@ describe('plugins plan gate', () => {
           findUnique: async () => Promise.resolve(null),
           create: async () => Promise.resolve({}),
         },
-        planFeatureRule: { upsert: async () => Promise.resolve({}) },
+        planFeatureRule: {
+          upsert: async () => Promise.resolve({}),
+          count: async () => Promise.resolve(0),
+        },
         planModelAccess: { count: async () => Promise.resolve(0) },
         userPlanAssignment: { updateMany: async () => Promise.resolve({ count: 0 }) },
       };

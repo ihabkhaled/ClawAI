@@ -165,3 +165,12 @@ export const ARCHIVE_PASSWORD_STATUS_BY_ERROR_CODE: ReadonlyMap<
   ['ARCHIVE_WRONG_PASSWORD', ArchivePasswordPromptStatus.WrongPassword],
   ['ARCHIVE_STAGING_FAILED', ArchivePasswordPromptStatus.StagingFailed],
 ]);
+
+/**
+ * Why file-service refused an account that may not work on its archives (a `FAILED` result with
+ * this `reasonCode`) and the sentence that says it plainly, instead of "failed, try again".
+ */
+export const ARCHIVE_BAR_TEXT_KEYS: ReadonlyMap<string, string> = new Map([
+  ['FILES_NOT_ALLOWED', 'chat.fileCard.errors.filesNotAllowed'],
+  ['PERMISSIONS_UNREAD', 'chat.fileCard.errors.permissionsUnread'],
+]);

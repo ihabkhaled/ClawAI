@@ -110,5 +110,14 @@ export const DE_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption:
         'Eine Zusammenfassung kann aus Untertiteln und Beschreibung entstehen, ohne Download.',
     },
+    [MarketingSceneId.FILES_CONVERTED]: {
+      alt: 'Ein ClawAI-Chat, in dem zwei PDF-Dateien an die Anfrage „merge both“ angehängt sind; die Antwort ist eine fertige PDF-Datei mit den Schaltflächen Öffnen und Herunterladen.',
+      caption: 'Hänge zwei PDFs an, bitte um das Zusammenfügen und erhalte eine Datei.',
+    },
+    [MarketingSceneId.FILES_SCAN_TO_SHEET]: {
+      alt: 'Ein ClawAI-Chat, in dem das Foto einer gedruckten Tabelle an die Anfrage „to excel“ angehängt ist; die Antwort ist die fertige Tabelle mit einer Schaltfläche Herunterladen und einem Hinweis auf die zu prüfenden Zellen.',
+      caption:
+        'Fotografiere eine Tabelle, bitte um Excel und sieh, welche Zellen du prüfen solltest.',
+    },
   },
 };

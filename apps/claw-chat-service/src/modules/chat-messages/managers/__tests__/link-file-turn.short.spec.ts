@@ -265,6 +265,8 @@ describe('a few words are enough: source, format and size are worked out', () =>
       userId: 'u1',
       format,
       ...SOURCE[context],
+      // The slot file-service counts the file under.
+      reservation: expect.objectContaining({ operationIndex: 0, regenerateCounter: 0 }),
       ...(resize === undefined ? {} : { resize }),
     });
     expect(reply?.metadata['deliveredFileIds']).toEqual(['out']);

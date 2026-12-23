@@ -20,6 +20,7 @@ import { resolvePlanSubmitLabelKey } from '@/utilities';
 
 import { PlanDeepResearchFields } from './plan-deep-research-fields';
 import { PlanFeatureAccessFields } from './plan-feature-access-fields';
+import { PlanFileAllowanceFields } from './plan-file-allowance-fields';
 import { PlanNullableLimitField } from './plan-nullable-limit-field';
 
 export function PlanForm({
@@ -476,6 +477,7 @@ export function PlanForm({
         sizeFacts={deepResearchSizeFacts}
         t={t}
       />
+      <PlanFileAllowanceFields state={state} fieldErrors={fieldErrors} setField={setField} t={t} />
 
       <div className="border-border grid grid-cols-1 gap-3 rounded-lg border p-4">
         <h3 className="text-sm font-semibold">{t('adminPlans.form.featureGates')}</h3>

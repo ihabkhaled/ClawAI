@@ -19,10 +19,12 @@ import { extractTextFromPdf, renderPdfPages } from '../../../common/utilities/pd
 import { extractTextFromImage } from '../../../common/utilities/ocr-parser.utility';
 import {
   extractTextFromDocxBounded,
+  extractTextFromOpenDocument,
   extractTextFromPptx,
   extractTextFromXlsx,
 } from '../../../common/utilities/ooxml-parser.utility';
 import { extractTextFromRtf } from '../../../common/utilities/rtf-parser.utility';
+import { decodeText } from '../../../common/utilities/text-decode.utility';
 import { AppConfig } from '../../../app/config/app.config';
 import { FilesRepository } from '../repositories/files.repository';
 import { FileChunksRepository } from '../repositories/file-chunks.repository';
@@ -36,9 +38,11 @@ import {
   MIME_TYPE_PDF,
   MIME_TYPE_PPTX,
   MIME_TYPE_XLSX,
+  OPEN_DOCUMENT_MIME_TYPES,
   RTF_MIME_TYPES,
   SCANNED_PDF_OCR_MAX_PAGES,
   SCANNED_PDF_RENDER_SCALE,
+  UNREAD_BINARY_TEXT_BY_MIME,
 } from '../constants/file-processing.constants';
 import { isArchiveMimeType } from '../../../common/utilities/archive-format.utility';
 import { PdfExtractionFailureCode } from '../../../common/enums/pdf-extraction-failure-code.enum';
@@ -179,6 +183,16 @@ export class FileProcessingManager {
       return extractTextFromPptx(storagePath);
     }
 
+    if (OPEN_DOCUMENT_MIME_TYPES.has(mimeType)) {
+      this.logger.debug('extractText: parsing an OpenDocument file');
+      return extractTextFromOpenDocument(storagePath);
+    }
+
+    const unreadText = UNREAD_BINARY_TEXT_BY_MIME.get(mimeType);
+    if (unreadText !== undefined) {
+      return unreadText;
+    }
+
     if (
       (RTF_MIME_TYPES as readonly string[]).includes(mimeType) ||
       filename.toLowerCase().endsWith('.rtf')
@@ -213,8 +227,8 @@ export class FileProcessingManager {
       return `${AUDIO_PLACEHOLDER_PREFIX}${filename}]`;
     }
 
-    this.logger.debug(`extractText: text file (${mimeType}) — UTF-8 decode`);
-    return buffer.toString('utf-8');
+    this.logger.debug(`extractText: text file (${mimeType}) — decode`);
+    return decodeText(buffer);
   }
 
   // Slice D backend 3 — PDF extraction with OCR fallback for scanned PDFs.

@@ -5,7 +5,19 @@ import {
   type FeatureCapReservation,
   type FeatureCapsReservation,
   type FeatureHoldInput,
+  type HeldFeature,
+  type HoldLease,
+  type HoldSettlement,
 } from '../types/quota.types';
+import { fileTryEndVerdict, type FileTryTurn, parseFileHoldKey } from '@claw/shared-types';
+import { releaseReasonOf } from '../utilities/release-reason.utility';
+import { FILE_ALLOWANCE_FEATURES } from '../constants/file-quota.constants';
+import {
+  ABANDONED_CODE,
+  CLEARED_TRY_END,
+  TURN_COUNT_ROW_LIMIT,
+} from '../constants/file-try-refund.constants';
+import { FileTryRefundState } from '../enums/file-try-refund-state.enum';
 import {
   type FeatureUsageRecord,
   FeatureUsageState,
@@ -52,7 +64,10 @@ export class FeatureUsageRepository {
   /** One cap over the run's own period; `limit: null` means uncapped. */
   async reserveWithinLimit(
     params: FeatureHoldInput & { limit: number | null },
-  ): Promise<FeatureCapReservation> {
+  ): Promise<
+    | (Extract<FeatureCapReservation, { held: true }> & HeldFeature)
+    | Extract<FeatureCapReservation, { held: false }>
+  > {
     const { limit, ...hold } = params;
     const caps =
       limit === null ? [] : [{ limit, window: hold.window, where: { periodKey: hold.periodKey } }];
@@ -67,14 +82,20 @@ export class FeatureUsageRepository {
   //
   // Retry semantics, keyed by requestId:
   //  - RESERVED or CONSUMED row: returned as is, with no cap check. The retry is the
-  //    same run, and it already counts.
+  //    same run, and it already counts. `existing` names that state, so a caller can
+  //    skip work that is running or done; it is null for a hold taken by this call.
+  //    A caller with a lease takes over a RESERVED row whose own lease ran out: that run
+  //    died. The lock makes the second of two such callers find the lease of the first.
   //  - RELEASED row: revived to RESERVED, but only after the cap check, since the
   //    freed slot may have been taken meanwhile.
   //  - no row: cap check, then insert.
   async reserveWithinCaps(
     params: FeatureHoldInput,
     caps: readonly FeatureCap[],
-  ): Promise<FeatureCapsReservation> {
+  ): Promise<
+    | (Extract<FeatureCapsReservation, { held: true }> & HeldFeature)
+    | Extract<FeatureCapsReservation, { held: false }>
+  > {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw(
         Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${params.userId}::text || ${params.feature}::text))`,
@@ -89,7 +110,18 @@ export class FeatureUsageRepository {
         },
       });
       if (existing && existing.state !== FeatureUsageState.RELEASED) {
-        return { held: true, record: existing };
+        const abandoned =
+          existing.state === FeatureUsageState.RESERVED &&
+          existing.leaseExpiresAt !== null &&
+          existing.leaseExpiresAt <= new Date();
+        if (params.lease === undefined || !abandoned) {
+          return { held: true, record: existing, existing: existing.state };
+        }
+        const record = await tx.featureUsageRecord.update({
+          where: { id: existing.id },
+          data: { ...this.leaseColumns(params.lease), reservedAt: new Date() },
+        });
+        return { held: true, record, existing: null, takenOver: true };
       }
       for (const cap of caps) {
         const used = await tx.featureUsageRecord.count({
@@ -114,9 +146,12 @@ export class FeatureUsageRepository {
             periodKey: params.periodKey,
             reservedAt: new Date(),
             releasedAt: null,
+            releaseReason: null,
+            ...CLEARED_TRY_END,
+            ...this.leaseColumns(params.lease),
           },
         });
-        return { held: true, record: revived };
+        return { held: true, record: revived, existing: null };
       }
       const created = await tx.featureUsageRecord.create({
         data: {
@@ -127,10 +162,27 @@ export class FeatureUsageRepository {
           periodKey: params.periodKey,
           requestId: params.requestId,
           state: FeatureUsageState.RESERVED,
+          ...this.leaseColumns(params.lease),
         },
       });
-      return { held: true, record: created };
+      return { held: true, record: created, existing: null };
     });
+  }
+
+  private leaseColumns(lease: HoldLease | undefined): {
+    leaseOwner: string | null;
+    leaseExpiresAt: Date | null;
+  } {
+    return { leaseOwner: lease?.owner ?? null, leaseExpiresAt: lease?.expiresAt ?? null };
+  }
+
+  /** False once the hold was settled or another run took it over. */
+  async renewLease(id: string, lease: HoldLease): Promise<boolean> {
+    const { count } = await this.prisma.featureUsageRecord.updateMany({
+      where: { id, state: FeatureUsageState.RESERVED, leaseOwner: lease.owner },
+      data: { leaseExpiresAt: lease.expiresAt },
+    });
+    return count > 0;
   }
 
   /** Reserved or delivered runs matching one cap's filter. */
@@ -159,17 +211,162 @@ export class FeatureUsageRepository {
     });
   }
 
-  async consume(id: string): Promise<void> {
-    await this.prisma.featureUsageRecord.updateMany({
-      where: { id, state: FeatureUsageState.RESERVED },
+  /** False when the run was no longer held, so nothing was counted. */
+  async consume(id: string, { leaseOwner }: HoldSettlement = {}): Promise<boolean> {
+    const { count } = await this.prisma.featureUsageRecord.updateMany({
+      where: {
+        id,
+        state: FeatureUsageState.RESERVED,
+        ...(leaseOwner === undefined ? {} : { leaseOwner }),
+      },
       data: { state: FeatureUsageState.CONSUMED, consumedAt: new Date() },
+    });
+    return count > 0;
+  }
+
+  /** False when the run was no longer held, so nothing was given back. No `reason`: the run failed. */
+  async release(id: string, { reason, code, leaseOwner }: HoldSettlement = {}): Promise<boolean> {
+    const releaseCode = code ?? reason ?? null;
+    const { count } = await this.prisma.featureUsageRecord.updateMany({
+      where: {
+        id,
+        state: FeatureUsageState.RESERVED,
+        ...(leaseOwner === undefined ? {} : { leaseOwner }),
+      },
+      data: {
+        state: FeatureUsageState.RELEASED,
+        releasedAt: new Date(),
+        releaseReason: releaseReasonOf(reason),
+        releaseCode,
+        // Our fault: the model tokens of this try are owed back (ADR-319). Settled by FileTryRefundService.
+        tryRefundState: fileTryEndVerdict(releaseCode) ? FileTryRefundState.PENDING : null,
+      },
+    });
+    return count > 0;
+  }
+
+  /** Frees one user's holds of a feature taken before a moment, never settled, and not leased by a live run. */
+  async releaseReservedBefore(params: {
+    userId: string;
+    feature: PlanFeatureKey;
+    reservedBefore: Date;
+  }): Promise<number> {
+    const result = await this.prisma.featureUsageRecord.updateMany({
+      where: {
+        userId: params.userId,
+        feature: params.feature,
+        state: FeatureUsageState.RESERVED,
+        reservedAt: { lt: params.reservedBefore },
+        OR: [{ leaseExpiresAt: null }, { leaseExpiresAt: { lt: new Date() } }],
+      },
+      data: {
+        state: FeatureUsageState.RELEASED,
+        releasedAt: new Date(),
+        releaseCode: ABANDONED_CODE,
+        tryRefundState: FileTryRefundState.PENDING,
+      },
+    });
+    return result.count;
+  }
+
+  /** Every file slot of one chat turn, whatever its state. Operations of other turns never match. */
+  async findTurnHolds(userId: string, turn: FileTryTurn): Promise<FeatureUsageRecord[]> {
+    const rows = await this.prisma.featureUsageRecord.findMany({
+      where: {
+        userId,
+        feature: { in: [...FILE_ALLOWANCE_FEATURES] },
+        requestId: {
+          startsWith: `file:${turn.userMessageId}:`,
+          endsWith: `:${String(turn.regenerateCounter)}`,
+        },
+      },
+    });
+    return rows.filter((row) => {
+      const parsed = parseFileHoldKey(row.requestId);
+      return (
+        parsed?.userMessageId === turn.userMessageId &&
+        parsed.regenerateCounter === turn.regenerateCounter
+      );
     });
   }
 
-  async release(id: string): Promise<void> {
+  /** Writes how the refund of a try stands on each of its slots. */
+  async setTryRefundState(
+    ids: readonly string[],
+    state: FileTryRefundState,
+    at: Date = new Date(),
+  ): Promise<void> {
     await this.prisma.featureUsageRecord.updateMany({
-      where: { id, state: FeatureUsageState.RESERVED },
-      data: { state: FeatureUsageState.RELEASED, releasedAt: new Date() },
+      where: { id: { in: [...ids] } },
+      data: { tryRefundState: state, tryRefundAt: at },
+    });
+  }
+
+  /** One more attempt at the refund of these slots, for the sweeper's limit. */
+  async countTryRefundAttempt(ids: readonly string[]): Promise<void> {
+    await this.prisma.featureUsageRecord.updateMany({
+      where: { id: { in: [...ids] } },
+      data: { tryRefundAttempts: { increment: 1 } },
+    });
+  }
+
+  /** The turns one user had refunded since a moment (a turn with two files counts once). */
+  async countRefundedTurnsSince(userId: string, since: Date): Promise<number> {
+    const rows = await this.prisma.featureUsageRecord.findMany({
+      where: {
+        userId,
+        feature: { in: [...FILE_ALLOWANCE_FEATURES] },
+        tryRefundState: FileTryRefundState.DONE,
+        tryRefundAt: { gte: since },
+      },
+      select: { requestId: true },
+      take: TURN_COUNT_ROW_LIMIT,
+    });
+    const turns = new Set<string>();
+    for (const { requestId } of rows) {
+      const turn = parseFileHoldKey(requestId);
+      if (turn !== null) turns.add(`${turn.userMessageId}:${String(turn.regenerateCounter)}`);
+    }
+    return turns.size;
+  }
+
+  /** Failed slots whose model tokens are owed, left alone for the grace time and under the attempt limit. */
+  async findPendingTryRefunds(params: {
+    releasedBefore: Date;
+    maxAttempts: number;
+    limit: number;
+  }): Promise<FeatureUsageRecord[]> {
+    return this.prisma.featureUsageRecord.findMany({
+      where: {
+        feature: { in: [...FILE_ALLOWANCE_FEATURES] },
+        state: FeatureUsageState.RELEASED,
+        tryRefundState: FileTryRefundState.PENDING,
+        releasedAt: { lt: params.releasedBefore },
+        tryRefundAttempts: { lt: params.maxAttempts },
+        requestId: { startsWith: 'file:' },
+      },
+      orderBy: { releasedAt: 'asc' },
+      take: params.limit,
+    });
+  }
+
+  /**
+   * One user's runs of these features that failed since a moment, or were abandoned and freed. A run handed over
+   * to another hold or stopped by the user carries a reason and is not one.
+   */
+  async countReleasedSince(params: {
+    userId: string;
+    features: readonly PlanFeatureKey[];
+    since: Date;
+  }): Promise<number> {
+    return this.prisma.featureUsageRecord.count({
+      where: {
+        userId: params.userId,
+        feature: { in: [...params.features] },
+        state: FeatureUsageState.RELEASED,
+        releaseReason: null,
+        releasedAt: { gte: params.since },
+      },
     });
   }
 

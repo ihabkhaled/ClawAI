@@ -34,3 +34,18 @@ auth-service as `auth.freeTurnCeilingMicroUsd`. Absent, zero or not a safe integ
 ## Deep research money cap per job (ADR-311, 2026-12-18)
 
 `deepResearchMaxCostMicroUsdPerJob` (optional, null for an administrator) rides beside the monthly job count in the Deep research allowance of a plan's entitlements.
+
+## File allowances
+
+`runWithFileAllowance` reserves a `FILE_TRANSFORM` (no tokens) or `FILE_GENERATION` slot before the work,
+counts it only for a verified file and releases it on every failure. `fileReservationKey` builds the
+idempotency key from the user message id, the file's position and the regenerate counter. A second delivery of
+one key does no work and answers `{ allowed: false, duplicate: 'RESERVED' | 'CONSUMED' }`, once auth-service
+sends the reservation's `existing` state. An unreachable
+auth-service throws: the caller decides whether to fail open.
+
+The hold carries a lease that is renewed while the work runs (`keepFeatureLease` for a caller that settles by itself), so
+a repeat can tell a running job from a dead one and take the dead one's hold over. `heldReservationId` settles a slot the
+caller took before instead of taking one. `releaseReason` (`HANDED_OVER`, `CANCELLED`, `BUSY`) marks a release that is
+not a failure. `BUSY` is only for a part of the platform that was full or away and never got the file. An auth-service that does not know a
+reason gets a plain release instead.

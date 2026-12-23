@@ -52,6 +52,7 @@ import {
   sniffReferenceImageMime,
 } from '../utilities/image-reference-mime.utility';
 import { BusinessException } from '../../../common/errors';
+import type { StoredFileRef } from '../../../common/types';
 import { supportsImageEdit, supportsImageMask } from '@claw/shared-utilities';
 import { assertValidImageMask, imageEditRefusal } from '../utilities/image-mask.utility';
 import { toUprightImage } from '../utilities/image-orientation.utility';
@@ -167,6 +168,13 @@ export class ImageGenerationService {
     // A link the walk refused to follow is not shown either — not even its id.
     const ownLink = latest.id === record.id ? latest.supersededById : record.supersededById;
     return { ...record, supersededById: ownLink, latest };
+  }
+
+  /** Owner only. The file of the row that delivered: a fallback or a retry may have made it. */
+  async getStoredFileForUser(id: string, userId: string): Promise<StoredFileRef> {
+    const latest = await this.resolveLatest(await this.getByIdForUser(id, userId), userId);
+    const isDone = latest.status === ImageGenerationStatus.COMPLETED;
+    return { fileId: isDone ? (latest.assets.at(0)?.storageKey ?? null) : null };
   }
 
   /**

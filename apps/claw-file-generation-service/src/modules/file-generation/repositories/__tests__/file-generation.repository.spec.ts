@@ -1,5 +1,6 @@
 import { type Mock, vi } from 'vitest';
 import { Test, type TestingModule } from '@nestjs/testing';
+import { Prisma } from '../../../../generated/prisma';
 import { FileGenerationRepository } from '../file-generation.repository';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 
@@ -43,14 +44,30 @@ describe('FileGenerationRepository', () => {
       prompt: 'p',
       content: 'c',
       format: 'PDF' as never,
+      kind: 'VISUAL' as never,
+      renderOptions: { sourceFileId: 'f1' },
       provider: 'openai',
       model: 'gpt-4',
     });
     const argsCall = prismaMock.fileGeneration.create.mock.calls[0];
     expect(argsCall).toBeDefined();
     const args = argsCall?.[0];
-    expect(args.data.status).toBe('QUEUED');
+    expect(args.data).toMatchObject({
+      status: 'QUEUED',
+      kind: 'VISUAL',
+      renderOptions: { sourceFileId: 'f1' },
+    });
     expect(args.include.assets).toBe(true);
+  });
+
+  it('create writes the first events with the job', async () => {
+    const job = { userId: 'u1', prompt: 'p', content: 'c', provider: 'x', model: 'm' };
+    await repository.create({ ...job, format: 'PDF' as never, kind: 'DOCUMENT' as never }, [
+      { reservationId: 'r1', pending: true },
+    ]);
+    expect(prismaMock.fileGeneration.create.mock.calls[0]?.[0].data.events).toEqual({
+      create: [{ status: 'QUEUED', payloadJson: { reservationId: 'r1', pending: true } }],
+    });
   });
 
   it('findById uses prisma findUnique with assets included', async () => {
@@ -71,7 +88,7 @@ describe('FileGenerationRepository', () => {
     expect(args.skip).toBe(10);
     expect(args.take).toBe(10);
     expect(args.orderBy).toEqual({ createdAt: 'desc' });
-    expect(args.omit).toEqual({ content: true });
+    expect(args.omit).toEqual({ content: true, renderOptions: true });
   });
 
   it('countByUserId returns prisma count', async () => {
@@ -79,28 +96,86 @@ describe('FileGenerationRepository', () => {
     expect(result).toBe(5);
   });
 
-  describe('updateStatus', () => {
-    it('updates status without extras', async () => {
-      await repository.updateStatus('g1', 'COMPLETED' as never);
-      const argsCall = prismaMock.fileGeneration.update.mock.calls[0];
-      expect(argsCall).toBeDefined();
-      const args = argsCall?.[0];
-      expect(args.where.id).toBe('g1');
-      expect(args.data.status).toBe('COMPLETED');
+  it('finds the next job among the kinds that have room, oldest first', async () => {
+    const findFirst = vi.fn().mockResolvedValue({ id: 'g1', kind: 'NICHE' });
+    Object.assign(prismaMock.fileGeneration, { findFirst });
+
+    await expect(repository.findNextQueued(['NICHE' as never])).resolves.toEqual({
+      id: 'g1',
+      kind: 'NICHE',
+    });
+    expect(findFirst.mock.calls[0]?.[0]).toMatchObject({
+      where: { status: 'QUEUED', kind: { in: ['NICHE'] } },
+      orderBy: { updatedAt: 'asc' },
+    });
+  });
+
+  describe('queue writes', () => {
+    beforeEach(() => {
+      Object.assign(prismaMock.fileGeneration, {
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      });
+      Object.assign(prismaMock, {
+        $transaction: async (work: (client: typeof prismaMock) => Promise<unknown>) =>
+          work(prismaMock),
+      });
     });
 
-    it('merges extras like errorCode + completedAt', async () => {
-      const completedAt = new Date('2026-04-26T20:00:00Z');
-      await repository.updateStatus('g1', 'FAILED' as never, {
-        errorCode: 'CONVERSION_FAILURE',
-        errorMessage: 'oops',
-        completedAt,
+    const updateMany = (): Mock =>
+      (prismaMock.fileGeneration as unknown as { updateMany: Mock }).updateMany;
+
+    it('claims only a waiting job, so two instances cannot both run it', async () => {
+      const startedAt = new Date();
+      await expect(repository.claim('g1', startedAt)).resolves.toBe(true);
+      expect(updateMany()).toHaveBeenCalledWith({
+        where: { id: 'g1', status: 'QUEUED' },
+        data: { status: 'STARTING', startedAt },
       });
-      const argsCall = prismaMock.fileGeneration.update.mock.calls[0];
-      expect(argsCall).toBeDefined();
-      const args = argsCall?.[0];
-      expect(args.data.errorCode).toBe('CONVERSION_FAILURE');
-      expect(args.data.completedAt).toBe(completedAt);
+      updateMany().mockResolvedValue({ count: 0 });
+      await expect(repository.claim('g1', startedAt)).resolves.toBe(false);
+    });
+
+    it('fences a transition by the attempt and a running status', async () => {
+      const startedAt = new Date();
+      await repository.transitionAttempt('g1', startedAt, 'COMPLETED' as never);
+      const where = updateMany().mock.calls[0]?.[0].where;
+      expect(where.startedAt).toBe(startedAt);
+      expect(where.status.in).not.toContain('FAILED');
+    });
+
+    it('hands back only the attempt this server holds', async () => {
+      const startedAt = new Date();
+      await expect(repository.releaseAttempt('g1', startedAt)).resolves.toBe(true);
+      expect(updateMany().mock.calls[0]?.[0]).toMatchObject({
+        where: { id: 'g1', startedAt },
+        data: { status: 'QUEUED', startedAt: null },
+      });
+    });
+
+    it('requeues and logs the retry in one transaction, or does neither', async () => {
+      const createMany = vi.fn();
+      Object.assign(prismaMock.fileGenerationEvent, { createMany });
+      const events = [{ retried: true }, { reservationId: 'r1', pending: true }];
+
+      await expect(repository.requeue('g1', ['FAILED' as never], events)).resolves.toBe(true);
+      expect(createMany).toHaveBeenCalledWith({
+        data: events.map((payloadJson) => ({ generationId: 'g1', status: 'QUEUED', payloadJson })),
+      });
+      updateMany().mockResolvedValue({ count: 0 });
+      await expect(repository.requeue('g1', ['FAILED' as never], events)).resolves.toBe(false);
+      expect(createMany).toHaveBeenCalledTimes(1);
+    });
+
+    it('requeue clears the old error', async () => {
+      await repository.requeue('g1', ['FAILED' as never]);
+      expect(updateMany().mock.calls[0]?.[0].data).toMatchObject({
+        status: 'QUEUED',
+        errorCode: null,
+        errorMessage: null,
+        errorParams: Prisma.DbNull,
+        lossNotes: [],
+        resultInfo: Prisma.DbNull,
+      });
     });
   });
 

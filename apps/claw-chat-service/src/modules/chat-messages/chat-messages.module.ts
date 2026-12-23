@@ -94,6 +94,7 @@ import { PipelineManager } from './managers/pipeline.manager';
 import { InterruptedRunManager } from './managers/interrupted-run.manager';
 import { BackgroundRunRepository } from './repositories/background-run.repository';
 import { TurnChargeRepository } from './repositories/turn-charge.repository';
+import { TurnRunStore } from './repositories/turn-run.store';
 import { CostEnsembleManager } from './managers/cost-ensemble.manager';
 import { RolePackManager } from './managers/role-pack.manager';
 import { SearchFirstManager } from './managers/search-first.manager';
@@ -149,6 +150,23 @@ import { DeepResearchSurfaceStartManager } from './managers/deep-research-surfac
 import { DeepResearchFollowUpManager } from './managers/deep-research-follow-up.manager';
 import { DeepResearchChatService } from './services/deep-research-chat.service';
 import { DeepResearchReportConsumer } from './services/deep-research-report.consumer';
+import { FileLibraryClient } from '../file-turn/clients/file-library.client';
+import { FileTransformClient } from '../file-turn/clients/file-transform.client';
+import { PlatformMediaClient } from '../file-turn/clients/platform-media.client';
+import { RenderedFileClient } from '../file-turn/clients/rendered-file.client';
+import { TurnIntentClient } from '../file-turn/clients/turn-intent.client';
+import { FileTurnController } from '../file-turn/controllers/file-turn.controller';
+import { FileChainManager } from '../file-turn/managers/file-chain.manager';
+import { FileDispatchManager } from '../file-turn/managers/file-dispatch.manager';
+import { FileLibraryManager } from '../file-turn/managers/file-library.manager';
+import { FileMakerManager } from '../file-turn/managers/file-maker.manager';
+import { FileRefsManager } from '../file-turn/managers/file-refs.manager';
+import { FileHelperModelManager } from '../file-turn/managers/file-helper-model.manager';
+import { FileTurnManager } from '../file-turn/managers/file-turn.manager';
+import { OfficeEditPlanManager } from '../file-turn/managers/office-edit-plan.manager';
+import { PlatformFileManager } from '../file-turn/managers/platform-file.manager';
+import { FileDeleteTokenStore } from '../file-turn/repositories/file-delete-token.store';
+import { FileDeleteAnswerService } from '../file-turn/services/file-delete-answer.service';
 
 @Module({
   imports: [ContextReceiptsModule, TunableSettingsModule],
@@ -166,6 +184,7 @@ import { DeepResearchReportConsumer } from './services/deep-research-report.cons
     RuntimeV2ThreadActivityController,
     DeepResearchController,
     DeepResearchSurfaceController,
+    FileTurnController,
   ],
   providers: [
     // Deep research in chat (ADR-307): start, model check, report writer and its event consumer.
@@ -208,6 +227,23 @@ import { DeepResearchReportConsumer } from './services/deep-research-report.cons
     FileRenderClient,
     GeneratedAssetClient,
     LinkFileTurnManager,
+    // One file turn for every chat surface (rule 59).
+    FileTransformClient,
+    FileLibraryClient,
+    PlatformMediaClient,
+    TurnIntentClient,
+    FileDeleteTokenStore,
+    FileRefsManager,
+    FileHelperModelManager,
+    PlatformFileManager,
+    OfficeEditPlanManager,
+    FileLibraryManager,
+    RenderedFileClient,
+    FileChainManager,
+    FileMakerManager,
+    FileDispatchManager,
+    FileTurnManager,
+    FileDeleteAnswerService,
     SurfaceFileTurnManager,
     SurfaceLongIoManager,
     SurfacePromisedSearchManager,
@@ -282,6 +318,7 @@ import { DeepResearchReportConsumer } from './services/deep-research-report.cons
     InterruptedRunManager,
     BackgroundRunRepository,
     TurnChargeRepository,
+    TurnRunStore,
     CostEnsembleManager,
     RolePackManager,
     SearchFirstManager,

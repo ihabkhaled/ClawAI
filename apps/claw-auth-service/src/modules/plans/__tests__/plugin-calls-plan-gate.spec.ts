@@ -57,6 +57,7 @@ const makeDb = (existing: Record<string, Record<string, unknown>>) => {
       create: async () => Promise.resolve({}),
     },
     planFeatureRule: {
+      count: async () => Promise.resolve(0),
       upsert: async (args) => {
         rules.push(args);
         return Promise.resolve({});

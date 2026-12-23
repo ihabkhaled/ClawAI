@@ -99,9 +99,9 @@ packages) are not built yet. Ids, status and counts only: never a URL, title, tr
 
 ## Deep research jobs (research-service, ADR-307)
 
-| What                                       | Producer → Consumer | Notes                                                                                                                                                                                                                                                                                                |
-| ------------------------------------------ | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `audit.event` resource `deep_research_job` | research → audit    | Up to four lines per job: start (CREATE), then charge or refund, and finish (UPDATE; status, stop reason, pages read and sources, once per job, not repeated by a late report). Ids, codes, counters and a price only. There is no separate finished event (removed 2026-12-17: it had no consumer). |
+| What                                       | Producer → Consumer | Notes                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `audit.event` resource `deep_research_job` | research → audit    | Up to four lines per job: start (CREATE), then charge or refund, and finish (UPDATE; status, stop reason, pages read and sources, once per job, not repeated by a late report). Ids, codes, counters and a price only. There is no separate finished event (removed 2026-12-17: it had no consumer). Stored by audit-service's `AuditEventConsumer` since 2026-12-22 (listed detail keys only, one row per event). |
 
 The hold and the charge are HTTP calls to auth-service (`admit`, `settle`), not events: a bus message can be lost, and
 money must not be.
@@ -133,3 +133,15 @@ payment-service starts.** See `docs/11-runbooks/runbook-payg-credit.md`.
 ### research.deep_job.sources_ready (ADR-307)
 
 Published by research-service when a Deep research job has its sources. chat-service `DeepResearchReportConsumer` writes the report with the job model (through the token chokepoint) and calls back `POST /internal/research/deep/jobs/:id/report`. One replica gets each event (per-service queue); a Redis done marker and lock make a replay or a second replica a no-op.
+
+## File requests and deliveries (ADR-318, ADR-321, 2026-12-22)
+
+No new event. Two payloads carry more:
+
+- `message.created.fileManifest` (chat → routing): names and types of the chat's files, links and last answer, under handles
+  such as `ATT1`, and the question chat asked last. Never an id, a password, the query part of a link or any content.
+- `message.routed.turnIntent.file` (routing → chat): the file request, only when a manifest came. An older service on either side
+  ignores the field, and the older steps run.
+
+workspace-service publishes `audit.event` for each confirmed delivery (channel, size, origin, outcome; no address, no name).
+audit-service stores it, as above. File jobs themselves are HTTP calls and one database table, not events.

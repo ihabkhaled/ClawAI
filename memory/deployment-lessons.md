@@ -121,3 +121,33 @@ which is precisely the config a deploy is most likely to be carrying.
 
 **Related.** `tools/__tests__/deploy-prod-e2e.sh` (the rehearsal case);
 `docs/implementation/observability-plan.md` (why it surfaced).
+
+### Renaming a compose network took production down in a staged deploy (2026-12-11)
+
+**What happened.** A release gave the network key `claw-scrapers` a new real name. The deployer recreates services in
+stages, so compose tried to remove the old network while the sidecars of a later stage were still attached. Docker
+refused ("has active endpoints"), and every service of that stage stayed stopped. The site answered 502.
+
+**The durable lesson.** In a staged deployment a network in use may be added to, never renamed or removed. Changing its
+options is no better: compose 5.8 warns and keeps the old network, so an isolation change silently does not apply.
+
+**How to apply.**
+
+- Add a network under a new key and name. That creates it and touches nothing else.
+- `tools/__tests__/compose-networks-are-append-only.test.mjs` pins every production network.
+- `node scripts/qa/compose-network-rollout-proof.mjs` replays the rollout and the rollback with real containers, and
+  reproduces this outage as its negative control (2026-12-22, compose 5.4.0 and 5.8.1). Compose 5.3.1 does not have the
+  fault: the rollout and the rollback pass there too, and only the negative control reports a failure.
+- A real rename needs a planned stop of every member.
+
+### A release is deployed by the script of the release before it (2026-12-22)
+
+**What happened.** The file studio release brought its own protection in `scripts/deploy-prod.sh`: a new order and a database step for
+the rollback. The deployer copies itself before the checkout moves, so none of it would have run for that very release. A rehearsal
+with the old script also showed what was missing: a failed release put the old auth-service back on rows it could not read.
+
+**The durable lesson.** A protection inside the deployer starts one release after it lands.
+
+**How to apply.** Land deployer changes in a push of their own, before the release that needs them. Rehearse a risky release with the
+deployed script: `git show <deployed sha>:scripts/deploy-prod.sh >old.sh`, then
+`CLAW_NETWORK_REHEARSAL_DEPLOYER=old.sh bash tools/__tests__/deploy-prod-rollback-e2e.sh`.

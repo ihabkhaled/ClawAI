@@ -25,6 +25,30 @@ import { cn } from '@/lib/utils';
 import type { RuntimeProgressPanelProps } from '@/types';
 import { formatElapsed, resolveRouterTraceDescription, resolveRouterTraceLabel } from '@/utilities';
 
+function RuntimeCancelButton({
+  onCancel,
+  isCancelling,
+}: {
+  onCancel: () => void;
+  isCancelling?: boolean;
+}): React.ReactElement {
+  const { t } = useTranslation();
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      className="text-muted-foreground hover:text-destructive h-7 gap-1 px-2 text-xs"
+      onClick={onCancel}
+      disabled={isCancelling}
+      aria-label={t('chat.stream.cancel')}
+    >
+      <StopCircle className="h-3.5 w-3.5" />
+      {t('chat.stream.cancel')}
+    </Button>
+  );
+}
+
 // Top-level pluggable progress panel. Composes the existing stream-*
 // primitives (StreamStageBadge, StreamProgressBar, StreamLiveAnswer) with
 // the new runtime-neutral sub-panels (VisibleReasoningPanel,
@@ -152,18 +176,7 @@ export function RuntimeProgressPanel({
                     </span>
                   </div>
                   {onCancel !== undefined ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="text-muted-foreground hover:text-destructive h-7 gap-1 px-2 text-xs"
-                      onClick={onCancel}
-                      disabled={isCancelling}
-                      aria-label={t('chat.stream.cancel')}
-                    >
-                      <StopCircle className="h-3.5 w-3.5" />
-                      {t('chat.stream.cancel')}
-                    </Button>
+                    <RuntimeCancelButton onCancel={onCancel} isCancelling={isCancelling} />
                   ) : null}
                 </div>
                 <div className="flex flex-col gap-2.5 px-3 py-2.5">
@@ -228,9 +241,16 @@ export function RuntimeProgressPanel({
                   </div>
                   <div className="text-foreground truncate text-sm font-medium">{statusLabel}</div>
                 </div>
-                <div className="bg-background/80 text-muted-foreground touch:text-xs flex items-center gap-1.5 rounded-full px-2 py-1 text-[11px]">
-                  <CircleDot className="h-3 w-3 animate-pulse text-sky-500" />
-                  {t('chat.live')}
+                <div className="flex shrink-0 items-center gap-2">
+                  <div className="bg-background/80 text-muted-foreground touch:text-xs flex items-center gap-1.5 rounded-full px-2 py-1 text-[11px]">
+                    <CircleDot className="h-3 w-3 animate-pulse text-sky-500" />
+                    {t('chat.live')}
+                  </div>
+                  {/* A file job (convert, merge, make a file) has progress steps but no token stream, so
+                      the live-stream card above never shows and this is the only place to stop it. */}
+                  {onCancel !== undefined && !hasLiveStream ? (
+                    <RuntimeCancelButton onCancel={onCancel} isCancelling={isCancelling} />
+                  ) : null}
                 </div>
               </div>
               {recentStages.length > 0 ? (

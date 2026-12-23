@@ -29,7 +29,10 @@ describe('web search and web fetch plan allowance', () => {
       countActive: vi.fn(async () => 0),
     };
     const planBilling = { findFeatureRule: vi.fn(async () => rule) };
-    return { usage, service: new FeaturePolicyService(planBilling as never, usage as never) };
+    return {
+      usage,
+      service: new FeaturePolicyService(planBilling as never, usage as never, {} as never),
+    };
   };
 
   const hold = (service: FeaturePolicyService, feature: PlanFeatureKey) =>
@@ -58,7 +61,7 @@ describe('web search and web fetch plan allowance', () => {
     ).resolves.toMatchObject({ allowed: true, limit: null });
   });
 
-  it.each([PlanFeatureKey.FILE_GENERATION, PlanFeatureKey.PLUGIN_CALLS])(
+  it.each([PlanFeatureKey.COMPARE_MODE, PlanFeatureKey.PLUGIN_CALLS])(
     'still fails closed for %s with no rule',
     async (feature) => {
       const { service, usage } = policy(null);

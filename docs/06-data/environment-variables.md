@@ -22,7 +22,9 @@ A tunable number (a limit, cap, threshold, timeout or retry count) is an admin s
 ## Shared outbound email
 
 The frontend contact route and payment-service invoice worker use the same
-server-only SMTP configuration and the shared hardened transport adapter.
+server-only SMTP configuration and the shared hardened transport adapter, and so does
+workspace-service to mail a file to its owner. It gets them from `.env` like every service
+(`env_file`); absent or incomplete, that delivery answers "not available" and nothing else changes.
 Invoice PDFs remain available through authenticated download when delivery is
 disabled.
 
@@ -207,6 +209,7 @@ That blocked the 2026-11-27 release until two hand-edited production values were
   constant in code and compose, not a variable.
 - `HIGHLIGHT_EGRESS_URL` (highlight-worker only, 2026-11-30, **new, not a secret, not in `.env`**): `http://highlight-egress:3128`, set by the production compose file. The worker's networks have no route out, so every download and direct request goes through this proxy. Required for `LIVE_ROLE=highlight-worker` (`http://host:port`, no path or credentials, else the worker refuses to boot); no other role reads it. The `highlight-db-relay` and `highlight-egress` containers read no variable at all.
 - `YTDLP_RUNNER_URL` and `YTDLP_RUNNER_PROXY_HOST` (live-service, 2026-12-10, **new, not secrets, not in `.env`**): `http://video-downloader:8099` and `live-egress`, set by both compose files. With them yt-dlp runs in the `video-downloader` container, away from live-service's secrets, and finds its egress proxy under that name. Unset, yt-dlp runs inside the service (the highlight worker, a host run, tests). The URL without the proxy host stops the boot. The `video-downloader` and `scraper-egress` containers read no configuration.
+- `CONVERT_WORKER_URL` (file-service, 2026-12-22, **new, not a secret, not in `.env`**): `http://convert-worker:4023`, set by both compose files and the default in code. The worker container reads `CONVERT_WORKER_PORT` (4023, set by compose) and, only when set, `CONVERT_WORKER_HOST` and `CONVERT_WORKER_SCRATCH_DIR`. It has no secret, and its limits are the `convert.*` admin settings, never variables. Production needs nothing new in `.env`.
 - Memory service uses pgvector extension for embedding similarity search.
 
 ---

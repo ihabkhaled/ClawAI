@@ -1,6 +1,8 @@
 import { FILE_GENERATION_PROVIDER } from '../../../common/constants';
+import { fileTurnText } from '../../file-turn/utilities/file-turn-reply.utility';
 import type { LlmResponse } from '../types/execution.types';
 import type { LinkReplyKey, WriterFormatDecision } from '../types/link-file-turn.types';
+import type { ConfirmationLocale } from '../types/save-to-context.types';
 import { linkReplyLocale, linkReplyText } from './link-file-reply.utility';
 
 /** A reply that claims no file, in the user's language. */
@@ -21,9 +23,14 @@ export function fileRefusalReply(
   };
 }
 
-export function cancelledFileReply(startTime: number, usedFallback: boolean): LlmResponse {
+/** Stopped by the user before there was a file. */
+export function cancelledFileReply(
+  startTime: number,
+  usedFallback: boolean,
+  locale: ConfirmationLocale,
+): LlmResponse {
   return {
-    content: '',
+    content: fileTurnText('stopped', locale),
     provider: FILE_GENERATION_PROVIDER,
     model: 'auto',
     latencyMs: Date.now() - startTime,

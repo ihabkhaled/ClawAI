@@ -1,0 +1,88 @@
+import { FileErrorCode } from './file-error-code.enum';
+import { FileFormat } from './file-format.enum';
+import { FileInputFamily } from './file-input-family.enum';
+import { FileRefusal } from './file-refusal.enum';
+
+/** "Keep the source format"; the server resolves it before the matrix lookup. */
+export const FILE_FORMAT_SAME = 'same';
+
+export const FILE_FORMAT_ALIASES: ReadonlyMap<string, FileFormat> = new Map([
+  ['text', FileFormat.TXT],
+  ['markdown', FileFormat.MD],
+  ['htm', FileFormat.HTML],
+  ['jpeg', FileFormat.JPG],
+  ['tif', FileFormat.TIFF],
+  ['yml', FileFormat.YAML],
+  ['tgz', FileFormat.TAR_GZ],
+  ['mpeg', FileFormat.MPG],
+]);
+
+export const FILE_FORMAT_FAMILY: Readonly<Record<FileFormat, FileInputFamily>> = {
+  [FileFormat.TXT]: FileInputFamily.TEXT,
+  [FileFormat.MD]: FileInputFamily.TEXT,
+  [FileFormat.HTML]: FileInputFamily.TEXT,
+  [FileFormat.PDF]: FileInputFamily.PDF,
+  [FileFormat.DOCX]: FileInputFamily.DOCUMENT,
+  [FileFormat.DOC]: FileInputFamily.DOCUMENT,
+  [FileFormat.ODT]: FileInputFamily.DOCUMENT,
+  [FileFormat.RTF]: FileInputFamily.DOCUMENT,
+  [FileFormat.EPUB]: FileInputFamily.DOCUMENT,
+  [FileFormat.TEX]: FileInputFamily.TEXT,
+  [FileFormat.IPYNB]: FileInputFamily.TEXT,
+  [FileFormat.XLSX]: FileInputFamily.SPREADSHEET,
+  [FileFormat.XLS]: FileInputFamily.SPREADSHEET,
+  [FileFormat.ODS]: FileInputFamily.SPREADSHEET,
+  [FileFormat.PPTX]: FileInputFamily.PRESENTATION,
+  [FileFormat.PPT]: FileInputFamily.PRESENTATION,
+  [FileFormat.ODP]: FileInputFamily.PRESENTATION,
+  [FileFormat.CSV]: FileInputFamily.DATA,
+  [FileFormat.TSV]: FileInputFamily.DATA,
+  [FileFormat.JSON]: FileInputFamily.DATA,
+  [FileFormat.YAML]: FileInputFamily.DATA,
+  [FileFormat.XML]: FileInputFamily.DATA,
+  [FileFormat.TOML]: FileInputFamily.DATA,
+  [FileFormat.SQL]: FileInputFamily.DATA,
+  [FileFormat.PARQUET]: FileInputFamily.DATA,
+  [FileFormat.ICS]: FileInputFamily.TEXT,
+  [FileFormat.VCF]: FileInputFamily.TEXT,
+  [FileFormat.STL]: FileInputFamily.TEXT,
+  [FileFormat.PNG]: FileInputFamily.IMAGE,
+  [FileFormat.JPG]: FileInputFamily.IMAGE,
+  [FileFormat.WEBP]: FileInputFamily.IMAGE,
+  [FileFormat.GIF]: FileInputFamily.IMAGE,
+  [FileFormat.SVG]: FileInputFamily.IMAGE,
+  [FileFormat.ICO]: FileInputFamily.IMAGE,
+  [FileFormat.HEIC]: FileInputFamily.IMAGE,
+  [FileFormat.TIFF]: FileInputFamily.IMAGE,
+  [FileFormat.BMP]: FileInputFamily.IMAGE,
+  [FileFormat.MP3]: FileInputFamily.AUDIO,
+  [FileFormat.WAV]: FileInputFamily.AUDIO,
+  [FileFormat.M4A]: FileInputFamily.AUDIO,
+  [FileFormat.OGG]: FileInputFamily.AUDIO,
+  [FileFormat.OPUS]: FileInputFamily.AUDIO,
+  [FileFormat.FLAC]: FileInputFamily.AUDIO,
+  [FileFormat.AAC]: FileInputFamily.AUDIO,
+  [FileFormat.MP4]: FileInputFamily.VIDEO,
+  [FileFormat.WEBM]: FileInputFamily.VIDEO,
+  [FileFormat.MOV]: FileInputFamily.VIDEO,
+  [FileFormat.MKV]: FileInputFamily.VIDEO,
+  [FileFormat.AVI]: FileInputFamily.VIDEO,
+  [FileFormat.MPG]: FileInputFamily.VIDEO,
+  [FileFormat.OGV]: FileInputFamily.VIDEO,
+  [FileFormat.SRT]: FileInputFamily.SUBTITLE,
+  [FileFormat.VTT]: FileInputFamily.SUBTITLE,
+  [FileFormat.ZIP]: FileInputFamily.ARCHIVE,
+  [FileFormat.SEVEN_Z]: FileInputFamily.ARCHIVE,
+  [FileFormat.TAR]: FileInputFamily.ARCHIVE,
+  [FileFormat.TAR_GZ]: FileInputFamily.ARCHIVE,
+  [FileFormat.GZ]: FileInputFamily.ARCHIVE,
+  [FileFormat.RAR]: FileInputFamily.ARCHIVE,
+};
+
+export const FILE_REFUSAL_ERROR_CODE: Readonly<Record<FileRefusal, FileErrorCode>> = {
+  [FileRefusal.UNSUPPORTED]: FileErrorCode.UNSUPPORTED_FORMAT,
+  [FileRefusal.PROTECTED_CONTENT]: FileErrorCode.PROTECTED_CONTENT,
+  [FileRefusal.FRAUD]: FileErrorCode.REFUSED_UNSAFE,
+  [FileRefusal.CREDENTIAL_HARVEST]: FileErrorCode.REFUSED_UNSAFE,
+  [FileRefusal.UNSAFE]: FileErrorCode.REFUSED_UNSAFE,
+};

@@ -642,6 +642,8 @@ bytes; there is no provider poll. Invariants:
 (owner check, idempotent, a hold is released by the execution path, never by the route).
 `POST /internal/{videos,audio}/:id/assistant-message` takes `{userId, assistantMessageId}` exactly as
 chat-service's `linkMedia` sends it. The image wrapper is `cancelGenerationForService`.
+`GET /internal/{images,videos,audio}/:id/stored-file?userId=` answers `{ fileId }` of the row that delivered (fallbacks and
+retries followed, null until COMPLETED, 404 for a stranger): chat-service uses it to convert something it generated.
 
 ## Nano Banana 2.1 (2026-11-01)
 

@@ -1,3 +1,5 @@
+import { BIDI_AND_HIDDEN_CHARS } from './text-safety.constants';
+
 /**
  * A generated file's bytes live one hour, then a sweep deletes them. The row
  * and the text it was built from stay, so the chat can rebuild it for free
@@ -124,19 +126,22 @@ export const REQUEST_FILLER_WORDS: readonly string[] = [
 ];
 
 /** Characters no file system accepts in a name; control characters go too. */
+// eslint-disable-next-line security/detect-non-literal-regexp -- built from constants of this file only
 export const UNSAFE_FILENAME_CHARS = new RegExp(
-  `[\\\\/:*?"<>|${String.fromCharCode(0)}-${String.fromCharCode(31)}${String.fromCharCode(127)}]`,
+  `[\\\\/:*?"<>|${String.fromCharCode(0)}-${String.fromCharCode(31)}${String.fromCharCode(127)}${BIDI_AND_HIDDEN_CHARS.source.slice(1, -1)}]`,
   'gu',
 );
 
-/** Control characters, dropped from titles and descriptions. */
+/** Control and bidi characters, dropped from titles and descriptions (a name must not read backwards). */
+// eslint-disable-next-line security/detect-non-literal-regexp -- built from constants of this file only
 export const CONTROL_CHARS = new RegExp(
-  `[${String.fromCharCode(0)}-${String.fromCharCode(31)}${String.fromCharCode(127)}]`,
+  `[${String.fromCharCode(0)}-${String.fromCharCode(31)}${String.fromCharCode(127)}${BIDI_AND_HIDDEN_CHARS.source.slice(1, -1)}]`,
   'gu',
 );
 
 /** A file extension a model may leave on a title ("Plan.pdf"). */
-export const TITLE_FILE_EXTENSION = /\.(?:pdf|docx?|xlsx?|pptx?|csv|json|html?|md|txt|zip)$/iu;
+export const TITLE_FILE_EXTENSION =
+  /\.(?:pdf|docx?|xlsx?|pptx?|csv|json|html?|md|txt|zip|ics|vcf|srt|vtt|ipynb|tex|epub|stl|odt|rtf|png|svg)$/iu;
 
 /**
  * What file-service refuses in a name (file-validator.utility.ts), removed
