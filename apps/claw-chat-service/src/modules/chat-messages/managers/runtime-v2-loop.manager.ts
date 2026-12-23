@@ -11,6 +11,7 @@ import {
 import { MessageRole, RoutingMode } from '../../../generated/prisma';
 import { ChatThreadsRepository } from '../../chat-threads/repositories/chat-threads.repository';
 import {
+  RUNTIME_V2_ANNOUNCED_AFTER_TOOLS_MESSAGE,
   RUNTIME_V2_ANNOUNCED_WITHOUT_ACTING_CODE,
   RUNTIME_V2_ANNOUNCED_WITHOUT_ACTING_MESSAGE,
   RUNTIME_V2_BUDGET_EXHAUSTED_CODE,
@@ -65,7 +66,9 @@ import {
   isCapabilityDenial,
   isHollowCompletion,
   isUnfulfilledIntent,
+  isUnfulfilledIntentAfterTools,
   parseRuntimeV2ModelOutput,
+  reportsFinishedWork,
   RUNTIME_V2_CAPABILITY_CORRECTION_INSTRUCTION,
   RUNTIME_V2_INTENT_CORRECTION_ATTEMPTS,
   RUNTIME_V2_INTENT_CORRECTION_INSTRUCTION,
@@ -652,11 +655,22 @@ export class RuntimeV2LoopManager {
     if (turn.output.kind !== 'final' || binding.toolDefinitions.length === 0) {
       return turn;
     }
-    if (isCapabilityDenial(turn.output.content)) {
+    // "I created the file. I can't run it without a database" reports work a tool really did; only a reply
+    // that did nothing can deny what the catalog grants.
+    const reported = !firstTurn && reportsFinishedWork(turn.output.content);
+    if (!reported && isCapabilityDenial(turn.output.content)) {
       return this.correctCapabilityDrift(binding, runtimeContext, routingMode);
     }
-    if (isUnfulfilledIntent(turn.output.content)) {
-      return this.nudgeIntoActing(binding, runtimeContext, routingMode, turn, isUnfulfilledIntent);
+    const announces = firstTurn ? isUnfulfilledIntent : isUnfulfilledIntentAfterTools;
+    if (announces(turn.output.content)) {
+      return this.nudgeIntoActing(
+        binding,
+        runtimeContext,
+        routingMode,
+        turn,
+        announces,
+        !firstTurn,
+      );
     }
     // A completion claim on the first turn is a claim about work that cannot
     // have happened: no tool has run yet. A live round asked for a file and
@@ -682,6 +696,7 @@ export class RuntimeV2LoopManager {
     routingMode: string,
     turn: RuntimeV2ModelTurn,
     stillUnfulfilled: (content: string) => boolean,
+    toolsRan = false,
   ): Promise<RuntimeV2ModelTurn> {
     let announcement = turn.output.kind === 'final' ? turn.output.content : '';
     let lastFailure: string | undefined;
@@ -723,7 +738,7 @@ export class RuntimeV2LoopManager {
     // an operator reading "announced without acting" needs to know whether the
     // model refused to act or the correction call never landed.
     throw new BusinessException(
-      `${RUNTIME_V2_ANNOUNCED_WITHOUT_ACTING_MESSAGE} ${excerpt(announcement)}${
+      `${toolsRan ? RUNTIME_V2_ANNOUNCED_AFTER_TOOLS_MESSAGE : RUNTIME_V2_ANNOUNCED_WITHOUT_ACTING_MESSAGE} ${excerpt(announcement)}${
         lastFailure === undefined ? '' : ` Last correction failure: ${lastFailure}`
       }`,
       RUNTIME_V2_ANNOUNCED_WITHOUT_ACTING_CODE,

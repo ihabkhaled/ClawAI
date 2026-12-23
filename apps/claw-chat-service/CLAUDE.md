@@ -1208,6 +1208,10 @@ The hollow-completion test that matters is the false-positive set: "Done. The
 file already contained the value." explains itself and must pass through. Only
 a claim with nothing after it is hollow.
 
+After a tool has run, use `isUnfulfilledIntentAfterTools`: a reply that opens by reporting finished work is judged
+on its last sentence, and an offer ("If you use Express, I will switch it") is never an announcement. Without this a
+run that had written its file was failed with "nothing ran". Every new pattern needs a false-positive case beside it.
+
 ## An agent run can carry attachments
 
 `runtimeStartSchema` accepts an optional `fileIds`, and the run stores them on

@@ -1,6 +1,6 @@
 # ADR-153: Anthropic prompt caching, billed from the cache-write rate only when it exists
 
-- Status: Accepted (owner approved 2026-10-02; built, default OFF; amended 2026-11-01 so agent turns carrying tools are cached; run against the live Anthropic API 2026-11-01)
+- Status: Accepted (owner approved 2026-10-02; built, default OFF; ON for every exposed Claude model since 2026-12-24; amended 2026-11-01 so agent turns carrying tools are cached; run against the live Anthropic API 2026-11-01)
 - Date: 2026-10-01
 
 ## Context
@@ -199,3 +199,13 @@ Owner decision, 2026-11-03 ("yes" to enabling caching for a real production Clau
 2. **Switch-off (one call):** `PUT /connectors/<claude connector id>/models/prompt-caching` with `{"modelKeys":["claude-haiku-4-5-20251001"],"enabled":false}` as an admin. Chat-service re-reads the flag within 60 seconds per replica.
 3. **What can and cannot be seen in production:** production PAYG metering is off (`GET /credit/me` reports `meteringEnabled: false`), so no billing-path usage record is written and the admin usage explorer shows `cachedTokens` and `cacheWriteTokens` as 0 there whatever Anthropic did. The saving shows only on the Anthropic invoice. A metered user on the local stack proves the plain-chat path: one send of about 15.9k tokens recorded 15,887 cache write tokens and 3 fresh input tokens in `weighted_usage_records`. A second record for the same call (the token-ledger mirror) carries the total and no cache split, which is why a first look at the explorer read 0.
 4. **Cost note:** the first turn of a thread pays the 1.25x write premium; later turns read the prefix at 0.1x within the 5-minute TTL.
+
+## Amendment 2026-12-24 (switched ON in production for every exposed Claude model)
+
+Owner decision, 2026-12-24 ("yes" to enabling caching for the current Claude models, asked with both numbers: repeated text costs about 90% less, the first send 25% more, for every user).
+
+1. **Why now:** one coding-agent request is many paid steps and each step sends the conversation again. A twelve-step request was about 700,000 input tokens, nearly all of it text the model had already read.
+2. **Scope:** `claude-fable-5`, `claude-fable-5-1`, `claude-fable-5-2`, `claude-haiku-5-5`, `claude-opus-4-5-20251101`, `claude-opus-4-6`, `claude-opus-4-7`, `claude-opus-4-8`, `claude-opus-5`, `claude-opus-5-5`, `claude-sonnet-4-6`, `claude-sonnet-5` and `claude-sonnet-5-5`, beside `claude-haiku-4-5-20251001` (on since 2026-11-03).
+3. **Checked first:** the stored input, cache read, cache write and output rates of each model equal Anthropic's published prices. **Left off:** unexposed models without a stored rate, because a cached call must be priced at real rates.
+4. **Proof:** on `claude-sonnet-5-5` a coding run recorded 5,308 cached tokens of 14,229 input tokens in `runtimeV2.runTotals`.
+5. **Switch-off:** the call in the 2026-11-03 amendment, with the model keys to stop. A new Claude model starts OFF: read its rates, then switch it on.

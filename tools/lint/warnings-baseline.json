@@ -215,9 +215,6 @@
     "apps/claw-chat-service/src/modules/chat-messages/constants/context-composer.constants.ts": {
       "security/detect-unsafe-regex": 1
     },
-    "apps/claw-chat-service/src/modules/chat-messages/constants/runtime-v2-model-output.constants.ts": {
-      "security/detect-unsafe-regex": 2
-    },
     "apps/claw-chat-service/src/modules/chat-messages/constants/speech.constants.ts": {
       "security/detect-unsafe-regex": 1
     },

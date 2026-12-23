@@ -68,7 +68,11 @@ describe('RuntimeV2LoopManager unfulfilled-intent correction', () => {
     });
   }
 
-  function nudge(callProvider: Mock): Promise<{ output: { kind: string } }> {
+  function nudge(
+    callProvider: Mock,
+    content = ANNOUNCEMENT,
+    firstTurn = false,
+  ): Promise<{ output: { kind: string } }> {
     const loop = new RuntimeV2LoopManager(
       {} as never,
       {} as never,
@@ -84,12 +88,16 @@ describe('RuntimeV2LoopManager unfulfilled-intent correction', () => {
           context: unknown,
           routingMode: string,
           turn: unknown,
+          firstTurn: boolean,
         ) => Promise<{ output: { kind: string } }>;
       }
-    ).turnWithDriftCorrection(binding, { systemPrompt: 'base' }, 'MANUAL_MODEL', {
-      response: { content: ANNOUNCEMENT },
-      output: { kind: 'final', content: ANNOUNCEMENT },
-    });
+    ).turnWithDriftCorrection(
+      binding,
+      { systemPrompt: 'base' },
+      'MANUAL_MODEL',
+      { response: { content }, output: { kind: 'final', content } },
+      firstTurn,
+    );
   }
 
   it('turns an announcement into the tool call it announced', async () => {
@@ -157,6 +165,24 @@ describe('RuntimeV2LoopManager unfulfilled-intent correction', () => {
     // Each attempt calls the provider once; a repair only happens when a reply
     // arrives, and none does here.
     expect(callProvider).toHaveBeenCalledTimes(RUNTIME_V2_INTENT_CORRECTION_ATTEMPTS);
+  });
+
+  // Live, 2026-12-24: the file was written, the closing report was corrected three times, then failed.
+  it.each([
+    'I created `src/orders/orders.controller.ts`. I have not compiled it. If you use Express, I will switch it to a router.',
+    "I created `src/orders/orders.controller.ts`. I can't run it without a database.",
+  ])('takes a report of finished work as the answer, with no extra call: %s', async (report) => {
+    const callProvider = vi.fn();
+
+    await expect(nudge(callProvider, report)).resolves.toMatchObject({ output: { kind: 'final' } });
+    expect(callProvider).not.toHaveBeenCalled();
+  });
+
+  it('never says nothing ran once tools have run', async () => {
+    const callProvider = vi.fn().mockResolvedValue({ content: ANNOUNCEMENT });
+
+    await expect(nudge(callProvider)).rejects.toThrow(/already did is kept/u);
+    await expect(nudge(callProvider, ANNOUNCEMENT, true)).rejects.toThrow(/nothing ran/u);
   });
 
   it('never accepts a second announcement as the answer', async () => {

@@ -928,6 +928,20 @@ assertion is hollow. The false-positive cases in
 `utilities/__tests__/hollow-completion.utility.spec.ts` are the important half
 of that suite: this predicate decides whether to spend another provider call.
 
+### A finished report is an answer (2026-12-24)
+
+A live run wrote the file it was asked for and closed with "I created `src/orders/orders.controller.ts`. … If you use
+Express, I will switch it". The offer matched the announcement patterns, so the run paid for three corrections and
+then failed with "nothing ran". Three rules now decide it:
+
+- **An offer is not an announcement.** A sentence that opens with "if you", asks ("tell me", "would you like") or
+  follows such an ask waits for the user. "Let me check if you have tests" is still an announcement.
+- **After a tool has run, a reply that opens with finished work is judged on its last sentence**
+  (`isUnfulfilledIntentAfterTools`). "I created the file. Let me add the tests." is still owed work. The same reply may
+  also say what it cannot do ("I can't run it without a database") without being read as a capability denial.
+- **"Nothing ran" is said only when nothing ran.** After tools, the failure says the finished work is kept and to send
+  "continue". The code stays `MODEL_ANNOUNCED_WITHOUT_ACTING`.
+
 ## Is a run still going on this thread? (F095)
 
 `GET /chat-threads/:id/active-run` returns `{ active, runId?, startedAt? }` and

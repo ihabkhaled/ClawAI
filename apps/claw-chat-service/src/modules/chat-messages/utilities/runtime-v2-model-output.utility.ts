@@ -1,4 +1,5 @@
 import {
+  RUNTIME_V2_ASK_PATTERN,
   RUNTIME_V2_CAPABILITY_CORRECTION_INSTRUCTION,
   RUNTIME_V2_CAPABILITY_DENIAL_PATTERNS,
   RUNTIME_V2_DIALECT_TOOL_CALL_MESSAGE,
@@ -7,7 +8,10 @@ import {
   RUNTIME_V2_INTENT_CORRECTION_ATTEMPTS,
   RUNTIME_V2_INTENT_CORRECTION_INSTRUCTION,
   RUNTIME_V2_MODEL_INSTRUCTION,
+  RUNTIME_V2_OFFER_PATTERN,
   RUNTIME_V2_REPAIR_INSTRUCTION,
+  RUNTIME_V2_REPORT_LEAD_IN_PATTERNS,
+  RUNTIME_V2_REPORT_OPENING_PATTERN,
   RUNTIME_V2_TOOL_CALL_DIALECT_MARKERS,
   RUNTIME_V2_TOOL_CALL_TAG_PATTERN,
   RUNTIME_V2_TOOL_OBJECT_SCAN_LIMIT,
@@ -82,7 +86,43 @@ export function isCapabilityDenial(content: string): boolean {
  * the list with it.
  */
 export function isUnfulfilledIntent(content: string): boolean {
-  const normalized = content.replaceAll(/\s+/gu, ' ').trim();
+  return announcesWork(sentencesOwedByTheModel(content).join(' '));
+}
+
+/** Whether the reply opens by reporting work as finished: "I created `src/a.ts`." */
+export function reportsFinishedWork(content: string): boolean {
+  const opening = RUNTIME_V2_REPORT_LEAD_IN_PATTERNS.reduce(
+    (rest, leadIn) => rest.replace(leadIn, ''),
+    content.trimStart(),
+  );
+  return RUNTIME_V2_REPORT_OPENING_PATTERN.test(opening);
+}
+
+/**
+ * The same question once a tool has run in this run. A reply that opens with a report of finished work is
+ * judged on its last sentence alone: "I created the file. Let me add the tests." is still owed work, while
+ * "I created the file. I should mention …. It is untested." is an answer.
+ */
+export function isUnfulfilledIntentAfterTools(content: string): boolean {
+  return reportsFinishedWork(content)
+    ? announcesWork(sentencesOwedByTheModel(content).at(-1) ?? '')
+    : isUnfulfilledIntent(content);
+}
+
+/** The reply's sentences without the offers that wait for the user's answer. */
+function sentencesOwedByTheModel(content: string): string[] {
+  const sentences = content
+    .replaceAll(/\s+/gu, ' ')
+    .trim()
+    .split(/(?<=[.!?]) /u);
+  return sentences.filter(
+    (sentence, index) =>
+      !RUNTIME_V2_OFFER_PATTERN.test(sentence) &&
+      !RUNTIME_V2_ASK_PATTERN.test(sentences[index - 1] ?? ''),
+  );
+}
+
+function announcesWork(normalized: string): boolean {
   if (normalized.length === 0) return false;
   // The length bound alone let long narration through: a model that reasons for
   // two paragraphs and CLOSES with "Let me start with FIX 1" was over the cap,

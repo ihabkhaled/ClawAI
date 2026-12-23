@@ -23,6 +23,10 @@ export const RUNTIME_V2_ANNOUNCED_WITHOUT_ACTING_CODE = 'MODEL_ANNOUNCED_WITHOUT
 export const RUNTIME_V2_ANNOUNCED_WITHOUT_ACTING_MESSAGE =
   'The model described the work but never requested a tool, so nothing ran. Try again, or choose a model proven to use tools. It said:';
 
+// The same stop after tools already ran: "nothing ran" would be false, and the work done is kept.
+export const RUNTIME_V2_ANNOUNCED_AFTER_TOOLS_MESSAGE =
+  'The model stopped before its next step. Everything it already did is kept. Send "continue", or choose a model proven to use tools. It said:';
+
 export const RUNTIME_V2_ANNOUNCEMENT_EXCERPT_CHARACTERS = 300;
 
 export const RUNTIME_V2_BUDGET_EXHAUSTED_CODE = 'RUNTIME_BUDGET_EXHAUSTED';

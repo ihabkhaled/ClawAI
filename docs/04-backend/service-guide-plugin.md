@@ -465,6 +465,7 @@ over a client id in the manifest; discovery is used only when neither exists.
 - A curated entry publishes with OAuth only when its manifest has `auth.oauth.clientId`; the probe then uses
   `probeCredential` as a bearer token. A health check carries no user token, so such an entry can read as down.
   The curated entry view returns `oauth: {authorizeUrl, tokenUrl, scopes, clientId?}` (`null` for other kinds).
+  Each scope is 1 to 200 printable ASCII characters without a space, a double quote or a backslash (`OAUTH_SCOPE_PATTERN`).
 - The web UI for all of this: [`plugins-installs.md`](../05-frontend/plugins-installs.md#signing-in-with-oauth).
 
 ### OAuth apps set by an admin (`modules/oauth-apps`, 2026-12-23)
