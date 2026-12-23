@@ -4,7 +4,7 @@ export const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 export const TOOL_NAME_PATTERN = /^[a-z0-9_]{1,40}$/;
 export const SCOPE_ID_PATTERN = /^[a-z][a-z0-9_.:-]{0,39}$/;
 /** A scope as a provider writes it: one printable token, such as a Google URL or api://app/Scope. */
-export const OAUTH_SCOPE_PATTERN = /^[!#-[\]-~]{1,200}$/;
+export const OAUTH_SCOPE_PATTERN = /^(?!.*["\\])[!-~]{1,200}$/;
 export const KEY_PATTERN = /^[a-z][a-z0-9-]{1,31}$/;
 export const SEMVER_PATTERN = /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/;
 export const HOSTNAME_LABEL_PATTERN = /^[a-z0-9-]{1,63}$/;
