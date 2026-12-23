@@ -22,6 +22,12 @@ export function explicitLanguageOf(message: string): string | undefined {
   return undefined;
 }
 
+/** Whether a message names a language at all ("pizza recipe in French"), so its answer may be in that one. */
+export function namesLanguage(message: string): boolean {
+  const words = message.toLowerCase().split(/[^\p{L}]+/u);
+  return DEEP_RESEARCH_EXPLICIT_LANGUAGE.some(({ names }) => words.some((word) => names.has(word)));
+}
+
 function scriptCounts(text: string): Map<string, number> {
   const counts = new Map<string, number>();
   for (const { script, pattern } of DEEP_RESEARCH_SCRIPT_PATTERNS) {
@@ -98,16 +104,23 @@ export function languageOfText(
 }
 
 /**
- * The language the user's last few messages are written in, newest first. What one of them asked for ("an email in
- * French") does not count: that was about that answer.
+ * The language the user's last few messages are written in, newest first. A short one ("best phones this year?") may
+ * show none; then the answer it got tells it, because an answer follows its message. What a message asked for ("an email
+ * in French") does not count, and neither does the answer to it: that was about that answer.
  */
 export function earlierLanguageOf(
   turns: ReadonlyArray<{ role: string; content: string }>,
 ): string | undefined {
   return turns
-    .filter((turn) => turn.role === 'USER')
+    .flatMap((turn, index) => (turn.role === 'USER' ? [{ turn, next: turns.at(index + 1) }] : []))
     .slice(-DEEP_RESEARCH_LANGUAGE_LOOKBACK_TURNS)
-    .map((turn) => languageOfText(turn.content))
+    .map(
+      ({ turn, next }) =>
+        languageOfText(turn.content) ??
+        (next?.role === 'ASSISTANT' && !namesLanguage(turn.content)
+          ? languageOfText(next.content)
+          : undefined),
+    )
     .reverse()
     .find((tag) => tag !== undefined);
 }

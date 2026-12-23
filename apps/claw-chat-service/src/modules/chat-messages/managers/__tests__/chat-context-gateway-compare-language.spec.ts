@@ -363,7 +363,7 @@ describe('Compare answers a plain question in its own language when an older cha
     );
 
     expect(JSON.stringify(contextAssemblyManager.buildChatMessages(bundle.context))).toContain(
-      'such as ok), reply in Japanese.',
+      'not written by the user: reply in Japanese.',
     );
   });
 });

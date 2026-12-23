@@ -27,6 +27,14 @@ The answer had the same weakness: an English message after Arabic turns was answ
 - For a message that shows no language ("ok", an emoji), code reads the user's earlier messages and names the language
   in the note. The live test of 2026-12-23 showed that smaller models do not work it out: "ok" after Arabic was
   answered in English, and an emoji, which had no note at all, was answered in English on a Spanish page.
+- A question can be too short to show its language ("best phones this year?"). Then the answer it got tells it, because an
+  answer follows its message; not when the message asked for another language. On 50 live chats this cut the unknown cases
+  from 11 to 1 (2026-12-23).
+- A bare name, number or universal word ("BTC", "iphone 18") has its own note that starts with the language to use. In the
+  general note that sentence came last, and "BTC" after a Spanish question was answered in English.
+- A short message whose language code can read has it named in the note ("these words are Spanish"). Without it a Spanish
+  follow-up in a Portuguese chat was answered in Portuguese and "ok and hbo max?" in German. Text that may be quoted is
+  not named, because the request around it can be in another language.
 - Only a single bare tag counts ("ar"). A browser sends its own list ("en-US,en;q=0.9") when a page does not set the
   header, for example a page opened before this version, and that is not the app's language.
 - A client that names no language (an API caller, the editor extension) gets the message's language in the work log.

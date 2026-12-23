@@ -2347,7 +2347,10 @@ sends those queries with `round` = n and `excludeUrls` = every URL already read;
   its reply goes through `inHarnessLanguage`. Never write "in the user's language" in such a prompt: the planner also reads the
   earlier chat and takes its language. The answer is the other way round: the newest message decides, never the app.
   A message whose words show no language ("ok", an emoji, a product name) gets one named by code, never left to the model:
-  the user's earlier messages (`earlierLanguageOf`), then the app's (`fallbackLanguageOf`), then English.
+  the user's earlier messages, or the answer a short one got (`earlierLanguageOf`), then the app's (`fallbackLanguageOf`),
+  then English. For a bare name or number (`isNameOnly`) that language leads the note; said last, models ignored it.
+  A short message code can read is named too (`seenLanguageOf`: "these words are Spanish"), never when it may quote text.
+  A common word two languages share belongs in both word lists, or it decides alone ("in" made German English).
 - **Narration uses the existing kinds** (no new `NarrationKind`; UI strings follow): `BACK_TO_AI {round}`,
   `REPLANNED {round, queries}`, `SEARCH_STARTED {query, round, queries, languages}`, `SEARCH_DONE {count, warnings,
 providers, providerCount, round, queries, languages, duplicatesRemoved, reusedFromThread}` — the last four only
