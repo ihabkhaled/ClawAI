@@ -1,6 +1,6 @@
 {
   "name": "@claw/shared-settings",
-  "version": "1.328.8",
+  "version": "1.328.9",
   "private": true,
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
