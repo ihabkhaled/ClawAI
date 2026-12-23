@@ -52,7 +52,7 @@
     "nodemailer": "^10.6.8"
   },
   "devDependencies": {
-    "@swc/core": "^1.16.31",
+    "@swc/core": "^1.16.32",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^26.6.12",
     "@types/nodemailer": "^8.0.2",

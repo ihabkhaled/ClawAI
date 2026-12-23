@@ -24,7 +24,7 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@swc/core": "^1.16.31",
+    "@swc/core": "^1.16.32",
     "docx": "^9.19.0",
     "hyparquet-writer": "^0.18.12",
     "jszip": "^3.10.2",

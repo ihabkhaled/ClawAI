@@ -20,7 +20,7 @@
   "devDependencies": {
     "@nestjs/common": "^12.7.3",
     "@nestjs/core": "^12.7.3",
-    "@swc/core": "^1.16.31",
+    "@swc/core": "^1.16.32",
     "babel-plugin-transform-import-meta": "^3.1.0",
     "tsc-alias": "^1.9.12",
     "typescript": "6.0.3",
