@@ -121,6 +121,16 @@
       "VideoGeneration",
       "VideoGenerationAsset"
     ],
+    "claw-incident-service": [
+      "Incident",
+      "IncidentAudit",
+      "IncidentConfig",
+      "IncidentCounter",
+      "IncidentEvent",
+      "InstallationKey",
+      "TunableSetting",
+      "TunableSettingHistory"
+    ],
     "claw-live-service": [
       "HighlightAsset",
       "HighlightCandidate",

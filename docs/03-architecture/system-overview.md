@@ -116,6 +116,7 @@ Each service owns its database exclusively. No cross-database queries.
 | claw_workspace        | workspace-service       | WorkspaceConnector, WorkspaceSyncRun, WorkspaceObject, WorkspaceAction                                                             | --         |
 | claw_agent            | agent-service           | AgentSession, TerminalCommand, LocalRepo, FileWatchEvent                                                                           | --         |
 | claw_plugin           | plugin-service          | PluginCatalogEntry, PluginVersion, PluginTool, PluginInstall, PluginToolConsent, PluginCredential, PluginInvocation, PluginSetting | --         |
+| claw_incident         | incident-service        | InstallationKey, IncidentEvent, Incident, IncidentCounter, IncidentConfig, IncidentAudit                                           | --         |
 
 ### MongoDB (3 Databases)
 

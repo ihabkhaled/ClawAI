@@ -366,6 +366,16 @@ To add a new profiled service: give it a profile, and if it is not `local-ai`,
 add the profile name to BOTH the `CLAW_SCRAPER_PROFILES` validation in
 `scripts/claw.sh` and `resolve_active_profiles` in `scripts/deploy-prod.sh`.
 
+## An optional service: incident-service (2026-12-23)
+
+`incident-service` and `pg-incident` sit behind the compose profile `incident`, on only while the production `.env` has
+`CLAW_INCIDENT_SERVICE=true` (its own switch, not an entry of `CLAW_SCRAPER_PROFILES`). Off, a deploy does not build or
+recreate it and the preflight asks for none of its values. Its database password is `${PG_INCIDENT_PASSWORD:-}`, not `:?`:
+compose interpolates every file before it applies profiles, so a required variable would stop every deploy of a host that
+does not run the service. On, with no container yet, `plan_pending_incident_service` adds it (and health-service) to the next
+deployment, a redeploy of the recorded SHA included, and the preflight enforces the manifest as for any service. Steps:
+[runbook-incident-service](../11-runbooks/runbook-incident-service.md).
+
 ## One image, several containers (2026-11-29)
 
 A compose service may name the image it builds (`image:` beside `build:`). Two

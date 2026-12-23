@@ -19,8 +19,8 @@ research work across cloud AI providers and local runtimes (Ollama, llama.cpp,
 ComfyUI, Stable Diffusion), with memory, context packs, workspace connectors,
 and a desktop agent — all behind one authenticated gateway.
 
-It is an **npm-workspace monorepo**: **<!-- count:services -->22<!-- /count --> NestJS microservices + 1 Next.js
-frontend + <!-- count:sharedPackages -->10<!-- /count --> shared packages** = <!-- count:workspaces -->35<!-- /count --> workspaces (each with a `package.json` under
+It is an **npm-workspace monorepo**: **<!-- count:services -->23<!-- /count --> NestJS microservices + 1 Next.js
+frontend + <!-- count:sharedPackages -->10<!-- /count --> shared packages** = <!-- count:workspaces -->36<!-- /count --> workspaces (each with a `package.json` under
 `apps/`/`packages/`; the frontend counts as an app). See
 [workspace-map.md](workspace-map.md).
 
@@ -44,7 +44,7 @@ frontend + <!-- count:sharedPackages -->10<!-- /count --> shared packages** = <!
                 │  HTTP/HTTPS to service:port
                 ▼
 ┌──────────────────────────────────────────────────────────────────────┐
-│  22 NestJS services (ports 4001-4022)                                  │
+│  23 NestJS services (ports 4001-4024)                                  │
 │  Controller (3-line) → Service (≤30 ln) → Repository (no throw)        │
 │                     ↘ Manager (≤80 ln orchestration)                   │
 │                     ↘ Adapter (wraps vendor SDKs)                       │
@@ -94,6 +94,7 @@ out by the inventory audit (`portCoverageGaps`) and detailed in
 | threads           | 4019            | PostgreSQL (`claw_threads`)           |
 | thread-generation | 4020            | PostgreSQL (`claw_thread_generation`) |
 | plugin            | 4021            | PostgreSQL (`claw_plugin`)            |
+| incident          | 4024            | PostgreSQL (`claw_incident`)          |
 
 Most PostgreSQL services use **Prisma 7.8**; the three Mongo services (audit,
 client-logs, server-logs) use **Mongoose**. `health` has no database.

@@ -2,7 +2,7 @@
  * Canonical compose-service names this watcher expects to find running in
  * the prod stack. Sourced from `docker/docker-compose.prod.services.yml` and
  * `docker/docker-compose.prod.databases.yml` — see
- * docs/08-runtime-devops/docker-guide.md ("22 backend services").
+ * docs/08-runtime-devops/docker-guide.md ("23 backend services").
  *
  * A container whose compose-service (label or derived name) is not in this
  * list is unexpected — a 'confirmed-threat' finding. Add the new service
@@ -10,7 +10,7 @@
  * it to a compose file; see skills/add-a-new-service.md.
  */
 export const DEFAULT_KNOWN_COMPOSE_SERVICES: readonly string[] = [
-  // 22 backend services (docs/08-runtime-devops/docker-guide.md count:services)
+  // 23 backend services (docs/08-runtime-devops/docker-guide.md count:services)
   'auth-service',
   'chat-service',
   'connector-service',
@@ -35,6 +35,7 @@ export const DEFAULT_KNOWN_COMPOSE_SERVICES: readonly string[] = [
   'thread-generation-service',
   'plugin-service',
   'live-service',
+  'incident-service',
 
   // Edge / app
   'nginx',
@@ -86,6 +87,7 @@ export const DEFAULT_KNOWN_COMPOSE_SERVICES: readonly string[] = [
   'pg-threads',
   'pg-plugin',
   'pg-live',
+  'pg-incident',
   'pg-payments',
   'pg-agent',
   'pg-llamacpp',
@@ -97,7 +99,7 @@ export const DEFAULT_KNOWN_COMPOSE_SERVICES: readonly string[] = [
 ];
 
 /**
- * The 22 NestJS backend services this monorepo builds itself (as opposed to
+ * The 23 NestJS backend services this monorepo builds itself (as opposed to
  * vendored third-party images — postgres, redis, rabbitmq, mongo, nginx,
  * clamav, grafana, prometheus, the firecrawl/crawl4ai sidecars). Root-process
  * detection only applies to this subset: our own Dockerfiles are the ones
@@ -128,6 +130,7 @@ export const DEFAULT_BACKEND_COMPOSE_SERVICES: readonly string[] = [
   'thread-generation-service',
   'plugin-service',
   'live-service',
+  'incident-service',
   'convert-worker',
 ];
 

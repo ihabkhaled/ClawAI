@@ -419,6 +419,7 @@ test('the zones and numbers are the ones ADR-232 states', () => {
     'auth_bot_check:10m rate=20r/m',
     'client_logs:10m rate=60r/m',
     'agent_api:10m rate=300r/m',
+    'incident_ingest:10m rate=60r/m',
   ]) {
     assert.ok(NGINX_CONF.includes(`zone=${zone}`), zone);
   }

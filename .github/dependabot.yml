@@ -146,6 +146,10 @@ updates:
     schedule:
       interval: weekly
   - package-ecosystem: docker
+    directory: /apps/claw-incident-service
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
     directory: /apps/claw-security-watchdog
     schedule:
       interval: weekly

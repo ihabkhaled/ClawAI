@@ -781,7 +781,7 @@ PLUGIN_ENCRYPTION_KEY=$(gen_secret_hex)
 # written to .env below, which are exactly the variables each container reads
 # as POSTGRES_PASSWORD in docker/docker-compose.*.databases.yml. Adding a
 # database means adding its key here and in all three places.
-PG_DB_KEYS="AUTH CHAT CONNECTOR ROUTING MEMORY FILES OLLAMA IMAGES FILE_GENERATIONS WORKSPACE AGENT RESEARCH PAYMENTS LLAMACPP THREAD_GENERATION THREADS PLUGIN LIVE"
+PG_DB_KEYS="AUTH CHAT CONNECTOR ROUTING MEMORY FILES OLLAMA IMAGES FILE_GENERATIONS WORKSPACE AGENT RESEARCH PAYMENTS LLAMACPP THREAD_GENERATION THREADS PLUGIN LIVE INCIDENT"
 for pg_key in $PG_DB_KEYS; do
   printf -v "PG_PW_${pg_key}" '%s' "$(gen_password)"
 done
@@ -796,6 +796,8 @@ ADMIN_PASS=$(gen_password)
 INTER_SERVICE_AUTH_TOKEN=$(gen_secret_hex)
 # The highlight worker's only secret (ADR-237): never the same value as the one above.
 HIGHLIGHT_WORKER_TOKEN=$(gen_secret_hex)
+# The incident service stays off unless an earlier .env turned it on (read back below).
+CLAW_INCIDENT_SERVICE_VALUE=false
 GITHUB_WEBHOOK_SECRET=$(gen_secret_hex)
 FIRECRAWL_POSTGRES_PASSWORD=$(gen_secret_hex)
 # Each Firecrawl store has its own password (rules/68): its Redis and RabbitMQ answered with none / guest.
@@ -868,6 +870,9 @@ if [ -f "$ENV_FILE" ]; then
   PREV_ENCRYPTION_KEY="$(get_env_value "ENCRYPTION_KEY" "$ENV_FILE")"
   PREV_PAYMENT_TOKEN_KEY="$(get_env_value "PAYMENT_TOKEN_ENCRYPTION_KEY" "$ENV_FILE")"
   PREV_PLUGIN_ENCRYPTION_KEY="$(get_env_value "PLUGIN_ENCRYPTION_KEY" "$ENV_FILE")"
+  if [ "$(get_env_value "CLAW_INCIDENT_SERVICE" "$ENV_FILE")" = "true" ]; then
+    CLAW_INCIDENT_SERVICE_VALUE=true
+  fi
   PREV_GRAFANA_SECRET_KEY="$(get_env_value "GRAFANA_SECRET_KEY" "$ENV_FILE")"
   PREV_CRAWL4AI_API_TOKEN="$(get_env_value "CRAWL4AI_API_TOKEN" "$ENV_FILE")"
   if [ -n "$PREV_CRAWL4AI_API_TOKEN" ]; then
@@ -1375,6 +1380,10 @@ PG_LIVE_USER=claw
 PG_LIVE_PASSWORD=${PG_PW_LIVE}
 PG_LIVE_DB=claw_live
 PG_LIVE_PORT=5460
+PG_INCIDENT_USER=claw
+PG_INCIDENT_PASSWORD=${PG_PW_INCIDENT}
+PG_INCIDENT_DB=claw_incident
+PG_INCIDENT_PORT=5461
 
 # =============================================================================
 # MongoDB
@@ -1728,6 +1737,7 @@ THREADS_SERVICE_URL=https://threads-service:4019
 THREAD_GENERATION_SERVICE_URL=https://thread-generation-service:4020
 PLUGIN_SERVICE_URL=https://plugin-service:4021
 LIVE_SERVICE_URL=https://live-service:4022
+INCIDENT_SERVICE_URL=https://incident-service:4024
 # The video downloader is set on live-service by the compose files (YTDLP_RUNNER_URL,
 # YTDLP_RUNNER_PROXY_HOST); never set the pair here.
 # The same for the file conversion worker (CONVERT_WORKER_URL on file-service): never set it here.
@@ -1766,6 +1776,7 @@ THREADS_SERVICE_PORT=4019
 THREAD_GENERATION_SERVICE_PORT=4020
 PLUGIN_SERVICE_PORT=4021
 LIVE_SERVICE_PORT=4022
+INCIDENT_SERVICE_PORT=4024
 LLAMACPP_PORT=4017
 
 # Research service: headless-browser fallback (ADR-094).
@@ -1775,6 +1786,8 @@ RESEARCH_HEADLESS_RENDER_ENABLED=true
 # crawl4ai,flaresolverr,firecrawl. Empty = none. Starting one does not enable
 # it ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â enable the strategy DB-level afterwards. See .env.example.
 CLAW_SCRAPER_PROFILES=
+# Incident service in production (the coding agent's diagnostic reports): false = the container does not exist.
+CLAW_INCIDENT_SERVICE=${CLAW_INCIDENT_SERVICE_VALUE}
 FIRECRAWL_POSTGRES_PASSWORD=${FIRECRAWL_POSTGRES_PASSWORD}
 FIRECRAWL_REDIS_PASSWORD=${FIRECRAWL_REDIS_PASSWORD}
 FIRECRAWL_RABBITMQ_PASSWORD=${FIRECRAWL_RABBITMQ_PASSWORD}
@@ -1876,6 +1889,7 @@ THREAD_GENERATION_DATABASE_URL=postgresql://claw:${PG_PW_THREAD_GENERATION}@pg-t
 THREADS_DATABASE_URL=postgresql://claw:${PG_PW_THREADS}@pg-threads:5432/claw_threads?schema=public
 PLUGIN_DATABASE_URL=postgresql://claw:${PG_PW_PLUGIN}@pg-plugin:5432/claw_plugin?schema=public
 LIVE_DATABASE_URL=postgresql://claw:${PG_PW_LIVE}@pg-live:5432/claw_live?schema=public
+INCIDENT_DATABASE_URL=postgresql://claw:${PG_PW_INCIDENT}@pg-incident:5432/claw_incident?schema=public
 
 # claw-llamacpp-service (Local Frontier LLM runtime)
 # Path matches the `llamacpp-data` Docker named volume so binary + weights

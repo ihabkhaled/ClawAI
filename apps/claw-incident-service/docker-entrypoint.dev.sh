@@ -1,0 +1,19 @@
+#!/bin/sh
+set -e
+npm run prisma:generate
+# invariant(bootstrap): shell retry count and delay mirror scripts/docker-entrypoint.prod.sh; Postgres may still be booting.
+attempt=1
+max_attempts=10
+until npx prisma migrate deploy 2>&1; do
+  if [ "$attempt" -ge "$max_attempts" ]; then
+    echo "[entrypoint] migrate deploy failed after ${max_attempts} attempts — exiting"
+    exit 1
+  fi
+  echo "[entrypoint] migrate deploy attempt ${attempt} failed, retrying in 3s..."
+  attempt=$((attempt + 1))
+  sleep 3
+done
+rm -rf dist/generated/prisma
+mkdir -p dist/generated/prisma
+cp -R src/generated/prisma/. dist/generated/prisma/
+exec npm run dev

@@ -2792,6 +2792,98 @@
           "source": "apps/claw-image-service/src/modules/video-generation/controllers/video-generation.controller.ts"
         }
       ],
+      "claw-incident-service": [
+        {
+          "method": "DELETE",
+          "route": "/",
+          "source": "apps/claw-incident-service/src/modules/incident-own-data/controllers/incident-own-data.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/",
+          "source": "apps/claw-incident-service/src/modules/incident-own-data/controllers/incident-own-data.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/audit",
+          "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/challenge",
+          "source": "apps/claw-incident-service/src/modules/incident-keys/controllers/incident-keys.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/config",
+          "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
+        },
+        {
+          "method": "PUT",
+          "route": "/config",
+          "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/events",
+          "source": "apps/claw-incident-service/src/modules/incident-ingest/controllers/incident-ingest.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/health",
+          "source": "apps/claw-incident-service/src/modules/health/controllers/health.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/incidents",
+          "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/incidents/:id",
+          "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/keys",
+          "source": "apps/claw-incident-service/src/modules/incident-keys/controllers/incident-keys.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/keys",
+          "source": "apps/claw-incident-service/src/modules/incident-keys/controllers/incident-keys.controller.ts"
+        },
+        {
+          "method": "DELETE",
+          "route": "/keys/:id",
+          "source": "apps/claw-incident-service/src/modules/incident-keys/controllers/incident-keys.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/keys/:id/rotate",
+          "source": "apps/claw-incident-service/src/modules/incident-keys/controllers/incident-keys.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/metrics",
+          "source": "apps/claw-incident-service/src/modules/metrics/controllers/metrics.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/quarantine",
+          "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/quarantine/:eventId",
+          "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/quarantine/:eventId/release",
+          "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
+        }
+      ],
       "claw-live-service": [
         {
           "method": "POST",
@@ -6391,6 +6483,13 @@
           "docker/docker-compose.dev.services.yml",
           "docker/docker-compose.prod.services.yml"
         ],
+        "name": "incident-service"
+      },
+      {
+        "files": [
+          "docker/docker-compose.dev.services.yml",
+          "docker/docker-compose.prod.services.yml"
+        ],
         "name": "live-service"
       },
       {
@@ -6512,6 +6611,13 @@
           "docker/docker-compose.prod.databases.yml"
         ],
         "name": "pg-images"
+      },
+      {
+        "files": [
+          "docker/docker-compose.dev.databases.yml",
+          "docker/docker-compose.prod.databases.yml"
+        ],
+        "name": "pg-incident"
       },
       {
         "files": [
@@ -6924,6 +7030,11 @@
         "confidence": "verified",
         "source": ".env.example",
         "value": "CLAW_IMAGE_PROGRESS_PREVIEW_ENABLED"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
+        "value": "CLAW_INCIDENT_SERVICE"
       },
       {
         "confidence": "verified",
@@ -7349,6 +7460,21 @@
         "confidence": "verified",
         "source": ".env.example",
         "value": "IMAGE_SERVICE_URL"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
+        "value": "INCIDENT_DATABASE_URL"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
+        "value": "INCIDENT_SERVICE_PORT"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
+        "value": "INCIDENT_SERVICE_URL"
       },
       {
         "confidence": "verified",
@@ -8079,6 +8205,31 @@
         "confidence": "verified",
         "source": ".env.example",
         "value": "PG_IMAGES_USER"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
+        "value": "PG_INCIDENT_APP_PASSWORD"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
+        "value": "PG_INCIDENT_DB"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
+        "value": "PG_INCIDENT_PASSWORD"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
+        "value": "PG_INCIDENT_PORT"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
+        "value": "PG_INCIDENT_USER"
       },
       {
         "confidence": "verified",
@@ -11528,7 +11679,7 @@
           "file": "skills/add-a-media-generation-provider.md"
         },
         {
-          "bytes": 25908,
+          "bytes": 26919,
           "file": "skills/add-a-new-service.md"
         },
         {
@@ -11880,7 +12031,7 @@
           "file": "skills/run-coding-agent-release-rounds.md"
         },
         {
-          "bytes": 5579,
+          "bytes": 5771,
           "file": "skills/run-gates-once-and-land.md"
         },
         {
@@ -12329,6 +12480,12 @@
         "location": "/api/v1/images/",
         "port": 4012,
         "service": "image-service",
+        "source": "infra/nginx/locations.conf"
+      },
+      {
+        "location": "/api/v1/incidents",
+        "port": 4024,
+        "service": "incident-service",
         "source": "infra/nginx/locations.conf"
       },
       {
@@ -13156,6 +13313,11 @@
         "source": "packages/shared-constants/src/index.ts",
         "value": 4012
       },
+      "INCIDENT_SERVICE_PORT": {
+        "confidence": "verified",
+        "source": "packages/shared-constants/src/index.ts",
+        "value": 4024
+      },
       "LIVE_SERVICE_PORT": {
         "confidence": "verified",
         "source": "packages/shared-constants/src/index.ts",
@@ -13808,6 +13970,55 @@
         "provider": {
           "confidence": "verified",
           "source": "apps/claw-image-service/prisma/schema.prisma",
+          "value": "postgresql"
+        }
+      },
+      "claw-incident-service": {
+        "models": [
+          {
+            "confidence": "verified",
+            "source": "apps/claw-incident-service/prisma/schema.prisma",
+            "value": "Incident"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-incident-service/prisma/schema.prisma",
+            "value": "IncidentAudit"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-incident-service/prisma/schema.prisma",
+            "value": "IncidentConfig"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-incident-service/prisma/schema.prisma",
+            "value": "IncidentCounter"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-incident-service/prisma/schema.prisma",
+            "value": "IncidentEvent"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-incident-service/prisma/schema.prisma",
+            "value": "InstallationKey"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-incident-service/prisma/schema.prisma",
+            "value": "TunableSetting"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-incident-service/prisma/schema.prisma",
+            "value": "TunableSettingHistory"
+          }
+        ],
+        "provider": {
+          "confidence": "verified",
+          "source": "apps/claw-incident-service/prisma/schema.prisma",
           "value": "postgresql"
         }
       },
@@ -15199,11 +15410,15 @@
       },
       "claw-health-service": {
         "runner": "vitest",
-        "testFiles": 18
+        "testFiles": 19
       },
       "claw-image-service": {
         "runner": "vitest",
         "testFiles": 67
+      },
+      "claw-incident-service": {
+        "runner": "vitest",
+        "testFiles": 39
       },
       "claw-live-service": {
         "runner": "vitest",
@@ -15655,6 +15870,39 @@
           "validate"
         ],
         "source": "apps/claw-image-service/package.json",
+        "type": "nestjs-service"
+      },
+      {
+        "dir": "apps/claw-incident-service",
+        "internalDeps": [
+          "@claw/shared-auth",
+          "@claw/shared-constants",
+          "@claw/shared-entitlements",
+          "@claw/shared-rabbitmq",
+          "@claw/shared-settings",
+          "@claw/shared-settings-nest",
+          "@claw/shared-types",
+          "@claw/shared-utilities"
+        ],
+        "name": "claw-incident-service",
+        "scripts": [
+          "build",
+          "dev",
+          "format",
+          "format:check",
+          "lint",
+          "lint:strict",
+          "migrate",
+          "migrate:dev",
+          "prisma:generate",
+          "start",
+          "start:prod",
+          "test",
+          "test:related",
+          "test:watch",
+          "typecheck"
+        ],
+        "source": "apps/claw-incident-service/package.json",
         "type": "nestjs-service"
       },
       {
@@ -16282,20 +16530,20 @@
   "summary": {
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
-    "dockerServiceCount": 71,
-    "endpointCount": 1226,
-    "envVarCount": 429,
+    "dockerServiceCount": 73,
+    "endpointCount": 1244,
+    "envVarCount": 438,
     "eventCount": 200,
     "frontendRouteCount": 226,
     "localeCount": 13,
-    "nginxRouteCount": 91,
+    "nginxRouteCount": 92,
     "permissionCount": 100,
-    "portCount": 20,
+    "portCount": 21,
     "portCoverageGapCount": 2,
-    "serviceCount": 22,
+    "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5132,
-    "workspaceCount": 35
+    "totalTestFiles": 5172,
+    "workspaceCount": 36
   }
 }

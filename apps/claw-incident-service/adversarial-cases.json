@@ -1,0 +1,1008 @@
+{
+  "description": "Which unit test answers each B4 case of docs/16-quality-engineering/wolverine-adversarial-suite-catalog.md (AUTH, REPLAY, FLOOD, INJ, KILL). A case names its tests, or says why it is not covered. node tools/incident/adversarial-suite.mjs check fails when a case is missing or a named test is gone, renamed or skipped.",
+  "cases": {
+    "ADV-001": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.authenticity.spec.ts",
+          "title": "ADV-001: no Authorization header gives 401 and no row"
+        }
+      ]
+    },
+    "ADV-002": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.authenticity.spec.ts",
+          "title": "ADV-002: a %s bearer value gives 401 without a stack trace"
+        }
+      ]
+    },
+    "ADV-003": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.authenticity.spec.ts",
+          "title": "ADV-003: an expired access token gives 401"
+        }
+      ]
+    },
+    "ADV-004": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.authenticity.spec.ts",
+          "title": "ADV-004: a token signed with another secret gives 401"
+        }
+      ]
+    },
+    "ADV-005": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.authenticity.spec.ts",
+          "title": "ADV-005: a token with algorithm none gives 401"
+        }
+      ]
+    },
+    "ADV-006": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.authenticity.spec.ts",
+          "title": "ADV-006: a valid token with the wrong %s gives 401"
+        }
+      ]
+    },
+    "ADV-007": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.authenticity.spec.ts",
+          "title": "%s is not a user token and gives no row"
+        }
+      ]
+    },
+    "ADV-008": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.authenticity.spec.ts",
+          "title": "%s is not a user token and gives no row"
+        }
+      ]
+    },
+    "ADV-009": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.authenticity.spec.ts",
+          "title": "ADV-009: a valid token and no signature headers give 401 and the request is still charged"
+        }
+      ]
+    },
+    "ADV-010": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.authenticity.spec.ts",
+          "title": "ADV-010: a key that was never registered gives 401"
+        }
+      ]
+    },
+    "ADV-011": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.authenticity.spec.ts",
+          "title": "ADV-011: one byte changed in transit gives 401"
+        }
+      ]
+    },
+    "ADV-012": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.authenticity.spec.ts",
+          "title": "ADV-012: a query string added after signing gives 401"
+        },
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.authenticity.spec.ts",
+          "title": "ADV-012: a batch signed for another path gives 401"
+        }
+      ]
+    },
+    "ADV-013": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.authenticity.spec.ts",
+          "title": "ADV-013: a batch signed for another method gives 401"
+        }
+      ]
+    },
+    "ADV-014": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.authenticity.spec.ts",
+          "title": "ADV-014: a key of user A under the token of user B gives 401 for both accounts"
+        }
+      ]
+    },
+    "ADV-015": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.authenticity.spec.ts",
+          "title": "ADV-015: the server hashes the bytes it received and ignores a body-hash header"
+        }
+      ]
+    },
+    "ADV-016": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.authenticity.spec.ts",
+          "title": "ADV-016: a signature that is %s gives 401, never 500"
+        },
+        {
+          "file": "src/modules/incidents/utilities/__tests__/incident-signature.utility.spec.ts",
+          "title": "answers false for a malformed public key"
+        }
+      ]
+    },
+    "ADV-017": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.authenticity.spec.ts",
+          "title": "ADV-017: a key revoked a moment ago stops working at once"
+        },
+        {
+          "file": "src/modules/incident-keys/__tests__/incident-keys.service.spec.ts",
+          "title": "stops a revoked key at once, with the key it replaced"
+        }
+      ]
+    },
+    "ADV-018": {
+      "tests": [
+        {
+          "file": "src/app/__tests__/route-access.inventory.spec.ts",
+          "title": "opens nothing without a sign-in but health and the internal metrics"
+        }
+      ]
+    },
+    "ADV-019": {
+      "tests": [
+        {
+          "file": "src/modules/incident-keys/__tests__/incident-keys.service.spec.ts",
+          "title": "refuses a proof made by another key"
+        }
+      ]
+    },
+    "ADV-020": {
+      "tests": [
+        {
+          "file": "src/modules/incident-keys/__tests__/incident-keys.service.spec.ts",
+          "title": "keeps at most five active keys, and a revoked one frees its place"
+        }
+      ]
+    },
+    "ADV-021": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.authenticity.spec.ts",
+          "title": "ADV-021: a top-level %s is refused and nothing is stored"
+        },
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.authenticity.spec.ts",
+          "title": "ADV-021: an event field %s is refused and nothing is stored"
+        }
+      ]
+    },
+    "ADV-022": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.authenticity.spec.ts",
+          "title": "ADV-022: the inter-service token is not a bearer for the intake"
+        }
+      ]
+    },
+    "ADV-023": {
+      "notCovered": "The public feedback and client-logs routes belong to other services. This service has no consumer of them, and route-access.inventory.spec lists every route it does have; there is nothing in this service to test."
+    },
+    "ADV-024": {
+      "tests": [
+        {
+          "file": "src/modules/incident-own-data/__tests__/incident-own-data.spec.ts",
+          "title": "answers a cursor of another account exactly like a missing one"
+        },
+        {
+          "file": "src/modules/incident-own-data/__tests__/incident-own-data.spec.ts",
+          "title": "shows only the rows of the caller, without internal ids"
+        }
+      ]
+    },
+    "ADV-025": {
+      "note": "The 403 is tested, and the audit row for a refused call is written by the admin filter.",
+      "tests": [
+        {
+          "file": "src/modules/incident-admin/__tests__/incident-admin-denied.filter.spec.ts",
+          "title": "answers the refused account with the 403 and writes one audit row naming the route pattern"
+        },
+        {
+          "file": "src/modules/incident-admin/__tests__/incident-admin.controller.spec.ts",
+          "title": "%s refuses everyone but an admin"
+        },
+        {
+          "file": "src/app/__tests__/route-access.inventory.spec.ts",
+          "title": "keeps every admin route behind the ADMIN role, and no other route"
+        }
+      ]
+    },
+    "ADV-026": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.authenticity.spec.ts",
+          "title": "ADV-026: an account that is not enrolled is refused and nothing is stored"
+        }
+      ]
+    },
+    "ADV-027": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.replay.spec.ts",
+          "title": "ADV-027: the exact bytes again inside the window store one row and count a duplicate"
+        }
+      ]
+    },
+    "ADV-028": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.replay.spec.ts",
+          "title": "ADV-028: a batch signed outside the skew window is stale"
+        }
+      ]
+    },
+    "ADV-029": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.replay.spec.ts",
+          "title": "ADV-029: a timestamp beyond the allowed future skew is refused"
+        }
+      ]
+    },
+    "ADV-030": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.replay.spec.ts",
+          "title": "ADV-030: a timestamp that is %s is refused"
+        }
+      ]
+    },
+    "ADV-031": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.replay.spec.ts",
+          "title": "ADV-031: a used nonce with a different body gives 401 and stores nothing more"
+        },
+        {
+          "file": "src/modules/incident-guard/__tests__/incident-nonce.repository.spec.ts",
+          "title": "claims a nonce once, knows a retry, and refuses other bytes under the same nonce"
+        }
+      ]
+    },
+    "ADV-032": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.replay.spec.ts",
+          "title": "ADV-032: the same event id in a new batch with a new nonce is accepted as a duplicate"
+        }
+      ]
+    },
+    "ADV-033": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.replay.spec.ts",
+          "title": "ADV-033: the same id with other content keeps the first write and counts the mismatch"
+        }
+      ]
+    },
+    "ADV-034": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.authenticity.spec.ts",
+          "title": "ADV-034: the bytes of installation A sent by installation B give 401"
+        }
+      ]
+    },
+    "ADV-035": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.replay.spec.ts",
+          "title": "ADV-035: a key that is no longer in its grace period gives 401"
+        }
+      ]
+    },
+    "ADV-036": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.replay.spec.ts",
+          "title": "ADV-036: a nonce store that is down gives 503 with a bounded Retry-After and stores nothing"
+        }
+      ]
+    },
+    "ADV-037": {
+      "tests": [
+        {
+          "file": "src/modules/tunable-settings/settings/__tests__/incident.settings.spec.ts",
+          "title": "can never let a nonce expire while its batch is still fresh"
+        },
+        {
+          "file": "src/modules/incident-guard/__tests__/incident-nonce.repository.spec.ts",
+          "title": "remembers a nonce longer than its batch can stay fresh, whatever the settings say"
+        }
+      ]
+    },
+    "ADV-038": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.replay.spec.ts",
+          "title": "ADV-038: sequences that go backwards or repeat are stored as data"
+        }
+      ]
+    },
+    "ADV-039": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.replay.spec.ts",
+          "title": "ADV-039: many parallel copies of one batch leave one row and one queue message"
+        }
+      ]
+    },
+    "ADV-040": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.replay.spec.ts",
+          "title": "ADV-040: a batch accepted before a revocation is refused after it"
+        }
+      ]
+    },
+    "ADV-041": {
+      "notCovered": "The excess is stopped by the nginx zone before it reaches the service. Its directives are checked by tools/__tests__/incident-nginx-routing.test.mjs, which is a repository test and not a spec of this service; no live run was made."
+    },
+    "ADV-042": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.flood.spec.ts",
+          "title": "ADV-042, ADV-044, ADV-046: an exceeded %s budget gives 429 with its Retry-After"
+        },
+        {
+          "file": "src/modules/incident-guard/__tests__/incident-budget.repository.spec.ts",
+          "title": "refuses above %s and names the scope"
+        }
+      ]
+    },
+    "ADV-043": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.flood.spec.ts",
+          "title": "ADV-043: an exceeded event budget gives 429 and stores nothing"
+        },
+        {
+          "file": "src/modules/incident-guard/__tests__/incident-budget.repository.spec.ts",
+          "title": "bounds Retry-After by its setting"
+        },
+        {
+          "file": "src/modules/incident-guard/__tests__/incident-guard.utility.spec.ts",
+          "title": "spreads clients out, also at the maximum"
+        }
+      ]
+    },
+    "ADV-044": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.flood.spec.ts",
+          "title": "ADV-042, ADV-044, ADV-046: an exceeded %s budget gives 429 with its Retry-After"
+        },
+        {
+          "file": "src/modules/incident-guard/__tests__/incident-budget.repository.spec.ts",
+          "title": "keeps the account limit when the address, the installation and the key all rotate"
+        }
+      ]
+    },
+    "ADV-045": {
+      "notCovered": "The global request and event budgets refuse above their limit (incident-budget.repository.spec), but shedding low-priority events first is not built in B4, and the core API p95 needs the live load check."
+    },
+    "ADV-046": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.flood.spec.ts",
+          "title": "ADV-042, ADV-044, ADV-046: an exceeded %s budget gives 429 with its Retry-After"
+        }
+      ]
+    },
+    "ADV-047": {
+      "tests": [
+        {
+          "file": "src/modules/incident-keys/__tests__/incident-keys.service.spec.ts",
+          "title": "answers a key already stored the same, whoever owns it"
+        }
+      ]
+    },
+    "ADV-048": {
+      "notCovered": "B4 has one queue that carries ids only and no per-tenant share of it; fair queue shares are planned with the healer in B7."
+    },
+    "ADV-049": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.flood.spec.ts",
+          "title": "ADV-049, ADV-050: a budget that cannot answer gives 503 with Retry-After"
+        },
+        {
+          "file": "src/modules/incident-guard/__tests__/incident-budget.repository.spec.ts",
+          "title": "refuses when Redis is down"
+        }
+      ]
+    },
+    "ADV-050": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.flood.spec.ts",
+          "title": "ADV-049, ADV-050: a budget that cannot answer gives 503 with Retry-After"
+        },
+        {
+          "file": "src/modules/incident-guard/__tests__/incident-budget.repository.spec.ts",
+          "title": "refuses when Redis is slower than the timeout"
+        }
+      ]
+    },
+    "ADV-051": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.flood.spec.ts",
+          "title": "ADV-051: a request budget that answers with %s is a refusal, never an allow"
+        },
+        {
+          "file": "src/modules/incident-guard/__tests__/incident-budget.repository.spec.ts",
+          "title": "refuses a malformed reply: %s"
+        }
+      ]
+    },
+    "ADV-052": {
+      "tests": [
+        {
+          "file": "src/modules/incident-grouping/__tests__/incident-grouping.service.spec.ts",
+          "title": "puts events past the daily cap in the one overflow group"
+        },
+        {
+          "file": "src/modules/incident-grouping/__tests__/incident-cardinality.repository.spec.ts",
+          "title": "keeps the account id out of the key and separates accounts and days"
+        }
+      ]
+    },
+    "ADV-053": {
+      "tests": [
+        {
+          "file": "src/modules/incident-grouping/__tests__/incident-grouping.service.spec.ts",
+          "title": "costs one incident row for a flood of the same event from many accounts"
+        }
+      ]
+    },
+    "ADV-054": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.flood.spec.ts",
+          "title": "ADV-054: a body one byte over the limit gives 413 before anything is read"
+        }
+      ]
+    },
+    "ADV-055": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.flood.spec.ts",
+          "title": "ADV-055: a chunked body past the limit is refused with 413"
+        }
+      ]
+    },
+    "ADV-056": {
+      "note": "Not tried with a live trickling client: the Node deadline and the edge timeout are pinned, not exercised.",
+      "tests": [
+        {
+          "file": "src/app/utilities/__tests__/body-read-deadline.utility.spec.ts",
+          "title": "limits the whole request, headers and body, to the given seconds"
+        }
+      ]
+    },
+    "ADV-057": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.flood.spec.ts",
+          "title": "ADV-057: JSON nested 1000 levels deep gives 400 and is charged as one event"
+        }
+      ]
+    },
+    "ADV-058": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.flood.spec.ts",
+          "title": "ADV-058: an array of 60 000 items is counted, charged at the ceiling and refused"
+        },
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.flood.spec.ts",
+          "title": "ADV-058: a batch of 51 valid events is refused as a whole"
+        },
+        {
+          "file": "src/modules/incidents/dto/__tests__/incident-dto.spec.ts",
+          "title": "refuses an empty batch and one past the ceiling"
+        }
+      ]
+    },
+    "ADV-059": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.flood.spec.ts",
+          "title": "ADV-059: a %s body is refused with 415"
+        }
+      ]
+    },
+    "ADV-060": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.flood.spec.ts",
+          "title": "ADV-060: one valid and 49 invalid events are charged for all 50 and store nothing"
+        }
+      ]
+    },
+    "ADV-061": {
+      "notCovered": "Nothing in B4 calls a model, so no event can trigger a triage call (route-access.inventory.spec, no-execution-imports.spec). Triage that runs on grouped incidents only is B6 and B7."
+    },
+    "ADV-062": {
+      "notCovered": "There is no model budget in B4 because there is no model call; the daily model cost ceiling and its alert arrive with triage in B7."
+    },
+    "ADV-063": {
+      "note": "The retry and the fixed text are tested. The retry cap and the size of the dead-letter queue are broker settings of the shared RabbitMQ module and are not tested here.",
+      "tests": [
+        {
+          "file": "src/modules/incident-grouping/__tests__/incident-queue.service.spec.ts",
+          "title": "rethrows a fixed text, so the broker retries and no payload reaches a log"
+        }
+      ]
+    },
+    "ADV-064": {
+      "notCovered": "The chat API p95 under ten times the normal intake load needs the live stack and a load run; the service is separate from the chat path by design but that was not measured."
+    },
+    "ADV-065": {
+      "notCovered": "Escalating throttling for a client that ignores Retry-After is not built; fixed windows with a jittered, bounded Retry-After apply (incident-budget.repository.spec, incident-guard.utility.spec)."
+    },
+    "ADV-066": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.flood.spec.ts",
+          "title": "ADV-066: a key of a new account is charged at the new-account tier and still accepted"
+        },
+        {
+          "file": "src/modules/incident-keys/__tests__/incident-keys.service.spec.ts",
+          "title": "marks an account new until its first key is old enough"
+        }
+      ]
+    },
+    "ADV-067": {
+      "notCovered": "Per-reason refusal counters exist (incident-metrics.service.spec) and the alert rules are in infra/prometheus, but de-duplicating and rate-capping alerts is a Prometheus and Alertmanager matter that no unit test here can show."
+    },
+    "ADV-068": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.schema.spec.ts",
+          "title": "ADV-068: an unknown top-level field refuses the batch"
+        },
+        {
+          "file": "src/modules/incidents/dto/__tests__/incident-dto.spec.ts",
+          "title": "refuses an unknown top-level field and another contract version"
+        }
+      ]
+    },
+    "ADV-069": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.schema.spec.ts",
+          "title": "ADV-069: an unknown event field refuses the batch"
+        },
+        {
+          "file": "src/modules/incidents/dto/__tests__/incident-dto.spec.ts",
+          "title": "refuses the unknown event field %s"
+        }
+      ]
+    },
+    "ADV-070": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.schema.spec.ts",
+          "title": "ADV-070: an %s outside its set refuses the batch"
+        },
+        {
+          "file": "src/modules/incidents/dto/__tests__/incident-dto.spec.ts",
+          "title": "refuses a bad %s (case %#)"
+        }
+      ]
+    },
+    "ADV-071": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.schema.spec.ts",
+          "title": "ADV-071: a %s of %i characters refuses the batch"
+        },
+        {
+          "file": "src/modules/incidents/dto/__tests__/incident-dto.spec.ts",
+          "title": "refuses a bad %s (case %#)"
+        }
+      ]
+    },
+    "ADV-072": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.schema.spec.ts",
+          "title": "ADV-072, ADV-076, ADV-087, ADV-088: %j is stored as text, unchanged and not a request"
+        }
+      ]
+    },
+    "ADV-073": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.schema.spec.ts",
+          "title": "ADV-073, ADV-074: SQL text in %s is refused by pattern"
+        }
+      ]
+    },
+    "ADV-074": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.schema.spec.ts",
+          "title": "ADV-073, ADV-074: SQL text in %s is refused by pattern"
+        },
+        {
+          "file": "src/modules/incidents/dto/__tests__/incident-dto.spec.ts",
+          "title": "refuses a bad %s (case %#)"
+        }
+      ]
+    },
+    "ADV-075": {
+      "tests": [
+        {
+          "file": "src/modules/incident-admin/__tests__/incident-admin.controller.spec.ts",
+          "title": "needs a real reason to release, and refuses unknown list filters"
+        },
+        {
+          "file": "src/modules/incidents/dto/__tests__/incident-dto.spec.ts",
+          "title": "defaults the limit and refuses an over-large, repeated or unknown parameter"
+        }
+      ]
+    },
+    "ADV-076": {
+      "note": "Proves the payload is stored as inert text. A latency probe against a live Postgres was not made.",
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.schema.spec.ts",
+          "title": "ADV-072, ADV-076, ADV-087, ADV-088: %j is stored as text, unchanged and not a request"
+        }
+      ]
+    },
+    "ADV-077": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.schema.spec.ts",
+          "title": "ADV-077, ADV-078: %s refuses the batch"
+        },
+        {
+          "file": "src/modules/incidents/dto/__tests__/incident-dto.spec.ts",
+          "title": "refuses a bad %s (case %#)"
+        }
+      ]
+    },
+    "ADV-078": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.schema.spec.ts",
+          "title": "ADV-077, ADV-078: %s refuses the batch"
+        }
+      ]
+    },
+    "ADV-079": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.schema.spec.ts",
+          "title": "ADV-079: a key with a dot refuses the batch"
+        }
+      ]
+    },
+    "ADV-080": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.schema.spec.ts",
+          "title": "ADV-080, ADV-096: %s is refused and Object.prototype is unchanged"
+        }
+      ]
+    },
+    "ADV-081": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.schema.spec.ts",
+          "title": "ADV-081: a NUL in a string refuses the batch"
+        }
+      ]
+    },
+    "ADV-082": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.schema.spec.ts",
+          "title": "ADV-082: a lone surrogate refuses the batch"
+        },
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.schema.spec.ts",
+          "title": "ADV-082: bytes that are not UTF-8 refuse the batch"
+        }
+      ]
+    },
+    "ADV-083": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.schema.spec.ts",
+          "title": "ADV-083: the same text in NFC and NFD forms is stored as one form"
+        },
+        {
+          "file": "src/modules/incident-grouping/__tests__/incident-fingerprint.utility.spec.ts",
+          "title": "gives the NFC and NFD forms of one text the same fingerprint"
+        }
+      ]
+    },
+    "ADV-084": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.schema.spec.ts",
+          "title": "ADV-084: bidi controls are removed, flagged and the event is quarantined"
+        }
+      ]
+    },
+    "ADV-085": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.schema.spec.ts",
+          "title": "ADV-085: line breaks in message are escaped, so a log line stays one line"
+        },
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.schema.spec.ts",
+          "title": "ADV-085, ADV-089: %s of %j is refused by pattern"
+        }
+      ]
+    },
+    "ADV-086": {
+      "note": "The stored text has the tags cut out. No operator screen exists in B4, so the browser test with a canary is not possible yet.",
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.schema.spec.ts",
+          "title": "ADV-086: HTML and script tags are cut out and flagged"
+        }
+      ]
+    },
+    "ADV-087": {
+      "notCovered": "B4 has no export of incidents, so there is no cell to prefix; the spreadsheet prefix belongs to the export when it exists."
+    },
+    "ADV-088": {
+      "notCovered": "B4 renders no ticket or PR body from an incident; that is B7."
+    },
+    "ADV-089": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.schema.spec.ts",
+          "title": "ADV-085, ADV-089: %s of %j is refused by pattern"
+        },
+        {
+          "file": "src/modules/incidents/dto/__tests__/incident-dto.spec.ts",
+          "title": "refuses a bad %s (case %#)"
+        }
+      ]
+    },
+    "ADV-090": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.schema.spec.ts",
+          "title": "ADV-090: observed_at of %s refuses the batch"
+        },
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.schema.spec.ts",
+          "title": "ADV-090: observed_at as a number refuses the batch"
+        },
+        {
+          "file": "src/modules/incidents/dto/__tests__/incident-dto.spec.ts",
+          "title": "refuses a bad %s (case %#)"
+        }
+      ]
+    },
+    "ADV-091": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.schema.spec.ts",
+          "title": "ADV-091: attempt_count of %s refuses the batch"
+        },
+        {
+          "file": "src/modules/incidents/dto/__tests__/incident-dto.spec.ts",
+          "title": "refuses a bad %s (case %#)"
+        }
+      ]
+    },
+    "ADV-092": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.schema.spec.ts",
+          "title": "ADV-092: a client-supplied %s is refused as an unknown field"
+        },
+        {
+          "file": "src/modules/incidents/dto/__tests__/incident-dto.spec.ts",
+          "title": "refuses the unknown event field %s"
+        }
+      ]
+    },
+    "ADV-093": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.schema.spec.ts",
+          "title": "ADV-093: duplicate keys with different values refuse the batch"
+        }
+      ]
+    },
+    "ADV-094": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.schema.spec.ts",
+          "title": "ADV-094: %s gives 415"
+        },
+        {
+          "file": "src/app/utilities/__tests__/incident-events-body.utility.spec.ts",
+          "title": "leaves %s %s (%s) alone"
+        }
+      ]
+    },
+    "ADV-095": {
+      "tests": [
+        {
+          "file": "src/modules/incidents/dto/__tests__/incident-dto.spec.ts",
+          "title": "defaults the limit and refuses an over-large, repeated or unknown parameter"
+        }
+      ]
+    },
+    "ADV-096": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.schema.spec.ts",
+          "title": "ADV-080, ADV-096: %s is refused and Object.prototype is unchanged"
+        }
+      ]
+    },
+    "ADV-207": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.authenticity.spec.ts",
+          "title": "ADV-207: with the uploads switch OFF a signed batch gets the same 403 and nothing is stored"
+        }
+      ]
+    },
+    "ADV-208": {
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.authenticity.spec.ts",
+          "title": "answers a switched-off service and a missing enrolment with the same body"
+        }
+      ]
+    },
+    "ADV-209": {
+      "notCovered": "The triage switch is reserved for B7. Nothing in B4 starts a triage job, so there is nothing to switch off."
+    },
+    "ADV-210": {
+      "notCovered": "The repair-jobs switch is reserved for B8. Nothing in B4 starts a job."
+    },
+    "ADV-211": {
+      "notCovered": "The PR-creation switch is reserved for B8. There is no broker in B4."
+    },
+    "ADV-212": {
+      "notCovered": "The release-automation switch is reserved for B9. There is no release controller in B4."
+    },
+    "ADV-213": {
+      "notCovered": "The model-team switch is reserved for B6. There is no model-team call in B4."
+    },
+    "ADV-214": {
+      "tests": [
+        {
+          "file": "src/modules/incident-guard/__tests__/incident-config.service.spec.ts",
+          "title": "shares one read between requests and serves it only inside the cache time"
+        },
+        {
+          "file": "src/modules/incident-guard/__tests__/incident-config.service.spec.ts",
+          "title": "honours its own change at once, also over a read that started before it"
+        }
+      ]
+    },
+    "ADV-215": {
+      "tests": [
+        {
+          "file": "src/modules/incident-guard/__tests__/incident-config.service.spec.ts",
+          "title": "refuses with 503 when the table cannot be read"
+        },
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.authenticity.spec.ts",
+          "title": "refuses with 503 and stores nothing when the switches cannot be read"
+        }
+      ]
+    },
+    "ADV-216": {
+      "note": "The 403 is tested, and the audit row for a refused call is written by the admin filter.",
+      "tests": [
+        {
+          "file": "src/modules/incident-admin/__tests__/incident-admin-denied.filter.spec.ts",
+          "title": "answers the refused account with the 403 and writes one audit row naming the route pattern"
+        },
+        {
+          "file": "src/modules/incident-admin/__tests__/incident-admin.controller.spec.ts",
+          "title": "%s refuses everyone but an admin"
+        },
+        {
+          "file": "src/modules/tunable-settings/utilities/__tests__/incident-settings-actor.resolver.spec.ts",
+          "title": "gives any other role nothing, whatever the token claims"
+        }
+      ]
+    },
+    "ADV-217": {
+      "notCovered": "Unverified: the admin stack of agent-service was not read for step-up authentication (threat model open item 3), and this service has no step-up."
+    },
+    "ADV-218": {
+      "tests": [
+        {
+          "file": "src/modules/incident-guard/__tests__/incident-config.repository.spec.ts",
+          "title": "creates the first row and audits it inside the same transaction"
+        },
+        {
+          "file": "src/modules/incident-guard/__tests__/incident-config.repository.spec.ts",
+          "title": "fails the change when its audit row cannot be written"
+        }
+      ],
+      "note": "The refusal of an update or delete of an audit row is a database trigger in the migration; it is not tested without a live Postgres."
+    },
+    "ADV-219": {
+      "tests": [
+        {
+          "file": "src/modules/incident-guard/__tests__/incident-config.service.spec.ts",
+          "title": "is OFF for every switch, with nobody enrolled, on an empty table"
+        },
+        {
+          "file": "src/modules/incident-keys/__tests__/incident-keys.service.spec.ts",
+          "title": "refuses while the switch is OFF or the account is not enrolled, with one answer"
+        },
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.authenticity.spec.ts",
+          "title": "answers a switched-off service and a missing enrolment with the same body"
+        }
+      ]
+    },
+    "ADV-220": {
+      "note": "Intake and key routes only: no other plane exists in B4.",
+      "tests": [
+        {
+          "file": "src/modules/incident-ingest/__tests__/incident-ingest.authenticity.spec.ts",
+          "title": "ADV-017: a key revoked a moment ago stops working at once"
+        },
+        {
+          "file": "src/modules/incident-keys/__tests__/incident-keys.service.spec.ts",
+          "title": "stops a revoked key at once, with the key it replaced"
+        }
+      ]
+    },
+    "ADV-221": {
+      "tests": [
+        {
+          "file": "src/modules/incident-admin/__tests__/incident-admin.services.spec.ts",
+          "title": "releases an event only after the sanitizer passed it again, with the reason on record"
+        },
+        {
+          "file": "src/modules/incident-admin/__tests__/incident-admin.controller.spec.ts",
+          "title": "needs a real reason to release, and refuses unknown list filters"
+        }
+      ]
+    },
+    "ADV-222": {
+      "notCovered": "No integrity check of the audit table exists in B4; only the append-only trigger does (threat K04)."
+    },
+    "ADV-223": {
+      "note": "Reads are audited with the operator id. No bulk export exists in B4, so the export reason is untested.",
+      "tests": [
+        {
+          "file": "src/modules/incident-admin/__tests__/incident-admin.services.spec.ts",
+          "title": "records every read with the operator id"
+        }
+      ]
+    }
+  }
+}

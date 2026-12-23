@@ -1,0 +1,22 @@
+FROM node:26-bookworm-slim
+RUN node -e "const[a,b,c]=process.versions.node.split('.').map(Number),f={22:[23,4],24:[22,1],26:[12,1]}[a];if(!(a>26||f&&(b>f[0]||b===f[0]&&c>=f[1]))){console.error('Node '+process.version+' is below the CVE-2026-111497 floor');process.exit(1)}"
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY package.json ./package.json
+COPY tools/typescript/ ./tools/typescript/
+COPY .npmrc ./.npmrc
+COPY packages/ ./packages/
+COPY apps/claw-incident-service/ ./apps/claw-incident-service/
+COPY scripts/docker-entrypoint.prod.sh ./scripts/docker-entrypoint.prod.sh
+RUN npm install --ignore-scripts --legacy-peer-deps
+RUN cd /app/packages/shared-constants && npm run build \
+ && cd /app/packages/shared-types && npm run build \
+ && cd /app/packages/shared-utilities && npm run build \
+ && cd /app/packages/shared-rabbitmq && npm run build \
+ && cd /app/packages/shared-settings && npm run build \
+ && cd /app/packages/shared-settings-nest && npm run build \
+ && cd /app/packages/shared-auth && npm run build \
+ && cd /app/packages/shared-entitlements && npm run build
+WORKDIR /app/apps/claw-incident-service
+CMD ["sh", "docker-entrypoint.dev.sh"]

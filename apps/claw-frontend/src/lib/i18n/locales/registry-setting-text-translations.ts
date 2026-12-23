@@ -20,6 +20,7 @@ import { FILE_RENDER_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-te
 import { FILE_TRANSFORM_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/file-transform';
 import { FILE_TRANSLATION_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/file-translation';
 import { FILE_VISUALS_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/file-visuals';
+import { INCIDENT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/incident';
 import { OUTPUT_VERIFY_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/output-verify';
 import { PAYMENT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/payment';
 import { PLATFORM_MEDIA_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/platform-media';
@@ -86,4 +87,5 @@ export const REGISTRY_SETTING_TEXT: RegistrySettingTextDictionary = {
   ...ROUTING_FILE_UNDERSTANDING_SETTING_TEXT,
   ...FILE_DELIVERY_SETTING_TEXT,
   ...PLATFORM_MEDIA_SETTING_TEXT,
+  ...INCIDENT_SETTING_TEXT,
 };

@@ -97,6 +97,18 @@ packages) are not built yet. Ids, status and counts only: never a URL, title, tr
 | `user.notification_requested` kinds `HIGHLIGHTS_READY`, `HIGHLIGHTS_FAILED`, `YOUTUBE_REAUTH_REQUIRED` | live → auth (in-app, email, push) | `params` is `{ readyCount }`, plus `availableUntil` (ISO) on `HIGHLIGHTS_READY` (ADR-249); never a title or link. `HIGHLIGHTS_FAILED` only for a job that ended FAILED (never cancel or delete). Dedupe keys `hl:<jobId>:finished` and `hl-yt-reauth:<accountId>:<tokenVersion>`.                                                              |
 | `user.deleted`                                                                                         | auth → live                       | One subscriber (`AccountDeletionConsumer`): Live deletes its data, then calls the optional `HighlightUserPurgePort`. A failing purge fails the event and the broker retries (3 retries, then the DLQ). Never add a second subscriber for this pattern in live-service: both would share one queue and each would see about half of the events. |
 
+## Incident intake (incident-service, ADR-229, 2026-12-23)
+
+Optional in production (`CLAW_INCIDENT_SERVICE`, off by default). Ids and counts only on the bus: never report text.
+
+| What                     | Producer → Consumer                   | Notes                                                                                                                        |
+| ------------------------ | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `user.deleted`           | auth → incident                       | `IncidentAccountDeletionConsumer`: deletes the account's keys, events and groups. Auth sends it at 0, 1 h and 24 h only      |
+| `incident.events.stored` | incident → incident (own queue + DLQ) | Event ids after a batch is stored; the grouping consumer claims rows, so a repeat counts once. The sweep re-queues lost ones |
+
+A stopped service misses `user.deleted`: a long stop loses an erasure, so intake is closed with the kill switches, not by stopping
+the container ([runbook](../docs/11-runbooks/runbook-incident-service.md)).
+
 ## Deep research jobs (research-service, ADR-307)
 
 | What                                       | Producer → Consumer | Notes                                                                                                                                                                                                                                                                                                                                                                                                              |

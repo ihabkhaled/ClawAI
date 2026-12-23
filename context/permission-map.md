@@ -225,6 +225,16 @@ The other services that host settings use the same two permissions under their o
 `/api/v1/live/admin/tunable-settings` (platform media), `/api/v1/workspace/admin/tunable-settings` (delivery) and
 `/api/v1/file-generations/admin/tunable-settings` (file rendering).
 
+## Incident service (ADR-229, 2026-12-23)
+
+| Endpoint                                                           | Gate                                                                                                                           |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /incidents/challenge`, `POST /incidents/keys`, rotate, revoke | Signed-in user; the account budget; `key_registration` switch                                                                  |
+| `POST /incidents/events`                                           | User token plus an Ed25519 signature per batch; `ingest` and `uploads` switches and enrolment (same 403)                       |
+| `GET /incidents/mine`, `DELETE /incidents/mine`                    | The signed-in user, own rows only                                                                                              |
+| `/incidents/admin/*`                                               | `ADMIN` role plus `ADMIN_SYSTEM_VIEW`; changes also `ADMIN_SETTINGS_MANAGE`. A refused call writes `ADMIN_DENIED` to the audit |
+| `/incidents/admin/tunable-settings`                                | The same two settings permissions (scope `incident`)                                                                           |
+
 ## Files from chat (2026-12-22)
 
 | Action                                  | Gate                                                                                      |

@@ -112,6 +112,12 @@ http {
     # Per-address brake for the whole /api/v1/agent surface (owner decision 2026-11-28, ADR-230).
     # Generous on purpose: signed-in extensions poll; it only stops a flood from one address.
     limit_req_zone $binary_remote_addr zone=agent_api:10m rate=300r/m;
+    # Diagnostic reports from the coding agent (incident-service, ADR-229, threats F01 and F07). A device sends a small
+    # batch now and then; the per-account and per-key budgets live in the service and fail closed. Its own connection
+    # cap as well: a slow body may hold only a few connections, not the 100 of per_ip_conn. Never exempts a private
+    # source address, like chat_send.
+    limit_req_zone $binary_remote_addr zone=incident_ingest:10m rate=60r/m;
+    limit_conn_zone $binary_remote_addr zone=incident_conn:10m;
     # Chat send, in-thread search and the AI-backed deep-research job queue. Same rationale and
     # sizing as nginx.conf (docs/11-runbooks/dos-resilience-controls.md §1):
     # keyed unconditionally on $binary_remote_addr, never exempted for a private source address.
@@ -372,6 +378,7 @@ http {
     map $host $origin_thread_generation { default "${CLAW_THREAD_GENERATION_ORIGIN}"; }
     map $host $origin_plugin          { default "${CLAW_PLUGIN_ORIGIN}"; }
     map $host $origin_live            { default "${CLAW_LIVE_ORIGIN}"; }
+    map $host $origin_incident        { default "${CLAW_INCIDENT_ORIGIN}"; }
     map $host $origin_watchdog        { default "${CLAW_WATCHDOG_ORIGIN}"; }
     map $host $origin_chat            { default "${CLAW_CHAT_ORIGIN}"; }
     map $host $origin_connector       { default "${CLAW_CONNECTOR_ORIGIN}"; }
@@ -679,6 +686,21 @@ http {
             proxy_pass $backend;
             proxy_send_timeout 300s;
             proxy_read_timeout 300s;
+        }
+
+        # Incident intake (incident-service, Wolverine B4, ADR-229). Same limits as locations.conf: a small body, short
+        # timeouts, few connections. per_ip_conn is restated because an own limit_conn drops the inherited one.
+        location /api/v1/incidents {
+            set $backend https://$origin_incident;
+            proxy_pass $backend;
+            client_max_body_size 256k;
+            client_body_timeout 10s;
+            proxy_read_timeout 30s;
+            limit_conn incident_conn 10;
+            limit_conn per_ip_conn 100;
+            limit_req zone=incident_ingest burst=30 nodelay;
+            limit_req zone=claw_general burst=400 nodelay;
+            limit_req zone=claw_crawler burst=150 nodelay;
         }
 
         # Live Intelligence (live-service, ADR-221). Public prefix only; /api/v1/internal/ stays closed.

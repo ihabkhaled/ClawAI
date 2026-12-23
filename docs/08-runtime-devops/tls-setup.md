@@ -107,7 +107,7 @@ When you add a new microservice, you must:
 1. **Add its hostname** to the SAN list in both `install-tls.sh` and
    `install-tls.ps1` (the `HOSTS` array)
    (today the array ends with `threads-service`, `thread-generation-service`,
-   `plugin-service`, `live-service`). The one exception is `security-watchdog`: it
+   `plugin-service`, `live-service`, `incident-service`). The one exception is `security-watchdog`: it
    serves plain http on the internal network (port 4100, no host port, no `HOSTS`
    entry), so the admin bearer token crosses only the docker bridge between nginx and it;
    moving it to https means a certificate re-issue (a maintenance window, see

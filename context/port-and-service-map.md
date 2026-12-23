@@ -36,10 +36,11 @@ The canonical port table. Ground truth: `.ai/manifests/ports.json` (the 18
 | plugin            | 4021     | shared-constants                  | PostgreSQL (`claw_plugin`)                          |
 | live              | 4022     | shared-constants                  | PostgreSQL (`claw_live`), Redis                     |
 | convert-worker    | 4023     | shared-convert                    | none (internal network with file-service only)      |
+| incident          | 4024     | shared-constants                  | PostgreSQL (`claw_incident`), Redis                 |
 | security-watchdog | 4100     | shared-constants                  | MongoDB (`claw_security_watchdog`)                  |
 
 Backend services occupy **4001–4022** contiguously, except the existing
-client-logs/server-logs env-only ports 4010–4011. `convert-worker` holds 4023, plain http on a network only file-service shares; new services continue at 4024. `security-watchdog` is the exception: port 4100, plain http, no host port; only its dashboard API is routed by nginx.
+client-logs/server-logs env-only ports 4010–4011. `convert-worker` holds 4023, plain http on a network only file-service shares; `incident-service` holds 4024 (in production only while `CLAW_INCIDENT_SERVICE=true`); new services continue at 4025. `security-watchdog` is the exception: port 4100, plain http, no host port; only its dashboard API is routed by nginx.
 
 ## ⚠️ The client-logs / server-logs env-only gap
 

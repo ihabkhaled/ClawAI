@@ -732,6 +732,9 @@ services:
       <<: *development-watch-environment
       # Names the watchdog's host to the outbound-request guard so health-service may probe it.
       SECURITY_WATCHDOG_SERVICE_URL: http://security-watchdog:4100
+      # The same for incident-service, which always runs in development, so it is always probed here.
+      INCIDENT_SERVICE_URL: https://incident-service:4024
+      CLAW_INCIDENT_SERVICE: 'true'
     ports:
       - '4009:4009'
     volumes:
@@ -1205,6 +1208,58 @@ services:
           'node',
           '-e',
           "require('node:https').get('https://localhost:4021/api/v1/health', { rejectUnauthorized: false }, (response) => process.exit(response.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 45s
+    networks:
+      - claw-network
+
+  # ---------------------------------------------------------------------------
+  # Incident Service (Wolverine B4, ADR-229). Always on in development; its kill switches are still off by default.
+  # ---------------------------------------------------------------------------
+  incident-service:
+    labels:
+      claw.service: incident-service
+    logging: *claw-logging
+    build:
+      context: ..
+      dockerfile: apps/claw-incident-service/Dockerfile.dev
+    container_name: claw-incident-service
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    env_file: ../.env
+    environment:
+      <<: *development-watch-environment
+      # A .env written before this service existed has no value; the default matches pg-incident's development default.
+      INCIDENT_DATABASE_URL: ${INCIDENT_DATABASE_URL:-postgresql://claw:${PG_INCIDENT_PASSWORD:-claw_secret}@pg-incident:5432/claw_incident?schema=public}
+    depends_on:
+      pg-incident:
+        condition: service_healthy
+    ports:
+      - '4024:4024'
+    volumes:
+      - ../apps/claw-incident-service/package.json:/app/apps/claw-incident-service/package.json:ro
+      - ../apps/claw-incident-service/prisma:/app/apps/claw-incident-service/prisma:ro
+      - ../apps/claw-incident-service/prisma.config.ts:/app/apps/claw-incident-service/prisma.config.ts:ro
+      - ../apps/claw-incident-service/tsconfig.json:/app/apps/claw-incident-service/tsconfig.json:ro
+      - ../apps/claw-incident-service/tsconfig.build.json:/app/apps/claw-incident-service/tsconfig.build.json:ro
+      - ../apps/claw-incident-service/src:/app/apps/claw-incident-service/src
+      - ../tools:/app/tools:ro
+      - ../certs:/certs:ro
+    # TLS is enabled inside the service container. Its loopback probe accepts
+    # the local certificate and uses Node because this image has no wget.
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "require('node:https').get('https://localhost:4024/api/v1/health', { rejectUnauthorized: false }, (response) => process.exit(response.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))",
         ]
       interval: 15s
       timeout: 10s

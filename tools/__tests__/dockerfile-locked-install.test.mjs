@@ -82,8 +82,8 @@ const builtPackages = (app) =>
     ].map((match) => match[1]),
   );
 
-test('all 24 production images are checked', () => {
-  assert.equal(SERVICES.length, 24, SERVICES.join(', '));
+test('all 25 production images are checked', () => {
+  assert.equal(SERVICES.length, 25, SERVICES.join(', '));
 });
 
 test('no production image resolves a dependency outside the lockfile', () => {

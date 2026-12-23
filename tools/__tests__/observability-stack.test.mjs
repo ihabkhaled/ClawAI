@@ -237,6 +237,8 @@ const MEDIA_SCRAPES = {
   'claw-routing-settings': { host: 'routing-service', port: 4004 },
   // The settings registries of live, workspace and file generation (ADR-300).
   'claw-live-settings': { host: 'live-service', port: 4022 },
+  // Optional in production, so it is found by name: no container means no target.
+  'claw-incident': { host: 'incident-service', port: 4024 },
   'claw-workspace-settings': { host: 'workspace-service', port: 4014 },
   'claw-file-generation-settings': { host: 'file-generation-service', port: 4013 },
 };

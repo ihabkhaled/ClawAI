@@ -68,6 +68,11 @@ runs independently, so its failures cannot change the `CI` workflow conclusion.
 | `submodule-integrity`                     | always                                                       | The coding-agent submodule pointer exists upstream                                                                                                                                   |
 | `CI success`                              | always                                                       | Required gates above; Policy is advisory                                                                                                                                             |
 
+The `test` job of `claw-incident-service` has one extra step, `node tools/incident/adversarial-suite.mjs check`: every
+B4 case of the [adversarial catalog](../16-quality-engineering/wolverine-adversarial-suite-catalog.md) is claimed in
+`apps/claw-incident-service/adversarial-cases.json` by a test that exists and is not skipped, or is listed there as not
+covered with a reason. A change that does not affect that service never runs it.
+
 Matrix jobs do not install or build anything themselves: the local
 [`prepare`](../../.github/actions/prepare/action.yml) action restores
 `node_modules` from the setup job's cache (falling back to `npm ci` on a miss) and

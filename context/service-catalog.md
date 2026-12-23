@@ -184,6 +184,13 @@ research, and workspace add `@claw/shared-auth`. auth, payment, routing and chat
 - **Owns:** `claw_live` PostgreSQL (streams, processing runs, transcript segments, feed events and versions, translations, memory snapshots, viewer sessions and coverage, usage months and charges, billing state, provider costs, versioned policy, run tombstones) and the Redis keys `live:*` / `claw:live:*` (presence, SSE fan-out and replay).
 - **Responsibility:** one shared processing run per source and mode (chunked ffmpeg audio, STT through file-service, summaries through a platform-paid model chain), per-viewer sessions, hybrid billing (free monthly seconds, then PAYG blocks), admin policy and the `user.deleted` purge (pending). It also hands public platform audio and video back as a file for chat (ADR-320). Needs ffmpeg in both images. Skeleton only so far (health, config, auth guards, first migration, default policy seeder). Contract: [live-intelligence-architecture](../docs/03-architecture/live-intelligence-architecture.md); decision [ADR-221](../docs/13-adr/adr-221-live-intelligence-shared-live-stream-analysis.md).
 
+## claw-incident-service — :4024 · coding-agent diagnostic reports
+
+- **Path:** `apps/claw-incident-service` · **Gateway:** `/api/v1/incidents` (own edge limits: 256 KB body, `incident_ingest` rate zone, `incident_conn` connection cap)
+- **Owns:** `claw_incident` PostgreSQL (installation keys, sanitized events, grouped incidents, counters, kill switches, audit) and its Redis budgets and nonces, which fail closed.
+- **Responsibility:** accept signed, opt-in reports from the coding agent, store and group them, let a user see and delete their own. A report is attacker-controlled text: it is stored, never acted on, and no route calls a model, a shell, git or a deploy (ADR-229).
+- **Production:** optional. The container exists only while `CLAW_INCIDENT_SERVICE=true`; the intake then still waits for its database kill switches. Guide: [service-guide-incident](../docs/04-backend/service-guide-incident.md).
+
 ## claw-convert-worker — :4023 · file conversion
 
 - **Path:** `apps/claw-convert-worker` · **Gateway:** none. One internal network, `claw-convert-link`, shared only with file-service, its only caller.

@@ -216,6 +216,14 @@ Where the plan and the code disagree. Each is reflected in the decisions above.
 8. **Throttler bypass.** The shared throttler skips any request carrying the inter-service token. The plan does not mention it.
    The intake must not depend on that throttler.
 
+## Update 2026-12-23: what B4 built
+
+The intake service exists (`apps/claw-incident-service`), off by default in production and behind the kill switches. Review fixes
+the same day: switching it off keeps the service up (a stopped service keeps expired data and can lose an erasure), the lookup of
+a signing key is charged first, a refused admin call is audited (`ADMIN_DENIED`), `ingest` and `uploads` both gate the intake,
+the sweep also deletes replaced and revoked keys, and the sweep and body-read limits are registry settings. See the
+[service guide](../04-backend/service-guide-incident.md).
+
 ## What would make this stale
 
 - A second consumer of the incident store outside claw-incident-service, or a need to merge it back into another service.

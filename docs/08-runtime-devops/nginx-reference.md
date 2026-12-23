@@ -159,6 +159,12 @@ All routes are prefixed with `/api/v1/`. Nginx uses dynamic variables for upstre
 | `/api/v1/live/streams/:id/hls/*`   | `https://live-service:4022` | Same-origin HLS proxy: regex location, `proxy_buffering off`                                              |
 | `/api/v1/live/*`                   | `https://live-service:4022` | Sessions, history, usage, admin. `/api/v1/internal/*` is never routed (closed by the 404 block)           |
 
+### Incident Service (port 4024)
+
+| Frontend Path         | Backend Destination             | Notes                                                                                                                                                                                                                                                                       |
+| --------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/api/v1/incidents/*` | `https://incident-service:4024` | Reports, installation keys, own data, admin. `client_max_body_size 256k`, `client_body_timeout 10s`, `limit_req zone=incident_ingest` (60 a minute per address, burst 30), `limit_conn incident_conn 10`. A 502 while the service is switched off (`CLAW_INCIDENT_SERVICE`) |
+
 ### Highlight Studio (live-service, port 4022)
 
 live-service's Highlight worker gateway (`/api/v1/internal/highlight-worker/`, ADR-237) is never routed: both edge

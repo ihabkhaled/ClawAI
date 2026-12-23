@@ -49,6 +49,7 @@ export const COMPONENT_MEMBERS: readonly ComponentMembers[] = [
       'thread-generation-service',
       'plugin-service',
       'live-service',
+      'incident-service',
       'security-watchdog',
     ],
   },

@@ -256,6 +256,10 @@ jobs:
           npm run test --workspace="$WORKSPACE" -- \
             --coverage --coverage.reporter=text-summary --coverage.reporter=json-summary --coverage.reporter=lcov \
             "${floor[@]}"
+      # Only this service's own matrix job runs it, so an unrelated change neither starts nor waits for it.
+      - name: Adversarial intake cases are claimed (incident service only)
+        if: ${{ !cancelled() && matrix.dir == 'apps/claw-incident-service' }}
+        run: node tools/incident/adversarial-suite.mjs check
       - name: Repo-relative lcov for the changed-lines check
         run: node tools/coverage/changed-lines.mjs normalize ${{ matrix.dir }} ${{ matrix.dir }}/coverage/lcov.info > lcov-${{ matrix.slug }}.info
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -294,7 +294,7 @@
       "port": 4009,
       "portSource": "shared-constants",
       "prismaModels": [],
-      "testFiles": 18,
+      "testFiles": 19,
       "testRunner": "vitest"
     },
     {
@@ -323,6 +323,37 @@
         "VideoGenerationAsset"
       ],
       "testFiles": 67,
+      "testRunner": "vitest"
+    },
+    {
+      "database": "postgresql",
+      "dir": "apps/claw-incident-service",
+      "endpointCount": 18,
+      "internalDeps": [
+        "@claw/shared-auth",
+        "@claw/shared-constants",
+        "@claw/shared-entitlements",
+        "@claw/shared-rabbitmq",
+        "@claw/shared-settings",
+        "@claw/shared-settings-nest",
+        "@claw/shared-types",
+        "@claw/shared-utilities"
+      ],
+      "mongooseModels": [],
+      "name": "claw-incident-service",
+      "port": 4024,
+      "portSource": "shared-constants",
+      "prismaModels": [
+        "Incident",
+        "IncidentAudit",
+        "IncidentConfig",
+        "IncidentCounter",
+        "IncidentEvent",
+        "InstallationKey",
+        "TunableSetting",
+        "TunableSettingHistory"
+      ],
+      "testFiles": 39,
       "testRunner": "vitest"
     },
     {

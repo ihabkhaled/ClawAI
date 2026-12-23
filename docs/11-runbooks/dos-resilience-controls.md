@@ -16,6 +16,8 @@ git-ignored `.clawai-lab/`.
   - `research_deep_jobs:10m rate=10r/m` — the AI-backed deep-research job queue
     (`POST /api/v1/research/deep/jobs`). Keyed through a `map` on the method, so only the POST counts:
     the page polls the same URL with GET every 4 s and was getting 429.
+  - `incident_ingest:10m rate=60r/m` (2026-12-23) — coding-agent reports (`/api/v1/incidents`), with a 256 KB body cap and
+    `limit_conn incident_conn 10`. Test: `tools/__tests__/incident-nginx-routing.test.mjs`.
 - **`infra/nginx/locations.conf` and the distributed template** each gained three new `location`
   blocks (`location = /api/v1/chat-messages`, `location ~ ^/api/v1/chat-messages/thread/[^/]+/search$`,
   `location = /api/v1/research/deep/jobs`) applying the matching zone, and repeating

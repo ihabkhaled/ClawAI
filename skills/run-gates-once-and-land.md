@@ -126,3 +126,5 @@ Prisma-schema change earns the full stop → rm → rmi → build cycle.
 - The `uptime-check` gate has two CI jobs: `health` (the public health URL answers) and
   `watchdog` (the security watchdog's public check says ok). It is `ci-only` and advisory,
   so no commit can run it.
+- `incident-adversarial-claims` is `ci-only` too: it compares the adversarial catalog with the full suite of
+  claw-incident-service. By hand: `node tools/incident/adversarial-suite.mjs run`.

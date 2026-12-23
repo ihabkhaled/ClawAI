@@ -151,6 +151,20 @@ scrape_configs:
     static_configs:
       - targets: ['live-service:4022']
 
+  # incident-service: its counters (claw_incident_*) and settings registry (claw_incident_settings_*). Discovered by
+  # name because the container is optional (CLAW_INCIDENT_SERVICE): switched off, there is no target, not a down one.
+  - job_name: claw-incident
+    metrics_path: /api/v1/metrics
+    scheme: https
+    tls_config:
+      ca_file: /certs/rootCA.pem
+      server_name: incident-service
+    dns_sd_configs:
+      - names: ['incident-service']
+        type: A
+        port: 4024
+        refresh_interval: 30s
+
   - job_name: claw-workspace-settings
     metrics_path: /api/v1/metrics
     scheme: https

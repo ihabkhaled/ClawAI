@@ -1,4 +1,4 @@
-import { type DependencyProbe } from '../types/health.types';
+import { type DependencyProbe, type OptionalService } from '../types/health.types';
 
 export const SERVICE_URLS: Record<string, string> = {
   'auth-service': 'https://auth-service:4001/api/v1/health',
@@ -22,9 +22,22 @@ export const SERVICE_URLS: Record<string, string> = {
   'thread-generation-service': 'https://thread-generation-service:4020/api/v1/health',
   'plugin-service': 'https://plugin-service:4021/api/v1/health',
   'live-service': 'https://live-service:4022/api/v1/health',
+  // OPTIONAL_SERVICES: probed only when CLAW_INCIDENT_SERVICE=true.
+  'incident-service': 'https://incident-service:4024/api/v1/health',
   // Plain http: the watchdog has no TLS and no shared packages (ADR-274). `/api/v1/health` is 200 while it serves.
   'security-watchdog': 'http://security-watchdog:4100/api/v1/health',
 };
+
+/**
+ * Services a host may leave out on purpose, each with the variable that turns it on. Switched off, the service is not
+ * probed and is listed as a disabled dependency, so a host that never ran it is not reported degraded.
+ */
+export const OPTIONAL_SERVICES: readonly OptionalService[] = [
+  { name: 'incident-service', variable: 'CLAW_INCIDENT_SERVICE' },
+];
+
+/** The values that turn an optional service on: the same three scripts/deploy-prod.sh and scripts/claw.sh accept. */
+export const OPTIONAL_SERVICE_ON_VALUES: readonly string[] = ['true', '1', 'yes'];
 
 export const HEALTH_CHECK_TIMEOUT_MS = 5000;
 

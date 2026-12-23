@@ -32,6 +32,7 @@ copies with imports (extend-don't-parallelize).
 Recent additions to the leaf packages (2026-10-13): `shared-types` gained the `PLUGINS_*` permissions and the owner-only Thread generation
 progress, save-proposal and observability page contracts; `shared-constants` gained `PLUGIN_SERVICE` / `PLUGIN_SERVICE_PORT` (4021);
 `shared-entitlements` plan payloads carry `allowPlugins` and the `maxInstalledPlugins` / `maxUserMcpServers` limits, plus `maxPluginCallsPerDay` (the metered `PLUGIN_CALLS` allowance), where `null` = unlimited and `0` = disabled.
+2026-12-23: `shared-constants` gained `INCIDENT_SERVICE` / `INCIDENT_SERVICE_PORT` (4024). 4023 is the convert worker, which is not a Nest service.
 
 Dependency DAG (from the manifest): `shared-types` and `shared-constants` are
 leaves; `shared-utilities` and `shared-rabbitmq` → both leaves;

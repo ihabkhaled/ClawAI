@@ -378,6 +378,35 @@ services:
       retries: 5
     networks:
       - claw-network
+  # PostgreSQL (Incident Service). Behind the `incident` profile, created only when CLAW_INCIDENT_SERVICE=true.
+  # The password is NOT `:?` like the others on purpose: compose interpolates every file before it looks at profiles,
+  # so a `:?` here would fail every production deploy until the server's .env had a value for a database it does not
+  # run. Empty is still fail-closed: the postgres image refuses to initialise with an empty superuser password, and
+  # the deploy preflight (scripts/prod-required-env.manifest) demands a strong one before the service is rolled out.
+  pg-incident:
+    labels:
+      claw.service: pg-incident
+    logging: *claw-logging
+    profiles: ['incident']
+    image: pgvector/pgvector:pg16
+    container_name: claw-pg-incident
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${PG_INCIDENT_USER:-claw}
+      POSTGRES_PASSWORD: ${PG_INCIDENT_PASSWORD:-}
+      POSTGRES_DB: ${PG_INCIDENT_DB:-claw_incident}
+    ports:
+      - '127.0.0.1:${PG_INCIDENT_PORT:-5461}:5432'
+    volumes:
+      - pg-incident-data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        ['CMD-SHELL', 'pg_isready -U ${PG_INCIDENT_USER:-claw} -d ${PG_INCIDENT_DB:-claw_incident}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - claw-network
   # PostgreSQL (Payment Service)
   #
   # Owns billing customers, subscriptions, checkout sessions, transactions,
@@ -739,6 +768,8 @@ volumes:
     driver: local
   pg-plugin-data:
   pg-live-data:
+    driver: local
+  pg-incident-data:
     driver: local
 
 networks:

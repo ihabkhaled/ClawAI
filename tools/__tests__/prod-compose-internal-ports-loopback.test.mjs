@@ -93,6 +93,47 @@ test('isRequiredVariable accepts only ${VAR:?message}', () => {
   assert.equal(isRequiredVariable('claw_secret'), false);
 });
 
+/**
+ * Databases of a service that production may leave out (compose profile). Compose interpolates the whole file before it
+ * looks at profiles, so `:?` here would stop every deploy of a host that does not run the service. Only an EMPTY
+ * default is accepted: the postgres image refuses to initialise with an empty superuser password, so there is still no
+ * well-known password to fall back to, and the deploy preflight demands a strong one before the service rolls out.
+ */
+const OPTIONAL_DATABASES = new Map([['pg-incident', 'incident']]);
+
+function isOptionalDatabasePassword(name, service, key, value) {
+  const profile = OPTIONAL_DATABASES.get(name);
+  return (
+    profile !== undefined &&
+    key === 'POSTGRES_PASSWORD' &&
+    service.profiles?.length === 1 &&
+    service.profiles[0] === profile &&
+    /^\$\{PG_[A-Z_]+_PASSWORD:-\}$/u.test(value)
+  );
+}
+
+test('an optional database may default to an EMPTY password only, and only behind its own profile', () => {
+  const profiled = { profiles: ['incident'] };
+  const key = 'POSTGRES_PASSWORD';
+  const empty = '${PG_INCIDENT_PASSWORD:-}';
+  assert.equal(isOptionalDatabasePassword('pg-incident', profiled, key, empty), true);
+  assert.equal(
+    isOptionalDatabasePassword('pg-incident', profiled, key, '${PG_INCIDENT_PASSWORD:-weak}'),
+    false,
+  );
+  assert.equal(isOptionalDatabasePassword('pg-incident', {}, key, empty), false);
+  assert.equal(isOptionalDatabasePassword('pg-auth', profiled, key, empty), false);
+});
+
+test('an optional database never switches password authentication off', () => {
+  const compose = parse(
+    fs.readFileSync(repoPath('docker/docker-compose.prod.databases.yml'), 'utf8'),
+  );
+  for (const name of OPTIONAL_DATABASES.keys()) {
+    assert.equal(compose.services[name].environment.POSTGRES_HOST_AUTH_METHOD, undefined, name);
+  }
+});
+
 for (const relative of PROD_COMPOSE) {
   const compose = parse(fs.readFileSync(repoPath(relative), 'utf8'));
   test(`${relative} has no data-store password with a default`, () => {
@@ -107,7 +148,10 @@ for (const relative of PROD_COMPOSE) {
           )
         : (service.environment ?? {});
       return PASSWORD_KEYS.filter(
-        (key) => key in environment && !isRequiredVariable(environment[key]),
+        (key) =>
+          key in environment &&
+          !isRequiredVariable(environment[key]) &&
+          !isOptionalDatabasePassword(name, service, key, environment[key]),
       ).map((key) => `${name}: ${key}=${JSON.stringify(environment[key])}`);
     });
     assert.deepEqual(weak, [], `passwords that can fall back to a default:\n${weak.join('\n')}`);

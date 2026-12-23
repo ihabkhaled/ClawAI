@@ -540,6 +540,9 @@ services:
       # Names the watchdog's host to the outbound-request guard (hosts come from *_SERVICE_URL variables) so
       # health-service may probe it. A constant of the stack, not a per-deployment secret: no .env entry needed.
       SECURITY_WATCHDOG_SERVICE_URL: http://security-watchdog:4100
+      # The same for incident-service. Here and not in the .env manifest: health-service must deploy on a host whose .env
+      # knows nothing of it. It is probed only when CLAW_INCIDENT_SERVICE=true (.env).
+      INCIDENT_SERVICE_URL: https://incident-service:4024
     ports:
       - '127.0.0.1:4009:4009'
     volumes:
@@ -1022,6 +1025,60 @@ services:
           'node',
           '-e',
           "require('node:https').get('https://localhost:4021/api/v1/health', { rejectUnauthorized: false }, (response) => process.exit(response.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 45s
+    networks:
+      - claw-network
+
+  # ---------------------------------------------------------------------------
+  # Incident Service (Wolverine B4, ADR-229): signed diagnostic reports from the coding agent. It stores hostile text
+  # and acts on nothing.
+  # Behind the `incident` profile: the container exists only when CLAW_INCIDENT_SERVICE=true in the production .env
+  # (scripts/deploy-prod.sh and scripts/claw.sh map it to the profile). Without it the deploy neither builds nor
+  # checks this service. First start: docs/11-runbooks/runbook-incident-service.md.
+  # ---------------------------------------------------------------------------
+  incident-service:
+    labels:
+      claw.service: incident-service
+    logging: *claw-logging
+    profiles: ['incident']
+    build:
+      context: ..
+      dockerfile: apps/claw-incident-service/Dockerfile
+    container_name: claw-incident-service
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 768m
+    pids_limit: 256
+    env_file: ../.env
+    environment:
+      # This process parses attacker-controlled text. It never needs these keys, so it is not given them (threat A14).
+      ENCRYPTION_KEY: ''
+      PLUGIN_ENCRYPTION_KEY: ''
+      PAYMENT_TOKEN_ENCRYPTION_KEY: ''
+      HIGHLIGHT_WORKER_TOKEN: ''
+    depends_on:
+      pg-incident:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:4024:4024'
+    volumes:
+      - ../certs:/certs:ro
+    # TLS is enabled inside the service container. Its loopback probe accepts
+    # the local certificate and uses Node because this image has no wget.
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "require('node:https').get('https://localhost:4024/api/v1/health', { rejectUnauthorized: false }, (response) => process.exit(response.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))",
         ]
       interval: 15s
       timeout: 10s

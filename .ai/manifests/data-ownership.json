@@ -179,6 +179,21 @@
       "database": "postgresql",
       "mongooseModels": [],
       "prismaModels": [
+        "Incident",
+        "IncidentAudit",
+        "IncidentConfig",
+        "IncidentCounter",
+        "IncidentEvent",
+        "InstallationKey",
+        "TunableSetting",
+        "TunableSettingHistory"
+      ],
+      "service": "claw-incident-service"
+    },
+    {
+      "database": "postgresql",
+      "mongooseModels": [],
+      "prismaModels": [
         "HighlightAsset",
         "HighlightCandidate",
         "HighlightClip",

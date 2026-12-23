@@ -6,7 +6,7 @@ The npm-workspace inventory. Ground truth: root `package.json`
 (`"workspaces": ["packages/*", "apps/*"]`), `.ai/manifests/services.json`,
 `.ai/manifests/packages.json`, `.ai/manifests/tests.json`.
 
-**Total workspaces: <!-- count:workspaces -->35<!-- /count -->** = <!-- count:sharedPackages -->10<!-- /count --> shared packages + <!-- count:services -->22<!-- /count --> backend services + 1 frontend.
+**Total workspaces: <!-- count:workspaces -->36<!-- /count -->** = <!-- count:sharedPackages -->10<!-- /count --> shared packages + <!-- count:services -->23<!-- /count --> backend services + 1 frontend.
 
 ## Shared packages (`packages/`)
 
@@ -51,6 +51,9 @@ edges: `.ai/manifests/workspace-dependency-graph.json`.
 | claw-threads-service           | 4019            | none     | 2          | 1         |
 | claw-thread-generation-service | 4020            | Postgres | 2          | 1         |
 
+Not in the table (added by hand, 2026-12-23): `claw-incident-service` (4024, Postgres `claw_incident` + Redis, optional in
+production) takes signed diagnostic reports from the coding agent. See [service-catalog.md](service-catalog.md).
+
 Counts from `.ai/manifests/services.json` + `tests.json`. The
 env-only-port note for client-logs/server-logs is expanded in
 [port-and-service-map.md](port-and-service-map.md).
@@ -63,7 +66,7 @@ env-only-port note for client-logs/server-logs is expanded in
 
 ## Test totals
 
-<!-- count:specFiles -->5132<!-- /count --> test files across the monorepo (`.ai/manifests/tests.json`). Every backend
+<!-- count:specFiles -->5172<!-- /count --> test files across the monorepo (`.ai/manifests/tests.json`). Every backend
 
 service, shared package and the frontend uses **vitest** (ADR-099). See
 [testing-map.md](testing-map.md).

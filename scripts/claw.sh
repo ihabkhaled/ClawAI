@@ -99,6 +99,18 @@ if [ -n "$SCRAPER_PROFILES" ]; then
   export COMPOSE_PROFILES="${COMPOSE_PROFILES:+$COMPOSE_PROFILES,}$SCRAPER_PROFILES"
 fi
 
+# ─── Incident service (Wolverine B4) ─────────────────────────────────────────
+# CLAW_INCIDENT_SERVICE=true turns on the `incident` compose profile, which production's incident-service and
+# pg-incident sit behind (development has no profile on them: they always run). Default: off.
+# Precedence: CLAW_INCIDENT_SERVICE env > .env > off. scripts/deploy-prod.sh reads it the same way.
+INCIDENT_SERVICE_FLAG="${CLAW_INCIDENT_SERVICE:-}"
+if [ -z "$INCIDENT_SERVICE_FLAG" ] && [ -f "$PROJECT_ROOT/.env" ]; then
+  INCIDENT_SERVICE_FLAG="$(grep -E '^CLAW_INCIDENT_SERVICE=' "$PROJECT_ROOT/.env" | tail -1 | cut -d= -f2- | tr -d '\r' || true)"
+fi
+case "$(printf '%s' "$INCIDENT_SERVICE_FLAG" | tr '[:upper:]' '[:lower:]')" in
+  true|1|yes) export COMPOSE_PROFILES="${COMPOSE_PROFILES:+$COMPOSE_PROFILES,}incident" ;;
+esac
+
 # Compose files for this mode
 if [ "$MODE" = "prod" ]; then
   DB_FILE="$PROJECT_ROOT/docker/docker-compose.prod.databases.yml"
@@ -336,7 +348,7 @@ case "$1" in
     # was invoked without the flag. Harmless when nothing profiled is running.
     # Scraper profiles too (ADR-121), so sidecars from an earlier run go as well.
     # highlight-scan: the optional upload scanner of Highlight Studio (ADR-259), so `down` removes it too.
-    export COMPOSE_PROFILES="local-ai,highlight-scan,$ALL_SCRAPER_PROFILES"
+    export COMPOSE_PROFILES="local-ai,highlight-scan,incident,$ALL_SCRAPER_PROFILES"
     SVC_FLAGS=$(build_svc_compose_flags)
     OLLAMA_FLAGS=$(build_ollama_compose_flags)
     # shellcheck disable=SC2086
@@ -357,7 +369,7 @@ case "$1" in
     if [ "${CLAW_FORCE:-0}" != "1" ]; then
       echo "This will WIPE every Claw postgres database (auth, chat, connector,"
       echo "routing, memory, files, ollama, images, file-generations, workspace,"
-      echo "agent, research, payments, llamacpp, thread-generation, threads, plugin, live),"
+      echo "agent, research, payments, llamacpp, thread-generation, threads, plugin, live, incident),"
       echo "MongoDB, and RabbitMQ state, plus the Highlight Studio work and clip files"
       echo "(their database rows go with the live database, so the files would be orphans)."
       echo "That INCLUDES the payment database: subscriptions, invoices and"
@@ -398,6 +410,7 @@ case "$1" in
       claw_pg-threads-data \
       claw_pg-plugin-data \
       claw_pg-live-data \
+      claw_pg-incident-data \
       claw_highlight-work-data \
       claw_highlight-clips-data \
     ; do
@@ -523,7 +536,7 @@ case "$1" in
   status)
     detect_gpu
     # Force the profile so the status view includes any running local runtime.
-    export COMPOSE_PROFILES="local-ai,highlight-scan,$ALL_SCRAPER_PROFILES"
+    export COMPOSE_PROFILES="local-ai,highlight-scan,incident,$ALL_SCRAPER_PROFILES"
     SVC_FLAGS=$(build_svc_compose_flags)
     OLLAMA_FLAGS=$(build_ollama_compose_flags)
     echo "=== ClawAI Status ($MODE mode, gpu=$GPU_VENDOR, local-ai=$LOCAL_AI) ==="

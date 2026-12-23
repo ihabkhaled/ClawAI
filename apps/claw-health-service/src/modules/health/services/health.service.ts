@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ServiceStatus } from '@claw/shared-types';
 import { httpGet } from '@common/utilities';
+import { AppConfig } from '../../../app/config/app.config';
 import {
   DEPENDENCY_PROBES,
   HEALTH_CHECK_TIMEOUT_MS,
@@ -16,6 +17,7 @@ import {
   deriveDependencyResults,
   deriveDisabledDependencies,
 } from '../utilities/dependency-health.utility';
+import { switchedOffServices } from '../utilities/optional-services.utility';
 import { AggregatedHealthStatus } from '../enums/aggregated-health-status.enum';
 
 @Injectable()
@@ -27,7 +29,8 @@ export class HealthService {
   async checkAll(): Promise<AggregatedHealth> {
     this.logger.debug(`checkAll: input services=${String(Object.keys(SERVICE_URLS).length)}`);
     try {
-      const entries = Object.entries(SERVICE_URLS);
+      const switchedOff = switchedOffServices(AppConfig.get());
+      const entries = Object.entries(SERVICE_URLS).filter(([name]) => !switchedOff.includes(name));
       const outcomes = await Promise.all(
         entries.map(([name, url]) => this.checkService(name, url)),
       );
@@ -64,7 +67,10 @@ export class HealthService {
         timestamp: new Date().toISOString(),
         services: results,
         summary,
-        disabledDependencies: deriveDisabledDependencies(DEPENDENCY_PROBES, bodiesBySource),
+        disabledDependencies: [
+          ...switchedOff,
+          ...deriveDisabledDependencies(DEPENDENCY_PROBES, bodiesBySource),
+        ],
       };
     } catch (error) {
       this.logger.error(`checkAll: failed — ${(error as Error).message}`);

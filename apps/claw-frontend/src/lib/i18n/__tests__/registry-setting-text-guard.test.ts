@@ -120,6 +120,11 @@ const SCOPES: readonly ScopeRow[] = [
     ],
   },
   {
+    scope: 'incident',
+    service: 'claw-incident-service',
+    files: ['incident.settings.ts'],
+  },
+  {
     scope: 'research',
     service: 'claw-research-service',
     files: [

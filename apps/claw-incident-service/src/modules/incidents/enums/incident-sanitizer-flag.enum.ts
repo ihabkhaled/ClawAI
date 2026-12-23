@@ -1,0 +1,12 @@
+/** What the sanitizer changed or noticed in one event. Stored in `sanitizer_flags`. */
+export enum IncidentSanitizerFlag {
+  SECRET_REDACTED = 'SECRET_REDACTED',
+  URL_REMOVED = 'URL_REMOVED',
+  PATH_REDUCED = 'PATH_REDUCED',
+  BIDI_REMOVED = 'BIDI_REMOVED',
+  ZERO_WIDTH_REMOVED = 'ZERO_WIDTH_REMOVED',
+  CONTROL_ESCAPED = 'CONTROL_ESCAPED',
+  MARKUP_FOUND = 'MARKUP_FOUND',
+  ENCODED_BLOB = 'ENCODED_BLOB',
+  LOG_TAIL_DROPPED = 'LOG_TAIL_DROPPED',
+}

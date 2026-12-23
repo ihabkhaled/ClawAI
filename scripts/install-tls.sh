@@ -95,6 +95,7 @@ HOSTS=(
   thread-generation-service
   plugin-service
   live-service
+  incident-service
 )
 
 # Append the user-configured hostname. mkcert handles both DNS names and

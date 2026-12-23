@@ -211,6 +211,9 @@ SVC_COMPOSE_REL="docker/docker-compose.prod.services.yml"
 DB_COMPOSE_REL="docker/docker-compose.prod.databases.yml"
 DEP_GRAPH_REL=".ai/manifests/workspace-dependency-graph.json"
 
+# Optional in production: exists only while CLAW_INCIDENT_SERVICE=true (compose profile `incident`).
+INCIDENT_SERVICE="incident-service"
+
 LOCK_WAIT_SECONDS="${CLAW_DEPLOY_LOCK_WAIT:-1800}"
 HEALTH_TIMEOUT_SECONDS="${CLAW_DEPLOY_HEALTH_TIMEOUT:-420}"
 # Restarts before a container is declared crash-looping instead of slow. Three,
@@ -1437,6 +1440,26 @@ plan_pending_highlight_scanner() {
   esac
 }
 
+# Turning incident-service on changes the .env, not a tracked file, so the diff alone would never create it. While it is
+# switched on and its container is not healthy (absent, or left behind by a failed first start), every deployment (a
+# redeploy of the recorded SHA included) plans it, together with health-service, which reads the same switch at boot. The
+# preflight then checks its values, database and certificate.
+plan_pending_incident_service() {
+  grep -qx "$INCIDENT_SERVICE" "$TMP_DIR/buildable" || return 0
+  [ "$(database_container_state "claw-$INCIDENT_SERVICE")" != "healthy" ] || return 0
+  local svc
+  for svc in "$INCIDENT_SERVICE" health-service; do
+    grep -qx "$svc" "$TMP_DIR/buildable" || continue
+    case " ${PLAN_SERVICES[*]-} " in
+      *" $svc "*) ;;
+      *)
+        PLAN_SERVICES+=("$svc")
+        PLAN_BUILD_SERVICES+=("$svc")
+        ;;
+    esac
+  done
+}
+
 # =============================================================================
 # Local-AI + GPU resolution — same precedence rules as scripts/claw.sh
 # =============================================================================
@@ -1455,7 +1478,9 @@ resolve_local_ai() {
 # `local-ai` from LOCAL_AI, plus the scraper sidecars named by
 # CLAW_SCRAPER_PROFILES (env override > production .env > none), validated
 # against the same list scripts/claw.sh accepts. `local-ai` is never taken
-# from CLAW_SCRAPER_PROFILES: only CLAW_LOCAL_AI controls it.
+# from CLAW_SCRAPER_PROFILES: only CLAW_LOCAL_AI controls it. `incident` comes from
+# CLAW_INCIDENT_SERVICE=true alone; without it incident-service is neither built
+# nor asked for its .env values, database or certificate name.
 resolve_active_profiles() {
   ACTIVE_PROFILES=""
   if [ "$LOCAL_AI" = "true" ]; then
@@ -1478,6 +1503,13 @@ resolve_active_profiles() {
       *) printf 'WARNING: ignoring unknown CLAW_SCRAPER_PROFILES entry %s\n' "$name" >&2 ;;
     esac
   done
+  local incident="${CLAW_INCIDENT_SERVICE:-}"
+  if [ -z "$incident" ] && [ -f "$ENV_FILE" ]; then
+    incident="$(grep -E '^CLAW_INCIDENT_SERVICE=' "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '\r' || true)"
+  fi
+  case "$(printf '%s' "$incident" | tr '[:upper:]' '[:lower:]')" in
+    true | 1 | yes) ACTIVE_PROFILES="${ACTIVE_PROFILES:+$ACTIVE_PROFILES,}incident" ;;
+  esac
 }
 
 # True when a service with this comma-separated profile list is deployable on
@@ -3167,6 +3199,7 @@ main() {
   compute_plan
   plan_clamav_recreate "$old_sha" "$new_sha"
   plan_pending_highlight_scanner
+  plan_pending_incident_service
   warn_removed_services "$old_sha" "$new_sha"
   DEPLOYMENT_SERVICES="${PLAN_SERVICES[*]} ${PLAN_IMAGE_SERVICES[*]}"
   if [ "$PLAN_CLAMAV" = "1" ] && [ "$SKIP_SCANNER" != "1" ]; then

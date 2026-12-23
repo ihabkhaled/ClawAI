@@ -74,6 +74,11 @@ Signed webhooks (payment-service Paymob and PayPal, workspace-service provider w
 agent-service routine and channel webhooks) are HMAC-checked JSON text. File-generation `generate-file` is model-written text.
 Agent-service JSON messages carry no files.
 
+Incident reports (incident-service, ADR-229): `POST /api/v1/incidents/events` takes one signed JSON batch as raw bytes, **bounded text**:
+the body is capped at `incident.maxBodyBytes` (256 KB at most, also the nginx cap), uncompressed JSON only, parsed strictly against a
+schema with no file or attachment field, sanitised, stored as text and never executed. The signature is checked on the raw bytes
+before they are parsed. It is a text report, so there is no file to scan; an attachment path would need a row of its own first (threat P08).
+
 A Highlight link whose page states no length (ADR-273) has its HLS playlist read as text by live-service, through the
 run's egress guard, capped at 8 MiB (`HIGHLIGHT_PLAYLIST_MAX_BYTES`): only `#EXTINF` figures are read, nothing is stored,
 and no media byte is touched. The video itself is still row 21.

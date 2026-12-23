@@ -152,6 +152,12 @@ that is their normal state until an admin enables one (ADR-121 addendum).
 - Failed send: retried every 5 minutes, at most 24 times; log `scanner alert NOT mailed`.
 - No row means not measured, never down. Not alerted: health-service, the host or the source service being down.
 
+## Optional services (incident-service, 2026-12-23)
+
+`incident-service` is probed only while `CLAW_INCIDENT_SERVICE` is `true`, `1` or `yes` (`OPTIONAL_SERVICES`). Switched off, it is listed
+under `disabledDependencies` and is never DOWN. The status history leaves a switched-off service out of its component's members
+(`StatusHistoryInput.switchedOff`), so a component whose every running member is down is DOWN, not DEGRADED.
+
 ## Timeout and Retry
 
 - Each health check has a 5-second timeout

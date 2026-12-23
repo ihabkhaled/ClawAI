@@ -35,6 +35,7 @@ Rules every backend service shares (commands, absolute rules, Docker rebuild, ch
 | 22  | [Live](service-guide-live.md)                             | `claw-live-service`              | 4022 | PostgreSQL (`claw_live`) + Redis      | Live Intelligence: shared live-stream analysis, usage billing; platform audio and video as files |
 | 23  | [File conversion worker](service-guide-convert-worker.md) | `claw-convert-worker`            | 4023 | none                                  | Converts and edits existing files; internal network with file-service only                       |
 | 24  | [Security Watchdog](service-guide-security-watchdog.md)   | `claw-security-watchdog`         | 4100 | MongoDB (`claw_security_watchdog`)    | AI-assisted host monitoring; admin dashboard API (internal)                                      |
+| 25  | [Incident](service-guide-incident.md)                     | `claw-incident-service`          | 4024 | PostgreSQL (`claw_incident`) + Redis  | Signed diagnostic reports from the coding agent; optional in production, intake off by default   |
 
 ---
 

@@ -58,6 +58,26 @@ const RECORDED = new Map([
     'claw-auth-service',
     raised('auth', ['CREDIT_JOB_BODY_LIMIT', '512kb'], ['PLAN_MODEL_ACCESS_BODY_LIMIT', '256kb']),
   ],
+  // The batch route is signed, so it is read raw (256 KiB, as at nginx); every other body is a short form.
+  [
+    'claw-incident-service',
+    {
+      wiring: [
+        'apps/claw-incident-service/src/main.ts',
+        /useBodyParser\('raw', \{\s*limit: INCIDENT_BODY_CEILING_BYTES,\s*inflate: false,[\s\S]*useBodyParser\('json', \{ limit: INCIDENT_FORM_BODY_BYTES, inflate: false \}\)/,
+      ],
+      limits: [
+        [
+          'apps/claw-incident-service/src/modules/incidents/constants/incident-event-contract.constants.ts',
+          'export const INCIDENT_BODY_CEILING_BYTES = 262_144;',
+        ],
+        [
+          'apps/claw-incident-service/src/modules/incidents/constants/incident-event-contract.constants.ts',
+          'export const INCIDENT_FORM_BODY_BYTES = 65_536;',
+        ],
+      ],
+    },
+  ],
   ['claw-llamacpp-service', raised('llamacpp', ['INFERENCE_BODY_LIMIT', '8mb'])],
   ['claw-ollama-service', raised('ollama', ['INFERENCE_BODY_LIMIT', '75mb'])],
   ['claw-plugin-service', raised('plugin', ['CURATED_ENTRY_BODY_LIMIT', '2mb'])],

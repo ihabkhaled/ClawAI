@@ -3,7 +3,7 @@
 ## Overview
 
 ClawAI runs as a fully containerized development environment using split Docker
-Compose files. The complete profile contains <!-- count:services -->22<!-- /count --> backend services, their owned
+Compose files. The complete profile contains <!-- count:services -->23<!-- /count --> backend services, their owned
 databases, shared infrastructure, a reverse proxy, the frontend, and optional
 local-AI runtimes.
 
@@ -37,6 +37,7 @@ exceptions are the ones that open untrusted files or pages: they sit on their ow
 | claw-pg-threads           | pgvector/pgvector:pg16       | 5458       | 5432          | PostgreSQL for threads service         |
 | claw-pg-plugin            | pgvector/pgvector:pg16       | 5459       | 5432          | PostgreSQL for plugin service          |
 | claw-pg-live              | pgvector/pgvector:pg16       | 5460       | 5432          | PostgreSQL for live service            |
+| claw-pg-incident          | pgvector/pgvector:pg16       | 5461       | 5432          | PostgreSQL for incident service        |
 | claw-mongodb              | mongo:7                      | 27018      | 27017         | MongoDB for audit, client/server logs  |
 | claw-redis                | redis:7-alpine               | 6380       | 6379          | Redis cache and session store          |
 | claw-rabbitmq             | rabbitmq:3-management-alpine | 5672/15672 | 5672/15672    | Message broker with management UI      |
@@ -68,6 +69,7 @@ exceptions are the ones that open untrusted files or pages: they sit on their ow
 | claw-thread-generation-service | apps/claw-thread-generation-service/Dockerfile.dev | 4020      | Durable Thread generation jobs   |
 | claw-plugin-service            | apps/claw-plugin-service/Dockerfile.dev            | 4021      | Plugin and MCP catalog           |
 | claw-live-service              | apps/claw-live-service/Dockerfile.dev              | 4022      | Live stream analysis (ffmpeg)    |
+| claw-incident-service          | apps/claw-incident-service/Dockerfile.dev          | 4024      | Coding-agent diagnostic reports  |
 | claw-convert-worker            | apps/claw-convert-worker/Dockerfile.dev            | none      | Opens and converts users' files  |
 
 **One image, two production containers (Highlight Studio, 2026-11-29).** Development runs ONE
@@ -374,6 +376,7 @@ claw-network (bridge)
   |     pg-file-generations:5432, pg-workspace:5432, pg-agent:5432
   |     pg-research:5432, pg-llamacpp:5432, pg-payments:5432
   |     pg-threads:5432, pg-thread-generation:5432, pg-plugin:5432, pg-live:5432
+  |     pg-incident:5432 (production: only with CLAW_INCIDENT_SERVICE=true)
   |     mongodb:27017, redis:6379, rabbitmq:5672
   |     ollama:11434
   |
@@ -387,6 +390,7 @@ claw-network (bridge)
   |     llamacpp-service:4017, payment-service:4018
   |     threads-service:4019, thread-generation-service:4020
   |     plugin-service:4021, live-service:4022
+  |     incident-service:4024 (production: only with CLAW_INCIDENT_SERVICE=true)
   |
   +-- Proxy + Frontend
         nginx:80 (host 4000), frontend:3000
@@ -572,7 +576,7 @@ prune` empties it; the next build downloads again.
 
 ### Published service ports (production)
 
-In `docker/docker-compose.prod.services.yml` every backend service port (4001-4022) is published on `127.0.0.1` only (`'127.0.0.1:4003:4003'`), and `convert-worker` (4023) is not published at all, so the internet cannot reach an internal route such as `/api/v1/internal/*`. Services reach each other by container name on the Docker network, health checks run inside the container, and nginx proxies by container name, so nothing needs the host port. Only nginx (80, 443, 4000) and the frontend (3000) stay public. Host-side tools (`curl`, Playwright, smoke scripts) still work on the server itself; from another machine use an SSH tunnel. The dev compose files are unchanged. In production a placeholder `INTER_SERVICE_AUTH_TOKEN` (anything containing `change-me`) now stops the service at boot.
+In `docker/docker-compose.prod.services.yml` every backend service port (4001-4022, and 4024 while `CLAW_INCIDENT_SERVICE=true`) is published on `127.0.0.1` only (`'127.0.0.1:4003:4003'`), and `convert-worker` (4023) is not published at all, so the internet cannot reach an internal route such as `/api/v1/internal/*`. Services reach each other by container name on the Docker network, health checks run inside the container, and nginx proxies by container name, so nothing needs the host port. Only nginx (80, 443, 4000) and the frontend (3000) stay public. Host-side tools (`curl`, Playwright, smoke scripts) still work on the server itself; from another machine use an SSH tunnel. The dev compose files are unchanged. In production a placeholder `INTER_SERVICE_AUTH_TOKEN` (anything containing `change-me`) now stops the service at boot.
 
 ## Resource Requirements
 
@@ -593,7 +597,7 @@ In `docker/docker-compose.prod.services.yml` every backend service port (4001-40
 | Redis                                                    | ~50 MB    | ~10 MB     |
 | RabbitMQ                                                 | ~200 MB   | ~50 MB     |
 | Ollama (5 models)                                        | ~2-6 GB   | ~10 GB     |
-| <!-- count:services -->22<!-- /count --> NestJS services | ~2.6 GB   | ~500 MB    |
+| <!-- count:services -->23<!-- /count --> NestJS services | ~2.6 GB   | ~500 MB    |
 | Nginx                                                    | ~10 MB    | ~5 MB      |
 | Next.js frontend                                         | ~500 MB   | ~300 MB    |
 

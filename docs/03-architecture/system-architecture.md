@@ -102,6 +102,7 @@ PostgreSQL Instances (11):
   claw_workspace         <- workspace-service
   claw_agent             <- agent-service
   claw_plugin            <- plugin-service (added after this snapshot; see services-index)
+  claw_incident          <- incident-service (4024; added after this snapshot; see services-index)
 
 MongoDB Databases (3):
   claw_audit             <- audit-service

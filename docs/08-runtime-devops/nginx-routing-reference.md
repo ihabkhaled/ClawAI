@@ -263,6 +263,21 @@ The two regex locations (SSE and the HLS proxy) win over the prefix and sit befo
 `/api/v1/live` prefix is routed; `/api/v1/internal/` stays closed. Bind-mounted single file: restart nginx
 after editing. The current, authoritative table is `infra/nginx/locations.conf`.
 
+### Incident Service (port 4024)
+
+```nginx
+location /api/v1/incidents {
+    set $incident_backend https://incident-service:4024;
+    proxy_pass $incident_backend;
+    client_max_body_size 256k;
+    client_body_timeout 10s;
+    limit_conn incident_conn 10;
+    limit_req zone=incident_ingest burst=30 nodelay;
+}
+```
+
+The zones are in `nginx.conf` and the distributed template. Guarded by `tools/__tests__/incident-nginx-routing.test.mjs`.
+
 ### Highlight Studio (live-service, port 4022)
 
 ```nginx

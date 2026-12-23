@@ -1507,7 +1507,8 @@
       "key": "USER_DELETED",
       "pattern": "user.deleted",
       "producers": [
-        "claw-auth-service"
+        "claw-auth-service",
+        "claw-incident-service"
       ]
     },
     {

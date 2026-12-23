@@ -87,6 +87,25 @@ export const GATES = [
     human: 'a failing test is a defect or a stale expectation; deciding which is judgment',
   },
   {
+    id: 'incident-adversarial-claims',
+    what: 'every B4 case of the adversarial catalog is claimed by a real claw-incident-service test or listed as not covered with a reason',
+    ci: [
+      {
+        workflow: CI,
+        job: 'test',
+        step: 'Adversarial intake cases are claimed (incident service only)',
+      },
+    ],
+    local: {
+      point: 'ci-only',
+      reason:
+        'only means something beside the full suite of the service; run it by hand with node tools/incident/adversarial-suite.mjs run',
+    },
+    failable: 'yes-needs-judgment',
+    autofix: { kind: 'none', how: '' },
+    human: 'a case without a test needs that test, or an honest reason why it is not covered',
+  },
+  {
     id: 'coverage-floor',
     what: 'merged shard coverage must meet the enforced floor of each workspace',
     ci: [{ workflow: CI, job: 'coverage-merge' }],

@@ -93,6 +93,7 @@ synchronous data other services need at request time:
 | thread-generation           | chat              | `/internal/chat/generate` (budget-bound provider calls)                                                         |
 | threads                     | thread-generation | `/internal/threads/generations`, owner-state and cancel                                                         |
 | threads                     | auth              | `/internal/users/public-profiles`, `/internal/users/by-username/:username` (names, mentions)                    |
+| incident                    | auth              | the shared guards' session and access checks (`@claw/shared-auth`, `@claw/shared-entitlements`)                 |
 | workspace                   | file-gen / image  | `/internal/file-generations/generate`, `/internal/images/generate`                                              |
 | agent                       | chat              | `/internal/agent/terminal/seed-command`                                                                         |
 | payment                     | auth              | `/internal/plans/*`, `/internal/billing-metrics/provider-costs`                                                 |

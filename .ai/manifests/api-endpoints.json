@@ -2765,6 +2765,98 @@
         "source": "apps/claw-image-service/src/modules/video-generation/controllers/video-generation.controller.ts"
       }
     ],
+    "claw-incident-service": [
+      {
+        "method": "DELETE",
+        "route": "/",
+        "source": "apps/claw-incident-service/src/modules/incident-own-data/controllers/incident-own-data.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/",
+        "source": "apps/claw-incident-service/src/modules/incident-own-data/controllers/incident-own-data.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/audit",
+        "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/challenge",
+        "source": "apps/claw-incident-service/src/modules/incident-keys/controllers/incident-keys.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/config",
+        "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
+      },
+      {
+        "method": "PUT",
+        "route": "/config",
+        "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/events",
+        "source": "apps/claw-incident-service/src/modules/incident-ingest/controllers/incident-ingest.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/health",
+        "source": "apps/claw-incident-service/src/modules/health/controllers/health.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/incidents",
+        "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/incidents/:id",
+        "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/keys",
+        "source": "apps/claw-incident-service/src/modules/incident-keys/controllers/incident-keys.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/keys",
+        "source": "apps/claw-incident-service/src/modules/incident-keys/controllers/incident-keys.controller.ts"
+      },
+      {
+        "method": "DELETE",
+        "route": "/keys/:id",
+        "source": "apps/claw-incident-service/src/modules/incident-keys/controllers/incident-keys.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/keys/:id/rotate",
+        "source": "apps/claw-incident-service/src/modules/incident-keys/controllers/incident-keys.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/metrics",
+        "source": "apps/claw-incident-service/src/modules/metrics/controllers/metrics.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/quarantine",
+        "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/quarantine/:eventId",
+        "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/quarantine/:eventId/release",
+        "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
+      }
+    ],
     "claw-live-service": [
       {
         "method": "POST",
@@ -6176,5 +6268,5 @@
     ]
   },
   "generated": true,
-  "total": 1226
+  "total": 1244
 }
