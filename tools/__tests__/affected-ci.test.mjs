@@ -120,6 +120,8 @@ test('deploy paths and production Dockerfiles are detected for the conditional C
       'apps/claw-health-service/Dockerfile',
       'apps/claw-health-service/Dockerfile.dev',
       'apps/claw-gone/Dockerfile',
+      // A test tool's image is never deployed: CI neither builds nor scans it.
+      'scripts/qa/file-studio/niche/Dockerfile',
     ]),
     ['apps/claw-health-service/Dockerfile'],
   );

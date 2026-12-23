@@ -245,7 +245,8 @@ export function createCiMergeMatrix(result, workspaces, full = false) {
 
 const DEPLOY_PATHS =
   /^(?:scripts\/deploy|tools\/release\/|tools\/__tests__\/deploy-prod|docker\/|\.github\/workflows\/deploy-production\.yml$)/u;
-const PRODUCTION_DOCKERFILE = /(?:^|\/)Dockerfile$/u;
+// An image of scripts/qa/ is built by hand to check files and never ships (rules/69: test-only does not block).
+const PRODUCTION_DOCKERFILE = /^(?!scripts\/qa\/)(?:.*\/)?Dockerfile$/u;
 
 /** True when the change can affect the production deploy (runs the deploy rehearsal in CI). */
 export function touchesDeploy(files) {

@@ -91,6 +91,7 @@ Related: [`rules/34-gate-economy-and-machine-resources.md`](34-gate-economy-and-
    Code whose programs exist only in its image (the convert worker: qpdf, poppler, 7zz,
    ffmpeg) is tested there: a change to it or to `shared-convert` also builds the image, and
    `image-scan` runs its smoke script inside. A unit test skipped on a runner is not a pass.
+   Only images that ship are built there: a Dockerfile under `scripts/qa/` belongs to a test tool and is left out.
 8. **After `git pull`, stale Prisma clients still need regenerating.** Upstream moved
    `shared-types`, `shared-utilities` and the Prisma schemas; the stale local `dist` and
    Prisma clients made pre-commit typecheck fail in services nobody touched. The hooks now
