@@ -2,7 +2,7 @@ import type { FoundFormula, OfficePackage } from '../types/office-edit.types';
 import { areaOf } from '../utilities/references.utility';
 import { AGREEMENT, DIGITS } from './calculate.constants';
 import { Arithmetic } from './calculate.enum';
-import type { CalculationLimits, FormulaCell, Scalar } from './calculate.types';
+import type { CalculationLimits, FormulaCell, PlaceBefore, Scalar } from './calculate.types';
 import { Calculator } from './calculator.utility';
 import { OutOfBudget } from './operands';
 import { agrees } from './values.utility';
@@ -34,7 +34,7 @@ export function calculateResults(
   after: OfficePackage,
   formulas: readonly FoundFormula[],
   stale: ReadonlySet<FoundFormula>,
-  limits: CalculationLimits,
+  { limits, placeBefore }: { limits: CalculationLimits; placeBefore: PlaceBefore },
 ): { results: Map<FoundFormula, Scalar>; isTrusted: boolean } {
   const results = new Map<FoundFormula, Scalar>();
   const budget = budgetOf(limits);
@@ -53,8 +53,9 @@ export function calculateResults(
     isStale: () => false,
     isRefuted: () => false,
   });
-  const isRefuted = ({ sheet, column, row }: FormulaCell): boolean => {
-    const cell = old.isTrusted ? formulaAt(old.sheet(sheet), column, row) : undefined;
+  const isRefuted = (formula: FormulaCell): boolean => {
+    const { column, row } = placeBefore(formula);
+    const cell = old.isTrusted ? formulaAt(old.sheet(formula.sheet), column, row) : undefined;
     return cell !== undefined && check.outcomeOf(cell).isContradicted;
   };
   const isStale = (cell: FormulaCell): boolean => changed.has(keyOf(cell));

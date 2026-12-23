@@ -178,7 +178,7 @@ export const RU_FILES_FROM_CHAT_CONTENT: FilesFromChatContent = {
           { title: 'Почта и Drive', body: 'До 10 MB по почте и 15 MB в Google Drive.' },
           {
             title: 'Недоступно',
-            body: 'Преобразования файлов Word, Excel или PowerPoint в PDF с сохранением вёрстки нет. ClawAI не создаёт программы и архивы RAR и не взламывает пароли и защиту от копирования.',
+            body: 'Преобразования файлов Word, Excel или PowerPoint в PDF с сохранением вёрстки нет. ClawAI не создаёт программы и архивы RAR и не взламывает пароли и защиту от копирования. Изменить жирность, шрифты или цвета в готовом файле Office нельзя.',
           },
         ],
       },

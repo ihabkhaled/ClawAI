@@ -6,6 +6,7 @@ import {
   PLAN_MAX_ROWS,
   PLAN_MAX_TEXT,
   XLSX_MAX_CELL_CHARS,
+  XLSX_MAX_ROWS,
 } from '../constants/office-edit.constants';
 import { EditOpKind } from '../enums/office-edit.enum';
 
@@ -59,6 +60,19 @@ export const editOpSchema = z.discriminatedUnion('kind', [
     kind: z.literal(EditOpKind.APPEND_ROWS),
     sheet,
     rows: z.array(z.array(value).min(1).max(PLAN_MAX_ROW_CELLS)).min(1).max(PLAN_MAX_ROWS),
+  }),
+  z.strictObject({
+    kind: z.literal(EditOpKind.DELETE_ROWS),
+    sheet,
+    rows: z.array(position.max(XLSX_MAX_ROWS)).min(1).max(PLAN_MAX_ROWS),
+  }),
+  z.strictObject({
+    kind: z.literal(EditOpKind.DELETE_COLUMNS),
+    sheet,
+    columns: z
+      .array(z.string().regex(/^[A-Z]{1,3}$/u))
+      .min(1)
+      .max(PLAN_MAX_ROW_CELLS),
   }),
   z.strictObject({
     kind: z.literal(EditOpKind.FREEZE_PANES),

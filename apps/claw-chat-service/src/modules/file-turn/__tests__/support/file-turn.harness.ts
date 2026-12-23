@@ -50,6 +50,8 @@ export type HarnessOptions = {
   linkResult?: Partial<DeliverFileResponse>;
   media?: PlatformMediaAnswer | null;
   /** What the helper model writes when a step asks it something; null when it is down. */
+  /** What the second look says about rows that are about to be deleted. */
+  removal?: string;
   planner?: string | null;
   found?: FileLibraryItem[];
   allowed?: boolean;
@@ -173,8 +175,10 @@ export function buildHarness(
   }));
   const settleFeature = vi.fn(async (_id: string | null, _outcome: string) => {});
   const askPlanner = vi.fn(
-    async (_prompt: string, _tokens: number, parse: (raw: string) => unknown) =>
-      options.planner === undefined || options.planner === null ? null : parse(options.planner),
+    async (prompt: string, _tokens: number, parse: (raw: string) => unknown) => {
+      const said = prompt.includes('ABOUT TO GO:') ? options.removal : options.planner;
+      return said === undefined || said === null ? null : parse(said);
+    },
   );
   const archiveRun = vi.fn(async (call: unknown, ..._more: unknown[]) => ({
     // Opening one never makes a file.

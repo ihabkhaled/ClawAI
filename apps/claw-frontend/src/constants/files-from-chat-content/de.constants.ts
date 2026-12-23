@@ -183,7 +183,7 @@ export const DE_FILES_FROM_CHAT_CONTENT: FilesFromChatContent = {
           },
           {
             title: 'Nicht verfügbar',
-            body: 'Es gibt keine Umwandlung von Word-, Excel- oder PowerPoint-Dateien in PDF, die das Seitenlayout erhält. ClawAI erstellt keine Programme und keine RAR-Archive und knackt weder Passwörter noch Kopierschutz.',
+            body: 'Es gibt keine Umwandlung von Word-, Excel- oder PowerPoint-Dateien in PDF, die das Seitenlayout erhält. ClawAI erstellt keine Programme und keine RAR-Archive und knackt weder Passwörter noch Kopierschutz. Fettdruck, Schriften und Farben in einer vorhandenen Office-Datei kann es nicht ändern.',
           },
         ],
       },

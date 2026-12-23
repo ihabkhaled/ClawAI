@@ -189,7 +189,7 @@ export const EN_FILES_FROM_CHAT_CONTENT: FilesFromChatContent = {
           },
           {
             title: 'Not available',
-            body: 'There is no conversion of Word, Excel or PowerPoint files to PDF that keeps the page layout. ClawAI does not make programs or RAR archives, and does not break passwords or copy protection.',
+            body: 'There is no conversion of Word, Excel or PowerPoint files to PDF that keeps the page layout. ClawAI does not make programs or RAR archives, and does not break passwords or copy protection. It cannot change bold, fonts or colours in an Office file you already have.',
           },
         ],
       },

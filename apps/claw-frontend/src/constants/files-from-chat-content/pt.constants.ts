@@ -181,7 +181,7 @@ export const PT_FILES_FROM_CHAT_CONTENT: FilesFromChatContent = {
           { title: 'E-mail e Drive', body: 'Até 10 MB por e-mail e 15 MB para o Google Drive.' },
           {
             title: 'Não disponível',
-            body: 'Não há conversão de arquivos do Word, Excel ou PowerPoint para PDF que mantenha o layout das páginas. A ClawAI não cria programas nem arquivos RAR, e não quebra senhas nem proteção contra cópia.',
+            body: 'Não há conversão de arquivos do Word, Excel ou PowerPoint para PDF que mantenha o layout das páginas. A ClawAI não cria programas nem arquivos RAR, e não quebra senhas nem proteção contra cópia. Ela não pode mudar negrito, fontes ou cores em um arquivo do Office que você já tem.',
           },
         ],
       },

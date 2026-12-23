@@ -12,6 +12,7 @@ import { EditOpKind, EditReason } from '../enums/office-edit.enum';
 import { OfficeEditError } from '../errors/office-edit.error';
 import type { EditOp, OfficePackage, OpOf } from '../types/office-edit.types';
 import { assertUnlocked } from './locked.utility';
+import { deleteLines } from './delete-lines.utility';
 import { appendTableRow, applyParagraphOp } from './paragraph.utility';
 import { dropUnreachableParts } from './relationships.utility';
 import { applySheetOp } from './sheet.utility';
@@ -118,6 +119,14 @@ export function applyEditOp(pack: OfficePackage, format: FileFormat, op: EditOp)
         throw wrongType();
       }
       applySheetOp(pack, op);
+      return;
+    }
+    case EditOpKind.DELETE_ROWS:
+    case EditOpKind.DELETE_COLUMNS: {
+      if (format !== FileFormat.XLSX) {
+        throw wrongType();
+      }
+      deleteLines(pack, op);
     }
   }
 }

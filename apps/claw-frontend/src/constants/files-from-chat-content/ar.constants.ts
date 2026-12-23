@@ -169,7 +169,7 @@ export const AR_FILES_FROM_CHAT_CONTENT: FilesFromChatContent = {
           { title: 'البريد وDrive', body: 'حتى 10 MB بالبريد و15 MB إلى Google Drive.' },
           {
             title: 'غير متاح',
-            body: 'لا يوجد تحويل من Word أو Excel أو PowerPoint إلى PDF يحافظ على تنسيق الصفحات. ولا تنشئ ClawAI برامج ولا أرشيفات RAR، ولا تكسر كلمات المرور أو حماية النسخ.',
+            body: 'لا يوجد تحويل من Word أو Excel أو PowerPoint إلى PDF يحافظ على تنسيق الصفحات. ولا تنشئ ClawAI برامج ولا أرشيفات RAR، ولا تكسر كلمات المرور أو حماية النسخ. ولا يمكنها تغيير الخط العريض أو نوع الخط أو الألوان في ملف Office موجود لديك.',
           },
         ],
       },

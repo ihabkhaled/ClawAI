@@ -171,7 +171,7 @@ export const JA_FILES_FROM_CHAT_CONTENT: FilesFromChatContent = {
           { title: 'メールとDrive', body: 'メールは10 MBまで、Google Driveは15 MBまで。' },
           {
             title: 'できないこと',
-            body: 'Word、Excel、PowerPointのファイルを、ページレイアウトを保ったままPDFに変換することはできません。プログラムやRARアーカイブの作成、パスワードやコピー保護の解除も行いません。',
+            body: 'Word、Excel、PowerPointのファイルを、ページレイアウトを保ったままPDFに変換することはできません。プログラムやRARアーカイブの作成、パスワードやコピー保護の解除も行いません。既存のOfficeファイルの太字、フォント、色を変更することもできません。',
           },
         ],
       },

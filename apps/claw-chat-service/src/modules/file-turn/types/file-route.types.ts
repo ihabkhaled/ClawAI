@@ -153,9 +153,16 @@ export type RenderedFile =
 /** One change of an Office file as a planner wrote it; the engine checks every key. */
 export type PlannedOperation = Record<string, unknown>;
 
+/** A row (a number) or column (its letters) about to go, and what stands in it. */
+export type RemovedLine = { line: number | string; words: string };
+
+/** Deletions as the engine takes them, and what stood in each deleted row or column. */
+export type DeletedLines = { operations: PlannedOperation[]; removed: RemovedLine[] };
+
 /** Exact edits of a table or an Office file, or the finding that only another type is asked for. */
 export type EditPlan =
-  | { kind: 'OFFICE'; content: string }
+  /** `removed` is what stood in each deleted row or column, for the reply. */
+  | { kind: 'OFFICE'; content: string; removed?: RemovedLine[] }
   | { kind: 'OPS'; ops: FileOp[] }
   | { kind: 'TEXT'; content: string }
   | { kind: 'ONLY_CONVERT' }
@@ -177,7 +184,10 @@ export type EditQuestion = {
 };
 
 /** What the planner model is sent, and how its answer is read. */
-export type PlannerPrompt = { prompt: string; parse: (raw: string) => EditPlan | null };
+export type PlannerPrompt<Answer = EditPlan> = {
+  prompt: string;
+  parse: (raw: string) => Answer | null;
+};
 
 /** A written file whose converter had ended when the first run of its turn died. */
 export type FinishedBefore = Pick<WriterJob, 'slot' | 'startTime'> & { work: FileWork };

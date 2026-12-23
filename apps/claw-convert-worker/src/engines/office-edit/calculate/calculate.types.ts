@@ -63,6 +63,11 @@ export type FormulaCell = {
   stored: Scalar | undefined;
 };
 
+/** Where a cell of the edited workbook stood in the one before the edit. */
+export type PlaceBefore = (
+  cell: Pick<FormulaCell, 'sheet' | 'column' | 'row'>,
+) => Pick<FormulaCell, 'column' | 'row'>;
+
 export type Entry = Scalar | FormulaCell;
 
 /** The filled cells of one column, from the top down. */

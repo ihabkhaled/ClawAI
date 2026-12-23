@@ -15183,7 +15183,7 @@
       },
       "claw-convert-worker": {
         "runner": "vitest",
-        "testFiles": 41
+        "testFiles": 42
       },
       "claw-file-generation-service": {
         "runner": "vitest",
@@ -16295,7 +16295,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5122,
+    "totalTestFiles": 5123,
     "workspaceCount": 35
   }
 }

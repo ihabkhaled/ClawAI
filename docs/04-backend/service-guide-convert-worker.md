@@ -46,11 +46,15 @@ chat, file-service and the worker all read it, and `matrix.spec.ts` fails when t
 | `audio`       | MP3, WAV, M4A, OGG, OPUS, FLAC, AAC (read only), and the sound of any video above          | trim, join, speed, volume; converts subtitles                               |
 | `video`       | MP4, WEBM, MOV, MKV, GIF, AVI, MPG (MPEG-PS/TS), OGV (read only), still pictures, SRT, VTT | trim, join, resize, crop, mute, speed, frames, subtitles, picture slideshow |
 | `data`        | CSV, TSV, JSON, XLSX, YAML, XML, TOML, SQL, PARQUET, ODS                                   | choose columns and sheets, filter, sort, remove duplicates, merge, split    |
-| `office-edit` | DOCX, XLSX, PPTX                                                                           | change words and cells, reorder and drop slides                             |
+| `office-edit` | DOCX, XLSX, PPTX                                                                           | change words and cells, delete rows and columns, reorder and drop slides    |
 | `archive`     | ZIP, 7Z, TAR, TAR.GZ                                                                       | take single files out; opens RAR, never writes it                           |
 | `ocr`         | TXT, MD, DOCX, XLSX, CSV, searchable PDF                                                   | read scans and photos                                                       |
 | `compare`     | a report as TXT, MD, HTML, DOCX, CSV, JSON or XLSX                                         | two files, text or tables                                                   |
 | `mail-merge`  | DOCX, TXT, MD, HTML, ZIP                                                                   | one letter per row of a sheet                                               |
+
+**Deleted rows and columns.** `delete_rows` and `delete_columns` move everything after the gap: cells, formulas on every sheet,
+names, merges, rules, links, the filter and chart ranges. A deletion that would leave a formula, chart or merged title without its
+cell, or that touches a table, a pivot, comments or an array formula, is refused (`unsupported_structure`) and no file is made.
 
 **Formulas after an edit.** `office-edit` works out the totals an edit changed, so a phone preview shows them and the next
 conversion or comparison works. It saves a result only when Excel would certainly give the same. A formula it cannot be sure

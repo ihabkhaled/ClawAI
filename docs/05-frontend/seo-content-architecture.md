@@ -1000,3 +1000,5 @@ and is imported by the flagship content files. Two parts of the capability page 
 against the setting default, in 13 locales. Changing one of those defaults, or the scan languages, changes the copy.
 The header links the page through `/features`; the footer, homepage and pricing link it directly. The page does not
 mention files made from platform links, and says that Office to PDF with the same layout is not available.
+The "Not available" item also says that bold, fonts and colours of an existing Office file cannot be changed: a visitor who reads
+"edit a workbook" would expect it. Change that sentence in all 13 locales the day the engine can do it.

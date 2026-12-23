@@ -17,6 +17,7 @@ touch keep their bytes, so styles, images, masters and charts survive.
 | `append_table_row`                                   | docx, pptx |
 | `set_cell` (value or allow-listed formula)           | xlsx       |
 | `append_rows`, `freeze_panes`                        | xlsx       |
+| `delete_rows`, `delete_columns`                      | xlsx       |
 
 ## DOCX to EPUB (`ebook/`)
 
@@ -40,6 +41,10 @@ One input, no ops, `outputFormat: epub`. The text is read again from `word/docum
 - Refused as `unsupported_structure` rather than damaged: appending under a range formula or into an
   Excel table, renaming a table column, overwriting a shared or array formula master, deleting a slide
   another slide links to, merged table rows, a cell hidden under a merged one.
+- **A deleted row or column moves the rest up** (`utilities/delete-lines.utility.ts`): formulas on every sheet, names,
+  charts, pictures, joined cells, rules, links, the filter and the frozen part follow
+  (`utilities/moved-references.utility.ts`). `unsupported_structure` where that is not certain: a formula that reads the
+  deleted cell by itself, an Excel table, comments, a pivot table, an array formula, `Jan:Dec!B2`.
 - A lock with a password (`documentProtection`, `modifyVerifier`, `sheetProtection`) is kept:
   `PROTECTED_CONTENT`. Without a password Office lifts it for anybody, so the edit goes on.
 - An anchor means the paragraph that is it, else the one that starts with it, else the one that holds it.

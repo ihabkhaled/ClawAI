@@ -191,6 +191,40 @@ describe('the engines', () => {
     expect(wrong.transform).not.toHaveBeenCalled();
   });
 
+  it('deletes a row only when a second look agrees that it is the one asked for', async () => {
+    const cells = {
+      sheets: [
+        {
+          name: 'Budget',
+          cells: [
+            { ref: 'A2', value: 'Tea' },
+            { ref: 'B2', value: '40' },
+          ],
+        },
+      ],
+      cut: false,
+    };
+    const planner = JSON.stringify({
+      operations: [{ kind: 'delete_rows', rows: [2], was: 'Tea', same: true }],
+    });
+    const intent = reading({ action: FileAction.EDIT, outputFormats: ['same'] });
+    const sure = after('budget.xlsx', { planner, cells, removal: '{"asked":[true]}' });
+
+    const made = await sure.send('remove tea', intent);
+
+    const content = '{"operations":[{"kind":"delete_rows","sheet":"Budget","rows":[2]}]}';
+    expect(jobOf(sure)).toMatchObject({ texts: [{ format: 'json', content }] });
+    expect(replyOf(made).response.content).toContain('`− Tea, 40`');
+    expect(sure.askPlanner.mock.calls.at(1)?.at(0)).toContain('1. row 2, which holds "Tea, 40"');
+    // Asked for coffee, a model takes the tea. An answer about fewer rows, or none, is no yes.
+    for (const removal of ['{"asked":[false]}', '{"asked":[true,true]}', '{"asked":[]}', 'sure']) {
+      const unsure = after('budget.xlsx', { planner, cells, removal });
+      const outcome = await unsure.send('remove coffee', intent);
+      expect(replyOf(outcome).response.content).toBe(FILE_TURN_REPLIES.en.badEdit);
+      expect(unsure.transform).not.toHaveBeenCalled();
+    }
+  });
+
   it('lays a Word file out as a PDF from its own text and says the design is gone', async () => {
     const harness = after('letter.docx');
 

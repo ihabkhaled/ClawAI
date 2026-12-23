@@ -134,6 +134,28 @@ export const FORMULA_REFERENCE =
   // oxlint-disable-next-line security/detect-unsafe-regex
   /(?<![\p{L}\p{N}_.$\\'])(?:'((?:[^']|'')+)'!|([\p{L}\p{N}_.\\]+)!)?(\$?[A-Z]{1,3}\$?\d{1,7}(?![\p{L}\p{N}_.(])|\$?[A-Z]{1,3}(?=:)|\$?\d{1,7}(?=:))(?::(\$?[A-Z]{0,3}\$?\d{0,7}))?(?![\p{L}\p{N}_.(!])/gu;
 
+/** The pieces of a formula that hold no reference: a text, or the column of a table in brackets. */
+export const KEPT_IN_FORMULA = /("(?:[^"]|"")*"|\[[^\]]*\])/u;
+/** `Jan:Dec!B2` runs over several sheets, quoted or not. */
+export const SHEET_SPAN = /'[^']*:[^']*'!|[\p{L}\p{N}_.]:[\p{L}\p{N}_.]{1,31}!/u;
+/** A sheet whose name holds a double quote: where a text starts could not be told. */
+export const QUOTED_SHEET_WITH_QUOTE = /'[^']*"[^']*'!/u;
+
+// invariant(wire): parts of a workbook without formulas; the calculation chain is dropped after an edit
+export const SHEET_PARTS_LEFT_ALONE =
+  /^xl\/(?:sharedStrings|styles|calcChain|metadata)\.xml$|^xl\/(?:theme|media|printerSettings|richData)\//u;
+// invariant(wire): the elements of a workbook that hold a formula
+export const FORMULA_ELEMENTS: readonly string[] = [
+  'f',
+  'formula',
+  'formula1',
+  'formula2',
+  'definedName',
+  'calculatedColumnFormula',
+  'totalsRowFormula',
+];
+export const CHART_PART = /^xl\/charts\/chart\d*\.xml$/u;
+
 // invariant(wire): built-in number formats of the XLSX file format that show a day
 export const DATE_FORMAT_IDS: ReadonlySet<number> = new Set([14, 15, 16, 17, 22]);
 // invariant(wire): the built-in "Text" format, in which digits are meant as text

@@ -655,6 +655,8 @@ such as `ATT1`), the same classifier call also fills `turnIntent.file`. There is
 - **One file in several types is one file.** Of `people.xlsx` made from `people.csv` a change takes the newest (`newestCopies`), and so
   does "save it to my drive" (`newestVersion`; nothing is sent before the user confirms). Joining, comparing and packing keep all.
 - "Sound only" with a video just sent is file work, also when the model calls it speech or takes the last answer for its source.
+- **Removing a row, line or column is a change of one file.** "Delete the power row" was read as a comparison and asked for a second
+  file; a comparison with one file in the chat becomes the change it is (`withoutLoneCompare`).
 - **A table takes no watermark** (`withoutGuessedWatermark`): "add water 90 in planned" with an xlsx, csv or json is a change of the
   table, unless a word for watermark or stamp is in the message (`WATERMARK_WORDS`).
 

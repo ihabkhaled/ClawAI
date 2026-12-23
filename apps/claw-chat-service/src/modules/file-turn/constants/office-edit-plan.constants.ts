@@ -18,6 +18,23 @@ export const officeEditPlanSchema = z.object({
     .max(MAX_OPERATIONS),
 });
 
+/** Whole rows or columns to delete, with one value that stands in each of them now. */
+export const deletedLinesSchema = z.object({
+  rows: z.array(z.number().int().min(1)).min(1).optional(),
+  columns: z
+    .array(z.string().regex(/^[A-Z]{1,3}$/u))
+    .min(1)
+    .optional(),
+  was: z
+    .preprocess((value) => (Array.isArray(value) ? value : [value]), z.array(z.unknown()))
+    .transform((values) => values.map((value) => String(value ?? ''))),
+  /** Asked for a row the sheet does not hold, a model takes another one; asked whether it is the same, it says no. */
+  same: z.literal(true),
+});
+
+/** Whether each part about to be deleted is one the request asks to remove. */
+export const removalAnswerSchema = z.object({ asked: z.array(z.boolean()).min(1) });
+
 /** Asked for another type and nothing else: "edit" is what many people say for that. */
 export const onlyConvertSchema = z.object({ only_convert: z.boolean() });
 
@@ -76,7 +93,7 @@ export const OFFICE_EDITS_BY_FORMAT: ReadonlyMap<FileFormat, string> = new Map([
   ],
   [
     FileFormat.XLSX,
-    '{"kind":"set_cell","sheet":"name","cell":"B2","value":12} or with "formula":"=SUM(B2:B9)" in place of value (a formula never goes in value, and value is never null), {"kind":"append_rows","sheet":"name","rows":[["a",1]]}, {"kind":"replace_text","find":"old","replace":"new"}, {"kind":"freeze_panes","rows":1,"columns":0}. Leave sheet out for the first sheet. A new column is set_cell in the first free column: its header, then a cell for each row that has a known value. append_rows holds plain values, never a formula: a new total row is set_cell in the first free row, its label and then a SUM formula under every column of amounts. A blank row above a total is free for a new row. append_rows is refused in a sheet with a total: there write the new row over the total row with set_cell, and the total one row lower with a formula that covers the new row too',
+    '{"kind":"set_cell","sheet":"name","cell":"B2","value":12} or with "formula":"=SUM(B2:B9)" in place of value (a formula never goes in value, and value is never null), {"kind":"append_rows","sheet":"name","rows":[["a",1]]}, {"kind":"replace_text","find":"old","replace":"new"}, {"kind":"freeze_panes","rows":1,"columns":0}, {"kind":"delete_rows","sheet":"name","named":"the words of the request for it","rows":[6],"was":["Power"],"same":true} or {"kind":"delete_columns","sheet":"name","named":"...","columns":["C"],"was":["January"],"same":true}, where was holds one value that stands in each of them now ("" for an empty one), and same says whether that is the thing named (in any language, or by another word for it) or only another one: false when the sheet does not hold what is named. Something to remove is deleted this way, never overwritten with a word that says so. What is below moves up and every formula follows by itself, so write no formula for that. Leave sheet out for the first sheet. A new column is set_cell in the first free column: its header, then a cell for each row that has a known value. append_rows holds plain values, never a formula: a new total row is set_cell in the first free row, its label and then a SUM formula under every column of amounts. A blank row above a total is free for a new row. append_rows is refused in a sheet with a total: there write the new row over the total row with set_cell, and the total one row lower with a formula that covers the new row too',
   ],
 ]);
 

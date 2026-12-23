@@ -174,7 +174,7 @@ export const FA_FILES_FROM_CHAT_CONTENT: FilesFromChatContent = {
           { title: 'ایمیل و Drive', body: 'تا 10 MB با ایمیل و 15 MB به Google Drive.' },
           {
             title: 'در دسترس نیست',
-            body: 'تبدیل فایل‌های Word، Excel یا PowerPoint به PDF با حفظ صفحه‌آرایی وجود ندارد. ClawAI برنامه و بایگانی RAR نمی‌سازد و گذرواژه یا قفل کپی را نمی‌شکند.',
+            body: 'تبدیل فایل‌های Word، Excel یا PowerPoint به PDF با حفظ صفحه‌آرایی وجود ندارد. ClawAI برنامه و بایگانی RAR نمی‌سازد و گذرواژه یا قفل کپی را نمی‌شکند. همچنین نمی‌تواند ضخامت قلم، فونت یا رنگ‌ها را در فایل Office موجود شما تغییر دهد.',
           },
         ],
       },

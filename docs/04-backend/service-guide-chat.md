@@ -2341,6 +2341,9 @@ Production job (Free plan): the search ran (153 sources, vendor money spent) and
   plan is only for what the program cannot do or what the file does not hold.
 - A workbook is shown by address (`B2="1500"`), with the first free column and row of each sheet, from
   `AttachmentInfoClient.cells`. When that read fails the plain text is used, as before.
+- Rows and columns are deleted, never overwritten with "removed". The plan says what stands in each one (`was`) and whether it
+  is the thing named (`same`). Then a second question that shows only the request and the lines about to go must say yes to
+  every one (`removalQuestion`): asked for coffee, a planner took the tea row. No clear yes, no file. The reply names what went.
 - Each `set_cell` says what the cell holds now (`was`). A plan that is wrong about it is refused and the next writer is
   asked: a miscounted address never overwrites another cell. So is an amount alone in an empty row that nothing names,
   unless the person named that cell, and a formula in an appended row, which would stand there as text. A total whose range

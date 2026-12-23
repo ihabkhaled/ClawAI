@@ -165,7 +165,7 @@ export const HI_FILES_FROM_CHAT_CONTENT: FilesFromChatContent = {
           { title: 'ईमेल और Drive', body: 'ईमेल से 10 MB तक और Google Drive पर 15 MB तक।' },
           {
             title: 'उपलब्ध नहीं',
-            body: 'Word, Excel या PowerPoint फ़ाइल को पेज लेआउट बनाए रखते हुए PDF में बदलना उपलब्ध नहीं है। ClawAI प्रोग्राम या RAR आर्काइव नहीं बनाता, और पासवर्ड या कॉपी सुरक्षा नहीं तोड़ता।',
+            body: 'Word, Excel या PowerPoint फ़ाइल को पेज लेआउट बनाए रखते हुए PDF में बदलना उपलब्ध नहीं है। ClawAI प्रोग्राम या RAR आर्काइव नहीं बनाता, और पासवर्ड या कॉपी सुरक्षा नहीं तोड़ता। आपकी मौजूदा Office फ़ाइल में बोल्ड, फ़ॉन्ट या रंग नहीं बदले जा सकते।',
           },
         ],
       },

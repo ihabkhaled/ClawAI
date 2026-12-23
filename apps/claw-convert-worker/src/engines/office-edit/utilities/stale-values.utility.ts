@@ -8,7 +8,7 @@ import {
   XLSX_MAX_ROWS,
 } from '../constants/office-edit.constants';
 import { calculateResults } from '../calculate/calculate.utility';
-import type { CalculationLimits, Scalar } from '../calculate/calculate.types';
+import type { CalculationLimits, PlaceBefore, Scalar } from '../calculate/calculate.types';
 import { FormulaError } from '../calculate/operands';
 import { parseFormula } from '../calculate/parse-formula.utility';
 import { EditOpKind } from '../enums/office-edit.enum';
@@ -22,6 +22,7 @@ import type {
   SheetRows,
   StoredFormula,
 } from '../types/office-edit.types';
+import { removedBy, unmoved } from './moved-references.utility';
 import { areaOf, columnNumber, holds } from './references.utility';
 import { pickSheet, sheetsOf } from './sheet-list.utility';
 import {
@@ -205,9 +206,34 @@ function changedBy(pack: OfficePackage, planned: readonly EditOp[]): ChangedCell
       const right = Math.max(...op.rows.map((row) => row.length));
       const area = { left: 1, right, top: 1, bottom: XLSX_MAX_ROWS };
       mark(changed, pickSheet(pack, op.sheet).name.toLowerCase(), area);
+    } else if (op.kind === EditOpKind.DELETE_ROWS || op.kind === EditOpKind.DELETE_COLUMNS) {
+      const area = { left: 1, right: XLSX_MAX_COLUMNS, top: 1, bottom: XLSX_MAX_ROWS };
+      mark(changed, pickSheet(pack, op.sheet).name.toLowerCase(), area);
     }
   }
   return changed;
+}
+
+/** Where a cell of the edited workbook stood before rows or columns above or left of it were deleted. */
+function placeBefore(pack: OfficePackage, planned: readonly EditOp[]): PlaceBefore {
+  const deleted = planned
+    .flatMap((op) =>
+      op.kind === EditOpKind.DELETE_ROWS || op.kind === EditOpKind.DELETE_COLUMNS
+        ? [{ sheet: pickSheet(pack, op.sheet).name.toLowerCase(), removed: removedBy(op) }]
+        : [],
+    )
+    .reverse();
+  return ({ sheet, column, row }) => {
+    const place = { column, row };
+    for (const { removed } of deleted.filter((entry) => entry.sheet === sheet)) {
+      if (removed.isRows) {
+        place.row = unmoved(place.row, removed.lines);
+      } else {
+        place.column = unmoved(place.column, removed.lines);
+      }
+    }
+    return place;
+  };
 }
 
 /** Takes the saved result out. */
@@ -341,7 +367,10 @@ export function settleFormulas(
       ? formulas.filter(({ reads }) => reads === null || reads.length > 0)
       : staleAmong(formulas, changed),
   );
-  const { results, isTrusted } = calculateResults(original, pack, formulas, stale, limits);
+  const { results, isTrusted } = calculateResults(original, pack, formulas, stale, {
+    limits,
+    placeBefore: placeBefore(pack, planned),
+  });
   for (const sheet of documents) {
     const wrong = sheet.formulas.filter((formula) => stale.has(formula) || results.has(formula));
     let rows: SheetRows | undefined;

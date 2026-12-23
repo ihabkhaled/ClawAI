@@ -179,6 +179,50 @@ describe('the plan of an Office edit', () => {
       expect(read({ kind: 'delete_paragraph', anchor: 'Offer' })).not.toBeNull();
     });
 
+    describe('that loses rows or columns', () => {
+      const rows = (...lines: number[]) => ({ kind: 'delete_rows', rows: lines, same: true });
+
+      it('deletes a row that holds what the plan says, and tells what stood there', () => {
+        expect(checked({ ...rows(2), was: ['Rent'] })).toEqual({
+          kind: 'OFFICE',
+          content: JSON.stringify({
+            operations: [{ kind: 'delete_rows', sheet: 'Costs', rows: [2] }],
+          }),
+          removed: [{ line: 2, words: 'Rent, 1500' }],
+        });
+        expect(
+          checked({ kind: 'delete_columns', columns: ['B'], was: 'January', same: true }),
+        ).toMatchObject({
+          removed: [{ line: 'B', words: 'January, 1500' }],
+        });
+        expect(checked({ ...rows(3), was: [''] })).not.toBeNull();
+      });
+
+      it('refuses a row it miscounted, did not name, or cannot see', () => {
+        expect(checked({ ...rows(1), was: ['Rent'] })).toBeNull();
+        expect(checked({ ...rows(2, 4), was: ['Rent'] })).toBeNull();
+        expect(checked(rows(2))).toBeNull();
+        expect(checked({ ...rows(2), was: 'Rent', same: false })).toBeNull();
+        expect(checked({ ...rows(2), was: 'Rent', same: undefined })).toBeNull();
+        expect(checked({ ...rows(900), was: [''] }, { ...cells, cut: true })).toBeNull();
+        expect(checked({ ...rows(2), sheet: 'Other', was: ['Rent'] })).toBeNull();
+        const blind = { operations: [{ ...rows(2), was: ['Rent'] }] };
+        expect(parseOfficeEditPlan(JSON.stringify(blind))).toBeNull();
+      });
+
+      it('deletes last and at once, for every place is the one from before', () => {
+        const plan = checked([
+          { ...rows(2), was: ['Rent'] },
+          cell({ cell: 'B1', value: 'February', was: 'January' }),
+          { ...rows(4), was: ['Total'] },
+        ]) as { content: string };
+        expect(JSON.parse(plan.content).operations).toEqual([
+          cell({ cell: 'B1', value: 'February' }),
+          { kind: 'delete_rows', sheet: 'Costs', rows: [2, 4] },
+        ]);
+      });
+    });
+
     describe('with a total', () => {
       const sheet = (...filled: [string, string, string?][]): typeof cells =>
         ({
@@ -266,6 +310,15 @@ describe('the plan of an Office edit', () => {
       expect(said([cell({ value: 'x'.repeat(90) })])[0]).toContain('…`.');
       expect(said(Array.from({ length: 9 }, () => cell({ value: 1 })))[0]).toContain(', +3.');
       expect(said([{ kind: 'replace_text', find: 'a', replace: 'b' }])).toEqual([]);
+      const gone = {
+        kind: 'OFFICE' as const,
+        content: '{"operations":[]}',
+        removed: [
+          { line: 6, words: 'Tea, 5' },
+          { line: 7, words: '' },
+        ],
+      };
+      expect(changedCells(gone, 'en')).toEqual(['Changes: `− Tea, 5`, `− 7`.']);
       expect(changedCells(null, 'en')).toEqual([]);
     });
 

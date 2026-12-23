@@ -14,6 +14,7 @@ import {
   parseChangeAnswer,
   questionFor,
 } from '../utilities/office-edit-plan.utility';
+import { removalQuestion } from '../utilities/deleted-lines.utility';
 import { pastedDataFormat } from '../utilities/pasted-text.utility';
 import { FileHelperModelManager } from './file-helper-model.manager';
 
@@ -54,13 +55,19 @@ export class OfficeEditPlanManager {
       maxChars: readChatSetting(this.tunables, settings.fileEditPlanMaxChars),
     };
     const { prompt, parse } = questionFor(question);
-    return this.helper.ask(turn, {
-      prompt,
+    const call = {
       workflow: PAYG_WORKFLOW_OFFICE_EDIT_PLAN,
-      part: `${ref.fileId ?? ref.handle}:${target}`,
       maxOutputTokens: readChatSetting(this.tunables, settings.fileEditPlanMinOutputTokens),
-      parse,
-    });
+    };
+    const part = `${ref.fileId ?? ref.handle}:${target}`;
+    const plan = await this.helper.ask(turn, { ...call, part, prompt, parse });
+    if (plan?.kind !== 'OFFICE' || plan.removed === undefined) {
+      return plan;
+    }
+    const look = removalQuestion(turn.request, plan.removed);
+    const isAsked = await this.helper.ask(turn, { ...call, part: `${part}:removal`, ...look });
+    // Nobody sure that this is what was meant: nothing goes.
+    return isAsked === true ? plan : null;
   }
 
   /**

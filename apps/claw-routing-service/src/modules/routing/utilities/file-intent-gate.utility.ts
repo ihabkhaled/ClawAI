@@ -125,6 +125,14 @@ function lacksValue(intent: FileIntent): boolean {
   );
 }
 
+/** "Delete the power row" of the one file there is: nothing is compared, its words change. */
+function withoutLoneCompare(intent: FileIntent): FileIntent {
+  const isOneFile = intent.sources.length === 1 && intent.changesWords === true;
+  return isOneFile
+    ? { ...intent, ops: intent.ops.filter((op) => op.type !== FileOpType.COMPARE) }
+    : intent;
+}
+
 /** The likely source needs no question; several or none do. */
 function withSource(
   intent: FileIntent,
@@ -262,7 +270,7 @@ export function gateFileIntent(
   const sourced = withSource(intent, manifest, previousTurnKind);
   if (sourced.action === FileAction.ASK) return neverTwice(sourced, manifest);
   if (lacksValue(sourced)) return neverTwice(ask(sourced, FileMissing.VALUE), manifest);
-  const resolved = resolveOutputs(sourced, manifest);
+  const resolved = resolveOutputs(withoutLoneCompare(sourced), manifest);
   if (resolved.outputFormats.some((format) => resolveFileFormat(format) === null)) {
     return refuse(resolved, FileRefusal.UNSUPPORTED);
   }

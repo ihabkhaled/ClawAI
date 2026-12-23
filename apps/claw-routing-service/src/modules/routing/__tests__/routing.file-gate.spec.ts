@@ -273,6 +273,22 @@ describe('the source of a request that names none', () => {
     });
   });
 
+  it('compares nothing when the words of the one file change', () => {
+    const costs = chatWith(['ATT1', 'costs.xlsx']);
+    const compare = {
+      action: 'edit',
+      sources: ['ATT1'],
+      outputFormats: ['same'],
+      ops: [{ type: 'compare' }],
+    };
+    const row = gate({ ...compare, changesWords: true }, costs).fileIntent;
+    expect(row).toMatchObject({ ops: [], changesWords: true, sources: ['ATT1'] });
+    // "Compare" with the other file still to come is left as it is: that one is asked for.
+    expect(gate(compare, costs).fileIntent?.ops).toHaveLength(1);
+    const two = chatWith(['ATT1', 'a.xlsx'], ['ATT2', 'b.xlsx']);
+    expect(gate({ ...compare, changesWords: true }, two).fileIntent?.ops).toHaveLength(1);
+  });
+
   it('is every attached file for work that brings files together', () => {
     const tables = chatWith(['ATT1', 'a.csv'], ['ATT2', 'b.csv'], ['FILE1', 'old.csv']);
     const photos = chatWith(['ATT1', 'a.jpg'], ['ATT2', 'b.jpg']);

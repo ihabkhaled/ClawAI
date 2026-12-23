@@ -6,6 +6,8 @@ export enum EditOpKind {
   APPEND_TABLE_ROW = 'append_table_row',
   SET_CELL = 'set_cell',
   APPEND_ROWS = 'append_rows',
+  DELETE_ROWS = 'delete_rows',
+  DELETE_COLUMNS = 'delete_columns',
   FREEZE_PANES = 'freeze_panes',
 }
 

@@ -28,7 +28,10 @@ export function changedCells(plan: EditPlan | null, locale: ConfirmationLocale):
     return [];
   }
   const { operations } = JSON.parse(plan.content) as { operations: PlannedOperation[] };
-  const cells = operations.flatMap(shown);
+  const removed = (plan.removed ?? []).map(({ line, words }) =>
+    asCode(`− ${words === '' ? String(line) : words}`),
+  );
+  const cells = [...removed, ...operations.flatMap(shown)];
   const more = cells.length > CELLS_SHOWN ? [`+${String(cells.length - CELLS_SHOWN)}`] : [];
   return cells.length === 0
     ? []

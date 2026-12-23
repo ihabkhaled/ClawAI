@@ -24,9 +24,17 @@ import {
   tableOpsSchema,
   textEditsSchema,
 } from '../constants/office-edit-plan.constants';
-import type { EditPlan, EditQuestion, PlannerPrompt } from '../types/file-route.types';
+import type {
+  EditPlan,
+  EditQuestion,
+  PlannedOperation,
+  PlannerPrompt,
+  RemovedLine,
+} from '../types/file-route.types';
+import { deletedLines, isDeletion } from './deleted-lines.utility';
 import { shownOps } from './file-work.utility';
 import { isIdleEdit } from './idle-edit.utility';
+import { jsonObject } from './json-answer.utility';
 import {
   countsItself,
   hasLooseAmount,
@@ -162,9 +170,24 @@ export function parseOfficeEditPlan(
   if (changes.length === 0) {
     return null;
   }
-  const covered = cells === undefined ? changes : withGrownTotals(changes, cells);
-  const operations = covered.map(writtenCell);
-  return { kind: 'OFFICE', content: JSON.stringify({ operations }) };
+  if (cells === undefined) {
+    return changes.some(isDeletion) ? null : officePlan(changes.map(writtenCell));
+  }
+  const deleted = deletedLines(changes, cells);
+  if (deleted === null) {
+    return null;
+  }
+  const others = changes.filter((operation) => !isDeletion(operation));
+  const written = withGrownTotals(others, cells).map(writtenCell);
+  return officePlan([...written, ...deleted.operations], deleted.removed);
+}
+
+function officePlan(
+  operations: readonly PlannedOperation[],
+  removed: RemovedLine[] = [],
+): EditPlan {
+  const content = JSON.stringify({ operations });
+  return { kind: 'OFFICE', content, ...(removed.length > 0 && { removed }) };
 }
 
 /** "=B2+C2" or "=SUM(B2:B9)". Anything else stays text: a cell must not come alive by accident. */
@@ -226,17 +249,4 @@ export function parseTableEditPlan(raw: string, format: FileFormat, text: string
     content = `${content.slice(0, at)}${replace}${content.slice(at + find.length)}`;
   }
   return content === text ? null : { kind: 'TEXT', content };
-}
-
-function jsonObject(raw: string): unknown {
-  const start = raw.indexOf('{');
-  const end = raw.lastIndexOf('}');
-  if (start < 0 || end <= start) {
-    return null;
-  }
-  try {
-    return JSON.parse(raw.slice(start, end + 1));
-  } catch {
-    return null;
-  }
 }

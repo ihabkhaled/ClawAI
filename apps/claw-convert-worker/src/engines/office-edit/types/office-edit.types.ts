@@ -28,6 +28,19 @@ export type SheetRef = { name: string; part: string };
 /** A rectangle of cells; a whole column or row reaches to the edge of the sheet. */
 export type SheetArea = { left: number; right: number; top: number; bottom: number };
 
+/** Rows or columns that leave a sheet (`lines` sorted, `gone` the same), and which of the two they are. */
+export type RemovedLines = {
+  isRows: boolean;
+  lines: readonly number[];
+  gone: ReadonlySet<number>;
+};
+
+/** The new column and row of one corner of a reference; `isFixed` when a `$` stands before it. */
+export type CornerMove = {
+  column: (column: number, isFixed: boolean) => number;
+  row: (row: number, isFixed: boolean) => number;
+};
+
 /** For each sheet (lower case) and column: the first and last row whose value may have changed. */
 export type ChangedCells = Map<string, Map<number, { top: number; bottom: number }>>;
 
