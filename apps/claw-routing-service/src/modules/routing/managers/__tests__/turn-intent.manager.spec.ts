@@ -190,6 +190,17 @@ describe('TurnIntentManager', () => {
     expect(invoke).toHaveBeenCalledTimes(1);
   });
 
+  it('asks again after a failure: no answer is never remembered', async () => {
+    const { manager, invoke } = build([
+      { ok: false, code: RouterErrorCode.PROVIDER_5XX, safeMessage: 'busy', latencyMs: 250 },
+      ok(answer('IMAGE_GENERATE')),
+    ]);
+    const request = { message: 'ارسم بيت', userId: 'u1' };
+    expect(await manager.classify(request)).toBeNull();
+    expect((await manager.classify(request))?.intent).toBe('IMAGE_GENERATE');
+    expect(invoke).toHaveBeenCalledTimes(2);
+  });
+
   it('a cached entry expires after the TTL', async () => {
     const { manager, invoke } = build([ok(answer('TEXT'))]);
     let clock = 1_000;

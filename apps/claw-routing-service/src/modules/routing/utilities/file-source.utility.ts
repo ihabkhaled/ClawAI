@@ -105,7 +105,8 @@ export function sourcesFor(
 
 /**
  * "Sound only" after a smaller copy of a clip: of earlier files with one name the newest is meant. So
- * is "sort by age" after the csv became an xlsx: a change goes on the last one, whatever its type.
+ * is "sort by age" after the csv became an xlsx: a change goes on the last one, whatever its type,
+ * also when it names one ("first 2 seconds only" with clip.mp4 and its clip.mp3 gave two files).
  * Work that needs several files keeps them all.
  */
 export function newestCopies(
@@ -113,11 +114,11 @@ export function newestCopies(
   { items }: FileManifest,
 ): FileSourceHandle[] {
   const needsAll = action === FileAction.ARCHIVE || ops.some((op) => FILE_JOINING_OPS.has(op.type));
+  const isChange = action === FileAction.EDIT || ops.length > 0;
   const names = new Set<string>();
   return sources.filter((handle) => {
     const listed = items.find((item) => item.handle === handle)?.name;
-    const name =
-      listed !== undefined && action === FileAction.EDIT ? withoutExtension(listed) : listed;
+    const name = listed !== undefined && isChange ? withoutExtension(listed) : listed;
     if (needsAll || name === undefined || !handle.startsWith('FILE')) return true;
     const isNew = !names.has(name);
     names.add(name);

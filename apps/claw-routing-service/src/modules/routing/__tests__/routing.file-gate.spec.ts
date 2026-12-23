@@ -734,6 +734,10 @@ describe('a follow-up whose reading names the work but not the file', () => {
     expect(sources({ ...sort, changesWords: true }, table, 'sort by age')).toEqual(['FILE1']);
     const join = { ...sort, ops: [{ type: 'merge' }] };
     expect(sources(join, table, 'put both in one sheet')).toEqual(['FILE1', 'FILE2']);
+    const made = chatWith(['FILE1', 'clip.mp3'], ['FILE2', 'clip.mp4']);
+    const cut = { ...both, ops: [{ type: 'trim', startSec: 0, endSec: 2 }] };
+    expect(sources(cut, made, 'first 2 seconds only')).toEqual(['FILE1']);
+    expect(sources({ ...both, outputFormats: ['wav'] }, made, 'both as wav')).toHaveLength(2);
     const others = chatWith(['FILE1', 'clip.mp4'], ['FILE2', 'party.mp4']);
     expect(sources(both, others, 'both as mp3')).toEqual(['FILE1', 'FILE2']);
     const zip = { action: 'archive', sources: ['FILE1', 'FILE2'], outputFormats: ['zip'] };

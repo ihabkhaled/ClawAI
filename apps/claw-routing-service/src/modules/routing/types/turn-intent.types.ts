@@ -37,7 +37,7 @@ export interface TurnIntentRequest {
 }
 
 export interface TurnIntentCacheEntry {
-  answer: TurnIntentAnswer | null;
+  answer: TurnIntentAnswer;
   expiresAt: number;
 }
 

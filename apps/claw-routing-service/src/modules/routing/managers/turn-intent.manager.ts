@@ -108,7 +108,8 @@ export class TurnIntentManager {
       return cached.answer;
     }
     const answer = await this.askSafely(request);
-    this.remember(key, answer, now());
+    // No answer is not remembered: the same words a moment later deserve a new try.
+    if (answer !== null) this.remember(key, answer, now());
     return answer;
   }
 
@@ -181,7 +182,7 @@ export class TurnIntentManager {
   }
 
   /** A bounded Map: the oldest entry goes first once the cap is reached. */
-  private remember(key: string, answer: TurnIntentAnswer | null, at: number): void {
+  private remember(key: string, answer: TurnIntentAnswer, at: number): void {
     if (this.cache.size >= TURN_INTENT_CACHE_MAX_ENTRIES && !this.cache.has(key)) {
       const oldest = this.cache.keys().next();
       if (oldest.done !== true) this.cache.delete(oldest.value);

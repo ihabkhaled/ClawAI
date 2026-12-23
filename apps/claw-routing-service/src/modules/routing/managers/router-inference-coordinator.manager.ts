@@ -86,18 +86,27 @@ export class RouterInferenceCoordinatorManager {
     const state: RouterWalkState = {
       attempts: [],
       quarantined: [],
-      skippedProviders: new Set<RouterProvider>(),
+      skippedProviders: new Map<RouterProvider, RouterErrorCode>(),
       lastCode: RouterErrorCode.UNKNOWN,
       deadlineAt: now() + options.totalDeadlineMs,
     };
 
     const ordered = [...options.chain].sort((left, right) => left.order - right.order);
 
-    for (const entry of ordered) {
-      if (state.skippedProviders.has(entry.provider)) {
+    // A 5xx is often one overloaded model: on 2026-12-23 two models answered 503 while the same provider
+    // served others. So its siblings wait until every other provider was asked, instead of being lost.
+    const queue = [...ordered];
+    const waited = new Set<RouterChainEntryInput>();
+    for (const entry of queue) {
+      const failedWith = state.skippedProviders.get(entry.provider);
+      if (failedWith !== undefined && !waited.has(entry)) {
         this.logger.debug(
           `run: skipping entry ${String(entry.order)} - provider ${entry.provider} already failed`,
         );
+        if (failedWith === RouterErrorCode.PROVIDER_5XX) {
+          waited.add(entry);
+          queue.push(entry);
+        }
         continue;
       }
       if (state.attempts.length >= options.maxAttempts || now() >= state.deadlineAt) {
@@ -205,7 +214,7 @@ export class RouterInferenceCoordinatorManager {
         }
 
         if (shouldSkipProvider(response.code)) {
-          state.skippedProviders.add(entry.provider);
+          state.skippedProviders.set(entry.provider, response.code);
         }
         return { ok: false, stop: false };
       }

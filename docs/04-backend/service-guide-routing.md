@@ -605,6 +605,13 @@ Connector snapshot `modalitiesOut` now comes from the shared id classifier (`IMA
 
 `TurnIntentManager` (`managers/turn-intent.manager.ts`) runs the published router chain through `RouterInferenceCoordinatorManager.runValidated` with its own prompt and Zod schema (`constants/turn-intent.constants.ts`). Input: message head and tail (1,500 + 1,500 characters), `previousTurnKind` from `message.created`, attachment mime types, the picked model's kind. Short deadline; any failure returns null and the keyword detectors decide (`source: HEURISTIC`). PAYG-metered like router calls. Result cached per turn in memory. Not called for privacy-enforced, LOCAL_ONLY/PRIVACY_FIRST or Runtime V2 turns. A generation-only pick with a `TEXT` answer at confidence ≥ 0.7 becomes an AUTO text decision with `pickOverridden`. Reason tags `intent_model_<kind>`, `intent_pick_overridden`. Off whenever the router configuration is disabled. Rule: [67](../../rules/67-turn-intent-is-semantic-keywords-are-only-the-fallback.md).
 
+**An overloaded model is not a dead provider.** On 2026-12-23 `gemma4:31b` and `gpt-oss:120b` answered 503 for two minutes while
+Ollama Cloud served other models. The walk dropped every other model of the provider after the first 5xx, so nothing read the
+messages and "excel sheet of home costs" got advice instead of a file. Now a 5xx sends the provider's other models to the end of the
+walk: other providers first, then those, each once, inside the same deadline and attempt limit. A timeout, a rate limit, a network
+or a key error still skips the provider. A failed reading is not cached. Symptom and check:
+[runbook](../11-runbooks/runbook-routing-misclassification.md#file-requests-get-advice-instead-of-a-file).
+
 ### File requests (ADR-318, 2026-12-22)
 
 When `message.created` carries `fileManifest` (the names and types of the chat's files, links and last answer, under handles
@@ -653,7 +660,8 @@ such as `ATT1`), the same classifier call also fills `turnIntent.file`. There is
   `changesWords`; a question, an opinion or a remark about the file stays chat. Measured on the real model on 2026-12-23: 21 of 22
   messages right, all 12 chat messages stayed chat.
 - **One file in several types is one file.** Of `people.xlsx` made from `people.csv` a change takes the newest (`newestCopies`), and so
-  does "save it to my drive" (`newestVersion`; nothing is sent before the user confirms). Joining, comparing and packing keep all.
+  does "save it to my drive" (`newestVersion`; nothing is sent before the user confirms). Joining, comparing and packing keep all. A
+  convert that also changes something ("first 2 seconds only" as mp3) is a change here; a plain convert keeps every file named.
 - "Sound only" with a video just sent is file work, also when the model calls it speech or takes the last answer for its source.
 - **Removing a row, line or column is a change of one file.** "Delete the power row" was read as a comparison and asked for a second
   file; a comparison with one file in the chat becomes the change it is (`withoutLoneCompare`).
