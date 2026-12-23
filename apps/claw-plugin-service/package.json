@@ -1,6 +1,6 @@
 {
   "name": "claw-plugin-service",
-  "version": "1.328.2",
+  "version": "1.328.3",
   "private": true,
   "description": "ClawAI plugin catalog service",
   "license": "UNLICENSED",
