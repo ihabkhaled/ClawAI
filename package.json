@@ -131,7 +131,7 @@
   },
   "dependencies": {
     "@nestjs/common": "^12.7.3",
-    "@nestjs/core": "^12.7.2",
+    "@nestjs/core": "^12.7.3",
     "@nestjs/platform-express": "^12.7.3",
     "better-sqlite3": "^13.2.0",
     "mongoose": "^9.13.6",
