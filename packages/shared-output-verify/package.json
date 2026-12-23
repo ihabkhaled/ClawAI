@@ -25,7 +25,7 @@
   },
   "devDependencies": {
     "@swc/core": "^1.16.31",
-    "docx": "^9.19.0",
+    "docx": "^9.18.0",
     "hyparquet-writer": "^0.18.12",
     "jszip": "^3.10.2",
     "pdf-lib": "^1.17.1",

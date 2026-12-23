@@ -43,7 +43,7 @@
     "@prisma/client": "^7.10.1",
     "amqplib": "^2.4.4",
     "argon2": "^0.45.3",
-    "geoip-country": "^5.0.202612161017",
+    "geoip-country": "^5.0.202612190236",
     "helmet": "^9.0.0",
     "ioredis": "^6.2.0",
     "jsonwebtoken": "^9.0.3",
