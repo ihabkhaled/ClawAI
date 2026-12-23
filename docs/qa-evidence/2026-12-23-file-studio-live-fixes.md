@@ -3,7 +3,7 @@
 Batch: file-studio-live-fixes
 Date: 2026-12-23
 Commits: this commit
-Verdict: PASS
+Verdict: DONE
 
 What the real model did with short requests on the live site after v1.328.0, and the fixes for what it got wrong. The numbers of L03
 and L09 are from v1.328.0, so from before these fixes; the same runs are repeated after the deployment.

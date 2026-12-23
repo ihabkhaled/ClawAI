@@ -3,7 +3,7 @@
 Batch: file-sources-and-dependencies
 Date: 2026-12-23
 Commits: this commit
-Verdict: PASS
+Verdict: DONE
 
 Faults that the live retest of v1.328.1 still found in short file requests, and six open dependency updates taken in one commit.
 
