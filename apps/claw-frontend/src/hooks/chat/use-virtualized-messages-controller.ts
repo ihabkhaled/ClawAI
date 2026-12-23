@@ -10,6 +10,8 @@ import { useScrollUpIntent } from '@/hooks/chat/use-scroll-up-intent';
 import type { FollowOutputCallback, VirtuosoHandle } from '@/lib/virtuoso';
 import type {
   MessageRenderItem,
+  VirtualizedMessagesFooterProps,
+  VirtualizedMessagesFooterRenderProps,
   UseVirtualizedMessagesControllerParams,
   UseVirtualizedMessagesControllerReturn,
 } from '@/types';
@@ -189,24 +191,32 @@ export function useVirtualizedMessagesController(
     [params.isFetchingPreviousPage, params.hasPreviousPage, params.t],
   );
 
+  // The footer COMPONENT must keep its identity: Virtuoso renders it as a component type, so a new function on every
+  // narration or stream update unmounts the whole footer and everything inside loses its state (a connect card in the
+  // middle of a sign-in went back to "Connect", an approval card forgot its second step). What the footer shows travels
+  // as Virtuoso's `context`, which re-renders it in place.
   const footerContent = useCallback(
-    (): React.ReactElement =>
-      createElement(VirtualizedMessagesFooter, {
-        isWaitingForResponse: params.isWaitingForResponse,
-        fallbackAttempts: params.fallbackAttempts,
-        streamError: params.streamError,
-        limitNotice: params.limitNotice,
-        judgeEvaluating: params.judgeEvaluating,
-        executingModel: params.executingModel,
-        judgeModel: params.judgeModel,
-        progressStages: params.progressStages,
-        narration: params.narration,
-        answerSegments: params.answerSegments,
-        currentStageLabel: params.currentStageLabel,
-        streamLive: params.streamLive,
-        onCancelStream: params.onCancelStream,
-        isCancellingStream: params.isCancellingStream,
-      }),
+    ({ context }: VirtualizedMessagesFooterRenderProps): React.ReactElement | null =>
+      context === undefined ? null : createElement(VirtualizedMessagesFooter, context),
+    [],
+  );
+  const footerContext = useMemo<VirtualizedMessagesFooterProps>(
+    () => ({
+      isWaitingForResponse: params.isWaitingForResponse,
+      fallbackAttempts: params.fallbackAttempts,
+      streamError: params.streamError,
+      limitNotice: params.limitNotice,
+      judgeEvaluating: params.judgeEvaluating,
+      executingModel: params.executingModel,
+      judgeModel: params.judgeModel,
+      progressStages: params.progressStages,
+      narration: params.narration,
+      answerSegments: params.answerSegments,
+      currentStageLabel: params.currentStageLabel,
+      streamLive: params.streamLive,
+      onCancelStream: params.onCancelStream,
+      isCancellingStream: params.isCancellingStream,
+    }),
     [
       params.isWaitingForResponse,
       params.fallbackAttempts,
@@ -241,6 +251,7 @@ export function useVirtualizedMessagesController(
     itemContent,
     headerContent,
     footerContent,
+    footerContext,
     handleFollowOutput,
     onAtBottomStateChange: handleAtBottomStateChange,
     scrollerRef,

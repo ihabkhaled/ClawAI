@@ -3,7 +3,7 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import { MediaFinalStepManager } from './media-final-step.manager';
 import { runInMediaTurn } from '../utilities/media-turn.utility';
 import type { MediaFinalStepResult } from '../types/media-tools.types';
-import { buildMediaMetaPart } from '../utilities/media-metadata.utility';
+import { labToolMetaPart } from '../utilities/media-metadata.utility';
 import { attachmentMemoryMetaPart } from '../utilities/attachment-memory.utility';
 import type { AttachmentMemoryPart } from '../types/attachment-memory.types';
 import { PaygSurface, TokenLedgerContext } from '@claw/shared-types';
@@ -74,12 +74,19 @@ export class EscalationChainManager {
     userToken?: string,
     researchProviderId?: string,
     pluginRefs?: readonly PluginRef[],
+    platformCards?: boolean,
   ): Promise<EscalationChainResponse> {
     this.logger.log(
       `executeEscalationChain: queuing ${String(chain.length)}-step chain in thread ${threadId}`,
     );
 
-    const userMessage = await this.storeUserMessage(threadId, content, fileIds, pluginRefs);
+    const userMessage = await this.storeUserMessage(
+      threadId,
+      content,
+      fileIds,
+      pluginRefs,
+      platformCards,
+    );
 
     void runInMediaTurn(this.mediaFinalStep, threadId, () =>
       this.executeInBackground(
@@ -159,6 +166,7 @@ export class EscalationChainManager {
         enrichment.transcript,
         final,
         context.attachmentMemory,
+        context,
       );
 
       this.announceDone(threadId, result);
@@ -496,10 +504,11 @@ export class EscalationChainManager {
     content: string,
     fileIds?: string[],
     pluginRefs?: readonly PluginRef[],
+    platformCards?: boolean,
   ): Promise<{ id: string }> {
     const stored = {
       ...(fileIds && fileIds.length > 0 ? { fileIds } : {}),
-      ...pluginRefsMetadata(pluginRefs),
+      ...pluginRefsMetadata(pluginRefs, platformCards),
     };
     const metadata = Object.keys(stored).length > 0 ? stored : undefined;
     return this.chatMessagesRepository.create({ threadId, role: 'USER', content, metadata });
@@ -511,6 +520,7 @@ export class EscalationChainManager {
     researchTranscript: ResearchTranscript | null,
     final?: MediaFinalStepResult,
     memory?: readonly AttachmentMemoryPart[],
+    context?: AssembledContext,
   ): Promise<void> {
     const saved = await this.chatMessagesRepository.create({
       threadId,
@@ -528,7 +538,7 @@ export class EscalationChainManager {
         stepResults: result.stepResults,
         finalProvider: result.finalProvider,
         finalModel: result.finalModel,
-        ...buildMediaMetaPart(final ?? {}),
+        ...labToolMetaPart(final ?? {}, context),
         ...attachmentMemoryMetaPart(memory),
         ...(researchTranscript === null ? {} : { researchTranscript }),
       },

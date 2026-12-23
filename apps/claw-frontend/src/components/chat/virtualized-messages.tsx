@@ -59,6 +59,7 @@ export function VirtualizedMessages(props: VirtualizedMessagesProps): React.Reac
         atBottomThreshold={STICKY_BOTTOM_THRESHOLD_PX}
         startReached={props.handleStartReached}
         increaseViewportBy={props.increaseViewportBy}
+        context={props.footerContext}
         components={{ Header: props.headerContent, Footer: props.footerContent }}
       />
       <JumpToLatestButton

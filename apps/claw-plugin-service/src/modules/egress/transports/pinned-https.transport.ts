@@ -27,7 +27,7 @@ import { EgressTransport } from './egress.transport';
 export class PinnedHttpsTransport extends EgressTransport {
   send(input: EgressSendInput): Promise<EgressSendResult> {
     return new Promise<EgressSendResult>((resolve, reject) => {
-      const state = { settled: false };
+      const state = { settled: false, connected: false };
       const timers: NodeJS.Timeout[] = [];
       const finish = (action: () => void): void => {
         if (state.settled) return;
@@ -44,12 +44,12 @@ export class PinnedHttpsTransport extends EgressTransport {
         });
         response.on('error', () => {
           finish(() => {
-            reject(new EgressError(EgressErrorCode.NETWORK, 'response error'));
+            reject(new EgressError(EgressErrorCode.NETWORK, 'response error', undefined, true));
           });
         });
         response.on('aborted', () => {
           finish(() => {
-            reject(new EgressError(EgressErrorCode.NETWORK, 'response aborted'));
+            reject(new EgressError(EgressErrorCode.NETWORK, 'response aborted', undefined, true));
           });
         });
       });
@@ -60,11 +60,13 @@ export class PinnedHttpsTransport extends EgressTransport {
         request.destroy();
       };
       function onAbort(): void {
-        fail(new EgressError(EgressErrorCode.ABORTED, 'caller aborted'));
+        fail(
+          new EgressError(EgressErrorCode.ABORTED, 'caller aborted', undefined, state.connected),
+        );
       }
       timers.push(
         setTimeout(() => {
-          fail(new EgressError(EgressErrorCode.TIMEOUT, 'deadline'));
+          fail(new EgressError(EgressErrorCode.TIMEOUT, 'deadline', undefined, state.connected));
         }, input.timeoutMs),
         setTimeout(
           () => {
@@ -75,6 +77,7 @@ export class PinnedHttpsTransport extends EgressTransport {
       );
       request.on('socket', (socket) => {
         socket.once('secureConnect', () => {
+          state.connected = true;
           const connectTimer = timers.at(1);
           if (connectTimer !== undefined) clearTimeout(connectTimer);
         });
@@ -83,7 +86,12 @@ export class PinnedHttpsTransport extends EgressTransport {
         fail(
           error instanceof EgressError
             ? error
-            : new EgressError(EgressErrorCode.NETWORK, errorCodeOf(error)),
+            : new EgressError(
+                EgressErrorCode.NETWORK,
+                errorCodeOf(error),
+                undefined,
+                state.connected,
+              ),
         );
       });
       if (input.signal?.aborted === true) {

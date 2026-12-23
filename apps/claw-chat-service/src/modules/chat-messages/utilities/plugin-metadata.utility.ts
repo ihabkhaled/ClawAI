@@ -5,7 +5,9 @@ import type { LlmResponse } from '../types/execution.types';
  * as a timeline) and `pluginNotices` (why a mentioned plugin did not run). Empty when
  * the turn mentioned no plugin, so ordinary messages gain no keys.
  */
-export function buildPluginMetaPart(llmResponse: LlmResponse): Record<string, unknown> {
+export function buildPluginMetaPart(
+  llmResponse: Pick<LlmResponse, 'pluginCalls' | 'pluginNotices'>,
+): Record<string, unknown> {
   return {
     ...(llmResponse.pluginCalls === undefined || llmResponse.pluginCalls.length === 0
       ? {}

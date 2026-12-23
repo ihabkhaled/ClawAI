@@ -18,6 +18,7 @@
 // in `context.types.ts`.
 
 import { CITABLE_SOURCE_PATTERN } from '../constants/research-grounding.constants';
+import { raiseTaint } from './plugin-taint.utility';
 import { type AssembledContext } from '../types/context.types';
 import { linkedLanguageNoteFields } from './media-link-block.utility';
 
@@ -57,7 +58,8 @@ export function injectResearchEvidenceIntoContext(
   }
   const trimmedPrompt = (context.systemPrompt ?? '').trim();
   const nextSystemPrompt = trimmedPrompt.length > 0 ? `${evidence}\n\n${trimmedPrompt}` : evidence;
-  return {
+  // Web text is in the prompt: the run's flag is raised, so every later step and the next turn start tainted (N1).
+  return raiseTaint({
     ...context,
     systemPrompt: nextSystemPrompt,
     researchGroundingInjected: true,
@@ -69,5 +71,5 @@ export function injectResearchEvidenceIntoContext(
     ...(context.linkedLanguageNote === undefined
       ? linkedLanguageNoteFields(context.threadMessages)
       : {}),
-  };
+  });
 }

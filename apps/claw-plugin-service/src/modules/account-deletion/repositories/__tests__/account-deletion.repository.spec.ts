@@ -14,6 +14,8 @@ function buildRepository(installs: Array<{ pluginId: string }>) {
     mcpServerCredential: { deleteMany: vi.fn().mockResolvedValue({ count: 3 }) },
     pluginConsentRequest: { deleteMany: vi.fn().mockResolvedValue({ count: 1 }) },
     pluginChatConsent: { deleteMany: vi.fn().mockResolvedValue({ count: 1 }) },
+    pluginConnectRequest: { deleteMany: vi.fn().mockResolvedValue({ count: 1 }) },
+    pluginRunClaim: { deleteMany: vi.fn().mockResolvedValue({ count: 2 }) },
     pluginOAuthState: { deleteMany: vi.fn().mockResolvedValue({ count: 1 }) },
     importedPlugin: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
     pluginImportDraft: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
@@ -43,6 +45,10 @@ describe('AccountDeletionRepository', () => {
       where: { userId: 'user-1' },
     });
     expect(tx.pluginChatConsent.deleteMany).toHaveBeenCalledWith({ where: { userId: 'user-1' } });
+    expect(tx.pluginConnectRequest.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'user-1' },
+    });
+    expect(tx.pluginRunClaim.deleteMany).toHaveBeenCalledWith({ where: { userId: 'user-1' } });
     expect(tx.pluginOAuthState.deleteMany).toHaveBeenCalledWith({ where: { userId: 'user-1' } });
     expect(counts).toEqual({
       installs: 2,

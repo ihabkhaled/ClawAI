@@ -1,12 +1,21 @@
 import {
+  Bug,
   Calculator,
+  Calendar,
   CloudSun,
   Code2,
+  CreditCard,
   Database,
+  FileText,
   Globe,
+  HardDrive,
   Image as ImageIcon,
+  Mail,
+  MessageSquare,
+  Presentation,
   Puzzle,
   Search,
+  Table,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -49,6 +58,25 @@ export const PLUGIN_ICONS: Record<string, LucideIcon> = {
   code: Code2,
   database: Database,
   image: ImageIcon,
+  // Platforms people connect to chat (the brand marks are not shipped; each gets a plain symbol).
+  github: Code2,
+  gitlab: Code2,
+  bitbucket: Code2,
+  mail: Mail,
+  gmail: Mail,
+  calendar: Calendar,
+  drive: HardDrive,
+  files: HardDrive,
+  docs: FileText,
+  notion: FileText,
+  sheets: Table,
+  slides: Presentation,
+  chat: MessageSquare,
+  slack: MessageSquare,
+  issues: Bug,
+  sentry: Bug,
+  payments: CreditCard,
+  stripe: CreditCard,
 };
 
 export const PLUGIN_FALLBACK_ICON: LucideIcon = Puzzle;

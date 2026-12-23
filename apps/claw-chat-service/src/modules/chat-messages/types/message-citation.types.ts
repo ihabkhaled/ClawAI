@@ -15,4 +15,6 @@ export type StoredContextMetadata = {
   memoryCount: number;
   fileIds: string[];
   citations?: StoredCitation[];
+  /** Set when the turn held text the user did not write (a file, a link, a web page): the next turn starts tainted. */
+  outsideTextUsed?: true;
 };

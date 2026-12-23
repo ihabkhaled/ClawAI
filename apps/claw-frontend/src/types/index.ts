@@ -488,6 +488,7 @@ export type {
   VirtualizedMessageItemProps,
   VirtualizedMessagesHeaderProps,
   VirtualizedMessagesFooterProps,
+  VirtualizedMessagesFooterRenderProps,
   VirtualizedThreadListProps,
   ChatPageReturn,
   VirtualizedListProps,

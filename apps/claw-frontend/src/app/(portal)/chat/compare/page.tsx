@@ -13,6 +13,7 @@ import { DailyTokenIndicator } from '@/components/chat/daily-token-indicator';
 import { ParallelModelSelector } from '@/components/chat/parallel-model-selector';
 import { ParallelResultsGrid } from '@/components/chat/parallel-results-grid';
 import { ParallelSummaryBar } from '@/components/chat/parallel-summary-bar';
+import { PluginPromptsHost } from '@/components/chat/plugin-prompts-host';
 import { RichPromptTextarea } from '@/components/chat/rich-prompt-textarea';
 import { ParallelLaneCard } from '@/components/chat/stream/parallel-lane-card';
 import { UpgradeCtaBanner } from '@/components/chat/upgrade-cta-banner';
@@ -230,6 +231,10 @@ export default function ComparePage() {
           description={errorMessage}
         />
       ) : null}
+
+      {/* A platform tool can ask here too (connect it, allow this action): the lanes wait for the
+          answer, and the same cards chat shows appear above them. One question for the whole run. */}
+      {isPending || isPolling ? <PluginPromptsHost /> : null}
 
       {showLoading ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">

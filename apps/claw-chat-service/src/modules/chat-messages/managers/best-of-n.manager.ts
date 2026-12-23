@@ -3,7 +3,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { MediaFinalStepManager } from './media-final-step.manager';
 import { runInMediaTurn } from '../utilities/media-turn.utility';
 import type { MediaFinalStepResult } from '../types/media-tools.types';
-import { buildMediaMetaPart } from '../utilities/media-metadata.utility';
+import type { AssembledContext } from '../types/context.types';
+import { labToolMetaPart } from '../utilities/media-metadata.utility';
 import { attachmentMemoryMetaPart } from '../utilities/attachment-memory.utility';
 import type { AttachmentMemoryPart } from '../types/attachment-memory.types';
 import { randomUUID } from 'node:crypto';
@@ -88,7 +89,7 @@ export class BestOfNManager {
         bestOfNRequest: true,
         modelSelection: selection,
         ...(dto.fileIds !== undefined && dto.fileIds.length > 0 ? { fileIds: dto.fileIds } : {}),
-        ...pluginRefsMetadata(dto.pluginRefs),
+        ...pluginRefsMetadata(dto.pluginRefs, dto.platformCards),
       },
     });
 
@@ -178,6 +179,7 @@ export class BestOfNManager {
         enrichment.transcript,
         final,
         bundle.context.attachmentMemory,
+        bundle.context,
       );
 
       this.safeEmitStage(threadId, {
@@ -260,6 +262,7 @@ export class BestOfNManager {
     transcript: ResearchOrchestrationResult['transcript'],
     final?: MediaFinalStepResult,
     memory?: readonly AttachmentMemoryPart[],
+    context?: AssembledContext,
   ): Promise<void> {
     const saved = await this.chatMessagesRepository.create({
       threadId,
@@ -277,7 +280,7 @@ export class BestOfNManager {
         bestOfN: true,
         candidates: ranked,
         bestRank: 1,
-        ...buildMediaMetaPart(final ?? {}),
+        ...labToolMetaPart(final ?? {}, context),
         ...attachmentMemoryMetaPart(memory),
         modelSelection: selection,
         ...(transcript === null ? {} : { researchTranscript: transcript }),

@@ -39,7 +39,6 @@
     "apps/claw-plugin-service/src/modules/catalog/constants/catalog.constants.ts::SCOPE_DESCRIPTION_MAX": "200",
     "apps/claw-plugin-service/src/modules/catalog/constants/catalog.constants.ts::SUMMARY_MAX": "160",
     "apps/claw-plugin-service/src/modules/catalog/constants/catalog.constants.ts::TOOL_DESCRIPTION_MAX": "1024",
-    "apps/claw-plugin-service/src/modules/catalog/constants/catalog.constants.ts::TOOL_TIMEOUT_DEFAULT_MS": "15000",
     "apps/claw-plugin-service/src/modules/catalog/constants/catalog.constants.ts::TOOL_TIMEOUT_MAX_MS": "60000",
     "apps/claw-plugin-service/src/modules/catalog/constants/catalog.constants.ts::TOOL_TIMEOUT_MIN_MS": "1000",
     "apps/claw-plugin-service/src/modules/catalog/constants/catalog.constants.ts::TOOL_TITLE_MAX": "80",

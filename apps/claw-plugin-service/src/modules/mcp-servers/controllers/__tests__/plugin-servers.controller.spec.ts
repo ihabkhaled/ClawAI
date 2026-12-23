@@ -170,6 +170,24 @@ describe('PluginServersController', () => {
       ).not.toThrow();
     });
 
+    it('accepts "find the sign-in addresses yourself" with optional scopes, and nothing else beside it', () => {
+      const base = { name: 'n', url: 'https://a.example.com/', authKind: 'OAUTH2_PKCE' };
+
+      expect(() =>
+        body.transform({ ...base, oauth: { discover: true } }, { type: 'body' }),
+      ).not.toThrow();
+      expect(
+        body.transform({ ...base, oauth: { discover: true, scopes: ['read'] } }, { type: 'body' }),
+      ).toMatchObject({ oauth: { discover: true, scopes: ['read'] } });
+      for (const oauth of [
+        { discover: false },
+        { discover: true, clientSecret: 'x' },
+        { discover: true, tokenUrl: 'https://login.example.com/t' },
+      ]) {
+        expect(() => body.transform({ ...base, oauth }, { type: 'body' })).toThrow();
+      }
+    });
+
     it.each([
       [
         'a credential with NONE',

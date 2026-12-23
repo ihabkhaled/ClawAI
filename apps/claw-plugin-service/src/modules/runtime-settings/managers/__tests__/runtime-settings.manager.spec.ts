@@ -12,7 +12,27 @@ describe('RuntimeSettingsManager', () => {
       maxResultBytes: 262_144,
       ratePerMinute: 20,
       concurrentPerUser: 3,
+      askBeforeRead: true,
     });
+  });
+
+  it('lets an admin turn the first-read question off, and reads the platform limits', async () => {
+    const off = manager([{ key: 'consent.askBeforeRead', value: false }]);
+    expect((await off.load()).askBeforeRead).toBe(false);
+    expect(await manager([]).loadUserToolsMax()).toBe(64);
+    expect(await manager([{ key: 'platforms.userToolsMax', value: 10 }]).loadUserToolsMax()).toBe(
+      10,
+    );
+    expect(await manager([{ key: 'platforms.userToolsMax', value: 9999 }]).loadUserToolsMax()).toBe(
+      64,
+    );
+    expect(await manager([]).loadBulkProbeMax()).toBe(25);
+  });
+
+  it('reads a malformed ask-before-read value as the safe default (on)', async () => {
+    expect(
+      (await manager([{ key: 'consent.askBeforeRead', value: 'no' }]).load()).askBeforeRead,
+    ).toBe(true);
   });
 
   it('reads the values an admin set', async () => {
@@ -32,6 +52,7 @@ describe('RuntimeSettingsManager', () => {
       maxResultBytes: 4096,
       ratePerMinute: 5,
       concurrentPerUser: 1,
+      askBeforeRead: true,
     });
   });
 
@@ -79,5 +100,60 @@ describe('RuntimeSettingsManager.loadLoopLimits', () => {
         { key: 'loop.maxCallsPerTurn', value: 9999 },
       ]).loadLoopLimits(),
     ).toEqual({ maxRounds: 3, maxCallsPerTurn: 6 });
+  });
+});
+
+describe('RuntimeSettingsManager.loadOAuthDiscovery', () => {
+  it('reads the seeded discovery timeout and cache time when no row exists', async () => {
+    expect(await manager([]).loadOAuthDiscovery()).toEqual({ timeoutMs: 8000, cacheHours: 24 });
+  });
+
+  it('reads what an admin set and ignores an out-of-range value', async () => {
+    expect(
+      await manager([
+        { key: 'oauth.discoveryTimeoutMs', value: 3000 },
+        { key: 'oauth.discoveryCacheHours', value: 100_000 },
+      ]).loadOAuthDiscovery(),
+    ).toEqual({ timeoutMs: 3000, cacheHours: 24 });
+  });
+});
+
+describe('RuntimeSettingsManager.loadAgentTools', () => {
+  it('reads the old constants as the seeded defaults when no row exists', async () => {
+    expect(await manager([]).loadAgentTools()).toEqual({
+      toolsMax: 300,
+      descriptionMaxChars: 300,
+      labelMaxChars: 80,
+      installsMax: 500,
+      serversMax: 100,
+    });
+  });
+
+  it('takes a change and falls back on an out-of-range value', async () => {
+    expect(
+      await manager([
+        { key: 'agentTools.maxTools', value: 50 },
+        { key: 'agentTools.descriptionMaxChars', value: 5 },
+        { key: 'agentTools.installsMax', value: 100_000 },
+      ]).loadAgentTools(),
+    ).toEqual({
+      toolsMax: 50,
+      descriptionMaxChars: 300,
+      labelMaxChars: 80,
+      installsMax: 500,
+      serversMax: 100,
+    });
+  });
+});
+
+describe('RuntimeSettingsManager.loadConnectionsListMax', () => {
+  it('reads 500 by default, a change, and falls back above the curated cap', async () => {
+    expect(await manager([]).loadConnectionsListMax()).toBe(500);
+    expect(
+      await manager([{ key: 'connections.listMax', value: 40 }]).loadConnectionsListMax(),
+    ).toBe(40);
+    expect(
+      await manager([{ key: 'connections.listMax', value: 501 }]).loadConnectionsListMax(),
+    ).toBe(500);
   });
 });

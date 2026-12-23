@@ -180,6 +180,7 @@ import {
   linkedLanguageNoteFields,
 } from '../utilities/media-link-block.utility';
 import { linkedMediaFileIds, threadMediaLinks } from '../utilities/media-link.utility';
+import { newPluginTaint } from '../utilities/plugin-taint.utility';
 import { rememberedVideoObservations } from '../utilities/video-observation-memory.utility';
 
 @Injectable()
@@ -517,6 +518,8 @@ export class ContextAssemblyManager {
     } = prepared;
     return {
       userId,
+      // The run's one taint flag (N1): built once here, shared by every copy of this context.
+      pluginTaint: newPluginTaint(),
       ...(mediaLinkEvidence === undefined ? {} : { mediaLinkEvidence }),
       ...(linkedIds === undefined ? {} : { linkedMediaFileIds: linkedIds }),
       ...(linkedLanguageNote === undefined

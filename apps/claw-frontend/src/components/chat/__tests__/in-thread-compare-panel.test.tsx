@@ -6,6 +6,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { InThreadComparePanel } from '@/components/chat/in-thread-compare-panel';
 import { ResearchMode } from '@/enums';
 
+vi.mock('@/components/chat/plugin-prompts-host', () => ({
+  PluginPromptsHost: ({ conversationId }: { conversationId?: string | null }) => (
+    <div data-testid="plugin-prompts-host" data-conversation={conversationId ?? ''} />
+  ),
+}));
+
 // The grouped "+" menu and the research chip are the shared chat components; their own tests
 // cover them. This file only needs to know the panel mounts them with the right values.
 // In this unit test we don't render a LocaleProvider, so mock the translation module too.
@@ -435,6 +441,27 @@ describe('InThreadComparePanel — voice/video recorder', () => {
       ),
     );
     expect(screen.getByTestId('composer-plus-menu')).toHaveAttribute('data-uploading', 'true');
+  });
+});
+
+describe('InThreadComparePanel — platform questions', () => {
+  it('shows the connect and consent cards of this thread while the lanes run', () => {
+    render(
+      withQueryClient(
+        <InThreadComparePanel {...baseProps} allowJudgeMode allowResearchMode isPending />,
+      ),
+    );
+    expect(screen.getByTestId('plugin-prompts-host')).toHaveAttribute(
+      'data-conversation',
+      'thread-1',
+    );
+  });
+
+  it('draws no host before anything has run', () => {
+    render(
+      withQueryClient(<InThreadComparePanel {...baseProps} allowJudgeMode allowResearchMode />),
+    );
+    expect(screen.queryByTestId('plugin-prompts-host')).not.toBeInTheDocument();
   });
 });
 

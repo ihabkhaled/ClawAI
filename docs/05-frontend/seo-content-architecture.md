@@ -285,6 +285,17 @@ sound, so no caption track; its description tells the scenes in order and carrie
 the footage, in 13 locales. A local entry may set its own `uploadDate` (the others share the date of the
 first videos). Retake guide: `docs/features/highlight-studio/marketing-screenshots.md`.
 
+**Platform connections page (2026-12-23, [ADR-324](../13-adr/adr-324-a-normal-message-can-ask-to-connect-a-platform-and-then-use-it.md)).**
+`/features/platform-connections`, 13 locales, FAQPage data. **Held back behind a launch gate (review K, H7):** `PLATFORM_CONNECTIONS_PUBLIC_PAGE_LAUNCHED`
+(`platform-connections-marketing.constants.ts`) is false, the registry entry is spread only when it is true (same shape as Deep research,
+without the live catalogue half), so the page is in no sitemap, llms.txt, feed, footer or hreflang set, is absent from `lighthouserc.json`, and the
+route answers 404 with a noindex head. `platform-connections-launch-gate.test.ts` pins this and proves the page joins every list when the key
+is on; `sitemap-coverage.test.ts` exempts the route while gated. Releasing means flipping the key, that test's first assertion, adding the URL to
+`lighthouserc.json` (regenerate `lighthouserc.pr.json`) and to the lists in `content-registry.utility.test.ts`. Copy: `platform-connections-marketing-content/<locale>.constants.ts`; the test
+`platform-connections-marketing-content-locale-completeness.test.ts` fails on a platform name, a count, a price or an English string
+under a localized URL. It has **no video and no screenshots yet** (gap in the QA record): add them from the running app, never
+mock-ups. It names no platform until one has passed the proof stack and one real sign-in.
+
 ### F5 — no topical clusters exist
 
 Nothing covers the informational half of the funnel: what model routing _is_,

@@ -8,6 +8,11 @@ import { useVirtualizedMessages } from '@/hooks/chat/use-virtualized-messages';
 import { chatRepository } from '@/repositories/chat/chat.repository';
 import { queryKeys } from '@/repositories/shared/query-keys';
 import { invalidateThreadMessages, logger } from '@/utilities';
+import {
+  hasOpenPluginPrompt,
+  readCardPauseMs,
+  readTotalPauseMs,
+} from '@/utilities/plugin-prompt-open.utility';
 import { isPendingSearchPromise } from '@/utilities/search-continuation.utility';
 import { buildTranscriptSignature } from '@/utilities/transcript-signature.utility';
 
@@ -152,19 +157,36 @@ export function useThreadDetail(threadId: string) {
     if (!isWaitingForResponse || !threadId) {
       return;
     }
-    waitTimeoutRef.current = setTimeout(() => {
-      logger.warn({
-        component: 'chat',
-        action: 'response-wait-timeout',
-        message: 'Stopped waiting for a response',
-        details: { threadId, timeoutMs: RESPONSE_WAIT_TIMEOUT_MS },
-      });
-      // One last look before giving up: the answer may have landed since the
-      // most recent refetch, and stopping without checking is how a completed
-      // run leaves the page showing the in-flight state.
-      invalidateThreadMessages(queryClient, threadId);
-      setIsWaitingForResponse(false);
-    }, RESPONSE_WAIT_TIMEOUT_MS);
+    let extendedMs = 0;
+    const arm = (delayMs: number): void => {
+      waitTimeoutRef.current = setTimeout(() => {
+        // A connect or approval card that is still open means the turn is paused on purpose (up to
+        // the admin's card wait before the answer even starts): keep waiting, by that wait each
+        // time, until twice that has been added. Unknown timings add nothing.
+        const cardWaitMs = readCardPauseMs(queryClient);
+        if (
+          cardWaitMs > 0 &&
+          extendedMs + cardWaitMs <= readTotalPauseMs(queryClient) &&
+          hasOpenPluginPrompt(queryClient, Date.now())
+        ) {
+          extendedMs += cardWaitMs;
+          arm(cardWaitMs);
+          return;
+        }
+        logger.warn({
+          component: 'chat',
+          action: 'response-wait-timeout',
+          message: 'Stopped waiting for a response',
+          details: { threadId, timeoutMs: RESPONSE_WAIT_TIMEOUT_MS },
+        });
+        // One last look before giving up: the answer may have landed since the
+        // most recent refetch, and stopping without checking is how a completed
+        // run leaves the page showing the in-flight state.
+        invalidateThreadMessages(queryClient, threadId);
+        setIsWaitingForResponse(false);
+      }, delayMs);
+    };
+    arm(RESPONSE_WAIT_TIMEOUT_MS);
 
     return () => {
       if (waitTimeoutRef.current) {

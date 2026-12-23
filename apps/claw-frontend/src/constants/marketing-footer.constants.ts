@@ -10,6 +10,7 @@ export const MARKETING_FOOTER_EXPLORE_PATHS: ReadonlySet<string> = new Set([
   '/features/deep-research',
   '/features/highlight-studio',
   '/features/live-intelligence',
+  '/features/platform-connections',
   '/features/threads',
   '/how-it-works',
   '/how-we-read-the-web',

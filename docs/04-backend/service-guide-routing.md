@@ -944,3 +944,10 @@ Canonical home: the "Assistant model role DEEP_RESEARCH_WRITER" section of [`app
 
 - The seeded `DEEP_RESEARCH_WRITER` list now ends with two Gemini models (`gemini-2.5-flash`, `gemini-3.1-flash-lite`) after the Ollama Cloud pair, so an install with only a Gemini connector still has a fallback writer.
 - The admin replace route accepts a per-model timeout up to `ASSISTANT_MODEL_TIMEOUT_MAX_MS` (180000), so the seeded list can be saved unchanged.
+
+## The request stamp on `message.routed` (ADR-324)
+
+`message.created` carries the moment the sender published it (`timestamp`). Routing copies it to `message.routed` as
+`requestedAt` (absent when the event had none). A redelivered event keeps the same stamp, while Regenerate or an edit
+publishes a new one, so chat-service can tell "the same request again" from "a new request" and a platform change is
+sent once. The event's fields are read by `utilities/message-created-fields.utility.ts`.

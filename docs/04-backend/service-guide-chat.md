@@ -2216,6 +2216,9 @@ chat-service hosts a settings registry for the `chat.*` keys (`modules/tunable-s
 | `chat.mediaToolCallsPerAnswer`           | 2       | 0 to 10 (1)                  | caution   | live     | `MEDIA_TOOL_MAX_CALLS_PER_ANSWER`                      |
 | `chat.researchPlannerMaxPages`           | 12      | 1 to 200 (1)                 | caution   | live     | `RESEARCH_PLANNER_DEFAULT_MAX_PAGES`                   |
 | `chat.providerBreakerOpenMs`             | 600,000 | 60,000 to 3,600,000 (60,000) | caution   | live     | `PROVIDER_BREAKER_OPEN_MS`                             |
+| `chat.platformToolsPerTurn`              | 40      | 1 to 64 (1)                  | caution   | live     | none (new, ADR-324)                                    |
+| `chat.platformCandidatesCacheSeconds`    | 30      | 0 to 300 (5)                 | none      | live     | none (new, ADR-324)                                    |
+| `chat.platformConnectMaxWaitMinutes`     | 12      | 1 to 65 (1)                  | caution   | next run | none (new, ADR-324)                                    |
 
 Where each is read: `GenerationConcurrencyService` (the first two, on every acquire, at the one chokepoint of rule 59), `OllamaToolLoopManager`
 (searches and fetches), `MediaToolLoopManager` (media budget, shared by every Compare lane of a message), `PromptLibraryService` (the limit;
@@ -2485,3 +2488,75 @@ This step is one lane of the file turn above, and still runs by itself when rout
 the user wants that file back. If so chat-service calls file-service `POST /internal/files/deliver` (and file-generation-service when the type
 must be rendered) and replies from the result, with `metadata.deliveredFileIds`. Timeouts and the fallback size are
 `chat.linkFile*` settings.
+
+## Platform connections in every chat mode (2026-12-23, ADR-324)
+
+A message that needs a platform no longer needs an `@`. `PlatformNeedManager.prepare` runs where the context is built (normal chat in `ChatMessagesService.assembleRoutedContext`, every other mode in `ChatContextGatewayManager.build`), so every surface decides once per message (rule 59).
+
+- **Decision.** Candidates come from plugin-service (`PluginConnectPort.candidates`, cached `chat.platformCandidatesCacheSeconds`). No candidates, a message too short, or no cue (a multilingual recall net in `platform-need.constants.ts`, never the decision) means no extra model call. Otherwise `ResearchGateService.askPlanner` (the admin planner chain) answers `{use, connect}`; `guardPlatformVerdict` drops any slug it was not offered. The decision is cached per user, thread and message so Escalation tiers and Compare lanes do not ask again. The planner chain skips non on-prem models on a local-only turn, and a local-only turn reaches no tool and no card.
+- **Connected platforms** become `pluginRefs` with `platformAuto: true`; the tool lists offered are capped by `chat.platformToolsPerTurn` (READ first). An `@` mention still wins and skips the step.
+- **The pause.** One not-connected platform: `PlatformConnectManager.connect` creates the card (`PluginConnectPort.create`), emits `PLUGIN_CONNECT_REQUESTED` (field `pluginConnect` of the stream payload), then polls `wait` in 20 s slices up to `chat.platformConnectMaxWaitMinutes` (or the request's own deadline). Nothing is held while it waits: it runs before any paid call, so no credit hold or generation slot is open. Stop ends the wait (`openCallStop`); three failed waits in a row end it as unavailable. One shared wait per user, thread and platform serves every lane. `PLUGIN_CONNECT_RESOLVED` closes the card.
+- **Outcome.** CONNECTED: the platform is added to the turn's tools in the SAME turn, with a notice. DECLINED, EXPIRED or unavailable: the model answers without the tool, is told plainly not to claim it read or changed anything, and the answer carries a `pluginNotices` entry (stored on the message metadata, so a reload shows it). Stopped: the turn starts stopped. plugin-service down: the turn is exactly what it was.
+- **Surfaces.** Tools and the card on `PLUGIN_TOOL_SURFACES` (chat, Compare, Consensus, Escalation, Decompose, Best-of-N, Pipeline, Cost-Ensemble, Role Pack). Repair, Verify, the judge, the critic, the coding agent and Deep research get none. A WRITE asks the consent card as before and runs once per run through the existing `pendingKey` and call id.
+- **Settings.** `chat.platformToolsPerTurn` (40, 1 to 64), `chat.platformCandidatesCacheSeconds` (30, 0 to 300), `chat.platformConnectMaxWaitMinutes` (12, 1 to 65). The master switch and the request lifetime are plugin-service's `connections.*`.
+- **Known gaps.** A turn with only a notice (declined) answers through the buffered path, so it does not stream. A model that cannot call tools gets the platform's data only through the existing `@` fallback; the answer does not yet say which model replied.
+
+## Run id, cards flag, pause limit (2026-12-23, K-FIX worker KA)
+
+- **`runId` (B1):** every plugin invoke carries one run id for the whole user request. Normal chat uses
+  `routedRunIdOf(payload)` = `runIdOf(messageId, requestedAt ?? timestamp)`: `requestedAt` is the moment the sender published the
+  request (routing copies it from `message.created` onto `message.routed`), so Regenerate and edit (a new event) get a new
+  run and a redelivered `message.created` (same event, routed again with a new `timestamp`) keeps the same one; an older
+  routing-service sends no `requestedAt` and `timestamp` stands in; the lab gateway uses
+  `runIdOf(latest user message id)`. Each `PluginToolLoopManager.run` has its own owner id and counts an ordinal per
+  tool; the resume after a yes reuses the same ordinal. Without any id there is no run tag and the call's own approval
+  stands. Details: [service guide: plugin](service-guide-plugin.md) "The run ledger".
+- **`platformCards` (M3):** an optional boolean on the send body. Only `true` lets a turn wait on a connect or approval
+  card; a client that never sent it gets its answer at once with the notice (connect: `PLUGIN_CONNECT_UNAVAILABLE`,
+  approval: the change is not made). The flag is stored in the user message metadata, so Edit and Regenerate (which send
+  no such field) read it back from the stored message.
+- **Taint from the start (H5):** a turn that already holds outside text (research evidence, files, attachments, link
+  transcripts, workspace citations, cross-thread selections, an earlier answer that used plugins or research) starts
+  tainted, so every change asks again.
+- **Decision cache (M2):** the connect decision is cached per user, thread, message id and a hash of the words; an edit is
+  decided again, and a Stop, a missing list or planner, or an outage is never remembered.
+- **Stop (L1):** Stop ends the card wait at once, and a yes that arrives after the Stop runs nothing.
+- **Pause limit (M9):** `PlatformPauseLimiter` caps answers waiting on a card: `chat.platformPausesPerUser` (default 3, 1-20)
+  and `chat.platformPausesPerReplica` (20, 1-45). Over the limit a connect card is not raised and an approval is refused
+  with `PLUGIN_CONSENT_UNAVAILABLE`.
+
+## Outside text never reaches an "Always" write without a card (2026-12-23, K-FIX KD)
+
+- **One shared flag (N1).** `AssembledContext.pluginTaint = {tainted, calls}` is a shared box built once in
+  `ContextAssemblyManager` and in `ChatContextGatewayManager.build`; it survives every `{...context}` spread. Helpers in
+  `utilities/plugin-taint.utility.ts`: `raiseTaint`, `markTainted`, `taintedByResponse`, `recordPluginCalls`,
+  `startsTainted`, `taintMetaPart`. The flag is only raised, never cleared, within a run. Every non-READ call asks for a
+  card again once it is raised.
+- **Where it is raised:** search-first web results (`SearchFirstManager.injectIntoSystemPrompt`), research evidence, any
+  earlier loop that ran a tool (`PluginToolLoopManager`), a step whose answer used a tool or search (every orchestration
+  step goes through `ModeExecutionGatewayManager.call`, so Pipeline, Decompose, Escalation, Role pack, Verifier, Repair,
+  Consensus, Best-of-N and Cost ensemble pass it on), and a long-answer continuation of a tainted answer.
+- **Per source decision.** Text the user typed is clean. Retrieved memories, context-pack items and remembered image
+  descriptions start tainted: chat-service cannot tell their provenance (the memory item carries no `source`), and unknown
+  provenance counts as tainted. Product effect: an account with a retrieved memory or pack item gets a card for an
+  "Always" write. Follow-up: memory-service returns `source` so user-authored memories can count as clean.
+- **Next turn.** Every lab stores `pluginCalls` and `outsideTextUsed` in its message metadata (`labToolMetaPart`, which
+  adds `taintMetaPart`); Compare lanes store their own `pluginCalls`. `startsTainted` reads these, and `searchFirst.applied`.
+  Normal answers built from outside text carry the marker too (F2): `buildStoredContextMetadata` sets `outsideTextUsed`
+  whenever `startsTainted(context)` (files, links, web evidence, memories), a Deep research report and its summary carry it
+  (`deepResearchMetadata`), an archive reply carries it, and `usedOutsideText` also reads an assistant message with
+  non-empty `fileIds`, a `deepResearch` job or `type: deep_research_summary` (rows written before the marker). A file past
+  the 12 an earlier-files turn re-reads, or one that was not delivered, therefore still taints the next turn.
+- **Unknown outcome (N4, chat half).** A `PLUGIN_RUN_OUTCOME_UNKNOWN` answer, or a thrown call, timeout or cut connection on
+  a non-READ tool, is told to the model as: the result is not known, it may have happened, it was not repeated, check on the
+  platform, never say it was done. A READ keeps `PLUGIN_SERVICE_UNAVAILABLE`. Never "The tool did not run" for these.
+  The same words for a change when plugin-service answers with no status and no code that is not a 4xx (`PLUGIN_SERVICE_ERROR`,
+  F4); a 4xx with no code is `PLUGIN_SERVICE_REFUSED` and is a known "did not run".
+- **Shared card (N6).** A lane that lost a card whose sibling ran, and a spent resume, get `PLUGIN_CONSENT_USED`, not
+  "not approved". A failed wait is `FAILED` ("did not answer in time").
+- **Run id in labs (N7).** `labRunIdOf(messageId)` = `runIdOf(messageId, labRun.startedAt)`: a deliberate re-run is a new
+  run, a redelivery of one event keeps its run.
+- **Stop with a card waiting (L1).** The plugin-loop branch of `routeProviderCall` runs under `underLabStop` when the call has
+  no Stop signal of its own, so Stop ends the wait in every lab and a later yes runs nothing.
+- Specs: `plugin-taint.spec.ts`, `plugin-tool-loop.unknown-outcome.spec.ts`, `lab-plugin-card-stop.chokepoint.spec.ts`,
+  `managers/__tests__/chat-context-gateway-run-id.spec.ts`.

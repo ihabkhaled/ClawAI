@@ -37,7 +37,10 @@ function redactValue(key: string, value: unknown, depth: number): unknown {
 /**
  * A short, scrubbed view of the arguments for the consent question the user is asked: values under
  * secret-looking keys and long token-like strings are replaced, long strings and lists are cut,
- * and the whole thing is capped at 512 characters. It is shown to the user, never stored.
+ * and the whole thing is capped at 512 characters. It IS kept for a while: the consent request row stores it (empty
+ * for a zero-retention turn) until the sweep removes the request, and chat-service sends it on the stream, where the
+ * bus keeps a replay copy for its replay window. The redaction only knows secret-looking key names and long tokens,
+ * so a short password in a plain value passes: treat the preview as data the user typed.
  */
 export function buildArgsPreview(args: Record<string, unknown>): string {
   const text = JSON.stringify(redactValue('', args, 0)) ?? '{}';

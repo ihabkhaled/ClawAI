@@ -1,4 +1,5 @@
 import type { Prisma } from '../../../generated/prisma';
+import { PLUGIN_TAINT_METADATA_KEY } from '../constants/plugin-tools.constants';
 import {
   DEEP_RESEARCH_MESSAGE_TYPE,
   DEEP_RESEARCH_METADATA_KEY,
@@ -6,10 +7,14 @@ import {
 import { DeepResearchMessageState } from '../enums/deep-research-state.enum';
 import type { DeepResearchMessageMeta } from '../types/deep-research.types';
 
-/** The assistant metadata of a Deep research message: `type` for the thread kind, the job and its state. */
+/**
+ * The assistant metadata of a Deep research message: `type` for the thread kind, the job and its state, and the
+ * marker the next turn reads (the report is built from web pages, so what follows it starts tainted).
+ */
 export function deepResearchMetadata(meta: DeepResearchMessageMeta): Prisma.InputJsonObject {
   return {
     type: DEEP_RESEARCH_MESSAGE_TYPE,
+    [PLUGIN_TAINT_METADATA_KEY]: true,
     [DEEP_RESEARCH_METADATA_KEY]: { ...meta } as Prisma.InputJsonObject,
   };
 }

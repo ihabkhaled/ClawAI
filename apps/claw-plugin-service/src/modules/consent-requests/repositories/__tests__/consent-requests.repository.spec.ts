@@ -242,4 +242,17 @@ describe('ConsentRequestsRepository (binding and atomicity)', () => {
       expect.objectContaining({ data: expect.objectContaining({ pendingKey: null }) }),
     );
   });
+
+  it('blankPreview empties the preview of one own request that is settled or lapsed, never an open one', async () => {
+    const { prisma, repository } = build();
+    await repository.blankPreview(OWNER, REQUEST_ID, NOW);
+    expect(prisma.pluginConsentRequest.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: REQUEST_ID,
+        userId: OWNER,
+        OR: [{ status: { not: ConsentRequestState.PENDING } }, { expiresAt: { lte: NOW } }],
+      },
+      data: { argsPreview: '' },
+    });
+  });
 });

@@ -296,12 +296,12 @@ describe('every surface that produces an answer carries the media to its saved m
   ])('%s finalizes once and saves mediaGenerations', (_name, source, ledger) => {
     expect(source).toContain('mediaFinalStep?.finalize');
     expect(source).toContain(ledger);
-    expect(source).toContain('buildMediaMetaPart(final ?? {})');
+    expect(source).toContain('labToolMetaPart(final ?? {}');
   });
 
   it('repair keeps the media of the message it rewrites; the judge revision keeps it too', () => {
     expect(answer_repair_source).toContain('readStoredMediaGenerations(source?.metadata)');
-    expect(answer_repair_source).toContain('buildMediaMetaPart({ mediaGenerations: preserved })');
+    expect(answer_repair_source).toContain('labToolMetaPart({ mediaGenerations: source.media }');
     expect(answer_review_source).toContain('...mediaGenerationsField(finalResponse)');
   });
 });

@@ -22,7 +22,12 @@ describe('ConsentGateManager', () => {
   const gate = new ConsentGateManager();
   const decide = (
     riskLevel: RiskLevel,
-    extra: Partial<{ consentGranted: boolean; tainted: boolean; userApproved: boolean }> = {},
+    extra: Partial<{
+      consentGranted: boolean;
+      tainted: boolean;
+      userApproved: boolean;
+      extraGrant: boolean;
+    }> = {},
   ) =>
     gate.decide({
       riskLevel,
@@ -56,6 +61,11 @@ describe('ConsentGateManager', () => {
 
   it('asks for a DESTRUCTIVE tool every time, whatever was granted', () => {
     expect(decide(RiskLevel.DESTRUCTIVE, { consentGranted: true })).toEqual({
+      required: true,
+      decision: ConsentDecision.REQUIRED_EVERY_CALL,
+    });
+    // A stored grant of any kind (kg item 3): deleting asks every time, as the business document promises.
+    expect(decide(RiskLevel.DESTRUCTIVE, { extraGrant: true })).toEqual({
       required: true,
       decision: ConsentDecision.REQUIRED_EVERY_CALL,
     });

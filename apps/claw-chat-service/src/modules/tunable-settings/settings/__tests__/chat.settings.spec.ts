@@ -34,6 +34,11 @@ describe('chat settings registry', () => {
     ['modelResearchSearchesPerRun', 4],
     // PLUGIN_DEFAULT_MAX_CALLS_PER_TURN = 6
     ['pluginCallsPerTurn', 6],
+    ['platformToolsPerTurn', 40],
+    ['platformCandidatesCacheSeconds', 30],
+    ['platformConnectMaxWaitMinutes', 12],
+    ['platformPausesPerUser', 3],
+    ['platformPausesPerReplica', 20],
     // MEDIA_TOOL_MAX_CALLS_PER_ANSWER = 2
     ['mediaToolCallsPerAnswer', 2],
     // RESEARCH_PLANNER_DEFAULT_MAX_PAGES = 12
@@ -109,6 +114,11 @@ describe('chat settings registry', () => {
     ['agentOtherChatsMaxTokens', 0, 20_000, 100, 'tokens'],
     ['modelResearchSearchesPerRun', 0, 20, 1, 'searches'],
     ['pluginCallsPerTurn', 1, 20, 1, 'calls'],
+    ['platformToolsPerTurn', 1, 64, 1, 'tools'],
+    ['platformCandidatesCacheSeconds', 0, 300, 5, 'seconds'],
+    ['platformConnectMaxWaitMinutes', 1, 65, 1, 'minutes'],
+    ['platformPausesPerUser', 1, 20, 1, 'pauses'],
+    ['platformPausesPerReplica', 1, 45, 1, 'pauses'],
     ['mediaToolCallsPerAnswer', 0, 10, 1, 'calls'],
     ['researchPlannerMaxPages', 1, 200, 1, 'pages'],
     ['researchMaxRounds', 1, 5, 1, 'rounds'],
@@ -157,7 +167,7 @@ describe('chat settings registry', () => {
 
   it('keeps every key under the chat scope with a unit, description, group and appliesAt', () => {
     expect(chatSettingsRegistry.scope).toBe('chat');
-    expect(chatSettingsRegistry.definitions).toHaveLength(64);
+    expect(chatSettingsRegistry.definitions).toHaveLength(69);
     for (const definition of chatSettingsRegistry.definitions) {
       expect(definition.key.startsWith('chat.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -261,6 +271,15 @@ describe('chat settings registry', () => {
     ['modelResearchSearchesPerRun', 21],
     ['pluginCallsPerTurn', 0],
     ['pluginCallsPerTurn', 21],
+    ['platformToolsPerTurn', 0],
+    ['platformToolsPerTurn', 65],
+    ['platformCandidatesCacheSeconds', 301],
+    ['platformConnectMaxWaitMinutes', 0],
+    ['platformConnectMaxWaitMinutes', 66],
+    ['platformPausesPerUser', 0],
+    ['platformPausesPerUser', 21],
+    ['platformPausesPerReplica', 0],
+    ['platformPausesPerReplica', 46],
     ['mediaToolCallsPerAnswer', 11],
     ['researchPlannerMaxPages', 0],
     ['researchPlannerMaxPages', 201],
@@ -326,8 +345,13 @@ describe('chat settings registry', () => {
       'chat.mediaToolCallsPerAnswer',
       'chat.mediaToolTurnBudget',
       'chat.modelResearchSearchesPerRun',
+      'chat.platformCandidatesCacheSeconds',
+      'chat.platformConnectMaxWaitMinutes',
       'chat.platformMediaMaxFiles',
       'chat.platformMediaTimeoutMs',
+      'chat.platformPausesPerReplica',
+      'chat.platformPausesPerUser',
+      'chat.platformToolsPerTurn',
       'chat.pluginCallsPerTurn',
       'chat.projectWriterMaxRounds',
       'chat.providerBreakerOpenMs',

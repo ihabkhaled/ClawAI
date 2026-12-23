@@ -99,6 +99,8 @@ export type ProbeTarget = {
   authKind: AuthKind;
   headerName?: string;
   credential?: string;
+  /** Tool names a person read and found to only read; only these may be classified READ. */
+  curatedReadTools?: readonly string[];
 };
 
 export type PendingServerRecord = {

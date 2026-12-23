@@ -15,9 +15,17 @@ import { withAttachmentOnlyUserTurn } from '../utilities/attachment-only-turn.ut
 import { injectResearchEvidenceIntoContext } from '../utilities/research-prompt.utility';
 import { PLUGIN_TOOL_SURFACES } from '../constants/plugin-tools.constants';
 import { currentLocalOnlyTurn } from '../utilities/local-only-turn.utility';
-import { pluginRefsFor, withPluginRefs } from '../utilities/plugin-refs.utility';
+import {
+  labRunIdOf,
+  pluginRefsFor,
+  withPlatformCards,
+  withPluginRefs,
+} from '../utilities/plugin-refs.utility';
+import { latestTurnTexts } from '../utilities/platform-need.utility';
+import { taintFlagOf } from '../utilities/plugin-taint.utility';
 import { ContextAssemblyManager } from './context-assembly.manager';
 import { MediaLinkManager } from './media-link.manager';
+import { PlatformNeedManager } from './platform-need.manager';
 import { MEDIA_LINK_SURFACES } from '../constants/media-link.constants';
 import { type AssembledContext } from '../types/context.types';
 import { type SearchLinksRequest, type StoredMediaLink } from '../types/media-link-turn.types';
@@ -74,6 +82,8 @@ export class ChatContextGatewayManager {
     private readonly modelContextWindow: ModelContextWindowClient,
     /** Platform links (ADR-271). Optional so a hand-built gateway (specs) reads none. */
     @Optional() private readonly mediaLinks?: MediaLinkManager,
+    /** Platform tools chosen from the message, and the "connect first" card. Optional so a hand-built gateway (specs) offers none. */
+    @Optional() private readonly platformNeed?: PlatformNeedManager,
   ) {}
 
   async build(request: ChatContextRequest): Promise<ChatContextBundle> {
@@ -125,22 +135,56 @@ export class ChatContextGatewayManager {
       ? pluginRefsFor(request.pluginRefs, this.latestUserMetadata(windowed))
       : [];
 
+    // One run id for the whole request: every lane, tier, step and retry that builds a context for the same user
+    // message gets the same one, so plugin-service makes a change once (finding B1).
+    const runId = labRunIdOf(latestTurnTexts(windowed).id);
+    const withRefs = withPluginRefs(
+      {
+        ...this.withPersona(withEvidence, request.personaInstruction),
+        // The run's one taint flag (N1): every step, lane and continuation built from this bundle shares it.
+        pluginTaint: taintFlagOf(withEvidence),
+        platformSurface: request.surface,
+        ...this.localOnlyMediaPart(),
+      },
+      pluginRefs,
+      { ...(request.threadId === null ? {} : { threadId: request.threadId }), runId },
+    );
+    const answerContext = await this.withPlatforms(
+      request,
+      windowed,
+      withPlatformCards(withRefs, this.latestUserMetadata(windowed)),
+      runId,
+    );
+
     return {
-      context: withPluginRefs(
-        {
-          ...this.withPersona(withEvidence, request.personaInstruction),
-          platformSurface: request.surface,
-          ...this.localOnlyMediaPart(),
-        },
-        pluginRefs,
-        request.threadId === null ? undefined : { threadId: request.threadId },
-      ),
+      context: answerContext,
       thread,
       threadSettings,
       messages: windowed,
       fileIds,
       latestUserMetadata: this.latestUserMetadata(windowed),
     };
+  }
+
+  /** Every other chat mode: the same platform decision as normal chat, once per message (rule 59). */
+  private async withPlatforms(
+    request: ChatContextRequest,
+    windowed: ChatMessage[],
+    context: AssembledContext,
+    runId: string,
+  ): Promise<AssembledContext> {
+    if (this.platformNeed === undefined) return context;
+    const turn = latestTurnTexts(windowed);
+    return this.platformNeed.prepare({
+      context,
+      userId: request.userId,
+      threadId: request.threadId,
+      messageId: turn.id,
+      surface: request.surface,
+      text: turn.text,
+      previousText: turn.previousText,
+      runId,
+    });
   }
 
   /**

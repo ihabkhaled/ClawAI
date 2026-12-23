@@ -5,6 +5,8 @@ import type { LlmResponse } from '../types/execution.types';
 import type { MediaGenerationRef } from '../types/media-tools.types';
 import { answerSegmentsField } from './answer-segment.utility';
 import { buildPluginMetaPart } from './plugin-metadata.utility';
+import { taintMetaPart } from './plugin-taint.utility';
+import type { AssembledContext } from '../types/context.types';
 
 /**
  * What a tool loop leaves on a stored answer besides its text: `mediaGenerations`, the cards under
@@ -22,6 +24,21 @@ export function buildMediaMetaPart(source: {
       : { [MEDIA_GENERATIONS_METADATA_KEY]: generations }),
     ...answerSegmentsField(source.answerSegments),
   };
+}
+
+/**
+ * What a lab stores besides its text (N1): the media and bubbles of its final step, what the run's tools did
+ * (`pluginCalls`) and the marker the NEXT turn reads (`outsideTextUsed`), so a later turn starts tainted. Every lab
+ * spreads this, never `buildMediaMetaPart` alone.
+ */
+export function labToolMetaPart(
+  final: {
+    mediaGenerations?: readonly MediaGenerationRef[] | undefined;
+    answerSegments?: readonly string[] | undefined;
+  },
+  context: AssembledContext | undefined,
+): Record<string, unknown> {
+  return { ...buildMediaMetaPart(final), ...taintMetaPart(context) };
 }
 
 /** The image generations of a response, for the owner link (image-service fills the message id). */

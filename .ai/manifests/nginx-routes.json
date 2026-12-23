@@ -500,6 +500,12 @@
       "source": "infra/nginx/locations.conf"
     },
     {
+      "location": "^~",
+      "port": 4021,
+      "service": "plugin-service",
+      "source": "infra/nginx/locations.conf"
+    },
+    {
       "location": "~",
       "port": 4100,
       "service": "security-watchdog",

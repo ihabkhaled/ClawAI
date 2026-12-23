@@ -90,7 +90,7 @@ import { PluginToolLoopManager } from './plugin-tool-loop.manager';
 import { isAbortedSignal } from '../utilities/media-metadata.utility';
 import { releaseReasonFor, withCallDeadline } from '../utilities/call-deadline.utility';
 import { wantsMediaTools } from '../utilities/media-tool-eligibility.utility';
-import { hasPluginRefs } from '../utilities/plugin-refs.utility';
+import { hasPluginRefs, needsPluginLoop } from '../utilities/plugin-refs.utility';
 import { paygForPluginRound } from '../utilities/plugin-payg-round.utility';
 import { SamplingParameterSupportManager } from './sampling-parameter-support.manager';
 import {
@@ -500,7 +500,7 @@ export class ChatExecutionManager implements OnModuleInit {
     // takes the buffered path below, which runs the plugin tool loop in `callProvider`.
     if (
       this.canStreamCandidate(candidate.provider) &&
-      !hasPluginRefs(executionContext) &&
+      !needsPluginLoop(executionContext) &&
       !this.offersMediaTools(
         executionContext,
         candidate.provider,
@@ -775,7 +775,7 @@ export class ChatExecutionManager implements OnModuleInit {
     paygCall?: PaygCallOptions,
   ): Promise<LlmResponse> {
     const offersMedia = this.offersMediaTools(context, provider, model, undefined);
-    if (!this.canStreamCandidate(provider) || hasPluginRefs(context) || offersMedia) {
+    if (!this.canStreamCandidate(provider) || needsPluginLoop(context) || offersMedia) {
       const answer = (laneContext: AssembledContext): Promise<LlmResponse> =>
         this.callProvider(
           provider,
@@ -1132,26 +1132,31 @@ export class ChatExecutionManager implements OnModuleInit {
   ): Promise<LlmResponse> {
     // @mentioned plugins (rule 59): the one place every surface's model call passes.
     // Each tool round re-enters here without `pluginRefs`, as its own metered call.
-    if (this.pluginToolLoop !== undefined && hasPluginRefs(laneInput)) {
-      return this.pluginToolLoop.run({
-        context: laneInput,
-        executionOptions,
-        threadId: paygCall?.threadId ?? laneInput.pluginTurn?.threadId,
-        messageId: laneInput.pluginTurn?.messageId,
-        callModel: (round) =>
-          this.callProvider(
-            provider,
-            model,
-            round.context,
-            startTime,
-            usedFallback,
-            threadSettings,
-            routingMode,
-            round.options,
-            tokenContext,
-            paygForPluginRound(paygCall, round.round),
-          ),
-      });
+    if (this.pluginToolLoop !== undefined && needsPluginLoop(laneInput)) {
+      const loop = this.pluginToolLoop;
+      const run = (context: AssembledContext): Promise<LlmResponse> =>
+        loop.run({
+          context,
+          executionOptions,
+          threadId: paygCall?.threadId ?? context.pluginTurn?.threadId,
+          messageId: context.pluginTurn?.messageId,
+          runId: context.pluginTurn?.runId,
+          zeroRetention: context.pluginTurn?.zeroRetention,
+          callModel: (round) =>
+            this.callProvider(
+              provider,
+              model,
+              round.context,
+              startTime,
+              usedFallback,
+              threadSettings,
+              routingMode,
+              round.options,
+              tokenContext,
+              paygForPluginRound(paygCall, round.round),
+            ),
+        });
+      return this.underLabStop(provider, laneInput, paygCall?.threadId, run);
     }
     // Media tools (rule 59): a tool-calling chat model may decide to make an image, video or audio.
     // The same chokepoint as plugins, so every surface listed in MEDIA_TOOL_SURFACES behaves alike.
@@ -1382,6 +1387,23 @@ export class ChatExecutionManager implements OnModuleInit {
       callAbortSignal: withCallerAbort(webStop.signal, context.callAbortSignal),
       onProviderDispatch: markReached,
     };
+  }
+
+  /**
+   * A lab step (Consensus, Escalation, a pipeline stage...) asks for the plugin loop with no Stop of its own: its run
+   * holds the thread's Stop key, and the loop must listen to it, or a card keeps waiting and a late yes runs the
+   * change after Stop (L1). Normal chat and Compare lanes arrive with their turn signal already set and keep it.
+   */
+  private underLabStop(
+    provider: string,
+    context: AssembledContext,
+    threadId: string | undefined,
+    work: (context: AssembledContext) => Promise<LlmResponse>,
+  ): Promise<LlmResponse> {
+    const key = threadId ?? context.pluginTurn?.threadId ?? '';
+    return context.userStopSignal === undefined && key !== ''
+      ? this.underTurnStop(provider, context, key, work)
+      : work(context);
   }
 
   /**

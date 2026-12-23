@@ -92,7 +92,10 @@ import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-r
 import { DerivedImageDescriptionStore } from './derived-image-description-store.service';
 import { NarrationKind } from '../../../common/enums/narration-kind.enum';
 import { NarrationService } from './narration.service';
+import { ChatSurface } from '../../../common/enums/chat-surface.enum';
 import { ChatContextGatewayManager } from '../managers/chat-context-gateway.manager';
+import { PlatformNeedManager } from '../managers/platform-need.manager';
+import { latestTurnTexts } from '../utilities/platform-need.utility';
 import { MediaLinkManager } from '../managers/media-link.manager';
 import { MEDIA_LINK_HISTORY_LOOKBACK } from '../constants/media-link.constants';
 import type { MediaLinkTurn, StoredMediaLink } from '../types/media-link-turn.types';
@@ -180,6 +183,7 @@ import {
   localOnlyTurnOf,
   runInLocalOnlyScope,
 } from '../utilities/local-only-turn.utility';
+import { chainResearchStep } from '../utilities/research-orchestration.utility';
 import { routedAnswerTargets } from '../utilities/routed-answer-targets.utility';
 import {
   bestOfNChoices,
@@ -326,7 +330,13 @@ import {
   imageGenerationIds,
   mediaGenerationIds,
 } from '../utilities/media-metadata.utility';
-import { pluginRefsFor, withPluginRefs } from '../utilities/plugin-refs.utility';
+import {
+  pluginRefsFor,
+  routedRunIdOf,
+  withPlatformCards,
+  withPluginRefs,
+} from '../utilities/plugin-refs.utility';
+import { startsTainted } from '../utilities/plugin-taint.utility';
 import {
   namedModelFields,
   withNamedModelNotice,
@@ -438,6 +448,11 @@ export class ChatMessagesService implements OnModuleInit {
   @Inject(SurfaceFileTurnManager)
   private readonly surfaceFileTurn?: SurfaceFileTurnManager;
 
+  // Absent -> a turn is routed with no platform tools and no connect card.
+  @Optional()
+  @Inject(PlatformNeedManager)
+  private readonly platformNeed?: PlatformNeedManager;
+
   // Absent -> a turn delivered twice while its first run is alive is answered twice.
   @Optional()
   @Inject(TurnRunStore)
@@ -474,8 +489,7 @@ export class ChatMessagesService implements OnModuleInit {
     @Optional() private readonly saveToContext?: SaveToContextManager,
     // Optional for the same reason. Absent → the image row's `assistantMessageId` stays null.
     @Optional() private readonly imageGenerationLink?: ImageGenerationLinkClient,
-    // Before zeroRetention, which was added after it: specs build this service positionally, and a new
-    // optional dependency in the middle shifts every argument after it.
+    // Before zeroRetention: specs build this service positionally, so a new one in the middle shifts them.
     @Optional() private readonly contextSaveOrchestrator?: ContextSaveOrchestratorManager,
     // Optional for the same reason. Absent → `X-Claw-Zero-Retention` is
     // ignored and every turn is kept, as before F055.
@@ -1655,6 +1669,7 @@ export class ChatMessagesService implements OnModuleInit {
             userToken,
           },
           dto.pluginRefs,
+          dto.platformCards,
         ),
       ),
     );
@@ -1934,6 +1949,7 @@ export class ChatMessagesService implements OnModuleInit {
             dto.researchProviderId,
             userToken,
             dto.pluginRefs,
+            dto.platformCards,
           ),
         ),
       )
@@ -1945,12 +1961,9 @@ export class ChatMessagesService implements OnModuleInit {
     dto: EscalationChainMessageDto,
     userToken: string,
   ): Promise<EscalationChainResponse> {
-    // Gate research at the chain level — the per-step DTO field is forwarded
-    // verbatim to each escalation step; the user-facing gate fires once at
-    // the entry point regardless of how many steps request research.
-    const researchStep = dto.chain.find(
-      (step) => step.researchMode !== undefined && step.researchMode !== ResearchMode.NONE,
-    );
+    // Research is gated once, for the whole chain, however many steps ask for it; the per-step field is
+    // forwarded verbatim to each escalation step.
+    const researchStep = chainResearchStep(dto.chain);
     const entitlements = await this.accessControlService.assertCanSendMessage(userId, {
       requirePermission: Permission.ESCALATION_CHAIN_USE,
       requireFeature: 'allowEscalationChain',
@@ -1989,6 +2002,7 @@ export class ChatMessagesService implements OnModuleInit {
             userToken,
             researchStep?.researchProviderId,
             dto.pluginRefs,
+            dto.platformCards,
           ),
         ),
       )
@@ -2873,6 +2887,7 @@ export class ChatMessagesService implements OnModuleInit {
         threadSettings,
         fileIds,
         latestUserMetadata,
+        fileWork === undefined,
       ),
       thread,
       latestUserMetadata,
@@ -2902,7 +2917,8 @@ export class ChatMessagesService implements OnModuleInit {
     const assistantMessage = await this.storeAssistantResponse(
       payload,
       reply.response,
-      { memoryCount: 0, fileIds: [] },
+      // The reply lists what was inside the archive (names and sizes a stranger chose): the next turn starts tainted.
+      { memoryCount: 0, fileIds: [], outsideTextUsed: true },
       undefined,
       undefined,
       reply.metadata,
@@ -2943,6 +2959,7 @@ export class ChatMessagesService implements OnModuleInit {
     threadSettings: ThreadSettings | undefined,
     fileIds: string[] | undefined,
     latestUserMetadata: Record<string, unknown> | null,
+    withPlatforms = true,
   ): Promise<AssembledContext> {
     const context = await this.contextAssemblyManager.assemble(
       thread?.userId ?? 'system',
@@ -2955,14 +2972,54 @@ export class ChatMessagesService implements OnModuleInit {
     );
     // A model named in the prompt reads the task without "use X to"; one that
     // could not be used is announced by the answer, never swapped silently.
-    return withPluginRefs(
-      withNamedModelNotice(
-        withNamedModelPrompt(withTurnIntent(context, payload.turnIntent), payload.namedModelPrompt),
-        payload.namedModelNotice,
+    const withRefs = withPlatformCards(
+      withPluginRefs(
+        withNamedModelNotice(
+          withNamedModelPrompt(
+            withTurnIntent(context, payload.turnIntent),
+            payload.namedModelPrompt,
+          ),
+          payload.namedModelNotice,
+        ),
+        pluginRefsFor(undefined, latestUserMetadata),
+        {
+          threadId: payload.threadId,
+          messageId: payload.messageId,
+          // The request's own stamp tells a re-run (Regenerate, an edit) from a redelivery of this same event.
+          runId: routedRunIdOf(payload),
+          zeroRetention: payload.zeroRetention === true,
+        },
       ),
-      pluginRefsFor(undefined, latestUserMetadata),
-      { threadId: payload.threadId, messageId: payload.messageId },
+      latestUserMetadata,
     );
+    // A file turn runs no model that could use a platform: it never waits behind a connect card or pays for the reading.
+    return !withPlatforms || this.platformNeed === undefined || thread === null
+      ? withRefs
+      : this.choosePlatforms(this.platformNeed, withRefs, { payload, thread, routedMessages });
+  }
+
+  /**
+   * No @ mention: the platform may still choose the user's connected platforms from the message, or put the
+   * "connect first" card in front of them (one pause per message, before any paid call).
+   */
+  private choosePlatforms(
+    platformNeed: PlatformNeedManager,
+    context: AssembledContext,
+    turn: { payload: MessageRoutedData; thread: ChatThread; routedMessages: ChatMessage[] },
+  ): Promise<AssembledContext> {
+    const { payload, thread, routedMessages } = turn;
+    const texts = latestTurnTexts(routedMessages);
+    return platformNeed.prepare({
+      context,
+      userId: thread.userId,
+      threadId: payload.threadId,
+      messageId: payload.messageId,
+      surface: ChatSurface.CHAT,
+      text: texts.text,
+      previousText: texts.previousText,
+      runId: routedRunIdOf(payload),
+      zeroRetention: payload.zeroRetention === true,
+    });
   }
 
   /**
@@ -3752,6 +3809,9 @@ export class ChatMessagesService implements OnModuleInit {
         llmResponse.searchFirst?.applied === true
           ? []
           : toStoredCitations(context.researchEvidence),
+      // Files, links, web pages and memories that went into the prompt are text the user did not write: the next
+      // turn starts tainted (a file past the 12 an earlier-files turn re-reads, or one not delivered, included).
+      ...(startsTainted(context) ? { outsideTextUsed: true as const } : {}),
     };
   }
 

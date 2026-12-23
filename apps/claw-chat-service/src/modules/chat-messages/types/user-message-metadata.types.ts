@@ -27,6 +27,8 @@ export type UserMessageMetadata = {
   quotes?: MessageQuote[];
   /** Plugins the user @mentioned (chips). Read back by `readPluginRefs`. */
   pluginRefs?: PluginRef[];
+  /** True when the client that sent the message can show a connect or approval card (read back by `readPlatformCards`). */
+  platformCards?: boolean;
   /** The research mode the user sent; a promised search runs only when it is not NONE (ADR-227). */
   researchMode?: ResearchMode;
   /** The search provider the user chose; a search a model asks for later in the turn uses it too. */

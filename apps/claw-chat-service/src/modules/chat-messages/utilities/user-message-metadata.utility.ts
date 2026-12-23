@@ -39,6 +39,7 @@ function presentationFields(dto: CreateMessageDto): UserMessageMetadata {
     ...(dto.pluginRefs !== undefined && dto.pluginRefs.length > 0
       ? { pluginRefs: dto.pluginRefs }
       : {}),
+    ...(dto.platformCards === true ? { platformCards: true } : {}),
     ...researchChoiceFields(dto),
   };
 }

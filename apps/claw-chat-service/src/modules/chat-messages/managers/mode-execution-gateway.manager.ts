@@ -12,6 +12,7 @@ import { type LongInputResult } from '../types/long-input.types';
 import { type ModeExecutionRequest } from '../types/mode-execution-gateway.types';
 import { type PaygCallOptions } from '../types/payg.types';
 import { continuationPaygCall, digestOf, isStoppedReading } from '../utilities/long-input.utility';
+import { markTainted, taintedByResponse } from '../utilities/plugin-taint.utility';
 import { ChatExecutionManager } from './chat-execution.manager';
 import { SurfaceLongIoManager } from './surface-long-io.manager';
 import { SurfacePromisedSearchManager } from './surface-promised-search.manager';
@@ -143,7 +144,24 @@ export class ModeExecutionGatewayManager {
     });
   }
 
-  private call(
+  /**
+   * One model call of a step. An answer that came from a tool result or search results taints the run's flag, so the
+   * next step (a pipeline stage, a sub-task, a tier, the merge) that is handed this output starts tainted (N1).
+   */
+  private async call(
+    request: ModeExecutionRequest,
+    context: AssembledContext,
+    paygCall: PaygCallOptions | undefined,
+  ): Promise<LlmResponse> {
+    const response = await this.provider(request, context, paygCall);
+    if (taintedByResponse(response)) {
+      markTainted(request.bundle.context);
+      markTainted(context);
+    }
+    return response;
+  }
+
+  private provider(
     request: ModeExecutionRequest,
     context: AssembledContext,
     paygCall: PaygCallOptions | undefined,

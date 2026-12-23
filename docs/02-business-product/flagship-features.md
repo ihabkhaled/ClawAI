@@ -392,6 +392,26 @@ that wording if those routes change. Evidence: `research-service/src/modules/fet
 
 ---
 
+## 20. Platform connections in every chat — Built 2026-12-23, never run end to end (page: `/features/platform-connections`)
+
+A normal message in any chat mode can ask the user to connect a platform (GitHub, Google Drive, Jira, Slack and the like) and then
+read from or change it, with a card for the connection and a card for each permission
+([ADR-324](../13-adr/adr-324-a-normal-message-can-ask-to-connect-a-platform-and-then-use-it.md),
+[feature page](platform-connections.md)). **Status: Partial at best until the QA record has passing lanes.** The public page is **held back** behind
+`PLATFORM_CONNECTIONS_PUBLIC_PAGE_LAUNCHED` (default false, review K H7) and answers 404 until the claims below are proven. Wording rule: say what the
+product asks and does; name a platform only after it passed the local proof stack and one real sign-in; no count of platforms, no
+logo wall, no plan numbers (they live in the plan catalogue).
+
+| Claim on the public page                                               | Evidence                                                                                                                    | Limits the copy must respect                                          |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Asks to connect a platform it needs, then goes on with the same answer | `apps/claw-chat-service` platform-need and connect pause (K3); `apps/claw-plugin-service/src/modules/connect-requests` (K3) | Verify against the QA record; the @ path is the one proven today      |
+| Asks before reading your account and before every change               | `plugin-invoke.service.ts`, `consent-gate.manager.ts`, `consent-invoke.integration.spec.ts`                                 | A delete asks every time; no claim about what a vendor's own app does |
+| Per-tool Ask, Always or Never and disconnect                           | `/plugins/connections` page (K4), `GET/PATCH/DELETE /plugins/connections` (K2)                                              | Page spec written, not run                                            |
+| Sign-in happens on the platform's own page                             | `apps/claw-plugin-service/src/modules/oauth`, `oauth-connect.integration.spec.ts`                                           | OAuth platforms only                                                  |
+| Same cards in chat, Compare and the labs                               | `plugin-surfaces.parity.spec.ts`, `context/chat-surface-parity-map.md`                                                      | Only the surfaces the parity map marks proven                         |
+
+---
+
 ## Known documentation drift found by this audit
 
 - [ADR-087](../13-adr/adr-087-cross-thread-retrieval.md) says cross-thread context

@@ -8,6 +8,7 @@ import {
   VERIFIER_POLL_INTERVAL_MS,
   VERIFIER_POLL_MESSAGES_LIMIT,
 } from '@/constants';
+import { useLabPollBudget } from '@/hooks/chat/use-lab-poll-budget';
 import { chatRepository } from '@/repositories/chat/chat.repository';
 import { queryKeys } from '@/repositories/shared/query-keys';
 import type { UseVerifyPollResult, UseVerifyResultState, VerifyMetadata } from '@/types';
@@ -17,19 +18,21 @@ export function useVerifyPoll(threadId: string | null): UseVerifyPollResult {
   const [pollingEnabled, setPollingEnabled] = useState(false);
   const [isVerifyError, setIsVerifyError] = useState(false);
   const autoNavTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pollCountRef = useRef(0);
+  const { spend: spendPoll, reset: resetPollBudget } = useLabPollBudget(
+    MAX_VERIFIER_POLL_COUNT,
+    VERIFIER_POLL_INTERVAL_MS,
+  );
 
   useEffect(() => {
-    pollCountRef.current = 0;
+    resetPollBudget();
     setIsVerifyError(false);
     setPollingEnabled(!!threadId);
-  }, [threadId]);
+  }, [threadId, resetPollBudget]);
 
   const { data } = useQuery({
     queryKey: queryKeys.threads.messages(threadId ?? '', 1),
     queryFn: () => {
-      pollCountRef.current += 1;
-      if (pollCountRef.current >= MAX_VERIFIER_POLL_COUNT) {
+      if (spendPoll()) {
         setPollingEnabled(false);
       }
       return chatRepository.getMessagesPaginated(

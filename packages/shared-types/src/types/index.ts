@@ -355,3 +355,13 @@ export type {
   FileSlotKey,
   FileSlotLimit,
 } from './link-file.type';
+export type {
+  ConnectionToolView,
+  ConnectionView,
+  InstallToolsOutcome,
+  PlatformPublishOutcomeKind,
+  PlatformPublishResult,
+  PlatformPublishRow,
+  PluginConnectionPermission,
+  PluginConnectionRisk,
+} from './plugin-connections.type';

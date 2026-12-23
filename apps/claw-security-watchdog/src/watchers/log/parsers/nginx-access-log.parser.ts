@@ -10,7 +10,7 @@ import type { EdgeLogFields, ParsedNginxAccessLine } from '../types';
  *   crawler=$claw_crawler_claimed verdict=$claw_crawler_verdict
  *
  * This is nginx's "combined" format plus trailing `key=value` fields, so one parser covers
- * `claw_edge`, `claw_media` and `claw_oauth`. Lines written before format v2 have no
+ * `claw_edge`, `claw_media`, `claw_oauth` and `claw_plugin_oauth`. Lines written before format v2 have no
  * `rid=` ... `limit=` block, and lines older still have no `crawler=`; both are accepted.
  */
 // `$remote_user` is whatever a Basic header says, and nginx writes its spaces and brackets as they

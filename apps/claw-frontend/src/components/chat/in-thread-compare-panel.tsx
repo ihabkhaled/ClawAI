@@ -8,6 +8,7 @@ import { ComposerDropzone } from '@/components/chat/composer-dropzone';
 import { ComposerPlusMenu } from '@/components/chat/composer-plus-menu';
 import { ComposerResearchChip } from '@/components/chat/composer-research-chip';
 import { ParallelModelSelector } from '@/components/chat/parallel-model-selector';
+import { PluginPromptsHost } from '@/components/chat/plugin-prompts-host';
 import { RichPromptTextarea } from '@/components/chat/rich-prompt-textarea';
 import { VoiceVideoRecorder } from '@/components/chat/voice-video-recorder';
 import { DeepResearchGateDialogLazy } from '@/components/research/deep/chat/deep-research-gate-dialog.lazy';
@@ -196,6 +197,9 @@ export function InThreadComparePanel({
                   {isPending ? t('compare.comparing') : t('compare.sendPrompt')}
                 </Button>
               </form>
+
+              {/* A platform tool can ask while the lanes run: connect it, or allow this action. */}
+              {isPending || result ? <PluginPromptsHost conversationId={threadId} /> : null}
 
               {result ? (
                 <div className="bg-muted flex items-center gap-2 rounded-md p-3 text-sm">

@@ -118,6 +118,18 @@ export class ConsentRequestsRepository {
     return rows.map(mapRequestRow);
   }
 
+  /** Empties the stored argument preview of a settled request (a zero-retention turn). Never touches an open one. */
+  async blankPreview(userId: string, id: string, now: Date): Promise<void> {
+    await this.prisma.pluginConsentRequest.updateMany({
+      where: {
+        id,
+        userId,
+        OR: [{ status: { not: ConsentRequestState.PENDING } }, { expiresAt: { lte: now } }],
+      },
+      data: { argsPreview: '' },
+    });
+  }
+
   /** Moves a lapsed PENDING request to EXPIRED. Harmless to repeat. */
   async markExpired(userId: string, id: string, now: Date): Promise<void> {
     await this.prisma.pluginConsentRequest.updateMany({

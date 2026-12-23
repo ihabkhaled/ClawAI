@@ -5,6 +5,7 @@ import { EgressError } from '../../egress/errors/egress.error';
 import { SafeEgressManager } from '../../egress/managers/safe-egress.manager';
 import { type EgressResponse } from '../../egress/types/egress.types';
 import {
+  OAUTH_INVALID_CLIENT,
   OAUTH_INVALID_GRANT,
   OAUTH_TOKEN_RESPONSE_MAX_BYTES,
   OAUTH_TOKEN_TIMEOUT_MS,
@@ -19,6 +20,7 @@ import {
   type OAuthCodeExchange,
   type OAuthTokenSet,
 } from '../types/oauth.types';
+import { buildTokenRequest } from '../utilities/build-token-request.utility';
 import { parseJson } from '../utilities/parse-json.utility';
 
 /**
@@ -34,25 +36,40 @@ export class OAuthTokenClient {
     return this.post(config, {
       grant_type: 'authorization_code',
       code: input.code,
-      code_verifier: input.verifier,
+      ...(config.usePkce === false ? {} : { code_verifier: input.verifier }),
       redirect_uri: input.redirectUri,
-      client_id: config.clientId,
     });
   }
 
   refresh(config: OAuthClientConfig, refreshToken: string): Promise<OAuthTokenSet> {
-    return this.post(config, {
-      grant_type: 'refresh_token',
-      refresh_token: refreshToken,
-      client_id: config.clientId,
-    });
+    return this.post(config, { grant_type: 'refresh_token', refresh_token: refreshToken });
+  }
+
+  /**
+   * RFC 7009. True when the provider took the request (it answers 200 even for a token it no longer
+   * knows). Never throws: revoking is best effort and must not block a disconnect.
+   */
+  async revoke(
+    config: OAuthClientConfig,
+    token: string,
+    hint: 'refresh_token' | 'access_token',
+  ): Promise<boolean> {
+    if (config.revocationUrl === undefined || config.revocationUrl === null) return false;
+    const { body, headers } = buildTokenRequest(config, { token, token_type_hint: hint });
+    try {
+      const response = await this.send(config.revocationUrl, body, headers);
+      return response.status === 200;
+    } catch {
+      return false;
+    }
   }
 
   private async post(
     config: OAuthClientConfig,
     form: Record<string, string>,
   ): Promise<OAuthTokenSet> {
-    const response = await this.send(config.tokenUrl, new URLSearchParams(form).toString());
+    const { body, headers } = buildTokenRequest(config, form);
+    const response = await this.send(config.tokenUrl, body, headers);
     if (response.status !== 200) throw this.refusal(response);
     const parsed = oauthTokenResponseSchema.safeParse(parseJson(response.body));
     if (!parsed.success) {
@@ -65,15 +82,16 @@ export class OAuthTokenClient {
     };
   }
 
-  private async send(url: string, body: string): Promise<EgressResponse> {
+  private async send(
+    url: string,
+    body: string,
+    headers: Record<string, string>,
+  ): Promise<EgressResponse> {
     try {
       return await this.egress.request({
         url,
         method: 'POST',
-        headers: {
-          'content-type': 'application/x-www-form-urlencoded',
-          accept: 'application/json',
-        },
+        headers,
         body,
         timeoutMs: OAUTH_TOKEN_TIMEOUT_MS,
         maxResponseBytes: OAUTH_TOKEN_RESPONSE_MAX_BYTES,
@@ -89,9 +107,14 @@ export class OAuthTokenClient {
   private refusal(response: EgressResponse): OAuthTokenError {
     const parsed = oauthTokenErrorSchema.safeParse(parseJson(response.body));
     const dead = parsed.success && parsed.data.error === OAUTH_INVALID_GRANT;
+    // Only the error code, never the description or the body: a provider may echo what we sent.
+    const code =
+      parsed.success && parsed.data.error === OAUTH_INVALID_CLIENT ? OAUTH_INVALID_CLIENT : null;
     return new OAuthTokenError(
       dead ? OAuthTokenFailureKind.REJECTED : OAuthTokenFailureKind.UNAVAILABLE,
-      `status ${String(response.status)}`,
+      code === null
+        ? `status ${String(response.status)}`
+        : `status ${String(response.status)} ${code}`,
     );
   }
 }

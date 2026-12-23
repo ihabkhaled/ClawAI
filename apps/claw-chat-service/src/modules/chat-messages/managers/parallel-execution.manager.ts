@@ -64,6 +64,7 @@ import { isImplausiblyShortLaneReply } from '../utilities/implausible-lane-reply
 import { linkMedia } from '../utilities/media-gateway.utility';
 import { trackBackgroundRun } from '../utilities/background-run.utility';
 import { buildMediaMetaPart, mediaGenerationsField } from '../utilities/media-metadata.utility';
+import { buildPluginMetaPart } from '../utilities/plugin-metadata.utility';
 import { responseAttachmentMemory } from '../utilities/attachment-memory.utility';
 import { injectResearchEvidenceIntoContext } from '../utilities/research-prompt.utility';
 import { BusinessException, LaneTimeoutError } from '../../../common/errors';
@@ -113,6 +114,7 @@ export class ParallelExecutionManager {
     fileIds?: string[],
     researchOptions?: ParallelResearchOptions,
     pluginRefs?: readonly PluginRef[],
+    platformCards?: boolean,
   ): Promise<ParallelResponse> {
     this.logger.log(
       `executeParallel: queuing ${String(models.length)} models in thread ${threadId}`,
@@ -125,6 +127,7 @@ export class ParallelExecutionManager {
       judgeConfig,
       fileIds,
       pluginRefs,
+      platformCards,
     );
 
     void trackBackgroundRun(threadId, () =>
@@ -387,12 +390,13 @@ export class ParallelExecutionManager {
     judgeConfig: ParallelJudgeConfig,
     fileIds?: string[],
     pluginRefs?: readonly PluginRef[],
+    platformCards?: boolean,
   ): Promise<{ id: string }> {
     const metadata = {
       ...(fileIds && fileIds.length > 0 ? { fileIds } : {}),
       compareJudgeEnabled: judgeConfig.enabled,
       compareJudgeModel: judgeConfig.model,
-      ...pluginRefsMetadata(pluginRefs),
+      ...pluginRefsMetadata(pluginRefs, platformCards),
     };
 
     return this.chatMessagesRepository.create({
@@ -1018,6 +1022,10 @@ export class ParallelExecutionManager {
         ? {}
         : { promisedSearch: llmResponse.promisedSearch }),
       ...mediaGenerationsField(llmResponse),
+      ...(llmResponse.pluginCalls === undefined ? {} : { pluginCalls: llmResponse.pluginCalls }),
+      ...(llmResponse.pluginNotices === undefined
+        ? {}
+        : { pluginNotices: llmResponse.pluginNotices }),
     };
   }
 
@@ -1169,6 +1177,8 @@ export class ParallelExecutionManager {
       ...this.buildJudgeTokenMetaPart(response),
       ...this.buildResearchTranscriptMetaPart(response),
       ...buildMediaMetaPart(response),
+      // What this lane's tools did, as normal chat stores it: the NEXT turn reads it and starts tainted (N1).
+      ...buildPluginMetaPart(response),
       // Slice A — per-lane attachment delivery telemetry. Mirrored to the FE
       // via ParallelModelResponse.attachmentDelivery so it can render which
       // files reached which lane, and consumed by the judge prompt builder.

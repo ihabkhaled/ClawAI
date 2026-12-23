@@ -5,7 +5,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RESPONSE_WAIT_TIMEOUT_MS } from '@/constants';
 import { MessageRole, RoutingMode } from '@/enums';
+import { PluginAuthKind } from '@/enums/plugin-auth-kind.enum';
+import { PluginConnectStatus } from '@/enums/plugin-connect-request.enum';
 import { useThreadDetail } from '@/hooks/chat/use-thread-detail';
+import { queryKeys } from '@/repositories/shared/query-keys';
 import type { ChatMessage } from '@/types';
 
 const { mockGetThread, mockResetStream, streamState, virtualizedState } = vi.hoisted(() => ({
@@ -91,6 +94,9 @@ function buildUserMessage(): ChatMessage {
 function buildMessage(id: string, role: MessageRole): ChatMessage {
   return { ...buildUserMessage(), id, role };
 }
+
+/** The server's longest wait for one card (connections.pollMaxMs), as the card host caches it. */
+const CARD_WAIT_MS = 660_000;
 
 describe('useThreadDetail', () => {
   let queryClient: QueryClient;
@@ -247,6 +253,79 @@ describe('useThreadDetail', () => {
         await vi.advanceTimersByTimeAsync(RESPONSE_WAIT_TIMEOUT_MS + 1000);
       });
 
+      expect(result.current.isWaitingForResponse).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // Review K, M1: a connect or approval card can hold the turn for ten minutes before the answer
+  // starts, which is as long as the deadline itself.
+  it('keeps waiting while a connect card is open, a bounded number of times', async () => {
+    vi.useFakeTimers();
+    try {
+      const wrapper = ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      );
+      const { result } = renderHook(() => useThreadDetail('thread-race'), { wrapper });
+      await vi.waitFor(() => {
+        expect(result.current.isWaitingForResponse).toBe(true);
+      });
+      const openCard = {
+        id: 'c1',
+        slug: 'example',
+        name: 'Example',
+        iconKey: 'plug',
+        authKind: PluginAuthKind.OAuth2Pkce,
+        reason: 'NEEDS_ACCOUNT',
+        status: PluginConnectStatus.Pending,
+        conversationId: 'thread-race',
+        messageId: null,
+        expiresAt: new Date(Date.now() + 100 * RESPONSE_WAIT_TIMEOUT_MS).toISOString(),
+      };
+      // The card host holds this query while it is mounted; with no observer here, keep it from being collected.
+      queryClient.setQueryDefaults(queryKeys.plugins.connectPendingRoot(), { gcTime: Infinity });
+      queryClient.setQueryDefaults(queryKeys.plugins.connectTiming(), { gcTime: Infinity });
+      queryClient.setQueryData(queryKeys.plugins.connectTiming(), {
+        pollFastMs: 2000,
+        pollSlowMs: 5000,
+        pollFastWindowMs: 180_000,
+        pollMaxMs: CARD_WAIT_MS,
+        lingerMs: 4000,
+        closeDelayMs: 1500,
+      });
+      queryClient.setQueryData(queryKeys.plugins.connectPending('thread-race'), [openCard]);
+
+      // The first deadline passes with the card open: still waiting.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(RESPONSE_WAIT_TIMEOUT_MS + 1000);
+      });
+      expect(result.current.isWaitingForResponse).toBe(true);
+
+      // Even a card that never goes away cannot hold the wait forever.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(CARD_WAIT_MS * 4);
+      });
+      expect(result.current.isWaitingForResponse).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('gives up at the first deadline when no card is open', async () => {
+    vi.useFakeTimers();
+    try {
+      const wrapper = ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      );
+      const { result } = renderHook(() => useThreadDetail('thread-race'), { wrapper });
+      await vi.waitFor(() => {
+        expect(result.current.isWaitingForResponse).toBe(true);
+      });
+      queryClient.setQueryData(queryKeys.plugins.connectPending('thread-race'), []);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(RESPONSE_WAIT_TIMEOUT_MS + 1000);
+      });
       expect(result.current.isWaitingForResponse).toBe(false);
     } finally {
       vi.useRealTimers();

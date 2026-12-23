@@ -1,6 +1,7 @@
 import type { AnswerSegment } from './answer-segment.types';
 import type { NarrationEntry } from './narration.types';
 import type { PluginConsentStreamPayload } from './plugin-consent.types';
+import type { PluginConnectStreamPayload } from './plugin-connect.types';
 import type { SuggestedModel } from './picked-model-fallback.types';
 import {
   type AiReasoningVisibility,
@@ -164,6 +165,8 @@ export type StreamEvent = {
   segment?: AnswerSegment;
   // PLUGIN_CONSENT_REQUESTED / PLUGIN_CONSENT_RESOLVED payload (the in-chat consent card).
   pluginConsent?: PluginConsentStreamPayload;
+  // PLUGIN_CONNECT_REQUESTED / PLUGIN_CONNECT_RESOLVED payload (the "connect this platform first" card).
+  pluginConnect?: PluginConnectStreamPayload;
 };
 
 // Shared identity for rich-stream emitters (one model run / lane).

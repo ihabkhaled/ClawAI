@@ -5,7 +5,10 @@ import { RiskLevel } from '../../../common/enums/risk-level.enum';
 import { AUTH_HEADER_PATTERN, TOOL_NAME_PATTERN } from '../../catalog/constants/catalog.constants';
 import { containsHostileText } from '../../catalog/utilities/contains-hostile-text.utility';
 import { EGRESS_URL_MAX_LENGTH } from '../../egress/constants/egress.constants';
-import { oauthClientConfigSchema } from '../../oauth/schemas/oauth-client-config.schema';
+import {
+  oauthClientConfigSchema,
+  oauthDiscoverSchema,
+} from '../../oauth/schemas/oauth-client-config.schema';
 import {
   MCP_SERVER_NAME_MAX,
   SERVER_CREDENTIAL_VALUE_MAX,
@@ -42,8 +45,8 @@ export const registerServerBodySchema = z
       AuthKind.OAUTH2_PKCE,
     ]),
     credential: credentialInput.optional(),
-    /** The public (PKCE) client the user registered with the server's sign-in provider. */
-    oauth: oauthClientConfigSchema.optional(),
+    /** The public (PKCE) client the user registered with the provider, or `{ discover: true }` to let the server say. */
+    oauth: z.union([oauthClientConfigSchema, oauthDiscoverSchema]).optional(),
   })
   .refine(
     (body) =>

@@ -66,7 +66,17 @@ export type PluginInvokeRequest = {
   callId?: string | undefined;
   /** The consent request the user approved on the card. plugin-service spends it once. */
   consentRequestId?: string | undefined;
+  /**
+   * The user request this call belongs to, for plugin-service's run ledger: a change is made once per run id
+   * whatever the lane, tier, fallback or redelivery that asks. Absent for a caller with no run (its own approval stands).
+   */
+  run?: PluginRunTag | undefined;
+  /** True for a zero-retention turn: nothing of the call's result or arguments is kept past the call. */
+  zeroRetention?: boolean | undefined;
 };
+
+/** One call's place in a run: the request, the loop that makes it, and its number among that loop's calls of the tool. */
+export type PluginRunTag = { id: string; owner: string; ordinal: number };
 
 export type PluginInvokeResult = {
   status: PluginInvokeStatus;
@@ -96,6 +106,17 @@ export type PluginCallRecord = {
   resultExcerpt?: string | undefined;
 };
 
+/**
+ * The run's taint flag (N1). One object per user request, built with the context and shared by every copy of it (the
+ * gateway, a lab step, a lane, a continuation all spread the context, so they all hold this same object). It is only
+ * ever raised: `tainted` goes false to true and never back. A tool ran, or web text was put in a prompt: every later
+ * step of the run asks again for every change. `calls` is what ran, for the stored answer.
+ */
+export type PluginTaint = {
+  tainted: boolean;
+  calls: PluginCallRecord[];
+};
+
 /** What a model round gets: the context to send and the options to send it with. */
 export type PluginModelRound = {
   round: number;
@@ -110,6 +131,9 @@ export type PluginToolLoopArgs = {
   callModel: (round: PluginModelRound) => Promise<LlmResponse>;
   messageId?: string | undefined;
   threadId?: string | undefined;
+  /** The user request all lanes, tiers and retries of this answer share (see `PluginTurn.runId`). */
+  runId?: string | undefined;
+  zeroRetention?: boolean | undefined;
 };
 
 /** A Runtime risk class, as a tool definition carries it. */
@@ -132,6 +156,10 @@ export type PluginLoopRoundState = {
   segments: string[];
   callsMade: number;
   tainted: boolean;
+  /** Names this loop in the run ledger: the first loop to claim a change owns it, every other loop only replays. */
+  runOwner: string;
+  /** How many calls of each tool this loop has made so far (key: install id and tool name). */
+  ordinals: Map<string, number>;
 };
 
 export type PluginExecuteCallsInput = {

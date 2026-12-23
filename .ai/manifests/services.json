@@ -168,7 +168,7 @@
         "TunableSettingHistory",
         "TurnCharge"
       ],
-      "testFiles": 628,
+      "testFiles": 644,
       "testRunner": "vitest"
     },
     {
@@ -574,7 +574,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-plugin-service",
-      "endpointCount": 63,
+      "endpointCount": 79,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -596,20 +596,27 @@
         "PluginAdminAudit",
         "PluginCatalogEntry",
         "PluginChatConsent",
+        "PluginConnectRequest",
         "PluginConsentRequest",
         "PluginCredential",
         "PluginHostRule",
         "PluginImportAudit",
         "PluginImportDraft",
         "PluginInstall",
+        "PluginInstallTool",
         "PluginInvocation",
+        "PluginOAuthApp",
+        "PluginOAuthAppSlug",
+        "PluginOAuthDiscovery",
         "PluginOAuthState",
+        "PluginRunClaim",
         "PluginSetting",
         "PluginTool",
         "PluginToolConsent",
+        "PluginToolPermission",
         "PluginVersion"
       ],
-      "testFiles": 107,
+      "testFiles": 157,
       "testRunner": "vitest"
     },
     {
@@ -710,7 +717,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 177,
+      "testFiles": 178,
       "testRunner": "vitest"
     },
     {

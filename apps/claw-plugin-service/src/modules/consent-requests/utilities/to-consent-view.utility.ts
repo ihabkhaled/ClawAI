@@ -16,16 +16,19 @@ export function effectiveState(row: ConsentRequestRow, now: Date): ConsentReques
 }
 
 /**
- * Which buttons the card may offer. "Allow for this chat" needs a conversation and a WRITE tool.
- * "Always allow" is for a catalog install (any non-READ tool) or a WRITE tool of the user's own
- * server; DESTRUCTIVE needs the second confirmation.
+ * Which buttons the card may offer. "Allow for this chat" needs a conversation and a READ or WRITE tool.
+ * "Always allow" is for a catalog install's READ or WRITE tool or a WRITE tool of the user's own server. A DESTRUCTIVE tool
+ * is never allowed ahead of time: deleting asks every time, so neither button is offered and
+ * `alwaysNeedsConfirmation` (kept on the wire for older clients) is always false.
  */
 export function optionsFor(row: ConsentRequestRow): ConsentOptions {
   const write = row.riskLevel === RiskLevel.WRITE;
+  const destructive = row.riskLevel === RiskLevel.DESTRUCTIVE;
+  const askable = write || row.riskLevel === RiskLevel.READ;
   return {
-    allowChat: write && row.conversationId !== null,
-    always: row.installId !== null ? true : write,
-    alwaysNeedsConfirmation: row.riskLevel === RiskLevel.DESTRUCTIVE,
+    allowChat: askable && row.conversationId !== null,
+    always: row.installId !== null ? !destructive : write,
+    alwaysNeedsConfirmation: false,
   };
 }
 

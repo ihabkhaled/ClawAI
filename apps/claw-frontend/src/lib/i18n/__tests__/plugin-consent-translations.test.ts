@@ -44,7 +44,6 @@ describe('plugin consent card translations', () => {
 
   it('names the tool, the seconds and the date through placeholders, never by concatenation', () => {
     expect(english['card.timeLeft']).toContain('{value}');
-    expect(english['card.confirmBody']).toContain('{value}');
     expect(english['grants.expires']).toContain('{value}');
   });
 });

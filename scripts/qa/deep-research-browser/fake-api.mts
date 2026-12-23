@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 
 import { seedJobs, type FakeJob } from './fake-data.mts';
 import { handleChat } from './fake-chat.mts';
+import { handlePlugins } from './fake-plugins.mts';
 import { handleResearch, resetResearch } from './fake-research.mts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -29,6 +30,10 @@ export type Scenario = {
   role: Role;
   /** The account's language preference, as the profile carries it (EN, AR, ...). */
   language: string;
+  /** The account's appearance preference (LIGHT, DARK, SYSTEM). */
+  appearance: string;
+  /** What an ordinary (non-admin) account may do; the plugin lane adds PLUGINS_USE and CHAT_USE. */
+  userPermissions: string[];
   /** The plan slug the account is on. */
   planSlug: string;
   /** The public catalogue carries the Deep research fields: the second launch key. */
@@ -68,6 +73,8 @@ function defaults(): Scenario {
   return {
     role: 'ADMIN',
     language: 'EN',
+    appearance: 'LIGHT',
+    userPermissions: ['RESEARCH_USE'],
     planSlug: 'pro',
     launched: true,
     preflightWarnings: [],
@@ -209,11 +216,11 @@ function user(): Record<string, unknown> {
     firstName: admin ? 'Ada' : 'Pat',
     lastName: 'Tester',
     role: scenario.role,
-    permissions: admin ? permissions() : ['RESEARCH_USE'],
+    permissions: admin ? permissions() : scenario.userPermissions,
     mustChangePassword: false,
     isSuperAdmin: admin,
     languagePreference: scenario.language,
-    appearancePreference: 'LIGHT',
+    appearancePreference: scenario.appearance,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
   };
@@ -249,7 +256,7 @@ function entitlements(): Record<string, unknown> {
     userId: admin ? 'user-admin' : 'user-normal',
     role: scenario.role,
     isAdmin: admin,
-    permissions: admin ? permissions() : ['RESEARCH_USE'],
+    permissions: admin ? permissions() : scenario.userPermissions,
     plan: {
       id: `plan-${scenario.planSlug}`,
       slug: scenario.planSlug,
@@ -439,11 +446,26 @@ function send(response: ServerResponse, status: number, payload: Json | string =
   response.end(status === 204 ? undefined : text);
 }
 
+/**
+ * A browser context may carry a `fake-session` cookie (`ROLE|LANGUAGE|APPEARANCE`), so two accounts (an ordinary
+ * user and an administrator, English or Arabic, light or dark) can be signed in one after the other without any
+ * request to `/__fake/state`. Without the cookie the scenario's own values stay.
+ */
+function applySession(request: IncomingMessage): void {
+  const cookie = /(?:^|;\s*)fake-session=([^;]+)/u.exec(request.headers.cookie ?? '')?.[1];
+  if (cookie === undefined) return;
+  const [role, language, appearance] = decodeURIComponent(cookie).split('|');
+  if (role === 'ADMIN' || role === 'USER') scenario.role = role;
+  if (language !== undefined && language !== '') scenario.language = language;
+  if (appearance !== undefined && appearance !== '') scenario.appearance = appearance;
+}
+
 async function route(request: IncomingMessage, response: ServerResponse): Promise<void> {
   const url = new URL(request.url ?? '/', 'http://fake.local');
   const path = url.pathname.replace(/^\/api\/v1/u, '');
   const method = request.method ?? 'GET';
   seen.push(`${method} ${path}${url.search}`);
+  applySession(request);
 
   if (path === '/__fake/reset') {
     scenario = defaults();
@@ -537,6 +559,8 @@ async function route(request: IncomingMessage, response: ServerResponse): Promis
   if (admin !== null) return send(response, admin.status, admin.payload as Json);
 
   if (path === '/chat-messages' && method === 'POST') sent.push(await body(request));
+  const plugins = handlePlugins(method, path);
+  if (plugins !== null) return send(response, plugins.status, plugins.payload as Json);
   const chat = handleChat(method, path, scenario);
   if (chat !== null) return send(response, chat.status, chat.payload as Json);
 

@@ -3,8 +3,8 @@
 import { ShieldAlert } from 'lucide-react';
 
 import { PluginConsentActions } from '@/components/chat/plugin-consent-actions';
-import { PluginConsentConfirm } from '@/components/chat/plugin-consent-confirm';
 import { PluginRiskBadge } from '@/components/plugins/plugin-risk-badge';
+import { PLUGIN_CONSENT_TITLE_KEYS } from '@/constants/plugin-consent-card.constants';
 import { PluginRiskLevel } from '@/enums/plugin-risk-level.enum';
 import { usePluginConsentCard } from '@/hooks/plugins/use-plugin-consent-card';
 import { useTranslation } from '@/lib/i18n';
@@ -20,6 +20,7 @@ export function PluginConsentCard({
   request,
   busy,
   failed,
+  failureKey,
   onDecide,
   onExpired,
 }: PluginConsentCardProps): React.ReactElement {
@@ -44,7 +45,7 @@ export function PluginConsentCard({
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
         <h4 id={titleId} className="font-medium">
-          {t('pluginConsent.card.title')}
+          {t(PLUGIN_CONSENT_TITLE_KEYS[request.riskLevel], { value: request.pluginName })}
         </h4>
         <PluginRiskBadge risk={request.riskLevel} t={t} />
       </div>
@@ -71,20 +72,11 @@ export function PluginConsentCard({
         </pre>
       </div>
       {card.expired ? (
-        <p role="status" className="text-warning">
+        <p role="status" className="dark:text-warning text-amber-800">
           {t('pluginConsent.card.expired')}
         </p>
       ) : null}
-      {!card.expired && card.confirming ? (
-        <PluginConsentConfirm
-          toolTitle={request.toolTitle}
-          busy={busy}
-          confirmRef={card.confirmRef}
-          onConfirm={card.confirmAlways}
-          onBack={card.back}
-        />
-      ) : null}
-      {!card.expired && !card.confirming ? (
+      {!card.expired ? (
         <PluginConsentActions
           request={request}
           busy={busy}
@@ -95,7 +87,7 @@ export function PluginConsentCard({
       ) : null}
       {failed ? (
         <p role="alert" className="text-destructive text-xs">
-          {t('pluginConsent.card.error')}
+          {t(failureKey)}
         </p>
       ) : null}
     </div>

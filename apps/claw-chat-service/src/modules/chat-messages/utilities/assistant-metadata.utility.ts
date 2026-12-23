@@ -1,4 +1,5 @@
 import { recordGet } from '../../../common/utilities';
+import { PLUGIN_TAINT_METADATA_KEY } from '../constants/plugin-tools.constants';
 import type { LlmResponse, MessageRoutedData } from '../types/execution.types';
 import type { StoredContextMetadata } from '../types/message-citation.types';
 import {
@@ -97,6 +98,7 @@ export function buildContextMetaPart(
     memoryCount: contextMetadata.memoryCount,
     fileIds: contextMetadata.fileIds,
     ...(citations.length > 0 ? { citations } : {}),
+    ...(contextMetadata.outsideTextUsed === true ? { [PLUGIN_TAINT_METADATA_KEY]: true } : {}),
   };
 }
 

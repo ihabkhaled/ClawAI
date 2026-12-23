@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 
 import { HostRulesModule } from '../host-rules/host-rules.module';
+import { PlatformConnectionsModule } from '../platform-connections/platform-connections.module';
+import { RuntimeSettingsModule } from '../runtime-settings/runtime-settings.module';
 import { McpServersModule } from '../mcp-servers/mcp-servers.module';
 import { McpToolSnapshotManager } from '../mcp-servers/managers/mcp-tool-snapshot.manager';
 import { CuratedCatalogController } from './controllers/curated-catalog.controller';
@@ -18,6 +20,8 @@ import { AdminAuditService } from './services/admin-audit.service';
 import { CuratedCatalogService } from './services/curated-catalog.service';
 import { CuratedSeederService } from './services/curated-seeder.service';
 import { HostRulesAdminService } from './services/host-rules-admin.service';
+import { PlatformPublishService } from './services/platform-publish.service';
+import { PlatformSeederService } from './services/platform-seeder.service';
 import { ServerApprovalService } from './services/server-approval.service';
 
 /**
@@ -26,7 +30,7 @@ import { ServerApprovalService } from './services/server-approval.service';
  * PLUGINS_ADMIN. McpToolSnapshotManager has no dependencies, so it is provided here directly.
  */
 @Module({
-  imports: [McpServersModule, HostRulesModule],
+  imports: [McpServersModule, HostRulesModule, PlatformConnectionsModule, RuntimeSettingsModule],
   controllers: [CuratedCatalogController, ServerApprovalController, HostRulesAdminController],
   providers: [
     McpToolSnapshotManager,
@@ -43,6 +47,8 @@ import { ServerApprovalService } from './services/server-approval.service';
     ServerApprovalService,
     HostRulesAdminService,
     CuratedSeederService,
+    PlatformSeederService,
+    PlatformPublishService,
   ],
 })
 export class AdminCurationModule {}

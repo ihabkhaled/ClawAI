@@ -3,7 +3,7 @@
 import { AnswerSegments } from '@/components/chat/answer-segments';
 import { ChatLimitNoticeCard } from '@/components/chat/chat-limit-notice-card';
 import { NarrationLog } from '@/components/chat/narration-log';
-import { PluginConsentPrompts } from '@/components/chat/plugin-consent-prompts';
+import { PluginPromptsHost } from '@/components/chat/plugin-prompts-host';
 import { RuntimeProgressPanel } from '@/components/chat/runtime-progress';
 import { useTranslation } from '@/lib/i18n';
 import type { VirtualizedMessagesFooterProps } from '@/types';
@@ -57,7 +57,7 @@ export function VirtualizedMessagesFooter({
       {isWaitingForResponse && answerSegments !== undefined ? (
         <AnswerSegments segments={answerSegments} />
       ) : null}
-      {isWaitingForResponse ? <PluginConsentPrompts /> : null}
+      {isWaitingForResponse ? <PluginPromptsHost /> : null}
       {!isWaitingForResponse && !streamError ? null : (
         <RuntimeProgressPanel
           fallbackAttempts={fallbackAttempts}

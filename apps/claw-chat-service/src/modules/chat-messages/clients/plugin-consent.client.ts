@@ -24,7 +24,11 @@ export class PluginConsentClient extends PluginConsentPort {
       url: `${AppConfig.get().PLUGIN_SERVICE_URL}${PLUGIN_CONSENT_PATH_PREFIX}/${encodeURIComponent(request.requestId)}/wait`,
       method: HttpMethod.POST,
       headers: { Authorization: buildInterServiceAuthHeader() },
-      body: { userId: request.userId, waitMs: request.waitMs },
+      body: {
+        userId: request.userId,
+        waitMs: request.waitMs,
+        ...(request.zeroRetention === true ? { zeroRetention: true } : {}),
+      },
       timeoutMs: request.waitMs + PLUGIN_CONSENT_WAIT_HOP_MS,
     });
     const parsed = waitResponseSchema.safeParse(response.data);

@@ -32,10 +32,7 @@ function build() {
     findOwned: vi.fn().mockResolvedValue(null),
     open: vi.fn(async (input: Record<string, unknown>) => requestRow(input as never)),
   };
-  const grants = {
-    exists: vi.fn().mockResolvedValue(false),
-    hasConfirmedDestructive: vi.fn().mockResolvedValue(false),
-  };
+  const grants = { exists: vi.fn().mockResolvedValue(false) };
   return { flow: new ConsentFlowManager(requests as never, grants as never), requests, grants };
 }
 
@@ -148,15 +145,16 @@ describe('ConsentFlowManager (consent card, invoke side)', () => {
     expect((await flow.review(OWNER, noChat, WRITE_TARGET, HASH)).extraGrant).toBe(false);
   });
 
-  it('destructive standing grant: only a confirmed one counts, and never on an own server', async () => {
+  it('a stored grant never counts for a DESTRUCTIVE tool, a confirmed one (older rows) included (kg item 3)', async () => {
     const { flow, grants } = build();
     const noRequest = { ...(BODY as object), consentRequestId: undefined } as never;
+    // What an older build stored (a chat grant, a confirmed standing row) is never read for a delete.
+    grants.exists.mockResolvedValue(true);
     const target = builtinTarget({ riskLevel: RiskLevel.DESTRUCTIVE, toolName: 'drop' });
     expect((await flow.review(OWNER, noRequest, target, HASH)).extraGrant).toBe(false);
-    grants.hasConfirmedDestructive.mockResolvedValue(true);
-    expect((await flow.review(OWNER, noRequest, target, HASH)).extraGrant).toBe(true);
     const server = serverTarget({ riskLevel: RiskLevel.DESTRUCTIVE });
     expect((await flow.review(OWNER, noRequest, server, HASH)).extraGrant).toBe(false);
+    expect(grants.exists).not.toHaveBeenCalled();
   });
 
   it('open: stores a redacted, truncated preview and a deadline, and returns the card view without the hash', async () => {
@@ -188,5 +186,26 @@ describe('ConsentFlowManager (consent card, invoke side)', () => {
       callId: string;
     };
     expect(view.callId).toBe(opened.callId);
+  });
+
+  it('open: a zero-retention call stores no preview at all, so a Stop or a crash leaves nothing behind (M8)', async () => {
+    const { flow, requests } = build();
+    const context = {
+      userId: OWNER,
+      callId: CALL,
+      surface: 'chat',
+      conversationId: 'thread-1',
+      tainted: false,
+      target: WRITE_TARGET,
+      argsHash: HASH,
+      started: Date.now(),
+      keepResult: false,
+    };
+
+    await flow.open(context as never, 'REQUIRED_FIRST_USE' as never, { title: 'PRIVATE-TITLE' });
+
+    const stored = requests.open.mock.calls[0]?.[0] as { argsPreview: string };
+    expect(stored.argsPreview).toBe('');
+    expect(JSON.stringify(requests.open.mock.calls)).not.toContain('PRIVATE-TITLE');
   });
 });

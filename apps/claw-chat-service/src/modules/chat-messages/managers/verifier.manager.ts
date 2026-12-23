@@ -1,7 +1,7 @@
 import { LongIoPolicy } from '../../../common/enums/long-io-policy.enum';
 import { MediaFinalStepManager } from './media-final-step.manager';
 import { runInMediaTurn } from '../utilities/media-turn.utility';
-import { buildMediaMetaPart } from '../utilities/media-metadata.utility';
+import { labToolMetaPart } from '../utilities/media-metadata.utility';
 import { attachmentMemoryMetaPart } from '../utilities/attachment-memory.utility';
 import { type ChatContextBundle } from '../types/chat-context-gateway.types';
 import { Injectable, Logger } from '@nestjs/common';
@@ -91,7 +91,7 @@ export class VerifierManager {
         maxRevisions: dto.maxRevisions,
         modelSelection: selection,
         ...(dto.fileIds !== undefined && dto.fileIds.length > 0 ? { fileIds: dto.fileIds } : {}),
-        ...pluginRefsMetadata(dto.pluginRefs),
+        ...pluginRefsMetadata(dto.pluginRefs, dto.platformCards),
       },
     });
 
@@ -581,7 +581,7 @@ Return ONLY the improved response. Do not explain changes.`;
         verifierIssues: checkResult.issues,
         revisionCount,
         modelSelection: selection,
-        ...buildMediaMetaPart(final ?? {}),
+        ...labToolMetaPart(final ?? {}, bundle.context),
         ...attachmentMemoryMetaPart(bundle.context.attachmentMemory),
         ...(researchTranscript === null ? {} : { researchTranscript }),
       },

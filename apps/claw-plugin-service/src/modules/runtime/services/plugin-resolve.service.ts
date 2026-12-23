@@ -1,17 +1,23 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, Optional } from '@nestjs/common';
 
 import { CatalogStatus } from '../../../common/enums/catalog-status.enum';
 import { InstallStatus } from '../../../common/enums/install-status.enum';
 import { NATIVE_TOOL_PREFIX } from '../../catalog/constants/catalog.constants';
 import { type PluginManifest } from '../../catalog/schemas/plugin-manifest.schema';
+import { type OfferableTool } from '../../platform-connections/types/platform-connections.types';
+import { offerableTools } from '../../platform-connections/utilities/offerable-tools.utility';
 import { parsePluginManifest } from '../../catalog/utilities/parse-plugin-manifest.utility';
 import { OwnServerOffersManager } from '../../own-servers-chat/managers/own-server-offers.manager';
 import { RuntimeSettingsManager } from '../../runtime-settings/managers/runtime-settings.manager';
 import {
+  RESOLVE_LISTING_MEMORY_MAX,
+  RESOLVE_LISTING_RETRY_MS,
+  RESOLVE_LISTING_TIMEOUT_MS,
   RESOLVE_NOTICE_NO_TOOLS,
   RESOLVE_SYSTEM_BLOCK_DESCRIPTION_MAX,
 } from '../constants/internal-plugin.constants';
 import { type InternalResolveBody } from '../dto/internal-plugin.dto';
+import { InstallToolsManager } from '../managers/install-tools.manager';
 import { RuntimePlanGateManager } from '../managers/runtime-plan-gate.manager';
 import { InvokeTargetsRepository } from '../repositories/invoke-targets.repository';
 import {
@@ -21,6 +27,7 @@ import {
   type ResolveNotice,
   type ResolveResponse,
 } from '../types/resolve.types';
+import { CURATED_PLACEHOLDER_TOOL } from '../../admin-curation/constants/curation.constants';
 import { type InstallTargetRecord } from '../types/target-record.types';
 
 /**
@@ -31,11 +38,16 @@ import { type InstallTargetRecord } from '../types/target-record.types';
  */
 @Injectable()
 export class PluginResolveService {
+  private readonly logger = new Logger(PluginResolveService.name);
+  private readonly listingTried = new Map<string, number>();
+
   constructor(
     private readonly targets: InvokeTargetsRepository,
     private readonly planGate: RuntimePlanGateManager,
     private readonly settings: RuntimeSettingsManager,
     private readonly ownServers: OwnServerOffersManager,
+    // Absent (a hand-built spec) -> a platform that lists its tools after sign-in offers none until they are listed.
+    @Optional() private readonly installTools?: InstallToolsManager,
   ) {}
 
   async resolve(body: InternalResolveBody): Promise<ResolveResponse> {
@@ -53,7 +65,7 @@ export class PluginResolveService {
         unmatched.add(installId);
         continue;
       }
-      const offered = this.offer(install, body.refs);
+      const offered = this.offer(await this.withListedTools(body.userId, install), body.refs);
       if (offered === null) continue;
       tools.push(...offered.tools);
       lines.push(offered.line);
@@ -83,6 +95,46 @@ export class PluginResolveService {
     }
   }
 
+  /**
+   * A platform whose manifest holds only the placeholder lists its real tools after sign-in. When this install has
+   * none stored yet (a sign-in that no listener saw, a key entered later), list them now, once per pause, for this
+   * user's own install. A failure leaves the install as it was: the turn answers without those tools.
+   */
+  private async withListedTools(
+    userId: string,
+    install: InstallTargetRecord,
+  ): Promise<InstallTargetRecord> {
+    if (this.installTools === undefined || !this.needsListing(install)) return install;
+    const last = this.listingTried.get(install.installId);
+    if (last !== undefined && Date.now() - last < RESOLVE_LISTING_RETRY_MS) return install;
+    if (this.listingTried.size >= RESOLVE_LISTING_MEMORY_MAX) {
+      const oldest = this.listingTried.keys().next();
+      if (oldest.done !== true) this.listingTried.delete(oldest.value);
+    }
+    this.listingTried.set(install.installId, Date.now());
+    try {
+      await this.installTools.refresh(
+        userId,
+        install.installId,
+        AbortSignal.timeout(RESOLVE_LISTING_TIMEOUT_MS),
+      );
+    } catch {
+      this.logger.warn(`withListedTools: listing the tools of ${install.slug} failed`);
+      return install;
+    }
+    return (await this.targets.findInstall(userId, install.installId)) ?? install;
+  }
+
+  private needsListing(install: InstallTargetRecord): boolean {
+    if (install.status !== InstallStatus.ENABLED || (install.installTools ?? []).length > 0) {
+      return false;
+    }
+    const parsed = parsePluginManifest(install.manifest);
+    return (
+      parsed.ok && parsed.manifest.tools.every((tool) => tool.name === CURATED_PLACEHOLDER_TOOL)
+    );
+  }
+
   private offer(
     install: InstallTargetRecord,
     refs: readonly ResolveMention[],
@@ -98,17 +150,18 @@ export class PluginResolveService {
     const mine = refs.filter((ref) => ref.installId === install.installId);
     const wholePlugin = mine.some((ref) => ref.toolName === undefined);
     const picked = new Set(mine.map((ref) => ref.toolName));
-    const tools = parsed.manifest.tools
-      .filter((tool) => !install.disabledTools.includes(tool.name))
+    const tools = offerableTools({
+      manifest: parsed.manifest,
+      installTools: install.installTools,
+      permissions: install.permissions,
+      disabledTools: install.disabledTools,
+    })
       .filter((tool) => wholePlugin || picked.has(tool.name))
       .map((tool) => this.toResolved(install, tool));
     return tools.length === 0 ? null : { tools, line: this.describe(parsed.manifest) };
   }
 
-  private toResolved(
-    install: InstallTargetRecord,
-    tool: PluginManifest['tools'][number],
-  ): ResolvedTool {
+  private toResolved(install: InstallTargetRecord, tool: OfferableTool): ResolvedTool {
     return {
       nativeName: `${NATIVE_TOOL_PREFIX}_${install.slug}_${tool.name}`,
       installId: install.installId,

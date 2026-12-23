@@ -88,7 +88,7 @@ alongside the watcher loop:
 
 ## From a log line to an alert (ADR-278)
 
-1. The log watcher parses an nginx access line. An unreadable status does not drop the line.
+1. The log watcher parses an nginx access line (`claw_edge`, `claw_media`, `claw_oauth` or `claw_plugin_oauth`: one shape). An unreadable status does not drop the line.
 2. `src/outcome/` says what the server answered. Request text is redacted and capped before it is stored.
 3. The detectors raise a kind. A request that read a server file (in the path or a file parameter) and was served is
    `attack-served`: critical, immediate email.

@@ -1457,7 +1457,9 @@ export type VirtualizedMessagesProps = {
   renderItems: MessageRenderItem[];
   itemContent: (index: number, item: MessageRenderItem) => React.ReactElement;
   headerContent: () => React.ReactElement | null;
-  footerContent: () => React.ReactElement | null;
+  footerContent: (props: VirtualizedMessagesFooterRenderProps) => React.ReactElement | null;
+  /** What the footer shows, handed to Virtuoso as `context` so the footer component never changes identity. */
+  footerContext: VirtualizedMessagesFooterProps;
   handleFollowOutput: FollowOutputCallback;
   onAtBottomStateChange: (atBottom: boolean) => void;
   scrollerRef?: (element: HTMLElement | Window | null) => void;
@@ -1510,6 +1512,12 @@ export type VirtualizedMessagesFooterProps = {
   onCancelStream?: () => void;
   isCancellingStream?: boolean;
 };
+
+/**
+ * What Virtuoso hands the footer component: the `context` prop it was given. The footer component itself is a
+ * stable function (see `useVirtualizedMessagesController`), so what is inside it keeps its own state.
+ */
+export type VirtualizedMessagesFooterRenderProps = { context?: VirtualizedMessagesFooterProps };
 
 export type VirtualizedThreadListProps = {
   threads: ChatThread[];

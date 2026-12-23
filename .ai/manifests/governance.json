@@ -416,7 +416,7 @@
   ],
   "skills": [
     {
-      "bytes": 58156,
+      "bytes": 58574,
       "file": "skills/00-index.md"
     },
     {
@@ -638,6 +638,10 @@
     {
       "bytes": 6361,
       "file": "skills/communicate-briefly.md"
+    },
+    {
+      "bytes": 4235,
+      "file": "skills/connect-a-platform-in-chat.md"
     },
     {
       "bytes": 13025,

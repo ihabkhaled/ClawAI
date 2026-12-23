@@ -5,6 +5,7 @@ import { AUTH_SESSIONS_CREDIT_SETTING_TEXT } from '@/lib/i18n/locales/registry-s
 import { CHAT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat';
 import { CHAT_DEEP_RESEARCH_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat-deep-research';
 import { CHAT_LINK_FILES_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat-link-files';
+import { CHAT_PLATFORM_CONNECT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat-platform-connect';
 import { CONVERT_OCR_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/convert-ocr';
 import { CONVERT_VIDEO_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/convert-video';
 import { CONVERT_WORKER_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/convert-worker';
@@ -55,6 +56,7 @@ export const REGISTRY_SETTING_TEXT: RegistrySettingTextDictionary = {
   ...CHAT_SETTING_TEXT,
   ...CHAT_DEEP_RESEARCH_SETTING_TEXT,
   ...CHAT_LINK_FILES_SETTING_TEXT,
+  ...CHAT_PLATFORM_CONNECT_SETTING_TEXT,
   ...THREADS_SETTING_TEXT,
   ...THREAD_GENERATION_SETTING_TEXT,
   ...FILE_SETTING_TEXT,

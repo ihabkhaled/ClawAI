@@ -24,10 +24,13 @@ export class AdminSettingsService {
     const byKey = new Map(rows.map((row) => [row.key, row]));
     return PLUGIN_SETTING_DEFAULTS.map((setting) => {
       const row = byKey.get(setting.key);
-      const stored = storedSettingValue(settingRuleFor(setting.key), row?.value);
+      const rule = settingRuleFor(setting.key);
+      const stored = storedSettingValue(rule, row?.value);
+      // The range travels with the value, so the admin form never keeps a copy of it that could drift.
+      const range = rule?.kind === 'integer' ? { min: rule.min, max: rule.max } : {};
       return row !== undefined && stored !== undefined
-        ? { key: setting.key, value: stored, updatedAt: row.updatedAt.toISOString() }
-        : { key: setting.key, value: setting.value, updatedAt: null };
+        ? { key: setting.key, value: stored, updatedAt: row.updatedAt.toISOString(), ...range }
+        : { key: setting.key, value: setting.value, updatedAt: null, ...range };
     });
   }
 

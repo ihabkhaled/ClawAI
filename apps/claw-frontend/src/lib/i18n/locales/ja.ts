@@ -37,6 +37,7 @@ import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translat
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
 import { platformModelsJa } from './platform-models/ja';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
+import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
 import { PLUGIN_CONSENT_TRANSLATIONS } from './plugin-consent-translations';
 import { PLUGIN_IMPORT_TRANSLATIONS } from './plugin-import-translations';
 import { PLUGIN_OAUTH_TRANSLATIONS } from './plugin-oauth-translations';
@@ -79,6 +80,7 @@ export const ja: TranslationDictionary = {
   pluginsAdminCatalog: PLUGINS_ADMIN_CATALOG_TRANSLATIONS.ja,
   pluginChat: PLUGIN_CHAT_TRANSLATIONS.ja,
   pluginConsent: PLUGIN_CONSENT_TRANSLATIONS.ja,
+  pluginConnect: PLUGIN_CONNECT_TRANSLATIONS.ja,
   threadTime: THREAD_TIME_TRANSLATIONS.ja,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.ja,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.ja,

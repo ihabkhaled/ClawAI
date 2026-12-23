@@ -88,6 +88,15 @@ Service entry points that create threads for Compare/Consensus/Escalation: `chat
   `PLUGIN_*` stream events, and own MCP servers in `resolve`; the plugin-service `/api/v1/internal/plugins/*` routes now exist. If plugin-service is down a mentioned
   message answers as plain chat with a notice.
 
+- **Platform connections (2026-12-23, [ADR-324](../docs/13-adr/adr-324-a-normal-message-can-ask-to-connect-a-platform-and-then-use-it.md)).**
+  A normal message can ask to connect a platform and then use it. One `PlatformNeedManager.prepare` runs in `assembleRoutedContext`
+  (normal chat) and in `ChatContextGatewayManager.build` (every other mode), once per message, so the decision is shared. State per
+  surface: **CHAT, COMPARE, CONSENSUS, ESCALATION, DECOMPOSE, BEST_OF_N, PIPELINE, COST_ENSEMBLE, ROLE_PACK** get connected-platform
+  tools and the connect card (one card and one write per fan-out run); **REPAIR, VERIFY, CRITIC, JUDGE, AGENT (coding agent, Runtime V2)
+  and DEEP_RESEARCH** get no tools and no card; a local-only turn gets none on any surface. Guards: `plugin-surfaces.parity.spec.ts`
+  (the real loop on every surface), `platform-need.manager.spec.ts` (every `PLUGIN_TOOL_SURFACES` entry and every no-tools surface),
+  `chat-context-gateway-platform.spec.ts`. Open: the real-model path is not proven (QA record, lane NOT_RUN); a notice-only turn does not stream.
+
 - **Media tools (2026-10-31, closed for every surface 2026-11-01).** A tool-calling chat model can decide to
   make media: `generate_image`, `generate_video`, `generate_audio` are offered as native tools, the call runs
   through ONE gateway (`utilities/media-gateway.utility.ts`, the only file that knows the image, video and audio
@@ -222,3 +231,14 @@ What every surface that offers it gets for free: the caption beside the entry ("
 why it is not available), the box before sending (preflight warnings, allowance warning, paid confirmation every time, the
 no-credit refusal with the top-up link), and a single send per confirmation. The message in the thread
 (`metadata.type = 'deep_research'`, `metadata.deepResearch.jobId`) renders the progress card and the report on any thread page.
+Review fixes (worker KA, 2026-12-23): on every surface above, all lanes of one user message send the same plugin `runId`
+(normal chat `runIdOf(messageId, timestamp)`, the gateway `runIdOf(latest user message id)`), so a change is made once
+(plugin-service run ledger). Only a send with `platformCards: true` may wait on a card; Edit and Regenerate read the flag from
+the stored user message. Specs: `plugin-tool-loop.run-ledger.spec.ts`, `platform-cards.flag.spec.ts`,
+`platform-need.manager.decision-cache.spec.ts`; plugin-service `run-ledger/__tests__/run-ledger.invoke.spec.ts`.
+Taint review (worker KD, 2026-12-23): one shared `context.pluginTaint` box (raise only) is set by search-first, research
+evidence, any earlier tool run, memories, packs and remembered images, and is passed on by every orchestration step through
+`ModeExecutionGatewayManager.call` and by long-answer continuation. Every lab stores `pluginCalls` + `outsideTextUsed`
+(`labToolMetaPart`) so the next turn starts tainted; labs use `labRunIdOf` (re-run = new run); Stop ends a card wait in every
+lab (`underLabStop`); an unknown change outcome is told as "not known, may have happened, do not repeat". Spec:
+`plugin-taint.spec.ts` (one case per lab).

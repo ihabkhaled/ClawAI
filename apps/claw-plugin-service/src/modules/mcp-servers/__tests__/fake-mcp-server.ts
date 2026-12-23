@@ -19,6 +19,8 @@ export type FakeMcpOptions = {
   callResult?: (name: string, args: unknown) => unknown;
   /** A method answered with this HTTP status and no JSON-RPC body. */
   httpFailure?: Record<string, number>;
+  /** A method whose connection fails: true when the failure came after the request was on the wire. */
+  networkFailure?: Record<string, boolean>;
   /** A method that never answers in time. */
   hangOn?: string;
   /** A tools/call answer cut off at the response size cap. */
@@ -63,7 +65,19 @@ export class FakeMcpTransport extends EgressTransport {
     });
     const options = this.options;
     if (options.hangOn === message.method) {
-      return Promise.reject(new EgressError(EgressErrorCode.TIMEOUT, 'fake silence'));
+      // As the real transport: a silence on the call itself comes after the connection was up.
+      return Promise.reject(
+        new EgressError(
+          EgressErrorCode.TIMEOUT,
+          'fake silence',
+          undefined,
+          message.method === 'tools/call',
+        ),
+      );
+    }
+    const cut = new Map(Object.entries(options.networkFailure ?? {})).get(message.method);
+    if (cut !== undefined) {
+      return Promise.reject(new EgressError(EgressErrorCode.NETWORK, 'ECONNRESET', undefined, cut));
     }
     const status = new Map(Object.entries(options.httpFailure ?? {})).get(message.method);
     if (status !== undefined) return Promise.resolve(this.reply(status, '', 'text/plain'));

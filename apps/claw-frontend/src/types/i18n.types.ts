@@ -28,6 +28,7 @@ import type { UiTextLocaleTranslation } from '@/types/i18n-ui-text.types';
 import type { LiveLocaleTranslation } from '@/types/live-i18n.types';
 import type { ModelScaleLocaleTranslation } from '@/types/model-scale.types';
 import type { PlatformModelsTranslation } from '@/types/platform-models-i18n.types';
+import type { PluginConnectLocaleTranslation } from '@/types/plugin-connect-i18n.types';
 import type { PluginImportLocaleTranslation } from '@/types/plugin-import-i18n.types';
 import type { PluginsOAuthLocaleTranslation } from '@/types/plugin-oauth-i18n.types';
 import type {
@@ -66,6 +67,8 @@ export type TranslationDictionary = {
   pluginChat: PluginChatLocaleTranslation;
   /** The in-chat consent card and the per-chat grants list. */
   pluginConsent: PluginConsentLocaleTranslation;
+  /** Platform connections: the connect card, the connections page, the admin app setup. */
+  pluginConnect: PluginConnectLocaleTranslation;
   /** Relative-time wording shared by Thread bylines and comments. */
   threadTime: ThreadTimeLocaleTranslation;
   threadArticle: ThreadArticleLocaleTranslation;
@@ -8820,10 +8823,7 @@ export type PluginConsentLocaleTranslation = {
     deny: string;
     timeLeft: string;
     expired: string;
-    confirmTitle: string;
-    confirmBody: string;
-    confirmYes: string;
-    confirmBack: string;
+    scopeRefused: string;
     error: string;
     listLabel: string;
   };

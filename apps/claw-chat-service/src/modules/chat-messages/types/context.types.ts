@@ -2,7 +2,7 @@ import type { OversizedFile } from './oversized-file.types';
 import { type ChatMessage, type RoutingMode } from '../../../generated/prisma';
 import type { ChatSurface } from '../../../common/enums/chat-surface.enum';
 import type { ToolTurn } from './tool-turn.types';
-import type { PluginRef } from './plugin-tools.types';
+import type { PluginNotice, PluginRef, PluginTaint } from './plugin-tools.types';
 import type {
   ConversationContextManifest,
   ModelTokenBudget,
@@ -67,7 +67,17 @@ export type WorkspaceCitation = {
 };
 
 /** Where a plugin tool call happens: the thread and the user message that mentioned the plugin. */
-export type PluginTurn = { threadId?: string | undefined; messageId?: string | undefined };
+export type PluginTurn = {
+  threadId?: string | undefined;
+  messageId?: string | undefined;
+  /**
+   * One value for the whole user request: every Compare lane, escalation tier, fallback model, lab step and
+   * redelivery of it shares it. plugin-service's run ledger makes a change happen once per run id.
+   */
+  runId?: string | undefined;
+  /** True for a zero-retention turn: plugin-service keeps no result text and blanks the approval preview. */
+  zeroRetention?: boolean | undefined;
+};
 
 export type AssembledContext = {
   /** The exact file this turn has to write, read from the request before any model (file-turn). */
@@ -200,6 +210,27 @@ export type AssembledContext = {
    * context through the gateway therefore gets the same behaviour (rule 59).
    */
   pluginRefs?: readonly PluginRef[];
+  /**
+   * Whether text the user did not write has reached this run (a tool result, web results, a step's output passed on):
+   * the run's one shared taint flag, only ever raised (N1). A change a tool makes asks again once it is raised.
+   */
+  pluginTaint?: PluginTaint;
+  /**
+   * True when `pluginRefs` were chosen by the platform from the message (no `@` mention): the loop then
+   * offers a capped list of tools, READ first.
+   */
+  platformAuto?: boolean;
+  /**
+   * True only when the client that sent this turn can show a connect or approval card (the web app sends
+   * `platformCards: true`). Without it a turn never pauses for a card: it answers at once with the notice, so a
+   * client that cannot show the card (the coding agent, a tab loaded before the deploy) is never left waiting.
+   */
+  platformCards?: boolean;
+  /**
+   * What happened to a platform this turn needed but the user had not connected (declined, timed out,
+   * connected). The plugin tool loop writes it on the answer's `pluginNotices`, so a reload shows it.
+   */
+  platformNotices?: readonly PluginNotice[];
   /**
    * The thread and user message the @mentioned tools run for. Set next to `pluginRefs`; the
    * `callProvider` chokepoint hands them to the plugin tool loop so a consent request is tied to

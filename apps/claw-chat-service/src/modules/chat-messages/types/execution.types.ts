@@ -100,6 +100,10 @@ export type MessageRoutedData = {
   fallbackChain?: Array<{ provider: string; model: string }>;
   routeRoadmap?: RouteRoadmap;
   timestamp: string;
+  // When the SENDER published the request this decision answers (routing copies it from message.created). A
+  // redelivery of one event keeps it; Regenerate and an edit publish a new event with a new one. Absent from an
+  // older routing-service: the run id then falls back to `timestamp`.
+  requestedAt?: string;
   detectedCategory?: string;
   judgeEnabled?: boolean;
   criticEnabled?: boolean;

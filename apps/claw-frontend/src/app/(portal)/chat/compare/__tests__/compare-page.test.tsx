@@ -90,8 +90,16 @@ vi.mock('@/hooks/auth/use-plan-features', () => ({
   usePlanFeatures: () => ({ has: () => true, isAdmin: false, isLoading: false }),
 }));
 
+vi.mock('@/components/chat/plugin-prompts-host', () => ({
+  PluginPromptsHost: ({ conversationId }: { conversationId?: string | null }) => (
+    <div data-testid="plugin-prompts-host" data-conversation={conversationId ?? ''} />
+  ),
+}));
+
 const setResearch = vi.fn();
 let mockGateOpen = false;
+let mockPending = false;
+let mockPolling = false;
 const mockCancelUpload = vi.fn();
 let mockChips: ComposerAttachmentChip[] = [];
 let mockPendingUploads: PendingComposerUpload[] = [];
@@ -108,12 +116,12 @@ vi.mock('@/hooks/chat/use-parallel-compare-page', () => ({
     handleSend: vi.fn(),
     deepResearchGate: { gate: null, open: mockGateOpen, onConfirm: vi.fn(), onClose: vi.fn() },
     result: undefined,
-    isPending: false,
+    isPending: mockPending,
     isError: false,
     canSend: false,
     selectionError: null,
     pollingMessages: [],
-    isPolling: false,
+    isPolling: mockPolling,
     allResponded: false,
     laneStreams: {},
     handleViewInThread: vi.fn(),
@@ -187,6 +195,30 @@ describe('ComparePage — composer controls', () => {
     render(<ComparePage />);
     expect(screen.getByTestId('composer-plus-menu')).toHaveAttribute('data-deep-research', 'true');
     expect(screen.getByTestId('research-chip')).toHaveAttribute('data-deep-research', 'true');
+  });
+});
+
+describe('ComparePage — platform questions', () => {
+  afterEach(() => {
+    mockPending = false;
+    mockPolling = false;
+  });
+
+  it('shows the connect and consent cards while the lanes run', () => {
+    mockPending = true;
+    render(<ComparePage />);
+    expect(screen.getByTestId('plugin-prompts-host')).toBeInTheDocument();
+  });
+
+  it('keeps them while the answers are still being fetched', () => {
+    mockPolling = true;
+    render(<ComparePage />);
+    expect(screen.getByTestId('plugin-prompts-host')).toBeInTheDocument();
+  });
+
+  it('draws nothing while idle', () => {
+    render(<ComparePage />);
+    expect(screen.queryByTestId('plugin-prompts-host')).not.toBeInTheDocument();
   });
 });
 

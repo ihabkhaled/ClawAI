@@ -172,6 +172,11 @@
       "route": "/features"
     },
     {
+      "file": "apps/claw-frontend/src/app/(marketing)/features/platform-connections/page.tsx",
+      "kind": "page",
+      "route": "/features/platform-connections"
+    },
+    {
       "file": "apps/claw-frontend/src/app/(marketing)/features/threads/page.tsx",
       "kind": "page",
       "route": "/features/threads"
@@ -870,6 +875,16 @@
       "file": "apps/claw-frontend/src/app/(portal)/plugins/[slug]/page.tsx",
       "kind": "page",
       "route": "/plugins/[slug]"
+    },
+    {
+      "file": "apps/claw-frontend/src/app/(portal)/plugins/connected/page.tsx",
+      "kind": "page",
+      "route": "/plugins/connected"
+    },
+    {
+      "file": "apps/claw-frontend/src/app/(portal)/plugins/connections/page.tsx",
+      "kind": "page",
+      "route": "/plugins/connections"
     },
     {
       "file": "apps/claw-frontend/src/app/(portal)/plugins/import/page.tsx",

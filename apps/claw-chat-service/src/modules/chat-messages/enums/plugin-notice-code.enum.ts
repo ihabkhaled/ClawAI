@@ -15,4 +15,12 @@ export enum PluginNoticeCode {
   SERVER_UNAVAILABLE = 'PLUGIN_SERVER_UNAVAILABLE',
   /** A mentioned own MCP server changed its tools and waits for the owner's review. */
   SERVER_NEEDS_REVIEW = 'PLUGIN_SERVER_NEEDS_REVIEW',
+  /** The answer needed a platform the user chose not to connect now. */
+  CONNECT_DECLINED = 'PLUGIN_CONNECT_DECLINED',
+  /** The user did not connect the platform in time. */
+  CONNECT_EXPIRED = 'PLUGIN_CONNECT_EXPIRED',
+  /** The connect card could not be raised or answered (plugin-service down, plan, sign-in not set up). */
+  CONNECT_UNAVAILABLE = 'PLUGIN_CONNECT_UNAVAILABLE',
+  /** The user connected the platform in this turn and its tools were offered. */
+  CONNECTED = 'PLUGIN_CONNECTED',
 }

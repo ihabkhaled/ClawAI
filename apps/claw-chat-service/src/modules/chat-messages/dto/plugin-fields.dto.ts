@@ -24,4 +24,9 @@ export const pluginFields = {
     .array(pluginRefSchema)
     .max(PLUGIN_REFS_MAX, `At most ${String(PLUGIN_REFS_MAX)} plugins per message`)
     .optional(),
+  /**
+   * True when this client can show a connect or approval card. Only then may the turn pause for one; without it the
+   * turn answers at once with a notice, so a client with no card (the coding agent, an old tab) is never left waiting.
+   */
+  platformCards: z.boolean().optional(),
 };

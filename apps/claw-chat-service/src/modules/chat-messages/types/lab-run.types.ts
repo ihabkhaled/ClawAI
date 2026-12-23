@@ -14,6 +14,11 @@ export type LabRunState = {
    * stand-in rate as they always have. Turning this on for them would refuse working models.
    */
   requireOwnPrice: boolean;
+  /**
+   * When the run started (ISO). Part of the run id its tools use (N7): a deliberate re-run of the same message is a
+   * new run, while every lane, tier and step of THIS run keeps one id.
+   */
+  startedAt: string;
   calls: number;
   spentTokens: number;
   /** Prompt plus output ceiling of the calls still running. */

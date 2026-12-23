@@ -40,3 +40,7 @@ export const WEB_FETCH_PORTS: readonly number[] = [443];
 
 /** After the tool deadline, how long an executor that ignores the abort signal is given before the call is cut off. */
 export const HARD_TIMEOUT_GRACE_MS = 1000;
+
+/** How deep a schema is searched for a free-text field. Deeper fields are not looked at, and so count as free text. */
+// invariant(security): a fixed search depth keeps the walk bounded on a hostile schema; past it the answer is "free text".
+export const SCHEMA_SEARCH_DEPTH = 4;

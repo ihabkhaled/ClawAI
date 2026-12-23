@@ -728,6 +728,12 @@ export const queryKeys = {
     mentions: (locale: string) => ['plugins', 'mentions', locale] as const,
     consentPending: () => ['plugins', 'consent', 'pending'] as const,
     chatGrants: () => ['plugins', 'consent', 'chat-grants'] as const,
+    connectPending: (conversationId: string | null) =>
+      ['plugins', 'connect', 'pending', conversationId ?? 'all'] as const,
+    connectPendingRoot: () => ['plugins', 'connect', 'pending'] as const,
+    connectTiming: () => ['plugins', 'connect', 'timing'] as const,
+    connections: () => ['plugins', 'connections'] as const,
+    adminOAuthApps: () => ['plugins', 'admin', 'oauth-apps'] as const,
     adminCatalog: () => ['plugins', 'admin', 'catalog'] as const,
     adminSettings: () => ['plugins', 'admin', 'settings'] as const,
   },

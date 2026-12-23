@@ -195,6 +195,17 @@ covered: a refusal made before a location is chosen (a fake-crawler 403, a scann
 header buffers) and a plain-HTTP request to port 80; Google redirects only to the registered https address.
 Tests: `tools/__tests__/nginx-oauth-callback-log.test.mjs` and the OAuth case in `nginx-edge-docker.test.mjs`.
 
+**The platform sign-in callback (plugin-service API route).** A platform (GitHub, Notion, ...) redirects the browser straight
+to `/api/v1/plugins/oauth/callback?code=...&state=...`, so the same protection applies there. `location ^~ /api/v1/plugins/oauth/callback`
+(both configs; `^~` and the longer prefix make it win over `/api/v1/plugins`) writes `log_format claw_plugin_oauth`: identical to
+`claw_oauth` (same fields in the same order, so the fail2ban filters match) but with the fixed path
+`/api/v1/plugins/oauth/callback`, a `"-"` referer and no query. It sends `Referrer-Policy: no-referrer` and `Cache-Control: no-store`,
+logs only `crit` to the error log, sets no `proxy_set_header` (the server-level client address and request id are inherited), and
+its 429 is `@claw_429_plugin_oauth` with the same format. The plugin service also scrubs the query from its own pino request log
+(`scrubRequestLog`, `apps/claw-plugin-service/src/modules/oauth/utilities`); the chat service and the frontend never receive the route.
+Same untouched cases as above (a refusal before a location is chosen, plain HTTP on port 80). Tests: the plugin cases in
+`tools/__tests__/nginx-oauth-callback-log.test.mjs` and the format list in `nginx-access-log-v2.test.mjs`.
+
 **Why the media route logs differently.** `claw_edge` writes the whole request line, which for media IS the
 token. `log_format claw_media` (in `nginx.conf` and the distributed template) writes
 `"<method> /api/v1/highlights/media/- <protocol>"`, a `"-"` referer, and every other `claw_edge` field in place,
@@ -425,7 +436,7 @@ crawler=$claw_crawler_claimed verdict=$claw_crawler_verdict
 | `probe`        | whether the scanner-probe rule matched  |
 | `limit`        | what the rate limit did                 |
 
-`claw_media` and `claw_oauth` carry the same new fields. **Add a new field before `crawler=`**: the fail2ban filters
+`claw_media`, `claw_oauth` and `claw_plugin_oauth` carry the same new fields. **Add a new field before `crawler=`**: the fail2ban filters
 anchor on the end of the line. The security watchdog reads both old and new lines.
 
 nginx also sends `X-Request-ID $request_id` to every service (server level, and again in every `location` that sets its

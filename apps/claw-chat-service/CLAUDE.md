@@ -2954,3 +2954,25 @@ picture or document, link). A planner model (`chat.message.routed`, rules/59) an
 - A blank, reasoning-only, echoed or `NO_FILE_CONTENT:` writer reply makes no file and releases the allowance.
 - Delivered file ids are `metadata.deliveredFileIds`; the result is `metadata.linkFile`.
 - Compare, Consensus and Escalation run it through `SurfaceFileTurnManager` (`answerFileSend`); never copy it into a surface.
+
+## Platform connections in every chat mode (2026-12-23, K3)
+
+- `PlatformNeedManager.prepare` (normal chat in `assembleRoutedContext`, every other mode in `ChatContextGatewayManager.build`) decides once per message which connected platforms to offer and whether to raise a connect card; `PlatformConnectManager` is the bounded, Stop-aware pause (runs before any paid call, holds nothing). Failure never fails the turn: it goes on as before. Settings `chat.platformToolsPerTurn`, `chat.platformCandidatesCacheSeconds`, `chat.platformConnectMaxWaitMinutes`. Repair, Verify, the judge, the critic, the coding agent and Deep research get no tools. Guide: "Platform connections in every chat mode".
+
+## Run id, cards flag, pause limit (2026-12-23, K-FIX KA)
+
+Every plugin invoke carries `run {id, owner, ordinal}`; a new surface that builds a plugin turn must pass the user
+message's run id (`runIdOf`) and `zeroRetention`. Only `platformCards: true` may pause a turn for a card; edit and
+regenerate read it from the stored message metadata. Pause counts are `chat.platformPausesPer*` settings. Guide:
+[service guide](../../docs/04-backend/service-guide-chat.md) "Run id, cards flag, pause limit".
+
+## Outside text never reaches an "Always" write (2026-12-23, K-FIX KD)
+
+Any text the user did not type raises `context.pluginTaint` (shared box, raise only, never clear): search-first, research
+evidence, earlier tool runs, memories, context packs, remembered images (unknown provenance counts as tainted). A new
+orchestration step must call models through `ModeExecutionGatewayManager.call` (it passes the taint on) and store its
+message with `labToolMetaPart(final, context)` so `pluginCalls` and `outsideTextUsed` reach the next turn. Use
+`labRunIdOf(messageId)` for the run id, never the bare message id. An unknown change outcome (`PLUGIN_RUN_OUTCOME_UNKNOWN`,
+timeout, cut connection on a non-READ call) is told as "not known, may have happened, not repeated, check the platform", never
+"did not run". A lost shared card is `PLUGIN_CONSENT_USED`, never "not approved". Guide:
+[service guide](../../docs/04-backend/service-guide-chat.md) "Outside text never reaches an Always write without a card".

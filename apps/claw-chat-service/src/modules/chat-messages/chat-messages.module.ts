@@ -5,6 +5,8 @@ import { ModelAccessController } from './controllers/model-access.controller';
 import { ChatStreamController } from './controllers/chat-stream.controller';
 import { ChatInternalController } from './controllers/chat-internal.controller';
 import { ChatMessagesService } from './services/chat-messages.service';
+import { PluginConnectClient } from './clients/plugin-connect.client';
+import { PluginConnectPort } from './clients/plugin-connect.port';
 import { PluginConsentClient } from './clients/plugin-consent.client';
 import { PluginConsentPort } from './clients/plugin-consent.port';
 import { PluginInvokeClient } from './clients/plugin-invoke.client';
@@ -12,6 +14,9 @@ import { PluginInvokePort } from './clients/plugin-invoke.port';
 import { MediaCatalogManager } from './managers/media-catalog.manager';
 import { MediaFinalStepManager } from './managers/media-final-step.manager';
 import { MediaToolLoopManager } from './managers/media-tool-loop.manager';
+import { PlatformConnectManager } from './managers/platform-connect.manager';
+import { PlatformNeedManager } from './managers/platform-need.manager';
+import { PlatformPauseLimiter } from './managers/platform-pause-limiter.manager';
 import { PluginToolLoopManager } from './managers/plugin-tool-loop.manager';
 import { AnswerRepairManager } from './managers/answer-repair.manager';
 import { BestOfNManager } from './managers/best-of-n.manager';
@@ -208,11 +213,15 @@ import { FileDeleteAnswerService } from '../file-turn/services/file-delete-answe
     // @mentioned plugin tools (rule 59): the loop is reached from the callProvider chokepoint;
     // the port is plugin-service's `/internal/plugins/*` routes.
     PluginToolLoopManager,
+    PlatformPauseLimiter,
+    PlatformNeedManager,
+    PlatformConnectManager,
     MediaToolLoopManager,
     MediaFinalStepManager,
     MediaCatalogManager,
     { provide: PluginInvokePort, useClass: PluginInvokeClient },
     { provide: PluginConsentPort, useClass: PluginConsentClient },
+    { provide: PluginConnectPort, useClass: PluginConnectClient },
     NarrationService,
     ResearchOrchestratorManager,
     // A reply that only promised a search is finished, not stored as the answer (ADR-227).

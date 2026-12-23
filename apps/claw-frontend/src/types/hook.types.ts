@@ -80,6 +80,8 @@ import type {
   ComposerQuoteChipsProps,
   ComposerToolbarProps,
   ModelSelection,
+  VirtualizedMessagesFooterProps,
+  VirtualizedMessagesFooterRenderProps,
   VirtualizedMessagesProps,
 } from './component.types';
 import type { OrchestrationContextPackPayload } from './composer-context.types';
@@ -1298,7 +1300,8 @@ export type UseVirtualizedMessagesControllerReturn = {
   renderItems: MessageRenderItem[];
   itemContent: (index: number, item: MessageRenderItem) => React.ReactElement;
   headerContent: () => React.ReactElement | null;
-  footerContent: () => React.ReactElement | null;
+  footerContent: (props: VirtualizedMessagesFooterRenderProps) => React.ReactElement | null;
+  footerContext: VirtualizedMessagesFooterProps;
   handleFollowOutput: FollowOutputCallback;
   onAtBottomStateChange: (atBottom: boolean) => void;
   scrollerRef: (element: HTMLElement | Window | null) => void;

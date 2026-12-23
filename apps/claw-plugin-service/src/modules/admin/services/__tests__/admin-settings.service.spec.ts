@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 
 import { PLUGIN_SETTING_DEFAULTS } from '../../../seeding/constants/plugin-setting-defaults.constants';
+import { settingRuleFor } from '../../utilities/is-valid-setting-value.utility';
 import { AdminSettingsService } from '../admin-settings.service';
 
 const STORED_AT = new Date('2026-10-13T12:00:00.000Z');
@@ -27,11 +28,35 @@ describe('AdminSettingsService', () => {
       const settings = await service.list();
 
       expect(settings).toHaveLength(PLUGIN_SETTING_DEFAULTS.length);
-      expect(settings).toContainEqual({ key: 'loop.maxRounds', value: 5, updatedAt: null });
+      expect(settings).toContainEqual({
+        key: 'loop.maxRounds',
+        value: 5,
+        updatedAt: null,
+        min: 1,
+        max: 10,
+      });
       expect(settings).toContainEqual({
         key: 'userServers.requireApproval',
         value: false,
         updatedAt: null,
+      });
+    });
+
+    it('sends the range of every whole-number setting from its own rule, and none for a switch', async () => {
+      const settings = await buildService().service.list();
+
+      for (const setting of settings) {
+        const rule = settingRuleFor(setting.key);
+        if (rule?.kind === 'integer') {
+          expect(setting).toMatchObject({ min: rule.min, max: rule.max });
+        } else {
+          expect(setting).not.toHaveProperty('min');
+          expect(setting).not.toHaveProperty('max');
+        }
+      }
+      expect(settings.find((setting) => setting.key === 'connections.pollFastMs')).toMatchObject({
+        min: 500,
+        max: 30_000,
       });
     });
 
@@ -42,6 +67,8 @@ describe('AdminSettingsService', () => {
         key: 'loop.maxRounds',
         value: 8,
         updatedAt: STORED_AT.toISOString(),
+        min: 1,
+        max: 10,
       });
     });
 
@@ -55,8 +82,20 @@ describe('AdminSettingsService', () => {
 
       const settings = await service.list();
 
-      expect(settings).toContainEqual({ key: 'loop.maxRounds', value: 5, updatedAt: null });
-      expect(settings).toContainEqual({ key: 'call.timeoutMs', value: 30_000, updatedAt: null });
+      expect(settings).toContainEqual({
+        key: 'loop.maxRounds',
+        value: 5,
+        updatedAt: null,
+        min: 1,
+        max: 10,
+      });
+      expect(settings).toContainEqual({
+        key: 'call.timeoutMs',
+        value: 30_000,
+        updatedAt: null,
+        min: 1_000,
+        max: 60_000,
+      });
       expect(settings).toContainEqual({ key: 'userServers.enabled', value: true, updatedAt: null });
       expect(settings.some((setting) => setting.key === 'unknown.key')).toBe(false);
     });

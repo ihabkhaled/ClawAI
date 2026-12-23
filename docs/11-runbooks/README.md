@@ -12,6 +12,7 @@
 | Switch on, tune or debug Highlight Studio's paid fetch for YouTube links our server is refused on (key, quality, cap) | [runbook-highlight-source-fetch.md](runbook-highlight-source-fetch.md) → turn on, read the counter, rotate the key, turn off, vendor reprices or disappears                                      |
 | Set which models hear a Highlight Studio video and its clips (the two speech chains), or the language comes out wrong | [runbook-highlight-speech-chains.md](runbook-highlight-speech-chains.md) → set both chains with the model dropdown, check the model that heard each piece, roll back                             |
 | A curated MCP server must be added or blocked, or a user's server waits for approval                                  | [runbook-plugin-admin.md](runbook-plugin-admin.md) → catalog curation screen, approval queue, rules, audit log                                                                                   |
+| A platform shows "needs admin setup", or a user cannot connect GitHub, Google, Jira, Slack and the like               | [runbook-platform-app-setup.md](runbook-platform-app-setup.md) → which platforms need an app, the callback address, per-vendor steps, the test                                                   |
 | A service won't start / crash-loops                                                                                   | [runbook-service-crash.md](runbook-service-crash.md) → check Docker logs, DB reachability, migrations                                                                                            |
 | A deployed service crash-loops after a release (Nest cannot resolve dependencies)                                     | [runbook-prod-service-crash-loop.md](runbook-prod-service-crash-loop.md) → docker logs, module providers, compile spec                                                                           |
 | Uploads rejected: `antivirus_scan … ECONNREFUSED …:3310`                                                              | [runbook-clamav-unreachable.md](runbook-clamav-unreachable.md) → clamd died (OOM) inside a still-running container; restart, watchdog prevents recurrence                                        |
@@ -67,6 +68,8 @@
 - [troubleshooting.md](troubleshooting.md) — general troubleshooting
 - [runbook-service-crash.md](runbook-service-crash.md)
 - [runbook-plugin-admin.md](runbook-plugin-admin.md) — curate the plugin catalog, approve or reject users' servers, rules, audit
+- [runbook-platform-app-setup.md](runbook-platform-app-setup.md) — make the vendor app for a platform, the callback address, per-vendor steps, the test
+- [runbook-platform-connections-go-live.md](runbook-platform-connections-go-live.md) — deploy platform connections, enter the OAuth apps, publish platforms, prove them in chat, turn everything off again
 - [add-a-service-to-production.md](add-a-service-to-production.md) — a release adds a service with a database or secret
 - [runbook-security-watchdog-setup.md](runbook-security-watchdog-setup.md) — stand up `claw-security-watchdog` fresh: Mongo credentials, env vars, the offsite archive, the external heartbeat watcher
 - [runbook-watchdog-alert-triage.md](runbook-watchdog-alert-triage.md) — "I got an alert, did it succeed?" ([glossary](../04-backend/watchdog-glossary.md), [FAQ](../04-backend/watchdog-faq.md))

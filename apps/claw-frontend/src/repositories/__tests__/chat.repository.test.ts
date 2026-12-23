@@ -150,9 +150,11 @@ describe('chatRepository', () => {
         content: 'Hello',
       });
 
+      // The web client can draw the connect and approval cards, so it says so on every send.
       expect(mockPost).toHaveBeenCalledWith('/chat-messages', {
         threadId: 'thread-1',
         content: 'Hello',
+        platformCards: true,
       });
       expect(result).toEqual(mockMessage);
     });

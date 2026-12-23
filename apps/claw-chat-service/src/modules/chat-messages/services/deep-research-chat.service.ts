@@ -5,12 +5,14 @@ import { BusinessException, EntityNotFoundException } from '../../../common/erro
 import { ChatThreadsRepository } from '../../chat-threads/repositories/chat-threads.repository';
 import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
 import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
+import { PLUGIN_TAINT_METADATA_KEY } from '../constants/plugin-tools.constants';
 import { ModelContextWindowClient } from '../clients/model-context-window.client';
 import {
   DEEP_RESEARCH_CHARS_PER_TOKEN,
   DEEP_RESEARCH_MESSAGE_KEYS,
   DEEP_RESEARCH_NOT_FINISHED_CODE,
   DEEP_RESEARCH_STREAM_RUN_PREFIX,
+  DEEP_RESEARCH_SUMMARY_MESSAGE_TYPE,
 } from '../constants/deep-research.constants';
 import { DeepResearchMessageState } from '../enums/deep-research-state.enum';
 import { DeepResearchReportLength } from '../enums/deep-research-report-length.enum';
@@ -139,15 +141,27 @@ export class DeepResearchChatService {
       }),
       maxOutputTokens: Math.max(300, words * 3),
     });
+    return this.storeSummary(message, reply);
+  }
+
+  private async storeSummary(
+    report: ChatMessage,
+    reply: { content: string; provider: string; model: string },
+  ): Promise<ChatMessage> {
     const stored = await this.messages.create({
-      threadId: message.threadId,
+      threadId: report.threadId,
       role: 'ASSISTANT',
       content: reply.content,
       provider: reply.provider,
       model: reply.model,
-      metadata: { type: 'deep_research_summary', summaryOf: message.id },
+      // The summary is the report's text again: it leaves the same marker the report does.
+      metadata: {
+        type: DEEP_RESEARCH_SUMMARY_MESSAGE_TYPE,
+        summaryOf: report.id,
+        [PLUGIN_TAINT_METADATA_KEY]: true,
+      },
     });
-    this.streams.emitCompletion(message.threadId, reply.provider, reply.model);
+    this.streams.emitCompletion(report.threadId, reply.provider, reply.model);
     return stored;
   }
 

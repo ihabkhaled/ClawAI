@@ -16,6 +16,9 @@ export const PLUGIN_RESOLVE_TIMEOUT_MS = 5_000;
 /** A tool may declare up to 60 s (design section 4); leave room for the hop. */
 export const PLUGIN_INVOKE_TIMEOUT_MS = 65_000;
 
+// invariant(wire): plugin-service accepts a run id up to this many characters; a longer one is cut.
+export const PLUGIN_RUN_ID_MAX = 120;
+
 /** The consent card: where the loop waits for the answer, and how long it will wait at most. */
 export const PLUGIN_CONSENT_PATH_PREFIX = '/api/v1/internal/plugins/consent-requests';
 export const PLUGIN_CONSENT_WAIT_SLICE_MS = 20_000;
@@ -49,6 +52,8 @@ export const PLUGIN_TRUNCATION_MARKER = '\n[truncated]';
 
 /** The metadata keys the user turn and the assistant turn carry. */
 export const PLUGIN_REFS_METADATA_KEY = 'pluginRefs';
+/** Set on a user message sent by a client that can show a connect or approval card. */
+export const PLATFORM_CARDS_METADATA_KEY = 'platformCards';
 
 /** Written into the system prompt whenever tools are offered. */
 export const PLUGIN_UNTRUSTED_RESULTS_INSTRUCTION =
@@ -64,6 +69,47 @@ export const PLUGIN_CONSENT_DECLINED_TEXT =
 /** Said to the model when the user pressed Deny on the consent card. */
 export const PLUGIN_CONSENT_DENIED_TEXT =
   'The user declined this tool call, so it was not run and nothing changed. Do not retry it or work around it. Tell the user briefly that you did not do it, and continue without it.';
+
+/** Said to the model when the same change was already made earlier in this same request (another answer made it). */
+export const PLUGIN_RUN_REPLAYED_CODE = 'PLUGIN_RUN_REPLAYED';
+export const PLUGIN_RUN_OUTCOME_UNKNOWN_CODE = 'PLUGIN_RUN_OUTCOME_UNKNOWN';
+export const PLUGIN_RUN_IN_PROGRESS_CODE = 'PLUGIN_RUN_IN_PROGRESS';
+export const PLUGIN_RUN_LEDGER_UNAVAILABLE_CODE = 'PLUGIN_RUN_LEDGER_UNAVAILABLE';
+
+export const PLUGIN_RUN_OUTCOME_UNKNOWN_TEXT =
+  'The result of this change is not known: it may or may not have happened (the answer was lost, cut off, too large or late, or the same change was started earlier in this same request). It was NOT made again. Tell the user it may need checking on the platform. Do not repeat it and never say it was done.';
+export const PLUGIN_RUN_IN_PROGRESS_TEXT =
+  'The same change is still running for this same request, so it was NOT made again. Tell the user it may still be finishing. Do not repeat it and never say it was done.';
+export const PLUGIN_RUN_LEDGER_UNAVAILABLE_TEXT =
+  'The change was not made because the record that keeps a change from being made twice could not be read. Nothing changed. Tell the user briefly; do not retry it.';
+
+/**
+ * An answer from plugin-service with no status and no `errorCode` that does NOT prove the call never left (a 5xx, an
+ * unreadable 2xx): for a change it is "result not known" (F4). A 4xx with no code is a refusal before the send.
+ */
+export const PLUGIN_SERVICE_ERROR_CODE = 'PLUGIN_SERVICE_ERROR';
+export const PLUGIN_SERVICE_REFUSED_CODE = 'PLUGIN_SERVICE_REFUSED';
+
+/**
+ * What plugin-service answers for a change whose effect it cannot tell (N4). An older plugin-service answered a timeout,
+ * a cut connection or an oversized answer with these codes instead; for a change they mean the same thing, so chat words
+ * them like the unknown code. A READ keeps its own words: it changed nothing.
+ */
+export const PLUGIN_UNKNOWN_EFFECT_CODES: ReadonlySet<string> = new Set([
+  PLUGIN_RUN_OUTCOME_UNKNOWN_CODE,
+  PLUGIN_SERVICE_ERROR_CODE,
+  'PLUGIN_TOOL_TIMED_OUT',
+  'PLUGIN_CALL_ABORTED',
+  'PLUGIN_RESULT_TOO_LARGE',
+]);
+
+/**
+ * Another answer of the same request used the user's approval for this same change (a card two lanes shared): the user
+ * DID approve it, it is not "not approved" (N6).
+ */
+export const PLUGIN_CONSENT_USED_CODE = 'PLUGIN_CONSENT_USED';
+export const PLUGIN_CONSENT_USED_TEXT =
+  'The user approved this change, and that approval was already used by another answer of this same request, so this call was not made again. Do not repeat it. Tell the user it was handled by that other answer and may be checked on the platform. Never say the user declined it.';
 
 /** Said to the model when the consent card timed out or could not be answered. */
 export const PLUGIN_CONSENT_EXPIRED_TEXT =
@@ -105,3 +151,41 @@ export const PLUGIN_CLOSING_TAG_DEFANGED = '[/tool_result]';
 export const PLUGIN_ATTRIBUTE_UNSAFE = /[^a-z0-9_-]/giu;
 
 /** Hostile code points are stripped by the shared untrusted fence: `UNTRUSTED_HOSTILE_CODE_POINT_RANGES`. */
+
+/** plugin-service internal routes of the "connect first" card and the platform list (global prefix included). */
+export const PLATFORM_CANDIDATES_PATH = '/api/v1/internal/plugins/platforms/candidates';
+export const PLATFORM_CONNECT_PATH = '/api/v1/internal/plugins/connect-requests';
+// invariant(wire): the platform list is read before a model call; past this the turn goes on without platforms.
+export const PLATFORM_CANDIDATES_TIMEOUT_MS = 4_000;
+// invariant(wire): one HTTP hop to plugin-service that creates the card; the pause itself is bounded by chat.platformConnectMaxWaitMinutes.
+export const PLATFORM_CONNECT_CREATE_TIMEOUT_MS = 8_000;
+// invariant(wire): network margin added to one 20 s wait slice so the HTTP call outlives the server-side wait.
+export const PLATFORM_CONNECT_WAIT_HOP_MS = 5_000;
+
+/** What the card wait returns when the user pressed Stop while the card was open. */
+export const PLUGIN_STOPPED_WAIT = 'STOPPED';
+
+/** What the card wait returns when plugin-service could not be asked: not a spent approval, an unanswered card. */
+export const PLUGIN_FAILED_WAIT = 'FAILED';
+
+/** What the model is told when plugin-service answers a change from the first call of the same request. */
+export const PLUGIN_RUN_CODE_TEXT: ReadonlyMap<string, string> = new Map([
+  [PLUGIN_CONSENT_USED_CODE, PLUGIN_CONSENT_USED_TEXT],
+  [PLUGIN_RUN_OUTCOME_UNKNOWN_CODE, PLUGIN_RUN_OUTCOME_UNKNOWN_TEXT],
+  [PLUGIN_RUN_IN_PROGRESS_CODE, PLUGIN_RUN_IN_PROGRESS_TEXT],
+  [PLUGIN_RUN_LEDGER_UNAVAILABLE_CODE, PLUGIN_RUN_LEDGER_UNAVAILABLE_TEXT],
+]);
+
+/**
+ * The metadata key every lab (and normal chat's search-first) stores when a run read text the user did not write: a
+ * tool result, web results in a prompt, a step's output passed on. The next turn reads it and starts tainted (N1).
+ */
+export const PLUGIN_TAINT_METADATA_KEY = 'outsideTextUsed';
+
+/** Keys of an assistant message's metadata that say outside text went into that answer. */
+export const PLUGIN_OUTSIDE_TEXT_KEYS: readonly string[] = [
+  'pluginCalls',
+  'researchTranscript',
+  'citations',
+  PLUGIN_TAINT_METADATA_KEY,
+];

@@ -10,6 +10,7 @@ const labRunStorage = new AsyncLocalStorage<LabRunState>();
 export function newLabRunState(requireOwnPrice = true): LabRunState {
   return {
     requireOwnPrice,
+    startedAt: new Date().toISOString(),
     calls: 0,
     spentTokens: 0,
     heldTokens: 0,

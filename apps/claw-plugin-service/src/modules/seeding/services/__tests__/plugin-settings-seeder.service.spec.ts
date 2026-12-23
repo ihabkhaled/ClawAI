@@ -25,6 +25,33 @@ describe('PLUGIN_SETTING_DEFAULTS', () => {
       'invocations.retentionDays': 90,
       'rate.perUserPerMinute': 20,
       'rate.perUserConcurrent': 3,
+      'oauth.discoveryTimeoutMs': 8000,
+      'oauth.discoveryCacheHours': 24,
+      'consent.askBeforeRead': true,
+      'platforms.bulkProbeMaxPerRun': 25,
+      'platforms.userToolsMax': 64,
+      'connections.autoSuggest': true,
+      'connections.requestTtlMinutes': 10,
+      'connections.maxPlatformsPerTurn': 3,
+      'connections.maxCandidates': 80,
+      'agentTools.maxTools': 300,
+      'agentTools.descriptionMaxChars': 300,
+      'agentTools.labelMaxChars': 80,
+      'agentTools.installsMax': 500,
+      'agentTools.serversMax': 100,
+      'connections.waitPollMs': 1000,
+      'connections.catalogCacheMs': 60_000,
+      'connections.listMax': 500,
+      'connections.pollFastMs': 2000,
+      'connections.pollSlowMs': 5000,
+      'connections.pollFastWindowMs': 180_000,
+      'connections.pollMaxMs': 660_000,
+      'connections.lingerMs': 4000,
+      'connections.closeDelayMs': 1500,
+      'runLedger.retentionMinutes': 30,
+      'runLedger.waitSeconds': 45,
+      'runLedger.staleClaimSeconds': 120,
+      'runLedger.replayMaxBytes': 4000,
     });
   });
 });
@@ -40,7 +67,7 @@ describe('PluginSettingsRepository', () => {
     expect(inserted).toBe(2);
     const args = prisma.pluginSetting.createMany.mock.calls[0]?.[0];
     expect(args.skipDuplicates).toBe(true);
-    expect(args.data).toHaveLength(10);
+    expect(args.data).toHaveLength(PLUGIN_SETTING_DEFAULTS.length);
     expect(args.data[0]).toEqual({ key: 'userServers.enabled', value: true });
   });
 });

@@ -1082,15 +1082,53 @@ Full note: [`docs/05-frontend/plugins-installs.md`](../../docs/05-frontend/plugi
 
 ## Plugins: the in-chat consent card
 
-`PluginConsentPrompts` (mounted by `VirtualizedMessagesFooter` while a reply is in flight) lists
+`PluginConsentPrompts` (mounted through `PluginPromptsHost`, see the next section) lists
 `GET /plugins/consent-requests` (2 s, capped at 3 minutes, never open-ended) and renders a `PluginConsentCard`
-per open request: Allow once, Allow for this chat, Always allow this tool, Deny, with a second confirmation
-(`PluginConsentConfirm`) before "Always allow" on a DESTRUCTIVE tool. Deny takes first focus, Escape denies, the
+per open request: Allow once, Allow for this chat, Always allow this tool, Deny. A DESTRUCTIVE tool asks every time:
+the server sends `options.always` false for it, so only Allow once and Deny show, and `SCOPE_NOT_ALLOWED` (a refused
+choice) reads as `pluginConsent.card.scopeRefused`, never a raw code. Deny takes first focus, Escape denies, the
 arguments are scrubbed server-side and shown as `dir="ltr"` plain text. The buttons shown come from the
 server's `options`; the countdown ends at `expiresAt` (the server has already declined by then). "For this
 chat" grants are listed with Revoke on the Installed page (`PluginChatGrantsList`). Copy: `pluginConsent.*` in
 `plugin-consent-translations.ts` (13 locales). The `plugin_consent_*` stream frames are an additive hint; the
 card does not depend on them. Decision: [ADR-185](../../docs/13-adr/adr-185-the-in-chat-consent-card-parks-the-turn-on-a-stored-argument-bound-request.md).
+
+## Plugins: platform connections in every chat (2026-12-23)
+
+1. **One host, every surface.** `PluginPromptsHost` renders `PluginConnectPrompts` (connect card) and `PluginConsentPrompts`
+   (allow card). It is mounted by the chat footer, the Compare page, the in-thread Compare panel and
+   `OrchestrationPageShell` (all nine labs), each only while a run is pending. A new surface that runs a model mounts it too.
+2. **Connect card** (`PluginConnectCard`, same look as the consent card): polls `GET /plugins/connect-requests` at the admin timings it reads once from `GET /plugins/connect-requests/timing`
+   (defaults: 2 s for 180 s, then 5 s, stops at 660 s; nothing polls before the timings arrive), so a reload brings a waiting card back; the stream events are a hint only. Connect
+   opens `about:blank` inside the click, then `location.replace(authorizeUrl)` after `POST .../decision` (https only);
+   blocked popup gives an "open sign-in page" link. `nextStep` ENTER_CREDENTIAL opens `/plugins/connections`;
+   NEEDS_ADMIN_SETUP is a plain failure. `reason` is a code mapped to a sentence, never model text.
+3. **Consent wording** by risk: `pluginConnect.consent.readTitle / changeTitle / deleteTitle`.
+4. **`/plugins/connections`** (third tab of the Plugins nav, also in the composer + menu and Settings): platforms by
+   category, search, connected account, Connect, Disconnect (asks once), per-tool Ask/Always/Never and the "all reads" /
+   "all changes" switches; a DESTRUCTIVE tool has no Always. An ordinary user never sees a platform an admin has not set up.
+5. **`/plugins/connected`**: the provider's landing page; it tells the opener over a same-origin `BroadcastChannel`, tries
+   `window.close()` after 1.5 s, and keeps plain text and two links when the browser refuses.
+6. **Admin tab `oauth-apps`** (`/admin/plugins?tab=oauth-apps`): client id, write-only secret (password box, blank on edit keeps
+   the stored one, never read back), extra authorize parameters, the callback address to copy, setup state per platform and
+   "check and publish ready platforms" (one bounded run, run again while `remaining > 0`).
+7. Copy: `pluginConnect.*` in `plugin-connect-translations.ts` (13 locales) and the three `chat.platform*` settings in
+   `registry-setting-text/chat-platform-connect.ts`.
+8. **`platformCards: true` on every send (review K, M3).** `chatRepository` adds it (`withPlatformCards`) to normal chat, Compare,
+   Consensus, Escalation, Decompose, Best-of-N, Pipeline, Cost ensemble and Role pack, the nine surfaces that may pause for a card. A client
+   that cannot draw the cards (the coding agent, a tab loaded before the deploy) never sends it, and the server answers at once with
+   the notice. A new send path goes through the repository, never around it.
+9. **A lab shows its cards for the whole background run (review K, H6).** The shell mounts `PluginPromptsHost` while its `isPending`
+   is true, so every lab passes `isPending || (isPolling && !ready)`, never the send's flag alone (Consensus did; `useConsensusPage`
+   now returns `isRunning`).
+10. **The "give up waiting" clocks do not run while a card is open (review K, M1).** Each lab poll hook counts polls through
+    `useLabPollBudget(max, intervalMs)`; a poll made while `hasOpenPluginPrompt` (connect or approval card, read from the cards' own query
+    caches, never past its `expiresAt`) is not counted, for at most twice the server's card wait in all. That wait is
+    `connections.pollMaxMs`, read from the cached `connectTiming` query (`readCardPauseMs`, 0 until the server has answered, so nothing
+    extra is skipped on a guess); no constant of its own (rule 76). Normal chat's response deadline (`RESPONSE_WAIT_TIMEOUT_MS`) is pushed
+    back by the same wait, up to twice, while a card is open. A new poll hook uses the same budget hook.
+11. **The marketing page is gated off** (`PLATFORM_CONNECTIONS_PUBLIC_PAGE_LAUNCHED`, default false): see
+    `docs/05-frontend/seo-content-architecture.md`.
 
 ## A blocked Thread draft offers two fixes (2026-11-29, ADR-236)
 

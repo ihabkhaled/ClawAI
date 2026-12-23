@@ -65,6 +65,12 @@ import {
   getModelProviderSlug,
 } from '@/constants/models.constants';
 import {
+  PLATFORM_CONNECTIONS_MARKETING_PATH,
+  PLATFORM_CONNECTIONS_PUBLIC_PAGE_LAUNCHED,
+  PLATFORM_CONNECTIONS_REVIEW_DATE,
+  PLATFORM_CONNECTIONS_SLUG,
+} from '@/constants/platform-connections-marketing.constants';
+import {
   PROMPTS_HUB_PATH,
   PROMPTS_HUB_SLUG,
   PROMPTS_REVIEW_DATE,
@@ -404,6 +410,24 @@ const PUBLISHED_CONTENT_CONFIGS: ReadonlyArray<PublishedContentConfig> = [
     relatedSlugs: [LIVE_INTELLIGENCE_SLUG, 'features', 'how-it-works', 'pricing'],
     reviewDate: HIGHLIGHT_STUDIO_REVIEW_DATE,
   },
+  // Platform connections (2026-12-23, ADR-324): the public introduction. `/plugins/connections` is
+  // the signed-in portal screen. Built together with the feature (rule 66); it names no platform.
+  // NO entry at all until PLATFORM_CONNECTIONS_PUBLIC_PAGE_LAUNCHED flips (review K, H7): the page
+  // is in no sitemap, llms.txt, feed, footer or hreflang set and the route answers 404.
+  ...(PLATFORM_CONNECTIONS_PUBLIC_PAGE_LAUNCHED
+    ? [
+        {
+          slug: PLATFORM_CONNECTIONS_SLUG,
+          path: PLATFORM_CONNECTIONS_MARKETING_PATH,
+          category: ContentCategory.FEATURES,
+          adEligibility: AdEligibility.ELIGIBLE,
+          feedEligibility: FeedEligibility.PUBLISHABLE,
+          structuredDataType: StructuredDataType.FAQ_PAGE,
+          relatedSlugs: ['features', 'how-it-works', 'security-and-privacy', 'pricing'],
+          reviewDate: PLATFORM_CONNECTIONS_REVIEW_DATE,
+        } satisfies PublishedContentConfig,
+      ]
+    : []),
   // Deep research (2026-12-17): built ahead of the feature (rule 66). There is NO entry at all until
   // DEEP_RESEARCH_PUBLIC_PAGE_LAUNCHED flips, so the page is in no sitemap, llms.txt, feed, footer
   // or hreflang set, and the route answers 404 (`deep-research-launch.ts`).
