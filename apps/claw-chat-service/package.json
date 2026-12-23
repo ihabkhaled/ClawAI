@@ -1,6 +1,6 @@
 {
   "name": "claw-chat-service",
-  "version": "1.328.6",
+  "version": "1.328.7",
   "private": true,
   "description": "Claw Chat Service - manages chat threads and messages",
   "license": "UNLICENSED",
