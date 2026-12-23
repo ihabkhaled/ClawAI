@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronUp, Info } from 'lucide-react';
 
+import { MessageTokenRows } from '@/components/chat/message-token-rows';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ROUTING_MODE_LABEL_KEYS } from '@/constants';
@@ -14,6 +15,7 @@ import { useTranslation } from '@/lib/i18n';
 import type { MessageProvenanceProps } from '@/types';
 import type { ResearchRoadmapSummary } from '@/types/research-notice.types';
 import { estimateCost, formatMilliseconds } from '@/utilities';
+import { readAgentRunTotals } from '@/utilities/agent-run-totals.utility';
 import { codeLabel } from '@/utilities/code-label.utility';
 import { internalProviderLabel, isInternalProvider } from '@/utilities/message-model-label.utility';
 import { researchRoadmapLine } from '@/utilities/research-evidence-label.utility';
@@ -79,7 +81,13 @@ export function MessageProvenance({ message }: MessageProvenanceProps) {
     return null;
   }
 
-  const cost = estimateCost(message.provider, message.inputTokens, message.outputTokens);
+  const runTotals = readAgentRunTotals(metadata);
+  // The cost of an agent run is the cost of all its steps, not of the last one.
+  const cost = estimateCost(
+    message.provider,
+    runTotals?.inputTokens ?? message.inputTokens,
+    runTotals?.outputTokens ?? message.outputTokens,
+  );
 
   return (
     <div className="mt-1">
@@ -186,19 +194,11 @@ export function MessageProvenance({ message }: MessageProvenanceProps) {
               </div>
             ) : null}
 
-            {message.inputTokens !== null ? (
-              <div>
-                <span className="text-muted-foreground">{t('chat.provenanceInputTokens')}: </span>
-                <span>{message.inputTokens.toLocaleString(locale)}</span>
-              </div>
-            ) : null}
-
-            {message.outputTokens !== null ? (
-              <div>
-                <span className="text-muted-foreground">{t('chat.provenanceOutputTokens')}: </span>
-                <span>{message.outputTokens.toLocaleString(locale)}</span>
-              </div>
-            ) : null}
+            <MessageTokenRows
+              inputTokens={message.inputTokens}
+              outputTokens={message.outputTokens}
+              totals={runTotals}
+            />
 
             {cost !== null ? (
               <div>

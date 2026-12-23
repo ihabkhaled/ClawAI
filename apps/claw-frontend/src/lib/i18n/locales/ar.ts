@@ -1304,6 +1304,13 @@ export const ar: TranslationDictionary = {
     provenanceLatency: 'زمن الاستجابة',
     provenanceInputTokens: 'الرموز المدخلة',
     provenanceOutputTokens: 'الرموز الصادرة',
+    provenanceRunInputTokens: 'الرموز المدخلة، الطلب كاملًا',
+    provenanceRunOutputTokens: 'الرموز الصادرة، الطلب كاملًا',
+    provenanceRunSteps: 'خطوات النموذج',
+    provenanceLastStepInputTokens: 'الرموز المدخلة، الخطوة الأخيرة (ما احتوته نافذة النموذج)',
+    provenanceLastStepOutputTokens: 'الرموز الصادرة، الخطوة الأخيرة',
+    provenanceRunNote:
+      'كل خطوة ترسل المحادثة كاملة إلى النموذج من جديد، لذلك يكون إجمالي الطلب أكبر من الخطوة الأخيرة.',
     provenanceEstimatedCost: 'التكلفة التقديرية',
     provenanceRoutingMode: 'وضع التوجيه',
     provenanceFallbackUsed: 'تم استخدام البديل',

@@ -1348,6 +1348,14 @@ export const ja: TranslationDictionary = {
     provenanceLatency: 'レイテンシ',
     provenanceInputTokens: '入力トークン',
     provenanceOutputTokens: '出力トークン',
+    provenanceRunInputTokens: '入力トークン（リクエスト全体）',
+    provenanceRunOutputTokens: '出力トークン（リクエスト全体）',
+    provenanceRunSteps: 'モデルのステップ数',
+    provenanceLastStepInputTokens:
+      '入力トークン（最後のステップ、モデルのウィンドウに入っていた量）',
+    provenanceLastStepOutputTokens: '出力トークン（最後のステップ）',
+    provenanceRunNote:
+      '各ステップで会話全体をモデルに再送するため、リクエスト全体の合計は最後のステップより大きくなります。',
     provenanceEstimatedCost: '推定コスト',
     provenanceRoutingMode: 'ルーティング モード',
     provenanceFallbackUsed: 'フォールバックが使用されました',

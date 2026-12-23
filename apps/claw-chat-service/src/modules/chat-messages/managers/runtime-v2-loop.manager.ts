@@ -75,7 +75,15 @@ import {
   runtimeV2TurnExecutionOptions,
   settleNativeTurn,
 } from '../utilities/runtime-v2-native-tools.utility';
+import { RUNTIME_V2_FIRST_TURN_STEP_KEY } from '../constants/runtime-v2-run-totals.constants';
+import { RuntimeV2StepUsageStore } from '../repositories/runtime-v2-step-usage.store';
 import { buildAgentUsageEvent } from '../utilities/agent-usage-event.utility';
+import { runTotalsMetadata } from '../utilities/runtime-v2-run-totals.utility';
+import {
+  currentStepScope,
+  nextStepField,
+  runWithStepScope,
+} from '../utilities/runtime-v2-step-scope.utility';
 import { withCallDeadline } from '../utilities/call-deadline.utility';
 import type { PaygCallOptions } from '../types/payg.types';
 import { RuntimeV2RunStopService } from '../services/runtime-v2-run-stop.service';
@@ -115,6 +123,8 @@ export class RuntimeV2LoopManager {
     @Optional() private readonly runStop?: RuntimeV2RunStopService,
     // Optional so hand-built specs keep their shape; without it the registry defaults apply (rule 76).
     @Optional() private readonly settings?: CachedSettingsReader,
+    // Optional for the same reason. Absent: no step is recorded and no totals are stored.
+    @Optional() private readonly stepUsage?: RuntimeV2StepUsageStore,
   ) {}
 
   async tryHandleRouted(payload: MessageRoutedData): Promise<boolean> {
@@ -134,7 +144,9 @@ export class RuntimeV2LoopManager {
     }
 
     try {
-      await this.executeClaimedRun(binding, payload);
+      await runWithStepScope(RUNTIME_V2_FIRST_TURN_STEP_KEY, () =>
+        this.executeClaimedRun(binding, payload),
+      );
     } catch (error: unknown) {
       // Stop can end the run before the claim does: there is nothing to answer.
       if (!(await this.endedByStop(binding, error))) throw error;
@@ -176,8 +188,11 @@ export class RuntimeV2LoopManager {
     if (thread?.userId !== binding.ownerId) {
       throw new EntityNotFoundException('ChatThread', binding.threadId);
     }
+    const claimId = binding.claimId;
     try {
-      await this.continueClaimedRun(binding, command, thread, binding.claimId);
+      await runWithStepScope(command.idempotencyKey, () =>
+        this.continueClaimedRun(binding, command, thread, claimId),
+      );
     } catch (error: unknown) {
       // Stop already ended the run with `run.cancelled`: the result was accepted,
       // there is nothing to write and nothing went wrong.
@@ -375,7 +390,7 @@ export class RuntimeV2LoopManager {
       ...(response.outputTokens === undefined ? {} : { outputTokens: response.outputTokens }),
       latencyMs: response.latencyMs,
       usedFallback: false,
-      metadata: { runtimeV2: { runId: binding.runId, generation: binding.generation } },
+      metadata: await this.answerMetadata(binding),
     });
     await this.store.terminalize({
       ...binding,
@@ -898,6 +913,7 @@ export class RuntimeV2LoopManager {
         : this.runStop.guard(binding, call));
       void this.publishUsage(binding, response, routingMode);
       await this.reportSettledCost(binding, response);
+      await this.recordStep(binding, response);
       return response;
     } catch (error: unknown) {
       // No cost event: `run.cancelled` closed the journal. Audit still counts it.
@@ -967,6 +983,57 @@ export class RuntimeV2LoopManager {
   }
 
   /**
+   * Writes what one paid call used into the run's step record, for the totals on
+   * the final answer. Like the cost report it runs after the money has moved, so
+   * a failure is logged and never fails the turn; the answer then simply carries
+   * the totals it could add up.
+   */
+  private async recordStep(
+    binding: RuntimeV2BoundInput,
+    response: Awaited<ReturnType<ChatExecutionManager['callProvider']>>,
+  ): Promise<void> {
+    const scope = currentStepScope();
+    if (this.stepUsage === undefined || scope === undefined) return;
+    try {
+      await this.stepUsage.record(binding, nextStepField(scope), response);
+    } catch (error: unknown) {
+      this.logger.warn(
+        `Runtime V2 step not recorded for run ${binding.runId}: ${
+          error instanceof Error ? error.message : 'unknown error'
+        }`,
+      );
+    }
+  }
+
+  /**
+   * The metadata of the run's final answer: which run it closes and, when the run
+   * took more than one model call, what all of them used. The answer's own
+   * `inputTokens` stays the last call's (it is the size of the model's window and
+   * other code reads it as that); the totals sit beside it.
+   */
+  private async answerMetadata(binding: RuntimeV2BoundInput): Promise<{
+    runtimeV2: ReturnType<typeof runTotalsMetadata> & { runId: string; generation: string };
+  }> {
+    let totals = null;
+    try {
+      totals = (await this.stepUsage?.totals(binding)) ?? null;
+    } catch (error: unknown) {
+      this.logger.warn(
+        `Runtime V2 totals not read for run ${binding.runId}: ${
+          error instanceof Error ? error.message : 'unknown error'
+        }`,
+      );
+    }
+    return {
+      runtimeV2: {
+        runId: binding.runId,
+        generation: binding.generation,
+        ...runTotalsMetadata(totals),
+      },
+    };
+  }
+
+  /**
    * Publishes the answer to the journal, stores it, then ends the run.
    *
    * The journal write comes BEFORE terminalizing so a client reading by cursor
@@ -999,7 +1066,7 @@ export class RuntimeV2LoopManager {
       ...(response.outputTokens === undefined ? {} : { outputTokens: response.outputTokens }),
       latencyMs: response.latencyMs,
       usedFallback: false,
-      metadata: { runtimeV2: { runId: binding.runId, generation: binding.generation } },
+      metadata: await this.answerMetadata(binding),
     });
     await this.store.terminalize({
       ...binding,

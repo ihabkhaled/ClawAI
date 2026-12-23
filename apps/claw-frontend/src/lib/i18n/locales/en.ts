@@ -1343,6 +1343,13 @@ export const en: TranslationDictionary = {
     provenanceLatency: 'Latency',
     provenanceInputTokens: 'Input tokens',
     provenanceOutputTokens: 'Output tokens',
+    provenanceRunInputTokens: 'Input tokens, whole request',
+    provenanceRunOutputTokens: 'Output tokens, whole request',
+    provenanceRunSteps: 'Model steps',
+    provenanceLastStepInputTokens: 'Input tokens, last step (what the model window held)',
+    provenanceLastStepOutputTokens: 'Output tokens, last step',
+    provenanceRunNote:
+      'Each step sends the whole conversation to the model again, so the request total is larger than the last step.',
     provenanceEstimatedCost: 'Estimated cost',
     provenanceRoutingMode: 'Routing mode',
     provenanceFallbackUsed: 'Fallback used',

@@ -1503,6 +1503,14 @@ answers, metadata, redirect, every helper; allowed: platform-chosen local runtim
 
 Canonical home: the "Runtime V2 settled cost in the journal (F108, rule 37 item 23)" section of [`apps/claw-chat-service/CLAUDE.md`](../../apps/claw-chat-service/CLAUDE.md).
 
+## Runtime V2 run totals on the final answer (2026-12-23)
+
+Canonical home: the "Runtime V2 run totals on the final answer (2026-12-23)" section of [`apps/claw-chat-service/CLAUDE.md`](../../apps/claw-chat-service/CLAUDE.md).
+In short: the final answer of an agent run keeps the last step's `input_tokens` and adds `metadata.runtimeV2.runTotals`
+(`steps`, `inputTokens`, `outputTokens`, optional `cachedInputTokens`) summed from a per-run Redis hash written once per paid
+call; a one-step run adds nothing. The web chat message details read it (`readAgentRunTotals`) and say which number is the
+whole request and which is the last step.
+
 ## Video generation (ADR-137)
 
 A picked veo/grok-video model, or an AUTO video request, routes to `VIDEO_GEMINI` /

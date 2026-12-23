@@ -130,6 +130,7 @@ import { RuntimeV2RunStopService } from './services/runtime-v2-run-stop.service'
 import { RuntimeV2LoopManager } from './managers/runtime-v2-loop.manager';
 import { RuntimeV2ToolCatalogController } from './controllers/runtime-v2-tool-catalog.controller';
 import { RuntimeV2ToolCatalogService } from './services/runtime-v2-tool-catalog.service';
+import { RuntimeV2StepUsageStore } from './repositories/runtime-v2-step-usage.store';
 import { RuntimeV2ToolCatalogStore } from './repositories/runtime-v2-tool-catalog.store';
 import { RuntimeV2ThreadActivityController } from './controllers/runtime-v2-thread-activity.controller';
 import { RuntimeV2ThreadActivityService } from './services/runtime-v2-thread-activity.service';
@@ -350,6 +351,7 @@ import { FileDeleteAnswerService } from '../file-turn/services/file-delete-answe
     RuntimeV2RunStopService,
     RuntimeV2LoopManager,
     RuntimeV2ToolCatalogStore,
+    RuntimeV2StepUsageStore,
     RuntimeV2ToolCatalogService,
     RuntimeV2ThreadActivityService,
   ],

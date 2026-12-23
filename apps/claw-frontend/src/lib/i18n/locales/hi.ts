@@ -1303,6 +1303,13 @@ export const hi: TranslationDictionary = {
     provenanceLatency: 'विलंबता',
     provenanceInputTokens: 'इनपुट टोकन',
     provenanceOutputTokens: 'आउटपुट टोकन',
+    provenanceRunInputTokens: 'इनपुट टोकन, पूरा अनुरोध',
+    provenanceRunOutputTokens: 'आउटपुट टोकन, पूरा अनुरोध',
+    provenanceRunSteps: 'मॉडल के चरण',
+    provenanceLastStepInputTokens: 'इनपुट टोकन, अंतिम चरण (मॉडल की विंडो में जो था)',
+    provenanceLastStepOutputTokens: 'आउटपुट टोकन, अंतिम चरण',
+    provenanceRunNote:
+      'हर चरण पूरी बातचीत को मॉडल को दोबारा भेजता है, इसलिए पूरे अनुरोध का कुल अंतिम चरण से बड़ा होता है।',
     provenanceEstimatedCost: 'अनुमानित लागत',
     provenanceRoutingMode: 'रूटिंग मोड',
     provenanceFallbackUsed: 'फ़ॉलबैक उपयोग',

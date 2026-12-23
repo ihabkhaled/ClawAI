@@ -92,6 +92,7 @@ import type { BestOfNResultState, CandidateResult } from './best-of-n.types';
 import type { DownloadStats, ModelCatalogEntry, PullJobResponse } from './catalog.types';
 import type { ChatLimitNotice } from './chat-limit-notice.types';
 import type {
+  AgentRunTotals,
   ChatMessage,
   ChatThread,
   FallbackAttemptInfo,
@@ -1317,6 +1318,19 @@ export type GlobalSearchProps = {
 
 export type MessageProvenanceProps = {
   message: ChatMessage;
+};
+
+export type TokenRowProps = {
+  label: string;
+  value: number;
+};
+
+export type MessageTokenRowsProps = {
+  /** The message's own counts: the last model call's, for an agent run. */
+  inputTokens: number | null;
+  outputTokens: number | null;
+  /** The whole run, when it took more than one step; null otherwise. */
+  totals: AgentRunTotals | null;
 };
 
 export type ImageLoadingStateProps = {

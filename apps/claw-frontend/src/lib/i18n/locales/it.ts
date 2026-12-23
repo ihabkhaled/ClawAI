@@ -1394,6 +1394,14 @@ export const it: TranslationDictionary = {
     provenanceLatency: 'Latenza',
     provenanceInputTokens: 'Token di input',
     provenanceOutputTokens: 'Token di output',
+    provenanceRunInputTokens: 'Token di input, intera richiesta',
+    provenanceRunOutputTokens: 'Token di output, intera richiesta',
+    provenanceRunSteps: 'Passaggi del modello',
+    provenanceLastStepInputTokens:
+      'Token di input, ultimo passaggio (ciò che conteneva la finestra del modello)',
+    provenanceLastStepOutputTokens: 'Token di output, ultimo passaggio',
+    provenanceRunNote:
+      "Ogni passaggio invia di nuovo l'intera conversazione al modello, quindi il totale della richiesta è maggiore di quello dell'ultimo passaggio.",
     provenanceEstimatedCost: 'Costo stimato',
     provenanceRoutingMode: 'Modalità di routing',
     provenanceFallbackUsed: 'Fallback utilizzato',

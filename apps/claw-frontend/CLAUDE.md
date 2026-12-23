@@ -2372,3 +2372,12 @@ so refresh it and never show a "models are processing" toast or wait for a run.
     no weight, 8.8 % narrower than Archivo 800, and the title of `/features/files-from-chat` gained a line when the font
     arrived (CLS 0.206 at 412 px). Page titles are boxed in `em`, not `ch` (`ch` is the width of "0" in whichever font is on
     screen). Where Arial is absent (Android) the stand-in does not apply; the title can still move one line.
+15. The message details (`message-provenance.tsx`) show an agent run's whole-request tokens (2026-12-23). The message's own
+    `inputTokens`/`outputTokens` are the LAST model call's (what the model's window held); a run of more than one step also
+    stores `metadata.runtimeV2.runTotals` (`steps`, `inputTokens`, `outputTokens`). `readAgentRunTotals`
+    (`utilities/agent-run-totals.utility.ts`) validates it (clean counts, 2 or more steps, else null) and `MessageTokenRows`
+    draws the rows: whole-request input and output, the step count, the old numbers relabelled "last step", and one plain
+    sentence that each step sends the conversation again (`chat.provenanceRun*`, `chat.provenanceLastStep*`, 13 locales). A
+    message with no totals (old, one-step, ordinary chat) keeps the two plain rows. The "Estimated cost" row still uses the
+    last step's counts. Tests: `message-token-rows.test.tsx`, `message-provenance-run-totals.test.tsx` (Arabic digits),
+    `agent-run-totals.utility.test.ts`.

@@ -1220,6 +1220,12 @@ export type TranslationDictionary = {
     provenanceLatency: string;
     provenanceInputTokens: string;
     provenanceOutputTokens: string;
+    provenanceRunInputTokens: string;
+    provenanceRunOutputTokens: string;
+    provenanceRunSteps: string;
+    provenanceLastStepInputTokens: string;
+    provenanceLastStepOutputTokens: string;
+    provenanceRunNote: string;
     provenanceEstimatedCost: string;
     provenanceRoutingMode: string;
     provenanceFallbackUsed: string;

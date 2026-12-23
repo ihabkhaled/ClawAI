@@ -1370,6 +1370,13 @@ export const ru: TranslationDictionary = {
     provenanceLatency: 'Задержка',
     provenanceInputTokens: 'Входные токены',
     provenanceOutputTokens: 'Выходные токены',
+    provenanceRunInputTokens: 'Входные токены, весь запрос',
+    provenanceRunOutputTokens: 'Выходные токены, весь запрос',
+    provenanceRunSteps: 'Шаги модели',
+    provenanceLastStepInputTokens: 'Входные токены, последний шаг (что вмещало окно модели)',
+    provenanceLastStepOutputTokens: 'Выходные токены, последний шаг',
+    provenanceRunNote:
+      'Каждый шаг заново отправляет модели весь разговор, поэтому итог по запросу больше, чем у последнего шага.',
     provenanceEstimatedCost: 'Оценочная стоимость',
     provenanceRoutingMode: 'Режим маршрутизации',
     provenanceFallbackUsed: 'Использован резерв',

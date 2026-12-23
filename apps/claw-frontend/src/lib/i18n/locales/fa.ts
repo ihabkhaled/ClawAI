@@ -1345,6 +1345,13 @@ export const fa: TranslationDictionary = {
     provenanceLatency: 'تأخیر',
     provenanceInputTokens: 'توکن های ورودی',
     provenanceOutputTokens: 'توکن های خروجی',
+    provenanceRunInputTokens: 'توکن‌های ورودی، کل درخواست',
+    provenanceRunOutputTokens: 'توکن‌های خروجی، کل درخواست',
+    provenanceRunSteps: 'مراحل مدل',
+    provenanceLastStepInputTokens: 'توکن‌های ورودی، آخرین مرحله (آنچه پنجرهٔ مدل در خود داشت)',
+    provenanceLastStepOutputTokens: 'توکن‌های خروجی، آخرین مرحله',
+    provenanceRunNote:
+      'هر مرحله کل گفتگو را دوباره برای مدل می‌فرستد، پس مجموع درخواست از آخرین مرحله بزرگ‌تر است.',
     provenanceEstimatedCost: 'هزینه تخمینی',
     provenanceRoutingMode: 'حالت مسیریابی',
     provenanceFallbackUsed: 'بازگشتی استفاده شده است',

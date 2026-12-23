@@ -1967,6 +1967,31 @@ request-scoped boolean; no global state.
   `runtime-v2-usage.utility.spec.ts`, `runtime-v2.store.spec.ts` (`appendUsage`),
   `runtime-v2-loop.usage-event.spec.ts` (turn, repair, claim, ordering, store failure).
 
+## Runtime V2 run totals on the final answer (2026-12-23)
+
+- **Why.** A coding-agent run is many paid model calls. The stored answer keeps the LAST call's `inputTokens` /
+  `outputTokens` (the size of the model's window at the end; context-size code reads it as that and it is unchanged), so the
+  web chat read 70,000 where the VS Code extension, which adds every step, read 700,000. The final answer now also carries
+  `metadata.runtimeV2.runTotals = { steps, inputTokens, outputTokens, cachedInputTokens? }` for the whole run
+  (`runtimeV2RunTotalsMetadataSchema`, strict, counts only; `cachedInputTokens` only when a step reported
+  `cachedPromptTokens`). No provider, model, rate or cost, ever (rule 37 item 22).
+- **Source.** `RuntimeV2LoopManager.paidCall` (the one way the loop reaches a provider: turn, repair, drift correction,
+  retry) calls `recordStep` after the call settles. `RuntimeV2StepUsageStore` writes one record per call, `[in, out, cached]`,
+  into the Redis hash `chat:runtime:v2:{runtime-v2}:run:<runId>:steps`, same TTL as the run. Redis, not memory: a run that moves
+  between chat-service replicas keeps every step, and the replica that finishes it adds them up (`totalsFromStepRecords`).
+- **No double count.** The hash field is `<turn>:<n>`: the turn is `first` or the result's `idempotencyKey`, `n` the call's
+  place in that turn (`runWithStepScope`, async context, so no signature grew). A result delivered again writes the same
+  fields again. (A replayed result normally never reaches the loop: `submitResult` skips `continueAfterResult`.)
+- **One step, no totals.** `runTotalsMetadata` returns nothing below 2 steps (`RUNTIME_V2_TOTALS_MIN_STEPS`, an invariant:
+  the last step already is the whole run), so an ordinary answer is stored byte for byte as before. A missing store, a failed
+  record or a failed read is logged with the run id and never fails a paid turn or the answer; the answer then carries
+  whatever totals could be read, or none.
+- **Gap.** A record that failed to write is not marked, so a run that lost one step to a Redis error shows a total one step
+  short. Redis is also the run's own state, so such a run is very likely failing anyway.
+- Tests: `runtime-v2-loop.run-totals.spec.ts` (several steps on both finish paths, repair as a step, redelivered result,
+  one-step run, failing store), `runtime-v2-step-usage.store.spec.ts` (two replicas, redelivery, TTL),
+  `runtime-v2-run-totals.utility.spec.ts`.
+
 ## Video generation (ADR-137)
 
 `VIDEO_GEMINI` / `VIDEO_GROK` are generation providers, treated like `IMAGE_*` everywhere
