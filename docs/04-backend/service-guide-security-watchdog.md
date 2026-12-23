@@ -121,6 +121,9 @@ still bans nothing.
 adds decoy traps, the per-account and session watch (from auth-service's sign-in feed, polled every 30 s), the secret-leak
 watch, 429 and bot counts, and new outbound destinations after an attack. Its page is `/admin/security/watchdog/signals`.
 
+nginx does not log which request limit refused, so the route decides (`ROUTE_BUDGETS` in `signals/traffic/rate-limit-budget.ts`).
+A new `limit_req` zone in `infra/nginx/locations.conf` is added there in the same change; `traffic.spec.ts` fails until it is.
+
 ## Own-database isolation
 
 This service's MongoDB is never shared with another service's database (ADR-274). Read and

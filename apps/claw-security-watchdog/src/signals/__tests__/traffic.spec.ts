@@ -53,6 +53,8 @@ describe('rate-limit budgets', () => {
     ['GET', '/_next/static/chunks/a.js', '-', 'claw_static'],
     ['GET', '/en/pricing', 'verified', 'claw_crawler'],
     ['GET', '/api/v1/watchdog-check', '-', 'watchdog_check'],
+    ['POST', '/api/v1/incidents/events', '-', 'incident_ingest'],
+    ['GET', '/api/v1/incidents/me', '-', 'incident_ingest'],
   ])('%s %s (%s) spends %s', (method, path, verdict, budget) => {
     expect(edgeBudgetFor(method, path, verdict)).toBe(budget);
   });

@@ -82,7 +82,7 @@ export class IncidentIngestService {
     const maxBytes = await this.refusals.orUnavailable('body limit setting', () =>
       this.settings.get(incidentSettingsRegistry.settings.maxBodyBytes),
     );
-    if (bytes.length > maxBytes) {
+    if (bytes.byteLength > maxBytes) {
       throw this.refusals.refuse(IncidentErrorCode.BODY_TOO_LARGE, IncidentRefusalReason.TOO_LARGE);
     }
     return bytes;
