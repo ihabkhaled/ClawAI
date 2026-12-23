@@ -60,6 +60,18 @@ export function likelySource(
   return newest ?? 'SEVERAL';
 }
 
+function withoutExtension(name: string): string {
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? name.slice(0, dot) : name;
+}
+
+/** The newest file when all of them are one file in several types: "save it" after a csv became an xlsx. */
+export function newestVersion({ items }: FileManifest): FileManifestItem | undefined {
+  const names = new Set(items.map((item) => withoutExtension(item.name.toLowerCase())));
+  const areFiles = items.every((item) => item.handle.startsWith('FILE'));
+  return areFiles && names.size === 1 ? items[0] : undefined;
+}
+
 /** Work that uses every file of the message: a zip, a merge, or pictures laid out as one PDF. */
 function bringsTogether(
   { action, ops, outputFormats }: Pick<FileIntent, 'action' | 'ops' | 'outputFormats'>,
@@ -92,7 +104,8 @@ export function sourcesFor(
 }
 
 /**
- * "Sound only" after a smaller copy of a clip: of earlier files with one name the newest is meant.
+ * "Sound only" after a smaller copy of a clip: of earlier files with one name the newest is meant. So
+ * is "sort by age" after the csv became an xlsx: a change goes on the last one, whatever its type.
  * Work that needs several files keeps them all.
  */
 export function newestCopies(
@@ -102,7 +115,9 @@ export function newestCopies(
   const needsAll = action === FileAction.ARCHIVE || ops.some((op) => FILE_JOINING_OPS.has(op.type));
   const names = new Set<string>();
   return sources.filter((handle) => {
-    const name = items.find((item) => item.handle === handle)?.name;
+    const listed = items.find((item) => item.handle === handle)?.name;
+    const name =
+      listed !== undefined && action === FileAction.EDIT ? withoutExtension(listed) : listed;
     if (needsAll || name === undefined || !handle.startsWith('FILE')) return true;
     const isNew = !names.has(name);
     names.add(name);
@@ -116,11 +131,6 @@ function saysEarlier(text: string): boolean {
   return FILE_EARLIER_WORDS.map(normalizeFileText).some((word) =>
     padded.includes(FILE_LATIN_TERM.test(word) ? ` ${word} ` : word),
   );
-}
-
-function withoutExtension(name: string): string {
-  const dot = name.lastIndexOf('.');
-  return dot > 0 ? name.slice(0, dot) : name;
 }
 
 /**

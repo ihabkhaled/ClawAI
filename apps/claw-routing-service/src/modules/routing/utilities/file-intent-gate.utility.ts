@@ -33,6 +33,7 @@ import {
   attachedNow,
   likelySource,
   newestCopies,
+  newestVersion,
   sourcesFor,
   withLikelyFile,
 } from './file-source.utility';
@@ -163,7 +164,8 @@ function storedSource(
   }
   if (library === undefined) {
     const likely = likelySource(manifest, previousTurnKind);
-    return typeof likely === 'string' ? undefined : only([likely]);
+    const meant = typeof likely === 'string' ? newestVersion(manifest) : likely;
+    return meant === undefined ? undefined : only([meant]);
   }
   const attached = attachedNow(manifest);
   const candidates = attached.length > 0 ? attached : manifest.items;
@@ -321,10 +323,12 @@ export function settleWithWords(gated: FileIntent, words: FileIntent | null): Fi
     words.sources.length > 0 &&
     sameFormats(gated, words);
   // "хочу это в ворде" holds no material of its own: the file would say only that sentence.
-  const tookTheRequest =
-    gated.sources.join() === 'PASTE' &&
-    !words.sources.includes('PASTE') &&
-    sameFormats(gated, words);
+  // Nor is "sound only" with a video sent now about the last answer.
+  const isWrongText =
+    gated.sources.join() === 'PASTE'
+      ? !words.sources.includes('PASTE')
+      : gated.sources.join() === 'THREAD' && isWorkOnAttached(words);
+  const tookTheRequest = isWrongText && sameFormats(gated, words);
   // "Zip them" with one of the two files named.
   const lostAFile =
     gated.sources.length > 0 &&

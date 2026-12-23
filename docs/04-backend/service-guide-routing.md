@@ -649,6 +649,12 @@ such as `ATT1`), the same classifier call also fills `turnIntent.file`. There is
   model answers that it is chat. About an earlier file the model's reading stands, with one exception: a short change that names
   no file ("first 2 seconds only" after "sound only") is about the file just made, not the one it was made from
   (`isOnOlderFile`). "Of the video", a file name or "the previous one" keeps the model's choice (`meansAnother`).
+- **A value beside a file is a change.** "Tenant is Ali", "rent 450" or "السعر 500" with a file just sent is an edit with
+  `changesWords`; a question, an opinion or a remark about the file stays chat. Measured on the real model on 2026-12-23: 21 of 22
+  messages right, all 12 chat messages stayed chat.
+- **One file in several types is one file.** Of `people.xlsx` made from `people.csv` a change takes the newest (`newestCopies`), and so
+  does "save it to my drive" (`newestVersion`; nothing is sent before the user confirms). Joining, comparing and packing keep all.
+- "Sound only" with a video just sent is file work, also when the model calls it speech or takes the last answer for its source.
 - **A table takes no watermark** (`withoutGuessedWatermark`): "add water 90 in planned" with an xlsx, csv or json is a change of the
   table, unless a word for watermark or stamp is in the message (`WATERMARK_WORDS`).
 

@@ -150,6 +150,9 @@ export type RenderedFile =
   | { ok: true; fileId: string; filename: string; mimeType: string; sizeBytes: number }
   | { ok: false; errorCode: FileErrorCode; errorParams?: Record<string, string | number> };
 
+/** One change of an Office file as a planner wrote it; the engine checks every key. */
+export type PlannedOperation = Record<string, unknown>;
+
 /** Exact edits of a table or an Office file, or the finding that only another type is asked for. */
 export type EditPlan =
   | { kind: 'OFFICE'; content: string }

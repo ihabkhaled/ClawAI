@@ -2345,6 +2345,12 @@ Production job (Free plan): the search ran (153 sources, vendor money spent) and
   asked: a miscounted address never overwrites another cell. So is an amount alone in an empty row that nothing names,
   unless the person named that cell, and a formula in an appended row, which would stand there as text. A total whose range
   holds its own cell is refused as well (`countsItself`): a new row goes above the total or below everything.
+- A new amount right under the rows a total counts goes into that total (`withGrownTotals`), as Excel does it by itself: a model
+  forgets it about one time in three, and the sum would be wrong in silence. Rows that already held something stay left out.
+- An edit that writes what is there already is dropped (`isIdleEdit`). When nothing is left ("make the total bold" in a workbook,
+  which the engine cannot do), the reply says that nothing was changed; the same file never comes back as if it were done.
+- The reply names the changed cells, at most 6: ``Changes: `B7 = 250`, `B8 = SUM(B4:B7)`.`` (`changedCells`). They are shown as code,
+  so nothing in a cell can become a link in the chat.
 - When the file does not hold the place the request names ("change travel to 90"), the reply asks which text or cell to change.
   It does not say "try again", because that would not help.
 - Before the plan goes to the worker, null becomes an empty cell, a plain sum written as a value becomes a formula, and

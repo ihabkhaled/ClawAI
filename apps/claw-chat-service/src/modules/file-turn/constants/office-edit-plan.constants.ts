@@ -89,6 +89,13 @@ export const PLAIN_FORMULA_FUNCTION = /\b(?:SUM|AVERAGE|MIN|MAX|COUNT)(?=\()/gu;
 /** The words of a formula. A cell of another sheet keeps its `!`, so it is no plain cell. */
 export const FORMULA_WORD = /[$\w!:]+/gu;
 export const PLAIN_CELL = /^[A-Z]{1,3}\d{1,7}$/u;
+/** "SUM(B4:B6)": a function over one run of cells and nothing else. */
+export const TOTAL_OF_COLUMN =
+  /^=?(?:SUM|AVERAGE|MIN|MAX|COUNT)\(\$?(?<from>[A-Z]{1,3})\$?\d{1,7}:\$?(?<to>[A-Z]{1,3})\$?(?<end>\d{1,7})\)$/u;
+// invariant(naming): how much of a change the reply names; the file holds all of it.
+export const CELLS_SHOWN = 6;
+// invariant(naming): the start of a cell's text, enough to know it again.
+export const CELL_SHOWN_CHARS = 40;
 export const FORMULA_CELL = /\$?[A-Z]{1,3}\$?\d{1,7}/gu;
 export const PLAIN_ARITHMETIC = /^[-\d.,:+*/() ]*\d[-\d.,:+*/() ]*$/u;
 

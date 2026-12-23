@@ -26,6 +26,7 @@ import type {
 } from '../types/file-route.types';
 import type { FileTransformRequest, FileTransformResult } from '../types/file-transform.types';
 import type { FileRef, FileTurn } from '../types/file-turn.types';
+import { changedCells } from '../utilities/changed-cells.utility';
 import { writeLane } from '../utilities/file-lane.utility';
 import { finishFor, workerRequest } from '../utilities/file-request.utility';
 import { resultNotes, routeText } from '../utilities/file-route-reply.utility';
@@ -195,7 +196,7 @@ export class FileMakerManager {
     slots: SlotCounter,
     making: Making,
   ): Promise<void> {
-    const made = await this.convert(turn, group, slots);
+    const made = await this.convert(turn, group, slots, making);
     if (made === null) {
       making.notes.push(this.missed(turn, group.map(sourceNames).join(', ')));
       making.badEdit = true;
@@ -235,6 +236,7 @@ export class FileMakerManager {
     turn: FileTurn,
     group: readonly FileRoute[],
     slots: SlotCounter,
+    making: Making,
   ): Promise<FileTransformResult[] | null> {
     const [part] = group.flatMap((route) => route.parts);
     const [first] = part?.sources ?? [];
@@ -259,7 +261,11 @@ export class FileMakerManager {
       },
       { reservation: { ...turn.reservation, operationIndex: slots.next }, plan },
     );
-    return this.runWithScan(request, slots);
+    const results = await this.runWithScan(request, slots);
+    if (results.some((result) => result.ok)) {
+      making.notes.push(...changedCells(plan, turn.locale));
+    }
+    return results;
   }
 
   /**

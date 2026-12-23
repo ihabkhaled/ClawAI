@@ -102,7 +102,10 @@ export function countsItself(operations: readonly Record<string, unknown>[]): bo
   });
 }
 
-function sheetNamed(sheets: readonly WorkbookSheet[], name: unknown): WorkbookSheet | undefined {
+export function sheetNamed(
+  sheets: readonly WorkbookSheet[],
+  name: unknown,
+): WorkbookSheet | undefined {
   return typeof name === 'string'
     ? sheets.find((candidate) => candidate.name.toLowerCase() === name.toLowerCase())
     : sheets[0];
@@ -130,7 +133,7 @@ function rowLines({ cells }: WorkbookSheet): string[] {
   return [...rows.values()].map((shown) => shown.join(' | '));
 }
 
-function placeOf(ref: string): { column: number; row: number } {
+export function placeOf(ref: string): { column: number; row: number } {
   const letters = ref.replace(/\d+$/u, '');
   const column = [...letters].reduce(
     (sum, letter) => sum * XLSX_COLUMN_LETTERS + (letter.charCodeAt(0) - XLSX_BEFORE_A),

@@ -284,7 +284,9 @@ function readFileIntent(
   }
   const { message, previousTurnKind } = request;
   const words = fallbackFileIntent({ message, manifest, previousTurnKind }, limits);
-  const isClear = answer.intent === 'TEXT' && isWorkOnAttached(words);
+  // "Sound only" with a video is also read as a request to speak.
+  const isOtherWork = answer.intent === 'TEXT' || answer.intent === 'AUDIO_SPEECH';
+  const isClear = isOtherWork && isWorkOnAttached(words);
   return isClear || (!parsed.success && namesFileWork(file)) ? words : null;
 }
 

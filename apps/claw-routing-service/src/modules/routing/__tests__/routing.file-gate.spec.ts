@@ -462,7 +462,8 @@ describe('a follow-up whose reading names the work but not the file', () => {
       expect(gate(send, files, { ...turn, previous }).fileIntent?.sources).toEqual(['FILE1']);
     }
     // No file was just made and two could be meant; and a delete is never a guess.
-    expect(gate(send, files, { ...turn, previous: 'TEXT' }).fileIntent?.action).toBe('ask');
+    const two = chatWith(['FILE1', 'logo.png'], ['FILE2', 'banner.svg']);
+    expect(gate(send, two, { ...turn, previous: 'TEXT' }).fileIntent?.action).toBe('ask');
     const remove = { action: 'delete_files', sources: ['THREAD'] };
     const asked = gate(remove, files, { message: 'delete it', previous: 'FILE' }).fileIntent;
     expect(asked?.action).toBe('ask');
@@ -600,6 +601,21 @@ describe('a follow-up whose reading names the work but not the file', () => {
       expect(gate(chat, clip, { message }).fileIntent).toMatchObject(sound);
       expect(gate(undefined, clip, { message, kind: 'TEXT' }).fileIntent).toMatchObject(sound);
     }
+    // Every shape a model gave it as a request to speak.
+    const spoken = { sources: [], outputFormats: ['mp3'] };
+    for (const file of [
+      undefined,
+      chat,
+      { ...spoken, action: 'create' },
+      { ...spoken, action: 'convert' },
+      { ...spoken, action: 'convert', sources: ['PASTE'] },
+      { ...spoken, action: 'convert', sources: ['THREAD'] },
+    ]) {
+      const read = gate(file, clip, { message: 'صوت بس', kind: 'AUDIO_SPEECH' });
+      expect([file, read.intent, read.fileIntent?.sources]).toEqual([file, 'FILE', ['ATT1']]);
+    }
+    const aloud = gate(undefined, PDF, { message: 'read it aloud', kind: 'AUDIO_SPEECH' });
+    expect(aloud).toMatchObject({ intent: 'AUDIO_SPEECH' });
     for (const message of ['the sound is bad', 'who is speaking in the audio', 'audio?']) {
       expect(gate(undefined, clip, { message, kind: 'TEXT' }).fileIntent ?? null).toBeNull();
     }
@@ -697,6 +713,11 @@ describe('a follow-up whose reading names the work but not the file', () => {
     const sources = (answer: object, files: FileManifest, message: string): unknown =>
       gate(answer, files, { message, previous: 'FILE' }).fileIntent?.sources;
     expect(sources(both, copies, 'sound only')).toEqual(['FILE1']);
+    const table = chatWith(['FILE1', 'people.xlsx'], ['FILE2', 'people.csv']);
+    const sort = { action: 'edit', sources: ['FILE1', 'FILE2'], outputFormats: ['xlsx'] };
+    expect(sources({ ...sort, changesWords: true }, table, 'sort by age')).toEqual(['FILE1']);
+    const join = { ...sort, ops: [{ type: 'merge' }] };
+    expect(sources(join, table, 'put both in one sheet')).toEqual(['FILE1', 'FILE2']);
     const others = chatWith(['FILE1', 'clip.mp4'], ['FILE2', 'party.mp4']);
     expect(sources(both, others, 'both as mp3')).toEqual(['FILE1', 'FILE2']);
     const zip = { action: 'archive', sources: ['FILE1', 'FILE2'], outputFormats: ['zip'] };
@@ -730,6 +751,16 @@ describe('a follow-up whose reading names the work but not the file', () => {
     ]) {
       expect(read(message, ['FILE2'], ['mp4'])).toMatchObject({ sources: ['FILE2'] });
     }
+  });
+
+  it('sends the newest of one file in several types, and asks between two files', () => {
+    const send = { action: 'send_file', sources: [], destination: 'drive' };
+    const read = (files: FileManifest): unknown =>
+      gate(send, files, { message: 'save it to my drive', previous: 'TEXT' }).fileIntent;
+    const versions = chatWith(['FILE1', 'people.xlsx'], ['FILE2', 'people.csv']);
+    expect(read(versions)).toMatchObject({ action: 'send_file', sources: ['FILE1'] });
+    const others = chatWith(['FILE1', 'people.xlsx'], ['FILE2', 'costs.csv']);
+    expect(read(others)).toMatchObject({ action: 'ask' });
   });
 
   it('lists only the type that was asked for', () => {

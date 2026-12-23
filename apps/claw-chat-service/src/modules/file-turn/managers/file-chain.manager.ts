@@ -35,6 +35,7 @@ import type {
 } from '../types/file-route.types';
 import type { FileTransformResult } from '../types/file-transform.types';
 import type { FileRef, FileTurn } from '../types/file-turn.types';
+import { changedCells } from '../utilities/changed-cells.utility';
 import { currentFileJob } from '../utilities/file-job.utility';
 import { removeLeftovers } from '../utilities/file-leftover.utility';
 import { renderBodyOf, workerRequest } from '../utilities/file-request.utility';
@@ -253,7 +254,7 @@ export class FileChainManager {
     }
     const job = { action: FileAction.EDIT, ops: [], output: format };
     const office = plan.kind === 'OFFICE' ? { engine: FileEngineId.OFFICE_EDIT } : {};
-    run.notes.push(routeText('reworded', turn.locale));
+    run.notes.push(routeText('reworded', turn.locale), ...changedCells(plan, turn.locale));
     return this.convert(run, [[ref]], { ...job, ...office }, false, plan);
   }
 

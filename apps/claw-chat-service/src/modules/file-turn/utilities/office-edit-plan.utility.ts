@@ -26,12 +26,14 @@ import {
 } from '../constants/office-edit-plan.constants';
 import type { EditPlan, EditQuestion, PlannerPrompt } from '../types/file-route.types';
 import { shownOps } from './file-work.utility';
+import { isIdleEdit } from './idle-edit.utility';
 import {
   countsItself,
   hasLooseAmount,
   knowsItsCells,
   workbookText,
 } from './workbook-cells.utility';
+import { withGrownTotals } from './workbook-totals.utility';
 
 /** The question the type of the file calls for. */
 export function questionFor(question: EditQuestion): PlannerPrompt {
@@ -135,8 +137,9 @@ function material({ request, format, text, cells, maxChars }: EditQuestion): str
 /** The plan as the text the engine reads, or null when it is no usable plan. */
 export function parseOfficeEditPlan(
   raw: string,
-  { cells, request }: Partial<EditQuestion> = {},
+  question: Partial<EditQuestion> = {},
 ): EditPlan | null {
+  const { cells, request } = question;
   const value = jsonObject(raw);
   if (onlyConvertSchema.safeParse(value).data?.only_convert === true) {
     return { kind: 'ONLY_CONVERT' };
@@ -155,7 +158,12 @@ export function parseOfficeEditPlan(
   if (!isSure) {
     return null;
   }
-  const operations = planned.map(writtenCell);
+  const changes = planned.filter((operation) => !isIdleEdit(operation, question));
+  if (changes.length === 0) {
+    return null;
+  }
+  const covered = cells === undefined ? changes : withGrownTotals(changes, cells);
+  const operations = covered.map(writtenCell);
   return { kind: 'OFFICE', content: JSON.stringify({ operations }) };
 }
 
