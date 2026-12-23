@@ -350,7 +350,7 @@ describe('Compare answers a plain question in its own language when an older cha
 
     expect(lastUser).toContain('these words of the user: "no they could be less, 1 TB"');
     expect(lastUser).toContain('also when earlier messages');
-    expect(lastUser).toContain('otherwise Arabic');
+    expect(lastUser).toContain('such as ok), reply in Arabic.');
     expect(lastUser).not.toContain('{FALLBACK}');
   });
 
@@ -363,7 +363,7 @@ describe('Compare answers a plain question in its own language when an older cha
     );
 
     expect(JSON.stringify(contextAssemblyManager.buildChatMessages(bundle.context))).toContain(
-      'otherwise Japanese',
+      'such as ok), reply in Japanese.',
     );
   });
 });

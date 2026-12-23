@@ -2321,6 +2321,8 @@ sends those queries with `round` = n and `excludeUrls` = every URL already read;
 - **Language of the work log (ADR-323)**: a prompt that writes `thinking` or `narration` ends with `harnessLanguageRule(...)` and
   its reply goes through `inHarnessLanguage`. Never write "in the user's language" in such a prompt: the planner also reads the
   earlier chat and takes its language. The answer is the other way round: the newest message decides, never the app.
+  A message whose words show no language ("ok", an emoji, a product name) gets one named by code, never left to the model:
+  the user's earlier messages (`earlierLanguageOf`), then the app's (`fallbackLanguageOf`), then English.
 - **Narration uses the existing kinds** (no new `NarrationKind`; UI strings follow): `BACK_TO_AI {round}`,
   `REPLANNED {round, queries}`, `SEARCH_STARTED {query, round, queries, languages}`, `SEARCH_DONE {count, warnings,
 providers, providerCount, round, queries, languages, duplicatesRemoved, reusedFromThread}` — the last four only

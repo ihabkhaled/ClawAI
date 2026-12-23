@@ -98,6 +98,21 @@ export function languageOfText(
 }
 
 /**
+ * The language the user's last few messages are written in, newest first. What one of them asked for ("an email in
+ * French") does not count: that was about that answer.
+ */
+export function earlierLanguageOf(
+  turns: ReadonlyArray<{ role: string; content: string }>,
+): string | undefined {
+  return turns
+    .filter((turn) => turn.role === 'USER')
+    .slice(-DEEP_RESEARCH_LANGUAGE_LOOKBACK_TURNS)
+    .map((turn) => languageOfText(turn.content))
+    .reverse()
+    .find((tag) => tag !== undefined);
+}
+
+/**
  * The language a report is written in: what the message asks for in words, else the language of the message, else the
  * language of the user's last few earlier turns (for a message that is only a link or a name). Undefined when none is
  * clear, so nothing is sent and research-service keeps its own default.

@@ -24,6 +24,9 @@ The answer had the same weakness: an English message after Arabic turns was answ
   left out (`harnessLine`), because the fixed lines already say what happens.
   Web addresses and quoted text in a line are not counted, they are in the language of their source.
 - Every chat turn carries the answer-language note, which was only on turns with a link or an older chat.
+- For a message that shows no language ("ok", an emoji), code reads the user's earlier messages and names the language
+  in the note. The live test of 2026-12-23 showed that smaller models do not work it out: "ok" after Arabic was
+  answered in English, and an emoji, which had no note at all, was answered in English on a Spanish page.
 - Only a single bare tag counts ("ar"). A browser sends its own list ("en-US,en;q=0.9") when a page does not set the
   header, for example a page opened before this version, and that is not the app's language.
 - A client that names no language (an API caller, the editor extension) gets the message's language in the work log.

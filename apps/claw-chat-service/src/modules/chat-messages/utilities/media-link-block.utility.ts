@@ -25,7 +25,9 @@ import {
   LINKED_MEDIA_TAG,
   LINKED_MEDIA_TIMES_ASK,
   LINKED_MEDIA_TRANSCRIPT_REASONS,
+  LINKED_MEDIA_TURN_LANGUAGE_EARLIER,
   LINKED_MEDIA_TURN_LANGUAGE_LINK_ONLY,
+  LINKED_MEDIA_TURN_LANGUAGE_NO_WORDS,
   LINKED_MEDIA_TURN_LANGUAGE_WORDS,
   LINKED_MEDIA_TURN_WORDS_MAX_CHARS,
   LINKED_MEDIA_WATCHED,
@@ -48,6 +50,7 @@ import {
 import { APP_LANGUAGES } from '../constants/harness-language.constants';
 import type { StoredMediaLink } from '../types/media-link-turn.types';
 import { currentAppLanguage } from './app-language.utility';
+import { earlierLanguageOf } from './deep-research-language.utility';
 import { languageNameOf } from './harness-language.utility';
 import { mediaLinkAddress, mediaLinkSiteName } from './media-link.utility';
 import { fitTextsByRelevance } from './relevant-chunks.utility';
@@ -314,10 +317,10 @@ export function formatMediaLinkBlock(
 
 /**
  * The answer-language note for a user message, or null: the platform's own note about searched videos
- * and a message with neither words nor a link get none.
+ * and an empty message get none.
  */
 function linkedMediaLanguageReminder(message: string, fallback: string): string | null {
-  if (message === SEARCHED_VIDEOS_NOTE) {
+  if (message === SEARCHED_VIDEOS_NOTE || message.trim().length === 0) {
     return null;
   }
   const words = message
@@ -331,16 +334,16 @@ function linkedMediaLanguageReminder(message: string, fallback: string): string 
       () => quoted,
     );
   }
-  return words === message.trim()
-    ? null
-    : LINKED_MEDIA_TURN_LANGUAGE_LINK_ONLY.replace('{FALLBACK}', () => fallback);
+  const note =
+    words.length === 0 ? LINKED_MEDIA_TURN_LANGUAGE_LINK_ONLY : LINKED_MEDIA_TURN_LANGUAGE_NO_WORDS;
+  return note.replace('{FALLBACK}', () => fallback);
 }
 
 /**
  * The language the app is shown in, by its English name: this request's (a mode answers inside it), else the one stored
  * with the message (an ordinary answer runs from the queue), else English.
  */
-function fallbackLanguageOf(metadata: unknown): string {
+function appLanguageNameOf(metadata: unknown): string {
   const stored: unknown =
     typeof metadata === 'object' && metadata !== null
       ? Reflect.get(metadata, 'appLanguage')
@@ -349,18 +352,36 @@ function fallbackLanguageOf(metadata: unknown): string {
   return languageNameOf(currentAppLanguage() ?? known ?? 'en');
 }
 
+/**
+ * What to answer in when the newest message shows no language ("ok", an emoji): the language the user's earlier messages
+ * are in, named here so the model does not have to work it out; when they show none either, the app's.
+ */
+function fallbackLanguageOf(
+  earlier: readonly { role: string; content: string }[],
+  metadata: unknown,
+): string {
+  const shown = earlierLanguageOf(earlier);
+  if (shown !== undefined) {
+    return languageNameOf(shown);
+  }
+  const app = appLanguageNameOf(metadata);
+  return earlier.some((message) => message.role === 'USER')
+    ? LINKED_MEDIA_TURN_LANGUAGE_EARLIER.replace('{APP}', () => app)
+    : app;
+}
+
 /** The note for the user's latest stored message, as a context field; empty when it earns none. */
 export function linkedLanguageNoteFields(
   messages: readonly { id: string; role: string; content: string; metadata?: unknown }[],
 ): { linkedLanguageNote?: { messageId: string; note: string } } {
-  const asked = [...messages].reverse().find((message) => message.role === 'USER');
-  const note =
-    asked === undefined
-      ? null
-      : linkedMediaLanguageReminder(asked.content, fallbackLanguageOf(asked.metadata));
-  return asked === undefined || note === null
-    ? {}
-    : { linkedLanguageNote: { messageId: asked.id, note } };
+  const at = messages.map((message) => message.role).lastIndexOf('USER');
+  const asked = messages.at(at);
+  if (at < 0 || asked === undefined) {
+    return {};
+  }
+  const fallback = fallbackLanguageOf(messages.slice(0, at), asked.metadata);
+  const note = linkedMediaLanguageReminder(asked.content, fallback);
+  return note === null ? {} : { linkedLanguageNote: { messageId: asked.id, note } };
 }
 
 /** A downloaded video's transcript and frame notes, or a picture's extracted text, fenced like the page they came from. */

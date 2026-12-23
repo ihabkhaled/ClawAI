@@ -828,7 +828,8 @@ AUTO research is no longer a yes/no gate inside the POST. See
   (`SEARCH_THEN_FETCH`, `searchQuery`) → one merged bundle.
 - **Language** ([ADR-323](../13-adr/adr-323-the-work-log-speaks-the-apps-language-the-answer-the-messages.md)): work-log lines are in the app's language (`Accept-Language` →
   `AppLanguageInterceptor` → `harnessLanguageOf`); a model line in another language is left out (`harnessLine`). The answer
-  follows the newest message (`linkedLanguageNoteFields`, on every chat turn).
+  follows the newest message (`linkedLanguageNoteFields`, on every chat turn). For "ok", an emoji or a product name, code
+  names the language: the user's earlier messages, then the app's, then English.
 - `NarrationService` keeps the turn's work log in `claw:chat:narration:<threadId>`
   and streams each milestone as a `narration` frame; `storeAssistantResponse`
   copies it to `metadata.narration`. `ResearchProgressBridgeService` streams
