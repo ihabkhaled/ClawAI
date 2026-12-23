@@ -156,26 +156,29 @@ describe('RouterInferenceCoordinatorManager', () => {
     });
 
     // Two overloaded models answered 503 while the same provider served others (2026-12-23).
-    it('asks the siblings of an overloaded model when no other provider can answer', async () => {
-      const ollama = fakeProvider(RouterProvider.OLLAMA_CLOUD, [
-        fail(RouterErrorCode.PROVIDER_5XX),
-        fail(RouterErrorCode.PROVIDER_5XX),
-        ok(goodAnswer('dep_c')),
-      ]);
-      const cloud = { provider: RouterProvider.OLLAMA_CLOUD };
-      const result = await coordinator.run(
-        new Map([[RouterProvider.OLLAMA_CLOUD, ollama.adapter]]),
-        options({
-          chain: [
-            entry({ ...cloud, entryId: 'e1', order: 1 }),
-            entry({ ...cloud, entryId: 'e2', order: 2, deploymentId: 'dep_b' }),
-            entry({ ...cloud, entryId: 'e3', order: 3, deploymentId: 'dep_c' }),
-          ],
-        }),
-      );
-      expect(ollama.requests).toHaveLength(3);
-      expect(result.ok).toBe(true);
-    });
+    it.each([RouterErrorCode.PROVIDER_5XX, RouterErrorCode.TIMEOUT])(
+      'asks the siblings after %s when no other provider can answer',
+      async (code) => {
+        const ollama = fakeProvider(RouterProvider.OLLAMA_CLOUD, [
+          fail(code),
+          fail(RouterErrorCode.PROVIDER_5XX),
+          ok(goodAnswer('dep_c')),
+        ]);
+        const cloud = { provider: RouterProvider.OLLAMA_CLOUD };
+        const result = await coordinator.run(
+          new Map([[RouterProvider.OLLAMA_CLOUD, ollama.adapter]]),
+          options({
+            chain: [
+              entry({ ...cloud, entryId: 'e1', order: 1 }),
+              entry({ ...cloud, entryId: 'e2', order: 2, deploymentId: 'dep_b' }),
+              entry({ ...cloud, entryId: 'e3', order: 3, deploymentId: 'dep_c' }),
+            ],
+          }),
+        );
+        expect(ollama.requests).toHaveLength(3);
+        expect(result.ok).toBe(true);
+      },
+    );
 
     it('asks each entry once when a whole provider is down', async () => {
       const gemini = fakeProvider(RouterProvider.GEMINI, [

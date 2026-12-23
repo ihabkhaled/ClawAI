@@ -53,6 +53,15 @@ export const ROUTER_ERROR_FAILURE_SCOPE: Readonly<Record<RouterErrorCode, Router
   });
 
 /**
+ * Failures that are often one overloaded model: on 2026-12-23 two models answered 503, and one timed out,
+ * while the same provider served others. Its other models wait until every other provider was asked.
+ */
+export const OVERLOAD_ROUTER_ERRORS: ReadonlySet<RouterErrorCode> = new Set([
+  RouterErrorCode.PROVIDER_5XX,
+  RouterErrorCode.TIMEOUT,
+]);
+
+/**
  * Failures that mean the deployment record itself is wrong, not merely unlucky.
  *
  * Quarantining stops the chain re-selecting a model the provider has withdrawn

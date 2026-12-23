@@ -4,7 +4,10 @@ import { PaygSurface } from '@claw/shared-types';
 import { RouterErrorCode } from '../../../common/enums';
 import type { RouterProvider } from '../../../generated/prisma';
 import { ROUTER_MAX_OUTPUT_TOKENS } from '../constants/router-adapter.constants';
-import { MAX_STRUCTURED_OUTPUT_REPAIRS } from '../constants/router-error.constants';
+import {
+  MAX_STRUCTURED_OUTPUT_REPAIRS,
+  OVERLOAD_ROUTER_ERRORS,
+} from '../constants/router-error.constants';
 import type {
   RouterChainEntryInput,
   RouterCoordinatorOptions,
@@ -93,8 +96,7 @@ export class RouterInferenceCoordinatorManager {
 
     const ordered = [...options.chain].sort((left, right) => left.order - right.order);
 
-    // A 5xx is often one overloaded model: on 2026-12-23 two models answered 503 while the same provider
-    // served others. So its siblings wait until every other provider was asked, instead of being lost.
+    // The siblings of an overloaded model go to the end of the walk instead of being lost.
     const queue = [...ordered];
     const waited = new Set<RouterChainEntryInput>();
     for (const entry of queue) {
@@ -103,7 +105,7 @@ export class RouterInferenceCoordinatorManager {
         this.logger.debug(
           `run: skipping entry ${String(entry.order)} - provider ${entry.provider} already failed`,
         );
-        if (failedWith === RouterErrorCode.PROVIDER_5XX) {
+        if (OVERLOAD_ROUTER_ERRORS.has(failedWith)) {
           waited.add(entry);
           queue.push(entry);
         }

@@ -1,5 +1,6 @@
 import {
   ATTACHMENT_ANALYSIS_GUIDANCE,
+  ATTACHMENT_POINTER_NO_FILE_WORK,
   EARLIER_ATTACHMENT_TEXT_MAX_CHARS,
   EARLIER_ATTACHMENTS_MAX_FILES,
 } from '../../constants/attachment-awareness.constants';
@@ -153,6 +154,26 @@ describe('buildAttachmentTurnPointer', () => {
       expect(pointer).toContain('"ok.pdf"');
       expect(pointer).toContain('1 attached file(s) could not be opened');
     });
+  });
+
+  it('never lets a text answer claim that it changed the file', () => {
+    const file = {
+      id: 'a',
+      filename: 'costs.xlsx',
+      mimeType: 'text/plain',
+      extractedText: 'Tea 5',
+    };
+    const now = buildAttachmentTurnPointer({ fileContents: [file] });
+    const earlier = buildAttachmentTurnPointer({ fileContents: [file], earlierFileIds: ['a'] });
+    for (const pointer of [now, earlier]) {
+      expect(pointer).toContain(ATTACHMENT_POINTER_NO_FILE_WORK);
+    }
+    // The document writer and the picture helper answer with material, not to the user.
+    for (const call of [{ writesFile: true }, { visionHelperCall: true }]) {
+      const pointer = buildAttachmentTurnPointer({ fileContents: [file], ...call });
+      expect(pointer).toContain('"costs.xlsx"');
+      expect(pointer).not.toContain(ATTACHMENT_POINTER_NO_FILE_WORK);
+    }
   });
 
   it('is added once', () => {

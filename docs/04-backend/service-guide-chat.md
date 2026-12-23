@@ -136,6 +136,9 @@ Links messages to files via fileId. Types include `document`, `image`, etc.
      document, and never leaks the transcription placeholder itself into the
      prompt as if it were real content.
 5. **Prompt building** -- a hidden platform self-awareness block first (ADR-136: never stored or returned, address from `PUBLIC_SITE_URL`), then system prompt, memories, packs, files, history, with token budget truncation. An attached file larger than its share of the window is fitted by relevance to the question (opening + most relevant passages, `fitFileTextsByRelevance`), with a note telling the model how much it sees; delivery reason `file_delivery.reason.relevance_fitted` ([ADR-219](../13-adr/adr-219-large-text-is-an-attachment-fitted-by-relevance.md)). A composer paste over 20,000 characters arrives as a `Pasted text N.txt` attachment; inline content is capped at `MESSAGE_CONTENT_MAX_CHARS` (100,000) on every surface. Before it, a **context-save pre-check** (ADR-134): a save-like message goes to the planner (`askPlanner`), the memory/pack saves run, and the platform note is appended to the system prompt so the model confirms them
+   - **A text answer never claims file work (2026-12-23).** The pointer beside attached files ends with `ATTACHMENT_POINTER_NO_FILE_WORK`: when
+     a request to change a file is answered in words, the reply gives the content and says that no new file was made. The call that writes a
+     file (`writesFile`) and the picture helper (`visionHelperCall`) do not get this line.
    - **Attachment-only turns** (rule 42 §18–19). A send may carry files and
      no text (every send schema uses `requireContentOrAttachments`). The row is
      stored with empty `content`; `message.created` carries

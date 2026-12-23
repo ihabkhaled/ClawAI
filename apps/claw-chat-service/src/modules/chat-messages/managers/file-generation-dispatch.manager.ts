@@ -544,6 +544,7 @@ export class FileGenerationDispatchManager {
     const fileExecutionOptions = buildFileGenerationExecutionOptions(threadSettings);
     const fileContext: AssembledContext = {
       ...context,
+      writesFile: true,
       threadMessages: writerMessages(context.threadMessages, work),
       systemPrompt:
         systemPrompt ?? (work === undefined ? document : writerBrief(work, document, new Date())),

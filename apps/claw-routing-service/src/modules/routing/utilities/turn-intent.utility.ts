@@ -57,7 +57,7 @@ import { fallbackFileIntent } from './file-fallback.utility';
 import { languageOfWords } from './file-language.utility';
 import {
   gateFileIntent,
-  isWorkOnAttached,
+  isWorkOnFile,
   kindForFileIntent,
   settleWithWords,
   withSearchKind,
@@ -286,7 +286,7 @@ function readFileIntent(
   const words = fallbackFileIntent({ message, manifest, previousTurnKind }, limits);
   // "Sound only" with a video is also read as a request to speak.
   const isOtherWork = answer.intent === 'TEXT' || answer.intent === 'AUDIO_SPEECH';
-  const isClear = isOtherWork && isWorkOnAttached(words);
+  const isClear = isOtherWork && isWorkOnFile(words);
   return isClear || (!parsed.success && namesFileWork(file)) ? words : null;
 }
 

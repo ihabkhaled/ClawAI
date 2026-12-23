@@ -609,6 +609,38 @@ describe('a follow-up whose reading names the work but not the file', () => {
     expect(pdf.fileIntent).toMatchObject({ ops: [{ type: 'watermark' }] });
   });
 
+  it('makes the next type of the file just made when the model calls the request chat', () => {
+    const made = chatWith(['FILE1', 'people.xlsx'], ['FILE2', 'people.csv']);
+    const chat = { action: 'answer_only', sources: ['FILE1'], outputFormats: ['json'] };
+    const json = { action: 'convert', sources: ['FILE1'], outputFormats: ['json'] };
+    for (const message of ['and json', 'كمان json', 'json please']) {
+      const turn: Turn = { message, previous: 'FILE' };
+      expect(gate(chat, made, turn).fileIntent).toMatchObject(json);
+      expect(gate(undefined, made, { ...turn, kind: 'TEXT' }).fileIntent).toMatchObject(json);
+    }
+    for (const message of ['what is json', 'is json better?', 'thanks', 'json file looks wrong']) {
+      const read = gate(chat, made, { message, previous: 'FILE' }).fileIntent;
+      expect(read?.action).toBe('answer_only');
+    }
+  });
+
+  it('locks every attached file into one zip instead of asking which one', () => {
+    const two = chatWith(['ATT1', 'notes.txt'], ['ATT2', 'other.txt']);
+    const lock = { type: 'password', mode: 'add', passwordRef: 'SECRET_1' };
+    const zip = { outputFormats: ['zip'], ops: [lock] };
+    const turn: Turn = { message: 'zip them with password' };
+    const all = { sources: ['ATT1', 'ATT2'], outputFormats: ['zip'], ops: [lock] };
+    const question = { missing: 'source', choices: [] };
+    for (const action of ['convert', 'edit', 'archive']) {
+      expect(gate({ ...zip, action, sources: [] }, two, turn).fileIntent).toMatchObject(all);
+    }
+    const asked = gate({ ...zip, action: 'ask', ambiguity: question }, two, turn).fileIntent;
+    expect(asked).toMatchObject({ ...all, action: 'edit' });
+    // Nothing says "locked" here, so an open zip is never handed over as the locked one.
+    const bare = { action: 'ask', outputFormats: ['zip'], ambiguity: question };
+    expect(gate(bare, two, turn).fileIntent?.action).toBe('ask');
+  });
+
   it('follows clear words about the file just sent when the model calls them chat', () => {
     const clip = chatWith(['ATT1', 'clip.mp4'], ['FILE1', 'old.mp4']);
     const chat = { action: 'answer_only', sources: ['ATT1'] };

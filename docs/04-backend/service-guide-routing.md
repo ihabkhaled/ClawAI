@@ -607,12 +607,17 @@ Connector snapshot `modalitiesOut` now comes from the shared id classifier (`IMA
 
 **An overloaded model is not a dead provider.** On 2026-12-23 `gemma4:31b` and `gpt-oss:120b` answered 503 for two minutes while
 Ollama Cloud served other models. The walk dropped every other model of the provider after the first 5xx, so nothing read the
-messages and "excel sheet of home costs" got advice instead of a file. Now a 5xx sends the provider's other models to the end of the
-walk: other providers first, then those, each once, inside the same deadline and attempt limit. A timeout, a rate limit, a network
-or a key error still skips the provider. A failed reading is not cached. Symptom and check:
+messages and "excel sheet of home costs" got advice instead of a file. Now a 5xx or a timeout (`OVERLOAD_ROUTER_ERRORS`)
+sends the provider's other models to the end of the walk: other providers first, then those, each once, inside the same deadline and
+attempt limit. A rate limit, a network or a key error still skips the provider. A failed reading is not cached. Symptom and check:
 [runbook](../11-runbooks/runbook-routing-misclassification.md#file-requests-get-advice-instead-of-a-file).
 
 ### File requests (ADR-318, 2026-12-22)
+
+**Clear words win over "just chat" (2026-12-23).** "And json" after "excel" was read as chat 3 times in 4. When the words alone name work
+on a file that was attached or made (`isWorkOnFile`), that work is done; "what is json" stays chat. **Several attached files and a zip
+need no question:** a reading that names no file takes all of them. When the reading holds no password while it asks, it stays a question,
+so an open zip is never handed over as the locked one.
 
 When `message.created` carries `fileManifest` (the names and types of the chat's files, links and last answer, under handles
 such as `ATT1`), the same classifier call also fills `turnIntent.file`. There is no second call.

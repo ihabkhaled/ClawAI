@@ -300,12 +300,22 @@ function isOnOlderFile(gated: FileIntent, words: FileIntent): boolean {
 }
 
 /** "Sound only" with a video sent in the same message: the words are clear, whatever a model says. */
-export function isWorkOnAttached(words: FileIntent | null): boolean {
+function isWorkOnAttached(words: FileIntent | null): boolean {
   return (
     words !== null &&
     FILE_NEEDS_SOURCE_ACTIONS.has(words.action) &&
     words.sources.length > 0 &&
     words.sources.every((handle) => handle.startsWith('ATT'))
+  );
+}
+
+/** The same about a file sent or made earlier: "and json" after "excel" is no answer in chat either. */
+export function isWorkOnFile(words: FileIntent | null): boolean {
+  return (
+    words !== null &&
+    FILE_NEEDS_SOURCE_ACTIONS.has(words.action) &&
+    words.sources.length > 0 &&
+    words.sources.every((handle) => handle.startsWith('ATT') || handle.startsWith('FILE'))
   );
 }
 
@@ -348,7 +358,7 @@ export function settleWithWords(gated: FileIntent, words: FileIntent | null): Fi
     gated.action === FileAction.SEND_FILE &&
     words.action === FileAction.CONVERT &&
     words.outputFormats.length > 0;
-  const isIgnored = gated.action === FileAction.ANSWER_ONLY && isWorkOnAttached(words);
+  const isIgnored = gated.action === FileAction.ANSWER_ONLY && isWorkOnFile(words);
   const isMisread = [
     ...[isIgnored, isNoDelivery, isUnfinished, isSwapped, lostTheSource, tookTheRequest, lostAFile],
     isOnOlderFile(gated, words),

@@ -280,6 +280,8 @@ export type AssembledContext = {
   mediaLocalOnly?: boolean;
   /** Set on the helper's own call, so it can never recurse into another helper. */
   visionHelperCall?: boolean;
+  /** Set on the call whose answer becomes a file: it is never told that a text answer makes none. */
+  writesFile?: boolean;
   /**
    * The caller's deadline for the calls made with this context: a Compare lane or a Consensus candidate that ran
    * out of time. The `callProvider` chokepoint aborts the provider request with it and calls no further model; the

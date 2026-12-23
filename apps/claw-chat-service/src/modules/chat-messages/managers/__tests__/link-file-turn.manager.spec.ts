@@ -311,6 +311,19 @@ describe('every failure is said plainly, in the user language, and claims no fil
     expect(reply?.response.fileGenerationId).toBeUndefined();
   });
 
+  it('names an Office file by its name, not by its media type', async () => {
+    const { reply } = await run(`${LINK} json`, {
+      plan: deliverPlan('png'),
+      result: {
+        code: LinkFileResultCode.UNSUPPORTED_CONVERSION,
+        sourceName: 'people.xlsx',
+        sourceMimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      },
+    });
+    expect(reply?.response.content).toContain('people.xlsx');
+    expect(reply?.response.content).not.toContain('application/');
+  });
+
   it('a DELIVERED answer with no file is a failure, not a success', async () => {
     const { reply } = await run(`${LINK} png`, {
       plan: deliverPlan('png'),

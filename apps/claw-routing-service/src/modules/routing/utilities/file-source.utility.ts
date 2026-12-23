@@ -18,6 +18,7 @@ import {
   HANDLE_THEN_NAME,
 } from '../constants/file-intent-answer.constants';
 import { FILE_AFTER_HOST } from '../constants/file-manifest.constants';
+import { FILE_FAMILY_BY_FORMAT } from '../constants/file-terms.constants';
 import { FILE_LATIN_TERM } from '../constants/file-text.constants';
 import type { FileManifest, FileManifestItem } from '../types/file-understanding.types';
 import { bareAddress } from './file-manifest.utility';
@@ -77,9 +78,14 @@ function bringsTogether(
   { action, ops, outputFormats }: Pick<FileIntent, 'action' | 'ops' | 'outputFormats'>,
   attached: readonly FileManifestItem[],
 ): boolean {
-  const intoPdf = outputFormats.length === 1 && outputFormats[0] === FileFormat.PDF;
+  const only = outputFormats.length === 1 ? outputFormats[0] : undefined;
+  const intoPdf = only === FileFormat.PDF;
+  // "Zip them with a password" is also read as a conversion to zip.
+  const intoArchive =
+    only !== undefined && FILE_FAMILY_BY_FORMAT.get(only) === FileInputFamily.ARCHIVE;
   return (
     action === FileAction.ARCHIVE ||
+    intoArchive ||
     ops.some((op) => FILE_JOINING_OPS.has(op.type)) ||
     (intoPdf && attached.every((item) => item.family === FileInputFamily.IMAGE))
   );
@@ -231,8 +237,22 @@ export function withLikelyFile(
 ): FileIntent {
   const missing = intent.ambiguity?.missing;
   const likely = likelySource(manifest, previousTurnKind);
-  if (typeof likely === 'string') return intent;
   const asks = intent.action === FileAction.ASK;
+  if (likely === 'SEVERAL') {
+    // "Which file?" about work that takes them all. Without a change it stays a question: the model
+    // may have left out the password.
+    const attached = attachedNow(manifest);
+    const takesAll = asks && missing === FileMissing.SOURCE && intent.ops.length > 0;
+    return takesAll && attached.length > 1 && bringsTogether(intent, attached)
+      ? {
+          ...intent,
+          action: FileAction.EDIT,
+          sources: attached.map((item) => item.handle),
+          ambiguity: null,
+        }
+      : intent;
+  }
+  if (likely === 'NONE') return intent;
   const isKnown =
     missing === FileMissing.SOURCE ||
     missing === FileMissing.CONTENT ||

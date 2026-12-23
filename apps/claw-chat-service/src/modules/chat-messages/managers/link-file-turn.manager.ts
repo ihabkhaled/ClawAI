@@ -45,6 +45,7 @@ import {
   formatOfLink,
   linkReplyLocale,
   linkReplyText,
+  sourceLabel,
 } from '../utilities/link-file-reply.utility';
 import { describeTurns, sourceOf, sourcesOf } from '../utilities/link-file-source.utility';
 
@@ -233,7 +234,7 @@ export class LinkFileTurnManager {
         : result.code;
     const text = linkReplyText(code, locale, {
       name: result.sourceName,
-      source: result.sourceMimeType ?? result.sourceName,
+      source: sourceLabel(result),
       format: turn.format.toUpperCase(),
       status: String(result.httpStatus ?? ''),
     });

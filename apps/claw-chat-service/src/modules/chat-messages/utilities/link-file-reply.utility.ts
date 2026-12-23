@@ -38,6 +38,13 @@ export function defaultNotes(turn: LinkAnswerTurn, result: DeliverFileResponse):
   return `${resized}${earlier}`;
 }
 
+/** What the reply calls the source: "people.xlsx", never "application/vnd.openxmlformats-…". */
+export function sourceLabel({ sourceMimeType, sourceName }: DeliverFileResponse): string {
+  return sourceMimeType === undefined || sourceMimeType.startsWith('application/')
+    ? sourceName
+    : sourceMimeType;
+}
+
 /** "mp3" asked of a link that already is one means the file itself. */
 export function formatOfLink(formatName: string, url: string | undefined): LinkFileFormat | null {
   if (url === undefined || formatName === '' || !URL.canParse(url)) {

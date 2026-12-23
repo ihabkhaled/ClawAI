@@ -53,6 +53,14 @@ describe('FileGenerationDispatchManager: the tokens of a try that made no file (
     expect(options.requestId).toMatch(/^filetry:msg-1:0:w\.0\.[0-9a-f]{32}$/u);
   });
 
+  it('marks the writer call as one that makes a file, so it is not told that text makes none', async () => {
+    const { run, callProvider } = setup('Cats sleep for most of the day.');
+
+    await run();
+
+    expect(callProvider.mock.calls[0]?.[2]).toMatchObject({ writesFile: true });
+  });
+
   it('gives the tokens back when the model wrote nothing usable, and says so once it is recorded', async () => {
     const { run, access } = setup('   ');
 

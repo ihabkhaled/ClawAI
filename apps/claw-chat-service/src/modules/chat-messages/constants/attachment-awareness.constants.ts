@@ -79,6 +79,13 @@ export const ATTACHMENT_POINTER_UNREADABLE =
 export const UNREADABLE_DOCUMENT_NOTE =
   '[File "{NAME}" is a scanned or image-only document and no text could be extracted from it. Tell the user this plainly, in the language they wrote in, and suggest sending the pages as images or a text-based version. Do not guess at its contents.]';
 
+/**
+ * A text answer never touches the file. On 2026-12-23 a request to delete a row, not recognised as file work,
+ * was answered with "the row has been successfully removed" and no file.
+ */
+export const ATTACHMENT_POINTER_NO_FILE_WORK =
+  'Unless a tool of yours did it in this turn, this reply changes, converts, saves and sends no file. If the user asks for that, give the changed content here, say plainly that no new file was made and that they can ask again, and never write that the file, or a part of it, was changed or removed.';
+
 /** Earlier files riding along on a follow-up. */
 export const ATTACHMENT_POINTER_EARLIER =
   'Files attached earlier in this conversation are also provided; use them when the question refers to them.';
