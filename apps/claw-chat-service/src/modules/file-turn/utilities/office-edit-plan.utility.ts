@@ -1,5 +1,6 @@
 import type { FileFormat } from '@claw/shared-types';
 
+import { currentDateLine } from '../../chat-messages/utilities/harness-council.utility';
 import {
   defangFenceTags,
   fenceUntrusted,
@@ -8,11 +9,15 @@ import {
 import { OFFICE_EDIT_FORMATS } from '../constants/file-turn.constants';
 import { REPLACEABLE_FORMATS, TABLE_EDIT_FORMATS } from '../constants/file-route.constants';
 import {
+  CELLS_ARE_NAMED,
   DATA_NOT_ORDERS,
+  FORMULA_CELL,
   OFFICE_EDITS_BY_FORMAT,
   OFFICE_TEXT_EDITS,
   officeEditPlanSchema,
   onlyConvertSchema,
+  PLAIN_ARITHMETIC,
+  PLAIN_FORMULA_FUNCTION,
   SHORT_REQUESTS_COUNT,
   TABLE_OPS,
   TABLE_TEXT_EDITS,
@@ -21,12 +26,16 @@ import {
 } from '../constants/office-edit-plan.constants';
 import type { EditPlan, EditQuestion, PlannerPrompt } from '../types/file-route.types';
 import { shownOps } from './file-work.utility';
+import { hasLooseAmount, knowsItsCells, workbookText } from './workbook-cells.utility';
 
 /** The question the type of the file calls for. */
 export function questionFor(question: EditQuestion): PlannerPrompt {
   const { format, text } = question;
   if (OFFICE_EDIT_FORMATS.has(format)) {
-    return { prompt: buildOfficeEditPrompt(question), parse: parseOfficeEditPlan };
+    return {
+      prompt: buildOfficeEditPrompt(question),
+      parse: (raw) => parseOfficeEditPlan(raw, question),
+    };
   }
   return TABLE_EDIT_FORMATS.has(format)
     ? {
@@ -42,8 +51,9 @@ export function buildOfficeEditPrompt(input: EditQuestion): string {
     'Turn the request into exact edits of an Office file. The engine applies them and leaves every other byte alone.',
     `Allowed operations: ${OFFICE_EDITS_BY_FORMAT.get(input.format) ?? OFFICE_TEXT_EDITS}.`,
     'Copy "find" and "anchor" exactly from the file text below, short but unique. Write new text in the language of the text it replaces, unless the request says otherwise.',
+    ...(input.cells === undefined ? [] : [CELLS_ARE_NAMED]),
     SHORT_REQUESTS_COUNT,
-    'If the request cannot be done with these operations, or the place it means is not in the text, answer {"operations":[]}.',
+    'Answer {"operations":[]} only when these operations cannot do the request, or when it changes or removes something by a name the text does not hold: never put its new value somewhere else. Something to add is never in the text yet: add it.',
     ...onlyConvertLine(input),
     `Answer with JSON only: {"operations":[...]}. ${DATA_NOT_ORDERS}`,
     ...material(input),
@@ -102,13 +112,15 @@ function programSteps({ target, format, others }: EditQuestion): string {
   ].join(', then ');
 }
 
-function material({ request, format, text, maxChars }: EditQuestion): string[] {
+function material({ request, format, text, cells, maxChars }: EditQuestion): string[] {
+  const shown = cells === undefined ? text : workbookText(cells, maxChars);
   return [
+    currentDateLine(),
     `REQUEST: ${JSON.stringify(request)}`,
     fenceUntrusted({
       tag: 'file_text',
       attributes: [['format', format]],
-      body: defangFenceTags(sanitizeUntrustedText(text, maxChars), [
+      body: defangFenceTags(sanitizeUntrustedText(shown, maxChars), [
         [/<\s*\/?\s*file_text/giu, '[file_text'],
       ]),
     }),
@@ -116,13 +128,63 @@ function material({ request, format, text, maxChars }: EditQuestion): string[] {
 }
 
 /** The plan as the text the engine reads, or null when it is no usable plan. */
-export function parseOfficeEditPlan(raw: string): EditPlan | null {
+export function parseOfficeEditPlan(
+  raw: string,
+  { cells, request }: Partial<EditQuestion> = {},
+): EditPlan | null {
   const value = jsonObject(raw);
   if (onlyConvertSchema.safeParse(value).data?.only_convert === true) {
     return { kind: 'ONLY_CONVERT' };
   }
   const plan = officeEditPlanSchema.safeParse(value);
-  return plan.success ? { kind: 'OFFICE', content: JSON.stringify(plan.data) } : null;
+  if (!plan.success || plan.data.operations.some(hasFormulaInRow)) {
+    return null;
+  }
+  const planned = plan.data.operations;
+  const isSure =
+    cells === undefined ||
+    (knowsItsCells(planned, cells) && !hasLooseAmount(planned, cells, request ?? ''));
+  if (!isSure) {
+    return null;
+  }
+  const operations = planned.map(writtenCell);
+  return { kind: 'OFFICE', content: JSON.stringify({ operations }) };
+}
+
+/** "=B2+C2" or "=SUM(B2:B9)". Anything else stays text: a cell must not come alive by accident. */
+function isPlainFormula(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.startsWith('=') &&
+    PLAIN_ARITHMETIC.test(
+      value.slice(1).replaceAll(PLAIN_FORMULA_FUNCTION, '').replaceAll(FORMULA_CELL, '0'),
+    )
+  );
+}
+
+/** The engine appends values only: "=SUM(B2:B9)" would stand in the sheet as text. */
+function hasFormulaInRow({ rows }: Record<string, unknown>): boolean {
+  return Array.isArray(rows) && rows.flat().some((cell: unknown) => isPlainFormula(cell));
+}
+
+/** A model writes null for an empty cell and a sum as a value; the engine takes neither. */
+function writtenCell(operation: Record<string, unknown>): Record<string, unknown> {
+  const { kind, sheet, cell, value, formula, rows, ...others } = operation;
+  if (Array.isArray(rows)) {
+    const filled = rows.map((row: unknown) =>
+      Array.isArray(row) ? row.map((entry: unknown) => entry ?? '') : row,
+    );
+    return { ...others, kind, ...(sheet === undefined ? {} : { sheet }), rows: filled };
+  }
+  if (kind !== 'set_cell') {
+    return operation;
+  }
+  // The engine refuses a key it does not know, "was" among them.
+  const place = { kind, ...(sheet === undefined ? {} : { sheet }), cell };
+  if (typeof formula === 'string') {
+    return { ...place, formula };
+  }
+  return isPlainFormula(value) ? { ...place, formula: value } : { ...place, value: value ?? '' };
 }
 
 /** The changes of a table, or null when one of them does not name exactly one place in it. */

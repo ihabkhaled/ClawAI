@@ -219,12 +219,34 @@ function namedColumns(value: unknown): unknown {
     : { ...(value as object), ops: usable, changesWords: true };
 }
 
+const ACTIONS: ReadonlySet<unknown> = new Set(Object.values(FileAction));
+const OPERATIONS: ReadonlySet<unknown> = new Set(Object.values(FileOpType));
+
+/**
+ * "Sort by name" answered with the action "sort", or with work to do and no action: both are an edit.
+ * A refusal, or an action nobody knows with nothing to do, is left as it is and fails.
+ */
+function workedOutAction(value: unknown): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
+  const answer = value as { action?: unknown; ops?: unknown; changesWords?: unknown };
+  const action = actionNamed(answer.action);
+  const isOperation = OPERATIONS.has(action);
+  const hasWork =
+    answer.changesWords === true || (Array.isArray(answer.ops) && answer.ops.length > 0);
+  if (ACTIONS.has(action) || !(isOperation || (action === undefined && hasWork))) return value;
+  return {
+    ...answer,
+    action: FileAction.EDIT,
+    ...((TABLE_OPS.has(action) || !hasWork) && { changesWords: true }),
+  };
+}
+
 /**
  * The `file` object of a classifier answer: the model's part of `FileIntent`. Remarks it adds are left
  * out; any other key nobody knows is refused, because it may say where to look or what to change.
  */
 export const fileIntentAnswerSchema = z.preprocess(
-  (value) => namedColumns(withoutRemarks(value)),
+  (value) => namedColumns(workedOutAction(withoutRemarks(value))),
   z.strictObject({
     action: z.preprocess(actionNamed, z.enum(FileAction)),
     sources: z.preprocess(listOf, z.array(z.string().max(MAX_FILE_NAME)).max(MAX_LIST).default([])),
@@ -283,8 +305,8 @@ export const FILE_NEEDS_SOURCE_ACTIONS: ReadonlySet<FileAction> = new Set([
   FileAction.ARCHIVE,
 ]);
 
-/** The shape of a handle of the manifest, listed or not. */
-export const LISTED_HANDLE = /^(?:ATT|FILE|LINK)\d{1,3}$/iu;
+/** "ATT1 (report.pdf)": a handle with the name written after it. */
+export const HANDLE_THEN_NAME = /^((?:att|file|link)\d{1,3})[\s:(,–-]/u;
 
 /** Words that point at a file from before this message. Latin ones match whole words only. */
 export const FILE_EARLIER_WORDS: readonly string[] = [

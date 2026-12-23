@@ -3,6 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import * as zlib from 'node:zlib';
 import {
+  extractCellsFromXlsx,
   extractTextFromDocxBounded,
   extractTextFromPptx,
   extractTextFromXlsx,
@@ -183,6 +184,45 @@ describe('ooxml-parser.utility', () => {
       const dataLine = text.split('\n').find((line) => line.includes('EMEA'));
 
       expect(dataLine).toContain('1284000');
+    });
+
+    // The tabs were moved: the first one is sheet2.xml. Row 2 is blank and B3 was left out.
+    const moved = {
+      'xl/workbook.xml':
+        '<workbook><sheets><sheet name="Costs &amp; more" sheetId="2" r:id="rId7"/><sheet name="Notes" sheetId="1" r:id="rId3"/></sheets></workbook>',
+      'xl/_rels/workbook.xml.rels':
+        '<Relationships><Relationship Id="rId3" Type="t" Target="worksheets/sheet1.xml"/><Relationship Target="/xl/worksheets/sheet2.xml" Id="rId7" Type="t"/></Relationships>',
+      'xl/worksheets/sheet1.xml':
+        '<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>note</t></is></c></row></sheetData></worksheet>',
+      'xl/worksheets/sheet2.xml':
+        '<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Item</t></is></c></row><row r="3"><c r="A3" s="1"/><c r="C3"><f>SUM(C1:C2)</f><v>7</v></c></row></sheetData></worksheet>',
+    };
+
+    it('names each sheet by its own tab, whatever number its part has', async () => {
+      const text = await extractTextFromXlsx(fixture(moved, '.xlsx'));
+      expect(text).toBe('# Sheet: Costs & more\nItem\n7\n\n# Sheet: Notes\nnote');
+    });
+
+    it('gives every filled cell its real address, past blank rows and missing cells', async () => {
+      const file = fixture(moved, '.xlsx');
+      expect(await extractCellsFromXlsx(file, 1000)).toEqual({
+        sheets: [
+          {
+            name: 'Costs & more',
+            cells: [
+              { ref: 'A1', value: 'Item' },
+              { ref: 'C3', value: '7', formula: 'SUM(C1:C2)' },
+            ],
+          },
+          { name: 'Notes', cells: [{ ref: 'A1', value: 'note' }] },
+        ],
+        cut: false,
+      });
+      const short = await extractCellsFromXlsx(file, 8);
+      expect(short).toEqual({
+        sheets: [{ name: 'Costs & more', cells: [{ ref: 'A1', value: 'Item' }] }],
+        cut: true,
+      });
     });
 
     it('returns empty text for a workbook with no sheets rather than throwing', async () => {

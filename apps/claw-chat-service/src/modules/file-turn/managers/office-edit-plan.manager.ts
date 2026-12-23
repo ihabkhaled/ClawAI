@@ -1,9 +1,10 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { CachedSettingsReader } from '@claw/shared-settings';
-import type { FileFormat, FileOp } from '@claw/shared-types';
+import { FileFormat, type FileOp } from '@claw/shared-types';
 
 import { AttachmentInfoClient } from '../../chat-messages/clients/attachment-info.client';
 import { PAYG_WORKFLOW_OFFICE_EDIT_PLAN } from '../../chat-messages/constants/payg.constants';
+import type { WorkbookCells } from '../../chat-messages/types/workbook-cells.types';
 import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
 import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
 import type { EditPlan, EditQuestion } from '../types/file-route.types';
@@ -38,8 +39,9 @@ export class OfficeEditPlanManager {
     const { settings } = chatSettingsRegistry;
     const pasted = ref.text === undefined ? null : pastedDataFormat(ref.text);
     const format = pasted ?? ref.format ?? target;
-    const text = ref.text ?? (await this.storedText(turn.userId, ref));
-    if (text.trim() === '') {
+    const cells = await this.cells(turn.userId, ref, format);
+    const text = cells === null ? (ref.text ?? (await this.storedText(turn.userId, ref))) : '';
+    if (cells === null && text.trim() === '') {
       return null;
     }
     const question: EditQuestion = {
@@ -48,6 +50,7 @@ export class OfficeEditPlanManager {
       target,
       others,
       text,
+      ...(cells === null ? {} : { cells }),
       maxChars: readChatSetting(this.tunables, settings.fileEditPlanMaxChars),
     };
     const { prompt, parse } = questionFor(question);
@@ -80,6 +83,16 @@ export class OfficeEditPlanManager {
       parse: parseChangeAnswer,
     });
     return answer?.kind === 'REWRITE';
+  }
+
+  private async cells(
+    userId: string,
+    { fileId, text }: FileRef,
+    format: FileFormat,
+  ): Promise<WorkbookCells | null> {
+    return format === FileFormat.XLSX && fileId !== undefined && text === undefined
+      ? this.attachments.cells(fileId, userId)
+      : null;
   }
 
   /** The text file-service read out of a stored file, whole. */

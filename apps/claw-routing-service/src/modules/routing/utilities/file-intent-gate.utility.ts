@@ -65,14 +65,6 @@ function libraryPart(answer: ModelFileAnswer): Pick<FileIntent, 'library' | 'des
   };
 }
 
-/** A listed file called by its name, or by its handle in small letters, is the file it says. */
-function handleOf(written: string, { items }: FileManifest): string {
-  const name = written.trim().toLowerCase();
-  const byHandle = items.find((item) => item.handle.toLowerCase() === name);
-  const byName = items.filter((item) => item.name.toLowerCase() === name);
-  return (byHandle ?? (byName.length === 1 ? byName[0] : undefined))?.handle ?? written;
-}
-
 function isSentence(reply: string | undefined): reply is string {
   return reply !== undefined && reply !== '' && !reply.toLowerCase().startsWith(FILE_REPLY_COPIED);
 }
@@ -250,12 +242,7 @@ export function gateFileIntent(
   limits: FileUnderstandingLimits,
   previousTurnKind?: string,
 ): FileIntent {
-  const sources = answer.sources.map((written) => handleOf(written, manifest));
-  const intent = withLikelyFile(
-    baseIntent({ ...answer, sources }, confidence),
-    manifest,
-    previousTurnKind,
-  );
+  const intent = withLikelyFile(baseIntent(answer, confidence), manifest, previousTurnKind);
   // A plain answer is never a refusal: a question about fraud is not fraud.
   if (confidence < limits.askConfidence || intent.action === FileAction.ANSWER_ONLY) {
     return { ...intent, action: FileAction.ANSWER_ONLY, ambiguity: null, refusal: null };
@@ -285,6 +272,16 @@ export function gateFileIntent(
 
 function sameFormats(left: FileIntent, right: FileIntent): boolean {
   return left.outputFormats.join() === right.outputFormats.join();
+}
+
+/** "Sound only" with a video sent in the same message: the words are clear, whatever a model says. */
+export function isWorkOnAttached(words: FileIntent | null): boolean {
+  return (
+    words !== null &&
+    FILE_NEEDS_SOURCE_ACTIONS.has(words.action) &&
+    words.sources.length > 0 &&
+    words.sources.every((handle) => handle.startsWith('ATT'))
+  );
 }
 
 /**
@@ -324,8 +321,15 @@ export function settleWithWords(gated: FileIntent, words: FileIntent | null): Fi
     gated.action === FileAction.SEND_FILE &&
     words.action === FileAction.CONVERT &&
     words.outputFormats.length > 0;
+  const isIgnored = gated.action === FileAction.ANSWER_ONLY && isWorkOnAttached(words);
   const isMisread =
-    isNoDelivery || isUnfinished || isSwapped || lostTheSource || tookTheRequest || lostAFile;
+    isIgnored ||
+    isNoDelivery ||
+    isUnfinished ||
+    isSwapped ||
+    lostTheSource ||
+    tookTheRequest ||
+    lostAFile;
   return gated.action === FileAction.ASK || isMisread
     ? {
         ...words,

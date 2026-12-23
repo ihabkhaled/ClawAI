@@ -20,7 +20,15 @@
 
 import { HttpStatus, Logger } from '@nestjs/common';
 import { DOCUMENT_TEXT_MAX_CHARS } from '../../modules/files/constants/extract-text.constants';
-import type { BoundedSheets, SheetRows, TableLimits } from '../types/sheet-rows.types';
+import type {
+  BoundedSheets,
+  SheetCell,
+  SheetCells,
+  SheetRows,
+  TableLimits,
+  WorkbookCells,
+  WorksheetEntry,
+} from '../types/sheet-rows.types';
 import { BoundedRows } from './bounded-rows.utility';
 import StreamZip from 'node-stream-zip';
 import { BusinessException } from '../errors/business.exception';
@@ -37,11 +45,18 @@ import {
   PPTX_SLIDE_ENTRY_PATTERN,
   XLSX_BEFORE_A,
   XLSX_CELL_COLUMN,
+  XLSX_CELL_REFERENCE,
   XLSX_COLUMN_LETTERS,
+  XLSX_LINK_ID,
+  XLSX_LINK_TARGET,
   XLSX_MAX_COLUMNS,
   XLSX_SHARED_STRINGS_ENTRY,
+  XLSX_SHEET_LINK,
+  XLSX_SHEET_NAME,
   XLSX_WORKBOOK_ENTRY,
+  XLSX_WORKBOOK_LINKS_ENTRY,
   XLSX_WORKSHEET_ENTRY_PATTERN,
+  XLSX_WORKSHEETS_FOLDER,
 } from '../../modules/files/constants/ooxml.constants';
 
 const logger = new Logger('OoxmlParserUtility');
@@ -60,17 +75,13 @@ export async function extractTextFromXlsx(filePath: string): Promise<string> {
     const entryNames = await readEntryNames(zip);
     const budget = new EntryBudget();
     const sharedStrings = await readSharedStrings(zip, entryNames, budget);
-    const sheetNames = await readSheetNames(zip, entryNames, budget);
-
-    const worksheetEntries = entryNames
-      .filter((name) => XLSX_WORKSHEET_ENTRY_PATTERN.test(name))
-      .sort(byTrailingNumber);
+    const worksheets = await readWorksheets(zip, entryNames, budget);
 
     const blocks: string[] = [];
     // A shared string can be repeated by every cell: stop once the text is over the document limit,
     // which the caller cuts and says so.
     let room = DOCUMENT_TEXT_MAX_CHARS + 1;
-    for (const [index, entryName] of worksheetEntries.entries()) {
+    for (const { name, entryName } of worksheets) {
       if (room <= 0) {
         break;
       }
@@ -80,13 +91,12 @@ export async function extractTextFromXlsx(filePath: string): Promise<string> {
       if (rows.length === 0) {
         continue;
       }
-      const heading = sheetNames.at(index) ?? `Sheet ${String(index + 1)}`;
-      blocks.push(`# Sheet: ${heading}\n${rows.join('\n')}`);
+      blocks.push(`# Sheet: ${name}\n${rows.join('\n')}`);
     }
 
     const text = blocks.join('\n\n');
     logger.debug(
-      `extractTextFromXlsx: ${String(worksheetEntries.length)} sheet(s), ${String(text.length)} chars`,
+      `extractTextFromXlsx: ${String(worksheets.length)} sheet(s), ${String(text.length)} chars`,
     );
     return text;
   } finally {
@@ -107,24 +117,66 @@ export async function extractSheetsFromXlsx(
     const entryNames = await readEntryNames(zip);
     const budget = new EntryBudget();
     const sharedStrings = await readSharedStrings(zip, entryNames, budget);
-    const sheetNames = await readSheetNames(zip, entryNames, budget);
-    const worksheetEntries = entryNames
-      .filter((name) => XLSX_WORKSHEET_ENTRY_PATTERN.test(name))
-      .sort(byTrailingNumber);
+    const worksheets = await readWorksheets(zip, entryNames, budget);
     const collected = new BoundedRows(limits);
     const sheets: SheetRows[] = [];
-    for (const [index, entryName] of worksheetEntries.entries()) {
+    for (const { name, entryName } of worksheets) {
       if (collected.full) {
         break;
       }
       const xml = await readEntryText(zip, entryName, budget);
       addSheetCells(xml, sharedStrings, limits.maxColumns, collected);
-      const name = sheetNames.at(index) ?? `Sheet ${String(index + 1)}`;
       sheets.push({ name, rows: collected.takeTable() });
     }
     return { sheets, cut: collected.cut };
   } finally {
     await closeQuietly(zip);
+  }
+}
+
+/**
+ * Every filled cell of a workbook with the address it really has. The plain text leaves out blank rows
+ * and missing cells, so an edit planned from it could land in the wrong cell (2026-12-23).
+ */
+export async function extractCellsFromXlsx(
+  filePath: string,
+  maxChars: number,
+): Promise<WorkbookCells> {
+  const zip = new StreamZip.async({ file: filePath, storeEntries: true });
+  try {
+    const entryNames = await readEntryNames(zip);
+    const budget = new EntryBudget();
+    const sharedStrings = await readSharedStrings(zip, entryNames, budget);
+    const sheets: SheetCells[] = [];
+    let room = maxChars;
+    for (const { name, entryName } of await readWorksheets(zip, entryNames, budget)) {
+      const cells: SheetCell[] = [];
+      sheets.push({ name, cells });
+      for (const cell of filledCells(await readEntryText(zip, entryName, budget), sharedStrings)) {
+        room -= cell.ref.length + cell.value.length + (cell.formula?.length ?? 0);
+        if (room < 0) {
+          return { sheets, cut: true };
+        }
+        cells.push(cell);
+      }
+    }
+    return { sheets, cut: false };
+  } finally {
+    await closeQuietly(zip);
+  }
+}
+
+/** Cells without an address of their own are left out: nothing can be planned for them. */
+function* filledCells(xml: string, sharedStrings: string[]): Generator<SheetCell> {
+  for (const row of eachElement(xml, 'row')) {
+    for (const { attributes, inner } of eachElement(row.inner, 'c')) {
+      const ref = XLSX_CELL_REFERENCE.exec(attributes)?.[1];
+      const value = readCellValue(attributes, inner, sharedStrings);
+      const formula = elementsOf(inner, 'f').at(0)?.inner ?? '';
+      if (ref !== undefined && (value !== '' || formula !== '')) {
+        yield { ref, value, ...(formula === '' ? {} : { formula: decodeXmlEntities(formula) }) };
+      }
+    }
   }
 }
 
@@ -250,18 +302,50 @@ async function readSharedStrings(
   );
 }
 
-async function readSheetNames(
+/**
+ * The worksheets in tab order with their own names. The number in a part's name says nothing about
+ * either: a workbook whose tabs were moved links them through its relationships. Without readable
+ * links the parts are taken in the order of their numbers.
+ */
+async function readWorksheets(
   zip: StreamZip.StreamZipAsync,
   entryNames: string[],
   budget: EntryBudget,
-): Promise<string[]> {
-  if (!entryNames.includes(XLSX_WORKBOOK_ENTRY)) {
-    return [];
-  }
-  const xml = await readEntryText(zip, XLSX_WORKBOOK_ENTRY, budget);
-  return [...xml.matchAll(/<sheet\b[^<>]*\bname="([^"]*)"/g)].map((match) =>
-    decodeXmlEntities(match[1] ?? ''),
+): Promise<WorksheetEntry[]> {
+  const workbook = entryNames.includes(XLSX_WORKBOOK_ENTRY)
+    ? await readEntryText(zip, XLSX_WORKBOOK_ENTRY, budget)
+    : '';
+  const links = entryNames.includes(XLSX_WORKBOOK_LINKS_ENTRY)
+    ? await readEntryText(zip, XLSX_WORKBOOK_LINKS_ENTRY, budget)
+    : '';
+  const targets = new Map(
+    [...links.matchAll(/<Relationship\b[^<>]*>/g)].map(([tag]) => [
+      attributeOf(tag, XLSX_LINK_ID),
+      attributeOf(tag, XLSX_LINK_TARGET).replace(/^\/?(?:xl\/)?/u, 'xl/'),
+    ]),
   );
+  const tabs = [...workbook.matchAll(/<sheet\b[^<>]*>/g)].map(([tag]) => ({
+    name: attributeOf(tag, XLSX_SHEET_NAME),
+    entryName: targets.get(attributeOf(tag, XLSX_SHEET_LINK)) ?? '',
+  }));
+  const linked = tabs.filter(
+    ({ entryName }) =>
+      entryName.startsWith(XLSX_WORKSHEETS_FOLDER) && entryNames.includes(entryName),
+  );
+  if (linked.length > 0) {
+    return linked;
+  }
+  return entryNames
+    .filter((name) => XLSX_WORKSHEET_ENTRY_PATTERN.test(name))
+    .sort(byTrailingNumber)
+    .map((entryName, index) => ({
+      name: tabs.at(index)?.name ?? `Sheet ${String(index + 1)}`,
+      entryName,
+    }));
+}
+
+function attributeOf(tag: string, pattern: RegExp): string {
+  return decodeXmlEntities(pattern.exec(tag)?.[1] ?? '');
 }
 
 function parseSheetRows(xml: string, sharedStrings: string[], maxChars: number): string[] {

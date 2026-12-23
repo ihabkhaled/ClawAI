@@ -2504,6 +2504,11 @@
         },
         {
           "method": "GET",
+          "route": "/internal/files/:id/cells",
+          "source": "apps/claw-file-service/src/modules/files/controllers/files-internal.controller.ts"
+        },
+        {
+          "method": "GET",
           "route": "/internal/files/:id/chunks",
           "source": "apps/claw-file-service/src/modules/files/controllers/files-internal.controller.ts"
         },
@@ -15166,7 +15171,7 @@
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 619
+        "testFiles": 620
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -15186,7 +15191,7 @@
       },
       "claw-file-service": {
         "runner": "vitest",
-        "testFiles": 196
+        "testFiles": 197
       },
       "claw-frontend": {
         "runner": "vitest",
@@ -16278,7 +16283,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 71,
-    "endpointCount": 1225,
+    "endpointCount": 1226,
     "envVarCount": 429,
     "eventCount": 200,
     "frontendRouteCount": 226,
@@ -16290,7 +16295,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5120,
+    "totalTestFiles": 5122,
     "workspaceCount": 35
   }
 }

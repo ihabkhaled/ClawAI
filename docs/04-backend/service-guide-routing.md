@@ -629,20 +629,24 @@ such as `ATT1`), the same classifier call also fills `turnIntent.file`. There is
   the request, or the file would say "put this in Word". "Make it shorter" about the last answer, with no file and no type
   named, stays in chat. A delete never guesses, and a send that names a stored file looks that file up. "Find my pdf files" lists that type only.
   Of earlier files with one name the newest is meant ("sound only" after a smaller copy of a clip), unless the work joins files.
-- **A file sent with the request wins** (`sourcesMeant`): when the model names only earlier files, the attached one is used unless the
-  message names the earlier file or says "previous", "old", "السابق" (`FILE_EARLIER_WORDS`). A handle that is not on the list counts as
-  no answer, so the likely file is taken, and several still ask. A file name nobody listed still asks.
-- **A slip of the model does not cost the request:** "none" as a refusal, an unknown kind of question or a copied field is ignored; an
-  unknown refusal or operation still asks. The log then says which part was unreadable (`classify: file part unreadable (ops.0.type:…)`),
-  never what was said.
+- **A file sent with the request wins** (`sourcesMeant`): when the model names only the handles of earlier files, the attached one is used
+  unless the message names the earlier file or says "previous", "old", "السابق" (`FILE_EARLIER_WORDS`). A listed file is found by its
+  handle, its name, both ("ATT1 (report.pdf)") or the name without its type; of two with one name the attached one is meant, then the
+  newest. A word that is neither listed nor in the message was made up: the likely file is taken, and several still ask. A file name
+  nobody listed asks, and a delete is never settled by a shared name.
+- **A slip of the model does not cost the request:** "none" as a refusal, an unknown kind of question or a copied field is ignored, and an
+  operation written as the action ("sort"), or work with no action, is an edit. An unknown action, refusal or operation still asks. The
+  log then says which part was unreadable (`classify: file part unreadable (action:invalid_value)`), never what was said.
 - **Tables and page writing:** the model sees no table, so a column called by its name ("sort by age"), or a column number
   the user did not write (a guess: "only people over 30" filtered the city), is left to chat, which plans the change with the table
   open (`withoutGuessedColumns`). Page numbers or a watermark that the model also calls new words are checked by a short question
   first, because a new text loses the page layout. "Crop to a square" is a resize that fills the shape.
 - Finding, deleting and sending a file are published as an ordinary text turn; chat does the work from `turnIntent.file`.
 - A user's local-only choice keeps the message away from cloud models here too.
-- Measured on the live site with the real model (v1.328.0, 2026-12-23): 95 of 100 short messages in 34 languages and dialects read
-  right. `apps/claw-routing-service/scripts/classifier-accuracy.mjs` sends 100 cases of the test table to the real model (paid; `--dry-run` sends nothing, `--export <file>` writes the cases).
+- Measured on the live site with the real model (2026-12-23): of 100 short messages in 34 languages and dialects 95 were right on
+  v1.328.0 and 100 on v1.328.2. `apps/claw-routing-service/scripts/classifier-accuracy.mjs` sends 100 cases of the test table to the real model (paid; `--dry-run` sends nothing, `--export <file>` writes the cases).
+- Work on a file sent in the same message is followed when the words say it whole ("sound only" with a video), also when the
+  model answers that it is chat. About an earlier file the model's reading stands.
 
 | Setting (`routing.`)             | Default | Bounds          | What                                      |
 | -------------------------------- | ------- | --------------- | ----------------------------------------- |

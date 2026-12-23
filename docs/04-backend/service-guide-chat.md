@@ -2335,6 +2335,18 @@ Production job (Free plan): the search ran (153 sources, vendor money spent) and
 | `FileLibraryManager`     | Search, delete card, send card                                                                         |
 | `SurfaceFileTurnManager` | Decides if a send on Compare, Consensus, Escalation or a lab is file work and queues it as a chat turn |
 
+**How a change to an Office file is planned (`office-edit-plan.utility.ts`)**
+
+- The model is told today's date, so "next month" has a meaning, and that a new row or column needs no values. An empty
+  plan is only for what the program cannot do or what the file does not hold.
+- A workbook is shown by address (`B2="1500"`), with the first free column and row of each sheet, from
+  `AttachmentInfoClient.cells`. When that read fails the plain text is used, as before.
+- Each `set_cell` says what the cell holds now (`was`). A plan that is wrong about it is refused and the next writer is
+  asked: a miscounted address never overwrites another cell. So is an amount alone in an empty row that nothing names,
+  unless the person named that cell, and a formula in an appended row, which would stand there as text.
+- Before the plan goes to the worker, null becomes an empty cell, a plain sum written as a value becomes a formula, and
+  keys the worker does not know are left out.
+
 **How a file is made (`file-route.utility.ts`)**
 
 - One rule: a way is taken only when every asked operation has a place in it and every source is read by it. What one

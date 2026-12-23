@@ -171,6 +171,26 @@ describe('the engines', () => {
     expect(unsure.transform).not.toHaveBeenCalled();
   });
 
+  it('reads a workbook by address and never writes over a cell the plan is wrong about', async () => {
+    const cells = {
+      sheets: [{ name: 'Budget', cells: [{ ref: 'B2', value: '400' }] }],
+      cut: false,
+    };
+    const change = (was: string): string =>
+      JSON.stringify({ operations: [{ kind: 'set_cell', cell: 'B2', value: 500, was }] });
+    const intent = reading({ action: FileAction.EDIT, outputFormats: ['same'] });
+    const right = after('budget.xlsx', { planner: change('400'), cells });
+    const wrong = after('budget.xlsx', { planner: change('Rent'), cells });
+
+    await right.send('change the total to 500', intent);
+    const outcome = await wrong.send('change the total to 500', intent);
+
+    const content = '{"operations":[{"kind":"set_cell","cell":"B2","value":500}]}';
+    expect(jobOf(right)).toMatchObject({ texts: [{ format: 'json', content }] });
+    expect(replyOf(outcome).response.content).toBe(FILE_TURN_REPLIES.en.badEdit);
+    expect(wrong.transform).not.toHaveBeenCalled();
+  });
+
   it('lays a Word file out as a PDF from its own text and says the design is gone', async () => {
     const harness = after('letter.docx');
 

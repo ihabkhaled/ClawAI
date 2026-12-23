@@ -109,6 +109,12 @@ export function deleteFile(storagePath: string): void {
   }
 }
 
+/** Where a stored file is, for a reader that opens it itself. Never outside the storage folder. */
+export function storedFilePath(storagePath: string): string {
+  ensureWithinStorageRoot(storagePath, AppConfig.get().FILE_STORAGE_PATH);
+  return storagePath;
+}
+
 /** A download as a stream: the file is never held whole in memory or read in one blocking call. */
 export async function openStoredFile(storagePath: string): Promise<StoredFileStream> {
   const config = AppConfig.get();

@@ -2477,6 +2477,11 @@
       },
       {
         "method": "GET",
+        "route": "/internal/files/:id/cells",
+        "source": "apps/claw-file-service/src/modules/files/controllers/files-internal.controller.ts"
+      },
+      {
+        "method": "GET",
         "route": "/internal/files/:id/chunks",
         "source": "apps/claw-file-service/src/modules/files/controllers/files-internal.controller.ts"
       },
@@ -6171,5 +6176,5 @@
     ]
   },
   "generated": true,
-  "total": 1225
+  "total": 1226
 }

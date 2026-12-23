@@ -54,7 +54,7 @@
     },
     "claw-chat-service": {
       "runner": "vitest",
-      "testFiles": 619
+      "testFiles": 620
     },
     "claw-client-logs-service": {
       "runner": "vitest",
@@ -74,7 +74,7 @@
     },
     "claw-file-service": {
       "runner": "vitest",
-      "testFiles": 196
+      "testFiles": 197
     },
     "claw-frontend": {
       "runner": "vitest",
@@ -142,5 +142,5 @@
     }
   },
   "generated": true,
-  "total": 5120
+  "total": 5122
 }

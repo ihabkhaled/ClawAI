@@ -126,6 +126,7 @@ the caller's own, the same rule `FilesService.getFile` uses.
 | Method | Path                                | Description                                                                 |
 | ------ | ----------------------------------- | --------------------------------------------------------------------------- |
 | GET    | /internal/files/:id/content         | The payload chat-service attaches to a turn                                 |
+| GET    | /internal/files/:id/cells           | The filled cells of a workbook by their real address, for the edit planner  |
 | GET    | /internal/files/:id/ingestion-state | Cheap readiness poll — status and text length, no text                      |
 | GET    | /internal/files/:id/chunks          | Chunks, for retrieval                                                       |
 | POST   | /internal/files/:id/video-frames    | JPEG frames of a processed video (batch 7), owner-checked                   |
@@ -997,6 +998,13 @@ extracted per request in a temp dir and cached in Redis for 10 minutes keyed by
 (file, timestamp). Only the thumbnail lives on the row. 404 for a non-owner,
 409 until processed (or when processing failed), 400 past `durationMs`, 401
 without the service token. chat-service calls it in batch 8.
+
+**Cells by address (2026-12-23).** The text of a workbook leaves out blank rows and missing cells, which is
+fine for reading and wrong for changing: an edit planned from it could land in another cell. The internal
+`GET /internal/files/:id/cells?userId=` reads the stored file itself and answers
+`{ sheets: [{ name, cells: [{ ref, value, formula? }] }], cut }`, up to `DOCUMENT_TEXT_MAX_CHARS` characters.
+Owner only; a stranger's id and a file that is no XLSX answer 404. Sheets come in tab order with the name on
+their own tab, followed through the workbook's relationships, in this answer and in the text.
 
 **Media facts for chat (batch 8).** The internal `GET /internal/files/:id/content`
 adds `media: { durationMs, width, height, hasAudio, failureReason }` for a

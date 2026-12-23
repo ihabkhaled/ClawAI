@@ -562,6 +562,68 @@ describe('a follow-up whose reading names the work but not the file', () => {
     expect(gate(erase, files, { message: 'delete it' }).fileIntent?.sources).not.toContain('ATT1');
   });
 
+  it('follows clear words about the file just sent when the model calls them chat', () => {
+    const clip = chatWith(['ATT1', 'clip.mp4'], ['FILE1', 'old.mp4']);
+    const chat = { action: 'answer_only', sources: ['ATT1'] };
+    const sound = { action: 'convert', sources: ['ATT1'], outputFormats: ['mp3'] };
+    for (const message of ['صوت بس', 'sound only']) {
+      expect(gate(chat, clip, { message }).fileIntent).toMatchObject(sound);
+      expect(gate(undefined, clip, { message, kind: 'TEXT' }).fileIntent).toMatchObject(sound);
+    }
+    for (const message of ['the sound is bad', 'who is speaking in the audio', 'audio?']) {
+      expect(gate(undefined, clip, { message, kind: 'TEXT' }).fileIntent ?? null).toBeNull();
+    }
+    // Nothing sent now: "sound only" may be about the talk.
+    const earlier = chatWith(['FILE1', 'old.mp4']);
+    const later = gate(undefined, earlier, { message: 'sound only', kind: 'TEXT' });
+    expect(later.fileIntent ?? null).toBeNull();
+  });
+
+  it('finds the file however the model writes it, and still asks before a delete', () => {
+    const files = chatWith(
+      ['ATT1', 'report.pdf'],
+      ['FILE1', 'report.docx'],
+      ['FILE2', 'report.pdf'],
+      ['FILE3', 'cv.docx'],
+      ['FILE4', 'cv.docx'],
+    );
+    const read = (source: string, message: string, action = 'edit'): unknown =>
+      gate({ action, sources: [source], ops: [{ type: 'page_numbers' }] }, files, { message })
+        .fileIntent?.sources;
+    for (const source of [
+      'report.pdf',
+      'Report',
+      'ATT1: report.pdf',
+      'att1 (report.pdf)',
+      'attached',
+    ]) {
+      expect(read(source, 'add page numbers')).toEqual(['ATT1']);
+    }
+    expect(read('cv.docx', 'add page numbers to cv.docx')).toEqual(['FILE3']);
+    expect(read('report.pdf', 'delete report.pdf', 'delete_files')).toEqual([]);
+    expect(read('cv', 'number the cv')).toEqual(['FILE3']);
+  });
+
+  it('takes an operation written as the action, or no action beside work, as an edit', () => {
+    const table = chatWith(['ATT1', 'people.csv']);
+    const read = (file: object, message: string): unknown =>
+      gate({ sources: ['ATT1'], outputFormats: ['same'], ...file }, table, { message }).fileIntent;
+    const planned = { action: 'edit', sources: ['ATT1'], ops: [], changesWords: true };
+    expect(read({ action: 'sort' }, 'sort by name')).toMatchObject(planned);
+    expect(read({ action: 'Filter', changesWords: false }, 'only people over 30')).toMatchObject(
+      planned,
+    );
+    expect(read({ changesWords: true }, 'sort by name')).toMatchObject(planned);
+    expect(read({ action: null, ops: [{ type: 'dedupe' }] }, 'no doubles')).toMatchObject({
+      action: 'edit',
+      ops: [{ type: 'dedupe' }],
+    });
+    expect(read({}, 'sort by name')).toMatchObject({ action: 'ask' });
+    expect(read({ action: 'steal', changesWords: true }, 'sort by name')).toMatchObject({
+      action: 'ask',
+    });
+  });
+
   it('reads an answer that writes "none" or copies fields around it', () => {
     const table = chatWith(['ATT1', 'people.csv']);
     const answer = { action: 'convert', sources: ['ATT1'], outputFormats: ['pdf'] };

@@ -13,6 +13,7 @@ import { ArchiveTurnManager } from '../../../chat-messages/managers/archive-turn
 import { LinkFileTurnManager } from '../../../chat-messages/managers/link-file-turn.manager';
 import type { FileRenderBody } from '../../../chat-messages/types/file-render.types';
 import type { FileContentCandidate } from '../../../chat-messages/types/file-writer.types';
+import type { WorkbookCells } from '../../../chat-messages/types/workbook-cells.types';
 import type { LinkFileReply } from '../../../chat-messages/types/link-file-turn.types';
 import { turnIntentField } from '../../../chat-messages/utilities/turn-intent.utility';
 import { FileTurnOutcomeKind } from '../../enums/file-turn-outcome-kind.enum';
@@ -61,6 +62,8 @@ export type HarnessOptions = {
   writer?: FileContentCandidate | null;
   /** What file-service read out of every stored file. */
   storedText?: string;
+  /** What file-service says the workbook holds, by address. */
+  cells?: WorkbookCells;
   /** Replaces the converter's answers, one per call. */
   jobs?: FileTransformResult[][];
 };
@@ -273,6 +276,7 @@ export function buildHarness(
   const edits = new OfficeEditPlanManager(
     {
       textOnly: vi.fn(async () => [{ extractedText: options.storedText ?? 'Total 400' }]),
+      cells: vi.fn(async () => options.cells ?? null),
     } as never,
     helper,
   );

@@ -5,6 +5,8 @@ import { MIME_TYPE_DOCX, MIME_TYPE_PPTX, MIME_TYPE_XLSX } from './file-processin
 
 export const XLSX_SHARED_STRINGS_ENTRY = 'xl/sharedStrings.xml';
 export const XLSX_WORKBOOK_ENTRY = 'xl/workbook.xml';
+export const XLSX_WORKBOOK_LINKS_ENTRY = 'xl/_rels/workbook.xml.rels';
+export const XLSX_WORKSHEETS_FOLDER = 'xl/worksheets/';
 export const XLSX_WORKSHEET_ENTRY_PATTERN = /^xl\/worksheets\/sheet\d+\.xml$/;
 
 export const DOCX_DOCUMENT_ENTRY = 'word/document.xml';
@@ -89,6 +91,14 @@ export const STORED_NAME_TAIL_MAX_CHARS = 120;
 export const UTF8_BOM_BYTES: readonly number[] = [0xef, 0xbb, 0xbf];
 export const XML_WHITESPACE: ReadonlySet<string> = new Set([' ', '\t', '\n', '\r']);
 
+/** A tab of the workbook: its name, and the link to the part that holds its cells. */
+export const XLSX_SHEET_NAME = /\sname="([^"]*)"/u;
+export const XLSX_SHEET_LINK = /\s\w+:id="([^"]*)"/u;
+export const XLSX_LINK_ID = /\sId="([^"]*)"/u;
+export const XLSX_LINK_TARGET = /\sTarget="([^"]*)"/u;
+
+/** A cell's whole reference. */
+export const XLSX_CELL_REFERENCE = /\br="([A-Z]{1,3}[1-9]\d{0,6})"/u;
 /** A cell reference's column letters. */
 export const XLSX_CELL_COLUMN = /\br="([A-Z]{1,3})\d+"/u;
 // invariant(provider-limit): 26 column letters, the code before 'A', Excel's last column.

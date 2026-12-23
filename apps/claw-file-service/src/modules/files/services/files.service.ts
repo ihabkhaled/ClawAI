@@ -37,6 +37,7 @@ import {
 import {
   copyIntoStorage,
   readStagedFile,
+  storedFilePath,
   uniqueStoredName,
 } from '../../../common/utilities/file-storage.utility';
 import {
@@ -51,7 +52,9 @@ import {
   sendJsonAndWait,
   sendJsonWithBase64Field,
 } from '../../../common/utilities/streamed-json.utility';
+import { type WorkbookCells } from '../../../common/types/sheet-rows.types';
 import { type StoredFileStream } from '../../../common/types/stored-file.types';
+import { extractCellsFromXlsx } from '../../../common/utilities/ooxml-parser.utility';
 import {
   documentTextExtension,
   extractTextFromDocument,
@@ -65,6 +68,7 @@ import {
 import {
   EXTRACTION_NEVER_STARTED_MESSAGE,
   EXTRACTION_REQUIRED_MIME_TYPES,
+  MIME_TYPE_XLSX,
   UNREAD_BINARY_TEXT_BY_MIME,
 } from '../constants/file-processing.constants';
 import { throwIfSecurityRefused } from '../../../common/utilities/security-verdict.utility';
@@ -118,7 +122,10 @@ import {
   SCAN_ONLY_MAX_BASE64_LENGTH,
   SCAN_ONLY_MAX_DECODED_BYTES,
 } from '../constants/byte-scan.constants';
-import { EXTRACT_TEXT_SCANNED_PAGE_MIN_CHARS } from '../constants/extract-text.constants';
+import {
+  DOCUMENT_TEXT_MAX_CHARS,
+  EXTRACT_TEXT_SCANNED_PAGE_MIN_CHARS,
+} from '../constants/extract-text.constants';
 import { extractTextFromPdf } from '../../../common/utilities/pdf-parser.utility';
 import { PdfUnreadableError } from '../../../common/errors/pdf-unreadable.error';
 import { PdfPasswordProtectedError } from '../../../common/errors/pdf-password-protected.error';
@@ -719,6 +726,18 @@ export class FilesService {
     }
     const { content: _omitted, ...withoutContent } = answer;
     await sendJsonWithBase64Field(res, withoutContent, 'content', stored.stream, stored.sizeBytes);
+  }
+
+  /** Read from the stored file itself, never from the text kept beside it. */
+  async getWorkbookCells(id: string, userId: string): Promise<WorkbookCells> {
+    const file = await this.filesRepository.findById(id, { metadataOnly: true });
+    if (file?.userId !== userId || file.mimeType !== MIME_TYPE_XLSX) {
+      throw new EntityNotFoundException('Workbook', id);
+    }
+    this.logger.debug(`getWorkbookCells: reading the cells of ${id}`);
+    return contentReadBudget.run(file.sizeBytes, () =>
+      extractCellsFromXlsx(storedFilePath(file.storagePath), DOCUMENT_TEXT_MAX_CHARS),
+    );
   }
 
   private async openStoredContent(file: OwnerFileView): Promise<StoredFileStream | null> {

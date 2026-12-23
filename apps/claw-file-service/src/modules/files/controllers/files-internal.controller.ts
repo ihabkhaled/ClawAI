@@ -16,6 +16,7 @@ import { type Response } from 'express';
 import { Public } from '../../../app/decorators/public.decorator';
 import { ServiceTokenGuard } from '../../../app/guards/service-token.guard';
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
+import { type WorkbookCells } from '../../../common/types/sheet-rows.types';
 import { type FileChunk } from '../../../generated/prisma';
 import {
   type InternalFileContentQueryDto,
@@ -121,6 +122,17 @@ export class FilesInternalController {
       { includeContent: query.includeContent !== 'false' },
       res,
     );
+  }
+
+  /** The filled cells of a workbook by address, for a planner that changes single cells. */
+  @Public()
+  @Get(':id/cells')
+  async getCells(
+    @Param('id') fileId: string,
+    @Query(new ZodValidationPipe(internalFileContentQuerySchema))
+    query: InternalFileContentQueryDto,
+  ): Promise<WorkbookCells> {
+    return this.filesService.getWorkbookCells(fileId, query.userId);
   }
 
   /**

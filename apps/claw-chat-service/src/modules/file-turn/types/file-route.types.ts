@@ -12,6 +12,7 @@ import type {
 import type { FileRenderClient } from '../../chat-messages/clients/file-render.client';
 import type { FileHold, FileSlot } from '../../chat-messages/types/file-render.types';
 import type { FileContentCandidate, WriterJob } from '../../chat-messages/types/file-writer.types';
+import type { WorkbookCells } from '../../chat-messages/types/workbook-cells.types';
 import type { FileLibraryClient } from '../clients/file-library.client';
 import type { FileTransformClient } from '../clients/file-transform.client';
 import type { RenderedFileClient } from '../clients/rendered-file.client';
@@ -167,6 +168,8 @@ export type EditQuestion = {
   /** What a program does to it besides, so the planner leaves that alone. */
   others: readonly FileOp[];
   text: string;
+  /** The cells of a workbook by address; without them its plain text has to do. */
+  cells?: WorkbookCells;
   maxChars: number;
 };
 

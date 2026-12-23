@@ -57,6 +57,7 @@ import { fallbackFileIntent } from './file-fallback.utility';
 import { languageOfWords } from './file-language.utility';
 import {
   gateFileIntent,
+  isWorkOnAttached,
   kindForFileIntent,
   settleWithWords,
   withSearchKind,
@@ -277,9 +278,9 @@ function readFileIntent(
     return isNewContent ? null : rejectedFileIntent(answer, request, manifest, limits);
   }
   const { message, previousTurnKind } = request;
-  return !parsed.success && namesFileWork(file)
-    ? fallbackFileIntent({ message, manifest, previousTurnKind }, limits)
-    : null;
+  const words = fallbackFileIntent({ message, manifest, previousTurnKind }, limits);
+  const isClear = answer.intent === 'TEXT' && isWorkOnAttached(words);
+  return isClear || (!parsed.success && namesFileWork(file)) ? words : null;
 }
 
 function primaryLanguage(tag: string): string {

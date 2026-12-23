@@ -15,7 +15,7 @@ import {
   FILE_EARLIER_WORDS,
   FILE_JOINING_OPS,
   FILE_NEEDS_SOURCE_ACTIONS,
-  LISTED_HANDLE,
+  HANDLE_THEN_NAME,
 } from '../constants/file-intent-answer.constants';
 import { FILE_AFTER_HOST } from '../constants/file-manifest.constants';
 import { FILE_LATIN_TERM } from '../constants/file-text.constants';
@@ -118,31 +118,74 @@ function saysEarlier(text: string): boolean {
   );
 }
 
+function withoutExtension(name: string): string {
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? name.slice(0, dot) : name;
+}
+
 /**
- * The files a short request means when the model names the wrong ones. A file sent with "add page
- * numbers" is the file to number, not the one the last answer made; and a handle nobody listed says
- * only that a file is meant. Empty means: find the likely one.
+ * The listed file the model wrote: its handle, its name, both, or the name without its type. Of several
+ * with one name the attached one is meant, then the newest; but a delete is never settled that way.
+ */
+function listedFile(
+  written: string,
+  { items }: FileManifest,
+  action: FileAction,
+): FileManifestItem | undefined {
+  const text = written.trim().toLowerCase();
+  const byHandle = (handle?: string): FileManifestItem | undefined =>
+    items.find((item) => item.handle.toLowerCase() === handle);
+  const named = items.filter((item) => item.name.toLowerCase() === text);
+  if (action === FileAction.DELETE_FILES) {
+    return byHandle(text) ?? (named.length === 1 ? named[0] : undefined);
+  }
+  const alike =
+    named.length > 0
+      ? named
+      : items.filter((item) => withoutExtension(item.name.toLowerCase()) === text);
+  const attached = alike.filter((item) => item.handle.startsWith('ATT'));
+  const pool = attached.length > 0 ? attached : alike;
+  const isOneName = new Set(pool.map((item) => item.name.toLowerCase())).size === 1;
+  const isSure = pool.length === 1 || (attached.length === 0 && isOneName);
+  return byHandle(text) ?? (isSure ? pool[0] : byHandle(HANDLE_THEN_NAME.exec(text)?.[1]));
+}
+
+/**
+ * The files a short request means, as handles. A file sent with "add page numbers" is the file to
+ * number, not the one the last answer made; and a word that is neither listed nor in the message was made
+ * up, so it says only that a file is meant. Empty means: find the likely one.
  */
 export function sourcesMeant(
   { action, sources }: { action: FileAction; sources: readonly string[] },
   message: string,
   manifest: FileManifest,
 ): string[] {
-  const listed = (written: string): FileManifestItem | undefined =>
-    manifest.items.find((item) => item.handle === written.trim().toUpperCase());
-  const isUnlisted = (written: string): boolean =>
-    LISTED_HANDLE.test(written.trim()) && listed(written) === undefined;
   const text = normalizeFileText(message);
   const attached = attachedNow(manifest);
-  const isNamed = ({ name }: FileManifestItem): boolean =>
-    text.includes(normalizeFileText(name)) && attached.every((item) => item.name !== name);
-  const isForgotten = (written: string): boolean => {
-    const item = listed(written);
-    return item?.handle.startsWith('FILE') === true && !isNamed(item);
+  const read = sources.map((written) => ({
+    written,
+    item: listedFile(written, manifest, action),
+  }));
+  const isMadeUp = ({ written, item }: (typeof read)[number]): boolean => {
+    const name = written.trim();
+    return (
+      item === undefined &&
+      !['PASTE', 'THREAD'].includes(name) &&
+      withoutExtension(name) === name &&
+      (name === '' || !text.includes(normalizeFileText(name)))
+    );
   };
+  // A handle is easily mixed up; a whole file name is written on purpose.
+  const isForgotten = ({ written, item }: (typeof read)[number]): boolean =>
+    item?.handle.startsWith('FILE') === true &&
+    written.trim().toUpperCase().startsWith(item.handle) &&
+    (!text.includes(normalizeFileText(item.name)) ||
+      attached.some((sent) => sent.name === item.name));
   const isWork = FILE_NEEDS_SOURCE_ACTIONS.has(action);
-  const forgotNew = attached.length > 0 && !saysEarlier(text) && sources.every(isForgotten);
-  return isWork && (forgotNew || sources.every(isUnlisted)) ? [] : [...sources];
+  const forgotNew = attached.length > 0 && !saysEarlier(text) && read.every(isForgotten);
+  return isWork && (forgotNew || read.every(isMadeUp))
+    ? []
+    : read.map(({ written, item }) => item?.handle ?? written);
 }
 
 /** A new lock may go on a file made from the last answer; taking one off needs the locked file. */
