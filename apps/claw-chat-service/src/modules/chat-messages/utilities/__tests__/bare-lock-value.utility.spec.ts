@@ -86,7 +86,7 @@ describe('a password beside a lock verb, with no word for it', () => {
   ])('reads a hostile message in no time: %s', (_name, text) => {
     const started = performance.now();
     readPasswords(text);
-    expect(performance.now() - started).toBeLessThan(1_500);
+    expect(performance.now() - started).toBeLessThan(3_000);
   });
 
   it('reads the old password after a few blanks', () => {

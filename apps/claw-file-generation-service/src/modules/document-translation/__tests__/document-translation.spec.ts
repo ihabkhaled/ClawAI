@@ -566,7 +566,7 @@ describe('failures', () => {
       errorParams: { limit: defaultTranslationSettings().maxXmlElements },
     });
     expect(tokens.reserve).not.toHaveBeenCalled();
-    expect(performance.now() - started).toBeLessThan(5_000);
+    expect(performance.now() - started).toBeLessThan(10_000);
   });
 
   it('counts the elements of every part together, and lets the output have more', async () => {

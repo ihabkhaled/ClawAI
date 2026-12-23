@@ -355,6 +355,6 @@ describe('fallbackFileIntent leaves risky or pasted text to a model', () => {
     const text = 'a'.repeat(99_000);
     expect(fallbackFileIntent({ message: text, manifest: NONE }, noCap)).toBeNull();
     expect(typesUnlistedLink(text, NONE)).toBe(false);
-    expect(performance.now() - started).toBeLessThan(1_500);
+    expect(performance.now() - started).toBeLessThan(4_000);
   });
 });

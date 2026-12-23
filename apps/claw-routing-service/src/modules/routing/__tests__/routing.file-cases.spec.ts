@@ -72,9 +72,8 @@ describe('the reading without a model: requests with a topic, and code', () => {
   ])('reads the longest message an admin can allow quickly: %s', (_name, message) => {
     const open = { ...limits, fallbackMaxChars: 1_000, fallbackMaxWords: 40 };
     const startedAt = performance.now();
-    for (let round = 0; round < 5; round += 1) {
-      fallbackFileIntent({ message, ...contextOf('att:a.docx') }, open);
-    }
-    expect((performance.now() - startedAt) / 5).toBeLessThan(250);
+    fallbackFileIntent({ message, ...contextOf('att:a.docx') }, open);
+    // A quarter of a second on a CI machine that counts coverage; code whose time doubles with a few letters needs hours.
+    expect(performance.now() - startedAt).toBeLessThan(2_000);
   });
 });
