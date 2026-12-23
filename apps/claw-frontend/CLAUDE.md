@@ -50,6 +50,15 @@ View (TSX) -> Controller (Hook) -> Service -> Repository/API
 
 ---
 
+## The harness panel is in the app language (2026-12-23)
+
+Every request carries the page's language in `Accept-Language` (`lib/http-client.ts`, `utilities/sse.utility.ts`, source
+`utilities/app-language.utility.ts`: URL locale first). A stage the server words in English is shown by its id through
+`resolveShownStage` (`constants/harness-stage.constants.ts` rules, the `harnessStage` dictionary group in
+`locales/harness-stage/<locale>.ts`); a new server stage needs its rule and 13 translations, and an unknown id falls
+back to the server text. Never render `stage.label`, `stage.description`, `stage.actorName` or `stage.status` raw.
+Details: docs/05-frontend/i18n-implementation.md.
+
 ## A new billing surface needs a usage label (2026-11-29)
 
 Every `PaygSurface` has a line on the usage page: add it to the surface label map in

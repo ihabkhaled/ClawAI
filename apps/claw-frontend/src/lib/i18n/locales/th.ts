@@ -20,6 +20,7 @@ import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessTh } from './feature-access/th';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
 import { fileStudioTh } from './file-studio/th';
+import { harnessStageTh } from './harness-stage/th';
 import { highlightPlansTh } from './highlight-plans/th';
 import { highlightsTh } from './highlights/th';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -4912,6 +4913,7 @@ export const th: TranslationDictionary = {
   adminCredit: ADMIN_CREDIT_TRANSLATIONS.th.admin,
   researchProviderTemplates: RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS.th,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.th,
+  harnessStage: harnessStageTh,
   narration: NARRATION_TRANSLATIONS.th,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.th,
   researchProviderEdit: RESEARCH_PROVIDER_EDIT_TRANSLATIONS.th,

@@ -19,6 +19,7 @@ import type { DeepResearchDashboardLocaleTranslation } from '@/types/deep-resear
 import type { DeepResearchHubLocaleTranslation } from '@/types/deep-research-hub-i18n.types';
 import type { DeepResearchLocaleTranslation } from '@/types/deep-research-i18n.types';
 import type { DeepResearchJobsLocaleTranslation } from '@/types/deep-research-jobs-i18n.types';
+import type { HarnessStageLocaleTranslation } from '@/types/harness-stage.types';
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
 import type { HighlightPlansLocaleTranslation } from '@/types/highlight-plans-i18n.types';
 import type { CodeLabelsLocaleTranslation } from '@/types/i18n-code-labels.types';
@@ -4819,6 +4820,7 @@ export type TranslationDictionary = {
   };
   researchProviderTemplates: ResearchProviderTemplateLocaleTranslation;
   routerTrace: RouterTraceLocaleTranslation;
+  harnessStage: HarnessStageLocaleTranslation;
   narration: NarrationLocaleTranslation;
   researchPlatforms: ResearchPlatformsLocaleTranslation;
   researchProviderEdit: ResearchProviderEditLocaleTranslation;

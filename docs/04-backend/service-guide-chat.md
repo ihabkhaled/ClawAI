@@ -826,6 +826,9 @@ AUTO research is no longer a yes/no gate inside the POST. See
   `ResearchOrchestratorManager`: `ResearchGateService.plan()` →
   crawl (`SITE_CRAWL`, `maxPages`) → `followUpAfterCrawl()` → search
   (`SEARCH_THEN_FETCH`, `searchQuery`) → one merged bundle.
+- **Language** ([ADR-323](../13-adr/adr-323-the-work-log-speaks-the-apps-language-the-answer-the-messages.md)): work-log lines are in the app's language (`Accept-Language` →
+  `AppLanguageInterceptor` → `harnessLanguageOf`); a model line in another language is left out (`harnessLine`). The answer
+  follows the newest message (`linkedLanguageNoteFields`, on every chat turn).
 - `NarrationService` keeps the turn's work log in `claw:chat:narration:<threadId>`
   and streams each milestone as a `narration` frame; `storeAssistantResponse`
   copies it to `metadata.narration`. `ResearchProgressBridgeService` streams

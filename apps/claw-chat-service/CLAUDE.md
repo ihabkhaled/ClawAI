@@ -2318,6 +2318,9 @@ sends those queries with `round` = n and `excludeUrls` = every URL already read;
   research also stops the answer that follows: `carryStop` leaves a Redis marker (`claw:chat:stop-carry:<thread>`,
   20 s) that the next `register` on ANY replica consumes (the answer runs on whichever replica takes the job). A run
   replaced by a newer one (`STREAM_RUN_REPLACED_MESSAGE`, `wasReplaced`) is never carried.
+- **Language of the work log (ADR-323)**: a prompt that writes `thinking` or `narration` ends with `harnessLanguageRule(...)` and
+  its reply goes through `inHarnessLanguage`. Never write "in the user's language" in such a prompt: the planner also reads the
+  earlier chat and takes its language. The answer is the other way round: the newest message decides, never the app.
 - **Narration uses the existing kinds** (no new `NarrationKind`; UI strings follow): `BACK_TO_AI {round}`,
   `REPLANNED {round, queries}`, `SEARCH_STARTED {query, round, queries, languages}`, `SEARCH_DONE {count, warnings,
 providers, providerCount, round, queries, languages, duplicatesRemoved, reusedFromThread}` — the last four only

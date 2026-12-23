@@ -15,6 +15,7 @@ import { RuntimeV2Store } from '../repositories/runtime-v2.store';
 import type { RuntimeV2RoutingSelection } from '../types/runtime-v2-routing.types';
 import type { RuntimeV2BoundInput, RuntimeV2StartAck } from '../types/runtime-v2-store.types';
 import { runtimeV2MessageMetadataSchema } from '../types/runtime-v2-run.types';
+import { appLanguageField } from '../utilities/user-message-metadata.utility';
 import {
   resolveRuntimeRouting,
   runtimeV2AutoPlanFields,
@@ -141,6 +142,7 @@ export class RuntimeV2RunService {
         metadata: {
           ...this.runtimeMetadata(acknowledgement, request, false),
           ...this.attachmentMetadata(request),
+          ...appLanguageField(),
         },
       },
       resolvePlanLimit(entitlements, (limits) => limits.messagesPerDay),

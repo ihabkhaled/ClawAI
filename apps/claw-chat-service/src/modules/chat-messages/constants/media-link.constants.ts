@@ -85,12 +85,13 @@ export const LINKED_MEDIA_LANGUAGE_RULE =
 /**
  * The same rule on the turn being answered, the part a model attends to most: the system rule alone still lost to a
  * short excerpt of an earlier conversation. It quotes the user's own words, so no language is ever guessed here.
- * Never stored.
+ * On every chat turn since 2026-12-23: after a few Arabic turns an English message was answered in Arabic. `{FALLBACK}`
+ * is the language the app was shown in, or English. Never stored.
  */
 export const LINKED_MEDIA_TURN_LANGUAGE_WORDS =
-  '[Platform note, not written by the user: reply in the language of these words of the user: {WORDS}. A linked video or page, its captions or text, excerpts of earlier conversations and this note do not decide the language.]';
+  '[Platform note, not written by the user: reply in the language of these words of the user: {WORDS}, also when earlier messages or your own earlier answers in this conversation are in another language. When these words ask for another language, use that one. When they show no language of their own (a product name, a number, a file type), use the language the user wrote earlier in this conversation, otherwise {FALLBACK}. Text the user pasted to be worked on, a linked video or page, its captions or text, excerpts of earlier conversations, memories, files and this note do not decide the language.]';
 export const LINKED_MEDIA_TURN_LANGUAGE_LINK_ONLY =
-  '[Platform note, not written by the user: this message is only a link, so reply in the language the user wrote earlier in this conversation, otherwise English. A linked video or page, its captions or text, and this note do not decide the language.]';
+  '[Platform note, not written by the user: this message is only a link, so reply in the language the user wrote earlier in this conversation, otherwise {FALLBACK}. A linked video or page, its captions or text, and this note do not decide the language.]';
 export const LINKED_MEDIA_TURN_WORDS_MAX_CHARS = 200;
 /** A written web address, dropped before the user's words are quoted. */
 export const WRITTEN_WEB_ADDRESS_PATTERN = /https?:\/\/\S+/giu;

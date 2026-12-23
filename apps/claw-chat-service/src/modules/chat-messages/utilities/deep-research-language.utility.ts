@@ -33,7 +33,7 @@ function scriptCounts(text: string): Map<string, number> {
   return counts;
 }
 
-function latinLanguageOf(text: string): string | undefined {
+function latinLanguageOf(text: string, decidingScore: number): string | undefined {
   const lower = text.toLowerCase();
   const words = lower.split(/[^\p{L}]+/u).filter((word) => word.length > 0);
   const scores: Array<{ tag: string; score: number }> = [];
@@ -48,15 +48,19 @@ function latinLanguageOf(text: string): string | undefined {
   }
   scores.sort((a, b) => b.score - a.score);
   const [best, next] = scores;
-  return best !== undefined &&
-    best.score >= DEEP_RESEARCH_LATIN_DECIDING_SCORE &&
-    best.score > (next?.score ?? 0)
+  return best !== undefined && best.score >= decidingScore && best.score > (next?.score ?? 0)
     ? best.tag
     : undefined;
 }
 
-/** The language a text is written in, from its script (and for Latin text its common words), or undefined when unsure. */
-export function languageOfText(text: string): string | undefined {
+/**
+ * The language a text is written in, from its script (and for Latin text its common words), or undefined when unsure.
+ * `latinDecidingScore` is how sure a Latin-script guess must be.
+ */
+export function languageOfText(
+  text: string,
+  latinDecidingScore = DEEP_RESEARCH_LATIN_DECIDING_SCORE,
+): string | undefined {
   const counts = scriptCounts(text);
   const total = [...counts.values()].reduce((sum, count) => sum + count, 0);
   if (total === 0) {
@@ -87,7 +91,7 @@ export function languageOfText(text: string): string | undefined {
     case 'han':
       return 'zh';
     case 'latin':
-      return latinLanguageOf(text);
+      return latinLanguageOf(text, latinDecidingScore);
     default:
       return undefined;
   }

@@ -20,6 +20,7 @@ import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessFr } from './feature-access/fr';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
 import { fileStudioFr } from './file-studio/fr';
+import { harnessStageFr } from './harness-stage/fr';
 import { highlightPlansFr } from './highlight-plans/fr';
 import { highlightsFr } from './highlights/fr';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -5209,6 +5210,7 @@ export const fr: TranslationDictionary = {
   adminCredit: ADMIN_CREDIT_TRANSLATIONS.fr.admin,
   researchProviderTemplates: RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS.fr,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.fr,
+  harnessStage: harnessStageFr,
   narration: NARRATION_TRANSLATIONS.fr,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.fr,
   researchProviderEdit: RESEARCH_PROVIDER_EDIT_TRANSLATIONS.fr,

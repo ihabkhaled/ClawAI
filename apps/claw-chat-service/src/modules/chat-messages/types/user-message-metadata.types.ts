@@ -15,6 +15,8 @@ export type UserMessageMetadata = {
   /** Sent as the answer to our archive password question: never routed, researched or remembered. */
   answersArchivePassword?: boolean;
   clientIntent?: string;
+  /** The language the app was shown in when this was sent; the answer uses it when the words show none. */
+  appLanguage?: string;
   fileIds?: string[];
   /** File id of the PNG alpha mask drawn for an image edit (transparent = edit here). */
   maskFileId?: string;

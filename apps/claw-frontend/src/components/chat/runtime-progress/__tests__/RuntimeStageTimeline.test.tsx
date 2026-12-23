@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { RuntimeStageTimeline } from '@/components/chat/runtime-progress';
+import { STREAM_STAGE_LABEL_KEYS } from '@/constants/stream.constants';
 import { AiStreamStage } from '@/enums';
 
 vi.mock('@/lib/i18n', () => ({
@@ -31,13 +32,19 @@ describe('RuntimeStageTimeline', () => {
     };
     render(<RuntimeStageTimeline stageTimings={timings} activeStage={AiStreamStage.GENERATING} />);
 
-    // Stage labels should appear (the stage key is the raw enum value)
-    expect(screen.getByText(AiStreamStage.CONNECTING_PROVIDER)).toBeInTheDocument();
-    expect(screen.getByText(AiStreamStage.WAITING_FIRST_TOKEN)).toBeInTheDocument();
-    expect(screen.getByText(AiStreamStage.GENERATING)).toBeInTheDocument();
+    // Each stage shows the words of the app language for it, never the raw enum value
+    expect(
+      screen.getByText(STREAM_STAGE_LABEL_KEYS[AiStreamStage.CONNECTING_PROVIDER]),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(STREAM_STAGE_LABEL_KEYS[AiStreamStage.WAITING_FIRST_TOKEN]),
+    ).toBeInTheDocument();
+    expect(screen.getByText(STREAM_STAGE_LABEL_KEYS[AiStreamStage.GENERATING])).toBeInTheDocument();
 
     // Active row gets data-status=active
-    const activeRow = screen.getByText(AiStreamStage.GENERATING).closest('li');
+    const activeRow = screen
+      .getByText(STREAM_STAGE_LABEL_KEYS[AiStreamStage.GENERATING])
+      .closest('li');
     expect(activeRow?.dataset['status']).toBe('active');
   });
 
@@ -46,7 +53,7 @@ describe('RuntimeStageTimeline', () => {
       [AiStreamStage.GENERATING]: { startedAtMs: 1000 },
     };
     render(<RuntimeStageTimeline stageTimings={timings} />);
-    const row = screen.getByText(AiStreamStage.GENERATING).closest('li');
+    const row = screen.getByText(STREAM_STAGE_LABEL_KEYS[AiStreamStage.GENERATING]).closest('li');
     expect(row?.dataset['status']).toBe('active');
   });
 });

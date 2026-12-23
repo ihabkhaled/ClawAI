@@ -8,6 +8,7 @@ import {
 import { SseConnectionHealth } from '@/enums';
 
 import { getAccessToken } from './api.utility';
+import { readActiveAppLocale } from './app-language.utility';
 import { isPasswordChangeRefusal } from './password-change.utility';
 
 type SseCallbacks = {
@@ -183,10 +184,13 @@ async function readSseStream(
 ): Promise<boolean> {
   try {
     const token = getAccessToken() ?? (await restoredAccessToken());
+    const appLocale = readActiveAppLocale();
     const response = await fetch(url, {
       method: 'GET',
       headers: {
         Accept: 'text/event-stream',
+        // The app language, like every other request (see lib/http-client.ts).
+        ...(appLocale === null ? {} : { 'Accept-Language': appLocale }),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         // The standard reconnect header. `fetch` is not a real EventSource, so
         // nothing sends this on our behalf — it has to be read back out of the

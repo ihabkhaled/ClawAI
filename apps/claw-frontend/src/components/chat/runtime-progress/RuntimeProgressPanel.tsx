@@ -18,12 +18,12 @@ import { StreamLiveAnswer } from '@/components/chat/stream/stream-live-answer';
 import { StreamProgressBar } from '@/components/chat/stream/stream-progress-bar';
 import { StreamStageBadge } from '@/components/chat/stream/stream-stage-badge';
 import { Button } from '@/components/ui/button';
-import { THINKING_INDICATOR_LABEL } from '@/constants';
+import { HARNESS_STAGE_STATUS_LABEL_KEYS } from '@/constants/harness-stage.constants';
 import { AiStreamStage, FallbackFailureType, VisibleProgressStageStatus } from '@/enums';
 import { useTranslation } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { RuntimeProgressPanelProps } from '@/types';
-import { formatElapsed, resolveRouterTraceDescription, resolveRouterTraceLabel } from '@/utilities';
+import { formatElapsed, resolveCurrentStageLabel, resolveShownStage } from '@/utilities';
 
 function RuntimeCancelButton({
   onCancel,
@@ -92,13 +92,13 @@ export function RuntimeProgressPanel({
   if (judgeEvaluating === true) {
     statusLabel = t('chat.verifyingWith', { model: judgeModel ?? t('chat.judge') });
   } else if (currentStageLabel !== null && currentStageLabel !== undefined) {
-    statusLabel = currentStageLabel;
+    statusLabel = resolveCurrentStageLabel(progressStages, currentStageLabel, t);
   } else if (hasFallbacks) {
     statusLabel = t('chat.fallbackRetrying');
   } else if (executingModel !== null && executingModel !== undefined) {
     statusLabel = t('chat.modelThinking', { model: executingModel });
   } else {
-    statusLabel = THINKING_INDICATOR_LABEL;
+    statusLabel = t('chat.aiThinking');
   }
 
   const handleRawEventsToggle = (_isOpen: boolean): void => {
@@ -256,11 +256,19 @@ export function RuntimeProgressPanel({
               {recentStages.length > 0 ? (
                 <div className="flex flex-col gap-2 px-3 py-2.5">
                   {recentStages.map((stage, index) => {
-                    const label = resolveRouterTraceLabel(stage.id, t, stage.label);
-                    const description = resolveRouterTraceDescription(
-                      stage.id,
+                    // Worded from the dictionary by the stage id, so the panel follows the app language.
+                    const {
+                      label,
+                      detail: description,
+                      actorName,
+                    } = resolveShownStage(
+                      {
+                        id: stage.id,
+                        label: stage.label,
+                        detail: stage.description,
+                        actorName: stage.actorName ?? undefined,
+                      },
                       t,
-                      stage.description,
                     );
 
                     return (
@@ -285,9 +293,9 @@ export function RuntimeProgressPanel({
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                             <span className="text-foreground font-medium">{label}</span>
-                            {stage.actorName !== undefined && stage.actorName !== null ? (
+                            {actorName !== undefined && actorName !== null ? (
                               <span className="bg-muted text-muted-foreground touch:text-xs rounded-full px-1.5 py-0.5 text-[10px]">
-                                {stage.actorName}
+                                {actorName}
                               </span>
                             ) : null}
                           </div>
@@ -309,7 +317,7 @@ export function RuntimeProgressPanel({
                             },
                           )}
                         >
-                          {stage.status}
+                          {t(HARNESS_STAGE_STATUS_LABEL_KEYS[stage.status])}
                         </span>
                         {index < recentStages.length - 1 ? (
                           <div className="border-border/80 ml-2.5 h-2 border-l" aria-hidden />
@@ -324,7 +332,7 @@ export function RuntimeProgressPanel({
               <div
                 className="flex items-center gap-2"
                 role="status"
-                aria-label={THINKING_INDICATOR_LABEL}
+                aria-label={t('chat.aiThinking')}
               >
                 <div className="flex items-center gap-1" aria-hidden="true">
                   <span className="bg-muted-foreground inline-block h-1.5 w-1.5 animate-bounce rounded-full [animation-delay:0ms]" />

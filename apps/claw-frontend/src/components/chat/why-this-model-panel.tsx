@@ -6,10 +6,14 @@ import { WhyThisModelRow } from '@/components/chat/why-this-model-row';
 import { DecisionDetailDrawer } from '@/components/routing/decision-detail-drawer';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ROUTING_MODE_LABEL_KEYS } from '@/constants/chat.constants';
+import { LATENCY_CLASS_LABEL_KEYS } from '@/constants/code-label.constants';
+import { MODEL_COST_CLASS_LABEL_KEYS } from '@/constants/model-cost-class.constants';
 import { useWhyThisModelPanel } from '@/hooks/chat/use-why-this-model-panel';
 import { useTranslation } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { WhyThisModelPanelProps } from '@/types';
+import { codeLabel } from '@/utilities/code-label.utility';
 import { describeAnsweringModel } from '@/utilities/message-model-label.utility';
 
 export function WhyThisModelPanel({ message }: WhyThisModelPanelProps): React.ReactElement | null {
@@ -86,16 +90,24 @@ export function WhyThisModelPanel({ message }: WhyThisModelPanelProps): React.Re
             </WhyThisModelRow>
             <WhyThisModelRow label={t('whyThisModel.costClass')}>
               <Badge variant="outline" className="touch:text-xs text-[10px]">
-                {costClass ?? t('common.unknown')}
+                {costClass === null
+                  ? t('common.unknown')
+                  : codeLabel(MODEL_COST_CLASS_LABEL_KEYS, costClass, t)}
               </Badge>
             </WhyThisModelRow>
             <WhyThisModelRow label={t('whyThisModel.latencyClass')}>
               <Badge variant="outline" className="touch:text-xs text-[10px]">
-                {latencyClass ?? t('common.unknown')}
+                {latencyClass === null
+                  ? t('common.unknown')
+                  : codeLabel(LATENCY_CLASS_LABEL_KEYS, latencyClass, t)}
               </Badge>
             </WhyThisModelRow>
             <WhyThisModelRow label={t('whyThisModel.routingMode')}>
-              <span>{message.routingMode ?? '—'}</span>
+              <span>
+                {message.routingMode
+                  ? codeLabel(ROUTING_MODE_LABEL_KEYS, message.routingMode, t)
+                  : '—'}
+              </span>
             </WhyThisModelRow>
             <WhyThisModelRow label={t('whyThisModel.fallbackUsed')}>
               <span className={cn(usedFallback ? 'text-warning' : '')}>

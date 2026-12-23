@@ -11334,7 +11334,7 @@
           "file": "rules/49-qa-team-discipline-and-test-evidence.md"
         },
         {
-          "bytes": 24029,
+          "bytes": 24127,
           "file": "rules/50-agentic-research-loop-and-narration.md"
         },
         {
@@ -11960,7 +11960,7 @@
           "file": "skills/verify-responsive-layout-in-browser.md"
         },
         {
-          "bytes": 4094,
+          "bytes": 4971,
           "file": "skills/verify-the-research-loop-live.md"
         },
         {
@@ -12002,7 +12002,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6485
+        "value": 6486
       },
       "localeCount": 13,
       "locales": [
@@ -15171,7 +15171,7 @@
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 620
+        "testFiles": 623
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -15195,7 +15195,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1497
+        "testFiles": 1503
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -16295,7 +16295,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5123,
+    "totalTestFiles": 5132,
     "workspaceCount": 35
   }
 }

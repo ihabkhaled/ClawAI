@@ -20,6 +20,7 @@ import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessJa } from './feature-access/ja';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
 import { fileStudioJa } from './file-studio/ja';
+import { harnessStageJa } from './harness-stage/ja';
 import { highlightPlansJa } from './highlight-plans/ja';
 import { highlightsJa } from './highlights/ja';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -5105,6 +5106,7 @@ export const ja: TranslationDictionary = {
   adminCredit: ADMIN_CREDIT_TRANSLATIONS.ja.admin,
   researchProviderTemplates: RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS.ja,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.ja,
+  harnessStage: harnessStageJa,
   narration: NARRATION_TRANSLATIONS.ja,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.ja,
   researchProviderEdit: RESEARCH_PROVIDER_EDIT_TRANSLATIONS.ja,

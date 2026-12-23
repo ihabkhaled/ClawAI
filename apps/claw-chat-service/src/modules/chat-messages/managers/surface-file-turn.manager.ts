@@ -31,6 +31,7 @@ import { currentDeepResearchScope } from '../utilities/deep-research-surface-sco
 import { currentLocalOnlyTurn } from '../utilities/local-only-turn.utility';
 import { pluginRefsMetadata } from '../utilities/plugin-refs.utility';
 import { previousTurnKind } from '../utilities/turn-intent.utility';
+import { appLanguageField } from '../utilities/user-message-metadata.utility';
 
 /**
  * The file turn of normal chat for Compare, Consensus, Escalation and the labs (rule 59). A file is
@@ -67,6 +68,7 @@ export class SurfaceFileTurnManager {
     const metadata = {
       ...(send.fileIds === undefined || send.fileIds.length === 0 ? {} : { fileIds: send.fileIds }),
       ...pluginRefsMetadata(send.pluginRefs),
+      ...appLanguageField(),
       ...(this.answersPassword(before, send.content) ? { answersArchivePassword: true } : {}),
     };
     // Read as if it were stored already: a send that is not file work leaves no row behind.

@@ -10,6 +10,7 @@ import { ChatContextGatewayManager } from '../chat-context-gateway.manager';
 import { ContextAssemblyManager } from '../context-assembly.manager';
 import { ContextComposerManager } from '../context-composer.manager';
 import { CrossThreadRetrievalManager } from '../cross-thread-retrieval.manager';
+import { runWithAppLanguage } from '../../utilities/app-language.utility';
 import { injectResearchEvidenceIntoContext } from '../../utilities/research-prompt.utility';
 
 const { appConfigGet, httpRequest } = vi.hoisted(() => ({
@@ -314,7 +315,7 @@ describe('Compare answers a plain question in its own language when an older cha
     );
   });
 
-  it('adds nothing when no older chat is quoted', async () => {
+  it('still names the language on the turn, without the system rule, when no older chat is quoted', async () => {
     const { gateway, contextAssemblyManager } = buildGateway([
       turn('m1', 'USER', 'How does a rocket engine work?'),
     ]);
@@ -327,6 +328,42 @@ describe('Compare answers a plain question in its own language when an older cha
     const prompt = contextAssemblyManager.buildPromptString(bundle.context);
 
     expect(prompt).not.toContain('ANSWER LANGUAGE:');
-    expect(bundle.context.linkedLanguageNote).toBeUndefined();
+    expect(bundle.context.linkedLanguageNote?.messageId).toBe('m1');
+  });
+
+  // Live site, 2026-12-23: this English message was answered in Arabic, with no link, memory or older chat involved.
+  it('answers an English message after Arabic turns in English', async () => {
+    const { gateway, contextAssemblyManager } = buildGateway([
+      turn('m1', 'USER', 'كام سعر تخزين 5 تيرا على جوجل كلاود في الشهر؟'),
+      turn('m2', 'ASSISTANT', 'السعر حوالي 100 دولار في الشهر.'),
+      turn('m3', 'USER', 'no they could be less, 1 TB', { appLanguage: 'ar' }),
+    ]);
+
+    const bundle = await gateway.build({
+      userId: 'user-1',
+      threadId: 'thread-1',
+      surface: ChatSurface.COMPARE,
+    });
+    const messages = contextAssemblyManager.buildChatMessages(bundle.context);
+    // eslint-disable-next-line unicorn/prefer-array-find -- findLast needs an ES2023 lib target, not set here
+    const lastUser = String(messages.filter((m) => m.role === 'user').at(-1)?.content);
+
+    expect(lastUser).toContain('these words of the user: "no they could be less, 1 TB"');
+    expect(lastUser).toContain('also when earlier messages');
+    expect(lastUser).toContain('otherwise Arabic');
+    expect(lastUser).not.toContain('{FALLBACK}');
+  });
+
+  // Most modes answer inside the request and store no language with the message.
+  it('falls back to the language of the page when the message carries none', async () => {
+    const { gateway, contextAssemblyManager } = buildGateway([turn('m1', 'USER', 'iphone 18')]);
+
+    const bundle = await runWithAppLanguage('ja', () =>
+      gateway.build({ userId: 'user-1', threadId: 'thread-1', surface: ChatSurface.COMPARE }),
+    );
+
+    expect(JSON.stringify(contextAssemblyManager.buildChatMessages(bundle.context))).toContain(
+      'otherwise Japanese',
+    );
   });
 });

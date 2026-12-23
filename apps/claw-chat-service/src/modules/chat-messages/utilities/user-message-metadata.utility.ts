@@ -4,6 +4,7 @@ import type { MessageQuote } from '../types/message-quote.types';
 import type { ResearchRunResponse } from '../types/research.types';
 import type { SentMessageDto } from '../types/sent-message.types';
 import type { UserMessageMetadata } from '../types/user-message-metadata.types';
+import { currentAppLanguage } from './app-language.utility';
 
 function nonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0;
@@ -66,10 +67,16 @@ function researchField(researchRun: ResearchRunResponse | null): UserMessageMeta
       };
 }
 
+/** For a message that is answered outside the request that sent it. */
+export function appLanguageField(): { appLanguage?: string } {
+  const appLanguage = currentAppLanguage();
+  return appLanguage === undefined ? {} : { appLanguage };
+}
+
 /**
  * The `metadata` stored on a USER message: quotes, intent, attachments, display
- * name, save mode, plugin mentions and the research run. Undefined when none of
- * them is present, so an ordinary message stores no metadata at all.
+ * name, save mode, plugin mentions, the research run and the app's language. Undefined when none of
+ * them is present.
  */
 export function buildUserMessageMetadata(
   dto: SentMessageDto,
@@ -82,6 +89,7 @@ export function buildUserMessageMetadata(
     ...archiveFields(dto),
     ...presentationFields(dto),
     ...researchField(researchRun),
+    ...appLanguageField(),
   };
   return Object.keys(metadata).length === 0 ? undefined : metadata;
 }

@@ -339,14 +339,6 @@ export class ContextAssemblyManager {
     };
   }
 
-  /** An excerpt of an older chat is a foreign voice too: the turn says which language to answer in. */
-  private olderChatLanguageFields(
-    messages: readonly ChatMessage[],
-    crossThread: AssembledContext['crossThread'],
-  ): Pick<AssembledContext, 'linkedLanguageNote'> {
-    return (crossThread?.selections.length ?? 0) > 0 ? linkedLanguageNoteFields(messages) : {};
-  }
-
   /**
    * Adds links read AFTER assembly (a lab's own web search found them): their downloaded videos join the files and
    * their block joins the prompt, exactly as a pasted link's would.
@@ -517,7 +509,8 @@ export class ContextAssemblyManager {
       ...(mediaLinkEvidence === undefined ? {} : { mediaLinkEvidence }),
       ...(linkedIds === undefined ? {} : { linkedMediaFileIds: linkedIds }),
       ...(linkedLanguageNote === undefined
-        ? this.olderChatLanguageFields(prepared.threadMessages, crossThread)
+        ? // Every turn says which language to answer in: the chat's own earlier turns are enough to sway a model.
+          linkedLanguageNoteFields(prepared.threadMessages)
         : { linkedLanguageNote }),
       ...(oversizedFiles.length > 0 ? { oversizedFiles } : {}),
       systemPrompt: threadSettings?.systemPrompt ?? null,

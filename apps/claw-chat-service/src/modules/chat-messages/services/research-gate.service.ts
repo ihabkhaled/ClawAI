@@ -51,6 +51,11 @@ import {
   parseResearchGateVerdict,
 } from '../utilities/research-gate.utility';
 import { applyCouncilToPlan, currentDateLine } from '../utilities/harness-council.utility';
+import {
+  harnessLanguageOf,
+  harnessLanguageRule,
+  inHarnessLanguage,
+} from '../utilities/harness-language.utility';
 import { markMissingInfo } from '../utilities/research-conversation.utility';
 import {
   buildGapCheckPrompt,
@@ -369,6 +374,7 @@ export class ResearchGateService {
     planOptions: ResearchPlanOptions,
   ): Promise<ResearchPlan> {
     const candidates = await this.resolveCandidates();
+    const language = harnessLanguageOf(message);
     const digestBlock =
       context.attachmentDigest.length > 0
         ? `\n\n${RESEARCH_PLANNER_ATTACHMENT_DIGEST_LABEL}\n${context.attachmentDigest}`
@@ -385,7 +391,9 @@ export class ResearchGateService {
 ${currentDateLine()}${historyBlock}
 
 User message:
-${message}${digestBlock}`,
+${message}${digestBlock}
+
+${harnessLanguageRule(language)}`,
         RESEARCH_PLANNER_MIN_OUTPUT_TOKENS,
       );
       const plan = raw === null ? null : parseResearchPlan(raw, userUrls, planOptions);
@@ -393,7 +401,10 @@ ${message}${digestBlock}`,
         this.logger.log(
           `plan: action=${plan.action} urls=${String(plan.urls.length)} maxPages=${String(plan.maxPages)} model=${candidate.modelAlias}`,
         );
-        return { ...plan, decidedBy: candidate.modelAlias };
+        return {
+          ...this.inOneLanguage(plan, language, candidate.modelAlias),
+          decidedBy: candidate.modelAlias,
+        };
       }
       this.logger.debug(`plan: ${candidate.modelAlias} gave no usable plan, trying the next model`);
     }
@@ -401,6 +412,21 @@ ${message}${digestBlock}`,
       `plan: no planner answered (tried ${String(candidates.length)}) - falling back to the user's own URLs`,
     );
     return this.unansweredPlan(message, userUrls, planOptions.defaultMaxPages);
+  }
+
+  /** The work log speaks one language: a line a model wrote in another is dropped, and said in the log. */
+  private inOneLanguage<T extends { thinking: string; narration: string }>(
+    step: T,
+    language: string | undefined,
+    author: string,
+  ): T {
+    const kept = inHarnessLanguage(step, language);
+    if (kept.thinking !== step.thinking || kept.narration !== step.narration) {
+      this.logger.log(
+        `harness: ${author} did not write in ${String(language)} - its line is left out`,
+      );
+    }
+    return kept;
   }
 
   /** Nobody planned: crawl the user's own links, search a plain order to search, else answer. */
@@ -440,6 +466,7 @@ ${message}${digestBlock}`,
   async followUpAfterCrawl(message: string, crawlSummary: string): Promise<CrawlFollowUp> {
     const candidates = await this.resolveCandidates();
     const summary = crawlSummary.slice(0, RESEARCH_REPLAN_SUMMARY_MAX_CHARS);
+    const language = harnessLanguageOf(message);
     for (const candidate of candidates) {
       const raw = await this.generate(
         candidate,
@@ -451,7 +478,9 @@ User message:
 ${message}
 
 What the pages said (summary):
-${summary}`,
+${summary}
+
+${harnessLanguageRule(language)}`,
         RESEARCH_PLANNER_MIN_OUTPUT_TOKENS,
       );
       const followUp = raw === null ? null : parseCrawlFollowUp(raw);
@@ -459,7 +488,7 @@ ${summary}`,
         this.logger.log(
           `followUpAfterCrawl: needsSearch=${String(followUp.needsSearch)} model=${candidate.modelAlias}`,
         );
-        return followUp;
+        return this.inOneLanguage(followUp, language, candidate.modelAlias);
       }
     }
     return { needsSearch: false, query: null, narration: '', thinking: '' };
@@ -486,7 +515,7 @@ ${summary}`,
       return { ...RESEARCH_GAP_CHECK_FAILED_CLOSED };
     }
     this.logger.log(`gapCheck: done=${String(gap.done)} queries=${String(gap.queries.length)}`);
-    return gap;
+    return this.inOneLanguage(gap, harnessLanguageOf(message), 'gap check');
   }
 
   /**

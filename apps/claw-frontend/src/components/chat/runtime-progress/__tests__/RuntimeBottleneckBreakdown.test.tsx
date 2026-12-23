@@ -26,9 +26,7 @@ const richMetrics: StreamMetrics = {
 
 describe('RuntimeBottleneckBreakdown', () => {
   it('renders nothing when no per-stage durations are available', () => {
-    const { container } = render(
-      <RuntimeBottleneckBreakdown stageTimings={null} metrics={null} />,
-    );
+    const { container } = render(<RuntimeBottleneckBreakdown stageTimings={null} metrics={null} />);
     expect(container).toBeEmptyDOMElement();
   });
 

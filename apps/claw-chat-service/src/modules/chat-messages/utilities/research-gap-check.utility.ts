@@ -18,6 +18,7 @@ import {
 import type { ResearchGapCheck } from '../types/research-gate.types';
 import type { ResearchRunResponse } from '../types/research.types';
 import { buildCouncilPrompt, extractFirstJsonObject } from './harness-council.utility';
+import { harnessLanguageOf, harnessLanguageRule } from './harness-language.utility';
 import { bundleOf, summariseEvidence } from './research-orchestration.utility';
 import { researchQueryKey } from './research-request.utility';
 import { sanitizeUntrustedText } from './untrusted-fence.utility';
@@ -126,6 +127,7 @@ export function buildGapCheckPrompt(
   message: string,
   evidenceSummary: string,
   queriesRun: readonly string[],
+  language: string | undefined = harnessLanguageOf(message),
 ): string {
   const queries = queriesRun
     .map(
@@ -137,5 +139,6 @@ export function buildGapCheckPrompt(
     buildCouncilPrompt(RESEARCH_GAP_CHECK_SYSTEM_PROMPT, message),
     `${RESEARCH_GAP_CHECK_QUERIES_LABEL}\n<<<\n${queries.length > 0 ? queries : '(none)'}\n>>>`,
     `${RESEARCH_GAP_CHECK_EVIDENCE_LABEL}\n${evidenceSummary}`,
+    harnessLanguageRule(language),
   ].join('\n\n');
 }

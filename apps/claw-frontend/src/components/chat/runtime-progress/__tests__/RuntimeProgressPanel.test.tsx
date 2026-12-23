@@ -42,15 +42,16 @@ describe('RuntimeProgressPanel', () => {
     );
 
     expect(screen.getByText('chat.visibleAiProgress')).toBeInTheDocument();
-    expect(screen.getAllByText('Evidence ready').length).toBeGreaterThan(0);
-    expect(screen.getByText('Research workflow')).toBeInTheDocument();
+    // The stages are worded from the dictionary by their id, not shown as the server's English.
+    expect(screen.getAllByText('harnessStage.evidenceReadyLabel').length).toBeGreaterThan(0);
+    expect(screen.getByText('harnessStage.actorResearchWorkflow')).toBeInTheDocument();
+    expect(screen.queryByText('Evidence ready')).not.toBeInTheDocument();
     expect(screen.getByLabelText('chat.currentAiProgress')).toBeInTheDocument();
   });
 
   it('falls back to the generic thinking label when no stage / model is provided', () => {
     render(<RuntimeProgressPanel />);
-    // THINKING_INDICATOR_LABEL constant value lives in chat.constants.ts.
-    expect(screen.getByText('AI is thinking...')).toBeInTheDocument();
+    expect(screen.getByText('chat.aiThinking')).toBeInTheDocument();
   });
 
   it('surfaces stream errors instead of the live block', () => {

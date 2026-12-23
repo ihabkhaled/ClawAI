@@ -10,7 +10,6 @@ import { ResearchWorkflow } from '../../../common/enums/research-workflow.enum';
 import { RESEARCH_ROUND_MIN_REMAINING_MS } from '../../../common/constants/research-gate.constants';
 import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
 import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
-import { SELF_CRAWL_NARRATION } from '../constants/platform-identity.constants';
 import { SEARCH_CONTINUATION_DEPTH } from '../constants/search-continuation.constants';
 import { NarrationService } from '../services/narration.service';
 import { ResearchGateService } from '../services/research-gate.service';
@@ -24,6 +23,7 @@ import type {
   ResearchStopClaim,
   ResearchTurnState,
 } from '../types/research-orchestration.types';
+import { selfCrawlNarration } from '../utilities/harness-language.utility';
 import {
   describeGatewayProviders,
   gatewayRun,
@@ -215,7 +215,7 @@ export class ResearchOrchestratorManager {
   ): Promise<ResearchRunResponse | null> {
     await this.narration.append(input.threadId, {
       kind: NarrationKind.PLANNED,
-      text: SELF_CRAWL_NARRATION,
+      text: selfCrawlNarration(input.intent),
       params: { action: PlannedResearchAction.CRAWL, model: '' },
     });
     return this.crawl(

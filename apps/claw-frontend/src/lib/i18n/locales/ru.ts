@@ -20,6 +20,7 @@ import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessRu } from './feature-access/ru';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
 import { fileStudioRu } from './file-studio/ru';
+import { harnessStageRu } from './harness-stage/ru';
 import { highlightPlansRu } from './highlight-plans/ru';
 import { highlightsRu } from './highlights/ru';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -5153,6 +5154,7 @@ export const ru: TranslationDictionary = {
   adminCredit: ADMIN_CREDIT_TRANSLATIONS.ru.admin,
   researchProviderTemplates: RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS.ru,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.ru,
+  harnessStage: harnessStageRu,
   narration: NARRATION_TRANSLATIONS.ru,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.ru,
   researchProviderEdit: RESEARCH_PROVIDER_EDIT_TRANSLATIONS.ru,

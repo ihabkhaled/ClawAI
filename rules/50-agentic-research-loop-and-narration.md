@@ -83,7 +83,7 @@ with new queries, never re-reading a URL of this turn: at most `depth` rounds, a
 the 60 s research budget remain. Done, no new query, a round that read nothing new, or the user's Stop ends research;
 a Stop during research also stops the answer that follows (`StreamCancellationService.carryStop`, through Redis
 because the answer may run on another replica). Every round is narrated with real counters from `bundle.stats`, and
-only a round that will run gets a round number. The gap check writes its text in the user's language.
+only a round that will run gets a round number. Every line is in the language the app is shown in ([ADR-323](../docs/13-adr/adr-323-the-work-log-speaks-the-apps-language-the-answer-the-messages.md)).
 
 8e. **Research plans from the whole chat, never from the message alone** ([ADR-226](../docs/13-adr/adr-226-every-turn-sees-the-users-whole-context.md)).
 The planner and the council read the conversation and the user's memories (fenced as data); every query is

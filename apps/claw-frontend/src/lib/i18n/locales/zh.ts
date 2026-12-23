@@ -20,6 +20,7 @@ import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessZh } from './feature-access/zh';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
 import { fileStudioZh } from './file-studio/zh';
+import { harnessStageZh } from './harness-stage/zh';
 import { highlightPlansZh } from './highlight-plans/zh';
 import { highlightsZh } from './highlights/zh';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -4875,6 +4876,7 @@ export const zh: TranslationDictionary = {
   adminCredit: ADMIN_CREDIT_TRANSLATIONS.zh.admin,
   researchProviderTemplates: RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS.zh,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.zh,
+  harnessStage: harnessStageZh,
   narration: NARRATION_TRANSLATIONS.zh,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.zh,
   researchProviderEdit: RESEARCH_PROVIDER_EDIT_TRANSLATIONS.zh,

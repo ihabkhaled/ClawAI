@@ -19,6 +19,7 @@ import { ENTITLEMENTS_TIMEOUT_MS } from '../common/constants';
 import { AppConfig } from './config/app.config';
 
 import { AuthGuard } from './guards/auth.guard';
+import { AppLanguageInterceptor } from './interceptors/app-language.interceptor';
 import { ClientSurfaceInterceptor } from './interceptors/client-surface.interceptor';
 import { RolesGuard } from './guards/roles.guard';
 import { GlobalExceptionFilter } from './filters/global-exception.filter';
@@ -149,6 +150,11 @@ import { TunableSettingsModule } from '../modules/tunable-settings/tunable-setti
       // Attributes every request's model calls to the app in its token (analytics only).
       provide: APP_INTERCEPTOR,
       useClass: ClientSurfaceInterceptor,
+    },
+    {
+      // The work log of every chat surface is written in the language the app is shown in.
+      provide: APP_INTERCEPTOR,
+      useClass: AppLanguageInterceptor,
     },
     {
       provide: APP_GUARD,

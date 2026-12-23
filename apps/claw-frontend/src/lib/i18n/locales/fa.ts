@@ -20,6 +20,7 @@ import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessFa } from './feature-access/fa';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
 import { fileStudioFa } from './file-studio/fa';
+import { harnessStageFa } from './harness-stage/fa';
 import { highlightPlansFa } from './highlight-plans/fa';
 import { highlightsFa } from './highlights/fa';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -5095,6 +5096,7 @@ export const fa: TranslationDictionary = {
   adminCredit: ADMIN_CREDIT_TRANSLATIONS.fa.admin,
   researchProviderTemplates: RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS.fa,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.fa,
+  harnessStage: harnessStageFa,
   narration: NARRATION_TRANSLATIONS.fa,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.fa,
   researchProviderEdit: RESEARCH_PROVIDER_EDIT_TRANSLATIONS.fa,

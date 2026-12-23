@@ -5,6 +5,7 @@ import { API_BASE_URL } from '@/constants';
 import { answerPasswordChangeRefusal } from '@/lib/password-change-gate';
 import { bearerTokenOf, ensureAccessToken, refreshSession } from '@/lib/session-refresh';
 import { clearAuthStorage, getAccessToken, isAuthRefreshExemptPath } from '@/utilities';
+import { readActiveAppLocale } from '@/utilities/app-language.utility';
 import { isPasswordChangeRefusal } from '@/utilities/password-change.utility';
 import { redirectToLoginUnlessPublicPage } from '@/utilities/redirect-to-login.utility';
 
@@ -25,6 +26,12 @@ function createHttpClient(): AxiosInstance {
     }
     // Add correlation ID for request tracing across services
     config.headers['X-Request-ID'] = crypto.randomUUID();
+    // The language the page is shown in, so every line the server words for the reader (the chat
+    // harness panel included) follows the app language. The standard header is CORS-safelisted.
+    const appLocale = readActiveAppLocale();
+    if (appLocale !== null) {
+      config.headers['Accept-Language'] = appLocale;
+    }
     return config;
   });
 

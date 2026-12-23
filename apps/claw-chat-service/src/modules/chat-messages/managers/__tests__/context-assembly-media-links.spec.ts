@@ -277,7 +277,7 @@ describe('where the language rule of a linked-media turn sits', () => {
 
     const asked = String(manager.buildChatMessages(context).at(-1)?.content);
 
-    expect(asked).toContain('these words of the user: "Summarise this video:".');
+    expect(asked).toContain('these words of the user: "Summarise this video:",');
   });
 
   it('names the earlier conversation turns instead when the message is only a link', async () => {
@@ -328,7 +328,7 @@ describe('where the language rule of a linked-media turn sits', () => {
     expect(String(messages.at(-1)?.content)).not.toContain('not written by the user');
   });
 
-  it('is absent from a turn with no linked media', async () => {
+  it('leaves the system rule out of a turn with no linked media, and keeps the note on the turn', async () => {
     const context = await manager.assemble(
       'user-1',
       [turn('m1', 'USER', 'hello there friend, what now?')] as never,
@@ -336,7 +336,7 @@ describe('where the language rule of a linked-media turn sits', () => {
     );
 
     expect(JSON.stringify(manager.buildChatMessages(context))).not.toContain('ANSWER LANGUAGE:');
-    expect(JSON.stringify(manager.buildChatMessages(context))).not.toContain('not written by');
+    expect(JSON.stringify(manager.buildChatMessages(context))).toContain('not written by the user');
     expect(manager.buildPromptString(context)).not.toContain('ANSWER LANGUAGE:');
   });
 });

@@ -20,6 +20,7 @@ import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessAr } from './feature-access/ar';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
 import { fileStudioAr } from './file-studio/ar';
+import { harnessStageAr } from './harness-stage/ar';
 import { highlightPlansAr } from './highlight-plans/ar';
 import { highlightsAr } from './highlights/ar';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -4987,6 +4988,7 @@ export const ar: TranslationDictionary = {
   adminCredit: ADMIN_CREDIT_TRANSLATIONS.ar.admin,
   researchProviderTemplates: RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS.ar,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.ar,
+  harnessStage: harnessStageAr,
   narration: NARRATION_TRANSLATIONS.ar,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.ar,
   researchProviderEdit: RESEARCH_PROVIDER_EDIT_TRANSLATIONS.ar,

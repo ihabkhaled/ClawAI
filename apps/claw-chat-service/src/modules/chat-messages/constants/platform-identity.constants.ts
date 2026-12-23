@@ -54,7 +54,3 @@ export const SELF_INSPECT_PATTERNS: readonly RegExp[] = [
   /\bwhat\s+can\s+you\s+do\b[^.?!]{0,30}\b(?:this\s+(?:app|platform|site|website)|here)\b/i,
   /\bwhich\s+(?:app|site|website|platform)\s+(?:is\s+this|are\s+we\s+(?:on|using|in))\b/i,
 ];
-
-/** Narrated when the platform's own public site is crawled for a question about it. */
-export const SELF_CRAWL_NARRATION =
-  "You asked about this platform, so I'll read its own public site.";

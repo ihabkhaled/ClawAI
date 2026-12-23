@@ -45,7 +45,10 @@ import {
   SEARCHED_VIDEOS_NOTE,
   WRITTEN_WEB_ADDRESS_PATTERN,
 } from '../constants/media-link.constants';
+import { APP_LANGUAGES } from '../constants/harness-language.constants';
 import type { StoredMediaLink } from '../types/media-link-turn.types';
+import { currentAppLanguage } from './app-language.utility';
+import { languageNameOf } from './harness-language.utility';
 import { mediaLinkAddress, mediaLinkSiteName } from './media-link.utility';
 import { fitTextsByRelevance } from './relevant-chunks.utility';
 import {
@@ -313,7 +316,7 @@ export function formatMediaLinkBlock(
  * The answer-language note for a user message, or null: the platform's own note about searched videos
  * and a message with neither words nor a link get none.
  */
-function linkedMediaLanguageReminder(message: string): string | null {
+function linkedMediaLanguageReminder(message: string, fallback: string): string | null {
   if (message === SEARCHED_VIDEOS_NOTE) {
     return null;
   }
@@ -323,17 +326,38 @@ function linkedMediaLanguageReminder(message: string): string | null {
     .trim();
   if (/\p{L}/u.test(words)) {
     const quoted = JSON.stringify(words.slice(0, LINKED_MEDIA_TURN_WORDS_MAX_CHARS));
-    return LINKED_MEDIA_TURN_LANGUAGE_WORDS.replace('{WORDS}', () => quoted);
+    return LINKED_MEDIA_TURN_LANGUAGE_WORDS.replace('{FALLBACK}', () => fallback).replace(
+      '{WORDS}',
+      () => quoted,
+    );
   }
-  return words === message.trim() ? null : LINKED_MEDIA_TURN_LANGUAGE_LINK_ONLY;
+  return words === message.trim()
+    ? null
+    : LINKED_MEDIA_TURN_LANGUAGE_LINK_ONLY.replace('{FALLBACK}', () => fallback);
+}
+
+/**
+ * The language the app is shown in, by its English name: this request's (a mode answers inside it), else the one stored
+ * with the message (an ordinary answer runs from the queue), else English.
+ */
+function fallbackLanguageOf(metadata: unknown): string {
+  const stored: unknown =
+    typeof metadata === 'object' && metadata !== null
+      ? Reflect.get(metadata, 'appLanguage')
+      : undefined;
+  const known = typeof stored === 'string' && APP_LANGUAGES.has(stored) ? stored : undefined;
+  return languageNameOf(currentAppLanguage() ?? known ?? 'en');
 }
 
 /** The note for the user's latest stored message, as a context field; empty when it earns none. */
 export function linkedLanguageNoteFields(
-  messages: readonly { id: string; role: string; content: string }[],
+  messages: readonly { id: string; role: string; content: string; metadata?: unknown }[],
 ): { linkedLanguageNote?: { messageId: string; note: string } } {
   const asked = [...messages].reverse().find((message) => message.role === 'USER');
-  const note = asked === undefined ? null : linkedMediaLanguageReminder(asked.content);
+  const note =
+    asked === undefined
+      ? null
+      : linkedMediaLanguageReminder(asked.content, fallbackLanguageOf(asked.metadata));
   return asked === undefined || note === null
     ? {}
     : { linkedLanguageNote: { messageId: asked.id, note } };

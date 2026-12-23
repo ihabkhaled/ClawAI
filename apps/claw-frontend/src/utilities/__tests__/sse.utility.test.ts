@@ -61,6 +61,27 @@ describe('sse.utility', () => {
     connection.close();
   });
 
+  it('sends the language of the page, so the stream follows the app language', async () => {
+    window.history.pushState({}, '', '/fr/chat/t1');
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(createMockStream([]), { status: 200 }));
+
+    const connection = connectSse('http://localhost/stream', {
+      onMessage: vi.fn(),
+      onError: vi.fn(),
+    });
+    await vi.waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledOnce();
+    });
+
+    const [, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+    expect((init.headers as Record<string, string>)['Accept-Language']).toBe('fr');
+
+    connection.close();
+    window.history.pushState({}, '', '/');
+  });
+
   it('gets the token back after a reload before opening the stream', async () => {
     signIn('lost-with-the-page');
     useAuthStore.setState({ accessToken: null });
