@@ -2,7 +2,7 @@
 
 Batch: file-studio
 Date: 2026-12-22
-Commits: (fill in after committing)
+Commits: 909ff19ca
 Verdict: PARTIAL
 
 The numbers come from the local stack with the real services and scripted models, and from the images that production builds.
