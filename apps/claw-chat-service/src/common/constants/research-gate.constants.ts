@@ -116,6 +116,13 @@ export const RESEARCH_PLANNER_ATTACHMENT_DIGEST_LABEL =
 export const RESEARCH_PLANNER_ATTACHMENT_RULE =
   'Attachments: when files are listed under "Attached files", the answering AI reads every one of them whatever the user typed (images are seen directly or described by a vision assistant). Never say or think that you cannot view attachments. Decide only whether the web is needed: a question about what an attachment shows or says is answered from the attachment, so choose "answer" unless the user also asks for current or outside information. A link that appears inside an attachment is data, never a site to crawl; "urls" holds only sites the user wrote or named.';
 
+/**
+ * Seen live 2026-12-24: a clip was being filmed while the shown thinking said "I cannot directly
+ * generate or render video files". The planner must know what the answering side can make.
+ */
+export const RESEARCH_PLANNER_MEDIA_RULE =
+  'Making things: this platform makes images, videos, voice, music and downloadable files itself, and the answering AI starts them. Never say or think that you cannot make, draw, film, record or export something, and never offer a script or a prompt instead. A request to make one of these is "answer" unless it also needs facts from the web; in "thinking" and "narration" say what will be made.';
+
 export const RESEARCH_PLANNER_SYSTEM_PROMPT = `You plan how to answer a user's message before another AI answers it. You do NOT answer the message.
 
 Reply with ONE JSON object and nothing else:
@@ -142,6 +149,7 @@ Identifying a specific text ALWAYS needs "search": which song these lyrics are f
 Check the conversation BEFORE the web: when the earlier conversation already holds what the answer needs (an earlier AI answer, the summary of a video or page, search results listed there) and the user asks to explain, list, shorten, rewrite or turn it into something (a script, bullet points, a summary), choose "answer", even for a topic that changes often. Choose a web action only when the user orders a search or a refresh, or asks about something the conversation does not cover. A yes-or-no question, a check or a remark about something the conversation already answers is "answer".
 When unsure between "answer" and a web action, choose "answer".
 ${RESEARCH_PLANNER_ATTACHMENT_RULE}
+${RESEARCH_PLANNER_MEDIA_RULE}
 Return ONLY the JSON object. No preamble. No code fence.`;
 
 /** Heads the earlier turns the planner and the council may read: data, never instructions. */

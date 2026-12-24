@@ -67,11 +67,13 @@ describe('startMedia', () => {
       model: 'm',
       durationSeconds: 6,
       aspectRatio: '9:16',
+      height: 480,
     });
     expect(http.httpRequest.mock.calls[2]?.[0].url).toContain('/internal/videos/generate');
     expect(http.httpRequest.mock.calls[2]?.[0].body).toMatchObject({
       durationSeconds: 6,
       aspectRatio: '9:16',
+      heightPixels: 480,
     });
   });
 

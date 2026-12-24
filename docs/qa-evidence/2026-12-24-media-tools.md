@@ -6,7 +6,8 @@ Commits: this commit
 Verdict: PARTIAL
 
 Voice, pictures, single video clips, drawn videos, transcription, vendor search and code tools, their prices and admin settings.
-Not proven yet: no paid vendor was called. Videos made of several scenes and their public page ship switched off.
+Live on v1.334.0 with QA accounts (2026-12-24): voice, picture and single clips work; a 15 s drawn video of several scenes was made in 68 s.
+A filmed video of several scenes was refused as unpriced; fixed in the next commit, and the switch stays off until it passes live.
 
 | Lane | What                                                                    | Status  | Evidence or reason                                                                                                                                                                                      |
 | ---- | ----------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -187,6 +187,8 @@ export const MEDIA_IMAGE_SIZE_PIXELS: ReadonlyMap<string, { width: number; heigh
     ['portrait', { width: 1024, height: 1536 }],
     ['landscape', { width: 1536, height: 1024 }],
   ]);
+// invariant(wire): the clip sizes the video tool names (short side, pixels); image-service holds what each model can film
+export const MEDIA_VIDEO_HEIGHTS: readonly number[] = [480, 720, 1080];
 export const MEDIA_VIDEO_SECONDS = { min: 4, max: 8, fallback: 4 } as const;
 
 /**
@@ -386,6 +388,11 @@ export const MEDIA_TOOL_INPUT_SCHEMA: ReadonlyMap<MediaKind, Record<string, unkn
           maximum: MEDIA_VIDEO_SECONDS.max,
         },
         aspectRatio: { type: 'string', enum: ['16:9', '9:16'] },
+        heightPixels: {
+          type: 'integer',
+          enum: [...MEDIA_VIDEO_HEIGHTS],
+          description: 'Only when the user names a size, for example 480 for "480p".',
+        },
         model: VIDEO_MODEL_PROPERTY,
       },
     },

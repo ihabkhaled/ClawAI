@@ -171,7 +171,7 @@
         "TunableSettingHistory",
         "TurnCharge"
       ],
-      "testFiles": 684,
+      "testFiles": 685,
       "testRunner": "vitest"
     },
     {
@@ -334,7 +334,7 @@
         "VideoProject",
         "VideoShot"
       ],
-      "testFiles": 119,
+      "testFiles": 120,
       "testRunner": "vitest"
     },
     {

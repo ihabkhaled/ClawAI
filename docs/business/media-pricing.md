@@ -48,13 +48,13 @@ one micro-dollar is $0.000001. Voice: `characters x micro-USD per character`, no
 one song (Lyria 4). A drawn render has no vendor bill and is not charged. The planner model that writes the storyboard is chat tokens and
 is not in these numbers. Pictures are not part of a project today and are not in the table.
 
-| Per-second row used (micro-USD)                                           | 15 s   | 30 s   | 60 s   | What the row is                                                                                              |
-| ------------------------------------------------------------------------- | ------ | ------ | ------ | ------------------------------------------------------------------------------------------------------------ |
-| Grok 1.5 Lite `@720p`, 30,000                                             | $0.54  | $1.08  | $2.16  | filmed video only, normal quality (first rung)                                                               |
-| Omni 1.2 `@720p`, 69,504                                                  | $1.25  | $2.50  | $5.00  | filmed video only, best quality (first rung)                                                                 |
-| Omni 1.2 `@1080p`, 104,256                                                | $1.88  | $3.75  | $7.51  | filmed video only; 60 s is above the default `maxCostCents` ($6), so it is refused unless an admin raises it |
-| Drawn, voice only (Grok TTS, 15 per char, at most 15 characters a second) | $0.003 | $0.007 | $0.014 | no vendor film                                                                                               |
-| Drawn, voice and music                                                    | $0.12  | $0.13  | $0.13  | the row above plus $0.12 for one song                                                                        |
+| Per-second row used (micro-USD)                                           | 15 s   | 30 s   | 60 s   | What the row is                                                                                         |
+| ------------------------------------------------------------------------- | ------ | ------ | ------ | ------------------------------------------------------------------------------------------------------- |
+| Grok 1.5 Lite `@720p`, 30,000                                             | $0.54  | $1.08  | $2.16  | filmed video only, normal quality (first rung)                                                          |
+| Omni 1.2 `@720p`, 69,504                                                  | $1.25  | $2.50  | $5.00  | filmed video only, best quality (first rung)                                                            |
+| Omni 1.2 `@1080p`, 104,256                                                | $1.88  | $3.75  | $7.51  | filmed video only; 60 s fits the default `maxCostCents` ($8, raised from $6 by the owner on 2026-12-24) |
+| Drawn, voice only (Grok TTS, 15 per char, at most 15 characters a second) | $0.003 | $0.007 | $0.014 | no vendor film                                                                                          |
+| Drawn, voice and music                                                    | $0.12  | $0.13  | $0.13  | the row above plus $0.12 for one song                                                                   |
 
 Worked check, Omni 720p 15 s: 69,504 x 15 = 1,042,560; x 1.2 = 1,251,072 micro-USD = $1.25. Grok 1.5 Lite 720p 15 s: 30,000 x 15 =
 450,000; x 1.2 = 540,000 = $0.54. With the second voice slot (ElevenLabs Turbo, 40 per char) the voice rows are $0.009, $0.018, $0.036.

@@ -15695,7 +15695,7 @@
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 684
+        "testFiles": 685
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -15727,7 +15727,7 @@
       },
       "claw-image-service": {
         "runner": "vitest",
-        "testFiles": 119
+        "testFiles": 120
       },
       "claw-incident-service": {
         "runner": "vitest",
@@ -16860,7 +16860,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5432,
+    "totalTestFiles": 5434,
     "workspaceCount": 36
   }
 }

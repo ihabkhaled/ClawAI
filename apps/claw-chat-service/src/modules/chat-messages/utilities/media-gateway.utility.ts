@@ -78,6 +78,7 @@ function buildStartBody(request: MediaStartRequest): Record<string, unknown> {
         isAutoMode: false,
         durationSeconds: request.durationSeconds,
         aspectRatio: request.aspectRatio,
+        ...(request.height === undefined ? {} : { heightPixels: request.height }),
       };
     }
     case MediaKind.AUDIO: {

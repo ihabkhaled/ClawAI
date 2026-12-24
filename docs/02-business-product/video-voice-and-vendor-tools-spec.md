@@ -124,3 +124,9 @@ Related: [video flow](../03-architecture/end-to-end-data-flow.md), [runbook](../
 - The filmed vendor order and the fallback to drawn.
 - Code-run charging rates and the hold size of vendor tools.
 - The picture on/off switch (`media.enabled`, `media.image.enabled`, error `PICTURES_DISABLED`).
+
+## Owner decisions, 2026-12-24 evening
+
+- Videos of several scenes are switched on for everyone only after a live test passes on QA accounts, for at most $3. A failed test means they stay off.
+- One video may cost the user up to $8 (`media.video.maxCostCents` 800, was 600), so 60 seconds in the best quality fits. Above $1 the user sees the price and presses Start.
+- First test: a drawn video passed (15 s, voice and music, 68 s to make); a filmed one was refused for its price lookup, so the switch is off.

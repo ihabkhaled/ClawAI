@@ -57,7 +57,7 @@ Switches in other services that gate video: `file.compose.enabled` (off) and the
 | `parallelShots`        | 2       | 1 to 4              | Scenes made at once                                                        |
 | `remakesPerShot`       | 1       | 0 to 2              | Repeats of a bad scene paid by the platform                                |
 | `confirmAboveCents`    | 100     | 0 to 10,000         | Above this the user must press Start to confirm                            |
-| `maxCostCents`         | 600     | 10 to 5,000         | Highest price of one video                                                 |
+| `maxCostCents`         | 800     | 10 to 5,000         | Highest price of one video                                                 |
 | `platformDailyCents`   | 2,000   | 0 to 100,000        | What the platform may spend a day on scenes it pays (repeats, Free videos) |
 | `vendorClipsPerDay`    | 36      | 0 to 5,000          | Daily cap of clips from the rate-limited vendor (Google)                   |
 | `jobTimeoutMinutes`    | 30      | 5 to 120            | Whole project                                                              |
