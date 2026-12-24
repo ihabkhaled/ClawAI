@@ -88,7 +88,10 @@ comparison base selects every workspace.
 The conversion worker's image is also built when `apps/claw-convert-worker` or `packages/shared-convert` changes, and
 the job then runs every engine inside it with the production limits (`scripts/qa/convert-worker-smoke.sh`).
 
-`image-scan` runs once per changed production Dockerfile. Reproduce it with the same Trivy version the pinned
+`image-scan` runs once per changed production Dockerfile. Every image is built from the repository root,
+except `tools/healing/Dockerfile`: it is built from the coding agent submodule, which the job fetches first, and it
+carries no `npm`, like the service images ([ADR-246](../13-adr/adr-246-production-images-install-from-the-lockfile.md)).
+Reproduce it with the same Trivy version the pinned
 action installs (0.70.0 on 2026-11-30; the job log names it). The image scan runs with `timeout: 20m`: the
 research image ships Chromium and did not finish within Trivy's 5 minute default. A finding is fixed in the image, never ignored
 ([rules/72](../../rules/72-production-images-install-from-the-lockfile.md)). A change only to `package-lock.json`
