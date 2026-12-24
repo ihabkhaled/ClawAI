@@ -16,6 +16,7 @@ import {
   TRANSCRIPTION_PAYG_PER_SECOND_PROVIDERS,
   TRANSCRIPTION_PAYG_REQUEST_ID_PREFIX,
   TRANSCRIPTION_PAYG_TIMEOUT_ERROR_CODES,
+  TRANSCRIPTION_PLAN_LIMIT_MESSAGE,
 } from '../constants/transcription-payg.constants';
 import {
   OPENAI_JSON_ONLY_TRANSCRIPTION_MODELS,
@@ -184,10 +185,18 @@ export function transcriptionRefusalCode(
     : TranscriptionCreditRefusalCode.INSUFFICIENT_CREDIT;
 }
 
-/** The readable refusal recorded on the row for `code`. */
+/**
+ * The readable refusal recorded on the row for `code`. A monthly plan limit keeps the balance reason code (the
+ * event's wire union has no member for it) but says what happened; `transcriptionCreditRefusalOf` reads that
+ * sentence back as the billing code.
+ */
 export function transcriptionRefusal(
   code: TranscriptionCreditRefusalCode,
+  errorCode?: BillingErrorCode,
 ): TranscriptionCreditRefusal {
+  if (errorCode === BillingErrorCode.PROVIDER_COST_BUDGET_EXCEEDED) {
+    return { reasonCode: code, reason: TRANSCRIPTION_PLAN_LIMIT_MESSAGE };
+  }
   return {
     reasonCode: code,
     reason:

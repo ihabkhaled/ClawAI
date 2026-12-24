@@ -528,6 +528,12 @@ Three behaviours worth knowing before changing it:
 Runbook: [`skills/add-a-voice-note-or-transcription-path.md`](../../skills/add-a-voice-note-or-transcription-path.md) ·
 [`docs/11-runbooks/runbook-voice-note-transcription-failed.md`](../../docs/11-runbooks/runbook-voice-note-transcription-failed.md).
 
+## An answer with no words is not a transcript (2026-12-24)
+
+Stamps, sound tags, or digits over faint audio are "no speech", never words (`isNoSpeechTranscript`, applied in
+`TranscriptionManager` for metered calls and in the linked-recording path). Digits a voice really said are kept. Nothing
+is charged. Detail: `docs/04-backend/service-guide-file.md`.
+
 ## Speech accuracy: hints, rules, order, second listening (2026-12-16)
 
 Voice notes and video tracks no longer go out with one generic instruction. Full design: `docs/04-backend/service-guide-file.md` → "Speech accuracy".
@@ -813,7 +819,7 @@ empty, a text-only model's refusal, or an answer that raced a cancel. An HTTP er
 
 - Stateless, authenticated (`FILES_USE`), body `{ contentBase64, fileName, mimeType? }`, 200 `{ text, durationSeconds, provider, model?, truncated }`. Nothing is stored, no event is published.
 - Audio: mp3, m4a, wav, ogg, flac, aac (`.webm` only with an `audio/*` mimeType), 12 MB cap (413). Video: mp4, mov, mkv, webm; the transcript of the AUDIO TRACK only. Video duration cap `min(plan maxVideoSeconds, 1800 s)`; plan value 0 means disabled.
-- Errors `TRANSCRIBE_READ_*`: 400 `EMPTY_MEDIA`; 402 `INSUFFICIENT_CREDIT`; 422 `UNSUPPORTED_MEDIA_TYPE`, `MEDIA_TOO_LONG`, `VIDEO_DISABLED_FOR_PLAN`, `MEDIA_UNREADABLE`, `NO_AUDIO_TRACK`, `AUDIO_EXTRACTION_FAILED`, `NO_SPEECH`; 422 `BLOCKED` (content policy, permanent, since 2026-12-01); 502 `FAILED`; 429 `BUSY`; 503 `CREDIT_CHECK_UNAVAILABLE`, `ENTITLEMENTS_UNAVAILABLE`, `TOOL_UNAVAILABLE`, `UNAVAILABLE`. Every 400/401/413/422 answers before any hold.
+- Errors `TRANSCRIBE_READ_*`: 400 `EMPTY_MEDIA`; 402 `INSUFFICIENT_CREDIT`, or `PROVIDER_COST_BUDGET_EXCEEDED` when the plan's monthly limit is reached (own code, no prefix, never "add credit"); 422 `UNSUPPORTED_MEDIA_TYPE`, `MEDIA_TOO_LONG`, `VIDEO_DISABLED_FOR_PLAN`, `MEDIA_UNREADABLE`, `NO_AUDIO_TRACK`, `AUDIO_EXTRACTION_FAILED`, `NO_SPEECH`; 422 `BLOCKED` (content policy, permanent, since 2026-12-01); 502 `FAILED`; 429 `BUSY`; 503 `CREDIT_CHECK_UNAVAILABLE`, `ENTITLEMENTS_UNAVAILABLE`, `TOOL_UNAVAILABLE`, `UNAVAILABLE`. Every 400/401/413/422 answers before any hold.
 - Money: the existing transcription meter, booked to `PaygSurface.TRANSCRIPTION_READ`, requestId `transcription-read:{userId}:{uuid}:{provider}`. The ranked provider walk is the one above (Gemini, OpenAI, free LOCAL last). A read does NOT count against the day/week/month token windows (rule 46: those are chat tokens enforced by chat-service) and is never free-allowance eligible (rule 37 item 22).
 - Files: `managers/transcription-read.manager.ts`, `services/transcription-read.service.ts`, `dto/transcribe-text.dto.ts`, `constants/transcribe-read.constants.ts` (design record), `utilities/transcribe-read-media.utility.ts`.
 - Per replica at most `TRANSCRIBE_READ_MAX_CONCURRENT` (2) reads run at once; the next one is a 429 `TRANSCRIBE_READ_BUSY` before any ffmpeg or hold, so a client may retry it without a double charge. Only a read that passed the cheap checks takes a slot, and a slot is given back on any outcome (2026-11-23).
@@ -997,3 +1003,9 @@ can be a secret share token. Log the file id, type and size. `files.service-no-f
 
 - **Settles survive a restart (2026-12-24).** The service passes a database `PaygFinalizeStore` (`src/infrastructure/payg/payg-finalize.store.ts`, table `payg_pending_finalizes`, migration `..._payg_pending_finalizes`) to `EntitlementsModule.forRootAsync`: a settle auth-service has not confirmed is saved, reloaded at boot (`PaygMeter.onApplicationBootstrap`) and sent again, then deleted. Several replicas may replay one row; auth books a hold once. The `<service>.paygFinalizeRetry*` settings set the waits.
 - **A settle never waits for a restart (2026-12-24).** `PaygMeter.onApplicationBootstrap` also starts a periodic sweep of `payg_pending_finalizes`: every `<service>.paygFinalizeReplayIntervalMs` (default 60 s) it sends up to `<service>.paygFinalizeReplayBatchSize` (default 50) settles, oldest first, that no process of this service is retrying (the ones past `paygFinalizeRetryMaxPending`, or left by another replica). A sweep never overlaps itself and stops at shutdown. A booked or refused settle leaves the table; a refused one is not sent again. Replicas that sweep the same row both send it and auth books it once.
+
+## Transcription at the monthly plan limit
+
+The stored reason is `TRANSCRIPTION_PLAN_LIMIT_MESSAGE` and the ingestion state's `creditRefusal` is
+`PROVIDER_COST_BUDGET_EXCEEDED`. The `file.transcribe_failed` event and the stateless read route still use their
+balance reason codes: the shared union has no member for the plan limit yet.

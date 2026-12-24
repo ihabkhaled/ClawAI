@@ -1,6 +1,14 @@
-import { type FileProvenance, type VideoProcessingFailureReason } from '@claw/shared-types';
+import {
+  type BillingErrorCode,
+  type FileProvenance,
+  type VideoProcessingFailureReason,
+} from '@claw/shared-types';
 import { type TranscriptionCreditRefusalCode } from '../../../common/enums';
 import { type FileIngestionStatus } from '../../../generated/prisma';
+
+/** Why money left a recording without a transcript; the plan limit travels as the billing code itself. */
+export type FileCreditRefusal =
+  TranscriptionCreditRefusalCode | BillingErrorCode.PROVIDER_COST_BUDGET_EXCEEDED;
 
 export type CreateInternalFileBody = {
   userId: string;
@@ -79,5 +87,5 @@ export type FileIngestionState = {
   extractionError: string | null;
   extractedTextLength: number;
   /** Set only when the transcript is missing because the uploader's credit refused it (ADR-271). */
-  creditRefusal?: TranscriptionCreditRefusalCode;
+  creditRefusal?: FileCreditRefusal;
 };

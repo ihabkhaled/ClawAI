@@ -65,6 +65,10 @@ export const TRANSCRIPTION_PAYG_CHARS_PER_TOKEN = 4;
 export const TRANSCRIPTION_INSUFFICIENT_CREDIT_MESSAGE =
   'Not enough credit to transcribe this recording. Add credit, then upload it again.';
 
+/** The monthly money limit of the plan: credit does not lift it, so none is suggested. */
+export const TRANSCRIPTION_PLAN_LIMIT_MESSAGE =
+  "You have reached this month's usage limit of your plan, so this recording was not transcribed.";
+
 export const TRANSCRIPTION_CREDIT_CHECK_UNAVAILABLE_MESSAGE =
   'Audio transcription is temporarily unavailable because the credit check could not be completed. Try again later.';
 

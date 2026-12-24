@@ -12,6 +12,7 @@ import { TranscribeReadException } from '../../../common/errors';
 import { FileMediaMetricsService } from '../../metrics/services/file-media-metrics.service';
 import { TranscriptionCapabilityClient } from '../clients/transcription-capability.client';
 import { MAX_TRANSCRIBABLE_AUDIO_BYTES } from '../constants/transcription.constants';
+import { TRANSCRIPTION_PLAN_LIMIT_MESSAGE } from '../constants/transcription-payg.constants';
 import {
   TRANSCRIBE_READ_AUDIO_TOO_LARGE_MESSAGE,
   TRANSCRIBE_READ_BUSY_MESSAGE,
@@ -281,7 +282,9 @@ export class TranscriptionReadManager {
             HttpStatus.SERVICE_UNAVAILABLE,
           )
         : this.refuse(
-            TranscribeReadErrorCode.INSUFFICIENT_CREDIT,
+            outcome.reason === TRANSCRIPTION_PLAN_LIMIT_MESSAGE
+              ? TranscribeReadErrorCode.PLAN_LIMIT_REACHED
+              : TranscribeReadErrorCode.INSUFFICIENT_CREDIT,
             outcome.reason,
             HttpStatus.PAYMENT_REQUIRED,
           );
@@ -304,6 +307,13 @@ export class TranscriptionReadManager {
         TranscribeReadErrorCode.FAILED,
         reason.length > 0 ? reason : TRANSCRIBE_READ_UNAVAILABLE_MESSAGE,
         HttpStatus.BAD_GATEWAY,
+      );
+    }
+    if (outcome.transcript.length === 0) {
+      throw this.refuse(
+        TranscribeReadErrorCode.NO_SPEECH,
+        TRANSCRIBE_READ_NO_SPEECH_MESSAGE,
+        HttpStatus.UNPROCESSABLE_ENTITY,
       );
     }
     const bounded = boundReadText(outcome.transcript);

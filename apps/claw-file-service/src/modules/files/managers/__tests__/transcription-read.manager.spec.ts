@@ -395,6 +395,16 @@ describe('TranscriptionReadManager (POST /files/transcribe-text)', () => {
       );
     });
 
+    it('an answer of time marks only is no speech: 422 and the hold goes back', async () => {
+      mockedGemini.mockResolvedValue({ text: '[00:02]\n[00:04]' });
+      const h = await buildAudioHarness([GEMINI]);
+
+      const error = await refusal(h.reader.read(USER, audioDto));
+
+      expect(error.code).toBe(TranscribeReadErrorCode.NO_SPEECH);
+      expect(h.wire().map((call) => call.path)).not.toContain('finalize');
+    });
+
     it('falls through to the free LOCAL container last, and OpenAI is settled on seconds', async () => {
       mockedProbe.mockResolvedValue(5);
       mockedGemini.mockRejectedValue(
@@ -424,6 +434,21 @@ describe('TranscriptionReadManager (POST /files/transcribe-text)', () => {
 
       expect(error.code).toBe(TranscribeReadErrorCode.INSUFFICIENT_CREDIT);
       expect(error.getStatus()).toBe(HttpStatus.PAYMENT_REQUIRED);
+      expect(mockedGemini).not.toHaveBeenCalled();
+    });
+
+    it('the monthly plan limit is a 402 with its own code, never "add credit"', async () => {
+      const h = await buildAudioHarness([GEMINI], () =>
+        Promise.resolve(
+          jsonResponse(402, { errorCode: 'PROVIDER_COST_BUDGET_EXCEEDED', message: 'no' }),
+        ),
+      );
+
+      const error = await refusal(h.reader.read(USER, audioDto));
+
+      expect(error.code).toBe(TranscribeReadErrorCode.PLAN_LIMIT_REACHED);
+      expect(error.getStatus()).toBe(HttpStatus.PAYMENT_REQUIRED);
+      expect(error.message).not.toMatch(/add credit/iu);
       expect(mockedGemini).not.toHaveBeenCalled();
     });
 

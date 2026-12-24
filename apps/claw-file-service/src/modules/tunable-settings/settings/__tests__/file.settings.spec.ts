@@ -36,8 +36,17 @@ describe('file settings registry', () => {
     expect(validateValue(order, 'gemini-groq').ok).toBe(false);
   });
 
+  it('seeds the faint-audio level at -35 dB, bounded on both sides', () => {
+    const level = settings.sttFaintAudioPeakDb;
+    expect(level.default).toBe(-35);
+    expect(validateValue(level, -60).ok).toBe(true);
+    expect(validateValue(level, -25).ok).toBe(true);
+    expect(validateValue(level, -61).ok).toBe(false);
+    expect(validateValue(level, -24).ok).toBe(false);
+  });
+
   it('keeps every key under the file scope with a unit, description and group', () => {
-    expect(fileSettingsRegistry.definitions).toHaveLength(63);
+    expect(fileSettingsRegistry.definitions).toHaveLength(64);
     for (const definition of fileSettingsRegistry.definitions) {
       expect(definition.key.startsWith('file.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -110,6 +119,7 @@ describe('file settings registry', () => {
         'file.transform.maxWaitMs',
         'file.transform.platformSourcesEnabled',
         'file.transform.replayMinutes',
+        'file.stt.faintAudioPeakDb',
         'file.stt.callsPerCandidate',
         'file.stt.contextMaxChars',
         'file.stt.easyLanguageModel',

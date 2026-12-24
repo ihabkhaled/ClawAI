@@ -24,9 +24,9 @@ const appConfigSchema = z.object({
   // loaded via `env_file`, so no new infrastructure entry.
   ROUTING_SERVICE_URL: z.string().min(1).default('https://routing-service:4004'),
   // ADR-128 — the free local speech container (speaches, OpenAI-compatible).
-  // Image-only, created with the local-ai compose profile. Empty string turns
-  // the LOCAL transcription candidate off; the default is the compose service.
-  LOCAL_SPEECH_BASE_URL: z.string().default('http://speech:8000'),
+  // Image-only, created with the local-ai compose profile. Blank (the default) turns the LOCAL
+  // transcription candidate off; a server with the container sets the URL (installers do).
+  LOCAL_SPEECH_BASE_URL: z.string().default(''),
   // The isolated process that decodes existing bytes for POST /internal/files/transform. It has no
   // published port and shares one internal network with this service only, so it takes no token.
   CONVERT_WORKER_URL: z.string().min(1).default('http://convert-worker:4023'),

@@ -41,8 +41,9 @@ exhausted one, had no speech at all, and every second/character was metered.
 5. **Unmetered by the existing mechanism**: `'LOCAL'` joins
    `PAYG_EXEMPT_PROVIDERS` (with OLLAMA, LLAMACPP). auth-service
    `isExemptProvider` and chat `paygMeter` return `metered: false`; nothing new.
-6. **One env var, unavoidable**: `LOCAL_SPEECH_BASE_URL` (default
-   `http://speech:8000`, blank = off) in both services' AppConfig. The SSRF guard
+6. **One env var, unavoidable**: `LOCAL_SPEECH_BASE_URL` (blank by default =
+   off since 2026-12-24; before, `http://speech:8000`, which was refused about once a minute on a server without
+   the container) in both services' AppConfig. The SSRF guard
    only allows hosts from `*_URL`-style env vars or a `declaredHost` the caller
    passes, and the deployment topology is not a DB-level setting (rule 15).
 7. **No workspace package**: the service is an image, so there is no

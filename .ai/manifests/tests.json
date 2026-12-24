@@ -74,7 +74,7 @@
     },
     "claw-file-service": {
       "runner": "vitest",
-      "testFiles": 208
+      "testFiles": 211
     },
     "claw-frontend": {
       "runner": "vitest",
@@ -146,5 +146,5 @@
     }
   },
   "generated": true,
-  "total": 5446
+  "total": 5449
 }
