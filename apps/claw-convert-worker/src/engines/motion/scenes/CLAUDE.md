@@ -19,3 +19,8 @@ transparent full-frame SVG layers (one per movable part: heading, each list row,
 - **Lists**: kinds, styles and shapes come from `@claw/shared-convert` (`MOTION_*`); `__tests__/shared-lists.spec.ts` in the engine folder compares them.
 - **Compare** items: split in half; the first of each half is the column title.
 - Add a scene kind: a drawer in a `draw-*.scenes.ts`, then a line in `KIND_DRAWERS` (`draw-scene.ts`) and `SCENE_KINDS`.
+- **Words first**: the illustration is dropped when the text would be cut, shrunk past its floor or set under `ART_MIN_TEXT_UNITS`.
+- **Sensitive words** (`art-sensitive.constants.ts`, 13 languages): no illustration. Add to it whenever in doubt.
+- **Illustrations**: add a name to `ArtName`, its drawing to `art-drawings.constants.ts` (400 by 400) and its words to
+  `art-keywords.constants.ts` (all 13 languages; narrow words, a wrong picture is worse than none). The director's list
+  (`MOTION_ICONS` in chat-service `video-director`) has the same names. Look at every card before shipping (`__tests__/art.spec.ts` checks form only).

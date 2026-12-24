@@ -5,6 +5,7 @@ import { MEDIA_DECODERS, MEDIA_PROTOCOLS } from '../../core/constants/media.cons
 import { ffmpegInput } from '../../core/media/ffmpeg.utility';
 import {
   AMBIENT_OVERSCAN,
+  ART_FADE,
   AUDIO_KBPS,
   AUDIO_RATE,
   ENTER,
@@ -23,6 +24,7 @@ import {
 import type {
   EnterItem,
   JoinGraphRequest,
+  MovingArt,
   MovingItem,
   SceneFiles,
   SceneGraphRequest,
@@ -42,6 +44,7 @@ export function inputPlan(
   hasTop: boolean,
   ambient = false,
   enterCount = 0,
+  artCount = 0,
 ): SceneInputPlan {
   let count = 1;
   const ambientInput = ambient ? count : null;
@@ -55,8 +58,17 @@ export function inputPlan(
   });
   const enters = Array.from({ length: enterCount }, (_unused, index) => count + index);
   count += enterCount;
+  const art = Array.from({ length: artCount }, (_unused, index) => count + index);
+  count += artCount;
   const top = hasTop ? count : null;
-  return { ambient: ambientInput, items: planned, enters, top, count: count + (hasTop ? 1 : 0) };
+  return {
+    ambient: ambientInput,
+    items: planned,
+    enters,
+    art,
+    top,
+    count: count + (hasTop ? 1 : 0),
+  };
 }
 
 function held(request: SceneGraphRequest): string[] {
@@ -152,27 +164,121 @@ function enterParts(
   const start = num(item.delaySec, 3);
   const length = num(item.enterSec, 3);
   const chain = [
+    'format=yuva420p',
     ...held(request),
     `fps=${String(fps)}`,
     'settb=AVTB',
-    'format=rgba',
     `fade=t=in:st=${start}:d=${length}:alpha=1`,
   ];
-  const rise = `${String(Math.round(item.y))}+${String(Math.round(item.slidePx))}*pow(1-clip((t-${start})/${length},0,1),3)`;
+  const eased = `pow(1-clip((t-${start})/${length},0,1),3)`;
+  const rise = `${String(Math.round(item.y))}+${String(Math.round(item.slidePx))}*${eased}`;
+  const side =
+    item.slideXPx === undefined || item.slideXPx === 0
+      ? String(Math.round(item.x))
+      : `'${String(Math.round(item.x))}+${String(Math.round(item.slideXPx))}*${eased}'`;
   const next = `n${String(index)}`;
   return {
     parts: [
       `[${String(input)}:v]${chain.join(',')}[e${String(index)}]`,
-      `[${last}][e${String(index)}]overlay=x=${String(Math.round(item.x))}:y='${rise}':eof_action=repeat:format=auto[${next}]`,
+      `[${last}][e${String(index)}]overlay=x=${side}:y='${rise}':eof_action=repeat:format=auto[${next}]`,
     ],
     last: next,
   };
 }
 
+/** The filter steps that move one piece inside its own box, and where the overlay puts it. */
+function artMotion(piece: MovingArt): { filters: string[]; x: string; y: string } {
+  const { box, motion, amount, periodSec, phase } = piece;
+  const turn = `(t/${num(periodSec, 3)}+${num(phase, 3)})`;
+  const wave = `sin(2*PI*${turn})`;
+  const x = String(Math.round(box.x));
+  const y = String(Math.round(box.y));
+  const still = { filters: [], x, y };
+  const scrolled = `trunc(mod(${turn},1)*${String(amount)}/2)*2`;
+  const crop = (left: string, top: string): string =>
+    `crop=${String(box.width)}:${String(box.height)}:x='${left}':y='${top}'`;
+  switch (motion) {
+    case 'bob': {
+      return { filters: [], x, y: `'${y}+${num(amount, 2)}*${wave}'` };
+    }
+    case 'drift': {
+      return { filters: [], x: `'${x}+${num(amount, 2)}*${wave}'`, y };
+    }
+    case 'spin': {
+      // A negative period turns the other way.
+      return { filters: [`rotate=a='2*PI*${turn}':c=none`], x, y };
+    }
+    case 'sway': {
+      return { filters: [`rotate=a='${num(amount, 4)}*${wave}':c=none`], x, y };
+    }
+    case 'pulse': {
+      const grown = (side: number): string =>
+        `trunc(${String(side)}*(1+${num(amount, 3)}*${wave})/2)*2`;
+      return {
+        filters: [`scale=w='${grown(box.width)}':h='${grown(box.height)}':eval=frame`],
+        x: `'${num(box.x + box.width / 2, 1)}-overlay_w/2'`,
+        y: `'${num(box.y + box.height / 2, 1)}-overlay_h/2'`,
+      };
+    }
+    case 'fall': {
+      return { filters: [crop('0', `${String(amount)}-${scrolled}`)], x, y };
+    }
+    case 'rise': {
+      return { filters: [crop('0', scrolled)], x, y };
+    }
+    case 'flow': {
+      return { filters: [crop(scrolled, '0')], x, y };
+    }
+    default: {
+      return still;
+    }
+  }
+}
+
+/** The specks and the illustration: they fade in once and then move for the whole scene. */
+function artParts(
+  request: SceneGraphRequest,
+  inputs: readonly number[],
+  from: string,
+): { parts: string[]; last: string } {
+  const { fps } = request;
+  const parts: string[] = [];
+  let last = from;
+  for (const [index, piece] of (request.art ?? []).entries()) {
+    const input = inputs[index];
+    if (input === undefined) {
+      continue;
+    }
+    const moved = artMotion(piece);
+    // The colour conversion comes before the loop, so it is done once and not for every frame.
+    const chain = [
+      'format=yuva420p',
+      ...held(request),
+      `fps=${String(fps)}`,
+      'settb=AVTB',
+      ...moved.filters,
+      `fade=t=in:st=${num(ART_FADE.delaySec, 3)}:d=${num(ART_FADE.lengthSec, 3)}:alpha=1`,
+    ];
+    const next = `g${String(index)}`;
+    parts.push(`[${String(input)}:v]${chain.join(',')}[r${String(index)}]`);
+    parts.push(
+      `[${last}][r${String(index)}]overlay=x=${moved.x}:y=${moved.y}:eof_action=repeat:format=auto[${next}]`,
+    );
+    last = next;
+  }
+  return { parts, last };
+}
+
 function layersParts(request: SceneGraphRequest): { parts: string[]; last: string } {
   const { fps } = request;
   const enters = request.enters ?? [];
-  const plan = inputPlan(request.items, request.hasTop, request.ambient === true, enters.length);
+  const plan = inputPlan(
+    request.items,
+    request.hasTop,
+    request.ambient === true,
+    enters.length,
+    request.art?.length ?? 0,
+  );
   const parts = [`[0:v]${[...held(request), normalise(fps)].join(',')}[a0]`];
   let last = 'a0';
   if (plan.ambient !== null) {
@@ -199,6 +305,9 @@ function layersParts(request: SceneGraphRequest): { parts: string[]; last: strin
     parts.push(`[${last}][${moving}]overlay=${at}:eof_action=repeat:format=auto[${next}]`);
     last = next;
   }
+  const decorated = artParts(request, plan.art, last);
+  parts.push(...decorated.parts);
+  last = decorated.last;
   for (const [index, item] of enters.entries()) {
     const input = plan.enters[index];
     if (input !== undefined) {
@@ -245,8 +354,10 @@ export function sceneGraph(request: SceneGraphRequest): string {
   let parts: string[];
   let last: string;
   if (request.source === 'frames') {
-    parts = [`[0:v]${framesHead(request).join(',')}[a0]`];
-    last = 'a0';
+    const plan = inputPlan([], false, false, 0, request.art?.length ?? 0);
+    const decorated = artParts(request, plan.art, 'a0');
+    parts = [`[0:v]${framesHead(request).join(',')}[a0]`, ...decorated.parts];
+    last = decorated.last;
   } else {
     ({ parts, last } = layersParts(request));
   }
@@ -272,7 +383,8 @@ function pictureFile(fps: number, filePath: string): string[] {
 
 export function frameInput(fps: number, source: string): string[] {
   return [
-    ...['-threads', MOTION_THREADS, '-protocol_whitelist', MEDIA_PROTOCOLS],
+    // One decoder thread: a still picture needs no more, and a scene can have twenty of them.
+    ...['-threads', '1', '-protocol_whitelist', MEDIA_PROTOCOLS],
     ...['-codec_whitelist', MEDIA_DECODERS],
     ...['-f', 'png_pipe', '-framerate', String(fps), '-i', source],
   ];
@@ -297,6 +409,7 @@ export function sceneInputArgs(request: SceneGraphRequest, files: SceneFiles): s
       ...(item.mask === null ? [] : pictureFile(fps, item.mask)),
     ]),
     ...(files.enters ?? []).flatMap((path) => pictureFile(fps, path)),
+    ...(files.art ?? []).flatMap((path) => pictureFile(fps, path)),
     ...(files.top === null ? [] : pictureFile(fps, files.top)),
   ];
 }

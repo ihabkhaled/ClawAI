@@ -28,7 +28,7 @@ export const MOTION_STYLES: Record<MotionStyleId, MotionStyle> = {
     idea: 'Swiss office white: a lot of air, one blue accent, a thin underline under every heading.',
     colours: {
       background: '#FFFFFF',
-      backgroundEnd: '#FFFFFF',
+      backgroundEnd: '#E2ECFB',
       surface: '#EEF2F7',
       text: '#14202E',
       textMuted: '#4A5868',

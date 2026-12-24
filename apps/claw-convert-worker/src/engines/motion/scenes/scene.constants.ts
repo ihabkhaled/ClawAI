@@ -7,6 +7,17 @@ export const SCENE_KINDS = MOTION_SCENE_KINDS;
 export const SCENE_STYLES = MOTION_STYLE_IDS;
 export const SCENE_SHAPES = MOTION_SHAPES;
 
+/** The scene kinds that leave room for an illustration beside their words. */
+export const ART_KINDS: ReadonlySet<string> = new Set([
+  'title',
+  'text',
+  'quote',
+  'list',
+  'steps',
+  'number',
+  'end',
+]);
+
 export const FRAME_LONG_SIDE_RATIO = 16 / 9;
 export const FRAME_UNITS = 100;
 export const MARGIN_UNITS = 7;

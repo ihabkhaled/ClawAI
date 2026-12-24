@@ -4,9 +4,12 @@ import {
   FILM_SHOT_MAX_SECONDS,
   FILM_SHOT_MIN_SECONDS,
   MOTION_CLIP_KINDS,
+  MOTION_DEFAULT_STYLE,
+  MOTION_ICONS,
   MOTION_MOVES,
   MOTION_PICTURE_KINDS,
   MOTION_SCENE_RULES,
+  MOTION_STYLE_HINTS,
   MOTION_STYLES,
   REPAIR_MAX_ISSUE_CHARS,
   REPAIR_MAX_ISSUES,
@@ -14,6 +17,7 @@ import {
   STORYBOARD_FALLBACK_LANGUAGE,
 } from '../constants/video-director.constants';
 import { StoryboardKind } from '../enums/storyboard-kind.enum';
+import { motionSceneSchema } from '../types/motion-spec.port';
 import type {
   DirectorAsset,
   DirectorLimits,
@@ -64,7 +68,7 @@ function filmedSystem(request: DirectorRequest, limits: DirectorLimits): string 
   return [
     ...DIRECTOR_COMMON_RULES,
     `Plan a filmed video of about ${request.targetSeconds} s (never above ${limits.maxTotalSeconds} s), shape ${request.shape}, at most ${limits.maxShots} shots.`,
-    `Each shot is ${FILM_SHOT_MIN_SECONDS} to ${FILM_SHOT_MAX_SECONDS} whole seconds. Several short shots beat one long one.`,
+    `Each shot is ${FILM_SHOT_MIN_SECONDS} to ${FILM_SHOT_MAX_SECONDS} whole seconds. The seconds of all shots add up to exactly the length asked. Use several shots only when the request has several moments.`,
     'The same person or place in many shots: describe it once in "characters" or "places", then use its id in every shot. Never describe it again inside a shot.',
     `"prompt" is what the camera sees and does in that one shot: present tense, English, at most ${limits.maxShotPromptChars} characters.`,
     request.voice
@@ -87,6 +91,24 @@ function offeredKinds(assets: readonly DirectorAsset[]): [string, string][] {
       (!MOTION_PICTURE_KINDS.includes(kind) || hasPicture) &&
       (!MOTION_CLIP_KINDS.includes(kind) || hasVideo),
   );
+}
+
+/** Said only when the shared storyboard form takes `icon`, so a reply is never refused for following the prompt. */
+function iconLines(): string[] {
+  return 'icon' in motionSceneSchema.shape
+    ? [
+        `Every scene without its own file that is not a "compare" also has "icon": the drawing that shows what it is about, one of ${MOTION_ICONS.join(', ')}. Change it when the subject of the scene changes.`,
+      ]
+    : [];
+}
+
+/** A look the caller really asked for is kept; the default one is a suggestion the writer may better. */
+function styleLines(style: string): string[] {
+  return style === MOTION_DEFAULT_STYLE
+    ? [
+        `Change "style" to the look that fits the subject unless the request asks for a plain one: ${MOTION_STYLE_HINTS}.`,
+      ]
+    : [];
 }
 
 function motionSystem(request: DirectorRequest, limits: DirectorLimits): string {
@@ -113,6 +135,11 @@ function motionSystem(request: DirectorRequest, limits: DirectorLimits): string 
       ? `"say" is the words spoken during the scene, at most ${limits.maxSayCharsPerSecond} characters per second of the scene.`
       : '"say" must be left out: no voice was asked.',
     'Open with a title scene and close with an end scene. Vary the kinds; do not repeat one kind more than twice in a row.',
+    'Show, do not only tell: a process is "steps", short points are "list", two sides are "compare", a saying is "quote"; keep "text" short.',
+    'The drawing beside the words is picked from them: name the concrete thing in each heading (rain, clouds, a seed, money), not "Introduction" or "Step 2".',
+    'Give each scene a "move" that differs from the one before; use "none" only when asked for no movement.',
+    ...styleLines(header.style ?? MOTION_DEFAULT_STYLE),
+    ...iconLines(),
     assetLines(request.assets),
     'Drawn only: no code, no HTML, no colours or fonts; the style does that.',
   ].join('\n');

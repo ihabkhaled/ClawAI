@@ -27,7 +27,7 @@ export type Size = { width: number; height: number };
 export type LayerBox = { x: number; y: number; width: number; height: number };
 
 /** A transparent full-frame drawing; `box` says where its content is. */
-export type SceneLayer = { svg: string; box: LayerBox };
+export type SceneLayer = { svg: string; box: LayerBox; id?: string };
 
 /** A place for a stored picture or clip. `cornerRadius` is in pixels. */
 export type PictureSlot = {
@@ -40,12 +40,32 @@ export type PictureSlot = {
 };
 
 /** What the scenes folder draws for one scene: back to front, background, pictures, layers. */
+/** One piece of the moving decoration: a drawing of its own size that ffmpeg places and moves. */
+export type ArtPiece = {
+  svg: string;
+  box: LayerBox;
+  motion: ArtMotionName;
+  /** Pixels (bob, drift), radians (sway), a share of the size (pulse) or the strip length (fall, rise, flow). */
+  amount: number;
+  periodSec: number;
+  phase: number;
+};
+
+export type ArtMotionName =
+  'still' | 'bob' | 'drift' | 'spin' | 'sway' | 'pulse' | 'fall' | 'rise' | 'flow';
+
+/** A piece saved as a picture, ready to be an ffmpeg input. */
+export type MovingArt = Omit<ArtPiece, 'svg'>;
+
+/** What the scenes folder draws for one scene: back to front, background, pictures, layers. */
 export type SceneDrawingView = {
   background: SceneLayer;
   /** Soft light over the background that drifts slowly; null for a style without any. */
   ambient: SceneLayer | null;
   pictures: readonly PictureSlot[];
   layers: readonly SceneLayer[];
+  /** Specks and the illustration, back to front, over the pictures and under the words. */
+  art: readonly ArtPiece[];
 };
 
 export type SceneRequest = {
@@ -58,6 +78,8 @@ export type SceneRequest = {
   bottomReserve?: number;
   /** The digit system of the whole video. */
   digits?: string;
+  /** What the whole video is about: the illustration of a scene whose words name nothing. */
+  subject?: string;
   /** 0 to 1, only for the animated kinds. */
   progress?: number;
 };
@@ -82,6 +104,7 @@ export type MotionDeps = {
   entranceLook: (style: string) => EntranceLook;
   /** The one digit system of a video, from the digits its own text uses, else from its language. */
   digitsOf: (scenes: readonly MotionScene[], language: string) => string;
+  subjectOf: (scenes: readonly MotionScene[]) => string | undefined;
   localise: (text: string, digits: string) => string;
 };
 
@@ -100,6 +123,7 @@ export type MotionContext = {
   size: Size;
   fps: number;
   digits: string;
+  subject: string | undefined;
   /** `Date.now()` value after which the whole render is refused. */
   deadline: number;
 };
@@ -123,6 +147,8 @@ export type EnterItem = {
   enterSec: number;
   /** Pixels it rises from below; 0 for a plain fade. */
   slidePx: number;
+  /** Pixels it comes in from sideways: negative from the left, positive from the right. */
+  slideXPx?: number;
 };
 
 export type SceneGraphRequest = {
@@ -141,6 +167,7 @@ export type SceneGraphRequest = {
   /** The soft light over the background is an input that drifts. */
   ambient?: boolean;
   enters?: readonly EnterItem[];
+  art?: readonly MovingArt[];
   /** The caption fades in at this second (null: it is there from the start). */
   topDelaySec?: number | null;
 };
@@ -152,6 +179,7 @@ export type SceneInputPlan = {
   ambient: number | null;
   items: readonly { input: number; mask: number | null }[];
   enters: readonly number[];
+  art: readonly number[];
   top: number | null;
   count: number;
 };
@@ -170,6 +198,7 @@ export type SceneFiles = {
   base: string | null;
   ambient?: string | null;
   enters?: readonly string[];
+  art?: readonly string[];
   items: readonly { path: string; seconds: number; mask: string | null }[];
   top: string | null;
 };

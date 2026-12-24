@@ -1,5 +1,5 @@
 import { LINE_HEIGHT_BODY } from './scene.constants';
-import { SceneLayerRole, TextAlign } from './scene.enums';
+import { SceneLayerRole, SceneWarning, TextAlign } from './scene.enums';
 import type {
   Box,
   DrawContext,
@@ -21,7 +21,16 @@ export function drawRows(
   texts: readonly string[],
   options: RowsOptions,
 ): RowsResult {
-  const rowHeight = rowHeightFor(area, texts.length, options.maxRowHeight, options.gap);
+  // A row is never lower than one line of the smallest type: the gap closes first, then rows are left out.
+  const line = options.minSize * LINE_HEIGHT_BODY;
+  const count = Math.min(texts.length, Math.max(1, Math.floor(area.height / line)));
+  if (count < texts.length) {
+    ctx.warnings.add(SceneWarning.TEXT_CUT);
+  }
+  const shown = texts.slice(0, count);
+  const spare = Math.max(0, area.height - line * count);
+  const gap = count > 1 ? Math.min(options.gap, spare / (count - 1)) : 0;
+  const rowHeight = Math.max(line, rowHeightFor(area, count, options.maxRowHeight, gap));
   const textWidth = Math.max(1, area.width - options.leaderWidth - options.leaderGap);
   const room = { width: textWidth, height: rowHeight };
   const fit = {
@@ -32,18 +41,18 @@ export function drawRows(
   };
   const size = Math.min(
     options.maxSize,
-    ...texts.map((text) => fitText(ctx, text, room, fit).size),
+    ...shown.map((text) => fitText(ctx, text, room, fit).size),
   );
-  const fits: FittedText[] = texts.map((text) =>
+  const fits: FittedText[] = shown.map((text) =>
     fitText(ctx, text, room, { ...fit, maxSize: size, minSize: size }),
   );
-  const total = rowHeight * texts.length + options.gap * Math.max(0, texts.length - 1);
+  const total = rowHeight * count + gap * Math.max(0, count - 1);
   const first =
     options.vertical === 'top' ? area.y : area.y + Math.max(0, (area.height - total) / 2);
   const layers: SceneLayer[] = [];
   const boxes: Box[] = [];
   for (const [index, fitted] of fits.entries()) {
-    const top = first + index * (rowHeight + options.gap);
+    const top = first + index * (rowHeight + gap);
     const box: Box = { x: area.x, y: top, width: area.width, height: rowHeight };
     const leaderLeft = startX(ctx, area, 0, options.leaderWidth);
     const leader = options.leader(

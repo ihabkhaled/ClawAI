@@ -1,6 +1,7 @@
 import { NO_PICTURES } from './scene-internal.constants';
 import {
   FONT_SANS,
+  LINE_HEIGHT_BODY,
   LINE_HEIGHT_HEADING,
   MAX_ROWS,
   MAX_STEP_ROWS,
@@ -154,7 +155,11 @@ export function drawSteps(ctx: DrawContext, scene: SceneInput): ScenePart {
   const head = headOf(ctx, heading, TextAlign.START);
   const area = panelArea(ctx, head);
   const gap = 2 * unit * k;
-  const rowHeight = rowHeightFor(area, items.length, 15 * unit * k, gap);
+  // Never under one line, so the number's circle keeps a real size in a crowded frame.
+  const rowHeight = Math.max(
+    MIN_TEXT_UNITS * unit * LINE_HEIGHT_BODY,
+    rowHeightFor(area, items.length, 15 * unit * k, gap),
+  );
   const diameter = Math.min(rowHeight * 0.8, 8 * unit * k);
   const rows = drawRows(ctx, area, items, {
     idPrefix: 'step',

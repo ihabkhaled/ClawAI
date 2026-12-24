@@ -16,4 +16,9 @@ drawers (`scenes/`) and the table of looks (`styles/`) feed this folder, which l
 7. Frames are drawn by sharp (librsvg) in the order background, pictures, layers, captions. Captions are sized by the **short side**.
    The caption's height is measured first (`captionReserve`) and handed to the drawer as `bottomReserve`, which shrinks the **safe area from the
    bottom**, so charts, pies and pictures never sit under the band (seen in the first 60 s render).
-8. Measured in the production container limits (2 CPU, 2 GB, `/tmp` 512 MB): see `docs/04-backend/service-guide-convert-worker.md`.
+8. **Decoration** (`scenes/art*`): specks that rise, and one illustration beside the words (title, text, quote, list, steps, number, end).
+   The pieces are our own vectors (no third-party art, nothing to attribute). The name is the scene's `icon` when the storyboard form carries one,
+   else it is read from the scene's words in the app's 13 languages (`art-keywords.constants.ts`), else the video's subject; no match, no picture.
+   Each piece is one small PNG that ffmpeg moves (`motion-graph.utility.ts`): convert to `yuva420p` **before** `loop` (converting every
+   frame made a render about 60% slower), paint the still card into the background, one decoder thread per PNG input (two ran into the pid limit).
+9. Measured in the production container limits (2 CPU, 2 GB, `/tmp` 512 MB): see `docs/04-backend/service-guide-convert-worker.md`.

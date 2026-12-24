@@ -11827,7 +11827,7 @@
           "file": "rules/77-work-lands-in-small-slices.md"
         },
         {
-          "bytes": 7038,
+          "bytes": 7306,
           "file": "rules/78-a-generated-video-is-a-checked-storyboard.md"
         },
         {
@@ -11917,7 +11917,7 @@
           "file": "skills/add-a-media-generation-provider.md"
         },
         {
-          "bytes": 6006,
+          "bytes": 6628,
           "file": "skills/add-a-motion-scene-or-style.md"
         },
         {
@@ -15747,7 +15747,7 @@
       },
       "claw-convert-worker": {
         "runner": "vitest",
-        "testFiles": 54
+        "testFiles": 55
       },
       "claw-file-generation-service": {
         "runner": "vitest",
@@ -16900,7 +16900,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5464,
+    "totalTestFiles": 5465,
     "workspaceCount": 36
   }
 }

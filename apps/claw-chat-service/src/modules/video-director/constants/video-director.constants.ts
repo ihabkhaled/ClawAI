@@ -48,6 +48,40 @@ export const MOTION_STYLES: readonly string[] = [
   'neon',
   'story',
 ];
+// invariant(wire): what each look suits; the ids are MOTION_STYLES. `clean` is what the caller sends when none was asked.
+export const MOTION_DEFAULT_STYLE = 'clean';
+export const MOTION_STYLE_HINTS =
+  'clean (business, plain), bold (promotion, loud), night (space, technology, calm), paper (history, books), neon (games, digital), story (nature, stories, people)';
+// invariant(wire): the illustrations the worker can draw, the same names as ArtName in convert-worker.
+export const MOTION_ICONS: readonly string[] = [
+  'rain',
+  'evaporation',
+  'snow',
+  'storm',
+  'cloud',
+  'plant',
+  'tree',
+  'sun',
+  'water',
+  'mountain',
+  'fire',
+  'night',
+  'rocket',
+  'heart',
+  'money',
+  'gear',
+  'idea',
+  'book',
+  'city',
+  'people',
+  'clock',
+  'phone',
+  'shield',
+  'food',
+  'car',
+  'growth',
+  'globe',
+];
 export const MOTION_SHAPES: readonly string[] = ['16:9', '9:16', '1:1'];
 export const MOTION_HEIGHTS: readonly number[] = [480, 720, 1080];
 export const MOTION_FPS: readonly number[] = [24, 30];

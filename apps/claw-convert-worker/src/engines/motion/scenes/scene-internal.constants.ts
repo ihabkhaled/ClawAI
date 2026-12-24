@@ -67,6 +67,9 @@ export const XML_ESCAPES: ReadonlyMap<string, string> = new Map([
   ['>', '&gt;'],
   ['"', '&quot;'],
   ["'", '&apos;'],
+  // So a title that says url( or @import is drawn, not taken for a stylesheet of ours and refused.
+  ['(', '&#40;'],
+  ['@', '&#64;'],
 ]);
 
 export const graphemeSegmenter = new Intl.Segmenter('en', { granularity: 'grapheme' });

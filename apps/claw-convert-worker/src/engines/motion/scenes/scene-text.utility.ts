@@ -86,7 +86,7 @@ export function cleanText(raw: unknown): string {
 }
 
 export function escapeXml(text: string): string {
-  return text.replaceAll(/[&<>"']/gu, (char) => XML_ESCAPES.get(char) ?? char);
+  return text.replaceAll(/[&<>"'(@]/gu, (char) => XML_ESCAPES.get(char) ?? char);
 }
 
 export function scriptOf(char: string): ScriptKind {
