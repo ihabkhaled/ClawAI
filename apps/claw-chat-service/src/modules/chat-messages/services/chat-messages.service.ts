@@ -3930,7 +3930,7 @@ export class ChatMessagesService implements OnModuleInit {
       // Routed work has no token: it runs as the app saved when the turn was accepted.
       const client = await this.turnClients?.recall(parsed.messageId);
       await runWithClientSurface(client, async () => {
-        if (await this.runtimeV2LoopManager.tryHandleRouted(parsed)) return;
+        if (await this.runtimeV2LoopManager.tryHandleRouted(parsed, live)) return;
         await this.handleChatTurn(parsed, live);
       });
     } catch (error: unknown) {

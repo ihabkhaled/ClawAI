@@ -87,6 +87,8 @@ export type FileTurn = {
   startedAt: number;
   /** The user just said they may copy the platform links of this request. */
   rightsConfirmed?: true;
+  /** The request names a change of the words, and no helper model could say whether it is one. */
+  wordsUnread?: true;
 };
 
 /** A request made exact: formats named, defaults chosen and said. */

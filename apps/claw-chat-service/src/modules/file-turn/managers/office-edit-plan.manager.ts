@@ -72,9 +72,10 @@ export class OfficeEditPlanManager {
 
   /**
    * Does the request ask for other words in the file, or something new made of it, besides what a
-   * program does to it? Asked only where the reading of the request leaves that open.
+   * program does to it? Asked only where the reading of the request leaves that open. Null when
+   * no helper model gave an answer, which is not the same as "no".
    */
-  async changesWords(turn: FileTurn, ref: FileRef, target: FileFormat): Promise<boolean> {
+  async changesWords(turn: FileTurn, ref: FileRef, target: FileFormat): Promise<boolean | null> {
     const { ops } = turn.intent;
     const format = ref.format ?? target;
     const { request } = turn;
@@ -89,7 +90,7 @@ export class OfficeEditPlanManager {
       ),
       parse: parseChangeAnswer,
     });
-    return answer?.kind === 'REWRITE';
+    return answer === null ? null : answer.kind === 'REWRITE';
   }
 
   private async cells(

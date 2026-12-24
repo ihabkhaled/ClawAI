@@ -219,8 +219,10 @@ error, the consumer acked, and no reply was stored. Specs: `src/__tests__/shutdo
   `TURN_SHUTDOWN_GRACE_MS` is an invariant (it must fit that stop time), not a setting.
 - **A hard kill** (SIGKILL, out of memory) runs no hook: the message is redelivered when the connection drops and waits
   for the lease (`TURN_RUN_LEASE_MS`, 20 s), then the same rules apply.
-- **A turn handled by the runtime v2 loop** has no generation slot: the grace time counts it like any turn, and after it
-  its failure is not acked either (it is redelivered; not proven end to end).
+- **A coding-agent run (runtime v2 loop)** handed back before its claim is answered by another replica. After the claim a
+  second delivery is refused, so the stop ends the run as failed with `TURN_INTERRUPTED_CODE` (`endInterrupted`), also when
+  the stop falls inside the claim. Before 2026-12-24 the client waited up to an hour. No tool or model call runs twice.
+  Spec: `runtime-v2-loop.shutdown.spec.ts`. A hard kill (SIGKILL) still leaves such a run waiting.
 - The notice text is English (`RUN_INTERRUPTED_MESSAGE`); a handler in another module that fails during a stop is left
   unacked by `@claw/shared-rabbitmq` too (see its `stopConsuming` and `DeferDeliveryError`).
 

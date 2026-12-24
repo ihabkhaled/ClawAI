@@ -2158,6 +2158,11 @@ page is not crawled (`wantsFileOfPlatformLink`; the crawl held the answer back f
 **A stop signal comes first (2026-12-24, [ADR-326](../13-adr/adr-326-a-restart-finishes-or-hands-back-the-answers-being-written.md)).**
 `TurnShutdownManager` stops taking messages, gives running answers 10 seconds to finish and leaves the rest unacknowledged for
 another replica. Compose gives chat-service 20 seconds to stop, and the release script stops a replica before it removes it.
+A coding-agent run that had already started is ended with the interrupted notice, because it cannot be delivered twice.
+
+**File turns say what they left out (2026-12-24).** A password typed in the same message as a locked file is used even when
+the reading of the message returned no "open" step. When a message names a change of the words and no helper model could say
+whether it is one, the file is made and the reply says the text inside was not changed.
 
 **Chat turns.** A restart before the answer is stored delivers `message.routed` again and the turn is answered again.
 Each billed effect is claimed in `chat_turn_charges` (key: message id plus event timestamp, and a slot such as

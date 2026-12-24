@@ -33,6 +33,7 @@ import {
   fetchedRef,
   linkRequest,
   mayAlsoReword,
+  namesAChange,
   opensArchive,
   storable,
   targetOf,
@@ -163,11 +164,14 @@ export class FileDispatchManager {
   private async withWords(turn: FileTurn): Promise<FileTurn> {
     const [ref] = turn.sources;
     const target = ref === undefined || !mayAlsoReword(turn) ? null : targetOf(turn, ref);
-    return ref === undefined ||
-      target === null ||
-      !(await this.maker.changesWords(turn, ref, target))
-      ? turn
-      : { ...turn, intent: { ...turn.intent, changesWords: true } };
+    if (ref === undefined || target === null) {
+      return turn;
+    }
+    const changes = await this.maker.changesWords(turn, ref, target);
+    if (changes === null) {
+      return namesAChange(turn) ? { ...turn, wordsUnread: true } : turn;
+    }
+    return changes ? { ...turn, intent: { ...turn.intent, changesWords: true } } : turn;
   }
 
   /** A locked file is opened with a password this chat already knows, before one is asked for. */
@@ -219,7 +223,7 @@ export class FileDispatchManager {
     const kept = plan.rewords === true ? routes.filter((route) => !rewords(route)) : [];
     const notes = [
       ...changesNote(plan.ops, action, locale),
-      ...(kept.length === 0 ? [] : [routeText('wordsKept', locale)]),
+      ...(kept.length === 0 && turn.wordsUnread !== true ? [] : [routeText('wordsKept', locale)]),
       ...plan.notes,
       ...asked.flatMap(({ format: type, answer: { routes: ways, left } }) => {
         const format = formatName(type);

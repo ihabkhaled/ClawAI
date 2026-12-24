@@ -56,7 +56,7 @@ export class FileMakerManager {
   ) {}
 
   /** Asked where the reading of a request does not say whether the words of the file change. */
-  changesWords(turn: FileTurn, ref: FileRef, target: FileFormat): Promise<boolean> {
+  changesWords(turn: FileTurn, ref: FileRef, target: FileFormat): Promise<boolean | null> {
     return this.edits.changesWords(turn, ref, target);
   }
 

@@ -22,6 +22,8 @@ import {
   RUNTIME_V2_UNREPAIRABLE_REQUEST_MESSAGE,
 } from '../constants/runtime-v2-failure.constants';
 import { RUNTIME_V2_ACTIVE_TTL_SECONDS } from '../constants/runtime-v2-run.constants';
+import { RUN_INTERRUPTED_MESSAGE } from '../constants/background-run.constants';
+import { TURN_INTERRUPTED_CODE } from '../constants/turn-charge.constants';
 import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
 import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
 import {
@@ -34,6 +36,8 @@ import { RuntimeV2Store } from '../repositories/runtime-v2.store';
 import type { MessageRoutedData } from '../types/execution.types';
 import type { RuntimeV2BoundInput } from '../types/runtime-v2-store.types';
 import type { RuntimeV2ModelTurn } from '../types/runtime-v2-turn.types';
+import type { LiveTurn } from '../types/turn-shutdown.types';
+import { TurnAbandonedError } from '../utilities/turn-charge.utility';
 import { assertNotPrivacyRefused } from '../utilities/privacy-first-refusal.utility';
 import {
   createRuntimeV2Identity,
@@ -123,7 +127,7 @@ export class RuntimeV2LoopManager {
     @Optional() private readonly stepUsage?: RuntimeV2StepUsageStore,
   ) {}
 
-  async tryHandleRouted(payload: MessageRoutedData): Promise<boolean> {
+  async tryHandleRouted(payload: MessageRoutedData, live?: LiveTurn): Promise<boolean> {
     let binding: RuntimeV2BoundInput;
     try {
       binding = await this.store.resolveMessageBinding({
@@ -141,7 +145,7 @@ export class RuntimeV2LoopManager {
 
     try {
       await runWithStepScope(RUNTIME_V2_FIRST_TURN_STEP_KEY, () =>
-        this.executeClaimedRun(binding, payload),
+        this.executeClaimedRun(binding, payload, live),
       );
     } catch (error: unknown) {
       // Stop can end the run before the claim does: there is nothing to answer.
@@ -1073,15 +1077,54 @@ export class RuntimeV2LoopManager {
     });
   }
 
+  private async endInterrupted(binding: RuntimeV2BoundInput, claimId: string): Promise<void> {
+    try {
+      await this.store.terminalize({
+        ...binding,
+        claimId,
+        idempotencyKey: createRuntimeV2Identity('terminal'),
+        status: 'failed',
+        completedAt: new Date().toISOString(),
+        reason: runtimeV2TerminalReason(
+          new BusinessException(
+            RUN_INTERRUPTED_MESSAGE,
+            TURN_INTERRUPTED_CODE,
+            HttpStatus.CONFLICT,
+          ),
+        ),
+      });
+    } catch (error: unknown) {
+      this.logger.warn(
+        `endInterrupted: run ${binding.runId} was not ended: ${error instanceof Error ? error.name : 'UnknownError'}`,
+      );
+    }
+  }
+
+  private async releaseOnShutdown(
+    binding: RuntimeV2BoundInput,
+    claimId: string,
+    live?: LiveTurn,
+  ): Promise<void> {
+    if (live === undefined) return;
+    live.releaseRun = () => this.endInterrupted(binding, claimId);
+    // The stop came while the claim was being made: its release found nothing to end yet.
+    if (live.abandoned) {
+      await live.releaseRun();
+      throw new TurnAbandonedError();
+    }
+  }
+
   private async executeClaimedRun(
     binding: RuntimeV2BoundInput,
     payload: MessageRoutedData,
+    live?: LiveTurn,
   ): Promise<void> {
     const thread = await this.threads.findById(binding.threadId);
     if (thread?.userId !== binding.ownerId) {
       throw new EntityNotFoundException('ChatThread', binding.threadId);
     }
     const deliveryId = createRuntimeV2Identity('delivery');
+    if (live?.abandoned === true) throw new TurnAbandonedError();
     const claim = await this.store.claimRouted({
       ...binding,
       deliveryId,
@@ -1090,6 +1133,7 @@ export class RuntimeV2LoopManager {
       model: payload.selectedModel,
     });
     if (!claim.claimed) return;
+    await this.releaseOnShutdown(binding, claim.claimId, live);
 
     await this.store.markProviderDispatched({
       ...binding,

@@ -51,7 +51,7 @@ export function withKnownPasswords(turn: FileTurn): FileTurn[] {
     .reverse()
     .flatMap(({ hidden }) => withPlainDigits(hidden));
   return [...new Set([...given, ...known])]
-    .filter((value) => value !== tried && !isNew.has(value))
+    .filter((value) => !(isOpening && value === tried) && !isNew.has(value))
     .slice(0, ARCHIVE_OPERATION_MAX_PASSWORDS)
     .map((value) => ({
       ...turn,
