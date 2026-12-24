@@ -75,6 +75,7 @@ import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translatio
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
 import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
+import { videoProjectAr } from './video-project/ar';
 
 export const ar: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.ar,
@@ -1365,6 +1366,15 @@ export const ar: TranslationDictionary = {
         invalid: 'القناع لا يطابق الصورة. ارسمه من جديد ثم أرسل.',
         notSupported:
           'النموذج المحدد لا يستطيع تعديل جزء من الصورة. اختر نموذج تعديل صور يدعم الأقنعة، أو أرسل بدون قناع.',
+        tooMany:
+          'أقصى عدد من الصور يمكن لهذا النموذج استخدامه هو {max}. احذف بعضها ثم أرسل مرة أخرى.',
+        tooManyNoMax:
+          'أرفقت صورًا أكثر مما يستطيع هذا النموذج استخدامه. احذف بعضها ثم أرسل مرة أخرى.',
+        picturesOff: 'إنشاء الصور متوقف حاليًا. حاول مرة أخرى لاحقًا.',
+        contentNotAllowed:
+          'يطلب هذا الطلب محتوى لا ننتجه: محتوى جنسي يخص أشخاصًا حقيقيين، أو محتوى جنسي أو مسيئًا أو استغلاليًا يخص القاصرين.',
+        contentCheckUnavailable:
+          'فحص السلامة غير متاح الآن، لذلك لم يبدأ الفيديو ولم يُخصَم أي رصيد. حاول مجددًا بعد قليل.',
       },
     },
     attachFiles: 'إرفاق ملفات',
@@ -5017,6 +5027,7 @@ export const ar: TranslationDictionary = {
   highlightPlans: highlightPlansAr,
   highlights: highlightsAr,
   speechCosts: speechCostsAr,
+  videoProject: videoProjectAr,
   live: LIVE_TRANSLATIONS.ar,
   mediaUi: MEDIA_UI_TRANSLATIONS.ar,
   smartRouterAdmin: SMART_ROUTER_ADMIN_TRANSLATIONS.ar,

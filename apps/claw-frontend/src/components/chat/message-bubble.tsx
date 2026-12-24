@@ -88,7 +88,7 @@ import { readFileLimit } from '@/utilities/file-limit.utility';
 import { readFileReplyText } from '@/utilities/file-reply-text.utility';
 import { readFileSend } from '@/utilities/file-send.utility';
 import { readFileTransform } from '@/utilities/file-transform.utility';
-import { readImageMaskRefusal } from '@/utilities/image-mask-refusal.utility';
+import { readImageMaskRefusal, readImageRefusalMax } from '@/utilities/image-mask-refusal.utility';
 import { readMediaGenerations } from '@/utilities/media-generation.utility';
 import {
   describeAnsweringModel,
@@ -110,6 +110,7 @@ import {
 } from '@/utilities/plugin-call.utility';
 import { describeResearchBadge } from '@/utilities/research-run.utility';
 import { describeRoute } from '@/utilities/route-label.utility';
+import { readVendorToolTranscript } from '@/utilities/vendor-tool-sources.utility';
 
 function MessageBubbleBase({
   message,
@@ -239,10 +240,13 @@ function MessageBubbleBase({
     typeof metadata?.['toolTranscript'] === 'object' && metadata['toolTranscript'] !== null
       ? (metadata['toolTranscript'] as OllamaToolTranscript)
       : null;
-  const researchTranscript =
+  const ownResearchTranscript =
     typeof metadata?.['researchTranscript'] === 'object' && metadata['researchTranscript'] !== null
       ? (metadata['researchTranscript'] as ResearchTranscript)
       : null;
+  // The provider's own search and fetch tools cite their pages in the same badge (never both: the vendor
+  // does not search again when our own search already ran).
+  const researchTranscript = ownResearchTranscript ?? readVendorToolTranscript(metadata);
 
   const handleFeedback = (value: MessageFeedback): void => {
     if (!onFeedback) {
@@ -390,7 +394,7 @@ function MessageBubbleBase({
           )}
           {!isUser && fileLimit !== null ? <FileLimitNotice {...fileLimit} /> : null}
           {!isUser && imageMaskRefusal !== null ? (
-            <ImageMaskRefusalNotice code={imageMaskRefusal} />
+            <ImageMaskRefusalNotice code={imageMaskRefusal} max={readImageRefusalMax(metadata)} />
           ) : null}
           {!isUser && planFeatureRefusal !== null ? (
             <PlanFeatureNotice feature={planFeatureRefusal} />

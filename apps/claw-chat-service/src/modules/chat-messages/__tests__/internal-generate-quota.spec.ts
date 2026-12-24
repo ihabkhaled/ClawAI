@@ -120,6 +120,8 @@ describe('internal generate records token-quota usage', () => {
         planId: null,
         inputTokens: 300,
         outputTokens: 40,
+        cachedTokens: 0,
+        reasoningTokens: 0,
         provider: 'OPENAI',
         model: 'gpt-5',
         // The hold settled, so it already wrote this call's usage row.

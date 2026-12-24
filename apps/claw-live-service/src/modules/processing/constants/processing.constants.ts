@@ -148,6 +148,11 @@ export const TRANSCRIBE_CHUNK_BLOCKED_STATUS = 422;
 export const TRANSCRIBE_CHUNK_PROVIDER_REFUSED_CODE = 'TRANSCRIBE_CHUNK_PROVIDER_REFUSED';
 /** file-service makes at most 4 provider calls a request. */
 export const TRANSCRIBE_MAX_FAILED_ATTEMPTS = 8;
+/** A chunk is at most 30 s of speech: well under this many words, so a longer list is not read. */
+// invariant(wire): bounds an untrusted list from another service; not a tunable limit.
+export const TRANSCRIBE_MAX_WORDS = 2_000;
+// invariant(wire): one spoken word never needs more; bounds an untrusted string.
+export const TRANSCRIBE_WORD_MAX_CHARS = 200;
 /** Idempotency key prefix of a billed speech call whose answer was not used. */
 export const STT_FAILED_COST_PREFIX = 'stt-failed';
 

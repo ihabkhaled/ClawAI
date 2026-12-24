@@ -584,13 +584,13 @@ describe('RoutingManager', () => {
       });
 
       expect(result.selectedProvider).toBe('IMAGE_GEMINI');
-      expect(result.selectedModel).toBe('gemini-2.5-flash-image');
+      expect(result.selectedModel).toBe('gemini-nano-banana-2.1');
       expect(result.reasonTags).toContain('image_generation');
     });
 
     // dall-e-3 is retired for new OpenAI keys ("The model 'dall-e-3' does not
-    // exist"); image-service only runs gpt-image-1 on the OpenAI rung.
-    it('picks gpt-image-1 (never dall-e-3) when OpenAI is the best healthy image provider', async () => {
+    // exist"); image-service only runs gpt-image-2.6-flare on the OpenAI rung.
+    it('picks gpt-image-2.6-flare (never dall-e-3) when OpenAI is the best healthy image provider', async () => {
       const result = await manager.evaluateRoute({
         ...baseContext,
         message: 'generate a picture of a lighthouse at sunset',
@@ -599,10 +599,10 @@ describe('RoutingManager', () => {
       });
 
       expect(result.selectedProvider).toBe('IMAGE_OPENAI');
-      expect(result.selectedModel).toBe('gpt-image-1');
+      expect(result.selectedModel).toBe('gpt-image-2.6-flare');
     });
 
-    it('offers gpt-image-1 as the OpenAI rung of the image fallback chain', async () => {
+    it('offers gpt-image-2.6-flare as the OpenAI rung of the image fallback chain', async () => {
       const result = await manager.evaluateRoute({
         ...baseContext,
         message: 'generate a picture of a lighthouse at sunset',
@@ -614,7 +614,7 @@ describe('RoutingManager', () => {
       expect(models).not.toContain('dall-e-3');
       expect(result.fallbackChain).toContainEqual({
         provider: 'IMAGE_OPENAI',
-        model: 'gpt-image-1',
+        model: 'gpt-image-2.6-flare',
       });
     });
 
@@ -715,26 +715,26 @@ describe('RoutingManager', () => {
       expect(result.selectedProvider).toBe('ANTHROPIC');
     });
 
-    it('infers the IMAGE_OPENAI provider for a manual gpt-image-1 pick, not chat OPENAI', async () => {
+    it('infers the IMAGE_OPENAI provider for a manual gpt-image-2.6-flare pick, not chat OPENAI', async () => {
       const result = await manager.evaluateRoute({
         ...baseContext,
         userMode: RoutingMode.MANUAL_MODEL,
-        forcedModel: 'gpt-image-1',
+        forcedModel: 'gpt-image-2.6-flare',
       });
 
       expect(result.selectedProvider).toBe('IMAGE_OPENAI');
-      expect(result.selectedModel).toBe('gpt-image-1');
+      expect(result.selectedModel).toBe('gpt-image-2.6-flare');
     });
 
     // Live 2026-09-25: GROK/grok-imagine-image + "Generate an image of …" was
-    // routed to IMAGE_GEMINI/gemini-2.5-flash-image and billed as Gemini.
+    // routed to IMAGE_GEMINI/gemini-nano-banana-2.1 and billed as Gemini.
     describe('an explicitly picked image-output model is honoured', () => {
       const imageConnectors = { GEMINI: true, OPENAI: true, GROK: true };
 
       it.each([
         ['GROK', 'grok-imagine-image', 'IMAGE_GROK', 'grok-imagine-image'],
-        ['OPENAI', 'gpt-image-1', 'IMAGE_OPENAI', 'gpt-image-1'],
-        ['GEMINI', 'models/gemini-2.5-flash-image', 'IMAGE_GEMINI', 'gemini-2.5-flash-image'],
+        ['OPENAI', 'gpt-image-2.6-flare', 'IMAGE_OPENAI', 'gpt-image-2.6-flare'],
+        ['GEMINI', 'models/gemini-nano-banana-2.1', 'IMAGE_GEMINI', 'gemini-nano-banana-2.1'],
       ])('%s/%s + image request → %s/%s', async (forcedProvider, forcedModel, provider, model) => {
         const result = await manager.evaluateRoute({
           ...baseContext,
@@ -789,7 +789,7 @@ describe('RoutingManager', () => {
         });
 
         expect(result.selectedProvider).toBe('IMAGE_GEMINI');
-        expect(result.selectedModel).toBe('gemini-2.5-flash-image');
+        expect(result.selectedModel).toBe('gemini-nano-banana-2.1');
         expect(result.routingMode).toBe(RoutingMode.MANUAL_MODEL);
       });
 
@@ -895,7 +895,7 @@ describe('RoutingManager', () => {
         });
 
         expect(result.selectedProvider).toBe('IMAGE_GEMINI');
-        expect(result.selectedModel).toBe('gemini-2.5-flash-image');
+        expect(result.selectedModel).toBe('gemini-nano-banana-2.1');
       });
     });
 
@@ -986,7 +986,7 @@ describe('RoutingManager', () => {
         message: 'make me a pdf poster',
         userMode: RoutingMode.MANUAL_MODEL,
         forcedProvider: 'IMAGE_GEMINI',
-        forcedModel: 'gemini-2.5-flash-image',
+        forcedModel: 'gemini-nano-banana-2.1',
       });
 
       expect(result.selectedProvider).toBe('IMAGE_GEMINI');
@@ -2147,9 +2147,9 @@ describe('RoutingManager', () => {
     it.each([
       ['grok-imagine-image', 'IMAGE_GROK'],
       ['grok-imagine-image-quality', 'IMAGE_GROK'],
-      ['models/gemini-2.5-flash-image', 'IMAGE_GEMINI'],
+      ['models/gemini-nano-banana-2.1', 'IMAGE_GEMINI'],
       ['gemini-3-pro-image', 'IMAGE_GEMINI'],
-      ['gpt-image-1', 'IMAGE_OPENAI'],
+      ['gpt-image-2.6-flare', 'IMAGE_OPENAI'],
       ['imagen-4.0-generate-001', 'IMAGE_GEMINI'],
       // False positives the image rule must not claim.
       ['grok-4', 'GROK'],

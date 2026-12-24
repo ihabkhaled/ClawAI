@@ -53,6 +53,12 @@ describe('chat settings registry', () => {
     ['researchRoundsBudgetMs', 60_000],
     // PROVIDER_BREAKER_OPEN_MS = 600_000
     ['providerBreakerOpenMs', 600_000],
+    // Settle retry (packages/shared-entitlements): the package's own seeded numbers
+    ['paygFinalizeRetryBaseDelayMs', 2_000],
+    ['paygFinalizeRetryMaxDelayMs', 300_000],
+    ['paygFinalizeRetryMaxPending', 5_000],
+    ['paygFinalizeReplayIntervalMs', 60_000],
+    ['paygFinalizeReplayBatchSize', 50],
     // Deep research (ADR-307) seeded defaults
     ['deepResearchSuggestEnabled', true],
     ['deepResearchReportWords', 4000],
@@ -102,6 +108,15 @@ describe('chat settings registry', () => {
     ['fileEditPlanMaxChars', 20_000],
     ['fileEditPlanMinOutputTokens', 1_500],
     ['projectWriterMaxRounds', 6],
+    ['vendorToolsEnabled', true],
+    ['vendorToolsFreePlanEnabled', false],
+    ['vendorWebSearchEnabled', true],
+    ['vendorCodeExecutionEnabled', true],
+    ['vendorWebSearchesPerAnswer', 3],
+    ['vendorCodeRunsPerAnswer', 2],
+    ['vendorToolResultTokensPerUse', 6_000],
+    ['vendorToolMaxSources', 8],
+    ['vendorWebFetchMaxContentTokens', 10_000],
   ] as const)('%s defaults to the value the old constant had', (name, expected) => {
     expect(settings[name].default).toBe(expected);
   });
@@ -153,6 +168,11 @@ describe('chat settings registry', () => {
     ['fileEditPlanMaxChars', 1_000, 200_000, 1_000, 'characters'],
     ['fileEditPlanMinOutputTokens', 200, 8_000, 100, 'tokens'],
     ['projectWriterMaxRounds', 1, 20, 1, 'count'],
+    ['vendorWebSearchesPerAnswer', 1, 20, 1, 'searches'],
+    ['vendorCodeRunsPerAnswer', 1, 10, 1, 'runs'],
+    ['vendorToolResultTokensPerUse', 500, 30_000, 500, 'tokens'],
+    ['vendorToolMaxSources', 1, 20, 1, 'sources'],
+    ['vendorWebFetchMaxContentTokens', 1_000, 50_000, 1_000, 'tokens'],
     ['providerBreakerOpenMs', 60_000, 3_600_000, 60_000, 'ms'],
     ['deepResearchReportWords', 2000, 6000, 500, 'count'],
     ['deepResearchReportWordsLarge', 2000, 6000, 500, 'count'],
@@ -173,7 +193,7 @@ describe('chat settings registry', () => {
 
   it('keeps every key under the chat scope with a unit, description, group and appliesAt', () => {
     expect(chatSettingsRegistry.scope).toBe('chat');
-    expect(chatSettingsRegistry.definitions).toHaveLength(71);
+    expect(chatSettingsRegistry.definitions).toHaveLength(85);
     for (const definition of chatSettingsRegistry.definitions) {
       expect(definition.key.startsWith('chat.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -356,6 +376,11 @@ describe('chat settings registry', () => {
       'chat.mediaToolCallsPerAnswer',
       'chat.mediaToolTurnBudget',
       'chat.modelResearchSearchesPerRun',
+      'chat.paygFinalizeReplayBatchSize',
+      'chat.paygFinalizeReplayIntervalMs',
+      'chat.paygFinalizeRetryBaseDelayMs',
+      'chat.paygFinalizeRetryMaxDelayMs',
+      'chat.paygFinalizeRetryMaxPending',
       'chat.platformCandidatesCacheSeconds',
       'chat.platformConnectMaxWaitMinutes',
       'chat.platformMediaMaxFiles',
@@ -373,6 +398,15 @@ describe('chat settings registry', () => {
       'chat.runtimeV2TransientProviderRetries',
       'chat.runtimeV2WorkspaceContextMaxBytes',
       'chat.surfaceFileReadWaitMs',
+      'chat.vendorCodeExecutionEnabled',
+      'chat.vendorCodeRunsPerAnswer',
+      'chat.vendorToolMaxSources',
+      'chat.vendorToolResultTokensPerUse',
+      'chat.vendorToolsEnabled',
+      'chat.vendorToolsFreePlanEnabled',
+      'chat.vendorWebFetchMaxContentTokens',
+      'chat.vendorWebSearchEnabled',
+      'chat.vendorWebSearchesPerAnswer',
       'chat.webFetchesPerAnswer',
       'chat.webSearchesPerAnswer',
       'chat.writerFormatTargetMaxWords',

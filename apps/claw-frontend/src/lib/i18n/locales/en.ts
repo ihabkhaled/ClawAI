@@ -75,6 +75,7 @@ import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translatio
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
 import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
+import { videoProjectEn } from './video-project/en';
 
 export const en: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.en,
@@ -1405,6 +1406,14 @@ export const en: TranslationDictionary = {
         invalid: 'The mask does not match the image. Draw it again, then send.',
         notSupported:
           'The selected model cannot edit part of an image. Pick an image editing model that supports masks, or send without a mask.',
+        tooMany: 'The most pictures this model can use is {max}. Remove some and send again.',
+        tooManyNoMax:
+          'You attached more pictures than this model can use. Remove some and send again.',
+        picturesOff: 'Picture generation is switched off right now. Try again later.',
+        contentNotAllowed:
+          'This request asks for content we do not make: sexual content involving real people, or sexual, abusive or exploitative content involving minors.',
+        contentCheckUnavailable:
+          'The safety check is not available right now, so the video was not started and nothing was charged. Try again shortly.',
       },
     },
     attachFiles: 'Attach Files',
@@ -5095,6 +5104,7 @@ export const en: TranslationDictionary = {
   highlightPlans: highlightPlansEn,
   highlights: highlightsEn,
   speechCosts: speechCostsEn,
+  videoProject: videoProjectEn,
   live: LIVE_TRANSLATIONS.en,
   mediaUi: MEDIA_UI_TRANSLATIONS.en,
   smartRouterAdmin: SMART_ROUTER_ADMIN_TRANSLATIONS.en,

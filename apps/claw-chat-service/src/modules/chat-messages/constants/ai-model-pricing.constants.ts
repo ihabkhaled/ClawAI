@@ -2,7 +2,12 @@ import { type ModelPriceEntry } from '../types/pricing.types';
 
 // Provider strings whose models run locally and incur no API cost. Cost for
 // these is reported as $0 (available), never "unavailable".
-export const LOCAL_FREE_PROVIDERS = ['local-ollama', 'ollama', 'local-llamacpp', 'llamacpp'] as const;
+export const LOCAL_FREE_PROVIDERS = [
+  'local-ollama',
+  'ollama',
+  'local-llamacpp',
+  'llamacpp',
+] as const;
 
 // Approximate USD-per-1M-token list prices, keyed by a lowercase substring of
 // the model name (longest match wins). Unknown models report cost as

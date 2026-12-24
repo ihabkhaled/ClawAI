@@ -575,13 +575,13 @@ Canonical home: the "Assistant model role TTS_VOICE (multimodal batch 9, 2026-09
 (Gemini as the last backup, see the "RESEARCH_GATE: Gemini is the last backup" section of
 [`apps/claw-routing-service/CLAUDE.md`](../../apps/claw-routing-service/CLAUDE.md)); `HARNESS_COUNCIL` stays Ollama only.
 
-| Role                                                        | Providers accepted                 |
-| ----------------------------------------------------------- | ---------------------------------- |
-| `HARNESS_COUNCIL`                                           | `OLLAMA_CLOUD`, `OLLAMA`           |
-| `RESEARCH_GATE` (Gemini = last backup, 2026-12-24)          | `OLLAMA_CLOUD`, `OLLAMA`, `GEMINI` |
-| `RESEARCH_VALIDATION`, `RESEARCH_PLANNER`, `RESEARCH_NOTES` | `GEMINI`, `OLLAMA_CLOUD`           |
-| `TTS_VOICE`                                                 | `GEMINI`, `OPENAI`                 |
-| Every other role                                            | any                                |
+| Role                                                         | Providers accepted                       |
+| ------------------------------------------------------------ | ---------------------------------------- |
+| `HARNESS_COUNCIL`                                            | `OLLAMA_CLOUD`, `OLLAMA`                 |
+| `RESEARCH_GATE` (Gemini = last backup, 2026-12-24)           | `OLLAMA_CLOUD`, `OLLAMA`, `GEMINI`       |
+| `RESEARCH_VALIDATION`, `RESEARCH_PLANNER`, `RESEARCH_NOTES`  | `GEMINI`, `OLLAMA_CLOUD`                 |
+| `TTS_VOICE` (empty = the AUDIO_AUTO speech list, 2026-12-24) | `GEMINI`, `GROK`, `OPENROUTER`, `OPENAI` |
+| Every other role                                             | any                                      |
 
 The Smart router page picks these, and chain entries, with the chat's own model dropdown, showing only models that can
 do the job (rules in the frontend's `ASSISTANT_ROLE_PICKER_RULES`). Chain entries hide image, speech, embedding and
@@ -963,3 +963,11 @@ Canonical home: the "Assistant model role DEEP_RESEARCH_WRITER" section of [`app
 `requestedAt` (absent when the event had none). A redelivered event keeps the same stamp, while Regenerate or an edit
 publishes a new one, so chat-service can tell "the same request again" from "a new request" and a platform change is
 sent once. The event's fields are read by `utilities/message-created-fields.utility.ts`.
+
+## Cost seed v22: sized video prices, per-unit prices in the form (2026-12-24)
+
+- Seed v22 (`model-cost-seed-media.constants.ts`, other agents add rows there) holds sized video rows keyed `<model>@<height>p` (`gemini-omni-1.2-flash`, `grok-imagine-video`, `-1.5`, `-1.5-lite`), lyria-4, OpenRouter speech, transcription and decision rows. Seeds only fill gaps: a row an administrator has published (source not SEED) is never retired or overwritten; the corrections retire SEED rows only.
+- An unseeded sized key falls to the dearest priced row of its media family (`isFallbackRate`), never to free; with no sibling the model is UNPRICED and refused. A dated snapshot id prices through its family row (`claude-haiku-4-5-20251001` through `claude-haiku-4-5`, $1 / $5; no second row is seeded because it would drift from the family row when an admin edits it).
+- `isPriced` of a snapshot is `hasUsablePricing(rates)` (token pair OR any per-unit price), so a per-unit-only row published from the admin form is priced. The catalogue (`ModelCostCatalogRow`) returns the six per-unit fields (`imagePerUnitMicroUsd`, `videoPerUnitMicroUsd`, `audioPerUnitMicroUsd`, `ttsPerCharacterMicroUsd`, `searchCallPerUnitMicroUsd`, `toolCallPerUnitMicroUsd`), so the form prefills them; a publish that leaves one out keeps the replaced version's price. The seventh, `codeRunPerUnitMicroUsd` (column `code_run_per_unit_micro_usd`, migration `20261224120000_model_cost_code_run_rate`), is the price of one provider-run code execution, apart from plugin tool turns (`toolCall`) and search: null = none published, 0 = a known zero (Gemini bills tokens only). It rides on the cost snapshot, the catalogue and the publish DTO, but is not part of `isPriced`. Seed v22 fills it (and the search rate) per vendor on rows that lack it (`model-cost-seed-tool-rates.constants.ts`).
+- The 20% media margin is NOT here: routing stores vendor prices only; auth-service adds the margin (see its CLAUDE.md).
+- Tests written, not run on Windows: `__tests__/model-cost-per-unit-priced.spec.ts`.

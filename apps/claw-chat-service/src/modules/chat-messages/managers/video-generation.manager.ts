@@ -1,21 +1,34 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { readVideoRequestOptions } from '@claw/shared-utilities';
+import { readVideoRequest } from '@claw/shared-utilities';
 
 import { AppConfig } from '../../../app/config/app.config';
 import { BusinessException } from '../../../common/errors';
 import { buildInterServiceAuthHeader, httpRequest } from '../../../common/utilities';
 import { IMAGE_GENERATION_PLAN_FEATURE } from '../constants/plan-feature-refusal.constants';
 import {
+  DEFAULT_VIDEO_ASPECT_RATIO,
   VIDEO_PLAN_REFUSAL_TEXT,
   VIDEO_PLANNER_MAX_OUTPUT_TOKENS,
   VIDEO_SERVICE_TIMEOUT_MS,
 } from '../constants/video-generation.constants';
+import { VideoProjectDispatchManager } from './video-project-dispatch.manager';
 import { AccessControlService } from '../services/access-control.service';
 import { ResearchGateService } from '../services/research-gate.service';
 import type { AssembledContext } from '../types/context.types';
 import type { LlmResponse } from '../types/execution.types';
-import type { VideoGenerateRequest, VideoGenerateResponse } from '../types/video-generation.types';
+import type { DirectorModelAsk } from '../types/video-project-dispatch.types';
+import type { HttpResponse } from '../../../common/types';
+import type {
+  VideoGenerateRequest,
+  VideoGenerateResponse,
+  VideoTurnIdentity,
+} from '../types/video-generation.types';
 import { isPlanFeatureDisabledResponse } from '../utilities/plan-feature-refusal.utility';
+import { isVideoRequestRefusal } from '../utilities/video-request-refusal.utility';
+import {
+  imageMaskRefusalResponse,
+  readImageMaskRefusalCode,
+} from '../utilities/image-mask-refusal.utility';
 import { latestUserTurnText } from '../utilities/quoted-turn.utility';
 import {
   boundVideoPrompt,
@@ -42,6 +55,7 @@ export class VideoGenerationManager {
   constructor(
     private readonly accessControl: AccessControlService,
     private readonly planner: ResearchGateService,
+    private readonly projects: VideoProjectDispatchManager,
   ) {}
 
   async generate(input: {
@@ -52,45 +66,92 @@ export class VideoGenerationManager {
     usedFallback: boolean;
     userId: string;
     isAutoMode: boolean;
+    /** The user's own chat model as the storyboard writer (rule 59: same call for every model). */
+    directorModel?: DirectorModelAsk;
   }): Promise<LlmResponse> {
-    const { provider, model, context, startTime, usedFallback, userId, isAutoMode } = input;
+    const { provider, model, context, startTime, usedFallback, userId, directorModel } = input;
+    const turn: VideoTurnIdentity = { provider, model, startTime, usedFallback };
     // Before the planner hop and before image-service, so a plan without media
     // generation spends nothing and hears why in a sentence, not an error.
     if (!(await this.accessControl.hasPlanFeatureFor(userId, IMAGE_GENERATION_PLAN_FEATURE))) {
       this.logger.warn(`generate: video generation not on plan user=${userId}`);
-      return this.refusal(provider, model, startTime, usedFallback);
+      return this.refusal(turn);
     }
-    const originalPrompt = latestUserTurnText(context.threadMessages) ?? 'a short video';
-    const sourceFileId = firstSourceImageId(context);
-    const prompt = await this.planPrompt(originalPrompt, context, sourceFileId !== undefined);
-    const options = readVideoRequestOptions(originalPrompt);
-    const lastUser = [...context.threadMessages].reverse().find((m) => m.role === 'USER');
-    const body: VideoGenerateRequest = {
-      prompt,
+    // A model-decided "make a video" turn becomes a multi-shot project when the admin has them on.
+    const project = await this.projects.dispatch({
       provider,
       model,
+      context,
+      startTime,
+      usedFallback,
       userId,
-      isAutoMode,
-      durationSeconds: options.durationSeconds,
-      aspectRatio: options.aspectRatio,
-      threadId: lastUser?.threadId,
-      userMessageId: lastUser?.id,
-      ...(sourceFileId === undefined ? {} : { sourceFileId }),
-      ...(prompt === boundVideoPrompt(originalPrompt)
-        ? {}
-        : { originalPrompt: boundVideoPrompt(originalPrompt) }),
-    };
-    const config = AppConfig.get();
+      ...(directorModel === undefined ? {} : { directorModel }),
+    });
+    if (project !== undefined) return project;
+    const body = await this.buildRequest(input);
     const response = await httpRequest<VideoGenerateResponse>({
-      url: `${config.IMAGE_SERVICE_URL}/api/v1/internal/videos/generate`,
+      url: `${AppConfig.get().IMAGE_SERVICE_URL}/api/v1/internal/videos/generate`,
       method: 'POST',
       headers: { Authorization: buildInterServiceAuthHeader() },
       body,
       timeoutMs: VIDEO_SERVICE_TIMEOUT_MS,
     });
+    return this.answerFor(response, turn, body);
+  }
+
+  /**
+   * The asked length and shape exactly as written (never clamped); image-service holds the model's
+   * limits and the admin's, and answers a request outside them in words.
+   */
+  private async buildRequest(input: {
+    provider: string;
+    model: string;
+    context: AssembledContext;
+    userId: string;
+    isAutoMode: boolean;
+  }): Promise<VideoGenerateRequest> {
+    const { provider, model, context, userId, isAutoMode } = input;
+    const originalPrompt = latestUserTurnText(context.threadMessages) ?? 'a short video';
+    const sourceFileId = firstSourceImageId(context);
+    const prompt = await this.planPrompt(originalPrompt, context, sourceFileId !== undefined);
+    const asked = readVideoRequest(originalPrompt);
+    const lastUser = [...context.threadMessages].reverse().find((m) => m.role === 'USER');
+    const boundOriginal = boundVideoPrompt(originalPrompt);
+    return {
+      prompt,
+      provider,
+      model,
+      userId,
+      isAutoMode,
+      ...(asked.requestedSeconds === undefined ? {} : { durationSeconds: asked.requestedSeconds }),
+      aspectRatio: asked.shape ?? DEFAULT_VIDEO_ASPECT_RATIO,
+      threadId: lastUser?.threadId,
+      userMessageId: lastUser?.id,
+      ...(sourceFileId === undefined ? {} : { sourceFileId }),
+      ...(prompt === boundOriginal ? {} : { originalPrompt: boundOriginal }),
+    };
+  }
+
+  /** Maps image-service's answer to the chat reply: a refusal in words, a translated notice, an error or the started clip. */
+  private answerFor(
+    response: HttpResponse<VideoGenerateResponse>,
+    turn: VideoTurnIdentity,
+    body: VideoGenerateRequest,
+  ): LlmResponse {
+    const { provider, model, startTime, usedFallback } = turn;
     if (isPlanFeatureDisabledResponse(response.status, response.data)) {
       // The plan changed between the check above and image-service's own gate.
-      return this.refusal(provider, model, startTime, usedFallback);
+      return this.refusal(turn);
+    }
+    const contentRefusal = readImageMaskRefusalCode(response.status, response.data);
+    if (contentRefusal !== undefined) {
+      // The content check refused the clip (or could not answer): a translated notice, nothing started or charged.
+      this.logger.warn(`generate: video refused by the content check code=${contentRefusal}`);
+      return imageMaskRefusalResponse(contentRefusal, provider, model, startTime, usedFallback);
+    }
+    if (isVideoRequestRefusal(response.status, response.data)) {
+      this.logger.log(`generate: video request refused in words code=${response.data.code}`);
+      return this.refusal(turn, response.data.message);
     }
     if (!response.ok) {
       this.logger.error(`generate: image-service returned status=${String(response.status)}`);
@@ -103,7 +164,7 @@ export class VideoGenerationManager {
       );
     }
     this.logger.log(
-      `generate: dispatched generationId=${response.data.generationId} provider=${provider} model=${model} seconds=${String(options.durationSeconds)} imageToVideo=${String(sourceFileId !== undefined)}`,
+      `generate: dispatched generationId=${response.data.generationId} provider=${provider} model=${model} seconds=${String(body.durationSeconds ?? 'default')} imageToVideo=${String(body.sourceFileId !== undefined)}`,
     );
     return {
       content: 'Generating video…',
@@ -134,19 +195,14 @@ export class VideoGenerationManager {
     return boundVideoPrompt(planned);
   }
 
-  private refusal(
-    provider: string,
-    model: string,
-    startTime: number,
-    usedFallback: boolean,
-  ): LlmResponse {
+  private refusal(turn: VideoTurnIdentity, content: string = VIDEO_PLAN_REFUSAL_TEXT): LlmResponse {
     return {
-      content: VIDEO_PLAN_REFUSAL_TEXT,
-      provider,
-      model,
-      latencyMs: Date.now() - startTime,
+      content,
+      provider: turn.provider,
+      model: turn.model,
+      latencyMs: Date.now() - turn.startTime,
       finishReason: 'stop',
-      usedFallback,
+      usedFallback: turn.usedFallback,
     };
   }
 }

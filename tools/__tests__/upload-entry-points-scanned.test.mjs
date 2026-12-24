@@ -357,6 +357,28 @@ const ALLOW_LIST = new Map([
     },
   ],
   [
+    `${FILES}/controllers/files-generated-video-stream.controller.ts`,
+    {
+      scans: [
+        {
+          scanSite: `${FILES}/services/generated-video-stream.service.ts`,
+          anchor: 'async store(',
+          window: 2_500,
+          needle: 'this.scanStaged(',
+          before: 'storeArchiveOutput(',
+        },
+        {
+          scanSite: `${FILES}/services/generated-video-stream.service.ts`,
+          anchor: 'private async scanStaged(',
+          window: 600,
+          needle: 'runMediaStreamChecks',
+        },
+      ],
+      reason:
+        'POST /internal/files/store-generated-video-stream: a clip image-service made, sent as raw bytes; written to a private temp file, read back through the media stream checks (container check, then ClamAV) and only then copied into storage (service token, internal: nginx never routes it)',
+    },
+  ],
+  [
     'apps/claw-file-service/src/modules/artifacts/dto/publish-artifact.dto.ts',
     {
       scanSite: 'apps/claw-file-service/src/modules/artifacts/services/artifacts.service.ts',
@@ -448,7 +470,7 @@ const ALLOW_LIST = new Map([
       scanSite: FILES_SERVICE,
       needle: 'runSecurityChecks',
       reason:
-        'internal/images/generate (service token): the reference and mask bytes are an attachment chat-service read back from file-service by id, scanned when it was stored',
+        'internal/images/generate (service token): the reference pictures (the first and up to 5 additional ones) and mask bytes are attachments chat-service read back from file-service by id, scanned when it was stored',
     },
   ],
   [

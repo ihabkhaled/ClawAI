@@ -39,18 +39,20 @@ There is no token. The network is the whole access control, which is why nothing
 What each engine can make from what is one table in code, `FILE_CAPABILITY_MATRIX` (`packages/shared-types/src/file/matrix`);
 chat, file-service and the worker all read it, and `matrix.spec.ts` fails when the worker disagrees. In short:
 
-| Engine        | Makes                                                                                      | Can also                                                                    |
-| ------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| `pdf`         | PDF, PNG, JPG, TXT                                                                         | merge, split, rotate, reorder and drop pages, passwords, shrink             |
-| `image`       | PNG, JPG, WEBP, GIF, ICO, TIFF, BMP, PDF, SVG                                              | resize, crop, compress to a size, animation, QR codes; opens HEIC           |
-| `audio`       | MP3, WAV, M4A, OGG, OPUS, FLAC, AAC (read only), and the sound of any video above          | trim, join, speed, volume; converts subtitles                               |
-| `video`       | MP4, WEBM, MOV, MKV, GIF, AVI, MPG (MPEG-PS/TS), OGV (read only), still pictures, SRT, VTT | trim, join, resize, crop, mute, speed, frames, subtitles, picture slideshow |
-| `data`        | CSV, TSV, JSON, XLSX, YAML, XML, TOML, SQL, PARQUET, ODS                                   | choose columns and sheets, filter, sort, remove duplicates, merge, split    |
-| `office-edit` | DOCX, XLSX, PPTX                                                                           | change words and cells, delete rows and columns, reorder and drop slides    |
-| `archive`     | ZIP, 7Z, TAR, TAR.GZ                                                                       | take single files out; opens RAR, never writes it                           |
-| `ocr`         | TXT, MD, DOCX, XLSX, CSV, searchable PDF                                                   | read scans and photos                                                       |
-| `compare`     | a report as TXT, MD, HTML, DOCX, CSV, JSON or XLSX                                         | two files, text or tables                                                   |
-| `mail-merge`  | DOCX, TXT, MD, HTML, ZIP                                                                   | one letter per row of a sheet                                               |
+| Engine        | Makes                                                                                      | Can also                                                                     |
+| ------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| `pdf`         | PDF, PNG, JPG, TXT                                                                         | merge, split, rotate, reorder and drop pages, passwords, shrink              |
+| `image`       | PNG, JPG, WEBP, GIF, ICO, TIFF, BMP, PDF, SVG                                              | resize, crop, compress to a size, animation, QR codes; opens HEIC            |
+| `audio`       | MP3, WAV, M4A, OGG, OPUS, FLAC, AAC (read only), and the sound of any video above          | trim, join, speed, volume; converts subtitles                                |
+| `video`       | MP4, WEBM, MOV, MKV, GIF, AVI, MPG (MPEG-PS/TS), OGV (read only), still pictures, SRT, VTT | trim, join, resize, crop, mute, speed, frames, subtitles, picture slideshow  |
+| `data`        | CSV, TSV, JSON, XLSX, YAML, XML, TOML, SQL, PARQUET, ODS                                   | choose columns and sheets, filter, sort, remove duplicates, merge, split     |
+| `office-edit` | DOCX, XLSX, PPTX                                                                           | change words and cells, delete rows and columns, reorder and drop slides     |
+| `archive`     | ZIP, 7Z, TAR, TAR.GZ                                                                       | take single files out; opens RAR, never writes it                            |
+| `ocr`         | TXT, MD, DOCX, XLSX, CSV, searchable PDF                                                   | read scans and photos                                                        |
+| `compare`     | a report as TXT, MD, HTML, DOCX, CSV, JSON or XLSX                                         | two files, text or tables                                                    |
+| `mail-merge`  | DOCX, TXT, MD, HTML, ZIP                                                                   | one letter per row of a sheet                                                |
+| `motion`      | MP4 (a drawn video from a storyboard, `create` only)                                       | text, lists, charts, shapes, your pictures and clips, captions, voice, music |
+| `assemble`    | MP4 (your clips joined, `create` only)                                                     | any sizes and rates, transitions, captions, voice, music                     |
 
 **Deleted rows and columns.** `delete_rows` and `delete_columns` move everything after the gap: cells, formulas on every sheet,
 names, merges, rules, links, the filter and chart ranges. A deletion that would leave a formula, chart or merged title without its
@@ -63,6 +65,44 @@ converting that file answers `formula_values`. The work has three admin limits: 
 switches it off), `office-edit.maxCalculationMs` (5 seconds) and `office-edit.maxCalculationBytes` (50 MB of sheets). Why our own code:
 [ADR-322](../13-adr/adr-322-excel-totals-after-an-edit-are-worked-out-by-our-own-small-evaluator.md). Details:
 [engine notes](../../apps/claw-convert-worker/src/engines/office-edit/CLAUDE.md).
+
+## The two heavy engines
+
+`motion` draws a video from a storyboard and `assemble` joins clips into one. Both are `explicit` rows of the matrix (a
+format pair never picks them) and file-service asks for them by name through its compose route: the input is the spec as JSON,
+every picture, clip or sound is named by its asset id, the output is an MP4. The settings are `convert.motion.*`,
+`convert.assemble.*` and `convert.heavy.*`, hosted by file-service like the others (rule 76).
+
+- **Their own line.** A render takes minutes, so these two engines wait in a third gate, `heavy`, never behind the short
+  conversions and never in front of them. `convert.heavy.concurrency` is 1: a second heavy job waits (up to
+  `convert.heavy.queueWaitMs`) and holds no scratch space while it does.
+- **Their own limits.** `jobLimitsFor` gives them `convert.heavy.timeoutMs`, `maxInputBytes`, `maxInputFiles`, `maxOutputBytes`,
+  `maxMemoryBytes`, `maxDurationSec` and `maxHeight` instead of the media ones. `convert.motion.*` limits the storyboard itself
+  (scenes, seconds, pictures, layers, text, frame rate, animated seconds, pipe size, render time, music level);
+  `convert.assemble.*` limits the join. Every limit also has a ceiling that the admin cannot pass.
+- **One list.** Styles, scene kinds, shapes, moves and heights live once, in `packages/shared-convert/src/motion/motion.constants.ts`;
+  the worker, the spec schema and the checks all read it (`shared-lists.spec.ts` fails on a copy).
+- **How it draws.** Each scene is drawn as SVG layers by sharp and written as its own small clip, so a long video never holds
+  its frames in memory; ffmpeg then joins the clips with transitions, mixes the voice and the music (drawn video: the music sits at
+  `convert.motion.musicPercent`; the join ducks it under the voice) and normalises the loudness. Captions are drawn as one picture per scene, and the drawing keeps its content above the
+  caption band. The fonts are in the image (Noto core, CJK, mono and emoji, so Arabic, Hebrew, Thai, Devanagari and CJK all draw).
+- **Stop.** Closing the connection ends the job process group: no ffmpeg is left (proved below).
+
+Measured on 2026-12-24 in the production image with its production limits (2 CPUs, 2 GB, read-only, 512 MB `/tmp`, no network),
+made-up content, peak taken from the container's memory counter (it includes `/tmp`):
+
+| Render                                                                          | Seconds                        | Peak memory      |
+| ------------------------------------------------------------------------------- | ------------------------------ | ---------------- |
+| Drawn video, 9:16, 720p, 15 s, English, captions, voice, music                  | 32                             | 569 MB           |
+| The same in Arabic (right to left)                                              | 32                             | 571 MB           |
+| Drawn video, 16:9, 720p, 60 s, 19 scenes of every kind                          | 74                             | 899 MB           |
+| Six styles, 480p, 15 s                                                          | 12 to 14                       | 340 to 360 MB    |
+| Join of four clips of other sizes and rates, one silent, captions, voice, music | 9                              | 389 MB           |
+| A 0.7 s data conversion while a 60 s render runs                                | 1.5                            | -                |
+| Stop after 12 s of a render                                                     | ended at once, no process left | health: active 0 |
+
+The repeatable proof is `apps/claw-convert-worker/scripts/render-samples.mjs` (see the worker's CLAUDE.md). Still plain: in tall
+pictures lists and charts are small, and the neon style does not use a monospaced face yet.
 
 Not built: Office to PDF with its layout (needs LibreOffice and more memory), running a user's code, removing a picture's
 background.

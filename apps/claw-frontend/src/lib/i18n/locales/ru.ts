@@ -75,6 +75,7 @@ import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translatio
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
 import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
+import { videoProjectRu } from './video-project/ru';
 
 export const ru: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.ru,
@@ -1433,6 +1434,15 @@ export const ru: TranslationDictionary = {
         invalid: 'Маска не соответствует изображению. Нарисуйте её заново и отправьте.',
         notSupported:
           'Выбранная модель не умеет править часть изображения. Выберите модель редактирования изображений с поддержкой масок или отправьте без маски.',
+        tooMany:
+          'Эта модель может использовать не более {max} изображений. Уберите лишние и отправьте снова.',
+        tooManyNoMax:
+          'Вы прикрепили больше изображений, чем может использовать эта модель. Уберите лишние и отправьте снова.',
+        picturesOff: 'Создание изображений сейчас отключено. Попробуйте позже.',
+        contentNotAllowed:
+          'Этот запрос просит содержимое, которое мы не создаём: сексуальное содержимое с реальными людьми либо сексуальное, насильственное или эксплуатирующее содержимое с несовершеннолетними.',
+        contentCheckUnavailable:
+          'Проверка безопасности сейчас недоступна, поэтому видео не запущено и ничего не списано. Повторите чуть позже.',
       },
     },
     attachFiles: 'Прикрепить файлы',
@@ -5183,6 +5193,7 @@ export const ru: TranslationDictionary = {
   highlightPlans: highlightPlansRu,
   highlights: highlightsRu,
   speechCosts: speechCostsRu,
+  videoProject: videoProjectRu,
   live: LIVE_TRANSLATIONS.ru,
   mediaUi: MEDIA_UI_TRANSLATIONS.ru,
   smartRouterAdmin: SMART_ROUTER_ADMIN_TRANSLATIONS.ru,

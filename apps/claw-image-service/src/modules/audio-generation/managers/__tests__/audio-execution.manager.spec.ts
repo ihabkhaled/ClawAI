@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { AppConfig } from '../../../../app/config/app.config';
 import { AudioFailureCode } from '../../../../common/enums';
 import { AudioKind } from '../../../../generated/prisma';
+import { AudioSettingsService } from '../../services/audio-settings.service';
 import type { ExecuteAudioInput } from '../../types/audio-generation.types';
 import { AudioExecutionManager } from '../audio-execution.manager';
 
@@ -60,7 +61,7 @@ describe('AudioExecutionManager', () => {
       finalize: vi.fn().mockResolvedValue(undefined),
       release: vi.fn().mockResolvedValue(undefined),
     };
-    manager = new AudioExecutionManager(payg as never);
+    manager = new AudioExecutionManager(payg as never, new AudioSettingsService());
     cancelled = false;
     input = {
       generationId: 'gen-1',
@@ -180,6 +181,54 @@ describe('AudioExecutionManager', () => {
     expect(result.durationSeconds).toBe(30);
   });
 
+  it('hands the vendor the language, speed, style, chunk size and the seeded wait', async () => {
+    await manager.execute({
+      ...input,
+      provider: 'AUDIO_GEMINI',
+      model: 'gemini-3.8-flash-tts',
+      voice: 'Kore',
+      language: 'ar-EG',
+      speed: 1.2,
+      style: 'warm',
+    });
+
+    expect(clients.gemini.synthesize.mock.calls[0]?.[1]).toMatchObject({
+      language: 'ar-EG',
+      speed: 1.2,
+      style: 'warm',
+      chunkCharacters: 2_000,
+      timeoutMs: 180_000,
+    });
+  });
+
+  it('sends no music option to a speech call and no speech option to a song', async () => {
+    await manager.execute({ ...input, instrumental: true, style: '' });
+    expect(clients.openai.synthesize.mock.calls[0]?.[1]).not.toHaveProperty('instrumental');
+    expect(clients.openai.synthesize.mock.calls[0]?.[1]).not.toHaveProperty('style');
+
+    await manager.execute({
+      ...input,
+      kind: AudioKind.MUSIC,
+      provider: 'AUDIO_GEMINI',
+      model: 'lyria-3-clip-preview',
+      language: 'ar-EG',
+      speed: 1.2,
+      style: 'lofi',
+      instrumental: true,
+    });
+    const song = clients.lyria.synthesize.mock.calls[0]?.[1];
+    expect(song).toMatchObject({ style: 'lofi', instrumental: true, timeoutMs: 300_000 });
+    expect(song).not.toHaveProperty('language');
+    expect(song).not.toHaveProperty('speed');
+    expect(song).not.toHaveProperty('chunkCharacters');
+  });
+
+  it('reports the vendor, model and voice that answered', async () => {
+    const result = await manager.execute(input);
+
+    expect(result.answered).toEqual({ provider: 'AUDIO_OPENAI', model: 'tts-1', voice: 'alloy' });
+  });
+
   it('refuses a clamped Gemini ceiling instead of cutting speech off, and releases the hold', async () => {
     payg.reserve.mockResolvedValue({ ...HOLD, clamped: true });
 
@@ -201,7 +250,7 @@ describe('AudioExecutionManager', () => {
     expect(payg.finalize).not.toHaveBeenCalled();
   });
 
-  it('releases the hold and stores nothing when cancelled after the provider answered', async () => {
+  it('finalizes the hold on the made audio and stores nothing when cancelled after the provider answered', async () => {
     clients.openai.synthesize.mockImplementation(() => {
       cancelled = true;
       return Promise.resolve({
@@ -215,8 +264,40 @@ describe('AudioExecutionManager', () => {
     await expect(manager.execute(input)).rejects.toMatchObject({
       code: 'AUDIO_GENERATION_CANCELLED',
     });
-    expect(payg.release).toHaveBeenCalledWith(expect.anything(), 'CANCELLED');
+    expect(payg.finalize).toHaveBeenCalledTimes(1);
+    expect(payg.release).not.toHaveBeenCalled();
     expect(http.httpPost).not.toHaveBeenCalled();
+  });
+
+  it('releases, never finalizes, when the stop comes before the vendor was called', async () => {
+    let checks = 0;
+    // the first check (before the hold) passes, the second (after the hold, before the vendor) is the Stop
+    const stopped = { ...input, isCancelled: () => Promise.resolve((checks += 1) >= 2) };
+
+    await expect(manager.execute(stopped)).rejects.toMatchObject({
+      code: 'AUDIO_GENERATION_CANCELLED',
+    });
+    expect(clients.openai.synthesize).not.toHaveBeenCalled();
+    expect(payg.release).toHaveBeenCalledWith(expect.anything(), 'CANCELLED');
+    expect(payg.finalize).not.toHaveBeenCalled();
+  });
+
+  it('a vendor failure with no audio stays free: released, never finalized, even when the user stopped too', async () => {
+    clients.openai.synthesize.mockImplementationOnce(() => {
+      cancelled = true;
+      return Promise.resolve({
+        bytes: Buffer.alloc(0),
+        mimeType: 'audio/mpeg',
+        durationSeconds: null,
+        usage: null,
+      });
+    });
+
+    await expect(manager.execute(input)).rejects.toMatchObject({
+      code: AudioFailureCode.NO_AUDIO_RETURNED,
+    });
+    expect(payg.release).toHaveBeenCalledWith(expect.anything(), 'PROVIDER_ERROR');
+    expect(payg.finalize).not.toHaveBeenCalled();
   });
 
   it('refuses before any hold when already cancelled', async () => {

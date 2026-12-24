@@ -735,6 +735,8 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     youtubeScheduleMaxDaysAhead: 'Envois programmés : début le plus lointain, en jours',
     maxSearchesPerJob: 'Nombre maximal de recherches web par tâche',
     candidatesPerClip: 'Candidats présélectionnés par clip demandé',
+    providerWordMinMatchPercent:
+      'Mots devant correspondre avant de se fier aux horodatages du fournisseur (%)',
     maxCandidates: 'Nombre maximal de candidats présélectionnés par tâche',
     deniedPlatforms: 'Plateformes bloquées',
     deniedPlatformsHint: 'Noms de plateformes séparés par des virgules.',

@@ -215,9 +215,6 @@
     "apps/claw-chat-service/src/modules/chat-messages/constants/context-composer.constants.ts": {
       "security/detect-unsafe-regex": 1
     },
-    "apps/claw-chat-service/src/modules/chat-messages/constants/speech.constants.ts": {
-      "security/detect-unsafe-regex": 1
-    },
     "apps/claw-chat-service/src/modules/chat-messages/constants/video-timestamp.constants.ts": {
       "security/detect-unsafe-regex": 1
     },
@@ -229,9 +226,6 @@
     },
     "apps/claw-chat-service/src/modules/chat-messages/managers/__tests__/lab-modes-research-grounding.spec.ts": {
       "security/detect-non-literal-fs-filename": 2
-    },
-    "apps/claw-chat-service/src/modules/chat-messages/managers/__tests__/video-generation.manager.spec.ts": {
-      "@typescript-eslint/consistent-type-imports": 1
     },
     "apps/claw-chat-service/src/modules/chat-messages/managers/context-composer.manager.ts": {
       "@typescript-eslint/prefer-optional-chain": 1,
@@ -255,9 +249,6 @@
     "apps/claw-chat-service/src/modules/chat-messages/utilities/__tests__/speech-job-state.utility.spec.ts": {
       "@typescript-eslint/no-shadow": 1
     },
-    "apps/claw-chat-service/src/modules/chat-messages/utilities/cost-estimator.utility.ts": {
-      "security/detect-object-injection": 1
-    },
     "apps/claw-chat-service/src/modules/chat-messages/utilities/final-metrics.utility.ts": {
       "security/detect-object-injection": 1
     },
@@ -266,9 +257,6 @@
     },
     "apps/claw-chat-service/src/modules/chat-messages/utilities/image-generation-prompt.utility.ts": {
       "unicorn/prefer-ternary": 1
-    },
-    "apps/claw-chat-service/src/modules/chat-messages/utilities/image-mask-refusal.utility.ts": {
-      "security/detect-object-injection": 2
     },
     "apps/claw-chat-service/src/modules/chat-messages/utilities/provider-effort.utility.ts": {
       "security/detect-object-injection": 1,
@@ -292,10 +280,6 @@
     },
     "apps/claw-chat-service/src/modules/chat-messages/utilities/speech-job-state.utility.ts": {
       "security/detect-object-injection": 2
-    },
-    "apps/claw-chat-service/src/modules/chat-messages/utilities/stream-progress-tracker.utility.ts": {
-      "@typescript-eslint/prefer-nullish-coalescing": 1,
-      "unicorn/prefer-ternary": 1
     },
     "apps/claw-chat-service/src/modules/chat-messages/utilities/thinking-fragment-scanner.utility.ts": {
       "unicorn/prefer-ternary": 1
@@ -1116,9 +1100,6 @@
     },
     "packages/shared-utilities/src/url-detection/url-detection.constants.ts": {
       "security/detect-unsafe-regex": 1
-    },
-    "packages/shared-utilities/src/video-generation/video-generation.constants.ts": {
-      "security/detect-unsafe-regex": 6
     }
   }
 }

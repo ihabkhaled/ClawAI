@@ -33,6 +33,7 @@ import { unreadableParts } from '../utilities/file-answer.utility';
 import { fallbackFileIntent } from '../utilities/file-fallback.utility';
 import {
   applyFileIntent,
+  applyMediaIntent,
   buildTurnIntentPrompt,
   preferTurnIntentModels,
   turnIntentCacheKey,
@@ -178,7 +179,7 @@ export class TurnIntentManager {
     if (unreadable !== null) {
       this.logger.warn(`classify: file part unreadable (${unreadable}) — the words decide`);
     }
-    return applyFileIntent(outcome.decision, request, limits);
+    return applyMediaIntent(applyFileIntent(outcome.decision, request, limits), request);
   }
 
   /** A bounded Map: the oldest entry goes first once the cap is reached. */

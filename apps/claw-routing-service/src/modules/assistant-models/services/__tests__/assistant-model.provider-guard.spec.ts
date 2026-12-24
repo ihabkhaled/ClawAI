@@ -72,6 +72,20 @@ describe('AssistantModelService.replaceRole', () => {
     expect(repository.replaceRole).not.toHaveBeenCalled();
   });
 
+  // 2026-12-24: "Read aloud" reads Grok and OpenRouter speech models too.
+  it('takes Gemini, Grok, OpenRouter and OpenAI for TTS_VOICE', async () => {
+    const { repository, subject } = service();
+
+    await subject.replaceRole(AssistantModelRole.TTS_VOICE, [
+      entry(RouterProvider.GROK),
+      entry(RouterProvider.OPENROUTER),
+      entry(RouterProvider.GEMINI),
+      entry(RouterProvider.OPENAI),
+    ]);
+
+    expect(repository.replaceRole).toHaveBeenCalledTimes(1);
+  });
+
   // 2026-12-24: Gemini is the research gate's last backup, so it may be listed after the Ollama models.
   it('takes Ollama Cloud, local Ollama and Gemini for RESEARCH_GATE', async () => {
     const { repository, subject } = service();

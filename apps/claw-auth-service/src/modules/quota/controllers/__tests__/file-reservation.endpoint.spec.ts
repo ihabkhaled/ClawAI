@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 
 import { EntitlementsService } from '../../../entitlements/services/entitlements.service';
 import { FileTryRefundService } from '../../../entitlements/services/file-try-refund.service';
+import { SettledUsagePricingService } from '../../../entitlements/services/settled-usage-pricing.service';
 import { FeaturePolicyService } from '../../services/feature-policy.service';
 import { FeatureUsageConsumptionService } from '../../services/feature-usage-consumption.service';
 import { QuotaService } from '../../services/quota.service';
@@ -32,6 +33,7 @@ describe('POST internal/quota/features/{reserve,settle} for file work', () => {
         { provide: QuotaService, useValue: {} },
         { provide: UnbilledThinkingService, useValue: {} },
         { provide: FileTryRefundService, useValue: {} },
+        { provide: SettledUsagePricingService, useValue: { price: () => Promise.resolve(null) } },
       ],
     }).compile();
     app = moduleRef.createNestApplication({ logger: false });

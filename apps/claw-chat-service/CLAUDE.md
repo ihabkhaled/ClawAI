@@ -1744,8 +1744,10 @@ errorCode }`. `NONE` = never read, or the stored reading is of other text.
   older than the lock TTL is **stale**: GET reports PARTIAL/FAILED with
   `TTS_FAILED`, the next POST resumes (keeps stored segments, new generation).
 - **Walk per segment** (`SpeechSynthesisManager.synthesize`): candidates from
-  routing `TTS_VOICE` (60 s cache; Gemini `…-tts` and OpenAI `tts-1`/`tts-1-hd`
-  only). Per-attempt timeout = min(candidate, 12 s + 60 ms/char capped at 40 s,
+  routing `TTS_VOICE` (60 s cache; Gemini `…-tts`, xAI `grok-tts`, OpenRouter
+  `vendor/model` and OpenAI `tts-1`/`tts-1-hd` only, OpenAI only until 2027-01-06),
+  or the AUDIO_AUTO speech list when that role is empty or holds only OpenAI models
+  (section "Read aloud on the AUDIO_AUTO speech list" below). Per-attempt timeout = min(candidate, 12 s + 60 ms/char capped at 40 s,
   job window). A **timeout is retried once on the same candidate**, then the next
   candidate; a rejection moves on at once. A key-less provider is skipped before
   any hold.
@@ -1947,7 +1949,7 @@ question about curl or a link inside a question does not trigger it (rule 41 ite
 
 ## Inpainting mask hop (2026-09-29)
 
-`CreateMessageDto.maskFileId` -> user message metadata (`maskFileId`) -> `callImageService` forwards it to image-service when a reference image exists. A 422 `IMAGE_MASK_INVALID` / `IMAGE_MASK_NOT_SUPPORTED` is turned by `image-mask-refusal.utility.ts` into an assistant message with metadata `{type:'image_mask_refusal', maskRefusalCode}` (no retry, no other provider fallback). Only OpenAI supports masks.
+`CreateMessageDto.maskFileId` -> user message metadata (`maskFileId`) -> `callImageService` forwards it to image-service when a reference image exists. A 422 `IMAGE_MASK_INVALID` / `IMAGE_MASK_NOT_SUPPORTED` / `IMAGE_TOO_MANY_REFERENCES` or a 503 `IMAGE_GENERATION_DISABLED` (pictures switched off by `media.enabled` / `media.image.enabled`) is turned by `image-mask-refusal.utility.ts` into an assistant message with metadata `{type:'image_mask_refusal', maskRefusalCode, refusalMax?}` (`refusalMax` is the `max` image-service sends with the too-many-pictures refusal; the frontend names it in the notice) (no retry, no other provider fallback). Only OpenAI supports masks.
 
 ## Zero data retention — `X-Claw-Zero-Retention: 1` (F055, 2026-09-30)
 
@@ -2577,9 +2579,38 @@ parts or continue an answer in a surface manager.
 
 ## "Read aloud" on Gemini 3.8 TTS (2026-11-29)
 
-The TTS_VOICE default is `gemini-3.8-flash-lite-tts` (Google shuts the 2.5 preview down 2026-12-18). Its
+Gemini 3.8 Flash-Lite TTS was the TTS_VOICE default (Google shut the 2.5 preview down 2026-12-18); since 2026-12-24 it is the
+last voice of the speech list, see the next section. Its
 audio arrives as a finished WAV: `SpeechProviderClient` passes it through (`looksLikeWav`) and wraps only
 raw PCM. All 30 saved Gemini voices were accepted by the new model (live, 2026-11-29).
+
+## "Read aloud" on the AUDIO_AUTO speech list (2026-12-24)
+
+OpenAI's speech models close on 2027-01-06 and the owner wants the best voice first, Google only as a fallback, everywhere.
+
+- **One list.** The default voices are the ones `AUDIO_AUTO` walks in image-service: Grok (`grok-tts`, xAI direct, ar-EG
+  capable, language `auto`), ElevenLabs v4 Turbo (`elevenlabs/eleven-v4-turbo` through OpenRouter), then Gemini 3.8 Flash and
+  Flash-Lite. The order is the four registry slots `media.speech.voice1Model` to `voice4Model`; `SpeechChainClient` reads it from
+  `GET /internal/audio/speech-chain` on image-service (60 s cache; an unreachable image-service reuses the last list).
+- **Who decides** (`composeSpeechCandidates`): the admin's TTS_VOICE rows win whenever they hold anything but OpenAI models and
+  are never touched. An empty role, or one holding only OpenAI models, gets the chain behind it. From 2027-01-06 an OpenAI row is
+  skipped at run time (`SPEECH_OPENAI_CLOSES_AT_MS`). Routing migration `20261224180000_tts_voice_default_to_speech_chain` empties
+  a role that still holds exactly the two old seeded rows; the seed no longer fills TTS_VOICE.
+- **Why not call image-service to speak.** Its audio path is an async job that stores the file itself and settles on its own
+  hold; Read aloud needs bytes back inside a segment walk, stores them in file-service, settles ONLY after the store, runs 3
+  segments in parallel and streams the first 160 characters first. Reusing it would add a queue hop and break the settle-after-store
+  rule. So the two thin vendor calls (xAI `POST /tts`, OpenRouter `POST /audio/speech`, same wire as the image-service adapters) live
+  in `SpeechProviderClient`, and the ORDER, the one thing that must not exist twice, is shared through the endpoint above.
+- **Voice.** The user's saved voice (Gemini or OpenAI catalog) is kept: `preferVoiceOwner` puts the provider that owns that voice
+  first, so a user who picked "Puck" still hears Puck. Without a pick Grok reads as `eve` and ElevenLabs with its own default voice
+  (`speechVoiceFor`). The player's speed is the browser's; there is no server speed preference.
+- **Money.** xAI and OpenRouter bill the characters sent (`ttsCharacters`, price rows `GROK grok-tts` and `OPENROUTER
+elevenlabs/eleven-v4-turbo` in the routing seed), settled only after the store, one charge per audio made: a failed attempt
+  releases its hold before the next voice starts (distinct requestId per attempt), exactly as for Gemini and OpenAI. Speech
+  carries no margin (owner decision); chat adds none.
+- **Not proven without a real vendor call**: that `api.x.ai` serves `/tts`, that OpenRouter accepts the ElevenLabs id with no voice,
+  first-sound latency of Grok and ElevenLabs against Gemini, the characters-per-request limit of ElevenLabs (segments are at most
+  600 characters), and the MP3 containers playing in every browser.
 
 ## Native audio is billed at the audio rate (2026-11-29)
 
@@ -3038,3 +3069,15 @@ message with `labToolMetaPart(final, context)` so `pluginCalls` and `outsideText
 timeout, cut connection on a non-READ call) is told as "not known, may have happened, not repeated, check the platform", never
 "did not run". A lost shared card is `PLUGIN_CONSENT_USED`, never "not approved". Guide:
 [service guide](../../docs/04-backend/service-guide-chat.md) "Outside text never reaches an Always write without a card".
+
+## Vendor tools, video projects and kept settles (2026-12-24): what not to break
+
+The full description is in the [service guide](../../docs/04-backend/service-guide-chat.md), sections "Vendor tools", "Video projects
+from chat" and "Unconfirmed settles". When you change code here:
+
+- Only `resolveExecutionOptions` sets `vendorToolsOffer: true`. Labs, deep research, the coding agent and local-only turns never send one.
+- A tool with no price row is not sent. A rate of 0 is a known zero; null means no price.
+- Count vendor runs from the vendor's own report, as `searchCalls` and `codeRuns`, never inside `toolCalls`.
+- What a vendor fetched is outside text: keep `outsideTextUsed`, or the next turn could write without asking.
+- The storyboard is written through `ChatExecutionManager.callProvider`, one hold key per call, so a replay is billed once.
+- A settle auth-service has not confirmed stays in `payg_pending_finalizes`. Never delete a row that was neither booked nor refused.

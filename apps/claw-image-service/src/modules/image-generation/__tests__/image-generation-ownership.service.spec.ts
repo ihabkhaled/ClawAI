@@ -2,6 +2,8 @@ import { HttpStatus } from '@nestjs/common';
 import { type Mock, vi } from 'vitest';
 
 import { BusinessException } from '../../../common/errors';
+import { contentSafetyStub } from '../../content-safety/__tests__/fixtures/content-safety.fixture';
+import { mediaSettingsStub } from './fixtures/media-settings.fixture';
 import { ImageGenerationService } from '../services/image-generation.service';
 
 vi.mock('../managers/image-execution.manager');
@@ -71,6 +73,8 @@ const build = (found: typeof failedRecord | null): { service: ImageGenerationSer
     { publish } as never,
     { publish: rabbitPublish } as never,
     { assertCanGenerate: vi.fn().mockResolvedValue(undefined) } as never,
+    mediaSettingsStub(),
+    contentSafetyStub(),
   );
   return { service, repo, execute, publish, rabbitPublish };
 };

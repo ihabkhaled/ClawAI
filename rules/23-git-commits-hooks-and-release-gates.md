@@ -167,6 +167,9 @@ CI job by job, and how a red job blocks release:
    first. If it ever happens again: `core.bare` back to `false`, remove the `[user]` and `[commit]` sections and
    `core.autocrlf` the tests wrote, and reset the branch to its last real commit.
 
+10. **Pull with rebase before starting work or committing on `main`** when the tree has no unsaved work, so sessions do not collide (owner,
+    2026-09-29).
+
 ## Prohibited patterns
 
 - `--no-verify` (or any hook bypass) on commit or push.

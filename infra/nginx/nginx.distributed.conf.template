@@ -598,6 +598,14 @@ http {
             client_max_body_size 256k;
         }
 
+        # Media settings registry of image-service (tunable-settings, rule 76). Longer than the generic auth
+        # /api/v1/admin below.
+        location /api/v1/admin/media {
+            set $backend https://$origin_image;
+            proxy_pass $backend;
+            client_max_body_size 256k;
+        }
+
         # Security-watchdog admin dashboard API (ADR-274 amendment): the listed endpoints only. The origin is host:port
         # of the watchdog (plain http, no TLS; it is not a Vercel function). It checks the admin JWT itself.
         location ~ ^/api/v1/admin/watchdog/(alerts|alerts/search|heartbeats|heartbeats/history|events|insights|actions|actions/search|export|alerts/[0-9a-f]+-[0-9a-f-]+|alerts/[A-Za-z0-9_-]+/ack|alerts/[0-9a-f]+-[0-9a-f-]+/(notes|snooze|resolve|triage)|alerts-bulk-ack|suppressions|suppressions/[A-Za-z0-9_-]+/revoke|false-positives|on-call|posture|ops-status|dashboard|signals|addresses/[0-9A-Fa-f.:]+|response|response/settings|response/blocks|response/blocks/[A-Za-z0-9-]+/unblock|row-flagging|row-flagging/settings|ai|ai/settings|ai/analyses/[A-Za-z0-9_-]+)$ {
@@ -1216,6 +1224,13 @@ http {
 
         # --- Audio generation (image-service) ---
         location /api/v1/audio {
+            set $backend https://$origin_image;
+            proxy_pass $backend;
+        }
+
+        # --- Video projects (image-service): the chat video card. Internal routes stay closed under
+        # /api/v1/internal/. ---
+        location /api/v1/video-projects {
             set $backend https://$origin_image;
             proxy_pass $backend;
         }

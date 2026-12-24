@@ -136,3 +136,7 @@ It covers:
   - HTML has no script, event handler or `javascript:` link.
   - Typst source stays text.
   - ZIP entries cannot escape the archive.
+
+## Ask before running it all
+
+The full matrix makes thousands of model calls. The owner says yes before it runs again (2026-09-20).

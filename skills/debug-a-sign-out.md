@@ -69,3 +69,7 @@ issued a sibling in family …`. That was a race the grace absorbed.
 - Widen the grace window, or drop reuse detection, to make a symptom go away.
 - Sign out because the refresh route could not be reached.
 - Put a token back into storage to "make the reload faster".
+
+## A browser check that lies
+
+Enter on a focused checkbox does not submit the sign-in form. Click the button, or a working fix looks broken (2026-09-19).

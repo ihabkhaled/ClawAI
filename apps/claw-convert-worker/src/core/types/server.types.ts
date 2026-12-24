@@ -12,6 +12,8 @@ export type WorkerState = {
   gate: JobGate;
   /** Audio and video share one, much smaller, line. */
   mediaGate: JobGate;
+  /** Drawn and joined videos: minutes of work, one at a time, apart from the short lines. */
+  heavyGate: JobGate;
   logger: WorkerLogger;
 };
 

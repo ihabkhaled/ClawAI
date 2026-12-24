@@ -97,7 +97,11 @@ export class PluginToolLoopManager {
   async run(args: PluginToolLoopArgs): Promise<LlmResponse> {
     const refs = args.context.pluginRefs ?? [];
     const base = withoutPluginRefs(args.context);
-    const options = args.executionOptions ?? PLUGIN_LOOP_PLAIN_OPTIONS;
+    // Every round of a tool loop is paid; the provider's own search is never added to one.
+    const options = {
+      ...(args.executionOptions ?? PLUGIN_LOOP_PLAIN_OPTIONS),
+      vendorToolsOffer: false,
+    };
     // What happened to a platform the turn needed but the user had not connected (declined, timed out, connected).
     const platformNotices = args.context.platformNotices ?? [];
 

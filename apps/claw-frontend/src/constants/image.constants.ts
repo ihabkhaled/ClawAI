@@ -3,8 +3,8 @@ import { RuntimeProgressStage } from '@claw/shared-types';
 import { ImageCapabilityProvider } from '@/enums/image-capability-provider.enum';
 
 export const IMAGE_MODEL_OPTIONS = [
-  { provider: 'IMAGE_GEMINI', model: 'gemini-2.5-flash-image', label: 'Gemini 2.5 Flash Image' },
-  { provider: 'IMAGE_OPENAI', model: 'gpt-image-1', label: 'GPT Image 1 (OpenAI)' },
+  { provider: 'IMAGE_GEMINI', model: 'gemini-nano-banana-2.1', label: 'Nano Banana 2.1 (Gemini)' },
+  { provider: 'IMAGE_OPENAI', model: 'gpt-image-2.6-flare', label: 'GPT Image 2.6 Flare (OpenAI)' },
   { provider: 'IMAGE_LOCAL', model: 'sdxl-turbo', label: 'SDXL Turbo (Local)' },
 ] as const;
 
@@ -24,16 +24,16 @@ export const IMAGE_MODEL_OPTIONS = [
 export const IMAGE_CAPABILITIES = [
   {
     provider: ImageCapabilityProvider.GEMINI,
-    model: 'gemini-2.5-flash-image',
-    displayName: 'Gemini 2.5 Flash Image',
+    model: 'gemini-nano-banana-2.1',
+    displayName: 'Nano Banana 2.1',
     requiresConnector: 'GEMINI',
   },
   {
     provider: ImageCapabilityProvider.OPENAI,
     // Not dall-e-3: OpenAI retired DALL-E for new keys ("The model 'dall-e-3'
     // does not exist"). Must match image-service's IMAGE_MODEL_OPENAI.
-    model: 'gpt-image-1',
-    displayName: 'GPT Image 1',
+    model: 'gpt-image-2.6-flare',
+    displayName: 'GPT Image 2.6 Flare',
     requiresConnector: 'OPENAI',
   },
   {
@@ -85,7 +85,10 @@ export const IMAGE_RUNTIME_STAGE_FALLBACK_KEY = 'chat.imageStage.working';
  * cannot import it). Keep the two in step.
  */
 export const IMAGE_OUTPUT_MODEL_PATTERNS_BY_CONNECTOR: ReadonlyMap<string, RegExp> = new Map([
-  ['GEMINI', /^(models\/)?(gemini-[\w.-]*-image[\w.-]*|imagen-[\w.-]+|nano-banana[\w.-]*)$/iu],
+  [
+    'GEMINI',
+    /^(models\/)?(gemini-[\w.-]*-image[\w.-]*|imagen-[\w.-]+|(?:gemini-)?nano-banana[\w.-]*)$/iu,
+  ],
   ['GROK', /^(grok-imagine-image[\w.-]*|grok-2-image[\w.-]*)$/iu],
   ['OPENAI', /^(gpt-image[\w.-]*|dall-e-\d[\w.-]*|chatgpt-image[\w.-]*)$/iu],
 ]);

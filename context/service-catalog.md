@@ -5,7 +5,7 @@ One entry per backend service. Derived from `.ai/manifests/services.json`
 `api-endpoints.json` (routes), and `nginx-routes.json` (gateway prefix). When any
 of these drift, regenerate the manifests and update this file.
 
-Last verified: 2026-10-04.
+Last verified: 2026-10-04 (media tools bullets added 2026-12-24).
 
 Every service depends on `@claw/shared-constants`, `@claw/shared-types`,
 `@claw/shared-utilities` (health depends on shared-utilities only); most also on
@@ -22,6 +22,7 @@ research, and workspace add `@claw/shared-auth`. auth, payment, routing and chat
 - **Responsibility:** JWT + refresh-token rotation (argon2), RBAC roles/permissions, plans & entitlements, quota reserve/finalize/release (`/internal/quota/*`), user CRUD.
 - **Produces:** `user.created`, `user.deactivated`, `user.login`, `user.logout`, `user.role_changed`.
 - **Pitfalls:** identity/permission changes are the authentication-security pack — read `rules/08-security-rules.md`. Quota endpoints are internal-only.
+- **Media tools (2026-12-24):** the money side of media. `POST /internal/credit/media-quote` (price shown to the user), the 20% media margin (`auth.mediaMarginBps`, only for pictures, filmed video and music), `weighted_usage_records.media_margin_bps` and `.charged_micro_usd`, and `credit_late_settles` for a settle that comes after the sweeper released the hold (admin list `GET /api/v1/admin/credit/late-settles`). There is no `video-allowance` and no `VIDEO_STUDIO` surface in the code, although ADR-329 names them.
 
 ## claw-chat-service — :4002 · PostgreSQL
 
@@ -31,6 +32,7 @@ research, and workspace add `@claw/shared-auth`. auth, payment, routing and chat
 - **Produces:** `message.created`, `message.completed`, `message.routed` (consumed), `message.feedback_set`, `context.receipt_written`, `chat_thread.memory_toggled`, `chat_thread.context_toggled`.
 - **Consumes:** `message.routed` (from routing).
 - **Pitfalls:** SSE routes need `@SkipLogging()`, `@SkipThrottle()`, and nginx `proxy_buffering off`. When all providers fail you MUST store an error ASSISTANT message or the frontend polls forever (see `CLAUDE.md` "Fallback & Error Handling").
+- **Media tools (2026-12-24):** `VideoProjectDispatchManager` turns a VIDEO turn (`turnIntent.media`) into a video project through image-service, writing the storyboard with the admin planner models (falls back to the single clip when projects are off); vendor web search and code tools (`modules/vendor-tools`, policy `decideVendorTool`, applied by `VendorToolsManager.apply`, CHAT and COMPARE only, settings `chat.vendor*`). No `make_video` tool exists.
 
 ## claw-connector-service — :4003 · PostgreSQL
 
@@ -40,6 +42,7 @@ research, and workspace add `@claw/shared-auth`. auth, payment, routing and chat
 - **Produces:** `connector.created/updated/deleted`, `connector.synced`, `connector.health_checked`.
 - **Consumers of its events:** audit + routing (synced, health_checked).
 - **Pitfalls:** never expose `encryptedConfig`/API keys in responses. Vendor SDKs go in adapters only.
+- **Media tools (2026-12-24):** `ModelKind` gained IMAGE, VIDEO, TRANSCRIPTION, DECISION; `GET /connectors/models-by-kind` lists media models; the chat picker shows only CHAT, speaking or music AUDIO, and IMAGE or VIDEO models the shared media tables know.
 
 ## claw-routing-service — :4004 · PostgreSQL
 
@@ -49,6 +52,7 @@ research, and workspace add `@claw/shared-auth`. auth, payment, routing and chat
 - **Produces:** `routing.models.synced`, plus routing profile/circuit-breaker lifecycle events.
 - **Consumes:** `message.created`, `message.completed`, `connector.synced/health_checked`, `model.pulled/deleted`, `llamacpp.model.loaded/unloaded/crashed`, routing profile events. Publishes `message.routed` back to chat.
 - **Pitfalls:** model-routing pack; largest endpoint surface after workspace (57). Router prompt is built dynamically from installed models (5-min TTL cache).
+- **Media tools (2026-12-24):** a VIDEO turn carries `turnIntent.media` (seconds, shape, height, style, look, voice, music); price rows for sized video (`<model>@<height>p`), transcription, decision and vendor tools (seed version 22); `model_cost_versions.code_run_per_unit_micro_usd`. A model with no price row is refused, never free.
 
 ## claw-memory-service — :4005 · PostgreSQL (pgvector)
 
@@ -67,6 +71,7 @@ research, and workspace add `@claw/shared-auth`. auth, payment, routing and chat
 - **Produces:** `file.uploaded/chunked/deleted/downloaded/failed`, `file.upload_started/completed`, `file.ocr_started/completed/failed`, `file.extraction_failed`, `file.retention_expired`, `file.archive_expanded`.
 - **Pitfalls:** ClamAV fail-safe rejects on scanner down; ZIP guardrails run before extraction. Every route that takes a user's bytes scans first, and other services call `POST /api/v1/internal/files/scan` instead of carrying a scanner ([rule 73](../rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md), [every entry point](upload-entry-points.md)).
 - **Billed media read:** `POST /api/v1/files/transcribe-text` (stateless; audio, or the audio track of a video; `PaygSurface.TRANSCRIPTION_READ`; ADR-216). Needs ffmpeg for video; unit-tested only so far.
+- **Media tools (2026-12-24):** video composing for a project at `POST /api/v1/internal/files/compose` (kinds `motion`, `assemble`), `/compose/stop`, `GET /compose/capabilities`, one render at a time, **OFF** until `file.compose.enabled`; the speech-to-text provider chain (`file.stt.*`, Gemini then Groq then OpenAI by default); `store-generated-video-stream` keeps a finished scene. It is the only caller of the convert worker for these jobs.
 
 ## claw-audit-service — :4007 · MongoDB
 
@@ -108,9 +113,10 @@ research, and workspace add `@claw/shared-auth`. auth, payment, routing and chat
 ## claw-image-service — :4012 · PostgreSQL
 
 - **Path:** `apps/claw-image-service` · **Gateway:** `/api/v1/images`
-- **Owns:** ImageGeneration, ImageGenerationAsset, ImageGenerationEvent, AudioGeneration, AudioGenerationAsset (plus video generation); audio (speech, music) generation at `/internal/audio/*` and `/audio/*` (ADR-215), the media endpoints chat-service's media tools call (ADR-213)
+- **Owns:** ImageGeneration, ImageGenerationAsset, ImageGenerationEvent, VideoGeneration (+ assets), AudioGeneration, AudioGenerationAsset, VideoProject, VideoShot, TunableSetting, TunableSettingHistory; audio (speech, music) generation at `/internal/audio/*` and `/audio/*` (ADR-215), the media endpoints chat-service's media tools call (ADR-213)
 - **Responsibility:** image generation (OpenAI gpt-image-1/Gemini/xAI/SD/ComfyUI adapters), owner-only retry/retry-alternate + owner-guarded SSE `/images/:id/events`, service-token-guarded `/internal/images/*`, SSE progress (SD WebUI + ComfyUI adapters).
 - **Pitfalls:** `image.generated`/`image.failed` patterns declared; ComfyUI/SD gated by `local-ai`.
+- **Media tools (2026-12-24, built, never run end to end):** multi-scene video projects (image-service module `video-project`; the storyboard writer `video-director` is in chat-service; `/api/v1/video-projects` and `/internal/video-projects`, worker with a lease, **OFF** until `media.video.projectsEnabled`); the voice chain `AUDIO_AUTO` (four admin slots) and music with a backup; sized video prices; its own settings registry at `/api/v1/admin/media/tunable-settings` (group `media.*`, [settings table](../docs/06-data/media-tools-settings.md)). It holds each paid step's money through auth-service; it never owns money. Runbook: [runbook-media-job-stuck-or-vendor-down](../docs/11-runbooks/runbook-media-job-stuck-or-vendor-down.md).
 
 ## claw-file-generation-service — :4013 · PostgreSQL
 

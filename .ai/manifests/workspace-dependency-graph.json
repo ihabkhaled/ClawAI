@@ -146,6 +146,10 @@
     },
     {
       "from": "claw-chat-service",
+      "to": "@claw/shared-convert"
+    },
+    {
+      "from": "claw-chat-service",
       "to": "@claw/shared-entitlements"
     },
     {
@@ -330,11 +334,23 @@
     },
     {
       "from": "claw-image-service",
+      "to": "@claw/shared-convert"
+    },
+    {
+      "from": "claw-image-service",
       "to": "@claw/shared-entitlements"
     },
     {
       "from": "claw-image-service",
       "to": "@claw/shared-rabbitmq"
+    },
+    {
+      "from": "claw-image-service",
+      "to": "@claw/shared-settings"
+    },
+    {
+      "from": "claw-image-service",
+      "to": "@claw/shared-settings-nest"
     },
     {
       "from": "claw-image-service",

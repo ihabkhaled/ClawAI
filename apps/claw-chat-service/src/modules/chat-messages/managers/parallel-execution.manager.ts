@@ -64,6 +64,7 @@ import { isImplausiblyShortLaneReply } from '../utilities/implausible-lane-reply
 import { linkMedia } from '../utilities/media-gateway.utility';
 import { trackBackgroundRun } from '../utilities/background-run.utility';
 import { buildMediaMetaPart, mediaGenerationsField } from '../utilities/media-metadata.utility';
+import { buildVendorToolsMetaPart } from '../utilities/assistant-metadata.utility';
 import { buildPluginMetaPart } from '../utilities/plugin-metadata.utility';
 import { responseAttachmentMemory } from '../utilities/attachment-memory.utility';
 import { injectResearchEvidenceIntoContext } from '../utilities/research-prompt.utility';
@@ -1026,6 +1027,18 @@ export class ParallelExecutionManager {
       ...(llmResponse.pluginNotices === undefined
         ? {}
         : { pluginNotices: llmResponse.pluginNotices }),
+      ...(llmResponse.vendorToolUnits === undefined
+        ? {}
+        : { vendorToolUnits: llmResponse.vendorToolUnits }),
+      ...(llmResponse.vendorToolSources === undefined
+        ? {}
+        : { vendorToolSources: llmResponse.vendorToolSources }),
+      ...(llmResponse.vendorToolUsage === undefined
+        ? {}
+        : { vendorToolUsage: llmResponse.vendorToolUsage }),
+      ...(llmResponse.vendorToolEvidence === undefined
+        ? {}
+        : { vendorToolEvidence: llmResponse.vendorToolEvidence }),
     };
   }
 
@@ -1179,6 +1192,8 @@ export class ParallelExecutionManager {
       ...buildMediaMetaPart(response),
       // What this lane's tools did, as normal chat stores it: the NEXT turn reads it and starts tainted (N1).
       ...buildPluginMetaPart(response),
+      // What the provider's own search and code tools did for this lane, and the outside-text flag that comes with it.
+      ...buildVendorToolsMetaPart(response),
       // Slice A — per-lane attachment delivery telemetry. Mirrored to the FE
       // via ParallelModelResponse.attachmentDelivery so it can render which
       // files reached which lane, and consumed by the judge prompt builder.

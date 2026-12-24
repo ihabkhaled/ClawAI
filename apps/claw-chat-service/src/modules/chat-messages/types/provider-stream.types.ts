@@ -1,4 +1,5 @@
 import { type AiReasoningVisibility } from '../../../common/enums';
+import type { LlmResponse } from './execution.types';
 
 // Nanosecond-precision timing fields emitted on the final Ollama NDJSON frame.
 // Mirrors ParsedOllamaChunk.finalTimings from @claw/shared-utilities so the
@@ -60,6 +61,12 @@ export type MutableToolCall = {
   extraContent?: Record<string, unknown>;
 };
 
+/** What a vendor's own tools reported at the end of a stream; the same fields a buffered response carries. */
+export type VendorToolStreamReport = Pick<
+  LlmResponse,
+  'vendorToolUnits' | 'vendorToolSources' | 'vendorToolUsage'
+>;
+
 export type NormalizedStreamFragment =
   | { kind: 'content'; text: string }
   | { kind: 'reasoning'; text: string; visibility: AiReasoningVisibility }
@@ -88,6 +95,8 @@ export type NormalizedStreamFragment =
       /** Audio part of the prompt, and the cached part of that audio, when the provider reports them. */
       audioPromptTokens?: number;
       cachedAudioPromptTokens?: number;
+      /** Calls and pages of the vendor's own search and code tools; absent when none ran. */
+      vendorTools?: VendorToolStreamReport;
     }
   // Emitted ONCE per stream, immediately before the terminal `done` fragment,
   // carrying every tool call the model requested — fully merged. OpenAI-SSE

@@ -132,22 +132,27 @@ describe('assistant model seed', () => {
     );
   });
 
-  // Batch 9: "Read aloud". Gemini first (the typical install's connector),
-  // then OpenAI tts-1, which is priced per character so it settles exactly.
-  it('seeds the TTS voice, Gemini TTS first then OpenAI tts-1', () => {
+  // 2026-12-24: "Read aloud" defaults to the AUDIO_AUTO speech list, so the role is not seeded; an
+  // administrator's own rows decide when there are any.
+  it('does not seed the TTS voice: an empty role means the speech list', () => {
     const voices = ASSISTANT_MODEL_SEED_ENTRIES.filter(
       (candidate) => candidate.role === AssistantModelRole.TTS_VOICE,
     );
 
-    expect(voices.map((entry) => [entry.order, entry.provider, entry.modelAlias])).toEqual([
-      [1, RouterProvider.GEMINI, 'gemini-3.8-flash-lite-tts'],
-      [2, RouterProvider.OPENAI, 'tts-1'],
-    ]);
-    for (const entry of voices) {
-      // 4,000-char cap x 4 audio tokens per char must fit the ceiling.
-      expect(entry.maxTokens).toBeGreaterThanOrEqual(16_000);
-      expect(entry.timeoutMs).toBeLessThanOrEqual(120_000);
-    }
+    expect(voices).toEqual([]);
+  });
+
+  it('ships the migration that empties the old seeded TTS voice rows and nothing else', () => {
+    const sql = readFileSync(
+      'prisma/migrations/20261224180000_tts_voice_default_to_speech_chain/migration.sql',
+      'utf8',
+    );
+
+    expect(sql).toContain(`DELETE FROM "assistant_models"`);
+    expect(sql).toContain(`'gemini-3.8-flash-lite-tts'`);
+    expect(sql).toContain(`'tts-1'`);
+    expect(sql).toContain(`= 2`);
+    expect(sql).not.toContain('DROP');
   });
 
   it('ships the migration that adds the TTS_VOICE role', () => {

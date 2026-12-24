@@ -1,8 +1,11 @@
 import { z } from 'zod';
 
 import {
+  MEDIA_LANGUAGE_MAX_CHARS,
   MEDIA_MODEL_HINT_MAX_CHARS,
   MEDIA_PROMPT_MAX_CHARS,
+  MEDIA_SPEED,
+  MEDIA_STYLE_MAX_CHARS,
   MEDIA_VIDEO_SECONDS,
   MEDIA_VOICE_MAX_CHARS,
 } from '../constants/media-tools.constants';
@@ -30,6 +33,7 @@ export const MEDIA_TOOL_ARG_SCHEMA: ReadonlyMap<
     z.object({
       prompt: promptSchema,
       size: z.enum(['square', 'portrait', 'landscape']).optional().catch(undefined),
+      quality: z.enum(['standard', 'low']).optional().catch(undefined),
       model: modelSchema,
     }),
   ],
@@ -55,6 +59,15 @@ export const MEDIA_TOOL_ARG_SCHEMA: ReadonlyMap<
       kind: z.enum(['SPEECH', 'MUSIC']).optional().catch(undefined),
       voice: z.string().trim().min(1).max(MEDIA_VOICE_MAX_CHARS).optional().catch(undefined),
       format: z.enum(['mp3', 'wav']).optional().catch(undefined),
+      language: z.string().trim().min(1).max(MEDIA_LANGUAGE_MAX_CHARS).optional().catch(undefined),
+      speed: z.coerce
+        .number()
+        .min(MEDIA_SPEED.min)
+        .max(MEDIA_SPEED.max)
+        .optional()
+        .catch(undefined),
+      style: z.string().trim().min(1).max(MEDIA_STYLE_MAX_CHARS).optional().catch(undefined),
+      instrumental: z.boolean().optional().catch(undefined),
       model: modelSchema,
     }),
   ],

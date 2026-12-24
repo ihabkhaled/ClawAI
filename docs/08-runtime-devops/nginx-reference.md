@@ -117,12 +117,14 @@ All routes are prefixed with `/api/v1/`. Nginx uses dynamic variables for upstre
 
 ### Image Service (port 4012)
 
-| Frontend Path      | Backend Destination         | Notes                                        |
-| ------------------ | --------------------------- | -------------------------------------------- |
-| `/api/v1/images`   | `http://image-service:4012` | Image generation requests                    |
-| `/api/v1/images/*` | `http://image-service:4012` | SSE endpoint (special config)                |
-| `/api/v1/videos`   | `http://image-service:4012` | Video generation poll/retry/cancel (ADR-137) |
-| `/api/v1/audio`    | `http://image-service:4012` | Audio generation poll/retry/cancel           |
+| Frontend Path            | Backend Destination          | Notes                                                                                                                 |
+| ------------------------ | ---------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `/api/v1/images`         | `http://image-service:4012`  | Image generation requests                                                                                             |
+| `/api/v1/images/*`       | `http://image-service:4012`  | SSE endpoint (special config)                                                                                         |
+| `/api/v1/videos`         | `http://image-service:4012`  | Video generation poll/retry/cancel (ADR-137)                                                                          |
+| `/api/v1/audio`          | `http://image-service:4012`  | Audio generation poll/retry/cancel                                                                                    |
+| `/api/v1/video-projects` | `https://image-service:4012` | Chat video card: read, start, stop, retry (2026-12-24). `/api/v1/internal/video-projects` is never routed (404 block) |
+| `/api/v1/admin/media`    | `https://image-service:4012` | Media settings registry (tunable-settings, rule 76); longer than the generic `/api/v1/admin`                          |
 
 ### Threads Service (port 4019)
 

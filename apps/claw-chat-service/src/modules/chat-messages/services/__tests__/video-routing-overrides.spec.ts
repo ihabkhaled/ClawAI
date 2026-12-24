@@ -75,8 +75,8 @@ describe('video routing overrides', () => {
         user('can you generate video about claw ai ?'),
       ]);
 
-      expect(out.selectedProvider).toBe('VIDEO_GEMINI');
-      expect(out.selectedModel).toBe('gemini-omni-1.1-flash');
+      expect(out.selectedProvider).toBe('VIDEO_GROK');
+      expect(out.selectedModel).toBe('grok-imagine-video-1.5-lite');
     });
 
     it.each([
@@ -120,7 +120,7 @@ describe('video routing overrides', () => {
       );
 
       expect(mimeTypes).toHaveBeenCalledWith(['img-1'], 'user-1');
-      expect(out.selectedProvider).toBe('VIDEO_GEMINI');
+      expect(out.selectedProvider).toBe('VIDEO_GROK');
     });
 
     it('does not route "animate this image" to video when the attachment is not an image', async () => {

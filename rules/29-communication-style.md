@@ -53,6 +53,18 @@ Short is not the goal. The owner getting his answer on the first ask is the goal
 7. **Check the reply against his question before sending.** Does it answer what he actually asked? Could any line make
    him ask again? Is any word new and unexplained? If yes, fix it first. Self-check: the skill.
 
+## Questions, lists and reports (owner orders, 2026-11-28 to 2026-12-24)
+
+1. **No obvious questions.** When one option is clearly right, or you already recommend it, take it and say so in one line. Ask only for
+   money, data deletion, new public exposure, or a step only the owner can do. A direct order is carried out first, explained after.
+2. **Check before asking.** Memory, code and production first. Never ask again what was answered. What the agent can test itself is never
+   "waiting on the owner".
+3. **All open decisions together,** as choices to pick from: what happens now, what is recommended, what each option means.
+4. **Never invent tasks.** "What is left" lists only what was asked for and what remains of the approved plan. Clean-up and checks belong to
+   their parent task. Something new is reported apart, labelled new, and only for a real money, data or security risk. Why: a list that
+   grows after every batch hides whether the work is finishing.
+5. **One line for each finished feature:** what it does now and what it changes for a user or an admin. Not file names or test counts.
+
 ## The rule
 
 **Short. Plain. Concrete.**

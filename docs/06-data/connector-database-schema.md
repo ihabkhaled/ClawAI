@@ -166,6 +166,22 @@ COMPLETED — Sync finished successfully
 FAILED    — Sync encountered an error
 ```
 
+### ModelKind
+
+```
+CHAT          — Text chat model
+EMBEDDING     — Vector embeddings (never in the chat picker)
+RERANKER      — Reranking (never in the chat picker)
+TOOL          — Tool-only model (never in the chat picker)
+AUDIO         — Speech or music (picker only if it speaks or plays music)
+IMAGE         — Picture model (added 2026-12-24)
+VIDEO         — Video model (added 2026-12-24)
+TRANSCRIPTION — Speech to text (added 2026-12-24; never in the chat picker)
+DECISION      — Small decision model (added 2026-12-24; never in the chat picker)
+```
+
+The four new values come from migration `20261224120000_model_kinds_for_media` (`ADD VALUE IF NOT EXISTS`, additive; a Postgres enum value cannot be removed, so rollback keeps them). `GET /connectors/models-by-kind?kinds=...` lists models of the given kinds. Why a kind shows or hides: [model catalog](../03-architecture/model-catalog-architecture.md#visibility-gates-why-a-connector-model-is-not-in-the-chat-picker-2026-11-22).
+
 ---
 
 ## Security

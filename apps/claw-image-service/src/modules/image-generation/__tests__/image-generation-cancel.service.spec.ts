@@ -6,6 +6,8 @@ import { BusinessException } from '../../../common/errors';
 import { ImageProviderCancel } from '../../../common/enums';
 import { ImageGenerationStatus } from '../../../generated/prisma';
 import { IMAGE_GENERATION_SUPERSEDED_CODE } from '../constants/image-supersession.constants';
+import { contentSafetyStub } from '../../content-safety/__tests__/fixtures/content-safety.fixture';
+import { mediaSettingsStub } from './fixtures/media-settings.fixture';
 import { ImageGenerationService } from '../services/image-generation.service';
 import { imageCancelled } from '../utilities/image-cancel.utility';
 import type {
@@ -69,7 +71,7 @@ type ExecutionMock = {
   loadStoredReference: Mock;
   settle: Mock;
   releaseUnpersisted: Mock;
-  releaseCancelled: Mock;
+  settleCancelledAfterVendor: Mock;
   requestProviderCancel: Mock;
   discardStoredImage: Mock;
 };
@@ -86,7 +88,9 @@ const buildExecution = (): ExecutionMock => ({
   loadStoredReference: vi.fn(),
   settle: vi.fn().mockResolvedValue(undefined),
   releaseUnpersisted: vi.fn().mockResolvedValue(undefined),
-  releaseCancelled: vi.fn((settlement: unknown) => Promise.resolve(settlement !== undefined)),
+  settleCancelledAfterVendor: vi.fn((settlement: unknown) =>
+    Promise.resolve(settlement !== undefined),
+  ),
   requestProviderCancel: vi.fn().mockResolvedValue(ImageProviderCancel.UNSUPPORTED),
   discardStoredImage: vi.fn().mockResolvedValue(undefined),
 });
@@ -102,6 +106,8 @@ const replica = (repo: InMemoryImageRepo): Replica => {
     { publish } as never,
     { publish: busPublish } as never,
     { assertCanGenerate: vi.fn().mockResolvedValue(undefined) } as never,
+    mediaSettingsStub(),
+    contentSafetyStub(),
   );
   return { service, exec, publish, busPublish };
 };
@@ -153,7 +159,7 @@ describe('ImageGenerationService — user cancellation (POST /images/:id/cancel)
     expect(repo.rows.get('img-1')?.status).toBe(ImageGenerationStatus.CANCELLED);
     expect(a.exec.execute).not.toHaveBeenCalled();
     expect(a.exec.requestProviderCancel).not.toHaveBeenCalled();
-    expect(a.exec.releaseCancelled).not.toHaveBeenCalled();
+    expect(a.exec.settleCancelledAfterVendor).not.toHaveBeenCalled();
     expect(repo.createEvent).toHaveBeenCalledWith(
       expect.objectContaining({
         generationId: 'img-1',
@@ -196,7 +202,7 @@ describe('ImageGenerationService — user cancellation (POST /images/:id/cancel)
       await flush();
 
       expect(repo.createAsset).not.toHaveBeenCalled();
-      expect(a.exec.releaseCancelled).toHaveBeenCalledWith(SETTLEMENT);
+      expect(a.exec.settleCancelledAfterVendor).toHaveBeenCalledWith(SETTLEMENT);
       expect(a.exec.settle).not.toHaveBeenCalled();
       expect(repo.createSuccessor).not.toHaveBeenCalled();
       expect(repo.rows.get(id)?.status).toBe(ImageGenerationStatus.CANCELLED);
@@ -261,7 +267,7 @@ describe('ImageGenerationService — user cancellation (POST /images/:id/cancel)
       await flush();
 
       expect(repo.deleteAsset).toHaveBeenCalledWith('asset-late');
-      expect(a.exec.releaseCancelled).toHaveBeenCalledWith(SETTLEMENT);
+      expect(a.exec.settleCancelledAfterVendor).toHaveBeenCalledWith(SETTLEMENT);
       expect(a.exec.settle).not.toHaveBeenCalled();
       expect(repo.rows.get(id)?.status).toBe(ImageGenerationStatus.CANCELLED);
       expect(busPatterns(a.busPublish)).not.toContain('image.generated');
@@ -278,7 +284,7 @@ describe('ImageGenerationService — user cancellation (POST /images/:id/cancel)
 
       expect(a.exec.discardStoredImage).toHaveBeenCalledTimes(1);
       expect(a.exec.discardStoredImage).toHaveBeenCalledWith('file-out', OWNER, id);
-      expect(a.exec.releaseCancelled).toHaveBeenCalledWith(SETTLEMENT);
+      expect(a.exec.settleCancelledAfterVendor).toHaveBeenCalledWith(SETTLEMENT);
       expect(a.exec.settle).not.toHaveBeenCalled();
       expect(repo.createAsset).not.toHaveBeenCalled();
       expect(repo.rows.get(id)?.status).toBe(ImageGenerationStatus.CANCELLED);
@@ -297,7 +303,7 @@ describe('ImageGenerationService — user cancellation (POST /images/:id/cancel)
       expect(repo.deleteAsset).toHaveBeenCalledWith('asset-late');
       expect(a.exec.discardStoredImage).toHaveBeenCalledTimes(1);
       expect(a.exec.discardStoredImage).toHaveBeenCalledWith('file-out', OWNER, id);
-      expect(a.exec.releaseCancelled).toHaveBeenCalledWith(SETTLEMENT);
+      expect(a.exec.settleCancelledAfterVendor).toHaveBeenCalledWith(SETTLEMENT);
       expect(a.exec.settle).not.toHaveBeenCalled();
     });
 
@@ -389,7 +395,7 @@ describe('ImageGenerationService — user cancellation (POST /images/:id/cancel)
     await flush();
 
     expect(repo.createAsset).not.toHaveBeenCalled();
-    expect(a.exec.releaseCancelled).toHaveBeenCalledWith(SETTLEMENT);
+    expect(a.exec.settleCancelledAfterVendor).toHaveBeenCalledWith(SETTLEMENT);
     expect(a.exec.settle).not.toHaveBeenCalled();
     expect(repo.rows.get(id)?.status).toBe(ImageGenerationStatus.CANCELLED);
     expect(statusEvents(a.publish, id)).toContain(ImageGenerationStatus.CANCELLED);

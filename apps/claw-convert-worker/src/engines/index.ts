@@ -1,10 +1,12 @@
 import {
   archiveSettings,
+  assembleSettings,
   compareSettings,
   convertAudioSettings,
   dataEngineSettings,
   imageEngineSettings,
   mailMergeSettings,
+  motionSettings,
   ocrLanguageSettings,
   ocrSettings,
   officeEditSettings,
@@ -83,6 +85,18 @@ export const ENGINE_LOADERS: EngineLoaders = new Map([
       (await import('./mail-merge/index')).createMailMergeEngine(
         settingValues(mailMergeSettings, sent),
         settingValues(dataEngineSettings, sent),
+      ),
+  ],
+  [
+    FileEngineId.MOTION,
+    async (sent) =>
+      (await import('./motion/index')).createMotionEngine(settingValues(motionSettings, sent)),
+  ],
+  [
+    FileEngineId.ASSEMBLE,
+    async (sent) =>
+      (await import('./assemble/index')).createAssembleEngine(
+        settingValues(assembleSettings, sent),
       ),
   ],
 ]);

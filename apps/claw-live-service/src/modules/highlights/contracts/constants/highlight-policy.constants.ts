@@ -84,6 +84,10 @@ export const HIGHLIGHT_DEFAULT_MAX_CANDIDATES = 150;
 // invariant(unit): the seeded default of the optional unpaidDailyLimitMicroUsd policy setting (registry-editable); absent means this.
 export const HIGHLIGHT_DEFAULT_UNPAID_DAILY_LIMIT_MICRO_USD = 1_000_000;
 
+/** Used while a policy version carries no `providerWordMinMatchPercent` (ADR-247). */
+// invariant(unit): the seeded default of the optional providerWordMinMatchPercent policy setting (registry-editable); absent means this.
+export const HIGHLIGHT_DEFAULT_PROVIDER_WORD_MIN_MATCH_PERCENT = 80;
+
 export const HIGHLIGHT_FREE_PLAN_SLUG = 'free';
 /** Staff plan slug; the policy must have a row for it. */
 export const HIGHLIGHT_ADMIN_PLAN_SLUG = 'admin';

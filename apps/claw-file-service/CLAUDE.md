@@ -441,25 +441,50 @@ Three behaviours worth knowing before changing it:
   fast transcript would be overwritten by the placeholder that asked for it.
 - **Every paid attempt is PAYG-metered** (`PaygSurface.TRANSCRIPTION`,
   `TranscriptionMeterManager`, multimodal batch 4). Reserve → call → finalize on
-  MEASURED units (OpenAI: plain audio uses `gpt-4o-mini-transcribe` — `json`
-  only, no `duration` — so `probeAudioSeconds` (ffprobe, temp dir removed in
-  `finally`) measures the seconds BEFORE the reserve and hold + settle use them;
-  a failed probe keeps the byte estimate, never $0. A video's derived audio
-  stays on `whisper-1` `verbose_json` for its segments/`duration`. Model choice
-  is the constant map in `transcription.constants.ts`, not an env var. Gemini:
-  `usageMetadata` tokens) → or release on throw / timeout / empty transcript.
+  MEASURED units (`gpt-transcribe` and `gemini-transcribe-1` return no `duration`
+  and are priced per second, so `probeAudioSeconds` (ffprobe, temp dir removed in
+  `finally`) measures the seconds BEFORE the reserve and hold + settle use them,
+  whenever any candidate is per-second priced; a failed probe is retried on the
+  converted audio, and if the length stays unknown the byte worst case sizes the HOLD only, never a
+  settle: `gpt-transcribe` (no length of its own) is skipped with a log line, Groq settles on its
+  `duration`, `gemini-transcribe-1` on its last word end, and an answer that measured nothing releases
+  the hold (chunk path: `costKnown: false`). Per-second = OPENAI, GROQ, LOCAL and
+  the models in `TRANSCRIPTION_PAYG_PER_SECOND_MODELS`; any other Gemini row is
+  per token on `usageMetadata`. Model choice is the constant map in
+  `transcription.constants.ts`, not an env var) → or release on throw / timeout / empty transcript.
   Charged to the uploader. `requestId` = `transcription:${fileId}:${provider}`.
   A credit refusal is a RESULT that stops the candidate loop — never fall
   through to a second paid provider — and is recorded as `INSUFFICIENT_CREDIT`
-  (402 or clamped hold) or `CREDIT_CHECK_UNAVAILABLE` (meter down / model
-  unpriced; fails closed, no provider call). `PaygMeter` comes from the global
+  (402 or clamped hold) or `CREDIT_CHECK_UNAVAILABLE` (meter down; fails closed,
+  no provider call). **One refusal does not stop the walk: a model with no price**
+  (`PAYG_MODEL_UNPRICED`, `isUnpriced`). No hold exists and nothing was called, so
+  the next vendor is tried (it does not use up a provider call); if no vendor answers,
+  the walk ends `CREDIT_CHECK_UNAVAILABLE`. A vendor that fails after its hold
+  releases that hold, so the user is charged once, by the vendor that answered. `PaygMeter` comes from the global
   `EntitlementsModule` in `AppModule`. Never log a balance (rule 37 item 4).
   A second call to the same provider in one job (another model, or the 429
   retry) is `…:${provider}:2` — its own hold, never a reuse.
+- **Speech vendors and their order (2026-12-24, media-tools slice, part T1).** The dedicated
+  transcribers, first to last: `gemini-transcribe-1` (Gemini Interactions API,
+  `gemini-transcribe.adapter.ts`, word times), Groq `whisper-large-v3-turbo`
+  (OpenAI-compatible adapter, word times), `gpt-transcribe` (OpenAI, no times). `whisper-1` and the gpt-4o
+  transcribers are gone (OpenAI closes them 2027-02-26). The order is the admin setting
+  `file.stt.providerOrder` (six allowed orders, default `gemini-groq-openai`, read
+  through `CachedSettingsReader`, cached 60 s). A vendor counts as configured when the
+  connector snapshot holds ANY row of it (the transcribers are not catalogue rows); the
+  old Gemini chat rows follow the three, then LOCAL. Prices: routing-service seed v22
+  (`gemini-transcribe-1` 54, `gpt-transcribe` 75, `whisper-large-v3-turbo` 12 micro-USD per second, no margin);
+  a model with no price is never called for a user.
+- **Word times: Highlights asks, never requires.** The HIGHLIGHT_STUDIO payer of
+  `transcribe-chunk` returns `words: {startMs,endMs,text}[]` (ms from the chunk's start) when a vendor that gives them
+  answered. `TranscriptionChunkManager#timedPricedFirst` puts the vendors that give word times AND have a rate
+  card first; with none priced and configured it logs `no word-time vendor is priced and configured` and
+  walks the vendors that worked before, so the chunk is still heard (never a 503 for want of times). Live Intelligence never asks.
+  A video's derived audio (`needsSegments`) is ranked the same way (timed vendors first) and never drops OpenAI.
 - **Which models, in what order, and when to move on** (rule 42 item 20).
-  `selectTranscriptionCandidates` ranks: provider priority, ≤2 models per
-  provider (OpenAI once), stable `flash-lite` → `flash` first, preview /
-  image / tts / live / non-transcription lines only if nothing stable exists.
+  `selectTranscriptionCandidates` ranks: the dedicated transcribers in the admin's order, then ≤2 extra
+  Gemini chat rows (stable `flash-lite` → `flash` first; preview /
+  image / tts / live / non-transcription lines only if nothing stable exists).
   `TranscriptionManager#runCandidates` classifies each failure
   (`classifyTranscriptionFailure`): model refusal → next model; transient 429
   → one backoff retry per job, then skip the provider; no credit (402, or
@@ -523,7 +548,11 @@ Voice notes and video tracks no longer go out with one generic instruction. Full
   `refusedProviderCooldownMs`, `maxAudioBytes`): the constants in `transcription.constants.ts` are their seed defaults. `maxAudioBytes` is tighten-only.
   `TranscriptionManager` takes a `CachedSettingsReader` as its last constructor argument; specs pass `createDefaultSettingsReader()`.
 - **Model keys** (`hardLanguageModel`, `easyLanguageModel`, `recheckModel`) are `ModelId` settings used only when the audio catalogue holds them
-  (`findPreferredModels`). The admin screen must offer them through `ModelPicker` (rule 71): not built yet.
+  (`findPreferredModels`). The admin screen must offer them through `ModelPicker` (rule 71): not built yet. Defaults: hard `gemini-3.1-flash-lite`,
+  easy `gemini-2.5-flash-lite`, re-check `gemini-3-flash-preview`, each with an audio price row; `gemini-2.5-flash` is rerouted by Google since
+  2026-12-01, so the model asked would not be the model priced. Migration `20261224210000_stt_models_follow_current_defaults` moves only a row that is
+  still the untouched seed (value, default hash, no history row); an admin's own value stays. The shutdown guard reads these defaults
+  (`tools/lib/vendor-shutdowns.constants.mjs`).
 
 ## Video is processed here: probe, plan limit, audio track, frames (multimodal batch 7)
 
@@ -709,6 +738,11 @@ Labels are enums or `TRANSCRIPTION_PROVIDER_PRIORITY`; anything else is `other`.
 and service-auth rules as the generated-image route; the file is the user's, source
 `GENERATED`.
 
+- **Clip stream (2026-12-24):** `POST /internal/files/store-generated-video-stream` is how image-service sends a finished clip: raw octet-stream,
+  scanned from a private temp file before `storeArchiveOutput`; the row keeps `content` null and `writeFileContent` serves `video/*` rows from disk.
+  Listed in `isScanStreamRequest` (no JSON parser, no whole-body budget). The base64 route stays for other callers.
+- **Compose (2026-12-24):** `ComposeModule`, `POST /internal/files/compose`, `/compose/capabilities`, `/compose/stop`: spec as the JSON input, assets named by
+  asset id, MP4 out, no ops, everything scanned; off until `file.compose.enabled`. See the service guide.
 - **`POST /files/extract-text` reads office documents too (2026-11-01):** `.docx`, `.xlsx`, `.pptx` and `.rtf` come back as ONE page (`totalPages: 1`, a `pages` range is ignored) via `extractTextFromDocument`; XLSX/PPTX go through a private temp folder (0600) that is removed in `finally`. Stateless like the PDF path: no row, no event, no bytes kept. DOCX is read by `extractTextFromDocxBounded` (`word/document.xml` only, the same bounded reader as XLSX/PPTX), NOT by mammoth, which has no caps (upload uses the same reader since 2026-11-01, mammoth is removed from this service; upload text is one newline per paragraph and ignores headers, footers, notes and comments); every OOXML reader refuses a repeated entry name, text is found by the forward-only `elementsOf` scan (NEVER a lazy `[\s\S]*?` regex over a part: quadratic on unclosed openers, 80,000 took 3.3 s), and returned text is capped at `DOCUMENT_TEXT_MAX_CHARS` with a visible cut line. Keep the temp-folder cleanup and the parsers' bounds; do not add a format without a parser that has them. Live-checked on the dev stack with real files.
 - **Scanned PDF vs short text PDF (2026-10-01):** `extractTextFromPdf` now sets `isScanned` only when every page has no text AND `getImage()` finds an image (default 80px threshold). A PDF with under `SCANNED_PDF_CHAR_THRESHOLD` characters of real text keeps its text; it used to go to OCR and come back as `[Image file: ...]`. The parser's `-- N of M --` page markers are ignored (page text is checked, not `result.text`). Not live-verified until deployed.
 
@@ -958,3 +992,8 @@ picture `file.link.maxImageSidePx`, `file.link.maxImageMegapixels`, `file.link.i
 
 **Never log a file name or a storage path** (the path ends in the name): a delivered link is named after its URL, which
 can be a secret share token. Log the file id, type and size. `files.service-no-filename-logs.spec.ts` checks this.
+
+## Unconfirmed settles are kept in the database (2026-12-24)
+
+- **Settles survive a restart (2026-12-24).** The service passes a database `PaygFinalizeStore` (`src/infrastructure/payg/payg-finalize.store.ts`, table `payg_pending_finalizes`, migration `..._payg_pending_finalizes`) to `EntitlementsModule.forRootAsync`: a settle auth-service has not confirmed is saved, reloaded at boot (`PaygMeter.onApplicationBootstrap`) and sent again, then deleted. Several replicas may replay one row; auth books a hold once. The `<service>.paygFinalizeRetry*` settings set the waits.
+- **A settle never waits for a restart (2026-12-24).** `PaygMeter.onApplicationBootstrap` also starts a periodic sweep of `payg_pending_finalizes`: every `<service>.paygFinalizeReplayIntervalMs` (default 60 s) it sends up to `<service>.paygFinalizeReplayBatchSize` (default 50) settles, oldest first, that no process of this service is retrying (the ones past `paygFinalizeRetryMaxPending`, or left by another replica). A sweep never overlaps itself and stops at shutdown. A booked or refused settle leaves the table; a refused one is not sent again. Replicas that sweep the same row both send it and auth books it once.

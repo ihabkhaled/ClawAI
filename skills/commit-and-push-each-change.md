@@ -145,3 +145,10 @@ None — this is workflow, not architecture.
 
 `git log --oneline origin/<branch>..HEAD` prints nothing, and every commit you
 made is individually visible on the remote.
+
+## Large batches and shared folders
+
+- A commit of about 300 files needs `NODE_OPTIONS=--max-old-space-size=12288`.
+- Pre-push sets untracked files aside, so a committed test must not need a file held back from the commit.
+- Format the staged files first; two formatter runs can race the linter on a Windows checkout and fail with a false parse error.
+- Run a long push as a tracked background job. More traps: [memory/known-pitfalls](../memory/known-pitfalls.md).

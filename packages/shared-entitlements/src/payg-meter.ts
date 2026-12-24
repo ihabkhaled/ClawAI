@@ -1,9 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import {
-  CREDIT_INTERNAL_API_BASE,
-  PAYG_EXEMPT_PROVIDERS,
-  PAYG_RESERVATION_TTL_MS,
-} from '@claw/shared-constants';
+import { CREDIT_INTERNAL_API_BASE, PAYG_EXEMPT_PROVIDERS } from '@claw/shared-constants';
 import {
   BillingErrorCode,
   PaygBillingMode,
@@ -12,11 +8,22 @@ import {
 } from '@claw/shared-types';
 
 import { PaygCreditExhaustedError } from './payg-credit-exhausted.error';
+import { PAYG_FINALIZE_REFUSED_STATUSES } from './payg-finalize-retry.constants';
+import { PaygFinalizeRetryQueue } from './payg-finalize-retry';
+import type {
+  PaygFinalizeAttempt,
+  PaygFinalizeRetryOptions,
+  PaygPendingFinalize,
+} from './payg-finalize-retry.types';
+import { PaygMeterHttpError } from './payg-meter-http.error';
+import { readMediaQuote } from './payg-media-quote';
 import { readThreadCallVerdict } from './payg-thread-call-verdict';
 import {
   type PaygFinalizeCalls,
   type PaygFinalizeUsage,
   type PaygHold,
+  type PaygMediaQuote,
+  type PaygMediaQuoteItem,
   type PaygMeterOptions,
   type PaygReleaseReason,
   type PaygReserveInput,
@@ -145,8 +152,9 @@ export class PaygMeter {
   private readonly interServiceToken: string;
   private readonly timeoutMs: number;
   private readonly exemptProviders: readonly string[];
+  private readonly finalizeRetries: PaygFinalizeRetryQueue;
 
-  constructor(options: PaygMeterOptions) {
+  constructor(options: PaygMeterOptions & PaygFinalizeRetryOptions) {
     // Linear reverse walk instead of /\/+$/ — that pattern is polynomial-ReDoS
     // on uncontrolled input and CodeQL flags it. Same fix as EntitlementsAdapter.
     let end = options.authServiceUrl.length;
@@ -157,6 +165,40 @@ export class PaygMeter {
     this.interServiceToken = options.interServiceToken;
     this.timeoutMs = options.timeoutMs ?? 5000;
     this.exemptProviders = options.exemptProviders ?? PAYG_EXEMPT_PROVIDERS;
+    this.finalizeRetries = new PaygFinalizeRetryQueue(
+      (entry) => this.sendPendingFinalize(entry),
+      options,
+    );
+  }
+
+  // Nest calls these on a provider instance, so every service that provides a PaygMeter starts the retry of what
+  // an earlier run left in its store, and stops the timers on shutdown, with no wiring of its own.
+  onApplicationBootstrap(): void {
+    void this.resumePendingFinalizes().catch(() => undefined);
+    this.finalizeRetries.startReplay();
+  }
+
+  onModuleDestroy(): void {
+    this.stopFinalizeRetries();
+  }
+
+  /** Settles an earlier run left in the store; call once when the service starts. */
+  resumePendingFinalizes(): Promise<number> {
+    return this.finalizeRetries.resume();
+  }
+
+  /** One sweep of the store for settles no process is retrying; returns how many it sent. */
+  sweepFinalizeStore(): Promise<number> {
+    return this.finalizeRetries.replayOnce();
+  }
+
+  /** How many settles auth-service has not booked yet. */
+  pendingFinalizeCount(): number {
+    return this.finalizeRetries.size();
+  }
+
+  stopFinalizeRetries(): void {
+    this.finalizeRetries.stop();
   }
 
   /**
@@ -252,8 +294,12 @@ export class PaygMeter {
    *
    * Never throws. By the time this runs the user already has their answer, and
    * turning a bookkeeping failure into a failed request would be a strictly
-   * worse outcome — the sweeper reclaims an unfinalized hold after
-   * `PAYG_RESERVATION_TTL_MS`.
+   * worse outcome.
+   *
+   * A settle that does not reach auth-service is kept and sent again with a growing
+   * wait until auth-service books it, once: auth-service books a hold one time however
+   * often it is told, and books a settle that arrives after the sweeper gave the hold
+   * back. It is never dropped silently, so the output is never free.
    *
    * Returns what auth-service reported about the settlement, or `undefined`
    * when there is nothing to report: an unmetered hold, a failed request, or an
@@ -269,42 +315,78 @@ export class PaygMeter {
     if (!hold.metered || hold.reservationId === null) {
       return undefined;
     }
+    const body = {
+      reservationId: hold.reservationId,
+      usage: {
+        promptTokens: Math.max(0, Math.floor(usage.promptTokens)),
+        completionTokens: Math.max(0, Math.floor(usage.completionTokens)),
+        cachedPromptTokens: Math.max(0, Math.floor(usage.cachedPromptTokens)),
+        ...PaygMeter.positiveField(
+          'cacheCreationPromptTokens',
+          Math.floor(usage.cacheCreationPromptTokens ?? 0),
+        ),
+        ...PaygMeter.positiveField('audioPromptTokens', Math.floor(usage.audioPromptTokens ?? 0)),
+        ...PaygMeter.positiveField(
+          'cachedAudioPromptTokens',
+          Math.floor(usage.cachedAudioPromptTokens ?? 0),
+        ),
+        reasoningTokens: Math.max(0, Math.floor(usage.reasoningTokens)),
+      },
+      toolCalls: Math.max(0, Math.floor(calls.toolCalls ?? 0)),
+      searchCalls: Math.max(0, Math.floor(calls.searchCalls ?? 0)),
+      ...PaygMeter.positiveField('codeRuns', Math.floor(calls.codeRuns ?? 0)),
+      ...PaygMeter.unitWire(calls),
+      ...PaygMeter.fixedCostWire(calls.fixedCostMicroUsd),
+    };
     let outcome: PaygFinalizeOutcome | undefined;
     try {
       outcome = readFinalizeOutcome(
-        await this.request(`${CREDIT_INTERNAL_API_BASE}/finalize`, {
-          reservationId: hold.reservationId,
-          usage: {
-            promptTokens: Math.max(0, Math.floor(usage.promptTokens)),
-            completionTokens: Math.max(0, Math.floor(usage.completionTokens)),
-            cachedPromptTokens: Math.max(0, Math.floor(usage.cachedPromptTokens)),
-            ...PaygMeter.positiveField(
-              'cacheCreationPromptTokens',
-              Math.floor(usage.cacheCreationPromptTokens ?? 0),
-            ),
-            ...PaygMeter.positiveField(
-              'audioPromptTokens',
-              Math.floor(usage.audioPromptTokens ?? 0),
-            ),
-            ...PaygMeter.positiveField(
-              'cachedAudioPromptTokens',
-              Math.floor(usage.cachedAudioPromptTokens ?? 0),
-            ),
-            reasoningTokens: Math.max(0, Math.floor(usage.reasoningTokens)),
-          },
-          toolCalls: Math.max(0, Math.floor(calls.toolCalls ?? 0)),
-          searchCalls: Math.max(0, Math.floor(calls.searchCalls ?? 0)),
-          ...PaygMeter.unitWire(calls),
-          ...PaygMeter.fixedCostWire(calls.fixedCostMicroUsd),
-        }),
+        await this.request(`${CREDIT_INTERNAL_API_BASE}/finalize`, body),
       );
-    } catch {
-      // Swallowed on purpose. See the doc comment: the sweeper is the backstop,
-      // and it runs well inside PAYG_RESERVATION_TTL_MS.
-      void PAYG_RESERVATION_TTL_MS;
+    } catch (error) {
+      if (!PaygMeter.isRefused(error)) {
+        await this.finalizeRetries.enqueue({
+          reservationId: hold.reservationId,
+          body,
+          hold,
+          attempts: 0,
+          firstFailedAt: new Date().toISOString(),
+        });
+      }
     }
     await this.settleThreadCall(hold, outcome);
     return outcome;
+  }
+
+  /**
+   * What counted pictures, songs and seconds of video would charge, margin included, before anything is
+   * held. The ONLY way a service learns a media price: the margin is added by auth-service in one place, so
+   * no caller multiplies a rate. Throws when auth-service cannot answer or answers an unexpected shape:
+   * a caller that cannot price a job must refuse it, never start it unpriced.
+   */
+  async quoteMedia(items: readonly PaygMediaQuoteItem[]): Promise<PaygMediaQuote> {
+    const raw = await this.request(`${CREDIT_INTERNAL_API_BASE}/media-quote`, { items });
+    const quote = readMediaQuote(raw, items.length);
+    if (quote === null) {
+      throw new Error('PAYG meter: media-quote answered an unexpected shape');
+    }
+    return quote;
+  }
+
+  private async sendPendingFinalize(entry: PaygPendingFinalize): Promise<PaygFinalizeAttempt> {
+    try {
+      const outcome = readFinalizeOutcome(
+        await this.request(`${CREDIT_INTERNAL_API_BASE}/finalize`, entry.body),
+      );
+      await this.settleThreadCall(entry.hold, outcome);
+      return 'BOOKED';
+    } catch (error) {
+      return PaygMeter.isRefused(error) ? 'REFUSED' : 'RETRY';
+    }
+  }
+
+  private static isRefused(error: unknown): boolean {
+    return error instanceof PaygMeterHttpError && PAYG_FINALIZE_REFUSED_STATUSES.has(error.status);
   }
 
   /**
@@ -525,14 +607,18 @@ export class PaygMeter {
         // A misconfiguration, not an outage, and the two need different fixes.
         // Failing closed is still right — but the operator must be able to tell
         // "our token is wrong" from "auth is down" without reading a diff.
-        throw new Error(
+        throw new PaygMeterHttpError(
           `PAYG meter rejected: ${path} → ${String(response.status)}. ` +
             'INTER_SERVICE_AUTH_TOKEN is missing or does not match auth-service. ' +
             'Every paid model stays blocked until this is fixed.',
+          response.status,
         );
       }
       if (!response.ok) {
-        throw new Error(`PAYG meter request failed: ${path} → ${String(response.status)}`);
+        throw new PaygMeterHttpError(
+          `PAYG meter request failed: ${path} → ${String(response.status)}`,
+          response.status,
+        );
       }
       return response.status === 204 ? undefined : await response.json();
     } finally {

@@ -40,6 +40,13 @@ with the repo instead of with the change is a gate people start bypassing.
    only when a shared package, a config or a Dockerfile changed; heavy jobs through
    `npm run slice:queue` ([rules/77](77-work-lands-in-small-slices.md)).
 
+**Format the changed files only:** `npx prettier --write <paths>`, never a directory and never `npm run format`. One directory run rewrote
+about 300 unrelated files (2026-09-30).
+
+**No agent opens a window on a person's desktop** and none takes the focus, not even minimized: no headed browser, no visible editor, no
+browser tool with a real window (owner, 2026-11-28). Run headless, in a container with a virtual display, or in CI; otherwise report
+SKIPPED. Why: a new window interrupts what the person is doing.
+
 ## What this costs when ignored
 
 A one-file change ran the full lint pass for a workspace (tens of seconds to

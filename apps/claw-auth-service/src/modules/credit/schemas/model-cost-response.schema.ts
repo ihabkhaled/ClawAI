@@ -33,6 +33,8 @@ export const modelCostResponseSchema = z.object({
   videoPerUnitMicroUsd: rateSchema,
   toolCallPerUnitMicroUsd: rateSchema,
   searchCallPerUnitMicroUsd: rateSchema,
+  // Per vendor code run. DEFAULTED so a routing-service (or cached entry) without the column still parses.
+  codeRunPerUnitMicroUsd: rateSchema.default(null),
   // Per character of synthesised speech. DEFAULTED to null so a routing-service
   // (or a cached entry) that predates the column still parses: null means "not
   // published", which prices the unit at zero rather than failing the lookup.

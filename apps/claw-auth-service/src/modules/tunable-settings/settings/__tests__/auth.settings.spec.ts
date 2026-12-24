@@ -41,6 +41,7 @@ describe('auth settings registry', () => {
     ['deepResearchBudgetMinMicroUsd', 1_000_000],
     ['deepResearchBudgetMaxMicroUsd', 20_000_000],
     ['deepResearchBudgetMarginBps', 1060],
+    ['mediaMarginBps', 2000],
     ['deepResearchFreeMinAccountAgeHours', 24],
     ['deepResearchClaimStaleSeconds', 60],
     ['deepResearchClaimWaitSeconds', 3],
@@ -71,7 +72,7 @@ describe('auth settings registry', () => {
   });
 
   it('keeps every key under the auth scope with a unit, description, group and appliesAt', () => {
-    expect(authSettingsRegistry.definitions).toHaveLength(34);
+    expect(authSettingsRegistry.definitions).toHaveLength(35);
     for (const definition of authSettingsRegistry.definitions) {
       expect(definition.key.startsWith('auth.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);

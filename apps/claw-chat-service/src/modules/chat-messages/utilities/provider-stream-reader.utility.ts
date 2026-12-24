@@ -7,8 +7,10 @@ import {
   type ProviderStreamFinalTimings,
   type StreamEventTranslator,
   type StreamToolCallPayload,
+  type VendorToolStreamReport,
 } from '../types/provider-stream.types';
 import { AnthropicStreamFrameReader } from './anthropic-stream-frame.utility';
+import { parseServerToolUsage } from './vendor-server-tools.utility';
 
 // Stateful, chunk-boundary-safe reader that normalizes a provider's raw stream
 // text into NormalizedStreamFragment[]. Supports the two wire formats ClawAI
@@ -456,5 +458,14 @@ function readOpenAiStreamUsage(usage: Record<string, unknown>): NormalizedStream
     totalTokens: readCount(record, 'total_tokens'),
     ...(cached === undefined ? {} : { cachedPromptTokens: cached }),
     ...(reasoning === undefined ? {} : { reasoningTokens: reasoning }),
+    ...vendorToolsOfUsage(record),
   };
+}
+
+// OpenAI's and xAI's own tools: the Responses translator puts what they did on the usage chunk.
+function vendorToolsOfUsage(usage: Record<string, unknown>): {
+  vendorTools?: VendorToolStreamReport;
+} {
+  const vendorToolUsage = parseServerToolUsage(usage['server_tool_usage']);
+  return vendorToolUsage === undefined ? {} : { vendorTools: { vendorToolUsage } };
 }

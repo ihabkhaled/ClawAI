@@ -9,8 +9,13 @@ import { Logger } from '@nestjs/common';
 import { httpGet } from '@claw/shared-utilities';
 import { TranscriptionCapabilityClient } from '../transcription-capability.client';
 import { type TranscriptionSnapshotResponse } from '../../types/transcription.types';
+import {
+  createSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 
-vi.mock('@claw/shared-utilities', () => ({
+vi.mock('@claw/shared-utilities', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   httpGet: vi.fn(),
   declaredHost: vi.fn(() => new Set(['connector-service:4003'])),
 }));
@@ -38,8 +43,12 @@ describe('TranscriptionCapabilityClient', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     TranscriptionCapabilityClient.invalidate();
-    client = new TranscriptionCapabilityClient();
+    client = new TranscriptionCapabilityClient(createSettingsReader());
   });
+
+  const GEMINI_FIRST = { provider: 'GEMINI', model: 'gemini-transcribe-1' };
+  const GROQ = { provider: 'GROQ', model: 'whisper-large-v3-turbo' };
+  const OPENAI = { provider: 'OPENAI', model: 'gpt-transcribe' };
 
   it('prefers GEMINI over OPENAI even when OpenAI rows come first', async () => {
     mockedHttpGet.mockResolvedValue(
@@ -49,13 +58,50 @@ describe('TranscriptionCapabilityClient', () => {
       ]),
     );
 
-    await expect(client.findCapableModel()).resolves.toEqual({
-      provider: 'GEMINI',
-      model: 'gemini-2.5-flash',
-    });
+    await expect(client.findCapableModel()).resolves.toEqual(GEMINI_FIRST);
   });
 
-  it('ignores models with no AUDIO modality', async () => {
+  it('orders the dedicated transcribers Gemini, Groq, OpenAI by default', async () => {
+    mockedHttpGet.mockResolvedValue(
+      snapshot([
+        { provider: 'OPENAI', modelKey: 'gpt-4o', modalitiesIn: ['TEXT'] },
+        { provider: 'GROQ', modelKey: 'llama', modalitiesIn: ['TEXT'] },
+        { provider: 'GEMINI', modelKey: 'gemini-text', modalitiesIn: ['TEXT'] },
+      ]),
+    );
+
+    await expect(client.findCapableModels()).resolves.toEqual([GEMINI_FIRST, GROQ, OPENAI]);
+  });
+
+  it('follows the admin order in file.stt.providerOrder', async () => {
+    const reader = createSettingsReader(async () => [
+      storedRow('file.stt.providerOrder', 'openai-groq-gemini'),
+    ]);
+    await reader.refresh();
+    mockedHttpGet.mockResolvedValue(
+      snapshot([
+        { provider: 'GEMINI', modelKey: 'gemini-text', modalitiesIn: ['TEXT'] },
+        { provider: 'GROQ', modelKey: 'llama', modalitiesIn: ['TEXT'] },
+        { provider: 'OPENAI', modelKey: 'gpt-4o', modalitiesIn: ['TEXT'] },
+      ]),
+    );
+
+    await expect(new TranscriptionCapabilityClient(reader).findCapableModels()).resolves.toEqual([
+      OPENAI,
+      GROQ,
+      GEMINI_FIRST,
+    ]);
+  });
+
+  it('never offers a provider whose connector has no row at all', async () => {
+    mockedHttpGet.mockResolvedValue(
+      snapshot([{ provider: 'GROQ', modelKey: 'llama', modalitiesIn: ['TEXT'] }]),
+    );
+
+    await expect(client.findCapableModels()).resolves.toEqual([GROQ]);
+  });
+
+  it('offers the dedicated transcriber of a configured provider even when none of its rows hears audio', async () => {
     mockedHttpGet.mockResolvedValue(
       snapshot([
         { provider: 'GEMINI', modelKey: 'gemini-text', modalitiesIn: ['TEXT', 'IMAGE_INPUT'] },
@@ -63,21 +109,15 @@ describe('TranscriptionCapabilityClient', () => {
       ]),
     );
 
-    await expect(client.findCapableModel()).resolves.toBeNull();
+    await expect(client.findCapableModel()).resolves.toEqual(GEMINI_FIRST);
   });
 
-  it('falls back to OPENAI when only OpenAI has an audio-capable model', async () => {
+  it('falls back to OPENAI when only OpenAI is configured', async () => {
     mockedHttpGet.mockResolvedValue(
-      snapshot([
-        { provider: 'GEMINI', modelKey: 'gemini-text', modalitiesIn: ['TEXT'] },
-        { provider: 'OPENAI', modelKey: 'gpt-4o-audio', modalitiesIn: ['TEXT', 'AUDIO'] },
-      ]),
+      snapshot([{ provider: 'OPENAI', modelKey: 'gpt-4o-audio', modalitiesIn: ['TEXT', 'AUDIO'] }]),
     );
 
-    await expect(client.findCapableModel()).resolves.toEqual({
-      provider: 'OPENAI',
-      model: 'gpt-4o-audio',
-    });
+    await expect(client.findCapableModel()).resolves.toEqual(OPENAI);
   });
 
   it('accepts the raw supportsAudio flag when the snapshot exposes it', async () => {
@@ -85,10 +125,10 @@ describe('TranscriptionCapabilityClient', () => {
       snapshot([{ provider: 'GEMINI', modelKey: 'gemini-flash', supportsAudio: true }]),
     );
 
-    await expect(client.findCapableModel()).resolves.toEqual({
-      provider: 'GEMINI',
-      model: 'gemini-flash',
-    });
+    await expect(client.findCapableModels()).resolves.toEqual([
+      GEMINI_FIRST,
+      { provider: 'GEMINI', model: 'gemini-flash' },
+    ]);
   });
 
   it('ignores an audio-capable provider that has no adapter', async () => {
@@ -128,7 +168,7 @@ describe('TranscriptionCapabilityClient', () => {
 
     await client.findCapableModel();
     await client.findCapableModel();
-    await new TranscriptionCapabilityClient().findCapableModel();
+    await new TranscriptionCapabilityClient(createSettingsReader()).findCapableModel();
 
     expect(mockedHttpGet).toHaveBeenCalledTimes(1);
   });
@@ -151,8 +191,9 @@ describe('TranscriptionCapabilityClient', () => {
       );
 
       await expect(client.findCapableModels()).resolves.toEqual([
+        GEMINI_FIRST,
+        OPENAI,
         { provider: 'GEMINI', model: 'gemini-2.5-flash' },
-        { provider: 'OPENAI', model: 'gpt-4o-audio' },
       ]);
     });
 
@@ -162,6 +203,7 @@ describe('TranscriptionCapabilityClient', () => {
       );
 
       await expect(client.findCapableModels()).resolves.toEqual([
+        GEMINI_FIRST,
         { provider: 'GEMINI', model: 'gemini-2.5-flash' },
       ]);
     });
@@ -183,9 +225,10 @@ describe('TranscriptionCapabilityClient', () => {
       );
 
       await expect(client.findCapableModels()).resolves.toEqual([
+        GEMINI_FIRST,
+        OPENAI,
         { provider: 'GEMINI', model: 'models/gemini-2.5-flash' },
         { provider: 'GEMINI', model: 'models/gemini-2.5-pro' },
-        { provider: 'OPENAI', model: 'gpt-4o-audio' },
       ]);
     });
 
@@ -228,15 +271,15 @@ describe('TranscriptionCapabilityClient', () => {
 
       const all = await client.findCapableModels();
 
-      expect(all.map((c) => c.provider)).toEqual(['GEMINI', 'OPENAI', 'LOCAL']);
-      expect(all[2]).toEqual({ provider: 'LOCAL', model: 'Systran/faster-whisper-small' });
+      expect(all.map((c) => c.provider)).toEqual(['GEMINI', 'OPENAI', 'GEMINI', 'LOCAL']);
+      expect(all[3]).toEqual({ provider: 'LOCAL', model: 'Systran/faster-whisper-small' });
       expect(mockedHttpGet.mock.calls[1]?.[0]).toBe('http://speech:8000/health');
     });
 
     it('is the ONLY candidate when no cloud connector is audio-capable', async () => {
       mockedHttpGet
         .mockResolvedValueOnce(
-          snapshot([{ provider: 'GEMINI', modelKey: 'gemini-text', modalitiesIn: ['TEXT'] }]),
+          snapshot([{ provider: 'ANTHROPIC', modelKey: 'claude-text', modalitiesIn: ['TEXT'] }]),
         )
         .mockResolvedValueOnce('OK');
 

@@ -32,13 +32,16 @@ import {
 } from '../dto/credit-internal.dto';
 import { type CreditDebitLookupDto, creditDebitLookupSchema } from '../dto/credit-debit-lookup.dto';
 import { type CreditJobRefundDto, creditJobRefundSchema } from '../dto/credit-job-refund.dto';
+import { type CreditMediaQuoteDto, creditMediaQuoteSchema } from '../dto/credit-media-quote.dto';
 import { CreditReservationManager } from '../managers/credit-reservation.manager';
 import { CreditAccountService } from '../services/credit-account.service';
 import { CreditDebitLookupService } from '../services/credit-debit-lookup.service';
 import { CreditJobRefundService } from '../services/credit-job-refund.service';
+import { CreditMediaQuoteService } from '../services/credit-media-quote.service';
 import { CreditPackageService } from '../services/credit-package.service';
 import { type CreditDebitLookupResult } from '../types/credit-debit-lookup.types';
 import { type CreditJobRefundResult } from '../types/credit-job-refund.types';
+import { type CreditMediaQuoteResult } from '../types/credit-media-quote.types';
 import { toCreditFinalizeInput, toCreditReserveInput } from '../utilities/credit-request.utility';
 
 /**
@@ -61,6 +64,7 @@ export class CreditInternalController {
     private readonly packages: CreditPackageService,
     private readonly debitLookup: CreditDebitLookupService,
     private readonly jobRefunds: CreditJobRefundService,
+    private readonly mediaQuotes: CreditMediaQuoteService,
   ) {}
 
   @Post('reserve')
@@ -111,6 +115,16 @@ export class CreditInternalController {
     @Body(new ZodValidationPipe(creditJobRefundSchema)) dto: CreditJobRefundDto,
   ): Promise<CreditJobRefundResult> {
     return this.jobRefunds.refund({ ...dto, since: new Date(dto.since) });
+  }
+
+  // What counted pictures, songs and seconds of video would charge, margin included, before anything is held.
+  // It moves no money. A caller shows the user the total only: never a per-item vendor price.
+  @Post('media-quote')
+  @HttpCode(HttpStatus.OK)
+  async mediaQuote(
+    @Body(new ZodValidationPipe(creditMediaQuoteSchema)) dto: CreditMediaQuoteDto,
+  ): Promise<CreditMediaQuoteResult> {
+    return this.mediaQuotes.quote(dto);
   }
 
   @Get('wallet/:userId')

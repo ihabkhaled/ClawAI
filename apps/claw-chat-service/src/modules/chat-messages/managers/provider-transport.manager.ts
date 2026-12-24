@@ -272,6 +272,7 @@ export class ProviderTransportManager {
       provider,
       model,
       requestBody as OpenAiChatRequest,
+      executionOptions?.vendorServerTools,
     );
     const chatUrl = isNativeAnthropic
       ? buildAnthropicMessagesUrl(baseUrl)
@@ -290,7 +291,12 @@ export class ProviderTransportManager {
       declaredHost(baseUrl),
       apiKey,
       isNativeGemini,
-      usesResponses ? toOpenAiResponsesRequest(requestBody as OpenAiChatRequest) : requestBody,
+      usesResponses
+        ? toOpenAiResponsesRequest(
+            requestBody as OpenAiChatRequest,
+            executionOptions?.vendorServerTools,
+          )
+        : requestBody,
       config.OLLAMA_GENERATE_TIMEOUT_MS,
       abortSignal,
       gatewayHeaders,
@@ -393,6 +399,7 @@ export class ProviderTransportManager {
         startTime,
         usedFallback,
         promptText,
+        executionOptions,
       );
     }
     return provider === OLLAMA_CONNECTOR_PROVIDER

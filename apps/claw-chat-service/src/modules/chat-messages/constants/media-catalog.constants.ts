@@ -10,7 +10,7 @@ export const MEDIA_CATALOG_MAX_CACHE_KEYS = 500;
 /** The connectors that serve each kind, best first. Local providers are never in it. */
 export const MEDIA_CATALOG_CONNECTOR_ORDER: ReadonlyMap<MediaKind, readonly string[]> = new Map([
   [MediaKind.IMAGE, ['GEMINI', 'OPENAI', 'GROK']],
-  [MediaKind.VIDEO, ['GEMINI', 'GROK']],
+  [MediaKind.VIDEO, ['GROK', 'GEMINI']],
   [MediaKind.AUDIO, ['OPENAI', 'GEMINI']],
 ]);
 

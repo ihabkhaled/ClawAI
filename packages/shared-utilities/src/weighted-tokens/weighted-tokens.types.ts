@@ -29,4 +29,5 @@ export type BillableUnitCounts = {
 export type BillableCallCounts = BillableUnitCounts & {
   toolCalls?: number;
   searchCalls?: number;
+  codeRuns?: number;
 };

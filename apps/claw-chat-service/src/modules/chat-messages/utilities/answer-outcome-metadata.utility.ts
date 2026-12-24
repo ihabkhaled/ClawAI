@@ -123,10 +123,13 @@ function generationOutcome(llmResponse: LlmResponse): Record<string, unknown> {
     };
   }
   if (llmResponse.imageMaskRefusal) {
-    // image-service refused the drawn mask (422); the chat renders a translated notice.
+    // image-service refused the picture request (mask, too many pictures, pictures off);
+    // the chat renders a translated notice, with the maximum when the refusal has one.
+    const { code, max } = llmResponse.imageMaskRefusal;
     return {
       type: IMAGE_MASK_REFUSAL_METADATA_TYPE,
-      maskRefusalCode: llmResponse.imageMaskRefusal.code,
+      maskRefusalCode: code,
+      ...(max === undefined ? {} : { refusalMax: max }),
     };
   }
   return llmResponse.fileLimit ? { type: 'file_limit', fileLimit: llmResponse.fileLimit } : {};

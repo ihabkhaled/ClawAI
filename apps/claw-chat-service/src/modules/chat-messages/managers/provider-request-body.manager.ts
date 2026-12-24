@@ -153,6 +153,7 @@ export class ProviderRequestBodyManager {
           threadSettings,
           executionOptions,
           args.abortSignal,
+          executionOptions?.geminiServerTools,
         )
       : this.buildChatRequestBody(provider, model, context, threadSettings, executionOptions);
   }

@@ -1,6 +1,6 @@
 # ADR-307: Deep research is a research mode and a paid job
 
-- Status: Accepted (2026-12-13, owner answers; written 2026-12-17). **Decided, not built.** Every item below is the
+- Status: Accepted (2026-12-13, owner answers; written 2026-12-17). **Built; open to everyone since 2026-12-18.** Since the launch Free has 2 jobs a month, and the fixed price is replaced by a bought budget ([ADR-311](adr-311-a-deep-research-is-bought-with-a-budget-and-stops-at-its-money-cap.md)). What follows is the text of the decision as written. Every item below is the
   target for the Deep research programme; the slices land dark behind the existing main switch. Nothing here changes
   production until a slice says so.
 - Supersedes, partly: [ADR-253](adr-253-very-large-research-is-a-bounded-background-job.md) sections 1 (a job is

@@ -45,6 +45,7 @@ import type { ResearchProviderEditLocaleTranslation } from '@/types/research-pro
 import type { ResearchProviderTemplateLocaleTranslation } from '@/types/research-provider-template-i18n.types';
 import type { AdminWatchdogTranslation } from '@/types/security-watchdog-i18n.types';
 import type { SpeechCostsLocaleTranslation } from '@/types/speech-cost-i18n.types';
+import type { VideoProjectLocaleTranslation } from '@/types/video-project.types';
 
 import type { DeepResearchPlanTranslation } from './deep-research-plan-i18n.types';
 import type { FeatureAccessTranslation } from './feature-access-i18n.types';
@@ -1279,6 +1280,11 @@ export type TranslationDictionary = {
         title: string;
         invalid: string;
         notSupported: string;
+        tooMany: string;
+        tooManyNoMax: string;
+        picturesOff: string;
+        contentNotAllowed: string;
+        contentCheckUnavailable: string;
       };
     };
     attachFiles: string;
@@ -4850,6 +4856,7 @@ export type TranslationDictionary = {
   /** The Highlight limits of every plan: marketing page, pricing cards, in-app pages (highlight-plans/). */
   highlightPlans: HighlightPlansLocaleTranslation;
   speechCosts: SpeechCostsLocaleTranslation;
+  videoProject: VideoProjectLocaleTranslation;
   live: LiveLocaleTranslation;
   mediaUi: MediaUiLocaleTranslation;
   threadTranslation: ThreadTranslationLocaleTranslation;
@@ -7560,7 +7567,24 @@ export type AdminModelCostsNeedsPriceTranslation = {
   };
 };
 
-export type AdminModelCostsLocaleTranslation = AdminModelCostsNeedsPriceTranslation & {
+/** The per-unit price fields (picture, second, character, search, tool call) of the price form. */
+export type AdminModelCostsPerUnitTranslation = {
+  perUnit: {
+    title: string;
+    help: string;
+    image: string;
+    video: string;
+    audio: string;
+    speech: string;
+    search: string;
+    tool: string;
+  };
+};
+
+type AdminModelCostsSharedTranslation = AdminModelCostsNeedsPriceTranslation &
+  AdminModelCostsPerUnitTranslation;
+
+export type AdminModelCostsLocaleTranslation = AdminModelCostsSharedTranslation & {
   title: string;
   description: string;
   error: string;

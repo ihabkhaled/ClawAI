@@ -8,7 +8,7 @@ import {
   CONNECTOR_PRESET_VISION_TAGS,
 } from '@claw/shared-utilities';
 import { ConnectorModelsResponseFormat, type ConnectorPreset } from '@claw/shared-types';
-import { ModelLifecycle, ModelUsageTier } from '../../../generated/prisma';
+import { type ModelKind, ModelLifecycle, ModelUsageTier } from '../../../generated/prisma';
 import {
   bareModelListSchema,
   cloudflareContextWindowSchema,
@@ -160,6 +160,30 @@ function presetUsage(entry: PresetModelListEntry): Pick<NormalizedModel, 'usage'
           ...extraUsagePrices(entry),
         },
       };
+}
+
+/**
+ * One listed media model (speech, transcription, image, video, decision) as a ConnectorModel
+ * row of its own kind. Never a chat row: it starts UNEXPOSED and no chat turn can reach it.
+ */
+export function toNormalizedPresetMediaModel(
+  entry: PresetModelListEntry,
+  preset: ConnectorPreset,
+  kind: ModelKind,
+): NormalizedModel {
+  const base = toNormalizedPresetModel(entry, preset);
+  return {
+    ...base,
+    kind,
+    kindReason: `${preset.displayName} lists this model as ${kind}, not chat`,
+    capabilities: {
+      ...base.capabilities,
+      supportsTools: false,
+      supportsVision: false,
+      supportsAudio: kind === 'TRANSCRIPTION',
+      supportsStructuredOutput: false,
+    },
+  };
 }
 
 /** The documented catalogue of a preset with no usable list endpoint. */

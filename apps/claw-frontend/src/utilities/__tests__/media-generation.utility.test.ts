@@ -33,6 +33,14 @@ describe('readMediaGenerations', () => {
     ).toEqual([{ kind: 'audio', id: 'a1', prompt: 'hello' }]);
   });
 
+  it('keeps a stored video project entry, so every chat surface shows the video card', () => {
+    expect(
+      readMediaGenerations({
+        mediaGenerations: [{ kind: 'videoProject', id: 'vp1', prompt: 'a day at the sea' }],
+      }),
+    ).toEqual([{ kind: 'videoProject', id: 'vp1', prompt: 'a day at the sea' }]);
+  });
+
   it('drops anything malformed instead of throwing', () => {
     expect(readMediaGenerations(null)).toEqual([]);
     expect(readMediaGenerations({ mediaGenerations: 'x' })).toEqual([]);

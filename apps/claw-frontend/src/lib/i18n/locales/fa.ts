@@ -75,6 +75,7 @@ import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translatio
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
 import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
+import { videoProjectFa } from './video-project/fa';
 
 export const fa: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.fa,
@@ -1407,6 +1408,15 @@ export const fa: TranslationDictionary = {
         invalid: 'ماسک با تصویر همخوانی ندارد. دوباره آن را رسم کنید و بفرستید.',
         notSupported:
           'مدل انتخاب‌شده نمی‌تواند بخشی از تصویر را ویرایش کند. مدل ویرایش تصویری که از ماسک پشتیبانی می‌کند انتخاب کنید یا بدون ماسک بفرستید.',
+        tooMany:
+          'این مدل حداکثر {max} تصویر را می‌تواند استفاده کند. چند تصویر را حذف کنید و دوباره بفرستید.',
+        tooManyNoMax:
+          'تعداد تصاویر پیوست‌شده بیشتر از حدی است که این مدل می‌تواند استفاده کند. چند تصویر را حذف کنید و دوباره بفرستید.',
+        picturesOff: 'ساخت تصویر فعلاً خاموش است. بعداً دوباره تلاش کنید.',
+        contentNotAllowed:
+          'این درخواست محتوایی می‌خواهد که ما نمی‌سازیم: محتوای جنسی درباره افراد واقعی، یا محتوای جنسی، آزارگرانه یا سوءاستفاده‌گرانه درباره کودکان و نوجوانان.',
+        contentCheckUnavailable:
+          'بررسی ایمنی اکنون در دسترس نیست، بنابراین ویدیو شروع نشد و هزینه‌ای کسر نشد. کمی بعد دوباره تلاش کنید.',
       },
     },
     attachFiles: 'فایل ها را ضمیمه کنید',
@@ -5125,6 +5135,7 @@ export const fa: TranslationDictionary = {
   highlightPlans: highlightPlansFa,
   highlights: highlightsFa,
   speechCosts: speechCostsFa,
+  videoProject: videoProjectFa,
   live: LIVE_TRANSLATIONS.fa,
   mediaUi: MEDIA_UI_TRANSLATIONS.fa,
   smartRouterAdmin: SMART_ROUTER_ADMIN_TRANSLATIONS.fa,

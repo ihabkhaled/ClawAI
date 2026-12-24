@@ -124,6 +124,8 @@ export type PaygFinalizeUsage = {
 export type PaygFinalizeCalls = PaygUnitCounts & {
   toolCalls?: number;
   searchCalls?: number;
+  /** Vendor code runs the call made. Sent only when positive; auth prices them at the model's code-run rate. */
+  codeRuns?: number;
   /** The settled price for a fixed-price hold; auth charges min(this, held). See PaygReserveInput. */
   fixedCostMicroUsd?: number;
 };
@@ -162,4 +164,24 @@ export type PaygMeterOptions = {
    * on purpose — that decision is the auth-service's alone (ADR-082).
    */
   exemptProviders?: readonly string[];
+};
+
+/** One counted piece of a media job to price: a price key (with its size) and the units it uses. */
+export type PaygMediaQuoteItem = {
+  provider: string;
+  /** The price key, with its size where the model is priced by size (`videoPriceKey(model, height)`). */
+  model: string;
+  imageUnits?: number;
+  videoSeconds?: number;
+  ttsCharacters?: number;
+};
+
+/**
+ * What auth-service would charge for the items, margin included. Only the charge: never a vendor price and
+ * never the margin. An item with no usable price is UNPRICED and the caller must refuse, never treat it as free.
+ */
+export type PaygMediaQuote = {
+  items: ({ status: 'PRICED'; chargeMicroUsd: number } | { status: 'UNPRICED' })[];
+  totalMicroUsd: number;
+  allPriced: boolean;
 };

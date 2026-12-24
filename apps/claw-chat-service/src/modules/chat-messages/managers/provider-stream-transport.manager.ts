@@ -90,7 +90,7 @@ export class ProviderStreamTransportManager {
     executionOptions: ExecutionOptions | undefined,
     streamContext: StreamContext,
   ): Promise<LlmResponse> {
-    if (shouldUseGeminiNativeRequest(candidate.provider, context)) {
+    if (shouldUseGeminiNativeRequest(candidate.provider, context, executionOptions)) {
       return this.simulated.simulateGeminiNativeStream(
         candidate.provider,
         candidate.model,
@@ -282,6 +282,7 @@ export class ProviderStreamTransportManager {
               threadSettings,
               executionOptions,
             ),
+            executionOptions?.vendorServerTools,
           ),
           allowedHosts,
           protocol: AiStreamProtocol.OPENAI_SSE,
@@ -499,6 +500,7 @@ export class ProviderStreamTransportManager {
         ? {}
         : { cacheCreationPromptTokens: result.cacheCreationPromptTokens }),
       ...(result.reasoningTokens === undefined ? {} : { reasoningTokens: result.reasoningTokens }),
+      ...result.vendorTools,
       ...(result.unreportedOutputTokens === undefined
         ? {}
         : { unreportedOutputTokens: result.unreportedOutputTokens }),

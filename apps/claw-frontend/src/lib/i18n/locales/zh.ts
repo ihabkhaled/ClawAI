@@ -75,6 +75,7 @@ import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translatio
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
 import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
+import { videoProjectZh } from './video-project/zh';
 
 export const zh: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.zh,
@@ -1322,6 +1323,12 @@ export const zh: TranslationDictionary = {
         invalid: '蒙版与图片不匹配。请重新绘制后再发送。',
         notSupported:
           '所选模型无法只编辑图片的一部分。请选择支持蒙版的图片编辑模型，或不带蒙版发送。',
+        tooMany: '此模型最多可使用 {max} 张图片。请移除一些后再发送。',
+        tooManyNoMax: '您附加的图片超过了此模型可使用的数量。请移除一些后再发送。',
+        picturesOff: '图片生成目前已关闭。请稍后再试。',
+        contentNotAllowed:
+          '此请求要求我们不制作的内容：涉及真实人物的性内容，或涉及未成年人的性、虐待或剥削内容。',
+        contentCheckUnavailable: '安全检查目前不可用，因此视频未开始，也没有扣费。请稍后再试。',
       },
     },
     attachFiles: '附加文件',
@@ -4904,6 +4911,7 @@ export const zh: TranslationDictionary = {
   highlightPlans: highlightPlansZh,
   highlights: highlightsZh,
   speechCosts: speechCostsZh,
+  videoProject: videoProjectZh,
   live: LIVE_TRANSLATIONS.zh,
   mediaUi: MEDIA_UI_TRANSLATIONS.zh,
   smartRouterAdmin: SMART_ROUTER_ADMIN_TRANSLATIONS.zh,

@@ -1,5 +1,6 @@
 import type { OpenAiChatMessage, OpenAiChatUsage } from './execution.types';
 import type { OpenAiToolCallPayload } from './provider-tool.types';
+import type { VendorServerToolUsage } from './vendor-server-tools.types';
 
 /**
  * A `/v1/responses` reply rendered as the Chat Completions response
@@ -33,6 +34,8 @@ export type OpenAiResponsesTranslatedResponse = {
   id: string;
   choices: OpenAiResponsesTranslatedChoice[];
   usage?: OpenAiResponsesTranslatedUsage;
+  /** The vendor's own tool calls and cited pages; absent when none ran. */
+  server_tool_usage?: VendorServerToolUsage;
 };
 
 /** The `output[]` items of one reply, sorted by what the translation does with them. */

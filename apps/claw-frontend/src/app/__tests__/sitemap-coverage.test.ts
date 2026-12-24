@@ -15,6 +15,10 @@ import {
   DATA_DRIVEN_MARKETING_ROUTES,
   SEO_CLUSTER_ROUTE_EXPANSIONS,
 } from '@/constants/seo-cluster-routes.constants';
+import {
+  VIDEO_IN_CHAT_MARKETING_PATH,
+  VIDEO_IN_CHAT_PUBLIC_PAGE_LAUNCHED,
+} from '@/constants/video-in-chat-marketing.constants';
 import { getIndexablePages, getPublishedPages } from '@/utilities/content-registry.utility';
 
 // Guards the property "the sitemap contains every public page in the app".
@@ -90,6 +94,7 @@ function expandRoutes(routes: string[]): string[] {
 const LAUNCH_GATED_ROUTES: readonly string[] = [
   ...(DEEP_RESEARCH_PUBLIC_PAGE_LAUNCHED ? [] : [DEEP_RESEARCH_MARKETING_PATH]),
   ...(PLATFORM_CONNECTIONS_PUBLIC_PAGE_LAUNCHED ? [] : [PLATFORM_CONNECTIONS_MARKETING_PATH]),
+  ...(VIDEO_IN_CHAT_PUBLIC_PAGE_LAUNCHED ? [] : [VIDEO_IN_CHAT_MARKETING_PATH]),
 ];
 
 describe('sitemap coverage', () => {
@@ -116,6 +121,8 @@ describe('sitemap coverage', () => {
     expect(routes.includes(PLATFORM_CONNECTIONS_MARKETING_PATH)).toBe(
       PLATFORM_CONNECTIONS_PUBLIC_PAGE_LAUNCHED,
     );
+    expect(expandRoutes(allRoutes)).toContain(VIDEO_IN_CHAT_MARKETING_PATH);
+    expect(routes.includes(VIDEO_IN_CHAT_MARKETING_PATH)).toBe(VIDEO_IN_CHAT_PUBLIC_PAGE_LAUNCHED);
   });
 
   it('exempts only the data-driven dynamic routes', () => {

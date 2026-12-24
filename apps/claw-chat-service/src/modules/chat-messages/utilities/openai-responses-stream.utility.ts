@@ -17,6 +17,7 @@ import type {
   OpenAiResponsesStreamState,
   OpenAiResponsesStreamTranslator,
 } from '../types/openai-responses-stream.types';
+import { readVendorServerToolUsage } from './vendor-server-tools.utility';
 import { toProviderHttpFailure } from './provider-http-failure.utility';
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -141,7 +142,14 @@ function finish(
   ];
   const usage = asRecord(response?.['usage']);
   if (usage !== null) {
-    chunks.push({ choices: [], usage: toChunkUsage(usage) });
+    const serverToolUsage = readVendorServerToolUsage(response?.['output']);
+    chunks.push({
+      choices: [],
+      usage: {
+        ...toChunkUsage(usage),
+        ...(serverToolUsage === undefined ? {} : { server_tool_usage: serverToolUsage }),
+      },
+    });
   }
   return chunks;
 }

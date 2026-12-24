@@ -37,7 +37,10 @@ const normalize = normalizeSpeechBytes as Mock;
 const probe = probeAudioSeconds as Mock;
 
 const LITE = { provider: 'GEMINI', model: 'models/gemini-2.5-flash-lite' };
-const FLASH = { provider: 'GEMINI', model: 'models/gemini-2.5-flash' };
+// The hard-language and re-check defaults (2.5 Flash is rerouted by Google since 2026-12-01).
+const FLASH = { provider: 'GEMINI', model: 'models/gemini-3.1-flash-lite' };
+const RECHECK = { provider: 'GEMINI', model: 'models/gemini-3-flash-preview' };
+const REROUTED = { provider: 'GEMINI', model: 'models/gemini-2.5-flash' };
 const ORIGINAL = Buffer.from('original-audio-bytes').toString('base64');
 const FIRST = 'انا عايز اشتري ال ام جي 7 جديدة من المعرض اللي جنب البيت النهارده';
 const FIXED = 'انا عايز اشتري MG7 جديدة من المعرض اللي جنب البيت النهارده';
@@ -179,6 +182,7 @@ describe('upload path accuracy', () => {
     });
 
     it('gives OpenAI the two-letter language and the context as its prompt', async () => {
+      probe.mockResolvedValue(8);
       openai.mockResolvedValue({ text: 'hello there friend' });
       const { manager } = await build({}, [{ provider: 'OPENAI', model: 'gpt-4o' }]);
       await manager.handleJob({ ...job, sttLanguageHint: 'pt-BR', sttContext: 'cooking show' });
@@ -191,7 +195,7 @@ describe('upload path accuracy', () => {
       gemini.mockResolvedValue({ text: 'كلام عادي جدا' });
       const { manager } = await build();
       await manager.handleJob({ ...job, sttLanguageHint: 'ar-EG' });
-      expect(modelsCalled()[0]).toBe('models/gemini-2.5-flash');
+      expect(modelsCalled()[0]).toBe('models/gemini-3.1-flash-lite');
     });
 
     it('keeps flash-lite first for English', async () => {
@@ -203,9 +207,16 @@ describe('upload path accuracy', () => {
 
     it('follows the admin choice of the first model', async () => {
       gemini.mockResolvedValue({ text: 'hello there friend' });
-      const { manager } = await build({ 'file.stt.easyLanguageModel': 'gemini-2.5-flash' });
+      const { manager } = await build({ 'file.stt.easyLanguageModel': 'gemini-3.1-flash-lite' });
       await manager.handleJob({ ...job, sttLanguageHint: 'en-US' });
-      expect(modelsCalled()[0]).toBe('models/gemini-2.5-flash');
+      expect(modelsCalled()[0]).toBe('models/gemini-3.1-flash-lite');
+    });
+
+    it('never asks the rerouted 2.5 Flash on its own: the defaults do not name it', async () => {
+      gemini.mockResolvedValue({ text: 'كلام عادي جدا' });
+      const { manager } = await build({}, [REROUTED, LITE, FLASH]);
+      await manager.handleJob({ ...job, sttLanguageHint: 'ar-EG' });
+      expect(modelsCalled()).not.toContain('models/gemini-2.5-flash');
     });
 
     it('falls back to the normal order when the configured model is not in the catalogue', async () => {
@@ -247,10 +258,13 @@ describe('upload path accuracy', () => {
   describe('second listening', () => {
     it('keeps the correction when it changes only the risky span, with a different model', async () => {
       gemini.mockResolvedValueOnce({ text: FIRST }).mockResolvedValueOnce({ text: FIXED });
-      const { manager, repository } = await build({}, [FLASH, LITE]);
+      const { manager, repository } = await build({}, [FLASH, LITE, RECHECK]);
       await manager.handleJob({ ...job, sttLanguageHint: 'ar-EG' });
       expect(gemini).toHaveBeenCalledTimes(2);
-      expect(modelsCalled()).toEqual(['models/gemini-2.5-flash', 'models/gemini-2.5-flash-lite']);
+      expect(modelsCalled()).toEqual([
+        'models/gemini-3.1-flash-lite',
+        'models/gemini-3-flash-preview',
+      ]);
       expect(instructionOf(1)).toContain('<draft>');
       expect(instructionOf(1)).toContain(FIRST);
       expect(saved(repository)).toBe(FIXED);

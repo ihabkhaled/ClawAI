@@ -51,6 +51,7 @@ const DEFAULTS = {
   candidatesPerClip: 5,
   maxCandidates: 150,
   unpaidDailyLimitMicroUsd: 1_000_000,
+  providerWordMinMatchPercent: 80,
 };
 
 describe('optional Highlight settings', () => {
@@ -85,6 +86,7 @@ describe('optional Highlight settings', () => {
       ['', '3'],
       ['', '6'],
       ['', '5'],
+      ['', '80'],
       ['', '40'],
       ['', '5'],
       ['', '150'],

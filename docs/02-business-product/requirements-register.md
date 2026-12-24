@@ -251,3 +251,127 @@ benchmark: [`chat-competitive-benchmark-2026-09.md`](chat-competitive-benchmark-
   citation and safety checks remain required. Owner-edited single drafts report
   author agreement as information only.
 - **History:** 2026-10-25 created and implemented; no database migration.
+
+## Media tools: video, voice, music, vendor tools (2026-12-24)
+
+Spec: [video-voice-and-vendor-tools-spec.md](video-voice-and-vendor-tools-spec.md). Decision: [ADR-329](../13-adr/adr-329-a-video-is-a-storyboard-small-paid-steps-and-one-local-render.md). All entries below were given by the owner before the build; none has been tried with a real vendor yet.
+
+### REQ-MEDIA-001
+
+- **Statement:** A chat request for a video can become a multi-scene project: a checked storyboard, filmed scenes (Grok first, Google as fallback) or drawn scenes, a voice, music, captions and one finished file. The price is shown before it starts, and above a set amount the user confirms with Start.
+- **Status:** current · **Priority:** high
+- **Source:** owner answers before the media-tools build, 2026-12-24.
+- **Acceptance:** a real run on a test account makes a playable file inside the length and cost limits; a stopped project keeps and pays only finished scenes. Not met yet: nothing has run end to end.
+- **Current state:** built and OFF (`media.video.projectsEnabled` and `file.compose.enabled` off; `media.video.motionEnabled` is seeded on); public page hidden. The voice, music, captions and judge steps now have providers in the project module but have never run; the pictures step is skipped and the quality check is off by default.
+- **History:** 2026-12-24 created.
+
+### REQ-MEDIA-002
+
+- **Statement:** Video is available on every paid plan, paid from credit. The Free plan gets one 15-second drawn video per month with the ClawAI end card. Default length is 15 seconds; 60 seconds is the seed maximum and an admin can raise it.
+- **Status:** current · **Priority:** high
+- **Source:** owner answers, 2026-12-24.
+- **Acceptance:** Free user gets exactly one drawn video a month; a second is refused with a clear message; a paid user is charged from credit.
+- **Current state:** the Free rule is in image-service settings (`media.video.freePerMonth` 1, `freeMaxSeconds` 15) plus the plan slug `free` in code; the plan-feature check is only in chat-service.
+- **History:** 2026-12-24 created.
+
+### REQ-MEDIA-003
+
+- **Statement:** The platform adds a 20% margin to filmed video, music and pictures. There is no margin on chat tokens, voice, reading speech or vendor tool calls. The platform pays for one repeat of a bad scene. When we fail to give a file, the tokens come back.
+- **Status:** current · **Priority:** high
+- **Source:** owner answers, 2026-12-24.
+- **Acceptance:** the stored vendor cost stays unchanged and the margin and charged amount are stored beside it; a failed job refunds.
+- **Current state:** `auth.mediaMarginBps` 2000, applied in auth-service only. The unused `media.marginPercent` key in image-service was removed on 2026-12-24.
+- **History:** 2026-12-24 created.
+
+### REQ-MEDIA-004
+
+- **Statement:** Generated voice tries the best vendor first and then several fallbacks (Google only as a fallback); an admin can reorder them. There is no dependence on a direct ElevenLabs account. Real people are allowed in video relying on vendor filters; minors and sexual content about real people stay refused.
+- **Status:** current · **Priority:** high
+- **Source:** owner answers, 2026-12-24.
+- **Acceptance:** each slot can be changed in admin settings; the answer names the voice that spoke.
+- **Current state:** four admin slots, default order Grok, ElevenLabs (via OpenRouter), Gemini, Gemini Lite. The production read-aloud role is unchanged and has no data migration.
+- **History:** 2026-12-24 created.
+
+### REQ-MEDIA-005
+
+- **Statement:** The chat model's own vendor may run web search and code during an answer; this is ON, metered, and never used inside deep research. Marketing page, plans page, billing text and docs must mention these features before launch.
+- **Status:** current · **Priority:** medium
+- **Source:** owner answers, 2026-12-24.
+- **Acceptance:** a tool run is billed from a priced row; a missing price means the tool is not offered.
+- **Current state:** built, ON by default for paid plans; the Free plan is off (`chat.vendorToolsFreePlanEnabled` false). The owner said "also with extra payment", so whether Free should be on is a question, not settled.
+- **History:** 2026-12-24 created.
+
+### REQ-CONNECT-001
+
+- **Statement:** Every connector is synced, its models are available, practically all of them have a price in the admin pages, and each
+  connector is proven with a tiny prompt.
+- **Status:** current · **Priority:** high
+- **Source:** owner order, 2026-12-24.
+- **Acceptance:** no selectable model without a price; one recorded short answer per connector.
+- **Current state:** _Unknown per connector: not re-measured when this was written._
+- **History:** 2026-12-24 created, from the audit of undocumented orders.
+
+### REQ-CONNECT-002
+
+- **Statement:** Every tool a connector offers (image, video, audio, transcription, media analysis) is used across chat, Highlights, live and
+  research where it helps, priced and switched on. Every model, Claude included, can produce a video through tools. Video size and length
+  have an admin maximum.
+- **Status:** current · **Priority:** high
+- **Source:** owner orders, 2026-12-24. Details: REQ-MEDIA-001 to 005.
+- **Acceptance:** each tool has a price, a switch and a surface that uses it.
+- **Current state:** in progress.
+- **History:** 2026-12-24 created.
+
+### REQ-CONNECT-003
+
+- **Statement:** A user connects a platform (GitHub, GitLab, Bitbucket, Jira, Google and others) and any chat mode, compare included, may read
+  or change it after asking: allow once or always allow.
+- **Status:** current · **Priority:** high
+- **Source:** owner order, 2026-12-23.
+- **Acceptance:** proven in chat for each published platform; unpublished platforms stay hidden.
+- **Current state:** built; a few platforms published, the rest hidden until proven.
+- **History:** 2026-12-24 created.
+
+### REQ-NAV-001
+
+- **Statement:** On phone and tablet the menu has the same order as the side menu. The X, the phone's Back button and a second press on Menu all
+  close it. The version shows in the top bar on every screen size.
+- **Status:** current · **Priority:** medium
+- **Source:** owner order, 2026-12-24.
+- **Acceptance:** the three ways to close it work; the version is visible from phone to large monitor.
+- **Current state:** released in v1.332.8.
+- **History:** 2026-12-24 created.
+
+### REQ-DOCS-001
+
+- **Statement:** Everything the owner says and everything the code decides is written in the repositories, however small: code, decisions,
+  product, business, backend, frontend, the wiki, documents, rules, skills and the agent router files. What matters most becomes a rule. It
+  happens without a command and without the plugin, in ClawAI, the coding agent and the watchdog.
+- **Why:** there is no Confluence, Jira, ClickUp or Google Docs. The wiki and the files on GitHub are the only documentation.
+- **Status:** current · **Priority:** highest
+- **Source:** owner orders, 2026-10-31 and 2026-12-24 (repeated). Rule: [rule 65](../../rules/65-akinator-runs-on-every-change.md).
+- **Acceptance:** in each repository a code commit without a document is refused, also when its message only claims one.
+- **Current state:** held. The coding agent and watchdog checks were run on 2026-12-24 in throwaway copies: both refused a code change with
+  no `Docs:` line, and one that said "Docs: updated" and changed no document. No check can prove that every spoken sentence was written
+  down; rereading the request before "done" covers that.
+- **History:** 2026-12-24 created.
+
+### REQ-AGENT-001
+
+- **Statement:** The ClawAI coding agent does the work: it writes, tests, commits and pushes, with its own subagents. The Claude windows only
+  brief, watch, review and coordinate. A failure is fixed in the agent, released, installed, and the same task is given again.
+- **Status:** current · **Priority:** high
+- **Source:** owner orders, 2026-12-24. Rule: [rule 77](../../rules/77-work-lands-in-small-slices.md) item 17.
+- **Acceptance:** a listed task is finished by the agent on a model that stays inside the spend limit.
+- **Current state:** not met. No low-cost model has finished a real task yet, so no group of agents runs.
+- **History:** 2026-12-24 created.
+
+## Dropped or parked by the owner: do not propose again
+
+| Date       | What                                                      | Decision                                                    |
+| ---------- | --------------------------------------------------------- | ----------------------------------------------------------- |
+| 2026-12-10 | Work on local models (local runtimes and downloads)       | Parked. Existing code stays; no listing, fixing or testing  |
+| 2026-12-10 | A second server and redundancy                            | Dropped: it needs another machine                           |
+| 2026-12-12 | A native speaker's read of the admin settings text        | Dropped                                                     |
+| 2026-12-12 | A notification to a member promoted to organisation owner | Dropped                                                     |
+| 2026-12-22 | Publishing Highlight clips to Instagram and Facebook      | Put off, so scheduling ships first. YouTube and TikTok only |

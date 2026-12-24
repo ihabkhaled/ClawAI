@@ -26,6 +26,11 @@ export const finalizeQuotaSchema = z.object({
   estimatedTokens: z.number().int().min(0).max(10_000_000),
   inputTokens: z.number().int().min(0).max(10_000_000),
   outputTokens: z.number().int().min(0).max(10_000_000),
+  /** Part of `inputTokens`: read from the provider's cache. Absent from an older chat-service. */
+  cachedTokens: z.number().int().min(0).max(10_000_000).optional(),
+  /** Part of `inputTokens`: written into the provider's cache. Absent from an older chat-service. */
+  cacheWriteTokens: z.number().int().min(0).max(10_000_000).optional(),
+  reasoningTokens: z.number().int().min(0).max(10_000_000).optional(),
   provider: z.string().min(1).max(64),
   model: z.string().min(1).max(128),
   /** The `requestId` this usage was reserved under. */

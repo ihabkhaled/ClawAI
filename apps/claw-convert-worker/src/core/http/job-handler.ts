@@ -7,6 +7,7 @@ import {
   clampJobLimits,
   frameChunks,
   FrameReader,
+  isHeavyEngine,
   isMediaEngine,
   JOB_CONTENT_TYPE,
   type JobHeader,
@@ -16,6 +17,7 @@ import {
 } from '@claw/shared-convert';
 import { FileErrorCode, type FileJobResult, type FileOp } from '@claw/shared-types';
 
+import type { JobGate } from '../jobs/job-gate';
 import { verifyOutputs } from '../jobs/verify-outputs.utility';
 import { createJobScratch, removeJobScratch } from '../scratch/job-scratch.utility';
 import type { JobScratch, JobSpec } from '../types/job.types';
@@ -127,6 +129,14 @@ async function serveInScratch(state: WorkerState, call: AdmittedJob): Promise<vo
   }
 }
 
+/** A short conversion, a short audio or video one, or a drawn or joined video: three lines that never hold each other up. */
+function gateFor(state: WorkerState, engine: JobHeader['engine']): JobGate {
+  if (isHeavyEngine(engine)) {
+    return state.heavyGate;
+  }
+  return isMediaEngine(engine) ? state.mediaGate : state.gate;
+}
+
 async function serveJob(
   state: WorkerState,
   request: IncomingMessage,
@@ -150,7 +160,7 @@ async function serveJob(
   // The slot comes before the bytes and is kept until they are deleted: the scratch space is small
   // memory, and a line of waiting jobs would fill it for the running ones. A waiting caller keeps
   // its own bytes; if it hangs up meanwhile, that shows when its turn comes.
-  const gate = isMediaEngine(header.engine) ? state.mediaGate : state.gate;
+  const gate = gateFor(state, header.engine);
   const release = await gate.enter(header.queue, signal);
   if (release === null) {
     await inTime(request, reader.drain());

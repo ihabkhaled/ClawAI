@@ -516,7 +516,7 @@ export const AR_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'providers-and-fallback',
           heading: 'عدة مزوّدين خلف طلب واحد',
           paragraphs: [
-            'يمكن أن تُلبّى طلبات الصور بنماذج صور Gemini، أو gpt-image-1 من OpenAI، أو Grok Imagine من xAI، أو نماذج Stable Diffusion محلية (SDXL-Turbo ومسار عمل ComfyUI) تعمل على عتادك الخاص. وإذا فشل المزوّد المختار، ينتقل الطلب إلى التالي — السحابي أولاً ثم المحلي — بدلاً من إعادة خطأ.',
+            'يمكن أن تُلبّى طلبات الصور بنماذج صور Gemini، أو gpt-image-2.6 من OpenAI، أو Grok Imagine من xAI، أو نماذج Stable Diffusion محلية (SDXL-Turbo ومسار عمل ComfyUI) تعمل على عتادك الخاص. وإذا فشل المزوّد المختار، ينتقل الطلب إلى التالي — السحابي أولاً ثم المحلي — بدلاً من إعادة خطأ.',
             'وإذا اخترت نموذج صور محدداً بنفسك، يُستخدم ذلك النموذج، حتى لو لم يحتوِ الطلب على كلمة واضحة تدل على صورة.',
           ],
         },
@@ -539,7 +539,7 @@ export const AR_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: 'ما النماذج التي تولّد الصور؟',
           answer:
-            'نماذج صور Gemini، وgpt-image-1 من OpenAI، وGrok Imagine من xAI، ونماذج Stable Diffusion المحلية. ويعتمد المتاح منها على ما هيّأه المشغّل.',
+            'نماذج صور Gemini، وgpt-image-2.6 من OpenAI، وGrok Imagine من xAI، ونماذج Stable Diffusion المحلية. ويعتمد المتاح منها على ما هيّأه المشغّل.',
         },
         {
           question: 'هل يمكنني تعديل صورة لدي بالفعل؟',

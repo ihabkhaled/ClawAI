@@ -26,7 +26,7 @@ const RESEARCH_PROVIDERS: ReadonlySet<RouterProvider> = new Set([
 /**
  * Roles whose caller can dial only some providers (rules/71: offer only what can run).
  * research-service dials Gemini and Ollama Cloud for RESEARCH_VALIDATION, RESEARCH_PLANNER and RESEARCH_NOTES; chat-service speaks
- * through Gemini and OpenAI for TTS_VOICE, dials Ollama and Gemini for RESEARCH_GATE, and Ollama only for HARNESS_COUNCIL.
+ * through Gemini, xAI (GROK), OpenRouter and OpenAI (closing 2027-01-06) for TTS_VOICE, dials Ollama and Gemini for RESEARCH_GATE, and Ollama only for HARNESS_COUNCIL.
  * A role not listed takes any provider.
  */
 export const ASSISTANT_ROLE_DIALABLE_PROVIDERS: ReadonlyMap<
@@ -40,7 +40,12 @@ export const ASSISTANT_ROLE_DIALABLE_PROVIDERS: ReadonlyMap<
   [AssistantModelRole.RESEARCH_NOTES, RESEARCH_PROVIDERS],
   [
     AssistantModelRole.TTS_VOICE,
-    new Set<RouterProvider>([RouterProvider.GEMINI, RouterProvider.OPENAI]),
+    new Set<RouterProvider>([
+      RouterProvider.GEMINI,
+      RouterProvider.GROK,
+      RouterProvider.OPENAI,
+      RouterProvider.OPENROUTER,
+    ]),
   ],
 ]);
 export const ASSISTANT_ROLE_PROVIDER_NOT_SUPPORTED_CODE = 'ASSISTANT_MODEL_PROVIDER_NOT_SUPPORTED';

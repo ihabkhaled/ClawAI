@@ -405,6 +405,10 @@ describe('the stored answer', () => {
       { type: 'plan_feature_disabled', planFeature: 'video' },
     ],
     [{ imageMaskRefusal: { code: 'BAD' } }, { maskRefusalCode: 'BAD' }],
+    [
+      { imageMaskRefusal: { code: 'IMAGE_TOO_MANY_REFERENCES', max: 4 } },
+      { maskRefusalCode: 'IMAGE_TOO_MANY_REFERENCES', refusalMax: 4 },
+    ],
     [{ fileLimit: { limit: 1 } }, { type: 'file_limit', fileLimit: { limit: 1 } }],
   ])('describes a generation answer %j', async (fields, expected) => {
     const metadata = await storedMetadata(h, answer(fields as unknown as Partial<LlmResponse>));

@@ -8,9 +8,13 @@ import { ImagePlanGateManager } from './managers/image-plan-gate.manager';
 import { ImageStaleJobRecoveryManager } from './managers/image-stale-job-recovery.manager';
 import { ImageGenerationRepository } from './repositories/image-generation.repository';
 import { ComfyUIProgressAdapter } from '../runtime-progress/adapters/comfyui-progress.adapter';
+import { ContentSafetyModule } from '../content-safety/content-safety.module';
+import { ImageTunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { StableDiffusionWebuiProgressAdapter } from '../runtime-progress/adapters/stable-diffusion-webui-progress.adapter';
 
 @Module({
+  // The admin numbers a picture obeys (`media.image.maxSide`, `media.image.referenceMax`).
+  imports: [ContentSafetyModule, ImageTunableSettingsModule],
   controllers: [ImageGenerationController, InternalImageController],
   providers: [
     ImageGenerationService,

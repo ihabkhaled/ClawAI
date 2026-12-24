@@ -319,6 +319,11 @@ export const queryKeys = {
   // `state` is the progressive job's state (seeded by that POST, then polled
   // while GENERATING); `player` holds the per-message open flag in the cache
   // instead of module-level state.
+  // One video project's card (price, steps, shots, final file): polled while it runs, never while it waits for Start.
+  videoProjects: {
+    all: ['videoProjects'] as const,
+    detail: (projectId: string) => [...queryKeys.videoProjects.all, 'detail', projectId] as const,
+  },
   speech: {
     all: ['speech'] as const,
     availability: () => [...queryKeys.speech.all, 'availability'] as const,

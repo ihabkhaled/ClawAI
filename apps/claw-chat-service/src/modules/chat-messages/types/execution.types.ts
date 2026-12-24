@@ -24,7 +24,8 @@ import type {
   AnthropicMessage,
   AnthropicSystemTextBlock,
 } from './anthropic-message-shape.types';
-import type { GeminiContent } from './gemini.types';
+import type { GeminiContent, GeminiToolEvidence } from './gemini.types';
+import type { VendorServerToolUsage } from './vendor-server-tools.types';
 import type { MediaGenerationRef } from './media-tools.types';
 import type { PluginCallRecord, PluginNotice } from './plugin-tools.types';
 import type {
@@ -33,6 +34,11 @@ import type {
   OllamaToolTranscript,
   OllamaToolTranscriptTurn,
 } from './ollama-cloud-tool.types';
+import type {
+  AnthropicServerToolSpec,
+  AnthropicVendorSource,
+  AnthropicVendorToolUnits,
+} from './anthropic-vendor-tools.types';
 import type {
   AnthropicToolChoice,
   AnthropicToolSpec,
@@ -176,6 +182,14 @@ export type LlmResponse = {
    * finalize bills the write at the model's cache-write rate; absent means none.
    */
   cacheCreationPromptTokens?: number;
+  /** Units of Anthropic's own search, fetch and code tools this response used; absent when none ran. Billed per unit. */
+  vendorToolUnits?: AnthropicVendorToolUnits;
+  /** Pages those tools read or cited, for the user to open. Absent when none. */
+  vendorToolSources?: AnthropicVendorSource[];
+  /** What OpenAI's or xAI's own tools did in this response (calls and cited pages); absent when none ran. */
+  vendorToolUsage?: VendorServerToolUsage;
+  /** What Gemini's own tools did in this response; absent when none ran. */
+  vendorToolEvidence?: GeminiToolEvidence;
   /** Audio input tokens the provider reported (Gemini); billed at the audio rate. */
   audioPromptTokens?: number;
   /**
@@ -615,6 +629,8 @@ export type ImageGenerateRequest = {
   referenceImageBase64?: string;
   referenceImageMimeType?: string;
   referenceFileId?: string;
+  /** Pictures after the first one the user attached; image-service checks the count. */
+  additionalReferences?: { base64: string; mimeType?: string; fileId?: string }[];
   /** A PNG alpha mask stored in file-service (pack §81); needs `referenceFileId`. */
   maskFileId?: string;
   /** The user's words when `prompt` was rewritten for a reference image (debugging). */
@@ -653,7 +669,7 @@ export type AnthropicMessagesRequest = {
   // `tools` is present without it. buildAnthropicMessagesRequestBody supplies a
   // default rather than omitting it whenever a tool catalog is attached.
   max_tokens?: number;
-  tools?: AnthropicToolSpec[];
+  tools?: (AnthropicToolSpec | AnthropicServerToolSpec)[];
   tool_choice?: AnthropicToolChoice;
   // Anthropic expresses reasoning effort under output_config rather than a
   // top-level field. Same rule as every other lane: only a value this model
@@ -695,5 +711,5 @@ export type FileLimitNotice = {
 /** Which plan feature a turn needed and did not have (ADR-122). */
 export type PlanFeatureRefusalNotice = { feature: PlanFeature };
 
-/** Why image-service refused a masked edit (pack §81). */
-export type ImageMaskRefusalNotice = { code: ImageMaskRefusalCode };
+/** Why image-service refused a picture request the user can fix: a mask (pack §81), too many pictures (with the maximum) or pictures switched off. */
+export type ImageMaskRefusalNotice = { code: ImageMaskRefusalCode; max?: number };

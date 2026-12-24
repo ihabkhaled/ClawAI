@@ -221,6 +221,7 @@ describe('ImageGenerationRepository', () => {
 
       expect(prismaMock.imageGenerationAsset.findMany).toHaveBeenCalledWith({
         where: { generationId: 'g1', role: { in: ['REFERENCE', 'MASK'] } },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       });
       expect(prismaMock.imageGenerationAsset.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
@@ -285,6 +286,15 @@ describe('ImageGenerationRepository', () => {
       await repository.findReferenceAsset('g1');
       expect(prismaMock.imageGenerationAsset.findFirst).toHaveBeenCalledWith({
         where: { generationId: 'g1', role: 'REFERENCE' },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      });
+    });
+
+    it('findAdditionalReferenceAssets reads the other REFERENCE rows, oldest first', async () => {
+      await repository.findAdditionalReferenceAssets('g1', 'main-asset');
+      expect(prismaMock.imageGenerationAsset.findMany).toHaveBeenCalledWith({
+        where: { generationId: 'g1', role: 'REFERENCE', id: { not: 'main-asset' } },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       });
     });
   });

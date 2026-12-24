@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 
+import type { ModelCostPerUnitField } from '@/enums/model-cost-per-unit-field.enum';
 import type { CostClass } from '@/enums/router-models.enum';
 import { useTranslation } from '@/lib/i18n';
 import type {
@@ -62,6 +63,13 @@ export function useModelCostForm(row: ModelCostCatalogRow | null): UseModelCostF
     [],
   );
 
+  const setPerUnit = useCallback((field: ModelCostPerUnitField, value: string): void => {
+    setState((previous) => ({
+      ...previous,
+      perUnit: { ...previous.perUnit, [field]: value },
+    }));
+  }, []);
+
   const errors = resolveModelCostFormErrors(state, t);
   const isValid = isModelCostFormValid(errors) && !isMissingOwnRates(row, state);
 
@@ -81,6 +89,7 @@ export function useModelCostForm(row: ModelCostCatalogRow | null): UseModelCostF
     setCachedAudioInputDollarsPerMillion,
     setCostClass,
     setLongContext,
+    setPerUnit,
     buildRequest,
   };
 }

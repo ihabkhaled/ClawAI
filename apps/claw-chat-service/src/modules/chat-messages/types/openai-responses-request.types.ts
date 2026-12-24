@@ -2,6 +2,7 @@
 // translation from our Chat Completions body can produce.
 
 import type { OpenAiChatRequest } from './execution.types';
+import type { VendorServerToolEntry } from './vendor-server-tools.types';
 
 // What the translator accepts: the body the manager builds, plus
 // `response_format`, which no builder sends today.
@@ -99,7 +100,8 @@ export type OpenAiResponsesRequest = {
   input: OpenAiResponsesInputItem[];
   stream: boolean;
   store: false;
-  tools?: OpenAiResponsesFunctionTool[];
+  tools?: Array<OpenAiResponsesFunctionTool | VendorServerToolEntry>;
+  max_tool_calls?: number;
   tool_choice?: string;
   max_output_tokens?: number;
   reasoning?: { effort: string };

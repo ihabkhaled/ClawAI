@@ -75,6 +75,7 @@ import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translatio
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
 import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
+import { videoProjectIt } from './video-project/it';
 
 export const it: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.it,
@@ -1459,6 +1460,15 @@ export const it: TranslationDictionary = {
         invalid: "La maschera non corrisponde all'immagine. Ridisegnala, poi invia.",
         notSupported:
           "Il modello selezionato non può modificare solo una parte di un'immagine. Scegli un modello di modifica immagini che supporti le maschere, oppure invia senza maschera.",
+        tooMany:
+          'Questo modello può usare al massimo {max} immagini. Rimuovine alcune e invia di nuovo.',
+        tooManyNoMax:
+          'Hai allegato più immagini di quante questo modello ne possa usare. Rimuovine alcune e invia di nuovo.',
+        picturesOff: 'La generazione di immagini è disattivata al momento. Riprova più tardi.',
+        contentNotAllowed:
+          'Questa richiesta chiede contenuti che non creiamo: contenuti sessuali con persone reali, o contenuti sessuali, abusivi o di sfruttamento con minori.',
+        contentCheckUnavailable:
+          'Il controllo di sicurezza non è disponibile al momento, quindi il video non è stato avviato e non è stato addebitato nulla. Riprova tra poco.',
       },
     },
     attachFiles: 'Allega file',
@@ -5217,6 +5227,7 @@ export const it: TranslationDictionary = {
   highlightPlans: highlightPlansIt,
   highlights: highlightsIt,
   speechCosts: speechCostsIt,
+  videoProject: videoProjectIt,
   live: LIVE_TRANSLATIONS.it,
   mediaUi: MEDIA_UI_TRANSLATIONS.it,
   smartRouterAdmin: SMART_ROUTER_ADMIN_TRANSLATIONS.it,

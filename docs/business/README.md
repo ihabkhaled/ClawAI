@@ -12,14 +12,15 @@ worth to us?" should not have to open `plan-catalog.json` and do arithmetic.
 
 ## What is here
 
-| Document                                                       | Answers                                                                                   |
-| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| [plan-allowances.md](plan-allowances.md)                       | **One authoritative dollar figure per plan**, and which limit actually binds first        |
-| [margin-model.md](margin-model.md)                             | What a plan costs us at full allowance draw, and where the margin actually comes from     |
-| [credit-terms.md](credit-terms.md)                             | What credit legally is: non-withdrawable, non-transferable, GRANT vs PURCHASED expiry     |
-| [topup-pricing.md](topup-pricing.md)                           | The $5→$3.00 ratio, and why 1:1 books a loss on every purchase                            |
-| [credit-refund-and-reversal.md](credit-refund-and-reversal.md) | What may be refunded, capped at what, and how it does not contradict ADR-064              |
-| [rollout-and-notice.md](rollout-and-notice.md)                 | How the feature is switched on, and what notice a future allowance change owes a customer |
+| Document                                                       | Answers                                                                                                  |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| [plan-allowances.md](plan-allowances.md)                       | **One authoritative dollar figure per plan**, and which limit actually binds first                       |
+| [margin-model.md](margin-model.md)                             | What a plan costs us at full allowance draw, and where the margin actually comes from                    |
+| [credit-terms.md](credit-terms.md)                             | What credit legally is: non-withdrawable, non-transferable, GRANT vs PURCHASED expiry                    |
+| [topup-pricing.md](topup-pricing.md)                           | The $5→$3.00 ratio, and why 1:1 books a loss on every purchase                                           |
+| [credit-refund-and-reversal.md](credit-refund-and-reversal.md) | What may be refunded, capped at what, and how it does not contradict ADR-064                             |
+| [media-pricing.md](media-pricing.md)                           | Video from credit, the Free video, the 20% on media, vendor tools, and the proposed plan/billing wording |
+| [rollout-and-notice.md](rollout-and-notice.md)                 | How the feature is switched on, and what notice a future allowance change owes a customer                |
 
 ## The honesty rule for this directory
 

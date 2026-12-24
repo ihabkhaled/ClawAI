@@ -174,7 +174,7 @@ describe('OpenAICompatibleAdapter.healthCheck', () => {
 });
 
 describe('OpenAICompatibleAdapter.syncModels', () => {
-  it('leaves out a model id longer than the platform stores, and sends a custom key header', async () => {
+  it('leaves out a model id longer than the platform stores, keeps a picture model, and sends a custom key header', async () => {
     const fetchMock = mockFetch(200, [
       { name: 'koboldcpp/ok-model', type: 'text' },
       { name: `Swarm_Test/${'x'.repeat(130)}`, type: 'text' },
@@ -187,7 +187,11 @@ describe('OpenAICompatibleAdapter.syncModels', () => {
       scheme: '',
     }).syncModels(config('GROQ'));
 
-    expect(models.map((model) => model.modelKey)).toEqual(['koboldcpp/ok-model']);
+    expect(models.map((model) => model.modelKey)).toEqual([
+      'koboldcpp/ok-model',
+      'some-image-model',
+    ]);
+    expect(models[1]?.kind).toBe('IMAGE');
     expect(calledInit(fetchMock).headers).toMatchObject({ apikey: 'test-key' });
   });
 
@@ -203,13 +207,19 @@ describe('OpenAICompatibleAdapter.syncModels', () => {
 
     const models = await adapterFor('GROQ').syncModels(config('GROQ'));
 
-    expect(models.map((model) => model.modelKey)).toEqual(['llama-3.3-70b-versatile']);
+    expect(models.map((model) => model.modelKey)).toEqual([
+      'llama-3.3-70b-versatile',
+      'whisper-large-v3',
+    ]);
+    expect(models[1]?.kind).toBe('TRANSCRIPTION');
+    expect(models[1]?.capabilities.supportsAudio).toBe(true);
+    expect(models[0]?.kind).toBeUndefined();
     expect(models[0]?.capabilities.maxContextTokens).toBe(131_072);
     expect(models[0]?.capabilities.supportsStreaming).toBe(true);
     expect(models[0]?.lifecycle).toBe(ModelLifecycle.ACTIVE);
   });
 
-  it('parses Together’s bare array and drops non-chat types', async () => {
+  it('parses Together’s bare array, keeps its picture models and drops embeddings', async () => {
     mockFetch(200, [
       {
         id: 'meta-llama/Llama-3.3-70B-Instruct-Turbo',
@@ -222,8 +232,12 @@ describe('OpenAICompatibleAdapter.syncModels', () => {
 
     const models = await adapterFor('TOGETHER').syncModels(config('TOGETHER'));
 
-    expect(models).toHaveLength(1);
+    expect(models.map((model) => model.modelKey)).toEqual([
+      'meta-llama/Llama-3.3-70B-Instruct-Turbo',
+      'black-forest-labs/FLUX.1-schnell',
+    ]);
     expect(models[0]?.displayName).toBe('Llama 3.3 70B');
+    expect(models[1]?.kind).toBe('IMAGE');
   });
 
   it('reads OpenRouter’s modalities and parameters for vision and tools', async () => {

@@ -141,6 +141,12 @@ Service entry points that create threads for Compare/Consensus/Escalation: `chat
      Remaining, with the reason: **Threads** are published by their own service, not by a chat-service surface, so they
      are outside this loop (not verified here). No lab keeps an exception. The audio card is still skipped in the thread UI. The final step is an
      EXTRA model call on a media turn (the price of one tool-offering call instead of N).
+- **Video project card (2026-12-24).** A `videoProject` entry in a message's `mediaGenerations` renders `VideoProjectBubble`
+  from the same `MediaGenerationCards` the image and audio cards use, so every surface that mounts those (normal chat,
+  Compare lanes, thread messages) shows it with no per-surface code. It reads the project by id (bounded poll while queued or
+  running, 600 reads at most) and Start, Stop and Retry go through `useVideoProjectActions`. Server side the chat-service must
+  write the entry (`kind: 'videoProject'`, the project id); until it does nothing renders. Public page, plan lines and billing
+  notes stay dark behind `VIDEO_IN_CHAT_PUBLIC_PAGE_LAUNCHED`.
 
 - **Loose composer controls (closed 2026-10-14).** Compare, in-thread Compare and the seven labs now render the same
   grouped `ComposerPlusMenu` as normal chat plus the research chip; the loose `FileAttachmentPicker`,
@@ -242,3 +248,27 @@ evidence, any earlier tool run, memories, packs and remembered images, and is pa
 (`labToolMetaPart`) so the next turn starts tainted; labs use `labRunIdOf` (re-run = new run); Stop ends a card wait in every
 lab (`underLabStop`); an unknown change outcome is told as "not known, may have happened, do not repeat". Spec:
 `plugin-taint.spec.ts` (one case per lab).
+
+## Vendor tools (web search, code) on the surfaces (2026-12-24)
+
+One policy (`VendorToolsManager`) at the provider chokepoint, so a surface gets it by going through `callProvider` /
+`streamCandidate` with `vendorToolsOffer: true` (set only in `resolveExecutionOptions`).
+
+| Surface                                                            | Vendor tools                                                    |
+| ------------------------------------------------------------------ | --------------------------------------------------------------- |
+| Normal chat: send, regenerate, edit, buffered and streaming        | Yes (paid plans; own search ran = no vendor search)             |
+| Compare and in-thread Compare lanes                                | Yes (lane hold sized with the tool money, `reserveCompareLane`) |
+| Consensus, Escalation, seven labs and their steps                  | No                                                              |
+| Judge, critic, helpers (ORCHESTRATION)                             | No                                                              |
+| Deep research (chat and surfaces), research pipeline               | No (guard: `vendor-tools-never-in-research.test.mjs`)           |
+| Coding agent, local-only and privacy modes, media and plugin loops | No                                                              |
+
+Money: held before the call, settled from the vendor's real count at the model's price row (search and code each have their own
+rate column; code is per use, per OpenAI container session, or free next to a Claude search); an unpriced tool is not sent.
+Answers that used a tool carry `metadata.vendorTools` and `outsideTextUsed: true`. Details: chat-service `CLAUDE.md`
+"Vendor tools".
+
+- **Provider sources (2026-12-24).** What a provider's own search or fetch tool cited (`metadata.vendorTools.sources`) shows in the
+  same sources badge as our own research: `MessageBubble` (normal chat, labs, threads) and each `CompareResultCard` lane (Compare and
+  in-thread Compare). One reader (`readVendorToolTranscript`), http and https links only. A Compare lane shows it once its stored
+  message is attached to the lane result.

@@ -769,7 +769,7 @@ describe('MediaToolLoopManager', () => {
     expect(result.mediaGenerations?.[0]?.status).toBe('failed');
   });
 
-  it('video has two cloud providers: GEMINI then GROK', async () => {
+  it('video has two cloud providers: GROK then GEMINI', async () => {
     gateway.awaitMedia
       .mockResolvedValueOnce({
         state: 'failed',
@@ -782,7 +782,7 @@ describe('MediaToolLoopManager', () => {
       response('ok'),
     );
     await manager.run({ context: context(), executionOptions: undefined, callModel, planRefusal });
-    expect(providersStarted()).toEqual(['VIDEO_GEMINI', 'VIDEO_GROK']);
+    expect(providersStarted()).toEqual(['VIDEO_GROK', 'VIDEO_GEMINI']);
   });
 
   it('credit errors stop at once: no second provider is tried', async () => {
@@ -1119,6 +1119,51 @@ describe('MediaToolLoopManager', () => {
       });
       expect(gateway.startMedia).not.toHaveBeenCalled();
       expect(rounds[1]?.context.toolTurns?.[0]?.results[0]?.content).toContain('NO_MODEL');
+    });
+
+    it('never reads the picker catalog for audio: speech goes to AUDIO_AUTO even when the catalog lists OpenAI speech', async () => {
+      const catalog = catalogOf([{ provider: 'AUDIO_OPENAI', model: 'gpt-4o-mini-tts' }]);
+      const loop = manager(catalog);
+      const { callModel } = modelReplying(
+        response('', [
+          call(MediaKind.AUDIO, 'c1', { prompt: 'hello', voice: 'rex', language: 'ar-EG' }),
+        ]),
+        response('ok'),
+      );
+      await loop.run({
+        context: contextSaying('say hello as audio'),
+        executionOptions: undefined,
+        callModel,
+        planRefusal: vi.fn(),
+      });
+      expect(providers()).toEqual(['AUDIO_AUTO']);
+      expect(gateway.startMedia.mock.calls[0]?.[0]).toMatchObject({
+        model: 'auto',
+        voice: 'rex',
+        language: 'ar-EG',
+      });
+      expect((catalog as unknown as { candidates: unknown }).candidates).not.toHaveBeenCalled();
+    });
+
+    it('sends music to Gemini with no model, so image-service picks Lyria 4 and the backup', async () => {
+      const loop = manager(catalogOf([{ provider: 'AUDIO_OPENAI', model: 'gpt-4o-mini-tts' }]));
+      const { callModel } = modelReplying(
+        response('', [
+          call(MediaKind.AUDIO, 'c1', { prompt: 'a calm tune', kind: 'MUSIC', instrumental: true }),
+        ]),
+        response('ok'),
+      );
+      await loop.run({
+        context: contextSaying('make a calm instrumental song'),
+        executionOptions: undefined,
+        callModel,
+        planRefusal: vi.fn(),
+      });
+      expect(providers()).toEqual(['AUDIO_GEMINI']);
+      expect(gateway.startMedia.mock.calls[0]?.[0]).toMatchObject({
+        audioKind: 'MUSIC',
+        instrumental: true,
+      });
     });
 
     it('honors an audio model the user named, resolved by the catalog', async () => {

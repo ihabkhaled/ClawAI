@@ -1042,6 +1042,10 @@ rather than that none could be read.
 
 ## "Read aloud" — progressive text-to-speech of a reply (batch 9; async since 2026-09-25)
 
+Since 2026-12-24 the default voices are the AUDIO_AUTO speech list (Grok, ElevenLabs v4 Turbo through OpenRouter, then Gemini 3.8),
+read from image-service; an admin's own TTS_VOICE rows still decide, and OpenAI speech is skipped from 2027-01-06. Details in the
+canonical section below.
+
 Canonical home: the "Read aloud" section of [`apps/claw-chat-service/CLAUDE.md`](../../apps/claw-chat-service/CLAUDE.md) (it also covers the voice picker and the metrics).
 
 ## Reasoning never reaches the answer (rule 56, 2026-09-25)
@@ -1290,13 +1294,13 @@ reads `metadata.generationId` and does not depend on it.
 `SpeechProvider.LOCAL` is a read-aloud candidate served by the `speech`
 container (Kokoro, model `speaches-ai/Kokoro-82M-v1.0-ONNX`, fixed voice
 `af_heart`). `SpeechSynthesisManager.candidates()` appends it after the admin
-`TTS_VOICE` rows when `SpeechConnectorClient.isConfigured(LOCAL)` (a 2 s
+`TTS_VOICE` rows (and the AUDIO_AUTO speech list behind them) when `SpeechConnectorClient.isConfigured(LOCAL)` (a 2 s
 `/health` probe) is true; it goes through `SpeechProviderClient.openAi` with the
 container base URL and is unmetered (`PAYG_EXEMPT_PROVIDERS`).
 
 ## Inpainting mask forwarding (2026-09-29)
 
-The composer uploads a mask PNG as a file (`purpose: IMAGE_MASK`, so it is not listed in the file library) and sends its id as `maskFileId`. chat-service stores it on the user message metadata and forwards it to image-service with the reference image. image-service 422 codes `IMAGE_MASK_INVALID` and `IMAGE_MASK_NOT_SUPPORTED` become a stored assistant refusal message (`metadata.type = image_mask_refusal`) that the frontend renders as a localized notice. Only OpenAI honours masks; Gemini and Stable Diffusion refuse with `IMAGE_MASK_NOT_SUPPORTED`.
+The composer uploads a mask PNG as a file (`purpose: IMAGE_MASK`, so it is not listed in the file library) and sends its id as `maskFileId`. chat-service stores it on the user message metadata and forwards it to image-service with the reference image. image-service 422 codes `IMAGE_MASK_INVALID`, `IMAGE_MASK_NOT_SUPPORTED` and `IMAGE_TOO_MANY_REFERENCES` (with `max`) and the 503 `IMAGE_GENERATION_DISABLED` (pictures switched off) become a stored assistant refusal message (`metadata.type = image_mask_refusal`) that the frontend renders as a localized notice. Only OpenAI honours masks; Gemini and Stable Diffusion refuse with `IMAGE_MASK_NOT_SUPPORTED`.
 
 ## Runtime V2 native tool calling (ADR-129, 2026-09-30)
 
@@ -2646,3 +2650,77 @@ A message that needs a platform no longer needs an `@`. `PlatformNeedManager.pre
   no Stop signal of its own, so Stop ends the wait in every lab and a later yes runs nothing.
 - Specs: `plugin-taint.spec.ts`, `plugin-tool-loop.unknown-outcome.spec.ts`, `lab-plugin-card-stop.chokepoint.spec.ts`,
   `managers/__tests__/chat-context-gateway-run-id.spec.ts`.
+
+## Vendor tools: web search and code execution run by the vendor (2026-12-24)
+
+Claude, OpenAI, Grok and Gemini can run a web search and code on their own side. One policy decides per call;
+the money goes through the same hold and settle as the model call. Files: `modules/vendor-tools/` (pure policy, price, report),
+`chat-messages/managers/vendor-tools.manager.ts` (reads settings, plan, wallet; fail-safe: any error = no tool),
+`utilities/vendor-tools-turn.utility.ts` (the provider fields), `clients/vendor-tool-rates.client.ts` (the model's price row).
+
+- **Where it runs.** Normal chat (send, regenerate, edit, buffered and streaming) and the lanes of Compare. Never: labs and
+  their steps, judge, critic, ORCHESTRATION, Deep research, the coding agent, any local-only or privacy-mode turn, the media and
+  plugin tool loops (`vendorToolsOffer: false` there), and a turn that is not an answer. Only `resolveExecutionOptions` sets
+  `vendorToolsOffer: true`; `tools/__tests__/vendor-tools-never-in-research.test.mjs` guards both.
+- **Who gets it.** ON for any paid plan, Free only if `chat.vendorToolsFreePlanEnabled`. A non-admin wallet that cannot cover the
+  held tool money gets no tool (the answer still runs).
+- **Own search first.** If our research pipeline ran or was requested for the turn (`researchEvidence`, `researchRequested`), no
+  vendor web search is added. Code execution is independent.
+- **Price.** The model's own row in routing, read through the internal costs endpoint: `searchCallPerUnitMicroUsd` for search
+  and `codeRunPerUnitMicroUsd` for code (its own column, apart from `toolCallPerUnitMicroUsd`, which prices plugin tool turns).
+  No row, an unpriced or fallback row, or an unreachable routing = the tool is NOT sent. A rate of 0 is a KNOWN zero (priced,
+  sent); null is "no price" (refused). Seeded in v22 (`model-cost-seed-tool-rates.constants.ts`), micro-USD per use. Search:
+  Claude 10000, OpenAI 10000, Grok 5000, Gemini 3.x 14000. Code: Claude 4167 ($0.05 per container hour, 5-minute minimum,
+  rounded up, monthly free hours ignored), OpenAI 30000 (1 GB container, $0.03 per 20-minute session; the notes conflict on the
+  5-minute minimum, so the full session is held and settled), Grok 5000 ($5 per 1,000 calls), Gemini 0 (tokens only). No
+  chat-side margin: auth settles at the row rate.
+- **Code billing.** Per use (Claude alone, Grok, Gemini), per container session (OpenAI: one session per answer, however many
+  runs, and the container size `memory_limit: "1g"` is named in the request), or free (Claude when its web search or fetch,
+  20260209 or later, rides in the same request: held 0, settled 0). `VendorToolBilling` is carried in `vendorToolsPlan.codeBilling`
+  and remembered per hold (`codeBillingByHold`) so `finalizePaygHold` counts the vendor's report that way.
+- **Hold and settle.** `reservePaygHold` adds `vendorToolsHoldTokens` (price x max uses, converted to prompt tokens at the model's
+  input rate, plus result tokens) to the prompt side; `finalizePaygHold` sends `searchCalls` and `codeRuns` (never inside
+  `toolCalls`, which stays plugin function turns) from the vendor's real report (Claude `server_tool_use`, OpenAI/Grok `server_tool_usage`, Gemini grounding evidence). Compare lanes size the
+  caller-supplied lane hold the same way (`reserveCompareLane`).
+- **Vendor refuses a tool.** HTTP 400/403/404/422 naming a vendor tool = `ProviderVendorToolRejectedException`; the one retry
+  (`providerRetryPlan` -> `dropVendorTools`) runs the call again with `vendorToolsOff: true` and a new hold.
+- **Sources and trust.** Vendor sources are sanitised (http/https only, bounded, control characters removed, deduped, capped by
+  `chat.vendorToolMaxSources`) and stored in `metadata.vendorTools`. Page text the vendor fetched is outside text: the message
+  gets `outsideTextUsed: true` and `vendorTools` is in `PLUGIN_OUTSIDE_TEXT_KEYS`, so the next turn starts tainted (no "Always" write).
+- **Settings** (group "Vendor tools"): `chat.vendorToolsEnabled`, `vendorToolsFreePlanEnabled`, `vendorWebSearchEnabled`,
+  `vendorCodeExecutionEnabled`, `vendorWebSearchesPerAnswer` (3), `vendorCodeRunsPerAnswer` (2), `vendorToolResultTokensPerUse`,
+  `vendorToolMaxSources`, `vendorWebFetchMaxContentTokens`.
+- **Per vendor.** Claude: web search + web fetch (fetch follows the search switch; tokens only) and code on the native cached body
+  only (`anthropicPromptCache`), else not sent. OpenAI and Grok: Responses API server tools. Gemini: `google_search` when it may
+  search, else code only (never search and code together; `url_context` left out, unverified). Not resumed: Claude `pause_turn`. Code-run output files are not fetched (rule 73).
+- **Settlement dependency.** `codeRuns` on the finalize call and `codeRunPerUnitMicroUsd` in auth's rate read must exist in
+  `@claw/shared-entitlements` (`PaygFinalizeCalls`, `PaygMeter.finalize`) and auth-service credit settlement; until they do, chat
+  carries the field as `VendorFinalizeCalls`, and `tools/__tests__/vendor-tools-code-run-settlement.test.mjs` fails so code never
+  ships unbilled.
+- **Specs.** `vendor-tools/utilities/__tests__/*`, `vendor-tools-turn.utility.spec.ts`, `__tests__/vendor-tools-chokepoint.spec.ts`
+  (buffered wiring, hold sizing, settle, retry, Compare lane), `provider-http-failure.utility.spec.ts` (rejection),
+  `chat.settings.spec.ts`; routing `model-cost-seed-tool-rates.spec.ts`.
+
+## Video projects from chat (2026-12-24)
+
+"Make a video about X" becomes a project when routing marks the turn VIDEO with `turnIntent.media` and the admin switch
+`media.video.projectsEnabled` is on (seeded OFF; projects off or image-service down means the single-clip path runs).
+`VideoGenerationManager.generate` calls `VideoProjectDispatchManager.dispatch` first. Built and type-checked, run only in unit specs.
+
+- **Who writes the storyboard.** `video-director` builds the prompt and checks the reply; the model is the user's own chat model
+  (`buildDirectorModel`: the thread's last chat answer, so the user's pick or Auto's pick) through `ChatExecutionManager.callProvider`,
+  the same chokepoint and hold as a chat answer, one hold key per call (`video-director:<message id>:<n>`), so a replayed turn bills each call once.
+  Any provider (Claude, GPT, Gemini, Ollama) goes through the same call. A thread with no chat answer yet, or a model that gives nothing
+  usable, falls back to the admin planner chain (`ResearchGateService.askPlanner`). The director rules allow a real person but never sexual
+  content, never anyone under 18 in a sexual or harmful way.
+- **Refusals.** image-service creates the project (`POST internal/video-projects`, key `chat:<user message id>:<look>`); a Free plan that may not
+  film gets one drawn retry; refusals answer one sentence in the user's language (`video-project-replies.constants.ts`, 13 locales).
+  `CONTENT_NOT_ALLOWED` and `CONTENT_CHECK_UNAVAILABLE` from the shared content gate are shown as the picture-refusal notices.
+- **Card.** `mediaGenerations: [{ kind: 'videoProject', id, ... }]`; the message is linked through `/api/v1/internal/video-projects/:id/assistant-message`.
+  `MediaKind.VIDEO_PROJECT` is not in the tool catalog (`MEDIA_TOOL_KINDS`): only a turn intent starts a project.
+- **Not built.** Attached images or files are not passed to the director as assets; `LAST_VIDEO` is ignored.
+
+## Unconfirmed settles are kept in the database (2026-12-24)
+
+- **Settles survive a restart (2026-12-24).** The service passes a database `PaygFinalizeStore` (`src/infrastructure/payg/payg-finalize.store.ts`, table `payg_pending_finalizes`, migration `..._payg_pending_finalizes`) to `EntitlementsModule.forRootAsync`: a settle auth-service has not confirmed is saved, reloaded at boot (`PaygMeter.onApplicationBootstrap`) and sent again, then deleted. Several replicas may replay one row; auth books a hold once. The `<service>.paygFinalizeRetry*` settings set the waits.
+- **A settle never waits for a restart (2026-12-24).** `PaygMeter.onApplicationBootstrap` also starts a periodic sweep of `payg_pending_finalizes`: every `<service>.paygFinalizeReplayIntervalMs` (default 60 s) it sends up to `<service>.paygFinalizeReplayBatchSize` (default 50) settles, oldest first, that no process of this service is retrying (the ones past `paygFinalizeRetryMaxPending`, or left by another replica). A sweep never overlaps itself and stops at shutdown. A booked or refused settle leaves the table; a refused one is not sent again. Replicas that sweep the same row both send it and auth books it once.

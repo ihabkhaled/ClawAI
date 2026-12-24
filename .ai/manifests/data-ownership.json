@@ -49,6 +49,7 @@
         "AbuseSuspension",
         "BannedDeviceMark",
         "CreditFreeAllowanceUsage",
+        "CreditLateSettle",
         "CreditLedgerEntry",
         "CreditPackage",
         "CreditPackageVersion",
@@ -107,6 +108,7 @@
         "ChatThread",
         "FileDeliveryRecord",
         "MessageAttachment",
+        "PaygPendingFinalize",
         "PromptTemplate",
         "TunableSetting",
         "TunableSettingHistory",
@@ -154,6 +156,7 @@
         "DeletedAccount",
         "File",
         "FileChunk",
+        "PaygPendingFinalize",
         "PublishedArtifact",
         "TranscriptionPlatformCost",
         "TunableSetting",
@@ -170,8 +173,13 @@
         "ImageGeneration",
         "ImageGenerationAsset",
         "ImageGenerationEvent",
+        "PaygPendingFinalize",
+        "TunableSetting",
+        "TunableSettingHistory",
         "VideoGeneration",
-        "VideoGenerationAsset"
+        "VideoGenerationAsset",
+        "VideoProject",
+        "VideoShot"
       ],
       "service": "claw-image-service"
     },

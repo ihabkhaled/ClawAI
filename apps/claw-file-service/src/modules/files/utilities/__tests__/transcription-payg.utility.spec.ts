@@ -12,8 +12,9 @@ import {
   estimateTranscriptOutputTokens,
   estimateWorstCaseAudioSeconds,
   isPerSecondPricedProvider,
-  measuredAudioSeconds,
   measuredTokenUsage,
+  reportsOwnAudioLength,
+  settledAudioSeconds,
   transcriptionRefusal,
   transcriptionRefusalCode,
   transcriptionReleaseReason,
@@ -57,21 +58,48 @@ describe('transcription PAYG utility', () => {
     expect(estimateTranscriptOutputTokens(10)).toBe(10 * 8 + 1_024);
   });
 
-  describe('measuredAudioSeconds', () => {
-    it('rounds the measured duration up to a whole second', () => {
-      expect(measuredAudioSeconds(1.2, 30)).toBe(2);
-      expect(measuredAudioSeconds(4, 30)).toBe(4);
+  describe('settledAudioSeconds', () => {
+    const words = [
+      { startMs: 0, endMs: 900, text: 'a' },
+      { startMs: 900, endMs: 4_200, text: 'b' },
+    ];
+
+    it('rounds the provider duration up to a whole second', () => {
+      expect(settledAudioSeconds({ durationSeconds: 1.2 })).toBe(2);
+      expect(settledAudioSeconds({ durationSeconds: 4 }, 30)).toBe(4);
     });
 
-    it('falls back to the reserved seconds when the duration is missing or unusable', () => {
-      expect(measuredAudioSeconds(undefined, 30)).toBe(30);
-      expect(measuredAudioSeconds(0, 30)).toBe(30);
-      expect(measuredAudioSeconds(Number.NaN, 30)).toBe(30);
-      expect(measuredAudioSeconds(-1, 30)).toBe(30);
+    it('uses the length measured from the audio when the provider gave none', () => {
+      expect(settledAudioSeconds({}, 7.2)).toBe(8);
+      expect(settledAudioSeconds({ durationSeconds: 0, words }, 7)).toBe(7);
+    });
+
+    it('uses the last word end when no length was measured', () => {
+      expect(settledAudioSeconds({ words })).toBe(5);
+      expect(settledAudioSeconds({ durationSeconds: Number.NaN, words }, -1)).toBe(5);
+    });
+
+    it('is undefined, never a worst case, when nothing is certain', () => {
+      expect(settledAudioSeconds({})).toBeUndefined();
+      expect(settledAudioSeconds({ durationSeconds: -1, words: [] }, 0)).toBeUndefined();
+      expect(settledAudioSeconds({ words: [{ startMs: 0, endMs: 0, text: 'a' }] })).toBeUndefined();
     });
 
     it('clamps a measured duration to the wire maximum', () => {
-      expect(measuredAudioSeconds(99_999, 30)).toBe(TRANSCRIPTION_PAYG_MAX_AUDIO_SECONDS);
+      expect(settledAudioSeconds({ durationSeconds: 99_999 })).toBe(
+        TRANSCRIPTION_PAYG_MAX_AUDIO_SECONDS,
+      );
+    });
+  });
+
+  describe('reportsOwnAudioLength', () => {
+    it('is false only for an OpenAI json-only model', () => {
+      expect(reportsOwnAudioLength('OPENAI', 'gpt-transcribe')).toBe(false);
+      expect(reportsOwnAudioLength('openai', 'gpt-4o-transcribe')).toBe(false);
+      expect(reportsOwnAudioLength('OPENAI', 'whisper-1')).toBe(true);
+      expect(reportsOwnAudioLength('GROQ', 'whisper-large-v3-turbo')).toBe(true);
+      expect(reportsOwnAudioLength('GEMINI', 'gemini-transcribe-1')).toBe(true);
+      expect(reportsOwnAudioLength('LOCAL', 'local')).toBe(true);
     });
   });
 
@@ -102,6 +130,14 @@ describe('transcription PAYG utility', () => {
     expect(isPerSecondPricedProvider('OPENAI')).toBe(true);
     expect(isPerSecondPricedProvider('openai')).toBe(true);
     expect(isPerSecondPricedProvider('GEMINI')).toBe(false);
+  });
+
+  it('prices Groq and the dedicated gemini-transcribe-1 per second, a Gemini chat row per token', () => {
+    expect(isPerSecondPricedProvider('GROQ')).toBe(true);
+    expect(isPerSecondPricedProvider('GEMINI', 'gemini-transcribe-1')).toBe(true);
+    expect(isPerSecondPricedProvider('GEMINI', 'models/Gemini-Transcribe-1')).toBe(true);
+    expect(isPerSecondPricedProvider('GEMINI', 'models/gemini-2.5-flash')).toBe(false);
+    expect(isPerSecondPricedProvider('GEMINI', undefined)).toBe(false);
   });
 
   it('sizes the free LOCAL provider per second like whisper (it reports duration)', () => {

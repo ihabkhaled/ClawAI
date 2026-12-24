@@ -295,3 +295,54 @@ describe('unit metering — toRawTokenBreakdown', () => {
     expect(emptyTokenBreakdown()).toMatchObject({ audioSeconds: 0, ttsCharacters: 0 });
   });
 });
+
+describe('vendor code runs', () => {
+  const free = rates({
+    inputPerMillionMicroUsd: 0,
+    imagePerUnitMicroUsd: null,
+    audioPerUnitMicroUsd: null,
+    ttsPerCharacterMicroUsd: null,
+  });
+
+  it('charges each run at the code-run rate, apart from tool and search calls', () => {
+    const breakdown = { ...emptyTokenBreakdown(), codeRuns: 3, toolCalls: 2 };
+    expect(
+      calculateCostMicroUsd(breakdown, {
+        ...free,
+        codeRunPerUnitMicroUsd: 1_000,
+        toolCallPerUnitMicroUsd: 10,
+      }),
+    ).toBe(3_020);
+  });
+
+  it('prices a run at zero on a null, absent or zero rate (the settling side decides what null means)', () => {
+    const breakdown = { ...emptyTokenBreakdown(), codeRuns: 4 };
+    expect(calculateCostMicroUsd(breakdown, { ...free, codeRunPerUnitMicroUsd: null })).toBe(0);
+    expect(calculateCostMicroUsd(breakdown, free)).toBe(0);
+    expect(calculateCostMicroUsd(breakdown, { ...free, codeRunPerUnitMicroUsd: 0 })).toBe(0);
+  });
+
+  it('refuses a fractional run count', () => {
+    expect(() =>
+      calculateCostMicroUsd(
+        { ...emptyTokenBreakdown(), codeRuns: 1.5 },
+        { ...free, codeRunPerUnitMicroUsd: 10 },
+      ),
+    ).toThrow(MoneyError);
+  });
+
+  it('clamps a negative reported run count to zero when the breakdown is built', () => {
+    const usage = {
+      promptTokens: 0,
+      completionTokens: 0,
+      totalTokens: 0,
+      cachedPromptTokens: 0,
+      reasoningTokens: 0,
+      estimated: false,
+      source: TokenUsageSource.NATIVE,
+    };
+    expect(toRawTokenBreakdown(usage, { codeRuns: -3 }).codeRuns).toBe(0);
+    expect(toRawTokenBreakdown(usage, { codeRuns: 2 }).codeRuns).toBe(2);
+    expect(emptyTokenBreakdown().codeRuns).toBe(0);
+  });
+});

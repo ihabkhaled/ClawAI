@@ -19,3 +19,9 @@ Everything a service needs to call the convert worker, and the worker needs to a
   carries format, size, label name, ops, limits, queue, engine settings, locale and `secrets` (passwords: never
   log a header). The caller validates the reply too: the worker decodes hostile files.
 - **OCR**: `reply.info.ocr` says how sure the reading is; show it.
+- **Drawn and joined video** (`src/motion`, `src/assemble`, `src/settings/{motion,assemble}.settings.ts`): `motionSpecSchema` and `assembleSpecSchema` are the checked
+  forms; `normaliseMotionSpec` repairs a model's storyboard. **One list** of shapes, heights, frame rates, styles, scene kinds and moves
+  (`MOTION_*` in `motion/motion.constants.ts`), shared by the schema, the drawer and the joiner. `FileEngineId.MOTION` and `ASSEMBLE` are
+  `isHeavyEngine`: their own queue (`convert.heavy.concurrency`), and their job limits come from `convert.heavy.*` (`jobLimitsFor`), including
+  `heavyMaxInputFiles` for `prepareJob`. Their switches are `convert.motion.enabled` and `convert.assemble.enabled`. The matrix rows are
+  `explicit` (`packages/shared-types/src/file/matrix/compose.ts`): only file-service's compose route asks for them.

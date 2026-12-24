@@ -11,6 +11,7 @@ import { settingBuilders } from './setting-builders.utility';
 const MB = 1_048_576;
 const general = settingBuilders('File conversion');
 const media = settingBuilders('Audio and video conversion');
+const heavy = settingBuilders('Drawn and joined video');
 
 export const convertWorkerSettings = defineRegistry('convert', {
   enabled: general.flag('convert.enabled', 'Run file conversions. Off refuses every job.'),
@@ -113,5 +114,59 @@ export const convertWorkerSettings = defineRegistry('convert', {
     'jobs',
     [1, 1, 4],
     'Audio and video jobs at once.',
+  ),
+  heavyConcurrency: heavy.int(
+    'convert.heavy.concurrency',
+    'jobs',
+    [1, 1, 2],
+    'Drawn and joined videos at once. They have a line of their own, so they never hold up a short conversion; each one uses both processors.',
+  ),
+  heavyQueueWaitMs: heavy.int(
+    'convert.heavy.queueWaitMs',
+    'milliseconds',
+    [300_000, 1000, 900_000],
+    'Longest wait of a drawn or joined video for the one free place before "busy".',
+  ),
+  heavyTimeoutMs: heavy.int(
+    'convert.heavy.timeoutMs',
+    'milliseconds',
+    [600_000, 60_000, 900_000],
+    'Wall-clock limit of one drawn or joined video; every program of the job is killed after it.',
+  ),
+  heavyMaxInputBytes: heavy.int(
+    'convert.heavy.maxInputBytes',
+    'bytes',
+    [150 * MB, MB, 200 * MB],
+    'Storyboard, clips, pictures and sound of one drawn or joined video together.',
+  ),
+  heavyMaxInputFiles: heavy.int(
+    'convert.heavy.maxInputFiles',
+    'files',
+    [50, 3, 200],
+    'Files one drawn or joined video reads, the storyboard included.',
+  ),
+  heavyMaxOutputBytes: heavy.int(
+    'convert.heavy.maxOutputBytes',
+    'bytes',
+    [50 * MB, MB, 200 * MB],
+    'Largest drawn or joined video; a longer or sharper one is refused, never cut.',
+  ),
+  heavyMaxMemoryBytes: heavy.int(
+    'convert.heavy.maxMemoryBytes',
+    'bytes',
+    [1536 * MB, 128 * MB, 2000 * MB],
+    'Memory one drawn or joined video may use; above it the job is killed. Keep it below the container limit minus the scratch space.',
+  ),
+  heavyMaxDurationSec: heavy.int(
+    'convert.heavy.maxDurationSec',
+    'seconds',
+    [60, 5, 600],
+    'Longest drawn or joined video; the engines have their own, lower or equal, limits.',
+  ),
+  heavyMaxHeight: heavy.int(
+    'convert.heavy.maxHeight',
+    'pixels',
+    [720, 480, 1080],
+    'Short side of the largest drawn or joined video (720 is 720p).',
   ),
 });

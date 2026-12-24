@@ -64,7 +64,7 @@ When rebuilding a service (especially after a shared-package change), never skip
 ./scripts/claw.sh stop <service>
 ./scripts/claw.sh rm -f <service>
 docker rmi claw-<service>
-./scripts/claw.sh up -d --build <service>
+./scripts/claw.sh service:rebuild <service>
 ```
 
 Full procedure: [`docs/08-runtime-devops/docker-guide.md`](../08-runtime-devops/docker-guide.md).

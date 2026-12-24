@@ -75,6 +75,7 @@ import { GenerationConcurrencyService } from './services/generation-concurrency.
 import { ProviderBreakerAdminController } from './controllers/provider-breaker-admin.controller';
 import { SpeechJobLockStore } from './repositories/speech-job-lock.store';
 import { MediaLinkClaimStore } from './repositories/media-link-claim.store';
+import { SpeechChainClient } from './clients/speech-chain.client';
 import { TtsVoiceCandidatesClient } from './clients/tts-voice-candidates.client';
 import { SpeechConnectorClient } from './clients/speech-connector.client';
 import { SpeechPreferencesClient } from './clients/speech-preferences.client';
@@ -82,6 +83,7 @@ import { SpeechProviderClient } from './clients/speech-provider.client';
 import { SpeechFileStoreClient } from './clients/speech-file-store.client';
 import { ImageGenerationLinkClient } from './clients/image-generation-link.client';
 import { VideoGenerationManager } from './managers/video-generation.manager';
+import { VideoProjectDispatchManager } from './managers/video-project-dispatch.manager';
 import { AttachmentInfoClient } from './clients/attachment-info.client';
 import { ChatContextGatewayManager } from './managers/chat-context-gateway.manager';
 import { ModeExecutionGatewayManager } from './managers/mode-execution-gateway.manager';
@@ -292,12 +294,14 @@ import { FileDeleteAnswerService } from '../file-turn/services/file-delete-answe
     VideoFramesClient,
     VideoDeliveryManager,
     TtsVoiceCandidatesClient,
+    SpeechChainClient,
     SpeechConnectorClient,
     SpeechPreferencesClient,
     SpeechProviderClient,
     SpeechFileStoreClient,
     ImageGenerationLinkClient,
     VideoGenerationManager,
+    VideoProjectDispatchManager,
     SpeechSynthesisManager,
     SpeechJobManager,
     SpeechJobLockStore,

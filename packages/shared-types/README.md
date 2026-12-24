@@ -200,3 +200,9 @@ other `LinkFileResultCode` is an honest refusal the chat reply explains.
 and `ConnectionToolView` (one platform for one user, never a credential), `PluginConnectionPermission` (ask, always, never),
 `InstallToolsOutcome` (how reading a platform's tools ended) and `PlatformPublishResult` (the admin's bulk publish run).
 `types/plugin-installs.type.ts` holds the shape of one installed plugin.
+
+## What a user asked of a video (2026-12-24)
+
+`events/media-intent-payloads.types.ts` is the part of a routed message that says what the user wants from a video: length,
+shape, height, style, drawn or filmed, voice, music and the picture or file to start from. Every field is optional; the
+administrator's defaults fill the rest. The highlight policy adds `providerWordMinMatchPercent` (default 80).

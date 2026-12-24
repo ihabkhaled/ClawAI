@@ -99,10 +99,14 @@ export class ProviderRecoveryManager {
         throw error;
       }
       await this.prepareProviderRetry(provider, model, plan);
-      const retryOptions =
+      const ceilinged =
         plan.ceiling === undefined
           ? executionOptions
           : withOutputCeiling(executionOptions, plan.ceiling);
+      const retryOptions =
+        plan.dropVendorTools === true && ceilinged !== undefined
+          ? { ...ceilinged, vendorToolsOff: true }
+          : ceilinged;
       try {
         return await this.trackBreaker(
           provider,

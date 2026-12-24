@@ -26,10 +26,21 @@ import {
 import { ANTHROPIC_TOOL_USE_BLOCK_TYPE } from '../constants/provider-tool.constants';
 import type { AnthropicUsageField } from '../types/anthropic-message-shape.types';
 import type {
+  AnthropicVendorSource,
+  AnthropicVendorToolUnits,
+} from '../types/anthropic-vendor-tools.types';
+import type {
   NormalizedStreamFragment,
   StreamToolCallPayload,
+  VendorToolStreamReport,
 } from '../types/provider-stream.types';
+import { VENDOR_TOOL_SOURCES_STORE_MAX } from '../../vendor-tools/constants/vendor-tool.constants';
 import { mapAnthropicStopReason } from './anthropic-messages-response.utility';
+import {
+  dedupeSources,
+  readAnthropicVendorBlockSources,
+  readAnthropicVendorToolUnitsFromUsage,
+} from './anthropic-vendor-tools.utility';
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -59,6 +70,10 @@ export class AnthropicStreamFrameReader {
   // stays absent, so "no cache field" is not read as a measured zero.
   private readonly usage = new Map<AnthropicUsageField, unknown>();
   private stopReason: string | undefined;
+  // Anthropic's own tools: units from `usage.server_tool_use` (the latest report is the running total) and the
+  // pages their result blocks carried. Read by the stream executor after the stream ends; never emitted as text.
+  private vendorUnits: AnthropicVendorToolUnits | undefined;
+  private readonly vendorSources: AnthropicVendorSource[] = [];
   private finished = false;
   // `tool_use` blocks being assembled, by the block index the frames carry. The
   // input arrives as JSON text split across `input_json_delta` frames.
@@ -68,9 +83,11 @@ export class AnthropicStreamFrameReader {
     switch (frame['type']) {
       case ANTHROPIC_EVENT_MESSAGE_START:
         this.mergeUsage(asRecord(asRecord(frame['message'])?.['usage']));
+        this.mergeVendorUnits(asRecord(frame['message'])?.['usage']);
         return;
       case ANTHROPIC_EVENT_CONTENT_BLOCK_START:
         this.startToolBlock(frame);
+        this.vendorSources.push(...readAnthropicVendorBlockSources(frame['content_block']));
         return;
       case ANTHROPIC_EVENT_CONTENT_BLOCK_DELTA:
         this.readBlockDelta(asRecord(frame['delta']), out);
@@ -79,6 +96,7 @@ export class AnthropicStreamFrameReader {
       case ANTHROPIC_EVENT_MESSAGE_DELTA:
         this.stopReason = asString(asRecord(frame['delta'])?.['stop_reason']) ?? this.stopReason;
         this.mergeUsage(asRecord(frame['usage']));
+        this.mergeVendorUnits(frame['usage']);
         return;
       case ANTHROPIC_EVENT_MESSAGE_STOP:
         this.finish(out);
@@ -86,6 +104,16 @@ export class AnthropicStreamFrameReader {
       default:
         return;
     }
+  }
+
+  /** Units of Anthropic's own tools the stream reported, or undefined when none ran. */
+  vendorToolUnits(): AnthropicVendorToolUnits | undefined {
+    return this.vendorUnits;
+  }
+
+  /** Distinct pages the stream's result blocks carried, at most `maxSources`. */
+  vendorToolSources(maxSources: number): AnthropicVendorSource[] {
+    return dedupeSources(this.vendorSources, maxSources);
   }
 
   /**
@@ -192,6 +220,24 @@ export class AnthropicStreamFrameReader {
     }
   }
 
+  // Anthropic's own tools, for the usage fragment: their units and the pages they cited (never their raw results).
+  private vendorToolsReport(): { vendorTools?: VendorToolStreamReport } {
+    const sources = this.vendorToolSources(VENDOR_TOOL_SOURCES_STORE_MAX);
+    if (this.vendorUnits === undefined && sources.length === 0) {
+      return {};
+    }
+    return {
+      vendorTools: {
+        ...(this.vendorUnits === undefined ? {} : { vendorToolUnits: this.vendorUnits }),
+        ...(sources.length === 0 ? {} : { vendorToolSources: sources }),
+      },
+    };
+  }
+
+  private mergeVendorUnits(usage: unknown): void {
+    this.vendorUnits = readAnthropicVendorToolUnitsFromUsage(usage) ?? this.vendorUnits;
+  }
+
   private mergeUsage(usage: Record<string, unknown> | null): void {
     if (usage === null) {
       return;
@@ -227,6 +273,7 @@ export class AnthropicStreamFrameReader {
       ...(usage.cacheCreationPromptTokens === undefined
         ? {}
         : { cacheCreationPromptTokens: usage.cacheCreationPromptTokens }),
+      ...this.vendorToolsReport(),
     });
   }
 }

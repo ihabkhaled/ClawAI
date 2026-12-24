@@ -91,6 +91,12 @@ ClawAI is a fully functional local-first AI orchestration platform with <!-- cou
 - Next: deploy in the order of the [runbook](../11-runbooks/runbook-convert-worker.md#first-deploy), test end to end, screenshots and video for the page
 - Waits for more server memory: Office to PDF with the same layout, running code, removing a picture's background
 
+### Video, voice, music and vendor tools (built 2026-12-24, never run end to end, video OFF)
+
+- Multi-scene video, voice chain, music with a backup, speech-to-text chain, vendor web search and code runs ([specification](video-voice-and-vendor-tools-spec.md))
+- Not done: the pictures step of a project is always skipped; the quality check is off by default; the storyboard writer uses the admin planner models, not the model the user picked; nothing is tried with a real vendor. Voice, music, captions and the judge were wired during this work and are not run yet
+- Next: finish the multi-scene part, decide the money wording (ADR-329 says charged at Start, the code holds per step), then turn on the switches in the order of the [runbook](../11-runbooks/runbook-media-job-stuck-or-vendor-down.md), run it on a test account, then show the public page
+
 ---
 
 ## Technical Debt Priorities

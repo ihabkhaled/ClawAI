@@ -2,9 +2,8 @@
  * How to recognise an image-OUTPUT model offered under an ordinary chat
  * connector, and which `IMAGE_*` capability provider generates it.
  *
- * The connector catalog has no `IMAGE` model kind (`ModelKind` is
- * `CHAT | EMBEDDING | RERANKER | TOOL`), so the composer lists
- * `models/gemini-3-pro-image`, `grok-imagine-image` and `chatgpt-image-latest`
+ * The connector catalog may list image models as ordinary CHAT models, so the composer lists
+ * `models/gemini-3-pro-image`, `gemini-nano-banana-2.1`, `grok-imagine-image` and `chatgpt-image-latest`
  * as ordinary CHAT models under GEMINI / GROK / OPENAI. Picking one sent it to
  * `/chat/completions`, which every provider refuses for an image model —
  * xAI answers `"grok-imagine-image is an image model and is therefore not

@@ -3,6 +3,7 @@ import { PrismaService } from '../../../infrastructure/database/prisma/prisma.se
 import {
   type ConnectorModel,
   type ConnectorProvider,
+  type ModelKind,
   ModelUsageTier,
   type Prisma,
 } from '../../../generated/prisma';
@@ -16,6 +17,7 @@ import {
   MODEL_UNAVAILABLE_WINDOW_MS,
 } from '../constants/model-unavailable.constants';
 import { isPricedMediaModel } from '@claw/shared-utilities';
+import { EXPOSED_PAIR_MODEL_KINDS, PICKER_MODEL_KINDS } from '../constants/model-kind.constants';
 import { newMediaModelExposure } from '../utilities/adapter-kind-fields.utility';
 import { syncKindFields } from '../utilities/sync-kind-fields.utility';
 import { syncVisionUpdate } from '../utilities/sync-vision-field.utility';
@@ -273,9 +275,9 @@ export class ConnectorModelsRepository {
   // router infrastructure or an embedding or reranker deployment. The snapshot query
   // (findAllForSnapshot) stays unfiltered on purpose because the router needs
   // infrastructure models that are never user-executable.
-  // `includeAudio` also returns kind AUDIO rows (tts, lyria, native-audio, but also
-  // whisper/transcribe/realtime); the caller keeps only the audio-OUTPUT ones.
-  async findExposedForCatalog(includeAudio = false): Promise<
+  // `includeMedia` also returns kind AUDIO, IMAGE and VIDEO rows (tts, lyria, native-audio, but also
+  // realtime); the caller keeps only the ones `isPickerKind` accepts.
+  async findExposedForCatalog(includeMedia = false): Promise<
     Array<
       ConnectorModel & {
         connector: {
@@ -294,7 +296,7 @@ export class ConnectorModelsRepository {
         },
         lifecycle: 'ACTIVE',
         exposure: 'EXPOSED',
-        kind: includeAudio ? { in: ['CHAT', 'AUDIO'] } : 'CHAT',
+        kind: includeMedia ? { in: [...PICKER_MODEL_KINDS] } : 'CHAT',
       },
       include: {
         connector: {
@@ -451,8 +453,36 @@ export class ConnectorModelsRepository {
     return { counted: counted.count, retired: retired.count };
   }
 
-  // Which of these (provider, model) pairs are real, exposed, chat-capable
-  // deployments right now. One query for the whole set, so a plan with 200
+  // The exposed, ACTIVE models of the given kinds (TRANSCRIPTION, DECISION, IMAGE, VIDEO, AUDIO):
+  // the catalogue a media model picker reads, because the chat catalog above is CHAT only.
+  async findExposedByKinds(kinds: readonly ModelKind[]): Promise<
+    Array<
+      ConnectorModel & {
+        connector: {
+          providerDefinition: { key: string; displayName: string } | null;
+        };
+      }
+    >
+  > {
+    return this.prisma.connectorModel.findMany({
+      where: {
+        connector: {
+          isEnabled: true,
+          OR: [{ providerDefinitionId: null }, { providerDefinition: { isActive: true } }],
+        },
+        lifecycle: 'ACTIVE',
+        exposure: 'EXPOSED',
+        kind: { in: [...kinds] },
+      },
+      include: {
+        connector: { select: { providerDefinition: { select: { key: true, displayName: true } } } },
+      },
+      orderBy: [{ provider: 'asc' }, { displayName: 'asc' }],
+    });
+  }
+
+  // Which of these (provider, model) pairs are real, exposed, callable
+  // deployments right now (chat, speech, image, video, transcription, decision). One query for the whole set, so a plan with 200
   // models costs one round trip. A pair that matches nothing is simply absent.
   async findExposedPairs(
     pairs: Array<{ provider: string; model: string }>,
@@ -472,7 +502,7 @@ export class ConnectorModelsRepository {
       where: {
         OR: pairFilters,
         exposure: 'EXPOSED',
-        kind: 'CHAT',
+        kind: { in: [...EXPOSED_PAIR_MODEL_KINDS] },
         lifecycle: 'ACTIVE',
         connector: { isEnabled: true },
       },

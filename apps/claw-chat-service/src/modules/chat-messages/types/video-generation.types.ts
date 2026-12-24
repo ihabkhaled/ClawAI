@@ -5,7 +5,8 @@ export type VideoGenerateRequest = {
   model: string;
   userId: string;
   isAutoMode: boolean;
-  durationSeconds: number;
+  /** Whole seconds exactly as the user asked; absent means the admin default (image-service decides). */
+  durationSeconds?: number;
   aspectRatio: string;
   threadId?: string;
   userMessageId?: string;
@@ -13,6 +14,14 @@ export type VideoGenerateRequest = {
   sourceFileId?: string;
   /** The user's own words when `prompt` was rewritten by the planner. */
   originalPrompt?: string;
+};
+
+/** Who answers the turn and when it began; every reply of the video manager carries it. */
+export type VideoTurnIdentity = {
+  provider: string;
+  model: string;
+  startTime: number;
+  usedFallback: boolean;
 };
 
 export type VideoGenerateResponse = {

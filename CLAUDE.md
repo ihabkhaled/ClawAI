@@ -43,8 +43,8 @@ working in Claude Code, plus a compact index
 > secrets and bootstrap. `npm run tunables:check` freezes the old ones (also a CI policy step). Runbook:
 > [`skills/convert-a-constant-to-a-setting.md`](skills/convert-a-constant-to-a-setting.md).
 
-> **Work lands in small slices ([rule 77](rules/77-work-lands-in-small-slices.md)).** One concern per `slice/<name>` branch and
-> worktree (`npm run slice:start`), heavy jobs through `npm run slice:queue`, pushed straight to `main` by the lead with
+> **Work lands in small slices ([rule 77](rules/77-work-lands-in-small-slices.md)).** All work sits in the **main folder
+> on `main`**, visible in Source Control, never in side copies; heavy jobs go through `npm run slice:queue`, finished work is pushed at once by the lead with
 > **no pull request** (2 to 3 related slices per commit, one landing at a time, every GitHub check read), and a batch is not done while
 > `npm run slice:status` exits 1. **Never check the whole codebase locally** (rule 77 item 14): only changed files and their workspaces; GitHub CI runs the rest.
 

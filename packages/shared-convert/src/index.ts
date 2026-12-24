@@ -13,6 +13,7 @@ export type { JobQueueLimits, JobSettingValues } from './protocol/job-limits.typ
 export {
   clampJobLimits,
   defaultJobSettings,
+  isHeavyEngine,
   isMediaEngine,
   jobLimitsFor,
   queueLimitsFor,
@@ -40,6 +41,7 @@ export {
 } from './settings/engine-settings.constants';
 export { imageEngineSettings } from './settings/image.settings';
 export { mailMergeSettings } from './settings/mail-merge.settings';
+export { motionSettings } from './settings/motion.settings';
 export { OCR_LANGUAGES } from './settings/ocr-languages.constants';
 export { ocrLanguageSettings, ocrSettings } from './settings/ocr.settings';
 export { officeEditSettings } from './settings/office-edit.settings';
@@ -48,3 +50,22 @@ export type { SentSettings, SettingValuesOf } from './settings/setting-values.ty
 export { settingValues } from './settings/setting-values.utility';
 export { slideshowSettings } from './settings/slideshow.settings';
 export { videoEngineSettings } from './settings/video.settings';
+export * from './motion';
+export {
+  ASSEMBLE_FPS,
+  ASSEMBLE_HEIGHTS,
+  ASSEMBLE_MAX_TRIM_MS,
+  ASSEMBLE_SHAPES,
+  ASSEMBLE_SPEC_MAX_BYTES,
+  ASSET_ID_PATTERN,
+  assembleSettings,
+  assembleSpecSchema,
+} from './assemble/index';
+export type {
+  AssembleCaption,
+  AssembleClip,
+  AssembleFps,
+  AssembleHeight,
+  AssembleShape,
+  AssembleSpec,
+} from './assemble/index';

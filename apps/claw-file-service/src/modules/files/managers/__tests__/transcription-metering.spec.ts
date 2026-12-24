@@ -24,12 +24,14 @@ import { TranscriptionCapabilityClient } from '../../clients/transcription-capab
 import { type File, FileIngestionStatus } from '../../../../generated/prisma';
 import { DerivedTranscriptionStatus } from '../../../../common/enums';
 import { transcribeWithGemini } from '../../adapters/gemini-transcription.adapter';
+import { transcribeWithGeminiTranscribe } from '../../adapters/gemini-transcribe.adapter';
 import { transcribeWithOpenAi } from '../../adapters/openai-transcription.adapter';
 import {
   TRANSCRIPTION_CREDIT_CHECK_UNAVAILABLE_MESSAGE,
   TRANSCRIPTION_INSUFFICIENT_CREDIT_MESSAGE,
 } from '../../constants/transcription-payg.constants';
 import { probeAudioSeconds } from '../../utilities/audio-duration.utility';
+import { normalizeSpeechBytes } from '../../utilities/stt-normalize.utility';
 import { TRANSCRIPTION_PROVIDER_FAILED_MESSAGE } from '../../constants/transcription.constants';
 
 vi.mock('../../adapters/gemini-transcription.adapter', () => ({
@@ -38,14 +40,24 @@ vi.mock('../../adapters/gemini-transcription.adapter', () => ({
 vi.mock('../../adapters/openai-transcription.adapter', () => ({
   transcribeWithOpenAi: vi.fn(),
 }));
+vi.mock('../../adapters/gemini-transcribe.adapter', () => ({
+  transcribeWithGeminiTranscribe: vi.fn(),
+}));
 
 vi.mock('../../utilities/audio-duration.utility', () => ({
   probeAudioSeconds: vi.fn(),
 }));
 
+// Nothing is converted unless a test says so (the real one runs ffmpeg).
+vi.mock('../../utilities/stt-normalize.utility', () => ({
+  normalizeSpeechBytes: vi.fn().mockResolvedValue(null),
+}));
+
 const mockedProbe = vi.mocked(probeAudioSeconds);
+const mockedNormalize = vi.mocked(normalizeSpeechBytes);
 const mockedGemini = vi.mocked(transcribeWithGemini);
 const mockedOpenAi = vi.mocked(transcribeWithOpenAi);
+const mockedGeminiTranscribe = vi.mocked(transcribeWithGeminiTranscribe);
 
 const AUDIO_PLACEHOLDER = '[Audio file: memo.webm]';
 // 2,048 bytes at the 1,000 B/s floor → a worst case of ceil(2.048) = 3 s.
@@ -54,6 +66,8 @@ const RESERVED_SECONDS = 3;
 
 const GEMINI = { provider: 'GEMINI', model: 'gemini-2.5-flash' };
 const OPENAI = { provider: 'OPENAI', model: 'gpt-4o-audio' };
+const GROQ = { provider: 'GROQ', model: 'whisper-large-v3-turbo' };
+const GEMINI_TRANSCRIBE = { provider: 'GEMINI', model: 'gemini-transcribe-1' };
 
 const buildFile = (overrides: Partial<File> = {}): File => ({
   id: 'file-1',
@@ -182,12 +196,15 @@ const paths = (h: Harness): string[] => h.wire().map((c) => c.path);
 describe('TranscriptionManager — PAYG metering', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // The length is read unless a test says ffprobe failed.
+    mockedProbe.mockResolvedValue(RESERVED_SECONDS);
   });
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
   it('OpenAI: reserves expected seconds on TRANSCRIPTION and finalizes on the measured duration', async () => {
+    mockedProbe.mockResolvedValueOnce(RESERVED_SECONDS);
     mockedOpenAi.mockResolvedValue({ text: 'hello there', durationSeconds: 1.4 });
     const h = await buildHarness(buildFile(), [OPENAI], () =>
       Promise.resolve(jsonResponse(200, heldReply(1))),
@@ -202,7 +219,7 @@ describe('TranscriptionManager — PAYG metering', () => {
       userId: 'uploader-1',
       requestId: 'transcription:file-1:OPENAI',
       provider: 'OPENAI',
-      model: 'gpt-4o-mini-transcribe',
+      model: 'gpt-transcribe',
       surface: PaygSurface.TRANSCRIPTION,
       promptTokens: 0,
       requestedMaxOutputTokens: 1,
@@ -221,7 +238,8 @@ describe('TranscriptionManager — PAYG metering', () => {
     );
   });
 
-  it('OpenAI: settles on the reserved seconds when verbose_json omits the duration', async () => {
+  it('OpenAI: settles on the probed seconds when verbose_json omits the duration', async () => {
+    mockedProbe.mockResolvedValueOnce(RESERVED_SECONDS);
     mockedOpenAi.mockResolvedValue({ text: 'hello there' });
     const h = await buildHarness(buildFile(), [OPENAI], () =>
       Promise.resolve(jsonResponse(200, heldReply(1))),
@@ -232,7 +250,7 @@ describe('TranscriptionManager — PAYG metering', () => {
     expect(h.wire()[1]?.body).toMatchObject({ audioSeconds: RESERVED_SECONDS });
   });
 
-  it('OpenAI gpt-4o-mini-transcribe: holds and settles on the locally probed seconds (no duration returned)', async () => {
+  it('OpenAI gpt-transcribe: holds and settles on the locally probed seconds (no duration returned)', async () => {
     mockedProbe.mockResolvedValueOnce(7);
     mockedOpenAi.mockResolvedValue({ text: 'hello there' });
     const h = await buildHarness(buildFile(), [OPENAI], () =>
@@ -242,8 +260,219 @@ describe('TranscriptionManager — PAYG metering', () => {
     await h.manager.handleJob({ fileId: 'file-1', userId: 'uploader-1' });
 
     const [reserve, finalize] = h.wire();
-    expect(reserve?.body).toMatchObject({ model: 'gpt-4o-mini-transcribe', audioSeconds: 7 });
+    expect(reserve?.body).toMatchObject({ model: 'gpt-transcribe', audioSeconds: 7 });
     expect(finalize?.body).toMatchObject({ audioSeconds: 7 });
+  });
+
+  it('gemini-transcribe-1: holds and settles per second (a per-minute price), never on tokens', async () => {
+    mockedProbe.mockResolvedValueOnce(9);
+    mockedGeminiTranscribe.mockResolvedValue({ text: 'hello there' });
+    const h = await buildHarness(buildFile(), [GEMINI_TRANSCRIBE], () =>
+      Promise.resolve(jsonResponse(200, heldReply(1))),
+    );
+
+    await h.manager.handleJob({ fileId: 'file-1', userId: 'uploader-1' });
+
+    const [reserve, finalize] = h.wire();
+    expect(reserve?.body).toMatchObject({
+      requestId: 'transcription:file-1:GEMINI',
+      provider: 'GEMINI',
+      model: 'gemini-transcribe-1',
+      promptTokens: 0,
+      audioSeconds: 9,
+    });
+    expect(reserve?.body.audioPromptTokens).toBeUndefined();
+    expect(finalize?.body).toMatchObject({
+      audioSeconds: 9,
+      usage: { promptTokens: 0, completionTokens: 0 },
+    });
+  });
+
+  describe('the length could not be read (ffprobe failed)', () => {
+    beforeEach(() => {
+      mockedProbe.mockResolvedValue(undefined);
+    });
+
+    // The byte worst case is 3 s: it may size the hold, it is never what the user is charged.
+    const WORDS = [
+      { startMs: 0, endMs: 1_000, text: 'hello' },
+      { startMs: 1_000, endMs: 4_200, text: 'there' },
+    ];
+
+    it('gpt-transcribe reports no length, so it is skipped: a token-priced Gemini row answers', async () => {
+      mockedGemini.mockResolvedValue({
+        text: 'from gemini',
+        usage: {
+          promptTokens: 110,
+          completionTokens: 40,
+          cachedPromptTokens: 0,
+          reasoningTokens: 0,
+        },
+      });
+      const h = await buildHarness(buildFile(), [OPENAI, GEMINI], () =>
+        Promise.resolve(jsonResponse(200, heldReply(700))),
+      );
+
+      await h.manager.handleJob({ fileId: 'file-1', userId: 'uploader-1' });
+
+      expect(mockedOpenAi).not.toHaveBeenCalled();
+      expect(paths(h)).toEqual(['reserve', 'finalize']);
+      expect(h.wire()[0]?.body).toMatchObject({ provider: 'GEMINI', model: 'gemini-2.5-flash' });
+      expect(h.wire()[1]?.body).toMatchObject({
+        usage: { promptTokens: 110, completionTokens: 40 },
+      });
+      expect(h.wire()[1]?.body).not.toHaveProperty('audioSeconds', RESERVED_SECONDS);
+    });
+
+    it('only gpt-transcribe left: nobody is called, nothing is held, nothing is charged', async () => {
+      const h = await buildHarness(buildFile(), [OPENAI], () =>
+        Promise.resolve(jsonResponse(200, heldReply(1))),
+      );
+
+      await h.manager.handleJob({ fileId: 'file-1', userId: 'uploader-1' });
+
+      expect(mockedOpenAi).not.toHaveBeenCalled();
+      expect(h.wire()).toEqual([]);
+      expect(h.files.saveExtractionResult).toHaveBeenCalledWith(
+        'file-1',
+        expect.objectContaining({ extractionError: expect.any(String) }),
+      );
+    });
+
+    it('gemini-transcribe-1 settles on the last word end, not on the worst case', async () => {
+      mockedGeminiTranscribe.mockResolvedValue({ text: 'hello there', words: WORDS });
+      const h = await buildHarness(buildFile(), [GEMINI_TRANSCRIBE], () =>
+        Promise.resolve(jsonResponse(200, heldReply(1))),
+      );
+
+      await h.manager.handleJob({ fileId: 'file-1', userId: 'uploader-1' });
+
+      const [reserve, finalize] = h.wire();
+      expect(reserve?.body).toMatchObject({ audioSeconds: RESERVED_SECONDS });
+      expect(finalize?.body).toMatchObject({ audioSeconds: 5 });
+    });
+
+    it('Groq settles on the duration it reported', async () => {
+      mockedOpenAi.mockResolvedValue({ text: 'from groq', durationSeconds: 1.2 });
+      const h = await buildHarness(buildFile(), [GROQ], () =>
+        Promise.resolve(jsonResponse(200, heldReply(1))),
+      );
+
+      await h.manager.handleJob({ fileId: 'file-1', userId: 'uploader-1' });
+
+      expect(h.wire()[1]?.body).toMatchObject({ audioSeconds: 2 });
+    });
+
+    it('an answer that measured nothing is released: the user is not charged the worst case', async () => {
+      mockedGeminiTranscribe.mockResolvedValue({ text: 'hello there' });
+      const h = await buildHarness(buildFile(), [GEMINI_TRANSCRIBE], () =>
+        Promise.resolve(jsonResponse(200, heldReply(1))),
+      );
+
+      await h.manager.handleJob({ fileId: 'file-1', userId: 'uploader-1' });
+
+      expect(paths(h)).toEqual(['reserve', 'release']);
+      expect(h.files.saveExtractionResult).toHaveBeenCalledWith(
+        'file-1',
+        expect.objectContaining({ extractedText: 'hello there', extractionError: null }),
+      );
+    });
+
+    it('the converted audio is read when the original could not be', async () => {
+      mockedProbe.mockResolvedValueOnce(undefined).mockResolvedValueOnce(6);
+      mockedOpenAi.mockResolvedValue({ text: 'hello there' });
+      mockedNormalize.mockResolvedValueOnce({ base64: 'Y29udmVydGVk', mimeType: 'audio/wav' });
+      const h = await buildHarness(buildFile(), [OPENAI], () =>
+        Promise.resolve(jsonResponse(200, heldReply(1))),
+      );
+
+      await h.manager.handleJob({ fileId: 'file-1', userId: 'uploader-1' });
+
+      const [reserve, finalize] = h.wire();
+      expect(reserve?.body).toMatchObject({ model: 'gpt-transcribe', audioSeconds: 6 });
+      expect(finalize?.body).toMatchObject({ audioSeconds: 6 });
+    });
+  });
+
+  it('a failed vendor releases its hold and the next one answers: one finalize, one charge', async () => {
+    mockedGeminiTranscribe.mockRejectedValue(
+      Object.assign(new Error('Request failed with status code 404'), {
+        response: { status: 404 },
+      }),
+    );
+    mockedOpenAi.mockResolvedValue({ text: 'from groq', durationSeconds: 4 });
+    let n = 0;
+    const h = await buildHarness(buildFile(), [GEMINI_TRANSCRIBE, GROQ, OPENAI], () => {
+      n += 1;
+      return Promise.resolve(
+        jsonResponse(200, { ...(heldReply(1) as object), reservationId: `res-${String(n)}` }),
+      );
+    });
+
+    await h.manager.handleJob({ fileId: 'file-1', userId: 'uploader-1' });
+
+    expect(paths(h)).toEqual(['reserve', 'release', 'reserve', 'finalize']);
+    const [first, release, second, finalize] = h.wire();
+    expect(first?.body.requestId).toBe('transcription:file-1:GEMINI');
+    expect(release?.body.reservationId).toBe('res-1');
+    expect(second?.body).toMatchObject({
+      requestId: 'transcription:file-1:GROQ',
+      model: 'whisper-large-v3-turbo',
+    });
+    expect(finalize?.body).toMatchObject({ reservationId: 'res-2', audioSeconds: 4 });
+    expect(mockedOpenAi).toHaveBeenCalledTimes(1);
+  });
+
+  it('a vendor with no price is passed over without a hold, and the next priced vendor answers', async () => {
+    mockedOpenAi.mockResolvedValue({ text: 'from groq', durationSeconds: 3 });
+    let n = 0;
+    const h = await buildHarness(buildFile(), [GEMINI_TRANSCRIBE, GROQ], () => {
+      n += 1;
+      return Promise.resolve(
+        n === 1
+          ? jsonResponse(402, { errorCode: BillingErrorCode.PAYG_MODEL_UNPRICED })
+          : jsonResponse(200, heldReply(1)),
+      );
+    });
+
+    await h.manager.handleJob({ fileId: 'file-1', userId: 'uploader-1' });
+
+    expect(mockedGeminiTranscribe).not.toHaveBeenCalled();
+    expect(paths(h)).toEqual(['reserve', 'reserve', 'finalize']);
+    expect(h.wire()[1]?.body.requestId).toBe('transcription:file-1:GROQ');
+    expect(h.files.saveExtractionResult).toHaveBeenCalledWith(
+      'file-1',
+      expect.objectContaining({ extractedText: 'from groq', extractionError: null }),
+    );
+  });
+
+  it('every vendor unpriced: no provider is called, nothing is held, the user hears the check could not run', async () => {
+    const h = await buildHarness(buildFile(), [GEMINI_TRANSCRIBE, GROQ, OPENAI], () =>
+      Promise.resolve(jsonResponse(402, { errorCode: BillingErrorCode.PAYG_MODEL_UNPRICED })),
+    );
+
+    await h.manager.handleJob({ fileId: 'file-1', userId: 'uploader-1' });
+
+    expect(mockedGeminiTranscribe).not.toHaveBeenCalled();
+    expect(mockedOpenAi).not.toHaveBeenCalled();
+    expect(paths(h)).toEqual(['reserve', 'reserve', 'reserve']);
+    expect(failedPayload(h).reasonCode).toBe('CREDIT_CHECK_UNAVAILABLE');
+  });
+
+  it('an empty wallet still ends the walk at once, never passing the bill to a second vendor', async () => {
+    const h = await buildHarness(buildFile(), [GEMINI_TRANSCRIBE, GROQ], () =>
+      Promise.resolve(
+        jsonResponse(402, {
+          errorCode: BillingErrorCode.PAYG_CREDIT_EXHAUSTED,
+          availableMicroUsd: 0,
+        }),
+      ),
+    );
+
+    await h.manager.handleJob({ fileId: 'file-1', userId: 'uploader-1' });
+
+    expect(paths(h)).toEqual(['reserve']);
+    expect(failedPayload(h).reasonCode).toBe('INSUFFICIENT_CREDIT');
   });
 
   it('Gemini: sends the GRANTED ceiling and finalizes on usageMetadata tokens', async () => {
@@ -534,13 +763,13 @@ describe('TranscriptionManager.transcribeDerivedAudio — video audio track', ()
     vi.unstubAllGlobals();
   });
 
-  it('OpenAI: holds the measured seconds under a video-scoped request id and returns segments', async () => {
+  it('Groq: holds the measured seconds under a video-scoped request id and returns segments', async () => {
     mockedOpenAi.mockResolvedValue({
       text: 'hi there',
       durationSeconds: 41.2,
       segments: [{ startMs: 0, endMs: 2_000, text: 'hi there' }],
     });
-    const h = await buildHarness(buildFile(), [OPENAI], () =>
+    const h = await buildHarness(buildFile(), [GROQ], () =>
       Promise.resolve(jsonResponse(200, heldReply(1))),
     );
 
@@ -550,13 +779,13 @@ describe('TranscriptionManager.transcribeDerivedAudio — video audio track', ()
       status: DerivedTranscriptionStatus.TRANSCRIBED,
       text: 'hi there',
       segments: [{ startMs: 0, endMs: 2_000, text: 'hi there' }],
-      provider: 'OPENAI',
-      model: 'whisper-1',
+      provider: 'GROQ',
+      model: 'whisper-large-v3-turbo',
     });
     const [reserve, finalize] = h.wire();
     expect(reserve?.body).toMatchObject({
       userId: 'uploader-1',
-      requestId: 'transcription:video-1:video-audio:OPENAI',
+      requestId: 'transcription:video-1:video-audio:GROQ',
       surface: PaygSurface.TRANSCRIPTION,
       audioSeconds: 42,
     });
@@ -595,7 +824,7 @@ describe('TranscriptionManager.transcribeDerivedAudio — video audio track', ()
   });
 
   it('a 402 is a FAILED outcome with the readable reason — no provider call, no row write', async () => {
-    const h = await buildHarness(buildFile(), [OPENAI], () =>
+    const h = await buildHarness(buildFile(), [GROQ], () =>
       Promise.resolve(
         jsonResponse(402, {
           errorCode: BillingErrorCode.PAYG_CREDIT_EXHAUSTED,
@@ -616,7 +845,7 @@ describe('TranscriptionManager.transcribeDerivedAudio — video audio track', ()
 
   it('a provider error releases the hold and comes back FAILED', async () => {
     mockedOpenAi.mockRejectedValue(new Error('upstream 500'));
-    const h = await buildHarness(buildFile(), [OPENAI], () =>
+    const h = await buildHarness(buildFile(), [GROQ], () =>
       Promise.resolve(jsonResponse(200, heldReply(1))),
     );
 
@@ -640,7 +869,7 @@ describe('TranscriptionManager.transcribeDerivedAudio — video audio track', ()
   });
 
   it('a derived track over the byte ceiling is refused before any lookup', async () => {
-    const h = await buildHarness(buildFile(), [OPENAI], () =>
+    const h = await buildHarness(buildFile(), [GROQ], () =>
       Promise.resolve(jsonResponse(200, heldReply(1))),
     );
     const outcome = await h.manager.transcribeDerivedAudio({
@@ -680,7 +909,7 @@ describe('TranscriptionManager.transcribeDerivedAudio — cancelled video (pack 
       expect(signal.aborted).toBe(true);
       throw Object.assign(new Error('canceled'), { code: 'ERR_CANCELED' });
     });
-    const h = await buildHarness(buildFile(), [GEMINI, OPENAI], () =>
+    const h = await buildHarness(buildFile(), [GEMINI, GROQ], () =>
       Promise.resolve(jsonResponse(200, heldReply(700))),
     );
 
@@ -694,21 +923,22 @@ describe('TranscriptionManager.transcribeDerivedAudio — cancelled video (pack 
     expect(mockedOpenAi).not.toHaveBeenCalled();
   });
 
-  it('an answer that races the cancel is released as CANCELLED, not finalized', async () => {
+  it('an answer that races the cancel was billed by the vendor: the hold is FINALIZED on what it measured, never released', async () => {
     const controller = new AbortController();
     mockedOpenAi.mockImplementation(async () => {
       controller.abort();
       return { text: 'hi there', durationSeconds: 41 };
     });
-    const h = await buildHarness(buildFile(), [OPENAI], () =>
+    const h = await buildHarness(buildFile(), [GROQ], () =>
       Promise.resolve(jsonResponse(200, heldReply(1))),
     );
 
     const outcome = await h.manager.transcribeDerivedAudio(derived(controller.signal));
 
-    expect(outcome).toEqual({ status: DerivedTranscriptionStatus.CANCELLED, holdReleased: true });
-    expect(paths(h)).toEqual(['reserve', 'release']);
-    expect(h.wire()[1]?.body).toEqual({ reservationId: 'res-1', reason: 'CANCELLED' });
+    expect(outcome).toEqual({ status: DerivedTranscriptionStatus.CANCELLED, holdReleased: false });
+    expect(paths(h)).toEqual(['reserve', 'finalize']);
+    expect(h.wire()[1]?.body).toMatchObject({ reservationId: 'res-1' });
+    expect(paths(h)).not.toContain('release');
   });
 
   it('cancelled before the call: no lookup, no hold, no provider', async () => {

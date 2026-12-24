@@ -2,6 +2,7 @@ import type { FileCapability } from '../capability.types';
 import { ARCHIVE_CAPABILITIES } from './archive';
 import { AUDIO_CAPABILITIES } from './audio';
 import { COMPARE_CAPABILITIES } from './compare';
+import { COMPOSE_CAPABILITIES } from './compose';
 import { CREATE_CAPABILITIES } from './create';
 import { DATA_CAPABILITIES } from './data';
 import { IMAGE_CAPABILITIES } from './image';
@@ -39,4 +40,5 @@ export const FILE_CAPABILITY_MATRIX: readonly FileCapability[] = [
   ...OFFICE_CAPABILITIES,
   ...OCR_CAPABILITIES,
   ...PROJECT_CAPABILITIES,
+  ...COMPOSE_CAPABILITIES,
 ];

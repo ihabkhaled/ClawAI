@@ -6,10 +6,13 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import { RabbitMQModule } from '@claw/shared-rabbitmq';
 import { EntitlementsModule, PermissionGuard } from '@claw/shared-entitlements';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import type { IncomingMessage } from 'node:http';
 
 import { AppConfig } from './config/app.config';
 import { PrismaModule } from '../infrastructure/database/prisma/prisma.module';
+import { PrismaService } from '../infrastructure/database/prisma/prisma.service';
+import { createPaygFinalizeStore } from '../infrastructure/payg/payg-finalize.store';
 import { RedisModule } from '../infrastructure/redis/redis.module';
 import { ClamavModule } from '../infrastructure/clamav/clamav.module';
 
@@ -19,12 +22,14 @@ import { GlobalExceptionFilter } from './filters/global-exception.filter';
 import { LoggingInterceptor } from './interceptors/logging.interceptor';
 
 import { FileManageModule } from '../modules/file-manage/file-manage.module';
+import { ComposeModule } from '../modules/compose/compose.module';
 import { FileTransformModule } from '../modules/file-transform/file-transform.module';
 import { FilesModule } from '../modules/files/files.module';
 import { HealthModule } from '../modules/health/health.module';
 import { MetricsModule } from '../modules/metrics/metrics.module';
 import { ArtifactsModule } from '../modules/artifacts/artifacts.module';
 import { AccountDeletionModule } from '../modules/account-deletion/account-deletion.module';
+import { fileSettingsRegistry } from '../modules/tunable-settings/settings/file.settings';
 import { FileTunableSettingsModule } from '../modules/tunable-settings/tunable-settings.module';
 
 @Module({
@@ -77,14 +82,32 @@ import { FileTunableSettingsModule } from '../modules/tunable-settings/tunable-s
     FilesModule,
     FileManageModule,
     FileTransformModule,
+    ComposeModule,
     HealthModule,
     MetricsModule,
     FileTunableSettingsModule,
     ArtifactsModule,
     AccountDeletionModule,
-    EntitlementsModule.forRoot({
-      authServiceUrl: AppConfig.get().AUTH_SERVICE_URL,
-      interServiceToken: AppConfig.get().INTER_SERVICE_AUTH_TOKEN,
+    EntitlementsModule.forRootAsync({
+      imports: [FileTunableSettingsModule],
+      inject: [CachedSettingsReader, PrismaService],
+      // The settle-retry numbers are registry settings (rule 76): read on every use, so an edit applies at once.
+      useFactory: (reader: CachedSettingsReader, prisma: PrismaService) => ({
+        authServiceUrl: AppConfig.get().AUTH_SERVICE_URL,
+        interServiceToken: AppConfig.get().INTER_SERVICE_AUTH_TOKEN,
+        finalizeRetryBaseDelayMs: () =>
+          reader.get(fileSettingsRegistry.settings.paygFinalizeRetryBaseDelayMs),
+        finalizeRetryMaxDelayMs: () =>
+          reader.get(fileSettingsRegistry.settings.paygFinalizeRetryMaxDelayMs),
+        finalizeRetryMaxPending: () =>
+          reader.get(fileSettingsRegistry.settings.paygFinalizeRetryMaxPending),
+        finalizeReplayIntervalMs: () =>
+          reader.get(fileSettingsRegistry.settings.paygFinalizeReplayIntervalMs),
+        finalizeReplayBatchSize: () =>
+          reader.get(fileSettingsRegistry.settings.paygFinalizeReplayBatchSize),
+        // Settles auth-service has not confirmed survive a restart (shared-entitlements PaygFinalizeStore).
+        finalizeStore: createPaygFinalizeStore(prisma),
+      }),
     }),
     ThrottlerModule.forRoot(
       buildThrottlerOptions({

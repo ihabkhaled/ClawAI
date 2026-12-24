@@ -93,3 +93,11 @@ consistency is fine).
 **How to apply.** During impact analysis, list each cross-service datum and its
 transport. See [architecture-decisions](architecture-decisions.md) and
 [rabbitmq-lessons](rabbitmq-lessons.md).
+
+### A new optional field is dropped silently (2026-12-24, recurring)
+
+**What happened.** Services, loggers and event publishers copy fields one by one, so a new optional field vanished and typecheck passed.
+In the same way, an early return for a re-routed answer skipped a later step.
+
+**How to apply.** After adding a field, search the service mapping, the response logger and the completion event, then prove it with a real
+request. A new step after the answer must run for every final answer.

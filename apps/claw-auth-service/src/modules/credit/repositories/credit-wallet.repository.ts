@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { type CreditLedgerEntry, type UserCreditWallet } from '../../../generated/prisma';
-import { type CreditMovementStep } from '../types/credit.types';
+import { type CreditMovementStep, type CreditStateGate } from '../types/credit.types';
 import { availableMicroUsd } from '../utilities/credit-bucket.utility';
 
 /**
@@ -86,13 +86,22 @@ export class CreditWalletRepository {
    * sweep the unused grant AND credit the new one as one event: a crash between
    * them would either bank an allowance meant to expire or take one away
    * without replacing it.
+   *
+   * An optional `gate` runs FIRST, inside the same transaction: a hold's state change (RESERVED to FINALIZED or
+   * RELEASED). When it reports 0 rows nothing is written and `null` comes back; when a later step fails the
+   * database rolls the state change back with it. So a hold is never marked settled with its money still held,
+   * and never marked released without the ledger row that says why.
    */
   async applyMovements(
     walletId: string,
     steps: readonly CreditMovementStep[],
+    gate?: CreditStateGate,
   ): Promise<UserCreditWallet | null> {
     this.logger.debug(`applyMovements: wallet=${walletId} steps=${String(steps.length)}`);
     return this.prisma.$transaction(async (tx) => {
+      if (gate !== undefined && (await gate(tx)) === 0) {
+        return null;
+      }
       // `null` only survives an EMPTY sequence, which is a caller bug rather
       // than a runtime condition. Returning it beats throwing from a repository.
       let current: UserCreditWallet | null = null;

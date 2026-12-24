@@ -17,3 +17,4 @@ export { ProviderUnsupportedParameterException } from './provider-unsupported-pa
 export { ProviderModelUnavailableException } from './provider-model-unavailable.exception';
 export { RuntimeRunStoppedException } from './runtime-run-stopped.exception';
 export { GenerationConcurrencyExceededException } from './generation-concurrency-exceeded.exception';
+export { ProviderVendorToolRejectedException } from './provider-vendor-tool-rejected.exception';

@@ -711,6 +711,7 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     youtubeScheduleMaxDaysAhead: '予約アップロード：開始を指定できる最大日数',
     maxSearchesPerJob: '1件のジョブで実行できるウェブ検索の最大数',
     candidatesPerClip: 'リクエストされたクリップ1本あたりの候補数',
+    providerWordMinMatchPercent: '提供元の単語時刻を使うために一致が必要な単語の割合 (%)',
     maxCandidates: '1件のジョブで絞り込む候補の最大数',
     deniedPlatforms: 'ブロックするプラットフォーム',
     deniedPlatformsHint: 'プラットフォーム名をカンマで区切って入力します。',

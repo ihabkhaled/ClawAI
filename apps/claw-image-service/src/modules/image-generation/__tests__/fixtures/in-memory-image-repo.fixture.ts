@@ -59,6 +59,7 @@ export type InMemoryImageRepo = {
   createAsset: Mock;
   createReferenceAsset: Mock;
   findReferenceAsset: Mock;
+  findAdditionalReferenceAssets: Mock;
   findMaskAsset: Mock;
   findByUserId: Mock;
   countByUserId: Mock;
@@ -184,6 +185,7 @@ export const buildInMemoryImageRepo = (
     findReferenceAsset: vi.fn((generationId: string) =>
       Promise.resolve(references.get(generationId) ?? null),
     ),
+    findAdditionalReferenceAssets: vi.fn().mockResolvedValue([]),
     findMaskAsset: vi.fn((generationId: string) =>
       Promise.resolve(masks.get(generationId) ?? null),
     ),

@@ -1,4 +1,5 @@
 import { type ModelCostRates } from '@claw/shared-types';
+import { hasUsablePricing } from '@claw/shared-utilities';
 import { type ModelCostVersion } from '../../../generated/prisma';
 import { PRISMA_TO_SHARED_COST_CLASS } from '../constants/model-cost.constants';
 import { type ModelCostRateInput, type ModelCostSnapshot } from '../types/model-cost.types';
@@ -84,6 +85,10 @@ export function carryOverRates(
       requested.searchCallPerUnitMicroUsd,
       replaced?.searchCallPerUnitMicroUsd,
     ),
+    codeRunPerUnitMicroUsd: next(
+      requested.codeRunPerUnitMicroUsd,
+      replaced?.codeRunPerUnitMicroUsd,
+    ),
     ttsPerCharacterMicroUsd: next(
       requested.ttsPerCharacterMicroUsd,
       replaced?.ttsPerCharacterMicroUsd,
@@ -106,9 +111,11 @@ function toSafeNumber(value: bigint | null): number | null {
   return Number(value);
 }
 
-// A model is PRICED when both the input and output rates are known. Anything
-// less cannot bound a request's cost, and an unbounded cost on a limited plan is
-// a liability — never a free model.
+// A model is PRICED when both the input and output rates are known, or when it is priced per
+// artifact (a picture, a second of audio or video, a character of speech: `isPerUnitPriced`). Anything
+// less cannot bound a request's cost, and an unbounded cost on a limited plan is a liability —
+// never a free model. A per-unit price published through the admin form with no token rates is
+// priced; before this it read as UNPRICED and the wallet refused it.
 export function toModelCostSnapshot(record: ModelCostVersion): ModelCostSnapshot {
   const rates: ModelCostRates = {
     provider: record.provider,
@@ -142,7 +149,9 @@ export function toModelCostSnapshot(record: ModelCostVersion): ModelCostSnapshot
   };
   return {
     ...rates,
-    isPriced: rates.inputPerMillionMicroUsd !== null && rates.outputPerMillionMicroUsd !== null,
+    // Own column, apart from plugin tool turns and search; null = none published, 0 = a known zero.
+    codeRunPerUnitMicroUsd: toSafeNumber(record.codeRunPerUnitMicroUsd),
+    isPriced: hasUsablePricing(rates),
     // A row read from the registry IS this model's own published price.
     // Only providerFallbackSnapshot sets this true.
     isFallbackRate: false,
@@ -171,6 +180,7 @@ export function ratesAreUnchanged(record: ModelCostVersion, incoming: ModelCostR
     record.videoPerUnitMicroUsd === incoming.videoPerUnitMicroUsd &&
     record.toolCallPerUnitMicroUsd === incoming.toolCallPerUnitMicroUsd &&
     record.searchCallPerUnitMicroUsd === incoming.searchCallPerUnitMicroUsd &&
+    (record.codeRunPerUnitMicroUsd ?? null) === (incoming.codeRunPerUnitMicroUsd ?? null) &&
     record.ttsPerCharacterMicroUsd === incoming.ttsPerCharacterMicroUsd
   );
 }

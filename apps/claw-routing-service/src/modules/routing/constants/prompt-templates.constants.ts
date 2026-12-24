@@ -21,8 +21,8 @@ CLOUD MODELS (paid, internet required, higher quality):
 - GEMINI / gemini-2.5-flash (fast, multimodal, best for image/video, web search, YouTube, file analysis)
 
 IMAGE GENERATION MODELS (generate images from text prompts):
-- IMAGE_OPENAI / gpt-image-1 (best quality, photorealistic images, OpenAI GPT Image)
-- IMAGE_GEMINI / gemini-2.5-flash-image (Google Gemini 2.5 image generation)
+- IMAGE_OPENAI / gpt-image-2.6-flare (best quality, photorealistic images, OpenAI GPT Image)
+- IMAGE_GEMINI / gemini-nano-banana-2.1 (Google Nano Banana 2.1 image generation)
 - IMAGE_LOCAL / sdxl-turbo (local Stable Diffusion, free, no internet, lower quality)
 
 Healthy providers: {healthyProviders}
@@ -77,8 +77,8 @@ DOMAIN-SPECIFIC:
 ROUTING RULES (follow strictly, in priority order):
 
 1. IMAGE GENERATION (highest priority - detect these first):
-   - Any request to generate, create, draw, make, paint, render, design an image -> IMAGE_GEMINI / gemini-2.5-flash-image
-   - Art style keywords (photorealistic, watercolor, pixel art, etc.) -> IMAGE_GEMINI / gemini-2.5-flash-image
+   - Any request to generate, create, draw, make, paint, render, design an image -> IMAGE_GEMINI / gemini-nano-banana-2.1
+   - Art style keywords (photorealistic, watercolor, pixel art, etc.) -> IMAGE_GEMINI / gemini-nano-banana-2.1
 
 2. FILE GENERATION:
    - Create/generate/export/save a file/document/PDF/CSV/DOCX/report -> FILE_GENERATION / auto

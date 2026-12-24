@@ -2,21 +2,23 @@
 
 import { ImageOff } from 'lucide-react';
 
-import { ImageMaskRefusalCode } from '@/enums/image-mask-refusal-code.enum';
 import { useTranslation } from '@/lib/i18n';
 import type { ImageMaskRefusalNoticeProps } from '@/types/image-mask-editor.types';
+import { imageRefusalTextFor } from '@/utilities/image-mask-refusal.utility';
 
 /**
- * The reply when a masked edit was refused (image-service 422): the mask did
- * not fit the image, or the model behind the edit cannot take a mask. Shown in
- * the transcript, translated, replacing the English fallback chat-service stores.
+ * The reply when a picture request was refused (image-service 422 or 503): the mask
+ * did not fit the image, the model cannot take a mask, too many pictures were attached
+ * (the maximum is named) or pictures are switched off. Shown in the transcript,
+ * translated, replacing the English fallback chat-service stores.
  */
-export function ImageMaskRefusalNotice({ code }: ImageMaskRefusalNoticeProps): React.ReactElement {
+export function ImageMaskRefusalNotice({
+  code,
+  max,
+}: ImageMaskRefusalNoticeProps): React.ReactElement {
   const { t } = useTranslation();
-  const body =
-    code === ImageMaskRefusalCode.MaskInvalid
-      ? t('chat.maskEdit.refusal.invalid')
-      : t('chat.maskEdit.refusal.notSupported');
+  const { key, params } = imageRefusalTextFor(code, max ?? null);
+  const body = t(key, params);
 
   return (
     <section

@@ -1599,6 +1599,14 @@ with the estimated times: 17% to 23% on three clear talks, **52% on two fast mul
 8 s pieces and a text-model filter did not help new videos; word-level timing did. Whisper word times cost too much
 and the isolated worker cannot reach local speech, so the next step uses a forced aligner.
 
+**Word times from the speech vendor (2026-12-24, media-tools slice, part T1).** file-service's `transcribe-chunk` for the Highlight
+payer returns `words` (`{startMs,endMs,text}`, from the piece's start) when `gemini-transcribe-1` or Groq turbo answered.
+`HighlightTranscribeManager` matches them to the stored text's own words (case and punctuation ignored, a short look-ahead,
+at least `providerWordMinMatchPercent` of the spoken words found: a policy setting, default 80, 50 to 100, with a field in the admin policy editor) and stores the full stops they time in `word_stops`, for any language whose text
+carries `. ? ! …`. A piece that has them skips the aligner below. With no `words` (a vendor without times, an older
+file-service, words that do not fit, or `wordTimingEnabled` off) the piece takes the path described next, unchanged.
+Log line, counts only: `vendor word times jobId=… seq=… withTimes=N/M stops=K`.
+
 **Word timing by forced alignment (ADR-247 second amendment, built 2026-12-01,
 [record](../qa-evidence/2026-12-01-highlight-word-timing.md)).** After a unit's pieces are heard, TRANSCRIBE aligns
 each **English** piece that has a full stop between two words to its own audio, on the worker's CPU

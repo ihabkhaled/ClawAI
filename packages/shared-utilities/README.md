@@ -20,6 +20,10 @@ exposure migration both use it, and sync never marks a known priced media model 
 
 `gemini-nano-banana-2.1` is a priced Gemini image model and the image pattern recognises the `gemini-nano-banana*` id.
 
+## Image edit capabilities (2026-12-24)
+
+`IMAGE_EDIT_CAPABILITIES` (`image-output-model/`) is the one table that says which image provider can use a reference picture, which can take a mask, how many pictures each takes (`maxReferences`) and which model does the edit (`imageEditModelFor`). Order: Gemini (14 pictures, `gemini-nano-banana-2.1`), OpenAI (1, mask, `gpt-image-2.6-flare`; `gpt-image-2.5`/`2.6` ids are kept), Grok (1, no mask, `grok-imagine-image`), local SD (1), ComfyUI (none). Routing, chat-service and image-service all read it. `gpt-image-2.6-flare` and `-sunburst` are in the priced OpenAI set.
+
 ## Generation mentions read in one pass (2026-11-29)
 
 `generation-request/` no longer holds a pattern that re-reads a run of spaces from each of its

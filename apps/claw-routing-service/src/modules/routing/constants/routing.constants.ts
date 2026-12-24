@@ -42,8 +42,8 @@ export const MODEL_RESOURCE_PREFIX_PATTERN = /^models\//u;
 // OpenAI's current image model. NOT dall-e-3: OpenAI retired DALL-E for new
 // keys ("The model 'dall-e-3' does not exist"). Must match image-service's
 // IMAGE_MODEL_OPENAI (apps/claw-image-service/src/common/constants/image.constants.ts).
-export const IMAGE_MODEL_OPENAI = 'gpt-image-1';
-export const IMAGE_MODEL_IMAGEN = 'gemini-2.5-flash-image';
+export const IMAGE_MODEL_OPENAI = 'gpt-image-2.6-flare';
+export const IMAGE_MODEL_IMAGEN = 'gemini-nano-banana-2.1';
 export const IMAGE_MODEL_SD_LOCAL = 'sdxl-turbo';
 
 // The image-generation keyword table moved to `@claw/shared-utilities`
@@ -92,8 +92,8 @@ CLOUD MODELS (paid, internet required, higher quality):
 - DEEPSEEK / deepseek-chat (strong coding and math, very low cost)
 
 IMAGE GENERATION MODELS (generate images from text prompts):
-- IMAGE_OPENAI / gpt-image-1 (best quality, photorealistic images, OpenAI GPT Image)
-- IMAGE_GEMINI / gemini-2.5-flash-image (Google Gemini 2.5 image generation)
+- IMAGE_OPENAI / gpt-image-2.6-flare (best quality, photorealistic images, OpenAI GPT Image)
+- IMAGE_GEMINI / gemini-nano-banana-2.1 (Google Nano Banana 2.1 image generation)
 - IMAGE_LOCAL / sdxl-turbo (local Stable Diffusion, free, no internet, lower quality)
 
 Healthy providers: {healthyProviders}
@@ -103,9 +103,9 @@ ROUTING RULES (follow strictly, in priority order):
 MENTION VS REQUEST (applies to image, file and video generation): generate only when the user directly asks the assistant to make it. Words like "create files", "create videos", "generate images" inside a feature list, notes, a brief, or a post being drafted ("Say also … create files, pdf …") are topics: treat the message as a TEXT TASK.
 
 IMAGE GENERATION (highest priority — detect these first, but only for a direct request):
-- Any request to generate, create, draw, make, paint, render, design an image/picture/photo/portrait/illustration/sketch/art/logo/poster → IMAGE_GEMINI / gemini-2.5-flash-image
-- "generate similar to this", "recreate this image", "make one like this" (referencing attached files) → IMAGE_GEMINI / gemini-2.5-flash-image
-- "generate image", "create picture", "draw me", "make a photo" → IMAGE_GEMINI / gemini-2.5-flash-image
+- Any request to generate, create, draw, make, paint, render, design an image/picture/photo/portrait/illustration/sketch/art/logo/poster → IMAGE_GEMINI / gemini-nano-banana-2.1
+- "generate similar to this", "recreate this image", "make one like this" (referencing attached files) → IMAGE_GEMINI / gemini-nano-banana-2.1
+- "generate image", "create picture", "draw me", "make a photo" → IMAGE_GEMINI / gemini-nano-banana-2.1
 
 FILE GENERATION:
 - Create/generate/export/save a file/document/PDF/CSV/DOCX/report → FILE_GENERATION / auto

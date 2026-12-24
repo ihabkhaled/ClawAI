@@ -517,7 +517,7 @@ export const FA_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'providers-and-fallback',
           heading: 'چند ارائه‌دهنده پشت یک درخواست',
           paragraphs: [
-            'درخواست‌های تصویر می‌توانند با مدل‌های تصویری Gemini، مدل gpt-image-1 از OpenAI، مدل Grok Imagine از xAI یا مدل‌های محلی Stable Diffusion (SDXL-Turbo و یک گردش کار ComfyUI) روی سخت‌افزار خودتان پاسخ داده شوند. اگر ارائه‌دهندهٔ انتخاب‌شده ناموفق باشد، درخواست به جای برگرداندن خطا به ارائه‌دهندهٔ بعدی می‌رود — اول ابری، سپس محلی.',
+            'درخواست‌های تصویر می‌توانند با مدل‌های تصویری Gemini، مدل gpt-image-2.6 از OpenAI، مدل Grok Imagine از xAI یا مدل‌های محلی Stable Diffusion (SDXL-Turbo و یک گردش کار ComfyUI) روی سخت‌افزار خودتان پاسخ داده شوند. اگر ارائه‌دهندهٔ انتخاب‌شده ناموفق باشد، درخواست به جای برگرداندن خطا به ارائه‌دهندهٔ بعدی می‌رود — اول ابری، سپس محلی.',
             'اگر خودتان مدل تصویری مشخصی را انتخاب کنید، همان مدل استفاده می‌شود، حتی اگر پرامپت کلیدواژهٔ آشکاری دربارهٔ تصویر نداشته باشد.',
           ],
         },
@@ -540,7 +540,7 @@ export const FA_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: 'کدام مدل‌ها تصاویر را تولید می‌کنند؟',
           answer:
-            'مدل‌های تصویری Gemini، مدل gpt-image-1 از OpenAI، مدل Grok Imagine از xAI و مدل‌های محلی Stable Diffusion. اینکه کدام‌یک در دسترس باشند به پیکربندی اپراتور بستگی دارد.',
+            'مدل‌های تصویری Gemini، مدل gpt-image-2.6 از OpenAI، مدل Grok Imagine از xAI و مدل‌های محلی Stable Diffusion. اینکه کدام‌یک در دسترس باشند به پیکربندی اپراتور بستگی دارد.',
         },
         {
           question: 'آیا می‌توانم تصویری را که از قبل دارم ویرایش کنم؟',

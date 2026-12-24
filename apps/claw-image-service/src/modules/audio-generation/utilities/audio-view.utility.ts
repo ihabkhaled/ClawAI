@@ -34,6 +34,7 @@ export function toAudioView(row: AudioGenerationRecord): AudioGenerationView {
 /** The contract chat-service polls: `GET /internal/audio/:id`. */
 export function toAudioInternalView(row: AudioGenerationRecord): AudioInternalView {
   const output = row.assets.at(0);
+  const voice = row.answeredVoice ?? row.voice;
   return {
     id: row.id,
     status: row.status,
@@ -46,8 +47,10 @@ export function toAudioInternalView(row: AudioGenerationRecord): AudioInternalVi
         }),
     ...(row.errorCode === null ? {} : { errorCode: row.errorCode }),
     ...(row.errorMessage === null ? {} : { errorMessage: row.errorMessage }),
-    provider: row.provider,
-    model: row.model,
+    // The vendor and model that really answered; a row not yet answered shows what it asked for.
+    provider: row.answeredProvider ?? row.provider,
+    model: row.answeredModel ?? row.model,
+    ...(voice === null ? {} : { voice }),
     kind: row.kind,
   };
 }

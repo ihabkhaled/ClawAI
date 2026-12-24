@@ -51,6 +51,9 @@ poll/stream/mutation paths.
    `apps/claw-file-service/src/infrastructure/clamav/clamav.client.ts`,
    [`docs/11-runbooks/runbook-clamav-unreachable.md`](../docs/11-runbooks/runbook-clamav-unreachable.md).
 
+- **Database and ORM error text never reaches a user and is never stored as chat content.** They get a plain translated message; the detail
+  goes to the log (owner, 2026-12-06).
+
 ## Prohibited patterns
 
 - `catch (e) {}` or `catch (e) { return null }` with no log.

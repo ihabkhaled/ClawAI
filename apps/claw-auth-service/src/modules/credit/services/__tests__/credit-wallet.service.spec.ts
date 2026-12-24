@@ -48,19 +48,27 @@ const makeFakeRepository = (seed: Partial<Record<string, bigint>> = {}) => {
     ledger,
     ensure: vi.fn().mockImplementation(() => Promise.resolve(wallet)),
     findByUserId: vi.fn().mockImplementation(() => Promise.resolve(wallet)),
-    applyMovements: vi.fn().mockImplementation((_id: string, steps: any[]) => {
-      for (const step of steps) {
-        for (const [key, operation] of Object.entries(step.walletUpdate)) {
-          applyField(key, operation);
-        }
-        const available =
-          (wallet['grantMicroUsd'] as bigint) +
-          (wallet['purchasedMicroUsd'] as bigint) -
-          (wallet['reservedMicroUsd'] as bigint);
-        ledger.push({ ...step.ledger, balanceAfterMicroUsd: available > 0n ? available : 0n });
-      }
-      return Promise.resolve(wallet);
-    }),
+    applyMovements: vi
+      .fn()
+      .mockImplementation(
+        async (_id: string, steps: any[], gate?: (tx: unknown) => Promise<number>) => {
+          // Like the real repository: the gate runs first, and a gate that changed no row writes nothing.
+          if (gate !== undefined && (await gate({})) === 0) {
+            return null;
+          }
+          for (const step of steps) {
+            for (const [key, operation] of Object.entries(step.walletUpdate)) {
+              applyField(key, operation);
+            }
+            const available =
+              (wallet['grantMicroUsd'] as bigint) +
+              (wallet['purchasedMicroUsd'] as bigint) -
+              (wallet['reservedMicroUsd'] as bigint);
+            ledger.push({ ...step.ledger, balanceAfterMicroUsd: available > 0n ? available : 0n });
+          }
+          return Promise.resolve(wallet);
+        },
+      ),
     sumLedgerDeltas: vi.fn().mockImplementation(() =>
       Promise.resolve({
         grantMicroUsd: ledger.reduce(
@@ -165,8 +173,8 @@ describe('CreditWalletService', () => {
       workflow: null,
     });
 
-    expect(settlement.chargedMicroUsd).toBe(3_000n);
-    expect(settlement.refundedMicroUsd).toBe(5_000n);
+    expect(settlement?.chargedMicroUsd).toBe(3_000n);
+    expect(settlement?.refundedMicroUsd).toBe(5_000n);
     expect(fake.wallet['reservedMicroUsd']).toBe(0n);
     expect(fake.wallet['grantMicroUsd']).toBe(7_000n);
     expect(fake.wallet['purchasedMicroUsd']).toBe(5_000n);
@@ -232,7 +240,7 @@ describe('CreditWalletService', () => {
       workflow: null,
     });
 
-    expect(settlement.chargedMicroUsd).toBe(1_000n);
+    expect(settlement?.chargedMicroUsd).toBe(1_000n);
     expect(fake.wallet['grantMicroUsd']).toBe(9_000n);
   });
 
@@ -264,6 +272,80 @@ describe('CreditWalletService', () => {
     // The release must NOT have laundered perishable grant into permanent credit.
     expect(fake.wallet['purchasedMicroUsd']).toBe(0n);
     expectLedgerReconciles(fake);
+  });
+
+  describe('the hold state change shares the wallet transaction', () => {
+    const settleArgs = {
+      userId: 'user-1',
+      walletId: 'wallet-1',
+      reservationId: 'res-g',
+      held: { grantMicroUsd: 2_000n, purchasedMicroUsd: 0n },
+      actualMicroUsd: 1_500n,
+      provider: 'OPENAI',
+      model: 'gpt-5',
+      surface: null,
+      workflow: null,
+    };
+    const hold = async (): Promise<void> => {
+      await seedGrant(10_000n);
+      await service.applyHold({
+        userId: 'user-1',
+        walletId: 'wallet-1',
+        reservationId: 'res-g',
+        requestId: 'req-g',
+        provider: 'OPENAI',
+        model: 'gpt-5',
+        surface: PaygSurface.CHAT,
+        workflow: null,
+        split: { grantMicroUsd: 2_000n, purchasedMicroUsd: 0n },
+      });
+    };
+
+    it('settles once the gate has changed its row', async () => {
+      await hold();
+      const gate = vi.fn().mockResolvedValue(1);
+      const settlement = await service.applySettlement({ ...settleArgs, gate });
+      expect(gate).toHaveBeenCalledTimes(1);
+      expect(settlement?.chargedMicroUsd).toBe(1_500n);
+      expect(fake.wallet['reservedMicroUsd']).toBe(0n);
+      expectLedgerReconciles(fake);
+    });
+
+    it('moves nothing and answers null when the hold was no longer RESERVED (replay, race, sweeper first)', async () => {
+      await hold();
+      const ledgerRows = fake.ledger.length;
+      const settlement = await service.applySettlement({
+        ...settleArgs,
+        gate: vi.fn().mockResolvedValue(0),
+      });
+      expect(settlement).toBeNull();
+      expect(fake.wallet['reservedMicroUsd']).toBe(2_000n);
+      expect(fake.wallet['grantMicroUsd']).toBe(10_000n);
+      expect(fake.ledger).toHaveLength(ledgerRows);
+    });
+
+    it('releases once, and a release whose gate matched nothing moves nothing', async () => {
+      await hold();
+      const release = {
+        userId: 'user-1',
+        walletId: 'wallet-1',
+        reservationId: 'res-g',
+        held: { grantMicroUsd: 2_000n, purchasedMicroUsd: 0n },
+        kind: CreditLedgerKind.RESERVATION_RELEASE,
+        reason: 'TIMEOUT',
+      };
+      const ledgerRows = fake.ledger.length;
+      expect(
+        await service.applyRelease({ ...release, gate: vi.fn().mockResolvedValue(0) }),
+      ).toBeNull();
+      expect(fake.wallet['reservedMicroUsd']).toBe(2_000n);
+      expect(fake.ledger).toHaveLength(ledgerRows);
+      expect(
+        await service.applyRelease({ ...release, gate: vi.fn().mockResolvedValue(1) }),
+      ).not.toBeNull();
+      expect(fake.wallet['reservedMicroUsd']).toBe(0n);
+      expectLedgerReconciles(fake);
+    });
   });
 
   describe('applyJobRefunds kinds', () => {

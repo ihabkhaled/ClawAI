@@ -78,16 +78,21 @@ describe('isOpenAiAudioInputModel', () => {
     'gpt-4o-mini-audio-preview',
     'gpt-4o-transcribe',
     'gpt-4o-mini-transcribe',
+    'whisper-1',
   ])('accepts audio-input model %s', (id) => {
     expect(isOpenAiAudioInputModel(id)).toBe(true);
   });
 
-  it.each(['gpt-5', 'gpt-4o', 'o3', 'gpt-4o-mini-tts', 'gpt-4o-realtime-preview'])(
-    'rejects %s',
-    (id) => {
-      expect(isOpenAiAudioInputModel(id)).toBe(false);
-    },
-  );
+  it.each([
+    'gpt-5',
+    'gpt-4o',
+    'o3',
+    'gpt-4o-mini-tts',
+    'gpt-4o-realtime-preview',
+    'gpt-realtime-whisper',
+  ])('rejects %s', (id) => {
+    expect(isOpenAiAudioInputModel(id)).toBe(false);
+  });
 });
 
 describe('resolveOpenAiAudioFlags', () => {

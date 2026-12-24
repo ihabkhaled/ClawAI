@@ -8,4 +8,6 @@ export type AccountDeletionCounts = {
   images: PurgeOutcome;
   videos: PurgeOutcome;
   audios: PurgeOutcome;
+  /** Video projects; their shot rows go by cascade. */
+  videoProjects: PurgeOutcome;
 };

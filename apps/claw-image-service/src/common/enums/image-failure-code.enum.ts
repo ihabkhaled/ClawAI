@@ -25,6 +25,15 @@ export enum ImageFailureCode {
   // An attached image to edit, but the provider cannot use a reference image
   // (Grok, ComfyUI). Generating anyway would ignore the user's picture.
   EDIT_UNAVAILABLE = 'IMAGE_EDIT_UNAVAILABLE',
+  // More reference pictures than the picked model takes, or than the admin setting
+  // `media.image.referenceMax` allows. Refused before any hold; never cut in silence.
+  TOO_MANY_REFERENCES = 'IMAGE_TOO_MANY_REFERENCES',
+  // The admin switch `media.image.enabled` (or the master `media.enabled`) is off. Refused
+  // before any row, hold or provider call, on every picture path.
+  PICTURES_DISABLED = 'IMAGE_GENERATION_DISABLED',
+  // The content check (rule 78, item 10) refused the request: sexual content of real people, or
+  // anything sexual, abusive or exploitative involving minors. Refused before any hold or vendor call.
+  CONTENT_NOT_ALLOWED = 'CONTENT_NOT_ALLOWED',
   // A mask was sent for a provider that cannot apply one (422, pack §81).
   MASK_NOT_SUPPORTED = 'IMAGE_MASK_NOT_SUPPORTED',
   // The mask is not a PNG with alpha, too large, or not the source's size (422).

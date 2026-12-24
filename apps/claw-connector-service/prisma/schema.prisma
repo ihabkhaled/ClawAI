@@ -81,6 +81,10 @@ enum ModelKind {
   RERANKER
   TOOL
   AUDIO
+  IMAGE
+  VIDEO
+  TRANSCRIPTION
+  DECISION
 }
 
 // ─── Models ──────────────────────────────────────────────

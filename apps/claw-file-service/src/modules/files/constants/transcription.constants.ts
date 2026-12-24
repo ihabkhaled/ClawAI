@@ -1,3 +1,5 @@
+import { getConnectorPreset } from '@claw/shared-utilities';
+
 // B6b — audio transcription constants.
 //
 // Declaration ownership (rules/12): nothing in here may be declared inline in a
@@ -14,7 +16,75 @@
  * an adapter for exactly these two, and guessing at a third is how a "capable"
  * routing decision turns into a 404 the user reads as "transcription is broken".
  */
-export const TRANSCRIPTION_PROVIDER_PRIORITY: readonly string[] = ['GEMINI', 'OPENAI'];
+export const TRANSCRIPTION_PROVIDER_GEMINI = 'GEMINI';
+export const TRANSCRIPTION_PROVIDER_GROQ = 'GROQ';
+export const TRANSCRIPTION_PROVIDER_OPENAI = 'OPENAI';
+export const TRANSCRIPTION_PROVIDER_PRIORITY: readonly string[] = [
+  TRANSCRIPTION_PROVIDER_GEMINI,
+  TRANSCRIPTION_PROVIDER_GROQ,
+  TRANSCRIPTION_PROVIDER_OPENAI,
+];
+
+/**
+ * The one transcription model each provider is asked for, whatever its catalogue rows say: the
+ * transcribers of Gemini and Groq are not chat rows, and the connector sync drops or refuses them.
+ * A provider row only proves the connector is configured.
+ */
+export const GEMINI_DEDICATED_TRANSCRIPTION_MODEL = 'gemini-transcribe-1';
+export const GROQ_TRANSCRIPTION_MODEL = 'whisper-large-v3-turbo';
+export const TRANSCRIPTION_DEDICATED_MODELS: ReadonlyMap<string, string> = new Map([
+  [TRANSCRIPTION_PROVIDER_GEMINI, GEMINI_DEDICATED_TRANSCRIPTION_MODEL],
+  [TRANSCRIPTION_PROVIDER_GROQ, GROQ_TRANSCRIPTION_MODEL],
+  [TRANSCRIPTION_PROVIDER_OPENAI, 'gpt-transcribe'],
+]);
+
+/** Providers whose catalogue rows may also be walked as extra models after the dedicated ones. */
+export const TRANSCRIPTION_EXTRA_ROW_PROVIDERS: readonly string[] = [TRANSCRIPTION_PROVIDER_GEMINI];
+
+/**
+ * Models that return a start and end for every word. Only these may serve a request that needs word
+ * times (Highlights captions): a model not listed is never asked, so no caption rests on guessed times.
+ */
+export const TRANSCRIPTION_WORD_TIME_MODELS: readonly string[] = [
+  GEMINI_DEDICATED_TRANSCRIPTION_MODEL,
+  GROQ_TRANSCRIPTION_MODEL,
+];
+
+/** Providers whose model gives no times of any kind: a timed request skips them. */
+export const TRANSCRIPTION_UNTIMED_PROVIDERS: readonly string[] = [TRANSCRIPTION_PROVIDER_OPENAI];
+
+/** `file.stt.providerOrder` values: the dedicated transcribers, first to last. */
+export const TRANSCRIPTION_ORDER_DEFAULT = 'gemini-groq-openai';
+export const TRANSCRIPTION_ORDER_OPTIONS: readonly string[] = [
+  'gemini-groq-openai',
+  'gemini-openai-groq',
+  'groq-gemini-openai',
+  'groq-openai-gemini',
+  'openai-gemini-groq',
+  'openai-groq-gemini',
+];
+
+export const GROQ_TRANSCRIPTION_DEFAULT_BASE_URL = getConnectorPreset('GROQ')?.defaultBaseUrl ?? '';
+
+/** Gemini's Interactions API, the route `gemini-transcribe-1` is served on, under the native base URL. */
+export const GEMINI_INTERACTIONS_PATH = '/interactions';
+export const GEMINI_TRANSCRIBE_MODE_VERBATIM = 'verbatim';
+export const GEMINI_TRANSCRIBE_GRANULARITY_WORD = 'word';
+export const GEMINI_TRANSCRIBE_AUDIO_INPUT_TYPE = 'audio';
+export const GEMINI_TRANSCRIBE_WORD_INFO_TYPE = 'word_info';
+export const GEMINI_TRANSCRIBE_TEXT_CONTENT_TYPE = 'text';
+
+/** The multipart field that asks Groq for word and segment times. */
+export const SPEECH_TIMESTAMP_GRANULARITY_FIELD = 'timestamp_granularities[]';
+export const SPEECH_GRANULARITY_WORD = 'word';
+export const SPEECH_GRANULARITY_SEGMENT = 'segment';
+
+/** Words are grouped into the timed segments a video transcript carries. */
+// invariant(unit): a grouping rule for a derived view of word times, not a tunable limit.
+export const TRANSCRIPT_SEGMENT_GAP_MS = 800;
+// invariant(unit): keeps a line readable when a speaker never pauses or ends a sentence.
+export const TRANSCRIPT_SEGMENT_MAX_WORDS = 30;
+export const TRANSCRIPT_SENTENCE_END_PATTERN = /[.!?\u061F\u06D4\u3002\u0964]$/u;
 
 /**
  * The free local speech container (ADR-128). Not a connector row: it never
@@ -40,17 +110,16 @@ export const TRANSCRIPTION_AUDIO_MODALITY = 'AUDIO';
  * deployment. The capability lookup proves OpenAI is configured and reachable,
  * these constants name the endpoint's actual model.
  *
- * Plain audio uploads use the cheaper gpt-4o-mini-transcribe (50 micro-USD per
- * audio second, routing seed v10). It supports only `json`/`text` responses:
- * no `duration`, no `segments`. A video's derived audio needs the timestamped
- * segments, so it stays on whisper-1 (`verbose_json`). A constant map, not an
- * env var: model choice is code, prices are DB rows.
+ * OpenAI is asked for `gpt-transcribe` only. whisper-1 and the gpt-4o transcribers close
+ * 2027-02-26 and are no longer called. gpt-transcribe documents no word or segment times, so
+ * OpenAI never serves a request that needs times. A constant, not an env var: model choice is
+ * code, prices are DB rows.
  */
-export const OPENAI_TRANSCRIPTION_SEGMENTS_MODEL = 'whisper-1';
-export const OPENAI_TRANSCRIPTION_PLAIN_MODEL = 'gpt-4o-mini-transcribe';
+export const OPENAI_TRANSCRIPTION_PLAIN_MODEL = 'gpt-transcribe';
 
 /** OpenAI transcription models that reject `response_format=verbose_json`. */
 export const OPENAI_JSON_ONLY_TRANSCRIPTION_MODELS: readonly string[] = [
+  'gpt-transcribe',
   'gpt-4o-transcribe',
   'gpt-4o-mini-transcribe',
 ];
@@ -117,7 +186,7 @@ export const TRANSCRIPTION_MAX_CANDIDATES_PER_PROVIDER = 2;
  * called is fixed (`OPENAI_TRANSCRIPTION_*_MODEL`), so a second row would be the
  * same call twice, and the row's own name says nothing about stability.
  */
-export const TRANSCRIPTION_FIXED_MODEL_PROVIDERS: readonly string[] = ['OPENAI', 'LOCAL'];
+export const TRANSCRIPTION_FIXED_MODEL_PROVIDERS: readonly string[] = ['OPENAI', 'GROQ', 'LOCAL'];
 
 /**
  * Model-key fragments that mark a row as NOT a plain transcription model:
@@ -344,3 +413,7 @@ export const MAX_TRANSCRIBABLE_AUDIO_BYTES = 12 * 1024 * 1024;
 
 export const TRANSCRIPTION_TOO_LARGE_MESSAGE =
   'This recording is too long to transcribe automatically. Upload a shorter clip, or split it into parts.';
+
+/** Reading a `gemini-transcribe-1` word offset such as "0.120s" into whole milliseconds. */
+export const TRANSCRIPT_MS_PER_SECOND = 1000;
+export const TRANSCRIPT_OFFSET_PATTERN = /^(\d+\.?\d*)s$/u;

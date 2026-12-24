@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 
 import { resolveQuotaHeadroom } from '../utilities/quota-headroom.utility';
+import { tokenDetails } from '../utilities/token-details.utility';
 import {
   QUOTA_WINDOW_ERROR_CODE,
   QUOTA_WINDOW_MESSAGE,
@@ -811,6 +812,9 @@ export class AccessControlService {
     planId: string | null;
     inputTokens: number;
     outputTokens: number;
+    cachedTokens?: number;
+    cacheWriteTokens?: number;
+    reasoningTokens?: number;
     provider: string;
     model: string;
     /** Credit holds that already recorded this call; auth then writes no second usage row. */
@@ -832,6 +836,7 @@ export class AccessControlService {
         estimatedTokens: 0,
         inputTokens: params.inputTokens,
         outputTokens: params.outputTokens,
+        ...tokenDetails(params),
         provider: params.provider,
         model: params.model,
         ...(params.settledReservationIds === undefined || params.settledReservationIds.length === 0

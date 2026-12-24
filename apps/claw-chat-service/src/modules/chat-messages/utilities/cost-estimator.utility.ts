@@ -11,7 +11,9 @@ export function estimateCostUsd(
   inputTokens: number,
   outputTokens: number,
 ): CostEstimate {
-  if (LOCAL_FREE_PROVIDERS.includes(provider.toLowerCase() as (typeof LOCAL_FREE_PROVIDERS)[number])) {
+  if (
+    LOCAL_FREE_PROVIDERS.includes(provider.toLowerCase() as (typeof LOCAL_FREE_PROVIDERS)[number])
+  ) {
     return { costUsd: 0, available: true };
   }
 
@@ -29,14 +31,12 @@ export function estimateCostUsd(
 function findPricing(model: string): { inputPerMillion: number; outputPerMillion: number } | null {
   const normalized = model.toLowerCase();
   let bestKey = '';
-  for (const key of Object.keys(MODEL_PRICING)) {
+  let best: { inputPerMillion: number; outputPerMillion: number } | null = null;
+  for (const [key, pricing] of Object.entries(MODEL_PRICING)) {
     if (normalized.includes(key) && key.length > bestKey.length) {
       bestKey = key;
+      best = pricing;
     }
   }
-  if (bestKey === '') {
-    return null;
-  }
-  const entry = MODEL_PRICING[bestKey];
-  return entry ?? null;
+  return best;
 }

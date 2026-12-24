@@ -2,6 +2,7 @@ import { type AiStreamProtocol, type AiStreamStage } from '../../../common/enums
 import {
   type ProviderStreamFinalTimings,
   type StreamToolCallPayload,
+  type VendorToolStreamReport,
 } from './provider-stream.types';
 import { type StreamMetrics, type StreamStageTimestamps } from './stream.types';
 
@@ -46,6 +47,8 @@ export type LoopState = {
   audioPromptTokens?: number;
   cachedAudioPromptTokens?: number;
   unreportedOutputTokens?: number;
+  // The vendor's own tools, as the stream's usage fragment reported them.
+  vendorTools?: VendorToolStreamReport;
   finishReason?: string;
   sawContent: boolean;
   lastMetricsAt: number;

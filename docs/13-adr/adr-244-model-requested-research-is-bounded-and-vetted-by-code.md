@@ -95,8 +95,8 @@ Decisions 5, 7 and 8 were bypassable as first built. Fixed, each with a failing 
 - A page that merely documents tool-call syntax switches follow-up research off for that answer (fail safe).
 - The author and review prompts changed, so jobs in flight pay their role calls again once.
 - Not covered: Runtime V2 agent runs (own nudge), Consensus synthesis (TD-044), graders. The user's own send-time
-  research on a local-only turn is unchanged (queries go to search providers, as documented before); whether that
-  should also be blocked is an owner decision.
+  research on a local-only turn is unchanged (queries go to search providers, as documented before); the owner decided on
+  2026-12-01 that local-only means local models only, so web research the user switched on is not blocked.
 - research-service still opens links found in any internal `intent`. Callers must clean model text; a service-side
   flag for "open no links" would remove the need to trust each caller.
 - Limits that remain, because vetting is a filter and not a proof: a source can still talk a model into putting short

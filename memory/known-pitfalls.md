@@ -259,3 +259,22 @@ longest legal values, and log a reply that fails the check as a contract error, 
 
 **Related.** [ADR-317](../docs/13-adr/adr-317-file-service-is-the-only-caller-of-an-isolated-conversion-worker.md);
 `packages/shared-convert`.
+
+### Windows and shared-folder traps that cost hours (2026-08 to 2026-12)
+
+- **The git hooks stash the whole folder while they run,** so another session's commit can seem to erase your edits. Look at
+  `git stash list` and restore only your own paths; never pop it. Before a commit in a shared folder, save a copy of the other session's files.
+- **A failed hook can leave the index half reset or generated files unmerged.** Check `git diff --cached --name-only`, restore generated
+  files from `HEAD`, then stage explicit paths again.
+- **A lowercase drive letter breaks the frontend tests** with many "Invalid Chai property" failures. Run from the uppercase path.
+- **`npm install` in a nested worktree can point the main folder's `node_modules/@claw/*` links into it.** When a test contradicts its
+  source, run `readlink node_modules/@claw/*` first.
+- **Never force-remove a worktree that holds links into the main folder:** Windows follows them and deletes the targets. Remove the links
+  first, then check that `git ls-files -d` is empty.
+- **Local containers mount `apps/*/src`.** Stop them before a large commit: the hook's stash triggers rebuilds, and a half-written
+  `src/generated/prisma` then breaks the typecheck. Delete that folder and generate again.
+- **Git Bash and Python read `/tmp` as different folders,** and long inline scripts lose quotes and backslashes. Write the script to a file
+  with a full path and read the result back.
+- **ADR numbers collide between sessions.** Look at `docs/13-adr` right before the push and renumber only your own.
+
+**Related.** [rules/77](../rules/77-work-lands-in-small-slices.md) item 1.

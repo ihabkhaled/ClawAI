@@ -75,6 +75,7 @@ import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translatio
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
 import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
+import { videoProjectEs } from './video-project/es';
 
 export const es: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.es,
@@ -1448,6 +1449,16 @@ export const es: TranslationDictionary = {
         invalid: 'La máscara no coincide con la imagen. Dibújala de nuevo y vuelve a enviar.',
         notSupported:
           'El modelo seleccionado no puede editar solo una parte de una imagen. Elige un modelo de edición de imágenes que admita máscaras o envía sin máscara.',
+        tooMany:
+          'Este modelo puede usar como máximo {max} imágenes. Quita algunas y vuelve a enviar.',
+        tooManyNoMax:
+          'Adjuntaste más imágenes de las que este modelo puede usar. Quita algunas y vuelve a enviar.',
+        picturesOff:
+          'La generación de imágenes está desactivada por ahora. Inténtalo de nuevo más tarde.',
+        contentNotAllowed:
+          'Esta solicitud pide contenido que no creamos: contenido sexual con personas reales, o contenido sexual, abusivo o de explotación con menores.',
+        contentCheckUnavailable:
+          'El control de seguridad no está disponible ahora, así que el vídeo no se inició y no se cobró nada. Inténtalo de nuevo en un momento.',
       },
     },
     attachFiles: 'Adjuntar archivos',
@@ -5213,6 +5224,7 @@ export const es: TranslationDictionary = {
   highlightPlans: highlightPlansEs,
   highlights: highlightsEs,
   speechCosts: speechCostsEs,
+  videoProject: videoProjectEs,
   live: LIVE_TRANSLATIONS.es,
   mediaUi: MEDIA_UI_TRANSLATIONS.es,
   smartRouterAdmin: SMART_ROUTER_ADMIN_TRANSLATIONS.es,

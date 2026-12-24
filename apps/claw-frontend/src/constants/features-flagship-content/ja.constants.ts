@@ -489,7 +489,7 @@ export const JA_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'providers-and-fallback',
           heading: '一つのリクエストの背後に複数のプロバイダー',
           paragraphs: [
-            '画像のリクエストは、Geminiの画像モデル、OpenAIのgpt-image-1、xAIのGrok Imagine、または自分のハードウェアで動くローカルのStable Diffusionモデル（SDXL-TurboとComfyUIワークフロー）で処理できます。選ばれたプロバイダーが失敗した場合、エラーを返すのではなく、リクエストは次のプロバイダーに移ります（まずクラウド、次にローカル）。',
+            '画像のリクエストは、Geminiの画像モデル、OpenAIのgpt-image-2.6、xAIのGrok Imagine、または自分のハードウェアで動くローカルのStable Diffusionモデル（SDXL-TurboとComfyUIワークフロー）で処理できます。選ばれたプロバイダーが失敗した場合、エラーを返すのではなく、リクエストは次のプロバイダーに移ります（まずクラウド、次にローカル）。',
             '特定の画像モデルを自分で選んだ場合は、プロンプトに画像を示すわかりやすいキーワードが含まれていなくても、そのモデルが使われます。',
           ],
         },
@@ -512,7 +512,7 @@ export const JA_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: 'どのモデルが画像を生成しますか？',
           answer:
-            'Geminiの画像モデル、OpenAIのgpt-image-1、xAIのGrok Imagine、そしてローカルのStable Diffusionモデルです。どれが利用できるかは運営者の設定によって異なります。',
+            'Geminiの画像モデル、OpenAIのgpt-image-2.6、xAIのGrok Imagine、そしてローカルのStable Diffusionモデルです。どれが利用できるかは運営者の設定によって異なります。',
         },
         {
           question: '手元にある画像を編集できますか？',

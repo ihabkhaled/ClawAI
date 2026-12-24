@@ -505,7 +505,7 @@ export const IT_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'providers-and-fallback',
           heading: 'Diversi provider dietro una sola richiesta',
           paragraphs: [
-            'Le richieste di immagini possono essere servite dai modelli di immagini Gemini, da gpt-image-1 di OpenAI, da Grok Imagine di xAI, oppure da modelli Stable Diffusion locali (SDXL-Turbo e un flusso di lavoro ComfyUI) in esecuzione sul tuo hardware. Se il provider scelto fallisce, la richiesta passa al successivo — prima il cloud, poi il locale — invece di restituire un errore.',
+            'Le richieste di immagini possono essere servite dai modelli di immagini Gemini, da gpt-image-2.6 di OpenAI, da Grok Imagine di xAI, oppure da modelli Stable Diffusion locali (SDXL-Turbo e un flusso di lavoro ComfyUI) in esecuzione sul tuo hardware. Se il provider scelto fallisce, la richiesta passa al successivo — prima il cloud, poi il locale — invece di restituire un errore.',
             'Se scegli tu un modello di immagini specifico, viene usato quel modello, anche quando il prompt non contiene una parola chiave evidente legata alle immagini.',
           ],
         },
@@ -528,7 +528,7 @@ export const IT_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: 'Quali modelli generano le immagini?',
           answer:
-            'I modelli di immagini Gemini, gpt-image-1 di OpenAI, Grok Imagine di xAI e modelli Stable Diffusion locali. Quali siano disponibili dipende da ciò che l’operatore ha configurato.',
+            'I modelli di immagini Gemini, gpt-image-2.6 di OpenAI, Grok Imagine di xAI e modelli Stable Diffusion locali. Quali siano disponibili dipende da ciò che l’operatore ha configurato.',
         },
         {
           question: 'Posso modificare un’immagine che ho già?',

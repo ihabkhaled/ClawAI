@@ -59,6 +59,9 @@ admin screen) goes through `@claw/shared-utilities` `pinned-egress/`
 - Prove a new path with a fake resolver and loopback servers: a private answer, a metadata answer, a second answer that
   differs (rebinding), a redirect and IPv6. No test resolves or contacts a third party.
 
+9. **Ask for a key to be replaced only when it really left the machine** (pushed, posted, or in a shared log), and show the evidence.
+   Otherwise remove it, say so in one line, and move on (owner, 2026-12-06).
+
 ## Prohibited patterns
 
 - A new `fetch`, axios or `http.request` call to a URL the platform did not choose that bypasses `pinned-egress/`.

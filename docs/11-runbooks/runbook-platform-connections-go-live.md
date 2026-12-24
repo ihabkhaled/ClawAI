@@ -233,3 +233,8 @@ Related: [runbook-platform-app-setup](runbook-platform-app-setup.md), [runbook-p
 [runbook-backups](runbook-backups.md), [service guide: plugin](../04-backend/service-guide-plugin.md),
 [skill: connect a platform in chat](../../skills/connect-a-platform-in-chat.md),
 [`scripts/ops/enter-platform-oauth-apps.mjs`](../../scripts/ops/enter-platform-oauth-apps.mjs).
+
+## Atlassian needs its own admin's permission
+
+The admin of each Atlassian organisation allows claw-ai.co in the domain settings of its MCP server. Until then connecting fails. A platform
+is published only after it is proven in chat (2026-12-24).

@@ -708,6 +708,8 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     youtubeScheduleMaxDaysAhead: 'بارگذاری زمان‌بندی‌شده: دورترین شروع، به روز',
     maxSearchesPerJob: 'بیشترین جستجوی وب برای هر کار',
     candidatesPerClip: 'نامزدهای فهرست کوتاه برای هر کلیپ درخواستی',
+    providerWordMinMatchPercent:
+      'درصد واژه‌های منطبق لازم پیش از اعتماد به زمان‌بندی واژه‌های فراهم‌کننده (%)',
     maxCandidates: 'بیشترین تعداد نامزد در فهرست کوتاه یک کار',
     deniedPlatforms: 'سکوهای مسدود',
     deniedPlatformsHint: 'نام سکوها را با ویرگول جدا کنید.',

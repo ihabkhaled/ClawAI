@@ -109,6 +109,18 @@ The one that breaks is the one nobody opened. For each change, exercise:
 
 ---
 
+## 6. Live tests stay cheap and harmless (owner orders, 2026-09-15 to 2026-12-24)
+
+1. **Paid services (AI, search, media):** the cheapest model that answers the question, and the smallest request; "hi" is enough to prove a
+   connector. Prove the logic with fakes first.
+2. **Estimate the cost before sending, set a hard limit, one run at a time.** If full testing would pass the limit, test less and say so.
+   Groups of agents never run paid models. Why: test runs once used up a provider budget that live users depended on.
+3. **A paid test job on production needs the owner's yes,** for that number and that amount. More needs a new yes.
+4. **A trial of a new vendor is a proof of concept:** the fewest calls that answer the question.
+5. **Small samples:** 100 cases become 50, 50 become 20, spread so each language, surface and risk is covered once. Say how many ran and what
+   was left out. Gates, QA lanes and security checks still all run.
+6. **A test that writes to a code host uses a repository made for that test.** Never one that already exists.
+
 ## Enforcement
 
 This rule is enforced by review and by the batch report, not by a hook — a git

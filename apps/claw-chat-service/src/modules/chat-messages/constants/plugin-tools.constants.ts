@@ -187,5 +187,6 @@ export const PLUGIN_OUTSIDE_TEXT_KEYS: readonly string[] = [
   'pluginCalls',
   'researchTranscript',
   'citations',
+  'vendorTools',
   PLUGIN_TAINT_METADATA_KEY,
 ];

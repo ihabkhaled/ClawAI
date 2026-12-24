@@ -2,6 +2,7 @@ import { type PaygHold } from '@claw/shared-entitlements';
 
 import { AudioKind } from '../../../generated/prisma';
 import { AUDIO_PER_CHARACTER_MODELS } from '../constants/audio-payg.constants';
+import { AUDIO_PER_CHARACTER_PROVIDERS } from '../constants/audio-speech-chain.constants';
 import {
   AUDIO_UNIT_PRICED_OUTPUT_TOKENS,
   CHARACTERS_PER_TEXT_TOKEN,
@@ -19,6 +20,9 @@ import { audioPriceKey } from './audio-wire.utility';
 export function audioMeterMode(kind: AudioKind, provider: string, model: string): AudioMeterMode {
   if (kind === AudioKind.MUSIC) {
     return 'SONG';
+  }
+  if (AUDIO_PER_CHARACTER_PROVIDERS.has(provider)) {
+    return 'CHARACTERS';
   }
   // Only tts-1 and tts-1-hd have a per-character price. gpt-4o-mini-tts is priced per token
   // and /audio/speech reports no usage, so it settles on the hold's own estimate: the user is

@@ -9,6 +9,7 @@ import { CompareJudgeBadges } from '@/components/chat/compare-judge-badges';
 import { CompareResultActions } from '@/components/chat/compare-result-actions';
 import { JudgeRefereeDetails } from '@/components/chat/judge-referee-details';
 import { MediaGenerationCards } from '@/components/chat/media-generation-cards';
+import { ResearchTranscriptPanel } from '@/components/chat/research-transcript-panel';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -21,6 +22,7 @@ import type { CompareResultCardProps } from '@/types';
 import { formatLatency, getLaneRanking } from '@/utilities';
 import { readLaneAnswerSegments } from '@/utilities/answer-segments.utility';
 import { readLaneMediaGenerations } from '@/utilities/media-generation.utility';
+import { readLaneVendorToolTranscript } from '@/utilities/vendor-tool-sources.utility';
 
 export function CompareResultCard({
   response,
@@ -43,6 +45,7 @@ export function CompareResultCard({
     response.judgeReview?.judgeDialogAvailable === true && judgeMessage !== undefined;
   const isMarkdown = viewMode === CompareResultViewMode.MARKDOWN;
   const mediaGenerations = readLaneMediaGenerations(response);
+  const vendorTranscript = readLaneVendorToolTranscript(response);
 
   return (
     <Card
@@ -147,6 +150,10 @@ export function CompareResultCard({
         ) : null}
         {/* Media this lane's model made with a media tool: image, video cards under its text. */}
         {mediaGenerations.length > 0 ? <MediaGenerationCards items={mediaGenerations} /> : null}
+        {/* Pages this lane's provider cited with its own search or fetch tool: the same badge as normal chat. */}
+        {vendorTranscript === null ? null : (
+          <ResearchTranscriptPanel transcript={vendorTranscript} />
+        )}
         {hasJudgeDetails && judgeMessage ? (
           <div className="border-border/60 mt-4 border-t pt-3">
             <JudgeRefereeDetails message={judgeMessage} />

@@ -1013,3 +1013,8 @@ The header links the page through `/features`; the footer, homepage and pricing 
 mention files made from platform links, and says that Office to PDF with the same layout is not available.
 The "Not available" item also says that bold, fonts and colours of an existing Office file cannot be changed: a visitor who reads
 "edit a workbook" would expect it. Change that sentence in all 13 locales the day the engine can do it.
+
+## Steps only the domain owner can do
+
+The domain owner verifies the site and submits the sitemap once in Google Search Console and once in Bing Webmaster Tools (Bing also feeds
+Copilot). ChatGPT, Claude and Perplexity have no form. CI never reports these steps. _Whether they were done is unknown: ask the owner._

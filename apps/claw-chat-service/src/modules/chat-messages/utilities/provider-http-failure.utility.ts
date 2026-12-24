@@ -6,6 +6,7 @@ import {
   ProviderRateLimitedException,
   ProviderRequestTooLargeException,
   ProviderUnsupportedParameterException,
+  ProviderVendorToolRejectedException,
 } from '../../../common/errors';
 import {
   RETRYABLE_SAMPLING_PARAMETERS,
@@ -41,6 +42,10 @@ import {
   PROVIDER_MODEL_UNAVAILABLE_PATTERN,
   PROVIDER_MODEL_UNAVAILABLE_STATUSES,
 } from '../constants/provider-model-unavailable.constants';
+import {
+  VENDOR_TOOL_REJECTION_PATTERN,
+  VENDOR_TOOL_REJECTION_STATUSES,
+} from '../constants/vendor-tool-rejection.constants';
 import { type ProviderHttpFailureInput } from '../types/provider-http-failure.types';
 import { type ProviderRetryPlan } from '../types/provider-retry.types';
 
@@ -179,6 +184,10 @@ export function providerRetryPlan(error: unknown): ProviderRetryPlan | undefined
       reason: `rejected the ${error.parameter} parameter`,
       dropSamplingParameter: error.parameter,
     };
+  }
+  // The answer must not be lost to a tool the provider refused: resend once without any vendor tool.
+  if (error instanceof ProviderVendorToolRejectedException) {
+    return { reason: 'refused a vendor tool', dropVendorTools: true };
   }
   return error instanceof ProviderRateLimitedException
     ? { reason: 'rate-limited upstream', delayMs: PROVIDER_RATE_LIMIT_BACKOFF_MS }
@@ -356,6 +365,13 @@ export function toProviderHttpFailure(input: ProviderHttpFailureInput): Business
       ? input.fallbackMessage
       : sentence;
   const rejectedParameter = parseRejectedSamplingParameter(input.status, text);
+  if (
+    rejectedParameter === undefined &&
+    VENDOR_TOOL_REJECTION_STATUSES.includes(input.status) &&
+    VENDOR_TOOL_REJECTION_PATTERN.test(text)
+  ) {
+    return new ProviderVendorToolRejectedException(safe, input.failureCode);
+  }
   // The upstream HTTP status rides along (`upstreamStatus`) so the picked-model
   // fallback can tell a provider-wide outage (5xx) from a model-level refusal.
   return rejectedParameter === undefined

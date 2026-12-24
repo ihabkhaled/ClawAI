@@ -107,7 +107,7 @@ export type UseComposerMaskEditReturn = {
   consumeMaskFor: (fileIds: readonly string[] | undefined) => string | undefined;
 };
 
-export type ImageMaskRefusalNoticeProps = { code: ImageMaskRefusalCode };
+export type ImageMaskRefusalNoticeProps = { code: ImageMaskRefusalCode; max?: number | null };
 
 /** Where "Edit a region" on a generated image goes: the mounted composer, or nowhere. */
 export type ComposerRegionEditStore = {

@@ -82,8 +82,8 @@ describe('MediaCatalogManager', () => {
       { provider: 'IMAGE_GROK', model: 'grok-imagine-image' },
     ]);
     expect(await manager.candidates('u2', MediaKind.VIDEO)).toEqual([
-      { provider: 'VIDEO_GEMINI', model: 'veo-3.1-fast' },
       { provider: 'VIDEO_GROK', model: 'grok-imagine-video' },
+      { provider: 'VIDEO_GEMINI', model: 'veo-3.1-fast' },
     ]);
     expect(await manager.candidates('u3', MediaKind.AUDIO, 'SPEECH')).toEqual([
       { provider: 'AUDIO_OPENAI', model: 'gpt-4o-mini-tts' },

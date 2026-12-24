@@ -1,0 +1,133 @@
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import {
+  ENTITLEMENTS_ADAPTER,
+  EntitlementsAdapter,
+  type PaygMediaQuoteItem,
+  PaygMeter,
+} from '@claw/shared-entitlements';
+import { z } from 'zod';
+
+import { AppConfig } from '../../../app/config/app.config';
+import { buildInterServiceAuthHeader, httpPost } from '@common/utilities';
+import type {
+  MediaPriceItem,
+  MoneyQuote,
+  MusicMakerPort,
+  VideoAccount,
+  VideoMoneyPort,
+  VideoUnits,
+  VoiceMakerPort,
+} from '../types/video-ports.types';
+import {
+  MS_PER_SECOND,
+  VIDEO_MUSIC_PORT,
+  VIDEO_VOICE_PORT,
+} from '../constants/video-project-runtime.constants';
+import { MEDIA_SETTING_KEYS } from '../../tunable-settings/constants/media-setting-keys.constants';
+import { MediaSettingsService } from '../../tunable-settings/services/media-settings.service';
+
+// invariant(wire): the free plan's slug (packages/shared-constants PLAN_SLUG_FREE).
+const FREE_PLAN_SLUG = 'free';
+const JOB_REFUND_ROUTE = '/api/v1/internal/credit/job-refund';
+
+const refundAnswer = z.object({
+  pending: z.boolean(),
+  refundedMicroUsd: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+});
+
+/**
+ * The video project's money, all through auth-service's pay-as-you-go routes. A price is only ever the answer of the
+ * meter's media quote (the margin is added there and nowhere else); a model with no price is refused, never guessed.
+ */
+@Injectable()
+export class CreditVideoMoneyClient implements VideoMoneyPort {
+  private readonly logger = new Logger(CreditVideoMoneyClient.name);
+
+  constructor(
+    private readonly meter: PaygMeter,
+    @Inject(ENTITLEMENTS_ADAPTER) private readonly entitlements: EntitlementsAdapter,
+    private readonly settings: MediaSettingsService,
+    @Optional()
+    @Inject(VIDEO_VOICE_PORT)
+    private readonly voice?: Pick<VoiceMakerPort, 'priceItem'>,
+    @Optional()
+    @Inject(VIDEO_MUSIC_PORT)
+    private readonly music?: Pick<MusicMakerPort, 'priceItem'>,
+  ) {}
+
+  async quote(input: { userId: string; units: VideoUnits }): Promise<MoneyQuote> {
+    const entries = this.itemsOf(input.units);
+    if (entries === null) return { ok: false, code: 'UNPRICED' };
+    if (entries.length === 0) return { ok: true, priceMicroUsd: 0, lines: [] };
+    try {
+      const answer = await this.meter.quoteMedia(entries.map((entry) => entry.item));
+      const lines: { ref: string; chargeMicroUsd: number }[] = [];
+      for (const [index, verdict] of answer.items.entries()) {
+        const ref = entries.at(index)?.ref ?? '';
+        if (verdict.status !== 'PRICED') return { ok: false, code: 'UNPRICED', ref };
+        lines.push({ ref, chargeMicroUsd: verdict.chargeMicroUsd });
+      }
+      return { ok: true, priceMicroUsd: answer.totalMicroUsd, lines };
+    } catch {
+      this.logger.warn('media quote did not answer');
+      return { ok: false, code: 'UNAVAILABLE' };
+    }
+  }
+
+  async account(userId: string): Promise<VideoAccount> {
+    const ent = await this.entitlements.getEntitlements(userId);
+    const hasCredit = ent.isAdmin || ent.hasPaygCredit === true;
+    return { isFreePlan: ent.plan?.slug === FREE_PLAN_SLUG && !hasCredit, canBuy: hasCredit };
+  }
+
+  async refundHolds(input: {
+    userId: string;
+    since: Date;
+    requestIds: readonly string[];
+  }): Promise<{ pending: boolean; refundedMicroUsd: number }> {
+    if (input.requestIds.length === 0) return { pending: false, refundedMicroUsd: 0 };
+    const raw = await httpPost<unknown>(
+      `${AppConfig.get().AUTH_SERVICE_URL}${JOB_REFUND_ROUTE}`,
+      {
+        userId: input.userId,
+        since: input.since.toISOString(),
+        requestIds: [...input.requestIds],
+        reason: 'NO_FILE',
+      },
+      {
+        timeout:
+          this.settings.readMediaNumber(MEDIA_SETTING_KEYS.videoRefundTimeoutSeconds) *
+          MS_PER_SECOND,
+        headers: { Authorization: buildInterServiceAuthHeader() },
+      },
+    );
+    return refundAnswer.parse(raw);
+  }
+
+  /** The lines of the quote, or null when a step cannot be priced at all (a voice or music with no maker). */
+  private itemsOf(units: VideoUnits): { ref: string; item: PaygMediaQuoteItem }[] | null {
+    const entries: { ref: string; item: PaygMediaQuoteItem }[] = units.shots.map((shot) => ({
+      ref: shot.ref,
+      item: { provider: shot.provider, model: shot.priceKey, videoSeconds: shot.seconds },
+    }));
+    if (units.voice !== null) {
+      if (this.voice === undefined) return null;
+      entries.push({
+        ref: units.voice.ref,
+        item: this.toItem(this.voice.priceItem(units.voice.characters)),
+      });
+    }
+    if (units.music !== null) {
+      if (this.music === undefined) return null;
+      entries.push({
+        ref: units.music.ref,
+        item: this.toItem(this.music.priceItem(units.music.units)),
+      });
+    }
+    return entries;
+  }
+
+  private toItem(item: MediaPriceItem): PaygMediaQuoteItem {
+    return { ...item };
+  }
+}

@@ -424,9 +424,9 @@ describe('MODEL_COST_SEED_ENTRIES', () => {
     expect(find('GEMINI', 'gemini-2.5-flash-preview-tts')).toBeDefined();
   });
 
-  it('is version 21, so installs that ran v20 pick up the cache-write rates', () => {
-    expect(MODEL_COST_SEED_VERSION).toBe(21);
-    expect(MODEL_COST_SEED_NAME).toBe('model-cost-list-prices-2026-v21');
+  it('is version 22, so installs that ran v21 pick up the media prices by size', () => {
+    expect(MODEL_COST_SEED_VERSION).toBe(22);
+    expect(MODEL_COST_SEED_NAME).toBe('model-cost-list-prices-2026-v22');
   });
 
   it.each([
@@ -653,8 +653,8 @@ describe('MODEL_COST_SEED_ENTRIES', () => {
       ['GEMINI:veo-3.1-lite-generate-preview', 50_000],
       ['GEMINI:veo-3.1-fast-generate-preview', 100_000],
       ['GEMINI:veo-3.1-generate-preview', 400_000],
-      ['GROK:grok-imagine-video', 50_000],
-      ['GROK:grok-imagine-video-1.5', 80_000],
+      ['GROK:grok-imagine-video', 70_000],
+      ['GROK:grok-imagine-video-1.5', 140_000],
     ];
     for (const [key, perSecond] of expected) {
       expect(byModel.get(key)).toMatchObject({

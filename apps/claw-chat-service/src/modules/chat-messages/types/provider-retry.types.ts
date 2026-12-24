@@ -10,4 +10,6 @@ export type ProviderRetryPlan = {
   delayMs?: number;
   /** Remember the model rejects this sampling parameter, and resend without it. */
   dropSamplingParameter?: string;
+  /** Resend without the provider's own search, fetch and code tools (it refused one of them). */
+  dropVendorTools?: boolean;
 };

@@ -14,6 +14,7 @@ import {
 import { DEFAULT_PROVIDER_AUTH_HEADER } from '../../constants/provider-auth-header.constants';
 import { type ProviderAuthHeader } from '../../types/provider-auth-header.types';
 import { buildAuthHeaderValue } from '../../utilities/provider-auth-header.utility';
+import { presetMediaKind } from '../../utilities/preset-media-kind.utility';
 import { type HealthCheckResult, type NormalizedModel } from '../../types/connectors.types';
 import { type ProviderCreditHeadroom } from '../../types/credit-headroom.types';
 import {
@@ -28,6 +29,7 @@ import {
   isPresetChatModel,
   parsePresetModelList,
   staticPresetModels,
+  toNormalizedPresetMediaModel,
   toNormalizedPresetModel,
 } from '../../utilities/preset-model-list.utility';
 import {
@@ -107,13 +109,19 @@ export class OpenAICompatibleAdapter implements ProviderAdapter {
       );
     }
     const entries = parsePresetModelList(this.preset.modelsResponseFormat, response.data);
-    const chatModels = entries.filter(
-      (entry) => isPresetChatModel(entry) && entry.id.length <= PRESET_MODEL_KEY_MAX_LENGTH,
-    );
+    const keepable = entries.filter((entry) => entry.id.length <= PRESET_MODEL_KEY_MAX_LENGTH);
+    const chatModels = keepable.filter((entry) => isPresetChatModel(entry));
+    const mediaModels = keepable.flatMap((entry) => {
+      const kind = isPresetChatModel(entry) ? null : presetMediaKind(entry);
+      return kind === null ? [] : [toNormalizedPresetMediaModel(entry, this.preset, kind)];
+    });
     logger.log(
-      `syncModels: ${this.preset.key} listed ${String(entries.length)} models, ${String(chatModels.length)} chat`,
+      `syncModels: ${this.preset.key} listed ${String(entries.length)} models, ${String(chatModels.length)} chat, ${String(mediaModels.length)} media`,
     );
-    return chatModels.map((entry) => toNormalizedPresetModel(entry, this.preset));
+    return [
+      ...chatModels.map((entry) => toNormalizedPresetModel(entry, this.preset)),
+      ...mediaModels,
+    ];
   }
 
   // Provider-level flags are the fallback only; per-model truth comes from

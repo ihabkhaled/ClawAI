@@ -13,17 +13,18 @@ import {
 import type {
   AudioProviderConfig,
   AudioProviderResult,
-  AudioSynthesisRequest,
   LyriaInteractionResponse,
 } from '../types/audio-generation.types';
+import type { LyriaSynthesisRequest } from '../types/lyria-music.types';
 import { audioFailure, toAudioProviderException } from '../utilities/audio-provider-error.utility';
 import { audioPriceKey, geminiAuthHeaders, geminiBase } from '../utilities/audio-wire.utility';
 import { looksLikeWav } from '../utilities/audio-wav.utility';
+import { buildLyriaPrompt } from '../utilities/lyria-prompt.utility';
 
 const logger = new Logger('GeminiLyriaAdapter');
 
 /**
- * Lyria 3 music through the Gemini API Interactions endpoint (`POST /interactions`,
+ * Lyria 4 and Lyria 3.5 music through the Gemini API Interactions endpoint (`POST /interactions`,
  * https://ai.google.dev/gemini-api/docs/music-generation). Not `generateContent`.
  * The reply is `steps[]`; the audio is the base64 `data` of a `type: audio` block in a
  * `model_output` step. Default container MP3 at 44.1 kHz stereo; `lyria-3.5` can return
@@ -32,7 +33,7 @@ const logger = new Logger('GeminiLyriaAdapter');
  */
 export const synthesizeLyria = async (
   config: AudioProviderConfig,
-  request: AudioSynthesisRequest,
+  request: LyriaSynthesisRequest,
 ): Promise<AudioProviderResult> => {
   const base = geminiBase(config);
   const model = audioPriceKey(request.model);
@@ -44,10 +45,13 @@ export const synthesizeLyria = async (
       `${base}/interactions`,
       {
         model,
-        input: request.prompt,
+        input: buildLyriaPrompt(request.prompt, request),
         ...(!clip && request.format === 'wav' ? { response_format: { type: 'audio' } } : {}),
       },
-      { headers: geminiAuthHeaders(config), timeout: AUDIO_REQUEST_TIMEOUT_MS },
+      {
+        headers: geminiAuthHeaders(config),
+        timeout: request.timeoutMs ?? AUDIO_REQUEST_TIMEOUT_MS,
+      },
       declaredHost(base),
     );
   } catch (error: unknown) {

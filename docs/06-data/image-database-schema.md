@@ -1,6 +1,6 @@
 # Image Database Schema (claw_images)
 
-PostgreSQL database for the image service (port 5448). Stores image generation records, assets, and events.
+PostgreSQL database for the image service (port 5448). Stores image generation records, assets, and events. Since 2026-12-24 it also holds video clips, audio, multi-scene video projects and the service's own admin settings (sections at the end; the first part of this file has not been re-read since).
 
 ---
 
@@ -138,3 +138,58 @@ ImageGeneration (delete)
   -> ImageGenerationAsset (cascade)
   -> ImageGenerationEvent (cascade)
 ```
+
+---
+
+## Media tables added 2026-12-24 (video, audio, projects, settings)
+
+All migrations are additive and safe to run before the new code (see the [runbook](../11-runbooks/runbook-media-job-stuck-or-vendor-down.md#migration-order)).
+Nothing here has run against a real vendor yet.
+
+| Table / column                                                                                                          | Migration                                                                  | What it is                                                                                                                               |
+| ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `video_generations`, `video_generation_assets`                                                                          | existing (ADR-137)                                                         | One short clip. Not described in this file before; see the Prisma schema.                                                                |
+| `video_generations.height_pixels`                                                                                       | `20261224193000_video_generation_height`                                   | The picture height asked for; picks the sized price row.                                                                                 |
+| `audio_generations`, `audio_generation_assets`                                                                          | existing (ADR-215)                                                         | Speech and music. Prisma enums `AudioKind` SPEECH/MUSIC and `AudioGenerationStatus` QUEUED/RUNNING/COMPLETED/FAILED/TIMED_OUT/CANCELLED. |
+| `audio_generations.answered_provider`, `answered_model`, `answered_voice`, `language`, `speed`, `style`, `instrumental` | `20261224170000_add_audio_answered_by_and_options`                         | Who really spoke (the voice chain keeps the asked provider so a retry walks the list again), and the options kept for a retry.           |
+| `video_projects`, `video_shots`                                                                                         | `20261224120000_add_video_projects`, `20261224180000_video_project_runner` | The multi-scene video job and its scenes.                                                                                                |
+| `tunable_settings`, `tunable_setting_history`                                                                           | `20261224160000_image_tunable_settings`                                    | This service's admin settings (rule 76): one row per key with a version and a default hash; history is append-only with a reason.        |
+| `payg_pending_finalizes`                                                                                                | `20261224213000_payg_pending_finalizes`                                    | Settles auth-service has not confirmed (section at the end).                                                                             |
+
+### video_projects
+
+One row per project. Key columns: `status` (DRAFT, QUEUED, RUNNING, COMPLETED, FAILED, STOPPED), `step` (STORYBOARD, SHOTS, VOICE, MUSIC,
+ASSEMBLE, CHECK, DELIVER), `kind` (FILMED, DRAWN, MIXED), `spec` (the checked storyboard, JSON), `shape`, `height`, `fps`,
+`target_seconds`. Money, integer micro-USD: `quoted_micro_usd`, `charged_micro_usd`, `refunded_micro_usd`,
+`platform_cost_micro_usd`, `vendor_cost_micro_usd`. Who pays: `payer` (PLAN_FREE_COUNT, CREDIT or NONE). Run control:
+`lease_owner`, `lease_expires_at` (only the holder of an unexpired lease writes), `resume_count`, `assemble_attempts`,
+`stop_requested_at`, `quote_expires_at`, `confirmed_at`. Result: `output_file_id`, `output_ms`, `title`, `captions`, `end_card`
+(Free only), `error_code`, `error_message`, `shots_keep_until` (kept scenes are deleted after `media.video.shotKeepDays`),
+`retry_of_id`. Unique `(user_id, idempotency_key)` makes a double tap on Start return the same project. Indexes:
+`(user_id, created_at)`, `(status, lease_expires_at)`, `(user_id, status)`, `shots_keep_until`, `assistant_message_id`.
+
+### video_shots
+
+One row per paid step of a project (cascade delete with the project). Key columns: `scene_id`, `position`, `kind` (FILMED, DRAWN,
+PICTURE, VOICE, MUSIC), `status` (PENDING, HELD, RUNNING, STORED, SETTLED, FAILED, SKIPPED), `provider`, `model`, `price_key`
+(for example `model@720p`), `seconds`, `height`, `rung` (which vendor of the ladder, 0 is first), `attempts`, `remakes`.
+Money: `hold_reservation_id` (the open credit hold of this step, null once settled or released), `hold_expires_at`,
+`quoted_micro_usd`, `charged_micro_usd`, `vendor_cost_micro_usd`. Vendor call: `vendor_called_at` (written BEFORE the call),
+`provider_operation_id`. Output: `output_file_id`, `output_bytes`, `output_ms`, `keep_until`, `error_code`. Unique
+`(project_id, scene_id, kind)`; indexes `(project_id, position)`, `user_id`, `keep_until`, `(status, hold_expires_at)`.
+
+Settings of this service: [media-tools-settings](media-tools-settings.md).
+
+---
+
+## payg_pending_finalizes (2026-12-24)
+
+Migration `20261224213000_payg_pending_finalizes` (additive and idempotent, one new table, nothing existing touched). Settles that auth-service has not confirmed, kept here so a restart or deploy cannot lose a charge (`@claw/shared-entitlements` `PaygFinalizeStore`). The same table exists in the chat, file and image databases; it holds ids and counts only, and a replayed row cannot book twice because auth-service books a hold once.
+
+| Column            | Type               | Notes                                                                       |
+| ----------------- | ------------------ | --------------------------------------------------------------------------- |
+| `reservation_id`  | VARCHAR(64), PK    | the auth hold                                                               |
+| `body`, `hold`    | TEXT               | the settle and the hold, as JSON text; a damaged row is skipped, never sent |
+| `attempts`        | INTEGER, default 0 |                                                                             |
+| `first_failed_at` | TIMESTAMP(3)       |                                                                             |
+| `created_at`      | TIMESTAMP(3)       | index                                                                       |

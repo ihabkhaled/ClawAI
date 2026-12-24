@@ -30,6 +30,7 @@ import { type CreditGrantService } from '../../services/credit-grant.service';
 import { type CreditWalletService } from '../../services/credit-wallet.service';
 import { type CreditReserveInput, type PaygRateSnapshot } from '../../types/credit.types';
 import { CreditReservationManager } from '../credit-reservation.manager';
+import { gatedWalletMock, movedCount } from './support/wallet-gate.helper';
 
 // $1 per million input tokens, $10 per million output tokens — the only real
 // rate shape in the repository, and the one the affordability numbers below are
@@ -159,6 +160,7 @@ describe('CreditReservationManager', () => {
   let threadBudgets: { spendCeilingMicroUsd: Mock; settleForReservation: Mock };
   let planLimits: { resolve: Mock };
   let tunables: CachedSettingsReader;
+  let lateSettles: { book: Mock };
   let manager: CreditReservationManager;
 
   const build = (): CreditReservationManager =>
@@ -178,10 +180,12 @@ describe('CreditReservationManager', () => {
       threadBudgets as never,
       planLimits as never,
       tunables,
+      lateSettles as never,
     );
 
   beforeEach(async () => {
     tunables = await createLoadedSettingsReader();
+    lateSettles = { book: vi.fn().mockResolvedValue(null) };
     client = {
       eval: vi.fn().mockResolvedValue([1, '', '0', '0']),
       mget: vi.fn().mockResolvedValue([null, null]),
@@ -194,8 +198,8 @@ describe('CreditReservationManager', () => {
         availableMicroUsd: 50_000n,
       }),
       applyHold: vi.fn().mockResolvedValue(makeWallet()),
-      applyRelease: vi.fn().mockResolvedValue(makeWallet()),
-      applySettlement: vi.fn().mockResolvedValue({
+      applyRelease: gatedWalletMock(makeWallet()),
+      applySettlement: gatedWalletMock({
         chargedMicroUsd: 21_000n,
         refundedMicroUsd: 29_000n,
         availableAfterMicroUsd: 29_000n,
@@ -418,6 +422,52 @@ describe('CreditReservationManager', () => {
       rates['findRate'].mockResolvedValue({ ...PRICED_RATE, isPriced: false });
       await expect(manager.reserve(makeInput())).rejects.toMatchObject({
         code: BillingErrorCode.PAYG_MODEL_UNPRICED,
+      });
+    });
+
+    // Risk 7: a row with only a per-picture, per-second or per-character price has NO token price, and the
+    // token maths would price a chat call on it at 0.
+    describe('a model priced only per unit', () => {
+      const perUnitOnly = {
+        ...PRICED_RATE,
+        rates: {
+          ...PRICED_RATE.rates,
+          inputPerMillionMicroUsd: null,
+          outputPerMillionMicroUsd: null,
+          imagePerUnitMicroUsd: 40_000,
+        },
+      };
+
+      it('is refused as unpriced when a chat call uses tokens on it, never priced at 0', async () => {
+        rates['findRate'].mockResolvedValue(perUnitOnly);
+        await expect(manager.reserve(makeInput())).rejects.toMatchObject({
+          code: BillingErrorCode.PAYG_MODEL_UNPRICED,
+        });
+        expect(wallets['applyHold']).not.toHaveBeenCalled();
+        expect(usage['createReservation']).not.toHaveBeenCalled();
+      });
+
+      it('still serves a picture call on it (counted units, IMAGE surface)', async () => {
+        rates['findRate'].mockResolvedValue(perUnitOnly);
+        const outcome = await manager.reserve(
+          makeInput({ surface: PaygSurface.IMAGE, promptTokens: 0, imageUnits: 1 }),
+        );
+        expect(outcome.metered).toBe(true);
+      });
+
+      it('finalize of a token call on it charges the hold, never records the call as free', async () => {
+        rates['findRate'].mockResolvedValue(perUnitOnly);
+        await manager.finalize({
+          reservationId: 'res-1',
+          promptTokens: 1000,
+          completionTokens: 2000,
+          cachedPromptTokens: 0,
+          reasoningTokens: 0,
+          toolCalls: 0,
+          searchCalls: 0,
+        });
+        const settle = wallets['applySettlement'].mock.calls[0]?.[0] as { actualMicroUsd: bigint };
+        expect(settle.actualMicroUsd).toBe(50_000n);
       });
     });
 
@@ -729,7 +779,41 @@ describe('CreditReservationManager', () => {
         toolCalls: 0,
         searchCalls: 0,
       });
-      expect(wallets['applySettlement']).not.toHaveBeenCalled();
+      expect(await movedCount(wallets['applySettlement'])).toBe(0);
+    });
+
+    it('crash while settling: the hold is not marked FINALIZED on its own, so a retry still settles it once', async () => {
+      wallets['applySettlement'].mockRejectedValueOnce(new Error('database went away'));
+      const input = {
+        reservationId: 'res-1',
+        promptTokens: 1000,
+        completionTokens: 2000,
+        cachedPromptTokens: 0,
+        reasoningTokens: 0,
+        toolCalls: 0,
+        searchCalls: 0,
+      };
+      await expect(manager.finalize(input)).rejects.toThrow('database went away');
+      // The state change travels INSIDE the wallet transaction: the failed call never wrote it.
+      expect(usage['markFinalized']).not.toHaveBeenCalled();
+      const retry = await manager.finalize(input);
+      expect(retry.settled).toBe(true);
+      expect(usage['markFinalized']).toHaveBeenCalledTimes(1);
+      expect(await movedCount(wallets['applySettlement'])).toBe(1);
+    });
+
+    it('hands the state change to the wallet transaction as a gate, with the finalize figures', async () => {
+      await manager.finalize({
+        reservationId: 'res-1',
+        promptTokens: 1000,
+        completionTokens: 2000,
+        cachedPromptTokens: 0,
+        reasoningTokens: 0,
+        toolCalls: 0,
+        searchCalls: 0,
+      });
+      const call = wallets['applySettlement'].mock.calls[0]?.[0] as { gate?: unknown };
+      expect(typeof call.gate).toBe('function');
     });
 
     it('ignores an unknown reservation instead of failing the request', async () => {
@@ -863,7 +947,23 @@ describe('CreditReservationManager', () => {
       usage['markReleased'].mockResolvedValueOnce(1).mockResolvedValueOnce(0);
       await manager.release('res-1', 'PROVIDER_ERROR');
       await manager.release('res-1', 'PROVIDER_ERROR');
-      expect(wallets['applyRelease']).toHaveBeenCalledTimes(1);
+      expect(await movedCount(wallets['applyRelease'])).toBe(1);
+    });
+
+    it('crash while releasing: the hold is not marked RELEASED without its ledger row, so a retry releases it once', async () => {
+      wallets['applyRelease'].mockRejectedValueOnce(new Error('database went away'));
+      await expect(manager.release('res-1', 'TIMEOUT')).rejects.toThrow('database went away');
+      expect(usage['markReleased']).not.toHaveBeenCalled();
+      await manager.release('res-1', 'TIMEOUT');
+      expect(usage['markReleased']).toHaveBeenCalledTimes(1);
+      expect(await movedCount(wallets['applyRelease'])).toBe(1);
+    });
+
+    it('a release that finds the hold already settled counts no counters and gives nothing back', async () => {
+      usage['markReleased'].mockResolvedValue(0);
+      await manager.release('res-1', 'TIMEOUT');
+      expect(await movedCount(wallets['applyRelease'])).toBe(0);
+      expect(redis['getClient']).not.toHaveBeenCalled();
     });
 
     it('ignores a reservation that was never PAYG', async () => {

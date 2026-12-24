@@ -670,6 +670,7 @@ export const highlightsZh: HighlightsLocaleTranslation = {
     youtubeScheduleMaxDaysAhead: '定时上传：最远可从多少天后开始',
     maxSearchesPerJob: '每个任务最多可执行的网络搜索次数',
     candidatesPerClip: '每个请求的剪辑入围的候选数',
+    providerWordMinMatchPercent: '信任供应商词级时间前必须匹配的词语比例 (%)',
     maxCandidates: '每个任务最多入围的候选数',
     deniedPlatforms: '屏蔽的平台',
     deniedPlatformsHint: '平台名称用逗号分隔。',

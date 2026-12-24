@@ -314,6 +314,37 @@ Migration `20261203120000_add_unbilled_thinking_records` (additive and idempoten
 | `answered`                 | BOOLEAN           | false when the call failed                  |
 | `created_at`               | TIMESTAMP(3)      | indexed                                     |
 
+## Media margin and late settles (2026-12-24)
+
+Two migrations, both additive and idempotent, no backfill. Older rows keep NULL in the new columns.
+
+### weighted_usage_records: margin columns
+
+Migration `20261224130000_media_margin_columns`.
+
+| Column                                     | Type          | Notes                                                                                                  |
+| ------------------------------------------ | ------------- | ------------------------------------------------------------------------------------------------------ |
+| `weighted_usage_records.media_margin_bps`  | INTEGER, NULL | Margin applied to this row in basis points; set only for pictures, filmed video and music (2000 = 20%) |
+| `weighted_usage_records.charged_micro_usd` | BIGINT, NULL  | What the user was charged; `actual_cost_micro_usd` stays the vendor cost                               |
+
+The margin is added in auth-service only (setting `auth.mediaMarginBps`, 0 to 10,000, default 2000). Chat tokens, voice, reading speech and vendor tool calls never carry it.
+
+### credit_late_settles
+
+Migration `20261224120000_credit_late_settles`. A settle that arrives after the credit sweeper already released the hold (`PAYG_RESERVATION_TTL_MS`, 15 minutes) is kept here and booked later instead of being lost.
+
+| Column                                                         | Type               | Notes                                                      |
+| -------------------------------------------------------------- | ------------------ | ---------------------------------------------------------- |
+| `id`                                                           | TEXT, primary key  |                                                            |
+| `reservation_id`                                               | TEXT, unique       | the hold that was already released                         |
+| `user_id`                                                      | TEXT               | index                                                      |
+| `state`                                                        | TEXT               | `PENDING` (default), `BOOKED`, `SHORT` (text, not an enum) |
+| `actual_micro_usd`, `charged_micro_usd`, `shortfall_micro_usd` | BIGINT             | shortfall is what the wallet could not cover               |
+| `attempts`, `last_error_code`                                  | INTEGER, TEXT NULL |                                                            |
+| `created_at`, `updated_at`, `booked_at`                        | TIMESTAMP(3)       | index (`state`, `created_at`)                              |
+
+Read it in the admin dashboard route `GET /api/v1/admin/credit/late-settles` (permission `ADMIN_CREDIT_MANAGE`). Rollback: an older auth image ignores both the table and the columns.
+
 ## user_deletion_outbox_events (ADR-266, ADR-293)
 
 One row per deleted account: `event_id` (unique), `user_id` and `user_id_digest` (both nulled after the last delivery), `deleted_at`,

@@ -221,6 +221,7 @@ describe('toRawTokenBreakdown', () => {
       outputTokens: 100,
       toolCalls: 0,
       searchCalls: 0,
+      codeRuns: 0,
       imageUnits: 0,
       audioSeconds: 0,
       ttsCharacters: 0,

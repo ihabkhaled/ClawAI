@@ -23,6 +23,8 @@ export type RawTokenBreakdown = {
   outputTokens: number;
   toolCalls: number;
   searchCalls: number;
+  // Vendor code runs (a model's own sandbox), priced PER RUN at `codeRunPerUnitMicroUsd`. Optional: absent means zero.
+  codeRuns?: number;
   // Images produced. Priced PER UNIT, not per token — an image endpoint returns
   // no token usage at all, so without this field an image generation prices at
   // exactly $0 and its whole credit hold is released. `imagePerUnitMicroUsd` was
@@ -69,6 +71,9 @@ export type ModelCostRates = {
   videoPerUnitMicroUsd: number | null;
   toolCallPerUnitMicroUsd: number | null;
   searchCallPerUnitMicroUsd: number | null;
+  // Per vendor code run. Absent or null = not published (the settlement then charges the hold, never zero);
+  // 0 is a KNOWN zero (Gemini runs code free).
+  codeRunPerUnitMicroUsd?: number | null;
   // Per character of text synthesised (text-to-speech).
   ttsPerCharacterMicroUsd: number | null;
   // Long-prompt price tier (Gemini Pro and GPT-5.x above a size their card names).

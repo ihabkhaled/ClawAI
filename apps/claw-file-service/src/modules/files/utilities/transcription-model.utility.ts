@@ -3,16 +3,15 @@ import {
   OPENAI_RESPONSE_FORMAT_JSON,
   OPENAI_RESPONSE_FORMAT_VERBOSE_JSON,
   OPENAI_TRANSCRIPTION_PLAIN_MODEL,
-  OPENAI_TRANSCRIPTION_SEGMENTS_MODEL,
 } from '../constants/transcription.constants';
 
 /**
- * The OpenAI transcription model for a request. Segments (a video's timestamped
- * transcript) need whisper-1's `verbose_json`; plain audio uses the cheaper
- * gpt-4o-mini-transcribe.
+ * The one OpenAI transcription model: gpt-transcribe. whisper-1 and the gpt-4o transcribers close
+ * 2027-02-26 and are not called; gpt-transcribe gives no times, so a timed request skips OpenAI
+ * (`canServeRequest`).
  */
-export function openAiTranscriptionModel(needsSegments: boolean): string {
-  return needsSegments ? OPENAI_TRANSCRIPTION_SEGMENTS_MODEL : OPENAI_TRANSCRIPTION_PLAIN_MODEL;
+export function openAiTranscriptionModel(): string {
+  return OPENAI_TRANSCRIPTION_PLAIN_MODEL;
 }
 
 /** `json` for the gpt-4o transcription models (they reject verbose_json), else `verbose_json`. */

@@ -75,6 +75,7 @@ import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translatio
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
 import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
+import { videoProjectTh } from './video-project/th';
 
 export const th: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.th,
@@ -1329,6 +1330,13 @@ export const th: TranslationDictionary = {
         invalid: 'มาสก์ไม่ตรงกับรูปภาพ โปรดวาดใหม่แล้วส่งอีกครั้ง',
         notSupported:
           'โมเดลที่เลือกไม่สามารถแก้ไขเฉพาะบางส่วนของรูปภาพได้ โปรดเลือกโมเดลแก้ไขรูปภาพที่รองรับมาสก์ หรือส่งโดยไม่ใช้มาสก์',
+        tooMany: 'โมเดลนี้ใช้รูปภาพได้สูงสุด {max} รูป โปรดเอาออกบางรูปแล้วส่งอีกครั้ง',
+        tooManyNoMax: 'คุณแนบรูปภาพเกินกว่าที่โมเดลนี้ใช้ได้ โปรดเอาออกบางรูปแล้วส่งอีกครั้ง',
+        picturesOff: 'ปิดการสร้างรูปภาพอยู่ในขณะนี้ โปรดลองอีกครั้งภายหลัง',
+        contentNotAllowed:
+          'คำขอนี้ต้องการเนื้อหาที่เราไม่สร้าง ได้แก่ เนื้อหาทางเพศที่เกี่ยวกับบุคคลจริง หรือเนื้อหาทางเพศ การล่วงละเมิด หรือการแสวงหาประโยชน์ที่เกี่ยวกับผู้เยาว์',
+        contentCheckUnavailable:
+          'ขณะนี้การตรวจความปลอดภัยยังใช้ไม่ได้ จึงไม่ได้เริ่มสร้างวิดีโอและไม่ได้คิดเงิน โปรดลองอีกครั้งในอีกสักครู่',
       },
     },
     attachFiles: 'แนบไฟล์',
@@ -4941,6 +4949,7 @@ export const th: TranslationDictionary = {
   highlightPlans: highlightPlansTh,
   highlights: highlightsTh,
   speechCosts: speechCostsTh,
+  videoProject: videoProjectTh,
   live: LIVE_TRANSLATIONS.th,
   mediaUi: MEDIA_UI_TRANSLATIONS.th,
   smartRouterAdmin: SMART_ROUTER_ADMIN_TRANSLATIONS.th,

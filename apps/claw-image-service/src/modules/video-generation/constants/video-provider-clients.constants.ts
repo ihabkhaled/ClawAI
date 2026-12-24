@@ -1,6 +1,11 @@
 import { downloadOmni, pollOmni, startOmni } from '../adapters/gemini-omni.adapter';
 import { downloadVeo, pollVeo, startVeo } from '../adapters/gemini-veo.adapter';
-import { downloadXaiVideo, pollXaiVideo, startXaiVideo } from '../adapters/xai-video.adapter';
+import {
+  downloadXaiVideo,
+  openXaiVideo,
+  pollXaiVideo,
+  startXaiVideo,
+} from '../adapters/xai-video.adapter';
 import { OMNI_OPERATION_PREFIX } from './video-generation.constants';
 import type { VideoProviderClient } from '../types/video-generation.types';
 import { veoBareModel } from '../utilities/video-provider-wire.utility';
@@ -33,4 +38,5 @@ export const xaiVideoClient: VideoProviderClient = {
   start: startXaiVideo,
   poll: pollXaiVideo,
   download: downloadXaiVideo,
+  openDownload: openXaiVideo,
 };

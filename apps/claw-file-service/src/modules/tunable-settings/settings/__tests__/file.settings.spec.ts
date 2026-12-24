@@ -28,8 +28,16 @@ describe('file settings registry', () => {
     expect(cap.appliesAt).toBe(SettingAppliesAt.Live);
   });
 
+  it('seeds the speech-to-text order as Gemini, Groq, OpenAI and allows only the six orders', () => {
+    const order = settings.sttProviderOrder;
+    expect(order.default).toBe('gemini-groq-openai');
+    expect(order.options).toHaveLength(6);
+    expect(validateValue(order, 'openai-groq-gemini').ok).toBe(true);
+    expect(validateValue(order, 'gemini-groq').ok).toBe(false);
+  });
+
   it('keeps every key under the file scope with a unit, description and group', () => {
-    expect(fileSettingsRegistry.definitions).toHaveLength(50);
+    expect(fileSettingsRegistry.definitions).toHaveLength(63);
     for (const definition of fileSettingsRegistry.definitions) {
       expect(definition.key.startsWith('file.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -66,6 +74,13 @@ describe('file settings registry', () => {
         'file.archive.repackMaxTotalMb',
         'file.archive.replySkippedMaxNames',
         'file.chunkedUploadMaxOpenSessionsPerUser',
+        'file.compose.enabled',
+        'file.compose.maxConcurrent',
+        'file.compose.maxConcurrentPerUser',
+        'file.compose.maxWaitMs',
+        'file.compose.maxWaiting',
+        'file.compose.yieldPollMs',
+        'file.compose.yieldToShortMs',
         'file.link.downloadTimeoutMs',
         'file.link.imageTimeoutSeconds',
         'file.link.maxImageMegapixels',
@@ -82,6 +97,11 @@ describe('file settings registry', () => {
         'file.manage.enabled',
         'file.manage.scanMaxRows',
         'file.manage.searchMaxResults',
+        'file.paygFinalizeReplayBatchSize',
+        'file.paygFinalizeReplayIntervalMs',
+        'file.paygFinalizeRetryBaseDelayMs',
+        'file.paygFinalizeRetryMaxDelayMs',
+        'file.paygFinalizeRetryMaxPending',
         'file.transform.maxConcurrent',
         'file.transform.maxConcurrentPerUser',
         'file.transform.maxFormats',
@@ -99,6 +119,7 @@ describe('file settings registry', () => {
         'file.stt.maxAudioBytes',
         'file.stt.maxProviderCalls',
         'file.stt.normalizeAudio',
+        'file.stt.providerOrder',
         'file.stt.providerTimeoutMs',
         'file.stt.rateLimitBackoffMs',
         'file.stt.recheckEnabled',
@@ -179,9 +200,9 @@ describe('file settings registry', () => {
       expect(settings.sttRecheckMaxPerJob.default).toBe(1);
       expect(settings.sttRiskThreshold.default).toBe(0.35);
       expect(settings.sttHardLanguageSet.default).toBe('dialect-heavy');
-      expect(settings.sttHardLanguageModel.default).toBe('gemini-2.5-flash');
+      expect(settings.sttHardLanguageModel.default).toBe('gemini-3.1-flash-lite');
       expect(settings.sttEasyLanguageModel.default).toBe('gemini-2.5-flash-lite');
-      expect(settings.sttRecheckModel.default).toBe('gemini-2.5-flash');
+      expect(settings.sttRecheckModel.default).toBe('gemini-3-flash-preview');
     });
 
     it('pins the bounds the owner named: context 0-2000, re-check calls 0-3', () => {

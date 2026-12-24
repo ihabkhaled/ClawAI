@@ -68,6 +68,7 @@ function buildStartBody(request: MediaStartRequest): Record<string, unknown> {
         isAutoMode: false,
         ...(request.width === undefined ? {} : { width: request.width }),
         ...(request.height === undefined ? {} : { height: request.height }),
+        ...(request.quality === undefined ? {} : { quality: request.quality }),
       };
     }
     case MediaKind.VIDEO: {
@@ -89,7 +90,15 @@ function buildStartBody(request: MediaStartRequest): Record<string, unknown> {
         ...(request.workspaceId === undefined ? {} : { workspaceId: request.workspaceId }),
         ...(request.voice === undefined ? {} : { voice: request.voice }),
         ...(request.format === undefined ? {} : { format: request.format }),
+        ...(request.language === undefined ? {} : { language: request.language }),
+        ...(request.speed === undefined ? {} : { speed: request.speed }),
+        ...(request.style === undefined ? {} : { style: request.style }),
+        ...(request.instrumental === undefined ? {} : { instrumental: request.instrumental }),
       };
+    }
+    // A video project is started by the video director's dispatch, never by a media tool call.
+    case MediaKind.VIDEO_PROJECT: {
+      return common;
     }
   }
 }

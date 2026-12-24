@@ -19,9 +19,10 @@ process.once('message', ({ spec, workDir }) => {
     writeFileSync(path.join(spec.secrets.pidDir, 'pid'), String(grandchild.pid));
     return;
   }
+  // The file first: the worker looks for it the moment it hears of it.
+  writeFileSync(path.join(workDir, 'env.json'), JSON.stringify(Object.keys(process.env)));
   process.send({
     ok: true,
     outputs: [{ path: path.join(workDir, 'env.json'), format: 'json', bytes: 0 }],
   });
-  writeFileSync(path.join(workDir, 'env.json'), JSON.stringify(Object.keys(process.env)));
 });

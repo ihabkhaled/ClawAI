@@ -26,6 +26,7 @@ import {
   MEDIA_RESULT_TEXT_MAX_CHARS,
   MEDIA_STOPPED_TEXT,
   MEDIA_TOOL_FENCE_SOURCE,
+  MEDIA_TOOL_KINDS,
   MEDIA_TOOL_MAX_ROUNDS,
   MEDIA_TOOL_TURN_BUDGET_MAX_KEYS,
   MEDIA_TOOL_TURN_BUDGET_TTL_MS,
@@ -117,12 +118,14 @@ export class MediaToolLoopManager {
     const options: ExecutionOptions = {
       ...(args.executionOptions ?? MEDIA_LOOP_PLAIN_OPTIONS),
       fastPathEnabled: false,
+      // Every round of a tool loop is paid; the provider's own search is never added to one.
+      vendorToolsOffer: false,
     };
     const text = latestUserTurnText(args.context.threadMessages) ?? '';
     if (!(await this.planAllows(args.context.userId))) {
       return this.planDeniedAnswer(args, base, options, text);
     }
-    const definitions = buildMediaToolCatalog(Object.values(MediaKind));
+    const definitions = buildMediaToolCatalog(MEDIA_TOOL_KINDS);
     const lastUser = this.lastRealUser(args.context);
     const state: MediaLoopState = {
       context: this.withInstructions(base),
@@ -453,7 +456,7 @@ export class MediaToolLoopManager {
    * allows it (a refused model returns `denied` and never falls back to another model); an unlisted
    * name falls back to the shared classifiers, which are access-checked the same way. Otherwise the
    * user's catalog gives the best plan-allowed model per provider, cheapest first; only a catalog
-   * outage falls back to the constants.
+   * outage falls back to the constants. Audio skips the catalog (see below).
    */
   private async targetsFor(
     userId: string,
@@ -465,6 +468,9 @@ export class MediaToolLoopManager {
     const userNamedIt =
       named.length > 0 && (userText ?? '').toLowerCase().includes(named.toLowerCase());
     if (userNamedIt) return this.namedTargets(userId, toolArgs.kind, named, fallback);
+    // Audio never reads the picker catalog: it would list OpenAI speech (closing 2027-01-06) and
+    // old Lyria clips. image-service owns the voice list and the music models, in order.
+    if (toolArgs.kind === MediaKind.AUDIO) return { targets: fallback, denied: false };
     const candidates = await this.catalog?.candidates(userId, toolArgs.kind, toolArgs.audioKind);
     return { targets: candidates ?? fallback, denied: false };
   }

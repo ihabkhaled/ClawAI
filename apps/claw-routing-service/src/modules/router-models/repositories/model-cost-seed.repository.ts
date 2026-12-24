@@ -23,6 +23,7 @@ import type {
   ModelCostSeedResult,
 } from '../types/model-cost-seed.types';
 import type { ModelCostLongContextInput, ModelCostRateInput } from '../types/model-cost.types';
+import type { ModelCostSeedToolRateFill } from '../types/model-cost-seed-tool-rates.types';
 
 @Injectable()
 export class ModelCostSeedRepository {
@@ -114,6 +115,10 @@ export class ModelCostSeedRepository {
         transaction,
         input.cacheWriteFills ?? [],
       );
+      const toolRatesAdded = await ModelCostSeedRepository.fillMissingToolRates(
+        transaction,
+        input.toolRateFills ?? [],
+      );
 
       // A filled gap whose model was priced by the provider fallback until now:
       // auth may still hold that fallback rate, so it is announced like a
@@ -134,7 +139,7 @@ export class ModelCostSeedRepository {
         outcome: SeedApplyOutcome.APPLIED,
         inserted: missing.length,
         skipped: input.entries.length - missing.length - superseded.length,
-        repriced: [...superseded, ...filledOverFallback, ...cacheWritesAdded],
+        repriced: [...superseded, ...filledOverFallback, ...cacheWritesAdded, ...toolRatesAdded],
       };
     });
   }
@@ -229,6 +234,58 @@ export class ModelCostSeedRepository {
     return repriced;
   }
 
+  /**
+   * Adds the per-call search rate and the per-call code-run rate where the active price has none, by appending a
+   * version that is otherwise a copy of that row (same rates, class, source and override flag). A rate the row
+   * already names, zero included, is kept, and a row with no active price at all is left alone: this never prices a
+   * model, it only adds the price of the provider's own web search and code execution to a model that already has
+   * a token price.
+   */
+  private static async fillMissingToolRates(
+    transaction: Prisma.TransactionClient,
+    fills: readonly ModelCostSeedToolRateFill[],
+  ): Promise<ModelCostSeedRepricedModel[]> {
+    const repriced: ModelCostSeedRepricedModel[] = [];
+    for (const fill of fills) {
+      const { provider, modelKey } = fill;
+      const active = await transaction.modelCostVersion.findUnique({
+        where: { activeKey: `${provider}:${modelKey}` },
+      });
+      if (active === null) {
+        continue;
+      }
+      // A rate the row already has (an admin's or an earlier fill) stays; only a missing one is filled.
+      const needsSearch = active.searchCallPerUnitMicroUsd === null;
+      const needsCode = active.codeRunPerUnitMicroUsd === null;
+      if (!needsSearch && !needsCode) {
+        continue;
+      }
+      const latest = await transaction.modelCostVersion.findFirst({
+        where: { provider, modelKey },
+        orderBy: { version: 'desc' },
+        select: { version: true },
+      });
+      const version = (latest?.version ?? active.version) + 1;
+      await transaction.modelCostVersion.update({
+        where: { id: active.id },
+        data: { isActive: false, activeKey: null, retiredAt: new Date() },
+      });
+      const { id: _id, createdAt: _createdAt, effectiveFrom: _effectiveFrom, ...kept } = active;
+      await transaction.modelCostVersion.create({
+        data: {
+          ...kept,
+          version,
+          ...(needsSearch
+            ? { searchCallPerUnitMicroUsd: BigInt(fill.searchCallPerUnitMicroUsd) }
+            : {}),
+          ...(needsCode ? { codeRunPerUnitMicroUsd: BigInt(fill.codeRunPerUnitMicroUsd) } : {}),
+        },
+      });
+      repriced.push({ provider, modelKey, version });
+    }
+    return repriced;
+  }
+
   /** A price correction never opens a model to a plan that could not use it before. */
   private static keptCostClass(current: CostClass, seeded: CostClass): CostClass {
     const order = COST_CLASSES_CHEAPEST_FIRST;
@@ -264,6 +321,7 @@ export class ModelCostSeedRepository {
       videoPerUnitMicroUsd: toBigInt(entry.videoPerUnitMicroUsd ?? null),
       toolCallPerUnitMicroUsd: null,
       searchCallPerUnitMicroUsd: null,
+      codeRunPerUnitMicroUsd: null,
       ttsPerCharacterMicroUsd: toBigInt(entry.ttsPerCharacterMicroUsd ?? null),
     };
   }

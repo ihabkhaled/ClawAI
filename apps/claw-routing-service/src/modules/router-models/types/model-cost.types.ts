@@ -25,6 +25,7 @@ export type ModelCostRateInput = {
   videoPerUnitMicroUsd: bigint | null;
   toolCallPerUnitMicroUsd: bigint | null;
   searchCallPerUnitMicroUsd: bigint | null;
+  codeRunPerUnitMicroUsd: bigint | null;
   ttsPerCharacterMicroUsd: bigint | null;
 };
 
@@ -101,6 +102,9 @@ export type PublishedLongContextPrices = {
 // rather than defaulted so the caller can decide — an unpriced model is an
 // unbounded liability on a limited plan, not a free one.
 export type ModelCostSnapshot = ModelCostRates & {
+  // The price of one provider-run code execution, apart from plugin tool turns and web search. Null = none
+  // published (the tool is not sent); 0 = a known zero (the vendor bills tokens only).
+  codeRunPerUnitMicroUsd: number | null;
   // False when nothing in the registry priced this model and the caller must
   // fail closed (or an administrator must explicitly allow it).
   isPriced: boolean;

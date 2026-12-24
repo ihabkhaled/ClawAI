@@ -39,8 +39,9 @@ describe('OpenAIAdapter media capability flags', () => {
     const models = await new OpenAIAdapter().syncModels(config);
     const caps = (key: string) => models.find((m) => m.modelKey === key)?.capabilities;
 
-    // whisper-1 is not a chat model and never reaches the catalog.
-    expect(models.map((m) => m.modelKey)).not.toContain('whisper-1');
+    expect(models.map((m) => m.modelKey)).toContain('whisper-1');
+    expect(caps('whisper-1')?.supportsVision).toBe(false);
+    expect(caps('whisper-1')?.supportsAudio).toBe(true);
     expect(caps('gpt-5')?.supportsVision).toBe(true);
     expect(caps('o3')?.supportsVision).toBe(true);
     expect(caps('o4-mini')?.supportsVision).toBe(true);
@@ -74,6 +75,33 @@ describe('OpenAIAdapter media capability flags', () => {
     const models = await new OpenAIAdapter().syncModels(config);
 
     expect(models.every((m) => !m.capabilities.supportsVideoInput)).toBe(true);
+  });
+});
+
+describe('OpenAIAdapter media ids reach the sync', () => {
+  it.each(['gpt-image-2.6-flare', 'gpt-image-2.6-sunburst', 'whisper-1', 'tts-1', 'tts-1-hd'])(
+    'keeps %s',
+    async (id) => {
+      mockListing(['gpt-5', id]);
+
+      const models = await new OpenAIAdapter().syncModels(config);
+
+      expect(models.map((m) => m.modelKey)).toContain(id);
+    },
+  );
+
+  it('still drops embeddings, moderation, DALL-E and Sora', async () => {
+    mockListing([
+      'gpt-5',
+      'text-embedding-3-small',
+      'omni-moderation-latest',
+      'dall-e-3',
+      'sora-2',
+    ]);
+
+    const models = await new OpenAIAdapter().syncModels(config);
+
+    expect(models.map((m) => m.modelKey)).toEqual(['gpt-5']);
   });
 });
 

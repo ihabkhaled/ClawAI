@@ -1,5 +1,4 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { resolveTtsVoice } from '@claw/shared-constants';
 import { PaygSurface } from '@claw/shared-types';
 import { estimateTextTokens } from '@claw/shared-utilities';
 
@@ -8,9 +7,9 @@ import { BusinessException } from '../../../common/errors';
 import { ChatMediaMetricsService } from '../../metrics/services/chat-media-metrics.service';
 import { SpeechConnectorClient } from '../clients/speech-connector.client';
 import { SpeechProviderClient } from '../clients/speech-provider.client';
+import { SpeechChainClient } from '../clients/speech-chain.client';
 import { TtsVoiceCandidatesClient } from '../clients/tts-voice-candidates.client';
 import {
-  LOCAL_TTS_VOICE,
   SPEECH_CANCELLED_LOG_REASON,
   SPEECH_CANCELLED_RELEASE_REASON,
   SPEECH_RATE_LIMIT_RETRIES,
@@ -51,6 +50,11 @@ import {
   speechSettlement,
   toSpeechCandidates,
 } from '../utilities/speech.utility';
+import {
+  composeSpeechCandidates,
+  preferVoiceOwner,
+  speechVoiceFor,
+} from '../utilities/speech-candidates.utility';
 import {
   isSpeechRateLimited,
   rateLimitBackoffMs,
@@ -98,15 +102,23 @@ export class SpeechSynthesisManager {
 
   constructor(
     private readonly candidatesClient: TtsVoiceCandidatesClient,
+    private readonly chainClient: SpeechChainClient,
     private readonly connector: SpeechConnectorClient,
     private readonly provider: SpeechProviderClient,
     private readonly accessControl: AccessControlService,
     private readonly metrics: ChatMediaMetricsService,
   ) {}
 
-  /** Admin candidates chat-service can call, in order. */
-  async candidates(): Promise<SpeechCandidate[]> {
-    const admin = toSpeechCandidates(await this.candidatesClient.resolve());
+  /**
+   * The voices to walk, in order: the admin's TTS_VOICE rows, with the AUDIO_AUTO speech list
+   * (image-service) behind them when they are empty or hold only closing OpenAI models; the
+   * provider of the user's picked voice first; the local voice last.
+   */
+  async candidates(preferredVoice: string | null = null): Promise<SpeechCandidate[]> {
+    const adminRows = toSpeechCandidates(await this.candidatesClient.resolve());
+    const needsChain = adminRows.every((candidate) => candidate.provider === SpeechProvider.OPENAI);
+    const chain = needsChain ? toSpeechCandidates(await this.chainClient.resolve()) : [];
+    const admin = preferVoiceOwner(composeSpeechCandidates(adminRows, chain), preferredVoice);
     // The free local voice goes LAST (ADR-128): cloud first, local as the
     // fallback — and the only voice when the admin configured none. Offered
     // only while its container answers, so a stopped one costs no attempt.
@@ -134,7 +146,7 @@ export class SpeechSynthesisManager {
    * the walk (rule 37 item 18); so does the job deadline.
    */
   async synthesize(input: SpeechSynthesisInput): Promise<SpeechSynthesisResult> {
-    const candidates = await this.candidates();
+    const candidates = await this.candidates(input.voice);
     const attempts: SpeechAttemptRecord[] = [];
     for (const candidate of candidates) {
       const delivered = await this.walkCandidate(input, candidate, attempts);
@@ -352,15 +364,9 @@ export class SpeechSynthesisManager {
     }
   }
 
-  /**
-   * The voice this candidate reads with: the user's when it is one of this
-   * provider's voices, else this provider's default (a Gemini voice never
-   * reaches OpenAI, and the other way round).
-   */
+  /** The voice this candidate reads with (see `speechVoiceFor`). */
   voiceFor(candidate: SpeechCandidate, preferred: string | null): string {
-    return candidate.provider === SpeechProvider.LOCAL
-      ? LOCAL_TTS_VOICE
-      : (resolveTtsVoice(candidate.provider, preferred) ?? '');
+    return speechVoiceFor(candidate, preferred);
   }
 
   /** The hold for one attempt, or a terminal refusal. Never a silent fall-through. */

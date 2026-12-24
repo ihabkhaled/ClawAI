@@ -26,9 +26,25 @@ describe('adapterKindFields', () => {
   });
 
   it('still applies the verdict to an unpriced model of the same provider', () => {
-    expect(adapterKindFields(model('veo-9-unpriced', 'TOOL'), true, 'GEMINI')).toMatchObject({
+    expect(adapterKindFields(model('models/aqa-9', 'TOOL'), true, 'GEMINI')).toMatchObject({
       exposure: 'UNEXPOSED',
     });
+  });
+});
+
+describe('adapterKindFields for media kinds', () => {
+  it.each(['AUDIO', 'IMAGE', 'VIDEO', 'TRANSCRIPTION', 'DECISION'] as const)(
+    'writes %s on an update without unexposing the row',
+    (kind) => {
+      expect(adapterKindFields(model('some-model', kind), true, 'GEMINI')).toEqual({ kind });
+    },
+  );
+
+  it('never lets a TOOL verdict beat the shared IMAGE or VIDEO table (Imagen and unpriced Veo are predict models)', () => {
+    expect(adapterKindFields(model('models/imagen-4.0-generate', 'TOOL'), true, 'GEMINI')).toEqual(
+      {},
+    );
+    expect(adapterKindFields(model('veo-9-unpriced', 'TOOL'), true, 'GEMINI')).toEqual({});
   });
 });
 

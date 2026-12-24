@@ -11,6 +11,7 @@ import {
   type CreditMovementStep,
   type CreditReservationWrite,
   type CreditSettlement,
+  type CreditStateGate,
   type CreditTopupReversalOutcome,
 } from '../types/credit.types';
 import { type CreditHoldRefund } from '../types/credit-job-refund.types';
@@ -152,23 +153,29 @@ export class CreditWalletService {
     held: CreditBucketSplit;
     kind: CreditLedgerKind;
     reason: string | null;
-  }): Promise<UserCreditWallet> {
+    /** The hold's state change, written in the same transaction. `null` comes back when it matched no row. */
+    gate?: CreditStateGate;
+  }): Promise<UserCreditWallet | null> {
     const held = params.held.grantMicroUsd + params.held.purchasedMicroUsd;
     this.logger.debug(`applyRelease: reservation=${params.reservationId}`);
-    return this.commit(params.walletId, [
-      {
-        walletUpdate: { reservedMicroUsd: { decrement: held } },
-        ledger: {
-          ...CreditWalletService.baseLedger(params.userId, params.walletId),
-          kind: params.kind,
-          amountMicroUsd: held,
-          grantDeltaMicroUsd: 0n,
-          purchasedDeltaMicroUsd: 0n,
-          reservationId: params.reservationId,
-          reason: params.reason,
+    return this.commitGated(
+      params.walletId,
+      [
+        {
+          walletUpdate: { reservedMicroUsd: { decrement: held } },
+          ledger: {
+            ...CreditWalletService.baseLedger(params.userId, params.walletId),
+            kind: params.kind,
+            amountMicroUsd: held,
+            grantDeltaMicroUsd: 0n,
+            purchasedDeltaMicroUsd: 0n,
+            reservationId: params.reservationId,
+            reason: params.reason,
+          },
         },
-      },
-    ]);
+      ],
+      params.gate,
+    );
   }
 
   /**
@@ -197,7 +204,9 @@ export class CreditWalletService {
     model: string;
     surface: string | null;
     workflow: string | null;
-  }): Promise<CreditSettlement> {
+    /** The hold's state change, written in the same transaction. `null` comes back when it matched no row. */
+    gate?: CreditStateGate;
+  }): Promise<CreditSettlement | null> {
     const heldTotal = params.held.grantMicroUsd + params.held.purchasedMicroUsd;
     const charge = params.actualMicroUsd < heldTotal ? params.actualMicroUsd : heldTotal;
     const split = splitDebitAcrossBuckets(
@@ -205,14 +214,20 @@ export class CreditWalletService {
       params.held.grantMicroUsd,
       params.held.purchasedMicroUsd,
     );
-    const wallet = await this.commit(params.walletId, [
-      CreditWalletService.holdReturnStep(params.userId, params.walletId, {
-        reservationId: params.reservationId,
-        heldTotal,
-      }),
-      CreditWalletService.consumptionStep(params, split, charge),
-    ]);
-    return CreditWalletService.toSettlement(wallet, charge, heldTotal - charge);
+    const wallet = await this.commitGated(
+      params.walletId,
+      [
+        CreditWalletService.holdReturnStep(params.userId, params.walletId, {
+          reservationId: params.reservationId,
+          heldTotal,
+        }),
+        CreditWalletService.consumptionStep(params, split, charge),
+      ],
+      params.gate,
+    );
+    return wallet === null
+      ? null
+      : CreditWalletService.toSettlement(wallet, charge, heldTotal - charge);
   }
 
   /**
@@ -430,6 +445,17 @@ export class CreditWalletService {
 
   async findBySourceEventId(sourceEventId: string): Promise<boolean> {
     return (await this.wallets.findLedgerEntryBySourceEventId(sourceEventId)) !== null;
+  }
+
+  /** Like `commit`, with the hold's state change inside the transaction; `null` when that change matched no row. */
+  private async commitGated(
+    walletId: string,
+    steps: readonly CreditMovementStep[],
+    gate: CreditStateGate | undefined,
+  ): Promise<UserCreditWallet | null> {
+    return gate === undefined
+      ? this.commit(walletId, steps)
+      : this.wallets.applyMovements(walletId, steps, gate);
   }
 
   private async commit(

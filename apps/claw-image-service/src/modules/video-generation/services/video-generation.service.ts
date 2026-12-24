@@ -1,9 +1,8 @@
-import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 
 import {
   VEO_MODEL_FALLBACK_CHAIN,
   VIDEO_FALLBACK_CHAIN,
-  VIDEO_PROVIDER_CONNECTORS,
   VIDEO_PROVIDER_GEMINI,
 } from '../../../common/constants';
 import { VideoFailureCode } from '../../../common/enums';
@@ -11,6 +10,12 @@ import { BusinessException, EntityNotFoundException } from '../../../common/erro
 import type { StoredFileRef } from '../../../common/types';
 import { VideoGenerationStatus } from '../../../generated/prisma';
 import { ImagePlanGateManager } from '../../image-generation/managers/image-plan-gate.manager';
+import { CONTENT_SAFETY_PORT } from '../../content-safety/constants/content-safety.constants';
+import {
+  ContentSafetyNoAnswerPolicy,
+  ContentSafetySurface,
+} from '../../content-safety/enums/content-safety.enums';
+import type { ContentSafetyPort } from '../../content-safety/types/content-safety.types';
 import { type GenerateVideoDto } from '../dto/generate-video.dto';
 import {
   NO_FALLBACK_CODES,
@@ -21,6 +26,7 @@ import {
 } from '../constants/video-generation.constants';
 import { videoFailureMessage } from '../constants/video-failure.constants';
 import { VideoExecutionManager } from '../managers/video-execution.manager';
+import { VideoProviderRegistryManager } from '../managers/video-provider-registry.manager';
 import { VideoSourceImageManager } from '../managers/video-source-image.manager';
 import { VideoGenerationRepository } from '../repositories/video-generation.repository';
 import type {
@@ -28,6 +34,7 @@ import type {
   VideoGenerationRecord,
   VideoGenerationWithLatest,
 } from '../types/video-generation.types';
+import { VideoLimitsService } from './video-limits.service';
 import { isVideoCancelledError } from '../utilities/video-cancel.utility';
 import {
   storedVideoFailureMessage,
@@ -45,6 +52,10 @@ export class VideoGenerationService {
     private readonly execution: VideoExecutionManager,
     private readonly planGate: ImagePlanGateManager,
     private readonly sourceImages: VideoSourceImageManager,
+    private readonly registry: VideoProviderRegistryManager,
+    private readonly limits: VideoLimitsService,
+    // The content gate (rule 78, item 10): refuses before any row, hold or vendor call.
+    @Inject(CONTENT_SAFETY_PORT) private readonly safety: ContentSafetyPort,
   ) {}
 
   /**
@@ -53,14 +64,11 @@ export class VideoGenerationService {
    * PAYG hold and before any provider is dialled (the media features gate).
    */
   async enqueueGeneration(dto: GenerateVideoDto): Promise<VideoGenerationRecord> {
-    if (!VIDEO_PROVIDER_CONNECTORS.has(dto.provider)) {
-      throw new BusinessException(
-        `Unsupported video provider: ${dto.provider}`,
-        'UNSUPPORTED_VIDEO_PROVIDER',
-        HttpStatus.BAD_REQUEST,
-      );
-    }
+    // Unknown or switched-off provider: refused here, before the plan gate and before a row exists.
+    this.registry.resolve(dto.provider);
+    const target = this.acceptableTarget(dto);
     await this.planGate.assertCanGenerate(dto.userId);
+    await this.assertContentAllowed(dto.userId, [dto.originalPrompt, dto.prompt], dto.sourceFileId);
     const row = await this.repository.create({
       userId: dto.userId,
       threadId: dto.threadId ?? null,
@@ -68,10 +76,11 @@ export class VideoGenerationService {
       assistantMessageId: dto.assistantMessageId ?? null,
       prompt: dto.prompt,
       originalPrompt: dto.originalPrompt ?? null,
-      provider: dto.provider,
-      model: dto.model,
-      durationSeconds: dto.durationSeconds,
+      provider: target.provider,
+      model: target.model,
+      durationSeconds: target.durationSeconds,
       aspectRatio: dto.aspectRatio,
+      heightPixels: dto.heightPixels ?? null,
       isAutoMode: dto.isAutoMode,
       sourceFileId: dto.sourceFileId ?? null,
     });
@@ -80,6 +89,76 @@ export class VideoGenerationService {
     );
     this.runInBackground(row);
     return row;
+  }
+
+  /**
+   * The content check for a clip: the user's words and the start picture, if there is one. A video the judge
+   * cannot answer for is refused ("try again shortly", nothing charged). A start picture that cannot be read is
+   * left out here: the job itself fails on it later, before any vendor call.
+   */
+  private async assertContentAllowed(
+    userId: string,
+    texts: ReadonlyArray<string | null | undefined>,
+    sourceFileId: string | null | undefined,
+    requestId?: string,
+  ): Promise<void> {
+    const picture =
+      sourceFileId === null || sourceFileId === undefined
+        ? undefined
+        : await this.sourceImages.load(sourceFileId, userId).catch(() => undefined);
+    await this.safety.assertAllowed({
+      surface: ContentSafetySurface.VIDEO_CLIP,
+      userId,
+      requestId,
+      texts: texts.filter((text): text is string => typeof text === 'string' && text.length > 0),
+      pictures: picture === undefined ? [] : [picture],
+      onNoAnswer: ContentSafetyNoAnswerPolicy.REFUSE,
+    });
+  }
+
+  /**
+   * The (provider, model, length) a request will run on. A length, shape or size outside what the
+   * model makes is refused in words with the nearest allowed value, never cut to fit. In AUTO mode the
+   * other models of the chain are tried before refusing, so a shape one vendor cannot film (square on
+   * Omni) falls to one that can.
+   */
+  private acceptableTarget(dto: GenerateVideoDto): {
+    provider: string;
+    model: string;
+    durationSeconds: number;
+  } {
+    let firstRefusal: { code: string; message: string } | null = null;
+    for (const candidate of this.candidatesOf(dto)) {
+      const durationSeconds =
+        dto.durationSeconds ?? this.limits.defaultSeconds(candidate.provider, candidate.model);
+      const heightPixels =
+        dto.heightPixels ?? this.limits.defaultHeight(candidate.provider, candidate.model);
+      const refusal = this.limits.check({
+        ...candidate,
+        durationSeconds,
+        aspectRatio: dto.aspectRatio,
+        heightPixels,
+      });
+      if (refusal === null) {
+        return { ...candidate, durationSeconds };
+      }
+      firstRefusal ??= refusal;
+    }
+    throw new BusinessException(
+      firstRefusal?.message ?? 'This video request is not supported',
+      firstRefusal?.code ?? 'VIDEO_REQUEST_NOT_SUPPORTED',
+      HttpStatus.BAD_REQUEST,
+    );
+  }
+
+  /** The asked model first; in AUTO mode then the other enabled vendors of the chain. */
+  private candidatesOf(dto: GenerateVideoDto): Array<{ provider: string; model: string }> {
+    const others = dto.isAutoMode
+      ? VIDEO_FALLBACK_CHAIN.filter(
+          (entry) => entry.provider !== dto.provider && this.registry.isEnabled(entry.provider),
+        )
+      : [];
+    return [{ provider: dto.provider, model: dto.model }, ...others];
   }
 
   async getById(id: string): Promise<ReturnType<typeof toVideoView>> {
@@ -134,6 +213,12 @@ export class VideoGenerationService {
       );
     }
     await this.planGate.assertCanGenerate(userId);
+    await this.assertContentAllowed(
+      userId,
+      [row.originalPrompt, row.prompt],
+      row.sourceFileId,
+      row.id,
+    );
     const successor = await this.repository.createSuccessor(
       row.id,
       this.copyOf(row, row.isAutoMode),
@@ -183,6 +268,7 @@ export class VideoGenerationService {
       model: row.model,
       durationSeconds: row.durationSeconds,
       aspectRatio: row.aspectRatio,
+      heightPixels: row.heightPixels,
       isAutoMode,
       sourceFileId: row.sourceFileId,
     };
@@ -232,7 +318,7 @@ export class VideoGenerationService {
     if (!row.isAutoMode) {
       return;
     }
-    const next = this.nextCandidate(row.provider, failure.code);
+    const next = this.nextCandidate(row, failure.code);
     if (next === null) {
       return;
     }
@@ -263,15 +349,29 @@ export class VideoGenerationService {
       : (VEO_MODEL_FALLBACK_CHAIN.find((model) => !tried.includes(model)) ?? null);
   }
 
+  /** The next vendor of the chain that is on and takes this clip's length and shape; never one that would refuse it. */
   private nextCandidate(
-    provider: string,
+    row: VideoGenerationRecord,
     code: string,
   ): { provider: string; model: string } | null {
     if (code === 'PAYG_CREDIT' || NO_FALLBACK_CODES.includes(code)) {
       return null;
     }
-    const index = VIDEO_FALLBACK_CHAIN.findIndex((entry) => entry.provider === provider);
-    return index < 0 ? null : (VIDEO_FALLBACK_CHAIN.at(index + 1) ?? null);
+    const index = VIDEO_FALLBACK_CHAIN.findIndex((entry) => entry.provider === row.provider);
+    return (
+      VIDEO_FALLBACK_CHAIN.slice(index + 1).find(
+        (entry) =>
+          index >= 0 &&
+          this.registry.isEnabled(entry.provider) &&
+          this.limits.check({
+            ...entry,
+            durationSeconds: row.durationSeconds,
+            aspectRatio: row.aspectRatio,
+            heightPixels:
+              row.heightPixels ?? this.limits.defaultHeight(entry.provider, entry.model),
+          }) === null,
+      ) ?? null
+    );
   }
 
   /** One attempt. Returns the stored failure, or null on success or a user cancel. */
@@ -294,6 +394,7 @@ export class VideoGenerationService {
         prompt: row.prompt,
         durationSeconds: row.durationSeconds,
         aspectRatio: row.aspectRatio,
+        heightPixels: row.heightPixels ?? this.limits.defaultHeight(row.provider, row.model),
         ...(sourceImage === undefined ? {} : { sourceImage }),
         isCancelled: () => this.repository.isCancelled(row.id),
         onOperation: (operationId) => this.repository.setOperation(row.id, operationId),
@@ -309,8 +410,9 @@ export class VideoGenerationService {
       });
       const completed = await this.repository.complete(row.id, result.latencyMs);
       if (!completed) {
-        // A cancel won the race after the clip was stored: the user did not receive it.
-        await this.execution.releaseUnpersisted(result.settlement);
+        // A Stop won the race after the clip was made: the vendor has billed the job, so the hold is
+        // finalized (a released hold is never charged later).
+        await this.execution.settle(result.settlement);
         return null;
       }
       await this.execution.settle(result.settlement);

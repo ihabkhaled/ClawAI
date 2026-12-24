@@ -468,6 +468,7 @@ describe('TranscriptionReadManager (POST /files/transcribe-text)', () => {
     });
 
     it('audio with cover art (an mjpeg picture) stays on the audio path', async () => {
+      mockedProbe.mockResolvedValue(5);
       mockedOpenAi.mockResolvedValue({ text: 'spoken words' });
       const h = await buildHarness([OPENAI]);
       h.media.probe.mockResolvedValue({
@@ -480,6 +481,7 @@ describe('TranscriptionReadManager (POST /files/transcribe-text)', () => {
     });
 
     it('audio-only bytes (no video stream) skip the plan gate', async () => {
+      mockedProbe.mockResolvedValue(5);
       mockedOpenAi.mockResolvedValue({ text: 'spoken words' });
       const h = await buildHarness([OPENAI]);
       h.media.probe.mockResolvedValue({
@@ -491,6 +493,7 @@ describe('TranscriptionReadManager (POST /files/transcribe-text)', () => {
     });
 
     it('a probe failure leaves the bytes on the audio path (fails open)', async () => {
+      mockedProbe.mockResolvedValue(5);
       mockedOpenAi.mockResolvedValue({ text: 'spoken words' });
       const h = await buildHarness([OPENAI]);
       h.media.probe.mockRejectedValue(new Error('ffprobe down'));

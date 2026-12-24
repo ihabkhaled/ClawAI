@@ -52,6 +52,8 @@ export class ImageGenerationRepository {
           generationId: predecessorId,
           role: { in: [ImageAssetRole.REFERENCE, ImageAssetRole.MASK] },
         },
+        // Oldest first, so the main reference is still the first one on the successor.
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       });
       for (const input of inputs) {
         await tx.imageGenerationAsset.create({
@@ -251,9 +253,22 @@ export class ImageGenerationRepository {
     return result.count;
   }
 
+  /** The main reference: the first REFERENCE row the send stored. */
   async findReferenceAsset(generationId: string): Promise<ImageGenerationAssetRecord | null> {
     return this.prisma.imageGenerationAsset.findFirst({
       where: { generationId, role: ImageAssetRole.REFERENCE },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+  }
+
+  /** The extra reference pictures, in the order they were stored; the main one is left out. */
+  async findAdditionalReferenceAssets(
+    generationId: string,
+    mainAssetId: string,
+  ): Promise<ImageGenerationAssetRecord[]> {
+    return this.prisma.imageGenerationAsset.findMany({
+      where: { generationId, role: ImageAssetRole.REFERENCE, id: { not: mainAssetId } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
   }
 

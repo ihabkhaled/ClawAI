@@ -155,3 +155,25 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
   job-refund path. The memory is one `deep_research_admissions` row per `(userId, requestId)`; only INCLUDED, PAID and
   EXEMPT answers are holds, NEEDS_CONSENT keeps just the quote, and a replay of an ACTIVE or CONSUMED id never holds twice (a RELEASED id is a new attempt)
   ([rules/37](../rules/37-payg-credit-integrity.md) item 25, ADR-307).
+- **Video, voice and vendor tools are built but OFF or unproven; none was tried with a real vendor (2026-12-24).** A multi-scene video needs
+  three switches on in order: `file.compose.enabled`, `media.video.projectsEnabled`, then `media.video.motionEnabled` for drawn scenes; the public
+  page also waits on the frontend constant `VIDEO_IN_CHAT_PUBLIC_PAGE_LAUNCHED` (false, answers 404). Turning one on does not turn on the others
+  ([spec](../docs/02-business-product/video-voice-and-vendor-tools-spec.md), [settings](../docs/06-data/media-tools-settings.md)).
+- **A video project charges nothing at Start; each paid step holds and settles its own money.** The ADR-329 and rule 78 wording ("charged at the
+  start, unused part given back", a `video-allowance` and a `VIDEO_STUDIO` surface) is not what the code does; the code holds per step
+  (`video-shot:<shot id>:<rung>:<remakes>`) through `PaygMeter`. A hold nobody settles is released after 15 minutes and a later settle lands in
+  `credit_late_settles`. A settle auth has not confirmed is kept in the service's own table `payg_pending_finalizes` (chat, file, image), so a restart does not lose it (not yet run against a real restart).
+- **The media margin (20%, `auth.mediaMarginBps`) is added in auth-service only, and only for pictures, filmed video and music.** Never add it in
+  image-service, chat or the frontend. `media.marginPercent` in image-service and the nine `media.vendorTools.*` switches are read by nothing; the real
+  vendor tool switches are `chat.vendor*`. `actual_cost_micro_usd` stays the vendor cost.
+- **A model with no price row is refused, never free** (voice, music, video, transcription, vendor tools). Sized video prices are keyed
+  `<model>@<height>p`; the bare key of Omni 1.2 is its dearest size, the bare key of the Grok models is their 720p price (the size the adapter sends). New rows are routing seed constants (version 22), not a migration.
+- **The filmed vendor order (Grok first, Google second; a later vendor only if it costs no more than the quote, else the scene is drawn) is a code constant, not an admin
+  list.** The voice chain, by contrast, is four admin slots (`media.speech.voice1Model` to `voice4Model`), and the read-aloud role `TTS_VOICE` is empty by default, which means "use that same chain" (chat-service reads it from
+  image-service); a list an admin saved there still decides. OpenAI speech closes 2027-01-06 ([vendor-shutdowns](../docs/11-runbooks/vendor-shutdowns.md)).
+- **One render at a time.** The convert worker has 2 CPUs and 2 GB; `file.compose.maxConcurrent` defaults to 1. Real render time and peak memory are
+  not measured. Omni vendor job ids live only in memory, so after a restart that scene is remade once.
+- **A video project's voice, music, captions and quality check are wired but never run; its pictures step is always skipped, the quality check is
+  off (`media.check.enabled`) and the storyboard writer uses the admin planner models.** Read the module's own doc before promising any of them.
+- **Vendor web search and code runs are decided in one pure function (`decideVendorTool`)** and only for CHAT and COMPARE; never add a second
+  decision place. The hold is the maximum uses times the seeded rate; a missing rate means the tool is not offered.

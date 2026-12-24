@@ -1,7 +1,11 @@
 import type { ClawEffortProfile, ClawSpeedProfile } from '@claw/shared-types';
 import type { ToolChoiceMode } from '../../../common/enums';
 import type { ToolDefinitionDto } from '../dto/runtime-v2.dto';
+import type { AnthropicVendorToolPolicy } from './anthropic-vendor-tools.types';
 import type { CrawlRetrievalContext } from './crawl-retrieval.types';
+import type { GeminiServerToolSelection } from './gemini.types';
+import type { VendorServerTools } from './vendor-server-tools.types';
+import type { VendorToolsPlan } from '../../vendor-tools/types/vendor-tool.types';
 import type { FileContentCandidateOptions } from './file-writer.types';
 
 export type ExecutionOptions = {
@@ -62,4 +66,20 @@ export type ExecutionOptions = {
   // taken (the hold is sized for the cache-write premium when this is true). A
   // caller must never set it itself. Undefined = no caching.
   anthropicPromptCache?: boolean;
+  // Anthropic's own search, fetch and code tools for this turn, resolved from the registry settings by the chat
+  // chokepoint. Honoured only on the cached native body. Never set on deep research. Undefined = no vendor tool.
+  anthropicVendorTools?: AnthropicVendorToolPolicy;
+  // OpenAI's and xAI's own search and code tools for this turn (sent to the Responses API). Same rules as above.
+  vendorServerTools?: VendorServerTools;
+  // Gemini's own search and code tools for this turn (sent on the native body). Same rules as above.
+  geminiServerTools?: GeminiServerToolSelection;
+  // Set by the normal chat's option builder: this call writes the answer, so the chokepoint may add vendor tools to it
+  // (`VendorToolsManager`). Never set on a lab, judge, critic, helper, Deep research or the coding agent.
+  vendorToolsOffer?: boolean;
+  // Set once a vendor refused a tool: the retry carries none, so the answer is never lost to a tool.
+  vendorToolsOff?: boolean;
+  // Input tokens the credit hold adds for the tool uses this turn may run (their price and their results).
+  vendorToolsHoldTokens?: number;
+  // What was allowed, so the reply reader and the sources step know the caps.
+  vendorToolsPlan?: VendorToolsPlan;
 };

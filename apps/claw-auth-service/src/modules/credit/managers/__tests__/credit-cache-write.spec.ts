@@ -18,6 +18,7 @@ import { type PaygRateSnapshot } from '../../types/credit.types';
 import { CreditReservationManager } from '../credit-reservation.manager';
 import { finalizeCreditSchema } from '../../dto/credit-internal.dto';
 import { toCreditFinalizeInput } from '../../utilities/credit-request.utility';
+import { gatedWalletMock, movedCount } from './support/wallet-gate.helper';
 
 /**
  * F093: Anthropic prompt-cache WRITES in the PAYG money path.
@@ -178,6 +179,7 @@ describe('PAYG credit: prompt-cache writes (F093)', () => {
       } as never,
       { resolve: vi.fn().mockResolvedValue(null) } as never,
       createDefaultSettingsReader(),
+      { book: vi.fn().mockResolvedValue(null) } as never,
     );
   }
 
@@ -187,7 +189,7 @@ describe('PAYG credit: prompt-cache writes (F093)', () => {
       ensure: vi.fn().mockResolvedValue(wallet),
       getBalances: vi.fn().mockResolvedValue({ wallet, availableMicroUsd: RICH }),
       applyHold: vi.fn().mockResolvedValue(wallet),
-      applySettlement: vi.fn().mockResolvedValue({
+      applySettlement: gatedWalletMock({
         chargedMicroUsd: 0n,
         refundedMicroUsd: 0n,
         availableAfterMicroUsd: 0n,
@@ -526,7 +528,7 @@ describe('PAYG credit: prompt-cache writes (F093)', () => {
       expect(first.settled).toBe(true);
       expect(replay.settled).toBe(false);
       expect(replay).not.toHaveProperty('settledCostMicroUsd');
-      expect(wallets.applySettlement).toHaveBeenCalledTimes(1);
+      expect(await movedCount(wallets.applySettlement)).toBe(1);
     });
 
     it('a concurrent pair of finalizes charges the write once', async () => {
@@ -534,7 +536,7 @@ describe('PAYG credit: prompt-cache writes (F093)', () => {
       usage.markFinalized.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
       const outcomes = await Promise.all([manager.finalize(COLD), manager.finalize(COLD)]);
       expect(outcomes.filter((outcome) => outcome.settled)).toHaveLength(1);
-      expect(wallets.applySettlement).toHaveBeenCalledTimes(1);
+      expect(await movedCount(wallets.applySettlement)).toBe(1);
     });
   });
 });

@@ -687,6 +687,7 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     youtubeScheduleMaxDaysAhead: 'तय समय वाले अपलोड: सबसे दूर की शुरुआत, दिनों में',
     maxSearchesPerJob: 'एक काम में अधिकतम वेब खोजें',
     candidatesPerClip: 'मांगे गए हर क्लिप के लिए चुने गए उम्मीदवार',
+    providerWordMinMatchPercent: 'प्रदाता के शब्द-समय पर भरोसे से पहले मिलने वाले शब्द (%)',
     maxCandidates: 'एक काम में चुने जाने वाले अधिकतम उम्मीदवार',
     deniedPlatforms: 'रोके गए प्लेटफ़ॉर्म',
     deniedPlatformsHint: 'प्लेटफ़ॉर्म के नाम कॉमा से अलग करें।',

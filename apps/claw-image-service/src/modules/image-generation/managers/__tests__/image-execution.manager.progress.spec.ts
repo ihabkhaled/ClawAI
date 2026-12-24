@@ -7,6 +7,7 @@ import { buildInterServiceAuthHeader, httpGet, httpPost } from '@common/utilitie
 import { ImageFailureCode } from '../../../../common/enums';
 import { generateWithStableDiffusion } from '../../adapters/stable-diffusion.adapter';
 import { ImageExecutionManager } from '../image-execution.manager';
+import { mediaSettingsStub } from '../../__tests__/fixtures/media-settings.fixture';
 import type { ComfyUIProgressAdapter } from '../../../runtime-progress/adapters/comfyui-progress.adapter';
 import type { StableDiffusionWebuiProgressAdapter } from '../../../runtime-progress/adapters/stable-diffusion-webui-progress.adapter';
 import type { ExecuteImageInput } from '../../types/image-generation.types';
@@ -94,6 +95,7 @@ describe('ImageExecutionManager — runtime progress and stored references', () 
       { streamGenerate } as unknown as ComfyUIProgressAdapter,
       {} as PaygMeter,
       { start: sdStart } as unknown as StableDiffusionWebuiProgressAdapter,
+      mediaSettingsStub(),
     );
   });
 

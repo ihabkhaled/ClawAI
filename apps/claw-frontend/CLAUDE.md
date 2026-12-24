@@ -945,7 +945,7 @@ Review fixes (2026-12-03, `2026-12-03-frontend-review-fixes.md`):
 
 ## Inpainting mask editor (2026-09-29)
 
-Image tile in the composer tray offers "Mask edit" -> `MaskEditDialog` (canvas, brush size, erase, clear; pointer, touch, keyboard: Space toggles painting, arrows move, Shift x5). `useMaskEditor` paints a layer the size of the SOURCE image; `exportMask` writes the backend convention (painted = alpha 0, unpainted = opaque, threshold 128) via `paintLayerToMaskPixels`. `useMaskEditorDialog` uploads the PNG through `filesRepository.uploadFile` with `purpose: FilePurpose.ImageMask`, so the file library does not list it; `useComposerMaskEdit` keeps one mask, moves the source to `fileIds[0]` (the pipeline edits `imageFiles[0]`) and hands `maskFileId` out once on submit (5th `onSend` arg -> `CreateMessageRequest.maskFileId`). A 422 becomes an assistant message with metadata `image_mask_refusal`, rendered by `ImageMaskRefusalNotice`; both codes also map in `api-error-message.utility.ts`. Keys: `chat.maskEdit.*` (13 locales). Only OpenAI honours masks. A finished generated-image card offers "Edit a region": the composer registers its `openEditor` in `useComposerRegionEditStore` (`useRegisterComposerRegionEdit`), and `useGeneratedImageRegionEdit` calls it with the file id from the asset's download path; no registered composer (Compare page) means no button. Not browser-verified.
+Image tile in the composer tray offers "Mask edit" -> `MaskEditDialog` (canvas, brush size, erase, clear; pointer, touch, keyboard: Space toggles painting, arrows move, Shift x5). `useMaskEditor` paints a layer the size of the SOURCE image; `exportMask` writes the backend convention (painted = alpha 0, unpainted = opaque, threshold 128) via `paintLayerToMaskPixels`. `useMaskEditorDialog` uploads the PNG through `filesRepository.uploadFile` with `purpose: FilePurpose.ImageMask`, so the file library does not list it; `useComposerMaskEdit` keeps one mask, moves the source to `fileIds[0]` (the pipeline edits `imageFiles[0]`) and hands `maskFileId` out once on submit (5th `onSend` arg -> `CreateMessageRequest.maskFileId`). A 422 becomes an assistant message with metadata `image_mask_refusal`, rendered by `ImageMaskRefusalNotice`; the same notice also explains `IMAGE_TOO_MANY_REFERENCES` (names the maximum from metadata `refusalMax`, keys `tooMany` / `tooManyNoMax`) and `IMAGE_GENERATION_DISABLED` (`picturesOff`); every code also maps in `api-error-message.utility.ts`. Keys: `chat.maskEdit.*` (13 locales). Only OpenAI honours masks. A finished generated-image card offers "Edit a region": the composer registers its `openEditor` in `useComposerRegionEditStore` (`useRegisterComposerRegionEdit`), and `useGeneratedImageRegionEdit` calls it with the file id from the asset's download path; no registered composer (Compare page) means no button. Not browser-verified.
 
 ## "Video note" means the in-app recorder (2026-12-04)
 
@@ -2419,3 +2419,43 @@ so refresh it and never show a "models are processing" toast or wait for a run.
     message with no totals (old, one-step, ordinary chat) keeps the two plain rows. The "Estimated cost" row still uses the
     last step's counts. Tests: `message-token-rows.test.tsx`, `message-provenance-run-totals.test.tsx` (Arabic digits),
     `agent-run-totals.utility.test.ts`.
+
+## The video card in chat, and the Video in chat launch key (2026-12-24)
+
+1. **One card, every chat surface.** A message whose stored `mediaGenerations` has `{kind: 'videoProject', id}` renders
+   `VideoProjectBubble` through `MediaGenerationCards` (normal chat, Compare, threads, labs: the same path as the image
+   and audio cards). The card (`components/video-project/*`) is data-driven by one hook, `useVideoProject`
+   (`useVideoProjectQuery` + `useVideoProjectActions` + `useAuthenticatedVideo`); the project is read by id, so a reload shows
+   the same state.
+2. **Contract: `.clawai-lab/research/provider-tools/VIDEO-API.md`.** Routes are in `VIDEO_PROJECT_API_PATHS`; the one reader of
+   the answer is `toVideoProjectRead` (`utilities/video-project-wire.utility.ts`): case-insensitive words, an unknown status
+   reads as failed (never a made-up running state), price 0 or null reads "Included in your plan", the video is
+   `/api/v1/files/download/<videoFileId>`, captions are `/api/v1/video-projects/:id/captions`. The view has no refund
+   field yet: the refund line shows only when the server sends `refund`.
+3. **Bounded polling.** Read again every 3 s only while `queued` or `running`, at most 600 reads, none after a failed read
+   (the card says "status unknown"); constants in `video-project.constants.ts` with `invariant(ui)`. Start, Stop, Retry and
+   Retry-one-shot write the answer into the cache; nothing is retried by itself (Start spends money). Retry makes a NEW draft
+   with its own id: `useVideoProject` follows it.
+4. **Above $1 the card asks first** (`price`, Start). Amounts are LTR-isolated (`formatVideoProjectAmount`) so Arabic and
+   Persian keep the digits in order. All text is the `videoProject` namespace, 13 locales, one spec checks keys and placeholders.
+5. **One launch key: `VIDEO_IN_CHAT_PUBLIC_PAGE_LAUNCHED`** (`constants/video-in-chat-marketing.constants.ts`, default false)
+   gates the public page `/features/video-in-chat` (404 + noindex), its content-registry entry (so sitemap, llms.txt, footer,
+   feed and hreflang), the plan-card line (`PlanVideoLine`), the billing notes (`VideoCreditNotice`) and the pricing FAQ
+   question `video-cost`. To launch: flip the key, add the page to `lighthouserc.json` and run
+   `node apps/claw-frontend/tools/lighthouse/build-pr-config.mjs`, add it to the lists in `content-registry.utility.test.ts`
+   and `flagship-features.md`, and update the first test of `app/__tests__/video-in-chat-launch-gate.test.ts`.
+6. **The admin media settings need no new screen.** `/admin/settings/media` is the generic registry scope page
+   (`media: '/admin/media/tunable-settings'` in `REGISTRY_SETTINGS_API_BASES`); the permission is the same as every scope
+   (`ADMIN_SYSTEM_VIEW` to read, `ADMIN_SETTINGS_MANAGE` to write). A model-valued setting uses `RegistrySettingModelField`
+   (ModelPicker); the media scope has none. Texts: `registry-setting-text/media.ts`; vendor-tool chat settings are in
+   `registry-setting-text/chat.ts`.
+7. **Start refusals have their own line** (2026-12-24). A refused Start answers `VIDEO_QUOTE_EXPIRED`, `VIDEO_NO_CREDIT` or
+   `VIDEO_ALREADY_RUNNING`; `readVideoProjectActionFailure` maps the server `code` to `VideoProjectActionFailure` and the card
+   shows `videoProject.actionFailures.<reason>` (13 languages); any other failure shows the generic line. The failure and
+   refund hints promise no money fact the view cannot prove: a refund line appears only when the server sends `refund`.
+8. **A provider's own sources use the existing sources badge** (2026-12-24). `metadata.vendorTools.sources` (chat-service's
+   sanitised list) is read by `readVendorToolTranscript` into the `ResearchTranscriptPanel` shape, in `MessageBubble` (every
+   chat surface that shows a message) and in `CompareResultCard` (each Compare lane, from its stored message). Only http and
+   https links are kept, each address once, and the panel draws any other address as text; no pages-read or count claim is made.
+   Our own research transcript wins when both exist. Tests: `vendor-tool-sources.utility.test.ts`,
+   `compare-result-card-media.test.tsx`, `research-transcript-panel.test.tsx`.

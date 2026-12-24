@@ -372,3 +372,8 @@ Engineer: Claude
 
 [any deferred test coverage]
 ```
+
+## Browser output folders
+
+Screenshots written inside the frontend folder (the browser tool's `.playwright-mcp` output) restart the dev server in a loop. Delete the folder and write them elsewhere
+(2026-11-02).

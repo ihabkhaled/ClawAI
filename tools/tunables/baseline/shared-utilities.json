@@ -13,10 +13,7 @@
     "packages/shared-utilities/src/pinned-egress/pinned-egress.constants.ts::PINNED_PROXY_IDLE_TIMEOUT_MS": "120000",
     "packages/shared-utilities/src/pinned-egress/pinned-egress.constants.ts::PINNED_PROXY_MAX_HEADER_BYTES": "65536",
     "packages/shared-utilities/src/runtime-progress/extract-final-timings.utility.ts::NS_PER_MS": "1000000",
-    "packages/shared-utilities/src/url-detection/url-detection.constants.ts::DETECT_URLS_DEFAULT_MAX": "10",
-    "packages/shared-utilities/src/video-generation/video-generation.constants.ts::VIDEO_DURATION_SECONDS_DEFAULT": "4",
-    "packages/shared-utilities/src/video-generation/video-generation.constants.ts::VIDEO_DURATION_SECONDS_MAX": "8",
-    "packages/shared-utilities/src/video-generation/video-generation.constants.ts::VIDEO_DURATION_SECONDS_MIN": "4"
+    "packages/shared-utilities/src/url-detection/url-detection.constants.ts::DETECT_URLS_DEFAULT_MAX": "10"
   },
   "generatedBy": "node tools/tunables/ratchet.mjs bootstrap",
   "instructions": "Frozen legacy numeric constants. Never edit by hand: autosync prunes entries whose constant is gone; only bootstrap adds.",

@@ -18,12 +18,13 @@ export const IMAGE_PROVIDER_CONNECTORS: ReadonlyMap<string, string> = new Map([
   [IMAGE_PROVIDER_GROK, 'GROK'],
 ]);
 
-// OpenAI's current image model. NOT dall-e-3: OpenAI has retired the DALL-E
-// models for new accounts, and an API key without them answers
-// "The model 'dall-e-3' does not exist" — which made the OpenAI rung of the
-// fallback chain fail for everyone whose key is newer than the retirement.
-export const IMAGE_MODEL_OPENAI = 'gpt-image-1';
-export const IMAGE_MODEL_IMAGEN = 'gemini-2.5-flash-image';
+// OpenAI's current fast image model. NOT dall-e-3 (retired) and NOT gpt-image-1
+// (closed 2026-10-23): a key answers "model does not exist" for both, which
+// made the OpenAI rung of the fallback chain fail.
+export const IMAGE_MODEL_OPENAI = 'gpt-image-2.6-flare';
+// Gemini's default image model (Nano Banana 2.1). `gemini-2.5-flash-image`
+// shuts down 2027-03-15.
+export const IMAGE_MODEL_IMAGEN = 'gemini-nano-banana-2.1';
 export const IMAGE_MODEL_SD_LOCAL = 'sdxl-turbo';
 export const IMAGE_MODEL_COMFYUI_SD15 = 'sd_v1-5';
 

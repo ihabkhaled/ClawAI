@@ -1,6 +1,6 @@
 # ADR-309: Research may ask a paid vendor for public content, after our own server, within money caps
 
-- Status: Accepted (2026-12-13, owner decision; written 2026-12-17). **Decided, not built.** It ships off, one switch
+- Status: Accepted (2026-12-13, owner decision; written 2026-12-17). **Built; a vendor stays off until an admin enters its key** (checked 2026-12-24). It ships off, one switch
   per platform, and nothing changes on production until an admin enters a vendor key and switches a platform on.
 - Extends: [ADR-302](adr-302-highlight-paid-fetch-for-refused-youtube-links.md) (Highlight asks a paid fetch service
   for a YouTube link only after our own server was refused) from Highlight to research, and from one platform to many.

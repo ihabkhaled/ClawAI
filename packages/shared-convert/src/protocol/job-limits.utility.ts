@@ -14,9 +14,24 @@ export function isMediaEngine(engine: FileEngineId): boolean {
   return engine === FileEngineId.AUDIO || engine === FileEngineId.VIDEO;
 }
 
+/** The drawn-video and the clip-joining engine: minutes of work, so they have a line of their own. */
+export function isHeavyEngine(engine: FileEngineId): boolean {
+  return engine === FileEngineId.MOTION || engine === FileEngineId.ASSEMBLE;
+}
+
 /** The limits of one job for the given engine: media engines get their own tighter ones. */
 export function jobLimitsFor(engine: FileEngineId, values: JobSettingValues): FileJobLimits {
+  const heavy: Partial<FileJobLimits> = {
+    timeoutMs: values.heavyTimeoutMs,
+    maxInputBytes: values.heavyMaxInputBytes,
+    maxOutputBytes: values.heavyMaxOutputBytes,
+    maxMemoryBytes: values.heavyMaxMemoryBytes,
+    maxDurationSec: values.heavyMaxDurationSec,
+    maxVideoHeight: values.heavyMaxHeight,
+  };
   const media = new Map<FileEngineId, Partial<FileJobLimits>>([
+    [FileEngineId.MOTION, heavy],
+    [FileEngineId.ASSEMBLE, heavy],
     [
       FileEngineId.VIDEO,
       { maxInputBytes: values.videoMaxInputBytes, maxDurationSec: values.videoMaxDurationSec },
@@ -39,6 +54,13 @@ export function jobLimitsFor(engine: FileEngineId, values: JobSettingValues): Fi
 }
 
 export function queueLimitsFor(engine: FileEngineId, values: JobSettingValues): JobQueueLimits {
+  if (isHeavyEngine(engine)) {
+    return {
+      concurrency: values.heavyConcurrency,
+      queueMaxDepth: values.queueMaxDepth,
+      queueWaitMs: values.heavyQueueWaitMs,
+    };
+  }
   const isMedia = isMediaEngine(engine);
   return {
     concurrency: isMedia ? values.mediaConcurrency : values.concurrency,

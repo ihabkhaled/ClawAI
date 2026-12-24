@@ -4363,7 +4363,7 @@ export class ChatMessagesService implements OnModuleInit {
     for (const id of imageGenerationIds(llmResponse.mediaGenerations)) {
       void this.linkImageGeneration(id, threadId, messageId);
     }
-    for (const kind of [MediaKind.VIDEO, MediaKind.AUDIO]) {
+    for (const kind of [MediaKind.VIDEO, MediaKind.AUDIO, MediaKind.VIDEO_PROJECT]) {
       for (const id of mediaGenerationIds(llmResponse.mediaGenerations, kind)) {
         void this.linkMediaGeneration(kind, id, threadId, messageId);
       }

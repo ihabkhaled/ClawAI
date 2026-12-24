@@ -11,6 +11,7 @@ import { editWithOpenAI } from '../../adapters/openai-image-edit.adapter';
 import { IMAGE_PAYG_NOMINAL_OUTPUT_TOKENS } from '../../constants/image-payg.constants';
 import { rotatedPhoto } from '../../utilities/__tests__/fixtures/rotated-photo.fixture';
 import { ImageExecutionManager } from '../image-execution.manager';
+import { mediaSettingsStub } from '../../__tests__/fixtures/media-settings.fixture';
 import type { ExecuteImageInput } from '../../types/image-generation.types';
 
 vi.mock('@common/utilities');
@@ -60,14 +61,19 @@ const meter = (): MeterMock => ({
 const input = (overrides: Partial<ExecuteImageInput> = {}): ExecuteImageInput => ({
   prompt: 'a cute tabby cat',
   provider: 'IMAGE_GEMINI',
-  model: 'gemini-2.5-flash-image',
+  model: 'gemini-nano-banana-2.1',
   userId: 'user-1',
   requestId: 'gen-1:attempt-a',
   ...overrides,
 });
 
 const build = (payg: MeterMock): ImageExecutionManager =>
-  new ImageExecutionManager({ streamGenerate: vi.fn() } as never, payg as never, {} as never);
+  new ImageExecutionManager(
+    { streamGenerate: vi.fn() } as never,
+    payg as never,
+    {} as never,
+    mediaSettingsStub(),
+  );
 
 describe('ImageExecutionManager — image edits (pack §10/§81)', () => {
   beforeEach(() => {
@@ -84,7 +90,7 @@ describe('ImageExecutionManager — image edits (pack §10/§81)', () => {
     utilities.httpPost.mockResolvedValue({ fileId: 'file-1' });
   });
 
-  it('sends an OpenAI job with a reference to /images/edits, metered on the sized gpt-image row', async () => {
+  it('sends an OpenAI job with a reference to /images/edits, on the 2.6 edit model and its own row', async () => {
     const payg = meter();
     utilities.httpGet.mockResolvedValue({ provider: 'OPENAI', apiKey: 'sk', baseUrl: undefined });
     openaiEdit.editWithOpenAI.mockResolvedValue({ imageBase64: 'AAA', mimeType: 'image/png' });
@@ -104,7 +110,7 @@ describe('ImageExecutionManager — image edits (pack §10/§81)', () => {
     expect(openai.generateWithOpenAI).not.toHaveBeenCalled();
     expect(openaiEdit.editWithOpenAI).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: 'gpt-image-1',
+        model: 'gpt-image-2.6-flare',
         quality: 'high',
         imageBase64: 'c3Jj',
         maskBase64: 'bWFzaw==',
@@ -115,7 +121,7 @@ describe('ImageExecutionManager — image edits (pack §10/§81)', () => {
     expect(payg.reserve).toHaveBeenCalledWith(
       expect.objectContaining({
         provider: 'OPENAI',
-        model: 'gpt-image-1@1024x1536',
+        model: 'gpt-image-2.6-flare',
         imageUnits: 1,
       }),
     );
@@ -150,8 +156,8 @@ describe('ImageExecutionManager — image edits (pack §10/§81)', () => {
     await expect(
       build(payg).execute(
         input({
-          provider: 'IMAGE_GROK',
-          model: 'grok-imagine-image',
+          provider: 'IMAGE_LOCAL_COMFYUI',
+          model: 'sd_v1-5',
           referenceImageBase64: 'c3Jj',
         }),
       ),
@@ -185,9 +191,13 @@ describe('ImageExecutionManager — image edits (pack §10/§81)', () => {
       expect.any(String),
       'k',
       'make it blue',
-      'gemini-2.5-flash-image',
-      'c3Jj',
-      'image/png',
+      'gemini-nano-banana-2.1',
+      undefined,
+      undefined,
+      {
+        references: [{ base64: 'c3Jj', mimeType: 'image/png' }],
+        intent: 'edit',
+      },
     );
   });
 });

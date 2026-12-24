@@ -26,6 +26,12 @@
       "source": "infra/nginx/locations.conf"
     },
     {
+      "location": "/api/v1/admin/media",
+      "port": 4012,
+      "service": "image-service",
+      "source": "infra/nginx/locations.conf"
+    },
+    {
       "location": "/api/v1/admin/payment-gateways",
       "port": 4018,
       "service": "payment-service",
@@ -425,6 +431,12 @@
       "location": "/api/v1/users",
       "port": 4001,
       "service": "auth-service",
+      "source": "infra/nginx/locations.conf"
+    },
+    {
+      "location": "/api/v1/video-projects",
+      "port": 4012,
+      "service": "image-service",
       "source": "infra/nginx/locations.conf"
     },
     {

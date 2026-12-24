@@ -1,3 +1,4 @@
+import { VIDEO_IN_CHAT_PUBLIC_PAGE_LAUNCHED } from '@/constants/video-in-chat-marketing.constants';
 import type { MarketingFaqCategory } from '@/types/marketing-faq.types';
 
 // Destination for the "still have a question" CTA and for the
@@ -73,6 +74,16 @@ export const MARKETING_FAQ_CATEGORIES: ReadonlyArray<MarketingFaqCategory> = [
         questionKey: 'marketing.faqPage.plansBilling.cardStorageQ',
         answerKey: 'marketing.faqPage.plansBilling.cardStorageA',
       },
+      // What a video costs: only after video is on for users (VIDEO_IN_CHAT_PUBLIC_PAGE_LAUNCHED).
+      ...(VIDEO_IN_CHAT_PUBLIC_PAGE_LAUNCHED
+        ? [
+            {
+              id: 'video-cost',
+              questionKey: 'videoProject.pricing.faqQuestion',
+              answerKey: 'videoProject.pricing.faqAnswer',
+            },
+          ]
+        : []),
     ],
   },
   {

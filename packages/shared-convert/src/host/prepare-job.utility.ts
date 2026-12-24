@@ -1,7 +1,7 @@
 import type { SettingDefinition, SettingType } from '@claw/shared-settings';
 import { FileEngineId, FileErrorCode, FileFormat } from '@claw/shared-types';
 
-import { jobLimitsFor, queueLimitsFor } from '../protocol/job-limits.utility';
+import { isHeavyEngine, jobLimitsFor, queueLimitsFor } from '../protocol/job-limits.utility';
 import type { JobSettingValues } from '../protocol/job-limits.types';
 import { convertWorkerSettings } from '../settings/convert-worker.settings';
 import { ENGINE_SETTINGS, ENGINE_SWITCHES } from '../settings/engine-settings.constants';
@@ -60,7 +60,11 @@ export function prepareJob(request: JobRequest, source: SettingsSource): Prepare
   }
   const bytes = request.inputs.reduce((sum, input) => sum + input.bytes, 0);
   const checks: [string, number, number][] = [
-    ['inputFiles', request.inputs.length, values.maxInputFiles],
+    [
+      'inputFiles',
+      request.inputs.length,
+      isHeavyEngine(request.engine) ? values.heavyMaxInputFiles : values.maxInputFiles,
+    ],
     ['inputBytes', bytes, limits.maxInputBytes],
   ];
   for (const [limit, got, max] of checks) {

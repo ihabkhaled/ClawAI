@@ -192,11 +192,19 @@ export const ASSISTANT_ROLE_PICKER_RULES: Readonly<Record<string, AssistantRoleP
   [ASSISTANT_MODEL_ROLE_VISION_HELPER]: { need: AssistantModelNeed.Vision },
   [ASSISTANT_MODEL_ROLE_TTS_VOICE]: {
     need: AssistantModelNeed.Speech,
-    providers: [RouterProvider.GEMINI, RouterProvider.OPENAI],
+    // routing-service accepts the same four for TTS_VOICE (assistant-role-provider.constants.ts).
+    providers: [
+      RouterProvider.GEMINI,
+      RouterProvider.GROK,
+      RouterProvider.OPENROUTER,
+      RouterProvider.OPENAI,
+    ],
   },
 };
-/** Speech models say so in their id (`tts-1`, `gemini-3.8-flash-lite-tts`). */
+/** Speech models say so in their id (`tts-1`, `gemini-3.8-flash-lite-tts`, `grok-tts`). */
 export const SPEECH_MODEL_ID_PATTERN = /tts/iu;
+/** Music models are audio output too, but they are not read-aloud voices (same family as the shared audio-output pattern). */
+export const MUSIC_MODEL_ID_PATTERN = /(?:^|[/_.:-])(?:lyria|music|musicgen)(?:[_.:-]|$)/iu;
 /** A deployment with one of these in its id makes or hears media: it cannot route a message. */
 export const NON_ROUTING_MODEL_ID_PATTERN =
   /image|imagen|dall-e|sora|veo|tts|whisper|transcribe|audio|realtime|embedding|moderation/iu;

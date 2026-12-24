@@ -6,6 +6,7 @@ import { CHAT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat
 import { CHAT_DEEP_RESEARCH_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat-deep-research';
 import { CHAT_LINK_FILES_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat-link-files';
 import { CHAT_PLATFORM_CONNECT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat-platform-connect';
+import { CONVERT_COMPOSE_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/convert-compose';
 import { CONVERT_OCR_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/convert-ocr';
 import { CONVERT_VIDEO_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/convert-video';
 import { CONVERT_WORKER_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/convert-worker';
@@ -22,6 +23,7 @@ import { FILE_TRANSFORM_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting
 import { FILE_TRANSLATION_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/file-translation';
 import { FILE_VISUALS_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/file-visuals';
 import { INCIDENT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/incident';
+import { MEDIA_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/media';
 import { OUTPUT_VERIFY_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/output-verify';
 import { PAYMENT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/payment';
 import { PLATFORM_MEDIA_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/platform-media';
@@ -76,6 +78,7 @@ export const REGISTRY_SETTING_TEXT: RegistrySettingTextDictionary = {
   ...AUTH_FILE_QUOTA_SETTING_TEXT,
   ...CONVERT_WORKER_SETTING_TEXT,
   ...CONVERT_VIDEO_SETTING_TEXT,
+  ...CONVERT_COMPOSE_SETTING_TEXT,
   ...CONVERT_OCR_SETTING_TEXT,
   ...OUTPUT_VERIFY_SETTING_TEXT,
   ...FILE_MANAGE_SETTING_TEXT,
@@ -90,4 +93,5 @@ export const REGISTRY_SETTING_TEXT: RegistrySettingTextDictionary = {
   ...FILE_DELIVERY_SETTING_TEXT,
   ...PLATFORM_MEDIA_SETTING_TEXT,
   ...INCIDENT_SETTING_TEXT,
+  ...MEDIA_SETTING_TEXT,
 };

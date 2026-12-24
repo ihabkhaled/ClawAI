@@ -95,6 +95,12 @@ import {
   getUseCaseTaskSlug,
 } from '@/constants/use-cases-cluster.constants';
 import {
+  VIDEO_IN_CHAT_MARKETING_PATH,
+  VIDEO_IN_CHAT_PUBLIC_PAGE_LAUNCHED,
+  VIDEO_IN_CHAT_REVIEW_DATE,
+  VIDEO_IN_CHAT_SLUG,
+} from '@/constants/video-in-chat-marketing.constants';
+import {
   AdEligibility,
   ContentCategory,
   ContentLifecycleStatus,
@@ -442,6 +448,23 @@ const PUBLISHED_CONTENT_CONFIGS: ReadonlyArray<PublishedContentConfig> = [
           structuredDataType: StructuredDataType.FAQ_PAGE,
           relatedSlugs: [READING_THE_WEB_SLUG, 'features', 'pricing'],
           reviewDate: DEEP_RESEARCH_REVIEW_DATE,
+        } satisfies PublishedContentConfig,
+      ]
+    : []),
+  // Voice and video in chat (2026-12-24, ADR-329): built ahead of the feature (rule 66). NO entry at all until
+  // VIDEO_IN_CHAT_PUBLIC_PAGE_LAUNCHED flips: the page is in no sitemap, llms.txt, feed, footer or hreflang
+  // set, and the route answers 404. The same key also gates the plans, billing and FAQ lines about video.
+  ...(VIDEO_IN_CHAT_PUBLIC_PAGE_LAUNCHED
+    ? [
+        {
+          slug: VIDEO_IN_CHAT_SLUG,
+          path: VIDEO_IN_CHAT_MARKETING_PATH,
+          category: ContentCategory.FEATURES,
+          adEligibility: AdEligibility.ELIGIBLE,
+          feedEligibility: FeedEligibility.PUBLISHABLE,
+          structuredDataType: StructuredDataType.FAQ_PAGE,
+          relatedSlugs: ['features', 'how-it-works', 'pricing'],
+          reviewDate: VIDEO_IN_CHAT_REVIEW_DATE,
         } satisfies PublishedContentConfig,
       ]
     : []),

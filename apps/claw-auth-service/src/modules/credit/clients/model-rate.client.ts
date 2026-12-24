@@ -178,6 +178,7 @@ export class ModelRateClient {
       videoPerUnitMicroUsd: payload.videoPerUnitMicroUsd,
       toolCallPerUnitMicroUsd: payload.toolCallPerUnitMicroUsd,
       searchCallPerUnitMicroUsd: payload.searchCallPerUnitMicroUsd,
+      codeRunPerUnitMicroUsd: payload.codeRunPerUnitMicroUsd,
       ttsPerCharacterMicroUsd: payload.ttsPerCharacterMicroUsd,
       longContextThresholdTokens: payload.longContextThresholdTokens,
       longContextInputPerMillionMicroUsd: payload.longContextInputPerMillionMicroUsd,

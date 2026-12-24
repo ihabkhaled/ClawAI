@@ -4,7 +4,12 @@ import type { GeminiNativeChatRequest, ThreadSettings } from '../types/execution
 import type { AssembledContext } from '../types/context.types';
 import type { ContextAssemblyManager } from './context-assembly.manager';
 import { buildGeminiRequestBody } from '../utilities/gemini-request-builder.utility';
-import type { GeminiFileUploadFn } from '../types/gemini.types';
+import type {
+  GeminiFileUploadFn,
+  GeminiServerToolEntry,
+  GeminiServerToolSelection,
+} from '../types/gemini.types';
+import { buildGeminiServerTools } from '../utilities/gemini-server-tools.utility';
 import { type GeminiFilesApiManager } from './gemini-files-api.manager';
 import type { ExecutionOptions } from '../types/execution-options.types';
 import {
@@ -35,6 +40,7 @@ export class GeminiRequestBodyManager {
     threadSettings: ThreadSettings | undefined,
     executionOptions: ExecutionOptions | undefined,
     abortSignal?: AbortSignal,
+    serverTools?: GeminiServerToolSelection,
   ): Promise<GeminiNativeChatRequest> {
     const config = AppConfig.get();
     const openAiMessages = this.contextAssembly.buildGeminiChatMessages(context);
@@ -73,7 +79,15 @@ export class GeminiRequestBodyManager {
         ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
       };
     }
-    return requestBody;
+    const tools = buildGeminiServerTools(serverTools);
+    if (tools === undefined) {
+      return requestBody;
+    }
+    const withTools: GeminiNativeChatRequest & { tools: GeminiServerToolEntry[] } = {
+      ...requestBody,
+      tools,
+    };
+    return withTools;
   }
 
   // Builds the per-attachment upload function the Gemini request builder

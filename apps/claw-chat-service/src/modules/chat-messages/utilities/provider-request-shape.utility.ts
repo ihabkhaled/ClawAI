@@ -49,13 +49,22 @@ export function usesGeminiNativeBody(
   context: AssembledContext,
   executionOptions: ExecutionOptions | undefined,
 ): boolean {
-  return !hasNativeToolCatalog(executionOptions) && shouldUseGeminiNativeRequest(provider, context);
+  return (
+    !hasNativeToolCatalog(executionOptions) &&
+    shouldUseGeminiNativeRequest(provider, context, executionOptions)
+  );
 }
 
-export function shouldUseGeminiNativeRequest(provider: string, context: AssembledContext): boolean {
+export function shouldUseGeminiNativeRequest(
+  provider: string,
+  context: AssembledContext,
+  executionOptions?: ExecutionOptions,
+): boolean {
   return (
     provider === GEMINI_PROVIDER &&
-    (AppConfig.get().ENABLE_GEMINI_FILES_API ||
+    // Gemini's own search and code tools exist only on the native body.
+    (executionOptions?.geminiServerTools !== undefined ||
+      AppConfig.get().ENABLE_GEMINI_FILES_API ||
       hasVideoAttachment(context) ||
       // A NATIVE_AUDIO decision is only true if the audio really rides the
       // payload, and only the native request carries it (rule 42 item 22).

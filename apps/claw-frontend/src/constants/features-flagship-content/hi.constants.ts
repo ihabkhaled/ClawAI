@@ -488,7 +488,7 @@ export const HI_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'providers-and-fallback',
           heading: 'एक रिक्वेस्ट के पीछे कई प्रोवाइडर',
           paragraphs: [
-            'इमेज रिक्वेस्ट Gemini इमेज मॉडलों, OpenAI के gpt-image-1, xAI के Grok Imagine, या आपके अपने हार्डवेयर पर चलने वाले लोकल Stable Diffusion मॉडलों (SDXL-Turbo और एक ComfyUI वर्कफ़्लो) से पूरी की जा सकती हैं। अगर चुना गया प्रोवाइडर विफल होता है, तो त्रुटि लौटाने के बजाय रिक्वेस्ट अगले पर चली जाती है — पहले क्लाउड, फिर लोकल।',
+            'इमेज रिक्वेस्ट Gemini इमेज मॉडलों, OpenAI के gpt-image-2.6, xAI के Grok Imagine, या आपके अपने हार्डवेयर पर चलने वाले लोकल Stable Diffusion मॉडलों (SDXL-Turbo और एक ComfyUI वर्कफ़्लो) से पूरी की जा सकती हैं। अगर चुना गया प्रोवाइडर विफल होता है, तो त्रुटि लौटाने के बजाय रिक्वेस्ट अगले पर चली जाती है — पहले क्लाउड, फिर लोकल।',
             'अगर आप खुद कोई खास इमेज मॉडल चुनते हैं, तो वही मॉडल इस्तेमाल होता है, भले ही प्रॉम्प्ट में इमेज से जुड़ा कोई साफ़ कीवर्ड न हो।',
           ],
         },
@@ -511,7 +511,7 @@ export const HI_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: 'इमेज कौन-से मॉडल बनाते हैं?',
           answer:
-            'Gemini इमेज मॉडल, OpenAI का gpt-image-1, xAI का Grok Imagine, और लोकल Stable Diffusion मॉडल। इनमें से कौन-से उपलब्ध हैं, यह इस पर निर्भर करता है कि ऑपरेटर ने क्या कॉन्फ़िगर किया है।',
+            'Gemini इमेज मॉडल, OpenAI का gpt-image-2.6, xAI का Grok Imagine, और लोकल Stable Diffusion मॉडल। इनमें से कौन-से उपलब्ध हैं, यह इस पर निर्भर करता है कि ऑपरेटर ने क्या कॉन्फ़िगर किया है।',
         },
         {
           question: 'क्या मैं अपने पास मौजूद किसी इमेज को एडिट कर सकता हूँ?',

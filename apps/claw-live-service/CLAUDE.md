@@ -783,6 +783,14 @@ Highlight feature is on AND an administrator enables a configured app (`PUT high
   change only if its interval excludes zero. Pause-preference rules gained 3 points on dev and nothing held-out.
   Today's estimate alone puts **one edge in two** mid-sentence on fast multi-speaker panels; word timing (next
   bullet) brings that to about two in five. `evaluate.mjs --word-stops` scores with it on.
+- **Word times from the speech vendor (2026-12-24, media-tools slice, part T1).** `transcribe-chunk` for the Highlight payer carries an optional
+  `words: {startMs,endMs,text}[]` (`transcribeReplySchema`, `TranscribeWord`; a list that does not parse is dropped, never the reply) when
+  `gemini-transcribe-1` or Groq turbo answered. `HighlightTranscribeManager` turns them into `wordStops` (`highlight-provider-word-stops.utility.ts`:
+  words matched to the stored text in order, case and punctuation ignored, look-ahead 3, at least 80% matched) AFTER the clock stamps are
+  stripped, only when `wordTimingEnabled` is on; `HighlightWordTimingManager` skips a piece that already has stops. No `words` = the aligner path
+  below, unchanged. file-service never fails a chunk for want of word times: with no priced word-time vendor it logs and hears the chunk as before,
+  so a 503 there still means only "no vendor at all". The policy's `platformModelChains.speech` picks (GEMINI and OPENAI only) still travel as
+  `models`; for Highlights the priced word-time vendors are asked before them.
 - **Word timing by forced alignment (ADR-247 second amendment, built 2026-12-01).** After a TRANSCRIBE unit's
   pieces are heard, `HighlightWordTimingManager` places each piece's OWN words on its OWN audio (wav2vec2-base-960h
   int8 ONNX, English only) and stores the inner full stops in `highlight_transcript_segments.word_stops`

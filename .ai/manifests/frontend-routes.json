@@ -182,6 +182,11 @@
       "route": "/features/threads"
     },
     {
+      "file": "apps/claw-frontend/src/app/(marketing)/features/video-in-chat/page.tsx",
+      "kind": "page",
+      "route": "/features/video-in-chat"
+    },
+    {
       "file": "apps/claw-frontend/src/app/(marketing)/how-it-works/page.tsx",
       "kind": "page",
       "route": "/how-it-works"

@@ -3,6 +3,7 @@
 import type { ReactElement } from 'react';
 
 import { ModelCostLongContextFields } from '@/components/admin/model-costs/model-cost-long-context-fields';
+import { ModelCostPerUnitFields } from '@/components/admin/model-costs/model-cost-per-unit-fields';
 import { ModelCostStandInNotice } from '@/components/admin/model-costs/model-cost-stand-in-notice';
 import { Button } from '@/components/ui/button';
 import { DialogFooter } from '@/components/ui/dialog';
@@ -156,6 +157,13 @@ export function ModelCostEditForm({
         state={form.state.longContext}
         errors={form.errors.longContext}
         onChange={form.setLongContext}
+        t={t}
+      />
+
+      <ModelCostPerUnitFields
+        state={form.state.perUnit}
+        errors={form.errors.perUnit}
+        onChange={form.setPerUnit}
         t={t}
       />
 

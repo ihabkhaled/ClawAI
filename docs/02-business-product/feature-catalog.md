@@ -2,7 +2,7 @@
 
 Complete catalog of every feature in the platform with status, description, and user stories.
 
-Last updated: 2026-04-11
+Last updated: 2026-04-11 (section 15 added 2026-12-24; sections 1 to 14 are not re-verified)
 
 > **Superseded as the headline list.** The current flagships, each traced to wired
 > code, are in [flagship-features.md](flagship-features.md) (audited 2026-09-26,
@@ -291,22 +291,41 @@ What each kind of file can become, the limits and what is left out on purpose: [
 
 ---
 
+## 15. Video, Voice, Music and Vendor Tools
+
+Built in code 2026-12-24, never run end to end, not tried with a real vendor yet. Status here is "Scaffolded": the code and tests exist, the path is OFF or unproven. Spec: [video-voice-and-vendor-tools-spec.md](video-voice-and-vendor-tools-spec.md).
+
+| #     | Feature                                | Status     | Description                                                                                               |
+| ----- | -------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------- |
+| F-230 | Multi-scene video project              | Scaffolded | Storyboard, scenes, assemble, check, deliver; one card in chat; OFF (`media.video.projectsEnabled`)       |
+| F-231 | Filmed scene ladder and drawn fallback | Scaffolded | Grok then Google for filmed scenes; a dearer vendor is never used silently, the scene is drawn instead    |
+| F-232 | Free-plan drawn video                  | Scaffolded | One 15-second drawn video per month with the ClawAI end card; needs `media.video.motionEnabled`           |
+| F-233 | Per-step money holds and media margin  | Scaffolded | Each paid step holds its own money; 20% margin on filmed video, music and pictures, added in auth-service |
+| F-234 | Voice chain with admin slots           | Scaffolded | Four slots tried in order; the answer names the voice that spoke                                          |
+| F-235 | Music with a backup model              | Scaffolded | Lyria 4 first, Lyria 3.5 as backup                                                                        |
+| F-236 | Speech-to-text provider chain          | Scaffolded | Gemini, Groq, OpenAI in an admin-set order; word times kept for Highlights                                |
+| F-237 | Vendor web search and code runs        | Scaffolded | The chat model's vendor searches or runs code during an answer; metered; CHAT and COMPARE only            |
+| F-238 | Admin settings for all media tools     | Scaffolded | `media.*`, `chat.vendor*`, `file.compose.*`, `file.stt.*` in the settings registry                        |
+
+---
+
 ## Feature Count Summary
 
-| Category              | GA     | Beta  | Scaffolded | Planned | Total  |
-| --------------------- | ------ | ----- | ---------- | ------- | ------ |
-| Chat & Messaging      | 19     | 0     | 0          | 0       | 19     |
-| Intelligent Routing   | 13     | 0     | 0          | 0       | 13     |
-| Memory System         | 7      | 0     | 0          | 0       | 7      |
-| Model Catalog         | 7      | 0     | 0          | 0       | 7      |
-| Connectors            | 6      | 0     | 0          | 0       | 6      |
-| File Management       | 4      | 0     | 0          | 0       | 4      |
-| Image Generation      | 5      | 0     | 0          | 0       | 5      |
-| File Generation       | 4      | 1     | 0          | 0       | 5      |
-| Workspace             | 5      | 0     | 0          | 0       | 5      |
-| Local Agent Runtime   | 4      | 0     | 0          | 0       | 4      |
-| Auth & Authz          | 5      | 0     | 0          | 0       | 5      |
-| Audit & Observability | 6      | 0     | 0          | 0       | 6      |
-| Settings              | 5      | 0     | 0          | 0       | 5      |
-| Infrastructure        | 5      | 0     | 0          | 0       | 5      |
-| **Total**             | **95** | **1** | **0**      | **0**   | **96** |
+| Category              | GA     | Beta  | Scaffolded | Planned | Total   |
+| --------------------- | ------ | ----- | ---------- | ------- | ------- |
+| Chat & Messaging      | 19     | 0     | 0          | 0       | 19      |
+| Intelligent Routing   | 13     | 0     | 0          | 0       | 13      |
+| Memory System         | 7      | 0     | 0          | 0       | 7       |
+| Model Catalog         | 7      | 0     | 0          | 0       | 7       |
+| Connectors            | 6      | 0     | 0          | 0       | 6       |
+| File Management       | 4      | 0     | 0          | 0       | 4       |
+| Image Generation      | 5      | 0     | 0          | 0       | 5       |
+| File Generation       | 4      | 1     | 0          | 0       | 5       |
+| Workspace             | 5      | 0     | 0          | 0       | 5       |
+| Local Agent Runtime   | 4      | 0     | 0          | 0       | 4       |
+| Auth & Authz          | 5      | 0     | 0          | 0       | 5       |
+| Audit & Observability | 6      | 0     | 0          | 0       | 6       |
+| Settings              | 5      | 0     | 0          | 0       | 5       |
+| Infrastructure        | 5      | 0     | 0          | 0       | 5       |
+| Media tools           | 0      | 0     | 9          | 0       | 9       |
+| **Total**             | **95** | **1** | **9**      | **0**   | **105** |

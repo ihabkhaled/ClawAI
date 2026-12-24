@@ -24,6 +24,7 @@ import {
   HIGHLIGHT_STT_REQUEST_PREFIX,
   HIGHLIGHT_TRANSCRIBE_UNIT_PREFIX,
 } from '../constants/highlight-analysis.constants';
+import type { TranscribeWord } from '../../../processing/types/processing.types';
 import { HighlightAnalysisFilesAdapter } from '../adapters/highlight-analysis-files.adapter';
 import { HighlightTranscriptionClient } from '../clients/highlight-transcription.client';
 import { HighlightNeighbourSide } from '../enums/highlight-neighbour-side.enum';
@@ -48,6 +49,8 @@ import {
 } from '../utilities/highlight-chunk-plan.utility';
 import { readHighlightSignals } from '../utilities/highlight-signal-read.utility';
 import { withoutHighlightClockStamps } from '../utilities/highlight-piece-clock.utility';
+import { withProviderWordStops } from '../utilities/highlight-provider-word-stops.utility';
+import { isHighlightWordTimingOn } from '../utilities/highlight-word-timing.utility';
 import { highlightWavPauses } from '../utilities/highlight-speech-pause.utility';
 import {
   highlightPiecePauses,
@@ -111,7 +114,10 @@ export class HighlightTranscribeManager {
       };
     }
     const isLastTry = unit.attempts >= HIGHLIGHT_MAX_UNIT_ATTEMPTS;
-    const outcome = await this.transcribe(ctx.job.id, chunk, wav, isLastTry, signal);
+    const outcome = await this.transcribe(ctx.job.id, chunk, wav, isLastTry, signal, {
+      useVendorWordTimes: isHighlightWordTimingOn(ctx.policy),
+      minWordMatchPercent: ctx.policy.providerWordMinMatchPercent,
+    });
     // Exact times for the inner full stops, from the same pieces' audio. Never changes the text.
     return this.wordTiming.timed(
       ctx.policy,
@@ -248,6 +254,7 @@ export class HighlightTranscribeManager {
     wav: Buffer,
     isLastTry: boolean,
     signal: AbortSignal,
+    options: { useVendorWordTimes: boolean; minWordMatchPercent: number | undefined },
   ): Promise<UnitOutcome> {
     const pieces = this.piecesOf(chunk, wav);
     const blocked = await this.repository.listBlockedPieceSeqs(jobId);
@@ -258,7 +265,12 @@ export class HighlightTranscribeManager {
       heard.push(...(await Promise.all(answers)));
       if (!isLastTry && heard.some((piece) => !this.isSettled(piece))) break;
     }
-    const results = withoutHighlightClockStamps(heard.flatMap((piece) => piece.result ?? []));
+    const results = this.withVendorWordStops(
+      jobId,
+      withoutHighlightClockStamps(heard.flatMap((piece) => piece.result ?? [])),
+      options.useVendorWordTimes ? this.vendorWordsOf(heard) : new Map(),
+      options.minWordMatchPercent,
+    );
     const isMostHeard = results.length > 0 && results.length * 2 >= pieces.length;
     const isNothingToRetry =
       heard.length === pieces.length && heard.every((piece) => this.isSettled(piece));
@@ -287,6 +299,39 @@ export class HighlightTranscribeManager {
     return isRefused || isNothingToRetry
       ? { kind: HighlightUnitOutcomeKind.FAIL, errorCode }
       : { kind: HighlightUnitOutcomeKind.RETRY, errorCode };
+  }
+
+  /** The word times each heard piece came back with, when its vendor gives them. */
+  private vendorWordsOf(heard: readonly HighlightHeardPiece[]): Map<number, TranscribeWord[]> {
+    const words = new Map<number, TranscribeWord[]>();
+    for (const piece of heard) {
+      const { outcome, result } = piece;
+      if (outcome.kind === HighlightTranscriptionOutcomeKind.OK && result !== null) {
+        const given = outcome.reply.words;
+        if (given !== undefined && given.length > 0) words.set(result.seq, given);
+      }
+    }
+    return words;
+  }
+
+  /**
+   * The full stops of each piece, timed by the vendor's own word times. A piece they do not fit, or
+   * a vendor that gave none, is left for the aligner and the cutter's estimate: nothing here can
+   * fail a unit. Counts only in the log, never a word.
+   */
+  private withVendorWordStops(
+    jobId: string,
+    pieces: HighlightTranscribedPiece[],
+    wordsBySeq: ReadonlyMap<number, readonly TranscribeWord[]>,
+    minMatchPercent: number | undefined,
+  ): HighlightTranscribedPiece[] {
+    if (wordsBySeq.size === 0) return pieces;
+    const timed = withProviderWordStops(pieces, wordsBySeq, minMatchPercent);
+    const stops = timed.reduce((sum, piece) => sum + (piece.wordStops?.length ?? 0), 0);
+    this.logger.log(
+      `vendor word times jobId=${jobId} seq=${String(pieces.at(0)?.seq ?? -1)} withTimes=${String(wordsBySeq.size)}/${String(pieces.length)} stops=${String(stops)}`,
+    );
+    return timed;
   }
 
   /** Heard, or blocked for good: asking again would change nothing. */

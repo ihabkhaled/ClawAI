@@ -1,5 +1,9 @@
 # 39 — Worktree/Branch Completion: PR and Release Notes
 
+**Changed 2026-12-17 and 2026-12-24 (owner):** work lands on `main` with no pull request, from the main folder
+([rules/77](77-work-lands-in-small-slices.md) items 1 and 7). The rules below apply only when the owner asks for a pull request.
+Release notes go in the commit and the changelog. A side branch or an open pull request is never the end state.
+
 ## Purpose
 
 A task done in a dedicated `git worktree` on a new branch is explicitly scoped

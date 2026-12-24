@@ -2,6 +2,9 @@ import { recordGet } from '../../../common/utilities';
 import { PLUGIN_TAINT_METADATA_KEY } from '../constants/plugin-tools.constants';
 import type { LlmResponse, MessageRoutedData } from '../types/execution.types';
 import type { StoredContextMetadata } from '../types/message-citation.types';
+import { VENDOR_TOOL_SOURCES_STORE_MAX } from '../../vendor-tools/constants/vendor-tool.constants';
+import type { VendorToolReportInput } from '../../vendor-tools/types/vendor-tool.types';
+import { buildVendorToolMetaPart } from '../../vendor-tools/utilities/vendor-tool-report.utility';
 import {
   buildFastPathMetaPart,
   buildFileDeliveryMetaPart,
@@ -49,7 +52,17 @@ export function buildExecutionDetailMetaPart(
     ...buildPaygMetaPart(llmResponse),
     ...buildFallbackMetaPart(llmResponse, payload),
     ...buildToolTranscriptMetaPart(llmResponse),
+    ...buildVendorToolsMetaPart(llmResponse),
   };
+}
+
+// What the provider's own search, fetch and code tools did for this answer: counts and the pages it read. Those pages
+// are text the user did not write, so the answer also raises the outside-text flag and the next turn starts tainted.
+export function buildVendorToolsMetaPart(
+  llmResponse: VendorToolReportInput,
+): Record<string, unknown> {
+  const part = buildVendorToolMetaPart(llmResponse, VENDOR_TOOL_SOURCES_STORE_MAX);
+  return Object.keys(part).length === 0 ? {} : { ...part, [PLUGIN_TAINT_METADATA_KEY]: true };
 }
 
 // A substitute answered for the user's picked model, or a credit model was
