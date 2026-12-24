@@ -1,21 +1,16 @@
 import { type Mock, vi } from 'vitest';
-import { THREAD_CONTEXT_LIMIT } from '../../../../common/constants';
-import { RUNTIME_V2_CONTINUATION_HISTORY_MESSAGES } from '../../constants/runtime-v2-run.constants';
+import { chatSettingsRegistry } from '../../../tunable-settings/settings/chat.settings';
 import { RuntimeV2LoopManager } from '../runtime-v2-loop.manager';
 
 /**
  * Every continuation must carry the question the run was started for.
  *
- * Each tool call appends two transcript entries, so a task that makes a dozen of
- * them fills the window with nothing but its own tool traffic. The guard that
- * was supposed to keep the request in view asked the wrong collection: it looked
- * for the origin in the forty rows read from the database rather than in the
- * twenty that actually reach the model. From about the tenth tool step the
- * origin was in the forty and not in the twenty, so nothing was pinned and the
- * question was gone.
+ * Each tool call appends two rows, so a long run fills the window with its own tool traffic.
+ * The question is then read separately and put first.
  */
 describe('RuntimeV2LoopManager continuation history', () => {
   const originId = 'message_origin';
+  const windowSize = chatSettingsRegistry.settings.agentHistoryMessages.default;
 
   function transcript(count: number): { id: string; content: string }[] {
     return Array.from({ length: count }, (_, index) => ({
@@ -59,21 +54,14 @@ describe('RuntimeV2LoopManager continuation history', () => {
 
   it('keeps the question in view once the tool trail is longer than the window', async () => {
     const origin = { id: originId, content: 'Write ClawAI_Full_context.md' };
-    const { history } = loopWith([origin, ...transcript(THREAD_CONTEXT_LIMIT + 4)]);
+    const { findById, history } = loopWith([origin, ...transcript(windowSize + 4)]);
+
+    findById.mockResolvedValue(origin);
 
     const result = await history();
 
-    expect(result).toHaveLength(THREAD_CONTEXT_LIMIT);
+    expect(result).toHaveLength(windowSize);
     expect(result[0]?.id).toBe(originId);
-  });
-
-  it('does not read the origin again when the fetch already carried it', async () => {
-    const origin = { id: originId, content: 'Write ClawAI_Full_context.md' };
-    const { findById, history } = loopWith([origin, ...transcript(THREAD_CONTEXT_LIMIT + 4)]);
-
-    await history();
-
-    expect(findById).not.toHaveBeenCalled();
   });
 
   it('leaves a window that already contains the question alone', async () => {
@@ -88,15 +76,13 @@ describe('RuntimeV2LoopManager continuation history', () => {
   });
 
   it('reads the origin when the trail has pushed it out of the fetch entirely', async () => {
-    const { findById, history } = loopWith(
-      transcript(RUNTIME_V2_CONTINUATION_HISTORY_MESSAGES + 5),
-    );
+    const { findById, history } = loopWith(transcript(windowSize + 5));
     findById.mockResolvedValue({ id: originId, content: 'Write ClawAI_Full_context.md' });
 
     const result = await history();
 
     expect(findById).toHaveBeenCalledWith(originId);
     expect(result[0]?.id).toBe(originId);
-    expect(result).toHaveLength(THREAD_CONTEXT_LIMIT);
+    expect(result).toHaveLength(windowSize);
   });
 });

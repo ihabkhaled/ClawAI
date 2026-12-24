@@ -153,6 +153,21 @@ export const chatSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
     danger: SettingDanger.Caution,
     failMode: SettingFailMode.Default,
   }),
+  agentHistoryMessages: defineSetting({
+    key: 'chat.agentHistoryMessages',
+    type: SettingType.Int,
+    default: 60,
+    min: 20,
+    max: 200,
+    step: 10,
+    unit: 'messages',
+    description:
+      'How many of the newest conversation rows one coding-agent step reads. Each tool call takes two rows, so 60 covers about 30 steps. The task itself is always kept. A higher number remembers more of the run and costs more on every step. Applies from the next run.',
+    group: 'Coding agent',
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
   modelResearchSearchesPerRun: defineSetting({
     key: 'chat.modelResearchSearchesPerRun',
     type: SettingType.Int,

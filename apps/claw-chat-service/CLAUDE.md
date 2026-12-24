@@ -2883,6 +2883,7 @@ Contract and table list: [service guide](../../docs/04-backend/service-guide-cha
   (dangerous; replaced env `MAX_CONCURRENT_GENERATIONS_PER_USER`, now ignored), `generationConcurrencySlotTtlMs`, `webSearchesPerAnswer`,
   `webFetchesPerAnswer`, `mediaToolTurnBudget`, `maxPromptTemplatesPerUser`, `runtimeV2TransientProviderRetries`,
   `runtimeV2EmptyResponseRetries`, `agentOtherChatsMaxTokens` (what other chats may add to one agent step, ADR-325),
+  `agentHistoryMessages` (how many of the newest rows one agent step reads; the pinned task is always kept, ADR-325 amendment),
   `modelResearchSearchesPerRun`, `pluginCallsPerTurn` (the hard cap of 20 stays a constant),
   `mediaToolCallsPerAnswer`, `researchPlannerMaxPages` (the 200-page crawl ceiling stays a constant), `providerBreakerOpenMs` (the breaker's
   probe and state lifetimes are derived from it: `providerBreakerProbeTtlMs(openMs)` and `providerBreakerStateTtlMs(openMs)`, pass the window

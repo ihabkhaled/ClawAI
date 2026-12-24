@@ -36,3 +36,14 @@ of every step were waste:
 - An administrator who wants the old behaviour raises the setting to its maximum of 20,000.
 - The last step's tokens are shown on the message in the web app, and the extension shows the sum of all steps. Both are
   right and they are different numbers.
+
+## Amendment 2026-12-24: the step keeps the task and more of the run
+
+- **What went wrong.** Since 2026-09-22 the pinned task was computed and then lost, because the gateway read the newest
+  20 rows again. After about 9 tool calls the model no longer saw the request and re-read the same files: one file 19
+  times in 117 steps.
+- **Decision.** The gateway now takes `pinnedMessageId`, so the task is always kept. The window is
+  `chat.agentHistoryMessages`: 60 rows by default, 20 to 200 in steps of 10, applied from the next run. Each tool call is
+  two rows, so 60 is about 30 steps. When a step must be shortened, tool records are cut before what people wrote.
+- **Cost.** A step may be larger, and a higher value costs more on every step. A run needs fewer steps, because the model
+  stops repeating work. The token budget of a step is unchanged.

@@ -364,14 +364,45 @@ export class ChatContextGatewayManager {
     // Both reads at once. Sequential awaits here cost a round trip on every
     // turn of every surface, which is the kind of latency nobody attributes to
     // the thing that caused it.
+    const limit = request.historyLimit ?? THREAD_HISTORY_FETCH_LIMIT;
     const [rows, thread] = await Promise.all([
-      this.chatMessagesRepository.findRecentByThreadId(
-        request.threadId,
-        request.historyLimit ?? THREAD_HISTORY_FETCH_LIMIT,
-      ),
+      this.chatMessagesRepository.findRecentByThreadId(request.threadId, limit),
       this.chatThreadsRepository.findById(request.threadId),
     ]);
-    return { messages: [...rows].reverse(), thread };
+    const messages = [...rows].reverse();
+    const { pinnedMessageId } = request;
+    const threadId = request.threadId;
+    if (pinnedMessageId === undefined) {
+      return { messages, thread };
+    }
+    return {
+      messages: await this.withPinnedMessage(messages, pinnedMessageId, threadId, limit),
+      thread,
+    };
+  }
+
+  /**
+   * Puts the pinned message first when newer rows pushed it out of the window.
+   *
+   * The oldest other row makes room, so the window never grows past `limit`.
+   * A message of another thread is refused and a missing one is skipped: the
+   * turn goes on with the plain window rather than failing.
+   */
+  private async withPinnedMessage(
+    messages: ChatMessage[],
+    pinnedMessageId: string,
+    threadId: string,
+    limit: number,
+  ): Promise<ChatMessage[]> {
+    if (messages.some((message) => message.id === pinnedMessageId)) {
+      return messages;
+    }
+    const pinned = await this.chatMessagesRepository.findById(pinnedMessageId);
+    if (pinned === null || pinned.threadId !== threadId) {
+      return messages;
+    }
+    const room = Math.max(limit - 1, 0);
+    return [pinned, ...messages.slice(Math.max(messages.length - room, 0))];
   }
 
   /**

@@ -140,7 +140,7 @@ describe('RuntimeV2LoopManager context budget', () => {
     expect(asText['personaInstruction']).toContain('rootKey');
   });
 
-  it('keeps the same budget on a continuation', async () => {
+  it('keeps the same budget, and names the task to keep, on a continuation', async () => {
     const build = vi.fn().mockResolvedValue(gatewayResult);
     const loop = manager(build);
     const command = {
@@ -164,6 +164,9 @@ describe('RuntimeV2LoopManager context budget', () => {
     ).buildContinuationContext(binding, command, { useCrossThreadContext: false });
 
     expect(requestOf(build)).toMatchObject({
+      // The gateway reads the rows itself: a pin not handed over here never reaches the model.
+      historyLimit: chatSettingsRegistry.settings.agentHistoryMessages.default,
+      pinnedMessageId: binding.messageId,
       crossThreadMaxTokens: 1_500,
       maxOutputTokens: RUNTIME_V2_OUTPUT_RESERVE_TOKENS,
       provider: 'ANTHROPIC',

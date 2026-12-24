@@ -21,11 +21,7 @@ import {
   RUNTIME_V2_UNREPAIRABLE_REQUEST_CODE,
   RUNTIME_V2_UNREPAIRABLE_REQUEST_MESSAGE,
 } from '../constants/runtime-v2-failure.constants';
-import {
-  RUNTIME_V2_ACTIVE_TTL_SECONDS,
-  RUNTIME_V2_CONTINUATION_HISTORY_MESSAGES,
-} from '../constants/runtime-v2-run.constants';
-import { THREAD_CONTEXT_LIMIT } from '../../../common/constants';
+import { RUNTIME_V2_ACTIVE_TTL_SECONDS } from '../constants/runtime-v2-run.constants';
 import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
 import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
 import {
@@ -96,10 +92,7 @@ import { NativeToolCatalogManager } from './native-tool-catalog.manager';
 import { ContextAssemblyManager } from './context-assembly.manager';
 import { ChatContextGatewayManager } from './chat-context-gateway.manager';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
-import {
-  RUNTIME_V2_FIRST_TURN_HISTORY_MESSAGES,
-  RUNTIME_V2_OUTPUT_RESERVE_TOKENS,
-} from '../constants/runtime-v2-transcript.constants';
+import { RUNTIME_V2_OUTPUT_RESERVE_TOKENS } from '../constants/runtime-v2-transcript.constants';
 import type { RuntimeThreadContext } from '../types/runtime-thread-context.types';
 import {
   runtimeV2ContinuationFileIds,
@@ -271,39 +264,25 @@ export class RuntimeV2LoopManager {
     await this.finishContinuation(binding, command, output.content, response, claimId);
   }
 
+  /** How many of the newest rows one coding-agent step reads (a tunable setting). */
+  private agentHistoryMessages(): number {
+    return readChatSetting(this.settings, chatSettingsRegistry.settings.agentHistoryMessages);
+  }
+
   /**
-   * Recent history for a continuation, with the run's own question guaranteed.
-   *
-   * Each tool call now adds two transcript entries, so a task that makes a
-   * dozen of them fills a 20-message window with nothing but its own tool
-   * traffic and evicts the user's actual request. The model is then asked to
-   * continue with no question in view and answers with nothing at all — the
-   * provider returned empty content and the run died. Pinning the originating
-   * message keeps the request in front of the model no matter how long the
-   * tool trail gets.
+   * Newest rows of the thread for a continuation, oldest first. The run's own
+   * task is always in it: a long tool trail would otherwise push it out and
+   * the model would continue with no question in view.
    */
   private async continuationHistory(
     binding: RuntimeV2BoundInput,
   ): Promise<Parameters<ContextAssemblyManager['assemble']>[1]> {
-    const recent = await this.messages.findRecentByThreadId(
-      binding.threadId,
-      RUNTIME_V2_CONTINUATION_HISTORY_MESSAGES,
-    );
-    const ordered = [...recent].reverse();
-    // The window that actually reaches the model is exactly THREAD_CONTEXT_LIMIT
-    // long, because `assemble` slices to that many. The question of whether the
-    // origin needs pinning has to be asked of THAT window and not of the wider
-    // fetch: asking the wider one meant that from the moment the trail grew past
-    // twenty entries — about the tenth tool step — the origin was still inside
-    // the forty rows read from the database, so this said "no pin needed", and
-    // the slice then cut it off anyway. The model was handed twenty of its own
-    // tool records and no question at all.
-    const window = ordered.slice(-THREAD_CONTEXT_LIMIT);
+    const limit = this.agentHistoryMessages();
+    const recent = await this.messages.findRecentByThreadId(binding.threadId, limit);
+    const window = [...recent].reverse();
     if (window.some((message) => message.id === binding.messageId)) return window;
-    const origin =
-      ordered.find((message) => message.id === binding.messageId) ??
-      (await this.messages.findById(binding.messageId));
-    return origin === null ? window : [origin, ...window.slice(-(THREAD_CONTEXT_LIMIT - 1))];
+    const origin = await this.messages.findById(binding.messageId);
+    return origin === null ? window : [origin, ...window.slice(-(limit - 1))];
   }
 
   /**
@@ -328,7 +307,9 @@ export class RuntimeV2LoopManager {
       userId: binding.ownerId,
       threadId: binding.threadId,
       surface: ChatSurface.AGENT,
-      historyLimit: history.length,
+      historyLimit: this.agentHistoryMessages(),
+      // Keeps the task in the context however long the tool trail gets.
+      pinnedMessageId: binding.messageId,
       provider: binding.provider,
       model: binding.model,
       maxOutputTokens: RUNTIME_V2_OUTPUT_RESERVE_TOKENS,
@@ -770,7 +751,7 @@ export class RuntimeV2LoopManager {
       userId: binding.ownerId,
       threadId: binding.threadId,
       surface: ChatSurface.AGENT,
-      historyLimit: RUNTIME_V2_FIRST_TURN_HISTORY_MESSAGES,
+      historyLimit: this.agentHistoryMessages(),
       provider: binding.provider,
       model: binding.model,
       maxOutputTokens: RUNTIME_V2_OUTPUT_RESERVE_TOKENS,

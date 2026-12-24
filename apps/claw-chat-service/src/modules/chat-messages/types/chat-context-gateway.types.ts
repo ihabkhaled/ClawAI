@@ -29,6 +29,12 @@ export type ChatContextRequest = {
   routedMessageId?: string;
   /** How much history to load. Defaults to the same limit a chat turn uses. */
   historyLimit?: number;
+  /**
+   * A message of this thread that must stay in the history, first, even when
+   * newer rows would push it out of `historyLimit` — the question a coding-agent
+   * run is working on. Ignored when it belongs to another thread.
+   */
+  pinnedMessageId?: string;
 
   /** Needed to know the model's real context window, not the conservative default. */
   provider?: string;
