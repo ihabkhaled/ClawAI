@@ -1,6 +1,6 @@
 {
   "name": "@claw/shared-settings-nest",
-  "version": "1.332.9",
+  "version": "1.333.0",
   "private": true,
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
