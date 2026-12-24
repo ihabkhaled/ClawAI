@@ -99,7 +99,8 @@ export const CONNECTOR_PRESETS: readonly ConnectorPreset[] = [
     defaultBaseUrl: 'https://openrouter.ai/api/v1',
     alternateBaseUrls: [],
     // Public: answers without a key, so it proves reachability, not the key.
-    modelsEndpoint: 'https://openrouter.ai/api/v1/models',
+    // Without `output_modalities=all` it lists text models only.
+    modelsEndpoint: 'https://openrouter.ai/api/v1/models?output_modalities=all',
     modelsResponseFormat: ConnectorModelsResponseFormat.OPENAI_LIST,
     staticModels: [],
     staticModelsSource: null,

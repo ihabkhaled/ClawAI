@@ -516,5 +516,5 @@ idempotent, and a failure throws so the broker retries and then dead-letters.
 - A listed price is kept as a token price only for a decision model or a model that also answers in text. The list puts prices per
   character, per second and per image in the same field, and reading those as token prices would charge a wrong amount.
 - `context_length: 0` means "not published". Before this change it failed the check and the model was silently dropped.
-- Nothing new arrives until the preset asks for `?output_modalities=all` (`packages/shared-utilities`, a separate change that must land
-  after this one; the other way round those models would arrive as chat models).
+- They arrive because the preset asks for `?output_modalities=all` (`packages/shared-utilities`). Without it OpenRouter lists text
+  models only. That line landed after the kinds above on purpose: the other way round those models would arrive as chat models.

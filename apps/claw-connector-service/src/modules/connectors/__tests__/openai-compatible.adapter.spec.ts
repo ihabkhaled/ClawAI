@@ -261,7 +261,7 @@ describe('OpenAICompatibleAdapter.syncModels', () => {
 
     const models = await adapterFor('OPENROUTER').syncModels(config('OPENROUTER'));
 
-    expect(calledUrl(fetchMock)).toBe('https://openrouter.ai/api/v1/models');
+    expect(calledUrl(fetchMock)).toBe('https://openrouter.ai/api/v1/models?output_modalities=all');
     expect(models[0]?.capabilities).toMatchObject({
       supportsVision: true,
       supportsTools: true,

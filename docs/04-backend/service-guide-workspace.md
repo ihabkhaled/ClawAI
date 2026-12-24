@@ -290,6 +290,10 @@ That keeps workspace grounding inside service boundaries:
 - no workspace provider calls from chat
 - workspace search can fail gracefully without breaking chat delivery
 
+The search query is at most 500 characters (`SEARCH_MAX_QUERY_LENGTH`), at least 2. Since 2026-12-24 chat trims the
+user's turn and cuts it to 500 before sending; before, a longer turn got 400 and no workspace context. The search is a
+substring match, so whatever holds the whole turn also holds its start.
+
 ---
 
 ## Status and Workflow Concepts

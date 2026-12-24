@@ -331,7 +331,8 @@ per audio token. whisper-1's $0.006/min is `100` micro-USD per second.
   (`ModelRateClient.looksLikeLocalFallback`) and routing's dearest-rate fallback
   (`findMostExpensiveForProvider`) both look at the per-unit columns, so a
   per-image row is neither refused as "free local" nor used to price an unknown
-  chat model's output at $0.
+  chat model's output at $0. The routing fallback also skips media, live and
+  transcription models that bill per token.
 
 | Surface                            | Model rows priced by                 | Reserve units                                 | Finalize units                        |
 | ---------------------------------- | ------------------------------------ | --------------------------------------------- | ------------------------------------- |
@@ -570,8 +571,8 @@ the vision helper stay plan-gated.
 > Update 2026-10-07 ([ADR-162](../13-adr/adr-162-free-allowance-is-a-meter-and-skips-expensive-models.md)): the allowance is also a monthly money meter (`creditConnectorFreeBudgetMicroUsd`) and does not cover models whose output price is above `creditConnectorFreeMaxModelOutputMicroUsd`. A dearer model is refused with `PAYG_MODEL_NOT_IN_FREE_ALLOWANCE` and AUTO routing leaves it out. Shown to users as a percentage only.
 
 A plan may give its users a few free requests on credit connectors per UTC month, **one total across all of them** (amended 2026-10-02)
-([ADR-142](../13-adr/adr-142-free-allowance-on-credit-connectors.md)). Free ships at 2; every paid
-plan at 0. The setting is `Plan.creditConnectorFreeRequestsPerMonth` (`null` unlimited, `0` none),
+([ADR-142](../13-adr/adr-142-free-allowance-on-credit-connectors.md)). The plan catalogue seeds Free with 10 (fresh installs only);
+production gives Free **1** a month (public pricing page, checked 2026-12-24). Every paid plan has 0. The setting is `Plan.creditConnectorFreeRequestsPerMonth` (`null` unlimited, `0` none),
 editable in the admin plan form.
 
 ```

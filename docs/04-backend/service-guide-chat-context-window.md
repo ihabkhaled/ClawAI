@@ -14,3 +14,12 @@ A failed lookup never stops a message. History is capped at 96,000 tokens (`MAX_
 
 To check one model in the logs, look for `no routing row for <provider>/<model>` and for `truncateToTokenBudget`: a budget of about
 24,000 tokens means that both catalogs had no window.
+
+## What a turn sends to workspace search (2026-12-24)
+
+Workspace search refuses a query longer than 500 characters with a 400, so a long message got no workspace context at all. The
+message is now trimmed first and then cut to `WORKSPACE_SEARCH_QUERY_MAX_CHARS`. The search is a substring match: whatever holds the
+whole message also holds its start. A half emoji left at the cut is dropped, because it would stop every match.
+
+An internal call answered with 204 or 205 has no body and counts as delivered. Before, the client tried to read one and reported
+"Unexpected end of JSON input" for a call that had worked.

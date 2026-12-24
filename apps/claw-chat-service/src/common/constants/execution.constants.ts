@@ -62,6 +62,9 @@ export const PROMPT_MEMORY_LIMIT = 50;
 
 export const WORKSPACE_CONTEXT_LIMIT = 5;
 
+// invariant(wire): workspace-service refuses a longer search query with a 400.
+export const WORKSPACE_SEARCH_QUERY_MAX_CHARS = 500;
+
 export const APPROX_CHARS_PER_TOKEN = 4;
 
 export const LOCAL_ONLY_ROUTING_MODES = new Set(['LOCAL_ONLY', 'PRIVACY_FIRST']);

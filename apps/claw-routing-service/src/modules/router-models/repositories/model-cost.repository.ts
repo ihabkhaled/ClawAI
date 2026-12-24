@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { isMediaOutputModel, NON_CHAT_TOOL_MODEL_PATTERN } from '@claw/shared-utilities';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { CostClass, type ModelCostVersion } from '../../../generated/prisma';
 import { type ModelCostPublishRequest } from '../types/model-cost.types';
@@ -25,11 +26,15 @@ export class ModelCostRepository {
    * model with a cheap input and a huge output cannot hide behind a
    * higher-input, cheaper-output sibling.
    *
-   * Only TOKEN-priced chat rows qualify. A per-unit row (image, video, audio,
+   * Only TOKEN-priced TEXT rows qualify. A per-unit row (image, video, audio,
    * speech) keeps its money in a unit column and carries a zero output rate by
    * design; standing it in for an unknown CHAT model would price that model's
-   * output at $0. Prisma cannot order by a sum, so the (small, per-provider)
-   * candidate set is ranked here.
+   * output at $0. A media model that bills per token (Gemini images: $120/M out,
+   * speech) is left out too, by `isMediaOutputModel`: its rate is not a text
+   * price. So are live, realtime and transcription models, which that classifier
+   * (output side only) does not name: `NON_CHAT_TOOL_MODEL_PATTERN` does. No
+   * text row means null, so the model stays unpriced. Prisma cannot
+   * order by a sum, so the (small, per-provider) candidate set is ranked here.
    */
   async findMostExpensiveForProvider(provider: string): Promise<ModelCostVersion | null> {
     const candidates = await this.prisma.modelCostVersion.findMany({
@@ -47,6 +52,12 @@ export class ModelCostRepository {
     let dearest: ModelCostVersion | null = null;
     let dearestTotal = 0n;
     for (const candidate of candidates) {
+      if (
+        isMediaOutputModel(candidate.modelKey, provider) ||
+        NON_CHAT_TOOL_MODEL_PATTERN.test(candidate.modelKey)
+      ) {
+        continue;
+      }
       const total =
         (candidate.inputPerMillionMicroUsd ?? 0n) + (candidate.outputPerMillionMicroUsd ?? 0n);
       if (dearest === null || total > dearestTotal) {

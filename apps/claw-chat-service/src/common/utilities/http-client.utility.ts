@@ -54,7 +54,9 @@ export async function httpRequest<T>(options: HttpRequestOptions): Promise<HttpR
     });
 
     logger.debug(`httpRequest: received response status=${String(response.status)} from ${url}`);
-    const data = (await response.json()) as T;
+    // 204 and 205 carry no body by definition; anything else must still be JSON.
+    const hasNoBody = response.status === 204 || response.status === 205;
+    const data = (hasNoBody ? undefined : await response.json()) as T;
     const durationMs = Date.now() - startTime;
     logger.debug(
       `httpRequest: ${method} ${url} completed — status=${String(response.status)} durationMs=${String(durationMs)}`,

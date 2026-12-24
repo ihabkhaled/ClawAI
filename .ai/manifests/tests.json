@@ -38,7 +38,7 @@
     },
     "@claw/shared-utilities": {
       "runner": "vitest",
-      "testFiles": 73
+      "testFiles": 74
     },
     "claw-agent-service": {
       "runner": "vitest",
@@ -54,7 +54,7 @@
     },
     "claw-chat-service": {
       "runner": "vitest",
-      "testFiles": 686
+      "testFiles": 689
     },
     "claw-client-logs-service": {
       "runner": "vitest",
@@ -122,7 +122,7 @@
     },
     "claw-routing-service": {
       "runner": "vitest",
-      "testFiles": 184
+      "testFiles": 185
     },
     "claw-security-watchdog": {
       "runner": "vitest",
@@ -146,5 +146,5 @@
     }
   },
   "generated": true,
-  "total": 5436
+  "total": 5441
 }

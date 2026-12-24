@@ -417,6 +417,9 @@ customer rows in one transaction (they stay for law and accounting). Order, the 
 trigger accept an `erased:` user id, and the known edge:
 [`apps/claw-payment-service/CLAUDE.md`](../../apps/claw-payment-service/CLAUDE.md), section "Account deletion" ([ADR-293](../13-adr/adr-293-deleting-an-account-wipes-every-service-and-keeps-only-the-money-trail.md)).
 
+PayPal answers a successful cancel with 204 and no body. Since 2026-12-24 the shared HTTP client reads 204 and 205 as
+success; before, it failed on the empty body and a cancel that had worked was counted as failed.
+
 ## Admin-tunable settings (rule 76, ADR-295, ADR-297)
 
 payment-service is the second service wired to `@claw/shared-settings`. `modules/tunable-settings/` hosts the registry for the `payment.*`

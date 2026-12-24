@@ -300,3 +300,19 @@ longest legal values, and log a reply that fails the check as a contract error, 
 - **Lesson.** Released clients cannot be changed. Send a new key only to a client that asks for it, and test the exact answer
   against the last released parser, not only against the new one.
 - **Related.** [agent guide, runtime protocol answer](../docs/04-backend/service-guide-agent.md).
+
+## A price guess for an unknown model took the dearest row, which was an image model (2026-12-24)
+
+- **Symptom.** A chat model with no price row was priced at $2 in / $120 out per million, ten times the provider's Pro output rate.
+- **Cause.** The guess took the dearest token-priced row of the provider. Image models bill per token too, so one won.
+- **Lesson.** "Has a token rate" does not mean "is a text model". Filter by what the model produces, and check the guess
+  for every provider against the real price table, not only the filter.
+- **Related.** [routing guide](../docs/04-backend/service-guide-routing.md).
+
+## Two queue tests failed only in a long-lived container (2026-12-24)
+
+- **Symptom.** `slice-queue.test.mjs` waited for ended processes to disappear and failed, although the code was right.
+- **Cause.** The container's first process was `sleep`, which never collects ended child processes, so they stay in the
+  process list as zombies and look alive.
+- **Lesson.** Run the hooks under an init, for example `docker exec -i <container> tini -s -- bash <script>`, or start the
+  container with `--init`.
