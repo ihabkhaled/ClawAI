@@ -140,18 +140,19 @@
 # failed deploys grew the cache to 236 GB and filled the production disk. Until
 # 2026-12-14 images were never removed at all.
 #
-# Release backups (owner order 2026-12-14), scripts/backup/claw-backup.sh, only for
-# a release that rebuilds a service:
-#   * pre-release: only when the release carries a database migration (a changed
-#     prisma/migrations/*/migration.sql between the deployed and the target commit;
-#     a first deployment cannot tell, so it counts). Taken after the build and
-#     before ANY container is recreated, named after the OLD release. If it fails,
-#     the deployment is ABORTED with nothing recreated: migrations are never
-#     reversed (see "Rollback"), so migrating without a backup is the one risk that
-#     cannot be undone, and a delayed release costs far less.
+# Release backups (owner order 2026-12-14), scripts/backup/claw-backup.sh, for every
+# release: one that moves the deployed commit or recreates a container, rebuilds or
+# not. Deploying the commit that is already live takes none.
+#   * pre-release: every release, with or without a database migration (owner
+#     order 2026-12-15). Taken after the build (if any) and before ANY container is
+#     recreated or nginx reloaded, named after the OLD release (0.0.0 on a first deployment). If it
+#     fails, the deployment is ABORTED with nothing recreated: a migration is never
+#     reversed (see "Rollback") and new code writes data from its first second, so
+#     a delayed release costs far less than releasing without a way back.
 #   * post-release: after the healthy rollout is recorded and before the disk
 #     clean-up, named after the NEW release. A failure only warns: the release is
 #     already serving, and failing or rolling it back would not repair a backup.
+#     It is flagged as a warning annotation on the GitHub run.
 #   * A host without the tool (no /etc/claw-backup) gets a WARNING and deploys.
 #     CLAW_DEPLOY_SKIP_BACKUP=1 is the emergency way past a broken tool.
 # Runbook: docs/11-runbooks/runbook-backups.md
@@ -2740,22 +2741,26 @@ release_version_of() {
     sed -nE 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -n 1 || true
 }
 
-# Whether this release can change a database schema. A first deployment (or a
-# recorded SHA that is unknown) has no diff to read, so it counts as yes.
-release_carries_migrations() {
-  [ "$FIRST_DEPLOYMENT" = "1" ] && return 0
-  grep -qE '(^|/)prisma/migrations/[^/]+/migration\.sql$' "$CHANGED_FILES_FILE"
+# A release is anything that moves the deployed commit or recreates a container.
+release_changes_production() {
+  [ "$DEPLOYMENT_PREVIOUS_SHA" != "$DEPLOYMENT_TARGET_SHA" ] ||
+    [ "$((${#PLAN_SERVICES[@]} + ${#PLAN_IMAGE_SERVICES[@]}))" -gt 0 ] ||
+    [ "$PLAN_CLAMAV" = "1" ]
 }
 
-# False, with the reason said out loud, when no backup is going to be taken.
+# False, with the reason said out loud, when no backup is going to be taken. A
+# line that starts with ::warning is an annotation on the GitHub run: a release
+# without its backup must not look like any other green one.
 release_backup_wanted() {
   local kind="$1"
   if [ "$SKIP_BACKUP" = "1" ]; then
     err "WARNING: CLAW_DEPLOY_SKIP_BACKUP=1: NO $kind backup is taken."
+    log "::warning title=No release backup::CLAW_DEPLOY_SKIP_BACKUP=1: no $kind backup was taken."
     return 1
   fi
   if [ ! -d "$BACKUP_CONF_DIR" ]; then
     err "WARNING: the backup tool is not installed on this host (no $BACKUP_CONF_DIR): NO $kind backup is taken. Install: docs/11-runbooks/runbook-backups.md."
+    log "::warning title=No release backup::The backup tool is not installed: no $kind backup was taken."
     return 1
   fi
 }
@@ -2800,11 +2805,7 @@ run_release_backup() {
 # ends the deployment (see "Release backups" at the top).
 backup_before_release() {
   local old_sha="$1" release status=0
-  [ "${#PLAN_SERVICES[@]}" -gt 0 ] || return 0
-  if ! release_carries_migrations; then
-    log "No database migration in this release: no pre-release backup."
-    return 0
-  fi
+  release_changes_production || return 0
   release_backup_wanted pre-release || return 0
   # Passed explicitly: the checkout already holds the NEW commit's package.json.
   # 0.0.0 stands for "no previous release is known".
@@ -2813,10 +2814,10 @@ backup_before_release() {
     release="$(release_version_of "$old_sha")"
     release="${release:-0.0.0}"
   fi
-  section "Backing up before the database migration (release $release)..."
+  section "Backing up before the release (release $release)..."
   run_release_backup pre-release "$release" || status=$?
   if [ "$status" -ne 0 ]; then
-    die "the pre-release backup failed (exit $status), and this release carries a database migration. No container was recreated. Fix the backup (docs/11-runbooks/runbook-backups.md) and deploy again, or, only in an emergency, run with CLAW_DEPLOY_SKIP_BACKUP=1."
+    die "the pre-release backup failed (exit $status), and no release goes ahead without it. No container was recreated. Fix the backup (docs/11-runbooks/runbook-backups.md) and deploy again, or, only in an emergency, run with CLAW_DEPLOY_SKIP_BACKUP=1."
   fi
   log "Pre-release backup of $release done."
 }
@@ -2824,12 +2825,13 @@ backup_before_release() {
 # After the healthy, recorded rollout. Never changes the deployment's outcome.
 backup_after_release() {
   local status=0
-  [ "${#PLAN_SERVICES[@]}" -gt 0 ] || return 0
+  release_changes_production || return 0
   release_backup_wanted post-release || return 0
   section "Backing up the new release (${DEPLOYMENT_VERSION:-unknown version})..."
   run_release_backup post-release "$DEPLOYMENT_VERSION" || status=$?
   if [ "$status" -ne 0 ]; then
     err "WARNING: the post-release backup failed (exit $status); the deployment is unaffected. Run it by hand: docs/11-runbooks/runbook-backups.md."
+    log "::warning title=Post-release backup failed::The new release is live but has no backup (exit $status). Run it by hand on the server."
   else
     log "Post-release backup done."
   fi
@@ -3295,6 +3297,8 @@ main() {
 
   local svc
   if [ "${#PLAN_SERVICES[@]}" -eq 0 ] && [ "${#PLAN_IMAGE_SERVICES[@]}" -eq 0 ]; then
+    # Nothing to build is still a release: backed up before the scanner or nginx is touched.
+    backup_before_release "$old_sha"
     # A release of the scanner's configuration alone builds nothing, and still has to reach the scanner.
     ensure_clamav_current
     local recorded=""
@@ -3315,6 +3319,7 @@ main() {
     log ""
     log "Deployment successful."
     log "Recorded deployed SHA: $new_sha"
+    backup_after_release || true
     return 0
   fi
 

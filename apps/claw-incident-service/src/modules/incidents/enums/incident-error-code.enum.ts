@@ -14,4 +14,6 @@ export enum IncidentErrorCode {
   KEY_LIMIT_REACHED = 'INCIDENT_KEY_LIMIT_REACHED',
   KEY_CONFLICT = 'INCIDENT_KEY_CONFLICT',
   VERSION_CONFLICT = 'INCIDENT_VERSION_CONFLICT',
+  /** A result or a review for a fix request that is not in the state for it: unknown, expired, taken or done. */
+  FIX_STATE_CONFLICT = 'INCIDENT_FIX_STATE_CONFLICT',
 }

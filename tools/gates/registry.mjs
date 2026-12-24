@@ -351,6 +351,15 @@ export const GATES = [
     human: 'push the submodule commit before the pointer',
   },
   {
+    id: 'healing-sandbox',
+    what: 'a hostile stand-in agent cannot leave the self-healing repair container',
+    ci: [{ workflow: CI, job: 'healing-sandbox' }],
+    local: { point: 'ci-only', reason: 'needs a Docker daemon and the Node base image' },
+    failable: 'yes-needs-judgment',
+    autofix: { kind: 'none', how: '' },
+    human: 'fix the container limits in tools/healing',
+  },
+  {
     id: 'ci-infrastructure',
     what: 'affected-matrix detection, install, shared-package build and the final CI success aggregator (no rule of its own)',
     ci: [

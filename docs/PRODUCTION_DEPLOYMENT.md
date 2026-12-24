@@ -164,18 +164,24 @@ the 20 GB cache bound left 101 GB). Runbook:
 [runbook-production-disk-cleanup.md](11-runbooks/runbook-production-disk-cleanup.md). An unused digest-pinned image (`name:tag@sha256:`) counts as untagged and may be
 removed and pulled again by digest.
 
-Release backups (owner order 2026-12-14), only for a release that rebuilds a service, with
-`scripts/backup/claw-backup.sh` ([runbook-backups.md](11-runbooks/runbook-backups.md)):
+Release backups (owner orders 2026-12-14 and 2026-12-15): every release is backed up before and after, with
+`scripts/backup/claw-backup.sh` ([runbook-backups.md](11-runbooks/runbook-backups.md)). A release is any deployment
+that moves the deployed commit or recreates a container, whether or not it rebuilds a service. Deploying the commit
+that is already live takes no backup.
 
-| Backup       | When                                                                                                                                     | Named after | If it fails                                        |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------- | -------------------------------------------------- |
-| pre-release  | the release changes a `prisma/migrations/*/migration.sql` (or is a first deployment); after the build, before any container is recreated | old release | the deployment is aborted, image tags are put back |
-| post-release | every such release; after the healthy rollout is recorded, before the disk clean-up                                                      | new release | a WARNING only                                     |
+| Backup       | When                                                                                                       | Named after | If it fails                                                                      | Why                                                                                    |
+| ------------ | ---------------------------------------------------------------------------------------------------------- | ----------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| pre-release  | every release, with or without a migration; after the build, before any container is recreated or reloaded | old release | the deployment is aborted, nothing recreated, image tags put back                | a migration is never reversed, and new code writes data from its first second          |
+| post-release | every release; after the healthy rollout is recorded, before the disk clean-up                             | new release | the release stays live and green; the log and a warning on the GitHub run say so | a restore point that matches the new schema; failing a healthy release repairs nothing |
+
+Before 2026-12-15 the pre-release run was taken only for a release with a `prisma/migrations/*/migration.sql` (or a
+first deployment). Before 2026-12-24 a release that rebuilt no service (documents, nginx, the scanner, image-only
+containers) took neither.
 
 Each run is bounded by `CLAW_DEPLOY_BACKUP_TIMEOUT` (default 7200 s, the wait for a running nightly backup
-included) and prints a "still running" line every 30 s. A host without `/etc/claw-backup` warns and deploys. The
-tool's keys are root-only: a deploy user that is not root needs passwordless `sudo`. Emergency only, when the
-backup tool itself is broken: `CLAW_DEPLOY_SKIP_BACKUP=1` on the server takes no backup.
+included) and prints a "still running" line every 30 s. A host without `/etc/claw-backup` warns (also on the GitHub
+run) and deploys. The tool's keys are root-only: a deploy user that is not root needs passwordless `sudo`. Emergency
+only, when the backup tool itself is broken: `CLAW_DEPLOY_SKIP_BACKUP=1` on the server takes no backup.
 The operator may also enable the daemon's own garbage collection as a second
 bound (host change, not made by the script):
 

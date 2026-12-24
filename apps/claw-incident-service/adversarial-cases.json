@@ -153,7 +153,7 @@
       "tests": [
         {
           "file": "src/app/__tests__/route-access.inventory.spec.ts",
-          "title": "opens nothing without a sign-in but health and the internal metrics"
+          "title": "opens nothing without a sign-in but health, the internal metrics and the runner routes"
         }
       ]
     },

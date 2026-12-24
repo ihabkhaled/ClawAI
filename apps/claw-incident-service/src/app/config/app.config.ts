@@ -12,6 +12,11 @@ const appConfigSchema = z.object({
   INTER_SERVICE_AUTH_TOKEN: z.string().min(32),
   JWT_SECRET: z.string().min(32),
   CORS_ORIGINS: z.string().optional(),
+  // The fix runner's own secret. Unset or empty: both runner routes refuse everyone (the default).
+  INCIDENT_HEAL_TOKEN: z
+    .union([z.literal(''), z.string().min(32)])
+    .optional()
+    .transform((value) => (value === '' ? undefined : value)),
   CLAW_HOSTNAME: z.string().default('claw.local'),
 });
 

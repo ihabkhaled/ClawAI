@@ -46,6 +46,10 @@ export const INCIDENT_ERRORS: Readonly<Record<IncidentErrorCode, IncidentErrorDe
     status: HttpStatus.CONFLICT,
     message: 'This setting changed since it was read',
   },
+  [IncidentErrorCode.FIX_STATE_CONFLICT]: {
+    status: HttpStatus.CONFLICT,
+    message: 'This fix request cannot take that step',
+  },
 };
 
 /** The same table as a map, so a lookup by a variable is not an object-key read. */

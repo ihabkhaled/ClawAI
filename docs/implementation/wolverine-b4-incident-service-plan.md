@@ -77,6 +77,10 @@ fencing, because no model reads reports before B7.
 
 The extension diagnostic SDK (B5), the model team (B6), the healer (B7-B9), the healer pull API, auto-release.
 
+2026-12-24: a smaller first step of the healer was built after B4 (fix requests and a person-started runner, no healer VM
+and no pull API): [ADR-229 update](../13-adr/adr-229-wolverine-planes-and-incident-intake.md),
+[runbook](../11-runbooks/runbook-self-healing.md).
+
 ## 7. Open before P2
 
 Whether the admin pages live in the existing admin UI (default: yes, one page),

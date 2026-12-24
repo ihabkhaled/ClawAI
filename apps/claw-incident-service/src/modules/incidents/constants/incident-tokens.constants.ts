@@ -11,3 +11,4 @@ export const INCIDENT_KEYS = Symbol('INCIDENT_KEYS');
 export const INCIDENT_SANITIZER = Symbol('INCIDENT_SANITIZER');
 export const INCIDENT_QUEUE = Symbol('INCIDENT_QUEUE');
 export const INCIDENT_METRICS = Symbol('INCIDENT_METRICS');
+export const INCIDENT_FIX_REVIEW = Symbol('INCIDENT_FIX_REVIEW');

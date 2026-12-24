@@ -2877,6 +2877,16 @@
         "source": "apps/claw-incident-service/src/modules/incident-own-data/controllers/incident-own-data.controller.ts"
       },
       {
+        "method": "POST",
+        "route": "/:id/heartbeat",
+        "source": "apps/claw-incident-service/src/modules/incident-fixes/controllers/heal-runner.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/:id/result",
+        "source": "apps/claw-incident-service/src/modules/incident-fixes/controllers/heal-runner.controller.ts"
+      },
+      {
         "method": "GET",
         "route": "/audit",
         "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
@@ -2885,6 +2895,11 @@
         "method": "GET",
         "route": "/challenge",
         "source": "apps/claw-incident-service/src/modules/incident-keys/controllers/incident-keys.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/claim",
+        "source": "apps/claw-incident-service/src/modules/incident-fixes/controllers/heal-runner.controller.ts"
       },
       {
         "method": "GET",
@@ -2900,6 +2915,16 @@
         "method": "POST",
         "route": "/events",
         "source": "apps/claw-incident-service/src/modules/incident-ingest/controllers/incident-ingest.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/fix-requests",
+        "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/fix-requests/:id/review",
+        "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
       },
       {
         "method": "GET",
@@ -6448,5 +6473,5 @@
     ]
   },
   "generated": true,
-  "total": 1280
+  "total": 1285
 }

@@ -25,20 +25,23 @@ Port 4024, database `claw_incident`, public routes under `/api/v1/incidents`. Pl
   missing one.
 - **Numbers are settings** (`modules/tunable-settings/settings/incident.settings.ts`, `incident.*`). Limit keys fail with
   refuse. The body cap, the batch cap and the 30-day retention can only be lowered.
+- **Fix requests only record state.** The work runs in `tools/healing`, inside a throwaway container. A claim reserves
+  the whole per-run money cap against the daily cap before anything runs.
 - **`incident_audit` is append-only** by a database trigger; only `actor_id` may be cleared, for account erasure.
 
 ## Layout
 
-| Path                        | Holds                                                                       |
-| --------------------------- | --------------------------------------------------------------------------- |
-| `modules/incidents`         | The contract: DTOs, types, enums, ports, tokens, signing texts, error codes |
-| `modules/incident-guard`    | Budgets, nonces and challenges, kill switches, audit writes                 |
-| `modules/incident-keys`     | Challenge, register, rotate, revoke                                         |
-| `modules/incident-ingest`   | Batch route, strict parser, sanitizer, idempotent store                     |
-| `modules/incident-grouping` | Queue, fingerprints, incidents and counters, purge and re-queue sweeper     |
-| `modules/incident-own-data` | A user's view and delete, account erasure                                   |
-| `modules/incident-admin`    | Switches, incidents, quarantine, audit; ADMIN only, every read audited      |
-| `modules/tunable-settings`  | The settings registry, at `incidents/admin/tunable-settings`                |
+| Path                        | Holds                                                                        |
+| --------------------------- | ---------------------------------------------------------------------------- |
+| `modules/incidents`         | The contract: DTOs, types, enums, ports, tokens, signing texts, error codes  |
+| `modules/incident-guard`    | Budgets, nonces and challenges, kill switches, audit writes                  |
+| `modules/incident-keys`     | Challenge, register, rotate, revoke                                          |
+| `modules/incident-ingest`   | Batch route, strict parser, sanitizer, idempotent store                      |
+| `modules/incident-grouping` | Queue, fingerprints, incidents and counters, purge and re-queue sweeper      |
+| `modules/incident-own-data` | A user's view and delete, account erasure                                    |
+| `modules/incident-admin`    | Switches, incidents, quarantine, audit; ADMIN only, every read audited       |
+| `modules/incident-fixes`    | Fix requests: runner claim, stop check, result; reviewer decision; daily cap |
+| `modules/tunable-settings`  | The settings registry, at `incidents/admin/tunable-settings`                 |
 
 Modules talk through the ports in `incident-ports.types.ts` and the tokens in `incident-tokens.constants.ts`; no module
 imports another module's class. `app/__tests__/route-access.inventory.spec.ts` fails when a new route is public or an admin
@@ -46,4 +49,4 @@ route has no role.
 
 ## Not here
 
-The healer and its pull API, the model team, attachments, and checks of a report against the release manifest.
+The healer VM and its pull API, the model team, attachments, and checks of a report against the release manifest.

@@ -13,6 +13,7 @@ change type, is the gate matrix in
 | [`ai-native-os.yml`](../../.github/workflows/ai-native-os.yml)                             | push to main/develop; pull request                    | Separate advisory checks for knowledge, docs, QA and tooling                                                                                                                                                                                                                                                          |
 | [`release.yml`](../../.github/workflows/release.yml)                                       | `CI` completed successfully on main                   | Version bump, tag, GitHub release, then deploy                                                                                                                                                                                                                                                                        |
 | [`deploy-production.yml`](../../.github/workflows/deploy-production.yml)                   | called by `release.yml`                               | Deploys the exact release commit                                                                                                                                                                                                                                                                                      |
+| [`deploy-attempt.yml`](../../.github/workflows/deploy-attempt.yml)                         | called by `deploy-production.yml`                     | One runner's attempt at the rollout over SSH                                                                                                                                                                                                                                                                          |
 | [`dependency-remediation.yml`](../../.github/workflows/dependency-remediation.yml)         | daily cron; manual                                    | Pins patched releases of new production advisories and pushes one `chore(deps)` commit (ADR-202)                                                                                                                                                                                                                      |
 | [`security-scan.yml`](../../.github/workflows/security-scan.yml)                           | weekly cron; manual                                   | Whole-history gitleaks, `npm audit` over every dependency at moderate and above, OSV-Scanner (rules/69)                                                                                                                                                                                                               |
 | [`lighthouse.yml`](../../.github/workflows/lighthouse.yml)                                 | frontend paths                                        | Lighthouse CI budgets and accessibility                                                                                                                                                                                                                                                                               |
@@ -66,6 +67,7 @@ runs independently, so its failures cannot change the `CI` workflow conclusion.
 | `osv-scan`                                | always                                                       | OSV-Scanner (pinned release and checksum) over `package-lock.json`, development tools included; advisory like `policy`                                                               |
 | `image-scan`                              | a production Dockerfile changed (never one of `scripts/qa/`) | The image builds; Trivy finds no fixable HIGH/CRITICAL vulnerability and no HIGH/CRITICAL Dockerfile misconfiguration                                                                |
 | `submodule-integrity`                     | always                                                       | The coding-agent submodule pointer exists upstream                                                                                                                                   |
+| `healing-sandbox`                         | always                                                       | A hostile stand-in agent stays inside the self-healing repair containers (`tools/healing/__tests__`)                                                                                 |
 | `CI success`                              | always                                                       | Required gates above; Policy is advisory                                                                                                                                             |
 
 The `test` job of `claw-incident-service` has one extra step, `node tools/incident/adversarial-suite.mjs check`: every
@@ -128,9 +130,17 @@ volumes, networks or containers; best effort, never the deployment's outcome. Th
 (`tools/__tests__/deploy-prod-e2e.sh`, `deploy-prod.test.mjs`); runbook
 [runbook-production-disk-cleanup.md](../11-runbooks/runbook-production-disk-cleanup.md).
 
-Deploy release backups (`scripts/deploy-prod.sh`, owner order 2026-12-14): a release that carries a database migration
-is backed up after the build and before any container is recreated, and is aborted when that backup fails; every
-release that rebuilds a service is backed up after the healthy rollout (a failure only warns). Rehearsed with a faked
+Deploy runners (`deploy-production.yml` calls `deploy-attempt.yml`): when the first runner never opens an SSH
+connection, a second runner tries once, in the same concurrency group. A runner that reached the server is never
+replaced, so the second one never meets a release backup that the first one started
+([runbook](../11-runbooks/runbook-deploy-ssh-unreachable.md)). Seen live on release v1.335.0: `First runner` green,
+`Second runner` skipped, `Verdict` green. The handover to a second runner has not been seen live.
+
+Deploy release backups (`scripts/deploy-prod.sh`, owner orders 2026-12-14 and 2026-12-15): every release, rebuilding
+or not, is backed up before any container is recreated or reloaded, and is aborted when that backup fails; it is backed
+up again after the healthy rollout (a failure leaves the run green with a warning annotation). Before 2026-12-15 the
+first backup was taken only for a release with a database migration, and before 2026-12-24 a release that rebuilt no
+service took none. Rehearsed with a faked
 `claw-backup.sh`; details in [PRODUCTION_DEPLOYMENT.md](../PRODUCTION_DEPLOYMENT.md) section 2.2.
 
 Deploy order guard (`scripts/deploy-prod.sh`, ADR-259): the Highlight upload scanner `highlight-clamav` is made healthy

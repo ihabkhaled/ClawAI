@@ -391,8 +391,10 @@ Spec: [video-voice-and-vendor-tools-spec.md](video-voice-and-vendor-tools-spec.m
 - **Source:** owner answer, 2026-12-24.
 - **Acceptance:** a report becomes a tested fix that waits for a reviewer; the intake service itself never runs a model or a command
   ([ADR-229](../13-adr/adr-229-wolverine-planes-and-incident-intake.md)).
-- **Current state:** intake built, every switch off; the part that prepares fixes is not built.
-- **History:** 2026-12-24 created.
+- **Current state:** intake and the part that prepares fixes are built, and every switch is off. Tried only with stand-in agents; no run
+  with a real model yet. It may be switched on only for our own test accounts, with a small-balance account and a watched first run
+  ([runbook](../11-runbooks/runbook-self-healing.md)).
+- **History:** 2026-12-24 created; the same day the fix preparation was built, switched off.
 
 ### REQ-OPS-001
 
@@ -404,6 +406,16 @@ Spec: [video-voice-and-vendor-tools-spec.md](video-voice-and-vendor-tools-spec.m
 - **Current state:** met. Kept outside the repository or in ignored folders (checked with `git check-ignore`, 2026-12-24) and described in
   the [local artifacts policy](../08-runtime-devops/local-artifacts-policy.md).
 - **History:** 2026-12-24 created; description written the same day.
+
+### REQ-OPS-002
+
+- **Statement:** A full backup is taken before and after every release, with or without a database migration.
+- **Status:** current · **Priority:** high
+- **Source:** owner order, 2026-12-15. Decision: [ADR-304](../13-adr/adr-304-production-backups-and-disk-hygiene.md).
+- **Acceptance:** a release does not go ahead without the first backup; a failed second backup is visible on the release run; an
+  emergency override exists ([runbook](../11-runbooks/runbook-backups.md)).
+- **Current state:** built 2026-12-24; not yet proven on a real release. A host without the backup tool warns and deploys.
+- **History:** 2026-12-24 recorded from the 2026-12-15 order.
 
 ## Dropped or parked by the owner: do not propose again
 

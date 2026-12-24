@@ -340,7 +340,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-incident-service",
-      "endpointCount": 18,
+      "endpointCount": 23,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -356,6 +356,8 @@
       "port": 4024,
       "portSource": "shared-constants",
       "prismaModels": [
+        "FixRequest",
+        "FixSpend",
         "Incident",
         "IncidentAudit",
         "IncidentConfig",
@@ -365,7 +367,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 39,
+      "testFiles": 41,
       "testRunner": "vitest"
     },
     {

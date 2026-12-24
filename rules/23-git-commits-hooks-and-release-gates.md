@@ -127,6 +127,9 @@ an alarm; no commit can run it).
 CI job by job, and how a red job blocks release:
 [`docs/08-runtime-devops/ci-cd-pipeline.md`](../docs/08-runtime-devops/ci-cd-pipeline.md).
 
+One gate runs only in CI because it needs a Docker daemon: `healing-sandbox`, where a hostile stand-in agent tries to leave the
+self-healing repair container. If it is red, fix the container limits in `tools/healing`; never relax the test.
+
 ## Mandatory rules
 
 1. **Let the hooks gate the change.** Commit, let pre-commit run; push, let

@@ -11,6 +11,10 @@ export enum IncidentAuditAction {
   QUARANTINE_READ = 'QUARANTINE_READ',
   QUARANTINE_RELEASED = 'QUARANTINE_RELEASED',
   AUDIT_LISTED = 'AUDIT_LISTED',
+  FIX_CLAIMED = 'FIX_CLAIMED',
+  FIX_RESULT_RECEIVED = 'FIX_RESULT_RECEIVED',
+  FIX_REQUESTS_LISTED = 'FIX_REQUESTS_LISTED',
+  FIX_REVIEWED = 'FIX_REVIEWED',
   /** A signed-in account that is not an admin (or lacks the permission) called an admin route and was refused. */
   ADMIN_DENIED = 'ADMIN_DENIED',
 }

@@ -6,8 +6,8 @@
 #   claw-backup.sh [--kind daily|pre-release|post-release] [--release vX.Y.Z] [--timeout SECONDS]
 #                  [--lock-wait MINUTES] [--accept-removed] [--no-prune]
 #
-#   --kind          daily (default, the nightly timer), pre-release (before a release that carries a database
-#                   migration: a backup of the OLD release) or post-release (after the healthy rollout: the NEW release).
+#   --kind          daily (default, the nightly timer), pre-release (before a release: a backup of the OLD
+#                   release) or post-release (after the healthy rollout: the NEW release).
 #   --release       the release the run is named after. Default: the "version" in <repo>/package.json (the deployed
 #                   checkout, the same field scripts/deploy-prod.sh calls DEPLOYMENT_VERSION). Required for
 #                   pre-release and post-release when it cannot be read.
@@ -402,7 +402,7 @@ if [ "${#VERIFIED[@]}" -gt 0 ] &&
   printf '%s' "$manifest_text" | rc rcat "$REMOTE_RUN/$manifest" &&
   [ "$(rc cat "$REMOTE_RUN/$manifest")" = "${manifest_text%$'\n'}" ]; then
   uploaded=1
-  log "uploaded and verified: $REMOTE_RUN (${#VERIFIED[@]} files, $bytes bytes, $manifest)"
+  log "uploaded and verified: $REMOTE_RUN (${#VERIFIED[@]} files, $manifest)"
 else
   fail_target "the manifest could not be stored on $CLAW_BACKUP_REMOTE; the run is incomplete"
 fi
@@ -441,7 +441,7 @@ fi
 
 if [ "${#ERRORS[@]}" -eq 0 ]; then
   write_status true "" "$bytes"
-  log "backup $RUN_ID GOOD: ${#VERIFIED[@]} files, $bytes bytes"
+  log "backup $RUN_ID GOOD: ${#VERIFIED[@]} files"
   exit 0
 fi
 write_status false "$(printf '%s; ' "${ERRORS[@]}")" "$bytes"

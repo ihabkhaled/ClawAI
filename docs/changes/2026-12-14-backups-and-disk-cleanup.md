@@ -5,7 +5,7 @@ Decision: [ADR-304](../13-adr/adr-304-production-backups-and-disk-hygiene.md). R
 [runbook-production-disk-cleanup](../11-runbooks/runbook-production-disk-cleanup.md). QA record:
 [2026-12-14](../qa-evidence/2026-12-14-backups-and-disk-cleanup.md).
 
-**State: on main and installed on the server 2026-12-15.** Installed on the server 2026-12-15: the first real backup ran (64 files, 1.42 GiB, exit 0, about 10 minutes, 504 MB peak memory), reached Google Drive, and one file was decrypted with the owner's key. The daily timer (02:37 UTC) and the freshness check are enabled. **A full restore of a real backup is not proven; restores are only ever tested on made-up data in throwaway containers.**
+**State: on main and installed on the server 2026-12-15.** Installed on the server 2026-12-15: the first real backup ran (every file sent and checked, exit 0), reached Google Drive, and one file was decrypted with the owner's key. The daily timer (02:37 UTC) and the freshness check are enabled. **A full restore of a real backup is not proven; restores are only ever tested on made-up data in throwaway containers.**
 
 ## Files
 

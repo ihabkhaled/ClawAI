@@ -2904,6 +2904,16 @@
           "source": "apps/claw-incident-service/src/modules/incident-own-data/controllers/incident-own-data.controller.ts"
         },
         {
+          "method": "POST",
+          "route": "/:id/heartbeat",
+          "source": "apps/claw-incident-service/src/modules/incident-fixes/controllers/heal-runner.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/:id/result",
+          "source": "apps/claw-incident-service/src/modules/incident-fixes/controllers/heal-runner.controller.ts"
+        },
+        {
           "method": "GET",
           "route": "/audit",
           "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
@@ -2912,6 +2922,11 @@
           "method": "GET",
           "route": "/challenge",
           "source": "apps/claw-incident-service/src/modules/incident-keys/controllers/incident-keys.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/claim",
+          "source": "apps/claw-incident-service/src/modules/incident-fixes/controllers/heal-runner.controller.ts"
         },
         {
           "method": "GET",
@@ -2927,6 +2942,16 @@
           "method": "POST",
           "route": "/events",
           "source": "apps/claw-incident-service/src/modules/incident-ingest/controllers/incident-ingest.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/fix-requests",
+          "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/fix-requests/:id/review",
+          "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
         },
         {
           "method": "GET",
@@ -7649,6 +7674,11 @@
       {
         "confidence": "verified",
         "source": ".env.example",
+        "value": "INCIDENT_HEAL_TOKEN"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
         "value": "INCIDENT_SERVICE_PORT"
       },
       {
@@ -11577,7 +11607,7 @@
           "file": "rules/22-testing-and-coverage.md"
         },
         {
-          "bytes": 19137,
+          "bytes": 19707,
           "file": "rules/23-git-commits-hooks-and-release-gates.md"
         },
         {
@@ -14256,6 +14286,16 @@
           {
             "confidence": "verified",
             "source": "apps/claw-incident-service/prisma/schema.prisma",
+            "value": "FixRequest"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-incident-service/prisma/schema.prisma",
+            "value": "FixSpend"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-incident-service/prisma/schema.prisma",
             "value": "Incident"
           },
           {
@@ -15731,7 +15771,7 @@
       },
       "claw-incident-service": {
         "runner": "vitest",
-        "testFiles": 39
+        "testFiles": 41
       },
       "claw-live-service": {
         "runner": "vitest",
@@ -16848,8 +16888,8 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 73,
-    "endpointCount": 1280,
-    "envVarCount": 438,
+    "endpointCount": 1285,
+    "envVarCount": 439,
     "eventCount": 200,
     "frontendRouteCount": 230,
     "localeCount": 13,
@@ -16860,7 +16900,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5444,
+    "totalTestFiles": 5446,
     "workspaceCount": 36
   }
 }

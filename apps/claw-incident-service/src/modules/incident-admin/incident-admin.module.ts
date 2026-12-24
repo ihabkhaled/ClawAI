@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { IncidentFixesModule } from '../incident-fixes/incident-fixes.module';
 import { IncidentGroupingModule } from '../incident-grouping/incident-grouping.module';
 import { IncidentGuardModule } from '../incident-guard/incident-guard.module';
 import { IncidentIngestModule } from '../incident-ingest/incident-ingest.module';
@@ -17,6 +18,7 @@ import { IncidentQuarantineService } from './services/incident-quarantine.servic
     IncidentIngestModule,
     IncidentGroupingModule,
     TunableSettingsModule,
+    IncidentFixesModule,
   ],
   controllers: [IncidentAdminController],
   providers: [
