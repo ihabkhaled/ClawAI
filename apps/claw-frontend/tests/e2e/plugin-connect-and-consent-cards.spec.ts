@@ -159,7 +159,7 @@ test.describe('Platform connect and consent cards in chat (mocked network)', () 
       await page.getByTestId('plugin-connect-card').getByRole('button').nth(0).click();
       await page.waitForTimeout(1500);
 
-      expect(pages.some((address) => address.startsWith('javascript:'))).toBe(false);
+      expect(pages.map((address) => new URL(address).protocol)).not.toContain('javascript:');
       await expect(page.getByTestId('plugin-connect-card')).toBeVisible();
     });
 

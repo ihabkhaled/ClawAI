@@ -18,20 +18,20 @@ The service now also owns router education artifacts: execution outcomes, thumbs
 
 ### RoutingDecision
 
-| Column           | Type        | Notes                                |
-| ---------------- | ----------- | ------------------------------------ |
-| id               | String      | CUID primary key                     |
-| messageId        | String?     | Associated message                   |
-| threadId         | String      | Thread context                       |
-| selectedProvider | String      | Chosen provider (e.g., ANTHROPIC)    |
-| selectedModel    | String      | Chosen model (e.g., claude-sonnet-4) |
-| routingMode      | RoutingMode | Mode used for this decision          |
-| confidence       | Decimal?    | 0.0-1.0 confidence score             |
-| reasonTags       | String[]    | Why this route was chosen            |
-| privacyClass     | String?     | Privacy classification               |
-| costClass        | String?     | Cost classification                  |
-| fallbackProvider | String?     | Backup provider if primary fails     |
-| fallbackModel    | String?     | Backup model                         |
+| Column           | Type        | Notes                                  |
+| ---------------- | ----------- | -------------------------------------- |
+| id               | String      | CUID primary key                       |
+| messageId        | String?     | Associated message                     |
+| threadId         | String      | Thread context                         |
+| selectedProvider | String      | Chosen provider (e.g., ANTHROPIC)      |
+| selectedModel    | String      | Chosen model (e.g., claude-sonnet-4-6) |
+| routingMode      | RoutingMode | Mode used for this decision            |
+| confidence       | Decimal?    | 0.0-1.0 confidence score               |
+| reasonTags       | String[]    | Why this route was chosen              |
+| privacyClass     | String?     | Privacy classification                 |
+| costClass        | String?     | Cost classification                    |
+| fallbackProvider | String?     | Backup provider if primary fails       |
+| fallbackModel    | String?     | Backup model                           |
 
 ### RoutingPolicy
 
@@ -285,9 +285,18 @@ router rather than refusing the user's message.
 LOCAL_PROVIDER = 'local-ollama'
 LOCAL_MODEL_DEFAULT = 'gemma3:4b'
 CLOUD_MODEL_REASONING = 'claude-opus-4'
-CLOUD_MODEL_DEFAULT = 'claude-sonnet-4'
+CLOUD_MODEL_DEFAULT = 'claude-sonnet-4-6'   // primary picks only; never a backup (see below)
 CLOUD_MODEL_GEMINI_DEFAULT = 'gemini-2.5-flash'
 ```
+
+> **Retired backup (2026-12-24).** Anthropic retired `claude-sonnet-4` (404), yet it was the
+> backup of most AUTO turns and cost one failed attempt each time. `buildFallbackChain` now
+> carries no Anthropic entry (OpenAI, Gemini, Grok and Ollama Cloud entries are unchanged), and
+> `CLOUD_MODEL_DEFAULT` (the primary coding pick, the cloud-priority heuristic, the bare word
+> "claude" and the capability matrix) is `claude-sonnet-4-6`: live, PREMIUM, same price as the
+> retired one. A Claude model the user picks stays selectable and still runs as the primary. The
+> router prompts interpolate the constant, so they cannot advertise a retired name again. The
+> historical cost-seed and intelligence rows for `claude-sonnet-4` stay so old usage is priced.
 
 ## Key Managers
 
@@ -428,7 +437,7 @@ LOCAL MODELS (free, private, no internet needed):
 
 CLOUD MODELS (paid, internet required, higher quality):
   - OPENAI / gpt-4o-mini ...
-  - ANTHROPIC / claude-sonnet-4 ...
+  - ANTHROPIC / claude-sonnet-4-6 ...
   ...
 
 Healthy providers: OPENAI, ANTHROPIC, GEMINI, local-ollama
@@ -562,14 +571,17 @@ Canonical home: the "Assistant model role TTS_VOICE (multimodal batch 9, 2026-09
 ## Which providers each assistant role accepts (2026-12-10)
 
 `ASSISTANT_ROLE_DIALABLE_PROVIDERS` lists what the consumer can really call; saving anything else answers
-`400 ASSISTANT_MODEL_PROVIDER_NOT_SUPPORTED`.
+`400 ASSISTANT_MODEL_PROVIDER_NOT_SUPPORTED`. Since 2026-12-24 `RESEARCH_GATE` takes `OLLAMA_CLOUD`, `OLLAMA` and `GEMINI`
+(Gemini as the last backup, see the "RESEARCH_GATE: Gemini is the last backup" section of
+[`apps/claw-routing-service/CLAUDE.md`](../../apps/claw-routing-service/CLAUDE.md)); `HARNESS_COUNCIL` stays Ollama only.
 
-| Role                                                        | Providers accepted       |
-| ----------------------------------------------------------- | ------------------------ |
-| `HARNESS_COUNCIL`, `RESEARCH_GATE`                          | `OLLAMA_CLOUD`, `OLLAMA` |
-| `RESEARCH_VALIDATION`, `RESEARCH_PLANNER`, `RESEARCH_NOTES` | `GEMINI`, `OLLAMA_CLOUD` |
-| `TTS_VOICE`                                                 | `GEMINI`, `OPENAI`       |
-| Every other role                                            | any                      |
+| Role                                                        | Providers accepted                 |
+| ----------------------------------------------------------- | ---------------------------------- |
+| `HARNESS_COUNCIL`                                           | `OLLAMA_CLOUD`, `OLLAMA`           |
+| `RESEARCH_GATE` (Gemini = last backup, 2026-12-24)          | `OLLAMA_CLOUD`, `OLLAMA`, `GEMINI` |
+| `RESEARCH_VALIDATION`, `RESEARCH_PLANNER`, `RESEARCH_NOTES` | `GEMINI`, `OLLAMA_CLOUD`           |
+| `TTS_VOICE`                                                 | `GEMINI`, `OPENAI`                 |
+| Every other role                                            | any                                |
 
 The Smart router page picks these, and chain entries, with the chat's own model dropdown, showing only models that can
 do the job (rules in the frontend's `ASSISTANT_ROLE_PICKER_RULES`). Chain entries hide image, speech, embedding and

@@ -40,7 +40,12 @@ import type {
   ResearchPlanOptions,
 } from '../types/research-gate.types';
 import type { ResearchKnownAddresses } from '../types/research-url-provenance.types';
+import { ResearchGateGeminiClient } from '../clients/research-gate-gemini.client';
 import { CLOUD_FORWARDED_MODEL_TAG } from '../constants/local-only.constants';
+import {
+  RESEARCH_GATE_GEMINI_PROVIDER,
+  RESEARCH_GATE_ON_PREMISE_PROVIDERS,
+} from '../constants/research-gate-gemini.constants';
 import { RESEARCH_GAP_CHECK_FAILED_CLOSED } from '../constants/research-gap-check.constants';
 import { currentLocalOnlyTurn } from '../utilities/local-only-turn.utility';
 import {
@@ -99,10 +104,19 @@ import { HarnessCouncilService } from './harness-council.service';
  * The configured order is CLOUD-FIRST. Production runs no local Ollama, so a
  * local first choice fails every call, fails closed, and makes AUTO research
  * silently never fire — a feature that looks implemented and does nothing.
+ *
+ * The LAST entry may be Gemini (2026-12-24). On 2026-12-23 every Ollama Cloud model
+ * answered 429 for about 50 minutes and, with nothing else to dial, live search and
+ * the thinking lines stopped for everyone. Every walk below tries the entries in
+ * order, so Gemini runs only when each earlier one failed, and the platform pays it
+ * (recorded, charged to no user): see `ResearchGateGeminiClient`.
  */
 @Injectable()
 export class ResearchGateService {
   private readonly logger = new Logger(ResearchGateService.name);
+
+  /** The backup model of the list: reached only when every entry before it failed. */
+  private readonly gemini = new ResearchGateGeminiClient();
 
   /**
    * Verdicts are cached briefly because one turn asks twice: once where
@@ -586,6 +600,9 @@ ${harnessLanguageRule(language)}`,
     if (candidate.provider === OLLAMA_CLOUD_PROVIDER) {
       return this.generateOnOllamaCloud(candidate, prompt, minOutputTokens);
     }
+    if (candidate.provider === RESEARCH_GATE_GEMINI_PROVIDER) {
+      return this.gemini.generate(candidate, prompt, minOutputTokens);
+    }
     const config = AppConfig.get();
     try {
       const response = await httpRequest<ResearchGateModelReply>({
@@ -623,10 +640,13 @@ ${harnessLanguageRule(language)}`,
     }
   }
 
-  /** A candidate the local runtime itself runs: not hosted Ollama, and not a tag it forwards there. */
+  /**
+   * A candidate the operator's own runtime runs: a local provider, and not a tag it forwards to ollama.com.
+   * Named, not inferred: hosted Ollama and Gemini are cloud, and so is any provider nobody has said is local.
+   */
   private isOnPremiseCandidate(candidate: ResearchGateCandidate): boolean {
     return (
-      candidate.provider !== OLLAMA_CLOUD_PROVIDER &&
+      RESEARCH_GATE_ON_PREMISE_PROVIDERS.has(candidate.provider) &&
       !CLOUD_FORWARDED_MODEL_TAG.test(candidate.modelAlias)
     );
   }

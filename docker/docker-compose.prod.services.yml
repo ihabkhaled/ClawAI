@@ -80,6 +80,10 @@ services:
     # outside the compose network at all.
     restart: unless-stopped
     env_file: ../.env
+    # A restart gives the answers being written up to 10 s to finish (TURN_SHUTDOWN_GRACE_MS), then
+    # hands the rest to another replica. Docker's default stop time is that same 10 s, which would kill
+    # the process before the connections close.
+    stop_grace_period: 20s
     # Replica count. 1 unless raised deliberately — every other value requires
     # the cross-replica stream bus and Stop broadcast to be present, which they
     # are as of the commits referenced in ADR-077.

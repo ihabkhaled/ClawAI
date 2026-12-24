@@ -609,8 +609,11 @@ export class RoutingManager {
     const cloudFallbacks: FallbackEntry[] = [];
     const localFallbacks: FallbackEntry[] = [];
 
+    // No ANTHROPIC entry on purpose: the old backup `claude-sonnet-4` is retired
+    // (Anthropic answers 404) and was the fallback of most AUTO turns, wasting one
+    // attempt each time. A Claude model the user picked or routing chose still runs
+    // as the primary; Anthropic is just not a blind backup any more. OpenAI stays.
     const allCloudProviders: FallbackEntry[] = [
-      { provider: CLOUD_PROVIDER_ANTHROPIC, model: CLOUD_MODEL_DEFAULT },
       { provider: CLOUD_PROVIDER_OPENAI, model: CLOUD_MODEL_FAST },
       { provider: CLOUD_PROVIDER_GEMINI, model: CLOUD_MODEL_GEMINI_DEFAULT },
       { provider: CLOUD_PROVIDER_GROK, model: CLOUD_MODEL_GROK_DEFAULT },

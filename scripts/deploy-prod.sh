@@ -1923,8 +1923,12 @@ wait_for_service_health() {
 
 # The one place a container is removed: a single replica of the service being
 # deployed or rolled back, so that compose creates its replacement.
+# It is stopped first, with the container's own stop timeout (stop_grace_period): `rm -f` alone is a
+# SIGKILL, which gave a chat replica no time to finish or hand back the answers it was writing, and
+# those were found again only when their lease ran out. A stopped container is then removed as before.
 remove_replica() {
   local id="$1"
+  docker stop "$id" >/dev/null 2>&1 200>&- || true
   docker rm -f "$id" >/dev/null 2>&1 200>&- || true
 }
 

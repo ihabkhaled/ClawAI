@@ -37,6 +37,10 @@ function build(web = happyWeb(), resolve?: (host: string) => string[]) {
   return { manager, transport, repository, web, hostRules };
 }
 
+/** The host of every request sent, written as `METHOD url`. */
+const hostsOf = (seen: readonly string[]): string[] =>
+  seen.map((entry) => new URL(entry.slice(entry.indexOf(' ') + 1)).hostname);
+
 describe('OAuthDiscoveryManager', () => {
   let warnings: string[];
 
@@ -210,7 +214,7 @@ describe('OAuthDiscoveryManager', () => {
 
     expect(await byLiteral.configFor(SERVER)).toBeNull();
     expect(await byName.configFor(SERVER)).toBeNull();
-    expect(transport.seen.some((entry) => entry.includes('auth.vendor.example.com'))).toBe(false);
+    expect(hostsOf(transport.seen)).not.toContain('auth.vendor.example.com');
   });
 
   it('refuses an authorization server named by the resource when it is an internal address', async () => {
@@ -249,7 +253,7 @@ describe('OAuthDiscoveryManager', () => {
     const config = await manager.configFor(SERVER);
 
     expect(config?.clientId).toBe('dcr-client-1');
-    expect(transport.seen.some((entry) => entry.includes('evil.example.org'))).toBe(false);
+    expect(hostsOf(transport.seen)).not.toContain('evil.example.org');
   });
 
   it('treats a server with no resource metadata as its own authorization server', async () => {

@@ -162,6 +162,8 @@ export const CATALOG_PROVIDER_TO_ROUTER_PROVIDER: Readonly<Record<string, Router
 };
 
 const OLLAMA_ONLY: readonly RouterProvider[] = [RouterProvider.OLLAMA_CLOUD, RouterProvider.OLLAMA];
+/** The research gate may end its list with Gemini, its last backup (routing-service allows the same three). */
+const OLLAMA_OR_GEMINI: readonly RouterProvider[] = [...OLLAMA_ONLY, RouterProvider.GEMINI];
 
 /**
  * What each assistant role can run: the kind of model it needs, and the only providers its caller
@@ -169,7 +171,10 @@ const OLLAMA_ONLY: readonly RouterProvider[] = [RouterProvider.OLLAMA_CLOUD, Rou
  */
 export const ASSISTANT_ROLE_PICKER_RULES: Readonly<Record<string, AssistantRolePickerRule>> = {
   [ASSISTANT_MODEL_ROLE_HARNESS_COUNCIL]: { need: AssistantModelNeed.Text, providers: OLLAMA_ONLY },
-  [ASSISTANT_MODEL_ROLE_RESEARCH_GATE]: { need: AssistantModelNeed.Text, providers: OLLAMA_ONLY },
+  [ASSISTANT_MODEL_ROLE_RESEARCH_GATE]: {
+    need: AssistantModelNeed.Text,
+    providers: OLLAMA_OR_GEMINI,
+  },
   [ASSISTANT_MODEL_ROLE_RESEARCH_VALIDATION]: {
     need: AssistantModelNeed.Text,
     providers: [RouterProvider.GEMINI, RouterProvider.OLLAMA_CLOUD],

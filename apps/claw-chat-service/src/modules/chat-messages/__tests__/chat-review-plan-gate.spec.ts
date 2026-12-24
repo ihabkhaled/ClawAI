@@ -258,16 +258,18 @@ describe('normal chat judge and critic: per-model plan and price check', () => {
     const label = (entry: { provider: string; model: string } | undefined): string =>
       `${String(entry?.provider)}/${String(entry?.model)}`;
 
-    it('uses the first cloud critic the plan allows, never one it refuses', async () => {
+    it('uses the cloud critic the plan allows, never one it refuses', async () => {
+      // The retired Anthropic critic left the list, so for an OpenAI answer the one automatic critic is Gemini.
+      expect(automatic.map(label)).toEqual(['GEMINI/gemini-2.5-flash']);
       getEntitlements.mockResolvedValue(
         entitlements({
-          allowedModels: [allowed(automatic[1]?.provider ?? '', automatic[1]?.model ?? '')],
+          allowedModels: [allowed(automatic[0]?.provider ?? '', automatic[0]?.model ?? '')],
         }),
       );
 
       await evaluate(undefined, critic);
 
-      expect(dialled()).toEqual([label(automatic[1]), 'local-ollama/gemma3:4b']);
+      expect(dialled()).toEqual([label(automatic[0]), 'local-ollama/gemma3:4b']);
     });
 
     it('falls back to the installed local model when the plan allows no cloud critic', async () => {

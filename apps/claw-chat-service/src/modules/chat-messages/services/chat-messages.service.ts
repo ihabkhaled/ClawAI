@@ -12,7 +12,7 @@ import {
   VIDEO_AUTO_MODEL_BY_PROVIDER,
   VIDEO_AUTO_PROVIDER_ORDER,
 } from '@claw/shared-utilities';
-import { RabbitMQService, StructuredLogger } from '@claw/shared-rabbitmq';
+import { DeferDeliveryError, RabbitMQService, StructuredLogger } from '@claw/shared-rabbitmq';
 import {
   type ContextSaveMode,
   EventPattern,
@@ -149,7 +149,14 @@ import { routerTraceEmittedSchema } from '../dto/router-trace.dto';
 import { TurnClientStore } from '../repositories/turn-client.store';
 import { TurnChargeRepository } from '../repositories/turn-charge.repository';
 import { TurnRunStore } from '../repositories/turn-run.store';
-import { runAsChargedTurn, turnChargeKey } from '../utilities/turn-charge.utility';
+import { TurnShutdownManager } from '../managers/turn-shutdown.manager';
+import type { LiveTurn } from '../types/turn-shutdown.types';
+import {
+  currentTurnAbandoned,
+  runAsChargedTurn,
+  TurnAbandonedError,
+  turnChargeKey,
+} from '../utilities/turn-charge.utility';
 import { runWithClientSurface } from '../utilities/client-surface.utility';
 import { RouterTraceStreamService } from './router-trace-stream.service';
 import { RuntimeV2LoopManager } from '../managers/runtime-v2-loop.manager';
@@ -457,6 +464,11 @@ export class ChatMessagesService implements OnModuleInit {
   @Optional()
   @Inject(TurnRunStore)
   private readonly turnRuns?: TurnRunStore;
+
+  // Absent -> a restart does not wait for, hand back or report the answers being written.
+  @Optional()
+  @Inject(TurnShutdownManager)
+  private readonly shutdown?: TurnShutdownManager;
 
   constructor(
     private readonly chatMessagesRepository: ChatMessagesRepository,
@@ -2825,6 +2837,11 @@ export class ChatMessagesService implements OnModuleInit {
         // Nothing failed: an earlier delivery of this turn is at work, and the caller waits for it.
         throw error;
       }
+      if (currentTurnAbandoned()) {
+        // Handed back at shutdown: the replica that takes the turn answers it or reports it
+        // interrupted. A reply written here too would be a second one.
+        throw error;
+      }
       await this.handleMessageRoutedFailure(
         error,
         payload,
@@ -3904,14 +3921,20 @@ export class ChatMessagesService implements OnModuleInit {
       provider: parsed.selectedProvider,
       model: parsed.selectedModel,
     });
-    // Routed work has no token: it runs as the app saved when the turn was accepted.
-    const client = await this.turnClients?.recall(parsed.messageId);
+    // A replica that is stopping hands the delivery back unread: another one answers it.
+    if (this.shutdown?.isStopping === true) {
+      throw new DeferDeliveryError('chat-service is stopping');
+    }
+    const live = this.shutdown?.enter(parsed.messageId, parsed.threadId);
     try {
+      // Routed work has no token: it runs as the app saved when the turn was accepted.
+      const client = await this.turnClients?.recall(parsed.messageId);
       await runWithClientSurface(client, async () => {
         if (await this.runtimeV2LoopManager.tryHandleRouted(parsed)) return;
-        await this.handleChatTurn(parsed);
+        await this.handleChatTurn(parsed, live);
       });
     } catch (error: unknown) {
+      this.handBackWhenAbandoned(error, live, parsed.messageId);
       const errorMsg = redactProviderText(error instanceof Error ? error.message : 'Unknown error');
       this.logger.error(
         `Failed to handle message.routed for message ${parsed.messageId}: ${errorMsg}`,
@@ -3925,7 +3948,25 @@ export class ChatMessagesService implements OnModuleInit {
         threadId: parsed.threadId,
         errorMessage: errorMsg,
       });
+    } finally {
+      if (live !== undefined) this.shutdown?.leave(live);
     }
+  }
+
+  /**
+   * A delivery the shutdown handed back is not acked, whatever broke it (the connections closing, the
+   * turn's own refusal to start): the message stays with the broker for another replica.
+   */
+  private handBackWhenAbandoned(
+    error: unknown,
+    live: LiveTurn | undefined,
+    messageId: string,
+  ): void {
+    if (live?.abandoned !== true && !(error instanceof TurnAbandonedError)) {
+      return;
+    }
+    this.logger.warn(`handBackWhenAbandoned: message ${messageId} goes to another replica`);
+    throw new DeferDeliveryError('turn handed back while shutting down');
   }
 
   private async markZeroRetentionTurn(
@@ -3938,13 +3979,16 @@ export class ChatMessagesService implements OnModuleInit {
   }
 
   /** Answers an ordinary chat turn, once, however often the broker delivers it. */
-  private async handleChatTurn(parsed: MessageRoutedData): Promise<void> {
-    const endRun = await this.beginRun(parsed);
+  private async handleChatTurn(parsed: MessageRoutedData, live?: LiveTurn): Promise<void> {
+    const endRun = await this.beginRun(parsed, live);
     if (endRun === null) {
       return;
     }
+    if (live !== undefined) {
+      live.releaseRun = endRun;
+    }
     try {
-      await this.runChatTurn(parsed);
+      await this.runChatTurn(parsed, live);
     } finally {
       await endRun();
     }
@@ -3954,14 +3998,22 @@ export class ChatMessagesService implements OnModuleInit {
    * The right to answer this turn. A second delivery waits while the first one is alive and goes on in
    * its place when it died. Null: the other one answered, or is still at it after all that time.
    */
-  private async beginRun(turn: MessageRoutedData): Promise<(() => Promise<void>) | null> {
+  private async beginRun(
+    turn: MessageRoutedData,
+    live?: LiveTurn,
+  ): Promise<(() => Promise<void>) | null> {
     if (this.turnRuns === undefined) {
       return async () => {};
     }
     const { fileRepeatMaxWaitMs } = chatSettingsRegistry.settings;
     const giveUpAt = Date.now() + readChatSetting(this.tunables, fileRepeatMaxWaitMs);
     for (;;) {
+      // Shutting down: another replica takes this delivery, so this one never takes the lease.
+      if (live?.abandoned === true) {
+        throw new TurnAbandonedError();
+      }
       const endRun = await this.turnRuns.begin(turnChargeKey(turn));
+      if (live !== undefined) live.waiting = endRun === null;
       if (endRun !== null) {
         return endRun;
       }
@@ -3979,13 +4031,14 @@ export class ChatMessagesService implements OnModuleInit {
    * Runs an ordinary chat turn, and purges it once it has ended — answered
    * or failed — when its request asked for zero data retention (F055).
    */
-  private async runChatTurn(parsed: MessageRoutedData): Promise<void> {
+  private async runChatTurn(parsed: MessageRoutedData, live?: LiveTurn): Promise<void> {
     const zeroRetention = (await this.zeroRetention?.isChatTurnMarked(parsed.messageId)) === true;
     const turn = zeroRetention ? { ...parsed, zeroRetention } : parsed;
+    let ended = false;
     try {
       const { fileRepeatMaxWaitMs } = chatSettingsRegistry.settings;
       const giveUpAt = Date.now() + readChatSetting(this.tunables, fileRepeatMaxWaitMs);
-      let running = await this.answerOnce(turn);
+      let running = await this.answerOnce(turn, live);
       while (running !== null && Date.now() < giveUpAt) {
         // The other service says how long; it is never waited for past the limit of this one.
         let waitMs = giveUpAt - Date.now();
@@ -3996,13 +4049,25 @@ export class ChatMessagesService implements OnModuleInit {
         await new Promise((resolve) => {
           setTimeout(resolve, waitMs);
         });
-        running = await this.answerOnce(turn);
+        running = await this.answerOnce(turn, live);
       }
       if (running !== null) {
         await this.endUnfinishedRepeat(turn, running);
       }
+      ended = true;
     } finally {
-      if (zeroRetention) await this.zeroRetention?.purgeChatTurn(parsed.threadId, parsed.messageId);
+      if (zeroRetention) await this.purgeUnlessHandedBack(parsed, ended, live);
+    }
+  }
+
+  /** A delivery handed back runs again elsewhere, which still needs the mark and purges it itself. */
+  private async purgeUnlessHandedBack(
+    parsed: MessageRoutedData,
+    ended: boolean,
+    live: LiveTurn | undefined,
+  ): Promise<void> {
+    if (ended || live?.abandoned !== true) {
+      await this.zeroRetention?.purgeChatTurn(parsed.threadId, parsed.messageId);
     }
   }
 
@@ -4011,7 +4076,13 @@ export class ChatMessagesService implements OnModuleInit {
    * answered again, and what the first run already billed is not billed twice. Not null when that
    * first run is still making the turn's file.
    */
-  private async answerOnce(turn: MessageRoutedData): Promise<FileStillRunningError | null> {
+  private async answerOnce(
+    turn: MessageRoutedData,
+    live?: LiveTurn,
+  ): Promise<FileStillRunningError | null> {
+    if (live?.abandoned === true) {
+      throw new TurnAbandonedError();
+    }
     if (await this.wasAlreadyAnswered(turn)) {
       this.logger.warn(
         `answerOnce: message ${turn.messageId} already has its answer; redelivery ignored`,
@@ -4019,8 +4090,11 @@ export class ChatMessagesService implements OnModuleInit {
       return null;
     }
     try {
-      await runAsChargedTurn(this.turnCharges, turnChargeKey(turn), () =>
-        this.handleMessageRouted(turn),
+      await runAsChargedTurn(
+        this.turnCharges,
+        turnChargeKey(turn),
+        () => this.handleMessageRouted(turn),
+        live,
       );
       return null;
     } catch (error: unknown) {

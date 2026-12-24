@@ -187,6 +187,43 @@ HTTP, so nothing replays them and nothing is charged twice. Each is started thro
 kill (SIGKILL, out of memory) when any replica's sweep finds a row with no heartbeat for 2 minutes. Nothing is
 resumed: step outputs are not stored. Specs: `interrupted-run.manager.spec.ts`, `killed-background-run.spec.ts`.
 
+## A restart hands back the answers being written (2026-12-24)
+
+An ordinary chat answer being written at a restart ends in exactly one of two ways: another replica answers it (a text
+answer, from the start), or the thread gets `RUN_INTERRUPTED_MESSAGE` (a picture, sound, video or file whose generation had
+started: only those claim the generation slot). Never silence.
+
+**Why it vanished.** (1) Releases roll the 4 replicas with `remove_replica` in `scripts/deploy-prod.sh`, which was
+`docker rm -f`: SIGKILL, no hook, no ack. The broker did redeliver, but only after the dead run's 20 s lease ran out,
+and a replica later in the same rollout could be killed with the redelivered turn on it. (2) On SIGTERM
+(`docker restart`, any compose recreate) Nest destroys feature modules first and the global ones (Redis, Prisma, then
+RabbitMQ) last, and nothing waited for a running turn: it threw on a closed connection, `onMessageRouted` swallowed the
+error, the consumer acked, and no reply was stored. Specs: `src/__tests__/shutdown-order.spec.ts` (the order),
+`services/__tests__/turn-shutdown.spec.ts`.
+
+**What happens now (`TurnShutdownManager.onModuleDestroy`, in `ChatMessagesModule`, before any connection closes).**
+
+1. `RabbitMQService.stopConsuming()`: no new delivery; one that still arrives is handed back unread.
+2. A delivery only waiting for another run's lease is handed back at once.
+3. Running turns get `TURN_SHUTDOWN_GRACE_MS` (10 s) and answer normally if they end in it.
+4. The rest are abandoned: lease freed, `LiveTurn.abandoned`. An abandoned turn that has not asked for its generation
+   slot is refused it (`TurnAbandonedError`) and writes nothing; one already generating may still finish. A failure of
+   an abandoned turn writes no error reply (`currentTurnAbandoned()`), and `onMessageRouted` throws
+   `DeferDeliveryError`, so the message stays unacked and the broker gives it to another replica when the channel
+   closes. There the ADR-286 rules decide: not started is answered once, started gets the one interrupted notice,
+   charges are claimed once in `chat_turn_charges`.
+
+- **`stop_grace_period: 20s`** for chat-service in both compose files (the 10 s default would kill the process before the
+  connections close), and `remove_replica` runs `docker stop` before `docker rm -f` so a release uses it. Worst case a
+  restart is 10 s longer per replica, only when an answer is being written; an idle replica stops as before.
+  `TURN_SHUTDOWN_GRACE_MS` is an invariant (it must fit that stop time), not a setting.
+- **A hard kill** (SIGKILL, out of memory) runs no hook: the message is redelivered when the connection drops and waits
+  for the lease (`TURN_RUN_LEASE_MS`, 20 s), then the same rules apply.
+- **A turn handled by the runtime v2 loop** has no generation slot: the grace time counts it like any turn, and after it
+  its failure is not acked either (it is redelivered; not proven end to end).
+- The notice text is English (`RUN_INTERRUPTED_MESSAGE`); a handler in another module that fails during a stop is left
+  unacked by `@claw/shared-rabbitmq` too (see its `stopConsuming` and `DeferDeliveryError`).
+
 ## A routed turn is billed once, however often it is delivered (ADR-286)
 
 A restart before the answer is stored delivers `message.routed` again, and the turn runs again.
@@ -2279,6 +2316,21 @@ decides at the first strict majority of members ASKED (`isCouncilDecided`); a ti
 protects a "plain order to search" - the prompts tell the members). Null → the single-model
 chain. Log: `council: needsWeb=… depth=… answered=x/y majority=[…] languages=[…] ms=…`. Specs:
 `services/__tests__/harness-council.spec.ts`.
+
+### Gemini is the research gate's last backup (2026-12-24)
+
+The `RESEARCH_GATE` list may end with a `GEMINI` row (routing-service allows it; `HARNESS_COUNCIL` stays Ollama only).
+`ResearchGateService.generate` sends a `GEMINI` candidate to `clients/research-gate-gemini.client.ts`: the `GEMINI`
+connector's key as a Bearer header (never in a URL or a log; only the status or the error name is logged), Gemini's
+OpenAI-compatible `/chat/completions`, `response_format: json_object`, temperature 0, thinking from the shared
+`geminiThinkingSetting` table (`utilities/research-gate-gemini.utility.ts`). Every walk tries the rows in order, so it runs
+only after each earlier row failed. **The platform pays, recorded not charged:** no hold, quota or wallet (the gate has no
+user and search must work for a user with no credit); one `UnbilledThinkingClient` record per answered call (auth-service
+`unbilled_thinking_records`, user `platform:research-gate`, context `RESEARCH_GATE_BACKUP`, billed answer + hidden thinking
+tokens, with the price of the prompt included). A local-only turn never reaches it: `isOnPremiseCandidate` is an allow-list of local providers
+(`RESEARCH_GATE_ON_PREMISE_PROVIDERS`), so a new cloud provider is refused on a private turn by default. Worst case added
+delay: the sum of the failed rows' `timeoutMs` per walk (a 429 returns fast). Specs:
+`services/__tests__/research-gate-gemini-backup.spec.ts`, `utilities/__tests__/research-gate-gemini.utility.spec.ts`.
 
 **The council's plan reaches research-service (research engine B1).** A researching council fills
 `ResearchPlan.subQuestions`, `languages` and `depth` (clamped to `RESEARCH_MAX_DEPTH` = 5 since plan B8, ADR-248:

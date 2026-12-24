@@ -11,7 +11,11 @@ import type { MessageRoutedData } from '../../types/execution.types';
 import { MediaKind } from '../../enums/media-kind.enum';
 import type { TurnChargeClaim } from '../../types/turn-charge.types';
 import { startMedia } from '../../utilities/media-gateway.utility';
-import { mayStartTurnGeneration, runAsChargedTurn } from '../../utilities/turn-charge.utility';
+import {
+  mayStartTurnGeneration,
+  runAsChargedTurn,
+  TurnAbandonedError,
+} from '../../utilities/turn-charge.utility';
 import { AccessControlService } from '../access-control.service';
 import { ChatMessagesService } from '../chat-messages.service';
 
@@ -233,6 +237,25 @@ describe('a turn that is run again after a restart', () => {
           }),
         ).rejects.toMatchObject({ code: 'RUN_INTERRUPTED' });
       });
+    });
+
+    it('of a turn handed back at shutdown is not reported as refused: the model would answer it', async () => {
+      const live = {
+        messageId: 'msg-1',
+        threadId: 'thread-1',
+        waiting: false,
+        generationStarted: false,
+        abandoned: true,
+        releaseRun: async () => {},
+      };
+      await expect(
+        runAsChargedTurn(
+          charges,
+          'msg-1:t1',
+          () => startMedia({ kind: MediaKind.IMAGE, prompt: 'p' } as never),
+          live,
+        ),
+      ).rejects.toBeInstanceOf(TurnAbandonedError);
     });
   });
 });

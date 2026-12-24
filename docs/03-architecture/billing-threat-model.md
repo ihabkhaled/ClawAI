@@ -343,7 +343,7 @@ choice, never refused). A failed quota record is only logged, as in chat.
   caller does no work; `settle` changes only a `RESERVED` row and answers `settled: false` otherwise.
 - **Attack:** call an AI job a plain conversion so it costs no tokens. **Control:** the server picks the feature, never the request body; model
   work inside a file turn (an edit plan, a platform summary) goes through `FileHelperModelManager`, the user's own call path, so it is
-  charged as tokens. Never through `ResearchGateService.askPlanner`, which charges nobody. The owner allowed the charge (2026-12-22).
+  charged as tokens. Never through `ResearchGateService.askPlanner`, which charges nobody (its last backup, a Gemini row of `RESEARCH_GATE` added 2026-12-24, is paid by the platform and recorded under user `platform:research-gate` in auth-service's unbilled-token records, never charged to a user). The owner allowed the charge (2026-12-22).
 - **Attack:** set a plan number out of range or as another user. **Control:** the plan API needs `ADMIN_PLANS_MANAGE`, takes 0 to 100,000 or `null`,
   and writes the actor and both numbers to the action log. The internal routes accept only the service token.
 - **Attack:** pin holds by crashing jobs, or let them pin a user out. **Control:** a hold older than `auth.fileReservationStaleSeconds` (1 hour) is freed on that

@@ -21,7 +21,12 @@ export const CLOUD_MODEL_OLLAMA_SECONDARY = 'kimi-k2.6';
 export const CLOUD_MODEL_REASONING = 'claude-opus-4';
 export const CLOUD_MODEL_FAST = 'gpt-4o-mini';
 export const CLOUD_MODEL_CHEAP = 'gpt-4o-mini';
-export const CLOUD_MODEL_DEFAULT = 'claude-sonnet-4';
+// The Anthropic model AUTO picks as a PRIMARY (coding pick, cloud-priority list).
+// `claude-sonnet-4` was retired by Anthropic (every call 404s) and is gone from the
+// live catalogue; `claude-sonnet-4-6` is live, priced identically (PREMIUM, $3/$15
+// per million) and has a cost-seed entry. Never put it in a backup list:
+// `buildFallbackChain` deliberately carries no Anthropic entry.
+export const CLOUD_MODEL_DEFAULT = 'claude-sonnet-4-6';
 export const CLOUD_MODEL_GEMINI_DEFAULT = 'gemini-2.5-flash';
 
 // Image generation providers
@@ -81,7 +86,7 @@ LOCAL MODELS (free, private, no internet needed):
 
 CLOUD MODELS (paid, internet required, higher quality):
 - OPENAI / gpt-4o-mini (fast, general purpose, good for summarization, chat, writing)
-- ANTHROPIC / claude-sonnet-4 (excellent coding, debugging, code review, technical analysis)
+- ANTHROPIC / ${CLOUD_MODEL_DEFAULT} (excellent coding, debugging, code review, technical analysis)
 - ANTHROPIC / claude-opus-4 (best for deep reasoning, complex analysis, architecture decisions)
 - GEMINI / gemini-2.5-flash (fast, multimodal, best for image/video, web search, YouTube, file analysis)
 - DEEPSEEK / deepseek-chat (strong coding and math, very low cost)
@@ -107,7 +112,7 @@ FILE GENERATION:
 - "generate text file", "create a PDF", "export as CSV" → FILE_GENERATION / auto
 
 TEXT TASKS:
-- Coding, debugging, code review, refactoring → ANTHROPIC / claude-sonnet-4
+- Coding, debugging, code review, refactoring → ANTHROPIC / ${CLOUD_MODEL_DEFAULT}
 - Complex reasoning, architecture, system design → ANTHROPIC / claude-opus-4
 - Image analysis, vision, describing attached images → GEMINI / gemini-2.5-flash
 - Math, algorithms, competitive programming → DEEPSEEK / deepseek-chat or local-ollama / AUTO

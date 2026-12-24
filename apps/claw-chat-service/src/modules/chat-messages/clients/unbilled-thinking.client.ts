@@ -20,6 +20,7 @@ import { normalizePaygProvider } from '../utilities/payg-metering.utility';
 const rate = z.number().int().nonnegative().nullable().optional();
 
 const rateCardSchema = z.object({
+  inputPerMillionMicroUsd: rate,
   outputPerMillionMicroUsd: rate,
   reasoningPerMillionMicroUsd: rate,
   longContextThresholdTokens: rate,
@@ -63,7 +64,10 @@ export class UnbilledThinkingClient {
     }
   }
 
-  /** At the model's own published output price. Null when there is none: unknown is never zero. */
+  /**
+   * At the model's own published output price, plus its input price when the platform paid the prompt too.
+   * Null when a price it needs is missing: unknown is never zero.
+   */
   private async estimateCostMicroUsd(call: UnbilledThinkingCall): Promise<number | null> {
     try {
       const provider = encodeURIComponent(normalizePaygProvider(call.provider));
@@ -74,21 +78,27 @@ export class UnbilledThinkingClient {
         timeoutMs: PROVIDER_RATE_TIMEOUT_MS,
       });
       const card = response.ok ? rateCardSchema.safeParse(response.data) : undefined;
-      if (card?.success !== true || !card.data.isPriced || card.data.isFallbackRate) {
-        return null;
-      }
-      const { data } = card;
-      const threshold = data.longContextThresholdTokens ?? 0;
-      const output =
-        threshold > 0 && call.promptTokens > threshold
-          ? (data.longContextOutputPerMillionMicroUsd ?? data.outputPerMillionMicroUsd)
-          : data.outputPerMillionMicroUsd;
-      const perMillion = data.reasoningPerMillionMicroUsd ?? output;
-      return perMillion === null || perMillion === undefined
+      return card?.success !== true || !card.data.isPriced || card.data.isFallbackRate
         ? null
-        : Math.ceil((call.thinkingTokens * perMillion) / TOKENS_PER_PRICING_UNIT);
+        : this.costAt(card.data, call);
     } catch {
       return null;
     }
+  }
+
+  private costAt(data: z.infer<typeof rateCardSchema>, call: UnbilledThinkingCall): number | null {
+    const threshold = data.longContextThresholdTokens ?? 0;
+    const output =
+      threshold > 0 && call.promptTokens > threshold
+        ? (data.longContextOutputPerMillionMicroUsd ?? data.outputPerMillionMicroUsd)
+        : data.outputPerMillionMicroUsd;
+    const perMillion = data.reasoningPerMillionMicroUsd ?? output;
+    const inputPerMillion = call.promptPaidByPlatform === true ? data.inputPerMillionMicroUsd : 0;
+    return typeof perMillion !== 'number' || typeof inputPerMillion !== 'number'
+      ? null
+      : Math.ceil(
+          (call.thinkingTokens * perMillion + call.promptTokens * inputPerMillion) /
+            TOKENS_PER_PRICING_UNIT,
+        );
   }
 }

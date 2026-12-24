@@ -126,11 +126,11 @@ describe('JudgeRefereeManager', () => {
 
     it('should return first available when generator is not in critic list', async () => {
       const result = await manager.selectCriticModel('DEEPSEEK', false);
-      expect(result?.provider).toBe('ANTHROPIC');
+      expect(result?.provider).toBe('GEMINI');
     });
 
     it('should fallback to local when all cloud models match generator', async () => {
-      // Edge case: generator is ANTHROPIC, but our list starts with ANTHROPIC
+      // The automatic list holds no Claude model any more, so nothing has to be skipped here.
       const result = await manager.selectCriticModel('ANTHROPIC', false);
       expect(result?.provider).not.toBe('ANTHROPIC');
     });

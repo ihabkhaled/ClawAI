@@ -97,6 +97,7 @@ import { JudgeRefereeManager } from './managers/judge-referee.manager';
 import { VerifierManager } from './managers/verifier.manager';
 import { PipelineManager } from './managers/pipeline.manager';
 import { InterruptedRunManager } from './managers/interrupted-run.manager';
+import { TurnShutdownManager } from './managers/turn-shutdown.manager';
 import { BackgroundRunRepository } from './repositories/background-run.repository';
 import { TurnChargeRepository } from './repositories/turn-charge.repository';
 import { TurnRunStore } from './repositories/turn-run.store';
@@ -326,6 +327,7 @@ import { FileDeleteAnswerService } from '../file-turn/services/file-delete-answe
     VerifierManager,
     PipelineManager,
     InterruptedRunManager,
+    TurnShutdownManager,
     BackgroundRunRepository,
     TurnChargeRepository,
     TurnRunStore,

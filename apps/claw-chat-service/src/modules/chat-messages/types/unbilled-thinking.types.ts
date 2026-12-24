@@ -14,6 +14,8 @@ export type UnbilledThinkingCall = {
   thinkingTokens: number;
   /** The prompt the provider reported; it decides a long-prompt price tier. */
   promptTokens: number;
+  /** True when no user paid the prompt either, so its price belongs to the cost. */
+  promptPaidByPlatform?: true;
   /** The ledger context or credit surface the call ran under. */
   context: string;
   /** False when the call failed, so the user was neither charged nor counted at all. */

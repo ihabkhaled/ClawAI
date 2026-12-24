@@ -7,7 +7,7 @@ import type { ProviderCapabilityEntry } from '../types/capability.types';
 export const PROVIDER_CAPABILITY_MATRIX: ProviderCapabilityEntry[] = [
   {
     provider: 'ANTHROPIC',
-    model: 'claude-sonnet-4',
+    model: 'claude-sonnet-4-6',
     capabilities: [
       ModelCapability.TEXT,
       ModelCapability.CODE,

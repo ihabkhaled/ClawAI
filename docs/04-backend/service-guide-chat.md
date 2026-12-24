@@ -486,7 +486,9 @@ critic LLM call in this order:
    with cost class, exposure, own published price, free-credit price cap;
    2026-11-30). Else the installed local default if allowed. Else no critic runs
    and the review stores "No critic ran: your plan includes none of the automatic
-   critic models." A local-only turn considers the local default only.
+   critic models." A local-only turn considers the local default only. `CRITIC_CLOUD_MODELS`
+   holds Gemini and OpenAI only: the retired `claude-sonnet-4` was removed on 2026-12-24 (it 404s);
+   a critic the user picks from the dropdown can still be any live Claude model.
 
 The DTO refinement (`apps/claw-chat-service/.../parallel-message.dto.ts`)
 enforces `criticEnabled ⇒ criticModel != ''` AND
@@ -1701,6 +1703,28 @@ members asked (a tie researches), depth = upper median of the winners, languages
 and how deep (page floor per depth `HARNESS_COUNCIL_DEPTH_MIN_PAGES`), keeping the planner's query/URLs and never
 overruling a user link. No council or no answer → the single-model `RESEARCH_GATE` chain.
 
+### Gemini is the gate's last backup (2026-12-24)
+
+On 2026-12-23 every Ollama Cloud model answered 429 for about 50 minutes and the gate (the only caller of
+`RESEARCH_GATE`, and of `askPlanner` for context-save and platform-need judges) could dial nothing else, so live search and
+the thinking lines stopped for everyone. An admin may now end the `RESEARCH_GATE` list with a `GEMINI` row. Every walk
+(`needsWeb`, `plan`, `followUpAfterCrawl`, `gapCheck`, `confirmsPlatformQuestion`, `askPlanner`) tries the rows in order,
+so Gemini runs only when each earlier row failed; a council that fails whole still falls to this list (`mergeCouncilVotes`
+of no votes is null). `ResearchGateGeminiClient` calls Gemini's OpenAI-compatible `/chat/completions` with the key of the
+`GEMINI` connector (header, never a URL; the connector's gateway headers are kept), JSON mode, temperature 0 and thinking
+turned down by the shared `geminiThinkingSetting` table (a model that cannot turn it off gets the table's extra room), so a
+small ceiling cannot be eaten by hidden thinking. A reply with no text, a refusal, a missing key or a thrown error returns
+null and the walk ends as it did before. A local-only turn never reaches it: `isOnPremiseCandidate` now names the local
+providers (`RESEARCH_GATE_ON_PREMISE_PROVIDERS`) instead of "anything but Ollama Cloud", so a cloud provider added later is
+refused on a private turn until someone lists it. **Who pays: the platform, never the user** (the gate takes no user, and
+search must work for a user with no credit): no hold, quota or wallet. **Recorded:** one record per call the provider
+answered, through `UnbilledThinkingClient` into auth-service's `unbilled_thinking_records` (ADR-267), user
+`platform:research-gate`, context `RESEARCH_GATE_BACKUP`, tokens = answer plus hidden thinking, cost at the model's published
+output rate (the prompt's input price is not in the estimate). Worst-case added delay per walk is the sum of the failed rows'
+timeouts (each up to its row's `timeoutMs`, 6 s in production, plus a 3 s connector lookup for an Ollama row) before Gemini's
+own timeout; a 429 returns in well under a second, so an outage of refusals adds about a second or two. Specs:
+`services/__tests__/research-gate-gemini-backup.spec.ts`, `utilities/__tests__/research-gate-gemini.utility.spec.ts`.
+
 ## Which addresses research may open, and who decides AUTO (ADR-239, 2026-11-30)
 
 - **Proof, not trust.** A model-written URL is fetched only when the user typed it, a search or a read page returned
@@ -2127,6 +2151,10 @@ page is not crawled (`wantsFileOfPlatformLink`; the crawl held the answer back f
   cross-thread excerpts are in the prompt, on every surface that goes through `ContextAssemblyManager`.
 
 ## A restart never bills twice and never leaves a run silent (2026-12-11, ADR-286)
+
+**A stop signal comes first (2026-12-24, [ADR-326](../13-adr/adr-326-a-restart-finishes-or-hands-back-the-answers-being-written.md)).**
+`TurnShutdownManager` stops taking messages, gives running answers 10 seconds to finish and leaves the rest unacknowledged for
+another replica. Compose gives chat-service 20 seconds to stop, and the release script stops a replica before it removes it.
 
 **Chat turns.** A restart before the answer is stored delivers `message.routed` again and the turn is answered again.
 Each billed effect is claimed in `chat_turn_charges` (key: message id plus event timestamp, and a slot such as

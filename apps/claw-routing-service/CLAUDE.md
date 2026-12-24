@@ -516,6 +516,18 @@ studied page (page text is untrusted). research-service uses the first dialable 
 Cloud only (`ASSISTANT_ROLE_DIALABLE_PROVIDERS`). Cost falls on the platform inside the job's money cap.
 Migration `20261217120000_assistant_roles_research_planner_notes`; deploy before research-service.
 
+## Assistant model role RESEARCH_GATE: Gemini is the last backup (2026-12-24)
+
+On 2026-12-23 every Ollama Cloud model answered 429 for about 50 minutes; chat-service's gate could dial only Ollama,
+so live web search and the thinking lines stopped for everyone. `ASSISTANT_ROLE_DIALABLE_PROVIDERS` now lets
+`RESEARCH_GATE` hold `OLLAMA_CLOUD`, `OLLAMA` **and `GEMINI`** (`HARNESS_COUNCIL` stays Ollama only: the council dials in
+parallel and has no backup slot; OpenAI and the rest are still refused with 400 `ASSISTANT_MODEL_PROVIDER_NOT_SUPPORTED`).
+**No seed row**: the admin adds Gemini as the LAST enabled entry (an order after every Ollama model), chat tries the list
+in order, so Gemini runs only when each earlier model failed. The platform pays that call and records it (chat-service
+`ResearchGateGeminiClient`, auth-service's unbilled-token record). Suggested row: provider `GEMINI`, a lite alias
+(`gemini-3.1-flash-lite`), timeout 6000, max tokens 256. Spec: `assistant-models/services/__tests__/assistant-model.provider-guard.spec.ts`.
+The admin page's picker (`ASSISTANT_ROLE_PICKER_RULES` in the frontend) offers the same three providers.
+
 ## Audio input rate (cost seed v19, 2026-11-29)
 
 `ModelCostVersion.audioInputPerMillionMicroUsd` (migration `20261129140000_add_audio_input_rate`, NULL = the

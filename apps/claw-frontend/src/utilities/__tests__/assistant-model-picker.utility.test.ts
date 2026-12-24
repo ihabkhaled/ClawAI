@@ -28,7 +28,10 @@ const catalogue: GroupedModels[] = [
   group('local-ollama', [['gemma3:4b']]),
   group('OLLAMA', [['gpt-oss:120b'], ['gemma4:31b', [ModelCapabilityBadge.Vision]]]),
   group('OPENAI', [['gpt-5.1', [ModelCapabilityBadge.Vision]], ['tts-1']]),
-  group('GEMINI', [['gemini-3.8-flash-lite-tts', [ModelCapabilityBadge.AudioOutput]]]),
+  group('GEMINI', [
+    ['gemini-3.1-flash-lite'],
+    ['gemini-3.8-flash-lite-tts', [ModelCapabilityBadge.AudioOutput]],
+  ]),
   group('GROQ', [['llama-4']]),
   group('IMAGE_OPENAI', [['gpt-image-1', [ModelCapabilityBadge.ImageOutput]]]),
 ];
@@ -39,11 +42,21 @@ const offered = (role: string): string[] =>
   );
 
 describe('assistantModelPickerGroups', () => {
-  it.each(['HARNESS_COUNCIL', 'RESEARCH_GATE'])('offers %s every Ollama model only', (role) => {
-    expect(offered(role)).toEqual([
+  it('offers the council every Ollama model only', () => {
+    expect(offered('HARNESS_COUNCIL')).toEqual([
       'local-ollama::gemma3:4b',
       'OLLAMA::gpt-oss:120b',
       'OLLAMA::gemma4:31b',
+    ]);
+  });
+
+  // 2026-12-24: Gemini is the research gate's last backup; routing-service accepts the same three providers.
+  it('offers the research gate every Ollama model and the Gemini text models, nothing else', () => {
+    expect(offered('RESEARCH_GATE')).toEqual([
+      'local-ollama::gemma3:4b',
+      'OLLAMA::gpt-oss:120b',
+      'OLLAMA::gemma4:31b',
+      'GEMINI::gemini-3.1-flash-lite',
     ]);
   });
 
@@ -54,6 +67,7 @@ describe('assistantModelPickerGroups', () => {
       'OLLAMA::gemma4:31b',
       'OPENAI::gpt-5.1',
       'OPENAI::tts-1',
+      'GEMINI::gemini-3.1-flash-lite',
       'GROQ::llama-4',
     ]);
   });

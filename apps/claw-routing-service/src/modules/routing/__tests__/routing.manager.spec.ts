@@ -380,7 +380,9 @@ describe('RoutingManager', () => {
         expect(result.selectedProvider).toBe('OLLAMA');
         expect(result.costClass).toBe('free');
         expect(result.reasonTags).toContain('included_model_preferred');
-        expect(result.fallbackChain.some((entry) => entry.provider === 'ANTHROPIC')).toBe(true);
+        // The retired claude-sonnet-4 is no longer a blind backup; OpenAI still is.
+        expect(result.fallbackChain.some((entry) => entry.provider === 'ANTHROPIC')).toBe(false);
+        expect(result.fallbackChain.some((entry) => entry.provider === 'OPENAI')).toBe(true);
       });
 
       it('keeps a credit model for expert-size work', async () => {
@@ -1934,7 +1936,57 @@ describe('RoutingManager', () => {
       const chain = manager.buildFallbackChain(primary, baseContext);
 
       expect(chain.length).toBeGreaterThan(0);
-      expect(chain.some((f) => f.provider === 'ANTHROPIC')).toBe(true);
+      expect(chain.some((f) => f.provider === 'OPENAI')).toBe(true);
+    });
+
+    // Anthropic answers 404 for the retired `claude-sonnet-4`, which used to be the backup of
+    // most AUTO turns and burned one attempt each time. OpenAI entries stay as they were.
+    it.each([
+      ['a local primary', { provider: 'local-ollama', model: 'llama3:latest' }],
+      ['an OpenAI primary', { provider: 'OPENAI', model: 'gpt-4o-mini' }],
+      ['a Gemini primary', { provider: 'GEMINI', model: 'gemini-2.5-flash' }],
+    ])(
+      'never lists the retired claude-sonnet-4 or any Anthropic backup for %s',
+      (_label, primary) => {
+        const context: RoutingContext = {
+          ...baseContext,
+          connectorHealth: { OPENAI: true, ANTHROPIC: true, GEMINI: true, GROK: true },
+        };
+
+        const chain = manager.buildFallbackChain(primary, context);
+
+        expect(chain.some((f) => f.model === 'claude-sonnet-4')).toBe(false);
+        expect(chain.some((f) => f.provider === 'ANTHROPIC')).toBe(false);
+        if (primary.provider !== 'OPENAI') {
+          expect(chain).toContainEqual({ provider: 'OPENAI', model: 'gpt-4o-mini' });
+        }
+      },
+    );
+
+    it('keeps a Claude primary the user or routing chose, with OpenAI as its backup', () => {
+      const primary = { provider: 'ANTHROPIC', model: 'claude-sonnet-4-6' };
+      const context: RoutingContext = {
+        ...baseContext,
+        connectorHealth: { OPENAI: true, ANTHROPIC: true },
+      };
+
+      const chain = manager.buildFallbackChain(primary, context);
+
+      expect(chain).toContainEqual({ provider: 'OPENAI', model: 'gpt-4o-mini' });
+      expect(chain.some((f) => f.provider === 'ANTHROPIC')).toBe(false);
+    });
+
+    it('never picks the retired claude-sonnet-4 as the primary of an AUTO turn', async () => {
+      const result = await manager.evaluateRoute({
+        ...baseContext,
+        message: 'word '.repeat(600).trim(),
+        userMode: RoutingMode.AUTO,
+        runtimeHealth: { OLLAMA: false },
+        connectorHealth: { OPENAI: true, ANTHROPIC: true, GEMINI: true },
+      });
+
+      expect(result.selectedModel).not.toBe('claude-sonnet-4');
+      expect(result.fallbackChain.some((f) => f.model === 'claude-sonnet-4')).toBe(false);
     });
 
     it('should include local fallback for cloud primary', () => {

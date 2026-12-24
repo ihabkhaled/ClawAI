@@ -21,7 +21,7 @@ import type {
   MediaStartRequest,
   MediaStatus,
 } from '../types/media-tools.types';
-import { mayStartTurnGeneration } from './turn-charge.utility';
+import { assertTurnNotHandedBack, mayStartTurnGeneration } from './turn-charge.utility';
 
 const logger = new Logger('MediaGateway');
 
@@ -94,11 +94,15 @@ function buildStartBody(request: MediaStartRequest): Record<string, unknown> {
   }
 }
 
-/** Starts a generation. Never throws: a refusal or an outage is an outcome the caller reports. */
+/**
+ * Starts a generation. A refusal or an outage is an outcome the caller reports, never a throw. The one
+ * exception is a turn handed back at shutdown: nothing may be reported for it, another replica answers it.
+ */
 export async function startMedia(
   request: MediaStartRequest,
   signal?: AbortSignal,
 ): Promise<MediaStartOutcome> {
+  assertTurnNotHandedBack();
   // The media service bills each start, so a turn run again after a restart starts none (ADR-286).
   if (!(await mayStartTurnGeneration())) {
     logger.warn(`startMedia: kind=${request.kind} already started before a restart`);
