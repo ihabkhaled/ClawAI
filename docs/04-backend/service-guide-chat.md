@@ -1437,6 +1437,24 @@ call when chat closes its request.
 Spec: `__tests__/runtime-v2-stop.chokepoint.spec.ts` (two replicas, a real journal store and a real HTTP provider).
 Live: `scripts/qa/live-shared-meter-m3.mjs` (a real wallet hold, a Stop race, the headless agent, two replicas).
 
+### What an agent run start can carry (ADR-328, 2026-12-24)
+
+`POST /chat-messages/runtime/runs` takes six optional fields so the old chat engine can be retired. A request without
+them is stored, charged and published exactly as before.
+
+| Field                                | What the server does                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `workspaceContext`                   | Refused above `chat.runtimeV2WorkspaceContextMaxBytes` (UTF-8 bytes) with `413 RUNTIME_WORKSPACE_CONTEXT_TOO_LARGE`, before anything is reserved or written. Counted in the start's token estimate. Stored on the first message as `metadata.workspaceContext`, never as its content. Every model turn shows it fenced as untrusted data, cut with a visible note to at most half of the input room, and counted in the history budget. |
+| `researchMode`, `researchProviderId` | The send's gate: a named mode needs `allowResearchMode` and the research permission, AUTO on a plan without research becomes NONE. `DEEP_RESEARCH` is `400 RUNTIME_RESEARCH_MODE_UNSUPPORTED`. The choice is stored under the keys the ordinary send uses; the agent loop does not run research yet.                                                                                                                                    |
+| `routingMode`                        | `MANUAL_MODEL` with a pinned provider and model, or any other mode with the AUTO sentinel. Both together, or `MANUAL_MODEL` with the sentinel, is `400 RUNTIME_ROUTING_MODE_CONFLICT`.                                                                                                                                                                                                                                                  |
+| `clientIntent`                       | Stored as the ordinary send stores it.                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `readOnly`                           | Stored as `metadata.readOnly`. The loop refuses every tool request whose definition has a risk class other than `inspect` or `database-read`: the model is told once, a second ask ends the run with `403 RUNTIME_READ_ONLY_REFUSED`. A result for an invocation the run never issued is refused by the store.                                                                                                                          |
+
+Specs: `dto/__tests__/runtime-v2-carriers.dto.spec.ts`, `services/__tests__/runtime-v2-start.carriers.spec.ts`,
+`runtime-v2-access.carriers.spec.ts`, `managers/__tests__/runtime-v2-loop.read-only.spec.ts`,
+`chat-context-gateway-workspace-context.spec.ts`, `context-assembly-workspace-context.spec.ts`,
+`services/__tests__/runtime-v2-command.read-only.spec.ts`.
+
 ### A retried agent start (2026-11-30)
 
 `POST /chat-messages/runtime/runs` with the same `idempotencyKey` and the same body answers the first start again
@@ -2261,6 +2279,7 @@ chat-service hosts a settings registry for the `chat.*` keys (`modules/tunable-s
 | `chat.maxPromptTemplatesPerUser`         | 200     | 10 to 2,000 (10)             | none      | live     | `MAX_TEMPLATES_PER_USER`                               |
 | `chat.runtimeV2TransientProviderRetries` | 3       | 0 to 6 (1)                   | caution   | next run | `RUNTIME_V2_TRANSIENT_PROVIDER_RETRIES`                |
 | `chat.runtimeV2EmptyResponseRetries`     | 2       | 0 to 4 (1)                   | caution   | next run | `RUNTIME_V2_EMPTY_RESPONSE_RETRIES`                    |
+| `chat.runtimeV2WorkspaceContextMaxBytes` | 262,144 | 1,024 to 1,048,576 (1,024)   | caution   | next run | new, ADR-328 (workspace context of an agent run start) |
 | `chat.agentOtherChatsMaxTokens`          | 1,500   | 0 to 20,000 (100)            | caution   | next run | new, ADR-325                                           |
 | `chat.agentHistoryMessages`              | 60      | 20 to 200 (10)               | caution   | next run | new, ADR-325 amendment                                 |
 | `chat.modelResearchSearchesPerRun`       | 4       | 0 to 20 (1)                  | caution   | live     | `MODEL_RESEARCH_MAX_SEARCHES_PER_RUN`                  |
@@ -2485,6 +2504,18 @@ Production job (Free plan): the search ran (153 sources, vendor money spent) and
 - Regenerate raises a counter that is part of the allowance key, so it counts as a new file; a redelivered event does not.
 - The delete token stays in Redis and is taken once. Chat never prepares or confirms a delivery: the browser does.
 - Repair, the judge and critic, and the lanes of a Deep research run do not run the file turn.
+- **A connected platform comes first.** When the user has a platform connected and the turn is that platform's job, the file turn steps aside
+  (`PlatformFirstManager`, called once from `FileTurnManager.handle`, so every surface and `claims` agree, rule 59). It does so when the message
+  has no attachment, link or stored file of its own and wishes no document (a made or converted file in a format the document maker supports;
+  "js" is none, a PDF is one), and any of these holds: the message names the platform, the latest answered turn used its tools
+  (`metadata.pluginCalls`, language-neutral), or it carries a platform action or object word (commit, push, branch, repo, issue and their
+  Arabic, Spanish, French, German, Portuguese, Italian, Turkish, Russian, Chinese, Japanese, Korean and Hindi forms, in
+  `chat-messages/constants/platform-first.constants.ts`). A wish for a plain text file is left to the platform only for an action word.
+  The turn then goes on as a text turn: the file reading is dropped, a routed document maker is replaced by the first admin chat writer,
+  and the platform tools and approval card answer it. No model call of its own: it reads routing's existing reading and the cached platform
+  list (one plugin-service call per cache window, only for a file turn that would act with no source of its own).
+- **A short follow-up keeps the platform.** "Try again" or "yes, do it" names no platform, so `PlatformNeedManager` also asks its planner when the
+  answer before used a connected platform (`TurnTexts.previousPlatforms`, from `metadata.pluginCalls`) and tells it which. The planner still decides.
 
 **A surface send, a restart, Stop**
 

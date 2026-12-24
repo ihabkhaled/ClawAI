@@ -15,6 +15,13 @@ export type UserMessageMetadata = {
   /** Sent as the answer to our archive password question: never routed, researched or remembered. */
   answersArchivePassword?: boolean;
   clientIntent?: string;
+  /**
+   * Runtime V2 start only: untrusted workspace text the client supplied next to the prompt. Never part of the
+   * message content and never an instruction; the run's model turns carry it as fenced data.
+   */
+  workspaceContext?: string;
+  /** Runtime V2 start only: the run may use read tools only. Absent means unrestricted; never stored as false. */
+  readOnly?: true;
   /** The language the app was shown in when this was sent; the answer uses it when the words show none. */
   appLanguage?: string;
   fileIds?: string[];

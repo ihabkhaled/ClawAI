@@ -38,6 +38,7 @@ import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
 import { platformModelsRu } from './platform-models/ru';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
 import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
+import { PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS } from './plugin-connection-categories-translations';
 import { PLUGIN_CONSENT_TRANSLATIONS } from './plugin-consent-translations';
 import { PLUGIN_IMPORT_TRANSLATIONS } from './plugin-import-translations';
 import { PLUGIN_OAUTH_TRANSLATIONS } from './plugin-oauth-translations';
@@ -93,6 +94,7 @@ export const ru: TranslationDictionary = {
   pluginImport: PLUGIN_IMPORT_TRANSLATIONS.ru,
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.ru,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.ru,
+  pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.ru,
   featureAccess: featureAccessRu,
   deepResearchPlan: deepResearchPlanRu,
   platformModels: platformModelsRu,

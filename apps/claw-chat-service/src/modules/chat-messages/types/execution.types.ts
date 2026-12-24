@@ -504,6 +504,11 @@ export type ThreadSettings = {
    * back to a conservative window rather than to `maxTokens`.
    */
   contextWindowTokens?: number | null;
+  /**
+   * Tokens the prompt carries that the assembler does not build itself (a run's fenced workspace context). Counted
+   * against the room history may take, so history is cut rather than the model window overrun.
+   */
+  reservedPromptTokens?: number;
   /** The selected provider, used only to pick a fallback window. */
   provider?: string | null;
   /**

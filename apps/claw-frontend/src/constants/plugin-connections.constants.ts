@@ -7,6 +7,28 @@ export const PLUGIN_CONNECTIONS_CATEGORY_PARAM = 'category';
 export const PLUGIN_CONNECTIONS_SHOW_PARAM = 'show';
 export const PLUGIN_CONNECTIONS_SEARCH_MAX_LENGTH = 80;
 
+/** Every category the connections catalog (plugin-service platform seeds) sends. Each has a label in every language. */
+export const PLUGIN_CONNECTION_CATEGORIES = [
+  'ai-ml',
+  'ci-cd',
+  'cloud',
+  'code-hosting',
+  'communication',
+  'data-analytics',
+  'database',
+  'design',
+  'developer-tools',
+  'diagrams',
+  'documents',
+  'observability',
+  'payments-crm',
+  'project-management',
+  'security',
+  'testing',
+] as const;
+
+export type PluginConnectionCategory = (typeof PLUGIN_CONNECTION_CATEGORIES)[number];
+
 export const PLUGIN_CONNECTIONS_SKELETON_KEYS: readonly string[] = Array.from(
   { length: 6 },
   (_, index) => `plugin-connections-skeleton-${index}`,

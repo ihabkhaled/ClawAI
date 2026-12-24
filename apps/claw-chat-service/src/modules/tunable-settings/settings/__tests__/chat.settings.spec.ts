@@ -28,6 +28,8 @@ describe('chat settings registry', () => {
     ['runtimeV2TransientProviderRetries', 3],
     // RUNTIME_V2_EMPTY_RESPONSE_RETRIES = 2
     ['runtimeV2EmptyResponseRetries', 2],
+    // New in ADR-330: the optional workspace context of a Runtime V2 run start, 256 KB
+    ['runtimeV2WorkspaceContextMaxBytes', 262_144],
     // New in ADR-325: other chats used to take 15% of the window on every agent step
     ['agentOtherChatsMaxTokens', 1_500],
     // Coding-agent steps used to read 20 rows, about 9 tool calls
@@ -113,6 +115,7 @@ describe('chat settings registry', () => {
     ['maxPromptTemplatesPerUser', 10, 2000, 10, 'prompts'],
     ['runtimeV2TransientProviderRetries', 0, 6, 1, 'retries'],
     ['runtimeV2EmptyResponseRetries', 0, 4, 1, 'retries'],
+    ['runtimeV2WorkspaceContextMaxBytes', 1_024, 1_048_576, 1_024, 'bytes'],
     ['agentOtherChatsMaxTokens', 0, 20_000, 100, 'tokens'],
     ['agentHistoryMessages', 20, 200, 10, 'messages'],
     ['modelResearchSearchesPerRun', 0, 20, 1, 'searches'],
@@ -170,7 +173,7 @@ describe('chat settings registry', () => {
 
   it('keeps every key under the chat scope with a unit, description, group and appliesAt', () => {
     expect(chatSettingsRegistry.scope).toBe('chat');
-    expect(chatSettingsRegistry.definitions).toHaveLength(70);
+    expect(chatSettingsRegistry.definitions).toHaveLength(71);
     for (const definition of chatSettingsRegistry.definitions) {
       expect(definition.key.startsWith('chat.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -197,6 +200,7 @@ describe('chat settings registry', () => {
       'mediaToolTurnBudget',
       'runtimeV2TransientProviderRetries',
       'runtimeV2EmptyResponseRetries',
+      'runtimeV2WorkspaceContextMaxBytes',
       'modelResearchSearchesPerRun',
       'pluginCallsPerTurn',
       'mediaToolCallsPerAnswer',
@@ -229,6 +233,7 @@ describe('chat settings registry', () => {
       'mediaToolTurnBudget',
       'runtimeV2TransientProviderRetries',
       'runtimeV2EmptyResponseRetries',
+      'runtimeV2WorkspaceContextMaxBytes',
       'researchMaxRounds',
       'researchRoundsBudgetMs',
     ] as const) {
@@ -270,6 +275,8 @@ describe('chat settings registry', () => {
     ['runtimeV2TransientProviderRetries', 7],
     ['runtimeV2TransientProviderRetries', -1],
     ['runtimeV2EmptyResponseRetries', 5],
+    ['runtimeV2WorkspaceContextMaxBytes', 1_023],
+    ['runtimeV2WorkspaceContextMaxBytes', 1_048_577],
     ['modelResearchSearchesPerRun', -1],
     ['modelResearchSearchesPerRun', 21],
     ['pluginCallsPerTurn', 0],
@@ -364,6 +371,7 @@ describe('chat settings registry', () => {
       'chat.researchRoundsBudgetMs',
       'chat.runtimeV2EmptyResponseRetries',
       'chat.runtimeV2TransientProviderRetries',
+      'chat.runtimeV2WorkspaceContextMaxBytes',
       'chat.surfaceFileReadWaitMs',
       'chat.webFetchesPerAnswer',
       'chat.webSearchesPerAnswer',

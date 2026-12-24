@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { PLUGIN_CONNECTION_CATEGORIES } from '@/constants/plugin-connections.constants';
+
 import {
   categoryLabel,
   normalizeScope,
@@ -52,9 +54,17 @@ describe('withPluginFilters', () => {
 });
 
 describe('categoryLabel', () => {
-  it('translates a known category and echoes an unknown one', () => {
+  it('translates a Discover category', () => {
     expect(categoryLabel(t, 'dev')).toBe('plugins.categories.dev');
-    expect(categoryLabel(t, 'something-new')).toBe('something-new');
+  });
+
+  it.each(PLUGIN_CONNECTION_CATEGORIES)('translates the connections category %s', (key) => {
+    expect(categoryLabel(t, key)).toBe(`pluginConnectionCategories.${key}`);
+  });
+
+  it('humanizes an unknown category instead of showing the raw key', () => {
+    expect(categoryLabel(t, 'something-new')).toBe('Something new');
+    expect(categoryLabel(t, 'iot')).toBe('Iot');
   });
 });
 

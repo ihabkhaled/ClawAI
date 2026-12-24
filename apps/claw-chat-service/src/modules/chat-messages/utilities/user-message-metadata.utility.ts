@@ -10,13 +10,18 @@ function nonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0;
 }
 
+/** `{ clientIntent }` when one was sent; shared by the ordinary send and the Runtime V2 start. */
+export function clientIntentField(clientIntent: string | undefined): UserMessageMetadata {
+  return nonEmptyString(clientIntent) ? { clientIntent } : {};
+}
+
 function quoteAndIntentFields(
   dto: CreateMessageDto,
   quotes: MessageQuote[] | undefined,
 ): UserMessageMetadata {
   return {
     ...(quotes !== undefined && quotes.length > 0 ? { quotes } : {}),
-    ...(nonEmptyString(dto.clientIntent) ? { clientIntent: dto.clientIntent } : {}),
+    ...clientIntentField(dto.clientIntent),
   };
 }
 
@@ -44,7 +49,10 @@ function presentationFields(dto: CreateMessageDto): UserMessageMetadata {
   };
 }
 
-function researchChoiceFields(dto: CreateMessageDto): UserMessageMetadata {
+/** The research choice as stored on the user message; NONE and absent store nothing. */
+export function researchChoiceFields(
+  dto: Pick<CreateMessageDto, 'researchMode' | 'researchProviderId'>,
+): UserMessageMetadata {
   if (dto.researchMode === undefined || dto.researchMode === ResearchMode.NONE) {
     return {};
   }

@@ -273,6 +273,7 @@ import {
   type ThreadSettings,
 } from '../types/execution.types';
 import { SurfaceFileTurnManager } from '../managers/surface-file-turn.manager';
+import { fileStepFields, textTurnIntent } from '../utilities/platform-first.utility';
 import type { SurfaceFileSend, SurfaceFileTurnAnswer } from '../types/surface-file-turn.types';
 import { fileSendCompareResponse } from '../utilities/surface-file-turn.utility';
 import { type ConsensusResponse } from '../types/consensus.types';
@@ -2875,15 +2876,17 @@ export class ChatMessagesService implements OnModuleInit {
   }
 
   private async answerLoadedMessage(
-    payload: MessageRoutedData,
+    sent: MessageRoutedData,
     startedAt: number,
     progress: MessageRoutedProgress,
   ): Promise<void> {
     const { thread, routedMessages } = progress;
-    const step = await this.stepBeforeTheModel(payload, startedAt, thread, routedMessages);
+    const step = await this.stepBeforeTheModel(sent, startedAt, thread, routedMessages);
     if (step.answered) {
       return;
     }
+    // File work stepped aside for a connected platform: a text turn, so the platform tools can answer it.
+    const payload = step.platformFirst === true ? await this.withoutFileRouting(sent) : sent;
     const { contextSave, turns, fileIds, fileWork } = step;
     const threadSettings = await this.withModelContextWindow(
       this.extractThreadSettings(thread),
@@ -2923,6 +2926,21 @@ export class ChatMessagesService implements OnModuleInit {
       latestUserMetadata,
       contextSave?.kind === 'AI' ? contextSave.record : undefined,
     );
+  }
+
+  /**
+   * The turn after file work stepped aside for a connected platform: its reading is a text turn, and a document
+   * maker routing picked for the words is replaced by the first of the admin's chat writers, so the answering model
+   * (with the platform's tools) takes it. Without a writer the routed provider stays.
+   */
+  private async withoutFileRouting(payload: MessageRoutedData): Promise<MessageRoutedData> {
+    const turnIntent =
+      payload.turnIntent === undefined ? {} : { turnIntent: textTurnIntent(payload.turnIntent) };
+    if (payload.selectedProvider !== FILE_GENERATION_PROVIDER) return { ...payload, ...turnIntent };
+    const [chat] = await this.chatExecutionManager.fileWriters();
+    return chat === undefined
+      ? { ...payload, ...turnIntent }
+      : { ...payload, ...turnIntent, selectedProvider: chat.provider, selectedModel: chat.model };
   }
 
   /** A reply the platform wrote itself from another service's result: no model, no tokens. */
@@ -3034,6 +3052,7 @@ export class ChatMessagesService implements OnModuleInit {
       surface: ChatSurface.CHAT,
       text: texts.text,
       previousText: texts.previousText,
+      previousPlatforms: texts.previousPlatforms,
       runId: routedRunIdOf(payload),
       zeroRetention: payload.zeroRetention === true,
     });
@@ -3079,7 +3098,7 @@ export class ChatMessagesService implements OnModuleInit {
       contextSave,
       turns: readable,
       fileIds: withArchiveFileIds(fileIds, files.fileIds),
-      ...(files.kind === FileTurnOutcomeKind.WORK ? { fileWork: files.work } : {}),
+      ...fileStepFields(files),
     };
   }
 

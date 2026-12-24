@@ -18,7 +18,10 @@ export const PROJECT_MANAGEMENT_PLATFORM_SEEDS: readonly PlatformSeed[] = [
     checkedOn: '2026-12-23',
     // READ tools: names from https://support.atlassian.com/atlassian-rovo-mcp-server/docs/supported-tools/ , the page's read_jira, read_confluence,
     // read_bitbucket and search_* groups (Jira, Confluence and Bitbucket share this one server). Write, delete and manage groups are left out.
+    // `discover` only searches the tool catalogue (same page). `executeRead` is left out on purpose: the page does not promise that it
+    // refuses a change, so it keeps asking.
     readTools: [
+      'discover',
       'search',
       'searchJiraIssuesUsingJql',
       'searchConfluence',

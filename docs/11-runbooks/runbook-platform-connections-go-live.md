@@ -197,6 +197,11 @@ After each: ask for a delete, expect the card every time; press **Disconnect**, 
 for the window and the audit log: no secret, code, token or message text. A tool name or phrasing above that the vendor does not offer
 means that row is **not** tested: write that down instead of passing it.
 
+Also in a thread with GitHub connected, check that file work steps aside (nothing may go to the document maker): "in <test repo> add a file
+src/hello.js that prints hello, commit it to main", then "now edit that file so it prints hello from ClawAI, and commit", then "delete b.txt on
+the branch feature-one", and the Arabic of each. Each must show the GitHub approval card. "make a PDF of this" and "write me a PDF about
+GitHub" must still make a PDF.
+
 ## 8. Switch it off fast (from the mildest to the hardest)
 
 1. **One platform:** Admin > Plugins > Catalog curation toggle, or `PATCH /api/v1/plugins/admin/curated/<slug>/state` with

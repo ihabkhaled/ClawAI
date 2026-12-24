@@ -135,6 +135,7 @@ describe('prompts and notices', () => {
     const prompt = buildPlatformNeedPrompt({
       text: `open an issue ${'x'.repeat(5_000)}`,
       previousText: 'earlier answer',
+      previousPlatforms: [],
       candidates: [GITHUB, CALENDAR],
     });
 
@@ -161,11 +162,26 @@ describe('prompts and notices', () => {
   it('finds the latest user message and the turn before it', () => {
     const turn = latestTurnTexts([
       { id: 'a', role: 'USER', content: 'first' },
-      { id: 'b', role: 'ASSISTANT', content: 'answer' },
+      {
+        id: 'b',
+        role: 'ASSISTANT',
+        content: 'answer',
+        metadata: { pluginCalls: [{ pluginSlug: 'github' }, { pluginSlug: 'github' }, {}] },
+      },
       { id: 'c', role: 'USER', content: 'do that in my repo' },
     ]);
 
-    expect(turn).toEqual({ id: 'c', text: 'do that in my repo', previousText: 'answer' });
-    expect(latestTurnTexts([])).toEqual({ id: undefined, text: '', previousText: '' });
+    expect(turn).toEqual({
+      id: 'c',
+      text: 'do that in my repo',
+      previousText: 'answer',
+      previousPlatforms: ['github'],
+    });
+    expect(latestTurnTexts([])).toEqual({
+      id: undefined,
+      text: '',
+      previousText: '',
+      previousPlatforms: [],
+    });
   });
 });

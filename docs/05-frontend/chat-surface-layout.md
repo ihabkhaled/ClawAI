@@ -140,6 +140,9 @@ tells the model to respond to the attachment (rule 42).
 Proved in a real browser by `tests/e2e/mobile-menu.spec.ts`:
 `scripts/qa/connections-browser/run.sh all mobile-menu`.
 
+**Category names on Plugins > Connections (2026-12-24).** The chips, group headings and badges show a translated name for every platform
+category. A category the seeds use needs its key in `plugin-connections.constants.ts` and in all 13 locales; a raw key on screen means one is missing.
+
 ### A short viewport: a phone in landscape (2026-09-25)
 
 The live device matrix failed at 740×360. The height chain there was:

@@ -1,6 +1,10 @@
 import { allowedModelKeys, type UserEntitlements } from '@claw/shared-entitlements';
 
+import { HttpStatus } from '@nestjs/common';
+
+import { BusinessException } from '../../../common/errors';
 import { RoutingMode } from '../../../generated/prisma';
+import { RUNTIME_V2_ROUTING_MODE_CONFLICT_CODE } from '../constants/runtime-v2-admission.constants';
 import { RUNTIME_V2_AUTO_ROUTE_SENTINEL } from '../constants/runtime-v2-routing.constants';
 import {
   type RuntimeV2AutoPlanFields,
@@ -32,9 +36,27 @@ export function runtimeV2AutoPlanFields(entitlements: UserEntitlements): Runtime
  * literally named `AUTO`, the connector lookup failed, and the run terminated
  * before the model was ever called. A sentinel on either half means "route".
  */
-export function resolveRuntimeRouting(provider: string, model: string): RuntimeV2RoutingSelection {
-  if (isAutoRouteSentinel(provider) || isAutoRouteSentinel(model)) {
-    return { routingMode: RoutingMode.AUTO };
+export function resolveRuntimeRouting(
+  provider: string,
+  model: string,
+  requestedMode?: RoutingMode,
+): RuntimeV2RoutingSelection {
+  const automatic = isAutoRouteSentinel(provider) || isAutoRouteSentinel(model);
+  // Same meaning as the ordinary send: MANUAL_MODEL pins a model, every other
+  // mode lets routing choose. A request that says both is refused rather than
+  // having one half silently dropped, which would run a different model than
+  // the one the admission and the plan check were made for.
+  if (requestedMode !== undefined && automatic === (requestedMode === RoutingMode.MANUAL_MODEL)) {
+    throw new BusinessException(
+      automatic
+        ? 'routingMode MANUAL_MODEL needs a provider and model, not the AUTO sentinel'
+        : `routingMode ${requestedMode} chooses the model itself; send the AUTO sentinel as provider and model`,
+      RUNTIME_V2_ROUTING_MODE_CONFLICT_CODE,
+      HttpStatus.BAD_REQUEST,
+    );
+  }
+  if (automatic) {
+    return { routingMode: requestedMode ?? RoutingMode.AUTO };
   }
   return {
     routingMode: RoutingMode.MANUAL_MODEL,

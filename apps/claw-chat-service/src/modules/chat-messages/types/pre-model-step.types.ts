@@ -12,4 +12,6 @@ export type PreModelStep =
       fileIds: string[] | undefined;
       /** A file a writer model has to make: the turn goes to the file lane whatever was routed. */
       fileWork?: FileWork;
+      /** File work stepped aside for a connected platform: the turn is text, whatever was routed. */
+      platformFirst?: boolean;
     };

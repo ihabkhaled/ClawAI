@@ -80,6 +80,8 @@ export type PluginTurn = {
 };
 
 export type AssembledContext = {
+  /** True when the Runtime V2 run this turn belongs to is read-only: the loop refuses every non-read tool request. */
+  runReadOnly?: boolean;
   /** The exact file this turn has to write, read from the request before any model (file-turn). */
   fileWork?: FileWork;
   /** The fenced evidence block of the thread's platform links (ADR-271); untrusted, rendered after research. */

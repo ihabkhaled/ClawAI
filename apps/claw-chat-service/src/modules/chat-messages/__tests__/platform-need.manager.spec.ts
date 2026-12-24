@@ -66,6 +66,23 @@ describe('PlatformNeedManager', () => {
     vi.restoreAllMocks();
   });
 
+  it('keeps the platform of the answer before for a follow-up that names nothing', async () => {
+    const { manager, planner } = build();
+
+    const out = await manager.prepare(input({ text: 'Try again', previousPlatforms: ['github'] }));
+
+    expect(out.pluginRefs).toEqual([{ installId: GIT_INSTALL, label: 'GitHub' }]);
+    expect(planner.askPlanner.mock.calls[0]?.[0]).toContain('The answer before used: github.');
+  });
+
+  it('asks no planner for "Try again" when the platform of the answer before is not connected', async () => {
+    const { manager, planner } = build();
+
+    await manager.prepare(input({ text: 'Try again', previousPlatforms: ['gone'] }));
+
+    expect(planner.askPlanner).not.toHaveBeenCalled();
+  });
+
   it('offers a connected platform to a message that never mentioned it', async () => {
     const { manager, planner } = build();
 

@@ -138,6 +138,21 @@ export const chatSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
     danger: SettingDanger.Caution,
     failMode: SettingFailMode.Default,
   }),
+  runtimeV2WorkspaceContextMaxBytes: defineSetting({
+    key: 'chat.runtimeV2WorkspaceContextMaxBytes',
+    type: SettingType.Int,
+    default: 262_144,
+    min: 1_024,
+    max: 1_048_576,
+    step: 1_024,
+    unit: 'bytes',
+    description:
+      'Most workspace context (open files, a selection) a coding-agent run may carry besides the request itself, counted in UTF-8 bytes. A longer context is refused before anything is stored or billed. It is untrusted text and counts toward the token estimate and the model window, so a higher number costs more on every step. 262,144 is 256 KB; the fixed ceiling is 1 MB.',
+    group: 'Coding agent',
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
   agentOtherChatsMaxTokens: defineSetting({
     key: 'chat.agentOtherChatsMaxTokens',
     type: SettingType.Int,

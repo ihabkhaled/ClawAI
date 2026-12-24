@@ -94,10 +94,16 @@ export type PlatformConnectArgs = {
 
 export type PlatformVerdict = { use: string[]; connect: string | null };
 
-export type TurnMessage = { id: string; role: string; content: string };
+export type TurnMessage = { id: string; role: string; content: string; metadata?: unknown };
 
 /** The latest user message of a window and the turn before it. */
-export type TurnTexts = { id: string | undefined; text: string; previousText: string };
+export type TurnTexts = {
+  id: string | undefined;
+  text: string;
+  previousText: string;
+  /** Slugs of the platforms the answer before used, so "try again" keeps their tools. */
+  previousPlatforms: readonly string[];
+};
 
 /** What one message decided about platforms; reused by every context built for the same message. */
 export type PlatformDecision = {
@@ -121,6 +127,8 @@ export type PlatformTurnInput = {
   text: string;
   /** The turn before it (an assistant answer a short follow-up refers to), when there is one. */
   previousText?: string | undefined;
+  /** Slugs of the platforms the answer before it used. */
+  previousPlatforms?: readonly string[] | undefined;
   /** The run id every lane, tier and retry of this request shares (see `PluginTurn.runId`). */
   runId?: string | undefined;
   zeroRetention?: boolean | undefined;

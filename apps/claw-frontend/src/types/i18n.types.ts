@@ -1,3 +1,4 @@
+import type { PluginConnectionCategory } from '@/constants/plugin-connections.constants';
 import type { Direction } from '@/enums/direction.enum';
 import type { Locale } from '@/enums/locale.enum';
 import type { ResearchRunStatus, ResearchWorkflowKind } from '@/enums/research-run.enum';
@@ -86,6 +87,7 @@ export type TranslationDictionary = {
   pluginImport: PluginImportLocaleTranslation;
   pluginQa: PluginQaFixesLocaleTranslation;
   pluginsStatus: PluginsStatusLocaleTranslation;
+  pluginConnectionCategories: Record<PluginConnectionCategory, string>;
   /** The catalog curation console: curated entries, approval queue, rules, audit log. */
   pluginsAdminCatalog: PluginsAdminCatalogLocaleTranslation;
   /**

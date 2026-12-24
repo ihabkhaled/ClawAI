@@ -74,6 +74,7 @@ function clip(text: string, max: number): string {
 export function buildPlatformNeedPrompt(args: {
   text: string;
   previousText: string;
+  previousPlatforms: readonly string[];
   candidates: readonly PlatformCandidate[];
 }): string {
   const list = args.candidates
@@ -92,6 +93,9 @@ export function buildPlatformNeedPrompt(args: {
     args.previousText.length === 0
       ? ''
       : `Message before (context only): ${clip(args.previousText, PLATFORM_NEED_PREVIOUS_EXCERPT_CHARS)}`,
+    args.previousPlatforms.length === 0
+      ? ''
+      : `The answer before used: ${args.previousPlatforms.join(', ')}. When the message continues, repeats or confirms that work, use them again.`,
     `User message: ${clip(args.text, PLATFORM_NEED_USER_EXCERPT_CHARS)}`,
   ]
     .filter((line, index, all) => line.length > 0 || all[index - 1] !== '')
@@ -178,10 +182,33 @@ export function platformNoticeInstruction(
 export function latestTurnTexts(messages: readonly TurnMessage[]): TurnTexts {
   const index = messages.map((message) => message.role).lastIndexOf('USER');
   const latest = index < 0 ? undefined : messages.at(index);
-  if (latest === undefined) return { id: undefined, text: '', previousText: '' };
+  if (latest === undefined) {
+    return { id: undefined, text: '', previousText: '', previousPlatforms: [] };
+  }
   const before = messages
     .slice(0, index)
     .reverse()
     .find((message) => message.content.trim().length > 0);
-  return { id: latest.id, text: latest.content, previousText: before?.content ?? '' };
+  return {
+    id: latest.id,
+    text: latest.content,
+    previousText: before?.content ?? '',
+    previousPlatforms: platformsOfLastAnswer(messages.slice(0, index)),
+  };
+}
+
+/** The platform slugs whose tools the last answer ran or asked for, read from its stored calls. */
+export function platformsOfLastAnswer(
+  messages: readonly Pick<TurnMessage, 'role' | 'metadata'>[],
+): string[] {
+  const meta = [...messages].reverse().find((message) => message.role === 'ASSISTANT')?.metadata;
+  const calls: unknown =
+    typeof meta === 'object' && meta !== null ? Reflect.get(meta, 'pluginCalls') : undefined;
+  if (!Array.isArray(calls)) return [];
+  const slugs = calls.flatMap((call: unknown) => {
+    const slug: unknown =
+      typeof call === 'object' && call !== null ? Reflect.get(call, 'pluginSlug') : undefined;
+    return typeof slug === 'string' ? [slug] : [];
+  });
+  return [...new Set(slugs)];
 }

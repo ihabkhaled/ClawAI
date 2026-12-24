@@ -56,6 +56,13 @@ export type ChatContextRequest = {
   personaInstruction?: string;
 
   /**
+   * Text the client supplied next to its prompt (a coding-agent run's open files and selection). It is DATA the
+   * platform did not write: it is added to the system prompt inside an untrusted fence, cut with a visible note when
+   * it does not fit the window, and counted against the history budget like an attachment.
+   */
+  workspaceContext?: string;
+
+  /**
    * Web-research evidence a caller already gathered (via
    * `ResearchEnricherManager.enrichForOrchestration`) and wants folded into
    * this context — the 7 lab modes (Repair, Decompose, Best-of-N, Verifier,

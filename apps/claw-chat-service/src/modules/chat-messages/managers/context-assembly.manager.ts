@@ -426,7 +426,7 @@ export class ContextAssemblyManager {
       provider: threadSettings?.provider ?? null,
       requestedOutputTokens: threadSettings?.maxTokens ?? null,
       systemOverheadTokens,
-      toolOverheadTokens: 0,
+      toolOverheadTokens: threadSettings?.reservedPromptTokens ?? 0,
     });
     // Cross-thread material is retrieved AFTER the budget is known, and spends
     // from it rather than being added on top. It is bounded to a small share:

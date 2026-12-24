@@ -450,6 +450,8 @@ over a client id in the manifest; discovery is used only when neither exists.
 | `POST /api/v1/plugins/servers/:id/oauth/start`  | `PLUGINS_MANAGE_OWN_SERVERS` | the same                                                    |
 | `GET /api/v1/plugins/oauth/callback`            | none (state and cookie)      | `302` to the frontend                                       |
 
+- **Tools that run other tools.** Atlassian shows only its common tools and runs the rest through `discover` and `executeRead`. `discover` is READ (a search of
+  the catalogue). `executeRead` stays WRITE, so it asks: Atlassian's page does not promise that it refuses a change.
 - The browser must send the start request with credentials, so the HttpOnly cookie is stored. A callback without it is
   refused: this stops someone linking their own account into another user's plugin with a copied URL.
 - A state is single use, lasts 10 minutes, one per target, and only its hash is stored. The PKCE verifier is sealed.

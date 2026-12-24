@@ -15,6 +15,7 @@ import { MediaCatalogManager } from './managers/media-catalog.manager';
 import { MediaFinalStepManager } from './managers/media-final-step.manager';
 import { MediaToolLoopManager } from './managers/media-tool-loop.manager';
 import { PlatformConnectManager } from './managers/platform-connect.manager';
+import { PlatformFirstManager } from './managers/platform-first.manager';
 import { PlatformNeedManager } from './managers/platform-need.manager';
 import { PlatformPauseLimiter } from './managers/platform-pause-limiter.manager';
 import { PluginToolLoopManager } from './managers/plugin-tool-loop.manager';
@@ -216,6 +217,7 @@ import { FileDeleteAnswerService } from '../file-turn/services/file-delete-answe
     PluginToolLoopManager,
     PlatformPauseLimiter,
     PlatformNeedManager,
+    PlatformFirstManager,
     PlatformConnectManager,
     MediaToolLoopManager,
     MediaFinalStepManager,

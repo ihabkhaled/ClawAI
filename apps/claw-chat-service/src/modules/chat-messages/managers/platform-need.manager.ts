@@ -79,6 +79,12 @@ export class PlatformNeedManager {
     }
   }
 
+  /** The platforms this user has connected (from the same short cache); empty when plugin-service cannot answer. */
+  async connected(userId: string, threadId: string): Promise<readonly PlatformCandidate[]> {
+    const list = await this.candidates(userId, threadId);
+    return list?.candidates.filter((candidate) => candidate.connected) ?? [];
+  }
+
   private applies(input: PlatformTurnInput): boolean {
     return (
       PLUGIN_TOOL_SURFACES.has(input.surface) &&
@@ -125,11 +131,18 @@ export class PlatformNeedManager {
     const list = await this.candidates(input.userId, input.threadId);
     // The list could not be read: this turn goes on as before, and the next one asks again.
     if (list === null) return { ...NO_PLATFORM_DECISION, transient: true };
-    if (!mightNeedPlatform(input.text, list.candidates)) return NO_PLATFORM_DECISION;
+    // "Try again" names no platform: the planner is still asked when the answer before used a connected one.
+    const previousPlatforms = list.candidates
+      .filter((one) => one.connected && input.previousPlatforms?.includes(one.slug) === true)
+      .map((one) => one.slug);
+    if (previousPlatforms.length === 0 && !mightNeedPlatform(input.text, list.candidates)) {
+      return NO_PLATFORM_DECISION;
+    }
     const verdict = await this.planner.askPlanner(
       buildPlatformNeedPrompt({
         text: input.text,
         previousText: input.previousText ?? '',
+        previousPlatforms,
         candidates: list.candidates,
       }),
       PLATFORM_NEED_MAX_OUTPUT_TOKENS,

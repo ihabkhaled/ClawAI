@@ -270,7 +270,10 @@ platform? }` (`runnerHeartbeatSchema`; a missing body is an empty report, so
   only; another user's runner and a missing one are the same 404) returns
   `{ runner: RunnerView, online, protocol }`: the runner's name, labels, platform, version
   and approval class (`ASK` or `AUTO_APPROVE_READ_ONLY`), whether it is connected with a
-  fresh heartbeat, and the backend's runtime protocol descriptor. A revoked, expired or
+  fresh heartbeat, and the backend's runtime protocol descriptor (it also has a top-level `startFields` object,
+  all `true`, announcing the optional run-start fields the server accepts: `workspaceContext`,
+  `research`, `routingMode`, `clientIntent`, `readOnly`; `features` is unchanged, and old
+  clients simply ignore the new key). A revoked, expired or
   stale runner still answers, with `online: false`, so a client can say the runner is gone
   instead of erroring. It carries no credential. The runner's TOOL list is not in it: the
   server never sees it, and a client reconciles tools from the runtime-v2 manifest it sends

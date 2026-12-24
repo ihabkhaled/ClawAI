@@ -48,9 +48,9 @@ describe('PluginCard', () => {
     expect(screen.getByText('plugins.toolsAfterConnect')).toBeTruthy();
   });
 
-  it('shows an unknown category by its raw key', () => {
+  it('shows an unknown category in a readable form, never the raw key', () => {
     render(<PluginCard plugin={pluginItem({ category: 'weird' })} t={tStub} />);
-    expect(screen.getByText('weird')).toBeTruthy();
+    expect(screen.getByText('Weird')).toBeTruthy();
   });
 
   it('encodes the slug in the link', () => {

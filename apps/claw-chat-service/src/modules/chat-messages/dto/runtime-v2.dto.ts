@@ -1,7 +1,10 @@
 import { z } from 'zod';
 
+import { RoutingMode } from '../../../generated/prisma';
+import { stripNulBytes } from '../../../common/utilities/postgres-safe-text.utility';
 import {
   RUNTIME_V2_ARGUMENT_BYTES,
+  RUNTIME_V2_CLIENT_INTENT_MAX,
   RUNTIME_V2_ERROR_CODE_PATTERN,
   RUNTIME_V2_ERROR_DETAIL_BYTES,
   RUNTIME_V2_EVENT_TYPE_PATTERN,
@@ -15,6 +18,7 @@ import {
   RUNTIME_V2_MAX_FILE_IDS,
   RUNTIME_V2_OPERATION_PATTERN,
   RUNTIME_V2_PROMPT_BYTES,
+  RUNTIME_V2_RESEARCH_PROVIDER_ID_MAX,
   RUNTIME_V2_RESULT_BYTES,
   RUNTIME_V2_RESULT_STATUSES,
   RUNTIME_V2_RISK_CLASSES,
@@ -24,17 +28,20 @@ import {
   RUNTIME_V2_TOOL_CATALOG_BYTES,
   RUNTIME_V2_TOOL_CATALOG_ENTRIES,
   RUNTIME_V2_TOOL_NAME_PATTERN,
+  RUNTIME_V2_WORKSPACE_CONTEXT_CEILING_BYTES,
 } from '../constants/runtime-v2.constants';
 import {
   RUNTIME_V2_TOOL_CATALOG_TOO_LARGE_CODE,
   RUNTIME_V2_TOOL_DUPLICATE_IDENTITY_CODE,
   RUNTIME_V2_TOOL_NAME_COLLISION_CODE,
   RUNTIME_V2_TOOL_RISK_CLASS_UNKNOWN_CODE,
+  RUNTIME_V2_WORKSPACE_CONTEXT_TOO_LARGE_CODE,
 } from '../constants/runtime-v2-admission.constants';
 import {
   RUNTIME_V2_MAX_RESULT_FILE_IDS,
   RUNTIME_V2_RESULT_FILE_ID_CHARACTERS,
 } from '../constants/runtime-v2-result-files.constants';
+import { researchModeSchema } from './create-message.dto';
 import type { RuntimeV2JsonObject, RuntimeV2JsonValue } from '../types/runtime-v2.types';
 import { sanitizeNativeToolName } from '../utilities/native-tool-name.utility';
 
@@ -60,6 +67,18 @@ const boundedText = (maxBytes: number): z.ZodString =>
     .min(1)
     .max(maxBytes)
     .refine((value) => utf8Bytes(value) <= maxBytes);
+const workspaceContextSchema = z
+  .string()
+  .transform(stripNulBytes)
+  .pipe(
+    z
+      .string()
+      .min(1)
+      .refine((value) => utf8Bytes(value) <= RUNTIME_V2_WORKSPACE_CONTEXT_CEILING_BYTES, {
+        error: `Workspace context exceeds ${String(RUNTIME_V2_WORKSPACE_CONTEXT_CEILING_BYTES)} bytes`,
+        params: { code: RUNTIME_V2_WORKSPACE_CONTEXT_TOO_LARGE_CODE },
+      }),
+  );
 const safeKeySchema = z
   .string()
   .min(1)
@@ -320,6 +339,26 @@ export const runtimeStartSchema = z
     model: z.string().trim().min(1).max(160),
     epochs: runtimeEpochsSchema,
     budget: runBudgetSchema,
+    // Optional carriers the old chat engine needs. Every one is absent for an
+    // existing client, so an old payload parses to exactly the object it did
+    // before: no key appears when it was not sent.
+    // Untrusted client text kept apart from the prompt. Only the fixed ceiling
+    // is checked here; the live setting is applied by the run service through
+    // assertWorkspaceContextWithinLimit.
+    workspaceContext: workspaceContextSchema.optional(),
+    researchMode: researchModeSchema.optional(),
+    researchProviderId: z
+      .string()
+      .max(RUNTIME_V2_RESEARCH_PROVIDER_ID_MAX, 'Research provider id too long')
+      .optional(),
+    routingMode: z.nativeEnum(RoutingMode).optional(),
+    clientIntent: z
+      .string()
+      .max(RUNTIME_V2_CLIENT_INTENT_MAX, 'Client intent must be at most 20000 characters')
+      .optional(),
+    // Asked for by the client, enforced by the server (the loop refuses any
+    // invocation that is not a read). It can only narrow what a run may do.
+    readOnly: z.boolean().optional(),
   })
   .strict();
 

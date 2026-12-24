@@ -64,7 +64,12 @@ export type FileTurnRequest = {
 };
 
 export type FileTurnOutcome =
-  | { kind: FileTurnOutcomeKind.NONE; fileIds: string[] }
+  | {
+      kind: FileTurnOutcomeKind.NONE;
+      fileIds: string[];
+      /** File work stepped aside because a connected platform owns the turn. */
+      platformFirst?: true;
+    }
   | { kind: FileTurnOutcomeKind.REPLY; reply: LinkFileReply }
   | { kind: FileTurnOutcomeKind.WORK; work: FileWork; fileIds: string[] };
 

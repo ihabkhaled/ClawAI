@@ -74,6 +74,18 @@ import {
   RUNTIME_V2_INTENT_CORRECTION_INSTRUCTION,
 } from '../utilities/runtime-v2-model-output.utility';
 import {
+  findRequestedDefinition,
+  readOnlyRefusedFailure,
+  refuseNonReadInvocation,
+} from '../utilities/runtime-v2-read-only.utility';
+import { RuntimeV2ReadOnlyRefusal } from '../utilities/runtime-v2-read-only-refusal.error';
+import type { RuntimeV2RunCarriers } from '../types/runtime-v2-run-carriers.types';
+import {
+  readRunCarriers,
+  withRunReadOnly,
+  workspaceContextPart,
+} from '../utilities/runtime-v2-run-carriers.utility';
+import {
   runtimeV2OutputFromNativeCalls,
   runtimeV2TurnExecutionOptions,
   settleNativeTurn,
@@ -302,6 +314,7 @@ export class RuntimeV2LoopManager {
     _thread: RuntimeThreadContext,
   ): Promise<Awaited<ReturnType<ContextAssemblyManager['assemble']>>> {
     const history = await this.continuationHistory(binding);
+    const carriers = await this.runCarriers(binding);
     // The same gateway a chat turn uses. It carries the two things this loop
     // used to lose: the thread's own settings (so "use relevant previous
     // chats" means the same here as in chat) and the model's REAL context
@@ -326,6 +339,7 @@ export class RuntimeV2LoopManager {
       // tool-result message is the last user-role turn, so a seeing lane gets
       // the bytes on it and a blind lane gets the honest no-vision note.
       ...runtimeV2ContinuationFileIds(history, command.result.fileIds),
+      ...workspaceContextPart(carriers),
     });
     const resultDocument = JSON.stringify({
       status: command.result.status,
@@ -334,7 +348,7 @@ export class RuntimeV2LoopManager {
       error: command.result.error ?? null,
     });
     return {
-      ...context,
+      ...withRunReadOnly(context, carriers),
       systemPrompt: [context.systemPrompt, this.modelInstruction(binding)]
         .filter((value): value is string => value !== null)
         .join('\n\n'),
@@ -748,6 +762,7 @@ export class RuntimeV2LoopManager {
     payload: MessageRoutedData,
     _thread: RuntimeThreadContext,
   ): Promise<Awaited<ReturnType<ContextAssemblyManager['assemble']>>> {
+    const carriers = await this.runCarriers(binding);
     // Through the shared gateway, like every other surface. The tool catalogue
     // is a PERSONA — appended to the user's system prompt, never substituted
     // for it, so the agent still knows what the user asked it to be.
@@ -765,8 +780,14 @@ export class RuntimeV2LoopManager {
         chatSettingsRegistry.settings.agentOtherChatsMaxTokens,
       ),
       routingMode: payload.routingMode as RoutingMode,
+      ...workspaceContextPart(carriers),
     });
-    return context;
+    return withRunReadOnly(context, carriers);
+  }
+
+  /** The first message of the run holds what the start promised: read-only and the workspace context. */
+  private async runCarriers(binding: RuntimeV2BoundInput): Promise<RuntimeV2RunCarriers> {
+    return readRunCarriers(await this.messages.findById(binding.messageId));
   }
 
   /**
@@ -803,14 +824,21 @@ export class RuntimeV2LoopManager {
         if (turn.response === undefined) throw turn.error;
         const response = turn.response;
         lastContent = response.content;
-        return {
-          response,
-          // A native call is the provider's own structured answer; only without
-          // one is the text searched for a request the model wrote by hand.
-          output:
-            runtimeV2OutputFromNativeCalls(response.toolCalls, binding.toolDefinitions) ??
-            parseRuntimeV2ModelOutput(response.content, binding.toolDefinitions),
-        };
+        // A native call is the provider's own structured answer; only without
+        // one is the text searched for a request the model wrote by hand.
+        const output =
+          runtimeV2OutputFromNativeCalls(response.toolCalls, binding.toolDefinitions) ??
+          parseRuntimeV2ModelOutput(response.content, binding.toolDefinitions);
+        // The single choke point of a read-only run: every tool request of every
+        // turn, repair and correction passes here before it can become an invocation.
+        if (output.kind === 'tool') {
+          refuseNonReadInvocation(
+            { readOnly: runtimeContext.runReadOnly === true },
+            findRequestedDefinition(binding.toolDefinitions, output.toolName, output.toolVersion),
+            output.toolName,
+          );
+        }
+        return { response, output };
       } catch (error: unknown) {
         rejection = error;
         if (repairs >= repairAttemptsFor(error)) {
@@ -831,6 +859,8 @@ export class RuntimeV2LoopManager {
     // exception filter and the user was shown "Internal server error" with
     // nothing to act on.
     //
+    // A model that kept asking for a write on a read-only run is told so by its own code.
+    if (rejection instanceof RuntimeV2ReadOnlyRefusal) throw readOnlyRefusedFailure(rejection);
     // The diagnosis comes before the quote. The whole message is bounded and
     // the quoted request is the long part, so putting the reason last would
     // make it the first thing lost — and it is the part worth reading.

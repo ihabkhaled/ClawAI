@@ -22,6 +22,9 @@ import {
   withPluginRefs,
 } from '../utilities/plugin-refs.utility';
 import { latestTurnTexts } from '../utilities/platform-need.utility';
+import { resolveModelTokenBudget } from '../utilities/model-token-budget.utility';
+import type { FencedWorkspaceContext } from '../types/runtime-v2-workspace-context.types';
+import { fenceWorkspaceContext } from '../utilities/runtime-v2-workspace-context-block.utility';
 import { taintFlagOf } from '../utilities/plugin-taint.utility';
 import { ContextAssemblyManager } from './context-assembly.manager';
 import { MediaLinkManager } from './media-link.manager';
@@ -104,10 +107,16 @@ export class ChatContextGatewayManager {
       ...new Set([...(request.fileIds ?? this.latestUserFileIds(windowed)), ...linkedFileIds]),
     ];
 
+    // Client-supplied text, fenced as untrusted data and fitted to the window BEFORE history is budgeted, so what it
+    // takes comes out of history (like an attachment) instead of overrunning the model.
+    const workspace = this.fenceWorkspaceContext(request.workspaceContext, threadSettings);
+
     const context = await this.contextAssemblyManager.assemble(
       request.userId,
       windowed,
-      threadSettings,
+      workspace === undefined
+        ? threadSettings
+        : { ...threadSettings, reservedPromptTokens: workspace.tokens },
       thread?.contextPackIds ?? undefined,
       fileIds.length > 0 ? fileIds : undefined,
       request.research,
@@ -140,7 +149,10 @@ export class ChatContextGatewayManager {
     const runId = labRunIdOf(latestTurnTexts(windowed).id);
     const withRefs = withPluginRefs(
       {
-        ...this.withPersona(withEvidence, request.personaInstruction),
+        ...this.withPersona(
+          this.withPersona(withEvidence, workspace?.block),
+          request.personaInstruction,
+        ),
         // The run's one taint flag (N1): every step, lane and continuation built from this bundle shares it.
         pluginTaint: taintFlagOf(withEvidence),
         platformSurface: request.surface,
@@ -183,6 +195,7 @@ export class ChatContextGatewayManager {
       surface: request.surface,
       text: turn.text,
       previousText: turn.previousText,
+      previousPlatforms: turn.previousPlatforms,
       runId,
     });
   }
@@ -544,6 +557,22 @@ export class ChatContextGatewayManager {
   ): ChatContextBundle['context'] {
     const threadMessages = withAttachmentOnlyUserTurn(context.threadMessages, context);
     return threadMessages === context.threadMessages ? context : { ...context, threadMessages };
+  }
+
+  /** The fenced block of a run's workspace context, sized by what the model's window leaves after the answer. */
+  private fenceWorkspaceContext(
+    text: string | undefined,
+    settings: ThreadSettings | undefined,
+  ): FencedWorkspaceContext | undefined {
+    if (text === undefined) return undefined;
+    const { availableInputTokens } = resolveModelTokenBudget({
+      contextWindowTokens: settings?.contextWindowTokens ?? null,
+      provider: settings?.provider ?? null,
+      requestedOutputTokens: settings?.maxTokens ?? null,
+      systemOverheadTokens: 0,
+      toolOverheadTokens: 0,
+    });
+    return fenceWorkspaceContext(text, availableInputTokens);
   }
 
   private withPersona(

@@ -14,6 +14,13 @@ describe('RuntimeProtocolService', () => {
         orderedRunEvents: true,
         toolExecution: true,
       },
+      startFields: {
+        workspaceContext: true,
+        research: true,
+        routingMode: true,
+        clientIntent: true,
+        readOnly: true,
+      },
       limits: {
         maxEventBytes: 1_048_576,
         maxActiveRuns: 8,
@@ -21,6 +28,25 @@ describe('RuntimeProtocolService', () => {
     });
     expect(Object.isFrozen(service.getDescriptor())).toBe(true);
     expect(Object.isFrozen(service.getDescriptor().features)).toBe(true);
+    expect(Object.isFrozen(service.getDescriptor().startFields)).toBe(true);
+  });
+
+  it('keeps the features object unchanged for strict old parsers', () => {
+    const descriptor = new RuntimeProtocolService().getDescriptor();
+
+    expect(Object.keys(descriptor.features).sort()).toEqual([
+      'capabilityManifest',
+      'orderedRunEvents',
+      'toolExecution',
+    ]);
+    expect(Object.keys(descriptor).sort()).toEqual([
+      'features',
+      'limits',
+      'preferred',
+      'startFields',
+      'transports',
+      'versions',
+    ]);
   });
 
   it('returns the same side-effect-free descriptor instance', () => {

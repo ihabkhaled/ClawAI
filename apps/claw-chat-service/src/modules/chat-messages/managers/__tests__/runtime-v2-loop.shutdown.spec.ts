@@ -73,7 +73,7 @@ describe('RuntimeV2LoopManager handing a run back on shutdown', () => {
       terminalize: vi.fn().mockResolvedValue(undefined),
     };
     manager = new RuntimeV2LoopManager(
-      { create: vi.fn() } as never,
+      { create: vi.fn(), findById: vi.fn().mockResolvedValue({ metadata: {} }) } as never,
       { findById: vi.fn().mockResolvedValue({ id: 'thread_1', userId: 'owner_1' }) } as never,
       store as never,
       { build: vi.fn().mockResolvedValue({ context: { systemPrompt: 'base' } }) } as never,

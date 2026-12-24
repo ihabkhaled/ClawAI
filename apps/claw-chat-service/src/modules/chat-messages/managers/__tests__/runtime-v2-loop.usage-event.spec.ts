@@ -173,7 +173,10 @@ describe('RuntimeV2LoopManager usage events (F108)', () => {
       }),
     };
     const loop = new RuntimeV2LoopManager(
-      { create: vi.fn().mockResolvedValue({}) } as never,
+      {
+        create: vi.fn().mockResolvedValue({}),
+        findById: vi.fn().mockResolvedValue({ metadata: {} }),
+      } as never,
       { findById: vi.fn().mockResolvedValue({ userId: 'owner_1' }) } as never,
       store as never,
       { build: vi.fn().mockResolvedValue({ context: { systemPrompt: 'base' } }) } as never,

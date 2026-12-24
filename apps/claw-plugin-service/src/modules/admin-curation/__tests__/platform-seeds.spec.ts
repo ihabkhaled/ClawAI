@@ -240,6 +240,12 @@ describe('platform seeds (data)', () => {
     );
   });
 
+  it('reads the Atlassian catalogue without asking but still asks before executeRead', () => {
+    const read = PLATFORM_SEED_BY_SLUG.get('atlassian')?.readTools ?? [];
+    expect(read).toContain('discover');
+    expect(read).not.toContain('executeRead');
+  });
+
   it('never lists a vendor tool known to write, send or remove as READ', () => {
     const everyReadTool = PLATFORM_SEEDS.flatMap((seed) => seed.readTools ?? []);
     for (const name of KNOWN_WRITE_TOOLS) expect(everyReadTool).not.toContain(name);
