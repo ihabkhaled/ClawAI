@@ -24,7 +24,11 @@ export interface RuntimeProtocolDescriptor {
   readonly features: RuntimeProtocolFeatures;
   readonly limits: RuntimeProtocolLimits;
   readonly preferred: RuntimeProtocolVersion;
-  readonly startFields: RuntimeProtocolStartFields;
   readonly transports: readonly RuntimeProtocolTransport[];
   readonly versions: readonly RuntimeProtocolVersion[];
+}
+
+/** Sent only to a client that asks for it: older clients reject a key they do not know. */
+export interface RuntimeProtocolStartDescriptor extends RuntimeProtocolDescriptor {
+  readonly startFields: RuntimeProtocolStartFields;
 }

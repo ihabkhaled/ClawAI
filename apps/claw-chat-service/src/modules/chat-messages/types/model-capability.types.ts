@@ -14,6 +14,8 @@ export type ModelsSnapshotEntry = {
   modalitiesIn?: string[];
   /** The model's output ceiling, when the catalog knows it (ADR-125). */
   maxOutputTokens?: number | null;
+  /** The whole context window, when the vendor publishes it. */
+  contextWindowTokens?: number | null;
   exposure?: string;
   kind?: string;
   /** F093: prompt caching switched on for this model by an administrator. */

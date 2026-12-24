@@ -285,3 +285,18 @@ longest legal values, and log a reply that fails the check as a contract error, 
 - **Cause.** The vendor was missing from the provider table, so no native tools were sent. The log said so on every call.
 - **Lesson.** Before translating or repairing a model's output, read what the request carried: `grep 'no known native tool surface'`.
 - **Related.** [chat guide, native tool calling](../docs/04-backend/service-guide-chat.md).
+
+## An agent that reads the same files again and again has too little memory (2026-12-24)
+
+- **Symptom.** 140 tool calls, the same four files opened about 20 times each, no file changed, the spending cap reached.
+- **Cause.** The model's window was unknown to routing-service, so each prompt was cut to about 24,000 tokens.
+- **Lesson.** Before blaming the model, read `truncateToTokenBudget` and `no routing row` in the chat-service log.
+- **Related.** [ADR-086 addendum](../docs/13-adr/adr-086-conversational-context-composer.md).
+
+## Never add a key to an answer that released clients parse strictly (2026-12-24)
+
+- **Symptom.** Installed coding agents fell back to the old chat engine and said the server is out of date.
+- **Cause.** The runtime protocol answer gained `startFields`; the extension rejects the whole answer on one unknown key.
+- **Lesson.** Released clients cannot be changed. Send a new key only to a client that asks for it, and test the exact answer
+  against the last released parser, not only against the new one.
+- **Related.** [agent guide, runtime protocol answer](../docs/04-backend/service-guide-agent.md).

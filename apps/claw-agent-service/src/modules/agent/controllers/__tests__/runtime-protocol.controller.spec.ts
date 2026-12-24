@@ -1,4 +1,4 @@
-import { vi, describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { IS_PUBLIC_KEY } from '@claw/shared-auth';
 import { RuntimeProtocolController } from '../runtime-protocol.controller';
 import { RuntimeProtocolService } from '../../services/runtime-protocol.service';
@@ -12,6 +12,7 @@ describe('RuntimeProtocolController', () => {
 
     expect(controller.getProtocol()).toBe(descriptor);
     expect(getDescriptor).toHaveBeenCalledTimes(1);
+    expect(controller.getProtocol('start-fields')).toHaveProperty('startFields');
     expect(Reflect.getMetadata(IS_PUBLIC_KEY, RuntimeProtocolController)).not.toBe(true);
     expect(Reflect.getMetadata(IS_PUBLIC_KEY, controller.getProtocol)).not.toBe(true);
   });

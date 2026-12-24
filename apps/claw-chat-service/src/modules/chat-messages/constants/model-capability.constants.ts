@@ -62,6 +62,8 @@ export const modelsSnapshotResponseSchema = z.object({
       modalitiesIn: z.array(z.string()).optional(),
       // Smaller of the catalog's and the learned output ceiling (ADR-125).
       maxOutputTokens: z.number().int().positive().nullish(),
+      // What the vendor publishes; routing-service has no row for a gateway model.
+      contextWindowTokens: z.number().int().positive().nullish(),
       exposure: z.string().optional(),
       kind: z.string().optional(),
       // F093: the administrator's per-model prompt-caching switch. Absent (an
