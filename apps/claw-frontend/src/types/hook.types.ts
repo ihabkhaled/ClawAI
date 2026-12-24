@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 
 import type { ToastData } from '@/components/ui/use-toast';
@@ -1016,6 +1017,12 @@ export type UseSidebarControllerReturn = {
   close: () => void;
   handleOverlayClick: () => void;
   items: SidebarItem[];
+};
+
+export type UseDrawerLinkReturn = {
+  /** True while the drawer is open: the link takes over the drawer's history entry. */
+  replace: boolean;
+  onClick: (event: MouseEvent<HTMLAnchorElement>) => void;
 };
 
 export type UseSidebarNavItemStateReturn = {

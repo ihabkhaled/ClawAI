@@ -11,7 +11,7 @@ const base = process.env['DR_BROWSER_WEB'] ?? 'http://127.0.0.1:3210';
 export default defineConfig({
   testDir: './tests/e2e',
   testMatch:
-    /plugin-(connect-and-consent-cards|connections-page|connections-matrix|connections-states)\.spec\.ts/u,
+    /(plugin-(connect-and-consent-cards|connections-page|connections-matrix|connections-states)|mobile-menu)\.spec\.ts/u,
   fullyParallel: false,
   workers: 1,
   retries: 0,

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 
+import { useDrawerLink } from '@/hooks/layout/use-drawer-link';
 import { useTranslation } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { MobileBottomNavLinkProps } from '@/types/mobile-bottom-nav.types';
@@ -11,10 +12,12 @@ export function MobileBottomNavItem({
   isActive,
 }: MobileBottomNavLinkProps): React.ReactElement {
   const { t } = useTranslation();
+  const drawerLink = useDrawerLink(item.href);
 
   return (
     <Link
       href={item.href}
+      {...drawerLink}
       aria-current={isActive ? 'page' : undefined}
       className={cn(
         'touch:text-xs relative flex h-full min-h-11 flex-1 flex-col items-center justify-center gap-1 px-1 text-center text-[10px] leading-tight font-medium transition-colors sm:text-xs',

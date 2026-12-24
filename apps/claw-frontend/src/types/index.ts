@@ -674,6 +674,7 @@ export type {
   UseVirtualizedThreadsParams,
   UseFileUploadZoneStateReturn,
   UseGlobalSearchControllerReturn,
+  UseDrawerLinkReturn,
   UseSidebarControllerReturn,
   UseSidebarVisibleItemsReturn,
   UseReplayLabPageReturn,

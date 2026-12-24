@@ -13,7 +13,8 @@ import { filterMobileBottomNavItems } from '@/utilities/sidebar-visibility.utili
  *
  * Wires three pieces of state together for the renderer:
  * - `pathname`         current route (used to compute active state),
- * - `openSidebar`      opens the full sidebar drawer (powers the "More" button),
+ * - `toggleSidebar`    opens the full sidebar drawer, or closes it (the "More" button),
+ * - `isSidebarOpen`    whether that drawer is open now,
  * - `isActive(href)`   exact or descendant match against the current route.
  *
  * Active matching mirrors the sidebar's `SidebarNavItem` logic: a tab whose
@@ -23,7 +24,8 @@ import { filterMobileBottomNavItems } from '@/utilities/sidebar-visibility.utili
  */
 export function useMobileBottomNav(): UseMobileBottomNavReturn {
   const pathname = useAppPathname();
-  const openSidebar = useSidebarStore((state) => state.open);
+  const toggleSidebar = useSidebarStore((state) => state.toggle);
+  const isSidebarOpen = useSidebarStore((state) => state.isOpen);
   const { can } = usePermissions();
   const { has } = usePlanFeatures();
 
@@ -37,9 +39,5 @@ export function useMobileBottomNav(): UseMobileBottomNavReturn {
     [pathname],
   );
 
-  const handleOpenSidebar = useCallback((): void => {
-    openSidebar();
-  }, [openSidebar]);
-
-  return { items, pathname, openSidebar: handleOpenSidebar, isActive };
+  return { items, pathname, toggleSidebar, isSidebarOpen, isActive };
 }

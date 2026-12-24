@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
 
 export function MobileBottomNav(): React.ReactElement {
   const { t } = useTranslation();
-  const { items, openSidebar, isActive } = useMobileBottomNav();
+  const { items, toggleSidebar, isSidebarOpen, isActive } = useMobileBottomNav();
 
   return (
     <nav
@@ -37,8 +37,9 @@ export function MobileBottomNav(): React.ReactElement {
             variant="unstyled"
             size="unstyled"
             type="button"
-            onClick={openSidebar}
+            onClick={toggleSidebar}
             aria-label={t('nav.more')}
+            aria-expanded={isSidebarOpen}
             className={cn(
               'touch:text-xs relative flex h-full min-h-11 w-full flex-col items-center justify-center gap-1 px-1 text-center text-[10px] leading-tight font-medium sm:text-xs',
               'text-muted-foreground hover:text-foreground transition-colors',

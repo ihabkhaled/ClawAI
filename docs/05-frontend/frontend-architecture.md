@@ -155,7 +155,7 @@ Minimal client-only state is stored in Zustand stores with `persist` middleware 
 | Store              | Purpose                                                         | Persisted              |
 | ------------------ | --------------------------------------------------------------- | ---------------------- |
 | `auth.store.ts`    | Access token (memory only), user object, `isAuthenticated` flag | Yes, without any token |
-| `sidebar.store.ts` | Sidebar expanded/collapsed state                                | Yes                    |
+| `sidebar.store.ts` | Whether the menu drawer is open (small screens)                 | No                     |
 | `log.store.ts`     | Log page filter state (level, service, date range)              | No                     |
 
 ### 3.3 Component State -- React Hooks

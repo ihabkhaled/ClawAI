@@ -124,6 +124,22 @@ Sending needs words **or** files (`hasSendableInput`). An attachment-only send
 is stored with empty text and renders as its attachments alone; chat-service
 tells the model to respond to the attachment (rule 42).
 
+### The menu on small screens, and the version (2026-12-24)
+
+- **One order.** `MOBILE_BOTTOM_NAV_ITEMS` is filtered out of `SIDEBAR_NAV_ITEMS`, so the bottom bar, the drawer and
+  the desktop rail share order, labels and icons. To move a tab, move it in the side navigation.
+- **Four ways to close the drawer:** X, the dark area, the phone's Back button, and a second press on More.
+- **Back** works because opening the drawer adds one history entry (`use-drawer-back-button.ts`); closing it any
+  other way removes that entry. The entry copies the router's own state: Next.js reloads the page on an entry it does
+  not know.
+- **Menu links** use `use-drawer-link.ts`: while the drawer is open they _replace_ its entry, so no dead Back press is
+  left, and a link to the current page only closes the drawer. Give any new link inside the drawer the same hook.
+- **The version** sits in the top bar next to the copyright notice at every width (`topbar-version`). On a narrow bar
+  it wraps under the notice; it is never hidden or cut.
+
+Proved in a real browser by `tests/e2e/mobile-menu.spec.ts`:
+`scripts/qa/connections-browser/run.sh all mobile-menu`.
+
 ### A short viewport: a phone in landscape (2026-09-25)
 
 The live device matrix failed at 740×360. The height chain there was:

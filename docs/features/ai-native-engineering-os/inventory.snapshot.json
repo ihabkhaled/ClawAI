@@ -11540,7 +11540,7 @@
           "file": "rules/39-worktree-branch-completion-pr-and-release-notes.md"
         },
         {
-          "bytes": 30354,
+          "bytes": 30793,
           "file": "rules/40-chat-surface-layout-and-composer.md"
         },
         {
@@ -15546,7 +15546,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1528
+        "testFiles": 1531
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -16683,7 +16683,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5281,
+    "totalTestFiles": 5284,
     "workspaceCount": 36
   }
 }

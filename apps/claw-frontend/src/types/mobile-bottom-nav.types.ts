@@ -26,8 +26,10 @@ export type UseMobileBottomNavReturn = {
   items: readonly MobileBottomNavItem[];
   /** The current route, used by the renderer to compute active state. */
   pathname: string;
-  /** Opens the full sidebar (used by the "More" button). */
-  openSidebar: () => void;
+  /** Opens the full sidebar, or closes it when it is open (the "More" button). */
+  toggleSidebar: () => void;
+  /** Whether the full sidebar is open now. */
+  isSidebarOpen: boolean;
   /** Whether a given href should render as the active tab. */
   isActive: (href: string) => boolean;
 };
