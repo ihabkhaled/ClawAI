@@ -405,6 +405,16 @@ Spec: [video-voice-and-vendor-tools-spec.md](video-voice-and-vendor-tools-spec.m
   the [local artifacts policy](../08-runtime-devops/local-artifacts-policy.md).
 - **History:** 2026-12-24 created; description written the same day.
 
+### REQ-OPS-002
+
+- **Statement:** A full backup is taken before and after every release, with or without a database migration.
+- **Status:** current · **Priority:** high
+- **Source:** owner order, 2026-12-15. Decision: [ADR-304](../13-adr/adr-304-production-backups-and-disk-hygiene.md).
+- **Acceptance:** a release does not go ahead without the first backup; a failed second backup is visible on the release run; an
+  emergency override exists ([runbook](../11-runbooks/runbook-backups.md)).
+- **Current state:** built 2026-12-24; not yet proven on a real release. A host without the backup tool warns and deploys.
+- **History:** 2026-12-24 recorded from the 2026-12-15 order.
+
 ## Dropped or parked by the owner: do not propose again
 
 | Date       | What                                                      | Decision                                                    |

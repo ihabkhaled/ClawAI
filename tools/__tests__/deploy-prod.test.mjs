@@ -1414,22 +1414,85 @@ test('a stuck scanner is named with its marker and override, and the override re
 
 // ─── release backups (owner order 2026-12-14) ───
 
-test('a pre-release backup is wanted for a migration or a first deployment, nothing else', () => {
-  const carries = (files, firstDeployment = '0') =>
+test('the pre-release backup is taken once for every release', () => {
+  const before = ({
+    services = 'auth-service',
+    images = '',
+    scanner = 0,
+    oldSha = 'abc',
+    newSha = 'def',
+    exit = 0,
+    skip = '0',
+    conf = '.',
+  }) =>
     runBash(
       [
-        bashFunction('release_carries_migrations'),
-        'CHANGED_FILES_FILE=$(mktemp)',
-        `printf '%s\\n' ${files.map((file) => `'${file}'`).join(' ')} >"$CHANGED_FILES_FILE"`,
-        `FIRST_DEPLOYMENT=${firstDeployment}`,
-        'release_carries_migrations && echo yes || echo no',
-        'rm -f "$CHANGED_FILES_FILE"',
+        bashFunction('release_changes_production'),
+        bashFunction('release_backup_wanted'),
+        bashFunction('backup_before_release'),
+        'log() { echo "$*"; }; err() { echo "$*"; }; section() { echo "$*"; }',
+        'die() { echo "DIED: $*"; exit 0; }',
+        'release_version_of() { echo 1.2.3; }',
+        `run_release_backup() { echo "BACKUP $1 $2"; return ${exit}; }`,
+        `PLAN_SERVICES=(${services})`,
+        `PLAN_IMAGE_SERVICES=(${images})`,
+        `PLAN_CLAMAV=${scanner}`,
+        `DEPLOYMENT_PREVIOUS_SHA='${oldSha}'`,
+        `DEPLOYMENT_TARGET_SHA='${newSha}'`,
+        `SKIP_BACKUP=${skip}`,
+        `BACKUP_CONF_DIR='${conf}'`,
+        `backup_before_release '${oldSha}'`,
+        'echo RECREATE',
       ].join('\n'),
-    ).trim();
-  assert.equal(carries(['apps/claw-chat-service/prisma/migrations/2026_x/migration.sql']), 'yes');
-  assert.equal(carries(['apps/claw-chat-service/prisma/schema.prisma']), 'no');
-  assert.equal(carries(['apps/claw-chat-service/src/main.ts']), 'no');
-  assert.equal(carries([''], '1'), 'yes');
+    );
+  const taken = (out) => out.match(/^BACKUP .*$/gmu) ?? [];
+
+  // Whether the release carries a migration is not asked, so both get exactly one.
+  const release = before({});
+  assert.deepEqual(taken(release), ['BACKUP pre-release 1.2.3']);
+  assert.match(release, /RECREATE/u);
+  assert.deepEqual(taken(before({ oldSha: '' })), ['BACKUP pre-release 0.0.0'], 'first deployment');
+
+  // 1 = a failed tool, a disk below its floor included; 75 = lock not obtained; 124 = timed out.
+  for (const exit of [1, 75, 124]) {
+    const failed = before({ exit });
+    assert.match(failed, new RegExp(`DIED: the pre-release backup failed \\(exit ${exit}\\)`, 'u'));
+    assert.doesNotMatch(failed, /RECREATE/u);
+  }
+
+  assert.deepEqual(taken(before({ skip: '1' })), []);
+  assert.deepEqual(taken(before({ conf: './no-such-directory' })), []);
+  // A release that rebuilds nothing (docs, nginx, the scanner, image-only containers) is a release too.
+  assert.deepEqual(taken(before({ services: '' })), ['BACKUP pre-release 1.2.3']);
+  // Deploying the commit that is already live is not one, unless a container is still owed a recreate.
+  const rerun = { services: '', oldSha: 'abc', newSha: 'abc' };
+  assert.deepEqual(taken(before(rerun)), []);
+  assert.equal(taken(before({ ...rerun, images: 'grafana' })).length, 1);
+  assert.equal(taken(before({ ...rerun, scanner: 1 })).length, 1);
+});
+
+test('a release without its backups is flagged on the workflow run, and a late failure changes nothing', () => {
+  const after = ({ exit = 0, skip = '0' }) =>
+    runBash(
+      [
+        'set -e',
+        bashFunction('release_changes_production'),
+        bashFunction('release_backup_wanted'),
+        bashFunction('backup_after_release'),
+        'log() { echo "$*"; }; err() { echo "$*"; }; section() { echo "$*"; }',
+        `run_release_backup() { return ${exit}; }`,
+        'PLAN_SERVICES=(auth-service); PLAN_IMAGE_SERVICES=(); PLAN_CLAMAV=0',
+        'DEPLOYMENT_PREVIOUS_SHA=abc; DEPLOYMENT_TARGET_SHA=def; DEPLOYMENT_VERSION=1.2.4',
+        `SKIP_BACKUP=${skip}; BACKUP_CONF_DIR=.`,
+        'backup_after_release',
+        'echo "STATUS $?"',
+      ].join('\n'),
+    );
+  // A line that starts with ::warning becomes an annotation on the GitHub run.
+  assert.match(after({ exit: 124 }), /^::warning title=Post-release backup failed::.*124/mu);
+  assert.match(after({ exit: 124 }), /^STATUS 0$/mu);
+  assert.match(after({ skip: '1' }), /^::warning title=No release backup::/mu);
+  assert.doesNotMatch(after({}), /::warning/u);
 });
 
 test('the deployer calls the backup tool only with arguments the tool accepts', () => {
