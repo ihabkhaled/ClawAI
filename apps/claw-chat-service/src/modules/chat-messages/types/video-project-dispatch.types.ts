@@ -75,6 +75,8 @@ export interface VideoProjectTurn {
   intent: TurnIntentPayload;
   userText: string;
   seconds: number;
+  /** The length the user named; absent when they named none and the admin default applies. */
+  askedSeconds?: number;
   language: string;
   locale: ConfirmationLocale;
   limits: VideoProjectLimitsAnswer;

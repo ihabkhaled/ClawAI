@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 
 import type { ChatMessage } from '../../../../generated/prisma';
 import type { AssembledContext } from '../../types/context.types';
-import { buildDirectorModel, chatModelOf } from '../video-director-model.utility';
+import { buildDirectorModel, chatModelOf, pickedModelPart } from '../video-director-model.utility';
 
 const message = (
   id: string,
@@ -53,7 +53,37 @@ describe('chatModelOf', () => {
   });
 });
 
+describe('pickedModelPart', () => {
+  const thread = { preferredProvider: 'ANTHROPIC', preferredModel: 'fake-claude' };
+
+  it('names the chat model the user picked', () => {
+    expect(pickedModelPart({ ...thread, routingMode: 'MANUAL_MODEL' })).toEqual({
+      pickedModel: { provider: 'ANTHROPIC', model: 'fake-claude' },
+    });
+  });
+
+  it.each([
+    { ...thread, routingMode: 'AUTO' as const },
+    { ...thread, routingMode: 'MANUAL_MODEL' as const, preferredModel: null },
+    { ...thread, routingMode: 'MANUAL_MODEL' as const, preferredProvider: 'VIDEO_GROK' },
+  ])('names nothing for $routingMode $preferredProvider $preferredModel', (row) => {
+    expect(pickedModelPart(row)).toEqual({});
+  });
+});
+
 describe('buildDirectorModel', () => {
+  it('lets the picked model direct on the first message, before any answer exists', async () => {
+    const callProvider = vi.fn().mockResolvedValue({ content: '{"ok":true}' });
+    const ask = buildDirectorModel({
+      context: contextOf([message('m1', 'USER')]),
+      routingMode: 'MANUAL_MODEL',
+      pickedModel: { provider: 'ANTHROPIC', model: 'fake-claude' },
+      callProvider,
+    });
+    expect(await ask?.({ system: 's', user: 'a fox', maxOutputTokens: 900 })).toBe('{"ok":true}');
+    expect(callProvider.mock.calls[0]?.slice(0, 2)).toEqual(['ANTHROPIC', 'fake-claude']);
+  });
+
   const call = { system: 'write the board', user: 'a fox', maxOutputTokens: 900 };
 
   it.each(REAL_MODELS)(

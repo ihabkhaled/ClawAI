@@ -1,4 +1,5 @@
 import { getConnectorPreset } from '@claw/shared-utilities';
+import type { OpenRouterSpeechVoices } from '../types/speech.types';
 import type { PaygReleaseReason, PlanFeature } from '@claw/shared-entitlements';
 
 import { ENTITLEMENTS_TIMEOUT_MS } from '../../../common/constants';
@@ -90,6 +91,54 @@ export const OPENROUTER_SPEECH_PATH = '/audio/speech';
 /** An OpenRouter model id is `vendor/model`. */
 export const OPENROUTER_MODEL_SEPARATOR = '/';
 export const OPENROUTER_SPEECH_RESPONSE_FORMAT = 'mp3';
+
+// invariant(vendor-catalog): `supported_voices` of OpenRouter's public list (GET /models?output_modalities=speech,
+// read 2026-12-24); the same lists image-service keeps. OpenRouter refuses a call with no voice.
+const OPENROUTER_ELEVENLABS_VOICES: OpenRouterSpeechVoices = {
+  defaultVoice: 'sarah',
+  voices: [
+    'george',
+    'sarah',
+    'adam',
+    'alice',
+    'bella',
+    'bill',
+    'brian',
+    'callum',
+    'charlie',
+    'chris',
+    'daniel',
+    'eric',
+    'harry',
+    'jessica',
+    'laura',
+    'liam',
+    'lily',
+    'matilda',
+    'river',
+    'roger',
+    'will',
+  ],
+};
+// invariant(vendor-catalog): all of qwen-audio-3.1-tts-plus, and the same four on the flash model
+const OPENROUTER_QWEN_VOICES: OpenRouterSpeechVoices = {
+  defaultVoice: 'longanhuan_v3.1',
+  voices: ['longanhuan_v3.1', 'longanlingxin_v3.1', 'longanfengyue_v3.1', 'xunanchuan_v3.1'],
+};
+/** Every ElevenLabs model on OpenRouter lists the same voices. */
+export const OPENROUTER_ELEVENLABS_PREFIX = 'elevenlabs/';
+/** Keyed by model id, or by the ElevenLabs prefix. A model that is not here is sent no voice. */
+export const OPENROUTER_SPEECH_VOICES: ReadonlyMap<string, OpenRouterSpeechVoices> = new Map([
+  [OPENROUTER_ELEVENLABS_PREFIX, OPENROUTER_ELEVENLABS_VOICES],
+  ['qwen/qwen-audio-3.1-tts-plus', OPENROUTER_QWEN_VOICES],
+  ['qwen/qwen-audio-3.1-tts-flash', OPENROUTER_QWEN_VOICES],
+  ['x-ai/grok-voice-tts-1.0', { defaultVoice: 'eve', voices: ['eve', 'ara', 'rex', 'sal', 'leo'] }],
+]);
+// invariant(security): bounds how much text a vendor can write into our logs
+export const SPEECH_VENDOR_MESSAGE_MAX_CHARACTERS = 300;
+/** Key-shaped tokens a vendor may echo back in a refusal. */
+export const SPEECH_SECRET_SHAPES =
+  /\b(?:AIza[\w-]{10,}|sk-[\w-]{10,}|xai-[\w-]{10,}|Bearer\s+\S+)/gu;
 
 // ── The default voice list: image-service's AUDIO_AUTO speech list ──────────────────────────────────
 /**

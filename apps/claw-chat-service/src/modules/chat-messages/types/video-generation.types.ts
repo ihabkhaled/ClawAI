@@ -1,3 +1,5 @@
+import type { VideoProjectDispatchInput } from './video-project-dispatch.types';
+
 /** The body chat-service sends to image-service's internal video route (ADR-137). */
 export type VideoGenerateRequest = {
   prompt: string;
@@ -24,6 +26,15 @@ export type VideoTurnIdentity = {
   model: string;
   startTime: number;
   usedFallback: boolean;
+};
+
+/** One chat turn that asks for a video. */
+export type VideoTurnInput = VideoProjectDispatchInput & { isAutoMode: boolean };
+
+/** The planner's reading of one request. */
+export type PlannedVideoShot = {
+  prompt: string;
+  severalScenes: boolean;
 };
 
 export type VideoGenerateResponse = {

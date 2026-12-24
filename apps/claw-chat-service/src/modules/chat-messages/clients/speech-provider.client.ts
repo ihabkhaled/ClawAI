@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { declaredHost } from '@claw/shared-utilities';
 
 import { SpeechProvider } from '../../../common/enums';
@@ -35,6 +35,7 @@ import {
   speechProviderBaseUrl,
   xaiSpeechUrl,
 } from '../utilities/speech-provider-url.utility';
+import { speechVendorMessage } from '../utilities/speech-vendor-error.utility';
 import { looksLikeWav, pcm16ToWav, pcmSampleRate } from '../utilities/wav-audio.utility';
 
 /**
@@ -55,6 +56,8 @@ import { looksLikeWav, pcm16ToWav, pcmSampleRate } from '../utilities/wav-audio.
  */
 @Injectable()
 export class SpeechProviderClient {
+  private readonly logger = new Logger(SpeechProviderClient.name);
+
   async synthesize(request: SpeechProviderRequest): Promise<SynthesizedAudio> {
     switch (request.candidate.provider) {
       case SpeechProvider.GEMINI:
@@ -98,7 +101,7 @@ export class SpeechProviderClient {
     });
   }
 
-  /** OpenRouter `POST /audio/speech` (`vendor/model`, e.g. ElevenLabs): MP3 bytes, no usage; no voice sent when none is set. */
+  /** OpenRouter `POST /audio/speech` (`vendor/model`, e.g. ElevenLabs): MP3 bytes, no usage; no voice only for a model with no list. */
   private async openRouter(request: SpeechProviderRequest): Promise<SynthesizedAudio> {
     const base = speechProviderBaseUrl(SpeechProvider.OPENROUTER, request.baseUrl);
     return this.binarySpeech(request, 'OpenRouter', base, openRouterSpeechUrl(base), {
@@ -127,6 +130,12 @@ export class SpeechProviderClient {
         signal: request.signal,
       }),
     );
+    if (!response.ok) {
+      const words = speechVendorMessage(response.body, [request.apiKey, request.text]);
+      this.logger.warn(
+        `speech: model=${request.candidate.model} voice=${request.voice} status=${String(response.status)} vendor="${words}"`,
+      );
+    }
     if (!response.ok && isOpenAiRateLimited(response.status, response.body)) {
       throw new SpeechProviderError(
         `${label} speech rate limited`,

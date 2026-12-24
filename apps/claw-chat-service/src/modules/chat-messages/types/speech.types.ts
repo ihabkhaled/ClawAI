@@ -301,3 +301,15 @@ export type SpeechJobProgress = {
 export type SpeechCancelWatch = {
   stop: () => void;
 };
+
+/** The voices one OpenRouter speech model takes, and the one sent when the user picked none of them. */
+export type OpenRouterSpeechVoices = {
+  defaultVoice: string;
+  voices: readonly string[];
+};
+
+/** The error body a speech vendor answers with (OpenAI, OpenRouter and xAI dialects). */
+export type SpeechVendorErrorBody = {
+  error?: string | { message?: string };
+  message?: string;
+};

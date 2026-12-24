@@ -108,6 +108,7 @@ describe('MediaLinkClient', () => {
 
   it.each([
     ['INSUFFICIENT_CREDIT', MediaTranscriptRefusal.NO_CREDIT],
+    ['PROVIDER_COST_BUDGET_EXCEEDED', MediaTranscriptRefusal.PLAN_LIMIT],
     ['CREDIT_CHECK_UNAVAILABLE', MediaTranscriptRefusal.CREDIT_CHECK_UNAVAILABLE],
     [undefined, null],
     ['SOMETHING_NEW', null],

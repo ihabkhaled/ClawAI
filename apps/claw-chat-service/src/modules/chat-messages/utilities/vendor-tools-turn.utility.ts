@@ -96,18 +96,16 @@ export function buildVendorToolsTurn(input: VendorToolsTurnInput): VendorToolsTu
     };
   }
   if (provider === 'GEMINI') {
-    // Search and code in one request is not verified for Gemini, so a turn that may search runs search only.
-    const sent = search ?? code;
+    // Google documents search and code execution together; a model that refuses the pair gets the one retry
+    // without vendor tools. The model then picks by what the question needs.
     return {
-      geminiServerTools:
-        search === undefined
-          ? { googleSearch: false, urlContext: false, codeExecution: true }
-          : { googleSearch: true, urlContext: false, codeExecution: false },
-      vendorToolsHoldTokens:
-        sent === undefined
-          ? 0
-          : vendorToolsHoldTokens([sent], input.settings, input.inputPerMillionMicroUsd, false),
-      vendorToolsPlan: { ...plan, codeMax: search === undefined ? plan.codeMax : 0 },
+      geminiServerTools: {
+        googleSearch: search !== undefined,
+        urlContext: false,
+        codeExecution: code !== undefined,
+      },
+      vendorToolsHoldTokens: holdTokens,
+      vendorToolsPlan: plan,
     };
   }
   return undefined;

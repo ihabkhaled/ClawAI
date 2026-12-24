@@ -39,6 +39,8 @@ function request(over: Partial<VendorToolRequest> = {}): VendorToolRequest {
     answerCall: true,
     otherToolsOffered: false,
     ownSearchRan: false,
+    webOff: false,
+    connectedApp: false,
     rates: { searchCallMicroUsd: 10_000, codeRunMicroUsd: 5_000 },
     settings: SETTINGS,
     ...over,
@@ -149,6 +151,16 @@ describe('decideVendorTool', () => {
     const grok = decideVendorTool(request({ provider: 'GROK' }));
     expect(openai).toMatchObject({ capField: VendorToolCapField.MAX_TOOL_CALLS });
     expect(grok).toMatchObject({ allowed: true, capField: null });
+  });
+
+  it.each([
+    [{ webOff: true }, VendorToolDenyReason.WEB_OFF],
+    [{ connectedApp: true }, VendorToolDenyReason.CONNECTED_APP],
+  ])('refuses the search, not the code, on %j', (override, reason) => {
+    expect(decideVendorTool(request(override))).toMatchObject({ allowed: false, reason });
+    expect(
+      decideVendorTool(request({ ...override, kind: VendorToolKind.CODE_EXECUTION })),
+    ).not.toMatchObject({ reason });
   });
 
   it('refuses a call that is not the answer, one with other tools, and a search after our own search', () => {

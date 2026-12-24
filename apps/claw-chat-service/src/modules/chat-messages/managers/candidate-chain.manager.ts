@@ -402,7 +402,9 @@ export class CandidateChainManager {
     const escalation = await this.review.maybeEscalateFastPath(
       response,
       args.candidate,
-      args.context,
+      // What the first answer read, search-first results and its "already searched" mark included, so no second
+      // search is paid for; only the fast path's citation trim is undone.
+      { ...args.executionContext, workspaceCitations: args.context.workspaceCitations },
       args.payload,
       args.executionOptions,
       args.threadSettings,

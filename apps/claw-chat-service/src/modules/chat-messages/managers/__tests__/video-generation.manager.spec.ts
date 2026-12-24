@@ -51,7 +51,10 @@ describe('VideoGenerationManager', () => {
       IMAGE_SERVICE_URL: 'http://image.test',
     } as unknown as ReturnType<typeof AppConfig.get>);
     hasPlanFeatureFor = vi.fn().mockResolvedValue(true);
-    askPlanner = vi.fn().mockResolvedValue('A calm shot of the ocean at sunrise, slow pan.');
+    askPlanner = vi.fn().mockResolvedValue({
+      prompt: 'A calm shot of the ocean at sunrise, slow pan.',
+      severalScenes: false,
+    });
     mockedHttp.mockResolvedValue({
       ok: true,
       status: 201,

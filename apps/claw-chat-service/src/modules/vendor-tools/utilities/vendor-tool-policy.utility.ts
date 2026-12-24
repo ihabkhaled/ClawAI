@@ -67,6 +67,12 @@ export function decideVendorTool(request: VendorToolRequest): VendorToolDecision
   }
   if (request.codingAgent) return denied(kind, VendorToolDenyReason.CODING_AGENT);
   if (!request.answerCall) return denied(kind, VendorToolDenyReason.NOT_AN_ANSWER);
+  if (kind === VendorToolKind.WEB_SEARCH && request.webOff) {
+    return denied(kind, VendorToolDenyReason.WEB_OFF);
+  }
+  if (kind === VendorToolKind.WEB_SEARCH && request.connectedApp) {
+    return denied(kind, VendorToolDenyReason.CONNECTED_APP);
+  }
   if (request.otherToolsOffered) return denied(kind, VendorToolDenyReason.OTHER_TOOLS);
   if (!request.paidPlan && !settings.freePlanEnabled) {
     return denied(kind, VendorToolDenyReason.PLAN);

@@ -153,6 +153,11 @@ export type AssembledContext = {
    */
   researchRequested: boolean;
   /**
+   * Search-first asked the search providers for this turn, whatever came back. Its results ride in the system prompt, not
+   * in `researchEvidence`, so this is how the vendor's own search knows not to run a second, paid one.
+   */
+  ownSearchRan?: boolean;
+  /**
    * Which tools actually ran: `web_search`, `web_fetch`, `web_fetch:user_url`,
    * `web_extract`, `search:<provider>`.
    *

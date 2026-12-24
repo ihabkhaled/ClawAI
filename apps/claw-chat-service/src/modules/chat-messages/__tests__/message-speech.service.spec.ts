@@ -1572,7 +1572,7 @@ describe('Read aloud on the AUDIO_AUTO speech list', () => {
     expect(request.voice).toBe('Puck');
   });
 
-  it('Grok reads with its default voice, ElevenLabs with none (its own default)', async () => {
+  it('Grok and ElevenLabs each read with their default voice', async () => {
     const harness = build({ candidates: [], chain: CHAIN, voice: null });
     harness.providerSynthesize
       .mockRejectedValueOnce(new SpeechProviderError('down', 503, false))
@@ -1582,7 +1582,7 @@ describe('Read aloud on the AUDIO_AUTO speech list', () => {
     const voices = harness.providerSynthesize.mock.calls.map(
       (call: unknown[]) => (call[0] as SpeechProviderRequest).voice,
     );
-    expect(voices).toEqual(['eve', '']);
+    expect(voices).toEqual(['eve', 'sarah']);
   });
 
   it('is available when only the chain has a configured voice', async () => {

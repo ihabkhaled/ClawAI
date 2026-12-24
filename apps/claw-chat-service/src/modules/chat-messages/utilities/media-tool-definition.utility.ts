@@ -33,6 +33,7 @@ import { RUNTIME_V2_SCHEMA_VERSION } from '../constants/runtime-v2.constants';
 import { MEDIA_TOOL_ARG_SCHEMA } from '../dto/media-tool-args.dto';
 import { type ToolDefinitionDto, toolDefinitionSchema } from '../dto/runtime-v2.dto';
 import { MediaKind } from '../enums/media-kind.enum';
+import { VideoSceneCount } from '../enums/video-scene-count.enum';
 import type {
   MediaStartRequest,
   MediaTarget,
@@ -93,6 +94,7 @@ export function parseMediaToolArgs(kind: MediaKind, raw: unknown): MediaToolArgs
       durationSeconds: data['durationSeconds'] as number | undefined,
       aspectRatio: data['aspectRatio'] as MediaToolArgs['aspectRatio'],
       heightPixels: data['heightPixels'] as number | undefined,
+      severalScenes: data['scenes'] === VideoSceneCount.SEVERAL,
       voice: data['voice'] as string | undefined,
       format: data['format'] as string | undefined,
       audioKind: data['kind'] as MediaToolArgs['audioKind'],

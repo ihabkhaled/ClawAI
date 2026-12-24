@@ -1,6 +1,10 @@
 import { LongIoPolicy } from '../../../common/enums/long-io-policy.enum';
 import type { MediaGenerationRef } from '../types/media-tools.types';
-import { labToolMetaPart, readStoredMediaGenerations } from '../utilities/media-metadata.utility';
+import {
+  labToolMetaPart,
+  readStoredContentRefusal,
+  readStoredMediaGenerations,
+} from '../utilities/media-metadata.utility';
 import { raiseTaint, usedOutsideText } from '../utilities/plugin-taint.utility';
 import type { AssembledContext } from '../types/context.types';
 import { attachmentMemoryMetaPart } from '../utilities/attachment-memory.utility';
@@ -267,7 +271,7 @@ export class AnswerRepairManager {
         repairProvider: provider,
         repairModel: model,
         modelSelection: selection,
-        ...labToolMetaPart({ mediaGenerations: source.media }, runContext),
+        ...labToolMetaPart({ mediaGenerations: source.media, ...source.refusal }, runContext),
         ...attachmentMemoryMetaPart(memory),
         ...(transcript === null ? {} : { researchTranscript: transcript }),
       },
@@ -281,12 +285,17 @@ export class AnswerRepairManager {
   private async sourceOf(
     messageId: string | undefined,
     threadId: string,
-  ): Promise<{ media: MediaGenerationRef[]; outsideText: boolean }> {
-    if (messageId === undefined) return { media: [], outsideText: false };
+  ): Promise<{
+    media: MediaGenerationRef[];
+    outsideText: boolean;
+    refusal: ReturnType<typeof readStoredContentRefusal>;
+  }> {
+    if (messageId === undefined) return { media: [], outsideText: false, refusal: {} };
     const source = await this.findSourceInThread(messageId, threadId);
     return {
       media: readStoredMediaGenerations(source?.metadata),
       outsideText: usedOutsideText(source?.metadata),
+      refusal: readStoredContentRefusal(source?.metadata),
     };
   }
 

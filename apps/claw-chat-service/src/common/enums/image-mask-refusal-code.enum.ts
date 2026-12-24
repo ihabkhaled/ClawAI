@@ -12,6 +12,6 @@ export enum ImageMaskRefusalCode {
   PICTURES_DISABLED = 'IMAGE_GENERATION_DISABLED',
   /** The content check refused the request (422): sexual content of real people, or of or involving minors. */
   CONTENT_NOT_ALLOWED = 'CONTENT_NOT_ALLOWED',
-  /** The content check could not answer for a video (503): nothing was started or charged. */
+  /** The content check could not answer (503): nothing was started or charged. */
   CONTENT_CHECK_UNAVAILABLE = 'CONTENT_CHECK_UNAVAILABLE',
 }

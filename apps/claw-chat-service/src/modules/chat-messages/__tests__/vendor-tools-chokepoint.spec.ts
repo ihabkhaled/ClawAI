@@ -55,11 +55,19 @@ const PRICED_ROW = {
   inputPerMillionMicroUsd: 3_000_000,
 };
 
+const userTurn = (metadata: Record<string, unknown> | null): unknown => ({
+  id: 'um-1',
+  threadId: 'th-1',
+  role: 'USER',
+  content: 'latest news?',
+  metadata,
+});
+
 const context = (overrides: Partial<AssembledContext> = {}): AssembledContext =>
   ({
     userId: 'user-1',
     systemPrompt: null,
-    threadMessages: [{ id: 'um-1', threadId: 'th-1', role: 'USER', content: 'latest news?' }],
+    threadMessages: [userTurn({ researchMode: 'AUTO' })],
     memories: [],
     contextPackItems: [],
     fileContents: [],
@@ -301,6 +309,43 @@ describe('vendor tools at the chokepoint', () => {
     withEntitlements(researched);
     await run(build(researched), OFFER, undefined, context({ researchRequested: true }));
     expect(JSON.stringify(bodiesSent().at(-1))).not.toContain('web_search');
+  });
+
+  it.each([null, { researchMode: 'NONE' }])(
+    'sends no vendor search when the user switched web research off (%j)',
+    async (metadata) => {
+      const access = createFakePaygAccessControl();
+      withEntitlements(access);
+      const off = context({ threadMessages: [userTurn(metadata)] as never });
+
+      await run(build(access), OFFER, undefined, off);
+
+      expect(JSON.stringify(bodiesSent()[0]?.['tools'] ?? [])).not.toContain('web_search');
+    },
+  );
+
+  it.each([
+    { ownSearchRan: true },
+    {
+      threadMessages: [userTurn({ researchMode: 'AUTO', research: { runId: 'run-1' } })] as never,
+    },
+  ])('sends no vendor search after our own search ran (%j)', async (overrides) => {
+    const access = createFakePaygAccessControl();
+    withEntitlements(access);
+
+    await run(build(access), OFFER, undefined, context(overrides));
+
+    expect(JSON.stringify(bodiesSent()[0]?.['tools'] ?? [])).not.toContain('web_search');
+  });
+
+  it('sends no vendor search for a turn whose connected app the user declined', async () => {
+    const access = createFakePaygAccessControl();
+    withEntitlements(access);
+    const declined = context({ platformNotices: [{}] as never });
+
+    await run(build(access), OFFER, undefined, declined);
+
+    expect(JSON.stringify(bodiesSent()[0]?.['tools'] ?? [])).not.toContain('web_search');
   });
 
   it('sends no tool for a model with no search price', async () => {

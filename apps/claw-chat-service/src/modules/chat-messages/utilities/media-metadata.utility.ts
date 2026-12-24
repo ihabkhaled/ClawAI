@@ -1,4 +1,10 @@
-import { MEDIA_GENERATIONS_METADATA_KEY } from '../constants/media-tools.constants';
+import { type ImageMaskRefusalCode } from '../../../common/enums';
+import {
+  MEDIA_CONTENT_REFUSAL_AFTER_RESULT_KEY,
+  MEDIA_CONTENT_REFUSAL_CODES,
+  MEDIA_CONTENT_REFUSAL_METADATA_KEY,
+  MEDIA_GENERATIONS_METADATA_KEY,
+} from '../constants/media-tools.constants';
 import { MediaGenerationState } from '../enums/media-generation-state.enum';
 import { MediaKind } from '../enums/media-kind.enum';
 import type { LlmResponse } from '../types/execution.types';
@@ -35,10 +41,21 @@ export function labToolMetaPart(
   final: {
     mediaGenerations?: readonly MediaGenerationRef[] | undefined;
     answerSegments?: readonly string[] | undefined;
+    contentRefusal?: ImageMaskRefusalCode | undefined;
+    contentRefusalAfterResult?: boolean | undefined;
   },
   context: AssembledContext | undefined,
 ): Record<string, unknown> {
-  return { ...buildMediaMetaPart(final), ...taintMetaPart(context) };
+  return {
+    ...buildMediaMetaPart(final),
+    ...(final.contentRefusal === undefined
+      ? {}
+      : { [MEDIA_CONTENT_REFUSAL_METADATA_KEY]: final.contentRefusal }),
+    ...(final.contentRefusalAfterResult === true
+      ? { [MEDIA_CONTENT_REFUSAL_AFTER_RESULT_KEY]: true }
+      : {}),
+    ...taintMetaPart(context),
+  };
 }
 
 /** The image generations of a response, for the owner link (image-service fills the message id). */
@@ -97,4 +114,18 @@ export function readStoredMediaGenerations(metadata: unknown): MediaGenerationRe
       ? []
       : [{ kind: known, id, status: state, prompt: typeof prompt === 'string' ? prompt : '' }];
   });
+}
+
+/** The content refusal a stored lab answer carries, so a repair keeps its notice. */
+export function readStoredContentRefusal(metadata: unknown): {
+  contentRefusal?: ImageMaskRefusalCode;
+  contentRefusalAfterResult?: boolean;
+} {
+  if (typeof metadata !== 'object' || metadata === null) return {};
+  const stored: unknown = Reflect.get(metadata, MEDIA_CONTENT_REFUSAL_METADATA_KEY);
+  const code = [...MEDIA_CONTENT_REFUSAL_CODES].find((candidate) => candidate === stored);
+  if (code === undefined) return {};
+  return Reflect.get(metadata, MEDIA_CONTENT_REFUSAL_AFTER_RESULT_KEY) === true
+    ? { contentRefusal: code, contentRefusalAfterResult: true }
+    : { contentRefusal: code };
 }

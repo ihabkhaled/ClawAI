@@ -133,15 +133,17 @@ describe('buildVendorToolsTurn', () => {
     });
   });
 
-  it('gives Gemini search only when it may search, never search and code together', () => {
+  it('gives Gemini search and code together and holds for both', () => {
     const both = buildVendorToolsTurn({ ...base, provider: 'GEMINI', allowed: [SEARCH, CODE] });
     expect(both?.geminiServerTools).toEqual({
       googleSearch: true,
       urlContext: false,
-      codeExecution: false,
+      codeExecution: true,
     });
-    expect(both?.vendorToolsPlan?.codeMax).toBe(0);
-    expect(both?.vendorToolsHoldTokens).toBe(28_000);
+    expect(both?.vendorToolsPlan?.codeMax).toBe(2);
+    expect(both?.vendorToolsHoldTokens).toBe(
+      vendorToolsHoldTokens([SEARCH, CODE], SETTINGS, 3_000_000, false),
+    );
     const codeOnly = buildVendorToolsTurn({ ...base, provider: 'GEMINI', allowed: [CODE] });
     expect(codeOnly?.geminiServerTools).toEqual({
       googleSearch: false,

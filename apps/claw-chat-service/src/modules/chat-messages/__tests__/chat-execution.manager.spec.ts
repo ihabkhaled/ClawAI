@@ -2357,9 +2357,12 @@ describe('ChatExecutionManager', () => {
         outcome: { applied: true, results: [{ url: found }], runId: 'r', warning: null },
       }));
 
+      const asked = makeContext('find it');
+      Object.assign(asked.threadMessages.at(-1) as object, { metadata: { researchMode: 'AUTO' } });
+
       const result = await internal.maybeRunSearchFirst(
         { selectedWorkflow: 'SEARCH_FIRST', threadId: 'thread-1', messageId: 'm' },
-        makeContext('find it'),
+        asked,
         'find it',
       );
 
@@ -2367,6 +2370,67 @@ describe('ChatExecutionManager', () => {
         expect.objectContaining({ urls: [found], question: 'find it' }),
       );
       expect(result.executionContext.mediaLinkEvidence).toBe('LINKED VIDEO');
+    });
+
+    it.each([null, { researchMode: 'NONE' }])(
+      'runs no search-first when the user switched web research off (%j)',
+      async (metadata) => {
+        const internal = manager as unknown as {
+          searchFirstManager: { run: Mock };
+          maybeRunSearchFirst: (
+            payload: object,
+            context: AssembledContext,
+            prompt: string,
+          ) => Promise<{ searchOutcome: unknown }>;
+        };
+        const asked = makeContext('find it');
+        Object.assign(asked.threadMessages.at(-1) as object, { metadata });
+
+        const result = await internal.maybeRunSearchFirst(
+          { selectedWorkflow: 'SEARCH_FIRST', threadId: 'thread-1', messageId: 'm' },
+          asked,
+          'find it',
+        );
+
+        expect(internal.searchFirstManager.run).not.toHaveBeenCalled();
+        expect(result.searchOutcome).toBeNull();
+      },
+    );
+  });
+
+  describe('search-first on a connected-app turn', () => {
+    const ask =
+      'check the live file w1-live-check.txt in ihabkhaled/private-repo "Secret Plan" for the newest release';
+
+    const searchedWith = async (researchMode: string): Promise<unknown> => {
+      const internal = manager as unknown as {
+        searchFirstManager: { run: Mock };
+        maybeRunSearchFirst: (p: object, c: AssembledContext, q: string) => Promise<object>;
+      };
+      internal.searchFirstManager.run.mockClear();
+      internal.searchFirstManager.run.mockImplementation(async (_q: string, c: object) => ({
+        context: c,
+        outcome: { applied: false, results: [], runId: null, warning: null },
+      }));
+      const asked = makeContext(ask);
+      Object.assign(asked.threadMessages.at(-1) as object, { metadata: { researchMode } });
+
+      await internal.maybeRunSearchFirst(
+        { selectedWorkflow: 'SEARCH_FIRST', threadId: 'thread-1', messageId: 'm' },
+        { ...asked, pluginRefs: [{ installId: 'github', label: 'GitHub' }] },
+        ask,
+      );
+      return internal.searchFirstManager.run.mock.calls[0]?.[0];
+    };
+
+    it('runs no automatic search', async () => {
+      await expect(searchedWith('AUTO')).resolves.toBeUndefined();
+    });
+
+    it('runs the search the user picked, without the private names', async () => {
+      await expect(searchedWith('SEARCH')).resolves.toBe(
+        'check the live file in for the newest release',
+      );
     });
   });
 

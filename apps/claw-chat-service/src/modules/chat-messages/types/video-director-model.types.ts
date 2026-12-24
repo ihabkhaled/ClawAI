@@ -19,5 +19,7 @@ export type DirectorModelCaller = (
 export interface DirectorModelArgs {
   context: AssembledContext;
   routingMode: string | undefined;
+  /** The model the user picked for this thread; it wins over the model that answered last. */
+  pickedModel?: ThreadSettings['pickedModel'];
   callProvider: DirectorModelCaller;
 }

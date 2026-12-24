@@ -19,8 +19,20 @@ export const IMAGE_MASK_REFUSAL_TEXT: Readonly<Record<ImageMaskRefusalCode, stri
   [ImageMaskRefusalCode.CONTENT_NOT_ALLOWED]:
     'This request asks for content we do not make: sexual content involving real people, or sexual, abusive or exploitative content involving minors.',
   [ImageMaskRefusalCode.CONTENT_CHECK_UNAVAILABLE]:
-    'The safety check is not available right now, so the video was not started and nothing was charged. Try again shortly.',
+    'The safety check is not available right now, so nothing was started and nothing was charged. Try again shortly.',
 };
+
+/** The stored text when the content check stops a request AFTER some of it was already made and charged. */
+export const MEDIA_REFUSAL_AFTER_RESULT_TEXT: ReadonlyMap<ImageMaskRefusalCode, string> = new Map([
+  [
+    ImageMaskRefusalCode.CONTENT_NOT_ALLOWED,
+    'Only part of this request was made. The rest asks for content we do not make: sexual content involving real people, or sexual, abusive or exploitative content involving minors.',
+  ],
+  [
+    ImageMaskRefusalCode.CONTENT_CHECK_UNAVAILABLE,
+    'The safety check is not available right now, so the rest of this request was not started. What was already made is below. Try again shortly.',
+  ],
+]);
 
 /** The stored text by code, for a lookup by a code that arrives as a plain string. */
 export const IMAGE_MASK_REFUSAL_TEXT_BY_CODE: ReadonlyMap<string, string> = new Map(

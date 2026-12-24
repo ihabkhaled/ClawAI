@@ -11,6 +11,7 @@ import {
   MEDIA_VOICE_MAX_CHARS,
 } from '../constants/media-tools.constants';
 import { MediaKind } from '../enums/media-kind.enum';
+import { VideoSceneCount } from '../enums/video-scene-count.enum';
 
 const promptSchema = z.string().trim().min(1).max(MEDIA_PROMPT_MAX_CHARS);
 const modelSchema = z
@@ -55,6 +56,7 @@ export const MEDIA_TOOL_ARG_SCHEMA: ReadonlyMap<
         .refine((height) => MEDIA_VIDEO_HEIGHTS.includes(height))
         .optional()
         .catch(undefined),
+      scenes: z.enum(VideoSceneCount).optional().catch(undefined),
       model: modelSchema,
     }),
   ],

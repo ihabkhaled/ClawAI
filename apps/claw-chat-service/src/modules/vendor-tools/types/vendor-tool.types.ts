@@ -47,6 +47,10 @@ export interface VendorToolRequest {
   otherToolsOffered: boolean;
   /** Our own research or search already put results in this turn's prompt: the vendor does not search a second time. */
   ownSearchRan: boolean;
+  /** The user switched web research off for this turn: nothing may search. */
+  webOff: boolean;
+  /** A connected app is on the turn: the vendor writes its own queries, so private names could reach the web. */
+  connectedApp: boolean;
   rates: VendorToolRates;
   settings: VendorToolSettings;
 }
