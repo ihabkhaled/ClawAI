@@ -11577,7 +11577,7 @@
           "file": "rules/22-testing-and-coverage.md"
         },
         {
-          "bytes": 18513,
+          "bytes": 19137,
           "file": "rules/23-git-commits-hooks-and-release-gates.md"
         },
         {
@@ -11737,7 +11737,7 @@
           "file": "rules/62-portal-shell-must-never-scroll-as-a-document.md"
         },
         {
-          "bytes": 6817,
+          "bytes": 7035,
           "file": "rules/63-docs-move-with-code.md"
         },
         {

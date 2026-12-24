@@ -16,7 +16,6 @@ updates:
       default-days: 3
     labels:
       - dependencies
-      - npm
     commit-message:
       prefix: chore
       include: scope

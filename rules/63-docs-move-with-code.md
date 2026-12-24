@@ -112,3 +112,7 @@ pinned action revisions and Docker base tags. Changing scripts, package names, w
 commands or source still requires an explicit declaration. An invalid trailer still fails.
 The check makes no claim about compatibility. Dependency direction, installation, tests,
 builds and security checks still judge the submitted tree.
+
+The Commit quality job in CI checks that declaration on every submitted non-merge
+commit. Its verdict feeds CI success even when the separate AI workflow is advisory.
+A failed installation cannot suppress this check.

@@ -139,7 +139,9 @@ jobs:
 
             # shellcheck disable=SC2086
             git add $CHANGED
-            git commit --quiet -m "chore(release): Deployment Release v$NEXT"
+            git commit --quiet -m "chore(release): Deployment Release v$NEXT" \
+              -m "Docs: none - synchronized package release versions and internal pins only"
+            node tools/gates/commit-quality.mjs "$(git rev-parse HEAD^)" "$(git rev-parse HEAD)" --automation
             git tag "v$NEXT"
 
             if git push origin HEAD:refs/heads/main && git push origin "refs/tags/v$NEXT"; then

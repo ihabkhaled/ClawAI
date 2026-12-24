@@ -105,6 +105,27 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           jq . <<<"$result"
 
+  # A peer resolution failure must not hide a documentation failure.
+  commit-quality:
+    name: Commit quality (docs, QA, generated files and workspace pins)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Check the submitted commits and merged tree
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$BASE" =~ ^0+$ ]]; then BASE="$(git rev-parse HEAD^)"; fi
+          node tools/gates/commit-quality.mjs "$BASE" "$HEAD_SHA"
+
   # A job of its own, not a step of `changes`: every other job waits for that one,
   # so a refused downgrade would have hidden all of them. Needs no install: the
   # checker is Node standard library only (rules/70).
@@ -675,6 +696,7 @@ jobs:
       [
         changes,
         dependency-direction,
+        commit-quality,
         setup,
         lint,
         typecheck,
@@ -701,7 +723,7 @@ jobs:
           set -euo pipefail
           output() { jq -r --arg name "$1" '.changes.outputs[$name] // ""' <<<"$NEEDS"; }
           # A job listed here applies to this change: if it was skipped, that is a hole, not a pass.
-          applies=" changes dependency-direction secrets codeql-partitions codeql submodule-integrity "
+          applies=" changes dependency-direction commit-quality secrets codeql-partitions codeql submodule-integrity "
           if [ "$(output has_affected)" = "true" ]; then
             applies+="setup lint typecheck build "
             if [ "$EVENT_NAME" = "pull_request" ]; then applies+="changed-lines-coverage "; fi

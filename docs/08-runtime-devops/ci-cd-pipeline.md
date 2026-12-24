@@ -293,3 +293,25 @@ the browser calls of the audited Thread article reach the job's fixture. It appl
 `tools/gates/registry.mjs` claims every job of every workflow (and every `policy` step) with its local enforcement point and its auto-fix, or the reason a human must decide. `tools/__tests__/gate-registry.test.mjs` fails when a job is added without an entry. Plain `git commit` / `git push` repair format, generated files, ratchet baselines and dependency pins; QA evidence, the `Docs:` trailer, secrets and failing tests stay human decisions.
 
 file-service lint also checks filesystem paths in the 7-Zip utility and the archive repack manager (ADR-312, 2026-12-22).
+
+## Automated change diagnostics
+
+The required commit-quality job checks the PR commit range for documentation and QA
+evidence and the proposed merged tree for the inventory, knowledge and workspace
+versions, dependency records and test environment. A skipped or failed job fails CI
+success. Version-only declarations follow [rule 63](../../rules/63-docs-move-with-code.md).
+The release and dependency repair workflows validate their generated commit before
+publishing it, including dependency direction. The parent CI run covers the release
+source. A generated commit does not start another release cycle.
+
+Production and development bumps have separate groups. XML parser and compiler
+migrations stay outside routine groups. A stale lock or incompatible peer still blocks
+the change. Review the relevant root overrides and workspace constraints before
+regenerating the lock and running a clean install.
+
+After the feedback workflow lands on the default branch, completed CI, AI, Lighthouse
+and research PR runs can update one comment per workflow. The reporter checks the
+repository, branch, open PR and exact revision. It reads job metadata and selected
+diagnostics without checking out PR code or executing artifacts. A later passing run
+updates the same comment. An initial pass stays quiet. Code and merge decisions stay
+with the reviewer. No bot identity grants a check exemption.

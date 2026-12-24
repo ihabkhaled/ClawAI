@@ -203,3 +203,15 @@ CI job by job, and how a red job blocks release:
 - [ ] Conventional subject, explicit paths, a valid `Docs:` trailer.
 - [ ] `git log --oneline origin/<branch>..HEAD` is empty.
 - [ ] CI green, including `CI success`.
+
+## Automated commits
+
+The required CI job named Commit quality uses the same range and tree checks for human
+and automated PRs. It runs independently of npm installation. Internal release and
+advisory writers run the same entry point with the automation flag on their local
+candidate before pushing, including after a remediation rebase. See the
+[CI pipeline](../docs/08-runtime-devops/ci-cd-pipeline.md#automated-change-diagnostics)
+for ownership and failure handling.
+
+The gate registry tracks commit-quality separately from pr-feedback. The feedback
+job only reports a result and cannot turn a failed check into a pass.

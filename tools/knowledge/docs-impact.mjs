@@ -188,7 +188,8 @@ function main() {
     const message = readFileSync(args[msgIndex + 1], 'utf8');
     const files = gitPaths(['diff', '--cached', '--name-only']);
     const declared = versionDeclaration(message, files);
-    if (declared !== message) appendFileSync(args[msgIndex+1], declared.slice(message.length)+'\n');
+    if (declared !== message)
+      appendFileSync(args[msgIndex + 1], declared.slice(message.length) + '\n');
     process.exit(report(impactProblems(declared, files), '') ? 0 : 1);
   }
   const rangeIndex = args.indexOf('--range');
@@ -201,7 +202,11 @@ function main() {
       if (!commitHasChecker(sha)) continue;
       const message = git(['log', '-1', '--format=%B', sha]);
       const files = gitPaths(['diff-tree', '--no-commit-id', '--name-only', '-r', sha]);
-      ok = report(impactProblems(versionDeclaration(message, files, sha), files), ` for ${sha.slice(0, 10)}`) && ok;
+      ok =
+        report(
+          impactProblems(versionDeclaration(message, files, sha), files),
+          ` for ${sha.slice(0, 10)}`,
+        ) && ok;
     }
     if (ok) console.log(`docs:impact OK — every commit in ${range} declares its docs impact`);
     process.exit(ok ? 0 : 1);

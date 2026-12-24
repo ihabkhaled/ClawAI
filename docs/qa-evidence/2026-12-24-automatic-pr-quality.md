@@ -34,3 +34,12 @@ Version-only commits lacked documentation metadata. Keep invalid explicit traile
 ## Open gaps
 
 L09 and L12 require the branch CI run and repository alert access before merge. The maintainer reviews both.
+
+## CI and bot feedback
+
+The first revision passed the pre-push suite with 1799 tests passing and 3 skipped,
+including the secret scan and action pin checks. The clean audit needed the runner's
+npm proxy in its isolated home. The next revision passed 43 targeted workflow,
+aggregation and feedback tests and actionlint 1.7.12. The reporter used a fake API
+for duplicate, stale and success transitions. A live workflow_run comment requires
+the workflow on the default branch. Lab runs are drafts and do not deploy.

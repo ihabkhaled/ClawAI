@@ -26,6 +26,24 @@ const OS = 'ai-native-os.yml';
 
 export const GATES = [
   {
+    id: 'commit-quality',
+    what: 'docs impact, QA evidence, generated files and workspace pins across the submitted range',
+    ci: [{ workflow: CI, job: 'commit-quality' }],
+    local: { point: 'commit-msg', via: '.husky/commit-msg', invokes: 'docs-impact.mjs' },
+    failable: 'yes-needs-judgment',
+    autofix: { kind: 'none', how: '' },
+    human: 'version metadata is derived, but changes to behavior need real documentation and evidence',
+  },
+  {
+    id: 'pr-feedback',
+    what: 'report failing jobs on the matching open pull request',
+    ci: [{ workflow: 'pr-feedback.yml', job: 'comment' }],
+    advisory: true,
+    local: { point: 'ci-only', reason: 'requires the completed GitHub run and current PR revision' },
+    failable: 'external-state',
+    autofix: { kind: 'auto', how: 'update the workflow comment when the next run completes' },
+  },
+  {
     id: 'lint-staged-format-lint',
     what: 'Oxlint (--max-warnings 0) then Prettier on every staged file, strictly in sequence (one lint-staged glob)',
     ci: [{ workflow: CI, job: 'lint' }],
