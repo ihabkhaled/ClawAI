@@ -174,6 +174,42 @@ describe('OAuthDiscoveryManager', () => {
     expect((await manager.configFor(SERVER))?.clientId).toBe('dcr-client-1');
   });
 
+  it('accepts a real vendor list longer than 32 scopes and asks for all of it', async () => {
+    const web = happyWeb();
+    const long = Array.from({ length: 136 }, (_, index) => `scope:${String(index)}`);
+    web.set(`GET ${PRM_URL}`, json(resourceDoc({ scopes_supported: long })));
+    const { manager } = build(web);
+    expect((await manager.configFor(SERVER))?.scopes).toEqual(long);
+    expect(warnings).toEqual([]);
+  });
+
+  it("does not ask for an issuer's whole catalogue when the server lists no scopes", async () => {
+    const web = happyWeb();
+    const all = Array.from({ length: 405 }, (_, index) => `scope:${String(index)}`);
+    web.set(`GET ${PRM_URL}`, json(resourceDoc({ scopes_supported: undefined })));
+    web.set(`GET ${AS_URL}`, json(issuerDoc({ scopes_supported: all })));
+    expect((await build(web).manager.configFor(SERVER))?.scopes).toEqual([]);
+    web.set(`GET ${AS_URL}`, json(issuerDoc({ scopes_supported: all.slice(0, 32) })));
+    expect((await build(web).manager.configFor(SERVER))?.scopes).toHaveLength(32);
+  });
+
+  it('still refuses an unbounded scope list', async () => {
+    const web = happyWeb();
+    const huge = Array.from({ length: 513 }, (_, index) => `s${String(index)}`);
+    web.set(`GET ${PRM_URL}`, json(resourceDoc({ scopes_supported: huge })));
+    expect(await build(web).manager.configFor(SERVER)).toBeNull();
+    expect(warnings).toEqual(['discover: BAD_METADATA']);
+  });
+
+  it('says whether a user could sign in with no app, and registers nothing to find out', async () => {
+    const good = build();
+    expect(await good.manager.canSelfRegister(SERVER)).toBe(true);
+    expect(good.transport.count('POST')).toBe(0);
+    const web = happyWeb();
+    web.set(`GET ${AS_URL}`, json(issuerDoc({ registration_endpoint: undefined })));
+    expect(await build(web).manager.canSelfRegister(SERVER)).toBe(false);
+  });
+
   it('refuses an issuer that is not the address its metadata was read from (mix-up)', async () => {
     const web = happyWeb();
     web.set(`GET ${AS_URL}`, json(issuerDoc({ issuer: 'https://evil.example.org' })));

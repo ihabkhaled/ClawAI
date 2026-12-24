@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { HostRulesModule } from '../host-rules/host-rules.module';
+import { OAuthTokensModule } from '../oauth/oauth-tokens.module';
 import { PlatformConnectionsModule } from '../platform-connections/platform-connections.module';
 import { RuntimeSettingsModule } from '../runtime-settings/runtime-settings.module';
 import { McpServersModule } from '../mcp-servers/mcp-servers.module';
@@ -30,7 +31,13 @@ import { ServerApprovalService } from './services/server-approval.service';
  * PLUGINS_ADMIN. McpToolSnapshotManager has no dependencies, so it is provided here directly.
  */
 @Module({
-  imports: [McpServersModule, HostRulesModule, PlatformConnectionsModule, RuntimeSettingsModule],
+  imports: [
+    McpServersModule,
+    HostRulesModule,
+    PlatformConnectionsModule,
+    RuntimeSettingsModule,
+    OAuthTokensModule,
+  ],
   controllers: [CuratedCatalogController, ServerApprovalController, HostRulesAdminController],
   providers: [
     McpToolSnapshotManager,

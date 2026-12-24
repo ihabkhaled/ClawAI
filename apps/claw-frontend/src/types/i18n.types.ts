@@ -7078,6 +7078,7 @@ export type PluginsLocaleTranslation = {
   loadingMore: string;
   openPlugin: string;
   toolsCount: string;
+  toolsAfterConnect: string;
   categories: {
     all: string;
     search: string;

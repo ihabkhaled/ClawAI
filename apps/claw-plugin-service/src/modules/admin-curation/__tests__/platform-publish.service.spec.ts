@@ -36,6 +36,7 @@ async function build(
   options: FakeMcpOptions = { tools: [SEARCH_TOOL] },
   max = 25,
   appSlugs: string[] = [],
+  signInWorks = true,
 ) {
   const harness = buildHarness(options);
   const seeder = new PlatformSeederService(
@@ -52,6 +53,10 @@ async function build(
     slugsWithApp: async () => new Set(appSlugs),
   } as never);
   const settings = { loadBulkProbeMax: vi.fn(async () => max) };
+  const discovery = {
+    canSelfRegister: vi.fn(async () => signInWorks),
+    endpointsFor: vi.fn(async () => (signInWorks ? {} : null)),
+  };
   const service = new PlatformPublishService(
     harness.repository as never,
     harness.manifests,
@@ -59,8 +64,9 @@ async function build(
     readiness,
     settings as never,
     harness.audit,
+    discovery as never,
   );
-  return { ...harness, service, settings };
+  return { ...harness, service, settings, discovery };
 }
 
 describe('PlatformPublishService', () => {
@@ -96,6 +102,24 @@ describe('PlatformPublishService', () => {
       send_message: RiskLevel.WRITE,
     });
     expect(auditRepository.write).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a platform hidden when nobody could sign in to it, dry run included', async () => {
+    const wall: FakeMcpOptions = { httpFailure: { initialize: 401 } };
+    const { service, repository, discovery: probe } = await build([discovery], wall, 25, [], false);
+    for (const dryRun of [true, false]) {
+      const result = await service.run(ADMIN_ID, { ...OPEN, dryRun });
+      expect(result).toMatchObject({ signInOnly: 0, published: 0, failed: 1 });
+      expect(result.rows[0]).toMatchObject({
+        outcome: PlatformPublishOutcome.PROBE_FAILED,
+        reason: 'SIGN_IN_UNAVAILABLE',
+      });
+    }
+    expect(probe.canSelfRegister).toHaveBeenCalledTimes(2);
+    expect(repository.records.get(discovery)).toMatchObject({
+      status: CatalogStatus.DRAFT,
+      globallyEnabled: false,
+    });
   });
 
   it('publishes only the platforms the administrator named', async () => {

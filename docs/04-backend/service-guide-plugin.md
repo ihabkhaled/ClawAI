@@ -417,6 +417,8 @@ discovery with dynamic client registration. `POST /plugins/admin/curated/publish
 notReady, failed, remaining, rows[] }`; run it again while `remaining` is above 0. A server that lists tools without a sign-in is published with them;
 one that answers 401 or 403 is published sign-in-only (its tools are read after the first user signs in, stored in `plugin_install_tools` for that
 install only, up to `platforms.userToolsMax`, and a changed or vanished tool loses its stored grants); any other failure leaves the draft.
+Before either, a platform that uses discovery must also pass a sign-in check (`canSelfRegister`, or `endpointsFor` with an admin app; it registers
+nothing). If its published sign-in data is refused, the draft stays with reason `SIGN_IN_UNAVAILABLE`, in a dry run too.
 
 Settings (admin-editable, seeded): `consent.askBeforeRead` (true), `platforms.bulkProbeMaxPerRun` (25, 1 to 100), `platforms.userToolsMax` (64, 1 to 200).
 
@@ -504,7 +506,8 @@ registered with `oauth: { discover: true, scopes? }`. Bounded and always through
 1. GET the server address; a `401` with `WWW-Authenticate: Bearer resource_metadata="..."` names the resource metadata
    (accepted only on the server's own origin); otherwise `/.well-known/oauth-protected-resource[/path]`, then the root one.
    The metadata's `resource` must be the server address or a parent path of it. A server with no resource metadata is its
-   own authorization server.
+   own authorization server. Its `scopes_supported` (up to 512) are the scopes asked for. When it lists none, the issuer's
+   list is used only up to 32 entries; a longer one is the issuer's whole catalogue, so no scope is sent.
 2. The authorization server's metadata (`oauth-authorization-server`, then `openid-configuration`). Its `issuer` must be the
    address it was read from, `code_challenge_methods_supported` must list `S256`, and the authorize, token, registration
    and revocation endpoints must be public https addresses on the issuer's own origin.

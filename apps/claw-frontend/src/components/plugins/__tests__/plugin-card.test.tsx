@@ -42,6 +42,12 @@ describe('PluginCard', () => {
     expect(screen.getByText('pluginsInstall.install.installed')).toBeTruthy();
   });
 
+  it('does not call a platform read only while its tools are unknown', () => {
+    render(<PluginCard plugin={pluginItem({ toolCount: 0 })} t={tStub} />);
+    expect(screen.queryByTestId('plugin-risk-badge')).toBeNull();
+    expect(screen.getByText('plugins.toolsAfterConnect')).toBeTruthy();
+  });
+
   it('shows an unknown category by its raw key', () => {
     render(<PluginCard plugin={pluginItem({ category: 'weird' })} t={tStub} />);
     expect(screen.getByText('weird')).toBeTruthy();

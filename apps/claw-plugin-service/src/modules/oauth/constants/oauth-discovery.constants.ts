@@ -12,4 +12,8 @@ export const OAUTH_WELL_KNOWN_SERVER = 'oauth-authorization-server';
 export const OAUTH_WELL_KNOWN_OPENID = 'openid-configuration';
 export const OAUTH_PKCE_METHOD = 'S256';
 // invariant(security): a metadata document cannot make us keep an unbounded scope list.
-export const OAUTH_DISCOVERY_SCOPES_MAX = 32;
+// Real vendors publish long lists (Atlassian 42, Appwrite 136, Cloudflare 405), so the bound sits well above them.
+export const OAUTH_DISCOVERY_SCOPES_MAX = 512;
+// invariant(security): an issuer's list describes everything it can grant, not what this server needs. A longer one is
+// not asked for; the sign-in then sends no scope and the vendor applies its own default.
+export const OAUTH_ISSUER_SCOPES_FALLBACK_MAX = 32;

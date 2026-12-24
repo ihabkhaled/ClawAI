@@ -13,6 +13,7 @@ import { OAuthDiscoveryClient } from '../clients/oauth-discovery.client';
 import {
   OAUTH_DISCOVERY_CLIENT_NAME,
   OAUTH_DISCOVERY_SEAL_PREFIX,
+  OAUTH_ISSUER_SCOPES_FALLBACK_MAX,
   OAUTH_MS_PER_HOUR,
   OAUTH_MS_PER_SECOND,
   OAUTH_PKCE_METHOD,
@@ -105,6 +106,12 @@ export class OAuthDiscoveryManager {
     };
   }
 
+  /** True when a user could sign in here with no admin app. Reads the published addresses; registers nothing. */
+  async canSelfRegister(serverUrl: string): Promise<boolean> {
+    const found = await this.discover(serverUrl, false);
+    return found !== null && (found.client !== null || found.registrationUrl !== null);
+  }
+
   /** Forgets what is known about a server, e.g. after its authorization server refused our client id. */
   async forget(serverUrl: string): Promise<void> {
     const key = this.keyOf(serverUrl);
@@ -169,13 +176,19 @@ export class OAuthDiscoveryManager {
       registrationUrl: metadata.registrationUrl,
       revocationUrl: metadata.revocationUrl,
       methodsSupported: metadata.methodsSupported,
-      scopes: resource.scopes.length > 0 ? resource.scopes : metadata.scopes,
+      scopes: this.scopesToAsk(resource.scopes, metadata.scopes),
       redirectUri,
     };
     const kept = this.keepable(previous, base.issuer, redirectUri);
     if (kept !== null) return { ...base, client: kept };
     if (!wantClient || base.registrationUrl === null) return { ...base, client: null };
     return { ...base, client: await this.registerClient(base, timeoutMs) };
+  }
+
+  /** The server's own list when it has one; else the issuer's, unless that is its whole catalogue. */
+  private scopesToAsk(resource: string[], issuer: string[]): string[] {
+    if (resource.length > 0) return resource;
+    return issuer.length > OAUTH_ISSUER_SCOPES_FALLBACK_MAX ? [] : issuer;
   }
 
   /** The protected resource's metadata: from the 401 challenge, then the well-known addresses, then the server itself. */

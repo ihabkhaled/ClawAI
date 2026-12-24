@@ -145,3 +145,8 @@ owns.
 Under `__tests__/` next to each unit: hooks (`plugin-installs-hooks`, `plugin-admin-hooks`),
 components, the repositories, the utilities, the plan form and a locale parity test
 (`lib/i18n/__tests__/plugins-install-translations.test.ts`).
+
+## A platform whose tools are not known yet
+
+A platform that lists its tools only after sign-in has `toolCount` 0 in the catalogue. Its card then says "Tools appear after you
+connect" and shows no risk badge (the detail page hides the badge too), because "Read only" would be a false promise.

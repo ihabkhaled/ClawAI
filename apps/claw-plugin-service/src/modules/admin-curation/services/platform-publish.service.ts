@@ -21,6 +21,7 @@ import { computeManifestHash } from '../../catalog/utilities/compute-manifest-ha
 import { parsePluginManifest } from '../../catalog/utilities/parse-plugin-manifest.utility';
 import { McpFailure } from '../../mcp-servers/errors/mcp-failure.error';
 import { mcpFailureFromEgress } from '../../mcp-servers/utilities/mcp-failure-from-egress.utility';
+import { OAuthDiscoveryManager } from '../../oauth/managers/oauth-discovery.manager';
 import { PlatformReadinessManager } from '../../platform-connections/managers/platform-readiness.manager';
 import { RuntimeSettingsManager } from '../../runtime-settings/managers/runtime-settings.manager';
 import { PLATFORM_SEED_BY_SLUG } from '../constants/platform-seeds';
@@ -32,6 +33,7 @@ import { CuratedManifestManager } from '../managers/curated-manifest.manager';
 import { CuratedProbeManager } from '../managers/curated-probe.manager';
 import { CuratedCatalogRepository } from '../repositories/curated-catalog.repository';
 import { type CuratedRecord, type ProbeResult } from '../types/curation.types';
+import { PlatformAppMode } from '../types/platform-seed.types';
 import {
   PlatformPublishOutcome,
   type PlatformPublishResult,
@@ -60,6 +62,7 @@ export class PlatformPublishService {
     private readonly readiness: PlatformReadinessManager,
     private readonly settings: RuntimeSettingsManager,
     private readonly audit: AdminAuditService,
+    private readonly discovery: OAuthDiscoveryManager,
   ) {}
 
   async run(adminId: string, options: PublishReadyBody): Promise<PlatformPublishResult> {
@@ -177,9 +180,34 @@ export class PlatformPublishService {
         );
       }
     }
+    return this.publishIfSignInWorks(adminId, record, manifest, probed, options.dryRun);
+  }
+
+  private async publishIfSignInWorks(
+    adminId: string,
+    record: CuratedRecord,
+    manifest: PluginManifest,
+    probed: ProbeResult | null,
+    dryRun: boolean,
+  ): Promise<PlatformPublishRow> {
+    // The tool probe proves the server answers, not that anyone can sign in: a platform whose sign-in data we refuse
+    // would be live with a Connect button that always fails.
+    if (!(await this.canSignIn(record.slug, manifest))) {
+      return this.row(record.slug, PlatformPublishOutcome.PROBE_FAILED, 0, 'SIGN_IN_UNAVAILABLE');
+    }
     return probed === null
-      ? this.publish(adminId, record, manifest, null, options.dryRun)
-      : this.publishRead(adminId, record, manifest, probed, options.dryRun);
+      ? this.publish(adminId, record, manifest, null, dryRun)
+      : this.publishRead(adminId, record, manifest, probed, dryRun);
+  }
+
+  private async canSignIn(slug: string, manifest: PluginManifest): Promise<boolean> {
+    const { auth, runtime } = manifest;
+    const discovers = auth.kind === AuthKind.OAUTH2_PKCE && auth.oauth.discovery === true;
+    if (!discovers || runtime.kind !== RuntimeKind.MCP_REMOTE) return true;
+    // With an admin app the client exists already; only the server's sign-in addresses are needed.
+    return this.readiness.modeOf(slug, manifest) === PlatformAppMode.ADMIN_APP
+      ? (await this.discovery.endpointsFor(runtime.server.url)) !== null
+      : this.discovery.canSelfRegister(runtime.server.url);
   }
 
   private async publishRead(

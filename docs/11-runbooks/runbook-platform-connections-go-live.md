@@ -148,6 +148,10 @@ tool list answers. A platform that lists tools only after sign-in is published o
 **Prove a few first.** The same call with `{"slugs": ["github", "gmail"]}` publishes only the named platforms, so users are not
 offered one nobody has signed in to yet. Publish the next ones when their row in section 7 passed; add `"dryRun": true` to look first.
 
+A row with reason `SIGN_IN_UNAVAILABLE` answers, but its sign-in data breaks one of our rules, so Connect would always fail. On
+2026-12-24 nine platforms were in this state because an endpoint sits on another origin than the issuer: PlanetScale, Turso, Close,
+Apify, Whimsical, Descript, incident.io, Read AI and Teamwork. That rule is deliberate; do not loosen it for one vendor without a security review.
+
 **Check the apps were saved:** `GET /api/v1/plugins/admin/oauth-apps` shows `hasSecret` per app; the audit log
 (`GET /api/v1/plugins/admin/audit?limit=50`) shows `OAUTH_APP_SAVED` with the name and slugs, no values.
 
