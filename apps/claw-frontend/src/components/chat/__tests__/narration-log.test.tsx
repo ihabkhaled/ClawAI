@@ -211,3 +211,16 @@ describe('getStoredNarration', () => {
     expect(getStoredNarration({ narration: [{ id: 'x', kind: 'unknown' }] })).toEqual([]);
   });
 });
+
+describe('NarrationLog step count', () => {
+  it('counts two or more lines and never reads "1 steps"', () => {
+    const one = [entry(NarrationKind.BACK_TO_AI)];
+    const { rerender } = render(<NarrationLog entries={one} isLive={false} t={t} />);
+    expect(screen.queryByText(/narration\.stepCount/u)).toBeNull();
+
+    rerender(
+      <NarrationLog entries={[...one, entry(NarrationKind.BACK_TO_AI)]} isLive={false} t={t} />,
+    );
+    expect(screen.getByText('narration.stepCount {"count":2}')).toBeInTheDocument();
+  });
+});

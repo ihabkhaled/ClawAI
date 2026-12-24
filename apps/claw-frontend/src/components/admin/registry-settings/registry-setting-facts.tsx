@@ -7,7 +7,8 @@ import { formatRegistrySettingValue } from '@/utilities/registry-settings-displa
 /** Value, default, the range the server allows, and the version an edit will be checked against. */
 export function RegistrySettingFacts({ setting, t }: RegistrySettingFactsProps): ReactElement {
   const { unit: unitLabel } = useRegistrySettingText(setting);
-  const unit = unitLabel === '' ? '' : ` ${unitLabel}`;
+  // A switch already reads "On" / "Off"; its unit ("on/off") would double it.
+  const unit = unitLabel === '' || typeof setting.value === 'boolean' ? '' : ` ${unitLabel}`;
   const hasRange = setting.min !== null || setting.max !== null;
   return (
     <dl className="text-muted-foreground grid grid-cols-1 gap-x-6 gap-y-1 text-xs sm:grid-cols-2">

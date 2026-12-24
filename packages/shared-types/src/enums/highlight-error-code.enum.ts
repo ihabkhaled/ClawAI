@@ -24,6 +24,8 @@ export enum HighlightErrorCode {
    * `TOKENS` cannot resume until the window resets or the plan changes (409, ADR-257).
    */
   HIGHLIGHT_DAILY_TOKENS_EXHAUSTED = 'HIGHLIGHT_DAILY_TOKENS_EXHAUSTED',
+  /** The plan's monthly usage limit is reached (REQ-QUOTA-001): not a token window, not the wallet. */
+  HIGHLIGHT_PLAN_USAGE_LIMIT_REACHED = 'HIGHLIGHT_PLAN_USAGE_LIMIT_REACHED',
   HIGHLIGHT_CONCURRENCY_LIMIT = 'HIGHLIGHT_CONCURRENCY_LIMIT',
   HIGHLIGHT_DAILY_JOB_LIMIT = 'HIGHLIGHT_DAILY_JOB_LIMIT',
   /** Too many source checks in one UTC day (`POST /highlights/sources/probe`). */

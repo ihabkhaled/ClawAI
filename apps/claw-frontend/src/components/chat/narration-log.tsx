@@ -35,9 +35,12 @@ export function NarrationLog({ entries, isLive, t }: NarrationLogProps): React.R
         <span className="text-foreground font-medium">
           {isLive ? t('narration.liveTitle') : t('narration.title')}
         </span>
-        <span className="ms-auto text-xs">
-          {t('narration.stepCount', { count: entries.length })}
-        </span>
+        {/* No count for one line: there is no singular text, and "1 steps" reads broken. */}
+        {entries.length > 1 ? (
+          <span className="ms-auto text-xs">
+            {t('narration.stepCount', { count: entries.length })}
+          </span>
+        ) : null}
       </summary>
       <ol className="max-h-[40dvh] space-y-1.5 overflow-y-auto px-3 pb-3">
         {entries.map((entry, index) => {

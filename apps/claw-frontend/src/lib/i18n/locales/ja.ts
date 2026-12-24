@@ -746,6 +746,9 @@ export const ja: TranslationDictionary = {
       monthlyTokensTitle: '今月のトークンを使い切りました',
       monthlyTokensBody:
         '1か月あたりのトークン枠を使い切りました。翌月の開始時にリセットされます。今すぐ上位プランに変更することもできます。',
+      planUsageTitle: '今月の利用上限に達しました',
+      planUsageBody:
+        'ご利用プランの今月の利用上限に達しました。翌月の開始時にリセットされます。今すぐ上位プランに変更することもできます。',
       dailyChatsTitle: '本日の新規チャット数の上限に達しました',
       dailyChatsBody:
         'ご利用のプランでは1日に開始できる会話数が決まっています。既存のスレッドで続けるか、上位プランに変更してください。',
@@ -1300,6 +1303,7 @@ export const ja: TranslationDictionary = {
       dailyTokenLimitExceeded: '1日のトークン上限を超えました。',
       weeklyTokenLimitExceeded: '週間トークン上限を超えました。',
       monthlyTokenLimitExceeded: '月間トークン上限を超えました。',
+      planUsageLimitReached: 'ご利用プランの月間利用上限に達しました。',
       dailyChatLimitExceeded: '1日のチャットスレッド上限を超えました。',
       dailyMessageLimitExceeded: '1日のメッセージ上限を超えました。',
       workspaceConnectionLimitExceeded: 'ワークスペース接続の上限に達しました。',
@@ -1409,7 +1413,7 @@ export const ja: TranslationDictionary = {
       paintingOn: '塗りオン',
       paintingOff: '塗りオフ',
       refusal: {
-        title: 'マスク編集は適用されませんでした',
+        title: '何も作成されませんでした',
         invalid: 'マスクが画像と一致しません。描き直してから送信してください。',
         notSupported:
           '選択したモデルは画像の一部だけを編集できません。マスクに対応した画像編集モデルを選ぶか、マスクなしで送信してください。',
@@ -1421,7 +1425,10 @@ export const ja: TranslationDictionary = {
         contentNotAllowed:
           'このリクエストは当社が作成しない内容を求めています。実在の人物に関する性的な内容、または未成年者に関する性的・虐待的・搾取的な内容です。',
         contentCheckUnavailable:
-          '安全チェックが現在利用できないため、動画は開始されず、課金もされていません。しばらくしてからもう一度お試しください。',
+          '現在、安全チェックを利用できないため、何も開始されず、料金も発生していません。しばらくしてからもう一度お試しください。',
+        afterResultTitle: 'リクエストの一部のみが作成されました',
+        afterResultUnavailable:
+          '現在、安全チェックを利用できないため、残りは開始されませんでした。作成済みのものは下にあります。しばらくしてからもう一度お試しください。',
       },
     },
     attachFiles: 'ファイルを添付',
@@ -2674,6 +2681,14 @@ export const ja: TranslationDictionary = {
     userUsageCreditsMonth: '月',
     userUsageCreditsConsumed: '消費額',
     userUsageCreditsEntries: '台帳の記録数',
+    userUsageCostHeading: '今月のプロバイダー費用',
+    userUsageCostSpent: '実際の費用',
+    userUsageCostCeiling: 'プランの上限',
+    userUsageCostNoCeiling: '上限なし',
+    userUsageCostPlan: 'プラン: {plan}',
+    userUsageCostNoPlan: 'このアカウントにはプランの上限が適用されません。',
+    userUsageCostNote:
+      '今月1日（UTC）以降の確定したプロバイダー呼び出し。ユーザー自身のクレジットで支払われた呼び出しは含まれません。',
     userStatisticsGeneratedAt: '{timestamp} 時点の計測',
     userSubscriptionAction: 'サブスクリプションと請求',
     userSubscriptionDialogTitle: 'サブスクリプションと請求',
@@ -5309,7 +5324,7 @@ export const ja: TranslationDictionary = {
     form: {
       monthlyFairUseCeiling: '月間フェアユース上限（マイクロUSD）',
       monthlyFairUseCeilingHelp:
-        'ローカルモデルを含むすべてのプロバイダーでの月間総支出の上限。マイクロUSD 単位（1,000,000 = $1.00）。上限なしにする場合は空欄にします。これはコネクタークレジットではありません。クレジットは下の「価格に対する割合」で決まります。',
+        'このプランのユーザー1人あたりの、AIプロバイダーへの実際の支出の月間上限。マイクロUSD 単位（1,000,000 = $1.00）。上限に達したユーザーは、トークンが残っていても翌月まで利用できません。上限なしにする場合は空欄にします。これはコネクタークレジットではありません。クレジットは下の「価格に対する割合」で決まります。',
       paygCreditPercent: 'コネクタークレジット率（ベーシスポイント）',
       paygCreditPercentHelp:
         'このプランの月額料金のうちコネクタークレジットに変換される割合。3000 = 30%。料金が $0 のプランは、率にかかわらずクレジットを付与しません。',

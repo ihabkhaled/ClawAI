@@ -646,7 +646,7 @@ permission flags come from `useUserStatisticsDialogState`, composed into
 `useUserTableState` so `UserTable.tsx` still calls exactly one controller hook.
 
 - **Usage & consumption** — `GET /admin/users/:id/usage-statistics`, gated on
-  `Permission.ADMIN_USAGE_VIEW`.
+  `Permission.ADMIN_USAGE_VIEW`; also shows `providerCost` (2026-12-24: this month's platform cost and the plan ceiling, admin only).
 - **Subscription & billing** — TWO queries rendered as one modal:
   `GET /admin/users/:id/plan-overview` (auth-service) and
   `GET /admin/billing/users/:id/subscription` (payment-service), both gated on
@@ -954,6 +954,17 @@ for the recorder's `video-note-` name, "Video" (`chat.attachment.video`) for lin
 MIME type alone: a video downloaded from a pasted link read as the user's own note. Feature-page screenshots outside
 `public/marketing/app/` go in `MARKETING_SCENES` with their true size (`linksScene`); `marketing-scenes.test.ts` reads
 it from the file.
+
+## Media in a reply (2026-12-24)
+
+- A reply with `metadata.turnIntent.kind === 'AUDIO_SPEECH'` shows its player at once (`message-speech-request.tsx`):
+  Play, and Download when the audio exists. Nothing is made or charged before Play. A finished reading replays.
+- A video card shows a poster (a frame a third of the way in, `use-video-poster-frame.ts`), on both video players.
+- A failed status read is temporary, switched off or gone (`resolveVideoProjectReadFailure`); a final card says
+  nothing about it. Never tell the user to reload.
+- The stored "Your video is planned" line is hidden once the video is ready, failed or stopped. Its 13 copies are in
+  `video-project-planned-lines.constants.ts`; a test compares them with chat-service.
+- Composer: the recorder stays outside the scrolling part of the toolbar, so a 390px phone always reaches it.
 
 ## Video generation bubble (ADR-137)
 
@@ -2438,12 +2449,13 @@ so refresh it and never show a "models are processing" toast or wait for a run.
    with its own id: `useVideoProject` follows it.
 4. **Above $1 the card asks first** (`price`, Start). Amounts are LTR-isolated (`formatVideoProjectAmount`) so Arabic and
    Persian keep the digits in order. All text is the `videoProject` namespace, 13 locales, one spec checks keys and placeholders.
-5. **One launch key: `VIDEO_IN_CHAT_PUBLIC_PAGE_LAUNCHED`** (`constants/video-in-chat-marketing.constants.ts`, default false)
-   gates the public page `/features/video-in-chat` (404 + noindex), its content-registry entry (so sitemap, llms.txt, footer,
-   feed and hreflang), the plan-card line (`PlanVideoLine`), the billing notes (`VideoCreditNotice`) and the pricing FAQ
-   question `video-cost`. To launch: flip the key, add the page to `lighthouserc.json` and run
-   `node apps/claw-frontend/tools/lighthouse/build-pr-config.mjs`, add it to the lists in `content-registry.utility.test.ts`
-   and `flagship-features.md`, and update the first test of `app/__tests__/video-in-chat-launch-gate.test.ts`.
+5. **One launch key: `VIDEO_IN_CHAT_PUBLIC_PAGE_LAUNCHED`** (`constants/video-in-chat-marketing.constants.ts`, true since
+   2026-12-24). It gates the public page `/features/video-in-chat`, its content-registry entry (so sitemap, llms.txt, footer,
+   feed and hreflang), the teaser on the features hub and pricing (`VideoInChatTeaser`), the plan-card line (`PlanVideoLine`)
+   and the pricing FAQ question `video-cost`. The billing notes (`VideoCreditNotice`: media is paid from credit, the service
+   fee is included, the provider's own tools are charged per use) are NOT gated: those are true without the page. The page's
+   videos are the product's own output (`public/marketing/videos/video-in-chat-*`), each with its spoken words written out;
+   its two screenshots are element shots of the real video card (`public/marketing/video-in-chat/`).
 6. **The admin media settings need no new screen.** `/admin/settings/media` is the generic registry scope page
    (`media: '/admin/media/tunable-settings'` in `REGISTRY_SETTINGS_API_BASES`); the permission is the same as every scope
    (`ADMIN_SYSTEM_VIEW` to read, `ADMIN_SETTINGS_MANAGE` to write). A model-valued setting uses `RegistrySettingModelField`
@@ -2459,3 +2471,7 @@ so refresh it and never show a "models are processing" toast or wait for a run.
    https links are kept, each address once, and the panel draws any other address as text; no pages-read or count claim is made.
    Our own research transcript wins when both exist. Tests: `vendor-tool-sources.utility.test.ts`,
    `compare-result-card-media.test.tsx`, `research-transcript-panel.test.tsx`.
+9. A plan's description is one English sentence in the database. `localizePlanDescription` translates the shipped sentences
+   (`constants/plan-description-translations.constants.ts`); an admin's own text is shown as written with `dir="auto"`.
+   Used by `plan-tier-card.tsx` (pricing) and `billing-plan-card.tsx` (billing).
+10. No public picture of the dashboard: it is an admin screen. Retake rules: `public/marketing/app/README.md`.

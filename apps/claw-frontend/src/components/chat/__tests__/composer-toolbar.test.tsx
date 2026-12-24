@@ -48,15 +48,22 @@ const props = (overrides: Partial<ComposerToolbarProps> = {}): ComposerToolbarPr
 });
 
 describe('ComposerToolbar', () => {
-  it('lays the row out as plus, model, research chip, recorder, credit', () => {
+  it('lays the row out as plus, model, research chip, credit, recorder', () => {
     render(<ComposerToolbar {...props()} />);
 
-    const ids = ['plus-menu', 'model-selector', 'research-chip', 'recorder', 'credit'];
+    const ids = ['plus-menu', 'model-selector', 'research-chip', 'credit', 'recorder'];
     const rendered = screen
       .getAllByTestId(/.*/u)
       .map((element) => element.getAttribute('data-testid'));
 
     expect(rendered).toEqual(ids);
+  });
+
+  it('keeps the recorder outside the part that scrolls, so a phone never pushes it off', () => {
+    render(<ComposerToolbar {...props()} />);
+
+    expect(screen.getByTestId('recorder').closest('.overflow-x-auto')).toBeNull();
+    expect(screen.getByTestId('model-selector').closest('.overflow-x-auto')).not.toBeNull();
   });
 
   it('shows the research chip only while research is on and the plan allows it', () => {

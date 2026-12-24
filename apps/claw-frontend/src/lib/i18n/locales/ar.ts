@@ -730,6 +730,9 @@ export const ar: TranslationDictionary = {
       monthlyTokensTitle: 'لقد استهلكت رموز هذا الشهر',
       monthlyTokensBody:
         'انتهت حصتك الشهرية من الرموز. تُعاد ضبطها مع بداية الشهر المقبل، أو يمكنك الانتقال إلى خطة أكبر الآن.',
+      planUsageTitle: 'لقد بلغت حد استخدام هذا الشهر',
+      planUsageBody:
+        'لقد بلغت حد الاستخدام الشهري في خطتك. يُعاد ضبطه مع بداية الشهر المقبل، أو يمكنك الانتقال إلى خطة أكبر الآن.',
       dailyChatsTitle: 'لقد بدأت عدداً كافياً من المحادثات اليوم',
       dailyChatsBody:
         'تسمح خطتك بعدد محدد من المحادثات الجديدة يومياً. تابع في محادثة قائمة، أو انتقل إلى خطة أكبر.',
@@ -1257,6 +1260,7 @@ export const ar: TranslationDictionary = {
       dailyTokenLimitExceeded: 'لقد تجاوزت الحد اليومي للرموز.',
       weeklyTokenLimitExceeded: 'لقد تجاوزت الحد الأسبوعي للرموز.',
       monthlyTokenLimitExceeded: 'لقد تجاوزت الحد الشهري للرموز.',
+      planUsageLimitReached: 'لقد بلغت حد الاستخدام الشهري في خطتك.',
       dailyChatLimitExceeded: 'لقد تجاوزت الحد اليومي لمحادثات الدردشة.',
       dailyMessageLimitExceeded: 'لقد تجاوزت الحد اليومي للرسائل.',
       workspaceConnectionLimitExceeded: 'لقد وصلت إلى حد اتصالات مساحة العمل.',
@@ -1362,7 +1366,7 @@ export const ar: TranslationDictionary = {
       paintingOn: 'الرسم قيد التشغيل',
       paintingOff: 'الرسم متوقف',
       refusal: {
-        title: 'لم يتم تطبيق التعديل بالقناع',
+        title: 'لم يتم إنشاء أي شيء',
         invalid: 'القناع لا يطابق الصورة. ارسمه من جديد ثم أرسل.',
         notSupported:
           'النموذج المحدد لا يستطيع تعديل جزء من الصورة. اختر نموذج تعديل صور يدعم الأقنعة، أو أرسل بدون قناع.',
@@ -1374,7 +1378,10 @@ export const ar: TranslationDictionary = {
         contentNotAllowed:
           'يطلب هذا الطلب محتوى لا ننتجه: محتوى جنسي يخص أشخاصًا حقيقيين، أو محتوى جنسي أو مسيئًا أو استغلاليًا يخص القاصرين.',
         contentCheckUnavailable:
-          'فحص السلامة غير متاح الآن، لذلك لم يبدأ الفيديو ولم يُخصَم أي رصيد. حاول مجددًا بعد قليل.',
+          'فحص الأمان غير متاح حاليًا، لذلك لم يبدأ أي شيء ولم يُخصم أي مبلغ. حاول مرة أخرى بعد قليل.',
+        afterResultTitle: 'تم تنفيذ جزء من طلبك فقط',
+        afterResultUnavailable:
+          'فحص الأمان غير متاح حاليًا، لذلك لم يبدأ الباقي. ما تم إنشاؤه بالفعل موجود بالأسفل. حاول مرة أخرى بعد قليل.',
       },
     },
     attachFiles: 'إرفاق ملفات',
@@ -2606,6 +2613,14 @@ export const ar: TranslationDictionary = {
     userUsageCreditsMonth: 'الشهر',
     userUsageCreditsConsumed: 'المستهلَك',
     userUsageCreditsEntries: 'قيود السجل',
+    userUsageCostHeading: 'تكلفة المزوّدين هذا الشهر',
+    userUsageCostSpent: 'التكلفة الفعلية',
+    userUsageCostCeiling: 'سقف الخطة',
+    userUsageCostNoCeiling: 'بلا سقف',
+    userUsageCostPlan: 'الخطة: {plan}',
+    userUsageCostNoPlan: 'لا ينطبق على هذا الحساب أي حدّ من خطة.',
+    userUsageCostNote:
+      'مكالمات المزوّدين المسوّاة منذ اليوم الأول من الشهر (بالتوقيت العالمي). لا تُحتسب المكالمات المدفوعة من رصيد المستخدم الخاص.',
     userStatisticsGeneratedAt: 'تم القياس في {timestamp}',
     userSubscriptionAction: 'الاشتراك والفوترة',
     userSubscriptionDialogTitle: 'الاشتراك والفوترة',
@@ -5190,7 +5205,7 @@ export const ar: TranslationDictionary = {
     form: {
       monthlyFairUseCeiling: 'سقف الاستخدام العادل الشهري (ميكرو دولار)',
       monthlyFairUseCeilingHelp:
-        'حدّ الإنفاق الشهري الإجمالي عبر جميع المزوّدين، بما في ذلك النماذج المحلية، بوحدة الميكرو دولار (1,000,000 = 1.00 دولار). اتركه فارغًا لعدم وضع سقف. هذا ليس رصيد الموصّلات؛ يُحدَّد ذلك أدناه كنسبة من السعر.',
+        'سقف شهري للتكلفة الفعلية لمزوّدي الذكاء الاصطناعي لكل مستخدم في هذه الخطة، بوحدة الميكرو دولار (1,000,000 = 1.00 دولار). يتوقف المستخدم الذي يبلغه حتى الشهر المقبل، حتى لو تبقّت لديه رموز. اتركه فارغًا لعدم وضع سقف. هذا ليس رصيد الموصّلات؛ يُحدَّد ذلك أدناه كنسبة من السعر.',
       paygCreditPercent: 'نسبة رصيد الموصّلات (نقاط أساس)',
       paygCreditPercentHelp:
         'نسبة السعر الشهري لهذه الخطة التي تتحوّل إلى رصيد موصّلات. 3000 = 30%. الخطة المجانية لا تمنح رصيدًا مهما كانت النسبة.',

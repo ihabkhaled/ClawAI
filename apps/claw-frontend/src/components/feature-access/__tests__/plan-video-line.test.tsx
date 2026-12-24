@@ -21,7 +21,7 @@ function t(key: string): string {
   return typeof node === 'string' ? node : `MISSING:${key}`;
 }
 
-describe('plan video lines (dark until video launches)', () => {
+describe('plan video lines and the media billing notice', () => {
   beforeEach(() => {
     flag.launched = false;
   });
@@ -31,9 +31,12 @@ describe('plan video lines (dark until video launches)', () => {
     expect(container.textContent).toBe('');
   });
 
-  it('draws nothing in the billing notice while the launch key is off', () => {
-    const { container } = render(<VideoCreditNotice t={t} />);
-    expect(container.textContent).toBe('');
+  it('says what media costs in the billing notice, whatever the video launch key says', () => {
+    render(<VideoCreditNotice t={t} />);
+    const text = screen.getByTestId('video-credit-notice').textContent ?? '';
+    expect(text).toContain(en.videoProject.pricing.mediaNote);
+    expect(text).toContain(en.videoProject.pricing.serviceFee);
+    expect(text).toContain(en.videoProject.pricing.vendorSearchNote);
   });
 
   it('says a paid plan films from its monthly credit once launched', () => {
@@ -66,12 +69,10 @@ describe('plan video lines (dark until video launches)', () => {
     expect(text).not.toMatch(/\$\s?\d|\d+-second/u);
   });
 
-  it('names the service fee without a percentage, and the provider tools, once launched', () => {
-    flag.launched = true;
+  it('names the service fee without a percentage', () => {
     render(<VideoCreditNotice t={t} />);
     const text = screen.getByTestId('video-credit-notice').textContent ?? '';
     expect(text).toContain('already include our service fee');
-    expect(text).toContain('never used inside Research');
     expect(text).not.toMatch(/\d\s?%/u);
   });
 });

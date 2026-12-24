@@ -4,6 +4,7 @@ import { z } from 'zod';
 import {
   PAYG_CREDIT_PERCENT_BPS_MAX,
   PLAN_CALL_TOKEN_LIMIT,
+  PLAN_MONTHLY_COST_CEILING_LIMIT_MICRO_USD,
   PLAN_DEEP_RESEARCH_COST_MAX,
   PLAN_DEEP_RESEARCH_COST_MIN,
   PLAN_DEEP_RESEARCH_JOBS_LIMIT,
@@ -247,7 +248,17 @@ export const createPlanSchema = z.object({
   // micro-USD — every provider, local models included. NOT the connector-credit
   // allowance, which is derived from the price and the rate below. Blank means
   // no ceiling; an explicit 0 puts every request over budget.
-  monthlyProviderCostCeilingMicroUsd: optionalNonNegativeInt,
+  // Blank is sent as null, so an administrator can take a ceiling away again.
+  monthlyProviderCostCeilingMicroUsd: z.preprocess(
+    (value) => (value === undefined ? value : (blankToUndefined(value) ?? null)),
+    z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(PLAN_MONTHLY_COST_CEILING_LIMIT_MICRO_USD)
+      .nullable()
+      .optional(),
+  ),
   // The share of the plan's monthly price that becomes connector credit, in
   // basis points. Bounded 0..10000 here because the database bounds it with a
   // CHECK constraint: rejecting 12000 in the form is a field error the operator

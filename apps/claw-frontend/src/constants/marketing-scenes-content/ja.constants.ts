@@ -53,8 +53,8 @@ export const JA_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'ツールを連携して、AIがそれらを使えるようにします。',
     },
     [MarketingSceneId.BILLING_PLANS]: {
-      alt: '利用できるプランと現在のプランを表示した請求ページ。',
-      caption: 'わかりやすいプランで、今のプランが常に見えます。',
+      alt: 'プランと料金、上限が一覧できる請求ページ。',
+      caption: '料金と上限を並べて比べられる、分かりやすいプラン。',
     },
     [MarketingSceneId.PLAN_OVERVIEW]: {
       alt: 'プランに含まれる内容と、どれだけ使ったかを表示したプランページ。',
@@ -84,10 +84,6 @@ export const JA_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: 'チャットページで開いた、機能を指し示す短いプロダクトツアーのカード。',
       caption: '短いツアーがアプリを案内します。',
     },
-    [MarketingSceneId.DASHBOARD]: {
-      alt: '最近のアクティビティと使用状況の概要を表示したClawAIのダッシュボード。',
-      caption: 'ワークスペースをひと目で。',
-    },
     [MarketingSceneId.OBSERVABILITY_CONSUMPTION]: {
       alt: 'モデルの使用量をグラフで示す、管理者向けオブザーバビリティの「消費」タブ。',
       caption: '管理者は消費量をグラフで確認できます。',
@@ -95,10 +91,6 @@ export const JA_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
     [MarketingSceneId.MOBILE_CHAT]: {
       alt: 'スマートフォンの画面に表示されたClawAIのチャットの会話。',
       caption: '同じチャットを、スマートフォンで。',
-    },
-    [MarketingSceneId.MOBILE_DASHBOARD]: {
-      alt: 'スマートフォンの画面に表示されたClawAIのダッシュボード。',
-      caption: 'ダッシュボードは小さな画面にも収まります。',
     },
     [MarketingSceneId.LINKS_WATCHED_VIDEO]: {
       alt: 'ClawAIのチャット画面。日食と月食に関するNASA動画のYouTubeリンク、サムネイルと長さ、読み取り・ダウンロード・文字起こしの作業ログ、アニメーションを時刻付きで説明する回答が表示されている。',

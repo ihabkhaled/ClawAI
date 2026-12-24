@@ -1,29 +1,30 @@
-import { AlertTriangle } from 'lucide-react';
-
 import { VideoProjectCard } from '@/components/video-project/video-project-card';
+import { VideoProjectReadError } from '@/components/video-project/video-project-read-error';
 import { useVideoProject } from '@/hooks/chat/use-video-project';
 import { useTranslation } from '@/lib/i18n';
 import type { VideoProjectBubbleProps } from '@/types/video-project.types';
+import { isVideoProjectActive } from '@/utilities/video-project.utility';
 
 /**
  * The video card inside a chat message (every chat surface mounts it through `MediaGenerationCards`). The
  * project is read from the server by id, so a reload of the thread shows the same card in the same state.
- * Before the first read it says so; when reads keep failing it says the status is unknown and does not spin.
+ * Before the first read it says so; when reads keep failing it says why and does not spin. A card that is
+ * already final (ready, failed, stopped) says nothing about a later failed read.
  */
 export function VideoProjectBubble({ projectId }: VideoProjectBubbleProps): React.ReactElement {
   const { t } = useTranslation();
   const video = useVideoProject({ projectId });
   if (video.project === null) {
+    if (video.readFailure !== null) {
+      return <VideoProjectReadError failure={video.readFailure} onRefresh={video.refresh} />;
+    }
     return (
       <div
-        role={video.isStatusUnknown ? 'alert' : 'status'}
+        role="status"
         className="border-border text-muted-foreground my-2 flex w-full max-w-full items-center gap-2 rounded-xl border p-3 text-xs break-words"
         data-testid="video-project-pending"
       >
-        {video.isStatusUnknown ? (
-          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-        ) : null}
-        {video.isStatusUnknown ? t('videoProject.statusUnknown') : t('videoProject.loading')}
+        {t('videoProject.loading')}
       </div>
     );
   }
@@ -42,10 +43,8 @@ export function VideoProjectBubble({ projectId }: VideoProjectBubbleProps): Reac
           {t(`videoProject.actionFailures.${video.actionFailure}`)}
         </p>
       ) : null}
-      {video.isStatusUnknown ? (
-        <p role="status" className="text-muted-foreground -mt-1 mb-2 text-xs break-words">
-          {t('videoProject.statusUnknown')}
-        </p>
+      {video.readFailure !== null && isVideoProjectActive(video.project.status) ? (
+        <VideoProjectReadError failure={video.readFailure} onRefresh={video.refresh} />
       ) : null}
     </div>
   );

@@ -133,7 +133,7 @@ events → Redis fan-out → SSE`.
   chunk before the RPUSH, each HLS segment before it is written to the run's temp directory, each downloaded recording before
   ffprobe (up to 15,000,000 bytes through the base64 route, above that up to 1.6 GB streamed to file-service's scan-stream; a larger one is refused). Text (playlists) and the local fixture are not scanned.
 - **STT:** file-service `POST /api/v1/internal/files/transcribe-chunk` (platform-paid, Service auth):
-  the existing ranked provider walk (Gemini → OpenAI → local faster-whisper), returns
+  the existing ranked provider walk (`file.stt.providerOrder`, default Gemini → Groq → OpenAI, then other Gemini audio models, local faster-whisper last), returns
   `{ text, language, provider, model, durationSeconds, costMicroUsd, failedAttempts }`. Billed calls that gave
   nothing are in `failedAttempts` (also on a 422/502 error body) and are booked as failed cost rows; 422
   `TRANSCRIBE_CHUNK_BLOCKED` is permanent and never retried. The caller sends `x-caller-timeout-ms`, so a call that

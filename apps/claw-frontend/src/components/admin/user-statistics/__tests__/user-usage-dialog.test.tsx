@@ -5,6 +5,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UserUsageDialog } from '@/components/admin/user-statistics/user-usage-dialog';
 import { PresenceState } from '@/enums';
 import { useAdminUserUsage } from '@/hooks/admin/use-admin-user-usage';
+import type {
+  AdminUserProviderCost,
+  AdminUserUsageStatisticsView,
+} from '@/types/admin-user-statistics.types';
 import type { AdminUser } from '@/types/audit.types';
 
 vi.mock('@/hooks/admin/use-admin-user-usage');
@@ -74,6 +78,10 @@ function makeStatistics(
     creditsByMonth: [],
     ...overrides,
   };
+}
+
+function makeStatisticsWithCost(providerCost: AdminUserProviderCost): AdminUserUsageStatisticsView {
+  return { ...makeStatistics(), providerCost };
 }
 
 function mockState(overrides: Partial<ReturnType<typeof useAdminUserUsage>> = {}): void {
@@ -169,6 +177,59 @@ describe('UserUsageDialog', () => {
     render(<UserUsageDialog open user={makeUser({ id: 'other-user' })} onClose={vi.fn()} t={t} />);
 
     expect(mockUseAdminUserUsage).toHaveBeenCalledWith('other-user');
+  });
+
+  // REQ-QUOTA-001: the admin sees both money numbers beside the token windows.
+  it('shows this month real provider cost beside the plan ceiling', () => {
+    mockState({
+      statistics: makeStatisticsWithCost({
+        spentMicroUsd: '1250000',
+        ceilingMicroUsd: '20000000',
+        planName: 'Pro',
+      }),
+    });
+    render(<UserUsageDialog open user={makeUser()} onClose={vi.fn()} t={t} />);
+
+    expect(screen.getByText('admin.userUsageCostHeading')).toBeInTheDocument();
+    expect(screen.getByText('USD 1.250000')).toBeInTheDocument();
+    expect(screen.getByText('USD 20.000000')).toBeInTheDocument();
+    expect(screen.getByText('admin.userUsageCostPlan')).toBeInTheDocument();
+  });
+
+  it('says a plan has no ceiling instead of showing zero', () => {
+    mockState({
+      statistics: makeStatisticsWithCost({
+        spentMicroUsd: '0',
+        ceilingMicroUsd: null,
+        planName: 'Unlimited',
+      }),
+    });
+    render(<UserUsageDialog open user={makeUser()} onClose={vi.fn()} t={t} />);
+
+    expect(screen.getByText('admin.userUsageCostNoCeiling')).toBeInTheDocument();
+    expect(screen.getAllByText('USD 0.000000')).toHaveLength(1);
+  });
+
+  it('says when no plan limits the account', () => {
+    mockState({
+      statistics: makeStatisticsWithCost({
+        spentMicroUsd: '7',
+        ceilingMicroUsd: null,
+        planName: null,
+      }),
+    });
+    render(<UserUsageDialog open user={makeUser()} onClose={vi.fn()} t={t} />);
+
+    expect(screen.getByText('admin.userUsageCostNoPlan')).toBeInTheDocument();
+    expect(screen.queryByText('admin.userUsageCostPlan')).not.toBeInTheDocument();
+  });
+
+  // An older server during a rollout sends no money figures: the panel still opens.
+  it('leaves the money section out when the server sends none', () => {
+    mockState({ statistics: makeStatistics() });
+    render(<UserUsageDialog open user={makeUser()} onClose={vi.fn()} t={t} />);
+
+    expect(screen.queryByText('admin.userUsageCostHeading')).not.toBeInTheDocument();
   });
 
   // Rule 31: DialogContent already renders the one close control.

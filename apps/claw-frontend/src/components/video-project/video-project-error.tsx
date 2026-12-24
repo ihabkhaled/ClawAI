@@ -5,7 +5,10 @@ import { VideoProjectRefund } from '@/components/video-project/video-project-ref
 import { VideoProjectStatus } from '@/enums/video-project.enum';
 import { useTranslation } from '@/lib/i18n';
 import type { VideoProjectPartProps } from '@/types/video-project.types';
-import { canRetryVideoProject, getVideoProjectErrorKey } from '@/utilities/video-project.utility';
+import {
+  canRetryVideoProject,
+  getVideoProjectErrorTextKeys,
+} from '@/utilities/video-project.utility';
 
 export function VideoProjectError({
   project,
@@ -14,7 +17,7 @@ export function VideoProjectError({
 }: VideoProjectPartProps): React.ReactElement {
   const { t } = useTranslation();
   const isCancelled = project.status === VideoProjectStatus.CANCELLED;
-  const key = getVideoProjectErrorKey(project.errorCode);
+  const { titleKey, hintKey } = getVideoProjectErrorTextKeys(project.errorCode);
   return (
     <div role={isCancelled ? 'status' : 'alert'} data-testid="video-project-error">
       <div className="flex items-start gap-2">
@@ -23,10 +26,10 @@ export function VideoProjectError({
         )}
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="text-sm font-medium break-words">
-            {isCancelled ? t('videoProject.status.cancelled') : t(`${key}.title`)}
+            {isCancelled ? t('videoProject.status.cancelled') : t(titleKey)}
           </span>
           {isCancelled ? null : (
-            <span className="text-muted-foreground text-xs break-words">{t(`${key}.hint`)}</span>
+            <span className="text-muted-foreground text-xs break-words">{t(hintKey)}</span>
           )}
         </div>
       </div>

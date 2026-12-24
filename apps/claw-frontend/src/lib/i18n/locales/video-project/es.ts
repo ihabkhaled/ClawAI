@@ -99,7 +99,11 @@ export const videoProjectEs: VideoProjectLocaleTranslation = {
     given: 'Se devolvieron {amount} a tu crédito.',
     place: 'Se devolvió tu vídeo gratis de este mes.',
   },
-  statusUnknown: 'No se pudo leer el estado de este vídeo. Recarga la página para comprobarlo.',
+  readFailures: {
+    temporary: 'No se pudo leer el estado de este vídeo ahora. Inténtalo de nuevo en un momento.',
+    off: 'Los vídeos están desactivados por ahora. Tu vídeo volverá a verse aquí cuando se activen.',
+    gone: 'Este vídeo ya no está disponible.',
+  },
   actionFailures: {
     generic: 'No se pudo completar. Inténtalo de nuevo en un momento.',
     quoteExpired:
@@ -114,10 +118,12 @@ export const videoProjectEs: VideoProjectLocaleTranslation = {
     videoCredit:
       'Vídeo filmado con IA, pagado con tu crédito mensual. Los vídeos más grandes muestran el precio y esperan a que pulses Iniciar.',
     freeVideo: 'Cada mes, un vídeo dibujado gratis, con una pequeña tarjeta final de ClawAI.',
+    mediaNote:
+      'La lectura en voz alta, las imágenes, los clips de vídeo cortos y la música se pagan con tu crédito, según el uso.',
     serviceFee:
-      'Los precios del vídeo filmado, las imágenes y la música ya incluyen nuestra tarifa de servicio.',
+      'Los precios del vídeo, las imágenes y la música ya incluyen nuestra comisión de servicio.',
     vendorSearchNote:
-      'La búsqueda web y las herramientas de código del proveedor de IA son opcionales y se cobran por uso de tu crédito. Nunca se usan dentro de Investigación.',
+      'En los planes de pago, algunas respuestas usan la búsqueda web o las herramientas de código del propio proveedor de IA, y cada uso se cobra de tu crédito.',
     faqQuestion: '¿Cuánto cuesta un vídeo?',
     faqAnswer:
       'Vídeo filmado con IA, pagado con tu crédito mensual. Los vídeos más grandes muestran el precio y esperan a que pulses Iniciar. Los precios del vídeo filmado, las imágenes y la música ya incluyen nuestra tarifa de servicio.',

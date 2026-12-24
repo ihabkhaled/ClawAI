@@ -399,6 +399,8 @@ export type UseHighlightJobPageResult = {
   openPublish: (target: HighlightPublishTarget) => void;
   closePublish: () => void;
   tiktok: UseHighlightTiktokEntryResult;
+  /** The plan's monthly usage limit is reached: a paused job cannot resume yet. */
+  isUsageLimitReached: boolean;
 };
 
 export type UseHighlightClipEditResult = {

@@ -53,8 +53,8 @@ export const RU_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'Подключите свои инструменты, чтобы ИИ мог с ними работать.',
     },
     [MarketingSceneId.BILLING_PLANS]: {
-      alt: 'Страница оплаты с доступными тарифами и текущим тарифом.',
-      caption: 'Понятные тарифы, и вы всегда видите, какой у вас сейчас.',
+      alt: 'Страница оплаты со списком тарифов, их ценами и лимитами.',
+      caption: 'Понятные тарифы: цены и лимиты рядом.',
     },
     [MarketingSceneId.PLAN_OVERVIEW]: {
       alt: 'Страница тарифа, показывающая, что в него входит и сколько вы уже использовали.',
@@ -84,10 +84,6 @@ export const RU_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: 'Короткая карточка обзора продукта на странице чата, указывающая на одну из функций.',
       caption: 'Короткий тур покажет вам приложение.',
     },
-    [MarketingSceneId.DASHBOARD]: {
-      alt: 'Панель ClawAI с обзором вашей недавней активности и использования.',
-      caption: 'Ваше рабочее пространство с первого взгляда.',
-    },
     [MarketingSceneId.OBSERVABILITY_CONSUMPTION]: {
       alt: 'Раздел «Наблюдаемость» для администратора, вкладка «Потребление», с графиками использования моделей.',
       caption: 'Администраторы видят потребление на графиках.',
@@ -95,10 +91,6 @@ export const RU_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
     [MarketingSceneId.MOBILE_CHAT]: {
       alt: 'Беседа в чате ClawAI на экране телефона.',
       caption: 'Тот же чат, на вашем телефоне.',
-    },
-    [MarketingSceneId.MOBILE_DASHBOARD]: {
-      alt: 'Панель ClawAI на экране телефона.',
-      caption: 'Ваша панель помещается и на маленьком экране.',
     },
     [MarketingSceneId.LINKS_WATCHED_VIDEO]: {
       alt: 'Чат ClawAI со ссылкой YouTube на видео NASA о затмениях, миниатюрой и длительностью, журналом чтения, скачивания и расшифровки и ответом, который описывает анимацию с отметками времени.',

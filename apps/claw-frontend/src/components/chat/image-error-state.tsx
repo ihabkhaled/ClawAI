@@ -34,16 +34,18 @@ export function ImageErrorState({
         ) : null}
       </div>
       <div className="relative mt-3 flex items-center gap-2">
-        <Button
-          variant="unstyled"
-          size="unstyled"
-          className="hover:bg-muted flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs"
-          onClick={onRetry}
-          type="button"
-        >
-          <RefreshCw className="h-3 w-3" />
-          {t('common.retry')}
-        </Button>
+        {onRetry ? (
+          <Button
+            variant="unstyled"
+            size="unstyled"
+            className="hover:bg-muted flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs"
+            onClick={onRetry}
+            type="button"
+          >
+            <RefreshCw className="h-3 w-3" />
+            {t('common.retry')}
+          </Button>
+        ) : null}
         {showModelPicker && onRetryWithModel ? (
           <div className="relative">
             <Button

@@ -17,6 +17,8 @@ import type { ComposerToolbarProps } from '@/types';
  * credit badge is shown at all — is made in useMessageComposer, so this file
  * calls no hooks.
  *
+ * The recorder sits outside the scrolling part, so it is always reachable at 390px.
+ *
  * The row scrolls sideways rather than wrapping. Wrapping was the old
  * behaviour and it silently doubled the composer's height the moment a
  * provider name grew, which is exactly the failure this redesign exists to
@@ -57,51 +59,56 @@ export function ComposerToolbar({
   onInsertPrompt,
 }: ComposerToolbarProps): React.ReactElement {
   return (
-    <div className="scroll-fade-inline-end flex min-w-0 flex-1 scrollbar-none items-center gap-1.5 overflow-x-auto py-0.5 sm:gap-2">
-      <ComposerPlusMenu
-        disabled={disabled}
-        selectedFileIds={selectedFileIds}
-        onSelectedFileIdsChange={onSelectedFileIdsChange}
-        ingestFiles={ingestFiles}
-        isUploadingAttachment={isUploadingAttachment}
-        canResearch={canResearch}
-        research={research}
-        onResearchChange={onResearchChange}
-        researchProviders={researchProviders}
-        isResearchProvidersLoading={isResearchProvidersLoading}
-        deepResearch={DEEP_RESEARCH_SURFACE_SUPPORT[ResearchSurface.CHAT]}
-        threadId={threadId}
-        draft={draft}
-        onInsertPrompt={onInsertPrompt}
-      />
-      <ModelSelector
-        value={selectedModel}
-        onChange={onModelChange}
-        disabled={disabled}
-        variant={controlVariant}
-        showLabel={showModelLabel}
-      />
-      {/* Only while research is on: a chip naming the mode, opening the same panel as the
-          "+" menu. Research off leaves the row without a globe at all. */}
-      {canResearch && research.mode !== ResearchMode.NONE ? (
-        <ComposerResearchChip
-          value={research}
-          providers={researchProviders}
-          isProvidersLoading={isResearchProvidersLoading}
-          onChange={onResearchChange}
+    <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2">
+      <div className="scroll-fade-inline-end flex min-w-0 flex-1 scrollbar-none items-center gap-1 overflow-x-auto py-0.5 sm:gap-2">
+        <ComposerPlusMenu
           disabled={disabled}
+          selectedFileIds={selectedFileIds}
+          onSelectedFileIdsChange={onSelectedFileIdsChange}
+          ingestFiles={ingestFiles}
+          isUploadingAttachment={isUploadingAttachment}
+          canResearch={canResearch}
+          research={research}
+          onResearchChange={onResearchChange}
+          researchProviders={researchProviders}
+          isResearchProvidersLoading={isResearchProvidersLoading}
           deepResearch={DEEP_RESEARCH_SURFACE_SUPPORT[ResearchSurface.CHAT]}
+          threadId={threadId}
+          draft={draft}
+          onInsertPrompt={onInsertPrompt}
         />
-      ) : null}
-      <VoiceVideoRecorder
-        canSendAudio={canSendAudio}
-        canSendVideo={canSendVideo}
-        onRecorded={onRecorded}
-        disabled={disabled}
-      />
-      {/* Renders nothing when the account is not metered, so an admin or a
-          disabled kill switch sees the composer exactly as before. */}
-      {showCredit ? <CreditIndicator /> : null}
+        <ModelSelector
+          value={selectedModel}
+          onChange={onModelChange}
+          disabled={disabled}
+          variant={controlVariant}
+          showLabel={showModelLabel}
+        />
+        {/* Only while research is on: a chip naming the mode, opening the same panel as the
+            "+" menu. Research off leaves the row without a globe at all. */}
+        {canResearch && research.mode !== ResearchMode.NONE ? (
+          <ComposerResearchChip
+            value={research}
+            providers={researchProviders}
+            isProvidersLoading={isResearchProvidersLoading}
+            onChange={onResearchChange}
+            disabled={disabled}
+            deepResearch={DEEP_RESEARCH_SURFACE_SUPPORT[ResearchSurface.CHAT]}
+          />
+        ) : null}
+        {/* Renders nothing when the account is not metered, so an admin or a
+            disabled kill switch sees the composer exactly as before. */}
+        {showCredit ? <CreditIndicator /> : null}
+      </div>
+      {/* Outside the scrolling part: on a phone the microphone and camera were pushed off the edge. */}
+      <div className="flex min-w-0 items-center">
+        <VoiceVideoRecorder
+          canSendAudio={canSendAudio}
+          canSendVideo={canSendVideo}
+          onRecorded={onRecorded}
+          disabled={disabled}
+        />
+      </div>
     </div>
   );
 }

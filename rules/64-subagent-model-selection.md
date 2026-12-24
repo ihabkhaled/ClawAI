@@ -14,8 +14,8 @@ Money and quality both matter. Reading is cheap work; writing code and proving i
 | Tier | Meaning                                                   | Claude Code                             | Other tools                                                          |
 | ---- | --------------------------------------------------------- | --------------------------------------- | -------------------------------------------------------------------- |
 | R    | Smallest, cheapest current model of the vendor            | Haiku 5.5 (`haiku`, `claude-haiku-5-5`) | The vendor's smallest fast tier (a mini, flash, lite or small model) |
-| S    | The strong everyday model; the main session's own model   | Sonnet 5.5 (`sonnet`) or the main model | The vendor's standard coding model, or the model the owner selected  |
-| O    | One step above S, used sparingly, at low or medium effort | Opus 5.5 (`opus`)                       | The vendor's next model up from S                                    |
+| S    | The strong everyday model; the main session's own model   | Sonnet 5.6 (`sonnet`) or the main model | The vendor's standard coding model, or the model the owner selected  |
+| O    | One step above S, used sparingly, at low or medium effort | Opus 5.6 (`opus`)                       | The vendor's next model up from S                                    |
 | X    | The vendor's costliest flagship, and maximum effort       | Fable-class, `xhigh`, `max`             | Any pro, max or ultra flagship and its highest effort setting        |
 
 If you cannot tell which model is R, S or O in your tool, ask the owner once (section 5) and record the answer in memory.
@@ -23,7 +23,7 @@ If your tool cannot choose a model for a delegated run at all, say so and work o
 
 **Current choice for Claude Code (owner, 2026-12-23):** code and QA workers run on Sonnet 5.6 at medium or high effort. Reviewers run on
 Opus 5.6 at high effort and stay few: 1 or 2 for code, 1 product, 1 business, 1 technical. Read-only work stays on Haiku. Never `xhigh` or
-`max`. It wins over the older model names in this file. A run started on Opus stays on Opus when resumed, so hand its work to a new run.
+`max`. A run started on Opus stays on Opus when resumed, so hand its work to a new run.
 Why: a wave of many Opus runs used up the usage limit.
 
 ## 1. Tier R for read-only work
@@ -45,9 +45,9 @@ on a different gate, not on a guess):
 | Step | Tier and effort                                              |
 | ---- | ------------------------------------------------------------ |
 | 1    | R (Claude: Haiku 5.5)                                        |
-| 2    | S, default effort (Claude: Sonnet 5.5)                       |
-| 3    | S with higher effort (Claude: Sonnet 5.5, `high`)            |
-| 4    | O at low or medium effort (Claude: Opus 5.5)                 |
+| 2    | S, default effort (Claude: Sonnet 5.6)                       |
+| 3    | S with higher effort (Claude: Sonnet 5.6, `high`)            |
+| 4    | O at low or medium effort (Claude: Opus 5.6)                 |
 | stop | Ask the owner (section 5). Never go past step 4 on your own. |
 
 A step must try a **different** approach from the last one (rule 30): re-running the same fix on a stronger model is loop

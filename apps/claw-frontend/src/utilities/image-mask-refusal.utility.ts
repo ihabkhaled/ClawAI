@@ -24,6 +24,25 @@ export function readImageMaskRefusal(
   return isImageMaskRefusalCode(code) ? code : null;
 }
 
+/**
+ * The content-check refusal of a lab answer's media (`metadata.mediaContentRefusal`), or null. The
+ * answer text stays and the notice goes under it.
+ */
+export function readMediaContentRefusal(
+  metadata: Record<string, unknown> | null,
+): ImageMaskRefusalCode | null {
+  const code = metadata?.['mediaContentRefusal'];
+  return isImageMaskRefusalCode(code) ? code : null;
+}
+
+/** Whether the refusal came after media was already made (normal answer, Compare lane or lab). */
+export function readRefusalAfterResult(metadata: Record<string, unknown> | null): boolean {
+  return (
+    metadata?.['refusalAfterResult'] === true ||
+    metadata?.['mediaContentRefusalAfterResult'] === true
+  );
+}
+
 /** The most pictures the model takes, when the refusal is "too many pictures"; else null. */
 export function readImageRefusalMax(metadata: Record<string, unknown> | null): number | null {
   if (metadata?.['type'] !== IMAGE_MASK_REFUSAL_METADATA_TYPE) {
@@ -37,6 +56,7 @@ export function readImageRefusalMax(metadata: Record<string, unknown> | null): n
 export function imageRefusalTextFor(
   code: ImageMaskRefusalCode,
   max: number | null,
+  afterResult = false,
 ): { key: string; params?: Record<string, number> } {
   switch (code) {
     case ImageMaskRefusalCode.MaskInvalid:
@@ -50,7 +70,12 @@ export function imageRefusalTextFor(
     case ImageMaskRefusalCode.ContentNotAllowed:
       return { key: 'chat.maskEdit.refusal.contentNotAllowed' };
     case ImageMaskRefusalCode.ContentCheckUnavailable:
-      return { key: 'chat.maskEdit.refusal.contentCheckUnavailable' };
+      // Once something was made and charged, "nothing was charged" would be false.
+      return {
+        key: afterResult
+          ? 'chat.maskEdit.refusal.afterResultUnavailable'
+          : 'chat.maskEdit.refusal.contentCheckUnavailable',
+      };
     case ImageMaskRefusalCode.MaskNotSupported:
       return { key: 'chat.maskEdit.refusal.notSupported' };
   }

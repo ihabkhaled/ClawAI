@@ -175,6 +175,21 @@ describe('usePlanForm', () => {
     });
   });
 
+  it('sends the monthly cost ceiling, keeps 0, and sends a blank one as null', () => {
+    const { result } = renderHook(() => usePlanForm(seedPlan));
+    const sent = (typed: string): number | null | undefined => {
+      act(() => {
+        result.current.setField('monthlyProviderCostCeilingMicroUsd', typed);
+      });
+      return result.current.buildUpdateRequest()?.monthlyProviderCostCeilingMicroUsd;
+    };
+
+    expect(sent('300000')).toBe(300_000);
+    expect(sent('0')).toBe(0);
+    expect(sent('')).toBeNull();
+    expect(sent('-1')).toBeUndefined();
+  });
+
   it('sends a blank video cap as null (unlimited) and keeps 0 as disabled', () => {
     const { result } = renderHook(() => usePlanForm(seedPlan));
     act(() => {

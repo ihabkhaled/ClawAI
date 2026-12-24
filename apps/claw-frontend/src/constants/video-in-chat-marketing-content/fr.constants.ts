@@ -34,7 +34,7 @@ export const FR_VIDEO_IN_CHAT_MARKETING_CONTENT: VideoInChatMarketingDictionary 
     },
     {
       title: 'Des vidéos dessinées aussi',
-      body: 'Pour une explication, un graphique ou un format titre et texte, ClawAI peut dessiner lui-même la vidéo à partir de texte, d’images et de graphiques, avec des sous-titres si vous le souhaitez.',
+      body: 'Pour une explication, un graphique ou un format titre et texte, ClawAI peut dessiner lui-même la vidéo à partir de texte, d’images et de graphiques, avec des sous-titres lorsqu’elle a une voix.',
     },
     {
       title: 'Large, vertical ou carré',
@@ -136,7 +136,30 @@ export const FR_VIDEO_IN_CHAT_MARKETING_CONTENT: VideoInChatMarketingDictionary 
       answer:
         'Les offres payantes créent de la vidéo avec leurs crédits et l’offre gratuite inclut une petite vidéo dessinée par mois. Les chiffres actuels sont sur la page des tarifs.',
     },
+    {
+      question: 'Que se passe-t-il si je n’ai pas assez de crédit ?',
+      answer:
+        'La vidéo n’est pas lancée et le chat vous dit clairement d’ajouter du crédit puis de redemander.',
+    },
   ],
+  demoTitle: 'Des vidéos créées dans le chat ClawAI',
+  demoIntro:
+    'Les deux ont été créées par une simple demande dans un chat. Elles sont montrées telles qu’elles sont sorties, avec leur son et leurs sous-titres.',
+  filmedDemoTitle: 'Filmée, deux scènes, voix en arabe',
+  filmedDemoBody:
+    'La mer au coucher du soleil et une tasse de café sur une table, avec une courte voix off en arabe égyptien et des sous-titres.',
+  drawnDemoTitle: 'Dessinée, 15 secondes, voix en anglais',
+  drawnDemoBody:
+    'Une explication de la formation de la pluie, dessinée avec du texte et des formes, avec une voix, de la musique et des sous-titres.',
+  transcriptLabel: 'Ce qui est dit',
+  shotsTitle: 'La carte vidéo dans le chat',
+  filmedShotAlt:
+    'Carte vidéo dans un chat ClawAI marquée Filmée et Prête, avec un lecteur montrant une plage au coucher du soleil, un bouton de téléchargement et toutes les étapes cochées.',
+  filmedShotCaption:
+    'Une vidéo filmée : vous voyez chaque étape et chaque plan, puis vous la lisez ou la téléchargez.',
+  drawnShotAlt:
+    'Carte vidéo dans un chat ClawAI marquée Dessinée et Prête, avec un lecteur montrant le titre How Rain Forms, un bouton de téléchargement et les étapes.',
+  drawnShotCaption: 'Une vidéo dessinée : la même carte, sans étape de tournage.',
   closingTitle: 'Dites à un chat quoi filmer',
   closingBody: 'Décrivez la vidéo voulue et recevez-la sous forme de fichier, 60 secondes au plus.',
 };

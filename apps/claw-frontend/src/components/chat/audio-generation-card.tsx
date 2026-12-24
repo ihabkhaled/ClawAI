@@ -1,6 +1,7 @@
 import { Download, RefreshCw, XCircle } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { PLAN_LIMIT_MESSAGE_KEY } from '@/constants/plan-limit.constants';
 import { AudioGenerationStatus } from '@/enums/audio-generation-status.enum';
 import { useAudioGenerationState } from '@/hooks/chat/use-audio-generation-state';
 import { useAuthenticatedVideo } from '@/hooks/chat/use-authenticated-video';
@@ -12,6 +13,7 @@ import {
   getAudioStatusLabelKey,
   isInProgressAudioStatus,
 } from '@/utilities/media-generation.utility';
+import { isPlanLimitCode } from '@/utilities/plan-limit.utility';
 
 /**
  * The card for speech or music a chat model made with the audio tool: a status line while it
@@ -36,6 +38,7 @@ export function AudioGenerationCard({
   const showError = isFailure || status === AudioGenerationStatus.CANCELLED || loadFailed;
   const isInProgress =
     !isStatusUnknown && (!generation || isInProgressAudioStatus(generation.status));
+  const atPlanLimit = isFailure && isPlanLimitCode(generation?.errorCode);
   const duration = formatAudioDuration(generation?.durationSec);
   const label = prompt ? `${t('mediaUi.audio.label')}: ${prompt}` : t('mediaUi.audio.label');
 
@@ -69,14 +72,17 @@ export function AudioGenerationCard({
           </div>
           <div className="text-muted-foreground mt-1 text-xs break-words">
             {loadFailed ? t('mediaUi.audio.loadFailedHint') : null}
-            {isFailure ? (generation?.errorMessage ?? t('chat.videoGenerationFailedRetry')) : null}
+            {atPlanLimit ? t(PLAN_LIMIT_MESSAGE_KEY) : null}
+            {isFailure && !atPlanLimit
+              ? (generation?.errorMessage ?? t('chat.videoGenerationFailedRetry'))
+              : null}
             {generation && !loadFailed ? (
               <span className="ms-1 opacity-60">
                 ({generation.provider}/{generation.model})
               </span>
             ) : null}
           </div>
-          {loadFailed ? null : (
+          {loadFailed || atPlanLimit ? null : (
             <Button
               variant="unstyled"
               size="unstyled"

@@ -53,8 +53,8 @@ export const ES_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'Conecta tus herramientas para que la IA trabaje con ellas.',
     },
     [MarketingSceneId.BILLING_PLANS]: {
-      alt: 'La página de Facturación con los planes disponibles y cuál es el actual.',
-      caption: 'Planes claros y siempre ves en cuál estás.',
+      alt: 'La página de facturación con los planes, sus precios y sus límites.',
+      caption: 'Planes claros, con precios y límites uno al lado del otro.',
     },
     [MarketingSceneId.PLAN_OVERVIEW]: {
       alt: 'La página Plan, que muestra lo que incluye tu plan y cuánto has usado.',
@@ -84,10 +84,6 @@ export const ES_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: 'Una tarjeta breve de recorrido del producto abierta en la página del chat, señalando una función.',
       caption: 'Un recorrido corto te enseña la app.',
     },
-    [MarketingSceneId.DASHBOARD]: {
-      alt: 'El panel de ClawAI con un resumen de tu actividad y uso recientes.',
-      caption: 'Tu espacio de trabajo de un vistazo.',
-    },
     [MarketingSceneId.OBSERVABILITY_CONSUMPTION]: {
       alt: 'La vista de Observabilidad para administradores en la pestaña Consumo, con gráficos de cuánto se usaron los modelos.',
       caption: 'Los administradores ven el consumo en gráficos.',
@@ -95,10 +91,6 @@ export const ES_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
     [MarketingSceneId.MOBILE_CHAT]: {
       alt: 'Una conversación de chat de ClawAI en la pantalla de un teléfono.',
       caption: 'El mismo chat, en tu teléfono.',
-    },
-    [MarketingSceneId.MOBILE_DASHBOARD]: {
-      alt: 'El panel de ClawAI en la pantalla de un teléfono.',
-      caption: 'Tu panel también cabe en una pantalla pequeña.',
     },
     [MarketingSceneId.LINKS_WATCHED_VIDEO]: {
       alt: 'Un chat de ClawAI con un enlace de YouTube a un vídeo de la NASA sobre eclipses, su miniatura y duración, un registro de lectura, descarga y transcripción, y una respuesta que describe las animaciones con sus tiempos.',

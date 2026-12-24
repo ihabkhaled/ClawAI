@@ -34,7 +34,7 @@ export const PT_VIDEO_IN_CHAT_MARKETING_CONTENT: VideoInChatMarketingDictionary 
     },
     {
       title: 'Vídeos desenhados também',
-      body: 'Para uma explicação, um gráfico ou uma peça de título e texto, o ClawAI pode desenhar o vídeo ele mesmo a partir de texto, imagens e gráficos, com legendas se você quiser.',
+      body: 'Para uma explicação, um gráfico ou uma peça de título e texto, o ClawAI pode desenhar o vídeo ele mesmo a partir de texto, imagens e gráficos, com legendas quando tem voz.',
     },
     {
       title: 'Largo, vertical ou quadrado',
@@ -135,7 +135,29 @@ export const PT_VIDEO_IN_CHAT_MARKETING_CONTENT: VideoInChatMarketingDictionary 
       answer:
         'Os planos pagos criam vídeo com o seu crédito e o plano grátis inclui um pequeno vídeo desenhado por mês. Os números atuais estão na página de preços.',
     },
+    {
+      question: 'O que acontece se eu não tiver crédito suficiente?',
+      answer:
+        'O vídeo não é iniciado e o chat diz claramente que você precisa adicionar crédito e pedir de novo.',
+    },
   ],
+  demoTitle: 'Vídeos feitos no chat do ClawAI',
+  demoIntro:
+    'Os dois foram feitos pedindo num chat. São mostrados como saíram, com som e legendas.',
+  filmedDemoTitle: 'Filmado, duas cenas, voz em árabe',
+  filmedDemoBody:
+    'O mar ao pôr do sol e uma xícara de café sobre a mesa, com uma narração curta em árabe egípcio e legendas.',
+  drawnDemoTitle: 'Desenhado, 15 segundos, voz em inglês',
+  drawnDemoBody:
+    'Uma explicação de como a chuva se forma, desenhada com texto e formas, com voz, música e legendas.',
+  transcriptLabel: 'O que é dito',
+  shotsTitle: 'O cartão de vídeo no chat',
+  filmedShotAlt:
+    'Cartão de vídeo num chat do ClawAI marcado como Filmado e Pronto, com um player mostrando uma praia ao pôr do sol, botão de download e todas as etapas concluídas.',
+  filmedShotCaption: 'Um vídeo filmado: você vê cada etapa e cada tomada, depois assiste ou baixa.',
+  drawnShotAlt:
+    'Cartão de vídeo num chat do ClawAI marcado como Desenhado e Pronto, com um player mostrando o título How Rain Forms, botão de download e as etapas.',
+  drawnShotCaption: 'Um vídeo desenhado: o mesmo cartão, sem a etapa de filmagem.',
   closingTitle: 'Diga a um chat o que filmar',
   closingBody: 'Descreva o vídeo que você quer e receba-o como arquivo, de até 60 segundos.',
 };

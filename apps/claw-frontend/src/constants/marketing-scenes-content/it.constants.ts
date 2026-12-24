@@ -53,8 +53,8 @@ export const IT_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'Collega i tuoi strumenti perché l’IA possa lavorarci.',
     },
     [MarketingSceneId.BILLING_PLANS]: {
-      alt: 'La pagina Fatturazione con i piani disponibili e quello attuale.',
-      caption: 'Piani chiari, e vedi sempre quale stai usando.',
+      alt: 'La pagina di fatturazione con i piani, i loro prezzi e limiti.',
+      caption: 'Piani chiari, con prezzi e limiti affiancati.',
     },
     [MarketingSceneId.PLAN_OVERVIEW]: {
       alt: 'La pagina Piano, che mostra cosa include il tuo piano e quanto ne hai usato.',
@@ -84,10 +84,6 @@ export const IT_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: 'Una breve scheda del tour del prodotto aperta sulla pagina della chat, che indica una funzione.',
       caption: 'Un breve tour ti mostra l’app.',
     },
-    [MarketingSceneId.DASHBOARD]: {
-      alt: 'La dashboard di ClawAI con una panoramica della tua attività e del tuo utilizzo recenti.',
-      caption: 'Il tuo spazio di lavoro a colpo d’occhio.',
-    },
     [MarketingSceneId.OBSERVABILITY_CONSUMPTION]: {
       alt: 'La vista Osservabilità per amministratori, scheda Consumo, con grafici di quanto sono stati usati i modelli.',
       caption: 'Gli amministratori vedono il consumo nei grafici.',
@@ -95,10 +91,6 @@ export const IT_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
     [MarketingSceneId.MOBILE_CHAT]: {
       alt: 'Una conversazione in chat di ClawAI sullo schermo di un telefono.',
       caption: 'La stessa chat, sul tuo telefono.',
-    },
-    [MarketingSceneId.MOBILE_DASHBOARD]: {
-      alt: 'La dashboard di ClawAI sullo schermo di un telefono.',
-      caption: 'La tua dashboard sta anche su uno schermo piccolo.',
     },
     [MarketingSceneId.LINKS_WATCHED_VIDEO]: {
       alt: 'Una chat di ClawAI con un link YouTube a un video della NASA sulle eclissi, miniatura e durata, un registro di lettura, download e trascrizione e una risposta che descrive le animazioni con i tempi.',

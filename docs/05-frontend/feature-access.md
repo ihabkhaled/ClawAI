@@ -86,3 +86,10 @@ on the local stack with throw-away accounts, with axe checks. How to run them:
 ## Copy
 
 Every new sentence is in `lib/i18n/locales/feature-access/<locale>.ts`, typed by `FeatureAccessTranslation`.
+
+## The plan's monthly usage limit on screen (REQ-QUOTA-001, 2026-12-24)
+
+Not a feature gate: a used-up allowance. `PROVIDER_COST_BUDGET_EXCEEDED`, or `quota.providerCostReached` in the entitlements,
+shows the chat limit card `PLAN_USAGE` (`chat.limits.planUsage*`) with "See plans" only, also on opening a thread; toasts use
+`chat.errors.planUsageLimitReached`; Highlight screens and a translation job show the same sentence. No screen of a user shows
+a cost, an amount or the ceiling. The admin usage dialog shows this month's platform cost beside the plan ceiling.

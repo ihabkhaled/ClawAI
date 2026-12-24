@@ -53,8 +53,8 @@ export const TH_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'เชื่อมต่อเครื่องมือของคุณเพื่อให้ AI ทำงานกับมันได้',
     },
     [MarketingSceneId.BILLING_PLANS]: {
-      alt: 'หน้าการเรียกเก็บเงินที่แสดงแพ็กเกจที่มีและแพ็กเกจปัจจุบัน',
-      caption: 'แพ็กเกจชัดเจน และคุณเห็นเสมอว่าใช้แพ็กเกจใดอยู่',
+      alt: 'หน้าการเรียกเก็บเงินที่แสดงแพ็กเกจพร้อมราคาและขีดจำกัด',
+      caption: 'แพ็กเกจชัดเจน เห็นราคาและขีดจำกัดเทียบกันได้',
     },
     [MarketingSceneId.PLAN_OVERVIEW]: {
       alt: 'หน้าแพ็กเกจที่แสดงสิ่งที่แพ็กเกจของคุณรวมอยู่และคุณใช้ไปแล้วเท่าใด',
@@ -84,10 +84,6 @@ export const TH_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: 'การ์ดทัวร์ผลิตภัณฑ์แบบสั้นที่เปิดบนหน้าแชต ชี้ไปที่ฟีเจอร์หนึ่ง',
       caption: 'ทัวร์สั้น ๆ พาคุณรู้จักแอป',
     },
-    [MarketingSceneId.DASHBOARD]: {
-      alt: 'แดชบอร์ดของ ClawAI ที่แสดงภาพรวมกิจกรรมและการใช้งานล่าสุดของคุณ',
-      caption: 'พื้นที่ทำงานของคุณในพริบตาเดียว',
-    },
     [MarketingSceneId.OBSERVABILITY_CONSUMPTION]: {
       alt: 'มุมมอง Observability สำหรับผู้ดูแลระบบ แท็บการใช้ทรัพยากร พร้อมกราฟแสดงปริมาณการใช้โมเดล',
       caption: 'ผู้ดูแลระบบดูการใช้ทรัพยากรได้ในรูปกราฟ',
@@ -95,10 +91,6 @@ export const TH_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
     [MarketingSceneId.MOBILE_CHAT]: {
       alt: 'บทสนทนาแชตของ ClawAI บนหน้าจอโทรศัพท์',
       caption: 'แชตเดิม บนโทรศัพท์ของคุณ',
-    },
-    [MarketingSceneId.MOBILE_DASHBOARD]: {
-      alt: 'แดชบอร์ดของ ClawAI บนหน้าจอโทรศัพท์',
-      caption: 'แดชบอร์ดของคุณพอดีกับหน้าจอเล็กด้วย',
     },
     [MarketingSceneId.LINKS_WATCHED_VIDEO]: {
       alt: 'แชต ClawAI ที่วางลิงก์ YouTube ของวิดีโอ NASA เรื่องอุปราคา มีภาพตัวอย่างและความยาว บันทึกการทำงานว่าอ่าน ดาวน์โหลด และถอดเสียง และคำตอบที่อธิบายภาพเคลื่อนไหวพร้อมเวลา',

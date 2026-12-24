@@ -4,6 +4,7 @@ import { ComparisonSection } from '@/components/marketing/compare/comparison-sec
 import { DeepResearchTeaser } from '@/components/marketing/deep-research/deep-research-teaser';
 import { FeatureCapabilityCards } from '@/components/marketing/features/feature-capability-cards';
 import { HighlightStudioTeaser } from '@/components/marketing/highlight-studio/highlight-studio-teaser';
+import { VideoInChatTeaser } from '@/components/marketing/video-in-chat/video-in-chat-teaser';
 import {
   FEATURES_FLAGSHIP_REVIEW_DATE,
   FEATURES_HUB_PATH,
@@ -61,6 +62,7 @@ export async function FeaturesCapabilityCardsSection(): Promise<React.ReactEleme
     <>
       <script type="application/ld+json">{serializeJsonLd(jsonLd)}</script>
       <HighlightStudioTeaser locale={locale} />
+      <VideoInChatTeaser locale={locale} />
       {await DeepResearchTeaser({ locale })}
       <div className="editorial-comparison mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
         <ComparisonSection id="feature-capabilities" title={hub.capabilitiesHeading}>

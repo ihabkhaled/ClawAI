@@ -620,7 +620,7 @@ A multi-scene video project does **not** use the SSE progress envelope above. It
 completed, failed or cancelled (frontend `video-project.constants.ts`). The card shows the steps (storyboard, voice,
 music, shots, assemble, check; there is no pictures step; a voice or music that could not be made shows `failed` and the video finishes without it), a percent, the price and the buttons Start, Stop and Retry. The server side of the percent is
 written by the image-service worker, which holds a lease on the project (`media.video.leaseSeconds`) and ticks every
-`media.video.workerTickSeconds`. Built, OFF, never run end to end; the polling numbers should be rechecked against the
+`media.video.workerTickSeconds`. Live since 2026-12-24 (a filmed and a drawn video passed); the polling numbers should be rechecked against the
 frontend constant when the card changes. Flow: [end-to-end-data-flow](end-to-end-data-flow.md#media-flows-voice-clip-video-project-vendor-tools-2026-12-24).
 
 ---

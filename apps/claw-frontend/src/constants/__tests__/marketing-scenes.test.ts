@@ -76,8 +76,7 @@ describe('marketing scene registry', () => {
 
   it('uses 1440x900 for desktop and 390x844 for phone scenes', () => {
     for (const id of APP_SCENE_IDS) {
-      const isMobile =
-        id === MarketingSceneId.MOBILE_CHAT || id === MarketingSceneId.MOBILE_DASHBOARD;
+      const isMobile = id === MarketingSceneId.MOBILE_CHAT;
       const expected = isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 };
       expect(MARKETING_SCENES[id]).toMatchObject(expected);
     }

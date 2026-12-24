@@ -1,3 +1,10 @@
+/** Why a status read failed: try again, the feature is switched off, or the video no longer exists. */
+export enum VideoProjectReadFailure {
+  TEMPORARY = 'temporary',
+  OFF = 'off',
+  GONE = 'gone',
+}
+
 export enum VideoProjectStatus {
   AWAITING_START = 'awaitingStart',
   QUEUED = 'queued',
@@ -37,6 +44,7 @@ export enum VideoProjectErrorCode {
   TIMED_OUT = 'timedOut',
   ASSEMBLE_FAILED = 'assembleFailed',
   UNSAFE = 'unsafe',
+  PLAN_LIMIT = 'planLimit',
   UNKNOWN = 'unknown',
 }
 

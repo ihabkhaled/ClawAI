@@ -683,6 +683,8 @@ export type TranslationDictionary = {
       weeklyTokensBody: string;
       monthlyTokensTitle: string;
       monthlyTokensBody: string;
+      planUsageTitle: string;
+      planUsageBody: string;
       dailyChatsTitle: string;
       dailyChatsBody: string;
       dailyMessagesTitle: string;
@@ -1183,6 +1185,7 @@ export type TranslationDictionary = {
       dailyTokenLimitExceeded: string;
       weeklyTokenLimitExceeded: string;
       monthlyTokenLimitExceeded: string;
+      planUsageLimitReached: string;
       dailyChatLimitExceeded: string;
       dailyMessageLimitExceeded: string;
       workspaceConnectionLimitExceeded: string;
@@ -1285,6 +1288,8 @@ export type TranslationDictionary = {
         picturesOff: string;
         contentNotAllowed: string;
         contentCheckUnavailable: string;
+        afterResultTitle: string;
+        afterResultUnavailable: string;
       };
     };
     attachFiles: string;
@@ -2515,6 +2520,13 @@ export type TranslationDictionary = {
     userUsageCreditsMonth: string;
     userUsageCreditsConsumed: string;
     userUsageCreditsEntries: string;
+    userUsageCostHeading: string;
+    userUsageCostSpent: string;
+    userUsageCostCeiling: string;
+    userUsageCostNoCeiling: string;
+    userUsageCostPlan: string;
+    userUsageCostNoPlan: string;
+    userUsageCostNote: string;
     userStatisticsGeneratedAt: string;
     userSubscriptionAction: string;
     userSubscriptionDialogTitle: string;

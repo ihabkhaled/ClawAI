@@ -7,6 +7,7 @@ import { MediaGenerationKind } from '@/enums/media-generation-kind.enum';
 import {
   VideoProjectActionFailure,
   VideoProjectKind,
+  VideoProjectReadFailure,
   VideoProjectStatus,
 } from '@/enums/video-project.enum';
 import { en } from '@/lib/i18n/locales/en';
@@ -50,7 +51,8 @@ const view = (overrides: Partial<VideoProjectView> = {}): VideoProjectView => ({
 const state = (overrides: Partial<UseVideoProjectResult> = {}): UseVideoProjectResult => ({
   project: view(),
   isLoading: false,
-  isStatusUnknown: false,
+  readFailure: null,
+  refresh: vi.fn(),
   actionFailure: null,
   isBusy: false,
   videoSrc: null,
@@ -89,19 +91,54 @@ describe('VideoProjectBubble', () => {
     expect(screen.queryByTestId('video-project-card')).toBeNull();
   });
 
-  it('says the state is unknown, and does not spin, when reads keep failing', () => {
-    useVideoProject.mockReturnValue(state({ project: null, isStatusUnknown: true }));
+  it.each([
+    [VideoProjectReadFailure.TEMPORARY, /could not be read just now/u, true],
+    [VideoProjectReadFailure.OFF, /switched off for now/u, true],
+    [VideoProjectReadFailure.GONE, /no longer available/u, false],
+  ])(
+    'says a %s read failure in its own words, without a reload or a spinner',
+    (readFailure, line, canTryAgain) => {
+      useVideoProject.mockReturnValue(state({ project: null, readFailure }));
+      render(<VideoProjectBubble projectId="vp-1" />);
+      const text = screen.getByRole('alert').textContent ?? '';
+      expect(text).toMatch(line);
+      expect(text).not.toMatch(/reload/iu);
+      expect(screen.queryByRole('button', { name: 'Try again' }) !== null).toBe(canTryAgain);
+    },
+  );
+
+  it('reads again when Try again is pressed', () => {
+    const refresh = vi.fn();
+    useVideoProject.mockReturnValue(
+      state({ project: null, readFailure: VideoProjectReadFailure.TEMPORARY, refresh }),
+    );
     render(<VideoProjectBubble projectId="vp-1" />);
-    expect(screen.getByRole('alert').textContent).toContain('could not be read');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the last known card and adds the unknown-state note when a later read fails', () => {
+  it('keeps the last known card and adds the note when a later read of a running video fails', () => {
     useVideoProject.mockReturnValue(
-      state({ project: view({ status: VideoProjectStatus.RUNNING }), isStatusUnknown: true }),
+      state({
+        project: view({ status: VideoProjectStatus.RUNNING }),
+        readFailure: VideoProjectReadFailure.TEMPORARY,
+      }),
     );
     render(<VideoProjectBubble projectId="vp-1" />);
     expect(screen.getByTestId('video-project-card')).toBeTruthy();
-    expect(screen.getByText(/could not be read/u)).toBeTruthy();
+    expect(screen.getByTestId('video-project-read-error')).toBeTruthy();
+  });
+
+  it('says nothing about a later failed read once the video is finished', () => {
+    useVideoProject.mockReturnValue(
+      state({
+        project: view({ status: VideoProjectStatus.COMPLETED }),
+        videoSrc: 'blob:video',
+        readFailure: VideoProjectReadFailure.TEMPORARY,
+      }),
+    );
+    render(<VideoProjectBubble projectId="vp-1" />);
+    expect(screen.queryByTestId('video-project-read-error')).toBeNull();
   });
 
   it('says a Start that did not go through did not go through', () => {

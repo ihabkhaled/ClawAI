@@ -1,5 +1,12 @@
 import type { ChatLimitAction } from '@/enums/chat-limit-action.enum';
 import type { ChatLimitKind } from '@/enums/chat-limit-kind.enum';
+import type { EntitlementQuota } from '@/types/plan.types';
+
+/**
+ * The quota the standing notice reads. `providerCostReached` is optional: an older
+ * auth-service sends none, which reads as not reached.
+ */
+export type LimitNoticeQuota = EntitlementQuota & { providerCostReached?: boolean };
 
 /**
  * A limit refusal, rendered as a line in the conversation.

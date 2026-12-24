@@ -92,12 +92,12 @@ describe('voice and video in chat marketing content', () => {
     expect(content.scopeNote).toMatch(/60|٦٠|۶۰/);
   });
 
-  it('shows 4 steps, 2 kinds and 5 questions in every locale', () => {
+  it('shows 4 steps, 2 kinds and 6 questions in every locale', () => {
     for (const locale of LOCALES) {
       const content = VIDEO_IN_CHAT_MARKETING_CONTENT_BY_LOCALE[locale];
       expect(content.steps).toHaveLength(4);
       expect(content.kinds).toHaveLength(2);
-      expect(content.faq).toHaveLength(5);
+      expect(content.faq).toHaveLength(6);
     }
   });
 });

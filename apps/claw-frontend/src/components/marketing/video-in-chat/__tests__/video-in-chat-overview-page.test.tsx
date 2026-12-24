@@ -1,9 +1,20 @@
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { VideoInChatOverviewPage } from '@/components/marketing/video-in-chat/video-in-chat-overview-page';
 import { VIDEO_IN_CHAT_MARKETING_CONTENT_BY_LOCALE } from '@/constants/video-in-chat-marketing-content.constants';
+import {
+  VIDEO_IN_CHAT_DRAWN_DEMO,
+  VIDEO_IN_CHAT_DRAWN_SHOT,
+  VIDEO_IN_CHAT_FILMED_DEMO,
+  VIDEO_IN_CHAT_FILMED_SHOT,
+} from '@/constants/video-in-chat-marketing.constants';
 import { Locale } from '@/enums/locale.enum';
+
+const PUBLIC_DIR = resolve(__dirname, '../../../../../public');
 
 const state = vi.hoisted(() => ({ locale: 'en', launched: false }));
 
@@ -14,6 +25,19 @@ vi.mock('next/navigation', () => ({
   notFound: (): never => {
     throw new Error('NEXT_NOT_FOUND');
   },
+}));
+vi.mock('next/image', () => ({
+  default: ({
+    src,
+    alt,
+    width,
+    height,
+  }: {
+    src: string;
+    alt: string;
+    width?: number;
+    height?: number;
+  }) => <img src={src} alt={alt} width={width} height={height} />,
 }));
 vi.mock('next/link', () => ({
   default: ({
@@ -60,6 +84,8 @@ describe('VideoInChatOverviewPage, launched', () => {
 
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     for (const title of [
+      english.demoTitle,
+      english.shotsTitle,
       english.getsTitle,
       english.stepsTitle,
       english.kindsTitle,
@@ -69,6 +95,28 @@ describe('VideoInChatOverviewPage, launched', () => {
       english.closingTitle,
     ]) {
       expect(screen.getByRole('heading', { level: 2, name: title })).toBeInTheDocument();
+    }
+  });
+
+  it('shows both real videos with their spoken words and both screenshots at a fixed size', async () => {
+    state.launched = true;
+    const { container } = render(await VideoInChatOverviewPage());
+
+    for (const name of [english.filmedDemoTitle, english.drawnDemoTitle]) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    }
+    for (const demo of [VIDEO_IN_CHAT_FILMED_DEMO, VIDEO_IN_CHAT_DRAWN_DEMO]) {
+      expect(screen.getByText(demo.spokenLines[0] ?? '')).toBeInTheDocument();
+      expect(existsSync(resolve(PUBLIC_DIR, `.${demo.src}`))).toBe(true);
+      expect(existsSync(resolve(PUBLIC_DIR, `.${demo.posterSrc}`))).toBe(true);
+    }
+    for (const shot of [VIDEO_IN_CHAT_FILMED_SHOT, VIDEO_IN_CHAT_DRAWN_SHOT]) {
+      expect(existsSync(resolve(PUBLIC_DIR, `.${shot.src}`))).toBe(true);
+    }
+    for (const image of container.querySelectorAll('img[src*="card-"]')) {
+      expect(image.getAttribute('alt')).not.toBe('');
+      expect(Number(image.getAttribute('width'))).toBeGreaterThan(0);
+      expect(Number(image.getAttribute('height'))).toBeGreaterThan(0);
     }
   });
 
@@ -82,10 +130,23 @@ describe('VideoInChatOverviewPage, launched', () => {
     );
   });
 
+  it('gives each video its true length in the structured data', async () => {
+    state.launched = true;
+    const { container } = render(await VideoInChatOverviewPage());
+    const json = [...container.querySelectorAll('script[type="application/ld+json"]')]
+      .map((script) => script.textContent)
+      .join(' ');
+
+    expect(json).toContain('PT10S');
+    expect(json).toContain('PT15S');
+  });
+
   it('emits FAQ structured data with the visible questions', async () => {
     state.launched = true;
     const { container } = render(await VideoInChatOverviewPage());
-    const json = container.querySelector('script[type="application/ld+json"]')?.textContent ?? '';
+    const json = [...container.querySelectorAll('script[type="application/ld+json"]')]
+      .map((script) => script.textContent)
+      .join(' ');
 
     expect(json).toContain('FAQPage');
     for (const entry of english.faq) {

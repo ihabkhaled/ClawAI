@@ -182,8 +182,8 @@ export type CreatePlanRequest = {
   dailyTokenQuota: number;
   weeklyTokenQuota?: number;
   monthlyTokenQuota?: number;
-  /** Fair-use ceiling on total weighted spend, integer micro-USD. Omitted leaves it untouched. */
-  monthlyProviderCostCeilingMicroUsd?: number;
+  /** Fair-use ceiling on one user's monthly provider cost, integer micro-USD. null = none; omitted = untouched. */
+  monthlyProviderCostCeilingMicroUsd?: number | null;
   /** Basis points, 0..10000. Omitted leaves the plan's current conversion rate untouched. */
   paygCreditPercentBps?: number;
   maxChatsPerDay?: number;

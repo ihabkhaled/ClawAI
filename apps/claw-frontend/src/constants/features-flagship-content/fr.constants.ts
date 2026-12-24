@@ -462,7 +462,7 @@ export const FR_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'voices-and-billing',
           heading: 'Voix, disponibilité et facturation',
           paragraphs: [
-            'Les voix proviennent de modèles de synthèse vocale Gemini ou OpenAI, choisis par l’opérateur. La lecture à voix haute est une fonctionnalité de forfait ; si aucune voix n’a été attribuée, le bouton vous le signale au lieu d’échouer en silence. Les parties dont la génération échoue ne sont pas facturées.',
+            'Les voix proviennent de modèles de synthèse vocale Grok (xAI) et Gemini (Google). Grok lit en premier et, s’il ne peut pas répondre, Gemini lit à sa place. Choisir une voix Gemini dans les paramètres fait passer Gemini en premier, et l’opérateur peut changer l’ordre. La lecture à voix haute est une fonctionnalité de forfait ; si aucune voix n’est disponible, le bouton vous le signale au lieu d’échouer en silence. Les parties dont la génération échoue ne sont pas facturées.',
           ],
         },
       ],
@@ -470,7 +470,7 @@ export const FR_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: 'La lecture à voix haute utilise-t-elle la voix de mon navigateur ?',
           answer:
-            'Non. La voix est générée sur le serveur par un modèle de synthèse vocale Gemini ou OpenAI ; elle sonne donc de la même façon sur tous les appareils et navigateurs.',
+            'Non. La voix est générée sur le serveur par un modèle vocal Grok ou Gemini ; elle ne dépend donc pas de la voix intégrée à votre appareil ou à votre navigateur.',
         },
         {
           question: 'Peut-elle lire une très longue réponse ?',
@@ -521,7 +521,7 @@ export const FR_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'prompts-sizes-and-edits',
           heading: 'Prompts, tailles et retouches',
           paragraphs: [
-            'Les prompts peuvent compter jusqu’à 4 000 caractères, et les images peuvent être demandées dans des tailles de 256 à 4 096 pixels. Joignez une image de référence de 25 Mo au maximum pour modifier une image existante plutôt que de partir de zéro. La génération d’images est une fonctionnalité des forfaits payants, décomptée sur sa propre surface, séparément des jetons de chat.',
+            'Les prompts peuvent compter jusqu’à 4 000 caractères. Une image commence à 256 pixels de côté et son plus grand côté peut atteindre 2 048 pixels, une limite que l’opérateur peut relever. Joignez une image de référence de 25 Mo au maximum pour modifier une image existante plutôt que de partir de zéro. Les forfaits payants incluent la génération d’images ; avec le forfait Free, elle est ouverte tant que vous avez du crédit à l’usage. Elle est décomptée séparément des jetons de chat.',
           ],
         },
       ],
@@ -539,7 +539,7 @@ export const FR_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: 'La génération d’images est-elle disponible sur le forfait gratuit ?',
           answer:
-            'La génération d’images est une fonctionnalité des forfaits payants, décomptée séparément du chat. La page des tarifs indique quels forfaits l’incluent.',
+            'Les forfaits payants l’incluent. Avec le forfait Free, elle se débloque tant que vous avez du crédit à l’usage, et chaque image est payée avec ce crédit.',
         },
       ],
       productNote:
@@ -579,7 +579,7 @@ export const FR_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'what-you-can-make',
           heading: 'Images, vidéo et audio',
           paragraphs: [
-            "Les images viennent des modèles Gemini, OpenAI ou xAI, la vidéo de Veo ou Grok Imagine, et l'audio sous forme de voix (OpenAI ou Gemini) ou de courts morceaux de musique (Gemini Lyria). Les modèles disponibles dépendent de ce que l'opérateur a connecté. Un modèle de chat peut nommer un modèle, mais seulement parmi la liste connue de la plateforme ; sinon, le modèle par défaut est utilisé.",
+            'Les images viennent des modèles Gemini, OpenAI ou xAI, les courts clips vidéo de Google (Veo ou Gemini Omni) ou de Grok Imagine, et l’audio sous forme de voix (Grok ou Gemini) ou de courts morceaux de musique (Google Lyria). Les modèles disponibles dépendent de ce que l’opérateur a connecté. Un modèle de chat peut nommer un modèle, mais seulement parmi la liste connue de la plateforme ; sinon, le modèle par défaut est utilisé.',
           ],
         },
         {
@@ -587,6 +587,13 @@ export const FR_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           heading: 'Attente, limites et coût',
           paragraphs: [
             "La génération est mesurée comme toute autre : elle puise dans l'allocation de votre forfait ou dans votre crédit à l'usage, et elle est refusée si aucun des deux ne la couvre. Un tour qui crée un média n'est pas diffusé mot à mot, car le modèle doit attendre le résultat. Une réponse peut créer jusqu'à deux éléments et un message jusqu'à trois dans la vue Comparer, chacun avec une attente bornée.",
+          ],
+        },
+        {
+          id: 'provider-tools',
+          heading: 'Les outils de recherche et de code d’OpenAI',
+          paragraphs: [
+            'Avec les forfaits payants, certains modèles GPT peuvent aussi utiliser la recherche web ou l’outil de code d’OpenAI pendant qu’ils répondent. Chaque utilisation est payée avec votre crédit. Quand Research a déjà fait la recherche, celle-ci n’est pas relancée. Ces outils ne sont pas utilisés dans les conversations locales ou à confidentialité prioritaire, ni par l’agent de code.',
           ],
         },
       ],

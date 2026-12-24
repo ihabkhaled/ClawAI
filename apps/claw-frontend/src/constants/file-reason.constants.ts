@@ -116,6 +116,8 @@ export const FILE_REASON_KEYS: ReadonlyMap<string, string> = new Map([
     'UNCHANGED',
     'VERIFY',
   ]),
+  // The plan's monthly usage limit (REQ-QUOTA-001): the same sentence chat shows.
+  ['USAGE_LIMIT', 'chat.limits.planUsageBody'],
   // Calendar, subtitle, book and 3D files.
   ...same(REASONS, [
     'timingUnavailable',

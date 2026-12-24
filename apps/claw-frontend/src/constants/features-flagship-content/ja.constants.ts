@@ -449,7 +449,7 @@ export const JA_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'voices-and-billing',
           heading: '音声、利用条件、課金',
           paragraphs: [
-            '音声は運営者が選んだGeminiまたはOpenAIの音声合成モデルから提供されます。読み上げはプランの機能で、音声が割り当てられていない場合は、黙って失敗するのではなくボタンがその旨を伝えます。生成に失敗した部分には料金がかかりません。',
+            '音声はGrok（xAI）とGemini（Google）の音声合成モデルから提供されます。まずGrokが読み上げ、応答できない場合は代わりにGeminiが読み上げます。設定でGeminiの声を選ぶとGeminiが先になり、順番は運営者も変更できます。読み上げはプランの機能で、利用できる音声がない場合は、黙って失敗するのではなくボタンがその旨を伝えます。生成に失敗した部分には料金がかかりません。',
           ],
         },
       ],
@@ -457,7 +457,7 @@ export const JA_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: '読み上げにはブラウザーの音声が使われますか？',
           answer:
-            'いいえ。音声はサーバー上でGeminiまたはOpenAIの音声合成モデルによって生成されるため、どのデバイスやブラウザーでも同じように聞こえます。',
+            'いいえ。音声はサーバー上でGrokまたはGeminiの音声モデルによって生成されるため、お使いのデバイスやブラウザーに内蔵された声には左右されません。',
         },
         {
           question: 'とても長い回答も読み上げられますか？',
@@ -504,7 +504,7 @@ export const JA_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'prompts-sizes-and-edits',
           heading: 'プロンプト、サイズ、編集',
           paragraphs: [
-            'プロンプトは最大4,000文字で、画像は256〜4,096ピクセルのサイズで指定できます。最大25 MBの参照画像を添付すれば、一から作るのではなく既存の画像を編集できます。画像生成は有料プランの機能で、チャットのトークンとは別の独自の区分で計量されます。',
+            'プロンプトは最大4,000文字です。画像は1辺256ピクセルから指定でき、長辺は最大2,048ピクセルで、この上限は運営者が引き上げられます。最大25 MBの参照画像を添付すれば、一から作るのではなく既存の画像を編集できます。有料プランには画像生成が含まれ、Freeプランでは従量課金クレジットがある間は利用できます。料金はチャットのトークンとは別に計量されます。',
           ],
         },
       ],
@@ -522,7 +522,7 @@ export const JA_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: '画像生成は無料プランで使えますか？',
           answer:
-            '画像生成は有料プランの機能で、チャットとは別に計量されます。どのプランに含まれているかは料金ページでご確認いただけます。',
+            '有料プランに含まれます。Freeプランでは従量課金クレジットがある間は利用でき、画像ごとの料金はそのクレジットから支払われます。',
         },
       ],
       productNote:
@@ -562,7 +562,7 @@ export const JA_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'what-you-can-make',
           heading: '画像・動画・音声',
           paragraphs: [
-            '画像はGemini、OpenAI、xAIの画像モデル、動画はVeoまたはGrok Imagine、音声は音声読み上げ(OpenAIまたはGeminiの声)や短い音楽(Gemini Lyria)で生成されます。利用できるモデルは運営者が接続したものによります。チャットモデルはモデルを指定できますが、プラットフォームの既知リストにあるものだけで、それ以外は既定のモデルになります。',
+            '画像はGemini、OpenAI、xAIの画像モデル、短い動画クリップはGoogle（VeoまたはGemini Omni）かGrok Imagine、音声は読み上げ（Grok、Geminiの声）や短い音楽（Google Lyria）で生成されます。利用できるモデルは運営者が接続したものによります。チャットモデルはモデルを指定できますが、プラットフォームの既知リストにあるものだけで、それ以外は既定のモデルになります。',
           ],
         },
         {
@@ -570,6 +570,13 @@ export const JA_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           heading: '待ち時間・上限・費用',
           paragraphs: [
             '生成は他の生成と同じく計量され、プランの利用枠または従量課金のクレジットから差し引かれ、どちらも足りなければ拒否されます。メディアを作るターンは、モデルが結果を待つ必要があるため、一語ずつのストリーミングにはなりません。1つの返答で最大2点、比較ビューでは1つのメッセージで最大3点まで作成でき、それぞれ待ち時間に上限があります。',
+          ],
+        },
+        {
+          id: 'provider-tools',
+          heading: 'OpenAI独自の検索ツールとコードツール',
+          paragraphs: [
+            '有料プランでは、一部のGPTモデルが回答中にOpenAI独自のウェブ検索やコード実行ツールも使えます。利用のたびにクレジットから支払われます。Researchですでに検索している場合、この検索は重ねて実行されません。これらのツールは、ローカル専用やプライバシー優先のチャット、コーディングエージェントでは使われません。',
           ],
         },
       ],

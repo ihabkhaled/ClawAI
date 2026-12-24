@@ -107,13 +107,13 @@ This guide covers procedures for rotating all secrets in the ClawAI platform. Re
    ```
    PG_AUTH_PASSWORD=<new>
    PG_CHAT_PASSWORD=<new>
-   PG_CONNECTORS_PASSWORD=<new>
+   PG_CONNECTOR_PASSWORD=<new>
    PG_ROUTING_PASSWORD=<new>
    PG_MEMORY_PASSWORD=<new>
    PG_FILES_PASSWORD=<new>
    PG_OLLAMA_PASSWORD=<new>
    PG_IMAGES_PASSWORD=<new>
-   PG_FILE_GEN_PASSWORD=<new>
+   PG_FILE_GENERATIONS_PASSWORD=<new>
    ```
 
 3. Update `DATABASE_URL` values in `.env` that reference the passwords.

@@ -207,7 +207,7 @@ git push origin <branch>
 
 ```bash
 curl -s http://localhost:4003/health | jq .
-./scripts/claw.sh ps connector-service
+docker ps --filter name=claw-connector-service
 ```
 
 ### Get auth token for API testing
@@ -222,8 +222,8 @@ echo $TOKEN
 ### Tail service logs
 
 ```bash
-./scripts/claw.sh logs -f chat-service
-./scripts/claw.sh logs connector-service --tail=50
+./scripts/claw.sh logs chat-service
+docker logs --tail=50 claw-connector-service
 ```
 
 ## Generated artifacts are a hard gate

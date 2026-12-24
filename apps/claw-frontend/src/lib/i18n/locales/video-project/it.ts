@@ -99,8 +99,11 @@ export const videoProjectIt: VideoProjectLocaleTranslation = {
     given: '{amount} sono stati restituiti al tuo credito.',
     place: 'Il tuo video gratuito di questo mese è stato restituito.',
   },
-  statusUnknown:
-    'Non è stato possibile leggere lo stato di questo video. Ricarica la pagina per controllare.',
+  readFailures: {
+    temporary: 'Non è stato possibile leggere lo stato di questo video. Riprova tra poco.',
+    off: 'I video sono disattivati per ora. Il tuo video tornerà visibile qui quando saranno riattivati.',
+    gone: 'Questo video non è più disponibile.',
+  },
   actionFailures: {
     generic: 'Non è andata a buon fine. Riprova tra un momento.',
     quoteExpired:
@@ -115,10 +118,11 @@ export const videoProjectIt: VideoProjectLocaleTranslation = {
     videoCredit:
       "Video filmato con l'IA, pagato con il tuo credito mensile. I video più grandi mostrano il prezzo e aspettano che tu prema Avvia.",
     freeVideo: 'Ogni mese un video disegnato gratis, con una piccola scheda finale ClawAI.',
-    serviceFee:
-      'I prezzi di video filmato, immagini e musica includono già la nostra commissione di servizio.',
+    mediaNote:
+      'Lettura ad alta voce, immagini, brevi clip video e musica si pagano con il tuo credito, a consumo.',
+    serviceFee: 'I prezzi di video, immagini e musica includono già il nostro costo di servizio.',
     vendorSearchNote:
-      'La ricerca web e gli strumenti di codice del fornitore di IA sono facoltativi e addebitati a ogni uso sul tuo credito. Non vengono mai usati nella Ricerca.',
+      'Nei piani a pagamento, alcune risposte usano la ricerca web o gli strumenti di codice del fornitore di IA, e ogni utilizzo è addebitato sul tuo credito.',
     faqQuestion: 'Quanto costa un video?',
     faqAnswer:
       "Video filmato con l'IA, pagato con il tuo credito mensile. I video più grandi mostrano il prezzo e aspettano che tu prema Avvia. I prezzi di video filmato, immagini e musica includono già la nostra commissione di servizio.",

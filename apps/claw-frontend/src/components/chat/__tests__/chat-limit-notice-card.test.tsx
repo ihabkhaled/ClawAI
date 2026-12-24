@@ -87,3 +87,22 @@ describe('ChatLimitNoticeCard: an empty wallet keeps its single button', () => {
     expect(screen.getByRole('link', { name: 'chat.limits.addCreditCta' })).toBeInTheDocument();
   });
 });
+
+describe('ChatLimitNoticeCard: plan usage limit', () => {
+  it('offers the plans and never an add-credit button, which would not help', () => {
+    const notice = resolveChatLimitNoticeFromCode(ApiErrorCode.PROVIDER_COST_BUDGET_EXCEEDED);
+    if (notice === null) {
+      throw new Error('expected a notice');
+    }
+
+    render(<ChatLimitNoticeCard notice={notice} />);
+
+    expect(screen.getByText('chat.limits.planUsageTitle')).toBeInTheDocument();
+    expect(screen.getByText('chat.limits.planUsageBody')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'chat.limits.upgradeCta' })).toHaveAttribute(
+      'href',
+      '/plan',
+    );
+    expect(screen.queryByRole('link', { name: 'chat.limits.addCreditCta' })).toBeNull();
+  });
+});

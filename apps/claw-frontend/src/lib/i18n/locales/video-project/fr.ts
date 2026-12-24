@@ -99,7 +99,12 @@ export const videoProjectFr: VideoProjectLocaleTranslation = {
     given: '{amount} ont été rendus à votre crédit.',
     place: 'Votre vidéo gratuite de ce mois a été rendue.',
   },
-  statusUnknown: "L'état de cette vidéo n'a pas pu être lu. Rechargez la page pour vérifier.",
+  readFailures: {
+    temporary:
+      'L’état de cette vidéo n’a pas pu être lu pour le moment. Réessayez dans un instant.',
+    off: 'Les vidéos sont désactivées pour le moment. Votre vidéo réapparaîtra ici à leur réactivation.',
+    gone: 'Cette vidéo n’est plus disponible.',
+  },
   actionFailures: {
     generic: "Cela n'a pas abouti. Réessayez dans un instant.",
     quoteExpired:
@@ -114,10 +119,12 @@ export const videoProjectFr: VideoProjectLocaleTranslation = {
     videoCredit:
       'Vidéo filmée par IA, payée avec votre crédit mensuel. Les vidéos plus importantes affichent le prix et attendent que vous appuyiez sur Démarrer.',
     freeVideo: 'Chaque mois, une vidéo dessinée gratuite, avec une petite carte de fin ClawAI.',
+    mediaNote:
+      'La lecture à voix haute, les images, les courts clips vidéo et la musique sont payés avec votre crédit, à l’usage.',
     serviceFee:
-      'Les prix de la vidéo filmée, des images et de la musique incluent déjà nos frais de service.',
+      'Les prix de la vidéo, des images et de la musique incluent déjà nos frais de service.',
     vendorSearchNote:
-      "La recherche web et les outils de code du fournisseur d'IA sont facultatifs et facturés à l'usage sur votre crédit. Ils ne servent jamais dans la Recherche.",
+      'Avec les offres payantes, certaines réponses utilisent la recherche web ou les outils de code du fournisseur d’IA, et chaque utilisation est prélevée sur votre crédit.',
     faqQuestion: 'Combien coûte une vidéo ?',
     faqAnswer:
       'Vidéo filmée par IA, payée avec votre crédit mensuel. Les vidéos plus importantes affichent le prix et attendent que vous appuyiez sur Démarrer. Les prix de la vidéo filmée, des images et de la musique incluent déjà nos frais de service.',

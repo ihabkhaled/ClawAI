@@ -246,7 +246,7 @@ The other services that host settings use the same two permissions under their o
 
 ## Video projects, media settings and vendor tools (2026-12-24)
 
-Built, never run end to end. All of it is OFF or gated by a switch at first (see the [spec](../docs/02-business-product/video-voice-and-vendor-tools-spec.md)).
+Voice, pictures, single clips, music and (since 2026-12-24) multi-scene videos are live; admins can switch each off (see the [spec](../docs/02-business-product/video-voice-and-vendor-tools-spec.md)).
 
 | Endpoint                                                                                                              | Service   | Gate                                                                                                           |
 | --------------------------------------------------------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------- |

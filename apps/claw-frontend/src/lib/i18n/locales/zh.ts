@@ -713,6 +713,8 @@ export const zh: TranslationDictionary = {
       monthlyTokensTitle: '本月的额度已用完',
       monthlyTokensBody:
         '你本月的 token 额度已用完，将在下月开始时重置，也可以现在升级到更大的套餐。',
+      planUsageTitle: '本月用量已达上限',
+      planUsageBody: '你已达到套餐的本月用量上限，将在下月开始时重置，也可以现在升级到更大的套餐。',
       dailyChatsTitle: '今天开启的对话已达上限',
       dailyChatsBody:
         '你的套餐每天可开启的新对话数量有限。可以在已有对话中继续，或升级到更大的套餐。',
@@ -1221,6 +1223,7 @@ export const zh: TranslationDictionary = {
       dailyTokenLimitExceeded: '您已超出每日令牌限制。',
       weeklyTokenLimitExceeded: '您已超出每周令牌限制。',
       monthlyTokenLimitExceeded: '您已超出每月令牌限制。',
+      planUsageLimitReached: '您已达到套餐的每月用量上限。',
       dailyChatLimitExceeded: '您已超出每日聊天线程限制。',
       dailyMessageLimitExceeded: '您已超出每日消息限制。',
       workspaceConnectionLimitExceeded: '您已达到工作区连接限制。',
@@ -1319,7 +1322,7 @@ export const zh: TranslationDictionary = {
       paintingOn: '涂抹已开启',
       paintingOff: '涂抹已关闭',
       refusal: {
-        title: '蒙版编辑未应用',
+        title: '未生成任何内容',
         invalid: '蒙版与图片不匹配。请重新绘制后再发送。',
         notSupported:
           '所选模型无法只编辑图片的一部分。请选择支持蒙版的图片编辑模型，或不带蒙版发送。',
@@ -1328,7 +1331,11 @@ export const zh: TranslationDictionary = {
         picturesOff: '图片生成目前已关闭。请稍后再试。',
         contentNotAllowed:
           '此请求要求我们不制作的内容：涉及真实人物的性内容，或涉及未成年人的性、虐待或剥削内容。',
-        contentCheckUnavailable: '安全检查目前不可用，因此视频未开始，也没有扣费。请稍后再试。',
+        contentCheckUnavailable:
+          '安全检查目前不可用，因此没有开始任何操作，也没有扣费。请稍后再试。',
+        afterResultTitle: '仅完成了您请求的一部分',
+        afterResultUnavailable:
+          '安全检查目前不可用，因此其余部分未开始。已生成的内容见下方。请稍后再试。',
       },
     },
     attachFiles: '附加文件',
@@ -2543,6 +2550,13 @@ export const zh: TranslationDictionary = {
     userUsageCreditsMonth: '月份',
     userUsageCreditsConsumed: '已消耗',
     userUsageCreditsEntries: '账目条数',
+    userUsageCostHeading: '本月提供商成本',
+    userUsageCostSpent: '实际成本',
+    userUsageCostCeiling: '套餐上限',
+    userUsageCostNoCeiling: '无上限',
+    userUsageCostPlan: '套餐：{plan}',
+    userUsageCostNoPlan: '此账户不受任何套餐上限限制。',
+    userUsageCostNote: '自本月 1 日（UTC）起已结算的提供商调用。使用用户自有额度支付的调用不计入。',
     userStatisticsGeneratedAt: '统计时间：{timestamp}',
     userSubscriptionAction: '订阅与账单',
     userSubscriptionDialogTitle: '订阅与账单',
@@ -5073,7 +5087,7 @@ export const zh: TranslationDictionary = {
     form: {
       monthlyFairUseCeiling: '每月合理使用上限（微美元）',
       monthlyFairUseCeilingHelp:
-        '所有服务商（含本地模型）每月总支出的上限，单位为微美元（1,000,000 = $1.00）。留空表示不设上限。此项不是连接器额度——额度在下方按价格比例设定。',
+        '此套餐中单个用户的每月 AI 服务商实际支出上限，单位为微美元（1,000,000 = $1.00）。达到上限的用户即使还有 token 也会被停用到下月。留空表示不设上限。此项不是连接器额度——额度在下方按价格比例设定。',
       paygCreditPercent: '连接器额度比例（基点）',
       paygCreditPercentHelp:
         '本套餐月费中转为连接器额度的比例。3000 = 30%。价格为 $0 的套餐无论比例如何都不会获得额度。',

@@ -1,5 +1,6 @@
 import { SpeechUnavailableReason } from '@claw/shared-types';
 
+import { PLAN_LIMIT_MESSAGE_KEY } from '@/constants/plan-limit.constants';
 import { ApiErrorCode } from '@/enums/api-error-code.enum';
 import { MessageSpeechPlaybackPhase } from '@/enums/message-speech-playback-phase.enum';
 import { MessageSpeechStatus } from '@/enums/message-speech-status.enum';
@@ -50,6 +51,7 @@ export const MESSAGE_SPEECH_ERROR_KEYS: Readonly<Partial<Record<ApiErrorCode, st
   [ApiErrorCode.TTS_FAILED]: 'chat.speech.errors.failed',
   [ApiErrorCode.TTS_CANCEL_PENDING]: 'chat.speech.errors.cancelPending',
   [ApiErrorCode.PAYG_CREDIT_EXHAUSTED]: 'billing.errors.PAYG_CREDIT_EXHAUSTED',
+  [ApiErrorCode.PROVIDER_COST_BUDGET_EXCEEDED]: PLAN_LIMIT_MESSAGE_KEY,
   [ApiErrorCode.PAYG_PROMPT_TOO_EXPENSIVE]: 'billing.errors.PAYG_PROMPT_TOO_EXPENSIVE',
   [ApiErrorCode.PLAN_CALL_LIMIT_EXCEEDED]: 'billing.errors.PLAN_CALL_LIMIT_EXCEEDED',
   [ApiErrorCode.PAYG_MODEL_UNPRICED]: 'billing.errors.PAYG_MODEL_UNPRICED',

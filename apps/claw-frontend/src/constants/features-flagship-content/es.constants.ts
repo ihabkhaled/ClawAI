@@ -473,7 +473,7 @@ export const ES_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'voices-and-billing',
           heading: 'Voces, disponibilidad y facturación',
           paragraphs: [
-            'Las voces proceden de modelos de texto a voz de Gemini u OpenAI que elige el operador. La lectura en voz alta es una función del plan; si no se ha asignado ninguna voz, el botón te lo indica en lugar de fallar en silencio. Las partes que no se llegan a generar no se cobran.',
+            'Las voces proceden de modelos de texto a voz de Grok (xAI) y Gemini (Google). Grok lee primero y, si no puede responder, lee Gemini en su lugar. Si eliges una voz de Gemini en Ajustes, Gemini pasa a ser el primero, y el operador puede cambiar el orden. La lectura en voz alta es una función del plan; si no hay ninguna voz disponible, el botón te lo indica en lugar de fallar en silencio. Las partes que no se llegan a generar no se cobran.',
           ],
         },
       ],
@@ -481,7 +481,7 @@ export const ES_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: '¿La lectura en voz alta usa la voz de mi navegador?',
           answer:
-            'No. La voz la genera en el servidor un modelo de texto a voz de Gemini u OpenAI, así que suena igual en cualquier dispositivo y navegador.',
+            'No. La voz la genera en el servidor un modelo de voz de Grok o Gemini, así que no depende de la voz integrada en tu dispositivo o navegador.',
         },
         {
           question: '¿Puede leer una respuesta muy larga?',
@@ -532,7 +532,7 @@ export const ES_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'prompts-sizes-and-edits',
           heading: 'Prompts, tamaños y ediciones',
           paragraphs: [
-            'Los prompts pueden tener hasta 4.000 caracteres, y las imágenes se pueden pedir en tamaños de 256 a 4.096 píxeles. Adjunta una imagen de referencia de hasta 25 MB para editar una imagen existente en lugar de partir de cero. La generación de imágenes es una función de los planes de pago y se mide en su propia superficie, separada de los tokens de chat.',
+            'Los prompts pueden tener hasta 4.000 caracteres. Una imagen empieza en 256 píxeles por lado y su lado más largo puede llegar a 2.048 píxeles, un límite que el operador puede subir. Adjunta una imagen de referencia de hasta 25 MB para editar una imagen existente en lugar de partir de cero. Los planes de pago incluyen la generación de imágenes y en el plan gratuito se abre mientras tengas crédito de pago por uso. Se mide aparte de los tokens de chat.',
           ],
         },
       ],
@@ -550,7 +550,7 @@ export const ES_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: '¿La generación de imágenes está disponible en el plan gratuito?',
           answer:
-            'La generación de imágenes es una función de los planes de pago y se mide por separado del chat. La página de precios muestra qué planes la incluyen.',
+            'Los planes de pago la incluyen. En el plan gratuito se desbloquea mientras tengas crédito de pago por uso, y cada imagen se paga con ese crédito.',
         },
       ],
       productNote:
@@ -590,7 +590,7 @@ export const ES_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'what-you-can-make',
           heading: 'Imágenes, vídeo y audio',
           paragraphs: [
-            'Las imágenes vienen de modelos de Gemini, OpenAI o xAI, el vídeo de Veo o Grok Imagine, y el audio como voz (voces de OpenAI o Gemini) o piezas musicales cortas (Gemini Lyria). Los modelos disponibles dependen de lo que el operador haya conectado. Un modelo de chat puede nombrar un modelo, pero solo uno de la lista conocida de la plataforma; cualquier otro vuelve al predeterminado.',
+            'Las imágenes vienen de modelos de Gemini, OpenAI o xAI, los clips de vídeo cortos de Google (Veo o Gemini Omni) o Grok Imagine, y el audio como voz (voces de Grok o Gemini) o piezas musicales cortas (Google Lyria). Los modelos disponibles dependen de lo que el operador haya conectado. Un modelo de chat puede nombrar un modelo, pero solo uno de la lista conocida de la plataforma; cualquier otro vuelve al predeterminado.',
           ],
         },
         {
@@ -598,6 +598,13 @@ export const ES_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           heading: 'Espera, límites y coste',
           paragraphs: [
             'La generación se mide como cualquier otra: consume la asignación de tu plan o tu crédito de pago por uso, y se rechaza si ninguno la cubre. Un turno que crea medios no se transmite palabra a palabra, porque el modelo debe esperar el resultado. Una respuesta puede crear hasta dos elementos y un mensaje hasta tres en la vista Comparar, cada uno con una espera acotada.',
+          ],
+        },
+        {
+          id: 'provider-tools',
+          heading: 'Las herramientas de búsqueda y código propias de OpenAI',
+          paragraphs: [
+            'En los planes de pago, algunos modelos GPT también pueden usar la búsqueda web o la herramienta de código propia de OpenAI mientras responden. Cada uso se paga con tu crédito. Cuando Research ya ha buscado, esta búsqueda no se repite. Estas herramientas no se usan en chats solo locales o con prioridad de privacidad, ni en el agente de programación.',
           ],
         },
       ],

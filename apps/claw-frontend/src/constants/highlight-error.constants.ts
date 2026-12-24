@@ -2,6 +2,11 @@ import { HighlightErrorCode } from '@claw/shared-types';
 
 import { HighlightErrorMessage } from '@/enums/highlight.enum';
 
+/** Codes whose sentence another screen already owns: the plan's usage limit reads as chat says it. */
+export const HIGHLIGHT_SHARED_ERROR_MESSAGE_KEYS: ReadonlyMap<string, string> = new Map([
+  [HighlightErrorCode.HIGHLIGHT_PLAN_USAGE_LIMIT_REACHED, 'chat.limits.planUsageBody'],
+]);
+
 /** Every stable server code to its translated message. Typed so a new code fails the typecheck. */
 export const HIGHLIGHT_ERROR_MESSAGES: Readonly<Record<HighlightErrorCode, HighlightErrorMessage>> =
   {
@@ -43,6 +48,8 @@ export const HIGHLIGHT_ERROR_MESSAGES: Readonly<Record<HighlightErrorCode, Highl
     [HighlightErrorCode.HIGHLIGHT_INSUFFICIENT_CREDIT]: HighlightErrorMessage.INSUFFICIENT_CREDIT,
     [HighlightErrorCode.HIGHLIGHT_DAILY_TOKENS_EXHAUSTED]:
       HighlightErrorMessage.DAILY_TOKENS_EXHAUSTED,
+    // Shown with chat's usage-limit sentence (HIGHLIGHT_SHARED_ERROR_MESSAGE_KEYS), read first.
+    [HighlightErrorCode.HIGHLIGHT_PLAN_USAGE_LIMIT_REACHED]: HighlightErrorMessage.PLAN_NOT_ALLOWED,
     [HighlightErrorCode.HIGHLIGHT_FILE_SOURCE_DISABLED]: HighlightErrorMessage.FILE_SOURCE_DISABLED,
     [HighlightErrorCode.HIGHLIGHT_YOUTUBE_DOWNLOAD_DISABLED]:
       HighlightErrorMessage.YOUTUBE_DOWNLOAD_DISABLED,

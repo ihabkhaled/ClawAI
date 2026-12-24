@@ -5,13 +5,16 @@ import {
   VIDEO_PROJECT_I18N_ROOT,
   VIDEO_PROJECT_NON_RETRYABLE_ERRORS,
   VIDEO_PROJECT_PERCENT_MAX,
+  VIDEO_PROJECT_READ_FAILURE_BY_CODE,
   VIDEO_PROJECT_SECONDS_PER_MINUTE,
 } from '@/constants/video-project.constants';
 import {
   VideoProjectErrorCode,
+  VideoProjectReadFailure,
   VideoProjectStatus,
   VideoProjectStepStatus,
 } from '@/enums/video-project.enum';
+import { ApiClientError } from '@/services/shared/api-client';
 import type {
   VideoProjectPriceLine,
   VideoProjectPriceView,
@@ -52,6 +55,11 @@ function stepWeight(step: VideoProjectStepView): number {
   return 0;
 }
 
+export function resolveVideoProjectReadFailure(error: unknown): VideoProjectReadFailure {
+  const code = error instanceof ApiClientError ? (error.code ?? '') : '';
+  return VIDEO_PROJECT_READ_FAILURE_BY_CODE[code] ?? VideoProjectReadFailure.TEMPORARY;
+}
+
 export function resolveVideoProjectErrorCode(
   code: VideoProjectErrorCode | string | null | undefined,
 ): VideoProjectErrorCode {
@@ -63,6 +71,18 @@ export function resolveVideoProjectErrorCode(
 
 export function getVideoProjectErrorKey(code: VideoProjectErrorCode | null): string {
   return `${VIDEO_PROJECT_I18N_ROOT}.errors.${resolveVideoProjectErrorCode(code)}`;
+}
+
+/** Title and hint of a failed project. The plan limit reuses the chat's own limit words. */
+export function getVideoProjectErrorTextKeys(code: VideoProjectErrorCode | null): {
+  titleKey: string;
+  hintKey: string;
+} {
+  if (code === VideoProjectErrorCode.PLAN_LIMIT) {
+    return { titleKey: 'chat.limits.planUsageTitle', hintKey: 'chat.limits.planUsageBody' };
+  }
+  const key = getVideoProjectErrorKey(code);
+  return { titleKey: `${key}.title`, hintKey: `${key}.hint` };
 }
 
 export function canRetryVideoProject(project: VideoProjectView): boolean {

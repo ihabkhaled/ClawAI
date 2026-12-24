@@ -7,6 +7,7 @@ import { AttachmentDeliveryChip } from '@/components/chat/attachments/attachment
 import { BidiPlainText } from '@/components/chat/bidi-plain-text';
 import { CompareJudgeBadges } from '@/components/chat/compare-judge-badges';
 import { CompareResultActions } from '@/components/chat/compare-result-actions';
+import { ImageMaskRefusalNotice } from '@/components/chat/image-mask-refusal-notice';
 import { JudgeRefereeDetails } from '@/components/chat/judge-referee-details';
 import { MediaGenerationCards } from '@/components/chat/media-generation-cards';
 import { ResearchTranscriptPanel } from '@/components/chat/research-transcript-panel';
@@ -21,6 +22,11 @@ import { cn } from '@/lib/utils';
 import type { CompareResultCardProps } from '@/types';
 import { formatLatency, getLaneRanking } from '@/utilities';
 import { readLaneAnswerSegments } from '@/utilities/answer-segments.utility';
+import {
+  readImageMaskRefusal,
+  readImageRefusalMax,
+  readRefusalAfterResult,
+} from '@/utilities/image-mask-refusal.utility';
 import { readLaneMediaGenerations } from '@/utilities/media-generation.utility';
 import { readLaneVendorToolTranscript } from '@/utilities/vendor-tool-sources.utility';
 
@@ -39,7 +45,10 @@ export function CompareResultCard({
   const isTimeout = response.status === ParallelModelStatus.TIMEOUT;
   const totalTokens = (response.inputTokens ?? 0) + (response.outputTokens ?? 0);
   const judgeState = response.judgeState ?? CompareJudgeState.NONE;
-  const hasContent = !isFailed && response.content.length > 0;
+  const laneMetadata = (response.message?.metadata ?? null) as Record<string, unknown> | null;
+  // The stored text of a refused lane is an English fallback: the translated notice replaces it.
+  const refusal = readImageMaskRefusal(laneMetadata);
+  const hasContent = !isFailed && refusal === null && response.content.length > 0;
   const judgeMessage = response.message;
   const hasJudgeDetails =
     response.judgeReview?.judgeDialogAvailable === true && judgeMessage !== undefined;
@@ -137,6 +146,13 @@ export function CompareResultCard({
           segments={readLaneAnswerSegments(response)}
           className="mb-2 max-h-48 overflow-y-auto"
         />
+        {refusal === null ? null : (
+          <ImageMaskRefusalNotice
+            code={refusal}
+            max={readImageRefusalMax(laneMetadata)}
+            afterResult={readRefusalAfterResult(laneMetadata)}
+          />
+        )}
         {hasContent ? (
           <div className="max-h-96 overflow-y-auto">
             {isMarkdown ? (

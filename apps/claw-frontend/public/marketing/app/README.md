@@ -16,12 +16,17 @@ Captured:
 - `tour-card` - Product tour card (Threads tour, step 1 of 5).
 - `observability-consumption` - Admin Observability, Consumption tab (charts and totals only).
 
-Defined in the script but NOT captured (dev stack services were down, pages showed errors or empty data):
+Retaken on 2026-12-24 from production (QA accounts, headless Chromium, English, dark, USD):
 
-- `chat-conversation`, `chat-model-picker`, `chat-research`, `chat-context-menu`, `chat-share-dialog`, `mobile-chat` (chat-service down)
-- `compare-setup`, `labs-consensus` (no models: connector/routing services down)
-- `files`, `memory`, `context-packs`, `connectors` (file, memory, connector services down)
-- `billing-plans` (shows Free plan for a Pro account while services are down)
-- `dashboard`, `mobile-dashboard` (showed most services as degraded)
+- `memory`, `context-packs` - Pro QA account with made-up records, deleted right after the shot.
+  The old pictures showed "Missing permission".
+- `billing-plans` - Free QA account, scrolled to the plan list. The old picture showed "Free plan" on a Pro account.
 
-Re-run the script once the stack is healthy.
+There is no `dashboard` picture: the dashboard is an admin screen (a signed-in user gets "Access denied") and
+production shows it "degraded" because the local-model services are not run there.
+
+Before committing a picture, look at it: no error text, no "Missing permission", no degraded banner, no e-mail.
+
+Video in chat pictures and videos (`../video-in-chat/`, `../videos/video-in-chat-*`): the video card is an element
+screenshot of `[data-testid="video-project-card"]` with the player seeked to 2 seconds, so no sidebar or account
+name is in it; the two videos are the product's own output, copied unchanged, with a poster frame at 2 seconds.

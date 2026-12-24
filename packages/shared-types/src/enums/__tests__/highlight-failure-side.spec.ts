@@ -12,6 +12,7 @@ describe('highlightFailureSideOf', () => {
   it.each([
     HighlightErrorCode.HIGHLIGHT_INSUFFICIENT_CREDIT,
     HighlightErrorCode.HIGHLIGHT_DAILY_TOKENS_EXHAUSTED,
+    HighlightErrorCode.HIGHLIGHT_PLAN_USAGE_LIMIT_REACHED,
     HighlightErrorCode.HIGHLIGHT_DAILY_JOB_LIMIT,
     HighlightErrorCode.HIGHLIGHT_PLAN_NOT_ALLOWED,
     HighlightErrorCode.HIGHLIGHT_SOURCE_TOO_LONG,

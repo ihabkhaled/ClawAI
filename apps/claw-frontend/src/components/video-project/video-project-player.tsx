@@ -1,6 +1,7 @@
 import { Download } from 'lucide-react';
 
 import { VIDEO_PROJECT_DOWNLOAD_FILENAME } from '@/constants/video-project.constants';
+import { useVideoPosterFrame } from '@/hooks/chat/use-video-poster-frame';
 import { useTranslation } from '@/lib/i18n';
 import type { VideoProjectPlayerProps } from '@/types/video-project.types';
 import { formatVideoProjectDuration } from '@/utilities/video-project.utility';
@@ -12,6 +13,7 @@ export function VideoProjectPlayer({
   isPending,
 }: VideoProjectPlayerProps): React.ReactElement {
   const { t } = useTranslation();
+  const poster = useVideoPosterFrame(videoSrc);
   if (videoSrc === null && isPending) {
     return (
       <div role="status" className="text-muted-foreground text-xs break-words">
@@ -36,6 +38,7 @@ export function VideoProjectPlayer({
         data-testid="video-project-player"
         dir="ltr"
         playsInline
+        poster={poster ?? undefined}
         preload="metadata"
         src={videoSrc}
       >

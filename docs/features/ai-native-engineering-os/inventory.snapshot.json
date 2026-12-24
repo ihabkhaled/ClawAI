@@ -11511,7 +11511,7 @@
           "file": "rules/04-nextjs-app-router.md"
         },
         {
-          "bytes": 11255,
+          "bytes": 11225,
           "file": "rules/04-testing-rules.md"
         },
         {
@@ -11771,7 +11771,7 @@
           "file": "rules/63-docs-move-with-code.md"
         },
         {
-          "bytes": 5283,
+          "bytes": 5234,
           "file": "rules/64-subagent-model-selection.md"
         },
         {
@@ -11841,7 +11841,7 @@
       ],
       "skills": [
         {
-          "bytes": 59410,
+          "bytes": 59409,
           "file": "skills/00-index.md"
         },
         {
@@ -11857,7 +11857,7 @@
           "file": "skills/03-feature-scaffold.md"
         },
         {
-          "bytes": 7451,
+          "bytes": 7606,
           "file": "skills/04-debug-toolkit.md"
         },
         {
@@ -11873,7 +11873,7 @@
           "file": "skills/07-database-toolkit.md"
         },
         {
-          "bytes": 8328,
+          "bytes": 8396,
           "file": "skills/08-event-bus-toolkit.md"
         },
         {
@@ -12373,7 +12373,7 @@
           "file": "skills/verify-video-generation-live.md"
         },
         {
-          "bytes": 3794,
+          "bytes": 3782,
           "file": "skills/watch-production-health.md"
         },
         {
@@ -12403,7 +12403,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6500
+        "value": 6512
       },
       "localeCount": 13,
       "locales": [
@@ -15759,7 +15759,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1548
+        "testFiles": 1557
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -16900,7 +16900,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5465,
+    "totalTestFiles": 5474,
     "workspaceCount": 36
   }
 }

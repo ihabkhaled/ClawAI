@@ -34,7 +34,7 @@ export const DE_VIDEO_IN_CHAT_MARKETING_CONTENT: VideoInChatMarketingDictionary 
     },
     {
       title: 'Auch gezeichnete Videos',
-      body: 'Für eine Erklärung, ein Diagramm oder ein Stück aus Titel und Text kann ClawAI das Video selbst aus Text, Bildern und Diagrammen zeichnen, auf Wunsch mit Untertiteln.',
+      body: 'Für eine Erklärung, ein Diagramm oder ein Stück aus Titel und Text kann ClawAI das Video selbst aus Text, Bildern und Diagrammen zeichnen, mit Untertiteln, wenn es eine Stimme hat.',
     },
     {
       title: 'Breit, hochkant oder quadratisch',
@@ -135,7 +135,30 @@ export const DE_VIDEO_IN_CHAT_MARKETING_CONTENT: VideoInChatMarketingDictionary 
       answer:
         'Bezahltarife erzeugen Video mit ihrem Guthaben, und der kostenlose Tarif enthält jeden Monat ein kleines gezeichnetes Video. Die aktuellen Zahlen stehen auf der Preisseite.',
     },
+    {
+      question: 'Was passiert, wenn mein Guthaben nicht reicht?',
+      answer:
+        'Das Video wird nicht gestartet, und der Chat sagt Ihnen klar, dass Sie Guthaben aufladen und noch einmal fragen müssen.',
+    },
   ],
+  demoTitle: 'Videos aus dem ClawAI-Chat',
+  demoIntro:
+    'Beide entstanden durch eine Bitte im Chat. Sie werden so gezeigt, wie sie herauskamen, mit Ton und Untertiteln.',
+  filmedDemoTitle: 'Gefilmt, zwei Szenen, arabische Stimme',
+  filmedDemoBody:
+    'Ein Meer bei Sonnenuntergang und eine Tasse Kaffee auf einem Tisch, mit kurzem Sprechertext auf Ägyptisch-Arabisch und Untertiteln.',
+  drawnDemoTitle: 'Gezeichnet, 15 Sekunden, englische Stimme',
+  drawnDemoBody:
+    'Eine Erklärung, wie Regen entsteht, gezeichnet aus Text und Formen, mit Stimme, Musik und Untertiteln.',
+  transcriptLabel: 'Gesprochener Text',
+  shotsTitle: 'Die Videokarte im Chat',
+  filmedShotAlt:
+    'Videokarte in einem ClawAI-Chat mit den Vermerken Gefilmt und Fertig, mit einem Player, der einen Strand bei Sonnenuntergang zeigt, Download-Schaltfläche und allen abgehakten Schritten.',
+  filmedShotCaption:
+    'Ein gefilmtes Video: Sie sehen jeden Schritt und jede Einstellung und spielen es dann ab oder laden es herunter.',
+  drawnShotAlt:
+    'Videokarte in einem ClawAI-Chat mit den Vermerken Gezeichnet und Fertig, mit einem Player, der den Titel How Rain Forms zeigt, Download-Schaltfläche und den Schritten.',
+  drawnShotCaption: 'Ein gezeichnetes Video: dieselbe Karte, ohne Filmschritt.',
   closingTitle: 'Sagen Sie einem Chat, was er filmen soll',
   closingBody:
     'Beschreiben Sie das gewünschte Video und erhalten Sie es als Datei, bis zu 60 Sekunden.',

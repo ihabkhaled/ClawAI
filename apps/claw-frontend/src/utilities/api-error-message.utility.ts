@@ -33,6 +33,7 @@ const API_ERROR_MESSAGE_KEY_BY_CODE: ReadonlyMap<string, string> = new Map<strin
   [ApiErrorCode.QUOTA_DAILY_EXCEEDED, 'chat.errors.dailyTokenLimitExceeded'],
   [ApiErrorCode.QUOTA_WEEKLY_EXCEEDED, 'chat.errors.weeklyTokenLimitExceeded'],
   [ApiErrorCode.QUOTA_MONTHLY_EXCEEDED, 'chat.errors.monthlyTokenLimitExceeded'],
+  [ApiErrorCode.PROVIDER_COST_BUDGET_EXCEEDED, 'chat.errors.planUsageLimitReached'],
   [ApiErrorCode.PLAN_DAILY_CHAT_LIMIT_EXCEEDED, 'chat.errors.dailyChatLimitExceeded'],
   [ApiErrorCode.PLAN_DAILY_MESSAGE_LIMIT_EXCEEDED, 'chat.errors.dailyMessageLimitExceeded'],
   [

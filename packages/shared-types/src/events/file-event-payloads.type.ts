@@ -138,6 +138,8 @@ export type FileTranscribeFailureReasonCode =
   | 'AUDIO_TOO_LARGE'
   /** The uploader's PAYG credit cannot cover the transcription (402, or a clamped hold). */
   | 'INSUFFICIENT_CREDIT'
+  /** The plan's monthly cost limit is reached. More credit does not help; it opens again next month. */
+  | 'PROVIDER_COST_BUDGET_EXCEEDED'
   /** The credit check itself could not run (meter unreachable, model unpriced). Fails closed. */
   | 'CREDIT_CHECK_UNAVAILABLE';
 

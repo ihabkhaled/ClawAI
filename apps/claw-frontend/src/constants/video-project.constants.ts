@@ -2,6 +2,7 @@ import {
   VideoProjectActionFailure,
   VideoProjectErrorCode,
   VideoProjectKind,
+  VideoProjectReadFailure,
   VideoProjectStatus,
   VideoProjectStepKey,
   VideoProjectStepStatus,
@@ -21,6 +22,7 @@ export const VIDEO_PROJECT_NON_RETRYABLE_ERRORS: ReadonlySet<VideoProjectErrorCo
   VideoProjectErrorCode.NO_CREDIT,
   VideoProjectErrorCode.REFUSED,
   VideoProjectErrorCode.UNSAFE,
+  VideoProjectErrorCode.PLAN_LIMIT,
 ]);
 
 // invariant(unit): one hundred percent is the whole job
@@ -104,7 +106,21 @@ export const VIDEO_PROJECT_WIRE_ERROR: Readonly<Record<string, VideoProjectError
   timedout: VideoProjectErrorCode.TIMED_OUT,
   assemblefailed: VideoProjectErrorCode.ASSEMBLE_FAILED,
   unsafe: VideoProjectErrorCode.UNSAFE,
+  planlimit: VideoProjectErrorCode.PLAN_LIMIT,
 };
+
+/** The `code` of a refused status read that will not fix itself by waiting. */
+export const VIDEO_PROJECT_READ_FAILURE_BY_CODE: Readonly<Record<string, VideoProjectReadFailure>> =
+  {
+    VIDEO_PROJECTS_OFF: VideoProjectReadFailure.OFF,
+    VIDEO_PROJECT_NOT_FOUND: VideoProjectReadFailure.GONE,
+  };
+
+// invariant(math): the poster is the frame a third of the way in; drawn videos open on a blank frame.
+export const VIDEO_POSTER_POSITION_FRACTION = 1 / 3;
+
+// invariant(math): JPEG quality of the poster picture, between 0 and 1.
+export const VIDEO_POSTER_JPEG_QUALITY = 0.8;
 
 /** The `code` of a failed write (VIDEO-API.md section 1) and the plain line the card shows for it. */
 export const VIDEO_PROJECT_ACTION_FAILURE_BY_CODE: Readonly<
