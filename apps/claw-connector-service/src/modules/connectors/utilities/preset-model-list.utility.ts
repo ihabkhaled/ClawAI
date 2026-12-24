@@ -7,6 +7,7 @@ import {
   CONNECTOR_PRESET_TOOL_TAGS,
   CONNECTOR_PRESET_VISION_TAGS,
 } from '@claw/shared-utilities';
+import { PRESET_MODALITY_TEXT } from '../constants/preset-media-kind.constants';
 import { ConnectorModelsResponseFormat, type ConnectorPreset } from '@claw/shared-types';
 import { type ModelKind, ModelLifecycle, ModelUsageTier } from '../../../generated/prisma';
 import {
@@ -171,9 +172,10 @@ export function toNormalizedPresetMediaModel(
   preset: ConnectorPreset,
   kind: ModelKind,
 ): NormalizedModel {
-  const base = toNormalizedPresetModel(entry, preset);
+  const { usage, ...base } = toNormalizedPresetModel(entry, preset);
   return {
     ...base,
+    ...(usage === undefined || !hasTokenPrice(entry, kind) ? {} : { usage }),
     kind,
     kindReason: `${preset.displayName} lists this model as ${kind}, not chat`,
     capabilities: {
@@ -184,6 +186,18 @@ export function toNormalizedPresetMediaModel(
       supportsStructuredOutput: false,
     },
   };
+}
+
+/**
+ * Whether a media row may keep the listed price as a token price. Speech is priced per
+ * character, transcription per second, images per image or per image token and video per
+ * second or video token, while the list puts several of them in the same `prompt` field.
+ * Only a decision model and a model that also answers in text are billed by the token;
+ * zero there means a per-request price.
+ */
+function hasTokenPrice(entry: PresetModelListEntry, kind: ModelKind): boolean {
+  const byToken = kind === 'DECISION' || entry.outputModalities.includes(PRESET_MODALITY_TEXT);
+  return byToken && (entry.inputCostPerMTokMicroUsd ?? 0) > 0;
 }
 
 /** The documented catalogue of a preset with no usable list endpoint. */

@@ -15703,7 +15703,7 @@
       },
       "claw-connector-service": {
         "runner": "vitest",
-        "testFiles": 80
+        "testFiles": 81
       },
       "claw-convert-worker": {
         "runner": "vitest",
@@ -16860,7 +16860,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5435,
+    "totalTestFiles": 5436,
     "workspaceCount": 36
   }
 }

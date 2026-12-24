@@ -62,7 +62,7 @@
     },
     "claw-connector-service": {
       "runner": "vitest",
-      "testFiles": 80
+      "testFiles": 81
     },
     "claw-convert-worker": {
       "runner": "vitest",
@@ -146,5 +146,5 @@
     }
   },
   "generated": true,
-  "total": 5435
+  "total": 5436
 }

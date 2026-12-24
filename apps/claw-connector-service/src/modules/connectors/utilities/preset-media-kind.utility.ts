@@ -1,5 +1,7 @@
 import { ModelKind } from '../../../generated/prisma';
 import {
+  PRESET_DROPPED_MODALITIES,
+  PRESET_KIND_BY_OUTPUT,
   PRESET_MEDIA_IMAGE_ID_PATTERN,
   PRESET_MEDIA_IMAGE_TASK_NAME,
   PRESET_MEDIA_SPEECH_ID_PATTERN,
@@ -27,6 +29,9 @@ const SPEECH_KINDS: ReadonlySet<ModelKind> = new Set<ModelKind>([
 export function presetMediaKind(entry: PresetModelListEntry): ModelKind | null {
   if (entry.active === false) return null;
   const outputs = entry.outputModalities.map((modality) => modality.toLowerCase());
+  if (outputs.some((output) => PRESET_DROPPED_MODALITIES.includes(output))) return null;
+  const named = PRESET_KIND_BY_OUTPUT.find(([modality]) => outputs.includes(modality));
+  if (named !== undefined) return named[1];
   const idKind = nonChatKindForModelKey(entry.id);
   if (idKind !== null && !SPEECH_KINDS.has(idKind)) return null;
   if (outputs.includes(PRESET_MODALITY_VIDEO) || PRESET_MEDIA_VIDEO_ID_PATTERN.test(entry.id)) {
