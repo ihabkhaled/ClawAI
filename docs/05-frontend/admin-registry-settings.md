@@ -13,6 +13,10 @@ The server sends each setting's title (its key), description, group and unit in 
 The `incident` scope (claw-incident-service, ADR-229) was added this way: `registry-setting-text/incident.ts`, its groups and
 units, and its API base. Its page shows an error, not values, on a host that does not run that optional service.
 
+The self-healing repair settings (`incident.fix*`, group "Fix requests") are in the same file in all 13 locales: when an error may
+become a fix request, how many may be open, how often one is tried, and the money and computer limits of one repair. They are
+shown to admins only and change nothing while self-healing is switched off.
+
 ## Contract
 
 The wire shapes are `packages/shared-settings/src/schemas/setting-contract.schemas.ts`. The frontend does not

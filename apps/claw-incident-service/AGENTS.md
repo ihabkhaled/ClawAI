@@ -22,9 +22,9 @@ change type needs (`rules/23-git-commits-hooks-and-release-gates.md`, gate matri
 ## Ownership (generated)
 - Port: 4024
 - Database: postgresql
-- Prisma models: Incident, IncidentAudit, IncidentConfig, IncidentCounter, IncidentEvent, InstallationKey, TunableSetting, TunableSettingHistory
-- API endpoints: 18 (see `.ai/manifests/api-endpoints.json`)
-- Test files: 39 (vitest)
+- Prisma models: FixRequest, FixSpend, Incident, IncidentAudit, IncidentConfig, IncidentCounter, IncidentEvent, InstallationKey, TunableSetting, TunableSettingHistory
+- API endpoints: 23 (see `.ai/manifests/api-endpoints.json`)
+- Test files: 41 (vitest)
 - Depends on: @claw/shared-auth, @claw/shared-constants, @claw/shared-entitlements, @claw/shared-rabbitmq, @claw/shared-settings, @claw/shared-settings-nest, @claw/shared-types, @claw/shared-utilities
 
 ## Before editing

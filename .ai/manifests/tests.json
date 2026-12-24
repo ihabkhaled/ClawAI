@@ -90,7 +90,7 @@
     },
     "claw-incident-service": {
       "runner": "vitest",
-      "testFiles": 39
+      "testFiles": 41
     },
     "claw-live-service": {
       "runner": "vitest",
@@ -146,5 +146,5 @@
     }
   },
   "generated": true,
-  "total": 5444
+  "total": 5446
 }

@@ -10,5 +10,6 @@ export {
   IncidentSeverity,
   IncidentState,
   IncidentTrustStatus,
+  FixRequestState,
   InstallationKeyStatus,
 } from '../../../generated/prisma';

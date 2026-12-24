@@ -187,6 +187,8 @@
       "database": "postgresql",
       "mongooseModels": [],
       "prismaModels": [
+        "FixRequest",
+        "FixSpend",
         "Incident",
         "IncidentAudit",
         "IncidentConfig",

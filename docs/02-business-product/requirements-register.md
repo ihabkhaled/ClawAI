@@ -391,8 +391,10 @@ Spec: [video-voice-and-vendor-tools-spec.md](video-voice-and-vendor-tools-spec.m
 - **Source:** owner answer, 2026-12-24.
 - **Acceptance:** a report becomes a tested fix that waits for a reviewer; the intake service itself never runs a model or a command
   ([ADR-229](../13-adr/adr-229-wolverine-planes-and-incident-intake.md)).
-- **Current state:** intake built, every switch off; the part that prepares fixes is not built.
-- **History:** 2026-12-24 created.
+- **Current state:** intake and the part that prepares fixes are built, and every switch is off. Tried only with stand-in agents; no run
+  with a real model yet. It may be switched on only for our own test accounts, with a small-balance account and a watched first run
+  ([runbook](../11-runbooks/runbook-self-healing.md)).
+- **History:** 2026-12-24 created; the same day the fix preparation was built, switched off.
 
 ### REQ-OPS-001
 

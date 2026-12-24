@@ -668,6 +668,23 @@ jobs:
 
   # The one gate a release waits for. It needs every REQUIRED job and no advisory
   # one (`policy`, `osv-scan`), and it lists every job that failed, not just the first.
+  healing-sandbox:
+    name: Healing runner sandbox
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      # The container tests skip when the image is missing, so the pull stays in this step.
+      - name: Run a hostile stand-in agent against the repair containers
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker pull node:24-bookworm-slim
+          node --test --test-concurrency=1 "tools/healing/__tests__/*.test.mjs"
+
   ci-success:
     name: CI success
     if: always()
@@ -690,6 +707,7 @@ jobs:
         codeql,
         image-scan,
         submodule-integrity,
+        healing-sandbox,
       ]
     runs-on: ubuntu-latest
     steps:
@@ -701,7 +719,7 @@ jobs:
           set -euo pipefail
           output() { jq -r --arg name "$1" '.changes.outputs[$name] // ""' <<<"$NEEDS"; }
           # A job listed here applies to this change: if it was skipped, that is a hole, not a pass.
-          applies=" changes dependency-direction secrets codeql-partitions codeql submodule-integrity "
+          applies=" changes dependency-direction secrets codeql-partitions codeql submodule-integrity healing-sandbox "
           if [ "$(output has_affected)" = "true" ]; then
             applies+="setup lint typecheck build "
             if [ "$EVENT_NAME" = "pull_request" ]; then applies+="changed-lines-coverage "; fi

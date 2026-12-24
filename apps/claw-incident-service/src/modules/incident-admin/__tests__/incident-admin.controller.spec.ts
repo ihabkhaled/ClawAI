@@ -36,7 +36,7 @@ describe('IncidentAdminController access', () => {
   });
 
   it('asks the write permission for every change and the read permission for the rest', () => {
-    const writes = ['updateConfig', 'releaseQuarantined'];
+    const writes = ['updateConfig', 'releaseQuarantined', 'reviewFixRequest'];
     expect(ROUTES).toEqual(expect.arrayContaining(writes));
     for (const name of ROUTES) {
       const required: unknown =
@@ -54,7 +54,11 @@ describe('IncidentAdminController input', () => {
   it('takes the actor from the token', async () => {
     const admin = { updateConfig: vi.fn().mockResolvedValue({}) };
     const quarantine = { release: vi.fn().mockResolvedValue({}) };
-    const controller = new IncidentAdminController(admin as never, quarantine as never);
+    const controller = new IncidentAdminController(
+      admin as never,
+      quarantine as never,
+      {} as never,
+    );
     const user = { id: 'admin-1' } as never;
     const body = {
       key: 'ingest',

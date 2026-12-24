@@ -18,6 +18,7 @@ import { PrismaModule } from '../infrastructure/database/prisma/prisma.module';
 import { RedisModule } from '../infrastructure/redis/redis.module';
 import { HealthModule } from '../modules/health/health.module';
 import { IncidentAdminModule } from '../modules/incident-admin/incident-admin.module';
+import { IncidentFixesModule } from '../modules/incident-fixes/incident-fixes.module';
 import { IncidentGroupingModule } from '../modules/incident-grouping/incident-grouping.module';
 import { IncidentGuardModule } from '../modules/incident-guard/incident-guard.module';
 import { IncidentIngestModule } from '../modules/incident-ingest/incident-ingest.module';
@@ -77,6 +78,7 @@ import { TunableSettingsModule } from '../modules/tunable-settings/tunable-setti
     IncidentIngestModule,
     IncidentOwnDataModule,
     IncidentAdminModule,
+    IncidentFixesModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: IncidentErrorFilter },

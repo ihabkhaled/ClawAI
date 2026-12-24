@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Inject,
   Param,
   Post,
   Put,
@@ -16,6 +17,7 @@ import { type AuthenticatedUser, Permission, UserRole } from '@claw/shared-types
 
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
 import { INCIDENT_ADMIN_ROUTE } from '../../incidents/constants/incident-routes.constants';
+import { INCIDENT_FIX_REVIEW } from '../../incidents/constants/incident-tokens.constants';
 import {
   type IncidentAdminListDto,
   incidentAdminListSchema,
@@ -27,6 +29,11 @@ import {
   updateIncidentConfigSchema,
 } from '../../incidents/dto/incident-admin.dto';
 import {
+  fixRequestIdParamSchema,
+  type FixReviewDto,
+  fixReviewSchema,
+} from '../../incidents/dto/incident-fix.dto';
+import {
   type IncidentEventPageDto,
   incidentEventPageSchema,
   type IncidentRowPageDto,
@@ -34,6 +41,8 @@ import {
 } from '../../incidents/dto/incident-page.dto';
 import type { IncidentAuditView } from '../../incidents/types/incident-audit.types';
 import type { IncidentConfigView } from '../../incidents/types/incident-config.types';
+import type { FixRequestView } from '../../incidents/types/incident-fix.types';
+import type { IncidentFixReviewPort } from '../../incidents/types/incident-ports.types';
 import type {
   IncidentPage,
   IncidentView,
@@ -53,7 +62,27 @@ export class IncidentAdminController {
   constructor(
     private readonly admin: IncidentAdminService,
     private readonly quarantine: IncidentQuarantineService,
+    @Inject(INCIDENT_FIX_REVIEW) private readonly fixes: IncidentFixReviewPort,
   ) {}
+
+  @Get('fix-requests')
+  listFixRequests(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query(new ZodValidationPipe(incidentRowPageSchema)) page: IncidentRowPageDto,
+  ): Promise<IncidentPage<FixRequestView>> {
+    return this.fixes.list(user.id, page);
+  }
+
+  @Post('fix-requests/:id/review')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(Permission.ADMIN_SETTINGS_MANAGE)
+  reviewFixRequest(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', new ZodValidationPipe(fixRequestIdParamSchema)) id: string,
+    @Body(new ZodValidationPipe(fixReviewSchema)) body: FixReviewDto,
+  ): Promise<FixRequestView> {
+    return this.fixes.review(user.id, id, body);
+  }
 
   @Get('config')
   listConfig(): Promise<IncidentConfigView[]> {

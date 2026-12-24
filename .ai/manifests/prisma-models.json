@@ -130,6 +130,8 @@
       "VideoShot"
     ],
     "claw-incident-service": [
+      "FixRequest",
+      "FixSpend",
       "Incident",
       "IncidentAudit",
       "IncidentConfig",

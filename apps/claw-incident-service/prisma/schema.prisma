@@ -59,6 +59,17 @@ enum IncidentState {
   GROUPED
 }
 
+// One proposed repair of one incident group (REQ-HEAL-001). Only PREPARED waits for a reviewer; nothing here
+// ever pushes, merges or runs anything.
+enum FixRequestState {
+  PROPOSED
+  CLAIMED
+  PREPARED
+  REVIEWED
+  REJECTED
+  FAILED
+}
+
 // Always computed by the server. The client's `severity_hint` is stored apart, as an untrusted hint.
 enum IncidentSeverity {
   LOW
@@ -160,11 +171,45 @@ model Incident {
   severity         IncidentSeverity @default(LOW)
   affectedVersions String[]         @default([]) @map("affected_versions")
   events           IncidentEvent[]
+  fixRequest       FixRequest?
 
   @@unique([fingerprint, component, version])
   @@index([state, lastSeenAt])
   @@index([lastSeenAt])
   @@map("incidents")
+}
+
+// At most one per incident, ever: repeated reports can never multiply work. It holds no user or installation id.
+// A partial unique index (migration 20261224120000) allows only one CLAIMED row in the whole table.
+model FixRequest {
+  id             String          @id @default(cuid())
+  incidentId     String          @unique @map("incident_id")
+  incident       Incident        @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  state          FixRequestState @default(PROPOSED)
+  // Claims so far. Never goes down: the retry limit counts every claim, also one whose runner died.
+  attempts       Int             @default(0)
+  runnerId       String?         @map("runner_id") @db.VarChar(64)
+  // SHA-256 of the one-time claim token. The token itself is never stored.
+  claimTokenHash String?         @map("claim_token_hash") @db.VarChar(64)
+  claimExpiresAt DateTime?       @map("claim_expires_at")
+  summary        String?         @db.VarChar(4000)
+  // The summary tripped the sanitizer: a reviewer reads it with more care.
+  summaryFlagged Boolean         @default(false) @map("summary_flagged")
+  changedFiles   String[]        @default([]) @map("changed_files")
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @default(now()) @updatedAt @map("updated_at")
+
+  @@index([state, createdAt])
+  @@map("fix_requests")
+}
+
+// Money reserved for repair attempts per UTC day. A claim reserves the whole per-run cap before anything runs, so
+// the daily cap holds whatever a runner reports.
+model FixSpend {
+  day           String @id @db.VarChar(10)
+  reservedCents Int    @default(0) @map("reserved_cents")
+
+  @@map("fix_spend")
 }
 
 // Counts that outlive the events. No user, no text.

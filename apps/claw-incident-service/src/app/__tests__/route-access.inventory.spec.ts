@@ -3,7 +3,9 @@ import 'reflect-metadata';
 
 import { IS_PUBLIC_KEY, ROLES_KEY } from '@claw/shared-auth';
 import { UserRole } from '@claw/shared-types';
-import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
+import { GUARDS_METADATA, METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
+
+import { HealRunnerTokenGuard } from '../../modules/incident-fixes/guards/heal-runner-token.guard';
 
 const SOURCES = import.meta.glob<string>(
   ['../../**/*.ts', '!../../generated/**', '!../../**/__tests__/**', '!../../**/*.spec.ts'],
@@ -55,10 +57,13 @@ describe('incident route access inventory', () => {
     routes = await discoverRoutes();
   });
 
-  it('opens nothing without a sign-in but health and the internal metrics', () => {
+  it('opens nothing without a sign-in but health, the internal metrics and the runner routes', () => {
     const open = routes.filter((route) => metadata(IS_PUBLIC_KEY, route) === true);
 
     expect(open.map(({ handler }) => handler).sort()).toEqual([
+      'HealRunnerController.claim',
+      'HealRunnerController.heartbeat',
+      'HealRunnerController.submitResult',
       'HealthController.check',
       'MetricsController.scrape',
     ]);
@@ -76,7 +81,19 @@ describe('incident route access inventory', () => {
     }
   });
 
-  it('has no healer route: B4 does not build it', () => {
-    expect(routes.filter(({ path }) => path.includes('healer'))).toEqual([]);
+  // The runner signs in with its own secret instead of a user session: without this guard it would be open.
+  it('keeps every runner route under internal/ and behind the runner token guard', () => {
+    const runner = routes.filter(({ path }) => path.startsWith('internal/'));
+
+    expect(runner.map(({ handler }) => handler).sort()).toEqual([
+      'HealRunnerController.claim',
+      'HealRunnerController.heartbeat',
+      'HealRunnerController.submitResult',
+    ]);
+    for (const route of runner) {
+      expect(Reflect.getMetadata(GUARDS_METADATA, route.controller)).toEqual([
+        HealRunnerTokenGuard,
+      ]);
+    }
   });
 });

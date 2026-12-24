@@ -2,7 +2,10 @@ import type { Prisma } from '../../../generated/prisma';
 import type { IncidentConfigKey } from '../enums/incident-config-key.enum';
 import type { IncidentChallengeOutcome } from '../enums/incident-decision.enum';
 import type { IncidentMetric } from '../enums/incident-metric.enum';
+import type { FixReviewDto } from '../dto/incident-fix.dto';
+import type { IncidentRowPageDto } from '../dto/incident-page.dto';
 import type { IncidentAuditEntry } from './incident-audit.types';
+import type { FixRequestView } from './incident-fix.types';
 import type { IncidentConfigChange, IncidentConfigView } from './incident-config.types';
 import type {
   IncidentBudgetDecision,
@@ -15,6 +18,7 @@ import type {
 } from './incident-decision.types';
 import type { IncidentSanitizerInput, SanitizedIncidentText } from './incident-event.types';
 import type { IncidentSigningKey } from './incident-key.types';
+import type { IncidentPage } from './incident-view.types';
 
 /** Token INCIDENT_BUDGETS. Fails closed and never throws: an error, a timeout or a bad reply is UNAVAILABLE. */
 export interface IncidentBudgetPort {
@@ -80,4 +84,11 @@ export interface IncidentMetricsPort {
     amount?: number,
     labels?: Readonly<Record<string, string>>,
   ): void;
+}
+
+/** Token INCIDENT_FIX_REVIEW. The admin side of fix requests: read them and decide. */
+export interface IncidentFixReviewPort {
+  list(actorId: string, page: IncidentRowPageDto): Promise<IncidentPage<FixRequestView>>;
+  /** Only PREPARED can become REVIEWED; PREPARED, PROPOSED or CLAIMED (stops the run) can become REJECTED. Else 409. */
+  review(actorId: string, id: string, decision: FixReviewDto): Promise<FixRequestView>;
 }

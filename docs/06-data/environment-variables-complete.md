@@ -228,3 +228,8 @@ mongodb://<user>:<password>@<host>:27017/<database>?authSource=admin
 - `ADMIN_PASSWORD` should be changed after first login
 - Never commit `.env` to git — only `.env.example`
 - Passwords in Docker compose use `${VAR}` interpolation from `.env`
+
+## Self-healing fix runner (2026-12-24)
+
+`INCIDENT_HEAL_TOKEN` (incident-service, secret, default empty = refused, 32+ characters). Full note:
+[environment-variables](environment-variables.md) and [runbook-self-healing](../11-runbooks/runbook-self-healing.md).
