@@ -1,7 +1,7 @@
 version: 2
 
 updates:
-  # npm — root + all 17 workspaces. npm workspaces means a single
+  # npm — root and all workspaces. npm workspaces means a single
   # package-lock.json at /, so a single npm entry covers everything.
   - package-ecosystem: npm
     directory: /
@@ -12,17 +12,20 @@ updates:
       timezone: Etc/UTC
     open-pull-requests-limit: 10
     versioning-strategy: increase
+    cooldown:
+      default-days: 3
     labels:
       - dependencies
       - npm
     commit-message:
-      prefix: chore(deps)
+      prefix: chore
       include: scope
     groups:
       # Group the noisy security-patch ecosystem so we don't get 12 separate
       # PRs every week. Major bumps still get their own PRs.
       production-deps:
         applies-to: version-updates
+        dependency-type: production
         update-types:
           - patch
           - minor
@@ -35,9 +38,16 @@ updates:
           - 'prisma'
           - '@prisma/*'
           - 'zod'
+          - '@xmldom/xmldom'
       dev-deps:
         applies-to: version-updates
+        dependency-type: production
         dependency-type: development
+        exclude-patterns:
+          - 'typescript'
+          - 'typescript7'
+          - '@typescript-eslint/*'
+          - '@xmldom/xmldom'
         update-types:
           - patch
           - minor
@@ -167,4 +177,5 @@ updates:
       - dependencies
       - ci
     commit-message:
-      prefix: ci(deps)
+      prefix: ci
+      include: scope

@@ -10,10 +10,12 @@
 //
 // The map from code to docs is built from the workspace list (each workspace's
 // own CLAUDE.md, README.md and service guide) plus the static entries below.
-import { readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 
 import { git, gitLines, gitPaths } from '../lib/git.mjs';
 import { discoverWorkspaces, isMain } from '../lib/repo.mjs';
+
+import { versionDeclaration } from './version-impact.mjs';
 
 const DOC = /\.md$/u;
 
@@ -185,7 +187,9 @@ function main() {
   if (msgIndex >= 0) {
     const message = readFileSync(args[msgIndex + 1], 'utf8');
     const files = gitPaths(['diff', '--cached', '--name-only']);
-    process.exit(report(impactProblems(message, files), '') ? 0 : 1);
+    const declared = versionDeclaration(message, files);
+    if (declared !== message) appendFileSync(args[msgIndex+1], declared.slice(message.length)+'\n');
+    process.exit(report(impactProblems(declared, files), '') ? 0 : 1);
   }
   const rangeIndex = args.indexOf('--range');
   if (rangeIndex >= 0) {
@@ -197,7 +201,7 @@ function main() {
       if (!commitHasChecker(sha)) continue;
       const message = git(['log', '-1', '--format=%B', sha]);
       const files = gitPaths(['diff-tree', '--no-commit-id', '--name-only', '-r', sha]);
-      ok = report(impactProblems(message, files), ` for ${sha.slice(0, 10)}`) && ok;
+      ok = report(impactProblems(versionDeclaration(message, files, sha), files), ` for ${sha.slice(0, 10)}`) && ok;
     }
     if (ok) console.log(`docs:impact OK — every commit in ${range} declares its docs impact`);
     process.exit(ok ? 0 : 1);
