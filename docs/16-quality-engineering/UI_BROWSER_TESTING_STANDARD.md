@@ -33,7 +33,7 @@ Prepare test accounts for each role:
 Keep a terminal open with frontend container logs:
 
 ```bash
-./scripts/claw.sh logs -f frontend
+./scripts/claw.sh logs frontend
 ```
 
 Watch for SSR errors, hydration mismatches, and build warnings.
@@ -174,7 +174,7 @@ The console should show ZERO errors and ZERO warnings on a fully working page. A
 ### 4.1 Frontend Container Logs
 
 ```bash
-./scripts/claw.sh logs -f frontend --since 5m
+docker logs -f --since 5m claw-frontend
 ```
 
 Watch for:
@@ -188,10 +188,10 @@ Watch for:
 
 ```bash
 # All services
-./scripts/claw.sh logs --since 5m 2>&1 | grep -i error
+docker ps --format '{{.Names}}' --filter name=claw- | xargs -I{} docker logs --since 5m {} 2>&1 | grep -i error
 
 # Specific service
-./scripts/claw.sh logs chat-service --since 5m
+docker logs --since 5m claw-chat-service-1
 ```
 
 After every browser action that triggers an API call, check the corresponding service log for errors.
@@ -522,23 +522,23 @@ After a mutation (create, update, delete):
 
 ```bash
 # Frontend logs
-./scripts/claw.sh logs -f frontend
+./scripts/claw.sh logs frontend
 
 # All service logs
-./scripts/claw.sh logs --since 5m
+docker ps --format '{{.Names}}' --filter name=claw- | xargs -I{} docker logs --since 5m {}
 
 # Service health
 curl http://localhost:4000/api/v1/health | jq .
 
 # Restart frontend
-./scripts/claw.sh restart frontend
+docker restart claw-frontend
 ```
 
 ### Database Verification
 
 ```bash
 # Connect to a service's database
-./scripts/claw.sh exec pg-chat psql -U claw -d claw_chat
+docker exec -it claw-pg-chat psql -U claw -d claw_chat
 
 # Quick queries
 \dt                          -- List tables

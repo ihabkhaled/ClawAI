@@ -1,7 +1,7 @@
 # Change - A used-up credit model falls back to an included model
 
 **Why:** a Starter user who spends the plan's connector credit, or a Free user who spends the 10
-free credit-model requests, got an error on a picked credit model, and AUTO skipped credit models
+free credit-model requests (the seeded number then; production gives 1 a month, checked 2026-12-24), got an error on a picked credit model, and AUTO skipped credit models
 without telling anyone. The owner asked that the turn move to a non-credit model and that the
 user is told.
 

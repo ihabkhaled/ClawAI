@@ -252,7 +252,7 @@ FILE_GENERATION_PORT=4013
 
 ```bash
 # Check all containers are healthy
-./scripts/claw.sh ps
+./scripts/claw.sh status
 
 # Check aggregated health
 curl http://localhost:4000/api/v1/health

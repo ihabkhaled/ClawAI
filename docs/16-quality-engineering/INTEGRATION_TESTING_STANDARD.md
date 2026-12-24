@@ -36,13 +36,13 @@ curl -X POST http://localhost:4000/api/v1/chat-messages \
   -d '{"threadId": "<thread-id>", "content": "Write a Python function to sort a list"}'
 
 # 2. Check routing-service logs for consumption
-./scripts/claw.sh logs routing-service --since 30s | grep "message.created"
+docker logs --since 30s claw-routing-service 2>&1 | grep "message.created"
 
 # 3. Check routing-service logs for decision
-./scripts/claw.sh logs routing-service --since 30s | grep "message.routed"
+docker logs --since 30s claw-routing-service 2>&1 | grep "message.routed"
 
 # 4. Check chat-service logs for consumption of routed event
-./scripts/claw.sh logs chat-service --since 30s | grep "message.routed"
+docker logs --since 30s claw-chat-service-1 2>&1 | grep "message.routed"
 
 # 5. Verify routing decision stored in routing DB
 # (Direct DB query or via API)
@@ -74,7 +74,7 @@ curl -X POST http://localhost:4000/api/v1/chat-messages \
 sleep 10
 
 # 3. Check audit-service logs
-./scripts/claw.sh logs audit-service --since 60s | grep "message.completed"
+docker logs --since 60s claw-audit-service 2>&1 | grep "message.completed"
 
 # 4. Verify audit log entry
 curl "http://localhost:4000/api/v1/audits?action=message.completed&entityId=<thread-id>" \
@@ -108,7 +108,7 @@ curl -X POST http://localhost:4000/api/v1/chat-messages \
 sleep 30
 
 # 3. Check memory-service logs
-./scripts/claw.sh logs memory-service --since 60s | grep "memory.extracted"
+docker logs --since 60s claw-memory-service 2>&1 | grep "memory.extracted"
 
 # 4. Verify memory records created
 curl "http://localhost:4000/api/v1/memories" \
@@ -134,10 +134,10 @@ curl -X POST "http://localhost:4000/api/v1/connectors/<connector-id>/sync" \
   -H "Authorization: Bearer $TOKEN"
 
 # 2. Check connector-service logs
-./scripts/claw.sh logs connector-service --since 30s | grep "connector.synced"
+docker logs --since 30s claw-connector-service 2>&1 | grep "connector.synced"
 
 # 3. Check routing-service logs for consumption
-./scripts/claw.sh logs routing-service --since 30s | grep "connector.synced"
+docker logs --since 30s claw-routing-service 2>&1 | grep "connector.synced"
 ```
 
 **Assertions:**
@@ -157,7 +157,7 @@ curl -X POST http://localhost:4000/api/v1/connectors \
   -d '{"name": "Test Connector", "provider": "OPENAI", "config": {"apiKey": "sk-test-key"}}'
 
 # 2. Check audit-service logs
-./scripts/claw.sh logs audit-service --since 30s | grep "connector.created"
+docker logs --since 30s claw-audit-service 2>&1 | grep "connector.created"
 
 # 3. Verify audit log
 curl "http://localhost:4000/api/v1/audits?action=connector.created" \
@@ -206,7 +206,7 @@ curl -u guest:guest http://localhost:15672/api/queues/%2F/ | jq '.[] | {name, me
 
 ```bash
 # Stop audit service
-./scripts/claw.sh stop audit-service
+docker stop claw-audit-service
 
 # Send a message (triggers message.completed -> audit)
 curl -X POST http://localhost:4000/api/v1/chat-messages \
@@ -221,7 +221,7 @@ sleep 45
 curl -u guest:guest "http://localhost:15672/api/queues/%2F/" | jq '.[] | select(.name | contains("dlq")) | {name, messages}'
 
 # Restart audit service
-./scripts/claw.sh start audit-service
+docker start claw-audit-service
 ```
 
 **Assertions:**
@@ -281,7 +281,7 @@ curl -X POST http://localhost:4000/api/v1/chat-messages \
   -d '{"threadId": "<thread-id>", "content": "Test cache invalidation"}'
 
 # 4. Verify from routing-service logs that cache was invalidated
-./scripts/claw.sh logs routing-service --since 60s | grep -i "cache"
+docker logs --since 60s claw-routing-service 2>&1 | grep -i "cache"
 ```
 
 **Assertions:**
@@ -295,8 +295,8 @@ curl -X POST http://localhost:4000/api/v1/chat-messages \
 
 ```bash
 # Check Redis keys and TTLs
-./scripts/claw.sh exec redis redis-cli KEYS "*"
-./scripts/claw.sh exec redis redis-cli TTL "<key>"
+docker exec claw-redis redis-cli KEYS "*"
+docker exec claw-redis redis-cli TTL "<key>"
 ```
 
 **Assertions:**
@@ -334,19 +334,19 @@ After executing a full message flow, query each database and verify:
 
 ```bash
 # Chat DB -- message stored
-./scripts/claw.sh exec chat-db \
+docker exec claw-pg-chat \
   psql -U claw -d claw_chat -c "SELECT id, role, provider, model FROM \"ChatMessage\" ORDER BY \"createdAt\" DESC LIMIT 5;"
 
 # Routing DB -- decision stored
-./scripts/claw.sh exec routing-db \
+docker exec claw-pg-routing \
   psql -U claw -d claw_routing -c "SELECT id, \"selectedProvider\", \"selectedModel\", confidence FROM \"RoutingDecision\" ORDER BY \"createdAt\" DESC LIMIT 5;"
 
 # Audit DB -- audit log stored
-./scripts/claw.sh exec mongo \
+docker exec claw-mongodb \
   mongosh claw_audit --eval "db.auditlogs.find().sort({createdAt: -1}).limit(5).pretty()"
 
 # Memory DB -- extraction stored (if applicable)
-./scripts/claw.sh exec memory-db \
+docker exec claw-pg-memory \
   psql -U claw -d claw_memory -c "SELECT id, type, content FROM \"MemoryRecord\" ORDER BY \"createdAt\" DESC LIMIT 5;"
 ```
 
@@ -410,7 +410,7 @@ curl -N -H "Authorization: Bearer $TOKEN" \
 
 ```bash
 # Verify SSE-specific nginx config is active
-./scripts/claw.sh exec nginx cat /etc/nginx/nginx.conf | grep -A5 "proxy_buffering off"
+docker exec claw-nginx cat /etc/nginx/nginx.conf | grep -A5 "proxy_buffering off"
 ```
 
 **Assertions:**
@@ -620,7 +620,7 @@ done
 
 | Tool                   | Purpose                                         | Access                                                          |
 | ---------------------- | ----------------------------------------------- | --------------------------------------------------------------- |
-| Docker Compose logs    | Service-level log inspection                    | `./scripts/claw.sh logs <service> --since <duration>`           |
+| Docker Compose logs    | Service-level log inspection                    | `docker logs --since <duration> claw-<service>`                 |
 | RabbitMQ Management UI | Queue inspection, message rates, DLQ monitoring | `http://localhost:15672`                                        |
 | Direct service calls   | Bypass nginx to isolate service issues          | `http://localhost:<port>/api/v1/...`                            |
 | Redis CLI              | Cache key inspection                            | `docker compose exec redis redis-cli`                           |

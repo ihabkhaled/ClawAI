@@ -8,8 +8,12 @@ is VERIFIED only with an evidence reference (commit, test id, QA record, CI run)
 
 Updated: 2026-12-23, from the extension at 1.145.0 (its CHANGELOG, `docs/changes/` and code) and the B4 work in
 progress. A version in the evidence column is an extension release, and its changelog says what was tested. VERIFIED means
-the requirement is met and the tests of that release passed; it does not mean a real editor window was opened. Work of
-2026-12-23 is IN_PROGRESS: it was not tested, committed or released when this was written.
+the requirement is met and the tests of that release passed; it does not mean a real editor window was opened. Rows that
+say "In work 2026-12-23, nothing run or released" record the state while that work was open.
+
+Note 2026-12-24: the extension part has since been released (1.148.0 carries 1.147.0, which was not published), and
+`claw-incident-service` is on `main` with every switch off. The rows were not re-graded: check each one against the
+extension `CHANGELOG.md` and the code before trusting its status.
 
 ## Pillar 0: knowledge layer (extension repository)
 

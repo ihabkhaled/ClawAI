@@ -1,6 +1,7 @@
 # ADR-142: Free requests on credit connectors
 
 - Status: Accepted (amended 2026-10-02: one total, enforced first, enforced with metering off; see the Amendment section, which wins over the original text below)
+- Update 2026-12-24: The plan catalogue seeds Free with 10 (fresh installs only); production gives Free **1** a month (public pricing page, checked 2026-12-24). The numbers in the text below are those of the day they were written.
 - Date: 2026-10-01
 - Deciders: Product owner, engineering
 - Related: rule [37](../../rules/37-payg-credit-integrity.md) item 22,

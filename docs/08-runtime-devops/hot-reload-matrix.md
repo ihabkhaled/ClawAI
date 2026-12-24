@@ -155,13 +155,13 @@ The dev entrypoint runs `npx prisma migrate deploy` before starting the applicat
 
 ```bash
 # Check migration status
-docker exec claw-chat-service npx prisma migrate status
+docker exec claw-chat-service-1 npx prisma migrate status
 
 # Reset database (DESTRUCTIVE)
-docker exec claw-chat-service npx prisma migrate reset --force
+docker exec claw-chat-service-1 npx prisma migrate reset --force
 
 # Apply migrations manually
-docker exec claw-chat-service npx prisma migrate deploy
+docker exec claw-chat-service-1 npx prisma migrate deploy
 ```
 
 ---
@@ -191,13 +191,13 @@ cd apps/claw-<service> && npx prisma migrate dev --name description
 ### "I changed an environment variable"
 
 ```bash
-./scripts/claw.sh restart <service-name>
+docker restart claw-<service-name>
 ```
 
 ### "I changed the nginx config"
 
 ```bash
-./scripts/claw.sh restart nginx
+docker restart claw-nginx
 ```
 
 ### "I changed a shared package"

@@ -135,7 +135,7 @@ Startup still migrates and seeds. Both are made **provably once**:
    edited without bumping its version aborts loudly rather than silently
    applying different data to production.
 
-This is why `claw.sh reset` warns explicitly about the payment database:
+This is why `claw.sh reset:credentials` warns explicitly about the payment database:
 subscriptions, invoices and payment history are financial records and are not
 recoverable.
 

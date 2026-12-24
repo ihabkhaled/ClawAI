@@ -53,7 +53,7 @@ Most likely cause: a higher-priority `ALLOW` policy targets the same input. Per 
    Expect 12 non-DLQ bindings (proposed/policy_matched/auto_approved/approved/rejected/executing/executed/failed/cancelled/expired/rolled_back/denied) plus 12 `.dlq` bindings.
 2. Check the audit-service container is healthy:
    ```bash
-   ./scripts/claw.sh ps audit-service
+   docker ps -a --filter name=claw-audit-service
    ```
 3. Check the DLQ for stuck messages:
    ```bash
@@ -61,8 +61,8 @@ Most likely cause: a higher-priority `ALLOW` policy targets the same input. Per 
    ```
 4. Restart audit-service if subscriptions have drifted:
    ```bash
-   ./scripts/claw.sh stop audit-service && \
-   ./scripts/claw.sh rm -f audit-service && \
+   docker stop claw-audit-service && \
+   docker rm claw-audit-service && \
    docker rmi claw-audit-service && \
    ./scripts/claw.sh service:rebuild audit-service
    ```

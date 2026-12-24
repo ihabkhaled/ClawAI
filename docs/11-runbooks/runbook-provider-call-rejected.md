@@ -19,7 +19,7 @@ them are per-_model_, not per-provider, so "OpenAI is down" is usually wrong.
 `ChatExecutionManager` logs the provider's own response body before it gives up:
 
 ```bash
-docker logs claw-chat-service --since 30m 2>&1 | grep -A 6 "failed (attempt"
+docker logs claw-chat-service-1 --since 30m 2>&1 | grep -A 6 "failed (attempt"
 ```
 
 That WARN line carries the provider error (every URL replaced by `<url>` since
@@ -204,7 +204,7 @@ take different models and only one of them fail. Before concluding "the provider
 is down", check whether the _failing_ turns share a model rather than a provider:
 
 ```bash
-docker logs claw-chat-service --since 30m 2>&1 | grep "failed (attempt" \
+docker logs claw-chat-service-1 --since 30m 2>&1 | grep "failed (attempt" \
   | sed -E 's/.*Provider ([^ ]+) failed.*/\1/' | sort | uniq -c
 ```
 

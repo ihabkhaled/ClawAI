@@ -151,6 +151,7 @@ page the entry names. This log is the history between them.
 - **Before (design):** one quota unit is one millionth of a dollar of provider cost (`packages/shared-constants/src/billing.constants.ts`, [plan allowances](../business/plan-allowances.md)).
 - **After (code):** a settled request without a credit hold counts its raw tokens, whatever the model costs (`quota.service.ts`, `recordAttribution`). A run of about 660,000 tokens on two cheap models cost about $0.09 at the stored prices and counted as $0.67.
 - **Why:** _Unknown: no decision was found that chose raw tokens._
-- **Decided by:** nobody yet; the owner is asked whether quota follows cost or tokens.
+- **Decided by:** the owner, 2026-12-24: both. Real cost and tokens each stop the user, whichever comes first ([REQ-QUOTA-001](requirements-register.md)).
 - **Impact:** cheap models use up a plan too fast; a costly model's output counts for less than it costs. The coding agent's `--max-spend` stops too early on cheap models.
-- **Touched:** nothing changed yet.
+- **Also found:** the plan's monthly cost ceiling is stored but no caller of the check that enforces it was found, and live daily token limits (Free 1,000,000) differ from the documented daily amounts (Free $0.05).
+- **Touched:** nothing changed yet; the change is planned for the next release.
