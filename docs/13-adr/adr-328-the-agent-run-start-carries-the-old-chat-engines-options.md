@@ -31,7 +31,7 @@ and stores, charges and publishes exactly the same.
   whose definition has any risk class other than `inspect` and `database-read` (`runtime-v2-read-only.utility.ts`, one
   choke point in `callWithRepair`, so first turn, continuations, repairs and corrections are all covered). The model is
   told once and asked again; a second refusal ends the run with `403 RUNTIME_READ_ONLY_REFUSED`. A missing first
-  message is read as read-only. The flag can only narrow what a run does.
+  message, metadata that is not an object, or any odd flag value is read as read-only. The flag can only narrow what a run does.
 
 In the loop the context is **untrusted data**: fenced in `<workspace_context trust="untrusted">` after a platform sentence
 that says so, every spelling of the tag defanged and hostile characters removed (the web source fence's sanitiser). It

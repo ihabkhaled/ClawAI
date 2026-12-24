@@ -184,9 +184,9 @@ describe('RuntimeV2LoopManager run carriers on the first turn', () => {
     expect(context).toEqual({ systemPrompt: 'base', runReadOnly: true });
   });
 
-  it('ignores a read-only flag that is not exactly true', async () => {
+  it('treats an odd read-only flag as read-only', async () => {
     const { context } = await build({ readOnly: 'yes' });
 
-    expect(context).toEqual({ systemPrompt: 'base' });
+    expect(context).toEqual({ systemPrompt: 'base', runReadOnly: true });
   });
 });

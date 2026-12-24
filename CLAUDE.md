@@ -48,6 +48,10 @@ working in Claude Code, plus a compact index
 > **no pull request** (2 to 3 related slices per commit, one landing at a time, every GitHub check read), and a batch is not done while
 > `npm run slice:status` exits 1. **Never check the whole codebase locally** (rule 77 item 14): only changed files and their workspaces; GitHub CI runs the rest.
 
+> **Progress is always the board with bars ([rule 79](rules/79-every-progress-answer-shows-the-board.md)).** Every task, sub-task and agent,
+> drawn by `npm run progress:board`, never by hand; checked every 30 seconds while the owner follows it. Runbook:
+> [`skills/show-the-progress-board.md`](skills/show-the-progress-board.md).
+
 ## Read order for a task
 
 1. `npm run knowledge:context -- --task="<task>"`, then `.ai/local/current-context.md`.

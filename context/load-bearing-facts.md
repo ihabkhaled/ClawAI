@@ -141,6 +141,8 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
   `/admin/settings/<scope>` with a reason, bounds and an audit row, live within the 60 s cache. The seeder is `ON CONFLICT DO NOTHING`:
   never turn it into an upsert. Never check the whole codebase locally to land one ([rules/76](../rules/76-business-and-operational-numbers-are-registry-settings.md),
   [rules/77](../rules/77-work-lands-in-small-slices.md) item 14, [runbook](../docs/11-runbooks/runbook-registry-settings.md)).
+- **A progress bar is a step reached, not time left.** `npm run progress:board` reads it from an agent's report or activity log; a report older than
+  the board's `since` does not count, and an open part keeps its parent below 100% ([rules/79](../rules/79-every-progress-answer-shows-the-board.md)).
 - **A bought Deep research is a budget, held at start and refunded for what it did not spend.** `admit` with `budgetMicroUsd` charges the budget (range from
   `auth.deepResearchBudgetMin/MaxMicroUsd`), freezes the fee (`auth.deepResearchBudgetMarginBps`, 1060) on the `deep_research_admissions` row, and the job may spend `floor(budget * 10000 / (10000 + bps))`.
   CONSUME carries the spend and refunds the rest once; RELEASE refunds all. Each plan's per-job cap is `Plan.deepResearchMaxCostMicroUsdPerJob`; research-service uses auth's cap and keeps the bounds row as fallback. A job at its cap still writes its report ([ADR-311](../docs/13-adr/adr-311-a-deep-research-is-bought-with-a-budget-and-stops-at-its-money-cap.md)).

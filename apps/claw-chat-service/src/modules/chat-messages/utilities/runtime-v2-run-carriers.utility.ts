@@ -20,9 +20,8 @@ export function withRunReadOnly<T extends object>(
 /**
  * What the run's first user message holds for the loop: its read-only promise and its workspace context.
  *
- * Fail closed: a message that cannot be found, or whose metadata is not an object, is read-only. Only the boolean
- * `true` stored by the run start counts as the other way round for the context; `readOnly` is only ever absent when
- * the start stored none, and a missing row is never taken as permission.
+ * Fail closed: a run start always stores an object, so a message that cannot be found, or whose metadata is not an
+ * object, is read-only. So is any `readOnly` value other than `false`: only a start that stored none may write.
  */
 export function readRunCarriers(
   message: { readonly metadata: unknown } | null | undefined,
@@ -30,12 +29,12 @@ export function readRunCarriers(
   if (message === null || message === undefined) return { readOnly: true };
   const metadata = message.metadata;
   if (typeof metadata !== 'object' || metadata === null || Array.isArray(metadata)) {
-    return { readOnly: false };
+    return { readOnly: true };
   }
   const stored = metadata as Record<string, unknown>;
   const context = stored['workspaceContext'];
   return {
-    readOnly: stored['readOnly'] === true,
+    readOnly: stored['readOnly'] !== undefined && stored['readOnly'] !== false,
     ...(typeof context === 'string' && context.length > 0 ? { workspaceContext: context } : {}),
   };
 }

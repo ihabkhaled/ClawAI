@@ -25,16 +25,16 @@ Goal: the owner gets his answer on the first ask ([rules/29 plain answers](../ru
 
 ## Templates — use these verbatim
 
-| Situation              | Say exactly this shape                                   |
-| ---------------------- | -------------------------------------------------------- |
-| Closed question        | `Yes.` or `No.` + one line that changes his decision.    |
-| Still going            | `Working — <what>.`                                      |
-| Going, nothing to show | `Working in background, no streaming.`                   |
-| Blocked                | `Blocked: <concrete thing>.`                             |
-| Progress asked         | `~<N>/100. Done: <x>. Left: <y>.`                        |
-| Failed                 | `<Thing> failed: <exact error>. Fixing by <one clause>.` |
-| Finished               | `Done. <what was proven, one clause>.`                   |
-| Waiting for his go     | `<Answer>. Say go to <action>.` Then stop.               |
+| Situation              | Say exactly this shape                                                                  |
+| ---------------------- | --------------------------------------------------------------------------------------- |
+| Closed question        | `Yes.` or `No.` + one line that changes his decision.                                   |
+| Still going            | `Working — <what>.`                                                                     |
+| Going, nothing to show | `Working in background, no streaming.`                                                  |
+| Blocked                | `Blocked: <concrete thing>.`                                                            |
+| Progress asked         | The board ([skill](show-the-progress-board.md)). One small task: `~<N>/100. Left: <y>.` |
+| Failed                 | `<Thing> failed: <exact error>. Fixing by <one clause>.`                                |
+| Finished               | `Done. <what was proven, one clause>.`                                                  |
+| Waiting for his go     | `<Answer>. Say go to <action>.` Then stop.                                              |
 
 ## Worked examples
 

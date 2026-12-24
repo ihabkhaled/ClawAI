@@ -11284,11 +11284,11 @@
     "governance": {
       "aiEntrypoints": [
         {
-          "bytes": 14727,
+          "bytes": 15059,
           "file": "CLAUDE.md"
         },
         {
-          "bytes": 7061,
+          "bytes": 7068,
           "file": "CODEX.md"
         },
         {
@@ -11296,7 +11296,7 @@
           "file": "cursor.md"
         },
         {
-          "bytes": 6109,
+          "bytes": 6116,
           "file": "AGENTS.md"
         },
         {
@@ -11496,7 +11496,7 @@
           "file": "rules/28-billing-integrity-and-api-contracts.md"
         },
         {
-          "bytes": 8436,
+          "bytes": 8588,
           "file": "rules/29-communication-style.md"
         },
         {
@@ -11692,13 +11692,17 @@
           "file": "rules/77-work-lands-in-small-slices.md"
         },
         {
-          "bytes": 13419,
+          "bytes": 2857,
+          "file": "rules/79-every-progress-answer-shows-the-board.md"
+        },
+        {
+          "bytes": 13761,
           "file": "rules/README.md"
         }
       ],
       "skills": [
         {
-          "bytes": 58574,
+          "bytes": 58992,
           "file": "skills/00-index.md"
         },
         {
@@ -11918,7 +11922,7 @@
           "file": "skills/commit-and-push-each-change.md"
         },
         {
-          "bytes": 6361,
+          "bytes": 6671,
           "file": "skills/communicate-briefly.md"
         },
         {
@@ -12168,6 +12172,10 @@
         {
           "bytes": 9519,
           "file": "skills/ship-a-feature-marketing-page.md"
+        },
+        {
+          "bytes": 3087,
+          "file": "skills/show-the-progress-board.md"
         },
         {
           "bytes": 4192,

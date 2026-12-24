@@ -7,18 +7,22 @@ import {
 describe('readRunCarriers', () => {
   it('reads nothing special from an ordinary run', () => {
     expect(readRunCarriers({ metadata: { runtimeV2: {} } })).toEqual({ readOnly: false });
-    expect(readRunCarriers({ metadata: null })).toEqual({ readOnly: false });
+    expect(readRunCarriers({ metadata: { readOnly: false } })).toEqual({ readOnly: false });
   });
 
-  it('reads readOnly and the context only when they are exactly what the start stores', () => {
+  it('reads the context only as text, and any odd readOnly value as read-only', () => {
     expect(readRunCarriers({ metadata: { readOnly: true, workspaceContext: 'file' } })).toEqual({
       readOnly: true,
       workspaceContext: 'file',
     });
     expect(readRunCarriers({ metadata: { readOnly: 'true', workspaceContext: 5 } })).toEqual({
-      readOnly: false,
+      readOnly: true,
     });
     expect(readRunCarriers({ metadata: { workspaceContext: '' } })).toEqual({ readOnly: false });
+  });
+
+  it.each([null, [], 'text', 5])('fails closed when the metadata is %j', (metadata) => {
+    expect(readRunCarriers({ metadata })).toEqual({ readOnly: true });
   });
 
   it('fails closed when the message cannot be found', () => {

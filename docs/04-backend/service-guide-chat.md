@@ -1450,6 +1450,9 @@ them is stored, charged and published exactly as before.
 | `clientIntent`                       | Stored as the ordinary send stores it.                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `readOnly`                           | Stored as `metadata.readOnly`. The loop refuses every tool request whose definition has a risk class other than `inspect` or `database-read`: the model is told once, a second ask ends the run with `403 RUNTIME_READ_ONLY_REFUSED`. A result for an invocation the run never issued is refused by the store.                                                                                                                          |
 
+The stored read-only promise fails closed: a missing first message, metadata that is not an object, or any flag value other
+than `false` is read as read-only, so a damaged record can never let a run write.
+
 Specs: `dto/__tests__/runtime-v2-carriers.dto.spec.ts`, `services/__tests__/runtime-v2-start.carriers.spec.ts`,
 `runtime-v2-access.carriers.spec.ts`, `managers/__tests__/runtime-v2-loop.read-only.spec.ts`,
 `chat-context-gateway-workspace-context.spec.ts`, `context-assembly-workspace-context.spec.ts`,
