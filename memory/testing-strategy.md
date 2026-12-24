@@ -101,3 +101,10 @@ modules. Start the built image once before calling a service done.
 
 **Related.** [rules/44](../rules/44-live-verification-before-done.md);
 [testing/integration-testing-standard](../testing/integration-testing-standard.md).
+
+### Test harnesses that measured the wrong thing (2026-12-24)
+
+- Never measure server latency by polling: a flat median was the poller's own interval.
+- A chat test pins its model with the `provider` and `model` fields. `forcedProvider` and `forcedModel` are ignored, and the run silently
+  uses AUTO (2026-10-07).
+- A short page test does not prove a fetch helper stable. Watch an hour of load before calling it fixed (2026-12-22).

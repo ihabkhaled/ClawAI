@@ -151,3 +151,11 @@ with the old script also showed what was missing: a failed release put the old a
 **How to apply.** Land deployer changes in a push of their own, before the release that needs them. Rehearse a risky release with the
 deployed script: `git show <deployed sha>:scripts/deploy-prod.sh >old.sh`, then
 `CLAW_NETWORK_REHEARSAL_DEPLOYER=old.sh bash tools/__tests__/deploy-prod-rollback-e2e.sh`.
+
+### Changing a base image can remove the health check's program (2026-10-08)
+
+**What happened.** The frontend moved from Alpine to Debian slim, which has no `wget`. Every deployment failed its health check while the app
+logged Ready.
+
+**How to apply.** After a base image change, check every program a health check uses. Guard:
+`tools/__tests__/dockerfile-healthcheck-binary.test.mjs`.

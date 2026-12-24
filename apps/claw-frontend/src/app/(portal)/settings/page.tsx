@@ -9,6 +9,7 @@ import { CurrencyPreferenceCard } from '@/components/settings/currency-preferenc
 import { DeepResearchSettingsCard } from '@/components/settings/deep-research-settings-card';
 import { EmailChangeCard } from '@/components/settings/email-change-card';
 import { NotificationPreferencesCard } from '@/components/settings/notification-preferences-card';
+import { PlatformConnectionsCard } from '@/components/settings/platform-connections-card';
 import { TtsVoicePreferenceCard } from '@/components/settings/tts-voice-preference-card';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -207,6 +208,8 @@ export default function SettingsPage() {
         <Separator />
 
         <DeepResearchSettingsCard />
+
+        <PlatformConnectionsCard />
 
         <NotificationPreferencesCard />
       </div>

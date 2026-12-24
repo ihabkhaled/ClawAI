@@ -96,9 +96,9 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
       researchNotesEmpty: 'No model: pages stay plain sources without a note.',
       ttsVoiceTitle: 'Read-aloud voice',
       ttsVoiceDescription:
-        'The voice models that read an assistant reply aloud when a user presses Read aloud. Tried in order. Gemini TTS models (names ending in -tts) and OpenAI tts-1 / tts-1-hd are supported; any other model is skipped.',
+        'The speech models that read an assistant reply aloud when a user presses Read aloud, tried in order. You can pick speech models from Gemini, xAI, OpenRouter and OpenAI. If this list is empty, Read aloud uses the speech voices set in the media settings (voice 1 to voice 4), in that order. If the list holds only OpenAI models, those voices are used after them. OpenAI voices are skipped from 6 January 2027.',
       ttsVoiceEmpty:
-        'No voice configured: "Read aloud" stays visible but dimmed for every user until you add one.',
+        'No voice listed: Read aloud uses the speech voices from the media settings, in order.',
       harnessCouncilTitle: 'Harness council',
       harnessCouncilDescription:
         'These models decide together, in parallel, whether a message needs research, how deep it goes and which languages to search. Every enabled model is asked at once and the majority wins; if none answer in time, the research gate below decides alone. Three or more models are recommended.',
@@ -293,9 +293,9 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
       researchNotesEmpty: 'لا يوجد نموذج: تبقى الصفحات مصادر عادية بلا ملاحظة.',
       ttsVoiceTitle: 'صوت القراءة بصوت عالٍ',
       ttsVoiceDescription:
-        'نماذج الصوت التي تقرأ رد المساعد بصوت عالٍ عندما يضغط المستخدم على «القراءة بصوت عالٍ». تُجرَّب بالترتيب. نماذج Gemini TTS (التي تنتهي أسماؤها بـ ‎-tts) ونموذجا OpenAI tts-1 وtts-1-hd مدعومة؛ ويُتخطّى أي نموذج آخر.',
+        'نماذج الكلام التي تقرأ رد المساعد بصوت عالٍ عندما يضغط المستخدم على «القراءة بصوت عالٍ»، وتُجرَّب بالترتيب. يمكنك اختيار نماذج كلام من Gemini وxAI وOpenRouter وOpenAI. إذا كانت القائمة فارغة، تستخدم «القراءة بصوت عالٍ» أصوات الكلام المحددة في إعدادات الوسائط (الصوت 1 إلى الصوت 4) بهذا الترتيب. وإذا كانت القائمة تضم نماذج OpenAI فقط، فتُستخدم تلك الأصوات بعدها. تُتخطّى أصوات OpenAI اعتبارًا من 6 يناير 2027.',
       ttsVoiceEmpty:
-        'لا يوجد صوت مُعدّ: يبقى زر «القراءة بصوت عالٍ» ظاهرًا لكنه باهت لجميع المستخدمين حتى تضيف صوتًا.',
+        'لا يوجد صوت في القائمة: تستخدم «القراءة بصوت عالٍ» أصوات الكلام من إعدادات الوسائط بالترتيب.',
       harnessCouncilTitle: 'مجلس Harness',
       harnessCouncilDescription:
         'تقرر هذه النماذج معًا وبالتوازي ما إذا كانت الرسالة تحتاج إلى بحث، ومدى عمقه، وبأي اللغات يُبحث. تُسأل كل النماذج المفعّلة في وقت واحد ويفوز رأي الأغلبية؛ وإن لم يُجب أي منها في الوقت المحدد، تقرر بوابة البحث أدناه وحدها. يُنصح بثلاثة نماذج أو أكثر.',
@@ -485,9 +485,9 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
       researchNotesEmpty: 'Kein Modell: Seiten bleiben einfache Quellen ohne Notiz.',
       ttsVoiceTitle: 'Vorlesestimme',
       ttsVoiceDescription:
-        'Die Sprachmodelle, die eine Assistentenantwort vorlesen, wenn jemand auf „Vorlesen“ drückt. Werden der Reihe nach versucht. Unterstützt werden Gemini-TTS-Modelle (Namen, die auf -tts enden) sowie OpenAI tts-1 / tts-1-hd; jedes andere Modell wird übersprungen.',
+        'Die Sprachmodelle, die eine Antwort des Assistenten vorlesen, wenn ein Nutzer auf Vorlesen drückt, in dieser Reihenfolge versucht. Sie können Sprachmodelle von Gemini, xAI, OpenRouter und OpenAI wählen. Ist die Liste leer, nutzt Vorlesen die Sprechstimmen aus den Medien-Einstellungen (Stimme 1 bis Stimme 4) in dieser Reihenfolge. Enthält die Liste nur OpenAI-Modelle, werden diese Stimmen danach verwendet. OpenAI-Stimmen werden ab dem 6. Januar 2027 übersprungen.',
       ttsVoiceEmpty:
-        'Keine Stimme konfiguriert: „Vorlesen“ bleibt für alle Nutzer sichtbar, aber abgeblendet, bis du eine hinzufügst.',
+        'Keine Stimme eingetragen: Vorlesen nutzt die Sprechstimmen aus den Medien-Einstellungen in ihrer Reihenfolge.',
       harnessCouncilTitle: 'Harness-Rat',
       harnessCouncilDescription:
         'Diese Modelle entscheiden gemeinsam und parallel, ob eine Nachricht Recherche braucht, wie tief sie geht und in welchen Sprachen gesucht wird. Alle aktivierten Modelle werden gleichzeitig gefragt und die Mehrheit entscheidet; antwortet keines rechtzeitig, entscheidet das Recherche-Gate darunter allein. Drei oder mehr Modelle werden empfohlen.',
@@ -688,9 +688,9 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
       researchNotesEmpty: 'Sin modelo: las páginas quedan como fuentes simples sin nota.',
       ttsVoiceTitle: 'Voz de lectura en voz alta',
       ttsVoiceDescription:
-        'Los modelos de voz que leen en voz alta una respuesta del asistente cuando el usuario pulsa «Leer en voz alta». Se prueban en orden. Se admiten los modelos TTS de Gemini (nombres que terminan en -tts) y OpenAI tts-1 / tts-1-hd; cualquier otro modelo se omite.',
+        'Los modelos de voz que leen en voz alta una respuesta del asistente cuando un usuario pulsa Leer en voz alta, probados en orden. Puedes elegir modelos de voz de Gemini, xAI, OpenRouter y OpenAI. Si esta lista está vacía, Leer en voz alta usa las voces de habla definidas en los ajustes de medios (voz 1 a voz 4), en ese orden. Si la lista solo contiene modelos de OpenAI, esas voces se usan detrás de ellos. Las voces de OpenAI se omiten desde el 6 de enero de 2027.',
       ttsVoiceEmpty:
-        'No hay ninguna voz configurada: «Leer en voz alta» sigue visible pero atenuado para todos los usuarios hasta que añadas una.',
+        'Ninguna voz en la lista: Leer en voz alta usa las voces de habla de los ajustes de medios, en orden.',
       harnessCouncilTitle: 'Consejo Harness',
       harnessCouncilDescription:
         'Estos modelos deciden juntos, en paralelo, si un mensaje necesita investigación, con qué profundidad y en qué idiomas buscar. Se consulta a la vez a todos los modelos activados y gana la mayoría; si ninguno responde a tiempo, la puerta de investigación de abajo decide sola. Se recomiendan tres modelos o más.',
@@ -890,9 +890,9 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
       researchNotesEmpty: 'مدلی نیست: صفحه‌ها بدون یادداشت، منبع ساده می‌مانند.',
       ttsVoiceTitle: 'صدای بلندخوانی',
       ttsVoiceDescription:
-        'مدل‌های صوتی که وقتی کاربر «بلندخوانی» را می‌زند، پاسخ دستیار را با صدای بلند می‌خوانند. به ترتیب امتحان می‌شوند. مدل‌های Gemini TTS (نام‌هایی که به ‎-tts ختم می‌شوند) و OpenAI tts-1 / tts-1-hd پشتیبانی می‌شوند؛ هر مدل دیگری نادیده گرفته می‌شود.',
+        'مدل‌های گفتار که وقتی کاربر «بلندخوانی» را می‌زند پاسخ دستیار را با صدا می‌خوانند و به ترتیب امتحان می‌شوند. می‌توانید مدل‌های گفتار Gemini، xAI، OpenRouter و OpenAI را انتخاب کنید. اگر این فهرست خالی باشد، بلندخوانی از صداهای گفتار تنظیمات رسانه (صدای ۱ تا صدای ۴) به همین ترتیب استفاده می‌کند. اگر فهرست فقط مدل‌های OpenAI داشته باشد، آن صداها پس از آن‌ها به کار می‌روند. صداهای OpenAI از ۶ ژانویه ۲۰۲۷ نادیده گرفته می‌شوند.',
       ttsVoiceEmpty:
-        'هیچ صدایی تنظیم نشده است: «بلندخوانی» برای همهٔ کاربران دیده می‌شود اما کم‌رنگ می‌ماند تا زمانی که یکی اضافه کنید.',
+        'هیچ صدایی در فهرست نیست: بلندخوانی از صداهای گفتار تنظیمات رسانه به ترتیب استفاده می‌کند.',
       harnessCouncilTitle: 'شورای Harness',
       harnessCouncilDescription:
         'این مدل‌ها با هم و به‌صورت موازی تصمیم می‌گیرند که آیا پیامی به پژوهش نیاز دارد، پژوهش تا چه عمقی پیش برود و به چه زبان‌هایی جست‌وجو شود. همه مدل‌های فعال هم‌زمان پرسیده می‌شوند و رأی اکثریت برنده است؛ اگر هیچ‌کدام به‌موقع پاسخ ندهد، دروازه پژوهش در پایین به‌تنهایی تصمیم می‌گیرد. سه مدل یا بیشتر توصیه می‌شود.',
@@ -1090,9 +1090,9 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
       researchNotesEmpty: 'Aucun modèle : les pages restent de simples sources sans note.',
       ttsVoiceTitle: 'Voix de lecture à voix haute',
       ttsVoiceDescription:
-        "Les modèles vocaux qui lisent à voix haute une réponse de l'assistant lorsqu'un utilisateur appuie sur « Lire à voix haute ». Essayés dans l'ordre. Les modèles Gemini TTS (noms se terminant par -tts) et OpenAI tts-1 / tts-1-hd sont pris en charge ; tout autre modèle est ignoré.",
+        'Les modèles vocaux qui lisent à voix haute une réponse de l’assistant quand un utilisateur appuie sur Lire à voix haute, essayés dans l’ordre. Vous pouvez choisir des modèles vocaux de Gemini, xAI, OpenRouter et OpenAI. Si cette liste est vide, Lire à voix haute utilise les voix de parole définies dans les réglages médias (voix 1 à voix 4), dans cet ordre. Si la liste ne contient que des modèles OpenAI, ces voix sont utilisées après eux. Les voix OpenAI sont ignorées à partir du 6 janvier 2027.',
       ttsVoiceEmpty:
-        "Aucune voix configurée : « Lire à voix haute » reste visible mais grisé pour tous les utilisateurs tant que vous n'en ajoutez pas une.",
+        'Aucune voix dans la liste : Lire à voix haute utilise les voix de parole des réglages médias, dans l’ordre.',
       harnessCouncilTitle: 'Conseil Harness',
       harnessCouncilDescription:
         "Ces modèles décident ensemble, en parallèle, si un message nécessite une recherche, à quelle profondeur et dans quelles langues chercher. Tous les modèles activés sont interrogés en même temps et la majorité l'emporte ; si aucun ne répond à temps, le filtre de recherche ci-dessous décide seul. Trois modèles ou plus sont recommandés.",
@@ -1290,9 +1290,9 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
       researchNotesEmpty: 'कोई मॉडल नहीं: पेज बिना नोट के सामान्य स्रोत ही रहते हैं।',
       ttsVoiceTitle: 'पढ़कर सुनाने की आवाज़',
       ttsVoiceDescription:
-        'वे वॉइस मॉडल जो उपयोगकर्ता के "पढ़कर सुनाएँ" दबाने पर सहायक का उत्तर पढ़कर सुनाते हैं। क्रम से आज़माए जाते हैं। Gemini TTS मॉडल (जिनके नाम -tts पर ख़त्म होते हैं) और OpenAI tts-1 / tts-1-hd समर्थित हैं; कोई भी अन्य मॉडल छोड़ दिया जाता है।',
+        'वे बोली वाले मॉडल जो उपयोगकर्ता के «पढ़कर सुनाएँ» दबाने पर सहायक का उत्तर बोलकर पढ़ते हैं, क्रम से आज़माए जाते हैं। आप Gemini, xAI, OpenRouter और OpenAI के बोली मॉडल चुन सकते हैं। अगर यह सूची खाली है, तो «पढ़कर सुनाएँ» मीडिया सेटिंग्स में तय की गई बोली की आवाज़ें (आवाज़ 1 से आवाज़ 4) इसी क्रम में इस्तेमाल करता है। अगर सूची में केवल OpenAI के मॉडल हैं, तो उनके बाद वही आवाज़ें इस्तेमाल होती हैं। OpenAI की आवाज़ें 6 जनवरी 2027 से छोड़ दी जाती हैं।',
       ttsVoiceEmpty:
-        'कोई आवाज़ कॉन्फ़िगर नहीं है: जब तक आप एक नहीं जोड़ते, "पढ़कर सुनाएँ" हर उपयोगकर्ता को दिखता रहेगा पर धुंधला रहेगा।',
+        'सूची में कोई आवाज़ नहीं: «पढ़कर सुनाएँ» मीडिया सेटिंग्स की बोली की आवाज़ें क्रम से इस्तेमाल करता है।',
       harnessCouncilTitle: 'Harness परिषद',
       harnessCouncilDescription:
         'ये मॉडल मिलकर, समानांतर रूप से तय करते हैं कि किसी संदेश को शोध की आवश्यकता है या नहीं, शोध कितना गहरा हो और किन भाषाओं में खोजा जाए। सभी सक्षम मॉडलों से एक साथ पूछा जाता है और बहुमत का निर्णय मान्य होता है; यदि कोई भी समय पर उत्तर नहीं देता, तो नीचे दिया गया शोध गेट अकेले निर्णय लेता है। तीन या अधिक मॉडल रखने की सलाह दी जाती है।',
@@ -1488,9 +1488,9 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
       researchNotesEmpty: 'Nessun modello: le pagine restano semplici fonti senza nota.',
       ttsVoiceTitle: 'Voce per la lettura ad alta voce',
       ttsVoiceDescription:
-        "I modelli vocali che leggono ad alta voce una risposta dell'assistente quando l'utente preme «Leggi ad alta voce». Provati in ordine. Sono supportati i modelli Gemini TTS (nomi che terminano in -tts) e OpenAI tts-1 / tts-1-hd; qualsiasi altro modello viene saltato.",
+        'I modelli vocali che leggono ad alta voce una risposta dell’assistente quando un utente preme Leggi ad alta voce, provati in ordine. Puoi scegliere modelli vocali di Gemini, xAI, OpenRouter e OpenAI. Se questo elenco è vuoto, Leggi ad alta voce usa le voci di parlato impostate nelle impostazioni media (voce 1 – voce 4), in quell’ordine. Se l’elenco contiene solo modelli OpenAI, quelle voci vengono usate dopo. Le voci OpenAI vengono saltate dal 6 gennaio 2027.',
       ttsVoiceEmpty:
-        'Nessuna voce configurata: «Leggi ad alta voce» resta visibile ma attenuato per tutti gli utenti finché non ne aggiungi una.',
+        'Nessuna voce nell’elenco: Leggi ad alta voce usa le voci di parlato delle impostazioni media, in ordine.',
       harnessCouncilTitle: 'Consiglio Harness',
       harnessCouncilDescription:
         'Questi modelli decidono insieme, in parallelo, se un messaggio richiede una ricerca, quanto deve essere approfondita e in quali lingue cercare. Tutti i modelli abilitati vengono interpellati contemporaneamente e vince la maggioranza; se nessuno risponde in tempo, decide da solo il filtro di ricerca qui sotto. Si consigliano tre o più modelli.',
@@ -1688,9 +1688,8 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
       researchNotesEmpty: 'モデルなし：ページはノートなしの単なる情報源のままです。',
       ttsVoiceTitle: '読み上げ音声',
       ttsVoiceDescription:
-        'ユーザーが「読み上げ」を押したときにアシスタントの回答を読み上げる音声モデルです。上から順に試されます。Gemini TTS モデル（名前が -tts で終わるもの）と OpenAI の tts-1 / tts-1-hd に対応しており、それ以外のモデルはスキップされます。',
-      ttsVoiceEmpty:
-        '音声が未設定です：追加するまで、「読み上げ」はすべてのユーザーに表示されますが淡色表示のままになります。',
+        'ユーザーが「読み上げ」を押したときにアシスタントの返信を読み上げる音声モデルです。順番に試されます。Gemini、xAI、OpenRouter、OpenAI の音声モデルを選べます。このリストが空の場合、「読み上げ」はメディア設定の音声（音声1〜音声4）をその順番で使います。リストに OpenAI のモデルだけがある場合は、その後ろにそれらの音声が使われます。OpenAI の音声は 2027年1月6日以降スキップされます。',
+      ttsVoiceEmpty: '音声が未登録です。「読み上げ」はメディア設定の音声を順番に使います。',
       harnessCouncilTitle: 'Harness 評議会',
       harnessCouncilDescription:
         'これらのモデルが並行して一緒に判断します。メッセージにリサーチが必要か、どこまで深く調べるか、どの言語で検索するかです。有効なモデルすべてに同時に尋ね、多数決で決まります。時間内にどのモデルも応答しない場合は、下のリサーチゲートが単独で判断します。3つ以上のモデルを推奨します。',
@@ -1884,9 +1883,9 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
       researchNotesEmpty: 'Sem modelo: as páginas continuam como fontes simples, sem nota.',
       ttsVoiceTitle: 'Voz de leitura em voz alta',
       ttsVoiceDescription:
-        'Os modelos de voz que leem em voz alta uma resposta do assistente quando o usuário pressiona "Ler em voz alta". Testados em ordem. São compatíveis os modelos Gemini TTS (nomes terminados em -tts) e OpenAI tts-1 / tts-1-hd; qualquer outro modelo é ignorado.',
+        'Os modelos de voz que leem em voz alta uma resposta do assistente quando um usuário aperta Ler em voz alta, tentados em ordem. Você pode escolher modelos de voz do Gemini, xAI, OpenRouter e OpenAI. Se esta lista estiver vazia, Ler em voz alta usa as vozes de fala definidas nas configurações de mídia (voz 1 a voz 4), nessa ordem. Se a lista tiver só modelos da OpenAI, essas vozes são usadas depois deles. As vozes da OpenAI são ignoradas a partir de 6 de janeiro de 2027.',
       ttsVoiceEmpty:
-        'Nenhuma voz configurada: "Ler em voz alta" continua visível, mas esmaecido, para todos os usuários até você adicionar uma.',
+        'Nenhuma voz na lista: Ler em voz alta usa as vozes de fala das configurações de mídia, em ordem.',
       harnessCouncilTitle: 'Conselho Harness',
       harnessCouncilDescription:
         'Estes modelos decidem em conjunto, em paralelo, se uma mensagem precisa de pesquisa, com que profundidade e em que idiomas pesquisar. Todos os modelos ativados são consultados ao mesmo tempo e vence a maioria; se nenhum responder a tempo, a porta de pesquisa abaixo decide sozinha. Recomendam-se três ou mais modelos.',
@@ -2086,9 +2085,9 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
       researchNotesEmpty: 'Модели нет: страницы остаются обычными источниками без заметок.',
       ttsVoiceTitle: 'Голос для чтения вслух',
       ttsVoiceDescription:
-        'Голосовые модели, которые читают ответ ассистента вслух, когда пользователь нажимает «Прочитать вслух». Пробуются по порядку. Поддерживаются модели Gemini TTS (имена, оканчивающиеся на -tts) и OpenAI tts-1 / tts-1-hd; любая другая модель пропускается.',
+        'Речевые модели, которые читают ответ ассистента вслух, когда пользователь нажимает «Читать вслух»; пробуются по порядку. Можно выбрать речевые модели Gemini, xAI, OpenRouter и OpenAI. Если список пуст, «Читать вслух» использует голоса речи из настроек медиа (голос 1 — голос 4) в этом порядке. Если в списке только модели OpenAI, после них используются эти голоса. Голоса OpenAI пропускаются с 6 января 2027 года.',
       ttsVoiceEmpty:
-        'Голос не настроен: кнопка «Прочитать вслух» остаётся видимой, но приглушённой для всех пользователей, пока вы его не добавите.',
+        'Голоса в списке нет: «Читать вслух» использует голоса речи из настроек медиа по порядку.',
       harnessCouncilTitle: 'Совет Harness',
       harnessCouncilDescription:
         'Эти модели вместе и параллельно решают, нужно ли сообщению исследование, насколько глубоким оно должно быть и на каких языках искать. Все включённые модели опрашиваются одновременно, и решает большинство; если ни одна не ответит вовремя, фильтр исследования ниже решает в одиночку. Рекомендуется три модели или больше.',
@@ -2281,9 +2280,8 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
       researchNotesEmpty: 'ไม่มีโมเดล: หน้าเว็บยังเป็นแหล่งข้อมูลธรรมดาที่ไม่มีบันทึก',
       ttsVoiceTitle: 'เสียงอ่านออกเสียง',
       ttsVoiceDescription:
-        'โมเดลเสียงที่อ่านคำตอบของผู้ช่วยออกเสียงเมื่อผู้ใช้กด "อ่านออกเสียง" ลองตามลำดับ รองรับโมเดล Gemini TTS (ชื่อที่ลงท้ายด้วย -tts) และ OpenAI tts-1 / tts-1-hd ส่วนโมเดลอื่นจะถูกข้าม',
-      ttsVoiceEmpty:
-        'ยังไม่ได้ตั้งค่าเสียง: ปุ่ม "อ่านออกเสียง" จะยังแสดงแต่เป็นสีจางสำหรับผู้ใช้ทุกคนจนกว่าคุณจะเพิ่มเสียง',
+        'โมเดลเสียงที่อ่านคำตอบของผู้ช่วยออกเสียงเมื่อผู้ใช้กด อ่านออกเสียง โดยจะลองตามลำดับ คุณเลือกโมเดลเสียงจาก Gemini, xAI, OpenRouter และ OpenAI ได้ หากรายการนี้ว่าง อ่านออกเสียง จะใช้เสียงพูดที่ตั้งไว้ในการตั้งค่าสื่อ (เสียง 1 ถึงเสียง 4) ตามลำดับนั้น หากรายการมีเฉพาะโมเดลของ OpenAI เสียงเหล่านั้นจะถูกใช้ต่อจากนั้น เสียงของ OpenAI จะถูกข้ามตั้งแต่วันที่ 6 มกราคม 2027',
+      ttsVoiceEmpty: 'ไม่มีเสียงในรายการ: อ่านออกเสียง ใช้เสียงพูดจากการตั้งค่าสื่อตามลำดับ',
       harnessCouncilTitle: 'สภา Harness',
       harnessCouncilDescription:
         'โมเดลเหล่านี้ตัดสินใจร่วมกันแบบขนานว่าข้อความต้องการการค้นคว้าหรือไม่ ควรค้นคว้าลึกเพียงใด และควรค้นหาในภาษาใด ระบบจะถามโมเดลที่เปิดใช้งานทั้งหมดพร้อมกันและเสียงข้างมากเป็นฝ่ายชนะ หากไม่มีโมเดลใดตอบทันเวลา ประตูการค้นคว้าด้านล่างจะตัดสินใจเพียงลำพัง แนะนำให้ใช้สามโมเดลขึ้นไป',
@@ -2472,8 +2470,8 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
       researchNotesEmpty: '未选择模型：页面仅作为普通来源，没有笔记。',
       ttsVoiceTitle: '朗读语音',
       ttsVoiceDescription:
-        '用户点击“朗读”时，用于朗读助手回复的语音模型。按顺序尝试。支持 Gemini TTS 模型（名称以 -tts 结尾）以及 OpenAI 的 tts-1 / tts-1-hd；其他模型会被跳过。',
-      ttsVoiceEmpty: '尚未配置语音：在添加之前，“朗读”按钮对所有用户仍然可见，但会显示为灰色。',
+        '用户点击“朗读”时，用来朗读助手回复的语音模型，按顺序尝试。可选择来自 Gemini、xAI、OpenRouter 和 OpenAI 的语音模型。如果此列表为空，“朗读”会按顺序使用媒体设置中的语音（语音 1 到语音 4）。如果列表里只有 OpenAI 的模型，则在它们之后使用这些语音。OpenAI 的语音从 2027 年 1 月 6 日起会被跳过。',
+      ttsVoiceEmpty: '列表中没有语音：“朗读”按顺序使用媒体设置中的语音。',
       harnessCouncilTitle: 'Harness 委员会',
       harnessCouncilDescription:
         '这些模型以并行方式共同决定：一条消息是否需要研究、研究要多深，以及用哪些语言搜索。所有已启用的模型会被同时询问，以多数意见为准；如果没有模型在时限内回答，则由下方的研究门控单独决定。建议配置三个或更多模型。',

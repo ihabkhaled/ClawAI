@@ -59,7 +59,9 @@ describe('AssistantModelService.replaceRole', () => {
 
   it.each([
     [AssistantModelRole.HARNESS_COUNCIL, RouterProvider.OPENAI],
-    [AssistantModelRole.RESEARCH_GATE, RouterProvider.GEMINI],
+    [AssistantModelRole.HARNESS_COUNCIL, RouterProvider.GEMINI],
+    [AssistantModelRole.RESEARCH_GATE, RouterProvider.OPENAI],
+    [AssistantModelRole.RESEARCH_GATE, RouterProvider.ANTHROPIC],
     [AssistantModelRole.TTS_VOICE, RouterProvider.OLLAMA_CLOUD],
   ])('refuses a model the %s caller cannot dial: %s', async (role, provider) => {
     const { repository, subject } = service();
@@ -68,6 +70,33 @@ describe('AssistantModelService.replaceRole', () => {
       code: 'ASSISTANT_MODEL_PROVIDER_NOT_SUPPORTED',
     });
     expect(repository.replaceRole).not.toHaveBeenCalled();
+  });
+
+  // 2026-12-24: "Read aloud" reads Grok and OpenRouter speech models too.
+  it('takes Gemini, Grok, OpenRouter and OpenAI for TTS_VOICE', async () => {
+    const { repository, subject } = service();
+
+    await subject.replaceRole(AssistantModelRole.TTS_VOICE, [
+      entry(RouterProvider.GROK),
+      entry(RouterProvider.OPENROUTER),
+      entry(RouterProvider.GEMINI),
+      entry(RouterProvider.OPENAI),
+    ]);
+
+    expect(repository.replaceRole).toHaveBeenCalledTimes(1);
+  });
+
+  // 2026-12-24: Gemini is the research gate's last backup, so it may be listed after the Ollama models.
+  it('takes Ollama Cloud, local Ollama and Gemini for RESEARCH_GATE', async () => {
+    const { repository, subject } = service();
+
+    await subject.replaceRole(AssistantModelRole.RESEARCH_GATE, [
+      entry(RouterProvider.OLLAMA_CLOUD),
+      entry(RouterProvider.OLLAMA),
+      entry(RouterProvider.GEMINI),
+    ]);
+
+    expect(repository.replaceRole).toHaveBeenCalledTimes(1);
   });
 
   it('leaves other roles free', async () => {

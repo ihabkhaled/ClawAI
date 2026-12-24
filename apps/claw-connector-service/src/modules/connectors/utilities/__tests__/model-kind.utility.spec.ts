@@ -1,4 +1,4 @@
-import { nonChatKindForModelKey } from '../model-kind.utility';
+import { nonChatKind, nonChatKindForModelKey } from '../model-kind.utility';
 
 describe('nonChatKindForModelKey', () => {
   it('classifies the xAI multi-agent model as non-chat', () => {
@@ -17,18 +17,38 @@ describe('nonChatKindForModelKey', () => {
 
 describe('nonChatKindForModelKey (speech, realtime, embeddings)', () => {
   it.each([
-    'gpt-4o-mini-transcribe',
-    'gpt-4o-mini-transcribe-2025-03-20',
-    'gpt-4o-transcribe-diarize',
     'gpt-4o-mini-tts',
     'gpt-4o-mini-tts-2025-12-15',
     'gpt-4o-realtime-preview',
-    'whisper-1',
+    'tts-1',
+    'gpt-realtime-whisper',
     'models/gemini-2.5-flash-native-audio-preview-09-2025',
     'gemini-2.0-flash-live-001',
     'models/lyria-realtime-exp',
   ])('%s is AUDIO', (id) => {
     expect(nonChatKindForModelKey(id)).toBe('AUDIO');
+  });
+
+  it.each([
+    'gpt-4o-mini-transcribe',
+    'gpt-4o-mini-transcribe-2025-03-20',
+    'gpt-4o-transcribe-diarize',
+    'whisper-1',
+    'whisper-large-v3-turbo',
+    'models/gemini-transcribe-1',
+    'grok-voice-transcribe-2.0',
+  ])('%s is TRANSCRIPTION', (id) => {
+    expect(nonChatKindForModelKey(id)).toBe('TRANSCRIPTION');
+  });
+
+  it.each([
+    'models/gemini-decision-1',
+    'Cloudflare/clef-2',
+    'clef',
+    'clef-flash',
+    'perplexity-ai/pplx-decider-v1.2',
+  ])('%s is DECISION', (id) => {
+    expect(nonChatKindForModelKey(id)).toBe('DECISION');
   });
 
   it.each(['text-embedding-3-small', 'nomic-embed-text'])('%s is EMBEDDING', (id) => {
@@ -74,5 +94,27 @@ describe('nonChatKindForModelKey (Gemini agent and media-generation models)', ()
 
   it('keeps nano-banana a chat-listed model: it is redirected to image generation, not hidden', () => {
     expect(nonChatKindForModelKey('models/nano-banana-pro-preview')).toBeNull();
+  });
+});
+
+describe('mediaOutputKind and nonChatKind with a connector', () => {
+  it.each([
+    ['OPENAI', 'gpt-image-2.6-flare', 'IMAGE'],
+    ['OPENAI', 'gpt-image-2.6-sunburst', 'IMAGE'],
+    ['OPENAI', 'chatgpt-image-latest', 'IMAGE'],
+    ['GROK', 'grok-imagine-image', 'IMAGE'],
+    ['GROK', 'grok-imagine-video', 'VIDEO'],
+    ['GEMINI', 'models/gemini-3-pro-image', 'IMAGE'],
+    ['GEMINI', 'models/gemini-omni-1.1-flash', 'VIDEO'],
+    ['GEMINI', 'models/veo-3.1-generate', 'VIDEO'],
+  ])('%s %s is %s', (provider, id, kind) => {
+    expect(nonChatKind(id, provider)).toEqual({ kind });
+  });
+
+  it('keeps the id rules ahead of the media tables and chat models without a kind', () => {
+    expect(nonChatKind('gpt-4o-mini-tts', 'OPENAI')).toEqual({ kind: 'AUDIO' });
+    expect(nonChatKind('gpt-5', 'OPENAI')).toEqual({});
+    expect(nonChatKind('grok-4.3', 'GROK')).toEqual({});
+    expect(nonChatKind('gemini-omni-1.1-flash')).toEqual({});
   });
 });

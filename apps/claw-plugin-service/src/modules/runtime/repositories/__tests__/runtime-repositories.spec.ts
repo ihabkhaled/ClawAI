@@ -33,6 +33,8 @@ describe('InvokeTargetsRepository', () => {
     },
     credential: { kind: 'API_KEY', headerName: 'X-API-Key', ciphertext: 'sealed' },
     consents: [{ toolName: 'get_weather', level: 'WRITE' }],
+    permissions: [{ toolName: 'get_weather', risk: null, permission: 'NEVER' }],
+    installTools: [],
   };
 
   it('reads an install only for its owner and maps the enums, disabled tools and consents', async () => {
@@ -54,6 +56,8 @@ describe('InvokeTargetsRepository', () => {
       disabledTools: ['get_weather'],
       credential: { kind: AuthKind.API_KEY, headerName: 'X-API-Key', ciphertext: 'sealed' },
       consents: [{ toolName: 'get_weather', level: RiskLevel.WRITE }],
+      permissions: [{ toolName: 'get_weather', risk: null, permission: 'NEVER' }],
+      installTools: [],
     });
   });
 

@@ -14,11 +14,17 @@ function delegate(ids: string[][]) {
   };
 }
 
-function build(options?: { image?: string[][]; video?: string[][]; audio?: string[][] }) {
+function build(options?: {
+  image?: string[][];
+  video?: string[][];
+  audio?: string[][];
+  project?: string[][];
+}) {
   const prisma = {
     imageGeneration: delegate(options?.image ?? [['i1', 'i2']]),
     videoGeneration: delegate(options?.video ?? [['v1']]),
     audioGeneration: delegate(options?.audio ?? [['a1']]),
+    videoProject: delegate(options?.project ?? [['p1']]),
   };
   return { prisma, repository: new AccountDeletionRepository(prisma as never) };
 }
@@ -45,7 +51,11 @@ describe('Image AccountDeletionRepository', () => {
     });
     expect(counts.images.removed).toBe(2);
     expect(counts.videos.removed).toBe(1);
+    expect(prisma.videoProject.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'user-1', id: { in: ['p1'] } },
+    });
     expect(counts.audios.removed).toBe(1);
+    expect(counts.videoProjects.removed).toBe(1);
   });
 
   it('never filters a delegate without the user id', async () => {
@@ -53,7 +63,12 @@ describe('Image AccountDeletionRepository', () => {
 
     await repository.deleteAllForUser('user-1');
 
-    for (const model of [prisma.imageGeneration, prisma.videoGeneration, prisma.audioGeneration]) {
+    for (const model of [
+      prisma.imageGeneration,
+      prisma.videoGeneration,
+      prisma.audioGeneration,
+      prisma.videoProject,
+    ]) {
       for (const call of model.findMany.mock.calls) {
         expect(call[0].where).toEqual({ userId: 'user-1' });
       }
@@ -64,7 +79,7 @@ describe('Image AccountDeletionRepository', () => {
   });
 
   it('second run finds nothing and deletes nothing', async () => {
-    const { prisma, repository } = build({ image: [], video: [], audio: [] });
+    const { prisma, repository } = build({ image: [], video: [], audio: [], project: [] });
 
     const counts = await repository.deleteAllForUser('user-1');
 
@@ -72,6 +87,7 @@ describe('Image AccountDeletionRepository', () => {
     expect(prisma.imageGeneration.deleteMany).not.toHaveBeenCalled();
     expect(prisma.videoGeneration.deleteMany).not.toHaveBeenCalled();
     expect(prisma.audioGeneration.deleteMany).not.toHaveBeenCalled();
+    expect(prisma.videoProject.deleteMany).not.toHaveBeenCalled();
   });
 
   it('works through more than one batch', async () => {

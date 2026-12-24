@@ -8,24 +8,25 @@ import { z } from 'zod';
 
 const stringList = z.array(z.string()).nullish();
 const priceText = z.union([z.string().max(40), z.number()]).nullish();
+// OpenRouter writes `context_length: 0` for video and transcription models. A size
+// that is not a positive whole number means "not published"; it must not drop the model.
+const tokenCount = z.number().int().positive().nullish().catch(undefined);
 
 export const openAICompatibleModelEntrySchema = z.object({
   id: z.string().min(1).max(300),
   name: z.string().max(300).nullish(),
   display_name: z.string().max(300).nullish(),
   type: z.string().max(50).nullish(),
-  context_length: z.number().int().positive().nullish(),
-  context_window: z.number().int().positive().nullish(),
+  context_length: tokenCount,
+  context_window: tokenCount,
   // Mistral names its window `max_context_length`; vLLM-served lists
   // (self-hosted NIM, vLLM gateways) `max_model_len`.
-  max_context_length: z.number().int().positive().nullish(),
-  max_model_len: z.number().int().positive().nullish(),
+  max_context_length: tokenCount,
+  max_model_len: tokenCount,
   // Groq publishes the output ceiling at the top level; OpenRouter under
   // `top_provider` (ADR-125).
-  max_completion_tokens: z.number().int().positive().nullish(),
-  top_provider: z
-    .object({ max_completion_tokens: z.number().int().positive().nullish() })
-    .nullish(),
+  max_completion_tokens: tokenCount,
+  top_provider: z.object({ max_completion_tokens: tokenCount }).nullish(),
   active: z.boolean().nullish(),
   // OpenRouter publishes USD PER TOKEN as decimal strings; read as text so the
   // money path stays integer (see usd-per-token-price.utility).
@@ -71,9 +72,7 @@ export const openAICompatibleModelEntrySchema = z.object({
     .nullish(),
   input_modalities: stringList,
   output_modalities: stringList,
-  metadata: z
-    .object({ context_length: z.number().int().positive().nullish(), tags: stringList })
-    .nullish(),
+  metadata: z.object({ context_length: tokenCount, tags: stringList }).nullish(),
 });
 
 export const openAICompatibleModelListSchema = z.object({ data: z.array(z.unknown()) });

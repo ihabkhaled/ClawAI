@@ -1,3 +1,4 @@
+import type { CallEffect } from '../../../common/enums/call-effect.enum';
 import type { AuthKind } from '../../../common/enums/auth-kind.enum';
 import type { ConsentDecision } from '../../../common/enums/consent-decision.enum';
 import type { InvokeErrorCode } from '../../../common/enums/invoke-error-code.enum';
@@ -6,6 +7,7 @@ import type { RiskLevel } from '../../../common/enums/risk-level.enum';
 import type { RuntimeKind } from '../../../common/enums/runtime-kind.enum';
 import type { TargetKind } from '../../../common/enums/target-kind.enum';
 import type { PluginManifest } from '../../catalog/schemas/plugin-manifest.schema';
+import type { RunTag } from '../../run-ledger/types/run-ledger.types';
 
 /** What every target shares, whichever kind it is. */
 export type InvokeTargetBase = {
@@ -24,6 +26,8 @@ export type InvokeTargetBase = {
   installId: string | null;
   pluginId: string | null;
   serverId: string | null;
+  /** A remote platform the user signs in to: reading its data asks too (consent.askBeforeRead). */
+  accountConnected?: boolean;
 };
 
 export type SealedInstallCredential = { kind: AuthKind; headerName: string; ciphertext: string };
@@ -34,6 +38,8 @@ export type CatalogTarget = InvokeTargetBase & {
   manifest: PluginManifest;
   settings: Record<string, unknown>;
   credential: SealedInstallCredential | null;
+  /** The vendor's own name of the tool when this user's connection listed it under another local name. */
+  remoteName?: string;
 };
 
 export type ServerTarget = InvokeTargetBase & {
@@ -62,6 +68,11 @@ export type ExecutionResult = {
   serverFault: boolean;
   /** Set by the executor when it already cut the text. */
   truncated: boolean;
+  /**
+   * What the call may have done when it came back with no answer: NOT_SENT (it surely failed before leaving) or
+   * UNKNOWN (it may have been delivered and acted on). Absent when the platform answered.
+   */
+  effect?: CallEffect;
 };
 
 export type FencedResult = { content: string; bytes: number; truncated: boolean };
@@ -138,4 +149,11 @@ export type CallContext = {
   target: InvokeTarget;
   argsHash: string;
   started: number;
+  /** The user request this call belongs to; absent for the user route and the coding agent. */
+  run?: RunTag;
+  /** False for a zero-retention turn: no result excerpt is kept for a later call. */
+  keepResult?: boolean;
 };
+
+/** What only chat-service sends (the internal route): the user request a call belongs to, and the zero-retention flag. */
+export type InvokeExtras = { run?: RunTag | undefined; zeroRetention?: boolean | undefined };

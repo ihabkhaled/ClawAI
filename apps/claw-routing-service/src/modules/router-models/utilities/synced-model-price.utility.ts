@@ -208,6 +208,7 @@ export function buildSyncedPriceInput(
     videoPerUnitMicroUsd: null,
     toolCallPerUnitMicroUsd: billedFrom?.toolCallPerUnitMicroUsd ?? null,
     searchCallPerUnitMicroUsd: billedFrom?.searchCallPerUnitMicroUsd ?? null,
+    codeRunPerUnitMicroUsd: billedFrom?.codeRunPerUnitMicroUsd ?? null,
     ttsPerCharacterMicroUsd: null,
     costClass: billedFrom?.costClass ?? firstSyncedCostClass(input, output),
     confidence: CostConfidence.EXACT,

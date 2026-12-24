@@ -1,20 +1,25 @@
 import { PaygCreditExhaustedError } from '@claw/shared-entitlements';
 import { BillingErrorCode } from '@claw/shared-types';
+import { existsSync, type ReadStream } from 'node:fs';
+
 import { vi } from 'vitest';
 
 import { AppConfig } from '../../../../app/config/app.config';
 import { VideoFailureCode } from '../../../../common/enums';
 import type { ExecuteVideoInput } from '../../types/video-generation.types';
+import { makeVideoLimits } from '../../__tests__/video-settings.fixtures';
+import { OmniClipStore } from '../../utilities/omni-clip-store.utility';
 import { VideoExecutionManager } from '../video-execution.manager';
 
 const http = vi.hoisted(() => ({
   httpGet: vi.fn(),
-  httpPost: vi.fn(),
   buildInterServiceAuthHeader: () => 'Service tok',
 }));
+const upload = vi.hoisted(() => ({ uploadVideoClip: vi.fn() }));
 const veo = vi.hoisted(() => ({ start: vi.fn(), poll: vi.fn(), download: vi.fn() }));
 
 vi.mock('@common/utilities', () => http);
+vi.mock('../../utilities/video-clip-upload.utility', () => upload);
 vi.mock('../../constants/video-provider-clients.constants', () => ({
   geminiVeoClient: veo,
   xaiVideoClient: { start: vi.fn(), poll: vi.fn(), download: vi.fn() },
@@ -59,7 +64,8 @@ describe('VideoExecutionManager', () => {
       finalize: vi.fn().mockResolvedValue(undefined),
       release: vi.fn().mockResolvedValue(undefined),
     };
-    manager = new FastManager(payg as never);
+    const { settings, registry } = makeVideoLimits();
+    manager = new FastManager(payg as never, registry, settings);
     cancelled = false;
     input = {
       generationId: 'gen-1',
@@ -75,7 +81,7 @@ describe('VideoExecutionManager', () => {
       onHoldReserved,
     };
     http.httpGet.mockResolvedValue({ provider: 'GEMINI', apiKey: 'k', baseUrl: null });
-    http.httpPost.mockResolvedValue({ fileId: 'file-1' });
+    upload.uploadVideoClip.mockResolvedValue('file-1');
     veo.start.mockResolvedValue('op-1');
     veo.poll.mockResolvedValue({ state: 'DONE', downloadUrl: 'https://g/v.mp4' });
     veo.download.mockResolvedValue(Buffer.from('mp4-bytes'));
@@ -120,9 +126,65 @@ describe('VideoExecutionManager', () => {
     // Finalizing is the caller's job, after the asset row is written.
     expect(payg.finalize).not.toHaveBeenCalled();
     expect(payg.release).not.toHaveBeenCalled();
-    const [url, body] = http.httpPost.mock.calls[0] ?? [];
-    expect(url).toBe('http://file.test/api/v1/internal/files/store-generated-video');
-    expect(body).toMatchObject({ userId: 'user-1', mimeType: 'video/mp4' });
+    const [clip, target] = upload.uploadVideoClip.mock.calls[0] ?? [];
+    expect(clip).toMatchObject({ sizeBytes: Buffer.from('mp4-bytes').length });
+    expect(target).toMatchObject({ userId: 'user-1', mimeType: 'video/mp4' });
+  });
+
+  it('streams an Omni clip from its file, never downloads it, and removes the file', async () => {
+    const operationId = OmniClipStore.put(Buffer.alloc(2_048, 7));
+    veo.poll.mockResolvedValue({ state: 'DONE', downloadUrl: operationId });
+    let path = '';
+    upload.uploadVideoClip.mockImplementation(
+      async (clip: { open: () => ReadStream; sizeBytes: number }) => {
+        const stream = clip.open();
+        path = String(stream.path);
+        let received = 0;
+        for await (const chunk of stream) {
+          received += (chunk as Buffer).length;
+        }
+        expect(received).toBe(clip.sizeBytes);
+        return 'file-omni';
+      },
+    );
+
+    const result = await manager.execute(input);
+
+    expect(result).toMatchObject({ fileId: 'file-omni', sizeBytes: 2_048 });
+    expect(veo.download).not.toHaveBeenCalled();
+    expect(OmniClipStore.has(operationId)).toBe(false);
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- the store's own temp file
+    expect(existsSync(path)).toBe(false);
+  });
+
+  it('removes the Omni file when the store fails, and releases the hold', async () => {
+    const operationId = OmniClipStore.put(Buffer.alloc(64, 1));
+    veo.poll.mockResolvedValue({ state: 'DONE', downloadUrl: operationId });
+    const files: string[] = [];
+    upload.uploadVideoClip.mockImplementation((clip: { open: () => ReadStream }) => {
+      const stream = clip.open();
+      files.push(String(stream.path));
+      return Promise.reject(new Error('file down'));
+    });
+
+    await expect(manager.execute(input)).rejects.toMatchObject({
+      code: VideoFailureCode.STORAGE_FAILED,
+    });
+
+    expect(files).toHaveLength(1);
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- the store's own temp file
+    expect(existsSync(files[0] ?? '')).toBe(false);
+    expect(payg.release).toHaveBeenCalledWith(expect.anything(), 'CANCELLED');
+  });
+
+  it('ends with NO_VIDEO_RETURNED when the Omni clip is no longer held', async () => {
+    veo.poll.mockResolvedValue({ state: 'DONE', downloadUrl: 'omni:gone' });
+
+    await expect(manager.execute(input)).rejects.toMatchObject({
+      code: VideoFailureCode.NO_VIDEO_RETURNED,
+    });
+    expect(upload.uploadVideoClip).not.toHaveBeenCalled();
+    expect(payg.release).toHaveBeenCalledWith(expect.anything(), 'PROVIDER_ERROR');
   });
 
   it('never bills more seconds than were held', async () => {
@@ -167,7 +229,7 @@ describe('VideoExecutionManager', () => {
     expect(payg.release).toHaveBeenCalledTimes(1);
   });
 
-  it('releases the hold and stores nothing when the user cancels during the wait', async () => {
+  it('finalizes the hold on the asked seconds, never releases it, when the user stops after the vendor has the job', async () => {
     veo.poll.mockImplementation(() => {
       cancelled = true;
       return Promise.resolve({ state: 'PENDING' });
@@ -176,8 +238,145 @@ describe('VideoExecutionManager', () => {
     await expect(manager.execute(input)).rejects.toMatchObject({
       code: 'VIDEO_GENERATION_CANCELLED',
     });
-    expect(payg.release).toHaveBeenCalledWith(expect.anything(), 'CANCELLED');
-    expect(http.httpPost).not.toHaveBeenCalled();
+    expect(payg.finalize).toHaveBeenCalledWith(HOLD, expect.anything(), {
+      toolCalls: 0,
+      videoSeconds: 4,
+    });
+    expect(payg.release).not.toHaveBeenCalled();
+    expect(upload.uploadVideoClip).not.toHaveBeenCalled();
+  });
+
+  it('releases the hold, charges nothing, when the user stops before the vendor has the job', async () => {
+    const answers = [false, true];
+    input.isCancelled = () => Promise.resolve(answers.shift() ?? true);
+
+    await expect(manager.execute(input)).rejects.toMatchObject({
+      code: 'VIDEO_GENERATION_CANCELLED',
+    });
+    expect(veo.start).not.toHaveBeenCalled();
+    expect(payg.release).toHaveBeenCalledWith(HOLD, 'CANCELLED');
+    expect(payg.finalize).not.toHaveBeenCalled();
+  });
+
+  it('still ends as a Stop when the finalize of a stopped job fails', async () => {
+    payg.finalize.mockRejectedValue(new Error('auth down'));
+    veo.poll.mockImplementation(() => {
+      cancelled = true;
+      return Promise.resolve({ state: 'PENDING' });
+    });
+
+    await expect(manager.execute(input)).rejects.toMatchObject({
+      code: 'VIDEO_GENERATION_CANCELLED',
+    });
+    expect(payg.release).not.toHaveBeenCalled();
+  });
+
+  it('prices the hold and the result on the sized row of the output height', async () => {
+    const result = await manager.execute({
+      ...input,
+      model: 'gemini-omni-1.2-flash',
+      heightPixels: 1_080,
+    });
+
+    expect(payg.reserve).toHaveBeenCalledWith(
+      expect.objectContaining({ model: 'gemini-omni-1.2-flash@1080p' }),
+    );
+    expect(result.priceKey).toBe('gemini-omni-1.2-flash@1080p');
+  });
+
+  it('makes and prices a retired Omni 1.1 name as Omni 1.2: the model asked is the row metered', async () => {
+    const result = await manager.execute({
+      ...input,
+      model: 'gemini-omni-1.1-flash',
+      heightPixels: 720,
+    });
+
+    expect(veo.start).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ model: 'gemini-omni-1.2-flash' }),
+    );
+    expect(payg.reserve).toHaveBeenCalledWith(
+      expect.objectContaining({ model: 'gemini-omni-1.2-flash@720p' }),
+    );
+    expect(result.priceKey).toBe('gemini-omni-1.2-flash@720p');
+  });
+
+  it('stops waiting for the vendor before the credit sweeper could reclaim the hold', async () => {
+    let now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    onHoldReserved.mockImplementation(() => {
+      now += 16 * 60_000;
+      return Promise.resolve();
+    });
+    veo.poll.mockResolvedValue({ state: 'PENDING' });
+
+    try {
+      await expect(manager.execute(input)).rejects.toMatchObject({
+        code: VideoFailureCode.GENERATION_TIMED_OUT,
+      });
+    } finally {
+      clock.mockRestore();
+      onHoldReserved.mockReset();
+    }
+    expect(veo.poll).not.toHaveBeenCalled();
+    // The vendor has the job: the hold is finalized on the asked seconds, never released.
+    expect(payg.finalize).toHaveBeenCalledWith(HOLD, expect.anything(), {
+      toolCalls: 0,
+      videoSeconds: 4,
+    });
+    expect(payg.release).not.toHaveBeenCalled();
+  });
+
+  it('finalizes a restarted job whose hold age is unknown, instead of waiting past the hold', async () => {
+    await expect(manager.execute({ ...input, resumeOperationId: 'op-9' })).rejects.toMatchObject({
+      code: VideoFailureCode.GENERATION_TIMED_OUT,
+    });
+
+    expect(veo.start).not.toHaveBeenCalled();
+    expect(veo.poll).not.toHaveBeenCalled();
+    expect(payg.finalize).toHaveBeenCalledWith(HOLD, expect.anything(), {
+      toolCalls: 0,
+      videoSeconds: 4,
+    });
+    expect(payg.release).not.toHaveBeenCalled();
+  });
+
+  it('finalizes a restarted job whose hold is already older than it can wait', async () => {
+    await expect(
+      manager.execute({
+        ...input,
+        resumeOperationId: 'op-9',
+        heldSince: Date.now() - 14 * 60_000,
+      }),
+    ).rejects.toMatchObject({ code: VideoFailureCode.GENERATION_TIMED_OUT });
+
+    expect(veo.poll).not.toHaveBeenCalled();
+    expect(payg.finalize).toHaveBeenCalledTimes(1);
+    expect(payg.release).not.toHaveBeenCalled();
+  });
+
+  it('polls a restarted job whose hold age is known and young, and stores the clip', async () => {
+    const result = await manager.execute({
+      ...input,
+      resumeOperationId: 'op-9',
+      heldSince: Date.now() - 60_000,
+    });
+
+    expect(veo.start).not.toHaveBeenCalled();
+    expect(veo.poll).toHaveBeenCalledWith(expect.anything(), 'op-9');
+    expect(result.fileId).toBe('file-1');
+    expect(payg.finalize).not.toHaveBeenCalled();
+  });
+
+  it('finalizes a hold known only by its id on the asked seconds', async () => {
+    await manager.settleAbandoned('res-7', 6);
+
+    expect(payg.finalize).toHaveBeenCalledWith(
+      expect.objectContaining({ reservationId: 'res-7' }),
+      expect.anything(),
+      { toolCalls: 0, videoSeconds: 6 },
+    );
+    expect(payg.release).not.toHaveBeenCalled();
   });
 
   it('refuses before any hold when already cancelled', async () => {
@@ -190,7 +389,7 @@ describe('VideoExecutionManager', () => {
   });
 
   it('releases the hold when file-service cannot store the clip', async () => {
-    http.httpPost.mockRejectedValue(new Error('file down'));
+    upload.uploadVideoClip.mockRejectedValue(new Error('file down'));
 
     await expect(manager.execute(input)).rejects.toMatchObject({
       code: VideoFailureCode.STORAGE_FAILED,

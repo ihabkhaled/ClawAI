@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { TOOL_NAME_PATTERN } from '../../catalog/constants/catalog.constants';
 import { ID_FIELD_MAX, SURFACE_PATTERN } from '../constants/runtime.constants';
+import { RUN_ID_MAX, RUN_ORDINAL_MAX } from '../../run-ledger/constants/run-ledger.constants';
 import { INTERNAL_RESOLVE_REFS_MAX } from '../constants/internal-plugin.constants';
 import { EXACTLY_ONE_TARGET_ISSUE, hasExactlyOneTarget, invokeFieldsSchema } from './invoke.dto';
 
@@ -12,7 +13,19 @@ const ownerId = z.string().min(1).max(ID_FIELD_MAX);
  * acting for a user, so the owner's id is in the body and the service token is the credential.
  */
 export const internalInvokeBodySchema = invokeFieldsSchema
-  .extend({ userId: ownerId })
+  .extend({
+    userId: ownerId,
+    /** The user request this call belongs to (the run ledger): one id for all its lanes, tiers and retries. */
+    run: z
+      .strictObject({
+        id: z.string().min(1).max(RUN_ID_MAX),
+        owner: z.string().min(1).max(RUN_ID_MAX),
+        ordinal: z.number().int().min(0).max(RUN_ORDINAL_MAX),
+      })
+      .optional(),
+    /** True for a zero-retention turn: nothing of the call's result is stored for a later call. */
+    zeroRetention: z.boolean().optional(),
+  })
   .refine(hasExactlyOneTarget, EXACTLY_ONE_TARGET_ISSUE);
 
 export type InternalInvokeBody = z.infer<typeof internalInvokeBodySchema>;

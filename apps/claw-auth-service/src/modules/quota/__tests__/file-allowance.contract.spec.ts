@@ -14,6 +14,7 @@ import { vi } from 'vitest';
 import { type FeatureUsageRecord, PlanFeatureKey } from '../../../generated/prisma';
 import { EntitlementsService } from '../../entitlements/services/entitlements.service';
 import { FileTryRefundService } from '../../entitlements/services/file-try-refund.service';
+import { SettledUsagePricingService } from '../../entitlements/services/settled-usage-pricing.service';
 import { PlanBillingRepository } from '../../plans/repositories/plan-billing.repository';
 import {
   createLoadedSettingsReader,
@@ -96,6 +97,7 @@ describe('file-service, file-generation-service and auth-service agree on reserv
         { provide: QuotaService, useValue: {} },
         { provide: UnbilledThinkingService, useValue: {} },
         { provide: FileTryRefundService, useValue: {} },
+        { provide: SettledUsagePricingService, useValue: { price: () => Promise.resolve(null) } },
       ],
     }).compile();
     app = moduleRef.createNestApplication({ logger: false });

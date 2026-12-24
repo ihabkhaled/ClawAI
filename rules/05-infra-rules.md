@@ -118,7 +118,7 @@ When rebuilding after shared package changes or dependency changes:
 ./scripts/claw.sh stop <service>
 ./scripts/claw.sh rm -f <service>
 docker rmi claw-<service>
-./scripts/claw.sh up -d --build <service>
+./scripts/claw.sh service:rebuild <service>
 ```
 
 **NEVER skip steps.** Just restarting or `--build` alone leaves stale compiled code.

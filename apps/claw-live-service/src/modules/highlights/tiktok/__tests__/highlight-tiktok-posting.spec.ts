@@ -168,6 +168,59 @@ describe('never twice', () => {
     expect(await h.files('clips/job-user-alice')).toHaveLength(1);
   });
 
+  it('turns the audited switch off when TikTok says the app is not audited, and says so plainly', async () => {
+    await queued();
+    h.tiktok.fault('init', {
+      status: 403,
+      code: 'unaudited_client_can_only_post_to_private_accounts',
+    });
+
+    await h.publisher.tick();
+    await h.publisher.tick(later(60));
+
+    expect(rows()[0]).toMatchObject({
+      status: 'FAILED',
+      errorCode: 'HIGHLIGHT_TIKTOK_UNAUDITED_PRIVATE_ONLY',
+      failReason: 'unaudited_client_can_only_post_to_private_accounts',
+    });
+    expect(h.tiktok.count('init')).toBe(1);
+    expect(h.db.highlightTiktokAppConfig.rows[0]).toMatchObject({ audited: false });
+    expect(await h.files('clips/.tiktok-holds')).toEqual([]);
+  });
+
+  it('after that, a public post is refused at the door and a private one still goes', async () => {
+    const { accountId, jobId, clipIds } = await queued();
+    h.tiktok.fault('init', {
+      status: 403,
+      code: 'unaudited_client_can_only_post_to_private_accounts',
+    });
+    await h.publisher.tick();
+
+    const open = await h.create(ALICE, jobId, h.postsBody(accountId, clipIds), 'key-2');
+    const own = await h.create(
+      ALICE,
+      jobId,
+      h.postsBody(accountId, clipIds, { privacyLevel: 'SELF_ONLY' }),
+      'key-3',
+    );
+
+    expect(open.body['errorCode']).toBe('HIGHLIGHT_TIKTOK_UNAUDITED_PRIVATE_ONLY');
+    expect(own.status).toBe(201);
+  });
+
+  it('fails a public post that was queued before the switch went off, without asking TikTok', async () => {
+    await queued();
+    Object.assign(h.db.highlightTiktokAppConfig.rows[0] ?? {}, { audited: false });
+
+    await h.publisher.tick();
+
+    expect(rows()[0]).toMatchObject({
+      status: 'FAILED',
+      errorCode: 'HIGHLIGHT_TIKTOK_UNAUDITED_PRIVATE_ONLY',
+    });
+    expect(h.tiktok.count('init')).toBe(0);
+  });
+
   it('gives up a post whose file was never held, so the clip can be queued again', async () => {
     await queued();
     Object.assign(rows()[0] ?? {}, { heldAt: null, createdAt: later(-10) });

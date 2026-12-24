@@ -1,3 +1,4 @@
+import { CallEffect } from '../../../../common/enums/call-effect.enum';
 import { McpFailureKind } from '../../../../common/enums/mcp-failure-kind.enum';
 import { McpFailure } from '../../errors/mcp-failure.error';
 import { buildMcpClient, ENDPOINT, GOOD_TOOL } from '../../__tests__/fake-mcp-server';
@@ -222,6 +223,40 @@ describe('McpClientManager.callTool', () => {
     const { client } = buildMcpClient({ callResult: () => ({ content: 'a string' }) });
 
     expect((await failureOf(client.callTool(ENDPOINT, CALL))).kind).toBe(McpFailureKind.REJECTED);
+  });
+
+  describe('what a failed call may have done (finding N4)', () => {
+    const effectOf = async (options: Parameters<typeof buildMcpClient>[0]) =>
+      (await failureOf(buildMcpClient(options).client.callTool(ENDPOINT, CALL))).effect;
+
+    it('says UNKNOWN when the request was sent and then went silent, was cut, came back too big or unusable', async () => {
+      expect(await effectOf({ hangOn: 'tools/call' })).toBe(CallEffect.UNKNOWN);
+      expect(await effectOf({ networkFailure: { 'tools/call': true } })).toBe(CallEffect.UNKNOWN);
+      expect(await effectOf({ oversizeCall: true })).toBe(CallEffect.UNKNOWN);
+      expect(await effectOf({ callResult: () => ({ content: 'a string' }) })).toBe(
+        CallEffect.UNKNOWN,
+      );
+      expect(await effectOf({ httpFailure: { 'tools/call': 502 } })).toBe(CallEffect.UNKNOWN);
+    });
+
+    it('says NOT_SENT when it surely failed before the call left: refused connection, handshake, spent budget', async () => {
+      expect(await effectOf({ networkFailure: { 'tools/call': false } })).toBe(CallEffect.NOT_SENT);
+      expect(await effectOf({ networkFailure: { initialize: true } })).toBe(CallEffect.NOT_SENT);
+      expect(await effectOf({ hangOn: 'initialize' })).toBe(CallEffect.NOT_SENT);
+      expect(await effectOf({ httpFailure: { initialize: 500 } })).toBe(CallEffect.NOT_SENT);
+      const spent = await failureOf(
+        buildMcpClient().client.callTool(ENDPOINT, { ...CALL, timeoutMs: 0 }),
+      );
+      expect(spent.effect).toBe(CallEffect.NOT_SENT);
+      const blocked = await failureOf(
+        buildMcpClient().client.callTool({ url: 'https://127.0.0.1/mcp', headers: {} }, CALL),
+      );
+      expect(blocked.effect).toBe(CallEffect.NOT_SENT);
+    });
+
+    it('says neither when the server answered with a refusal (4xx): the answer is the known result', async () => {
+      expect(await effectOf({ httpFailure: { 'tools/call': 401 } })).toBeNull();
+    });
   });
 
   it('stops at the shared deadline when the budget is already spent', async () => {

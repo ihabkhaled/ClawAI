@@ -220,7 +220,7 @@ describe('generateWithGemini over HTTP', () => {
 
     expect(recorded.map((r) => r.url)).toEqual([
       '/v1beta/models/imagen-4.0-generate-001:generateContent',
-      '/v1beta/models/gemini-2.5-flash-image:generateContent',
+      '/v1beta/models/gemini-nano-banana-2.1:generateContent',
     ]);
     expect(result.imageBase64).toBe('/9j/GEMINI');
   });

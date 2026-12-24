@@ -1,5 +1,6 @@
 import { RESEARCH_REPLAN_SUMMARY_MAX_CHARS } from '../../../common/constants/research-gate.constants';
 import { NarrationKind } from '../../../common/enums/narration-kind.enum';
+import { ResearchMode } from '../../../common/enums/research-mode.enum';
 import {
   NARRATION_MAX_PAGE_READ_LINES,
   NARRATION_UNREMARKABLE_STRATEGY,
@@ -17,6 +18,18 @@ import type {
 } from '../types/research.types';
 import { mergeResearchValidation } from './research-validation.utility';
 import { fenceWebSources } from './untrusted-fence.utility';
+
+/**
+ * The step of an escalation chain whose research settings the whole chain follows: the first that asks for research.
+ * The chain is gated and researched once, however many steps ask.
+ */
+export function chainResearchStep<T extends { researchMode?: ResearchMode | undefined }>(
+  chain: readonly T[],
+): T | undefined {
+  return chain.find(
+    (step) => step.researchMode !== undefined && step.researchMode !== ResearchMode.NONE,
+  );
+}
 
 /** The run's evidence bundle, or null when the run failed or came back empty-shaped. */
 export function bundleOf(run: ResearchRunResponse | null): ResearchEvidenceBundle | null {

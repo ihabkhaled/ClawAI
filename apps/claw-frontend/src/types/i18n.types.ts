@@ -1,3 +1,4 @@
+import type { PluginConnectionCategory } from '@/constants/plugin-connections.constants';
 import type { Direction } from '@/enums/direction.enum';
 import type { Locale } from '@/enums/locale.enum';
 import type { ResearchRunStatus, ResearchWorkflowKind } from '@/enums/research-run.enum';
@@ -28,6 +29,7 @@ import type { UiTextLocaleTranslation } from '@/types/i18n-ui-text.types';
 import type { LiveLocaleTranslation } from '@/types/live-i18n.types';
 import type { ModelScaleLocaleTranslation } from '@/types/model-scale.types';
 import type { PlatformModelsTranslation } from '@/types/platform-models-i18n.types';
+import type { PluginConnectLocaleTranslation } from '@/types/plugin-connect-i18n.types';
 import type { PluginImportLocaleTranslation } from '@/types/plugin-import-i18n.types';
 import type { PluginsOAuthLocaleTranslation } from '@/types/plugin-oauth-i18n.types';
 import type {
@@ -43,6 +45,7 @@ import type { ResearchProviderEditLocaleTranslation } from '@/types/research-pro
 import type { ResearchProviderTemplateLocaleTranslation } from '@/types/research-provider-template-i18n.types';
 import type { AdminWatchdogTranslation } from '@/types/security-watchdog-i18n.types';
 import type { SpeechCostsLocaleTranslation } from '@/types/speech-cost-i18n.types';
+import type { VideoProjectLocaleTranslation } from '@/types/video-project.types';
 
 import type { DeepResearchPlanTranslation } from './deep-research-plan-i18n.types';
 import type { FeatureAccessTranslation } from './feature-access-i18n.types';
@@ -66,6 +69,8 @@ export type TranslationDictionary = {
   pluginChat: PluginChatLocaleTranslation;
   /** The in-chat consent card and the per-chat grants list. */
   pluginConsent: PluginConsentLocaleTranslation;
+  /** Platform connections: the connect card, the connections page, the admin app setup. */
+  pluginConnect: PluginConnectLocaleTranslation;
   /** Relative-time wording shared by Thread bylines and comments. */
   threadTime: ThreadTimeLocaleTranslation;
   threadArticle: ThreadArticleLocaleTranslation;
@@ -83,6 +88,7 @@ export type TranslationDictionary = {
   pluginImport: PluginImportLocaleTranslation;
   pluginQa: PluginQaFixesLocaleTranslation;
   pluginsStatus: PluginsStatusLocaleTranslation;
+  pluginConnectionCategories: Record<PluginConnectionCategory, string>;
   /** The catalog curation console: curated entries, approval queue, rules, audit log. */
   pluginsAdminCatalog: PluginsAdminCatalogLocaleTranslation;
   /**
@@ -1220,6 +1226,12 @@ export type TranslationDictionary = {
     provenanceLatency: string;
     provenanceInputTokens: string;
     provenanceOutputTokens: string;
+    provenanceRunInputTokens: string;
+    provenanceRunOutputTokens: string;
+    provenanceRunSteps: string;
+    provenanceLastStepInputTokens: string;
+    provenanceLastStepOutputTokens: string;
+    provenanceRunNote: string;
     provenanceEstimatedCost: string;
     provenanceRoutingMode: string;
     provenanceFallbackUsed: string;
@@ -1268,6 +1280,11 @@ export type TranslationDictionary = {
         title: string;
         invalid: string;
         notSupported: string;
+        tooMany: string;
+        tooManyNoMax: string;
+        picturesOff: string;
+        contentNotAllowed: string;
+        contentCheckUnavailable: string;
       };
     };
     attachFiles: string;
@@ -4839,6 +4856,7 @@ export type TranslationDictionary = {
   /** The Highlight limits of every plan: marketing page, pricing cards, in-app pages (highlight-plans/). */
   highlightPlans: HighlightPlansLocaleTranslation;
   speechCosts: SpeechCostsLocaleTranslation;
+  videoProject: VideoProjectLocaleTranslation;
   live: LiveLocaleTranslation;
   mediaUi: MediaUiLocaleTranslation;
   threadTranslation: ThreadTranslationLocaleTranslation;
@@ -7069,6 +7087,7 @@ export type PluginsLocaleTranslation = {
   loadingMore: string;
   openPlugin: string;
   toolsCount: string;
+  toolsAfterConnect: string;
   categories: {
     all: string;
     search: string;
@@ -7548,7 +7567,24 @@ export type AdminModelCostsNeedsPriceTranslation = {
   };
 };
 
-export type AdminModelCostsLocaleTranslation = AdminModelCostsNeedsPriceTranslation & {
+/** The per-unit price fields (picture, second, character, search, tool call) of the price form. */
+export type AdminModelCostsPerUnitTranslation = {
+  perUnit: {
+    title: string;
+    help: string;
+    image: string;
+    video: string;
+    audio: string;
+    speech: string;
+    search: string;
+    tool: string;
+  };
+};
+
+type AdminModelCostsSharedTranslation = AdminModelCostsNeedsPriceTranslation &
+  AdminModelCostsPerUnitTranslation;
+
+export type AdminModelCostsLocaleTranslation = AdminModelCostsSharedTranslation & {
   title: string;
   description: string;
   error: string;
@@ -8797,6 +8833,7 @@ export type PluginChatLocaleTranslation = {
     noTools: string;
     consentNotAvailable: string;
     limitReached: string;
+    noChangeRan: string;
   };
 };
 
@@ -8814,10 +8851,7 @@ export type PluginConsentLocaleTranslation = {
     deny: string;
     timeLeft: string;
     expired: string;
-    confirmTitle: string;
-    confirmBody: string;
-    confirmYes: string;
-    confirmBack: string;
+    scopeRefused: string;
     error: string;
     listLabel: string;
   };

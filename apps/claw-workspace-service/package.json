@@ -1,6 +1,6 @@
 {
   "name": "claw-workspace-service",
-  "version": "1.328.10",
+  "version": "1.335.0",
   "private": true,
   "description": "Claw Workspace Service - manages workspace tool connectors (Slack, Jira, GitHub, Figma, etc.)",
   "license": "UNLICENSED",

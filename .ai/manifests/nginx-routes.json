@@ -26,6 +26,12 @@
       "source": "infra/nginx/locations.conf"
     },
     {
+      "location": "/api/v1/admin/media",
+      "port": 4012,
+      "service": "image-service",
+      "source": "infra/nginx/locations.conf"
+    },
+    {
       "location": "/api/v1/admin/payment-gateways",
       "port": 4018,
       "service": "payment-service",
@@ -428,6 +434,12 @@
       "source": "infra/nginx/locations.conf"
     },
     {
+      "location": "/api/v1/video-projects",
+      "port": 4012,
+      "service": "image-service",
+      "source": "infra/nginx/locations.conf"
+    },
+    {
       "location": "/api/v1/videos",
       "port": 4012,
       "service": "image-service",
@@ -497,6 +509,12 @@
       "location": "=",
       "port": 3000,
       "service": "claw-frontend",
+      "source": "infra/nginx/locations.conf"
+    },
+    {
+      "location": "^~",
+      "port": 4021,
+      "service": "plugin-service",
       "source": "infra/nginx/locations.conf"
     },
     {

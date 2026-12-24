@@ -258,7 +258,7 @@ describe('filterMobileBottomNavItems', () => {
       (item) => item.id,
     );
 
-    expect(ids).toEqual(['chat', 'files']);
+    expect(ids).toEqual(['/chat', '/files']);
   });
 
   it('keeps every tab for a user holding every permission', () => {
@@ -266,6 +266,6 @@ describe('filterMobileBottomNavItems', () => {
       (item) => item.id,
     );
 
-    expect(ids).toEqual(['chat', 'models', 'files', 'context']);
+    expect(ids).toEqual(['/chat', '/models', '/context', '/files']);
   });
 });

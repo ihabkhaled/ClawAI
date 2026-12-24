@@ -21,7 +21,12 @@ export const CLOUD_MODEL_OLLAMA_SECONDARY = 'kimi-k2.6';
 export const CLOUD_MODEL_REASONING = 'claude-opus-4';
 export const CLOUD_MODEL_FAST = 'gpt-4o-mini';
 export const CLOUD_MODEL_CHEAP = 'gpt-4o-mini';
-export const CLOUD_MODEL_DEFAULT = 'claude-sonnet-4';
+// The Anthropic model AUTO picks as a PRIMARY (coding pick, cloud-priority list).
+// `claude-sonnet-4` was retired by Anthropic (every call 404s) and is gone from the
+// live catalogue; `claude-sonnet-4-6` is live, priced identically (PREMIUM, $3/$15
+// per million) and has a cost-seed entry. Never put it in a backup list:
+// `buildFallbackChain` deliberately carries no Anthropic entry.
+export const CLOUD_MODEL_DEFAULT = 'claude-sonnet-4-6';
 export const CLOUD_MODEL_GEMINI_DEFAULT = 'gemini-2.5-flash';
 
 // Image generation providers
@@ -37,8 +42,8 @@ export const MODEL_RESOURCE_PREFIX_PATTERN = /^models\//u;
 // OpenAI's current image model. NOT dall-e-3: OpenAI retired DALL-E for new
 // keys ("The model 'dall-e-3' does not exist"). Must match image-service's
 // IMAGE_MODEL_OPENAI (apps/claw-image-service/src/common/constants/image.constants.ts).
-export const IMAGE_MODEL_OPENAI = 'gpt-image-1';
-export const IMAGE_MODEL_IMAGEN = 'gemini-2.5-flash-image';
+export const IMAGE_MODEL_OPENAI = 'gpt-image-2.6-flare';
+export const IMAGE_MODEL_IMAGEN = 'gemini-nano-banana-2.1';
 export const IMAGE_MODEL_SD_LOCAL = 'sdxl-turbo';
 
 // The image-generation keyword table moved to `@claw/shared-utilities`
@@ -81,14 +86,14 @@ LOCAL MODELS (free, private, no internet needed):
 
 CLOUD MODELS (paid, internet required, higher quality):
 - OPENAI / gpt-4o-mini (fast, general purpose, good for summarization, chat, writing)
-- ANTHROPIC / claude-sonnet-4 (excellent coding, debugging, code review, technical analysis)
+- ANTHROPIC / ${CLOUD_MODEL_DEFAULT} (excellent coding, debugging, code review, technical analysis)
 - ANTHROPIC / claude-opus-4 (best for deep reasoning, complex analysis, architecture decisions)
 - GEMINI / gemini-2.5-flash (fast, multimodal, best for image/video, web search, YouTube, file analysis)
 - DEEPSEEK / deepseek-chat (strong coding and math, very low cost)
 
 IMAGE GENERATION MODELS (generate images from text prompts):
-- IMAGE_OPENAI / gpt-image-1 (best quality, photorealistic images, OpenAI GPT Image)
-- IMAGE_GEMINI / gemini-2.5-flash-image (Google Gemini 2.5 image generation)
+- IMAGE_OPENAI / gpt-image-2.6-flare (best quality, photorealistic images, OpenAI GPT Image)
+- IMAGE_GEMINI / gemini-nano-banana-2.1 (Google Nano Banana 2.1 image generation)
 - IMAGE_LOCAL / sdxl-turbo (local Stable Diffusion, free, no internet, lower quality)
 
 Healthy providers: {healthyProviders}
@@ -98,16 +103,16 @@ ROUTING RULES (follow strictly, in priority order):
 MENTION VS REQUEST (applies to image, file and video generation): generate only when the user directly asks the assistant to make it. Words like "create files", "create videos", "generate images" inside a feature list, notes, a brief, or a post being drafted ("Say also … create files, pdf …") are topics: treat the message as a TEXT TASK.
 
 IMAGE GENERATION (highest priority — detect these first, but only for a direct request):
-- Any request to generate, create, draw, make, paint, render, design an image/picture/photo/portrait/illustration/sketch/art/logo/poster → IMAGE_GEMINI / gemini-2.5-flash-image
-- "generate similar to this", "recreate this image", "make one like this" (referencing attached files) → IMAGE_GEMINI / gemini-2.5-flash-image
-- "generate image", "create picture", "draw me", "make a photo" → IMAGE_GEMINI / gemini-2.5-flash-image
+- Any request to generate, create, draw, make, paint, render, design an image/picture/photo/portrait/illustration/sketch/art/logo/poster → IMAGE_GEMINI / gemini-nano-banana-2.1
+- "generate similar to this", "recreate this image", "make one like this" (referencing attached files) → IMAGE_GEMINI / gemini-nano-banana-2.1
+- "generate image", "create picture", "draw me", "make a photo" → IMAGE_GEMINI / gemini-nano-banana-2.1
 
 FILE GENERATION:
 - Create/generate/export/save a file/document/PDF/CSV/DOCX/report → FILE_GENERATION / auto
 - "generate text file", "create a PDF", "export as CSV" → FILE_GENERATION / auto
 
 TEXT TASKS:
-- Coding, debugging, code review, refactoring → ANTHROPIC / claude-sonnet-4
+- Coding, debugging, code review, refactoring → ANTHROPIC / ${CLOUD_MODEL_DEFAULT}
 - Complex reasoning, architecture, system design → ANTHROPIC / claude-opus-4
 - Image analysis, vision, describing attached images → GEMINI / gemini-2.5-flash
 - Math, algorithms, competitive programming → DEEPSEEK / deepseek-chat or local-ollama / AUTO

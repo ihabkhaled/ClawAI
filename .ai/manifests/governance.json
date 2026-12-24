@@ -1,11 +1,11 @@
 {
   "aiEntrypoints": [
     {
-      "bytes": 14727,
+      "bytes": 15089,
       "file": "CLAUDE.md"
     },
     {
-      "bytes": 7061,
+      "bytes": 7068,
       "file": "CODEX.md"
     },
     {
@@ -13,7 +13,7 @@
       "file": "cursor.md"
     },
     {
-      "bytes": 6109,
+      "bytes": 6116,
       "file": "AGENTS.md"
     },
     {
@@ -102,7 +102,7 @@
       "file": "rules/05-frontend-components-and-hooks.md"
     },
     {
-      "bytes": 15889,
+      "bytes": 15891,
       "file": "rules/05-infra-rules.md"
     },
     {
@@ -114,7 +114,7 @@
       "file": "rules/06-frontend-queries-and-cache.md"
     },
     {
-      "bytes": 4389,
+      "bytes": 4581,
       "file": "rules/07-backend-controllers-and-transport.md"
     },
     {
@@ -170,7 +170,7 @@
       "file": "rules/17-rabbitmq-events-and-jobs.md"
     },
     {
-      "bytes": 4801,
+      "bytes": 4981,
       "file": "rules/18-error-handling-and-reliability.md"
     },
     {
@@ -182,15 +182,15 @@
       "file": "rules/20-i18n-and-user-facing-messages.md"
     },
     {
-      "bytes": 6268,
+      "bytes": 6480,
       "file": "rules/21-security-and-secrets.md"
     },
     {
-      "bytes": 5880,
+      "bytes": 6131,
       "file": "rules/22-testing-and-coverage.md"
     },
     {
-      "bytes": 18355,
+      "bytes": 18842,
       "file": "rules/23-git-commits-hooks-and-release-gates.md"
     },
     {
@@ -206,7 +206,7 @@
       "file": "rules/26-prompt-pack-intake-protocol.md"
     },
     {
-      "bytes": 15807,
+      "bytes": 16082,
       "file": "rules/27-engineering-mindsets.md"
     },
     {
@@ -214,7 +214,7 @@
       "file": "rules/28-billing-integrity-and-api-contracts.md"
     },
     {
-      "bytes": 8233,
+      "bytes": 9698,
       "file": "rules/29-communication-style.md"
     },
     {
@@ -254,11 +254,11 @@
       "file": "rules/38-adsense-eligibility-and-low-value-content.md"
     },
     {
-      "bytes": 3435,
+      "bytes": 3788,
       "file": "rules/39-worktree-branch-completion-pr-and-release-notes.md"
     },
     {
-      "bytes": 30354,
+      "bytes": 30793,
       "file": "rules/40-chat-surface-layout-and-composer.md"
     },
     {
@@ -274,7 +274,7 @@
       "file": "rules/43-account-state-disclosure-and-transactional-email.md"
     },
     {
-      "bytes": 5533,
+      "bytes": 6593,
       "file": "rules/44-live-verification-before-done.md"
     },
     {
@@ -290,7 +290,7 @@
       "file": "rules/47-client-bundle-weight-and-barrel-boundaries.md"
     },
     {
-      "bytes": 7790,
+      "bytes": 8305,
       "file": "rules/48-lint-and-test-only-what-changed.md"
     },
     {
@@ -302,7 +302,7 @@
       "file": "rules/50-agentic-research-loop-and-narration.md"
     },
     {
-      "bytes": 11683,
+      "bytes": 11932,
       "file": "rules/51-router-candidates-and-model-window-fit.md"
     },
     {
@@ -310,7 +310,7 @@
       "file": "rules/52-every-schema-ships-a-migration.md"
     },
     {
-      "bytes": 2995,
+      "bytes": 3328,
       "file": "rules/53-coding-agent-release-rounds.md"
     },
     {
@@ -354,11 +354,11 @@
       "file": "rules/63-docs-move-with-code.md"
     },
     {
-      "bytes": 4814,
+      "bytes": 5283,
       "file": "rules/64-subagent-model-selection.md"
     },
     {
-      "bytes": 7195,
+      "bytes": 8705,
       "file": "rules/65-akinator-runs-on-every-change.md"
     },
     {
@@ -378,7 +378,7 @@
       "file": "rules/69-security-pass-on-every-change.md"
     },
     {
-      "bytes": 9137,
+      "bytes": 9333,
       "file": "rules/70-dependency-upgrades-only-move-up.md"
     },
     {
@@ -406,17 +406,25 @@
       "file": "rules/76-business-and-operational-numbers-are-registry-settings.md"
     },
     {
-      "bytes": 12301,
+      "bytes": 13817,
       "file": "rules/77-work-lands-in-small-slices.md"
     },
     {
-      "bytes": 13419,
+      "bytes": 7038,
+      "file": "rules/78-a-generated-video-is-a-checked-storyboard.md"
+    },
+    {
+      "bytes": 2857,
+      "file": "rules/79-every-progress-answer-shows-the-board.md"
+    },
+    {
+      "bytes": 14333,
       "file": "rules/README.md"
     }
   ],
   "skills": [
     {
-      "bytes": 58156,
+      "bytes": 59410,
       "file": "skills/00-index.md"
     },
     {
@@ -432,11 +440,11 @@
       "file": "skills/03-feature-scaffold.md"
     },
     {
-      "bytes": 7148,
+      "bytes": 7451,
       "file": "skills/04-debug-toolkit.md"
     },
     {
-      "bytes": 9735,
+      "bytes": 9947,
       "file": "skills/05-qa-toolkit.md"
     },
     {
@@ -488,8 +496,12 @@
       "file": "skills/add-a-localized-money-surface.md"
     },
     {
-      "bytes": 4589,
+      "bytes": 6561,
       "file": "skills/add-a-media-generation-provider.md"
+    },
+    {
+      "bytes": 6006,
+      "file": "skills/add-a-motion-scene-or-style.md"
     },
     {
       "bytes": 26919,
@@ -632,12 +644,16 @@
       "file": "skills/choose-the-subagent-model.md"
     },
     {
-      "bytes": 7680,
+      "bytes": 8146,
       "file": "skills/commit-and-push-each-change.md"
     },
     {
-      "bytes": 6361,
+      "bytes": 6671,
       "file": "skills/communicate-briefly.md"
+    },
+    {
+      "bytes": 4235,
+      "file": "skills/connect-a-platform-in-chat.md"
     },
     {
       "bytes": 13025,
@@ -700,7 +716,7 @@
       "file": "skills/debug-a-failed-thread-generation.md"
     },
     {
-      "bytes": 4377,
+      "bytes": 4532,
       "file": "skills/debug-a-sign-out.md"
     },
     {
@@ -736,7 +752,7 @@
       "file": "skills/find-canonical-owner.md"
     },
     {
-      "bytes": 4445,
+      "bytes": 4636,
       "file": "skills/finish-worktree-branch-with-pr.md"
     },
     {
@@ -856,7 +872,7 @@
       "file": "skills/run-the-deep-research-e2e-lane.md"
     },
     {
-      "bytes": 5899,
+      "bytes": 6032,
       "file": "skills/run-the-file-model-matrix.md"
     },
     {
@@ -864,7 +880,7 @@
       "file": "skills/run-the-file-studio-stack.md"
     },
     {
-      "bytes": 7299,
+      "bytes": 7227,
       "file": "skills/run-the-qa-team.md"
     },
     {
@@ -884,6 +900,10 @@
       "file": "skills/ship-a-feature-marketing-page.md"
     },
     {
+      "bytes": 3087,
+      "file": "skills/show-the-progress-board.md"
+    },
+    {
       "bytes": 4192,
       "file": "skills/sync-the-watchdog-to-the-standalone-repo.md"
     },
@@ -900,7 +920,7 @@
       "file": "skills/trace-request-end-to-end.md"
     },
     {
-      "bytes": 9830,
+      "bytes": 9993,
       "file": "skills/upgrade-or-merge-a-dependency-pr.md"
     },
     {
@@ -932,7 +952,7 @@
       "file": "skills/verify-thread-translations-live.md"
     },
     {
-      "bytes": 3342,
+      "bytes": 7134,
       "file": "skills/verify-video-generation-live.md"
     },
     {

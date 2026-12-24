@@ -21,6 +21,11 @@ Money and quality both matter. Reading is cheap work; writing code and proving i
 If you cannot tell which model is R, S or O in your tool, ask the owner once (section 5) and record the answer in memory.
 If your tool cannot choose a model for a delegated run at all, say so and work on the selected model; never pretend.
 
+**Current choice for Claude Code (owner, 2026-12-23):** code and QA workers run on Sonnet 5.6 at medium or high effort. Reviewers run on
+Opus 5.6 at high effort and stay few: 1 or 2 for code, 1 product, 1 business, 1 technical. Read-only work stays on Haiku. Never `xhigh` or
+`max`. It wins over the older model names in this file. A run started on Opus stays on Opus when resumed, so hand its work to a new run.
+Why: a wave of many Opus runs used up the usage limit.
+
 ## 1. Tier R for read-only work
 
 Every **read-only** delegated run: audit, read, search, gain context, map a code path, list callers, summarise docs or

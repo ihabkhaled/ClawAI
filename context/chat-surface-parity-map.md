@@ -88,6 +88,15 @@ Service entry points that create threads for Compare/Consensus/Escalation: `chat
   `PLUGIN_*` stream events, and own MCP servers in `resolve`; the plugin-service `/api/v1/internal/plugins/*` routes now exist. If plugin-service is down a mentioned
   message answers as plain chat with a notice.
 
+- **Platform connections (2026-12-23, [ADR-324](../docs/13-adr/adr-324-a-normal-message-can-ask-to-connect-a-platform-and-then-use-it.md)).**
+  A normal message can ask to connect a platform and then use it. One `PlatformNeedManager.prepare` runs in `assembleRoutedContext`
+  (normal chat) and in `ChatContextGatewayManager.build` (every other mode), once per message, so the decision is shared. State per
+  surface: **CHAT, COMPARE, CONSENSUS, ESCALATION, DECOMPOSE, BEST_OF_N, PIPELINE, COST_ENSEMBLE, ROLE_PACK** get connected-platform
+  tools and the connect card (one card and one write per fan-out run); **REPAIR, VERIFY, CRITIC, JUDGE, AGENT (coding agent, Runtime V2)
+  and DEEP_RESEARCH** get no tools and no card; a local-only turn gets none on any surface. Guards: `plugin-surfaces.parity.spec.ts`
+  (the real loop on every surface), `platform-need.manager.spec.ts` (every `PLUGIN_TOOL_SURFACES` entry and every no-tools surface),
+  `chat-context-gateway-platform.spec.ts`. Open: the real-model path is not proven (QA record, lane NOT_RUN); a notice-only turn does not stream.
+
 - **Media tools (2026-10-31, closed for every surface 2026-11-01).** A tool-calling chat model can decide to
   make media: `generate_image`, `generate_video`, `generate_audio` are offered as native tools, the call runs
   through ONE gateway (`utilities/media-gateway.utility.ts`, the only file that knows the image, video and audio
@@ -132,6 +141,12 @@ Service entry points that create threads for Compare/Consensus/Escalation: `chat
      Remaining, with the reason: **Threads** are published by their own service, not by a chat-service surface, so they
      are outside this loop (not verified here). No lab keeps an exception. The audio card is still skipped in the thread UI. The final step is an
      EXTRA model call on a media turn (the price of one tool-offering call instead of N).
+- **Video project card (2026-12-24).** A `videoProject` entry in a message's `mediaGenerations` renders `VideoProjectBubble`
+  from the same `MediaGenerationCards` the image and audio cards use, so every surface that mounts those (normal chat,
+  Compare lanes, thread messages) shows it with no per-surface code. It reads the project by id (bounded poll while queued or
+  running, 600 reads at most) and Start, Stop and Retry go through `useVideoProjectActions`. Server side the chat-service must
+  write the entry (`kind: 'videoProject'`, the project id); until it does nothing renders. Public page, plan lines and billing
+  notes stay dark behind `VIDEO_IN_CHAT_PUBLIC_PAGE_LAUNCHED`.
 
 - **Loose composer controls (closed 2026-10-14).** Compare, in-thread Compare and the seven labs now render the same
   grouped `ComposerPlusMenu` as normal chat plus the research chip; the loose `FileAttachmentPicker`,
@@ -222,3 +237,38 @@ What every surface that offers it gets for free: the caption beside the entry ("
 why it is not available), the box before sending (preflight warnings, allowance warning, paid confirmation every time, the
 no-credit refusal with the top-up link), and a single send per confirmation. The message in the thread
 (`metadata.type = 'deep_research'`, `metadata.deepResearch.jobId`) renders the progress card and the report on any thread page.
+Review fixes (worker KA, 2026-12-23): on every surface above, all lanes of one user message send the same plugin `runId`
+(normal chat `runIdOf(messageId, timestamp)`, the gateway `runIdOf(latest user message id)`), so a change is made once
+(plugin-service run ledger). Only a send with `platformCards: true` may wait on a card; Edit and Regenerate read the flag from
+the stored user message. Specs: `plugin-tool-loop.run-ledger.spec.ts`, `platform-cards.flag.spec.ts`,
+`platform-need.manager.decision-cache.spec.ts`; plugin-service `run-ledger/__tests__/run-ledger.invoke.spec.ts`.
+Taint review (worker KD, 2026-12-23): one shared `context.pluginTaint` box (raise only) is set by search-first, research
+evidence, any earlier tool run, memories, packs and remembered images, and is passed on by every orchestration step through
+`ModeExecutionGatewayManager.call` and by long-answer continuation. Every lab stores `pluginCalls` + `outsideTextUsed`
+(`labToolMetaPart`) so the next turn starts tainted; labs use `labRunIdOf` (re-run = new run); Stop ends a card wait in every
+lab (`underLabStop`); an unknown change outcome is told as "not known, may have happened, do not repeat". Spec:
+`plugin-taint.spec.ts` (one case per lab).
+
+## Vendor tools (web search, code) on the surfaces (2026-12-24)
+
+One policy (`VendorToolsManager`) at the provider chokepoint, so a surface gets it by going through `callProvider` /
+`streamCandidate` with `vendorToolsOffer: true` (set only in `resolveExecutionOptions`).
+
+| Surface                                                            | Vendor tools                                                    |
+| ------------------------------------------------------------------ | --------------------------------------------------------------- |
+| Normal chat: send, regenerate, edit, buffered and streaming        | Yes (paid plans; own search ran = no vendor search)             |
+| Compare and in-thread Compare lanes                                | Yes (lane hold sized with the tool money, `reserveCompareLane`) |
+| Consensus, Escalation, seven labs and their steps                  | No                                                              |
+| Judge, critic, helpers (ORCHESTRATION)                             | No                                                              |
+| Deep research (chat and surfaces), research pipeline               | No (guard: `vendor-tools-never-in-research.test.mjs`)           |
+| Coding agent, local-only and privacy modes, media and plugin loops | No                                                              |
+
+Money: held before the call, settled from the vendor's real count at the model's price row (search and code each have their own
+rate column; code is per use, per OpenAI container session, or free next to a Claude search); an unpriced tool is not sent.
+Answers that used a tool carry `metadata.vendorTools` and `outsideTextUsed: true`. Details: chat-service `CLAUDE.md`
+"Vendor tools".
+
+- **Provider sources (2026-12-24).** What a provider's own search or fetch tool cited (`metadata.vendorTools.sources`) shows in the
+  same sources badge as our own research: `MessageBubble` (normal chat, labs, threads) and each `CompareResultCard` lane (Compare and
+  in-thread Compare). One reader (`readVendorToolTranscript`), http and https links only. A Compare lane shows it once its stored
+  message is attached to the lane result.

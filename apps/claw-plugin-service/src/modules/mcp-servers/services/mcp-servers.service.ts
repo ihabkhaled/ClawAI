@@ -21,6 +21,7 @@ import { EGRESS_ALLOWED_PORTS } from '../../egress/constants/egress.constants';
 import { assertPublicUrl } from '../../egress/utilities/assert-public-url.utility';
 import { internalHostOf } from '../../egress/utilities/internal-egress-refusal.utility';
 import { HostRulePolicyManager } from '../../host-rules/managers/host-rule-policy.manager';
+import { type OAuthDiscoverMarker } from '../../oauth/schemas/oauth-client-config.schema';
 import { type OAuthClientConfig } from '../../oauth/types/oauth.types';
 import { RuntimeSettingsManager } from '../../runtime-settings/managers/runtime-settings.manager';
 import { AbuseSignalClient } from '../clients/abuse-signal.client';
@@ -248,8 +249,10 @@ export class McpServersService {
   private async checkedOAuth(
     userId: string,
     oauth: RegisterServerBody['oauth'],
-  ): Promise<OAuthClientConfig | undefined> {
+  ): Promise<OAuthClientConfig | OAuthDiscoverMarker | undefined> {
     if (oauth === undefined) return undefined;
+    // Discovery reads the server's own published addresses later, each one checked then.
+    if ('discover' in oauth) return oauth;
     const authorizeUrl = this.checkedUrl(userId, oauth.authorizeUrl);
     const tokenUrl = this.checkedUrl(userId, oauth.tokenUrl);
     await this.hostPolicy.assertAllowed({ host: tokenUrl.hostname });

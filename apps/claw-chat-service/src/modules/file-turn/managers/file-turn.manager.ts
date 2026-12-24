@@ -26,6 +26,7 @@ import {
   lastArchiveResult,
 } from '../../chat-messages/utilities/archive-turn.utility';
 import { fileSlotOf } from '../../chat-messages/utilities/file-allowance.utility';
+import { PlatformFirstManager } from '../../chat-messages/managers/platform-first.manager';
 import { bringsItsOwnSource } from '../../chat-messages/utilities/link-file-source.utility';
 import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
 import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
@@ -96,6 +97,7 @@ export class FileTurnManager {
     private readonly dispatch: FileDispatchManager,
     private readonly library: FileLibraryManager,
     @Optional() private readonly tunables?: CachedSettingsReader,
+    @Optional() private readonly platformFirst?: PlatformFirstManager,
   ) {}
 
   /**
@@ -127,6 +129,9 @@ export class FileTurnManager {
     const intent = request.turnIntent?.file;
     if (intent === undefined) {
       return this.withoutReading(request);
+    }
+    if ((await this.platformFirst?.stepsAside(request, intent)) === true) {
+      return { kind: FileTurnOutcomeKind.NONE, fileIds: [], platformFirst: true };
     }
     if (
       askedForAPassword(lastArchiveResult(request.messages)) &&

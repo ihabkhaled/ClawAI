@@ -4,6 +4,7 @@ import { AuthKind } from '../../../common/enums/auth-kind.enum';
 import { CatalogStatus } from '../../../common/enums/catalog-status.enum';
 import { InstallStatus } from '../../../common/enums/install-status.enum';
 import { RiskLevel } from '../../../common/enums/risk-level.enum';
+import { ToolPermission } from '../../../common/enums/tool-permission.enum';
 import { RuntimeKind } from '../../../common/enums/runtime-kind.enum';
 import { ServerState } from '../../../common/enums/server-status.enum';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
@@ -45,6 +46,16 @@ export class InvokeTargetsRepository {
       consents: row.consents.map((consent) => ({
         toolName: consent.toolName,
         level: RiskLevel[consent.level],
+      })),
+      permissions: row.permissions.map((rule) => ({
+        toolName: rule.toolName,
+        risk: rule.risk === null ? null : RiskLevel[rule.risk],
+        grantedRisk: rule.grantedRisk === null ? null : RiskLevel[rule.grantedRisk],
+        permission: ToolPermission[rule.permission],
+      })),
+      installTools: row.installTools.map((tool) => ({
+        ...tool,
+        riskLevel: RiskLevel[tool.riskLevel],
       })),
     };
   }

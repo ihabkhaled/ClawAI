@@ -47,6 +47,7 @@ export function AdminPluginSettingsTab({
           <AdminPluginSettingRow
             key={setting.key}
             setting={setting}
+            text={settings.texts[setting.key]}
             value={settings.draft[setting.key] ?? ''}
             error={settings.errors[setting.key]}
             onChange={settings.setDraftValue}

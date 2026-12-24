@@ -13,10 +13,12 @@ import { ModelRateClient } from './clients/model-rate.client';
 import { CreditTopupConsumer } from './consumers/credit-topup.consumer';
 import { ModelCostPublishedConsumer } from './consumers/model-cost-published.consumer';
 import { AdminCreditController } from './controllers/admin-credit.controller';
+import { AdminCreditLateSettleController } from './controllers/admin-credit-late-settle.controller';
 import { CreditController } from './controllers/credit.controller';
 import { CreditInternalController } from './controllers/credit-internal.controller';
 import { CreditReservationManager } from './managers/credit-reservation.manager';
 import { CreditFreeAllowanceRepository } from './repositories/credit-free-allowance.repository';
+import { CreditLateSettleRepository } from './repositories/credit-late-settle.repository';
 import { CreditLedgerRepository } from './repositories/credit-ledger.repository';
 import { CreditPackageRepository } from './repositories/credit-package.repository';
 import { CreditWalletRepository } from './repositories/credit-wallet.repository';
@@ -24,10 +26,12 @@ import { CreditBillingModeService } from './services/credit-billing-mode.service
 import { CreditAccountService } from './services/credit-account.service';
 import { CreditDebitLookupService } from './services/credit-debit-lookup.service';
 import { CreditJobRefundService } from './services/credit-job-refund.service';
+import { CreditMediaQuoteService } from './services/credit-media-quote.service';
 import { CreditEventService } from './services/credit-event.service';
 import { CreditFreeAllowanceService } from './services/credit-free-allowance.service';
 import { PlanCallLimitService } from './services/plan-call-limit.service';
 import { CreditGrantService } from './services/credit-grant.service';
+import { CreditLateSettleService } from './services/credit-late-settle.service';
 import { CreditPackageService } from './services/credit-package.service';
 import { CreditSweeperService } from './services/credit-sweeper.service';
 import { CreditTopupInboxService } from './services/credit-topup-inbox.service';
@@ -56,21 +60,29 @@ import { ThreadJobBudgetCreditLinkService } from './services/thread-job-budget-c
  */
 @Module({
   imports: [QuotaModule, PlansModule, SystemSettingsModule, TunableSettingsModule],
-  controllers: [CreditInternalController, CreditController, AdminCreditController],
+  controllers: [
+    CreditInternalController,
+    CreditController,
+    AdminCreditController,
+    AdminCreditLateSettleController,
+  ],
   providers: [
     CreditWalletRepository,
     CreditLedgerRepository,
+    CreditLateSettleRepository,
     CreditFreeAllowanceRepository,
     CreditPackageRepository,
     CreditWalletService,
     CreditFreeAllowanceService,
     PlanCallLimitService,
     CreditGrantService,
+    CreditLateSettleService,
     CreditBillingModeService,
     CreditAccountService,
     CreditPackageService,
     CreditDebitLookupService,
     CreditJobRefundService,
+    CreditMediaQuoteService,
     CreditEventService,
     CreditSweeperService,
     CreditTopupInboxService,

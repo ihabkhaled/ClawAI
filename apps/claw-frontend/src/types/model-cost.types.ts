@@ -1,4 +1,5 @@
 import type { ModelBillingFilter } from '@/enums/model-billing.enum';
+import type { ModelCostPerUnitField } from '@/enums/model-cost-per-unit-field.enum';
 import type { ModelCostTab } from '@/enums/model-cost-tab.enum';
 import type { ModelPriceBasis } from '@/enums/model-price-basis.enum';
 import type {
@@ -47,6 +48,15 @@ export type ModelCostCatalogRow = {
   longContextInputPerMillionMicroUsd?: number | null;
   longContextCachedInputPerMillionMicroUsd?: number | null;
   longContextOutputPerMillionMicroUsd?: number | null;
+  // Per-unit prices in integer micro-USD for one picture, second, character, search or tool call.
+  // Optional so a routing-service that does not send them still renders; undefined is "not known"
+  // and null is "no price of this kind".
+  imagePerUnitMicroUsd?: number | null;
+  videoPerUnitMicroUsd?: number | null;
+  audioPerUnitMicroUsd?: number | null;
+  ttsPerCharacterMicroUsd?: number | null;
+  searchCallPerUnitMicroUsd?: number | null;
+  toolCallPerUnitMicroUsd?: number | null;
   costClass: string;
   isAdminOverride: boolean;
   version: number;
@@ -96,6 +106,14 @@ export type PublishModelCostRequest = {
   longContextInputPerMillionMicroUsd: number | null;
   longContextCachedInputPerMillionMicroUsd: number | null;
   longContextOutputPerMillionMicroUsd: number | null;
+  // Per-unit prices. A field left out keeps the replaced version's price; a number sets it and
+  // null clears it. Only sent as null when the catalogue row showed the field was known.
+  imagePerUnitMicroUsd?: number | null;
+  videoPerUnitMicroUsd?: number | null;
+  audioPerUnitMicroUsd?: number | null;
+  ttsPerCharacterMicroUsd?: number | null;
+  searchCallPerUnitMicroUsd?: number | null;
+  toolCallPerUnitMicroUsd?: number | null;
   costClass: CostClass;
 };
 
@@ -118,8 +136,14 @@ export type ModelCostFormState = {
   audioInputDollarsPerMillion: string;
   cachedAudioInputDollarsPerMillion: string;
   longContext: ModelCostLongContextState;
+  perUnit: ModelCostPerUnitState;
   costClass: CostClass;
 };
+
+/** The per-unit prices as typed: dollars for one unit, as raw strings. */
+export type ModelCostPerUnitState = Record<ModelCostPerUnitField, string>;
+
+export type ModelCostPerUnitErrors = Record<ModelCostPerUnitField, string | null>;
 
 /** The long-prompt tier as typed: a token threshold and dollars per million. */
 export type ModelCostLongContextState = {
@@ -138,6 +162,7 @@ export type ModelCostFormErrors = {
   audioInputDollarsPerMillion: string | null;
   cachedAudioInputDollarsPerMillion: string | null;
   longContext: ModelCostLongContextErrors;
+  perUnit: ModelCostPerUnitErrors;
 };
 
 export type UseModelCostFormResult = {
@@ -151,6 +176,7 @@ export type UseModelCostFormResult = {
   setCachedAudioInputDollarsPerMillion: (value: string) => void;
   setCostClass: (value: CostClass) => void;
   setLongContext: (field: keyof ModelCostLongContextState, value: string) => void;
+  setPerUnit: (field: ModelCostPerUnitField, value: string) => void;
   buildRequest: () => PublishModelCostRequest | null;
 };
 
@@ -328,6 +354,13 @@ export type ModelCostLongContextFieldsProps = {
   state: ModelCostLongContextState;
   errors: ModelCostLongContextErrors;
   onChange: (field: keyof ModelCostLongContextState, value: string) => void;
+  t: TranslateFunction;
+};
+
+export type ModelCostPerUnitFieldsProps = {
+  state: ModelCostPerUnitState;
+  errors: ModelCostPerUnitErrors;
+  onChange: (field: ModelCostPerUnitField, value: string) => void;
   t: TranslateFunction;
 };
 

@@ -11,12 +11,15 @@ export enum AdminAuditAction {
   SERVER_REJECTED = 'SERVER_REJECTED',
   RULE_ADDED = 'RULE_ADDED',
   RULE_REMOVED = 'RULE_REMOVED',
+  OAUTH_APP_SAVED = 'OAUTH_APP_SAVED',
+  OAUTH_APP_DELETED = 'OAUTH_APP_DELETED',
 }
 
 export enum AdminAuditTarget {
   CATALOG_ENTRY = 'CATALOG_ENTRY',
   MCP_SERVER = 'MCP_SERVER',
   HOST_RULE = 'HOST_RULE',
+  OAUTH_APP = 'OAUTH_APP',
 }
 
 /** The actor recorded for rows the service writes by itself. */

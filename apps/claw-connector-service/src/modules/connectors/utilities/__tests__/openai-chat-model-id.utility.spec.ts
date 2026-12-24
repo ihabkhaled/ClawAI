@@ -16,17 +16,19 @@ describe('isOpenAiChatModelId', () => {
     'chatgpt-4o-latest',
     'gpt-4o-mini-transcribe',
     'GPT-5',
+    'whisper-1',
+    'tts-1',
+    'tts-1-hd',
+    'gpt-image-1',
+    'gpt-image-2.6-flare',
+    'gpt-image-2.6-sunburst',
   ])('keeps %s', (id) => {
     expect(isOpenAiChatModelId(id)).toBe(true);
   });
 
   it.each([
     'text-embedding-3-small',
-    'whisper-1',
-    'tts-1',
-    'tts-1-hd',
     'dall-e-3',
-    'gpt-image-1',
     'omni-moderation-latest',
     'text-moderation-latest',
     'gpt-embedding-x',

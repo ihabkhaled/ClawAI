@@ -12,7 +12,7 @@ import type {
   PluginConsentDecisionBody,
   PluginConsentRequestView,
 } from '@/types/plugin-consent-card.types';
-import { isOpenRequest } from '@/utilities/plugin-consent-card.utility';
+import { consentErrorKey, isOpenRequest } from '@/utilities/plugin-consent-card.utility';
 
 /**
  * The questions waiting for the user's yes or no. Mounted only while a reply is in flight, it
@@ -33,6 +33,10 @@ export function usePluginConsentPrompts() {
   const decide = useMutation({
     mutationFn: (variables: DecideVariables) =>
       pluginConsentRequestsRepository.decide(variables.id, variables.body),
+    onError: () => {
+      // A refused choice means the card was showing a button the server no longer offers: ask again for its options.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.plugins.consentPending() });
+    },
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.plugins.consentPending() }),
@@ -61,5 +65,6 @@ export function usePluginConsentPrompts() {
     refresh,
     isDeciding: decide.isPending,
     decideFailed: decide.isError,
+    decideFailureKey: consentErrorKey(decide.error),
   };
 }

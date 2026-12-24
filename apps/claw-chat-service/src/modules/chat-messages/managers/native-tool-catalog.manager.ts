@@ -1,7 +1,9 @@
 import { Logger } from '@nestjs/common';
 import { AppConfig } from '../../../app/config/app.config';
+import { ANTHROPIC_PROVIDER } from '../../../common/constants';
 import { ProviderToolDialect } from '../../../common/enums';
 import { OPENAI_RESPONSES_MAX_TOOLS } from '../constants/openai-responses.constants';
+import type { ToolDefinitionDto } from '../dto/runtime-v2.dto';
 import type { ExecutionOptions } from '../types/execution-options.types';
 import type { NormalizedToolCall, TranslatedToolCatalog } from '../types/provider-tool.types';
 import { isOpenAiResponsesModel } from '../utilities/openai-responses-route.utility';
@@ -35,8 +37,8 @@ export class NativeToolCatalogManager {
     // Given when a request is being built: some models also cap the tool count.
     model?: string,
   ): TranslatedToolCatalog | undefined {
-    const definitions = executionOptions?.toolCatalog;
-    if (!definitions || definitions.length === 0) {
+    const definitions = this.offeredTools(executionOptions);
+    if (executionOptions === undefined || definitions.length === 0) {
       return undefined;
     }
     const config = AppConfig.get();
@@ -44,13 +46,12 @@ export class NativeToolCatalogManager {
       return undefined;
     }
     // Two independent conditions, both required. The shape dialect says the
-    // request body CAN carry tools; the provider table says this provider is
-    // known to serve them. An unrecognized provider gets no tools even on an
-    // OpenAI-compatible body, because we have no evidence it will not simply
-    // reject the field.
-    if (resolveToolDialect(provider, true) === ProviderToolDialect.NONE) {
+    // request body CAN carry tools; the provider table, or the model's own
+    // catalog row for a gateway that serves many vendors, says they are served.
+    // With neither there is no evidence the field will not simply be rejected.
+    if (!this.servesNativeTools(provider, executionOptions)) {
       this.logger.warn(
-        `resolveNativeToolCatalog: provider ${provider} has no known native tool surface — falling back to the prompt-JSON lane`,
+        `resolveNativeToolCatalog: ${provider}/${model ?? 'model'} has no known native tool surface — falling back to the prompt-JSON lane`,
       );
       return undefined;
     }
@@ -74,6 +75,43 @@ export class NativeToolCatalogManager {
       return undefined;
     }
     return translated;
+  }
+
+  /** The tools to offer natively: none once the vendor refused them for this model. */
+  private offeredTools(options: ExecutionOptions | undefined): readonly ToolDefinitionDto[] {
+    return options?.nativeToolsOff === true ? [] : (options?.toolCatalog ?? []);
+  }
+
+  private servesNativeTools(provider: string, options: ExecutionOptions): boolean {
+    return (
+      options.nativeToolsProven === true ||
+      resolveToolDialect(provider, true) !== ProviderToolDialect.NONE
+    );
+  }
+
+  /**
+   * Whether the request built for this model will carry the tools natively.
+   *
+   * Asked before the prompt is written, so a catalog the provider receives as
+   * tools is not written out in full a second time. The same resolver the body
+   * builders use answers it, so the two cannot disagree on the provider table,
+   * the byte budget or a model's tool limit.
+   */
+  carriesToolsNatively(
+    provider: string,
+    model: string,
+    executionOptions: ExecutionOptions | undefined,
+  ): boolean {
+    const catalog = this.resolveNativeToolCatalog(
+      provider,
+      ProviderToolDialect.OPENAI,
+      executionOptions,
+      model,
+    );
+    // The native-PDF body shape drops the tools (see buildCloudProviderRequestBody).
+    const bodyDropsTools =
+      provider === ANTHROPIC_PROVIDER && AppConfig.get().ENABLE_ANTHROPIC_NATIVE_PDF;
+    return catalog !== undefined && !bodyDropsTools;
   }
 
   // Reverse-maps provider tool calls onto Runtime tool identity. Rebuilding the

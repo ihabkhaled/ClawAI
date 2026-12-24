@@ -122,6 +122,14 @@ export function settingsToDraft(settings: PluginSettingView[]): PluginSettingsDr
   return Object.fromEntries(settings.map((setting) => [setting.key, settingDraftValue(setting)]));
 }
 
+/** The allowed range of a whole-number setting: the one the service sent, else the old fixed table. */
+export function settingBounds(setting: PluginSettingView): { min: number; max: number } {
+  if (setting.min !== undefined && setting.max !== undefined) {
+    return { min: setting.min, max: setting.max };
+  }
+  return PLUGIN_SETTING_BOUNDS[setting.key] ?? PLUGIN_SETTING_DEFAULT_BOUNDS;
+}
+
 /** The error key for one admin setting draft, or undefined when it is valid. */
 export function validateSettingValue(
   setting: PluginSettingView,
@@ -130,7 +138,7 @@ export function validateSettingValue(
   if (typeof setting.value === 'boolean') {
     return typeof value === 'boolean' ? undefined : PLUGIN_VALIDATION_KEYS.option;
   }
-  const bounds = PLUGIN_SETTING_BOUNDS[setting.key] ?? PLUGIN_SETTING_DEFAULT_BOUNDS;
+  const bounds = settingBounds(setting);
   const text = typeof value === 'string' ? value.trim() : '';
   const parsed = Number(text);
   if (text.length === 0 || !Number.isInteger(parsed)) {

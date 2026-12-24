@@ -77,6 +77,8 @@ export type UseConsensusPageReturn = {
   handleToggleModel: (provider: string, model: string, checked: boolean) => void;
   handleSend: () => void;
   isPending: boolean;
+  /** The send is in flight or the background run has not produced its synthesis yet. */
+  isRunning: boolean;
   isError: boolean;
   canSend: boolean;
   canSubmit: boolean;

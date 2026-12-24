@@ -52,6 +52,7 @@ export function toCreditFinalizeInput(dto: FinalizeCreditDto): CreditFinalizeInp
     reasoningTokens: dto.usage.reasoningTokens,
     toolCalls: dto.toolCalls,
     searchCalls: dto.searchCalls,
+    codeRuns: dto.codeRuns,
     imageUnits: dto.imageUnits,
     audioSeconds: dto.audioSeconds,
     ttsCharacters: dto.ttsCharacters,

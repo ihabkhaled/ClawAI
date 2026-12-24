@@ -22,6 +22,8 @@ export type PluginConsentWaitRequest = {
   userId: string;
   requestId: string;
   waitMs: number;
+  /** True for a zero-retention turn: plugin-service blanks the stored argument preview once the request is settled. */
+  zeroRetention?: boolean | undefined;
 };
 
 /** The stream frame payload for the card: enough to show it, never the call id or the argument hash. */

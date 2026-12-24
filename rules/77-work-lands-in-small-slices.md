@@ -26,8 +26,11 @@ costs it one command.
 
 ## Mandatory rules
 
-1. **A slice is one concern.** One branch `slice/<name>`, one git worktree `../claw-slices/<name>`, one ledger entry. Open
-   it with `npm run slice:start -- <name>`. Never work two concerns in one worktree, never in the main checkout.
+1. **A slice is one concern, worked in the main folder (owner order, 2026-12-24).** All work for ClawAI, the coding agent and the watchdog
+   sits in the main folder of its repository, on `main`, where the owner sees it in Source Control. It replaces the branch and worktree per
+   slice of 2026-12-12. One session owns each folder and is the only one that runs git there. Sessions and subagents agree who writes each
+   file before writing, and nobody runs stash, reset, checkout or pull while work is unsaved. A side copy (`npm run slice:start`) is used
+   only when it cannot be avoided, and is landed and removed the same day. Why: work held in side copies was invisible to the owner.
 2. **There is no file cap.** `npm run slice:check` **warns** above 80 files (advisory) and says what to split. A slice that
    changes the lockfile runs **alone**: only the `package.json` manifests that explain it ride with it.
 3. **Scoped checks only.** Lint, typecheck and test the changed files and the workspaces they belong to
@@ -78,11 +81,19 @@ costs it one command.
     about 25 minutes, saturates the machine and proves nothing about code the slice did not touch. GitHub CI is the one place
     that runs everything, on GitHub's machines. If a tool has no scoped mode, fix the tool in the same slice (give it a
     `--scope` or a changed-files list) before running it; never "run it once to be safe".
+15. **Finished work is pushed at once, without asking (owner, 2026-12-04 and 2026-12-24).** Checked and green means pushed, in related
+    batches; it never piles up as hundreds of uncommitted files. Only work that still needs a check waits. Test everything live before the
+    push, so a batch is one deployment and not a loop of commit, deploy, test.
+16. **Keep going (owner, 2026-09-09, repeated 2026-12-11).** Take the next approved task without stopping between batches. First check that
+    a recorded task is still open. What waits on the owner is parked and asked at the end. Work called an experiment is not committed.
+17. **The ClawAI coding agent does the work (owner, 2026-12-24).** It writes, tests, commits and pushes, with its own subagents. The Claude
+    sessions brief it, watch, review and lead. When it fails, fix it, release it, install it and give it the same task again. Why: our
+    product is proven and improved by real work. Its runs stay under the spend limit of [rules/44](44-live-verification-before-done.md).
 
 ## Prohibited patterns
 
 - A multi-concern batch, or "one more thing" added to an open slice.
-- Working in the main checkout, or two concerns in one worktree.
+- Finished work left in a side copy, or two sessions writing one file without agreeing.
 - Stacked branches (B branched from A's branch), or two slices both editing the same generated file.
 - Starting a heavy job outside `slice:queue`, or a second dev stack for a slice.
 - Running the whole repository's lint, test, build, knowledge or receipt gate, locally, for any slice, in any tool (rule 14).

@@ -251,7 +251,7 @@ describe('SmartRouterAssistantTab', () => {
     ]);
   });
 
-  it('says read aloud stays dimmed when no voice is configured', () => {
+  it('shows the empty line when no read-aloud voice is listed', () => {
     useAssistantModels.mockImplementation(() => ({
       entries: [],
       isLoading: false,

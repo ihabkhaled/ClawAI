@@ -80,6 +80,10 @@ export function isGeminiAudioCapableModel(modelId: string): boolean {
   const withoutPrefix = lower.startsWith('models/') ? lower.slice('models/'.length) : lower;
   const [product, version, family, ...suffix] = withoutPrefix.split('-');
 
+  if (product === 'gemini' && version === 'transcribe') {
+    return family !== undefined && isVersionToken(family) && suffix.length === 0;
+  }
+
   if (product !== 'gemini' || version === undefined || family === undefined) {
     return false;
   }

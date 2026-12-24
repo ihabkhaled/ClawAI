@@ -5,6 +5,8 @@ import { ModelAccessController } from './controllers/model-access.controller';
 import { ChatStreamController } from './controllers/chat-stream.controller';
 import { ChatInternalController } from './controllers/chat-internal.controller';
 import { ChatMessagesService } from './services/chat-messages.service';
+import { PluginConnectClient } from './clients/plugin-connect.client';
+import { PluginConnectPort } from './clients/plugin-connect.port';
 import { PluginConsentClient } from './clients/plugin-consent.client';
 import { PluginConsentPort } from './clients/plugin-consent.port';
 import { PluginInvokeClient } from './clients/plugin-invoke.client';
@@ -12,6 +14,10 @@ import { PluginInvokePort } from './clients/plugin-invoke.port';
 import { MediaCatalogManager } from './managers/media-catalog.manager';
 import { MediaFinalStepManager } from './managers/media-final-step.manager';
 import { MediaToolLoopManager } from './managers/media-tool-loop.manager';
+import { PlatformConnectManager } from './managers/platform-connect.manager';
+import { PlatformFirstManager } from './managers/platform-first.manager';
+import { PlatformNeedManager } from './managers/platform-need.manager';
+import { PlatformPauseLimiter } from './managers/platform-pause-limiter.manager';
 import { PluginToolLoopManager } from './managers/plugin-tool-loop.manager';
 import { AnswerRepairManager } from './managers/answer-repair.manager';
 import { BestOfNManager } from './managers/best-of-n.manager';
@@ -69,6 +75,7 @@ import { GenerationConcurrencyService } from './services/generation-concurrency.
 import { ProviderBreakerAdminController } from './controllers/provider-breaker-admin.controller';
 import { SpeechJobLockStore } from './repositories/speech-job-lock.store';
 import { MediaLinkClaimStore } from './repositories/media-link-claim.store';
+import { SpeechChainClient } from './clients/speech-chain.client';
 import { TtsVoiceCandidatesClient } from './clients/tts-voice-candidates.client';
 import { SpeechConnectorClient } from './clients/speech-connector.client';
 import { SpeechPreferencesClient } from './clients/speech-preferences.client';
@@ -76,6 +83,7 @@ import { SpeechProviderClient } from './clients/speech-provider.client';
 import { SpeechFileStoreClient } from './clients/speech-file-store.client';
 import { ImageGenerationLinkClient } from './clients/image-generation-link.client';
 import { VideoGenerationManager } from './managers/video-generation.manager';
+import { VideoProjectDispatchManager } from './managers/video-project-dispatch.manager';
 import { AttachmentInfoClient } from './clients/attachment-info.client';
 import { ChatContextGatewayManager } from './managers/chat-context-gateway.manager';
 import { ModeExecutionGatewayManager } from './managers/mode-execution-gateway.manager';
@@ -92,6 +100,7 @@ import { JudgeRefereeManager } from './managers/judge-referee.manager';
 import { VerifierManager } from './managers/verifier.manager';
 import { PipelineManager } from './managers/pipeline.manager';
 import { InterruptedRunManager } from './managers/interrupted-run.manager';
+import { TurnShutdownManager } from './managers/turn-shutdown.manager';
 import { BackgroundRunRepository } from './repositories/background-run.repository';
 import { TurnChargeRepository } from './repositories/turn-charge.repository';
 import { TurnRunStore } from './repositories/turn-run.store';
@@ -127,9 +136,11 @@ import { RuntimeV2StreamService } from './services/runtime-v2-stream.service';
 import { RuntimeV2CommandController } from './controllers/runtime-v2-command.controller';
 import { RuntimeV2CommandService } from './services/runtime-v2-command.service';
 import { RuntimeV2RunStopService } from './services/runtime-v2-run-stop.service';
+import { RuntimeV2ToolLaneService } from './services/runtime-v2-tool-lane.service';
 import { RuntimeV2LoopManager } from './managers/runtime-v2-loop.manager';
 import { RuntimeV2ToolCatalogController } from './controllers/runtime-v2-tool-catalog.controller';
 import { RuntimeV2ToolCatalogService } from './services/runtime-v2-tool-catalog.service';
+import { RuntimeV2StepUsageStore } from './repositories/runtime-v2-step-usage.store';
 import { RuntimeV2ToolCatalogStore } from './repositories/runtime-v2-tool-catalog.store';
 import { RuntimeV2ThreadActivityController } from './controllers/runtime-v2-thread-activity.controller';
 import { RuntimeV2ThreadActivityService } from './services/runtime-v2-thread-activity.service';
@@ -207,11 +218,16 @@ import { FileDeleteAnswerService } from '../file-turn/services/file-delete-answe
     // @mentioned plugin tools (rule 59): the loop is reached from the callProvider chokepoint;
     // the port is plugin-service's `/internal/plugins/*` routes.
     PluginToolLoopManager,
+    PlatformPauseLimiter,
+    PlatformNeedManager,
+    PlatformFirstManager,
+    PlatformConnectManager,
     MediaToolLoopManager,
     MediaFinalStepManager,
     MediaCatalogManager,
     { provide: PluginInvokePort, useClass: PluginInvokeClient },
     { provide: PluginConsentPort, useClass: PluginConsentClient },
+    { provide: PluginConnectPort, useClass: PluginConnectClient },
     NarrationService,
     ResearchOrchestratorManager,
     // A reply that only promised a search is finished, not stored as the answer (ADR-227).
@@ -279,12 +295,14 @@ import { FileDeleteAnswerService } from '../file-turn/services/file-delete-answe
     VideoFramesClient,
     VideoDeliveryManager,
     TtsVoiceCandidatesClient,
+    SpeechChainClient,
     SpeechConnectorClient,
     SpeechPreferencesClient,
     SpeechProviderClient,
     SpeechFileStoreClient,
     ImageGenerationLinkClient,
     VideoGenerationManager,
+    VideoProjectDispatchManager,
     SpeechSynthesisManager,
     SpeechJobManager,
     SpeechJobLockStore,
@@ -316,6 +334,7 @@ import { FileDeleteAnswerService } from '../file-turn/services/file-delete-answe
     VerifierManager,
     PipelineManager,
     InterruptedRunManager,
+    TurnShutdownManager,
     BackgroundRunRepository,
     TurnChargeRepository,
     TurnRunStore,
@@ -348,8 +367,10 @@ import { FileDeleteAnswerService } from '../file-turn/services/file-delete-answe
     RuntimeV2StreamService,
     RuntimeV2CommandService,
     RuntimeV2RunStopService,
+    RuntimeV2ToolLaneService,
     RuntimeV2LoopManager,
     RuntimeV2ToolCatalogStore,
+    RuntimeV2StepUsageStore,
     RuntimeV2ToolCatalogService,
     RuntimeV2ThreadActivityService,
   ],

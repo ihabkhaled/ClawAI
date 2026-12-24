@@ -13,6 +13,12 @@ import {
   resolveLongContextErrors,
 } from '@/utilities/model-cost-long-context.utility';
 import {
+  buildPerUnitState,
+  hasPerUnitPrice,
+  perUnitRequestFields,
+  resolvePerUnitErrors,
+} from '@/utilities/model-cost-per-unit.utility';
+import {
   dollarsPerMillionToMicroUsd,
   isValidRateInput,
   microUsdToRateInput,
@@ -40,6 +46,7 @@ export function isMissingOwnRates(
     isStandInPriceRow(row) || row?.pricingSource === ModelPricingSource.UNPRICED;
   return (
     hasNoOwnPrice &&
+    !hasPerUnitPrice(state.perUnit) &&
     (state.inputDollarsPerMillion.trim() === '' || state.outputDollarsPerMillion.trim() === '')
   );
 }
@@ -62,6 +69,7 @@ export function buildModelCostFormState(row: ModelCostCatalogRow | null): ModelC
       own?.cachedAudioInputPerMillionMicroUsd ?? null,
     ),
     longContext: buildLongContextState(own),
+    perUnit: buildPerUnitState(own),
     costClass: toCostClass(row?.costClass),
   };
 }
@@ -102,6 +110,7 @@ export function resolveModelCostFormErrors(
       ? null
       : t('adminModelCosts.form.invalidRate'),
     longContext: resolveLongContextErrors(state.longContext, t),
+    perUnit: resolvePerUnitErrors(state.perUnit, t),
   };
 }
 
@@ -123,7 +132,8 @@ export function isModelCostFormValid(errors: ModelCostFormErrors): boolean {
     errors.cachedInputDollarsPerMillion === null &&
     errors.audioInputDollarsPerMillion === null &&
     errors.cachedAudioInputDollarsPerMillion === null &&
-    Object.values(errors.longContext).every((error) => error === null)
+    Object.values(errors.longContext).every((error) => error === null) &&
+    Object.values(errors.perUnit).every((error) => error === null)
   );
 }
 
@@ -150,6 +160,7 @@ export function buildPublishModelCostRequest(
       state.cachedAudioInputDollarsPerMillion,
     ),
     ...longContextRequestFields(state.longContext),
+    ...perUnitRequestFields(row, state.perUnit),
     costClass: state.costClass,
   };
 }

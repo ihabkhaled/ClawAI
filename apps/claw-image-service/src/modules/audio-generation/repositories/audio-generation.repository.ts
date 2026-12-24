@@ -7,6 +7,7 @@ import {
   AUDIO_ASSETS_INCLUDE,
 } from '../constants/audio-generation.constants';
 import type {
+  AudioAnswer,
   AudioGenerationRecord,
   AudioStaleJobRecord,
   CreateAudioGenerationData,
@@ -83,8 +84,8 @@ export class AudioGenerationRepository {
     });
   }
 
-  /** COMPLETED, but only while the row is still ACTIVE (a cancel wins the race). */
-  async complete(id: string, latencyMs: number): Promise<boolean> {
+  /** COMPLETED with who answered, but only while the row is still ACTIVE (a cancel wins the race). */
+  async complete(id: string, latencyMs: number, answered: AudioAnswer): Promise<boolean> {
     const result = await this.prisma.audioGeneration.updateMany({
       where: { id, status: { in: [...AUDIO_ACTIVE_STATUSES] } },
       data: {
@@ -92,6 +93,9 @@ export class AudioGenerationRepository {
         completedAt: new Date(),
         latencyMs,
         paygReservationId: null,
+        answeredProvider: answered.provider,
+        answeredModel: answered.model,
+        answeredVoice: answered.voice,
       },
     });
     return result.count > 0;

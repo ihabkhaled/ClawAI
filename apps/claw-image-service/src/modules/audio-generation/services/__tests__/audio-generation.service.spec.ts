@@ -6,6 +6,7 @@ import { AudioGenerationStatus, AudioKind } from '../../../../generated/prisma';
 import type { AudioGenerationRecord } from '../../types/audio-generation.types';
 import { audioFailure } from '../../utilities/audio-provider-error.utility';
 import { AudioGenerationService } from '../audio-generation.service';
+import { AudioSettingsService } from '../audio-settings.service';
 
 const row = (over: Partial<AudioGenerationRecord> = {}): AudioGenerationRecord => ({
   id: 'gen-1',
@@ -19,6 +20,13 @@ const row = (over: Partial<AudioGenerationRecord> = {}): AudioGenerationRecord =
   provider: 'AUDIO_OPENAI',
   model: 'tts-1',
   voice: 'alloy',
+  answeredProvider: null,
+  answeredModel: null,
+  answeredVoice: null,
+  language: null,
+  speed: null,
+  style: null,
+  instrumental: false,
   format: 'mp3',
   status: AudioGenerationStatus.QUEUED,
   errorCode: null,
@@ -41,6 +49,7 @@ const RESULT = {
   durationSeconds: 3,
   latencyMs: 900,
   settlement: { hold: {}, usage: {}, calls: { ttsCharacters: 11 } },
+  answered: { provider: 'AUDIO_OPENAI', model: 'tts-1', voice: 'alloy' },
 };
 
 const flush = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
@@ -50,11 +59,23 @@ describe('AudioGenerationService', () => {
   let execution: Record<string, ReturnType<typeof vi.fn>>;
   let planGate: { assertCanGenerate: ReturnType<typeof vi.fn> };
   let service: AudioGenerationService;
+  const serviceWith = (saved: Record<string, unknown> | undefined): AudioGenerationService =>
+    new AudioGenerationService(
+      repo as never,
+      execution as never,
+      planGate as never,
+      new AudioSettingsService(
+        saved === undefined
+          ? undefined
+          : ({ readMediaSetting: (key: string) => saved[key] } as never),
+      ),
+    );
 
   const dto = {
     userId: 'user-1',
     kind: 'SPEECH' as const,
     provider: 'AUDIO_OPENAI',
+    model: 'tts-1',
     prompt: 'Hello there',
     threadId: 'thread-1',
     messageId: 'msg-1',
@@ -79,7 +100,7 @@ describe('AudioGenerationService', () => {
       releaseUnpersisted: vi.fn().mockResolvedValue(undefined),
     };
     planGate = { assertCanGenerate: vi.fn().mockResolvedValue(undefined) };
-    service = new AudioGenerationService(repo as never, execution as never, planGate as never);
+    service = serviceWith(undefined);
   });
 
   describe('enqueueGeneration', () => {
@@ -111,13 +132,98 @@ describe('AudioGenerationService', () => {
       await flush();
     });
 
-    it('defaults music to Lyria Clip and stores no voice', async () => {
-      await service.enqueueGeneration({ ...dto, kind: 'MUSIC', provider: 'AUDIO_GEMINI' });
+    it('defaults music to Lyria 4 and stores no voice', async () => {
+      await service.enqueueGeneration({
+        ...dto,
+        kind: 'MUSIC',
+        provider: 'AUDIO_GEMINI',
+        model: undefined,
+        voice: 'alloy',
+        style: 'lofi',
+        instrumental: true,
+      });
 
       expect(repo['create']).toHaveBeenCalledWith(
-        expect.objectContaining({ kind: 'MUSIC', model: 'lyria-3-clip-preview', voice: null }),
+        expect.objectContaining({
+          kind: 'MUSIC',
+          provider: 'AUDIO_GEMINI',
+          model: 'lyria-4',
+          voice: null,
+          style: 'lofi',
+          instrumental: true,
+        }),
       );
       await flush();
+    });
+
+    it('takes the music model the admin saved, and runs AUDIO_AUTO music on Gemini', async () => {
+      service = serviceWith({ 'media.music.firstModel': 'lyria-5' });
+
+      await service.enqueueGeneration({
+        ...dto,
+        kind: 'MUSIC',
+        provider: 'AUDIO_AUTO',
+        model: 'auto',
+      });
+
+      expect(repo['create']).toHaveBeenCalledWith(
+        expect.objectContaining({ provider: 'AUDIO_GEMINI', model: 'lyria-5' }),
+      );
+      await flush();
+    });
+
+    it('keeps the picked voice, the language, the speed and the style on a speech row', async () => {
+      await service.enqueueGeneration({
+        ...dto,
+        provider: 'AUDIO_AUTO',
+        model: undefined,
+        voice: 'rex',
+        language: 'ar-EG',
+        speed: 1.25,
+        style: 'warm',
+        instrumental: true,
+      });
+
+      expect(repo['create']).toHaveBeenCalledWith(
+        expect.objectContaining({
+          provider: 'AUDIO_AUTO',
+          model: 'auto',
+          voice: 'rex',
+          language: 'ar-EG',
+          speed: 1.25,
+          style: 'warm',
+          instrumental: false,
+        }),
+      );
+      await flush();
+    });
+
+    it('refuses a text past the saved limit and a style past the saved limit before any row', async () => {
+      service = serviceWith({ 'media.speech.maxLetters': 5, 'media.speech.styleMaxLetters': 3 });
+
+      await expect(service.enqueueGeneration(dto)).rejects.toMatchObject({
+        code: 'AUDIO_TEXT_TOO_LONG',
+        status: 400,
+      });
+      await expect(
+        service.enqueueGeneration({ ...dto, prompt: 'Hi', style: 'warm' }),
+      ).rejects.toMatchObject({ code: 'AUDIO_STYLE_TOO_LONG', status: 400 });
+      expect(repo['create']).not.toHaveBeenCalled();
+      expect(planGate.assertCanGenerate).not.toHaveBeenCalled();
+    });
+
+    it('refuses new work when an admin switched speech or music off', async () => {
+      service = serviceWith({ 'media.speech.enabled': false });
+      await expect(service.enqueueGeneration(dto)).rejects.toMatchObject({
+        code: 'AUDIO_DISABLED',
+        status: 503,
+      });
+
+      service = serviceWith({ 'media.enabled': false });
+      await expect(
+        service.enqueueGeneration({ ...dto, kind: 'MUSIC', provider: 'AUDIO_GEMINI' }),
+      ).rejects.toMatchObject({ code: 'AUDIO_DISABLED' });
+      expect(repo['create']).not.toHaveBeenCalled();
     });
 
     it('refuses a locked plan without writing a row', async () => {
@@ -131,13 +237,29 @@ describe('AudioGenerationService', () => {
       expect(repo['create']).not.toHaveBeenCalled();
     });
 
+    it('sends a speech request that names no provider model down the speech list', async () => {
+      await service.enqueueGeneration({ ...dto, provider: 'AUDIO_AUTO', model: undefined });
+
+      expect(repo['create']).toHaveBeenCalledWith(
+        expect.objectContaining({ provider: 'AUDIO_AUTO', model: 'auto' }),
+      );
+    });
+
+    it('has no default OpenAI model, so a bare OpenAI request is refused', async () => {
+      await expect(service.enqueueGeneration({ ...dto, model: undefined })).rejects.toMatchObject({
+        code: 'UNSUPPORTED_AUDIO_PROVIDER',
+      });
+    });
+
     it('refuses an unknown provider and music on OpenAI', async () => {
       await expect(
-        service.enqueueGeneration({ ...dto, provider: 'AUDIO_XAI' }),
+        service.enqueueGeneration({ ...dto, provider: 'AUDIO_UNKNOWN' }),
       ).rejects.toMatchObject({
         code: 'UNSUPPORTED_AUDIO_PROVIDER',
       });
-      await expect(service.enqueueGeneration({ ...dto, kind: 'MUSIC' })).rejects.toMatchObject({
+      await expect(
+        service.enqueueGeneration({ ...dto, kind: 'MUSIC', model: undefined }),
+      ).rejects.toMatchObject({
         code: 'UNSUPPORTED_AUDIO_PROVIDER',
       });
       expect(repo['create']).not.toHaveBeenCalled();
@@ -162,14 +284,56 @@ describe('AudioGenerationService', () => {
       );
     });
 
-    it('releases instead of settling when a cancel won the race', async () => {
-      repo['complete']!.mockResolvedValue(false);
+    it('writes who really answered on the row it completes', async () => {
+      await service.enqueueGeneration(dto);
+      await flush();
+
+      expect(repo['complete']).toHaveBeenCalledWith('gen-1', 900, RESULT.answered);
+    });
+
+    it('hands the options of the row to the execution, so a retry repeats them', async () => {
+      repo['create']!.mockResolvedValue(
+        row({ language: 'ar-EG', speed: 1.1, style: 'warm', instrumental: true }),
+      );
+
+      await service.enqueueGeneration(dto);
+      await flush();
+
+      expect(execution['execute']).toHaveBeenCalledWith(
+        expect.objectContaining({
+          language: 'ar-EG',
+          speed: 1.1,
+          style: 'warm',
+          instrumental: true,
+        }),
+      );
+    });
+
+    it('gives the hold back and fails the row when the finished audio cannot be written down', async () => {
+      repo['addOutputAsset']!.mockRejectedValue(new Error('db down'));
 
       await service.enqueueGeneration(dto);
       await flush();
 
       expect(execution['releaseUnpersisted']).toHaveBeenCalledWith(RESULT.settlement);
       expect(execution['settle']).not.toHaveBeenCalled();
+      expect(repo['fail']).toHaveBeenCalledWith(
+        'gen-1',
+        'FAILED',
+        AudioFailureCode.PROVIDER_FAILURE,
+        expect.any(String),
+      );
+    });
+
+    it('settles once, never releases, when a cancel won the race after the vendor made the audio', async () => {
+      repo['complete']!.mockResolvedValue(false);
+
+      await service.enqueueGeneration(dto);
+      await flush();
+
+      expect(execution['settle']).toHaveBeenCalledTimes(1);
+      expect(execution['settle']).toHaveBeenCalledWith(RESULT.settlement);
+      expect(execution['releaseUnpersisted']).not.toHaveBeenCalled();
     });
 
     it('records a provider failure with its code and the fixed sentence', async () => {
@@ -269,7 +433,27 @@ describe('AudioGenerationService', () => {
         durationSec: 3,
         provider: 'AUDIO_OPENAI',
         model: 'tts-1',
+        voice: 'alloy',
         kind: 'SPEECH',
+      });
+    });
+
+    it('shows the vendor, model and voice that answered, not the AUDIO_AUTO the user asked for', async () => {
+      repo['findById']!.mockResolvedValue(
+        row({
+          provider: 'AUDIO_AUTO',
+          model: 'auto',
+          voice: 'Puck',
+          answeredProvider: 'AUDIO_XAI',
+          answeredModel: 'grok-tts',
+          answeredVoice: 'eve',
+        }),
+      );
+
+      expect(await service.getInternalById('gen-1')).toMatchObject({
+        provider: 'AUDIO_XAI',
+        model: 'grok-tts',
+        voice: 'eve',
       });
     });
 

@@ -1,5 +1,31 @@
 import type { FileIntent, TurnIntentKind } from '@claw/shared-types';
+import type {
+  MEDIA_HEIGHTS,
+  MEDIA_LOOKS,
+  MEDIA_SHAPES,
+  MEDIA_SOURCES,
+  MEDIA_STYLES,
+} from '../constants/turn-intent.constants';
 import type { FileAwareTurnIntentPayload, FileManifest } from './file-understanding.types';
+
+/**
+ * What the user said about a video they want made. Every field is optional: a field the user did not say
+ * is absent, and the admin defaults fill it downstream.
+ */
+export interface MediaIntent {
+  seconds?: number;
+  shape?: (typeof MEDIA_SHAPES)[number];
+  height?: (typeof MEDIA_HEIGHTS)[number];
+  style?: (typeof MEDIA_STYLES)[number];
+  look?: (typeof MEDIA_LOOKS)[number];
+  voice?: boolean;
+  voiceLanguage?: string;
+  music?: boolean;
+  source?: (typeof MEDIA_SOURCES)[number];
+}
+
+/** The published turn intent with the file contract and the media part (both additive on the wire). */
+export type MediaAwareTurnIntentPayload = FileAwareTurnIntentPayload & { media?: MediaIntent };
 
 /**
  * What the previous assistant turn in the thread produced. Sent by
@@ -20,6 +46,10 @@ export interface TurnIntentAnswer {
   file?: unknown;
   /** Set after the deterministic gate, only when the turn carried a file manifest. */
   fileIntent?: FileIntent;
+  /** The raw `media` object of the answer; read field by field so a bad field never loses the kind. */
+  media?: unknown;
+  /** Set after the media gate, only for a VIDEO turn that stated something. */
+  mediaIntent?: MediaIntent;
 }
 
 /** What the classifier is told about one turn. */

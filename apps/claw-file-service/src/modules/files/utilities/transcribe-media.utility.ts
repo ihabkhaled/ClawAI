@@ -49,12 +49,12 @@ export function silentRecording(durationSeconds: number): TranscribeMediaResult 
   };
 }
 
-/** The model the walk will really call for a candidate (it asks OpenAI for segments). */
+/** The model the walk will really call for a candidate (OpenAI is asked for gpt-transcribe). */
 export function pricedModelOf(capability: TranscriptionCapability): string {
   if (capability.provider === LOCAL_TRANSCRIPTION_PROVIDER) {
     return LOCAL_TRANSCRIPTION_MODEL;
   }
-  return capability.provider === 'OPENAI' ? openAiTranscriptionModel(true) : capability.model;
+  return capability.provider === 'OPENAI' ? openAiTranscriptionModel() : capability.model;
 }
 
 /** The most one call on `seconds` of audio can be billed for: every output token granted. */

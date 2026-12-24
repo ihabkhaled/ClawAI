@@ -2,7 +2,6 @@ import { Injectable, UnprocessableEntityException } from '@nestjs/common';
 
 import { AuthKind } from '../../../common/enums/auth-kind.enum';
 import { CurationErrorCode } from '../../../common/enums/curation-error-code.enum';
-import { RiskLevel } from '../../../common/enums/risk-level.enum';
 import { TOOL_NAME_PATTERN } from '../../catalog/constants/catalog.constants';
 import { HostRulePolicyManager } from '../../host-rules/managers/host-rule-policy.manager';
 import { McpClientManager } from '../../mcp-servers/managers/mcp-client.manager';
@@ -12,6 +11,8 @@ import {
   resolveCredentialHeaderName,
 } from '../../mcp-servers/utilities/credential-header.utility';
 import { type ProbeResult, type ProbeTarget } from '../types/curation.types';
+import { classifyToolRisk } from '../utilities/classify-tool-risk.utility';
+import { extractToolHints } from '../utilities/extract-tool-hints.utility';
 import { CuratedManifestManager } from './curated-manifest.manager';
 
 /**
@@ -36,6 +37,7 @@ export class CuratedProbeManager {
     const discovery = await this.client.discover({ url: url.href, headers }, signal);
     const latencyMs = Date.now() - started;
     const snapshot = this.snapshots.build(discovery.rawTools);
+    const hints = extractToolHints(discovery.rawTools);
     return {
       serverName: discovery.serverInfo?.name ?? null,
       latencyMs,
@@ -43,7 +45,12 @@ export class CuratedProbeManager {
         name: tool.name,
         description: tool.description,
         inputSchema: tool.inputSchema,
-        defaultRisk: RiskLevel.WRITE,
+        // WRITE unless a person curated it as READ; the name and the server's hint can only raise it.
+        defaultRisk: classifyToolRisk({
+          name: tool.name,
+          hints: hints.get(tool.name),
+          curatedReadTools: target.curatedReadTools,
+        }),
         // A curated tool is called by the name in the manifest, so it must already be a plain name.
         curatable: TOOL_NAME_PATTERN.test(tool.name),
       })),

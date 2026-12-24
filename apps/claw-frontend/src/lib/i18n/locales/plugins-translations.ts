@@ -25,6 +25,7 @@ export const PLUGINS_TRANSLATIONS: Record<Locale, PluginsLocaleTranslation> = {
     loadingMore: 'Loading...',
     openPlugin: 'Open {value}',
     toolsCount: 'Tools: {value}',
+    toolsAfterConnect: 'Tools appear after you connect',
     categories: {
       all: 'All',
       search: 'Search',
@@ -87,6 +88,7 @@ export const PLUGINS_TRANSLATIONS: Record<Locale, PluginsLocaleTranslation> = {
     loadingMore: 'جارٍ التحميل...',
     openPlugin: 'فتح {value}',
     toolsCount: 'الأدوات: {value}',
+    toolsAfterConnect: 'تظهر الأدوات بعد الربط',
     categories: {
       all: 'الكل',
       search: 'البحث',
@@ -151,6 +153,7 @@ export const PLUGINS_TRANSLATIONS: Record<Locale, PluginsLocaleTranslation> = {
     loadingMore: 'Chargement...',
     openPlugin: 'Ouvrir {value}',
     toolsCount: 'Outils : {value}',
+    toolsAfterConnect: 'Les outils apparaissent après la connexion',
     categories: {
       all: 'Tous',
       search: 'Recherche',
@@ -215,6 +218,7 @@ export const PLUGINS_TRANSLATIONS: Record<Locale, PluginsLocaleTranslation> = {
     loadingMore: 'Caricamento...',
     openPlugin: 'Apri {value}',
     toolsCount: 'Strumenti: {value}',
+    toolsAfterConnect: 'Gli strumenti compaiono dopo il collegamento',
     categories: {
       all: 'Tutti',
       search: 'Ricerca',
@@ -279,6 +283,7 @@ export const PLUGINS_TRANSLATIONS: Record<Locale, PluginsLocaleTranslation> = {
     loadingMore: 'Wird geladen...',
     openPlugin: '{value} öffnen',
     toolsCount: 'Werkzeuge: {value}',
+    toolsAfterConnect: 'Werkzeuge erscheinen nach dem Verbinden',
     categories: {
       all: 'Alle',
       search: 'Suche',
@@ -343,6 +348,7 @@ export const PLUGINS_TRANSLATIONS: Record<Locale, PluginsLocaleTranslation> = {
     loadingMore: 'Cargando...',
     openPlugin: 'Abrir {value}',
     toolsCount: 'Herramientas: {value}',
+    toolsAfterConnect: 'Las herramientas aparecen al conectar',
     categories: {
       all: 'Todos',
       search: 'Búsqueda',
@@ -406,6 +412,7 @@ export const PLUGINS_TRANSLATIONS: Record<Locale, PluginsLocaleTranslation> = {
     loadingMore: 'Загрузка...',
     openPlugin: 'Открыть {value}',
     toolsCount: 'Инструментов: {value}',
+    toolsAfterConnect: 'Инструменты появятся после подключения',
     categories: {
       all: 'Все',
       search: 'Поиск',
@@ -469,6 +476,7 @@ export const PLUGINS_TRANSLATIONS: Record<Locale, PluginsLocaleTranslation> = {
     loadingMore: 'Carregando...',
     openPlugin: 'Abrir {value}',
     toolsCount: 'Ferramentas: {value}',
+    toolsAfterConnect: 'As ferramentas aparecem após conectar',
     categories: {
       all: 'Todos',
       search: 'Pesquisa',
@@ -532,6 +540,7 @@ export const PLUGINS_TRANSLATIONS: Record<Locale, PluginsLocaleTranslation> = {
     loadingMore: 'लोड हो रहा है...',
     openPlugin: '{value} खोलें',
     toolsCount: 'टूल: {value}',
+    toolsAfterConnect: 'कनेक्ट करने के बाद टूल दिखेंगे',
     categories: {
       all: 'सभी',
       search: 'खोज',
@@ -596,6 +605,7 @@ export const PLUGINS_TRANSLATIONS: Record<Locale, PluginsLocaleTranslation> = {
     loadingMore: '読み込み中...',
     openPlugin: '{value} を開く',
     toolsCount: 'ツール数: {value}',
+    toolsAfterConnect: '接続するとツールが表示されます',
     categories: {
       all: 'すべて',
       search: '検索',
@@ -658,6 +668,7 @@ export const PLUGINS_TRANSLATIONS: Record<Locale, PluginsLocaleTranslation> = {
     loadingMore: 'กำลังโหลด...',
     openPlugin: 'เปิด {value}',
     toolsCount: 'เครื่องมือ: {value}',
+    toolsAfterConnect: 'เครื่องมือจะแสดงหลังเชื่อมต่อ',
     categories: {
       all: 'ทั้งหมด',
       search: 'ค้นหา',
@@ -721,6 +732,7 @@ export const PLUGINS_TRANSLATIONS: Record<Locale, PluginsLocaleTranslation> = {
     loadingMore: 'در حال بارگذاری...',
     openPlugin: 'باز کردن {value}',
     toolsCount: 'ابزارها: {value}',
+    toolsAfterConnect: 'ابزارها پس از اتصال نمایش داده می‌شوند',
     categories: {
       all: 'همه',
       search: 'جستجو',
@@ -783,6 +795,7 @@ export const PLUGINS_TRANSLATIONS: Record<Locale, PluginsLocaleTranslation> = {
     loadingMore: '加载中...',
     openPlugin: '打开 {value}',
     toolsCount: '工具数：{value}',
+    toolsAfterConnect: '连接后显示工具',
     categories: {
       all: '全部',
       search: '搜索',

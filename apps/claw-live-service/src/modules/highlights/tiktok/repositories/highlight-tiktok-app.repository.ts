@@ -24,4 +24,13 @@ export class HighlightTiktokAppRepository {
       update: write,
     });
   }
+
+  /** Switches the audit claim off. True when it was on. */
+  async clearAudited(): Promise<boolean> {
+    const { count } = await this.prisma.highlightTiktokAppConfig.updateMany({
+      where: { id: HIGHLIGHT_TIKTOK_APP_ID, audited: true },
+      data: { audited: false },
+    });
+    return count > 0;
+  }
 }

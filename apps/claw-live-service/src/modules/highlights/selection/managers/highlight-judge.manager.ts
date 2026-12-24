@@ -166,6 +166,7 @@ export class HighlightJudgeManager {
       brief: job.contextBrief,
       userNote: job.userNote,
       images,
+      durationMs: job.durationMs,
     });
     return this.ports.models.invokePicked({
       requestId: highlightModelRequestId(job.id, unit.unitKey, pick.position),

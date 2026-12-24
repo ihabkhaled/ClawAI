@@ -79,3 +79,10 @@ no longer trims (blank is still refused) and a genuine hash mismatch is a 422 `R
 (3) Tool names colliding after native-name normalisation (`a.b`, `a_b`) are rejected at admission with
 `RUNTIME_TOOL_NAME_COLLISION` instead of failing the run later. (4) An unknown risk class (for example `vision`)
 returns `RUNTIME_TOOL_RISK_CLASS_UNKNOWN` listing the 13 accepted values. Admission 400s now carry a stable `code`.
+
+## Addendum 2026-12-24: gateways are decided per model
+
+A gateway (OpenRouter, Groq, the preset vendors) serves models with and without tool support, so the provider table cannot answer for it.
+The model's own catalog flag does. Rejected: adding each gateway to the table (models without tools would be sent them), and turning a
+vendor's text markup into a call (text inside a file could then run as a command). A vendor that refuses the tools anyway gets one more
+call with the tools in the prompt.

@@ -34,7 +34,10 @@ export async function httpRequest<T>(options: HttpRequestOptions): Promise<HttpR
       redirect: 'error',
     });
 
-    const data = (await response.json()) as T;
+    // 204 and 205 carry no body by definition; parsing one reported a delivered call as failed.
+    // Anything else must still be JSON.
+    const hasNoBody = response.status === 204 || response.status === 205;
+    const data = (hasNoBody ? undefined : await response.json()) as T;
     const durationMs = Date.now() - startTime;
     logger.log(
       `httpRequest: ${method} ${redactUrlSecrets(url)} ok status=${String(response.status)} durationMs=${String(durationMs)}`,

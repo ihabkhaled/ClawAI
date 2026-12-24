@@ -7,7 +7,7 @@
 export interface LogWatcherConfig {
   /** Application log file(s) (pino JSON lines), e.g. this service's own stdout log file. */
   appLogPaths: string[];
-  /** nginx access log, `claw_edge`/`claw_media`/`claw_oauth` formats all start the same way. */
+  /** nginx access log, `claw_edge`/`claw_media`/`claw_oauth`/`claw_plugin_oauth` formats all start the same way. */
   nginxAccessLogPaths: string[];
   /** nginx error log. */
   nginxErrorLogPaths: string[];

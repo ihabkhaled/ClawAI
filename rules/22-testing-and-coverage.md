@@ -51,6 +51,9 @@ Every workspace. Every workspace uses Vitest (ADR-099); backend `*.spec.ts`, fro
    null behavior, and validation limits. A UI test that only asserts "fetch was
    called" does not prove the two workspaces agree.
 
+- **Test every feature switch OFF and ON, OFF first,** with a real end-to-end request. Off is the default state and the least tested one: a
+  switched-off feature once refused every paid model in production while its test expected the broken answer.
+
 ## Prohibited patterns
 
 - Shipping code with no accompanying test.

@@ -50,14 +50,21 @@ export type MediaStartRequest = {
   threadId?: string | undefined;
   userMessageId?: string | undefined;
   workspaceId?: string | undefined;
-  /** Image: pixels. Video: seconds and aspect ratio. Audio: voice, format and speech or music. */
+  /** Image: pixels. Video: seconds, aspect ratio and `height` (the short side). Audio: voice, format and speech or music. */
   width?: number | undefined;
   height?: number | undefined;
+  /** Image: `low` is a cheap draft; otherwise the best quality. */
+  quality?: string | undefined;
   durationSeconds?: number | undefined;
   aspectRatio?: string | undefined;
   voice?: string | undefined;
   format?: string | undefined;
   audioKind?: 'SPEECH' | 'MUSIC' | undefined;
+  /** Speech: a BCP-47 tag, the speaking speed and the delivery. Music: the style and no-vocals. */
+  language?: string | undefined;
+  speed?: number | undefined;
+  style?: string | undefined;
+  instrumental?: boolean | undefined;
 };
 
 export type MediaStartOutcome =
@@ -84,11 +91,18 @@ export type MediaToolArgs = {
   prompt: string;
   model?: string | undefined;
   size?: 'square' | 'portrait' | 'landscape' | undefined;
+  quality?: 'standard' | 'low' | undefined;
   durationSeconds?: number | undefined;
   aspectRatio?: '16:9' | '9:16' | undefined;
+  /** Video: the short side in pixels, only when the user named a size. */
+  heightPixels?: number | undefined;
   voice?: string | undefined;
   format?: string | undefined;
   audioKind?: 'SPEECH' | 'MUSIC' | undefined;
+  language?: string | undefined;
+  speed?: number | undefined;
+  style?: string | undefined;
+  instrumental?: boolean | undefined;
 };
 
 export type MediaToolArgsResult =

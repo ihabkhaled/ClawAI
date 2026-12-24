@@ -20,8 +20,16 @@ import type {
   OllamaGenerateResponse,
   OpenAiChatResponse,
 } from '../types/execution.types';
-import type { GeminiGenerateContentResponse } from '../types/gemini.types';
+import type { GeminiGenerateContentResponse, GeminiToolEvidence } from '../types/gemini.types';
+import type { VendorServerToolUsage } from '../types/vendor-server-tools.types';
+import { VENDOR_TOOL_SOURCES_STORE_MAX } from '../../vendor-tools/constants/vendor-tool.constants';
+import { extractGeminiToolEvidence } from '../utilities/gemini-server-tools.utility';
+import { parseServerToolUsage } from '../utilities/vendor-server-tools.utility';
 import { readAnthropicMessageContent } from '../utilities/anthropic-messages-response.utility';
+import {
+  collectAnthropicVendorSources,
+  readAnthropicVendorToolUnits,
+} from '../utilities/anthropic-vendor-tools.utility';
 import { audioUsageOf } from '../utilities/audio-usage.utility';
 import { splitOllamaMessageReasoning } from '../utilities/buffered-reasoning.utility';
 import { classifyModelTurn, isUnansweredTurn } from '../utilities/model-turn.utility';
@@ -107,6 +115,12 @@ export class ProviderReplyManager {
       ProviderToolDialect.ANTHROPIC,
       executionOptions,
     );
+    // Units are read whatever the policy says: what the vendor ran is what the vendor bills.
+    const vendorToolUnits = readAnthropicVendorToolUnits(data);
+    const vendorToolSources = collectAnthropicVendorSources(
+      data.content,
+      executionOptions?.anthropicVendorTools?.maxSources ?? 0,
+    );
     return {
       content: message.text,
       provider,
@@ -115,6 +129,8 @@ export class ProviderReplyManager {
       latencyMs: Date.now() - startTime,
       finishReason: message.finishReason,
       usedFallback,
+      ...(vendorToolUnits === undefined ? {} : { vendorToolUnits }),
+      ...(vendorToolSources.length > 0 ? { vendorToolSources } : {}),
       ...(message.reasoning.trim().length > 0 ? { reasoning: message.reasoning } : {}),
       ...(toolCalls.length > 0
         ? { toolCalls, finishedForTools: message.finishReason === OPENAI_TOOL_CALLS_FINISH_REASON }
@@ -129,6 +145,7 @@ export class ProviderReplyManager {
     startTime: number,
     usedFallback: boolean,
     promptText?: string,
+    executionOptions?: ExecutionOptions,
   ): LlmResponse {
     const firstCandidate = data.candidates?.at(0);
     const responseContent = (firstCandidate?.content?.parts ?? [])
@@ -156,7 +173,26 @@ export class ProviderReplyManager {
       latencyMs: Date.now() - startTime,
       finishReason,
       usedFallback,
+      ...this.geminiToolEvidence(data, executionOptions),
     };
+  }
+
+  // What Gemini's own tools did, read only on a turn that sent them. Source text is data from the internet.
+  private geminiToolEvidence(
+    data: GeminiGenerateContentResponse,
+    executionOptions: ExecutionOptions | undefined,
+  ): { vendorToolEvidence?: GeminiToolEvidence } {
+    if (executionOptions?.geminiServerTools === undefined) {
+      return {};
+    }
+    const evidence = extractGeminiToolEvidence(
+      data,
+      executionOptions.vendorToolsPlan?.maxSources ?? VENDOR_TOOL_SOURCES_STORE_MAX,
+    );
+    return evidence.searchQueries + evidence.urlRetrievals + evidence.codeRuns > 0 ||
+      evidence.sources.length > 0
+      ? { vendorToolEvidence: evidence }
+      : {};
   }
 
   parseCloudResponse(
@@ -217,6 +253,7 @@ export class ProviderReplyManager {
       latencyMs,
       finishReason: firstChoice.finish_reason,
       usedFallback,
+      ...this.vendorToolUsageOf(data, executionOptions),
       ...(toolCalls.length > 0
         ? {
             toolCalls,
@@ -224,6 +261,20 @@ export class ProviderReplyManager {
           }
         : {}),
     };
+  }
+
+  // OpenAI's and xAI's own tools: the Responses translation puts their calls and cited pages on the reply.
+  private vendorToolUsageOf(
+    data: OpenAiChatResponse,
+    executionOptions: ExecutionOptions | undefined,
+  ): { vendorToolUsage?: VendorServerToolUsage } {
+    const usage = parseServerToolUsage(Reflect.get(data, 'server_tool_usage'));
+    if (usage === undefined) {
+      return {};
+    }
+    const maxSources =
+      executionOptions?.vendorToolsPlan?.maxSources ?? VENDOR_TOOL_SOURCES_STORE_MAX;
+    return { vendorToolUsage: { ...usage, sources: usage.sources.slice(0, maxSources) } };
   }
 
   parseOllamaChatResponse(

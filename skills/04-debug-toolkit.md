@@ -225,3 +225,8 @@ docker inspect claw-chat-service | jq '.[0].State.Health'
 # Force health check run
 docker exec claw-chat-service wget -qO- http://localhost:4002/health
 ```
+
+## Screenshots first
+
+Read every screenshot the owner sends before opening a log, in time order: status bar, clock, address, loading or error state. Say a short
+guess, then look. The cause of a failed file list was once visible in the status bar while the server logs were being searched (2026-11-29).

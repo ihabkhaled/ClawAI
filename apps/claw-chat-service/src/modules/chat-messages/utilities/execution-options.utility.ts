@@ -50,6 +50,8 @@ export function resolveExecutionOptions(
       payload.selectedModel,
     ),
     applyShortResponseConstraint: fastPathEnabled,
+    // The normal chat answer may carry the provider's own tools; the chokepoint decides (VendorToolsManager).
+    vendorToolsOffer: true,
     ...(crawlRetrieval === undefined ? {} : { crawlRetrieval }),
     ...(payload.selectedProvider === FILE_GENERATION_PROVIDER
       ? { fileWriters: fileWriterOptionsFor(payload) }

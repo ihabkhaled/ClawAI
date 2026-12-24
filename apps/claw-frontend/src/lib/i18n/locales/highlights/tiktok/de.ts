@@ -52,10 +52,10 @@ export const highlightsTiktokDe: HighlightTiktokLocaleTranslation = {
     privacyLabel: 'Wer kann dieses Video ansehen',
     privacyPlaceholder: 'Wähle, wer zusehen darf',
     unauditedNote:
-      'Nur „Nur ich“ ist möglich: TikTok hat die App von ClawAI noch nicht geprüft. Dein TikTok-Konto muss beim Posten außerdem privat sein.',
+      'TikTok hat die Prüfung von ClawAI für öffentliche Posts noch nicht abgeschlossen, deshalb ist vorerst nur „Nur ich“ möglich, und dein TikTok-Konto muss beim Posten privat sein. Für einen öffentlichen Post lade den Clip herunter und lade ihn selbst in TikTok hoch.',
     brandedPrivateNote: 'Markeninhalte können nicht auf privat gestellt werden.',
     brandedUnaudited:
-      'Noch nicht verfügbar: Markeninhalte dürfen nicht privat sein, und bis TikTok die App geprüft hat, sind nur private Posts möglich.',
+      'Noch nicht verfügbar: Markeninhalte dürfen nicht privat sein, und bis TikTok das Audit von ClawAI abgeschlossen hat, sind nur private Posts möglich.',
     interactionsTitle: 'Anderen erlauben',
     allowComment: 'Kommentieren',
     allowDuet: 'Duett',
@@ -112,7 +112,32 @@ export const highlightsTiktokDe: HighlightTiktokLocaleTranslation = {
     postedAt: 'Gepostet am {time}',
     cancel: 'Post abbrechen',
     cancelError: 'Der Post konnte nicht abgebrochen werden.',
-    failReason: 'Grund von TikTok: {reason}',
+    failReason:
+      'Versuche es in einigen Minuten erneut, oder lade den Clip herunter und lade ihn in TikTok hoch. Code für den Support: {reason}',
+    failReasons: {
+      unaudited:
+        'TikTok hat die Prüfung von ClawAI für öffentliche Posts noch nicht abgeschlossen und nimmt vorerst nur private Posts an. Poste als „Nur ich“ mit einem auf privat gestellten TikTok-Konto, oder lade den Clip herunter und in TikTok selbst hoch.',
+      domainNotVerified:
+        'TikTok konnte die Download-Adresse von ClawAI nicht bestätigen. Das ist ein Einrichtungsproblem auf unserer Seite, nicht bei dir. Lade den Clip vorerst herunter und in TikTok hoch.',
+      videoPullFailed:
+        'TikTok konnte den Clip nicht herunterladen. Versuche es in einigen Minuten erneut.',
+      privacyMismatch:
+        'Die gewählte Sichtbarkeit ist in deinem TikTok-Konto nicht mehr verfügbar. Prüfe deine TikTok-Datenschutzeinstellungen und poste erneut.',
+      tooManyPosts:
+        'Dein TikTok-Konto hat das Tageslimit für Posts über Apps erreicht. Versuche es morgen erneut.',
+      banned:
+        'TikTok erlaubt diesem Konto keine Posts über Apps. Lade den Clip selbst in TikTok hoch.',
+      userCap:
+        'TikTok hat das Tageslimit für ClawAI-Posts erreicht. Versuche es morgen erneut oder lade den Clip herunter und in TikTok hoch.',
+      rateLimit:
+        'TikTok hat ClawAI gebeten, das Tempo zu drosseln. Versuche es in einigen Minuten erneut.',
+      videoRejected:
+        'TikTok hat diese Videodatei nicht akzeptiert (Format, Länge oder Bildrate). Lade den Clip herunter und versuche, ihn in TikTok hochzuladen.',
+      reconnect:
+        'TikTok erlaubt ClawAI nicht mehr, für dich zu posten. Verbinde dein TikTok-Konto erneut.',
+      cancelledAtTikTok: 'Der Post wurde bei TikTok abgebrochen.',
+      tiktokSide: 'TikTok hatte einen eigenen Fehler. Versuche es in einigen Minuten erneut.',
+    },
     processingHint: 'TikTok verarbeitet das Video. Das kann einige Minuten dauern.',
     publishedHint: 'Es kann einige Minuten dauern, bis es in deinem Profil erscheint.',
     untitledClip: 'Clip ohne Bildunterschrift',
@@ -138,9 +163,9 @@ export const highlightsTiktokDe: HighlightTiktokLocaleTranslation = {
     tiktokSecretRequired: 'Gib das Secret zu diesem Client-Schlüssel ein.',
     tiktokPullUrlPrefix: 'Download-Adresse, deren Domain TikTok verifizieren muss',
     tiktokCopyPullUrl: 'Download-Adresse kopieren',
-    tiktokAudited: 'TikTok hat diese App geprüft',
+    tiktokAudited: 'ClawAI hat das Audit der Content Posting API von TikTok bestanden',
     tiktokAuditedHint:
-      'Erst einschalten, wenn TikTok das Audit der Content Posting API bestätigt. Bis dahin werden nur Posts „Nur ich“ angenommen.',
+      'Das ist das Audit der Content Posting API von TikTok, nicht die App-Prüfung: Eine genehmigte App kann trotzdem ungeprüft sein. Lass es aus, bis TikTok das bestandene Audit meldet. Solange es aus ist, werden nur Posts „Nur ich“ angenommen, und ClawAI schaltet es selbst aus, wenn TikTok einen öffentlichen Post ablehnt.',
     tiktokNotConfigured: 'Nicht eingerichtet: Client-Schlüssel und Secret von TikTok fehlen',
     tiktokMissingKey: 'Der Client-Schlüssel fehlt.',
     tiktokMissingRedirect:
@@ -155,7 +180,8 @@ export const highlightsTiktokDe: HighlightTiktokLocaleTranslation = {
     tiktokStep4:
       'Verifiziere unter URL properties die Domain der unten gezeigten Download-Adresse (Domain-Form, DNS-TXT-Eintrag).',
     tiktokStep5: 'Füge Client-Schlüssel und Secret hier ein, schalte die App ein und speichere.',
-    tiktokStep6: 'Beantrage das Audit und schalte „geprüft“ erst ein, wenn es bestanden ist.',
+    tiktokStep6:
+      'Beantrage das Audit der Content Posting API (getrennt von der App-Prüfung) und schalte den Audit-Schalter erst ein, wenn TikTok das Bestehen meldet.',
     tiktokScheduleMaxGapMinutes: 'TikTok: größter Abstand zwischen Posts (Minuten)',
     tiktokDefaultGapMinutes: 'TikTok: vorgeschlagener Abstand zwischen Posts (Minuten)',
     tiktokScheduleMaxHoldHours: 'TikTok: längste Wartezeit bis zum Post (Stunden)',
@@ -188,7 +214,7 @@ export const highlightsTiktokDe: HighlightTiktokLocaleTranslation = {
     tiktokConsentRequired: 'Stimme vor dem Posten der Erklärung zu.',
     tiktokClipTooLong: 'Ein Clip ist länger, als dieses TikTok-Konto posten kann.',
     tiktokPrivateOnly:
-      'Bis TikTok die App geprüft hat, sind nur Posts „Nur ich“ von einem privaten Konto möglich.',
+      'TikTok hat die Prüfung von ClawAI für öffentliche Posts noch nicht abgeschlossen. Vorerst funktionieren nur Posts „Nur ich“ von einem privaten TikTok-Konto, oder lade den Clip herunter und in TikTok hoch.',
     tiktokDuplicate: 'Dieser Clip wartet bereits oder wurde auf diesem Konto gepostet.',
     tiktokPendingLimit: 'Zu viele Posts warten. Brich einen ab oder warte auf den Versand.',
     tiktokHoldExpired: 'Der Post konnte nicht rechtzeitig gesendet werden und wurde gestoppt.',

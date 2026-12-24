@@ -6,6 +6,7 @@ const httpPost = vi.fn();
 vi.mock('@claw/shared-utilities', async (importOriginal) => {
   const actual = await importOriginal<typeof SharedUtilities>();
   return {
+    getConnectorPreset: actual.getConnectorPreset,
     httpPost: (...args: unknown[]) => httpPost(...args),
     declaredHost: (url: string) => url,
     // The pin itself runs for real in `transcription-pinned.spec.ts`.

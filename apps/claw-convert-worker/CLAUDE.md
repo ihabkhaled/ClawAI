@@ -10,6 +10,8 @@ the frame and the client live in [`packages/shared-convert`](../../packages/shar
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `src/engines/index.ts`            | `ENGINE_LOADERS`: one lazy loader per engine id; it receives the job's setting values                                          |
 | `src/engines/<name>/`             | An engine (`FileEngine` from the shared contract)                                                                              |
+| `src/engines/motion/`             | **Heavy.** A storyboard (JSON) drawn into one MP4: `scenes/` draws, `styles/` is the one table of looks, ffmpeg joins          |
+| `src/engines/assemble/`           | **Heavy.** Clips, voice and music joined into one MP4: one size and rate, dips between clips, ducked music, burned captions    |
 | `src/core/http/`                  | `GET /api/v1/health`, `POST /api/v1/jobs`                                                                                      |
 | `src/core/jobs/`                  | One forked process per job, queue gate, output verification                                                                    |
 | `src/core/process/`               | `runTool`: argument arrays, no shell, clean environment, time, output and memory caps, kill tree                               |
@@ -37,6 +39,17 @@ the frame and the client live in [`packages/shared-convert`](../../packages/shar
    engine with `create<Name>Engine(values)`; the values come with each job. Off answers `ENGINE_UNAVAILABLE`.
 9. Set `sources` on an output made from some of the inputs only, so its provenance is exact.
 10. What `supports()` accepts must match the capability matrix in shared-types (`__tests__/matrix.spec.ts`).
+
+## The heavy line (drawn and joined videos)
+
+`motion` and `assemble` are the only engines that work for minutes. They have **their own gate** (`state.heavyGate`, `isHeavyEngine`
+in shared-convert), so a long render never holds up a short conversion, and a short conversion never waits for it; two heavy
+jobs queue behind each other (`convert.heavy.concurrency`, default 1). Their size, time, memory, input-file and height limits
+are `convert.heavy.*` (the job's limits); each engine adds its own `convert.motion.*` / `convert.assemble.*` numbers. Both are
+asked for **by name** (`explicit` rows in `matrix/compose.ts`, never picked by a format pair), only by file-service's compose
+route, with the storyboard or the join plan as input 0 (JSON) and every other input named with its asset id.
+The shapes, heights, frame rates, styles, scene kinds and moves are **one list** in `packages/shared-convert/src/motion`;
+`engines/motion/__tests__/shared-lists.spec.ts` fails when a table in the worker has another set.
 
 ## Order of a job
 
@@ -86,6 +99,11 @@ MSYS_NO_PATHCONV=1 docker exec -i -w /app claw-convert-smoke node --input-type=m
   < apps/claw-convert-worker/scripts/smoke.mjs
 docker rm -f claw-convert-smoke
 ```
+
+Real renders of the two heavy engines, with made-up pictures, tones and clips, Stop, the short-line check, seconds and
+peak memory, in the same container: `apps/claw-convert-worker/scripts/render-samples.mjs` (header says how; `ONLY=en15,ar15,wide60,join,styles,lane,stop`).
+Look at the contact sheets it writes: a person must see the frames (rule 65). Vitest inside the image: copy `/app` of the
+`builder` stage onto the `system` image and mount `tools/`; `npx` is not in the image, call `node /app/node_modules/vitest/vitest.mjs run`.
 
 The specs that need `qpdf`, poppler or `7zz` skip on Windows. Run them with the `builder` stage's `/app` copied
 onto the `system` image and `tools/` mounted.

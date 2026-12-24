@@ -72,7 +72,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-auth-service",
-      "endpointCount": 188,
+      "endpointCount": 190,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -90,6 +90,7 @@
         "AbuseSuspension",
         "BannedDeviceMark",
         "CreditFreeAllowanceUsage",
+        "CreditLateSettle",
         "CreditLedgerEntry",
         "CreditPackage",
         "CreditPackageVersion",
@@ -132,7 +133,7 @@
         "UserPlanAssignment",
         "WeightedUsageRecord"
       ],
-      "testFiles": 352,
+      "testFiles": 359,
       "testRunner": "vitest"
     },
     {
@@ -142,6 +143,7 @@
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
+        "@claw/shared-convert",
         "@claw/shared-entitlements",
         "@claw/shared-rabbitmq",
         "@claw/shared-settings",
@@ -163,12 +165,13 @@
         "ChatThread",
         "FileDeliveryRecord",
         "MessageAttachment",
+        "PaygPendingFinalize",
         "PromptTemplate",
         "TunableSetting",
         "TunableSettingHistory",
         "TurnCharge"
       ],
-      "testFiles": 623,
+      "testFiles": 692,
       "testRunner": "vitest"
     },
     {
@@ -195,7 +198,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-connector-service",
-      "endpointCount": 31,
+      "endpointCount": 33,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -216,7 +219,7 @@
         "ConnectorProviderDefinition",
         "ModelSyncRun"
       ],
-      "testFiles": 77,
+      "testFiles": 81,
       "testRunner": "vitest"
     },
     {
@@ -251,7 +254,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-file-service",
-      "endpointCount": 51,
+      "endpointCount": 55,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -272,12 +275,13 @@
         "DeletedAccount",
         "File",
         "FileChunk",
+        "PaygPendingFinalize",
         "PublishedArtifact",
         "TranscriptionPlatformCost",
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 197,
+      "testFiles": 208,
       "testRunner": "vitest"
     },
     {
@@ -300,12 +304,15 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-image-service",
-      "endpointCount": 30,
+      "endpointCount": 42,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
+        "@claw/shared-convert",
         "@claw/shared-entitlements",
         "@claw/shared-rabbitmq",
+        "@claw/shared-settings",
+        "@claw/shared-settings-nest",
         "@claw/shared-types",
         "@claw/shared-utilities"
       ],
@@ -319,10 +326,15 @@
         "ImageGeneration",
         "ImageGenerationAsset",
         "ImageGenerationEvent",
+        "PaygPendingFinalize",
+        "TunableSetting",
+        "TunableSettingHistory",
         "VideoGeneration",
-        "VideoGenerationAsset"
+        "VideoGenerationAsset",
+        "VideoProject",
+        "VideoShot"
       ],
-      "testFiles": 67,
+      "testFiles": 120,
       "testRunner": "vitest"
     },
     {
@@ -434,7 +446,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 355,
+      "testFiles": 357,
       "testRunner": "vitest"
     },
     {
@@ -574,7 +586,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-plugin-service",
-      "endpointCount": 63,
+      "endpointCount": 79,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -596,20 +608,27 @@
         "PluginAdminAudit",
         "PluginCatalogEntry",
         "PluginChatConsent",
+        "PluginConnectRequest",
         "PluginConsentRequest",
         "PluginCredential",
         "PluginHostRule",
         "PluginImportAudit",
         "PluginImportDraft",
         "PluginInstall",
+        "PluginInstallTool",
         "PluginInvocation",
+        "PluginOAuthApp",
+        "PluginOAuthAppSlug",
+        "PluginOAuthDiscovery",
         "PluginOAuthState",
+        "PluginRunClaim",
         "PluginSetting",
         "PluginTool",
         "PluginToolConsent",
+        "PluginToolPermission",
         "PluginVersion"
       ],
-      "testFiles": 107,
+      "testFiles": 157,
       "testRunner": "vitest"
     },
     {
@@ -710,7 +729,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 177,
+      "testFiles": 185,
       "testRunner": "vitest"
     },
     {

@@ -127,6 +127,10 @@ Materialized learned topic aggregates across models.
 
 Versioned prompt-consumable snapshots of the current education state.
 
+### model_cost_versions: code run rate (2026-12-24)
+
+Migration `20261224120000_model_cost_code_run_rate`: one nullable column, `code_run_per_unit_micro_usd` (BIGINT). NULL means no rate is published, 0 means known zero (for example Gemini code runs); the vendor code tool is offered only when a rate exists. The vendor search rate sits in the same table. The new prices themselves (sized video keys `<model>@<height>p`, transcription, decision, vendor tool rows) are seed constants (seed version 22), not a migration.
+
 ---
 
 ## Enums

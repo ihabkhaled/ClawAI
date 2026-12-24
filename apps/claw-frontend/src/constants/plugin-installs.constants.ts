@@ -71,12 +71,52 @@ export const PLUGIN_SETTING_LABEL_KEYS: Record<string, string> = {
   'rate.perUserConcurrent': 'pluginsInstall.admin.setting.ratePerUserConcurrent',
 };
 
+/**
+ * The unit word of each numeric plugin setting, in the English the shared unit dictionary is keyed by
+ * (`REGISTRY_SETTING_UNIT_TRANSLATIONS`). A flag has no unit.
+ */
+export const PLUGIN_SETTING_UNITS: Record<string, string> = {
+  'loop.maxRounds': 'rounds',
+  'loop.maxCallsPerTurn': 'calls',
+  'call.timeoutMs': 'ms',
+  'call.maxResultBytes': 'bytes',
+  'invocations.retentionDays': 'days',
+  'rate.perUserPerMinute': 'requests',
+  'rate.perUserConcurrent': 'requests',
+  'oauth.discoveryTimeoutMs': 'ms',
+  'oauth.discoveryCacheHours': 'hours',
+  'platforms.bulkProbeMaxPerRun': 'count',
+  'platforms.userToolsMax': 'count',
+  'connections.requestTtlMinutes': 'minutes',
+  'connections.maxPlatformsPerTurn': 'count',
+  'connections.maxCandidates': 'count',
+  'agentTools.maxTools': 'count',
+  'agentTools.descriptionMaxChars': 'characters',
+  'agentTools.labelMaxChars': 'characters',
+  'agentTools.installsMax': 'count',
+  'agentTools.serversMax': 'count',
+  'connections.waitPollMs': 'ms',
+  'connections.catalogCacheMs': 'ms',
+  'connections.listMax': 'count',
+  'connections.pollFastMs': 'ms',
+  'connections.pollSlowMs': 'ms',
+  'connections.pollFastWindowMs': 'ms',
+  'connections.pollMaxMs': 'ms',
+  'connections.lingerMs': 'ms',
+  'connections.closeDelayMs': 'ms',
+  'runLedger.retentionMinutes': 'minutes',
+  'runLedger.waitSeconds': 'seconds',
+  'runLedger.staleClaimSeconds': 'seconds',
+  'runLedger.replayMaxBytes': 'bytes',
+};
+
 /** A numeric setting is a whole number in this range unless a key has its own bounds. */
 export const PLUGIN_SETTING_DEFAULT_BOUNDS = { min: 1, max: 100_000_000 } as const;
 
 /**
- * Integer bounds per admin setting. They equal the plugin service's PLUGIN_SETTING_RULES; a
- * test reads that file and pins every range, so the two cannot drift apart.
+ * Integer bounds of the first seven admin settings, kept as the fallback. Every setting the plugin
+ * service lists now carries its own `min` and `max` (rule 76: the server owns the bounds), and a
+ * key added after these seven has no entry here. A test pins these seven to the service's rules.
  */
 export const PLUGIN_SETTING_BOUNDS: Record<string, { min: number; max: number }> = {
   'loop.maxRounds': { min: 1, max: 10 },

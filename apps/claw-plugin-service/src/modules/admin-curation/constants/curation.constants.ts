@@ -48,3 +48,7 @@ export const REJECTABLE_FROM: readonly ServerState[] = [
   ServerState.NEEDS_REVIEW,
   ServerState.APPROVED,
 ];
+
+/** What a seeded stand-in tool says until the real tools are read. */
+export const CURATED_PLACEHOLDER_DESCRIPTION =
+  'Placeholder. Run "Check and publish all ready platforms" or Preview tools to replace it with the real tools.';

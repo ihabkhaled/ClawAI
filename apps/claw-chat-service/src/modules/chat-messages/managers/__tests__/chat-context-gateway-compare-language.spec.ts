@@ -244,6 +244,36 @@ describe('Compare reads the current turn language for a crawled article, not onl
     expect(lastUser).toContain('عن ماذا تتحدث هذه المقالة؟');
   });
 
+  it("keeps an ordinary chat's web sources from deciding the language", async () => {
+    const { gateway, contextAssemblyManager } = buildGateway([
+      turn('m1', 'USER', 'wie viel kostet netflix'),
+      turn('m2', 'ASSISTANT', 'Netflix kostet in Deutschland 6,99 Euro.'),
+      turn('m3', 'USER', 'ok and hbo max?'),
+    ]);
+    const { context } = await gateway.build({
+      userId: 'user-1',
+      threadId: 'thread-1',
+      surface: ChatSurface.COMPARE,
+    });
+    const source = {
+      url: 'https://example.test/preise',
+      title: 'HBO Max Preise',
+      snippet: 'Das Abo kostet 5,99 Euro im Monat.',
+      extractedText: 'Das Abo kostet 5,99 Euro im Monat.',
+    };
+    const searched = {
+      ...context,
+      researchRequested: true,
+      researchEvidence: [source] as unknown as typeof context.researchEvidence,
+    };
+
+    const messages = contextAssemblyManager.buildChatMessages(searched);
+    const lastUser = String(messages.at(-1)?.content);
+
+    expect(String(messages[0]?.content)).toContain('5,99 Euro');
+    expect(lastUser).toMatch(/Write the whole answer in English, [^\n]+$/u);
+  });
+
   it('does not override a language note the turn already earned from a linked video', async () => {
     const { gateway } = buildGateway([
       turn('m1', 'USER', `What is this video about? ${PAGE}`, { mediaLinks: [link()] }),
@@ -350,7 +380,7 @@ describe('Compare answers a plain question in its own language when an older cha
 
     expect(lastUser).toContain('these words of the user: "no they could be less, 1 TB"');
     expect(lastUser).toContain('also when earlier messages');
-    expect(lastUser).toContain('otherwise Arabic');
+    expect(lastUser).toContain('such as ok), reply in Arabic.');
     expect(lastUser).not.toContain('{FALLBACK}');
   });
 
@@ -363,7 +393,7 @@ describe('Compare answers a plain question in its own language when an older cha
     );
 
     expect(JSON.stringify(contextAssemblyManager.buildChatMessages(bundle.context))).toContain(
-      'otherwise Japanese',
+      'not written by the user: reply in Japanese.',
     );
   });
 });

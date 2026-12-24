@@ -10,7 +10,7 @@ export class AccountDeletionService {
   constructor(private readonly repository: AccountDeletionRepository) {}
 
   /**
-   * Deletes the user's generated images, videos and audio. Throws on a bad event, a repository
+   * Deletes the user's generated images, videos, audio and video projects. Throws on a bad event, a repository
    * failure or an unfinished purge, so the broker retries. The log carries the event id and
    * counts, never the account id.
    */
@@ -19,9 +19,14 @@ export class AccountDeletionService {
     if (!parsed.success) throw new Error('Invalid user deletion event');
     const counts = await this.repository.deleteAllForUser(parsed.data.userId);
     this.logger.log(
-      `handle: event=${parsed.data.eventId} round=${String(parsed.data.round ?? 0)} images=${String(counts.images.removed)} videos=${String(counts.videos.removed)} audios=${String(counts.audios.removed)}`,
+      `handle: event=${parsed.data.eventId} round=${String(parsed.data.round ?? 0)} images=${String(counts.images.removed)} videos=${String(counts.videos.removed)} audios=${String(counts.audios.removed)} videoProjects=${String(counts.videoProjects.removed)}`,
     );
-    if (counts.images.exhausted || counts.videos.exhausted || counts.audios.exhausted) {
+    if (
+      counts.images.exhausted ||
+      counts.videos.exhausted ||
+      counts.audios.exhausted ||
+      counts.videoProjects.exhausted
+    ) {
       throw new Error('Account deletion incomplete: batch cap reached');
     }
   }

@@ -55,6 +55,7 @@ import {
   httpRequest,
   mapResearchModeToWorkflow,
 } from '../../../common/utilities';
+import { toPostgresSafeText } from '../../../common/utilities/postgres-safe-text.utility';
 import { MemoryRecordType } from '../../../common/enums/memory-record-type.enum';
 import { ResearchMode } from '../../../common/enums/research-mode.enum';
 import {
@@ -73,6 +74,7 @@ import {
   APPROX_CHARS_PER_TOKEN,
   PROMPT_MEMORY_LIMIT,
   WORKSPACE_CONTEXT_LIMIT,
+  WORKSPACE_SEARCH_QUERY_MAX_CHARS,
 } from '../../../common/constants';
 import { type ChatMessage, MessageRole, RoutingMode } from '../../../generated/prisma';
 import {
@@ -180,6 +182,7 @@ import {
   linkedLanguageNoteFields,
 } from '../utilities/media-link-block.utility';
 import { linkedMediaFileIds, threadMediaLinks } from '../utilities/media-link.utility';
+import { newPluginTaint } from '../utilities/plugin-taint.utility';
 import { rememberedVideoObservations } from '../utilities/video-observation-memory.utility';
 
 @Injectable()
@@ -425,7 +428,7 @@ export class ContextAssemblyManager {
       provider: threadSettings?.provider ?? null,
       requestedOutputTokens: threadSettings?.maxTokens ?? null,
       systemOverheadTokens,
-      toolOverheadTokens: 0,
+      toolOverheadTokens: threadSettings?.reservedPromptTokens ?? 0,
     });
     // Cross-thread material is retrieved AFTER the budget is known, and spends
     // from it rather than being added on top. It is bounded to a small share:
@@ -434,10 +437,7 @@ export class ContextAssemblyManager {
     const crossThread = await this.crossThread.retrieve({
       userId,
       currentThreadId: threadMessages.at(-1)?.threadId ?? '',
-      // Other threads' messages are account memory in all but name: a stored
-      // marker from an old chat reached a `useMemory: false` agent run this way
-      // (1 in 3 runs) while the memory block itself was correctly empty.
-      enabled: threadSettings?.useCrossThreadContext === true && threadSettings.useMemory !== false,
+      ...this.crossThreadAccess(threadSettings),
       intent: lastUserContent,
       availableInputTokens: modelBudget.availableInputTokens,
     });
@@ -463,6 +463,20 @@ export class ContextAssemblyManager {
       crossThread,
       selected,
     };
+  }
+
+  /** Whether the user's other conversations may be read here, and the most they may add. */
+  private crossThreadAccess(settings: ThreadSettings | undefined): {
+    enabled: boolean;
+    maxTokens?: number;
+  } {
+    // Other threads' messages are account memory in all but name: a stored
+    // marker from an old chat reached a `useMemory: false` agent run this way
+    // (1 in 3 runs) while the memory block itself was correctly empty.
+    const enabled = settings?.useCrossThreadContext === true && settings.useMemory !== false;
+    return settings?.crossThreadMaxTokens === undefined
+      ? { enabled }
+      : { enabled, maxTokens: settings.crossThreadMaxTokens };
   }
 
   private logResearchAssembly(prepared: PreparedContextAssembly): void {
@@ -506,6 +520,8 @@ export class ContextAssemblyManager {
     } = prepared;
     return {
       userId,
+      // The run's one taint flag (N1): built once here, shared by every copy of this context.
+      pluginTaint: newPluginTaint(),
       ...(mediaLinkEvidence === undefined ? {} : { mediaLinkEvidence }),
       ...(linkedIds === undefined ? {} : { linkedMediaFileIds: linkedIds }),
       ...(linkedLanguageNote === undefined
@@ -1046,9 +1062,8 @@ ${citation.snippet ?? ''}`);
    * Last of all, so no excerpt, memory, caption or crawled page stands after it and decides the language instead.
    * Fires for a linked video/post, for excerpts of the user's older chats, AND for the web-research evidence Compare,
    * Consensus, Escalation and the labs fold in via `injectResearchEvidenceIntoContext` (`researchGroundingInjected`)
-   * — never through `mediaLinkEvidence`, since that evidence is gathered outside this class entirely. Deliberately
-   * NOT every research turn: a chat turn's OWN AUTO research (`researchEvidence`/`researchRequested`, handled inside
-   * `assemble()` before this budget is final) is a larger, separate surface and stays out of this patch's scope.
+   * — never through `mediaLinkEvidence`, since that evidence is gathered outside this class entirely — and not for
+   * a chat turn's own web sources: this rule would overflow a small window there, so the note on the turn covers them.
    */
   private pushLinkedMediaLanguage(parts: string[], context: AssembledContext, prefix = ''): void {
     if (
@@ -1858,7 +1873,15 @@ ${reminder}`;
   }
 
   private async fetchWorkspaceContext(userId: string, query: string): Promise<WorkspaceCitation[]> {
-    if (query.length < 2) {
+    // Trimmed before the cut, so leading blank space never becomes the whole search. A half emoji left
+    // at the cut is dropped: replaced, it would stop the substring match from ever matching.
+    const searchText = toPostgresSafeText(
+      query
+        .trim()
+        .slice(0, WORKSPACE_SEARCH_QUERY_MAX_CHARS)
+        .replace(/[\uD800-\uDBFF]$/u, ''),
+    );
+    if (searchText.length < 2) {
       this.logger.debug('fetchWorkspaceContext: query too short — skipping');
       return [];
     }
@@ -1874,7 +1897,12 @@ ${reminder}`;
         url,
         method: 'POST',
         headers: { Authorization: buildInterServiceAuthHeader() },
-        body: { query, userId, limit: WORKSPACE_CONTEXT_LIMIT },
+        body: {
+          // The search is a substring match: whatever holds the whole turn also holds its start.
+          query: searchText,
+          userId,
+          limit: WORKSPACE_CONTEXT_LIMIT,
+        },
         timeoutMs: 5_000,
       });
 

@@ -12,8 +12,8 @@ import {
   MAX_SCOPES_PER_MANIFEST,
   MAX_TOOLS_PER_MANIFEST,
   MAX_URL_LENGTH,
+  OAUTH_SCOPE_PATTERN,
   PUBLISHER_MAX,
-  SCOPE_ID_PATTERN,
   SLUG_PATTERN,
   TOOL_DESCRIPTION_MAX,
   TOOL_NAME_PATTERN,
@@ -30,6 +30,7 @@ import {
   ADMIN_NOTES_MAX,
   AUDIT_PAGE_DEFAULT,
   AUDIT_PAGE_MAX,
+  CURATED_LIST_MAX,
   PLAN_SLUG_PATTERN,
   PLAN_SLUGS_MAX,
   PROBE_CREDENTIAL_MAX,
@@ -59,9 +60,11 @@ const authSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal(AuthKind.OAUTH2_PKCE),
     oauth: z.strictObject({
-      authorizeUrl: z.string().max(MAX_URL_LENGTH),
-      tokenUrl: z.string().max(MAX_URL_LENGTH),
-      scopes: z.array(z.string().regex(SCOPE_ID_PATTERN)).max(MAX_SCOPES_PER_MANIFEST),
+      authorizeUrl: z.string().max(MAX_URL_LENGTH).optional(),
+      tokenUrl: z.string().max(MAX_URL_LENGTH).optional(),
+      /** True when the sign-in addresses come from the server's own metadata at connect time. */
+      discovery: z.literal(true).optional(),
+      scopes: z.array(z.string().regex(OAUTH_SCOPE_PATTERN)).max(MAX_SCOPES_PER_MANIFEST),
       clientId: z.string().regex(OAUTH_CLIENT_ID_PATTERN).optional(),
     }),
   }),
@@ -121,6 +124,15 @@ export const listCuratedQuerySchema = z.strictObject({
     .transform((value) => value === 'true'),
 });
 
+export const publishReadyBodySchema = z.strictObject({
+  /** Report what would be published without writing anything. */
+  dryRun: z.boolean().default(false),
+  /** Publish platforms that list their tools only after sign-in (read later with each user's own connection). */
+  includeSignInOnly: z.boolean().default(true),
+  /** Only these platforms, so an administrator can prove a few before the rest is offered. Left out: every ready one. */
+  slugs: z.array(z.string().regex(SLUG_PATTERN)).min(1).max(CURATED_LIST_MAX).optional(),
+});
+
 export const curatedStateBodySchema = z.strictObject({ enabled: z.boolean() });
 
 export const serversQuerySchema = z.strictObject({
@@ -160,6 +172,7 @@ export type CreateCuratedBody = z.infer<typeof createCuratedBodySchema>;
 export type UpdateCuratedBody = z.infer<typeof updateCuratedBodySchema>;
 export type PreviewCuratedBody = z.infer<typeof previewCuratedBodySchema>;
 export type ListCuratedQuery = z.infer<typeof listCuratedQuerySchema>;
+export type PublishReadyBody = z.infer<typeof publishReadyBodySchema>;
 export type CuratedStateBody = z.infer<typeof curatedStateBodySchema>;
 export type ServersQuery = z.infer<typeof serversQuerySchema>;
 export type RejectServerBody = z.infer<typeof rejectServerBodySchema>;

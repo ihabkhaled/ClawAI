@@ -37,6 +37,8 @@ import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translat
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
 import { platformModelsFa } from './platform-models/fa';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
+import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
+import { PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS } from './plugin-connection-categories-translations';
 import { PLUGIN_CONSENT_TRANSLATIONS } from './plugin-consent-translations';
 import { PLUGIN_IMPORT_TRANSLATIONS } from './plugin-import-translations';
 import { PLUGIN_OAUTH_TRANSLATIONS } from './plugin-oauth-translations';
@@ -73,12 +75,14 @@ import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translatio
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
 import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
+import { videoProjectFa } from './video-project/fa';
 
 export const fa: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.fa,
   pluginsAdminCatalog: PLUGINS_ADMIN_CATALOG_TRANSLATIONS.fa,
   pluginChat: PLUGIN_CHAT_TRANSLATIONS.fa,
   pluginConsent: PLUGIN_CONSENT_TRANSLATIONS.fa,
+  pluginConnect: PLUGIN_CONNECT_TRANSLATIONS.fa,
   threadTime: THREAD_TIME_TRANSLATIONS.fa,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.fa,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.fa,
@@ -91,6 +95,7 @@ export const fa: TranslationDictionary = {
   pluginImport: PLUGIN_IMPORT_TRANSLATIONS.fa,
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.fa,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.fa,
+  pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.fa,
   featureAccess: featureAccessFa,
   deepResearchPlan: deepResearchPlanFa,
   platformModels: platformModelsFa,
@@ -1345,6 +1350,13 @@ export const fa: TranslationDictionary = {
     provenanceLatency: 'تأخیر',
     provenanceInputTokens: 'توکن های ورودی',
     provenanceOutputTokens: 'توکن های خروجی',
+    provenanceRunInputTokens: 'توکن‌های ورودی، کل درخواست',
+    provenanceRunOutputTokens: 'توکن‌های خروجی، کل درخواست',
+    provenanceRunSteps: 'مراحل مدل',
+    provenanceLastStepInputTokens: 'توکن‌های ورودی، آخرین مرحله (آنچه پنجرهٔ مدل در خود داشت)',
+    provenanceLastStepOutputTokens: 'توکن‌های خروجی، آخرین مرحله',
+    provenanceRunNote:
+      'هر مرحله کل گفتگو را دوباره برای مدل می‌فرستد، پس مجموع درخواست از آخرین مرحله بزرگ‌تر است.',
     provenanceEstimatedCost: 'هزینه تخمینی',
     provenanceRoutingMode: 'حالت مسیریابی',
     provenanceFallbackUsed: 'بازگشتی استفاده شده است',
@@ -1396,6 +1408,15 @@ export const fa: TranslationDictionary = {
         invalid: 'ماسک با تصویر همخوانی ندارد. دوباره آن را رسم کنید و بفرستید.',
         notSupported:
           'مدل انتخاب‌شده نمی‌تواند بخشی از تصویر را ویرایش کند. مدل ویرایش تصویری که از ماسک پشتیبانی می‌کند انتخاب کنید یا بدون ماسک بفرستید.',
+        tooMany:
+          'این مدل حداکثر {max} تصویر را می‌تواند استفاده کند. چند تصویر را حذف کنید و دوباره بفرستید.',
+        tooManyNoMax:
+          'تعداد تصاویر پیوست‌شده بیشتر از حدی است که این مدل می‌تواند استفاده کند. چند تصویر را حذف کنید و دوباره بفرستید.',
+        picturesOff: 'ساخت تصویر فعلاً خاموش است. بعداً دوباره تلاش کنید.',
+        contentNotAllowed:
+          'این درخواست محتوایی می‌خواهد که ما نمی‌سازیم: محتوای جنسی درباره افراد واقعی، یا محتوای جنسی، آزارگرانه یا سوءاستفاده‌گرانه درباره کودکان و نوجوانان.',
+        contentCheckUnavailable:
+          'بررسی ایمنی اکنون در دسترس نیست، بنابراین ویدیو شروع نشد و هزینه‌ای کسر نشد. کمی بعد دوباره تلاش کنید.',
       },
     },
     attachFiles: 'فایل ها را ضمیمه کنید',
@@ -5114,6 +5135,7 @@ export const fa: TranslationDictionary = {
   highlightPlans: highlightPlansFa,
   highlights: highlightsFa,
   speechCosts: speechCostsFa,
+  videoProject: videoProjectFa,
   live: LIVE_TRANSLATIONS.fa,
   mediaUi: MEDIA_UI_TRANSLATIONS.fa,
   smartRouterAdmin: SMART_ROUTER_ADMIN_TRANSLATIONS.fa,

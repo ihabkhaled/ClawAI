@@ -97,6 +97,8 @@ export const HIGHLIGHT_POLICY_BOUNDS: Required<HighlightPolicyBounds> = {
     tiktokMaxPostAttempts: between(1, 10),
     tiktokProcessingTimeoutHours: between(1, 48),
     tiktokRetryDelayMinutes: between(1, 60),
+    // Under half, a drifted match would be trusted and a cut could fall inside a word.
+    providerWordMinMatchPercent: between(50, 100),
   },
   global: {
     minClipMs: clipMs,

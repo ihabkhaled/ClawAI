@@ -234,3 +234,40 @@ describe('ModelCapabilityClient.resolvePromptCaching (F093)', () => {
     ).toBe(false);
   });
 });
+
+describe('ModelCapabilityClient.resolveSupportsTools', () => {
+  const row = (modelKey: string, supportsTools?: boolean): Record<string, unknown> => ({
+    provider: 'OPENROUTER',
+    modelKey,
+    ...(supportsTools === undefined ? {} : { supportsTools }),
+  });
+
+  beforeEach(() => {
+    ModelCapabilityClient.invalidate();
+    httpRequest.mockReset();
+    appConfigGet.mockReturnValue({ CONNECTOR_SERVICE_URL: 'http://connector:4003' });
+  });
+
+  it.each([
+    ['with-tools', true],
+    ['without-tools', false],
+    ['older-service-row', false],
+    ['not-in-the-catalog', false],
+  ])('%s -> %s', async (model, expected) => {
+    httpRequest.mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: {
+        models: [row('with-tools', true), row('without-tools', false), row('older-service-row')],
+      },
+    });
+    expect(await new ModelCapabilityClient().resolveSupportsTools('OPENROUTER', model)).toBe(
+      expected,
+    );
+  });
+
+  it('is no, never an error, while the snapshot is unavailable', async () => {
+    httpRequest.mockRejectedValue(new Error('connector down'));
+    expect(await new ModelCapabilityClient().resolveSupportsTools('OPENROUTER', 'x')).toBe(false);
+  });
+});

@@ -2,6 +2,10 @@ import { MediaLinkFailureCode } from '@claw/shared-types';
 
 import { MediaLinkOrigin } from '../../../common/enums/media-link-origin.enum';
 import {
+  ACRONYM_PATTERN,
+  DIGIT_AS_LETTER_PATTERN,
+  FOLLOW_UP_WORDS,
+  LANGUAGE_NEUTRAL_WORDS,
   LINKED_MEDIA_CAPTIONS_LABEL,
   LINKED_MEDIA_CAPTIONS_UNREAD_LINE,
   LINKED_MEDIA_CLOSING_TAG_DEFANGED,
@@ -25,7 +29,12 @@ import {
   LINKED_MEDIA_TAG,
   LINKED_MEDIA_TIMES_ASK,
   LINKED_MEDIA_TRANSCRIPT_REASONS,
+  LINKED_MEDIA_TURN_LANGUAGE_CLOSING,
+  LINKED_MEDIA_TURN_LANGUAGE_EARLIER,
   LINKED_MEDIA_TURN_LANGUAGE_LINK_ONLY,
+  LINKED_MEDIA_TURN_LANGUAGE_NAME_ONLY,
+  LINKED_MEDIA_TURN_LANGUAGE_NO_WORDS,
+  LINKED_MEDIA_TURN_LANGUAGE_SEEN,
   LINKED_MEDIA_TURN_LANGUAGE_WORDS,
   LINKED_MEDIA_TURN_WORDS_MAX_CHARS,
   LINKED_MEDIA_WATCHED,
@@ -42,12 +51,17 @@ import {
   PLATFORM_CONTENT_TEXT_LABEL,
   PLATFORM_CONTENT_TRANSCRIPT_LABEL,
   PLATFORM_CONTENT_UNREAD_LINE,
+  QUOTED_TEXT_PATTERN,
   SEARCHED_VIDEOS_NOTE,
+  SEEN_LANGUAGE_DECIDING_SCORE,
+  SEEN_LANGUAGE_MAX_WORDS,
   WRITTEN_WEB_ADDRESS_PATTERN,
 } from '../constants/media-link.constants';
 import { APP_LANGUAGES } from '../constants/harness-language.constants';
 import type { StoredMediaLink } from '../types/media-link-turn.types';
 import { currentAppLanguage } from './app-language.utility';
+import { DEEP_RESEARCH_LATIN_WORDS } from '../constants/deep-research-language.constants';
+import { earlierLanguageOf, languageOfText, namesLanguage } from './deep-research-language.utility';
 import { languageNameOf } from './harness-language.utility';
 import { mediaLinkAddress, mediaLinkSiteName } from './media-link.utility';
 import { fitTextsByRelevance } from './relevant-chunks.utility';
@@ -313,11 +327,51 @@ export function formatMediaLinkBlock(
 }
 
 /**
+ * Whether a few words are only a name, a number or a word every language uses ("BTC", "iphone 18", "ok", "pdf"), so they
+ * show no language. More than three words make a sentence. A number beside a word counts: a model name is far more common than "page 2".
+ */
+function isNameOnly(words: string): boolean {
+  const tokens = words.split(' ').map((word) => word.replaceAll(/^\P{L}+|[^\p{L}\p{N}]+$/gu, ''));
+  const isNeutral = (word: string): boolean =>
+    ACRONYM_PATTERN.test(word) || LANGUAGE_NEUTRAL_WORDS.has(word.toLowerCase());
+  return (
+    tokens.at(3) === undefined &&
+    languageOfText(words) === undefined &&
+    !DIGIT_AS_LETTER_PATTERN.test(words) &&
+    (/\p{N}/u.test(words) || tokens.every((word) => isNeutral(word)))
+  );
+}
+
+/**
+ * The Latin-script language a short message is plainly in (another script shows its own). Undefined when code cannot be
+ * sure, when the message may quote other text, and when it names a language, because it may ask for that one.
+ */
+function seenLanguageOf(message: string, words: string): string | undefined {
+  const tokens = words.toLowerCase().split(' ');
+  if (
+    tokens.length > SEEN_LANGUAGE_MAX_WORDS ||
+    QUOTED_TEXT_PATTERN.test(message) ||
+    namesLanguage(message)
+  ) {
+    return undefined;
+  }
+  const read = languageOfText(words, SEEN_LANGUAGE_DECIDING_SCORE);
+  if (read !== undefined) {
+    return DEEP_RESEARCH_LATIN_WORDS.has(read) ? read : undefined;
+  }
+  const opening = tokens
+    .slice(0, 2)
+    .map((token) => FOLLOW_UP_WORDS.get(token))
+    .find((tag) => tag !== undefined);
+  return opening !== undefined && languageOfText(words) === opening ? opening : undefined;
+}
+
+/**
  * The answer-language note for a user message, or null: the platform's own note about searched videos
- * and a message with neither words nor a link get none.
+ * and an empty message get none.
  */
 function linkedMediaLanguageReminder(message: string, fallback: string): string | null {
-  if (message === SEARCHED_VIDEOS_NOTE) {
+  if (message === SEARCHED_VIDEOS_NOTE || message.trim().length === 0) {
     return null;
   }
   const words = message
@@ -326,21 +380,32 @@ function linkedMediaLanguageReminder(message: string, fallback: string): string 
     .trim();
   if (/\p{L}/u.test(words)) {
     const quoted = JSON.stringify(words.slice(0, LINKED_MEDIA_TURN_WORDS_MAX_CHARS));
-    return LINKED_MEDIA_TURN_LANGUAGE_WORDS.replace('{FALLBACK}', () => fallback).replace(
-      '{WORDS}',
-      () => quoted,
-    );
+    const note = isNameOnly(words)
+      ? LINKED_MEDIA_TURN_LANGUAGE_NAME_ONLY
+      : LINKED_MEDIA_TURN_LANGUAGE_WORDS;
+    const seen = seenLanguageOf(message.trim(), words);
+    const reminder = note
+      .replace('{FALLBACK}', () => fallback)
+      .replace('{SEEN}', () =>
+        seen === undefined
+          ? ''
+          : LINKED_MEDIA_TURN_LANGUAGE_SEEN.replace('{LANGUAGE}', () => languageNameOf(seen)),
+      )
+      .replace('{WORDS}', () => quoted);
+    return seen === undefined
+      ? reminder
+      : `${reminder}\n${LINKED_MEDIA_TURN_LANGUAGE_CLOSING.replace('{LANGUAGE}', () => languageNameOf(seen))}`;
   }
-  return words === message.trim()
-    ? null
-    : LINKED_MEDIA_TURN_LANGUAGE_LINK_ONLY.replace('{FALLBACK}', () => fallback);
+  const note =
+    words.length === 0 ? LINKED_MEDIA_TURN_LANGUAGE_LINK_ONLY : LINKED_MEDIA_TURN_LANGUAGE_NO_WORDS;
+  return note.replace('{FALLBACK}', () => fallback);
 }
 
 /**
  * The language the app is shown in, by its English name: this request's (a mode answers inside it), else the one stored
  * with the message (an ordinary answer runs from the queue), else English.
  */
-function fallbackLanguageOf(metadata: unknown): string {
+function appLanguageNameOf(metadata: unknown): string {
   const stored: unknown =
     typeof metadata === 'object' && metadata !== null
       ? Reflect.get(metadata, 'appLanguage')
@@ -349,18 +414,36 @@ function fallbackLanguageOf(metadata: unknown): string {
   return languageNameOf(currentAppLanguage() ?? known ?? 'en');
 }
 
+/**
+ * What to answer in when the newest message shows no language ("ok", an emoji): the language the user's earlier messages
+ * are in, named here so the model does not have to work it out; when they show none either, the app's.
+ */
+function fallbackLanguageOf(
+  earlier: readonly { role: string; content: string }[],
+  metadata: unknown,
+): string {
+  const shown = earlierLanguageOf(earlier);
+  if (shown !== undefined) {
+    return languageNameOf(shown);
+  }
+  const app = appLanguageNameOf(metadata);
+  return earlier.some((message) => message.role === 'USER')
+    ? LINKED_MEDIA_TURN_LANGUAGE_EARLIER.replace('{APP}', () => app)
+    : app;
+}
+
 /** The note for the user's latest stored message, as a context field; empty when it earns none. */
 export function linkedLanguageNoteFields(
   messages: readonly { id: string; role: string; content: string; metadata?: unknown }[],
 ): { linkedLanguageNote?: { messageId: string; note: string } } {
-  const asked = [...messages].reverse().find((message) => message.role === 'USER');
-  const note =
-    asked === undefined
-      ? null
-      : linkedMediaLanguageReminder(asked.content, fallbackLanguageOf(asked.metadata));
-  return asked === undefined || note === null
-    ? {}
-    : { linkedLanguageNote: { messageId: asked.id, note } };
+  const at = messages.map((message) => message.role).lastIndexOf('USER');
+  const asked = messages.at(at);
+  if (at < 0 || asked === undefined) {
+    return {};
+  }
+  const fallback = fallbackLanguageOf(messages.slice(0, at), asked.metadata);
+  const note = linkedMediaLanguageReminder(asked.content, fallback);
+  return note === null ? {} : { linkedLanguageNote: { messageId: asked.id, note } };
 }
 
 /** A downloaded video's transcript and frame notes, or a picture's extracted text, fenced like the page they came from. */

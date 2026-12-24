@@ -184,4 +184,15 @@ describe('ModelsSnapshotManager: promptCaching', () => {
     const result = await build([row()]).build();
     expect(result.models[0]?.promptCaching).toBe(false);
   });
+
+  it('sends whether each model takes function tools', async () => {
+    const result = await build([
+      row({ modelKey: 'tools', supportsTools: true }),
+      row({ modelKey: 'none', supportsTools: false }),
+    ]).build();
+    expect(result.models.map((m) => [m.modelKey, m.supportsTools])).toEqual([
+      ['tools', true],
+      ['none', false],
+    ]);
+  });
 });

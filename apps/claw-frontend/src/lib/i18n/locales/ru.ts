@@ -37,6 +37,8 @@ import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translat
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
 import { platformModelsRu } from './platform-models/ru';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
+import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
+import { PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS } from './plugin-connection-categories-translations';
 import { PLUGIN_CONSENT_TRANSLATIONS } from './plugin-consent-translations';
 import { PLUGIN_IMPORT_TRANSLATIONS } from './plugin-import-translations';
 import { PLUGIN_OAUTH_TRANSLATIONS } from './plugin-oauth-translations';
@@ -73,12 +75,14 @@ import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translatio
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
 import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
+import { videoProjectRu } from './video-project/ru';
 
 export const ru: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.ru,
   pluginsAdminCatalog: PLUGINS_ADMIN_CATALOG_TRANSLATIONS.ru,
   pluginChat: PLUGIN_CHAT_TRANSLATIONS.ru,
   pluginConsent: PLUGIN_CONSENT_TRANSLATIONS.ru,
+  pluginConnect: PLUGIN_CONNECT_TRANSLATIONS.ru,
   threadTime: THREAD_TIME_TRANSLATIONS.ru,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.ru,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.ru,
@@ -91,6 +95,7 @@ export const ru: TranslationDictionary = {
   pluginImport: PLUGIN_IMPORT_TRANSLATIONS.ru,
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.ru,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.ru,
+  pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.ru,
   featureAccess: featureAccessRu,
   deepResearchPlan: deepResearchPlanRu,
   platformModels: platformModelsRu,
@@ -1370,6 +1375,13 @@ export const ru: TranslationDictionary = {
     provenanceLatency: 'Задержка',
     provenanceInputTokens: 'Входные токены',
     provenanceOutputTokens: 'Выходные токены',
+    provenanceRunInputTokens: 'Входные токены, весь запрос',
+    provenanceRunOutputTokens: 'Выходные токены, весь запрос',
+    provenanceRunSteps: 'Шаги модели',
+    provenanceLastStepInputTokens: 'Входные токены, последний шаг (что вмещало окно модели)',
+    provenanceLastStepOutputTokens: 'Выходные токены, последний шаг',
+    provenanceRunNote:
+      'Каждый шаг заново отправляет модели весь разговор, поэтому итог по запросу больше, чем у последнего шага.',
     provenanceEstimatedCost: 'Оценочная стоимость',
     provenanceRoutingMode: 'Режим маршрутизации',
     provenanceFallbackUsed: 'Использован резерв',
@@ -1422,6 +1434,15 @@ export const ru: TranslationDictionary = {
         invalid: 'Маска не соответствует изображению. Нарисуйте её заново и отправьте.',
         notSupported:
           'Выбранная модель не умеет править часть изображения. Выберите модель редактирования изображений с поддержкой масок или отправьте без маски.',
+        tooMany:
+          'Эта модель может использовать не более {max} изображений. Уберите лишние и отправьте снова.',
+        tooManyNoMax:
+          'Вы прикрепили больше изображений, чем может использовать эта модель. Уберите лишние и отправьте снова.',
+        picturesOff: 'Создание изображений сейчас отключено. Попробуйте позже.',
+        contentNotAllowed:
+          'Этот запрос просит содержимое, которое мы не создаём: сексуальное содержимое с реальными людьми либо сексуальное, насильственное или эксплуатирующее содержимое с несовершеннолетними.',
+        contentCheckUnavailable:
+          'Проверка безопасности сейчас недоступна, поэтому видео не запущено и ничего не списано. Повторите чуть позже.',
       },
     },
     attachFiles: 'Прикрепить файлы',
@@ -5172,6 +5193,7 @@ export const ru: TranslationDictionary = {
   highlightPlans: highlightPlansRu,
   highlights: highlightsRu,
   speechCosts: speechCostsRu,
+  videoProject: videoProjectRu,
   live: LIVE_TRANSLATIONS.ru,
   mediaUi: MEDIA_UI_TRANSLATIONS.ru,
   smartRouterAdmin: SMART_ROUTER_ADMIN_TRANSLATIONS.ru,

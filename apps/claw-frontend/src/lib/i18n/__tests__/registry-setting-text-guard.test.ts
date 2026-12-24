@@ -29,12 +29,14 @@ const REPO = path.resolve(APPS, '..');
 const SETTINGS_DIR = 'src/modules/tunable-settings/settings';
 const CONVERT_SETTINGS = [
   'archive',
+  'assemble',
   'audio',
   'compare',
   'convert-worker',
   'data',
   'image',
   'mail-merge',
+  'motion',
   'ocr',
   'office-edit',
   'pdf',
@@ -42,10 +44,12 @@ const CONVERT_SETTINGS = [
   'video',
 ].map((name) => `packages/shared-convert/src/settings/${name}.settings.ts`);
 const OUTPUT_VERIFY_SETTINGS = 'packages/shared-output-verify/src/verify.settings.ts';
-/** These two only join registries that are guarded file by file; running them would load a whole service. */
+/** These only join registries that are guarded file by file; running them would load a whole service. */
 const JOINED_REGISTRIES = [
   'apps/claw-file-service/src/modules/tunable-settings/settings/hosted.settings.ts',
   'apps/claw-file-generation-service/src/modules/tunable-settings/settings/file-generation-host.settings.ts',
+  // Its definitions are spread into the media registry, which the `media` row below runs.
+  'apps/claw-image-service/src/modules/audio-generation/settings/audio.settings.ts',
 ];
 type ScopeRow = {
   scope: string;
@@ -84,6 +88,7 @@ const SCOPES: readonly ScopeRow[] = [
     declared: [
       'apps/claw-file-service/src/modules/file-manage/settings/file-manage.settings.ts',
       'apps/claw-file-service/src/modules/file-transform/settings/file-transform.settings.ts',
+      'apps/claw-file-service/src/modules/compose/settings/compose.settings.ts',
       ...CONVERT_SETTINGS,
       OUTPUT_VERIFY_SETTINGS,
     ],
@@ -123,6 +128,12 @@ const SCOPES: readonly ScopeRow[] = [
     scope: 'incident',
     service: 'claw-incident-service',
     files: ['incident.settings.ts'],
+  },
+  {
+    scope: 'media',
+    service: 'claw-image-service',
+    files: [],
+    declared: ['apps/claw-image-service/src/modules/tunable-settings/settings/media.settings.ts'],
   },
   {
     scope: 'research',

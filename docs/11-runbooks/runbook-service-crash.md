@@ -17,12 +17,15 @@
 
 ### 1. Check Container Status
 
+chat-service has no fixed container name: `claw-chat-service-1` below is its first replica
+(`docker ps --filter name=claw-chat-service` lists them all).
+
 ```bash
 # See all containers and their states
-./scripts/claw.sh ps
+./scripts/claw.sh status
 
 # Check specific service
-./scripts/claw.sh ps chat-service
+docker ps -a --filter name=claw-chat-service
 ```
 
 Look for:
@@ -35,13 +38,13 @@ Look for:
 
 ```bash
 # Last 100 lines of a specific service
-./scripts/claw.sh logs --tail=100 chat-service
+docker logs --tail=100 claw-chat-service-1
 
 # Follow logs in real time
-./scripts/claw.sh logs -f chat-service
+./scripts/claw.sh logs chat-service
 
 # Logs since a specific time
-./scripts/claw.sh logs --since 5m chat-service
+docker logs --since 5m claw-chat-service-1
 ```
 
 Look for:
@@ -56,13 +59,13 @@ Look for:
 
 ```bash
 # Is the database running?
-./scripts/claw.sh ps postgres-chat
+docker ps -a --filter name=claw-pg-chat
 
 # Is RabbitMQ running?
-./scripts/claw.sh ps rabbitmq
+docker ps -a --filter name=claw-rabbitmq
 
 # Is Redis running?
-./scripts/claw.sh ps redis
+docker ps -a --filter name=claw-redis
 ```
 
 ### 4. Check Resource Usage
@@ -82,21 +85,21 @@ docker system df
 For code-related crashes or transient failures:
 
 ```bash
-./scripts/claw.sh restart chat-service
+docker restart claw-chat-service-1
 ```
 
 Wait 10-15 seconds, then verify:
 
 ```bash
-./scripts/claw.sh ps chat-service
+docker ps -a --filter name=claw-chat-service
 # Should show "Up" and "(healthy)"
 ```
 
 ### Restart with Fresh Logs
 
 ```bash
-./scripts/claw.sh restart chat-service
-./scripts/claw.sh logs -f chat-service
+docker restart claw-chat-service-1
+./scripts/claw.sh logs chat-service
 ```
 
 Watch for successful startup messages:
@@ -121,10 +124,10 @@ has no `npx` ([ADR-246](../13-adr/adr-246-production-images-install-from-the-loc
 
 ```bash
 # Check migration status
-./scripts/claw.sh exec chat-service npx prisma migrate status
+docker exec claw-chat-service-1 npx prisma migrate status
 
 # Run pending migrations
-./scripts/claw.sh exec chat-service npx prisma migrate deploy
+docker exec claw-chat-service-1 npx prisma migrate deploy
 ```
 
 ### OOM Kill Recovery

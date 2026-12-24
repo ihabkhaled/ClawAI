@@ -37,6 +37,7 @@ function build(target: unknown = { slug: 'vendor', usesOAuth: true, config: CONF
   const crypto = new CredentialCryptoManager();
   const tokens = new OAuthTokenManager(credentials as never, targets as never, client, crypto);
   const review = { refresh: vi.fn().mockResolvedValue({}) };
+  const discovery = { forget: vi.fn().mockResolvedValue(undefined) };
   const service = new OAuthSignInService(
     targets as never,
     states as never,
@@ -44,8 +45,9 @@ function build(target: unknown = { slug: 'vendor', usesOAuth: true, config: CONF
     client,
     crypto,
     review as never,
+    discovery as never,
   );
-  return { service, credentials, states, targets, transport, tokens, review };
+  return { service, credentials, states, targets, transport, tokens, review, discovery };
 }
 
 const stateOf = (started: OAuthStartResult): string =>

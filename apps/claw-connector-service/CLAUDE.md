@@ -58,6 +58,15 @@ npm run prisma:generate  # Regenerate Prisma client
 - `syncModels` → `GET ${baseUrl}/catalog?downloadStatus=READY&limit=100` — maps each row to `NormalizedModel` with per-model `supportsTools`/`supportsVision` derived from `entry.capabilities`.
 - Default `baseUrl` is `http://llamacpp-service:4017/api/v1` — users can override per connector. Adapter doesn't require an API key.
 
+## Preset media models (speech, transcription, image, video, decision)
+
+A preset's non-chat media models are stored with their own `kind`, always UNEXPOSED for aggregators, so no chat dropdown shows them.
+
+- The listed output type wins: `speech` is AUDIO, `transcription` is TRANSCRIPTION, `decisions` is DECISION; `embeddings` and `rerank` are dropped.
+- A listed price is stored as a token price only for a decision model or a model that also answers in text. Speech is per character, transcription per second, images per image and video per second, so those rows carry no price.
+- A size field of `0` (OpenRouter video and transcription) means unknown and must not drop the model.
+- OpenRouter lists only text models unless its address ends in `?output_modalities=all` (the preset in `@claw/shared-utilities`).
+
 ## Gemini `supportsAudio` is a name-pattern heuristic, not a synced fact
 
 `GeminiAdapter#syncModels` (`managers/adapters/gemini.adapter.ts`) reads two
@@ -83,8 +92,8 @@ this writing, neither does).
 
 **The snapshot re-applies it on read** (`snapshotSupportsAudio` /
 `snapshotSupportsVideoInput`, `utilities/snapshot-media-capability.utility.ts`).
-There is no scheduled sync — a row keeps what the last admin-triggered sync
-wrote — so rows synced before the heuristic shipped kept the blanket `true`
+A scheduler now re-syncs every 6 hours (`MODEL_SYNC_INTERVAL_MS`), but before it
+existed a row kept what the last admin-triggered sync wrote, so rows synced before the heuristic shipped kept the blanket `true`
 in prod until 2026-09-25 (all 63 GEMINI rows, including imagen/veo/lyria).
 The read-time guard only narrows, and it makes the deployed rule the truth
 for routing and transcription whatever a row's age. An admin re-sync makes
@@ -252,7 +261,7 @@ only when chat-service gains a `/v1/responses` client. ADR-151 addendum.
 
 ## Model kind (what a synced model is FOR)
 
-`ModelKind` = `CHAT | EMBEDDING | RERANKER | TOOL | AUDIO`. Only `CHAT` reaches the picker,
+`ModelKind` = `CHAT | EMBEDDING | RERANKER | TOOL | AUDIO | IMAGE | VIDEO | TRANSCRIPTION | DECISION`. Only `CHAT` (and media-output models, see `isPickerKind`) reaches the picker,
 the catalog and the router (`findExposedForCatalog`, `findExposedPairs`, routing
 `exposed-models`). Both repository upsert paths spread `syncKindFields` (id rule + adapter verdict + reason) on create
 AND update, so one resync repairs existing rows. Rules live in `constants/model-kind.constants.ts`
@@ -418,3 +427,7 @@ configuration (checked: `Connector`, `ConnectorModel`, `ConnectorModelEvent`, `C
 `ConnectorProviderDefinition`). The only trace of a person is `ConnectorProviderDefinition.createdBy` / `updatedBy`.
 `modules/account-deletion` subscribes to `user.deleted` (re-published at +1 h and +24 h) and sets those to null; the
 definition stays. A failure throws (broker retries, then dead letter); a second run finds nothing and succeeds.
+
+## Media kinds and the models-by-kind catalogue (2026-12-24)
+
+`ModelKind` also has `IMAGE`, `VIDEO`, `TRANSCRIPTION` and `DECISION` (migration `20261224120000_model_kinds_for_media`, additive). Rows keep their old kind until the next sync rewrites it (the scheduler runs every 6 hours, `MODEL_SYNC_INTERVAL_MS`). `GET /connectors/models-by-kind?kinds=IMAGE,VIDEO` (MODEL_USE_ALLOWED; kinds AUDIO, IMAGE, VIDEO, TRANSCRIPTION or DECISION, never CHAT) answers the exposed ACTIVE rows shaped like `available-models`, for the price screens and media pickers. A model is priced-and-exposed only when it is in `PRICED_MEDIA_MODEL_KEYS_BY_PROVIDER` (`packages/shared-utilities`), kept equal to the routing seed by `priced-media-models.spec.ts`; add a model there in the same change that seeds its price. Tests written, not run on Windows: `dto/__tests__/models-by-kind-query.dto.spec.ts`.

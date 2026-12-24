@@ -95,6 +95,18 @@ describe('UnbilledThinkingClient (ADR-267)', () => {
     expect(recorded()['estimatedCostMicroUsd']).toBe(cost);
   });
 
+  it('adds the price of a prompt the platform paid, and says unknown without an input price', async () => {
+    const call = { ...CALL, promptTokens: 10_000, promptPaidByPlatform: true as const };
+    answers({ ...CARD, longContextThresholdTokens: null, inputPerMillionMicroUsd: 500_000 });
+    await client.record(call);
+    expect(recorded()['estimatedCostMicroUsd']).toBe(11_796 + 5_000);
+
+    vi.clearAllMocks();
+    answers({ ...CARD, longContextThresholdTokens: null, inputPerMillionMicroUsd: null });
+    await client.record(call);
+    expect(recorded()['estimatedCostMicroUsd']).toBeNull();
+  });
+
   it('records the tokens with an unknown cost when routing is down', async () => {
     httpRequest.mockImplementation(async (options: { url: string }) => {
       if (options.url.startsWith('http://routing')) {

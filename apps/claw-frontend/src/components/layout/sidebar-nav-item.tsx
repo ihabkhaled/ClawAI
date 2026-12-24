@@ -5,6 +5,7 @@ import Link from 'next/link';
 
 import { Button } from '@/components/ui/button';
 import { useAppPathname } from '@/hooks/common/use-app-pathname';
+import { useDrawerLink } from '@/hooks/layout/use-drawer-link';
 import { useSidebarNavItemState } from '@/hooks/layout/use-sidebar-nav-item-state';
 import { useTranslation } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -13,6 +14,7 @@ import type { SidebarNavItemProps } from '@/types';
 export function SidebarNavItem({ item }: SidebarNavItemProps) {
   const pathname = useAppPathname();
   const { t } = useTranslation();
+  const drawerLink = useDrawerLink(item.href);
   const hasChildren = item.children !== undefined && item.children.length > 0;
   const isSelfActive = pathname === item.href;
   const isSubtreeActive = pathname.startsWith(`${item.href}/`);
@@ -51,7 +53,12 @@ export function SidebarNavItem({ item }: SidebarNavItemProps) {
       );
     }
     return (
-      <Link href={item.href} className={leafClass} aria-current={isSelfActive ? 'page' : undefined}>
+      <Link
+        href={item.href}
+        {...drawerLink}
+        className={leafClass}
+        aria-current={isSelfActive ? 'page' : undefined}
+      >
         {activeIndicator}
         <item.icon className="h-4 w-4 shrink-0" />
         <span>{t(item.labelKey)}</span>
@@ -81,6 +88,7 @@ export function SidebarNavItem({ item }: SidebarNavItemProps) {
         ) : (
           <Link
             href={item.href}
+            {...drawerLink}
             className={cn(leafClass, 'flex-1')}
             // A group whose own address is also one of its entries leaves the mark to that entry.
             aria-current={

@@ -28,6 +28,7 @@ import { PlanCallLimitService } from '../../services/plan-call-limit.service';
 import { CreditEventService } from '../../services/credit-event.service';
 import { CreditFreeAllowanceService } from '../../services/credit-free-allowance.service';
 import { CreditGrantService } from '../../services/credit-grant.service';
+import { CreditLateSettleService } from '../../services/credit-late-settle.service';
 import { CreditWalletService } from '../../services/credit-wallet.service';
 import {
   type CreditLedgerDraft,
@@ -36,7 +37,10 @@ import {
   type PaygRateSnapshot,
 } from '../../types/credit.types';
 import { CachedSettingsReader } from '@claw/shared-settings';
-import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
+import {
+  createSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { CreditReservationManager } from '../credit-reservation.manager';
 
 // Unit metering end to end through the REAL reservation manager and the REAL
@@ -137,27 +141,37 @@ class FakeWalletStore {
 
   ensure = vi.fn(() => Promise.resolve(this.wallet));
 
-  applyMovements = vi.fn((_walletId: string, steps: readonly CreditMovementStep[]) => {
-    for (const step of steps) {
-      const update: unknown = step.walletUpdate;
-      for (const field of MOVED_FIELDS) {
-        const operation: unknown = isRecord(update) ? update[field] : undefined;
-        if (!isRecord(operation)) {
-          continue;
-        }
-        const increment = operation['increment'];
-        const decrement = operation['decrement'];
-        if (typeof increment === 'bigint') {
-          this.wallet = { ...this.wallet, [field]: this.wallet[field] + increment };
-        }
-        if (typeof decrement === 'bigint') {
-          this.wallet = { ...this.wallet, [field]: this.wallet[field] - decrement };
-        }
+  applyMovements = vi.fn(
+    async (
+      _walletId: string,
+      steps: readonly CreditMovementStep[],
+      gate?: (tx: never) => Promise<number>,
+    ) => {
+      // Like the real repository: the hold's state change runs first and a gate that changed no row writes nothing.
+      if (gate !== undefined && (await gate(undefined as never)) === 0) {
+        return null;
       }
-      this.ledger.push(step.ledger);
-    }
-    return Promise.resolve(this.wallet);
-  });
+      for (const step of steps) {
+        const update: unknown = step.walletUpdate;
+        for (const field of MOVED_FIELDS) {
+          const operation: unknown = isRecord(update) ? update[field] : undefined;
+          if (!isRecord(operation)) {
+            continue;
+          }
+          const increment = operation['increment'];
+          const decrement = operation['decrement'];
+          if (typeof increment === 'bigint') {
+            this.wallet = { ...this.wallet, [field]: this.wallet[field] + increment };
+          }
+          if (typeof decrement === 'bigint') {
+            this.wallet = { ...this.wallet, [field]: this.wallet[field] - decrement };
+          }
+        }
+        this.ledger.push(step.ledger);
+      }
+      return this.wallet;
+    },
+  );
 }
 
 function usageRecord(overrides: Partial<WeightedUsageRecord>): WeightedUsageRecord {
@@ -185,6 +199,8 @@ function usageRecord(overrides: Partial<WeightedUsageRecord>): WeightedUsageReco
     weightedTokens: 0,
     estimatedCostMicroUsd: 0n,
     actualCostMicroUsd: null,
+    mediaMarginBps: null,
+    chargedMicroUsd: null,
     currency: 'USD',
     state: WeightedUsageState.RESERVED,
     dayKey: '2026-09-25',
@@ -245,6 +261,10 @@ describe('CreditReservationManager — unit metering', () => {
       deleteByReservationId: vi.fn().mockResolvedValue(undefined),
     };
 
+    const marginOff = createSettingsReader(() =>
+      Promise.resolve([storedRow('auth.mediaMarginBps', '0')]),
+    );
+    await marginOff.refresh();
     const module = await Test.createTestingModule({
       providers: [
         CreditReservationManager,
@@ -309,7 +329,9 @@ describe('CreditReservationManager — unit metering', () => {
           provide: CreditFreeAllowanceService,
           useValue: { tryAdmit: vi.fn(), resolvePolicy: vi.fn().mockResolvedValue(null) },
         },
-        { provide: CachedSettingsReader, useValue: createDefaultSettingsReader() },
+        // These cases are about unit metering, so the media margin is switched off here; credit-media-margin.spec.ts covers it.
+        { provide: CachedSettingsReader, useValue: marginOff },
+        { provide: CreditLateSettleService, useValue: { book: vi.fn().mockResolvedValue(null) } },
       ],
     }).compile();
 
@@ -494,5 +516,86 @@ describe('CreditReservationManager — unit metering', () => {
 
     const consumption = store.ledger.find((row) => row.kind === CreditLedgerKind.CONSUMPTION);
     expect(consumption).toMatchObject({ amountMicroUsd: -45_000n });
+  });
+
+  describe('vendor code runs', () => {
+    // Fixture figures only: the chat model is priced 1 / 10 dollars per million tokens and a run costs 50,000.
+    const withCodeRate = (codeRunPerUnitMicroUsd: number | null): PaygRateSnapshot => ({
+      ...GPT_IMAGE_RATE,
+      rates: rates({ model: 'gpt-5', codeRunPerUnitMicroUsd }),
+    });
+
+    async function settleRuns(codeRuns: number, rate: PaygRateSnapshot): Promise<bigint> {
+      findRate.mockResolvedValue(rate);
+      const outcome = await manager.reserve(
+        imageReserve({ model: 'gpt-5', surface: PaygSurface.CHAT, promptTokens: 1_000 }),
+      );
+      if (!outcome.metered) {
+        throw new Error('expected a metered hold');
+      }
+      await manager.finalize({
+        reservationId: outcome.reservationId,
+        promptTokens: 1_000,
+        completionTokens: 0,
+        cachedPromptTokens: 0,
+        reasoningTokens: 0,
+        toolCalls: 0,
+        searchCalls: 0,
+        codeRuns,
+      });
+      const consumption = store.ledger.find((row) => row.kind === CreditLedgerKind.CONSUMPTION);
+      return -(consumption?.amountMicroUsd ?? 0n);
+    }
+
+    it('charges the tokens plus runs times the code-run rate, with no margin', async () => {
+      // 1,000 prompt tokens at $1/M = 1,000, plus 1 run = 50,000.
+      expect(await settleRuns(1, withCodeRate(50_000))).toBe(51_000n);
+    });
+
+    it('charges nothing for runs on a known zero rate (Gemini runs code free)', async () => {
+      expect(await settleRuns(3, withCodeRate(0))).toBe(1_000n);
+    });
+
+    it('charges the whole hold when runs happened but the card has no code-run rate', async () => {
+      const outcome = await settleRuns(1, withCodeRate(null));
+      // The hold sized on the 8,192 output tokens it could produce: 1,000 + 81,920.
+      expect(outcome).toBe(82_920n);
+      expect(store.wallet.reservedMicroUsd).toBe(0n);
+    });
+
+    it('is never charged when no run happened, even without a rate', async () => {
+      expect(await settleRuns(0, withCodeRate(null))).toBe(1_000n);
+    });
+
+    it('never charges more than the hold, however many runs are reported', async () => {
+      // 5 runs would be 250,000; the hold is 82,920.
+      expect(await settleRuns(5, withCodeRate(50_000))).toBe(82_920n);
+    });
+
+    it('settles once: a replayed finalize moves nothing a second time', async () => {
+      findRate.mockResolvedValue(withCodeRate(50_000));
+      const outcome = await manager.reserve(
+        imageReserve({ model: 'gpt-5', surface: PaygSurface.CHAT, promptTokens: 1_000 }),
+      );
+      if (!outcome.metered) {
+        throw new Error('expected a metered hold');
+      }
+      const finalizeInput = {
+        reservationId: outcome.reservationId,
+        promptTokens: 1_000,
+        completionTokens: 0,
+        cachedPromptTokens: 0,
+        reasoningTokens: 0,
+        toolCalls: 0,
+        searchCalls: 0,
+        codeRuns: 1,
+      };
+      await manager.finalize(finalizeInput);
+      const after = store.wallet.grantMicroUsd;
+      // The database gate (RESERVED -> FINALIZED) now matches no row, so the wallet transaction writes nothing.
+      store.applyMovements.mockImplementationOnce(() => Promise.resolve(null));
+      await manager.finalize(finalizeInput);
+      expect(store.wallet.grantMicroUsd).toBe(after);
+    });
   });
 });

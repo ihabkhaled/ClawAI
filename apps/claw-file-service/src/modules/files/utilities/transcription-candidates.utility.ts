@@ -1,9 +1,12 @@
 import {
   TRANSCRIPTION_AUDIO_MODALITY,
+  TRANSCRIPTION_DEDICATED_MODELS,
   TRANSCRIPTION_EXPOSED_EXPOSURE,
+  TRANSCRIPTION_EXTRA_ROW_PROVIDERS,
   TRANSCRIPTION_FIXED_MODEL_PROVIDERS,
   TRANSCRIPTION_MAX_CANDIDATES_PER_PROVIDER,
   TRANSCRIPTION_MODELS_PREFIX,
+  TRANSCRIPTION_ORDER_DEFAULT,
   TRANSCRIPTION_PREFERRED_MODEL_FAMILIES,
   TRANSCRIPTION_PROVIDER_PRIORITY,
   TRANSCRIPTION_UNSTABLE_MODEL_MARKERS,
@@ -12,6 +15,7 @@ import {
   type TranscriptionCapability,
   type TranscriptionSnapshotEntry,
 } from '../types/transcription.types';
+import { transcriptionProviderOrder } from './transcription-order.utility';
 
 function normalisedKey(modelKey: string): string {
   const lower = modelKey.toLowerCase();
@@ -82,24 +86,45 @@ function takeForProvider(
 }
 
 /**
- * The ordered list the candidate walk tries: providers in
- * `TRANSCRIPTION_PROVIDER_PRIORITY` order, at most
- * `TRANSCRIPTION_MAX_CANDIDATES_PER_PROVIDER` models each, best model first.
+ * The ordered list the candidate walk tries. First the dedicated transcriber of every configured
+ * provider, in the admin's order (`file.stt.providerOrder`): a provider is configured when the
+ * snapshot holds any row of it. Then, after all of them, the extra audio-capable rows of the
+ * providers in `TRANSCRIPTION_EXTRA_ROW_PROVIDERS` (Gemini's chat models), at most
+ * `TRANSCRIPTION_MAX_CANDIDATES_PER_PROVIDER` each, best model first.
  *
- * Unstable rows (preview, image, tts, …) are dropped whenever ANY stable
- * candidate exists anywhere, and used only as a last resort when nothing
- * stable is configured — a preview that might work beats a refusal that
- * certainly will.
+ * Unstable extra rows (preview, image, tts, ...) are dropped whenever ANY stable extra row exists,
+ * and used only when no dedicated transcriber is configured either. An extra row that names the same model as a dedicated candidate is
+ * not repeated.
  */
 export function selectTranscriptionCandidates(
   entries: readonly TranscriptionSnapshotEntry[],
+  order: string = TRANSCRIPTION_ORDER_DEFAULT,
 ): TranscriptionCapability[] {
+  const configured = new Set(entries.map((entry) => entry.provider));
+  const dedicated: TranscriptionCapability[] = [];
+  for (const provider of transcriptionProviderOrder(order)) {
+    const model = TRANSCRIPTION_DEDICATED_MODELS.get(provider);
+    if (model !== undefined && configured.has(provider)) {
+      dedicated.push({ provider, model });
+    }
+  }
   const usable = entries.filter(
-    (entry) => TRANSCRIPTION_PROVIDER_PRIORITY.includes(entry.provider) && claimsAudio(entry),
+    (entry) => TRANSCRIPTION_EXTRA_ROW_PROVIDERS.includes(entry.provider) && claimsAudio(entry),
   );
   const stable = usable.filter((entry) => isStableEntry(entry));
-  const pool = stable.length > 0 ? stable : usable;
-  return TRANSCRIPTION_PROVIDER_PRIORITY.flatMap((provider) => takeForProvider(provider, pool));
+  const fallbackPool = dedicated.length > 0 ? [] : usable;
+  const pool = stable.length > 0 ? stable : fallbackPool;
+  const extra = TRANSCRIPTION_EXTRA_ROW_PROVIDERS.flatMap((provider) =>
+    takeForProvider(provider, pool),
+  ).filter(
+    (candidate) =>
+      !dedicated.some(
+        (known) =>
+          known.provider === candidate.provider &&
+          normalisedKey(known.model) === normalisedKey(candidate.model),
+      ),
+  );
+  return [...dedicated, ...extra];
 }
 
 /** The snapshot rows of the walk's providers that claim audio: what a caller's own pick is checked against. */

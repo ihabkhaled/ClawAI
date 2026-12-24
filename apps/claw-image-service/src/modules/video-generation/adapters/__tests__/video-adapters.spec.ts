@@ -226,7 +226,7 @@ describe('xAI video client', () => {
 });
 
 describe('Gemini Omni through the Gemini client', () => {
-  const omniRequest = { ...request, model: 'models/gemini-omni-1.1-flash' };
+  const omniRequest = { ...request, model: 'models/gemini-omni-1.2-flash' };
   beforeEach(() => vi.clearAllMocks());
 
   it('calls the Interactions API once and holds the clip for poll and download', async () => {
@@ -246,9 +246,14 @@ describe('Gemini Omni through the Gemini client', () => {
     const [url, body, config] = http.httpPost.mock.calls[0] ?? [];
     expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/interactions');
     expect(body).toEqual({
-      model: 'gemini-omni-1.1-flash',
-      input: 'A lighthouse at dusk\n\nClip length: about 6 seconds.',
-      response_format: { type: 'video', aspect_ratio: '9:16', resolution: '720p' },
+      model: 'gemini-omni-1.2-flash',
+      input: 'A lighthouse at dusk',
+      response_format: {
+        type: 'video',
+        aspect_ratio: '9:16',
+        resolution: '720p',
+        duration: '6s',
+      },
     });
     expect(config.headers).toEqual({ 'x-goog-api-key': 'g-key' });
     expect(operation.startsWith('omni:')).toBe(true);

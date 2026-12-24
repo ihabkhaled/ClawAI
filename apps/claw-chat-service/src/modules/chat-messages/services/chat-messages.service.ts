@@ -12,7 +12,7 @@ import {
   VIDEO_AUTO_MODEL_BY_PROVIDER,
   VIDEO_AUTO_PROVIDER_ORDER,
 } from '@claw/shared-utilities';
-import { RabbitMQService, StructuredLogger } from '@claw/shared-rabbitmq';
+import { DeferDeliveryError, RabbitMQService, StructuredLogger } from '@claw/shared-rabbitmq';
 import {
   type ContextSaveMode,
   EventPattern,
@@ -92,7 +92,10 @@ import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-r
 import { DerivedImageDescriptionStore } from './derived-image-description-store.service';
 import { NarrationKind } from '../../../common/enums/narration-kind.enum';
 import { NarrationService } from './narration.service';
+import { ChatSurface } from '../../../common/enums/chat-surface.enum';
 import { ChatContextGatewayManager } from '../managers/chat-context-gateway.manager';
+import { PlatformNeedManager } from '../managers/platform-need.manager';
+import { latestTurnTexts } from '../utilities/platform-need.utility';
 import { MediaLinkManager } from '../managers/media-link.manager';
 import { MEDIA_LINK_HISTORY_LOOKBACK } from '../constants/media-link.constants';
 import type { MediaLinkTurn, StoredMediaLink } from '../types/media-link-turn.types';
@@ -124,6 +127,9 @@ import {
 import { compareReviewConfigs } from '../utilities/compare-judge.utility';
 import { runAsLabRun, runAsLabRunKeepingStandInPrices } from '../utilities/lab-run.utility';
 import type { LabModelTarget } from '../types/lab-run.types';
+import type { PlatformCandidate } from '../types/plugin-connect.types';
+import type { PluginRef } from '../types/plugin-tools.types';
+import type { LabResearchTurn } from '../types/lab-research-turn.types';
 import { ChatMessagesRepository } from '../repositories/chat-messages.repository';
 import { type CursorPaginatedResult } from '../types/chat-messages.types';
 import { ChatThreadsRepository } from '../../chat-threads/repositories/chat-threads.repository';
@@ -146,7 +152,14 @@ import { routerTraceEmittedSchema } from '../dto/router-trace.dto';
 import { TurnClientStore } from '../repositories/turn-client.store';
 import { TurnChargeRepository } from '../repositories/turn-charge.repository';
 import { TurnRunStore } from '../repositories/turn-run.store';
-import { runAsChargedTurn, turnChargeKey } from '../utilities/turn-charge.utility';
+import { TurnShutdownManager } from '../managers/turn-shutdown.manager';
+import type { LiveTurn } from '../types/turn-shutdown.types';
+import {
+  currentTurnAbandoned,
+  runAsChargedTurn,
+  TurnAbandonedError,
+  turnChargeKey,
+} from '../utilities/turn-charge.utility';
 import { runWithClientSurface } from '../utilities/client-surface.utility';
 import { RouterTraceStreamService } from './router-trace-stream.service';
 import { RuntimeV2LoopManager } from '../managers/runtime-v2-loop.manager';
@@ -180,6 +193,7 @@ import {
   localOnlyTurnOf,
   runInLocalOnlyScope,
 } from '../utilities/local-only-turn.utility';
+import { chainResearchStep } from '../utilities/research-orchestration.utility';
 import { routedAnswerTargets } from '../utilities/routed-answer-targets.utility';
 import {
   bestOfNChoices,
@@ -262,6 +276,12 @@ import {
   type ThreadSettings,
 } from '../types/execution.types';
 import { SurfaceFileTurnManager } from '../managers/surface-file-turn.manager';
+import {
+  fileStepFields,
+  lastTurnUsedPlatform,
+  textTurnIntent,
+} from '../utilities/platform-first.utility';
+import { isAutoPlatformTurn, namesPrivateWork } from '../utilities/private-work.utility';
 import type { SurfaceFileSend, SurfaceFileTurnAnswer } from '../types/surface-file-turn.types';
 import { fileSendCompareResponse } from '../utilities/surface-file-turn.utility';
 import { type ConsensusResponse } from '../types/consensus.types';
@@ -326,7 +346,13 @@ import {
   imageGenerationIds,
   mediaGenerationIds,
 } from '../utilities/media-metadata.utility';
-import { pluginRefsFor, withPluginRefs } from '../utilities/plugin-refs.utility';
+import {
+  pluginRefsFor,
+  routedRunIdOf,
+  withPlatformCards,
+  withPluginRefs,
+} from '../utilities/plugin-refs.utility';
+import { startsTainted } from '../utilities/plugin-taint.utility';
 import {
   namedModelFields,
   withNamedModelNotice,
@@ -438,10 +464,20 @@ export class ChatMessagesService implements OnModuleInit {
   @Inject(SurfaceFileTurnManager)
   private readonly surfaceFileTurn?: SurfaceFileTurnManager;
 
+  // Absent -> a turn is routed with no platform tools and no connect card.
+  @Optional()
+  @Inject(PlatformNeedManager)
+  private readonly platformNeed?: PlatformNeedManager;
+
   // Absent -> a turn delivered twice while its first run is alive is answered twice.
   @Optional()
   @Inject(TurnRunStore)
   private readonly turnRuns?: TurnRunStore;
+
+  // Absent -> a restart does not wait for, hand back or report the answers being written.
+  @Optional()
+  @Inject(TurnShutdownManager)
+  private readonly shutdown?: TurnShutdownManager;
 
   constructor(
     private readonly chatMessagesRepository: ChatMessagesRepository,
@@ -474,8 +510,7 @@ export class ChatMessagesService implements OnModuleInit {
     @Optional() private readonly saveToContext?: SaveToContextManager,
     // Optional for the same reason. Absent → the image row's `assistantMessageId` stays null.
     @Optional() private readonly imageGenerationLink?: ImageGenerationLinkClient,
-    // Before zeroRetention, which was added after it: specs build this service positionally, and a new
-    // optional dependency in the middle shifts every argument after it.
+    // Before zeroRetention: specs build this service positionally, so a new one in the middle shifts them.
     @Optional() private readonly contextSaveOrchestrator?: ContextSaveOrchestratorManager,
     // Optional for the same reason. Absent → `X-Claw-Zero-Retention` is
     // ignored and every turn is kept, as before F055.
@@ -1220,12 +1255,20 @@ export class ChatMessagesService implements OnModuleInit {
   private async gateOrchestrationResearch(
     userId: string,
     researchMode: ResearchMode | undefined,
+    turn: LabResearchTurn,
   ): Promise<ResearchMode | undefined> {
     if (researchMode === undefined || researchMode === ResearchMode.NONE) {
       return researchMode;
     }
     if (researchMode === ResearchMode.AUTO) {
-      return (await this.accessControlService.hasResearchAccess(userId))
+      // As normal chat (rules/59): no AUTO search for a prompt about a connected app.
+      const offTheWeb = await this.keepsOffTheWeb(
+        userId,
+        turn.threadId,
+        turn.pluginRefs,
+        turn.content ?? '',
+      );
+      return !offTheWeb && (await this.accessControlService.hasResearchAccess(userId))
         ? researchMode
         : ResearchMode.NONE;
     }
@@ -1234,11 +1277,10 @@ export class ChatMessagesService implements OnModuleInit {
   }
 
   /** The lab request with its research mode gated; the same object when nothing changed. */
-  private async withGatedResearch<T extends { researchMode?: ResearchMode | undefined }>(
-    userId: string,
-    dto: T,
-  ): Promise<T> {
-    const researchMode = await this.gateOrchestrationResearch(userId, dto.researchMode);
+  private async withGatedResearch<
+    T extends LabResearchTurn & { researchMode?: ResearchMode | undefined },
+  >(userId: string, dto: T): Promise<T> {
+    const researchMode = await this.gateOrchestrationResearch(userId, dto.researchMode, dto);
     return researchMode === dto.researchMode ? dto : { ...dto, researchMode };
   }
 
@@ -1267,6 +1309,16 @@ export class ChatMessagesService implements OnModuleInit {
       }
       return null;
     }
+    // AUTO alone: a private repository or project name never goes to web search on its own.
+    if (
+      dto.researchMode === ResearchMode.AUTO &&
+      (await this.keepsOffTheWeb(userId, threadId, dto.pluginRefs, intent))
+    ) {
+      this.logger.log(
+        `research: AUTO skipped for thread ${threadId} - the turn uses a connected app`,
+      );
+      return null;
+    }
     return this.runResearchForIntent(userId, userToken, threadId, intent, {
       mode: dto.researchMode,
       providerId: dto.researchProviderId,
@@ -1274,6 +1326,37 @@ export class ChatMessagesService implements OnModuleInit {
       forcedModel,
       fileIds: dto.fileIds,
     });
+  }
+
+  /**
+   * Whether AUTO research stays off this turn: it is about a connected app (mentioned with @, or, with no @, its
+   * name, the user's own work in it, or the last answer having used it). A link the user wrote is still opened. The
+   * planner that picks the app runs only after routing, so research cannot wait for its verdict.
+   */
+  private async keepsOffTheWeb(
+    userId: string,
+    threadId: string | undefined,
+    pluginRefs: readonly PluginRef[] | undefined,
+    text: string,
+  ): Promise<boolean> {
+    if (detectPromptUrls(text).length > 0) return false;
+    if (pluginRefs !== undefined && pluginRefs.length > 0) return true;
+    const connected = await this.connectedApps(userId, threadId);
+    if (connected.length === 0) return false;
+    if (namesPrivateWork(text, connected)) return true;
+    if (threadId === undefined || threadId === '') return false;
+    const newestFirst = await this.chatMessagesRepository.findRecentByThreadId(
+      threadId,
+      THREAD_HISTORY_FETCH_LIMIT,
+    );
+    return lastTurnUsedPlatform([...newestFirst].reverse(), connected);
+  }
+
+  private async connectedApps(
+    userId: string,
+    threadId: string | undefined,
+  ): Promise<readonly PlatformCandidate[]> {
+    return (await this.platformNeed?.connected(userId, threadId ?? '')) ?? [];
   }
 
   private researchWasRequested(dto: CreateMessageDto): boolean {
@@ -1617,7 +1700,7 @@ export class ChatMessagesService implements OnModuleInit {
   ): Promise<ParallelResponse> {
     const entitlements = await this.assertCompareAccess(userId, dto);
     // As every other lab: AUTO on a plan without research runs without it.
-    const researchMode = await this.gateOrchestrationResearch(userId, dto.researchMode);
+    const researchMode = await this.gateOrchestrationResearch(userId, dto.researchMode, dto);
     const localOnly = await this.checkLabPicks(userId, dto.threadId, compareChoices(dto));
     await this.assertLabEntry(userId, entitlements, dto, compareLabTargets(dto), false);
     const deep = await this.startDeepSurface(
@@ -1655,6 +1738,7 @@ export class ChatMessagesService implements OnModuleInit {
             userToken,
           },
           dto.pluginRefs,
+          dto.platformCards,
         ),
       ),
     );
@@ -1901,7 +1985,7 @@ export class ChatMessagesService implements OnModuleInit {
       requirePermission: Permission.CONSENSUS_MODE_USE,
       requireFeature: 'allowConsensusMode',
     });
-    const researchMode = await this.gateOrchestrationResearch(userId, dto.researchMode);
+    const researchMode = await this.gateOrchestrationResearch(userId, dto.researchMode, dto);
     const localOnly = await this.checkLabPicks(userId, dto.threadId, listedChoices(dto.models));
     await this.assertLabEntry(userId, entitlements, dto, listedLabTargets(dto.models), false);
     const deep = await this.startDeepSurface(
@@ -1934,6 +2018,7 @@ export class ChatMessagesService implements OnModuleInit {
             dto.researchProviderId,
             userToken,
             dto.pluginRefs,
+            dto.platformCards,
           ),
         ),
       )
@@ -1945,19 +2030,16 @@ export class ChatMessagesService implements OnModuleInit {
     dto: EscalationChainMessageDto,
     userToken: string,
   ): Promise<EscalationChainResponse> {
-    // Gate research at the chain level — the per-step DTO field is forwarded
-    // verbatim to each escalation step; the user-facing gate fires once at
-    // the entry point regardless of how many steps request research.
-    const researchStep = dto.chain.find(
-      (step) => step.researchMode !== undefined && step.researchMode !== ResearchMode.NONE,
-    );
+    // Research is gated once, for the whole chain, however many steps ask for it; the per-step field is
+    // forwarded verbatim to each escalation step.
+    const researchStep = chainResearchStep(dto.chain);
     const entitlements = await this.accessControlService.assertCanSendMessage(userId, {
       requirePermission: Permission.ESCALATION_CHAIN_USE,
       requireFeature: 'allowEscalationChain',
     });
-    const researchMode = await this.gateOrchestrationResearch(userId, researchStep?.researchMode);
-    const localOnly = await this.checkLabPicks(userId, dto.threadId, listedChoices(dto.chain));
     const typed = { ...dto, researchMode: researchStep?.researchMode };
+    const researchMode = await this.gateOrchestrationResearch(userId, typed.researchMode, dto);
+    const localOnly = await this.checkLabPicks(userId, dto.threadId, listedChoices(dto.chain));
     await this.assertLabEntry(userId, entitlements, typed, listedLabTargets(dto.chain), false);
     const deep = await this.startDeepSurface(
       DeepResearchSurfaceKind.ESCALATION,
@@ -1989,6 +2071,7 @@ export class ChatMessagesService implements OnModuleInit {
             userToken,
             researchStep?.researchProviderId,
             dto.pluginRefs,
+            dto.platformCards,
           ),
         ),
       )
@@ -2811,6 +2894,11 @@ export class ChatMessagesService implements OnModuleInit {
         // Nothing failed: an earlier delivery of this turn is at work, and the caller waits for it.
         throw error;
       }
+      if (currentTurnAbandoned()) {
+        // Handed back at shutdown: the replica that takes the turn answers it or reports it
+        // interrupted. A reply written here too would be a second one.
+        throw error;
+      }
       await this.handleMessageRoutedFailure(
         error,
         payload,
@@ -2844,15 +2932,17 @@ export class ChatMessagesService implements OnModuleInit {
   }
 
   private async answerLoadedMessage(
-    payload: MessageRoutedData,
+    sent: MessageRoutedData,
     startedAt: number,
     progress: MessageRoutedProgress,
   ): Promise<void> {
     const { thread, routedMessages } = progress;
-    const step = await this.stepBeforeTheModel(payload, startedAt, thread, routedMessages);
+    const step = await this.stepBeforeTheModel(sent, startedAt, thread, routedMessages);
     if (step.answered) {
       return;
     }
+    // File work stepped aside for a connected platform: a text turn, so the platform tools can answer it.
+    const payload = step.platformFirst === true ? await this.withoutFileRouting(sent) : sent;
     const { contextSave, turns, fileIds, fileWork } = step;
     const threadSettings = await this.withModelContextWindow(
       this.extractThreadSettings(thread),
@@ -2873,6 +2963,7 @@ export class ChatMessagesService implements OnModuleInit {
         threadSettings,
         fileIds,
         latestUserMetadata,
+        fileWork === undefined,
       ),
       thread,
       latestUserMetadata,
@@ -2893,6 +2984,23 @@ export class ChatMessagesService implements OnModuleInit {
     );
   }
 
+  /**
+   * The turn after file work stepped aside for a connected platform: its reading is a text turn, and a document
+   * maker routing picked for the words is replaced by the user's own pick, else the first of the admin's chat
+   * writers, so the answering model (with the platform's tools) takes it. With neither the routed provider stays.
+   */
+  private async withoutFileRouting(payload: MessageRoutedData): Promise<MessageRoutedData> {
+    const turnIntent =
+      payload.turnIntent === undefined ? {} : { turnIntent: textTurnIntent(payload.turnIntent) };
+    if (payload.selectedProvider !== FILE_GENERATION_PROVIDER) return { ...payload, ...turnIntent };
+    const [chat] = payload.fileWriter
+      ? [payload.fileWriter]
+      : await this.chatExecutionManager.fileWriters();
+    return chat === undefined
+      ? { ...payload, ...turnIntent }
+      : { ...payload, ...turnIntent, selectedProvider: chat.provider, selectedModel: chat.model };
+  }
+
   /** A reply the platform wrote itself from another service's result: no model, no tokens. */
   private async completeFixedReply(
     payload: MessageRoutedData,
@@ -2902,7 +3010,8 @@ export class ChatMessagesService implements OnModuleInit {
     const assistantMessage = await this.storeAssistantResponse(
       payload,
       reply.response,
-      { memoryCount: 0, fileIds: [] },
+      // The reply lists what was inside the archive (names and sizes a stranger chose): the next turn starts tainted.
+      { memoryCount: 0, fileIds: [], outsideTextUsed: true },
       undefined,
       undefined,
       reply.metadata,
@@ -2943,6 +3052,7 @@ export class ChatMessagesService implements OnModuleInit {
     threadSettings: ThreadSettings | undefined,
     fileIds: string[] | undefined,
     latestUserMetadata: Record<string, unknown> | null,
+    withPlatforms = true,
   ): Promise<AssembledContext> {
     const context = await this.contextAssemblyManager.assemble(
       thread?.userId ?? 'system',
@@ -2955,14 +3065,55 @@ export class ChatMessagesService implements OnModuleInit {
     );
     // A model named in the prompt reads the task without "use X to"; one that
     // could not be used is announced by the answer, never swapped silently.
-    return withPluginRefs(
-      withNamedModelNotice(
-        withNamedModelPrompt(withTurnIntent(context, payload.turnIntent), payload.namedModelPrompt),
-        payload.namedModelNotice,
+    const withRefs = withPlatformCards(
+      withPluginRefs(
+        withNamedModelNotice(
+          withNamedModelPrompt(
+            withTurnIntent(context, payload.turnIntent),
+            payload.namedModelPrompt,
+          ),
+          payload.namedModelNotice,
+        ),
+        pluginRefsFor(undefined, latestUserMetadata),
+        {
+          threadId: payload.threadId,
+          messageId: payload.messageId,
+          // The request's own stamp tells a re-run (Regenerate, an edit) from a redelivery of this same event.
+          runId: routedRunIdOf(payload),
+          zeroRetention: payload.zeroRetention === true,
+        },
       ),
-      pluginRefsFor(undefined, latestUserMetadata),
-      { threadId: payload.threadId, messageId: payload.messageId },
+      latestUserMetadata,
     );
+    // A file turn runs no model that could use a platform: it never waits behind a connect card or pays for the reading.
+    return !withPlatforms || this.platformNeed === undefined || thread === null
+      ? withRefs
+      : this.choosePlatforms(this.platformNeed, withRefs, { payload, thread, routedMessages });
+  }
+
+  /**
+   * No @ mention: the platform may still choose the user's connected platforms from the message, or put the
+   * "connect first" card in front of them (one pause per message, before any paid call).
+   */
+  private choosePlatforms(
+    platformNeed: PlatformNeedManager,
+    context: AssembledContext,
+    turn: { payload: MessageRoutedData; thread: ChatThread; routedMessages: ChatMessage[] },
+  ): Promise<AssembledContext> {
+    const { payload, thread, routedMessages } = turn;
+    const texts = latestTurnTexts(routedMessages);
+    return platformNeed.prepare({
+      context,
+      userId: thread.userId,
+      threadId: payload.threadId,
+      messageId: payload.messageId,
+      surface: ChatSurface.CHAT,
+      text: texts.text,
+      previousText: texts.previousText,
+      previousPlatforms: texts.previousPlatforms,
+      runId: routedRunIdOf(payload),
+      zeroRetention: payload.zeroRetention === true,
+    });
   }
 
   /**
@@ -3005,7 +3156,7 @@ export class ChatMessagesService implements OnModuleInit {
       contextSave,
       turns: readable,
       fileIds: withArchiveFileIds(fileIds, files.fileIds),
-      ...(files.kind === FileTurnOutcomeKind.WORK ? { fileWork: files.work } : {}),
+      ...fileStepFields(files),
     };
   }
 
@@ -3615,6 +3766,10 @@ export class ChatMessagesService implements OnModuleInit {
       );
       return { note: MODEL_RESEARCH_NOTE_LIMIT };
     }
+    // Nor on a platform turn whose user left research on AUTO: what it is about may be private.
+    if (isAutoPlatformTurn(turn)) {
+      return { note: SEARCH_CONTINUATION_NOTE_OFF };
+    }
     return { pending: { ...pending, query: pending.query === null ? null : query } };
   }
 
@@ -3752,6 +3907,9 @@ export class ChatMessagesService implements OnModuleInit {
         llmResponse.searchFirst?.applied === true
           ? []
           : toStoredCitations(context.researchEvidence),
+      // Files, links, web pages and memories that went into the prompt are text the user did not write: the next
+      // turn starts tainted (a file past the 12 an earlier-files turn re-reads, or one not delivered, included).
+      ...(startsTainted(context) ? { outsideTextUsed: true as const } : {}),
     };
   }
 
@@ -3844,14 +4002,20 @@ export class ChatMessagesService implements OnModuleInit {
       provider: parsed.selectedProvider,
       model: parsed.selectedModel,
     });
-    // Routed work has no token: it runs as the app saved when the turn was accepted.
-    const client = await this.turnClients?.recall(parsed.messageId);
+    // A replica that is stopping hands the delivery back unread: another one answers it.
+    if (this.shutdown?.isStopping === true) {
+      throw new DeferDeliveryError('chat-service is stopping');
+    }
+    const live = this.shutdown?.enter(parsed.messageId, parsed.threadId);
     try {
+      // Routed work has no token: it runs as the app saved when the turn was accepted.
+      const client = await this.turnClients?.recall(parsed.messageId);
       await runWithClientSurface(client, async () => {
-        if (await this.runtimeV2LoopManager.tryHandleRouted(parsed)) return;
-        await this.handleChatTurn(parsed);
+        if (await this.runtimeV2LoopManager.tryHandleRouted(parsed, live)) return;
+        await this.handleChatTurn(parsed, live);
       });
     } catch (error: unknown) {
+      this.handBackWhenAbandoned(error, live, parsed.messageId);
       const errorMsg = redactProviderText(error instanceof Error ? error.message : 'Unknown error');
       this.logger.error(
         `Failed to handle message.routed for message ${parsed.messageId}: ${errorMsg}`,
@@ -3865,7 +4029,25 @@ export class ChatMessagesService implements OnModuleInit {
         threadId: parsed.threadId,
         errorMessage: errorMsg,
       });
+    } finally {
+      if (live !== undefined) this.shutdown?.leave(live);
     }
+  }
+
+  /**
+   * A delivery the shutdown handed back is not acked, whatever broke it (the connections closing, the
+   * turn's own refusal to start): the message stays with the broker for another replica.
+   */
+  private handBackWhenAbandoned(
+    error: unknown,
+    live: LiveTurn | undefined,
+    messageId: string,
+  ): void {
+    if (live?.abandoned !== true && !(error instanceof TurnAbandonedError)) {
+      return;
+    }
+    this.logger.warn(`handBackWhenAbandoned: message ${messageId} goes to another replica`);
+    throw new DeferDeliveryError('turn handed back while shutting down');
   }
 
   private async markZeroRetentionTurn(
@@ -3878,13 +4060,16 @@ export class ChatMessagesService implements OnModuleInit {
   }
 
   /** Answers an ordinary chat turn, once, however often the broker delivers it. */
-  private async handleChatTurn(parsed: MessageRoutedData): Promise<void> {
-    const endRun = await this.beginRun(parsed);
+  private async handleChatTurn(parsed: MessageRoutedData, live?: LiveTurn): Promise<void> {
+    const endRun = await this.beginRun(parsed, live);
     if (endRun === null) {
       return;
     }
+    if (live !== undefined) {
+      live.releaseRun = endRun;
+    }
     try {
-      await this.runChatTurn(parsed);
+      await this.runChatTurn(parsed, live);
     } finally {
       await endRun();
     }
@@ -3894,14 +4079,22 @@ export class ChatMessagesService implements OnModuleInit {
    * The right to answer this turn. A second delivery waits while the first one is alive and goes on in
    * its place when it died. Null: the other one answered, or is still at it after all that time.
    */
-  private async beginRun(turn: MessageRoutedData): Promise<(() => Promise<void>) | null> {
+  private async beginRun(
+    turn: MessageRoutedData,
+    live?: LiveTurn,
+  ): Promise<(() => Promise<void>) | null> {
     if (this.turnRuns === undefined) {
       return async () => {};
     }
     const { fileRepeatMaxWaitMs } = chatSettingsRegistry.settings;
     const giveUpAt = Date.now() + readChatSetting(this.tunables, fileRepeatMaxWaitMs);
     for (;;) {
+      // Shutting down: another replica takes this delivery, so this one never takes the lease.
+      if (live?.abandoned === true) {
+        throw new TurnAbandonedError();
+      }
       const endRun = await this.turnRuns.begin(turnChargeKey(turn));
+      if (live !== undefined) live.waiting = endRun === null;
       if (endRun !== null) {
         return endRun;
       }
@@ -3919,13 +4112,14 @@ export class ChatMessagesService implements OnModuleInit {
    * Runs an ordinary chat turn, and purges it once it has ended — answered
    * or failed — when its request asked for zero data retention (F055).
    */
-  private async runChatTurn(parsed: MessageRoutedData): Promise<void> {
+  private async runChatTurn(parsed: MessageRoutedData, live?: LiveTurn): Promise<void> {
     const zeroRetention = (await this.zeroRetention?.isChatTurnMarked(parsed.messageId)) === true;
     const turn = zeroRetention ? { ...parsed, zeroRetention } : parsed;
+    let ended = false;
     try {
       const { fileRepeatMaxWaitMs } = chatSettingsRegistry.settings;
       const giveUpAt = Date.now() + readChatSetting(this.tunables, fileRepeatMaxWaitMs);
-      let running = await this.answerOnce(turn);
+      let running = await this.answerOnce(turn, live);
       while (running !== null && Date.now() < giveUpAt) {
         // The other service says how long; it is never waited for past the limit of this one.
         let waitMs = giveUpAt - Date.now();
@@ -3936,13 +4130,25 @@ export class ChatMessagesService implements OnModuleInit {
         await new Promise((resolve) => {
           setTimeout(resolve, waitMs);
         });
-        running = await this.answerOnce(turn);
+        running = await this.answerOnce(turn, live);
       }
       if (running !== null) {
         await this.endUnfinishedRepeat(turn, running);
       }
+      ended = true;
     } finally {
-      if (zeroRetention) await this.zeroRetention?.purgeChatTurn(parsed.threadId, parsed.messageId);
+      if (zeroRetention) await this.purgeUnlessHandedBack(parsed, ended, live);
+    }
+  }
+
+  /** A delivery handed back runs again elsewhere, which still needs the mark and purges it itself. */
+  private async purgeUnlessHandedBack(
+    parsed: MessageRoutedData,
+    ended: boolean,
+    live: LiveTurn | undefined,
+  ): Promise<void> {
+    if (ended || live?.abandoned !== true) {
+      await this.zeroRetention?.purgeChatTurn(parsed.threadId, parsed.messageId);
     }
   }
 
@@ -3951,7 +4157,13 @@ export class ChatMessagesService implements OnModuleInit {
    * answered again, and what the first run already billed is not billed twice. Not null when that
    * first run is still making the turn's file.
    */
-  private async answerOnce(turn: MessageRoutedData): Promise<FileStillRunningError | null> {
+  private async answerOnce(
+    turn: MessageRoutedData,
+    live?: LiveTurn,
+  ): Promise<FileStillRunningError | null> {
+    if (live?.abandoned === true) {
+      throw new TurnAbandonedError();
+    }
     if (await this.wasAlreadyAnswered(turn)) {
       this.logger.warn(
         `answerOnce: message ${turn.messageId} already has its answer; redelivery ignored`,
@@ -3959,8 +4171,11 @@ export class ChatMessagesService implements OnModuleInit {
       return null;
     }
     try {
-      await runAsChargedTurn(this.turnCharges, turnChargeKey(turn), () =>
-        this.handleMessageRouted(turn),
+      await runAsChargedTurn(
+        this.turnCharges,
+        turnChargeKey(turn),
+        () => this.handleMessageRouted(turn),
+        live,
       );
       return null;
     } catch (error: unknown) {
@@ -4210,7 +4425,7 @@ export class ChatMessagesService implements OnModuleInit {
     for (const id of imageGenerationIds(llmResponse.mediaGenerations)) {
       void this.linkImageGeneration(id, threadId, messageId);
     }
-    for (const kind of [MediaKind.VIDEO, MediaKind.AUDIO]) {
+    for (const kind of [MediaKind.VIDEO, MediaKind.AUDIO, MediaKind.VIDEO_PROJECT]) {
       for (const id of mediaGenerationIds(llmResponse.mediaGenerations, kind)) {
         void this.linkMediaGeneration(kind, id, threadId, messageId);
       }

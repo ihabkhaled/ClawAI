@@ -93,7 +93,7 @@ export function PluginDetailPage({ slug }: PluginDetailPageProps): React.ReactEl
           </h1>
           <p className="text-muted-foreground text-sm sm:text-base">{plugin.summary}</p>
           <div className="flex flex-wrap items-center gap-2">
-            <PluginRiskBadge risk={plugin.maxRisk} t={t} />
+            {plugin.toolCount > 0 ? <PluginRiskBadge risk={plugin.maxRisk} t={t} /> : null}
             <Badge variant="outline">{categoryLabel(t, plugin.category)}</Badge>
             <Badge variant="secondary">{t(PLUGIN_SOURCE_LABEL_KEYS[plugin.source])}</Badge>
             <span className="text-muted-foreground text-xs">

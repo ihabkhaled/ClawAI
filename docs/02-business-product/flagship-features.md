@@ -163,8 +163,10 @@ Decisions: [ADR-116](../13-adr/adr-116-comparative-judge-for-compare.md),
 
 Metered, plan-gated text-to-speech that starts playing as the first segment is
 ready and can be cancelled without charge. `message-speech.service.ts`,
-`speech-job.manager.ts`, `speech-segments.utility.ts`. Providers: OpenAI and
-Gemini. [ADR-122](../13-adr/adr-122-media-features-plan-gated-at-the-executing-service.md).
+`speech-job.manager.ts`, `speech-segments.utility.ts`. Voices: Grok, then
+ElevenLabs through OpenRouter, then Gemini (the image-service speech list, see
+section 21). An admin's own `TTS_VOICE` rows go before it; production had an old
+Gemini-first list there until 2026-12-24, when it was emptied on the owner's order. [ADR-122](../13-adr/adr-122-media-features-plan-gated-at-the-executing-service.md).
 
 ## 8. Image generation and shared conversations — Shipped
 
@@ -180,7 +182,7 @@ Decision: [ADR-075](../13-adr/adr-075-public-share-assets.md).
 | Capability                                                                                                                                                                                | Evidence                                                                                                                                                                                           | Limits                                                                                                                                                                                                          |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A tool-calling chat model (Grok, GPT, Gemini, ...) calls `generate_image`, `generate_video` or `generate_audio`; the media is made, handed back to the same model, which writes the reply | `apps/claw-chat-service/src/modules/chat-messages/managers/media-tool-loop.manager.ts`, `utilities/media-gateway.utility.ts`; [ADR-213](../13-adr/adr-213-chat-models-make-media-through-tools.md) | Normal chat and Compare lanes only; Consensus, Escalation, Best-of-N, Decompose, Pipeline, Cost-Ensemble, Role Pack, Repair, Verify, judge and critic keep the router redirect; no audio card in the thread yet |
-| Audio generation: speech (OpenAI, Gemini) and music (Gemini Lyria)                                                                                                                        | `apps/claw-image-service/src/modules/audio-generation/`; [ADR-215](../13-adr/adr-215-audio-generation-speech-and-music.md)                                                                         | No xAI audio (no public API); only seeded-price models run                                                                                                                                                      |
+| Audio generation: speech (first built with OpenAI and Gemini; the voice list is now Grok, ElevenLabs via OpenRouter, Gemini, see section 21) and music (Gemini Lyria)                     | `apps/claw-image-service/src/modules/audio-generation/`; [ADR-215](../13-adr/adr-215-audio-generation-speech-and-music.md)                                                                         | Only seeded-price models run (a model without a price row is refused)                                                                                                                                           |
 | Media models typed in the catalog, kept out of text AUTO, priced by family                                                                                                                | `packages/shared-utilities/src/media-output-model/`; [ADR-214](../13-adr/adr-214-media-models-are-typed-and-priced-by-family.md)                                                                   | An unknown family is refused unpriced                                                                                                                                                                           |
 
 Public page: `/features/chat-models-make-media` (rule 66). Screenshots and the demo video are pending, see
@@ -389,6 +391,43 @@ plan and the price above it are drawn live from the catalogue). The outline of a
 whatever robots.txt says, removal requests go to the company's public address (`PUBLIC_CONTACT_EMAIL`). The page does NOT say the
 reader always uses its own name: some fetch routes use a browser-like identity after a block (`TLS-impersonate`, headless). Review
 that wording if those routes change. Evidence: `research-service/src/modules/fetch/services/fetch.service.ts`.
+
+---
+
+## 20. Platform connections in every chat — Built 2026-12-23, never run end to end (page: `/features/platform-connections`)
+
+A normal message in any chat mode can ask the user to connect a platform (GitHub, Google Drive, Jira, Slack and the like) and then
+read from or change it, with a card for the connection and a card for each permission
+([ADR-324](../13-adr/adr-324-a-normal-message-can-ask-to-connect-a-platform-and-then-use-it.md),
+[feature page](platform-connections.md)). **Status: Partial at best until the QA record has passing lanes.** The public page is **held back** behind
+`PLATFORM_CONNECTIONS_PUBLIC_PAGE_LAUNCHED` (default false, review K H7) and answers 404 until the claims below are proven. Wording rule: say what the
+product asks and does; name a platform only after it passed the local proof stack and one real sign-in; no count of platforms, no
+logo wall, no plan numbers (they live in the plan catalogue).
+
+| Claim on the public page                                               | Evidence                                                                                                                    | Limits the copy must respect                                          |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Asks to connect a platform it needs, then goes on with the same answer | `apps/claw-chat-service` platform-need and connect pause (K3); `apps/claw-plugin-service/src/modules/connect-requests` (K3) | Verify against the QA record; the @ path is the one proven today      |
+| Asks before reading your account and before every change               | `plugin-invoke.service.ts`, `consent-gate.manager.ts`, `consent-invoke.integration.spec.ts`                                 | A delete asks every time; no claim about what a vendor's own app does |
+| Per-tool Ask, Always or Never and disconnect                           | `/plugins/connections` page (K4), `GET/PATCH/DELETE /plugins/connections` (K2)                                              | Page spec written, not run                                            |
+| Sign-in happens on the platform's own page                             | `apps/claw-plugin-service/src/modules/oauth`, `oauth-connect.integration.spec.ts`                                           | OAuth platforms only                                                  |
+| Same cards in chat, Compare and the labs                               | `plugin-surfaces.parity.spec.ts`, `context/chat-surface-parity-map.md`                                                      | Only the surfaces the parity map marks proven                         |
+
+## 21. Video, voice, music and vendor tools in chat — Built 2026-12-24, never run end to end, video OFF (page hidden)
+
+Multi-scene video from a chat request (storyboard, scenes, voice, music, assemble, check), a voice chain with fallbacks, music with
+a backup, a speech-to-text chain, and web search and code runs by the chat model's own vendor. Spec:
+[video-voice-and-vendor-tools-spec.md](video-voice-and-vendor-tools-spec.md). Decision: [ADR-329](../13-adr/adr-329-a-video-is-a-storyboard-small-paid-steps-and-one-local-render.md).
+**Status: Partial at best.** Nothing has been tried with a real vendor yet. The video project is OFF (`media.video.projectsEnabled`,
+`file.compose.enabled` off; `media.video.motionEnabled` seeded on) and the public page `/features/video-in-chat` answers 404 behind
+`VIDEO_IN_CHAT_PUBLIC_PAGE_LAUNCHED` (false). Wording rule: no price, vendor name or length on the page until a real run proves it.
+
+| Capability                                                             | Evidence                                                                                                                                             | Limits                                                                                                         |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| A video project: storyboard, scenes, one finished file                 | `apps/claw-image-service/src/modules/video-project/`; storyboard writer `apps/claw-chat-service/src/modules/video-director/`; file-service `compose` | OFF; voice, music, captions and judge wired but never run; pictures step skipped; quality check off by default |
+| Each paid step holds its own money, margin 20% on video/music/pictures | `PaygMeter`, `weighted_usage_records`, `auth.mediaMarginBps`                                                                                         | Unit-tested only; ADR-329 now records the per-step holds                                                       |
+| Voice chain with four admin slots, music with a backup                 | `apps/claw-image-service/src/modules/audio-generation/`                                                                                              | Read aloud moves to this chain (routing data migration empties the old role); no real vendor tried             |
+| Speech to text chain (Gemini, Groq, OpenAI)                            | `apps/claw-file-service` `file.stt.*` settings                                                                                                       | Only providers with a connector and a price row run                                                            |
+| Vendor web search and code runs during an answer                       | `apps/claw-chat-service/src/modules/vendor-tools/` (`decideVendorTool`)                                                                              | CHAT and COMPARE only; off for Free by default; not in deep research, privacy modes or the coding agent        |
 
 ---
 

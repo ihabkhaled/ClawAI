@@ -19,7 +19,7 @@ export class OAuthTargetsRepository {
   findServer(userId: string, serverId: string): Promise<ServerOAuthRow | null> {
     return this.prisma.mcpServer.findFirst({
       where: { id: serverId, ownerUserId: userId },
-      select: { slug: true, authKind: true, oauthConfig: true },
+      select: { slug: true, url: true, authKind: true, oauthConfig: true },
     });
   }
 }

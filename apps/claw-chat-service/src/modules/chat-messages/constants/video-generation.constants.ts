@@ -19,6 +19,17 @@ export const VIDEO_ABOUT_THIS_APP_PATTERN =
 
 export const VIDEO_SERVICE_TIMEOUT_MS = 30_000;
 
+/** The shape of a video when the user names none. */
+export const DEFAULT_VIDEO_ASPECT_RATIO = '16:9';
+
+/** The codes image-service answers (HTTP 400) when a length, shape or size is outside what the model makes. */
+export const VIDEO_REQUEST_REFUSAL_CODES: readonly string[] = [
+  'VIDEO_LENGTH_NOT_SUPPORTED',
+  'VIDEO_SHAPE_NOT_SUPPORTED',
+  'VIDEO_SIZE_NOT_SUPPORTED',
+  'VIDEO_REQUEST_NOT_SUPPORTED',
+];
+
 export const VIDEO_PLAN_REFUSAL_TEXT =
   "Video generation isn't included in your current plan. Upgrade to generate videos; everything else keeps working.";
 

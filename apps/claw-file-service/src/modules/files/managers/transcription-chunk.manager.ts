@@ -41,6 +41,7 @@ import {
   isoLanguageOf,
 } from '../utilities/transcribe-chunk-hints.utility';
 import { preferCandidates } from '../utilities/transcription-candidates.utility';
+import { givesWordTimes, timedFirst } from '../utilities/transcription-order.utility';
 import {
   isNonSpeechChunk,
   splitChunkLanguageTag,
@@ -77,21 +78,7 @@ export class TranscriptionChunkManager {
   ): Promise<TranscribeChunkResult> {
     // The caller's clock started when it sent the request: the probe below counts against it.
     const receivedAt = Date.now();
-    const bytes = Buffer.from(dto.contentBase64, 'base64');
-    if (bytes.length === 0) {
-      throw this.refuse(
-        TranscribeChunkErrorCode.EMPTY_AUDIO,
-        TRANSCRIBE_CHUNK_EMPTY_MESSAGE,
-        HttpStatus.BAD_REQUEST,
-      );
-    }
-    if (bytes.length > TRANSCRIBE_CHUNK_MAX_BYTES) {
-      throw this.refuse(
-        TranscribeChunkErrorCode.TOO_LARGE,
-        TRANSCRIBE_CHUNK_TOO_LARGE_MESSAGE,
-        HttpStatus.PAYLOAD_TOO_LARGE,
-      );
-    }
+    const bytes = this.sizedBytes(dto);
     // ADR-262: the whole pipeline (magic bytes + ClamAV) BEFORE ffprobe or any provider sees the bytes.
     // It rides the one clamd client, so a dead scanner is the existing fail-fast window, not a new wait.
     await this.security.assertClean(
@@ -115,8 +102,11 @@ export class TranscriptionChunkManager {
     // Background text is untrusted and never logged; a hint is not a promise (the speech decides).
     const context = cleanChunkContext(dto.context);
     const speechLanguage = isoLanguageOf(dto.languageHint);
-    const candidates = await this.candidates(dto);
     const payer = TRANSCRIBE_CHUNK_PAYERS[dto.payer ?? TranscribeChunkPayer.LIVE_INTELLIGENCE];
+    const asked = await this.candidates(dto);
+    const candidates = payer.needsWordTimes
+      ? await this.timedPricedFirst(asked, dto.requestId)
+      : asked;
     const outcome = await this.transcription.runCandidates(
       {
         fileId: `${payer.labelPrefix}:${dto.requestId}`,
@@ -144,7 +134,7 @@ export class TranscriptionChunkManager {
       ...(seconds === undefined ? {} : { measuredSeconds: seconds }),
     };
     try {
-      return await this.toResult(dto, outcome, audio, seconds);
+      return await this.toResult(dto, payer, outcome, audio, seconds);
     } finally {
       // The reply carries every cost to the caller. Only one that is never written is booked here,
       // so exactly one side books each call.
@@ -158,6 +148,26 @@ export class TranscriptionChunkManager {
    * The caller hung up, so nobody will read the reply that carries the costs: every call of the
    * request goes into this service's ledger, a good answer as `UNDELIVERED` with its real usage.
    */
+  /** The decoded audio, or a refusal for nothing or more than a chunk may be. */
+  private sizedBytes(dto: TranscribeChunkDto): Buffer {
+    const bytes = Buffer.from(dto.contentBase64, 'base64');
+    if (bytes.length === 0) {
+      throw this.refuse(
+        TranscribeChunkErrorCode.EMPTY_AUDIO,
+        TRANSCRIBE_CHUNK_EMPTY_MESSAGE,
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    if (bytes.length > TRANSCRIBE_CHUNK_MAX_BYTES) {
+      throw this.refuse(
+        TranscribeChunkErrorCode.TOO_LARGE,
+        TRANSCRIBE_CHUNK_TOO_LARGE_MESSAGE,
+        HttpStatus.PAYLOAD_TOO_LARGE,
+      );
+    }
+    return bytes;
+  }
+
   private async bookForCallerWhoLeft(
     dto: TranscribeChunkDto,
     payer: TranscribeChunkPayerProfile,
@@ -186,6 +196,7 @@ export class TranscriptionChunkManager {
 
   private async toResult(
     dto: TranscribeChunkDto,
+    payer: TranscribeChunkPayerProfile,
     outcome: TranscriptionRunOutcome,
     audio: TranscriptionPricedAudio,
     seconds: number | undefined,
@@ -208,6 +219,7 @@ export class TranscriptionChunkManager {
       outcome.result,
       audio,
     );
+    const words = payer.needsWordTimes ? (outcome.result.words ?? []) : [];
     const tagged = splitChunkLanguageTag(outcome.transcript);
     // Fake clock stamps or "[Music]" alone are not speech: nothing for a caption.
     const noSpeech = isNonSpeechChunk(tagged.text);
@@ -225,6 +237,7 @@ export class TranscriptionChunkManager {
       costKnown,
       noSpeech,
       failedAttempts,
+      ...(words.length === 0 || noSpeech ? {} : { words }),
     };
   }
 
@@ -274,6 +287,33 @@ export class TranscriptionChunkManager {
       );
       throw this.unavailable();
     }
+  }
+
+  /**
+   * Highlights captions want a time for every word: a vendor that returns them AND has a price
+   * goes first, the others follow in their order. With none priced and configured, the walk is the
+   * one that worked before word times (no time, same vendors first), and the log says so. Never an error:
+   * a chunk is always heard.
+   */
+  private async timedPricedFirst(
+    candidates: TranscriptionCapability[],
+    requestId: string,
+  ): Promise<TranscriptionCapability[]> {
+    const timed = candidates.filter(givesWordTimes);
+    const priced: TranscriptionCapability[] = [];
+    for (const capability of timed) {
+      if (await this.costs.isPriced(capability.provider, capability.model)) {
+        priced.push(capability);
+      }
+    }
+    if (priced.length === 0) {
+      this.logger.warn(
+        `timedPricedFirst: requestId=${requestId} no word-time vendor is priced and configured (configured=${String(timed.length)}), hearing the chunk without word times`,
+      );
+      // The unpriced timed vendors stay in the walk, but only after every vendor that worked before.
+      return timedFirst(candidates, (capability) => !timed.includes(capability));
+    }
+    return timedFirst(candidates, (capability) => priced.includes(capability));
   }
 
   /** The caller's own picks the catalog can serve; a lookup that fails only drops the preference. */

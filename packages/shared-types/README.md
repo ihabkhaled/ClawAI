@@ -193,3 +193,16 @@ creator info with its limits, the create request, the post view and the admin ap
 `DeliverFileRequest` and `DeliverFileResponse` are what chat-service and file-service exchange to hand a linked or owned
 file back in a `LinkFileFormat`. Only `DELIVERED` carries a file and only `RENDER_NEEDED` carries text to lay out; every
 other `LinkFileResultCode` is an honest refusal the chat reply explains.
+
+## Platform connections (ADR-324)
+
+`types/plugin-connections.type.ts` holds what plugin-service answers and the frontend and chat-service read: `ConnectionView`
+and `ConnectionToolView` (one platform for one user, never a credential), `PluginConnectionPermission` (ask, always, never),
+`InstallToolsOutcome` (how reading a platform's tools ended) and `PlatformPublishResult` (the admin's bulk publish run).
+`types/plugin-installs.type.ts` holds the shape of one installed plugin.
+
+## What a user asked of a video (2026-12-24)
+
+`events/media-intent-payloads.types.ts` is the part of a routed message that says what the user wants from a video: length,
+shape, height, style, drawn or filmed, voice, music and the picture or file to start from. Every field is optional; the
+administrator's defaults fill the rest. The highlight policy adds `providerWordMinMatchPercent` (default 80).

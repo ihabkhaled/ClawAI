@@ -37,6 +37,8 @@ import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translat
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
 import { platformModelsPt } from './platform-models/pt';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
+import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
+import { PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS } from './plugin-connection-categories-translations';
 import { PLUGIN_CONSENT_TRANSLATIONS } from './plugin-consent-translations';
 import { PLUGIN_IMPORT_TRANSLATIONS } from './plugin-import-translations';
 import { PLUGIN_OAUTH_TRANSLATIONS } from './plugin-oauth-translations';
@@ -73,12 +75,14 @@ import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translatio
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
 import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
+import { videoProjectPt } from './video-project/pt';
 
 export const pt: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.pt,
   pluginsAdminCatalog: PLUGINS_ADMIN_CATALOG_TRANSLATIONS.pt,
   pluginChat: PLUGIN_CHAT_TRANSLATIONS.pt,
   pluginConsent: PLUGIN_CONSENT_TRANSLATIONS.pt,
+  pluginConnect: PLUGIN_CONNECT_TRANSLATIONS.pt,
   threadTime: THREAD_TIME_TRANSLATIONS.pt,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.pt,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.pt,
@@ -91,6 +95,7 @@ export const pt: TranslationDictionary = {
   pluginImport: PLUGIN_IMPORT_TRANSLATIONS.pt,
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.pt,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.pt,
+  pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.pt,
   featureAccess: featureAccessPt,
   deepResearchPlan: deepResearchPlanPt,
   platformModels: platformModelsPt,
@@ -1376,6 +1381,14 @@ export const pt: TranslationDictionary = {
     provenanceLatency: 'Latência',
     provenanceInputTokens: 'Tokens de entrada',
     provenanceOutputTokens: 'Tokens de saída',
+    provenanceRunInputTokens: 'Tokens de entrada, solicitação inteira',
+    provenanceRunOutputTokens: 'Tokens de saída, solicitação inteira',
+    provenanceRunSteps: 'Passos do modelo',
+    provenanceLastStepInputTokens:
+      'Tokens de entrada, último passo (o que a janela do modelo continha)',
+    provenanceLastStepOutputTokens: 'Tokens de saída, último passo',
+    provenanceRunNote:
+      'Cada passo envia a conversa inteira ao modelo de novo, por isso o total da solicitação é maior que o do último passo.',
     provenanceEstimatedCost: 'Custo estimado',
     provenanceRoutingMode: 'Modo de roteamento',
     provenanceFallbackUsed: 'Fallback usado',
@@ -1428,6 +1441,14 @@ export const pt: TranslationDictionary = {
         invalid: 'A máscara não corresponde à imagem. Desenhe-a de novo e envie.',
         notSupported:
           'O modelo selecionado não consegue editar apenas uma parte de uma imagem. Escolha um modelo de edição de imagens que aceite máscaras ou envie sem máscara.',
+        tooMany: 'Este modelo pode usar no máximo {max} imagens. Remova algumas e envie de novo.',
+        tooManyNoMax:
+          'Você anexou mais imagens do que este modelo pode usar. Remova algumas e envie de novo.',
+        picturesOff: 'A geração de imagens está desativada no momento. Tente novamente mais tarde.',
+        contentNotAllowed:
+          'Este pedido pede conteúdo que não criamos: conteúdo sexual com pessoas reais, ou conteúdo sexual, abusivo ou de exploração com menores.',
+        contentCheckUnavailable:
+          'A verificação de segurança não está disponível agora, então o vídeo não foi iniciado e nada foi cobrado. Tente de novo em instantes.',
       },
     },
     attachFiles: 'Anexar Arquivos',
@@ -5174,6 +5195,7 @@ export const pt: TranslationDictionary = {
   highlightPlans: highlightPlansPt,
   highlights: highlightsPt,
   speechCosts: speechCostsPt,
+  videoProject: videoProjectPt,
   live: LIVE_TRANSLATIONS.pt,
   mediaUi: MEDIA_UI_TRANSLATIONS.pt,
   smartRouterAdmin: SMART_ROUTER_ADMIN_TRANSLATIONS.pt,

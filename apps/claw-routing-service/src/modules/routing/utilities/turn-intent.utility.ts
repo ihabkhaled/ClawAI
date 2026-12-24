@@ -7,13 +7,16 @@ import {
   type TurnIntentPayload,
   type TurnIntentSource,
 } from '@claw/shared-types';
+import { hasAttachedImageMime } from '@claw/shared-utilities';
 import { FILE_GENERATION_PROVIDER } from '../constants/routing.constants';
 import {
+  mediaFieldSchemas,
   PREVIOUS_TURN_KINDS,
   TURN_INTENT_HEAD_CHARS,
   TURN_INTENT_INSTRUCTION,
   TURN_INTENT_MAX_ATTACHMENT_TYPES,
   TURN_INTENT_MAX_RAW_LENGTH,
+  TURN_INTENT_MEDIA_INSTRUCTION,
   TURN_INTENT_MESSAGE_CLOSE,
   TURN_INTENT_MESSAGE_OPEN,
   TURN_INTENT_OMITTED_PREFIX,
@@ -37,6 +40,8 @@ import type {
 } from '../types/router-inference.types';
 import type { RoutingDecisionResult } from '../types/routing.types';
 import type {
+  MediaAwareTurnIntentPayload,
+  MediaIntent,
   PreviousTurnKind,
   TurnIntentAnswer,
   TurnIntentRequest,
@@ -103,6 +108,7 @@ export function buildTurnIntentPrompt(request: TurnIntentRequest, maxFiles = 0):
     ...(manifest === undefined
       ? []
       : [TURN_INTENT_FILE_INSTRUCTION, renderFileManifest(manifest, maxFiles)]),
+    TURN_INTENT_MEDIA_INSTRUCTION,
     '',
     `PREVIOUS_ASSISTANT_TURN_KIND: ${request.previousTurnKind ?? 'UNKNOWN'}`,
     `ATTACHMENTS: ${attachments.length === 0 ? 'none' : attachments.join(', ')}`,
@@ -338,6 +344,77 @@ export function applyFileIntent(
   };
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * The media part of an answer, field by field: a field that fails its schema is left out and the others
+ * stay. Null counts as unsaid. Nothing stated at all is undefined.
+ */
+export function readMediaIntent(media: unknown): MediaIntent | undefined {
+  if (!isRecord(media)) return undefined;
+  const said = new Map(Object.entries(media));
+  const read = new Map<string, unknown>();
+  for (const [key, schema] of Object.entries(mediaFieldSchemas)) {
+    const parsed = schema.safeParse(said.get(key));
+    if (parsed.success) read.set(key, parsed.data);
+  }
+  return read.size === 0 ? undefined : (Object.fromEntries(read) as MediaIntent);
+}
+
+/** Whether what the media part says it builds on is really there in this turn. */
+function isSourceThere(
+  source: NonNullable<MediaIntent['source']>,
+  request: TurnIntentRequest,
+): boolean {
+  const mimes = request.attachmentMimeTypes ?? [];
+  switch (source) {
+    case 'ATTACHED_IMAGE':
+      return hasAttachedImageMime(mimes);
+    case 'ATTACHED_FILE':
+      return (
+        (request.fileManifest?.items.length ?? 0) > 0 ||
+        mimes.some((mime) => !/^(image|video|audio)\//iu.test(mime.trim()))
+      );
+    case 'LAST_VIDEO':
+      return request.previousTurnKind === 'VIDEO';
+    case 'LAST_ANSWER':
+      return request.previousTurnKind !== undefined;
+  }
+}
+
+/** The media part after its schema and the gate. Only a VIDEO turn keeps one; a source that is not there is dropped. */
+function gatedMediaIntent(
+  answer: TurnIntentAnswer,
+  request: TurnIntentRequest,
+): MediaIntent | undefined {
+  if (answer.intent !== 'VIDEO') return undefined;
+  const read = readMediaIntent(answer.media);
+  if (read === undefined) return undefined;
+  const { source, voiceLanguage, ...rest } = read;
+  const kept: MediaIntent = {
+    ...rest,
+    ...(source !== undefined && isSourceThere(source, request) ? { source } : {}),
+    // A language for the voice of a video that has none is a contradiction, not a wish.
+    ...(voiceLanguage !== undefined && read.voice !== false ? { voiceLanguage } : {}),
+  };
+  return Object.keys(kept).length === 0 ? undefined : kept;
+}
+
+/**
+ * Moves the raw `media` of an answer to `mediaIntent`, gated. Without a VIDEO turn that stated
+ * something, the answer carries no media part, exactly as before.
+ */
+export function applyMediaIntent(
+  answer: TurnIntentAnswer,
+  request: TurnIntentRequest,
+): TurnIntentAnswer {
+  const { media: _media, ...plain } = answer;
+  const mediaIntent = gatedMediaIntent(answer, request);
+  return mediaIntent === undefined ? plain : { ...plain, mediaIntent };
+}
+
 /**
  * The published payload for a classifier answer. IMAGE_EDIT without an attached
  * image cannot be an edit, so it is published as the generation it becomes.
@@ -345,7 +422,7 @@ export function applyFileIntent(
 export function modelTurnIntentPayload(
   answer: TurnIntentAnswer,
   hasAttachedImage: boolean,
-): FileAwareTurnIntentPayload {
+): MediaAwareTurnIntentPayload {
   const kind =
     answer.intent === 'IMAGE_EDIT' && !hasAttachedImage ? 'IMAGE_GENERATE' : answer.intent;
   return {
@@ -354,6 +431,7 @@ export function modelTurnIntentPayload(
     source: 'MODEL',
     ...(kind === 'FILE' && answer.fileFormat !== null ? { fileFormat: answer.fileFormat } : {}),
     ...(answer.fileIntent === undefined ? {} : { file: answer.fileIntent }),
+    ...(kind === 'VIDEO' && answer.mediaIntent !== undefined ? { media: answer.mediaIntent } : {}),
   };
 }
 

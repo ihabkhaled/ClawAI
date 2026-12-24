@@ -26,6 +26,28 @@ const SOUND: ReadonlySet<FileFormat> = new Set([
 
 /** Second inputs of a job: a plan, form values, subtitles or a sound file beside the real source. */
 const COMPANIONS: Readonly<Partial<Record<FileEngineId, readonly FileFormat[]>>> = {
+  // A storyboard or a join plan is the one real source; its pictures, clips and sound ride beside it.
+  [FileEngineId.MOTION]: [
+    FileFormat.PNG,
+    FileFormat.JPG,
+    FileFormat.WEBP,
+    FileFormat.MP4,
+    FileFormat.MOV,
+    FileFormat.MKV,
+    FileFormat.WEBM,
+    ...SOUND,
+  ],
+  [FileEngineId.ASSEMBLE]: [
+    FileFormat.MP4,
+    FileFormat.MOV,
+    FileFormat.MKV,
+    FileFormat.WEBM,
+    FileFormat.AVI,
+    FileFormat.MPG,
+    FileFormat.OGV,
+    FileFormat.GIF,
+    ...SOUND,
+  ],
   [FileEngineId.OFFICE_EDIT]: [FileFormat.JSON],
   [FileEngineId.PDF]: [FileFormat.JSON, FileFormat.CSV],
   // Pictures alone are a slideshow, which the forward check covers; among clips any video op goes.

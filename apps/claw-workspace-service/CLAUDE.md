@@ -100,10 +100,10 @@ npm run migrate:dev  # Create and run migration
 ## Docker Rebuild Procedure
 
 ```bash
-./scripts/claw.sh stop workspace-service
-./scripts/claw.sh rm -f workspace-service
+docker stop claw-workspace-service
+docker rm claw-workspace-service
 docker rmi claw-workspace-service
-./scripts/claw.sh up -d --build workspace-service
+./scripts/claw.sh service:rebuild workspace-service
 ```
 
 ## AI Action Approval Engine (Stream 10)

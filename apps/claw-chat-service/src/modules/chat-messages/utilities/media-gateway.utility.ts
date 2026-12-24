@@ -21,7 +21,7 @@ import type {
   MediaStartRequest,
   MediaStatus,
 } from '../types/media-tools.types';
-import { mayStartTurnGeneration } from './turn-charge.utility';
+import { assertTurnNotHandedBack, mayStartTurnGeneration } from './turn-charge.utility';
 
 const logger = new Logger('MediaGateway');
 
@@ -68,6 +68,7 @@ function buildStartBody(request: MediaStartRequest): Record<string, unknown> {
         isAutoMode: false,
         ...(request.width === undefined ? {} : { width: request.width }),
         ...(request.height === undefined ? {} : { height: request.height }),
+        ...(request.quality === undefined ? {} : { quality: request.quality }),
       };
     }
     case MediaKind.VIDEO: {
@@ -77,6 +78,7 @@ function buildStartBody(request: MediaStartRequest): Record<string, unknown> {
         isAutoMode: false,
         durationSeconds: request.durationSeconds,
         aspectRatio: request.aspectRatio,
+        ...(request.height === undefined ? {} : { heightPixels: request.height }),
       };
     }
     case MediaKind.AUDIO: {
@@ -89,16 +91,28 @@ function buildStartBody(request: MediaStartRequest): Record<string, unknown> {
         ...(request.workspaceId === undefined ? {} : { workspaceId: request.workspaceId }),
         ...(request.voice === undefined ? {} : { voice: request.voice }),
         ...(request.format === undefined ? {} : { format: request.format }),
+        ...(request.language === undefined ? {} : { language: request.language }),
+        ...(request.speed === undefined ? {} : { speed: request.speed }),
+        ...(request.style === undefined ? {} : { style: request.style }),
+        ...(request.instrumental === undefined ? {} : { instrumental: request.instrumental }),
       };
+    }
+    // A video project is started by the video director's dispatch, never by a media tool call.
+    case MediaKind.VIDEO_PROJECT: {
+      return common;
     }
   }
 }
 
-/** Starts a generation. Never throws: a refusal or an outage is an outcome the caller reports. */
+/**
+ * Starts a generation. A refusal or an outage is an outcome the caller reports, never a throw. The one
+ * exception is a turn handed back at shutdown: nothing may be reported for it, another replica answers it.
+ */
 export async function startMedia(
   request: MediaStartRequest,
   signal?: AbortSignal,
 ): Promise<MediaStartOutcome> {
+  assertTurnNotHandedBack();
   // The media service bills each start, so a turn run again after a restart starts none (ADR-286).
   if (!(await mayStartTurnGeneration())) {
     logger.warn(`startMedia: kind=${request.kind} already started before a restart`);

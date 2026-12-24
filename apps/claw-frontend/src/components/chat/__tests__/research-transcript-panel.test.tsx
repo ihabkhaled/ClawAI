@@ -184,4 +184,17 @@ describe('ResearchTranscriptPanel', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('research.transcript.linksFound(count=4)')).toBeInTheDocument();
   });
+
+  it('draws an address that is not http or https as plain text, never as a link', () => {
+    render(
+      <ResearchTranscriptPanel
+        transcript={{
+          sources: [{ title: 'Odd', url: 'javascript:alert(1)', snippet: '' }],
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button'));
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText('javascript:alert(1)')).toBeTruthy();
+  });
 });

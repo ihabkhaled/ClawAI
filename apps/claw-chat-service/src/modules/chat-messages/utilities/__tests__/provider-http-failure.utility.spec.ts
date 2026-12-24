@@ -6,6 +6,7 @@ import {
   ProviderOutputLimitException,
   ProviderRateLimitedException,
   ProviderRequestTooLargeException,
+  ProviderVendorToolRejectedException,
 } from '../../../../common/errors';
 import { OUTPUT_BOUNDS_SAFETY_MARGIN } from '../../constants/output-token-bounds.constants';
 import {
@@ -648,5 +649,47 @@ describe('retired models (ADR-151)', () => {
   it('a 500 mentioning a model is not a retired model', () => {
     const error = classify({ status: 500, body: { error: 'model not found in cache' } });
     expect(error).not.toBeInstanceOf(ProviderModelUnavailableException);
+  });
+});
+
+describe('a provider refusing one of our vendor tools', () => {
+  it.each([
+    [400, 'The web_search tool is not supported for this model'],
+    [400, "Tool 'web_fetch_20260318' is not enabled for your organization"],
+    [422, 'google_search is not supported together with this request'],
+    [403, 'code_interpreter is not available on your plan'],
+  ])('status %s is recoverable by resending without the tool: %s', (status, message) => {
+    const error = toProviderHttpFailure({
+      status,
+      body: { error: { message } },
+      failureCode: 'CLOUD_PROVIDER_UNAVAILABLE',
+      fallbackMessage: 'failed',
+    });
+    expect(error).toBeInstanceOf(ProviderVendorToolRejectedException);
+    expect(providerRetryPlan(error)).toEqual({
+      reason: 'refused a vendor tool',
+      dropVendorTools: true,
+    });
+  });
+
+  it('leaves a bad request that names no vendor tool alone', () => {
+    const error = toProviderHttpFailure({
+      status: 400,
+      body: { error: { message: 'messages: field required' } },
+      failureCode: 'CLOUD_PROVIDER_UNAVAILABLE',
+      fallbackMessage: 'failed',
+    });
+    expect(error).not.toBeInstanceOf(ProviderVendorToolRejectedException);
+    expect(providerRetryPlan(error)).toBeUndefined();
+  });
+
+  it('does not take a vendor-tool refusal for a rate limit or a credit refusal', () => {
+    const credit = toProviderHttpFailure({
+      status: 402,
+      body: { error: { message: 'web_search needs credit' } },
+      failureCode: 'CLOUD_PROVIDER_UNAVAILABLE',
+      fallbackMessage: 'failed',
+    });
+    expect(credit).toBeInstanceOf(ProviderCreditExhaustedException);
   });
 });

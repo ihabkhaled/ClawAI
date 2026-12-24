@@ -92,6 +92,7 @@ import type { BestOfNResultState, CandidateResult } from './best-of-n.types';
 import type { DownloadStats, ModelCatalogEntry, PullJobResponse } from './catalog.types';
 import type { ChatLimitNotice } from './chat-limit-notice.types';
 import type {
+  AgentRunTotals,
   ChatMessage,
   ChatThread,
   FallbackAttemptInfo,
@@ -1319,6 +1320,19 @@ export type MessageProvenanceProps = {
   message: ChatMessage;
 };
 
+export type TokenRowProps = {
+  label: string;
+  value: number;
+};
+
+export type MessageTokenRowsProps = {
+  /** The message's own counts: the last model call's, for an agent run. */
+  inputTokens: number | null;
+  outputTokens: number | null;
+  /** The whole run, when it took more than one step; null otherwise. */
+  totals: AgentRunTotals | null;
+};
+
 export type ImageLoadingStateProps = {
   status: string;
   prompt: string;
@@ -1443,7 +1457,9 @@ export type VirtualizedMessagesProps = {
   renderItems: MessageRenderItem[];
   itemContent: (index: number, item: MessageRenderItem) => React.ReactElement;
   headerContent: () => React.ReactElement | null;
-  footerContent: () => React.ReactElement | null;
+  footerContent: (props: VirtualizedMessagesFooterRenderProps) => React.ReactElement | null;
+  /** What the footer shows, handed to Virtuoso as `context` so the footer component never changes identity. */
+  footerContext: VirtualizedMessagesFooterProps;
   handleFollowOutput: FollowOutputCallback;
   onAtBottomStateChange: (atBottom: boolean) => void;
   scrollerRef?: (element: HTMLElement | Window | null) => void;
@@ -1496,6 +1512,12 @@ export type VirtualizedMessagesFooterProps = {
   onCancelStream?: () => void;
   isCancellingStream?: boolean;
 };
+
+/**
+ * What Virtuoso hands the footer component: the `context` prop it was given. The footer component itself is a
+ * stable function (see `useVirtualizedMessagesController`), so what is inside it keeps its own state.
+ */
+export type VirtualizedMessagesFooterRenderProps = { context?: VirtualizedMessagesFooterProps };
 
 export type VirtualizedThreadListProps = {
   threads: ChatThread[];

@@ -21,6 +21,25 @@ export const TURN_INTENT_SOURCES = [
   'HEURISTIC',
 ] as const satisfies readonly TurnIntentSource[];
 
+/** The wire shape of the `media` part of a VIDEO turn; a field that fails is dropped alone. */
+export const videoMediaIntentSchema = z.object({
+  seconds: z.number().int().min(1).max(36_000).optional().catch(undefined),
+  shape: z.enum(['16:9', '9:16', '1:1']).optional().catch(undefined),
+  height: z
+    .union([z.literal(360), z.literal(480), z.literal(720), z.literal(1080)])
+    .optional()
+    .catch(undefined),
+  style: z.enum(['clean', 'bold', 'night', 'paper', 'neon', 'story']).optional().catch(undefined),
+  look: z.enum(['DRAWN', 'FILMED']).optional().catch(undefined),
+  voice: z.boolean().optional().catch(undefined),
+  voiceLanguage: z.string().max(20).optional().catch(undefined),
+  music: z.boolean().optional().catch(undefined),
+  source: z
+    .enum(['ATTACHED_IMAGE', 'ATTACHED_FILE', 'LAST_ANSWER', 'LAST_VIDEO'])
+    .optional()
+    .catch(undefined),
+});
+
 /** The wire shape of message.routed `turnIntent`; anything else is dropped (legacy rules then). */
 export const turnIntentSchema = z.object({
   kind: z.enum(TURN_INTENT_KINDS),
@@ -30,6 +49,8 @@ export const turnIntentSchema = z.object({
   pickOverridden: z.object({ provider: z.string().min(1), model: z.string().min(1) }).optional(),
   // A file part that cannot be read is dropped alone: the turn then uses the older file steps.
   file: fileIntentSchema.optional().catch(undefined),
+  // A media part that cannot be read is dropped alone: the video then uses the admin defaults.
+  media: videoMediaIntentSchema.optional().catch(undefined),
 });
 
 /** Only a model's reading of the turn overrides the keyword rules; HEURISTIC keeps them. */

@@ -285,6 +285,17 @@ sound, so no caption track; its description tells the scenes in order and carrie
 the footage, in 13 locales. A local entry may set its own `uploadDate` (the others share the date of the
 first videos). Retake guide: `docs/features/highlight-studio/marketing-screenshots.md`.
 
+**Platform connections page (2026-12-23, [ADR-324](../13-adr/adr-324-a-normal-message-can-ask-to-connect-a-platform-and-then-use-it.md)).**
+`/features/platform-connections`, 13 locales, FAQPage data. **Held back behind a launch gate (review K, H7):** `PLATFORM_CONNECTIONS_PUBLIC_PAGE_LAUNCHED`
+(`platform-connections-marketing.constants.ts`) is false, the registry entry is spread only when it is true (same shape as Deep research,
+without the live catalogue half), so the page is in no sitemap, llms.txt, feed, footer or hreflang set, is absent from `lighthouserc.json`, and the
+route answers 404 with a noindex head. `platform-connections-launch-gate.test.ts` pins this and proves the page joins every list when the key
+is on; `sitemap-coverage.test.ts` exempts the route while gated. Releasing means flipping the key, that test's first assertion, adding the URL to
+`lighthouserc.json` (regenerate `lighthouserc.pr.json`) and to the lists in `content-registry.utility.test.ts`. Copy: `platform-connections-marketing-content/<locale>.constants.ts`; the test
+`platform-connections-marketing-content-locale-completeness.test.ts` fails on a platform name, a count, a price or an English string
+under a localized URL. It has **no video and no screenshots yet** (gap in the QA record): add them from the running app, never
+mock-ups. It names no platform until one has passed the proof stack and one real sign-in.
+
 ### F5 — no topical clusters exist
 
 Nothing covers the informational half of the funnel: what model routing _is_,
@@ -942,7 +953,7 @@ Owner order: the public site always exposes Contact (email, optional phone), the
 
 - **Constants:** `src/constants/public-contact.constants.ts` holds `PUBLIC_CONTACT_EMAIL` (`admin@claw-ai.co`), `PUBLIC_CONTACT_PHONE` (`null` until the owner supplies one; the phone row and JSON-LD telephone render only when set) and `PUBLIC_COMPANY_ADDRESS` (Cairo, EG).
 - **Pages:** `/contact`, `/about` (adds the company details card), `/privacy`, `/terms`, `/cookies`, `/acceptable-use`, and the new `/delivery-shipping` and `/refund-cancellation` (slugs in `PublicLaunchPageSlug`, indexable legal entries in the content registry, in `lighthouserc.json` and `lighthouserc.pr.json`; sitemap and `llms.txt` come from the registry).
-- **Copy:** the two new policies, the contact/footer/pricing labels and their SEO text are translated in all 13 locales (`public-commerce-policy-content/<locale>.constants.ts`). The older legal bodies (privacy, terms, cookies, acceptable use) are still English in every locale: open item.
+- **Copy:** the two new policies, the contact/footer/pricing labels and their SEO text are translated in all 13 locales (`public-commerce-policy-content/<locale>.constants.ts`). The older legal bodies (privacy, terms, cookies, acceptable use) are translated in every locale too, marked "Owner legal review pending" (2026-11-23): the review is the open item.
 - **Footer:** a "Company & legal" column links all eight pages plus the address and email. JSON-LD Organization carries email, address and ContactPoint.
 - **Policy terms** (owner decision): digital delivery only; cancel anytime, access until the paid period ends, no refund of the used period, refunds only for billing errors or by law. Open: unspent purchased PAYG credit is refundable per `docs/business/credit-refund-and-reversal.md`, which the policy does not yet mention.
 
@@ -1002,3 +1013,8 @@ The header links the page through `/features`; the footer, homepage and pricing 
 mention files made from platform links, and says that Office to PDF with the same layout is not available.
 The "Not available" item also says that bold, fonts and colours of an existing Office file cannot be changed: a visitor who reads
 "edit a workbook" would expect it. Change that sentence in all 13 locales the day the engine can do it.
+
+## Steps only the domain owner can do
+
+The domain owner verifies the site and submits the sitemap once in Google Search Console and once in Bing Webmaster Tools (Bing also feeds
+Copilot). ChatGPT, Claude and Perplexity have no form. CI never reports these steps. _Whether they were done is unknown: ask the owner._

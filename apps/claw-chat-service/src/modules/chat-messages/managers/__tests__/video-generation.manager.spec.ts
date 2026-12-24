@@ -6,7 +6,7 @@ import type { AssembledContext } from '../../types/context.types';
 import { VideoGenerationManager } from '../video-generation.manager';
 
 vi.mock('../../../../common/utilities', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../../common/utilities')>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   httpRequest: vi.fn(),
   buildInterServiceAuthHeader: () => 'Service test-token',
 }));
@@ -57,7 +57,13 @@ describe('VideoGenerationManager', () => {
       status: 201,
       data: { generationId: 'gen-1', status: 'QUEUED', provider: 'VIDEO_GEMINI', model: 'm' },
     } as never);
-    manager = new VideoGenerationManager({ hasPlanFeatureFor } as never, { askPlanner } as never);
+    manager = new VideoGenerationManager(
+      { hasPlanFeatureFor } as never,
+      { askPlanner } as never,
+      {
+        dispatch: vi.fn().mockResolvedValue(undefined),
+      } as never,
+    );
   });
 
   it('dispatches the planner prompt with the clip options and returns the generation id', async () => {
@@ -83,6 +89,74 @@ describe('VideoGenerationManager', () => {
       }),
     );
   });
+
+  it('sends the length exactly as asked, never cut to 8 seconds', async () => {
+    await generate('make a 45 second video of the ocean');
+
+    const body = mockedHttp.mock.calls[0]?.[0].body as { durationSeconds?: number };
+    expect(body.durationSeconds).toBe(45);
+  });
+
+  it.each([
+    ['a real filmed video, 5 seconds, 480p: a cup of coffee', 480],
+    ['فيديو ٥ ثواني 1080p عن القهوة', 1080],
+  ])('sends the size the user named: %s', async (message, height) => {
+    await generate(message);
+
+    const body = mockedHttp.mock.calls[0]?.[0].body as { heightPixels?: number };
+    expect(body.heightPixels).toBe(height);
+  });
+
+  it('sends no size when the user names none', async () => {
+    await generate('a video of a rocket');
+
+    expect(mockedHttp.mock.calls[0]?.[0].body).not.toHaveProperty('heightPixels');
+  });
+
+  it('sends no length when the user names none, so the admin default applies', async () => {
+    await generate('a video of a rocket');
+
+    const body = mockedHttp.mock.calls[0]?.[0].body as Record<string, unknown>;
+    expect(body).not.toHaveProperty('durationSeconds');
+    expect(body['aspectRatio']).toBe('16:9');
+  });
+
+  it('answers in words, starting nothing, when image-service refuses the length', async () => {
+    mockedHttp.mockResolvedValue({
+      ok: false,
+      status: 400,
+      data: {
+        code: 'VIDEO_LENGTH_NOT_SUPPORTED',
+        message: '45 seconds is more than one clip can be: the longest is 15 seconds.',
+      },
+    } as never);
+
+    const response = await generate('make a 45 second video of the ocean');
+
+    expect(response.content).toBe(
+      '45 seconds is more than one clip can be: the longest is 15 seconds.',
+    );
+    expect(response.videoGenerationId).toBeUndefined();
+  });
+
+  it.each([
+    [422, 'CONTENT_NOT_ALLOWED'],
+    [503, 'CONTENT_CHECK_UNAVAILABLE'],
+  ])(
+    'turns the content check answer %s %s into a translated notice, starting nothing',
+    async (status, code) => {
+      mockedHttp.mockResolvedValue({
+        ok: false,
+        status,
+        data: { code, message: 'refused', statusCode: status },
+      } as never);
+
+      const response = await generate('a placeholder request');
+
+      expect(response.imageMaskRefusal).toEqual({ code });
+      expect(response.videoGenerationId).toBeUndefined();
+    },
+  );
 
   it('image-to-video: sends the attached image id, asks the planner for MOTION only', async () => {
     await generate('animate this image', true, [

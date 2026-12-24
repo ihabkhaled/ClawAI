@@ -8,8 +8,14 @@ import {
   GEMINI_TTS_CHANNELS,
   GEMINI_TTS_RESPONSE_MODALITY,
   OPENAI_TTS_RESPONSE_FORMAT,
+  OPENROUTER_SPEECH_RESPONSE_FORMAT,
   SPEECH_MIME_MP3,
   SPEECH_MIME_WAV,
+  XAI_SPEECH_AUTO_LANGUAGE,
+  XAI_SPEECH_CODEC_MP3,
+  XAI_SPEECH_MP3_BIT_RATE,
+  XAI_SPEECH_SAMPLE_RATE,
+  XAI_SPEECH_SPEED,
 } from '../constants/speech.constants';
 import type {
   GeminiSpeechResponse,
@@ -25,12 +31,14 @@ import {
 import {
   geminiSpeechUrl,
   openAiSpeechUrl,
+  openRouterSpeechUrl,
   speechProviderBaseUrl,
+  xaiSpeechUrl,
 } from '../utilities/speech-provider-url.utility';
 import { looksLikeWav, pcm16ToWav, pcmSampleRate } from '../utilities/wav-audio.utility';
 
 /**
- * The two text-to-speech adapters (multimodal batch 9). Each returns audio a
+ * The text-to-speech adapters (multimodal batch 9; xAI and OpenRouter 2026-12-24). Each returns audio a
  * browser plays, or throws `SpeechProviderError` carrying only the status,
  * whether the deadline fired, and whether it was a rate limit (Gemini 429 /
  * RESOURCE_EXHAUSTED, OpenAI 429 that is not `insufficient_quota`) with the
@@ -48,9 +56,16 @@ import { looksLikeWav, pcm16ToWav, pcmSampleRate } from '../utilities/wav-audio.
 @Injectable()
 export class SpeechProviderClient {
   async synthesize(request: SpeechProviderRequest): Promise<SynthesizedAudio> {
-    return request.candidate.provider === SpeechProvider.GEMINI
-      ? this.gemini(request)
-      : this.openAi(request);
+    switch (request.candidate.provider) {
+      case SpeechProvider.GEMINI:
+        return this.gemini(request);
+      case SpeechProvider.GROK:
+        return this.grok(request);
+      case SpeechProvider.OPENROUTER:
+        return this.openRouter(request);
+      default:
+        return this.openAi(request);
+    }
   }
 
   /**
@@ -59,16 +74,54 @@ export class SpeechProviderClient {
    */
   private async openAi(request: SpeechProviderRequest): Promise<SynthesizedAudio> {
     const base = speechProviderBaseUrl(request.candidate.provider, request.baseUrl);
+    return this.binarySpeech(request, 'OpenAI', base, openAiSpeechUrl(base), {
+      model: request.candidate.model,
+      input: request.text,
+      voice: request.voice,
+      response_format: OPENAI_TTS_RESPONSE_FORMAT,
+    });
+  }
+
+  /** xAI `POST /tts` (connector GROK): MP3 bytes, no usage, settled on characters sent. */
+  private async grok(request: SpeechProviderRequest): Promise<SynthesizedAudio> {
+    const base = speechProviderBaseUrl(SpeechProvider.GROK, request.baseUrl);
+    return this.binarySpeech(request, 'xAI', base, xaiSpeechUrl(base), {
+      text: request.text,
+      language: XAI_SPEECH_AUTO_LANGUAGE,
+      voice_id: request.voice,
+      speed: XAI_SPEECH_SPEED,
+      output_format: {
+        codec: XAI_SPEECH_CODEC_MP3,
+        sample_rate: XAI_SPEECH_SAMPLE_RATE,
+        bit_rate: XAI_SPEECH_MP3_BIT_RATE,
+      },
+    });
+  }
+
+  /** OpenRouter `POST /audio/speech` (`vendor/model`, e.g. ElevenLabs): MP3 bytes, no usage; no voice sent when none is set. */
+  private async openRouter(request: SpeechProviderRequest): Promise<SynthesizedAudio> {
+    const base = speechProviderBaseUrl(SpeechProvider.OPENROUTER, request.baseUrl);
+    return this.binarySpeech(request, 'OpenRouter', base, openRouterSpeechUrl(base), {
+      model: request.candidate.model,
+      input: request.text,
+      ...(request.voice.length > 0 ? { voice: request.voice } : {}),
+      response_format: OPENROUTER_SPEECH_RESPONSE_FORMAT,
+    });
+  }
+
+  /** One JSON POST that answers with raw MP3 bytes; a 429 that is not a spent quota is a rate limit. */
+  private async binarySpeech(
+    request: SpeechProviderRequest,
+    label: string,
+    base: string,
+    url: string,
+    body: Record<string, unknown>,
+  ): Promise<SynthesizedAudio> {
     const response = await this.guard(() =>
       httpPostBinary({
-        url: openAiSpeechUrl(base),
+        url,
         headers: { Authorization: `Bearer ${request.apiKey}` },
-        body: {
-          model: request.candidate.model,
-          input: request.text,
-          voice: request.voice,
-          response_format: OPENAI_TTS_RESPONSE_FORMAT,
-        },
+        body,
         timeoutMs: request.candidate.timeoutMs,
         allowedHosts: declaredHost(base),
         signal: request.signal,
@@ -76,7 +129,7 @@ export class SpeechProviderClient {
     );
     if (!response.ok && isOpenAiRateLimited(response.status, response.body)) {
       throw new SpeechProviderError(
-        'OpenAI speech rate limited',
+        `${label} speech rate limited`,
         response.status,
         false,
         true,
@@ -84,7 +137,7 @@ export class SpeechProviderClient {
       );
     }
     if (!response.ok || response.body.length === 0) {
-      throw new SpeechProviderError('OpenAI speech returned no audio', response.status, false);
+      throw new SpeechProviderError(`${label} speech returned no audio`, response.status, false);
     }
     return { bytes: response.body, mimeType: SPEECH_MIME_MP3, usage: null };
   }

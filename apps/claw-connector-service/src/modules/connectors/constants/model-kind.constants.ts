@@ -16,9 +16,20 @@ export const MODEL_KIND_EMBEDDING_PATTERN =
 
 export const MODEL_KIND_RERANKER_PATTERN = /(?:^|[^a-z0-9])(?:rerank|reranker)(?:[^a-z0-9]|$)/iu;
 
-/** Speech in or out, realtime/live audio sessions and music generation. */
-export const MODEL_KIND_AUDIO_PATTERN =
-  /(?:^|[^a-z0-9])(?:tts|transcribe|transcription|diarize|whisper|realtime|live|lyria|speech)(?:[^a-z0-9]|$)|native-audio/iu;
+/** Realtime and live audio sessions (websocket), native-audio dialog: not a request/response call. */
+export const MODEL_KIND_REALTIME_PATTERN =
+  /(?:^|[^a-z0-9])(?:realtime|live)(?:[^a-z0-9]|$)|native-audio/iu;
+
+/** Speech to text: never offered as something that answers or speaks. */
+export const MODEL_KIND_TRANSCRIPTION_PATTERN =
+  /(?:^|[^a-z0-9])(?:transcribe|transcription|diarize|whisper)(?:[^a-z0-9]|$)/iu;
+
+/** System One decision models (choice, score and yes/no answers), not chat. */
+export const MODEL_KIND_DECISION_PATTERN =
+  /(?:^|[^a-z0-9])(?:decision|decider|clef)(?:[^a-z0-9]|$)/iu;
+
+/** Speech out and music generation. */
+export const MODEL_KIND_AUDIO_PATTERN = /(?:^|[^a-z0-9])(?:tts|lyria|speech)(?:[^a-z0-9]|$)/iu;
 
 /**
  * Endpoints that are not a plain chat turn: moderation, computer-use,
@@ -34,6 +45,32 @@ export const MODEL_KIND_TOOL_PATTERN =
 export const NON_CHAT_KIND_RULES: ReadonlyArray<readonly [RegExp, ModelKind]> = [
   [MODEL_KIND_EMBEDDING_PATTERN, ModelKind.EMBEDDING],
   [MODEL_KIND_RERANKER_PATTERN, ModelKind.RERANKER],
+  [MODEL_KIND_REALTIME_PATTERN, ModelKind.AUDIO],
+  [MODEL_KIND_TRANSCRIPTION_PATTERN, ModelKind.TRANSCRIPTION],
+  [MODEL_KIND_DECISION_PATTERN, ModelKind.DECISION],
   [MODEL_KIND_AUDIO_PATTERN, ModelKind.AUDIO],
   [MODEL_KIND_TOOL_PATTERN, ModelKind.TOOL],
+];
+
+/** Kinds that are media or decision models: written on every sync, never forced to UNEXPOSED. */
+export const MEDIA_MODEL_KINDS: ReadonlySet<ModelKind> = new Set<ModelKind>([
+  ModelKind.AUDIO,
+  ModelKind.IMAGE,
+  ModelKind.VIDEO,
+  ModelKind.TRANSCRIPTION,
+  ModelKind.DECISION,
+]);
+
+/** Kinds `validate-exposed` accepts: a plan or an admin may pin any model that does real work. */
+export const EXPOSED_PAIR_MODEL_KINDS: readonly ModelKind[] = [
+  ModelKind.CHAT,
+  ...MEDIA_MODEL_KINDS,
+];
+
+/** Kinds the chat picker may list, each still gated by `isPickerKind`. */
+export const PICKER_MODEL_KINDS: readonly ModelKind[] = [
+  ModelKind.CHAT,
+  ModelKind.AUDIO,
+  ModelKind.IMAGE,
+  ModelKind.VIDEO,
 ];

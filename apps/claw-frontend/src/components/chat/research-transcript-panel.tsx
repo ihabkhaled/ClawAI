@@ -9,6 +9,7 @@ import { useResearchTranscriptPanel } from '@/hooks/chat/use-research-transcript
 import { useTranslation } from '@/lib/i18n';
 import type { ResearchTranscriptPanelProps } from '@/types';
 import { formatStageDuration } from '@/utilities/format-duration.utility';
+import { safeCitationUrl } from '@/utilities/message-citation.utility';
 import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
 export function ResearchTranscriptPanel({
@@ -96,16 +97,25 @@ export function ResearchTranscriptPanel({
                     {formatStageDuration(source.latencyMs, locale)}
                   </span>
                 ) : null}
-                <a
-                  href={source.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  dir="ltr"
-                  className="text-primary touch:text-xs inline-flex items-center gap-1 text-[11px] break-all hover:underline"
-                >
-                  <ExternalLink className="h-3 w-3" />
-                  {source.url}
-                </a>
+                {safeCitationUrl(source.url) === null ? (
+                  <span
+                    dir="ltr"
+                    className="text-muted-foreground touch:text-xs text-[11px] break-all"
+                  >
+                    {source.url}
+                  </span>
+                ) : (
+                  <a
+                    href={source.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    dir="ltr"
+                    className="text-primary touch:text-xs inline-flex items-center gap-1 text-[11px] break-all hover:underline"
+                  >
+                    <ExternalLink className="h-3 w-3" />
+                    {source.url}
+                  </a>
+                )}
               </div>
               {source.snippet.length > 0 ? (
                 <BidiPlainText

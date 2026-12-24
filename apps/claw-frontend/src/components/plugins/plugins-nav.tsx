@@ -6,7 +6,7 @@ import { PluginsNavTab } from '@/enums/plugins-nav-tab.enum';
 import { cn } from '@/lib/utils';
 import type { PluginsNavProps } from '@/types/plugin-installs.types';
 
-/** Discover, Installed and My servers as links, so each view has its own URL and Back works. */
+/** Discover, Connections, Installed, My servers and Import as links, so each view has its own URL and Back works. */
 export function PluginsNav({ active, t }: PluginsNavProps): React.ReactElement {
   return (
     <nav
@@ -22,6 +22,18 @@ export function PluginsNav({ active, t }: PluginsNavProps): React.ReactElement {
         )}
       >
         {t('pluginsInstall.nav.discover')}
+      </Link>
+      <Link
+        href={ROUTES.PLUGINS_CONNECTIONS}
+        aria-current={active === PluginsNavTab.Connections ? 'page' : undefined}
+        className={cn(
+          PLUGINS_NAV_LINK_CLASSES,
+          active === PluginsNavTab.Connections
+            ? 'bg-background shadow-sm'
+            : 'text-muted-foreground',
+        )}
+      >
+        {t('pluginConnect.connections.nav')}
       </Link>
       <Link
         href={ROUTES.PLUGINS_INSTALLED}

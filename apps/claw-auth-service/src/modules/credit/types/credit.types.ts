@@ -91,6 +91,8 @@ export type CreditFinalizeInput = {
   reasoningTokens: number;
   toolCalls: number;
   searchCalls: number;
+  /** Vendor code runs; absent means zero. */
+  codeRuns?: number;
   /** Measured per-unit quantities; absent means zero. */
   imageUnits?: number;
   audioSeconds?: number;
@@ -166,6 +168,13 @@ export type CreditLedgerDraft = CreditLedgerAttribution & {
  * pre-read wallet would be wrong the moment two requests settle at once, and a
  * ledger a customer cannot re-add is not an audit trail.
  */
+/**
+ * A state change that must land in the SAME database transaction as the wallet movement that goes with it
+ * (a hold going RESERVED -> FINALIZED or RELEASED). Returns how many rows it changed: 0 means another actor got
+ * there first, and the movement is then not applied at all.
+ */
+export type CreditStateGate = (tx: Prisma.TransactionClient) => Promise<number>;
+
 export type CreditMovementStep = {
   walletUpdate: PrismaUserCreditWalletUpdateInput;
   ledger: CreditLedgerDraft;
@@ -175,6 +184,20 @@ export type CreditMovementStep = {
 export type CreditBalances = {
   wallet: UserCreditWallet;
   availableMicroUsd: bigint;
+};
+
+/**
+ * What one finished call costs and what the user is charged for it.
+ *
+ * `vendorMicroUsd` is what the provider billed us (stored as `actual_cost_micro_usd`). `chargedMicroUsd`
+ * is what leaves the wallet: the same figure, except on a media call (picture, song, filmed video),
+ * which adds `marginBps` once (stored as `media_margin_bps` and `charged_micro_usd`).
+ */
+export type PricedUsage = {
+  vendorMicroUsd: bigint;
+  chargedMicroUsd: bigint;
+  marginBps: number | null;
+  isMediaCall: boolean;
 };
 
 /** What a settlement actually moved, so the caller can decide whether to warn. */

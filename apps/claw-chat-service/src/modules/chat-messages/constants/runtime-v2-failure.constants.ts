@@ -23,6 +23,10 @@ export const RUNTIME_V2_ANNOUNCED_WITHOUT_ACTING_CODE = 'MODEL_ANNOUNCED_WITHOUT
 export const RUNTIME_V2_ANNOUNCED_WITHOUT_ACTING_MESSAGE =
   'The model described the work but never requested a tool, so nothing ran. Try again, or choose a model proven to use tools. It said:';
 
+// The same stop after tools already ran: "nothing ran" would be false, and the work done is kept.
+export const RUNTIME_V2_ANNOUNCED_AFTER_TOOLS_MESSAGE =
+  'The model stopped before its next step. Everything it already did is kept. Send "continue", or choose a model proven to use tools. It said:';
+
 export const RUNTIME_V2_ANNOUNCEMENT_EXCERPT_CHARACTERS = 300;
 
 export const RUNTIME_V2_BUDGET_EXHAUSTED_CODE = 'RUNTIME_BUDGET_EXHAUSTED';
@@ -100,3 +104,13 @@ export const RUNTIME_V2_ACCESS_REFUSAL_CODES: readonly string[] = [
   'MODEL_NOT_EXPOSED',
   'ENTITLEMENTS_UNAVAILABLE',
 ];
+
+// A read-only run asked, twice, for a tool that is not a read. The tool was never issued; the run ends with this code
+// so a client can say "this run was read-only" instead of "the model failed".
+export const RUNTIME_V2_READ_ONLY_REFUSED_CODE = 'RUNTIME_READ_ONLY_REFUSED';
+
+export const RUNTIME_V2_READ_ONLY_REFUSED_MESSAGE =
+  'This run is read-only, so the model was not allowed to use a tool that can change anything. Start a run that is not read-only, or ask for something that only needs reading. It asked for:';
+
+export const RUNTIME_V2_READ_ONLY_REPAIR_INSTRUCTION =
+  'This run is READ-ONLY. The tool you requested can change something, so it was not run. Request only a tool that reads (it is described as an inspection), or answer with what you already know. Never request a tool that writes, runs a process, uses the network or publishes.';

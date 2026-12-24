@@ -18,6 +18,7 @@ import {
 } from '../../constants/image-cancel.constants';
 import { isImageCancelledError } from '../../utilities/image-cancel.utility';
 import { ImageExecutionManager } from '../image-execution.manager';
+import { mediaSettingsStub } from '../../__tests__/fixtures/media-settings.fixture';
 import type { ComfyUIProgressAdapter } from '../../../runtime-progress/adapters/comfyui-progress.adapter';
 import type { StableDiffusionWebuiProgressAdapter } from '../../../runtime-progress/adapters/stable-diffusion-webui-progress.adapter';
 import type { ExecuteImageInput, ImageSettlement } from '../../types/image-generation.types';
@@ -71,6 +72,7 @@ const harness = (): Harness => {
     comfy as ComfyUIProgressAdapter,
     payg as PaygMeter,
     sd as StableDiffusionWebuiProgressAdapter,
+    mediaSettingsStub(),
   );
   return { manager, reserve, finalize, release, comfyCancel, streamGenerate, sdCancel };
 };
@@ -117,7 +119,7 @@ describe('ImageExecutionManager — user cancellation', () => {
     expect(h.release).not.toHaveBeenCalled();
   });
 
-  it('cancelled while the provider worked: result dropped before storing, hold RELEASED (CANCELLED), never finalized', async () => {
+  it('cancelled while the provider worked: result dropped before storing, hold FINALIZED on its units (the vendor billed it), never released', async () => {
     const h = harness();
     const probe = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
 
@@ -126,12 +128,13 @@ describe('ImageExecutionManager — user cancellation', () => {
     expect(error).toMatchObject({ code: IMAGE_GENERATION_CANCELLED_CODE });
     expect(geminiMock).toHaveBeenCalledTimes(1);
     expect(httpPostMock).not.toHaveBeenCalled();
-    expect(h.release).toHaveBeenCalledTimes(1);
-    expect(h.release).toHaveBeenCalledWith(
+    expect(h.finalize).toHaveBeenCalledTimes(1);
+    expect(h.finalize).toHaveBeenCalledWith(
       expect.objectContaining({ reservationId: 'res-cancel-1' }),
-      'CANCELLED',
+      expect.anything(),
+      expect.anything(),
     );
-    expect(h.finalize).not.toHaveBeenCalled();
+    expect(h.release).not.toHaveBeenCalled();
   });
 
   it('hands a metered hold id to onHoldReserved so the row can carry it', async () => {
@@ -178,13 +181,14 @@ describe('ImageExecutionManager — user cancellation', () => {
     expect(h.release).not.toHaveBeenCalled();
   });
 
-  it('releaseCancelled reports false and calls nothing for a local attempt (no hold)', async () => {
+  it('settleCancelledAfterVendor reports false and calls nothing for a local attempt (no hold)', async () => {
     const h = harness();
-    expect(await h.manager.releaseCancelled(undefined)).toBe(false);
+    expect(await h.manager.settleCancelledAfterVendor(undefined)).toBe(false);
     expect(h.release).not.toHaveBeenCalled();
+    expect(h.finalize).not.toHaveBeenCalled();
   });
 
-  it('releaseCancelled releases a paid hold with reason CANCELLED and never finalizes', async () => {
+  it('a cancel after the vendor answered FINALIZES the paid hold on its measured units and never releases it', async () => {
     const h = harness();
     const settlement: ImageSettlement = {
       hold: {
@@ -199,9 +203,9 @@ describe('ImageExecutionManager — user cancellation', () => {
       usage: { promptTokens: 0, completionTokens: 0, cachedPromptTokens: 0, reasoningTokens: 0 },
       calls: { imageUnits: 1 },
     };
-    expect(await h.manager.releaseCancelled(settlement)).toBe(true);
-    expect(h.release).toHaveBeenCalledWith(settlement.hold, 'CANCELLED');
-    expect(h.finalize).not.toHaveBeenCalled();
+    expect(await h.manager.settleCancelledAfterVendor(settlement)).toBe(true);
+    expect(h.finalize).toHaveBeenCalledWith(settlement.hold, settlement.usage, settlement.calls);
+    expect(h.release).not.toHaveBeenCalled();
   });
 
   // ADR-120 addendum 3: bytes stored, then the cancel won — the file is removed

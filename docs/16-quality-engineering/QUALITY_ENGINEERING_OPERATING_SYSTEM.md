@@ -392,17 +392,17 @@ curl -s -X POST http://localhost:400X/api/v1/your-endpoint \
 
 ```bash
 # Check service logs for errors
-./scripts/claw.sh logs chat-service --since 5m | grep -i error
+docker logs --since 5m claw-chat-service-1 2>&1 | grep -i error
 
 # Check all service logs
-./scripts/claw.sh logs --since 5m | grep -i error
+docker ps --format '{{.Names}}' --filter name=claw- | xargs -I{} docker logs --since 5m {} 2>&1 | grep -i error
 ```
 
 ### E8. Targeted DB Check
 
 ```bash
 # Connect to the service's database
-./scripts/claw.sh exec pg-chat psql -U claw -d claw_chat
+docker exec -it claw-pg-chat psql -U claw -d claw_chat
 
 # Verify the record was created/updated
 SELECT * FROM "ChatThread" WHERE id = 'xxx' ORDER BY "createdAt" DESC LIMIT 5;
@@ -489,10 +489,10 @@ Verify the entire system works together:
 curl http://localhost:4000/api/v1/health | jq .
 
 # All containers running
-./scripts/claw.sh ps
+./scripts/claw.sh status
 
 # No restart loops
-./scripts/claw.sh ps | grep -i restarting
+./scripts/claw.sh status | grep -i restarting
 ```
 
 ### F9. UAT (User Acceptance Testing)
@@ -589,10 +589,10 @@ Continue the bug loop until:
 curl http://localhost:4000/api/v1/health | jq .
 
 # No containers in restart loop
-./scripts/claw.sh ps
+./scripts/claw.sh status
 
 # No error logs in the last 10 minutes
-./scripts/claw.sh logs --since 10m 2>&1 | grep -c "ERROR"
+docker ps --format '{{.Names}}' --filter name=claw- | xargs -I{} docker logs --since 10m {} 2>&1 | grep -c "ERROR"
 ```
 
 ### H2. Infrastructure Verification

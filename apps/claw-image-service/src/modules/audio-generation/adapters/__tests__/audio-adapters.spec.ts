@@ -169,7 +169,7 @@ describe('Gemini speech client', () => {
     expect(result.usage).toEqual({ promptTokens: 10, completionTokens: 25 });
   });
 
-  it('keeps a finished WAV (3.8 TTS) byte for byte and times it from its data chunk', async () => {
+  it('keeps a finished WAV (3.1 preview TTS) byte for byte and times it from its data chunk', async () => {
     const wav = finishedWav(120_000);
     http.httpPost.mockResolvedValue({
       candidates: [
@@ -182,7 +182,7 @@ describe('Gemini speech client', () => {
     });
 
     const result = await geminiSpeechClient.synthesize(gemini, {
-      model: 'gemini-3.8-flash-lite-tts',
+      model: 'gemini-3.1-flash-tts-preview',
       prompt: 'Hello',
       voice: 'Kore',
       format: 'wav',

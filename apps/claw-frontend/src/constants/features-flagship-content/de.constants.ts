@@ -496,7 +496,7 @@ export const DE_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'providers-and-fallback',
           heading: 'Mehrere Anbieter hinter einer Anfrage',
           paragraphs: [
-            'Bildanfragen können von Gemini-Bildmodellen, gpt-image-1 von OpenAI, Grok Imagine von xAI oder lokalen Stable-Diffusion-Modellen (SDXL-Turbo und ein ComfyUI-Workflow) auf Ihrer eigenen Hardware bedient werden. Fällt der gewählte Anbieter aus, geht die Anfrage an den nächsten — erst Cloud, dann lokal —, statt einen Fehler zurückzugeben.',
+            'Bildanfragen können von Gemini-Bildmodellen, gpt-image-2.6 von OpenAI, Grok Imagine von xAI oder lokalen Stable-Diffusion-Modellen (SDXL-Turbo und ein ComfyUI-Workflow) auf Ihrer eigenen Hardware bedient werden. Fällt der gewählte Anbieter aus, geht die Anfrage an den nächsten — erst Cloud, dann lokal —, statt einen Fehler zurückzugeben.',
             'Wählen Sie selbst ein bestimmtes Bildmodell, wird dieses Modell verwendet, auch wenn der Prompt kein offensichtliches Bild-Schlüsselwort enthält.',
           ],
         },
@@ -519,7 +519,7 @@ export const DE_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: 'Welche Modelle erzeugen die Bilder?',
           answer:
-            'Gemini-Bildmodelle, gpt-image-1 von OpenAI, Grok Imagine von xAI und lokale Stable-Diffusion-Modelle. Welche davon verfügbar sind, hängt davon ab, was der Betreiber konfiguriert hat.',
+            'Gemini-Bildmodelle, gpt-image-2.6 von OpenAI, Grok Imagine von xAI und lokale Stable-Diffusion-Modelle. Welche davon verfügbar sind, hängt davon ab, was der Betreiber konfiguriert hat.',
         },
         {
           question: 'Kann ich ein vorhandenes Bild bearbeiten?',

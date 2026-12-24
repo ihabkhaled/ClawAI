@@ -1320,6 +1320,64 @@ describe('ChatExecutionManager', () => {
         expect(request.body).not.toHaveProperty('maskFileId');
       });
 
+      it('sends the pictures after the first as additional references, capped at five', async () => {
+        httpRequest.mockResolvedValueOnce(imageAccepted);
+        const base = maskedContext();
+        const extra = (n: number): AssembledContext['fileContents'][number] =>
+          ({
+            id: `file-${String(n)}`,
+            filename: `p${String(n)}.png`,
+            mimeType: 'image/png',
+            content: `cGljdHVyZS${String(n)}`,
+          }) as AssembledContext['fileContents'][number];
+        const context = {
+          ...base,
+          fileContents: [...base.fileContents, ...[1, 2, 3, 4, 5, 6, 7].map(extra)],
+        } as unknown as AssembledContext;
+        const visionHop = vi
+          .spyOn(Object.getPrototypeOf(manager), 'buildImagePromptFromVision')
+          .mockResolvedValue('a sky');
+
+        await manager.callProvider(
+          'IMAGE_GEMINI',
+          'gemini-nano-banana-2.1',
+          context,
+          Date.now(),
+          false,
+        );
+
+        const request = httpRequest.mock.calls[0]?.[0] as {
+          body: { additionalReferences: { fileId: string }[] };
+        };
+        expect(request.body.additionalReferences.map((r) => r.fileId)).toEqual([
+          'file-1',
+          'file-2',
+          'file-3',
+          'file-4',
+          'file-5',
+        ]);
+        visionHop.mockRestore();
+      });
+
+      it('sends no additional references for one picture', async () => {
+        httpRequest.mockResolvedValueOnce(imageAccepted);
+        const visionHop = vi
+          .spyOn(Object.getPrototypeOf(manager), 'buildImagePromptFromVision')
+          .mockResolvedValue('a sky');
+
+        await manager.callProvider(
+          'IMAGE_GEMINI',
+          'gemini-nano-banana-2.1',
+          maskedContext(),
+          Date.now(),
+          false,
+        );
+
+        const request = httpRequest.mock.calls[0]?.[0] as { body: Record<string, unknown> };
+        expect(request.body).not.toHaveProperty('additionalReferences');
+        visionHop.mockRestore();
+      });
+
       it.each(['IMAGE_MASK_INVALID', 'IMAGE_MASK_NOT_SUPPORTED'])(
         'turns a 422 %s into a finished refusal reply, not a thrown failure',
         async (code) => {
@@ -1345,6 +1403,53 @@ describe('ChatExecutionManager', () => {
           visionHop.mockRestore();
         },
       );
+
+      it('turns a 422 IMAGE_TOO_MANY_REFERENCES into a notice that carries the maximum', async () => {
+        httpRequest.mockResolvedValueOnce({
+          ok: false,
+          status: 422,
+          data: { code: 'IMAGE_TOO_MANY_REFERENCES', message: 'too many', max: 4, statusCode: 422 },
+        });
+        const visionHop = vi
+          .spyOn(Object.getPrototypeOf(manager), 'buildImagePromptFromVision')
+          .mockResolvedValue('a sky');
+
+        const response = await manager.callProvider(
+          'IMAGE_GEMINI',
+          'gemini-nano-banana-2.1',
+          maskedContext(),
+          Date.now(),
+          false,
+        );
+
+        expect(response.imageMaskRefusal).toEqual({ code: 'IMAGE_TOO_MANY_REFERENCES', max: 4 });
+        expect(response.content).toContain('4');
+        expect(response.imageGenerationId).toBeUndefined();
+        visionHop.mockRestore();
+      });
+
+      it('turns a 503 IMAGE_GENERATION_DISABLED into a finished notice, not a failure', async () => {
+        httpRequest.mockResolvedValueOnce({
+          ok: false,
+          status: 503,
+          data: { code: 'IMAGE_GENERATION_DISABLED', message: 'off', statusCode: 503 },
+        });
+        const visionHop = vi
+          .spyOn(Object.getPrototypeOf(manager), 'buildImagePromptFromVision')
+          .mockResolvedValue('a sky');
+
+        const response = await manager.callProvider(
+          'IMAGE_GEMINI',
+          'gemini-nano-banana-2.1',
+          maskedContext(),
+          Date.now(),
+          false,
+        );
+
+        expect(response.imageMaskRefusal).toEqual({ code: 'IMAGE_GENERATION_DISABLED' });
+        expect(response.imageGenerationId).toBeUndefined();
+        visionHop.mockRestore();
+      });
     });
 
     // pack §79: the user's instruction leads, verbatim; their words are kept as

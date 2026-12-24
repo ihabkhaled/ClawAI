@@ -27,7 +27,7 @@ import {
 import { AuthRepository } from '../../auth/repositories/auth.repository';
 import { ADJUST_QUOTA_LUA, RESERVE_QUOTA_LUA } from '../../quota/constants/quota-redis.constants';
 import { WeightedUsageRepository } from '../../quota/repositories/weighted-usage.repository';
-import { type QuotaPeriodKeys } from '../../quota/types/quota.types';
+import { type QuotaPeriodKeys, type WeightedFinalizeInput } from '../../quota/types/quota.types';
 import {
   buildAdjustArgv,
   buildPeriodKeys,
@@ -37,6 +37,7 @@ import {
   readQuotaCounterTtls,
 } from '../../quota/utilities/quota-reservation.utility';
 import { SystemSettingService } from '../../system-settings/services/system-setting.service';
+import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
 import { ConnectorPolicyClient } from '../clients/connector-policy.client';
 import { ModelRateClient } from '../clients/model-rate.client';
 import { CreditLedgerRepository } from '../repositories/credit-ledger.repository';
@@ -44,6 +45,7 @@ import { CreditBillingModeService } from '../services/credit-billing-mode.servic
 import { CreditEventService } from '../services/credit-event.service';
 import { CreditFreeAllowanceService } from '../services/credit-free-allowance.service';
 import { CreditGrantService } from '../services/credit-grant.service';
+import { CreditLateSettleService } from '../services/credit-late-settle.service';
 import { ThreadJobBudgetCreditLinkService } from '../services/thread-job-budget-credit-link.service';
 import { PlanCallLimitService } from '../services/plan-call-limit.service';
 import { applyPlanCallLimits } from '../utilities/plan-call-limits.utility';
@@ -61,9 +63,12 @@ import {
   type CreditFreeAllowancePolicy,
   type CreditReserveInput,
   type CreditSettlement,
+  type CreditStateGate,
   type PaygClassification,
   type PaygRateSnapshot,
+  type PricedUsage,
 } from '../types/credit.types';
+import { type MediaMarginCall } from '../types/credit-media-margin.types';
 import { availableMicroUsd, toSafeBalanceNumber } from '../utilities/credit-bucket.utility';
 import {
   buildCreditLimits,
@@ -82,6 +87,15 @@ import {
   fixedSettlementMicroUsd,
   reserveFixedPriceViolation,
 } from '../utilities/credit-fixed-price.utility';
+import {
+  chargeWithMediaMargin,
+  isMediaMarginCall,
+  ratesWithMediaMargin,
+} from '../utilities/media-margin.utility';
+import {
+  codeRunsWithoutRate,
+  usesTokensWithoutTokenPrice,
+} from '../utilities/token-call-price.utility';
 import {
   isExemptProvider,
   isMeteredProvider,
@@ -139,6 +153,7 @@ export class CreditReservationManager {
     private readonly threadBudgets: ThreadJobBudgetCreditLinkService,
     private readonly planLimits: PlanCallLimitService,
     private readonly tunables: CachedSettingsReader,
+    private readonly lateSettles: CreditLateSettleService,
   ) {}
 
   async reserve(input: CreditReserveInput): Promise<PaygReservationOutcome> {
@@ -174,6 +189,22 @@ export class CreditReservationManager {
         reason: classification.reason,
         maxOutputTokens: limited.requestedMaxOutputTokens,
       };
+    }
+    // A row priced only per picture, second or character cannot price a call that uses tokens: refused, never 0.
+    if (
+      usesTokensWithoutTokenPrice(
+        {
+          ...input,
+          tokens:
+            input.promptTokens + input.requestedMaxOutputTokens + (input.audioPromptTokens ?? 0),
+        },
+        classification.rate.rates,
+      )
+    ) {
+      this.logger.error(
+        `reserve: ${input.provider}/${input.model} has no token price and the call uses tokens - refused`,
+      );
+      throw new PaygRejectionException(BillingErrorCode.PAYG_MODEL_UNPRICED, 0, null);
     }
     const existing = await this.usage.findOpenPaygReservation(input.userId, input.requestId);
     if (existing !== null) {
@@ -224,7 +255,32 @@ export class CreditReservationManager {
     CreditReservationManager.assertFixedPriceContract(
       finalizeFixedPriceViolation(input, attribution?.surface ?? null),
     );
-    const breakdown = toRawTokenBreakdown(
+    const breakdown = CreditReservationManager.breakdownOf(input);
+    // actualMicroUsd (priced.vendorMicroUsd) is the VENDOR cost and stays on the usage row as such. What the
+    // user pays is priced.chargedMicroUsd: the same figure on every call but a media call, which adds the margin.
+    const priced = await this.pricedFor(record, input, breakdown, attribution?.surface ?? null);
+    const row = CreditReservationManager.finalizedRow(input.reservationId, breakdown, priced);
+    if (record.isFreeAllowance) {
+      return (await this.usage.markFinalized(row)) === 0
+        ? this.lateOrNotSettled(record, priced, attribution)
+        : this.settleFreeAllowance(record, priced.vendorMicroUsd);
+    }
+    // The state change RESERVED -> FINALIZED and the wallet movement are ONE database transaction: a crash can
+    // neither leave a hold marked settled with its money still held, nor move the money twice.
+    const settlement = await this.settle(record, priced.chargedMicroUsd, attribution, (tx) =>
+      this.usage.markFinalized(row, tx),
+    );
+    if (settlement === null) {
+      return this.lateOrNotSettled(record, priced, attribution);
+    }
+    // The job budget counts what the user was CHARGED, not what was held.
+    await this.threadBudgets.settleForReservation(input.reservationId, settlement.chargedMicroUsd);
+    return this.outcomeFor(record.userId, settlement);
+  }
+
+  /** What the provider reported, as the priced token breakdown (and the measured non-token units). */
+  private static breakdownOf(input: CreditFinalizeInput): ReturnType<typeof toRawTokenBreakdown> {
+    return toRawTokenBreakdown(
       {
         promptTokens: input.promptTokens,
         completionTokens: input.completionTokens,
@@ -250,6 +306,7 @@ export class CreditReservationManager {
       {
         toolCalls: input.toolCalls,
         searchCalls: input.searchCalls,
+        codeRuns: input.codeRuns,
         // MEASURED units. A non-token surface (an OpenAI image reports no usage
         // at all) is priced by these, never by its zero tokens.
         imageUnits: input.imageUnits,
@@ -258,17 +315,42 @@ export class CreditReservationManager {
         videoSeconds: input.videoSeconds,
       },
     );
-    // A fixed price is the caller's versioned policy, not a rate: no lookup, and
-    // never more than the hold. The breakdown is all zeros (the contract above).
-    const actualMicroUsd =
-      input.fixedCostMicroUsd === undefined
-        ? await this.priceUsage(record, breakdown)
-        : fixedSettlementMicroUsd(
+  }
+
+  /**
+   * A fixed price is the caller's versioned policy, not a rate: no lookup, and never more than the hold. The
+   * breakdown is all zeros (the contract above). Every other call is priced from the rate card.
+   */
+  private async pricedFor(
+    record: WeightedUsageRecord,
+    input: CreditFinalizeInput,
+    breakdown: ReturnType<typeof toRawTokenBreakdown>,
+    surface: string | null,
+  ): Promise<PricedUsage> {
+    return input.fixedCostMicroUsd === undefined
+      ? this.priceUsage(record, breakdown, {
+          surface,
+          imageUnits: input.imageUnits,
+          videoSeconds: input.videoSeconds,
+          audioSeconds: input.audioSeconds,
+          ttsCharacters: input.ttsCharacters,
+        })
+      : CreditReservationManager.pricedAtCost(
+          fixedSettlementMicroUsd(
             input.fixedCostMicroUsd,
             record.creditGrantMicroUsd + record.creditPurchasedMicroUsd,
-          );
-    const moved = await this.usage.markFinalized({
-      reservationId: input.reservationId,
+          ),
+        );
+  }
+
+  /** The usage row's settled figures: vendor cost always, margin and charge only for a media call. */
+  private static finalizedRow(
+    reservationId: string,
+    breakdown: ReturnType<typeof toRawTokenBreakdown>,
+    priced: PricedUsage,
+  ): WeightedFinalizeInput {
+    return {
+      reservationId,
       // Reports count every fresh and cached prompt token; audio is only priced apart.
       rawInputTokens: breakdown.inputTokens + (breakdown.audioInputTokens ?? 0),
       rawCachedTokens: breakdown.cachedInputTokens + (breakdown.cachedAudioInputTokens ?? 0),
@@ -276,34 +358,59 @@ export class CreditReservationManager {
       rawReasoningTokens: breakdown.reasoningTokens,
       rawOutputTokens: breakdown.outputTokens,
       toolCallCount: breakdown.toolCalls,
-      actualWeightedTokens: toSafeBalanceNumber(actualMicroUsd),
-      actualCostMicroUsd: actualMicroUsd,
+      actualWeightedTokens: toSafeBalanceNumber(priced.vendorMicroUsd),
+      actualCostMicroUsd: priced.vendorMicroUsd,
+      ...(priced.isMediaCall
+        ? { mediaMarginBps: priced.marginBps, chargedMicroUsd: priced.chargedMicroUsd }
+        : {}),
+    };
+  }
+
+  /**
+   * The hold was not RESERVED any more. A hold the sweeper gave back is still charged, once (REVIEW item 3);
+   * a hold already settled, or released for another reason, answers "not settled" as before.
+   */
+  private async lateOrNotSettled(
+    record: WeightedUsageRecord,
+    priced: PricedUsage,
+    attribution: { surface: string | null; workflow: string | null } | null,
+  ): Promise<PaygFinalizeOutcome> {
+    const late = await this.lateSettles.book({
+      record,
+      actualMicroUsd: priced.chargedMicroUsd,
+      vendorMicroUsd: priced.vendorMicroUsd,
+      marginBps: priced.isMediaCall ? priced.marginBps : null,
+      surface: attribution?.surface ?? null,
+      workflow: attribution?.workflow ?? record.workflow,
     });
-    if (moved === 0) {
-      this.logger.warn(`finalize: reservation ${input.reservationId} was already settled`);
-      return CreditReservationManager.notSettled();
+    if (late !== null) {
+      await this.threadBudgets.settleForReservation(record.reservationId, late.chargedMicroUsd);
+      return this.outcomeFor(record.userId, late);
     }
-    if (record.isFreeAllowance) {
-      // The platform absorbed this call: nothing was held, so nothing moves. The
-      // slot stays used (it was a real provider call) and `actualCostMicroUsd`
-      // on the row records what the platform paid.
-      this.logger.log(`finalize: reservation=${input.reservationId} settled on the free allowance`);
-      // The meter held the worst case at admission; it now carries what the call really cost.
-      await this.freeAllowance.settleSpend(
-        { userId: record.userId, provider: record.provider, periodKey: record.monthKey },
-        record.estimatedCostMicroUsd,
-        actualMicroUsd,
-      );
-      // F108: the user was charged nothing and the figure is what the PLATFORM
-      // paid, so no cost is disclosed. UNKNOWN is the fail-closed answer.
-      // The user paid nothing, so a Threads job's budget counts nothing either.
-      await this.threadBudgets.settleForReservation(input.reservationId, 0n);
-      return { settled: true, billingMode: PaygBillingMode.UNKNOWN };
-    }
-    const settlement = await this.settle(record, actualMicroUsd, attribution);
-    // The job budget counts what the user was CHARGED, not what was held.
-    await this.threadBudgets.settleForReservation(input.reservationId, settlement.chargedMicroUsd);
-    return this.outcomeFor(record.userId, settlement);
+    this.logger.warn(`finalize: reservation ${record.reservationId} was already settled`);
+    return CreditReservationManager.notSettled();
+  }
+
+  /**
+   * The platform absorbed this call: nothing was held, so nothing moves. The slot stays used (it was a real
+   * provider call) and `actualCostMicroUsd` on the row records what the platform paid.
+   */
+  private async settleFreeAllowance(
+    record: WeightedUsageRecord,
+    vendorMicroUsd: bigint,
+  ): Promise<PaygFinalizeOutcome> {
+    this.logger.log(`finalize: reservation=${record.reservationId} settled on the free allowance`);
+    // The meter held the worst case at admission; it now carries what the call really cost.
+    await this.freeAllowance.settleSpend(
+      { userId: record.userId, provider: record.provider, periodKey: record.monthKey },
+      record.estimatedCostMicroUsd,
+      vendorMicroUsd,
+    );
+    // F108: the user was charged nothing and the figure is what the PLATFORM
+    // paid, so no cost is disclosed. UNKNOWN is the fail-closed answer.
+    // The user paid nothing, so a Threads job's budget counts nothing either.
+    await this.threadBudgets.settleForReservation(record.reservationId, 0n);
+    return { settled: true, billingMode: PaygBillingMode.UNKNOWN };
   }
 
   /**
@@ -415,19 +522,72 @@ export class CreditReservationManager {
   private async priceUsage(
     record: WeightedUsageRecord,
     breakdown: RawTokenBreakdown,
-  ): Promise<bigint> {
+    call: MediaMarginCall,
+  ): Promise<PricedUsage> {
+    const held = record.creditGrantMicroUsd + record.creditPurchasedMicroUsd;
     const rate = await this.rates.findRate(record.provider, record.model);
     if (rate === null || !isUsablePaygRate(rate)) {
       this.logger.error(
         `priceUsage: no price for ${record.provider}/${record.model} at finalize — charging the hold`,
       );
       // An allowance call holds nothing; its worst case is the estimate taken at
-      // admission, so a pricing outage cannot record it as free.
-      return record.isFreeAllowance
-        ? record.estimatedCostMicroUsd
-        : record.creditGrantMicroUsd + record.creditPurchasedMicroUsd;
+      // admission, so a pricing outage cannot record it as free. A media hold already carries the
+      // margin, and the vendor cost is unknown here, so no margin is recorded for this row.
+      return CreditReservationManager.pricedAtCost(
+        record.isFreeAllowance ? record.estimatedCostMicroUsd : held,
+      );
     }
-    return BigInt(calculateCostMicroUsd(breakdown, rate.rates));
+    if (
+      usesTokensWithoutTokenPrice(
+        { ...call, tokens: breakdown.inputTokens + breakdown.outputTokens },
+        rate.rates,
+      )
+    ) {
+      // A hold taken before this check existed, or a caller that reported tokens it did not reserve: the
+      // tokens cannot be priced, so the hold is charged rather than the call recorded as free.
+      this.logger.error(
+        `priceUsage: ${record.provider}/${record.model} has no token price but the call used tokens — charging the hold`,
+      );
+      return CreditReservationManager.pricedAtCost(
+        record.isFreeAllowance ? record.estimatedCostMicroUsd : held,
+      );
+    }
+    if (codeRunsWithoutRate(breakdown.codeRuns ?? 0, rate.rates)) {
+      // The vendor ran code but the rate card publishes no code-run price: unknown is never free.
+      this.logger.error(
+        `priceUsage: ${record.provider}/${record.model} ran code but has no code-run rate — charging the hold`,
+      );
+      return CreditReservationManager.pricedAtCost(
+        record.isFreeAllowance ? record.estimatedCostMicroUsd : held,
+      );
+    }
+    const vendorMicroUsd = BigInt(calculateCostMicroUsd(breakdown, rate.rates));
+    if (record.isFreeAllowance || !isMediaMarginCall(call)) {
+      return CreditReservationManager.pricedAtCost(vendorMicroUsd);
+    }
+    const marginBps = this.mediaMarginBps();
+    const withMargin = chargeWithMediaMargin(vendorMicroUsd, marginBps);
+    return {
+      vendorMicroUsd,
+      // Never above the hold: the hold was sized with the same margin, rounded up.
+      chargedMicroUsd: withMargin < held ? withMargin : held,
+      marginBps,
+      isMediaCall: true,
+    };
+  }
+
+  /** The margin in force, from the registry (default 20%). The single read of `auth.mediaMarginBps`. */
+  private mediaMarginBps(): number {
+    return this.tunables.get(authSettingsRegistry.settings.mediaMarginBps);
+  }
+
+  private static pricedAtCost(microUsd: bigint): PricedUsage {
+    return {
+      vendorMicroUsd: microUsd,
+      chargedMicroUsd: microUsd,
+      marginBps: null,
+      isMediaCall: false,
+    };
   }
 
   /**
@@ -443,24 +603,30 @@ export class CreditReservationManager {
     if (record === null) {
       return;
     }
-    const moved = await this.usage.markReleased(reservationId);
-    if (moved === 0) {
-      this.logger.warn(`release: reservation ${reservationId} was already settled`);
-      return;
-    }
     if (record.isFreeAllowance) {
+      if ((await this.usage.markReleased(reservationId)) === 0) {
+        this.logger.warn(`release: reservation ${reservationId} was already settled`);
+        return;
+      }
       await this.returnFreeAllowance(record, reason);
       return;
     }
     const wallet = await this.wallets.ensure(record.userId);
-    await this.wallets.applyRelease({
+    // RELEASED and its RESERVATION_RELEASE ledger row are ONE transaction, so a settle that arrives right after
+    // always finds the release it must book against (late settle), and a crash cannot leave one without the other.
+    const released = await this.wallets.applyRelease({
       userId: record.userId,
       walletId: wallet.id,
       reservationId,
       held: CreditReservationManager.heldSplit(record),
       kind: CreditLedgerKind.RESERVATION_RELEASE,
       reason,
+      gate: (tx) => this.usage.markReleased(reservationId, tx),
     });
+    if (released === null) {
+      this.logger.warn(`release: reservation ${reservationId} was already settled`);
+      return;
+    }
     await this.releaseCounters(record);
   }
 
@@ -539,8 +705,13 @@ export class CreditReservationManager {
         return capped;
       }
     }
+    // A media call is held at the vendor price plus the margin, rounded up, so the settlement
+    // (`priceUsage`, same utility) can never exceed the hold.
+    const holdRates = isMediaMarginCall(input)
+      ? ratesWithMediaMargin(rate.rates, this.mediaMarginBps())
+      : rate.rates;
     const clamp = clampOutputTokensToBalance({
-      rates: rate.rates,
+      rates: holdRates,
       balanceMicroUsd: spendable,
       promptTokens: input.promptTokens,
       cachedPromptTokens: input.cachedPromptTokens,
@@ -967,11 +1138,13 @@ export class CreditReservationManager {
 
   // ── settlement ────────────────────────────────────────────────────────────
 
+  /** `null` when the hold was no longer RESERVED: nothing moved. */
   private async settle(
     record: WeightedUsageRecord,
     actualMicroUsd: bigint,
     attribution: { surface: string | null; workflow: string | null } | null,
-  ): Promise<CreditSettlement> {
+    gate: CreditStateGate,
+  ): Promise<CreditSettlement | null> {
     const wallet = await this.wallets.ensure(record.userId);
     // `attribution` is carried forward from the RESERVATION row (read once, in
     // finalize): the durable reservation record has no surface column, and a
@@ -987,7 +1160,11 @@ export class CreditReservationManager {
       model: record.model,
       surface: attribution?.surface ?? null,
       workflow: attribution?.workflow ?? record.workflow,
+      gate,
     });
+    if (settlement === null) {
+      return null;
+    }
     this.logger.log(
       `settle: reservation=${record.reservationId} charged=${settlement.chargedMicroUsd.toString()}`,
     );

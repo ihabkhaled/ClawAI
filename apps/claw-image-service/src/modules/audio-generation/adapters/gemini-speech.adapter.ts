@@ -1,75 +1,64 @@
 import { Logger } from '@nestjs/common';
-import { declaredHost } from '@claw/shared-utilities';
-import { httpPost } from '@common/utilities';
 
 import { AudioFailureCode } from '../../../common/enums';
-import { AUDIO_MIME_WAV, AUDIO_REQUEST_TIMEOUT_MS } from '../constants/audio-generation.constants';
-import type {
-  AudioProviderConfig,
-  AudioProviderResult,
-  AudioSynthesisRequest,
-  GeminiSpeechResponse,
-} from '../types/audio-generation.types';
-import { audioFailure, toAudioProviderException } from '../utilities/audio-provider-error.utility';
-import { audioPriceKey, geminiAuthHeaders, geminiBase } from '../utilities/audio-wire.utility';
-import { toWavClip } from '../utilities/audio-wav.utility';
+import { AUDIO_MIME_WAV } from '../constants/audio-generation.constants';
+import type { AudioProviderConfig, AudioProviderResult } from '../types/audio-generation.types';
+import type { GeminiSpeechPiece, GeminiSpeechRequest } from '../types/gemini-speech.types';
+import { audioFailure } from '../utilities/audio-provider-error.utility';
+import { audioPriceKey, geminiBase } from '../utilities/audio-wire.utility';
+import {
+  sumUsage,
+  synthesizeGenerateContent,
+  synthesizeInteraction,
+  usesInteractions,
+} from '../utilities/gemini-speech-call.utility';
+import { splitSpeechText } from '../utilities/gemini-speech-text.utility';
+import { joinWavClips } from '../utilities/gemini-speech-wav.utility';
 
 const logger = new Logger('GeminiSpeechAdapter');
 
 /**
- * Gemini TTS through `generateContent` with the AUDIO response modality. 3.8 TTS answers
- * with a finished WAV (kept as is, with its C2PA chunk); older models answer 16-bit PCM
- * (`audio/L16;codec=pcm;rate=24000`), wrapped here in a WAV header so a browser and
- * file-service accept it. The container is always WAV, and the stored mime type says so.
+ * Gemini speech. `gemini-3.8-*` models go through the Interactions endpoint and answer with a
+ * finished WAV (kept as is, with its C2PA chunk, when the text fits one call); older models use
+ * `generateContent` and answer 16-bit PCM, wrapped here in a WAV header. Text longer than
+ * `chunkCharacters` is cut at sentence ends, spoken piece by piece in order, and joined into one
+ * WAV (a joined clip carries no C2PA chunk). The container is always WAV.
  */
 export const synthesizeGeminiSpeech = async (
   config: AudioProviderConfig,
-  request: AudioSynthesisRequest,
+  request: GeminiSpeechRequest,
 ): Promise<AudioProviderResult> => {
   const base = geminiBase(config);
   const model = audioPriceKey(request.model);
-  logger.log(`synthesize: model=${model} characters=${String(request.prompt.length)}`);
-  let response: GeminiSpeechResponse;
-  try {
-    response = await httpPost<GeminiSpeechResponse>(
-      `${base}/models/${encodeURIComponent(model)}:generateContent`,
-      {
-        contents: [{ parts: [{ text: request.prompt }] }],
-        generationConfig: {
-          responseModalities: ['AUDIO'],
-          ...(request.maxOutputTokens === undefined
-            ? {}
-            : { maxOutputTokens: request.maxOutputTokens }),
-          speechConfig: {
-            voiceConfig: { prebuiltVoiceConfig: { voiceName: request.voice } },
-          },
-        },
-      },
-      { headers: geminiAuthHeaders(config), timeout: AUDIO_REQUEST_TIMEOUT_MS },
-      declaredHost(base),
-    );
-  } catch (error: unknown) {
-    throw toAudioProviderException(error, 'Gemini');
+  const texts = splitSpeechText(request.prompt, request.chunkCharacters);
+  logger.log(
+    `synthesize: model=${model} characters=${String(request.prompt.length)} pieces=${String(texts.length)}`,
+  );
+  const speak = usesInteractions(model) ? synthesizeInteraction : synthesizeGenerateContent;
+  const pieces: GeminiSpeechPiece[] = [];
+  for (const text of texts) {
+    pieces.push(await speak(config, base, model, text, request));
   }
-  const inline = response.candidates?.[0]?.content?.parts?.find(
-    (part) => part.inlineData?.data !== undefined && part.inlineData.data.length > 0,
-  )?.inlineData;
-  if (inline?.data === undefined) {
-    const blocked = response.promptFeedback?.blockReason;
+  const only = pieces[0];
+  if (pieces.length === 1 && only !== undefined) {
+    return {
+      bytes: only.clip.bytes,
+      mimeType: AUDIO_MIME_WAV,
+      durationSeconds: only.clip.durationSeconds,
+      usage: only.usage,
+    };
+  }
+  const joined = joinWavClips(pieces.map((piece) => piece.clip));
+  if (joined === null) {
     throw audioFailure(
-      blocked === undefined
-        ? AudioFailureCode.NO_AUDIO_RETURNED
-        : AudioFailureCode.CONTENT_REJECTED,
-      blocked ?? 'Gemini returned no audio',
+      AudioFailureCode.NO_AUDIO_RETURNED,
+      'Gemini audio pieces could not be joined',
     );
   }
-  const usage = response.usageMetadata;
   return {
-    ...toWavClip(Buffer.from(inline.data, 'base64'), inline.mimeType ?? ''),
+    bytes: joined.bytes,
     mimeType: AUDIO_MIME_WAV,
-    usage:
-      usage?.promptTokenCount === undefined || usage.candidatesTokenCount === undefined
-        ? null
-        : { promptTokens: usage.promptTokenCount, completionTokens: usage.candidatesTokenCount },
+    durationSeconds: joined.durationSeconds,
+    usage: sumUsage(pieces),
   };
 };

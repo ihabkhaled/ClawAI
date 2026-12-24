@@ -69,6 +69,7 @@ export const TRANSCRIBE_CHUNK_PAYERS: Readonly<
     metricSource: TranscriptionMetricSource.LIVE_CHUNK,
     callerTimeoutMs: 20_000,
     surface: PaygSurface.LIVE_INTELLIGENCE,
+    needsWordTimes: false,
   },
   [TranscribeChunkPayer.HIGHLIGHT_STUDIO]: {
     userId: 'platform:highlight-studio',
@@ -76,6 +77,7 @@ export const TRANSCRIBE_CHUNK_PAYERS: Readonly<
     metricSource: TranscriptionMetricSource.HIGHLIGHT_CHUNK,
     callerTimeoutMs: 60_000,
     surface: PaygSurface.HIGHLIGHT_STUDIO,
+    needsWordTimes: true,
   },
 };
 

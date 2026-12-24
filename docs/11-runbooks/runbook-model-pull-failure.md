@@ -24,10 +24,11 @@ curl -s http://localhost:4000/api/v1/ollama/pull-jobs \
 ### 2. Check Ollama Service Logs
 
 ```bash
-./scripts/claw.sh logs --tail=50 ollama-service
+docker logs --tail=50 claw-ollama-service
 ```
 
 Look for:
+
 - `Error pulling model` -- general pull failure
 - `ECONNREFUSED` -- cannot reach Ollama runtime
 - `timeout` -- Ollama took too long to respond
@@ -36,10 +37,11 @@ Look for:
 ### 3. Check Ollama Runtime Logs
 
 ```bash
-./scripts/claw.sh logs --tail=50 ollama
+docker logs --tail=50 claw-ollama
 ```
 
 Look for:
+
 - `pull model manifest` -- download starting
 - `downloading` -- active download
 - `error` -- specific error from Ollama
@@ -52,14 +54,14 @@ Look for:
 docker system df
 
 # Ollama model storage
-./scripts/claw.sh exec ollama du -sh /root/.ollama/models/
+docker exec claw-ollama du -sh /root/.ollama/models/
 ```
 
 ### 5. Check Network Connectivity
 
 ```bash
 # From the Ollama container, can it reach the registry?
-./scripts/claw.sh exec ollama \
+docker exec claw-ollama \
   curl -s -o /dev/null -w "%{http_code}" https://registry.ollama.ai/v2/
 ```
 
@@ -70,6 +72,7 @@ docker system df
 **Symptom**: Pull starts but hangs or fails after partial download.
 
 **Fix**:
+
 ```bash
 # Retry the pull -- Ollama resumes partial downloads
 curl -X POST http://localhost:4000/api/v1/ollama/catalog/<id>/pull \
@@ -77,9 +80,10 @@ curl -X POST http://localhost:4000/api/v1/ollama/catalog/<id>/pull \
 ```
 
 If retries fail:
+
 ```bash
 # Clear partial download and retry
-./scripts/claw.sh exec ollama \
+docker exec claw-ollama \
   ollama rm <model-name> 2>/dev/null
 # Then retry from the UI
 ```
@@ -89,12 +93,13 @@ If retries fail:
 **Symptom**: `ENOSPC` error or pull fails at the writing stage.
 
 **Fix**:
+
 ```bash
 # Check disk usage
 docker system df -v
 
 # Remove unused models
-./scripts/claw.sh exec ollama ollama rm <unused-model>
+docker exec claw-ollama ollama rm <unused-model>
 
 # Remove unused Docker images
 docker image prune -f
@@ -118,12 +123,13 @@ Model sizes to plan for:
 **Symptom**: `ECONNREFUSED` when ollama-service tries to pull.
 
 **Fix**:
+
 ```bash
 # Check Ollama container
-./scripts/claw.sh ps ollama
+docker ps -a --filter name=claw-ollama
 
 # Restart Ollama
-./scripts/claw.sh restart ollama
+docker restart claw-ollama
 
 # Wait for health check
 sleep 10
@@ -136,6 +142,7 @@ curl -s http://localhost:11434/
 **Symptom**: `404` or "model not found" from Ollama registry.
 
 **Fix**:
+
 1. Verify the model name in the Ollama library: https://ollama.com/library
 2. Check the catalog entry's `ollamaName` field matches the registry name exactly
 3. Common format: `modelname:tag` (e.g., `llama3.2:3b`, `gemma3:4b`)
@@ -145,16 +152,17 @@ curl -s http://localhost:11434/
 **Symptom**: The job shows as active but no progress updates for >5 minutes.
 
 **Fix**:
+
 ```bash
 # Cancel the stuck job via API
 curl -X DELETE http://localhost:4000/api/v1/ollama/pull-jobs/<job-id> \
   -H "Authorization: Bearer $TOKEN"
 
 # Check if Ollama is actually still downloading
-./scripts/claw.sh exec ollama ollama ps
+docker exec claw-ollama ollama ps
 
 # Restart ollama-service to clean up stale state
-./scripts/claw.sh restart ollama-service
+docker restart claw-ollama-service
 
 # Retry the pull
 ```
@@ -164,6 +172,7 @@ curl -X DELETE http://localhost:4000/api/v1/ollama/pull-jobs/<job-id> \
 **Symptom**: Frontend shows progress briefly, then stops updating.
 
 **Fix**:
+
 1. Check Nginx SSE configuration:
    ```nginx
    proxy_buffering off;
@@ -180,7 +189,7 @@ If the API-based pull keeps failing, try pulling directly:
 
 ```bash
 # Shell into the Ollama container
-./scripts/claw.sh exec ollama bash
+docker exec -it claw-ollama bash
 
 # Pull directly
 ollama pull gemma3:4b
@@ -193,7 +202,7 @@ Then sync the database:
 
 ```bash
 # Restart ollama-service to trigger model sync
-./scripts/claw.sh restart ollama-service
+docker restart claw-ollama-service
 ```
 
 ## Prevention

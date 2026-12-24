@@ -69,7 +69,6 @@ on the `.tsx` source.
 
 ```bash
 cd apps/claw-frontend && npx playwright test <matching-spec>
-npx playwright test <matching-spec> --headed          # watch it happen
 npx playwright test <matching-spec> --debug           # step through a failure
 ```
 

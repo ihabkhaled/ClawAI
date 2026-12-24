@@ -14,7 +14,7 @@ vi.mock('@/lib/i18n', () => ({
 vi.mock('@/lib/markdown', () => ({
   MarkdownRenderer: ({ content }: { content: string }) => <p>{content}</p>,
 }));
-vi.mock('@/components/chat/plugin-consent-prompts', () => ({ PluginConsentPrompts: () => null }));
+vi.mock('@/components/chat/plugin-prompts-host', () => ({ PluginPromptsHost: () => null }));
 vi.mock('@/components/chat/runtime-progress', () => ({ RuntimeProgressPanel: () => null }));
 vi.mock('@/components/chat/judge-referee-details', () => ({ JudgeRefereeDetails: () => null }));
 vi.mock('@/components/chat/message-attachments', () => ({ MessageAttachments: () => null }));

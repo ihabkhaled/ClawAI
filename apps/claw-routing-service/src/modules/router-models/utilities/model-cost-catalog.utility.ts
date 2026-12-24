@@ -80,6 +80,13 @@ export function toModelCostCatalogRow(
     longContextCachedInputPerMillionMicroUsd:
       snapshot.longContextCachedInputPerMillionMicroUsd ?? null,
     longContextOutputPerMillionMicroUsd: snapshot.longContextOutputPerMillionMicroUsd ?? null,
+    imagePerUnitMicroUsd: snapshot.imagePerUnitMicroUsd,
+    videoPerUnitMicroUsd: snapshot.videoPerUnitMicroUsd,
+    audioPerUnitMicroUsd: snapshot.audioPerUnitMicroUsd,
+    ttsPerCharacterMicroUsd: snapshot.ttsPerCharacterMicroUsd,
+    searchCallPerUnitMicroUsd: snapshot.searchCallPerUnitMicroUsd,
+    toolCallPerUnitMicroUsd: snapshot.toolCallPerUnitMicroUsd,
+    codeRunPerUnitMicroUsd: snapshot.codeRunPerUnitMicroUsd,
     costClass: snapshot.costClass,
     isAdminOverride: snapshot.isAdminOverride,
     version: snapshot.version,

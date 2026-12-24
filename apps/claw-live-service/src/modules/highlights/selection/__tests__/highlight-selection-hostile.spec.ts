@@ -163,6 +163,7 @@ describe('selection and copy against hostile text', () => {
           brief: null,
           userNote: PUMPS[0] ?? null,
           images: [],
+          durationMs: 1_800_000,
         });
       }),
     ).toBeLessThan(BUDGET_MS * 2);

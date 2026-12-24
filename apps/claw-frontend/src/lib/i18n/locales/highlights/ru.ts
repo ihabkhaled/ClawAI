@@ -725,6 +725,8 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     youtubeScheduleMaxDaysAhead: 'Отложенные загрузки: самое позднее начало, в днях',
     maxSearchesPerJob: 'Максимум веб-поисков на одну задачу',
     candidatesPerClip: 'Кандидатов в шорт-листе на каждый запрошенный клип',
+    providerWordMinMatchPercent:
+      'Доля совпавших слов, чтобы доверять времени слов от поставщика (%)',
     maxCandidates: 'Максимум кандидатов в шорт-листе на одну задачу',
     deniedPlatforms: 'Заблокированные платформы',
     deniedPlatformsHint: 'Названия платформ через запятую.',

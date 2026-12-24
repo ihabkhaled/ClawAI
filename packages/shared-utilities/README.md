@@ -20,6 +20,10 @@ exposure migration both use it, and sync never marks a known priced media model 
 
 `gemini-nano-banana-2.1` is a priced Gemini image model and the image pattern recognises the `gemini-nano-banana*` id.
 
+## Image edit capabilities (2026-12-24)
+
+`IMAGE_EDIT_CAPABILITIES` (`image-output-model/`) is the one table that says which image provider can use a reference picture, which can take a mask, how many pictures each takes (`maxReferences`) and which model does the edit (`imageEditModelFor`). Order: Gemini (14 pictures, `gemini-nano-banana-2.1`), OpenAI (1, mask, `gpt-image-2.6-flare`; `gpt-image-2.5`/`2.6` ids are kept), Grok (1, no mask, `grok-imagine-image`), local SD (1), ComfyUI (none). Routing, chat-service and image-service all read it. `gpt-image-2.6-flare` and `-sunburst` are in the priced OpenAI set.
+
 ## Generation mentions read in one pass (2026-11-29)
 
 `generation-request/` no longer holds a pattern that re-reads a run of spaces from each of its
@@ -138,3 +142,10 @@ directly.
 folder of another host (container) or of a running process, so several replicas may share a host. Use both for any new
 temp folder that holds bytes of a user: a `finally` does not run in a killed process. Used by file-service
 (`claw-transform-`, `claw-link-zip-`, `claw-extract-`) and live-service (`claw-platform-media-`).
+
+## Empty answers and the OpenRouter model list (2026-12-24)
+
+- `fetch-client`: a 204 or 205 answer has no body by definition, so `data` is `undefined` and the call succeeds. Any other
+  answer must still be JSON.
+- `connector-presets`: OpenRouter is asked for `?output_modalities=all`. Without it the list holds text models only.
+  connector-service gives each media model its own kind and keeps it hidden until an admin shows it.

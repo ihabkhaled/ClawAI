@@ -53,7 +53,7 @@ Full validation before release: `npm run release:preflight`.
 - Shared packages: @claw/shared-auth, @claw/shared-constants, @claw/shared-convert, @claw/shared-entitlements, @claw/shared-output-verify, @claw/shared-rabbitmq, @claw/shared-settings, @claw/shared-settings-nest, @claw/shared-types, @claw/shared-utilities
 - Events: 200 on `claw.events`
 - Permissions: 100 · Env vars: 438
-- API endpoints: 1244 · Frontend pages: 226
+- API endpoints: 1280 · Frontend pages: 230
 
 This file is generated. To change it, edit the renderer + policy sources and run
 `npm run knowledge:build`.

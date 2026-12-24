@@ -1,4 +1,5 @@
 import type { TurnChargeKind } from '../enums/turn-charge-kind.enum';
+import type { LiveTurn } from './turn-shutdown.types';
 
 /** One billed effect of one turn, claimed by one run of it. */
 export type TurnChargeClaim = {
@@ -17,4 +18,6 @@ export type TurnChargeScope = {
   turnKey: string;
   runId: string;
   counts: Map<TurnChargeKind, number>;
+  /** What the shutdown knows of this delivery; absent when nothing tracks it. */
+  live?: LiveTurn;
 };

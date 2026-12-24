@@ -3,6 +3,7 @@ import { Public } from '../../../app/decorators/public.decorator';
 import { ServiceTokenGuard } from '../../../app/guards/service-token.guard';
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
 import { EntitlementsService } from '../../entitlements/services/entitlements.service';
+import { SettledUsagePricingService } from '../../entitlements/services/settled-usage-pricing.service';
 import { FileTryRefundService } from '../../entitlements/services/file-try-refund.service';
 import { QuotaService } from '../services/quota.service';
 import { FeatureUsageConsumptionService } from '../services/feature-usage-consumption.service';
@@ -46,6 +47,7 @@ export class QuotaInternalController {
     private readonly featureUsage: FeatureUsageConsumptionService,
     private readonly unbilledThinkingRecords: UnbilledThinkingService,
     private readonly fileTryRefunds: FileTryRefundService,
+    private readonly settledPricing: SettledUsagePricingService,
   ) {}
 
   @Post('reserve')
@@ -65,6 +67,7 @@ export class QuotaInternalController {
   async finalize(
     @Body(new ZodValidationPipe(finalizeQuotaSchema)) dto: FinalizeQuotaDto,
   ): Promise<{ settled: boolean }> {
+    const costMicroUsd = await this.settledPricing.price(dto);
     const settled = await this.quotaService.finalize({
       userId: dto.userId,
       planId: dto.planId ?? null,
@@ -74,6 +77,10 @@ export class QuotaInternalController {
       actualTotalTokens: dto.inputTokens + dto.outputTokens,
       inputTokens: dto.inputTokens,
       outputTokens: dto.outputTokens,
+      cachedTokens: dto.cachedTokens,
+      cacheWriteTokens: dto.cacheWriteTokens,
+      reasoningTokens: dto.reasoningTokens,
+      costMicroUsd: costMicroUsd ?? undefined,
       provider: dto.provider,
       model: dto.model,
       settledReservationIds: dto.settledReservationIds,

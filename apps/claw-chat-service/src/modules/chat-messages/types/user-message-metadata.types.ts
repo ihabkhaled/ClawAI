@@ -15,6 +15,13 @@ export type UserMessageMetadata = {
   /** Sent as the answer to our archive password question: never routed, researched or remembered. */
   answersArchivePassword?: boolean;
   clientIntent?: string;
+  /**
+   * Runtime V2 start only: untrusted workspace text the client supplied next to the prompt. Never part of the
+   * message content and never an instruction; the run's model turns carry it as fenced data.
+   */
+  workspaceContext?: string;
+  /** Runtime V2 start only: the run may use read tools only. Absent means unrestricted; never stored as false. */
+  readOnly?: true;
   /** The language the app was shown in when this was sent; the answer uses it when the words show none. */
   appLanguage?: string;
   fileIds?: string[];
@@ -27,6 +34,8 @@ export type UserMessageMetadata = {
   quotes?: MessageQuote[];
   /** Plugins the user @mentioned (chips). Read back by `readPluginRefs`. */
   pluginRefs?: PluginRef[];
+  /** True when the client that sent the message can show a connect or approval card (read back by `readPlatformCards`). */
+  platformCards?: boolean;
   /** The research mode the user sent; a promised search runs only when it is not NONE (ADR-227). */
   researchMode?: ResearchMode;
   /** The search provider the user chose; a search a model asks for later in the turn uses it too. */

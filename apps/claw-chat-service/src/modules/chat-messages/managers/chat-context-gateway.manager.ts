@@ -15,9 +15,20 @@ import { withAttachmentOnlyUserTurn } from '../utilities/attachment-only-turn.ut
 import { injectResearchEvidenceIntoContext } from '../utilities/research-prompt.utility';
 import { PLUGIN_TOOL_SURFACES } from '../constants/plugin-tools.constants';
 import { currentLocalOnlyTurn } from '../utilities/local-only-turn.utility';
-import { pluginRefsFor, withPluginRefs } from '../utilities/plugin-refs.utility';
+import {
+  labRunIdOf,
+  pluginRefsFor,
+  withPlatformCards,
+  withPluginRefs,
+} from '../utilities/plugin-refs.utility';
+import { latestTurnTexts } from '../utilities/platform-need.utility';
+import { resolveModelTokenBudget } from '../utilities/model-token-budget.utility';
+import type { FencedWorkspaceContext } from '../types/runtime-v2-workspace-context.types';
+import { fenceWorkspaceContext } from '../utilities/runtime-v2-workspace-context-block.utility';
+import { taintFlagOf } from '../utilities/plugin-taint.utility';
 import { ContextAssemblyManager } from './context-assembly.manager';
 import { MediaLinkManager } from './media-link.manager';
+import { PlatformNeedManager } from './platform-need.manager';
 import { MEDIA_LINK_SURFACES } from '../constants/media-link.constants';
 import { type AssembledContext } from '../types/context.types';
 import { type SearchLinksRequest, type StoredMediaLink } from '../types/media-link-turn.types';
@@ -74,6 +85,8 @@ export class ChatContextGatewayManager {
     private readonly modelContextWindow: ModelContextWindowClient,
     /** Platform links (ADR-271). Optional so a hand-built gateway (specs) reads none. */
     @Optional() private readonly mediaLinks?: MediaLinkManager,
+    /** Platform tools chosen from the message, and the "connect first" card. Optional so a hand-built gateway (specs) offers none. */
+    @Optional() private readonly platformNeed?: PlatformNeedManager,
   ) {}
 
   async build(request: ChatContextRequest): Promise<ChatContextBundle> {
@@ -82,10 +95,7 @@ export class ChatContextGatewayManager {
     const { windowed, linkedFileIds } = await this.withLinksRead(request, loaded);
 
     const baseSettings = this.extractThreadSettings(thread);
-    const withReserve =
-      request.maxOutputTokens === undefined
-        ? baseSettings
-        : { ...(baseSettings ?? {}), maxTokens: request.maxOutputTokens };
+    const withReserve = this.withCallLimits(baseSettings, request);
     const threadSettings =
       request.provider === undefined && request.laneTargets !== undefined
         ? await this.withSmallestLaneWindow(withReserve, request.laneTargets)
@@ -97,10 +107,16 @@ export class ChatContextGatewayManager {
       ...new Set([...(request.fileIds ?? this.latestUserFileIds(windowed)), ...linkedFileIds]),
     ];
 
+    // Client-supplied text, fenced as untrusted data and fitted to the window BEFORE history is budgeted, so what it
+    // takes comes out of history (like an attachment) instead of overrunning the model.
+    const workspace = this.fenceWorkspaceContext(request.workspaceContext, threadSettings);
+
     const context = await this.contextAssemblyManager.assemble(
       request.userId,
       windowed,
-      threadSettings,
+      workspace === undefined
+        ? threadSettings
+        : { ...threadSettings, reservedPromptTokens: workspace.tokens },
       thread?.contextPackIds ?? undefined,
       fileIds.length > 0 ? fileIds : undefined,
       request.research,
@@ -128,22 +144,60 @@ export class ChatContextGatewayManager {
       ? pluginRefsFor(request.pluginRefs, this.latestUserMetadata(windowed))
       : [];
 
+    // One run id for the whole request: every lane, tier, step and retry that builds a context for the same user
+    // message gets the same one, so plugin-service makes a change once (finding B1).
+    const runId = labRunIdOf(latestTurnTexts(windowed).id);
+    const withRefs = withPluginRefs(
+      {
+        ...this.withPersona(
+          this.withPersona(withEvidence, workspace?.block),
+          request.personaInstruction,
+        ),
+        // The run's one taint flag (N1): every step, lane and continuation built from this bundle shares it.
+        pluginTaint: taintFlagOf(withEvidence),
+        platformSurface: request.surface,
+        ...this.localOnlyMediaPart(),
+      },
+      pluginRefs,
+      { ...(request.threadId === null ? {} : { threadId: request.threadId }), runId },
+    );
+    const answerContext = await this.withPlatforms(
+      request,
+      windowed,
+      withPlatformCards(withRefs, this.latestUserMetadata(windowed)),
+      runId,
+    );
+
     return {
-      context: withPluginRefs(
-        {
-          ...this.withPersona(withEvidence, request.personaInstruction),
-          platformSurface: request.surface,
-          ...this.localOnlyMediaPart(),
-        },
-        pluginRefs,
-        request.threadId === null ? undefined : { threadId: request.threadId },
-      ),
+      context: answerContext,
       thread,
       threadSettings,
       messages: windowed,
       fileIds,
       latestUserMetadata: this.latestUserMetadata(windowed),
     };
+  }
+
+  /** Every other chat mode: the same platform decision as normal chat, once per message (rule 59). */
+  private async withPlatforms(
+    request: ChatContextRequest,
+    windowed: ChatMessage[],
+    context: AssembledContext,
+    runId: string,
+  ): Promise<AssembledContext> {
+    if (this.platformNeed === undefined) return context;
+    const turn = latestTurnTexts(windowed);
+    return this.platformNeed.prepare({
+      context,
+      userId: request.userId,
+      threadId: request.threadId,
+      messageId: turn.id,
+      surface: request.surface,
+      text: turn.text,
+      previousText: turn.previousText,
+      previousPlatforms: turn.previousPlatforms,
+      runId,
+    });
   }
 
   /**
@@ -323,14 +377,45 @@ export class ChatContextGatewayManager {
     // Both reads at once. Sequential awaits here cost a round trip on every
     // turn of every surface, which is the kind of latency nobody attributes to
     // the thing that caused it.
+    const limit = request.historyLimit ?? THREAD_HISTORY_FETCH_LIMIT;
     const [rows, thread] = await Promise.all([
-      this.chatMessagesRepository.findRecentByThreadId(
-        request.threadId,
-        request.historyLimit ?? THREAD_HISTORY_FETCH_LIMIT,
-      ),
+      this.chatMessagesRepository.findRecentByThreadId(request.threadId, limit),
       this.chatThreadsRepository.findById(request.threadId),
     ]);
-    return { messages: [...rows].reverse(), thread };
+    const messages = [...rows].reverse();
+    const { pinnedMessageId } = request;
+    const threadId = request.threadId;
+    if (pinnedMessageId === undefined) {
+      return { messages, thread };
+    }
+    return {
+      messages: await this.withPinnedMessage(messages, pinnedMessageId, threadId, limit),
+      thread,
+    };
+  }
+
+  /**
+   * Puts the pinned message first when newer rows pushed it out of the window.
+   *
+   * The oldest other row makes room, so the window never grows past `limit`.
+   * A message of another thread is refused and a missing one is skipped: the
+   * turn goes on with the plain window rather than failing.
+   */
+  private async withPinnedMessage(
+    messages: ChatMessage[],
+    pinnedMessageId: string,
+    threadId: string,
+    limit: number,
+  ): Promise<ChatMessage[]> {
+    if (messages.some((message) => message.id === pinnedMessageId)) {
+      return messages;
+    }
+    const pinned = await this.chatMessagesRepository.findById(pinnedMessageId);
+    if (pinned === null || pinned.threadId !== threadId) {
+      return messages;
+    }
+    const room = Math.max(limit - 1, 0);
+    return [pinned, ...messages.slice(Math.max(messages.length - room, 0))];
   }
 
   /**
@@ -371,6 +456,21 @@ export class ChatContextGatewayManager {
           qualityThreshold: thread.qualityThreshold,
           maxReRouteAttempts: thread.maxReRouteAttempts,
         };
+  }
+
+  /** The answer reserve and the ceiling on other conversations this call names, over the thread's own settings. */
+  private withCallLimits(
+    settings: ThreadSettings | undefined,
+    { maxOutputTokens, crossThreadMaxTokens }: ChatContextRequest,
+  ): ThreadSettings | undefined {
+    if (maxOutputTokens === undefined && crossThreadMaxTokens === undefined) {
+      return settings;
+    }
+    return {
+      ...settings,
+      ...(maxOutputTokens === undefined ? {} : { maxTokens: maxOutputTokens }),
+      ...(crossThreadMaxTokens === undefined ? {} : { crossThreadMaxTokens }),
+    };
   }
 
   /**
@@ -457,6 +557,22 @@ export class ChatContextGatewayManager {
   ): ChatContextBundle['context'] {
     const threadMessages = withAttachmentOnlyUserTurn(context.threadMessages, context);
     return threadMessages === context.threadMessages ? context : { ...context, threadMessages };
+  }
+
+  /** The fenced block of a run's workspace context, sized by what the model's window leaves after the answer. */
+  private fenceWorkspaceContext(
+    text: string | undefined,
+    settings: ThreadSettings | undefined,
+  ): FencedWorkspaceContext | undefined {
+    if (text === undefined) return undefined;
+    const { availableInputTokens } = resolveModelTokenBudget({
+      contextWindowTokens: settings?.contextWindowTokens ?? null,
+      provider: settings?.provider ?? null,
+      requestedOutputTokens: settings?.maxTokens ?? null,
+      systemOverheadTokens: 0,
+      toolOverheadTokens: 0,
+    });
+    return fenceWorkspaceContext(text, availableInputTokens);
   }
 
   private withPersona(

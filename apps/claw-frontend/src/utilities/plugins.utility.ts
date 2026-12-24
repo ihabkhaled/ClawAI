@@ -1,3 +1,4 @@
+import { PLUGIN_CONNECTION_CATEGORIES } from '@/constants/plugin-connections.constants';
 import {
   PLUGIN_CATEGORIES,
   PLUGIN_CATEGORY_PATTERN,
@@ -40,9 +41,21 @@ export function withPluginFilters(
   return next.toString();
 }
 
-/** The label for a category: translated when we know it, the raw key otherwise. */
+/** "some-new-key" becomes "Some new key": readable, never the raw slug. */
+function humanizeCategory(category: string): string {
+  const words = category.replaceAll(/-+/g, ' ').trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** The label for a category: translated when we know it, a readable form of the key otherwise. */
 export function categoryLabel(t: PluginsTranslate, category: string): string {
-  return PLUGIN_CATEGORIES.includes(category) ? t(`plugins.categories.${category}`) : category;
+  if (PLUGIN_CATEGORIES.includes(category)) {
+    return t(`plugins.categories.${category}`);
+  }
+  if ((PLUGIN_CONNECTION_CATEGORIES as readonly string[]).includes(category)) {
+    return t(`pluginConnectionCategories.${category}`);
+  }
+  return humanizeCategory(category);
 }
 
 /** A scope arrives as an id string or as an object; the page shows the id and the description when present. */

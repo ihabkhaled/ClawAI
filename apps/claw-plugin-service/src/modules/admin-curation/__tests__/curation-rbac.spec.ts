@@ -22,6 +22,7 @@ function routes(controller: Controller, names: string[]): Array<[string, Control
 const ROUTES = [
   ...routes(CuratedCatalogController, [
     'list',
+    'publishReady',
     'preview',
     'get',
     'create',
@@ -59,7 +60,7 @@ describe('admin catalog curation: RBAC', () => {
     for (const [name, , handler] of ROUTES) {
       expect(typeof handler, name).toBe('function');
     }
-    expect(ROUTES).toHaveLength(16);
+    expect(ROUTES).toHaveLength(17);
   });
 
   describe.each(ROUTES)('guards on %s', (_name, controller, handler) => {
@@ -120,7 +121,8 @@ describe('admin catalog curation: RBAC', () => {
       };
       const approvals = { approve: vi.fn(), reject: vi.fn() };
       const rules = { create: vi.fn(), remove: vi.fn() };
-      const catalogController = new CuratedCatalogController(catalog as never);
+      const platforms = { run: vi.fn() };
+      const catalogController = new CuratedCatalogController(catalog as never, platforms as never);
       const approvalController = new ServerApprovalController(approvals as never);
       const rulesController = new HostRulesAdminController(rules as never, {} as never);
       const id = '3f2b8f0e-9d3c-4c52-8c52-5d8f1b3a9a10';

@@ -1,6 +1,6 @@
 {
   "name": "claw-chat-service",
-  "version": "1.328.10",
+  "version": "1.335.0",
   "private": true,
   "description": "Claw Chat Service - manages chat threads and messages",
   "license": "UNLICENSED",
@@ -29,6 +29,7 @@
   "dependencies": {
     "@claw/shared-auth": "*",
     "@claw/shared-constants": "*",
+    "@claw/shared-convert": "*",
     "@claw/shared-entitlements": "*",
     "@claw/shared-rabbitmq": "*",
     "@claw/shared-settings": "*",

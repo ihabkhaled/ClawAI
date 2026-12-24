@@ -212,6 +212,11 @@ export type HighlightPolicyAddedSettings = {
   tiktokProcessingTimeoutHours?: number;
   /** Wait before a refused or failed post is tried again, in minutes. Default 5. */
   tiktokRetryDelayMinutes?: number;
+  /**
+   * Share of a piece's spoken words, in percent, that must be found in the speech vendor's word list
+   * before its word times are trusted. Default 80.
+   */
+  providerWordMinMatchPercent?: number;
 };
 
 export type HighlightPolicyAddedNumberKey = keyof HighlightPolicyAddedSettings;

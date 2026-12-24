@@ -945,7 +945,7 @@ Review fixes (2026-12-03, `2026-12-03-frontend-review-fixes.md`):
 
 ## Inpainting mask editor (2026-09-29)
 
-Image tile in the composer tray offers "Mask edit" -> `MaskEditDialog` (canvas, brush size, erase, clear; pointer, touch, keyboard: Space toggles painting, arrows move, Shift x5). `useMaskEditor` paints a layer the size of the SOURCE image; `exportMask` writes the backend convention (painted = alpha 0, unpainted = opaque, threshold 128) via `paintLayerToMaskPixels`. `useMaskEditorDialog` uploads the PNG through `filesRepository.uploadFile` with `purpose: FilePurpose.ImageMask`, so the file library does not list it; `useComposerMaskEdit` keeps one mask, moves the source to `fileIds[0]` (the pipeline edits `imageFiles[0]`) and hands `maskFileId` out once on submit (5th `onSend` arg -> `CreateMessageRequest.maskFileId`). A 422 becomes an assistant message with metadata `image_mask_refusal`, rendered by `ImageMaskRefusalNotice`; both codes also map in `api-error-message.utility.ts`. Keys: `chat.maskEdit.*` (13 locales). Only OpenAI honours masks. A finished generated-image card offers "Edit a region": the composer registers its `openEditor` in `useComposerRegionEditStore` (`useRegisterComposerRegionEdit`), and `useGeneratedImageRegionEdit` calls it with the file id from the asset's download path; no registered composer (Compare page) means no button. Not browser-verified.
+Image tile in the composer tray offers "Mask edit" -> `MaskEditDialog` (canvas, brush size, erase, clear; pointer, touch, keyboard: Space toggles painting, arrows move, Shift x5). `useMaskEditor` paints a layer the size of the SOURCE image; `exportMask` writes the backend convention (painted = alpha 0, unpainted = opaque, threshold 128) via `paintLayerToMaskPixels`. `useMaskEditorDialog` uploads the PNG through `filesRepository.uploadFile` with `purpose: FilePurpose.ImageMask`, so the file library does not list it; `useComposerMaskEdit` keeps one mask, moves the source to `fileIds[0]` (the pipeline edits `imageFiles[0]`) and hands `maskFileId` out once on submit (5th `onSend` arg -> `CreateMessageRequest.maskFileId`). A 422 becomes an assistant message with metadata `image_mask_refusal`, rendered by `ImageMaskRefusalNotice`; the same notice also explains `IMAGE_TOO_MANY_REFERENCES` (names the maximum from metadata `refusalMax`, keys `tooMany` / `tooManyNoMax`) and `IMAGE_GENERATION_DISABLED` (`picturesOff`); every code also maps in `api-error-message.utility.ts`. Keys: `chat.maskEdit.*` (13 locales). Only OpenAI honours masks. A finished generated-image card offers "Edit a region": the composer registers its `openEditor` in `useComposerRegionEditStore` (`useRegisterComposerRegionEdit`), and `useGeneratedImageRegionEdit` calls it with the file id from the asset's download path; no registered composer (Compare page) means no button. Not browser-verified.
 
 ## "Video note" means the in-app recorder (2026-12-04)
 
@@ -1082,15 +1082,53 @@ Full note: [`docs/05-frontend/plugins-installs.md`](../../docs/05-frontend/plugi
 
 ## Plugins: the in-chat consent card
 
-`PluginConsentPrompts` (mounted by `VirtualizedMessagesFooter` while a reply is in flight) lists
+`PluginConsentPrompts` (mounted through `PluginPromptsHost`, see the next section) lists
 `GET /plugins/consent-requests` (2 s, capped at 3 minutes, never open-ended) and renders a `PluginConsentCard`
-per open request: Allow once, Allow for this chat, Always allow this tool, Deny, with a second confirmation
-(`PluginConsentConfirm`) before "Always allow" on a DESTRUCTIVE tool. Deny takes first focus, Escape denies, the
+per open request: Allow once, Allow for this chat, Always allow this tool, Deny. A DESTRUCTIVE tool asks every time:
+the server sends `options.always` false for it, so only Allow once and Deny show, and `SCOPE_NOT_ALLOWED` (a refused
+choice) reads as `pluginConsent.card.scopeRefused`, never a raw code. Deny takes first focus, Escape denies, the
 arguments are scrubbed server-side and shown as `dir="ltr"` plain text. The buttons shown come from the
 server's `options`; the countdown ends at `expiresAt` (the server has already declined by then). "For this
 chat" grants are listed with Revoke on the Installed page (`PluginChatGrantsList`). Copy: `pluginConsent.*` in
 `plugin-consent-translations.ts` (13 locales). The `plugin_consent_*` stream frames are an additive hint; the
 card does not depend on them. Decision: [ADR-185](../../docs/13-adr/adr-185-the-in-chat-consent-card-parks-the-turn-on-a-stored-argument-bound-request.md).
+
+## Plugins: platform connections in every chat (2026-12-23)
+
+1. **One host, every surface.** `PluginPromptsHost` renders `PluginConnectPrompts` (connect card) and `PluginConsentPrompts`
+   (allow card). It is mounted by the chat footer, the Compare page, the in-thread Compare panel and
+   `OrchestrationPageShell` (all nine labs), each only while a run is pending. A new surface that runs a model mounts it too.
+2. **Connect card** (`PluginConnectCard`, same look as the consent card): polls `GET /plugins/connect-requests` at the admin timings it reads once from `GET /plugins/connect-requests/timing`
+   (defaults: 2 s for 180 s, then 5 s, stops at 660 s; nothing polls before the timings arrive), so a reload brings a waiting card back; the stream events are a hint only. Connect
+   opens `about:blank` inside the click, then `location.replace(authorizeUrl)` after `POST .../decision` (https only);
+   blocked popup gives an "open sign-in page" link. `nextStep` ENTER_CREDENTIAL opens `/plugins/connections`;
+   NEEDS_ADMIN_SETUP is a plain failure. `reason` is a code mapped to a sentence, never model text.
+3. **Consent wording** by risk: `pluginConnect.consent.readTitle / changeTitle / deleteTitle`.
+4. **`/plugins/connections`** (third tab of the Plugins nav, also in the composer + menu and Settings): platforms by
+   category, search, connected account, Connect, Disconnect (asks once), per-tool Ask/Always/Never and the "all reads" /
+   "all changes" switches; a DESTRUCTIVE tool has no Always. An ordinary user never sees a platform an admin has not set up.
+5. **`/plugins/connected`**: the provider's landing page; it tells the opener over a same-origin `BroadcastChannel`, tries
+   `window.close()` after 1.5 s, and keeps plain text and two links when the browser refuses.
+6. **Admin tab `oauth-apps`** (`/admin/plugins?tab=oauth-apps`): client id, write-only secret (password box, blank on edit keeps
+   the stored one, never read back), extra authorize parameters, the callback address to copy, setup state per platform and
+   "check and publish ready platforms" (one bounded run, run again while `remaining > 0`).
+7. Copy: `pluginConnect.*` in `plugin-connect-translations.ts` (13 locales) and the three `chat.platform*` settings in
+   `registry-setting-text/chat-platform-connect.ts`.
+8. **`platformCards: true` on every send (review K, M3).** `chatRepository` adds it (`withPlatformCards`) to normal chat, Compare,
+   Consensus, Escalation, Decompose, Best-of-N, Pipeline, Cost ensemble and Role pack, the nine surfaces that may pause for a card. A client
+   that cannot draw the cards (the coding agent, a tab loaded before the deploy) never sends it, and the server answers at once with
+   the notice. A new send path goes through the repository, never around it.
+9. **A lab shows its cards for the whole background run (review K, H6).** The shell mounts `PluginPromptsHost` while its `isPending`
+   is true, so every lab passes `isPending || (isPolling && !ready)`, never the send's flag alone (Consensus did; `useConsensusPage`
+   now returns `isRunning`).
+10. **The "give up waiting" clocks do not run while a card is open (review K, M1).** Each lab poll hook counts polls through
+    `useLabPollBudget(max, intervalMs)`; a poll made while `hasOpenPluginPrompt` (connect or approval card, read from the cards' own query
+    caches, never past its `expiresAt`) is not counted, for at most twice the server's card wait in all. That wait is
+    `connections.pollMaxMs`, read from the cached `connectTiming` query (`readCardPauseMs`, 0 until the server has answered, so nothing
+    extra is skipped on a guess); no constant of its own (rule 76). Normal chat's response deadline (`RESPONSE_WAIT_TIMEOUT_MS`) is pushed
+    back by the same wait, up to twice, while a card is open. A new poll hook uses the same budget hook.
+11. **The marketing page is gated off** (`PLATFORM_CONNECTIONS_PUBLIC_PAGE_LAUNCHED`, default false): see
+    `docs/05-frontend/seo-content-architecture.md`.
 
 ## A blocked Thread draft offers two fixes (2026-11-29, ADR-236)
 
@@ -1712,7 +1750,8 @@ and `ThreadArticleMarkdown`. A new markdown renderer must do the same and add `r
   YouTube schedule helpers; the 60-minute hold and the daily roll-over are shown as estimates, the server decides.
   After posting, only the posted shape's files may be deleted, never promise the whole clip is. UI:
   `components/highlights/*tiktok*`, logic `hooks/highlights/use-*tiktok*` and `utilities/highlight-tiktok*.utility.ts`,
-  words `lib/i18n/locales/highlights/tiktok/`.
+  words `lib/i18n/locales/highlights/tiktok/`. A refusal TikTok names is shown as a sentence: add its code to
+  `HIGHLIGHT_TIKTOK_FAIL_REASON_KEYS`, the `HighlightTiktokFailReason` enum and `failReasons` in all 13 locales.
 
 - A model name is shown through `highlightModelName` (the `models/` catalog prefix is not for people). "Best first"
   sorts by `rank`; live-service ranks by score, so never re-rank in the browser.
@@ -2124,6 +2163,7 @@ are built: [watchdog UI](../../docs/05-frontend/watchdog-explorer-ui.md); what t
 ## Registry settings page (ADR-295, 2026-12-12)
 
 - `/admin/settings/[scope]` is the ONE page for every service registry setting; a new setting appears with no frontend edit.
+- `chat.agentOtherChatsMaxTokens` (ADR-325, the most a coding agent step may take from other chats) and `chat.agentHistoryMessages` (ADR-325 amendment, how many of the newest rows one coding agent step reads) have their 13-language text in `lib/i18n/locales/registry-setting-text/chat.ts`.
   A new scope also needs a name in `registry-setting-scope-translations.ts`: the area menu shows it, not the code.
   Never add a per-feature settings screen or write a bound, default or range in the frontend: validate with the `min`,
   `max` and `options` the server sent (`utilities/registry-settings.utility.ts`) and show the server's own sentence.
@@ -2370,3 +2410,52 @@ so refresh it and never show a "models are processing" toast or wait for a run.
     no weight, 8.8 % narrower than Archivo 800, and the title of `/features/files-from-chat` gained a line when the font
     arrived (CLS 0.206 at 412 px). Page titles are boxed in `em`, not `ch` (`ch` is the width of "0" in whichever font is on
     screen). Where Arial is absent (Android) the stand-in does not apply; the title can still move one line.
+15. The message details (`message-provenance.tsx`) show an agent run's whole-request tokens (2026-12-23). The message's own
+    `inputTokens`/`outputTokens` are the LAST model call's (what the model's window held); a run of more than one step also
+    stores `metadata.runtimeV2.runTotals` (`steps`, `inputTokens`, `outputTokens`). `readAgentRunTotals`
+    (`utilities/agent-run-totals.utility.ts`) validates it (clean counts, 2 or more steps, else null) and `MessageTokenRows`
+    draws the rows: whole-request input and output, the step count, the old numbers relabelled "last step", and one plain
+    sentence that each step sends the conversation again (`chat.provenanceRun*`, `chat.provenanceLastStep*`, 13 locales). A
+    message with no totals (old, one-step, ordinary chat) keeps the two plain rows. The "Estimated cost" row still uses the
+    last step's counts. Tests: `message-token-rows.test.tsx`, `message-provenance-run-totals.test.tsx` (Arabic digits),
+    `agent-run-totals.utility.test.ts`.
+
+## The video card in chat, and the Video in chat launch key (2026-12-24)
+
+1. **One card, every chat surface.** A message whose stored `mediaGenerations` has `{kind: 'videoProject', id}` renders
+   `VideoProjectBubble` through `MediaGenerationCards` (normal chat, Compare, threads, labs: the same path as the image
+   and audio cards). The card (`components/video-project/*`) is data-driven by one hook, `useVideoProject`
+   (`useVideoProjectQuery` + `useVideoProjectActions` + `useAuthenticatedVideo`); the project is read by id, so a reload shows
+   the same state.
+2. **Contract: `.clawai-lab/research/provider-tools/VIDEO-API.md`.** Routes are in `VIDEO_PROJECT_API_PATHS`; the one reader of
+   the answer is `toVideoProjectRead` (`utilities/video-project-wire.utility.ts`): case-insensitive words, an unknown status
+   reads as failed (never a made-up running state), price 0 or null reads "Included in your plan", the video is
+   `/api/v1/files/download/<videoFileId>`, captions are `/api/v1/video-projects/:id/captions`. The view has no refund
+   field yet: the refund line shows only when the server sends `refund`.
+3. **Bounded polling.** Read again every 3 s only while `queued` or `running`, at most 600 reads, none after a failed read
+   (the card says "status unknown"); constants in `video-project.constants.ts` with `invariant(ui)`. Start, Stop, Retry and
+   Retry-one-shot write the answer into the cache; nothing is retried by itself (Start spends money). Retry makes a NEW draft
+   with its own id: `useVideoProject` follows it.
+4. **Above $1 the card asks first** (`price`, Start). Amounts are LTR-isolated (`formatVideoProjectAmount`) so Arabic and
+   Persian keep the digits in order. All text is the `videoProject` namespace, 13 locales, one spec checks keys and placeholders.
+5. **One launch key: `VIDEO_IN_CHAT_PUBLIC_PAGE_LAUNCHED`** (`constants/video-in-chat-marketing.constants.ts`, default false)
+   gates the public page `/features/video-in-chat` (404 + noindex), its content-registry entry (so sitemap, llms.txt, footer,
+   feed and hreflang), the plan-card line (`PlanVideoLine`), the billing notes (`VideoCreditNotice`) and the pricing FAQ
+   question `video-cost`. To launch: flip the key, add the page to `lighthouserc.json` and run
+   `node apps/claw-frontend/tools/lighthouse/build-pr-config.mjs`, add it to the lists in `content-registry.utility.test.ts`
+   and `flagship-features.md`, and update the first test of `app/__tests__/video-in-chat-launch-gate.test.ts`.
+6. **The admin media settings need no new screen.** `/admin/settings/media` is the generic registry scope page
+   (`media: '/admin/media/tunable-settings'` in `REGISTRY_SETTINGS_API_BASES`); the permission is the same as every scope
+   (`ADMIN_SYSTEM_VIEW` to read, `ADMIN_SETTINGS_MANAGE` to write). A model-valued setting uses `RegistrySettingModelField`
+   (ModelPicker); the media scope has none. Texts: `registry-setting-text/media.ts`; vendor-tool chat settings are in
+   `registry-setting-text/chat.ts`.
+7. **Start refusals have their own line** (2026-12-24). A refused Start answers `VIDEO_QUOTE_EXPIRED`, `VIDEO_NO_CREDIT` or
+   `VIDEO_ALREADY_RUNNING`; `readVideoProjectActionFailure` maps the server `code` to `VideoProjectActionFailure` and the card
+   shows `videoProject.actionFailures.<reason>` (13 languages); any other failure shows the generic line. The failure and
+   refund hints promise no money fact the view cannot prove: a refund line appears only when the server sends `refund`.
+8. **A provider's own sources use the existing sources badge** (2026-12-24). `metadata.vendorTools.sources` (chat-service's
+   sanitised list) is read by `readVendorToolTranscript` into the `ResearchTranscriptPanel` shape, in `MessageBubble` (every
+   chat surface that shows a message) and in `CompareResultCard` (each Compare lane, from its stored message). Only http and
+   https links are kept, each address once, and the panel draws any other address as text; no pages-read or count claim is made.
+   Our own research transcript wins when both exist. Tests: `vendor-tool-sources.utility.test.ts`,
+   `compare-result-card-media.test.tsx`, `research-transcript-panel.test.tsx`.

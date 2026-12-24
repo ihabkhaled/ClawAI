@@ -18,7 +18,7 @@ import type { PreviousTurnKind, TurnRow } from '../types/turn-intent.types';
 export function turnIntentField(raw: unknown): { turnIntent?: TurnIntentPayload } {
   const parsed = turnIntentSchema.safeParse(raw);
   if (!parsed.success) return {};
-  const { kind, fileFormat, confidence, source, pickOverridden, file } = parsed.data;
+  const { kind, fileFormat, confidence, source, pickOverridden, file, media } = parsed.data;
   return {
     turnIntent: {
       kind,
@@ -27,6 +27,7 @@ export function turnIntentField(raw: unknown): { turnIntent?: TurnIntentPayload 
       ...(fileFormat === undefined ? {} : { fileFormat }),
       ...(pickOverridden === undefined ? {} : { pickOverridden }),
       ...(file === undefined ? {} : { file }),
+      ...(media === undefined ? {} : { media: definedFields(media) }),
     },
   };
 }
@@ -107,4 +108,9 @@ function lastMediaCardKind(raw: unknown): PreviousTurnKind | undefined {
   return typeof last === 'object' && last !== null
     ? PREVIOUS_TURN_KIND_BY_MEDIA_KIND.get(Reflect.get(last, 'kind'))
     : undefined;
+}
+
+// zod keeps a dropped field as an explicit undefined key; the payload keeps only the fields that were said.
+function definedFields<T extends object>(value: T): T {
+  return Object.fromEntries(Object.entries(value).filter(([, field]) => field !== undefined)) as T;
 }

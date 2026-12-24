@@ -27,6 +27,8 @@ export class OAuthStatesRepository {
         serverId: true,
         verifierCiphertext: true,
         browserHash: true,
+        connectRequestId: true,
+        issuer: true,
         expiresAt: true,
       },
     });

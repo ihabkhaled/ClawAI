@@ -120,6 +120,7 @@ const policyShapeSchema = z.strictObject({
   tiktokMaxPostAttempts: within(added.tiktokMaxPostAttempts).optional(),
   tiktokProcessingTimeoutHours: within(added.tiktokProcessingTimeoutHours).optional(),
   tiktokRetryDelayMinutes: within(added.tiktokRetryDelayMinutes).optional(),
+  providerWordMinMatchPercent: within(added.providerWordMinMatchPercent).optional(),
   wordTimingEnabled: z.boolean().optional(),
   fileSourceEnabled: z.boolean().optional(),
   youtubeDownloadScopeEnabled: z.boolean().optional(),

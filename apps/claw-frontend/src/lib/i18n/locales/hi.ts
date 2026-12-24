@@ -37,6 +37,8 @@ import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translat
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
 import { platformModelsHi } from './platform-models/hi';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
+import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
+import { PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS } from './plugin-connection-categories-translations';
 import { PLUGIN_CONSENT_TRANSLATIONS } from './plugin-consent-translations';
 import { PLUGIN_IMPORT_TRANSLATIONS } from './plugin-import-translations';
 import { PLUGIN_OAUTH_TRANSLATIONS } from './plugin-oauth-translations';
@@ -73,12 +75,14 @@ import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translatio
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
 import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
+import { videoProjectHi } from './video-project/hi';
 
 export const hi: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.hi,
   pluginsAdminCatalog: PLUGINS_ADMIN_CATALOG_TRANSLATIONS.hi,
   pluginChat: PLUGIN_CHAT_TRANSLATIONS.hi,
   pluginConsent: PLUGIN_CONSENT_TRANSLATIONS.hi,
+  pluginConnect: PLUGIN_CONNECT_TRANSLATIONS.hi,
   threadTime: THREAD_TIME_TRANSLATIONS.hi,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.hi,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.hi,
@@ -91,6 +95,7 @@ export const hi: TranslationDictionary = {
   pluginImport: PLUGIN_IMPORT_TRANSLATIONS.hi,
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.hi,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.hi,
+  pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.hi,
   featureAccess: featureAccessHi,
   deepResearchPlan: deepResearchPlanHi,
   platformModels: platformModelsHi,
@@ -1303,6 +1308,13 @@ export const hi: TranslationDictionary = {
     provenanceLatency: 'विलंबता',
     provenanceInputTokens: 'इनपुट टोकन',
     provenanceOutputTokens: 'आउटपुट टोकन',
+    provenanceRunInputTokens: 'इनपुट टोकन, पूरा अनुरोध',
+    provenanceRunOutputTokens: 'आउटपुट टोकन, पूरा अनुरोध',
+    provenanceRunSteps: 'मॉडल के चरण',
+    provenanceLastStepInputTokens: 'इनपुट टोकन, अंतिम चरण (मॉडल की विंडो में जो था)',
+    provenanceLastStepOutputTokens: 'आउटपुट टोकन, अंतिम चरण',
+    provenanceRunNote:
+      'हर चरण पूरी बातचीत को मॉडल को दोबारा भेजता है, इसलिए पूरे अनुरोध का कुल अंतिम चरण से बड़ा होता है।',
     provenanceEstimatedCost: 'अनुमानित लागत',
     provenanceRoutingMode: 'रूटिंग मोड',
     provenanceFallbackUsed: 'फ़ॉलबैक उपयोग',
@@ -1353,6 +1365,13 @@ export const hi: TranslationDictionary = {
         invalid: 'मास्क छवि से मेल नहीं खाता। उसे दोबारा बनाएँ, फिर भेजें।',
         notSupported:
           'चुना गया मॉडल छवि के किसी हिस्से को संपादित नहीं कर सकता। ऐसा छवि-संपादन मॉडल चुनें जो मास्क सपोर्ट करता हो, या बिना मास्क के भेजें।',
+        tooMany: 'यह मॉडल अधिकतम {max} छवियाँ इस्तेमाल कर सकता है। कुछ हटाएँ और दोबारा भेजें।',
+        tooManyNoMax: 'आपने इस मॉडल की सीमा से अधिक छवियाँ जोड़ीं। कुछ हटाएँ और दोबारा भेजें।',
+        picturesOff: 'छवि बनाना अभी बंद है। बाद में दोबारा कोशिश करें।',
+        contentNotAllowed:
+          'यह अनुरोध ऐसी सामग्री माँगता है जो हम नहीं बनाते: असली लोगों से जुड़ी यौन सामग्री, या नाबालिगों से जुड़ी यौन, अपमानजनक या शोषणकारी सामग्री।',
+        contentCheckUnavailable:
+          'सुरक्षा जाँच अभी उपलब्ध नहीं है, इसलिए वीडियो शुरू नहीं हुआ और कुछ भी चार्ज नहीं हुआ। थोड़ी देर बाद फिर कोशिश करें।',
       },
     },
     attachFiles: 'फ़ाइलें संलग्न करें',
@@ -5006,6 +5025,7 @@ export const hi: TranslationDictionary = {
   highlightPlans: highlightPlansHi,
   highlights: highlightsHi,
   speechCosts: speechCostsHi,
+  videoProject: videoProjectHi,
   live: LIVE_TRANSLATIONS.hi,
   mediaUi: MEDIA_UI_TRANSLATIONS.hi,
   smartRouterAdmin: SMART_ROUTER_ADMIN_TRANSLATIONS.hi,

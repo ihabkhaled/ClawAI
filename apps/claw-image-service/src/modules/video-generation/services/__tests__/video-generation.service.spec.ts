@@ -4,6 +4,15 @@ import { VideoFailureCode } from '../../../../common/enums';
 import { BusinessException } from '../../../../common/errors';
 import { VideoGenerationStatus } from '../../../../generated/prisma';
 import type { VideoGenerationRecord } from '../../types/video-generation.types';
+import {
+  contentSafetyStub,
+  fakeJudge,
+  NEUTRAL_ANSWER,
+  safetySettingsStub,
+} from '../../../content-safety/__tests__/fixtures/content-safety.fixture';
+import { ContentSafetyMetricsService } from '../../../content-safety/services/content-safety-metrics.service';
+import { ContentSafetyService } from '../../../content-safety/services/content-safety.service';
+import { makeVideoLimits } from '../../__tests__/video-settings.fixtures';
 import { videoFailure } from '../../utilities/video-provider-error.utility';
 import { VideoGenerationService } from '../video-generation.service';
 
@@ -19,6 +28,7 @@ const row = (over: Partial<VideoGenerationRecord> = {}): VideoGenerationRecord =
   model: 'veo-3.1-fast-generate-preview',
   durationSeconds: 4,
   aspectRatio: '16:9',
+  heightPixels: null,
   isAutoMode: true,
   sourceFileId: null,
   status: VideoGenerationStatus.QUEUED,
@@ -41,6 +51,7 @@ const RESULT = {
   sizeBytes: 100,
   mimeType: 'video/mp4',
   durationSeconds: 4,
+  priceKey: 'gemini-omni-1.2-flash@720p',
   latencyMs: 90_000,
   settlement: { hold: {}, usage: {}, calls: { videoSeconds: 4 } },
 };
@@ -87,11 +98,15 @@ describe('VideoGenerationService', () => {
     };
     planGate = { assertCanGenerate: vi.fn().mockResolvedValue(undefined) };
     sourceImages = { load: vi.fn().mockResolvedValue({ base64: 'QUJD', mimeType: 'image/png' }) };
+    const { registry, limits } = makeVideoLimits();
     service = new VideoGenerationService(
       repo as never,
       execution as never,
       planGate as never,
       sourceImages as never,
+      registry,
+      limits,
+      contentSafetyStub(),
     );
   });
 
@@ -105,6 +120,46 @@ describe('VideoGenerationService', () => {
       );
       expect(record.id).toBe('gen-1');
       await flush();
+    });
+
+    it('keeps the picture size the user asked for on the row, and nothing when none was asked', async () => {
+      const grok = { ...dto, provider: 'VIDEO_GROK', model: 'grok-imagine-video-1.5-lite' };
+
+      await service.enqueueGeneration({ ...grok, heightPixels: 720 });
+      await service.enqueueGeneration(grok);
+      await flush();
+
+      expect(repo['create']).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ heightPixels: 720 }),
+      );
+      expect(repo['create']).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ heightPixels: null }),
+      );
+    });
+
+    it('refuses a size above the admin maximum in words, before any row', async () => {
+      const grok = { ...dto, provider: 'VIDEO_GROK', model: 'grok-imagine-video-1.5-lite' };
+
+      await expect(
+        service.enqueueGeneration({ ...grok, heightPixels: 1_080 }),
+      ).rejects.toMatchObject({
+        code: 'VIDEO_SIZE_NOT_SUPPORTED',
+        status: 400,
+      });
+      expect(repo['create']).not.toHaveBeenCalled();
+    });
+
+    it('films at the size stored on the row', async () => {
+      repo['create']!.mockResolvedValue(row({ heightPixels: 1_080 }));
+
+      await service.enqueueGeneration(dto);
+      await flush();
+
+      expect(execution['execute']).toHaveBeenCalledWith(
+        expect.objectContaining({ heightPixels: 1_080 }),
+      );
     });
 
     it('refuses a locked plan without writing a row', async () => {
@@ -147,14 +202,14 @@ describe('VideoGenerationService', () => {
       );
     });
 
-    it('releases instead of settling when a cancel won the race after the clip was stored', async () => {
+    it('finalizes, never releases, when a Stop won the race after the vendor made the clip', async () => {
       repo['complete']!.mockResolvedValue(false);
 
       await service.enqueueGeneration(dto);
       await flush();
 
-      expect(execution['releaseUnpersisted']).toHaveBeenCalledWith(RESULT.settlement);
-      expect(execution['settle']).not.toHaveBeenCalled();
+      expect(execution['settle']).toHaveBeenCalledWith(RESULT.settlement);
+      expect(execution['releaseUnpersisted']).not.toHaveBeenCalled();
     });
 
     it('records a failure with the fixed sentence for its code', async () => {
@@ -209,9 +264,16 @@ describe('VideoGenerationService', () => {
         new BusinessException('down', VideoFailureCode.PROVIDER_UNAVAILABLE, 502),
       );
       // AUTO wants a successor row, and creating it blows up.
+      repo['create']!.mockResolvedValue(
+        row({ provider: 'VIDEO_GROK', model: 'grok-imagine-video-1.5-lite' }),
+      );
       repo['createSuccessor']!.mockRejectedValue(new Error('db gone'));
 
-      await service.enqueueGeneration(dto);
+      await service.enqueueGeneration({
+        ...dto,
+        provider: 'VIDEO_GROK',
+        model: 'grok-imagine-video-1.5-lite',
+      });
       await flush();
       await flush();
 
@@ -298,23 +360,30 @@ describe('VideoGenerationService', () => {
   });
 
   describe('AUTO fallback', () => {
-    it('falls through from Gemini to Grok on a provider failure', async () => {
+    it('falls through from Grok to Gemini on a provider failure', async () => {
       execution['execute']!.mockRejectedValueOnce(
         new BusinessException('quota', VideoFailureCode.PROVIDER_QUOTA_EXCEEDED, 502),
       );
+      repo['create']!.mockResolvedValue(
+        row({ provider: 'VIDEO_GROK', model: 'grok-imagine-video-1.5-lite' }),
+      );
       repo['createSuccessor']!.mockResolvedValue(
-        row({ id: 'gen-2', provider: 'VIDEO_GROK', model: 'grok-imagine-video' }),
+        row({ id: 'gen-2', provider: 'VIDEO_GEMINI', model: 'gemini-omni-1.2-flash' }),
       );
 
-      await service.enqueueGeneration(dto);
+      await service.enqueueGeneration({
+        ...dto,
+        provider: 'VIDEO_GROK',
+        model: 'grok-imagine-video-1.5-lite',
+      });
       await flush();
       await flush();
 
       expect(repo['createSuccessor']).toHaveBeenCalledWith(
         'gen-1',
         expect.objectContaining({
-          provider: 'VIDEO_GROK',
-          model: 'grok-imagine-video',
+          provider: 'VIDEO_GEMINI',
+          model: 'gemini-omni-1.2-flash',
           isAutoMode: true,
         }),
       );
@@ -325,11 +394,9 @@ describe('VideoGenerationService', () => {
       execution['execute']!.mockRejectedValue(
         new BusinessException('down', VideoFailureCode.PROVIDER_UNAVAILABLE, 502),
       );
-      repo['create']!.mockResolvedValue(
-        row({ provider: 'VIDEO_GROK', model: 'grok-imagine-video' }),
-      );
+      repo['create']!.mockResolvedValue(row());
 
-      await service.enqueueGeneration({ ...dto, provider: 'VIDEO_GROK' });
+      await service.enqueueGeneration(dto);
       await flush();
       expect(repo['createSuccessor']).not.toHaveBeenCalled();
 
@@ -375,7 +442,7 @@ describe('VideoGenerationService', () => {
         row({ isAutoMode: false, model: 'veo-3.1-generate-preview' }),
       );
       repo['createSuccessor']!.mockResolvedValue(
-        row({ id: 'gen-2', isAutoMode: false, model: 'gemini-omni-1.1-flash' }),
+        row({ id: 'gen-2', isAutoMode: false, model: 'gemini-omni-1.2-flash' }),
       );
       execution['execute']!.mockRejectedValueOnce(rejected());
 
@@ -391,7 +458,7 @@ describe('VideoGenerationService', () => {
         'gen-1',
         expect.objectContaining({
           provider: 'VIDEO_GEMINI',
-          model: 'gemini-omni-1.1-flash',
+          model: 'gemini-omni-1.2-flash',
           isAutoMode: false,
         }),
       );
@@ -415,7 +482,7 @@ describe('VideoGenerationService', () => {
     it('never revisits a model and stops after the chain for a manual pick', async () => {
       repo['create']!.mockResolvedValue(row({ isAutoMode: false }));
       repo['createSuccessor']!.mockResolvedValueOnce(
-        row({ id: 'gen-2', isAutoMode: false, model: 'gemini-omni-1.1-flash' }),
+        row({ id: 'gen-2', isAutoMode: false, model: 'gemini-omni-1.2-flash' }),
       );
       execution['execute']!.mockRejectedValue(rejected());
 
@@ -593,5 +660,129 @@ describe('VideoGenerationService', () => {
       });
       expect(repo['createSuccessor']).not.toHaveBeenCalled();
     });
+  });
+});
+
+// Rule 78, item 10: the content gate runs on every clip path before any row, hold or vendor call, over a REAL
+// gate and a fake judge. The words are neutral placeholders; the judge returns the verdict.
+describe('VideoGenerationService: the content check', () => {
+  const refusing = { ...NEUTRAL_ANSWER, realPersonSexual: 1 };
+  const silent = { answered: false, reason: 'TIMEOUT' } as const;
+  const dto = {
+    prompt: 'A lighthouse at dusk',
+    provider: 'VIDEO_GEMINI',
+    model: 'veo-3.1-fast-generate-preview',
+    userId: 'user-1',
+    durationSeconds: 4,
+    aspectRatio: '16:9' as const,
+    isAutoMode: true,
+  };
+  let repo: Record<string, ReturnType<typeof vi.fn>>;
+  let execution: Record<string, ReturnType<typeof vi.fn>>;
+  let sourceImages: { load: ReturnType<typeof vi.fn> };
+
+  const build = (judge: ReturnType<typeof fakeJudge>): VideoGenerationService => {
+    repo = {
+      create: vi.fn().mockResolvedValue(row()),
+      createSuccessor: vi.fn().mockResolvedValue(row({ id: 'gen-2' })),
+      findById: vi.fn().mockResolvedValue(row({ status: VideoGenerationStatus.FAILED })),
+      markStarting: vi.fn().mockResolvedValue(true),
+      advance: vi.fn().mockResolvedValue(true),
+      setOperation: vi.fn(),
+      setReservation: vi.fn(),
+      addOutputAsset: vi.fn().mockResolvedValue(undefined),
+      complete: vi.fn().mockResolvedValue(true),
+      fail: vi.fn().mockResolvedValue(true),
+      cancelIfActive: vi.fn().mockResolvedValue(true),
+      isCancelled: vi.fn().mockResolvedValue(false),
+      linkAssistantMessage: vi.fn().mockResolvedValue(1),
+    };
+    execution = {
+      execute: vi.fn().mockResolvedValue(RESULT),
+      settle: vi.fn().mockResolvedValue(undefined),
+      releaseUnpersisted: vi.fn().mockResolvedValue(undefined),
+    };
+    sourceImages = { load: vi.fn().mockResolvedValue({ base64: 'QUJD', mimeType: 'image/png' }) };
+    const { registry, limits } = makeVideoLimits();
+    return new VideoGenerationService(
+      repo as never,
+      execution as never,
+      { assertCanGenerate: vi.fn().mockResolvedValue(undefined) } as never,
+      sourceImages as never,
+      registry,
+      limits,
+      new ContentSafetyService(judge, safetySettingsStub(), new ContentSafetyMetricsService()),
+    );
+  };
+
+  it('refuses a clip with 422 before any row, hold or vendor call', async () => {
+    const service = build(fakeJudge(refusing));
+
+    await expect(service.enqueueGeneration(dto)).rejects.toMatchObject({
+      code: 'CONTENT_NOT_ALLOWED',
+    });
+    await flush();
+
+    expect(repo['create']).not.toHaveBeenCalled();
+    expect(execution['execute']).not.toHaveBeenCalled();
+  });
+
+  it('hands the start picture of an image-to-video clip to the judge', async () => {
+    const judge = fakeJudge(refusing);
+    const service = build(judge);
+
+    await expect(
+      service.enqueueGeneration({ ...dto, sourceFileId: 'img-1' }),
+    ).rejects.toMatchObject({ code: 'CONTENT_NOT_ALLOWED' });
+
+    expect(sourceImages.load).toHaveBeenCalledWith('img-1', 'user-1');
+    expect(judge.judge.mock.calls[0]?.[0].pictures).toEqual([
+      { base64: 'QUJD', mimeType: 'image/png' },
+    ]);
+  });
+
+  it('leaves an allowed clip as it was: one row, one job', async () => {
+    const service = build(fakeJudge());
+
+    await service.enqueueGeneration(dto);
+    await flush();
+
+    expect(repo['create']).toHaveBeenCalledTimes(1);
+    expect(execution['execute']).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a clip with 503 and no charge when the judge cannot answer', async () => {
+    const service = build(fakeJudge(silent));
+
+    await expect(service.enqueueGeneration(dto)).rejects.toMatchObject({
+      code: 'CONTENT_CHECK_UNAVAILABLE',
+    });
+    await flush();
+
+    expect(repo['create']).not.toHaveBeenCalled();
+    expect(execution['execute']).not.toHaveBeenCalled();
+  });
+
+  it('checks again on a retry, and a refusal leaves no successor row', async () => {
+    const judge = fakeJudge(refusing);
+    const service = build(judge);
+
+    await expect(service.retryGenerationForUser('gen-1', 'user-1')).rejects.toMatchObject({
+      code: 'CONTENT_NOT_ALLOWED',
+    });
+
+    expect(repo['createSuccessor']).not.toHaveBeenCalled();
+    expect(execution['execute']).not.toHaveBeenCalled();
+  });
+
+  it('does not pay the judge twice for the same clip request', async () => {
+    const judge = fakeJudge();
+    const service = build(judge);
+
+    await service.enqueueGeneration(dto);
+    await service.enqueueGeneration(dto);
+    await flush();
+
+    expect(judge.judge).toHaveBeenCalledTimes(1);
   });
 });

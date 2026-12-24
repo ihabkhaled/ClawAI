@@ -60,6 +60,18 @@ export class HighlightTiktokAppService {
     return this.toView(saved);
   }
 
+  /**
+   * TikTok itself refused a public post as unaudited, so the `audited` claim is wrong: switch it off,
+   * so that nobody can queue a public post again until an administrator turns it on after the audit.
+   */
+  async markUnaudited(): Promise<void> {
+    if (await this.repository.clearAudited()) {
+      this.logger.warn(
+        'tiktok refused a public post as unaudited: the audited switch was turned off; turn it on only after TikTok passes the Content Posting API audit',
+      );
+    }
+  }
+
   /** The usable app, or null while it is not fully configured or its secret cannot be opened. */
   async credentials(): Promise<HighlightTiktokCredentials | null> {
     const stored = await this.repository.find();

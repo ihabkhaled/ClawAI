@@ -186,7 +186,7 @@ describe('turn intent overrides (ADR-218)', () => {
       const out = await service.detectVideoRequest(payload({ turnIntent: intent('VIDEO') }), [
         user(text),
       ]);
-      expect(out.selectedProvider).toBe('VIDEO_GEMINI');
+      expect(out.selectedProvider).toBe('VIDEO_GROK');
     });
 
     it('a MODEL VIDEO intent with a picked chat model keeps the pick (only AUTO re-routes)', async () => {
@@ -205,7 +205,7 @@ describe('turn intent overrides (ADR-218)', () => {
       expect(
         (await service.detectVideoRequest(payload(), [user('make a video of the sea')]))
           .selectedProvider,
-      ).toBe('VIDEO_GEMINI');
+      ).toBe('VIDEO_GROK');
     });
   });
 

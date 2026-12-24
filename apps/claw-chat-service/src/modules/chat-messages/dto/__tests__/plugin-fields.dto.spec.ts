@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { PLUGIN_REFS_MAX } from '../../constants/plugin-tools.constants';
 import { createMessageSchema } from '../create-message.dto';
@@ -52,6 +53,21 @@ describe('pluginFields on the create-message DTO', () => {
   });
 
   it('exposes one fragment every DTO spreads', () => {
-    expect(Object.keys(pluginFields)).toEqual(['pluginRefs']);
+    expect(Object.keys(pluginFields)).toEqual(['pluginRefs', 'platformCards']);
+  });
+});
+
+describe('platformCards on the send body', () => {
+  const schema = z.object(pluginFields);
+
+  it('is optional, so an older client still sends a valid body', () => {
+    expect(schema.safeParse({}).success).toBe(true);
+  });
+
+  it('accepts only a boolean, never text or a number', () => {
+    expect(schema.safeParse({ platformCards: true }).success).toBe(true);
+    expect(schema.safeParse({ platformCards: false }).success).toBe(true);
+    expect(schema.safeParse({ platformCards: 'true' }).success).toBe(false);
+    expect(schema.safeParse({ platformCards: 1 }).success).toBe(false);
   });
 });

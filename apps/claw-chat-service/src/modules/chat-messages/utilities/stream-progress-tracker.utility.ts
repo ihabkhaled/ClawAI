@@ -1,7 +1,4 @@
-import {
-  AiStreamProgressConfidence,
-  AiStreamStage,
-} from '../../../common/enums';
+import { AiStreamProgressConfidence, AiStreamStage } from '../../../common/enums';
 import {
   COMPLETE_PERCENT,
   FINALIZING_CEILING_PERCENT,
@@ -33,9 +30,7 @@ export class StreamProgressTracker {
   ) {}
 
   recordFirstToken(nowMs: number): void {
-    if (this.firstTokenMs === undefined) {
-      this.firstTokenMs = nowMs - this.startMs;
-    }
+    this.firstTokenMs ??= nowMs - this.startMs;
   }
 
   recordContentDelta(deltaChars: number, deltaTokens: number): void {
@@ -77,10 +72,7 @@ export class StreamProgressTracker {
       return undefined;
     }
     const generationMs = elapsedMs - this.firstTokenMs;
-    if (generationMs <= 0) {
-      return undefined;
-    }
-    return this.generatedTokens / (generationMs / 1000);
+    return generationMs <= 0 ? undefined : this.generatedTokens / (generationMs / 1000);
   }
 
   private computePercent(stage: AiStreamStage): {

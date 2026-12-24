@@ -13,7 +13,7 @@ export class AccountDeletionRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Hard-deletes every image, video and audio generation of one user, in bounded batches. The
+   * Hard-deletes every image, video, audio generation and video project of one user, in bounded batches. The
    * asset rows and the image event rows go with them (ON DELETE CASCADE). The stored bytes are not
    * here: every generated file lives in file-service under the same owner id, and its own account
    * purge removes them. Every statement is scoped by the user id, so a second run finds nothing.
@@ -64,6 +64,20 @@ export class AccountDeletionRepository {
       ACCOUNT_DELETION_BATCH_SIZE,
       ACCOUNT_DELETION_MAX_BATCHES,
     );
-    return { images, videos, audios };
+    const videoProjects = await purgeInBatches(
+      async (take) =>
+        (
+          await this.prisma.videoProject.findMany({
+            where: { userId },
+            select: { id: true },
+            take,
+          })
+        ).map((row) => row.id),
+      async (ids) =>
+        (await this.prisma.videoProject.deleteMany({ where: { userId, id: { in: ids } } })).count,
+      ACCOUNT_DELETION_BATCH_SIZE,
+      ACCOUNT_DELETION_MAX_BATCHES,
+    );
+    return { images, videos, audios, videoProjects };
   }
 }

@@ -176,6 +176,10 @@ services:
     env_file: ../.env
     environment:
       <<: *development-watch-environment
+    # A restart gives the answers being written up to 10 s to finish (TURN_SHUTDOWN_GRACE_MS), then
+    # hands the rest to another replica. Docker's default stop time is that same 10 s, which would kill
+    # the process before the connections close.
+    stop_grace_period: 20s
     # Replica count, 1 unless raised deliberately. Set CHAT_SERVICE_REPLICAS to
     # exercise the cross-replica paths locally before production does.
     deploy:

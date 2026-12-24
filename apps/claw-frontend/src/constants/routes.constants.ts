@@ -64,6 +64,8 @@ export const ROUTES = {
   OBSERVABILITY_TRACING: '/observability/tracing',
   OBSERVABILITY_FAILURES: '/observability/failures',
   PLUGINS: '/plugins',
+  PLUGINS_CONNECTIONS: '/plugins/connections',
+  PLUGINS_CONNECTED: '/plugins/connected',
   PLUGINS_INSTALLED: '/plugins/installed',
   PLUGINS_SERVERS: '/plugins/servers',
   PLUGINS_IMPORT: '/plugins/import',

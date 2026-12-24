@@ -68,6 +68,12 @@ export type QuotaFinalizeInput = {
    * counted, so a try that fails on our side can give these tokens back. Optional: an older auth-service ignores it.
    */
   chargeId?: string;
+  /** Prompt tokens read from the provider's cache; part of `inputTokens`. Optional: an older auth-service ignores it. */
+  cachedTokens?: number;
+  /** Prompt tokens written into the provider's cache; part of `inputTokens`. Optional: an older auth-service ignores it. */
+  cacheWriteTokens?: number;
+  /** Hidden reasoning tokens the provider reported. Optional: an older auth-service ignores it. */
+  reasoningTokens?: number;
 };
 
 export type ResearchUsageFeature = 'WEB_SEARCH' | 'WEB_FETCH' | 'WEB_EXTRACT';

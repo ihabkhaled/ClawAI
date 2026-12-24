@@ -63,6 +63,7 @@ const syncInput = (overrides: Partial<PublishModelCostInput> = {}): PublishModel
   videoPerUnitMicroUsd: null,
   toolCallPerUnitMicroUsd: null,
   searchCallPerUnitMicroUsd: null,
+  codeRunPerUnitMicroUsd: null,
   ttsPerCharacterMicroUsd: null,
   longContextThresholdTokens: null,
   longContextInputPerMillionMicroUsd: null,

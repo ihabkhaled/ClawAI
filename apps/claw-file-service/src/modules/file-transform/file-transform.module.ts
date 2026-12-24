@@ -20,5 +20,7 @@ import { FileTransformService } from './services/file-transform.service';
     TransformSlotsManager,
     TransformSourceManager,
   ],
+  // Compose yields to short conversions by reading how many are running or waiting.
+  exports: [TransformSlotsManager],
 })
 export class FileTransformModule {}

@@ -33,6 +33,13 @@ for (const file of COMPOSE_FILES) {
     assert.doesNotMatch(block, /^\s+- '4002:4002'/mu);
   });
 
+  test(`${file}: chat-service may take 20 s to stop, so a restart can hand back its answers`, () => {
+    // A restart gives running answers 10 s (TURN_SHUTDOWN_GRACE_MS) before the connections close.
+    // Docker's own default stop time is also 10 s and would kill the process in the middle of that.
+    const seconds = Number(block.match(/^\s+stop_grace_period: (\d+)s$/mu)?.[1]);
+    assert.ok(seconds >= 20, 'chat-service needs stop_grace_period of at least 20s');
+  });
+
   test(`${file}: chat-service takes its replica count from the environment`, () => {
     // Defaulting to 1 matters: any other value is only safe because the stream
     // bus and the Stop broadcast are in Redis. A hardcoded 4 would make that a
@@ -40,6 +47,15 @@ for (const file of COMPOSE_FILES) {
     assert.match(block, /replicas: \$\{CHAT_SERVICE_REPLICAS:-1\}/u);
   });
 }
+
+test('a replica is stopped, not killed, when the deploy replaces it', () => {
+  // `docker rm -f` alone is SIGKILL: no shutdown hook runs, so a chat answer being written is only
+  // found again when its lease runs out. The stop comes first and uses the container's stop time.
+  const body = DEPLOY.slice(DEPLOY.indexOf('remove_replica() {'));
+  const removal = body.slice(0, body.indexOf('\n}'));
+  assert.ok(removal.indexOf('docker stop "$id"') !== -1);
+  assert.ok(removal.indexOf('docker stop "$id"') < removal.indexOf('docker rm -f "$id"'));
+});
 
 test('every other service still fixes its container name', () => {
   // Only chat-service has been made scalable. If this starts failing, someone

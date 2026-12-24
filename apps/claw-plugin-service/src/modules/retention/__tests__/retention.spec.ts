@@ -11,6 +11,7 @@ function build(retentionDays = 90) {
   const repository = {
     deleteInvocationsBefore: vi.fn().mockResolvedValue(0),
     deleteConsentRequestsBefore: vi.fn().mockResolvedValue(0),
+    deleteConnectRequestsBefore: vi.fn().mockResolvedValue(0),
     deleteExpiredOAuthStates: vi.fn().mockResolvedValue(0),
   };
   const settings = { loadRetentionDays: vi.fn().mockResolvedValue(retentionDays) };
@@ -51,6 +52,7 @@ describe('RetentionService', () => {
     await expect(service.sweep(NOW)).resolves.toEqual({
       invocations: 2007,
       consentRequests: 0,
+      connectRequests: 0,
       oauthStates: 3,
     });
     expect(repository.deleteInvocationsBefore).toHaveBeenCalledTimes(3);
@@ -75,6 +77,7 @@ describe('RetentionRepository', () => {
     return {
       pluginInvocation: table(),
       pluginConsentRequest: table(),
+      pluginConnectRequest: table(),
       pluginOAuthState: table(),
     };
   }
@@ -105,6 +108,17 @@ describe('RetentionRepository', () => {
 
     expect(prisma.pluginConsentRequest.deleteMany).toHaveBeenCalledWith({
       where: { id: { in: ['a', 'b'] }, expiresAt: { lt: cutoff } },
+    });
+  });
+
+  it('never deletes a standing "do not suggest again" connect row', async () => {
+    const prisma = prismaDouble();
+    const cutoff = new Date(NOW.getTime() - 90 * DAY);
+
+    await new RetentionRepository(prisma as never).deleteConnectRequestsBefore(cutoff, 500);
+
+    expect(prisma.pluginConnectRequest.deleteMany).toHaveBeenCalledWith({
+      where: { id: { in: ['a', 'b'] }, expiresAt: { lt: cutoff }, neverSuggest: false },
     });
   });
 

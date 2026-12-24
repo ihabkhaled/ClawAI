@@ -29,6 +29,19 @@ describe('pluginManifestSchema', () => {
       },
     );
 
+    it('keeps a tool timeout only when the tool set one: a default is not a choice (kg item 2)', () => {
+      const chosen = manifestWith((manifest) => {
+        toolOf(manifest)['timeoutMs'] = 20_000;
+      });
+      const unset = manifestWith((manifest) => {
+        delete toolOf(manifest)['timeoutMs'];
+      });
+      const kept = parsePluginManifest(chosen);
+      const left = parsePluginManifest(unset);
+      expect(kept.ok && kept.manifest.tools[0]?.timeoutMs).toBe(20_000);
+      expect(left.ok && left.manifest.tools[0]?.timeoutMs).toBeUndefined();
+    });
+
     it('applies defaults for network, auth, scopes and limits', () => {
       const minimal = manifestWith((manifest) => {
         delete manifest['network'];

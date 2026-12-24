@@ -1,15 +1,13 @@
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
-import {
-  PLUGIN_SETTING_BOUNDS,
-  PLUGIN_SETTING_DEFAULT_BOUNDS,
-  PLUGIN_SETTING_LABEL_KEYS,
-} from '@/constants/plugin-installs.constants';
+import { PLUGIN_SETTING_LABEL_KEYS } from '@/constants/plugin-installs.constants';
 import type { AdminPluginSettingRowProps } from '@/types/plugin-installs.types';
+import { settingBounds } from '@/utilities/plugin-installs.utility';
 
 /** One PluginSetting: a switch for a flag, a whole-number input for a limit. */
 export function AdminPluginSettingRow({
   setting,
+  text,
   value,
   error,
   onChange,
@@ -17,8 +15,10 @@ export function AdminPluginSettingRow({
 }: AdminPluginSettingRowProps): React.ReactElement {
   const id = `plugin-admin-setting-${setting.key}`;
   const labelKey = PLUGIN_SETTING_LABEL_KEYS[setting.key];
-  const label = labelKey === undefined ? setting.key : t(labelKey);
-  const bounds = PLUGIN_SETTING_BOUNDS[setting.key] ?? PLUGIN_SETTING_DEFAULT_BOUNDS;
+  const label = text?.title ?? (labelKey === undefined ? setting.key : t(labelKey));
+  const description = text?.description ?? null;
+  const unit = text?.unit ?? null;
+  const bounds = settingBounds(setting);
   const isFlag = typeof setting.value === 'boolean';
 
   return (
@@ -27,11 +27,17 @@ export function AdminPluginSettingRow({
         <label htmlFor={id} className="text-sm font-medium break-words">
           {label}
         </label>
+        {description === null ? null : (
+          <p className="text-muted-foreground text-xs break-words">{description}</p>
+        )}
         <code className="text-muted-foreground block text-xs break-all" dir="ltr">
           {setting.key}
         </code>
       </div>
       <div className="sm:w-48">
+        {isFlag || unit === null ? null : (
+          <span className="text-muted-foreground mb-1 block text-xs">{unit}</span>
+        )}
         {isFlag ? (
           <Switch
             id={id}

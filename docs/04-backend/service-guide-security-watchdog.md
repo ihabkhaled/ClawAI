@@ -88,7 +88,7 @@ alongside the watcher loop:
 
 ## From a log line to an alert (ADR-278)
 
-1. The log watcher parses an nginx access line. An unreadable status does not drop the line.
+1. The log watcher parses an nginx access line (`claw_edge`, `claw_media`, `claw_oauth` or `claw_plugin_oauth`: one shape). An unreadable status does not drop the line.
 2. `src/outcome/` says what the server answered. Request text is redacted and capped before it is stored.
 3. The detectors raise a kind. A request that read a server file (in the path or a file parameter) and was served is
    `attack-served`: critical, immediate email.
@@ -120,6 +120,9 @@ still bans nothing.
 `src/signals` ([ADR-283](../13-adr/adr-283-watchdog-sets-traps-and-watches-sign-ins-secrets-bots-and-outbound-traffic.md))
 adds decoy traps, the per-account and session watch (from auth-service's sign-in feed, polled every 30 s), the secret-leak
 watch, 429 and bot counts, and new outbound destinations after an attack. Its page is `/admin/security/watchdog/signals`.
+
+nginx does not log which request limit refused, so the route decides (`ROUTE_BUDGETS` in `signals/traffic/rate-limit-budget.ts`).
+A new `limit_req` zone in `infra/nginx/locations.conf` is added there in the same change; `traffic.spec.ts` fails until it is.
 
 ## Own-database isolation
 

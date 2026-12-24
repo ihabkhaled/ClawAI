@@ -97,6 +97,11 @@ export class TransformSlotsManager implements OnModuleDestroy {
     return this.isUserFull(userId) ? TransformReason.USER_FULL : TransformReason.SERVICE_FULL;
   }
 
+  /** How many conversions are running or waiting for a place; compose waits while this is above zero. */
+  activeCount(): number {
+    return this.total + this.waiting.size;
+  }
+
   private start(userId: string): () => void {
     this.running.set(userId, (this.running.get(userId) ?? 0) + 1);
     this.total += 1;

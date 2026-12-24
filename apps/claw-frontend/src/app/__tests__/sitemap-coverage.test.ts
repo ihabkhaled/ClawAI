@@ -8,9 +8,17 @@ import {
   DEEP_RESEARCH_PUBLIC_PAGE_LAUNCHED,
 } from '@/constants/deep-research-marketing.constants';
 import {
+  PLATFORM_CONNECTIONS_MARKETING_PATH,
+  PLATFORM_CONNECTIONS_PUBLIC_PAGE_LAUNCHED,
+} from '@/constants/platform-connections-marketing.constants';
+import {
   DATA_DRIVEN_MARKETING_ROUTES,
   SEO_CLUSTER_ROUTE_EXPANSIONS,
 } from '@/constants/seo-cluster-routes.constants';
+import {
+  VIDEO_IN_CHAT_MARKETING_PATH,
+  VIDEO_IN_CHAT_PUBLIC_PAGE_LAUNCHED,
+} from '@/constants/video-in-chat-marketing.constants';
 import { getIndexablePages, getPublishedPages } from '@/utilities/content-registry.utility';
 
 // Guards the property "the sitemap contains every public page in the app".
@@ -83,9 +91,11 @@ function expandRoutes(routes: string[]): string[] {
  * and so have no registry entry yet. Once the key is on they are ordinary pages and are checked like
  * the rest: the exemption disappears with the flag.
  */
-const LAUNCH_GATED_ROUTES: readonly string[] = DEEP_RESEARCH_PUBLIC_PAGE_LAUNCHED
-  ? []
-  : [DEEP_RESEARCH_MARKETING_PATH];
+const LAUNCH_GATED_ROUTES: readonly string[] = [
+  ...(DEEP_RESEARCH_PUBLIC_PAGE_LAUNCHED ? [] : [DEEP_RESEARCH_MARKETING_PATH]),
+  ...(PLATFORM_CONNECTIONS_PUBLIC_PAGE_LAUNCHED ? [] : [PLATFORM_CONNECTIONS_MARKETING_PATH]),
+  ...(VIDEO_IN_CHAT_PUBLIC_PAGE_LAUNCHED ? [] : [VIDEO_IN_CHAT_MARKETING_PATH]),
+];
 
 describe('sitemap coverage', () => {
   const allRoutes = collectRoutePaths(MARKETING_ROOT, '');
@@ -107,6 +117,12 @@ describe('sitemap coverage', () => {
   it('keeps the launch-gated route on disk, so launching only flips the key', () => {
     expect(expandRoutes(allRoutes)).toContain(DEEP_RESEARCH_MARKETING_PATH);
     expect(routes.includes(DEEP_RESEARCH_MARKETING_PATH)).toBe(DEEP_RESEARCH_PUBLIC_PAGE_LAUNCHED);
+    expect(expandRoutes(allRoutes)).toContain(PLATFORM_CONNECTIONS_MARKETING_PATH);
+    expect(routes.includes(PLATFORM_CONNECTIONS_MARKETING_PATH)).toBe(
+      PLATFORM_CONNECTIONS_PUBLIC_PAGE_LAUNCHED,
+    );
+    expect(expandRoutes(allRoutes)).toContain(VIDEO_IN_CHAT_MARKETING_PATH);
+    expect(routes.includes(VIDEO_IN_CHAT_MARKETING_PATH)).toBe(VIDEO_IN_CHAT_PUBLIC_PAGE_LAUNCHED);
   });
 
   it('exempts only the data-driven dynamic routes', () => {

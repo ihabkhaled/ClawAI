@@ -75,7 +75,9 @@ export class ConsentFlowManager {
         messageId: context.messageId ?? null,
         surface: context.surface,
         argsHash: context.argsHash,
-        argsPreview: buildArgsPreview(args),
+        // A zero-retention turn keeps nothing of what the call would change: the card is shown the preview in the
+        // answer to this call, and the stored request holds none, whoever ends up waiting on it (or nobody).
+        argsPreview: context.keepResult === false ? '' : buildArgsPreview(args),
         reason,
         expiresAt: new Date(now.getTime() + CONSENT_REQUEST_TTL_MS),
       },
@@ -119,13 +121,10 @@ export class ConsentFlowManager {
     target: InvokeTarget,
     now: Date,
   ): Promise<boolean> {
-    if (target.riskLevel === RiskLevel.DESTRUCTIVE) {
-      return (
-        target.installId !== null &&
-        this.grants.hasConfirmedDestructive(target.installId, target.toolName)
-      );
-    }
-    if (target.riskLevel !== RiskLevel.WRITE || target.consentGranted) return false;
+    // Deleting asks every time (kg item 3): no stored grant, even a "confirmed" row an older build wrote, skips the card.
+    if (target.riskLevel === RiskLevel.DESTRUCTIVE) return false;
+    // READ (a connected account's first read) and WRITE can be allowed for one chat.
+    if (target.consentGranted) return false;
     if (body.conversationId === undefined) return false;
     return this.grants.exists({
       userId,

@@ -31,7 +31,7 @@ process.env['JWT_SECRET'] = 'test-jwt-secret-value-at-least-32-characters-long';
 
 // The cost classes of every model routing can name by itself in these turns.
 const CLASSES: Record<string, string> = {
-  'ANTHROPIC/claude-sonnet-4': 'PREMIUM',
+  'ANTHROPIC/claude-sonnet-4-6': 'PREMIUM',
   'ANTHROPIC/claude-opus-4': 'ULTRA',
   'OPENAI/gpt-4o-mini': 'PREMIUM',
   'GEMINI/gemini-2.5-flash': 'PREMIUM',

@@ -7,8 +7,10 @@ import type { CompareJudgeState, ResearchMode } from '../../../common/enums';
 import type { AssembledContext } from './context.types';
 import type { CompareJudgeVerdict } from './compare-judge.types';
 import type { FileDeliveryEntry } from './file-delivery.types';
+import type { LlmResponse } from './execution.types';
 import type { JudgeReviewPayload } from './judge-referee.types';
 import type { MediaGenerationRef } from './media-tools.types';
+import type { PluginCallRecord, PluginNotice } from './plugin-tools.types';
 import type { ResearchTranscript } from './research-transcript.types';
 import type { SurfaceFit } from './surface-long-io.types';
 import type { HelperExecution } from './vision-helper.types';
@@ -46,6 +48,14 @@ export type ParallelModelResponse = {
   writtenInFull?: boolean;
   /** Media this lane made with a media tool; stored as `metadata.mediaGenerations`. */
   mediaGenerations?: readonly MediaGenerationRef[];
+  /** Plugin tools this lane used and the notices of ones that did not run; stored as `metadata.pluginCalls` and `pluginNotices`. */
+  pluginCalls?: readonly PluginCallRecord[];
+  pluginNotices?: readonly PluginNotice[];
+  /** What the provider's own search and code tools did for this lane; stored as `metadata.vendorTools`. */
+  vendorToolUnits?: LlmResponse['vendorToolUnits'];
+  vendorToolSources?: LlmResponse['vendorToolSources'];
+  vendorToolUsage?: LlmResponse['vendorToolUsage'];
+  vendorToolEvidence?: LlmResponse['vendorToolEvidence'];
   /** What this lane's model said between tool calls; stored as `metadata.answerSegments`. */
   answerSegments?: readonly string[];
   judgeEnabled?: boolean;

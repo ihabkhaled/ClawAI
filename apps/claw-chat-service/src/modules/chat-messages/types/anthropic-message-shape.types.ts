@@ -110,6 +110,9 @@ export type AnthropicResponseBlock = {
   type: string;
   text?: string;
   thinking?: string;
+  // Server-tool result blocks and cited text carry these; read only by anthropic-vendor-tools.utility.ts.
+  content?: unknown;
+  citations?: unknown;
 };
 
 // Messages API response (non-streaming). `usage` stays `unknown` on purpose:

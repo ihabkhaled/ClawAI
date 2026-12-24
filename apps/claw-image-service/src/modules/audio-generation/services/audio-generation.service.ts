@@ -1,7 +1,13 @@
 import { resolveTtsVoice } from '@claw/shared-constants';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 
-import { AUDIO_DEFAULT_MODELS, AUDIO_PROVIDER_CONNECTORS } from '../../../common/constants';
+import {
+  AUDIO_AUTO_MODEL,
+  AUDIO_DEFAULT_MODELS,
+  AUDIO_PROVIDER_AUTO,
+  AUDIO_PROVIDER_CONNECTORS,
+  AUDIO_PROVIDER_GEMINI,
+} from '../../../common/constants';
 import { AudioFailureCode } from '../../../common/enums';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
 import type { StoredFileRef } from '../../../common/types';
@@ -15,13 +21,16 @@ import {
   AUDIO_DEFAULT_FORMAT,
 } from '../constants/audio-generation.constants';
 import { AudioExecutionManager } from '../managers/audio-execution.manager';
+import { AudioSettingsService } from './audio-settings.service';
 import { AudioGenerationRepository } from '../repositories/audio-generation.repository';
 import type {
   AudioGenerationRecord,
   AudioGenerationView,
   AudioGenerationWithLatest,
   AudioInternalView,
+  AudioOptionFields,
   CreateAudioGenerationData,
+  ExecuteAudioResult,
 } from '../types/audio-generation.types';
 import { isAudioCancelledError } from '../utilities/audio-cancel.utility';
 import { audioFailureCodeOf } from '../utilities/audio-provider-error.utility';
@@ -35,6 +44,7 @@ export class AudioGenerationService {
     private readonly repository: AudioGenerationRepository,
     private readonly execution: AudioExecutionManager,
     private readonly planGate: ImagePlanGateManager,
+    private readonly settings: AudioSettingsService,
   ) {}
 
   /**
@@ -44,16 +54,19 @@ export class AudioGenerationService {
    */
   async enqueueGeneration(dto: GenerateAudioDto): Promise<AudioGenerationRecord> {
     const kind = dto.kind === 'MUSIC' ? AudioKind.MUSIC : AudioKind.SPEECH;
-    const model = dto.model ?? AUDIO_DEFAULT_MODELS.get(`${kind}:${dto.provider}`);
-    if (!AUDIO_PROVIDER_CONNECTORS.has(dto.provider) || model === undefined) {
+    const target = this.resolveTarget(dto, kind);
+    if (!AUDIO_PROVIDER_CONNECTORS.has(target.provider) || target.model === undefined) {
       throw new BusinessException(
         `Unsupported audio provider for ${kind}: ${dto.provider}`,
         'UNSUPPORTED_AUDIO_PROVIDER',
         HttpStatus.BAD_REQUEST,
       );
     }
+    this.assertAllowed(dto, kind);
     await this.planGate.assertCanGenerate(dto.userId);
-    const row = await this.repository.create(this.toCreateData(dto, kind, model));
+    const row = await this.repository.create(
+      this.toCreateData(dto, kind, target.provider, target.model),
+    );
     this.logger.log(
       `enqueueGeneration: id=${row.id} kind=${row.kind} provider=${row.provider} model=${row.model} characters=${String(row.prompt.length)}`,
     );
@@ -61,27 +74,104 @@ export class AudioGenerationService {
     return row;
   }
 
+  /**
+   * The provider and model a request runs on. Speech with AUDIO_AUTO walks the voice list (the model
+   * is the word `auto`). Music asked for through AUDIO_AUTO, or with no model, runs on the seeded
+   * first music model, so a caller that knows no model still gets the best one.
+   */
+  private resolveTarget(
+    dto: GenerateAudioDto,
+    kind: AudioKind,
+  ): { provider: string; model: string | undefined } {
+    const named = dto.model === AUDIO_AUTO_MODEL ? undefined : dto.model;
+    if (kind === AudioKind.MUSIC) {
+      const provider = dto.provider === AUDIO_PROVIDER_AUTO ? AUDIO_PROVIDER_GEMINI : dto.provider;
+      // Only Gemini makes music: any other provider has no music model.
+      return {
+        provider,
+        model:
+          provider === AUDIO_PROVIDER_GEMINI
+            ? (named ?? this.settings.musicFirstModel())
+            : undefined,
+      };
+    }
+    if (dto.provider === AUDIO_PROVIDER_AUTO) {
+      return { provider: dto.provider, model: AUDIO_AUTO_MODEL };
+    }
+    return {
+      provider: dto.provider,
+      model: named ?? AUDIO_DEFAULT_MODELS.get(`${kind}:${dto.provider}`),
+    };
+  }
+
+  /** The switches and the text limits, all registry settings (rule 76). */
+  private assertAllowed(dto: GenerateAudioDto, kind: AudioKind): void {
+    if (!this.settings.isEnabled(kind)) {
+      throw new BusinessException(
+        'Audio generation is switched off',
+        'AUDIO_DISABLED',
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
+    }
+    if (dto.prompt.length > this.settings.maxLetters(kind)) {
+      throw new BusinessException(
+        `The text is longer than ${String(this.settings.maxLetters(kind))} letters`,
+        'AUDIO_TEXT_TOO_LONG',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    if ((dto.style?.length ?? 0) > this.settings.styleMaxLetters(kind)) {
+      throw new BusinessException(
+        `The style is longer than ${String(this.settings.styleMaxLetters(kind))} letters`,
+        'AUDIO_STYLE_TOO_LONG',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+  }
+
   private toCreateData(
     dto: GenerateAudioDto,
     kind: AudioKind,
+    provider: string,
     model: string,
   ): CreateAudioGenerationData {
-    // A model-written voice like "calm" is not a provider voice; the provider's default speaks.
-    const connector = AUDIO_PROVIDER_CONNECTORS.get(dto.provider);
-    const voice =
-      connector === undefined ? null : (resolveTtsVoice(connector, dto.voice ?? null) ?? null);
+    const isSpeech = kind === AudioKind.SPEECH;
     return {
+      ...this.optionsOf(dto, isSpeech),
       userId: dto.userId,
       workspaceId: dto.workspaceId ?? null,
       threadId: dto.threadId ?? null,
       messageId: dto.messageId ?? null,
       kind,
       prompt: dto.prompt,
-      provider: dto.provider,
+      provider,
       model,
-      voice: kind === AudioKind.SPEECH ? voice : null,
+      voice: isSpeech ? this.pickedVoice(dto, provider) : null,
       format: dto.format ?? AUDIO_DEFAULT_FORMAT,
     };
+  }
+
+  /** Language and speed belong to speech, the instrumental choice to music; style to both. */
+  private optionsOf(dto: GenerateAudioDto, isSpeech: boolean): AudioOptionFields {
+    return {
+      language: isSpeech ? (dto.language ?? null) : null,
+      speed: isSpeech ? (dto.speed ?? null) : null,
+      style: dto.style ?? null,
+      instrumental: !isSpeech && dto.instrumental === true,
+    };
+  }
+
+  /**
+   * The voice the user picked, kept. With AUDIO_AUTO it is stored as asked and each vendor of the list
+   * takes it only if it is one of that vendor's voices. With one vendor, a model-written voice like
+   * "calm" is not a provider voice, so the vendor's default speaks.
+   */
+  private pickedVoice(dto: GenerateAudioDto, provider: string): string | null {
+    if (provider === AUDIO_PROVIDER_AUTO) {
+      return dto.voice ?? null;
+    }
+    const connector = AUDIO_PROVIDER_CONNECTORS.get(provider);
+    return connector === undefined ? null : (resolveTtsVoice(connector, dto.voice ?? null) ?? null);
   }
 
   /** The service-to-service view chat-service polls. */
@@ -183,6 +273,10 @@ export class AudioGenerationService {
       provider: row.provider,
       model: row.model,
       voice: row.voice,
+      language: row.language,
+      speed: row.speed,
+      style: row.style,
+      instrumental: row.instrumental,
       format: row.format,
     };
   }
@@ -207,13 +301,29 @@ export class AudioGenerationService {
     });
   }
 
-  /** One attempt. */
+  /**
+   * One attempt. Every path that ends without delivering the audio gives the hold back: a failure
+   * inside `execute` releases its own hold, and a failure to write the row afterwards releases the
+   * hold of the audio that was made but never handed over.
+   */
   private async processJob(row: AudioGenerationRecord): Promise<void> {
     if (!(await this.repository.markRunning(row.id))) {
       return;
     }
+    const result = await this.runExecution(row);
+    if (result === null || !(await this.persistOutput(row, result))) {
+      return;
+    }
+    await this.execution.settle(result.settlement);
+    this.logger.log(
+      `processJob: id=${row.id} COMPLETED fileId=${result.fileId} answeredBy=${result.answered.provider}/${result.answered.model}`,
+    );
+  }
+
+  /** The audio of one row, or null after a failure (recorded) or a cancel; the hold is already released. */
+  private async runExecution(row: AudioGenerationRecord): Promise<ExecuteAudioResult | null> {
     try {
-      const result = await this.execution.execute({
+      return await this.execution.execute({
         generationId: row.id,
         requestId: `audio:${row.id}`,
         userId: row.userId,
@@ -223,9 +333,27 @@ export class AudioGenerationService {
         prompt: row.prompt,
         voice: row.voice ?? '',
         format: row.format,
+        language: row.language,
+        speed: row.speed,
+        style: row.style,
+        instrumental: row.instrumental,
         isCancelled: () => this.repository.isCancelled(row.id),
         onHoldReserved: (reservationId) => this.repository.setReservation(row.id, reservationId),
       });
+    } catch (error: unknown) {
+      if (!isAudioCancelledError(error)) {
+        await this.recordFailure(row, error);
+      }
+      return null;
+    }
+  }
+
+  /** True when the row now holds the audio; false (hold released) when a cancel won or the write failed. */
+  private async persistOutput(
+    row: AudioGenerationRecord,
+    result: ExecuteAudioResult,
+  ): Promise<boolean> {
+    try {
       await this.repository.addOutputAsset({
         generationId: row.id,
         storageKey: result.fileId,
@@ -233,18 +361,16 @@ export class AudioGenerationService {
         sizeBytes: result.sizeBytes,
         durationSeconds: result.durationSeconds,
       });
-      const completed = await this.repository.complete(row.id, result.latencyMs);
-      if (!completed) {
-        // A cancel won the race after the audio was stored: the user did not receive it.
-        await this.execution.releaseUnpersisted(result.settlement);
-        return;
+      if (await this.repository.complete(row.id, result.latencyMs, result.answered)) {
+        return true;
       }
+      // A cancel won the race after the audio was made and stored: the vendor billed it, so it is settled, not released.
       await this.execution.settle(result.settlement);
-      this.logger.log(`processJob: id=${row.id} COMPLETED fileId=${result.fileId}`);
+      return false;
     } catch (error: unknown) {
-      if (!isAudioCancelledError(error)) {
-        await this.recordFailure(row, error);
-      }
+      await this.execution.releaseUnpersisted(result.settlement);
+      await this.recordFailure(row, error);
+      return false;
     }
   }
 

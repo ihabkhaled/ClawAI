@@ -46,3 +46,12 @@ export const HIGHLIGHT_WORD_TIMING_IDLE_MS = 60_000;
 export const HIGHLIGHT_WORD_TIMING_MAX_FAILURES = 3;
 export const HIGHLIGHT_WORD_TIMING_REST_MS = 600_000;
 export const HIGHLIGHT_WORD_TIMING_HEAP_MB = 256;
+
+// Word times a speech vendor returned with its transcript (gemini-transcribe-1, Groq Whisper). They
+// are matched to the stored text's own words; anything that does not fit is left to the aligner above.
+
+/** A vendor may spell a word twice or merge two: the next word is looked for this far ahead. */
+// invariant(unit): the width of a spelling difference between two readings of one sentence.
+export const HIGHLIGHT_PROVIDER_WORD_LOOKAHEAD = 3;
+/** What is not part of a spoken word: everything but letters and digits. */
+export const HIGHLIGHT_NOT_SPOKEN_PATTERN = /[^\p{L}\p{N}]+/gu;

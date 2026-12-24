@@ -64,7 +64,12 @@ export type FileTurnRequest = {
 };
 
 export type FileTurnOutcome =
-  | { kind: FileTurnOutcomeKind.NONE; fileIds: string[] }
+  | {
+      kind: FileTurnOutcomeKind.NONE;
+      fileIds: string[];
+      /** File work stepped aside because a connected platform owns the turn. */
+      platformFirst?: true;
+    }
   | { kind: FileTurnOutcomeKind.REPLY; reply: LinkFileReply }
   | { kind: FileTurnOutcomeKind.WORK; work: FileWork; fileIds: string[] };
 
@@ -87,6 +92,8 @@ export type FileTurn = {
   startedAt: number;
   /** The user just said they may copy the platform links of this request. */
   rightsConfirmed?: true;
+  /** The request names a change of the words, and no helper model could say whether it is one. */
+  wordsUnread?: true;
 };
 
 /** A request made exact: formats named, defaults chosen and said. */

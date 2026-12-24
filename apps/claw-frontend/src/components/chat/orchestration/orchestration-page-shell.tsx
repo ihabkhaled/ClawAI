@@ -9,6 +9,7 @@ import { NarrationLog } from '@/components/chat/narration-log';
 import { OrchestrationPageHeader } from '@/components/chat/orchestration/orchestration-page-header';
 import { OrchestrationSingleModelSelect } from '@/components/chat/orchestration/orchestration-single-model-select';
 import { OrchestrationStageTimeline } from '@/components/chat/orchestration/orchestration-stage-timeline';
+import { PluginPromptsHost } from '@/components/chat/plugin-prompts-host';
 import { RichPromptTextarea } from '@/components/chat/rich-prompt-textarea';
 import { VoiceVideoRecorder } from '@/components/chat/voice-video-recorder';
 import { LoadingState } from '@/components/common/loading-state';
@@ -306,6 +307,9 @@ export function OrchestrationPageShell({
             {/* The run's work log, the one chat shows (rules/59): big files read in parts, long
                 answers written in parts. Open while the run is pending, collapsed once it is done. */}
             <NarrationLog entries={narration ?? []} isLive={isPending} t={t} />
+
+            {/* A platform tool can ask while the run waits: connect it, or allow this action. */}
+            {isPending ? <PluginPromptsHost /> : null}
 
             {hasError ? (
               <Alert

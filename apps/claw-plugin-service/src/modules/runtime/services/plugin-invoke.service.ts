@@ -1,6 +1,7 @@
 import { ConflictException, Injectable, Optional } from '@nestjs/common';
 
 import { BreakerDecision } from '../../../common/enums/breaker-decision.enum';
+import { CallEffect } from '../../../common/enums/call-effect.enum';
 import { ConsentDecision } from '../../../common/enums/consent-decision.enum';
 import { InvokeErrorCode } from '../../../common/enums/invoke-error-code.enum';
 import { InvokeOutcome } from '../../../common/enums/invoke-outcome.enum';
@@ -11,6 +12,20 @@ import { TargetKind } from '../../../common/enums/target-kind.enum';
 import { ConsentFlowManager } from '../../consent-requests/managers/consent-flow.manager';
 import { type ConsentReview } from '../../consent-requests/types/consent-request.types';
 import { McpServerHealthManager } from '../../mcp-servers/managers/mcp-server-health.manager';
+import {
+  RUN_IN_PROGRESS_TEXT,
+  RUN_REPLAY_NO_RESULT_TEXT,
+  RUN_REPLAY_NOTE,
+  RUN_SENT_UNKNOWN_TEXT,
+  RUN_UNKNOWN_TEXT,
+} from '../../run-ledger/constants/run-ledger.constants';
+import { RunLedgerManager } from '../../run-ledger/managers/run-ledger.manager';
+import { effectIsUnknown } from '../../run-ledger/utilities/claim-disposition.utility';
+import {
+  type ClaimDecision,
+  type RunTag,
+  type UnknownReason,
+} from '../../run-ledger/types/run-ledger.types';
 import { RuntimeSettingsManager } from '../../runtime-settings/managers/runtime-settings.manager';
 import { type RuntimeSettings } from '../../runtime-settings/types/runtime-settings.types';
 import { NATIVE_TOOL_PREFIX, TOOL_TIMEOUT_MAX_MS } from '../../catalog/constants/catalog.constants';
@@ -28,12 +43,14 @@ import {
   type CallContext,
   type ExecutionContext,
   type ExecutionResult,
+  type InvokeExtras,
   type InvokeResponse,
   type InvokeTarget,
   type QuotaDetail,
 } from '../types/invoke.types';
 import { buildArgsPreview, hashArguments } from '../utilities/build-args-preview.utility';
 import { fenceToolResult } from '../utilities/fence-tool-result.utility';
+import { mayCarryTextOutside } from '../utilities/sends-text-outside.utility';
 import { HARD_TIMEOUT_GRACE_MS } from '../constants/runtime.constants';
 
 /**
@@ -51,6 +68,10 @@ import { HARD_TIMEOUT_GRACE_MS } from '../constants/runtime.constants';
  *     call id and the argument hash. A request the user denied or let lapse refuses the call.
  *  7. per-user rate and concurrency -> RATE_LIMITED
  *  8. server circuit breaker -> BLOCKED
+ *  8b. a non-READ call of a user request (chat-service sends `run`) claims its place in the run ledger: the first
+ *     call of the request runs; any other call of the same request (another lane, a fallback, a tier, a
+ *     redelivery) is answered with the first call's stored outcome and sends nothing. An unknown outcome is
+ *     never repeated.
  *  9. hold one PLUGIN_CALLS run with auth-service -> QUOTA_EXCEEDED (idempotent per call id)
  * 10. run under a deadline and a result cap; settle the hold (consume on OK, release otherwise)
  * 11. fence the result as untrusted data, write the audit row (no payloads), answer
@@ -72,9 +93,14 @@ export class PluginInvokeService {
     private readonly health: McpServerHealthManager,
     private readonly audit: InvocationAuditManager,
     @Optional() private readonly consentFlow?: ConsentFlowManager,
+    @Optional() private readonly ledger?: RunLedgerManager,
   ) {}
 
-  async invoke(userId: string, body: InvokeBody, signal: AbortSignal): Promise<InvokeResponse> {
+  async invoke(
+    userId: string,
+    body: InvokeBody & InvokeExtras,
+    signal: AbortSignal,
+  ): Promise<InvokeResponse> {
     const key = `${userId}:${body.callId}`;
     if (this.inFlightCalls.has(key)) throw this.duplicate();
     this.inFlightCalls.add(key);
@@ -88,14 +114,33 @@ export class PluginInvokeService {
 
   private async run(
     userId: string,
-    body: InvokeBody,
+    body: InvokeBody & InvokeExtras,
     signal: AbortSignal,
   ): Promise<InvokeResponse> {
     const started = Date.now();
     const { target, blocked } = await this.targets.resolve(userId, body);
     await this.planGate.assertAllowed(userId);
     const args = this.argumentsManager.prepare(target.inputSchema, body.args);
-    const context: CallContext = {
+    const context = this.contextOf(userId, body, target, args, started);
+    if (blocked !== null) {
+      return this.refuse(context, InvokeOutcome.BLOCKED, blocked, ConsentDecision.NOT_REQUIRED);
+    }
+    // Another loop of this request already made (or is making) this change: its outcome is the answer, no card.
+    if (this.guardedByLedger(context)) {
+      const earlier = await this.earlierAnswer(context);
+      if (earlier !== null) return earlier;
+    }
+    return this.decideConsent(context, body, args, signal);
+  }
+
+  private contextOf(
+    userId: string,
+    body: InvokeBody & InvokeExtras,
+    target: InvokeTarget,
+    args: Record<string, unknown>,
+    started: number,
+  ): CallContext {
+    return {
       userId,
       callId: body.callId,
       surface: body.surface,
@@ -105,11 +150,29 @@ export class PluginInvokeService {
       target,
       argsHash: hashArguments(args),
       started,
+      ...(body.run === undefined ? {} : { run: body.run }),
+      keepResult: body.zeroRetention !== true,
     };
-    if (blocked !== null) {
-      return this.refuse(context, InvokeOutcome.BLOCKED, blocked, ConsentDecision.NOT_REQUIRED);
-    }
-    const review = await this.reviewConsent(userId, body, context);
+  }
+
+  /** Step 6: asks the user, refuses, or lets the call through. */
+  private async decideConsent(
+    context: CallContext,
+    body: InvokeBody & InvokeExtras,
+    args: Record<string, unknown>,
+    signal: AbortSignal,
+  ): Promise<InvokeResponse> {
+    const { target } = context;
+    // Only a connected account's READ looks at the setting; every other call adds no extra step.
+    const readAsk =
+      target.riskLevel === RiskLevel.READ && target.accountConnected === true
+        ? await this.askBeforeRead()
+        : false;
+    // A READ that could carry text out of a tainted turn asks too (a connected account does not excuse it unless the
+    // catalogue says the platform is the only recipient), so it needs the same card handling.
+    const outboundText =
+      target.riskLevel === RiskLevel.READ && body.tainted && mayCarryTextOutside(target);
+    const review = await this.reviewConsent(context.userId, body, context, readAsk || outboundText);
     if (review.refusal !== null) {
       return this.refuse(
         context,
@@ -124,6 +187,9 @@ export class PluginInvokeService {
       tainted: body.tainted,
       userApproved: body.userApproved || review.redeemed,
       extraGrant: review.extraGrant,
+      askBeforeRead: readAsk,
+      accountConnected: target.accountConnected === true,
+      outboundText,
     });
     return verdict.required
       ? this.askConsent(context, verdict.decision, args)
@@ -159,8 +225,13 @@ export class PluginInvokeService {
     if ((await this.admitServer(context.target)) === BreakerDecision.OPEN) {
       return this.refuse(context, InvokeOutcome.BLOCKED, InvokeErrorCode.BREAKER_OPEN, decision);
     }
+    // No await at all for a call the ledger does not guard: the path of a plain call is unchanged.
+    const claim = this.guardedByLedger(context) ? await this.claimRun(context) : null;
+    if (claim !== null && claim.kind !== 'PROCEED')
+      return this.answerFromLedger(context, claim, decision);
     const hold = await this.quota.reserve(context.userId, context.callId);
     if (!hold.allowed) {
+      await this.releaseClaim(context, claim);
       return this.refuse(
         context,
         InvokeOutcome.QUOTA_EXCEEDED,
@@ -170,6 +241,7 @@ export class PluginInvokeService {
       );
     }
     const result = await this.execute(context, args, settings, signal);
+    if (claim !== null) await this.endClaim(context, claim, result, settings);
     if (hold.reservationId !== null) {
       await this.quota.settle(
         hold.reservationId,
@@ -177,7 +249,171 @@ export class PluginInvokeService {
       );
     }
     await this.recordHealth(context.target, result);
-    return this.finish(context, result, decision, settings);
+    return this.finish(context, this.reported(context, result), decision, settings);
+  }
+
+  /**
+   * What the caller is told. A change (a non-READ call) that was sent but whose end is not known is answered with
+   * RUN_OUTCOME_UNKNOWN, never as a plain failure: it may have happened. A READ changes nothing and keeps its own code.
+   */
+  private reported(context: CallContext, result: ExecutionResult): ExecutionResult {
+    if (context.target.riskLevel === RiskLevel.READ) return result;
+    if (!effectIsUnknown(result.outcome, result.errorCode, result.effect)) return result;
+    return {
+      ...result,
+      errorCode: InvokeErrorCode.RUN_OUTCOME_UNKNOWN,
+      text: RUN_SENT_UNKNOWN_TEXT,
+    };
+  }
+
+  /** The ledger key of a call: the install or server it goes to. */
+  private targetKeyOf(target: InvokeTarget): string {
+    return target.installId ?? target.serverId ?? target.slug;
+  }
+
+  /** True for a call the ledger guards: a non-READ call of a user request, with the ledger wired. */
+  private guardedByLedger(context: CallContext): context is CallContext & { run: RunTag } {
+    return (
+      this.ledger !== undefined &&
+      context.run !== undefined &&
+      context.target.riskLevel !== RiskLevel.READ
+    );
+  }
+
+  /** Before consent: an outcome already stored by another loop of this request, or null. A broken ledger asks nothing here. */
+  private async earlierAnswer(context: CallContext): Promise<InvokeResponse | null> {
+    if (!this.guardedByLedger(context) || this.ledger === undefined) return null;
+    try {
+      const seen = await this.ledger.peek({
+        userId: context.userId,
+        run: context.run,
+        targetKey: this.targetKeyOf(context.target),
+        toolName: context.target.toolName,
+        callId: context.callId,
+      });
+      return seen === null
+        ? null
+        : await this.answerFromLedger(context, seen, ConsentDecision.NOT_REQUIRED);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Claims this call's place in the run ledger. Null: the call is not guarded. PROCEED: it may run and must end the
+   * claim. Anything else answers the call. A ledger that cannot be read refuses the change: nothing is made unguarded.
+   */
+  private async claimRun(context: CallContext): Promise<ClaimDecision | null> {
+    if (!this.guardedByLedger(context) || this.ledger === undefined) return null;
+    try {
+      return await this.ledger.claim({
+        userId: context.userId,
+        run: context.run,
+        targetKey: this.targetKeyOf(context.target),
+        toolName: context.target.toolName,
+        callId: context.callId,
+      });
+    } catch {
+      return { kind: 'UNKNOWN', reason: 'LEDGER_UNAVAILABLE' };
+    }
+  }
+
+  private async releaseClaim(context: CallContext, claim: ClaimDecision | null): Promise<void> {
+    if (claim?.kind !== 'PROCEED' || this.ledger === undefined) return;
+    await this.ledger.release(context.userId, claim.claimId).catch(() => undefined);
+  }
+
+  /** Stores what the call that held the claim ended with, for the other loops of the request. Never throws. */
+  private async endClaim(
+    context: CallContext,
+    claim: ClaimDecision | null,
+    result: ExecutionResult,
+    settings: RuntimeSettings,
+  ): Promise<void> {
+    if (claim?.kind !== 'PROCEED' || this.ledger === undefined) return;
+    await this.ledger
+      .finish(context.userId, claim.claimId, {
+        outcome: result.outcome,
+        errorCode: result.errorCode,
+        effect: result.effect,
+        text: result.text,
+        truncated: result.truncated,
+        slug: context.target.slug,
+        toolName: context.target.toolName,
+        maxBytes: this.resultCap(context.target, settings),
+        keepResult: context.keepResult !== false,
+      })
+      .catch(() => undefined);
+  }
+
+  /** The call is answered from the first call of this request; nothing is sent to the platform and no quota is held. */
+  private async answerFromLedger(
+    context: CallContext,
+    claim: Exclude<ClaimDecision, { kind: 'PROCEED' }>,
+    decision: ConsentDecision,
+  ): Promise<InvokeResponse> {
+    const durationMs = Date.now() - context.started;
+    const answered = this.ledgerAnswer(claim);
+    await this.audit.record({
+      userId: context.userId,
+      target: context.target,
+      callId: context.callId,
+      surface: context.surface,
+      conversationId: context.conversationId,
+      messageId: context.messageId,
+      status: answered.outcome,
+      consentDecision: decision,
+      tainted: context.tainted,
+      argsHash: context.argsHash,
+      resultBytes: null,
+      truncated: answered.truncated,
+      errorCode: answered.auditCode,
+      durationMs,
+    });
+    return this.response(context, answered.outcome, {
+      content: answered.content,
+      truncated: answered.truncated,
+      errorCode: answered.errorCode,
+      durationMs,
+    });
+  }
+
+  private ledgerAnswer(claim: Exclude<ClaimDecision, { kind: 'PROCEED' }>): {
+    outcome: InvokeOutcome;
+    content: string;
+    truncated: boolean;
+    errorCode: string | null;
+    auditCode: string;
+  } {
+    if (claim.kind === 'REPLAY') {
+      const { replay } = claim;
+      return {
+        outcome: this.outcomeOf(replay.outcome),
+        content: `${RUN_REPLAY_NOTE}\n${replay.content ?? RUN_REPLAY_NO_RESULT_TEXT}`,
+        truncated: replay.truncated,
+        errorCode: replay.errorCode,
+        auditCode: InvokeErrorCode.RUN_REPLAYED,
+      };
+    }
+    const code = this.unknownCode(claim.reason);
+    return {
+      outcome: InvokeOutcome.ERROR,
+      content: claim.reason === 'IN_PROGRESS' ? RUN_IN_PROGRESS_TEXT : RUN_UNKNOWN_TEXT,
+      truncated: false,
+      errorCode: code,
+      auditCode: code,
+    };
+  }
+
+  private unknownCode(reason: UnknownReason): InvokeErrorCode {
+    if (reason === 'IN_PROGRESS') return InvokeErrorCode.RUN_IN_PROGRESS;
+    return reason === 'LEDGER_UNAVAILABLE'
+      ? InvokeErrorCode.RUN_LEDGER_UNAVAILABLE
+      : InvokeErrorCode.RUN_OUTCOME_UNKNOWN;
+  }
+
+  private outcomeOf(stored: string): InvokeOutcome {
+    return Object.values(InvokeOutcome).find((value) => value === stored) ?? InvokeOutcome.ERROR;
   }
 
   /** Runs the tool. Never throws: whatever happens becomes a result, so the hold is always settled. */
@@ -322,13 +558,19 @@ export class PluginInvokeService {
     });
   }
 
+  /** Reading a connected account opens private data, so it asks too while the admin setting is on. */
+  private async askBeforeRead(): Promise<boolean> {
+    return (await this.settings.load()).askBeforeRead === true;
+  }
+
   private async reviewConsent(
     userId: string,
     body: InvokeBody,
     context: CallContext,
+    readAsk: boolean,
   ): Promise<ConsentReview> {
     const flow = this.consentFlow;
-    return context.target.riskLevel === RiskLevel.READ || flow === undefined
+    return (context.target.riskLevel === RiskLevel.READ && !readAsk) || flow === undefined
       ? { redeemed: false, extraGrant: false, refusal: null }
       : flow.review(userId, body, context.target, context.argsHash);
   }
@@ -402,6 +644,8 @@ export class PluginInvokeService {
       errorCode: InvokeErrorCode.TIMED_OUT,
       serverFault: true,
       truncated: false,
+      // Our own deadline fired: whether the platform acted on the request is not known.
+      effect: CallEffect.UNKNOWN,
     };
   }
 

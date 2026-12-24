@@ -7,6 +7,7 @@ import { PlanFeatureGates } from '@/components/account/plan-feature-gates';
 import { ScrollRegion } from '@/components/common/scroll-region';
 import { PlanDeepResearchLine } from '@/components/feature-access/plan-deep-research-line';
 import { PlanFeatureRowList } from '@/components/feature-access/plan-feature-rows';
+import { PlanVideoLine } from '@/components/feature-access/plan-video-line';
 import { PlanHighlightLine } from '@/components/marketing/home/plan-highlight-line';
 import { buttonVariants } from '@/components/ui/button';
 import { ROUTES } from '@/constants';
@@ -212,6 +213,7 @@ export function PlanTierCard({
           overagePriceMicroUsd={plan.deepResearchOveragePriceMicroUsd}
           maxCostMicroUsdPerJob={plan.deepResearchMaxCostMicroUsdPerJob}
         />
+        <PlanVideoLine isFree={isFree} t={t} />
         <PlanFeatureGates featureGates={plan.featureGates} t={t} />
       </div>
 

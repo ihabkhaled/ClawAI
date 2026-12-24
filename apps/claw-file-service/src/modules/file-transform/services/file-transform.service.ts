@@ -2,6 +2,7 @@ import * as fsp from 'node:fs/promises';
 
 import {
   enabledEngines,
+  isHeavyEngine,
   jobLimitsFor,
   queueLimitsFor,
   readJobSettings,
@@ -57,7 +58,8 @@ export class FileTransformService implements OnModuleInit {
   }
 
   capabilities(): FileTransformCapabilities {
-    const engines = [...enabledEngines(this.settings)];
+    // The drawing and joining engines are reached through the compose route only: not offered, not waited for here.
+    const engines = [...enabledEngines(this.settings)].filter((engine) => !isHeavyEngine(engine));
     const values = readJobSettings(this.settings);
     const waits = engines.map(
       (engine) =>

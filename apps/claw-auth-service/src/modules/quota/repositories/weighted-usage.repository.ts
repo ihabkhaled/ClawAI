@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { type WeightedUsagePeriodField } from '../../../common/enums/weighted-usage-period-field.enum';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import { type WeightedUsageRecord, WeightedUsageState } from '../../../generated/prisma';
+import {
+  type Prisma,
+  type WeightedUsageRecord,
+  WeightedUsageState,
+} from '../../../generated/prisma';
 import { type ProviderCostAggregateRow } from '../types/provider-cost.types';
 import { randomUUID } from 'node:crypto';
 import { toStoredClientKind } from '../../../common/utilities/stored-client-kind.utility';
@@ -50,7 +54,9 @@ export class WeightedUsageRepository {
   // The legacy /internal/quota/finalize path never opened a weighted
   // reservation, so the ledger that usage attribution reads stayed empty and
   // the breakdown returned zeros. This writes the settled request directly as
-  // FINALIZED with zero cost, leaving cost-ceiling sums untouched.
+  // FINALIZED with no reserved estimate, leaving cost-ceiling sums untouched.
+  // The settled cost and the cache and reasoning slices are recorded when the
+  // caller supplies them.
   async recordSettledUsage(input: SettledUsageInput): Promise<WeightedUsageRecord> {
     const reservationId = randomUUID();
     return this.prisma.weightedUsageRecord.create({
@@ -62,8 +68,14 @@ export class WeightedUsageRepository {
         provider: input.provider,
         model: input.model,
         rawInputTokens: input.rawInputTokens,
+        rawCachedTokens: input.rawCachedTokens ?? 0,
+        rawCacheWriteTokens: input.rawCacheWriteTokens ?? 0,
+        rawReasoningTokens: input.rawReasoningTokens ?? 0,
         rawOutputTokens: input.rawOutputTokens,
         weightedTokens: input.weightedTokens,
+        ...(input.actualCostMicroUsd === undefined
+          ? {}
+          : { actualCostMicroUsd: input.actualCostMicroUsd }),
         clientKind: toStoredClientKind(input.clientKind),
         state: WeightedUsageState.FINALIZED,
         dayKey: input.dayKey,
@@ -90,6 +102,8 @@ export class WeightedUsageRepository {
         toolCallCount: input.toolCallCount,
         weightedTokens: input.actualWeightedTokens,
         actualCostMicroUsd: input.actualCostMicroUsd,
+        ...(input.mediaMarginBps === undefined ? {} : { mediaMarginBps: input.mediaMarginBps }),
+        ...(input.chargedMicroUsd === undefined ? {} : { chargedMicroUsd: input.chargedMicroUsd }),
         state: WeightedUsageState.FINALIZED,
         finalizedAt: new Date(),
       },
@@ -111,8 +125,9 @@ export class WeightedUsageRepository {
   // Returns how many rows actually moved. A caller that gives money back MUST
   // gate on this: a second release of the same reservation matches nothing and
   // must be a no-op, not a second refund.
-  async markReleased(reservationId: string): Promise<number> {
-    const result = await this.prisma.weightedUsageRecord.updateMany({
+  // `tx` is the wallet transaction the state change must share (see CreditStateGate); without it the change stands alone.
+  async markReleased(reservationId: string, tx?: Prisma.TransactionClient): Promise<number> {
+    const result = await (tx ?? this.prisma).weightedUsageRecord.updateMany({
       where: { reservationId, state: WeightedUsageState.RESERVED },
       data: { state: WeightedUsageState.RELEASED, finalizedAt: new Date() },
     });
@@ -121,8 +136,11 @@ export class WeightedUsageRepository {
 
   // Same conditional shape as markReleased, for the same reason: finalizing a
   // reservation twice would settle the same hold twice.
-  async markFinalized(input: WeightedFinalizeInput): Promise<number> {
-    const result = await this.prisma.weightedUsageRecord.updateMany({
+  async markFinalized(
+    input: WeightedFinalizeInput,
+    tx?: Prisma.TransactionClient,
+  ): Promise<number> {
+    const result = await (tx ?? this.prisma).weightedUsageRecord.updateMany({
       where: { reservationId: input.reservationId, state: WeightedUsageState.RESERVED },
       data: {
         rawInputTokens: input.rawInputTokens,
@@ -133,8 +151,33 @@ export class WeightedUsageRepository {
         toolCallCount: input.toolCallCount,
         weightedTokens: input.actualWeightedTokens,
         actualCostMicroUsd: input.actualCostMicroUsd,
+        ...(input.mediaMarginBps === undefined ? {} : { mediaMarginBps: input.mediaMarginBps }),
+        ...(input.chargedMicroUsd === undefined ? {} : { chargedMicroUsd: input.chargedMicroUsd }),
         state: WeightedUsageState.FINALIZED,
         finalizedAt: new Date(),
+      },
+    });
+    return result.count;
+  }
+
+  // A settle that came after the sweeper gave the hold back (late settle). The row stays RELEASED; only the
+  // cost columns are filled, and only once, so a repeated late settle cannot overwrite the first figures.
+  async recordLateSettleCost(input: {
+    reservationId: string;
+    actualCostMicroUsd: bigint;
+    mediaMarginBps: number | null;
+    chargedMicroUsd: bigint;
+  }): Promise<number> {
+    const result = await this.prisma.weightedUsageRecord.updateMany({
+      where: {
+        reservationId: input.reservationId,
+        state: WeightedUsageState.RELEASED,
+        actualCostMicroUsd: null,
+      },
+      data: {
+        actualCostMicroUsd: input.actualCostMicroUsd,
+        mediaMarginBps: input.mediaMarginBps,
+        chargedMicroUsd: input.chargedMicroUsd,
       },
     });
     return result.count;

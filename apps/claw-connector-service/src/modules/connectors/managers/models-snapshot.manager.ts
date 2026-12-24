@@ -69,6 +69,7 @@ export class ModelsSnapshotManager {
       exposure: row.exposure,
       kind: row.kind,
       promptCaching: row.promptCaching,
+      supportsTools: row.supportsTools,
       ...publishedSnapshotPrices(row),
     };
   }

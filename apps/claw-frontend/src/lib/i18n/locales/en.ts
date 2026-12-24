@@ -37,6 +37,8 @@ import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translat
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
 import { platformModelsEn } from './platform-models/en';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
+import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
+import { PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS } from './plugin-connection-categories-translations';
 import { PLUGIN_CONSENT_TRANSLATIONS } from './plugin-consent-translations';
 import { PLUGIN_IMPORT_TRANSLATIONS } from './plugin-import-translations';
 import { PLUGIN_OAUTH_TRANSLATIONS } from './plugin-oauth-translations';
@@ -73,12 +75,14 @@ import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translatio
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
 import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
+import { videoProjectEn } from './video-project/en';
 
 export const en: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.en,
   pluginsAdminCatalog: PLUGINS_ADMIN_CATALOG_TRANSLATIONS.en,
   pluginChat: PLUGIN_CHAT_TRANSLATIONS.en,
   pluginConsent: PLUGIN_CONSENT_TRANSLATIONS.en,
+  pluginConnect: PLUGIN_CONNECT_TRANSLATIONS.en,
   threadTime: THREAD_TIME_TRANSLATIONS.en,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.en,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.en,
@@ -91,6 +95,7 @@ export const en: TranslationDictionary = {
   pluginImport: PLUGIN_IMPORT_TRANSLATIONS.en,
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.en,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.en,
+  pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.en,
   featureAccess: featureAccessEn,
   deepResearchPlan: deepResearchPlanEn,
   platformModels: platformModelsEn,
@@ -1343,6 +1348,13 @@ export const en: TranslationDictionary = {
     provenanceLatency: 'Latency',
     provenanceInputTokens: 'Input tokens',
     provenanceOutputTokens: 'Output tokens',
+    provenanceRunInputTokens: 'Input tokens, whole request',
+    provenanceRunOutputTokens: 'Output tokens, whole request',
+    provenanceRunSteps: 'Model steps',
+    provenanceLastStepInputTokens: 'Input tokens, last step (what the model window held)',
+    provenanceLastStepOutputTokens: 'Output tokens, last step',
+    provenanceRunNote:
+      'Each step sends the whole conversation to the model again, so the request total is larger than the last step.',
     provenanceEstimatedCost: 'Estimated cost',
     provenanceRoutingMode: 'Routing mode',
     provenanceFallbackUsed: 'Fallback used',
@@ -1394,6 +1406,14 @@ export const en: TranslationDictionary = {
         invalid: 'The mask does not match the image. Draw it again, then send.',
         notSupported:
           'The selected model cannot edit part of an image. Pick an image editing model that supports masks, or send without a mask.',
+        tooMany: 'The most pictures this model can use is {max}. Remove some and send again.',
+        tooManyNoMax:
+          'You attached more pictures than this model can use. Remove some and send again.',
+        picturesOff: 'Picture generation is switched off right now. Try again later.',
+        contentNotAllowed:
+          'This request asks for content we do not make: sexual content involving real people, or sexual, abusive or exploitative content involving minors.',
+        contentCheckUnavailable:
+          'The safety check is not available right now, so the video was not started and nothing was charged. Try again shortly.',
       },
     },
     attachFiles: 'Attach Files',
@@ -5084,6 +5104,7 @@ export const en: TranslationDictionary = {
   highlightPlans: highlightPlansEn,
   highlights: highlightsEn,
   speechCosts: speechCostsEn,
+  videoProject: videoProjectEn,
   live: LIVE_TRANSLATIONS.en,
   mediaUi: MEDIA_UI_TRANSLATIONS.en,
   smartRouterAdmin: SMART_ROUTER_ADMIN_TRANSLATIONS.en,

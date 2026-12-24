@@ -1,5 +1,6 @@
 import type { AnswerSegment } from '../types/answer-segment.types';
 import type { NarrationEntry } from '../types/narration.types';
+import type { PluginConnectStreamPayload } from '../types/plugin-connect.types';
 import type { PluginConsentStreamPayload } from '../types/plugin-consent.types';
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import {
@@ -521,6 +522,14 @@ export class ChatStreamService implements OnModuleInit {
 
   emitPluginConsentResolved(threadId: string, pluginConsent: PluginConsentStreamPayload): void {
     this.emit({ threadId, type: StreamEventType.PLUGIN_CONSENT_RESOLVED, pluginConsent });
+  }
+
+  emitPluginConnectRequested(threadId: string, pluginConnect: PluginConnectStreamPayload): void {
+    this.emit({ threadId, type: StreamEventType.PLUGIN_CONNECT_REQUESTED, pluginConnect });
+  }
+
+  emitPluginConnectResolved(threadId: string, pluginConnect: PluginConnectStreamPayload): void {
+    this.emit({ threadId, type: StreamEventType.PLUGIN_CONNECT_RESOLVED, pluginConnect });
   }
 
   emitReasoningDelta(threadId: string, input: ReasoningDeltaEmitInput): void {

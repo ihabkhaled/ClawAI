@@ -74,7 +74,7 @@ describe('RoutingManager image edit intent', () => {
       }),
     );
     expect(result.selectedProvider).toBe('IMAGE_OPENAI');
-    expect(result.selectedModel).toBe('gpt-image-1');
+    expect(result.selectedModel).toBe('gpt-image-2.6-flare');
   });
 
   it('does not make "what is this?" with an image an image job', async () => {
@@ -90,7 +90,7 @@ describe('RoutingManager image edit intent', () => {
     expect(result.reasonTags).toContain('image_generation');
   });
 
-  it('moves a picked Grok image model to an edit provider for an edit', async () => {
+  it('keeps a picked Grok image model for an edit (Grok edits one picture)', async () => {
     const result = await manager.evaluateRoute(
       ctx({
         message: 'add a hat',
@@ -100,7 +100,8 @@ describe('RoutingManager image edit intent', () => {
         forcedModel: 'grok-imagine-image',
       }),
     );
-    expect(result.selectedProvider).toBe('IMAGE_GEMINI');
+    expect(result.selectedProvider).toBe('IMAGE_GROK');
+    expect(result.selectedModel).toBe('grok-imagine-image');
   });
 
   it('keeps a picked edit-capable image model for an edit', async () => {
@@ -110,11 +111,11 @@ describe('RoutingManager image edit intent', () => {
         attachmentMimeTypes: ['image/png'],
         userMode: RoutingMode.MANUAL_MODEL,
         forcedProvider: 'OPENAI',
-        forcedModel: 'gpt-image-1',
+        forcedModel: 'gpt-image-2.6-flare',
       }),
     );
     expect(result.selectedProvider).toBe('IMAGE_OPENAI');
-    expect(result.selectedModel).toBe('gpt-image-1');
+    expect(result.selectedModel).toBe('gpt-image-2.6-flare');
   });
 
   it.each([

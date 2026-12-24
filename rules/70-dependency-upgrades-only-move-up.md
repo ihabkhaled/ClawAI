@@ -66,6 +66,9 @@ a Dependabot alert, an `npm audit` finding and a hand-made upgrade.
 13. **The PRs close by themselves.** After the batch is pushed, Dependabot closes each PR whose version the
     base already satisfies. Do not merge them, and comment or close only when the owner asks.
 
+**Hold (owner, 2026-12-21):** the TypeScript 7 major upgrade is not merged from a dependency pull request until the owner says so. It is a
+hold, not a downgrade; the native compiler alias stays.
+
 ## Prohibited patterns
 
 - Merging or cherry-picking a dependency PR's lockfile.

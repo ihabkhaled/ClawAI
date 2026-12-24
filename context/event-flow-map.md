@@ -1,6 +1,6 @@
 # Event Flow Map
 
-Review when an event contract or service producer/consumer changes. Last verified: 2026-10-04.
+Review when an event contract or service producer/consumer changes. Last verified: 2026-10-04 (media section added 2026-12-24).
 
 The RabbitMQ event model. Ground truth: `.ai/manifests/event-graph.json`
 (producers/consumers, heuristically inferred — verify in code) and
@@ -157,3 +157,16 @@ No new event. Two payloads carry more:
 
 workspace-service publishes `audit.event` for each confirmed delivery (channel, size, origin, outcome; no address, no name).
 audit-service stores it, as above. File jobs themselves are HTTP calls and one database table, not events.
+
+## Video, voice and vendor tools (2026-12-24)
+
+No new RabbitMQ pattern. Built, never run end to end. One payload carries more:
+
+- `message.routed.turnIntent.media` (routing → chat): `VideoMediaIntentPayload` (seconds, shape, height, style, look, voice,
+  voiceLanguage, music, source), only on a VIDEO turn. An older service on either side ignores the field and the single-clip path runs.
+  Contract: `packages/shared-types/src/events/event-payloads.type.ts`.
+
+Everything else is HTTP and database rows, not events: chat → image-service `video-projects` (limits, create, get), image-service →
+file-service `compose`, every paid step → auth-service credit (hold, settle, release, `media-quote`, `job-refund`). A hold nobody
+settles is released by the credit sweeper (a job in auth-service, no event), and a late settle is a row in `credit_late_settles`.
+The progress of a video card is a poll of `GET /api/v1/video-projects/:id`, not an SSE stream.

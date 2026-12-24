@@ -583,6 +583,7 @@ export type HighlightsLocaleTranslation = {
     youtubeScheduleMaxDaysAhead: string;
     maxSearchesPerJob: string;
     candidatesPerClip: string;
+    providerWordMinMatchPercent: string;
     maxCandidates: string;
     deniedPlatforms: string;
     deniedPlatformsHint: string;

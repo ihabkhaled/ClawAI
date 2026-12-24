@@ -1,15 +1,19 @@
 export const OPENAI_DEFAULT_BASE_URL = 'https://api.openai.com/v1';
-/** A listed id is a candidate chat model when it is `gpt-*`, `chatgpt*` or an `o<digit>` reasoning model. */
-export const OPENAI_CHAT_MODEL_INCLUDE_PATTERN = /^(?:gpt-|chatgpt|o\d)/u;
+/**
+ * A listed id is kept when it is `gpt-*` (chat, `gpt-image-*`, `gpt-*-tts`, `gpt-*-transcribe`),
+ * `chatgpt*`, an `o<digit>` reasoning model, or a speech model (`whisper-*`, `tts-*`). Media ids are
+ * stored with their own kind (IMAGE, AUDIO, TRANSCRIPTION), never as CHAT.
+ */
+export const OPENAI_CHAT_MODEL_INCLUDE_PATTERN = /^(?:gpt-|chatgpt|o\d|whisper-|tts-)/u;
 
 /**
- * Non-chat families OpenAI lists in /v1/models. A deny-list (not an allow-list
- * of versions) so new families such as gpt-6 or gpt-luna appear without a code
- * change. Chat-capable `-tts`, `-transcribe`, `-realtime` and `-audio` ids stay:
- * the audio heuristics read them.
+ * Families OpenAI lists in /v1/models that sync drops: embeddings, moderation, legacy completions, and
+ * the shut-down DALL-E and Sora. A deny-list (not an allow-list of versions) so new families such as
+ * gpt-6 or gpt-luna appear without a code change. `-tts`, `-transcribe`, `-realtime`, `-audio`,
+ * `gpt-image-*`, `whisper-*` and `tts-*` ids stay: their kind is set by the id rules and the shared
+ * media tables.
  */
-export const OPENAI_NON_CHAT_MODEL_PATTERN =
-  /embedding|whisper|^tts-|dall-e|gpt-image|moderation|^sora|^babbage|^davinci/u;
+export const OPENAI_NON_CHAT_MODEL_PATTERN = /embedding|dall-e|moderation|^sora|^babbage|^davinci/u;
 
 /**
  * OpenAI models served ONLY by POST /v1/responses. On /v1/chat/completions they

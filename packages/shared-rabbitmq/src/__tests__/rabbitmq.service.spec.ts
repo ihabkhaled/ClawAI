@@ -2,18 +2,20 @@ import { Logger } from '@nestjs/common';
 import amqplib from 'amqplib';
 import { EXCHANGE_NAME, RABBITMQ_QUEUE_PREFIX } from '@claw/shared-constants';
 
+import { DeferDeliveryError } from '../defer-delivery.error';
 import { RabbitMQService } from '../rabbitmq.service';
 
 vi.mock('amqplib', () => ({ default: { connect: vi.fn() } }));
 
 function createChannel() {
   return {
+    cancel: vi.fn().mockResolvedValue(undefined),
     assertExchange: vi.fn().mockResolvedValue(undefined),
     prefetch: vi.fn().mockResolvedValue(undefined),
     publish: vi.fn().mockReturnValue(true),
     assertQueue: vi.fn().mockResolvedValue(undefined),
     bindQueue: vi.fn().mockResolvedValue(undefined),
-    consume: vi.fn().mockResolvedValue(undefined),
+    consume: vi.fn().mockResolvedValue({ consumerTag: 'ctag-1' }),
     ack: vi.fn(),
     nack: vi.fn(),
     close: vi.fn().mockResolvedValue(undefined),
@@ -282,5 +284,141 @@ describe('RabbitMQService', () => {
     await service.onModuleDestroy();
 
     expect(channel.close).not.toHaveBeenCalled();
+  });
+
+  describe('shutting down with a message in the handler', () => {
+    it('leaves a failed message unacked once the shutdown began: no ack, no republish timer', async () => {
+      const service = await connectedService();
+      let fail: (error: Error) => void = () => {};
+      await service.subscribe(
+        'thing.happened',
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            fail = reject;
+          }),
+      );
+      const onMessage = channel.consume.mock.calls[0]?.[1] as (msg: unknown) => void;
+      const msg = consumedMessage({ id: 1 });
+      onMessage(msg);
+      await vi.advanceTimersByTimeAsync(0);
+
+      // The channel is still closing (the broker has not answered) when the handler throws: this is
+      // the moment the old code acked the message and scheduled a republish from a timer.
+      let closed: () => void = () => {};
+      channel.close.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          closed = resolve;
+        }),
+      );
+      void service.onModuleDestroy();
+      await vi.advanceTimersByTimeAsync(0);
+      fail(new Error('Connection is closed'));
+      await vi.advanceTimersByTimeAsync(60_000);
+      closed();
+
+      expect(channel.ack).not.toHaveBeenCalled();
+      expect(channel.nack).not.toHaveBeenCalled();
+      expect(channel.publish).not.toHaveBeenCalled();
+    });
+
+    it('leaves a failed message unacked once consuming was stopped, before anything closes', async () => {
+      const service = await connectedService();
+      let fail: (error: Error) => void = () => {};
+      await service.subscribe(
+        'thing.happened',
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            fail = reject;
+          }),
+      );
+      const onMessage = channel.consume.mock.calls[0]?.[1] as (msg: unknown) => void;
+      onMessage(consumedMessage({ id: 1 }));
+      await vi.advanceTimersByTimeAsync(0);
+
+      await service.stopConsuming();
+      fail(new Error("Can't reach database server"));
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(channel.ack).not.toHaveBeenCalled();
+      expect(channel.publish).not.toHaveBeenCalled();
+    });
+
+    it('still acks a message whose handler finished while shutting down', async () => {
+      const service = await connectedService();
+      let finish: () => void = () => {};
+      await service.subscribe(
+        'thing.happened',
+        () =>
+          new Promise<void>((resolve) => {
+            finish = resolve;
+          }),
+      );
+      const onMessage = channel.consume.mock.calls[0]?.[1] as (msg: unknown) => void;
+      const msg = consumedMessage({ id: 1 });
+      onMessage(msg);
+      await vi.advanceTimersByTimeAsync(0);
+
+      await service.stopConsuming();
+      finish();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(channel.ack).toHaveBeenCalledWith(msg);
+    });
+
+    it('stopConsuming cancels every consumer and nothing is subscribed again, even after a reconnect', async () => {
+      const service = await connectedService();
+      await service.subscribe('thing.happened', vi.fn());
+
+      await service.stopConsuming();
+
+      expect(channel.cancel).toHaveBeenCalledWith('ctag-1');
+      await service.subscribe('other.thing', vi.fn());
+      expect(channel.consume).toHaveBeenCalledTimes(1);
+    });
+
+    it('stopConsuming survives a consumer the broker already dropped', async () => {
+      const service = await connectedService();
+      await service.subscribe('thing.happened', vi.fn());
+      channel.cancel.mockRejectedValueOnce(new Error('unknown consumer'));
+
+      await expect(service.stopConsuming()).resolves.toBeUndefined();
+    });
+
+    it('does not reconnect after a close it asked for', async () => {
+      const service = await connectedService();
+      await service.onModuleDestroy();
+
+      connection.listeners.get('close')?.();
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      expect(connect).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('a handler that hands its message back', () => {
+    it('returns it to the queue untouched: no ack, no retry count, no dead letter, no republish', async () => {
+      const onMessage = await consumer(vi.fn().mockRejectedValue(new DeferDeliveryError()));
+      const msg = consumedMessage({ id: 1 }, 2);
+
+      onMessage(msg);
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(channel.nack).toHaveBeenCalledTimes(1);
+      expect(channel.nack).toHaveBeenCalledWith(msg, false, true);
+      expect(channel.ack).not.toHaveBeenCalled();
+      expect(channel.publish).not.toHaveBeenCalled();
+    });
+
+    it('survives a channel that already closed', async () => {
+      const onMessage = await consumer(vi.fn().mockRejectedValue(new DeferDeliveryError()));
+      channel.nack.mockImplementationOnce(() => {
+        throw new Error('Channel closed');
+      });
+
+      onMessage(consumedMessage({ id: 1 }));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(Logger.prototype.warn).toHaveBeenCalledWith(expect.stringContaining('Could not give'));
+    });
   });
 });

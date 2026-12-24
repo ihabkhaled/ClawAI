@@ -68,15 +68,31 @@ export const MEDIA_TOOL_TURN_BUDGET_MAX_KEYS = 2_000;
 export const MEDIA_PROMPT_MAX_CHARS = 4_000;
 export const MEDIA_PROMPT_CARD_CHARS = 300;
 export const MEDIA_VOICE_MAX_CHARS = 40;
+// invariant(provider-limit): a BCP-47 language tag such as ar-EG; image-service refuses anything longer
+export const MEDIA_LANGUAGE_MAX_CHARS = 16;
+// invariant(contract): the seeded `media.speech.styleMaxLetters` / `media.music.styleMaxLetters`; a longer style is dropped here, never sent to be refused
+export const MEDIA_STYLE_MAX_CHARS = 200;
+// invariant(provider-limit): the widest speaking speed any listed voice takes; image-service refuses outside it
+export const MEDIA_SPEED = { min: 0.5, max: 2 } as const;
 export const MEDIA_MODEL_HINT_MAX_CHARS = 100;
 export const MEDIA_RESULT_TEXT_MAX_CHARS = 300;
 export const MEDIA_SUPERSEDED_MAX_HOPS = 3;
+
+/** The kinds a chat model may be given a tool for. A video project is started by the director, never by a tool call. */
+export const MEDIA_TOOL_KINDS: readonly MediaKind[] = [
+  MediaKind.IMAGE,
+  MediaKind.VIDEO,
+  MediaKind.AUDIO,
+];
 
 /** Bounded waits: polls x interval is the longest a chat answer waits for one generation. */
 export const MEDIA_POLL: ReadonlyMap<MediaKind, MediaPollLimits> = new Map([
   [MediaKind.IMAGE, { pollMs: 2_000, maxPolls: 60 }],
   [MediaKind.VIDEO, { pollMs: 5_000, maxPolls: 72 }],
-  [MediaKind.AUDIO, { pollMs: 2_000, maxPolls: 45 }],
+  // longer than the 300 s a song may take in image-service, so a finished song is never missed
+  [MediaKind.AUDIO, { pollMs: 2_000, maxPolls: 160 }],
+  // a project is never waited for in a tool call (its card follows it); the longest film still fits
+  [MediaKind.VIDEO_PROJECT, { pollMs: 5_000, maxPolls: 720 }],
 ]);
 export const MEDIA_START_TIMEOUT_MS = 30_000;
 export const MEDIA_READ_TIMEOUT_MS = 10_000;
@@ -88,6 +104,7 @@ export const MEDIA_SERVICE_PATH: ReadonlyMap<MediaKind, string> = new Map([
   [MediaKind.IMAGE, '/api/v1/internal/images'],
   [MediaKind.VIDEO, '/api/v1/internal/videos'],
   [MediaKind.AUDIO, '/api/v1/internal/audio'],
+  [MediaKind.VIDEO_PROJECT, '/api/v1/internal/video-projects'],
 ]);
 export const MEDIA_GENERATE_SEGMENT = '/generate';
 
@@ -100,42 +117,78 @@ export const MEDIA_STATUS_TERMINAL: ReadonlySet<string> = new Set([
 
 /** Defaults, and the models a chat model may name. Anything else falls back to the default. */
 export const MEDIA_DEFAULT_TARGET: ReadonlyMap<MediaKind, MediaTarget> = new Map([
-  [MediaKind.IMAGE, { provider: 'IMAGE_GEMINI', model: 'gemini-2.5-flash-image' }],
-  [MediaKind.VIDEO, { provider: 'VIDEO_GEMINI', model: 'gemini-omni-1.1-flash' }],
-  [MediaKind.AUDIO, { provider: 'AUDIO_OPENAI', model: 'gpt-4o-mini-tts' }],
+  [MediaKind.IMAGE, { provider: 'IMAGE_GEMINI', model: 'gemini-nano-banana-2.1' }],
+  [MediaKind.VIDEO, { provider: 'VIDEO_GROK', model: 'grok-imagine-video-1.5-lite' }],
+  // AUDIO_AUTO: image-service walks its own voice list (best voice first, Google as the fallback)
+  // and picks the music model, so chat names no speech or music model of its own. OpenAI speech
+  // closes on 2027-01-06 and is never a default.
+  [MediaKind.AUDIO, { provider: 'AUDIO_AUTO', model: 'auto' }],
 ]);
 /** Model id -> provider, per kind (audio picks its model itself). */
 export const MEDIA_KNOWN_MODELS: ReadonlyMap<MediaKind, ReadonlyMap<string, string>> = new Map([
   [
     MediaKind.IMAGE,
     new Map([
-      ['gpt-image-1', 'IMAGE_OPENAI'],
-      ['chatgpt-image-latest', 'IMAGE_OPENAI'],
-      ['gemini-2.5-flash-image', 'IMAGE_GEMINI'],
+      ['gpt-image-2.6-flare', 'IMAGE_OPENAI'],
+      ['gpt-image-2.6-sunburst', 'IMAGE_OPENAI'],
+      ['gemini-nano-banana-2.1', 'IMAGE_GEMINI'],
       ['grok-imagine-image', 'IMAGE_GROK'],
     ]),
   ],
   [
     MediaKind.VIDEO,
     new Map([
-      ['gemini-omni-1.1-flash', 'VIDEO_GEMINI'],
+      ['grok-imagine-video-1.5-lite', 'VIDEO_GROK'],
+      ['grok-imagine-video-1.5', 'VIDEO_GROK'],
       ['grok-imagine-video', 'VIDEO_GROK'],
+      ['gemini-omni-1.2-flash', 'VIDEO_GEMINI'],
     ]),
   ],
   [MediaKind.AUDIO, new Map<string, string>()],
 ]);
-export const MEDIA_AUDIO_PROVIDER_GEMINI = 'AUDIO_GEMINI';
-export const MEDIA_AUDIO_PROVIDER_OPENAI = 'AUDIO_OPENAI';
-export const MEDIA_AUDIO_GEMINI_HINT = /gemini/iu;
 
-/** Pixels per size word. Only the OpenAI image model takes them; the others choose their own. */
+/**
+ * Names of retired models a user may still type, and the current model each one is made with. Google
+ * rerouted Omni 1.1 to 1.2 on 2026-12-10; the model asked, the model made and the price row all say 1.2.
+ */
+export const MEDIA_MODEL_ALIASES: ReadonlyMap<string, string> = new Map([
+  ['gemini-omni-1.1-flash', 'gemini-omni-1.2-flash'],
+]);
+export const MEDIA_AUDIO_PROVIDER_AUTO = 'AUDIO_AUTO';
+export const MEDIA_AUDIO_AUTO_MODEL = 'auto';
+export const MEDIA_AUDIO_PROVIDER_GEMINI = 'AUDIO_GEMINI';
+/**
+ * Music has one target: Gemini with no model named, so image-service picks its seeded first music
+ * model (and the backup). Speech has the AUDIO_AUTO target: image-service walks its voice list.
+ */
+export const MEDIA_AUDIO_MUSIC_TARGET: MediaTarget = {
+  provider: MEDIA_AUDIO_PROVIDER_GEMINI,
+  model: undefined,
+};
+export const MEDIA_AUDIO_PROVIDER_OPENAI = 'AUDIO_OPENAI';
+export const MEDIA_AUDIO_PROVIDER_XAI = 'AUDIO_XAI';
+export const MEDIA_AUDIO_PROVIDER_OPENROUTER = 'AUDIO_OPENROUTER';
+export const MEDIA_AUDIO_GEMINI_HINT = /gemini|lyria/iu;
+/** The one id xAI speech answers to (our price key; xAI publishes no TTS model id). */
+export const MEDIA_AUDIO_XAI_MODEL = 'grok-tts';
+/** An OpenRouter model id is `vendor/model`. */
+export const MEDIA_AUDIO_OPENROUTER_PATTERN = /^[a-z0-9][a-z0-9._-]*\/[^/\s]+$/iu;
+/** OpenAI's speech models (tts-1, tts-1-hd, gpt-4o-mini-tts) stop answering on this day (2027-01-06). */
+export const MEDIA_AUDIO_OPENAI_CLOSES_AT_MS = Date.UTC(2027, 0, 6);
+
+/**
+ * Pixels per size word. Every image provider takes them: image-service fits the size to what the
+ * provider can draw (OpenAI snaps to its three sizes, Grok is capped at 1024 on the longest side,
+ * Gemini takes the shape) and to the admin `media.image.maxSide` setting.
+ */
 export const MEDIA_IMAGE_SIZE_PIXELS: ReadonlyMap<string, { width: number; height: number }> =
   new Map([
     ['square', { width: 1024, height: 1024 }],
     ['portrait', { width: 1024, height: 1536 }],
     ['landscape', { width: 1536, height: 1024 }],
   ]);
-export const MEDIA_IMAGE_SIZE_PROVIDER = 'IMAGE_OPENAI';
+// invariant(wire): the clip sizes the video tool names (short side, pixels); image-service holds what each model can film
+export const MEDIA_VIDEO_HEIGHTS: readonly number[] = [480, 720, 1080];
 export const MEDIA_VIDEO_SECONDS = { min: 4, max: 8, fallback: 4 } as const;
 
 /**
@@ -292,10 +345,15 @@ const modelProperty = (examples: string): Record<string, unknown> => ({
   description: `The media model. If the user names a model (for example "use grok-imagine-image"), pass it here exactly as named and it is honored. Otherwise ALWAYS leave it out (do not copy a model from this list on your own): the platform picks the best available provider and falls back if one is down. Known models: ${examples}.`,
 });
 const IMAGE_MODEL_PROPERTY = modelProperty(
-  'gemini-2.5-flash-image, chatgpt-image-latest, grok-imagine-image',
+  'gemini-nano-banana-2.1, gpt-image-2.6-flare, grok-imagine-image',
 );
-const VIDEO_MODEL_PROPERTY = modelProperty('gemini-omni-1.1-flash, grok-imagine-video');
-const AUDIO_MODEL_PROPERTY = modelProperty('gpt-4o-mini-tts, a Gemini TTS model');
+const VIDEO_MODEL_PROPERTY = modelProperty('grok-imagine-video-1.5-lite, gemini-omni-1.2-flash');
+const AUDIO_MODEL_PROPERTY = {
+  type: 'string',
+  maxLength: MEDIA_MODEL_HINT_MAX_CHARS,
+  description:
+    'The speech or music model. Only if the user names one (for example "use eleven-v4"), pass it exactly as named and it is honored. Otherwise ALWAYS leave it out: the platform speaks with the best available voice and falls back if one is down, and makes music with the best music model.',
+};
 
 /** The JSON schema each media tool shows the model. */
 export const MEDIA_TOOL_INPUT_SCHEMA: ReadonlyMap<MediaKind, Record<string, unknown>> = new Map([
@@ -307,6 +365,12 @@ export const MEDIA_TOOL_INPUT_SCHEMA: ReadonlyMap<MediaKind, Record<string, unkn
       properties: {
         prompt: { ...PROMPT_PROPERTY, description: 'What the image shows, in rich detail.' },
         size: { type: 'string', enum: ['square', 'portrait', 'landscape'] },
+        quality: {
+          type: 'string',
+          enum: ['standard', 'low'],
+          description:
+            'Leave out for the best quality. Use "low" only when the user asks for a quick, cheap draft.',
+        },
         model: IMAGE_MODEL_PROPERTY,
       },
     },
@@ -324,6 +388,11 @@ export const MEDIA_TOOL_INPUT_SCHEMA: ReadonlyMap<MediaKind, Record<string, unkn
           maximum: MEDIA_VIDEO_SECONDS.max,
         },
         aspectRatio: { type: 'string', enum: ['16:9', '9:16'] },
+        heightPixels: {
+          type: 'integer',
+          enum: [...MEDIA_VIDEO_HEIGHTS],
+          description: 'Only when the user names a size, for example 480 for "480p".',
+        },
         model: VIDEO_MODEL_PROPERTY,
       },
     },
@@ -341,6 +410,28 @@ export const MEDIA_TOOL_INPUT_SCHEMA: ReadonlyMap<MediaKind, Record<string, unkn
         kind: { type: 'string', enum: ['SPEECH', 'MUSIC'] },
         voice: { type: 'string', maxLength: MEDIA_VOICE_MAX_CHARS },
         format: { type: 'string', enum: ['mp3', 'wav'] },
+        language: {
+          type: 'string',
+          maxLength: MEDIA_LANGUAGE_MAX_CHARS,
+          description:
+            'SPEECH: the language of the text as a BCP-47 tag, for example ar-EG for Egyptian Arabic or en-US. Leave it out to let the voice detect it.',
+        },
+        speed: {
+          type: 'number',
+          minimum: MEDIA_SPEED.min,
+          maximum: MEDIA_SPEED.max,
+          description: 'SPEECH: speaking speed, 1 is normal.',
+        },
+        style: {
+          type: 'string',
+          maxLength: MEDIA_STYLE_MAX_CHARS,
+          description:
+            'SPEECH: how to say it, for example "warm and slow". MUSIC: the style, for example "lofi, soft piano".',
+        },
+        instrumental: {
+          type: 'boolean',
+          description: 'MUSIC: true for no vocals and no singing.',
+        },
         model: AUDIO_MODEL_PROPERTY,
       },
     },
@@ -397,24 +488,22 @@ export const MEDIA_PROVIDER_ORDER: ReadonlyMap<MediaKind, readonly MediaTarget[]
   [
     MediaKind.IMAGE,
     [
-      { provider: 'IMAGE_GEMINI', model: 'gemini-2.5-flash-image' },
-      { provider: 'IMAGE_OPENAI', model: 'chatgpt-image-latest' },
+      { provider: 'IMAGE_GEMINI', model: 'gemini-nano-banana-2.1' },
+      { provider: 'IMAGE_OPENAI', model: 'gpt-image-2.6-flare' },
       { provider: 'IMAGE_GROK', model: 'grok-imagine-image' },
     ],
   ],
   [
     MediaKind.VIDEO,
     [
-      { provider: 'VIDEO_GEMINI', model: 'gemini-omni-1.1-flash' },
-      { provider: 'VIDEO_GROK', model: 'grok-imagine-video' },
+      { provider: 'VIDEO_GROK', model: 'grok-imagine-video-1.5-lite' },
+      { provider: 'VIDEO_GEMINI', model: 'gemini-omni-1.2-flash' },
     ],
   ],
   [
     MediaKind.AUDIO,
-    [
-      { provider: 'AUDIO_OPENAI', model: 'gpt-4o-mini-tts' },
-      { provider: 'AUDIO_GEMINI', model: undefined },
-    ],
+    // One target: image-service walks the voice list itself, so a failure there is already a fallback.
+    [{ provider: 'AUDIO_AUTO', model: 'auto' }],
   ],
 ]);
 /** At most this many provider attempts per tool call. */

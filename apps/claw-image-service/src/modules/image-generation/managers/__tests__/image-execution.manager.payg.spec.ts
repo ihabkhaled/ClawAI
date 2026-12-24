@@ -15,6 +15,7 @@ import {
   IMAGE_PAYG_PROMPT_TOKENS,
 } from '../../constants/image-payg.constants';
 import { ImageExecutionManager } from '../image-execution.manager';
+import { mediaSettingsStub } from '../../__tests__/fixtures/media-settings.fixture';
 import type { ComfyUIProgressAdapter } from '../../../runtime-progress/adapters/comfyui-progress.adapter';
 import type { ExecuteImageInput } from '../../types/image-generation.types';
 
@@ -78,6 +79,7 @@ const build = (payg: MeterMock): ImageExecutionManager =>
     { streamGenerate: vi.fn() } as unknown as ComfyUIProgressAdapter,
     payg as unknown as PaygMeter,
     {} as never,
+    mediaSettingsStub(),
   );
 
 describe('ImageExecutionManager — PAYG metering (U3)', () => {
@@ -213,7 +215,8 @@ describe('ImageExecutionManager — PAYG metering (U3)', () => {
     [1024, 1024, 'gpt-image-1@1024x1024'],
     [1536, 1024, 'gpt-image-1@1536x1024'],
     [1024, 1536, 'gpt-image-1@1024x1536'],
-    [768, 768, 'gpt-image-1@1536x1024'],
+    // OpenAI draws only three shapes, so 768x768 is sent (and metered) as 1024x1024.
+    [768, 768, 'gpt-image-1@1024x1024'],
   ])(
     'gpt-image-1 at %dx%d reserves on %s, and finalize settles that same hold',
     async (width, height, priceKey) => {

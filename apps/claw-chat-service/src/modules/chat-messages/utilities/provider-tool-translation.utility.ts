@@ -397,7 +397,7 @@ function readCallShape(
     [TOOL_ARGUMENTS_PROPERTY]: nested,
     ...loose
   } = payload;
-  const args = readRecord(nested) ?? loose;
+  const args = readNestedArguments(nested, loose, entry.toolName);
   const { [TOOL_OPERATION_PROPERTY]: innerOperation, ...rest } = args;
   // One admitted operation or target is not a guess; gemini-3.5-flash-lite leaves both out
   // (live 2026-11-29). With more than one, a missing field still fails.
@@ -412,6 +412,32 @@ function readCallShape(
         ? rest
         : args,
   };
+}
+
+// A model can put the whole input in `arguments` as a JSON string, or leave it
+// as an empty object with the fields beside `operation`. Reading either as {}
+// sent a large file write to the user's machine as an empty call (live
+// 2026-12-24), so a string is parsed, a non-object is rejected so the model is
+// asked again, and only a missing or empty value falls back to the loose fields.
+function readNestedArguments(
+  nested: unknown,
+  loose: Record<string, unknown>,
+  toolName: string,
+): Record<string, unknown> {
+  if (typeof nested === 'string' && nested.trim().length > 0) {
+    return parseArgumentPayload(nested, toolName);
+  }
+  const record = readRecord(nested);
+  if (record !== undefined && Object.keys(record).length > 0) {
+    return record;
+  }
+  if (Array.isArray(nested) || typeof nested === 'number' || typeof nested === 'boolean') {
+    throw new BusinessException(
+      `Tool "${toolName}" arguments were not an object`,
+      'MODEL_TOOL_ARGUMENT_INVALID',
+    );
+  }
+  return loose;
 }
 
 function parseArgumentPayload(payload: unknown, toolName: string): Record<string, unknown> {

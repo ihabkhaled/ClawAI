@@ -50,6 +50,13 @@ export type FinalizeInput = {
   actualTotalTokens: number;
   inputTokens: number;
   outputTokens: number;
+  /** Part of `inputTokens`. */
+  cachedTokens?: number | undefined;
+  /** Part of `inputTokens`. */
+  cacheWriteTokens?: number | undefined;
+  reasoningTokens?: number | undefined;
+  /** What the provider charged us for this call; absent when the model has no usable price. */
+  costMicroUsd?: bigint | undefined;
   provider: string;
   model: string;
   // Credit holds that already recorded this call (see finalizeQuotaSchema).
@@ -149,8 +156,12 @@ export type SettledUsageInput = {
   provider: string;
   model: string;
   rawInputTokens: number;
+  rawCachedTokens?: number | undefined;
+  rawCacheWriteTokens?: number | undefined;
+  rawReasoningTokens?: number | undefined;
   rawOutputTokens: number;
   weightedTokens: number;
+  actualCostMicroUsd?: bigint | undefined;
   clientKind?: ClientSurface | undefined;
   dayKey: string;
   weekKey: string;
@@ -168,6 +179,9 @@ export type WeightedFinalizeInput = {
   rawOutputTokens: number;
   toolCallCount: number;
   actualWeightedTokens: number;
+  // actualCostMicroUsd is the VENDOR cost. A media call also keeps the margin applied and the amount charged.
+  mediaMarginBps?: number | null;
+  chargedMicroUsd?: bigint | null;
   actualCostMicroUsd: bigint;
 };
 
@@ -345,3 +359,22 @@ export type FeatureReservationDecision =
       existing?: LiveHoldState | null;
     } & HoldLeaseAnswer)
   | FeatureReservationRefusal;
+
+/** The prompt of one settled call split into disjoint slices: fresh, cache read, cache write. */
+export type SettledPromptSlices = {
+  freshTokens: number;
+  cachedTokens: number;
+  cacheWriteTokens: number;
+};
+
+/** The fields a settled call needs to be priced (record only). */
+export type SettledUsagePriceInput = Pick<
+  FinalizeInput,
+  | 'provider'
+  | 'model'
+  | 'inputTokens'
+  | 'outputTokens'
+  | 'cachedTokens'
+  | 'cacheWriteTokens'
+  | 'reasoningTokens'
+>;

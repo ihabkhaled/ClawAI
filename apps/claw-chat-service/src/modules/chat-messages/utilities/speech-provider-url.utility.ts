@@ -6,6 +6,10 @@ import {
   LOCAL_SPEECH_HEALTH_PATH,
   OPENAI_SPEECH_DEFAULT_BASE_URL,
   OPENAI_SPEECH_PATH,
+  OPENROUTER_SPEECH_DEFAULT_BASE_URL,
+  OPENROUTER_SPEECH_PATH,
+  XAI_SPEECH_DEFAULT_BASE_URL,
+  XAI_SPEECH_PATH,
 } from '../constants/speech.constants';
 import { geminiGenerateContentUrl } from './gemini-model-url.utility';
 
@@ -36,6 +40,12 @@ export function speechProviderBaseUrl(
   if (provider === SpeechProvider.OPENAI) {
     return configured.length > 0 ? configured : OPENAI_SPEECH_DEFAULT_BASE_URL;
   }
+  if (provider === SpeechProvider.GROK) {
+    return configured.length > 0 ? configured : XAI_SPEECH_DEFAULT_BASE_URL;
+  }
+  if (provider === SpeechProvider.OPENROUTER) {
+    return configured.length > 0 ? configured : OPENROUTER_SPEECH_DEFAULT_BASE_URL;
+  }
   if (configured.length === 0) {
     return GEMINI_TTS_BASE_URL;
   }
@@ -47,6 +57,16 @@ export function speechProviderBaseUrl(
 /** OpenAI `/audio/speech` under the resolved base. */
 export function openAiSpeechUrl(base: string): string {
   return `${base}${OPENAI_SPEECH_PATH}`;
+}
+
+/** xAI `/tts` under the resolved base. */
+export function xaiSpeechUrl(base: string): string {
+  return `${base}${XAI_SPEECH_PATH}`;
+}
+
+/** OpenRouter `/audio/speech` under the resolved base. */
+export function openRouterSpeechUrl(base: string): string {
+  return `${base}${OPENROUTER_SPEECH_PATH}`;
 }
 
 /** Gemini native `generateContent` for one model under the resolved base. */

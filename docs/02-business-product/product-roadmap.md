@@ -91,6 +91,30 @@ ClawAI is a fully functional local-first AI orchestration platform with <!-- cou
 - Next: deploy in the order of the [runbook](../11-runbooks/runbook-convert-worker.md#first-deploy), test end to end, screenshots and video for the page
 - Waits for more server memory: Office to PDF with the same layout, running code, removing a picture's background
 
+### Video, voice, music and vendor tools (built 2026-12-24, never run end to end, video OFF)
+
+- Multi-scene video, voice chain, music with a backup, speech-to-text chain, vendor web search and code runs ([specification](video-voice-and-vendor-tools-spec.md))
+- Not done: the pictures step of a project is always skipped; the quality check is off by default; the storyboard writer uses the admin planner models, not the model the user picked; nothing is tried with a real vendor. Voice, music, captions and the judge were wired during this work and are not run yet
+- Next: finish the multi-scene part, decide the money wording (ADR-329 says charged at Start, the code holds per step), then turn on the switches in the order of the [runbook](../11-runbooks/runbook-media-job-stuck-or-vendor-down.md), run it on a test account, then show the public page
+
+### Self-healing coding agent (owner brief, 2026-11-28; in progress)
+
+Parity with Claude Code, Codex, Cursor and Antigravity, a main model with two
+supporting reviewer models, and a separate 24/7 agent that turns every opt-in,
+redacted failure report into a ticket, a tested fix and a release. Security is
+built first. Plan (four pillars, milestones M0-M7, batches K1-K3 and B0-B9):
+[`docs/implementation/self-healing-coding-agent-plan.md`](../implementation/self-healing-coding-agent-plan.md);
+requirement ledger:
+[`docs/implementation/self-healing-coding-agent-ledger.md`](../implementation/self-healing-coding-agent-ledger.md);
+the owner's master prompt pack:
+[`docs/implementation/wolverine-master-prompt/`](../implementation/wolverine-master-prompt/README.md);
+competitor research:
+[`docs/implementation/coding-agent-parity-research-2026-11.md`](../implementation/coding-agent-parity-research-2026-11.md).
+
+State on 2026-12-24: the harness work ships in extension releases (1.151.0 is the latest). The intake service
+(`claw-incident-service`) is built with every switch off. The part that prepares fixes is not built
+([REQ-HEAL-001](requirements-register.md)).
+
 ---
 
 ## Technical Debt Priorities
@@ -126,20 +150,6 @@ Research-backed articles from private chat, isolated multi-model generation,
 owner-approved publishing, moderated community actions, and independent
 discovery. The eight-batch delivery plan and launch gates are in
 [`docs/superpowers/plans/2026-10-04-clawai-threads-implementation-plan.md`](../superpowers/plans/2026-10-04-clawai-threads-implementation-plan.md).
-
-### Self-healing coding agent (owner brief, 2026-11-28)
-
-Parity with Claude Code, Codex, Cursor and Antigravity, a main model with two
-supporting reviewer models, and a separate 24/7 agent that turns every opt-in,
-redacted failure report into a ticket, a tested fix and a release. Security is
-built first. Plan (four pillars, milestones M0-M7, batches K1-K3 and B0-B9):
-[`docs/implementation/self-healing-coding-agent-plan.md`](../implementation/self-healing-coding-agent-plan.md);
-requirement ledger:
-[`docs/implementation/self-healing-coding-agent-ledger.md`](../implementation/self-healing-coding-agent-ledger.md);
-the owner's master prompt pack:
-[`docs/implementation/wolverine-master-prompt/`](../implementation/wolverine-master-prompt/README.md);
-competitor research:
-[`docs/implementation/coding-agent-parity-research-2026-11.md`](../implementation/coding-agent-parity-research-2026-11.md).
 
 ### Short-Term (Next Quarter)
 

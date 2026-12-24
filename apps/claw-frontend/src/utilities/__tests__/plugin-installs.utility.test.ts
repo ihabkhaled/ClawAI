@@ -241,6 +241,20 @@ describe('admin settings drafts', () => {
     expect(validateSettingValue(other, '1000')).toBeUndefined();
   });
 
+  it('takes the range from the service, so a setting added later needs no frontend table', () => {
+    const polled: PluginSettingView = {
+      key: 'connections.pollFastMs',
+      value: 2000,
+      updatedAt: null,
+      min: 500,
+      max: 30_000,
+    };
+    expect(validateSettingValue(polled, '499')).toBe('pluginsInstall.validation.range');
+    expect(validateSettingValue(polled, '500')).toBeUndefined();
+    expect(validateSettingValue(polled, '30000')).toBeUndefined();
+    expect(validateSettingValue(polled, '30001')).toBe('pluginsInstall.validation.range');
+  });
+
   it('sends only what changed, as a boolean or a number', () => {
     const result = diffSettings(settings, {
       'userServers.enabled': false,

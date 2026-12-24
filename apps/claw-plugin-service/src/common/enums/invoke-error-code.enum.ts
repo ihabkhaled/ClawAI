@@ -22,4 +22,14 @@ export enum InvokeErrorCode {
   RESULT_TOO_LARGE = 'PLUGIN_RESULT_TOO_LARGE',
   CONSENT_DENIED = 'PLUGIN_CONSENT_DENIED',
   CONSENT_EXPIRED = 'PLUGIN_CONSENT_EXPIRED',
+  /** The user set this tool (or its risk class) to "never allow". */
+  PERMISSION_NEVER = 'PLUGIN_TOOL_NEVER_ALLOWED',
+  /** Audit only: the call was answered from the first call of the same request. */
+  RUN_REPLAYED = 'PLUGIN_RUN_REPLAYED',
+  /** The same change was started earlier in this request and its result is not known; it was not repeated. */
+  RUN_OUTCOME_UNKNOWN = 'PLUGIN_RUN_OUTCOME_UNKNOWN',
+  /** The same change is still running for this request; it was not repeated. */
+  RUN_IN_PROGRESS = 'PLUGIN_RUN_IN_PROGRESS',
+  /** The run ledger could not be read, so a change was not made (a change is never made unguarded). */
+  RUN_LEDGER_UNAVAILABLE = 'PLUGIN_RUN_LEDGER_UNAVAILABLE',
 }

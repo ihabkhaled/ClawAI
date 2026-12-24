@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 
 import { EntitlementsService } from '../../../entitlements/services/entitlements.service';
 import { FileTryRefundService } from '../../../entitlements/services/file-try-refund.service';
+import { SettledUsagePricingService } from '../../../entitlements/services/settled-usage-pricing.service';
 import { FeatureUsageConsumptionService } from '../../services/feature-usage-consumption.service';
 import { QuotaService } from '../../services/quota.service';
 import { UnbilledThinkingService } from '../../services/unbilled-thinking.service';
@@ -24,6 +25,7 @@ describe('POST internal/quota/features/refund-try (ADR-319)', () => {
       controllers: [QuotaInternalController],
       providers: [
         { provide: FileTryRefundService, useValue: refunds },
+        { provide: SettledUsagePricingService, useValue: { price: () => Promise.resolve(null) } },
         { provide: FeatureUsageConsumptionService, useValue: consumption },
         { provide: EntitlementsService, useValue: {} },
         { provide: QuotaService, useValue: {} },

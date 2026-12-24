@@ -28,7 +28,17 @@ const catalogue: GroupedModels[] = [
   group('local-ollama', [['gemma3:4b']]),
   group('OLLAMA', [['gpt-oss:120b'], ['gemma4:31b', [ModelCapabilityBadge.Vision]]]),
   group('OPENAI', [['gpt-5.1', [ModelCapabilityBadge.Vision]], ['tts-1']]),
-  group('GEMINI', [['gemini-3.8-flash-lite-tts', [ModelCapabilityBadge.AudioOutput]]]),
+  group('GEMINI', [
+    ['gemini-3.1-flash-lite'],
+    ['gemini-3.8-flash-lite-tts', [ModelCapabilityBadge.AudioOutput]],
+  ]),
+  group('GROK', [['grok-4'], ['grok-tts']]),
+  group('OPENROUTER', [
+    ['openai/gpt-5.1'],
+    ['elevenlabs/eleven-v4-turbo', [ModelCapabilityBadge.AudioOutput]],
+    ['elevenlabs/eleven-v4'],
+    ['google/lyria-3', [ModelCapabilityBadge.AudioOutput]],
+  ]),
   group('GROQ', [['llama-4']]),
   group('IMAGE_OPENAI', [['gpt-image-1', [ModelCapabilityBadge.ImageOutput]]]),
 ];
@@ -39,11 +49,21 @@ const offered = (role: string): string[] =>
   );
 
 describe('assistantModelPickerGroups', () => {
-  it.each(['HARNESS_COUNCIL', 'RESEARCH_GATE'])('offers %s every Ollama model only', (role) => {
-    expect(offered(role)).toEqual([
+  it('offers the council every Ollama model only', () => {
+    expect(offered('HARNESS_COUNCIL')).toEqual([
       'local-ollama::gemma3:4b',
       'OLLAMA::gpt-oss:120b',
       'OLLAMA::gemma4:31b',
+    ]);
+  });
+
+  // 2026-12-24: Gemini is the research gate's last backup; routing-service accepts the same three providers.
+  it('offers the research gate every Ollama model and the Gemini text models, nothing else', () => {
+    expect(offered('RESEARCH_GATE')).toEqual([
+      'local-ollama::gemma3:4b',
+      'OLLAMA::gpt-oss:120b',
+      'OLLAMA::gemma4:31b',
+      'GEMINI::gemini-3.1-flash-lite',
     ]);
   });
 
@@ -54,6 +74,11 @@ describe('assistantModelPickerGroups', () => {
       'OLLAMA::gemma4:31b',
       'OPENAI::gpt-5.1',
       'OPENAI::tts-1',
+      'GEMINI::gemini-3.1-flash-lite',
+      'GROK::grok-4',
+      'GROK::grok-tts',
+      'OPENROUTER::openai/gpt-5.1',
+      'OPENROUTER::elevenlabs/eleven-v4',
       'GROQ::llama-4',
     ]);
   });
@@ -62,8 +87,32 @@ describe('assistantModelPickerGroups', () => {
     expect(offered('VISION_HELPER')).toEqual(['OLLAMA::gemma4:31b', 'OPENAI::gpt-5.1']);
   });
 
-  it('offers read aloud only speech models it can dial', () => {
-    expect(offered('TTS_VOICE')).toEqual(['OPENAI::tts-1', 'GEMINI::gemini-3.8-flash-lite-tts']);
+  // 2026-12-24: routing-service accepts Gemini, xAI, OpenRouter and OpenAI for TTS_VOICE.
+  it('offers read aloud only speech models, from the four providers routing accepts', () => {
+    expect(offered('TTS_VOICE')).toEqual([
+      'OPENAI::tts-1',
+      'GEMINI::gemini-3.8-flash-lite-tts',
+      'GROK::grok-tts',
+      'OPENROUTER::elevenlabs/eleven-v4-turbo',
+    ]);
+  });
+
+  it('offers an OpenRouter voice the catalogue marks as audio output, not a music model or a text model', () => {
+    const voices = offered('TTS_VOICE');
+    expect(voices).toContain('OPENROUTER::elevenlabs/eleven-v4-turbo');
+    expect(voices).not.toContain('OPENROUTER::google/lyria-3');
+    expect(voices).not.toContain('OPENROUTER::openai/gpt-5.1');
+    expect(voices).not.toContain('GROK::grok-4');
+  });
+
+  it('offers no provider routing refuses for read aloud', () => {
+    expect(offered('TTS_VOICE').some((value) => value.startsWith('GROQ::'))).toBe(false);
+    expect(ASSISTANT_ROLE_PICKER_RULES['TTS_VOICE']?.providers).toEqual([
+      RouterProvider.GEMINI,
+      RouterProvider.GROK,
+      RouterProvider.OPENROUTER,
+      RouterProvider.OPENAI,
+    ]);
   });
 
   it('never locks a model: the platform pays for these calls', () => {

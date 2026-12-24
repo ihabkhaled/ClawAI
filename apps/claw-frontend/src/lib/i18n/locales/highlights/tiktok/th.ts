@@ -47,10 +47,10 @@ export const highlightsTiktokTh: HighlightTiktokLocaleTranslation = {
     privacyLabel: 'ใครดูวิดีโอนี้ได้',
     privacyPlaceholder: 'เลือกว่าใครดูได้',
     unauditedNote:
-      'เลือกได้เฉพาะ "เฉพาะฉัน": TikTok ยังไม่ได้ตรวจสอบแอปของ ClawAI และบัญชี TikTok ของคุณต้องเป็นส่วนตัวขณะโพสต์',
+      'TikTok ยังตรวจสอบ ClawAI สำหรับการโพสต์สาธารณะไม่เสร็จ ตอนนี้จึงเลือกได้เฉพาะ "เฉพาะฉัน" และบัญชี TikTok ของคุณต้องเป็นส่วนตัวขณะโพสต์ หากต้องการโพสต์แบบสาธารณะ ให้ดาวน์โหลดคลิปแล้วอัปโหลดใน TikTok ด้วยตัวเอง',
     brandedPrivateNote: 'เนื้อหาของแบรนด์ตั้งเป็นส่วนตัวไม่ได้',
     brandedUnaudited:
-      'ยังใช้ไม่ได้: เนื้อหาของแบรนด์เป็นส่วนตัวไม่ได้ และจนกว่า TikTok จะตรวจแอป โพสต์ได้เฉพาะแบบส่วนตัว',
+      'ยังใช้ไม่ได้: เนื้อหาของแบรนด์เป็นส่วนตัวไม่ได้ และจนกว่า TikTok จะตรวจสอบ ClawAI เสร็จ โพสต์ได้เฉพาะแบบส่วนตัว',
     interactionsTitle: 'อนุญาตให้ผู้ใช้',
     allowComment: 'แสดงความคิดเห็น',
     allowDuet: 'ดูเอ็ท',
@@ -101,7 +101,26 @@ export const highlightsTiktokTh: HighlightTiktokLocaleTranslation = {
     postedAt: 'โพสต์เมื่อ {time}',
     cancel: 'ยกเลิกโพสต์',
     cancelError: 'ยกเลิกโพสต์ไม่ได้',
-    failReason: 'เหตุผลจาก TikTok: {reason}',
+    failReason: 'ลองอีกครั้งในอีกไม่กี่นาที หรือดาวน์โหลดคลิปแล้วอัปโหลดใน TikTok รหัสสำหรับฝ่ายช่วยเหลือ: {reason}',
+    failReasons: {
+      unaudited:
+        'TikTok ยังตรวจสอบ ClawAI สำหรับการโพสต์สาธารณะไม่เสร็จ ตอนนี้จึงรับเฉพาะโพสต์ส่วนตัว โพสต์เป็น "เฉพาะฉัน" โดยตั้งบัญชี TikTok เป็นส่วนตัว หรือดาวน์โหลดคลิปแล้วอัปโหลดใน TikTok ด้วยตัวเอง',
+      domainNotVerified:
+        'TikTok ยืนยันที่อยู่ดาวน์โหลดของ ClawAI ไม่ได้ นี่เป็นปัญหาการตั้งค่าฝั่งเรา ไม่ใช่ฝั่งคุณ ตอนนี้ให้ดาวน์โหลดคลิปแล้วอัปโหลดใน TikTok',
+      videoPullFailed: 'TikTok ดาวน์โหลดคลิปไม่ได้ ลองโพสต์อีกครั้งในอีกไม่กี่นาที',
+      privacyMismatch:
+        'ตัวเลือกผู้ที่ดูได้ซึ่งคุณเลือกไม่มีในบัญชี TikTok ของคุณแล้ว ตรวจสอบการตั้งค่าความเป็นส่วนตัวใน TikTok แล้วโพสต์อีกครั้ง',
+      tooManyPosts: 'บัญชี TikTok ของคุณถึงขีดจำกัดรายวันของการโพสต์ผ่านแอปแล้ว ลองอีกครั้งพรุ่งนี้',
+      banned: 'TikTok ไม่อนุญาตให้บัญชีนี้โพสต์ผ่านแอป อัปโหลดคลิปใน TikTok ด้วยตัวเอง',
+      userCap:
+        'TikTok ถึงขีดจำกัดรายวันของโพสต์จาก ClawAI แล้ว ลองอีกครั้งพรุ่งนี้ หรือดาวน์โหลดคลิปแล้วอัปโหลดใน TikTok',
+      rateLimit: 'TikTok ขอให้ ClawAI ช้าลง ลองอีกครั้งในอีกไม่กี่นาที',
+      videoRejected:
+        'TikTok ไม่รับไฟล์วิดีโอนี้ (รูปแบบ ความยาว หรืออัตราเฟรม) ดาวน์โหลดคลิปแล้วลองอัปโหลดใน TikTok',
+      reconnect: 'TikTok ไม่อนุญาตให้ ClawAI โพสต์แทนคุณอีกต่อไป เชื่อมต่อบัญชี TikTok อีกครั้ง',
+      cancelledAtTikTok: 'โพสต์ถูกยกเลิกบน TikTok',
+      tiktokSide: 'TikTok เกิดข้อผิดพลาดเอง ลองโพสต์อีกครั้งในอีกไม่กี่นาที',
+    },
     processingHint: 'TikTok กำลังประมวลผลวิดีโอ อาจใช้เวลาสักครู่',
     publishedHint: 'อาจใช้เวลาสักครู่จึงจะแสดงบนโปรไฟล์',
     untitledClip: 'คลิปที่ไม่มีคำบรรยาย',
@@ -127,9 +146,9 @@ export const highlightsTiktokTh: HighlightTiktokLocaleTranslation = {
     tiktokSecretRequired: 'กรอกรหัสลับของคีย์ไคลเอ็นต์นี้',
     tiktokPullUrlPrefix: 'ที่อยู่ดาวน์โหลดที่ TikTok ต้องยืนยันโดเมน',
     tiktokCopyPullUrl: 'คัดลอกที่อยู่ดาวน์โหลด',
-    tiktokAudited: 'TikTok ตรวจสอบแอปนี้แล้ว',
+    tiktokAudited: 'TikTok ตรวจสอบ Content Posting API ผ่านแล้ว',
     tiktokAuditedHint:
-      'เปิดเมื่อ TikTok แจ้งว่าผ่านการตรวจ Content Posting API แล้วเท่านั้น ก่อนนั้นรับเฉพาะโพสต์ "เฉพาะฉัน"',
+      'นี่คือการตรวจสอบ Content Posting API ของ TikTok ไม่ใช่การตรวจสอบแอป: แอปที่อนุมัติแล้วอาจยังไม่ผ่านการตรวจสอบนี้ ให้ปิดไว้จนกว่า TikTok จะแจ้งว่าผ่านแล้ว ขณะปิดจะรับเฉพาะโพสต์ "เฉพาะฉัน" และ ClawAI จะปิดให้เองหาก TikTok ปฏิเสธโพสต์สาธารณะ',
     tiktokNotConfigured: 'ยังไม่ตั้งค่า: รอคีย์ไคลเอ็นต์และรหัสลับของ TikTok',
     tiktokMissingKey: 'ไม่มีคีย์ไคลเอ็นต์',
     tiktokMissingRedirect: 'ที่อยู่เซิร์ฟเวอร์เปลี่ยน: บันทึกแอปอีกครั้งและแก้ที่อยู่เปลี่ยนเส้นทางใน TikTok',
@@ -141,7 +160,8 @@ export const highlightsTiktokTh: HighlightTiktokLocaleTranslation = {
     tiktokStep3: 'ใน Login Kit เพิ่มที่อยู่เปลี่ยนเส้นทางด้านล่างให้ตรงทุกตัวอักษร',
     tiktokStep4: 'ใน URL properties ยืนยันโดเมนของที่อยู่ดาวน์โหลดด้านล่าง (แบบโดเมน ด้วยระเบียน DNS TXT)',
     tiktokStep5: 'วางคีย์ไคลเอ็นต์และรหัสลับที่นี่ เปิดแอปแล้วบันทึก',
-    tiktokStep6: 'ยื่นขอตรวจสอบ และเปิดสวิตช์ตรวจแล้วเมื่อผ่านเท่านั้น',
+    tiktokStep6:
+      'ขอการตรวจสอบ Content Posting API (แยกจากการตรวจสอบแอป) และเปิดสวิตช์การตรวจสอบหลังจาก TikTok แจ้งว่าผ่านแล้วเท่านั้น',
     tiktokScheduleMaxGapMinutes: 'TikTok: ระยะห่างสูงสุดระหว่างโพสต์ (นาที)',
     tiktokDefaultGapMinutes: 'TikTok: ระยะห่างที่แนะนำระหว่างโพสต์ (นาที)',
     tiktokScheduleMaxHoldHours: 'TikTok: เวลารอสูงสุดก่อนโพสต์ (ชั่วโมง)',
@@ -171,7 +191,8 @@ export const highlightsTiktokTh: HighlightTiktokLocaleTranslation = {
     tiktokDisclosureInvalid: 'ตรวจสอบตัวเลือกการเปิดเผยเนื้อหา',
     tiktokConsentRequired: 'ยอมรับข้อความก่อนโพสต์',
     tiktokClipTooLong: 'มีคลิปยาวกว่าที่บัญชีนี้โพสต์ได้',
-    tiktokPrivateOnly: 'จนกว่า TikTok จะตรวจแอป โพสต์ได้เฉพาะ "เฉพาะฉัน" จากบัญชีส่วนตัว',
+    tiktokPrivateOnly:
+      'TikTok ยังตรวจสอบ ClawAI สำหรับการโพสต์สาธารณะไม่เสร็จ ตอนนี้ใช้ได้เฉพาะโพสต์แบบ "เฉพาะฉัน" จากบัญชี TikTok ที่เป็นส่วนตัว หรือดาวน์โหลดคลิปแล้วอัปโหลดใน TikTok',
     tiktokDuplicate: 'คลิปนี้รออยู่หรือโพสต์ในบัญชีนี้แล้ว',
     tiktokPendingLimit: 'โพสต์ที่รออยู่มากเกินไป ยกเลิกบางรายการหรือรอก่อน',
     tiktokHoldExpired: 'ส่งโพสต์ไม่ทันเวลาจึงหยุดไว้',

@@ -244,7 +244,7 @@ export function createCiMergeMatrix(result, workspaces, full = false) {
 }
 
 const DEPLOY_PATHS =
-  /^(?:scripts\/deploy|tools\/release\/|tools\/__tests__\/deploy-prod|docker\/|\.github\/workflows\/deploy-production\.yml$)/u;
+  /^(?:scripts\/deploy|tools\/release\/|tools\/__tests__\/deploy-prod|docker\/|\.github\/workflows\/deploy-(?:production|attempt)\.yml$)/u;
 // An image of scripts/qa/ is built by hand to check files and never ships (rules/69: test-only does not block).
 const PRODUCTION_DOCKERFILE = /^(?!scripts\/qa\/)(?:.*\/)?Dockerfile$/u;
 

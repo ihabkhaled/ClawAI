@@ -18,6 +18,15 @@ import {
 } from '../../../common/errors';
 import { GenerationConcurrencyService } from '../services/generation-concurrency.service';
 import { ModelExposureClient } from '../clients/model-exposure.client';
+import { ChatSurface } from '../../../common/enums/chat-surface.enum';
+import { VENDOR_TOOL_SOURCES_STORE_MAX } from '../../vendor-tools/constants/vendor-tool.constants';
+import { VendorToolBilling } from '../../vendor-tools/enums/vendor-tool.enums';
+import { billedCodeRuns } from '../../vendor-tools/utilities/vendor-tool-price.utility';
+import { vendorToolReportOf } from '../../vendor-tools/utilities/vendor-tool-report.utility';
+import type { PaygHoldArgs, VendorFinalizeCalls } from '../types/vendor-tools-apply.types';
+import type { VendorToolsTurn } from '../types/vendor-tools-turn.types';
+import { heldVendorToolTokens, pickVendorToolsTurn } from '../utilities/vendor-tools-turn.utility';
+import { VendorToolsManager } from './vendor-tools.manager';
 import { ModelAuthorizationDenialReason } from '../enums/model-authorization-denial-reason.enum';
 import { ModelAuthorizationMetricsService } from '../services/model-authorization-metrics.service';
 import {
@@ -90,7 +99,7 @@ import { PluginToolLoopManager } from './plugin-tool-loop.manager';
 import { isAbortedSignal } from '../utilities/media-metadata.utility';
 import { releaseReasonFor, withCallDeadline } from '../utilities/call-deadline.utility';
 import { wantsMediaTools } from '../utilities/media-tool-eligibility.utility';
-import { hasPluginRefs } from '../utilities/plugin-refs.utility';
+import { hasPluginRefs, needsPluginLoop } from '../utilities/plugin-refs.utility';
 import { paygForPluginRound } from '../utilities/plugin-payg-round.utility';
 import { SamplingParameterSupportManager } from './sampling-parameter-support.manager';
 import {
@@ -134,6 +143,7 @@ import {
   currentLocalOnlyTurn,
   isLocalOnlyMode,
 } from '../utilities/local-only-turn.utility';
+import { buildDirectorModel } from '../utilities/video-director-model.utility';
 import { VideoGenerationManager } from './video-generation.manager';
 import { InternalGenerateSettlementManager } from './internal-generate-settlement.manager';
 import { InternalGenerateTransportManager } from './internal-generate-transport.manager';
@@ -181,6 +191,11 @@ export class ChatExecutionManager implements OnModuleInit {
   // Identity-keyed: the hold object travels unchanged to the lane's own call.
   private readonly holdsCoveringCachePremium = new WeakSet<PaygHold>();
 
+  // The vendor tools a compare lane's hold was sized for; the lane's own call carries exactly these.
+  private readonly compareLaneVendorTools = new WeakMap<PaygHold, VendorToolsTurn>();
+  // How a hold's code runs are counted at settlement (per run, per container session, or free next to a search).
+  private readonly codeBillingByHold = new WeakMap<PaygHold, VendorToolBilling>();
+
   // Caller-taken holds already handed to a paid pass or given back (see `withCallerHold`).
   private readonly takenCallerHolds = new WeakSet<PaygHold>();
 
@@ -212,6 +227,8 @@ export class ChatExecutionManager implements OnModuleInit {
   private readonly candidateChain: CandidateChainManager;
 
   private readonly recovery: ProviderRecoveryManager;
+
+  private readonly vendorTools: VendorToolsManager;
 
   private readonly requestBodies: ProviderRequestBodyManager;
 
@@ -292,6 +309,7 @@ export class ChatExecutionManager implements OnModuleInit {
     this.imageDispatch = lanes.imageDispatch;
     this.fileDispatch = lanes.fileDispatch;
     this.recovery = lanes.recovery;
+    this.vendorTools = new VendorToolsManager(accessControlService, settings);
     this.candidateChain = this.buildCandidateChainManager();
     this.internalSettlement = new InternalGenerateSettlementManager(
       accessControlService,
@@ -500,7 +518,7 @@ export class ChatExecutionManager implements OnModuleInit {
     // takes the buffered path below, which runs the plugin tool loop in `callProvider`.
     if (
       this.canStreamCandidate(candidate.provider) &&
-      !hasPluginRefs(executionContext) &&
+      !needsPluginLoop(executionContext) &&
       !this.offersMediaTools(
         executionContext,
         candidate.provider,
@@ -775,7 +793,7 @@ export class ChatExecutionManager implements OnModuleInit {
     paygCall?: PaygCallOptions,
   ): Promise<LlmResponse> {
     const offersMedia = this.offersMediaTools(context, provider, model, undefined);
-    if (!this.canStreamCandidate(provider) || hasPluginRefs(context) || offersMedia) {
+    if (!this.canStreamCandidate(provider) || needsPluginLoop(context) || offersMedia) {
       const answer = (laneContext: AssembledContext): Promise<LlmResponse> =>
         this.callProvider(
           provider,
@@ -921,16 +939,23 @@ export class ChatExecutionManager implements OnModuleInit {
     tokenContext: TokenLedgerContext | undefined,
     paygCall: PaygCallOptions | undefined,
   ): Promise<LlmResponse> {
-    const limitedOptions = await this.applyPromptCaching(
+    const limitedOptions = await this.applyVendorTools(
       candidate.provider,
       candidate.model,
-      await this.recovery.applyProviderLimits(
+      context,
+      await this.applyPromptCaching(
         candidate.provider,
         candidate.model,
-        context,
-        requestedOptions,
+        await this.recovery.applyProviderLimits(
+          candidate.provider,
+          candidate.model,
+          context,
+          requestedOptions,
+        ),
+        paygCall,
       ),
       paygCall,
+      tokenContext,
     );
     const ledgerContext = tokenContext ?? TokenLedgerContext.CHAT;
     const lab = await this.admitIfLabCall(
@@ -1132,26 +1157,33 @@ export class ChatExecutionManager implements OnModuleInit {
   ): Promise<LlmResponse> {
     // @mentioned plugins (rule 59): the one place every surface's model call passes.
     // Each tool round re-enters here without `pluginRefs`, as its own metered call.
-    if (this.pluginToolLoop !== undefined && hasPluginRefs(laneInput)) {
-      return this.pluginToolLoop.run({
-        context: laneInput,
-        executionOptions,
-        threadId: paygCall?.threadId ?? laneInput.pluginTurn?.threadId,
-        messageId: laneInput.pluginTurn?.messageId,
-        callModel: (round) =>
-          this.callProvider(
-            provider,
-            model,
-            round.context,
-            startTime,
-            usedFallback,
-            threadSettings,
-            routingMode,
-            round.options,
-            tokenContext,
-            paygForPluginRound(paygCall, round.round),
-          ),
-      });
+    if (this.pluginToolLoop !== undefined && needsPluginLoop(laneInput)) {
+      const loop = this.pluginToolLoop;
+      const run = (context: AssembledContext): Promise<LlmResponse> =>
+        loop.run({
+          context,
+          executionOptions,
+          provider,
+          model,
+          threadId: paygCall?.threadId ?? context.pluginTurn?.threadId,
+          messageId: context.pluginTurn?.messageId,
+          runId: context.pluginTurn?.runId,
+          zeroRetention: context.pluginTurn?.zeroRetention,
+          callModel: (round) =>
+            this.callProvider(
+              provider,
+              model,
+              round.context,
+              startTime,
+              usedFallback,
+              threadSettings,
+              routingMode,
+              round.options,
+              tokenContext,
+              paygForPluginRound(paygCall, round.round),
+            ),
+        });
+      return this.underLabStop(provider, laneInput, paygCall?.threadId, run);
     }
     // Media tools (rule 59): a tool-calling chat model may decide to make an image, video or audio.
     // The same chokepoint as plugins, so every surface listed in MEDIA_TOOL_SURFACES behaves alike.
@@ -1224,11 +1256,18 @@ export class ChatExecutionManager implements OnModuleInit {
     paygCall: PaygCallOptions | undefined,
   ): Promise<LlmResponse> {
     const { provider, model, context } = call;
-    const limitedOptions = await this.applyPromptCaching(
+    const limitedOptions = await this.applyVendorTools(
       provider,
       model,
-      await this.recovery.applyProviderLimits(provider, model, context, requestedOptions),
+      context,
+      await this.applyPromptCaching(
+        provider,
+        model,
+        await this.recovery.applyProviderLimits(provider, model, context, requestedOptions),
+        paygCall,
+      ),
       paygCall,
+      tokenContext,
     );
     const ledgerContext = tokenContext ?? TokenLedgerContext.CHAT;
     const lab = await this.admitIfLabCall(provider, model, context, ledgerContext, paygCall, {
@@ -1382,6 +1421,23 @@ export class ChatExecutionManager implements OnModuleInit {
       callAbortSignal: withCallerAbort(webStop.signal, context.callAbortSignal),
       onProviderDispatch: markReached,
     };
+  }
+
+  /**
+   * A lab step (Consensus, Escalation, a pipeline stage...) asks for the plugin loop with no Stop of its own: its run
+   * holds the thread's Stop key, and the loop must listen to it, or a card keeps waiting and a late yes runs the
+   * change after Stop (L1). Normal chat and Compare lanes arrive with their turn signal already set and keep it.
+   */
+  private underLabStop(
+    provider: string,
+    context: AssembledContext,
+    threadId: string | undefined,
+    work: (context: AssembledContext) => Promise<LlmResponse>,
+  ): Promise<LlmResponse> {
+    const key = threadId ?? context.pluginTurn?.threadId ?? '';
+    return context.userStopSignal === undefined && key !== ''
+      ? this.underTurnStop(provider, context, key, work)
+      : work(context);
   }
 
   /**
@@ -1703,6 +1759,14 @@ export class ChatExecutionManager implements OnModuleInit {
       undefined,
       undefined,
     );
+    const laneOptions = await this.vendorTools.apply({
+      provider: args.provider,
+      model: args.model,
+      surface: ChatSurface.COMPARE,
+      context: planned,
+      options: executionOptions,
+      paygSurface: PaygSurface.COMPARE,
+    });
     const hold = await this.reservePaygHold({
       provider: args.provider,
       model: args.model,
@@ -1714,12 +1778,60 @@ export class ChatExecutionManager implements OnModuleInit {
         workflow: PAYG_WORKFLOW_COMPARE_LANE,
         requestId: args.requestId,
       },
-      ...(executionOptions === undefined ? {} : { executionOptions }),
+      ...(laneOptions === undefined ? {} : { executionOptions: laneOptions }),
     });
     if (executionOptions?.anthropicPromptCache === true) {
       this.holdsCoveringCachePremium.add(hold);
     }
+    const laneTools = pickVendorToolsTurn(laneOptions);
+    if (laneTools !== undefined) {
+      this.compareLaneVendorTools.set(hold, laneTools);
+    }
     return hold;
+  }
+
+  /**
+   * Adds the provider's own tools to a call that writes an answer, or leaves it as it was. A normal chat answer asks
+   * for them (`vendorToolsOffer`); a compare lane carries what its hold was sized for. Anything else (labs, judge,
+   * critic, helpers, deep research, the coding agent, a retry that dropped them) gets none. Runs after caching is
+   * decided and before the hold, so the reservation covers what the tools may cost.
+   */
+  private async applyVendorTools(
+    provider: string,
+    model: string,
+    context: AssembledContext,
+    options: ExecutionOptions | undefined,
+    paygCall: PaygCallOptions | undefined,
+    tokenContext: TokenLedgerContext | undefined,
+  ): Promise<ExecutionOptions | undefined> {
+    if (options?.vendorToolsOff === true) {
+      return options;
+    }
+    const laneTools =
+      paygCall?.hold === undefined ? undefined : this.compareLaneVendorTools.get(paygCall.hold);
+    if (laneTools !== undefined) {
+      return {
+        fastPathEnabled: false,
+        applyShortResponseConstraint: false,
+        ...options,
+        ...laneTools,
+      };
+    }
+    // Only the call that writes the user's answer: a judge, critic, lab or the coding agent shares these options
+    // but is billed under its own surface.
+    const paygSurface =
+      paygCall?.surface ?? paygSurfaceForTokenContext(tokenContext ?? TokenLedgerContext.CHAT);
+    if (options?.vendorToolsOffer !== true || paygSurface !== PaygSurface.CHAT) {
+      return options;
+    }
+    return this.vendorTools.apply({
+      provider,
+      model,
+      surface: context.platformSurface ?? ChatSurface.CHAT,
+      context,
+      options,
+      paygSurface,
+    });
   }
 
   /** Hands a lane's hold straight back when the run as a whole cannot be paid for. */
@@ -1742,7 +1854,17 @@ export class ChatExecutionManager implements OnModuleInit {
    * a run that cannot be paid for in full is refused before any provider is
    * called, and re-reserving here would take the money twice.
    */
-  private async reservePaygHold(args: {
+  /** The hold for one provider call; remembers how its vendor code runs are to be counted at settlement. */
+  private async reservePaygHold(args: PaygHoldArgs): Promise<PaygHold> {
+    const hold = await this.placePaygHold(args);
+    const billing = args.executionOptions?.vendorToolsPlan?.codeBilling;
+    if (billing !== undefined) {
+      this.codeBillingByHold.set(hold, billing);
+    }
+    return hold;
+  }
+
+  private async placePaygHold(args: {
     provider: string;
     model: string;
     context: AssembledContext;
@@ -1771,11 +1893,13 @@ export class ChatExecutionManager implements OnModuleInit {
     const userId: string | undefined = args.context.userId;
     // The tool catalog is prompt too, and on the cached native body it is the
     // first thing written to the cache. The text estimate cannot see it.
-    const cachedToolTokens = this.requestBodies.anthropic.cachedToolCatalogTokens(
-      args.provider,
-      args.executionOptions,
-      args.context,
-    );
+    const textAndCatalogTokens =
+      estimatePromptTokens(this.contextAssembly, args.context) +
+      this.requestBodies.anthropic.cachedToolCatalogTokens(
+        args.provider,
+        args.executionOptions,
+        args.context,
+      );
     return userId === undefined || userId.length === 0
       ? this.paygHoldWithoutUser(args.provider, args.requestedMax)
       : this.accessControlService.reserveCredit({
@@ -1785,7 +1909,8 @@ export class ChatExecutionManager implements OnModuleInit {
           model: args.model,
           surface: args.paygCall?.surface ?? paygSurfaceForTokenContext(args.ledgerContext),
           workflow: args.paygCall?.workflow ?? paygWorkflowForTokenContext(args.ledgerContext),
-          promptTokens: estimatePromptTokens(this.contextAssembly, args.context) + cachedToolTokens,
+          // The vendor tools' price and results ride as prompt: the reservation has no field for tool money.
+          promptTokens: textAndCatalogTokens + heldVendorToolTokens(args.executionOptions),
           cachedPromptTokens: 0,
           // Native audio is held at the model's audio rate when it has one.
           ...(nativeAudioTokenEstimate(args.context) > 0
@@ -1795,10 +1920,7 @@ export class ChatExecutionManager implements OnModuleInit {
           // prompt as a cache WRITE. Settlement is capped at the hold, so the
           // hold must already cover that premium or it is silently absorbed.
           ...(args.executionOptions?.anthropicPromptCache === true
-            ? {
-                cacheWritePromptTokens:
-                  estimatePromptTokens(this.contextAssembly, args.context) + cachedToolTokens,
-              }
+            ? { cacheWritePromptTokens: textAndCatalogTokens }
             : {}),
           requestedMaxOutputTokens: args.requestedMax,
         });
@@ -2045,9 +2167,20 @@ export class ChatExecutionManager implements OnModuleInit {
     hold: PaygHold,
     response: LlmResponse,
   ): Promise<PaygFinalizeOutcome | undefined> {
-    return this.accessControlService.finalizeCredit(hold, this.paygUsageOf(response), {
+    // The vendor's own tools are counted from what its reply reports, never from what was allowed: a search the
+    // model did not run is not charged. Searches settle at the search rate, code runs with the other tool calls.
+    const vendor = vendorToolReportOf(response, VENDOR_TOOL_SOURCES_STORE_MAX);
+    const codeRuns = billedCodeRuns(
+      this.codeBillingByHold.get(hold) ?? VendorToolBilling.PER_USE,
+      vendor.codeRuns,
+    );
+    const calls: VendorFinalizeCalls = {
+      // Function turns only: plugin tool turns price at the tool-call rate, code runs at their own.
       toolCalls: response.toolTranscript?.turns.length ?? response.toolCalls?.length ?? 0,
-    });
+      ...(vendor.searchCalls > 0 ? { searchCalls: vendor.searchCalls } : {}),
+      ...(codeRuns > 0 ? { codeRuns } : {}),
+    };
+    return this.accessControlService.finalizeCredit(hold, this.paygUsageOf(response), calls);
   }
 
   /** The usage a provider reported, as a credit hold settles on it. */
@@ -2107,6 +2240,15 @@ export class ChatExecutionManager implements OnModuleInit {
       planId: null,
       inputTokens: response.inputTokens ?? 0,
       outputTokens: response.outputTokens ?? 0,
+      ...(response.cachedPromptTokens === undefined
+        ? {}
+        : { cachedTokens: response.cachedPromptTokens }),
+      ...(response.cacheCreationPromptTokens === undefined
+        ? {}
+        : { cacheWriteTokens: response.cacheCreationPromptTokens }),
+      ...(response.reasoningTokens === undefined
+        ? {}
+        : { reasoningTokens: response.reasoningTokens }),
       provider: response.provider,
       model: response.model,
       ...(settledReservationIds.length === 0 ? {} : { settledReservationIds }),
@@ -2286,6 +2428,11 @@ export class ChatExecutionManager implements OnModuleInit {
         usedFallback,
         userId: context.userId,
         isAutoMode: routingMode === 'AUTO',
+        directorModel: buildDirectorModel({
+          context,
+          routingMode,
+          callProvider: (...args) => this.callProvider(...args),
+        }),
       });
     }
     if (provider.startsWith(IMAGE_PROVIDER_PREFIX)) {

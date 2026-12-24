@@ -14,8 +14,8 @@ function health(state: WorkerState, response: ServerResponse): void {
       status: 'ok',
       service: WORKER_SERVICE_NAME,
       engines: state.executor.engineIds(),
-      active: state.gate.active + state.mediaGate.active,
-      queued: state.gate.queued + state.mediaGate.queued,
+      active: state.gate.active + state.mediaGate.active + state.heavyGate.active,
+      queued: state.gate.queued + state.mediaGate.queued + state.heavyGate.queued,
     }),
   );
 }
@@ -46,6 +46,7 @@ export async function startWorkerServer(options: WorkerOptions): Promise<Running
     logger: options.logger,
     gate: new JobGate(),
     mediaGate: new JobGate(),
+    heavyGate: new JobGate(),
   };
   await sweepJobScratch(options.scratchRoot);
   const server = createServer((request, response) => {

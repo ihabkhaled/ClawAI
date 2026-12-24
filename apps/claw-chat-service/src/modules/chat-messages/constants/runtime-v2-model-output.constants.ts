@@ -154,6 +154,13 @@ export const RUNTIME_V2_TOOL_CALL_DIALECT_MARKERS: readonly string[] = [
 export const RUNTIME_V2_TOOL_CALL_TAG_PATTERN =
   /<\/?[a-z0-9_.:-]*(?:tool|function)[_▁-]?call[^>]*>/iu;
 
+// Tool markup two vendors' models write as plain text when no native tools were offered: DeepSeek's
+// `<｜DSML｜tool_calls>` and minimax's `]<]minimax[>[`. Consulted with code blocks and inline code removed, so an
+// answer that quotes the markup stays an answer. It only asks for a correction; nothing is ever run from it.
+export const RUNTIME_V2_VENDOR_TOOL_MARKUP_PATTERN = /<\/?[｜|]dsml[｜|]|\]<\]minimax\[>\[/iu;
+
+export const RUNTIME_V2_CODE_SPAN_PATTERN = /```[\s\S]*?(?:```|$)|`[^`\n]*`/gu;
+
 export const RUNTIME_V2_DIALECT_TOOL_CALL_MESSAGE =
   'The model asked for a tool in a format Runtime Protocol 2.0 does not accept.';
 
@@ -357,7 +364,7 @@ export const RUNTIME_V2_UNFULFILLED_INTENT_PATTERNS: readonly RegExp[] = [
   // completing every read it needed.
   // The `(?!-)` matters: "the token is now writing-protected in storage" is an
   // ordinary sentence, and a hyphenated compound is never an announcement.
-  /\b(?:now|next|then)\s+(?:i\s+am\s+)?(?:writing|creating|adding|patching|reading|applying|running|building|updating|appending)(?!-)\b/iu,
+  /\b(?:now|next|then)\s+(?:i\s+am\s+|)(?:writing|creating|adding|patching|reading|applying|running|building|updating|appending)(?!-)\b/iu,
   // A reply that signs off by naming the numbered step it is about to perform,
   // typically ending in a colon. No real answer ends "— CALL 4, creating with
   // imports + describe + beforeEach:".
@@ -395,6 +402,28 @@ export const RUNTIME_V2_UNFULFILLED_INTENT_PATTERNS: readonly RegExp[] = [
   // made: a bare "Let me start." announces nothing in particular and stays out
   // of the correction path, while "Let me re-read both files" does not.
   /\b(?:i['’]ll|i will|let me|i['’]m going to|i am going to|i need to|i should)(?: (?:now|also|just|then|next|quickly|simply|instead|first))? (?!know\b|not\b|never\b|be\b|have\b|assume\b|note\b|mention\b|clarify\b|explain\b|warn\b|recommend\b|suggest\b|avoid\b|leave\b|defer\b|skip\b|stop\b|refuse\b|decline\b|point\b|emphasi|highlight\b|reiterate\b|say\b|admit\b|caution\b)[a-z][a-z-]{1,}\s+\S/iu,
+];
+
+// An offer is not an announcement: "If you use Express, I'll switch it" waits for the user, and no tool
+// call is owed. A bare "if you" counts only as the opening: "Let me check if you have tests" is still an
+// announcement. Live, 2026-12-24: a run wrote the file it was asked for, closed its report with such an
+// offer, was corrected three times (three paid calls) and then failed with "nothing ran".
+export const RUNTIME_V2_OFFER_PATTERN =
+  /^(?:if|once|when|should) you\b|\bif you(?:['’]d)? (?:want|like|prefer|need|tell|confirm|wish)\b|\b(?:tell me|let me know|want me to|would you like|do you want)\b/iu;
+
+// The ask that turns the NEXT sentence into an offer: "Tell me which framework you use. I'll switch it."
+export const RUNTIME_V2_ASK_PATTERN = /\b(?:tell me|let me know)\b/iu;
+
+// A report of finished work opens with it. After a tool has run it is normally true, so only its last
+// sentence can still announce something.
+export const RUNTIME_V2_REPORT_OPENING_PATTERN =
+  /^(?:created|added|updated|renamed|changed|fixed|removed|deleted|replaced|implemented|wrote|written|moved|refactored|built|installed|made|finished|completed|applied|extracted|edited)\b/iu;
+
+// What may stand before it: "Done.", "I", "I've", "I have now".
+export const RUNTIME_V2_REPORT_LEAD_IN_PATTERNS: readonly RegExp[] = [
+  /^(?:done|finished|all set|all done)[.!:,]? /iu,
+  /^(?:i|i['’]ve|i have) /iu,
+  /^(?:now|just|already|also) /iu,
 ];
 
 // An announcement is short by nature. A genuine answer that happens to use "I'll list them here"
@@ -472,7 +501,7 @@ export const RUNTIME_V2_TOOL_OBJECT_SCAN_LIMIT = 32;
  * list would start catching real answers that happen to open with "done".
  */
 export const RUNTIME_V2_HOLLOW_COMPLETION_PATTERN =
-  /^(?:ok[,.!\s]*)?(?:all\s+)?(?:done|complete|completed|finished|finished\s+the\s+task|task\s+complete|task\s+completed)\b/iu;
+  /^(?:ok[,.!\s]*|)(?:all\s+|)(?:done|complete|completed|finished|finished\s+the\s+task|task\s+complete|task\s+completed)\b/iu;
 
 /**
  * How much may remain after the completion claim before it stops being hollow.

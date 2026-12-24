@@ -2,7 +2,6 @@ import {
   classifyVideoIntent,
   inferVideoCapabilityProvider,
   isVideoOutputModel,
-  readVideoRequestOptions,
   resolveVideoCapabilityProvider,
 } from '../video-generation.utility';
 
@@ -10,6 +9,8 @@ describe('resolveVideoCapabilityProvider', () => {
   it.each([
     ['GEMINI', 'models/veo-3.1-generate-preview', 'VIDEO_GEMINI'],
     ['GEMINI', 'models/gemini-omni-1.1-flash', 'VIDEO_GEMINI'],
+    ['GEMINI', 'gemini-omni-1.2-flash', 'VIDEO_GEMINI'],
+    ['GROK', 'grok-imagine-video-1.5-lite', 'VIDEO_GROK'],
     ['gemini', 'gemini-omni-1.1-flash', 'VIDEO_GEMINI'],
     ['gemini', 'models/veo-3.1-fast-generate-preview', 'VIDEO_GEMINI'],
     ['GEMINI', 'veo-3.1-lite-generate-preview', 'VIDEO_GEMINI'],
@@ -89,25 +90,5 @@ describe('classifyVideoIntent with an attached image', () => {
     'explain the animation in this picture',
   ])('leaves a plain question or edit alone: %j', (message) => {
     expect(classifyVideoIntent(message, true)).toBe(false);
-  });
-});
-
-describe('readVideoRequestOptions', () => {
-  it('defaults to a 4 second landscape clip', () => {
-    expect(readVideoRequestOptions('make a video of the sea')).toEqual({
-      durationSeconds: 4,
-      aspectRatio: '16:9',
-    });
-  });
-
-  it('reads a length and clamps it to what providers accept', () => {
-    expect(readVideoRequestOptions('make a 6 second video').durationSeconds).toBe(6);
-    expect(readVideoRequestOptions('make a 30 second video').durationSeconds).toBe(8);
-    expect(readVideoRequestOptions('make a 1s video').durationSeconds).toBe(4);
-  });
-
-  it('reads a vertical request', () => {
-    expect(readVideoRequestOptions('a vertical video for tiktok').aspectRatio).toBe('9:16');
-    expect(readVideoRequestOptions('a video in 9:16').aspectRatio).toBe('9:16');
   });
 });

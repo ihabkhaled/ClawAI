@@ -21,7 +21,11 @@ function buildRepository() {
       upsert: vi.fn(async (args: ConsentUpsertArgs) => args.create),
       deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
+    pluginToolPermission: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+    pluginChatConsent: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+    $transaction: undefined as unknown,
   };
+  prisma.$transaction = async (work: (tx: typeof prisma) => Promise<unknown>) => work(prisma);
   return { prisma, repository: new InstallSecretsRepository(prisma as never) };
 }
 
@@ -106,6 +110,12 @@ describe('InstallSecretsRepository', () => {
       await expect(repository.deleteConsent('install-1', 'send')).resolves.toBe(true);
       expect(prisma.pluginToolConsent.deleteMany).toHaveBeenCalledWith({
         where: { installId: 'install-1', toolName: 'send' },
+      });
+      expect(prisma.pluginToolPermission.deleteMany).toHaveBeenCalledWith({
+        where: { installId: 'install-1', toolName: 'send', permission: 'ALWAYS' },
+      });
+      expect(prisma.pluginChatConsent.deleteMany).toHaveBeenCalledWith({
+        where: { targetKey: 'install-1', toolName: 'send' },
       });
     });
 

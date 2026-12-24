@@ -1,3 +1,4 @@
+import { getConnectorPreset } from '@claw/shared-utilities';
 import type { PaygReleaseReason, PlanFeature } from '@claw/shared-entitlements';
 
 import { ENTITLEMENTS_TIMEOUT_MS } from '../../../common/constants';
@@ -46,8 +47,61 @@ export const SPEECH_CONTENT_HASH_LENGTH = 16;
 export const SPEECH_PROVIDER_BY_NAME: Readonly<Record<string, SpeechProvider>> = {
   GEMINI: SpeechProvider.GEMINI,
   OPENAI: SpeechProvider.OPENAI,
+  GROK: SpeechProvider.GROK,
+  OPENROUTER: SpeechProvider.OPENROUTER,
   LOCAL: SpeechProvider.LOCAL,
 };
+/**
+ * Providers whose speech bills the CHARACTERS sent (`ttsPerCharacterMicroUsd`) and whose answer
+ * carries no usage. Gemini bills tokens; LOCAL reports characters and is exempt on the auth side.
+ */
+export const SPEECH_PER_CHARACTER_PROVIDERS: ReadonlySet<SpeechProvider> = new Set([
+  SpeechProvider.OPENAI,
+  SpeechProvider.GROK,
+  SpeechProvider.OPENROUTER,
+  SpeechProvider.LOCAL,
+]);
+/**
+ * OpenAI closes its speech models on 2027-01-06: from then on an OpenAI candidate is never called,
+ * whatever an old TTS_VOICE list still holds.
+ */
+// invariant(vendor-contract): the date OpenAI's announcement closes its speech models
+export const SPEECH_OPENAI_CLOSES_AT_MS = Date.UTC(2027, 0, 6);
+
+// ── xAI and OpenRouter speech (2026-12-24; same wire as image-service's audio adapters) ──────────────
+export const XAI_SPEECH_DEFAULT_BASE_URL = 'https://api.x.ai/v1';
+export const XAI_SPEECH_PATH = '/tts';
+/** OUR price key for xAI speech: the vendor publishes no TTS model id (the request has no model field). */
+export const XAI_SPEECH_MODEL = 'grok-tts';
+export const XAI_SPEECH_DEFAULT_VOICE = 'eve';
+// invariant(vendor-catalog): the xAI voices read on docs.grok.com (the full list is GET /v1/tts/voices, not read)
+export const XAI_SPEECH_VOICES: readonly string[] = ['eve', 'ara', 'rex'];
+export const XAI_SPEECH_AUTO_LANGUAGE = 'auto';
+// invariant(provider-limit): xAI's documented default output, MP3 at 24 kHz
+export const XAI_SPEECH_SAMPLE_RATE = 24_000;
+// invariant(provider-limit): the default MP3 bit rate xAI documents
+export const XAI_SPEECH_MP3_BIT_RATE = 128_000;
+export const XAI_SPEECH_CODEC_MP3 = 'mp3';
+// invariant(vendor-contract): xAI's documented default speed; no speed preference exists server side
+export const XAI_SPEECH_SPEED = 1;
+export const OPENROUTER_SPEECH_DEFAULT_BASE_URL =
+  getConnectorPreset('OPENROUTER')?.defaultBaseUrl ?? '';
+export const OPENROUTER_SPEECH_PATH = '/audio/speech';
+/** An OpenRouter model id is `vendor/model`. */
+export const OPENROUTER_MODEL_SEPARATOR = '/';
+export const OPENROUTER_SPEECH_RESPONSE_FORMAT = 'mp3';
+
+// ── The default voice list: image-service's AUDIO_AUTO speech list ──────────────────────────────────
+/**
+ * The ordered voices `AUDIO_AUTO` walks (admin registry settings `media.speech.voiceNModel`),
+ * served by image-service. Used when TTS_VOICE is empty or holds only OpenAI models.
+ */
+export const SPEECH_CHAIN_PATH = '/api/v1/internal/audio/speech-chain';
+// invariant(wire): the same bound as the sibling TTS_VOICE candidates call; an unreachable image-service reuses the last list
+export const SPEECH_CHAIN_TIMEOUT_MS = 3_000;
+/** Reused this long, so an admin change lands within a minute without a restart. */
+// invariant(wire): the same one-minute reuse as the TTS_VOICE candidates
+export const SPEECH_CHAIN_TTL_MS = 60_000;
 /**
  * Default hosts. The connector's configured `baseUrl` wins when set (a proxy,
  * Azure-style gateway or regional host), exactly as chat completions do.
@@ -206,7 +260,7 @@ export const GEMINI_RETRY_INFO_TYPE = 'type.googleapis.com/google.rpc.RetryInfo'
  */
 export const OPENAI_QUOTA_EXHAUSTED_CODE = 'insufficient_quota';
 /** `"7s"`, `"1.5s"` (google.protobuf.Duration JSON) or a bare-seconds Retry-After (`"7"`). */
-export const SPEECH_RETRY_SECONDS_PATTERN = /^\s*(\d+(?:\.\d+)?)s?\s*$/;
+export const SPEECH_RETRY_SECONDS_PATTERN = /^\s*(\d+\.?\d*)s?\s*$/;
 export const MS_PER_SECOND = 1_000;
 /**
  * Reserved after a provider call for storing that segment's audio; also the

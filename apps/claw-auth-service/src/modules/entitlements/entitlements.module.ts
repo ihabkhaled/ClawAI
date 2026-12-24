@@ -10,6 +10,7 @@ import { EntitlementsInternalController } from './controllers/entitlements-inter
 import { MeEntitlementsController } from './controllers/me-entitlements.controller';
 import { QuotaInternalController } from '../quota/controllers/quota-internal.controller';
 import { EntitlementsService } from './services/entitlements.service';
+import { SettledUsagePricingService } from './services/settled-usage-pricing.service';
 import { UsageViewService } from './services/usage-view.service';
 import { EntitlementApplierService } from './services/entitlement-applier.service';
 import { EntitlementInboxService } from './services/entitlement-inbox.service';
@@ -49,6 +50,7 @@ import { DeepResearchAllowanceModule } from '../deep-research-allowance/deep-res
   ],
   providers: [
     EntitlementsService,
+    SettledUsagePricingService,
     UsageViewService,
     AuthRepository,
     EntitlementInboxService,

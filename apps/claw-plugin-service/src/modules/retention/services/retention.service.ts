@@ -32,10 +32,13 @@ export class RetentionService {
       consentRequests: await this.drain(() =>
         this.repository.deleteConsentRequestsBefore(cutoff, RETENTION_BATCH_SIZE),
       ),
+      connectRequests: await this.drain(() =>
+        this.repository.deleteConnectRequestsBefore(cutoff, RETENTION_BATCH_SIZE),
+      ),
       oauthStates: await this.repository.deleteExpiredOAuthStates(now),
     };
     this.logger.log(
-      `sweep: days=${String(days)} invocations=${String(counts.invocations)} consentRequests=${String(counts.consentRequests)} oauthStates=${String(counts.oauthStates)}`,
+      `sweep: days=${String(days)} invocations=${String(counts.invocations)} consentRequests=${String(counts.consentRequests)} connectRequests=${String(counts.connectRequests)} oauthStates=${String(counts.oauthStates)}`,
     );
     return counts;
   }

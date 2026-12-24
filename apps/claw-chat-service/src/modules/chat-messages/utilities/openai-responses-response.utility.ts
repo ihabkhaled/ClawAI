@@ -8,6 +8,7 @@ import type {
   OpenAiResponsesTranslatedUsage,
 } from '../types/openai-responses-response.types';
 import type { OpenAiToolCallPayload } from '../types/provider-tool.types';
+import { readVendorServerToolUsage } from './vendor-server-tools.utility';
 import { toProviderHttpFailure } from './provider-http-failure.utility';
 import { providerFailureCode } from './runtime-v2-provider-failure.utility';
 
@@ -35,10 +36,12 @@ export function fromOpenAiResponsesResponse(raw: unknown): OpenAiResponsesTransl
   const id = readText(response?.['id']);
   const usage = translateUsage(asRecord(response?.['usage']));
   const output = response?.['output'];
+  const serverToolUsage = readVendorServerToolUsage(output);
   return {
     id,
     choices: Array.isArray(output) ? [buildChoice(output, response)] : [],
     ...(usage === undefined ? {} : { usage }),
+    ...(serverToolUsage === undefined ? {} : { server_tool_usage: serverToolUsage }),
   };
 }
 

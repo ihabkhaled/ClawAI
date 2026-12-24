@@ -37,6 +37,8 @@ import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translat
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
 import { platformModelsZh } from './platform-models/zh';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
+import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
+import { PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS } from './plugin-connection-categories-translations';
 import { PLUGIN_CONSENT_TRANSLATIONS } from './plugin-consent-translations';
 import { PLUGIN_IMPORT_TRANSLATIONS } from './plugin-import-translations';
 import { PLUGIN_OAUTH_TRANSLATIONS } from './plugin-oauth-translations';
@@ -73,12 +75,14 @@ import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translatio
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
 import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
+import { videoProjectZh } from './video-project/zh';
 
 export const zh: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.zh,
   pluginsAdminCatalog: PLUGINS_ADMIN_CATALOG_TRANSLATIONS.zh,
   pluginChat: PLUGIN_CHAT_TRANSLATIONS.zh,
   pluginConsent: PLUGIN_CONSENT_TRANSLATIONS.zh,
+  pluginConnect: PLUGIN_CONNECT_TRANSLATIONS.zh,
   threadTime: THREAD_TIME_TRANSLATIONS.zh,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.zh,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.zh,
@@ -91,6 +95,7 @@ export const zh: TranslationDictionary = {
   pluginImport: PLUGIN_IMPORT_TRANSLATIONS.zh,
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.zh,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.zh,
+  pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.zh,
   featureAccess: featureAccessZh,
   deepResearchPlan: deepResearchPlanZh,
   platformModels: platformModelsZh,
@@ -1262,6 +1267,12 @@ export const zh: TranslationDictionary = {
     provenanceLatency: '延迟',
     provenanceInputTokens: '输入令牌',
     provenanceOutputTokens: '输出代币',
+    provenanceRunInputTokens: '输入令牌（整个请求）',
+    provenanceRunOutputTokens: '输出令牌（整个请求）',
+    provenanceRunSteps: '模型步骤数',
+    provenanceLastStepInputTokens: '输入令牌（最后一步，即模型窗口中的内容）',
+    provenanceLastStepOutputTokens: '输出令牌（最后一步）',
+    provenanceRunNote: '每一步都会把整段对话重新发送给模型，因此整个请求的总量大于最后一步。',
     provenanceEstimatedCost: '预计费用',
     provenanceRoutingMode: '路由方式',
     provenanceFallbackUsed: '使用后备',
@@ -1312,6 +1323,12 @@ export const zh: TranslationDictionary = {
         invalid: '蒙版与图片不匹配。请重新绘制后再发送。',
         notSupported:
           '所选模型无法只编辑图片的一部分。请选择支持蒙版的图片编辑模型，或不带蒙版发送。',
+        tooMany: '此模型最多可使用 {max} 张图片。请移除一些后再发送。',
+        tooManyNoMax: '您附加的图片超过了此模型可使用的数量。请移除一些后再发送。',
+        picturesOff: '图片生成目前已关闭。请稍后再试。',
+        contentNotAllowed:
+          '此请求要求我们不制作的内容：涉及真实人物的性内容，或涉及未成年人的性、虐待或剥削内容。',
+        contentCheckUnavailable: '安全检查目前不可用，因此视频未开始，也没有扣费。请稍后再试。',
       },
     },
     attachFiles: '附加文件',
@@ -4894,6 +4911,7 @@ export const zh: TranslationDictionary = {
   highlightPlans: highlightPlansZh,
   highlights: highlightsZh,
   speechCosts: speechCostsZh,
+  videoProject: videoProjectZh,
   live: LIVE_TRANSLATIONS.zh,
   mediaUi: MEDIA_UI_TRANSLATIONS.zh,
   smartRouterAdmin: SMART_ROUTER_ADMIN_TRANSLATIONS.zh,

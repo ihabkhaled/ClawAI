@@ -221,6 +221,8 @@ describe('PluginToolLoopManager', () => {
         messageId: 'msg-1',
         surface: ChatSurface.CHAT,
         tainted: false,
+        // No run id on this context: the message id stands in, so the ledger still sees one run.
+        run: { id: 'msg-1', owner: expect.any(String), ordinal: 0 },
       },
     ]);
     const turn = h.seen[1]?.context.toolTurns?.[0];

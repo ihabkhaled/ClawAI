@@ -40,6 +40,22 @@ describe('a change of the words that the reading left out', () => {
     });
   });
 
+  it('is said to be left as it was when no helper model could answer', async () => {
+    const intent = { action: FileAction.EDIT, outputFormats: ['same'], ops: [LOCK] };
+    const named = send(
+      'invoice.pdf',
+      'change the amount to 5,000 and lock it with password Tiger-77',
+      intent,
+    );
+    expect(await named.outcome).toMatchObject({
+      kind: FileTurnOutcomeKind.REPLY,
+      reply: { response: { content: expect.stringContaining('was not changed') } },
+    });
+    expect(named.harness.transform).toHaveBeenCalledOnce();
+    const plain = send('invoice.pdf', 'lock it with password Tiger-77', intent);
+    expect(JSON.stringify(await plain.outcome)).not.toContain('was not changed');
+  });
+
   it('is asked about once, and costs nothing where no change is named', async () => {
     const plain = send('invoice.pdf', 'lock it with password Tiger-77', {
       action: FileAction.EDIT,

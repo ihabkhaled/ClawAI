@@ -18,6 +18,7 @@ Port 4024, database `claw_incident`, public routes under `/api/v1/incidents`. Pl
   body and logs an unexpected failure by class name only. Never log payload text, tokens, keys, nonces or signatures.
 - **The batch body is raw bytes.** `main.ts` keeps `POST /api/v1/incidents/events` as a `Buffer` (JSON only, no
   compression, 256 KB) because the signature covers those bytes. Nothing may parse it before the signature is checked.
+  Measure it with `byteLength`: a parsed body has none, and CodeQL reads `.length` here as type confusion.
 - **The signed text is a wire contract.** `buildBatchSigningText` and its two siblings are pinned by tests and rebuilt by
   the extension. A change is a new `-v2` text, never an edit.
 - **Who sent it comes from the token and the stored key row**, never from the body. A foreign id is the same 404 as a

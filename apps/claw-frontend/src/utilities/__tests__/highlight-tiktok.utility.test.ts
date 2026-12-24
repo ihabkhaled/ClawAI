@@ -17,6 +17,7 @@ import {
 import {
   buildHighlightTiktokRequest,
   highlightTiktokBlocker,
+  highlightTiktokFailReasonKey,
   highlightTiktokPrivacyChoices,
   isTiktokAuthorizationUrl,
 } from '@/utilities/highlight-tiktok.utility';
@@ -161,5 +162,19 @@ describe('TikTok rules of the form', () => {
     expect(isTiktokAuthorizationUrl('https://www.tiktok.com/v2/auth/authorize/?x=1')).toBe(true);
     expect(isTiktokAuthorizationUrl('https://www.tiktok.com.evil.example/')).toBe(false);
     expect(isTiktokAuthorizationUrl('not a url')).toBe(false);
+  });
+
+  it('gives the audit refusal and the other known TikTok reasons a sentence, and no other word', () => {
+    expect(highlightTiktokFailReasonKey('unaudited_client_can_only_post_to_private_accounts')).toBe(
+      'highlights.tiktok.failReasons.unaudited',
+    );
+    expect(highlightTiktokFailReasonKey('url_ownership_unverified')).toBe(
+      'highlights.tiktok.failReasons.domainNotVerified',
+    );
+    expect(highlightTiktokFailReasonKey('duration_check_failed')).toBe(
+      'highlights.tiktok.failReasons.videoRejected',
+    );
+    expect(highlightTiktokFailReasonKey('something_new')).toBeNull();
+    expect(highlightTiktokFailReasonKey(null)).toBeNull();
   });
 });

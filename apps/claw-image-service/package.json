@@ -1,6 +1,6 @@
 {
   "name": "claw-image-service",
-  "version": "1.328.10",
+  "version": "1.335.0",
   "private": true,
   "description": "Claw Image Service - AI image generation orchestration",
   "license": "UNLICENSED",
@@ -26,8 +26,11 @@
   "dependencies": {
     "@claw/shared-auth": "*",
     "@claw/shared-constants": "*",
+    "@claw/shared-convert": "*",
     "@claw/shared-entitlements": "*",
     "@claw/shared-rabbitmq": "*",
+    "@claw/shared-settings": "*",
+    "@claw/shared-settings-nest": "*",
     "@claw/shared-types": "*",
     "@claw/shared-utilities": "*",
     "@nestjs/common": "^12.7.3",

@@ -69,9 +69,12 @@ export class SafeEgressManager {
         throw new EgressError(
           EgressErrorCode.REDIRECT_BLOCKED,
           `status ${String(response.status)}`,
+          undefined,
+          true,
         );
       }
-      if (hop >= maxRedirects) throw new EgressError(EgressErrorCode.TOO_MANY_REDIRECTS);
+      if (hop >= maxRedirects)
+        throw new EgressError(EgressErrorCode.TOO_MANY_REDIRECTS, '', undefined, true);
       url = this.nextUrl(url, response.headers['location']);
     }
   }

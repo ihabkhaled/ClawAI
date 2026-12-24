@@ -485,7 +485,7 @@ export const TH_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'providers-and-fallback',
           heading: 'ผู้ให้บริการหลายรายเบื้องหลังคำขอเดียว',
           paragraphs: [
-            'คำขอภาพสามารถให้บริการโดยโมเดลภาพของ Gemini, gpt-image-1 ของ OpenAI, Grok Imagine ของ xAI หรือโมเดล Stable Diffusion ในเครื่อง (SDXL-Turbo และเวิร์กโฟลว์ ComfyUI) ที่ทำงานบนฮาร์ดแวร์ของคุณเอง หากผู้ให้บริการที่เลือกไว้ล้มเหลว คำขอจะย้ายไปยังรายถัดไป — คลาวด์ก่อน แล้วจึงในเครื่อง — แทนที่จะส่งข้อผิดพลาดกลับมา',
+            'คำขอภาพสามารถให้บริการโดยโมเดลภาพของ Gemini, gpt-image-2.6 ของ OpenAI, Grok Imagine ของ xAI หรือโมเดล Stable Diffusion ในเครื่อง (SDXL-Turbo และเวิร์กโฟลว์ ComfyUI) ที่ทำงานบนฮาร์ดแวร์ของคุณเอง หากผู้ให้บริการที่เลือกไว้ล้มเหลว คำขอจะย้ายไปยังรายถัดไป — คลาวด์ก่อน แล้วจึงในเครื่อง — แทนที่จะส่งข้อผิดพลาดกลับมา',
             'หากคุณเลือกโมเดลภาพเฉพาะเจาะจงเอง ระบบจะใช้โมเดลนั้น แม้พรอมป์ตจะไม่มีคำที่บ่งบอกชัดเจนว่าต้องการภาพก็ตาม',
           ],
         },
@@ -508,7 +508,7 @@ export const TH_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: 'โมเดลใดเป็นผู้สร้างภาพ?',
           answer:
-            'โมเดลภาพของ Gemini, gpt-image-1 ของ OpenAI, Grok Imagine ของ xAI และโมเดล Stable Diffusion ในเครื่อง โมเดลใดใช้ได้บ้างขึ้นอยู่กับสิ่งที่ผู้ดูแลระบบตั้งค่าไว้',
+            'โมเดลภาพของ Gemini, gpt-image-2.6 ของ OpenAI, Grok Imagine ของ xAI และโมเดล Stable Diffusion ในเครื่อง โมเดลใดใช้ได้บ้างขึ้นอยู่กับสิ่งที่ผู้ดูแลระบบตั้งค่าไว้',
         },
         {
           question: 'ฉันแก้ไขรูปภาพที่มีอยู่แล้วได้หรือไม่?',

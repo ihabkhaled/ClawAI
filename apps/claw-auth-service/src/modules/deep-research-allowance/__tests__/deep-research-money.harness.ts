@@ -200,6 +200,7 @@ export async function openStack(urls: StackUrls): Promise<MoneyStack> {
     { settleForReservation: async () => Promise.resolve() } as never,
     unused,
     { get: (setting: { default: number }) => setting.default } as never,
+    { book: async () => Promise.resolve(null) } as never,
   );
   const credit = new DeepResearchCreditService(
     reservations,

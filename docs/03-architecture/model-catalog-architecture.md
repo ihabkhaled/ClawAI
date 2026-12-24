@@ -317,8 +317,9 @@ connector-service `GET /connectors/available-models`, then the picker's plan che
 2. **Connector enabled** (and its custom provider definition active).
 3. **Lifecycle ACTIVE** (not DEPRECATED, SUNSET or REMOVED).
 4. **Exposed** by an admin (or by the priced-media policy).
-5. **Kind CHAT** (or an AUDIO model that generates speech or music). TOOL, EMBEDDING, RERANKER and input-only
-   AUDIO never show, **whatever their exposure**. The sync records why in `kind_reason`.
+5. **Kind CHAT** (or an AUDIO model that generates speech or music, or an IMAGE or VIDEO model known to the shared media
+   tables). TRANSCRIPTION, DECISION, TOOL, EMBEDDING, RERANKER and input-only AUDIO never show, **whatever their
+   exposure**. The sync records why in `kind_reason`.
 6. **In the routing registry** (`router_model_registry`, not REMOVED).
 7. **Not router-only**.
 8. **Priced** (has a cost class; an unpriced metered model is refused).
@@ -339,3 +340,22 @@ out whichever part is unknown. A local Ollama file reports its own size, a llama
 numbers, and the registry fills the window. Local groups are filed under `OLLAMA` / `LLAMACPP` in the registry
 (`local-ollama`, `local-llamacpp` are the picker's names; the Smart Router calls cloud Ollama `OLLAMA_CLOUD`).
 Rules, sources and operations: [ADR-234](../13-adr/adr-234-model-size-in-every-picker.md) and the routing service guide.
+
+## Media kinds, kind lists and sized video prices (2026-12-24)
+
+Built, never run with a real vendor yet.
+
+1. **New kinds.** The connector's `ModelKind` gained IMAGE, VIDEO, TRANSCRIPTION and DECISION (migration
+   `20261224120000_model_kinds_for_media`, additive). The kind of a model comes from `mediaOutputKind` and `nonChatKind(modelKey,
+provider)` in connector-service; a model the media tables do not know stays out of the picker.
+2. **List by kind.** `GET /connectors/models-by-kind?kinds=AUDIO,IMAGE,VIDEO,TRANSCRIPTION,DECISION` returns the models of those
+   kinds; it is built for the shared `ModelPicker` of the admin media settings (rule 71), but no frontend screen calls it yet.
+   TRANSCRIPTION and DECISION models are never in the chat dropdown.
+3. **Sized video prices.** The routing seed (version 22) keys a video price by `<model>@<height>p` (`videoPriceKey`); the bare key is
+   the dearest row. A video model with no price row for the asked height is refused, never free. The numbers are in
+   [media-pricing](../business/media-pricing.md).
+4. **Vendor tool rates.** `model_cost_versions.code_run_per_unit_micro_usd` (null means no rate published, 0 means known zero) sits
+   beside the search rate; a model with no rate is not offered the tool.
+5. **Read-aloud role.** `TTS_VOICE` rows win over the voice list, and the migration that empties the role skips a list an admin saved.
+   Production had such a list (Gemini first, saved 2026-12-10); it was emptied through the admin API on 2026-12-24, and Grok then
+   answered live. The voice list itself is image-service settings, not a role (see [the spec](../02-business-product/video-voice-and-vendor-tools-spec.md)).

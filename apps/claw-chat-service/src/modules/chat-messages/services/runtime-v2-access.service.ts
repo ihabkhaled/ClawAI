@@ -2,6 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import type { UserEntitlements } from '@claw/shared-entitlements';
 
 import { AppConfig } from '../../../app/config/app.config';
+import { ResearchMode } from '../../../common/enums/research-mode.enum';
 import { BusinessException } from '../../../common/errors';
 import type { HttpResponse } from '../../../common/types';
 import { httpRequest } from '../../../common/utilities/http-client.utility';
@@ -34,8 +35,11 @@ export class RuntimeV2AccessService {
   }
 
   async reserveStart(userId: string, request: RuntimeStartDto): Promise<RuntimeV2AdmissionAck> {
-    const estimatedTokens = estimateTokensFromText(request.prompt) + DEFAULT_MAX_OUTPUT_TOKENS;
-    const routing = resolveRuntimeRouting(request.provider, request.model);
+    // The context counts like the prompt: the quota and plan admission must see every byte the model will read.
+    const estimatedTokens =
+      estimateTokensFromText(request.prompt + (request.workspaceContext ?? '')) +
+      DEFAULT_MAX_OUTPUT_TOKENS;
+    const routing = resolveRuntimeRouting(request.provider, request.model, request.routingMode);
     const response = await this.requestAdmission(
       '',
       {
@@ -56,6 +60,21 @@ export class RuntimeV2AccessService {
       throw this.unavailable();
     }
     return acknowledgement.data;
+  }
+
+  /**
+   * The research mode a run may use, by the same gate as the ordinary send: a named mode needs the plan's
+   * allowResearchMode unlock and the RESEARCH_USE permission (403 otherwise); AUTO on a plan without research
+   * becomes NONE, because it is not a request for it. Never reserves or charges anything.
+   */
+  async gateResearch(userId: string, mode: ResearchMode): Promise<ResearchMode> {
+    if (mode === ResearchMode.NONE) return mode;
+    if (mode === ResearchMode.AUTO) {
+      return (await this.accessControl.hasResearchAccess(userId)) ? mode : ResearchMode.NONE;
+    }
+    await this.accessControl.assertCanSendMessage(userId, { requireFeature: 'allowResearchMode' });
+    await this.accessControl.assertResearchAccess(userId);
+    return mode;
   }
 
   async releaseStart(userId: string, requestId: string): Promise<void> {

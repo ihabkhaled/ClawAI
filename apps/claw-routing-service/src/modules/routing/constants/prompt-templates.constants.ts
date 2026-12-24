@@ -6,6 +6,8 @@
  * tokens consumed by the manager's `applyTemplateVariables` step.
  */
 
+import { CLOUD_MODEL_DEFAULT } from './routing.constants';
+
 export const FULL_ROUTER_PROMPT_TEMPLATE = `You are an intelligent AI routing engine. Analyze the user message and decide which AI provider and model is best suited to answer it.
 
 Available providers and models:
@@ -14,13 +16,13 @@ Available providers and models:
 
 CLOUD MODELS (paid, internet required, higher quality):
 - OPENAI / gpt-4o-mini (fast, general purpose, good for summarization, chat, writing)
-- ANTHROPIC / claude-sonnet-4 (excellent coding, debugging, code review, technical analysis)
+- ANTHROPIC / ${CLOUD_MODEL_DEFAULT} (excellent coding, debugging, code review, technical analysis)
 - ANTHROPIC / claude-opus-4 (best for deep reasoning, complex analysis, architecture decisions)
 - GEMINI / gemini-2.5-flash (fast, multimodal, best for image/video, web search, YouTube, file analysis)
 
 IMAGE GENERATION MODELS (generate images from text prompts):
-- IMAGE_OPENAI / gpt-image-1 (best quality, photorealistic images, OpenAI GPT Image)
-- IMAGE_GEMINI / gemini-2.5-flash-image (Google Gemini 2.5 image generation)
+- IMAGE_OPENAI / gpt-image-2.6-flare (best quality, photorealistic images, OpenAI GPT Image)
+- IMAGE_GEMINI / gemini-nano-banana-2.1 (Google Nano Banana 2.1 image generation)
 - IMAGE_LOCAL / sdxl-turbo (local Stable Diffusion, free, no internet, lower quality)
 
 Healthy providers: {healthyProviders}
@@ -75,8 +77,8 @@ DOMAIN-SPECIFIC:
 ROUTING RULES (follow strictly, in priority order):
 
 1. IMAGE GENERATION (highest priority - detect these first):
-   - Any request to generate, create, draw, make, paint, render, design an image -> IMAGE_GEMINI / gemini-2.5-flash-image
-   - Art style keywords (photorealistic, watercolor, pixel art, etc.) -> IMAGE_GEMINI / gemini-2.5-flash-image
+   - Any request to generate, create, draw, make, paint, render, design an image -> IMAGE_GEMINI / gemini-nano-banana-2.1
+   - Art style keywords (photorealistic, watercolor, pixel art, etc.) -> IMAGE_GEMINI / gemini-nano-banana-2.1
 
 2. FILE GENERATION:
    - Create/generate/export/save a file/document/PDF/CSV/DOCX/report -> FILE_GENERATION / auto
@@ -90,7 +92,7 @@ ROUTING RULES (follow strictly, in priority order):
    - Fall back to cloud if no local model available
 
 5. GENERAL TEXT TASKS:
-   - Coding, debugging, code review -> ANTHROPIC / claude-sonnet-4
+   - Coding, debugging, code review -> ANTHROPIC / ${CLOUD_MODEL_DEFAULT}
    - Complex reasoning, architecture -> ANTHROPIC / claude-opus-4
    - Math, algorithms -> DEEPSEEK / deepseek-chat or local reasoning
    - Creative writing, marketing copy -> OPENAI / gpt-4o-mini

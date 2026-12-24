@@ -1,4 +1,9 @@
-import { isUnfulfilledIntent, parseRuntimeV2ModelOutput } from '../runtime-v2-model-output.utility';
+import {
+  isUnfulfilledIntent,
+  isUnfulfilledIntentAfterTools,
+  parseRuntimeV2ModelOutput,
+  reportsFinishedWork,
+} from '../runtime-v2-model-output.utility';
 
 const fileDefinition = {
   schemaVersion: '2.0' as const,
@@ -636,5 +641,45 @@ describe('parseRuntimeV2ModelOutput — a catalog miss says what would pass', ()
     expect(() => parseRuntimeV2ModelOutput(request({ operation: 'write' }), definitions)).toThrow(
       'Model requested a tool outside the admitted tool catalog: ',
     );
+  });
+});
+
+describe('isUnfulfilledIntent offers', () => {
+  it.each([
+    'The controller is plain TypeScript. If you use Express, I will switch it to a router.',
+    'It has no decorators. Tell me which framework you use. I will add them.',
+    'The file is ready. I will add tests if you want them.',
+    'Would you like me to add tests?',
+  ])('does not treat an offer as announced work: %s', (content) => {
+    expect(isUnfulfilledIntent(content)).toBe(false);
+  });
+
+  it.each([
+    'Let me check if you have tests.',
+    'If you use Express this is simple. Let me read the config file.',
+    'Do you want tests? I will start by reading the config file.',
+  ])('still catches announced work beside a condition: %s', (content) => {
+    expect(isUnfulfilledIntent(content)).toBe(true);
+  });
+});
+
+describe('isUnfulfilledIntentAfterTools', () => {
+  it('accepts a report of finished work that mentions a next step before its end', () => {
+    const report =
+      'I created `src/orders/orders.controller.ts`. I should point you to `remove(id)` first. I have not compiled it.';
+    expect(reportsFinishedWork(report)).toBe(true);
+    expect(isUnfulfilledIntentAfterTools(report)).toBe(false);
+  });
+
+  it.each([
+    'I created the file. Let me add the tests.',
+    'Done. Now writing the spec file.',
+    'Now I have the file content. Let me also check the existing test file content.',
+  ])('still catches work owed at the end of the reply: %s', (content) => {
+    expect(isUnfulfilledIntentAfterTools(content)).toBe(true);
+  });
+
+  it('does not read a plain statement as a report', () => {
+    expect(reportsFinishedWork('The controller exists.')).toBe(false);
   });
 });

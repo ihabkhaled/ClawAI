@@ -136,7 +136,8 @@ export function calculateCostMicroUsd(raw: RawTokenBreakdown, listed: ModelCostR
     BigInt(costForUnits(raw.outputTokens, rates.outputPerMillionMicroUsd));
   const calls =
     costForCalls(raw.toolCalls, rates.toolCallPerUnitMicroUsd) +
-    costForCalls(raw.searchCalls, rates.searchCallPerUnitMicroUsd);
+    costForCalls(raw.searchCalls, rates.searchCallPerUnitMicroUsd) +
+    costForCalls(raw.codeRuns ?? 0, rates.codeRunPerUnitMicroUsd ?? null);
 
   return toSafeMicroUsd(tokens + calls + unitCostMicroUsd(raw, rates), 'execution cost');
 }

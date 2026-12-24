@@ -2,6 +2,7 @@ import { usePathname } from 'next/navigation';
 import { useCallback, useEffect } from 'react';
 
 import { MEDIA_QUERY_NAV_RAIL } from '@/constants/media-query.constants';
+import { useDrawerBackButton } from '@/hooks/layout/use-drawer-back-button';
 import { useSidebarVisibleItems } from '@/hooks/layout/use-sidebar-visible-items';
 import { useSidebarStore } from '@/stores/sidebar.store';
 import type { UseSidebarControllerReturn } from '@/types';
@@ -11,6 +12,7 @@ export function useSidebarController(): UseSidebarControllerReturn {
   const { isOpen, close } = useSidebarStore();
   const { items } = useSidebarVisibleItems();
   const pathname = usePathname();
+  useDrawerBackButton(isOpen, close);
 
   useEffect(() => {
     close();

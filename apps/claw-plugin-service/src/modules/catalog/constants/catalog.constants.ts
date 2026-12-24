@@ -3,6 +3,8 @@ import { Locale } from '@claw/shared-types';
 export const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 export const TOOL_NAME_PATTERN = /^[a-z0-9_]{1,40}$/;
 export const SCOPE_ID_PATTERN = /^[a-z][a-z0-9_.:-]{0,39}$/;
+/** A scope as a provider writes it: one printable token, such as a Google URL or api://app/Scope. */
+export const OAUTH_SCOPE_PATTERN = /^(?!.*["\\])[!-~]{1,200}$/;
 export const KEY_PATTERN = /^[a-z][a-z0-9-]{1,31}$/;
 export const SEMVER_PATTERN = /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/;
 export const HOSTNAME_LABEL_PATTERN = /^[a-z0-9-]{1,63}$/;
@@ -85,7 +87,6 @@ export const RESULT_BYTES_MAX = 262_144;
 export const RESULT_BYTES_DEFAULT = 65_536;
 export const TOOL_TIMEOUT_MIN_MS = 1000;
 export const TOOL_TIMEOUT_MAX_MS = 60_000;
-export const TOOL_TIMEOUT_DEFAULT_MS = 15_000;
 export const CALLS_PER_TURN_MAX = 10;
 export const CALLS_PER_TURN_DEFAULT = 3;
 

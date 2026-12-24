@@ -20,7 +20,11 @@ export const OAUTH_TOKEN_TIMEOUT_MS = 10_000;
 export const OAUTH_TOKEN_RESPONSE_MAX_BYTES = 65_536;
 export const OAUTH_TOKEN_MAX_LENGTH = 8192;
 export const OAUTH_EXPIRES_IN_MAX_SECONDS = 315_360_000;
+// invariant(math): the latest plausible expiry date a provider can send, in epoch seconds.
+export const OAUTH_EPOCH_SECONDS_MAX = 100_000_000_000;
+export const OAUTH_DEFAULT_SCOPE_SEPARATOR = ' ';
 export const OAUTH_INVALID_GRANT = 'invalid_grant';
+export const OAUTH_INVALID_CLIENT = 'invalid_client';
 
 /** Refresh a token this long before it runs out. */
 export const OAUTH_REFRESH_SKEW_MS = 60_000;
@@ -40,3 +44,16 @@ export const OAUTH_CLIENT_ID_PATTERN = /^[!-~]{1,256}$/;
 export const OAUTH_SCOPE_PATTERN = /^[!-~]{1,200}$/;
 export const OAUTH_SCOPES_MAX = 32;
 export const OAUTH_TOKEN_PATTERN = /^[!-~]+$/;
+
+/** Where the web app lands after a sign-in that a connect request started: a page it can close. */
+export const OAUTH_CONNECTED_PAGE = '/plugins/connected';
+/** The provider's `iss` on the callback (RFC 9207) is bounded like every other query value. */
+// invariant(wire): an issuer is a URL, and a URL is bounded like every other one we take.
+export const OAUTH_ISSUER_VALUE_MAX = 2048;
+
+/** DI token for the optional port that learns a sign-in started from a connect request has finished. */
+export const OAUTH_SIGN_IN_LISTENER = Symbol('OAUTH_SIGN_IN_LISTENER');
+
+/** The `error` a provider answers when the user said no at its sign-in screen (RFC 6749 section 4.1.2.1). */
+// invariant(protocol): a fixed word defined by the OAuth standard, not a tunable.
+export const PROVIDER_ACCESS_DENIED = 'access_denied';

@@ -484,7 +484,7 @@ export const ZH_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'providers-and-fallback',
           heading: '一次请求，背后有多家提供商',
           paragraphs: [
-            '图像请求可以由 Gemini 图像模型、OpenAI 的 gpt-image-1、xAI 的 Grok Imagine，或运行在你自己硬件上的本地 Stable Diffusion 模型（SDXL-Turbo 和一个 ComfyUI 工作流）来处理。如果选中的提供商失败，请求会转到下一家——先云端、后本地——而不是直接返回错误。',
+            '图像请求可以由 Gemini 图像模型、OpenAI 的 gpt-image-2.6、xAI 的 Grok Imagine，或运行在你自己硬件上的本地 Stable Diffusion 模型（SDXL-Turbo 和一个 ComfyUI 工作流）来处理。如果选中的提供商失败，请求会转到下一家——先云端、后本地——而不是直接返回错误。',
             '如果你自己选定了某个图像模型，就会使用该模型，即使提示词中并没有明显的图像相关关键词。',
           ],
         },
@@ -507,7 +507,7 @@ export const ZH_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: '由哪些模型来生成图像？',
           answer:
-            'Gemini 图像模型、OpenAI 的 gpt-image-1、xAI 的 Grok Imagine，以及本地 Stable Diffusion 模型。其中哪些可用，取决于运营方的配置。',
+            'Gemini 图像模型、OpenAI 的 gpt-image-2.6、xAI 的 Grok Imagine，以及本地 Stable Diffusion 模型。其中哪些可用，取决于运营方的配置。',
         },
         {
           question: '我可以编辑一张已有的图片吗？',

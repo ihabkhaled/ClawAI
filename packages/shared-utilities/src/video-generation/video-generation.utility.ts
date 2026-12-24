@@ -1,11 +1,7 @@
 import { generationRequestText } from '../generation-request/generation-request.utility';
 import {
   VIDEO_ANIMATE_ATTACHED_IMAGE_PATTERNS,
-  VIDEO_ASPECT_RATIO_DEFAULT,
   VIDEO_CAPABILITY_PROVIDER_BY_CONNECTOR,
-  VIDEO_DURATION_SECONDS_DEFAULT,
-  VIDEO_DURATION_SECONDS_MAX,
-  VIDEO_DURATION_SECONDS_MIN,
   VIDEO_REQUEST_PATTERNS,
 } from './video-generation.constants';
 import { VIDEO_OUTPUT_MODEL_PATTERNS_BY_CONNECTOR } from './video-model-catalog.constants';
@@ -50,20 +46,4 @@ export function classifyVideoIntent(message: string, hasAttachedImage = false): 
     (hasAttachedImage &&
       VIDEO_ANIMATE_ATTACHED_IMAGE_PATTERNS.some((pattern) => pattern.test(request)))
   );
-}
-
-/** What the words say about the clip: length and orientation, clamped to what providers accept. */
-export function readVideoRequestOptions(message: string): {
-  durationSeconds: number;
-  aspectRatio: '16:9' | '9:16';
-} {
-  const seconds = /\b(\d{1,2})\s*[- ]?(?:s|sec|secs|second|seconds)\b/iu.exec(message);
-  const requested = seconds === null ? VIDEO_DURATION_SECONDS_DEFAULT : Number(seconds[1]);
-  const durationSeconds = Math.min(
-    VIDEO_DURATION_SECONDS_MAX,
-    Math.max(VIDEO_DURATION_SECONDS_MIN, requested),
-  );
-  const portrait =
-    /\b(?:vertical|portrait|9\s*:\s*16|tiktok|reels?|shorts?|story|stories)\b/iu.test(message);
-  return { durationSeconds, aspectRatio: portrait ? '9:16' : VIDEO_ASPECT_RATIO_DEFAULT };
 }

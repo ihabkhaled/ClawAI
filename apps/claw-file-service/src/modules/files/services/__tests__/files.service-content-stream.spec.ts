@@ -131,6 +131,17 @@ describe('FilesService.sendFileContent', () => {
     expect(files.hasStoredContent).not.toHaveBeenCalled();
   });
 
+  it('answers a generated video, stored as a file only, from the stored file', async () => {
+    files.hasStoredContent.mockResolvedValue(false);
+    row['mimeType'] = 'video/mp4';
+
+    await expect(answer()).resolves.toMatchObject({
+      mimeType: 'video/mp4',
+      content: BYTES.toString('base64'),
+    });
+    expect(files.findStoredContent).not.toHaveBeenCalled();
+  });
+
   it('keeps content null for a row that stores none, as for a file inside an archive', async () => {
     files.hasStoredContent.mockResolvedValue(false);
 

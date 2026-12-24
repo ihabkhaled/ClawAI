@@ -10,7 +10,6 @@ import {
 import { ConsentChoiceKind } from '../../../common/enums/consent-choice.enum';
 import { ConsentRequestErrorCode } from '../../../common/enums/consent-request-error-code.enum';
 import { ConsentRequestState } from '../../../common/enums/consent-request-status.enum';
-import { RiskLevel } from '../../../common/enums/risk-level.enum';
 import {
   CHAT_GRANT_LIST_LIMIT,
   CHAT_GRANT_TTL_MS,
@@ -84,13 +83,25 @@ export class ConsentRequestsService {
   }
 
   /** chat-service waits here. A bounded poll over the database, so any replica can answer. */
-  async wait(userId: string, id: string, waitMs: number): Promise<ConsentRequestView> {
+  async wait(
+    userId: string,
+    id: string,
+    waitMs: number,
+    zeroRetention = false,
+  ): Promise<ConsentRequestView> {
     const deadline = Date.now() + waitMs;
     for (;;) {
       const now = new Date();
       const row = await this.require(userId, id);
       if (effectiveState(row, now) !== ConsentRequestState.PENDING || Date.now() >= deadline) {
-        return toConsentView(row, now);
+        const view = toConsentView(row, now);
+        // A zero-retention turn keeps nothing of what the call would have changed: once the question is settled
+        // (approved, denied or lapsed) its preview is blanked. A still-open question keeps it for the card.
+        if (zeroRetention && view.status !== ConsentRequestState.PENDING) {
+          await this.requests.blankPreview(userId, id, now);
+          return { ...view, argsPreview: '' };
+        }
+        return view;
       }
       const pause = Math.min(CONSENT_WAIT_POLL_MS, Math.max(deadline - Date.now(), 0));
       await new Promise<void>((resolve) => {
@@ -118,7 +129,7 @@ export class ConsentRequestsService {
   private effectOf(row: ConsentRequestRow, body: DecisionBody, now: Date): DecisionEffect {
     if (body.choice === ConsentChoiceKind.ALLOW_CHAT) return this.chatEffect(row, now);
     return body.choice === ConsentChoiceKind.ALWAYS_ALLOW
-      ? this.alwaysEffect(row, body)
+      ? this.alwaysEffect(row)
       : { kind: 'NONE' };
   }
 
@@ -135,15 +146,10 @@ export class ConsentRequestsService {
     };
   }
 
-  private alwaysEffect(row: ConsentRequestRow, body: DecisionBody): DecisionEffect {
+  private alwaysEffect(row: ConsentRequestRow): DecisionEffect {
     const options = optionsFor(row);
+    // A tool that can delete things is never allowed ahead of time: `always` is false for it, confirmed or not.
     if (!options.always) throw this.scopeNotAllowed();
-    if (options.alwaysNeedsConfirmation && !body.confirmDestructive) {
-      throw new BadRequestException({
-        message: 'Always allowing a tool that can delete things needs a second confirmation',
-        errorCode: ConsentRequestErrorCode.CONFIRMATION_REQUIRED,
-      });
-    }
     if (row.installId === null) {
       return {
         kind: 'SERVER_TOOL',
@@ -157,7 +163,7 @@ export class ConsentRequestsService {
       installId: row.installId,
       toolName: row.toolName,
       riskLevel: row.riskLevel,
-      confirmedDestructive: row.riskLevel === RiskLevel.DESTRUCTIVE,
+      confirmedDestructive: false,
     };
   }
 

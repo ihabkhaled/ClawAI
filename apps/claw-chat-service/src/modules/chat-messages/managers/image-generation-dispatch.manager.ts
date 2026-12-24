@@ -16,8 +16,10 @@ import { type AccessControlService } from '../services/access-control.service';
 import {
   imageMaskRefusalResponse,
   readImageMaskRefusalCode,
+  readImageRefusalMax,
   readMaskFileId,
 } from '../utilities/image-mask-refusal.utility';
+import { IMAGE_ADDITIONAL_REFERENCES_MAX } from '../constants/image-generation.constants';
 import { IMAGE_GENERATION_PLAN_FEATURE } from '../constants/plan-feature-refusal.constants';
 import {
   imagePlanRefusalResponse,
@@ -44,6 +46,7 @@ export class ImageGenerationDispatchManager {
     referenceImageBase64?: string;
     referenceImageMimeType?: string;
     referenceFileId?: string;
+    additionalReferences?: NonNullable<ImageGenerateRequest['additionalReferences']>;
   }> {
     const imageFiles = context.fileContents.filter((f) => f.mimeType.startsWith('image/'));
     if (imageFiles.length === 0) {
@@ -71,7 +74,21 @@ export class ImageGenerationDispatchManager {
       // The upload's id, so image-service can re-read the same image on a
       // retry instead of silently regenerating without it.
       referenceFileId: firstImage.id,
+      ...this.additionalReferencesOf(imageFiles.slice(1)),
     };
+  }
+
+  // The pictures after the first, as extra references; none when there is nothing to add.
+  private additionalReferencesOf(
+    rest: AssembledContext['fileContents'],
+  ): Pick<ImageGenerateRequest, 'additionalReferences'> {
+    const references: NonNullable<ImageGenerateRequest['additionalReferences']> = [];
+    for (const file of rest) {
+      if (!file.content) continue;
+      references.push({ base64: file.content, mimeType: file.mimeType, fileId: file.id });
+      if (references.length === IMAGE_ADDITIONAL_REFERENCES_MAX) break;
+    }
+    return references.length === 0 ? {} : { additionalReferences: references };
   }
 
   // A refusal image-service answered with, as the translated notice the user
@@ -100,9 +117,17 @@ export class ImageGenerationDispatchManager {
     }
     const maskRefusal = readImageMaskRefusalCode(response.status, response.data);
     if (maskRefusal !== undefined) {
-      // A refused mask is the user's to fix: a translated notice, not a failure.
-      this.logger.warn(`callImageService: mask refused code=${maskRefusal} user=${userId}`);
-      return imageMaskRefusalResponse(maskRefusal, provider, model, startTime, usedFallback);
+      // A refused mask, too many pictures or a switch that is off is the user's to fix or
+      // wait out: a translated notice, not a failure.
+      this.logger.warn(`callImageService: refused code=${maskRefusal} user=${userId}`);
+      return imageMaskRefusalResponse(
+        maskRefusal,
+        provider,
+        model,
+        startTime,
+        usedFallback,
+        readImageRefusalMax(response.data),
+      );
     }
     if (!response.ok) {
       this.logger.error(
@@ -166,7 +191,8 @@ export class ImageGenerationDispatchManager {
     this.logger.debug(`callImageService: base prompt length=${String(originalPrompt.length)}`);
 
     const reference = await this.prepareImageReference(originalPrompt, context);
-    const { referenceImageBase64, referenceImageMimeType, referenceFileId } = reference;
+    const { referenceImageBase64, referenceImageMimeType, referenceFileId, additionalReferences } =
+      reference;
     const prompt = boundImageGenerationPrompt(reference.prompt);
     const maskFileId = readMaskFileId(lastUserMsg?.metadata);
 
@@ -187,6 +213,7 @@ export class ImageGenerationDispatchManager {
       referenceImageBase64,
       referenceImageMimeType,
       referenceFileId,
+      ...(additionalReferences === undefined ? {} : { additionalReferences }),
       // The drawn mask rides only with a reference image: image-service
       // refuses a mask with nothing to mask (422 IMAGE_MASK_INVALID).
       ...(referenceFileId === undefined || maskFileId === undefined ? {} : { maskFileId }),

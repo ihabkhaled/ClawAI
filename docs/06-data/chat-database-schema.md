@@ -190,3 +190,17 @@ ChatThread (delete)
 
 Deleting a thread removes all its messages and their attachments. It does not lower the user's daily usage
 (`chat_daily_usage`).
+
+---
+
+## payg_pending_finalizes (2026-12-24)
+
+Migration `20261224200000_payg_pending_finalizes` (additive and idempotent, one new table, nothing existing touched). Settles that auth-service has not confirmed, kept here so a restart or deploy cannot lose a charge (`@claw/shared-entitlements` `PaygFinalizeStore`). The same table exists in the chat, file and image databases; it holds ids and counts only, and a replayed row cannot book twice because auth-service books a hold once.
+
+| Column            | Type               | Notes                                                                       |
+| ----------------- | ------------------ | --------------------------------------------------------------------------- |
+| `reservation_id`  | VARCHAR(64), PK    | the auth hold                                                               |
+| `body`, `hold`    | TEXT               | the settle and the hold, as JSON text; a damaged row is skipped, never sent |
+| `attempts`        | INTEGER, default 0 |                                                                             |
+| `first_failed_at` | TIMESTAMP(3)       |                                                                             |
+| `created_at`      | TIMESTAMP(3)       | index                                                                       |

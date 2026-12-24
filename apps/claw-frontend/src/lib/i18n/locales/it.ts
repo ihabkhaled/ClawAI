@@ -37,6 +37,8 @@ import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translat
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
 import { platformModelsIt } from './platform-models/it';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
+import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
+import { PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS } from './plugin-connection-categories-translations';
 import { PLUGIN_CONSENT_TRANSLATIONS } from './plugin-consent-translations';
 import { PLUGIN_IMPORT_TRANSLATIONS } from './plugin-import-translations';
 import { PLUGIN_OAUTH_TRANSLATIONS } from './plugin-oauth-translations';
@@ -73,12 +75,14 @@ import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translatio
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
 import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
+import { videoProjectIt } from './video-project/it';
 
 export const it: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.it,
   pluginsAdminCatalog: PLUGINS_ADMIN_CATALOG_TRANSLATIONS.it,
   pluginChat: PLUGIN_CHAT_TRANSLATIONS.it,
   pluginConsent: PLUGIN_CONSENT_TRANSLATIONS.it,
+  pluginConnect: PLUGIN_CONNECT_TRANSLATIONS.it,
   threadTime: THREAD_TIME_TRANSLATIONS.it,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.it,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.it,
@@ -91,6 +95,7 @@ export const it: TranslationDictionary = {
   pluginImport: PLUGIN_IMPORT_TRANSLATIONS.it,
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.it,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.it,
+  pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.it,
   featureAccess: featureAccessIt,
   deepResearchPlan: deepResearchPlanIt,
   platformModels: platformModelsIt,
@@ -1394,6 +1399,14 @@ export const it: TranslationDictionary = {
     provenanceLatency: 'Latenza',
     provenanceInputTokens: 'Token di input',
     provenanceOutputTokens: 'Token di output',
+    provenanceRunInputTokens: 'Token di input, intera richiesta',
+    provenanceRunOutputTokens: 'Token di output, intera richiesta',
+    provenanceRunSteps: 'Passaggi del modello',
+    provenanceLastStepInputTokens:
+      'Token di input, ultimo passaggio (ciò che conteneva la finestra del modello)',
+    provenanceLastStepOutputTokens: 'Token di output, ultimo passaggio',
+    provenanceRunNote:
+      "Ogni passaggio invia di nuovo l'intera conversazione al modello, quindi il totale della richiesta è maggiore di quello dell'ultimo passaggio.",
     provenanceEstimatedCost: 'Costo stimato',
     provenanceRoutingMode: 'Modalità di routing',
     provenanceFallbackUsed: 'Fallback utilizzato',
@@ -1447,6 +1460,15 @@ export const it: TranslationDictionary = {
         invalid: "La maschera non corrisponde all'immagine. Ridisegnala, poi invia.",
         notSupported:
           "Il modello selezionato non può modificare solo una parte di un'immagine. Scegli un modello di modifica immagini che supporti le maschere, oppure invia senza maschera.",
+        tooMany:
+          'Questo modello può usare al massimo {max} immagini. Rimuovine alcune e invia di nuovo.',
+        tooManyNoMax:
+          'Hai allegato più immagini di quante questo modello ne possa usare. Rimuovine alcune e invia di nuovo.',
+        picturesOff: 'La generazione di immagini è disattivata al momento. Riprova più tardi.',
+        contentNotAllowed:
+          'Questa richiesta chiede contenuti che non creiamo: contenuti sessuali con persone reali, o contenuti sessuali, abusivi o di sfruttamento con minori.',
+        contentCheckUnavailable:
+          'Il controllo di sicurezza non è disponibile al momento, quindi il video non è stato avviato e non è stato addebitato nulla. Riprova tra poco.',
       },
     },
     attachFiles: 'Allega file',
@@ -5205,6 +5227,7 @@ export const it: TranslationDictionary = {
   highlightPlans: highlightPlansIt,
   highlights: highlightsIt,
   speechCosts: speechCostsIt,
+  videoProject: videoProjectIt,
   live: LIVE_TRANSLATIONS.it,
   mediaUi: MEDIA_UI_TRANSLATIONS.it,
   smartRouterAdmin: SMART_ROUTER_ADMIN_TRANSLATIONS.it,

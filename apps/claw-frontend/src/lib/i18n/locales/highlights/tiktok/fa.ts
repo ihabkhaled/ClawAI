@@ -50,10 +50,10 @@ export const highlightsTiktokFa: HighlightTiktokLocaleTranslation = {
     privacyLabel: 'چه کسی این ویدیو را ببیند',
     privacyPlaceholder: 'بیننده‌ها را انتخاب کنید',
     unauditedNote:
-      'فقط «فقط من» ممکن است: TikTok هنوز برنامه ClawAI را بررسی نکرده است. حساب TikTok شما هم هنگام انتشار باید خصوصی باشد.',
+      'TikTok هنوز ممیزی ClawAI برای انتشار عمومی را تمام نکرده است، بنابراین فعلاً فقط «فقط من» ممکن است و حساب TikTok شما هنگام انتشار باید خصوصی باشد. برای انتشار عمومی، کلیپ را دانلود کنید و خودتان در TikTok بارگذاری کنید.',
     brandedPrivateNote: 'نمایش محتوای تبلیغاتی برند نمی‌تواند خصوصی باشد.',
     brandedUnaudited:
-      'هنوز در دسترس نیست: محتوای تبلیغاتی نمی‌تواند خصوصی باشد و تا بررسی TikTok فقط پست خصوصی ممکن است.',
+      'هنوز در دسترس نیست: محتوای تبلیغاتی نمی‌تواند خصوصی باشد و تا پایان ممیزی ClawAI توسط TikTok فقط پست خصوصی ممکن است.',
     interactionsTitle: 'اجازه به کاربران برای',
     allowComment: 'نظر دادن',
     allowDuet: 'دوئت',
@@ -107,7 +107,30 @@ export const highlightsTiktokFa: HighlightTiktokLocaleTranslation = {
     postedAt: 'منتشرشده در {time}',
     cancel: 'لغو پست',
     cancelError: 'پست لغو نشد.',
-    failReason: 'دلیل TikTok: {reason}',
+    failReason:
+      'چند دقیقه دیگر دوباره امتحان کنید، یا کلیپ را دانلود و در TikTok بارگذاری کنید. کد برای پشتیبانی: {reason}',
+    failReasons: {
+      unaudited:
+        'TikTok هنوز ممیزی ClawAI برای انتشار عمومی را تمام نکرده و فعلاً فقط انتشار خصوصی را می‌پذیرد. با گزینهٔ «فقط من» و حساب TikTok خصوصی منتشر کنید، یا کلیپ را دانلود کنید و خودتان در TikTok بارگذاری کنید.',
+      domainNotVerified:
+        'TikTok نتوانست نشانی دانلود ClawAI را تأیید کند. این مشکل راه‌اندازی از سمت ماست، نه شما. فعلاً کلیپ را دانلود و در TikTok بارگذاری کنید.',
+      videoPullFailed: 'TikTok نتوانست کلیپ را دانلود کند. چند دقیقهٔ دیگر دوباره امتحان کنید.',
+      privacyMismatch:
+        'گزینهٔ مخاطبی که انتخاب کردید دیگر در حساب TikTok شما در دسترس نیست. تنظیمات حریم خصوصی TikTok را بررسی کنید و دوباره منتشر کنید.',
+      tooManyPosts:
+        'حساب TikTok شما به سقف روزانهٔ انتشار از طریق برنامه‌ها رسیده است. فردا دوباره امتحان کنید.',
+      banned:
+        'TikTok اجازه نمی‌دهد این حساب از طریق برنامه‌ها منتشر کند. کلیپ را خودتان در TikTok بارگذاری کنید.',
+      userCap:
+        'TikTok به سقف روزانهٔ انتشار ClawAI رسیده است. فردا دوباره امتحان کنید، یا کلیپ را دانلود و در TikTok بارگذاری کنید.',
+      rateLimit: 'TikTok از ClawAI خواست آهسته‌تر عمل کند. چند دقیقهٔ دیگر دوباره امتحان کنید.',
+      videoRejected:
+        'TikTok این فایل ویدیو را نپذیرفت (قالب، مدت یا نرخ فریم). کلیپ را دانلود کنید و در TikTok بارگذاری کنید.',
+      reconnect:
+        'TikTok دیگر اجازه نمی‌دهد ClawAI از طرف شما منتشر کند. حساب TikTok را دوباره وصل کنید.',
+      cancelledAtTikTok: 'انتشار در TikTok لغو شد.',
+      tiktokSide: 'TikTok خودش خطا داشت. چند دقیقهٔ دیگر دوباره منتشر کنید.',
+    },
     processingHint: 'TikTok در حال پردازش ویدیو است. ممکن است چند دقیقه طول بکشد.',
     publishedHint: 'دیده شدن آن در نمایه ممکن است چند دقیقه طول بکشد.',
     untitledClip: 'کلیپ بدون متن',
@@ -133,9 +156,9 @@ export const highlightsTiktokFa: HighlightTiktokLocaleTranslation = {
     tiktokSecretRequired: 'رمز این کلید کلاینت را وارد کنید.',
     tiktokPullUrlPrefix: 'نشانی دانلودی که TikTok باید دامنه‌اش را تأیید کند',
     tiktokCopyPullUrl: 'کپی نشانی دانلود',
-    tiktokAudited: 'TikTok این برنامه را ممیزی کرده است',
+    tiktokAudited: 'TikTok ممیزی Content Posting API را تأیید کرده است',
     tiktokAuditedHint:
-      'فقط پس از اعلام TikTok مبنی بر قبولی ممیزی Content Posting API روشن کنید. تا آن زمان فقط پست «فقط من» پذیرفته می‌شود.',
+      'این ممیزی Content Posting API در TikTok است، نه بررسی برنامه: برنامهٔ تأییدشده هم ممکن است هنوز ممیزی نشده باشد. تا زمانی که TikTok اعلام نکرده ممیزی گذرانده شده، آن را خاموش نگه دارید. تا وقتی خاموش است فقط انتشار «فقط من» پذیرفته می‌شود و اگر TikTok انتشار عمومی را رد کند، ClawAI خودش آن را خاموش می‌کند.',
     tiktokNotConfigured: 'پیکربندی نشده: در انتظار کلید کلاینت و رمز TikTok',
     tiktokMissingKey: 'کلید کلاینت وارد نشده است.',
     tiktokMissingRedirect:
@@ -150,7 +173,8 @@ export const highlightsTiktokFa: HighlightTiktokLocaleTranslation = {
     tiktokStep4:
       'در URL properties دامنه نشانی دانلود زیر را تأیید کنید (شکل دامنه، رکورد DNS TXT).',
     tiktokStep5: 'کلید کلاینت و رمز را اینجا بچسبانید، برنامه را روشن و ذخیره کنید.',
-    tiktokStep6: 'درخواست ممیزی بدهید و گزینه ممیزی را فقط پس از قبولی روشن کنید.',
+    tiktokStep6:
+      'برای ممیزی Content Posting API (جدا از بررسی برنامه) درخواست بدهید و کلید ممیزی را فقط پس از اعلام TikTok روشن کنید.',
     tiktokScheduleMaxGapMinutes: 'TikTok: بیشترین فاصله پست‌ها (دقیقه)',
     tiktokDefaultGapMinutes: 'TikTok: فاصله پیشنهادی پست‌ها (دقیقه)',
     tiktokScheduleMaxHoldHours: 'TikTok: بیشترین انتظار تا انتشار (ساعت)',
@@ -181,7 +205,8 @@ export const highlightsTiktokFa: HighlightTiktokLocaleTranslation = {
     tiktokDisclosureInvalid: 'گزینه‌های اعلام محتوا را بررسی کنید.',
     tiktokConsentRequired: 'پیش از انتشار متن را بپذیرید.',
     tiktokClipTooLong: 'یکی از کلیپ‌ها بلندتر از حد مجاز این حساب است.',
-    tiktokPrivateOnly: 'تا بررسی TikTok فقط پست «فقط من» از حساب خصوصی ممکن است.',
+    tiktokPrivateOnly:
+      'TikTok هنوز ممیزی ClawAI برای انتشار عمومی را تمام نکرده است. فعلاً فقط انتشار «فقط من» از حساب خصوصی TikTok کار می‌کند، یا کلیپ را دانلود و در TikTok بارگذاری کنید.',
     tiktokDuplicate: 'این کلیپ برای این حساب در انتظار است یا منتشر شده.',
     tiktokPendingLimit: 'پست‌های در انتظار زیادند. یکی را لغو کنید یا صبر کنید.',
     tiktokHoldExpired: 'پست به‌موقع ارسال نشد و متوقف شد.',

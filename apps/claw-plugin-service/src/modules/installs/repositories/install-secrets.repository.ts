@@ -51,10 +51,22 @@ export class InstallSecretsRepository {
     return { toolName: row.toolName, level: RiskLevel[row.level], grantedAt: row.grantedAt };
   }
 
+  /**
+   * Withdraws a standing "always allow": the stored grant, the tool's ALWAYS permission row AND its "allow
+   * for this chat" grants, in one transaction, because any one alone keeps the tool running unasked. A NEVER
+   * or ASK rule stays.
+   */
   async deleteConsent(installId: string, toolName: string): Promise<boolean> {
-    const result = await this.prisma.pluginToolConsent.deleteMany({
-      where: { installId, toolName },
+    return this.prisma.$transaction(async (tx) => {
+      const result = await tx.pluginToolConsent.deleteMany({ where: { installId, toolName } });
+      const rules = await tx.pluginToolPermission.deleteMany({
+        where: { installId, toolName, permission: 'ALWAYS' },
+      });
+      // A chat grant (`targetKey` is the install id) would keep a write running unasked for up to 24 h.
+      const chat = await tx.pluginChatConsent.deleteMany({
+        where: { targetKey: installId, toolName },
+      });
+      return result.count > 0 || rules.count > 0 || chat.count > 0;
     });
-    return result.count > 0;
   }
 }

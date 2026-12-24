@@ -11,6 +11,7 @@ import { type Mock, vi } from 'vitest';
 import { type ChatMessage, MessageRole } from '../../../../generated/prisma';
 import { ArchiveTurnManager } from '../../../chat-messages/managers/archive-turn.manager';
 import { LinkFileTurnManager } from '../../../chat-messages/managers/link-file-turn.manager';
+import type { PlatformFirstManager } from '../../../chat-messages/managers/platform-first.manager';
 import type { FileRenderBody } from '../../../chat-messages/types/file-render.types';
 import type { FileContentCandidate } from '../../../chat-messages/types/file-writer.types';
 import type { WorkbookCells } from '../../../chat-messages/types/workbook-cells.types';
@@ -68,6 +69,8 @@ export type HarnessOptions = {
   cells?: WorkbookCells;
   /** Replaces the converter's answers, one per call. */
   jobs?: FileTransformResult[][];
+  /** The step that hands a turn to a connected platform; absent when no platform is wired. */
+  platformFirst?: PlatformFirstManager;
 };
 
 export function file(id: string, filename: string): FileLibraryItem {
@@ -313,7 +316,15 @@ export function buildHarness(
   const maker = new FileMakerManager(transforms, links, edits, chains);
   const dispatch = new FileDispatchManager(transforms, links, platform, maker, access);
   const fileLibrary = new FileLibraryManager(library as never, tokens as never, messages as never);
-  const manager = new FileTurnManager(archives, links, refs, dispatch, fileLibrary);
+  const manager = new FileTurnManager(
+    archives,
+    links,
+    refs,
+    dispatch,
+    fileLibrary,
+    undefined,
+    options.platformFirst,
+  );
 
   const say = (role: MessageRole, content: string, metadata: object | null = null): ChatMessage => {
     const row = {

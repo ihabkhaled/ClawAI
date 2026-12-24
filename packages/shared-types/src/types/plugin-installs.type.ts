@@ -139,6 +139,9 @@ export interface PluginSettingView {
   key: string;
   value: PluginSettingValue;
   updatedAt: string | null;
+  /** The allowed range of a whole-number setting, from the service's own rule; absent for a switch. */
+  min?: number;
+  max?: number;
 }
 
 export interface UpdatePluginSettingsRequest {

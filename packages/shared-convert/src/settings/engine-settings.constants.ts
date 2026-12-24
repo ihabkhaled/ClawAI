@@ -1,6 +1,8 @@
 import type { SettingDefinition, SettingsRegistry, SettingType } from '@claw/shared-settings';
 import { FileEngineId } from '@claw/shared-types';
 
+import { assembleSettings } from './assemble.settings';
+import { motionSettings } from './motion.settings';
 import { archiveSettings } from './archive.settings';
 import { convertAudioSettings } from './audio.settings';
 import { compareSettings } from './compare.settings';
@@ -20,8 +22,10 @@ export const ENGINE_SETTINGS: ReadonlyMap<FileEngineId, readonly SettingsRegistr
   [FileEngineId.AUDIO, [convertAudioSettings]],
   [FileEngineId.COMPARE, [compareSettings, dataEngineSettings]],
   [FileEngineId.DATA, [dataEngineSettings]],
+  [FileEngineId.ASSEMBLE, [assembleSettings]],
   [FileEngineId.IMAGE, [imageEngineSettings]],
   [FileEngineId.MAIL_MERGE, [mailMergeSettings, dataEngineSettings]],
+  [FileEngineId.MOTION, [motionSettings]],
   [FileEngineId.OCR, [ocrSettings, ocrLanguageSettings]],
   [FileEngineId.OFFICE_EDIT, [officeEditSettings]],
   [FileEngineId.PDF, [pdfSettings]],
@@ -37,8 +41,10 @@ export const ENGINE_SWITCHES: ReadonlyMap<
   [FileEngineId.AUDIO, convertWorkerSettings.settings.audioEnabled],
   [FileEngineId.COMPARE, compareSettings.settings.enabled],
   [FileEngineId.DATA, dataEngineSettings.settings.enabled],
+  [FileEngineId.ASSEMBLE, assembleSettings.settings.enabled],
   [FileEngineId.IMAGE, imageEngineSettings.settings.enabled],
   [FileEngineId.MAIL_MERGE, mailMergeSettings.settings.enabled],
+  [FileEngineId.MOTION, motionSettings.settings.enabled],
   [FileEngineId.OCR, ocrSettings.settings.enabled],
   [FileEngineId.OFFICE_EDIT, officeEditSettings.settings.enabled],
   [FileEngineId.PDF, pdfSettings.settings.enabled],

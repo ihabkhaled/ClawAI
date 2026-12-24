@@ -103,7 +103,48 @@ export const AUDIO_PRICE_TABLE: readonly AudioPriceEntry[] = [
     outputMicroUsd: 0,
     seeded: false,
   },
-  { model: 'lyria-3.5', unit: 'PER_SONG', inputMicroUsd: 80_000, outputMicroUsd: 0, seeded: false },
+  // Seed v22 (2026-12-24). The 20% margin is NOT here: image-service sends units, auth prices them
+  // (PLAN-V2 section 4.2). Music carries it there (V20), speech does not (owner decision 4).
+  { model: 'lyria-3.5', unit: 'PER_SONG', inputMicroUsd: 80_000, outputMicroUsd: 0, seeded: true },
+  { model: 'lyria-4', unit: 'PER_SONG', inputMicroUsd: 100_000, outputMicroUsd: 0, seeded: true },
+  // xAI text to speech called direct (connector GROK): $15 per 1M characters. `grok-tts` is OUR price
+  // key, xAI publishes no model id for it.
+  {
+    model: 'grok-tts',
+    unit: 'PER_MILLION_CHARACTERS',
+    inputMicroUsd: 15_000_000,
+    outputMicroUsd: 0,
+    seeded: true,
+  },
+  // Speech through the OpenRouter connector, per character (OpenRouter's public catalogue, 2026-12-24).
+  {
+    model: 'elevenlabs/eleven-v4-turbo',
+    unit: 'PER_MILLION_CHARACTERS',
+    inputMicroUsd: 40_000_000,
+    outputMicroUsd: 0,
+    seeded: true,
+  },
+  {
+    model: 'elevenlabs/eleven-v4',
+    unit: 'PER_MILLION_CHARACTERS',
+    inputMicroUsd: 80_000_000,
+    outputMicroUsd: 0,
+    seeded: true,
+  },
+  {
+    model: 'x-ai/grok-voice-tts-1.0',
+    unit: 'PER_MILLION_CHARACTERS',
+    inputMicroUsd: 15_000_000,
+    outputMicroUsd: 0,
+    seeded: true,
+  },
+  {
+    model: 'qwen/qwen-audio-3.1-tts-plus',
+    unit: 'PER_MILLION_CHARACTERS',
+    inputMicroUsd: 30_000_000,
+    outputMicroUsd: 0,
+    seeded: true,
+  },
 ];
 
 /** OpenAI models metered per CHARACTER sent (`ttsPerCharacterMicroUsd`). */

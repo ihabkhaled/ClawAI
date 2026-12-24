@@ -7,8 +7,8 @@ export type ToolRequest = {
   /** The job's scratch directory: cwd, HOME and TMPDIR of the tool. */
   cwd: string;
   timeoutMs: number;
-  /** Written to the tool's standard input: the way a password reaches a tool with no file option. */
-  stdin?: string;
+  /** Written to the tool's standard input: a password for a tool with no file option, or frames piped to ffmpeg. */
+  stdin?: string | Uint8Array;
   /** Memory cap (RLIMIT_DATA, Linux through prlimit). An address-space cap would kill vp9. */
   maxMemoryBytes?: number;
   /** Largest single file the tool may write (Linux, through prlimit). */

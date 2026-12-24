@@ -1,4 +1,4 @@
-/** One per matrix file under `matrix/`. Slideshows run on `video` (same queue, same limits). */
+/** One per matrix file under `matrix/`. Slideshows run on `video` (same queue, same limits). `motion` and `assemble` are the two heavy engines: asked for by name, one at a time. */
 export enum FileEngineId {
   CREATE = 'create',
   DATA = 'data',
@@ -17,4 +17,8 @@ export enum FileEngineId {
   COMPARE = 'compare',
   MAIL_MERGE = 'mail-merge',
   TRANSLATE = 'translate',
+  /** A drawn video from a storyboard. Heavy: asked for by name, one at a time. */
+  MOTION = 'motion',
+  /** Clips, voice and music joined into one video. Heavy: asked for by name, one at a time. */
+  ASSEMBLE = 'assemble',
 }

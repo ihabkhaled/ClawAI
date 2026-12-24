@@ -68,6 +68,7 @@ const INHERITS: Record<string, string> = {
   'components/plugins/plugins-nav.tsx': IN_PORTAL,
   'components/routing/decision-detail-drawer.tsx': IN_PORTAL,
   'components/routing/router-model-detail-drawer.tsx': IN_PORTAL,
+  'components/video-project/video-project-header.tsx': PAGE_PART,
 };
 
 function tsxFiles(directory: string): string[] {

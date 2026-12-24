@@ -18,7 +18,7 @@ curl -s -H "Authorization: Bearer $TOKEN" \
   http://localhost:4000/api/v1/llamacpp/hardware | jq .
 
 # Tail the service logs
-./scripts/claw.sh logs -f claw-llamacpp-service
+./scripts/claw.sh logs llamacpp-service
 ```
 
 ## Symptoms → Fixes

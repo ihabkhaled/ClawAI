@@ -532,3 +532,39 @@ Read on 2026-10-31 from production. Stored as `source: SEED`, `confidence: ESTIM
 | HUGGINGFACE | CohereLabs/tiny-aya-water                                   | 0.05      | 0.1        | ESTIMATE: 3B model, size tier <=4B                                            |
 | NVIDIANIM   | 01-ai/yi-large                                              | 3         | 3          | 01.AI list price                                                              |
 | NVIDIANIM   | zyphra/zamba2-7b-instruct                                   | 0.1       | 0.2        | ESTIMATE: size tier 5-14B                                                     |
+
+## Six Gemini ids with no price row (checked 2026-12-24)
+
+No row was added. Source: Google's public Gemini API pages, read 2026-12-24
+(`ai.google.dev/gemini-api/docs/pricing` now redirects to `aistudio.google.com/docs/pricing`).
+
+| Id                         | What Google says                                                                                | Why there is no row                                                          |
+| -------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `gemini-3.7-flash`         | Deprecated; requests are routed to `gemini-3.8-flash` (changelog, 2026-10-08)                   | No price of its own, and the pages do not say at which rate it is billed     |
+| `gemini-3.5-flash`         | Deprecated; requests are routed to `gemini-3.6-flash` (changelog, 2026-10-08)                   | Same                                                                         |
+| `gemma-4-31b-it`           | Pricing page: input and output "Free of charge" (free tier), paid tier "Not available"          | A 0 / 0 row is read by auth as unpriced, so a credit-metered call is refused |
+| `gemma-4-26b-a4b-it`       | Same                                                                                            | Same                                                                         |
+| `gemini-pro-latest`        | Last documented target: `gemini-3-pro-preview` (changelog, 2026-01-21), a model since shut down | Current target not published                                                 |
+| `gemini-flash-lite-latest` | No target published                                                                             | Current target not published                                                 |
+
+Until a row exists, routing charges a fallback: the dearest priced TEXT row of the provider. Since
+2026-12-24 image, video, audio, live and transcription models never stand in, also when they bill per
+token; before, an unpriced Gemini chat model was priced by an image model ($2 in / $120 out).
+
+`gemini-3.7-flash` has a standard price on Google Cloud's Vertex AI page ($0.75 / $3.75, then $1.50 /
+$7.50 from 2027-01-01). No row: we call the Gemini Developer API (`generativelanguage.googleapis.com`),
+where Google routes that id to 3.8 Flash and states no billing rate.
+
+A row under a `-latest` alias does not move when Google moves the alias: the price stays until a new seed
+version or an administrator publishes another. Google announces a move by email two weeks ahead
+(`aistudio.google.com/docs/models`, "Latest"). Publish prices for the versioned id where possible.
+
+## gpt-5.6-sol corrected (2026-12-24, seed v23)
+
+| Per million tokens           | Before        | After         |
+| ---------------------------- | ------------- | ------------- |
+| Input / cached / output      | 4 / 0.40 / 20 | 5 / 0.50 / 30 |
+| Cache write                  | 5             | 6.25          |
+| Above 272K input, same order | 8 / 0.80 / 30 | 10 / 1 / 45   |
+
+Source: developers.openai.com/api/docs/pricing and /api/docs/models/gpt-5.6-sol, read 2026-12-24.

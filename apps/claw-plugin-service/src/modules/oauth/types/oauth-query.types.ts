@@ -9,4 +9,4 @@ export type CredentialChange = Partial<SealedTokenSet> & { refreshLockedUntil: D
 
 export type InstallOAuthRow = { slug: string; manifest: unknown };
 
-export type ServerOAuthRow = { slug: string; authKind: string; oauthConfig: unknown };
+export type ServerOAuthRow = { slug: string; url: string; authKind: string; oauthConfig: unknown };

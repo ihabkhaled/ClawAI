@@ -222,10 +222,10 @@ npm run prisma:generate  # regenerate Prisma client
 ## Docker rebuild
 
 ```bash
-./scripts/claw.sh stop payment-service
-./scripts/claw.sh rm -f payment-service
+docker stop claw-payment-service
+docker rm claw-payment-service
 docker rmi claw-payment-service
-./scripts/claw.sh up -d --build payment-service
+./scripts/claw.sh service:rebuild payment-service
 ```
 
 ## All standard backend rules apply

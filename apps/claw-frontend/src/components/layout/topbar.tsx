@@ -8,6 +8,7 @@ import { NotificationBell } from '@/components/notifications/notification-bell';
 import { TourLauncher } from '@/components/tour/tour-launcher';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
+import { APP_VERSION } from '@/constants';
 import { CopyrightNoticeVariant } from '@/enums/copyright-notice-variant.enum';
 import { useTopbarTitle } from '@/hooks/layout/use-topbar-title';
 import { useTranslation } from '@/lib/i18n';
@@ -75,7 +76,18 @@ export function Topbar() {
               </h1>
             ) : null}
           </div>
-          <CopyrightNotice variant={CopyrightNoticeVariant.COMPACT} />
+          {/* Shown at every width. On a narrow bar the version wraps under the notice, uncut. */}
+          <div className="flex w-full min-w-0 flex-wrap items-center gap-x-2">
+            <CopyrightNotice variant={CopyrightNoticeVariant.COMPACT} />
+            <bdi
+              dir="ltr"
+              title={t('common.brandVersion', { version: APP_VERSION })}
+              data-testid="topbar-version"
+              className="text-muted-foreground touch:text-xs text-[10px] leading-4 whitespace-nowrap max-[359px]:!text-[10px]"
+            >
+              {`v${APP_VERSION}`}
+            </bdi>
+          </div>
         </div>
       </div>
       <div className="flex min-w-0 shrink-0 items-center gap-0.5 sm:gap-2">

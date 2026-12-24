@@ -23,6 +23,42 @@ describe('RuntimeProtocolService', () => {
     expect(Object.isFrozen(service.getDescriptor().features)).toBe(true);
   });
 
+  it('adds the start fields only for a client that asks for them', () => {
+    const service = new RuntimeProtocolService();
+
+    expect(service.getDescriptor('start-fields')).toEqual({
+      ...service.getDescriptor(),
+      startFields: {
+        workspaceContext: true,
+        research: true,
+        routingMode: true,
+        clientIntent: true,
+        readOnly: true,
+      },
+    });
+  });
+
+  // Every extension up to 1.151 rejects the whole answer on one unknown key and then uses the old engine.
+  it.each([undefined, '', 'other', ['start-fields'], { a: 'start-fields' }])(
+    'sends only the original keys when the client asks for %j',
+    (include) => {
+      const descriptor = new RuntimeProtocolService().getDescriptor(include);
+
+      expect(Object.keys(descriptor.features).sort()).toEqual([
+        'capabilityManifest',
+        'orderedRunEvents',
+        'toolExecution',
+      ]);
+      expect(Object.keys(descriptor).sort()).toEqual([
+        'features',
+        'limits',
+        'preferred',
+        'transports',
+        'versions',
+      ]);
+    },
+  );
+
   it('returns the same side-effect-free descriptor instance', () => {
     const service = new RuntimeProtocolService();
 

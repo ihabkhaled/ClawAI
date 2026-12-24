@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 
+import { CallEffect } from '../../../common/enums/call-effect.enum';
 import { AuthKind } from '../../../common/enums/auth-kind.enum';
 import { InvokeErrorCode } from '../../../common/enums/invoke-error-code.enum';
 import { InvokeOutcome } from '../../../common/enums/invoke-outcome.enum';
@@ -11,7 +12,7 @@ import { CredentialCryptoManager } from '../../installs/managers/credential-cryp
 import { type McpFailure } from '../../mcp-servers/errors/mcp-failure.error';
 import { McpClientManager } from '../../mcp-servers/managers/mcp-client.manager';
 import { McpEndpointManager } from '../../mcp-servers/managers/mcp-endpoint.manager';
-import { type McpEndpoint } from '../../mcp-servers/types/mcp-client.types';
+import { type McpDiscovery, type McpEndpoint } from '../../mcp-servers/types/mcp-client.types';
 import { buildCredentialHeaders } from '../../mcp-servers/utilities/credential-header.utility';
 import { mcpFailureFromEgress } from '../../mcp-servers/utilities/mcp-failure-from-egress.utility';
 import { OAuthTokenManager } from '../../oauth/managers/oauth-token.manager';
@@ -51,11 +52,15 @@ export class McpExecutorManager {
         InvokeErrorCode.CREDENTIAL_UNREADABLE,
         'The credential for this server is missing.',
         false,
+        CallEffect.NOT_SENT,
       );
     }
     try {
       const result = await this.client.callTool(endpoint, {
-        remoteName: target.kind === TargetKind.SERVER ? target.remoteName : target.toolName,
+        remoteName:
+          target.kind === TargetKind.SERVER
+            ? target.remoteName
+            : (target.remoteName ?? target.toolName),
         args,
         timeoutMs: context.timeoutMs,
         maxResultBytes: context.maxResultBytes,
@@ -79,6 +84,7 @@ export class McpExecutorManager {
 
   private fromFailure(failure: McpFailure, target: CatalogTarget | ServerTarget): ExecutionResult {
     this.logger.warn(`fromFailure: ${target.slug} ${failure.kind} ${failure.detail}`);
+    const effect = failure.effect ?? undefined;
     switch (failure.kind) {
       case McpFailureKind.TIMEOUT:
         return this.fail(
@@ -86,6 +92,7 @@ export class McpExecutorManager {
           InvokeErrorCode.TIMED_OUT,
           'The server took too long to answer.',
           true,
+          effect,
         );
       case McpFailureKind.ABORTED:
         return this.fail(
@@ -93,6 +100,7 @@ export class McpExecutorManager {
           InvokeErrorCode.ABORTED,
           'The call was cancelled.',
           false,
+          effect,
         );
       case McpFailureKind.OVERSIZED:
         return this.fail(
@@ -100,6 +108,7 @@ export class McpExecutorManager {
           InvokeErrorCode.RESULT_TOO_LARGE,
           'The server answered with more data than allowed.',
           false,
+          effect,
         );
       case McpFailureKind.REJECTED:
         return this.fail(
@@ -107,6 +116,7 @@ export class McpExecutorManager {
           InvokeErrorCode.TOOL_FAILED,
           'The server answered in a way that could not be used.',
           true,
+          effect,
         );
       default:
         return this.fail(
@@ -114,6 +124,7 @@ export class McpExecutorManager {
           InvokeErrorCode.TOOL_FAILED,
           'The server could not be reached.',
           true,
+          effect,
         );
     }
   }
@@ -130,24 +141,52 @@ export class McpExecutorManager {
         authKind: target.authKind,
       });
     }
-    const runtime = target.manifest.runtime;
+    return this.catalogEndpoint({
+      userId,
+      installId: target.installId,
+      manifest: target.manifest,
+      credential: target.credential,
+    });
+  }
+
+  /**
+   * The endpoint (address and this user's credential headers) of one catalog install, or null while the
+   * user has not signed in. The credential is opened here for one request and never leaves.
+   */
+  async catalogEndpoint(input: {
+    userId: string;
+    installId: string | null;
+    manifest: CatalogTarget['manifest'];
+    credential: CatalogTarget['credential'];
+  }): Promise<McpEndpoint | null> {
+    const { manifest, userId, installId } = input;
+    const runtime = manifest.runtime;
     if (runtime.kind !== RuntimeKind.MCP_REMOTE) return null;
-    if (target.manifest.auth.kind === AuthKind.NONE) {
+    if (manifest.auth.kind === AuthKind.NONE) {
       return { url: runtime.server.url, headers: {} };
     }
-    if (target.manifest.auth.kind === AuthKind.OAUTH2_PKCE) {
-      return this.signedInEndpoint(runtime.server.url, userId, target.installId);
+    if (manifest.auth.kind === AuthKind.OAUTH2_PKCE) {
+      return this.signedInEndpoint(runtime.server.url, userId, installId);
     }
-    const sealed = target.credential;
+    const sealed = input.credential;
     const value =
-      sealed === null || target.installId === null
+      sealed === null || installId === null
         ? null
-        : this.crypto.open(sealed.ciphertext, userId, target.installId);
+        : this.crypto.open(sealed.ciphertext, userId, installId);
     if (sealed === null || value === null) return null;
     return {
       url: runtime.server.url,
       headers: buildCredentialHeaders(sealed.kind, sealed.headerName, value),
     };
+  }
+
+  /** One bounded tools/list with this user's own connection. Null while they are not signed in. */
+  async discoverFor(
+    input: Parameters<McpExecutorManager['catalogEndpoint']>[0],
+    signal?: AbortSignal,
+  ): Promise<McpDiscovery | null> {
+    const endpoint = await this.catalogEndpoint(input);
+    return endpoint === null ? null : this.client.discover(endpoint, signal);
   }
 
   /** Null until the user has signed in to this install, or when the sign-in has died. */
@@ -172,7 +211,15 @@ export class McpExecutorManager {
     errorCode: InvokeErrorCode,
     text: string,
     serverFault: boolean,
+    effect?: CallEffect,
   ): ExecutionResult {
-    return { outcome, text, errorCode, serverFault, truncated: false };
+    return {
+      outcome,
+      text,
+      errorCode,
+      serverFault,
+      truncated: false,
+      ...(effect === undefined ? {} : { effect }),
+    };
   }
 }

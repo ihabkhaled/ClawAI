@@ -191,3 +191,8 @@ model was sent a 16.7k-token prompt.
     AUTO does not ask the plan again. A local pick is never swapped for a cloud
     model. A new routing path or a new access mode gets a case in
     `routing.plan-gate.spec.ts`.
+
+## The admin routing sync waits for the owner (2026-11-28)
+
+Do not run the routing registry Sync in the admin pages without the owner's yes: it adds many models to the AUTO candidates and publishes
+provider prices, so it changes routing and money.

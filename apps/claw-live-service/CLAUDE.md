@@ -427,7 +427,7 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
   locks and conditional updates (two tests fail with the advisory locks removed). Run it after any change to a
   repository here. Google is faked only by overriding the DI token in a spec: never add a setting that can move it.
 
-## Highlight Studio TikTok posting (ADR-314, 2026-12-22: built, tested on a fake TikTok, never run against TikTok)
+## Highlight Studio TikTok posting (ADR-314, 2026-12-22: live; only "Only me" posts have worked, public posting waits for the audit)
 
 `modules/highlights/tiktok`. Setup: [runbook](../../docs/11-runbooks/runbook-tiktok-publish-setup.md). Off until the
 Highlight feature is on AND an administrator enables a configured app (`PUT highlights/admin/tiktok-app`).
@@ -454,7 +454,11 @@ Highlight feature is on AND an administrator enables a configured app (`PUT high
 - **A gate that closes mid-send holds the post** (`QUEUED`, same time); it never fails it.
 - **TikTok's audit rules are server-enforced** at queue and again at send: privacy from the creator's own options with
   no default, switches off unless the creator allows them, disclosure, consent version, maximum duration; an app not
-  marked audited may only post `SELF_ONLY`.
+  marked audited may only post `SELF_ONLY`. `audited` is TikTok's **Content Posting API audit**, not the app review, and
+  stays off until TikTok says it passed. If TikTok still answers a public post with
+  `unaudited_client_can_only_post_to_private_accounts`, the sender fails that post as
+  `HIGHLIGHT_TIKTOK_UNAUDITED_PRIVATE_ONLY` and turns `audited` off itself (`markUnaudited`); public posts queued earlier
+  fail the same way at send time, without asking TikTok.
 - TikTok allows one pending sign-in state per user in the shared table, so starting a TikTok sign-in drops a pending
   YouTube one and the other way round.
 
@@ -779,6 +783,14 @@ Highlight feature is on AND an administrator enables a configured app (`PUT high
   change only if its interval excludes zero. Pause-preference rules gained 3 points on dev and nothing held-out.
   Today's estimate alone puts **one edge in two** mid-sentence on fast multi-speaker panels; word timing (next
   bullet) brings that to about two in five. `evaluate.mjs --word-stops` scores with it on.
+- **Word times from the speech vendor (2026-12-24, media-tools slice, part T1).** `transcribe-chunk` for the Highlight payer carries an optional
+  `words: {startMs,endMs,text}[]` (`transcribeReplySchema`, `TranscribeWord`; a list that does not parse is dropped, never the reply) when
+  `gemini-transcribe-1` or Groq turbo answered. `HighlightTranscribeManager` turns them into `wordStops` (`highlight-provider-word-stops.utility.ts`:
+  words matched to the stored text in order, case and punctuation ignored, look-ahead 3, at least 80% matched) AFTER the clock stamps are
+  stripped, only when `wordTimingEnabled` is on; `HighlightWordTimingManager` skips a piece that already has stops. No `words` = the aligner path
+  below, unchanged. file-service never fails a chunk for want of word times: with no priced word-time vendor it logs and hears the chunk as before,
+  so a 503 there still means only "no vendor at all". The policy's `platformModelChains.speech` picks (GEMINI and OPENAI only) still travel as
+  `models`; for Highlights the priced word-time vendors are asked before them.
 - **Word timing by forced alignment (ADR-247 second amendment, built 2026-12-01).** After a TRANSCRIBE unit's
   pieces are heard, `HighlightWordTimingManager` places each piece's OWN words on its OWN audio (wav2vec2-base-960h
   int8 ONNX, English only) and stores the inner full stops in `highlight_transcript_segments.word_stops`

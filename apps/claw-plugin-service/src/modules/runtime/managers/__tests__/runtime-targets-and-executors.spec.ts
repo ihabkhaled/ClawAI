@@ -27,6 +27,7 @@ import { type InstallTargetRecord, type ServerTargetRecord } from '../../types/t
 import { BuiltinExecutorManager } from '../builtin-executor.manager';
 import { InvokeTargetManager } from '../invoke-target.manager';
 import { McpExecutorManager } from '../mcp-executor.manager';
+import { CallEffect } from '../../../../common/enums/call-effect.enum';
 
 const EXEC = {
   userId: USER,
@@ -113,6 +114,17 @@ describe('InvokeTargetManager', () => {
       installId: INSTALL,
       serverId: null,
     });
+  });
+
+  it('leaves the timeout to the call.timeoutMs setting when the tool never chose one (kg item 2)', async () => {
+    const withoutTimeout = JSON.parse(JSON.stringify(WEATHER_MANIFEST)) as typeof WEATHER_MANIFEST;
+    for (const tool of withoutTimeout.tools) delete (tool as { timeoutMs?: number }).timeoutMs;
+    const { manager } = build(installRecord({ manifest: withoutTimeout }));
+
+    const { target } = await manager.resolve(USER, { ...body, installId: INSTALL } as never);
+
+    // null is what the invoke service reads as "use the setting"; a schema default must not stand in for a choice.
+    expect(target).toMatchObject({ kind: TargetKind.CATALOG, timeoutMs: null });
   });
 
   it('answers 404 for an install that is not the caller or does not exist', async () => {
@@ -497,6 +509,18 @@ describe('McpExecutorManager', () => {
     expect(client.callTool.mock.calls[0]?.[1]).toMatchObject({ remoteName: 'search' });
   });
 
+  it('sends the vendor own name of a listed platform tool, not the local name the user sees', async () => {
+    const { executor, client } = build();
+
+    await executor.execute(
+      { ...remoteCatalogTarget(), toolName: 'getjiraissue', remoteName: 'getJiraIssue' } as never,
+      { q: 'x' },
+      EXEC,
+    );
+
+    expect(client.callTool.mock.calls[0]?.[1]).toMatchObject({ remoteName: 'getJiraIssue' });
+  });
+
   const oauthCatalogTarget = (): never => {
     const target = remoteCatalogTarget();
     return {
@@ -611,6 +635,21 @@ describe('McpExecutorManager', () => {
       expect(result.text).not.toContain('EGRESS');
     },
   );
+
+  it('carries what a failed call may have done: unknown, not sent, or nothing (finding N4)', async () => {
+    const run = async (effect: CallEffect | null) => {
+      const { executor } = build({
+        call: () => {
+          throw new McpFailure(McpFailureKind.UNREACHABLE, 'x', false, effect);
+        },
+      });
+      return executor.execute(serverTarget(), {}, EXEC);
+    };
+
+    expect((await run(CallEffect.UNKNOWN)).effect).toBe(CallEffect.UNKNOWN);
+    expect((await run(CallEffect.NOT_SENT)).effect).toBe(CallEffect.NOT_SENT);
+    expect(await run(null)).not.toHaveProperty('effect');
+  });
 
   it('folds a raw egress refusal into a generic unreachable message', async () => {
     const { EgressError } = await import('../../../egress/errors/egress.error');

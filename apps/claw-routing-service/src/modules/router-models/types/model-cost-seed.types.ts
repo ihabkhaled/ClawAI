@@ -1,5 +1,6 @@
 import { type SeedApplyOutcome } from '../../../common/enums';
 import { type CostClass } from '../../../generated/prisma';
+import { type ModelCostSeedToolRateFill } from './model-cost-seed-tool-rates.types';
 
 /**
  * One model's bootstrap list price.
@@ -89,6 +90,7 @@ export type ModelCostSeedCorrectedRates = Partial<
     | 'cacheWritePerMillionMicroUsd'
     | 'audioInputPerMillionMicroUsd'
     | 'cachedAudioInputPerMillionMicroUsd'
+    | 'videoPerUnitMicroUsd'
     | 'longContext'
   >
 >;
@@ -125,6 +127,8 @@ export interface ModelCostSeedInput {
   checksum: string;
   entries: readonly ModelCostSeedEntry[];
   cacheWriteFills?: readonly ModelCostSeedCacheWriteFill[];
+  /** Per-call search rates to add where the active price has none (seed v22). */
+  toolRateFills?: readonly ModelCostSeedToolRateFill[];
 }
 
 /**

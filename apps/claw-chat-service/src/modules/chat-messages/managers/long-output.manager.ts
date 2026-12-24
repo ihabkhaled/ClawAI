@@ -11,6 +11,7 @@ import type { AssembledContext } from '../types/context.types';
 import type { LlmResponse } from '../types/execution.types';
 import type { LongContinuation, LongOutputRequest } from '../types/long-input.types';
 import { withContextSaveNote } from '../utilities/context-save-note.utility';
+import { raiseTaint, taintedByResponse } from '../utilities/plugin-taint.utility';
 import { classifyModelTurn } from '../utilities/model-turn.utility';
 import { ChatExecutionManager } from './chat-execution.manager';
 
@@ -60,7 +61,7 @@ export class LongOutputManager {
         return { ...joined, finishReason: 'cancelled' };
       }
       await this.narrate(input, round + 1);
-      const reply = await this.askNext(input, joined.content, next);
+      const reply = await this.askNext(input, joined, next);
       if (reply === null) {
         // The written part is kept, still marked cut unless the user stopped it.
         return input.stopped?.() === true ? { ...joined, finishReason: 'cancelled' } : joined;
@@ -79,7 +80,7 @@ export class LongOutputManager {
   /** Null when the round failed: a failed continuation never costs the user the text already written. */
   private async askNext(
     input: LongContinuation,
-    partial: string,
+    partial: LlmResponse,
     next: (context: AssembledContext) => Promise<LlmResponse>,
   ): Promise<LlmResponse | null> {
     try {
@@ -104,10 +105,13 @@ export class LongOutputManager {
   }
 
   /** The same context with the partial answer as the model's turn and a user turn asking it to continue. */
-  private continuationContext(input: LongContinuation, partial: string): AssembledContext {
+  private continuationContext(input: LongContinuation, written: LlmResponse): AssembledContext {
     const anchor = input.anchor;
+    const partial = written.content;
+    // The part written so far came from a tool result or search results: what continues it is tainted too (N1).
+    const context = taintedByResponse(written) ? raiseTaint(input.context) : input.context;
     if (anchor === undefined) {
-      return withContextSaveNote(input.context, LONG_OUTPUT_CONTINUE_NOTE);
+      return withContextSaveNote(context, LONG_OUTPUT_CONTINUE_NOTE);
     }
     const assistantTurn: ChatMessage = {
       ...anchor,
@@ -125,8 +129,8 @@ export class LongOutputManager {
     };
     return withContextSaveNote(
       {
-        ...input.context,
-        threadMessages: [...input.context.threadMessages, assistantTurn, continueTurn],
+        ...context,
+        threadMessages: [...context.threadMessages, assistantTurn, continueTurn],
       },
       LONG_OUTPUT_CONTINUE_NOTE,
     );

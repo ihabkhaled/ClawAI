@@ -4,6 +4,7 @@ import { EventPattern } from '@claw/shared-types';
 import { hashRequestPayload } from '@claw/shared-utilities';
 import { SeedApplyOutcome } from '../../../common/enums';
 import { MODEL_COST_CACHE_WRITE_FILLS_V21 } from '../constants/model-cost-seed-corrections.constants';
+import { MODEL_COST_TOOL_RATE_FILLS_V22 } from '../constants/model-cost-seed-tool-rates.constants';
 import {
   MODEL_COST_SEED_ENTRIES,
   MODEL_COST_SEED_NAME,
@@ -71,9 +72,11 @@ export class ModelCostSeedService implements OnModuleInit {
       checksum: hashRequestPayload({
         entries: MODEL_COST_SEED_ENTRIES,
         cacheWriteFills: MODEL_COST_CACHE_WRITE_FILLS_V21,
+        toolRateFills: MODEL_COST_TOOL_RATE_FILLS_V22,
       }),
       entries: MODEL_COST_SEED_ENTRIES,
       cacheWriteFills: MODEL_COST_CACHE_WRITE_FILLS_V21,
+      toolRateFills: MODEL_COST_TOOL_RATE_FILLS_V22,
     });
 
     this.logOutcome(result);

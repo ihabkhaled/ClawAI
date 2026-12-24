@@ -1,6 +1,6 @@
 # Testing Map
 
-Ground truth: `.ai/manifests/tests.json` (**<!-- count:specFiles -->5172<!-- /count --> test files** total),
+Ground truth: `.ai/manifests/tests.json` (**<!-- count:specFiles -->5444<!-- /count --> test files** total),
 `services.json` (`testRunner`/`testFiles` per service).
 
 ## Runners
@@ -9,6 +9,12 @@ Ground truth: `.ai/manifests/tests.json` (**<!-- count:specFiles -->5172<!-- /co
   `*.spec.ts`, colocated in `__tests__/`.
 - **Frontend → vitest** (`vitest run`). `*.test.ts` / `*.spec.ts`.
 - **E2E → playwright** (`npm run test:e2e` in the frontend).
+
+- **Platform connections proof kit (2026-12-23).** `apps/claw-plugin-service/src/modules/__tests__/proof-kit` is a fake sign-in
+  provider plus a fake MCP server behind the real `SafeEgressManager` (resolver and transport injected, no production switch).
+  Integration specs: `__tests__/integration/*.integration.spec.ts`; chat loop per surface: `plugin-surfaces.parity.spec.ts`; browser
+  specs: `plugin-connect-and-consent-cards.spec.ts`, `plugin-connections-page.spec.ts`. Skill:
+  [connect-a-platform-in-chat](../skills/connect-a-platform-in-chat.md).
 
 ## Test-file distribution (from tests.json)
 

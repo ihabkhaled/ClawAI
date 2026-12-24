@@ -37,6 +37,8 @@ import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translat
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
 import { platformModelsAr } from './platform-models/ar';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
+import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
+import { PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS } from './plugin-connection-categories-translations';
 import { PLUGIN_CONSENT_TRANSLATIONS } from './plugin-consent-translations';
 import { PLUGIN_IMPORT_TRANSLATIONS } from './plugin-import-translations';
 import { PLUGIN_OAUTH_TRANSLATIONS } from './plugin-oauth-translations';
@@ -73,12 +75,14 @@ import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translatio
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
 import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
+import { videoProjectAr } from './video-project/ar';
 
 export const ar: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.ar,
   pluginsAdminCatalog: PLUGINS_ADMIN_CATALOG_TRANSLATIONS.ar,
   pluginChat: PLUGIN_CHAT_TRANSLATIONS.ar,
   pluginConsent: PLUGIN_CONSENT_TRANSLATIONS.ar,
+  pluginConnect: PLUGIN_CONNECT_TRANSLATIONS.ar,
   threadTime: THREAD_TIME_TRANSLATIONS.ar,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.ar,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.ar,
@@ -91,6 +95,7 @@ export const ar: TranslationDictionary = {
   pluginImport: PLUGIN_IMPORT_TRANSLATIONS.ar,
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.ar,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.ar,
+  pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.ar,
   featureAccess: featureAccessAr,
   deepResearchPlan: deepResearchPlanAr,
   platformModels: platformModelsAr,
@@ -1304,6 +1309,13 @@ export const ar: TranslationDictionary = {
     provenanceLatency: 'زمن الاستجابة',
     provenanceInputTokens: 'الرموز المدخلة',
     provenanceOutputTokens: 'الرموز الصادرة',
+    provenanceRunInputTokens: 'الرموز المدخلة، الطلب كاملًا',
+    provenanceRunOutputTokens: 'الرموز الصادرة، الطلب كاملًا',
+    provenanceRunSteps: 'خطوات النموذج',
+    provenanceLastStepInputTokens: 'الرموز المدخلة، الخطوة الأخيرة (ما احتوته نافذة النموذج)',
+    provenanceLastStepOutputTokens: 'الرموز الصادرة، الخطوة الأخيرة',
+    provenanceRunNote:
+      'كل خطوة ترسل المحادثة كاملة إلى النموذج من جديد، لذلك يكون إجمالي الطلب أكبر من الخطوة الأخيرة.',
     provenanceEstimatedCost: 'التكلفة التقديرية',
     provenanceRoutingMode: 'وضع التوجيه',
     provenanceFallbackUsed: 'تم استخدام البديل',
@@ -1354,6 +1366,15 @@ export const ar: TranslationDictionary = {
         invalid: 'القناع لا يطابق الصورة. ارسمه من جديد ثم أرسل.',
         notSupported:
           'النموذج المحدد لا يستطيع تعديل جزء من الصورة. اختر نموذج تعديل صور يدعم الأقنعة، أو أرسل بدون قناع.',
+        tooMany:
+          'أقصى عدد من الصور يمكن لهذا النموذج استخدامه هو {max}. احذف بعضها ثم أرسل مرة أخرى.',
+        tooManyNoMax:
+          'أرفقت صورًا أكثر مما يستطيع هذا النموذج استخدامه. احذف بعضها ثم أرسل مرة أخرى.',
+        picturesOff: 'إنشاء الصور متوقف حاليًا. حاول مرة أخرى لاحقًا.',
+        contentNotAllowed:
+          'يطلب هذا الطلب محتوى لا ننتجه: محتوى جنسي يخص أشخاصًا حقيقيين، أو محتوى جنسي أو مسيئًا أو استغلاليًا يخص القاصرين.',
+        contentCheckUnavailable:
+          'فحص السلامة غير متاح الآن، لذلك لم يبدأ الفيديو ولم يُخصَم أي رصيد. حاول مجددًا بعد قليل.',
       },
     },
     attachFiles: 'إرفاق ملفات',
@@ -5006,6 +5027,7 @@ export const ar: TranslationDictionary = {
   highlightPlans: highlightPlansAr,
   highlights: highlightsAr,
   speechCosts: speechCostsAr,
+  videoProject: videoProjectAr,
   live: LIVE_TRANSLATIONS.ar,
   mediaUi: MEDIA_UI_TRANSLATIONS.ar,
   smartRouterAdmin: SMART_ROUTER_ADMIN_TRANSLATIONS.ar,

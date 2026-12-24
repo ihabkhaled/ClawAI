@@ -162,6 +162,8 @@ export const CATALOG_PROVIDER_TO_ROUTER_PROVIDER: Readonly<Record<string, Router
 };
 
 const OLLAMA_ONLY: readonly RouterProvider[] = [RouterProvider.OLLAMA_CLOUD, RouterProvider.OLLAMA];
+/** The research gate may end its list with Gemini, its last backup (routing-service allows the same three). */
+const OLLAMA_OR_GEMINI: readonly RouterProvider[] = [...OLLAMA_ONLY, RouterProvider.GEMINI];
 
 /**
  * What each assistant role can run: the kind of model it needs, and the only providers its caller
@@ -169,7 +171,10 @@ const OLLAMA_ONLY: readonly RouterProvider[] = [RouterProvider.OLLAMA_CLOUD, Rou
  */
 export const ASSISTANT_ROLE_PICKER_RULES: Readonly<Record<string, AssistantRolePickerRule>> = {
   [ASSISTANT_MODEL_ROLE_HARNESS_COUNCIL]: { need: AssistantModelNeed.Text, providers: OLLAMA_ONLY },
-  [ASSISTANT_MODEL_ROLE_RESEARCH_GATE]: { need: AssistantModelNeed.Text, providers: OLLAMA_ONLY },
+  [ASSISTANT_MODEL_ROLE_RESEARCH_GATE]: {
+    need: AssistantModelNeed.Text,
+    providers: OLLAMA_OR_GEMINI,
+  },
   [ASSISTANT_MODEL_ROLE_RESEARCH_VALIDATION]: {
     need: AssistantModelNeed.Text,
     providers: [RouterProvider.GEMINI, RouterProvider.OLLAMA_CLOUD],
@@ -187,11 +192,19 @@ export const ASSISTANT_ROLE_PICKER_RULES: Readonly<Record<string, AssistantRoleP
   [ASSISTANT_MODEL_ROLE_VISION_HELPER]: { need: AssistantModelNeed.Vision },
   [ASSISTANT_MODEL_ROLE_TTS_VOICE]: {
     need: AssistantModelNeed.Speech,
-    providers: [RouterProvider.GEMINI, RouterProvider.OPENAI],
+    // routing-service accepts the same four for TTS_VOICE (assistant-role-provider.constants.ts).
+    providers: [
+      RouterProvider.GEMINI,
+      RouterProvider.GROK,
+      RouterProvider.OPENROUTER,
+      RouterProvider.OPENAI,
+    ],
   },
 };
-/** Speech models say so in their id (`tts-1`, `gemini-3.8-flash-lite-tts`). */
+/** Speech models say so in their id (`tts-1`, `gemini-3.8-flash-lite-tts`, `grok-tts`). */
 export const SPEECH_MODEL_ID_PATTERN = /tts/iu;
+/** Music models are audio output too, but they are not read-aloud voices (same family as the shared audio-output pattern). */
+export const MUSIC_MODEL_ID_PATTERN = /(?:^|[/_.:-])(?:lyria|music|musicgen)(?:[_.:-]|$)/iu;
 /** A deployment with one of these in its id makes or hears media: it cannot route a message. */
 export const NON_ROUTING_MODEL_ID_PATTERN =
   /image|imagen|dall-e|sora|veo|tts|whisper|transcribe|audio|realtime|embedding|moderation/iu;

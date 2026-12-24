@@ -424,9 +424,9 @@ describe('MODEL_COST_SEED_ENTRIES', () => {
     expect(find('GEMINI', 'gemini-2.5-flash-preview-tts')).toBeDefined();
   });
 
-  it('is version 21, so installs that ran v20 pick up the cache-write rates', () => {
-    expect(MODEL_COST_SEED_VERSION).toBe(21);
-    expect(MODEL_COST_SEED_NAME).toBe('model-cost-list-prices-2026-v21');
+  it('is version 23, so installs that ran v22 pick up the gpt-5.6-sol price', () => {
+    expect(MODEL_COST_SEED_VERSION).toBe(23);
+    expect(MODEL_COST_SEED_NAME).toBe('model-cost-list-prices-2026-v23');
   });
 
   it.each([
@@ -653,8 +653,8 @@ describe('MODEL_COST_SEED_ENTRIES', () => {
       ['GEMINI:veo-3.1-lite-generate-preview', 50_000],
       ['GEMINI:veo-3.1-fast-generate-preview', 100_000],
       ['GEMINI:veo-3.1-generate-preview', 400_000],
-      ['GROK:grok-imagine-video', 50_000],
-      ['GROK:grok-imagine-video-1.5', 80_000],
+      ['GROK:grok-imagine-video', 70_000],
+      ['GROK:grok-imagine-video-1.5', 140_000],
     ];
     for (const [key, perSecond] of expected) {
       expect(byModel.get(key)).toMatchObject({
@@ -1083,6 +1083,31 @@ describe('ModelCostSeedService', () => {
       inserted: 0,
       skipped: 16,
       repriced: [],
+    });
+  });
+});
+
+// v23: OpenAI's own page, read 2026-12-24: $5 in, $0.50 cached, $6.25 cache write, $30 out; above 272K
+// input tokens 2x input and 1.5x output for the whole request.
+describe('gpt-5.6-sol (developers.openai.com/api/docs/pricing, 2026-12-24)', () => {
+  it('carries the published price and tier, and supersedes the seeded row', () => {
+    const sol = MODEL_COST_SEED_ENTRIES.find(
+      (e) => e.provider === 'OPENAI' && e.modelKey === 'gpt-5.6-sol',
+    );
+
+    expect(sol).toMatchObject({
+      inputPerMillionMicroUsd: 5_000_000,
+      cachedInputPerMillionMicroUsd: 500_000,
+      cacheWritePerMillionMicroUsd: 6_250_000,
+      outputPerMillionMicroUsd: 30_000_000,
+      reasoningPerMillionMicroUsd: 30_000_000,
+      longContext: {
+        thresholdTokens: 272_000,
+        inputPerMillionMicroUsd: 10_000_000,
+        cachedInputPerMillionMicroUsd: 1_000_000,
+        outputPerMillionMicroUsd: 45_000_000,
+      },
+      supersedesSeededPrice: true,
     });
   });
 });

@@ -1,6 +1,6 @@
 # ClawAI — agent router (canonical)
 
-Every AI agent and person starts here. This file routes; it does not restate policy. `CODEX.md`, `GEMINI.md`, `DEEPSEEK.md`, `GLM.md`, `KIMI.md`,
+Every agent and person starts here. This file routes, it restates no policy. `CODEX.md`, `GEMINI.md`, `DEEPSEEK.md`, `GLM.md`, `KIMI.md`,
 `MISTRAL.md` and `QWEN.md` are generated from it; `CLAUDE.md`, `cursor.md` and
 `.cursorrules` add tool-specific notes and point back here
 ([ADR-170](docs/13-adr/adr-170-agents-md-is-the-canonical-router.md)).
@@ -37,7 +37,7 @@ npm run knowledge:context -- --task="<what you are doing>"
 ```
 
 Then read `.ai/local/current-context.md`: affected workspaces, governing rules,
-skills, reviewers, events, permissions, env vars and known pitfalls for the task.
+skills, reviewers, events, permissions, env vars and known pitfalls.
 Compact bootstrap: [`.ai/BOOTSTRAP.md`](.ai/BOOTSTRAP.md).
 
 Work that arrives as a document (prompt pack, plan, brief) runs the intake
@@ -53,8 +53,8 @@ Every change runs Akinator ([`rules/65`](rules/65-akinator-runs-on-every-change.
 ## Landing a change
 
 `npm run affected:list` → `git add <explicit paths>` → `git commit` → `git push`.
-The hooks run the right gates for the change type, scoped to what changed; CI runs
-the rest and gates the release. Run nothing else by hand.
+The hooks run the right gates, scoped to the change; CI runs the rest and gates the
+release. Run nothing else by hand.
 Canonical: [`rules/23`](rules/23-git-commits-hooks-and-release-gates.md#landing-a-change)
 (gate matrix by change type) ·
 [CI pipeline](docs/08-runtime-devops/ci-cd-pipeline.md).
@@ -84,7 +84,6 @@ Full list: [`rules/00`](rules/00-non-negotiable-rules.md).
 
 - Rules: [`rules/README.md`](rules/README.md) · skills: [`skills/00-index.md`](skills/00-index.md) · reviewer roles: `agents/`
 - Rules and skills per task: [`context/task-router.md`](context/task-router.md)
-- Toolchain: [`context/stack-and-toolchain.md`](context/stack-and-toolchain.md)
 - Surprising facts: [`context/load-bearing-facts.md`](context/load-bearing-facts.md)
 - Delivery checklist: [`rules/05-infra-rules.md`](rules/05-infra-rules.md) · a new service: [`skills/add-a-new-service.md`](skills/add-a-new-service.md)
 - ADRs: [ADR index](docs/13-adr/adr-index.md) · runbooks: [runbooks](docs/11-runbooks/README.md)
@@ -95,3 +94,4 @@ Full list: [`rules/00`](rules/00-non-negotiable-rules.md).
 Headache mode, always on: numbered points naming each task and its status;
 never chopped; `Blocked: <thing>` when blocked
 ([rules/29](rules/29-communication-style.md) · [skills/communicate-briefly](skills/communicate-briefly.md)).
+Progress is always the board with bars: `npm run progress:board` ([rules/79](rules/79-every-progress-answer-shows-the-board.md)).

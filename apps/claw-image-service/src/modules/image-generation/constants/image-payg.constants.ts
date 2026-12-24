@@ -136,22 +136,28 @@ export const OPENAI_QUALITY_PRICED_IMAGE_MODEL = 'dall-e-3';
 
 /**
  * xAI Grok Imagine models that have their OWN per-image price row (routing
- * model-cost seed v8: `grok-imagine-image` $0.02, `grok-imagine-image-2.0`
- * $0.08). The prices live only in those rows (rule 37 item 13); this list only
- * says which model ids ARE a row.
+ * model-cost seed v8, corrected in v15: `grok-imagine-image` $0.02,
+ * `grok-imagine-image-2.0` $0.04; xAI's models and pricing pages, read 2026-12-24, give the
+ * same two figures and no separate 2K or edit price). The prices live only in those rows
+ * (rule 37 item 13); this list only says which model ids ARE a row. Grok pictures are
+ * therefore never asked for above 1K (`GROK_MAX_PRICED_SIDE`) and `quality` above `low` is
+ * never sent.
  */
 export const GROK_PER_IMAGE_PRICED_MODELS: readonly string[] = [
   'grok-imagine-image',
   'grok-imagine-image-2.0',
+  // $0.05, the dearest Grok picture row (seed v15).
+  'grok-imagine-image-quality',
 ];
 
 /**
- * The row an UNKNOWN Grok image model (`grok-imagine-image-quality`, a future
- * release) is metered on: the dearest Grok image row. Without it the model has
- * no row, routing's provider fallback prices it at `grok-4`'s TOKEN rate, and a
- * zero-token finalize settles the image at $0. Never under-charge.
+ * The row a Grok picture EDIT is metered on. xAI prints no separate edit price and says an edit
+ * bills the input picture too, so the edit is held at the second-dearest generation row
+ * (`grok-imagine-image-2.0`, $0.04) rather than the $0.02 base row. A Grok model id with NO row
+ * is not metered on this one: it is refused (`isImageModelPriced`), never charged at a cheaper
+ * row than it may really cost.
  */
-export const GROK_IMAGE_WORST_CASE_MODEL = 'grok-imagine-image-2.0';
+export const GROK_IMAGE_EDIT_METER_MODEL = 'grok-imagine-image-2.0';
 
 /**
  * OpenAI image-model id prefixes that belong to the gpt-image FAMILY
@@ -175,19 +181,38 @@ export const OPENAI_GPT_IMAGE_FAMILY_WORST_CASE_KEY = 'gpt-image-1@1536x1024';
 
 /**
  * Gemini image models with their own seeded row (token-priced, output $/M:
- * 2.5 Flash Image $30, 3.1 Flash Image preview $30, 3 Pro Image and its
- * `nano-banana-pro-preview` alias $120). Any other Gemini image id
- * (`gemini-3.1-flash-image`, `gemini-3.1-flash-lite-image`, `gemini-3-pro-image`,
- * a future release) is metered on the dearest row below.
- * Source: ai.google.dev/gemini-api/docs/pricing, 2026-10-31.
+ * 2.5 Flash Image $30, 3.1 Flash Image and its preview $60, 3.1 Flash-Lite Image $30,
+ * Nano Banana 2.1 $30, 3 Pro Image and its `nano-banana-pro-preview` alias $120). Any other
+ * Gemini image id (a future release) is metered on the dearest row below.
+ * Source: ai.google.dev/gemini-api/docs/pricing, 2026-10-31 and 2026-12-24 (Nano Banana 2.1
+ * 1K $0.0336, 2K $0.0504, 4K $0.113; NB2 Lite 1K about $0.0336).
  */
 export const GEMINI_IMAGE_PRICED_MODELS: readonly string[] = [
   'gemini-2.5-flash-image',
   'gemini-3.1-flash-image-preview',
+  'gemini-3.1-flash-image',
+  'gemini-3.1-flash-lite-image',
   'gemini-3-pro-image-preview',
+  'gemini-3-pro-image',
   'gemini-nano-banana-2.1',
   'nano-banana-pro-preview',
 ];
 
 /** The dearest seeded Gemini image row: what an unseeded Gemini image id is metered on. */
 export const GEMINI_IMAGE_WORST_CASE_MODEL = 'gemini-3-pro-image-preview';
+
+/**
+ * The OpenAI image models of the 2.6 generation that are priced PER IMAGE at their own row
+ * (routing seed v22): `gpt-image-2.6-flare` (fast) and `gpt-image-2.6-sunburst` (detail and
+ * edit). The bare key is the `high` quality price and `<model>@low` the `low` one; the
+ * quality sent is `resolveOpenAiImageQuality`, so the row follows the call. `medium` has no
+ * price in the vendor's table (developers.openai.com/api/docs/models/gpt-image-2.6-sunburst,
+ * read 2026-12-24), so it is never sent: it becomes `high`.
+ */
+export const OPENAI_GPT_IMAGE_26_MODELS: readonly string[] = [
+  'gpt-image-2.6-flare',
+  'gpt-image-2.6-sunburst',
+];
+
+/** The quality the cheap row is priced at, and the word that asks for it. */
+export const OPENAI_GPT_IMAGE_LOW_QUALITY = 'low';

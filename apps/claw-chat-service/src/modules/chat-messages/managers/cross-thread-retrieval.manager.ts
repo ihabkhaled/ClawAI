@@ -63,6 +63,8 @@ export class CrossThreadRetrievalManager {
     enabled: boolean;
     intent: string;
     availableInputTokens: number;
+    /** A tighter ceiling than the share of the window. Zero turns retrieval off for this call. */
+    maxTokens?: number;
   }): Promise<CrossThreadRetrievalResult> {
     const empty = (skippedReason: CrossThreadSkipReason): CrossThreadRetrievalResult => ({
       selections: [],
@@ -76,7 +78,10 @@ export class CrossThreadRetrievalManager {
     if (meaningfulTokenCount(args.intent) < CROSS_THREAD_MIN_INTENT_TOKENS) {
       return empty(CrossThreadSkipReason.INTENT_TOO_SHORT);
     }
-    const tokenCeiling = Math.floor(args.availableInputTokens * CROSS_THREAD_BUDGET_SHARE);
+    const tokenCeiling = Math.min(
+      Math.floor(args.availableInputTokens * CROSS_THREAD_BUDGET_SHARE),
+      args.maxTokens ?? Number.POSITIVE_INFINITY,
+    );
     if (tokenCeiling <= 0) return empty(CrossThreadSkipReason.NO_BUDGET);
 
     try {

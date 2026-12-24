@@ -52,10 +52,10 @@ export const highlightsTiktokFr: HighlightTiktokLocaleTranslation = {
     privacyLabel: 'Qui peut voir cette vidéo',
     privacyPlaceholder: 'Choisissez qui peut la voir',
     unauditedNote:
-      'Seul « Moi uniquement » est possible : TikTok n’a pas encore examiné l’application de ClawAI. Votre compte TikTok doit aussi être privé au moment de la publication.',
+      'TikTok n’a pas encore terminé l’audit de ClawAI pour la publication publique : pour l’instant seul « Moi uniquement » est possible, et votre compte TikTok doit être privé au moment de la publication. Pour publier en public, téléchargez le clip et importez-le vous-même dans TikTok.',
     brandedPrivateNote: 'La visibilité d’un contenu de marque ne peut pas être privée.',
     brandedUnaudited:
-      'Pas encore disponible : un contenu de marque ne peut pas être privé et, tant que TikTok n’a pas examiné l’application, seules les publications privées sont possibles.',
+      'Pas encore disponible : un contenu de marque ne peut pas être privé et, tant que TikTok n’a pas terminé l’audit de ClawAI, seules les publications privées sont possibles.',
     interactionsTitle: 'Autoriser les utilisateurs à',
     allowComment: 'Commenter',
     allowDuet: 'Faire un Duo',
@@ -113,7 +113,29 @@ export const highlightsTiktokFr: HighlightTiktokLocaleTranslation = {
     postedAt: 'Publiée le {time}',
     cancel: 'Annuler la publication',
     cancelError: 'Impossible d’annuler la publication.',
-    failReason: 'Motif de TikTok : {reason}',
+    failReason:
+      'Réessayez dans quelques minutes, ou téléchargez le clip et importez-le dans TikTok. Code pour l’assistance : {reason}',
+    failReasons: {
+      unaudited:
+        'TikTok n’a pas encore terminé l’audit de ClawAI pour la publication publique et n’accepte donc que les publications privées pour l’instant. Publiez en « Moi uniquement » avec votre compte TikTok en privé, ou téléchargez le clip et importez-le vous-même dans TikTok.',
+      domainNotVerified:
+        'TikTok n’a pas pu confirmer l’adresse de téléchargement de ClawAI. C’est un problème de configuration de notre côté, pas du vôtre. Pour l’instant, téléchargez le clip et importez-le dans TikTok.',
+      videoPullFailed: 'TikTok n’a pas pu télécharger le clip. Réessayez dans quelques minutes.',
+      privacyMismatch:
+        'Le choix de visibilité que vous avez fait n’est plus disponible sur votre compte TikTok. Vérifiez vos réglages de confidentialité TikTok et publiez à nouveau.',
+      tooManyPosts:
+        'Votre compte TikTok a atteint la limite quotidienne de publications faites par des applications. Réessayez demain.',
+      banned:
+        'TikTok n’autorise pas ce compte à publier via des applications. Importez le clip vous-même dans TikTok.',
+      userCap:
+        'TikTok a atteint sa limite quotidienne de publications ClawAI. Réessayez demain, ou téléchargez le clip et importez-le dans TikTok.',
+      rateLimit: 'TikTok a demandé à ClawAI de ralentir. Réessayez dans quelques minutes.',
+      videoRejected:
+        'TikTok n’a pas accepté ce fichier vidéo (format, durée ou cadence d’images). Téléchargez le clip et essayez de l’importer dans TikTok.',
+      reconnect: 'TikTok ne laisse plus ClawAI publier pour vous. Reconnectez votre compte TikTok.',
+      cancelledAtTikTok: 'La publication a été annulée sur TikTok.',
+      tiktokSide: 'TikTok a rencontré une erreur de son côté. Réessayez dans quelques minutes.',
+    },
     processingHint: 'TikTok traite la vidéo. Cela peut prendre quelques minutes.',
     publishedHint: 'Son affichage sur votre profil peut prendre quelques minutes.',
     untitledClip: 'Clip sans légende',
@@ -139,9 +161,9 @@ export const highlightsTiktokFr: HighlightTiktokLocaleTranslation = {
     tiktokSecretRequired: 'Saisissez le secret de cette clé client.',
     tiktokPullUrlPrefix: 'Adresse de téléchargement dont TikTok doit vérifier le domaine',
     tiktokCopyPullUrl: 'Copier l’adresse de téléchargement',
-    tiktokAudited: 'TikTok a audité cette application',
+    tiktokAudited: 'TikTok a validé l’audit de la Content Posting API',
     tiktokAuditedHint:
-      'À activer seulement après la réussite de l’audit Content Posting API annoncée par TikTok. Jusque-là, seules les publications « Moi uniquement » sont acceptées.',
+      'C’est l’audit de la Content Posting API de TikTok, pas l’examen de l’application : une application approuvée peut rester non auditée. Laissez-le désactivé tant que TikTok n’a pas confirmé la réussite de l’audit. Désactivé, seules les publications « Moi uniquement » sont acceptées, et ClawAI le désactive seul si TikTok refuse une publication publique.',
     tiktokNotConfigured: 'Non configurée : clé client et secret TikTok attendus',
     tiktokMissingKey: 'La clé client est manquante.',
     tiktokMissingRedirect:
@@ -156,7 +178,8 @@ export const highlightsTiktokFr: HighlightTiktokLocaleTranslation = {
     tiktokStep4:
       'Dans URL properties, vérifiez le domaine de l’adresse de téléchargement ci-dessous (forme domaine, enregistrement DNS TXT).',
     tiktokStep5: 'Collez ici la clé client et le secret, activez l’application et enregistrez.',
-    tiktokStep6: 'Demandez l’audit et n’activez « auditée » qu’après sa réussite.',
+    tiktokStep6:
+      'Demandez l’audit de la Content Posting API (distinct de l’examen de l’application) et n’activez l’interrupteur d’audit qu’une fois que TikTok confirme sa réussite.',
     tiktokScheduleMaxGapMinutes: 'TikTok : écart maximal entre publications (minutes)',
     tiktokDefaultGapMinutes: 'TikTok : écart proposé entre publications (minutes)',
     tiktokScheduleMaxHoldHours: 'TikTok : attente maximale avant publication (heures)',
@@ -190,7 +213,7 @@ export const highlightsTiktokFr: HighlightTiktokLocaleTranslation = {
     tiktokConsentRequired: 'Acceptez la déclaration avant de publier.',
     tiktokClipTooLong: 'Un clip est plus long que ce que ce compte peut publier.',
     tiktokPrivateOnly:
-      'Tant que TikTok n’a pas examiné l’application, seules les publications « Moi uniquement » depuis un compte privé sont possibles.',
+      'TikTok n’a pas encore terminé l’audit de ClawAI pour la publication publique. Pour l’instant, seules les publications « Moi uniquement » depuis un compte TikTok privé fonctionnent, ou téléchargez le clip et importez-le dans TikTok.',
     tiktokDuplicate: 'Ce clip est déjà en attente ou publié sur ce compte.',
     tiktokPendingLimit: 'Trop de publications en attente. Annulez-en une ou patientez.',
     tiktokHoldExpired: 'La publication n’a pas pu partir à temps et a été arrêtée.',

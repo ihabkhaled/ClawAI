@@ -270,11 +270,17 @@ platform? }` (`runnerHeartbeatSchema`; a missing body is an empty report, so
   only; another user's runner and a missing one are the same 404) returns
   `{ runner: RunnerView, online, protocol }`: the runner's name, labels, platform, version
   and approval class (`ASK` or `AUTO_APPROVE_READ_ONLY`), whether it is connected with a
-  fresh heartbeat, and the backend's runtime protocol descriptor. A revoked, expired or
+  fresh heartbeat, and the backend's runtime protocol descriptor (only these keys: `versions`, `preferred`, `transports`,
+  `features`, `limits`). A revoked, expired or
   stale runner still answers, with `online: false`, so a client can say the runner is gone
   instead of erroring. It carries no credential. The runner's TOOL list is not in it: the
   server never sees it, and a client reconciles tools from the runtime-v2 manifest it sends
   with each run. The thread side is chat-service `repositoryRef` on `createThread`. No migration.
+- **Runtime protocol answer (2026-12-24):** `GET agent/runtime/protocol` sends only the original keys. A client that
+  understands the optional run-start fields asks with `?include=start-fields` and also gets `startFields`
+  (`workspaceContext`, `research`, `routingMode`, `clientIntent`, `readOnly`, all `true`). Before this fix the key was
+  sent to everybody since v1.333: every extension up to 1.151 parses the answer strictly, rejected all of it, and used
+  the old chat engine with a false "update your server" notice. Never add a key to the default answer.
 - **Routine webhook (F099 repository-event trigger, step 1, 2026-10-01):** a signed
   webhook fires one PROMPT routine now, for a CI step, a GitHub Action or a relay.
   Owner endpoints (user JWT, 404 for a routine that is not theirs, 400 on a shell

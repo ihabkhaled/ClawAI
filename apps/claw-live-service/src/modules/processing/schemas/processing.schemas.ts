@@ -1,7 +1,11 @@
 import { z } from 'zod';
 
 import { LiveHighlightType } from '../../../generated/prisma';
-import { TRANSCRIBE_MAX_FAILED_ATTEMPTS } from '../constants/processing.constants';
+import {
+  TRANSCRIBE_MAX_FAILED_ATTEMPTS,
+  TRANSCRIBE_MAX_WORDS,
+  TRANSCRIBE_WORD_MAX_CHARS,
+} from '../constants/processing.constants';
 
 /** One provider call file-service was billed for whose answer it could not use. */
 export const transcribeFailedAttemptSchema = z.object({
@@ -30,6 +34,16 @@ export const transcribeRefusalSchema = z.object({
   failedAttempts: transcribeFailedAttemptsSchema,
 });
 
+/**
+ * One word with the time it is spoken, in milliseconds from the start of the chunk's audio. Only a
+ * speech vendor that gives word times sends them (Highlights asks; Live Intelligence never does).
+ */
+export const transcribeWordSchema = z.object({
+  startMs: z.number().int().min(0),
+  endMs: z.number().int().min(0),
+  text: z.string().max(TRANSCRIBE_WORD_MAX_CHARS),
+});
+
 /** file-service `POST /internal/files/transcribe-chunk` 200 body (TranscribeChunkResult). */
 export const transcribeReplySchema = z.object({
   failedAttempts: transcribeFailedAttemptsSchema,
@@ -41,6 +55,11 @@ export const transcribeReplySchema = z.object({
   costMicroUsd: z.number().int().min(0),
   costKnown: z.boolean(),
   noSpeech: z.boolean(),
+  /**
+   * Optional: an older file-service, a vendor without word times and every Live Intelligence chunk
+   * send none. A list that cannot be read is dropped, never the reply: the text is what matters.
+   */
+  words: z.array(transcribeWordSchema).max(TRANSCRIBE_MAX_WORDS).optional().catch(undefined),
 });
 
 const plainTitle = z.string().trim().min(1).max(120);

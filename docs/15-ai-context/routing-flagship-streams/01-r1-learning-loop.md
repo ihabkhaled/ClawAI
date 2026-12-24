@@ -65,11 +65,11 @@ export type BiasInput = {
 export type BiasOutput = {
   candidates: CandidateModel[]; // re-scored
   appliedBias: {
-    learnedScoreRows: string[];   // ids of rows that influenced the decision
+    learnedScoreRows: string[]; // ids of rows that influenced the decision
     topicProfileRow?: string;
     sampleSize: number;
     biasWeight: number;
-    reasonTag: string;            // 'learned_bias_thumbs_up_history' | 'sample_too_small_no_bias' | etc.
+    reasonTag: string; // 'learned_bias_thumbs_up_history' | 'sample_too_small_no_bias' | etc.
   };
 };
 
@@ -117,16 +117,16 @@ If ROUTING_R1_STICKY_THREAD_ROUTE_ENABLED=true:
 
 ## Acceptance criteria
 
-| # | Test                                                                                       | Expected                                                                |
-|---|---------------------------------------------------------------------------------------------|-------------------------------------------------------------------------|
-| 1 | User thumbs-downs gpt-4o-mini for 12 legal questions; thumbs-ups claude-opus-4 for 8       | Next legal question routes to claude-opus-4 even if keyword classifier first picks mini |
-| 2 | Same as above with only 3 thumbs-downs                                                     | Sample too small; bias dampened; reasonTag includes `sample_too_small` |
-| 3 | Privacy-keyword message + learned bias toward cloud model                                  | Local model wins; reasonTag includes `privacy_override_beats_learned`  |
-| 4 | User on MANUAL_MODEL=gpt-4o; learned bias toward claude-sonnet-4                           | gpt-4o wins; learned bias not applied                                  |
-| 5 | Thread has 5 prior decisions all on claude-sonnet-4; new message on same topic             | Sticky route picks claude-sonnet-4; reasonTag includes `thread_sticky` |
-| 6 | Sticky route would pick a now-unhealthy model                                              | Falls through to AUTO; reasonTag includes `sticky_unhealthy_fallthrough`|
-| 7 | RoutingDecision.explanation contains "learned bias adjusted score from X to Y"             | Visible in `/api/v1/routing/decisions/:threadId` response               |
-| 8 | Feature flag off                                                                            | Hot path unchanged; no learned bias applied                            |
+| #   | Test                                                                                 | Expected                                                                                |
+| --- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| 1   | User thumbs-downs gpt-4o-mini for 12 legal questions; thumbs-ups claude-opus-4 for 8 | Next legal question routes to claude-opus-4 even if keyword classifier first picks mini |
+| 2   | Same as above with only 3 thumbs-downs                                               | Sample too small; bias dampened; reasonTag includes `sample_too_small`                  |
+| 3   | Privacy-keyword message + learned bias toward cloud model                            | Local model wins; reasonTag includes `privacy_override_beats_learned`                   |
+| 4   | User on MANUAL_MODEL=gpt-4o; learned bias toward claude-sonnet-4                     | gpt-4o wins; learned bias not applied                                                   |
+| 5   | Thread has 5 prior decisions all on claude-sonnet-4; new message on same topic       | Sticky route picks claude-sonnet-4; reasonTag includes `thread_sticky`                  |
+| 6   | Sticky route would pick a now-unhealthy model                                        | Falls through to AUTO; reasonTag includes `sticky_unhealthy_fallthrough`                |
+| 7   | RoutingDecision.explanation contains "learned bias adjusted score from X to Y"       | Visible in `/api/v1/routing/decisions/:threadId` response                               |
+| 8   | Feature flag off                                                                     | Hot path unchanged; no learned bias applied                                             |
 
 ## Tests
 
@@ -177,20 +177,20 @@ routing.confidence_recalibrated { signal, oldValue, newValue, windowDays }
 
 ```bash
 echo 'ROUTING_R1_LEARNED_BIAS_ENABLED=false' >> .env
-./scripts/claw.sh restart routing-service
+docker restart claw-routing-service
 ```
 
 Hot path reverts to keyword-only routing. Existing decisions in DB retain `learnedBiasReason` field (nullable).
 
 ## Risks
 
-| # | Risk | Mitigation |
-|---|------|------------|
-| 1 | Learned bias amplifies user mistakes (e.g. user incorrectly thumbs-downs all coding answers) | Cap at ±0.3 weight; require min sample size; visible in explanation |
-| 2 | Bias data leaks via reasonTag in chat UI ("we picked X because you hated Y") | reasonTag goes to admin replay only; user-facing explanation is generic |
-| 3 | Hot path latency increases due to extra DB queries | Cache learned-bias rows per (userId, domain) for 5 min |
-| 4 | First-week of activation: no bias data yet | Falls back to existing keyword routing — safe-by-default |
-| 5 | Sticky route gets stuck on a broken model | Sticky checks isHealthy; sticky disabled when circuit breaker open |
+| #   | Risk                                                                                         | Mitigation                                                              |
+| --- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| 1   | Learned bias amplifies user mistakes (e.g. user incorrectly thumbs-downs all coding answers) | Cap at ±0.3 weight; require min sample size; visible in explanation     |
+| 2   | Bias data leaks via reasonTag in chat UI ("we picked X because you hated Y")                 | reasonTag goes to admin replay only; user-facing explanation is generic |
+| 3   | Hot path latency increases due to extra DB queries                                           | Cache learned-bias rows per (userId, domain) for 5 min                  |
+| 4   | First-week of activation: no bias data yet                                                   | Falls back to existing keyword routing — safe-by-default                |
+| 5   | Sticky route gets stuck on a broken model                                                    | Sticky checks isHealthy; sticky disabled when circuit breaker open      |
 
 ## Implementation slices (PRs)
 

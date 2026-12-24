@@ -11,6 +11,8 @@ import {
   MAX_TRANSCRIBABLE_AUDIO_BYTES,
   TRANSCRIPTION_CALLS_PER_CANDIDATE,
   TRANSCRIPTION_MAX_PROVIDER_CALLS,
+  TRANSCRIPTION_ORDER_DEFAULT,
+  TRANSCRIPTION_ORDER_OPTIONS,
   TRANSCRIPTION_PROVIDER_TIMEOUT_MS,
   TRANSCRIPTION_RATE_LIMIT_BACKOFF_MS,
   TRANSCRIPTION_REFUSED_PROVIDER_COOLDOWN_MS,
@@ -21,6 +23,7 @@ import {
   STT_MODEL_ROLE,
 } from '../../files/constants/stt-accuracy.constants';
 import { CHUNKED_UPLOAD_OPEN_SESSIONS_CEILING } from '../../files/constants/chunked-upload.constants';
+import { fileComposeSettings } from '../../compose/settings/compose.settings';
 import { fileManageSettings } from '../../file-manage/settings/file-manage.settings';
 import { fileTransformSettings } from '../../file-transform/settings/file-transform.settings';
 import { TUNABLE_SETTINGS_SCOPE } from '../constants/tunable-settings.constants';
@@ -43,6 +46,19 @@ const STT_GROUP = 'Speech to text';
  * decision 2026-12-16 ("extra STT cost up to about 2x on affected notes is approved").
  */
 const sttSettings = {
+  sttProviderOrder: defineSetting({
+    key: 'file.stt.providerOrder',
+    type: SettingType.Enum,
+    default: TRANSCRIPTION_ORDER_DEFAULT,
+    options: TRANSCRIPTION_ORDER_OPTIONS,
+    unit: 'choice',
+    description:
+      'Which speech-to-text vendor is asked first, second and third, as the three names in order (gemini-groq-openai: Gemini gemini-transcribe-1, Groq whisper-large-v3-turbo, OpenAI gpt-transcribe). A vendor is used only when its connector is configured; one with no price is passed over for a user upload and never charged. Highlights captions ask the priced vendors that give word times (Gemini, Groq) first; with none priced and configured they are heard without word times, as before.',
+    group: STT_GROUP,
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
   sttHintsEnabled: defineSetting({
     key: 'file.stt.hintsEnabled',
     type: SettingType.Bool,
@@ -99,7 +115,9 @@ const sttSettings = {
     key: 'file.stt.hardLanguageModel',
     type: SettingType.ModelId,
     modelRole: STT_MODEL_ROLE,
-    default: 'gemini-2.5-flash',
+    // gemini-2.5-flash is rerouted by Google since 2026-12-01 (vendor-shutdowns list), so the model
+    // that answers would not be the model that is priced. gemini-3.1-flash-lite has an audio price row.
+    default: 'gemini-3.1-flash-lite',
     unit: 'model',
     description:
       'The speech model tried first for a hard language. It is used only when it is an audio-capable model of the connector catalogue; otherwise the normal order applies. The next model of the normal order follows it.',
@@ -152,7 +170,8 @@ const sttSettings = {
     key: 'file.stt.recheckModel',
     type: SettingType.ModelId,
     modelRole: STT_MODEL_ROLE,
-    default: 'gemini-2.5-flash',
+    // Not the first listener of either language default, and priced for audio (gemini-3-flash-preview).
+    default: 'gemini-3-flash-preview',
     unit: 'model',
     description:
       'The speech model used for the second listening. A different model from the one that made the first transcript is preferred; when none is configured the same one is used. Used only when it is an audio-capable model of the connector catalogue.',
@@ -603,4 +622,75 @@ export const fileSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
   ...linkSettings,
   ...fileManageSettings,
   ...fileTransformSettings,
+  ...fileComposeSettings,
+  paygFinalizeRetryBaseDelayMs: defineSetting({
+    key: 'file.paygFinalizeRetryBaseDelayMs',
+    type: SettingType.Int,
+    default: 2_000,
+    min: 500,
+    max: 60_000,
+    unit: 'ms',
+    description:
+      'How long file-service waits before it sends a settle again when auth-service has not confirmed it. The wait doubles after every failed try, up to the longest wait. Too short hammers an auth-service that is already struggling; too long leaves a finished call unbilled for longer. A settle is never given up.',
+    group: 'Credit',
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  paygFinalizeRetryMaxDelayMs: defineSetting({
+    key: 'file.paygFinalizeRetryMaxDelayMs',
+    type: SettingType.Int,
+    default: 300_000,
+    min: 5_000,
+    max: 3_600_000,
+    unit: 'ms',
+    description:
+      'The longest wait between two tries of one unconfirmed settle in file-service. A settle is never dropped, so it keeps coming back at this pace until auth-service books it.',
+    group: 'Credit',
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  paygFinalizeRetryMaxPending: defineSetting({
+    key: 'file.paygFinalizeRetryMaxPending',
+    type: SettingType.Int,
+    default: 5_000,
+    min: 100,
+    max: 100_000,
+    unit: 'settles',
+    description:
+      'Most unconfirmed settles one file-service process keeps waiting for a retry in memory. Past it a settle waits in the database and is sent by the periodic sweep, so it is not lost.',
+    group: 'Credit',
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  paygFinalizeReplayIntervalMs: defineSetting({
+    key: 'file.paygFinalizeReplayIntervalMs',
+    type: SettingType.Int,
+    default: 60_000,
+    min: 5_000,
+    max: 3_600_000,
+    unit: 'ms',
+    description:
+      'How often file-service sweeps its database for settles that auth-service has not booked and no process is retrying (ones past the memory limit, or left by another replica). Each sweep sends the oldest ones first. Too short repeats work against a struggling auth-service; too long leaves a finished call unbilled for longer.',
+    group: 'Credit',
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  paygFinalizeReplayBatchSize: defineSetting({
+    key: 'file.paygFinalizeReplayBatchSize',
+    type: SettingType.Int,
+    default: 50,
+    min: 1,
+    max: 1_000,
+    unit: 'settles',
+    description:
+      'Most settles file-service sends in one sweep of its database, oldest first. A bigger batch clears a backlog faster and loads auth-service more.',
+    group: 'Credit',
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
 });

@@ -27,6 +27,7 @@ import { type SearchFirstOutcome, type SearchFirstResult } from '../types/search
 import { WEB_SOURCE_UNTRUSTED_INSTRUCTION } from '../constants/research-grounding.constants';
 import { fitSourcesToResearchBudget } from '../utilities/research-evidence-budget.utility';
 import { gatewaySearchForUser } from '../utilities/research-gateway.utility';
+import { raiseTaint } from '../utilities/plugin-taint.utility';
 import { fenceWebSource } from '../utilities/untrusted-fence.utility';
 
 @Injectable()
@@ -152,10 +153,11 @@ export class SearchFirstManager {
       context.systemPrompt && context.systemPrompt.trim().length > 0
         ? `${context.systemPrompt.trim()}\n\n${block}`
         : block;
-    return {
+    // Web results are in the prompt: every change this run asks again (N1), and the next turn starts tainted.
+    return raiseTaint({
       ...context,
       systemPrompt: nextSystemPrompt,
-    };
+    });
   }
 
   private buildSearchBlock(results: SearchFirstResult[]): string {

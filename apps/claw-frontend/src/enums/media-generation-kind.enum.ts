@@ -3,4 +3,6 @@ export enum MediaGenerationKind {
   IMAGE = 'image',
   VIDEO = 'video',
   AUDIO = 'audio',
+  /** A storyboarded video: price and Start, steps, then a player (ADR-329). Not a single clip. */
+  VIDEO_PROJECT = 'videoProject',
 }

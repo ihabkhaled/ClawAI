@@ -94,14 +94,19 @@ export function mayAlsoReword(turn: FileTurn): boolean {
   return readable && (isCreate || isEdit || isUnread(turn, sources));
 }
 
+/** The message names a change of the words, by the reading's own doubt or by a word of change. */
+export function namesAChange({ intent, request }: FileTurn): boolean {
+  return intent.mayChangeWords === true || NAMES_A_CHANGE_PATTERN.test(request);
+}
+
 /** The words name a change, and the reading of them has only the type or the operations. */
 function isUnread(turn: FileTurn, sources: readonly FileRef[]): boolean {
-  const { action, ops, mayChangeWords } = turn.intent;
+  const { action, ops } = turn.intent;
   // A pack of files is a part too; taking an archive apart is not.
   const isPack = action === FileAction.ARCHIVE && !opensArchive(turn, sources);
   const isPart =
     isPack || action === FileAction.CONVERT || (action === FileAction.EDIT && ops.length > 0);
-  return isPart && (mayChangeWords === true || NAMES_A_CHANGE_PATTERN.test(turn.request));
+  return isPart && namesAChange(turn);
 }
 
 /** Long pasted words stay in the message they came in. */

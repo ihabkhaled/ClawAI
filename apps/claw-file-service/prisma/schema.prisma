@@ -173,3 +173,18 @@ model TunableSettingHistory {
   @@index([actorUserId])
   @@map("tunable_setting_history")
 }
+
+// A settle auth-service has not confirmed yet (shared-entitlements PaygFinalizeStore). Written when a settle fails to
+// reach auth-service, read at boot so a restart or deploy cannot lose the charge, deleted when auth books it. Holds the
+// reservation id, the body that was sent (ids and counts only) and the hold: no token, no key, no user id.
+model PaygPendingFinalize {
+  reservationId String   @id @map("reservation_id") @db.VarChar(64)
+  body          String   @db.Text
+  hold          String   @db.Text
+  attempts      Int      @default(0)
+  firstFailedAt DateTime @map("first_failed_at")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("payg_pending_finalizes")
+}

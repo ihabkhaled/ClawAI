@@ -106,3 +106,67 @@ describe('a file this chat locked', () => {
     expect(chat.transform).toHaveBeenCalledTimes(1);
   });
 });
+
+const TYPED = 'Old#pass9';
+
+function lockedUpload(opensWith: string): Harness {
+  const chat = buildHarness([file('up-1', 'bill.pdf')]);
+  const work = chat.transform.getMockImplementation();
+  chat.transform.mockImplementation(async (job) => {
+    const opening = job.ops.find((op) => op.type === FileOpType.PASSWORD && op.mode === 'remove');
+    const ref = opening?.type === FileOpType.PASSWORD ? opening.passwordRef : '';
+    const given = job.secrets?.[ref];
+    const errorCode =
+      given === undefined ? FileErrorCode.PASSWORD_REQUIRED : FileErrorCode.WRONG_PASSWORD;
+    const isLocked = job.sources.some(({ fileId }) => fileId === 'up-1');
+    return (!isLocked || given === opensWith) && work !== undefined
+      ? work(job)
+      : job.outputFormats.map((format: FileFormat) => ({ format, ok: false as const, errorCode }));
+  });
+  return chat;
+}
+const toWord = (ops: FileOp[]): FileIntent =>
+  reading({
+    action: FileAction.CONVERT,
+    sources: ['ATT1'],
+    outputFormats: ['docx'],
+    ops,
+  });
+const typedHere = 'convert it to word, the password is Old#pass9';
+const sentUpload = async (chat: Harness, ops: FileOp[]): Promise<string> =>
+  replyOf(await chat.send(typedHere, toWord(ops), { fileIds: ['up-1'] })).response.content;
+
+function lastOpening(chat: Harness): { mode?: string; secret?: string } {
+  const job = chat.transform.mock.calls
+    .map(([call]) => call)
+    .reverse()
+    .find((call) => call.ops.some((op) => op.type === FileOpType.PASSWORD && op.mode === 'remove'));
+  const op = job?.ops.find((item) => item.type === FileOpType.PASSWORD && item.mode === 'remove');
+  return op?.type === FileOpType.PASSWORD
+    ? { mode: op.mode, secret: job?.secrets?.[op.passwordRef] }
+    : {};
+}
+
+describe('a locked upload with its password in the same message', () => {
+  it('is opened with that password when no model returned an opening op', async () => {
+    const chat = lockedUpload(TYPED);
+    const text = await sentUpload(chat, []);
+    expect(text).not.toBe(FILE_TURN_REPLIES.en.askPassword);
+    expect(lastOpening(chat)).toEqual({ mode: 'remove', secret: TYPED });
+  });
+
+  it('is opened with that password when the model returned the opening op', async () => {
+    const chat = lockedUpload(TYPED);
+    const text = await sentUpload(chat, [remove]);
+    expect(text).not.toBe(FILE_TURN_REPLIES.en.askPassword);
+    expect(lastOpening(chat)).toEqual({ mode: 'remove', secret: TYPED });
+  });
+
+  it('asks again without repeating it when the typed password does not open the file', async () => {
+    const chat = lockedUpload('Other#12');
+    const outcome = await chat.send(typedHere, toWord([]), { fileIds: ['up-1'] });
+    expect(replyOf(outcome).response.content).toBe(FILE_TURN_REPLIES.en.askPassword);
+    const replies = chat.rows.filter((row) => row.role === MessageRole.ASSISTANT);
+    expect(JSON.stringify([replyOf(outcome), replies])).not.toContain(TYPED);
+  });
+});

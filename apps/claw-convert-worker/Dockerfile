@@ -54,7 +54,7 @@ RUN node -e "const[a,b,c]=process.versions.node.split('.').map(Number),f={22:[23
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
   && apt-get install -y --no-install-recommends ca-certificates \
     ffmpeg qpdf poppler-utils 7zip libarchive-tools libheif-examples util-linux \
-    fontconfig fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji \
+    fontconfig fonts-noto-core fonts-noto-cjk fonts-noto-mono fonts-noto-color-emoji \
     tesseract-ocr tesseract-ocr-eng tesseract-ocr-ara tesseract-ocr-deu tesseract-ocr-spa \
     tesseract-ocr-fra tesseract-ocr-ita tesseract-ocr-por tesseract-ocr-rus tesseract-ocr-jpn \
     tesseract-ocr-chi-sim tesseract-ocr-chi-tra tesseract-ocr-hin tesseract-ocr-fas tesseract-ocr-tha \

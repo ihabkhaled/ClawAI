@@ -108,3 +108,7 @@ change.
 
 A PR exists on the remote for the branch, its body has a release-notes
 section, and the user has been given the PR URL.
+
+## Only when the owner asks
+
+Work lands on `main` with no pull request ([rules/39](../rules/39-worktree-branch-completion-pr-and-release-notes.md)). Use this skill only for a requested one.

@@ -99,6 +99,8 @@ export const finalizeCreditSchema = z.object({
   }),
   toolCalls: z.number().int().min(0).max(CREDIT_CALL_COUNT_MAX).default(0),
   searchCalls: z.number().int().min(0).max(CREDIT_CALL_COUNT_MAX).default(0),
+  // Vendor code runs; priced at the model's own code-run rate, no margin. Absent means zero.
+  codeRuns: z.number().int().min(0).max(CREDIT_CALL_COUNT_MAX).default(0),
   // MEASURED units: what the call actually produced. A non-token surface
   // settles on these, never on zero tokens.
   ...unitCountFields,

@@ -3,6 +3,7 @@ import { type Provider } from '@nestjs/common';
 import { EntitlementsAdapter } from '../entitlements-adapter';
 import { EntitlementsModule } from '../entitlements.module';
 import { ENTITLEMENTS_ADAPTER } from '../entitlements.tokens';
+import { PaygMeter } from '../payg-meter';
 
 // Regression (QA 2026-09-23): forRoot took `interServiceToken` but handed the
 // options object to an adapter that reads `serviceToken`, so the adapter every
@@ -49,5 +50,35 @@ describe('EntitlementsModule.forRoot', () => {
 
     const init = request.mock.calls[0]?.[1];
     expect(new Headers(init?.headers).get('Authorization')).toBe('Service s3cret-token');
+  });
+});
+
+describe('EntitlementsModule.forRootAsync', () => {
+  it('builds the options from the service providers when the factory runs, with imports and inject kept', () => {
+    class Settings {}
+    const useFactory = vi.fn((settings: Settings) => {
+      expect(settings).toBeInstanceOf(Settings);
+      return {
+        authServiceUrl: 'https://auth.test',
+        interServiceToken: 'tok',
+        finalizeRetryBaseDelayMs: () => 3_000,
+      };
+    });
+    const module = EntitlementsModule.forRootAsync({
+      imports: [],
+      inject: [Settings],
+      useFactory,
+    });
+    const meterProvider = (module.providers ?? []).find(
+      (candidate) =>
+        typeof candidate === 'object' && 'provide' in candidate && candidate.provide === PaygMeter,
+    );
+    expect(meterProvider).toMatchObject({ inject: [Settings] });
+    const built: unknown =
+      meterProvider !== undefined && 'useFactory' in meterProvider
+        ? meterProvider.useFactory(new Settings())
+        : null;
+    expect(built).toBeInstanceOf(PaygMeter);
+    expect(useFactory).toHaveBeenCalledTimes(1);
   });
 });

@@ -113,6 +113,18 @@ export type ChatMessage = {
   createdAt: string;
 };
 
+/**
+ * What a whole coding-agent run used, as chat-service stored it on the final
+ * answer (`metadata.runtimeV2.runTotals`). The message's own token counts are the
+ * LAST model call's; these add up every call of the run. Only present for a run
+ * of more than one step.
+ */
+export type AgentRunTotals = {
+  steps: number;
+  inputTokens: number;
+  outputTokens: number;
+};
+
 export type JudgeReview = {
   version: 1;
   judgeDecision: JudgeReviewDecision;

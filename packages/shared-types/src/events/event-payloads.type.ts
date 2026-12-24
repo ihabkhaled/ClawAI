@@ -1,3 +1,4 @@
+import type { VideoMediaIntentPayload } from './media-intent-payloads.types';
 import {
   type AuditAction,
   type AuditSeverity,
@@ -209,6 +210,8 @@ export interface TurnIntentPayload {
   pickOverridden?: { provider: string; model: string };
   /** What file work the turn asks for. Only when the publisher sent a `fileManifest`. */
   file?: FileIntent;
+  /** What a VIDEO turn said about the video (length, look, voice, music). Absent on every other kind. */
+  media?: VideoMediaIntentPayload;
 }
 
 export interface MessageRoutedPayload extends BaseEventPayload {

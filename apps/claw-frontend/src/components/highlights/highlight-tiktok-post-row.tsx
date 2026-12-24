@@ -10,6 +10,7 @@ import {
   highlightEnumKey,
   highlightErrorMessageKey,
 } from '@/utilities/highlight-format.utility';
+import { highlightTiktokFailReasonKey } from '@/utilities/highlight-tiktok.utility';
 
 /** One post: its state, its time, its reason, and a cancel while TikTok does not have it yet. */
 export function HighlightTiktokPostRow({
@@ -19,6 +20,8 @@ export function HighlightTiktokPostRow({
 }: HighlightTiktokPostRowProps): React.ReactElement {
   const row = useHighlightTiktokPostRow(post);
   const { t } = row;
+  // A reason TikTok gave that has its own sentence replaces the general line: it says what to do.
+  const reasonKey = highlightTiktokFailReasonKey(post.failReason);
   return (
     <li className="border-border flex flex-col gap-2 rounded-md border p-2 text-sm">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -50,10 +53,11 @@ export function HighlightTiktokPostRow({
       {post.status === HighlightTiktokPostStatus.PUBLISHED ? (
         <p className="text-muted-foreground text-xs">{t('highlights.tiktok.publishedHint')}</p>
       ) : null}
-      {post.errorCode === null ? null : (
+      {post.errorCode === null || reasonKey !== null ? null : (
         <p className="text-destructive text-xs">{t(highlightErrorMessageKey(post.errorCode))}</p>
       )}
-      {post.failReason === null ? null : (
+      {reasonKey === null ? null : <p className="text-destructive text-xs">{t(reasonKey)}</p>}
+      {post.failReason === null || reasonKey !== null ? null : (
         <p className="text-muted-foreground text-xs">
           {t('highlights.tiktok.failReason', { reason: post.failReason })}
         </p>

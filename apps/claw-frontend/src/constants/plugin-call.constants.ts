@@ -18,6 +18,7 @@ export const PLUGIN_NOTICE_KEYS: Readonly<Record<PluginNoticeCode, string>> = {
   [PluginNoticeCode.LIMIT_REACHED]: 'pluginChat.notices.limitReached',
   [PluginNoticeCode.SERVER_UNAVAILABLE]: 'chat.pluginOwnServerUnavailable',
   [PluginNoticeCode.SERVER_NEEDS_REVIEW]: 'chat.pluginOwnServerNeedsReview',
+  [PluginNoticeCode.PLATFORM_NO_CHANGE]: 'pluginChat.notices.noChangeRan',
 };
 
 /** Statuses a reader should see as a problem rather than a result. */

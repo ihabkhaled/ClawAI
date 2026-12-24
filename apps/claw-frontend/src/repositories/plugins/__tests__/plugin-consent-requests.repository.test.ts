@@ -31,11 +31,9 @@ describe('pluginConsentRequestsRepository', () => {
   it('posts a decision to the request id, encoded', async () => {
     await pluginConsentRequestsRepository.decide('a/b', {
       choice: PluginConsentChoice.AlwaysAllow,
-      confirmDestructive: true,
     });
     expect(mocks.post).toHaveBeenCalledWith('/plugins/consent-requests/a%2Fb/decision', {
       choice: 'ALWAYS_ALLOW',
-      confirmDestructive: true,
     });
   });
 

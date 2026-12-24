@@ -884,9 +884,8 @@ them to `PRIVATE` first. Cancelling a middle clip leaves its gap open.
   claim, the refresh lease, the one-time state, the quota counters and the double-submit key on real Postgres. A refused
   `channels.list` because the YouTube Data API is not enabled now answers `HIGHLIGHT_YOUTUBE_NOT_CONFIGURED`.
 
-**TikTok publishing ([ADR-314](../13-adr/adr-314-highlight-tiktok-publishing.md), 2026-12-22: tested on a fake
-TikTok, never run against TikTok, migration `20261222120000_highlight_tiktok_posts` applied only to a throwaway local
-Postgres, no web page, not deployed).** Setup: [runbook](../11-runbooks/runbook-tiktok-publish-setup.md).
+**TikTok publishing ([ADR-314](../13-adr/adr-314-highlight-tiktok-publishing.md), 2026-12-22, live: a real
+"Only me" post worked, public posting waits for TikTok's audit; first tested on a fake TikTok, migration `20261222120000_highlight_tiktok_posts` applied and the web pages shipped).** Setup: [runbook](../11-runbooks/runbook-tiktok-publish-setup.md).
 
 | Route (under `/api/v1/highlights`)     | What it does                                                        |
 | -------------------------------------- | ------------------------------------------------------------------- |
@@ -1574,7 +1573,9 @@ cannot be cut is skipped and the candidate is judged on its sweep sheet alone.
    languages) is a part no clip may touch; in the last 15% of the video (at least 60 s, at most 5 minutes) it takes
    everything after it. The OBSERVE and judge prompts
    refuse them too, and two judges that are at least half of the panel flagging `AD_OR_SPONSOR` drop the candidate
-   (`PROMOTIONAL`).
+   (`PROMOTIONAL`). One exception: a candidate that is the whole source (starts and ends within 1 s of its edges) is the
+   user's own complete short video, so it is marked `WHOLE VIDEO` for the judges, who are told it is never
+   `AD_OR_SPONSOR`, and `PROMOTIONAL` does not drop it. The quality floor still applies.
 
 A transcript stored before the migration has no pauses: only the gaps between chunks count, as before.
 
@@ -1597,6 +1598,14 @@ recorded, ADR-247). Unscripted talk is better, not solved: the launch label stay
 with the estimated times: 17% to 23% on three clear talks, **52% on two fast multi-speaker panels**. Pause rules,
 8 s pieces and a text-model filter did not help new videos; word-level timing did. Whisper word times cost too much
 and the isolated worker cannot reach local speech, so the next step uses a forced aligner.
+
+**Word times from the speech vendor (2026-12-24, media-tools slice, part T1).** file-service's `transcribe-chunk` for the Highlight
+payer returns `words` (`{startMs,endMs,text}`, from the piece's start) when `gemini-transcribe-1` or Groq turbo answered.
+`HighlightTranscribeManager` matches them to the stored text's own words (case and punctuation ignored, a short look-ahead,
+at least `providerWordMinMatchPercent` of the spoken words found: a policy setting, default 80, 50 to 100, with a field in the admin policy editor) and stores the full stops they time in `word_stops`, for any language whose text
+carries `. ? ! …`. A piece that has them skips the aligner below. With no `words` (a vendor without times, an older
+file-service, words that do not fit, or `wordTimingEnabled` off) the piece takes the path described next, unchanged.
+Log line, counts only: `vendor word times jobId=… seq=… withTimes=N/M stops=K`.
 
 **Word timing by forced alignment (ADR-247 second amendment, built 2026-12-01,
 [record](../qa-evidence/2026-12-01-highlight-word-timing.md)).** After a unit's pieces are heard, TRANSCRIBE aligns

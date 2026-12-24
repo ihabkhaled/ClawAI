@@ -36,6 +36,7 @@ import {
   readQuotaCounterTtls,
 } from '../utilities/quota-reservation.utility';
 import { type ChargeToGiveBack } from '../types/file-try-refund.types';
+import { splitSettledPrompt } from '../utilities/settled-usage-slices.utility';
 import {
   type FinalizeInput,
   type QuotaAdjustmentDeltas,
@@ -337,15 +338,20 @@ export class QuotaService {
   // Best effort: attribution is reporting, the quota and ledger writes above are
   // the source of truth, so a failure here must not fail a settled request.
   private async recordAttribution(input: FinalizeInput, now: Date): Promise<void> {
+    const slices = splitSettledPrompt(input);
     try {
       await this.weightedUsage.recordSettledUsage({
         userId: input.userId,
         planId: input.planId,
         provider: input.provider,
         model: input.model,
-        rawInputTokens: input.inputTokens,
+        rawInputTokens: slices.freshTokens,
+        rawCachedTokens: slices.cachedTokens,
+        rawCacheWriteTokens: slices.cacheWriteTokens,
+        rawReasoningTokens: input.reasoningTokens,
         rawOutputTokens: input.outputTokens,
         weightedTokens: input.actualTotalTokens,
+        actualCostMicroUsd: input.costMicroUsd,
         clientKind: input.clientKind,
         ...buildPeriodKeys(now),
       });

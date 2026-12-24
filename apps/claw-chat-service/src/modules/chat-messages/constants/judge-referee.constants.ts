@@ -11,8 +11,10 @@ export const JUDGE_LOCAL_MODEL = 'AUTO';
 
 export const CRITIC_LOCAL_MODEL = 'AUTO';
 
+// No ANTHROPIC entry: the old pick `claude-sonnet-4` is retired (Anthropic answers 404), so
+// an automatic critic that landed on it always failed. A critic the user picks from the
+// chat dropdown can still be any live Claude model.
 export const CRITIC_CLOUD_MODELS = [
-  { provider: 'ANTHROPIC', model: 'claude-sonnet-4' },
   { provider: 'GEMINI', model: 'gemini-2.5-flash' },
   { provider: 'OPENAI', model: 'gpt-4o-mini' },
 ];

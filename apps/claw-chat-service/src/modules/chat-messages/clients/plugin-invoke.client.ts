@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import { CachedSettingsReader } from '@claw/shared-settings';
 import { HttpMethod } from '@claw/shared-types';
 import { z } from 'zod';
@@ -18,6 +18,8 @@ import {
   PLUGIN_INVOKE_TIMEOUT_MS,
   PLUGIN_RESOLVE_PATH,
   PLUGIN_RESOLVE_TIMEOUT_MS,
+  PLUGIN_SERVICE_ERROR_CODE,
+  PLUGIN_SERVICE_REFUSED_CODE,
 } from '../constants/plugin-tools.constants';
 import { PluginInvokeStatus } from '../enums/plugin-invoke-status.enum';
 import { PluginNoticeCode } from '../enums/plugin-notice-code.enum';
@@ -41,7 +43,8 @@ const resolvedToolSchema = z.object({
 });
 
 const resolveResponseSchema = z.object({
-  tools: z.array(resolvedToolSchema).max(64).default([]),
+  // invariant(wire): three platforms chosen from a message may list a hundred tools each; the loop caps what the model sees.
+  tools: z.array(resolvedToolSchema).max(300).default([]),
   systemBlock: z.string().max(8_000).default(''),
   limits: z
     .object({
@@ -82,6 +85,18 @@ const invokeResponseSchema = z.object({
 /** An HTTP error body from plugin-service carries a stable `errorCode` (409, 403, 503, ...). */
 const errorBodySchema = z.object({ errorCode: z.string().max(80) });
 
+/**
+ * The code for an answer that has neither a status nor an `errorCode`. Only a 4xx proves the call was refused before
+ * anything was sent (the body or the route was rejected). A 5xx, a redirect or an unreadable 2xx can come after the
+ * change was made (plugin-service can fail after the send and the claim), so it gets the code a loop reads as "result
+ * not known" for a change (F4).
+ */
+function codeForUnclassifiedAnswer(status: number): string {
+  return status >= HttpStatus.BAD_REQUEST && status < HttpStatus.INTERNAL_SERVER_ERROR
+    ? PLUGIN_SERVICE_REFUSED_CODE
+    : PLUGIN_SERVICE_ERROR_CODE;
+}
+
 const NOTICE_CODES: readonly string[] = Object.values(PluginNoticeCode);
 
 function isNoticeCode(value: string): value is PluginNoticeCode {
@@ -121,6 +136,8 @@ function toInvokeBody(request: PluginInvokeRequest): Record<string, unknown> {
     ...(request.messageId === undefined || request.messageId === ''
       ? {}
       : { messageId: request.messageId }),
+    ...(request.run === undefined ? {} : { run: request.run }),
+    ...(request.zeroRetention === true ? { zeroRetention: true } : {}),
   };
 }
 
@@ -209,7 +226,9 @@ export class PluginInvokeClient extends PluginInvokePort {
       status: PluginInvokeStatus.ERROR,
       truncated: false,
       durationMs: 0,
-      errorCode: refusal.success ? refusal.data.errorCode : 'PLUGIN_SERVICE_ERROR',
+      errorCode: refusal.success
+        ? refusal.data.errorCode
+        : codeForUnclassifiedAnswer(response.status),
     };
   }
 }

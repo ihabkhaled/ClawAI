@@ -72,6 +72,7 @@ import {
   UNREAD_BINARY_TEXT_BY_MIME,
 } from '../constants/file-processing.constants';
 import { throwIfSecurityRefused } from '../../../common/utilities/security-verdict.utility';
+import { DISK_ONLY_CONTENT_MIME_PREFIX } from '../constants/generated-video-stream.constants';
 import { VIDEO_PROCESSING_STALE_MS } from '../constants/video-processing.constants';
 import {
   isVideoPlaceholderRow,
@@ -712,7 +713,12 @@ export class FilesService {
     if (res.destroyed) {
       return;
     }
-    const hasBytes = options.includeContent && (await this.filesRepository.hasStoredContent(id));
+    // A generated video is stored as a file only (no base64 column, so no 67 MB string in the database);
+    // its bytes are still read from disk, or a chat that attaches it would see an empty file.
+    const hasBytes =
+      options.includeContent &&
+      (file.mimeType.startsWith(DISK_ONLY_CONTENT_MIME_PREFIX) ||
+        (await this.filesRepository.hasStoredContent(id)));
     const stored = hasBytes ? await this.openStoredContent(file) : null;
     if (hasBytes && stored === null) {
       // No copy on disk to read: the stored base64 column is the only one left.

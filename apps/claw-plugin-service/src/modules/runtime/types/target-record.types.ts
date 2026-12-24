@@ -5,6 +5,7 @@ import type { InstallStatus } from '../../../common/enums/install-status.enum';
 import type { RiskLevel } from '../../../common/enums/risk-level.enum';
 import type { RuntimeKind } from '../../../common/enums/runtime-kind.enum';
 import type { ServerState } from '../../../common/enums/server-status.enum';
+import type { PermissionRule } from '../../platform-connections/types/platform-connections.types';
 import type { INSTALL_TARGET_SELECT } from '../constants/target-query.constants';
 
 export type InstallTargetRow = Prisma.PluginInstallGetPayload<{
@@ -25,6 +26,20 @@ export type InstallTargetRecord = {
   disabledTools: string[];
   credential: { kind: AuthKind; headerName: string | null; ciphertext: string } | null;
   consents: Array<{ toolName: string; level: RiskLevel }>;
+  /** The user's per-tool and per-risk permissions (ASK, ALWAYS, NEVER). Absent reads as none. */
+  permissions?: PermissionRule[];
+  /** The tools this user's own connection listed, for an entry whose tools show only after sign-in. */
+  installTools?: InstallToolRecord[];
+};
+
+/** One tool a user's connection listed after sign-in, already vetted when it was stored. */
+export type InstallToolRecord = {
+  name: string;
+  localName: string;
+  title: string;
+  description: string;
+  inputSchema: unknown;
+  riskLevel: RiskLevel;
 };
 
 /** One of the user's own servers with the one tool being called. */

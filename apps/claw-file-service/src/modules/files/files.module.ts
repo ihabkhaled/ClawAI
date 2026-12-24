@@ -2,7 +2,9 @@ import { Module } from '@nestjs/common';
 import { FileTunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { FilesController } from './controllers/files.controller';
 import { FilesInternalController } from './controllers/files-internal.controller';
+import { FilesGeneratedVideoStreamController } from './controllers/files-generated-video-stream.controller';
 import { FilesScanStreamController } from './controllers/files-scan-stream.controller';
+import { GeneratedVideoStreamService } from './services/generated-video-stream.service';
 import { ScanStreamService } from './services/scan-stream.service';
 import { FileArchiveController } from './controllers/file-archive.controller';
 import { FilesArchiveInternalController } from './controllers/files-archive-internal.controller';
@@ -58,12 +60,15 @@ import { TranscriptionCostReportService } from './services/transcription-cost-re
     // ADR-315: the real bytes behind a link or an owned file, in the asked format.
     FilesLinkInternalController,
     FilesScanStreamController,
+    // A clip image-service generated, streamed in raw and scanned before it is stored (rule 73).
+    FilesGeneratedVideoStreamController,
     FilesMediaInternalController,
   ],
   providers: [
     FilesService,
     // ADR-262 addendum: the stream scan other services call for a recording over 15 MB.
     ScanStreamService,
+    GeneratedVideoStreamService,
     ArchiveEntriesService,
     // ADR-312: what chat asks of an archive (open, extract, re-pack).
     ArchiveOperationService,

@@ -56,6 +56,30 @@ export class OAuthTokenManager {
     return work;
   }
 
+  /**
+   * Tells the provider to drop the tokens of a connection that is being removed, when it publishes a
+   * revocation address. Best effort: any failure answers false and the caller deletes the credential anyway.
+   * Call it before the credential is deleted, because it needs the stored tokens.
+   */
+  async revokeAtProvider(owner: OAuthOwner): Promise<boolean> {
+    try {
+      const stored = await this.credentials.find(owner);
+      if (stored === null) return false;
+      const config = (await this.targets.load(owner))?.config ?? null;
+      if (config === null || (config.revocationUrl ?? null) === null) return false;
+      const refresh = this.openRefresh(owner, stored);
+      const access = this.openAccess(owner, stored);
+      let accepted = false;
+      if (refresh !== null) accepted = await this.client.revoke(config, refresh, 'refresh_token');
+      if (access !== null)
+        accepted = (await this.client.revoke(config, access, 'access_token')) || accepted;
+      return accepted;
+    } catch {
+      this.logger.warn(`revokeAtProvider: ${owner.kind} ${owner.id} not revoked`);
+      return false;
+    }
+  }
+
   private async refresh(owner: OAuthOwner, stored: StoredOAuthCredential): Promise<string | null> {
     const refreshToken = this.openRefresh(owner, stored);
     const config = (await this.targets.load(owner))?.config ?? null;

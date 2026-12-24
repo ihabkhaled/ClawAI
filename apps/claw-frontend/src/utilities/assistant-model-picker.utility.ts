@@ -1,6 +1,7 @@
 import { PLATFORM_MODEL_NON_TEXT_BADGES } from '@/constants/platform-model.constants';
 import {
   CATALOG_PROVIDER_TO_ROUTER_PROVIDER,
+  MUSIC_MODEL_ID_PATTERN,
   NON_ROUTING_MODEL_ID_PATTERN,
   SPEECH_MODEL_ID_PATTERN,
 } from '@/constants/smart-router-admin.constants';
@@ -31,9 +32,23 @@ export function routerProviderForCatalog(catalogProvider: string): RouterProvide
   );
 }
 
+/**
+ * A speech model says so in its id, or the catalogue marks it as audio output (an OpenRouter
+ * voice such as `elevenlabs/eleven-v4-turbo` has no `tts` in its id). Music models are not voices.
+ */
+function isSpeechModel(model: ModelSelection): boolean {
+  if (SPEECH_MODEL_ID_PATTERN.test(model.model)) {
+    return true;
+  }
+  return (
+    model.capabilities?.includes(ModelCapabilityBadge.AudioOutput) === true &&
+    !MUSIC_MODEL_ID_PATTERN.test(model.model)
+  );
+}
+
 function canDo(model: ModelSelection, need: AssistantModelNeed): boolean {
   if (need === AssistantModelNeed.Speech) {
-    return SPEECH_MODEL_ID_PATTERN.test(model.model);
+    return isSpeechModel(model);
   }
   if (PLATFORM_MODEL_NON_TEXT_BADGES.some((badge) => model.capabilities?.includes(badge))) {
     return false;

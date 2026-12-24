@@ -18,6 +18,7 @@ import type {
   summaryReplySchema,
   transcribeFailedAttemptSchema,
   transcribeReplySchema,
+  transcribeWordSchema,
 } from '../schemas/processing.schemas';
 import type { LiveStreamEvent } from '../../realtime/types/live-stream-event.types';
 import type { ResolvedPull } from '../../sources/types/server-pull.types';
@@ -180,6 +181,8 @@ export interface RunChunkSource {
 
 export type TranscribeReply = z.infer<typeof transcribeReplySchema>;
 export type TranscribeFailedAttempt = z.infer<typeof transcribeFailedAttemptSchema>;
+/** One word of a transcript with its time, from a vendor that gives word times. */
+export type TranscribeWord = z.infer<typeof transcribeWordSchema>;
 
 /** What a refused `transcribe-chunk` answer says: whether it is permanent, and what it cost. */
 export interface TranscribeRefusal {

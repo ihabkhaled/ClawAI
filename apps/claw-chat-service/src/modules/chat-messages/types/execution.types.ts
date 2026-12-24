@@ -24,7 +24,8 @@ import type {
   AnthropicMessage,
   AnthropicSystemTextBlock,
 } from './anthropic-message-shape.types';
-import type { GeminiContent } from './gemini.types';
+import type { GeminiContent, GeminiToolEvidence } from './gemini.types';
+import type { VendorServerToolUsage } from './vendor-server-tools.types';
 import type { MediaGenerationRef } from './media-tools.types';
 import type { PluginCallRecord, PluginNotice } from './plugin-tools.types';
 import type {
@@ -33,6 +34,11 @@ import type {
   OllamaToolTranscript,
   OllamaToolTranscriptTurn,
 } from './ollama-cloud-tool.types';
+import type {
+  AnthropicServerToolSpec,
+  AnthropicVendorSource,
+  AnthropicVendorToolUnits,
+} from './anthropic-vendor-tools.types';
 import type {
   AnthropicToolChoice,
   AnthropicToolSpec,
@@ -100,6 +106,10 @@ export type MessageRoutedData = {
   fallbackChain?: Array<{ provider: string; model: string }>;
   routeRoadmap?: RouteRoadmap;
   timestamp: string;
+  // When the SENDER published the request this decision answers (routing copies it from message.created). A
+  // redelivery of one event keeps it; Regenerate and an edit publish a new event with a new one. Absent from an
+  // older routing-service: the run id then falls back to `timestamp`.
+  requestedAt?: string;
   detectedCategory?: string;
   judgeEnabled?: boolean;
   criticEnabled?: boolean;
@@ -172,6 +182,14 @@ export type LlmResponse = {
    * finalize bills the write at the model's cache-write rate; absent means none.
    */
   cacheCreationPromptTokens?: number;
+  /** Units of Anthropic's own search, fetch and code tools this response used; absent when none ran. Billed per unit. */
+  vendorToolUnits?: AnthropicVendorToolUnits;
+  /** Pages those tools read or cited, for the user to open. Absent when none. */
+  vendorToolSources?: AnthropicVendorSource[];
+  /** What OpenAI's or xAI's own tools did in this response (calls and cited pages); absent when none ran. */
+  vendorToolUsage?: VendorServerToolUsage;
+  /** What Gemini's own tools did in this response; absent when none ran. */
+  vendorToolEvidence?: GeminiToolEvidence;
   /** Audio input tokens the provider reported (Gemini); billed at the audio rate. */
   audioPromptTokens?: number;
   /**
@@ -288,6 +306,8 @@ export type LlmResponse = {
   // notices explaining a mentioned plugin that did not run (`metadata.pluginNotices`).
   pluginCalls?: readonly PluginCallRecord[];
   pluginNotices?: readonly PluginNotice[];
+  // A platform turn whose tool records show no change on any connected platform (`metadata.platformNoChange`).
+  platformNoChange?: true;
   // Media the chat model made with a media tool this answer (`metadata.mediaGenerations`): the
   // cards shown under the text. Not the same as `imageGenerationId`, which marks a turn that IS a
   // generation and skips token accounting; this answer is a normal, metered chat answer.
@@ -500,6 +520,11 @@ export type ThreadSettings = {
    * back to a conservative window rather than to `maxTokens`.
    */
   contextWindowTokens?: number | null;
+  /**
+   * Tokens the prompt carries that the assembler does not build itself (a run's fenced workspace context). Counted
+   * against the room history may take, so history is cut rather than the model window overrun.
+   */
+  reservedPromptTokens?: number;
   /** The selected provider, used only to pick a fallback window. */
   provider?: string | null;
   /**
@@ -507,6 +532,8 @@ export type ThreadSettings = {
    * treated as false — never as "probably fine". ADR-087.
    */
   useCrossThreadContext?: boolean | null;
+  /** A ceiling on what those conversations add, in tokens. Absent: only the share of the window. */
+  crossThreadMaxTokens?: number;
   /**
    * The thread's memory and context-pack switches. Absent means ON — both
    * columns default to true. They were stored and shown in the UI but never
@@ -604,6 +631,8 @@ export type ImageGenerateRequest = {
   referenceImageBase64?: string;
   referenceImageMimeType?: string;
   referenceFileId?: string;
+  /** Pictures after the first one the user attached; image-service checks the count. */
+  additionalReferences?: { base64: string; mimeType?: string; fileId?: string }[];
   /** A PNG alpha mask stored in file-service (pack §81); needs `referenceFileId`. */
   maskFileId?: string;
   /** The user's words when `prompt` was rewritten for a reference image (debugging). */
@@ -642,7 +671,7 @@ export type AnthropicMessagesRequest = {
   // `tools` is present without it. buildAnthropicMessagesRequestBody supplies a
   // default rather than omitting it whenever a tool catalog is attached.
   max_tokens?: number;
-  tools?: AnthropicToolSpec[];
+  tools?: (AnthropicToolSpec | AnthropicServerToolSpec)[];
   tool_choice?: AnthropicToolChoice;
   // Anthropic expresses reasoning effort under output_config rather than a
   // top-level field. Same rule as every other lane: only a value this model
@@ -684,5 +713,5 @@ export type FileLimitNotice = {
 /** Which plan feature a turn needed and did not have (ADR-122). */
 export type PlanFeatureRefusalNotice = { feature: PlanFeature };
 
-/** Why image-service refused a masked edit (pack §81). */
-export type ImageMaskRefusalNotice = { code: ImageMaskRefusalCode };
+/** Why image-service refused a picture request the user can fix: a mask (pack §81), too many pictures (with the maximum) or pictures switched off. */
+export type ImageMaskRefusalNotice = { code: ImageMaskRefusalCode; max?: number };

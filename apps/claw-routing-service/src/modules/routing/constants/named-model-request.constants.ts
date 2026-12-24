@@ -113,7 +113,7 @@ export const NAMED_MODEL_ALIASES: readonly NamedModelAlias[] = [
 export const NAMED_MODEL_PROVIDER_DEFAULTS: ReadonlyMap<string, string> = new Map([
   ['GROK', 'grok-3-mini'],
   ['GEMINI', 'gemini-2.5-flash'],
-  ['ANTHROPIC', 'claude-sonnet-4'],
+  ['ANTHROPIC', 'claude-sonnet-4-6'],
   ['OPENAI', 'gpt-4o-mini'],
 ]);
 

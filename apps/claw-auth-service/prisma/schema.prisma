@@ -1136,6 +1136,11 @@ model WeightedUsageRecord {
   weightedTokens          Int                @default(0) @map("weighted_tokens")
   estimatedCostMicroUsd   BigInt             @default(0) @map("estimated_cost_micro_usd")
   actualCostMicroUsd      BigInt?            @map("actual_cost_micro_usd")
+  // Media margin (rule 76, setting auth.mediaMarginBps). actual_cost_micro_usd stays the VENDOR cost; the two
+  // columns below are written only on a margin call: the margin that was applied (basis points) and the amount
+  // the user was charged for the call. NULL = no margin was applied (text, voice, every older row).
+  mediaMarginBps          Int?               @map("media_margin_bps")
+  chargedMicroUsd         BigInt?            @map("charged_micro_usd")
   currency                String             @default("USD")
   state                   WeightedUsageState @default(RESERVED)
   // UTC period keys: YYYY-MM-DD, ISO week (YYYY-Www), YYYY-MM.
@@ -1433,6 +1438,27 @@ model CreditLedgerEntry {
   @@index([userId, occurredAt])
   @@index([reservationId])
   @@map("credit_ledger_entries")
+}
+
+/// A settle that arrived after the sweeper gave its hold back. One row per reservation; the outbox and the admin's list of what was not fully booked.
+model CreditLateSettle {
+  id                String    @id @default(cuid())
+  reservationId     String    @unique @map("reservation_id")
+  userId            String    @map("user_id")
+  /// PENDING, BOOKED or SHORT (text, not an enum).
+  state             String    @default("PENDING")
+  actualMicroUsd    BigInt    @map("actual_micro_usd")
+  chargedMicroUsd   BigInt    @default(0) @map("charged_micro_usd")
+  shortfallMicroUsd BigInt    @default(0) @map("shortfall_micro_usd")
+  attempts          Int       @default(0)
+  lastErrorCode     String?   @map("last_error_code")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+  bookedAt          DateTime? @map("booked_at")
+
+  @@index([state, createdAt])
+  @@index([userId])
+  @@map("credit_late_settles")
 }
 
 /// A purchasable top-up SKU. The row itself carries no money — every price lives

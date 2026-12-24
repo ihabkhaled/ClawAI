@@ -1,6 +1,6 @@
 {
   "name": "claw",
-  "version": "1.328.10",
+  "version": "1.335.0",
   "private": true,
   "description": "Claw — Local-first AI orchestration platform (microservices)",
   "workspaces": [
@@ -51,6 +51,7 @@
     "format": "prettier --write \"**/*.{ts,tsx,json,md,css}\"",
     "format:baseline": "node tools/format/ratchet.mjs baseline",
     "format:check": "node tools/format/ratchet.mjs check",
+    "progress:board": "node tools/progress/board.mjs",
     "slice:start": "node tools/slice/ledger.mjs start",
     "slice:set": "node tools/slice/ledger.mjs set",
     "slice:list": "node tools/slice/ledger.mjs list",

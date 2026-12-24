@@ -171,6 +171,8 @@ const publishedPayload = (rabbit: Harness['rabbit'], pattern: string): Record<st
 describe('TranscriptionManager', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // The clip's length is read; the tests of an unreadable length are in transcription-metering.spec.ts.
+    mockedProbe.mockResolvedValue(12);
   });
 
   it('subscribes to file.transcribe_requested at module init', async () => {
@@ -214,7 +216,7 @@ describe('TranscriptionManager', () => {
     expect(publishedPatterns(harness.rabbit)).not.toContain(EventPattern.FILE_TRANSCRIBE_FAILED);
   });
 
-  it('routes OPENAI through gpt-4o-mini-transcribe, not the snapshot chat model', async () => {
+  it('routes OPENAI through gpt-transcribe, not the snapshot chat model', async () => {
     mockedOpenAi.mockResolvedValue({ text: 'openai transcript' });
     mockedProbe.mockResolvedValueOnce(12);
     const harness = buildHarness(buildFile());
@@ -235,13 +237,13 @@ describe('TranscriptionManager', () => {
       'openai-key',
       expect.any(String),
       'audio/mpeg',
-      'gpt-4o-mini-transcribe',
+      'gpt-transcribe',
       undefined,
       undefined,
       undefined,
     );
     expect(publishedPayload(harness.rabbit, EventPattern.FILE_TRANSCRIBE_COMPLETED).model).toBe(
-      'gpt-4o-mini-transcribe',
+      'gpt-transcribe',
     );
   });
 
@@ -254,7 +256,7 @@ describe('TranscriptionManager', () => {
     expect(mockedProbe).not.toHaveBeenCalled();
   });
 
-  it("keeps whisper-1 for a video's derived audio (it needs segments)", async () => {
+  it("still hears a video's derived audio on OpenAI when no timed vendor exists (gpt-transcribe gives no times)", async () => {
     mockedOpenAi.mockResolvedValue({ text: 'video words', segments: [] });
     const harness = buildHarness(buildFile());
     harness.capability.findCapableModels.mockResolvedValue([
@@ -277,8 +279,37 @@ describe('TranscriptionManager', () => {
       instruction: 'timestamped',
     });
 
-    expect(mockedProbe).not.toHaveBeenCalled();
-    expect(outcome).toMatchObject({ status: 'TRANSCRIBED', model: 'whisper-1' });
+    expect(mockedOpenAi).toHaveBeenCalledTimes(1);
+    expect(mockedOpenAi.mock.calls[0]?.[4]).toBe('gpt-transcribe');
+    expect(outcome).toMatchObject({ status: 'TRANSCRIBED' });
+  });
+
+  it("asks a timed vendor first for a video's derived audio, and OpenAI only after it", async () => {
+    mockedOpenAi.mockResolvedValue({ text: 'video words', segments: [] });
+    const harness = buildHarness(buildFile());
+    harness.capability.findCapableModels.mockResolvedValue([
+      { provider: 'OPENAI', model: 'gpt-transcribe' },
+      { provider: 'GROQ', model: 'whisper-large-v3-turbo' },
+    ]);
+    harness.capability.fetchConnectorConfig.mockResolvedValue({
+      provider: 'GROQ',
+      apiKey: 'groq-key',
+      baseUrl: 'https://api.groq.com/openai/v1',
+    });
+
+    await harness.manager.transcribeDerivedAudio({
+      fileId: 'video-1',
+      userId: 'user-1',
+      audioBase64: 'YXVkaW8=',
+      mimeType: 'audio/wav',
+      sizeBytes: 1024,
+      audioSeconds: 10,
+      requestScope: 'video-audio',
+      instruction: 'timestamped',
+    });
+
+    expect(mockedOpenAi).toHaveBeenCalledTimes(1);
+    expect(mockedOpenAi.mock.calls[0]?.[4]).toBe('whisper-large-v3-turbo');
   });
 
   it('routes LOCAL through the OpenAI adapter on the container, with its own model (ADR-128)', async () => {
@@ -502,7 +533,7 @@ describe('TranscriptionManager', () => {
         'test-key',
         expect.any(String),
         'audio/mpeg',
-        'gpt-4o-mini-transcribe',
+        'gpt-transcribe',
         undefined,
         undefined,
         undefined,

@@ -2,7 +2,11 @@ import { Injectable, Logger } from '@nestjs/common';
 import { AppConfig } from '../../../app/config/app.config';
 import { buildInterServiceAuthHeader, httpRequest } from '../../../common/utilities';
 import { FULL_ROUTER_PROMPT_TEMPLATE } from '../constants/prompt-templates.constants';
-import { PROMPT_CACHE_TTL_MS, ROUTER_PROMPT_TEMPLATE } from '../constants/routing.constants';
+import {
+  CLOUD_MODEL_DEFAULT,
+  PROMPT_CACHE_TTL_MS,
+  ROUTER_PROMPT_TEMPLATE,
+} from '../constants/routing.constants';
 import { AdaptiveLearningManager } from './adaptive-learning.manager';
 import { RouterEducationManager } from './router-education.manager';
 import type { AdaptiveLearningInsights, ProviderInsight } from '../types/adaptive-learning.types';
@@ -199,10 +203,10 @@ ${localSection}
 
 Cloud and special providers:
 - GEMINI / gemini-2.5-flash: fast general cloud, multimodal, file reading, vision
-- ANTHROPIC / claude-sonnet-4: coding, debugging, technical work
+- ANTHROPIC / ${CLOUD_MODEL_DEFAULT}: coding, debugging, technical work
 - ANTHROPIC / claude-opus-4: complex reasoning and architecture
 - OPENAI / gpt-4o-mini: quick general text
-- IMAGE_GEMINI / gemini-2.5-flash-image: image creation
+- IMAGE_GEMINI / gemini-nano-banana-2.1: image creation
 - IMAGE_LOCAL / sdxl-turbo: local image creation
 - FILE_GENERATION / auto: file, PDF, DOCX, CSV, or export creation
 
@@ -212,9 +216,9 @@ Rules:
 - Never choose qwen3:1.7b as the response model; it is router-only.
 - Use only providers listed in Healthy providers.
 - Private, medical, legal, finance, secrets, or internal business data must stay local-ollama.
-- Image creation uses IMAGE_GEMINI / gemini-2.5-flash-image.
+- Image creation uses IMAGE_GEMINI / gemini-nano-banana-2.1.
 - File creation uses FILE_GENERATION / auto.
-- Coding uses ANTHROPIC / claude-sonnet-4 if healthy, otherwise local-ollama / AUTO.
+- Coding uses ANTHROPIC / ${CLOUD_MODEL_DEFAULT} if healthy, otherwise local-ollama / AUTO.
 - Simple chat, summaries, translation, and private work use local-ollama / AUTO.
 - Always return model "AUTO" when provider is local-ollama; do not choose a specific local response model.
 - Return exactly this JSON shape: {"provider":"...","model":"...","confidence":0.0,"reason":"..."}
@@ -299,9 +303,9 @@ User message: {message}`;
   private buildTrainingExamplesSection(): string {
     return [
       'ROUTER TRAINING EXAMPLES (follow the pattern, do not answer the user):',
-      '- "Write a TypeScript retry service with tests" -> ANTHROPIC / claude-sonnet-4, reason: coding and testing work.',
+      `- "Write a TypeScript retry service with tests" -> ANTHROPIC / ${CLOUD_MODEL_DEFAULT}, reason: coding and testing work.`,
       '- "Create a PDF brief for this summary" -> FILE_GENERATION / auto, reason: explicit file output request.',
-      '- "Generate a photorealistic poster of a night market" -> IMAGE_GEMINI / gemini-2.5-flash-image, reason: image generation request.',
+      '- "Generate a photorealistic poster of a night market" -> IMAGE_GEMINI / gemini-nano-banana-2.1, reason: image generation request.',
       '- "Review this NDA for risk" -> local-ollama / AUTO, reason: privacy-sensitive legal content must stay local.',
       '- "Rewrite this HIPAA policy for employees in plain English" -> local-ollama / AUTO, reason: compliance-sensitive rewrite must stay private and factual.',
       '- "Compare these quarterly revenue scenarios and recommend the safest option" -> local-ollama / AUTO or ANTHROPIC / claude-opus-4, reason: executive analysis with risk trade-offs.',

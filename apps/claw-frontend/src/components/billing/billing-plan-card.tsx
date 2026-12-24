@@ -7,6 +7,7 @@ import type { ReactElement } from 'react';
 import { PlanFeatureGates } from '@/components/account/plan-feature-gates';
 import { PlanDeepResearchLine } from '@/components/feature-access/plan-deep-research-line';
 import { PlanFeatureRowList } from '@/components/feature-access/plan-feature-rows';
+import { PlanVideoLine } from '@/components/feature-access/plan-video-line';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -198,6 +199,7 @@ export function BillingPlanCard({
           overagePriceMicroUsd={plan.deepResearchOveragePriceMicroUsd}
           maxCostMicroUsdPerJob={plan.deepResearchMaxCostMicroUsdPerJob}
         />
+        <PlanVideoLine isFree={isNoCostPlan} t={t} />
         <PlanFeatureGates featureGates={plan.featureGates} t={t} />
 
         {!isCurrent && !isNoCostPlan ? (

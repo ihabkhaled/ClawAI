@@ -1,6 +1,16 @@
 import { type Mock, vi } from 'vitest';
 import { RuntimeV2LoopManager } from '../runtime-v2-loop.manager';
 
+vi.mock('../../../../app/config/app.config', () => ({
+  AppConfig: {
+    get: () => ({
+      CHAT_NATIVE_TOOL_CALLING_ENABLED: true,
+      CHAT_TOOL_CATALOG_MAX_BYTES: 262_144,
+      ENABLE_ANTHROPIC_NATIVE_PDF: false,
+    }),
+  },
+}));
+
 /**
  * F108: each paid model call of a run publishes its settled cost, for PAYG only.
  *
@@ -163,7 +173,10 @@ describe('RuntimeV2LoopManager usage events (F108)', () => {
       }),
     };
     const loop = new RuntimeV2LoopManager(
-      { create: vi.fn().mockResolvedValue({}) } as never,
+      {
+        create: vi.fn().mockResolvedValue({}),
+        findById: vi.fn().mockResolvedValue({ metadata: {} }),
+      } as never,
       { findById: vi.fn().mockResolvedValue({ userId: 'owner_1' }) } as never,
       store as never,
       { build: vi.fn().mockResolvedValue({ context: { systemPrompt: 'base' } }) } as never,

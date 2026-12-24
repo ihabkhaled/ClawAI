@@ -7,6 +7,7 @@ matrix and the `FileEngine` interface every converter implements. No runtime dep
   is not listed is refused. Pass `source` and `ops` to `findFileCapability` whenever they are known, the deployed
   engines as `enabled`, and `engine` to ask one engine (`ocr` for a scan, `image` for a QR code). The worker's
   `engines/__tests__/matrix.spec.ts` fails when a row and `supports()` disagree.
+- **Heavy video engines:** `motion` and `assemble` have `explicit` JSON to MP4 rows (`matrix/compose.ts`): no chat message reaches them by a format pair, only file-service's compose route that names the engine.
 - **Provenance:** a file made from others carries `inheritProvenance` of its sources.
 - **Formats:** `FileIntent.outputFormats` stays `string[]`; resolve `same` first, then read it with
   `resolveFileFormat`. A new format needs an entry in `FILE_FORMAT_FAMILY`.

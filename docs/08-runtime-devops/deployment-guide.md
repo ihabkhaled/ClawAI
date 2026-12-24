@@ -29,7 +29,7 @@ cp .env.example .env
 ./scripts/claw.sh up -d
 
 # 4. Wait for services to be healthy (~2-5 minutes first run)
-./scripts/claw.sh ps
+./scripts/claw.sh status
 
 # 5. Access the application
 # Frontend: http://localhost:3000
@@ -213,7 +213,7 @@ Returns status for each service (HEALTHY, DEGRADED, UNHEALTHY) with response tim
 
 ```bash
 # Check all container statuses
-./scripts/claw.sh ps
+./scripts/claw.sh status
 
 # Resource usage
 docker stats
@@ -293,10 +293,10 @@ Ollama models are stored in the `ollama-data` volume. Back up this volume or rel
 
 Prisma migrations run automatically on container startup. For manual migrations (a production image has no
 `npm` or `npx`, [ADR-246](../13-adr/adr-246-production-images-install-from-the-lockfile.md); the working
-directory is `/app`). chat-service has no fixed container name in production, so go through compose:
+directory is `/app`). chat-service has no fixed container name, so its replicas are `claw-chat-service-1`, `-2` and so on:
 
 ```bash
-./scripts/claw.sh --prod exec chat-service ./node_modules/.bin/prisma migrate deploy
+docker exec claw-chat-service-1 ./node_modules/.bin/prisma migrate deploy
 ```
 
 ### Log Rotation
@@ -311,7 +311,7 @@ directory is `/app`). chat-service has no fixed container name in production, so
 docker volume prune
 
 # Remove all ClawAI volumes (DESTRUCTIVE)
-./scripts/claw.sh down -v
+./scripts/claw.sh down && docker volume ls -q --filter name=claw_ | xargs -r docker volume rm
 ```
 
 ## Image-only containers (2026-09-20)

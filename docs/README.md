@@ -31,21 +31,22 @@
 
 ### Layer B: Business & Product Context
 
-| Document                                                                                         | Purpose                                                                                                       |
-| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| [Product Vision](01-executive-context/product-vision.md)                                         | Mission, goals, KPIs, positioning                                                                             |
-| [Business Overview](01-executive-context/business-overview.md)                                   | Problem, market, personas, business rules, glossary                                                           |
-| [Business Numbers](business/README.md)                                                           | Plan allowances, margin model, credit terms, top-up pricing, refund policy — the authoritative dollar figures |
-| [Flagship Features](02-business-product/flagship-features.md)                                    | The 15 flagships, each traced to wired code, with limits and gaps (canonical)                                 |
-| [Runtime Managed Connector Providers](features/runtime-managed-connector-providers/00-intake.md) | Admin-managed OpenAI-compatible providers, runtime identity, acceptance scope and open release lanes          |
-| [Provider Management Change Record](changes/2026-10-03-runtime-managed-connector-providers.md)   | Before/after decision, traced paths and verification evidence for the provider-management batch               |
-| [Knowledge Wiki Index](wiki/index.md)                                                            | Category index linking product, architecture, operations and delivery knowledge to canonical homes            |
-| [Chat Competitive Benchmark](02-business-product/chat-competitive-benchmark-2026-09.md)          | First-party chat-feature matrix vs ChatGPT, Claude, Gemini, Kimi, Perplexity — checked 2026-09-29, perishable |
-| [Requirements Register](02-business-product/requirements-register.md)                            | Positioning and cross-cutting requirements: current, changed, missing, dropped                                |
-| [Drift Log](02-business-product/drift-log.md)                                                    | Every change of product or business direction, append-only                                                    |
-| [User Personas](02-business-product/user-personas.md)                                            | 5 personas with workflows and RBAC mapping                                                                    |
-| [Feature Inventory](02-business-product/feature-inventory.md)                                    | Current feature domains with stories and acceptance criteria                                                  |
-| [User Journeys](02-business-product/user-journeys.md)                                            | End-to-end user journeys with error paths                                                                     |
+| Document                                                                                         | Purpose                                                                                                                        |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| [Product Vision](01-executive-context/product-vision.md)                                         | Mission, goals, KPIs, positioning                                                                                              |
+| [Business Overview](01-executive-context/business-overview.md)                                   | Problem, market, personas, business rules, glossary                                                                            |
+| [Business Numbers](business/README.md)                                                           | Plan allowances, margin model, credit terms, top-up pricing, refund policy — the authoritative dollar figures                  |
+| [Flagship Features](02-business-product/flagship-features.md)                                    | The 15 flagships, each traced to wired code, with limits and gaps (canonical)                                                  |
+| [Runtime Managed Connector Providers](features/runtime-managed-connector-providers/00-intake.md) | Admin-managed OpenAI-compatible providers, runtime identity, acceptance scope and open release lanes                           |
+| [Provider Management Change Record](changes/2026-10-03-runtime-managed-connector-providers.md)   | Before/after decision, traced paths and verification evidence for the provider-management batch                                |
+| [Knowledge Wiki Index](wiki/index.md)                                                            | Category index linking product, architecture, operations and delivery knowledge to canonical homes                             |
+| [Chat Competitive Benchmark](02-business-product/chat-competitive-benchmark-2026-09.md)          | First-party chat-feature matrix vs ChatGPT, Claude, Gemini, Kimi, Perplexity — checked 2026-09-29, perishable                  |
+| [Requirements Register](02-business-product/requirements-register.md)                            | Positioning and cross-cutting requirements: current, changed, missing, dropped                                                 |
+| [Drift Log](02-business-product/drift-log.md)                                                    | Every change of product or business direction, append-only                                                                     |
+| [Video, Voice and Vendor Tools Spec](02-business-product/video-voice-and-vendor-tools-spec.md)   | Multi-scene video, voice chain, music, speech to text and vendor search and code tools: owner answers, what is OFF, known gaps |
+| [User Personas](02-business-product/user-personas.md)                                            | 5 personas with workflows and RBAC mapping                                                                                     |
+| [Feature Inventory](02-business-product/feature-inventory.md)                                    | Current feature domains with stories and acceptance criteria                                                                   |
+| [User Journeys](02-business-product/user-journeys.md)                                            | End-to-end user journeys with error paths                                                                                      |
 
 ### Layer C: Technical Architecture
 
@@ -82,28 +83,31 @@
 
 ### Layer E: Data & Integrations
 
-| Document                                                  | Purpose                                                            |
-| --------------------------------------------------------- | ------------------------------------------------------------------ |
-| [Database Reference](06-data/database-reference.md)       | Service databases, tables, relationships, migrations               |
-| [Environment Variables](06-data/environment-variables.md) | Active env vars with defaults and security notes                   |
-| [Provider Catalog](07-integrations/provider-catalog.md)   | OpenAI, Anthropic, Gemini, DeepSeek, Ollama setup and capabilities |
+| Document                                                  | Purpose                                                                                                   |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| [Database Reference](06-data/database-reference.md)       | Service databases, tables, relationships, migrations                                                      |
+| [Media Tools Settings](06-data/media-tools-settings.md)   | Every `media.*`, `chat.vendor*`, `file.compose.*`, `file.stt.*` and margin setting with default and range |
+| [Environment Variables](06-data/environment-variables.md) | Active env vars with defaults and security notes                                                          |
+| [Provider Catalog](07-integrations/provider-catalog.md)   | OpenAI, Anthropic, Gemini, DeepSeek, Ollama setup and capabilities                                        |
 
 ### Layer F: DevOps, Testing & Operations
 
-| Document                                                        | Purpose                                                    |
-| --------------------------------------------------------------- | ---------------------------------------------------------- |
-| [Build System (tsgo)](08-runtime-devops/build-system.md)        | tsgo + tsc-alias toolchain, scripts, tsconfig, CI, gotchas |
-| [Docker Guide](08-runtime-devops/docker-guide.md)               | Dev stack, hot reload, startup order, troubleshooting      |
-| [CI/CD Pipeline](08-runtime-devops/ci-cd-pipeline.md)           | Every CI job, what it proves, how a red job blocks release |
-| [Nginx Reference](08-runtime-devops/nginx-reference.md)         | Route mappings, SSE config, security headers               |
-| [Port & Service Map](08-runtime-devops/port-service-map.md)     | Every process: port, datastore, prisma yes/no              |
-| [Testing Strategy](09-testing/testing-strategy.md)              | Test pyramid, inventory, commands, coverage                |
-| [Testing Overview](09-testing/testing-overview.md)              | T1-T7 mandate, QA scripts, DTO fuzz, DB/log verification   |
-| [UAT Guide](10-uat-acceptance/uat-guide.md)                     | End-to-end test scenarios                                  |
-| [Business Acceptance](10-uat-acceptance/business-acceptance.md) | Per-feature checklists, go-live criteria, rollback plan    |
-| [Runbooks Index](11-runbooks/README.md)                         | Symptom -> runbook decision tree (30 runbooks)             |
-| [Troubleshooting](11-runbooks/troubleshooting.md)               | Problem categories with solutions                          |
-| [Operational Runbooks](11-runbooks/operational-runbooks.md)     | Procedures: add provider, backup, rotate secrets, etc.     |
+| Document                                                                                | Purpose                                                                                                   |
+| --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| [Build System (tsgo)](08-runtime-devops/build-system.md)                                | tsgo + tsc-alias toolchain, scripts, tsconfig, CI, gotchas                                                |
+| [Docker Guide](08-runtime-devops/docker-guide.md)                                       | Dev stack, hot reload, startup order, troubleshooting                                                     |
+| [CI/CD Pipeline](08-runtime-devops/ci-cd-pipeline.md)                                   | Every CI job, what it proves, how a red job blocks release                                                |
+| [Local artifacts policy](08-runtime-devops/local-artifacts-policy.md)                   | Test copies, logs and reports on the work computer: what each is for, when to delete it                   |
+| [Nginx Reference](08-runtime-devops/nginx-reference.md)                                 | Route mappings, SSE config, security headers                                                              |
+| [Port & Service Map](08-runtime-devops/port-service-map.md)                             | Every process: port, datastore, prisma yes/no                                                             |
+| [Testing Strategy](09-testing/testing-strategy.md)                                      | Test pyramid, inventory, commands, coverage                                                               |
+| [Testing Overview](09-testing/testing-overview.md)                                      | T1-T7 mandate, QA scripts, DTO fuzz, DB/log verification                                                  |
+| [UAT Guide](10-uat-acceptance/uat-guide.md)                                             | End-to-end test scenarios                                                                                 |
+| [Business Acceptance](10-uat-acceptance/business-acceptance.md)                         | Per-feature checklists, go-live criteria, rollback plan                                                   |
+| [Runbooks Index](11-runbooks/README.md)                                                 | Symptom -> runbook decision tree (30 runbooks)                                                            |
+| [Troubleshooting](11-runbooks/troubleshooting.md)                                       | Problem categories with solutions                                                                         |
+| [Operational Runbooks](11-runbooks/operational-runbooks.md)                             | Procedures: add provider, backup, rotate secrets, etc.                                                    |
+| [Media Job Stuck Or Vendor Down](11-runbooks/runbook-media-job-stuck-or-vendor-down.md) | A video, voice, music or picture job is stuck, or a vendor is down: money hold, switches, migration order |
 
 ### Layer G: Reference
 

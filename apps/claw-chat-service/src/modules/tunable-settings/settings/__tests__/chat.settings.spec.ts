@@ -28,10 +28,21 @@ describe('chat settings registry', () => {
     ['runtimeV2TransientProviderRetries', 3],
     // RUNTIME_V2_EMPTY_RESPONSE_RETRIES = 2
     ['runtimeV2EmptyResponseRetries', 2],
+    // New in ADR-330: the optional workspace context of a Runtime V2 run start, 256 KB
+    ['runtimeV2WorkspaceContextMaxBytes', 262_144],
+    // New in ADR-325: other chats used to take 15% of the window on every agent step
+    ['agentOtherChatsMaxTokens', 1_500],
+    // Coding-agent steps used to read 20 rows, about 9 tool calls
+    ['agentHistoryMessages', 60],
     // MODEL_RESEARCH_MAX_SEARCHES_PER_RUN = 4
     ['modelResearchSearchesPerRun', 4],
     // PLUGIN_DEFAULT_MAX_CALLS_PER_TURN = 6
     ['pluginCallsPerTurn', 6],
+    ['platformToolsPerTurn', 40],
+    ['platformCandidatesCacheSeconds', 30],
+    ['platformConnectMaxWaitMinutes', 12],
+    ['platformPausesPerUser', 3],
+    ['platformPausesPerReplica', 20],
     // MEDIA_TOOL_MAX_CALLS_PER_ANSWER = 2
     ['mediaToolCallsPerAnswer', 2],
     // RESEARCH_PLANNER_DEFAULT_MAX_PAGES = 12
@@ -42,6 +53,12 @@ describe('chat settings registry', () => {
     ['researchRoundsBudgetMs', 60_000],
     // PROVIDER_BREAKER_OPEN_MS = 600_000
     ['providerBreakerOpenMs', 600_000],
+    // Settle retry (packages/shared-entitlements): the package's own seeded numbers
+    ['paygFinalizeRetryBaseDelayMs', 2_000],
+    ['paygFinalizeRetryMaxDelayMs', 300_000],
+    ['paygFinalizeRetryMaxPending', 5_000],
+    ['paygFinalizeReplayIntervalMs', 60_000],
+    ['paygFinalizeReplayBatchSize', 50],
     // Deep research (ADR-307) seeded defaults
     ['deepResearchSuggestEnabled', true],
     ['deepResearchReportWords', 4000],
@@ -91,6 +108,15 @@ describe('chat settings registry', () => {
     ['fileEditPlanMaxChars', 20_000],
     ['fileEditPlanMinOutputTokens', 1_500],
     ['projectWriterMaxRounds', 6],
+    ['vendorToolsEnabled', true],
+    ['vendorToolsFreePlanEnabled', false],
+    ['vendorWebSearchEnabled', true],
+    ['vendorCodeExecutionEnabled', true],
+    ['vendorWebSearchesPerAnswer', 3],
+    ['vendorCodeRunsPerAnswer', 2],
+    ['vendorToolResultTokensPerUse', 6_000],
+    ['vendorToolMaxSources', 8],
+    ['vendorWebFetchMaxContentTokens', 10_000],
   ] as const)('%s defaults to the value the old constant had', (name, expected) => {
     expect(settings[name].default).toBe(expected);
   });
@@ -104,8 +130,16 @@ describe('chat settings registry', () => {
     ['maxPromptTemplatesPerUser', 10, 2000, 10, 'prompts'],
     ['runtimeV2TransientProviderRetries', 0, 6, 1, 'retries'],
     ['runtimeV2EmptyResponseRetries', 0, 4, 1, 'retries'],
+    ['runtimeV2WorkspaceContextMaxBytes', 1_024, 1_048_576, 1_024, 'bytes'],
+    ['agentOtherChatsMaxTokens', 0, 20_000, 100, 'tokens'],
+    ['agentHistoryMessages', 20, 200, 10, 'messages'],
     ['modelResearchSearchesPerRun', 0, 20, 1, 'searches'],
     ['pluginCallsPerTurn', 1, 20, 1, 'calls'],
+    ['platformToolsPerTurn', 1, 64, 1, 'tools'],
+    ['platformCandidatesCacheSeconds', 0, 300, 5, 'seconds'],
+    ['platformConnectMaxWaitMinutes', 1, 65, 1, 'minutes'],
+    ['platformPausesPerUser', 1, 20, 1, 'pauses'],
+    ['platformPausesPerReplica', 1, 45, 1, 'pauses'],
     ['mediaToolCallsPerAnswer', 0, 10, 1, 'calls'],
     ['researchPlannerMaxPages', 1, 200, 1, 'pages'],
     ['researchMaxRounds', 1, 5, 1, 'rounds'],
@@ -134,6 +168,11 @@ describe('chat settings registry', () => {
     ['fileEditPlanMaxChars', 1_000, 200_000, 1_000, 'characters'],
     ['fileEditPlanMinOutputTokens', 200, 8_000, 100, 'tokens'],
     ['projectWriterMaxRounds', 1, 20, 1, 'count'],
+    ['vendorWebSearchesPerAnswer', 1, 20, 1, 'searches'],
+    ['vendorCodeRunsPerAnswer', 1, 10, 1, 'runs'],
+    ['vendorToolResultTokensPerUse', 500, 30_000, 500, 'tokens'],
+    ['vendorToolMaxSources', 1, 20, 1, 'sources'],
+    ['vendorWebFetchMaxContentTokens', 1_000, 50_000, 1_000, 'tokens'],
     ['providerBreakerOpenMs', 60_000, 3_600_000, 60_000, 'ms'],
     ['deepResearchReportWords', 2000, 6000, 500, 'count'],
     ['deepResearchReportWordsLarge', 2000, 6000, 500, 'count'],
@@ -154,7 +193,7 @@ describe('chat settings registry', () => {
 
   it('keeps every key under the chat scope with a unit, description, group and appliesAt', () => {
     expect(chatSettingsRegistry.scope).toBe('chat');
-    expect(chatSettingsRegistry.definitions).toHaveLength(63);
+    expect(chatSettingsRegistry.definitions).toHaveLength(85);
     for (const definition of chatSettingsRegistry.definitions) {
       expect(definition.key.startsWith('chat.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -181,6 +220,7 @@ describe('chat settings registry', () => {
       'mediaToolTurnBudget',
       'runtimeV2TransientProviderRetries',
       'runtimeV2EmptyResponseRetries',
+      'runtimeV2WorkspaceContextMaxBytes',
       'modelResearchSearchesPerRun',
       'pluginCallsPerTurn',
       'mediaToolCallsPerAnswer',
@@ -213,6 +253,7 @@ describe('chat settings registry', () => {
       'mediaToolTurnBudget',
       'runtimeV2TransientProviderRetries',
       'runtimeV2EmptyResponseRetries',
+      'runtimeV2WorkspaceContextMaxBytes',
       'researchMaxRounds',
       'researchRoundsBudgetMs',
     ] as const) {
@@ -254,10 +295,21 @@ describe('chat settings registry', () => {
     ['runtimeV2TransientProviderRetries', 7],
     ['runtimeV2TransientProviderRetries', -1],
     ['runtimeV2EmptyResponseRetries', 5],
+    ['runtimeV2WorkspaceContextMaxBytes', 1_023],
+    ['runtimeV2WorkspaceContextMaxBytes', 1_048_577],
     ['modelResearchSearchesPerRun', -1],
     ['modelResearchSearchesPerRun', 21],
     ['pluginCallsPerTurn', 0],
     ['pluginCallsPerTurn', 21],
+    ['platformToolsPerTurn', 0],
+    ['platformToolsPerTurn', 65],
+    ['platformCandidatesCacheSeconds', 301],
+    ['platformConnectMaxWaitMinutes', 0],
+    ['platformConnectMaxWaitMinutes', 66],
+    ['platformPausesPerUser', 0],
+    ['platformPausesPerUser', 21],
+    ['platformPausesPerReplica', 0],
+    ['platformPausesPerReplica', 46],
     ['mediaToolCallsPerAnswer', 11],
     ['researchPlannerMaxPages', 0],
     ['researchPlannerMaxPages', 201],
@@ -273,6 +325,8 @@ describe('chat settings registry', () => {
 
   it('holds no key outside the keys a production reader exists for', () => {
     expect([...chatSettingsRegistry.keys()].sort()).toEqual([
+      'chat.agentHistoryMessages',
+      'chat.agentOtherChatsMaxTokens',
       'chat.archiveHistoryMessages',
       'chat.archiveIngestionPollMs',
       'chat.archiveIngestionWaitMs',
@@ -322,8 +376,18 @@ describe('chat settings registry', () => {
       'chat.mediaToolCallsPerAnswer',
       'chat.mediaToolTurnBudget',
       'chat.modelResearchSearchesPerRun',
+      'chat.paygFinalizeReplayBatchSize',
+      'chat.paygFinalizeReplayIntervalMs',
+      'chat.paygFinalizeRetryBaseDelayMs',
+      'chat.paygFinalizeRetryMaxDelayMs',
+      'chat.paygFinalizeRetryMaxPending',
+      'chat.platformCandidatesCacheSeconds',
+      'chat.platformConnectMaxWaitMinutes',
       'chat.platformMediaMaxFiles',
       'chat.platformMediaTimeoutMs',
+      'chat.platformPausesPerReplica',
+      'chat.platformPausesPerUser',
+      'chat.platformToolsPerTurn',
       'chat.pluginCallsPerTurn',
       'chat.projectWriterMaxRounds',
       'chat.providerBreakerOpenMs',
@@ -332,7 +396,17 @@ describe('chat settings registry', () => {
       'chat.researchRoundsBudgetMs',
       'chat.runtimeV2EmptyResponseRetries',
       'chat.runtimeV2TransientProviderRetries',
+      'chat.runtimeV2WorkspaceContextMaxBytes',
       'chat.surfaceFileReadWaitMs',
+      'chat.vendorCodeExecutionEnabled',
+      'chat.vendorCodeRunsPerAnswer',
+      'chat.vendorToolMaxSources',
+      'chat.vendorToolResultTokensPerUse',
+      'chat.vendorToolsEnabled',
+      'chat.vendorToolsFreePlanEnabled',
+      'chat.vendorWebFetchMaxContentTokens',
+      'chat.vendorWebSearchEnabled',
+      'chat.vendorWebSearchesPerAnswer',
       'chat.webFetchesPerAnswer',
       'chat.webSearchesPerAnswer',
       'chat.writerFormatTargetMaxWords',

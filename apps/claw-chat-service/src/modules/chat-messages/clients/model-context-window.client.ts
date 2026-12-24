@@ -5,6 +5,7 @@ import { z } from 'zod';
 
 import { AppConfig } from '../../../app/config/app.config';
 import { buildInterServiceAuthHeader } from '../../../common/utilities';
+import { ModelCapabilityClient } from './model-capability.client';
 import {
   MODEL_CONTEXT_WINDOW_CACHE_MAX_ENTRIES,
   MODEL_CONTEXT_WINDOW_CACHE_TTL_MS,
@@ -21,7 +22,9 @@ const contextWindowResponseSchema = z.object({
 });
 
 /**
- * The selected model's real context window, read from routing-service.
+ * The selected model's real context window: routing-service first, then the
+ * connector catalog. routing-service keeps no row for a gateway model
+ * (OpenRouter), so those were cut to the 32k default whatever their size.
  *
  * routing-service owns the model catalog; chat-service must not keep a second
  * copy of it, and before this client existed it kept none at all — it budgeted
@@ -40,6 +43,7 @@ const contextWindowResponseSchema = z.object({
 @Injectable()
 export class ModelContextWindowClient {
   private readonly logger = new Logger(ModelContextWindowClient.name);
+  private readonly connectorCatalog = new ModelCapabilityClient();
   // Static so every collaborator holding its own instance shares one answer,
   // matching ModelExposureClient. A model's window does not vary by caller.
   private static readonly cache = new Map<string, { tokens: number | null; expiresAt: number }>();
@@ -56,7 +60,9 @@ export class ModelContextWindowClient {
     if (hit !== undefined && hit.expiresAt > now) {
       return hit.tokens;
     }
-    const tokens = await this.fetch(provider, model);
+    const tokens =
+      (await this.fetch(provider, model)) ??
+      (await this.connectorCatalog.resolveContextWindowTokens(provider, model));
     this.remember(key, tokens, now);
     return tokens;
   }
@@ -76,7 +82,7 @@ export class ModelContextWindowClient {
       });
       if (!response.ok) {
         this.logger.warn(
-          `findContextWindowTokens: routing-service status=${String(response.status)} for ${provider}/${model} — falling back to a conservative window`,
+          `findContextWindowTokens: routing-service status=${String(response.status)} for ${provider}/${model} — asking the connector catalog`,
         );
         return null;
       }
@@ -89,7 +95,7 @@ export class ModelContextWindowClient {
       }
       if (!parsed.data.known) {
         this.logger.warn(
-          `findContextWindowTokens: no catalog row for ${provider}/${model} — the model is executable but unenriched`,
+          `findContextWindowTokens: no routing row for ${provider}/${model} — asking the connector catalog`,
         );
         return null;
       }
