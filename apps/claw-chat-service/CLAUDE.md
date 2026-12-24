@@ -2164,6 +2164,8 @@ read `choice.message.*` without checking it: `OpenAiChatChoice.message` is optio
 
 ## Anthropic prompt caching is per model, default OFF, and sized into the hold (2026-10-01, ADR-153)
 
+- Never join the system parts into one string again when caching is on (2026-12-24, ADR-153 amendment). The coding agent's tool messages are system-role messages. Each part stays its own block, the first and the last block are marked, and at most three of the four marks are used. One joined string changes on every step and is never read from the cache.
+
 - The switch is `connector_models.prompt_caching`, read from the models snapshot via
   `ModelCapabilityClient.resolvePromptCaching`. Never an env var; unknown means OFF.
 - `applyPromptCaching` runs in BOTH chokepoints, BEFORE `reservePaygHold`, so the hold carries

@@ -209,3 +209,13 @@ Owner decision, 2026-12-24 ("yes" to enabling caching for the current Claude mod
 3. **Checked first:** the stored input, cache read, cache write and output rates of each model equal Anthropic's published prices. **Left off:** unexposed models without a stored rate, because a cached call must be priced at real rates.
 4. **Proof:** on `claude-sonnet-5-5` a coding run recorded 5,308 cached tokens of 14,229 input tokens in `runtimeV2.runTotals`.
 5. **Switch-off:** the call in the 2026-11-03 amendment, with the model keys to stop. A new Claude model starts OFF: read its rates, then switch it on.
+
+## Amendment 2026-12-24: one block per system part
+
+Live on 2026-12-24 the coding agent read about 6,000 tokens from the cache and wrote about 30,000 per step. Only the tool list was read from cache.
+
+1. **Cause:** the tool messages of the coding agent are system-role messages. They were joined into one system string. That one system block changed on every step, so nothing after the tool list could be read.
+2. **Fix:** with prompt caching on, each system part is now its own block. The first and the last block are marked. A step only adds blocks at the end, so the next step can read everything before them.
+3. **Marks:** at most three of the four marks Anthropic allows are used.
+4. **Caching off:** the system text is one string, as before.
+5. **Not measured yet:** the effect on the saving is not measured live yet.

@@ -340,6 +340,8 @@ Any new tool loop must build its turns with `toToolTurnCall`, or the signature i
 
 ## Anthropic prompt caching and gateway headers (F093 / F092, 2026-09-29)
 
+Since 2026-12-24, with prompt caching on, each system part of a request is its own system block, and the first and the last block are marked (at most three of the four marks Anthropic allows). The tool messages of the coding agent used to be joined into one changing system string, so only the tool list was read from cache; a step now only adds blocks at the end and the next step reads everything before them. With caching off the system text is one string as before, and the saving is not measured live yet (ADR-153, 2026-12-24 amendment).
+
 **Prompt caching ([ADR-153](../13-adr/adr-153-anthropic-prompt-caching-with-cache-write-billing.md),
 2026-10-01).** Default OFF, per model. The administrator's switch
 (`connector_models.prompt_caching`) reaches this service on the models snapshot
@@ -1307,6 +1309,7 @@ The composer uploads a mask PNG as a file (`purpose: IMAGE_MASK`, so it is not l
   (`runtimeV2OutputFromNativeCalls`), under the same schema and admitted-tool
   checks. `MODEL_TOOL_UNKNOWN` / `MODEL_TOOL_ARGUMENT_INVALID` from the provider
   layer get the repair turn (`settleNativeTurn`).
+- A model sometimes sends `arguments` as a JSON string, or as an empty object with the fields beside `operation`. A string is now parsed and the loose fields are used when `arguments` is empty. An array, a number, a boolean or broken JSON raises `MODEL_TOOL_ARGUMENT_INVALID`, so the model is asked again instead of a large file write reaching the user's machine as an empty call.
 - `normalizeToolCalls` resolves both `workspace.files` and `workspace_files`,
   reads flattened input and an `operation` inside `arguments`, and defaults a
   single-target tool's `targetId`. Its errors list the valid choices.

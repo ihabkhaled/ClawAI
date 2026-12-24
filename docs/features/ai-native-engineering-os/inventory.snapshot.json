@@ -11496,7 +11496,7 @@
           "file": "rules/28-billing-integrity-and-api-contracts.md"
         },
         {
-          "bytes": 8233,
+          "bytes": 8436,
           "file": "rules/29-communication-style.md"
         },
         {
@@ -15522,7 +15522,7 @@
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 651
+        "testFiles": 653
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -16683,7 +16683,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5278,
+    "totalTestFiles": 5280,
     "workspaceCount": 36
   }
 }

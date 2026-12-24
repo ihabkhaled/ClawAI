@@ -32,7 +32,7 @@ describe('applyAnthropicPromptCache', () => {
     ]);
   });
 
-  it('marks only the LAST system block when the system is already in block form', () => {
+  it('marks the FIRST and the LAST system block when the system is already in block form', () => {
     const result = applyAnthropicPromptCache(
       baseRequest({
         system: [
@@ -42,7 +42,7 @@ describe('applyAnthropicPromptCache', () => {
       }),
     );
     expect(result.system).toEqual([
-      { type: 'text', text: 'first' },
+      { type: 'text', text: 'first', cache_control: { type: 'ephemeral' } },
       { type: 'text', text: 'second', cache_control: { type: 'ephemeral' } },
     ]);
   });
@@ -84,6 +84,49 @@ describe('applyAnthropicPromptCache', () => {
       }),
     );
     expect(countBreakpoints(result)).toBeLessThanOrEqual(ANTHROPIC_MAX_CACHE_BREAKPOINTS);
-    expect(countBreakpoints(result)).toBe(2);
+    expect(countBreakpoints(result)).toBe(3);
+  });
+
+  describe('several system blocks', () => {
+    const marked = { type: 'ephemeral' };
+    const blocksOf = (texts: string[]): AnthropicMessagesRequest['system'] =>
+      texts.map((text) => ({ type: 'text' as const, text }));
+
+    it('three parts give three blocks, first and last marked, the middle one not', () => {
+      const result = applyAnthropicPromptCache(
+        baseRequest({ system: blocksOf(['one', 'two', 'three']) }),
+      );
+      expect(result.system).toEqual([
+        { type: 'text', text: 'one', cache_control: marked },
+        { type: 'text', text: 'two' },
+        { type: 'text', text: 'three', cache_control: marked },
+      ]);
+      expect(countBreakpoints(result)).toBe(3);
+      expect(countBreakpoints(result)).toBeLessThanOrEqual(ANTHROPIC_MAX_CACHE_BREAKPOINTS);
+    });
+
+    it('does not mutate a multi-block input', () => {
+      const input = baseRequest({ system: blocksOf(['one', 'two', 'three']) });
+      const snapshot = JSON.parse(JSON.stringify(input)) as AnthropicMessagesRequest;
+      applyAnthropicPromptCache(input);
+      expect(input).toEqual(snapshot);
+    });
+
+    it('two consecutive steps share an identical text prefix, block by block', () => {
+      const stepOne = applyAnthropicPromptCache(
+        baseRequest({ system: blocksOf(['rules', 'tool one', 'tool two']) }),
+      );
+      const stepTwo = applyAnthropicPromptCache(
+        baseRequest({
+          system: blocksOf(['rules', 'tool one', 'tool two', 'tool three', 'tool four']),
+        }),
+      );
+      const textsOf = (request: AnthropicMessagesRequest): string[] =>
+        Array.isArray(request.system) ? request.system.map((block) => block.text) : [];
+      const first = textsOf(stepOne);
+      const second = textsOf(stepTwo);
+      expect(second).toHaveLength(first.length + 2);
+      expect(second.slice(0, first.length)).toEqual(first);
+    });
   });
 });

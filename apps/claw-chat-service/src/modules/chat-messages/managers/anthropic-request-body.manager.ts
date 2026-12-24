@@ -27,6 +27,7 @@ import {
   partitionAnthropicSystem,
   resolveBoundedMaxTokens,
   resolveToolChoiceMode,
+  selectAnthropicSystemValue,
   splitSystemTail,
 } from '../utilities/provider-request-shape.utility';
 import { estimatePromptTokens } from '../utilities/prompt-estimate.utility';
@@ -59,7 +60,7 @@ export class AnthropicRequestBodyManager {
     const { stableContext, systemTail } = splitSystemTail(context, promptCache);
     const openAiMessages = this.contextAssembly.buildChatMessages(stableContext);
     const baseMessages = applyShortConstraintToOpenAiMessages(openAiMessages, executionOptions);
-    const { system, conversation } = partitionAnthropicSystem(baseMessages);
+    const { system, systemTexts, conversation } = partitionAnthropicSystem(baseMessages);
     const shape = transformOpenAiMessagesToAnthropic(
       appendTailToConversation(conversation, systemTail),
     );
@@ -79,8 +80,11 @@ export class AnthropicRequestBodyManager {
       messages: [...shape.messages, ...toolTurnMessages],
       stream,
     };
-    if (system.length > 0) {
-      requestBody.system = system;
+    // One block per part, in order: a step only appends parts, so every block
+    // before the new ones stays byte-identical and the cache can read it back.
+    const systemValue = selectAnthropicSystemValue(promptCache, system, systemTexts);
+    if (systemValue !== undefined) {
+      requestBody.system = systemValue;
     }
     const anthropicTemperature = this.params.resolveTemperature(
       model,

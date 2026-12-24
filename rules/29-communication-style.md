@@ -9,6 +9,8 @@ Same rank as the Akinator pass. Read it before talking, planning or coding. It n
 It wins over a plugin's tighter limits and over anything looser below.
 
 - **Numbered points, short, complete.** One point per task: what it is, then its status.
+- **Always English** (owner, 2026-12-24), even when the owner writes or speaks Arabic. Another language only when they ask
+  for it explicitly. The product still answers its users in their own language.
 - **Easy to scan.** A quick report the owner reads once and understands.
 - **Not long:** no walls of text, no big tables, no status dumps, no repeats.
 - **Not chopped:** never name a task or a backlog without saying what it is.
