@@ -5,6 +5,11 @@ name: Deploy production
 # creates and publishes a versioned release commit; operators can also invoke
 # it manually with an exact SHA for recovery.
 #
+# The SSH steps live in deploy-attempt.yml. If one runner cannot open a single
+# connection (nothing started on the server), a second runner tries once, inside
+# this same run and concurrency group. See
+# docs/11-runbooks/runbook-deploy-ssh-unreachable.md.
+#
 # All the real work — selective service detection, build, health
 # verification, and recording the deployed SHA — lives in
 # scripts/deploy-prod.sh so it is identical whether GitHub Actions runs it or
@@ -52,210 +57,46 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    name: Deploy ${{ inputs.target_sha || github.sha }}
+  first:
+    name: First runner
+    uses: ./.github/workflows/deploy-attempt.yml
+    with:
+      target_sha: ${{ inputs.target_sha || github.sha }}
+      trigger_source: ${{ inputs.trigger_source || 'manual' }}
+      handover: true
+    secrets: inherit
+
+  second:
+    name: Second runner
+    needs: first
+    if: needs.first.outputs.unreachable == 'true'
+    uses: ./.github/workflows/deploy-attempt.yml
+    with:
+      target_sha: ${{ inputs.target_sha || github.sha }}
+      trigger_source: ${{ inputs.trigger_source || 'manual' }}
+      handover: false
+    secrets: inherit
+
+  verdict:
+    name: Verdict
+    needs: [first, second]
+    if: always()
     runs-on: ubuntu-latest
-    environment: production
     steps:
-      - name: Configure SSH
+      - name: Require one attempt that proves it deployed
         env:
-          SSH_PRIVATE_KEY: ${{ secrets.PROD_SSH_PRIVATE_KEY }}
-          SSH_KNOWN_HOSTS: ${{ secrets.PROD_SSH_KNOWN_HOSTS }}
+          FIRST_RESULT: ${{ needs.first.result }}
+          FIRST_DEPLOYED: ${{ needs.first.outputs.deployed }}
+          SECOND_RESULT: ${{ needs.second.result }}
+          SECOND_DEPLOYED: ${{ needs.second.outputs.deployed }}
         run: |
           set -euo pipefail
-          mkdir -p ~/.ssh
-          chmod 700 ~/.ssh
-          # Written from a secret, never logged. StrictHostKeyChecking stays
-          # on the default (yes); the provided known_hosts is what makes that
-          # succeed instead of hanging on an interactive prompt.
-          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/known_hosts
-
-      - name: Deploy over SSH
-        id: deploy
-        env:
-          PROD_HOST: ${{ secrets.PROD_HOST }}
-          PROD_USER: ${{ secrets.PROD_USER }}
-          PROD_PORT: ${{ secrets.PROD_PORT }}
-          TARGET_SHA: ${{ inputs.target_sha || github.sha }}
-          TRIGGER_SOURCE: ${{ inputs.trigger_source || 'manual' }}
-          WORKFLOW_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          set -euo pipefail
-          if [[ ! "$TARGET_SHA" =~ ^[0-9a-fA-F]{40}$ ]]; then
-            echo "Target must be an exact 40-character commit SHA." >&2
-            exit 2
+          if [[ "$FIRST_RESULT" == "success" && "$FIRST_DEPLOYED" == "true" ]]; then
+            exit 0
           fi
-          # Interpolated into the remote command below, so it is constrained to
-          # the two literals the script understands rather than passed through.
-          if [[ "$TRIGGER_SOURCE" != "auto" && "$TRIGGER_SOURCE" != "manual" ]]; then
-            echo "Trigger source must be 'auto' or 'manual'." >&2
-            exit 2
+          if [[ "$SECOND_RESULT" == "success" && "$SECOND_DEPLOYED" == "true" ]]; then
+            echo "Deployed by the second runner; the first could not reach the server."
+            exit 0
           fi
-          if [[ "$WORKFLOW_URL" != https://github.com/* ]]; then
-            echo "Workflow URL must be an https://github.com/ URL." >&2
-            exit 2
-          fi
-          echo "Target production SHA: $TARGET_SHA"
-          retry_delays=(10 20 40 60 90)
-          ssh_output="$(mktemp)"
-          trap 'rm -f "$ssh_output"' EXIT
-          deploy_status=1
-
-          # One initial attempt plus five bounded retries. Only OpenSSH exit 255
-          # with a recognized transport diagnostic is retried. A remote deploy,
-          # Docker, migration, or health failure is returned immediately.
-          for attempt in 1 2 3 4 5 6; do
-            : > "$ssh_output"
-            set +e
-            ssh -i ~/.ssh/deploy_key \
-                -o UserKnownHostsFile=~/.ssh/known_hosts \
-                -o BatchMode=yes \
-                -o ConnectTimeout=20 \
-                -o ServerAliveInterval=30 \
-                -o ServerAliveCountMax=6 \
-                -p "$PROD_PORT" \
-                "$PROD_USER@$PROD_HOST" \
-                "cd /srv/clawai && echo 'CLAW_SSH_CONNECTED' && echo 'Server deployed SHA before:' && (cat .deploy/deployed-sha 2>/dev/null || echo '<none>') && CLAW_DEPLOY_WORKFLOW_URL='$WORKFLOW_URL' CLAW_DEPLOY_TRIGGER='$TRIGGER_SOURCE' CLAW_DEPLOY_ORPHAN_GUARD=1 CLAW_DEPLOY_LOCK_WAIT=600 bash ./scripts/deploy-prod.sh '$TARGET_SHA' && echo 'Server deployed SHA after:' && cat .deploy/deployed-sha" \
-                2>&1 | tee "$ssh_output"
-            ssh_status="${PIPESTATUS[0]}"
-            set -e
-
-            if [ "$ssh_status" -eq 0 ]; then
-              deploy_status=0
-              break
-            fi
-
-            if [ "$ssh_status" -ne 255 ] || grep -q 'CLAW_SSH_CONNECTED' "$ssh_output" || ! grep -Eq \
-              'Connection timed out|Connection refused|No route to host|Could not resolve hostname|Connection reset by peer|Connection closed by remote host|kex_exchange_identification' \
-              "$ssh_output"; then
-              # A transport that dies mid-deployment is not the same failure as a
-              # deployment that returned non-zero, and saying so saves the next
-              # operator from reading an application failure that never happened.
-              if grep -Eq 'client_loop: send disconnect|packet_write_wait|Timeout, server not responding' "$ssh_output"; then
-                echo "The SSH transport dropped after the deployment started. CLAW_DEPLOY_ORPHAN_GUARD aborts the remote deployment and releases the deploy lock; read .deploy/status.json before re-running." >&2
-              else
-                echo "Deployment failed after SSH connected; refusing to retry application failure." >&2
-              fi
-              deploy_status="$ssh_status"
-              break
-            fi
-
-            if [ "$attempt" -eq 6 ]; then
-              echo "SSH connectivity failed after 6 attempts (5 retries)." >&2
-              deploy_status="$ssh_status"
-              break
-            fi
-
-            delay="${retry_delays[$((attempt - 1))]}"
-            echo "SSH connectivity attempt $attempt failed; retrying in ${delay}s." >&2
-            sleep "$delay"
-          done
-
-          # status.json is intentionally secret-free. Capture it even when the
-          # deploy failed so the always-running summary can show the last phase.
-          set +e
-          ssh -i ~/.ssh/deploy_key \
-              -o UserKnownHostsFile=~/.ssh/known_hosts \
-              -o BatchMode=yes \
-              -o ConnectTimeout=20 \
-              -o ServerAliveInterval=30 \
-              -o ServerAliveCountMax=6 \
-              -p "$PROD_PORT" \
-              "$PROD_USER@$PROD_HOST" \
-              "cd /srv/clawai && cat .deploy/status.json" \
-              > deployment-status.json 2>/dev/null
-          capture_status=$?
-          set -e
-          if [ "$capture_status" -ne 0 ]; then
-            rm -f deployment-status.json
-          fi
-          exit "$deploy_status"
-
-      # Tell IndexNow (Bing, Yandex, Seznam, Naver) what changed, so a page
-      # edited at 14:00 is submitted at 14:00 instead of waiting for a crawl or
-      # for someone to remember the Webmaster console.
-      #
-      # Only on a successful deploy: submitting URLs for a release that did not
-      # land would point search engines at content that is not there.
-      #
-      # `continue-on-error` is the point, not a shortcut. Search-engine
-      # notification is not part of the deploy's contract — a 429 from a third
-      # party must never turn a healthy release red — and the script swallows
-      # its own failures for the same reason. Both are needed: the flag also
-      # covers the step failing before the script's own handler runs.
-      # This job otherwise never checks the repository out — it only holds an
-      # SSH key and talks to the VPS. Fetch just the submission script, and only
-      # once the deploy has already succeeded, so the runner's exposure is
-      # unchanged for every path that does not reach here.
-      - name: Fetch the IndexNow submitter
-        if: steps.deploy.outcome == 'success'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          sparse-checkout: tools/indexnow
-          sparse-checkout-cone-mode: false
-          # Into a subdirectory, and without cleaning. The deploy step wrote
-          # deployment-status.json into the workspace root and the summary step
-          # below still has to read it — a default checkout would clean it away
-          # and the summary would silently report "unavailable" for every field.
-          path: .indexnow
-          clean: false
-
-      - name: Notify IndexNow of changed URLs
-        if: steps.deploy.outcome == 'success'
-        continue-on-error: true
-        env:
-          SITE_URL: https://claw-ai.co
-          # Public by protocol design: IndexNow verifies ownership by fetching
-          # this same value back from https://claw-ai.co/<key>.txt. It is not a
-          # secret and is committed alongside the route that serves it.
-          INDEXNOW_KEY: f97f50a25a734944bee9b54602a6ad0a
-        run: node .indexnow/tools/indexnow/index.mjs
-
-      - name: Publish deployment summary
-        if: always()
-        env:
-          DEPLOY_OUTCOME: ${{ steps.deploy.outcome }}
-          TARGET_SHA: ${{ inputs.target_sha || github.sha }}
-          TRIGGER_SOURCE: ${{ inputs.trigger_source || 'manual' }}
-          PRODUCTION_URL: https://claw-ai.co
-        run: |
-          set -euo pipefail
-          state="unavailable"
-          phase="unavailable"
-          version="unavailable"
-          deployed_sha="unavailable"
-          started_at="unavailable"
-          completed_at="unavailable"
-          workflow_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          if [ -s deployment-status.json ] && jq -e '.schemaVersion == 1' deployment-status.json >/dev/null 2>&1; then
-            state="$(jq -r '.state // "unavailable"' deployment-status.json)"
-            phase="$(jq -r '.phase // "unavailable"' deployment-status.json)"
-            version="$(jq -r '.version // "unavailable"' deployment-status.json)"
-            deployed_sha="$(jq -r '.deployedSha // "unavailable"' deployment-status.json)"
-            started_at="$(jq -r '.startedAt // "unavailable"' deployment-status.json)"
-            completed_at="$(jq -r '.completedAt // "unavailable"' deployment-status.json)"
-          fi
-          {
-            echo "## Production deployment"
-            echo
-            echo "| Field | Value |"
-            echo "| --- | --- |"
-            echo "| Trigger | $TRIGGER_SOURCE |"
-            echo "| Workflow result | $DEPLOY_OUTCOME |"
-            echo "| Deployment status | $state |"
-            echo "| Last phase | $phase |"
-            echo "| Version | $version |"
-            echo "| Target SHA | \`$TARGET_SHA\` |"
-            echo "| Deployed SHA | \`$deployed_sha\` |"
-            echo "| Started | $started_at |"
-            echo "| Completed | $completed_at |"
-            echo "| Production URL | [$PRODUCTION_URL]($PRODUCTION_URL) |"
-            echo "| Workflow | [Open run]($workflow_url) |"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Clean up SSH material
-        if: always()
-        run: rm -rf ~/.ssh/deploy_key ~/.ssh/known_hosts
+          echo "::error::No attempt deployed (first: $FIRST_RESULT, second: $SECOND_RESULT)."
+          exit 1
