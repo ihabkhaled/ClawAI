@@ -13,14 +13,15 @@ import type { UseVideoProjectParams, UseVideoProjectResult } from '@/types/video
  */
 export function useVideoProject({ projectId }: UseVideoProjectParams): UseVideoProjectResult {
   const [followedId, setFollowedId] = useState(projectId);
-  const { read, isLoading, hasReadFailed } = useVideoProjectQuery(followedId);
+  const { read, isLoading, readFailure, refresh } = useVideoProjectQuery(followedId);
   const { actions, isBusy, actionFailure } = useVideoProjectActions(followedId, setFollowedId);
   const video = useAuthenticatedVideo(read?.videoPath);
   const captions = useAuthenticatedVideo(read?.captionsPath);
   return {
     project: read?.view ?? null,
     isLoading,
-    isStatusUnknown: hasReadFailed,
+    readFailure,
+    refresh,
     actionFailure,
     isBusy,
     videoSrc: video.blobUrl,

@@ -33,9 +33,10 @@ export const WRITE_DENY = [
 export const ALLOWED_TOOLS = 'read,write,command';
 // The folder the coding agent's own test settings pick up, and the only one the checks run.
 export const TEST_FOLDER = 'tests/unit/healing';
+// Called through `node`: the image has no npm, whose own libraries fail the image scan (ADR-246).
 export const DONE_CHECKS = [
-  ['npm', 'run', 'typecheck'],
-  ['npx', 'vitest', 'run', TEST_FOLDER, '--maxWorkers=1'],
+  ['node', 'node_modules/typescript/bin/tsc', '--noEmit'],
+  ['node', 'node_modules/vitest/vitest.mjs', 'run', TEST_FOLDER, '--maxWorkers=1'],
 ];
 export const IMAGE = 'claw-healing:local';
 // invariant(cost): the model-turn budget of one repair attempt

@@ -139,6 +139,8 @@ export interface TranscriptionRequestContext {
   fileId: string;
   userId: string;
   base64: string;
+  /** The bytes as uploaded, when `base64` was loudness-normalised: levels are read from these. */
+  sourceBase64?: string;
   mimeType: string;
   sizeBytes: number;
   audioSeconds?: number;
@@ -248,11 +250,16 @@ export interface TranscriptionReserveRefused extends TranscriptionCreditRefusal 
  */
 export type TranscriptionReserveOutcome = TranscriptionReserveHeld | TranscriptionReserveRefused;
 
+/** The bytes a level is measured on. */
+export type TranscriptionAudioBytes = Pick<TranscriptionRequestContext, 'base64' | 'sourceBase64'>;
+
 export interface TranscriptionAttemptCompleted {
   status: TranscriptionAttemptStatus.COMPLETED;
-  /** Trimmed; non-empty except on a platform-paid call that heard no speech. */
+  /** Trimmed; `''` when the call heard no speech. */
   transcript: string;
   result: TranscriptionProviderResult;
+  /** The billed answer that held no words: the user is not charged, the platform books it. */
+  noSpeechBilled?: TranscriptionProviderResult;
 }
 
 export interface TranscriptionAttemptRefused extends TranscriptionCreditRefusal {

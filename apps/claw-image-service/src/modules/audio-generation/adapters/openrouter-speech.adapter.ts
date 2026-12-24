@@ -3,6 +3,7 @@ import { declaredHost } from '@claw/shared-utilities';
 import { httpPost } from '@common/utilities';
 
 import { AudioFailureCode } from '../../../common/enums';
+import { BusinessException } from '../../../common/errors';
 import {
   AUDIO_MAX_BYTES,
   AUDIO_MIME_MP3,
@@ -18,11 +19,17 @@ import type { OpenRouterSpeechOptions } from '../types/openrouter-speech.types';
 import { audioFailure } from '../utilities/audio-provider-error.utility';
 import { openAiAuthHeaders } from '../utilities/audio-wire.utility';
 import { toOpenRouterSpeechException } from '../utilities/openrouter-speech-error.utility';
-import { nonEmpty, openRouterBase } from '../utilities/openrouter-speech-wire.utility';
+import { openRouterBase } from '../utilities/openrouter-speech-wire.utility';
 import {
   openRouterSpeechLimit,
   splitSpeechText,
 } from '../utilities/openrouter-speech-text.utility';
+import {
+  openRouterInstructions,
+  openRouterSpeed,
+  openRouterVoiceFor,
+} from '../utilities/openrouter-speech-voice.utility';
+import { readableVendorError } from '../utilities/audio-vendor-error.utility';
 
 const logger = new Logger('OpenRouterSpeechAdapter');
 
@@ -44,16 +51,16 @@ export const synthesizeOpenRouterSpeech = async (
     request.chunkCharacters === undefined
       ? modelLimit
       : Math.min(modelLimit, request.chunkCharacters);
-  const instructions = options.instructions ?? nonEmpty(request.style);
-  const speed = options.speed ?? request.speed;
+  const instructions = openRouterInstructions(model, options.instructions ?? request.style);
+  const speed = openRouterSpeed(model, options.speed ?? request.speed);
   const pieces = splitSpeechText(request.prompt, limit);
   if (pieces.length === 0) {
     throw audioFailure(AudioFailureCode.CONTENT_REJECTED, 'the text is empty');
   }
+  const voice = openRouterVoiceFor(model, request.voice);
   logger.log(
-    `synthesize: model=${model} characters=${String(request.prompt.length)} pieces=${String(pieces.length)}`,
+    `synthesize: model=${model} voice=${voice} characters=${String(request.prompt.length)} pieces=${String(pieces.length)}`,
   );
-  const voice = request.voice.trim();
   const parts: Buffer[] = [];
   let total = 0;
   try {
@@ -93,6 +100,13 @@ export const synthesizeOpenRouterSpeech = async (
       usage: null,
     };
   } catch (error: unknown) {
-    throw toOpenRouterSpeechException(error);
+    if (error instanceof BusinessException) {
+      throw error;
+    }
+    const vendor = readableVendorError(error, [config.apiKey, ...pieces]);
+    logger.warn(
+      `synthesize: model=${model} voice=${voice} status=${String(vendor.status)} vendor="${vendor.message}"`,
+    );
+    throw toOpenRouterSpeechException(vendor.error);
   }
 };

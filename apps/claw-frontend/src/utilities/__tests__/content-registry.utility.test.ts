@@ -122,6 +122,7 @@ describe('content registry integrity', () => {
       '/features/live-intelligence',
       '/features/live-intelligence/platforms',
       '/features/threads',
+      '/features/video-in-chat',
       '/how-it-works',
       '/how-we-read-the-web',
       '/integrations',
@@ -178,6 +179,7 @@ describe('getIndexablePages / getAdEligiblePages defense in depth', () => {
         '/features/highlight-studio',
         '/features/live-intelligence',
         '/features/threads',
+        '/features/video-in-chat',
         '/how-it-works',
         '/learn',
         '/prompts',
@@ -238,6 +240,8 @@ describe('localized publication boundary', () => {
       // /how-we-read-the-web (2026-12-17).
       1 +
       // /features/deep-research (launched 2026-12-18).
+      1 +
+      // /features/video-in-chat (launched 2026-12-24).
       1 +
       LEARN_TOPIC_ORDER.length +
       1 +

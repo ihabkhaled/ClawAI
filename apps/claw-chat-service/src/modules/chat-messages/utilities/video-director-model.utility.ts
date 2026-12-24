@@ -1,6 +1,7 @@
-import type { ChatMessage } from '../../../generated/prisma';
+import { type ChatMessage, type ChatThread, RoutingMode } from '../../../generated/prisma';
 import { VIDEO_DIRECTOR_WORKFLOW } from '../constants/video-project-dispatch.constants';
 import type { DirectorModelArgs } from '../types/video-director-model.types';
+import type { ThreadSettings } from '../types/execution.types';
 import type { DirectorModelAsk, DirectorModelTarget } from '../types/video-project-dispatch.types';
 import { isGenerationProvider } from './generation-provider.utility';
 import { readingContext } from './long-input.utility';
@@ -20,6 +21,18 @@ export function chatModelOf(messages: readonly ChatMessage[]): DirectorModelTarg
 }
 
 /**
+ * `{ pickedModel }` when the user picked a chat model for this thread, so it directs the video from the very first
+ * message. Nothing in Auto (a stored old pick is not today's choice) or when the pick itself makes media.
+ */
+export function pickedModelPart(
+  thread: Pick<ChatThread, 'routingMode' | 'preferredProvider' | 'preferredModel'>,
+): Pick<ThreadSettings, 'pickedModel'> {
+  const { routingMode, preferredProvider: provider, preferredModel: model } = thread;
+  if (routingMode !== RoutingMode.MANUAL_MODEL || !provider || !model) return {};
+  return isGenerationProvider(provider) ? {} : { pickedModel: { provider, model } };
+}
+
+/**
  * Lets the user's own chat model write the storyboard. It goes through the same chokepoint as a chat answer
  * (`callProvider`), so the user's token cost is held and settled once per call, under a key made from the turn
  * and the call number: a retry of the same turn never bills the same call twice. Whatever the provider is
@@ -28,7 +41,7 @@ export function chatModelOf(messages: readonly ChatMessage[]): DirectorModelTarg
  */
 export function buildDirectorModel(args: DirectorModelArgs): DirectorModelAsk | undefined {
   const { context, routingMode, callProvider } = args;
-  const target = chatModelOf(context.threadMessages);
+  const target = args.pickedModel ?? chatModelOf(context.threadMessages);
   const anchor = context.threadMessages.at(-1);
   if (target === undefined || anchor === undefined) return undefined;
   let calls = 0;

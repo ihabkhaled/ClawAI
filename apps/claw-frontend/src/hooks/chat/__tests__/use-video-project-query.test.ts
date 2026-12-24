@@ -4,8 +4,9 @@ import type { ReactElement, ReactNode } from 'react';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { VideoProjectStatus } from '@/enums/video-project.enum';
+import { VideoProjectReadFailure, VideoProjectStatus } from '@/enums/video-project.enum';
 import { useVideoProjectQuery } from '@/hooks/chat/use-video-project-query';
+import { ApiClientError } from '@/services/shared/api-client';
 
 const { getById } = vi.hoisted(() => ({ getById: vi.fn() }));
 vi.mock('@/repositories/video-project/video-project.repository', () => ({
@@ -61,5 +62,23 @@ describe('useVideoProjectQuery', () => {
     await wait(120);
     expect(getById).toHaveBeenCalledTimes(3);
     expect(result.current.read?.view.status).toBe(VideoProjectStatus.RUNNING);
+  });
+});
+
+describe('useVideoProjectQuery read failures', () => {
+  beforeEach(() => {
+    getById.mockReset();
+  });
+
+  it.each([
+    ['VIDEO_PROJECTS_OFF', VideoProjectReadFailure.OFF],
+    ['VIDEO_PROJECT_NOT_FOUND', VideoProjectReadFailure.GONE],
+  ])('reads %s as %s and does not ask again', async (code, failure) => {
+    getById.mockRejectedValue(new ApiClientError({ message: 'no', status: 404, code }));
+    const { result } = renderHook(() => useVideoProjectQuery('vp-1'), { wrapper: wrapper() });
+    await waitFor(() => {
+      expect(result.current.readFailure).toBe(failure);
+    });
+    expect(getById).toHaveBeenCalledTimes(1);
   });
 });

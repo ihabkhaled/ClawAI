@@ -11,7 +11,7 @@ import { highlightPauseMessageKey } from '@/utilities/highlight-job.utility';
 
 /** A paused job: why, and resuming with a maximum the user approves. */
 export function HighlightPausedPanel({ page, job }: HighlightProgressProps): React.ReactElement {
-  const { t, locale, actions, config, access } = page;
+  const { t, locale, actions, config, access, isUsageLimitReached } = page;
   const max = config.config?.maxApprovedMaxMicroUsd ?? 0;
   const isTokenPause = job.pauseReason === HighlightPauseReason.TOKENS;
   return (
@@ -20,18 +20,24 @@ export function HighlightPausedPanel({ page, job }: HighlightProgressProps): Rea
       className="border-warning/40 bg-warning/10 flex flex-col gap-3 rounded-lg border p-3"
     >
       <p className="text-sm font-semibold">{t('highlights.job.pausedTitle')}</p>
-      <p className="text-sm">{t(highlightPauseMessageKey(job.pauseReason))}</p>
-      {job.pauseReason === HighlightPauseReason.CREDITS ? (
+      <p className="text-sm">
+        {t(
+          isUsageLimitReached
+            ? 'chat.limits.planUsageBody'
+            : highlightPauseMessageKey(job.pauseReason),
+        )}
+      </p>
+      {job.pauseReason === HighlightPauseReason.CREDITS && !isUsageLimitReached ? (
         <Link className="text-sm underline" href={ROUTES.BILLING}>
           {t('highlights.job.addCredit')}
         </Link>
       ) : null}
-      {isTokenPause ? (
+      {isTokenPause || isUsageLimitReached ? (
         <Link className="text-sm underline" href={ROUTES.PLAN}>
           {t('highlights.job.seePlans')}
         </Link>
       ) : null}
-      {access.canCreate && isTokenPause ? (
+      {access.canCreate && isTokenPause && !isUsageLimitReached ? (
         // The approval stays as it was: only the allowance is missing, so there is no amount to ask.
         <Button
           className="self-start"
@@ -42,7 +48,7 @@ export function HighlightPausedPanel({ page, job }: HighlightProgressProps): Rea
           {t('highlights.job.resume')}
         </Button>
       ) : null}
-      {access.canCreate && !isTokenPause ? (
+      {access.canCreate && !isTokenPause && !isUsageLimitReached ? (
         <>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
             <div className="space-y-1">

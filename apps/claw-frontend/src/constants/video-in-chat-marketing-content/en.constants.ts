@@ -34,7 +34,7 @@ export const EN_VIDEO_IN_CHAT_MARKETING_CONTENT: VideoInChatMarketingDictionary 
     },
     {
       title: 'Drawn videos too',
-      body: 'For an explainer, a chart or a title-and-text piece, ClawAI can draw the video itself from text, pictures and charts, with captions if you want them.',
+      body: 'For an explainer, a chart or a title-and-text piece, ClawAI can draw the video itself from text, pictures and charts, with captions when it has a voice.',
     },
     {
       title: 'Wide, vertical or square',
@@ -134,7 +134,29 @@ export const EN_VIDEO_IN_CHAT_MARKETING_CONTENT: VideoInChatMarketingDictionary 
       answer:
         'Paid plans make video from their credit and the Free plan includes a small monthly drawn video. See the pricing page for the current figures.',
     },
+    {
+      question: 'What happens if I do not have enough credit?',
+      answer:
+        'The video is not started, and the chat tells you in plain words that you need to add credit and ask again.',
+    },
   ],
+  demoTitle: 'Videos made in ClawAI chat',
+  demoIntro:
+    'Both were made by asking in a chat. They are shown as they came out, with their sound and captions.',
+  filmedDemoTitle: 'Filmed, two scenes, Arabic voice',
+  filmedDemoBody:
+    'A sea at sunset and a cup of coffee on a table, with a short voice-over in Egyptian Arabic and captions.',
+  drawnDemoTitle: 'Drawn, 15 seconds, English voice',
+  drawnDemoBody:
+    'An explainer on how rain forms, drawn from text and shapes, with a voice, music and captions.',
+  transcriptLabel: 'What is said',
+  shotsTitle: 'The video card in chat',
+  filmedShotAlt:
+    'Video card in a ClawAI chat marked Filmed and Ready, with a player showing a sunset beach, a download button and every step ticked.',
+  filmedShotCaption: 'A filmed video: you see each step and each shot, then play or download it.',
+  drawnShotAlt:
+    'Video card in a ClawAI chat marked Drawn and Ready, with a player showing the title How Rain Forms, a download button and the steps.',
+  drawnShotCaption: 'A drawn video: the same card, with no filming step.',
   closingTitle: 'Tell a chat what to film',
   closingBody: 'Describe the video you want and get it back as a file, up to 60 seconds.',
 };

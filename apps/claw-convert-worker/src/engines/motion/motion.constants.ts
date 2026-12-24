@@ -35,16 +35,17 @@ export const ANIMATED_KINDS: ReadonlySet<MotionSceneKind> = new Set([
  * languages the sideways ones are mirrored (`MIRRORED_TRANSITIONS`).
  */
 export const MOVE_TRANSITIONS: ReadonlyMap<MotionMove, readonly string[]> = new Map([
-  [MotionMove.Fade, ['fade', 'smoothup', 'fade', 'smoothleft']],
-  [MotionMove.Slide, ['slideleft', 'slideup', 'smoothleft', 'slidedown']],
-  [MotionMove.Zoom, ['zoomin', 'circleopen', 'zoomin', 'squeezeh']],
-  [MotionMove.Wipe, ['wipeleft', 'wipeup', 'wipeleft', 'wipedown']],
+  [MotionMove.Fade, ['fade', 'smoothup', 'circleopen', 'smoothleft']],
+  [MotionMove.Slide, ['slideleft', 'slideup', 'smoothleft', 'coverup']],
+  [MotionMove.Zoom, ['zoomin', 'circleopen', 'radial', 'squeezeh']],
+  [MotionMove.Wipe, ['wipeleft', 'wipeup', 'diagtl', 'wipedown']],
 ]);
 
 export const MIRRORED_TRANSITIONS: ReadonlyMap<string, string> = new Map([
   ['slideleft', 'slideright'],
   ['smoothleft', 'smoothright'],
   ['wipeleft', 'wiperight'],
+  ['diagtl', 'diagtr'],
 ]);
 
 /** Sides of the picture as `[width ratio, height ratio]`; the spec's height is the short side. */
@@ -129,6 +130,14 @@ export const ENTER = {
   fullWidthShare: 0.6,
   edgePad: 3,
 } as const;
+// invariant(math): an illustration is a card and a few pieces; more would only cost an ffmpeg input each
+export const MAX_ART_PIECES = 10;
+// invariant(math): the illustration fades in first, before the words
+export const ART_FADE = { delaySec: 0.1, lengthSec: 0.5 } as const;
+/** Layer ids whose pieces come in from the reading start instead of from below. */
+export const SIDE_ENTRY_IDS = /^(?:item|step)-/u;
+// invariant(math): a sideways entrance travels this many times further than a rise
+export const SIDE_SLIDE_FACTOR = 2.5;
 // invariant(math): more entering pieces than this are baked into the background (an ffmpeg input each)
 export const MAX_ENTERS = 10;
 // invariant(math): the soft light over the background is drawn this much larger and drifts across the difference

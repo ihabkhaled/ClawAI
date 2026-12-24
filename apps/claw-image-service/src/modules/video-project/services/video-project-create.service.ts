@@ -1,12 +1,7 @@
 import { HttpStatus, Inject, Injectable, Optional } from '@nestjs/common';
 
 import { BusinessException } from '../../../common/errors';
-import {
-  VideoProjectStatus,
-  type VideoShot,
-  VideoShotKind,
-  VideoShotStatus,
-} from '../../../generated/prisma';
+import { VideoProjectStatus, type VideoShot } from '../../../generated/prisma';
 import { needsStartPress } from '../../video-quote/utilities/video-quote-view.utility';
 import {
   MICRO_PER_CENT,
@@ -47,10 +42,12 @@ import type {
 } from '../types/video-ports.types';
 import {
   earlyRefusal,
+  isReusable,
   newProjectData,
   pricedUnits,
   quotedRows,
   refuse,
+  retryPictureCap,
   reusedByKey,
   textsOf,
   withoutSpokenLines,
@@ -87,7 +84,7 @@ export class VideoProjectCreateService {
     const settings = this.settings.read();
     const admitted = await this.admit(request, settings);
     if (!admitted.ok) return admitted;
-    const planned = this.planOf(request, settings, admitted.silent);
+    const planned = this.planOf(request, settings, admitted);
     if (!planned.ok) return planned;
     // Before any price, hold or vendor call.
     await this.assertContentAllowed(request, planned.built);
@@ -105,7 +102,7 @@ export class VideoProjectCreateService {
   private async admit(
     request: CreateVideoRequest,
     settings: VideoProjectSettings,
-  ): Promise<CreateRefused | { ok: true; silent: boolean }> {
+  ): Promise<CreateRefused | { ok: true; silent: boolean; canBuy: boolean }> {
     const early = earlyRefusal(request, settings);
     if (early !== null) return early;
     if (!(await this.composeReady())) return refuse('NOT_AVAILABLE');
@@ -114,14 +111,18 @@ export class VideoProjectCreateService {
     // Rule: Free has no filmed video; every other plan needs the media plan feature, here and not only in chat.
     if (account.isFreePlan && request.look === 'FILMED') return refuse('FREE_NOT_ALLOWED');
     if (!account.isFreePlan) await this.planGate.assertCanGenerate(request.userId);
-    return { ok: true, silent: account.isFreePlan && request.look === 'DRAWN' };
+    return {
+      ok: true,
+      silent: account.isFreePlan && request.look === 'DRAWN',
+      canBuy: account.canBuy,
+    };
   }
 
   /** The checked storyboard turned into rows and units, or the refusal that says why it cannot be. */
   private planOf(
     request: CreateVideoRequest,
     settings: VideoProjectSettings,
-    silent: boolean,
+    { silent, canBuy }: { silent: boolean; canBuy: boolean },
   ): CreateRefused | { ok: true; built: BuiltPlan; height: number } {
     const { voice, music } = this.extras(request, silent);
     const board = voice ? request.storyboard : withoutSpokenLines(request.storyboard);
@@ -144,6 +145,8 @@ export class VideoProjectCreateService {
       wantedHeight: height,
       voice,
       music,
+      // Pictures cost credit, so an account that cannot buy gets the video without them, not a refusal.
+      pictures: !silent && canBuy && settings.picturesEnabled ? settings.maxPicturesPerVideo : 0,
       language: request.language,
       ...(request.title === undefined ? {} : { title: request.title }),
     });
@@ -254,6 +257,7 @@ export class VideoProjectCreateService {
       wantedHeight: source.height,
       voice: plan.voiceText !== null,
       music: plan.musicPrompt !== null,
+      pictures: retryPictureCap(source, account, this.settings.read().maxPicturesPerVideo),
       language: source.language ?? 'en',
       ...(source.title === null ? {} : { title: source.title }),
     });
@@ -276,7 +280,7 @@ export class VideoProjectCreateService {
     return result.view;
   }
 
-  /** Clips of the old project that are still on disk long enough to be used again, except the scene being redone. */
+  /** Clips of the old project that may be used again, except the scene being redone. */
   private reusableRows(
     source: VideoProjectWithShots,
     redoSceneId: string | undefined,
@@ -284,15 +288,7 @@ export class VideoProjectCreateService {
     const settings = this.settings.read();
     const needUntil = addMinutes(this.clock(), settings.jobTimeoutMinutes);
     return source.shots.filter(
-      (shot) =>
-        (shot.kind === VideoShotKind.FILMED ||
-          shot.kind === VideoShotKind.VOICE ||
-          shot.kind === VideoShotKind.MUSIC) &&
-        shot.sceneId !== redoSceneId &&
-        (shot.status === VideoShotStatus.SETTLED || shot.status === VideoShotStatus.STORED) &&
-        shot.outputFileId !== null &&
-        shot.keepUntil !== null &&
-        shot.keepUntil > needUntil,
+      (shot) => shot.sceneId !== redoSceneId && isReusable(source, shot, needUntil),
     );
   }
 

@@ -758,6 +758,9 @@ export const de: TranslationDictionary = {
       monthlyTokensTitle: 'Die Tokens dieses Monats sind aufgebraucht',
       monthlyTokensBody:
         'Ihr Monatsbudget an Tokens ist verbraucht. Es wird zu Monatsbeginn zurückgesetzt, oder Sie wechseln jetzt zu einem größeren Tarif.',
+      planUsageTitle: 'Monatliches Nutzungslimit erreicht',
+      planUsageBody:
+        'Sie haben das Nutzungslimit Ihres Tarifs für diesen Monat erreicht. Es wird zu Monatsbeginn zurückgesetzt, oder Sie wechseln jetzt zu einem größeren Tarif.',
       dailyChatsTitle: 'Sie haben heute genug Unterhaltungen begonnen',
       dailyChatsBody:
         'Ihr Tarif erlaubt eine bestimmte Anzahl neuer Unterhaltungen pro Tag. Schreiben Sie in einer bestehenden weiter, oder wechseln Sie zu einem größeren Tarif.',
@@ -1356,6 +1359,7 @@ export const de: TranslationDictionary = {
       dailyTokenLimitExceeded: 'Du hast dein tägliches Token-Limit überschritten.',
       weeklyTokenLimitExceeded: 'Du hast dein wöchentliches Token-Limit überschritten.',
       monthlyTokenLimitExceeded: 'Du hast dein monatliches Token-Limit überschritten.',
+      planUsageLimitReached: 'Sie haben das monatliche Nutzungslimit Ihres Tarifs erreicht.',
       dailyChatLimitExceeded: 'Du hast dein tägliches Chat-Thread-Limit überschritten.',
       dailyMessageLimitExceeded: 'Du hast dein tägliches Nachrichtenlimit überschritten.',
       workspaceConnectionLimitExceeded: 'Du hast dein Limit für Workspace-Verbindungen erreicht.',
@@ -1466,7 +1470,7 @@ export const de: TranslationDictionary = {
       paintingOn: 'Malen aktiv',
       paintingOff: 'Malen aus',
       refusal: {
-        title: 'Die Maskenbearbeitung wurde nicht angewendet',
+        title: 'Es wurde nichts erstellt',
         invalid: 'Die Maske passt nicht zum Bild. Zeichne sie neu und sende dann erneut.',
         notSupported:
           'Das gewählte Modell kann nicht nur einen Teil eines Bildes bearbeiten. Wähle ein Bildbearbeitungsmodell mit Maskenunterstützung oder sende ohne Maske.',
@@ -1478,7 +1482,10 @@ export const de: TranslationDictionary = {
         contentNotAllowed:
           'Diese Anfrage verlangt Inhalte, die wir nicht erstellen: sexuelle Inhalte mit realen Personen oder sexuelle, missbräuchliche oder ausbeuterische Inhalte mit Minderjährigen.',
         contentCheckUnavailable:
-          'Die Sicherheitsprüfung ist gerade nicht verfügbar, deshalb wurde das Video nicht gestartet und nichts berechnet. Versuche es gleich noch einmal.',
+          'Die Sicherheitsprüfung ist gerade nicht verfügbar, daher wurde nichts gestartet und nichts berechnet. Versuche es gleich noch einmal.',
+        afterResultTitle: 'Nur ein Teil deiner Anfrage wurde erstellt',
+        afterResultUnavailable:
+          'Die Sicherheitsprüfung ist gerade nicht verfügbar, daher wurde der Rest nicht gestartet. Was bereits erstellt wurde, steht unten. Versuche es gleich noch einmal.',
       },
     },
     attachFiles: 'Dateien anhängen',
@@ -2756,6 +2763,14 @@ export const de: TranslationDictionary = {
     userUsageCreditsMonth: 'Monat',
     userUsageCreditsConsumed: 'Verbraucht',
     userUsageCreditsEntries: 'Buchungen',
+    userUsageCostHeading: 'Anbieterkosten in diesem Monat',
+    userUsageCostSpent: 'Tatsächliche Kosten',
+    userUsageCostCeiling: 'Obergrenze des Tarifs',
+    userUsageCostNoCeiling: 'Keine Obergrenze',
+    userUsageCostPlan: 'Tarif: {plan}',
+    userUsageCostNoPlan: 'Für dieses Konto gilt kein Tariflimit.',
+    userUsageCostNote:
+      'Abgerechnete Anbieteraufrufe seit dem 1. des Monats (UTC). Aus eigenem Guthaben bezahlte Aufrufe werden nicht mitgezählt.',
     userStatisticsGeneratedAt: 'Gemessen am {timestamp}',
     userSubscriptionAction: 'Abo & Abrechnung',
     userSubscriptionDialogTitle: 'Abonnement und Abrechnung',
@@ -5423,7 +5438,7 @@ export const de: TranslationDictionary = {
     form: {
       monthlyFairUseCeiling: 'Monatliche Fair-Use-Obergrenze (Mikro-USD)',
       monthlyFairUseCeilingHelp:
-        'Obergrenze für die gesamten Monatsausgaben über ALLE Anbieter hinweg, lokale Modelle eingeschlossen, in Mikro-USD (1.000.000 = 1,00 $). Leer lassen für keine Obergrenze. Dies ist nicht das Connector-Guthaben — das wird unten als Anteil am Preis festgelegt.',
+        'Monatliche Obergrenze für die tatsächlichen KI-Anbieterkosten eines Nutzers in diesem Tarif, in Mikro-USD (1.000.000 = 1,00 $). Wer sie erreicht, wird bis zum nächsten Monat gestoppt, auch wenn noch Tokens übrig sind. Leer lassen für keine Obergrenze. Dies ist nicht das Connector-Guthaben — das wird unten als Anteil am Preis festgelegt.',
       paygCreditPercent: 'Connector-Guthabensatz (Basispunkte)',
       paygCreditPercentHelp:
         'Anteil des Monatspreises dieses Tarifs, der zu Connector-Guthaben wird. 3000 = 30 %. Ein Tarif für 0 $ gewährt kein Guthaben, unabhängig vom Satz.',

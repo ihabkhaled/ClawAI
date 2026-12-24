@@ -546,6 +546,8 @@ export type ThreadSettings = {
   criticModel?: string | null;
   qualityThreshold?: number | null;
   maxReRouteAttempts?: number | null;
+  /** The chat model the user picked for this thread (manual mode only). It writes a video's storyboard. */
+  pickedModel?: { provider: string; model: string };
 };
 
 export type OpenAiChatChoice = {
@@ -714,4 +716,9 @@ export type FileLimitNotice = {
 export type PlanFeatureRefusalNotice = { feature: PlanFeature };
 
 /** Why image-service refused a picture request the user can fix: a mask (pack §81), too many pictures (with the maximum) or pictures switched off. */
-export type ImageMaskRefusalNotice = { code: ImageMaskRefusalCode; max?: number };
+export type ImageMaskRefusalNotice = {
+  code: ImageMaskRefusalCode;
+  max?: number;
+  /** Media was already made in this answer: the notice must not say nothing was made or charged. */
+  afterResult?: boolean;
+};

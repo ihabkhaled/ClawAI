@@ -39,6 +39,7 @@ import {
 } from '../../constants/transcription.constants';
 import { waitForTranscriptionBackoff } from '../../utilities/transcription-backoff.utility';
 import { probeAudioSeconds } from '../../utilities/audio-duration.utility';
+import { probePeakVolumeDb } from '../../utilities/audio-level.utility';
 import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 
 vi.mock('../../adapters/gemini-transcription.adapter', () => ({
@@ -56,6 +57,9 @@ vi.mock('../../utilities/stt-normalize.utility', () => ({
 vi.mock('../../utilities/audio-duration.utility', () => ({
   probeAudioSeconds: vi.fn(),
 }));
+vi.mock('../../utilities/audio-level.utility', () => ({
+  probePeakVolumeDb: vi.fn(),
+}));
 vi.mock('../../../../common/utilities', () => ({
   readFile: vi.fn(() => Buffer.from('on-disk-audio')),
 }));
@@ -64,6 +68,7 @@ const mockedGemini = transcribeWithGemini as Mock;
 const mockedOpenAi = transcribeWithOpenAi as Mock;
 const mockedProbe = probeAudioSeconds as Mock;
 const mockedBackoff = waitForTranscriptionBackoff as Mock;
+const mockedPeak = probePeakVolumeDb as Mock;
 
 /** An axios error carrying a provider body, the shape `httpPost` re-throws. */
 const providerError = (status: number, data: unknown): Error => {
@@ -483,6 +488,36 @@ describe('TranscriptionManager', () => {
       undefined,
       undefined,
     );
+  });
+
+  describe('an answer with no words', () => {
+    const run = async (text: string, peakDb: number) => {
+      mockedGemini.mockResolvedValue({ text });
+      mockedPeak.mockResolvedValue(peakDb);
+      const harness = buildHarness(buildFile());
+      const release = vi.spyOn(harness.payg, 'release');
+      await harness.manager.handleJob({ fileId: 'file-1', userId: 'user-1' });
+      return { harness, release };
+    };
+
+    it('stores invented time marks as no speech, charges nothing and asks no other model', async () => {
+      const { harness, release } = await run('00:02\n00:04', -45.5);
+      expect(harness.filesRepository.saveExtractionResult).toHaveBeenCalledWith(
+        'file-1',
+        expect.objectContaining({ extractedText: 'No speech was detected in this audio file.' }),
+      );
+      expect(release).toHaveBeenCalledTimes(1);
+      expect(mockedGemini).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps a phone number read aloud', async () => {
+      const { harness, release } = await run('0100 555 1234', -12);
+      expect(harness.filesRepository.saveExtractionResult).toHaveBeenCalledWith(
+        'file-1',
+        expect.objectContaining({ extractedText: '0100 555 1234' }),
+      );
+      expect(release).not.toHaveBeenCalled();
+    });
   });
 
   describe('provider fallback on an audio-modality rejection', () => {

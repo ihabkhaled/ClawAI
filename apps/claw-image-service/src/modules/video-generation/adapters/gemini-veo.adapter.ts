@@ -24,7 +24,11 @@ import {
   veoBase,
   veoInstance,
 } from '../utilities/video-provider-wire.utility';
-import { toVideoProviderException, videoFailure } from '../utilities/video-provider-error.utility';
+import {
+  isPassingReadFailure,
+  toVideoProviderException,
+  videoFailure,
+} from '../utilities/video-provider-error.utility';
 import { VIDEO_CONTENT_POLICY_MARKERS } from '../constants/video-failure.constants';
 
 const logger = new Logger('GeminiVeoAdapter');
@@ -82,6 +86,9 @@ export const pollVeo = async (
       declaredHost(base),
     );
   } catch (error: unknown) {
+    if (isPassingReadFailure(error)) {
+      return { state: 'PENDING' };
+    }
     throw toVideoProviderException(error, 'Gemini');
   }
   if (operation.done !== true) {

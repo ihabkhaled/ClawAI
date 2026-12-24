@@ -1,5 +1,7 @@
 import type { SCENE_KINDS, SCENE_SHAPES, SCENE_STYLES } from './scene.constants';
 import type {
+  ArtMotion,
+  ArtName,
   ChartKind,
   PictureFit,
   SceneDecor,
@@ -26,6 +28,8 @@ export interface SceneInput {
   readonly value?: unknown;
   readonly chart?: unknown;
   readonly assetId?: string | undefined;
+  /** The name of a built-in illustration; anything else is ignored. */
+  readonly icon?: unknown;
 }
 
 export interface SceneContext {
@@ -42,6 +46,40 @@ export interface SceneContext {
   readonly bottomReserve?: number | undefined;
   /** The digit system of the whole video; found from this scene's own text when not given. */
   readonly digits?: DigitSystem | undefined;
+  /** What the whole video is about, for a scene whose own words name nothing. */
+  readonly subject?: ArtName | undefined;
+}
+
+/**
+ * One piece of the moving decoration: a small drawing of its own size, placed and moved by the compositor.
+ * `amount` is pixels (bob, drift), radians (sway), a share of the size (pulse) or the strip length (fall, rise, flow).
+ */
+export interface ArtPart {
+  readonly svg: string;
+  readonly box: Box;
+  readonly motion: ArtMotion;
+  readonly amount: number;
+  readonly periodSec: number;
+  /** 0 to 1: where in its cycle the piece starts. */
+  readonly phase: number;
+}
+
+/** A piece of a drawing in the 400 by 400 space of the illustrations. */
+export interface ArtPiece {
+  readonly box: readonly [number, number, number, number];
+  readonly body: string;
+  readonly motion: ArtMotion;
+  readonly amount?: number;
+  readonly periodSec?: number;
+  readonly phase?: number;
+}
+
+export interface ArtDrawing {
+  /** Top and bottom colour of the little sky the drawing sits in. */
+  readonly sky: readonly [string, string];
+  /** What never moves. */
+  readonly ground: string;
+  readonly pieces: readonly ArtPiece[];
 }
 
 export interface Size {
@@ -105,6 +143,8 @@ export interface SceneDrawing {
   readonly ambient: SceneLayer | null;
   readonly pictures: readonly PictureSlot[];
   readonly layers: readonly SceneLayer[];
+  /** The moving decoration, back to front: specks over the background, then the illustration and its pieces. */
+  readonly art: readonly ArtPart[];
   /** True when a line mixes a complex script with another one: render it with the shaping renderer (sharp), not resvg. */
   readonly shapedText: boolean;
   readonly warnings: readonly SceneWarning[];
@@ -141,6 +181,8 @@ export interface DrawContext {
   readonly rtl: boolean;
   readonly warnings: Set<SceneWarning>;
   readonly shaped: { value: boolean };
+  /** The smallest type size any block of the scene was set in, in pixels. */
+  readonly smallest: { value: number };
 }
 
 export interface FittedText {

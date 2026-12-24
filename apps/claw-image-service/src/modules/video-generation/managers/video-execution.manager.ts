@@ -63,17 +63,27 @@ export class VideoExecutionManager {
     const startedAt = Date.now();
     const { connector, client } = this.registry.resolve(input.provider);
     const heightPixels = input.heightPixels ?? VIDEO_HEIGHT_PIXELS_DEFAULT;
-    await this.assertNotCancelled(input, undefined);
-    const config = await this.fetchConnectorConfig(connector, input.provider);
-    const heldSince =
-      input.heldSince ?? (input.resumeOperationId === undefined ? Date.now() : undefined);
-    const hold = await this.reserveVideoHold(input, connector, heightPixels);
+    const resuming = input.resumeOperationId !== undefined;
+    // A resumed job is checked only once its hold is back, so that a Stop charges the bought job.
+    if (!resuming) {
+      await this.assertNotCancelled(input, undefined);
+    }
+    // A first run reads the key before any hold. A resumed job takes its hold back first, so that a
+    // key that can no longer be read releases it.
+    const readConfig = (): Promise<VideoProviderConfig> =>
+      this.fetchConnectorConfig(connector, input.provider);
+    const early = resuming ? undefined : await readConfig();
+    const heldSince = input.heldSince ?? (resuming ? undefined : Date.now());
+    const hold = await this.whenReady(input, () =>
+      this.reserveVideoHold(input, connector, heightPixels),
+    );
     await this.recordHold(input, hold);
 
     let clip: VideoClipSource;
     let seconds = input.durationSeconds;
     try {
-      await this.assertNotCancelled(input, hold, input.resumeOperationId !== undefined);
+      await this.assertNotCancelled(input, hold, resuming);
+      const config = early ?? (await this.whenReady(input, readConfig));
       const operationId =
         input.resumeOperationId ?? (await this.startOnce(input, client, config, heightPixels));
       const done = await this.waitForVideo(input, client, config, operationId, hold, heldSince);
@@ -118,6 +128,41 @@ export class VideoExecutionManager {
     } finally {
       await clip.dispose();
     }
+  }
+
+  /**
+   * A resumed job runs while the other services are still starting after the same restart, and its
+   * film is already bought: a failed step is tried again, one poll gap apart, while the wait allows.
+   * A first run tries once.
+   */
+  private async whenReady<T>(input: ExecuteVideoInput, step: () => Promise<T>): Promise<T> {
+    const { heldSince, resumeOperationId } = input;
+    const gap = this.pollMs();
+    const budget =
+      resumeOperationId === undefined || heldSince === undefined
+        ? 0
+        : videoWaitBudgetMs(this.configuredWaitMs(), Date.now() - heldSince);
+    for (let waited = 0; ; waited += gap) {
+      try {
+        return await step();
+      } catch (error: unknown) {
+        if (waited + gap >= budget) {
+          throw error;
+        }
+        this.logger.warn(`resume: generationId=${input.generationId} not ready, trying again`);
+        await this.sleep(gap);
+      }
+    }
+  }
+
+  private configuredWaitMs(): number {
+    return (
+      this.settings.readMediaNumber(MEDIA_SETTING_KEYS.videoShotTimeoutMinutes) * MS_PER_MINUTE
+    );
+  }
+
+  private pollMs(): number {
+    return this.settings.readMediaNumber(MEDIA_SETTING_KEYS.videoPollSeconds) * MS_PER_SECOND;
   }
 
   /** Finalizes a paid attempt on its measured seconds, after the clip is persisted. */
@@ -165,7 +210,12 @@ export class VideoExecutionManager {
       ...(input.sourceImage === undefined ? {} : { sourceImage: input.sourceImage }),
       ...(input.referenceImages === undefined ? {} : { referenceImages: input.referenceImages }),
     });
-    await input.onOperation(operationId);
+    try {
+      await input.onOperation(operationId);
+    } catch {
+      // The vendor has the job: failing here would buy another. Only a restart now would lose it.
+      this.logger.error(`startOnce: could not store the job id of ${input.generationId}`);
+    }
     return operationId;
   }
 
@@ -184,8 +234,7 @@ export class VideoExecutionManager {
     hold: PaygHold,
     heldSince: number | undefined,
   ): Promise<{ downloadUrl: string; durationSeconds?: number }> {
-    const configuredMs =
-      this.settings.readMediaNumber(MEDIA_SETTING_KEYS.videoShotTimeoutMinutes) * MS_PER_MINUTE;
+    const configuredMs = this.configuredWaitMs();
     // A restart that cannot tell how long the hold has been held has no time to wait with.
     const waitMs =
       heldSince === undefined ? 0 : videoWaitBudgetMs(configuredMs, Date.now() - heldSince);
@@ -199,8 +248,7 @@ export class VideoExecutionManager {
         ),
       );
     }
-    const pollMs =
-      this.settings.readMediaNumber(MEDIA_SETTING_KEYS.videoPollSeconds) * MS_PER_SECOND;
+    const pollMs = this.pollMs();
     const deadline = Date.now() + Math.max(0, waitMs);
     while (Date.now() < deadline) {
       await this.sleep(pollMs);

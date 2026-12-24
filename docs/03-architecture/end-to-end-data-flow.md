@@ -88,7 +88,7 @@ through `injectResearchEvidenceIntoContext`, so these 7 get the identical
 
 ## Media flows: voice, clip, video project, vendor tools (2026-12-24)
 
-Built, never run end to end, not tried with a real vendor yet. These flows use HTTP and the owning service's database; the only
+Voice, pictures, single clips, music and (since 2026-12-24) multi-scene videos are live. These flows use HTTP and the owning service's database; the only
 event change is a new `media` field on the `message.routed` turn intent.
 
 1. **Voice and music.** Chat (the `generate_audio` tool) or the audio routes call image-service. `AUDIO_AUTO` walks the four
@@ -97,7 +97,7 @@ event change is a new `media` field on the `message.routed` turn intent.
 2. **Reading speech.** file-service runs `file.stt.providerOrder` over providers that have a connector and a price row.
 3. **Single clip.** Chat's video manager calls image-service `video-generation`; the picture height now travels with the job
    (`video_generations.height_pixels`) and picks the sized price row.
-4. **Video project (OFF).** Routing marks the turn as VIDEO and adds `turnIntent.media` (seconds, shape, height, style, look,
+4. **Video project (switch `media.video.projectsEnabled`, on in production).** Routing marks the turn as VIDEO and adds `turnIntent.media` (seconds, shape, height, style, look,
    voice, music, source) to `message.routed`. Chat's `VideoProjectDispatchManager` asks image-service for the limits
    (`director-limits`), has the user's own chat model write the storyboard (the thread's last chat answer, charged once through the
    normal chat call; the admin planner chain only when the thread has none or the model gives no usable answer), and creates the project (`video_projects`, `video_shots`).

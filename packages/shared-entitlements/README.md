@@ -57,3 +57,6 @@ reason gets a plain release instead.
 ## Media quote (2026-12-24)
 
 `PaygMeter.quoteMedia(items)` posts counted units (`imageUnits`, `videoSeconds`, `ttsCharacters`, per provider and model key, sized keys as `model@720p`) to auth-service `internal/credit/media-quote` and returns what to hold and what the user will be charged, margin included, or `UNPRICED` for an item with no price. The answer is shape-checked (`readMediaQuote`); a malformed answer throws. No caller multiplies a margin: it lives only in `auth.mediaMarginBps`.
+
+`quota.providerCostReached` (optional, 2026-12-24, REQ-QUOTA-001): the plan's monthly usage limit on real provider cost is
+reached. Only the yes/no travels; absent means not reached.

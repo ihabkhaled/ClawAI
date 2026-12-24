@@ -55,11 +55,13 @@ import {
   TRANSCRIPTION_REFUSAL_ERROR,
   TRANSCRIPTION_TOO_LARGE_MESSAGE,
 } from '../constants/transcription.constants';
+import { TRANSCRIPT_NO_SPEECH_FILE_LINE } from '../constants/transcript-speech.constants';
 import { TRANSCRIBE_CHUNK_MAX_SECONDS } from '../constants/transcribe-chunk.constants';
 import { TRANSCRIBE_MIN_PROVIDER_CALL_MS } from '../constants/transcription-deadline.constants';
 import {
   type OpenAiSpeechHints,
   type TranscriptionAttemptOutcome,
+  type TranscriptionAudioBytes,
   type TranscriptionCalledModel,
   type TranscriptionCallTrace,
   type TranscriptionCandidateOutcome,
@@ -91,6 +93,8 @@ import { stripGeminiModelsPrefix } from '../utilities/transcription-format.utili
 import { isInstructionFollower, rankForSegments } from '../utilities/transcription-order.utility';
 import { openAiTranscriptionModel } from '../utilities/transcription-model.utility';
 import { probeAudioSeconds } from '../utilities/audio-duration.utility';
+import { probePeakVolumeDb } from '../utilities/audio-level.utility';
+import { isNoSpeechTranscript } from '../utilities/transcript-speech.utility';
 import {
   estimateTranscriptOutputTokens,
   holdAudioSeconds,
@@ -314,7 +318,8 @@ export class TranscriptionManager implements OnModuleInit {
     const provider = outcome.capability.provider;
     if (outcome.status === TranscriptionAttemptStatus.COMPLETED) {
       await this.filesRepository.saveExtractionResult(file.id, {
-        extractedText: outcome.transcript,
+        extractedText:
+          outcome.transcript.length === 0 ? TRANSCRIPT_NO_SPEECH_FILE_LINE : outcome.transcript,
         extractionError: null,
         status: FileIngestionStatus.COMPLETED,
       });
@@ -655,6 +660,7 @@ export class TranscriptionManager implements OnModuleInit {
           provider,
           this.attemptMetricOutcome(outcome.status),
         );
+        await this.noteNoSpeech(context, walk, { provider, model }, outcome);
         if (outcome.status === TranscriptionAttemptStatus.CANCELLED && outcome.billed) {
           await this.noteUnusable(context, walk, {
             provider,
@@ -684,6 +690,26 @@ export class TranscriptionManager implements OnModuleInit {
       }
     }
     return null;
+  }
+
+  /** The billed answer that held no words is the platform's cost, like any empty answer. */
+  private async noteNoSpeech(
+    context: TranscriptionRequestContext,
+    walk: TranscriptionWalkState,
+    target: TranscriptionCalledModel,
+    outcome: TranscriptionAttemptOutcome,
+  ): Promise<void> {
+    if (outcome.status !== TranscriptionAttemptStatus.COMPLETED || !outcome.noSpeechBilled) {
+      return;
+    }
+    this.logger.log(
+      `runCandidates: fileId=${context.fileId} provider=${target.provider} model=${target.model} heard no speech (no words in the answer)`,
+    );
+    await this.noteUnusable(context, walk, {
+      ...target,
+      reason: TranscriptionUnusableReason.EMPTY,
+      result: outcome.noSpeechBilled,
+    });
   }
 
   /** Books a failed call, then says whether to retry this candidate, give up the job or walk on. */
@@ -1002,8 +1028,45 @@ export class TranscriptionManager implements OnModuleInit {
       await this.meter.finalize(meterHold, result);
       return { status: TranscriptionAttemptStatus.CANCELLED, holdReleased: false };
     }
+    return this.settleHeard(context, meterHold, transcript, result);
+  }
+
+  /** Books a usable answer: words are charged, an answer with no words is not. */
+  private async settleHeard(
+    context: TranscriptionRequestContext,
+    meterHold: TranscriptionMeterHold,
+    transcript: string,
+    result: TranscriptionProviderResult,
+  ): Promise<TranscriptionAttemptOutcome> {
+    if (await this.isNoSpeech(transcript, context)) {
+      // An answer with no words is an empty answer: the hold goes back, and the walk ends here,
+      // because another model would only be paid to invent words over the same sound.
+      await this.meter.release(
+        meterHold,
+        new TranscriptionResponseError(
+          TranscriptionResponseIssue.EMPTY,
+          TRANSCRIPTION_EMPTY_TRANSCRIPT_ERROR,
+          result,
+        ),
+      );
+      return {
+        status: TranscriptionAttemptStatus.COMPLETED,
+        transcript: '',
+        result: { ...result, text: '', segments: [], words: [] },
+        noSpeechBilled: result,
+      };
+    }
     await this.meter.finalize(meterHold, result);
     return { status: TranscriptionAttemptStatus.COMPLETED, transcript, result };
+  }
+
+  /** Stamps, tags, or digits over faint audio are not speech; digits a voice said are. */
+  async isNoSpeech(transcript: string, audio: TranscriptionAudioBytes): Promise<boolean> {
+    return isNoSpeechTranscript(
+      transcript,
+      this.num(fileSettingsRegistry.settings.sttFaintAudioPeakDb),
+      () => probePeakVolumeDb(audio.sourceBase64 ?? audio.base64),
+    );
   }
 
   /**
@@ -1226,6 +1289,7 @@ export class TranscriptionManager implements OnModuleInit {
     const maxPasses = this.num(fileSettingsRegistry.settings.sttRecheckMaxPerJob);
     if (
       outcome.status !== TranscriptionAttemptStatus.COMPLETED ||
+      outcome.transcript.length === 0 ||
       !this.flag(fileSettingsRegistry.settings.sttRecheckEnabled) ||
       maxPasses <= 0 ||
       this.isTimedForRecheck(context, outcome) ||
@@ -1293,7 +1357,10 @@ export class TranscriptionManager implements OnModuleInit {
         },
         [capability],
       );
-      if (second?.status !== TranscriptionAttemptStatus.COMPLETED) {
+      if (
+        second?.status !== TranscriptionAttemptStatus.COMPLETED ||
+        second.transcript.length === 0
+      ) {
         this.logger.log(
           `recheck: fileId=${context.fileId} pass=${String(pass)} kept the first transcript (no usable answer)`,
         );
@@ -1334,7 +1401,12 @@ export class TranscriptionManager implements OnModuleInit {
     if (converted === null) {
       return context;
     }
-    const sent = { ...context, base64: converted.base64, mimeType: converted.mimeType };
+    const sent = {
+      ...context,
+      base64: converted.base64,
+      mimeType: converted.mimeType,
+      sourceBase64: context.base64,
+    };
     if (context.audioSeconds !== undefined || !needsLength) {
       return sent;
     }

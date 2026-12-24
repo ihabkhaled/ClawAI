@@ -58,6 +58,8 @@ export type MessageSpeechActionProps = {
 
 export type MessageSpeechPlayerProps = {
   messageId: string;
+  /** The user asked for a voice: the player shows without pressing the speaker icon. */
+  isRequested?: boolean;
 };
 
 export type UseMessageSpeechAvailabilityReturn = {
@@ -111,6 +113,8 @@ export type UseMessageSpeechPlayerReturn = {
   canTogglePause: boolean;
   togglePause: () => void;
   stop: () => void;
+  isFinished: boolean;
+  replay: () => void;
   onEnded: () => void;
   onPlay: () => void;
   onPause: () => void;
@@ -147,4 +151,13 @@ export type UseMessageSpeechStateOptions = {
   enabled: boolean;
   /** Poll while GENERATING. Exactly one observer per reply polls, so there is one timer. */
   poll: boolean;
+};
+
+export type UseMessageSpeechDownloadReturn = {
+  t: TranslateFunction;
+  /** True once at least one part of the reading is stored. */
+  canDownload: boolean;
+  isDownloading: boolean;
+  hasFailed: boolean;
+  download: () => void;
 };

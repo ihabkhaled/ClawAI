@@ -1,6 +1,6 @@
 # Media Pricing: filmed video, pictures, music, vendor tools
 
-**Status: business record. The video, voice and vendor tool code is built and switched off (`media.video.projectsEnabled` off); nothing here is live and nothing was tried with a real vendor.** The numbers are owner decisions of 2026-12-24
+**Status: business record. Videos of several scenes are on for users since 2026-12-24 (live test: a filmed two-scene 720p video cost the user $0.36; a drawn 15 s video and the Free video also worked).** The public page is `/features/video-in-chat`; it names no price. The numbers are owner decisions of 2026-12-24
 (`OWNER-DECISIONS.md`) and are seeded defaults, each an admin setting (rule 76). The user texts in section 4 are a
 proposal: they change no live page until the slice that owns the page copies them in.
 

@@ -16,6 +16,9 @@ const SETTINGS = {
   shapes: { landscape: true, portrait: true, square: true },
   maxSeconds: 60,
   maxShots: 12,
+  maxPicturesPerVideo: 4,
+  picturesEnabled: true,
+  jobTimeoutMinutes: 30,
   defaultHeight: 720,
   maxHeight: 1080,
   maxCostCents: 600,
@@ -386,5 +389,65 @@ describe('VideoProjectCreateService, the plan, checked here and not only in chat
       ok: false,
       refusal: { code: 'MONEY_UNAVAILABLE' },
     });
+  });
+});
+
+describe('VideoProjectCreateService, a retry', () => {
+  const board = {
+    ...MOTION_BOARD,
+    scenes: [{ id: 'p', seconds: 4, kind: 'text', body: 'Foxes', move: 'fade' }],
+  };
+  const keptPicture = (vendorCalledAt: Date | null) => ({
+    kind: 'PICTURE',
+    sceneId: 'p',
+    status: 'SETTLED',
+    vendorCalledAt,
+    outputFileId: 'pic-file',
+    outputBytes: 0,
+    outputMs: 0,
+    keepUntil: new Date(NOW.getTime() + 86_400_000),
+  });
+
+  async function retryOf(source: Record<string, unknown>) {
+    const parts = build({ free: false });
+    parts.money.account.mockResolvedValue({ isFreePlan: false, canBuy: true });
+    Object.assign(parts.lifecycle, {
+      require: vi.fn(async () => ({
+        id: 'old',
+        userId: 'user-1',
+        status: 'FAILED',
+        height: 720,
+        captions: false,
+        language: 'en',
+        title: null,
+        refundedMicroUsd: 0,
+        spec: {
+          version: 1,
+          look: 'DRAWN',
+          best: false,
+          storyboard: board,
+          // A project that reused every picture bought none itself.
+          units: { shots: [], pictures: [], voice: null, music: null },
+          vendorLines: {},
+          voiceText: null,
+          musicPrompt: null,
+        },
+        ...source,
+      })),
+    });
+    await parts.service.retry('user-1', 'old');
+    const data = parts.store.create.mock.calls[0]?.[0] as Record<string, unknown>;
+    return data['shots'] as Array<{ kind: string; reused?: unknown }>;
+  }
+
+  it('keeps the pictures of a project that had reused all of them', async () => {
+    const rows = await retryOf({ shots: [keptPicture(null)] });
+    expect(rows).toMatchObject([{ kind: 'PICTURE', reused: { outputFileId: 'pic-file' } }]);
+  });
+
+  it('does not hand on, for free, what a refunded project had paid for', async () => {
+    const rows = await retryOf({ shots: [keptPicture(NOW)], refundedMicroUsd: 24_000 });
+    expect(rows.map((row) => row.kind)).toEqual(['PICTURE']);
+    expect(rows[0]?.reused).toBeUndefined();
   });
 });

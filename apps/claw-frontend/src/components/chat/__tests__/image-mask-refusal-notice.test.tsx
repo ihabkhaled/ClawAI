@@ -58,6 +58,15 @@ describe('ImageMaskRefusalNotice', () => {
     expect(screen.getByText('chat.maskEdit.refusal.contentCheckUnavailable')).toBeInTheDocument();
   });
 
+  it.each([ImageMaskRefusalCode.ContentNotAllowed, ImageMaskRefusalCode.ContentCheckUnavailable])(
+    'shows no picture icon for %s, which a voice or a song can get too',
+    (code) => {
+      const { container } = render(<ImageMaskRefusalNotice code={code} />);
+
+      expect(container.querySelector('svg.lucide-image-off')).toBeNull();
+    },
+  );
+
   it('explains pictures switched off', () => {
     render(<ImageMaskRefusalNotice code={ImageMaskRefusalCode.PicturesOff} />);
 
@@ -97,4 +106,26 @@ describe('chat.maskEdit — real translations in all 13 locales', () => {
       expect(block.actionFor).toContain('{name}');
     },
   );
+});
+
+describe('ImageMaskRefusalNotice after something was made', () => {
+  it('says only a part was made when the check did not answer, never "nothing was charged"', () => {
+    render(
+      <ImageMaskRefusalNotice code={ImageMaskRefusalCode.ContentCheckUnavailable} afterResult />,
+    );
+
+    expect(screen.getByText('chat.maskEdit.refusal.afterResultTitle')).toBeInTheDocument();
+    expect(screen.getByText('chat.maskEdit.refusal.afterResultUnavailable')).toBeInTheDocument();
+    expect(
+      screen.queryByText('chat.maskEdit.refusal.contentCheckUnavailable'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('replaces the "nothing was made" title and keeps the reason', () => {
+    render(<ImageMaskRefusalNotice code={ImageMaskRefusalCode.ContentNotAllowed} afterResult />);
+
+    expect(screen.queryByText('chat.maskEdit.refusal.title')).not.toBeInTheDocument();
+    expect(screen.getByText('chat.maskEdit.refusal.afterResultTitle')).toBeInTheDocument();
+    expect(screen.getByText('chat.maskEdit.refusal.contentNotAllowed')).toBeInTheDocument();
+  });
 });

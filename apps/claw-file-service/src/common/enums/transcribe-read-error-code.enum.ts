@@ -24,6 +24,8 @@ export enum TranscribeReadErrorCode {
   NO_SPEECH = 'TRANSCRIBE_READ_NO_SPEECH',
   /** The caller's credit cannot cover the read (402). */
   INSUFFICIENT_CREDIT = 'TRANSCRIBE_READ_INSUFFICIENT_CREDIT',
+  /** The plan's monthly cost limit is reached (402). The shared billing code, so clients never say "add credit". */
+  PLAN_LIMIT_REACHED = 'PROVIDER_COST_BUDGET_EXCEEDED',
   /** The credit check could not run (503, fails closed). */
   CREDIT_CHECK_UNAVAILABLE = 'TRANSCRIBE_READ_CREDIT_CHECK_UNAVAILABLE',
   /** The plan limit could not be read (503, fails closed for the paid step). */

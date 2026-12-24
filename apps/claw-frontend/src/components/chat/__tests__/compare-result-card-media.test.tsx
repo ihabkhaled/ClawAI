@@ -147,3 +147,23 @@ describe('CompareResultCard media', () => {
     expect(screen.queryByRole('button', { name: /research\.transcript/u })).toBeNull();
   });
 });
+
+describe('CompareResultCard content refusal', () => {
+  it('shows the translated notice instead of the stored English text', () => {
+    render(
+      <CompareResultCard
+        response={lane({
+          content: 'stored english fallback',
+          message: {
+            metadata: { type: 'image_mask_refusal', maskRefusalCode: 'CONTENT_NOT_ALLOWED' },
+          },
+        } as unknown as Partial<ParallelModelResponse>)}
+        isFastest={false}
+        isBest={false}
+        t={(key: string) => key}
+      />,
+    );
+    expect(screen.getByText('chat.maskEdit.refusal.contentNotAllowed')).toBeTruthy();
+    expect(screen.queryByText('stored english fallback')).toBeNull();
+  });
+});

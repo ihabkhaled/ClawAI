@@ -339,6 +339,7 @@ import { type SearchMessagesQueryDto } from '../dto/search-messages-query.dto';
 import { type InThreadSearchMatch } from '../types/in-thread-search.types';
 import { buildSearchSnippet } from '../utilities/search-snippet.utility';
 import { pickedModelSubstitutesField } from '../utilities/picked-model-fallback.utility';
+import { pickedModelPart } from '../utilities/video-director-model.utility';
 import { MediaKind } from '../enums/media-kind.enum';
 import { linkMedia } from '../utilities/media-gateway.utility';
 import {
@@ -4300,6 +4301,7 @@ export class ChatMessagesService implements OnModuleInit {
           criticModel: thread.criticModel,
           qualityThreshold: thread.qualityThreshold,
           maxReRouteAttempts: thread.maxReRouteAttempts,
+          ...pickedModelPart(thread),
         };
   }
 

@@ -22,6 +22,7 @@ import {
   STT_HARD_SET_OPTIONS,
   STT_MODEL_ROLE,
 } from '../../files/constants/stt-accuracy.constants';
+import { TRANSCRIPT_FAINT_PEAK_DB } from '../../files/constants/transcript-speech.constants';
 import { CHUNKED_UPLOAD_OPEN_SESSIONS_CEILING } from '../../files/constants/chunked-upload.constants';
 import { fileComposeSettings } from '../../compose/settings/compose.settings';
 import { fileManageSettings } from '../../file-manage/settings/file-manage.settings';
@@ -220,6 +221,21 @@ const sttSettings = {
     unit: 'calls',
     description:
       'The most paid provider calls one transcription job may make while walking the models, retries included. A second listening has its own limit (file.stt.recheckMaxPerJob).',
+    group: STT_GROUP,
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  sttFaintAudioPeakDb: defineSetting({
+    key: 'file.stt.faintAudioPeakDb',
+    type: SettingType.Int,
+    default: TRANSCRIPT_FAINT_PEAK_DB,
+    min: -60,
+    max: -25,
+    step: 1,
+    unit: 'dB',
+    description:
+      'A transcript of only numbers is read as no speech when the loudest sample of the recording is under this level (dBFS), so time marks a model counted over silence or music are not stored as words. A voice reading numbers is far louder. Raise it (towards -25) if invented numbers still get through; lower it (towards -60) if very quiet recordings of real numbers are reported as no speech.',
     group: STT_GROUP,
     appliesAt: SettingAppliesAt.NextRun,
     danger: SettingDanger.Caution,

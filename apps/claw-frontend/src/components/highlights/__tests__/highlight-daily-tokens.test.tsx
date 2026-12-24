@@ -58,8 +58,9 @@ function estimateCard(overrides: Parameters<typeof highlightEstimate>[0]): void 
   render(<HighlightEstimateCard wizard={wizard} />);
 }
 
-function progress(job: HighlightProgressProps['job']): void {
+function progress(job: HighlightProgressProps['job'], isUsageLimitReached = false): void {
   const page = {
+    isUsageLimitReached,
     t: englishT,
     locale: 'en',
     access: allowedFeatureAccess(ProductFeature.HIGHLIGHTS),
@@ -181,6 +182,35 @@ describe('the refusal on an empty day', () => {
       ),
     ).toBe('The job could not be resumed.');
   });
+});
+
+describe('the monthly usage limit is never called tokens (REQ-QUOTA-001)', () => {
+  const planUsage = englishT('chat.limits.planUsageBody');
+
+  it('has the plan’s usage-limit message as its refusal', () => {
+    const code = HighlightErrorCode.HIGHLIGHT_PLAN_USAGE_LIMIT_REACHED;
+    expect(highlightErrorMessageKey(code)).toBe('chat.limits.planUsageBody');
+    expect(highlightRequestErrorMessage({ code }, englishT, 'highlights.job.resumeError')).toBe(
+      planUsage,
+    );
+    expect(planUsage).not.toMatch(/token/iu);
+  });
+
+  it.each([HighlightPauseReason.TOKENS, HighlightPauseReason.CREDITS])(
+    'says it on a job paused on %s, with the plans and no credit offer',
+    (reason) => {
+      progress(
+        highlightJob({ status: HighlightJobStatus.PAUSED_CREDITS, pauseReason: reason }),
+        true,
+      );
+
+      expect(screen.getByText(planUsage)).toBeInTheDocument();
+      expect(screen.queryByText(/daily AI tokens/u)).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'See plans' })).toHaveAttribute('href', ROUTES.PLAN);
+      expect(screen.queryByRole('link', { name: 'Add credit' })).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('New approved maximum (USD)')).not.toBeInTheDocument();
+    },
+  );
 });
 
 // Every language has the four new sentences, with the same placeholders, translated.

@@ -9,26 +9,31 @@ import { inspectMedia } from '../video/utilities/video-probe.utility';
 import { ffmpegOrRefuse, overLimit, refuse } from '../video/utilities/video-refusal.utility';
 import { captionPng, captionReserve } from './motion-caption.utility';
 import { ffmpegWithFrames } from './motion-ffmpeg.utility';
-import { frameInput, sceneInputArgs, sceneOutputArgs } from './motion-graph.utility';
-import { checkedBox, composeStack, cornerMask, pictureFile } from './motion-layers.utility';
+import { sceneInputArgs, sceneOutputArgs } from './motion-graph.utility';
+import { artPng, checkedBox, composeStack, cornerMask, pictureFile } from './motion-layers.utility';
 import { isAnimated, sceneFrames, withinDeadline } from './motion-limits.utility';
 import {
   ANIMATION_SHARE,
   CLIP_FORMATS,
   ENTER,
+  MAX_ART_PIECES,
   MAX_ENTERS,
   PART_STEM,
   PNG_LEVEL,
   RIGHT_TO_LEFT,
   SCENE_STEM,
+  SIDE_ENTRY_IDS,
+  SIDE_SLIDE_FACTOR,
 } from './motion.constants';
 import type {
+  ArtPiece,
   EnteringLayers,
   EnterItem,
   EntranceLook,
   LayerBox,
   MotionContext,
   MotionScene,
+  MovingArt,
   MovingItem,
   PictureSlot,
   SceneClip,
@@ -51,6 +56,7 @@ function sceneRequest(context: MotionContext, reserve: number, progress?: number
     frame: size,
     bottomReserve: reserve,
     digits: context.digits,
+    ...(context.subject === undefined ? {} : { subject: context.subject }),
     ...(progress === undefined ? {} : { progress }),
   };
 }
@@ -67,6 +73,45 @@ function stackOf(
       : []),
     ...pictures.map((slot): StackItem => ({ kind: 'picture', slot })),
   ];
+}
+
+/** A still piece of the decoration laid where it belongs on a full frame. */
+async function artItem(context: MotionContext, piece: ArtPiece): Promise<StackItem> {
+  const { x, y } = checkedBox(piece.box, context.size);
+  const data = await sharp({
+    create: {
+      width: context.size.width,
+      height: context.size.height,
+      channels: 4,
+      background: '#00000000',
+    },
+  })
+    .composite([
+      {
+        input: await artPng(piece.svg, context.job.limits.maxPixels),
+        left: x,
+        top: y,
+      },
+    ])
+    .png({ compressionLevel: PNG_LEVEL })
+    .toBuffer();
+  return { kind: 'png', data };
+}
+
+/** The moving decoration saved as pictures of its own size, one per piece. */
+async function artFiles(
+  context: MotionContext,
+  index: number,
+  pieces: readonly ArtPiece[],
+): Promise<{ art: MovingArt[]; files: string[] }> {
+  const art: MovingArt[] = [];
+  const files: string[] = [];
+  for (const [position, { svg, ...moving }] of pieces.slice(0, MAX_ART_PIECES).entries()) {
+    const png = await artPng(svg, context.job.limits.maxPixels);
+    files.push(await savePng(context, index, `art${String(position)}`, png));
+    art.push(moving);
+  }
+  return { art, files };
 }
 
 /** The finished pictures of an animated scene, one PNG after the other; only the first seconds move. */
@@ -203,9 +248,10 @@ async function enteringLayers(
   layers: readonly SceneLayer[],
   look: EntranceLook,
   seconds: number,
+  rtl: boolean,
 ): Promise<EnteringLayers> {
   const { size } = context;
-  const crops: { box: LayerBox; png: Buffer; slidePx: number }[] = [];
+  const crops: { box: LayerBox; png: Buffer; slidePx: number; side: boolean }[] = [];
   for (const layer of layers.slice(0, MAX_ENTERS)) {
     const full = await composeStack(context, [{ kind: 'svg', layer }], 'clear');
     const box = await inkBox(full, size);
@@ -217,7 +263,9 @@ async function enteringLayers(
       .png({ compressionLevel: PNG_LEVEL })
       .toBuffer();
     const wide = box.width >= size.width * ENTER.fullWidthShare || box.height >= size.height / 2;
-    crops.push({ box, png, slidePx: wide ? 0 : look.slide * Math.min(size.width, size.height) });
+    const side = SIDE_ENTRY_IDS.test(layer.id ?? '');
+    const slidePx = wide && !side ? 0 : look.slide * Math.min(size.width, size.height);
+    crops.push({ box, png, slidePx, side });
   }
   const count = crops.length;
   const room = seconds * ENTER.maxShare - ENTER.delaySec - look.enterSec;
@@ -226,12 +274,15 @@ async function enteringLayers(
   const items: EnterItem[] = [];
   const files: string[] = [];
   for (const [position, crop] of crops.entries()) {
+    const sideways = crop.side && crop.slidePx > 0;
     items.push({
       x: crop.box.x,
       y: crop.box.y,
       delaySec: ENTER.delaySec + position * stagger,
       enterSec: look.enterSec,
-      slidePx: crop.slidePx,
+      slidePx: sideways ? 0 : crop.slidePx,
+      // Rows come in from where their reading starts.
+      slideXPx: sideways ? crop.slidePx * SIDE_SLIDE_FACTOR * (rtl ? 1 : -1) : 0,
     });
     files.push(await savePng(context, index, `enter${String(position)}`, crop.png));
   }
@@ -252,19 +303,25 @@ async function layeredScene(
   const moving = drawing.pictures.filter((slot) => isMoving(slot));
   const baked = drawing.pictures.filter((slot) => !isMoving(slot));
   const seconds = frames / fps;
-  // The soft light drifts only over a plain background; under a picture that stays put it would slide against it.
-  const drifts = drawing.ambient !== null && baked.length === 0;
+  // The soft light drifts only over a plain background; under a picture that stays put it would slide against it,
+  // and with the decoration's own movement it would be a second full-frame blend for nothing.
+  const drifts = drawing.ambient !== null && baked.length === 0 && drawing.art.length === 0;
+  // What never moves in the decoration is painted into the background once.
+  const card = drawing.art.find((piece) => piece.motion === 'still');
+  const moves = drawing.art.filter((piece) => piece !== card);
   const entering = await enteringLayers(
     context,
     index,
     drawing.layers,
     deps.entranceLook(spec.style),
     seconds,
+    isRightToLeft(scene),
   );
   const base = await composeStack(
     context,
     [
       ...stackOf(drawing, baked, !drifts),
+      ...(card === undefined ? [] : [await artItem(context, card)]),
       ...entering.baked.map((layer): StackItem => ({ kind: 'svg', layer })),
     ],
     'black',
@@ -279,12 +336,14 @@ async function layeredScene(
           await composeStack(context, [{ kind: 'svg', layer: drawing.ambient }], 'clear'),
         )
       : null;
+  const decoration = await artFiles(context, index, moves);
   const request: SceneGraphRequest = {
     size,
     fps,
     frames,
     move: scene.move,
     source: 'layers',
+    art: decoration.art,
     items,
     hasTop: caption !== null,
     variant: index,
@@ -299,6 +358,7 @@ async function layeredScene(
       base: await savePng(context, index, 'base', base),
       ambient,
       enters: entering.files,
+      art: decoration.files,
       items: files.map((file) => ({ ...file, seconds })),
       top: caption === null ? null : await savePng(context, index, 'top', caption),
     }),
@@ -325,12 +385,19 @@ export async function renderSceneClip(
   const caption = showCaption ? await captionPng(said, size, look) : null;
   const reserve = showCaption ? captionReserve(said, size, look) : 0;
   if (isAnimated(scene)) {
+    // The count-up is drawn frame by frame; the decoration over it keeps moving while the figure rests.
+    const decoration = await artFiles(
+      context,
+      index,
+      deps.drawScene(scene, sceneRequest(context, reserve)).art,
+    );
     const request: SceneGraphRequest = {
       size,
       fps,
       frames,
       move: scene.move,
       source: 'frames',
+      art: decoration.art,
       items: [],
       hasTop: false,
       variant: index,
@@ -339,7 +406,15 @@ export async function renderSceneClip(
     };
     await ffmpegWithFrames(
       withinDeadline(job, context.deadline),
-      [...frameInput(fps, 'pipe:0'), ...sceneOutputArgs(request, target)],
+      [
+        ...sceneInputArgs(request, {
+          base: null,
+          art: decoration.files,
+          items: [],
+          top: null,
+        }),
+        ...sceneOutputArgs(request, target),
+      ],
       await animatedFrames(context, scene, frames, caption, reserve),
     );
   } else {

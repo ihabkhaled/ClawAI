@@ -15,7 +15,7 @@ export const JA_VIDEO_IN_CHAT_MARKETING_CONTENT: VideoInChatMarketingDictionary 
   pricingCta: 'プランと料金を見る',
   teaserCta: 'チャットでの音声と動画の仕組みを見る',
   teaserBody:
-    'チャットで動画を頼みます。あなたが選んだモデルが書いて指揮し、パートナーのモデルが撮影してナレーションを付け、最長60秒のファイルが届きます。',
+    'チャットで動画を頼みます。あなたが選んだモデルが書いて指揮し、パートナーのモデルが撮影してナレーションを付け、最長60秒の動画ファイルがチャットに届きます。',
   sectionNavLabel: 'このページの内容',
   getsTitle: '得られるもの',
   getsIntro: '普通の言葉でのお願いから、短い動画と音声を作ります。',
@@ -34,7 +34,7 @@ export const JA_VIDEO_IN_CHAT_MARKETING_CONTENT: VideoInChatMarketingDictionary 
     },
     {
       title: '描いた動画も',
-      body: '解説、グラフ、タイトルと文章だけの動画は、ClawAI が文章・画像・グラフから自分で描けます。希望すれば字幕も付きます。',
+      body: '解説、グラフ、タイトルと文章だけの動画は、ClawAI が文章・画像・グラフから自分で描けます。声がある場合は字幕も付きます。',
     },
     {
       title: '横長・縦長・正方形',
@@ -132,7 +132,29 @@ export const JA_VIDEO_IN_CHAT_MARKETING_CONTENT: VideoInChatMarketingDictionary 
       answer:
         '有料プランは自分のクレジットで動画を作れ、無料プランには毎月小さな描画動画が含まれます。現在の数字は料金ページをご覧ください。',
     },
+    {
+      question: 'クレジットが足りないとどうなりますか？',
+      answer:
+        '動画は開始されず、クレジットを追加してもう一度頼むようチャットがはっきり知らせます。',
+    },
   ],
+  demoTitle: 'ClawAI のチャットで作った動画',
+  demoIntro:
+    'どちらもチャットで頼んで作ったものです。音声と字幕も含め、出来上がったままを掲載しています。',
+  filmedDemoTitle: '実写風、2 シーン、アラビア語の声',
+  filmedDemoBody:
+    '夕暮れの海と、テーブルの上の一杯のコーヒー。エジプト方言アラビア語の短いナレーションと字幕付きです。',
+  drawnDemoTitle: '描画、15 秒、英語の声',
+  drawnDemoBody: '雨ができる仕組みの解説を文章と図形で描いた動画。声、音楽、字幕付きです。',
+  transcriptLabel: '読み上げられる言葉',
+  shotsTitle: 'チャット内の動画カード',
+  filmedShotAlt:
+    'ClawAI のチャットにある「実写風」「完成」と表示された動画カード。夕暮れの浜辺を映すプレーヤー、ダウンロードボタン、すべて完了した手順。',
+  filmedShotCaption:
+    '実写風の動画：各手順と各ショットを確認してから、再生やダウンロードができます。',
+  drawnShotAlt:
+    'ClawAI のチャットにある「描画」「完成」と表示された動画カード。How Rain Forms という題名を映すプレーヤー、ダウンロードボタン、手順。',
+  drawnShotCaption: '描画の動画：同じカードですが、撮影の手順はありません。',
   closingTitle: '何を撮るか、チャットに伝えよう',
   closingBody: 'ほしい動画を説明すると、最長60秒のファイルで届きます。',
 };
@@ -140,6 +162,6 @@ export const JA_VIDEO_IN_CHAT_MARKETING_CONTENT: VideoInChatMarketingDictionary 
 export const JA_VIDEO_IN_CHAT_MARKETING_SEO: PublicPageSeoCopy = {
   title: 'ClawAI チャットの音声と動画: 最長60秒の動画を頼む',
   description:
-    'チャットで動画やナレーションを頼みます。あなたが選んだモデルが書いて指揮し、パートナーのモデルが撮影してナレーションを付け、最長60秒のファイルが届きます。',
+    'チャットで動画やナレーションを頼みます。あなたが選んだモデルが書いて指揮し、パートナーのモデルが撮影してナレーションを付け、最長60秒の動画ファイルがチャットに届きます。',
   keywords: ['チャットでAI動画', 'AIナレーション', 'テキストから動画'],
 };

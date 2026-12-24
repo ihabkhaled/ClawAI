@@ -293,11 +293,11 @@ What each kind of file can become, the limits and what is left out on purpose: [
 
 ## 15. Video, Voice, Music and Vendor Tools
 
-Built in code 2026-12-24, never run end to end, not tried with a real vendor yet. Status here is "Scaffolded": the code and tests exist, the path is OFF or unproven. Spec: [video-voice-and-vendor-tools-spec.md](video-voice-and-vendor-tools-spec.md).
+Built 2026-12-24. On v1.334.0 read aloud, pictures, single video clips and music are live; read aloud (Grok, Google), pictures and clips were tried with real vendors, music and the ElevenLabs voice were not. Videos of several scenes are on for users: a filmed two-scene one and a drawn one passed live. Vendor web search and code tools are on for paid plans and are proven live only with an OpenAI model (2026-12-24); the Gemini code tool is not reliable yet, and Grok and Claude were not tried. "Scaffolded" below means the code and tests exist and the path is OFF or unproven. Spec: [video-voice-and-vendor-tools-spec.md](video-voice-and-vendor-tools-spec.md).
 
 | #     | Feature                                | Status     | Description                                                                                               |
 | ----- | -------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------- |
-| F-230 | Multi-scene video project              | Scaffolded | Storyboard, scenes, assemble, check, deliver; one card in chat; OFF (`media.video.projectsEnabled`)       |
+| F-230 | Multi-scene video project              | Beta       | Storyboard, scenes, assemble, check, deliver; one card in chat; switch `media.video.projectsEnabled`      |
 | F-231 | Filmed scene ladder and drawn fallback | Scaffolded | Grok then Google for filmed scenes; a dearer vendor is never used silently, the scene is drawn instead    |
 | F-232 | Free-plan drawn video                  | Scaffolded | One 15-second drawn video per month with the ClawAI end card; needs `media.video.motionEnabled`           |
 | F-233 | Per-step money holds and media margin  | Scaffolded | Each paid step holds its own money; 20% margin on filmed video, music and pictures, added in auth-service |

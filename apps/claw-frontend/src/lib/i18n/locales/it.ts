@@ -754,6 +754,9 @@ export const it: TranslationDictionary = {
       monthlyTokensTitle: 'Hai usato i token di questo mese',
       monthlyTokensBody:
         "Il tuo budget mensile di token è esaurito. Si azzera all'inizio del prossimo mese, oppure puoi passare subito a un piano più ampio.",
+      planUsageTitle: 'Hai raggiunto il limite di utilizzo del mese',
+      planUsageBody:
+        "Hai raggiunto il limite di utilizzo mensile del tuo piano. Si azzera all'inizio del prossimo mese, oppure puoi passare subito a un piano più ampio.",
       dailyChatsTitle: 'Hai avviato abbastanza chat oggi',
       dailyChatsBody:
         'Il tuo piano consente un numero definito di nuove conversazioni al giorno. Prosegui in una conversazione esistente, o passa a un piano più ampio.',
@@ -1345,6 +1348,7 @@ export const it: TranslationDictionary = {
       dailyTokenLimitExceeded: 'Hai superato il limite giornaliero di token.',
       weeklyTokenLimitExceeded: 'Hai superato il limite settimanale di token.',
       monthlyTokenLimitExceeded: 'Hai superato il limite mensile di token.',
+      planUsageLimitReached: 'Hai raggiunto il limite di utilizzo mensile del tuo piano.',
       dailyChatLimitExceeded: 'Hai superato il limite giornaliero di conversazioni.',
       dailyMessageLimitExceeded: 'Hai superato il limite giornaliero di messaggi.',
       workspaceConnectionLimitExceeded:
@@ -1456,7 +1460,7 @@ export const it: TranslationDictionary = {
       paintingOn: 'Pittura attiva',
       paintingOff: 'Pittura disattivata',
       refusal: {
-        title: 'La modifica con maschera non è stata applicata',
+        title: 'Non è stato creato nulla',
         invalid: "La maschera non corrisponde all'immagine. Ridisegnala, poi invia.",
         notSupported:
           "Il modello selezionato non può modificare solo una parte di un'immagine. Scegli un modello di modifica immagini che supporti le maschere, oppure invia senza maschera.",
@@ -1468,7 +1472,10 @@ export const it: TranslationDictionary = {
         contentNotAllowed:
           'Questa richiesta chiede contenuti che non creiamo: contenuti sessuali con persone reali, o contenuti sessuali, abusivi o di sfruttamento con minori.',
         contentCheckUnavailable:
-          'Il controllo di sicurezza non è disponibile al momento, quindi il video non è stato avviato e non è stato addebitato nulla. Riprova tra poco.',
+          'Il controllo di sicurezza non è disponibile al momento, quindi non è stato avviato nulla e non è stato addebitato nulla. Riprova tra poco.',
+        afterResultTitle: 'È stata realizzata solo una parte della richiesta',
+        afterResultUnavailable:
+          'Il controllo di sicurezza non è disponibile al momento, quindi il resto non è stato avviato. Ciò che è già stato creato è qui sotto. Riprova tra poco.',
       },
     },
     attachFiles: 'Allega file',
@@ -2736,6 +2743,14 @@ export const it: TranslationDictionary = {
     userUsageCreditsMonth: 'Mese',
     userUsageCreditsConsumed: 'Consumato',
     userUsageCreditsEntries: 'Movimenti contabili',
+    userUsageCostHeading: 'Costo dei fornitori questo mese',
+    userUsageCostSpent: 'Costo reale',
+    userUsageCostCeiling: 'Tetto del piano',
+    userUsageCostNoCeiling: 'Nessun tetto',
+    userUsageCostPlan: 'Piano: {plan}',
+    userUsageCostNoPlan: 'A questo account non si applica alcun limite di piano.',
+    userUsageCostNote:
+      'Chiamate ai fornitori contabilizzate dal 1° del mese (UTC). Le chiamate pagate con il credito dell’utente non sono conteggiate.',
     userStatisticsGeneratedAt: 'Rilevato il {timestamp}',
     userSubscriptionAction: 'Abbonamento e fatturazione',
     userSubscriptionDialogTitle: 'Abbonamento e fatturazione',
@@ -5392,7 +5407,7 @@ export const it: TranslationDictionary = {
     form: {
       monthlyFairUseCeiling: 'Tetto mensile di uso corretto (micro-USD)',
       monthlyFairUseCeilingHelp:
-        'Tetto della spesa mensile totale su TUTTI i provider, modelli locali inclusi, in micro-USD (1.000.000 = 1,00 $). Lascia vuoto per nessun tetto. Non è il credito connettori: quello si imposta sotto come quota del prezzo.',
+        'Tetto mensile della spesa reale verso i provider di IA per un utente di questo piano, in micro-USD (1.000.000 = 1,00 $). Chi lo raggiunge viene fermato fino al mese successivo, anche se ha ancora token. Lascia vuoto per nessun tetto. Non è il credito connettori: quello si imposta sotto come quota del prezzo.',
       paygCreditPercent: 'Tasso del credito connettori (punti base)',
       paygCreditPercentHelp:
         'Quota del prezzo mensile di questo piano che diventa credito connettori. 3000 = 30%. Un piano da 0 $ non concede credito, qualunque sia il tasso.',

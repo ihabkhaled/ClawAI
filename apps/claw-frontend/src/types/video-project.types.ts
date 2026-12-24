@@ -2,6 +2,7 @@ import type {
   VideoProjectActionFailure,
   VideoProjectErrorCode,
   VideoProjectKind,
+  VideoProjectReadFailure,
   VideoProjectStatus,
   VideoProjectStepKey,
   VideoProjectStepStatus,
@@ -94,8 +95,10 @@ export type UseVideoProjectResult = UseVideoProjectActionsResult & {
   project: VideoProjectView | null;
   /** The first read has not answered yet. */
   isLoading: boolean;
-  /** The read failed past its retries: the card says the status is unknown. */
-  isStatusUnknown: boolean;
+  /** Why the last status read failed past its retries, or null. */
+  readFailure: VideoProjectReadFailure | null;
+  /** Read the project again now. */
+  refresh: () => void;
   videoSrc: string | null;
   captionsSrc: string | null;
   isVideoPending: boolean;
@@ -136,11 +139,15 @@ export type VideoProjectLocaleTranslation = {
     loadFailed: string;
     preparing: string;
   };
-  errors: Record<VideoProjectErrorCode, VideoProjectErrorText>;
+  /** The plan limit has no text here: it reuses `chat.limits.planUsage*`. */
+  errors: Record<
+    Exclude<VideoProjectErrorCode, VideoProjectErrorCode.PLAN_LIMIT>,
+    VideoProjectErrorText
+  >;
   /** What came back after a failed or stopped video. */
   refund: VideoProjectRefundText;
   /** The card could not be read (the status poll gave up). */
-  statusUnknown: string;
+  readFailures: Record<VideoProjectReadFailure, string>;
   /** A Start, Stop or Retry did not go through: one plain line per reason. */
   actionFailures: Record<VideoProjectActionFailure, string>;
   /** The first read has not answered yet. */
@@ -155,6 +162,8 @@ export type VideoProjectPricingText = {
   videoCredit: string;
   /** T2, the Free plan's line. */
   freeVideo: string;
+  /** Read aloud, pictures, short clips and music are paid from credit, by use. */
+  mediaNote: string;
   /** T3, the service fee is already in the price. */
   serviceFee: string;
   /** T4, vendor search and code tools are charged per use. */
@@ -187,4 +196,15 @@ export type VideoProjectPriceLine = {
 export type VideoProjectQueueLine = {
   key: string;
   params: Record<string, number>;
+};
+
+export type VideoProjectPlannedReplyProps = {
+  /** The video the reply says it planned; null for any other reply. */
+  projectId: string | null;
+  children: React.ReactNode;
+};
+
+export type VideoProjectReadErrorProps = {
+  failure: VideoProjectReadFailure;
+  onRefresh: () => void;
 };

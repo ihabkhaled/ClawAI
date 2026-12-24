@@ -15,6 +15,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import {
   SEARCH_FIRST_MAX_RESULTS,
   SEARCH_FIRST_MAX_SNIPPET_CHARS,
+  SEARCH_FIRST_PAID_WARNINGS,
   SEARCH_FIRST_WARNING_ALREADY_RESEARCHED,
   SEARCH_FIRST_WARNING_EXCEPTION,
   SEARCH_FIRST_WARNING_HTTP_ERROR,
@@ -28,6 +29,7 @@ import { WEB_SOURCE_UNTRUSTED_INSTRUCTION } from '../constants/research-groundin
 import { fitSourcesToResearchBudget } from '../utilities/research-evidence-budget.utility';
 import { gatewaySearchForUser } from '../utilities/research-gateway.utility';
 import { raiseTaint } from '../utilities/plugin-taint.utility';
+import { turnAlreadySearched } from '../utilities/turn-web-search.utility';
 import { fenceWebSource } from '../utilities/untrusted-fence.utility';
 
 @Injectable()
@@ -45,7 +47,7 @@ export class SearchFirstManager {
     // Awaited in full: the model is not called until the gateway has returned (ADR-212).
     // The turn already carries web evidence (research ran before the model, or the user
     // asked for it): a second search would spend a second search for the same question.
-    if (context.researchRequested || context.researchEvidence.length > 0) {
+    if (turnAlreadySearched(context)) {
       this.logger.log('run: search-first skipped - the turn already has research evidence');
       return {
         context,
@@ -58,11 +60,17 @@ export class SearchFirstManager {
       };
     }
     const outcome = await this.search(userPrompt, context);
+    // The providers were asked (a timeout included: research-service goes on and bills): the vendor does not search too.
+    const searched: AssembledContext =
+      userPrompt.trim().length > 0 &&
+      (outcome.applied || SEARCH_FIRST_PAID_WARNINGS.has(outcome.warning ?? ''))
+        ? { ...context, ownSearchRan: true }
+        : context;
     if (!outcome.applied || outcome.results.length === 0) {
       this.logger.warn(
         `run: search-first NOT applied (warning=${outcome.warning ?? 'none'} resultCount=${String(outcome.results.length)})`,
       );
-      return { context, outcome };
+      return { context: searched, outcome };
     }
     // Same 45% evidence share of the answering model's window the main chat path uses.
     const fitted = fitSourcesToResearchBudget(
@@ -70,13 +78,13 @@ export class SearchFirstManager {
         ...result,
         body: result.snippet ?? '',
       })),
-      context.modelBudget.contextWindowTokens,
+      searched.modelBudget.contextWindowTokens,
     );
     const results = fitted.kept.map(({ body, ...result }) => ({
       ...result,
       snippet: result.snippet === null ? null : body,
     }));
-    const enriched = this.injectIntoSystemPrompt(context, results);
+    const enriched = this.injectIntoSystemPrompt(searched, results);
     this.logger.log(
       `run: search-first applied — resultCount=${String(outcome.results.length)} runId=${outcome.runId ?? 'none'}`,
     );

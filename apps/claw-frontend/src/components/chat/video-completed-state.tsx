@@ -1,6 +1,7 @@
 import { Download, ExternalLink } from 'lucide-react';
 
 import { VIDEO_DOWNLOAD_FILENAME } from '@/constants/video.constants';
+import { useVideoPosterFrame } from '@/hooks/chat/use-video-poster-frame';
 import { useTranslation } from '@/lib/i18n';
 import type { VideoCompletedStateProps } from '@/types';
 
@@ -9,6 +10,7 @@ export function VideoCompletedState({
   prompt,
 }: VideoCompletedStateProps): React.ReactElement {
   const { t } = useTranslation();
+  const poster = useVideoPosterFrame(blobUrl);
   return (
     <div className="border-border w-full max-w-full rounded-xl border p-3">
       <video
@@ -17,6 +19,7 @@ export function VideoCompletedState({
         controls
         data-testid="video-generation-player"
         playsInline
+        poster={poster ?? undefined}
         preload="metadata"
         src={blobUrl}
       >

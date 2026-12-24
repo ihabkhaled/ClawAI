@@ -2,8 +2,8 @@
 
 Runbook before every delegated agent, task or background run, in ANY coding agent (Claude Code, Codex, Cursor, Kimi,
 Gemini, DeepSeek, GLM, Mistral, Qwen, Copilot, ...). Canonical rule: [`rules/64`](../rules/64-subagent-model-selection.md).
-Tiers: R = the vendor's smallest fast model (Claude: Haiku 5.5), S = the strong everyday model (Sonnet 5.5), O = one step
-above (Opus 5.5), X = costliest flagship (never).
+Tiers: R = the vendor's smallest fast model (Claude: Haiku 5.5), S = the strong everyday model (Sonnet 5.6), O = one step
+above (Opus 5.6), X = costliest flagship (never).
 
 ## Pick in 10 seconds
 

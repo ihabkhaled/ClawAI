@@ -456,7 +456,7 @@ export const DE_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'voices-and-billing',
           heading: 'Stimmen, Verfügbarkeit und Abrechnung',
           paragraphs: [
-            'Die Stimmen stammen von Text-to-Speech-Modellen von Gemini oder OpenAI, ausgewählt vom Betreiber. Vorlesen ist eine Planfunktion; ist keine Stimme zugewiesen, sagt Ihnen die Taste das, statt stillschweigend zu scheitern. Abschnitte, deren Erzeugung fehlschlägt, werden nicht berechnet.',
+            'Die Stimmen stammen von Text-to-Speech-Modellen von Grok (xAI) und Gemini (Google). Zuerst liest Grok; kann es nicht antworten, liest stattdessen Gemini. Wenn Sie in den Einstellungen eine Gemini-Stimme wählen, kommt Gemini zuerst, und der Betreiber kann die Reihenfolge ändern. Vorlesen ist eine Planfunktion; ist keine Stimme verfügbar, sagt Ihnen die Taste das, statt stillschweigend zu scheitern. Abschnitte, deren Erzeugung fehlschlägt, werden nicht berechnet.',
           ],
         },
       ],
@@ -464,7 +464,7 @@ export const DE_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: 'Nutzt das Vorlesen die Stimme meines Browsers?',
           answer:
-            'Nein. Die Sprache wird auf dem Server von einem Text-to-Speech-Modell von Gemini oder OpenAI erzeugt und klingt daher auf jedem Gerät und in jedem Browser gleich.',
+            'Nein. Die Sprache wird auf dem Server von einem Stimmmodell von Grok oder Gemini erzeugt und hängt nicht von der in Ihrem Gerät oder Browser eingebauten Stimme ab.',
         },
         {
           question: 'Kann es eine sehr lange Antwort vorlesen?',
@@ -511,7 +511,7 @@ export const DE_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'prompts-sizes-and-edits',
           heading: 'Prompts, Größen und Bearbeitungen',
           paragraphs: [
-            'Prompts dürfen bis zu 4.000 Zeichen lang sein, und Bilder lassen sich in Größen von 256 bis 4.096 Pixeln anfordern. Hängen Sie ein Referenzbild mit bis zu 25 MB an, um ein vorhandenes Bild zu bearbeiten, statt bei null anzufangen. Die Bildgenerierung ist eine Funktion der kostenpflichtigen Pläne und wird auf einer eigenen Fläche abgerechnet, getrennt von Chat-Tokens.',
+            'Prompts dürfen bis zu 4.000 Zeichen lang sein. Ein Bild beginnt bei 256 Pixeln je Seite, und seine längere Seite kann bis zu 2.048 Pixel messen; der Betreiber kann diese Grenze anheben. Hängen Sie ein Referenzbild mit bis zu 25 MB an, um ein vorhandenes Bild zu bearbeiten, statt bei null anzufangen. Kostenpflichtige Pläne enthalten die Bildgenerierung; im Free-Plan steht sie offen, solange Sie nutzungsbasiertes Guthaben haben. Sie wird getrennt von Chat-Tokens abgerechnet.',
           ],
         },
       ],
@@ -529,7 +529,7 @@ export const DE_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: 'Ist die Bildgenerierung im kostenlosen Plan verfügbar?',
           answer:
-            'Die Bildgenerierung ist eine Funktion der kostenpflichtigen Pläne und wird getrennt vom Chat abgerechnet. Die Preisseite zeigt, welche Pläne sie enthalten.',
+            'Kostenpflichtige Pläne enthalten sie. Im Free-Plan wird sie freigeschaltet, solange Sie nutzungsbasiertes Guthaben haben, und jedes Bild wird aus diesem Guthaben bezahlt.',
         },
       ],
       productNote:
@@ -569,7 +569,7 @@ export const DE_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'what-you-can-make',
           heading: 'Bilder, Video und Audio',
           paragraphs: [
-            'Bilder stammen von Gemini-, OpenAI- oder xAI-Bildmodellen, Videos von Veo oder Grok Imagine, Audio als Sprache (OpenAI- oder Gemini-Stimmen) oder kurze Musikstücke (Gemini Lyria). Welche Modelle verfügbar sind, hängt davon ab, was der Betreiber angebunden hat. Ein Chat-Modell darf ein Modell nennen, aber nur eines aus der bekannten Liste der Plattform; alles andere fällt auf den Standard zurück.',
+            'Bilder stammen von Gemini-, OpenAI- oder xAI-Bildmodellen, kurze Videoclips von Google (Veo oder Gemini Omni) oder Grok Imagine, Audio als Sprache (Grok- oder Gemini-Stimmen) oder kurze Musikstücke (Google Lyria). Welche Modelle verfügbar sind, hängt davon ab, was der Betreiber angebunden hat. Ein Chat-Modell darf ein Modell nennen, aber nur eines aus der bekannten Liste der Plattform; alles andere fällt auf den Standard zurück.',
           ],
         },
         {
@@ -577,6 +577,13 @@ export const DE_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           heading: 'Warten, Grenzen und Kosten',
           paragraphs: [
             'Die Erzeugung wird wie jede andere Erzeugung abgerechnet: Sie verbraucht das Kontingent Ihres Tarifs oder Ihr Pay-as-you-go-Guthaben und wird abgelehnt, wenn beides nicht reicht. Ein Zug mit Medien wird nicht Wort für Wort gestreamt, weil das Modell auf das Ergebnis warten muss. Eine Antwort kann bis zu zwei Elemente erzeugen, eine Nachricht in der Vergleichsansicht bis zu drei, jeweils mit begrenzter Wartezeit.',
+          ],
+        },
+        {
+          id: 'provider-tools',
+          heading: 'Die eigenen Such- und Code-Werkzeuge von OpenAI',
+          paragraphs: [
+            'In kostenpflichtigen Plänen können einige GPT-Modelle beim Antworten auch die eigene Websuche oder das Code-Werkzeug von OpenAI nutzen. Jede Nutzung wird aus Ihrem Guthaben bezahlt. Hat Research bereits gesucht, wird diese Suche nicht noch einmal ausgeführt. In rein lokalen oder datenschutzorientierten Chats und vom Coding-Agenten werden diese Werkzeuge nicht verwendet.',
           ],
         },
       ],

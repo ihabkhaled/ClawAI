@@ -1,3 +1,4 @@
+import { PLAN_LIMIT_FAILURE_CODE } from '../../../common/constants/plan-limit.constants';
 import { HttpStatus } from '@nestjs/common';
 
 import { ImageFailureCode } from '../../../common/enums';
@@ -103,6 +104,8 @@ export function imageFailureMessage(code: ImageFailureCode): string {
  * way. The chain stops instead of spending money it cannot turn into a picture.
  */
 export const IMAGE_CHAIN_TERMINAL_FAILURE_CODES: readonly string[] = [
+  // The monthly plan limit: every further attempt would be refused the same way.
+  PLAN_LIMIT_FAILURE_CODE,
   ImageFailureCode.STORAGE_FAILED,
   // Every provider would be sent the same missing reference.
   ImageFailureCode.REFERENCE_UNAVAILABLE,

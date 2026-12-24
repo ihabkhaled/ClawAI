@@ -61,7 +61,6 @@
     "apps/claw-image-service/src/modules/video-generation/constants/video-generation.constants.ts::VIDEO_REJECTION_REASON_MAX_CHARACTERS": "200",
     "apps/claw-image-service/src/modules/video-generation/constants/video-generation.constants.ts::VIDEO_SOURCE_IMAGE_FETCH_TIMEOUT_MS": "30000",
     "apps/claw-image-service/src/modules/video-generation/constants/video-generation.constants.ts::VIDEO_SOURCE_IMAGE_MAX_BYTES": "10485760",
-    "apps/claw-image-service/src/modules/video-generation/constants/video-generation.constants.ts::VIDEO_STALE_AFTER_MS": "1020000",
     "apps/claw-image-service/src/modules/video-generation/constants/video-generation.constants.ts::VIDEO_STALE_SWEEP_INTERVAL_MS": "60000",
     "apps/claw-image-service/src/modules/video-generation/constants/video-generation.constants.ts::VIDEO_START_TIMEOUT_MS": "60000",
     "apps/claw-image-service/src/modules/video-generation/constants/video-generation.constants.ts::VIDEO_STORE_TIMEOUT_MS": "120000",

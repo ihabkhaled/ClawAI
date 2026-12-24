@@ -1,8 +1,14 @@
-import { VideoProjectKind, type VideoShot, VideoShotKind } from '../../../generated/prisma';
+import {
+  VideoProjectKind,
+  type VideoShot,
+  VideoShotKind,
+  VideoShotStatus,
+} from '../../../generated/prisma';
 import {
   MUSIC_SCENE_ID,
   RETRY_KEY_PREFIX,
   UNIT_MUSIC_REF,
+  UNIT_PICTURE_REF_PREFIX,
   UNIT_VOICE_REF,
   VIDEO_OUTPUT_FPS,
   VOICE_SCENE_ID,
@@ -16,9 +22,14 @@ import type {
   StoredVideoPlan,
 } from '../types/video-project-plan.types';
 import type { VideoProjectSettings } from '../types/video-project-settings.types';
-import type { NewProject, NewShotRow } from '../types/video-project-store.types';
+import type {
+  NewProject,
+  NewShotRow,
+  VideoProjectWithShots,
+} from '../types/video-project-store.types';
 import type { MoneyQuote, VideoUnits } from '../types/video-ports.types';
 import { addMinutes } from './video-project-day.utility';
+import { isReusedRow } from './video-project-units.utility';
 
 /** A refusal of a create: a code, the key of the words the card shows, and the numbers the words use. */
 export function refuse(
@@ -66,7 +77,10 @@ export function pricedUnits(
 ): VideoUnits {
   return {
     shots: plan.units.shots.filter((unit) => !reusedBy.has(`${VideoShotKind.FILMED}:${unit.ref}`)),
-    pictures: plan.units.pictures,
+    pictures: plan.units.pictures.filter(
+      (unit) =>
+        !reusedBy.has(`${VideoShotKind.PICTURE}:${unit.ref.slice(UNIT_PICTURE_REF_PREFIX.length)}`),
+    ),
     voice: reusedBy.has(`${VideoShotKind.VOICE}:${VOICE_SCENE_ID}`) ? null : plan.units.voice,
     music: reusedBy.has(`${VideoShotKind.MUSIC}:${MUSIC_SCENE_ID}`) ? null : plan.units.music,
   };
@@ -78,6 +92,8 @@ function refOfRow(row: NewShotRow): string {
       return UNIT_VOICE_REF;
     case VideoShotKind.MUSIC:
       return UNIT_MUSIC_REF;
+    case VideoShotKind.PICTURE:
+      return `${UNIT_PICTURE_REF_PREFIX}${row.sceneId}`;
     default:
       return row.sceneId;
   }
@@ -180,4 +196,39 @@ export function textsOf(storyboard: unknown): string[] {
   if (Array.isArray(storyboard)) return storyboard.flatMap((item: unknown) => textsOf(item));
   if (typeof storyboard !== 'object' || storyboard === null) return [];
   return Object.values(storyboard).flatMap((value: unknown) => textsOf(value));
+}
+
+const REUSABLE_KINDS: ReadonlySet<VideoShotKind> = new Set([
+  VideoShotKind.FILMED,
+  VideoShotKind.VOICE,
+  VideoShotKind.PICTURE,
+  VideoShotKind.MUSIC,
+]);
+
+/**
+ * A kept row a retry may use again: its bytes stay long enough. After a refund, what that project paid for itself
+ * is not handed on, it would be a free copy.
+ */
+export function isReusable(
+  source: VideoProjectWithShots,
+  shot: VideoShot,
+  needUntil: Date,
+): boolean {
+  if (!REUSABLE_KINDS.has(shot.kind) || shot.outputFileId === null) return false;
+  if (source.refundedMicroUsd > 0 && !isReusedRow(shot)) return false;
+  const made = shot.status === VideoShotStatus.SETTLED || shot.status === VideoShotStatus.STORED;
+  return made && shot.keepUntil !== null && shot.keepUntil > needUntil;
+}
+
+/**
+ * The picture cap of a retry. The rows say whether pictures were planned (the units only name what that project paid
+ * for itself); a Free account gets none.
+ */
+export function retryPictureCap(
+  source: VideoProjectWithShots,
+  account: { isFreePlan: boolean } | null,
+  cap: number,
+): number {
+  const planned = source.shots.some((shot) => shot.kind === VideoShotKind.PICTURE);
+  return planned && !account?.isFreePlan ? cap : 0;
 }

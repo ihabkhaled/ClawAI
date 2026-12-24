@@ -20,6 +20,7 @@ describe('resolveApiErrorMessage', () => {
     ['QUOTA_DAILY_EXCEEDED', 'chat.errors.dailyTokenLimitExceeded'],
     ['QUOTA_WEEKLY_EXCEEDED', 'chat.errors.weeklyTokenLimitExceeded'],
     ['QUOTA_MONTHLY_EXCEEDED', 'chat.errors.monthlyTokenLimitExceeded'],
+    ['PROVIDER_COST_BUDGET_EXCEEDED', 'chat.errors.planUsageLimitReached'],
     ['PLAN_DAILY_CHAT_LIMIT_EXCEEDED', 'chat.errors.dailyChatLimitExceeded'],
     ['PLAN_DAILY_MESSAGE_LIMIT_EXCEEDED', 'chat.errors.dailyMessageLimitExceeded'],
     ['PLAN_WORKSPACE_CONNECTION_LIMIT_EXCEEDED', 'chat.errors.workspaceConnectionLimitExceeded'],

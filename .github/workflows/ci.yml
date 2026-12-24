@@ -642,7 +642,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build the image
         id: image
-        run: docker build -f "${{ matrix.dockerfile }}" -t claw-scan:ci .
+        env:
+          DOCKERFILE: ${{ matrix.dockerfile }}
+        # The repair image is built from the coding agent's own tree, every other image from the repository root.
+        run: |
+          context=.
+          if [ "$DOCKERFILE" = 'tools/healing/Dockerfile' ]; then
+            git submodule update --init --depth 1 apps/claw-coding-agent
+            context=apps/claw-coding-agent
+          fi
+          docker build -f "$DOCKERFILE" -t claw-scan:ci "$context"
       # Both scans report, whatever the other one or the build said.
       - name: Scan the Dockerfile for misconfiguration
         if: ${{ !cancelled() }}

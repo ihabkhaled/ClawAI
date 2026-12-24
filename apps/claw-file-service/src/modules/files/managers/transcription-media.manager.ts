@@ -54,7 +54,6 @@ import {
   worstCaseCallUsage,
 } from '../utilities/transcribe-media.utility';
 import { classifyReadMedia } from '../utilities/transcribe-read-media.utility';
-import { isNonSpeechChunk } from '../utilities/transcribe-chunk-language.utility';
 import { isSilentPeak } from '../utilities/volume-detect.utility';
 import { recordingScanTarget } from '../utilities/transcribe-scan.utility';
 import { FileSecurityManager } from './file-security.manager';
@@ -331,10 +330,14 @@ export class TranscriptionMediaManager {
     this.logger.log(
       `toResult: requestId=${requestId} status=${outcome.status} provider=${spent.provider} seconds=${String(audio.seconds)} costMicroUsd=${String(spent.costMicroUsd)} costKnown=${String(spent.costKnown)}`,
     );
-    return { ...spent, ...this.transcriptOf(outcome, audio.seconds) };
+    return { ...spent, ...(await this.transcriptOf(outcome, audio.seconds, audio.base64)) };
   }
 
-  private transcriptOf(outcome: TranscriptionRunOutcome, seconds: number): TranscribedPart {
+  private async transcriptOf(
+    outcome: TranscriptionRunOutcome,
+    seconds: number,
+    base64: string,
+  ): Promise<TranscribedPart> {
     if (outcome.status !== TranscriptionAttemptStatus.COMPLETED) {
       const blocked = outcome.status === TranscriptionAttemptStatus.FAILED && outcome.isPermanent;
       return {
@@ -344,7 +347,7 @@ export class TranscriptionMediaManager {
         language: null,
       };
     }
-    const segments = isNonSpeechChunk(outcome.transcript)
+    const segments = (await this.transcription.isNoSpeech(outcome.transcript, { base64 }))
       ? []
       : timedSegmentsOf(outcome.transcript, outcome.result, seconds);
     return {

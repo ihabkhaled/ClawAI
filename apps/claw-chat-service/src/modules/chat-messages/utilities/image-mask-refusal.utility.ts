@@ -4,10 +4,11 @@ import { type ImageMaskRefusalCode } from '../../../common/enums';
 import {
   IMAGE_MASK_CODES,
   IMAGE_MASK_FILE_ID_METADATA_KEY,
+  IMAGE_MASK_REFUSAL_METADATA_TYPE,
   IMAGE_MASK_REFUSAL_TEXT_BY_CODE,
   IMAGE_REFUSAL_TEXT_WITH_MAX,
 } from '../constants/image-mask-refusal.constants';
-import type { LlmResponse } from '../types/execution.types';
+import type { ImageMaskRefusalNotice, LlmResponse } from '../types/execution.types';
 
 /** The mask file id stored on a USER message's metadata, or undefined. */
 export function readMaskFileId(metadata: unknown): string | undefined {
@@ -43,6 +44,20 @@ export function readImageRefusalMax(data: unknown): number | undefined {
   if (typeof data !== 'object' || data === null || !('max' in data)) return undefined;
   const max = data.max;
   return typeof max === 'number' && Number.isInteger(max) && max >= 0 ? max : undefined;
+}
+
+/** The `metadata` a stored message carries so the chat shows the translated refusal instead of its text. */
+export function imageMaskRefusalMetaPart(
+  refusal: ImageMaskRefusalNotice | undefined,
+): Record<string, unknown> {
+  if (refusal === undefined) return {};
+  const { code, max, afterResult } = refusal;
+  return {
+    type: IMAGE_MASK_REFUSAL_METADATA_TYPE,
+    maskRefusalCode: code,
+    ...(max === undefined ? {} : { refusalMax: max }),
+    ...(afterResult === true ? { refusalAfterResult: true } : {}),
+  };
 }
 
 /**

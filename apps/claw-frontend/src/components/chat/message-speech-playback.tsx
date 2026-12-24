@@ -1,7 +1,8 @@
 'use client';
 
-import { Loader2, Pause, Play, Square } from 'lucide-react';
+import { Loader2, Pause, Play, RotateCcw, Square } from 'lucide-react';
 
+import { MessageSpeechDownload } from '@/components/chat/message-speech-download';
 import { Button } from '@/components/ui/button';
 import { useMessageSpeechPlayer } from '@/hooks/chat/use-message-speech-player';
 import type { MessageSpeechPlayerProps } from '@/types/message-speech.types';
@@ -23,6 +24,8 @@ export function MessageSpeechPlayback({ messageId }: MessageSpeechPlayerProps): 
     canTogglePause,
     togglePause,
     stop,
+    isFinished,
+    replay,
     onEnded,
     onPlay,
     onPause,
@@ -46,18 +49,16 @@ export function MessageSpeechPlayback({ messageId }: MessageSpeechPlayerProps): 
           type="button"
           variant="outline"
           size="sm"
-          onClick={togglePause}
-          disabled={!canTogglePause}
-          aria-label={isPaused ? t('chat.speech.play') : t('chat.speech.pause')}
+          onClick={isFinished ? replay : togglePause}
+          disabled={!isFinished && !canTogglePause}
+          aria-label={isFinished || isPaused ? t('chat.speech.play') : t('chat.speech.pause')}
           className="touch:min-h-11 h-8 gap-1 px-2 text-xs"
           data-testid="message-speech-toggle-pause"
         >
-          {isPaused ? (
-            <Play className="h-3.5 w-3.5" aria-hidden="true" />
-          ) : (
-            <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-          )}
-          {isPaused ? t('chat.speech.play') : t('chat.speech.pause')}
+          {isFinished ? <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> : null}
+          {!isFinished && isPaused ? <Play className="h-3.5 w-3.5" aria-hidden="true" /> : null}
+          {!isFinished && !isPaused ? <Pause className="h-3.5 w-3.5" aria-hidden="true" /> : null}
+          {isFinished || isPaused ? t('chat.speech.play') : t('chat.speech.pause')}
         </Button>
         <Button
           type="button"
@@ -71,6 +72,7 @@ export function MessageSpeechPlayback({ messageId }: MessageSpeechPlayerProps): 
           <Square className="h-3.5 w-3.5" aria-hidden="true" />
           {t('chat.speech.stop')}
         </Button>
+        <MessageSpeechDownload messageId={messageId} />
         <p
           role="status"
           aria-live="polite"

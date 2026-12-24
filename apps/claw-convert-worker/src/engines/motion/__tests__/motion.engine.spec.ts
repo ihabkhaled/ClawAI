@@ -26,11 +26,13 @@ const DEPS: MotionDeps = {
     ambient: null,
     pictures: [],
     layers: [],
+    art: [],
   }),
   captionLook: () => ({ background: '#000', text: '#fff', opacity: 1, bottom: 0.08, radius: 0 }),
   introColour: () => '#101820',
   entranceLook: () => ({ enterSec: 0.4, staggerSec: 0.1, slide: 0.04 }),
   digitsOf: () => 'latn',
+  subjectOf: () => undefined,
   localise: (text) => text,
 };
 

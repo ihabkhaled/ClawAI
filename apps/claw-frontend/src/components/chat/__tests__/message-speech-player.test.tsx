@@ -274,6 +274,14 @@ describe('MessageSpeechPlayer (progressive)', () => {
     );
   });
 
+  it('offers no replay for a reading that failed before making any audio', async () => {
+    mockStart.mockResolvedValue(speechState('FAILED', [], { errorCode: 'PAYG_CREDIT_EXHAUSTED' }));
+    await renderAndPress();
+    await screen.findByRole('alert');
+
+    expect(screen.getByTestId('message-speech-toggle-pause')).toBeDisabled();
+  });
+
   it('says so when a part cannot be loaded', async () => {
     mockStart.mockResolvedValue(speechState('READY', [0]));
     mockGetSegmentAudio.mockRejectedValue(new Error('403'));
@@ -281,5 +289,65 @@ describe('MessageSpeechPlayer (progressive)', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('chat.speech.errors.playback');
     expect(screen.getByTestId('message-speech-toggle-pause')).toBeDisabled();
+  });
+});
+
+describe('MessageSpeechPlayer when the user asked for a voice', () => {
+  beforeEach(() => {
+    mockGetAvailability.mockReset().mockResolvedValue({ available: true, reason: null });
+    mockStart.mockReset();
+    mockGetState.mockReset().mockResolvedValue(speechState('NONE', []));
+    mockGetSegmentAudio.mockReset().mockImplementation(async () => new Blob(['a']));
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL }));
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function renderRequested(): void {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MessageSpeechPlayer messageId="msg-1" isRequested />
+      </QueryClientProvider>,
+    );
+  }
+
+  it('shows Play at once and makes or charges nothing before the press', async () => {
+    renderRequested();
+    await waitFor(() => expect(mockGetState).toHaveBeenCalled());
+    expect(screen.getByTestId('message-speech-request-play')).toBeEnabled();
+    expect(screen.queryByTestId('message-speech-download')).not.toBeInTheDocument();
+    expect(mockStart).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('message-speech-audio')).not.toBeInTheDocument();
+  });
+
+  it('starts the reading on Play, then offers replay once it finished, and download', async () => {
+    mockStart.mockResolvedValue(speechState('READY', [0], { totalSegments: 1 }));
+    renderRequested();
+    fireEvent.click(screen.getByTestId('message-speech-request-play'));
+    await waitFor(() => expect(audioSrc()).not.toBeNull());
+    expect(screen.getByTestId('message-speech-download')).toBeInTheDocument();
+
+    fireEvent.ended(screen.getByTestId('message-speech-audio'));
+    await waitFor(() => expect(audioSrc()).toBeNull());
+    fireEvent.click(screen.getByTestId('message-speech-toggle-pause'));
+    await waitFor(() => expect(audioSrc()).not.toBeNull());
+    expect(mockStart).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers Download for audio that was already made, without starting anything', async () => {
+    mockGetState.mockResolvedValue(speechState('READY', [0], { totalSegments: 1 }));
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+    renderRequested();
+    fireEvent.click(await screen.findByTestId('message-speech-download'));
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+    expect(mockGetSegmentAudio).toHaveBeenCalledWith('file-0');
+    expect(mockStart).not.toHaveBeenCalled();
   });
 });

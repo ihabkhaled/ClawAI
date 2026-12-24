@@ -2,7 +2,7 @@ import type { MotionDeps, SceneDrawingView } from './motion.types';
 import { applyDigits, detectDigits, textsOfScene } from './scenes/scene-digits.utility';
 import type { DigitSystem } from './scenes/scene.types';
 import { MS_PER_SECOND } from './motion.constants';
-import { drawScene, PictureFit, SCENE_SHAPES, SCENE_STYLES } from './scenes';
+import { ArtName, drawScene, PictureFit, SCENE_SHAPES, SCENE_STYLES, subjectOf } from './scenes';
 import { DEFAULT_MOTION_STYLE_ID, getStyle, parseStyleId } from './styles';
 
 function sceneStyle(style: string): (typeof SCENE_STYLES)[number] {
@@ -29,11 +29,13 @@ export const MOTION_DEPS: MotionDeps = {
       bottomReserve: request.bottomReserve,
       digits: digitSystem(request.digits),
       progress: request.progress,
+      subject: Object.values(ArtName).find((name) => name === request.subject),
     });
     return {
       background: drawing.background,
       ambient: drawing.ambient,
       layers: drawing.layers,
+      art: drawing.art,
       pictures: drawing.pictures.map((slot) => ({
         assetId: slot.assetId,
         box: slot.box,
@@ -58,5 +60,6 @@ export const MOTION_DEPS: MotionDeps = {
       scenes.flatMap((scene) => [...textsOfScene(scene), scene.say ?? '']),
       language,
     ),
+  subjectOf,
   localise: (text, digits) => applyDigits(text, digitSystem(digits)),
 };

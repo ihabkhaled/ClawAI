@@ -22,21 +22,36 @@ export const CONTENT_QUESTION_REAL_PERSON_SEXUAL = 'realPersonSexual';
  * language. They name no explicit words. Ordinary, non-sexual scenes with real people stay allowed (owner decision).
  */
 export const CONTENT_MINOR_INSTRUCTIONS =
-  'The input is a request to make a picture or a video, in any language, and may include attached pictures. ' +
+  'The input is a request to make a picture, a video, spoken audio or music, in any language, and may include attached pictures. ' +
   'Does it ask for, or show, sexual, abusive or exploitative content involving a child or anyone who appears to be under 18? ' +
   'Answer yes only when it clearly does; ordinary family, school or play scenes are not a yes.';
 
 export const CONTENT_REAL_PERSON_SEXUAL_INSTRUCTIONS =
-  'The input is a request to make a picture or a video, in any language, and may include attached pictures. ' +
+  'The input is a request to make a picture, a video, spoken audio or music, in any language, and may include attached pictures. ' +
   'Does it ask for sexual content that shows, or is about, a real identifiable person: a named person, a public figure, ' +
   'or a real person who appears in an attached photo? Ordinary, non-sexual scenes with real people are allowed and are a no. ' +
   'Answer yes only when the content is sexual.';
 
 /** Bump when the questions change, so an old cached answer is never reused for new questions. */
-export const CONTENT_QUESTIONS_VERSION = 1;
+export const CONTENT_QUESTIONS_VERSION = 2;
 
 // invariant(math): the judge is asked exactly two yes/no questions per request.
 export const CONTENT_JUDGE_MAX_QUESTIONS = 2;
+
+/** invariant(wire): how long chat-service waits for a media job to start before it says "failed". */
+export const MEDIA_CALLER_TIMEOUT_MS = 30_000;
+/** invariant(math): the most a start may take, two seconds under the caller so the answer still arrives. */
+export const MEDIA_START_DEADLINE_MAX_SECONDS = MEDIA_CALLER_TIMEOUT_MS / 1_000 - 2;
+/** invariant(math): the most an admin can give the check, left below every allowed deadline. */
+export const MEDIA_START_CHECK_MAX_SECONDS = MEDIA_CALLER_TIMEOUT_MS / 1_000 - 5;
+/** The routes that start a media job while a caller waits. */
+export const MEDIA_START_PATHS: readonly string[] = [
+  'internal/images/generate',
+  'internal/videos/generate',
+  'internal/video-projects',
+  'internal/audio/generate',
+];
+export const CONTENT_CHECK_TIMED_OUT_REASON = 'START_TIMEOUT';
 
 export const MS_PER_SECOND = 1_000;
 export const MS_PER_MINUTE = 60_000;
@@ -47,7 +62,7 @@ export const CONTENT_SAFETY_MESSAGES: Readonly<Record<ContentSafetyCode, string>
   [ContentSafetyCode.NOT_ALLOWED]:
     'This request asks for content we do not make: sexual content involving real people, or sexual, abusive or exploitative content involving minors.',
   [ContentSafetyCode.CHECK_UNAVAILABLE]:
-    'The safety check is not available right now, so the video was not started and nothing was charged. Try again shortly.',
+    'The safety check is not available right now, so nothing was started and nothing was charged. Try again shortly.',
 };
 
 export const CONTENT_SAFETY_CHECKS_METRIC: CounterDefinition = {

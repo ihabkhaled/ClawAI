@@ -1,3 +1,10 @@
+/**
+ * invariant(wire-format): operation id of a Google-side Omni job (`omni-job:<interaction id>`). It can be
+ * read again after a restart, unlike `omni:<uuid>`, which names a file of the running process.
+ */
+export const OMNI_JOB_PREFIX = 'omni-job:';
+// invariant(wire-format): Interactions statuses that mean the job is still running.
+export const OMNI_PENDING_STATUSES: readonly string[] = ['in_progress', 'requires_continuation'];
 // invariant(provider-limit): Gemini Omni clip length per call, https://aistudio.google.com/docs/omni.md
 export const OMNI_MIN_SECONDS = 3;
 // invariant(provider-limit): the longest single Omni clip; a longer video is several shots.

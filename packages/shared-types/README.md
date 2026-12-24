@@ -206,3 +206,6 @@ and `ConnectionToolView` (one platform for one user, never a credential), `Plugi
 `events/media-intent-payloads.types.ts` is the part of a routed message that says what the user wants from a video: length,
 shape, height, style, drawn or filmed, voice, music and the picture or file to start from. Every field is optional; the
 administrator's defaults fill the rest. The highlight policy adds `providerWordMinMatchPercent` (default 80).
+
+`HighlightErrorCode.HIGHLIGHT_PLAN_USAGE_LIMIT_REACHED` (2026-12-24, REQ-QUOTA-001): a Highlight job is refused at the plan's
+monthly usage limit, apart from a used-up token window.

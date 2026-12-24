@@ -1,13 +1,18 @@
 import { DEFAULT_STYLE, SCENE_PALETTES } from './scene-styles.constants';
 import type {
+  Box,
   DrawContext,
   KindDrawer,
   SceneContext,
   SceneDrawing,
   SceneInput,
   SceneKind,
+  ScenePart,
 } from './scene.types';
-import type { SceneWarning } from './scene.enums';
+import { ART_MIN_TEXT_UNITS } from './art.constants';
+import { SceneWarning } from './scene.enums';
+import { artOf, artParts, moteParts, splitForArt } from './art.utility';
+import { ART_KINDS } from './scene.constants';
 import { drawAmbient, drawBackground } from './scene-background.utility';
 import { detectDigits, localiseScene, textsOfScene } from './scene-digits.utility';
 import { frameOf } from './scene-layout.utility';
@@ -55,6 +60,19 @@ function upperHeading(scene: SceneInput, language: string): SceneInput {
   }
 }
 
+function isCrowded(ctx: DrawContext): boolean {
+  return (
+    ctx.warnings.has(SceneWarning.TEXT_CUT) ||
+    ctx.warnings.has(SceneWarning.TEXT_SHRUNK) ||
+    ctx.smallest.value < ART_MIN_TEXT_UNITS * ctx.frame.unit
+  );
+}
+
+interface Layout {
+  readonly ctx: DrawContext;
+  readonly part: ScenePart;
+}
+
 function progressOf(raw: number | undefined): number {
   return raw === undefined || !Number.isFinite(raw) ? 1 : Math.min(1, Math.max(0, raw));
 }
@@ -70,32 +88,49 @@ export function drawScene(scene: SceneInput, context: SceneContext): SceneDrawin
   if (!palette) {
     throw new Error('The scene styles are not defined');
   }
-  const warnings = new Set<SceneWarning>();
   const digits = context.digits ?? detectDigits(textsOfScene(scene), context.language);
   const localised = localiseScene(scene, digits);
   const cased = palette.upperHeadings ? upperHeading(localised, context.language) : localised;
-  const ctx: DrawContext = {
-    frame: frameOf(context),
-    palette,
-    language: context.language,
-    shape: context.shape,
-    progress: progressOf(context.progress),
-    digits,
-    rtl: directionOf(scene, context.language, new Set<SceneWarning>()),
-    warnings,
-    shaped: { value: false },
+  const frame = frameOf(context);
+  const rtl = directionOf(scene, context.language, new Set<SceneWarning>());
+  const layout = (safe: Box): Layout => {
+    const ctx: DrawContext = {
+      frame: { ...frame, safe },
+      palette,
+      language: context.language,
+      shape: context.shape,
+      progress: progressOf(context.progress),
+      digits,
+      rtl,
+      warnings: new Set<SceneWarning>(),
+      shaped: { value: false },
+      smallest: { value: Number.POSITIVE_INFINITY },
+    };
+    return { ctx, part: drawer(ctx, cased) };
   };
-  const part = drawer(ctx, cased);
+  // The words keep the room beside (or under) the illustration; kinds that hold pictures or data keep it all.
+  const art = ART_KINDS.has(scene.kind) ? artOf(scene, context.subject) : undefined;
+  const split = art === undefined ? undefined : splitForArt(frame, rtl);
+  const beside = split === undefined ? undefined : layout(split.safe);
+  // Words come first: an illustration that would cut them or make them tiny is left out.
+  const chosen = beside !== undefined && isCrowded(beside.ctx) ? undefined : beside;
+  const { ctx, part } = chosen ?? layout(frame.safe);
+  const decoration =
+    art === undefined || split === undefined || chosen === undefined
+      ? []
+      : artParts(art, split.art, palette.radius, frame.unit);
+  const calm = part.pictures.length === 0;
   return {
     kind: scene.kind,
-    width: ctx.frame.width,
-    height: ctx.frame.height,
-    rtl: ctx.rtl,
+    width: frame.width,
+    height: frame.height,
+    rtl,
     background: drawBackground(ctx),
     ambient: drawAmbient(ctx),
     pictures: part.pictures,
     layers: part.layers,
+    art: [...(calm ? [moteParts(frame, palette, context)] : []), ...decoration],
     shapedText: ctx.shaped.value,
-    warnings: [...warnings],
+    warnings: [...ctx.warnings],
   };
 }

@@ -4,6 +4,10 @@ import { isPaygCreditExhaustedError, type PaygHold, PaygMeter } from '@claw/shar
 import { PaygSurface } from '@claw/shared-types';
 import { AppConfig } from '../../../app/config/app.config';
 import { buildInterServiceAuthHeader, httpDelete, httpGet, httpPost } from '@common/utilities';
+import {
+  PLAN_LIMIT_FAILURE_CODE,
+  PLAN_LIMIT_FAILURE_MESSAGE,
+} from '../../../common/constants/plan-limit.constants';
 import { BusinessException } from '../../../common/errors';
 import {
   IMAGE_PAYG_IMAGES_PER_REQUEST,
@@ -573,7 +577,9 @@ export class ImageExecutionManager {
           `reserveImageHold: refused provider=${connectorProvider} code=${error.errorCode} available=${String(error.availableMicroUsd)}`,
         );
         throw new BusinessException(
-          'Image generation is not covered by the available credit',
+          error.errorCode === PLAN_LIMIT_FAILURE_CODE
+            ? PLAN_LIMIT_FAILURE_MESSAGE
+            : 'Image generation is not covered by the available credit',
           error.errorCode,
           HttpStatus.PAYMENT_REQUIRED,
         );

@@ -18,3 +18,22 @@ describe('VideoGenerationRepository.setOperation', () => {
     expect(VIDEO_ACTIVE_STATUSES).not.toContain(VideoGenerationStatus.CANCELLED);
   });
 });
+
+describe('VideoGenerationRepository.claim', () => {
+  it('is one conditional write on a row quiet since the lease began', async () => {
+    const updateMany = vi.fn().mockResolvedValue({ count: 0 });
+    const repository = new VideoGenerationRepository({ videoGeneration: { updateMany } } as never);
+    const quietBefore = new Date('2026-12-24T10:00:00Z');
+
+    await expect(repository.claim('video-1', quietBefore)).resolves.toBe(false);
+
+    expect(updateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'video-1',
+        status: { in: [...VIDEO_ACTIVE_STATUSES] },
+        updatedAt: { lt: quietBefore },
+      },
+      data: { updatedAt: expect.any(Date) },
+    });
+  });
+});

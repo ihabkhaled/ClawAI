@@ -201,7 +201,7 @@ describe('AudioExecutionManager speech chain', () => {
     expect(result.settlement.usage).toMatchObject({ promptTokens: 7, completionTokens: 50 });
   });
 
-  it('gives xAI and OpenRouter an empty voice so each uses its own default', async () => {
+  it('gives a Gemini pick to neither xAI nor OpenRouter', async () => {
     await manager.execute({ ...input, voice: 'Puck' });
 
     expect(clients.xai.synthesize.mock.calls[0]?.[1]).toMatchObject({ voice: '' });
@@ -222,7 +222,7 @@ describe('AudioExecutionManager speech chain', () => {
     clients.xai.synthesize.mockRejectedValue(new Error('down'));
     clients.openrouter.synthesize.mockRejectedValue(new Error('down'));
     await manager.execute({ ...input, voice: 'rex' });
-    expect(clients.openrouter.synthesize.mock.calls[0]?.[1]).toMatchObject({ voice: '' });
+    expect(clients.openrouter.synthesize.mock.calls[0]?.[1]).toMatchObject({ voice: 'sarah' });
     expect(clients.gemini.synthesize.mock.calls[0]?.[1]).toMatchObject({ voice: 'Kore' });
   });
 

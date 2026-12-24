@@ -449,7 +449,7 @@ export const EN_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'voices-and-billing',
           heading: 'Voices, availability and billing',
           paragraphs: [
-            'Voices come from Gemini or OpenAI text-to-speech models, chosen by the operator. Read aloud is a plan feature; if no voice has been assigned, the button tells you so instead of failing silently. Parts that fail to generate are not charged.',
+            'Voices come from Grok (xAI) and Gemini (Google) text-to-speech models. Grok reads first, and when it cannot answer Gemini reads instead. Picking a Gemini voice in Settings puts Gemini first, and the operator can change the order. Read aloud is a plan feature; if no voice is available, the button tells you so instead of failing silently. Parts that fail to generate are not charged.',
           ],
         },
       ],
@@ -457,7 +457,7 @@ export const EN_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: 'Does read aloud use my browser’s voice?',
           answer:
-            'No. Speech is generated on the server by a Gemini or OpenAI text-to-speech model, so it sounds the same on every device and browser.',
+            'No. Speech is generated on the server by a Grok or Gemini voice model, so it does not depend on the voice built into your device or browser.',
         },
         {
           question: 'Can it read a very long answer?',
@@ -504,7 +504,7 @@ export const EN_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'prompts-sizes-and-edits',
           heading: 'Prompts, sizes and edits',
           paragraphs: [
-            'Prompts can be up to 4,000 characters, and images can be requested at sizes from 256 to 4,096 pixels. Attach a reference image of up to 25 MB to edit an existing picture rather than start from scratch. Image generation is a paid-plan feature and is metered on its own surface, separate from chat tokens.',
+            'Prompts can be up to 4,000 characters. A picture starts at 256 pixels a side, and its longer side can be up to 2,048 pixels, a limit the operator can raise. Attach a reference image of up to 25 MB to edit an existing picture rather than start from scratch. Paid plans include image generation, and on the Free plan it opens while you hold pay-as-you-go credit. It is metered separately from chat tokens.',
           ],
         },
       ],
@@ -522,7 +522,7 @@ export const EN_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: 'Is image generation available on the free plan?',
           answer:
-            'Image generation is a paid-plan feature and is metered separately from chat. The pricing page shows which plans include it.',
+            'Paid plans include it. On the Free plan it unlocks while you hold pay-as-you-go credit, and each picture is paid from that credit.',
         },
       ],
       productNote:
@@ -562,7 +562,7 @@ export const EN_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'what-you-can-make',
           heading: 'Images, video and audio',
           paragraphs: [
-            "Images come from Gemini, OpenAI or xAI image models, video from Veo or Grok Imagine, and audio as speech (OpenAI or Gemini voices) or short pieces of music (Gemini Lyria). Which models are available depends on what the operator has connected. A chat model may name a model, but only one on the platform's known list; anything else falls back to the default.",
+            'Images come from Gemini, OpenAI or xAI image models, short video clips from Google (Veo or Gemini Omni) or Grok Imagine, and audio as speech (Grok or Gemini voices) or short pieces of music (Google Lyria). Which models are available depends on what the operator has connected. A chat model may name a model, but only one on the platform’s known list; anything else falls back to the default.',
           ],
         },
         {
@@ -570,6 +570,13 @@ export const EN_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           heading: 'Waiting, limits and cost',
           paragraphs: [
             'Generation is metered like any other generation: it draws on your plan allowance or your pay-as-you-go credit, and it is refused when neither covers it. A turn that makes media is not streamed word by word, because the model has to wait for the result. One answer can make up to two items, and one message up to three across a Compare view, each with a bounded wait.',
+          ],
+        },
+        {
+          id: 'provider-tools',
+          heading: 'OpenAI’s own search and code tools',
+          paragraphs: [
+            'On paid plans, some GPT models can also use OpenAI’s own web search or code tool while answering. Each use is paid from your credit. When Research has already searched, this search is not run again. These tools are not used in local-only or privacy-first chats, or by the coding agent.',
           ],
         },
       ],

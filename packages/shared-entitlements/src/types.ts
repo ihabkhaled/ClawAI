@@ -148,6 +148,11 @@ export type UserEntitlements = {
     // auth-service build omits it; consumers must treat absent as day-only
     // rather than as "no limits".
     windows?: QuotaWindowUsage[];
+    // This month's real provider cost reached the plan's ceiling, a second
+    // limit beside the token windows (REQ-QUOTA-001). Only the yes/no: the
+    // ceiling and the spent amount are never sent. Optional because an older
+    // auth-service omits it, and it is absent for an administrator.
+    providerCostReached?: boolean;
   };
 };
 

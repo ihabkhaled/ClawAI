@@ -21,6 +21,11 @@ import { VendorToolRatesClient } from '../clients/vendor-tool-rates.client';
 import type { ExecutionOptions } from '../types/execution-options.types';
 import type { VendorToolsApplyInput } from '../types/vendor-tools-apply.types';
 import type { VendorToolsTurn } from '../types/vendor-tools-turn.types';
+import {
+  isConnectedAppTurn,
+  turnAlreadySearched,
+  turnWebSearchOff,
+} from '../utilities/turn-web-search.utility';
 import { buildVendorToolsTurn } from '../utilities/vendor-tools-turn.utility';
 import { walletCovers } from '../utilities/vendor-wallet.utility';
 import { currentLocalOnlyTurn } from '../utilities/local-only-turn.utility';
@@ -132,7 +137,9 @@ export class VendorToolsManager {
         (options?.toolCatalog?.length ?? 0) > 0 ||
         (context.pluginRefs?.length ?? 0) > 0 ||
         (context.toolTurns?.length ?? 0) > 0,
-      ownSearchRan: context.researchEvidence.length > 0 || context.researchRequested,
+      ownSearchRan: turnAlreadySearched(context),
+      webOff: turnWebSearchOff(context),
+      connectedApp: isConnectedAppTurn(context),
       rates,
       settings,
     };

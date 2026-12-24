@@ -12,6 +12,7 @@ import {
   isInProgressVideoStatus,
   resolveVideoFailureMessage,
 } from '@/utilities';
+import { isPlanLimitCode } from '@/utilities/plan-limit.utility';
 
 export function VideoGenerationBubble({
   generationId,
@@ -57,7 +58,7 @@ export function VideoGenerationBubble({
           error={resolveVideoFailureMessage(generation, t) ?? undefined}
           provider={generation?.provider}
           model={generation?.model}
-          onRetry={handleRetry}
+          onRetry={isPlanLimitCode(generation?.errorCode) ? undefined : handleRetry}
         />
       ) : null}
       {status === VideoGenerationStatus.CANCELLED ? (

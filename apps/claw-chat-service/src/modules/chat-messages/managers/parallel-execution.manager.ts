@@ -64,8 +64,10 @@ import { isImplausiblyShortLaneReply } from '../utilities/implausible-lane-reply
 import { linkMedia } from '../utilities/media-gateway.utility';
 import { trackBackgroundRun } from '../utilities/background-run.utility';
 import { buildMediaMetaPart, mediaGenerationsField } from '../utilities/media-metadata.utility';
+import { imageMaskRefusalMetaPart } from '../utilities/image-mask-refusal.utility';
 import { buildVendorToolsMetaPart } from '../utilities/assistant-metadata.utility';
 import { buildPluginMetaPart } from '../utilities/plugin-metadata.utility';
+import { researchChoiceFields } from '../utilities/user-message-metadata.utility';
 import { responseAttachmentMemory } from '../utilities/attachment-memory.utility';
 import { injectResearchEvidenceIntoContext } from '../utilities/research-prompt.utility';
 import { BusinessException, LaneTimeoutError } from '../../../common/errors';
@@ -129,6 +131,7 @@ export class ParallelExecutionManager {
       fileIds,
       pluginRefs,
       platformCards,
+      researchOptions,
     );
 
     void trackBackgroundRun(threadId, () =>
@@ -186,7 +189,11 @@ export class ParallelExecutionManager {
         await this.applyResearchEnrichment(context, userMessageContent, researchOptions, threadId);
       // Videos among the search results are read and attached for every lane (ADR-271).
       const laneContext = await this.chatContextGateway.withSearchLinks({
-        context: enrichedContext,
+        // The shared research already searched for this question: no lane pays for the vendor's search again.
+        context:
+          researchTranscript === null
+            ? enrichedContext
+            : { ...enrichedContext, ownSearchRan: true },
         userId,
         threadId,
         question: userMessageContent,
@@ -392,8 +399,14 @@ export class ParallelExecutionManager {
     fileIds?: string[],
     pluginRefs?: readonly PluginRef[],
     platformCards?: boolean,
+    research?: ParallelResearchOptions,
   ): Promise<{ id: string }> {
     const metadata = {
+      // The research choice, as normal chat stores it: without it a lane reads "web off" and may not search.
+      ...researchChoiceFields({
+        researchMode: research?.mode,
+        researchProviderId: research?.providerId,
+      }),
       ...(fileIds && fileIds.length > 0 ? { fileIds } : {}),
       compareJudgeEnabled: judgeConfig.enabled,
       compareJudgeModel: judgeConfig.model,
@@ -1023,6 +1036,9 @@ export class ParallelExecutionManager {
         ? {}
         : { promisedSearch: llmResponse.promisedSearch }),
       ...mediaGenerationsField(llmResponse),
+      ...(llmResponse.imageMaskRefusal === undefined
+        ? {}
+        : { imageMaskRefusal: llmResponse.imageMaskRefusal }),
       ...(llmResponse.pluginCalls === undefined ? {} : { pluginCalls: llmResponse.pluginCalls }),
       ...(llmResponse.pluginNotices === undefined
         ? {}
@@ -1190,6 +1206,8 @@ export class ParallelExecutionManager {
       ...this.buildJudgeTokenMetaPart(response),
       ...this.buildResearchTranscriptMetaPart(response),
       ...buildMediaMetaPart(response),
+      // A refused media request: the lane shows the translated notice, as normal chat does.
+      ...imageMaskRefusalMetaPart(response.imageMaskRefusal),
       // What this lane's tools did, as normal chat stores it: the NEXT turn reads it and starts tainted (N1).
       ...buildPluginMetaPart(response),
       // What the provider's own search and code tools did for this lane, and the outside-text flag that comes with it.

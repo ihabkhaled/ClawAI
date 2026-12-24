@@ -135,3 +135,17 @@ export function storedVideoFailureMessage(code: VideoFailureCode, error: unknown
     .trim();
   return own === undefined || own.length === 0 ? base : `${base} Provider said: ${own}`;
 }
+
+/**
+ * True when reading a job failed for a passing reason (no reply, 408, 429, 5xx). The vendor has the
+ * job and is paid for it, so it is asked again until the job's own deadline. Any other 4xx is final.
+ */
+export function isPassingReadFailure(error: unknown): boolean {
+  const status = readProviderHttpStatus(error);
+  return (
+    status === undefined ||
+    status === Number(HttpStatus.REQUEST_TIMEOUT) ||
+    status === Number(HttpStatus.TOO_MANY_REQUESTS) ||
+    status >= Number(HttpStatus.INTERNAL_SERVER_ERROR)
+  );
+}

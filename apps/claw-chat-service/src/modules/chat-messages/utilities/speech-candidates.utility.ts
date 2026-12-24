@@ -3,6 +3,8 @@ import { resolveTtsVoice, ttsVoiceProvider } from '@claw/shared-constants';
 import { SpeechProvider } from '../../../common/enums';
 import {
   LOCAL_TTS_VOICE,
+  OPENROUTER_ELEVENLABS_PREFIX,
+  OPENROUTER_SPEECH_VOICES,
   XAI_SPEECH_DEFAULT_VOICE,
   XAI_SPEECH_VOICES,
 } from '../constants/speech.constants';
@@ -48,17 +50,29 @@ export function preferVoiceOwner(
   ];
 }
 
+/** The pick when the model has it, else the model's default; empty for a model we have no list for. */
+function openRouterVoiceFor(model: string, preferred: string | null): string {
+  const catalog = OPENROUTER_SPEECH_VOICES.get(
+    model.startsWith(OPENROUTER_ELEVENLABS_PREFIX) ? OPENROUTER_ELEVENLABS_PREFIX : model,
+  );
+  if (catalog === undefined) {
+    return '';
+  }
+  const own = catalog.voices.find((name) => name.toLowerCase() === preferred?.toLowerCase());
+  return own ?? catalog.defaultVoice;
+}
+
 /**
  * The voice this candidate reads with: the user's when it is one of this provider's voices, else
  * this provider's default (a Gemini voice never reaches OpenAI, and the other way round). xAI takes
- * its own names only; an OpenRouter model takes none (its default voice speaks).
+ * its own names only; an OpenRouter model takes its own list, else its default (it needs a voice).
  */
 export function speechVoiceFor(candidate: SpeechCandidate, preferred: string | null): string {
   if (candidate.provider === SpeechProvider.LOCAL) {
     return LOCAL_TTS_VOICE;
   }
   if (candidate.provider === SpeechProvider.OPENROUTER) {
-    return '';
+    return openRouterVoiceFor(candidate.model, preferred);
   }
   if (candidate.provider === SpeechProvider.GROK) {
     const own = XAI_SPEECH_VOICES.find((name) => name === preferred?.toLowerCase());

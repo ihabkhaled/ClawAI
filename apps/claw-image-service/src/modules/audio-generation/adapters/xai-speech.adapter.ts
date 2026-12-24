@@ -3,6 +3,7 @@ import { declaredHost } from '@claw/shared-utilities';
 import { httpPost } from '@common/utilities';
 
 import { AudioFailureCode } from '../../../common/enums';
+import { BusinessException } from '../../../common/errors';
 import { trimTrailingSlashes } from '../../../common/utilities/trailing-slash.utility';
 import {
   AUDIO_MIME_MP3,
@@ -22,6 +23,7 @@ import {
 import type { AudioProviderConfig, AudioProviderResult } from '../types/audio-generation.types';
 import type { XaiSpeechBody, XaiSpeechRequest } from '../types/xai-speech.types';
 import { audioFailure, toAudioProviderException } from '../utilities/audio-provider-error.utility';
+import { readableVendorError } from '../utilities/audio-vendor-error.utility';
 
 const logger = new Logger('XaiSpeechAdapter');
 
@@ -81,6 +83,13 @@ export const synthesizeXaiSpeech = async (
       usage: null,
     };
   } catch (error: unknown) {
-    throw toAudioProviderException(error, 'xAI');
+    if (error instanceof BusinessException) {
+      throw error;
+    }
+    const vendor = readableVendorError(error, [config.apiKey, request.prompt]);
+    logger.warn(
+      `synthesize: voice=${body.voice_id} status=${String(vendor.status)} vendor="${vendor.message}"`,
+    );
+    throw toAudioProviderException(vendor.error, 'xAI');
   }
 };

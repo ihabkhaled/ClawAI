@@ -79,3 +79,11 @@ A model never writes code, a path, a link or ffmpeg text.
 - Text overflows a scene: the limit is in the form, not in the drawing.
 - Right-to-left text comes out reversed or unjoined: shape it before drawing; do not flip the picture.
 - Worker out of memory: a layer was kept for every frame; draw once and reuse.
+
+## Add an illustration
+
+1. Add the name to `ArtName` (`apps/claw-convert-worker/src/engines/motion/scenes/scene.enums.ts`); a more particular name goes earlier.
+2. Draw it in `art-drawings.constants.ts` (400 by 400, our own vectors only; scrolling strips repeat every `amount` units) and add its words
+   in all 13 languages to `art-keywords.constants.ts`.
+3. Add the same name to `MOTION_ICONS` in `apps/claw-chat-service/src/modules/video-director/constants/video-director.constants.ts`.
+4. Run `art.spec.ts`, then render and **look** at it (rule 65); measure a 60 s render, each moving piece is one more ffmpeg input.

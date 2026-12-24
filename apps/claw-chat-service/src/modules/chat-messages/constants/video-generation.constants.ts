@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { VideoSceneCount } from '../enums/video-scene-count.enum';
+
 /** The longest prompt image-service accepts; a planner rewrite is cut to fit. */
 export const VIDEO_GENERATION_PROMPT_MAX_CHARACTERS = 4_000;
 
@@ -33,9 +35,23 @@ export const VIDEO_REQUEST_REFUSAL_CODES: readonly string[] = [
 export const VIDEO_PLAN_REFUSAL_TEXT =
   "Video generation isn't included in your current plan. Upgrade to generate videos; everything else keeps working.";
 
+/**
+ * Asked with the shot description, so whether one clip is enough is read from the meaning of the request in any
+ * language, never from a word list.
+ */
+export const VIDEO_PLANNER_SCENES_RULE = [
+  '"scenes" says how much video is asked. Judge the meaning of the request in whatever language or dialect it is',
+  'written, together with any earlier request it changes.',
+  '"several": only when more than one scene or shot is asked, a story told over several moments, or a whole text,',
+  'answer or document turned into a video.',
+  '"one": everything else, however short or detailed: one subject in one place, camera movement included. A length,',
+  'size or shape alone never makes it "several".',
+].join('\n');
+
 export const VIDEO_PLANNER_SYSTEM_PROMPT = [
   'You write the prompt for an AI video generator (Veo, Grok Imagine Video) from a chat request.',
-  'Reply with ONE JSON object and nothing else: {"prompt": string}.',
+  'Reply with ONE JSON object and nothing else: {"prompt": string, "scenes": "one" | "several"}.',
+  VIDEO_PLANNER_SCENES_RULE,
   '',
   'Write ONE short, concrete, cinematic shot description of at most 900 characters, in English:',
   '- the subject and what it does (one clear action), the setting, the time of day and lighting,',
@@ -56,7 +72,8 @@ export const VIDEO_PLANNER_SYSTEM_PROMPT = [
 export const VIDEO_IMAGE_PLANNER_SYSTEM_PROMPT = [
   'You write the prompt for an AI video generator (Veo, Grok Imagine Video) that animates an',
   'image the user attached. The image is the first frame and the generator sees it.',
-  'Reply with ONE JSON object and nothing else: {"prompt": string}.',
+  'Reply with ONE JSON object and nothing else: {"prompt": string, "scenes": "one" | "several"}.',
+  VIDEO_PLANNER_SCENES_RULE,
   '',
   'Write a SHORT motion description of at most 300 characters, in English:',
   '- what moves and how (the subject, the wind, the water, the light), and the camera move',
@@ -73,4 +90,6 @@ export const VIDEO_PLANNED_PROMPT_SCHEMA = z.object({
     .trim()
     .min(VIDEO_PLANNED_PROMPT_MIN_CHARACTERS)
     .max(VIDEO_PLANNED_PROMPT_MAX_CHARACTERS),
+  // A missing or odd answer is read as one scene: the clip of exactly the asked seconds.
+  scenes: z.enum(VideoSceneCount).optional().catch(undefined),
 });

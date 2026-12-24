@@ -412,22 +412,30 @@ logo wall, no plan numbers (they live in the plan catalogue).
 | Sign-in happens on the platform's own page                             | `apps/claw-plugin-service/src/modules/oauth`, `oauth-connect.integration.spec.ts`                                           | OAuth platforms only                                                  |
 | Same cards in chat, Compare and the labs                               | `plugin-surfaces.parity.spec.ts`, `context/chat-surface-parity-map.md`                                                      | Only the surfaces the parity map marks proven                         |
 
-## 21. Video, voice, music and vendor tools in chat — Built 2026-12-24, never run end to end, video OFF (page hidden)
+## 21. Video, voice, music and vendor tools in chat — Live 2026-12-24; public page `/features/video-in-chat`
 
 Multi-scene video from a chat request (storyboard, scenes, voice, music, assemble, check), a voice chain with fallbacks, music with
 a backup, a speech-to-text chain, and web search and code runs by the chat model's own vendor. Spec:
 [video-voice-and-vendor-tools-spec.md](video-voice-and-vendor-tools-spec.md). Decision: [ADR-329](../13-adr/adr-329-a-video-is-a-storyboard-small-paid-steps-and-one-local-render.md).
-**Status: Partial at best.** Nothing has been tried with a real vendor yet. The video project is OFF (`media.video.projectsEnabled`,
-`file.compose.enabled` off; `media.video.motionEnabled` seeded on) and the public page `/features/video-in-chat` answers 404 behind
-`VIDEO_IN_CHAT_PUBLIC_PAGE_LAUNCHED` (false). Wording rule: no price, vendor name or length on the page until a real run proves it.
+**Status: Shipped for videos of several scenes; other parts as below.** Proven live on production on 2026-12-24 and switched on for
+users: a filmed Arabic video of two scenes with voice and captions (10 s, 720p, $0.36), a 480p filmed one, a 15 s drawn one and the
+Free plan's one drawn video of 15 s. A Pro account without credit was refused in words. Limits (admin settings): up to 60 seconds,
+15 by default; at most $8 a video; Start is asked above $1; Free gets one 15-second drawn video a month with a small end card.
+Read aloud (Grok, Google), pictures and single clips were tried with real vendors; the ElevenLabs voice was not. Vendor web search and
+code tools are on for paid plans and proven live only with an OpenAI model.
 
-| Capability                                                             | Evidence                                                                                                                                             | Limits                                                                                                         |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| A video project: storyboard, scenes, one finished file                 | `apps/claw-image-service/src/modules/video-project/`; storyboard writer `apps/claw-chat-service/src/modules/video-director/`; file-service `compose` | OFF; voice, music, captions and judge wired but never run; pictures step skipped; quality check off by default |
-| Each paid step holds its own money, margin 20% on video/music/pictures | `PaygMeter`, `weighted_usage_records`, `auth.mediaMarginBps`                                                                                         | Unit-tested only; ADR-329 now records the per-step holds                                                       |
-| Voice chain with four admin slots, music with a backup                 | `apps/claw-image-service/src/modules/audio-generation/`                                                                                              | Read aloud moves to this chain (routing data migration empties the old role); no real vendor tried             |
-| Speech to text chain (Gemini, Groq, OpenAI)                            | `apps/claw-file-service` `file.stt.*` settings                                                                                                       | Only providers with a connector and a price row run                                                            |
-| Vendor web search and code runs during an answer                       | `apps/claw-chat-service/src/modules/vendor-tools/` (`decideVendorTool`)                                                                              | CHAT and COMPARE only; off for Free by default; not in deep research, privacy modes or the coding agent        |
+Public page (rule 66): `/features/video-in-chat`, 13 locales, two videos the product made (with their spoken words written out),
+two real screenshots of the video card, FAQPage and VideoObject data, linked from the footer, the features hub and pricing, in the
+sitemap and `llms.txt`. One switch takes it all down: `VIDEO_IN_CHAT_PUBLIC_PAGE_LAUNCHED`. Screenshot retake notes:
+`apps/claw-frontend/public/marketing/app/README.md`. It names no price and no partner video or voice vendor.
+
+| Capability                                                             | Evidence                                                                                                                                             | Limits                                                                                                      |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| A video project: storyboard, scenes, one finished file                 | `apps/claw-image-service/src/modules/video-project/`; storyboard writer `apps/claw-chat-service/src/modules/video-director/`; file-service `compose` | On. Captions come with a voice; quality check off by default; pictures of a drawn video built, not run live |
+| Each paid step holds its own money, margin 20% on video/music/pictures | `PaygMeter`, `weighted_usage_records`, `auth.mediaMarginBps`                                                                                         | Unit-tested only; ADR-329 now records the per-step holds                                                    |
+| Voice chain with four admin slots, music with a backup                 | `apps/claw-image-service/src/modules/audio-generation/`                                                                                              | Read aloud moves to this chain (routing data migration empties the old role); no real vendor tried          |
+| Speech to text chain (Gemini, Groq, OpenAI)                            | `apps/claw-file-service` `file.stt.*` settings                                                                                                       | Only providers with a connector and a price row run                                                         |
+| Vendor web search and code runs during an answer                       | `apps/claw-chat-service/src/modules/vendor-tools/` (`decideVendorTool`)                                                                              | CHAT and COMPARE only; off for Free by default; not in deep research, privacy modes or the coding agent     |
 
 ---
 

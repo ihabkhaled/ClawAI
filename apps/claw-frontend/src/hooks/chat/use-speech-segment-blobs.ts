@@ -68,6 +68,9 @@ export function useSpeechSegmentBlobs(
       if (index < currentIndex) {
         URL.revokeObjectURL(url);
         createdRef.current.delete(index);
+        // Replay asks for this part again: forget the revoked address.
+        requestedRef.current.delete(index);
+        setUrls((previous) => ({ ...previous, [index]: undefined }));
       }
     }
   }, [currentIndex]);

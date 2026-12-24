@@ -34,7 +34,7 @@ export const IT_VIDEO_IN_CHAT_MARKETING_CONTENT: VideoInChatMarketingDictionary 
     },
     {
       title: 'Anche video disegnati',
-      body: 'Per una spiegazione, un grafico o un pezzo di titolo e testo, ClawAI può disegnare il video da sé con testo, immagini e grafici, con i sottotitoli se vuoi.',
+      body: 'Per una spiegazione, un grafico o un pezzo di titolo e testo, ClawAI può disegnare il video da sé con testo, immagini e grafici, con i sottotitoli quando ha una voce.',
     },
     {
       title: 'Largo, verticale o quadrato',
@@ -134,7 +134,30 @@ export const IT_VIDEO_IN_CHAT_MARKETING_CONTENT: VideoInChatMarketingDictionary 
       answer:
         'I piani a pagamento creano video con il loro credito e il piano gratuito include un piccolo video disegnato al mese. Le cifre attuali sono nella pagina dei prezzi.',
     },
+    {
+      question: 'Cosa succede se non ho abbastanza credito?',
+      answer:
+        'Il video non viene avviato e la chat ti dice chiaramente di aggiungere credito e chiedere di nuovo.',
+    },
   ],
+  demoTitle: 'Video creati nella chat di ClawAI',
+  demoIntro:
+    'Entrambi sono nati da una richiesta in chat. Li mostriamo così come sono usciti, con audio e sottotitoli.',
+  filmedDemoTitle: 'Filmato, due scene, voce in arabo',
+  filmedDemoBody:
+    'Il mare al tramonto e una tazza di caffè su un tavolo, con una breve voce fuori campo in arabo egiziano e sottotitoli.',
+  drawnDemoTitle: 'Disegnato, 15 secondi, voce in inglese',
+  drawnDemoBody:
+    'Una spiegazione di come si forma la pioggia, disegnata con testo e forme, con voce, musica e sottotitoli.',
+  transcriptLabel: 'Cosa viene detto',
+  shotsTitle: 'La scheda video nella chat',
+  filmedShotAlt:
+    'Scheda video in una chat di ClawAI indicata come Filmato e Pronto, con un lettore che mostra una spiaggia al tramonto, il pulsante di download e tutti i passaggi completati.',
+  filmedShotCaption:
+    'Un video filmato: vedi ogni passaggio e ogni inquadratura, poi lo riproduci o lo scarichi.',
+  drawnShotAlt:
+    'Scheda video in una chat di ClawAI indicata come Disegnato e Pronto, con un lettore che mostra il titolo How Rain Forms, il pulsante di download e i passaggi.',
+  drawnShotCaption: 'Un video disegnato: la stessa scheda, senza il passaggio delle riprese.',
   closingTitle: 'Di’ a una chat cosa girare',
   closingBody: 'Descrivi il video che vuoi e ricevilo come file, fino a 60 secondi.',
 };

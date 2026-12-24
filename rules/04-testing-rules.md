@@ -103,13 +103,13 @@ run_test "happy path creates connector" \
 # ... 20+ more test cases ...
 
 # ─── SECTION N-1: DB VERIFICATION ─────────────────────────────────────────────
-DB_COUNT=$(docker exec claw-connectors-db psql -U claw_user -d claw_connectors \
+DB_COUNT=$(docker exec claw-pg-connector psql -U claw -d claw_connectors \
   -tAc "SELECT COUNT(*) FROM \"Connector\" WHERE name = 'Test';")
 [ "$DB_COUNT" -eq 1 ] && echo "PASS: DB record created" || echo "FAIL: DB record not found"
 
 # ─── SECTION N: DOCKER LOG CHECK ──────────────────────────────────────────────
-ERROR_COUNT=$(./scripts/claw.sh logs connector-service \
-  --tail=200 2>/dev/null | grep -cE "UnhandledPromiseRejection|FATAL")
+ERROR_COUNT=$(docker logs --tail=200 claw-connector-service \
+  2>&1 | grep -cE "UnhandledPromiseRejection|FATAL")
 [ "$ERROR_COUNT" -eq 0 ] && echo "PASS: No critical errors" || echo "FAIL: $ERROR_COUNT errors found"
 
 # ─── SUMMARY ──────────────────────────────────────────────────────────────────
@@ -226,7 +226,7 @@ docker exec <db-container> psql -U <user> -d <db> -tAc \
   "SELECT COUNT(*) FROM \"Table\" WHERE condition;"
 
 # MongoDB
-docker exec claw-mongo mongosh --quiet --eval \
+docker exec claw-mongodb mongosh --quiet --eval \
   'db.auditLogs.countDocuments({ action: "CONNECTOR_CREATED" })'
 ```
 
@@ -245,7 +245,7 @@ Verify:
 At the end of every QA session:
 
 ```bash
-./scripts/claw.sh logs <service> --tail=200 2>/dev/null | \
+docker logs --tail=200 claw-<service> 2>&1 | \
   grep -E "UnhandledPromiseRejection|FATAL|Cannot read properties of undefined"
 ```
 

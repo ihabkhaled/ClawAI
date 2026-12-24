@@ -4,6 +4,7 @@ import {
   buildVideoPlannerPrompt,
   firstSourceImageId,
   parsePlannedVideoPrompt,
+  parsePlannedVideoShot,
 } from '../video-prompt.utility';
 
 const message = (
@@ -46,6 +47,22 @@ describe('parsePlannedVideoPrompt', () => {
 
   it('rejects a prompt longer than the planned-prompt ceiling', () => {
     expect(parsePlannedVideoPrompt(JSON.stringify({ prompt: 'x'.repeat(1_300) }))).toBeNull();
+  });
+});
+
+describe('parsePlannedVideoShot', () => {
+  const prompt = 'A lighthouse at dusk, slow dolly in.';
+
+  it.each([
+    ['several', true],
+    ['one', false],
+    ['many', false],
+    [undefined, false],
+  ])('reads scenes %s', (scenes, severalScenes) => {
+    expect(parsePlannedVideoShot(JSON.stringify({ prompt, scenes }))).toEqual({
+      prompt,
+      severalScenes,
+    });
   });
 });
 

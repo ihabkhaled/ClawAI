@@ -1,4 +1,5 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import type { VideoMediaIntentPayload } from '@claw/shared-types';
 import { readVideoRequest } from '@claw/shared-utilities';
 
 import { AppConfig } from '../../../app/config/app.config';
@@ -16,12 +17,13 @@ import { AccessControlService } from '../services/access-control.service';
 import { ResearchGateService } from '../services/research-gate.service';
 import type { AssembledContext } from '../types/context.types';
 import type { LlmResponse } from '../types/execution.types';
-import type { DirectorModelAsk } from '../types/video-project-dispatch.types';
 import type { HttpResponse } from '../../../common/types';
 import type {
+  PlannedVideoShot,
   VideoGenerateRequest,
   VideoGenerateResponse,
   VideoTurnIdentity,
+  VideoTurnInput,
 } from '../types/video-generation.types';
 import { isPlanFeatureDisabledResponse } from '../utilities/plan-feature-refusal.utility';
 import { isVideoRequestRefusal } from '../utilities/video-request-refusal.utility';
@@ -34,8 +36,10 @@ import {
   boundVideoPrompt,
   buildVideoPlannerPrompt,
   firstSourceImageId,
-  parsePlannedVideoPrompt,
+  parsePlannedVideoShot,
 } from '../utilities/video-prompt.utility';
+import { authoritativeTurnIntent } from '../utilities/turn-intent.utility';
+import { asksBeyondOneClip, isTooLongForOneClip } from '../utilities/video-project-need.utility';
 
 /**
  * Turns a chat request into a video generation (ADR-137).
@@ -58,18 +62,8 @@ export class VideoGenerationManager {
     private readonly projects: VideoProjectDispatchManager,
   ) {}
 
-  async generate(input: {
-    provider: string;
-    model: string;
-    context: AssembledContext;
-    startTime: number;
-    usedFallback: boolean;
-    userId: string;
-    isAutoMode: boolean;
-    /** The user's own chat model as the storyboard writer (rule 59: same call for every model). */
-    directorModel?: DirectorModelAsk;
-  }): Promise<LlmResponse> {
-    const { provider, model, context, startTime, usedFallback, userId, directorModel } = input;
+  async generate(input: VideoTurnInput): Promise<LlmResponse> {
+    const { provider, model, startTime, usedFallback, userId } = input;
     const turn: VideoTurnIdentity = { provider, model, startTime, usedFallback };
     // Before the planner hop and before image-service, so a plan without media
     // generation spends nothing and hears why in a sentence, not an error.
@@ -77,18 +71,28 @@ export class VideoGenerationManager {
       this.logger.warn(`generate: video generation not on plan user=${userId}`);
       return this.refusal(turn);
     }
-    // A model-decided "make a video" turn becomes a multi-shot project when the admin has them on.
-    const project = await this.projects.dispatch({
-      provider,
-      model,
-      context,
-      startTime,
-      usedFallback,
-      userId,
-      ...(directorModel === undefined ? {} : { directorModel }),
-    });
-    if (project !== undefined) return project;
-    const body = await this.buildRequest(input);
+    return this.makeVideo(input, turn);
+  }
+
+  /**
+   * One filmed scene that fits one vendor clip is one clip of exactly the asked seconds and size. A project (only
+   * when the admin has them on) is for a voice over, music, a drawn look, several scenes, or more seconds than one
+   * clip holds; the scenes are read by the planner model and the length is judged by image-service's own limits.
+   */
+  private async makeVideo(input: VideoTurnInput, turn: VideoTurnIdentity): Promise<LlmResponse> {
+    const media = authoritativeTurnIntent(input.context.turnIntent)?.media;
+    const beyond = asksBeyondOneClip(media);
+    if (beyond) {
+      const project = await this.projects.dispatch(input);
+      if (project !== undefined) return project;
+    }
+    const userText = latestUserTurnText(input.context.threadMessages) ?? 'a short video';
+    const shot = await this.planShot(userText, input.context);
+    if (!beyond && shot.severalScenes) {
+      const project = await this.projects.dispatch(input);
+      if (project !== undefined) return project;
+    }
+    const body = this.buildRequest(input, userText, shot.prompt, media);
     const response = await httpRequest<VideoGenerateResponse>({
       url: `${AppConfig.get().IMAGE_SERVICE_URL}/api/v1/internal/videos/generate`,
       method: 'POST',
@@ -96,25 +100,33 @@ export class VideoGenerationManager {
       body,
       timeoutMs: VIDEO_SERVICE_TIMEOUT_MS,
     });
+    const projectUntried = !beyond && !shot.severalScenes;
+    if (
+      projectUntried &&
+      isTooLongForOneClip(response.status, response.data, body.durationSeconds)
+    ) {
+      const project = await this.projects.dispatch(input);
+      if (project !== undefined) return project;
+    }
     return this.answerFor(response, turn, body);
   }
 
   /**
-   * The asked length, shape and size exactly as written (never clamped); image-service holds the model's
-   * limits and the admin's, and answers a request outside them in words.
+   * The asked length, shape and size exactly as written (never clamped), else as the router read them in a
+   * language the text reader has no words for. image-service holds the model's limits and the admin's, and
+   * answers a request outside them in words.
    */
-  private async buildRequest(input: {
-    provider: string;
-    model: string;
-    context: AssembledContext;
-    userId: string;
-    isAutoMode: boolean;
-  }): Promise<VideoGenerateRequest> {
+  private buildRequest(
+    input: VideoTurnInput,
+    originalPrompt: string,
+    prompt: string,
+    media: VideoMediaIntentPayload | undefined,
+  ): VideoGenerateRequest {
     const { provider, model, context, userId, isAutoMode } = input;
-    const originalPrompt = latestUserTurnText(context.threadMessages) ?? 'a short video';
     const sourceFileId = firstSourceImageId(context);
-    const prompt = await this.planPrompt(originalPrompt, context, sourceFileId !== undefined);
     const asked = readVideoRequest(originalPrompt);
+    const seconds = asked.requestedSeconds ?? media?.seconds;
+    const height = asked.requestedHeight ?? media?.height;
     const lastUser = [...context.threadMessages].reverse().find((m) => m.role === 'USER');
     const boundOriginal = boundVideoPrompt(originalPrompt);
     return {
@@ -123,9 +135,9 @@ export class VideoGenerationManager {
       model,
       userId,
       isAutoMode,
-      ...(asked.requestedSeconds === undefined ? {} : { durationSeconds: asked.requestedSeconds }),
-      aspectRatio: asked.shape ?? DEFAULT_VIDEO_ASPECT_RATIO,
-      ...(asked.requestedHeight === undefined ? {} : { heightPixels: asked.requestedHeight }),
+      ...(seconds === undefined ? {} : { durationSeconds: seconds }),
+      aspectRatio: asked.shape ?? media?.shape ?? DEFAULT_VIDEO_ASPECT_RATIO,
+      ...(height === undefined ? {} : { heightPixels: height }),
       threadId: lastUser?.threadId,
       userMessageId: lastUser?.id,
       ...(sourceFileId === undefined ? {} : { sourceFileId }),
@@ -178,22 +190,18 @@ export class VideoGenerationManager {
     };
   }
 
-  /** The planner's shot description, or the user's own words when none answers. */
-  private async planPrompt(
-    userText: string,
-    context: AssembledContext,
-    hasSourceImage: boolean,
-  ): Promise<string> {
+  /** The planner's shot description and scene reading; with no answer, the user's own words as one scene. */
+  private async planShot(userText: string, context: AssembledContext): Promise<PlannedVideoShot> {
     const planned = await this.planner.askPlanner(
-      buildVideoPlannerPrompt(userText, context, hasSourceImage),
+      buildVideoPlannerPrompt(userText, context, firstSourceImageId(context) !== undefined),
       VIDEO_PLANNER_MAX_OUTPUT_TOKENS,
-      parsePlannedVideoPrompt,
+      parsePlannedVideoShot,
     );
     if (planned === null) {
-      this.logger.warn('planPrompt: no planner answer, using the user words');
-      return boundVideoPrompt(userText);
+      this.logger.warn('planShot: no planner answer, using the user words as one scene');
+      return { prompt: boundVideoPrompt(userText), severalScenes: false };
     }
-    return boundVideoPrompt(planned);
+    return { ...planned, prompt: boundVideoPrompt(planned.prompt) };
   }
 
   private refusal(turn: VideoTurnIdentity, content: string = VIDEO_PLAN_REFUSAL_TEXT): LlmResponse {

@@ -60,6 +60,7 @@ import { DeepResearchBubbleLazy } from '@/components/research/deep/chat/deep-res
 import { DeepResearchSuggestionCardLazy } from '@/components/research/deep/chat/deep-research-suggestion-card.lazy';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { VideoProjectPlannedReply } from '@/components/video-project/video-project-planned-reply';
 import { MESSAGE_ROLE_LABEL_KEYS } from '@/constants';
 import { ComponentSize, MessageFeedback, MessageRole, RoutingMode } from '@/enums';
 import { useTranslation } from '@/lib/i18n';
@@ -88,12 +89,18 @@ import { readFileLimit } from '@/utilities/file-limit.utility';
 import { readFileReplyText } from '@/utilities/file-reply-text.utility';
 import { readFileSend } from '@/utilities/file-send.utility';
 import { readFileTransform } from '@/utilities/file-transform.utility';
-import { readImageMaskRefusal, readImageRefusalMax } from '@/utilities/image-mask-refusal.utility';
+import {
+  readImageMaskRefusal,
+  readImageRefusalMax,
+  readMediaContentRefusal,
+  readRefusalAfterResult,
+} from '@/utilities/image-mask-refusal.utility';
 import { readMediaGenerations } from '@/utilities/media-generation.utility';
 import {
   describeAnsweringModel,
   isInternalProvider,
 } from '@/utilities/message-model-label.utility';
+import { asksForSpokenReply } from '@/utilities/message-speech-request.utility';
 import { getStoredNarration, withoutPlannerLine } from '@/utilities/narration.utility';
 import {
   offersPickedModelRecovery,
@@ -111,6 +118,7 @@ import {
 import { describeResearchBadge } from '@/utilities/research-run.utility';
 import { describeRoute } from '@/utilities/route-label.utility';
 import { readVendorToolTranscript } from '@/utilities/vendor-tool-sources.utility';
+import { readPlannedVideoId } from '@/utilities/video-project-planned.utility';
 
 function MessageBubbleBase({
   message,
@@ -172,6 +180,7 @@ function MessageBubbleBase({
   const fileLimit = readFileLimit(metadata);
   const planFeatureRefusal = readPlanFeatureRefusal(metadata);
   const imageMaskRefusal = readImageMaskRefusal(metadata);
+  const mediaContentRefusal = isUser ? null : readMediaContentRefusal(metadata);
   const archiveResult = isUser ? null : readArchiveResult(metadata);
   const deliveredFileIds = isUser ? [] : readDeliveredFileIds(metadata);
   const fileTransform = isUser ? null : readFileTransform(metadata);
@@ -200,11 +209,15 @@ function MessageBubbleBase({
     !isUser &&
     onRegenerate !== undefined &&
     offersPickedModelRecovery(metadata, message.routingMode);
+  const plannedVideoId = readPlannedVideoId(mediaGenerations, message.content);
+  const isSpeechRequested = !isUser && asksForSpokenReply(metadata, mediaGenerations);
   const assistantContent = hasVisibleAssistantContent ? (
-    <MarkdownRenderer
-      content={storedErrorText ?? message.content}
-      citations={storedErrorText === null ? citations : undefined}
-    />
+    <VideoProjectPlannedReply projectId={plannedVideoId}>
+      <MarkdownRenderer
+        content={storedErrorText ?? message.content}
+        citations={storedErrorText === null ? citations : undefined}
+      />
+    </VideoProjectPlannedReply>
   ) : (
     <p className="text-muted-foreground whitespace-pre-wrap">{t('chat.noVisibleAnswer')}</p>
   );
@@ -394,7 +407,11 @@ function MessageBubbleBase({
           )}
           {!isUser && fileLimit !== null ? <FileLimitNotice {...fileLimit} /> : null}
           {!isUser && imageMaskRefusal !== null ? (
-            <ImageMaskRefusalNotice code={imageMaskRefusal} max={readImageRefusalMax(metadata)} />
+            <ImageMaskRefusalNotice
+              code={imageMaskRefusal}
+              max={readImageRefusalMax(metadata)}
+              afterResult={readRefusalAfterResult(metadata)}
+            />
           ) : null}
           {!isUser && planFeatureRefusal !== null ? (
             <PlanFeatureNotice feature={planFeatureRefusal} />
@@ -417,6 +434,13 @@ function MessageBubbleBase({
             : null}
           {/* Media the chat model made with a tool: cards under its reply. */}
           {mediaGenerations.length > 0 ? <MediaGenerationCards items={mediaGenerations} /> : null}
+          {/* A lab answer whose media was refused: the answer stays, the reason goes under it. */}
+          {mediaContentRefusal === null ? null : (
+            <ImageMaskRefusalNotice
+              code={mediaContentRefusal}
+              afterResult={readRefusalAfterResult(metadata)}
+            />
+          )}
           {/* Every model failed: one-click retries + the model picker. */}
           {showPickedModelRecovery && onRegenerate !== undefined ? (
             <PickedModelRecovery
@@ -485,17 +509,17 @@ function MessageBubbleBase({
           contextFileIds.length > 0) ? (
           <div data-tour="message-meta" className="flex max-w-full flex-wrap items-center gap-1.5">
             {providerModel ? (
-              <Badge variant="outline" className="max-w-full truncate text-xs">
+              <Badge variant="outline" className="max-w-full min-w-0 text-xs break-words">
                 {providerModel}
               </Badge>
             ) : null}
             {routeSummary ? (
-              <Badge variant="outline" className="max-w-full truncate text-xs">
+              <Badge variant="outline" className="max-w-full min-w-0 text-xs break-words">
                 {routeSummary}
               </Badge>
             ) : null}
             {researchBadgeLabel ? (
-              <Badge variant="outline" className="max-w-full truncate text-xs">
+              <Badge variant="outline" className="max-w-full min-w-0 text-xs break-words">
                 {researchBadgeLabel}
               </Badge>
             ) : null}
@@ -632,7 +656,7 @@ function MessageBubbleBase({
         !isImageGeneration &&
         !isVideoGeneration &&
         !isNotice ? (
-          <MessageSpeechPlayer messageId={message.id} />
+          <MessageSpeechPlayer messageId={message.id} isRequested={isSpeechRequested} />
         ) : null}
 
         {!isUser ? <WhyThisModelPanel message={message} /> : null}

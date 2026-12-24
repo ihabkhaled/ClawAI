@@ -86,10 +86,19 @@ every picture, clip or sound is named by its asset id, the output is an MP4. The
   its frames in memory; ffmpeg then joins the clips with transitions, mixes the voice and the music (drawn video: the music sits at
   `convert.motion.musicPercent`; the join ducks it under the voice) and normalises the loudness. Captions are drawn as one picture per scene, and the drawing keeps its content above the
   caption band. The fonts are in the image (Noto core, CJK, mono and emoji, so Arabic, Hebrew, Thai, Devanagari and CJK all draw).
+- **Illustrations and movement.** Words get a picture beside them (above them in tall and square frames, mirrored in Arabic): 27 vector
+  drawings of our own (no third-party art) with moving pieces (rain falls, waves flow, gears turn), and specks rise behind every scene without
+  a picture of the user's. The drawing is named by the scene's `icon` when the storyboard form carries it, else read from the scene's words in the
+  13 app languages. Old storyboards draw as before plus this decoration; nothing in the form changed.
+  Words come first: when the picture would cut them or make them smaller than a phone can read, it is left out. A scene
+  about death, religion, illness, violence or politics gets no picture, and then neither does the video as a whole
+  (`art-sensitive.constants.ts`). A list that still cannot fit drops its last rows; rows never overlap.
 - **Stop.** Closing the connection ends the job process group: no ffmpeg is left (proved below).
 
 Measured on 2026-12-24 in the production image with its production limits (2 CPUs, 2 GB, read-only, 512 MB `/tmp`, no network),
-made-up content, peak taken from the container's memory counter (it includes `/tmp`):
+made-up content, peak taken from the container's memory counter (it includes `/tmp`).
+**The four drawn-video rows are from before the illustrations.** With them, on a loaded PC, one 60 s, 20-scene run took
+109 s and 725 MB, an 18 s Arabic run 44 s and 464 MB, a 15 s run 28 s and 394 MB; not measured again on a quiet host.
 
 | Render                                                                          | Seconds                        | Peak memory      |
 | ------------------------------------------------------------------------------- | ------------------------------ | ---------------- |
@@ -101,8 +110,8 @@ made-up content, peak taken from the container's memory counter (it includes `/t
 | A 0.7 s data conversion while a 60 s render runs                                | 1.5                            | -                |
 | Stop after 12 s of a render                                                     | ended at once, no process left | health: active 0 |
 
-The repeatable proof is `apps/claw-convert-worker/scripts/render-samples.mjs` (see the worker's CLAUDE.md). Still plain: in tall
-pictures lists and charts are small, and the neon style does not use a monospaced face yet.
+The repeatable proof is `apps/claw-convert-worker/scripts/render-samples.mjs` (see the worker's CLAUDE.md). Still plain: in small square
+frames long lists are set small.
 
 Not built: Office to PDF with its layout (needs LibreOffice and more memory), running a user's code, removing a picture's
 background.

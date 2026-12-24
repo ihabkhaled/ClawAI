@@ -114,6 +114,14 @@ export async function pictureFile(
   return cut.png({ compressionLevel: PNG_LEVEL }).toBuffer();
 }
 
+/** A small drawing of our own at its own size, as a PNG. */
+export async function artPng(svg: string, maxPixels: number): Promise<Buffer> {
+  return sharp(checkedSvg(svg), { limitInputPixels: maxPixels })
+    .ensureAlpha()
+    .png({ compressionLevel: PNG_LEVEL })
+    .toBuffer();
+}
+
 /** The items laid on one frame, first at the back, as one PNG; `clear` leaves the ground transparent. */
 export async function composeStack(
   context: MotionContext,

@@ -156,6 +156,7 @@ describe('inputPlan', () => {
         { input: 4, mask: null },
       ],
       enters: [],
+      art: [],
       top: 5,
       count: 6,
     });
@@ -166,6 +167,7 @@ describe('inputPlan', () => {
       ambient: 1,
       items: [{ input: 2, mask: null }],
       enters: [3, 4],
+      art: [],
       top: 5,
       count: 6,
     });
@@ -176,6 +178,7 @@ describe('inputPlan', () => {
       ambient: null,
       items: [],
       enters: [],
+      art: [],
       top: null,
       count: 1,
     });
@@ -229,5 +232,53 @@ describe('joinGraph', () => {
     expect(graph).toContain('volume=0.180');
     expect(graph).toContain('afade=t=out:st=11.000:d=1.000');
     expect(graph).toContain('[va][ma]amix=inputs=2:duration=first:normalize=0,loudnorm');
+  });
+});
+
+describe('the moving decoration', () => {
+  const piece = {
+    box: { x: 100, y: 60, width: 200, height: 120 },
+    amount: 40,
+    periodSec: 2,
+    phase: 0,
+  };
+
+  it('scrolls a strip inside its own box and keeps it over the pictures and under the words', () => {
+    const graph = sceneGraph({
+      size: { width: 1280, height: 720 },
+      fps: 30,
+      frames: 90,
+      move: MotionMove.None,
+      source: 'layers',
+      items: [],
+      hasTop: false,
+      art: [{ ...piece, motion: 'fall' }],
+      enters: [{ x: 0, y: 0, delaySec: 0, enterSec: 1, slidePx: 0, slideXPx: -30 }],
+    });
+    expect(graph).toContain("crop=200:120:x='0':y='40-trunc(mod((t/2.000+0.000),1)*40/2)*2'");
+    expect(graph.indexOf('[r0]overlay=x=100:y=60')).toBeGreaterThan(0);
+    expect(graph.indexOf('[a0][r0]')).toBeLessThan(graph.indexOf('[g0][e0]'));
+    expect(graph).toContain("overlay=x='0+-30*pow(");
+  });
+
+  it('turns, bobs and pulses over the frames of a counting scene too', () => {
+    const graph = sceneGraph({
+      size: { width: 1280, height: 720 },
+      fps: 30,
+      frames: 90,
+      move: MotionMove.None,
+      source: 'frames',
+      items: [],
+      hasTop: false,
+      art: [
+        { ...piece, motion: 'spin' },
+        { ...piece, motion: 'bob' },
+        { ...piece, motion: 'pulse', amount: 0.1 },
+      ],
+    });
+    expect(graph).toContain('[1:v]');
+    expect(graph).toContain('rotate=a=');
+    expect(graph).toContain("y='60+40.00*sin(");
+    expect(graph).toContain("x='200.0-overlay_w/2'");
   });
 });

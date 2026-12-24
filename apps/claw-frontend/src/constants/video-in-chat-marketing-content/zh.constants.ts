@@ -34,7 +34,7 @@ export const ZH_VIDEO_IN_CHAT_MARKETING_CONTENT: VideoInChatMarketingDictionary 
     },
     {
       title: '也有绘制的视频',
-      body: '对于讲解、图表或标题加文字的内容，ClawAI 可以自己用文字、图片和图表绘制视频，需要时还可加字幕。',
+      body: '对于讲解、图表或标题加文字的内容，ClawAI 可以自己用文字、图片和图表绘制视频，有配音时还会加字幕。',
     },
     {
       title: '横屏、竖屏或方形',
@@ -127,7 +127,25 @@ export const ZH_VIDEO_IN_CHAT_MARKETING_CONTENT: VideoInChatMarketingDictionary 
       answer:
         '付费套餐用自己的额度生成视频，免费套餐每月包含一个小型绘制视频。当前数字见价格页面。',
     },
+    {
+      question: '额度不够会怎样？',
+      answer: '视频不会开始生成，聊天会明确告诉你需要充值后再提出要求。',
+    },
   ],
+  demoTitle: '在 ClawAI 聊天中做出的视频',
+  demoIntro: '两段视频都是在聊天中提出要求后生成的，按原样展示，包含声音和字幕。',
+  filmedDemoTitle: '实拍风格，两个场景，阿拉伯语配音',
+  filmedDemoBody: '日落时的大海和桌上的一杯咖啡，配有简短的埃及阿拉伯语旁白和字幕。',
+  drawnDemoTitle: '绘制，15 秒，英语配音',
+  drawnDemoBody: '用文字和图形绘制的降雨成因讲解，带配音、音乐和字幕。',
+  transcriptLabel: '旁白内容',
+  shotsTitle: '聊天中的视频卡片',
+  filmedShotAlt:
+    'ClawAI 聊天中标注“实拍”和“已完成”的视频卡片：播放器显示日落海滩，有下载按钮，所有步骤均已完成。',
+  filmedShotCaption: '实拍风格视频：可以看到每个步骤和每个镜头，然后播放或下载。',
+  drawnShotAlt:
+    'ClawAI 聊天中标注“绘制”和“已完成”的视频卡片：播放器显示标题 How Rain Forms，有下载按钮和各步骤。',
+  drawnShotCaption: '绘制视频：同样的卡片，没有拍摄步骤。',
   closingTitle: '告诉聊天要拍什么',
   closingBody: '描述你想要的视频，以文件形式拿到它，最长 60 秒。',
 };
@@ -135,6 +153,6 @@ export const ZH_VIDEO_IN_CHAT_MARKETING_CONTENT: VideoInChatMarketingDictionary 
 export const ZH_VIDEO_IN_CHAT_MARKETING_SEO: PublicPageSeoCopy = {
   title: 'ClawAI 聊天中的语音与视频：要一段最长 60 秒的视频',
   description:
-    '在聊天里要一段视频或配音。你选择的模型负责编写和指导，合作伙伴的模型负责拍摄和配音，你会得到一个最长 60 秒的文件。',
+    '在聊天里要一段视频或配音。你选择的模型负责编写脚本并指导制作，合作伙伴的模型负责拍摄和配音，你会得到一个最长 60 秒、可以直接在聊天里播放和下载的视频文件，有配音时还会加上字幕。',
   keywords: ['聊天生成AI视频', 'AI配音', '文字转视频'],
 };

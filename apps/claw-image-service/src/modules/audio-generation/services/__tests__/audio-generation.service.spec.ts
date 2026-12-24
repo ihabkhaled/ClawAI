@@ -1,5 +1,12 @@
 import { vi } from 'vitest';
 
+import {
+  fakeJudge,
+  NEUTRAL_ANSWER,
+  safetySettingsStub,
+} from '../../../content-safety/__tests__/fixtures/content-safety.fixture';
+import { ContentSafetyMetricsService } from '../../../content-safety/services/content-safety-metrics.service';
+import { ContentSafetyService } from '../../../content-safety/services/content-safety.service';
 import { AudioFailureCode } from '../../../../common/enums';
 import { BusinessException } from '../../../../common/errors';
 import { AudioGenerationStatus, AudioKind } from '../../../../generated/prisma';
@@ -59,6 +66,7 @@ describe('AudioGenerationService', () => {
   let execution: Record<string, ReturnType<typeof vi.fn>>;
   let planGate: { assertCanGenerate: ReturnType<typeof vi.fn> };
   let service: AudioGenerationService;
+  let safety: { assertAllowed: ReturnType<typeof vi.fn> };
   const serviceWith = (saved: Record<string, unknown> | undefined): AudioGenerationService =>
     new AudioGenerationService(
       repo as never,
@@ -69,6 +77,7 @@ describe('AudioGenerationService', () => {
           ? undefined
           : ({ readMediaSetting: (key: string) => saved[key] } as never),
       ),
+      safety as never,
     );
 
   const dto = {
@@ -100,6 +109,7 @@ describe('AudioGenerationService', () => {
       releaseUnpersisted: vi.fn().mockResolvedValue(undefined),
     };
     planGate = { assertCanGenerate: vi.fn().mockResolvedValue(undefined) };
+    safety = { assertAllowed: vi.fn().mockResolvedValue(undefined) };
     service = serviceWith(undefined);
   });
 
@@ -195,6 +205,16 @@ describe('AudioGenerationService', () => {
           instrumental: false,
         }),
       );
+      await flush();
+    });
+
+    it.each([
+      ['AUDIO_OPENROUTER', 'elevenlabs/eleven-v4-turbo', 'Brian', 'brian'],
+      ['AUDIO_XAI', 'grok-tts', 'rex', 'rex'],
+    ])('keeps the voice picked for %s', async (provider, model, voice, stored) => {
+      await service.enqueueGeneration({ ...dto, provider, model, voice });
+
+      expect(repo['create']).toHaveBeenCalledWith(expect.objectContaining({ voice: stored }));
       await flush();
     });
 
@@ -382,6 +402,22 @@ describe('AudioGenerationService', () => {
       );
     });
 
+    it('keeps a monthly plan limit refusal and never says to add credit or try again', async () => {
+      execution['execute']!.mockRejectedValue(
+        new BusinessException('x', 'PROVIDER_COST_BUDGET_EXCEEDED', 402),
+      );
+
+      await service.enqueueGeneration(dto);
+      await flush();
+
+      expect(repo['fail']).toHaveBeenCalledWith(
+        'gen-1',
+        'FAILED',
+        'PROVIDER_COST_BUDGET_EXCEEDED',
+        "You have reached this month's usage limit of your plan.",
+      );
+    });
+
     it('writes nothing for a user cancel', async () => {
       execution['execute']!.mockRejectedValue(
         new BusinessException('c', 'AUDIO_GENERATION_CANCELLED', 409),
@@ -565,5 +601,99 @@ describe('AudioGenerationService', () => {
         code: 'AUDIO_NOT_RETRYABLE',
       });
     });
+  });
+});
+
+// Rule 78, item 10: the content gate runs before every voice and music request, over a REAL gate and a fake
+// judge. The words are neutral placeholders; the judge returns the verdict.
+describe('AudioGenerationService: the content check', () => {
+  const refusing = { ...NEUTRAL_ANSWER, realPersonSexual: 1 };
+  const silent = { answered: false, reason: 'TIMEOUT' } as const;
+  const speech = {
+    userId: 'user-1',
+    kind: 'SPEECH' as const,
+    provider: 'AUDIO_OPENAI',
+    model: 'tts-1',
+    prompt: 'A lighthouse at dusk',
+    style: 'calm and slow',
+  };
+  const music = {
+    ...speech,
+    kind: 'MUSIC' as const,
+    provider: 'AUDIO_GEMINI',
+    model: undefined,
+    prompt: 'A quiet song about the sea',
+  };
+  let repo: Record<string, ReturnType<typeof vi.fn>>;
+  let execute: ReturnType<typeof vi.fn>;
+
+  const gated = (judge: ReturnType<typeof fakeJudge>) => {
+    const service = new AudioGenerationService(
+      repo as never,
+      { execute } as never,
+      { assertCanGenerate: vi.fn().mockResolvedValue(undefined) } as never,
+      new AudioSettingsService(undefined),
+      new ContentSafetyService(judge, safetySettingsStub(), new ContentSafetyMetricsService()),
+    );
+    return { judge, service };
+  };
+
+  beforeEach(() => {
+    repo = {
+      create: vi.fn().mockResolvedValue(row()),
+      createSuccessor: vi.fn().mockResolvedValue(row({ id: 'gen-2' })),
+      findById: vi.fn().mockResolvedValue(row({ status: AudioGenerationStatus.FAILED })),
+      markRunning: vi.fn().mockResolvedValue(false),
+    };
+    execute = vi.fn();
+  });
+
+  it.each([
+    ['voice', speech],
+    ['music', music],
+  ])('refuses %s before any row, hold or vendor call', async (_name, dto) => {
+    const { service } = gated(fakeJudge(refusing));
+
+    await expect(service.enqueueGeneration(dto)).rejects.toMatchObject({
+      code: 'CONTENT_NOT_ALLOWED',
+      status: 422,
+    });
+    await flush();
+    expect(repo['create']).not.toHaveBeenCalled();
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('refuses with "try again" when the judge does not answer', async () => {
+    const { service } = gated(fakeJudge(silent));
+
+    await expect(service.enqueueGeneration(speech)).rejects.toMatchObject({
+      code: 'CONTENT_CHECK_UNAVAILABLE',
+      status: 503,
+    });
+    expect(repo['create']).not.toHaveBeenCalled();
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('reads the words and the style, once, and lets an allowed request through', async () => {
+    const { judge, service } = gated(fakeJudge());
+
+    await service.enqueueGeneration(speech);
+    await service.enqueueGeneration(speech);
+
+    expect(judge.judge).toHaveBeenCalledTimes(1);
+    expect(judge.judge).toHaveBeenCalledWith(
+      expect.objectContaining({ texts: [speech.prompt, speech.style], pictures: [] }),
+    );
+    expect(repo['create']).toHaveBeenCalledTimes(2);
+  });
+
+  it('checks a retry again, before the successor row', async () => {
+    const { service } = gated(fakeJudge(refusing));
+
+    await expect(service.retryGenerationForUser('gen-1', 'user-1')).rejects.toMatchObject({
+      code: 'CONTENT_NOT_ALLOWED',
+    });
+    expect(repo['createSuccessor']).not.toHaveBeenCalled();
+    expect(execute).not.toHaveBeenCalled();
   });
 });

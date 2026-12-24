@@ -445,7 +445,7 @@ export const ZH_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'voices-and-billing',
           heading: '声音、可用性与计费',
           paragraphs: [
-            '声音来自由运营方选定的 Gemini 或 OpenAI 文字转语音模型。朗读是一项方案功能；如果尚未指定声音，按钮会直接告诉你，而不是悄无声息地失败。生成失败的部分不会收费。',
+            '声音来自 Grok（xAI）和 Gemini（Google）的文字转语音模型。先由 Grok 朗读，它无法应答时改由 Gemini 朗读。在设置中选择 Gemini 的声音会让 Gemini 排在前面，运营方也可以调整顺序。朗读是一项方案功能；如果没有可用的声音，按钮会直接告诉你，而不是悄无声息地失败。生成失败的部分不会收费。',
           ],
         },
       ],
@@ -453,7 +453,7 @@ export const ZH_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: '朗读用的是我浏览器的声音吗？',
           answer:
-            '不是。语音由服务器上的 Gemini 或 OpenAI 文字转语音模型生成，因此在每台设备、每个浏览器上听起来都一样。',
+            '不是。语音由服务器上的 Grok 或 Gemini 语音模型生成，因此不依赖你设备或浏览器内置的声音。',
         },
         {
           question: '它能朗读很长的回答吗？',
@@ -499,7 +499,7 @@ export const ZH_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'prompts-sizes-and-edits',
           heading: '提示词、尺寸与编辑',
           paragraphs: [
-            '提示词最长 4,000 个字符，图像尺寸可在 256 到 4,096 像素之间选择。附上一张最大 25 MB 的参考图，就能编辑现有图片，而不必从头开始。图像生成是付费方案功能，在独立的维度上计量，与聊天 token 分开。',
+            '提示词最长 4,000 个字符。图像每边最小 256 像素，长边最大 2,048 像素，运营方可以提高这一上限。附上一张最大 25 MB 的参考图，就能编辑现有图片，而不必从头开始。付费方案包含图像生成；在 Free 方案中，只要你持有按量付费额度即可使用。它与聊天 token 分开计量。',
           ],
         },
       ],
@@ -516,7 +516,8 @@ export const ZH_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         },
         {
           question: '免费方案能使用图像生成吗？',
-          answer: '图像生成是付费方案功能，与聊天分开计量。价格页面列出了哪些方案包含这项功能。',
+          answer:
+            '付费方案包含该功能。在 Free 方案中，只要你持有按量付费额度即可解锁，每张图片从该额度中支付。',
         },
       ],
       productNote:
@@ -552,7 +553,7 @@ export const ZH_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'what-you-can-make',
           heading: '图片、视频和音频',
           paragraphs: [
-            '图片来自 Gemini、OpenAI 或 xAI 的图片模型,视频来自 Veo 或 Grok Imagine,音频可以是语音(OpenAI 或 Gemini 的声音)或短音乐(Gemini Lyria)。可用的模型取决于运营方接入了什么。聊天模型可以指定模型,但只能是平台已知列表中的模型;其他情况会回退到默认模型。',
+            '图片来自 Gemini、OpenAI 或 xAI 的图片模型，短视频片段来自 Google（Veo 或 Gemini Omni）或 Grok Imagine，音频可以是语音（Grok 或 Gemini 的声音）或短音乐（Google Lyria）。可用的模型取决于运营方接入了什么。聊天模型可以指定模型，但只能是平台已知列表中的模型；其他情况会回退到默认模型。',
           ],
         },
         {
@@ -560,6 +561,13 @@ export const ZH_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           heading: '等待、限制与费用',
           paragraphs: [
             '生成与其他生成一样计量:从你的套餐额度或按量付费余额中扣除,两者都不足时会被拒绝。生成媒体的这一轮不会逐字流式输出,因为模型需要等待结果。一次回答最多生成两项,对比视图中一条消息最多生成三项,每一项的等待时间都有上限。',
+          ],
+        },
+        {
+          id: 'provider-tools',
+          heading: 'OpenAI 自带的搜索和代码工具',
+          paragraphs: [
+            '在付费方案中，部分 GPT 模型在回答时还可以使用 OpenAI 自带的联网搜索或代码工具。每次使用从你的额度中支付。如果 Research 已经搜索过，就不会再用该工具搜索一次。这些工具不会在仅本地或隐私优先的对话中使用，编程代理也不使用。',
           ],
         },
       ],

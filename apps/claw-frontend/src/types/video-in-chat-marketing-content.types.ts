@@ -1,3 +1,6 @@
+import type { Locale } from '@/enums/locale.enum';
+import type { TextDirection } from '@/enums/text-direction.enum';
+
 /** One titled paragraph: something the visitor gets, a step, a kind of video, a limit or a price rule. */
 export type VideoInChatMarketingItem = {
   title: string;
@@ -8,6 +11,35 @@ export type VideoInChatMarketingItem = {
 export type VideoInChatMarketingFaqEntry = {
   question: string;
   answer: string;
+};
+
+/** One video the product made: the file, and the words spoken in it, in their own language. */
+export type VideoInChatDemo = {
+  id: string;
+  src: string;
+  posterSrc: string;
+  width: number;
+  height: number;
+  /** The file's length as a clock, `0:10`; the structured data reads its seconds from it. */
+  durationLabel: string;
+  spokenLang: string;
+  spokenDir: TextDirection;
+  spokenLines: readonly string[];
+};
+
+/** A screenshot with its true pixel size, so the page reserves its box. */
+export type VideoInChatShot = {
+  src: string;
+  width: number;
+  height: number;
+};
+
+export type VideoInChatShowcaseProps = {
+  content: VideoInChatMarketingDictionary;
+};
+
+export type VideoInChatTeaserProps = {
+  locale: Locale;
 };
 
 /**
@@ -48,6 +80,20 @@ export type VideoInChatMarketingDictionary = {
   cost: readonly VideoInChatMarketingItem[];
   faqTitle: string;
   faq: readonly VideoInChatMarketingFaqEntry[];
+  /** The two videos the product made, shown as they came out. */
+  demoTitle: string;
+  demoIntro: string;
+  filmedDemoTitle: string;
+  filmedDemoBody: string;
+  drawnDemoTitle: string;
+  drawnDemoBody: string;
+  transcriptLabel: string;
+  /** The real screenshots of the video card in chat. */
+  shotsTitle: string;
+  filmedShotAlt: string;
+  filmedShotCaption: string;
+  drawnShotAlt: string;
+  drawnShotCaption: string;
   closingTitle: string;
   closingBody: string;
 };

@@ -38,6 +38,7 @@ import {
 import { lookupOptional } from '../utilities/video-project-lookup.utility';
 import { keepUntil } from '../utilities/video-project-money.utility';
 import { shotRequestId } from '../utilities/video-project-units.utility';
+import { reachedPlanLimit } from '../utilities/video-project-plan-limit.utility';
 import { VideoProjectShotBooker } from './video-project-shot-booker.manager';
 
 /**
@@ -83,6 +84,8 @@ export class VideoProjectShotsManager {
     for (let step = 0; step < SCENE_STEP_LIMIT; step += 1) {
       if ((await ctx.check()) === 'STOP') return 'STOP';
       const project = await ctx.project();
+      // The monthly plan limit ends the whole project: no other vendor, no drawn replacement.
+      if (reachedPlanLimit(project.shots)) return 'DONE';
       const rows = project.shots.filter((shot) => shot.sceneId === sceneId);
       const filmed = rows.find((shot) => shot.kind === VideoShotKind.FILMED);
       const drawn = rows.find((shot) => shot.kind === VideoShotKind.DRAWN);
@@ -272,7 +275,12 @@ export class VideoProjectShotsManager {
         return;
       }
       case 'REFUSED':
-        await this.store.markFailed(row.id, VIDEO_END_CODES.VENDOR_REFUSED);
+        await this.store.markFailed(
+          row.id,
+          outcome.reason === VIDEO_END_CODES.PLAN_LIMIT
+            ? VIDEO_END_CODES.PLAN_LIMIT
+            : VIDEO_END_CODES.VENDOR_REFUSED,
+        );
         return;
       case 'FAILED':
         await this.store.markFailed(row.id, VIDEO_END_CODES.VENDOR_FAILED);

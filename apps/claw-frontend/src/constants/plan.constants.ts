@@ -208,3 +208,6 @@ export const PLAN_FORM_ERROR_ALIASES: Readonly<Record<string, string>> = {
 
 /** Upper bound on the per-call token caps, matching the auth-service DTOs. */
 export const PLAN_CALL_TOKEN_LIMIT = 10_000_000;
+
+// invariant(wire): the bound of the auth-service plan DTO for the monthly cost ceiling, micro-USD ($1,000).
+export const PLAN_MONTHLY_COST_CEILING_LIMIT_MICRO_USD = 1_000_000_000;

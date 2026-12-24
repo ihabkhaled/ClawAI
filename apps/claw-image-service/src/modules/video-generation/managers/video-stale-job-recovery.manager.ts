@@ -6,12 +6,15 @@ import {
 } from '@nestjs/common';
 
 import { VideoFailureCode } from '../../../common/enums';
+import { MEDIA_SETTING_KEYS } from '../../tunable-settings/constants/media-setting-keys.constants';
+import { MediaSettingsService } from '../../tunable-settings/services/media-settings.service';
 import { videoFailureMessage } from '../constants/video-failure.constants';
 import {
-  VIDEO_STALE_AFTER_MS,
+  MS_PER_SECOND,
   VIDEO_STALE_SWEEP_INTERVAL_MS,
 } from '../constants/video-generation.constants';
 import { VideoGenerationRepository } from '../repositories/video-generation.repository';
+import { isResumableVideoRow } from '../utilities/video-resume.utility';
 import { VideoExecutionManager } from './video-execution.manager';
 
 /**
@@ -19,11 +22,11 @@ import { VideoExecutionManager } from './video-execution.manager';
  *
  * A generation runs fire-and-forget inside the process that accepted it, so a
  * restart mid-job would leave the row GENERATING forever and the PAYG hold open.
- * At boot every running row belongs to the dead process (image-service runs one
- * replica), and on a bounded interval a row untouched past the wait budget plus a
- * margin is one too. Each row goes through ONE conditional write, so a live
- * completion, failure or cancel that lands first always wins; only rows this
- * sweep actually moved get their hold released (never finalized).
+ * A running job touches its row; one quiet for the lease is dead, at boot and on a
+ * bounded interval alike. A dead row whose job the vendor keeps is left for the
+ * service to resume while its hold has time. Each row goes through ONE conditional
+ * write, so a live completion, failure or cancel that lands first always wins; only
+ * rows this sweep actually moved get their hold released (never finalized).
  */
 @Injectable()
 export class VideoStaleJobRecoveryManager implements OnApplicationBootstrap, OnModuleDestroy {
@@ -34,12 +37,13 @@ export class VideoStaleJobRecoveryManager implements OnApplicationBootstrap, OnM
   constructor(
     private readonly repository: VideoGenerationRepository,
     private readonly execution: VideoExecutionManager,
+    private readonly settings: MediaSettingsService,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
-    await this.sweep(0);
+    await this.sweep(this.leaseMs());
     this.timer = setInterval(() => {
-      void this.sweep(VIDEO_STALE_AFTER_MS);
+      void this.sweep(this.leaseMs());
     }, VIDEO_STALE_SWEEP_INTERVAL_MS);
     // Never keep the process alive just for this timer.
     this.timer.unref();
@@ -50,6 +54,10 @@ export class VideoStaleJobRecoveryManager implements OnApplicationBootstrap, OnM
       clearInterval(this.timer);
       this.timer = undefined;
     }
+  }
+
+  private leaseMs(): number {
+    return this.settings.readMediaNumber(MEDIA_SETTING_KEYS.videoClipLeaseSeconds) * MS_PER_SECOND;
   }
 
   /** One bounded, single-flight pass. Never throws; returns how many rows it timed out. */
@@ -63,6 +71,9 @@ export class VideoStaleJobRecoveryManager implements OnApplicationBootstrap, OnM
       const stale = await this.repository.findStale(cutoff);
       let recovered = 0;
       for (const row of stale) {
+        if (isResumableVideoRow(row, Date.now())) {
+          continue;
+        }
         const code = VideoFailureCode.GENERATION_INTERRUPTED;
         const moved = await this.repository.timeOutIfStale(row.id, cutoff, {
           errorCode: code,

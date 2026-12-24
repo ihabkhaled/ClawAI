@@ -99,7 +99,11 @@ export const videoProjectEn: VideoProjectLocaleTranslation = {
     given: '{amount} was given back to your credit.',
     place: 'Your free video for this month was given back.',
   },
-  statusUnknown: 'The state of this video could not be read. Reload the page to check it.',
+  readFailures: {
+    temporary: "This video's status could not be read just now. Try again in a moment.",
+    off: 'Videos are switched off for now. Your video will show here again when they are back on.',
+    gone: 'This video is no longer available.',
+  },
   actionFailures: {
     generic: 'That did not go through. Try again in a moment.',
     quoteExpired: 'This price has expired. Ask for the video again in the chat to get a new price.',
@@ -112,9 +116,11 @@ export const videoProjectEn: VideoProjectLocaleTranslation = {
     videoCredit:
       'Filmed AI video, paid from your monthly credit. Larger videos show the price and wait for you to press Start.',
     freeVideo: 'A free drawn video each month, with a small ClawAI end card.',
-    serviceFee: 'Prices for filmed video, pictures and music already include our service fee.',
+    mediaNote:
+      'Read aloud, pictures, short video clips and music are paid from your credit, by use.',
+    serviceFee: 'Prices for video, pictures and music already include our service fee.',
     vendorSearchNote:
-      'Web search and code tools from the AI provider are optional and charged per use from your credit. They are never used inside Research.',
+      'On paid plans, some answers use the AI provider’s own web search or code tools, and each use is charged from your credit.',
     faqQuestion: 'What does a video cost?',
     faqAnswer:
       'Filmed AI video, paid from your monthly credit. Larger videos show the price and wait for you to press Start. Prices for filmed video, pictures and music already include our service fee.',

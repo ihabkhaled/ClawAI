@@ -204,6 +204,7 @@ export const LINKED_MEDIA_REFUSAL_REASONS: Readonly<Record<MediaWatchRefusal, st
 };
 export const LINKED_MEDIA_TRANSCRIPT_REASONS: Readonly<Record<MediaTranscriptRefusal, string>> = {
   [MediaTranscriptRefusal.NO_CREDIT]: 'The user has to add credit.',
+  [MediaTranscriptRefusal.PLAN_LIMIT]: "The user reached this month's usage limit of the plan.",
   [MediaTranscriptRefusal.CREDIT_CHECK_UNAVAILABLE]:
     'The credit check could not run. Try again later.',
 };
@@ -235,6 +236,7 @@ export const SEARCHED_VIDEOS_NOTE =
 /** file-service's credit refusal codes on the ingestion state, as this service names them. */
 export const FILE_CREDIT_REFUSALS: Readonly<Record<string, MediaTranscriptRefusal>> = {
   INSUFFICIENT_CREDIT: MediaTranscriptRefusal.NO_CREDIT,
+  PROVIDER_COST_BUDGET_EXCEEDED: MediaTranscriptRefusal.PLAN_LIMIT,
   CREDIT_CHECK_UNAVAILABLE: MediaTranscriptRefusal.CREDIT_CHECK_UNAVAILABLE,
 };
 

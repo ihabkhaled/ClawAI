@@ -10,6 +10,10 @@ import {
 } from '@claw/shared-settings';
 
 import { audioSettingDefinitions } from '../../audio-generation/settings/audio.settings';
+import {
+  MEDIA_START_CHECK_MAX_SECONDS,
+  MEDIA_START_DEADLINE_MAX_SECONDS,
+} from '../../content-safety/constants/content-safety.constants';
 import { DECISION_DEFAULT_MODEL } from '../../media-judge/media-judge.constants';
 import { OPENROUTER_VIDEO_FALLBACK_LIMITS } from '../../video-generation/constants/openrouter-video.constants';
 import { MEDIA_SETTING_KEYS as KEY } from '../constants/media-setting-keys.constants';
@@ -309,6 +313,36 @@ export const mediaSettings = defineRegistry(
       group: videoLimits,
       description: 'How often a running shot asks the vendor whether it is ready.',
     }),
+    videoClipHeartbeatSeconds: intSetting({
+      key: KEY.videoClipHeartbeatSeconds,
+      unit: 'seconds',
+      default: 10,
+      min: 5,
+      max: 15,
+      group: videoLimits,
+      description:
+        'How often a running video clip job marks itself as alive, so no other copy of the service takes it over.',
+    }),
+    videoClipLeaseSeconds: intSetting({
+      key: KEY.videoClipLeaseSeconds,
+      unit: 'seconds',
+      default: 45,
+      min: 45,
+      max: 300,
+      group: videoLimits,
+      description:
+        'A clip job quiet this long is treated as dead: it is resumed if the vendor still keeps it, otherwise ended and the held credit returned.',
+    }),
+    videoClipResumeScanSeconds: intSetting({
+      key: KEY.videoClipResumeScanSeconds,
+      unit: 'seconds',
+      default: 15,
+      min: 5,
+      max: 60,
+      group: videoLimits,
+      description:
+        'How often the service looks for video clips left behind by a restart and continues them.',
+    }),
     videoQueueLimit: intSetting({
       key: KEY.videoQueueLimit,
       unit: 'jobs',
@@ -317,6 +351,16 @@ export const mediaSettings = defineRegistry(
       max: 100,
       group: videoLimits,
       description: 'Video jobs waiting at once; a new one past this is refused.',
+    }),
+    videoMaxPicturesPerVideo: intSetting({
+      key: KEY.videoMaxPicturesPerVideo,
+      unit: 'pictures',
+      default: 4,
+      min: 0,
+      max: 12,
+      group: videoLimits,
+      description:
+        'Most generated pictures in one drawn video; 0 turns them off. Each is paid from credit and counted in the price shown before the video starts.',
     }),
     videoShotKeepDays: intSetting({
       key: KEY.videoShotKeepDays,
@@ -598,6 +642,26 @@ export const mediaSettings = defineRegistry(
       group: switches,
       description:
         'How long the content check waits for its connector key. A lookup that takes longer counts as no answer; the check is never skipped.',
+    }),
+    safetyStartCheckSeconds: intSetting({
+      key: KEY.safetyStartCheckSeconds,
+      unit: 'seconds',
+      default: 20,
+      min: 5,
+      max: MEDIA_START_CHECK_MAX_SECONDS,
+      group: switches,
+      description:
+        'The most the whole content check may take while someone waits for a picture, video, voice or song to start. It stays below the time chat waits, so nothing is made after chat has said it failed.',
+    }),
+    safetyStartDeadlineSeconds: intSetting({
+      key: KEY.safetyStartDeadlineSeconds,
+      unit: 'seconds',
+      default: 27,
+      min: MEDIA_START_CHECK_MAX_SECONDS + 1,
+      max: MEDIA_START_DEADLINE_MAX_SECONDS,
+      group: switches,
+      description:
+        'A request to make a picture, video, voice or song that is not accepted within this time is refused, and nothing is made or charged. It stays just below the time chat waits.',
     }),
     safetyCacheMaxEntries: intSetting({
       key: KEY.safetyCacheMaxEntries,

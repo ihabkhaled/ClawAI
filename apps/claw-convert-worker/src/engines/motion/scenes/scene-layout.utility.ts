@@ -159,6 +159,7 @@ function build(
   lineHeight: number,
 ): FittedText {
   const scripts = scriptsIn(text);
+  ctx.smallest.value = Math.min(ctx.smallest.value, size);
   if (lines.some((line) => mixesScripts(line))) {
     ctx.shaped.value = true;
     ctx.warnings.add(SceneWarning.MIXED_SCRIPT);

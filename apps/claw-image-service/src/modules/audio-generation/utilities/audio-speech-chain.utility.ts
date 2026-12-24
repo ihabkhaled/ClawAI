@@ -18,6 +18,7 @@ import type {
   AudioSpeechChainEntry,
   AudioSpeechChainWire,
 } from '../types/audio-speech-chain.types';
+import { openRouterVoiceCatalog, openRouterVoiceFor } from './openrouter-speech-voice.utility';
 
 /**
  * The list entry a speech model id stands for, or undefined for an id no adapter serves:
@@ -33,7 +34,14 @@ export function speechEntryOfModel(model: string): AudioSpeechChainEntry | undef
     return { provider: AUDIO_PROVIDER_GEMINI, model: id, voiceCatalog: AUDIO_GEMINI_VOICE_CATALOG };
   }
   if (id.includes(AUDIO_OPENROUTER_MODEL_SEPARATOR)) {
-    return { provider: AUDIO_PROVIDER_OPENROUTER, model: id };
+    const catalog = openRouterVoiceCatalog(id);
+    return {
+      provider: AUDIO_PROVIDER_OPENROUTER,
+      model: id,
+      ...(catalog === undefined
+        ? {}
+        : { vendorVoices: catalog.voices, defaultVoice: catalog.defaultVoice }),
+    };
   }
   return undefined;
 }
@@ -54,8 +62,9 @@ export function speechChainOfModels(models: readonly string[]): AudioSpeechChain
 
 /**
  * The voice an entry speaks with. A Gemini entry takes the user's pick when it is a Gemini voice,
- * else Kore. A vendor with its own voice list takes the pick when it is on that list. Anything
- * else is empty: the vendor's default voice speaks, and a voice name another vendor owns is never sent.
+ * else Kore. A vendor with its own voice list takes the pick when it is on that list, else the
+ * entry's default (OpenRouter needs a voice). Anything else is empty, and a voice name another
+ * vendor owns is never sent.
  */
 export function speechVoiceForEntry(entry: AudioSpeechChainEntry, picked: string): string {
   const voice = picked.trim();
@@ -63,7 +72,29 @@ export function speechVoiceForEntry(entry: AudioSpeechChainEntry, picked: string
     return resolveTtsVoice(entry.voiceCatalog, voice.length === 0 ? null : voice) ?? '';
   }
   const own = entry.vendorVoices?.find((name) => name.toLowerCase() === voice.toLowerCase());
-  return own ?? '';
+  return own ?? entry.defaultVoice ?? '';
+}
+
+/**
+ * The voice stored for a request that names ONE vendor: the pick when that model has it, else the
+ * vendor's default, so a model-written word like "calm" never reaches a vendor. Null: the vendor's
+ * default speaks and we do not name it here.
+ */
+export function vendorVoiceFor(
+  provider: string,
+  model: string,
+  picked: string | null,
+): string | null {
+  const connector = AUDIO_PROVIDER_CONNECTORS.get(provider);
+  if (connector === undefined) {
+    return null;
+  }
+  const shared = resolveTtsVoice(connector, picked);
+  if (shared !== undefined) {
+    return shared;
+  }
+  const entry = speechEntryOfModel(model);
+  return entry?.provider === provider ? speechVoiceForEntry(entry, picked ?? '') || null : null;
 }
 
 /** The voice that really spoke: the one sent, else the vendor's default when it is known. */
@@ -92,4 +123,11 @@ export function speechChainWire(
           },
         ];
   });
+}
+
+/** What the adapter really sends: OpenRouter swaps a voice the model lacks for the model's default. */
+export function sentVoiceOf(input: { provider: string; model: string; voice: string }): string {
+  return input.provider === AUDIO_PROVIDER_OPENROUTER
+    ? openRouterVoiceFor(input.model, input.voice)
+    : input.voice;
 }

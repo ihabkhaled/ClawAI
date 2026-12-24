@@ -56,12 +56,10 @@ export const MARKETING_SCENES: Record<MarketingSceneId, MarketingSceneAsset> = {
   [MarketingSceneId.THREAD_REVIEW]: desktopScene(MarketingSceneId.THREAD_REVIEW),
   [MarketingSceneId.NOTIFICATIONS_PANEL]: desktopScene(MarketingSceneId.NOTIFICATIONS_PANEL),
   [MarketingSceneId.TOUR_CARD]: desktopScene(MarketingSceneId.TOUR_CARD),
-  [MarketingSceneId.DASHBOARD]: desktopScene(MarketingSceneId.DASHBOARD),
   [MarketingSceneId.OBSERVABILITY_CONSUMPTION]: desktopScene(
     MarketingSceneId.OBSERVABILITY_CONSUMPTION,
   ),
   [MarketingSceneId.MOBILE_CHAT]: mobileScene(MarketingSceneId.MOBILE_CHAT),
-  [MarketingSceneId.MOBILE_DASHBOARD]: mobileScene(MarketingSceneId.MOBILE_DASHBOARD),
   [MarketingSceneId.LINKS_WATCHED_VIDEO]: linksScene(MarketingSceneId.LINKS_WATCHED_VIDEO, 860),
   [MarketingSceneId.LINKS_CAPTIONS_ANSWER]: linksScene(MarketingSceneId.LINKS_CAPTIONS_ANSWER, 848),
   [MarketingSceneId.FILES_CONVERTED]: filesScene(MarketingSceneId.FILES_CONVERTED, 496),
@@ -71,7 +69,6 @@ export const MARKETING_SCENES: Record<MarketingSceneId, MarketingSceneAsset> = {
 /** Phone screenshots are narrow; the figure caps their width so they do not stretch. */
 export const MARKETING_MOBILE_SCENES: ReadonlySet<MarketingSceneId> = new Set([
   MarketingSceneId.MOBILE_CHAT,
-  MarketingSceneId.MOBILE_DASHBOARD,
 ]);
 
 export const MARKETING_FIGURE_SIZES = '(min-width: 1024px) 560px, (min-width: 640px) 50vw, 100vw';
@@ -205,7 +202,6 @@ export const MARKETING_PAGE_SCENES: Record<MarketingScenePage, ReadonlyArray<Mar
     MarketingSceneId.CHAT_CONVERSATION,
     MarketingSceneId.CHAT_MODEL_PICKER,
     MarketingSceneId.COMPARE_SETUP,
-    MarketingSceneId.DASHBOARD,
   ],
   [MarketingScenePage.FEATURES_HUB]: [
     MarketingSceneId.CHAT_CONVERSATION,
@@ -214,11 +210,9 @@ export const MARKETING_PAGE_SCENES: Record<MarketingScenePage, ReadonlyArray<Mar
     MarketingSceneId.FILES,
     MarketingSceneId.CONNECTORS,
     MarketingSceneId.MOBILE_CHAT,
-    MarketingSceneId.MOBILE_DASHBOARD,
   ],
   [MarketingScenePage.HOW_IT_WORKS]: [
     MarketingSceneId.TOUR_CARD,
-    MarketingSceneId.DASHBOARD,
     MarketingSceneId.CHAT_MODEL_PICKER,
     MarketingSceneId.CHAT_CONVERSATION,
     MarketingSceneId.CHAT_CONTEXT_MENU,

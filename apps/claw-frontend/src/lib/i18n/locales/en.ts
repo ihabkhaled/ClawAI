@@ -744,6 +744,9 @@ export const en: TranslationDictionary = {
       monthlyTokensTitle: "You have used this month's tokens",
       monthlyTokensBody:
         'Your monthly token allowance is spent. It resets at the start of next month, or you can move to a larger plan now.',
+      planUsageTitle: "You have reached this month's usage limit",
+      planUsageBody:
+        "You have reached this month's usage limit of your plan. It resets at the start of next month, or you can move to a larger plan now.",
       dailyChatsTitle: 'You have started enough chats today',
       dailyChatsBody:
         'Your plan allows a set number of new conversations per day. Continue in an existing thread, or move to a larger plan.',
@@ -1295,6 +1298,7 @@ export const en: TranslationDictionary = {
       dailyTokenLimitExceeded: 'You have exceeded your daily token limit.',
       weeklyTokenLimitExceeded: 'You have exceeded your weekly token limit.',
       monthlyTokenLimitExceeded: 'You have exceeded your monthly token limit.',
+      planUsageLimitReached: "You have reached this month's usage limit of your plan.",
       dailyChatLimitExceeded: 'You have exceeded your daily chat thread limit.',
       dailyMessageLimitExceeded: 'You have exceeded your daily message limit.',
       workspaceConnectionLimitExceeded: 'You have reached your workspace connection limit.',
@@ -1402,7 +1406,7 @@ export const en: TranslationDictionary = {
       paintingOn: 'Painting on',
       paintingOff: 'Painting off',
       refusal: {
-        title: 'The masked edit was not applied',
+        title: 'Nothing was made',
         invalid: 'The mask does not match the image. Draw it again, then send.',
         notSupported:
           'The selected model cannot edit part of an image. Pick an image editing model that supports masks, or send without a mask.',
@@ -1413,7 +1417,10 @@ export const en: TranslationDictionary = {
         contentNotAllowed:
           'This request asks for content we do not make: sexual content involving real people, or sexual, abusive or exploitative content involving minors.',
         contentCheckUnavailable:
-          'The safety check is not available right now, so the video was not started and nothing was charged. Try again shortly.',
+          'The safety check is not available right now, so nothing was started and nothing was charged. Try again shortly.',
+        afterResultTitle: 'Only part of your request was made',
+        afterResultUnavailable:
+          'The safety check is not available right now, so the rest was not started. What was already made is below. Try again shortly.',
       },
     },
     attachFiles: 'Attach Files',
@@ -2661,6 +2668,14 @@ export const en: TranslationDictionary = {
     userUsageCreditsMonth: 'Month',
     userUsageCreditsConsumed: 'Consumed',
     userUsageCreditsEntries: 'Ledger entries',
+    userUsageCostHeading: 'Provider cost this month',
+    userUsageCostSpent: 'Real cost',
+    userUsageCostCeiling: 'Plan ceiling',
+    userUsageCostNoCeiling: 'No ceiling',
+    userUsageCostPlan: 'Plan: {plan}',
+    userUsageCostNoPlan: 'No plan limit applies to this account.',
+    userUsageCostNote:
+      'Settled provider calls since the 1st of the month (UTC). Calls paid from the user’s own credit are not counted.',
     userStatisticsGeneratedAt: 'Measured at {timestamp}',
     userSubscriptionAction: 'Subscription & billing',
     userSubscriptionDialogTitle: 'Subscription and billing',
@@ -5268,7 +5283,7 @@ export const en: TranslationDictionary = {
     form: {
       monthlyFairUseCeiling: 'Monthly fair-use ceiling (micro-USD)',
       monthlyFairUseCeilingHelp:
-        'Cap on total monthly spend across ALL providers, local models included, in micro-USD (1,000,000 = $1.00). Leave blank for no ceiling. This is not the connector credit — that is set below as a share of the price.',
+        'Monthly cap on the real AI provider cost of one user on this plan, in micro-USD (1,000,000 = $1.00). A user who reaches it is stopped until next month, even with tokens left. Leave blank for no ceiling. This is not the connector credit — that is set below as a share of the price.',
       paygCreditPercent: 'Connector credit rate (basis points)',
       paygCreditPercentHelp:
         "Share of this plan's monthly price that becomes connector credit. 3000 = 30%. A plan priced at $0 grants no credit, whatever the rate.",

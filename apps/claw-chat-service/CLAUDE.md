@@ -1431,6 +1431,16 @@ See rule 41 item 15 and the `## Update — 2026-09-24` section of ADR-118.
 Length, shape and size go to image-service exactly as asked, from the router path and from the `generate_video` tool. The planner knows
 the platform makes media (`RESEARCH_PLANNER_MEDIA_RULE`). Details: [service guide](../../docs/04-backend/service-guide-chat.md).
 
+**One scene is one clip (`VideoGenerationManager.makeVideo`).** Do not send a VIDEO turn to the project path first again: on
+1.334.1 "5 seconds, 480p" became two shots and 6 paid seconds. A project is used only for a voice over, music or a drawn
+look (router `media`), several scenes (the shot planner's `"scenes"`, read from meaning, never a word list), or a length
+image-service refuses for one clip. When the user named seconds, `fitStoryboardSeconds` makes the storyboard add up to them
+and the reply says so when it cannot.
+
+The `generate_video` tool follows the same rule (`MediaToolLoopManager.generate`): `withAskedClipWishes` puts the user's
+seconds, size and shape over whatever the calling model sent, and `VideoProjectDispatchManager.fromToolCall` makes a project
+for a voice, music, a drawn look, `"scenes":"several"` or more than 15 s, at most one per answer.
+
 ## Every lane gets the media its own model can read (ADR-120, 2026-09-25)
 
 The model the user picked is **not** assumed to be the media executor. Per lane
@@ -1756,6 +1766,9 @@ errorCode }`. `NONE` = never read, or the stored reading is of other text.
   job window). A **timeout is retried once on the same candidate**, then the next
   candidate; a rejection moves on at once. A key-less provider is skipped before
   any hold.
+- **OpenRouter voice** (2026-12-24): OpenRouter refuses a call with no voice, so `speechVoiceFor`
+  sends the pick when the model has it, else the model default (`OPENROUTER_SPEECH_VOICES`, the same
+  lists as image-service: change both together). A refusal logs the vendor's words, short and redacted.
 - **Rate limits** (2026-09-25; live: Gemini 429 in 339 ms with 3 segments in
   flight, OpenAI fallback out of quota, segment dropped → PARTIAL). A Gemini 429 /
   `RESOURCE_EXHAUSTED` or an OpenAI 429 that is not `insufficient_quota` is
@@ -2363,7 +2376,7 @@ request that has a thread sends `threadId` (AUTO, explicit modes, context-gatewa
 - **Evidence is fitted, always.** Anything the enricher or search-first puts in a prompt goes through `fitSourcesToResearchBudget` (45% of the window, `EVIDENCE_FIT_BUDGET_SHARE`). Enricher: 10 results, 6 parallel fetches, ceilings 6,000 / 8,000 chars; assumed window 16,384 tokens when the caller does not know the model's (`RESEARCH_ENRICHER_ASSUMED_WINDOW_TOKENS`).
 - **`providers[]` and `mode`** (ADR-210) are optional on the wire: `parseGatewayProviders` returns `[]` for the old shape. `SEARCH_DONE` narration carries `providers` / `providerCount`. Never derive `searchRequestCount` from `providers.length`.
 - **`web_search` tool** (`executeResearchWebSearch`): configured providers through the gateway; the hosted Ollama search only when research-service is down or has no provider. Chat records no `WEB_SEARCH` unit on the research path (research-service records one per provider call); only the hosted fallback records one. A turn's tool calls run in parallel, limit `RESEARCH_TOOL_CALL_PARALLEL_LIMIT` (4), `mapWithConcurrency` keeps the model's call order and ids.
-- **Search-first** is skipped when the turn already carries research evidence (it would search twice).
+- **Search-first** is skipped when the turn already carries research evidence or a research run (it would search twice), with research off, and on a connected-app turn unless the user picked a search mode (then without private-looking words).
 - **New wire fields are optional and sent only when set** (`researchEngineFields` in `runResearch`): `threadId`, `queries`, `languages`, `depth`, `round`, `excludeUrls`. Empty lists are left off, so old callers send the old body. `bundle.stats` and the item provenance fields (`query`, `round`, `contentHash`, `reusedFromRunId`) are read defensively.
 - Tests: `research-gateway.utility.spec.ts`, `research-gateway-parity.spec.ts`, `research-wait-before-model.spec.ts`, `research-web-search-tool.utility.spec.ts`, `bounded-parallel.utility.spec.ts`, `research-client.utility.spec.ts`.
 
@@ -2443,6 +2456,15 @@ mimeType, durationSec, no bytes, no link) as the tool result to the SAME model.
 
 - Plan gate and metering stay in the media services; the loop also checks the plan so a plan without media never
   sees the tools, and a clear media request still gets the existing upgrade notice (`planRefusal`).
+- A content-check refusal at start (422 `CONTENT_NOT_ALLOWED`, 503 `CONTENT_CHECK_UNAVAILABLE`, any kind) is
+  carried as `MediaStartOutcome.contentRefusal`. The loop tries no other provider or call, asks the model nothing
+  more, and answers with `imageMaskRefusal` (the translated notice). `generateDirect` returns it as
+  `contentRefusal`. A Compare lane stores the same `image_mask_refusal` metadata; a lab keeps its answer and
+  stores `metadata.mediaContentRefusal`, shown under it (a repair keeps it).
+  If media was already made in that answer, the refusal is marked `afterResult` and the stored text speaks only
+  about the rest (`MEDIA_REFUSAL_AFTER_RESULT_TEXT`); never say "nothing was made or charged" then.
+- A fast-path escalation reads `executionContext` (search-first results and `ownSearchRan` included) with the full
+  citations, so it never pays for a second search.
 - The answer stays a normal metered chat answer: media rides as `LlmResponse.mediaGenerations`, NOT as
   `imageGenerationId` (which marks a generation turn and skips token accounting).
 - Limits: 3 tool rounds, 2 calls per answer, 3 generations per user message across Compare lanes, polls bounded per
@@ -2607,13 +2629,13 @@ OpenAI's speech models close on 2027-01-06 and the owner wants the best voice fi
   rule. So the two thin vendor calls (xAI `POST /tts`, OpenRouter `POST /audio/speech`, same wire as the image-service adapters) live
   in `SpeechProviderClient`, and the ORDER, the one thing that must not exist twice, is shared through the endpoint above.
 - **Voice.** The user's saved voice (Gemini or OpenAI catalog) is kept: `preferVoiceOwner` puts the provider that owns that voice
-  first, so a user who picked "Puck" still hears Puck. Without a pick Grok reads as `eve` and ElevenLabs with its own default voice
+  first, so a user who picked "Puck" still hears Puck. Without a pick Grok reads as `eve` and ElevenLabs with `sarah` (OpenRouter needs a voice)
   (`speechVoiceFor`). The player's speed is the browser's; there is no server speed preference.
 - **Money.** xAI and OpenRouter bill the characters sent (`ttsCharacters`, price rows `GROK grok-tts` and `OPENROUTER
 elevenlabs/eleven-v4-turbo` in the routing seed), settled only after the store, one charge per audio made: a failed attempt
   releases its hold before the next voice starts (distinct requestId per attempt), exactly as for Gemini and OpenAI. Speech
   carries no margin (owner decision); chat adds none.
-- **Not proven without a real vendor call**: that `api.x.ai` serves `/tts`, that OpenRouter accepts the ElevenLabs id with no voice,
+- **Not proven without a real vendor call**: that `api.x.ai` serves `/tts`, that OpenRouter accepts the ElevenLabs id with the voice we send,
   first-sound latency of Grok and ElevenLabs against Gemini, the characters-per-request limit of ElevenLabs (segments are at most
   600 characters), and the MP3 containers playing in every browser.
 
@@ -3080,9 +3102,17 @@ timeout, cut connection on a non-READ call) is told as "not known, may have happ
 The full description is in the [service guide](../../docs/04-backend/service-guide-chat.md), sections "Vendor tools", "Video projects
 from chat" and "Unconfirmed settles". When you change code here:
 
+- Research off (`NONE` or absent) means nothing searches, and a connected-app turn gets no automatic search and no vendor search. Ask `utilities/turn-web-search.utility.ts`; never read `researchRequested` alone. It reads the research choice on the USER message, so a surface that
+  offers vendor tools must store it (Compare does) and mark `ownSearchRan` when its shared research searched.
 - Only `resolveExecutionOptions` sets `vendorToolsOffer: true`. Labs, deep research, the coding agent and local-only turns never send one.
 - A tool with no price row is not sent. A rate of 0 is a known zero; null means no price.
 - Count vendor runs from the vendor's own report, as `searchCalls` and `codeRuns`, never inside `toolCalls`.
 - What a vendor fetched is outside text: keep `outsideTextUsed`, or the next turn could write without asking.
 - The storyboard is written through `ChatExecutionManager.callProvider`, one hold key per call, so a replay is billed once.
 - A settle auth-service has not confirmed stays in `payg_pending_finalizes`. Never delete a row that was neither booked nor refused.
+
+## Media at the monthly plan limit
+
+A media tool call that meets `PROVIDER_COST_BUDGET_EXCEEDED` (at the start or on the failed row) answers the model
+`PLAN_LIMIT`, tries no other provider and starts nothing more in that answer. A linked recording shows the plan
+limit sentence, never "add credit".

@@ -53,8 +53,8 @@ export const ZH_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: '连接你的工具，让 AI 能够配合使用。',
     },
     [MarketingSceneId.BILLING_PLANS]: {
-      alt: '账单页面，显示可选的套餐以及当前套餐。',
-      caption: '套餐清晰明了，你始终知道自己用的是哪一个。',
+      alt: '账单页面，列出各套餐及其价格和限额。',
+      caption: '套餐清楚明了，价格和限额一目了然。',
     },
     [MarketingSceneId.PLAN_OVERVIEW]: {
       alt: '套餐页面，显示你的套餐包含的内容以及已使用的用量。',
@@ -84,10 +84,6 @@ export const ZH_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: '聊天页面上打开的简短产品导览卡片，指向某项功能。',
       caption: '一段简短的导览带你熟悉应用。',
     },
-    [MarketingSceneId.DASHBOARD]: {
-      alt: 'ClawAI 仪表盘，概览你最近的活动和用量。',
-      caption: '工作区一目了然。',
-    },
     [MarketingSceneId.OBSERVABILITY_CONSUMPTION]: {
       alt: '管理员的可观测性视图，位于“消耗”标签页，用图表展示模型的使用量。',
       caption: '管理员可以用图表查看消耗情况。',
@@ -95,10 +91,6 @@ export const ZH_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
     [MarketingSceneId.MOBILE_CHAT]: {
       alt: '手机屏幕上的 ClawAI 聊天对话。',
       caption: '同样的对话，在你的手机上。',
-    },
-    [MarketingSceneId.MOBILE_DASHBOARD]: {
-      alt: '手机屏幕上的 ClawAI 仪表盘。',
-      caption: '你的仪表盘在小屏幕上同样适配。',
     },
     [MarketingSceneId.LINKS_WATCHED_VIDEO]: {
       alt: 'ClawAI 聊天界面：粘贴了一个关于日月食的 NASA 视频 YouTube 链接，显示缩略图和时长，工作日志记录了读取、下载和转写，回答按时间点描述了动画内容。',

@@ -108,10 +108,14 @@ export function inMemoryStore(initial: VideoShot[]): InMemoryShotStore {
       find(id).providerOperationId = operationId;
     }),
     markStored: vi.fn(
-      async (id: string, data: { outputFileId: string; vendorCostMicroUsd: number }) =>
+      async (
+        id: string,
+        data: { outputFileId: string; outputMs?: number; vendorCostMicroUsd: number },
+      ) =>
         move(id, [VideoShotStatus.RUNNING], {
           status: VideoShotStatus.STORED,
           outputFileId: data.outputFileId,
+          outputMs: data.outputMs ?? null,
           vendorCostMicroUsd: data.vendorCostMicroUsd,
         }),
     ),

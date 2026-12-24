@@ -71,6 +71,7 @@ describe('Gemini Omni 1.2 wire', () => {
         resolution: '1080p',
         duration: '6s',
       },
+      background: true,
     });
   });
 
@@ -158,6 +159,71 @@ describe('Gemini Omni 1.2 wire', () => {
       geminiVeoClient.start(gemini, { ...request, durationSeconds: 16 }),
     ).rejects.toBeDefined();
     expect(http.httpPost).not.toHaveBeenCalled();
+  });
+});
+
+describe('Gemini Omni background job', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const running = { id: 'v1_abc', status: 'in_progress' };
+
+  it('returns a job id that names the Google job, before the film exists', async () => {
+    http.httpPost.mockResolvedValue(running);
+
+    expect(await geminiVeoClient.start(gemini, request)).toBe('omni-job:v1_abc');
+  });
+
+  it('reads that job by id alone and hands over the finished clip', async () => {
+    http.httpGet.mockResolvedValueOnce(running);
+    expect(await geminiVeoClient.poll(gemini, 'omni-job:v1_abc')).toEqual({ state: 'PENDING' });
+
+    http.httpGet.mockResolvedValueOnce({ ...reply(mp4(1000, 6000)), status: 'completed' });
+    const done = await geminiVeoClient.poll(gemini, 'omni-job:v1_abc');
+
+    expect(http.httpGet.mock.calls[0]?.[0]).toBe(
+      'https://generativelanguage.googleapis.com/v1beta/interactions/v1_abc',
+    );
+    expect(done).toMatchObject({ state: 'DONE', durationSeconds: 6 });
+    expect(http.httpPost).not.toHaveBeenCalled();
+    if (done.state === 'DONE') {
+      const bytes = await geminiVeoClient.download(gemini, done.downloadUrl);
+      expect(bytes.equals(mp4(1000, 6000))).toBe(true);
+    }
+  });
+
+  it('asks the blocking way when background is refused with 400', async () => {
+    http.httpPost
+      .mockRejectedValueOnce({ response: { status: 400 } })
+      .mockResolvedValueOnce(reply(mp4(1000, 6000)));
+
+    expect(await geminiVeoClient.start(gemini, request)).toMatch(/^omni:/u);
+    expect(http.httpPost.mock.calls[1]?.[1]).not.toHaveProperty('background');
+  });
+
+  it('never asks twice after a failure that may have been billed', async () => {
+    http.httpPost.mockRejectedValue({ response: { status: 503 } });
+
+    await expect(geminiVeoClient.start(gemini, request)).rejects.toBeDefined();
+    expect(http.httpPost).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [{ response: { status: 404 } }, 'FAILED'],
+    [{ response: { status: 429 } }, 'PENDING'],
+    [{ response: { status: 503 } }, 'PENDING'],
+    [{ code: 'ECONNRESET' }, 'PENDING'],
+  ])('after %j the job is %s', async (error, state) => {
+    http.httpGet.mockRejectedValue(error);
+
+    expect(await geminiVeoClient.poll(gemini, 'omni-job:v1_abc')).toMatchObject({ state });
+  });
+
+  it('fails a job Google ended without a film', async () => {
+    http.httpGet.mockResolvedValue({ status: 'failed' });
+
+    expect(await geminiVeoClient.poll(gemini, 'omni-job:v1_abc')).toMatchObject({
+      state: 'FAILED',
+    });
   });
 });
 

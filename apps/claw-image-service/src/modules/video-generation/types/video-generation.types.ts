@@ -111,10 +111,11 @@ export type OmniInputPart = { type: string; text?: string; data?: string; mime_t
 
 /** The slice of a Gemini Interactions reply a video needs: `steps[model_output].content[video].data`. */
 export type OmniInteractionResponse = {
+  id?: string;
   status?: string;
   steps?: Array<{
     type?: string;
-    content?: Array<{ type?: string; mime_type?: string; data?: string }>;
+    content?: Array<{ type?: string; mime_type?: string; data?: string; uri?: string }>;
   }>;
 };
 
@@ -188,6 +189,8 @@ export type ExecuteVideoResult = {
 export type VideoStaleJobRecord = {
   id: string;
   paygReservationId: string | null;
+  providerOperationId: string | null;
+  startedAt: Date | null;
 };
 
 export interface VeoStartResponse {

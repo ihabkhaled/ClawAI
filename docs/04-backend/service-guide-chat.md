@@ -113,7 +113,11 @@ Links messages to files via fileId. Types include `document`, `image`, etc.
 4. **Context assembly** -- `ContextAssemblyManager` gathers:
    - User memories from memory-service (HTTP, limit 20)
    - Context pack items from memory-service (HTTP)
-   - Workspace search results from workspace-service (HTTP)
+   - Workspace search results from workspace-service (HTTP). The search query is cut to
+     500 characters, the workspace-service limit; before, a longer turn (coding-agent turns are
+     about 6,000) got a 400 and no workspace context. Internal calls answered 204 or 205 are
+     successes without a body; before, they logged `Unexpected end of JSON input` although the
+     record was saved.
    - Attachment text from file-service (HTTP), via
      `GET /internal/files/:id/content` — **never** `/chunks`, which performs no
      ownership check. `extractedText` is used for every non-image file;
@@ -1295,7 +1299,8 @@ reads `metadata.generationId` and does not depend on it.
 container (Kokoro, model `speaches-ai/Kokoro-82M-v1.0-ONNX`, fixed voice
 `af_heart`). `SpeechSynthesisManager.candidates()` appends it after the admin
 `TTS_VOICE` rows (and the AUDIO_AUTO speech list behind them) when `SpeechConnectorClient.isConfigured(LOCAL)` (a 2 s
-`/health` probe) is true; it goes through `SpeechProviderClient.openAi` with the
+`/health` probe) is true. `LOCAL_SPEECH_BASE_URL` is blank by default, so a deployment without the container never probes (2026-12-24: the old
+`http://speech:8000` default logged `refusing the internal host name speech` on production about once a minute). It goes through `SpeechProviderClient.openAi` with the
 container base URL and is unmetered (`PAYG_EXEMPT_PROVIDERS`).
 
 ## Inpainting mask forwarding (2026-09-29)
@@ -2677,8 +2682,19 @@ the money goes through the same hold and settle as the model call. Files: `modul
   `vendorToolsOffer: true`; `tools/__tests__/vendor-tools-never-in-research.test.mjs` guards both.
 - **Who gets it.** ON for any paid plan, Free only if `chat.vendorToolsFreePlanEnabled`. A non-admin wallet that cannot cover the
   held tool money gets no tool (the answer still runs).
-- **Own search first.** If our research pipeline ran or was requested for the turn (`researchEvidence`, `researchRequested`), no
-  vendor web search is added. Code execution is independent.
+- **One search per question.** No vendor web search when our own research ran or was asked for, or when search-first
+  asked the providers (`ownSearchRan`, a timeout included). Code execution is independent.
+- **Research off means nothing searches** ("No web research. The model answers from its training only"). The web app
+  omits `researchMode` for it, so absent and `NONE` are the same: no search-first, no vendor search. A link the user
+  pasted or a "crawl <url>" command is still read. A Compare run stores the research
+  choice on its user message too: with research on, lanes follow "one search per question" (shared research ran: no
+  lane searches again; AUTO that searched nothing: each lane may, within its own hold).
+- **Connected-app turns** (`pluginRefs` or platform notices; the words name private things): no vendor search ever, and
+  no automatic search-first. Only a search mode the user picked by hand runs, without quoted or code spans, paths,
+  file names, ticket keys and numbered slugs; a private name that is a plain word cannot be recognised.
+- **Honesty note.** A routed answer on Claude, OpenAI, Grok or Gemini is told to claim a tool only when its result is
+  part of the reply, that without a code tool it cannot run code, and, with research off, that it cannot search.
+  Code: `utilities/turn-web-search.utility.ts`.
 - **Price.** The model's own row in routing, read through the internal costs endpoint: `searchCallPerUnitMicroUsd` for search
   and `codeRunPerUnitMicroUsd` for code (its own column, apart from `toolCallPerUnitMicroUsd`, which prices plugin tool turns).
   No row, an unpriced or fallback row, or an unreachable routing = the tool is NOT sent. A rate of 0 is a KNOWN zero (priced,
@@ -2704,8 +2720,9 @@ the money goes through the same hold and settle as the model call. Files: `modul
   `vendorCodeExecutionEnabled`, `vendorWebSearchesPerAnswer` (3), `vendorCodeRunsPerAnswer` (2), `vendorToolResultTokensPerUse`,
   `vendorToolMaxSources`, `vendorWebFetchMaxContentTokens`.
 - **Per vendor.** Claude: web search + web fetch (fetch follows the search switch; tokens only) and code on the native cached body
-  only (`anthropicPromptCache`), else not sent. OpenAI and Grok: Responses API server tools. Gemini: `google_search` when it may
-  search, else code only (never search and code together; `url_context` left out, unverified). Not resumed: Claude `pause_turn`. Code-run output files are not fetched (rule 73).
+  only (`anthropicPromptCache`), else not sent. OpenAI and Grok: Responses API server tools. Gemini: `google_search` and
+  `code_execution`, both when both are allowed (Google documents the pair; a model that refuses it gets the one retry
+  without tools; no live call made). `url_context` left out, unverified. Not resumed: Claude `pause_turn`. Code-run output files are not fetched (rule 73).
 - **Settlement dependency.** `codeRuns` on the finalize call and `codeRunPerUnitMicroUsd` in auth's rate read must exist in
   `@claw/shared-entitlements` (`PaygFinalizeCalls`, `PaygMeter.finalize`) and auth-service credit settlement; until they do, chat
   carries the field as `VendorFinalizeCalls`, and `tools/__tests__/vendor-tools-code-run-settlement.test.mjs` fails so code never
@@ -2726,14 +2743,32 @@ said "I cannot generate video files" while the clip was being filmed.
 
 "Make a video about X" becomes a project when routing marks the turn VIDEO with `turnIntent.media` and the admin switch
 `media.video.projectsEnabled` is on (seeded OFF; projects off or image-service down means the single-clip path runs).
-`VideoGenerationManager.generate` calls `VideoProjectDispatchManager.dispatch` first. Built and type-checked, run only in unit specs.
+`VideoGenerationManager.makeVideo` decides which path runs. Built and type-checked, run only in unit specs.
+
+- **One clip or a project.** One filmed scene that fits one vendor clip is one clip of exactly the asked seconds, size and
+  shape (the text reader first, else the router's `media`). `VideoProjectDispatchManager.dispatch` is called only when:
+  `media` names a voice over, music or a drawn look (`asksBeyondOneClip`); the shot planner answers `"scenes": "several"`
+  (no answer or an odd one means one); or image-service refuses the clip length and it is above 3 s (`isTooLongForOneClip`,
+  so the model's own limit and the admin's decide, with no copy of the numbers in chat).
+- **The `generate_video` tool** (a chat model calling it, also the direct final-step path). The clip takes the user's own
+  seconds, size and shape (text reader, else router `media`), because the model may omit them and its schema only carries
+  4 to 8 seconds. `fromToolCall` turns the call into a project for voice over, music, a drawn look, `scenes: "several"`
+  (the calling model says so) or more than 15 s; the model is handed the planned or refusal sentence, one project per
+  answer. Its storyboard is written by the admin planner chain, not the user's chat model. Projects off means the clip.
+- **Length of a project.** A writer told "about 5 s" can give two shots of 3. With a length named, the writer is allowed at
+  most `floor(seconds / 3)` shots and `fitStoryboardSeconds` moves seconds until the total is exact, never below 3 s or the
+  time a spoken line needs. When that still misses, the reply says the real length (`VIDEO_LENGTH_NOTES`, 13 languages).
 
 - **Who writes the storyboard.** `video-director` builds the prompt and checks the reply; the model is the user's own chat model
-  (`buildDirectorModel`: the thread's last chat answer, so the user's pick or Auto's pick) through `ChatExecutionManager.callProvider`,
+  (`buildDirectorModel`: the model picked for the thread in manual mode, `pickedModelPart`, from the first message on; else the thread's last
+  chat answer, which is Auto's pick) through `ChatExecutionManager.callProvider`,
   the same chokepoint and hold as a chat answer, one hold key per call (`video-director:<message id>:<n>`), so a replayed turn bills each call once.
-  Any provider (Claude, GPT, Gemini, Ollama) goes through the same call. A thread with no chat answer yet, or a model that gives nothing
+  Any provider (Claude, GPT, Gemini, Ollama) goes through the same call. An Auto thread with no chat answer yet, or a model that gives nothing
   usable, falls back to the admin planner chain (`ResearchGateService.askPlanner`). The director rules allow a real person but never sexual
   content, never anyone under 18 in a sexual or harmful way.
+- **What the drawn-video prompt asks for.** Show the subject: name the concrete thing in each heading (the worker picks a picture from those
+  words), use `steps`, `list`, `compare` and `quote` where they fit, a different `move` each scene, and, when the caller sent the default style,
+  a style that fits the subject. It asks for an `icon` per scene only when the shared storyboard form has that field (it does not yet).
 - **Refusals.** image-service creates the project (`POST internal/video-projects`, key `chat:<user message id>:<look>`); a Free plan that may not
   film gets one drawn retry; refusals answer one sentence in the user's language (`video-project-replies.constants.ts`, 13 locales).
   `CONTENT_NOT_ALLOWED` and `CONTENT_CHECK_UNAVAILABLE` from the shared content gate are shown as the picture-refusal notices.

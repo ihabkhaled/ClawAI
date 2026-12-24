@@ -2431,6 +2431,7 @@ export class ChatExecutionManager implements OnModuleInit {
         directorModel: buildDirectorModel({
           context,
           routingMode,
+          pickedModel: threadSettings?.pickedModel,
           callProvider: (...args) => this.callProvider(...args),
         }),
       });

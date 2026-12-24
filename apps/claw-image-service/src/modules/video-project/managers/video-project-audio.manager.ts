@@ -8,12 +8,14 @@ import {
   VIDEO_MUSIC_PORT,
   VIDEO_PROJECT_STORE,
   VIDEO_VOICE_PORT,
+  VOICE_FIT_TOLERANCE_MS,
 } from '../constants/video-project-runtime.constants';
 import type { StoredVideoPlan } from '../types/video-project-plan.types';
 import type { AudioKind, RunContext } from '../types/video-project-run.types';
 import type { VideoProjectStore, VideoProjectWithShots } from '../types/video-project-store.types';
 import type { AudioOutcome, MusicMakerPort, VoiceMakerPort } from '../types/video-ports.types';
 import { lookupOptional } from '../utilities/video-project-lookup.utility';
+import { pictureLengthMs } from '../utilities/video-project-compose-spec.utility';
 import { keepUntil } from '../utilities/video-project-money.utility';
 
 /**
@@ -59,6 +61,8 @@ export class VideoProjectAudioManager {
       case VideoShotStatus.SKIPPED:
         return true;
       case VideoShotStatus.STORED:
+        // A restart between storing and checking a voice: it is measured again before anything is booked.
+        if (await this.dropVoiceThatDoesNotFit(project, row)) return false;
         // The hold of a kept voice or music is finalized first, then the row closes (never the other way round).
         await this.settleHold(project, row, kind);
         await this.store.settleShot(row.id, project.id, 0, row.vendorCostMicroUsd);
@@ -128,7 +132,12 @@ export class VideoProjectAudioManager {
     const outcome = await this.ask(ctx, project, row, kind);
     ctx.assertHeld();
     if (outcome.kind === 'UNAVAILABLE') {
-      await this.store.markFailed(row.id, VIDEO_END_CODES.UNAVAILABLE);
+      await this.store.markFailed(
+        row.id,
+        outcome.reason === VIDEO_END_CODES.PLAN_LIMIT
+          ? VIDEO_END_CODES.PLAN_LIMIT
+          : VIDEO_END_CODES.UNAVAILABLE,
+      );
       return;
     }
     const cost = outcome.audio.vendorMicroUsd ?? this.lineOf(project, kind);
@@ -139,7 +148,30 @@ export class VideoProjectAudioManager {
       keepUntil: keepUntil(this.clock(), ctx.settings.shotKeepDays),
       vendorCostMicroUsd: cost,
     });
-    if (stored) await this.store.addVendorCost(project.id, cost);
+    if (!stored) return;
+    await this.store.addVendorCost(project.id, cost);
+    // Checked at once, so a Stop right after never books a voice the video cannot use.
+    const fresh = (await ctx.project()).shots.find((shot) => shot.id === row.id);
+    if (fresh !== undefined) await this.dropVoiceThatDoesNotFit(project, fresh);
+  }
+
+  /**
+   * Speech is never cut, and the join refuses a voice longer than the picture: that would lose the whole video.
+   * Such a voice is left out: its hold goes back (the user does not pay) and the platform bears its vendor bill.
+   */
+  private async dropVoiceThatDoesNotFit(
+    project: VideoProjectWithShots,
+    row: VideoShot,
+  ): Promise<boolean> {
+    if (row.kind !== VideoShotKind.VOICE) return false;
+    const pictureMs = pictureLengthMs(project);
+    if (pictureMs === null || (row.outputMs ?? 0) <= pictureMs + VOICE_FIT_TOLERANCE_MS) {
+      return false;
+    }
+    await this.voice?.release(row.id, row.holdReservationId);
+    await this.store.markFailed(row.id, VIDEO_END_CODES.VOICE_TOO_LONG);
+    await this.store.addPlatformCost(project.id, row.vendorCostMicroUsd);
+    return true;
   }
 
   private async ask(

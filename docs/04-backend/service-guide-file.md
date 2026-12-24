@@ -957,6 +957,30 @@ image-service's `callMeteredCloudProvider`); `PaygMeter` comes from the global
 
 Runbook: [`skills/add-a-voice-note-or-transcription-path.md`](../../skills/add-a-voice-note-or-transcription-path.md).
 
+## An answer with no words is not a transcript (2026-12-24)
+
+A clip at -58 dB mean (-45.5 dB peak) passed the -50 dB silence gate, `gemini-transcribe-1` answered empty twice, and
+the next model in the walk (the language-preferred Gemini flash-lite) answered `00:02 / 00:04`, which was stored as
+words. GROQ and OpenAI were never asked: the walk stops at the first answer with any text.
+
+`isNoSpeechTranscript` (`utilities/transcript-speech.utility.ts`) now reads every answer:
+
+| The answer, without bracketed time marks and sound tags | Result                                                           |
+| ------------------------------------------------------- | ---------------------------------------------------------------- |
+| has a letter                                            | a transcript                                                     |
+| has nothing (stamps, tags, note signs, punctuation)     | no speech                                                        |
+| is two or more clock stamps (`00:02 00:04`)             | no speech                                                        |
+| other digits, in any digit script                       | no speech only when the peak is under the faint level; else kept |
+
+- The faint level is the admin setting `file.stt.faintAudioPeakDb` (default -35 dB, -60 to -25).
+- No speech ends the walk: another model would be paid to invent words over the same sound.
+- The user is charged nothing (the hold is released, as for any empty answer) and the call is booked as a platform cost
+  with reason `EMPTY`.
+- An audio upload stores `No speech was detected in this audio file.`; a video is `NO_SPEECH`; the read route answers
+  422 `TRANSCRIBE_READ_NO_SPEECH`; a linked recording is `NO_SPEECH`.
+- The level is measured only for a digits-only answer, on the bytes as uploaded; an unmeasured level keeps the digits.
+- The live chunk route is unchanged: it still reads every digits-only chunk as no speech.
+
 ## Video processing (multimodal batch 7)
 
 ffmpeg (Debian `ffmpeg`, which provides `ffprobe`) is installed in both images.
@@ -1264,7 +1288,7 @@ List: `docs/08-runtime-devops/metrics-and-dashboards.md`.
 ## Local speech (ADR-128)
 
 `LOCAL` is a transcription candidate served by the `speech` container
-(`LOCAL_SPEECH_BASE_URL`, default `http://speech:8000`, blank = off). It reuses
+(`LOCAL_SPEECH_BASE_URL`, blank by default = off; a server with the container sets it). It reuses
 `transcribeWithOpenAi` with model `Systran/faster-whisper-small`, is appended
 **after** every cloud candidate (and is the only one when no cloud connector is
 audio-capable or connector-service is down), and is offered only while
@@ -1346,7 +1370,7 @@ cap are unchanged. New dependencies mean the image needs a rebuild (`service:reb
 
 - Stateless, authenticated (`FILES_USE`), body `{ contentBase64, fileName, mimeType? }`, 200 `{ text, durationSeconds, provider, model?, truncated }`. Nothing is stored, no event is published.
 - Audio: mp3, m4a, wav, ogg, flac, aac (`.webm` only with an `audio/*` mimeType), 12 MB cap (413). Video: mp4, mov, mkv, webm; the transcript of the AUDIO TRACK only. Video duration cap `min(plan maxVideoSeconds, 1800 s)`; plan value 0 means disabled.
-- Errors `TRANSCRIBE_READ_*`: 400 `EMPTY_MEDIA`; 402 `INSUFFICIENT_CREDIT`; 422 `UNSUPPORTED_MEDIA_TYPE`, `MEDIA_TOO_LONG`, `VIDEO_DISABLED_FOR_PLAN`, `MEDIA_UNREADABLE`, `NO_AUDIO_TRACK`, `AUDIO_EXTRACTION_FAILED`, `NO_SPEECH`; 422 `BLOCKED` (content policy, permanent, since 2026-12-01); 502 `FAILED`; 429 `BUSY`; 503 `CREDIT_CHECK_UNAVAILABLE`, `ENTITLEMENTS_UNAVAILABLE`, `TOOL_UNAVAILABLE`, `UNAVAILABLE`. Every 400/401/413/422 answers before any hold.
+- Errors `TRANSCRIBE_READ_*`: 400 `EMPTY_MEDIA`; 402 `INSUFFICIENT_CREDIT`, or `PROVIDER_COST_BUDGET_EXCEEDED` when the plan's monthly limit is reached (own code, no prefix, never "add credit"); 422 `UNSUPPORTED_MEDIA_TYPE`, `MEDIA_TOO_LONG`, `VIDEO_DISABLED_FOR_PLAN`, `MEDIA_UNREADABLE`, `NO_AUDIO_TRACK`, `AUDIO_EXTRACTION_FAILED`, `NO_SPEECH`; 422 `BLOCKED` (content policy, permanent, since 2026-12-01); 502 `FAILED`; 429 `BUSY`; 503 `CREDIT_CHECK_UNAVAILABLE`, `ENTITLEMENTS_UNAVAILABLE`, `TOOL_UNAVAILABLE`, `UNAVAILABLE`. Every 400/401/413/422 answers before any hold.
 - Money: the existing transcription meter, booked to `PaygSurface.TRANSCRIPTION_READ`, requestId `transcription-read:{userId}:{uuid}:{provider}`. The ranked provider walk is the one above (Gemini, OpenAI, free LOCAL last). A read does NOT count against the day/week/month token windows (rule 46: those are chat tokens enforced by chat-service) and is never free-allowance eligible (rule 37 item 22).
 - Files: `managers/transcription-read.manager.ts`, `services/transcription-read.service.ts`, `dto/transcribe-text.dto.ts`, `constants/transcribe-read.constants.ts` (design record), `utilities/transcribe-read-media.utility.ts`.
 - Per replica at most `TRANSCRIBE_READ_MAX_CONCURRENT` (2) reads run at once; the next one is a 429 `TRANSCRIBE_READ_BUSY` before any ffmpeg or hold, so a client may retry it without a double charge. Only a read that passed the cheap checks takes a slot, and a slot is given back on any outcome (2026-11-23).

@@ -13,6 +13,12 @@ says where each kind lives, what it is for and when it may be deleted (REQ-OPS-0
 5. A new kind of local output goes into one of the places below. If it needs a new place, add the ignore rule in the same
    change and add it here.
 
+## Who may read them
+
+The owner, and an agent or a script that works for the owner on that computer. The keys and test accounts are read only
+by a script that prints no value. Nothing from these folders is pasted into a tracked file, a commit message, a pull
+request or an outside service.
+
 ## Where they live
 
 | Place                                                                          | Why git does not list it |

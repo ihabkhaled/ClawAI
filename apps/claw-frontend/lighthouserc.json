@@ -43,6 +43,7 @@
         "http://localhost:3000/en/features/threads",
         "http://localhost:3000/en/features/highlight-studio",
         "http://localhost:3000/en/features/deep-research",
+        "http://localhost:3000/en/features/video-in-chat",
         "http://localhost:3000/en/how-we-read-the-web",
         "http://localhost:3000/en/learn",
         "http://localhost:3000/en/learn/how-language-models-generate-answers",

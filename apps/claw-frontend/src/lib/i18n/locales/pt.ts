@@ -748,6 +748,9 @@ export const pt: TranslationDictionary = {
       monthlyTokensTitle: 'Já usou os tokens deste mês',
       monthlyTokensBody:
         'A sua quota mensal de tokens esgotou. É reposta no início do próximo mês, ou pode mudar já para um plano maior.',
+      planUsageTitle: 'Atingiu o limite de utilização deste mês',
+      planUsageBody:
+        'Atingiu o limite de utilização mensal do seu plano. É reposto no início do próximo mês, ou pode mudar já para um plano maior.',
       dailyChatsTitle: 'Já iniciou conversas suficientes hoje',
       dailyChatsBody:
         'O seu plano permite um número definido de novas conversas por dia. Continue numa conversa existente, ou mude para um plano maior.',
@@ -1327,6 +1330,7 @@ export const pt: TranslationDictionary = {
       dailyTokenLimitExceeded: 'Você excedeu seu limite diário de tokens.',
       weeklyTokenLimitExceeded: 'Você excedeu seu limite semanal de tokens.',
       monthlyTokenLimitExceeded: 'Você excedeu seu limite mensal de tokens.',
+      planUsageLimitReached: 'Você atingiu o limite de uso mensal do seu plano.',
       dailyChatLimitExceeded: 'Você excedeu seu limite diário de conversas.',
       dailyMessageLimitExceeded: 'Você excedeu seu limite diário de mensagens.',
       workspaceConnectionLimitExceeded:
@@ -1437,7 +1441,7 @@ export const pt: TranslationDictionary = {
       paintingOn: 'Pintura ativada',
       paintingOff: 'Pintura desativada',
       refusal: {
-        title: 'A edição com máscara não foi aplicada',
+        title: 'Nada foi criado',
         invalid: 'A máscara não corresponde à imagem. Desenhe-a de novo e envie.',
         notSupported:
           'O modelo selecionado não consegue editar apenas uma parte de uma imagem. Escolha um modelo de edição de imagens que aceite máscaras ou envie sem máscara.',
@@ -1448,7 +1452,10 @@ export const pt: TranslationDictionary = {
         contentNotAllowed:
           'Este pedido pede conteúdo que não criamos: conteúdo sexual com pessoas reais, ou conteúdo sexual, abusivo ou de exploração com menores.',
         contentCheckUnavailable:
-          'A verificação de segurança não está disponível agora, então o vídeo não foi iniciado e nada foi cobrado. Tente de novo em instantes.',
+          'A verificação de segurança está indisponível no momento, por isso nada foi iniciado e nada foi cobrado. Tente novamente em instantes.',
+        afterResultTitle: 'Apenas parte do seu pedido foi criada',
+        afterResultUnavailable:
+          'A verificação de segurança está indisponível no momento, por isso o restante não foi iniciado. O que já foi criado está abaixo. Tente novamente em instantes.',
       },
     },
     attachFiles: 'Anexar Arquivos',
@@ -2718,6 +2725,14 @@ export const pt: TranslationDictionary = {
     userUsageCreditsMonth: 'Mês',
     userUsageCreditsConsumed: 'Consumido',
     userUsageCreditsEntries: 'Lançamentos',
+    userUsageCostHeading: 'Custo de provedores este mês',
+    userUsageCostSpent: 'Custo real',
+    userUsageCostCeiling: 'Teto do plano',
+    userUsageCostNoCeiling: 'Sem teto',
+    userUsageCostPlan: 'Plano: {plan}',
+    userUsageCostNoPlan: 'Nenhum limite de plano se aplica a esta conta.',
+    userUsageCostNote:
+      'Chamadas a provedores liquidadas desde o dia 1 do mês (UTC). Chamadas pagas com o crédito do próprio usuário não são contadas.',
     userStatisticsGeneratedAt: 'Medido em {timestamp}',
     userSubscriptionAction: 'Subscrição e faturação',
     userSubscriptionDialogTitle: 'Subscrição e faturação',
@@ -5359,7 +5374,7 @@ export const pt: TranslationDictionary = {
     form: {
       monthlyFairUseCeiling: 'Limite mensal de uso justo (micro-USD)',
       monthlyFairUseCeilingHelp:
-        'Teto do gasto mensal total em TODOS os provedores, incluindo modelos locais, em micro-USD (1.000.000 = US$ 1,00). Deixe em branco para não ter teto. Isto não é o crédito de conectores — esse é definido abaixo como uma parcela do preço.',
+        'Teto mensal do gasto real com provedores de IA para um usuário deste plano, em micro-USD (1.000.000 = US$ 1,00). Quem o atinge fica bloqueado até o mês seguinte, mesmo com tokens restantes. Deixe em branco para não ter teto. Isto não é o crédito de conectores — esse é definido abaixo como uma parcela do preço.',
       paygCreditPercent: 'Taxa de crédito de conectores (pontos-base)',
       paygCreditPercentHelp:
         'Parcela do preço mensal deste plano que vira crédito de conectores. 3000 = 30%. Um plano de US$ 0 não concede crédito, seja qual for a taxa.',

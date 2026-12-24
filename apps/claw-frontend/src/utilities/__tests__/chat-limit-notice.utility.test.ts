@@ -175,3 +175,48 @@ describe('resolveChatLimitNoticeFromCode (the SSE path)', () => {
     expect(resolveChatLimitNoticeFromCode(code)?.kind).toBe(kind);
   });
 });
+
+describe('plan usage limit (provider cost)', () => {
+  const quota = {
+    dailyLimit: 20_000,
+    used: 0,
+    remaining: 20_000,
+    unlimited: false,
+    adminBypass: false,
+  };
+
+  it('names the month limit of the plan and offers the same next step as the token card', () => {
+    const notice = resolveChatLimitNotice({ code: ApiErrorCode.PROVIDER_COST_BUDGET_EXCEEDED });
+
+    expect(notice).toEqual({
+      kind: ChatLimitKind.PlanUsage,
+      titleKey: 'chat.limits.planUsageTitle',
+      bodyKey: 'chat.limits.planUsageBody',
+      action: ChatLimitAction.Upgrade,
+      showCreditDisclaimer: false,
+    });
+  });
+
+  it('shows the card on arrival, ahead of a token window', () => {
+    const notice = resolveExhaustedQuotaNotice({
+      ...quota,
+      used: 20_000,
+      providerCostReached: true,
+    });
+
+    expect(notice?.kind).toBe(ChatLimitKind.PlanUsage);
+  });
+
+  it('shows nothing for an absent field or an unlimited or admin account', () => {
+    expect(resolveExhaustedQuotaNotice(quota)).toBeNull();
+    for (const bypass of [{ unlimited: true }, { adminBypass: true }]) {
+      expect(
+        resolveExhaustedQuotaNotice({
+          ...quota,
+          ...bypass,
+          providerCostReached: true,
+        }),
+      ).toBeNull();
+    }
+  });
+});

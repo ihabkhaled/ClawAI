@@ -1,7 +1,12 @@
 import { type VideoShot, VideoShotKind, VideoShotStatus } from '../../../generated/prisma';
 import { VideoStepKind } from '../../video-quote/video-quote.enums';
 import type { EndedStep } from '../../video-quote/video-quote.types';
-import { MUSIC_SCENE_ID, VOICE_SCENE_ID } from '../constants/video-project-runtime.constants';
+import {
+  MUSIC_SCENE_ID,
+  PICTURE_HOLD_PREFIX,
+  UNIT_PICTURE_REF_PREFIX,
+  VOICE_SCENE_ID,
+} from '../constants/video-project-runtime.constants';
 import type { StoredVideoPlan } from '../types/video-project-plan.types';
 import { lookupOptional } from './video-project-lookup.utility';
 
@@ -28,18 +33,30 @@ function rowOf(
 }
 
 /**
- * The pay-as-you-go request id of every clip this project paid for, as the seam names its holds
- * (`video-shot:<request id>`). A reused row was paid by an earlier project and is not named here.
+ * The pay-as-you-go request id of every clip and picture this project paid for, as their holds are named
+ * (`video-shot:<request id>`, `video-picture:<row id>`). A reused row was paid by an earlier project.
+ * Voice and music ids come from their makers (the audio chain adds a suffix).
  */
 export function chargedRequestIds(shots: readonly VideoShot[]): string[] {
   return shots
     .filter(
       (shot) =>
-        shot.kind === VideoShotKind.FILMED &&
+        (shot.kind === VideoShotKind.FILMED || shot.kind === VideoShotKind.PICTURE) &&
         shot.status === VideoShotStatus.SETTLED &&
         !isReusedRow(shot),
     )
-    .map((shot) => shotMoneyRequestId(shot));
+    .map((shot) =>
+      shot.kind === VideoShotKind.PICTURE
+        ? `${PICTURE_HOLD_PREFIX}${shot.id}`
+        : shotMoneyRequestId(shot),
+    );
+}
+
+/** The key of a picture, voice or music row in the stored price lines; empty when it was not bought. */
+export function unitRefOf(plan: StoredVideoPlan, row: Pick<VideoShot, 'kind' | 'sceneId'>): string {
+  if (row.kind === VideoShotKind.PICTURE) return `${UNIT_PICTURE_REF_PREFIX}${row.sceneId}`;
+  if (row.kind === VideoShotKind.VOICE) return plan.units.voice?.ref ?? '';
+  return row.kind === VideoShotKind.MUSIC ? (plan.units.music?.ref ?? '') : '';
 }
 
 /** The request id the runner gives the seam for one try of one shot (stable across a restart). */
@@ -72,6 +89,18 @@ export function endedSteps(plan: StoredVideoPlan, shots: readonly VideoShot[]): 
       vendorMicro: row !== undefined && isReusedRow(row) ? 0 : vendor(unit.ref),
     };
   });
+  for (const unit of plan.units.pictures) {
+    const sceneId = unit.ref.slice(UNIT_PICTURE_REF_PREFIX.length);
+    const row = rowOf(shots, VideoShotKind.PICTURE, sceneId);
+    steps.push({
+      stepId: unit.ref,
+      kind: VideoStepKind.PICTURE,
+      state: stateOf(row),
+      chargedMicro: 0,
+      heldMicro: 0,
+      vendorMicro: row !== undefined && isReusedRow(row) ? 0 : vendor(unit.ref),
+    });
+  }
   if (plan.units.voice !== null) {
     steps.push({
       stepId: plan.units.voice.ref,

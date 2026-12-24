@@ -1,12 +1,16 @@
-import type { MotionSpec } from '@claw/shared-convert';
+import { MotionSceneKind, type MotionSpec } from '@claw/shared-convert';
 
 import { VideoShotKind } from '../../../generated/prisma';
 import {
   MUSIC_PROMPT_MAX_CHARS,
   MUSIC_SCENE_ID,
+  PICTURE_PROMPT_LEAD,
   UNIT_MUSIC_REF,
+  UNIT_PICTURE_REF_PREFIX,
   UNIT_VOICE_REF,
   VENDOR_PROMPT_MAX_CHARS,
+  VIDEO_PICTURE_MODEL,
+  VIDEO_PICTURE_PROVIDER,
   VOICE_SCENE_ID,
 } from '../constants/video-project-runtime.constants';
 import type { BuildPlanInput, BuiltPlan, FilmedBoard } from '../types/video-project-plan.types';
@@ -50,6 +54,23 @@ export function boardSeconds(board: FilmedBoard | MotionSpec): number {
     : board.scenes.reduce((sum, scene) => sum + scene.seconds, 0);
 }
 
+/** The drawn scenes that get a generated picture: plain text scenes, the first few in order. */
+export function pictureScenes(board: FilmedBoard | MotionSpec, most: number): MotionSpec['scenes'] {
+  return 'shots' in board
+    ? []
+    : board.scenes
+        .filter((scene) => scene.kind === MotionSceneKind.Text && scene.assetId === undefined)
+        .slice(0, most);
+}
+
+/** A picture's prompt: a fixed lead, then the words the scene shows (already screened with the storyboard). */
+export function picturePrompt(scene: MotionSpec['scenes'][number]): string {
+  return [PICTURE_PROMPT_LEAD, scene.heading, scene.body]
+    .filter((part): part is string => part !== undefined)
+    .join(' ')
+    .slice(0, VENDOR_PROMPT_MAX_CHARS);
+}
+
 /**
  * The rows of a new project and the units its price is asked for. Filmed shots start on the first vendor of the
  * ladder; the units name that vendor's price row, so what the user is quoted is what the first try costs.
@@ -85,6 +106,19 @@ export function buildPlan(input: BuildPlanInput): BuiltPlan {
         references: shot.assetIds.length,
       });
     }
+  }
+  for (const scene of pictureScenes(input.board, input.pictures ?? 0)) {
+    rows.push({
+      sceneId: scene.id,
+      position: rows.length,
+      kind: VideoShotKind.PICTURE,
+      provider: VIDEO_PICTURE_PROVIDER,
+      model: VIDEO_PICTURE_MODEL,
+      seconds: 0,
+      prompt: picturePrompt(scene),
+      quotedMicroUsd: 0,
+    });
+    units.pictures.push({ ref: `${UNIT_PICTURE_REF_PREFIX}${scene.id}`, count: 1 });
   }
   const lines = narrationLines(input.board);
   const narration = input.voice && lines.length > 0 ? lines.join(' ') : null;

@@ -53,13 +53,14 @@ quote and the charge, and every screen or tool that starts one.
 9. **Every number is a setting** (rule 76): scenes, letters, pictures, frame rate, render timeout, longest video, price ceiling, margin,
    daily caps. Worker limits are `convert.*` settings sent with the job, not repeated in another group.
 10. **Honest output.** The card and file say it was made by AI and state the real source size; vendor marks (SynthID, C2PA) are kept;
-    sexual content with minors and sexual content of real people are refused before any credit hold or vendor call, on every picture
-    and video path, by one shared gate: `apps/claw-image-service/src/modules/content-safety` (`ContentSafetyService`, port
+    sexual content with minors and sexual content of real people are refused before any credit hold or vendor call, on every picture,
+    video, voice and music path, by one shared gate: `apps/claw-image-service/src/modules/content-safety` (`ContentSafetyService`, port
     `CONTENT_SAFETY_PORT`, judge `GeminiContentJudgeAdapter` over `modules/media-judge`), called from `ImageGenerationService`,
-    `VideoGenerationService`, and `VideoProjectCreateService` when a project is created. The judge reads any language (no English word list); a verdict is cached; a silent
-    judge refuses a video (503, no charge) and lets a picture continue on the vendor filters with a warning and a metric. The check has
+    `VideoGenerationService`, `AudioGenerationService` (a new request and a retry), and `VideoProjectCreateService` when a project is created. The judge reads any language (no English word list); a verdict is cached; a silent
+    judge refuses a video, a voice or a song (503, no charge) and lets a picture continue on the vendor filters with a warning and a metric. The check has
     no off switch, by decision of 2026-12-24: a switch someone forgets on is a legal risk, and a silent judge is already handled.
-    Admins tune its model, waits, cut-off and cache size; none of these can disable it.
+    Admins tune its model, waits, cut-off and cache size; none of these can disable it. Chat "Read aloud" is outside this gate: it only
+    speaks a reply that is already on the user's screen, so a check would add delay and protect nobody (lead's default, 2026-12-24).
 11. **Tested through the real entrance:** a huge storyboard, hostile text inside a scene, another user's file id, a second Start,
     Stop during a settle, a vendor that returns the wrong length or HTML, right-to-left and CJK text. Never log a prompt, key or provider body.
 

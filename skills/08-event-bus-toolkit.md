@@ -228,17 +228,18 @@ curl -s -u admin:admin -X POST \
 
 ```bash
 # Verify publisher sent event
-./scripts/claw.sh logs connector-service --tail=50 | \
+docker logs --tail=50 claw-connector-service 2>&1 | \
   grep "Published event\|connector.synced"
 
 # Verify consumer received event
-./scripts/claw.sh logs routing-service --tail=50 | \
+docker logs --tail=50 claw-routing-service 2>&1 | \
   grep "handleConnectorSynced\|Received event"
 
 # Verify event correlation (trace by correlationId)
 CORRELATION="some-uuid"
-./scripts/claw.sh logs --tail=500 | \
-  grep "$CORRELATION"
+for c in $(docker ps --filter name=claw- --format '{{.Names}}'); do
+  docker logs --tail=500 "$c" 2>&1 | grep "$CORRELATION"
+done
 ```
 
 ---

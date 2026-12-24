@@ -10,6 +10,8 @@ export enum ChatLimitKind {
   DailyTokens = 'DAILY_TOKENS',
   WeeklyTokens = 'WEEKLY_TOKENS',
   MonthlyTokens = 'MONTHLY_TOKENS',
+  /** The plan's usage limit for the month, apart from tokens (REQ-QUOTA-001). */
+  PlanUsage = 'PLAN_USAGE',
   DailyChats = 'DAILY_CHATS',
   DailyMessages = 'DAILY_MESSAGES',
   /** The Free plan is a timed trial (length set per plan); its end is a wall, not a quota. */

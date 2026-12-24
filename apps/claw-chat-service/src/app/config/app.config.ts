@@ -36,8 +36,10 @@ const appConfigSchema = z.object({
   LLAMACPP_SERVICE_URL: z.string().min(1).default('http://llamacpp-service:4017'),
   CONNECTOR_SERVICE_URL: z.string().min(1).default('http://connector-service:4003'),
   // ADR-128 — the free local speech container (speaches, OpenAI-compatible),
-  // created with the local-ai compose profile. Blank turns LOCAL read-aloud off.
-  LOCAL_SPEECH_BASE_URL: z.string().default('http://speech:8000'),
+  // created with the local-ai compose profile. Blank or unset turns LOCAL read-aloud off:
+  // a default address made every deployment without the container probe it and log an ERROR,
+  // and the outbound guard refuses an internal name the environment never declared.
+  LOCAL_SPEECH_BASE_URL: z.string().default(''),
   // Read for one thing only: the selected model's real context window, which
   // chat-service must never keep its own copy of. See ModelContextWindowClient
   // and ADR-086.

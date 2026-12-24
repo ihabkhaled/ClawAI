@@ -4,6 +4,7 @@ import { modelCanCallMediaTools } from '@claw/shared-utilities';
 
 import {
   MEDIA_CLAIM_REMOVED_TEXT,
+  MEDIA_CONTENT_REFUSAL_CODES,
   MEDIA_FINAL_STEP_NOTE,
   MEDIA_STOPPED_TEXT,
 } from '../constants/media-tools.constants';
@@ -15,7 +16,7 @@ import { MediaToolLoopManager } from './media-tool-loop.manager';
 import type { AdvancedModelSelectionResolution } from '../types/advanced-model-selection.types';
 import type { ChatContextBundle } from '../types/chat-context-gateway.types';
 import type { AssembledContext } from '../types/context.types';
-import type { ThreadSettings } from '../types/execution.types';
+import type { LlmResponse, ThreadSettings } from '../types/execution.types';
 import type { MediaFinalStepResult } from '../types/media-tools.types';
 import { claimsMedia, stripMediaClaims } from '../utilities/media-claim.utility';
 import { bindLabRunStop } from '../utilities/lab-run.utility';
@@ -144,13 +145,7 @@ export class MediaFinalStepManager {
         undefined,
         input.ledgerContext,
       );
-      const media = response.mediaGenerations ?? [];
-      if (media.length === 0) return { content: clean };
-      return {
-        content: response.content.trim().length > 0 ? response.content : clean,
-        mediaGenerations: media,
-        ...answerSegmentsField(response.answerSegments),
-      };
+      return this.mediaStepResult(response, clean);
     } catch (error: unknown) {
       // The media step never costs the user the answer the orchestration already produced.
       this.logger.warn(
@@ -158,6 +153,28 @@ export class MediaFinalStepManager {
       );
       return { content: clean };
     }
+  }
+
+  /** What the tool-offering call left: its media, or the refusal the user has to be told about. */
+  private mediaStepResult(response: LlmResponse, clean: string): MediaFinalStepResult {
+    const media = response.mediaGenerations ?? [];
+    const refused = response.imageMaskRefusal?.code;
+    // The lab's answer stays; the refusal rides beside it so the user is told why there is no media.
+    if (refused !== undefined && MEDIA_CONTENT_REFUSAL_CODES.has(refused)) {
+      const afterResult = response.imageMaskRefusal?.afterResult === true;
+      return {
+        content: clean,
+        contentRefusal: refused,
+        ...(afterResult ? { contentRefusalAfterResult: true } : {}),
+        ...(media.length === 0 ? {} : { mediaGenerations: media }),
+      };
+    }
+    if (media.length === 0) return { content: clean };
+    return {
+      content: response.content.trim().length > 0 ? response.content : clean,
+      mediaGenerations: media,
+      ...answerSegmentsField(response.answerSegments),
+    };
   }
 
   /**
@@ -173,9 +190,11 @@ export class MediaFinalStepManager {
     try {
       const direct = await this.mediaToolLoop.generateDirect(context, signal);
       if (direct.cancelled) return { content: MEDIA_STOPPED_TEXT };
-      return direct.generations.length === 0
-        ? { content: clean }
-        : { content: clean, mediaGenerations: direct.generations };
+      return {
+        content: clean,
+        ...(direct.generations.length === 0 ? {} : { mediaGenerations: direct.generations }),
+        ...(direct.contentRefusal === undefined ? {} : { contentRefusal: direct.contentRefusal }),
+      };
     } catch (error: unknown) {
       this.logger.warn(
         `directMedia: failed, keeping the answer - ${error instanceof Error ? error.message : 'error'}`,

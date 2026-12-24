@@ -99,8 +99,12 @@ export const videoProjectDe: VideoProjectLocaleTranslation = {
     given: '{amount} wurden deinem Guthaben gutgeschrieben.',
     place: 'Dein kostenloses Video für diesen Monat wurde zurückgegeben.',
   },
-  statusUnknown:
-    'Der Stand dieses Videos konnte nicht gelesen werden. Lade die Seite neu, um ihn zu prüfen.',
+  readFailures: {
+    temporary:
+      'Der Status dieses Videos konnte gerade nicht gelesen werden. Versuche es gleich noch einmal.',
+    off: 'Videos sind gerade abgeschaltet. Dein Video erscheint hier wieder, sobald sie wieder an sind.',
+    gone: 'Dieses Video ist nicht mehr verfügbar.',
+  },
   actionFailures: {
     generic: 'Das hat nicht geklappt. Versuche es gleich noch einmal.',
     quoteExpired:
@@ -115,10 +119,11 @@ export const videoProjectDe: VideoProjectLocaleTranslation = {
     videoCredit:
       'KI-Videos mit echten Aufnahmen, bezahlt aus Ihrem Monatsguthaben. Größere Videos zeigen den Preis und warten, bis Sie auf Start drücken.',
     freeVideo: 'Jeden Monat ein kostenloses gezeichnetes Video, mit einer kleinen ClawAI-Endkarte.',
-    serviceFee:
-      'Die Preise für gefilmte Videos, Bilder und Musik enthalten bereits unsere Servicegebühr.',
+    mediaNote:
+      'Vorlesen, Bilder, kurze Videoclips und Musik werden nach Nutzung aus Ihrem Guthaben bezahlt.',
+    serviceFee: 'Die Preise für Video, Bilder und Musik enthalten bereits unsere Servicegebühr.',
     vendorSearchNote:
-      'Websuche und Code-Werkzeuge des KI-Anbieters sind optional und werden pro Nutzung von Ihrem Guthaben abgerechnet. In der Recherche werden sie nie verwendet.',
+      'In bezahlten Tarifen nutzen manche Antworten die eigene Websuche oder die Code-Werkzeuge des KI-Anbieters; jede Nutzung wird von Ihrem Guthaben abgebucht.',
     faqQuestion: 'Was kostet ein Video?',
     faqAnswer:
       'KI-Videos mit echten Aufnahmen, bezahlt aus Ihrem Monatsguthaben. Größere Videos zeigen den Preis und warten, bis Sie auf Start drücken. Die Preise für gefilmte Videos, Bilder und Musik enthalten bereits unsere Servicegebühr.',

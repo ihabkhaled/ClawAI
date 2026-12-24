@@ -7,6 +7,8 @@ import { ComparisonSection } from '@/components/marketing/compare/comparison-sec
 import { LiveIntelligenceItemList } from '@/components/marketing/live-intelligence/live-intelligence-item-list';
 import { EditorialPageShell } from '@/components/marketing/shared/editorial-page-shell';
 import { EditorialSectionNav } from '@/components/marketing/shared/editorial-section-nav';
+import { VideoInChatDemos } from '@/components/marketing/video-in-chat/video-in-chat-demos';
+import { VideoInChatShots } from '@/components/marketing/video-in-chat/video-in-chat-shots';
 import { LOCALE_REQUEST_HEADER } from '@/constants/locale-routing.constants';
 import {
   VIDEO_IN_CHAT_MARKETING_PATH,
@@ -50,6 +52,8 @@ export async function VideoInChatOverviewPage(): Promise<React.ReactElement> {
   const pricingHref = localisePath(VIDEO_IN_CHAT_PRICING_PATH, locale);
 
   const sections = [
+    { id: ids.demo, label: content.demoTitle },
+    { id: ids.screens, label: content.shotsTitle },
     { id: ids.gets, label: content.getsTitle },
     { id: ids.steps, label: content.stepsTitle },
     { id: ids.kinds, label: content.kindsTitle },
@@ -91,6 +95,14 @@ export async function VideoInChatOverviewPage(): Promise<React.ReactElement> {
           <p className="editorial-comparison__note" role="note">
             {content.scopeNote}
           </p>
+
+          <ComparisonSection id={ids.demo} title={content.demoTitle}>
+            <VideoInChatDemos content={content} />
+          </ComparisonSection>
+
+          <ComparisonSection id={ids.screens} title={content.shotsTitle}>
+            <VideoInChatShots content={content} />
+          </ComparisonSection>
 
           <ComparisonSection id={ids.gets} title={content.getsTitle}>
             <p className="editorial-comparison__body">{content.getsIntro}</p>

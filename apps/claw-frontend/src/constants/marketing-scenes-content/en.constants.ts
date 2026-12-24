@@ -53,8 +53,8 @@ export const EN_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'Connect your tools so the AI can work with them.',
     },
     [MarketingSceneId.BILLING_PLANS]: {
-      alt: 'The Billing page showing the available plans and which one is current.',
-      caption: 'Clear plans, and you always see which one you are on.',
+      alt: 'The Billing page listing the plans with their prices and limits.',
+      caption: 'Clear plans, with prices and limits side by side.',
     },
     [MarketingSceneId.PLAN_OVERVIEW]: {
       alt: 'The Plan page showing what your plan includes and how much of it you have used.',
@@ -84,10 +84,6 @@ export const EN_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: 'A short product tour card open on the chat page, pointing at a feature.',
       caption: 'A short tour shows you around.',
     },
-    [MarketingSceneId.DASHBOARD]: {
-      alt: 'The ClawAI dashboard with an overview of your recent activity and usage.',
-      caption: 'Your workspace at a glance.',
-    },
     [MarketingSceneId.OBSERVABILITY_CONSUMPTION]: {
       alt: 'The administrator Observability view on the Consumption tab, with charts of how much the models were used.',
       caption: 'Administrators see consumption in charts.',
@@ -95,10 +91,6 @@ export const EN_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
     [MarketingSceneId.MOBILE_CHAT]: {
       alt: 'A ClawAI chat conversation on a phone screen.',
       caption: 'The same chat, on your phone.',
-    },
-    [MarketingSceneId.MOBILE_DASHBOARD]: {
-      alt: 'The ClawAI dashboard on a phone screen.',
-      caption: 'Your dashboard fits a small screen too.',
     },
     [MarketingSceneId.LINKS_WATCHED_VIDEO]: {
       alt: 'A ClawAI chat with a pasted YouTube link to a NASA eclipse video, its thumbnail and length, a work log of reading, downloading and transcribing it, and an answer describing the animations with times.',

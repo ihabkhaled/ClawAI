@@ -1,5 +1,7 @@
+import { PLAN_LIMIT_FAILURE_CODE } from '../../../common/constants/plan-limit.constants';
 import { VideoFailureCode } from '../../../common/enums';
 import {
+  IMAGE_PROVIDER_GROK,
   VIDEO_MODEL_GEMINI_AUTO,
   VIDEO_MODEL_GROK_AUTO,
   VIDEO_PROVIDER_GEMINI,
@@ -13,6 +15,7 @@ export const VIDEO_SHOT_RUNNER_PORT = 'VIDEO_SHOT_RUNNER_PORT';
 export const VIDEO_VOICE_PORT = 'VIDEO_VOICE_PORT';
 export const VIDEO_MUSIC_PORT = 'VIDEO_MUSIC_PORT';
 export const VIDEO_COMPOSE_PORT = 'VIDEO_COMPOSE_PORT';
+export const VIDEO_PICTURE_PORT = 'VIDEO_PICTURE_PORT';
 export const VIDEO_FILE_KEEPER_PORT = 'VIDEO_FILE_KEEPER_PORT';
 export const VIDEO_CLOCK = 'VIDEO_CLOCK';
 export const VIDEO_PROJECT_STORE = 'VIDEO_PROJECT_STORE';
@@ -104,7 +107,37 @@ export const VIDEO_END_CODES = {
   COMPOSE_OFF: 'COMPOSE_OFF',
   STOPPED: 'STOPPED',
   UNSAFE: 'UNSAFE',
+  PICTURE_FAILED: 'PICTURE_FAILED',
+  VOICE_TOO_LONG: 'VOICE_TOO_LONG',
+  /** The user's monthly plan limit: nothing else is bought and the project ends. */
+  PLAN_LIMIT: PLAN_LIMIT_FAILURE_CODE,
 } as const;
+
+// invariant(wire): the one model drawn-scene pictures are made with: it has a price per picture, so the quote, the
+// hold and the charge are the same number. A token-priced model could charge more than was quoted.
+export const VIDEO_PICTURE_PROVIDER = IMAGE_PROVIDER_GROK;
+export const VIDEO_PICTURE_MODEL = 'grok-imagine-image';
+// invariant(wire): ref of a picture in the quote and the cost book.
+export const UNIT_PICTURE_REF_PREFIX = 'picture:';
+// invariant(wire): the hold of a picture is `video-picture:<row id>`, so an undelivered video can give it back.
+export const PICTURE_HOLD_PREFIX = 'video-picture:';
+// invariant(speech): the hold ids of the audio chain are `video-voice:<row id>` / `video-music:<row id>` plus a suffix.
+export const VOICE_HOLD_PREFIX = 'video-voice:';
+// invariant(speech): see VOICE_HOLD_PREFIX
+export const MUSIC_HOLD_PREFIX = 'video-music:';
+// invariant(wire): the join and drawing engines refuse a voice longer than the picture by more than 0.5 or 1 second.
+export const VOICE_FIT_TOLERANCE_MS = 500;
+// invariant(wire): the words that keep a generated scene picture free of text and logos.
+export const PICTURE_PROMPT_LEAD =
+  'An illustration for one scene of a short video. No words, no letters, no logos. The scene is about:';
+// invariant(format): the picture size asked for each video shape.
+export const PICTURE_SIZES: Readonly<
+  Record<'16:9' | '9:16' | '1:1', { width: number; height: number }>
+> = {
+  '16:9': { width: 1280, height: 720 },
+  '9:16': { width: 720, height: 1280 },
+  '1:1': { width: 1024, height: 1024 },
+};
 
 // invariant(unit): milliseconds in a second.
 export const MS_PER_SECOND = 1000;

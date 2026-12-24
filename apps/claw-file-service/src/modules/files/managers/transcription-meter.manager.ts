@@ -114,7 +114,10 @@ export class TranscriptionMeterManager {
       );
       return {
         status: TranscriptionReserveStatus.REFUSED,
-        ...transcriptionRefusal(code),
+        ...transcriptionRefusal(
+          code,
+          isPaygCreditExhaustedError(error) ? error.errorCode : undefined,
+        ),
         ...(isUnpriced ? { isUnpriced } : {}),
       };
     }

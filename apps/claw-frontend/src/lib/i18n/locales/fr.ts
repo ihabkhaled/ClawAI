@@ -754,6 +754,9 @@ export const fr: TranslationDictionary = {
       monthlyTokensTitle: 'Vous avez utilisé les jetons du mois',
       monthlyTokensBody:
         'Votre quota mensuel de jetons est épuisé. Il se réinitialise au début du mois prochain, ou vous pouvez passer à un forfait supérieur.',
+      planUsageTitle: "Limite d'utilisation du mois atteinte",
+      planUsageBody:
+        "Vous avez atteint la limite d'utilisation mensuelle de votre forfait. Elle se réinitialise au début du mois prochain, ou vous pouvez passer à un forfait supérieur.",
       dailyChatsTitle: "Vous avez ouvert assez de conversations aujourd'hui",
       dailyChatsBody:
         'Votre forfait autorise un nombre défini de nouvelles conversations par jour. Continuez dans une conversation existante, ou passez à un forfait supérieur.',
@@ -1343,6 +1346,8 @@ export const fr: TranslationDictionary = {
       dailyTokenLimitExceeded: 'Vous avez dépassé votre limite quotidienne de jetons.',
       weeklyTokenLimitExceeded: 'Vous avez dépassé votre limite hebdomadaire de jetons.',
       monthlyTokenLimitExceeded: 'Vous avez dépassé votre limite mensuelle de jetons.',
+      planUsageLimitReached:
+        "Vous avez atteint la limite d'utilisation mensuelle de votre forfait.",
       dailyChatLimitExceeded: 'Vous avez dépassé votre limite quotidienne de discussions.',
       dailyMessageLimitExceeded: 'Vous avez dépassé votre limite quotidienne de messages.',
       workspaceConnectionLimitExceeded:
@@ -1453,7 +1458,7 @@ export const fr: TranslationDictionary = {
       paintingOn: 'Peinture activée',
       paintingOff: 'Peinture désactivée',
       refusal: {
-        title: "La modification avec masque n'a pas été appliquée",
+        title: "Rien n'a été créé",
         invalid: "Le masque ne correspond pas à l'image. Dessinez-le à nouveau, puis envoyez.",
         notSupported:
           "Le modèle sélectionné ne peut pas modifier une partie d'une image. Choisissez un modèle d'édition d'images compatible avec les masques, ou envoyez sans masque.",
@@ -1465,7 +1470,10 @@ export const fr: TranslationDictionary = {
         contentNotAllowed:
           "Cette demande réclame un contenu que nous ne créons pas : du contenu sexuel impliquant des personnes réelles, ou du contenu sexuel, abusif ou d'exploitation impliquant des mineurs.",
         contentCheckUnavailable:
-          "Le contrôle de sécurité n'est pas disponible pour le moment : la vidéo n'a pas été lancée et rien n'a été facturé. Réessayez dans un instant.",
+          "La vérification de sécurité n'est pas disponible pour le moment : rien n'a été lancé et rien n'a été débité. Réessayez dans un instant.",
+        afterResultTitle: 'Seule une partie de votre demande a été réalisée',
+        afterResultUnavailable:
+          "La vérification de sécurité n'est pas disponible pour le moment : le reste n'a pas été lancé. Ce qui a déjà été créé se trouve ci-dessous. Réessayez dans un instant.",
       },
     },
     attachFiles: 'Joindre des fichiers',
@@ -2744,6 +2752,14 @@ export const fr: TranslationDictionary = {
     userUsageCreditsMonth: 'Mois',
     userUsageCreditsConsumed: 'Consommé',
     userUsageCreditsEntries: 'Écritures du grand livre',
+    userUsageCostHeading: 'Coût fournisseurs ce mois-ci',
+    userUsageCostSpent: 'Coût réel',
+    userUsageCostCeiling: 'Plafond du forfait',
+    userUsageCostNoCeiling: 'Aucun plafond',
+    userUsageCostPlan: 'Forfait : {plan}',
+    userUsageCostNoPlan: 'Aucune limite de forfait ne s’applique à ce compte.',
+    userUsageCostNote:
+      'Appels fournisseurs réglés depuis le 1er du mois (UTC). Les appels payés avec le crédit propre de l’utilisateur ne sont pas comptés.',
     userStatisticsGeneratedAt: 'Mesuré le {timestamp}',
     userSubscriptionAction: 'Abonnement et facturation',
     userSubscriptionDialogTitle: 'Abonnement et facturation',
@@ -5415,7 +5431,7 @@ export const fr: TranslationDictionary = {
     form: {
       monthlyFairUseCeiling: 'Plafond mensuel d’usage raisonnable (micro-USD)',
       monthlyFairUseCeilingHelp:
-        'Plafond des dépenses mensuelles totales sur TOUS les fournisseurs, modèles locaux compris, en micro-USD (1 000 000 = 1,00 $). Laisser vide pour aucun plafond. Ce n’est pas le crédit connecteurs : celui-ci se définit ci-dessous comme une part du prix.',
+        'Plafond mensuel des dépenses réelles auprès des fournisseurs d’IA pour un utilisateur de ce forfait, en micro-USD (1 000 000 = 1,00 $). L’utilisateur qui l’atteint est bloqué jusqu’au mois suivant, même s’il lui reste des jetons. Laisser vide pour aucun plafond. Ce n’est pas le crédit connecteurs : celui-ci se définit ci-dessous comme une part du prix.',
       paygCreditPercent: 'Taux de crédit connecteurs (points de base)',
       paygCreditPercentHelp:
         'Part du prix mensuel de ce forfait convertie en crédit connecteurs. 3000 = 30 %. Un forfait à 0 $ n’accorde aucun crédit, quel que soit le taux.',

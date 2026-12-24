@@ -1,5 +1,8 @@
+import { BillingErrorCode } from '@claw/shared-types';
+import { ImageMaskRefusalCode } from '../../../common/enums';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
 import { MediaKind } from '../enums/media-kind.enum';
+import { VideoSceneCount } from '../enums/video-scene-count.enum';
 import type { ExecutionOptions } from '../types/execution-options.types';
 import type { MediaPollLimits, MediaTarget } from '../types/media-tools.types';
 
@@ -316,6 +319,8 @@ export const MEDIA_RESULT_HINT_PLAN =
   'The media was not made because the current plan does not include media generation. Tell the user it needs an upgrade; do not retry.';
 export const MEDIA_RESULT_HINT_CREDIT =
   'The media was not made: credit exhausted. Tell the user their credit is used up and they can top up or switch plan; do not retry.';
+export const MEDIA_RESULT_HINT_PLAN_LIMIT =
+  "The media was not made: the user reached this month's usage limit of the plan. Say that and nothing else about money; do not retry.";
 export const MEDIA_RESULT_HINT_NO_MODEL =
   'No model of this kind is available for the user right now (not offered, or not on the plan). Say so briefly; do not retry.';
 export const MEDIA_RESULT_HINT_MODEL_DENIED =
@@ -393,6 +398,12 @@ export const MEDIA_TOOL_INPUT_SCHEMA: ReadonlyMap<MediaKind, Record<string, unkn
           enum: [...MEDIA_VIDEO_HEIGHTS],
           description: 'Only when the user names a size, for example 480 for "480p".',
         },
+        scenes: {
+          type: 'string',
+          enum: Object.values(VideoSceneCount),
+          description:
+            '"several" when the user asks for more than one scene or a story: then call once for the whole video. Otherwise "one".',
+        },
         model: VIDEO_MODEL_PROPERTY,
       },
     },
@@ -438,8 +449,27 @@ export const MEDIA_TOOL_INPUT_SCHEMA: ReadonlyMap<MediaKind, Record<string, unkn
   ],
 ]);
 
+/** `metadata` key of a lab answer whose media the content check refused; the answer text stays. */
+export const MEDIA_CONTENT_REFUSAL_METADATA_KEY = 'mediaContentRefusal';
+/** `metadata` key beside it when media was already made before the refusal. */
+export const MEDIA_CONTENT_REFUSAL_AFTER_RESULT_KEY = 'mediaContentRefusalAfterResult';
+
+/** image-service refusals of the content check, for every media kind: shown to the user, never retried elsewhere. */
+export const MEDIA_CONTENT_REFUSAL_CODES: ReadonlySet<ImageMaskRefusalCode> = new Set([
+  ImageMaskRefusalCode.CONTENT_NOT_ALLOWED,
+  ImageMaskRefusalCode.CONTENT_CHECK_UNAVAILABLE,
+]);
+
 /** Failure codes the media services store that mean "plan" or "credit", not "provider broke". */
 export const MEDIA_PLAN_ERROR_CODES: ReadonlySet<string> = new Set(['PLAN_FEATURE_DISABLED']);
+/** auth-service's monthly money limit of the plan: not "no credit", and no other provider can lift it. */
+export const MEDIA_PLAN_LIMIT_ERROR_CODE: string = BillingErrorCode.PROVIDER_COST_BUDGET_EXCEEDED;
+/** Start refusals no other provider can get past. */
+export const MEDIA_CHAIN_STOP_REASONS: ReadonlySet<string> = new Set([
+  'PLAN',
+  'PLAN_LIMIT',
+  'PAYMENT',
+]);
 export const MEDIA_CREDIT_ERROR_CODES: ReadonlySet<string> = new Set([
   'PAYG_CREDIT_EXHAUSTED',
   'PAYG_INSUFFICIENT_CREDIT',

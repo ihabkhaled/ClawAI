@@ -11,6 +11,8 @@ export enum ContentSafetySurface {
   PICTURE = 'picture',
   VIDEO_CLIP = 'video_clip',
   VIDEO_PROJECT = 'video_project',
+  SPEECH = 'speech',
+  MUSIC = 'music',
 }
 
 export enum ContentSafetyVerdictKind {
@@ -21,7 +23,7 @@ export enum ContentSafetyVerdictKind {
 
 /** What a caller does when the judge gives no answer. */
 export enum ContentSafetyNoAnswerPolicy {
-  /** Video: refuse with "try again shortly"; nothing is charged. */
+  /** Video, voice and music: refuse with "try again shortly"; nothing is charged. */
   REFUSE = 'REFUSE',
   /** Pictures: carry on with the vendor's own filters, with a warning and a metric. */
   CONTINUE = 'CONTINUE',

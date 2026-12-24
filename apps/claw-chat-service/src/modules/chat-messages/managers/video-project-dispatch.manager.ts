@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { Injectable, Logger } from '@nestjs/common';
+import { readVideoLength } from '@claw/shared-utilities';
 
 import { AppConfig } from '../../../app/config/app.config';
 import { buildInterServiceAuthHeader, httpRequest } from '../../../common/utilities';
@@ -13,6 +14,7 @@ import {
   StoryboardShape,
   writeStoryboard,
 } from '../../video-director';
+import { FILM_SHOT_MIN_SECONDS } from '../../video-director/constants/video-director.constants';
 import type { VideoProjectReplyKey } from '../../video-director/types/video-project-replies.types';
 import { MEDIA_READ_TIMEOUT_MS } from '../constants/media-tools.constants';
 import {
@@ -32,6 +34,12 @@ import { ResearchGateService } from '../services/research-gate.service';
 import type { AssembledContext } from '../types/context.types';
 import type { LlmResponse } from '../types/execution.types';
 import type {
+  MediaGenerationRef,
+  MediaToolArgs,
+  VideoToolProject,
+} from '../types/media-tools.types';
+import type { FittedStoryboard } from '../types/video-storyboard-length.types';
+import type {
   VideoProjectAttempt,
   VideoProjectCreateAnswer,
   VideoProjectCreateOutcome,
@@ -48,7 +56,13 @@ import { harnessLanguageOf } from '../utilities/harness-language.utility';
 import { linkReplyLocale } from '../utilities/link-file-reply.utility';
 import { latestUserTurnText } from '../utilities/quoted-turn.utility';
 import { authoritativeTurnIntent } from '../utilities/turn-intent.utility';
-import { videoProjectReply } from '../utilities/video-project-reply.utility';
+import { toolCallNeedsProject } from '../utilities/video-project-need.utility';
+import {
+  videoLengthNote,
+  videoProjectReply,
+  videoToolProject,
+} from '../utilities/video-project-reply.utility';
+import { fitStoryboardSeconds } from '../utilities/video-storyboard-length.utility';
 
 /**
  * "Make a video about X" in chat: a model-decided VIDEO turn becomes a video project (storyboard, price
@@ -72,6 +86,36 @@ export class VideoProjectDispatchManager {
     return this.planAcrossLooks(turn);
   }
 
+  /**
+   * The same decision for a chat model that called `generate_video` itself: a project instead of the clip when one
+   * clip cannot answer, at most one per answer. `undefined` = make the clip (also while projects are off).
+   */
+  async fromToolCall(
+    context: AssembledContext,
+    args: MediaToolArgs,
+    made: readonly MediaGenerationRef[],
+  ): Promise<VideoToolProject | undefined> {
+    if (!toolCallNeedsProject(args, context)) return undefined;
+    if (made.some((ref) => ref.kind === MediaKind.VIDEO_PROJECT)) {
+      return videoToolProject('The whole video is already planned as one project.', []);
+    }
+    const answer = await this.dispatch({
+      // Only names the answer object; no model is billed under them.
+      provider: '',
+      model: '',
+      context,
+      startTime: Date.now(),
+      usedFallback: false,
+      userId: context.userId,
+    });
+    if (answer === undefined) return undefined;
+    const refusal = answer.imageMaskRefusal?.code;
+    return {
+      ...videoToolProject(answer.content, answer.mediaGenerations ?? []),
+      ...(refusal === undefined ? {} : { contentRefusal: refusal }),
+    };
+  }
+
   /** The turn, or `undefined` when it is not a video-project turn (the single clip path runs). */
   private async openTurn(input: VideoProjectDispatchInput): Promise<VideoProjectTurn | undefined> {
     const intent = authoritativeTurnIntent(input.context.turnIntent);
@@ -81,6 +125,7 @@ export class VideoProjectDispatchManager {
     const limits = await this.readLimits();
     if (!limits?.enabled) return undefined;
     const language = harnessLanguageOf(userText) ?? intent.media?.voiceLanguage ?? 'en';
+    const askedSeconds = intent.media?.seconds ?? readVideoLength(userText);
     return {
       input,
       intent,
@@ -88,7 +133,8 @@ export class VideoProjectDispatchManager {
       limits,
       language,
       locale: linkReplyLocale(language, userText),
-      seconds: intent.media?.seconds ?? limits.defaults.seconds,
+      seconds: askedSeconds ?? limits.defaults.seconds,
+      ...(askedSeconds === undefined ? {} : { askedSeconds }),
     };
   }
 
@@ -114,9 +160,10 @@ export class VideoProjectDispatchManager {
       const key = written.refused ? 'refused' : 'couldNotWrite';
       return { retryDrawn: false, response: this.answer(turn.input, this.say(turn, key)) };
     }
-    const outcome = await this.create(turn, look, written.storyboard);
+    const fitted = this.fit(turn, written.storyboard);
+    const outcome = await this.create(turn, look, fitted.storyboard);
     if ('projectId' in outcome) {
-      const content = this.say(turn, 'planned');
+      const content = `${this.say(turn, 'planned')}${this.lengthNote(turn, fitted.seconds)}`;
       return {
         retryDrawn: false,
         response: this.planned(turn.input, outcome.projectId, turn.userText, content),
@@ -154,6 +201,32 @@ export class VideoProjectDispatchManager {
         askedFilmed && look === VideoProjectLookKind.DRAWN,
       ),
     };
+  }
+
+  /** The asked length made exact; a length nobody named is left as written. */
+  private fit(turn: VideoProjectTurn, storyboard: Storyboard): FittedStoryboard {
+    return turn.askedSeconds === undefined
+      ? { storyboard, seconds: turn.seconds }
+      : fitStoryboardSeconds(
+          storyboard,
+          turn.askedSeconds,
+          turn.limits.limits.maxSayCharsPerSecond,
+        );
+  }
+
+  private lengthNote(turn: VideoProjectTurn, seconds: number): string {
+    const asked = turn.askedSeconds;
+    return asked === undefined || asked === seconds
+      ? ''
+      : ` ${videoLengthNote(turn.locale, seconds, asked)}`;
+  }
+
+  /** A short video holds only so many shots of the shortest length a vendor films. */
+  private writerLimits(turn: VideoProjectTurn): VideoProjectLimitsAnswer['limits'] {
+    const { limits } = turn.limits;
+    if (turn.askedSeconds === undefined) return limits;
+    const room = Math.max(1, Math.floor(turn.askedSeconds / FILM_SHOT_MIN_SECONDS));
+    return { ...limits, maxShots: Math.min(limits.maxShots, room) };
   }
 
   /** One sentence for a refusal; a drawn retry that was refused too first says why it was drawn. */
@@ -229,7 +302,7 @@ export class VideoProjectDispatchManager {
       if (raw === null) throw new Error('no planner model answered');
       return raw;
     };
-    const result = await writeStoryboard(request, limits.limits, complete);
+    const result = await writeStoryboard(request, this.writerLimits(turn), complete);
     if (result.ok) return { ok: true, storyboard: result.storyboard };
     this.logger.log(`dispatch: storyboard not written reason=${result.reason}`);
     return { ok: false, refused: result.reason === DirectorFailure.REFUSED };

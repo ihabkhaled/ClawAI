@@ -87,6 +87,68 @@ describe('VideoExecutionManager', () => {
     veo.download.mockResolvedValue(Buffer.from('mp4-bytes'));
   });
 
+  describe('a resumed job', () => {
+    const resumed = (): ExecuteVideoInput => ({
+      ...input,
+      resumeOperationId: 'omni-job:v1_abc',
+      heldSince: Date.now(),
+    });
+
+    it('charges a Stop that lands before the resumed job starts, never leaving the hold', async () => {
+      cancelled = true;
+
+      await expect(manager.execute(resumed())).rejects.toBeDefined();
+      expect(payg.finalize).toHaveBeenCalledTimes(1);
+      expect(payg.release).not.toHaveBeenCalled();
+    });
+
+    it('still delivers a bought clip when its job id cannot be saved', async () => {
+      onOperation.mockRejectedValueOnce(new Error('db blip'));
+
+      await expect(manager.execute(input)).resolves.toMatchObject({ fileId: 'file-1' });
+      expect(payg.release).not.toHaveBeenCalled();
+    });
+
+    it('never buys the film again', async () => {
+      await manager.execute(resumed());
+
+      expect(veo.start).not.toHaveBeenCalled();
+      expect(veo.poll).toHaveBeenCalledWith(expect.anything(), 'omni-job:v1_abc');
+      expect(payg.release).not.toHaveBeenCalled();
+    });
+
+    it('waits for the other services to come back up', async () => {
+      payg.reserve.mockRejectedValueOnce(new Error('auth not up'));
+      http.httpGet.mockRejectedValueOnce(new Error('connector not up'));
+
+      await expect(manager.execute(resumed())).resolves.toMatchObject({ fileId: 'file-1' });
+      expect(payg.release).not.toHaveBeenCalled();
+    });
+
+    it('releases the hold when the key never comes back', async () => {
+      http.httpGet.mockRejectedValue(new Error('gone'));
+
+      await expect(manager.execute(resumed())).rejects.toMatchObject({
+        code: VideoFailureCode.CONNECTOR_NOT_CONFIGURED,
+      });
+      expect(payg.release).toHaveBeenCalledTimes(1);
+    });
+
+    it('releases the hold when the job can no longer be read', async () => {
+      veo.poll.mockResolvedValue({
+        state: 'FAILED',
+        code: VideoFailureCode.NO_VIDEO_RETURNED,
+        detail: 'gone',
+      });
+
+      await expect(manager.execute(resumed())).rejects.toMatchObject({
+        code: VideoFailureCode.NO_VIDEO_RETURNED,
+      });
+      expect(payg.release).toHaveBeenCalledTimes(1);
+      expect(payg.finalize).not.toHaveBeenCalled();
+    });
+  });
+
   it('sends the Service token header on the connector config request', async () => {
     await manager.execute(input);
 

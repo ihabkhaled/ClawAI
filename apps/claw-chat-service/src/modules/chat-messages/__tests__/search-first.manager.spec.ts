@@ -254,4 +254,29 @@ describe('SearchFirstManager', () => {
       expect(outcome.results[0]?.snippet).toBeNull();
     });
   });
+
+  it.each([
+    ['results', gateway(), true],
+    ['nothing found', gateway({ entries: [] }), true],
+    ['a timeout', failed(ResearchGatewayFailure.TIMEOUT), true],
+    ['research-service refusing', failed(ResearchGatewayFailure.HTTP_ERROR), undefined],
+  ])('records that our search ran after %s', async (_name, answer, expected) => {
+    mockedSearch.mockResolvedValue(answer);
+
+    const { context } = await manager.run('what is new?', makeContext());
+
+    expect(context.ownSearchRan).toBe(expected);
+  });
+
+  it('does not search again when the turn carries a research run with no evidence', async () => {
+    const researched = {
+      ...makeContext(),
+      threadMessages: [{ role: 'USER', content: 'q', metadata: { research: { runId: 'r' } } }],
+    } as unknown as AssembledContext;
+
+    const { outcome } = await manager.run('q', researched);
+
+    expect(outcome.warning).toBe(SEARCH_FIRST_WARNING_ALREADY_RESEARCHED);
+    expect(mockedSearch).not.toHaveBeenCalled();
+  });
 });

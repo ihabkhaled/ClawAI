@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { BillingInterval } from '@/enums/billing.enum';
 import { useLocalizedMoney } from '@/hooks/display-currency/use-localized-money';
+import { useTranslation } from '@/lib/i18n';
 import type { BillingPlanCardProps } from '@/types/billing-component.types';
 import {
   computeIntervalDiscountPercent,
@@ -25,6 +26,7 @@ import {
   microUsdToMinor,
   monthlyCreditFromPlan,
 } from '@/utilities/credit.utility';
+import { localizePlanDescription } from '@/utilities/plan-description.utility';
 import { planFeatureRows } from '@/utilities/plan-feature-rows.utility';
 
 export function BillingPlanCard({
@@ -35,6 +37,7 @@ export function BillingPlanCard({
   isPending,
   t,
 }: BillingPlanCardProps): ReactElement {
+  const { locale } = useTranslation();
   const price = findPlanPrice(plan, interval);
   const savingMinor = interval === BillingInterval.YEARLY ? computeYearlySavingMinor(plan) : 0;
   // Localized from the CANONICAL price. The amount a checkout will actually
@@ -67,7 +70,9 @@ export function BillingPlanCard({
       </CardHeader>
       <CardContent className="grid grid-cols-1 gap-4">
         {plan.description === null ? null : (
-          <p className="text-muted-foreground text-sm">{plan.description}</p>
+          <p dir="auto" className="text-muted-foreground text-sm">
+            {localizePlanDescription(plan.description, locale)}
+          </p>
         )}
 
         {/* A plan with no price for the selected interval is shown as

@@ -7,6 +7,7 @@ import { HighlightStudioTeaser } from '@/components/marketing/highlight-studio/h
 import { PricingSection } from '@/components/marketing/home/pricing-section';
 import { MarketingRequestSceneGallery } from '@/components/marketing/shared/marketing-request-scene-gallery';
 import { MarketingVideoSection } from '@/components/marketing/shared/marketing-video-section';
+import { VideoInChatTeaser } from '@/components/marketing/video-in-chat/video-in-chat-teaser';
 import { LOCALE_REQUEST_HEADER } from '@/constants/locale-routing.constants';
 import { FeatureCapability } from '@/enums/feature-capability.enum';
 import { MarketingScenePage } from '@/enums/marketing-scene-page.enum';
@@ -40,6 +41,8 @@ export default async function PricingPage(): Promise<React.ReactElement> {
       <PricingSection initialPlans={plans} highlightPlanLimits={highlightPlanLimits} standalone />
       {/* Highlight Studio's limits are per plan; the page that explains them is linked here. */}
       <HighlightStudioTeaser locale={locale} />
+      {/* Video in chat is paid from credit or is Free's monthly drawn video; the page that explains it. */}
+      <VideoInChatTeaser locale={locale} />
       {/* Deep research: nothing until it has launched; then one live allowance line per plan. */}
       {await DeepResearchTeaser({ locale, showPlanLine: true })}
       {/* Watching a linked video follows the plan's video limit; the page that explains it is linked here. */}

@@ -7,7 +7,7 @@ import type { CompareJudgeState, ResearchMode } from '../../../common/enums';
 import type { AssembledContext } from './context.types';
 import type { CompareJudgeVerdict } from './compare-judge.types';
 import type { FileDeliveryEntry } from './file-delivery.types';
-import type { LlmResponse } from './execution.types';
+import type { ImageMaskRefusalNotice, LlmResponse } from './execution.types';
 import type { JudgeReviewPayload } from './judge-referee.types';
 import type { MediaGenerationRef } from './media-tools.types';
 import type { PluginCallRecord, PluginNotice } from './plugin-tools.types';
@@ -48,6 +48,8 @@ export type ParallelModelResponse = {
   writtenInFull?: boolean;
   /** Media this lane made with a media tool; stored as `metadata.mediaGenerations`. */
   mediaGenerations?: readonly MediaGenerationRef[];
+  /** image-service refused this lane's media request; stored as `metadata.type` `image_mask_refusal`. */
+  imageMaskRefusal?: ImageMaskRefusalNotice;
   /** Plugin tools this lane used and the notices of ones that did not run; stored as `metadata.pluginCalls` and `pluginNotices`. */
   pluginCalls?: readonly PluginCallRecord[];
   pluginNotices?: readonly PluginNotice[];

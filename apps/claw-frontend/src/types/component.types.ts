@@ -1359,7 +1359,8 @@ export type ImageErrorStateProps = {
   error?: string | null;
   provider?: string;
   model?: string;
-  onRetry: () => void;
+  /** Absent when trying again cannot help. */
+  onRetry?: () => void;
   showModelPicker?: boolean;
   onRetryWithModel?: (provider: string, model: string) => void;
 };

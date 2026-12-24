@@ -53,8 +53,8 @@ export const FR_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'Connectez vos outils pour que l’IA travaille avec eux.',
     },
     [MarketingSceneId.BILLING_PLANS]: {
-      alt: 'La page Facturation affichant les offres disponibles et l’offre actuelle.',
-      caption: 'Des offres claires, et vous voyez toujours laquelle est active.',
+      alt: 'La page de facturation présentant les offres, leurs prix et leurs limites.',
+      caption: 'Des offres claires, prix et limites côte à côte.',
     },
     [MarketingSceneId.PLAN_OVERVIEW]: {
       alt: 'La page Offre montrant ce que comprend votre offre et la part que vous avez utilisée.',
@@ -84,10 +84,6 @@ export const FR_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: 'Une courte carte de visite guidée ouverte sur la page de chat, pointant une fonctionnalité.',
       caption: 'Une courte visite pour vous guider.',
     },
-    [MarketingSceneId.DASHBOARD]: {
-      alt: 'Le tableau de bord ClawAI avec un aperçu de votre activité et de votre consommation récentes.',
-      caption: 'Votre espace de travail en un coup d’œil.',
-    },
     [MarketingSceneId.OBSERVABILITY_CONSUMPTION]: {
       alt: 'La vue Observabilité réservée aux administrateurs, onglet Consommation, avec des graphiques de l’usage des modèles.',
       caption: 'Les administrateurs voient la consommation en graphiques.',
@@ -95,10 +91,6 @@ export const FR_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
     [MarketingSceneId.MOBILE_CHAT]: {
       alt: 'Une conversation de chat ClawAI sur l’écran d’un téléphone.',
       caption: 'Le même chat, sur votre téléphone.',
-    },
-    [MarketingSceneId.MOBILE_DASHBOARD]: {
-      alt: 'Le tableau de bord ClawAI sur l’écran d’un téléphone.',
-      caption: 'Votre tableau de bord tient aussi sur un petit écran.',
     },
     [MarketingSceneId.LINKS_WATCHED_VIDEO]: {
       alt: 'Une discussion ClawAI avec un lien YouTube vers une vidéo de la NASA sur les éclipses, sa miniature et sa durée, un journal de lecture, téléchargement et transcription, et une réponse qui décrit les animations avec leurs repères.',

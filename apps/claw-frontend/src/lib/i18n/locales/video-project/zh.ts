@@ -99,7 +99,11 @@ export const videoProjectZh: VideoProjectLocaleTranslation = {
     given: '已将 {amount} 退回您的额度。',
     place: '已退回您本月的免费视频名额。',
   },
-  statusUnknown: '无法读取这条视频的状态。请刷新页面查看。',
+  readFailures: {
+    temporary: '暂时无法读取该视频的状态。请稍后再试。',
+    off: '视频功能目前已关闭。重新开启后，你的视频会再次显示在这里。',
+    gone: '该视频已不可用。',
+  },
   actionFailures: {
     generic: '未能完成。请稍后再试。',
     quoteExpired: '此价格已过期。请在聊天中再次请求该视频，以获得新价格。',
@@ -111,9 +115,10 @@ export const videoProjectZh: VideoProjectLocaleTranslation = {
     videoCredit:
       '由 AI 实拍生成的视频,从您的每月额度中扣费。较大的视频会显示价格,并等您点击“开始”。',
     freeVideo: '每月免费生成一条绘制视频,片尾带有小型 ClawAI 结束卡。',
-    serviceFee: '实拍视频、图片和音乐的价格已包含我们的服务费。',
+    mediaNote: '朗读、图片、短视频片段和音乐按实际用量从你的额度中支付。',
+    serviceFee: '视频、图片和音乐的价格已包含我们的服务费。',
     vendorSearchNote:
-      'AI 提供商的网页搜索和代码工具为可选项,按次从您的额度中扣费,绝不会用于研究模式内。',
+      '在付费套餐中，部分回答会使用 AI 提供商自带的网页搜索或代码工具，每次使用从你的额度中扣费。',
     faqQuestion: '一条视频多少钱?',
     faqAnswer:
       '由 AI 实拍生成的视频,从您的每月额度中扣费。较大的视频会显示价格,并等您点击“开始”。实拍视频、图片和音乐的价格已包含我们的服务费。',

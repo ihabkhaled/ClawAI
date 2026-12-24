@@ -47,7 +47,11 @@ import {
   audioMeterMode,
   audioSettlement,
 } from '../utilities/audio-settlement.utility';
-import { answeredVoiceOf, speechVoiceForEntry } from '../utilities/audio-speech-chain.utility';
+import {
+  answeredVoiceOf,
+  sentVoiceOf,
+  speechVoiceForEntry,
+} from '../utilities/audio-speech-chain.utility';
 import { audioPriceKey } from '../utilities/audio-wire.utility';
 import { AudioSettingsService } from '../services/audio-settings.service';
 
@@ -229,7 +233,9 @@ export class AudioExecutionManager {
         provider: input.provider,
         model: input.model,
         voice:
-          input.kind === AudioKind.SPEECH ? answeredVoiceOf(input.provider, input.voice) : null,
+          input.kind === AudioKind.SPEECH
+            ? answeredVoiceOf(input.provider, sentVoiceOf(input))
+            : null,
       },
     };
   }
