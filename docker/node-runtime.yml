@@ -1,0 +1,7 @@
+# GENERATED from .nvmrc by `npm run node:sync`. Do not edit.
+# Every compose service that builds a Node image extends this one.
+services:
+  node-runtime:
+    build:
+      args:
+        NODE_VERSION: '26.15.1'

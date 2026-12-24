@@ -89,6 +89,8 @@ Second reference for a service whose only database and secret are not special: r
 - [ ] Layering per rules/02: controller 3 lines, service, manager, repository; Zod-validated config
       (never raw `process.env`); `GET /api/v1/health`; HTTPS via `resolveHttpsOptions()`; ESM (no
       `__dirname` in `main.ts`).
+- [ ] Both Dockerfiles declare `ARG NODE_VERSION` (no default), use `FROM node:${NODE_VERSION}-...` and keep the
+      Node guard line; never name a version ([rules/80](../rules/80-the-node-version-lives-in-one-place.md)).
 - [ ] Both Dockerfiles build every `@claw/shared-*` package the service depends on (a missed package runs
       the host's stale `dist`). Enforced by `tools/__tests__/dockerfile-shared-package-completeness.test.mjs`.
 - [ ] The production `Dockerfile` follows
@@ -130,6 +132,7 @@ git grep -n "<NAME>_SERVICE" packages/shared-constants/src
       `<NAME>_DATABASE_URL`.
 - [ ] `docker/docker-compose.prod.services.yml`: the service with `Dockerfile`, `127.0.0.1:<PORT>:<PORT>`
       (never a public bind), `depends_on` its database, health check, same environment.
+- [ ] In both services files the new service has `extends: { file: node-runtime.yml, service: node-runtime }`.
 - [ ] Ollama files (`docker-compose.{dev,prod}.ollama*.yml`) and GPU overlays
       (`docker-compose.{dev,prod}.gpu-*.yml`) only when the service needs them. Say so in the evidence record.
 - [ ] `scripts/claw.sh`: the database volume list and the warning text of `reset:credentials` (it wipes
@@ -368,7 +371,7 @@ still has to be checked by a person (or agent) who can reach it.
       (`docker port <container>` prints nothing).
 - [ ] Host access is least privilege (rule 75.4): explicit `environment:` instead of `env_file: ../.env`, `cap_drop: ALL`,
       `no-new-privileges`, read-only mounts for exactly the files it reads, no Docker socket.
-- [ ] The service is also in every place of sections 2, 4, 8 and 9 even when it has no TLS or no user route: `SERVICE_URLS` + status-page group in health-service (a plain-http service also needs `<NAME>_SERVICE_URL` in health-service's compose `environment:` for its outbound-request guard), the distributed nginx template when it has a route, a Dependabot entry and `tools/coverage/thresholds.json` + `vitest.config.ts` thresholds. `every-service-wired-for-production.test.mjs` checks the health, Dependabot and coverage ones.
+- [ ] The service is also in every place of sections 2, 4, 8 and 9 even when it has no TLS or no user route: `SERVICE_URLS` + status-page group in health-service (a plain-http service also needs `<NAME>_SERVICE_URL` in health-service's compose `environment:` for its outbound-request guard), the distributed nginx template when it has a route, `ARG NODE_VERSION` in its Dockerfiles (no Dependabot entry is needed) and `tools/coverage/thresholds.json` + `vitest.config.ts` thresholds. `every-service-wired-for-production.test.mjs` checks the health, Node version and coverage ones.
 - [ ] A feature that connects the frontend to a service is not done until the service is registered everywhere above (health, nginx, coverage, docs), in the same change: the dashboard of the security watchdog was connected first and registered later (2026-12-06).
 - [ ] Say in the service guide what is built but not live (idle watchers, unreachable dashboard). Never report it as covered.
 

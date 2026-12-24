@@ -38,7 +38,7 @@ Every production `apps/*/Dockerfile`. `Dockerfile.dev` is not shipped and is out
 
 ```bash
 node --test tools/__tests__/dockerfile-*.test.mjs tools/__tests__/verify-runtime-imports.test.mjs
-docker build -f apps/claw-<name>/Dockerfile -t scan-me .     # from the repository root
+docker build --build-arg NODE_VERSION="$(cat .nvmrc)" -f apps/claw-<name>/Dockerfile -t scan-me .     # from the repository root
 trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 scan-me
 trivy config --severity HIGH,CRITICAL --exit-code 1 apps/claw-<name>/Dockerfile
 ```

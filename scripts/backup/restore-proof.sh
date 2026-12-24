@@ -16,7 +16,7 @@ export MSYS_NO_PATHCONV=1
 export MSYS2_ARG_CONV_EXCL='*'
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -W 2>/dev/null || (cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd))"
-PG_IMAGE=pgvector/pgvector:pg16
+PG_IMAGE=pgvector/pgvector:pg16-bookworm
 MONGO_IMAGE=mongo:7
 REDIS_IMAGE=redis:7-alpine
 RABBIT_IMAGE=rabbitmq:3-management-alpine

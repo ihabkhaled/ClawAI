@@ -8,7 +8,7 @@
 
 ### PostgreSQL Instances (9 Containers)
 
-All PostgreSQL instances use the `pgvector/pgvector:pg16` image, which includes the pgvector extension for embedding storage.
+All PostgreSQL instances use the `pgvector/pgvector:pg16-bookworm` image, which includes the pgvector extension for embedding storage. The `-bookworm` suffix is required: the data was initialised on Debian 12, and the plain `pg16` tag has moved to a newer Debian ([why](../11-runbooks/runbook-database-recovery.md#image-versions-and-planned-updates)).
 
 | Container                  | Host Port | Database Name           | Env Vars                                                  |
 | -------------------------- | --------- | ----------------------- | --------------------------------------------------------- |
@@ -76,7 +76,7 @@ All PostgreSQL instances use the `pgvector/pgvector:pg16` image, which includes 
 
 All backend services share these common properties:
 
-- **Base image**: Node.js 20 (via custom Dockerfile.dev)
+- **Base image**: Node.js at the version in `.nvmrc` (via custom Dockerfile.dev)
 - **Env file**: `.env` (root)
 - **Network**: `claw-network`
 - **Restart**: `unless-stopped`

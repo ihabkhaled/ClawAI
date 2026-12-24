@@ -172,8 +172,8 @@ test('deploy-production reports the trigger lane in the job summary', () => {
 
 test('production frontend uses the canonical Debian runtime required by Turbopack', () => {
   const frontendDockerfile = readFileSync(repoPath('apps/claw-frontend/Dockerfile'), 'utf8');
-  assert.match(frontendDockerfile, /^FROM node:26-bookworm-slim AS base$/mu);
-  assert.doesNotMatch(frontendDockerfile, /^FROM node:\d+-alpine(?:\s|$)/mu);
+  assert.match(frontendDockerfile, /^FROM node:\$\{NODE_VERSION\}-bookworm-slim AS base$/mu);
+  assert.doesNotMatch(frontendDockerfile, /^FROM node:\S*-alpine(?:\s|$)/mu);
 });
 
 test('deploy-production hands a never-connected failure to one new runner', () => {

@@ -46,11 +46,11 @@ RabbitMQ (`claw.events`); nginx proxies `/api/v1/*`. Map:
 npm run knowledge:context -- --task="<what you are doing>"
 ```
 
-Then read `.ai/local/current-context.md`: affected workspaces, governing rules,
-skills, reviewers, events, permissions, env vars and known pitfalls.
+Then read `.ai/local/current-context.md`: workspaces, rules,
+skills, reviewers, events, permissions, env vars and pitfalls.
 Compact bootstrap: [`.ai/BOOTSTRAP.md`](.ai/BOOTSTRAP.md).
 
-Work that arrives as a document (prompt pack, plan, brief) runs the intake
+A prompt pack, plan or brief runs the intake
 protocol before any code:
 [`rules/26`](rules/26-prompt-pack-intake-protocol.md) ·
 [`execute-prompt-pack`](skills/execute-prompt-pack.md). Policy outranks
@@ -63,8 +63,8 @@ Every change runs Akinator ([`rules/65`](rules/65-akinator-runs-on-every-change.
 ## Landing a change
 
 `npm run affected:list` → `git add <explicit paths>` → `git commit` → `git push`.
-The hooks run the right gates, scoped to the change; CI runs the rest and gates the
-release. Run nothing else by hand.
+Hooks run scoped gates; CI runs the rest and gates the
+release.
 Canonical: [`rules/23`](rules/23-git-commits-hooks-and-release-gates.md#landing-a-change)
 (gate matrix by change type) ·
 [CI pipeline](docs/08-runtime-devops/ci-cd-pipeline.md).
@@ -83,7 +83,7 @@ Full list: [`rules/00`](rules/00-non-negotiable-rules.md).
 - **NEVER** ship code without its docs: every doc the change makes stale is updated in the same commit ([rules/63](rules/63-docs-move-with-code.md)).
 - **NEVER** change normal chat alone — Compare, Consensus, Escalation, the labs and the judge share it ([rules/59](rules/59-chat-surfaces-are-one-pipeline.md)).
 - **NEVER** call a change done on unit tests only ([rules/60](rules/60-qa-evidence-is-mandatory-and-machine-checked.md)) or red security ([rules/69](rules/69-security-pass-on-every-change.md)).
-- **NEVER** downgrade a dependency or action ([rules/70](rules/70-dependency-upgrades-only-move-up.md)).
+- **NEVER** downgrade a dependency or action ([rules/70](rules/70-dependency-upgrades-only-move-up.md)) or name Node outside `.nvmrc` ([rules/80](rules/80-the-node-version-lives-in-one-place.md)).
 - **NEVER** use a user's bytes before ClamAV and the multi-check pipeline cleared them ([rules/73](rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md)).
 - **NEVER** type or hand-list a model ([rules/71](rules/71-admins-choose-models-from-the-shared-picker.md)).
 - **NEVER** add a tunable-looking constant or env var ([rules/76](rules/76-business-and-operational-numbers-are-registry-settings.md)) or land a mixed batch ([rules/77](rules/77-work-lands-in-small-slices.md)).

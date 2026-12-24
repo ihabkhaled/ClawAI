@@ -1,11 +1,11 @@
 {
   "aiEntrypoints": [
     {
-      "bytes": 15089,
+      "bytes": 15185,
       "file": "CLAUDE.md"
     },
     {
-      "bytes": 7068,
+      "bytes": 7050,
       "file": "CODEX.md"
     },
     {
@@ -13,7 +13,7 @@
       "file": "cursor.md"
     },
     {
-      "bytes": 6116,
+      "bytes": 6098,
       "file": "AGENTS.md"
     },
     {
@@ -102,7 +102,7 @@
       "file": "rules/05-frontend-components-and-hooks.md"
     },
     {
-      "bytes": 15891,
+      "bytes": 16405,
       "file": "rules/05-infra-rules.md"
     },
     {
@@ -386,7 +386,7 @@
       "file": "rules/71-admins-choose-models-from-the-shared-picker.md"
     },
     {
-      "bytes": 2907,
+      "bytes": 2948,
       "file": "rules/72-production-images-install-from-the-lockfile.md"
     },
     {
@@ -414,17 +414,21 @@
       "file": "rules/78-a-generated-video-is-a-checked-storyboard.md"
     },
     {
-      "bytes": 2857,
+      "bytes": 3008,
       "file": "rules/79-every-progress-answer-shows-the-board.md"
     },
     {
-      "bytes": 14333,
+      "bytes": 1852,
+      "file": "rules/80-the-node-version-lives-in-one-place.md"
+    },
+    {
+      "bytes": 14568,
       "file": "rules/README.md"
     }
   ],
   "skills": [
     {
-      "bytes": 59409,
+      "bytes": 59833,
       "file": "skills/00-index.md"
     },
     {
@@ -432,7 +436,7 @@
       "file": "skills/01-codebase-navigation.md"
     },
     {
-      "bytes": 5925,
+      "bytes": 5934,
       "file": "skills/02-service-scaffold.md"
     },
     {
@@ -448,7 +452,7 @@
       "file": "skills/05-qa-toolkit.md"
     },
     {
-      "bytes": 8914,
+      "bytes": 9418,
       "file": "skills/06-docker-toolkit.md"
     },
     {
@@ -464,7 +468,7 @@
       "file": "skills/09-refactor-toolkit.md"
     },
     {
-      "bytes": 7503,
+      "bytes": 7562,
       "file": "skills/README.md"
     },
     {
@@ -476,7 +480,7 @@
       "file": "skills/add-a-catalog-plugin.md"
     },
     {
-      "bytes": 6594,
+      "bytes": 6635,
       "file": "skills/add-a-fetch-strategy.md"
     },
     {
@@ -484,7 +488,7 @@
       "file": "skills/add-a-file-engine-or-format.md"
     },
     {
-      "bytes": 3703,
+      "bytes": 3712,
       "file": "skills/add-a-grafana-dashboard.md"
     },
     {
@@ -504,7 +508,7 @@
       "file": "skills/add-a-motion-scene-or-style.md"
     },
     {
-      "bytes": 26919,
+      "bytes": 27306,
       "file": "skills/add-a-new-service.md"
     },
     {
@@ -630,6 +634,10 @@
     {
       "bytes": 4884,
       "file": "skills/blocker-validation.md"
+    },
+    {
+      "bytes": 1390,
+      "file": "skills/bump-the-node-version.md"
     },
     {
       "bytes": 5500,
@@ -920,7 +928,7 @@
       "file": "skills/trace-request-end-to-end.md"
     },
     {
-      "bytes": 9993,
+      "bytes": 10018,
       "file": "skills/upgrade-or-merge-a-dependency-pr.md"
     },
     {

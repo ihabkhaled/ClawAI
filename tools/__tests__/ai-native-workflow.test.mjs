@@ -49,7 +49,7 @@ test('every workflow takes Node from .nvmrc', () => {
   for (const source of [workflow, ci, prepare]) {
     assert.doesNotMatch(source, /node-version:\s/u);
   }
-  assert.match(readFileSync('.nvmrc', 'utf8'), /^\d+\s*$/u);
+  assert.match(readFileSync('.nvmrc', 'utf8'), /^\d+\.\d+\.\d+\s*$/u);
 });
 
 test('third-party actions are pinned to full commit SHAs', () => {

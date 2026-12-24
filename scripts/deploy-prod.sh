@@ -271,6 +271,7 @@ BROAD_IMPACT_PATHS=(
   '.npmrc'
   '.dockerignore'
   'scripts/docker-entrypoint.prod.sh'
+  'docker/node-runtime.yml'
   "$SVC_COMPOSE_REL"
 )
 
@@ -2240,7 +2241,10 @@ perform_rollback() {
   done
 
   # 2. Recreate what this deployment replaced, from the previous compose file.
-  if [ -n "$previous_compose" ] && cp "$previous_compose" "$PROJECT_ROOT/$ROLLBACK_COMPOSE_REL"; then
+  # Without its `extends: node-runtime`: that only carries a build argument, nothing is built here, and the
+  # checked-out commit may predate docker/node-runtime.yml, which would make every compose call below fail.
+  if [ -n "$previous_compose" ] &&
+    sed '/^    extends:$/,/^      service: node-runtime$/d' "$previous_compose" >"$PROJECT_ROOT/$ROLLBACK_COMPOSE_REL"; then
     for index in "${!COMPOSE_ARGS[@]}"; do
       if [ "${COMPOSE_ARGS[$index]}" = "$PROJECT_ROOT/$SVC_COMPOSE_REL" ]; then
         COMPOSE_ARGS[index]="$PROJECT_ROOT/$ROLLBACK_COMPOSE_REL"

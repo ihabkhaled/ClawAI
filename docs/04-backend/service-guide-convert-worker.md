@@ -170,7 +170,7 @@ Production needs nothing new in `.env`, no database and no manual step for this 
 ## Check it
 
 ```bash
-docker build -f apps/claw-convert-worker/Dockerfile -t claw-convert-worker:smoke .
+docker build --build-arg NODE_VERSION="$(cat .nvmrc)" -f apps/claw-convert-worker/Dockerfile -t claw-convert-worker:smoke .
 bash scripts/qa/convert-worker-smoke.sh claw-convert-worker:smoke
 ```
 

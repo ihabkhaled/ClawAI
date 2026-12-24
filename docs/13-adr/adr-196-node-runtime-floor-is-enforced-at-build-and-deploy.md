@@ -1,6 +1,7 @@
 # ADR-196: The Node.js runtime floor is enforced at build and at deploy
 
-**Status:** Accepted
+**Status:** Accepted; the version parts (mutable base tags, floors copied into each Dockerfile, `.nvmrc` = `24`) are
+replaced by [ADR-330](adr-330-the-node-version-lives-in-nvmrc.md)
 **Date:** 2026-10-30
 
 ## Context

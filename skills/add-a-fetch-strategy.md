@@ -91,7 +91,7 @@ proven with `service:rebuild`. Build the prod image from the tree you are
 proving and run it beside the stack on the same networks:
 
 ```bash
-docker build -f apps/claw-research-service/Dockerfile -t claw-research-service:verify .
+docker build --build-arg NODE_VERSION="$(cat .nvmrc)" -f apps/claw-research-service/Dockerfile -t claw-research-service:verify .
 docker run -d --name claw-research-verify --env-file <path to the stack's .env> \
   -v <certs dir>:/certs:ro --network claw-network claw-research-service:verify
 docker network connect claw-scraper-crawl4ai claw-research-verify   # one per running sidecar's network

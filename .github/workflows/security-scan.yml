@@ -59,6 +59,9 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+      # A newer Node.js security release of our major turns this red until .nvmrc is bumped.
+      - name: Node.js is the newest security release of its major
+        run: node tools/security/node-runtime-floor.mjs --check && node tools/security/node-runtime-floor.mjs --latest
       # Development tools count too: a compromised build or test tool reaches
       # every artefact. The reviewed allowlist (tools/security/audit-allowlist.json,
       # reason + reviewer + expiry) is the only exception path.

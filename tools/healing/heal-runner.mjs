@@ -280,7 +280,8 @@ function buildImage(root) {
   const dockerfile = fileURLToPath(new URL('Dockerfile', import.meta.url));
   const context = archiveHead(workspace, [`--add-file=${dockerfile}`]);
   return new Promise((done) => {
-    const child = spawn('docker', ['build', '--tag', IMAGE, '-'], {
+    const node = `NODE_VERSION=${readFileSync(resolve(root, '.nvmrc'), 'utf8').trim()}`;
+    const child = spawn('docker', ['build', '--build-arg', node, '--tag', IMAGE, '-'], {
       stdio: ['pipe', 'inherit', 'inherit'],
       windowsHide: true,
     });

@@ -41,7 +41,7 @@ Then update:
 # docker-compose.dev.databases.yml AND docker-compose.prod.databases.yml
 
 claw-db-<name>:
-  image: pgvector/pgvector:pg16
+  image: pgvector/pgvector:pg16-bookworm
   container_name: claw-db-<name>
   environment:
     POSTGRES_USER: ${PG_<NAME>_USER}

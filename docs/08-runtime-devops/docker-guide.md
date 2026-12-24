@@ -17,31 +17,31 @@ exceptions are the ones that open untrusted files or pages: they sit on their ow
 
 ### Infrastructure
 
-| Container                 | Image                        | Host Port  | Internal Port | Purpose                                |
-| ------------------------- | ---------------------------- | ---------- | ------------- | -------------------------------------- |
-| claw-pg-auth              | pgvector/pgvector:pg16       | 5441       | 5432          | PostgreSQL for auth service            |
-| claw-pg-chat              | pgvector/pgvector:pg16       | 5442       | 5432          | PostgreSQL for chat service            |
-| claw-pg-connector         | pgvector/pgvector:pg16       | 5443       | 5432          | PostgreSQL for connector service       |
-| claw-pg-routing           | pgvector/pgvector:pg16       | 5444       | 5432          | PostgreSQL for routing service         |
-| claw-pg-memory            | pgvector/pgvector:pg16       | 5445       | 5432          | PostgreSQL for memory service          |
-| claw-pg-files             | pgvector/pgvector:pg16       | 5446       | 5432          | PostgreSQL for file service            |
-| claw-pg-ollama            | pgvector/pgvector:pg16       | 5447       | 5432          | PostgreSQL for ollama service          |
-| claw-pg-images            | pgvector/pgvector:pg16       | 5448       | 5432          | PostgreSQL for image service           |
-| claw-pg-file-generations  | pgvector/pgvector:pg16       | 5449       | 5432          | PostgreSQL for file generation service |
-| claw-pg-workspace         | pgvector/pgvector:pg16       | 5450       | 5432          | PostgreSQL for workspace service       |
-| claw-pg-agent             | pgvector/pgvector:pg16       | 5451       | 5432          | PostgreSQL for agent service           |
-| claw-pg-research          | pgvector/pgvector:pg16       | 5452       | 5432          | PostgreSQL for research service        |
-| claw-pg-payments          | pgvector/pgvector:pg16       | 5453       | 5432          | PostgreSQL for payment service         |
-| claw-pg-llamacpp          | pgvector/pgvector:pg16       | 5454       | 5432          | PostgreSQL for llama.cpp service       |
-| claw-pg-thread-generation | pgvector/pgvector:pg16       | 5457       | 5432          | PostgreSQL for thread generation       |
-| claw-pg-threads           | pgvector/pgvector:pg16       | 5458       | 5432          | PostgreSQL for threads service         |
-| claw-pg-plugin            | pgvector/pgvector:pg16       | 5459       | 5432          | PostgreSQL for plugin service          |
-| claw-pg-live              | pgvector/pgvector:pg16       | 5460       | 5432          | PostgreSQL for live service            |
-| claw-pg-incident          | pgvector/pgvector:pg16       | 5461       | 5432          | PostgreSQL for incident service        |
-| claw-mongodb              | mongo:7                      | 27018      | 27017         | MongoDB for audit, client/server logs  |
-| claw-redis                | redis:7-alpine               | 6380       | 6379          | Redis cache and session store          |
-| claw-rabbitmq             | rabbitmq:3-management-alpine | 5672/15672 | 5672/15672    | Message broker with management UI      |
-| claw-ollama               | ollama/ollama:latest         | 11434      | 11434         | Local AI runtime (LLM inference)       |
+| Container                 | Image                           | Host Port  | Internal Port | Purpose                                |
+| ------------------------- | ------------------------------- | ---------- | ------------- | -------------------------------------- |
+| claw-pg-auth              | pgvector/pgvector:pg16-bookworm | 5441       | 5432          | PostgreSQL for auth service            |
+| claw-pg-chat              | pgvector/pgvector:pg16-bookworm | 5442       | 5432          | PostgreSQL for chat service            |
+| claw-pg-connector         | pgvector/pgvector:pg16-bookworm | 5443       | 5432          | PostgreSQL for connector service       |
+| claw-pg-routing           | pgvector/pgvector:pg16-bookworm | 5444       | 5432          | PostgreSQL for routing service         |
+| claw-pg-memory            | pgvector/pgvector:pg16-bookworm | 5445       | 5432          | PostgreSQL for memory service          |
+| claw-pg-files             | pgvector/pgvector:pg16-bookworm | 5446       | 5432          | PostgreSQL for file service            |
+| claw-pg-ollama            | pgvector/pgvector:pg16-bookworm | 5447       | 5432          | PostgreSQL for ollama service          |
+| claw-pg-images            | pgvector/pgvector:pg16-bookworm | 5448       | 5432          | PostgreSQL for image service           |
+| claw-pg-file-generations  | pgvector/pgvector:pg16-bookworm | 5449       | 5432          | PostgreSQL for file generation service |
+| claw-pg-workspace         | pgvector/pgvector:pg16-bookworm | 5450       | 5432          | PostgreSQL for workspace service       |
+| claw-pg-agent             | pgvector/pgvector:pg16-bookworm | 5451       | 5432          | PostgreSQL for agent service           |
+| claw-pg-research          | pgvector/pgvector:pg16-bookworm | 5452       | 5432          | PostgreSQL for research service        |
+| claw-pg-payments          | pgvector/pgvector:pg16-bookworm | 5453       | 5432          | PostgreSQL for payment service         |
+| claw-pg-llamacpp          | pgvector/pgvector:pg16-bookworm | 5454       | 5432          | PostgreSQL for llama.cpp service       |
+| claw-pg-thread-generation | pgvector/pgvector:pg16-bookworm | 5457       | 5432          | PostgreSQL for thread generation       |
+| claw-pg-threads           | pgvector/pgvector:pg16-bookworm | 5458       | 5432          | PostgreSQL for threads service         |
+| claw-pg-plugin            | pgvector/pgvector:pg16-bookworm | 5459       | 5432          | PostgreSQL for plugin service          |
+| claw-pg-live              | pgvector/pgvector:pg16-bookworm | 5460       | 5432          | PostgreSQL for live service            |
+| claw-pg-incident          | pgvector/pgvector:pg16-bookworm | 5461       | 5432          | PostgreSQL for incident service        |
+| claw-mongodb              | mongo:7                         | 27018      | 27017         | MongoDB for audit, client/server logs  |
+| claw-redis                | redis:7-alpine                  | 6380       | 6379          | Redis cache and session store          |
+| claw-rabbitmq             | rabbitmq:3-management-alpine    | 5672/15672 | 5672/15672    | Message broker with management UI      |
+| claw-ollama               | ollama/ollama:latest            | 11434      | 11434         | Local AI runtime (LLM inference)       |
 
 ### Backend Services
 
@@ -506,7 +506,7 @@ is down, link reads fail (there is no fallback inside live-service). The
 Highlight worker keeps its own yt-dlp in its own isolated container.
 
 Proof of these boundaries, local only:
-`docker build -f apps/claw-live-service/Dockerfile -t claw-egress-proof . && node scripts/qa/egress-isolation-proof.mjs`.
+`docker build --build-arg NODE_VERSION=$(cat .nvmrc) -f apps/claw-live-service/Dockerfile -t claw-egress-proof . && node scripts/qa/egress-isolation-proof.mjs`.
 
 ---
 
@@ -545,7 +545,7 @@ Every `apps/*/Dockerfile` follows [rules/72](../../rules/72-production-images-in
 
 | Stage       | What it does                                                                                 |
 | ----------- | -------------------------------------------------------------------------------------------- |
-| `base`      | `node:26-bookworm-slim` plus the Node security floor guard                                   |
+| `base`      | `node:${NODE_VERSION}-bookworm-slim` (from `.nvmrc`, ADR-330) plus the Node version guard    |
 | `manifests` | Root `package.json`, `package-lock.json`, `.npmrc`, and the `package.json` of each workspace |
 | `deps`      | `npm ci` for this service and its shared packages, development tools included                |
 | `prod-deps` | `npm ci --omit=dev` for the same workspaces, plus Prisma's migration engine                  |

@@ -19,15 +19,15 @@ node -e "require('argon2'); console.log('argon2 ok')"
 
 Both print `ok`: nothing is blocked; run tests and push normally. Stop here.
 
-**2. Run the specs in Linux instead.** The specs do not need Windows; any Linux Node 24 with the
-repo works. Use a throwaway container with the checkout mounted read-only and its own
+**2. Run the specs in Linux instead.** The specs do not need Windows; a Linux container at the `.nvmrc` version
+works. Use a throwaway container with the checkout mounted read-only and its own
 `node_modules`, so the Windows binaries are never loaded. Copy **only tracked files**: a plain
 `cp -a` or `tar .` of the checkout also copies `.claude/` session worktrees, `.worktrees/` and
 other local folders (several GB, over 25 minutes, and tar aborts with "file changed as we read
 it" on the local knowledge cache folder). The submodule (`apps/claw-coding-agent`, mode 160000) is skipped:
 
 ```sh
-MSYS_NO_PATHCONV=1 docker run --rm -v "$PWD":/src:ro -w /work node:24-bookworm sh -c \
+MSYS_NO_PATHCONV=1 docker run --rm -v "$PWD":/src:ro -w /work "node:$(cat .nvmrc)-bookworm" sh -c \
   'git config --global --add safe.directory /src && cd /src && \
    git ls-files -s | awk '"'"'$1 != "160000" { sub(/^[^\t]*\t/, ""); print }'"'"' \
      | tar --verbatim-files-from -T - -cf - | tar -xf - -C /work && \

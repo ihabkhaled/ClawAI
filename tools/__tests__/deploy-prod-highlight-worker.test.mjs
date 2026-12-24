@@ -115,7 +115,12 @@ const WORKER_ENVIRONMENT = [
 test('the worker gets an explicit environment: no env_file, and exactly the listed variables', () => {
   const worker = PROD.services['highlight-worker'];
   assert.equal(worker.env_file, undefined, 'an env_file would hand it every platform secret');
-  assert.equal(worker.extends, undefined);
+  // The one thing it may inherit is the Node version: a build arg, never environment.
+  assert.deepEqual(worker.extends, { file: 'node-runtime.yml', service: 'node-runtime' });
+  const inherited = parse(readFileSync(repoPath('docker/node-runtime.yml'), 'utf8')).services;
+  assert.deepEqual(Object.keys(inherited['node-runtime']), ['build']);
+  assert.deepEqual(Object.keys(inherited['node-runtime'].build), ['args']);
+  assert.deepEqual(Object.keys(inherited['node-runtime'].build.args), ['NODE_VERSION']);
   assert.deepEqual(Object.keys(worker.environment).sort(), WORKER_ENVIRONMENT);
   const interpolated = [...JSON.stringify(worker.environment).matchAll(/\$\{([A-Z0-9_]+)/gu)].map(
     (match) => match[1],

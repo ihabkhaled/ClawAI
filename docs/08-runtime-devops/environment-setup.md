@@ -206,7 +206,7 @@ FILE_GENERATION_PORT=4013
 
 ## 4. First-Time Setup Checklist
 
-- [ ] Node.js 20+ installed
+- [ ] Node.js installed, at the version in [`.nvmrc`](../../.nvmrc) (`nvm install` reads it)
 - [ ] Docker and Docker Compose installed
 - [ ] Repository cloned
 - [ ] `.env` file created from `.env.example`

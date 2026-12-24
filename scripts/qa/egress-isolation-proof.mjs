@@ -10,7 +10,7 @@
 // only names change), plus a canary web server on the "inside" and stand-ins for research-service
 // and live-service. Local only. Never point it at a server.
 //
-//   docker build -f apps/claw-live-service/Dockerfile -t claw-egress-proof .
+//   docker build --build-arg NODE_VERSION=$(cat .nvmrc) -f apps/claw-live-service/Dockerfile -t claw-egress-proof .
 //   node scripts/qa/egress-isolation-proof.mjs [crawl4ai|flaresolverr|firecrawl|downloader ...]
 
 import { spawnSync } from 'node:child_process';
@@ -224,10 +224,14 @@ function proveNeighbours(group) {
     );
   }
   for (const [name, network] of others) {
-    const toFirecrawl = directConnections(name, [`${addressOf('firecrawl-api', GROUP_NETWORK[group])}:3002`, 'firecrawl-api:3002']);
+    const toFirecrawl = directConnections(name, [
+      `${addressOf('firecrawl-api', GROUP_NETWORK[group])}:3002`,
+      'firecrawl-api:3002',
+    ]);
     check(
       `${name}: cannot reach Firecrawl, by name or address`,
-      toFirecrawl.error === undefined && Object.values(toFirecrawl).every((state) => state !== 'OPEN'),
+      toFirecrawl.error === undefined &&
+        Object.values(toFirecrawl).every((state) => state !== 'OPEN'),
       JSON.stringify(toFirecrawl),
     );
   }

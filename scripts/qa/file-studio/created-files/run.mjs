@@ -5,7 +5,7 @@
  * with programs that share no code with it (LibreOffice, Poppler, python-docx, openpyxl,
  * python-pptx, lxml, Chromium) and draws its pages.
  *
- *   docker build --target maker  -t qa-created-files:maker  --build-arg TYPST=<v> --build-arg PDFJS=<v> scripts/qa/file-studio/created-files
+ *   docker build --target maker  -t qa-created-files:maker  --build-arg NODE_VERSION=$(cat .nvmrc) --build-arg TYPST=<v> --build-arg PDFJS=<v> scripts/qa/file-studio/created-files
  *   docker build --target reader -t qa-created-files:reader scripts/qa/file-studio/created-files
  *   node scripts/qa/file-studio/created-files/run.mjs [--only <text>] [--out <dir>]
  *
@@ -83,7 +83,11 @@ async function bundle() {
     logLevel: 'silent',
     external: [/^@myriaddreamin\//u, /^@resvg\//u],
   });
-  await child.write({ file: path.join(out, 'render-child.js'), format: 'cjs', codeSplitting: false });
+  await child.write({
+    file: path.join(out, 'render-child.js'),
+    format: 'cjs',
+    codeSplitting: false,
+  });
   await child.close();
 }
 

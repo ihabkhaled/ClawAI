@@ -27,7 +27,6 @@ const statusConstants = read(
 );
 const tlsBash = read('scripts/install-tls.sh');
 const tlsPowerShell = read('scripts/install-tls.ps1');
-const dependabot = read('.github/dependabot.yml');
 const thresholds = JSON.parse(read('tools/coverage/thresholds.json'));
 const devWatch = read('tools/__tests__/docker-dev-watch.test.mjs');
 
@@ -117,7 +116,11 @@ for (const { dir, name } of services) {
 
     assert.ok(tlsBash.includes(name), `${name} is not in install-tls.sh`);
     assert.ok(tlsPowerShell.includes(name), `${name} is not in install-tls.ps1`);
-    assert.ok(dependabot.includes(`/apps/${dir}`), `${dir} is not in dependabot.yml`);
+    assert.match(
+      read(`apps/${dir}/Dockerfile`),
+      /^FROM node:\$\{NODE_VERSION\}-/mu,
+      `${dir} does not take its Node version from .nvmrc`,
+    );
     assert.ok(devWatch.includes(`'${name}'`), `${name} is not in the docker-dev-watch list`);
     for (const [section, entries] of Object.entries(thresholds)) {
       if (typeof entries === 'object' && entries !== null && !Array.isArray(entries)) {

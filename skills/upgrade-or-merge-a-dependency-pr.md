@@ -209,4 +209,4 @@ command's exit code in the report and anything not verified named.
 
 ## Windows: `npm install` fails with `null edgesOut`
 
-Regenerate the lockfile in a `node:26` Linux container with `npm install --package-lock-only` (2026-12-01).
+Regenerate the lockfile in a `node:$(cat .nvmrc)-bookworm-slim` Linux container with `npm install --package-lock-only` (2026-12-01).

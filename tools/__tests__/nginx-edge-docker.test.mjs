@@ -19,11 +19,13 @@ import { SCAN_ATTACKS, SCAN_ORDINARY } from './helpers/fail2ban-scan-samples.mjs
 // client address (inside Docker every client would be a private address, which the policy never judges).
 //
 // Runs with CLAW_DOCKER_TESTS=1. Image: CLAW_NGINX_TEST_IMAGE (default nginx:alpine, what production
-// runs); the SSE upstream is CLAW_NODE_TEST_IMAGE (default node:24-bookworm-slim).
+// runs); the SSE upstream is CLAW_NODE_TEST_IMAGE (default: the .nvmrc release, bookworm-slim).
 
 const skip = dockerSkipReason();
 const NGINX_IMAGE = process.env.CLAW_NGINX_TEST_IMAGE ?? 'nginx:alpine';
-const NODE_IMAGE = process.env.CLAW_NODE_TEST_IMAGE ?? 'node:24-bookworm-slim';
+const NODE_IMAGE =
+  process.env.CLAW_NODE_TEST_IMAGE ??
+  `node:${fs.readFileSync(new URL('../../.nvmrc', import.meta.url), 'utf8').trim()}-bookworm-slim`;
 
 const EDGE = uniqueName('edge');
 const FRONTEND = uniqueName('frontend');

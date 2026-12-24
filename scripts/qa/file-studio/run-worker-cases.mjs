@@ -3,7 +3,7 @@
  * Runs the file studio case files against a real convert worker: one throwaway container with the
  * limits of docker/docker-compose.prod.services.yml, no network, the real HTTP protocol and client.
  *
- *   docker build -f apps/claw-convert-worker/Dockerfile -t claw-convert-worker:smoke .
+ *   docker build --build-arg NODE_VERSION=$(cat .nvmrc) -f apps/claw-convert-worker/Dockerfile -t claw-convert-worker:smoke .
  *   node scripts/qa/file-studio/run-worker-cases.mjs audio
  *
  * A family is `cases/<family>.mjs`: `export async function run(kit)`. The kit is worker-kit.mjs.
@@ -18,13 +18,14 @@
  *   --plant-tool     leave a real ffmpeg running before the final check, which must then FAIL (checks the check)
  */
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+const nodeVersion = readFileSync(path.resolve(here, '../../../.nvmrc'), 'utf8').trim();
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
@@ -150,7 +151,7 @@ function inspect() {
     [
       ...['run', '--rm', '--name', `${name}-inspect`, ...mount(here, '/qa', 'ro')],
       ...mount(out, '/out', 'ro'),
-      ...['node:26-bookworm-slim', 'node', '/qa/worker-inspect.mjs', family],
+      ...[`node:${nodeVersion}-bookworm-slim`, 'node', '/qa/worker-inspect.mjs', family],
     ],
     { stdio: 'inherit' },
   ).status;

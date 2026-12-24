@@ -53,7 +53,6 @@ const healthConstants = read(
 const statusPageConstants = read(
   'apps/claw-health-service/src/modules/health/constants/status-page.constants.ts',
 );
-const dependabot = read('.github/dependabot.yml');
 const coverageFloors = JSON.parse(read('tools/coverage/thresholds.json')).floors;
 // Not probed by health-service: the checker itself and the web app.
 const NOT_HEALTH_PROBED = new Set(['claw-health-service', 'claw-frontend']);
@@ -88,10 +87,12 @@ for (const name of servicesWithDockerfile) {
       );
     });
   }
-  test(`${name} has a Dependabot docker entry and a coverage floor`, () => {
-    assert.ok(
-      dependabot.includes(`directory: /apps/${name}`),
-      `${name} is missing from .github/dependabot.yml`,
+  test(`${name} takes the shared Node version and has a coverage floor`, () => {
+    // Dependabot cannot bump a build arg, so `.nvmrc` keeps every base image current.
+    assert.match(
+      read(`apps/${name}/Dockerfile`),
+      /^FROM node:\$\{NODE_VERSION\}-/mu,
+      `${name} does not take its Node version from .nvmrc`,
     );
     assert.ok(
       coverageFloors[name] !== undefined,

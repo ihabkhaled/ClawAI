@@ -34,6 +34,9 @@ services:
     labels:
       claw.service: auth-service
     logging: *claw-logging
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-auth-service/Dockerfile
@@ -69,6 +72,9 @@ services:
     labels:
       claw.service: chat-service
     logging: *claw-logging
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-chat-service/Dockerfile
@@ -108,6 +114,9 @@ services:
     labels:
       claw.service: connector-service
     logging: *claw-logging
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-connector-service/Dockerfile
@@ -135,6 +144,9 @@ services:
     labels:
       claw.service: routing-service
     logging: *claw-logging
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-routing-service/Dockerfile
@@ -171,6 +183,9 @@ services:
     labels:
       claw.service: memory-service
     logging: *claw-logging
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-memory-service/Dockerfile
@@ -198,6 +213,9 @@ services:
     labels:
       claw.service: file-service
     logging: *claw-logging
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-file-service/Dockerfile
@@ -257,6 +275,9 @@ services:
     labels:
       claw.service: convert-worker
     logging: *claw-logging
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-convert-worker/Dockerfile
@@ -301,6 +322,9 @@ services:
     labels:
       claw.service: audit-service
     logging: *claw-logging
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-audit-service/Dockerfile
@@ -334,6 +358,9 @@ services:
     labels:
       claw.service: security-watchdog
     logging: *claw-logging
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-security-watchdog/Dockerfile
@@ -448,6 +475,9 @@ services:
     # Local-AI runtime component. Created only when the local-ai compose
     # profile is active (CLAW_LOCAL_AI=true via scripts/claw.sh or installer).
     profiles: ['local-ai']
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-ollama-service/Dockerfile
@@ -480,6 +510,9 @@ services:
     labels:
       claw.service: client-logs-service
     logging: *claw-logging
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-client-logs-service/Dockerfile
@@ -507,6 +540,9 @@ services:
     labels:
       claw.service: server-logs-service
     logging: *claw-logging
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-server-logs-service/Dockerfile
@@ -534,6 +570,9 @@ services:
     labels:
       claw.service: health-service
     logging: *claw-logging
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-health-service/Dockerfile
@@ -642,6 +681,9 @@ services:
     labels:
       claw.service: image-service
     logging: *claw-logging
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-image-service/Dockerfile
@@ -672,6 +714,9 @@ services:
     labels:
       claw.service: workspace-service
     logging: *claw-logging
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-workspace-service/Dockerfile
@@ -702,6 +747,9 @@ services:
     labels:
       claw.service: agent-service
     logging: *claw-logging
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-agent-service/Dockerfile
@@ -732,6 +780,9 @@ services:
     labels:
       claw.service: research-service
     logging: *claw-logging
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-research-service/Dockerfile
@@ -780,6 +831,9 @@ services:
     labels:
       claw.service: research-worker
     logging: *claw-logging
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-research-service/Dockerfile
@@ -834,6 +888,9 @@ services:
     labels:
       claw.service: payment-service
     logging: *claw-logging
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-payment-service/Dockerfile
@@ -867,6 +924,9 @@ services:
     # Local-AI runtime component. Created only when the local-ai compose
     # profile is active (CLAW_LOCAL_AI=true via scripts/claw.sh or installer).
     profiles: ['local-ai']
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-llamacpp-service/Dockerfile
@@ -881,7 +941,7 @@ services:
       - llamacpp-data:/var/lib/claw/llamacpp
       - ../certs:/certs:ro
     healthcheck:
-      # llamacpp-service runs on node:26-bookworm-slim which ships curl
+      # llamacpp-service runs on the Node bookworm-slim image, which ships curl
       # but not wget. -k skips TLS verify so the self-signed cert passes.
       test: ['CMD-SHELL', 'curl -kfs https://localhost:4017/api/v1/health || exit 1']
       interval: 15s
@@ -898,6 +958,9 @@ services:
     labels:
       claw.service: file-generation-service
     logging: *claw-logging
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-file-generation-service/Dockerfile
@@ -933,6 +996,9 @@ services:
     labels:
       claw.service: threads-service
     logging: *claw-logging
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-threads-service/Dockerfile
@@ -970,6 +1036,9 @@ services:
     labels:
       claw.service: thread-generation-service
     logging: *claw-logging
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-thread-generation-service/Dockerfile
@@ -1007,6 +1076,9 @@ services:
     labels:
       claw.service: plugin-service
     logging: *claw-logging
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-plugin-service/Dockerfile
@@ -1049,6 +1121,9 @@ services:
       claw.service: incident-service
     logging: *claw-logging
     profiles: ['incident']
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-incident-service/Dockerfile
@@ -1103,6 +1178,9 @@ services:
     labels:
       claw.service: live-service
     logging: *claw-logging
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-live-service/Dockerfile
@@ -1163,6 +1241,9 @@ services:
     labels:
       claw.service: video-downloader
     logging: *claw-logging
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-live-service/Dockerfile
@@ -1214,6 +1295,9 @@ services:
     labels:
       claw.service: highlight-db-relay
     logging: *claw-logging
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-live-service/Dockerfile
@@ -1255,6 +1339,9 @@ services:
     labels:
       claw.service: highlight-egress
     logging: *claw-logging
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-live-service/Dockerfile
@@ -1351,6 +1438,9 @@ services:
     labels:
       claw.service: highlight-worker
     logging: *claw-logging
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-live-service/Dockerfile
@@ -1435,6 +1525,9 @@ services:
     labels:
       claw.service: frontend
     logging: *claw-logging
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       # Repo root, not apps/claw-frontend — the frontend workspace depends on
       # @claw/shared-types, which only resolves when npm installs from the root.
@@ -1522,7 +1615,7 @@ services:
   # Its config is bind-mounted: a change needs a recreate, not a restart, which
   # scripts/deploy-prod.sh does through CONFIG_DIR_SERVICES.
   prometheus:
-    image: prom/prometheus:v3.5.0
+    image: prom/prometheus:v3.5.5
     container_name: claw-prometheus
     restart: unless-stopped
     command:
@@ -1560,7 +1653,7 @@ services:
   # grafana.ini is a bind-mounted file: a change needs a recreate, not a
   # restart, which scripts/deploy-prod.sh does through CONFIG_DIR_SERVICES.
   grafana:
-    image: grafana/grafana-oss:12.1.1
+    image: grafana/grafana:12.1.10-security-01
     container_name: claw-grafana
     restart: unless-stopped
     environment:
@@ -1615,6 +1708,9 @@ services:
     labels:
       claw.service: scraper-egress
     logging: *claw-logging
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-live-service/Dockerfile
@@ -1662,6 +1758,9 @@ services:
     labels:
       claw.service: research-browser
     logging: *claw-logging
+    extends:
+      file: node-runtime.yml
+      service: node-runtime
     build:
       context: ..
       dockerfile: apps/claw-research-service/Dockerfile

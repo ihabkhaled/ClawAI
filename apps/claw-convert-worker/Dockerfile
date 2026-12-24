@@ -1,5 +1,8 @@
-FROM node:26-bookworm-slim AS base
-RUN node -e "const[a,b,c]=process.versions.node.split('.').map(Number),f={22:[23,4],24:[22,1],26:[12,1]}[a];if(!(a>26||f&&(b>f[0]||b===f[0]&&c>=f[1]))){console.error('Node '+process.version+' is below the CVE-2026-111497 floor');process.exit(1)}"
+# No default: compose (docker/node-runtime.yml) or `--build-arg NODE_VERSION=$(cat .nvmrc)` sets it.
+ARG NODE_VERSION
+FROM node:${NODE_VERSION}-bookworm-slim AS base
+ARG NODE_VERSION
+RUN node -e "if(process.versions.node!==process.env.NODE_VERSION){console.error('Node '+process.version+' is not NODE_VERSION '+process.env.NODE_VERSION);process.exit(1)}"
 WORKDIR /app/apps/claw-convert-worker
 
 # Every dependency comes from the committed lockfile (`npm ci`, ADR-246).
@@ -49,8 +52,9 @@ RUN rm -rf /app/packages/*/node_modules
 
 # The programs the engines run, and their fonts and language data. Engine owners check against real
 # binaries with `docker build --target system` (see CLAUDE.md).
-FROM node:26-bookworm-slim AS system
-RUN node -e "const[a,b,c]=process.versions.node.split('.').map(Number),f={22:[23,4],24:[22,1],26:[12,1]}[a];if(!(a>26||f&&(b>f[0]||b===f[0]&&c>=f[1]))){console.error('Node '+process.version+' is below the CVE-2026-111497 floor');process.exit(1)}"
+FROM node:${NODE_VERSION}-bookworm-slim AS system
+ARG NODE_VERSION
+RUN node -e "if(process.versions.node!==process.env.NODE_VERSION){console.error('Node '+process.version+' is not NODE_VERSION '+process.env.NODE_VERSION);process.exit(1)}"
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
   && apt-get install -y --no-install-recommends ca-certificates \
     ffmpeg qpdf poppler-utils 7zip libarchive-tools libheif-examples util-linux \

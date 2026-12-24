@@ -347,7 +347,7 @@ Start an empty container named `test-<original name>`, from the same image, with
 database (the superuser name must be the same as the original's):
 
 ```bash
-docker run -d --name test-claw-pg-chat -e POSTGRES_USER=<same user> -e POSTGRES_PASSWORD=throwaway pgvector/pgvector:pg16
+docker run -d --name test-claw-pg-chat -e POSTGRES_USER=<same user> -e POSTGRES_PASSWORD=throwaway pgvector/pgvector:pg16-bookworm
 
 sudo bash scripts/backup/claw-restore.sh restore /root/restore --identity /root/claw-backup-key.txt \
   --prefix test- --only 'pg__claw-pg-chat__*'                                       # prints the plan, writes nothing

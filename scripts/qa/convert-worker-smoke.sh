@@ -3,7 +3,7 @@
 # lockdown of docker/docker-compose.prod.services.yml (the flags are held equal by
 # tools/__tests__/convert-worker-compose.test.mjs) and no network at all. Used by the image job of CI and by hand:
 #
-#   docker build -f apps/claw-convert-worker/Dockerfile -t claw-convert-worker:smoke .
+#   docker build --build-arg NODE_VERSION=$(cat .nvmrc) -f apps/claw-convert-worker/Dockerfile -t claw-convert-worker:smoke .
 #   bash scripts/qa/convert-worker-smoke.sh claw-convert-worker:smoke
 set -euo pipefail
 

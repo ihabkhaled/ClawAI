@@ -247,6 +247,12 @@
     },
     {
       "files": [
+        "docker/node-runtime.yml"
+      ],
+      "name": "node-runtime"
+    },
+    {
+      "files": [
         "docker/docker-compose.dev.ollama.gpu-nvidia.yml",
         "docker/docker-compose.dev.ollama.yml",
         "docker/docker-compose.prod.ollama.gpu-nvidia.yml",

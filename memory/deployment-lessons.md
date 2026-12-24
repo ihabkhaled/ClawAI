@@ -85,7 +85,7 @@ the pipeline.
 
 **How to apply.** Pin locale/timezone explicitly where behavior depends on them; use
 locale-independent comparison for machine ordering. Base images are glibc
-(`node:26-bookworm-slim`), not Alpine, because tsgo and llama.cpp release binaries are
+(`node:<.nvmrc>-bookworm-slim`, [rules/80](../rules/80-the-node-version-lives-in-one-place.md)), not Alpine, because tsgo and llama.cpp release binaries are
 not musl-compatible — don't "optimize" to Alpine.
 
 **Related.** [known-pitfalls](known-pitfalls.md) (localeCompare); `CLAUDE.md` → build toolchain.

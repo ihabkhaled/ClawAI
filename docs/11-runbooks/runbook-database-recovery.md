@@ -196,6 +196,46 @@ docker volume ls -q --filter name=claw_ | xargs -r docker volume rm
 ./scripts/claw.sh service:recreate ollama-service
 ```
 
+## Image versions and planned updates
+
+Checked 2026-12-24. A deploy never recreates a database, Redis or RabbitMQ container of
+`docker/docker-compose.prod.databases.yml` (the file scanner `clamav` in that file is the one exception), so these updates
+are done by an operator. A deploy only warns that a service runs an older definition than the file.
+
+### Why PostgreSQL is pinned to `pg16-bookworm`
+
+The `pgvector/pgvector:pg16` tag now points at Debian 13 (trixie). Existing data directories were initialised on Debian 12
+(bookworm, glibc 2.36). A new glibc changes collation rules, and text indexes built under the old rules can then return wrong
+results or miss duplicates. Every compose file, the restore scripts and the QA stack therefore use `pg16-bookworm`. Moving to
+a newer Debian is a separate, planned change: dump and restore, or `REINDEX` every database and then
+`ALTER DATABASE <name> REFRESH COLLATION VERSION`.
+
+### Steps for every update
+
+1. Take a backup and prove it restores into a throwaway container ([runbook-backups.md](runbook-backups.md)).
+2. Choose a quiet window and update one service at a time, from the repository root:
+   `docker compose --env-file .env -p claw -f docker/docker-compose.prod.databases.yml pull <service>`, then
+   `... up -d --no-deps <service>`.
+3. Check the version, the health check and the logs of the services that use it before the next one.
+
+| Store      | Newest of the same line | What the update needs                                                                                                                                                         |
+| ---------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PostgreSQL | 16.16 (`pg16-bookworm`) | Services `pg-*`. Same major, no dump and restore. Then in each database compare `pg_extension.extversion` for `vector` with the image's, and `ALTER EXTENSION vector UPDATE`. |
+| MongoDB    | 7.0.50                  | Services `mongodb` and `mongo-security-watchdog`. Pin `mongo:7.0.50` or pull `mongo:7`. Same feature compatibility version. One node each, so a short outage.                 |
+| Redis      | 7.4.12                  | Service `redis`. The data volume carries over. Clients reconnect; live streams are interrupted.                                                                               |
+| RabbitMQ   | 3.13.7 (last 3.x)       | No patch left on 3.x. The move to 4.x is its own change: see below.                                                                                                           |
+
+### RabbitMQ 3.13 to 4.x
+
+1. Read the vendor's upgrade page for the hop permitted from 3.13. It was not verified here.
+2. `rabbitmqctl enable_feature_flag all` on the running 3.13 and confirm with `rabbitmqctl list_feature_flags`.
+3. Restore a copy into a throwaway broker on the target version and run our publishers and consumers against it. 4.x removes
+   classic queue mirroring and restricts transient non-exclusive queues.
+4. Change the tag in the compose files, then follow the steps above. Downgrade is not supported: the way back is the backup.
+
+Firecrawl's own Redis, RabbitMQ and PostgreSQL are in the **services** file, so a broad deploy does recreate them
+([runbook-node-runtime-floor.md](runbook-node-runtime-floor.md) covers Firecrawl's images).
+
 ## Prevention
 
 - Schedule daily backups of all PostgreSQL databases

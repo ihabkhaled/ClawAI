@@ -42,7 +42,7 @@ x-node-service: &node-service
 
 services:
   postgres:
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16-bookworm
     container_name: fstudio-postgres
     restart: unless-stopped
     command:
@@ -152,7 +152,7 @@ services:
 
   # Connector, memory and every other absent service, plus the model provider and the file planner.
   fake:
-    image: node:24-alpine
+    image: node:${NODE_VERSION:?set from .nvmrc by stack.mjs}-alpine
     container_name: fstudio-fake
     restart: unless-stopped
     init: true

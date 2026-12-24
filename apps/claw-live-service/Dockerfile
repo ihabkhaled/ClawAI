@@ -1,5 +1,8 @@
-FROM node:26-bookworm-slim AS base
-RUN node -e "const[a,b,c]=process.versions.node.split('.').map(Number),f={22:[23,4],24:[22,1],26:[12,1]}[a];if(!(a>26||f&&(b>f[0]||b===f[0]&&c>=f[1]))){console.error('Node '+process.version+' is below the CVE-2026-111497 floor');process.exit(1)}"
+# No default: compose (docker/node-runtime.yml) or `--build-arg NODE_VERSION=$(cat .nvmrc)` sets it.
+ARG NODE_VERSION
+FROM node:${NODE_VERSION}-bookworm-slim AS base
+ARG NODE_VERSION
+RUN node -e "if(process.versions.node!==process.env.NODE_VERSION){console.error('Node '+process.version+' is not NODE_VERSION '+process.env.NODE_VERSION);process.exit(1)}"
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates \
   && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
@@ -76,8 +79,9 @@ RUN npm run build
 # These hold build tools only. Anything the runtime needs comes from prod-deps.
 RUN rm -rf /app/packages/*/node_modules
 
-FROM node:26-bookworm-slim AS runner
-RUN node -e "const[a,b,c]=process.versions.node.split('.').map(Number),f={22:[23,4],24:[22,1],26:[12,1]}[a];if(!(a>26||f&&(b>f[0]||b===f[0]&&c>=f[1]))){console.error('Node '+process.version+' is below the CVE-2026-111497 floor');process.exit(1)}"
+FROM node:${NODE_VERSION}-bookworm-slim AS runner
+ARG NODE_VERSION
+RUN node -e "if(process.versions.node!==process.env.NODE_VERSION){console.error('Node '+process.version+' is not NODE_VERSION '+process.env.NODE_VERSION);process.exit(1)}"
 ENV NODE_ENV=production
 WORKDIR /app
 # Debian security updates the base image does not have yet.

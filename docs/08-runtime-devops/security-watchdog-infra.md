@@ -33,7 +33,7 @@ What this is for: the Docker shape, database, settings and network rules of the 
 
 ## Container shape (`apps/claw-security-watchdog/Dockerfile`)
 
-- Base: `node:26-bookworm-slim` (Debian, not Alpine — same CVE-floor check every other service's
+- Base: `node:${NODE_VERSION}-bookworm-slim` (from `.nvmrc`; Debian, not Alpine — same Node version guard every other service's
   Dockerfile runs; glibc for the TypeScript 7 compiler toolchain at build time).
 - No `@claw/shared-*` package dependency: only its own `package.json` is copied into the
   `manifests` build stage, unlike the NestJS services which copy every shared package they use.

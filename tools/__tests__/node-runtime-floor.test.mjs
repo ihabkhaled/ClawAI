@@ -1,36 +1,36 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 
 import { repoPath } from '../lib/repo.mjs';
 import {
+  COMPOSE_FILE,
+  composeSource,
   DOCKER_GUARD_LINE,
+  driftProblems,
   ENGINES_RANGE,
   FLOORS,
   meetsFloor,
-  withGuard,
+  namesOwnVersion,
+  newerSecurityReleases,
+  pinnedVersion,
+  repositoryFiles,
+  servicesWithoutRuntime,
+  withNodeVersion,
 } from '../security/node-runtime-floor.mjs';
-import { GIT_MAX_BUFFER_BYTES } from '../lib/git.mjs';
 
-const dockerfiles = execFileSync('git', ['ls-files'], {
-  cwd: repoPath(),
-  encoding: 'utf8',
-  maxBuffer: GIT_MAX_BUFFER_BYTES,
-})
-  .split('\n')
-  .filter((file) => /(^|\/)Dockerfile[^/]*$/u.test(file));
+const dockerfiles = repositoryFiles().filter((file) => /(^|\/)Dockerfile[^/]*$/u.test(file));
 
-test('floors are the Node.js 2026-10-21 security release (CVE-2026-111497)', () => {
-  assert.deepEqual(FLOORS, { 22: [23, 4], 24: [22, 1], 26: [12, 1] });
+test('floors are the Node.js security releases up to 2026-12-17 (CVE-2026-143945)', () => {
+  assert.deepEqual(FLOORS, { 22: [24, 0], 24: [24, 0], 26: [15, 1] });
 });
 
 test('meetsFloor rejects every vulnerable build and EOL or odd lines', () => {
   for (const version of [
-    'v22.23.3',
-    'v24.22.0',
-    'v26.12.0',
+    'v22.23.5',
+    'v24.23.0',
+    'v26.15.0',
     'v26.7.0',
     '24.18.0',
     'v20.19.0',
@@ -38,29 +38,32 @@ test('meetsFloor rejects every vulnerable build and EOL or odd lines', () => {
   ]) {
     assert.equal(meetsFloor(version), false, version);
   }
-  for (const version of ['v22.23.4', 'v22.24.0', 'v24.22.1', 'v26.12.1', 'v26.13.0', 'v27.0.0']) {
+  for (const version of ['v22.24.0', 'v24.24.0', 'v26.15.1', 'v26.16.0', 'v27.0.0']) {
     assert.equal(meetsFloor(version), true, version);
   }
 });
 
-test('the build guard in the Dockerfiles agrees with meetsFloor', () => {
+test('.nvmrc holds one exact, patched release', () => {
+  assert.equal(pinnedVersion('26.15.1\n'), '26.15.1');
+  assert.throws(() => pinnedVersion('26\n'), /exact release/u);
+  assert.throws(() => pinnedVersion('26.15.0\n'), /below the patched floor/u);
+});
+
+test('the build guard fails when the image is not the requested release', () => {
   const script = /node -e "(.+)"$/u.exec(DOCKER_GUARD_LINE)?.[1];
   assert.ok(script, 'guard line has an inline script');
-  for (const version of [
-    '22.23.3',
-    '22.23.4',
-    '24.22.0',
-    '24.22.1',
-    '26.7.0',
-    '26.12.1',
-    '27.1.0',
-    '20.19.0',
+  for (const [running, wanted, expected] of [
+    ['26.15.1', '26.15.1', 0],
+    ['26.15.0', '26.15.1', 1],
+    ['26.15.1', '26', 1],
+    ['26.15.1', undefined, 1],
   ]) {
     let exitCode = 0;
     const sandbox = {
       process: {
-        versions: { node: version },
-        version: `v${version}`,
+        versions: { node: running },
+        version: `v${running}`,
+        env: { NODE_VERSION: wanted },
         exit: (code) => {
           exitCode = code;
         },
@@ -68,7 +71,7 @@ test('the build guard in the Dockerfiles agrees with meetsFloor', () => {
       console: { error: () => {} },
     };
     runInNewContext(script, sandbox);
-    assert.equal(exitCode === 0, meetsFloor(version), `guard vs meetsFloor for ${version}`);
+    assert.equal(exitCode, expected, `${running} built as ${wanted}`);
   }
 });
 
@@ -77,24 +80,74 @@ test('package.json engines admits only patched runtimes', () => {
   assert.equal(engines.node, ENGINES_RANGE);
 });
 
-test('every Dockerfile discovered in git guards every node base stage', () => {
+test('every Dockerfile takes its Node version from the build arg and guards it', () => {
   assert.ok(dockerfiles.length >= 40, `found ${dockerfiles.length} Dockerfiles`);
   for (const file of dockerfiles) {
-    const source = readFileSync(repoPath(file), 'utf8');
-    assert.equal(
-      withGuard(source),
-      source,
-      `${file} is missing or has a stale Node floor guard (run node tools/security/node-runtime-floor.mjs --sync)`,
-    );
-    for (const [index, line] of source.split('\n').entries()) {
+    const source = readFileSync(repoPath(file), 'utf8').replace(/\r\n/gu, '\n');
+    assert.equal(withNodeVersion(source), source, `${file} drifted (npm run node:sync)`);
+    const lines = source.split('\n');
+    for (const [index, line] of lines.entries()) {
       if (!/^FROM node:/u.test(line)) continue;
-      assert.equal(
-        source.split('\n')[index + 1].replace(/\r$/u, ''),
-        DOCKER_GUARD_LINE,
-        `${file}: guard must directly follow "${line.trim()}"`,
+      assert.ok(line.startsWith('FROM node:${NODE_VERSION}-'), `${file}: ${line}`);
+      assert.deepEqual(
+        lines.slice(index + 1, index + 3),
+        ['ARG NODE_VERSION', DOCKER_GUARD_LINE],
+        `${file}: the arg and guard must directly follow "${line}"`,
       );
+      const firstFrom = lines.findIndex((text) => text.startsWith('FROM '));
+      assert.ok(lines.slice(0, firstFrom).includes('ARG NODE_VERSION'), `${file}: global ARG`);
     }
   }
+});
+
+test('nothing drifted from .nvmrc: Dockerfiles, compose, workflows and scripts', () => {
+  assert.deepEqual(driftProblems(), []);
+  assert.equal(
+    readFileSync(repoPath(COMPOSE_FILE), 'utf8').replace(/\r\n/gu, '\n'),
+    composeSource(pinnedVersion()),
+  );
+});
+
+test('a hand-written version and a service without extends are both found', () => {
+  assert.equal(namesOwnVersion('image: node:24-alpine'), true);
+  assert.equal(namesOwnVersion('  node-version: 24'), true);
+  assert.equal(namesOwnVersion('FROM docker.io/library/node:lts-slim'), true);
+  assert.equal(namesOwnVersion("        NODE_VERSION: '24.24.0'"), true);
+  assert.equal(namesOwnVersion('docker build --build-arg NODE_VERSION=24.24.0 .'), true);
+  assert.equal(namesOwnVersion('--build-arg NODE_VERSION="$(cat .nvmrc)"'), false);
+  assert.equal(namesOwnVersion("import fs from 'node:fs';\n  node-version-file: .nvmrc"), false);
+  const compose = [
+    'services:',
+    '  wired:',
+    '    extends:',
+    '      file: node-runtime.yml',
+    '      service: node-runtime',
+    '    build:',
+    '      dockerfile: apps/a/Dockerfile',
+    '  forgotten:',
+    '    build:',
+    '      dockerfile: apps/b/Dockerfile',
+    '  other:',
+    '    image: redis:7',
+    'volumes:',
+    '  data:',
+    '',
+  ].join('\n');
+  assert.deepEqual(
+    servicesWithoutRuntime(compose, () => true),
+    ['forgotten'],
+  );
+});
+
+test('only newer security releases of the pinned major are reported', () => {
+  const index = [
+    { version: 'v27.0.0', security: true },
+    { version: 'v26.16.0', security: false },
+    { version: 'v26.15.2', security: true },
+    { version: 'v26.15.1', security: true },
+    { version: 'v24.99.0', security: true },
+  ];
+  assert.deepEqual(newerSecurityReleases(index, '26.15.1'), ['26.15.2']);
 });
 
 test('production builds always pull a fresh base image', () => {

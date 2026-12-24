@@ -16,7 +16,8 @@ no board; one line does it.
 
 ## Mandatory rules
 
-1. **Asked for progress, the board comes first.** Draw it with `npm run progress:board -- <board.json>`, in a `text` code
+1. **The board comes first, asked or not.** In every window, each status update about work with two or more parts opens with
+   it (owner, repeated 2026-12-24: "must be ruled always in every window"). Draw it with `npm run progress:board -- <board.json>`, in a `text` code
    block. Never draw bars by hand and never type a percentage.
 2. **Every task is on it.** Parent, task and sub-task, finished ones included. New work is added to the board file when it
    starts, not when it ends.

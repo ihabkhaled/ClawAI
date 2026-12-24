@@ -39,20 +39,20 @@ GPU overlay:
 
 All compose files define the same infrastructure services:
 
-| Service               | Image                        | Port Mapping | Volume            | Health Check                             |
-| --------------------- | ---------------------------- | ------------ | ----------------- | ---------------------------------------- |
-| `pg-auth`             | pgvector/pgvector:pg16       | 5441:5432    | pg-auth-data      | `pg_isready` (10s interval)              |
-| `pg-chat`             | pgvector/pgvector:pg16       | 5442:5432    | pg-chat-data      | `pg_isready`                             |
-| `pg-connector`        | pgvector/pgvector:pg16       | 5443:5432    | pg-connector-data | `pg_isready`                             |
-| `pg-routing`          | pgvector/pgvector:pg16       | 5444:5432    | pg-routing-data   | `pg_isready`                             |
-| `pg-memory`           | pgvector/pgvector:pg16       | 5445:5432    | pg-memory-data    | `pg_isready`                             |
-| `pg-files`            | pgvector/pgvector:pg16       | 5446:5432    | pg-files-data     | `pg_isready`                             |
-| `pg-ollama`           | pgvector/pgvector:pg16       | 5447:5432    | pg-ollama-data    | `pg_isready`                             |
-| `pg-images`           | pgvector/pgvector:pg16       | 5448:5432    | pg-images-data    | `pg_isready`                             |
-| `pg-file-generations` | pgvector/pgvector:pg16       | 5449:5432    | pg-file-gen-data  | `pg_isready`                             |
-| `mongodb`             | mongo:7                      | 27018:27017  | mongo-data        | `mongosh --eval "db.runCommand('ping')"` |
-| `redis`               | redis:7-alpine               | 6380:6379    | redis-data        | `redis-cli ping`                         |
-| `rabbitmq`            | rabbitmq:3-management-alpine | 5672,15672   | rabbitmq-data     | `rabbitmq-diagnostics check_running`     |
+| Service               | Image                           | Port Mapping | Volume            | Health Check                             |
+| --------------------- | ------------------------------- | ------------ | ----------------- | ---------------------------------------- |
+| `pg-auth`             | pgvector/pgvector:pg16-bookworm | 5441:5432    | pg-auth-data      | `pg_isready` (10s interval)              |
+| `pg-chat`             | pgvector/pgvector:pg16-bookworm | 5442:5432    | pg-chat-data      | `pg_isready`                             |
+| `pg-connector`        | pgvector/pgvector:pg16-bookworm | 5443:5432    | pg-connector-data | `pg_isready`                             |
+| `pg-routing`          | pgvector/pgvector:pg16-bookworm | 5444:5432    | pg-routing-data   | `pg_isready`                             |
+| `pg-memory`           | pgvector/pgvector:pg16-bookworm | 5445:5432    | pg-memory-data    | `pg_isready`                             |
+| `pg-files`            | pgvector/pgvector:pg16-bookworm | 5446:5432    | pg-files-data     | `pg_isready`                             |
+| `pg-ollama`           | pgvector/pgvector:pg16-bookworm | 5447:5432    | pg-ollama-data    | `pg_isready`                             |
+| `pg-images`           | pgvector/pgvector:pg16-bookworm | 5448:5432    | pg-images-data    | `pg_isready`                             |
+| `pg-file-generations` | pgvector/pgvector:pg16-bookworm | 5449:5432    | pg-file-gen-data  | `pg_isready`                             |
+| `mongodb`             | mongo:7                         | 27018:27017  | mongo-data        | `mongosh --eval "db.runCommand('ping')"` |
+| `redis`               | redis:7-alpine                  | 6380:6379    | redis-data        | `redis-cli ping`                         |
+| `rabbitmq`            | rabbitmq:3-management-alpine    | 5672,15672   | rabbitmq-data     | `rabbitmq-diagnostics check_running`     |
 
 ### Backend Services
 

@@ -9,7 +9,7 @@
 
 | Layer    | Choice                                                                                                                                                                                          |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Runtime  | Node **>= 22.13.0** (Docker images run `node:26-bookworm-slim` — glibc, NOT Alpine)                                                                                                             |
+| Runtime  | Node: the exact version in `.nvmrc` (dev, CI, images; glibc, NOT Alpine; rules/80); `engines` is the floor                                                                                      |
 | Backend  | NestJS **12.1**, Prisma **7.10** (Postgres) / Mongoose (Mongo), Zod **4.6**                                                                                                                     |
 | Frontend | Next.js **16.4**, React and React DOM **19.3.1**, TanStack Query, Zustand, Tailwind, shadcn/ui                                                                                                  |
 | Language | TypeScript compiled by **TypeScript 7** (the Go-native compiler: the `typescript7` alias, run through `tools/typescript/run-ts7.mjs`) + **tsc-alias** for path rewriting — **NOT `nest build`** |

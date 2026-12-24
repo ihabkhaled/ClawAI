@@ -108,7 +108,8 @@ right-to-left support.
 
 ## Quick Start
 
-The installer checks prerequisites (Docker, Node.js 22+, Git), generates secrets,
+The installer checks prerequisites (Docker, Node.js 22+, Git; use the
+version in [`.nvmrc`](.nvmrc)), generates secrets,
 writes `.env`, sets up local TLS, and starts the stack. Re-running it resumes.
 
 ```bash

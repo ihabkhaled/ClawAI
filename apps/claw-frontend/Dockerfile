@@ -4,8 +4,11 @@
 # every stage below works from the repo root — the same reason Dockerfile.dev
 # and every service Dockerfile do. Build context is `..` (see
 # docker/docker-compose.prod.services.yml).
-FROM node:26-bookworm-slim AS base
-RUN node -e "const[a,b,c]=process.versions.node.split('.').map(Number),f={22:[23,4],24:[22,1],26:[12,1]}[a];if(!(a>26||f&&(b>f[0]||b===f[0]&&c>=f[1]))){console.error('Node '+process.version+' is below the CVE-2026-111497 floor');process.exit(1)}"
+# No default: compose (docker/node-runtime.yml) or `--build-arg NODE_VERSION=$(cat .nvmrc)` sets it.
+ARG NODE_VERSION
+FROM node:${NODE_VERSION}-bookworm-slim AS base
+ARG NODE_VERSION
+RUN node -e "if(process.versions.node!==process.env.NODE_VERSION){console.error('Node '+process.version+' is not NODE_VERSION '+process.env.NODE_VERSION);process.exit(1)}"
 WORKDIR /app
 
 # Install dependencies from the monorepo root so npm resolves @claw/* to the

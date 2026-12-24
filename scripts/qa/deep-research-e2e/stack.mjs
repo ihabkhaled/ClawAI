@@ -13,7 +13,7 @@
 // It only ever creates `dr-e2e-*` things and only connects the containers named in ATTACHABLE. It never stops,
 // restarts or rebuilds a shared container, and `attach` needs --yes because it changes a shared container's networks.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { allHosts, VENDOR_HOSTS } from './lib/fixtures.mjs';
@@ -30,7 +30,10 @@ const WORLD = 'dr-e2e-world';
 const MODEL = 'dr-e2e-model';
 const CONTROL_PORT = env('DR_E2E_CONTROL_PORT', '9099');
 const MODEL_PORT = env('DR_E2E_MODEL_PORT', '9300');
-const IMAGE = env('DR_E2E_IMAGE', 'node:22-alpine');
+const IMAGE = env(
+  'DR_E2E_IMAGE',
+  `node:${readFileSync(resolve(WORKTREE, '.nvmrc'), 'utf8').trim()}-alpine`,
+);
 const ATTACHABLE = ['claw-research-service', 'claw-research-worker'];
 const SHARED_NETWORK = 'claw-network';
 

@@ -2,7 +2,7 @@
 
 > Use this skill for all Docker-related operations: starting services, rebuilding containers, inspecting state, and diagnosing networking issues.
 
-> **Base image:** all images are `node:26-bookworm-slim` (Debian/glibc), **never
+> **Base image:** all images are `node:<.nvmrc>-bookworm-slim` (Debian/glibc; version: [bump-the-node-version](bump-the-node-version.md)), **never
 > Alpine** — the native TypeScript 7 compiler and the llama.cpp release binaries are glibc-linked. `scripts/claw.sh`
 > is the only supported entrypoint (it stitches the split `docker/` compose files +
 > the right GPU overlay); never call `docker compose -f …` directly. Build internals:
@@ -14,19 +14,19 @@
 
 ```bash
 # Start full dev environment (all 22+ containers)
-./scripts/claw.sh up -d
+./scripts/claw.sh up
 
-# Start specific services
-./scripts/claw.sh up -d chat-service connector-service
+# Start specific services (already built; their dependencies are not started)
+./scripts/claw.sh service:recreate chat-service connector-service
 
 # Stop all services
 ./scripts/claw.sh down
 
-# Stop without removing volumes (preserves DB data)
-./scripts/claw.sh stop
+# Stop containers without removing them (`down` also keeps the DB volumes)
+docker stop $(docker ps -q --filter name=claw-)
 
 # Check status of all containers
-./scripts/claw.sh ps
+./scripts/claw.sh status
 
 # Alternative via management script
 ./scripts/claw.sh up
@@ -42,10 +42,10 @@
 
 ```bash
 # STEP 1: Stop the container
-./scripts/claw.sh stop <service-name>
+docker stop claw-<service-name>
 
 # STEP 2: Remove the container
-./scripts/claw.sh rm -f <service-name>
+docker rm claw-<service-name>
 
 # STEP 3: Remove the image
 docker rmi claw-<service-name>
@@ -53,6 +53,9 @@ docker rmi claw-<service-name>
 # STEP 4: Rebuild and start
 ./scripts/claw.sh service:rebuild <service-name>
 ```
+
+`chat-service` has no fixed container name: each replica is `claw-chat-service-<n>`. The commands here use
+`-1`; list the copies with `docker ps --filter name=claw-chat-service --format '{{.Names}}'`.
 
 NEVER skip steps. Never use `--build` alone without removing the old container and image first.
 
@@ -121,20 +124,21 @@ docker rmi $(docker images "claw-*" -q)
 
 ```bash
 # Follow logs in real-time
-./scripts/claw.sh logs -f chat-service
+./scripts/claw.sh logs chat-service
 
 # Last N lines
-./scripts/claw.sh logs --tail=50 connector-service
+docker logs --tail=50 claw-connector-service
 
 # Logs since N minutes ago
-./scripts/claw.sh logs --since="5m" routing-service
+docker logs --since=5m claw-routing-service
 
 # Search for errors
-./scripts/claw.sh logs connector-service --tail=200 | \
+docker logs --tail=200 claw-connector-service 2>&1 | \
   grep -E "ERROR|FATAL|UnhandledPromiseRejection"
 
 # Multiple services
-./scripts/claw.sh logs chat-service routing-service --tail=30
+docker logs --tail=30 claw-chat-service-1
+docker logs --tail=30 claw-routing-service
 ```
 
 ---
@@ -142,14 +146,17 @@ docker rmi $(docker images "claw-*" -q)
 ## Container Shell Access
 
 ```bash
+# chat-service has one container per replica; list them, then use one
+docker ps --filter name=claw-chat-service --format '{{.Names}}'
+
 # Open bash in a running container
-docker exec -it claw-chat-service bash
+docker exec -it claw-chat-service-1 bash
 
 # Run a one-off command
-docker exec claw-chat-service node -e "console.log(process.env.CHAT_PORT)"
+docker exec claw-chat-service-1 node -e "console.log(process.env.CHAT_PORT)"
 
 # Check environment variables
-docker exec claw-chat-service env | grep -E "DATABASE|PORT|SERVICE"
+docker exec claw-chat-service-1 env | grep -E "DATABASE|PORT|SERVICE"
 ```
 
 ---
@@ -158,15 +165,15 @@ docker exec claw-chat-service env | grep -E "DATABASE|PORT|SERVICE"
 
 ```bash
 # PostgreSQL interactive shell
-docker exec -it claw-db-chat psql -U claw_user -d claw_chat
+docker exec -it claw-pg-chat psql -U claw -d claw_chat
 
 # PostgreSQL one-off query
-docker exec claw-db-chat psql -U claw_user -d claw_chat \
+docker exec claw-pg-chat psql -U claw -d claw_chat \
   -tAc "SELECT table_name FROM information_schema.tables WHERE table_schema='public';"
 
 # MongoDB shell
-docker exec -it claw-mongo mongosh
-docker exec -it claw-mongo mongosh claw_audit
+docker exec -it claw-mongodb mongosh
+docker exec -it claw-mongodb mongosh claw_audit
 
 # Redis CLI
 docker exec -it claw-redis redis-cli
@@ -179,17 +186,17 @@ docker exec -it claw-redis redis-cli
 ```bash
 # Test service-to-service connectivity from inside Docker
 docker exec claw-connector-service wget -qO- http://ollama:11434/api/tags
-docker exec claw-chat-service curl -s http://claw-routing-service:4004/health
+docker exec claw-chat-service-1 curl -s http://claw-routing-service:4004/health
 
 # Check container network
-docker inspect claw-chat-service | jq '.[0].NetworkSettings.Networks'
+docker inspect claw-chat-service-1 | jq '.[0].NetworkSettings.Networks'
 
 # List all containers on claw-network
 docker network inspect claw-network | jq '.[0].Containers | to_entries | .[] | .value.Name'
 
 # DNS resolution test from inside container
 docker exec claw-connector-service nslookup ollama
-docker exec claw-connector-service nslookup claw-chat-service
+docker exec claw-connector-service nslookup chat-service
 ```
 
 ---

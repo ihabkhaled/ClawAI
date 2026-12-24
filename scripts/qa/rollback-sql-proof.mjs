@@ -40,7 +40,7 @@ import pg from 'pg';
 
 import { repoPath } from '../../tools/lib/repo.mjs';
 
-const IMAGE = process.env.ROLLBACK_PROOF_IMAGE ?? 'pgvector/pgvector:pg16';
+const IMAGE = process.env.ROLLBACK_PROOF_IMAGE ?? 'pgvector/pgvector:pg16-bookworm';
 const CONTAINER = `rollback-proof-${randomBytes(4).toString('hex')}`;
 const PASSWORD = randomBytes(12).toString('hex');
 const PRISMA_CLI = repoPath('node_modules/prisma/build/index.js');

@@ -133,6 +133,7 @@ navigation skills above:
 - [`04-debug-toolkit.md`](./04-debug-toolkit.md)
 - [`05-qa-toolkit.md`](./05-qa-toolkit.md)
 - [`06-docker-toolkit.md`](./06-docker-toolkit.md)
+- [`bump-the-node-version.md`](./bump-the-node-version.md)
 - [`07-database-toolkit.md`](./07-database-toolkit.md)
 - [`08-event-bus-toolkit.md`](./08-event-bus-toolkit.md)
 - [`09-refactor-toolkit.md`](./09-refactor-toolkit.md)

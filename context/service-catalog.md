@@ -155,7 +155,7 @@ research, and workspace add `@claw/shared-auth`. auth, payment, routing and chat
 - **Owns:** FrontierCatalogEntry, BinaryRelease, PullJob, HardwareSnapshot, ModelLoadEvent, PreflightOverrideAudit, RuntimeConfig
 - **Responsibility:** local frontier LLMs via vanilla llama.cpp — binary lifecycle, HF pull jobs (SSE), single-resident process supervisor, OpenAI-compatible inference proxy, hardware preflight.
 - **Produces:** `llamacpp.binary.installed/updated`, `llamacpp.pull.*`, `llamacpp.model.loaded/unloaded/crashed` (routing consumes these), `llamacpp.weights.deleted`, `llamacpp.preflight.overridden`.
-- **Pitfalls:** base image MUST be Debian (`node:20-bookworm-slim`) — release binaries are glibc-linked. `LLAMACPP_DATA_PATH` must live in the named volume. Has GPU overlays in compose.
+- **Pitfalls:** base image MUST be Debian (`node:<.nvmrc>-bookworm-slim`) — release binaries are glibc-linked. `LLAMACPP_DATA_PATH` must live in the named volume. Has GPU overlays in compose.
 
 ## claw-payment-service — :4018 · PostgreSQL
 

@@ -250,7 +250,7 @@ restore_volume() { # $1 = file, $2 = volume, $3 = volume key
   fi
   if [ -z "$HELPER_IMAGE" ]; then
     HELPER_IMAGE="$(docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E '^(pgvector/pgvector|postgres):' | head -n 1)"
-    [ -n "$HELPER_IMAGE" ] || HELPER_IMAGE=pgvector/pgvector:pg16
+    [ -n "$HELPER_IMAGE" ] || HELPER_IMAGE=pgvector/pgvector:pg16-bookworm
   fi
   log "restoring files into volume $2"
   decrypt "$1" | docker run --rm -i --network none --user 0 -v "$2:/data" --entrypoint tar "$HELPER_IMAGE" \

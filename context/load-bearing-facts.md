@@ -11,8 +11,11 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
 - **A connector model can be EXPOSED yet hidden from chat** when its kind is not CHAT (TOOL, EMBEDDING, ...;
   e.g. `models/gemini-decision-1`). Use the admin "Why hidden?" diagnostic; never re-expose it as a "fix"
   ([connector CLAUDE.md](../apps/claw-connector-service/CLAUDE.md)).
-- **Docker images are `node:26-bookworm-slim`** (glibc), not Alpine — the
+- **Docker images are `node:<.nvmrc>-bookworm-slim`** (glibc), not Alpine — the
   TypeScript 7 compiler and llama.cpp binaries are not musl-compatible.
+- **The Node version is written only in `.nvmrc`** (`npm run node:bump -- x.y.z`,
+  [rules/80](../rules/80-the-node-version-lives-in-one-place.md)); no Dockerfile,
+  compose file, workflow or script names one.
 - **`./scripts/claw.sh up` is the only supported way to start the stack.** It
   stitches the split compose files and applies the right GPU overlay.
 - **Prices are never environment variables.** They live in `PlanPriceVersion`

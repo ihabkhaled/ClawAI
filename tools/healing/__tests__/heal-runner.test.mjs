@@ -18,7 +18,8 @@ for (const name of Object.keys(process.env)) {
 }
 
 // Any image with Node and a `node` user; the real one only adds the coding agent.
-const IMAGE = 'node:24-bookworm-slim';
+const NVMRC = fileURLToPath(new URL('../../../.nvmrc', import.meta.url));
+const IMAGE = `node:${readFileSync(NVMRC, 'utf8').trim()}-bookworm-slim`;
 const AGENT = fileURLToPath(new URL('fixtures/fake-agent.mjs', import.meta.url));
 const SECRET = 'runner-secret-'.padEnd(40, 'x');
 const ACCOUNT = 'account-credential-for-the-test';

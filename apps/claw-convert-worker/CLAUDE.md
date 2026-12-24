@@ -78,7 +78,7 @@ The programs above exist only in the image. Build the `system` stage once (it co
 throwaway container with no network and your own made-up files mounted:
 
 ```bash
-docker build -f apps/claw-convert-worker/Dockerfile --target system -t claw-convert-system .
+docker build --build-arg NODE_VERSION="$(cat .nvmrc)" -f apps/claw-convert-worker/Dockerfile --target system -t claw-convert-system .
 MSYS_NO_PATHCONV=1 docker run --rm --network none --read-only --tmpfs /tmp \
   -v "<your fixtures dir>:/data:ro" claw-convert-system \
   ffmpeg -v error -protocol_whitelist file,pipe -i file:/data/in.mp4 -t 1 -f null -
@@ -92,7 +92,7 @@ Every engine end to end, with the production limits: build the whole image and r
 own files, talks to the worker over the real protocol, and exits 1 on any failure:
 
 ```bash
-docker build -f apps/claw-convert-worker/Dockerfile -t claw-convert-worker:smoke .
+docker build --build-arg NODE_VERSION="$(cat .nvmrc)" -f apps/claw-convert-worker/Dockerfile -t claw-convert-worker:smoke .
 docker run -d --name claw-convert-smoke --read-only --tmpfs /tmp:size=512m --memory 2g --memory-swap 2g --cpus 2 \
   --pids-limit 256 --cap-drop ALL --security-opt no-new-privileges --network none claw-convert-worker:smoke
 MSYS_NO_PATHCONV=1 docker exec -i -w /app claw-convert-smoke node --input-type=module - \

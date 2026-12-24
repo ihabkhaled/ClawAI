@@ -8,7 +8,7 @@ Complete guide to setting up Claw for local development.
 
 | Requirement    | Minimum Version | Notes                                                              |
 | -------------- | --------------- | ------------------------------------------------------------------ |
-| Node.js        | 22.13.0         | Required by undici 8 + frontier toolchain — LTS 22 or 24 supported |
+| Node.js        | 22.24.0         | Use the version in `.nvmrc`; also 24.24.0+ or 26.15.1+ (`engines`) |
 | npm            | 10.0.0          | Ships with Node 22+                                                |
 | Docker         | 24.0.0          | Docker Desktop or Docker Engine                                    |
 | Docker Compose | 2.20.0          | Included with Docker Desktop                                       |
@@ -41,7 +41,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 
 The script will:
 
-- Check that Docker, Node.js 22+, and Git are installed
+- Check that Docker, Node.js 22+ (use the version in `.nvmrc`), and Git are installed
 - Generate secure random secrets (JWT, encryption key, and a separate password for every database, MongoDB,
   RabbitMQ and Redis)
 - Prompt for admin email/password (with sensible defaults)

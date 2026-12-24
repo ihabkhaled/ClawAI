@@ -651,7 +651,7 @@ jobs:
             git submodule update --init --depth 1 apps/claw-coding-agent
             context=apps/claw-coding-agent
           fi
-          docker build -f "$DOCKERFILE" -t claw-scan:ci "$context"
+          docker build -f "$DOCKERFILE" --build-arg NODE_VERSION="$(cat .nvmrc)" -t claw-scan:ci "$context"
       # Both scans report, whatever the other one or the build said.
       - name: Scan the Dockerfile for misconfiguration
         if: ${{ !cancelled() }}
@@ -712,7 +712,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          docker pull node:24-bookworm-slim
+          docker pull "node:$(cat .nvmrc)-bookworm-slim"
           node --test --test-concurrency=1 "tools/healing/__tests__/*.test.mjs"
 
   ci-success:

@@ -207,7 +207,7 @@ The preflight covers host state. The repository side is held by
 - `infra/nginx/locations.conf` and `nginx.distributed.conf.template` (public
   prefix only; `/api/v1/internal/` stays closed) and
   `infra/nginx/.env.distributed.example`;
-- `.github/dependabot.yml`, `tools/coverage/thresholds.json` (both sections),
+- `tools/coverage/thresholds.json` (both sections),
   `scripts/claw.sh` (`reset` volume list) and `docker-dev-watch.test.mjs`;
 - `packages/shared-constants` (name and port).
 

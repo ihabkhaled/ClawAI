@@ -107,6 +107,7 @@ for the workspace you touch.
 
 ## Index
 
+- **Node version:** `.nvmrc` only ([rules/80](rules/80-the-node-version-lives-in-one-place.md))
 - **Blockers:** [rules/00-non-negotiable-rules.md](rules/00-non-negotiable-rules.md) ·
   rule index [rules/README.md](rules/README.md) ·
   [engineering mindsets](rules/27-engineering-mindsets.md)

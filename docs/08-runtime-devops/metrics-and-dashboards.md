@@ -278,7 +278,7 @@ registry alerts match the payment section above; only the prefix, the scrape job
   tightened `file.chunkedUploadMaxOpenSessionsPerUser` below real use. The series has no user label (rules/19); the log line names the user.
 - **Dangerous keys today:** `thread-generation.ownerMaxRunning` and `research.sourceRetentionDays`. threads and file have none yet; their
   `DangerousKeyChanged` rules are armed for the first one.
-- Verified with `promtool check rules` and `promtool test rules` (image `prom/prometheus:v3.5.0`, entrypoint `promtool`).
+- Verified with `promtool check rules` and `promtool test rules` (image `prom/prometheus:v3.5.5`, entrypoint `promtool`).
   `prometheus.yml` changed, so recreate `prometheus` on deploy (`scripts/deploy-prod.sh` already does for that directory).
 
 ## Deep research: gauges, alerts and the dashboard (2026-12-17, slice dr-dashboard)

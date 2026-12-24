@@ -51,9 +51,12 @@ auth-service has not yet asserted the queue. The message evaporates. The outbox 
 is marked `PUBLISHED`, so nothing will ever retry it. **A customer paid and their
 wallet never moved.**
 
+`claw.sh up` takes no service name: it starts the whole stack and ignores the rest of the line, so it
+cannot hold this order. Use `service:rebuild` (add `--prod` on a production host).
+
 ```bash
 # 1. auth first, and wait for it to actually be healthy
-./scripts/claw.sh up -d auth-service
+./scripts/claw.sh service:rebuild auth-service
 until [ "$(docker inspect -f '{{.State.Health.Status}}' claw-auth-service)" = healthy ]; do
   sleep 3; docker inspect -f 'auth: {{.State.Health.Status}}' claw-auth-service
 done
@@ -63,7 +66,7 @@ docker exec claw-rabbitmq rabbitmqctl list_queues name messages consumers \
   | grep -i credit
 
 # 3. only now
-./scripts/claw.sh up -d payment-service
+./scripts/claw.sh service:rebuild payment-service
 ```
 
 If step 2 shows no credit queue with at least one consumer, **do not start
@@ -81,10 +84,10 @@ only if it happens to be hoisted, and what you get is either a boot-time
 starts and never sweeps.
 
 ```bash
-./scripts/claw.sh stop auth-service
-./scripts/claw.sh rm -f auth-service
+docker stop claw-auth-service
+docker rm claw-auth-service
 docker rmi claw-auth-service          # the step people skip
-./scripts/claw.sh up -d --build auth-service
+./scripts/claw.sh service:rebuild auth-service
 ```
 
 **Never skip `docker rmi`.** The same applies to any service in this flagship whose

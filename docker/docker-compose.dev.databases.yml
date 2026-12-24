@@ -25,7 +25,7 @@ services:
     labels:
       claw.service: pg-auth
     logging: *claw-logging
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16-bookworm
     container_name: claw-pg-auth
     restart: unless-stopped
     security_opt:
@@ -53,7 +53,7 @@ services:
     labels:
       claw.service: pg-chat
     logging: *claw-logging
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16-bookworm
     container_name: claw-pg-chat
     restart: unless-stopped
     security_opt:
@@ -81,7 +81,7 @@ services:
     labels:
       claw.service: pg-connector
     logging: *claw-logging
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16-bookworm
     container_name: claw-pg-connector
     restart: unless-stopped
     security_opt:
@@ -113,7 +113,7 @@ services:
     labels:
       claw.service: pg-routing
     logging: *claw-logging
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16-bookworm
     container_name: claw-pg-routing
     restart: unless-stopped
     security_opt:
@@ -142,7 +142,7 @@ services:
     labels:
       claw.service: pg-memory
     logging: *claw-logging
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16-bookworm
     container_name: claw-pg-memory
     restart: unless-stopped
     security_opt:
@@ -171,7 +171,7 @@ services:
     labels:
       claw.service: pg-files
     logging: *claw-logging
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16-bookworm
     container_name: claw-pg-files
     restart: unless-stopped
     security_opt:
@@ -202,7 +202,7 @@ services:
     # Local-AI runtime component. Created only when the local-ai compose
     # profile is active (CLAW_LOCAL_AI=true via scripts/claw.sh or installer).
     profiles: ['local-ai']
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16-bookworm
     container_name: claw-pg-ollama
     restart: unless-stopped
     security_opt:
@@ -233,7 +233,7 @@ services:
     labels:
       claw.service: pg-images
     logging: *claw-logging
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16-bookworm
     container_name: claw-pg-images
     restart: unless-stopped
     security_opt:
@@ -264,7 +264,7 @@ services:
     labels:
       claw.service: pg-workspace
     logging: *claw-logging
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16-bookworm
     container_name: claw-pg-workspace
     restart: unless-stopped
     security_opt:
@@ -299,7 +299,7 @@ services:
     labels:
       claw.service: pg-research
     logging: *claw-logging
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16-bookworm
     container_name: claw-pg-research
     restart: unless-stopped
     security_opt:
@@ -329,7 +329,7 @@ services:
     labels:
       claw.service: pg-thread-generation
     logging: *claw-logging
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16-bookworm
     container_name: claw-pg-thread-generation
     restart: unless-stopped
     security_opt:
@@ -361,7 +361,7 @@ services:
     labels:
       claw.service: pg-threads
     logging: *claw-logging
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16-bookworm
     container_name: claw-pg-threads
     restart: unless-stopped
     security_opt:
@@ -391,7 +391,7 @@ services:
     labels:
       claw.service: pg-plugin
     logging: *claw-logging
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16-bookworm
     container_name: claw-pg-plugin
     restart: unless-stopped
     security_opt:
@@ -419,7 +419,7 @@ services:
     labels:
       claw.service: pg-live
     logging: *claw-logging
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16-bookworm
     container_name: claw-pg-live
     restart: unless-stopped
     security_opt:
@@ -447,7 +447,7 @@ services:
     labels:
       claw.service: pg-incident
     logging: *claw-logging
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16-bookworm
     container_name: claw-pg-incident
     restart: unless-stopped
     security_opt:
@@ -483,7 +483,7 @@ services:
     labels:
       claw.service: pg-payments
     logging: *claw-logging
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16-bookworm
     container_name: claw-pg-payments
     restart: unless-stopped
     security_opt:
@@ -515,7 +515,7 @@ services:
     labels:
       claw.service: pg-agent
     logging: *claw-logging
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16-bookworm
     container_name: claw-pg-agent
     restart: unless-stopped
     security_opt:
@@ -549,7 +549,7 @@ services:
     # Local-AI runtime component. Created only when the local-ai compose
     # profile is active (CLAW_LOCAL_AI=true via scripts/claw.sh or installer).
     profiles: ['local-ai']
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16-bookworm
     container_name: claw-pg-llamacpp
     restart: unless-stopped
     security_opt:
@@ -581,7 +581,7 @@ services:
     labels:
       claw.service: pg-file-generations
     logging: *claw-logging
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16-bookworm
     container_name: claw-pg-file-generations
     restart: unless-stopped
     security_opt:

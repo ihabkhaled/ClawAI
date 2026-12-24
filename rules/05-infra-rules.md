@@ -109,17 +109,28 @@ compiling new source against an OLD build config".
 
 ---
 
+## Node.js Version Rule
+
+The Node version is written only in `.nvmrc` ([rules/80](80-the-node-version-lives-in-one-place.md)). A service that
+builds a Node image takes it with `extends: { file: node-runtime.yml, service: node-runtime }`, and its Dockerfiles use
+`ARG NODE_VERSION`. Update with `npm run node:bump -- x.y.z`.
+
+---
+
 ## Container Rebuild Procedure
 
 When rebuilding after shared package changes or dependency changes:
 
 ```bash
 # ALWAYS follow this exact 4-step sequence:
-./scripts/claw.sh stop <service>
-./scripts/claw.sh rm -f <service>
+docker stop claw-<service>
+docker rm claw-<service>
 docker rmi claw-<service>
 ./scripts/claw.sh service:rebuild <service>
 ```
+
+`chat-service` has no fixed container name: each replica is `claw-chat-service-<n>`. The commands here use
+`-1`; list the copies with `docker ps --filter name=claw-chat-service --format '{{.Names}}'`.
 
 **NEVER skip steps.** Just restarting or `--build` alone leaves stale compiled code.
 
@@ -131,8 +142,8 @@ When to rebuild (vs restart):
 | Prisma schema                  | Rebuild (migration runs in entrypoint)         |
 | `package.json` deps            | Rebuild                                        |
 | Shared packages (`packages/*`) | Rebuild ALL dependent services                 |
-| `.env` values                  | Restart only                                   |
-| Docker compose config          | `docker compose up -d` (recreate)              |
+| `.env` values                  | `./scripts/claw.sh service:recreate <service>` |
+| Docker compose config          | `./scripts/claw.sh service:recreate <service>` |
 | Nginx config                   | Restart nginx container only                   |
 
 ---
@@ -277,8 +288,8 @@ Health check endpoint format:
 
 ```
 ✅ http://ollama:11434          (Docker service name)
-✅ http://claw-chat-service:4002
-✅ http://claw-db-chat:5432
+✅ https://chat-service:4002
+✅ postgresql://pg-chat:5432
 
 ❌ http://localhost:11434        (only works on host machine)
 ❌ http://127.0.0.1:4002

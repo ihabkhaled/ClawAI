@@ -12,12 +12,12 @@ Claw runs as a fully Dockerized development environment whose containers are def
 
 | Container    | Image                             | Port       | Health Check         |
 | ------------ | --------------------------------- | ---------- | -------------------- |
-| pg-auth      | pgvector/pgvector:pg16            | 5441       | pg_isready           |
-| pg-chat      | pgvector/pgvector:pg16            | 5442       | pg_isready           |
-| pg-connector | pgvector/pgvector:pg16            | 5443       | pg_isready           |
-| pg-routing   | pgvector/pgvector:pg16            | 5444       | pg_isready           |
-| pg-memory    | pgvector/pgvector:pg16            | 5445       | pg_isready           |
-| pg-files     | pgvector/pgvector:pg16            | 5446       | pg_isready           |
+| pg-auth      | pgvector/pgvector:pg16-bookworm   | 5441       | pg_isready           |
+| pg-chat      | pgvector/pgvector:pg16-bookworm   | 5442       | pg_isready           |
+| pg-connector | pgvector/pgvector:pg16-bookworm   | 5443       | pg_isready           |
+| pg-routing   | pgvector/pgvector:pg16-bookworm   | 5444       | pg_isready           |
+| pg-memory    | pgvector/pgvector:pg16-bookworm   | 5445       | pg_isready           |
+| pg-files     | pgvector/pgvector:pg16-bookworm   | 5446       | pg_isready           |
 | mongodb      | mongo                             | 27017      | mongosh eval         |
 | redis        | redis                             | 6379       | redis-cli ping       |
 | rabbitmq     | rabbitmq:management               | 5672/15672 | rabbitmq-diagnostics |
@@ -138,7 +138,7 @@ Jobs:
 ### CI Steps Pattern (repeated across jobs)
 
 1. Checkout code
-2. Setup Node 20 with npm cache
+2. Setup Node (the version in `.nvmrc`) with npm cache
 3. `npm ci --ignore-scripts`
 4. Build shared packages (shared-types, shared-constants, shared-rabbitmq, shared-auth)
 5. Generate Prisma clients for all 7 Prisma services

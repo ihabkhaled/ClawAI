@@ -417,6 +417,16 @@ Spec: [video-voice-and-vendor-tools-spec.md](video-voice-and-vendor-tools-spec.m
 - **Current state:** built 2026-12-24; not yet proven on a real release. A host without the backup tool warns and deploys.
 - **History:** 2026-12-24 recorded from the 2026-12-15 order.
 
+### REQ-OPS-003
+
+- **Statement:** The Node.js version is written in one place, so that an update is one small change.
+- **Status:** current · **Priority:** high
+- **Source:** owner order, 2026-12-24. Decision: [ADR-330](../13-adr/adr-330-the-node-version-lives-in-nvmrc.md).
+- **Acceptance:** `npm run node:bump -- x.y.z`, a commit and a push update development, CI and production; a test fails on
+  any other written version.
+- **Current state:** built 2026-12-24; not yet proven on a release.
+- **History:** 2026-12-24 created from the order.
+
 ## Dropped or parked by the owner: do not propose again
 
 | Date       | What                                                      | Decision                                                    |

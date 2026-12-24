@@ -20,7 +20,7 @@ change type, is the gate matrix in
 | [`research-quality-benchmark.yml`](../../.github/workflows/research-quality-benchmark.yml) | research-service, packages or benchmark paths; manual | Offline [research quality gate](../../tools/research-benchmark/README.md); does not hold back a release                                                                                                                                                                                                               |
 | [`uptime-check.yml`](../../.github/workflows/uptime-check.yml)                             | every 10 minutes (often late); manual                 | Two jobs: the public health URL answers, and `/api/v1/watchdog-check` says ok ([watchdog runbook, section 5](../11-runbooks/runbook-security-watchdog-setup.md#5-the-outside-check-on-the-watchdog-itself)). A backstop: the quick alarm is an outside monitor ([backups runbook](../11-runbooks/runbook-backups.md)) |
 
-Node comes from [`.nvmrc`](../../.nvmrc) in every workflow. Third-party actions are
+Node comes from [`.nvmrc`](../../.nvmrc) in every workflow: the exact version production images are built with (ADR-330). Third-party actions are
 pinned to commit SHAs; downloaded tools (gitleaks, actionlint, OSV-Scanner) are pinned to a
 version and a SHA-256.
 
@@ -285,11 +285,14 @@ A new **service** adds more than a workspace (compose, nginx, TLS, installers, t
 production `.env` manifest, health): the whole list is
 [skills/add-a-new-service.md](../../skills/add-a-new-service.md).
 
-## Node.js runtime floor (2026-10-30)
+## Node.js version and security floor (ADR-330, ADR-196)
 
-`tools/__tests__/node-runtime-floor.test.mjs` runs with the tools tests. It finds every Dockerfile in
-git and fails when a node stage has no floor guard, when `engines` differs from the generated range,
-or when the production build drops `--pull` (ADR-196). A new service is covered without editing the test.
+`tools/__tests__/node-runtime-floor.test.mjs` runs with the tools tests. It fails when a tracked Dockerfile, compose file,
+workflow or script names its own Node version, when a compose service builds a Node image without the `node-runtime`
+`extends`, when a node stage has no guard, when `engines` differs from the generated range, or when the production build
+drops `--pull`. A new service is covered without editing the test. CI's image scan passes
+`--build-arg NODE_VERSION=$(cat .nvmrc)`, and the weekly `security-scan.yml` run fails when a newer security release of the
+same major exists.
 
 ## Lighthouse report artifacts (2026-10-27)
 

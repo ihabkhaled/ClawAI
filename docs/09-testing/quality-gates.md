@@ -124,7 +124,7 @@ Jobs 1-3 run in parallel. Job 4 runs only if all three pass.
 Each job runs on a fresh runner and performs:
 
 1. Checkout code
-2. Setup Node.js 20 with npm cache
+2. Setup Node.js (the version in `.nvmrc`) with npm cache
 3. Install dependencies: `npm ci --ignore-scripts`
 4. Build shared packages in order:
    ```

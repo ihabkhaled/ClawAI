@@ -42,7 +42,7 @@ docker run --rm -p 127.0.0.1:3000:3000 \
   -e GF_AUTH_ANONYMOUS_ENABLED=true -e GF_AUTH_ANONYMOUS_ORG_ROLE=Editor \
   -v "$(pwd)/infra/grafana/provisioning:/etc/grafana/provisioning:ro" \
   -v "$(pwd)/infra/grafana/dashboards:/etc/grafana/dashboards:ro" \
-  grafana/grafana-oss:12.1.1
+  grafana/grafana:12.1.10-security-01
 ```
 
 This is a throwaway container with its own anonymous-admin login — it does

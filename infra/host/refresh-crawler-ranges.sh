@@ -24,7 +24,7 @@ set -euo pipefail
 ROOT="${CLAW_ROOT:-/srv/clawai}"
 ENV_FILE="${CLAW_ENV_FILE:-$ROOT/.env}"
 NGINX_CONTAINER="${NGINX_CONTAINER:-claw-nginx}"
-NODE_IMAGE="${CRAWLER_UPDATER_NODE_IMAGE:-node:24-alpine}"
+NODE_IMAGE="${CRAWLER_UPDATER_NODE_IMAGE:-node:$(tr -d '[:space:]' <"$(dirname "${BASH_SOURCE[0]}")/../../.nvmrc")-alpine}"
 RUNNER="${CRAWLER_UPDATER_RUNNER:-auto}" # auto: host Node 20+ when present, else a throwaway container; or node | docker
 MOUNT_TARGET="/etc/nginx/claw/verified-crawlers"
 DRY_RUN=0

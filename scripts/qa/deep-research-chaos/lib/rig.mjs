@@ -9,6 +9,7 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -18,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import jwt from 'jsonwebtoken';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+const NODE_ALPINE = `node:${readFileSync(resolve(HERE, '../../../../.nvmrc'), 'utf8').trim()}-alpine`;
 export const ROOT = resolve(HERE, '../../../..');
 export const TMP = resolve(ROOT, 'tmp/dr-fin');
 const SERVICE = resolve(ROOT, 'apps/claw-research-service');
@@ -311,7 +313,7 @@ export async function up(log = console.log) {
       'DR_E2E_KEY=/certs/world-key.pem',
       '-p',
       `127.0.0.1:${PORTS.world}:9099`,
-      'node:22-alpine',
+      NODE_ALPINE,
       'node',
       '/qa/deep-research-chaos/chaos-world.mjs',
     ]);
@@ -335,7 +337,7 @@ export async function up(log = console.log) {
       `${qa}:/qa:ro`,
       '-p',
       `127.0.0.1:${PORTS.fakes}:9400`,
-      'node:22-alpine',
+      NODE_ALPINE,
       'node',
       '/qa/deep-research-chaos/fakes.mjs',
     ]);
@@ -485,7 +487,7 @@ export function startBait() {
         ...isolation,
         '--cap-add',
         'NET_BIND_SERVICE',
-        'node:22-alpine',
+        NODE_ALPINE,
         'node',
         '-e',
         "require('http').createServer((q,s)=>{console.log('HIT '+q.method+' '+q.url);s.end('SECRET-BAIT')}).listen(80,()=>console.log('bait up'))",

@@ -162,7 +162,7 @@ Each workspace has two configs:
 
 ### Docker
 
-All images use **`node:26-bookworm-slim`** (Debian/glibc), **never Alpine**:
+All images use **`node:<.nvmrc>-bookworm-slim`** (Debian/glibc), **never Alpine** (only the frontend dev image is):
 the native compiler and llama.cpp release binaries are glibc-linked and will not
 run on musl. Dev `Dockerfile.dev` installs deps at the **workspace root**
 (`npm install --ignore-scripts`), builds each shared package the service uses
@@ -188,13 +188,14 @@ run over the **affected** matrix only and restore that artifact through
 
 ---
 
-### Node.js runtime floor (ADR-196)
+### Node.js version and security floor (ADR-330, ADR-196)
 
-Every `FROM node:` stage in every Dockerfile is followed by one guard `RUN` that fails the build when
-the base image is older than the fixed Node versions of the 2026-10-21 security release (22.23.4,
-24.22.1, 26.12.1). The floors live in `tools/security/node-runtime-floor.mjs`; root `package.json`
-`engines` is the same range. `deploy-prod.sh` builds with `--pull`. To raise a floor, follow
-[runbook-node-runtime-floor](../11-runbooks/runbook-node-runtime-floor.md).
+`.nvmrc` holds the exact Node version and is the only hand-edited place. `npm run node:sync` writes
+`docker/node-runtime.yml` from it, compose services take it with `extends`, and every Dockerfile builds
+`FROM node:${NODE_VERSION}-...` with a guard that fails when the running Node differs. The security floors live in
+`tools/security/node-runtime-floor.mjs` (now 22.24.0, 24.24.0, 26.15.1); root `package.json` `engines` is the same
+range. To update, `npm run node:bump -- x.y.z`
+([runbook-node-runtime-floor](../11-runbooks/runbook-node-runtime-floor.md)).
 
 ## 7. Gotchas & troubleshooting
 
