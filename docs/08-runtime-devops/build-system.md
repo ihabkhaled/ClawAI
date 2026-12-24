@@ -40,7 +40,7 @@ Two TypeScript versions coexist on purpose:
 ```jsonc
 // root package.json devDependencies
 "typescript": "6.0.3",                  // the JS API, for the typescript-eslint rule library (loaded by Oxlint plugins) and other tooling
-"typescript7": "npm:typescript@7.0.2",  // the compiler every build and typecheck runs
+"typescript7": "npm:typescript@7.1.2",  // the compiler every build and typecheck runs
 ```
 
 - **`typescript7`** is what compiles. `tools/typescript/run-ts7.mjs` resolves

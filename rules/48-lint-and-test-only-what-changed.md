@@ -70,15 +70,15 @@ git add <explicit paths> && git commit && git push
 ## TypeScript runs side by side, deliberately
 
 `typescript` is pinned to **6.0.3** and `typescript7` is an alias for
-**7.0.2**. That is not drift — it is the arrangement Microsoft documents for
+**7.1.2**. That is not drift — it is the arrangement Microsoft documents for
 running the new compiler alongside tooling that has not caught up.
 
-- **Build and typecheck use 7.0.2**, through `tools/typescript/run-ts7.mjs`,
+- **Build and typecheck use 7.1.2**, through `tools/typescript/run-ts7.mjs`,
   which resolves the `typescript7` alias. This is what `npm run build` and
   `npm run typecheck` actually execute.
 - **The typescript-eslint rule library uses the 6.x API.** Oxlint itself does not need TypeScript, but the
   `@typescript-eslint/eslint-plugin` rules its plugins load (a root dev dependency, ADR-310) do not support TS 7.0
-  (typescript-eslint#10940). Bumping the plain `typescript` dependency to 7.0.2 breaks those rules **repo-wide**
+  (typescript-eslint#10940). Bumping the plain `typescript` dependency to 7.1.2 breaks those rules **repo-wide**
   — including the `lint-staged` step in pre-commit, so nobody can commit.
 
 If you need to raise the compiler, raise the `typescript7` alias. Leave
