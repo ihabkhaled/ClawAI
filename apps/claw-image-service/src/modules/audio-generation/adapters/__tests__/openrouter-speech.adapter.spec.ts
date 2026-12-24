@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { vi } from 'vitest';
 
 import { AudioFailureCode } from '../../../../common/enums';
@@ -9,7 +10,7 @@ const http = vi.hoisted(() => ({ httpGet: vi.fn(), httpPost: vi.fn() }));
 vi.mock('@common/utilities', () => http);
 
 const config = { baseUrl: 'https://openrouter.ai/api/v1/', apiKey: 'or-key' };
-const req = (prompt: string, voice = 'v1', model = 'elevenlabs/eleven-v4-turbo') => ({
+const req = (prompt: string, voice = 'george', model = 'elevenlabs/eleven-v4-turbo') => ({
   model,
   prompt,
   voice,
@@ -51,18 +52,81 @@ describe('OpenRouter speech adapter', () => {
     expect(body).toEqual({
       model: 'elevenlabs/eleven-v4-turbo',
       input: 'Hello.',
-      voice: 'v1',
+      voice: 'george',
       response_format: 'mp3',
     });
     expect(cfg.headers).toEqual({ Authorization: 'Bearer or-key' });
   });
 
-  it('omits an empty voice and sends speed only when not 1', async () => {
+  it.each([
+    ['elevenlabs/eleven-v4-turbo', ' ', 'sarah'],
+    ['elevenlabs/eleven-v4-turbo', 'Puck', 'sarah'],
+    ['elevenlabs/eleven-v4', 'George', 'george'],
+    ['qwen/qwen-audio-3.1-tts-plus', '', 'longanhuan_v3.1'],
+    ['qwen/qwen-audio-3.1-tts-plus', 'xunanchuan_v3.1', 'xunanchuan_v3.1'],
+    ['x-ai/grok-voice-tts-1.0', 'rex', 'rex'],
+  ])('always names a voice %s takes (picked "%s")', async (model, picked, sent) => {
     http.httpPost.mockResolvedValue(Uint8Array.from([1]).buffer);
-    await synthesizeOpenRouterSpeech(config, req('Hi.', ' '), { speed: 1.1 });
-    const body = http.httpPost.mock.calls[0]?.[1];
-    expect(body).not.toHaveProperty('voice');
-    expect(body).toMatchObject({ speed: 1.1 });
+    await synthesizeOpenRouterSpeech(config, req('Hi.', picked, model));
+    expect(http.httpPost.mock.calls[0]?.[1]).toMatchObject({ voice: sent });
+  });
+
+  it('sends no voice to a model we have no list for', async () => {
+    http.httpPost.mockResolvedValue(Uint8Array.from([1]).buffer);
+    await synthesizeOpenRouterSpeech(config, req('Hi.', 'sarah', 'qwen/qwen-audio-3.1-tts-next'));
+    expect(http.httpPost.mock.calls[0]?.[1]).not.toHaveProperty('voice');
+  });
+
+  it.each([
+    ['elevenlabs/eleven-v3', 1.5, 1.2],
+    ['elevenlabs/eleven-v3', 0.5, 0.7],
+    ['x-ai/grok-voice-tts-1.0', 2, 1.5],
+    ['qwen/qwen-audio-3.1-tts-plus', 2, 2],
+  ])('keeps the speed inside what %s takes (asked %s)', async (model, speed, sent) => {
+    http.httpPost.mockResolvedValue(Uint8Array.from([1]).buffer);
+    await synthesizeOpenRouterSpeech(config, { ...req('Hi.', 'sarah', model), speed });
+    expect(http.httpPost.mock.calls[0]?.[1]).toMatchObject({ speed: sent });
+  });
+
+  it.each(['elevenlabs/eleven-v4', 'elevenlabs/eleven-v4-turbo'])(
+    'sends %s no speed and no instructions, which it does not list',
+    async (model) => {
+      http.httpPost.mockResolvedValue(Uint8Array.from([1]).buffer);
+      await synthesizeOpenRouterSpeech(config, {
+        ...req('Hi.', 'sarah', model),
+        speed: 1.5,
+        style: 'calm',
+      });
+      const body = http.httpPost.mock.calls[0]?.[1];
+      expect(body).not.toHaveProperty('speed');
+      expect(body).not.toHaveProperty('instructions');
+    },
+  );
+
+  it('passes the style as instructions to a model that lists them', async () => {
+    http.httpPost.mockResolvedValue(Uint8Array.from([1]).buffer);
+    const model = 'qwen/qwen-audio-3.1-tts-plus';
+    await synthesizeOpenRouterSpeech(config, { ...req('Hi.', '', model), style: ' calm ' });
+    expect(http.httpPost.mock.calls[0]?.[1]).toMatchObject({ instructions: 'calm' });
+  });
+
+  it("logs the vendor's own words from a binary error body, without secrets or the text", async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const message = `voice is required for or-key and sk-or-v1-abcdefghijkl : Secret words. ${'x'.repeat(600)}`;
+    const data = Buffer.from(JSON.stringify({ error: { message, code: 400 } }));
+    http.httpPost.mockRejectedValueOnce({ response: { status: 400, data }, message: 'no' });
+    await expect(synthesizeOpenRouterSpeech(config, req('Secret words.'))).rejects.toMatchObject({
+      code: AudioFailureCode.PROVIDER_REJECTED,
+      message: expect.stringContaining('voice is required'),
+    });
+    const line = String(warn.mock.calls[0]?.[0]);
+    expect(line).toContain('status=400');
+    expect(line).toContain('voice is required');
+    expect(line).not.toContain('or-key');
+    expect(line).not.toContain('sk-or-v1');
+    expect(line).not.toContain('Secret words');
+    expect(line.length).toBeLessThan(450);
+    warn.mockRestore();
   });
 
   it('makes one call per piece and joins the audio', async () => {

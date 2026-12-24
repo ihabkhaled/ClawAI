@@ -19,10 +19,12 @@ import type {
 import type { VideoProjectStore, VideoProjectWithShots } from '../types/video-project-store.types';
 import { LeaseLostError } from '../utilities/video-project-lease-lost.error';
 import { addMinutes } from '../utilities/video-project-day.utility';
+import { reachedPlanLimit } from '../utilities/video-project-plan-limit.utility';
 import { nextStep } from '../utilities/video-project-transitions.utility';
 import { VideoProjectAssembleManager } from './video-project-assemble.manager';
 import { VideoProjectAudioManager } from './video-project-audio.manager';
 import { VideoProjectFinisherManager } from './video-project-finisher.manager';
+import { VideoProjectPicturesManager } from './video-project-pictures.manager';
 import { VideoProjectShotsManager } from './video-project-shots.manager';
 
 /** The context of one run: reads the row, tells stop from lost lease, and aborts the long calls when the lease is gone. */
@@ -92,6 +94,7 @@ export class VideoProjectRunnerManager {
     private readonly audio: VideoProjectAudioManager,
     private readonly assemble: VideoProjectAssembleManager,
     private readonly finisher: VideoProjectFinisherManager,
+    private readonly pictures: VideoProjectPicturesManager,
   ) {}
 
   /** Takes the lease and runs the project until it ends, is stopped, or this worker loses the lease. Never throws. */
@@ -141,6 +144,7 @@ export class VideoProjectRunnerManager {
   }
 
   private async drive(ctx: ProjectRunContext, first: VideoProjectWithShots): Promise<void> {
+    if (await this.endedByPlanLimit(ctx, first.step)) return;
     if (first.resumeCount > ctx.settings.maxResumes && first.step !== VideoProjectStep.DELIVER) {
       await this.finisher.noVideo(ctx, VIDEO_END_CODES.CRASHED);
       return;
@@ -150,6 +154,8 @@ export class VideoProjectRunnerManager {
     for (;;) {
       // A finished file is delivered whatever happens now: stop and the clock only matter before it.
       const delivering = step === VideoProjectStep.DELIVER;
+      // A refusal in the step just done: nothing after it may take another hold.
+      if (await this.endedByPlanLimit(ctx, step)) return;
       if (!delivering && (await ctx.check()) === 'STOP') {
         await this.finisher.stop(ctx);
         return;
@@ -171,6 +177,15 @@ export class VideoProjectRunnerManager {
     }
   }
 
+  /** A finished file is still delivered; before it, the monthly plan limit ends the project and gives back what it paid. */
+  private async endedByPlanLimit(ctx: ProjectRunContext, step: VideoProjectStep): Promise<boolean> {
+    if (step === VideoProjectStep.DELIVER || !reachedPlanLimit((await ctx.project()).shots)) {
+      return false;
+    }
+    await this.finisher.noVideo(ctx, VIDEO_END_CODES.PLAN_LIMIT);
+    return true;
+  }
+
   /** ENDED: the project is finished (stopped, failed or delivered). NEXT: the step is done. */
   private async doStep(ctx: ProjectRunContext, step: VideoProjectStep): Promise<StepOutcome> {
     switch (step) {
@@ -178,7 +193,7 @@ export class VideoProjectRunnerManager {
         // The checked storyboard was written when the project was made.
         return 'NEXT';
       case VideoProjectStep.SHOTS:
-        return (await this.shots.run(ctx)) === 'STOP'
+        return (await this.pictures.run(ctx)) === 'STOP' || (await this.shots.run(ctx)) === 'STOP'
           ? this.ended(this.finisher.stop(ctx))
           : 'NEXT';
       case VideoProjectStep.VOICE:

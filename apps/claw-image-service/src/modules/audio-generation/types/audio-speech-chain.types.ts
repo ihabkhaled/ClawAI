@@ -5,8 +5,10 @@ export type AudioSpeechChainEntry = {
   model: string;
   /** The shared voice catalog this entry speaks with (`@claw/shared-constants`). */
   voiceCatalog?: string;
-  /** Voice names this vendor is known to take; a voice outside both lists is dropped, the vendor's default speaks. */
+  /** Voice names this vendor is known to take; a voice outside both lists is dropped. */
   vendorVoices?: readonly string[];
+  /** Sent when the pick is not one of `vendorVoices`; absent, the adapter or the vendor picks. */
+  defaultVoice?: string;
 };
 
 /**

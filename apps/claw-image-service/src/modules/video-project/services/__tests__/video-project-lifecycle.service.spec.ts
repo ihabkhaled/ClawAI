@@ -67,12 +67,26 @@ describe('VideoProjectLifecycleService', () => {
     expect(store.requestStop).not.toHaveBeenCalled();
   });
 
-  it('answers like a missing route while the admin switch is off', async () => {
-    const { service } = build(projectRow(), { ...SETTINGS, projectsEnabled: false });
-    await expect(service.get('owner', 'p1')).rejects.toMatchObject({ code: 'VIDEO_PROJECTS_OFF' });
+  it('refuses a new start while the admin switch is off', async () => {
+    const { service, store } = build(projectRow(), { ...SETTINGS, projectsEnabled: false });
     await expect(service.start('owner', 'p1')).rejects.toMatchObject({
       code: 'VIDEO_PROJECTS_OFF',
     });
+    expect(store.confirmStart).not.toHaveBeenCalled();
+  });
+
+  it('keeps every made video readable, listed and stoppable while the switch is off', async () => {
+    const off = { ...SETTINGS, projectsEnabled: false };
+    const { service, store } = build(projectRow({ status: 'COMPLETED' }), off);
+    Object.assign(store, { listForUser: vi.fn(async () => [{ id: 'p1' }]) });
+    await expect(service.get('owner', 'p1')).resolves.toMatchObject({ id: 'p1' });
+    await expect(service.list('owner', 10, undefined)).resolves.toMatchObject({
+      items: [{ id: 'p1' }],
+    });
+    await expect(service.captions('owner', 'p1')).resolves.toBeNull();
+    await expect(service.stop('owner', 'p1')).resolves.toMatchObject({ id: 'p1' });
+    // A second press of Start on a video that already ran is only a read.
+    await expect(service.start('owner', 'p1')).resolves.toMatchObject({ id: 'p1' });
   });
 
   it('starts a draft once: one confirm and one wake-up', async () => {

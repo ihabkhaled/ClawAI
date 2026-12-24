@@ -13,6 +13,8 @@ import {
 import { ContentSafetyMetricsService } from '../../../content-safety/services/content-safety-metrics.service';
 import { ContentSafetyService } from '../../../content-safety/services/content-safety.service';
 import { makeVideoLimits } from '../../__tests__/video-settings.fixtures';
+import { MEDIA_SETTING_KEYS } from '../../../tunable-settings/constants/media-setting-keys.constants';
+import { markHoldClosed } from '../../utilities/video-hold-closed.utility';
 import { videoFailure } from '../../utilities/video-provider-error.utility';
 import { VideoGenerationService } from '../video-generation.service';
 
@@ -55,6 +57,13 @@ const RESULT = {
   latencyMs: 90_000,
   settlement: { hold: {}, usage: {}, calls: { videoSeconds: 4 } },
 };
+
+const clipSettings = (): ReturnType<typeof safetySettingsStub> =>
+  safetySettingsStub({
+    [MEDIA_SETTING_KEYS.videoClipHeartbeatSeconds]: 10,
+    [MEDIA_SETTING_KEYS.videoClipLeaseSeconds]: 45,
+    [MEDIA_SETTING_KEYS.videoClipResumeScanSeconds]: 15,
+  });
 
 const flush = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
@@ -107,7 +116,155 @@ describe('VideoGenerationService', () => {
       registry,
       limits,
       contentSafetyStub(),
+      clipSettings(),
     );
+  });
+
+  describe('after a restart (a job the vendor keeps)', () => {
+    const interrupted = (over: Partial<VideoGenerationRecord> = {}): VideoGenerationRecord =>
+      row({
+        status: VideoGenerationStatus.GENERATING,
+        model: 'gemini-omni-1.2-flash',
+        providerOperationId: 'omni-job:v1_abc',
+        startedAt: new Date(),
+        ...over,
+      });
+
+    beforeEach(() => {
+      execution['settleAbandoned'] = vi.fn().mockResolvedValue(undefined);
+      repo['claim'] = vi.fn().mockResolvedValue(true);
+      repo['touch'] = vi.fn().mockResolvedValue(undefined);
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      service.onModuleDestroy();
+    });
+
+    it.each([
+      ['Gemini Omni', 'VIDEO_GEMINI', 'omni-job:v1_abc'],
+      ['Veo', 'VIDEO_GEMINI', 'models/veo-3.1-fast-generate-preview/operations/op-1'],
+      ['Grok', 'VIDEO_GROK', 'req-abc'],
+      ['OpenRouter', 'VIDEO_OPENROUTER', 'job-abc'],
+    ])(
+      'picks a %s job up with its id and start time, and settles it once',
+      async (_n, provider, id) => {
+        const running = interrupted({ provider, providerOperationId: id });
+        repo['findResumable'] = vi.fn().mockResolvedValue([running]);
+
+        await service.onApplicationBootstrap();
+        await flush();
+
+        expect(execution['execute']).toHaveBeenCalledTimes(1);
+        expect(execution['execute']).toHaveBeenCalledWith(
+          expect.objectContaining({
+            requestId: 'video:gen-1',
+            resumeOperationId: id,
+            heldSince: running.startedAt!.getTime(),
+          }),
+        );
+        expect(repo['markStarting']).not.toHaveBeenCalled();
+        expect(repo['complete']).toHaveBeenCalledTimes(1);
+        expect(execution['settle']).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('is run by one of two copies of the service only', async () => {
+      const running = interrupted();
+      let claimed = false;
+      repo['findResumable'] = vi.fn().mockResolvedValue([running]);
+      repo['claim'] = vi.fn().mockImplementation(() => {
+        const won = !claimed;
+        claimed = true;
+        return Promise.resolve(won);
+      });
+      const { registry, limits } = makeVideoLimits();
+      const other = new VideoGenerationService(
+        repo as never,
+        execution as never,
+        planGate as never,
+        sourceImages as never,
+        registry,
+        limits,
+        contentSafetyStub(),
+        clipSettings(),
+      );
+
+      await Promise.all([service.onApplicationBootstrap(), other.onApplicationBootstrap()]);
+      await flush();
+      other.onModuleDestroy();
+
+      expect(execution['execute']).toHaveBeenCalledTimes(1);
+      expect(repo['addOutputAsset']).toHaveBeenCalledTimes(1);
+      expect(execution['settle']).toHaveBeenCalledTimes(1);
+    });
+
+    it('touches the row while it works, and never takes its own job twice', async () => {
+      vi.useFakeTimers();
+      let finish: (value: unknown) => void = () => undefined;
+      execution['execute']!.mockReturnValue(
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+      );
+      repo['findResumable'] = vi.fn().mockResolvedValue([interrupted()]);
+
+      await service.onApplicationBootstrap();
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(repo['touch']!.mock.calls.length).toBeGreaterThanOrEqual(5);
+      expect(execution['execute']).toHaveBeenCalledTimes(1);
+
+      finish(RESULT);
+      await vi.advanceTimersByTimeAsync(0);
+      repo['touch']!.mockClear();
+      repo['findResumable']!.mockResolvedValue([]);
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(repo['touch']).not.toHaveBeenCalled();
+    });
+
+    it('takes a job over later, once the dead copy has been quiet for the lease', async () => {
+      vi.useFakeTimers();
+      repo['findResumable'] = vi.fn().mockResolvedValueOnce([]).mockResolvedValue([interrupted()]);
+
+      await service.onApplicationBootstrap();
+      expect(execution['execute']).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(15_000);
+
+      expect(execution['execute']).toHaveBeenCalledTimes(1);
+      const quietBefore = repo['findResumable']!.mock.calls[1]![0] as Date;
+      expect(Date.now() - quietBefore.getTime()).toBe(45_000);
+    });
+
+    it('only closes the money when the clip was already saved', async () => {
+      const asset = { durationSeconds: 3 } as VideoGenerationRecord['assets'][number];
+      repo['findResumable'] = vi.fn().mockResolvedValue([interrupted({ assets: [asset] })]);
+
+      await service.onApplicationBootstrap();
+      await flush();
+
+      expect(execution['execute']).not.toHaveBeenCalled();
+      expect(repo['addOutputAsset']).not.toHaveBeenCalled();
+      expect(execution['settleAbandoned']).toHaveBeenCalledWith('res-secret', 3);
+    });
+
+    it('leaves alone a row with no time left, a local clip and a row that just ended', async () => {
+      repo['findResumable'] = vi
+        .fn()
+        .mockResolvedValue([
+          interrupted({ startedAt: new Date(0) }),
+          interrupted({ providerOperationId: 'omni:local-uuid' }),
+          interrupted(),
+        ]);
+      repo['claim']!.mockResolvedValue(false);
+
+      await service.onApplicationBootstrap();
+      await flush();
+
+      expect(repo['claim']).toHaveBeenCalledTimes(1);
+      expect(execution['execute']).not.toHaveBeenCalled();
+    });
   });
 
   describe('enqueueGeneration', () => {
@@ -429,6 +586,24 @@ describe('VideoGenerationService', () => {
     });
   });
 
+  it('stops the chain at a monthly plan limit and keeps the code', async () => {
+    execution['execute']!.mockRejectedValue(
+      new BusinessException('x', 'PROVIDER_COST_BUDGET_EXCEEDED', 402),
+    );
+
+    await service.enqueueGeneration(dto);
+    await flush();
+
+    expect(execution['execute']).toHaveBeenCalledTimes(1);
+    expect(repo['createSuccessor']).not.toHaveBeenCalled();
+    expect(repo['fail']).toHaveBeenCalledWith(
+      'gen-1',
+      'FAILED',
+      'PROVIDER_COST_BUDGET_EXCEEDED',
+      "You have reached this month's usage limit of your plan.",
+    );
+  });
+
   describe('Veo model fallback', () => {
     const rejected = () =>
       new BusinessException(
@@ -519,6 +694,82 @@ describe('VideoGenerationService', () => {
         VideoFailureCode.PROVIDER_REJECTED,
         expect.stringContaining('Provider said: unsupported'),
       );
+    });
+  });
+
+  describe('never buys or gives away a second clip', () => {
+    const failOnce = async (): Promise<void> => {
+      repo['createSuccessor']!.mockResolvedValue(row({ id: 'gen-2', provider: 'VIDEO_GROK' }));
+      await service.enqueueGeneration(dto);
+      await flush();
+      await flush();
+    };
+
+    it('gives the hold back and buys nothing more when the clip cannot be recorded', async () => {
+      repo['addOutputAsset']!.mockRejectedValueOnce(new Error('db blip'));
+
+      await failOnce();
+
+      expect(execution['execute']).toHaveBeenCalledTimes(1);
+      expect(repo['createSuccessor']).not.toHaveBeenCalled();
+      expect(execution['releaseUnpersisted']).toHaveBeenCalledWith(RESULT.settlement);
+      expect(repo['fail']).toHaveBeenCalledWith(
+        'gen-1',
+        'FAILED',
+        VideoFailureCode.STORAGE_FAILED,
+        expect.any(String),
+      );
+    });
+
+    it('leaves a saved clip for the resume pass when the row cannot be closed', async () => {
+      repo['complete']!.mockRejectedValueOnce(new Error('db blip'));
+
+      await failOnce();
+
+      expect(execution['execute']).toHaveBeenCalledTimes(1);
+      expect(repo['createSuccessor']).not.toHaveBeenCalled();
+      expect(repo['fail']).not.toHaveBeenCalled();
+      expect(execution['releaseUnpersisted']).not.toHaveBeenCalled();
+    });
+
+    it('buys nothing more after a failure that already charged for the job', async () => {
+      execution['execute']!.mockRejectedValueOnce(
+        markHoldClosed(videoFailure(VideoFailureCode.GENERATION_TIMED_OUT, 'no time left')),
+      );
+
+      await failOnce();
+
+      expect(execution['execute']).toHaveBeenCalledTimes(1);
+      expect(repo['createSuccessor']).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['charges a job the vendor has that nothing is running', 'op-9', 1],
+      ['leaves the money of a job the vendor never got', null, 0],
+    ])('a Stop %s', async (_name, providerOperationId, times) => {
+      execution['settleAbandoned'] = vi.fn().mockResolvedValue(undefined);
+      repo['findById']!.mockResolvedValue(
+        row({ status: VideoGenerationStatus.GENERATING, providerOperationId }),
+      );
+
+      await service.cancelGenerationForUser('gen-1', 'user-1');
+
+      expect(execution['settleAbandoned']).toHaveBeenCalledTimes(times);
+      if (times === 1) {
+        expect(execution['settleAbandoned']).toHaveBeenCalledWith('res-secret', 4);
+      }
+    });
+
+    it('a Stop of a job running here leaves the money to that job', async () => {
+      execution['settleAbandoned'] = vi.fn().mockResolvedValue(undefined);
+      execution['execute']!.mockReturnValue(new Promise(() => undefined));
+      repo['findById']!.mockResolvedValue(row({ status: VideoGenerationStatus.GENERATING }));
+
+      await service.enqueueGeneration(dto);
+      await service.cancelGenerationForUser('gen-1', 'user-1');
+
+      expect(execution['settleAbandoned']).not.toHaveBeenCalled();
+      service.onModuleDestroy();
     });
   });
 
@@ -712,6 +963,7 @@ describe('VideoGenerationService: the content check', () => {
       registry,
       limits,
       new ContentSafetyService(judge, safetySettingsStub(), new ContentSafetyMetricsService()),
+      clipSettings(),
     );
   };
 

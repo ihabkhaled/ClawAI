@@ -3,6 +3,7 @@ import {
   speechChainOfModels,
   speechEntryOfModel,
   speechVoiceForEntry,
+  vendorVoiceFor,
 } from '../audio-speech-chain.utility';
 
 describe('speechEntryOfModel', () => {
@@ -52,8 +53,25 @@ describe('speechVoiceForEntry', () => {
     expect(speechVoiceForEntry(xai!, '')).toBe('');
   });
 
-  it('gives a vendor with no voice list its default', () => {
-    expect(speechVoiceForEntry(eleven!, 'rex')).toBe('');
+  it('keeps a picked voice the OpenRouter model has, else names that model default', () => {
+    expect(speechVoiceForEntry(eleven!, 'George')).toBe('george');
+    expect(speechVoiceForEntry(eleven!, 'rex')).toBe('sarah');
+    expect(speechVoiceForEntry(eleven!, '')).toBe('sarah');
+  });
+
+  it('gives a model with no voice list nothing', () => {
+    expect(speechVoiceForEntry(speechEntryOfModel('fish-audio/s1')!, 'rex')).toBe('');
+  });
+});
+
+describe('vendorVoiceFor', () => {
+  it('keeps the pick for one named vendor, and drops a word that is no voice', () => {
+    expect(vendorVoiceFor('AUDIO_OPENROUTER', 'elevenlabs/eleven-v4', 'brian')).toBe('brian');
+    expect(vendorVoiceFor('AUDIO_OPENROUTER', 'elevenlabs/eleven-v4', 'calm')).toBe('sarah');
+    expect(vendorVoiceFor('AUDIO_XAI', 'grok-tts', 'Rex')).toBe('rex');
+    expect(vendorVoiceFor('AUDIO_XAI', 'grok-tts', 'calm')).toBeNull();
+    expect(vendorVoiceFor('AUDIO_OPENAI', 'tts-1', 'calm')).toBe('alloy');
+    expect(vendorVoiceFor('AUDIO_GEMINI', 'gemini-3.8-flash-tts', null)).toBe('Kore');
   });
 });
 

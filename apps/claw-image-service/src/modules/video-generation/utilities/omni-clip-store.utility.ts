@@ -24,8 +24,8 @@ export class ClipTooLargeError extends Error {
  * Finished Gemini Omni clips, kept as files in a private temp folder between the start call and the poll and
  * download that follow it. Only the id, the path and the size are in memory: a clip is written as a stream
  * (`putStream`) or from bytes the caller already holds (`put`), and is read back as a file (`claim`) the store
- * step streams to file-service. A restart loses them (the folder is new each time); the job then ends with
- * NO_VIDEO_RETURNED and the hold is released. Any provider's clip that arrives as a stream is kept the same way.
+ * step streams to file-service. A restart loses them (the folder is new each time); a job whose vendor keeps
+ * it (`omni-job:`) reads it again, any other ends with NO_VIDEO_RETURNED and the hold is released. Any provider's clip that arrives as a stream is kept the same way.
  */
 export class OmniClipStore {
   private static readonly clips = new Map<string, StoredClip>();

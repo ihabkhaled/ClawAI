@@ -25,6 +25,8 @@ const SAFETY_DEFAULTS: Readonly<Record<string, number | boolean | string>> = {
   [MEDIA_SETTING_KEYS.safetyModel]: 'decision-model-1',
   [MEDIA_SETTING_KEYS.safetyRefuseAtPercent]: 50,
   [MEDIA_SETTING_KEYS.safetyConnectorTimeoutSeconds]: 10,
+  [MEDIA_SETTING_KEYS.safetyStartCheckSeconds]: 20,
+  [MEDIA_SETTING_KEYS.safetyStartDeadlineSeconds]: 27,
   [MEDIA_SETTING_KEYS.safetyCacheMaxEntries]: 2_000,
   [MEDIA_SETTING_KEYS.safetyCacheTtlMinutes]: 60,
 };

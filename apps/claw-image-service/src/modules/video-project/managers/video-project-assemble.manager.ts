@@ -100,6 +100,18 @@ export class VideoProjectAssembleManager {
     );
   }
 
+  private picturesOf(shots: readonly VideoShot[]): Map<string, string> {
+    return new Map(
+      shots.flatMap((shot) =>
+        shot.kind === VideoShotKind.PICTURE &&
+        shot.status === VideoShotStatus.SETTLED &&
+        shot.outputFileId !== null
+          ? [[shot.sceneId, shot.outputFileId] as const]
+          : [],
+      ),
+    );
+  }
+
   /** The compose request of this project from what is stored now, or null when a clip is missing. */
   private requestFor(ctx: RunContext, project: VideoProjectWithShots): ComposeRequest | null {
     const plan = project.spec as unknown as StoredVideoPlan;
@@ -114,6 +126,7 @@ export class VideoProjectAssembleManager {
         captions: project.captions,
         endCard: project.endCard,
         endCardSeconds: ctx.settings.endCardSeconds,
+        pictures: this.picturesOf(project.shots),
       });
       return { kind: 'motion', spec };
     }

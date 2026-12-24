@@ -41,7 +41,10 @@ export class VideoProjectLifecycleService {
     private readonly planGate: ImagePlanGateManager,
   ) {}
 
-  /** The switch answers like a missing route while the feature is off. */
+  /**
+   * The switch stops new videos, starts and retries only, answering like a missing route. What a user already made
+   * stays readable, listed and stoppable, and a video already running finishes and settles.
+   */
   assertOn(): void {
     if (!this.settings.read().projectsEnabled) {
       throw new BusinessException(
@@ -73,7 +76,6 @@ export class VideoProjectLifecycleService {
   }
 
   async get(userId: string, id: string): Promise<VideoProjectView> {
-    this.assertOn();
     return this.view(await this.require(userId, id));
   }
 
@@ -82,7 +84,6 @@ export class VideoProjectLifecycleService {
     limit: number | undefined,
     cursor: string | undefined,
   ): Promise<{ items: VideoProjectView[]; nextCursor: string | null }> {
-    this.assertOn();
     const size = Math.min(Math.max(limit ?? 0, 1), this.settings.read().listPageSize);
     const rows = await this.store.listForUser(userId, size + 1, cursor);
     const page = rows.slice(0, size);
@@ -99,9 +100,9 @@ export class VideoProjectLifecycleService {
    * project already started. Nothing is charged here; each paid step holds its own money when it begins.
    */
   async start(userId: string, id: string): Promise<VideoProjectView> {
-    this.assertOn();
     const project = await this.require(userId, id);
     if (project.status !== VideoProjectStatus.DRAFT) return this.view(project);
+    this.assertOn();
     const settings = this.settings.read();
     const now = this.clock();
     if (project.quoteExpiresAt === null || project.quoteExpiresAt <= now) {
@@ -188,7 +189,6 @@ export class VideoProjectLifecycleService {
 
   /** A draft ends at once. A queued or running project is told to stop; its worker finishes what the vendor accepted and ends it. */
   async stop(userId: string, id: string): Promise<VideoProjectView> {
-    this.assertOn();
     const project = await this.require(userId, id);
     if (!isTerminalProject(project.status)) {
       await this.store.requestStop(id, userId, this.clock());
@@ -198,7 +198,6 @@ export class VideoProjectLifecycleService {
 
   /** The captions of a finished video from our own script, or null when it has none. */
   async captions(userId: string, id: string): Promise<string | null> {
-    this.assertOn();
     const project = await this.require(userId, id);
     const plan = project.spec as unknown as StoredVideoPlan;
     const voice = project.shots.find(

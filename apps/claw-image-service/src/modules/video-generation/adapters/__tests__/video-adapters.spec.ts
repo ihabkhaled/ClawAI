@@ -254,6 +254,7 @@ describe('Gemini Omni through the Gemini client', () => {
         resolution: '720p',
         duration: '6s',
       },
+      background: true,
     });
     expect(config.headers).toEqual({ 'x-goog-api-key': 'g-key' });
     expect(operation.startsWith('omni:')).toBe(true);

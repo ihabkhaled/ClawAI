@@ -44,6 +44,10 @@ export interface VideoProjectSettings {
   voiceDefault: boolean;
   /** `media.check.enabled`: the judge looks at a first-try clip and sends a bad one back once. */
   checkEnabled: boolean;
+  /** `media.enabled` and `media.image.enabled`: off plans no pictures for drawn scenes. */
+  picturesEnabled: boolean;
+  /** `media.video.maxPicturesPerVideo`: most generated pictures in one drawn video. */
+  maxPicturesPerVideo: number;
   shapes: { landscape: boolean; portrait: boolean; square: boolean };
   director: {
     maxScenes: number;
@@ -74,6 +78,7 @@ export type VideoProjectSwitches = Pick<
   | 'musicDefault'
   | 'voiceDefault'
   | 'checkEnabled'
+  | 'picturesEnabled'
 >;
 
 /** The plain numbers of the settings: everything that is not a switch, the shapes or the director's limits. */

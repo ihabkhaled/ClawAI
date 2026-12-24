@@ -522,6 +522,10 @@ released before the next, so only the voice that answers is charged. The walk st
 credit refusal, refused text, a storage failure or an oversize clip. The picked voice is kept for the
 vendor that knows it. The row records `answered_provider`, `answered_model`, `answered_voice`.
 
+**OpenRouter voices.** OpenRouter refuses a speech call with no voice, so every model offered there has
+a voice list and a default (ElevenLabs `sarah`, Qwen `longanhuan_v3.1`, Grok `eve`): the user's pick is
+sent when the model has it, else the default. The vendor's own error text is logged short and redacted.
+
 **Read aloud.** `GET /internal/audio/speech-chain` (service token) serves this same list as `[{provider (connector), modelAlias, timeoutMs, maxTokens}]`; chat-service "Read aloud" uses it as its default voice list and does the vendor calls itself (settle-after-store, parallel segments).
 
 **Music.** `media.music.firstModel` (`lyria-4`), then `media.music.backupModel` (`lyria-3.5`) only
@@ -529,7 +533,9 @@ on an outage, quota, timeout, missing model or missing price; a refused brief or
 named never moves. The backup has its own hold and settlement.
 
 **Options.** `language`, `speed`, `style` (words for tone) and `instrumental` (music) go from the
-request to the adapter and are stored on the row, so a retry repeats them.
+request to the adapter and are stored on the row, so a retry repeats them. Through OpenRouter,
+`style` goes as `instructions` only to Qwen 3.1 plus/flash (the others do not list it), and `speed` is
+kept inside each model's published range; `elevenlabs/eleven-v4*` lists none and is sent none.
 
 **Settings** (registry group `media`, rule 76): `media.speech.chunkLetters`, `maxLetters`,
 `styleMaxLetters`, `timeoutSeconds`; `media.music.maxLetters`, `styleMaxLetters`, `timeoutSeconds`;

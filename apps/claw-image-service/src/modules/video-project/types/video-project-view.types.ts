@@ -9,7 +9,14 @@ export type CardStepKey =
 export type CardStepStatus = 'pending' | 'running' | 'done' | 'failed' | 'skipped';
 export type CardKind = 'filmed' | 'drawn';
 export type CardErrorCode =
-  'refused' | 'vendorFailed' | 'noCredit' | 'timedOut' | 'assembleFailed' | 'unsafe' | 'unknown';
+  | 'refused'
+  | 'vendorFailed'
+  | 'noCredit'
+  | 'timedOut'
+  | 'assembleFailed'
+  | 'unsafe'
+  | 'planLimit'
+  | 'unknown';
 
 export interface VideoProjectView {
   id: string;

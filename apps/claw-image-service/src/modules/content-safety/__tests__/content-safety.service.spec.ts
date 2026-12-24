@@ -268,6 +268,8 @@ describe('ContentSafetyService: no off switch', () => {
       'media.safety.model',
       'media.safety.refuseAtPercent',
       'media.safety.connectorTimeoutSeconds',
+      'media.safety.startCheckSeconds',
+      'media.safety.startDeadlineSeconds',
       'media.safety.cacheMaxEntries',
       'media.safety.cacheTtlMinutes',
     ]);

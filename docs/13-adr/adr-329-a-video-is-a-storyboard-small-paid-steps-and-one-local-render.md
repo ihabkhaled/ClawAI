@@ -1,6 +1,6 @@
 # ADR-329: A video is a storyboard, small paid steps and one local render
 
-- Status: Accepted. Built and switched off; nothing has been tried with a real vendor yet (see "Built status"). Decision 3 was changed during the build (see "Change of decision")
+- Status: Accepted. Live and switched on for users since 2026-12-24, after its live tests passed (see "Live status"). Decision 3 was changed during the build (see "Change of decision")
 - Date: 2026-12-24
 
 ## Context
@@ -46,8 +46,8 @@ with voice, music, captions and the same person across shots. Four facts shape t
    text is screened by a yes-or-no question to the media judge before any price or vendor call (`screenRefusal` in
    `video-project-create.service.ts`; a blocked story is refused `UNSAFE`, an unreachable judge is refused
    `SCREEN_UNAVAILABLE`, so it fails closed). The shared gate for pictures and single clips is built in
-   `apps/claw-image-service/src/modules/content-safety` (rule 78 item 10); the video project is to call its port instead of its own screen once its owner adds the call. Voice and
-   music are not covered by it.
+   `apps/claw-image-service/src/modules/content-safety` (rule 78 item 10); a picture of a drawn scene calls it again with its own
+   prompt before any hold. Voice and music are not covered by it.
 
 ## Options not taken
 
@@ -82,6 +82,13 @@ arrives after the sweep is booked in `credit_late_settles`, and a finished step 
 what was made. A refund exists only for "we gave no file" (`internal/credit/job-refund`, reason NO_FILE). The builders did not write
 down why they changed the plan; the effects above are what the code does. No `video-allowance` and no `VIDEO_STUDIO` surface exists.
 
+## Drawn-scene pictures (2026-12-24)
+
+A plain text scene of a drawn video gets one generated picture, at most `media.video.maxPicturesPerVideo` (default 4). Each is a
+small paid step of its own (`video-picture:<row id>`), made by the image module's execution path (content gate, hold, vendor,
+scan and store). The model is fixed (`grok-imagine-image`) so that quote, hold and charge are the same number; a picture whose
+price rose above the quote is not bought. A picture that cannot be made never fails the video. Built, not run against a vendor.
+
 ## Built status
 
 Built and switched off (2026-12-24, never run end to end, not tried with a real vendor yet): the `MotionSpec` and `AssembleSpec`
@@ -90,3 +97,14 @@ image-service, the storyboard writer and the dispatch in chat-service (the chat 
 no `make_video`), sized price keys, and the media settings group. The feature is OFF by `media.video.projectsEnabled` and
 `file.compose.enabled` (both seeded off) and the public page answers 404 until the live proof, the marketing page, plans page and
 billing texts are in. Details and known gaps: [the product spec](../02-business-product/video-voice-and-vendor-tools-spec.md).
+
+## Live status (2026-12-24, v1.334.1)
+
+The "Built status" above is the state before the first live test and is kept as history.
+
+- Owner's rule: long videos go on for users once their live test passes. They passed, so `media.video.projectsEnabled` is on in production.
+- Tested: a filmed Egyptian Arabic video of two scenes with voice and captions (10 s, 720p, $0.36, made in 66 s), a filmed 480p one (6 s,
+  $0.144), a drawn one of 15 s, and the Free plan's one drawn video of 15 s (made in 43 s).
+- Switching it off stops only new videos, starts and retries. Finished ones stay readable and a running one finishes. Until the fix that
+  follows v1.334.1, switching it off also hid finished videos.
+- Known fault at that date: a plain request for one 5 second clip was made as two scenes of 6 seconds.

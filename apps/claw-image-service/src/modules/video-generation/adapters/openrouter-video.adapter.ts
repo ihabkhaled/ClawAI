@@ -26,7 +26,11 @@ import type {
   VideoProviderConfig,
   VideoStartRequest,
 } from '../types/video-generation.types';
-import { toVideoProviderException, videoFailure } from '../utilities/video-provider-error.utility';
+import {
+  isPassingReadFailure,
+  toVideoProviderException,
+  videoFailure,
+} from '../utilities/video-provider-error.utility';
 import {
   isOpenrouterBudgetRefusal,
   isOpenrouterContentUrl,
@@ -93,6 +97,9 @@ export const pollOpenrouterVideo = async (
       declaredHost(base),
     );
   } catch (error: unknown) {
+    if (isPassingReadFailure(error)) {
+      return { state: 'PENDING' };
+    }
     throw toVideoProviderException(error, OPENROUTER_VIDEO_LABEL);
   }
   const status = (response.status ?? 'pending').toLowerCase();

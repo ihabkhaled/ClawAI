@@ -4,6 +4,7 @@ import { BusinessException } from '../../../common/errors';
 import { MEDIA_SETTING_KEYS } from '../../tunable-settings/constants/media-setting-keys.constants';
 import { MediaSettingsService } from '../../tunable-settings/services/media-settings.service';
 import {
+  CONTENT_CHECK_TIMED_OUT_REASON,
   CONTENT_JUDGE_PORT,
   CONTENT_SAFETY_MESSAGES,
   MS_PER_MINUTE,
@@ -22,6 +23,8 @@ import type {
   ContentSafetyRequest,
   ContentSafetyVerdict,
 } from '../types/content-safety.types';
+import type { StartRequest } from '../types/start-request.types';
+import { assertStillWanted, openStartRequest } from '../utilities/start-request.utility';
 import { contentSafetyKey } from '../utilities/content-safety-key.utility';
 import { verdictOf } from '../utilities/content-safety-verdict.utility';
 import { ContentSafetyCache } from './content-safety-cache.service';
@@ -29,11 +32,11 @@ import { ContentSafetyMetricsService } from './content-safety-metrics.service';
 
 /**
  * The one gate for "no sexual content of real people, nothing sexual, abusive or exploitative involving minors"
- * (rule 78, item 10). Every picture and video path calls it BEFORE any credit hold and any vendor call.
+ * (rule 78, item 10). Every picture, video, voice and music path calls it BEFORE any credit hold and any vendor call.
  *
  * The judge reads the words and the pictures in any language, so nothing here rests on English words. An answer
- * is cached for identical input. A silent judge refuses a video ("try again shortly", nothing charged) and lets a
- * picture continue on the vendor's own filters, with a warning and a metric. The prompt text is never logged: only
+ * is cached for identical input. A silent judge refuses a video, a voice or a song ("try again shortly", nothing charged)
+ * and lets a picture continue on the vendor's own filters, with a warning and a metric. The prompt text is never logged: only
  * the category, the door and the ids. There is no off switch on purpose.
  */
 @Injectable()
@@ -48,6 +51,7 @@ export class ContentSafetyService implements ContentSafetyPort {
   ) {}
 
   async assertAllowed(request: ContentSafetyRequest): Promise<void> {
+    const start = openStartRequest();
     const verdict = await this.check(request);
     if (verdict.kind === ContentSafetyVerdictKind.REFUSED) {
       throw new BusinessException(
@@ -64,6 +68,14 @@ export class ContentSafetyService implements ContentSafetyPort {
         CONTENT_SAFETY_MESSAGES[ContentSafetyCode.CHECK_UNAVAILABLE],
         ContentSafetyCode.CHECK_UNAVAILABLE,
         HttpStatus.SERVICE_UNAVAILABLE,
+      );
+    }
+    // The last long step before the row: a caller that is gone or out of time gets nothing made.
+    if (start !== undefined) {
+      assertStillWanted(
+        start,
+        this.settings.readMediaNumber(MEDIA_SETTING_KEYS.safetyStartDeadlineSeconds) *
+          MS_PER_SECOND,
       );
     }
   }
@@ -83,7 +95,8 @@ export class ContentSafetyService implements ContentSafetyPort {
       this.logRefusal(request, cached);
       return cached;
     }
-    const verdict = await this.cache.shared(key, async () => {
+    const start = openStartRequest();
+    const answering = this.cache.shared(key, async () => {
       const answer = await this.judge.judge({
         texts: request.texts,
         pictures,
@@ -100,8 +113,39 @@ export class ContentSafetyService implements ContentSafetyPort {
         this.cache.put(key, result, this.cacheLimits());
       return result;
     });
+    const verdict =
+      start === undefined ? await answering : await this.withinStartTime(start, answering);
     this.record(request, verdict);
     return verdict;
+  }
+
+  /**
+   * While a caller waits, the whole check (key lookup and judge) ends inside its own time. A late
+   * answer is still cached for the next try.
+   */
+  private async withinStartTime(
+    start: StartRequest,
+    answering: Promise<ContentSafetyVerdict>,
+  ): Promise<ContentSafetyVerdict> {
+    const limitMs =
+      this.settings.readMediaNumber(MEDIA_SETTING_KEYS.safetyStartCheckSeconds) * MS_PER_SECOND;
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<ContentSafetyVerdict>((resolve) => {
+      timer = setTimeout(
+        () => {
+          resolve({
+            kind: ContentSafetyVerdictKind.NO_ANSWER,
+            reason: CONTENT_CHECK_TIMED_OUT_REASON,
+          });
+        },
+        Math.max(0, start.receivedAt + limitMs - Date.now()),
+      );
+    });
+    try {
+      return await Promise.race([answering, late]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   private cacheLimits(): ContentSafetyCacheLimits {

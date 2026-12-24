@@ -1,3 +1,7 @@
+import {
+  PLAN_LIMIT_FAILURE_CODE,
+  PLAN_LIMIT_FAILURE_MESSAGE,
+} from '../../../common/constants/plan-limit.constants';
 import { BusinessException } from '../../../common/errors';
 import {
   IMAGE_CREDIT_FAILURE_CODES,
@@ -53,6 +57,13 @@ export function isCreditFailureCode(errorCode: string | null | undefined): boole
  * the browser. Anything unclassified keeps the generic copy.
  */
 export function describeImageFailure(error: unknown): ImageFailureDescription {
+  if (error instanceof BusinessException && error.code === PLAN_LIMIT_FAILURE_CODE) {
+    return {
+      errorCode: PLAN_LIMIT_FAILURE_CODE,
+      errorMessage: PLAN_LIMIT_FAILURE_MESSAGE,
+      isCreditFailure: false,
+    };
+  }
   if (error instanceof BusinessException && isCreditFailureCode(error.code)) {
     return {
       errorCode: error.code,

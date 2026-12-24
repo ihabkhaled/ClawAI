@@ -8,7 +8,7 @@ import {
 import { z } from 'zod';
 
 import { AppConfig } from '../../../app/config/app.config';
-import { VIDEO_PROVIDER_CONNECTORS } from '../../../common/constants';
+import { IMAGE_PROVIDER_CONNECTORS, VIDEO_PROVIDER_CONNECTORS } from '../../../common/constants';
 import { buildInterServiceAuthHeader, httpPost } from '@common/utilities';
 import type {
   MediaPriceItem,
@@ -22,6 +22,8 @@ import type {
 import {
   MS_PER_SECOND,
   VIDEO_MUSIC_PORT,
+  VIDEO_PICTURE_MODEL,
+  VIDEO_PICTURE_PROVIDER,
   VIDEO_VOICE_PORT,
 } from '../constants/video-project-runtime.constants';
 import { MEDIA_SETTING_KEYS } from '../../tunable-settings/constants/media-setting-keys.constants';
@@ -116,6 +118,16 @@ export class CreditVideoMoneyClient implements VideoMoneyPort {
         videoSeconds: shot.seconds,
       },
     }));
+    for (const picture of units.pictures) {
+      entries.push({
+        ref: picture.ref,
+        item: {
+          provider: IMAGE_PROVIDER_CONNECTORS.get(VIDEO_PICTURE_PROVIDER) ?? VIDEO_PICTURE_PROVIDER,
+          model: VIDEO_PICTURE_MODEL,
+          imageUnits: picture.count,
+        },
+      });
+    }
     if (units.voice !== null) {
       if (this.voice === undefined) return null;
       entries.push({

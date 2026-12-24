@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { ContentSafetyModule } from '../content-safety/content-safety.module';
 import { ImageGenerationModule } from '../image-generation/image-generation.module';
 import { ImageTunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { AudioGenerationController } from './controllers/audio-generation.controller';
@@ -17,7 +18,7 @@ import { AudioSettingsService } from './services/audio-settings.service';
  * everything else (jobs, adapters, storage) is its own.
  */
 @Module({
-  imports: [ImageGenerationModule, ImageTunableSettingsModule],
+  imports: [ContentSafetyModule, ImageGenerationModule, ImageTunableSettingsModule],
   controllers: [
     AudioGenerationController,
     InternalAudioSpeechChainController,

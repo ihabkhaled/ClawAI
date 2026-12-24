@@ -76,6 +76,22 @@ describe('VideoProjectShotsManager', () => {
     expect(runner.filmShot).toHaveBeenCalledTimes(2);
   });
 
+  it('stops at a monthly plan limit: no other vendor, no other scene, no drawn replacement', async () => {
+    const { manager, rows, runner, store, compose } = build(
+      [filmedRow(), filmedRow({ id: 'row-2', sceneId: 's2' })],
+      [{ kind: 'REFUSED', reason: 'PROVIDER_COST_BUDGET_EXCEEDED' }],
+    );
+    const ctx = runContext(rows);
+    const single = { ...ctx, settings: { ...ctx.settings, parallelShots: 1 } };
+
+    await manager.run(single as never);
+
+    expect(runner.filmShot).toHaveBeenCalledTimes(1);
+    expect(store.nextRung).not.toHaveBeenCalled();
+    expect(compose.run).not.toHaveBeenCalled();
+    expect(rows[0]).toMatchObject({ errorCode: 'PROVIDER_COST_BUDGET_EXCEEDED' });
+  });
+
   it('draws the scene instead when the next vendor would cost more than the quoted line', async () => {
     const { manager, rows, store, compose } = build(
       [filmedRow()],

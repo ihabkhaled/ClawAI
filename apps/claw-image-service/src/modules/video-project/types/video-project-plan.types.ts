@@ -103,6 +103,8 @@ export interface BuildPlanInput {
   wantedHeight: number;
   voice: boolean;
   music: boolean;
+  /** How many drawn text scenes get a generated picture at most; absent or 0 means none. */
+  pictures?: number;
   language: string;
   title?: string;
 }

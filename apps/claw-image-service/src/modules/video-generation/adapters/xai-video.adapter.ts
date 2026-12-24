@@ -21,7 +21,11 @@ import type {
   XaiVideoPollResponse,
   XaiVideoStartResponse,
 } from '../types/video-generation.types';
-import { toVideoProviderException, videoFailure } from '../utilities/video-provider-error.utility';
+import {
+  isPassingReadFailure,
+  toVideoProviderException,
+  videoFailure,
+} from '../utilities/video-provider-error.utility';
 import { openProviderClip } from '../utilities/video-clip-download.utility';
 import { xaiAuthHeaders, xaiBase, xaiImageField } from '../utilities/video-provider-wire.utility';
 import { refuseUnsupportedXaiRequest } from '../utilities/xai-video-request.utility';
@@ -82,6 +86,9 @@ export const pollXaiVideo = async (
       declaredHost(xaiBase(config)),
     );
   } catch (error: unknown) {
+    if (isPassingReadFailure(error)) {
+      return { state: 'PENDING' };
+    }
     throw toVideoProviderException(error, 'xAI');
   }
   const status = (response.status ?? 'pending').toLowerCase();

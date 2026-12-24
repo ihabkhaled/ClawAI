@@ -334,7 +334,7 @@
         "VideoProject",
         "VideoShot"
       ],
-      "testFiles": 120,
+      "testFiles": 126,
       "testRunner": "vitest"
     },
     {

@@ -36,6 +36,7 @@ export class VideoProjectSettingsService implements VideoSettingsReader {
       musicDefault: this.flag(KEY.videoMusicDefault),
       voiceDefault: this.flag(KEY.videoVoiceDefault),
       checkEnabled: this.flag(KEY.checkEnabled),
+      picturesEnabled: this.flag(KEY.enabled) && this.flag(KEY.imageEnabled),
     };
   }
 
@@ -54,6 +55,7 @@ export class VideoProjectSettingsService implements VideoSettingsReader {
       maxSeconds: number(KEY.videoMaxSeconds),
       defaultSeconds: number(KEY.videoDefaultSeconds),
       maxShots: number(KEY.videoMaxShots),
+      maxPicturesPerVideo: number(KEY.videoMaxPicturesPerVideo),
       parallelShots: number(KEY.videoParallelShots),
       remakesPerShot: number(KEY.videoRemakesPerShot),
       confirmAboveCents: number(KEY.videoConfirmAboveCents),

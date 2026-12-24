@@ -20,6 +20,7 @@ import { audioPriceKey } from '../../audio-generation/utilities/audio-wire.utili
 import {
   FALLBACK_SPEECH_CHARS_PER_SECOND,
   MS_PER_SECOND,
+  VOICE_HOLD_PREFIX,
 } from '../constants/video-project-runtime.constants';
 import type {
   AudioOutcome,
@@ -55,6 +56,12 @@ export class VideoVoiceMakerAdapter implements VoiceMakerPort {
     return this.settings.isEnabled(AudioKind.SPEECH) && this.pricedEntry() !== undefined;
   }
 
+  holdRequestIds(rowRequestId: string): string[] {
+    const base = `${VOICE_HOLD_PREFIX}${rowRequestId}`;
+    // Each entry of the speech chain holds under its own suffix.
+    return this.settings.speechChain().map((entry) => `${base}:${entry.provider}:${entry.model}`);
+  }
+
   priceItem(characters: number): MediaPriceItem {
     const entry = this.pricedEntry();
     if (entry === undefined) throw new Error('no voice vendor with a price per character');
@@ -73,7 +80,7 @@ export class VideoVoiceMakerAdapter implements VoiceMakerPort {
     try {
       const result = await this.execution.execute({
         generationId: request.requestId,
-        requestId: `video-voice:${request.requestId}`,
+        requestId: `${VOICE_HOLD_PREFIX}${request.requestId}`,
         userId: request.userId,
         kind: AudioKind.SPEECH,
         provider: AUDIO_PROVIDER_AUTO,

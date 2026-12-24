@@ -31,7 +31,7 @@ A relation is checked on save: `defaultSeconds` is not above `maxSeconds`, `para
 | `media.speech.enabled`                                        | on                            | Speech.                                                                                                                                                                      |
 | `media.music.enabled`                                         | on                            | Music.                                                                                                                                                                       |
 | `media.openrouterVideo.enabled`                               | **off**                       | Single-clip OpenRouter fallback. Also `maxBytes` (40 MiB, 1 MiB to 50 MiB), `startSeconds` (60, 5 to 180), `pollSeconds` (30, 5 to 120), `downloadSeconds` (180, 10 to 180). |
-| `media.video.projectsEnabled`                                 | **off**                       | Multi-scene video projects. First of the three video switches.                                                                                                               |
+| `media.video.projectsEnabled`                                 | **off** (on in production)    | Multi-scene video projects. First of three switches. Off stops new ones only; made and running videos go on.                                                                 |
 | `media.video.motionEnabled`                                   | on (seeded on 2026-12-24)     | Drawn video (and the Free plan video). Does nothing while `media.video.projectsEnabled` and `file.compose.enabled` are off.                                                  |
 | `media.video.filmedEnabled`                                   | on                            | Filmed scenes made by a video vendor.                                                                                                                                        |
 | `media.video.captionsDefault`, `musicDefault`, `voiceDefault` | on                            | What a new project asks for before the user changes it.                                                                                                                      |
@@ -55,6 +55,7 @@ Switches in other services that gate video: `file.compose.enabled` (off) and the
 | `defaultHeight`        | 720     | 360, 480, 720, 1080 |                                                                            |
 | `maxShots`             | 8       | 1 to 20             | Scenes per video                                                           |
 | `parallelShots`        | 2       | 1 to 4              | Scenes made at once                                                        |
+| `maxPicturesPerVideo`  | 4       | 0 to 12             | Generated pictures in one drawn video (0 = none); each is paid from credit |
 | `remakesPerShot`       | 1       | 0 to 2              | Repeats of a bad scene paid by the platform                                |
 | `confirmAboveCents`    | 100     | 0 to 10,000         | Above this the user must press Start to confirm                            |
 | `maxCostCents`         | 800     | 10 to 5,000         | Highest price of one video                                                 |

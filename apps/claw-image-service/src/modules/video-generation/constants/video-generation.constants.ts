@@ -17,12 +17,6 @@ export const VIDEO_POLL_INTERVAL_MS = 8_000;
  */
 export const VIDEO_MAX_WAIT_MS = 12 * 60 * 1_000;
 
-/**
- * A row still running this long after its last write is an orphan of a dead
- * process. Longer than the wait budget so a healthy job is never mistaken for one.
- */
-export const VIDEO_STALE_AFTER_MS = VIDEO_MAX_WAIT_MS + 5 * 60 * 1_000;
-
 export const VIDEO_STALE_SWEEP_INTERVAL_MS = 60_000;
 
 export const VIDEO_START_TIMEOUT_MS = 60_000;

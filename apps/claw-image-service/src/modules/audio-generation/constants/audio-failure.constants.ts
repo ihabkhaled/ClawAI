@@ -101,3 +101,10 @@ export const AUDIO_QUOTA_MARKERS: readonly string[] = [
   'insufficient_quota',
   'exceeded your current quota',
 ];
+
+/** Key-shaped tokens a vendor may echo back in a refusal. */
+export const AUDIO_SECRET_SHAPES =
+  /\b(?:AIza[\w-]{10,}|sk-[\w-]{10,}|xai-[\w-]{10,}|Bearer\s+\S+)/gu;
+
+// invariant(security): bounds how much text a vendor can write into our logs and rows
+export const AUDIO_VENDOR_MESSAGE_MAX_CHARACTERS = 300;

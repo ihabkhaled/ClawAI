@@ -1,5 +1,4 @@
-import { resolveTtsVoice } from '@claw/shared-constants';
-import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 
 import {
   AUDIO_AUTO_MODEL,
@@ -9,9 +8,19 @@ import {
   AUDIO_PROVIDER_GEMINI,
 } from '../../../common/constants';
 import { AudioFailureCode } from '../../../common/enums';
+import {
+  PLAN_LIMIT_FAILURE_CODE,
+  PLAN_LIMIT_FAILURE_MESSAGE,
+} from '../../../common/constants/plan-limit.constants';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
 import type { StoredFileRef } from '../../../common/types';
 import { AudioGenerationStatus, AudioKind } from '../../../generated/prisma';
+import { CONTENT_SAFETY_PORT } from '../../content-safety/constants/content-safety.constants';
+import {
+  ContentSafetyNoAnswerPolicy,
+  ContentSafetySurface,
+} from '../../content-safety/enums/content-safety.enums';
+import type { ContentSafetyPort } from '../../content-safety/types/content-safety.types';
 import { ImagePlanGateManager } from '../../image-generation/managers/image-plan-gate.manager';
 import { type GenerateAudioDto } from '../dto/generate-audio.dto';
 import { audioFailureMessage } from '../constants/audio-failure.constants';
@@ -32,6 +41,7 @@ import type {
   CreateAudioGenerationData,
   ExecuteAudioResult,
 } from '../types/audio-generation.types';
+import { vendorVoiceFor } from '../utilities/audio-speech-chain.utility';
 import { isAudioCancelledError } from '../utilities/audio-cancel.utility';
 import { audioFailureCodeOf } from '../utilities/audio-provider-error.utility';
 import { toAudioInternalView, toAudioView } from '../utilities/audio-view.utility';
@@ -45,6 +55,8 @@ export class AudioGenerationService {
     private readonly execution: AudioExecutionManager,
     private readonly planGate: ImagePlanGateManager,
     private readonly settings: AudioSettingsService,
+    // The content gate (rule 78, item 10): refuses before any row, hold or vendor call.
+    @Inject(CONTENT_SAFETY_PORT) private readonly safety: ContentSafetyPort,
   ) {}
 
   /**
@@ -64,6 +76,7 @@ export class AudioGenerationService {
     }
     this.assertAllowed(dto, kind);
     await this.planGate.assertCanGenerate(dto.userId);
+    await this.assertContentAllowed(dto.userId, kind, [dto.prompt, dto.style]);
     const row = await this.repository.create(
       this.toCreateData(dto, kind, target.provider, target.model),
     );
@@ -102,6 +115,25 @@ export class AudioGenerationService {
       provider: dto.provider,
       model: named ?? AUDIO_DEFAULT_MODELS.get(`${kind}:${dto.provider}`),
     };
+  }
+
+  /**
+   * The content check for a voice or a song: the words to speak or the music brief, and the style. A
+   * request the judge cannot answer for is refused, as a video is ("try again shortly", nothing charged).
+   */
+  private async assertContentAllowed(
+    userId: string,
+    kind: AudioKind,
+    texts: ReadonlyArray<string | null | undefined>,
+    requestId?: string,
+  ): Promise<void> {
+    await this.safety.assertAllowed({
+      surface: kind === AudioKind.MUSIC ? ContentSafetySurface.MUSIC : ContentSafetySurface.SPEECH,
+      userId,
+      requestId,
+      texts: texts.filter((text): text is string => typeof text === 'string' && text.length > 0),
+      onNoAnswer: ContentSafetyNoAnswerPolicy.REFUSE,
+    });
   }
 
   /** The switches and the text limits, all registry settings (rule 76). */
@@ -146,7 +178,7 @@ export class AudioGenerationService {
       prompt: dto.prompt,
       provider,
       model,
-      voice: isSpeech ? this.pickedVoice(dto, provider) : null,
+      voice: isSpeech ? this.pickedVoice(dto, provider, model) : null,
       format: dto.format ?? AUDIO_DEFAULT_FORMAT,
     };
   }
@@ -166,12 +198,10 @@ export class AudioGenerationService {
    * takes it only if it is one of that vendor's voices. With one vendor, a model-written voice like
    * "calm" is not a provider voice, so the vendor's default speaks.
    */
-  private pickedVoice(dto: GenerateAudioDto, provider: string): string | null {
-    if (provider === AUDIO_PROVIDER_AUTO) {
-      return dto.voice ?? null;
-    }
-    const connector = AUDIO_PROVIDER_CONNECTORS.get(provider);
-    return connector === undefined ? null : (resolveTtsVoice(connector, dto.voice ?? null) ?? null);
+  private pickedVoice(dto: GenerateAudioDto, provider: string, model: string): string | null {
+    return provider === AUDIO_PROVIDER_AUTO
+      ? (dto.voice ?? null)
+      : vendorVoiceFor(provider, model, dto.voice ?? null);
   }
 
   /** The service-to-service view chat-service polls. */
@@ -228,6 +258,7 @@ export class AudioGenerationService {
       );
     }
     await this.planGate.assertCanGenerate(userId);
+    await this.assertContentAllowed(userId, row.kind, [row.prompt, row.style], row.id);
     const successor = await this.repository.createSuccessor(row.id, this.copyOf(row));
     this.runInBackground(successor);
     return successor;
@@ -379,8 +410,10 @@ export class AudioGenerationService {
     const isCredit =
       error instanceof BusinessException && error.getStatus() === HttpStatus.PAYMENT_REQUIRED;
     const known = Object.values(AudioFailureCode).find((value) => value === code);
+    const creditMessage =
+      code === PLAN_LIMIT_FAILURE_CODE ? PLAN_LIMIT_FAILURE_MESSAGE : AUDIO_CREDIT_FAILURE_MESSAGE;
     const message = isCredit
-      ? AUDIO_CREDIT_FAILURE_MESSAGE
+      ? creditMessage
       : audioFailureMessage(known ?? AudioFailureCode.PROVIDER_FAILURE);
     const detail = error instanceof Error ? error.message : 'unknown error';
     this.logger.error(

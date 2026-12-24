@@ -11,7 +11,7 @@ import { isAudioCancelledError } from '../../audio-generation/utilities/audio-ca
 import { audioFailureCodeOf } from '../../audio-generation/utilities/audio-provider-error.utility';
 import { abandonedAudioHold } from '../../audio-generation/utilities/audio-settlement.utility';
 import { audioPriceKey } from '../../audio-generation/utilities/audio-wire.utility';
-import { MS_PER_SECOND } from '../constants/video-project-runtime.constants';
+import { MS_PER_SECOND, MUSIC_HOLD_PREFIX } from '../constants/video-project-runtime.constants';
 import type {
   AudioOutcome,
   AudioSettleInput,
@@ -41,6 +41,12 @@ export class VideoMusicMakerAdapter implements MusicMakerPort {
     );
   }
 
+  holdRequestIds(rowRequestId: string): string[] {
+    const base = `${MUSIC_HOLD_PREFIX}${rowRequestId}`;
+    // The backup model holds under the same id plus its name.
+    return [base, `${base}:${this.settings.musicBackupModel()}`];
+  }
+
   priceItem(units: number): MediaPriceItem {
     return {
       provider: AUDIO_PROVIDER_CONNECTORS.get(AUDIO_PROVIDER_GEMINI) ?? AUDIO_PROVIDER_GEMINI,
@@ -54,7 +60,7 @@ export class VideoMusicMakerAdapter implements MusicMakerPort {
     try {
       const result = await this.execution.execute({
         generationId: request.requestId,
-        requestId: `video-music:${request.requestId}`,
+        requestId: `${MUSIC_HOLD_PREFIX}${request.requestId}`,
         userId: request.userId,
         kind: AudioKind.MUSIC,
         provider: AUDIO_PROVIDER_GEMINI,

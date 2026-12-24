@@ -131,6 +131,18 @@ function shotsStep(
   };
 }
 
+/** One step for all pictures; a video that planned none has none. A failed picture shows the step as failed. */
+function picturesStep(shots: readonly VideoShot[]): VideoProjectView['steps'] {
+  const rows = shots.filter((shot) => shot.kind === VideoShotKind.PICTURE);
+  if (rows.length === 0) return [];
+  const states = rows.map((row) => shotStatus(row));
+  const status: CardStepStatus =
+    (['running', 'pending', 'failed', 'skipped'] as const).find((state) =>
+      states.includes(state),
+    ) ?? 'done';
+  return [{ key: 'pictures', status: status === 'skipped' ? 'failed' : status }];
+}
+
 export function buildSteps(
   project: VideoProjectWithShots,
   plan: StoredVideoPlan,
@@ -150,6 +162,7 @@ export function buildSteps(
   );
   return [
     { key: 'storyboard' as CardStepKey, status: 'done' },
+    ...picturesStep(project.shots),
     { key: 'voice', status: voice },
     { key: 'music', status: music },
     shotsStep(project, plan),

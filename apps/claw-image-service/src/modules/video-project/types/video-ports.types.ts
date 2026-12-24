@@ -151,6 +151,8 @@ export type AudioOutcome =
 export interface VoiceMakerPort {
   /** False when no voice vendor of the admin list can be priced and called: voice is then never offered. */
   available(): boolean;
+  /** Every id a hold of this row may have been taken under, for a refund. */
+  holdRequestIds(rowRequestId: string): string[];
   /** The row this much speech is priced on. */
   priceItem(characters: number): MediaPriceItem;
   /** Books the stored voice: finalizes its hold on the measured units. Safe to repeat. */
@@ -171,6 +173,8 @@ export interface VoiceMakerPort {
 
 export interface MusicMakerPort {
   available(): boolean;
+  /** Every id a hold of this row may have been taken under, for a refund. */
+  holdRequestIds(rowRequestId: string): string[];
   priceItem(units: number): MediaPriceItem;
   settle(input: AudioSettleInput): Promise<void>;
   release(requestId: string, reservationId: string | null): Promise<void>;
@@ -184,6 +188,28 @@ export interface MusicMakerPort {
     onHold(reservationId: string): Promise<void>;
     isCancelled(): Promise<boolean>;
   }): Promise<AudioOutcome>;
+}
+
+export type PictureOutcome =
+  | { kind: 'MADE'; fileId: string; bytes: number }
+  /** Refused, failed or stopped: the scene is drawn without a picture. */
+  | { kind: 'UNAVAILABLE'; reason: string };
+
+/** A generated picture of one drawn scene, made by our own image generation. */
+export interface PictureMakerPort {
+  make(request: {
+    userId: string;
+    /** The shot row id: the hold is `video-picture:<id>`. */
+    requestId: string;
+    prompt: string;
+    shape: '16:9' | '9:16' | '1:1';
+    onHold(reservationId: string): Promise<void>;
+    isCancelled(): Promise<boolean>;
+  }): Promise<PictureOutcome>;
+  /** Books the stored picture: finalizes its hold. Safe to repeat. */
+  settle(input: { requestId: string; reservationId: string | null }): Promise<void>;
+  /** Gives the hold of a picture that was never kept back. Safe to repeat. */
+  release(requestId: string, reservationId: string | null): Promise<void>;
 }
 
 /** The quality check of a first-try clip. The platform pays the judge. */

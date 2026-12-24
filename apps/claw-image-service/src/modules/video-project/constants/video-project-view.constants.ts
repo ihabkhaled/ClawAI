@@ -22,4 +22,5 @@ export const CARD_ERROR_OF: Readonly<Record<string, CardErrorCode>> = {
   [VIDEO_END_CODES.SCENE_UNAVAILABLE]: 'vendorFailed',
   [VIDEO_END_CODES.COMPOSE_OFF]: 'assembleFailed',
   [VIDEO_END_CODES.UNSAFE]: 'unsafe',
+  [VIDEO_END_CODES.PLAN_LIMIT]: 'planLimit',
 };
