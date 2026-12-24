@@ -210,6 +210,21 @@ describe('resolveMediaTarget and toMediaStartRequest', () => {
     expect(bad.ok && bad.args.quality).toBeUndefined();
   });
 
+  it('passes a named clip size on as the height, and drops a size the tool does not list', () => {
+    const start = (heightPixels: unknown): number | undefined => {
+      const parsed = parseMediaToolArgs(MediaKind.VIDEO, { prompt: 'p', heightPixels });
+      if (!parsed.ok) throw new Error(parsed.message);
+      return toMediaStartRequest(
+        parsed.args,
+        { provider: 'VIDEO_GROK', model: 'grok-imagine-video-1.5-lite' },
+        { userId: 'u' },
+      ).height;
+    };
+    expect(start(480)).toBe(480);
+    expect(start(123)).toBeUndefined();
+    expect(start(undefined)).toBeUndefined();
+  });
+
   it('defaults speech for audio and 4s 16:9 for video', () => {
     const turn = { userId: 'u' };
     expect(

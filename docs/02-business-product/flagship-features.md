@@ -163,11 +163,10 @@ Decisions: [ADR-116](../13-adr/adr-116-comparative-judge-for-compare.md),
 
 Metered, plan-gated text-to-speech that starts playing as the first segment is
 ready and can be cancelled without charge. `message-speech.service.ts`,
-`speech-job.manager.ts`, `speech-segments.utility.ts`. Providers today (the
-`TTS_VOICE` role): Gemini first, OpenAI `tts-1` second; OpenAI speech closes on
-2027-01-06 and the role has no data migration yet. The new voice list for
-generated speech (Grok, ElevenLabs through OpenRouter, Gemini) is a separate
-image-service chain, see section 21. [ADR-122](../13-adr/adr-122-media-features-plan-gated-at-the-executing-service.md).
+`speech-job.manager.ts`, `speech-segments.utility.ts`. Voices: Grok, then
+ElevenLabs through OpenRouter, then Gemini (the image-service speech list, see
+section 21). An admin's own `TTS_VOICE` rows go before it; production had an old
+Gemini-first list there until 2026-12-24, when it was emptied on the owner's order. [ADR-122](../13-adr/adr-122-media-features-plan-gated-at-the-executing-service.md).
 
 ## 8. Image generation and shared conversations — Shipped
 

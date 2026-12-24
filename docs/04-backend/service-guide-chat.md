@@ -1043,7 +1043,7 @@ rather than that none could be read.
 ## "Read aloud" — progressive text-to-speech of a reply (batch 9; async since 2026-09-25)
 
 Since 2026-12-24 the default voices are the AUDIO_AUTO speech list (Grok, ElevenLabs v4 Turbo through OpenRouter, then Gemini 3.8),
-read from image-service; an admin's own TTS_VOICE rows still decide, and OpenAI speech is skipped from 2027-01-06. Details in the
+read from image-service; an admin's own TTS_VOICE rows still decide (the production rows were emptied on 2026-12-24, so Grok speaks first), and OpenAI speech is skipped from 2027-01-06. Details in the
 canonical section below.
 
 Canonical home: the "Read aloud" section of [`apps/claw-chat-service/CLAUDE.md`](../../apps/claw-chat-service/CLAUDE.md) (it also covers the voice picker and the metrics).
@@ -2713,6 +2713,14 @@ the money goes through the same hold and settle as the model call. Files: `modul
 - **Specs.** `vendor-tools/utilities/__tests__/*`, `vendor-tools-turn.utility.spec.ts`, `__tests__/vendor-tools-chokepoint.spec.ts`
   (buffered wiring, hold sizing, settle, retry, Compare lane), `provider-http-failure.utility.spec.ts` (rejection),
   `chat.settings.spec.ts`; routing `model-cost-seed-tool-rates.spec.ts`.
+
+## What a single clip request passes on (2026-12-24)
+
+`VideoGenerationManager.buildRequest` sends image-service the length, shape and size exactly as the user wrote them
+(`readVideoRequest`: "480p", "1080p", "4k", "1280x720" in any script become `heightPixels`), and the `generate_video` tool takes
+`heightPixels` 480, 720 or 1080. Before v1.335 the size was read and dropped, so "480p" was filmed and priced at 720p. A size no model
+offers is refused in words by image-service. The planner prompt carries `RESEARCH_PLANNER_MEDIA_RULE`, because its shown thinking
+said "I cannot generate video files" while the clip was being filmed.
 
 ## Video projects from chat (2026-12-24)
 

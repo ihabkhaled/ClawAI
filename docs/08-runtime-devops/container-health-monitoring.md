@@ -233,7 +233,7 @@ The `/observability` page in the frontend displays this data in a dashboard with
 
 ```bash
 # All container statuses
-./scripts/claw.sh ps
+./scripts/claw.sh status
 
 # Specific container health details
 docker inspect --format='{{json .State.Health}}' claw-chat-service | jq
@@ -326,7 +326,7 @@ After a system reboot, Docker volumes persist but containers need to start fresh
 ./scripts/claw.sh up -d
 
 # Wait for health checks
-./scripts/claw.sh ps
+./scripts/claw.sh status
 # Repeat until all show (healthy)
 ```
 

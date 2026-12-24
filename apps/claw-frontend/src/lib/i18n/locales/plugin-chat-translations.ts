@@ -38,6 +38,7 @@ export const PLUGIN_CHAT_TRANSLATIONS: Record<Locale, PluginChatLocaleTranslatio
         'A plugin action needed your approval, which chat cannot ask for yet. It was not run.',
       limitReached:
         'The plugin call limit for one message was reached, so the model answered with what it had.',
+      noChangeRan: 'Nothing was changed in your connected apps in this answer.',
     },
   },
   [Locale.AR]: {
@@ -69,6 +70,7 @@ export const PLUGIN_CHAT_TRANSLATIONS: Record<Locale, PluginChatLocaleTranslatio
         'احتاج إجراء في إحدى الإضافات إلى موافقتك، ولا يمكن للمحادثة طلبها بعد. لم يتم تنفيذه.',
       limitReached:
         'تم بلوغ حد استدعاءات الإضافات للرسالة الواحدة، لذلك أجاب النموذج بما توفر لديه.',
+      noChangeRan: 'لم يتم تغيير أي شيء في تطبيقاتك المتصلة في هذه الإجابة.',
     },
   },
   [Locale.FR]: {
@@ -102,6 +104,7 @@ export const PLUGIN_CHAT_TRANSLATIONS: Record<Locale, PluginChatLocaleTranslatio
         'Une action d’un plugin demandait votre accord, que le chat ne peut pas encore demander. Elle n’a pas été exécutée.',
       limitReached:
         'La limite d’appels de plugins pour un message a été atteinte : le modèle a répondu avec ce qu’il avait.',
+      noChangeRan: 'Rien n’a été modifié dans vos applications connectées dans cette réponse.',
     },
   },
   [Locale.IT]: {
@@ -135,6 +138,7 @@ export const PLUGIN_CHAT_TRANSLATIONS: Record<Locale, PluginChatLocaleTranslatio
         'Un’azione del plugin richiedeva la tua approvazione, che la chat non può ancora chiedere. Non è stata eseguita.',
       limitReached:
         'È stato raggiunto il limite di chiamate ai plugin per un messaggio, quindi il modello ha risposto con ciò che aveva.',
+      noChangeRan: 'In questa risposta non è stato modificato nulla nelle tue app collegate.',
     },
   },
   [Locale.DE]: {
@@ -168,6 +172,7 @@ export const PLUGIN_CHAT_TRANSLATIONS: Record<Locale, PluginChatLocaleTranslatio
         'Eine Plugin-Aktion brauchte deine Zustimmung, die der Chat noch nicht einholen kann. Sie wurde nicht ausgeführt.',
       limitReached:
         'Das Limit für Plugin-Aufrufe pro Nachricht wurde erreicht, deshalb hat das Modell mit dem geantwortet, was es hatte.',
+      noChangeRan: 'In dieser Antwort wurde in deinen verbundenen Apps nichts geändert.',
     },
   },
   [Locale.ES]: {
@@ -201,6 +206,7 @@ export const PLUGIN_CHAT_TRANSLATIONS: Record<Locale, PluginChatLocaleTranslatio
         'Una acción de un plugin necesitaba tu aprobación, que el chat aún no puede pedir. No se ejecutó.',
       limitReached:
         'Se alcanzó el límite de llamadas a plugins por mensaje, así que el modelo respondió con lo que tenía.',
+      noChangeRan: 'En esta respuesta no se cambió nada en tus aplicaciones conectadas.',
     },
   },
   [Locale.RU]: {
@@ -233,6 +239,7 @@ export const PLUGIN_CHAT_TRANSLATIONS: Record<Locale, PluginChatLocaleTranslatio
         'Действие плагина требовало вашего разрешения, а чат пока не умеет его запрашивать. Оно не выполнено.',
       limitReached:
         'Достигнут лимит вызовов плагинов на одно сообщение, поэтому модель ответила тем, что у неё было.',
+      noChangeRan: 'В этом ответе в ваших подключённых приложениях ничего не изменено.',
     },
   },
   [Locale.PT]: {
@@ -266,6 +273,7 @@ export const PLUGIN_CHAT_TRANSLATIONS: Record<Locale, PluginChatLocaleTranslatio
         'Uma ação de plugin precisava da sua aprovação, que o chat ainda não consegue pedir. Ela não foi executada.',
       limitReached:
         'O limite de chamadas de plugins por mensagem foi atingido, então o modelo respondeu com o que tinha.',
+      noChangeRan: 'Nada foi alterado nos seus aplicativos conectados nesta resposta.',
     },
   },
   [Locale.HI]: {
@@ -297,6 +305,7 @@ export const PLUGIN_CHAT_TRANSLATIONS: Record<Locale, PluginChatLocaleTranslatio
         'एक प्लगइन कार्रवाई के लिए आपकी मंज़ूरी चाहिए थी, जो चैट अभी नहीं माँग सकता। उसे चलाया नहीं गया।',
       limitReached:
         'एक संदेश के लिए प्लगइन कॉल की सीमा पूरी हो गई, इसलिए मॉडल ने जो उसके पास था उसी से उत्तर दिया।',
+      noChangeRan: 'इस उत्तर में आपके जुड़े हुए ऐप्स में कुछ भी नहीं बदला गया।',
     },
   },
   [Locale.JA]: {
@@ -329,6 +338,7 @@ export const PLUGIN_CHAT_TRANSLATIONS: Record<Locale, PluginChatLocaleTranslatio
         'プラグインの操作にはあなたの承認が必要でしたが、チャットではまだ確認できません。実行されていません。',
       limitReached:
         '1通のメッセージで使えるプラグイン呼び出しの上限に達したため、モデルは手元の情報で回答しました。',
+      noChangeRan: 'この回答では、接続済みアプリの内容は何も変更されていません。',
     },
   },
   [Locale.TH]: {
@@ -357,6 +367,7 @@ export const PLUGIN_CHAT_TRANSLATIONS: Record<Locale, PluginChatLocaleTranslatio
       noTools: 'ปลั๊กอินที่คุณพูดถึงยังไม่มีเครื่องมือที่ใช้งานได้ในตอนนี้ คำตอบนี้จึงเขียนขึ้นโดยไม่ใช้ปลั๊กอินนั้น',
       consentNotAvailable: 'การทำงานของปลั๊กอินต้องได้รับอนุมัติจากคุณ ซึ่งแชตยังขอไม่ได้ จึงไม่ได้ดำเนินการ',
       limitReached: 'ถึงขีดจำกัดการเรียกปลั๊กอินต่อหนึ่งข้อความแล้ว โมเดลจึงตอบด้วยข้อมูลที่มี',
+      noChangeRan: 'คำตอบนี้ไม่ได้เปลี่ยนแปลงสิ่งใดในแอปที่เชื่อมต่อของคุณ',
     },
   },
   [Locale.FA]: {
@@ -389,6 +400,7 @@ export const PLUGIN_CHAT_TRANSLATIONS: Record<Locale, PluginChatLocaleTranslatio
         'یکی از کارهای افزونه به تأیید شما نیاز داشت که گفت‌وگو هنوز نمی‌تواند بخواهد. اجرا نشد.',
       limitReached:
         'سقف تعداد فراخوانی افزونه برای یک پیام پر شد، بنابراین مدل با همان چیزی که داشت پاسخ داد.',
+      noChangeRan: 'در این پاسخ هیچ چیزی در برنامه‌های متصل شما تغییر نکرد.',
     },
   },
   [Locale.ZH]: {
@@ -417,6 +429,7 @@ export const PLUGIN_CHAT_TRANSLATIONS: Record<Locale, PluginChatLocaleTranslatio
       noTools: '你提到的插件目前没有可用的工具，因此这条回答没有使用它。',
       consentNotAvailable: '某个插件操作需要你的批准，但聊天暂时无法请求批准，因此未执行。',
       limitReached: '单条消息的插件调用次数已达上限，因此模型只用已有的信息作答。',
+      noChangeRan: '本次回答没有对您已连接的应用做任何更改。',
     },
   },
 };

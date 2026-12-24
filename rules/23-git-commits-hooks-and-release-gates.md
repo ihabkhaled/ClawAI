@@ -159,6 +159,9 @@ CI job by job, and how a red job blocks release:
    The receipt and the pre-push also run CI's per-workspace **lint ratchet** (`tools/lint/ratchet.mjs check`) for every
    workspace the change touches: lint-staged only sees the staged files, so an import-order error elsewhere in the
    workspace used to reach GitHub (the 2026-12 `fr.ts` failure).
+   The deploy itself is `deploy-production.yml`: it calls `deploy-attempt.yml` once, and a second time on a fresh runner only when
+   the first runner never reached the server. Its jobs are registered in `tools/gates/registry.mjs`; the `Verdict` job decides
+   ([runbook](../docs/11-runbooks/runbook-deploy-ssh-unreachable.md)).
 9. **Nothing a hook starts may inherit the hook's repository.** git exports `GIT_DIR` to every hook, and a child that
    keeps it acts on this repository from any directory. A push from a slice worktree on 2026-12-17 ran the tooling tests
    that way: their `git init`, `git config` and `git commit` made the shared config bare, set a test identity and put

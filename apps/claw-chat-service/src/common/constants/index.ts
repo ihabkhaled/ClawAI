@@ -24,5 +24,6 @@ export {
   THREAD_HISTORY_FETCH_LIMIT,
   VIDEO_MIME_PREFIX,
   WORKSPACE_CONTEXT_LIMIT,
+  WORKSPACE_SEARCH_QUERY_MAX_CHARS,
 } from './execution.constants';
 export { NUL_BYTE } from './postgres-safe-text.constants';

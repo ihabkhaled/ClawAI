@@ -6,6 +6,7 @@ import {
   MEDIA_PROMPT_MAX_CHARS,
   MEDIA_SPEED,
   MEDIA_STYLE_MAX_CHARS,
+  MEDIA_VIDEO_HEIGHTS,
   MEDIA_VIDEO_SECONDS,
   MEDIA_VOICE_MAX_CHARS,
 } from '../constants/media-tools.constants';
@@ -49,6 +50,11 @@ export const MEDIA_TOOL_ARG_SCHEMA: ReadonlyMap<
         .optional()
         .catch(undefined),
       aspectRatio: z.enum(['16:9', '9:16']).optional().catch(undefined),
+      heightPixels: z.coerce
+        .number()
+        .refine((height) => MEDIA_VIDEO_HEIGHTS.includes(height))
+        .optional()
+        .catch(undefined),
       model: modelSchema,
     }),
   ],

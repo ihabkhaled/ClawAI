@@ -509,7 +509,10 @@ export const GATES = [
     ci: [
       { workflow: 'release.yml', job: 'release' },
       { workflow: 'release.yml', job: 'deploy' },
-      { workflow: 'deploy-production.yml', job: 'deploy' },
+      { workflow: 'deploy-production.yml', job: 'first' },
+      { workflow: 'deploy-production.yml', job: 'second' },
+      { workflow: 'deploy-production.yml', job: 'verdict' },
+      { workflow: 'deploy-attempt.yml', job: 'deploy' },
       { workflow: 'publish-wiki.yml', job: 'publish' },
       { workflow: 'claw-sh-gpu-detection.yml', job: 'detection-linux' },
       { workflow: 'claw-sh-gpu-detection.yml', job: 'detection-macos' },

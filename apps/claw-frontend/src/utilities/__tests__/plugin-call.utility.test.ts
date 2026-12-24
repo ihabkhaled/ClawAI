@@ -66,6 +66,22 @@ describe('readPluginNotices', () => {
   it('answers nothing without metadata', () => {
     expect(readPluginNotices(null)).toEqual([]);
   });
+
+  it('says no change ran, after the other notices and also without any', () => {
+    expect(readPluginNotices({ platformNoChange: true })).toEqual([{ code: 'PLATFORM_NO_CHANGE' }]);
+    expect(
+      readPluginNotices({
+        pluginNotices: [{ code: 'PLUGIN_LIMIT_REACHED' }],
+        platformNoChange: true,
+      }),
+    ).toEqual([{ code: 'PLUGIN_LIMIT_REACHED' }, { code: 'PLATFORM_NO_CHANGE' }]);
+  });
+
+  it('says nothing of the kind unless the server marked the turn', () => {
+    expect(readPluginNotices({ platformNoChange: 'true' })).toEqual([]);
+    // Only the server's own flag counts, never a notice code stored in the list.
+    expect(readPluginNotices({ platformNoChange: false })).toEqual([]);
+  });
 });
 
 describe('readPluginRefs', () => {

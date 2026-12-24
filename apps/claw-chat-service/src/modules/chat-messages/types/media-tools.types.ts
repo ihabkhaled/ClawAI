@@ -50,7 +50,7 @@ export type MediaStartRequest = {
   threadId?: string | undefined;
   userMessageId?: string | undefined;
   workspaceId?: string | undefined;
-  /** Image: pixels. Video: seconds and aspect ratio. Audio: voice, format and speech or music. */
+  /** Image: pixels. Video: seconds, aspect ratio and `height` (the short side). Audio: voice, format and speech or music. */
   width?: number | undefined;
   height?: number | undefined;
   /** Image: `low` is a cheap draft; otherwise the best quality. */
@@ -94,6 +94,8 @@ export type MediaToolArgs = {
   quality?: 'standard' | 'low' | undefined;
   durationSeconds?: number | undefined;
   aspectRatio?: '16:9' | '9:16' | undefined;
+  /** Video: the short side in pixels, only when the user named a size. */
+  heightPixels?: number | undefined;
   voice?: string | undefined;
   format?: string | undefined;
   audioKind?: 'SPEECH' | 'MUSIC' | undefined;

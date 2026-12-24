@@ -200,7 +200,7 @@ grep 'AUTO_PULL_MODELS\|ollama\|comfyui' docker-compose.dev.ollama.yml
 
 ```bash
 # Test Nginx config syntax
-./scripts/claw.sh exec nginx nginx -t
+docker exec claw-nginx nginx -t
 # Must return: configuration file /etc/nginx/nginx.conf test is successful
 
 # Test the new route from outside the container
@@ -360,8 +360,8 @@ ls prisma/migrations/
 # New migration folder with timestamp must appear
 
 # Verify the migration applies cleanly in a fresh container
-./scripts/claw.sh restart claw-routing-service
-./scripts/claw.sh logs claw-routing-service --tail 20
+docker restart claw-routing-service
+docker logs --tail 20 claw-routing-service
 # Must show: "All migrations have been successfully applied."
 
 # Verify Prisma client was regenerated
@@ -411,7 +411,7 @@ npm run seed:catalog --workspace=claw-ollama-service
 # Must complete without errors
 
 # Verify the seed data was inserted
-./scripts/claw.sh exec claw-pg-ollama \
+docker exec claw-pg-ollama \
   psql -U $PG_OLLAMA_USER -d claw_ollama -c "SELECT name FROM catalog_models LIMIT 5;"
 # Must return the new model entries
 ```

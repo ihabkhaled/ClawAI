@@ -93,6 +93,12 @@ is named and refused, never skipped.
 | A platform video loses its origin through a conversion | A result carries the strictest origin of its sources                                            |
 | "Here is your file" with no file, or an empty one      | Both services verify before storing; the reply is written from stored results                   |
 
+## What happens to file metadata
+
+Pictures, video, sound and PDF outputs drop location, device and author metadata unless the request asks to keep it
+(`metadata` operation, `keep`). An in-place edit of a Word, Excel or PowerPoint file is different: it leaves the parts
+it did not touch as they were, so author details stay unless the request asks to remove them.
+
 ## When something fails
 
 Every service answers with a `FileErrorCode` and, for a limit, the numbers. Chat turns the code into one sentence in the

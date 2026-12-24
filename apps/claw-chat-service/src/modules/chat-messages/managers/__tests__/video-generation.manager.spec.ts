@@ -97,6 +97,22 @@ describe('VideoGenerationManager', () => {
     expect(body.durationSeconds).toBe(45);
   });
 
+  it.each([
+    ['a real filmed video, 5 seconds, 480p: a cup of coffee', 480],
+    ['فيديو ٥ ثواني 1080p عن القهوة', 1080],
+  ])('sends the size the user named: %s', async (message, height) => {
+    await generate(message);
+
+    const body = mockedHttp.mock.calls[0]?.[0].body as { heightPixels?: number };
+    expect(body.heightPixels).toBe(height);
+  });
+
+  it('sends no size when the user names none', async () => {
+    await generate('a video of a rocket');
+
+    expect(mockedHttp.mock.calls[0]?.[0].body).not.toHaveProperty('heightPixels');
+  });
+
   it('sends no length when the user names none, so the admin default applies', async () => {
     await generate('a video of a rocket');
 

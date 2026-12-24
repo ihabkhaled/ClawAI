@@ -124,6 +124,10 @@ starts a job, a consumer that writes a finished job into a chat, a Free-plan pat
 6. **Launch gate:** every country in the source catalogue is filled and tested before any user sees the feature, then
    all plans at once behind the switch. The code ships dark before that.
 
+   _As launched (noted 2026-12-24):_ the feature opened on 2026-12-18 with all 193 countries present and each holding
+   at least 10 domains, but 90 of them still below the 35-domain target
+   ([coverage count](../../context/deep-research-coverage.md)). No written waiver of this gate was found.
+
 ### 5. The report is written by the user's chat model, and it counts against the user's limits
 
 1. When the sources and notes are ready, research-service publishes `research.deep_job.sources_ready` (ids and counters

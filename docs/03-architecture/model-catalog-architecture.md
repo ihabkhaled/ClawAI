@@ -356,5 +356,6 @@ provider)` in connector-service; a model the media tables do not know stays out 
    [media-pricing](../business/media-pricing.md).
 4. **Vendor tool rates.** `model_cost_versions.code_run_per_unit_micro_usd` (null means no rate published, 0 means known zero) sits
    beside the search rate; a model with no rate is not offered the tool.
-5. **Not changed.** The production read-aloud role `TTS_VOICE` still points at the old voices; the new voice list is image-service
-   settings, not a role (see [the spec](../02-business-product/video-voice-and-vendor-tools-spec.md)).
+5. **Read-aloud role.** `TTS_VOICE` rows win over the voice list, and the migration that empties the role skips a list an admin saved.
+   Production had such a list (Gemini first, saved 2026-12-10); it was emptied through the admin API on 2026-12-24, and Grok then
+   answered live. The voice list itself is image-service settings, not a role (see [the spec](../02-business-product/video-voice-and-vendor-tools-spec.md)).

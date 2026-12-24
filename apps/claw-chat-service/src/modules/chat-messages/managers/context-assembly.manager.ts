@@ -55,6 +55,7 @@ import {
   httpRequest,
   mapResearchModeToWorkflow,
 } from '../../../common/utilities';
+import { toPostgresSafeText } from '../../../common/utilities/postgres-safe-text.utility';
 import { MemoryRecordType } from '../../../common/enums/memory-record-type.enum';
 import { ResearchMode } from '../../../common/enums/research-mode.enum';
 import {
@@ -73,6 +74,7 @@ import {
   APPROX_CHARS_PER_TOKEN,
   PROMPT_MEMORY_LIMIT,
   WORKSPACE_CONTEXT_LIMIT,
+  WORKSPACE_SEARCH_QUERY_MAX_CHARS,
 } from '../../../common/constants';
 import { type ChatMessage, MessageRole, RoutingMode } from '../../../generated/prisma';
 import {
@@ -1871,7 +1873,15 @@ ${reminder}`;
   }
 
   private async fetchWorkspaceContext(userId: string, query: string): Promise<WorkspaceCitation[]> {
-    if (query.length < 2) {
+    // Trimmed before the cut, so leading blank space never becomes the whole search. A half emoji left
+    // at the cut is dropped: replaced, it would stop the substring match from ever matching.
+    const searchText = toPostgresSafeText(
+      query
+        .trim()
+        .slice(0, WORKSPACE_SEARCH_QUERY_MAX_CHARS)
+        .replace(/[\uD800-\uDBFF]$/u, ''),
+    );
+    if (searchText.length < 2) {
       this.logger.debug('fetchWorkspaceContext: query too short — skipping');
       return [];
     }
@@ -1887,7 +1897,12 @@ ${reminder}`;
         url,
         method: 'POST',
         headers: { Authorization: buildInterServiceAuthHeader() },
-        body: { query, userId, limit: WORKSPACE_CONTEXT_LIMIT },
+        body: {
+          // The search is a substring match: whatever holds the whole turn also holds its start.
+          query: searchText,
+          userId,
+          limit: WORKSPACE_CONTEXT_LIMIT,
+        },
         timeoutMs: 5_000,
       });
 

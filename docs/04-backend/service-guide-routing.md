@@ -844,6 +844,23 @@ Seven direct OpenAI GPT-6 prices entered by an administrator get the cache-write
 appends a version copying the active row, and skips a row that already has a rate or whose input rate differs. Table:
 [the change note](../changes/2026-12-10-gpt6-cache-write-rate.md).
 
+## The guess for an unpriced text model comes from a text row (2026-12-24)
+
+`findMostExpensiveForProvider` still takes the provider's dearest priced row, but never an image, video, speech or
+music model (`isMediaOutputModel`), nor a live, realtime, transcription, embedding or other non-chat one
+(`NON_CHAT_TOOL_MODEL_PATTERN`), even when it bills per token. No text row left means unpriced. An unknown media
+model keeps its own media-family fallback. Why: before, an unpriced Gemini chat model was priced by an image
+model ($2 in / $120 out per M). After, on the seed it is `gemini-3.1-pro-preview` ($2 / $12).
+
+## Cost seed v23: gpt-5.6-sol (2026-12-24)
+
+The seeded price was below OpenAI's. Before $4 / $0.40 cached / $20 out per M; after $5 / $0.50 / $30, cache write
+$6.25, and above 272K input $10 / $1 / $45. Source: developers.openai.com/api/docs/pricing and
+/models/gpt-5.6-sol, read 2026-12-24. It applies at boot: a `SEED` row is superseded, an administrator's is not.
+
+The first boot of a new seed version also appends versions to other corrected `SEED` rows that carry a search or
+code-run rate: the supersede step drops those two rates and the fill step restores them. Prices do not change.
+
 ## Privacy-first never uses a cloud model (2026-11-30)
 
 Behaviour: [routing engine](../03-architecture/routing-engine.md#privacy_first). `routingRefusalCode` on

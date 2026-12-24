@@ -20,6 +20,7 @@ import {
   indexModelsSnapshot,
   listVideoCapableModels,
   resolveModelMediaCapabilities,
+  snapshotContextWindowTokens,
   snapshotMaxOutputTokens,
   snapshotPromptCaching,
   snapshotSupportsTools,
@@ -54,6 +55,11 @@ export class ModelCapabilityClient {
   /** The catalog's output ceiling for (provider, model), or undefined (ADR-125). */
   async resolveMaxOutputTokens(provider: string, model: string): Promise<number | undefined> {
     return snapshotMaxOutputTokens(await this.loadIndex(), provider, model);
+  }
+
+  /** The context window the connector catalog holds for (provider, model), or null. */
+  async resolveContextWindowTokens(provider: string, model: string): Promise<number | null> {
+    return snapshotContextWindowTokens(await this.loadIndex(), provider, model);
   }
 
   /** F093: the catalog's per-model prompt-caching switch. False on any doubt. */

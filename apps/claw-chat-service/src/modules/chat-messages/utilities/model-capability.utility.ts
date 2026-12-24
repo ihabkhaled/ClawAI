@@ -37,6 +37,15 @@ export function snapshotMaxOutputTokens(
   return typeof value === 'number' && value > 0 ? value : undefined;
 }
 
+/** The context window the connector catalog holds for (provider, model); null = unknown. */
+export function snapshotContextWindowTokens(
+  index: ModelsSnapshotIndex | null,
+  provider: string,
+  model: string,
+): number | null {
+  return index?.get(modelMatchKey(provider, model))?.contextWindowTokens ?? null;
+}
+
 /**
  * F093: true ONLY when the catalog row says so. No row, no snapshot, or an
  * older connector-service all read as OFF — caching changes what a request costs,

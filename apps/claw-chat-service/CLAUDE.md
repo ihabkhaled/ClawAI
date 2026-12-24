@@ -1426,6 +1426,11 @@ enrichment.systemPrompt` at its one `chatContextGateway.build()` call site.
 
 See rule 41 item 15 and the `## Update — 2026-09-24` section of ADR-118.
 
+## A clip is made in the size the user named (2026-12-24)
+
+Length, shape and size go to image-service exactly as asked, from the router path and from the `generate_video` tool. The planner knows
+the platform makes media (`RESEARCH_PLANNER_MEDIA_RULE`). Details: [service guide](../../docs/04-backend/service-guide-chat.md).
+
 ## Every lane gets the media its own model can read (ADR-120, 2026-09-25)
 
 The model the user picked is **not** assumed to be the media executor. Per lane

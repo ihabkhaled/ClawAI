@@ -843,6 +843,8 @@ the first pass; the handler is idempotent and finds nothing the second time. Any
 `media.video.projectsEnabled` (seeded OFF, answers 404 `VIDEO_PROJECTS_OFF`). Built and type-checked; never run end to end
 against a real vendor, and specs are written but were run only through the lead's check script.
 
+- **Prices are asked under the connector** (`GROK`), not the filming adapter (`VIDEO_GROK`): `VIDEO_PROVIDER_CONNECTORS` in
+  `credit-video-money.client.ts`. Without it every filmed project was refused as unpriced (found live 2026-12-24).
 - **Routes.** User: `/api/v1/video-projects` (list, get, start, stop, retry, retry one shot, captions). Service token:
   `/api/v1/internal/video-projects` (`director-limits`, create, get, `:id/assistant-message`). Every route names the owner;
   a stranger and a missing project give the same 404. Contract: `.clawai-lab/research/provider-tools/VIDEO-API.md`.

@@ -58,6 +58,15 @@ npm run prisma:generate  # Regenerate Prisma client
 - `syncModels` → `GET ${baseUrl}/catalog?downloadStatus=READY&limit=100` — maps each row to `NormalizedModel` with per-model `supportsTools`/`supportsVision` derived from `entry.capabilities`.
 - Default `baseUrl` is `http://llamacpp-service:4017/api/v1` — users can override per connector. Adapter doesn't require an API key.
 
+## Preset media models (speech, transcription, image, video, decision)
+
+A preset's non-chat media models are stored with their own `kind`, always UNEXPOSED for aggregators, so no chat dropdown shows them.
+
+- The listed output type wins: `speech` is AUDIO, `transcription` is TRANSCRIPTION, `decisions` is DECISION; `embeddings` and `rerank` are dropped.
+- A listed price is stored as a token price only for a decision model or a model that also answers in text. Speech is per character, transcription per second, images per image and video per second, so those rows carry no price.
+- A size field of `0` (OpenRouter video and transcription) means unknown and must not drop the model.
+- OpenRouter lists only text models unless its address ends in `?output_modalities=all` (the preset in `@claw/shared-utilities`).
+
 ## Gemini `supportsAudio` is a name-pattern heuristic, not a synced fact
 
 `GeminiAdapter#syncModels` (`managers/adapters/gemini.adapter.ts`) reads two

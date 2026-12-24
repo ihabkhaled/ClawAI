@@ -49,6 +49,11 @@ cd /srv/clawai && bash ./scripts/deploy-prod.sh <github.event.workflow_run.head_
 `head_sha` is the exact commit CI just tested — never whatever `origin/main`
 happens to be by the time the SSH session runs.
 
+The SSH step lives in `deploy-attempt.yml`. If one GitHub runner never connects,
+a second, fresh runner tries once; a deploy that already reached the server is
+never started again. See
+[runbook-deploy-ssh-unreachable.md](11-runbooks/runbook-deploy-ssh-unreachable.md).
+
 ### 2.2 What `scripts/deploy-prod.sh` does
 
 1. Validates the argument is a commit SHA.

@@ -193,6 +193,18 @@ Deferred to later batches, and **not** claimed as done:
   already uses the canonical route, so the preview a user is shown is produced
   by a different code path from the generation itself.
 
+## Addendum 2026-12-24: gateway models take their window from the connector catalog
+
+routing-service keeps no row for a gateway model (it holds OpenAI, Gemini, Ollama, Anthropic and Grok), so every OpenRouter
+model was budgeted at the 32,768 provider default, whatever its size. An agent on a model with a 1,048,576 window got about
+24,000 input tokens a call, lost what it had read, and opened the same four files about 20 times each: 140 tool calls and no
+changed file.
+
+`ModelContextWindowClient` ([guide](../04-backend/service-guide-chat-context-window.md)) still asks routing-service first. When that has no number, it reads `contextWindowTokens` from the
+connector models snapshot that chat-service already caches (`ModelCapabilityClient.resolveContextWindowTokens`). Only when both
+are silent does the provider default apply. The ceiling of 96,000 history tokens is unchanged, so one call can now carry up to
+four times more input on these models; a run should need fewer calls.
+
 ## References
 
 - Live evidence: `scripts/qa-lab/` — `paraphrase-experiment.mjs`, `run-lab.mjs`

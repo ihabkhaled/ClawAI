@@ -142,3 +142,10 @@ directly.
 folder of another host (container) or of a running process, so several replicas may share a host. Use both for any new
 temp folder that holds bytes of a user: a `finally` does not run in a killed process. Used by file-service
 (`claw-transform-`, `claw-link-zip-`, `claw-extract-`) and live-service (`claw-platform-media-`).
+
+## Empty answers and the OpenRouter model list (2026-12-24)
+
+- `fetch-client`: a 204 or 205 answer has no body by definition, so `data` is `undefined` and the call succeeds. Any other
+  answer must still be JSON.
+- `connector-presets`: OpenRouter is asked for `?output_modalities=all`. Without it the list holds text models only.
+  connector-service gives each media model its own kind and keeps it hidden until an admin shows it.

@@ -232,7 +232,7 @@ openssl rand -hex 32
 Wait for all containers to become healthy (this may take 30-60 seconds on first run, longer if Ollama pulls models or ClamAV refreshes signatures):
 
 ```bash
-./scripts/claw.sh ps
+./scripts/claw.sh status
 ```
 
 All 35 containers should show status `running` or `healthy`.
@@ -322,10 +322,7 @@ For active development on a specific service, you can run it outside Docker whil
 Start only the databases, Redis, RabbitMQ, Ollama, ClamAV, and Nginx:
 
 ```bash
-./scripts/claw.sh up -d \
-  pg-auth pg-chat pg-connector pg-routing pg-memory pg-files pg-ollama \
-  pg-images pg-file-generations pg-agent pg-research pg-workspace \
-  mongodb redis rabbitmq ollama clamav nginx
+./scripts/claw.sh up
 ```
 
 ### 2. Install Dependencies
@@ -378,10 +375,10 @@ Each service reads the root `.env` file for service URLs and database connection
 
 ### Running Ollama in Docker
 
-The development stack includes the Ollama runtime by default:
+The Ollama runtime is off by default. Start the stack with the local AI runtime included:
 
 ```bash
-./scripts/claw.sh up -d ollama ollama-service
+./scripts/claw.sh --local-ai up
 ```
 
 This starts the Ollama container on port `11434`.
@@ -512,8 +509,8 @@ If any ports are already in use, update the corresponding port mappings in the s
 Check the logs for the specific container:
 
 ```bash
-./scripts/claw.sh logs claw-auth-service
-./scripts/claw.sh logs claw-pg-auth
+./scripts/claw.sh logs auth-service
+./scripts/claw.sh logs pg-auth
 ```
 
 ### Database Connection Issues
@@ -521,7 +518,7 @@ Check the logs for the specific container:
 Ensure the relevant PostgreSQL container is running and healthy:
 
 ```bash
-./scripts/claw.sh ps
+./scripts/claw.sh status
 ```
 
 ### RabbitMQ Connection Refused
@@ -529,7 +526,7 @@ Ensure the relevant PostgreSQL container is running and healthy:
 RabbitMQ can take 15-30 seconds to fully start. Check its status:
 
 ```bash
-./scripts/claw.sh logs claw-rabbitmq
+./scripts/claw.sh logs rabbitmq
 ```
 
 Services will retry RabbitMQ connections automatically.

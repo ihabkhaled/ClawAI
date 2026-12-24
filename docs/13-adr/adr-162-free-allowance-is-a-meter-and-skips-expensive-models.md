@@ -1,5 +1,7 @@
 # ADR-162: The free allowance is a count and a meter, and it does not cover expensive models
 
+> **Update 2026-12-24:** The plan catalogue seeds Free with 10 (fresh installs only); production gives Free **1** a month (public pricing page, checked 2026-12-24). The counts used below (10, 12 of 10) belong to the day they were written.
+
 **Status:** Accepted
 
 **Date:** 2026-10-07

@@ -8833,6 +8833,7 @@ export type PluginChatLocaleTranslation = {
     noTools: string;
     consentNotAvailable: string;
     limitReached: string;
+    noChangeRan: string;
   };
 };
 

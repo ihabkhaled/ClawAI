@@ -135,7 +135,7 @@ Startup still migrates and seeds. Both are made **provably once**:
    edited without bumping its version aborts loudly rather than silently
    applying different data to production.
 
-This is why `claw.sh reset` warns explicitly about the payment database:
+This is why `claw.sh reset:credentials` warns explicitly about the payment database:
 subscriptions, invoices and payment history are financial records and are not
 recoverable.
 
@@ -416,6 +416,9 @@ idempotency, payment-method and outbox rows, then anonymises the invoice, transa
 customer rows in one transaction (they stay for law and accounting). Order, the migration that lets the immutable-invoice
 trigger accept an `erased:` user id, and the known edge:
 [`apps/claw-payment-service/CLAUDE.md`](../../apps/claw-payment-service/CLAUDE.md), section "Account deletion" ([ADR-293](../13-adr/adr-293-deleting-an-account-wipes-every-service-and-keeps-only-the-money-trail.md)).
+
+PayPal answers a successful cancel with 204 and no body. Since 2026-12-24 the shared HTTP client reads 204 and 205 as
+success; before, it failed on the empty body and a cancel that had worked was counted as failed.
 
 ## Admin-tunable settings (rule 76, ADR-295, ADR-297)
 

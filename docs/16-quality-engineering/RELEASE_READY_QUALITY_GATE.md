@@ -119,7 +119,7 @@ npm run build
 ### B1: All Docker Containers Healthy
 
 ```bash
-./scripts/claw.sh ps
+./scripts/claw.sh status
 ```
 
 **Pass criteria:** Every container shows status `(healthy)`. No containers in `(unhealthy)`, `restarting`, or `exited` state.

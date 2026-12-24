@@ -70,7 +70,7 @@ curl -sS https://claw.local/api/v1/health
 # {"status":"ok",...}
 
 # Inter-service trust (from inside any service container):
-docker exec claw-chat-service \
+docker exec claw-chat-service-1 \
   curl https://auth-service:4001/api/v1/health
 # {"status":"ok",...}
 

@@ -121,10 +121,10 @@ npm run migrate:dev # Create and run migration
 
 ## Docker Rebuild Procedure
 
-./scripts/claw.sh stop agent-service
-./scripts/claw.sh rm -f agent-service
+docker stop claw-agent-service
+docker rm claw-agent-service
 docker rmi claw-agent-service
-./scripts/claw.sh up -d --build agent-service
+./scripts/claw.sh service:rebuild agent-service
 
 ## Capability Framework (Phase E flagship — added 2026-04-26)
 

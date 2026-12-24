@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { CachedSettingsReader } from '@claw/shared-settings';
 
+import { ProviderFunctionToolsRejectedException } from '../../../common/errors';
 import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
 import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
@@ -10,6 +11,8 @@ import { ToolChoiceMode } from '../../../common/enums/tool-choice-mode.enum';
 import { PluginConsentPort } from '../clients/plugin-consent.port';
 import { PluginInvokePort } from '../clients/plugin-invoke.port';
 import {
+  PLATFORM_REPORT_INSTRUCTION,
+  PLUGIN_ANSWER_NOW_INSTRUCTION,
   PLUGIN_CONSENT_DECLINED_TEXT,
   PLUGIN_CONSENT_DENIED_CODE,
   PLUGIN_CONSENT_DENIED_TEXT,
@@ -41,6 +44,7 @@ import type { ConsentResume, PluginConsentCard } from '../types/plugin-consent.t
 import type { ExecutionOptions } from '../types/execution-options.types';
 import type { LlmResponse } from '../types/execution.types';
 import type {
+  NativeToolFlags,
   PluginCallRecord,
   PluginExecuteCallsInput,
   PluginInvokeResult,
@@ -57,6 +61,8 @@ import type {
 import type { NormalizedToolCall } from '../types/provider-tool.types';
 import type { ToolTurn } from '../types/tool-turn.types';
 import { ChatStreamService } from '../services/chat-stream.service';
+import { RuntimeV2ToolLaneService } from '../services/runtime-v2-tool-lane.service';
+import { platformChangeMayHaveRun } from '../utilities/platform-change.utility';
 import { answerSegmentsField, keepAnswerSegment } from '../utilities/answer-segment.utility';
 import { classifyModelTurn } from '../utilities/model-turn.utility';
 import { capPlatformTools } from '../utilities/platform-need.utility';
@@ -81,6 +87,9 @@ import { isUserStopSignal } from '../utilities/user-stop.utility';
  * the tool calls cost nothing here: plugin-service counts them as `PLUGIN_CALLS`. A
  * plugin-service outage never fails the message; it answers without the tools and says
  * so in `pluginNotices`.
+ *
+ * A gateway model (OpenRouter and the preset vendors) gets the tools natively when its catalog row proves it takes
+ * them, like an agent run. An answer of a turn in which no change ran says so (`platformNoChange`).
  */
 @Injectable()
 export class PluginToolLoopManager {
@@ -92,6 +101,7 @@ export class PluginToolLoopManager {
     @Optional() private readonly stream?: ChatStreamService,
     @Optional() private readonly settings?: CachedSettingsReader,
     @Optional() private readonly pauses?: PlatformPauseLimiter,
+    @Optional() private readonly toolLane?: RuntimeV2ToolLaneService,
   ) {}
 
   async run(args: PluginToolLoopArgs): Promise<LlmResponse> {
@@ -101,6 +111,7 @@ export class PluginToolLoopManager {
     const options = {
       ...(args.executionOptions ?? PLUGIN_LOOP_PLAIN_OPTIONS),
       vendorToolsOffer: false,
+      ...(await this.nativeFlags(args)),
     };
     // What happened to a platform the turn needed but the user had not connected (declined, timed out, connected).
     const platformNotices = args.context.platformNotices ?? [];
@@ -140,9 +151,13 @@ export class PluginToolLoopManager {
       // Outside text already in the turn (evidence, files, links, earlier answers that used tools) counts as a
       // tool result already read: every change asks again.
       tainted: startsTainted(base),
+      paidCalls: 0,
+      // A refusal remembered from an earlier turn: no tools are sent, and the answer says so.
+      toolsRefused: options.nativeToolsOff === true,
       runOwner: randomUUID(),
       ordinals: new Map(),
     };
+    if (state.toolsRefused) this.noteOnce(state, PluginNoticeCode.NO_TOOLS);
     return this.toolRounds(args, state, options, catalog, resolved.limits);
   }
 
@@ -176,14 +191,17 @@ export class PluginToolLoopManager {
     const { maxRounds, maxCallsPerTurn } = limits;
 
     for (let round = 1; round <= maxRounds; round += 1) {
-      const response = await args.callModel({
-        round: round - 1,
-        context: state.context,
-        options: this.withCatalog(options, definitions, ToolChoiceMode.AUTO),
-      });
+      const response = await this.askModel(
+        args,
+        state,
+        this.withCatalog(options, definitions, ToolChoiceMode.AUTO),
+      );
       const outcome = classifyModelTurn(response);
       if (outcome.kind !== ModelTurnKind.TOOL_REQUEST) {
-        return this.finish(response, state);
+        return this.finish(
+          await this.answerIfSilent(args, state, options, catalog, response),
+          state,
+        );
       }
       keepAnswerSegment({
         segments: state.segments,
@@ -205,12 +223,84 @@ export class PluginToolLoopManager {
 
     // Still asking for tools after the cap: stop offering them and ask for the answer.
     this.noteOnce(state, PluginNoticeCode.LIMIT_REACHED);
-    const finalResponse = await args.callModel({
-      round: maxRounds,
-      context: state.context,
-      options: this.withCatalog(options, definitions, ToolChoiceMode.NONE),
-    });
-    return this.finish(finalResponse, state);
+    const finalResponse = await this.askModel(
+      args,
+      state,
+      this.withCatalog(options, definitions, ToolChoiceMode.NONE),
+    );
+    return this.finish(
+      await this.answerIfSilent(args, state, options, catalog, finalResponse),
+      state,
+    );
+  }
+
+  /** The catalog-row proof or the remembered refusal for this model, as an agent run reads them. */
+  private async nativeFlags(args: PluginToolLoopArgs): Promise<NativeToolFlags | undefined> {
+    const { provider, model } = args;
+    return provider === undefined || model === undefined
+      ? undefined
+      : this.toolLane?.nativeFlags(provider, model);
+  }
+
+  /**
+   * One paid model call, each on its own round number (so its own hold). A vendor that refuses our function tools
+   * is remembered and asked once more without them, the same way the agent lane records it.
+   */
+  private async askModel(
+    args: PluginToolLoopArgs,
+    state: PluginLoopRoundState,
+    options: ExecutionOptions,
+  ): Promise<LlmResponse> {
+    const ask = (sent: ExecutionOptions): Promise<LlmResponse> => {
+      const round = state.paidCalls;
+      state.paidCalls += 1;
+      return args.callModel({
+        round,
+        context: state.context,
+        options: state.toolsRefused ? { ...sent, nativeToolsOff: true } : sent,
+      });
+    };
+    try {
+      return await ask(options);
+    } catch (error: unknown) {
+      if (!(error instanceof ProviderFunctionToolsRejectedException) || state.toolsRefused) {
+        throw error;
+      }
+      this.logger.warn(
+        `askModel: ${args.provider ?? 'provider'}/${args.model ?? 'model'} refused function tools - asking once more without them`,
+      );
+      if (args.provider !== undefined && args.model !== undefined) {
+        this.toolLane?.recordRefusal(args.provider, args.model);
+      }
+      state.toolsRefused = true;
+      this.noteOnce(state, PluginNoticeCode.NO_TOOLS);
+      return ask(options);
+    }
+  }
+
+  /**
+   * A model that ran tools and then said nothing (gemini-2.5-flash-lite, live 2026-12-24) is asked once more for the
+   * answer with tools off. Otherwise the empty reply fails the candidate and a dearer model redoes the whole turn.
+   */
+  private async answerIfSilent(
+    args: PluginToolLoopArgs,
+    state: PluginLoopRoundState,
+    options: ExecutionOptions,
+    catalog: PluginToolCatalog,
+    response: LlmResponse,
+  ): Promise<LlmResponse> {
+    const { kind } = classifyModelTurn(response);
+    const silent = kind === ModelTurnKind.EMPTY || kind === ModelTurnKind.REASONING_ONLY;
+    // Stop: nobody will read a second answer, so none is paid for.
+    if (!silent || state.records.length === 0 || isUserStopSignal(args.context.userStopSignal)) {
+      return response;
+    }
+    state.context = this.withInstruction(state.context, PLUGIN_ANSWER_NOW_INSTRUCTION);
+    return this.askModel(
+      args,
+      state,
+      this.withCatalog(options, catalog.definitions, ToolChoiceMode.NONE),
+    );
   }
 
   private async executeCalls(
@@ -570,9 +660,17 @@ export class PluginToolLoopManager {
   }
 
   private withToolInstructions(context: AssembledContext, systemBlock: string): AssembledContext {
-    const block = [systemBlock.trim(), PLUGIN_UNTRUSTED_RESULTS_INSTRUCTION]
+    const block = [
+      systemBlock.trim(),
+      PLUGIN_UNTRUSTED_RESULTS_INSTRUCTION,
+      PLATFORM_REPORT_INSTRUCTION,
+    ]
       .filter((part) => part.length > 0)
       .join('\n\n');
+    return this.withInstruction(context, block);
+  }
+
+  private withInstruction(context: AssembledContext, block: string): AssembledContext {
     const existing = context.systemPrompt;
     return {
       ...context,
@@ -587,7 +685,9 @@ export class PluginToolLoopManager {
     notices: readonly PluginNotice[],
   ): Promise<LlmResponse> {
     const response = await args.callModel({ round: 0, context: base, options });
-    return { ...response, pluginNotices: notices };
+    // No tool was offered, so nothing changed, whatever the answer says.
+    recordPluginCalls(base, []);
+    return { ...response, pluginNotices: notices, platformNoChange: true };
   }
 
   private finish(response: LlmResponse, state: PluginLoopRoundState): LlmResponse {
@@ -599,6 +699,7 @@ export class PluginToolLoopManager {
       toolCalls: undefined,
       finishedForTools: false,
       pluginCalls: state.records,
+      ...(platformChangeMayHaveRun(state.records) ? {} : { platformNoChange: true as const }),
       ...(state.notices.length === 0 ? {} : { pluginNotices: state.notices }),
       ...answerSegmentsField(state.segments),
     };

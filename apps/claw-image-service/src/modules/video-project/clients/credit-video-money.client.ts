@@ -8,6 +8,7 @@ import {
 import { z } from 'zod';
 
 import { AppConfig } from '../../../app/config/app.config';
+import { VIDEO_PROVIDER_CONNECTORS } from '../../../common/constants';
 import { buildInterServiceAuthHeader, httpPost } from '@common/utilities';
 import type {
   MediaPriceItem,
@@ -108,7 +109,12 @@ export class CreditVideoMoneyClient implements VideoMoneyPort {
   private itemsOf(units: VideoUnits): { ref: string; item: PaygMediaQuoteItem }[] | null {
     const entries: { ref: string; item: PaygMediaQuoteItem }[] = units.shots.map((shot) => ({
       ref: shot.ref,
-      item: { provider: shot.provider, model: shot.priceKey, videoSeconds: shot.seconds },
+      item: {
+        // Prices are kept under the connector (GROK), never under the filming adapter (VIDEO_GROK).
+        provider: VIDEO_PROVIDER_CONNECTORS.get(shot.provider) ?? shot.provider,
+        model: shot.priceKey,
+        videoSeconds: shot.seconds,
+      },
     }));
     if (units.voice !== null) {
       if (this.voice === undefined) return null;

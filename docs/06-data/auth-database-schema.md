@@ -100,9 +100,9 @@ See `docs/13-adr/adr-140-dynamic-trial-length.md`.
 
 ### plans (free credit-connector allowance, ADR-142)
 
-| Column                                     | Type    | Notes                                                                                                                                                                                 |
-| ------------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `credit_connector_free_requests_per_month` | integer | Free requests per credit connector per UTC month. `NULL` = unlimited, `0` = none (default). CHECK `>= 0` when set. Seeded Free = 2, every other plan 0; never overwritten on re-seed. |
+| Column                                     | Type    | Notes                                                                                                                                                                                                                                                   |
+| ------------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `credit_connector_free_requests_per_month` | integer | Free requests per UTC month, one total across all credit connectors. `NULL` = unlimited, `0` = none (default). CHECK `>= 0` when set. Seeded Free = 10, every other plan 0; never overwritten on re-seed. Production gives Free 1 (checked 2026-12-24). |
 
 ### plans (plugins, plugins-and-mcp-design.md section 5)
 

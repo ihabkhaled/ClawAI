@@ -115,6 +115,8 @@ export type PluginCallRecord = {
 export type PluginTaint = {
   tainted: boolean;
   calls: PluginCallRecord[];
+  /** A platform tool loop ran in this run, so the stored answer says when no change did. */
+  platformTurn?: boolean;
 };
 
 /** What a model round gets: the context to send and the options to send it with. */
@@ -124,9 +126,18 @@ export type PluginModelRound = {
   options: ExecutionOptions;
 };
 
+/** What a model may be offered natively: nothing once its vendor refused, else what its catalog row proves. */
+export type NativeToolFlags = {
+  nativeToolsOff?: boolean;
+  nativeToolsProven?: boolean;
+};
+
 export type PluginToolLoopArgs = {
   context: AssembledContext;
   executionOptions: ExecutionOptions | undefined;
+  /** The answering model, so its catalog row can prove it takes function tools (rule 59). */
+  provider?: string | undefined;
+  model?: string | undefined;
   /** One paid model call. The caller owns billing: every round is its own chokepoint call. */
   callModel: (round: PluginModelRound) => Promise<LlmResponse>;
   messageId?: string | undefined;
@@ -155,6 +166,10 @@ export type PluginLoopRoundState = {
   /** What the model said between tool calls (ADR-289). */
   segments: string[];
   callsMade: number;
+  /** Model calls made so far: the next one's round number, each with its own hold. */
+  paidCalls: number;
+  /** The vendor refused our function tools: the rest of this loop sends none. */
+  toolsRefused: boolean;
   tainted: boolean;
   /** Names this loop in the run ledger: the first loop to claim a change owns it, every other loop only replays. */
   runOwner: string;

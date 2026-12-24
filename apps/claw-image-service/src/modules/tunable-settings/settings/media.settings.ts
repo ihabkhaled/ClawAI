@@ -254,7 +254,7 @@ export const mediaSettings = defineRegistry(
     videoMaxCostCents: intSetting({
       key: KEY.videoMaxCostCents,
       unit: 'cents',
-      default: 600,
+      default: 800,
       min: 10,
       max: 5_000,
       danger: SettingDanger.Dangerous,

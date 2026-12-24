@@ -9,6 +9,7 @@ import {
 import type { AssembledContext } from '../types/context.types';
 import type { LlmResponse } from '../types/execution.types';
 import type { PluginCallRecord, PluginTaint } from '../types/plugin-tools.types';
+import { platformChangeMayHaveRun } from './platform-change.utility';
 
 function isNonEmpty(value: unknown): boolean {
   if (value === true) return true;
@@ -85,7 +86,9 @@ export function recordPluginCalls(
   context: AssembledContext,
   records: readonly PluginCallRecord[],
 ): void {
-  context.pluginTaint?.calls.push(...records);
+  if (context.pluginTaint === undefined) return;
+  context.pluginTaint.platformTurn = true;
+  context.pluginTaint.calls.push(...records);
 }
 
 /** True when an answer's own text came from a tool result or from search results (so what follows it is tainted too). */
@@ -100,6 +103,9 @@ export function taintMetaPart(context: AssembledContext | undefined): Record<str
   return {
     ...(flag.calls.length === 0 ? {} : { pluginCalls: flag.calls }),
     ...(flag.tainted ? { [PLUGIN_TAINT_METADATA_KEY]: true } : {}),
+    ...(flag.platformTurn === true && !platformChangeMayHaveRun(flag.calls)
+      ? { platformNoChange: true }
+      : {}),
   };
 }
 

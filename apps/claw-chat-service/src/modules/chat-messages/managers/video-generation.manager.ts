@@ -100,7 +100,7 @@ export class VideoGenerationManager {
   }
 
   /**
-   * The asked length and shape exactly as written (never clamped); image-service holds the model's
+   * The asked length, shape and size exactly as written (never clamped); image-service holds the model's
    * limits and the admin's, and answers a request outside them in words.
    */
   private async buildRequest(input: {
@@ -125,6 +125,7 @@ export class VideoGenerationManager {
       isAutoMode,
       ...(asked.requestedSeconds === undefined ? {} : { durationSeconds: asked.requestedSeconds }),
       aspectRatio: asked.shape ?? DEFAULT_VIDEO_ASPECT_RATIO,
+      ...(asked.requestedHeight === undefined ? {} : { heightPixels: asked.requestedHeight }),
       threadId: lastUser?.threadId,
       userMessageId: lastUser?.id,
       ...(sourceFileId === undefined ? {} : { sourceFileId }),

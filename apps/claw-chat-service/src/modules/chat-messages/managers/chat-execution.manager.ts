@@ -1163,6 +1163,8 @@ export class ChatExecutionManager implements OnModuleInit {
         loop.run({
           context,
           executionOptions,
+          provider,
+          model,
           threadId: paygCall?.threadId ?? context.pluginTurn?.threadId,
           messageId: context.pluginTurn?.messageId,
           runId: context.pluginTurn?.runId,

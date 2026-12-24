@@ -29,8 +29,8 @@ time curl -s -o /dev/null -w "%{time_total}" http://localhost:4002/api/v1/chat-t
   -H "Authorization: Bearer $TOKEN"
 
 # Check database latency
-./scripts/claw.sh exec postgres-chat \
-  psql -U claw_chat_user claw_chat -c "SELECT 1;" -t
+docker exec claw-pg-chat \
+  psql -U claw claw_chat -c "SELECT 1;" -t
 ```
 
 ### Step 2: Check Service Health
@@ -53,6 +53,7 @@ docker stats --no-stream --format "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}"
 ```
 
 Red flags:
+
 - CPU >80% sustained on any service
 - Memory usage near container limit
 - Ollama at 100% CPU during generation
@@ -66,12 +67,13 @@ Red flags:
 **Cause**: Local inference on CPU is inherently slow, especially for larger models.
 
 **Diagnosis**:
+
 ```bash
 # Check Ollama resource usage
 docker stats --no-stream ollama
 
 # Check which model is loaded
-./scripts/claw.sh exec ollama ollama ps
+docker exec claw-ollama ollama ps
 
 # Time a direct generation request
 time curl -s http://localhost:11434/api/generate \
@@ -79,6 +81,7 @@ time curl -s http://localhost:11434/api/generate \
 ```
 
 **Fixes**:
+
 - Use a smaller model (gemma2:2b instead of gemma3:4b)
 - Add GPU passthrough to the Ollama container
 - Reduce `max_tokens` in thread settings
@@ -91,19 +94,21 @@ time curl -s http://localhost:11434/api/generate \
 **Cause**: Prisma's connection pool is exhausted, and queries queue up waiting for a free connection.
 
 **Diagnosis**:
+
 ```bash
 # Check active connections
-./scripts/claw.sh exec postgres-chat \
-  psql -U claw_chat_user claw_chat -c \
+docker exec claw-pg-chat \
+  psql -U claw claw_chat -c \
   "SELECT count(*) FROM pg_stat_activity WHERE state = 'active';"
 
 # Check waiting connections
-./scripts/claw.sh exec postgres-chat \
-  psql -U claw_chat_user claw_chat -c \
+docker exec claw-pg-chat \
+  psql -U claw claw_chat -c \
   "SELECT count(*) FROM pg_stat_activity WHERE wait_event IS NOT NULL;"
 ```
 
 **Fixes**:
+
 - Increase Prisma connection pool size in the DATABASE_URL:
   ```
   DATABASE_URL="postgresql://...?connection_limit=20"
@@ -124,12 +129,14 @@ time curl -s http://localhost:11434/api/generate \
 **Cause**: The `ContextAssemblyManager` makes HTTP calls to memory-service and file-service to build the prompt. With many memories, context packs, and file chunks, this aggregation takes time.
 
 **Diagnosis**:
+
 ```bash
 # Check chat-service logs for context assembly timing
-./scripts/claw.sh logs --tail=100 chat-service | grep -i "context\|assembly\|fetch"
+docker logs --tail=100 claw-chat-service-1 2>&1 | grep -i "context\|assembly\|fetch"
 ```
 
 **Fixes**:
+
 - Reduce the number of memories fetched (limit parameter)
 - Use fewer context packs per thread
 - Chunk large files into smaller pieces
@@ -142,6 +149,7 @@ time curl -s http://localhost:11434/api/generate \
 **Cause**: Cloud API latency varies by provider, model, and server load.
 
 **Diagnosis**:
+
 ```bash
 # Check recent message latencies by provider
 curl -s http://localhost:4000/api/v1/chat-messages?limit=20 \
@@ -151,17 +159,18 @@ curl -s http://localhost:4000/api/v1/chat-messages?limit=20 \
 
 Typical latencies:
 
-| Provider         | Model           | Expected Latency |
-| ---------------- | --------------- | ---------------- |
-| OpenAI           | gpt-4o-mini     | 1-3 seconds      |
-| OpenAI           | gpt-4o          | 2-5 seconds      |
-| Anthropic        | claude-sonnet-4 | 3-8 seconds      |
-| Anthropic        | claude-opus-4   | 5-15 seconds     |
-| Gemini           | gemini-2.5-flash| 1-4 seconds      |
-| Local Ollama     | gemma3:4b (CPU) | 5-30 seconds     |
-| Local Ollama     | gemma3:4b (GPU) | 1-5 seconds      |
+| Provider     | Model            | Expected Latency |
+| ------------ | ---------------- | ---------------- |
+| OpenAI       | gpt-4o-mini      | 1-3 seconds      |
+| OpenAI       | gpt-4o           | 2-5 seconds      |
+| Anthropic    | claude-sonnet-4  | 3-8 seconds      |
+| Anthropic    | claude-opus-4    | 5-15 seconds     |
+| Gemini       | gemini-2.5-flash | 1-4 seconds      |
+| Local Ollama | gemma3:4b (CPU)  | 5-30 seconds     |
+| Local Ollama | gemma3:4b (GPU)  | 1-5 seconds      |
 
 **Fixes**:
+
 - Switch routing mode to LOW_LATENCY (uses gpt-4o-mini)
 - Use smaller local models for less demanding tasks
 - Check provider status pages for outages
@@ -173,6 +182,7 @@ Typical latencies:
 **Cause**: Nginx misconfiguration, DNS resolution issues, or proxy buffering on SSE endpoints.
 
 **Diagnosis**:
+
 ```bash
 # Compare: through Nginx vs direct
 time curl -s http://localhost:4000/api/v1/chat-threads -H "Authorization: Bearer $TOKEN"
@@ -183,10 +193,11 @@ If the difference is >500ms, check Nginx configuration:
 
 ```bash
 # Check Nginx error log
-./scripts/claw.sh logs --tail=50 nginx
+docker logs --tail=50 claw-nginx
 ```
 
 **Fixes**:
+
 - Ensure `proxy_buffering off` for SSE routes
 - Check `resolver` directive points to Docker DNS (127.0.0.11)
 - Verify upstream service is resolvable
@@ -198,6 +209,7 @@ If the difference is >500ms, check Nginx configuration:
 **Cause**: Consumer services cannot keep up with published events.
 
 **Diagnosis**:
+
 ```bash
 # Check queue depths via RabbitMQ management API
 curl -s -u guest:guest http://localhost:15672/api/queues | \
@@ -205,6 +217,7 @@ curl -s -u guest:guest http://localhost:15672/api/queues | \
 ```
 
 **Fixes**:
+
 - Restart the lagging consumer service
 - Check for errors in the consumer's logs
 - If DLQ has messages, investigate and replay them

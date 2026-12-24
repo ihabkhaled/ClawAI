@@ -421,7 +421,7 @@ To add a new service route:
 3. Restart nginx:
 
    ```bash
-   ./scripts/claw.sh restart nginx
+   docker restart claw-nginx
    ```
 
 4. Verify:

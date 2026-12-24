@@ -37,6 +37,7 @@ async function build(
   max = 25,
   appSlugs: string[] = [],
   signInWorks = true,
+  app: { authorizeUrl: string | null; tokenUrl: string | null } | null = null,
 ) {
   const harness = buildHarness(options);
   const seeder = new PlatformSeederService(
@@ -65,6 +66,7 @@ async function build(
     settings as never,
     harness.audit,
     discovery as never,
+    { forSlug: vi.fn(async () => app) } as never,
   );
   return { ...harness, service, settings, discovery };
 }
@@ -279,5 +281,38 @@ describe('PlatformPublishService', () => {
     record.needsVerification = false;
     await service.run(ADMIN_ID, OPEN);
     expect(transport.seen).toEqual([]);
+  });
+
+  describe('a server that names another origin (Slack)', () => {
+    const wall: FakeMcpOptions = { httpFailure: { initialize: 401 } };
+    const saved = {
+      authorizeUrl: 'https://vendor.example.com/oauth/authorize',
+      tokenUrl: 'https://vendor.example.com/oauth/token',
+    };
+
+    it('is publishable when the admin saved both sign-in addresses on the app', async () => {
+      const { service, discovery: probe } = await build(
+        ['slack'],
+        wall,
+        25,
+        ['slack'],
+        false,
+        saved,
+      );
+      const result = await service.run(ADMIN_ID, OPEN);
+      expect(result).toMatchObject({ signInOnly: 1, failed: 0 });
+      expect(probe.endpointsFor).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['no address', { authorizeUrl: null, tokenUrl: null }],
+      ['only the authorize address', { authorizeUrl: saved.authorizeUrl, tokenUrl: null }],
+      ['only the token address', { authorizeUrl: null, tokenUrl: saved.tokenUrl }],
+    ])('stays hidden when the app has %s', async (_name, app) => {
+      const { service, discovery: probe } = await build(['slack'], wall, 25, ['slack'], false, app);
+      const result = await service.run(ADMIN_ID, OPEN);
+      expect(result.rows[0]).toMatchObject({ reason: 'SIGN_IN_UNAVAILABLE' });
+      expect(probe.endpointsFor).toHaveBeenCalledTimes(1);
+    });
   });
 });

@@ -7,7 +7,7 @@
 - auth-service migration `20261007120000_threads_allowed_on_every_plan`: sets the three Threads rules on Free (1 for life), Starter (2 a month, Critic 1) and Plus (10 a month, Critic 5). Only a rule still DISABLED is changed, so an edited limit is never overwritten. Only `plan_feature_rules` moves; chat's Research, Judge and Critic gates read `plans.allow_*` and are untouched.
 - frontend: the plan-blocked message now covers both "not in your plan" and "allowance used up", in 13 locales (a Free user's second Thread returns the same 403 as a plan without Threads).
 
-**Not decided here.** Free users consume credit-connector requests when a Thread runs; a Thread makes many model calls, so the Free allowance of 10 requests a month will run out mid-run. The credit meter and expensive-model guard (next batch) is what bounds that cost.
+**Not decided here.** Free users consume credit-connector requests when a Thread runs; a Thread makes many model calls, so the Free allowance of 10 requests a month (the seeded number; production gives 1, checked 2026-12-24) will run out mid-run. The credit meter and expensive-model guard (next batch) is what bounds that cost.
 
 ## Code paths traced
 

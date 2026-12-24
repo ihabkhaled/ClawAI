@@ -6,9 +6,6 @@
     "apps/claw-agent-service/src/common/utilities/token.utility.ts": {
       "unicorn/prefer-ternary": 1
     },
-    "apps/claw-agent-service/src/modules/agent/controllers/__tests__/runtime-protocol.controller.spec.ts": {
-      "sort-imports": 1
-    },
     "apps/claw-agent-service/src/modules/agent/repositories/agent-command.repository.ts": {
       "unicorn/prefer-ternary": 1
     },

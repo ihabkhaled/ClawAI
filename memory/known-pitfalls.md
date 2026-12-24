@@ -285,3 +285,60 @@ longest legal values, and log a reply that fails the check as a contract error, 
 - **Cause.** The vendor was missing from the provider table, so no native tools were sent. The log said so on every call.
 - **Lesson.** Before translating or repairing a model's output, read what the request carried: `grep 'no known native tool surface'`.
 - **Related.** [chat guide, native tool calling](../docs/04-backend/service-guide-chat.md).
+
+## An agent that reads the same files again and again has too little memory (2026-12-24)
+
+- **Symptom.** 140 tool calls, the same four files opened about 20 times each, no file changed, the spending cap reached.
+- **Cause.** The model's window was unknown to routing-service, so each prompt was cut to about 24,000 tokens.
+- **Lesson.** Before blaming the model, read `truncateToTokenBudget` and `no routing row` in the chat-service log.
+- **Related.** [ADR-086 addendum](../docs/13-adr/adr-086-conversational-context-composer.md).
+
+## Never add a key to an answer that released clients parse strictly (2026-12-24)
+
+- **Symptom.** Installed coding agents fell back to the old chat engine and said the server is out of date.
+- **Cause.** The runtime protocol answer gained `startFields`; the extension rejects the whole answer on one unknown key.
+- **Lesson.** Released clients cannot be changed. Send a new key only to a client that asks for it, and test the exact answer
+  against the last released parser, not only against the new one.
+- **Related.** [agent guide, runtime protocol answer](../docs/04-backend/service-guide-agent.md).
+
+## A price guess for an unknown model took the dearest row, which was an image model (2026-12-24)
+
+- **Symptom.** A chat model with no price row was priced at $2 in / $120 out per million, ten times the provider's Pro output rate.
+- **Cause.** The guess took the dearest token-priced row of the provider. Image models bill per token too, so one won.
+- **Lesson.** "Has a token rate" does not mean "is a text model". Filter by what the model produces, and check the guess
+  for every provider against the real price table, not only the filter.
+- **Related.** [routing guide](../docs/04-backend/service-guide-routing.md).
+
+## Two queue tests failed only in a long-lived container (2026-12-24)
+
+- **Symptom.** `slice-queue.test.mjs` waited for ended processes to disappear and failed, although the code was right.
+- **Cause.** The container's first process was `sleep`, which never collects ended child processes, so they stay in the
+  process list as zombies and look alive.
+- **Lesson.** Run the hooks under an init, for example `docker exec -i <container> tini -s -- bash <script>`, or start the
+  container with `--init`.
+
+## A tool fix in the agent lane does not reach chat by itself (2026-12-24)
+
+- **Symptom.** OpenRouter models in chat were offered no platform tools, although agent runs on the same models were.
+- **Cause.** `nativeToolsProven` was set only where the agent lane builds its options.
+- **Lesson.** A capability read in one lane belongs where every surface passes (`routeProviderCall`, rule 59). Input
+  tokens far below a turn with tools are the quick tell.
+- **Related.** [platform tools guide](../docs/04-backend/service-guide-chat-platform-tools.md).
+
+## A model's claim of a change is not evidence, and a prompt line is not a fix (2026-12-24)
+
+- **Symptom.** Answers reported a commit or an issue, with a made-up address, and no tool had run.
+- **Cause.** The model copied the shape of an earlier success in the thread.
+- **Lesson.** State what happened from the server's own tool records (`platformNoChange`), never by matching the words
+  of the answer, which fails in most languages.
+- **Related.** [platform tools guide](../docs/04-backend/service-guide-chat-platform-tools.md).
+
+## A test passed on every machine except GitHub, because of its environment (2026-12-24)
+
+- **Symptom.** Two new `httpRequest` specs passed in the main folder and in the hook container, and failed on GitHub with
+  "refusing a host this service does not call". The release behind them was blocked.
+- **Cause.** The request guard allows every host when no `*_SERVICE_URL` is set, and only the named ones when any is.
+  GitHub sets some for every test job.
+- **Lesson.** A spec that calls `httpRequest` passes `allowedHosts` itself. Before a push, run the tests with the same
+  service addresses that `ci.yml` sets.
+- **Related.** `packages/shared-utilities/src/http-client/request-url.utility.ts`.

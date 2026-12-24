@@ -219,19 +219,19 @@ Layer 4: Frontend (depends on nginx being started)
 ./scripts/claw.sh down
 
 # Stop and delete all data
-./scripts/claw.sh down -v
+./scripts/claw.sh down && docker volume ls -q --filter name=claw_ | xargs -r docker volume rm
 
 # Restart a single service
-./scripts/claw.sh restart chat-service
+docker restart claw-chat-service-1
 
 # Rebuild and restart a single service
 ./scripts/claw.sh service:rebuild chat-service
 
 # View logs
-./scripts/claw.sh logs -f chat-service
+./scripts/claw.sh logs chat-service
 
 # Check status
-./scripts/claw.sh ps
+./scripts/claw.sh status
 
 # Start with management script
 ./scripts/claw.sh up

@@ -329,8 +329,10 @@ Spec: [video-voice-and-vendor-tools-spec.md](video-voice-and-vendor-tools-spec.m
 - **Status:** current · **Priority:** high
 - **Source:** owner order, 2026-12-23.
 - **Acceptance:** proven in chat for each published platform; unpublished platforms stay hidden.
+- **Release rule (owner, 2026-12-24):** each platform is shown to every user as soon as it passes live: one read, and one write that asks
+  first. Google waits for its app verification.
 - **Current state:** built; a few platforms published, the rest hidden until proven.
-- **History:** 2026-12-24 created.
+- **History:** 2026-12-24 created; release rule added the same day.
 
 ### REQ-NAV-001
 
@@ -363,8 +365,45 @@ Spec: [video-voice-and-vendor-tools-spec.md](video-voice-and-vendor-tools-spec.m
 - **Status:** current · **Priority:** high
 - **Source:** owner orders, 2026-12-24. Rule: [rule 77](../../rules/77-work-lands-in-small-slices.md) item 17.
 - **Acceptance:** a listed task is finished by the agent on a model that stays inside the spend limit.
-- **Current state:** not met. No low-cost model has finished a real task yet, so no group of agents runs.
+- **When it fails (owner, 2026-12-24):** after two failures of the same task, one more try on a stronger model that is not Claude, inside
+  the same spend limit.
+- **Current state:** not met. No low-cost model has finished a real task yet, so no group of agents runs. Since v1.334.0 the tools reach
+  gateway models natively; the first run after it made 38 tool calls with no refusal and was stopped by the account's daily limit.
+- **History:** 2026-12-24 created; failure rule added the same day.
+
+### REQ-QUOTA-001
+
+- **Statement:** A plan is limited by the real cost of the AI AND by tokens. Whichever limit is reached first stops the user.
+- **Why:** tokens count every model the same, so a cheap model used a plan up too early and a costly one could cost more than was counted.
+- **Status:** current · **Priority:** high
+- **Source:** owner answers, 2026-12-24: both limits, from the next release, without a trial period. The owner was told that some Free and
+  cheap-plan users will be stopped earlier than today.
+- **Acceptance:** a user at the monthly cost ceiling of their plan is refused before the provider is called, with a message that names the
+  limit; a user under both limits is never refused; the admin sees both numbers.
+- **Current state:** not built. Only the token windows refuse. The plan's monthly cost ceiling is stored, and no caller of the check that
+  would enforce it was found ([DRIFT-008](drift-log.md)).
 - **History:** 2026-12-24 created.
+
+### REQ-HEAL-001
+
+- **Statement:** The self-healing service collects error reports of the coding agent and also prepares fixes. Nothing is pushed before review.
+- **Status:** current · **Priority:** medium
+- **Source:** owner answer, 2026-12-24.
+- **Acceptance:** a report becomes a tested fix that waits for a reviewer; the intake service itself never runs a model or a command
+  ([ADR-229](../13-adr/adr-229-wolverine-planes-and-incident-intake.md)).
+- **Current state:** intake built, every switch off; the part that prepares fixes is not built.
+- **History:** 2026-12-24 created.
+
+### REQ-OPS-001
+
+- **Statement:** Old test copies, logs and reports on the work computer are kept when they may be useful, never staged or committed, always
+  ignored by git, and described in the documents without any secret or personal detail.
+- **Status:** current · **Priority:** medium
+- **Source:** owner answer, 2026-12-24.
+- **Acceptance:** `git status` never lists them, and a document says what each kind is for.
+- **Current state:** met. Kept outside the repository or in ignored folders (checked with `git check-ignore`, 2026-12-24) and described in
+  the [local artifacts policy](../08-runtime-devops/local-artifacts-policy.md).
+- **History:** 2026-12-24 created; description written the same day.
 
 ## Dropped or parked by the owner: do not propose again
 

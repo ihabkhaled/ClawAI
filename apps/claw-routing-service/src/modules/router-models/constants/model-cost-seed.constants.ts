@@ -119,8 +119,12 @@ import { MODEL_COST_NEW_ENTRIES_V22_IMAGE } from './model-cost-seed-image.consta
 /// Groq, xAI) and Gemini Decision. Sources and dates are on each row in
 /// `model-cost-seed-media.constants.ts`. Pictures (`model-cost-seed-image.constants.ts`): the OpenAI 2.6 image models flare
 /// and sunburst, per image at high ($0.05268) and `@low` ($0.02472), from OpenAI's model page read 2026-12-24.
-export const MODEL_COST_SEED_NAME = 'model-cost-list-prices-2026-v22';
-export const MODEL_COST_SEED_VERSION = 22;
+///
+/// v23 (2026-12-24): `gpt-5.6-sol` was seeded below OpenAI's price. Now $5 in, $0.50 cached, $6.25 cache
+/// write, $30 out per M; above 272K input $10 / $1 / $45 (developers.openai.com/api/docs/pricing and
+/// /models/gpt-5.6-sol, read 2026-12-24). The seeded row is superseded; an administrator's price stays.
+export const MODEL_COST_SEED_NAME = 'model-cost-list-prices-2026-v23';
+export const MODEL_COST_SEED_VERSION = 23;
 
 /// Next in routing-service's 740_040_00N advisory-lock block (001 = deployment
 /// backfill, 002 = router chain). Distinct from payment-service's 740_018_001
@@ -1404,10 +1408,10 @@ const LISTED_COST_SEED_ENTRIES: readonly ModelCostSeedEntry[] = Object.freeze([
   Object.freeze({
     provider: 'OPENAI',
     modelKey: 'gpt-5.6-sol',
-    inputPerMillionMicroUsd: 4_000_000,
-    cachedInputPerMillionMicroUsd: 400_000,
-    outputPerMillionMicroUsd: 20_000_000,
-    reasoningPerMillionMicroUsd: 20_000_000,
+    inputPerMillionMicroUsd: 5_000_000,
+    cachedInputPerMillionMicroUsd: 500_000,
+    outputPerMillionMicroUsd: 30_000_000,
+    reasoningPerMillionMicroUsd: 30_000_000,
     cacheWritePerMillionMicroUsd: null,
     costClass: CostClass.PREMIUM,
     replacesFallbackRate: true,

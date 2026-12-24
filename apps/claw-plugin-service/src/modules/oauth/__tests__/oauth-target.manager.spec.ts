@@ -133,6 +133,23 @@ describe('OAuthTargetManager', () => {
       });
     });
 
+    it('sends a sign-in only to the two addresses the admin saved, whatever the server publishes', async () => {
+      const saved = {
+        authorizeUrl: 'https://vendor.example.com/oauth/authorize',
+        tokenUrl: 'https://vendor.example.com/oauth/token',
+      };
+      const { manager, discovery } = build({
+        manifest: manifestOf({ discovery: true }),
+        app: { ...APP, ...saved },
+      });
+
+      const config = (await manager.load(INSTALL_OWNER))?.config;
+
+      expect(config).toMatchObject(saved);
+      expect(discovery.endpointsFor).not.toHaveBeenCalled();
+      expect(discovery.configFor).not.toHaveBeenCalled();
+    });
+
     it('uses a public client id from the manifest as before, with no secret', async () => {
       const { manager } = build({ manifest: manifestOf({ ...STATIC, clientId: 'public-id' }) });
 

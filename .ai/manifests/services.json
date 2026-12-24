@@ -171,7 +171,7 @@
         "TunableSettingHistory",
         "TurnCharge"
       ],
-      "testFiles": 684,
+      "testFiles": 692,
       "testRunner": "vitest"
     },
     {
@@ -219,7 +219,7 @@
         "ConnectorProviderDefinition",
         "ModelSyncRun"
       ],
-      "testFiles": 80,
+      "testFiles": 81,
       "testRunner": "vitest"
     },
     {
@@ -334,7 +334,7 @@
         "VideoProject",
         "VideoShot"
       ],
-      "testFiles": 119,
+      "testFiles": 120,
       "testRunner": "vitest"
     },
     {
@@ -729,7 +729,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 184,
+      "testFiles": 185,
       "testRunner": "vitest"
     },
     {

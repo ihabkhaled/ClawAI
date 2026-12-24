@@ -8,6 +8,8 @@ export type VideoGenerateRequest = {
   /** Whole seconds exactly as the user asked; absent means the admin default (image-service decides). */
   durationSeconds?: number;
   aspectRatio: string;
+  /** The short side in pixels exactly as the user asked ("480p"); absent means the admin default. */
+  heightPixels?: number;
   threadId?: string;
   userMessageId?: string;
   /** Image-to-video: the file-service id of the attached image the clip starts from. */
