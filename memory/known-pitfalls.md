@@ -316,3 +316,29 @@ longest legal values, and log a reply that fails the check as a contract error, 
   process list as zombies and look alive.
 - **Lesson.** Run the hooks under an init, for example `docker exec -i <container> tini -s -- bash <script>`, or start the
   container with `--init`.
+
+## A tool fix in the agent lane does not reach chat by itself (2026-12-24)
+
+- **Symptom.** OpenRouter models in chat were offered no platform tools, although agent runs on the same models were.
+- **Cause.** `nativeToolsProven` was set only where the agent lane builds its options.
+- **Lesson.** A capability read in one lane belongs where every surface passes (`routeProviderCall`, rule 59). Input
+  tokens far below a turn with tools are the quick tell.
+- **Related.** [platform tools guide](../docs/04-backend/service-guide-chat-platform-tools.md).
+
+## A model's claim of a change is not evidence, and a prompt line is not a fix (2026-12-24)
+
+- **Symptom.** Answers reported a commit or an issue, with a made-up address, and no tool had run.
+- **Cause.** The model copied the shape of an earlier success in the thread.
+- **Lesson.** State what happened from the server's own tool records (`platformNoChange`), never by matching the words
+  of the answer, which fails in most languages.
+- **Related.** [platform tools guide](../docs/04-backend/service-guide-chat-platform-tools.md).
+
+## A test passed on every machine except GitHub, because of its environment (2026-12-24)
+
+- **Symptom.** Two new `httpRequest` specs passed in the main folder and in the hook container, and failed on GitHub with
+  "refusing a host this service does not call". The release behind them was blocked.
+- **Cause.** The request guard allows every host when no `*_SERVICE_URL` is set, and only the named ones when any is.
+  GitHub sets some for every test job.
+- **Lesson.** A spec that calls `httpRequest` passes `allowedHosts` itself. Before a push, run the tests with the same
+  service addresses that `ci.yml` sets.
+- **Related.** `packages/shared-utilities/src/http-client/request-url.utility.ts`.

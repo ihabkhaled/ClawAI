@@ -4,6 +4,7 @@ import { modelMatchKey } from '@claw/shared-utilities';
 import { ModelCapabilityClient } from '../clients/model-capability.client';
 import type { ToolDefinitionDto } from '../dto/runtime-v2.dto';
 import type { ExecutionOptions } from '../types/execution-options.types';
+import type { NativeToolFlags } from '../types/plugin-tools.types';
 import { runtimeV2TurnExecutionOptions } from '../utilities/runtime-v2-native-tools.utility';
 
 /**
@@ -23,13 +24,20 @@ export class RuntimeV2ToolLaneService {
     definitions: readonly ToolDefinitionDto[],
   ): Promise<ExecutionOptions> {
     const options = runtimeV2TurnExecutionOptions(definitions);
-    if (definitions.length === 0) return options;
-    if (this.refused.has(modelMatchKey(provider, model))) {
-      return { ...options, nativeToolsOff: true };
-    }
+    return definitions.length === 0
+      ? options
+      : { ...options, ...(await this.nativeFlags(provider, model)) };
+  }
+
+  /**
+   * What this model may be offered natively: refused once, or proven by its catalog row. Chat's platform tool
+   * loop reads the same answer as an agent run (rule 59).
+   */
+  async nativeFlags(provider: string, model: string): Promise<NativeToolFlags> {
+    if (this.refused.has(modelMatchKey(provider, model))) return { nativeToolsOff: true };
     return (await this.capabilities.resolveSupportsTools(provider, model))
-      ? { ...options, nativeToolsProven: true }
-      : options;
+      ? { nativeToolsProven: true }
+      : {};
   }
 
   recordRefusal(provider: string, model: string): void {

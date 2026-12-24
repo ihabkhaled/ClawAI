@@ -6,7 +6,7 @@ import type { LlmResponse } from '../types/execution.types';
  * the turn mentioned no plugin, so ordinary messages gain no keys.
  */
 export function buildPluginMetaPart(
-  llmResponse: Pick<LlmResponse, 'pluginCalls' | 'pluginNotices'>,
+  llmResponse: Pick<LlmResponse, 'pluginCalls' | 'pluginNotices' | 'platformNoChange'>,
 ): Record<string, unknown> {
   return {
     ...(llmResponse.pluginCalls === undefined || llmResponse.pluginCalls.length === 0
@@ -15,5 +15,6 @@ export function buildPluginMetaPart(
     ...(llmResponse.pluginNotices === undefined || llmResponse.pluginNotices.length === 0
       ? {}
       : { pluginNotices: llmResponse.pluginNotices }),
+    ...(llmResponse.platformNoChange === true ? { platformNoChange: true } : {}),
   };
 }

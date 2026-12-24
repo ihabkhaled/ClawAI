@@ -150,3 +150,12 @@ components, the repositories, the utilities, the plan form and a locale parity t
 
 A platform that lists its tools only after sign-in has `toolCount` 0 in the catalogue. Its card then says "Tools appear after you
 connect" and shows no risk badge (the detail page hides the badge too), because "Read only" would be a false promise.
+
+## The notice "nothing was changed" under an answer (2026-12-24)
+
+- **What:** when a request asked for a change in a connected app and no change ran, the answer carries the notice
+  `pluginChat.notices.noChangeRan`, in all 13 languages, whatever the model wrote.
+- **Where it comes from:** the server's own tool records, sent as `metadata.platformNoChange`. The screen never guesses from the text.
+- **In code:** `PluginNoticeCode.PLATFORM_NO_CHANGE`, its text key in `plugin-call.constants.ts`, read by `plugin-call.utility.ts`. A new
+  notice also raises the count in `plugin-chat-translations.test.ts`.
+- **Server side:** [platform tools in chat](../04-backend/service-guide-chat-platform-tools.md).

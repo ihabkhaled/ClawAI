@@ -26,6 +26,7 @@ import type { PluginInvokePort } from '../clients/plugin-invoke.port';
 import { PluginInvokeStatus } from '../enums/plugin-invoke-status.enum';
 import { PluginToolLoopManager } from '../managers/plugin-tool-loop.manager';
 import { MediaToolLoopManager } from '../managers/media-tool-loop.manager';
+import { RuntimeV2ToolLaneService } from '../services/runtime-v2-tool-lane.service';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
 import { openAiEffortField } from '../utilities/openai-request-shape.utility';
 
@@ -1008,7 +1009,10 @@ describe('ChatExecutionManager — @mentioned plugin tools (rule 59)', () => {
       });
   }
 
-  function build(port: PluginInvokePort): ChatExecutionManager {
+  function build(
+    port: PluginInvokePort,
+    toolLane?: RuntimeV2ToolLaneService,
+  ): ChatExecutionManager {
     return new ChatExecutionManager(
       {
         buildPromptString: vi.fn().mockReturnValue('user prompt'),
@@ -1055,7 +1059,7 @@ describe('ChatExecutionManager — @mentioned plugin tools (rule 59)', () => {
       undefined,
       undefined,
       undefined,
-      new PluginToolLoopManager(port),
+      new PluginToolLoopManager(port, undefined, undefined, undefined, undefined, toolLane),
     );
   }
 
@@ -1134,6 +1138,35 @@ describe('ChatExecutionManager — @mentioned plugin tools (rule 59)', () => {
     const toolMessage = second.messages.find((message) => message.role === 'tool');
     expect(String(toolMessage?.content)).toContain('trust="untrusted"');
     expect(String(toolMessage?.content)).toContain('the page says hello');
+  });
+
+  it('offers a picked OpenRouter model the platform tools its catalog row proves (rule 59)', async () => {
+    const port: PluginInvokePort = {
+      resolve: vi.fn(async () => ({
+        tools: [TOOL],
+        systemBlock: '',
+        limits: { maxRounds: 3, maxCallsPerTurn: 6, timeoutMs: 1000 },
+        notices: [],
+      })),
+      invoke: vi.fn(),
+    };
+    const resolveSupportsTools = vi.fn(async () => true);
+    const manager = build(port, new RuntimeV2ToolLaneService({ resolveSupportsTools } as never));
+    mockOpenAiTurn({ role: 'assistant', content: 'ok' }, 'stop');
+
+    await manager.callProvider(
+      'OPENROUTER',
+      'vendor/some-model',
+      { ...makeContext('read my repo'), pluginRefs: [{ installId: INSTALL, label: 'Web' }] },
+      Date.now(),
+      false,
+      undefined,
+      'MANUAL_MODEL',
+    );
+
+    expect(resolveSupportsTools).toHaveBeenCalledWith('OPENROUTER', 'vendor/some-model');
+    const sent = httpRequest.mock.calls[1]?.[0].body as OpenAiChatRequest;
+    expect(sent.tools?.map((tool) => tool.function.name)).toEqual([TOOL.nativeName]);
   });
 
   it('answers as plain chat when the message mentioned nothing', async () => {

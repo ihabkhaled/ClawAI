@@ -4,6 +4,7 @@ import { HostRulesModule } from '../host-rules/host-rules.module';
 import { OAuthTokensModule } from '../oauth/oauth-tokens.module';
 import { PlatformConnectionsModule } from '../platform-connections/platform-connections.module';
 import { RuntimeSettingsModule } from '../runtime-settings/runtime-settings.module';
+import { OAuthAppsModule } from '../oauth-apps/oauth-apps.module';
 import { McpServersModule } from '../mcp-servers/mcp-servers.module';
 import { McpToolSnapshotManager } from '../mcp-servers/managers/mcp-tool-snapshot.manager';
 import { CuratedCatalogController } from './controllers/curated-catalog.controller';
@@ -37,6 +38,7 @@ import { ServerApprovalService } from './services/server-approval.service';
     PlatformConnectionsModule,
     RuntimeSettingsModule,
     OAuthTokensModule,
+    OAuthAppsModule,
   ],
   controllers: [CuratedCatalogController, ServerApprovalController, HostRulesAdminController],
   providers: [

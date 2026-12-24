@@ -306,6 +306,8 @@ export type LlmResponse = {
   // notices explaining a mentioned plugin that did not run (`metadata.pluginNotices`).
   pluginCalls?: readonly PluginCallRecord[];
   pluginNotices?: readonly PluginNotice[];
+  // A platform turn whose tool records show no change on any connected platform (`metadata.platformNoChange`).
+  platformNoChange?: true;
   // Media the chat model made with a media tool this answer (`metadata.mediaGenerations`): the
   // cards shown under the text. Not the same as `imageGenerationId`, which marks a turn that IS a
   // generation and skips token accounting; this answer is a normal, metered chat answer.

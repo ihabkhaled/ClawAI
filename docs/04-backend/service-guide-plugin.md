@@ -544,6 +544,19 @@ and tool-permission tables of the other platform-connection parts): `plugin_oaut
 primary key, cascade from the app), `plugin_oauth_discoveries`, and two nullable columns on `plugin_oauth_states`
 (`connect_request_id`, `issuer`). None of the three new tables holds a user id, so `user.deleted` has nothing to remove there.
 
+### A server that names another origin for sign-in (2026-12-24)
+
+Discovery refuses an authorize or token address that is not on the issuer's own origin, and that stays. Slack's server
+names `slack.com`, so it could not be published.
+
+- **Before:** with an admin app, publishing still required the server's addresses to pass discovery.
+- **After:** when the admin saved **both** `authorizeUrl` and `tokenUrl` on the app, `canSignIn` accepts them and asks the
+  server for nothing. A sign-in already goes to the app's saved addresses (`OAuthTargetManager.addressesFor`). With one
+  address or none, discovery and the same-origin rule apply as before.
+- **Admin step for Slack:** save `https://slack.com/oauth/v2_user/authorize` and
+  `https://slack.com/api/oauth.v2.user.access` on the `slack` app, then publish. Real sign-in not yet tried.
+- **Check:** `platform-publish.service.spec.ts` and `oauth-target.manager.spec.ts`.
+
 ## The coding agent's tool list (`modules/agent-tools`, 2026-12-23)
 
 `GET /api/v1/plugins/agent-tools` (JWT, `PLUGINS_USE`, `Cache-Control: private, no-store`) lists what the caller's own coding agent (the VS Code extension) may offer its model: the tools of the caller's installed catalog plugins and of the caller's own MCP servers. It is read only. Running a tool stays `POST /plugins/invoke` with its consent flow (`CONSENT_REQUIRED`, then `POST /plugins/consent-requests/:id/decision`, then the same call id again with `consentRequestId`); no platform token, client id or client secret ever leaves the server.

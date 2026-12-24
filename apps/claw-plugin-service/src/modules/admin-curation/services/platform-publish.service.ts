@@ -22,6 +22,7 @@ import { parsePluginManifest } from '../../catalog/utilities/parse-plugin-manife
 import { McpFailure } from '../../mcp-servers/errors/mcp-failure.error';
 import { mcpFailureFromEgress } from '../../mcp-servers/utilities/mcp-failure-from-egress.utility';
 import { OAuthDiscoveryManager } from '../../oauth/managers/oauth-discovery.manager';
+import { OAuthAppResolverManager } from '../../oauth-apps/managers/oauth-app-resolver.manager';
 import { PlatformReadinessManager } from '../../platform-connections/managers/platform-readiness.manager';
 import { RuntimeSettingsManager } from '../../runtime-settings/managers/runtime-settings.manager';
 import { PLATFORM_SEED_BY_SLUG } from '../constants/platform-seeds';
@@ -63,6 +64,7 @@ export class PlatformPublishService {
     private readonly settings: RuntimeSettingsManager,
     private readonly audit: AdminAuditService,
     private readonly discovery: OAuthDiscoveryManager,
+    private readonly apps: OAuthAppResolverManager,
   ) {}
 
   async run(adminId: string, options: PublishReadyBody): Promise<PlatformPublishResult> {
@@ -204,10 +206,16 @@ export class PlatformPublishService {
     const { auth, runtime } = manifest;
     const discovers = auth.kind === AuthKind.OAUTH2_PKCE && auth.oauth.discovery === true;
     if (!discovers || runtime.kind !== RuntimeKind.MCP_REMOTE) return true;
-    // With an admin app the client exists already; only the server's sign-in addresses are needed.
-    return this.readiness.modeOf(slug, manifest) === PlatformAppMode.ADMIN_APP
-      ? (await this.discovery.endpointsFor(runtime.server.url)) !== null
-      : this.discovery.canSelfRegister(runtime.server.url);
+    if (this.readiness.modeOf(slug, manifest) !== PlatformAppMode.ADMIN_APP) {
+      return this.discovery.canSelfRegister(runtime.server.url);
+    }
+    // With an admin app the client exists already. When the admin also saved both sign-in addresses, those are
+    // where a sign-in goes (OAuthTargetManager.addressesFor) and the server is not asked for any. Otherwise the
+    // server's own addresses are needed, and discovery refuses one on another origin.
+    const app = await this.apps.forSlug(slug);
+    return app?.authorizeUrl && app.tokenUrl
+      ? true
+      : (await this.discovery.endpointsFor(runtime.server.url)) !== null;
   }
 
   private async publishRead(

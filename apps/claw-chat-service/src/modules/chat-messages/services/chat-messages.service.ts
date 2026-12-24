@@ -127,6 +127,9 @@ import {
 import { compareReviewConfigs } from '../utilities/compare-judge.utility';
 import { runAsLabRun, runAsLabRunKeepingStandInPrices } from '../utilities/lab-run.utility';
 import type { LabModelTarget } from '../types/lab-run.types';
+import type { PlatformCandidate } from '../types/plugin-connect.types';
+import type { PluginRef } from '../types/plugin-tools.types';
+import type { LabResearchTurn } from '../types/lab-research-turn.types';
 import { ChatMessagesRepository } from '../repositories/chat-messages.repository';
 import { type CursorPaginatedResult } from '../types/chat-messages.types';
 import { ChatThreadsRepository } from '../../chat-threads/repositories/chat-threads.repository';
@@ -273,7 +276,12 @@ import {
   type ThreadSettings,
 } from '../types/execution.types';
 import { SurfaceFileTurnManager } from '../managers/surface-file-turn.manager';
-import { fileStepFields, textTurnIntent } from '../utilities/platform-first.utility';
+import {
+  fileStepFields,
+  lastTurnUsedPlatform,
+  textTurnIntent,
+} from '../utilities/platform-first.utility';
+import { isAutoPlatformTurn, namesPrivateWork } from '../utilities/private-work.utility';
 import type { SurfaceFileSend, SurfaceFileTurnAnswer } from '../types/surface-file-turn.types';
 import { fileSendCompareResponse } from '../utilities/surface-file-turn.utility';
 import { type ConsensusResponse } from '../types/consensus.types';
@@ -1247,12 +1255,20 @@ export class ChatMessagesService implements OnModuleInit {
   private async gateOrchestrationResearch(
     userId: string,
     researchMode: ResearchMode | undefined,
+    turn: LabResearchTurn,
   ): Promise<ResearchMode | undefined> {
     if (researchMode === undefined || researchMode === ResearchMode.NONE) {
       return researchMode;
     }
     if (researchMode === ResearchMode.AUTO) {
-      return (await this.accessControlService.hasResearchAccess(userId))
+      // As normal chat (rules/59): no AUTO search for a prompt about a connected app.
+      const offTheWeb = await this.keepsOffTheWeb(
+        userId,
+        turn.threadId,
+        turn.pluginRefs,
+        turn.content ?? '',
+      );
+      return !offTheWeb && (await this.accessControlService.hasResearchAccess(userId))
         ? researchMode
         : ResearchMode.NONE;
     }
@@ -1261,11 +1277,10 @@ export class ChatMessagesService implements OnModuleInit {
   }
 
   /** The lab request with its research mode gated; the same object when nothing changed. */
-  private async withGatedResearch<T extends { researchMode?: ResearchMode | undefined }>(
-    userId: string,
-    dto: T,
-  ): Promise<T> {
-    const researchMode = await this.gateOrchestrationResearch(userId, dto.researchMode);
+  private async withGatedResearch<
+    T extends LabResearchTurn & { researchMode?: ResearchMode | undefined },
+  >(userId: string, dto: T): Promise<T> {
+    const researchMode = await this.gateOrchestrationResearch(userId, dto.researchMode, dto);
     return researchMode === dto.researchMode ? dto : { ...dto, researchMode };
   }
 
@@ -1294,6 +1309,16 @@ export class ChatMessagesService implements OnModuleInit {
       }
       return null;
     }
+    // AUTO alone: a private repository or project name never goes to web search on its own.
+    if (
+      dto.researchMode === ResearchMode.AUTO &&
+      (await this.keepsOffTheWeb(userId, threadId, dto.pluginRefs, intent))
+    ) {
+      this.logger.log(
+        `research: AUTO skipped for thread ${threadId} - the turn uses a connected app`,
+      );
+      return null;
+    }
     return this.runResearchForIntent(userId, userToken, threadId, intent, {
       mode: dto.researchMode,
       providerId: dto.researchProviderId,
@@ -1301,6 +1326,37 @@ export class ChatMessagesService implements OnModuleInit {
       forcedModel,
       fileIds: dto.fileIds,
     });
+  }
+
+  /**
+   * Whether AUTO research stays off this turn: it is about a connected app (mentioned with @, or, with no @, its
+   * name, the user's own work in it, or the last answer having used it). A link the user wrote is still opened. The
+   * planner that picks the app runs only after routing, so research cannot wait for its verdict.
+   */
+  private async keepsOffTheWeb(
+    userId: string,
+    threadId: string | undefined,
+    pluginRefs: readonly PluginRef[] | undefined,
+    text: string,
+  ): Promise<boolean> {
+    if (detectPromptUrls(text).length > 0) return false;
+    if (pluginRefs !== undefined && pluginRefs.length > 0) return true;
+    const connected = await this.connectedApps(userId, threadId);
+    if (connected.length === 0) return false;
+    if (namesPrivateWork(text, connected)) return true;
+    if (threadId === undefined || threadId === '') return false;
+    const newestFirst = await this.chatMessagesRepository.findRecentByThreadId(
+      threadId,
+      THREAD_HISTORY_FETCH_LIMIT,
+    );
+    return lastTurnUsedPlatform([...newestFirst].reverse(), connected);
+  }
+
+  private async connectedApps(
+    userId: string,
+    threadId: string | undefined,
+  ): Promise<readonly PlatformCandidate[]> {
+    return (await this.platformNeed?.connected(userId, threadId ?? '')) ?? [];
   }
 
   private researchWasRequested(dto: CreateMessageDto): boolean {
@@ -1644,7 +1700,7 @@ export class ChatMessagesService implements OnModuleInit {
   ): Promise<ParallelResponse> {
     const entitlements = await this.assertCompareAccess(userId, dto);
     // As every other lab: AUTO on a plan without research runs without it.
-    const researchMode = await this.gateOrchestrationResearch(userId, dto.researchMode);
+    const researchMode = await this.gateOrchestrationResearch(userId, dto.researchMode, dto);
     const localOnly = await this.checkLabPicks(userId, dto.threadId, compareChoices(dto));
     await this.assertLabEntry(userId, entitlements, dto, compareLabTargets(dto), false);
     const deep = await this.startDeepSurface(
@@ -1929,7 +1985,7 @@ export class ChatMessagesService implements OnModuleInit {
       requirePermission: Permission.CONSENSUS_MODE_USE,
       requireFeature: 'allowConsensusMode',
     });
-    const researchMode = await this.gateOrchestrationResearch(userId, dto.researchMode);
+    const researchMode = await this.gateOrchestrationResearch(userId, dto.researchMode, dto);
     const localOnly = await this.checkLabPicks(userId, dto.threadId, listedChoices(dto.models));
     await this.assertLabEntry(userId, entitlements, dto, listedLabTargets(dto.models), false);
     const deep = await this.startDeepSurface(
@@ -1981,9 +2037,9 @@ export class ChatMessagesService implements OnModuleInit {
       requirePermission: Permission.ESCALATION_CHAIN_USE,
       requireFeature: 'allowEscalationChain',
     });
-    const researchMode = await this.gateOrchestrationResearch(userId, researchStep?.researchMode);
-    const localOnly = await this.checkLabPicks(userId, dto.threadId, listedChoices(dto.chain));
     const typed = { ...dto, researchMode: researchStep?.researchMode };
+    const researchMode = await this.gateOrchestrationResearch(userId, typed.researchMode, dto);
+    const localOnly = await this.checkLabPicks(userId, dto.threadId, listedChoices(dto.chain));
     await this.assertLabEntry(userId, entitlements, typed, listedLabTargets(dto.chain), false);
     const deep = await this.startDeepSurface(
       DeepResearchSurfaceKind.ESCALATION,
@@ -2930,14 +2986,16 @@ export class ChatMessagesService implements OnModuleInit {
 
   /**
    * The turn after file work stepped aside for a connected platform: its reading is a text turn, and a document
-   * maker routing picked for the words is replaced by the first of the admin's chat writers, so the answering model
-   * (with the platform's tools) takes it. Without a writer the routed provider stays.
+   * maker routing picked for the words is replaced by the user's own pick, else the first of the admin's chat
+   * writers, so the answering model (with the platform's tools) takes it. With neither the routed provider stays.
    */
   private async withoutFileRouting(payload: MessageRoutedData): Promise<MessageRoutedData> {
     const turnIntent =
       payload.turnIntent === undefined ? {} : { turnIntent: textTurnIntent(payload.turnIntent) };
     if (payload.selectedProvider !== FILE_GENERATION_PROVIDER) return { ...payload, ...turnIntent };
-    const [chat] = await this.chatExecutionManager.fileWriters();
+    const [chat] = payload.fileWriter
+      ? [payload.fileWriter]
+      : await this.chatExecutionManager.fileWriters();
     return chat === undefined
       ? { ...payload, ...turnIntent }
       : { ...payload, ...turnIntent, selectedProvider: chat.provider, selectedModel: chat.model };
@@ -3707,6 +3765,10 @@ export class ChatMessagesService implements OnModuleInit {
         `gatePromisedSearch: research request not searched for thread ${turn.originalPayload.threadId}`,
       );
       return { note: MODEL_RESEARCH_NOTE_LIMIT };
+    }
+    // Nor on a platform turn whose user left research on AUTO: what it is about may be private.
+    if (isAutoPlatformTurn(turn)) {
+      return { note: SEARCH_CONTINUATION_NOTE_OFF };
     }
     return { pending: { ...pending, query: pending.query === null ? null : query } };
   }
