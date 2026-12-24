@@ -1,6 +1,6 @@
 # Event Flow Map
 
-Review when an event contract or service producer/consumer changes. Last verified: 2026-10-04.
+Review when an event contract or service producer/consumer changes. Last verified: 2026-10-04 (media section added 2026-12-24).
 
 The RabbitMQ event model. Ground truth: `.ai/manifests/event-graph.json`
 (producers/consumers, heuristically inferred — verify in code) and
@@ -97,11 +97,23 @@ packages) are not built yet. Ids, status and counts only: never a URL, title, tr
 | `user.notification_requested` kinds `HIGHLIGHTS_READY`, `HIGHLIGHTS_FAILED`, `YOUTUBE_REAUTH_REQUIRED` | live → auth (in-app, email, push) | `params` is `{ readyCount }`, plus `availableUntil` (ISO) on `HIGHLIGHTS_READY` (ADR-249); never a title or link. `HIGHLIGHTS_FAILED` only for a job that ended FAILED (never cancel or delete). Dedupe keys `hl:<jobId>:finished` and `hl-yt-reauth:<accountId>:<tokenVersion>`.                                                              |
 | `user.deleted`                                                                                         | auth → live                       | One subscriber (`AccountDeletionConsumer`): Live deletes its data, then calls the optional `HighlightUserPurgePort`. A failing purge fails the event and the broker retries (3 retries, then the DLQ). Never add a second subscriber for this pattern in live-service: both would share one queue and each would see about half of the events. |
 
+## Incident intake (incident-service, ADR-229, 2026-12-23)
+
+Optional in production (`CLAW_INCIDENT_SERVICE`, off by default). Ids and counts only on the bus: never report text.
+
+| What                     | Producer → Consumer                   | Notes                                                                                                                        |
+| ------------------------ | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `user.deleted`           | auth → incident                       | `IncidentAccountDeletionConsumer`: deletes the account's keys, events and groups. Auth sends it at 0, 1 h and 24 h only      |
+| `incident.events.stored` | incident → incident (own queue + DLQ) | Event ids after a batch is stored; the grouping consumer claims rows, so a repeat counts once. The sweep re-queues lost ones |
+
+A stopped service misses `user.deleted`: a long stop loses an erasure, so intake is closed with the kill switches, not by stopping
+the container ([runbook](../docs/11-runbooks/runbook-incident-service.md)).
+
 ## Deep research jobs (research-service, ADR-307)
 
-| What                                       | Producer → Consumer | Notes                                                                                                                                                                                                                                                                                                |
-| ------------------------------------------ | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `audit.event` resource `deep_research_job` | research → audit    | Up to four lines per job: start (CREATE), then charge or refund, and finish (UPDATE; status, stop reason, pages read and sources, once per job, not repeated by a late report). Ids, codes, counters and a price only. There is no separate finished event (removed 2026-12-17: it had no consumer). |
+| What                                       | Producer → Consumer | Notes                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `audit.event` resource `deep_research_job` | research → audit    | Up to four lines per job: start (CREATE), then charge or refund, and finish (UPDATE; status, stop reason, pages read and sources, once per job, not repeated by a late report). Ids, codes, counters and a price only. There is no separate finished event (removed 2026-12-17: it had no consumer). Stored by audit-service's `AuditEventConsumer` since 2026-12-22 (listed detail keys only, one row per event). |
 
 The hold and the charge are HTTP calls to auth-service (`admit`, `settle`), not events: a bus message can be lost, and
 money must not be.
@@ -133,3 +145,28 @@ payment-service starts.** See `docs/11-runbooks/runbook-payg-credit.md`.
 ### research.deep_job.sources_ready (ADR-307)
 
 Published by research-service when a Deep research job has its sources. chat-service `DeepResearchReportConsumer` writes the report with the job model (through the token chokepoint) and calls back `POST /internal/research/deep/jobs/:id/report`. One replica gets each event (per-service queue); a Redis done marker and lock make a replay or a second replica a no-op.
+
+## File requests and deliveries (ADR-318, ADR-321, 2026-12-22)
+
+No new event. Two payloads carry more:
+
+- `message.created.fileManifest` (chat → routing): names and types of the chat's files, links and last answer, under handles
+  such as `ATT1`, and the question chat asked last. Never an id, a password, the query part of a link or any content.
+- `message.routed.turnIntent.file` (routing → chat): the file request, only when a manifest came. An older service on either side
+  ignores the field, and the older steps run.
+
+workspace-service publishes `audit.event` for each confirmed delivery (channel, size, origin, outcome; no address, no name).
+audit-service stores it, as above. File jobs themselves are HTTP calls and one database table, not events.
+
+## Video, voice and vendor tools (2026-12-24)
+
+No new RabbitMQ pattern. Built, never run end to end. One payload carries more:
+
+- `message.routed.turnIntent.media` (routing → chat): `VideoMediaIntentPayload` (seconds, shape, height, style, look, voice,
+  voiceLanguage, music, source), only on a VIDEO turn. An older service on either side ignores the field and the single-clip path runs.
+  Contract: `packages/shared-types/src/events/event-payloads.type.ts`.
+
+Everything else is HTTP and database rows, not events: chat → image-service `video-projects` (limits, create, get), image-service →
+file-service `compose`, every paid step → auth-service credit (hold, settle, release, `media-quote`, `job-refund`). A hold nobody
+settles is released by the credit sweeper (a job in auth-service, no event), and a late settle is a row in `credit_late_settles`.
+The progress of a video card is a poll of `GET /api/v1/video-projects/:id`, not an SSE stream.

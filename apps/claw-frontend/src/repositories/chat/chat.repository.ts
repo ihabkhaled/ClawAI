@@ -40,6 +40,7 @@ import type {
 } from '@/types';
 import type { SaveMessageToContextRequest } from '@/types/composer-context.types';
 import type { LocalModelsAvailability } from '@/types/local-model-availability.types';
+import { withPlatformCards } from '@/utilities/platform-cards.utility';
 
 export const chatRepository = {
   async createThread(data: CreateThreadRequest): Promise<ChatThread> {
@@ -115,6 +116,11 @@ export const chatRepository = {
     return response.data;
   },
 
+  /** The user's yes or no to a listed file delete. The server keeps the list and its one-time token. */
+  async answerFileDelete(messageId: string, confirm: boolean): Promise<void> {
+    await apiClient.post(`/chat-messages/${messageId}/file-delete`, { confirm });
+  },
+
   /** Answers the "which pack?" card of a chat save (ADR-134). */
   async chooseContextSavePack(
     messageId: string,
@@ -149,7 +155,7 @@ export const chatRepository = {
   },
 
   async createMessage(data: CreateMessageRequest): Promise<ChatMessage> {
-    const response = await apiClient.post<ChatMessage>('/chat-messages', data);
+    const response = await apiClient.post<ChatMessage>('/chat-messages', withPlatformCards(data));
     return response.data;
   },
 
@@ -240,19 +246,25 @@ export const chatRepository = {
   },
 
   async sendParallel(data: ParallelRequest): Promise<ParallelResponse> {
-    const response = await apiClient.post<ParallelResponse>('/chat-messages/parallel', data);
+    const response = await apiClient.post<ParallelResponse>(
+      '/chat-messages/parallel',
+      withPlatformCards(data),
+    );
     return response.data;
   },
 
   async sendConsensus(data: ConsensusRequest): Promise<ConsensusResponse> {
-    const response = await apiClient.post<ConsensusResponse>('/chat-messages/consensus', data);
+    const response = await apiClient.post<ConsensusResponse>(
+      '/chat-messages/consensus',
+      withPlatformCards(data),
+    );
     return response.data;
   },
 
   async sendEscalationChain(data: EscalationChainRequest): Promise<EscalationChainResponse> {
     const response = await apiClient.post<EscalationChainResponse>(
       '/chat-messages/escalation-chain',
-      data,
+      withPlatformCards(data),
     );
     return response.data;
   },
@@ -263,12 +275,18 @@ export const chatRepository = {
   },
 
   async decomposeTask(data: DecomposeRequest): Promise<DecomposeResponse> {
-    const response = await apiClient.post<DecomposeResponse>('/chat-messages/decompose', data);
+    const response = await apiClient.post<DecomposeResponse>(
+      '/chat-messages/decompose',
+      withPlatformCards(data),
+    );
     return response.data;
   },
 
   async bestOfNMessage(data: BestOfNRequest): Promise<BestOfNResponse> {
-    const response = await apiClient.post<BestOfNResponse>('/chat-messages/best-of-n', data);
+    const response = await apiClient.post<BestOfNResponse>(
+      '/chat-messages/best-of-n',
+      withPlatformCards(data),
+    );
     return response.data;
   },
 
@@ -278,14 +296,17 @@ export const chatRepository = {
   },
 
   async sendPipeline(payload: SendPipelinePayload): Promise<SendPipelineResult> {
-    const res = await apiClient.post<SendPipelineResult>('/chat-messages/pipeline', payload);
+    const res = await apiClient.post<SendPipelineResult>(
+      '/chat-messages/pipeline',
+      withPlatformCards(payload),
+    );
     return res.data;
   },
 
   async sendCostEnsemble(payload: SendCostEnsemblePayload): Promise<SendCostEnsembleResult> {
     const res = await apiClient.post<SendCostEnsembleResult>(
       '/chat-messages/cost-ensemble',
-      payload,
+      withPlatformCards(payload),
     );
     return res.data;
   },
@@ -315,7 +336,10 @@ export const chatRepository = {
   },
 
   async sendRolePack(payload: SendRolePackPayload): Promise<SendRolePackResult> {
-    const res = await apiClient.post<SendRolePackResult>('/chat-messages/role-pack', payload);
+    const res = await apiClient.post<SendRolePackResult>(
+      '/chat-messages/role-pack',
+      withPlatformCards(payload),
+    );
     return res.data;
   },
 };

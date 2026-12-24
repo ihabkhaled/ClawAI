@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PluginConsentPrompts } from '@/components/chat/plugin-consent-prompts';
 import { PluginConsentChoice, PluginConsentStatus } from '@/enums/plugin-consent-card.enum';
 import { PluginRiskLevel } from '@/enums/plugin-risk-level.enum';
+import { ApiClientError } from '@/services/shared/api-client';
 import type { PluginConsentRequestView } from '@/types/plugin-consent-card.types';
 
 vi.mock('@/lib/i18n', () => ({
@@ -41,7 +42,7 @@ function open(overrides: Partial<PluginConsentRequestView> = {}): PluginConsentR
     createdAt: new Date().toISOString(),
     expiresAt: new Date(Date.now() + 90_000).toISOString(),
     decidedAt: null,
-    options: { allowChat: true, always: true, alwaysNeedsConfirmation: false },
+    options: { allowChat: true, always: true },
     ...overrides,
   };
 }
@@ -104,5 +105,18 @@ describe('PluginConsentPrompts', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'pluginConsent.card.deny' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('pluginConsent.card.error');
     expect(screen.getByTestId('plugin-consent-card')).toBeInTheDocument();
+  });
+
+  it('a refused scope reads as a translated sentence and asks the server for the card again', async () => {
+    listPending.mockResolvedValue([open()]);
+    decide.mockRejectedValue(
+      new ApiClientError({ message: 'no', status: 400, code: 'SCOPE_NOT_ALLOWED' }),
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'pluginConsent.card.alwaysAllow' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('pluginConsent.card.scopeRefused');
+    expect(alert).not.toHaveTextContent('SCOPE_NOT_ALLOWED');
+    await waitFor(() => expect(listPending.mock.calls.length).toBeGreaterThan(1));
   });
 });

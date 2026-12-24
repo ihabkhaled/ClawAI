@@ -14,6 +14,7 @@ import {
   requestRow,
   STRANGER,
 } from '../../__tests__/consent-card-fixtures';
+import { optionsFor } from '../../utilities/to-consent-view.utility';
 import { ConsentRequestsService } from '../consent-requests.service';
 
 function build(row = requestRow()) {
@@ -24,6 +25,7 @@ function build(row = requestRow()) {
     ),
     listPending: vi.fn().mockResolvedValue([row]),
     markExpired: vi.fn().mockResolvedValue(undefined),
+    blankPreview: vi.fn().mockResolvedValue(undefined),
     decide: vi.fn().mockResolvedValue(true),
   };
   const grants = {
@@ -119,19 +121,18 @@ describe('ConsentRequestsService (consent card decisions)', () => {
     });
   });
 
-  it('card: Always allow on a DESTRUCTIVE tool needs the second confirmation', async () => {
+  it('card: Always allow on a DESTRUCTIVE tool is not offered and is refused, confirmed or not (kg item 3)', async () => {
     const { service, requests } = build(requestRow({ riskLevel: RiskLevel.DESTRUCTIVE }));
-    await expect(
-      service.decide(OWNER, REQUEST_ID, { choice: CHOICE.ALWAYS_ALLOW, confirmDestructive: false }),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    for (const confirmDestructive of [false, true]) {
+      await expect(
+        service.decide(OWNER, REQUEST_ID, { choice: CHOICE.ALWAYS_ALLOW, confirmDestructive }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    }
     expect(requests.decide).not.toHaveBeenCalled();
-    await service.decide(OWNER, REQUEST_ID, {
-      choice: CHOICE.ALWAYS_ALLOW,
-      confirmDestructive: true,
-    });
-    expect(requests.decide.mock.calls[0]?.[0].effect).toMatchObject({
-      kind: 'INSTALL_CONSENT',
-      confirmedDestructive: true,
+    expect(optionsFor(requestRow({ riskLevel: RiskLevel.DESTRUCTIVE }))).toEqual({
+      allowChat: false,
+      always: false,
+      alwaysNeedsConfirmation: false,
     });
   });
 
@@ -233,6 +234,35 @@ describe('ConsentRequestsService (consent card decisions)', () => {
     );
     const view = await service.wait(OWNER, REQUEST_ID, 20_000);
     expect(view.status).toBe(ConsentRequestState.DENIED);
+  });
+
+  it('wait with zero retention: a settled request answers with an empty preview and the stored one is blanked', async () => {
+    const { service, requests } = build(
+      requestRow({ status: ConsentRequestState.APPROVED, choice: CHOICE.ALLOW_ONCE }),
+    );
+    const view = await service.wait(OWNER, REQUEST_ID, 0, true);
+    expect(view.status).toBe(ConsentRequestState.APPROVED);
+    expect(view.argsPreview).toBe('');
+    expect(requests.blankPreview).toHaveBeenCalledWith(OWNER, REQUEST_ID, expect.any(Date));
+  });
+
+  it('wait without zero retention: the preview is left as it was', async () => {
+    const { service, requests } = build(
+      requestRow({ status: ConsentRequestState.APPROVED, choice: CHOICE.ALLOW_ONCE }),
+    );
+    const view = await service.wait(OWNER, REQUEST_ID, 0);
+    expect(view.argsPreview).not.toBe('');
+    expect(requests.blankPreview).not.toHaveBeenCalled();
+  });
+
+  it('wait with zero retention: a still-open request keeps its preview for the card', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-10-15T10:00:00.000Z'));
+    const { service, requests } = build();
+    const view = await service.wait(OWNER, REQUEST_ID, 20, true);
+    expect(view.status).toBe(ConsentRequestState.PENDING);
+    expect(view.argsPreview).not.toBe('');
+    expect(requests.blankPreview).not.toHaveBeenCalled();
   });
 
   it('wait: a still-pending request returns PENDING when the bounded wait runs out', async () => {

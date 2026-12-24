@@ -186,7 +186,7 @@ describe('turn intent overrides (ADR-218)', () => {
       const out = await service.detectVideoRequest(payload({ turnIntent: intent('VIDEO') }), [
         user(text),
       ]);
-      expect(out.selectedProvider).toBe('VIDEO_GEMINI');
+      expect(out.selectedProvider).toBe('VIDEO_GROK');
     });
 
     it('a MODEL VIDEO intent with a picked chat model keeps the pick (only AUTO re-routes)', async () => {
@@ -205,7 +205,7 @@ describe('turn intent overrides (ADR-218)', () => {
       expect(
         (await service.detectVideoRequest(payload(), [user('make a video of the sea')]))
           .selectedProvider,
-      ).toBe('VIDEO_GEMINI');
+      ).toBe('VIDEO_GROK');
     });
   });
 
@@ -351,11 +351,11 @@ describe('turn intent overrides (ADR-218)', () => {
       expect(findRecentByThreadId).toHaveBeenCalledWith('t1', expect.any(Number));
     });
 
-    it('is TEXT on a new thread and left out when the read fails', async () => {
+    it('is left out on a new thread and when the read fails', async () => {
       findRecentByThreadId.mockResolvedValue([
         { id: 'u2', role: 'USER', createdAt: turn.createdAt, metadata: null },
       ]);
-      expect(await service.previousTurnKindField(turn)).toEqual({ previousTurnKind: 'TEXT' });
+      expect(await service.previousTurnKindField(turn)).toEqual({});
       findRecentByThreadId.mockRejectedValue(new Error('db down'));
       expect(await service.previousTurnKindField(turn)).toEqual({});
     });

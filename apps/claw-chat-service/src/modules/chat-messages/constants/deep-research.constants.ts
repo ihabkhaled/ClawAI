@@ -5,6 +5,8 @@
 
 /** The `type` of the placeholder assistant message, next to `image_generation` and `file_generation`. */
 export const DEEP_RESEARCH_MESSAGE_TYPE = 'deep_research';
+/** The `type` of the message a report's short summary is stored as. */
+export const DEEP_RESEARCH_SUMMARY_MESSAGE_TYPE = 'deep_research_summary';
 /** The metadata key that carries the job id, the state and the writer's model. */
 export const DEEP_RESEARCH_METADATA_KEY = 'deepResearch';
 /** Set on an AUTO turn's assistant message that suits Deep research; the interface shows a button. */

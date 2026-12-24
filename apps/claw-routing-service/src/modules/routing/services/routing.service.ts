@@ -91,6 +91,8 @@ import type {
   RoutingEducationSnapshot,
 } from '../types/routing-education.types';
 import { parseAttachmentModality } from '../utilities/attachment-modality.utility';
+import { parseFileManifest } from '../utilities/file-manifest.utility';
+import { readPriceCap, readText, readTextList } from '../utilities/message-created-fields.utility';
 import { parsePreviousTurnKind } from '../utilities/turn-intent.utility';
 import { mustStayOnPremise } from '../utilities/local-only-routing.utility';
 
@@ -501,7 +503,14 @@ export class RoutingService implements OnModuleInit {
     // ADR-162: an AUTO choice for a free plan leaves out models above its price limit.
     // A manually selected model is checked when auth-service reserves the request.
     const priced = await this.applyFreePriceLimit(gatedDecision, forcedModel, freeModelPriceCap);
-    await this.publishRoutedDecision(priced, context, messageId, threadId, content);
+    await this.publishRoutedDecision(
+      priced,
+      context,
+      messageId,
+      threadId,
+      content,
+      parsed.requestedAt,
+    );
   }
 
   /** MANUAL_MODEL only: whether the picked model's registry row says it supports tools. */
@@ -561,6 +570,7 @@ export class RoutingService implements OnModuleInit {
       // ADR-218: what the previous assistant turn produced, so "regenerate"
       // re-does that kind. Unknown values read as absent (older publisher).
       previousTurnKind: parsePreviousTurnKind(payload['previousTurnKind']),
+      fileManifest: parseFileManifest(payload['fileManifest']),
       pickedModelSupportsTools: await this.pickedModelSupportsTools(parsed),
       ...attachments,
     };
@@ -582,11 +592,19 @@ export class RoutingService implements OnModuleInit {
     messageId: string,
     threadId: string,
     content: string,
+    requestedAt: string | undefined,
   ): Promise<void> {
     const substitutes = (await this.pickedModelSubstitutes?.resolve(decision, context)) ?? [];
     const selected =
       substitutes.length === 0 ? decision : { ...decision, pickedModelSubstitutes: substitutes };
-    await this.storeAndPublishDecision(messageId, threadId, content, selected, context.userId);
+    await this.storeAndPublishDecision(
+      messageId,
+      threadId,
+      content,
+      selected,
+      context.userId,
+      requestedAt,
+    );
   }
 
   private async applyPlanAccessGate(
@@ -676,6 +694,7 @@ export class RoutingService implements OnModuleInit {
     modelAccessMode: string | undefined;
     freeModelPriceCap: number | null;
     runtimeV2: boolean;
+    requestedAt: string | undefined;
   } | null {
     const threadId = payload['threadId'] as string | undefined;
     const content = payload['content'] as string | undefined;
@@ -685,10 +704,7 @@ export class RoutingService implements OnModuleInit {
       return null;
     }
 
-    const rawAllowed = payload['allowedModels'];
-    const allowedModels = Array.isArray(rawAllowed)
-      ? rawAllowed.filter((m): m is string => typeof m === 'string')
-      : [];
+    const allowedModels = readTextList(payload['allowedModels']);
     // ALLOW_ALL plans and administrators send an empty allowedModels list on
     // purpose, as a fast path. Every other plan with an empty list grants
     // nothing. Only the mode can tell those apart, so it travels with the
@@ -696,10 +712,7 @@ export class RoutingService implements OnModuleInit {
     // must not silently widen access.
     const modelAccessMode =
       typeof payload['modelAccessMode'] === 'string' ? payload['modelAccessMode'] : undefined;
-    const rawCostClasses = payload['allowedCostClasses'];
-    const allowedCostClasses = Array.isArray(rawCostClasses)
-      ? rawCostClasses.filter((item): item is string => typeof item === 'string')
-      : [];
+    const allowedCostClasses = readTextList(payload['allowedCostClasses']);
 
     return {
       messageId: payload['messageId'] as string | undefined,
@@ -717,15 +730,11 @@ export class RoutingService implements OnModuleInit {
       allowedModels,
       allowedCostClasses,
       modelAccessMode,
-      // ADR-162. Anything that is not a non-negative number means no limit: an older publisher
-      // must not make AUTO refuse everything.
-      freeModelPriceCap:
-        typeof payload['freeModelPriceCap'] === 'number' &&
-        Number.isFinite(payload['freeModelPriceCap']) &&
-        payload['freeModelPriceCap'] >= 0
-          ? payload['freeModelPriceCap']
-          : null,
+      freeModelPriceCap: readPriceCap(payload['freeModelPriceCap']),
       runtimeV2: payload['runtimeV2'] === true,
+      // The moment the sender published THIS request. A redelivery of the same event carries the same stamp; a
+      // Regenerate or an edit publishes a new event and so a new one. It rides on message.routed (F3).
+      requestedAt: readText(payload['timestamp']),
     };
   }
 
@@ -818,12 +827,28 @@ export class RoutingService implements OnModuleInit {
     }
   }
 
+  private decisionScoreFields(
+    decision: RoutingDecisionResult,
+  ): Partial<Parameters<RoutingDecisionsRepository['create']>[0]> {
+    return {
+      capabilityMatchScore: decision.capabilityMatchScore,
+      latencyScore: decision.latencyScore,
+      riskScore: decision.riskScore,
+      uncertaintyScore: decision.uncertaintyScore,
+      explanation: decision.explanation as Prisma.InputJsonValue | undefined,
+      routingDurationMs: decision.routingDurationMs,
+      selectedWorkflow: decision.selectedWorkflow ?? null,
+      workflowReason: decision.workflowReason ?? null,
+    };
+  }
+
   private async storeAndPublishDecision(
     messageId: string | undefined,
     threadId: string,
     messageContent: string,
     decision: RoutingDecisionResult,
     userId?: string,
+    requestedAt?: string,
   ): Promise<void> {
     const fallback = decision.fallbackChain[0];
     const modelInventorySnapshot = await this.promptBuilder.getInstalledModels();
@@ -851,18 +876,18 @@ export class RoutingService implements OnModuleInit {
       routeRoadmap: toInputJson(this.buildRouteRoadmap(decision)),
       modelInventorySnapshot: toInputJson(modelInventorySnapshot),
       connectorHealthSnapshot: connectorHealthSnapshot as Prisma.InputJsonValue,
-      capabilityMatchScore: decision.capabilityMatchScore,
-      latencyScore: decision.latencyScore,
-      riskScore: decision.riskScore,
-      uncertaintyScore: decision.uncertaintyScore,
-      explanation: decision.explanation as Prisma.InputJsonValue | undefined,
-      routingDurationMs: decision.routingDurationMs,
-      selectedWorkflow: decision.selectedWorkflow ?? null,
-      workflowReason: decision.workflowReason ?? null,
+      ...this.decisionScoreFields(decision),
     });
 
     this.logRoutingDecision(messageId, threadId, decision);
-    this.publishMessageRoutedEvent(messageId, threadId, decision, fallback, messageContent);
+    this.publishMessageRoutedEvent(
+      messageId,
+      threadId,
+      decision,
+      fallback,
+      messageContent,
+      requestedAt,
+    );
 
     // A local-only prompt is handed to no analyzer or planner: their router model may be hosted.
     if (mustStayOnPremise(decision)) return;
@@ -1144,6 +1169,7 @@ export class RoutingService implements OnModuleInit {
     decision: RoutingDecisionResult,
     fallback: RoutingDecisionResult['fallbackChain'][number] | undefined,
     messageContent: string,
+    requestedAt?: string,
   ): void {
     const judgeEnabled = this.shouldAutoTriggerJudge(messageContent);
     void this.rabbitMQService.publish(EventPattern.MESSAGE_ROUTED, {
@@ -1174,6 +1200,9 @@ export class RoutingService implements OnModuleInit {
       selectedWorkflow: decision.selectedWorkflow ?? null,
       workflowReason: decision.workflowReason ?? null,
       ...this.optionalRoutedFields(decision),
+      // Which request this decision answers. A redelivered message.created is routed again and gets a new
+      // `timestamp` below, so chat-service builds its run id from this stamp (the same request, the same run).
+      ...(requestedAt === undefined ? {} : { requestedAt }),
       timestamp: new Date().toISOString(),
     });
   }

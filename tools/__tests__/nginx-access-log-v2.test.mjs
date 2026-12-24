@@ -10,7 +10,7 @@ import { logFormat, renderLogLine, withoutV2Fields } from './helpers/nginx-log-l
 // must give the same answer for a line in the old format and in the new one (rotated files hold both).
 
 const FILES = ['infra/nginx/nginx.conf', 'infra/nginx/nginx.distributed.conf.template'];
-const FORMATS = ['claw_edge', 'claw_media', 'claw_oauth'];
+const FORMATS = ['claw_edge', 'claw_media', 'claw_oauth', 'claw_plugin_oauth'];
 const V2_TAIL =
   'rid=$request_id rt=$request_time ust="$upstream_status" uaddr="$upstream_addr" ' +
   'host="$host" rlen=$request_length probe=$claw_scanner_probe limit=$limit_req_status ' +
@@ -24,7 +24,7 @@ for (const file of FILES) {
     });
   }
   test(`${file}: the token-hiding formats log no request line, URI, query or referer`, () => {
-    for (const name of ['claw_media', 'claw_oauth']) {
+    for (const name of ['claw_media', 'claw_oauth', 'claw_plugin_oauth']) {
       assert.doesNotMatch(
         logFormat(file, name),
         /\$(?:request|request_uri|uri|args|query_string|http_referer|arg_\w+)(?![a-z_])/u,

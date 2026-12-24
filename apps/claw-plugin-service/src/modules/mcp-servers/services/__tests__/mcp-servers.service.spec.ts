@@ -624,6 +624,18 @@ describe('McpServersService with OAuth', () => {
     });
   });
 
+  it('stores a discovery marker as is: the addresses are read from the server at sign-in, each one checked then', async () => {
+    const { service, repository, client } = build();
+
+    await service.register(OWNER, { ...BODY, oauth: { discover: true, scopes: [] } });
+
+    expect(client.discover).not.toHaveBeenCalled();
+    expect(repository.createWithinCap.mock.calls[0]?.[0]).toMatchObject({
+      status: ServerState.NEEDS_REVIEW,
+      oauthConfig: { discover: true, scopes: [] },
+    });
+  });
+
   it('still waits for the admin when approval is required', async () => {
     const { service, repository } = build({ settings: { requireApproval: true } });
 

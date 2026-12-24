@@ -165,9 +165,10 @@ describe('generateVideoSchema', () => {
     userId: 'user-1',
   };
 
-  it('defaults to a 4 second landscape manual clip', () => {
-    expect(generateVideoSchema.parse(valid)).toMatchObject({
-      durationSeconds: 4,
+  it('leaves the length to the admin default and films a landscape manual clip', () => {
+    const parsed = generateVideoSchema.parse(valid);
+    expect(parsed.durationSeconds).toBeUndefined();
+    expect(parsed).toMatchObject({
       aspectRatio: '16:9',
       isAutoMode: false,
     });
@@ -175,10 +176,10 @@ describe('generateVideoSchema', () => {
 
   it.each([
     ['an unsupported provider', { provider: 'VIDEO_OPENAI' }],
-    ['a clip under 4 seconds', { durationSeconds: 3 }],
-    ['a clip over 8 seconds', { durationSeconds: 9 }],
+    ['a clip of no length', { durationSeconds: 0 }],
+    ['a clip longer than a day', { durationSeconds: 86_401 }],
     ['a fractional length', { durationSeconds: 4.5 }],
-    ['a square aspect ratio', { aspectRatio: '1:1' }],
+    ['an unknown aspect ratio', { aspectRatio: '4:3' }],
     ['an empty prompt', { prompt: '   ' }],
     ['a prompt over 4000 characters', { prompt: 'x'.repeat(4_001) }],
   ])('rejects %s', (_label, override) => {
@@ -200,6 +201,7 @@ describe('toVideoView', () => {
       model: 'm',
       durationSeconds: 4,
       aspectRatio: '16:9',
+      heightPixels: null,
       isAutoMode: false,
       sourceFileId: 'img-1',
       status: VideoGenerationStatus.COMPLETED,
@@ -291,13 +293,14 @@ describe('meteredVideoModelKey', () => {
     expect(meteredVideoModelKey('models/veo-4.0-generate-001')).toBe('veo-3.1-generate-preview');
   });
 
-  it('meters any Gemini Omni id on the one seeded Omni row', () => {
+  it('keeps the flat Omni 1.1 row, and meters any other Omni id on its dearest size', () => {
     expect(meteredVideoModelKey('models/gemini-omni-1.1-flash')).toBe('gemini-omni-1.1-flash');
-    expect(meteredVideoModelKey('gemini-omni-2')).toBe('gemini-omni-1.1-flash');
+    expect(meteredVideoModelKey('gemini-omni-2', 720)).toBe('gemini-omni-1.2-flash@2160p');
   });
 
   it('meters an unseeded Grok video id on the dearest Grok video row', () => {
-    expect(meteredVideoModelKey('grok-imagine-video-2')).toBe('grok-imagine-video-1.5');
+    expect(meteredVideoModelKey('grok-imagine-video-2')).toBe('grok-imagine-video-1.5@1080p');
+    expect(meteredVideoModelKey('grok-imagine-video-2', 480)).toBe('grok-imagine-video-1.5@1080p');
   });
 
   it('leaves a truly unknown id unchanged so the wallet refuses it', () => {

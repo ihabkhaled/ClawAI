@@ -165,6 +165,9 @@ export class AccountDeletionRepository {
     tally.removed += (await this.prisma.userEmailSignature.deleteMany({ where: { userId } })).count;
     tally.removed += (await this.prisma.userEmailTemplate.deleteMany({ where: { userId } })).count;
     tally.removed += (
+      await this.prisma.fileDeliveryReceipt.deleteMany({ where: { userId } })
+    ).count;
+    tally.removed += (
       await this.prisma.workspaceConnectorGrant.deleteMany({ where: { userId } })
     ).count;
     tally.removed += (

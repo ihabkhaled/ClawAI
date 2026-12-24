@@ -3,7 +3,9 @@ import { HttpStatus, Logger } from '@nestjs/common';
 import { AppConfig } from '../../../app/config/app.config';
 import { buildInterServiceAuthHeader, httpRequest } from '../../../common/utilities';
 import {
+  MEDIA_CONTENT_REFUSAL_CODES,
   MEDIA_GENERATE_SEGMENT,
+  MEDIA_PLAN_LIMIT_ERROR_CODE,
   MEDIA_READ_MAX_CONSECUTIVE_FAILURES,
   MEDIA_READ_TIMEOUT_MS,
   MEDIA_SERVICE_PATH,
@@ -21,7 +23,8 @@ import type {
   MediaStartRequest,
   MediaStatus,
 } from '../types/media-tools.types';
-import { mayStartTurnGeneration } from './turn-charge.utility';
+import { readImageMaskRefusalCode } from './image-mask-refusal.utility';
+import { assertTurnNotHandedBack, mayStartTurnGeneration } from './turn-charge.utility';
 
 const logger = new Logger('MediaGateway');
 
@@ -68,6 +71,7 @@ function buildStartBody(request: MediaStartRequest): Record<string, unknown> {
         isAutoMode: false,
         ...(request.width === undefined ? {} : { width: request.width }),
         ...(request.height === undefined ? {} : { height: request.height }),
+        ...(request.quality === undefined ? {} : { quality: request.quality }),
       };
     }
     case MediaKind.VIDEO: {
@@ -77,6 +81,7 @@ function buildStartBody(request: MediaStartRequest): Record<string, unknown> {
         isAutoMode: false,
         durationSeconds: request.durationSeconds,
         aspectRatio: request.aspectRatio,
+        ...(request.height === undefined ? {} : { heightPixels: request.height }),
       };
     }
     case MediaKind.AUDIO: {
@@ -89,16 +94,28 @@ function buildStartBody(request: MediaStartRequest): Record<string, unknown> {
         ...(request.workspaceId === undefined ? {} : { workspaceId: request.workspaceId }),
         ...(request.voice === undefined ? {} : { voice: request.voice }),
         ...(request.format === undefined ? {} : { format: request.format }),
+        ...(request.language === undefined ? {} : { language: request.language }),
+        ...(request.speed === undefined ? {} : { speed: request.speed }),
+        ...(request.style === undefined ? {} : { style: request.style }),
+        ...(request.instrumental === undefined ? {} : { instrumental: request.instrumental }),
       };
+    }
+    // A video project is started by the video director's dispatch, never by a media tool call.
+    case MediaKind.VIDEO_PROJECT: {
+      return common;
     }
   }
 }
 
-/** Starts a generation. Never throws: a refusal or an outage is an outcome the caller reports. */
+/**
+ * Starts a generation. A refusal or an outage is an outcome the caller reports, never a throw. The one
+ * exception is a turn handed back at shutdown: nothing may be reported for it, another replica answers it.
+ */
 export async function startMedia(
   request: MediaStartRequest,
   signal?: AbortSignal,
 ): Promise<MediaStartOutcome> {
+  assertTurnNotHandedBack();
   // The media service bills each start, so a turn run again after a restart starts none (ADR-286).
   if (!(await mayStartTurnGeneration())) {
     logger.warn(`startMedia: kind=${request.kind} already started before a restart`);
@@ -117,7 +134,8 @@ export async function startMedia(
     if (!response.ok) {
       logger.warn(`startMedia: kind=${request.kind} refused status=${String(response.status)}`);
       if (response.status === Number(HttpStatus.PAYMENT_REQUIRED)) {
-        return { ok: false, reason: 'PAYMENT', status: response.status };
+        const limit = (data['errorCode'] ?? data['code']) === MEDIA_PLAN_LIMIT_ERROR_CODE;
+        return { ok: false, reason: limit ? 'PLAN_LIMIT' : 'PAYMENT', status: response.status };
       }
       if (
         response.status === Number(HttpStatus.FORBIDDEN) &&
@@ -125,10 +143,15 @@ export async function startMedia(
       ) {
         return { ok: false, reason: 'PLAN', status: response.status };
       }
+      // The content check's code is what the user is told; dropping it leaves a general failure.
+      const refusal = readImageMaskRefusalCode(response.status, data);
       return {
         ok: false,
         reason: response.status >= 500 ? 'UNAVAILABLE' : 'REJECTED',
         status: response.status,
+        ...(refusal !== undefined && MEDIA_CONTENT_REFUSAL_CODES.has(refusal)
+          ? { contentRefusal: refusal }
+          : {}),
       };
     }
     const id = text(data['generationId']) ?? text(data['id']);

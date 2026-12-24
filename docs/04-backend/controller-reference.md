@@ -282,6 +282,7 @@ Checks every other service listed in `SERVICE_URLS` (`apps/claw-health-service/s
 | ------ | ------------------------------------------------ | ----------------- | -------------------- | ----------------------- | ------------------------------------------- |
 | POST   | `/internal/images/generate`                      | Public (internal) | Enqueue generation   | `GenerateImageDto`      | `{ generationId, status, provider, model }` |
 | GET    | `/internal/images/:generationId`                 | Public (internal) | Get generation       | None                    | Generation record                           |
+| GET    | `/internal/images/:generationId/stored-file`     | Public (internal) | Stored file id       | `userId` (query)        | `{ fileId: string \| null }`                |
 | POST   | `/internal/images/:generationId/retry`           | Public (internal) | Retry generation     | None                    | `{ generationId, status }`                  |
 | POST   | `/internal/images/:generationId/retry-alternate` | Public (internal) | Retry with alt model | `{ provider?, model? }` | `{ generationId, status, provider, model }` |
 | SSE    | `/internal/images/:generationId/events`          | Public (internal) | Stream events        | None                    | `Observable<MessageEvent>`                  |
@@ -301,12 +302,13 @@ Checks every other service listed in `SERVICE_URLS` (`apps/claw-health-service/s
 
 ### InternalFileGenerationController — `/api/v1/internal/file-generations`
 
-| Method | Endpoint                                          | Auth              | Description        | Request Body      | Response                           |
-| ------ | ------------------------------------------------- | ----------------- | ------------------ | ----------------- | ---------------------------------- |
-| POST   | `/internal/file-generations/generate`             | Public (internal) | Enqueue generation | `GenerateFileDto` | `{ generationId, status, format }` |
-| GET    | `/internal/file-generations/:generationId`        | Public (internal) | Get generation     | None              | Generation record                  |
-| POST   | `/internal/file-generations/:generationId/retry`  | Public (internal) | Retry generation   | None              | `{ generationId, status }`         |
-| SSE    | `/internal/file-generations/:generationId/events` | Public (internal) | Stream events      | None              | `Observable<MessageEvent>`         |
+| Method | Endpoint                                                           | Auth              | Description                              | Request Body      | Response                           |
+| ------ | ------------------------------------------------------------------ | ----------------- | ---------------------------------------- | ----------------- | ---------------------------------- |
+| POST   | `/internal/file-generations/generate`                              | Public (internal) | Enqueue generation                       | `GenerateFileDto` | `{ generationId, status, format }` |
+| GET    | `/internal/file-generations/by-reservation/:reservationId?userId=` | Public (internal) | The job made under a reservation, or 404 | None              | `{ generationId, status, format }` |
+| GET    | `/internal/file-generations/:generationId`                         | Public (internal) | Get generation                           | None              | Generation record                  |
+| POST   | `/internal/file-generations/:generationId/retry`                   | Public (internal) | Retry generation                         | None              | `{ generationId, status }`         |
+| SSE    | `/internal/file-generations/:generationId/events`                  | Public (internal) | Stream events                            | None              | `Observable<MessageEvent>`         |
 
 ---
 

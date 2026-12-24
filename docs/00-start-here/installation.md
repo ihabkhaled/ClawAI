@@ -156,6 +156,7 @@ curl http://localhost:4000/api/v1/health
 | claw-agent-service           | Microservice  | 4015         | 4015          |
 | claw-research-service        | Microservice  | 4016         | 4016          |
 | claw-workspace-service       | Microservice  | 4017         | 4017          |
+| claw-convert-worker          | Microservice  | none         | 4023          |
 | claw-frontend                | Next.js       | 3000         | 3000          |
 | claw-nginx                   | Reverse Proxy | 4000         | 80            |
 | claw-pg-auth                 | PostgreSQL    | 5441         | 5432          |
@@ -175,6 +176,9 @@ curl http://localhost:4000/api/v1/health
 | claw-rabbitmq                | RabbitMQ      | 5672 / 15672 | 5672 / 15672  |
 | claw-ollama                  | Ollama        | 11434        | 11434         |
 | claw-clamav                  | ClamAV        | 3310         | 3310          |
+
+`claw-convert-worker` publishes no port and has no `.env` line: only `claw-file-service` can reach it, on the private network
+`claw-convert-link` ([service guide](../04-backend/service-guide-convert-worker.md)).
 
 ---
 
@@ -228,7 +232,7 @@ openssl rand -hex 32
 Wait for all containers to become healthy (this may take 30-60 seconds on first run, longer if Ollama pulls models or ClamAV refreshes signatures):
 
 ```bash
-./scripts/claw.sh ps
+./scripts/claw.sh status
 ```
 
 All 35 containers should show status `running` or `healthy`.
@@ -318,10 +322,7 @@ For active development on a specific service, you can run it outside Docker whil
 Start only the databases, Redis, RabbitMQ, Ollama, ClamAV, and Nginx:
 
 ```bash
-./scripts/claw.sh up -d \
-  pg-auth pg-chat pg-connector pg-routing pg-memory pg-files pg-ollama \
-  pg-images pg-file-generations pg-agent pg-research pg-workspace \
-  mongodb redis rabbitmq ollama clamav nginx
+./scripts/claw.sh up
 ```
 
 ### 2. Install Dependencies
@@ -335,7 +336,7 @@ This installs dependencies for all workspaces:
 - Root workspace (shared tooling)
 - All 17 service apps
 - `apps/claw-frontend` (Next.js)
-- All <!-- count:sharedPackages -->8<!-- /count --> shared packages
+- All <!-- count:sharedPackages -->10<!-- /count --> shared packages
 
 ### 3. Build Shared Packages
 
@@ -374,10 +375,10 @@ Each service reads the root `.env` file for service URLs and database connection
 
 ### Running Ollama in Docker
 
-The development stack includes the Ollama runtime by default:
+The Ollama runtime is off by default. Start the stack with the local AI runtime included:
 
 ```bash
-./scripts/claw.sh up -d ollama ollama-service
+./scripts/claw.sh --local-ai up
 ```
 
 This starts the Ollama container on port `11434`.
@@ -508,8 +509,8 @@ If any ports are already in use, update the corresponding port mappings in the s
 Check the logs for the specific container:
 
 ```bash
-./scripts/claw.sh logs claw-auth-service
-./scripts/claw.sh logs claw-pg-auth
+./scripts/claw.sh logs auth-service
+./scripts/claw.sh logs pg-auth
 ```
 
 ### Database Connection Issues
@@ -517,7 +518,7 @@ Check the logs for the specific container:
 Ensure the relevant PostgreSQL container is running and healthy:
 
 ```bash
-./scripts/claw.sh ps
+./scripts/claw.sh status
 ```
 
 ### RabbitMQ Connection Refused
@@ -525,7 +526,7 @@ Ensure the relevant PostgreSQL container is running and healthy:
 RabbitMQ can take 15-30 seconds to fully start. Check its status:
 
 ```bash
-./scripts/claw.sh logs claw-rabbitmq
+./scripts/claw.sh logs rabbitmq
 ```
 
 Services will retry RabbitMQ connections automatically.

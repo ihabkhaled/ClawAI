@@ -20,6 +20,15 @@ describe('isScanStreamRequest', () => {
     }
   });
 
+  it('is true for the generated-video stream store, which streams its body to the scanner too', () => {
+    expect(
+      isScanStreamRequest(post('/api/v1/internal/files/store-generated-video-stream') as never),
+    ).toBe(true);
+    expect(isScanStreamRequest(post('/api/v1/internal/files/store-generated-video') as never)).toBe(
+      false,
+    );
+  });
+
   it('is false for every other route, including look-alikes and other methods', () => {
     for (const path of [
       '/api/v1/internal/files/scan',

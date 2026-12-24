@@ -1,0 +1,29 @@
+{
+  "name": "@claw/shared-convert",
+  "version": "1.336.1",
+  "private": true,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "typecheck": "node ../../tools/typescript/run-ts7.mjs --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/typecheck.tsbuildinfo",
+    "build": "node ../../tools/typescript/build.mjs -p tsconfig.build.json",
+    "lint": "oxlint --type-aware src/",
+    "lint:fix": "oxlint --type-aware src/ --fix",
+    "test": "vitest run",
+    "test:related": "vitest related --run --passWithNoTests",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@claw/shared-settings": "*",
+    "@claw/shared-types": "*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@swc/core": "^1.16.31",
+    "tsc-alias": "^1.9.12",
+    "typescript": "6.0.3",
+    "unplugin-swc": "^2.0.0",
+    "vitest": "5.1.2"
+  },
+  "type": "module"
+}

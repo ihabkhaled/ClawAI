@@ -28,6 +28,19 @@ describe('describeImageFailure', () => {
     expect(described.errorMessage).not.toContain('ECONNREFUSED');
   });
 
+  it('keeps a monthly plan limit refusal, ends the chain and never mentions credit', () => {
+    const described = describeImageFailure(
+      new BusinessException(
+        'x',
+        BillingErrorCode.PROVIDER_COST_BUDGET_EXCEEDED,
+        HttpStatus.PAYMENT_REQUIRED,
+      ),
+    );
+    expect(described.errorCode).toBe(BillingErrorCode.PROVIDER_COST_BUDGET_EXCEEDED);
+    expect(described.errorMessage).toBe("You have reached this month's usage limit of your plan.");
+    expect(isChainTerminalFailureCode(described.errorCode)).toBe(true);
+  });
+
   it('keeps credit refusals as they were', () => {
     const described = describeImageFailure(
       new BusinessException(

@@ -196,7 +196,8 @@ landed in `router_attempts` and went no further.
   construction rather than by reconciliation.
 - **Fails closed, degrades to local.** A refused reservation — exhausted credit
   OR an unreachable auth-service — becomes `RouterErrorCode.BUDGET_EXCEEDED`,
-  which is REQUEST-scoped, so the walk stops, `tryCloudRouting` returns null and
+  which is PROVIDER-scoped (2026-12-23): that provider is skipped and every other
+  one needs its own hold. When none answers, `tryCloudRouting` returns null and
   AUTO mode drops to the local heuristic router. The user gets an answer, not a
   refusal (D4).
 - **Classification is auth-service's, never this service's.** A local model
@@ -355,10 +356,12 @@ chat model.
 
 - **Migration** `20260925230000_add_tts_voice_role`
   (`ALTER TYPE "AssistantModelRole" ADD VALUE IF NOT EXISTS 'TTS_VOICE'`).
-- **Seed**: Gemini `gemini-2.5-flash-preview-tts` (order 1), OpenAI `tts-1`
-  (order 2), 60 s timeout, `maxTokens` 16,384 (Gemini audio-output ceiling: 4
-  tokens per character over the 4,000-character cap). Filled only while the
-  role has no rows.
+- **Seed (changed 2026-12-24)**: none. An EMPTY role means chat-service reads aloud with the AUDIO_AUTO speech list
+  (image-service media settings: Grok, ElevenLabs through OpenRouter, then Google). Rows saved here decide instead.
+  Providers accepted: `GEMINI`, `GROK` (`grok-tts`), `OPENROUTER` (`vendor/model`), `OPENAI` (closes 2027-01-06).
+  Migration `20261224180000_tts_voice_default_to_speech_chain` deletes the two old seeded rows (Gemini
+  `gemini-3.8-flash-lite-tts` order 1 + OpenAI `tts-1` order 2, both enabled, nothing else) so an untouched role becomes empty;
+  any other list is an administrator's own order and stays. Old seed, for the record: Gemini then OpenAI `tts-1`, 60 s, `maxTokens` 16,384.
 - **Prices** (model-cost seed **v6**, `model-cost-list-prices-2026-v6`): `tts-1`
   `ttsPerCharacterMicroUsd` 15 ($15 / 1M chars), `tts-1-hd` 30, Gemini
   `gemini-2.5-flash-preview-tts` $0.50 / 1M input + $10 / 1M output tokens
@@ -515,6 +518,18 @@ studied page (page text is untrusted). research-service uses the first dialable 
 Cloud only (`ASSISTANT_ROLE_DIALABLE_PROVIDERS`). Cost falls on the platform inside the job's money cap.
 Migration `20261217120000_assistant_roles_research_planner_notes`; deploy before research-service.
 
+## Assistant model role RESEARCH_GATE: Gemini is the last backup (2026-12-24)
+
+On 2026-12-23 every Ollama Cloud model answered 429 for about 50 minutes; chat-service's gate could dial only Ollama,
+so live web search and the thinking lines stopped for everyone. `ASSISTANT_ROLE_DIALABLE_PROVIDERS` now lets
+`RESEARCH_GATE` hold `OLLAMA_CLOUD`, `OLLAMA` **and `GEMINI`** (`HARNESS_COUNCIL` stays Ollama only: the council dials in
+parallel and has no backup slot; OpenAI and the rest are still refused with 400 `ASSISTANT_MODEL_PROVIDER_NOT_SUPPORTED`).
+**No seed row**: the admin adds Gemini as the LAST enabled entry (an order after every Ollama model), chat tries the list
+in order, so Gemini runs only when each earlier model failed. The platform pays that call and records it (chat-service
+`ResearchGateGeminiClient`, auth-service's unbilled-token record). Suggested row: provider `GEMINI`, a lite alias
+(`gemini-3.1-flash-lite`), timeout 6000, max tokens 256. Spec: `assistant-models/services/__tests__/assistant-model.provider-guard.spec.ts`.
+The admin page's picker (`ASSISTANT_ROLE_PICKER_RULES` in the frontend) offers the same three providers.
+
 ## Audio input rate (cost seed v19, 2026-11-29)
 
 `ModelCostVersion.audioInputPerMillionMicroUsd` (migration `20261129140000_add_audio_input_rate`, NULL = the
@@ -645,3 +660,11 @@ A failure throws (broker retries, then dead letter); a second run finds nothing 
 ## Assistant model role DEEP_RESEARCH_WRITER (ADR-307, 2026-12-17)
 
 The model that writes a Deep research report when the one the user picked fails, and when the chat is on Auto. Admin orders it on the Smart Router "Assistant models" tab (shared ModelPicker). Seeded once per role with two Ollama Cloud models. chat-service reads `/api/v1/internal/assistant-models/DEEP_RESEARCH_WRITER/candidates`, caches it (`chat.deepResearchWriterListCacheMs`) and keeps only what the user's plan may use. An empty list means Auto chats cannot start Deep research. Migration: `20261217120000_assistant_role_deep_research_writer` (enum value only).
+
+## Cost seed v22: sized video prices, per-unit prices in the form (2026-12-24)
+
+- Seed v22 (`model-cost-seed-media.constants.ts`, other agents add rows there) holds sized video rows keyed `<model>@<height>p` (`gemini-omni-1.2-flash`, `grok-imagine-video`, `-1.5`, `-1.5-lite`), lyria-4, OpenRouter speech, transcription and decision rows. Seeds only fill gaps: a row an administrator has published (source not SEED) is never retired or overwritten; the corrections retire SEED rows only.
+- An unseeded sized key falls to the dearest priced row of its media family (`isFallbackRate`), never to free; with no sibling the model is UNPRICED and refused. A dated snapshot id prices through its family row (`claude-haiku-4-5-20251001` through `claude-haiku-4-5`, $1 / $5; no second row is seeded because it would drift from the family row when an admin edits it).
+- `isPriced` of a snapshot is `hasUsablePricing(rates)` (token pair OR any per-unit price), so a per-unit-only row published from the admin form is priced. The catalogue (`ModelCostCatalogRow`) returns the six per-unit fields (`imagePerUnitMicroUsd`, `videoPerUnitMicroUsd`, `audioPerUnitMicroUsd`, `ttsPerCharacterMicroUsd`, `searchCallPerUnitMicroUsd`, `toolCallPerUnitMicroUsd`), so the form prefills them; a publish that leaves one out keeps the replaced version's price. The seventh, `codeRunPerUnitMicroUsd` (column `code_run_per_unit_micro_usd`, migration `20261224120000_model_cost_code_run_rate`), is the price of one provider-run code execution, apart from plugin tool turns (`toolCall`) and search: null = none published, 0 = a known zero (Gemini bills tokens only). It rides on the cost snapshot, the catalogue and the publish DTO, but is not part of `isPriced`. Seed v22 fills it (and the search rate) per vendor on rows that lack it (`model-cost-seed-tool-rates.constants.ts`).
+- The 20% media margin is NOT here: routing stores vendor prices only; auth-service adds the margin (see its CLAUDE.md).
+- Tests written, not run on Windows: `__tests__/model-cost-per-unit-priced.spec.ts`.

@@ -7,6 +7,14 @@ export interface RuntimeProtocolFeatures {
   readonly toolExecution: boolean;
 }
 
+export interface RuntimeProtocolStartFields {
+  readonly clientIntent: boolean;
+  readonly readOnly: boolean;
+  readonly research: boolean;
+  readonly routingMode: boolean;
+  readonly workspaceContext: boolean;
+}
+
 export interface RuntimeProtocolLimits {
   readonly maxActiveRuns: number;
   readonly maxEventBytes: number;
@@ -18,4 +26,9 @@ export interface RuntimeProtocolDescriptor {
   readonly preferred: RuntimeProtocolVersion;
   readonly transports: readonly RuntimeProtocolTransport[];
   readonly versions: readonly RuntimeProtocolVersion[];
+}
+
+/** Sent only to a client that asks for it: older clients reject a key they do not know. */
+export interface RuntimeProtocolStartDescriptor extends RuntimeProtocolDescriptor {
+  readonly startFields: RuntimeProtocolStartFields;
 }

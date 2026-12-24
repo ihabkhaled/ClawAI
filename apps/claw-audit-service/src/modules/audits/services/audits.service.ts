@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { MONGO_DUPLICATE_KEY } from '../constants/audit-event.constants';
 import { AuditLog } from '../schemas/audit-log.schema';
 import { AuditsRepository } from '../repositories/audits.repository';
 import type {
@@ -28,6 +29,23 @@ export class AuditsService {
     } catch (error) {
       this.logger.error(
         `createAuditLog: failed action=${input.action} — ${(error as Error).message}`,
+      );
+      throw error;
+    }
+  }
+
+  /** For an event that may be delivered twice: a row that is already there is left as it is. */
+  async createAuditLogOnce(id: string, input: CreateAuditLogInput): Promise<void> {
+    try {
+      await this.auditsRepository.createAuditLogWithId(id, input);
+      this.logger.log(`createAuditLogOnce: persisted action=${input.action} id=${id}`);
+    } catch (error) {
+      if ((error as { code?: unknown }).code === MONGO_DUPLICATE_KEY) {
+        this.logger.log(`createAuditLogOnce: already stored action=${input.action} id=${id}`);
+        return;
+      }
+      this.logger.error(
+        `createAuditLogOnce: failed action=${input.action} — ${(error as Error).message}`,
       );
       throw error;
     }

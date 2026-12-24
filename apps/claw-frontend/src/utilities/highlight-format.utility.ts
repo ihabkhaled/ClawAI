@@ -2,7 +2,10 @@ import type { HighlightErrorCode } from '@claw/shared-types';
 import { Locale as SharedLocale } from '@claw/shared-types';
 
 import { FEATURE_ERROR_MESSAGE_KEYS } from '@/constants/feature-access.constants';
-import { HIGHLIGHT_ERROR_MESSAGES } from '@/constants/highlight-error.constants';
+import {
+  HIGHLIGHT_ERROR_MESSAGES,
+  HIGHLIGHT_SHARED_ERROR_MESSAGE_KEYS,
+} from '@/constants/highlight-error.constants';
 import { HIGHLIGHT_UPLOAD_PLATFORM } from '@/constants/highlight-upload.constants';
 import { HIGHLIGHT_MODEL_KEY_PREFIX } from '@/constants/highlight.constants';
 import { LIVE_PLATFORM_NAMES } from '@/constants/live.constants';
@@ -46,7 +49,9 @@ export function highlightBlockerKey(blocker: HighlightPublishBlocker): string {
 
 export function highlightErrorMessageKey(code: string | null | undefined): string {
   const refusal =
-    FEATURE_ERROR_MESSAGE_KEYS.get(code ?? '') ?? PLATFORM_MODEL_ERROR_MESSAGE_KEYS.get(code ?? '');
+    FEATURE_ERROR_MESSAGE_KEYS.get(code ?? '') ??
+    PLATFORM_MODEL_ERROR_MESSAGE_KEYS.get(code ?? '') ??
+    HIGHLIGHT_SHARED_ERROR_MESSAGE_KEYS.get(code ?? '');
   if (refusal !== undefined) {
     return refusal;
   }

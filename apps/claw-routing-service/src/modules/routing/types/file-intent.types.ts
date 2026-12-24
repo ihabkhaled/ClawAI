@@ -5,6 +5,7 @@ export type FileIntentReason =
   | 'strong_word_with_verb'
   | 'soft_word_with_delivery_verb'
   | 'leading_strong_word'
+  | 'format_alias'
   | 'none';
 
 export interface FileIntentResult {

@@ -66,13 +66,13 @@
       "port": 4007,
       "portSource": "shared-constants",
       "prismaModels": [],
-      "testFiles": 51,
+      "testFiles": 52,
       "testRunner": "vitest"
     },
     {
       "database": "postgresql",
       "dir": "apps/claw-auth-service",
-      "endpointCount": 186,
+      "endpointCount": 190,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -90,6 +90,7 @@
         "AbuseSuspension",
         "BannedDeviceMark",
         "CreditFreeAllowanceUsage",
+        "CreditLateSettle",
         "CreditLedgerEntry",
         "CreditPackage",
         "CreditPackageVersion",
@@ -117,6 +118,7 @@
         "SystemSetting",
         "ThreadJobBudget",
         "ThreadJobBudgetCall",
+        "TokenCallCharge",
         "TokenUsageLedger",
         "TunableSetting",
         "TunableSettingHistory",
@@ -131,16 +133,17 @@
         "UserPlanAssignment",
         "WeightedUsageRecord"
       ],
-      "testFiles": 336,
+      "testFiles": 359,
       "testRunner": "vitest"
     },
     {
       "database": "postgresql",
       "dir": "apps/claw-chat-service",
-      "endpointCount": 85,
+      "endpointCount": 86,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
+        "@claw/shared-convert",
         "@claw/shared-entitlements",
         "@claw/shared-rabbitmq",
         "@claw/shared-settings",
@@ -162,12 +165,13 @@
         "ChatThread",
         "FileDeliveryRecord",
         "MessageAttachment",
+        "PaygPendingFinalize",
         "PromptTemplate",
         "TunableSetting",
         "TunableSettingHistory",
         "TurnCharge"
       ],
-      "testFiles": 549,
+      "testFiles": 701,
       "testRunner": "vitest"
     },
     {
@@ -194,7 +198,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-connector-service",
-      "endpointCount": 31,
+      "endpointCount": 33,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -215,17 +219,21 @@
         "ConnectorProviderDefinition",
         "ModelSyncRun"
       ],
-      "testFiles": 77,
+      "testFiles": 81,
       "testRunner": "vitest"
     },
     {
       "database": "postgresql",
       "dir": "apps/claw-file-generation-service",
-      "endpointCount": 11,
+      "endpointCount": 13,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
+        "@claw/shared-entitlements",
+        "@claw/shared-output-verify",
         "@claw/shared-rabbitmq",
+        "@claw/shared-settings",
+        "@claw/shared-settings-nest",
         "@claw/shared-types",
         "@claw/shared-utilities"
       ],
@@ -236,19 +244,23 @@
       "prismaModels": [
         "FileGeneration",
         "FileGenerationAsset",
-        "FileGenerationEvent"
+        "FileGenerationEvent",
+        "TunableSetting",
+        "TunableSettingHistory"
       ],
-      "testFiles": 27,
+      "testFiles": 63,
       "testRunner": "vitest"
     },
     {
       "database": "postgresql",
       "dir": "apps/claw-file-service",
-      "endpointCount": 43,
+      "endpointCount": 55,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
+        "@claw/shared-convert",
         "@claw/shared-entitlements",
+        "@claw/shared-output-verify",
         "@claw/shared-rabbitmq",
         "@claw/shared-settings",
         "@claw/shared-settings-nest",
@@ -263,12 +275,13 @@
         "DeletedAccount",
         "File",
         "FileChunk",
+        "PaygPendingFinalize",
         "PublishedArtifact",
         "TranscriptionPlatformCost",
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 161,
+      "testFiles": 211,
       "testRunner": "vitest"
     },
     {
@@ -285,18 +298,21 @@
       "port": 4009,
       "portSource": "shared-constants",
       "prismaModels": [],
-      "testFiles": 18,
+      "testFiles": 19,
       "testRunner": "vitest"
     },
     {
       "database": "postgresql",
       "dir": "apps/claw-image-service",
-      "endpointCount": 27,
+      "endpointCount": 42,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
+        "@claw/shared-convert",
         "@claw/shared-entitlements",
         "@claw/shared-rabbitmq",
+        "@claw/shared-settings",
+        "@claw/shared-settings-nest",
         "@claw/shared-types",
         "@claw/shared-utilities"
       ],
@@ -310,21 +326,61 @@
         "ImageGeneration",
         "ImageGenerationAsset",
         "ImageGenerationEvent",
+        "PaygPendingFinalize",
+        "TunableSetting",
+        "TunableSettingHistory",
         "VideoGeneration",
-        "VideoGenerationAsset"
+        "VideoGenerationAsset",
+        "VideoProject",
+        "VideoShot"
       ],
-      "testFiles": 67,
+      "testFiles": 126,
       "testRunner": "vitest"
     },
     {
       "database": "postgresql",
-      "dir": "apps/claw-live-service",
-      "endpointCount": 92,
+      "dir": "apps/claw-incident-service",
+      "endpointCount": 23,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
         "@claw/shared-entitlements",
         "@claw/shared-rabbitmq",
+        "@claw/shared-settings",
+        "@claw/shared-settings-nest",
+        "@claw/shared-types",
+        "@claw/shared-utilities"
+      ],
+      "mongooseModels": [],
+      "name": "claw-incident-service",
+      "port": 4024,
+      "portSource": "shared-constants",
+      "prismaModels": [
+        "FixRequest",
+        "FixSpend",
+        "Incident",
+        "IncidentAudit",
+        "IncidentConfig",
+        "IncidentCounter",
+        "IncidentEvent",
+        "InstallationKey",
+        "TunableSetting",
+        "TunableSettingHistory"
+      ],
+      "testFiles": 41,
+      "testRunner": "vitest"
+    },
+    {
+      "database": "postgresql",
+      "dir": "apps/claw-live-service",
+      "endpointCount": 104,
+      "internalDeps": [
+        "@claw/shared-auth",
+        "@claw/shared-constants",
+        "@claw/shared-entitlements",
+        "@claw/shared-rabbitmq",
+        "@claw/shared-settings",
+        "@claw/shared-settings-nest",
         "@claw/shared-types",
         "@claw/shared-utilities"
       ],
@@ -357,6 +413,10 @@
         "HighlightSourceFetchDay",
         "HighlightSpendReservation",
         "HighlightStageRun",
+        "HighlightTiktokAccount",
+        "HighlightTiktokAppConfig",
+        "HighlightTiktokPost",
+        "HighlightTiktokSend",
         "HighlightTokenHold",
         "HighlightTombstone",
         "HighlightTranscriptSegment",
@@ -384,9 +444,11 @@
         "LiveTranslation",
         "LiveUsageCharge",
         "LiveUsageMonth",
-        "LiveViewerSession"
+        "LiveViewerSession",
+        "TunableSetting",
+        "TunableSettingHistory"
       ],
-      "testFiles": 344,
+      "testFiles": 357,
       "testRunner": "vitest"
     },
     {
@@ -526,7 +588,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-plugin-service",
-      "endpointCount": 63,
+      "endpointCount": 79,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -548,20 +610,27 @@
         "PluginAdminAudit",
         "PluginCatalogEntry",
         "PluginChatConsent",
+        "PluginConnectRequest",
         "PluginConsentRequest",
         "PluginCredential",
         "PluginHostRule",
         "PluginImportAudit",
         "PluginImportDraft",
         "PluginInstall",
+        "PluginInstallTool",
         "PluginInvocation",
+        "PluginOAuthApp",
+        "PluginOAuthAppSlug",
+        "PluginOAuthDiscovery",
         "PluginOAuthState",
+        "PluginRunClaim",
         "PluginSetting",
         "PluginTool",
         "PluginToolConsent",
+        "PluginToolPermission",
         "PluginVersion"
       ],
-      "testFiles": 107,
+      "testFiles": 157,
       "testRunner": "vitest"
     },
     {
@@ -619,7 +688,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-routing-service",
-      "endpointCount": 83,
+      "endpointCount": 84,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -662,7 +731,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 168,
+      "testFiles": 185,
       "testRunner": "vitest"
     },
     {
@@ -763,12 +832,14 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-workspace-service",
-      "endpointCount": 108,
+      "endpointCount": 113,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
         "@claw/shared-entitlements",
         "@claw/shared-rabbitmq",
+        "@claw/shared-settings",
+        "@claw/shared-settings-nest",
         "@claw/shared-types",
         "@claw/shared-utilities"
       ],
@@ -781,10 +852,13 @@
         "AiActionPolicy",
         "AutoSuggestRun",
         "DigestSnapshot",
+        "FileDeliveryReceipt",
         "ImplPromptHandoff",
         "SuggestionDeduplication",
         "SuggestionTriggerRule",
         "SyncCadenceDefault",
+        "TunableSetting",
+        "TunableSettingHistory",
         "UserAutomationPreference",
         "UserDigestPreference",
         "UserEmailSignature",
@@ -806,7 +880,7 @@
         "WorkspaceProviderDefinition",
         "WorkspaceSyncRun"
       ],
-      "testFiles": 141,
+      "testFiles": 147,
       "testRunner": "vitest"
     }
   ]

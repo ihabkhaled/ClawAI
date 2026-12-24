@@ -43,6 +43,13 @@ export const FEATURES_RESEARCH_REVIEW_DATE = '2026-11-30';
  */
 export const FEATURES_LINKS_REVIEW_DATE = '2026-12-04';
 
+/**
+ * The files page was rewritten against the capability matrix (`@claw/shared-types` file/matrix), the
+ * `convert.*` and `delivery.*` setting defaults and the services behind them. Move this only after
+ * re-checking its claims; `files-from-chat-feature-page.test.tsx` pins the formats and the numbers.
+ */
+export const FEATURES_FILES_REVIEW_DATE = '2026-12-22';
+
 const FEATURES_FOUNDATION_CAPABILITIES: ReadonlySet<FeatureCapability> = new Set([
   FeatureCapability.MODEL_ROUTING_AND_ORCHESTRATION,
   FeatureCapability.MEMORY_AND_CONTEXT,
@@ -58,6 +65,9 @@ export function getFeatureCapabilityReviewDate(capability: FeatureCapability): s
   }
   if (capability === FeatureCapability.LINKS_IN_CHAT) {
     return FEATURES_LINKS_REVIEW_DATE;
+  }
+  if (capability === FeatureCapability.FILES_FROM_CHAT) {
+    return FEATURES_FILES_REVIEW_DATE;
   }
   return FEATURES_FOUNDATION_CAPABILITIES.has(capability)
     ? FEATURES_REVIEW_DATE
@@ -125,6 +135,7 @@ export const FEATURES_RELATED_PATHS: Readonly<Record<FeatureCapability, Readonly
     '/use-cases/coding-and-development',
   ],
   [FeatureCapability.FILE_AND_DOCUMENT_HANDLING]: [
+    '/features/files-from-chat',
     '/learn/what-are-structured-ai-outputs',
     '/learn/how-ai-tool-calling-works',
     '/use-cases/structured-data-extraction',
@@ -141,6 +152,7 @@ export const FEATURES_RELATED_PATHS: Readonly<Record<FeatureCapability, Readonly
   ],
   [FeatureCapability.LINKS_IN_CHAT]: [
     '/features/multimodal-ai',
+    '/features/files-from-chat',
     '/features/narrated-research-and-web-crawling',
     '/features/pay-as-you-go-credit',
     '/pricing',
@@ -152,11 +164,15 @@ export const FEATURES_RELATED_PATHS: Readonly<Record<FeatureCapability, Readonly
     '/features/model-routing-and-orchestration',
   ],
   [FeatureCapability.FILES_FROM_CHAT]: [
+    '/features/smart-attachments',
     '/features/file-and-document-handling',
     '/features/conversation-power-tools',
     '/use-cases/structured-data-extraction',
+    '/security-and-privacy',
+    '/pricing',
   ],
   [FeatureCapability.SMART_ATTACHMENTS]: [
+    '/features/files-from-chat',
     '/features/file-and-document-handling',
     '/features/multimodal-ai',
     '/security-and-privacy',

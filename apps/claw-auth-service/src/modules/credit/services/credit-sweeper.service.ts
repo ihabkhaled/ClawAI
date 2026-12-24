@@ -18,6 +18,7 @@ import {
 } from '../constants/credit.constants';
 import { CreditReservationManager } from '../managers/credit-reservation.manager';
 import { CreditGrantService } from './credit-grant.service';
+import { CreditLateSettleService } from './credit-late-settle.service';
 
 /**
  * The two background jobs that keep the wallet honest.
@@ -43,6 +44,7 @@ export class CreditSweeperService {
     private readonly usage: WeightedUsageRepository,
     private readonly reservations: CreditReservationManager,
     private readonly grants: CreditGrantService,
+    private readonly lateSettles: CreditLateSettleService,
   ) {}
 
   /**
@@ -57,14 +59,21 @@ export class CreditSweeperService {
     await this.runLocked(PAYG_SWEEP_LOCK_KEY, 'reservation-sweep', async () => {
       const cutoff = new Date(Date.now() - PAYG_RESERVATION_TTL_MS);
       const expired = await this.usage.findExpiredPaygReservations(cutoff, CREDIT_SWEEP_BATCH_SIZE);
-      if (expired.length === 0) {
-        return;
+      if (expired.length > 0) {
+        this.logger.warn(`sweepExpiredReservations: reclaiming ${String(expired.length)} hold(s)`);
       }
-      this.logger.warn(`sweepExpiredReservations: reclaiming ${String(expired.length)} hold(s)`);
       for (const record of expired) {
         // `release` is idempotent by database state, so a hold another replica
         // settled a moment ago is a no-op rather than a second refund.
         await this.reservations.release(record.reservationId, CREDIT_RELEASE_REASON_TIMEOUT);
+      }
+      // A late settle a crash left PENDING is finished on every tick, also when nothing expired. The
+      // item must be at least one tick old, so a settle being booked right now is not raced.
+      const finished = await this.lateSettles.retryUnfinished(
+        new Date(Date.now() - CREDIT_SWEEP_INTERVAL_MS),
+      );
+      if (finished > 0) {
+        this.logger.warn(`sweepExpiredReservations: finished ${String(finished)} late settle(s)`);
       }
     });
   }

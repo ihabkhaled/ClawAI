@@ -11,6 +11,8 @@ import {
   MAX_TRANSCRIBABLE_AUDIO_BYTES,
   TRANSCRIPTION_CALLS_PER_CANDIDATE,
   TRANSCRIPTION_MAX_PROVIDER_CALLS,
+  TRANSCRIPTION_ORDER_DEFAULT,
+  TRANSCRIPTION_ORDER_OPTIONS,
   TRANSCRIPTION_PROVIDER_TIMEOUT_MS,
   TRANSCRIPTION_RATE_LIMIT_BACKOFF_MS,
   TRANSCRIPTION_REFUSED_PROVIDER_COOLDOWN_MS,
@@ -20,7 +22,11 @@ import {
   STT_HARD_SET_OPTIONS,
   STT_MODEL_ROLE,
 } from '../../files/constants/stt-accuracy.constants';
+import { TRANSCRIPT_FAINT_PEAK_DB } from '../../files/constants/transcript-speech.constants';
 import { CHUNKED_UPLOAD_OPEN_SESSIONS_CEILING } from '../../files/constants/chunked-upload.constants';
+import { fileComposeSettings } from '../../compose/settings/compose.settings';
+import { fileManageSettings } from '../../file-manage/settings/file-manage.settings';
+import { fileTransformSettings } from '../../file-transform/settings/file-transform.settings';
 import { TUNABLE_SETTINGS_SCOPE } from '../constants/tunable-settings.constants';
 
 /**
@@ -41,6 +47,19 @@ const STT_GROUP = 'Speech to text';
  * decision 2026-12-16 ("extra STT cost up to about 2x on affected notes is approved").
  */
 const sttSettings = {
+  sttProviderOrder: defineSetting({
+    key: 'file.stt.providerOrder',
+    type: SettingType.Enum,
+    default: TRANSCRIPTION_ORDER_DEFAULT,
+    options: TRANSCRIPTION_ORDER_OPTIONS,
+    unit: 'choice',
+    description:
+      'Which speech-to-text vendor is asked first, second and third, as the three names in order (gemini-groq-openai: Gemini gemini-transcribe-1, Groq whisper-large-v3-turbo, OpenAI gpt-transcribe). A vendor is used only when its connector is configured; one with no price is passed over for a user upload and never charged. Highlights captions ask the priced vendors that give word times (Gemini, Groq) first; with none priced and configured they are heard without word times, as before.',
+    group: STT_GROUP,
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
   sttHintsEnabled: defineSetting({
     key: 'file.stt.hintsEnabled',
     type: SettingType.Bool,
@@ -97,7 +116,9 @@ const sttSettings = {
     key: 'file.stt.hardLanguageModel',
     type: SettingType.ModelId,
     modelRole: STT_MODEL_ROLE,
-    default: 'gemini-2.5-flash',
+    // gemini-2.5-flash is rerouted by Google since 2026-12-01 (vendor-shutdowns list), so the model
+    // that answers would not be the model that is priced. gemini-3.1-flash-lite has an audio price row.
+    default: 'gemini-3.1-flash-lite',
     unit: 'model',
     description:
       'The speech model tried first for a hard language. It is used only when it is an audio-capable model of the connector catalogue; otherwise the normal order applies. The next model of the normal order follows it.',
@@ -150,7 +171,8 @@ const sttSettings = {
     key: 'file.stt.recheckModel',
     type: SettingType.ModelId,
     modelRole: STT_MODEL_ROLE,
-    default: 'gemini-2.5-flash',
+    // Not the first listener of either language default, and priced for audio (gemini-3-flash-preview).
+    default: 'gemini-3-flash-preview',
     unit: 'model',
     description:
       'The speech model used for the second listening. A different model from the one that made the first transcript is preferred; when none is configured the same one is used. Used only when it is an audio-capable model of the connector catalogue.',
@@ -199,6 +221,21 @@ const sttSettings = {
     unit: 'calls',
     description:
       'The most paid provider calls one transcription job may make while walking the models, retries included. A second listening has its own limit (file.stt.recheckMaxPerJob).',
+    group: STT_GROUP,
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  sttFaintAudioPeakDb: defineSetting({
+    key: 'file.stt.faintAudioPeakDb',
+    type: SettingType.Int,
+    default: TRANSCRIPT_FAINT_PEAK_DB,
+    min: -60,
+    max: -25,
+    step: 1,
+    unit: 'dB',
+    description:
+      'A transcript of only numbers is read as no speech when the loudest sample of the recording is under this level (dBFS), so time marks a model counted over silence or music are not stored as words. A voice reading numbers is far louder. Raise it (towards -25) if invented numbers still get through; lower it (towards -60) if very quiet recordings of real numbers are reported as no speech.',
     group: STT_GROUP,
     appliesAt: SettingAppliesAt.NextRun,
     danger: SettingDanger.Caution,
@@ -378,6 +415,21 @@ const archiveSettings = {
     danger: SettingDanger.Caution,
     failMode: SettingFailMode.Default,
   }),
+  archiveLooseMaxFiles: defineSetting({
+    key: 'file.archive.looseMaxFiles',
+    type: SettingType.Int,
+    default: 10,
+    min: 1,
+    max: 50,
+    step: 1,
+    unit: 'count',
+    description:
+      'The most files "unzip" hands back one by one in a chat reply. An archive with more comes back as one new ZIP.',
+    group: ARCHIVE_GROUP,
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.None,
+    failMode: SettingFailMode.Default,
+  }),
   archiveReplySkippedMaxNames: defineSetting({
     key: 'file.archive.replySkippedMaxNames',
     type: SettingType.Int,
@@ -389,6 +441,176 @@ const archiveSettings = {
     description:
       'How many files that were left out of an archive (unsafe, locked or too deep) a chat reply names. The rest are only counted.',
     group: ARCHIVE_GROUP,
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.None,
+    failMode: SettingFailMode.Default,
+  }),
+} as const;
+
+const LINK_GROUP = 'Links and files';
+
+const linkSettings = {
+  linkMaxDownloadMb: defineSetting({
+    key: 'file.link.maxDownloadMb',
+    type: SettingType.Int,
+    default: 25,
+    min: 1,
+    max: 50,
+    step: 1,
+    unit: 'MB',
+    description:
+      'The largest file taken from a link a user writes in chat ("give me this as png"), and the largest stored file converted on request. A bigger one is refused with that reason. Raising it uses more memory per request. 50 MB is the platform upload limit and the highest allowed.',
+    group: LINK_GROUP,
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  linkSmallerScalePercent: defineSetting({
+    key: 'file.link.smallerScalePercent',
+    type: SettingType.Int,
+    default: 50,
+    min: 10,
+    max: 90,
+    step: 5,
+    unit: '%',
+    description:
+      'The width and height of the copy made when someone asks for a smaller image without giving a size, as a share of the original. 50 halves each side; a lower number makes a smaller copy.',
+    group: LINK_GROUP,
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.None,
+    failMode: SettingFailMode.Default,
+  }),
+  linkPageReadTimeoutMs: defineSetting({
+    key: 'file.link.pageReadTimeoutMs',
+    type: SettingType.Int,
+    default: 5_000,
+    min: 1_000,
+    max: 30_000,
+    step: 500,
+    unit: 'ms',
+    description:
+      'How long a linked or attached web page may take to be turned into text before it is stopped and reported as too complex. Too low and large articles fail; too high and a hostile page keeps a processor busy.',
+    group: LINK_GROUP,
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  linkMaxTableColumns: defineSetting({
+    key: 'file.link.maxTableColumns',
+    type: SettingType.Int,
+    default: 200,
+    min: 10,
+    max: 1_000,
+    step: 10,
+    unit: 'count',
+    description:
+      'The most columns of a linked or attached CSV or workbook put in a converted document; further columns are left out and the reply says so. Too high and a small wide file takes a lot of memory to build and render.',
+    group: LINK_GROUP,
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  linkMaxTableCells: defineSetting({
+    key: 'file.link.maxTableCells',
+    type: SettingType.Int,
+    default: 50_000,
+    min: 1_000,
+    max: 200_000,
+    step: 1_000,
+    unit: 'count',
+    description:
+      'The most table cells (rows times widest row, over every sheet) put in a converted workbook; further rows are left out and the reply says so. Too high and rendering a document takes much longer and much more memory.',
+    group: LINK_GROUP,
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  linkMaxDocumentTableCells: defineSetting({
+    key: 'file.link.maxDocumentTableCells',
+    type: SettingType.Int,
+    default: 10_000,
+    min: 1_000,
+    max: 50_000,
+    step: 1_000,
+    unit: 'count',
+    description:
+      'The most table cells put in a converted PDF, Word or HTML document; further rows are left out and the reply says so. About 25 KB of renderer memory per cell for a PDF, so too high can take the renderer down.',
+    group: LINK_GROUP,
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  linkMaxRenderChars: defineSetting({
+    key: 'file.link.maxRenderChars',
+    type: SettingType.Int,
+    default: 500_000,
+    min: 10_000,
+    max: 900_000,
+    step: 10_000,
+    unit: 'characters',
+    description:
+      'The most characters of a source handed to the document renderer; the end is cut and the reply says so. file-generation-service accepts at most 1,000,000, and long documents render slowly.',
+    group: LINK_GROUP,
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  linkMaxImageSidePx: defineSetting({
+    key: 'file.link.maxImageSidePx',
+    type: SettingType.Int,
+    default: 10_000,
+    min: 1_000,
+    max: 16_000,
+    step: 500,
+    unit: 'pixels',
+    description:
+      'The widest and tallest an image converted or resized from chat may be. An asked size over it is cut down to it, keeping the shape; a plain conversion of a bigger picture is refused. Raising it costs memory.',
+    group: LINK_GROUP,
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  linkMaxImageMegapixels: defineSetting({
+    key: 'file.link.maxImageMegapixels',
+    type: SettingType.Int,
+    default: 40,
+    min: 1,
+    max: 100,
+    step: 1,
+    unit: 'megapixels',
+    description:
+      'The most pixels, in millions, an image converted or resized from chat may have. Each pixel costs about 4 bytes of memory while it is made, so a higher limit needs more memory.',
+    group: LINK_GROUP,
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  linkImageTimeoutSeconds: defineSetting({
+    key: 'file.link.imageTimeoutSeconds',
+    type: SettingType.Int,
+    default: 30,
+    min: 5,
+    max: 120,
+    step: 5,
+    unit: 'seconds',
+    description:
+      'How long one image conversion or resize may run before it is stopped and reported as failed. Too low and large pictures fail; too high and a hostile file holds memory longer.',
+    group: LINK_GROUP,
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  linkDownloadTimeoutMs: defineSetting({
+    key: 'file.link.downloadTimeoutMs',
+    type: SettingType.Int,
+    default: 20_000,
+    min: 3_000,
+    max: 60_000,
+    step: 1_000,
+    unit: 'ms',
+    description:
+      'How long one linked file or page may take to download before the request is answered as timed out. Too low and slow sites fail; too high and a silent server holds the chat turn.',
+    group: LINK_GROUP,
     appliesAt: SettingAppliesAt.Live,
     danger: SettingDanger.None,
     failMode: SettingFailMode.Default,
@@ -413,4 +635,78 @@ export const fileSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
   }),
   ...sttSettings,
   ...archiveSettings,
+  ...linkSettings,
+  ...fileManageSettings,
+  ...fileTransformSettings,
+  ...fileComposeSettings,
+  paygFinalizeRetryBaseDelayMs: defineSetting({
+    key: 'file.paygFinalizeRetryBaseDelayMs',
+    type: SettingType.Int,
+    default: 2_000,
+    min: 500,
+    max: 60_000,
+    unit: 'ms',
+    description:
+      'How long file-service waits before it sends a settle again when auth-service has not confirmed it. The wait doubles after every failed try, up to the longest wait. Too short hammers an auth-service that is already struggling; too long leaves a finished call unbilled for longer. A settle is never given up.',
+    group: 'Credit',
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  paygFinalizeRetryMaxDelayMs: defineSetting({
+    key: 'file.paygFinalizeRetryMaxDelayMs',
+    type: SettingType.Int,
+    default: 300_000,
+    min: 5_000,
+    max: 3_600_000,
+    unit: 'ms',
+    description:
+      'The longest wait between two tries of one unconfirmed settle in file-service. A settle is never dropped, so it keeps coming back at this pace until auth-service books it.',
+    group: 'Credit',
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  paygFinalizeRetryMaxPending: defineSetting({
+    key: 'file.paygFinalizeRetryMaxPending',
+    type: SettingType.Int,
+    default: 5_000,
+    min: 100,
+    max: 100_000,
+    unit: 'settles',
+    description:
+      'Most unconfirmed settles one file-service process keeps waiting for a retry in memory. Past it a settle waits in the database and is sent by the periodic sweep, so it is not lost.',
+    group: 'Credit',
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  paygFinalizeReplayIntervalMs: defineSetting({
+    key: 'file.paygFinalizeReplayIntervalMs',
+    type: SettingType.Int,
+    default: 60_000,
+    min: 5_000,
+    max: 3_600_000,
+    unit: 'ms',
+    description:
+      'How often file-service sweeps its database for settles that auth-service has not booked and no process is retrying (ones past the memory limit, or left by another replica). Each sweep sends the oldest ones first. Too short repeats work against a struggling auth-service; too long leaves a finished call unbilled for longer.',
+    group: 'Credit',
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  paygFinalizeReplayBatchSize: defineSetting({
+    key: 'file.paygFinalizeReplayBatchSize',
+    type: SettingType.Int,
+    default: 50,
+    min: 1,
+    max: 1_000,
+    unit: 'settles',
+    description:
+      'Most settles file-service sends in one sweep of its database, oldest first. A bigger batch clears a backlog faster and loads auth-service more.',
+    group: 'Credit',
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
 });

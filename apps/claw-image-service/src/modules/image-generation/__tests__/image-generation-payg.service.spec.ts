@@ -5,6 +5,8 @@ import type { RabbitMQService } from '@claw/shared-rabbitmq';
 
 import { BusinessException } from '../../../common/errors';
 import { IMAGE_CREDIT_FAILURE_MESSAGE } from '../constants/image-payg.constants';
+import { contentSafetyStub } from '../../content-safety/__tests__/fixtures/content-safety.fixture';
+import { mediaSettingsStub } from './fixtures/media-settings.fixture';
 import { ImageGenerationService } from '../services/image-generation.service';
 import type { ImageExecutionManager } from '../managers/image-execution.manager';
 import type { ImageGenerationEventsService } from '../services/image-generation-events.service';
@@ -42,6 +44,8 @@ describe('ImageGenerationService — PAYG credit failures (U4)', () => {
       events as unknown as ImageGenerationEventsService,
       { publish: vi.fn().mockResolvedValue(undefined) } as unknown as RabbitMQService,
       { assertCanGenerate: vi.fn().mockResolvedValue(undefined) } as never,
+      mediaSettingsStub(),
+      contentSafetyStub(),
     );
   });
 

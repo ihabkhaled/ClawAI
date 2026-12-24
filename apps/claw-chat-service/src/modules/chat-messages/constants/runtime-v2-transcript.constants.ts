@@ -68,25 +68,6 @@ export const RUNTIME_V2_TRANSCRIPT_CLIP_STEPS = [
   { strings: RUNTIME_V2_TRANSCRIPT_IDENTITY_CHARACTERS, elements: 0 },
 ] as const;
 
-// How many of the most recent transcript entries survive intent filtering.
-//
-// The thread filter keeps a message only when it shares ~45% of its tokens with
-// the current question, then caps the survivors at four. That is reasonable for
-// ordinary chat history and exactly wrong for an agent's working memory: a tool
-// result shares almost no words with "list scripts/ and tell me what claw.sh
-// does", so the entire transcript was dropped before it reached the model and
-// the agent kept reissuing calls it had already made. The trail is kept whole
-// up to this bound, which covers a full tool budget of request/result pairs.
-//
-// This bound has to track the effort budget, and it stopped doing so. It was
-// sized for the legacy 40-turn run; ULTRA now buys 100 model turns and 250 tool
-// calls. At two entries per step — request and result — 24 entries remembered
-// only twelve steps, so a feature-scale run on a large monorepo forgot its
-// early discovery and re-read files it had already read. A live run was
-// observed reading one file six times in a row and then dying of the turn
-// budget without writing anything. Sized for the whole ceiling instead.
-export const RUNTIME_V2_TRANSCRIPT_RETAINED_ENTRIES = 200;
-
 // Context budget for an agent continuation, in tokens.
 //
 // The default is 4096, and the assembler truncates the whole prompt to
@@ -144,13 +125,3 @@ export const RUNTIME_V2_MAX_OUTPUT_TOKENS = 32_768;
  * against any window worth using.
  */
 export const RUNTIME_V2_OUTPUT_RESERVE_TOKENS = 8_192;
-
-/**
- * How much conversation the first turn of an agent run reads.
- *
- * Twenty, which is what the loop has always used. It is far short of chat's
- * 400, and that difference is deliberate for now: raising it changes the token
- * cost of every agent run and belongs to a batch that can measure it, not to
- * the one that moved the loop onto the shared gateway.
- */
-export const RUNTIME_V2_FIRST_TURN_HISTORY_MESSAGES = 20;

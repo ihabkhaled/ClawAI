@@ -196,8 +196,16 @@ export type UseAdminPluginCatalogReturn = {
   errorMessage: string | null;
 };
 
+/** The admin text of one plugin setting in the viewer's language; null when none is written. */
+export type PluginSettingText = {
+  title: string | null;
+  description: string | null;
+  unit: string | null;
+};
+
 export type UseAdminPluginSettingsReturn = {
   settings: PluginSettingView[];
+  texts: Record<string, PluginSettingText>;
   draft: PluginSettingsDraft;
   errors: Record<string, string>;
   setDraftValue: (key: string, value: string | boolean) => void;
@@ -223,6 +231,7 @@ export type AdminPluginCatalogRowProps = {
 
 export type AdminPluginSettingRowProps = {
   setting: PluginSettingView;
+  text?: PluginSettingText;
   value: string | boolean;
   error: string | undefined;
   onChange: (key: string, value: string | boolean) => void;

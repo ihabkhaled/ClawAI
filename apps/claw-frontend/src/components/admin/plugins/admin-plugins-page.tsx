@@ -8,8 +8,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ADMIN_CURATION_ROUTE } from '@/constants/plugin-admin-curation.constants';
 import { AdminPluginsTab } from '@/enums/admin-plugins-tab.enum';
 import { useAdminPluginsPage } from '@/hooks/plugins/use-admin-plugins-page';
+import { parseAdminPluginsTab } from '@/utilities/plugin-admin-tab.utility';
 
 import { AdminPluginCatalogTab } from './admin-plugin-catalog-tab';
+import { AdminPluginOAuthAppsTab } from './admin-plugin-oauth-apps-tab';
 import { AdminPluginSettingsTab } from './admin-plugin-settings-tab';
 
 /** /admin/plugins (PLUGINS_ADMIN): the catalog kill switches and the PluginSetting rows. */
@@ -30,9 +32,7 @@ export function AdminPluginsPage(): React.ReactElement {
       <Tabs
         value={page.tab}
         onValueChange={(value) => {
-          page.setTab(
-            value === AdminPluginsTab.Settings ? AdminPluginsTab.Settings : AdminPluginsTab.Catalog,
-          );
+          page.setTab(parseAdminPluginsTab(value));
         }}
       >
         <TabsList>
@@ -42,12 +42,18 @@ export function AdminPluginsPage(): React.ReactElement {
           <TabsTrigger value={AdminPluginsTab.Settings}>
             {t('pluginsInstall.admin.tabSettings')}
           </TabsTrigger>
+          <TabsTrigger value={AdminPluginsTab.OAuthApps}>
+            {t('pluginConnect.admin.tab')}
+          </TabsTrigger>
         </TabsList>
         <TabsContent value={AdminPluginsTab.Catalog} className="mt-4">
           <AdminPluginCatalogTab catalog={page.catalog} t={t} />
         </TabsContent>
         <TabsContent value={AdminPluginsTab.Settings} className="mt-4">
           <AdminPluginSettingsTab settings={page.settings} t={t} />
+        </TabsContent>
+        <TabsContent value={AdminPluginsTab.OAuthApps} className="mt-4">
+          <AdminPluginOAuthAppsTab />
         </TabsContent>
       </Tabs>
     </div>

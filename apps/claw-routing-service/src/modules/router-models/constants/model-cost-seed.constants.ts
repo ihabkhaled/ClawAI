@@ -7,6 +7,11 @@ import {
   MODEL_COST_CORRECTIONS_V20,
   MODEL_COST_NEW_ENTRIES_V20,
 } from './model-cost-seed-corrections.constants';
+import {
+  MODEL_COST_CORRECTIONS_V22,
+  MODEL_COST_NEW_ENTRIES_V22,
+} from './model-cost-seed-media.constants';
+import { MODEL_COST_NEW_ENTRIES_V22_IMAGE } from './model-cost-seed-image.constants';
 
 /// Identity of the first-install price bootstrap. Bumping the version re-runs
 /// the seed; changing the payload without bumping it is a checksum mismatch,
@@ -107,8 +112,19 @@ import {
 /// v21 (2026-12-10): adds the missing cache-write rate to seven direct OpenAI GPT-6 rows entered by
 /// an administrator (`MODEL_COST_CACHE_WRITE_FILLS_V21`). It fills an empty field only; no other rate
 /// changes. docs/changes/2026-12-10-gpt6-cache-write-rate.md.
-export const MODEL_COST_SEED_NAME = 'model-cost-list-prices-2026-v21';
-export const MODEL_COST_SEED_VERSION = 21;
+///
+/// v22 (2026-12-24): video prices by size (`<model>@<height>p`: Omni 1.2 at 360p to 4K, Grok video at
+/// 480p to 1080p), the bare Grok video rows corrected to their 720p price (the size the adapter sends,
+/// REVIEW item 2), Grok 1.5 Lite, Lyria 4, speech through OpenRouter, transcription (Gemini, OpenAI,
+/// Groq, xAI) and Gemini Decision. Sources and dates are on each row in
+/// `model-cost-seed-media.constants.ts`. Pictures (`model-cost-seed-image.constants.ts`): the OpenAI 2.6 image models flare
+/// and sunburst, per image at high ($0.05268) and `@low` ($0.02472), from OpenAI's model page read 2026-12-24.
+///
+/// v23 (2026-12-24): `gpt-5.6-sol` was seeded below OpenAI's price. Now $5 in, $0.50 cached, $6.25 cache
+/// write, $30 out per M; above 272K input $10 / $1 / $45 (developers.openai.com/api/docs/pricing and
+/// /models/gpt-5.6-sol, read 2026-12-24). The seeded row is superseded; an administrator's price stays.
+export const MODEL_COST_SEED_NAME = 'model-cost-list-prices-2026-v23';
+export const MODEL_COST_SEED_VERSION = 23;
 
 /// Next in routing-service's 740_040_00N advisory-lock block (001 = deployment
 /// backfill, 002 = router chain). Distinct from payment-service's 740_018_001
@@ -379,8 +395,8 @@ const LISTED_COST_SEED_ENTRIES: readonly ModelCostSeedEntry[] = Object.freeze([
   // row) and auth may hold that answer in its 300 s cache. The flag publishes
   // `routing.model_cost.published` for them when the gap is filled.
   //
-  // An UNKNOWN Grok image model (e.g. grok-imagine-image-quality) is metered by
-  // image-service against the dearest row here, grok-imagine-image-2.0.
+  // A Grok image model with NO row here is refused by image-service (never
+  // metered on a cheaper row); -quality has its own row below.
   Object.freeze({
     provider: 'GROK',
     modelKey: 'grok-imagine-image',
@@ -1392,10 +1408,10 @@ const LISTED_COST_SEED_ENTRIES: readonly ModelCostSeedEntry[] = Object.freeze([
   Object.freeze({
     provider: 'OPENAI',
     modelKey: 'gpt-5.6-sol',
-    inputPerMillionMicroUsd: 4_000_000,
-    cachedInputPerMillionMicroUsd: 400_000,
-    outputPerMillionMicroUsd: 20_000_000,
-    reasoningPerMillionMicroUsd: 20_000_000,
+    inputPerMillionMicroUsd: 5_000_000,
+    cachedInputPerMillionMicroUsd: 500_000,
+    outputPerMillionMicroUsd: 30_000_000,
+    reasoningPerMillionMicroUsd: 30_000_000,
     cacheWritePerMillionMicroUsd: null,
     costClass: CostClass.PREMIUM,
     replacesFallbackRate: true,
@@ -1774,7 +1790,9 @@ const LISTED_COST_SEED_ENTRIES: readonly ModelCostSeedEntry[] = Object.freeze([
 export const MODEL_COST_SEED_ENTRIES: readonly ModelCostSeedEntry[] = Object.freeze([
   ...applySeedCorrections(
     [...LISTED_COST_SEED_ENTRIES, ...buildAggregatorCostSeedEntries(AGGREGATOR_COST_ROWS)],
-    MODEL_COST_CORRECTIONS_V20,
+    [...MODEL_COST_CORRECTIONS_V20, ...MODEL_COST_CORRECTIONS_V22],
   ),
   ...MODEL_COST_NEW_ENTRIES_V20,
+  ...MODEL_COST_NEW_ENTRIES_V22,
+  ...MODEL_COST_NEW_ENTRIES_V22_IMAGE,
 ]);

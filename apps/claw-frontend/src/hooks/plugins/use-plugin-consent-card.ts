@@ -7,16 +7,13 @@ import { secondsLeft } from '@/utilities/plugin-consent-card.utility';
 
 /**
  * One consent card's behaviour: a countdown that ends at the request deadline (the buttons then
- * go away and the server has already declined it), a second confirmation before "Always allow"
- * on a tool that can delete things, and keyboard handling. Deny takes the first focus, so a
- * stray Enter never approves anything; Escape denies, or steps back out of the confirmation.
+ * go away and the server has already declined it) and keyboard handling. Deny takes the first
+ * focus, so a stray Enter never approves anything; Escape denies.
  */
 export function usePluginConsentCard({ request, onDecide, onExpired }: UsePluginConsentCardArgs) {
   const [remaining, setRemaining] = useState(() => secondsLeft(request.expiresAt, Date.now()));
-  const [confirming, setConfirming] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const denyRef = useRef<HTMLButtonElement>(null);
-  const confirmRef = useRef<HTMLButtonElement>(null);
   const expired = remaining <= 0;
 
   useEffect(() => {
@@ -38,9 +35,8 @@ export function usePluginConsentCard({ request, onDecide, onExpired }: UsePlugin
   }, [request.expiresAt, onExpired]);
 
   useEffect(() => {
-    const target = confirming ? confirmRef.current : denyRef.current;
-    target?.focus();
-  }, [confirming, expired]);
+    denyRef.current?.focus();
+  }, [expired]);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -52,46 +48,26 @@ export function usePluginConsentCard({ request, onDecide, onExpired }: UsePlugin
         return;
       }
       event.stopPropagation();
-      if (confirming) {
-        setConfirming(false);
-      } else {
-        onDecide(request.id, { choice: PluginConsentChoice.Deny });
-      }
+      onDecide(request.id, { choice: PluginConsentChoice.Deny });
     };
     root.addEventListener('keydown', onKeyDown);
     return () => {
       root.removeEventListener('keydown', onKeyDown);
     };
-  }, [confirming, onDecide, request.id]);
+  }, [onDecide, request.id]);
 
   const choose = useCallback(
     (choice: PluginConsentChoice): void => {
-      if (choice === PluginConsentChoice.AlwaysAllow && request.options.alwaysNeedsConfirmation) {
-        setConfirming(true);
-        return;
-      }
       onDecide(request.id, { choice });
     },
-    [onDecide, request.id, request.options.alwaysNeedsConfirmation],
+    [onDecide, request.id],
   );
-
-  const confirmAlways = useCallback((): void => {
-    onDecide(request.id, { choice: PluginConsentChoice.AlwaysAllow, confirmDestructive: true });
-  }, [onDecide, request.id]);
-
-  const back = useCallback((): void => {
-    setConfirming(false);
-  }, []);
 
   return {
     remaining,
     expired,
-    confirming,
     rootRef,
     denyRef,
-    confirmRef,
     choose,
-    confirmAlways,
-    back,
   };
 }

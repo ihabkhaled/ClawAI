@@ -11,6 +11,7 @@ import { AttachmentFilePreview } from './attachment-file-preview';
 import { AttachmentMediaPreview } from './attachment-media-preview';
 import { AttachmentPlaceholder } from './attachment-placeholder';
 import { AttachmentThumbnail } from './attachment-thumbnail';
+import { DeliveredFileFrame } from './delivered-file-frame';
 
 // Asks once (cached) whether the attachment is an archive before drawing it:
 // the thumbnail downloads the file's bytes, which for a 50 MB file is exactly
@@ -19,7 +20,10 @@ import { AttachmentThumbnail } from './attachment-thumbnail';
 // type — a voice note, a video note, a PDF and a docx all rendered the
 // browser's broken-image glyph, because their bytes are not decodable as an
 // image. Metadata (mimeType) decides the real kind before anything renders.
-export function MessageAttachmentItem({ fileId }: MessageAttachmentItemProps): React.ReactElement {
+export function MessageAttachmentItem({
+  fileId,
+  isDelivered = false,
+}: MessageAttachmentItemProps): React.ReactElement {
   const ctrl = useMessageAttachmentItem(fileId);
   const meta = useAttachmentFileMeta(fileId);
 
@@ -28,14 +32,21 @@ export function MessageAttachmentItem({ fileId }: MessageAttachmentItemProps): R
   }
   if (ctrl.listing !== undefined) {
     return (
-      <ArchiveAttachmentCard
-        listing={ctrl.listing}
-        rejection={ctrl.rejection}
-        isExpanded={ctrl.isExpanded}
-        onToggle={ctrl.toggleExpanded}
-        passwordPrompt={ctrl.passwordPrompt}
-        t={ctrl.t}
-      />
+      <DeliveredFileFrame
+        fileId={fileId}
+        filename={ctrl.listing.filename}
+        isDelivered={isDelivered}
+      >
+        <ArchiveAttachmentCard
+          listing={ctrl.listing}
+          // An archive the chat locked on request is finished work, not a refused upload.
+          rejection={isDelivered ? null : ctrl.rejection}
+          isExpanded={ctrl.isExpanded}
+          onToggle={ctrl.toggleExpanded}
+          passwordPrompt={ctrl.passwordPrompt}
+          t={ctrl.t}
+        />
+      </DeliveredFileFrame>
     );
   }
   if (meta.file === undefined) {
@@ -54,7 +65,14 @@ export function MessageAttachmentItem({ fileId }: MessageAttachmentItemProps): R
   const kind = getAttachmentPreviewKind(meta.file.mimeType, meta.file.filename);
   if (kind === AttachmentPreviewKind.Image) {
     return isThumbnailableImage(meta.file) ? (
-      <AttachmentThumbnail fileId={fileId} filename={meta.file.filename} />
+      <DeliveredFileFrame
+        fileId={fileId}
+        filename={meta.file.filename}
+        isDelivered={isDelivered}
+        showsName
+      >
+        <AttachmentThumbnail fileId={fileId} filename={meta.file.filename} />
+      </DeliveredFileFrame>
     ) : (
       <AttachmentFilePreview
         fileId={fileId}
@@ -66,13 +84,21 @@ export function MessageAttachmentItem({ fileId }: MessageAttachmentItemProps): R
   }
   if (kind === AttachmentPreviewKind.Audio || kind === AttachmentPreviewKind.Video) {
     return (
-      <AttachmentMediaPreview
+      <DeliveredFileFrame
         fileId={fileId}
         filename={meta.file.filename}
-        mimeType={meta.file.mimeType}
-        kind={kind}
-        media={meta.file.extractionMetadata?.media}
-      />
+        isDelivered={isDelivered}
+        showsName
+      >
+        <AttachmentMediaPreview
+          fileId={fileId}
+          filename={meta.file.filename}
+          mimeType={meta.file.mimeType}
+          kind={kind}
+          media={meta.file.extractionMetadata?.media}
+          isDelivered={isDelivered}
+        />
+      </DeliveredFileFrame>
     );
   }
   return (

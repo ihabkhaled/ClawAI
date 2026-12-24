@@ -364,11 +364,14 @@
       ]
     },
     {
-      "consumers": [],
+      "consumers": [
+        "claw-audit-service"
+      ],
       "key": "AUDIT_EVENT",
       "pattern": "audit.event",
       "producers": [
-        "claw-research-service"
+        "claw-research-service",
+        "claw-workspace-service"
       ]
     },
     {
@@ -1225,12 +1228,11 @@
       ]
     },
     {
-      "consumers": [
-        "claw-chat-service"
-      ],
+      "consumers": [],
       "key": "MESSAGE_ROUTED",
       "pattern": "message.routed",
       "producers": [
+        "claw-chat-service",
         "claw-routing-service"
       ]
     },
@@ -1505,7 +1507,8 @@
       "key": "USER_DELETED",
       "pattern": "user.deleted",
       "producers": [
-        "claw-auth-service"
+        "claw-auth-service",
+        "claw-incident-service"
       ]
     },
     {

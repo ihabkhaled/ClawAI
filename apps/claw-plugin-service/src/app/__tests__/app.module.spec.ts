@@ -22,6 +22,8 @@ describe('Plugin AppModule', () => {
       await import('../../modules/account-deletion/account-deletion.module');
     const { SeedingModule } = await import('../../modules/seeding/seeding.module');
     const { HealthModule } = await import('../../modules/health/health.module');
+    const { AgentToolsModule } = await import('../../modules/agent-tools/agent-tools.module');
+    const { RuntimeModule } = await import('../../modules/runtime/runtime.module');
     const imports = Reflect.getMetadata('imports', AppModule) as unknown[];
     const providers = Reflect.getMetadata('providers', AppModule) as Array<{
       useExisting?: unknown;
@@ -35,8 +37,10 @@ describe('Plugin AppModule', () => {
         AccountDeletionModule,
         SeedingModule,
         HealthModule,
+        AgentToolsModule,
       ]),
     );
+    expect(imports.indexOf(AgentToolsModule)).toBe(imports.indexOf(RuntimeModule) + 1);
     expect(providers.some((provider) => provider.useExisting === PermissionGuard)).toBe(true);
   });
 

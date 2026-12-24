@@ -65,6 +65,18 @@ Page-by-page `crawl_progress` stays live and is not appended as a persisted
 narration item; the saved log should contain milestones and a final crawl count,
 not one entry per fetched page.
 
+## 3a. The language lane
+
+Every line of the work log is in the app's language and the answer in the newest message's
+([ADR-323](../docs/13-adr/adr-323-the-work-log-speaks-the-apps-language-the-answer-the-messages.md)). One language proves nothing: the fault shows after a change of language.
+
+1. Send `Accept-Language: <app locale>` with the message, as the page does.
+2. Per app locale try: a question in the same language; a question in another one; two turns in language A, then one in
+   language B; a name or number alone ("iphone 18"); a request that names a language; a small file.
+3. Write the expected language of the log and of the answer first, then read `metadata.narration[].text` and the answer.
+4. Count the lines left out: `harness: ... its line is left out` in the chat-service log. Many of them mean the prompt is
+   not followed, not that the turn is fine.
+
 ## 3b. The page-read line (ADR-121 addendum 2)
 
 With a sidecar profile enabled and a page the plain fetch cannot read, the log must contain

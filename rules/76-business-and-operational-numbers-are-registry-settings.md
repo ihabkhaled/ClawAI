@@ -57,6 +57,8 @@ operator would flip. It does **not** apply to the things in "Constants that stay
 12. **A number owned by two services is one key, in one service.** The other reads it through that service's API or event,
     or both services convert it in the same change with one owner named. Two copies of one number is the defect this rule
     was written for.
+    A program with no database (the convert worker) defines its settings in a shared package; the service that calls it hosts them and sends
+    the values with each request. It never reads them from env and never keeps a second default.
 13. **The ratchet.** Every tunable-looking constant that already exists is frozen in
     `tools/tunables/baseline/<workspace>.json`. A **new** one fails the commit unless it is a registry key or carries an
     invariant note. **Retuning a baselined value fails** with "make it a setting". The baseline only shrinks.

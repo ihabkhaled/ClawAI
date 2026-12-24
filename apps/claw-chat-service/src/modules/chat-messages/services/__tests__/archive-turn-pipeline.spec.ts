@@ -6,6 +6,8 @@ import { RabbitMQService } from '@claw/shared-rabbitmq';
 import { ArchiveTurnManager } from '../../managers/archive-turn.manager';
 import { ChatExecutionManager } from '../../managers/chat-execution.manager';
 import { ContextAssemblyManager } from '../../managers/context-assembly.manager';
+import { LinkFileTurnManager } from '../../managers/link-file-turn.manager';
+import { FileTurnManager } from '../../../file-turn/managers/file-turn.manager';
 import { ChatMessagesRepository } from '../../repositories/chat-messages.repository';
 import { ChatThreadsRepository } from '../../../chat-threads/repositories/chat-threads.repository';
 import { NarrationService } from '../narration.service';
@@ -81,7 +83,9 @@ describe('a routed turn about an uploaded archive', () => {
             update: vi.fn(async () => {}),
           },
         },
+        FileTurnManager,
         { provide: ArchiveTurnManager, useValue: { handle } },
+        { provide: LinkFileTurnManager, useValue: { handle: async () => null } },
         {
           provide: AccessControlService,
           useValue: { assertCanSendMessage: vi.fn(async () => null) },

@@ -10,6 +10,8 @@
  */
 
 /** Broadcast channel. Every replica listens and aborts its own run if it has one. */
+import { FILE_WORK_LOOK_MAX_MS } from '../../file-turn/constants/file-turn.constants';
+
 export const STREAM_CANCEL_CHANNEL = 'claw:chat:cancel';
 
 /**
@@ -35,11 +37,16 @@ export const STREAM_CANCEL_ACTIVE_TTL_SECONDS = 3600;
  * A Stop pressed while research runs must also stop the answer that follows it. Research runs on the
  * replica that took the HTTP request; the answer runs on whichever replica consumes the RabbitMQ job.
  * So research leaves this marker, and the next `register` for the thread (on any replica) consumes it
- * and starts already aborted, through the normal cancel path. Short, so a turn whose answer never
- * registers cannot stop the user's next message.
+ * and starts already aborted, through the normal cancel path. A safety net, not a business number: the
+ * next message of the thread clears it (`forgetCarriedStop`), so it only has to outlast the wait between
+ * the Stop and the turn that reaches this service. It was 20 s, and a Stop pressed while routing read the
+ * message (up to 25 s, FILE_WORK_LOOK_MAX_MS) was gone before the turn arrived: the answer was made as if
+ * nobody had pressed it (found in a browser, 2026-12-23). Short enough that a turn whose answer never
+ * registers cannot stop the user's next message for long.
  */
 export const STREAM_CANCEL_CARRY_KEY_PREFIX = 'claw:chat:stop-carry:';
-export const STREAM_CANCEL_CARRY_TTL_SECONDS = 20;
+// invariant(math): four times routing's longest read, so it outlasts the read, the queue and a slow start; the next message clears it either way.
+export const STREAM_CANCEL_CARRY_TTL_SECONDS = (FILE_WORK_LOOK_MAX_MS / 1000) * 4;
 
 /** Abort message when `register` replaces a run on the same key: not a user Stop, so never carried. */
 export const STREAM_RUN_REPLACED_MESSAGE = 'Replaced by a newer run on the same thread';

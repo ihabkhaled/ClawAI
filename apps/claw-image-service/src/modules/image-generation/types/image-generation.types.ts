@@ -113,6 +113,8 @@ export type ImageSuccessorSpawner = (
 export type ImageAttemptOptions = {
   /** In-memory reference from the send; absent on a retry, which reads the stored one. */
   reference?: ImageReference;
+  /** In-memory extra references from the send; absent on a retry, which reads the stored ones. */
+  additionalReferences?: ImageReference[];
   /** Validated mask from the send; absent on a retry, which reads the stored one. */
   mask?: ImageReference;
   /** AUTO only: creates and links the next attempt when this one fails. */
@@ -127,6 +129,8 @@ export type ImageFallbackChainState = {
   requiresEdit: boolean;
   /** A masked edit: only mask-capable providers may take it over. */
   requiresMask: boolean;
+  /** Pictures attached (main reference plus extras): a provider that takes fewer is skipped. */
+  referenceCount: number;
 };
 
 /**
@@ -179,6 +183,12 @@ export type GenerateImageParams = {
    */
   referenceFileId?: string;
   /**
+   * Further pictures beside the main reference (up to `media.image.referenceMax` in total).
+   * An upload carries its file-service id so a retry reads it back; bare base64 is stored as the
+   * owner's file first, like the main reference.
+   */
+  additionalReferences?: ImageAdditionalReferenceInput[];
+  /**
    * The user's own words when chat-service rewrote `prompt` for a reference
    * image (pack §79). Stored on the row for debugging; never sent upstream.
    */
@@ -189,6 +199,13 @@ export type GenerateImageParams = {
    * cannot apply a mask.
    */
   maskFileId?: string;
+};
+
+/** One extra reference picture of a send: bytes, their type, and the file-service id when it is an upload. */
+export type ImageAdditionalReferenceInput = {
+  base64: string;
+  mimeType?: string;
+  fileId?: string;
 };
 
 /**
@@ -224,6 +241,12 @@ export type ExecuteImageInput = {
   style?: string;
   referenceImageBase64?: string;
   referenceImageMimeType?: string;
+  /**
+   * More pictures beside the main reference, in the order the user attached them. The most one
+   * attempt carries is the lower of the provider's own limit and `media.image.referenceMax`;
+   * more is refused (`TOO_MANY_REFERENCES`), never cut.
+   */
+  additionalReferences?: readonly ImageReference[];
   /** Validated PNG alpha mask; only a mask-capable provider (OpenAI edits) receives it. */
   maskImageBase64?: string;
   /** Receives local-runtime progress (ComfyUI, SD WebUI) while the call runs. */

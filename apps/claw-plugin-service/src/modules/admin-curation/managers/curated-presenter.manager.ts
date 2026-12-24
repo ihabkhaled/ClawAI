@@ -83,8 +83,9 @@ export class CuratedPresenterManager {
     if (auth?.kind !== AuthKind.OAUTH2_PKCE) return null;
     const { authorizeUrl, tokenUrl, scopes, clientId } = auth.oauth;
     return {
-      authorizeUrl,
-      tokenUrl,
+      // An empty address means "found from the server's own metadata when a user connects".
+      authorizeUrl: authorizeUrl ?? '',
+      tokenUrl: tokenUrl ?? '',
       scopes: [...scopes],
       ...(clientId === undefined ? {} : { clientId }),
     };

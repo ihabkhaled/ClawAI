@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 
 import type { ToastData } from '@/components/ui/use-toast';
@@ -80,6 +81,8 @@ import type {
   ComposerQuoteChipsProps,
   ComposerToolbarProps,
   ModelSelection,
+  VirtualizedMessagesFooterProps,
+  VirtualizedMessagesFooterRenderProps,
   VirtualizedMessagesProps,
 } from './component.types';
 import type { OrchestrationContextPackPayload } from './composer-context.types';
@@ -1016,6 +1019,12 @@ export type UseSidebarControllerReturn = {
   items: SidebarItem[];
 };
 
+export type UseDrawerLinkReturn = {
+  /** True while the drawer is open: the link takes over the drawer's history entry. */
+  replace: boolean;
+  onClick: (event: MouseEvent<HTMLAnchorElement>) => void;
+};
+
 export type UseSidebarNavItemStateReturn = {
   expanded: boolean;
   toggle: () => void;
@@ -1298,7 +1307,8 @@ export type UseVirtualizedMessagesControllerReturn = {
   renderItems: MessageRenderItem[];
   itemContent: (index: number, item: MessageRenderItem) => React.ReactElement;
   headerContent: () => React.ReactElement | null;
-  footerContent: () => React.ReactElement | null;
+  footerContent: (props: VirtualizedMessagesFooterRenderProps) => React.ReactElement | null;
+  footerContext: VirtualizedMessagesFooterProps;
   handleFollowOutput: FollowOutputCallback;
   onAtBottomStateChange: (atBottom: boolean) => void;
   scrollerRef: (element: HTMLElement | Window | null) => void;

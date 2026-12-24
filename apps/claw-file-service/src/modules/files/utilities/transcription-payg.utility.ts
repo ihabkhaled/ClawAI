@@ -12,10 +12,16 @@ import {
   TRANSCRIPTION_PAYG_MIN_AUDIO_SECONDS,
   TRANSCRIPTION_PAYG_OUTPUT_TOKEN_HEADROOM,
   TRANSCRIPTION_PAYG_OUTPUT_TOKENS_PER_SECOND,
+  TRANSCRIPTION_PAYG_PER_SECOND_MODELS,
   TRANSCRIPTION_PAYG_PER_SECOND_PROVIDERS,
   TRANSCRIPTION_PAYG_REQUEST_ID_PREFIX,
   TRANSCRIPTION_PAYG_TIMEOUT_ERROR_CODES,
+  TRANSCRIPTION_PLAN_LIMIT_MESSAGE,
 } from '../constants/transcription-payg.constants';
+import {
+  OPENAI_JSON_ONLY_TRANSCRIPTION_MODELS,
+  TRANSCRIPT_MS_PER_SECOND,
+} from '../constants/transcription.constants';
 import {
   type TranscriptionCreditRefusal,
   type TranscriptionProviderResult,
@@ -93,18 +99,40 @@ export function estimateTranscriptOutputTokens(seconds: number): number {
 }
 
 /**
- * Seconds to settle an OpenAI transcription on: the MEASURED `duration` from
- * `verbose_json`, rounded up to a whole second. When the provider omitted it
- * (or sent something unusable) the reserved estimate is used instead —
- * settling on zero would make the call free (rule 37 item 17).
+ * Seconds to settle a per-second transcription on, rounded up to a whole second, from what is
+ * certain: the provider's own `duration`, else the length measured from the audio that was sent,
+ * else the last word's end. NEVER the byte-derived worst case (that may size a hold, not a
+ * charge); undefined when nothing is certain, and the caller then settles nothing.
  */
-export function measuredAudioSeconds(
-  durationSeconds: number | undefined,
-  reservedSeconds: number,
-): number {
-  const usable =
-    typeof durationSeconds === 'number' && Number.isFinite(durationSeconds) && durationSeconds > 0;
-  return usable ? clampSeconds(Math.ceil(durationSeconds)) : reservedSeconds;
+export function settledAudioSeconds(
+  result: Pick<TranscriptionProviderResult, 'durationSeconds' | 'words'>,
+  knownSeconds?: number,
+): number | undefined {
+  const { durationSeconds } = result;
+  if (
+    typeof durationSeconds === 'number' &&
+    Number.isFinite(durationSeconds) &&
+    durationSeconds > 0
+  ) {
+    return clampSeconds(Math.ceil(durationSeconds));
+  }
+  if (knownSeconds !== undefined && Number.isFinite(knownSeconds) && knownSeconds > 0) {
+    return clampSeconds(Math.ceil(knownSeconds));
+  }
+  const lastEndMs = Math.max(0, ...(result.words ?? []).map((word) => word.endMs));
+  return lastEndMs > 0 ? clampSeconds(Math.ceil(lastEndMs / TRANSCRIPT_MS_PER_SECOND)) : undefined;
+}
+
+/**
+ * Whether a per-second call can be settled on something certain when the clip's length was not
+ * measured before the hold: the provider's own `duration` (Groq, whisper-1, the local container) or
+ * word times (gemini-transcribe-1). `gpt-transcribe` reports neither, so without a measured length
+ * it is not asked. A token-priced row settles on reported tokens and never needs a length.
+ */
+export function reportsOwnAudioLength(provider: string, model: string): boolean {
+  return (
+    provider.toUpperCase() !== 'OPENAI' || !OPENAI_JSON_ONLY_TRANSCRIPTION_MODELS.includes(model)
+  );
 }
 
 /**
@@ -128,9 +156,17 @@ export function measuredTokenUsage(
   );
 }
 
-/** True when this provider's transcription is priced per second of audio. */
-export function isPerSecondPricedProvider(provider: string): boolean {
-  return TRANSCRIPTION_PAYG_PER_SECOND_PROVIDERS.includes(provider.toUpperCase());
+/**
+ * True when this transcription is priced per second of audio: every call of a per-second provider,
+ * and the named per-second models of a token-priced one (`gemini-transcribe-1`). With no model
+ * given, only the provider decides (a Gemini chat row is token-priced).
+ */
+export function isPerSecondPricedProvider(provider: string, model?: string): boolean {
+  if (TRANSCRIPTION_PAYG_PER_SECOND_PROVIDERS.includes(provider.toUpperCase())) {
+    return true;
+  }
+  const key = model?.toLowerCase().replace(/^models\//u, '');
+  return key !== undefined && TRANSCRIPTION_PAYG_PER_SECOND_MODELS.includes(key);
 }
 
 /**
@@ -149,10 +185,18 @@ export function transcriptionRefusalCode(
     : TranscriptionCreditRefusalCode.INSUFFICIENT_CREDIT;
 }
 
-/** The readable refusal recorded on the row for `code`. */
+/**
+ * The readable refusal recorded on the row for `code`. A monthly plan limit keeps the balance reason code (the
+ * event's wire union has no member for it) but says what happened; `transcriptionCreditRefusalOf` reads that
+ * sentence back as the billing code.
+ */
 export function transcriptionRefusal(
   code: TranscriptionCreditRefusalCode,
+  errorCode?: BillingErrorCode,
 ): TranscriptionCreditRefusal {
+  if (errorCode === BillingErrorCode.PROVIDER_COST_BUDGET_EXCEEDED) {
+    return { reasonCode: code, reason: TRANSCRIPTION_PLAN_LIMIT_MESSAGE };
+  }
   return {
     reasonCode: code,
     reason:

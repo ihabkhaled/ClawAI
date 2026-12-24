@@ -55,7 +55,10 @@ pushes straight to `main` with no pull request, one landing at a time (owner ord
 3. Auto-sync (`tools/gates/autosync.mjs`, [ADR-202](../docs/13-adr/adr-202-every-gate-is-satisfied-by-plain-git-commit-and-push.md)) —
    prunes format/lint baseline entries that can no longer apply, records declared
    coverage thresholds, and pins a newly advisory'd production dependency
-   (`tools/security/audit-fix.mjs`, throttled to 6 h). Each fix is staged and
+   (`tools/security/audit-fix.mjs`, throttled to 6 h). It updates the package and
+   refuses a lockfile that names a package it does not hold: `npm ci` and
+   `npm audit` both accept one, and the service then fails to start. A major bump
+   it prints still needs the dependent's own tests. Each fix is staged and
    printed as an `autosync:` line. Baselines only shrink; nothing is weakened.
 4. Knowledge layer — regenerate `.ai/**`, workspace `AGENTS.md` and the
    inventory snapshot, stage them, verify links, docs and contradictions
@@ -124,6 +127,9 @@ an alarm; no commit can run it).
 CI job by job, and how a red job blocks release:
 [`docs/08-runtime-devops/ci-cd-pipeline.md`](../docs/08-runtime-devops/ci-cd-pipeline.md).
 
+One gate runs only in CI because it needs a Docker daemon: `healing-sandbox`, where a hostile stand-in agent tries to leave the
+self-healing repair container. If it is red, fix the container limits in `tools/healing`; never relax the test.
+
 ## Mandatory rules
 
 1. **Let the hooks gate the change.** Commit, let pre-commit run; push, let
@@ -156,6 +162,9 @@ CI job by job, and how a red job blocks release:
    The receipt and the pre-push also run CI's per-workspace **lint ratchet** (`tools/lint/ratchet.mjs check`) for every
    workspace the change touches: lint-staged only sees the staged files, so an import-order error elsewhere in the
    workspace used to reach GitHub (the 2026-12 `fr.ts` failure).
+   The deploy itself is `deploy-production.yml`: it calls `deploy-attempt.yml` once, and a second time on a fresh runner only when
+   the first runner never reached the server. Its jobs are registered in `tools/gates/registry.mjs`; the `Verdict` job decides
+   ([runbook](../docs/11-runbooks/runbook-deploy-ssh-unreachable.md)).
 9. **Nothing a hook starts may inherit the hook's repository.** git exports `GIT_DIR` to every hook, and a child that
    keeps it acts on this repository from any directory. A push from a slice worktree on 2026-12-17 ran the tooling tests
    that way: their `git init`, `git config` and `git commit` made the shared config bare, set a test identity and put
@@ -163,6 +172,9 @@ CI job by job, and how a red job blocks release:
    (`tools/lib/hook-git-env.mjs`), and every tooling test that creates a repository imports `tools/lib/test-git-env.mjs`
    first. If it ever happens again: `core.bare` back to `false`, remove the `[user]` and `[commit]` sections and
    `core.autocrlf` the tests wrote, and reset the branch to its last real commit.
+
+10. **Pull with rebase before starting work or committing on `main`** when the tree has no unsaved work, so sessions do not collide (owner,
+    2026-09-29).
 
 ## Prohibited patterns
 
@@ -197,3 +209,15 @@ CI job by job, and how a red job blocks release:
 - [ ] Conventional subject, explicit paths, a valid `Docs:` trailer.
 - [ ] `git log --oneline origin/<branch>..HEAD` is empty.
 - [ ] CI green, including `CI success`.
+
+## Automated commits
+
+The required CI job named Commit quality uses the same range and tree checks for human
+and automated PRs. It runs independently of npm installation. Internal release and
+advisory writers run the same entry point with the automation flag on their local
+candidate before pushing, including after a remediation rebase. See the
+[CI pipeline](../docs/08-runtime-devops/ci-cd-pipeline.md#automated-change-diagnostics)
+for ownership and failure handling.
+
+The gate registry tracks commit-quality separately from pr-feedback. The feedback
+job only reports a result and cannot turn a failed check into a pass.

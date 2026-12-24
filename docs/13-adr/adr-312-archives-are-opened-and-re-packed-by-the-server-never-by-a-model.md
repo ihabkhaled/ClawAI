@@ -1,9 +1,10 @@
 # ADR-312: Archives are opened and re-packed by the server, never by a model
 
 - Status: Accepted (2026-12-22).
+- Extended by: [ADR-318](adr-318-one-file-turn-in-chat-plans-all-file-work.md) (same day): this step is now one lane of the file turn.
 - Extends: [ADR-114](adr-114-seven-zip-wasm-for-every-archive-format.md) (the engine and the password dialog),
-  [ADR-231](adr-231-a-very-long-attachment-is-read-in-ordered-parts.md) (long-input reading).
-- Rules: [rule 59](../../rules/59-chat-surfaces-are-one-pipeline.md), [rule 67](../../rules/67-turn-intent-is-semantic-never-keyword-gated.md),
+  [ADR-231](adr-231-read-it-all-write-it-all.md) (long-input reading).
+- Rules: [rule 59](../../rules/59-chat-surfaces-are-one-pipeline.md), [rule 67](../../rules/67-turn-intent-is-semantic-keywords-are-only-the-fallback.md),
   [rule 73](../../rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md), [rule 76](../../rules/76-business-and-operational-numbers-are-registry-settings.md).
 
 ## Context
@@ -32,6 +33,8 @@ On 2026-12-21 a user could not get a password-protected 7z opened or turned into
    - 7z: AES-256 with encrypted file names; any password characters. Compression level 1, because packing runs in process.
    - RAR, TAR and everything else are refused (`OUTPUT_FORMAT_UNSUPPORTED`) with the offer of ZIP or 7z. 7-Zip cannot
      write RAR, and RARLAB's `rar` is licensed software that is not installed.
+   - "Unzip" with no new password and no format hands the files back one by one, up to `file.archive.looseMaxFiles`
+     (one daily slot for all). It used to answer with one more ZIP, which is what the user wanted to be rid of.
      **Inputs** stay ZIP, 7z, RAR (2 to 5, encrypted names included), TAR, GZIP, BZIP2 and XZ.
 5. **Passwords** are never logged, stored, put in events or history sent to a model, or passed to an OS process
    (7-Zip is WASM, in process). The user's own message keeps what the user typed.
@@ -47,7 +50,9 @@ On 2026-12-21 a user could not get a password-protected 7z opened or turned into
      and only when X is password-shaped.
    - **What is hidden where:** always whole words, never parts of one. A plain dictionary word is hidden only in the
      message that gave it. A password-shaped value, or a reply to our question, is hidden across the whole history
-     window, on every lane that assembles context, in research, the thread title and routing. The answer to our
+     window, on every lane that assembles context, in research, the thread title and routing, and in what
+     cross-thread retrieval quotes from the user's other chats (ADR-087; hidden chat by chat, before the excerpt
+     is scored, so a hidden reply is not quoted at all). The answer to our
      question is marked at send (`metadata.answersArchivePassword`, set by the server) so routing and research do not
      read it.
    - A chat with no file and no talk of an archive is left as typed.

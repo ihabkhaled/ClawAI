@@ -204,11 +204,44 @@ export class FakeYoutubeDb {
       leaseExpiresAt: null,
       generation: 0,
       publishedAt: null,
+      publishAt: null,
+      scheduleGapMinutes: null,
+      scheduleHash: null,
       finishedEventPendingAt: null,
     }),
   );
   readonly highlightYoutubeQuotaDay = new FakeDbTable('day', [['day']]);
   readonly highlightYoutubeUserQuotaDay = new FakeDbTable('userDay', [['userId', 'day']]);
+  readonly highlightTiktokAppConfig = new FakeDbTable('tiktokApp', [['id']]);
+  readonly highlightTiktokAccount = new FakeDbTable('tiktokAccount', [['openId']], () => ({
+    status: 'ACTIVE',
+    tokenVersion: 0,
+    refreshLeaseExpiresAt: null,
+  }));
+  readonly highlightTiktokPost = new FakeDbTable(
+    'tiktokPost',
+    [['activeKey'], ['userId', 'idempotencyKey', 'renditionId']],
+    () => ({
+      status: 'QUEUED',
+      activeKey: null,
+      heldAt: null,
+      releasedAt: null,
+      initStartedAt: null,
+      publishId: null,
+      postId: null,
+      pullExpiresAt: null,
+      errorCode: null,
+      failReason: null,
+      attempts: 0,
+      nextAttemptAt: null,
+      leaseOwner: null,
+      leaseExpiresAt: null,
+      generation: 0,
+      publishedAt: null,
+    }),
+  );
+  readonly highlightTiktokSend = new FakeDbTable('tiktokSend', [['id']]);
+  readonly highlightClipEdit = new FakeDbTable('clipEdit', [['activeKey']]);
   readonly highlightJob = new FakeDbTable('job');
   readonly highlightClip = new FakeDbTable('clip');
   readonly highlightRendition = new FakeDbTable('rendition');
@@ -236,6 +269,11 @@ export class FakeYoutubeDb {
       },
       job: (row) => one(this.highlightJob, row['jobId']),
     };
+    this.highlightTiktokPost.relations = {
+      account: (row) => one(this.highlightTiktokAccount, row['accountId']),
+      clip: (row) => clip(row['clipId']),
+      job: (row) => one(this.highlightJob, row['jobId']),
+    };
     this.highlightClip.relations = {
       job: (row) => one(this.highlightJob, row['jobId']),
       renditions: (row) => renditionsOf(row['id']),
@@ -251,11 +289,30 @@ export class FakeYoutubeDb {
     };
   }
 
-  $executeRaw = async (): Promise<number> => 1;
+  $executeRaw = async (..._query: unknown[]): Promise<number> => 1;
+
+  /** Who holds each advisory lock key: the promise that resolves when it is released. */
+  private readonly locks = new Map<unknown, Promise<void>>();
 
   async $transaction(work: unknown): Promise<unknown> {
-    return typeof work === 'function'
-      ? (work as (tx: this) => Promise<unknown>)(this)
-      : Promise.all(work as Promise<unknown>[]);
+    if (typeof work !== 'function') return Promise.all(work as Promise<unknown>[]);
+    const releases: (() => void)[] = [];
+    const tx = Object.create(this) as this;
+    // The only raw statement used in a transaction is `pg_advisory_xact_lock(<key>)`.
+    tx.$executeRaw = async (_text: unknown, key?: unknown): Promise<number> => {
+      const before = this.locks.get(key) ?? Promise.resolve();
+      const held = new Promise<void>((release) => releases.push(release));
+      this.locks.set(
+        key,
+        before.then(() => held),
+      );
+      await before;
+      return 1;
+    };
+    try {
+      return await (work as (tx: this) => Promise<unknown>)(tx);
+    } finally {
+      for (const release of releases) release();
+    }
   }
 }

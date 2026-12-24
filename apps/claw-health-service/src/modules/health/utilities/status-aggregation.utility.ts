@@ -92,10 +92,13 @@ function bucketState(
   bucket: number,
   input: StatusHistoryInput,
 ): ComponentState {
-  const failed = group.services.filter(
+  // A switched-off optional service is never probed, so it can never fail: counting it as a member would show a
+  // component whose every running member is down as DEGRADED instead of DOWN.
+  const members = group.services.filter((name) => input.switchedOff?.includes(name) !== true);
+  const failed = members.filter(
     (name) => input.failingByService.get(name)?.has(bucket) === true,
   ).length;
-  return stateFromFailures(failed, group.services.length);
+  return stateFromFailures(failed, members.length);
 }
 
 function uptimeFor(
@@ -103,7 +106,7 @@ function uptimeFor(
   window: UptimeWindow,
   input: StatusHistoryInput,
 ): ComponentUptime {
-  const windowSeconds = UPTIME_WINDOW_SECONDS[window];
+  const { [window]: windowSeconds } = UPTIME_WINDOW_SECONDS;
   const from = input.endSeconds - windowSeconds;
   let measured = 0;
   let up = 0;

@@ -53,8 +53,8 @@ export const HI_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'अपने टूल जोड़ें ताकि AI उनके साथ काम कर सके।',
     },
     [MarketingSceneId.BILLING_PLANS]: {
-      alt: 'बिलिंग पेज, जिसमें उपलब्ध प्लान और मौजूदा प्लान दिख रहा है।',
-      caption: 'साफ़ प्लान, और आप हमेशा जानते हैं कि कौन-सा चल रहा है।',
+      alt: 'बिलिंग पेज, जिस पर प्लान उनकी कीमतों और सीमाओं के साथ दिखते हैं।',
+      caption: 'साफ़ प्लान, कीमतें और सीमाएँ साथ-साथ।',
     },
     [MarketingSceneId.PLAN_OVERVIEW]: {
       alt: 'प्लान पेज, जो दिखाता है कि आपके प्लान में क्या शामिल है और आपने कितना इस्तेमाल किया है।',
@@ -84,10 +84,6 @@ export const HI_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: 'चैट पेज पर खुला एक छोटा प्रोडक्ट टूर कार्ड, जो एक फ़ीचर की ओर इशारा करता है।',
       caption: 'एक छोटा टूर आपको ऐप दिखाता है।',
     },
-    [MarketingSceneId.DASHBOARD]: {
-      alt: 'ClawAI का डैशबोर्ड, जिसमें आपकी हाल की गतिविधि और उपयोग का सार है।',
-      caption: 'आपका वर्कस्पेस एक नज़र में।',
-    },
     [MarketingSceneId.OBSERVABILITY_CONSUMPTION]: {
       alt: 'एडमिन का ऑब्ज़र्वेबिलिटी व्यू, खपत टैब पर, जिसमें मॉडलों के इस्तेमाल के चार्ट हैं।',
       caption: 'एडमिन खपत को चार्ट में देखते हैं।',
@@ -95,10 +91,6 @@ export const HI_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
     [MarketingSceneId.MOBILE_CHAT]: {
       alt: 'फ़ोन की स्क्रीन पर ClawAI की एक चैट बातचीत।',
       caption: 'वही चैट, आपके फ़ोन पर।',
-    },
-    [MarketingSceneId.MOBILE_DASHBOARD]: {
-      alt: 'फ़ोन की स्क्रीन पर ClawAI का डैशबोर्ड।',
-      caption: 'आपका डैशबोर्ड छोटी स्क्रीन पर भी फ़िट होता है।',
     },
     [MarketingSceneId.LINKS_WATCHED_VIDEO]: {
       alt: 'ClawAI चैट जिसमें ग्रहण पर NASA के वीडियो का YouTube लिंक, उसका थंबनेल और अवधि, पढ़ने, डाउनलोड करने और ट्रांसक्राइब करने का कार्य-लॉग, और समय के साथ एनिमेशन बताने वाला उत्तर है।',
@@ -108,6 +100,14 @@ export const HI_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
     [MarketingSceneId.LINKS_CAPTIONS_ANSWER]: {
       alt: 'ClawAI चैट जिसमें YouTube लिंक और चंद्र ग्रहण का समय-चिह्नों वाला सारांश है, जो बताता है कि वीडियो डाउनलोड नहीं हुआ और पाठ उसके ट्रांसक्रिप्ट और विवरण से लिया गया है।',
       caption: 'सारांश कैप्शन और विवरण से बन सकता है, वीडियो डाउनलोड किए बिना।',
+    },
+    [MarketingSceneId.FILES_CONVERTED]: {
+      alt: 'ClawAI की एक चैट, जिसमें अनुरोध «merge both» के साथ दो PDF फ़ाइलें जुड़ी हैं और जवाब में एक तैयार PDF है, जिस पर खोलें और डाउनलोड करें बटन हैं।',
+      caption: 'दो PDF जोड़ें, उन्हें मिलाने को कहें और एक फ़ाइल पाएँ।',
+    },
+    [MarketingSceneId.FILES_SCAN_TO_SHEET]: {
+      alt: 'ClawAI की एक चैट, जिसमें अनुरोध «to excel» के साथ छपी हुई तालिका की फ़ोटो जुड़ी है और जवाब में तैयार स्प्रेडशीट है, जिसमें डाउनलोड बटन और जाँचने लायक कक्षों का नोट है।',
+      caption: 'तालिका की फ़ोटो लें, Excel माँगें और देखें कि कौन-से कक्ष जाँचने हैं।',
     },
   },
 };

@@ -6,6 +6,7 @@ import { type RedisService } from '../../../../infrastructure/redis/redis.servic
 import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { ModelRateClient } from '../../clients/model-rate.client';
 import { CreditReservationManager } from '../credit-reservation.manager';
+import { gatedWalletMock } from './support/wallet-gate.helper';
 
 vi.mock('@claw/shared-utilities', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -98,7 +99,7 @@ const build = (): {
     ensure: vi.fn().mockResolvedValue(wallet),
     getBalances: vi.fn().mockResolvedValue({ wallet, availableMicroUsd: RICH }),
     applyHold: vi.fn().mockResolvedValue(wallet),
-    applySettlement: vi.fn().mockResolvedValue({ chargedMicroUsd: 0n }),
+    applySettlement: gatedWalletMock({ chargedMicroUsd: 0n }),
   };
   const usage = {
     markFinalized: vi.fn().mockResolvedValue(1),
@@ -136,6 +137,7 @@ const build = (): {
     } as never,
     { resolve: vi.fn().mockResolvedValue(null) } as never,
     createDefaultSettingsReader(),
+    { book: vi.fn().mockResolvedValue(null) } as never,
   );
   return { manager, wallets, usage };
 };

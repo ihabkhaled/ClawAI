@@ -1,9 +1,12 @@
 import { headers } from 'next/headers';
 import Link from 'next/link';
+import { Fragment } from 'react';
 
 import { ComparisonFaq } from '@/components/marketing/compare/comparison-faq';
 import { ComparisonSection } from '@/components/marketing/compare/comparison-section';
 import { FeatureCapabilityRail } from '@/components/marketing/features/feature-capability-rail';
+import { FeatureRequestExamples } from '@/components/marketing/features/feature-request-examples';
+import { LiveIntelligenceItemList } from '@/components/marketing/live-intelligence/live-intelligence-item-list';
 import { EditorialPageShell } from '@/components/marketing/shared/editorial-page-shell';
 import { EditorialSectionNav } from '@/components/marketing/shared/editorial-section-nav';
 import { MarketingSceneGallery } from '@/components/marketing/shared/marketing-scene-gallery';
@@ -15,6 +18,7 @@ import {
   getFeatureCapabilityReviewDate,
   getFeatureCapabilitySlug,
 } from '@/constants/features-cluster.constants';
+import { FEATURE_REQUEST_EXAMPLES_ID } from '@/constants/files-from-chat.constants';
 import { LOCALE_REQUEST_HEADER } from '@/constants/locale-routing.constants';
 import { FEATURE_CAPABILITY_SCENES } from '@/constants/marketing-scenes.constants';
 import { FeatureCapability } from '@/enums/feature-capability.enum';
@@ -64,8 +68,16 @@ export async function FeatureCapabilityPage({
         })
       : null;
 
+  const { requestExamples } = content;
   const sections = content.sections.map((section) => ({ id: section.id, label: section.heading }));
-  const navigationItems = [...sections, { id: 'faq', label: labels.faqTitle }];
+  const navigationItems = [
+    ...sections.slice(0, 1),
+    ...(requestExamples === undefined
+      ? []
+      : [{ id: FEATURE_REQUEST_EXAMPLES_ID, label: requestExamples.heading }]),
+    ...sections.slice(1),
+    { id: 'faq', label: labels.faqTitle },
+  ];
 
   const jsonLd = buildLearnTopicJsonLd({
     name: title,
@@ -102,14 +114,22 @@ export async function FeatureCapabilityPage({
 
           <MarketingSceneGallery locale={locale} scenes={FEATURE_CAPABILITY_SCENES[capability]} />
 
-          {content.sections.map((section) => (
-            <ComparisonSection key={section.id} id={section.id} title={section.heading}>
-              {section.paragraphs.map((paragraph) => (
-                <p key={paragraph} className="editorial-comparison__body">
-                  {paragraph}
-                </p>
-              ))}
-            </ComparisonSection>
+          {content.sections.map((section, index) => (
+            <Fragment key={section.id}>
+              <ComparisonSection id={section.id} title={section.heading}>
+                {section.paragraphs.map((paragraph) => (
+                  <p key={paragraph} className="editorial-comparison__body">
+                    {paragraph}
+                  </p>
+                ))}
+                {section.items === undefined ? null : (
+                  <LiveIntelligenceItemList items={section.items} />
+                )}
+              </ComparisonSection>
+              {index === 0 && requestExamples !== undefined ? (
+                <FeatureRequestExamples copy={requestExamples} />
+              ) : null}
+            </Fragment>
           ))}
 
           <ComparisonSection id="faq" title={labels.faqTitle}>

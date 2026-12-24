@@ -1,10 +1,32 @@
+import { CONVERT_AUDIO_SETTING_TEXT } from '@/lib/i18n/locales/convert-audio-translations';
 import { AUTH_ABUSE_ACCOUNTS_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-abuse-accounts';
+import { AUTH_FILE_QUOTA_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-file-quota';
 import { AUTH_SESSIONS_CREDIT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-sessions-credit';
 import { CHAT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat';
 import { CHAT_DEEP_RESEARCH_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat-deep-research';
+import { CHAT_LINK_FILES_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat-link-files';
+import { CHAT_PLATFORM_CONNECT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat-platform-connect';
+import { CONVERT_COMPOSE_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/convert-compose';
+import { CONVERT_OCR_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/convert-ocr';
+import { CONVERT_VIDEO_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/convert-video';
+import { CONVERT_WORKER_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/convert-worker';
 import { DEEP_RESEARCH_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/deep-research';
 import { FILE_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/file';
+import { FILE_DELIVERY_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/file-delivery';
+import { FILE_GENERATION_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/file-generation';
+import { FILE_LINKS_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/file-links';
+import { FILE_MANAGE_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/file-manage';
+import { FILE_NICHE_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/file-niche';
+import { FILE_PROJECTS_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/file-projects';
+import { FILE_RENDER_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/file-render';
+import { FILE_TRANSFORM_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/file-transform';
+import { FILE_TRANSLATION_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/file-translation';
+import { FILE_VISUALS_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/file-visuals';
+import { INCIDENT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/incident';
+import { MEDIA_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/media';
+import { OUTPUT_VERIFY_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/output-verify';
 import { PAYMENT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/payment';
+import { PLATFORM_MEDIA_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/platform-media';
 import { RESEARCH_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research';
 import { RESEARCH_ADMISSION_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-admission';
 import { RESEARCH_CATALOG_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-catalog';
@@ -17,6 +39,7 @@ import { RESEARCH_HEADLESS_SETTING_TEXT } from '@/lib/i18n/locales/registry-sett
 import { RESEARCH_VENDOR_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-vendor';
 import { RESEARCH_WORKER_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-worker';
 import { ROUTING_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/routing';
+import { ROUTING_FILE_UNDERSTANDING_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/routing-file-understanding';
 import { THREAD_GENERATION_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/thread-generation';
 import { THREADS_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/threads';
 import type { RegistrySettingTextDictionary } from '@/types/registry-settings-i18n.types';
@@ -34,9 +57,12 @@ export const REGISTRY_SETTING_TEXT: RegistrySettingTextDictionary = {
   ...ROUTING_SETTING_TEXT,
   ...CHAT_SETTING_TEXT,
   ...CHAT_DEEP_RESEARCH_SETTING_TEXT,
+  ...CHAT_LINK_FILES_SETTING_TEXT,
+  ...CHAT_PLATFORM_CONNECT_SETTING_TEXT,
   ...THREADS_SETTING_TEXT,
   ...THREAD_GENERATION_SETTING_TEXT,
   ...FILE_SETTING_TEXT,
+  ...FILE_LINKS_SETTING_TEXT,
   ...RESEARCH_SETTING_TEXT,
   ...RESEARCH_WORKER_SETTING_TEXT,
   ...RESEARCH_DEEP_SETTING_TEXT,
@@ -48,4 +74,24 @@ export const REGISTRY_SETTING_TEXT: RegistrySettingTextDictionary = {
   ...RESEARCH_DEEP_NOTES_SETTING_TEXT,
   ...RESEARCH_CATALOG_SETTING_TEXT,
   ...RESEARCH_HEADLESS_SETTING_TEXT,
+  ...CONVERT_AUDIO_SETTING_TEXT,
+  ...AUTH_FILE_QUOTA_SETTING_TEXT,
+  ...CONVERT_WORKER_SETTING_TEXT,
+  ...CONVERT_VIDEO_SETTING_TEXT,
+  ...CONVERT_COMPOSE_SETTING_TEXT,
+  ...CONVERT_OCR_SETTING_TEXT,
+  ...OUTPUT_VERIFY_SETTING_TEXT,
+  ...FILE_MANAGE_SETTING_TEXT,
+  ...FILE_TRANSFORM_SETTING_TEXT,
+  ...FILE_GENERATION_SETTING_TEXT,
+  ...FILE_RENDER_SETTING_TEXT,
+  ...FILE_VISUALS_SETTING_TEXT,
+  ...FILE_PROJECTS_SETTING_TEXT,
+  ...FILE_NICHE_SETTING_TEXT,
+  ...FILE_TRANSLATION_SETTING_TEXT,
+  ...ROUTING_FILE_UNDERSTANDING_SETTING_TEXT,
+  ...FILE_DELIVERY_SETTING_TEXT,
+  ...PLATFORM_MEDIA_SETTING_TEXT,
+  ...INCIDENT_SETTING_TEXT,
+  ...MEDIA_SETTING_TEXT,
 };

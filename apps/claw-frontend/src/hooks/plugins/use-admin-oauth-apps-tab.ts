@@ -1,0 +1,74 @@
+import { useState } from 'react';
+
+import { useTranslation } from '@/lib/i18n';
+import type {
+  PluginOAuthAppView,
+  PutPluginOAuthAppVariables,
+} from '@/types/plugin-oauth-apps.types';
+import { oauthAppErrorKey } from '@/utilities/plugin-oauth-app-form.utility';
+
+import { useAdminOAuthApps } from './use-admin-oauth-apps';
+import { usePluginConnections } from './use-plugin-connections';
+
+/** The OAuth apps tab: the list, which dialog is open, the setup state of each platform and the bulk publish. */
+export function useAdminOAuthAppsTab() {
+  const { t } = useTranslation();
+  const { query, save, remove, publish } = useAdminOAuthApps();
+  const platforms = usePluginConnections();
+  const [editing, setEditing] = useState<PluginOAuthAppView | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [deleting, setDeleting] = useState<PluginOAuthAppView | null>(null);
+  const { mutate: saveApp, reset: resetSave } = save;
+  const { mutate: removeApp } = remove;
+
+  const closeDialog = (): void => {
+    setEditing(null);
+    setCreating(false);
+    resetSave();
+  };
+
+  return {
+    t,
+    apps: query.data ?? [],
+    isLoading: query.isLoading,
+    isError: query.isError,
+    retry: () => {
+      void query.refetch();
+    },
+    platforms: platforms.data ?? [],
+    dialogOpen: creating || editing !== null,
+    editing,
+    startCreate: () => {
+      setCreating(true);
+    },
+    startEdit: setEditing,
+    closeDialog,
+    isSaving: save.isPending,
+    saveErrorKey: save.error === null ? null : oauthAppErrorKey(save.error),
+    save: (variables: PutPluginOAuthAppVariables): void => {
+      saveApp(variables, { onSuccess: closeDialog });
+    },
+    deleting,
+    askDelete: setDeleting,
+    cancelDelete: () => {
+      setDeleting(null);
+    },
+    confirmDelete: (): void => {
+      if (deleting !== null) {
+        removeApp(deleting.name, {
+          onSuccess: () => {
+            setDeleting(null);
+          },
+        });
+      }
+    },
+    isDeleting: remove.isPending,
+    deleteFailed: remove.isError,
+    publish: () => {
+      publish.mutate();
+    },
+    isPublishing: publish.isPending,
+    publishResult: publish.data ?? null,
+    publishFailed: publish.isError,
+  };
+}

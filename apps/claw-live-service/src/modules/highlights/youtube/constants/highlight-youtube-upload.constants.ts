@@ -111,3 +111,10 @@ export const HIGHLIGHT_YOUTUBE_SOURCE_DOMAINS: readonly string[] = [
   'youtube.googleapis.com',
 ];
 export const HIGHLIGHT_SOURCE_URL_CHECK_MAX_CHARS = 4096;
+
+/** Advisory lock of one channel's publish times (ADR-313). */
+export const HIGHLIGHT_SCHEDULE_LOCK_PREFIX = 'highlight-youtube-schedule:';
+// invariant(unit): milliseconds in a minute.
+export const HIGHLIGHT_SCHEDULE_MS_PER_MINUTE = 60_000;
+// invariant(unit): milliseconds in a day.
+export const HIGHLIGHT_SCHEDULE_MS_PER_DAY = 86_400_000;

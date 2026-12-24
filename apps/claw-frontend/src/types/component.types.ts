@@ -37,6 +37,7 @@ import type { CodingAgentInstallFigure } from '@/enums/coding-agent-install-figu
 import type { ComposerControlVariant } from '@/enums/composer-control-variant.enum';
 import type { ConsensusConfidenceLevel } from '@/enums/consensus-confidence-level.enum';
 import type { CopyButtonVariant } from '@/enums/copy-button-variant.enum';
+import type { CopyrightNoticeVariant } from '@/enums/copyright-notice-variant.enum';
 import type { EmptyStateVariant } from '@/enums/empty-state-variant.enum';
 import type { LoadingStateVariant } from '@/enums/loading-state.enum';
 import type { Locale } from '@/enums/locale.enum';
@@ -91,6 +92,7 @@ import type { BestOfNResultState, CandidateResult } from './best-of-n.types';
 import type { DownloadStats, ModelCatalogEntry, PullJobResponse } from './catalog.types';
 import type { ChatLimitNotice } from './chat-limit-notice.types';
 import type {
+  AgentRunTotals,
   ChatMessage,
   ChatThread,
   FallbackAttemptInfo,
@@ -1318,6 +1320,19 @@ export type MessageProvenanceProps = {
   message: ChatMessage;
 };
 
+export type TokenRowProps = {
+  label: string;
+  value: number;
+};
+
+export type MessageTokenRowsProps = {
+  /** The message's own counts: the last model call's, for an agent run. */
+  inputTokens: number | null;
+  outputTokens: number | null;
+  /** The whole run, when it took more than one step; null otherwise. */
+  totals: AgentRunTotals | null;
+};
+
 export type ImageLoadingStateProps = {
   status: string;
   prompt: string;
@@ -1344,7 +1359,8 @@ export type ImageErrorStateProps = {
   error?: string | null;
   provider?: string;
   model?: string;
-  onRetry: () => void;
+  /** Absent when trying again cannot help. */
+  onRetry?: () => void;
   showModelPicker?: boolean;
   onRetryWithModel?: (provider: string, model: string) => void;
 };
@@ -1358,7 +1374,6 @@ export type ImageCompletedStateProps = {
 
 export type FileLoadingStateProps = {
   status: string;
-  prompt: string;
   format?: string;
 };
 
@@ -1381,7 +1396,14 @@ export type FileCompletedStateProps = {
 };
 
 /** The numbers a file-limit notice shows (ADR-110). */
-export type FileLimitNoticeData = { used: number; limit: number };
+export type FileLimitNoticeData = {
+  used: number;
+  limit: number;
+  /** The refusal is for failed jobs within an hour, not for the files of the day. */
+  tooManyFailures?: boolean;
+  /** File work done without an AI (convert, pack, unpack): not the allowance of AI-written files. */
+  isFileTask?: boolean;
+};
 
 export type FileLimitNoticeProps = FileLimitNoticeData;
 
@@ -1398,7 +1420,6 @@ export type FileExpiredStateProps = {
 
 export type FileGenerationBubbleProps = {
   generationId: string;
-  prompt: string;
   onRegenerate?: () => void;
 };
 
@@ -1437,7 +1458,9 @@ export type VirtualizedMessagesProps = {
   renderItems: MessageRenderItem[];
   itemContent: (index: number, item: MessageRenderItem) => React.ReactElement;
   headerContent: () => React.ReactElement | null;
-  footerContent: () => React.ReactElement | null;
+  footerContent: (props: VirtualizedMessagesFooterRenderProps) => React.ReactElement | null;
+  /** What the footer shows, handed to Virtuoso as `context` so the footer component never changes identity. */
+  footerContext: VirtualizedMessagesFooterProps;
   handleFollowOutput: FollowOutputCallback;
   onAtBottomStateChange: (atBottom: boolean) => void;
   scrollerRef?: (element: HTMLElement | Window | null) => void;
@@ -1490,6 +1513,12 @@ export type VirtualizedMessagesFooterProps = {
   onCancelStream?: () => void;
   isCancellingStream?: boolean;
 };
+
+/**
+ * What Virtuoso hands the footer component: the `context` prop it was given. The footer component itself is a
+ * stable function (see `useVirtualizedMessagesController`), so what is inside it keeps its own state.
+ */
+export type VirtualizedMessagesFooterRenderProps = { context?: VirtualizedMessagesFooterProps };
 
 export type VirtualizedThreadListProps = {
   threads: ChatThread[];
@@ -3290,4 +3319,13 @@ export type VideoCancelledStateProps = {
   label: string;
   retryLabel: string;
   onRetry: () => void;
+};
+
+export type CopyrightNoticeProps = {
+  variant?: CopyrightNoticeVariant;
+  className?: string;
+};
+
+export type CopyrightNoticeLinkProps = CopyrightNoticeProps & {
+  rightsLabel: string;
 };

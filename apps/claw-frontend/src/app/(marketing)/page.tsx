@@ -105,6 +105,7 @@ export default async function HomePage(): Promise<React.ReactElement> {
       <HighlightStudioTeaser locale={locale} />
       {await DeepResearchTeaser({ locale })}
       <FeaturePageTeaser locale={locale} capability={FeatureCapability.LINKS_IN_CHAT} />
+      <FeaturePageTeaser locale={locale} capability={FeatureCapability.FILES_FROM_CHAT} />
       <CodingAgentBandSection />
       <HomeValueBandSection band={MARKETING_HOME_TEAMS_BAND} />
       <EnterpriseBandSection />

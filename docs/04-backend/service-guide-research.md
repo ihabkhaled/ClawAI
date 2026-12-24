@@ -966,7 +966,7 @@ crash between the hold and the insert:
 `audit.event` line (resource `deep_research_job`, event `finish`: status, stop reason, pages read, sources; ids and counters
 only), counts the end for K3 (`deep_jobs_total`), then calls `DeepJobSettlementService.settle`. A late report calls it with
 `first = false`: settled again (idempotent), never audited or counted twice. There is no `research.deep_job.finished` event any
-more (2026-12-17): it had a publisher and no consumer, and audit-service already consumes `audit.event`. **The count and the dollar go back unless the
+more (2026-12-17): it had a publisher and no consumer. audit-service stores these lines since 2026-12-22 (`AuditEventConsumer`). **The count and the dollar go back unless the
 owner got a REPORT.** Settlement is a pure function of the saved row: CONSUME when the job ended COMPLETED or
 COMPLETED_PARTIAL with `reportMarkdown` set (a partial report counts, a list of sources does not) or was cancelled after
 a search was ANSWERED (`searchCalls` or sources; a search charged and lost in a crash does not count); RELEASE for a
@@ -1698,3 +1698,7 @@ Production QA found a chat-started Deep research job on an Unlimited plan that r
 
 - **Starting numbers.** Chat sends no numbers, and the page sends only a number the person typed, so before this change both ran under the plan maximum (`effectiveCaps`: the lowest of ceiling, size, platform row, plan row and request, with nothing requested). A number nobody named now starts from three registry settings, `research.deepAdmission.defaultMaxQueries` (150), `defaultMaxPages` (100) and `defaultMaxMinutes` (30), and the same lower bounds still apply on top. A page user may name a higher number (up to the plan maximum, as before); chat has no field, so every chat job starts on the defaults. The eligibility answer gained `startCaps` (what a start with no choices runs under); the page shows it as the search field's placeholder and in the "this job may run" line, the field's `max` stays the plan maximum, and the cost estimate is for `startCaps`. A start where the person bought a budget (`budgetMicroUsd`, ADR-311) is not limited by these defaults: it runs up to the size and plan maxima and the budget's money cap stops it. Money settlement is unchanged: the money cap (the plan's, or the budget less the margin) still bounds every job.
 - **The 85 minutes.** The wall-clock limit is the job's `activeMs`, which only the search and read slices added to. The concluding steps, NOTES (up to `research.deepNotes.stageSeconds`, 600) and the GAPS rounds (up to two, each followed by more searching and another NOTES), were never counted, and NOTES also ran in full after a `TIME_CAP`. They now run inside what is left of the job time plus `research.deepNotes.timeGraceSeconds` (new, default 120, 0 to 900), their elapsed time is added to `activeMs`, and a job whose time is used starts no further gap round. Report writing in chat-service happens after the job has ended and is not part of the job time. Time between slices (queue waits, back-off, restarts) is still not counted: the limit is working time, not wall time.
+
+## The nightly check of the source catalogue
+
+It is switched on in production since 2026-12-22 (500 sites a night). The shipped default stays off.

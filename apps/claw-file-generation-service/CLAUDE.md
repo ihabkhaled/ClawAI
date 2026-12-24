@@ -2,7 +2,7 @@
 
 ## Service Overview
 
-File generation microservice for the Claw platform. Converts LLM-generated text content into downloadable files (PDF, DOCX, CSV, HTML, Markdown, JSON, TXT). Runs on port 4013 with its own PostgreSQL database (claw_file_generations).
+File generation microservice for the Claw platform. Renders new files from text, a spec or an owned source file, one renderer per `kind` (see "Kinds"). Runs on port 4013 with its own PostgreSQL database (claw_file_generations).
 
 ## Tech Stack
 
@@ -22,8 +22,9 @@ Baseline rules for every backend service (commands, absolute rules, declarations
 ## Architecture
 
 ```
-Controller -> Service -> Repository
-                      -> FileExecutionManager -> Format Adapters (PDF, DOCX, CSV, HTML, MD, TXT, JSON)
+Controller -> Service -> Repository (the table is the queue)
+Queue -> JobRunner -> FileRenderManager -> document adapters | niche-formats | visuals | project-bundle | document-translation
+                   -> SharedFileOutputVerifier -> file-service (scan and store)
 ```
 
 ## Owned Tables
@@ -31,6 +32,7 @@ Controller -> Service -> Repository
 - FileGeneration
 - FileGenerationAsset
 - FileGenerationEvent
+- TunableSetting, TunableSettingHistory
 
 ## Commands
 
@@ -64,7 +66,8 @@ npm run prisma:generate  # Regenerate Prisma client
 - `render-pdf` accepts `RENDER_PDF_MAX_CONTENT_CHARS` (600,000, Live exports with captions); the user export keeps
   its own smaller cap.
 - The internal `generate` prompt must accept chat's whole message (100k). A
-  `format` is `z.nativeEnum(FileFormat)` everywhere.
+  `format` is one of `WRITABLE_FORMATS`, never a free string: the database enum also knows the formats of the next
+  release (expand, then use), which this one can read but not make.
 
 ## Rendering (ADR-107)
 
@@ -74,8 +77,9 @@ npm run prisma:generate  # Regenerate Prisma client
   `typstString` (a string literal). A new block or mark that writes text any
   other way is an injection hole; `document-render.spec.ts` compiles hostile
   input for real.
-- New scripts need a font in the image (`fonts-noto-*` in both Dockerfiles).
-- **CSV cells always pass `csvSafeCell`** (formula injection), and XLSX cells are
+- New scripts need a font in the image (`fonts-noto-*` in both Dockerfiles). Emoji come from
+  `fonts-noto-color-emoji`; mathematical operators are set in Noto Sans Math, because Noto Sans draws "≠" in two pieces.
+- **CSV cells always pass `csvSafeCell`** of `@claw/shared-types` (formula injection), and XLSX cells are
   inline strings, never formulas. Zip paths from the model always pass
   `safeBundlePath` (zip-slip). ADR-108.
 - `parseMarkdownDocument` first runs `repairPipeTables`: a pipe table a model
@@ -135,3 +139,122 @@ retries 3 times (5/10/15 s) and then dead-letters. Log lines carry the event id,
 
 `describeGenerationFailure` (`utilities/generation-failure.utility.ts`) turns a failure into a stored code and a
 user-safe message (store timeout, store failure, conversion). Add new failure causes there, never raw error text.
+
+## No file made of nothing (ADR-315, 2026-12-22)
+
+- `POST /internal/generate` refuses blank content and content that only repeats the prompt (`isEmptyOrPromptEcho`).
+- `FileExecutionManager.convert` throws `UNSUPPORTED_FILE_FORMAT` for an unknown type. Never add a TXT fallback.
+
+- **A workbook Excel can open**: a cell is cut at 32,767 characters, and row widths are found with a loop, never
+  `Math.max(...rows)` (a long sheet overflows the stack). `linked-content-render.spec.ts` opens the produced files.
+
+## Created files are complete, readable in any language, and capped (2026-12-22)
+
+- Every adapter calls `assertCompleteContent` first: text with no visible character (`EMPTY_CONTENT`) or an answer cut
+  inside a code block, table row, JSON value or quoted CSV cell (`CONTENT_TRUNCATED`) fails. Never save a half answer.
+  Documents call `parseCompleteDocument`, which also refuses Markdown that shows nothing (a lone `---`).
+- Direction is the majority of letters (`isRightToLeft`), per block, slide, sheet and table cell; code and links do not
+  vote. Urdu PDFs use Nastaliq, and the language found by script picks the Chinese or Japanese form of a character.
+- Short lines under each other stay lines and `<br>` is a line break, in every format (`keepWrittenLines`).
+- A later paragraph of a numbered step has no number of its own, and a list goes on from the number it was written with.
+- No text is lost to the layout: a table of 9 or more columns turns the page, slides split by measured height, a CSV
+  holds every table of the answer, and a workbook keeps the text beside its tables on a last sheet.
+- After any change to a builder run `scripts/qa/file-studio/created-files/run.mjs`: 99 files and 111 bad answers,
+  opened and drawn by LibreOffice, Poppler, Chromium and Python readers. Look at the drawn sheets too.
+- CSV with non-ASCII text starts with a BOM. XLSX turns locale numbers into numbers only when unambiguous.
+- ZIP paths keep any script, drop bidi controls and `..`, and avoid Windows device names. Over a ZIP, sheet or
+  slide cap the whole file is refused (`LIMIT_EXCEEDED`); nothing is dropped quietly. Heading-only slides stay.
+- Limits and switches: `constants/file-render.settings.ts` (scope `filerender`).
+
+## Security review of the renderers (2026-12-22)
+
+- **A PDF is made in its own process** (`convertToPdf` goes through `renderInProcess`, the same child that draws pictures).
+  Typst is synchronous native code: 50,000 combining accents took it to 5-8 GB inside the service, and no heap flag
+  bounds that. The parent kills the child at `filerender.pdfTimeoutMs`, on abort, and when its real memory
+  (`/proc` VmRSS) passes `filerender.pdfMaxProcessMb`; `filerender.pdfHeapMb` is its JavaScript heap. Never call Typst in
+  the service process. `visuals/__tests__/render-process.spec.ts`.
+- **A created web page loads nothing from another address.** A Markdown picture is written as its text (a remote one
+  would tell its address what the reader opened, and a prompt-injected model can put the owner's data in that address),
+  and the page carries `HTML_PAGE_POLICY` as a `Content-Security-Policy` meta tag. Links still pass markdown-it's
+  validation (no `javascript:`, `data:`, `vbscript:`, `file:`). `__tests__/html-attacks.spec.ts`.
+- Raw HTML in an answer stays escaped, and every other format already wrote a picture as its text.
+- **No `push(...list)` on a list the answer sizes** (a link with 200,000 children, a list of 200,000 items in a deck or a
+  workbook overflowed the stack: `RangeError`, not `LIMIT_EXCEEDED`). Loop. `__tests__/spread-attacks.spec.ts`.
+- **A PDF through the render child costs about 190 ms more and 100 MB less in the service.** Measured in the real image
+  (15 runs of a one-page report): 6 ms in the service before, 192 ms now (child start, Typst, fonts), the child peaks at
+  98 MB. A 590,000-character answer (413 pages): 2.2 s before with the service holding 1.08 GB, 2.1 s now with the service
+  at 236 MB and the child at 570 MB. Defaults: `filerender.pdfTimeoutMs` 120,000, `filerender.pdfHeapMb` 512,
+  `filerender.pdfMaxProcessMb` 1,536; 50,000 accents are killed at 1.6 s.
+- `scripts/qa/file-studio/created-files/run.mjs` bundles the render child beside the renderer (a PDF needs it).
+
+## Kinds (2026-12-22)
+
+`POST /internal/file-generations/generate` takes `format` and an optional `kind`; without one the format decides
+(`DEFAULT_KIND_ORDER`). `KIND_FORMATS` (`constants/render-kind.constants.ts`) is the only list of what each renderer
+writes, and a pair outside it is a 400: nothing falls back to TXT.
+
+| Kind          | `content`                              | Also takes                                                     |
+| ------------- | -------------------------------------- | -------------------------------------------------------------- |
+| `DOCUMENT`    | Markdown, CSV, JSON or text            |                                                                |
+| `NICHE`       | a JSON spec, Markdown, TXT, SRT or VTT | `contentFormat`, or `sourceFileId` in place of `content`       |
+| `VISUAL`      | the picture spec                       | `sourceFileId`: the CSV of a chart                             |
+| `PROJECT`     | the manifest                           | `project.batches` and options, `sourceFileId`: the ZIP to edit |
+| `TRANSLATION` | text                                   | `targetLanguage`, `sourceFileId` in place of `content`         |
+
+- The options are stored in `renderOptions`, so a retry runs the same work. They are never sent to a user.
+- `SourceFileClient` checks the owner itself: file-service's internal routes answer any id.
+- An expected failure is a `FileJobError` (code, numbers, and `info` such as the issues of a project). `errorParams`,
+  `lossNotes` and `resultInfo` are on the row and hold codes and numbers, never the user's text.
+- A translation spends tokens, so it is never rebuilt for free. chat-service settles the credit of its model calls;
+  `JobTokenHolds` (over `createQuotaTokenMeter`) counts the token quota. Neither counts both.
+- **The token hold of a translation is on the job's event log** (`tokenHold`, `tokensOpen`), written before auth-service
+  is asked and before it settles. A planned stop aborts the translation and waits until its tokens are settled; after a
+  crash the next attempt settles what is left, and the sweep does so for a finished job.
+- **Every code a reader is told has a sentence in the app.** `reader-texts.spec.ts` compares the reasons, notes and limit
+  units of this service with claw-frontend `file-reason.constants.ts`; the texts live only there. A limit refusal always
+  carries `limit`, `got` and `what` (`LimitUnit`), or bytes would be shown as a bare number. A note that needs a value
+  sends it beside the notes (`timeZoneUsed` with `resultInfo.timeZones`).
+- A refused allowance answers `FILE_ALLOWANCE_EXHAUSTED` with `used`, `limit` and `window`: `HOUR` means too many failures
+  this hour, not the daily limit.
+- Bytes are sent to file-service with the asset's `expiresAt`, decided before they are stored. If this service dies before
+  the asset row exists, file-service's daily retention sweep still removes them.
+- Settings of all seven registries are hosted here: `GET|PUT|DELETE file-generations/admin/tunable-settings`
+  (ADMIN role; reads need `ADMIN_SYSTEM_VIEW`, changes `ADMIN_SETTINGS_MANAGE`). No global `PermissionGuard` runs here,
+  so a controller that uses `@RequirePermissions` brings the guard itself.
+
+## The queue (S06)
+
+- **The queue is the `file_generations` table.** `FileGenerationQueue` claims a QUEUED row with one conditional
+  update, runs at most `filegen.maxConcurrentJobs` files per instance (pictures also under
+  `visuals.maxConcurrentRenders`) and, beside them, `doctranslate.maxConcurrentJobs` translations, and `startedAt` fences the attempt: a job that was
+  timed out or swept can never complete late (its stored bytes are deleted). Never set a status with a plain update.
+- **A restart never leaves a job stuck.** A planned stop (SIGTERM) hands every running job back to the queue at once
+  without using up an attempt, then the process exits by itself (`useProcessExit`: node is PID 1).
+  After a kill, the sweep of any server requeues it once its time limit and
+  `filegen.stuckJobGraceSeconds` have passed (450 s with the defaults, 300 of them for saving), at most `filegen.maxJobAttempts` times.
+- The sweep also fails a job that waited too long and settles leftover reservations. Settings:
+  `constants/file-generation.settings.ts`.
+- **Allowance:** the caller reserves and passes `reservationId`; this service CONSUMEs only after the file verified
+  and was stored, and RELEASEs on every failure. The hold is kept on the job's event log until it settles, and it is
+  written in the same transaction as the job or its requeue, never beside it.
+- **No room is not a failed file.** A job whose turn never came, or that the translator had no place for, RELEASEs with
+  `reason: 'BUSY'`, which auth-service does not count as a failure. `turnedAway` is written on the hold first, so a later sweep
+  still knows. A job that stopped a server before (`requeued`) did have a turn and counts. The same reason is used when the save
+  was refused because the virus scanner of file-service was away in every try (`scannerNeverReached` in its 503, `withStoreRetries`);
+  one try that ended any other way makes it a failed file.
+- auth-service answers a reserve with `existing` and a settle with `settled`. `existing: CONSUMED` means the retry was
+  already counted, so it runs without a hold; `settled: false` on a delivered file is logged ("not counted now").
+- **Verification hook:** `FILE_OUTPUT_VERIFIER` (default `SharedFileOutputVerifier`, on `@claw/shared-output-verify`).
+  What a model wrote is also judged as an answer; exports, link content and the other kinds are not. A crash is a failure.
+- Retry only from FAILED, TIMED_OUT or CANCELLED, at most `filegen.maxRetries` times, and it reserves again.
+  Rebuild only a file that was delivered once. `filegen.maxActiveJobsPerUser` bounds one user's exports, rebuilds and
+  retries. The internal `generate` call is always queued: its text is already written and paid for.
+- **One reservation, one job.** `generate` with a `reservationId` it already knows answers that job, unless it failed.
+  `GET internal/file-generations/by-reservation/:reservationId?userId=` finds the job for a caller that lost the answer.
+- **A retry reserves what the job was made under.** The caller names it in `reservationFeature` (`FILE_GENERATION` or
+  `FILE_TRANSFORM`); it is stored with the hold. A hold without it counts as `FILE_GENERATION`.
+- **Read the holds before the status that decides about them** (`allowance.open`), and settle only those: a retry can add
+  its own hold in between.
+- **One job, one slot.** A retry first gives back what the failed attempt still holds, or runs on it when auth does not
+  answer. A settle consumes one hold and releases the others. A hold marked `delivered` is always consumed, and a retry of
+  a file that was delivered once (its rebuild failed) takes no new slot.

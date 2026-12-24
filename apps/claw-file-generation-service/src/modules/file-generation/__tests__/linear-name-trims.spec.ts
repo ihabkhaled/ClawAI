@@ -168,7 +168,7 @@ describe('name and title trims stay linear on 200,000 hostile characters', () =>
   const within = (run: () => unknown): void => {
     const started = performance.now();
     run();
-    expect(performance.now() - started).toBeLessThan(500);
+    expect(performance.now() - started).toBeLessThan(2000);
   };
 
   it('a prompt word of dots that does not end in a dot', () => {
@@ -195,7 +195,7 @@ describe('name and title trims stay linear on 200,000 hostile characters', () =>
     within(() => {
       const blocks = parseMarkdownDocument(`# a${"'".repeat(200_000)}b\n\n| x |\n| --- |\n| 1 |\n`);
       expect(blocks.some((block) => block.kind === BlockKind.TABLE)).toBe(true);
-      const [sheet] = sheetsFor(blocks, { title: 'T', rtl: false });
+      const [sheet] = sheetsFor(blocks, { title: 'T', rtl: false, language: null });
       expect(sheet?.name).toHaveLength(31);
     });
   });

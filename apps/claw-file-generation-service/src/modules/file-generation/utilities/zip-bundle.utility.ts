@@ -1,20 +1,33 @@
+import { csvSafeCell } from '@claw/shared-types';
 import { stringify } from 'csv-stringify/sync';
 import JSZip from 'jszip';
 
 import {
   CODE_LANGUAGE_EXTENSIONS,
   ZIP_DIRECTORY_CHARACTER,
+  ZIP_FILE_BLOCKS,
   ZIP_FILENAME_HINT,
-  ZIP_MAX_FILES,
   ZIP_MAX_HINT_DIRECTORIES,
   ZIP_MAX_HINT_LENGTH,
 } from '../constants/document-render.constants';
+import {
+  BIDI_AND_HIDDEN_CHARS,
+  NON_ASCII,
+  TRAILING_DOT_OR_SPACE_CHARS,
+  UTF8_BOM,
+  WINDOWS_RESERVED_NAME,
+} from '../constants/text-safety.constants';
 import { BlockKind } from '../enums/document-node.enum';
+import { FileRenderErrorCode } from '../enums/file-render-error-code.enum';
+import { FileRenderError } from '../errors/file-render.error';
+import type { FileRenderLimits } from '../types/file-render.types';
 import type { DocumentBlock, TableBlock } from '../types/markdown-document.types';
 import type { BundleFile } from '../types/office-document.types';
+import { LimitUnit } from '../../../common/enums';
+import { trimEndChars } from '../../../common/utilities/trim-chars.utility';
 import { tableRows } from './document-table.utility';
+import { defaultFileRenderLimits } from './file-render-limits.utility';
 import { blockText, flattenBlocks } from './markdown-document.utility';
-import { csvSafeCell } from './spreadsheet-cell.utility';
 
 /**
  * The answer as a zip (F3b, ADR-108):
@@ -25,39 +38,54 @@ import { csvSafeCell } from './spreadsheet-cell.utility';
  *
  * Paths come from the model, so they are cleaned before they reach the
  * archive. There are no absolute paths, no `..` and no backslashes, so
- * extracting the zip can never write outside its folder (zip-slip).
+ * extracting the zip can never write outside its folder (zip-slip). Too many
+ * files or too many bytes refuse the whole zip: nothing is left out quietly.
  */
-export async function buildBundle(markdown: string, blocks: DocumentBlock[]): Promise<Buffer> {
+export async function buildBundle(
+  markdown: string,
+  blocks: DocumentBlock[],
+  limits: FileRenderLimits = defaultFileRenderLimits(),
+): Promise<Buffer> {
+  const files = bundleFiles(markdown, blocks, limits);
+  assertWithinZipLimits(files, limits);
   const zip = new JSZip();
-  for (const file of bundleFiles(markdown, blocks)) {
-    zip.file(file.path, file.content);
+  for (const file of files) {
+    zip.file(file.path, file.content, { createFolders: false });
   }
   return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
 }
 
-export function bundleFiles(markdown: string, blocks: DocumentBlock[]): BundleFile[] {
+export function bundleFiles(
+  markdown: string,
+  blocks: DocumentBlock[],
+  limits: FileRenderLimits = defaultFileRenderLimits(),
+): BundleFile[] {
   const files: BundleFile[] = [{ path: 'README.md', content: markdown }];
   const used = new Set<string>(['readme.md']);
+  const folders = new Set<string>();
+  const copies = new Map<string, number>();
   let hint: string | null = null;
   let snippets = 0;
   let tables = 0;
-  for (const block of flattenBlocks(blocks)) {
-    if (files.length >= ZIP_MAX_FILES) {
-      break;
-    }
+  const flat = flattenBlocks(blocks);
+  // Counted first: thousands of blocks must not be named before they are refused.
+  assertFileCount(1 + flat.filter((block) => ZIP_FILE_BLOCKS.has(block.kind)).length, limits);
+  for (const block of flat) {
     if (block.kind === BlockKind.CODE) {
       snippets += 1;
       const extension = CODE_LANGUAGE_EXTENSIONS[block.language?.toLowerCase() ?? ''] ?? 'txt';
       const fallback =
         extension === 'Dockerfile' ? 'Dockerfile' : `snippet-${String(snippets)}.${extension}`;
-      files.push({
-        path: unique(namedPath(hint, extension) ?? fallback, used),
-        content: `${block.text}\n`,
-      });
+      const named = namedPath(hint, extension, limits.zipMaxPathChars);
+      const path = named !== null && fits(named, used, folders) ? named : fallback;
+      files.push({ path: unique(path, used, folders, copies), content: `${block.text}\n` });
       hint = null;
     } else if (block.kind === BlockKind.TABLE) {
       tables += 1;
-      files.push({ path: unique(`table-${String(tables)}.csv`, used), content: tableCsv(block) });
+      files.push({
+        path: unique(`table-${String(tables)}.csv`, used, folders, copies),
+        content: tableCsv(block, limits.csvBomEnabled),
+      });
       hint = null;
     } else {
       const text = blockText(block).trim();
@@ -67,20 +95,75 @@ export function bundleFiles(markdown: string, blocks: DocumentBlock[]): BundleFi
   return files;
 }
 
+function zipLimitError(
+  problem: string,
+  got: number,
+  limit: number,
+  what: LimitUnit,
+): FileRenderError {
+  const message = `${problem} No file was made.`;
+  return new FileRenderError(FileRenderErrorCode.LIMIT_EXCEEDED, message, { limit, got, what });
+}
+
+function assertFileCount(count: number, limits: FileRenderLimits): void {
+  const { zipMaxFiles } = limits;
+  if (count > zipMaxFiles) {
+    const problem = `A zip can hold at most ${String(zipMaxFiles)} files.`;
+    throw zipLimitError(problem, count, zipMaxFiles, LimitUnit.FILES);
+  }
+}
+
+function assertWithinZipLimits(files: BundleFile[], limits: FileRenderLimits): void {
+  const { zipMaxEntryBytes, zipMaxTotalBytes } = limits;
+  let total = 0;
+  let largest = 0;
+  for (const { content } of files) {
+    const size = Buffer.byteLength(content, 'utf8');
+    total += size;
+    largest = Math.max(largest, size);
+  }
+  if (largest > zipMaxEntryBytes) {
+    const problem = `A file in a zip can be at most ${String(zipMaxEntryBytes)} bytes.`;
+    throw zipLimitError(problem, largest, zipMaxEntryBytes, LimitUnit.BYTES);
+  }
+  if (total > zipMaxTotalBytes) {
+    const problem = `The files of a zip can be at most ${String(zipMaxTotalBytes)} bytes together.`;
+    throw zipLimitError(problem, total, zipMaxTotalBytes, LimitUnit.BYTES);
+  }
+}
+
 /**
  * A relative path inside the archive named in `hint`, or null when there is
- * none or it is unsafe.
+ * none or it is unsafe. Bidi controls are dropped and full-width forms folded
+ * before the checks, so neither can spell `..` or a fake extension.
  */
-export function safeBundlePath(hint: string | null): string | null {
-  const named = hint === null ? null : namedFileInHint(hint.replaceAll('\\', '/'));
+export function safeBundlePath(
+  hint: string | null,
+  maxChars: number = defaultFileRenderLimits().zipMaxPathChars,
+): string | null {
+  if (hint === null) {
+    return null;
+  }
+  const cleaned = hint.normalize('NFKC').replaceAll(BIDI_AND_HIDDEN_CHARS, '');
+  const named = namedFileInHint(cleaned.replaceAll('\\', '/'));
   if (named === null) {
     return null;
   }
   const segments = named.split('/').filter((segment) => segment.length > 0 && segment !== '.');
-  return segments.length === 0 ||
+  if (
+    segments.length === 0 ||
     segments.some((segment) => segment === '..' || segment.startsWith('.'))
-    ? null
-    : segments.join('/');
+  ) {
+    return null;
+  }
+  const path = segments.map(portableSegment).join('/');
+  return path.length > maxChars ? null : path;
+}
+
+/** A segment Windows can create: no reserved device name, no trailing dot. */
+function portableSegment(segment: string): string {
+  const trimmed = trimEndChars(segment, TRAILING_DOT_OR_SPACE_CHARS);
+  return WINDOWS_RESERVED_NAME.test(trimmed) ? `_${trimmed}` : trimmed;
 }
 
 /**
@@ -125,8 +208,8 @@ function namedFileAt(text: string, start: number): string | null {
 }
 
 /** The hinted path, when it names a file of this block's kind. */
-function namedPath(hint: string | null, extension: string): string | null {
-  const path = safeBundlePath(hint);
+function namedPath(hint: string | null, extension: string, maxChars: number): string | null {
+  const path = safeBundlePath(hint, maxChars);
   if (path === null || extension === 'txt') {
     return path;
   }
@@ -135,19 +218,42 @@ function namedPath(hint: string | null, extension: string): string | null {
     : null;
 }
 
-function unique(path: string, used: Set<string>): string {
+/** Whether a path can sit in the archive: no file where a folder is, nor the reverse. */
+function fits(path: string, used: Set<string>, folders: Set<string>): boolean {
+  return !folders.has(path.toLowerCase()) && parentsOf(path).every((parent) => !used.has(parent));
+}
+
+function parentsOf(path: string): string[] {
+  const segments = path.toLowerCase().split('/');
+  return segments.slice(0, -1).map((_, index) => segments.slice(0, index + 1).join('/'));
+}
+
+/** `copies` remembers the next number per name, so many equal names never recount from two. */
+function unique(
+  path: string,
+  used: Set<string>,
+  folders: Set<string>,
+  copies: Map<string, number>,
+): string {
+  const key = path.toLowerCase();
+  let copy = copies.get(key) ?? 2;
   let candidate = path;
-  for (let copy = 2; used.has(candidate.toLowerCase()); copy += 1) {
+  for (; used.has(candidate.toLowerCase()) || folders.has(candidate.toLowerCase()); copy += 1) {
     const dot = path.lastIndexOf('.');
     candidate =
       dot > 0
         ? `${path.slice(0, dot)}-${String(copy)}${path.slice(dot)}`
         : `${path}-${String(copy)}`;
   }
+  copies.set(key, copy);
   used.add(candidate.toLowerCase());
+  for (const parent of parentsOf(candidate)) {
+    folders.add(parent);
+  }
   return candidate;
 }
 
-function tableCsv(table: TableBlock): string {
-  return stringify(tableRows(table).map((row) => row.map(csvSafeCell)));
+function tableCsv(table: TableBlock, bomEnabled: boolean): string {
+  const csv = stringify(tableRows(table).map((row) => row.map(csvSafeCell)));
+  return bomEnabled && NON_ASCII.test(csv) ? `${UTF8_BOM}${csv}` : csv;
 }

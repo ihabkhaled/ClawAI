@@ -107,6 +107,7 @@
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
+        "@claw/shared-convert",
         "@claw/shared-entitlements",
         "@claw/shared-rabbitmq",
         "@claw/shared-settings",
@@ -205,11 +206,43 @@
       "type": "nestjs-service"
     },
     {
+      "dir": "apps/claw-convert-worker",
+      "internalDeps": [
+        "@claw/shared-convert",
+        "@claw/shared-settings",
+        "@claw/shared-types"
+      ],
+      "name": "claw-convert-worker",
+      "scripts": [
+        "build",
+        "dev",
+        "format",
+        "format:check",
+        "lint",
+        "lint:fix",
+        "lint:strict",
+        "start",
+        "start:prod",
+        "test",
+        "test:cov",
+        "test:related",
+        "test:watch",
+        "typecheck",
+        "validate"
+      ],
+      "source": "apps/claw-convert-worker/package.json",
+      "type": "other"
+    },
+    {
       "dir": "apps/claw-file-generation-service",
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
+        "@claw/shared-entitlements",
+        "@claw/shared-output-verify",
         "@claw/shared-rabbitmq",
+        "@claw/shared-settings",
+        "@claw/shared-settings-nest",
         "@claw/shared-types",
         "@claw/shared-utilities"
       ],
@@ -241,7 +274,9 @@
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
+        "@claw/shared-convert",
         "@claw/shared-entitlements",
+        "@claw/shared-output-verify",
         "@claw/shared-rabbitmq",
         "@claw/shared-settings",
         "@claw/shared-settings-nest",
@@ -337,8 +372,11 @@
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
+        "@claw/shared-convert",
         "@claw/shared-entitlements",
         "@claw/shared-rabbitmq",
+        "@claw/shared-settings",
+        "@claw/shared-settings-nest",
         "@claw/shared-types",
         "@claw/shared-utilities"
       ],
@@ -366,12 +404,47 @@
       "type": "nestjs-service"
     },
     {
+      "dir": "apps/claw-incident-service",
+      "internalDeps": [
+        "@claw/shared-auth",
+        "@claw/shared-constants",
+        "@claw/shared-entitlements",
+        "@claw/shared-rabbitmq",
+        "@claw/shared-settings",
+        "@claw/shared-settings-nest",
+        "@claw/shared-types",
+        "@claw/shared-utilities"
+      ],
+      "name": "claw-incident-service",
+      "scripts": [
+        "build",
+        "dev",
+        "format",
+        "format:check",
+        "lint",
+        "lint:strict",
+        "migrate",
+        "migrate:dev",
+        "prisma:generate",
+        "start",
+        "start:prod",
+        "test",
+        "test:related",
+        "test:watch",
+        "typecheck"
+      ],
+      "source": "apps/claw-incident-service/package.json",
+      "type": "nestjs-service"
+    },
+    {
       "dir": "apps/claw-live-service",
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
         "@claw/shared-entitlements",
         "@claw/shared-rabbitmq",
+        "@claw/shared-settings",
+        "@claw/shared-settings-nest",
         "@claw/shared-types",
         "@claw/shared-utilities"
       ],
@@ -768,6 +841,8 @@
         "@claw/shared-constants",
         "@claw/shared-entitlements",
         "@claw/shared-rabbitmq",
+        "@claw/shared-settings",
+        "@claw/shared-settings-nest",
         "@claw/shared-types",
         "@claw/shared-utilities"
       ],
@@ -833,6 +908,25 @@
       "type": "shared-package"
     },
     {
+      "dir": "packages/shared-convert",
+      "internalDeps": [
+        "@claw/shared-settings",
+        "@claw/shared-types"
+      ],
+      "name": "@claw/shared-convert",
+      "scripts": [
+        "build",
+        "lint",
+        "lint:fix",
+        "test",
+        "test:related",
+        "test:watch",
+        "typecheck"
+      ],
+      "source": "packages/shared-convert/package.json",
+      "type": "shared-package"
+    },
+    {
       "dir": "packages/shared-entitlements",
       "internalDeps": [
         "@claw/shared-constants",
@@ -849,6 +943,25 @@
         "typecheck"
       ],
       "source": "packages/shared-entitlements/package.json",
+      "type": "shared-package"
+    },
+    {
+      "dir": "packages/shared-output-verify",
+      "internalDeps": [
+        "@claw/shared-settings",
+        "@claw/shared-types"
+      ],
+      "name": "@claw/shared-output-verify",
+      "scripts": [
+        "build",
+        "lint",
+        "lint:fix",
+        "test",
+        "test:related",
+        "test:watch",
+        "typecheck"
+      ],
+      "source": "packages/shared-output-verify/package.json",
       "type": "shared-package"
     },
     {

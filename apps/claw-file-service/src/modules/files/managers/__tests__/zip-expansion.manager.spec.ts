@@ -213,6 +213,16 @@ describe('ZipExpansionManager', () => {
       expect(names).toEqual(['intro.md', 'index.ts']);
     });
 
+    it('gives children the origin of the archive, so unpacking never washes it off', async () => {
+      mockedExtract.mockImplementation(extractInto(entries));
+      const provenance = { origin: 'platform', platform: 'youtube' };
+
+      await manager.expandArchive(buildFile({ provenance }));
+
+      const kept = filesRepo.createExtractedChild!.mock.calls.map(([data]) => data.provenance);
+      expect(kept).toEqual([provenance, provenance]);
+    });
+
     it('gives children the parent retentionExpiresAt and their archivePath', async () => {
       mockedExtract.mockImplementation(extractInto(entries));
 

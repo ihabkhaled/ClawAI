@@ -332,3 +332,27 @@ export function buildChargeNotice(
     params: { currency: settlementCurrency },
   };
 }
+
+/**
+ * The line under a usage bar that says tokens were given back (ADR-319), or `null` when none were.
+ *
+ * An older auth-service sends no `refunded` field, and anything that is not a positive finite number
+ * is treated as zero, so the line never shows for a missing or odd value. The count is formatted in
+ * the language's own digits and separators, and the plural form comes from `Intl.PluralRules`
+ * (six forms in Arabic, one in Japanese); a form the dictionary lacks falls back to `other`.
+ */
+export function formatRefundedTokensText(
+  t: TranslateFunction,
+  locale: string | undefined,
+  refunded: number | undefined,
+): string | null {
+  if (refunded === undefined || !Number.isFinite(refunded) || refunded <= 0) {
+    return null;
+  }
+  const tag = locale === undefined || locale === '' ? undefined : locale;
+  const count = new Intl.NumberFormat(tag).format(refunded);
+  const base = 'billing.usage.refunded';
+  const key = `${base}.${new Intl.PluralRules(tag).select(refunded)}`;
+  const text = t(key, { count });
+  return text === key ? t(`${base}.other`, { count }) : text;
+}

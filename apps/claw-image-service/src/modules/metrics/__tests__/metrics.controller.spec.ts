@@ -34,4 +34,16 @@ describe('image-service /metrics', () => {
     );
     expect(text).not.toContain('user 42');
   });
+
+  it('adds every registered section to the scrape and skips one that throws', async () => {
+    const module = await Test.createTestingModule({ imports: [MetricsModule] }).compile();
+    const metrics = module.get(ImageMediaMetricsService);
+    metrics.registerSection(() => 'claw_image_settings_loaded 1\n');
+    metrics.registerSection(() => {
+      throw new Error('registry not loaded');
+    });
+
+    const text = module.get(MetricsController).scrape();
+    expect(text).toContain('claw_image_settings_loaded 1');
+  });
 });

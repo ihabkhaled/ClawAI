@@ -3,6 +3,8 @@ import { Public } from '../../../app/decorators/public.decorator';
 import { ServiceTokenGuard } from '../../../app/guards/service-token.guard';
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
 import { EntitlementsService } from '../../entitlements/services/entitlements.service';
+import { SettledUsagePricingService } from '../../entitlements/services/settled-usage-pricing.service';
+import { FileTryRefundService } from '../../entitlements/services/file-try-refund.service';
 import { QuotaService } from '../services/quota.service';
 import { FeatureUsageConsumptionService } from '../services/feature-usage-consumption.service';
 import { UnbilledThinkingService } from '../services/unbilled-thinking.service';
@@ -11,8 +13,12 @@ import {
   consumeFeatureUsageSchema,
   FinalizeQuotaDto,
   finalizeQuotaSchema,
+  RefundFileTryDto,
+  refundFileTrySchema,
   ReleaseQuotaDto,
   releaseQuotaSchema,
+  RenewFeatureLeaseDto,
+  renewFeatureLeaseSchema,
   ReserveFeatureUsageDto,
   reserveFeatureUsageSchema,
   ReserveQuotaDto,
@@ -22,6 +28,7 @@ import {
   UnbilledThinkingDto,
   unbilledThinkingSchema,
 } from '../dto/quota.dto';
+import { type FileTryRefund } from '@claw/shared-types';
 import { type FeatureReservationDecision, type ReserveResult } from '../types/quota.types';
 
 // Internal service-to-service endpoints (chat-service calls these around model
@@ -39,6 +46,8 @@ export class QuotaInternalController {
     private readonly entitlementsService: EntitlementsService,
     private readonly featureUsage: FeatureUsageConsumptionService,
     private readonly unbilledThinkingRecords: UnbilledThinkingService,
+    private readonly fileTryRefunds: FileTryRefundService,
+    private readonly settledPricing: SettledUsagePricingService,
   ) {}
 
   @Post('reserve')
@@ -49,27 +58,36 @@ export class QuotaInternalController {
     const { dailyLimit, isAdmin } = await this.entitlementsService.resolveDailyLimit(dto.userId);
     return isAdmin
       ? { ok: true, reservationId: 'admin-bypass', estimate: 0 }
-      : this.quotaService.reserve(dto.userId, dailyLimit, dto.estimatedTokens);
+      : this.quotaService.reserve(dto.userId, dailyLimit, dto.estimatedTokens, dto.requestId);
   }
 
+  /** `settled` is false when the reservation was settled before, so nothing changed. */
   @Post('finalize')
-  @HttpCode(HttpStatus.NO_CONTENT)
+  @HttpCode(HttpStatus.OK)
   async finalize(
     @Body(new ZodValidationPipe(finalizeQuotaSchema)) dto: FinalizeQuotaDto,
-  ): Promise<void> {
-    await this.quotaService.finalize({
+  ): Promise<{ settled: boolean }> {
+    const costMicroUsd = await this.settledPricing.price(dto);
+    const settled = await this.quotaService.finalize({
       userId: dto.userId,
       planId: dto.planId ?? null,
       reservationId: '',
+      holdId: dto.reservationId,
       estimate: dto.estimatedTokens,
       actualTotalTokens: dto.inputTokens + dto.outputTokens,
       inputTokens: dto.inputTokens,
       outputTokens: dto.outputTokens,
+      cachedTokens: dto.cachedTokens,
+      cacheWriteTokens: dto.cacheWriteTokens,
+      reasoningTokens: dto.reasoningTokens,
+      costMicroUsd: costMicroUsd ?? undefined,
       provider: dto.provider,
       model: dto.model,
       settledReservationIds: dto.settledReservationIds,
       clientKind: dto.clientKind,
+      chargeId: dto.chargeId,
     });
+    return { settled };
   }
 
   /** Hidden thinking tokens: kept on record, never billed or counted (ADR-267). */
@@ -82,11 +100,14 @@ export class QuotaInternalController {
   }
 
   @Post('release')
-  @HttpCode(HttpStatus.NO_CONTENT)
+  @HttpCode(HttpStatus.OK)
   async release(
     @Body(new ZodValidationPipe(releaseQuotaSchema)) dto: ReleaseQuotaDto,
-  ): Promise<void> {
-    await this.quotaService.release(dto.userId, dto.estimatedTokens);
+  ): Promise<{ settled: boolean }> {
+    const { userId, estimatedTokens, reservationId } = dto;
+    return {
+      settled: await this.quotaService.release(userId, estimatedTokens, reservationId),
+    };
   }
 
   @Post('features/consume')
@@ -107,10 +128,33 @@ export class QuotaInternalController {
   }
 
   @Post('features/settle')
-  @HttpCode(HttpStatus.NO_CONTENT)
+  @HttpCode(HttpStatus.OK)
   async settleFeature(
     @Body(new ZodValidationPipe(settleFeatureUsageSchema)) dto: SettleFeatureUsageDto,
-  ): Promise<void> {
-    await this.featureUsage.settle(dto.reservationId, dto.outcome);
+  ): Promise<{ settled: boolean }> {
+    const { reservationId, outcome, ...settlement } = dto;
+    return { settled: await this.featureUsage.settle(reservationId, outcome, settlement) };
+  }
+
+  /**
+   * Gives back the model tokens of a file turn that ended through our fault (ADR-319). Safe to repeat: a second call
+   * moves nothing and answers the same figures. `PENDING` says nothing was promised; the background job finishes it.
+   */
+  @Post('features/refund-try')
+  @HttpCode(HttpStatus.OK)
+  async refundFileTry(
+    @Body(new ZodValidationPipe(refundFileTrySchema)) dto: RefundFileTryDto,
+  ): Promise<FileTryRefund> {
+    const { userId, ...turn } = dto;
+    return this.fileTryRefunds.refundTurn(userId, turn);
+  }
+
+  /** The run under this hold is alive. False once it was settled or taken over. */
+  @Post('features/renew')
+  @HttpCode(HttpStatus.OK)
+  async renewFeatureLease(
+    @Body(new ZodValidationPipe(renewFeatureLeaseSchema)) dto: RenewFeatureLeaseDto,
+  ): Promise<{ renewed: boolean }> {
+    return { renewed: await this.featureUsage.renewLease(dto.reservationId, dto.leaseOwner) };
   }
 }

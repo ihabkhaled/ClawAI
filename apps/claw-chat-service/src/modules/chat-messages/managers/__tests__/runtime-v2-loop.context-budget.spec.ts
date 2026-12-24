@@ -15,6 +15,16 @@ import {
 import { RUNTIME_V2_INTENT_CORRECTION_ATTEMPTS } from '../../utilities/runtime-v2-model-output.utility';
 import { RuntimeV2LoopManager } from '../runtime-v2-loop.manager';
 
+vi.mock('../../../../app/config/app.config', () => ({
+  AppConfig: {
+    get: () => ({
+      CHAT_NATIVE_TOOL_CALLING_ENABLED: true,
+      CHAT_TOOL_CATALOG_MAX_BYTES: 262_144,
+      ENABLE_ANTHROPIC_NATIVE_PDF: false,
+    }),
+  },
+}));
+
 /**
  * What an agent turn asks for, and what it reserves.
  *
@@ -94,7 +104,43 @@ describe('RuntimeV2LoopManager context budget', () => {
     });
   });
 
-  it('keeps the same budget on a continuation', async () => {
+  // A run sends its context again on every step: a first request that wrote one
+  // controller carried 12,887 tokens of other chats in each of its 12 steps.
+  it('bounds what other conversations may add, and names tools sent natively only once', async () => {
+    const build = vi.fn().mockResolvedValue(gatewayResult);
+    const loop = manager(build);
+    const tool = {
+      schemaVersion: '2.0',
+      name: 'workspace.files',
+      version: '2.0.0',
+      description: 'A long description of the tool.',
+      operations: ['read'],
+      riskClasses: ['inspect'],
+      targetIds: ['target:workspace'],
+      inputSchema: { type: 'object', properties: { rootKey: { type: 'string' } } },
+    };
+    const first = (bound: unknown): Promise<unknown> =>
+      (
+        loop as unknown as {
+          buildFirstTurnContext: (b: unknown, p: unknown, t: unknown) => Promise<unknown>;
+        }
+      ).buildFirstTurnContext(bound, { routingMode: 'MANUAL_MODEL' }, {});
+
+    await first({ ...binding, toolDefinitions: [tool] });
+    await first({ ...binding, provider: 'SOMETHING_UNKNOWN', toolDefinitions: [tool] });
+
+    const native = build.mock.calls[0]?.[0] as Record<string, string | number>;
+    const asText = build.mock.calls[1]?.[0] as Record<string, string | number>;
+    expect(native['crossThreadMaxTokens']).toBe(1_500);
+    expect(native['personaInstruction']).toContain('workspace.files');
+    expect(native['personaInstruction']).toContain('target:workspace');
+    expect(native['personaInstruction']).not.toContain('A long description of the tool.');
+    // A provider with no native tools still reads the whole catalog as text.
+    expect(asText['personaInstruction']).toContain('A long description of the tool.');
+    expect(asText['personaInstruction']).toContain('rootKey');
+  });
+
+  it('keeps the same budget, and names the task to keep, on a continuation', async () => {
     const build = vi.fn().mockResolvedValue(gatewayResult);
     const loop = manager(build);
     const command = {
@@ -118,6 +164,10 @@ describe('RuntimeV2LoopManager context budget', () => {
     ).buildContinuationContext(binding, command, { useCrossThreadContext: false });
 
     expect(requestOf(build)).toMatchObject({
+      // The gateway reads the rows itself: a pin not handed over here never reaches the model.
+      historyLimit: chatSettingsRegistry.settings.agentHistoryMessages.default,
+      pinnedMessageId: binding.messageId,
+      crossThreadMaxTokens: 1_500,
       maxOutputTokens: RUNTIME_V2_OUTPUT_RESERVE_TOKENS,
       provider: 'ANTHROPIC',
       model: 'claude-sonnet-4',

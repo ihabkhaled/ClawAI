@@ -54,6 +54,7 @@ export class HighlightUploadQueueRepository {
         status: true,
         generation: true,
         createdAt: true,
+        publishAt: true,
       },
     });
   }

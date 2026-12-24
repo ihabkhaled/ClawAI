@@ -14,3 +14,14 @@ export const oauthClientConfigSchema = z.strictObject({
   clientId: z.string().regex(OAUTH_CLIENT_ID_PATTERN),
   scopes: z.array(z.string().regex(OAUTH_SCOPE_PATTERN)).max(OAUTH_SCOPES_MAX).default([]),
 });
+
+/**
+ * "Find the sign-in addresses yourself": the server publishes them (MCP authorization discovery). The
+ * optional scopes replace the ones the server lists.
+ */
+export const oauthDiscoverSchema = z.strictObject({
+  discover: z.literal(true),
+  scopes: z.array(z.string().regex(OAUTH_SCOPE_PATTERN)).max(OAUTH_SCOPES_MAX).default([]),
+});
+
+export type OAuthDiscoverMarker = z.infer<typeof oauthDiscoverSchema>;

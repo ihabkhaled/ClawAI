@@ -35,6 +35,12 @@ A subscription buys three separable things:
 3. **The product** — orchestration modes, compare, judge, workspaces, memory, the
    coding agent, routing. Marginal cost: near zero, amortised engineering.
 
+A fourth line is being added (owner decisions 2026-12-24, [media-pricing.md](media-pricing.md)): filmed video, music and pictures are
+sold from credit at the vendor price **plus 20%** (`auth.mediaMarginBps`); voice and the storyboard carry none. Vendors' own search and code
+tools are metered and charged per use. The Free plan's one drawn video a month is a platform cost of $0.003 (voice only) to about $0.10 (voice and music), capped at $0.15 (`media.video.freeMaxCostCents`). This
+raises margin only on credit actually spent on media; it does not change the worst-case rows below, and video makes users more likely to
+spend all their credit.
+
 Only (1) draws down credit. **That is the point of the split**: the expensive
 component is bounded and visible, and the free components are not rationed by a
 mechanism designed for money.

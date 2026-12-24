@@ -15,7 +15,9 @@ WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 COPY packages/shared-auth/package.json packages/shared-auth/
 COPY packages/shared-constants/package.json packages/shared-constants/
+COPY packages/shared-convert/package.json packages/shared-convert/
 COPY packages/shared-entitlements/package.json packages/shared-entitlements/
+COPY packages/shared-output-verify/package.json packages/shared-output-verify/
 COPY packages/shared-rabbitmq/package.json packages/shared-rabbitmq/
 COPY packages/shared-settings/package.json packages/shared-settings/
 COPY packages/shared-settings-nest/package.json packages/shared-settings-nest/
@@ -29,7 +31,9 @@ RUN --mount=type=cache,id=claw-npm,target=/root/.npm \
     --workspace=claw-file-service \
     --workspace=packages/shared-auth \
     --workspace=packages/shared-constants \
+    --workspace=packages/shared-convert \
     --workspace=packages/shared-entitlements \
+    --workspace=packages/shared-output-verify \
     --workspace=packages/shared-rabbitmq \
     --workspace=packages/shared-settings \
     --workspace=packages/shared-settings-nest \
@@ -42,7 +46,9 @@ RUN --mount=type=cache,id=claw-npm,target=/root/.npm \
     --workspace=claw-file-service \
     --workspace=packages/shared-auth \
     --workspace=packages/shared-constants \
+    --workspace=packages/shared-convert \
     --workspace=packages/shared-entitlements \
+    --workspace=packages/shared-output-verify \
     --workspace=packages/shared-rabbitmq \
     --workspace=packages/shared-settings \
     --workspace=packages/shared-settings-nest \
@@ -67,6 +73,8 @@ RUN cd /app/packages/shared-constants && npm run build \
  && cd /app/packages/shared-rabbitmq && npm run build \
  && cd /app/packages/shared-settings && npm run build \
  && cd /app/packages/shared-settings-nest && npm run build \
+ && cd /app/packages/shared-convert && npm run build \
+ && cd /app/packages/shared-output-verify && npm run build \
  && cd /app/packages/shared-auth && npm run build \
  && cd /app/packages/shared-entitlements && npm run build
 RUN npx --no-install prisma generate

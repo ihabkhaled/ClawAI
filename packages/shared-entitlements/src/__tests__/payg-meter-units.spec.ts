@@ -244,4 +244,25 @@ describe('PaygMeter unit metering', () => {
 
     expect(stub).not.toHaveBeenCalled();
   });
+
+  it('sends vendor code runs only when positive', async () => {
+    const stub = stubFetch(204, undefined);
+    const usage = {
+      promptTokens: 0,
+      completionTokens: 0,
+      cachedPromptTokens: 0,
+      reasoningTokens: 0,
+    };
+
+    await meter().finalize(METERED_HOLD, usage, { codeRuns: 3 });
+    expect(sentBody(stub)).toMatchObject({ codeRuns: 3 });
+
+    const zero = stubFetch(204, undefined);
+    await meter().finalize(METERED_HOLD, usage, { codeRuns: 0 });
+    expect(sentBody(zero)).not.toHaveProperty('codeRuns');
+
+    const negative = stubFetch(204, undefined);
+    await meter().finalize(METERED_HOLD, usage, { codeRuns: -2 });
+    expect(sentBody(negative)).not.toHaveProperty('codeRuns');
+  });
 });

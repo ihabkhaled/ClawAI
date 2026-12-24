@@ -6,7 +6,7 @@ Tiers: R = smallest fast model, S = strong everyday model, O = one step above S,
 - Names below are Claude Code's; in any other tool use the matching tier (R, S, O) from rule 64.
 - Read, audit, search, gain context, summarise: tier R, **Haiku 5.5** (`haiku`).
 - Write code, tests, migrations; QA by Playwright, manual, API, automation: **main model** (omit `model`) or `sonnet` / `opus`. Never Haiku.
-- Gates: Haiku 5.5 → Sonnet 5.5 → Sonnet 5.5 high effort → Opus 5.5 low/medium effort → ask the owner.
+- Gates: Haiku 5.5 → Sonnet 5.6 → Sonnet 5.6 high effort → Opus 5.6 low/medium effort → ask the owner.
 - Never Fable-class models or `xhigh`/`max` effort as subagents. Unsure or confused: ask the owner
   (`<Model X> at <effort> failed on <gate>: <error>. Try <Model Y> at <effort Z>?`).
-- Model ids: Haiku 5.5 `claude-haiku-5-5`, Sonnet 5.5 `claude-sonnet-5-5`, Opus 5.5 `claude-opus-5-5`.
+- Model ids: Haiku 5.5 `claude-haiku-5-5`, Sonnet 5.6 `claude-sonnet-5-6`, Opus 5.6 `claude-opus-5-6`.

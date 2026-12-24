@@ -20,4 +20,6 @@ export const alertEnvSchema = z.object({
   CONTACT_SMTP_PORT: z.coerce.number().int().positive().max(65_535).default(587).catch(587),
   CONTACT_SMTP_USER: z.string().max(320).optional().catch(undefined),
   CONTACT_SMTP_PASS: z.string().max(1024).optional().catch(undefined),
+  /** Whether this host runs incident-service (compose profile `incident`). Anything but true, 1 or yes means it does not. */
+  CLAW_INCIDENT_SERVICE: z.string().max(16).optional().catch(undefined),
 });

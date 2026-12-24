@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer';
 
+import { withCopyrightFooter } from './copyright-footer.utility';
 import { type EmailMessage, type EmailTransport, type SmtpConfig } from './email.types';
 
 const SMTP_IMPLICIT_TLS_PORT = 465;
@@ -31,7 +32,8 @@ export function buildSmtpTransportOptions(config: SmtpConfig): {
 export function createSmtpEmailTransport(config: SmtpConfig): EmailTransport {
   const transporter = nodemailer.createTransport(buildSmtpTransportOptions(config));
   return {
-    async send(message: EmailMessage): Promise<void> {
+    async send(outgoing: EmailMessage): Promise<void> {
+      const message = withCopyrightFooter(outgoing);
       await transporter.sendMail({
         from: message.from,
         to: message.to,

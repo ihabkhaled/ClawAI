@@ -66,7 +66,7 @@ export default function AdminRegistrySettingsPage(): ReactElement {
   return (
     <div className="flex flex-col gap-6 p-4 sm:p-6">
       <PageHeader
-        title={t('registrySettings.title', { scope: page.scope })}
+        title={t('registrySettings.title', { scope: page.scopeLabel })}
         description={t('registrySettings.description')}
       />
       <RegistrySettingsScopeNav scope={page.scope} t={t} />

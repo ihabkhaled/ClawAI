@@ -21,6 +21,7 @@ curl -s http://localhost:4000/api/v1/routing/decisions?limit=10 \
 ```
 
 Look at:
+
 - `selectedProvider` / `selectedModel` -- what was chosen
 - `confidence` -- how confident the router was (0.0 to 1.0)
 - `reasonTags` -- why this model was chosen
@@ -42,7 +43,7 @@ The keyword detection layer runs before the LLM router. Verify it is matching co
 
 ```bash
 # Check routing service logs for keyword matches
-./scripts/claw.sh logs --tail=100 routing-service | grep -i "keyword\|category\|detected"
+docker logs --tail=100 claw-routing-service 2>&1 | grep -i "keyword\|category\|detected"
 ```
 
 ### 4. Check the Dynamic Router Prompt
@@ -51,7 +52,7 @@ The router prompt is built dynamically from installed models:
 
 ```bash
 # Check what models the router knows about
-./scripts/claw.sh logs --tail=50 routing-service | grep -i "prompt\|installed\|model"
+docker logs --tail=50 claw-routing-service 2>&1 | grep -i "prompt\|installed\|model"
 ```
 
 ### 5. Check Adaptive Insights
@@ -80,18 +81,20 @@ If no model has the `LOCAL_CODING` role assigned, coding tasks cannot be routed 
 **Cause**: The message did not contain enough coding keywords (needs 2+ matches), and the LLM router did not recognize it as coding.
 
 **Fix**:
+
 1. Check the keyword list in routing constants:
    ```
    apps/claw-routing-service/src/modules/routing/constants/routing.constants.ts
    ```
 2. Add missing keywords. Example: if "deploy" triggers coding but should not, remove it. If "terraform" should trigger coding but does not, add it.
-3. Restart routing-service: `./scripts/claw.sh restart routing-service`
+3. Restart routing-service: `docker restart claw-routing-service`
 
 ### Privacy-Sensitive Content Sent to Cloud
 
 **Cause**: The routing mode is not `LOCAL_ONLY` or `PRIVACY_FIRST`, and the router did not detect privacy sensitivity.
 
 **Fix**:
+
 1. The user should switch to `LOCAL_ONLY` or `PRIVACY_FIRST` routing mode for sensitive conversations
 2. If AUTO mode should detect privacy sensitivity, check the privacy detection keywords in the routing constants
 3. Consider adding a routing policy that forces local routing for specific patterns
@@ -114,12 +117,25 @@ If no model has the `LOCAL_CODING` role assigned, coding tasks cannot be routed 
 **Cause**: The local router model (gemma3:4b) produced malformed JSON or hallucinated a provider/model.
 
 **Fix**:
+
 1. Check routing-service logs for Zod validation errors
 2. The response is Zod-validated. Invalid responses fall through to heuristic routing.
 3. If this happens frequently, consider:
    - Using a larger router model (`OLLAMA_ROUTER_MODEL` env var)
    - Setting router temperature to 0 (deterministic)
    - Simplifying the router prompt
+
+### File requests get advice instead of a file
+
+**Cause**: No model read the message, so only the strict word rules did. The routing log says
+`classify: turn intent chain failed (<code>) — keywords decide`, and the message has no `turnIntent` in its metadata.
+
+**Fix**:
+
+1. Count the answers of the provider in the routing log: `httpRequest: POST … completed — status=`. Compare with the chat log at the
+   same minute: other models answering 200 means that only the reading models are overloaded.
+2. The walk already tries every published model once. If all of them belong to one provider, publish a chain with a model of a second
+   provider on the admin router page. That model may cost money for each message it reads, so it is the admin's choice.
 
 ## Updating Keywords
 
@@ -131,11 +147,11 @@ apps/claw-routing-service/src/modules/routing/constants/routing.constants.ts
 
 ### Current Keyword Counts
 
-| Category  | Keywords | Examples                                    |
-| --------- | -------- | ------------------------------------------- |
-| Coding    | 28       | function, debug, compile, refactor, API     |
-| Reasoning | 21       | analyze, evaluate, compare, logic, theorem  |
-| Thinking  | 15       | research, investigate, explore, brainstorm  |
+| Category  | Keywords | Examples                                   |
+| --------- | -------- | ------------------------------------------ |
+| Coding    | 28       | function, debug, compile, refactor, API    |
+| Reasoning | 21       | analyze, evaluate, compare, logic, theorem |
+| Thinking  | 15       | research, investigate, explore, brainstorm |
 
 ### Adding a New Keyword
 

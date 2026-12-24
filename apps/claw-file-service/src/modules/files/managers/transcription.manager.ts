@@ -30,10 +30,13 @@ import {
 import { FileMediaMetricsService } from '../../metrics/services/file-media-metrics.service';
 import { TranscriptionResponseError } from '../../../common/errors';
 import { transcribeWithGemini } from '../adapters/gemini-transcription.adapter';
+import { transcribeWithGeminiTranscribe } from '../adapters/gemini-transcribe.adapter';
 import { transcribeWithOpenAi } from '../adapters/openai-transcription.adapter';
 import {
   AUDIO_PLACEHOLDER_PREFIX,
+  GEMINI_DEDICATED_TRANSCRIPTION_MODEL,
   GEMINI_TRANSCRIPTION_DEFAULT_BASE_URL,
+  GROQ_TRANSCRIPTION_DEFAULT_BASE_URL,
   LOCAL_TRANSCRIPTION_MODEL,
   LOCAL_TRANSCRIPTION_PROVIDER,
   OPENAI_TRANSCRIPTION_DEFAULT_BASE_URL,
@@ -45,16 +48,20 @@ import {
   TRANSCRIPTION_NO_USABLE_MODEL_MESSAGE,
   TRANSCRIPTION_PROVIDER_BUSY_MESSAGE,
   TRANSCRIPTION_PROVIDER_FAILED_MESSAGE,
+  TRANSCRIPTION_PROVIDER_GEMINI,
+  TRANSCRIPTION_PROVIDER_GROQ,
   TRANSCRIPTION_PROVIDER_TIMEOUT_MS,
   TRANSCRIPTION_PROVIDER_UNAVAILABLE_MESSAGE,
   TRANSCRIPTION_REFUSAL_ERROR,
   TRANSCRIPTION_TOO_LARGE_MESSAGE,
 } from '../constants/transcription.constants';
+import { TRANSCRIPT_NO_SPEECH_FILE_LINE } from '../constants/transcript-speech.constants';
 import { TRANSCRIBE_CHUNK_MAX_SECONDS } from '../constants/transcribe-chunk.constants';
 import { TRANSCRIBE_MIN_PROVIDER_CALL_MS } from '../constants/transcription-deadline.constants';
 import {
   type OpenAiSpeechHints,
   type TranscriptionAttemptOutcome,
+  type TranscriptionAudioBytes,
   type TranscriptionCalledModel,
   type TranscriptionCallTrace,
   type TranscriptionCandidateOutcome,
@@ -82,11 +89,17 @@ import {
   unansweredUsageBound,
 } from '../utilities/transcription-unanswered.utility';
 import { waitForTranscriptionBackoff } from '../utilities/transcription-backoff.utility';
+import { stripGeminiModelsPrefix } from '../utilities/transcription-format.utility';
+import { isInstructionFollower, rankForSegments } from '../utilities/transcription-order.utility';
 import { openAiTranscriptionModel } from '../utilities/transcription-model.utility';
 import { probeAudioSeconds } from '../utilities/audio-duration.utility';
+import { probePeakVolumeDb } from '../utilities/audio-level.utility';
+import { isNoSpeechTranscript } from '../utilities/transcript-speech.utility';
 import {
   estimateTranscriptOutputTokens,
   holdAudioSeconds,
+  isPerSecondPricedProvider,
+  reportsOwnAudioLength,
 } from '../utilities/transcription-payg.utility';
 import { type FileRow } from '../types/files.types';
 import {
@@ -263,12 +276,13 @@ export class TranscriptionManager implements OnModuleInit {
       return;
     }
 
-    // gpt-4o-*-transcribe reports no duration, so the billed seconds are
-    // measured here. undefined (probe failed / no OpenAI candidate) keeps the
-    // byte-derived estimate: the hold is never sized to zero.
-    const audioSeconds = candidates.some((candidate) => candidate.provider === 'OPENAI')
-      ? await probeAudioSeconds(base64)
-      : undefined;
+    // gpt-transcribe and gemini-transcribe-1 report no duration, and both are priced per second,
+    // so the billed seconds are measured here. undefined (probe failed / no per-second candidate)
+    // sizes the hold on the byte-derived worst case, never zero, and is never settled on it.
+    const needsLength = candidates.some((candidate) =>
+      isPerSecondPricedProvider(candidate.provider, candidate.model),
+    );
+    const audioSeconds = needsLength ? await probeAudioSeconds(base64) : undefined;
     const context: TranscriptionRequestContext = {
       fileId: file.id,
       userId,
@@ -277,7 +291,7 @@ export class TranscriptionManager implements OnModuleInit {
       sizeBytes: file.sizeBytes,
       ...(audioSeconds === undefined ? {} : { audioSeconds }),
     };
-    const prepared = await this.withNormalizedAudio(context);
+    const prepared = await this.withNormalizedAudio(context, needsLength);
     const outcome = await this.runWithAccuracy(
       prepared,
       candidates,
@@ -304,7 +318,8 @@ export class TranscriptionManager implements OnModuleInit {
     const provider = outcome.capability.provider;
     if (outcome.status === TranscriptionAttemptStatus.COMPLETED) {
       await this.filesRepository.saveExtractionResult(file.id, {
-        extractedText: outcome.transcript,
+        extractedText:
+          outcome.transcript.length === 0 ? TRANSCRIPT_NO_SPEECH_FILE_LINE : outcome.transcript,
         extractionError: null,
         status: FileIngestionStatus.COMPLETED,
       });
@@ -465,6 +480,53 @@ export class TranscriptionManager implements OnModuleInit {
     context: TranscriptionRequestContext,
     candidates: TranscriptionCapability[],
   ): Promise<TranscriptionRunOutcome | null> {
+    const measurable = this.measurableCandidates(context, candidates);
+    const first = candidates.at(0);
+    if (measurable.length === 0 && first !== undefined) {
+      // Every vendor was a per-second one that reports no length: nobody was asked, nobody charged.
+      return {
+        status: TranscriptionAttemptStatus.FAILED,
+        reason: TRANSCRIPTION_NO_USABLE_MODEL_MESSAGE,
+        isPermanent: false,
+        capability: first,
+        model: this.effectiveModel(first),
+        unusableCalls: [],
+      };
+    }
+    return this.walkServing(context, rankForSegments(measurable, context));
+  }
+
+  /**
+   * With the length unmeasured, a per-second vendor that reports no length of its own (gpt-transcribe)
+   * is passed over: it could only be settled on the byte-derived worst case, and that sizes a hold,
+   * never a charge. A token-priced vendor or LOCAL answers instead.
+   */
+  private measurableCandidates(
+    context: TranscriptionRequestContext,
+    candidates: TranscriptionCapability[],
+  ): TranscriptionCapability[] {
+    if (context.audioSeconds !== undefined) {
+      return candidates;
+    }
+    const kept = candidates.filter((candidate) => {
+      const model = this.effectiveModel(candidate);
+      return (
+        !isPerSecondPricedProvider(candidate.provider, model) ||
+        reportsOwnAudioLength(candidate.provider, model)
+      );
+    });
+    if (kept.length < candidates.length) {
+      this.logger.warn(
+        `runCandidates: fileId=${context.fileId} length unmeasured, skipped ${String(candidates.length - kept.length)} per-second vendor(s) that report no length (kept ${String(kept.length)})`,
+      );
+    }
+    return kept;
+  }
+
+  private async walkServing(
+    context: TranscriptionRequestContext,
+    candidates: TranscriptionCapability[],
+  ): Promise<TranscriptionRunOutcome | null> {
     const firstCandidate = candidates.at(0);
     if (firstCandidate === undefined) {
       this.logger.error(`runCandidates: fileId=${context.fileId} called with no candidates`);
@@ -480,6 +542,7 @@ export class TranscriptionManager implements OnModuleInit {
       seen: new Set<TranscriptionFailureKind>(),
       unusable: [],
       last: firstCandidate,
+      unpriced: null,
     };
     this.blockRecentlyRefused(candidates, walk);
     for (const capability of candidates) {
@@ -493,7 +556,7 @@ export class TranscriptionManager implements OnModuleInit {
           status: TranscriptionAttemptStatus.CANCELLED,
           holdReleased: false,
           capability: walk.last,
-          model: this.effectiveModel(walk.last, context),
+          model: this.effectiveModel(walk.last),
           unusableCalls: walk.unusable,
         };
       }
@@ -505,13 +568,17 @@ export class TranscriptionManager implements OnModuleInit {
         return { ...outcome, unusableCalls: walk.unusable };
       }
     }
+    if (walk.unpriced !== null) {
+      // Nobody answered, and a vendor was passed over for having no price: that is the reason to give.
+      return { ...walk.unpriced, unusableCalls: walk.unusable };
+    }
     return {
       status: TranscriptionAttemptStatus.FAILED,
       reason: this.exhaustedReason(walk.seen),
       isPermanent: false,
       isEveryProviderRefused: this.isEveryProviderRefused(candidates, walk),
       capability: walk.last,
-      model: this.effectiveModel(walk.last, context),
+      model: this.effectiveModel(walk.last),
       unusableCalls: walk.unusable,
     };
   }
@@ -564,7 +631,7 @@ export class TranscriptionManager implements OnModuleInit {
     walk: TranscriptionWalkState,
   ): Promise<TranscriptionCandidateOutcome | null> {
     const { provider } = capability;
-    const model = this.effectiveModel(capability, context);
+    const model = this.effectiveModel(capability);
     for (
       let call = 0;
       call < this.num(fileSettingsRegistry.settings.sttCallsPerCandidate);
@@ -593,6 +660,7 @@ export class TranscriptionManager implements OnModuleInit {
           provider,
           this.attemptMetricOutcome(outcome.status),
         );
+        await this.noteNoSpeech(context, walk, { provider, model }, outcome);
         if (outcome.status === TranscriptionAttemptStatus.CANCELLED && outcome.billed) {
           await this.noteUnusable(context, walk, {
             provider,
@@ -602,6 +670,15 @@ export class TranscriptionManager implements OnModuleInit {
           });
         } else if (outcome.status === TranscriptionAttemptStatus.CANCELLED) {
           await this.noteUnanswered(context, walk, { provider, model }, trace);
+        }
+        if (outcome.status === TranscriptionAttemptStatus.REFUSED && outcome.isUnpriced === true) {
+          // No hold was taken and no provider was called: the next vendor may be priced.
+          walk.unpriced ??= { ...outcome, capability, model };
+          walk.calls -= 1;
+          this.logger.warn(
+            `runCandidates: fileId=${context.fileId} provider=${provider} model=${model} has no price, trying the next vendor`,
+          );
+          return null;
         }
         return { ...outcome, capability, model };
       } catch (error: unknown) {
@@ -615,6 +692,26 @@ export class TranscriptionManager implements OnModuleInit {
     return null;
   }
 
+  /** The billed answer that held no words is the platform's cost, like any empty answer. */
+  private async noteNoSpeech(
+    context: TranscriptionRequestContext,
+    walk: TranscriptionWalkState,
+    target: TranscriptionCalledModel,
+    outcome: TranscriptionAttemptOutcome,
+  ): Promise<void> {
+    if (outcome.status !== TranscriptionAttemptStatus.COMPLETED || !outcome.noSpeechBilled) {
+      return;
+    }
+    this.logger.log(
+      `runCandidates: fileId=${context.fileId} provider=${target.provider} model=${target.model} heard no speech (no words in the answer)`,
+    );
+    await this.noteUnusable(context, walk, {
+      ...target,
+      reason: TranscriptionUnusableReason.EMPTY,
+      result: outcome.noSpeechBilled,
+    });
+  }
+
   /** Books a failed call, then says whether to retry this candidate, give up the job or walk on. */
   private async settleFailedCall(
     context: TranscriptionRequestContext,
@@ -623,7 +720,7 @@ export class TranscriptionManager implements OnModuleInit {
     failed: { trace: TranscriptionCallTrace; error: unknown },
   ): Promise<{ retry: boolean; outcome: TranscriptionCandidateOutcome | null }> {
     const { provider } = capability;
-    const model = this.effectiveModel(capability, context);
+    const model = this.effectiveModel(capability);
     const { trace, error } = failed;
     if (error instanceof TranscriptionResponseError && error.billed !== undefined) {
       await this.noteUnusable(context, walk, {
@@ -843,7 +940,7 @@ export class TranscriptionManager implements OnModuleInit {
     providerAttempt: number,
     trace: TranscriptionCallTrace,
   ): Promise<TranscriptionAttemptOutcome> {
-    const model = this.effectiveModel(capability, context);
+    const model = this.effectiveModel(capability);
     if (this.isCancelled(context)) {
       // Cancelled before the hold: nothing reserved, nothing called.
       return { status: TranscriptionAttemptStatus.CANCELLED, holdReleased: false };
@@ -874,6 +971,7 @@ export class TranscriptionManager implements OnModuleInit {
         status: TranscriptionAttemptStatus.REFUSED,
         reasonCode: reservation.reasonCode,
         reason: reservation.reason,
+        ...(reservation.isUnpriced === true ? { isUnpriced: true } : {}),
       };
     }
     const { meterHold } = reservation;
@@ -925,27 +1023,71 @@ export class TranscriptionManager implements OnModuleInit {
     }
 
     if (this.isCancelled(context)) {
-      // The answer raced the cancel. The user gets no transcript (the video is
-      // recorded cancelled), so the hold is released, never finalized.
-      await this.meter.releaseCancelled(meterHold);
-      return { status: TranscriptionAttemptStatus.CANCELLED, holdReleased: true, billed: result };
+      // The answer raced the cancel. The vendor answered and billed it, so the hold is finalized on what it
+      // measured, never released (a Stop must not make a vendor call free). The user gets no transcript.
+      await this.meter.finalize(meterHold, result);
+      return { status: TranscriptionAttemptStatus.CANCELLED, holdReleased: false };
+    }
+    return this.settleHeard(context, meterHold, transcript, result);
+  }
+
+  /** Books a usable answer: words are charged, an answer with no words is not. */
+  private async settleHeard(
+    context: TranscriptionRequestContext,
+    meterHold: TranscriptionMeterHold,
+    transcript: string,
+    result: TranscriptionProviderResult,
+  ): Promise<TranscriptionAttemptOutcome> {
+    if (await this.isNoSpeech(transcript, context)) {
+      // An answer with no words is an empty answer: the hold goes back, and the walk ends here,
+      // because another model would only be paid to invent words over the same sound.
+      await this.meter.release(
+        meterHold,
+        new TranscriptionResponseError(
+          TranscriptionResponseIssue.EMPTY,
+          TRANSCRIPTION_EMPTY_TRANSCRIPT_ERROR,
+          result,
+        ),
+      );
+      return {
+        status: TranscriptionAttemptStatus.COMPLETED,
+        transcript: '',
+        result: { ...result, text: '', segments: [], words: [] },
+        noSpeechBilled: result,
+      };
     }
     await this.meter.finalize(meterHold, result);
     return { status: TranscriptionAttemptStatus.COMPLETED, transcript, result };
   }
 
+  /** Stamps, tags, or digits over faint audio are not speech; digits a voice said are. */
+  async isNoSpeech(transcript: string, audio: TranscriptionAudioBytes): Promise<boolean> {
+    return isNoSpeechTranscript(
+      transcript,
+      this.num(fileSettingsRegistry.settings.sttFaintAudioPeakDb),
+      () => probePeakVolumeDb(audio.sourceBase64 ?? audio.base64),
+    );
+  }
+
   /**
-   * A user cancel aborted the call: RELEASED as CANCELLED, and returned (not thrown) so the walk
-   * cannot read it as a provider failure. An answer that had arrived was still billed to us.
+   * A user cancel aborted the call, returned (not thrown) so the walk cannot read it as a provider failure.
+   * A USABLE answer that had arrived was billed by the vendor, so its hold is FINALIZED on what it measured.
+   * With no answer, or an unusable one (empty, cut off, refused), the hold is released as CANCELLED.
    */
   private async cancelledMidCall(
     meterHold: TranscriptionMeterHold,
     result: TranscriptionProviderResult | undefined,
     error: unknown,
   ): Promise<TranscriptionAttemptOutcome> {
+    const unusable = error instanceof TranscriptionResponseError;
+    if (!unusable && result !== undefined) {
+      await this.meter.finalize(meterHold, result);
+      return { status: TranscriptionAttemptStatus.CANCELLED, holdReleased: false };
+    }
+    // Nothing usable came back (no answer, or an empty, cut-off or refused one): the user pays nothing, and
+    // an unusable answer the vendor billed is booked as the platform's cost.
     await this.meter.releaseCancelled(meterHold);
-    const billed =
-      result ?? (error instanceof TranscriptionResponseError ? error.billed : undefined);
+    const billed = result ?? (unusable ? error.billed : undefined);
     return {
       status: TranscriptionAttemptStatus.CANCELLED,
       holdReleased: true,
@@ -1097,7 +1239,12 @@ export class TranscriptionManager implements OnModuleInit {
         hardModel: this.text(fileSettingsRegistry.settings.sttHardLanguageModel),
         easyModel: this.text(fileSettingsRegistry.settings.sttEasyLanguageModel),
       });
-      return preferCandidates(await this.capabilityClient.findPreferredModels(picks), candidates);
+      const leading = candidates.slice(0, 1).filter((first) => !isInstructionFollower(first));
+      const rest = candidates.slice(leading.length);
+      return [
+        ...leading,
+        ...preferCandidates(await this.capabilityClient.findPreferredModels(picks), rest),
+      ];
     } catch {
       return candidates;
     }
@@ -1109,6 +1256,30 @@ export class TranscriptionManager implements OnModuleInit {
    * never retries. The correction replaces the transcript only if `acceptRecheck` allows it; every
    * other outcome (a refusal, an error, a rejected rewrite) keeps the first transcript.
    */
+  /**
+   * A transcript that carries timed segments is not re-listened to, with one exception: the plain
+   * upload answered by gemini-transcribe-1, whose segments are only a view of its words.
+   */
+  private isTimedForRecheck(
+    context: TranscriptionRequestContext,
+    outcome: TranscriptionRunOutcome,
+  ): boolean {
+    if (outcome.status !== TranscriptionAttemptStatus.COMPLETED) {
+      return false;
+    }
+    if ((outcome.result.segments?.length ?? 0) === 0) {
+      return false;
+    }
+    return context.needsSegments === true || !this.isDedicatedGemini(outcome);
+  }
+
+  private isDedicatedGemini(outcome: { capability: TranscriptionCapability }): boolean {
+    return (
+      outcome.capability.provider === TRANSCRIPTION_PROVIDER_GEMINI &&
+      !isInstructionFollower(outcome.capability)
+    );
+  }
+
   private async maybeRecheck(
     context: TranscriptionRequestContext,
     outcome: TranscriptionRunOutcome,
@@ -1118,9 +1289,10 @@ export class TranscriptionManager implements OnModuleInit {
     const maxPasses = this.num(fileSettingsRegistry.settings.sttRecheckMaxPerJob);
     if (
       outcome.status !== TranscriptionAttemptStatus.COMPLETED ||
+      outcome.transcript.length === 0 ||
       !this.flag(fileSettingsRegistry.settings.sttRecheckEnabled) ||
       maxPasses <= 0 ||
-      (outcome.result.segments?.length ?? 0) > 0 ||
+      this.isTimedForRecheck(context, outcome) ||
       context.platformPaid === true
     ) {
       return outcome;
@@ -1159,7 +1331,7 @@ export class TranscriptionManager implements OnModuleInit {
         .findPreferredModels([{ provider: 'GEMINI', model: recheckModel }])
         .catch(() => [] as TranscriptionCapability[]);
       const capability = pickRecheckCapability(
-        preferCandidates(preferred, candidates),
+        preferCandidates(preferred, candidates).filter(isInstructionFollower),
         current.capability,
         recheckModel,
       );
@@ -1185,7 +1357,10 @@ export class TranscriptionManager implements OnModuleInit {
         },
         [capability],
       );
-      if (second?.status !== TranscriptionAttemptStatus.COMPLETED) {
+      if (
+        second?.status !== TranscriptionAttemptStatus.COMPLETED ||
+        second.transcript.length === 0
+      ) {
         this.logger.log(
           `recheck: fileId=${context.fileId} pass=${String(pass)} kept the first transcript (no usable answer)`,
         );
@@ -1217,14 +1392,27 @@ export class TranscriptionManager implements OnModuleInit {
    */
   private async withNormalizedAudio(
     context: TranscriptionRequestContext,
+    needsLength: boolean,
   ): Promise<TranscriptionRequestContext> {
     if (!this.flag(fileSettingsRegistry.settings.sttNormalizeAudio)) {
       return context;
     }
     const converted = await normalizeSpeechBytes(context.base64, this.maxAudioBytes);
-    return converted === null
-      ? context
-      : { ...context, base64: converted.base64, mimeType: converted.mimeType };
+    if (converted === null) {
+      return context;
+    }
+    const sent = {
+      ...context,
+      base64: converted.base64,
+      mimeType: converted.mimeType,
+      sourceBase64: context.base64,
+    };
+    if (context.audioSeconds !== undefined || !needsLength) {
+      return sent;
+    }
+    // The first probe could not read the original: the converted audio is what is sent, so read that.
+    const seconds = await probeAudioSeconds(converted.base64);
+    return seconds === undefined ? sent : { ...sent, audioSeconds: seconds };
   }
 
   private backoffMs(): number {
@@ -1273,11 +1461,30 @@ export class TranscriptionManager implements OnModuleInit {
     );
   }
 
+  private callGeminiTranscribe(
+    baseUrl: string,
+    apiKey: string,
+    context: TranscriptionRequestContext,
+    model: string,
+  ): Promise<TranscriptionProviderResult> {
+    const { base64, mimeType, signal, deadlineAt } = context;
+    return transcribeWithGeminiTranscribe(
+      baseUrl,
+      apiKey,
+      base64,
+      mimeType,
+      model,
+      signal,
+      this.requestedTimeoutMs(deadlineAt),
+    );
+  }
+
   private callOpenAiCompatible(
     baseUrl: string,
     apiKey: string,
     context: TranscriptionRequestContext,
     model: string,
+    wordTimes: boolean,
   ): Promise<TranscriptionProviderResult> {
     const { base64, mimeType, signal, deadlineAt } = context;
     // Named, not spread: an undefined signal or timeout takes the adapter's default.
@@ -1289,7 +1496,7 @@ export class TranscriptionManager implements OnModuleInit {
       model,
       signal,
       this.requestedTimeoutMs(deadlineAt),
-      this.speechHints(context),
+      wordTimes ? { ...this.speechHints(context), wordTimes } : this.speechHints(context),
     );
   }
 
@@ -1301,12 +1508,17 @@ export class TranscriptionManager implements OnModuleInit {
     model: string,
     maxOutputTokens: number,
   ): Promise<TranscriptionProviderResult> {
-    if (provider === 'GEMINI') {
-      return this.callGemini(baseUrl, apiKey, context, model, maxOutputTokens);
+    if (provider === TRANSCRIPTION_PROVIDER_GEMINI) {
+      return stripGeminiModelsPrefix(model).toLowerCase() === GEMINI_DEDICATED_TRANSCRIPTION_MODEL
+        ? this.callGeminiTranscribe(baseUrl, apiKey, context, model)
+        : this.callGemini(baseUrl, apiKey, context, model, maxOutputTokens);
+    }
+    if (provider === TRANSCRIPTION_PROVIDER_GROQ) {
+      return this.callOpenAiCompatible(baseUrl, apiKey, context, model, true);
     }
     if (provider === 'OPENAI' || provider === LOCAL_TRANSCRIPTION_PROVIDER) {
       // LOCAL is the same OpenAI-compatible endpoint on the free container.
-      return this.callOpenAiCompatible(baseUrl, apiKey, context, model);
+      return this.callOpenAiCompatible(baseUrl, apiKey, context, model, false);
     }
     // Unreachable while the capability client filters on
     // TRANSCRIPTION_PROVIDER_PRIORITY; kept so adding a provider there without
@@ -1346,19 +1558,13 @@ export class TranscriptionManager implements OnModuleInit {
   /**
    * OpenAI's snapshot rows are chat deployments, so the routed modelKey names
    * something that cannot transcribe. The lookup proves OpenAI is configured;
-   * the transcription endpoint's own model is named by constant (whisper-1 where
-   * segments are needed, gpt-4o-mini-transcribe otherwise).
+   * the transcription endpoint's own model is named by constant (gpt-transcribe).
    */
-  private effectiveModel(
-    capability: TranscriptionCapability,
-    context: TranscriptionRequestContext,
-  ): string {
+  private effectiveModel(capability: TranscriptionCapability): string {
     if (capability.provider === LOCAL_TRANSCRIPTION_PROVIDER) {
       return LOCAL_TRANSCRIPTION_MODEL;
     }
-    return capability.provider === 'OPENAI'
-      ? openAiTranscriptionModel(context.needsSegments === true)
-      : capability.model;
+    return capability.provider === 'OPENAI' ? openAiTranscriptionModel() : capability.model;
   }
 
   /**
@@ -1371,6 +1577,9 @@ export class TranscriptionManager implements OnModuleInit {
   }
 
   private defaultBaseUrl(provider: string): string {
+    if (provider === TRANSCRIPTION_PROVIDER_GROQ) {
+      return GROQ_TRANSCRIPTION_DEFAULT_BASE_URL;
+    }
     return provider === 'OPENAI'
       ? OPENAI_TRANSCRIPTION_DEFAULT_BASE_URL
       : GEMINI_TRANSCRIPTION_DEFAULT_BASE_URL;

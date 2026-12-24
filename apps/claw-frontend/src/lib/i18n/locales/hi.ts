@@ -19,6 +19,8 @@ import { deepResearchPlanHi } from './deep-research-plan/hi';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessHi } from './feature-access/hi';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
+import { fileStudioHi } from './file-studio/hi';
+import { harnessStageHi } from './harness-stage/hi';
 import { highlightPlansHi } from './highlight-plans/hi';
 import { highlightsHi } from './highlights/hi';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -35,6 +37,8 @@ import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translat
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
 import { platformModelsHi } from './platform-models/hi';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
+import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
+import { PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS } from './plugin-connection-categories-translations';
 import { PLUGIN_CONSENT_TRANSLATIONS } from './plugin-consent-translations';
 import { PLUGIN_IMPORT_TRANSLATIONS } from './plugin-import-translations';
 import { PLUGIN_OAUTH_TRANSLATIONS } from './plugin-oauth-translations';
@@ -70,12 +74,15 @@ import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
+import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
+import { videoProjectHi } from './video-project/hi';
 
 export const hi: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.hi,
   pluginsAdminCatalog: PLUGINS_ADMIN_CATALOG_TRANSLATIONS.hi,
   pluginChat: PLUGIN_CHAT_TRANSLATIONS.hi,
   pluginConsent: PLUGIN_CONSENT_TRANSLATIONS.hi,
+  pluginConnect: PLUGIN_CONNECT_TRANSLATIONS.hi,
   threadTime: THREAD_TIME_TRANSLATIONS.hi,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.hi,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.hi,
@@ -88,6 +95,7 @@ export const hi: TranslationDictionary = {
   pluginImport: PLUGIN_IMPORT_TRANSLATIONS.hi,
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.hi,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.hi,
+  pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.hi,
   featureAccess: featureAccessHi,
   deepResearchPlan: deepResearchPlanHi,
   platformModels: platformModelsHi,
@@ -149,6 +157,7 @@ export const hi: TranslationDictionary = {
     brandName: 'ClawAI',
     brandTagline: 'एआई ऑर्केस्ट्रेशन',
     brandVersion: 'ClawAI v{version}',
+    allRightsReserved: 'सर्वाधिकार सुरक्षित।',
     select: 'चुनें',
     download: 'डाउनलोड',
     noDataAvailable: 'कोई डेटा उपलब्ध नहीं',
@@ -486,6 +495,7 @@ export const hi: TranslationDictionary = {
   },
   chat: {
     fileLibrary: FILE_LIBRARY_TRANSLATIONS.hi,
+    fileCard: fileStudioHi,
     credit: {
       modelBadge: 'क्रेडिट उपयोग करता है',
       badgeLabel: 'क्रेडिट',
@@ -722,6 +732,9 @@ export const hi: TranslationDictionary = {
       monthlyTokensTitle: 'इस महीने के टोकन खत्म हो गए',
       monthlyTokensBody:
         'आपका मासिक टोकन कोटा खत्म हो गया है। यह अगले महीने की शुरुआत में रीसेट होता है, या आप अभी बड़े प्लान पर जा सकते हैं।',
+      planUsageTitle: 'इस महीने की उपयोग सीमा पूरी हो गई',
+      planUsageBody:
+        'आपने अपने प्लान की इस महीने की उपयोग सीमा पूरी कर ली है। यह अगले महीने की शुरुआत में रीसेट होती है, या आप अभी बड़े प्लान पर जा सकते हैं।',
       dailyChatsTitle: 'आज आपने पर्याप्त चैट शुरू कर ली हैं',
       dailyChatsBody:
         'आपका प्लान प्रतिदिन एक निश्चित संख्या में नई बातचीत की अनुमति देता है। किसी मौजूदा थ्रेड में जारी रखें, या बड़ा प्लान लें।',
@@ -1248,6 +1261,7 @@ export const hi: TranslationDictionary = {
       dailyTokenLimitExceeded: 'आपने अपनी दैनिक टोकन सीमा पार कर ली है।',
       weeklyTokenLimitExceeded: 'आपने अपनी साप्ताहिक टोकन सीमा पार कर ली है।',
       monthlyTokenLimitExceeded: 'आपने अपनी मासिक टोकन सीमा पार कर ली है।',
+      planUsageLimitReached: 'आपने अपने प्लान की मासिक उपयोग सीमा पूरी कर ली है।',
       dailyChatLimitExceeded: 'आपने दैनिक चैट थ्रेड सीमा पार कर ली है।',
       dailyMessageLimitExceeded: 'आपने दैनिक संदेश सीमा पार कर ली है।',
       workspaceConnectionLimitExceeded: 'आप कार्यस्थान कनेक्शन सीमा तक पहुँच गए हैं।',
@@ -1298,6 +1312,13 @@ export const hi: TranslationDictionary = {
     provenanceLatency: 'विलंबता',
     provenanceInputTokens: 'इनपुट टोकन',
     provenanceOutputTokens: 'आउटपुट टोकन',
+    provenanceRunInputTokens: 'इनपुट टोकन, पूरा अनुरोध',
+    provenanceRunOutputTokens: 'आउटपुट टोकन, पूरा अनुरोध',
+    provenanceRunSteps: 'मॉडल के चरण',
+    provenanceLastStepInputTokens: 'इनपुट टोकन, अंतिम चरण (मॉडल की विंडो में जो था)',
+    provenanceLastStepOutputTokens: 'आउटपुट टोकन, अंतिम चरण',
+    provenanceRunNote:
+      'हर चरण पूरी बातचीत को मॉडल को दोबारा भेजता है, इसलिए पूरे अनुरोध का कुल अंतिम चरण से बड़ा होता है।',
     provenanceEstimatedCost: 'अनुमानित लागत',
     provenanceRoutingMode: 'रूटिंग मोड',
     provenanceFallbackUsed: 'फ़ॉलबैक उपयोग',
@@ -1344,10 +1365,20 @@ export const hi: TranslationDictionary = {
       paintingOn: 'रंगना चालू',
       paintingOff: 'रंगना बंद',
       refusal: {
-        title: 'मास्क से संपादन लागू नहीं हुआ',
+        title: 'कुछ भी नहीं बनाया गया',
         invalid: 'मास्क छवि से मेल नहीं खाता। उसे दोबारा बनाएँ, फिर भेजें।',
         notSupported:
           'चुना गया मॉडल छवि के किसी हिस्से को संपादित नहीं कर सकता। ऐसा छवि-संपादन मॉडल चुनें जो मास्क सपोर्ट करता हो, या बिना मास्क के भेजें।',
+        tooMany: 'यह मॉडल अधिकतम {max} छवियाँ इस्तेमाल कर सकता है। कुछ हटाएँ और दोबारा भेजें।',
+        tooManyNoMax: 'आपने इस मॉडल की सीमा से अधिक छवियाँ जोड़ीं। कुछ हटाएँ और दोबारा भेजें।',
+        picturesOff: 'छवि बनाना अभी बंद है। बाद में दोबारा कोशिश करें।',
+        contentNotAllowed:
+          'यह अनुरोध ऐसी सामग्री माँगता है जो हम नहीं बनाते: असली लोगों से जुड़ी यौन सामग्री, या नाबालिगों से जुड़ी यौन, अपमानजनक या शोषणकारी सामग्री।',
+        contentCheckUnavailable:
+          'सुरक्षा जाँच अभी उपलब्ध नहीं है, इसलिए कुछ भी शुरू नहीं हुआ और कोई शुल्क नहीं लगा। थोड़ी देर में फिर प्रयास करें।',
+        afterResultTitle: 'आपके अनुरोध का केवल एक भाग बनाया गया',
+        afterResultUnavailable:
+          'सुरक्षा जाँच अभी उपलब्ध नहीं है, इसलिए बाकी शुरू नहीं हुआ। जो पहले ही बन चुका है वह नीचे है। थोड़ी देर में फिर प्रयास करें।',
       },
     },
     attachFiles: 'फ़ाइलें संलग्न करें',
@@ -1522,6 +1553,9 @@ export const hi: TranslationDictionary = {
     fileLimitTitle: 'आज की AI फ़ाइल सीमा पूरी हो गई',
     fileLimitBody:
       'आज आपने अपनी योजना की {limit} में से {used} AI फ़ाइलें बनाई हैं। सीमा कल रीसेट होगी। किसी भी उत्तर को डाउनलोड करना अब भी काम करता है, और ऊँची योजना सीमा बढ़ाती है।',
+    fileTaskLimitTitle: 'आज की फ़ाइल कार्य सीमा पूरी हो गई',
+    fileTaskLimitBody:
+      'आपने आज अपने प्लान के {limit} फ़ाइल कार्यों में से {used} उपयोग कर लिए हैं (फ़ाइलें बदलना, ज़िप करना और खोलना, बिना AI के)। सीमा कल फिर शुरू होगी, और ऊँचा प्लान सीमा बढ़ाता है।',
     exportAnswer: 'इस रूप में डाउनलोड करें',
     exportFailed: 'यह उत्तर निर्यात नहीं हो सका। फिर से कोशिश करें।',
     expandAnswer: 'बड़ा करें',
@@ -2575,6 +2609,14 @@ export const hi: TranslationDictionary = {
     userUsageCreditsMonth: 'महीना',
     userUsageCreditsConsumed: 'खर्च किया गया',
     userUsageCreditsEntries: 'बहीखाता प्रविष्टियाँ',
+    userUsageCostHeading: 'इस महीने प्रदाता लागत',
+    userUsageCostSpent: 'वास्तविक लागत',
+    userUsageCostCeiling: 'प्लान की सीमा',
+    userUsageCostNoCeiling: 'कोई सीमा नहीं',
+    userUsageCostPlan: 'प्लान: {plan}',
+    userUsageCostNoPlan: 'इस खाते पर किसी प्लान की सीमा लागू नहीं होती।',
+    userUsageCostNote:
+      'महीने की 1 तारीख (UTC) से निपटाए गए प्रदाता कॉल। उपयोगकर्ता के अपने क्रेडिट से भुगतान किए गए कॉल नहीं गिने जाते।',
     userStatisticsGeneratedAt: '{timestamp} पर मापा गया',
     userSubscriptionAction: 'सदस्यता और बिलिंग',
     userSubscriptionDialogTitle: 'सदस्यता और बिलिंग',
@@ -4980,6 +5022,7 @@ export const hi: TranslationDictionary = {
   adminCredit: ADMIN_CREDIT_TRANSLATIONS.hi.admin,
   researchProviderTemplates: RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS.hi,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.hi,
+  harnessStage: harnessStageHi,
   narration: NARRATION_TRANSLATIONS.hi,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.hi,
   researchProviderEdit: RESEARCH_PROVIDER_EDIT_TRANSLATIONS.hi,
@@ -4997,6 +5040,7 @@ export const hi: TranslationDictionary = {
   highlightPlans: highlightPlansHi,
   highlights: highlightsHi,
   speechCosts: speechCostsHi,
+  videoProject: videoProjectHi,
   live: LIVE_TRANSLATIONS.hi,
   mediaUi: MEDIA_UI_TRANSLATIONS.hi,
   smartRouterAdmin: SMART_ROUTER_ADMIN_TRANSLATIONS.hi,
@@ -5158,7 +5202,7 @@ export const hi: TranslationDictionary = {
     form: {
       monthlyFairUseCeiling: 'मासिक उचित-उपयोग सीमा (माइक्रो-USD)',
       monthlyFairUseCeilingHelp:
-        'सभी प्रदाताओं पर कुल मासिक खर्च की सीमा, स्थानीय मॉडल सहित, माइक्रो-USD में (1,000,000 = $1.00)। कोई सीमा न रखने के लिए खाली छोड़ें। यह कनेक्टर क्रेडिट नहीं है — वह नीचे कीमत के हिस्से के रूप में तय होता है।',
+        'इस प्लान के एक उपयोगकर्ता के लिए AI प्रदाताओं के वास्तविक खर्च की मासिक सीमा, माइक्रो-USD में (1,000,000 = $1.00)। सीमा तक पहुँचने वाला उपयोगकर्ता अगले महीने तक रोक दिया जाता है, चाहे टोकन बचे हों। कोई सीमा न रखने के लिए खाली छोड़ें। यह कनेक्टर क्रेडिट नहीं है — वह नीचे कीमत के हिस्से के रूप में तय होता है।',
       paygCreditPercent: 'कनेक्टर क्रेडिट दर (बेसिस पॉइंट)',
       paygCreditPercentHelp:
         'इस प्लान की मासिक कीमत का वह हिस्सा जो कनेक्टर क्रेडिट बनता है। 3000 = 30%। $0 वाला प्लान किसी भी दर पर क्रेडिट नहीं देता।',
@@ -5220,6 +5264,10 @@ export const hi: TranslationDictionary = {
       orchestrationLabsHint:
         'उन्नत मल्टी-मॉडल वर्कफ़्लो। इनमें से प्रत्येक के लिए उपयोगकर्ता की भूमिका में संबंधित अनुमति भी दी जानी चाहिए।',
       unlimitedPlaceholder: 'असीमित',
+      maxFileGenerationsPerDay: 'प्रतिदिन AI से लिखी फ़ाइलें',
+      maxFileTransformsPerDay: 'प्रतिदिन फ़ाइल रूपांतरण और संपादन',
+      filesPerDayHint: 'खाली का मतलब प्लेटफ़ॉर्म का डिफ़ॉल्ट मान। 0 इसे बंद करता है।',
+      filesPerDayInvalid: '0 से 100000 तक पूर्ण संख्या लिखें या "असीमित" चुनें।',
       submitting: 'सहेजा जा रहा है...',
       submitCreate: 'योजना बनाएँ',
       submitUpdate: 'परिवर्तन सहेजें',
@@ -5619,6 +5667,7 @@ export const hi: TranslationDictionary = {
         IMAGE: 'छवि',
         VIDEO: 'वीडियो',
         FILE_GENERATION: 'फ़ाइल जनरेशन',
+        FILE_TRANSFORM: 'फ़ाइल रूपांतरण और संपादन',
         CODING_AGENT: 'कोडिंग एजेंट',
         WORKSPACE_ACTION: 'वर्कस्पेस क्रिया',
         ROUTING: 'रूटिंग',
@@ -5834,6 +5883,7 @@ export const hi: TranslationDictionary = {
       empty: 'अभी तक कोई उपयोग दर्ज नहीं हुआ।',
       usedOfLimit: '{limit} में से {used}',
       usedUnlimited: '{used} उपयोग किए गए',
+      refunded: USAGE_REFUND_TRANSLATIONS.hi,
     },
     features: {
       title: 'शामिल सुविधाएँ',
@@ -5849,6 +5899,7 @@ export const hi: TranslationDictionary = {
       MEMORY: 'स्मृति',
       CONTEXT_PACKS: 'संदर्भ पैक',
       FILE_GENERATION: 'AI द्वारा लिखी फ़ाइलें',
+      FILE_TRANSFORM: 'फ़ाइल रूपांतरण और संपादन',
       PLUGIN_CALLS: 'प्लगइन कॉल',
       THREAD_GENERATION: 'बनाए गए Thread',
       DEEP_RESEARCH: 'गहन शोध',
@@ -5944,7 +5995,6 @@ export const hi: TranslationDictionary = {
       github: 'GitHub रिपॉज़िटरी',
       documentation: 'दस्तावेज़ीकरण',
       getStartedHeading: 'शुरू करें',
-      copyright: '© {year} ClawAI · संस्करण {version}',
       socialX: 'X',
       socialLinkedin: 'LinkedIn',
       socialDiscord: 'Discord',
@@ -6158,7 +6208,7 @@ export const hi: TranslationDictionary = {
       enterprise: {
         eyebrow: 'लोकल-फ़र्स्ट और निजी',
         title: 'इसे अपने हार्डवेयर पर चलाएँ',
-        body: 'ClawAI Apache-2.0 लाइसेंस के तहत ओपन सोर्स है और आपके अपने सर्वरों पर चलता है, Ollama या llama.cpp से चलने वाले लोकल मॉडलों और «केवल लोकल» रूटिंग मोड के साथ, जो हर अनुरोध को आपके नियंत्रण वाले हार्डवेयर पर ही रखता है। संगठनों के लिए, हम आपके साथ मिलकर एक निजी डिप्लॉयमेंट तय कर सकते हैं।',
+        body: 'ClawAI का सोर्स कोड इस्तेमाल करने और खुद होस्ट करने के लिए मुफ़्त है, पर इसे बेचा नहीं जा सकता, और यह आपके अपने सर्वरों पर चलता है, Ollama या llama.cpp से चलने वाले लोकल मॉडलों और «केवल लोकल» रूटिंग मोड के साथ, जो हर अनुरोध को आपके नियंत्रण वाले हार्डवेयर पर ही रखता है। संगठनों के लिए, हम आपके साथ मिलकर एक निजी डिप्लॉयमेंट तय कर सकते हैं।',
         point1Title: 'आपके ही सर्वर पर चलता है',
         point1Body:
           'आपके डेटा सेंटर या प्राइवेट क्लाउड में परिनियोजित, आपकी टीम द्वारा प्रबंधित, आपके फ़ायरवॉल के पीछे।',
@@ -6264,7 +6314,7 @@ export const hi: TranslationDictionary = {
           'जिस बातचीत में आप पहले से हैं उसी में इमेज का वर्णन करें और उसे उसी थ्रेड में, उसे बनाने वाले प्रॉम्प्ट के साथ, वापस पाएँ।',
         fileGenName: 'फ़ाइल और डॉक्यूमेंट जनरेशन',
         fileGenDesc:
-          'किसी भी उत्तर को PDF, DOCX, CSV, HTML, Markdown, TXT या JSON के रूप में निर्यात करें।',
+          'नई फ़ाइल लिखवाएँ, अपनी फ़ाइल बदलें या संपादित करें, या किसी भी उत्तर को PDF, DOCX, XLSX, PPTX, HTML, Markdown, TXT या ZIP के रूप में निर्यात करें।',
       },
       architecture: {
         title: 'स्वतंत्र सेवाओं के रूप में बनाया गया, एक मोनोलिथ के रूप में नहीं',

@@ -4,6 +4,10 @@ import { isPaygCreditExhaustedError, type PaygHold, PaygMeter } from '@claw/shar
 import { PaygSurface } from '@claw/shared-types';
 import { AppConfig } from '../../../app/config/app.config';
 import { buildInterServiceAuthHeader, httpDelete, httpGet, httpPost } from '@common/utilities';
+import {
+  PLAN_LIMIT_FAILURE_CODE,
+  PLAN_LIMIT_FAILURE_MESSAGE,
+} from '../../../common/constants/plan-limit.constants';
 import { BusinessException } from '../../../common/errors';
 import {
   IMAGE_PAYG_IMAGES_PER_REQUEST,
@@ -17,7 +21,7 @@ import {
   IMAGE_STALE_LOG_REASON,
   IMAGE_STALE_RELEASE_REASON,
 } from '../constants/image-stale-recovery.constants';
-import { meteredImageModelKey } from '../utilities/image-price-key.utility';
+import { isImageModelPriced, meteredImageModelKey } from '../utilities/image-price-key.utility';
 import { providerImageDownloadHosts } from '../utilities/provider-image-download.utility';
 import { downloadProviderMedia } from '../utilities/provider-media-download.utility';
 import { PROVIDER_IMAGE_DOWNLOAD_TIMEOUT_MS } from '../constants/provider-media-download.constants';
@@ -44,13 +48,22 @@ import { editWithOpenAI } from '../adapters/openai-image-edit.adapter';
 import { OPENAI_DEFAULT_BASE_URL } from '../constants/image-edit.constants';
 import { assertImageEditSupported, imageExecutionModel } from '../utilities/image-edit.utility';
 import { toUprightImage } from '../utilities/image-orientation.utility';
+import {
+  assertReferenceCount,
+  collectImageReferences,
+  sizeForProvider,
+} from '../utilities/image-call-plan.utility';
+import { assertPicturesEnabled } from '../utilities/image-request-guard.utility';
+import { fitToLongestSide } from '../adapter.utilities/image-size.utility';
+import type { ImageReferenceInput, ImageSizeInput } from '../types/image-size.types';
+import { MEDIA_SETTING_KEYS } from '../../tunable-settings/constants/media-setting-keys.constants';
+import { MediaSettingsService } from '../../tunable-settings/services/media-settings.service';
 import { generateWithGemini } from '../adapters/gemini-image.adapter';
 import { generateWithStableDiffusion } from '../adapters/stable-diffusion.adapter';
-import { generateWithXai } from '../adapters/xai-image.adapter';
+import { editWithXai, generateWithXai } from '../adapters/xai-image.adapter';
 import { XAI_DEFAULT_BASE_URL } from '../constants/xai-image.constants';
 import {
   IMAGE_CANCELLED_LOG_REASON,
-  IMAGE_CANCELLED_RELEASE_REASON,
   IMAGE_ORPHAN_DELETE_TIMEOUT_MS,
 } from '../constants/image-cancel.constants';
 import { imageCancelled } from '../utilities/image-cancel.utility';
@@ -83,6 +96,8 @@ export class ImageExecutionManager {
     private readonly comfyAdapter: ComfyUIProgressAdapter,
     private readonly payg: PaygMeter,
     private readonly sdProgressAdapter: StableDiffusionWebuiProgressAdapter,
+    // The admin numbers a picture obeys (`media.image.maxSide`, `media.image.referenceMax`).
+    private readonly settings: MediaSettingsService,
   ) {}
 
   async execute(params: ExecuteImageInput): Promise<GenerateImageResult> {
@@ -95,6 +110,8 @@ export class ImageExecutionManager {
       `execute: dimensions=${String(params.width ?? 1024)}x${String(params.height ?? 1024)} promptLen=${String(params.prompt.length)}`,
     );
 
+    // Every attempt (first, retry, fallback rung) re-reads the switch: refused before any hold.
+    assertPicturesEnabled(this.settings);
     await this.assertNotCancelled(params, undefined);
     this.logger.debug('execute: calling provider');
     const { response: providerResponse, settlement } = await this.callProvider(params);
@@ -160,17 +177,18 @@ export class ImageExecutionManager {
   }
 
   /**
-   * Gives a paid attempt's hold back because the user cancelled it. Never a
-   * finalize: the user did not receive the image. Returns whether a hold
-   * existed (a local attempt carries none). Idempotent on the auth side.
+   * A cancel that arrives after the vendor already answered: the vendor billed the picture, so the hold is
+   * FINALIZED on the measured units, never released (a Stop must not make a vendor shot free). A cancel before
+   * the vendor answered has no settlement here and released its own hold. Returns whether a hold existed
+   * (a local attempt carries none). Idempotent on the auth side.
    */
-  async releaseCancelled(settlement: ImageSettlement | undefined): Promise<boolean> {
+  async settleCancelledAfterVendor(settlement: ImageSettlement | undefined): Promise<boolean> {
     if (settlement === undefined) {
       return false;
     }
-    await this.payg.release(settlement.hold, IMAGE_CANCELLED_RELEASE_REASON);
+    await this.payg.finalize(settlement.hold, settlement.usage, settlement.calls);
     this.logger.log(
-      `imageSettlement reservationId=${String(settlement.hold.reservationId)} outcome=RELEASED reason=${IMAGE_CANCELLED_LOG_REASON}`,
+      `imageSettlement reservationId=${String(settlement.hold.reservationId)} outcome=FINALIZED reason=${IMAGE_CANCELLED_LOG_REASON}`,
     );
     return true;
   }
@@ -249,7 +267,7 @@ export class ImageExecutionManager {
     if (params.isCancelled === undefined || !(await params.isCancelled())) {
       return;
     }
-    const holdReleased = await this.releaseCancelled(settlement);
+    const holdReleased = await this.settleCancelledAfterVendor(settlement);
     this.logger.log(
       `execute: cancelled — provider=${params.provider} holdReleased=${String(holdReleased)}`,
     );
@@ -261,9 +279,15 @@ export class ImageExecutionManager {
     // Before any hold or provider call: an edit on a provider that cannot use
     // the attached image, or a mask it cannot apply, is refused here.
     assertImageEditSupported(params);
-    const { provider, model, prompt, width, height } = params;
-    const w = width ?? 1024;
-    const h = height ?? 1024;
+    const { provider, model, prompt } = params;
+    // The size a user asked for is kept inside the admin maximum before any provider sees it;
+    // an unset size stays unset so a vendor that follows the reference's shape can.
+    const asked = fitToLongestSide(
+      { width: params.width, height: params.height },
+      this.settings.readMediaNumber(MEDIA_SETTING_KEYS.imageMaxSide),
+    );
+    const w = asked.width ?? 1024;
+    const h = asked.height ?? 1024;
 
     if (provider === IMAGE_PROVIDER_LOCAL) {
       this.logger.debug(
@@ -300,7 +324,7 @@ export class ImageExecutionManager {
       );
     }
 
-    return this.callMeteredCloudProvider(params, connectorProvider, w, h);
+    return this.callMeteredCloudProvider(params, connectorProvider, asked);
   }
 
   /**
@@ -319,20 +343,47 @@ export class ImageExecutionManager {
   private async callMeteredCloudProvider(
     params: ExecuteImageInput,
     connectorProvider: string,
-    width: number,
-    height: number,
+    asked: ImageSizeInput,
   ): Promise<ImageProviderOutcome> {
-    this.logger.debug(`callMeteredCloudProvider: fetching config for ${connectorProvider}`);
-    const config = await this.fetchConnectorConfig(connectorProvider);
-    // An edit on dall-e-3 runs (and is metered) on gpt-image-1; an edit is
-    // priced exactly like a generation of that model and size.
+    // An edit on a model that cannot edit runs (and is metered) on the provider's edit model
+    // (dall-e-3 → gpt-image-2.6-flare, a Grok pick → grok-imagine-image).
     const run = { ...params, model: imageExecutionModel(params) };
+    // Refused before the connector is read, a hold is taken or a provider is called.
+    const references = collectImageReferences(run);
+    assertReferenceCount(
+      run.provider,
+      references.length,
+      this.settings.readMediaNumber(MEDIA_SETTING_KEYS.imageReferenceMax),
+    );
+    if (!isImageModelPriced(run.provider, run.model)) {
+      // No price row: refused before the connector is read or a hold is taken, never charged at a
+      // cheaper row.
+      throw imageFailure(
+        ImageFailureCode.MODEL_UNAVAILABLE,
+        `${run.model} has no price, so it cannot be used`,
+      );
+    }
+    const size = sizeForProvider(run.provider, run.model, asked);
+    const width = size.width ?? 1024;
+    const height = size.height ?? 1024;
+    this.logger.debug(
+      `callMeteredCloudProvider: fetching config for ${connectorProvider} size=${String(size.width ?? 'default')}x${String(size.height ?? 'default')} references=${String(references.length)}`,
+    );
+    const config = await this.fetchConnectorConfig(connectorProvider);
     const hold = await this.reserveImageHold(
       run,
       connectorProvider,
-      // dall-e-3 is metered by the quality it is sent at; `resolveOpenAiImageQuality`
+      // The row the call is priced on: dall-e-3 by its quality, a 2.6 gpt-image by the quality
+      // it is sent at, a Grok edit on the dearest Grok row. `resolveOpenAiImageQuality`
       // passes the caller's quality through unchanged for dall-e, so this is it.
-      meteredImageModelKey(run.provider, run.model, width, height, run.quality),
+      meteredImageModelKey(
+        run.provider,
+        run.model,
+        width,
+        height,
+        run.quality,
+        run.provider === IMAGE_PROVIDER_GROK && references.length > 0,
+      ),
     );
     await this.recordHold(params, hold);
 
@@ -343,7 +394,7 @@ export class ImageExecutionManager {
       // modality ignores one. There is no request parameter for the affordability
       // clamp (D6) to land in, so for this surface the clamp only sizes the hold
       // — it cannot physically bound the answer the way it does for text.
-      const response = await this.dispatchCloudProvider(run, config, width, height);
+      const response = await this.dispatchCloudProvider(run, config, size, references);
       this.logger.debug(
         `callMeteredCloudProvider: provider=${connectorProvider} returned — hold stays open until the image is persisted`,
       );
@@ -383,68 +434,105 @@ export class ImageExecutionManager {
     );
   }
 
-  private async dispatchCloudProvider(
+  private dispatchCloudProvider(
     params: ExecuteImageInput,
     config: ConnectorConfigResponse,
-    width: number,
-    height: number,
+    size: ImageSizeInput,
+    references: readonly ImageReferenceInput[],
   ): Promise<ImageProviderResponse> {
     if (params.provider === IMAGE_PROVIDER_GROK) {
-      this.logger.debug('dispatchCloudProvider: routing to xAI image generation');
-      return generateWithXai(
-        config.baseUrl ?? XAI_DEFAULT_BASE_URL,
-        config.apiKey,
-        params.prompt,
-        params.model,
-      );
-    }
-    if (params.provider === IMAGE_PROVIDER_OPENAI && params.referenceImageBase64 !== undefined) {
-      this.logger.debug('dispatchCloudProvider: routing to OpenAI image edit');
-      const attached = {
-        base64: params.referenceImageBase64,
-        mimeType: params.referenceImageMimeType,
-      };
-      // A mask was drawn on the upright picture, so the provider gets those same
-      // pixels. Done here so a retry or successor is covered too.
-      const source =
-        params.maskImageBase64 === undefined ? attached : await toUprightImage(attached);
-      return editWithOpenAI({
-        baseUrl: config.baseUrl ?? OPENAI_DEFAULT_BASE_URL,
-        apiKey: config.apiKey,
-        prompt: params.prompt,
-        model: params.model,
-        width,
-        height,
-        quality: resolveOpenAiImageQuality(params.model, params.quality),
-        imageBase64: source.base64,
-        imageMimeType: source.mimeType,
-        maskBase64: params.maskImageBase64,
-      });
+      return this.dispatchGrok(params, config, size, references);
     }
     if (params.provider === IMAGE_PROVIDER_OPENAI) {
-      this.logger.debug('dispatchCloudProvider: routing to OpenAI image generation');
-      return generateWithOpenAI(
-        config.baseUrl ?? OPENAI_DEFAULT_BASE_URL,
-        config.apiKey,
-        params.prompt,
-        params.model,
-        width,
-        height,
-        resolveOpenAiImageQuality(params.model, params.quality),
-        params.style,
-      );
+      return this.dispatchOpenAi(params, config, size);
     }
     this.logger.debug(
-      `dispatchCloudProvider: routing to Gemini — hasReference=${String(Boolean(params.referenceImageBase64))}`,
+      `dispatchCloudProvider: routing to Gemini — references=${String(references.length)}`,
     );
     return generateWithGemini(
       config.baseUrl ?? 'https://generativelanguage.googleapis.com/v1beta',
       config.apiKey,
       params.prompt,
       params.model,
-      params.referenceImageBase64,
-      params.referenceImageMimeType,
+      undefined,
+      undefined,
+      {
+        ...size,
+        references,
+        // A picture attached to the request is a picture to change: the edit wording keeps
+        // everything the user did not ask to change.
+        intent: references.length > 0 ? 'edit' : undefined,
+      },
     );
+  }
+
+  private dispatchGrok(
+    params: ExecuteImageInput,
+    config: ConnectorConfigResponse,
+    size: ImageSizeInput,
+    references: readonly ImageReferenceInput[],
+  ): Promise<ImageProviderResponse> {
+    const baseUrl = config.baseUrl ?? XAI_DEFAULT_BASE_URL;
+    if (references.length > 0) {
+      this.logger.debug('dispatchCloudProvider: routing to xAI image edit');
+      return editWithXai({
+        baseUrl,
+        apiKey: config.apiKey,
+        prompt: params.prompt,
+        model: params.model,
+        references,
+        ...size,
+      });
+    }
+    this.logger.debug('dispatchCloudProvider: routing to xAI image generation');
+    return generateWithXai(baseUrl, config.apiKey, params.prompt, params.model, {
+      ...size,
+      quality: params.quality,
+    });
+  }
+
+  private async dispatchOpenAi(
+    params: ExecuteImageInput,
+    config: ConnectorConfigResponse,
+    size: ImageSizeInput,
+  ): Promise<ImageProviderResponse> {
+    const baseUrl = config.baseUrl ?? OPENAI_DEFAULT_BASE_URL;
+    const width = size.width ?? 1024;
+    const height = size.height ?? 1024;
+    const quality = resolveOpenAiImageQuality(params.model, params.quality);
+    if (params.referenceImageBase64 === undefined) {
+      this.logger.debug('dispatchCloudProvider: routing to OpenAI image generation');
+      return generateWithOpenAI(
+        baseUrl,
+        config.apiKey,
+        params.prompt,
+        params.model,
+        width,
+        height,
+        quality,
+        params.style,
+      );
+    }
+    this.logger.debug('dispatchCloudProvider: routing to OpenAI image edit');
+    const attached = {
+      base64: params.referenceImageBase64,
+      mimeType: params.referenceImageMimeType,
+    };
+    // A mask was drawn on the upright picture, so the provider gets those same
+    // pixels. Done here so a retry or successor is covered too.
+    const source = params.maskImageBase64 === undefined ? attached : await toUprightImage(attached);
+    return editWithOpenAI({
+      baseUrl,
+      apiKey: config.apiKey,
+      prompt: params.prompt,
+      model: params.model,
+      width,
+      height,
+      quality,
+      imageBase64: source.base64,
+      imageMimeType: source.mimeType,
+      maskBase64: params.maskImageBase64,
+    });
   }
 
   /**
@@ -489,7 +577,9 @@ export class ImageExecutionManager {
           `reserveImageHold: refused provider=${connectorProvider} code=${error.errorCode} available=${String(error.availableMicroUsd)}`,
         );
         throw new BusinessException(
-          'Image generation is not covered by the available credit',
+          error.errorCode === PLAN_LIMIT_FAILURE_CODE
+            ? PLAN_LIMIT_FAILURE_MESSAGE
+            : 'Image generation is not covered by the available credit',
           error.errorCode,
           HttpStatus.PAYMENT_REQUIRED,
         );

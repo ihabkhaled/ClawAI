@@ -503,16 +503,16 @@ This service owns the wallet. `modules/credit/` holds `UserCreditWallet`,
 grant renewal, the reservation sweeper and the PAYG classification;
 `modules/system-settings/` holds the kill switch.
 
-| Method     | Route                                                   | Purpose                                                                                                                       |
-| ---------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `POST`     | `/api/v1/internal/credit/reserve`                       | Place a hold. Returns the `maxOutputTokens` the caller MUST send the provider.                                                |
-| `POST`     | `/api/v1/internal/credit/finalize`                      | Settle a hold against measured usage. Replies `{ settled, billingMode, settledCostMicroUsd? }`; the cost is PAYG-only (F108). |
-| `POST`     | `/api/v1/internal/credit/release`                       | Give a hold back. Idempotent.                                                                                                 |
-| `POST`     | `/api/v1/internal/credit/job-refund`                    | Return what the wallet paid under the named request ids, once per hold (ADR-280). `pending` while a hold is still open.       |
-| `GET`      | `/api/v1/internal/credit/wallet/:userId`                | Wallet snapshot for another service.                                                                                          |
-| `GET`      | `/api/v1/internal/credit/packages[/:id/active-version]` | Server-side pricing for a top-up.                                                                                             |
-| `GET`      | `/api/v1/credit/me`, `/me/ledger`, `/packages`          | The user's own balance, activity and buyable packages.                                                                        |
-| `GET/POST` | `/api/v1/admin/credit/*`                                | Wallet inspection, manual adjustment, package catalog. `ADMIN_CREDIT_MANAGE`.                                                 |
+| Method     | Route                                                   | Purpose                                                                                                                                                                                                                                                    |
+| ---------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST`     | `/api/v1/internal/credit/reserve`                       | Place a hold. Returns the `maxOutputTokens` the caller MUST send the provider.                                                                                                                                                                             |
+| `POST`     | `/api/v1/internal/credit/finalize`                      | Settle a hold against measured usage. Replies `{ settled, billingMode, settledCostMicroUsd? }`; the cost is PAYG-only (F108).                                                                                                                              |
+| `POST`     | `/api/v1/internal/credit/release`                       | Give a hold back. Idempotent.                                                                                                                                                                                                                              |
+| `POST`     | `/api/v1/internal/credit/job-refund`                    | Return what the wallet paid under the named request ids, once per hold (ADR-280). `pending` while a hold is still open. `reason` names the wording: `NO_CLIPS` (default, "the job delivered no clips") or `NO_FILE` ("Refund: no file was made", ADR-319). |
+| `GET`      | `/api/v1/internal/credit/wallet/:userId`                | Wallet snapshot for another service.                                                                                                                                                                                                                       |
+| `GET`      | `/api/v1/internal/credit/packages[/:id/active-version]` | Server-side pricing for a top-up.                                                                                                                                                                                                                          |
+| `GET`      | `/api/v1/credit/me`, `/me/ledger`, `/packages`          | The user's own balance, activity and buyable packages.                                                                                                                                                                                                     |
+| `GET/POST` | `/api/v1/admin/credit/*`                                | Wallet inspection, manual adjustment, package catalog. `ADMIN_CREDIT_MANAGE`.                                                                                                                                                                              |
 
 Every internal route requires `buildInterServiceAuthHeader` and Zod-bounded
 input; they move dollars and deliberately do not inherit `internal/quota`'s
@@ -592,6 +592,45 @@ through the same two routes. `Plan.maxPluginCallsPerDay` is the editable cap (`n
 `PlansRepository` writes the derived `PLUGIN_CALLS` rule in the same transaction as the plan, and every reserve counts and writes
 under a per-user, per-feature advisory lock so the cap holds under concurrency; see the "Plugin calls are metered" section of
 `apps/claw-auth-service/CLAUDE.md` for tiers, migrations and specs.
+
+The third user is `FILE_TRANSFORM` (2026-12-22): files made without AI, no tokens, a count per UTC day (numbers in
+`docs/business/plan-allowances.md`). It and `FILE_GENERATION` are rule rows with no plan column; admin plan create and update take
+`maxFileTransformsPerDay` and `maxFileGenerationsPerDay`, and the plan view returns them.
+
+- `features/reserve` also answers `existing`: `null` for a new hold, `RESERVED` when the same `requestId` is already running,
+  `CONSUMED` when it already delivered. A caller must not run the work again for the last two.
+- `features/settle` answers 200 `{settled}` (it was 204). `false` means the hold was already settled and nothing changed.
+- `features/reserve` takes `leaseOwner`, a random id per run. The hold is then alive for `auth.fileReservationLeaseSeconds` and
+  kept alive by `POST features/renew` `{reservationId, leaseOwner}` -> `{renewed}`. A repeat while it is alive answers `RESERVED`
+  with `leaseSeconds` (null: an older hold, nobody can tell); after that it takes the same hold over (`takenOver: true`, no second
+  slot), and the first run can no longer settle it.
+- `features/settle` takes `reason` with RELEASE: `HANDED_OVER`, `CANCELLED` or `BUSY` (a part of the platform was full
+  or away and never got the file). Only a release without a reason is a failed file for the hourly cap. `BUSY` is stored as `CANCELLED`; the debug line
+  of the release names it. An auth-service that does not know a reason answers 400, and the callers then release without it.
+- Callers use `runWithFileAllowance` and `fileReservationKey` from `@claw/shared-entitlements`, which do both.
+- **A failed file try gives its tokens back when it was our fault (ADR-319, 2026-12-23).** `features/settle` also takes `code` (a code in capitals, at most 40
+  characters; an auth-service that does not know it answers 400 and callers repeat without it). `finalize` takes an optional `chargeId`
+  (`filetry:<userMessageId>:<regenerateCounter>:<tag>`) that stores one `token_call_charges` row beside the counters.
+  `POST /api/v1/internal/quota/features/refund-try` (service token) takes `{ userId, userMessageId, regenerateCounter }` and answers
+  `{ state: 'REFUNDED', tokens, creditMicroUsd }`, `{ state: 'NOT_OWED' }` (a file was delivered, or the cause was not ours), `{ state: 'PENDING' }`
+  (a hold is still open, or the credit hold is) or `{ state: 'CAPPED' }` (`auth.fileTryRefundsPerHour`). It is idempotent: a repeat or a
+  concurrent call answers the same figures and moves no money twice. The usage view (`GET /auth/me/usage`) adds `refunded` to each window. A sweeper
+  finishes holds the caller could not.
+- A failed run is free, so the failures have their own cap: past `auth.fileFailuresPerHour` a reserve is refused with
+  `window: 'HOUR'` (a used-up day says `DAY`). A redelivery still passes. Administrators are not capped.
+- In a plan update, `'DEFAULT'` removes the rule, so the default of the table below applies again.
+
+| Key                                 | Default | Bounds        | Meaning                                                                                                       |
+| ----------------------------------- | ------- | ------------- | ------------------------------------------------------------------------------------------------------------- |
+| `auth.fileTransformsPerDayDefault`  | 20      | 0 to 100,000  | daily count for a plan with no `FILE_TRANSFORM` rule; 0 refuses                                               |
+| `auth.fileGenerationsPerDayDefault` | 15      | 0 to 100,000  | the same for AI-written files                                                                                 |
+| `auth.fileReservationLeaseSeconds`  | 120 s   | 15 to 3,600   | a file job silent for this long is taken to have died: a repeat of its request runs under the same slot       |
+| `auth.fileReservationStaleSeconds`  | 3,600 s | 600 to 86,400 | a hold older than this is freed on the user's next file request; keep it above the longest job plus its queue |
+| `auth.fileFailuresPerHour`          | 30      | 1 to 100,000  | failed runs of both features one user may have in an hour; past it a reserve is refused                       |
+| `auth.fileTryRefundsPerHour`        | 10      | 1 to 100,000  | refunds of failed file tries one user may have in an hour (ADR-319); past it the tokens stay charged          |
+| `auth.fileTryRefundDelaySeconds`    | 20 s    | 5 to 3,600    | how long a released hold waits before the sweeper refunds it, so the live call is first                       |
+| `auth.fileTryRefundMaxAttempts`     | 40      | 1 to 10,000   | tries of the sweeper on one hold before it gives up (it stays PENDING and is logged)                          |
+| `auth.fileTryRefundSweepBatch`      | 50      | 1 to 1,000    | holds the sweeper takes per round                                                                             |
 
 ## Media plan gates (ADR-122, 2026-09-25)
 
@@ -704,6 +743,14 @@ than quietly showing an older run.
 - `GET /auth/me/organizations/:id/usage`: per-member and per-model totals for
   an org owner/admin. Membership comes from agent-service's internal
   usage-scope route (`AGENT_SERVICE_URL`), never from its database.
+
+## A named token reservation (2026-12-22)
+
+`POST internal/quota/reserve` takes an optional `requestId` and answers it as `reservationId`. `finalize` and `release` take that
+`reservationId`: the hold is then settled once, by whoever comes first, against the day, week and month it was taken in, so a job
+that runs past midnight does not credit the new day. Both answer 200 `{settled}`; `false` means it was settled before. The hold is
+one Redis key (`quota:hold:<id>`), changed together with the counters in one script. A finalize whose hold Redis lost counts the
+whole usage. Without the id both routes work as before.
 
 ## One usage row per metered call (2026-11-30)
 
@@ -1491,3 +1538,13 @@ Update 2026-12-17: `PUT /admin/settings/:key` records the actor through `SystemS
 ## Deep research bought budget (ADR-311, 2026-12-18)
 
 The plan column `deepResearchMaxCostMicroUsdPerJob` (migration `20261218100000`) is each included job's money cap; the allowance decision returns it. `admit` also takes `budgetMicroUsd`: range check (three settings: min, max, margin bps, defaults $1, $20, 1060), then a charge at start, stored with the frozen margin. `settle` CONSUME takes `spentMicroUsd` and refunds `budget - keep` once (`refundUnused`), RELEASE refunds all. Plan numbers: [plan-allowances](../business/plan-allowances.md); decision: [ADR-311](../13-adr/adr-311-a-deep-research-is-bought-with-a-budget-and-stops-at-its-money-cap.md).
+
+## Late settle, media margin and the media quote (2026-12-24)
+
+- **One margin, one place.** `auth.mediaMarginBps` (default 2000, 0..10000, Live, Dangerous) is read in `CreditReservationManager.mediaMarginBps()` and nowhere else. `utilities/media-margin.utility.ts` holds the math: `isMediaCall` (surface IMAGE or VIDEO, or counted pictures or video seconds; music is one picture on the speech surface), `ratesWithMediaMargin` (the hold), `chargeWithMediaMargin` (the charge, ceil, never above the hold). Never applied to chat tokens, voice characters, transcription or tool calls. No other service multiplies a margin.
+- **What is stored.** `weighted_usage_records.actual_cost_micro_usd` = VENDOR cost; `media_margin_bps` and `charged_micro_usd` = the margin in force and the amount taken (media calls only; NULL otherwise). Migration `20261224130000_media_margin_columns` (additive).
+- **Late settle.** A finalize that finds its hold RELEASED by the sweeper (reason TIMEOUT only) books through `CreditLateSettleService.book` (table `credit_late_settles`, migration `20261224120000_credit_late_settles`; unique per reservation; ledger key `late-settle:<reservationId>`). Capped at the hold and the wallet; the rest stays in state SHORT. `CreditSweeperService` calls `retryUnfinished` on every sweep. Admin read: `GET admin/credit/late-settles` (ADMIN_CREDIT_MANAGE).
+- **Quote.** `POST internal/credit/media-quote` (service token; `CreditMediaQuoteService`) prices counted units (pictures, video seconds, speech characters) of up to 64 items with the margin and answers `UNPRICED` for a model or size with no usable row. image-service, chat and the video card call it through `PaygMeter.quoteMedia`; none of them holds a margin setting.
+- **Cost 0 fix.** The plain quota path (`QuotaInternalController`) prices the settled usage through `SettledUsagePricingService`, so `cost` is the real vendor cost or unknown (null), never 0 for a priced model.
+- **One transaction, token-price check, code runs (2026-12-24).** `markFinalized` (RESERVED to FINALIZED) and `markReleased` run as the `gate` of `CreditWalletRepository.applyMovements`: state change and wallet move commit together or not at all; a gate that matches no row writes nothing and `applySettlement`/`applyRelease` return null (replay or lost race). `usesTokensWithoutTokenPrice` refuses a chat call on a per-unit-only card at the hold and charges the hold at finalize. `codeRuns` (0 to 1000) settle at `codeRunPerUnitMicroUsd` from the routing row, no margin, capped at the hold; a null rate with runs charges the hold and logs, 0 is a known zero. Tests ran in Linux (check.mjs): `credit-wallet.repository.spec.ts`, `credit-reservation.manager.spec.ts`, `credit-unit-metering.spec.ts` (code runs).
+- **Tests (specs):** `credit-media-margin.spec.ts`, `media-margin.utility.spec.ts`, `credit-media-quote.service.spec.ts`, `credit-media-quote.dto.spec.ts`, `credit-late-settle.service.spec.ts`.

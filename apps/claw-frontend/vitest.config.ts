@@ -48,6 +48,11 @@ export default defineConfig({
         'dist/@testing-library/react.esm.js',
       ),
       '@testing-library/dom': esBuild('@testing-library/dom', 'dist/@testing-library/dom.esm.js'),
+      // The registry setting text guard runs the services' settings files, which import this package.
+      '@claw/shared-settings': path.resolve(
+        __dirname,
+        '../../packages/shared-settings/src/index.ts',
+      ),
       // See tests/server-only-stub.ts: the real guard runs in `next build`.
       'server-only': path.resolve(__dirname, './tests/server-only-stub.ts'),
     },

@@ -3,6 +3,26 @@ import type { HighlightPublicationStatus } from '../enums/highlight-publication-
 import type { HighlightRenditionAspect } from '../enums/highlight-rendition-aspect.enum';
 import type { HighlightVisibility } from '../enums/highlight-visibility.enum';
 
+/** One clip's own publish time, replacing the computed one. */
+export type HighlightPublishScheduleTime = {
+  clipId: string;
+  /** ISO-8601 with an offset or `Z`. */
+  publishAt: string;
+};
+
+/**
+ * Spaced publishing (ADR-313). A clip goes public at its `times` entry, else at
+ * `startAt + index * gapMinutes`, `index` counting the published clips in the job's clip order.
+ * The server refuses the whole request (HIGHLIGHT_SCHEDULE_*) when any time breaks a rule.
+ */
+export type HighlightPublishSchedule = {
+  /** ISO-8601 with an offset or `Z`. */
+  startAt: string;
+  /** Whole minutes, at least 1 and at most the policy's `youtubeScheduleMaxGapMinutes`. */
+  gapMinutes: number;
+  times?: HighlightPublishScheduleTime[];
+};
+
 /** `POST /highlights/clips/:id/publications` (header `Idempotency-Key` required). */
 export type HighlightCreatePublicationRequest = {
   accountId: string;
@@ -13,6 +33,8 @@ export type HighlightCreatePublicationRequest = {
   paidPromotion: boolean;
   syntheticMedia: boolean;
   notifySubscribers?: boolean;
+  /** Absent = publish as soon as it is uploaded. Needs `visibility: PUBLIC`. */
+  schedule?: HighlightPublishSchedule;
 };
 
 /** `POST /highlights/jobs/:id/publications`: the same choices for many clips. */
@@ -62,6 +84,12 @@ export type HighlightPublicationView = {
   nextAttemptAt: string | null;
   createdAt: string;
   publishedAt: string | null;
+  /**
+   * When a scheduled upload goes public; null when it was not scheduled or is not PUBLIC (the time
+   * is kept and comes back with PUBLIC). It moves later when the upload itself starts late. In the
+   * future, a PUBLISHED upload is only scheduled, not yet public.
+   */
+  publishAt: string | null;
 };
 
 export type HighlightPublicationListResponse = {

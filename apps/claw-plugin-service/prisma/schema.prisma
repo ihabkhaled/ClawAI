@@ -64,33 +64,33 @@ enum ServerStatus {
 }
 
 model PluginCatalogEntry {
-  id               String        @id @default(uuid())
-  slug             String        @unique
-  source           CatalogSource
-  status           CatalogStatus @default(DRAFT)
-  category         String
-  publisher        String
-  iconKey          String        @map("icon_key")
-  homepageUrl      String?       @map("homepage_url")
-  translations     Json
-  globallyEnabled  Boolean       @default(true) @map("globally_enabled")
-  featured         Boolean       @default(false)
-  currentVersionId String?       @unique @map("current_version_id")
-  installCount     Int           @default(0) @map("install_count")
+  id                String              @id @default(uuid())
+  slug              String              @unique
+  source            CatalogSource
+  status            CatalogStatus       @default(DRAFT)
+  category          String
+  publisher         String
+  iconKey           String              @map("icon_key")
+  homepageUrl       String?             @map("homepage_url")
+  translations      Json
+  globallyEnabled   Boolean             @default(true) @map("globally_enabled")
+  featured          Boolean             @default(false)
+  currentVersionId  String?             @unique @map("current_version_id")
+  installCount      Int                 @default(0) @map("install_count")
   /// Admin curation (plugins-admin-catalog): soft delete, notes, per-plan gate and health of a curated server.
-  deletedAt        DateTime?     @map("deleted_at")
-  adminNotes       String?       @map("admin_notes")
-  needsVerification Boolean      @default(false) @map("needs_verification")
+  deletedAt         DateTime?           @map("deleted_at")
+  adminNotes        String?             @map("admin_notes")
+  needsVerification Boolean             @default(false) @map("needs_verification")
   /// Empty = every plan. Otherwise only these plan slugs may install the entry.
-  allowedPlanSlugs String[]      @default([]) @map("allowed_plan_slugs")
-  healthStatus     CatalogHealthStatus @default(UNKNOWN) @map("health_status")
-  healthLatencyMs  Int?          @map("health_latency_ms")
-  healthCheckedAt  DateTime?     @map("health_checked_at")
-  healthErrorCode  String?       @map("health_error_code")
-  versions         PluginVersion[]
-  installs         PluginInstall[]
-  createdAt        DateTime      @default(now()) @map("created_at")
-  updatedAt        DateTime      @updatedAt @map("updated_at")
+  allowedPlanSlugs  String[]            @default([]) @map("allowed_plan_slugs")
+  healthStatus      CatalogHealthStatus @default(UNKNOWN) @map("health_status")
+  healthLatencyMs   Int?                @map("health_latency_ms")
+  healthCheckedAt   DateTime?           @map("health_checked_at")
+  healthErrorCode   String?             @map("health_error_code")
+  versions          PluginVersion[]
+  installs          PluginInstall[]
+  createdAt         DateTime            @default(now()) @map("created_at")
+  updatedAt         DateTime            @updatedAt @map("updated_at")
 
   @@index([status, category])
   @@map("plugin_catalog_entries")
@@ -138,18 +138,20 @@ model PluginSetting {
 
 /// One user's installation of one catalog plugin, pinned to a version. Owner-scoped by userId.
 model PluginInstall {
-  id          String              @id @default(uuid())
-  userId      String              @map("user_id")
-  pluginId    String              @map("plugin_id")
-  plugin      PluginCatalogEntry  @relation(fields: [pluginId], references: [id], onDelete: Cascade)
-  versionId   String              @map("version_id")
-  version     PluginVersion       @relation(fields: [versionId], references: [id], onDelete: Restrict)
-  status      InstallStatus       @default(ENABLED)
-  settings    Json                @default("{}")
-  consents    PluginToolConsent[]
-  credential  PluginCredential?
-  installedAt DateTime            @default(now()) @map("installed_at")
-  updatedAt   DateTime            @updatedAt @map("updated_at")
+  id           String                 @id @default(uuid())
+  userId       String                 @map("user_id")
+  pluginId     String                 @map("plugin_id")
+  plugin       PluginCatalogEntry     @relation(fields: [pluginId], references: [id], onDelete: Cascade)
+  versionId    String                 @map("version_id")
+  version      PluginVersion          @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  status       InstallStatus          @default(ENABLED)
+  settings     Json                   @default("{}")
+  consents     PluginToolConsent[]
+  credential   PluginCredential?
+  installTools PluginInstallTool[]
+  permissions  PluginToolPermission[]
+  installedAt  DateTime               @default(now()) @map("installed_at")
+  updatedAt    DateTime               @updatedAt @map("updated_at")
 
   @@unique([userId, pluginId])
   @@index([userId, status])
@@ -159,14 +161,14 @@ model PluginInstall {
 
 /// A stored grant for one tool. READ tools need none; DESTRUCTIVE is stored but the runtime asks every time.
 model PluginToolConsent {
-  id        String        @id @default(uuid())
-  installId String        @map("install_id")
-  install   PluginInstall @relation(fields: [installId], references: [id], onDelete: Cascade)
-  toolName  String        @map("tool_name")
-  level     RiskLevel
-  grantedAt DateTime      @default(now()) @map("granted_at")
+  id                   String        @id @default(uuid())
+  installId            String        @map("install_id")
+  install              PluginInstall @relation(fields: [installId], references: [id], onDelete: Cascade)
+  toolName             String        @map("tool_name")
+  level                RiskLevel
+  grantedAt            DateTime      @default(now()) @map("granted_at")
   /// True only when the user passed the second confirmation for a DESTRUCTIVE tool (in-chat consent card).
-  confirmedDestructive Boolean @default(false) @map("confirmed_destructive")
+  confirmedDestructive Boolean       @default(false) @map("confirmed_destructive")
 
   @@unique([installId, toolName])
   @@map("plugin_tool_consents")
@@ -175,25 +177,24 @@ model PluginToolConsent {
 /// Write-only secret. ciphertext is base64(nonce, tag, sealed bytes); AAD is userId:installId.
 /// Never returned by any endpoint and never logged.
 model PluginCredential {
-  id         String        @id @default(uuid())
-  userId     String        @map("user_id")
-  installId  String        @unique @map("install_id")
-  install    PluginInstall @relation(fields: [installId], references: [id], onDelete: Cascade)
-  kind       AuthKind
-  headerName String?       @map("header_name")
-  ciphertext String
-  keyVersion Int           @default(1) @map("key_version")
+  id                 String        @id @default(uuid())
+  userId             String        @map("user_id")
+  installId          String        @unique @map("install_id")
+  install            PluginInstall @relation(fields: [installId], references: [id], onDelete: Cascade)
+  kind               AuthKind
+  headerName         String?       @map("header_name")
+  ciphertext         String
+  keyVersion         Int           @default(1) @map("key_version")
   /// OAuth only: the sealed refresh token, when the access token expires, and who is refreshing it now.
-  refreshCiphertext  String?   @map("refresh_ciphertext")
-  expiresAt          DateTime? @map("expires_at")
-  refreshLockedUntil DateTime? @map("refresh_locked_until")
-  createdAt  DateTime      @default(now()) @map("created_at")
-  updatedAt  DateTime      @updatedAt @map("updated_at")
+  refreshCiphertext  String?       @map("refresh_ciphertext")
+  expiresAt          DateTime?     @map("expires_at")
+  refreshLockedUntil DateTime?     @map("refresh_locked_until")
+  createdAt          DateTime      @default(now()) @map("created_at")
+  updatedAt          DateTime      @updatedAt @map("updated_at")
 
   @@index([userId])
   @@map("plugin_credentials")
 }
-
 
 /// Audit of tool calls. No secrets, no results. A call targets a catalog install or a user-registered
 /// server, so both ids are optional and exactly one is set. (userId, callId) is the idempotency key of a call.
@@ -290,19 +291,19 @@ model McpServerTool {
 
 /// Write-only secret for a user server. Same sealing as PluginCredential; AAD is userId:serverId.
 model McpServerCredential {
-  id         String    @id @default(uuid())
-  userId     String    @map("user_id")
-  serverId   String    @unique @map("server_id")
-  server     McpServer @relation(fields: [serverId], references: [id], onDelete: Cascade)
-  kind       AuthKind
-  headerName String    @map("header_name")
-  ciphertext String
-  keyVersion Int       @default(1) @map("key_version")
+  id                 String    @id @default(uuid())
+  userId             String    @map("user_id")
+  serverId           String    @unique @map("server_id")
+  server             McpServer @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  kind               AuthKind
+  headerName         String    @map("header_name")
+  ciphertext         String
+  keyVersion         Int       @default(1) @map("key_version")
   refreshCiphertext  String?   @map("refresh_ciphertext")
   expiresAt          DateTime? @map("expires_at")
   refreshLockedUntil DateTime? @map("refresh_locked_until")
-  createdAt  DateTime  @default(now()) @map("created_at")
-  updatedAt  DateTime  @updatedAt @map("updated_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
 
   @@index([userId])
   @@map("mcp_server_credentials")
@@ -371,7 +372,9 @@ model PluginChatConsent {
   grantedAt      DateTime  @default(now()) @map("granted_at")
   expiresAt      DateTime  @map("expires_at")
 
-  @@unique([userId, conversationId, targetKey, toolName])
+  /// The migration created this index with a hand-written long name, which Postgres cut at 63 characters; `map` is
+  /// the name it really has (never rename an index a migration already ran).
+  @@unique([userId, conversationId, targetKey, toolName], map: "plugin_chat_consents_user_id_conversation_id_target_key_tool_na")
   @@index([userId, expiresAt])
   @@map("plugin_chat_consents")
 }
@@ -385,6 +388,10 @@ model PluginOAuthState {
   serverId           String?  @map("server_id")
   verifierCiphertext String   @map("verifier_ciphertext")
   browserHash        String   @map("browser_hash")
+  /// The connect request this sign-in finishes, when it was started from the in-chat Connect card.
+  connectRequestId   String?  @map("connect_request_id")
+  /// The authorization server's issuer, when known: the callback's iss parameter must match it (RFC 9207).
+  issuer             String?
   expiresAt          DateTime @map("expires_at")
   createdAt          DateTime @default(now()) @map("created_at")
 
@@ -483,12 +490,12 @@ model ImportedPlugin {
 }
 
 model ImportedPluginFile {
-  id        String         @id @default(uuid())
-  pluginId  String         @map("plugin_id")
-  plugin    ImportedPlugin @relation(fields: [pluginId], references: [id], onDelete: Cascade)
-  path      String
-  content   String
-  bytes     Int
+  id       String         @id @default(uuid())
+  pluginId String         @map("plugin_id")
+  plugin   ImportedPlugin @relation(fields: [pluginId], references: [id], onDelete: Cascade)
+  path     String
+  content  String
+  bytes    Int
 
   @@unique([pluginId, path])
   @@map("imported_plugin_files")
@@ -508,4 +515,194 @@ model PluginImportAudit {
 
   @@index([userId, createdAt])
   @@map("plugin_import_audit")
+}
+
+// ---- platform-connections: OAuth apps and MCP authorization discovery (K1) ------------------------
+
+enum OAuthTokenAuthMethod {
+  CLIENT_SECRET_POST
+  CLIENT_SECRET_BASIC
+  NONE
+}
+
+/// An OAuth client app an admin registered with a provider: one per catalogue slug, or one shared by every slug
+/// bound to it (one Google app serves Drive, Gmail, Docs, Sheets and Calendar). The secret is sealed with
+/// PLUGIN_ENCRYPTION_KEY and never returned, logged, audited or put in a manifest.
+model PluginOAuthApp {
+  id                   String               @id @default(uuid())
+  /// The admin's name for it: "google", "atlassian", or a slug. Audit rows carry this, never a secret.
+  name                 String               @unique
+  clientId             String               @map("client_id")
+  secretCiphertext     String?              @map("secret_ciphertext")
+  keyVersion           Int                  @default(1) @map("key_version")
+  tokenAuthMethod      OAuthTokenAuthMethod @default(CLIENT_SECRET_POST) @map("token_auth_method")
+  scopeSeparator       String               @default(" ") @map("scope_separator")
+  /// Extra authorize query parameters, such as access_type=offline and prompt=consent.
+  extraAuthorizeParams Json                 @default("{}") @map("extra_authorize_params")
+  usePkce              Boolean              @default(true) @map("use_pkce")
+  /// Optional overrides; absent means the curated entry's own addresses are used.
+  authorizeUrl         String?              @map("authorize_url")
+  tokenUrl             String?              @map("token_url")
+  revocationUrl        String?              @map("revocation_url")
+  slugs                PluginOAuthAppSlug[]
+  createdBy            String               @map("created_by")
+  updatedBy            String               @map("updated_by")
+  createdAt            DateTime             @default(now()) @map("created_at")
+  updatedAt            DateTime             @updatedAt @map("updated_at")
+
+  @@map("plugin_oauth_apps")
+}
+
+/// A catalogue slug served by an app. The slug is the primary key, so a slug has at most one app.
+model PluginOAuthAppSlug {
+  slug  String         @id
+  appId String         @map("app_id")
+  app   PluginOAuthApp @relation(fields: [appId], references: [id], onDelete: Cascade)
+
+  @@index([appId])
+  @@map("plugin_oauth_app_slugs")
+}
+
+/// What discovery learned about one MCP server (metadata, registered client), sealed as one blob under
+/// PLUGIN_ENCRYPTION_KEY. serverKey is the SHA-256 of the canonical server URL. Shared by every user of that URL.
+model PluginOAuthDiscovery {
+  serverKey  String   @id @map("server_key")
+  sealed     String
+  keyVersion Int      @default(1) @map("key_version")
+  fetchedAt  DateTime @default(now()) @map("fetched_at")
+  expiresAt  DateTime @map("expires_at")
+
+  @@index([expiresAt])
+  @@map("plugin_oauth_discoveries")
+}
+
+// ---- platform-connections: K2 tool permissions and per-user tools ---------------------------------
+
+enum ToolPermissionValue {
+  ASK
+  ALWAYS
+  NEVER
+}
+
+/// The tools one user's own connection listed, for an entry with toolsAfterSignIn. Owner-scoped; never read for
+/// another user. Same vetting as McpServerTool (clean text, hash, WRITE by default).
+model PluginInstallTool {
+  id          String        @id @default(uuid())
+  installId   String        @map("install_id")
+  install     PluginInstall @relation(fields: [installId], references: [id], onDelete: Cascade)
+  name        String
+  localName   String        @map("local_name")
+  title       String
+  description String
+  inputSchema Json          @map("input_schema")
+  schemaHash  String        @map("schema_hash")
+  riskLevel   RiskLevel     @default(WRITE) @map("risk_level")
+  readAt      DateTime      @default(now()) @map("read_at")
+
+  @@unique([installId, name])
+  @@unique([installId, localName])
+  @@map("plugin_install_tools")
+}
+
+/// A stored per-tool or per-risk permission for one install: ASK (default, no row needed), ALWAYS or NEVER.
+/// Exactly one of toolName and risk is set. ALWAYS on a tool is also written as the existing PluginToolConsent row,
+/// so the old gate keeps working; NEVER is only here.
+model PluginToolPermission {
+  id          String              @id @default(uuid())
+  userId      String              @map("user_id")
+  installId   String              @map("install_id")
+  install     PluginInstall       @relation(fields: [installId], references: [id], onDelete: Cascade)
+  toolName    String?             @map("tool_name")
+  risk        RiskLevel?
+  permission  ToolPermissionValue
+  /// For a tool rule set to ALWAYS: the risk the tool had when the user allowed it. A tool re-curated to another risk is
+  /// asked about again. Null on a risk-class rule, on ASK and NEVER, and on rows written before this column existed.
+  grantedRisk RiskLevel?          @map("granted_risk")
+  updatedAt   DateTime            @updatedAt @map("updated_at")
+
+  @@unique([installId, toolName])
+  @@unique([installId, risk])
+  @@index([userId])
+  @@map("plugin_tool_permissions")
+}
+
+// ---- platform-connections: K3 connect requests ----------------------------------------------------
+
+enum ConnectRequestStatus {
+  PENDING
+  CONNECTED
+  DECLINED
+  EXPIRED
+}
+
+/// One "connect this platform first" question raised in a chat turn. Owner-scoped by userId. One OPEN request per
+/// user, platform and conversation: `pendingKey` (sha256 of user, slug, conversation) is set only while PENDING and
+/// is unique, so a second ask returns the open one. Cleared on any answer. The request holds no message text.
+model PluginConnectRequest {
+  id             String               @id @default(uuid())
+  userId         String               @map("user_id")
+  slug           String
+  conversationId String               @map("conversation_id")
+  messageId      String?              @map("message_id")
+  surface        String
+  /// A code (NEEDS_ACCOUNT, NEEDS_INSTALL, ...), never model text.
+  reason         String
+  status         ConnectRequestStatus @default(PENDING)
+  /// The install the Connect choice created or found; set when the user chose Connect.
+  installId      String?              @map("install_id")
+  /// "Do not suggest this platform again": kept after the request closes and read by the candidate list.
+  neverSuggest   Boolean              @default(false) @map("never_suggest")
+  createdAt      DateTime             @default(now()) @map("created_at")
+  expiresAt      DateTime             @map("expires_at")
+  decidedAt      DateTime?            @map("decided_at")
+  pendingKey     String?              @unique @map("pending_key")
+
+  @@index([userId, status, expiresAt])
+  @@index([userId, slug, neverSuggest])
+  @@index([conversationId])
+  @@index([expiresAt])
+  @@map("plugin_connect_requests")
+}
+
+// ---- platform-connections: KA run ledger ----------------------------------------------------------------
+
+enum RunClaimState {
+  CLAIMED
+  SETTLED
+}
+
+/// One non-READ tool call of one user request ("run"), claimed before it is sent so that a change happens once whatever
+/// the number of Compare lanes, fallbacks, escalation tiers, lab steps or redelivered events that ask for it. Owner-scoped
+/// by userId. `ownerKey` (sha256 of user, run, target, tool) is set only on the row that elected the owning loop and is
+/// unique, so concurrent first claims end with one winner. The row holds no tool arguments and no secret; the result
+/// excerpt is capped by a setting and absent for a zero-retention turn. Rows end at `expiresAt`.
+model PluginRunClaim {
+  id        String        @id @default(uuid())
+  userId    String        @map("user_id")
+  runId     String        @map("run_id")
+  /// The install or server id the call went to.
+  targetKey String        @map("target_key")
+  toolName  String        @map("tool_name")
+  /// Counted within the owning loop (0, 1, ...): a second deliberate call of the same tool in one request.
+  ordinal   Int
+  /// The loop (lane, tier, candidate) that owns this claim; any other loop only ever replays it.
+  ownerId   String        @map("owner_id")
+  callId    String        @map("call_id")
+  state     RunClaimState @default(CLAIMED)
+  /// The InvokeOutcome of the first call; null while CLAIMED.
+  outcome   String?
+  errorCode String?       @map("error_code")
+  /// True when the call was sent and its result is not known (a timeout, a crash): never repeated, said honestly.
+  unknown   Boolean       @default(false)
+  content   String?
+  truncated Boolean       @default(false)
+  createdAt DateTime      @default(now()) @map("created_at")
+  settledAt DateTime?     @map("settled_at")
+  expiresAt DateTime      @map("expires_at")
+  ownerKey  String?       @unique @map("owner_key")
+
+  @@unique([userId, runId, targetKey, toolName, ordinal], map: "plugin_run_claims_user_id_run_id_target_key_tool_name_ordin_key")
+  @@index([userId, runId])
+  @@index([expiresAt])
+  @@map("plugin_run_claims")
 }

@@ -20,8 +20,10 @@ import {
   indexModelsSnapshot,
   listVideoCapableModels,
   resolveModelMediaCapabilities,
+  snapshotContextWindowTokens,
   snapshotMaxOutputTokens,
   snapshotPromptCaching,
+  snapshotSupportsTools,
 } from '../utilities/model-capability.utility';
 
 /**
@@ -55,9 +57,19 @@ export class ModelCapabilityClient {
     return snapshotMaxOutputTokens(await this.loadIndex(), provider, model);
   }
 
+  /** The context window the connector catalog holds for (provider, model), or null. */
+  async resolveContextWindowTokens(provider: string, model: string): Promise<number | null> {
+    return snapshotContextWindowTokens(await this.loadIndex(), provider, model);
+  }
+
   /** F093: the catalog's per-model prompt-caching switch. False on any doubt. */
   async resolvePromptCaching(provider: string, model: string): Promise<boolean> {
     return snapshotPromptCaching(await this.loadIndex(), provider, model);
+  }
+
+  /** Whether the catalog proves the model takes function tools. False on any doubt. */
+  async resolveSupportsTools(provider: string, model: string): Promise<boolean> {
+    return snapshotSupportsTools(await this.loadIndex(), provider, model);
   }
 
   /**

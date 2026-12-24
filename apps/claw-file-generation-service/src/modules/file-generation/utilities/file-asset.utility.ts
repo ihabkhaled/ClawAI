@@ -8,6 +8,7 @@ import { trimChars } from '../../../common/utilities/trim-chars.utility';
 import { filenameBase } from './file-identity.utility';
 import type {
   AssetExpiryFields,
+  FileGenerationListRow,
   FileGenerationRecord,
   FileGenerationView,
 } from '../types/file-generation.types';
@@ -40,14 +41,14 @@ export function isAssetExpired(asset: AssetExpiryFields, now: Date): boolean {
 
 /**
  * The user-facing shape of a generation: every asset without its storage
- * key, and never the document text (up to 1M characters, fetched on every
+ * key, no render options, and never the document text (up to 1M characters, fetched on every
  * generation event). The download path names the asset; the stored file's id
  * stays inside the backend (ADR-104).
  */
 export function toGenerationView(
-  record: Omit<FileGenerationRecord, 'content'> & { content?: string | null },
+  record: FileGenerationListRow & Partial<FileGenerationRecord>,
 ): FileGenerationView {
-  const { content: _content, assets, ...rest } = record;
+  const { content: _content, renderOptions: _renderOptions, assets, ...rest } = record;
   return {
     ...rest,
     assets: assets.map(({ storageKey: _storageKey, ...asset }) => asset),

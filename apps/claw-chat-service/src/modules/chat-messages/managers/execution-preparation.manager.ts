@@ -28,6 +28,7 @@ import {
   hasGroundingMaterial,
   resolveExecutionOptions,
 } from '../utilities/execution-options.utility';
+import { searchFirstQuery, withToolHonestyNote } from '../utilities/turn-web-search.utility';
 import type { SearchedVideosAdder } from '../types/chat-execution-collaborators.types';
 
 /**
@@ -99,10 +100,11 @@ export class ExecutionPreparationManager {
       ),
     );
     const baseExecutionContext = buildExecutionContext(context, executionOptions.fastPathEnabled);
-    const { executionContext, searchOutcome } = await this.maybeRunSearchFirst(
-      payload,
-      baseExecutionContext,
-      userPrompt,
+    const searched = await this.maybeRunSearchFirst(payload, baseExecutionContext, userPrompt);
+    const { searchOutcome } = searched;
+    const executionContext = withToolHonestyNote(
+      searched.executionContext,
+      payload.selectedProvider,
     );
     this.logger.debug(`execute: built candidate chain with ${String(candidates.length)} providers`);
     this.logger.debug(
@@ -207,11 +209,18 @@ export class ExecutionPreparationManager {
     if (payload.selectedWorkflow !== WORKFLOW_KIND_SEARCH_FIRST) {
       return { executionContext, searchOutcome: null };
     }
+    const query = searchFirstQuery(executionContext, userPrompt);
+    if (query === null) {
+      this.logger.log(
+        `maybeRunSearchFirst: no search for message ${payload.messageId} - research off or a connected-app turn`,
+      );
+      return { executionContext, searchOutcome: null };
+    }
     this.logger.log(
       `maybeRunSearchFirst: SEARCH_FIRST workflow active for message ${payload.messageId}`,
     );
     const { context: enriched, outcome } = await this.searchFirstManager.run(
-      userPrompt,
+      query,
       executionContext,
     );
     const watched = await this.withSearchedVideos(

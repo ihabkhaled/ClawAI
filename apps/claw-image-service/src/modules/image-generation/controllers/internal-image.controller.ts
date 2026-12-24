@@ -7,6 +7,7 @@ import {
   MessageEvent,
   Param,
   Post,
+  Query,
   Sse,
   UseGuards,
 } from '@nestjs/common';
@@ -14,6 +15,7 @@ import { type Observable } from 'rxjs';
 import { Public } from '../../../app/decorators/public.decorator';
 import { ServiceTokenGuard } from '../../../app/guards/service-token.guard';
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
+import type { StoredFileRef } from '../../../common/types';
 import { ImageGenerationService } from '../services/image-generation.service';
 import { ImageGenerationEventsService } from '../services/image-generation-events.service';
 import {
@@ -25,6 +27,8 @@ import {
   linkAssistantMessageSchema,
   type RetryAlternateImageDto,
   retryAlternateImageSchema,
+  type StoredImageFileQueryDto,
+  storedImageFileQuerySchema,
 } from '../dto/generate-image.dto';
 
 // `@Public()` only skips the USER JWT guard — a service has no user token.
@@ -55,6 +59,16 @@ export class InternalImageController {
   @Get(':generationId')
   async getGeneration(@Param('generationId') generationId: string): Promise<unknown> {
     return this.imageService.getById(generationId);
+  }
+
+  /** The file-service id of the finished media, for its owner only: "make that a jpg". */
+  @Public()
+  @Get(':generationId/stored-file')
+  async getStoredFile(
+    @Param('generationId') generationId: string,
+    @Query(new ZodValidationPipe(storedImageFileQuerySchema)) query: StoredImageFileQueryDto,
+  ): Promise<StoredFileRef> {
+    return this.imageService.getStoredFileForUser(generationId, query.userId);
   }
 
   @Public()

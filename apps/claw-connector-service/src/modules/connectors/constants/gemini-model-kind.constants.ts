@@ -13,3 +13,6 @@ export const GEMINI_EMBEDDING_METHODS: readonly string[] = [
 
 /** The one method that answers a chat turn. */
 export const GEMINI_CHAT_METHOD = 'generateContent';
+
+/** The method only Gemini decision models (System One) list; they answer choice and score questions. */
+export const GEMINI_DECISION_METHOD = 'createDecision';

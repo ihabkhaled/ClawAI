@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, type QueryFilter } from 'mongoose';
+import { Model, type QueryFilter, Types } from 'mongoose';
 import { AuditLog } from '../schemas/audit-log.schema';
 import type {
   AggregationResult,
@@ -19,6 +19,12 @@ export class AuditsRepository {
     this.logger.debug(`createAuditLog: action=${input.action}`);
     const doc = new this.auditLogModel(input);
     return doc.save();
+  }
+
+  /** Fails with MongoDB's duplicate key error when the id is already there. */
+  async createAuditLogWithId(id: string, input: CreateAuditLogInput): Promise<AuditLog> {
+    this.logger.debug(`createAuditLogWithId: action=${input.action} id=${id}`);
+    return new this.auditLogModel({ ...input, _id: new Types.ObjectId(id) }).save();
   }
 
   private buildAuditQuery(filters: AuditLogFilters): QueryFilter<AuditLog> {

@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { vi } from 'vitest';
 
 import { AppConfig } from '../../../../app/config/app.config';
@@ -265,6 +266,36 @@ describe('SpeechProviderClient', () => {
       'https://gemini-gw.example.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent',
     );
     expect([...(call?.allowedHosts ?? [])]).toEqual(['gemini-gw.example.com']);
+  });
+
+  it("OpenRouter: logs the vendor's own words without the key or the text", async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const error = { message: 'voice is required, o-key sk-or-v1-abcdefghijkl : Secret words.' };
+    postBinary.mockResolvedValue({
+      ok: false,
+      status: 400,
+      body: Buffer.from(JSON.stringify({ error })),
+      retryAfter: null,
+    });
+    await expect(
+      new SpeechProviderClient().synthesize({
+        candidate: {
+          ...OPENAI,
+          provider: SpeechProvider.OPENROUTER,
+          model: 'elevenlabs/eleven-v4',
+        },
+        text: 'Secret words.',
+        voice: 'sarah',
+        apiKey: 'o-key',
+        maxOutputTokens: 1,
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+    const line = String(warn.mock.calls[0]?.[0]);
+    expect(line).toContain('voice is required');
+    expect(line).not.toContain('o-key');
+    expect(line).not.toContain('sk-or-v1');
+    expect(line).not.toContain('Secret words');
+    warn.mockRestore();
   });
 
   it('OpenAI: a deadline becomes a timed-out SpeechProviderError', async () => {

@@ -83,6 +83,9 @@ export type PaygOrchestrationUsage = {
 export type ChokepointUsage = {
   inputTokens?: number | undefined;
   outputTokens?: number | undefined;
+  cachedPromptTokens?: number | undefined;
+  cacheCreationPromptTokens?: number | undefined;
+  reasoningTokens?: number | undefined;
   provider: string;
   model: string;
 };

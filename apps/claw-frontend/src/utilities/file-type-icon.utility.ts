@@ -10,17 +10,13 @@ import {
   FileText,
   FileVideo,
   Loader2,
-  type LucideIcon,
   Presentation,
   XCircle,
 } from 'lucide-react';
 
+import { EXACT_FILE_TYPE_DESCRIPTORS } from '@/constants/file-type-icon.constants';
 import { FileIngestionStatus } from '@/enums';
-
-type FileTypeDescriptor = {
-  Icon: LucideIcon;
-  tone: string;
-};
+import type { FileTypeDescriptor } from '@/types/file-type-icon.types';
 
 const DEFAULT_DESCRIPTOR: FileTypeDescriptor = {
   Icon: FileIcon,
@@ -33,6 +29,12 @@ const DEFAULT_DESCRIPTOR: FileTypeDescriptor = {
 export function getFileTypeDescriptor(mimeType: string, filename: string): FileTypeDescriptor {
   const lowerMime = (mimeType ?? '').toLowerCase();
   const lowerName = (filename ?? '').toLowerCase();
+  const exact =
+    EXACT_FILE_TYPE_DESCRIPTORS.get(lowerMime) ??
+    EXACT_FILE_TYPE_DESCRIPTORS.get(lowerName.slice(lowerName.lastIndexOf('.') + 1));
+  if (exact !== undefined) {
+    return exact;
+  }
 
   if (lowerMime.startsWith('image/')) {
     return {
@@ -157,7 +159,7 @@ export function isPdfMime(mimeType: string, filename: string): boolean {
 }
 
 type IngestionStatusIcon = {
-  Icon: LucideIcon;
+  Icon: FileTypeDescriptor['Icon'];
   spin: boolean;
 };
 

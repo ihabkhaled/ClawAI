@@ -5,6 +5,7 @@ import {
   CLAMAV_PING_COMMAND,
   CLAMAV_RETRY_BASE_DELAY_MS,
   CLAMAV_RETRY_MAX_DELAY_MS,
+  CLAMAV_STREAM_NEVER_CONNECTED_ERROR_CODES,
   CLAMAV_STREAM_SHORT_ERROR_CODE,
   CLAMAV_STREAM_SOURCE_CLOSED_ERROR_CODE,
   CLAMAV_STREAM_TOO_LARGE_ERROR_CODE,
@@ -191,6 +192,19 @@ export function isTransientClamError(error: unknown): boolean {
   return (
     CLAMAV_TRANSIENT_ERROR_CODES.has(clamErrorCode(error)) ||
     clamErrorCode(error) === CLAMAV_EMPTY_REPLY_ERROR_CODE
+  );
+}
+
+/**
+ * True only when the connection was never made, so clamd got no byte of the file. A read or a write that fails with one
+ * of the same codes (a host that went away) happened on a connection that was.
+ */
+export function isNeverConnected(error: unknown): boolean {
+  const syscall: unknown = Reflect.get(Object(error), 'syscall');
+  return (
+    CLAMAV_STREAM_NEVER_CONNECTED_ERROR_CODES.has(clamErrorCode(error)) &&
+    syscall !== 'read' &&
+    syscall !== 'write'
   );
 }
 

@@ -16,6 +16,8 @@ import {
   ARCHIVE_SAME_PASSWORD_PATTERNS,
   ARCHIVE_TARGET_FORMAT_PATTERNS,
   ARCHIVE_WINDOWS_PATTERNS,
+  NOT_THE_SAME_AFTER,
+  NOT_THE_SAME_BEFORE,
 } from '../constants/archive-planner.constants';
 import type {
   ArchiveNewPassword,
@@ -36,14 +38,14 @@ export function buildArchivePlannerPrompt(input: ArchivePlannerInput): string {
     'Passwords are hidden and written as SECRET_1, SECRET_2, ...',
     `Earlier user messages, newest first:\n${earlier === '' ? '- none' : earlier}`,
     `LATEST message:\n"""${clip(input.latest)}"""`,
-    'Answer with one JSON object only: {"action": "READ" | "EXTRACT" | "REPACKAGE" | "NONE", "newPassword": "SECRET_n" | "SAME" | "UNSPECIFIED" | null, "format": "ZIP" | "7Z" | "OTHER" | null, "windowsCompatible": true | false}',
+    'Answer with one JSON object only: {"action": "READ" | "EXTRACT" | "REPACKAGE" | "NONE", "newPassword": "SECRET_n" | "SAME" | "UNSPECIFIED" | "REMOVE" | null, "format": "ZIP" | "7Z" | "OTHER" | null, "windowsCompatible": true | false}',
     'action EXTRACT: the files themselves are wanted back (extract, unzip, "give me the files").',
     'action REPACKAGE: a new archive is wanted (make it .zip, .7z or .rar, convert, compress again, add a password).',
     'action READ: a question about the contents, a new document made from the contents (summary, report, table), or a password given with no other request.',
     'action NONE: the latest message is about something else.',
     'format is the format the user wants for the NEW file: OTHER for rar, tar or anything else; null when none is named. The name of the uploaded archive is not a request.',
     'windowsCompatible is true only when the user wants a zip that Windows Explorer itself can open.',
-    'newPassword is only about the NEW archive: the SECRET it must be protected with; SAME for "the same password as the original"; UNSPECIFIED when protection is asked for but no password is given; null when no protection is asked for.',
+    'newPassword is only about the NEW archive: the SECRET it must be protected with; SAME for "the same password as the original"; UNSPECIFIED when protection is asked for but no password is given; REMOVE when it must have none ("without a password", "remove the password"); null when the message says nothing about it.',
     'A follow-up such as "try again" or "now" repeats the earlier request.',
     'When the previous step asked for the archive password and the latest message gives it, keep the action of the earlier request.',
     'The password that answers that question opens the archive: it is never the newPassword.',
@@ -131,12 +133,24 @@ function toFormat(value: unknown): ArchiveOutputFormat | undefined {
     : ArchiveOutputFormat.UNSUPPORTED;
 }
 
+/** "The same password" in the user's own words, and not "not the same one". */
+export function saysSamePassword(text: string): boolean {
+  return ARCHIVE_SAME_PASSWORD_PATTERNS.some((pattern) => {
+    const said = pattern.exec(text);
+    return (
+      said !== null &&
+      !NOT_THE_SAME_BEFORE.test(text.slice(0, said.index)) &&
+      !NOT_THE_SAME_AFTER.test(text.slice(said.index + said[0].length))
+    );
+  });
+}
+
 function matchesAny(patterns: readonly RegExp[], text: string): boolean {
   return patterns.some((pattern) => pattern.test(text));
 }
 
 function fallbackNewPassword(latest: string, clearCount: number): ArchiveNewPassword {
-  if (matchesAny(ARCHIVE_SAME_PASSWORD_PATTERNS, latest)) {
+  if (saysSamePassword(latest)) {
     return { kind: 'SAME' };
   }
   if (!matchesAny(ARCHIVE_PROTECT_PATTERNS, latest)) {
@@ -151,6 +165,9 @@ function toNewPassword(value: unknown): ArchiveNewPassword {
   }
   if (value === 'SAME') {
     return { kind: 'SAME' };
+  }
+  if (value === 'REMOVE') {
+    return { kind: 'REMOVED' };
   }
   const number = value.startsWith(ARCHIVE_SECRET_PREFIX)
     ? Number(value.slice(ARCHIVE_SECRET_PREFIX.length))

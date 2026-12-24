@@ -3,6 +3,7 @@
 import { BookText, Brain, Eye, FolderOpen, Globe, Layers, Plus } from 'lucide-react';
 
 import { ComposerContextPackPicker } from '@/components/chat/composer-context-pack-picker';
+import { ComposerPlusMenuConnectionsItem } from '@/components/chat/composer-plus-menu-connections-item';
 import { ComposerPlusMenuItem } from '@/components/chat/composer-plus-menu-item';
 import { ComposerPlusMenuSection } from '@/components/chat/composer-plus-menu-section';
 import { ComposerPlusSubPanel } from '@/components/chat/composer-plus-sub-panel';
@@ -156,6 +157,7 @@ export function ComposerPlusMenuView(props: ComposerPlusMenuViewProps): React.Re
                 dataTour="composer-prompts"
                 onClick={menu.openPrompts}
               />
+              <ComposerPlusMenuConnectionsItem onDone={menu.closeMenu} />
             </ComposerPlusMenuSection>
           </div>
         ) : null}

@@ -41,9 +41,24 @@ export function UsageOverviewCard({
 
         {!isLoading && !isError && usage !== null ? (
           <>
-            <UsageWindowBar label={t('billing.usage.day')} window={usage.day} t={t} />
-            <UsageWindowBar label={t('billing.usage.week')} window={usage.week} t={t} />
-            <UsageWindowBar label={t('billing.usage.month')} window={usage.month} t={t} />
+            <UsageWindowBar
+              label={t('billing.usage.day')}
+              window={usage.day}
+              t={t}
+              locale={locale}
+            />
+            <UsageWindowBar
+              label={t('billing.usage.week')}
+              window={usage.week}
+              t={t}
+              locale={locale}
+            />
+            <UsageWindowBar
+              label={t('billing.usage.month')}
+              window={usage.month}
+              t={t}
+              locale={locale}
+            />
             {/* The dollar wallet sits beside the token windows, not on a page
                 of its own. A cloud answer spends both, so a user reading three
                 healthy token bars and nothing else has been told half the

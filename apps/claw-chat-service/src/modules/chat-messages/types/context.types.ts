@@ -2,7 +2,7 @@ import type { OversizedFile } from './oversized-file.types';
 import { type ChatMessage, type RoutingMode } from '../../../generated/prisma';
 import type { ChatSurface } from '../../../common/enums/chat-surface.enum';
 import type { ToolTurn } from './tool-turn.types';
-import type { PluginRef } from './plugin-tools.types';
+import type { PluginNotice, PluginRef, PluginTaint } from './plugin-tools.types';
 import type {
   ConversationContextManifest,
   ModelTokenBudget,
@@ -16,6 +16,7 @@ import type { ThreadSettings } from './execution.types';
 import type { ResearchOptions } from './research-options.types';
 import type { ResearchRunResponse } from './research.types';
 import type { TurnIntentPayload } from '@claw/shared-types';
+import type { FileWork } from '../../file-turn/types/file-work.types';
 import type { ResearchClaimView } from './research-validation.types';
 
 export type FileChunkResponse = {
@@ -66,9 +67,23 @@ export type WorkspaceCitation = {
 };
 
 /** Where a plugin tool call happens: the thread and the user message that mentioned the plugin. */
-export type PluginTurn = { threadId?: string | undefined; messageId?: string | undefined };
+export type PluginTurn = {
+  threadId?: string | undefined;
+  messageId?: string | undefined;
+  /**
+   * One value for the whole user request: every Compare lane, escalation tier, fallback model, lab step and
+   * redelivery of it shares it. plugin-service's run ledger makes a change happen once per run id.
+   */
+  runId?: string | undefined;
+  /** True for a zero-retention turn: plugin-service keeps no result text and blanks the approval preview. */
+  zeroRetention?: boolean | undefined;
+};
 
 export type AssembledContext = {
+  /** True when the Runtime V2 run this turn belongs to is read-only: the loop refuses every non-read tool request. */
+  runReadOnly?: boolean;
+  /** The exact file this turn has to write, read from the request before any model (file-turn). */
+  fileWork?: FileWork;
   /** The fenced evidence block of the thread's platform links (ADR-271); untrusted, rendered after research. */
   mediaLinkEvidence?: string;
   /** Files downloaded from a public link: their transcript is rendered inside an untrusted fence. */
@@ -138,6 +153,11 @@ export type AssembledContext = {
    */
   researchRequested: boolean;
   /**
+   * Search-first asked the search providers for this turn, whatever came back. Its results ride in the system prompt, not
+   * in `researchEvidence`, so this is how the vendor's own search knows not to run a second, paid one.
+   */
+  ownSearchRan?: boolean;
+  /**
    * Which tools actually ran: `web_search`, `web_fetch`, `web_fetch:user_url`,
    * `web_extract`, `search:<provider>`.
    *
@@ -197,6 +217,27 @@ export type AssembledContext = {
    * context through the gateway therefore gets the same behaviour (rule 59).
    */
   pluginRefs?: readonly PluginRef[];
+  /**
+   * Whether text the user did not write has reached this run (a tool result, web results, a step's output passed on):
+   * the run's one shared taint flag, only ever raised (N1). A change a tool makes asks again once it is raised.
+   */
+  pluginTaint?: PluginTaint;
+  /**
+   * True when `pluginRefs` were chosen by the platform from the message (no `@` mention): the loop then
+   * offers a capped list of tools, READ first.
+   */
+  platformAuto?: boolean;
+  /**
+   * True only when the client that sent this turn can show a connect or approval card (the web app sends
+   * `platformCards: true`). Without it a turn never pauses for a card: it answers at once with the notice, so a
+   * client that cannot show the card (the coding agent, a tab loaded before the deploy) is never left waiting.
+   */
+  platformCards?: boolean;
+  /**
+   * What happened to a platform this turn needed but the user had not connected (declined, timed out,
+   * connected). The plugin tool loop writes it on the answer's `pluginNotices`, so a reload shows it.
+   */
+  platformNotices?: readonly PluginNotice[];
   /**
    * The thread and user message the @mentioned tools run for. Set next to `pluginRefs`; the
    * `callProvider` chokepoint hands them to the plugin tool loop so a consent request is tied to
@@ -277,6 +318,8 @@ export type AssembledContext = {
   mediaLocalOnly?: boolean;
   /** Set on the helper's own call, so it can never recurse into another helper. */
   visionHelperCall?: boolean;
+  /** Set on the call whose answer becomes a file: it is never told that a text answer makes none. */
+  writesFile?: boolean;
   /**
    * The caller's deadline for the calls made with this context: a Compare lane or a Consensus candidate that ran
    * out of time. The `callProvider` chokepoint aborts the provider request with it and calls no further model; the

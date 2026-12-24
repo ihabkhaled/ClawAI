@@ -25,11 +25,11 @@ ClawAI uses 13 PostgreSQL databases and 1 MongoDB instance (3 databases). Each s
 
 ```bash
 # Identify the postgres container
-./scripts/claw.sh ps | grep postgres
+./scripts/claw.sh status | grep postgres
 
 # Backup using pg_dump
-./scripts/claw.sh exec postgres-chat \
-  pg_dump -U claw_chat_user claw_chat > backup_chat_$(date +%Y%m%d_%H%M%S).sql
+docker exec claw-pg-chat \
+  pg_dump -U claw claw_chat > backup_chat_$(date +%Y%m%d_%H%M%S).sql
 ```
 
 ### Backup All PostgreSQL Databases
@@ -40,22 +40,30 @@ TIMESTAMP=$(date +%Y%m%d_%H%M%S)
 BACKUP_DIR="./backups/$TIMESTAMP"
 mkdir -p "$BACKUP_DIR"
 
+# <container>="<database>:<user>"; the user is `claw` unless .env sets PG_<NAME>_USER
 declare -A DBS=(
-  ["postgres-auth"]="claw_auth:claw_auth_user"
-  ["postgres-chat"]="claw_chat:claw_chat_user"
-  ["postgres-connector"]="claw_connectors:claw_connectors_user"
-  ["postgres-routing"]="claw_routing:claw_routing_user"
-  ["postgres-memory"]="claw_memory:claw_memory_user"
-  ["postgres-file"]="claw_files:claw_files_user"
-  ["postgres-ollama"]="claw_ollama:claw_ollama_user"
-  ["postgres-image"]="claw_images:claw_images_user"
-  ["postgres-file-gen"]="claw_file_gen:claw_file_gen_user"
+  ["claw-pg-auth"]="claw_auth:claw"
+  ["claw-pg-chat"]="claw_chat:claw"
+  ["claw-pg-connector"]="claw_connectors:claw"
+  ["claw-pg-routing"]="claw_routing:claw"
+  ["claw-pg-memory"]="claw_memory:claw"
+  ["claw-pg-files"]="claw_files:claw"
+  ["claw-pg-images"]="claw_images:claw"
+  ["claw-pg-file-generations"]="claw_file_generations:claw"
+  ["claw-pg-workspace"]="claw_workspace:claw"
+  ["claw-pg-agent"]="claw_agent:claw"
+  ["claw-pg-research"]="claw_research:claw"
+  ["claw-pg-payments"]="claw_payments:claw"
+  ["claw-pg-thread-generation"]="claw_thread_generation:claw"
+  ["claw-pg-threads"]="claw_threads:claw"
+  ["claw-pg-plugin"]="claw_plugin:claw"
+  ["claw-pg-live"]="claw_live:claw"
 )
 
 for container in "${!DBS[@]}"; do
   IFS=':' read -r db user <<< "${DBS[$container]}"
   echo "Backing up $db..."
-  ./scripts/claw.sh exec -T "$container" \
+  docker exec "$container" \
     pg_dump -U "$user" "$db" > "$BACKUP_DIR/${db}.sql"
 done
 echo "Backups saved to $BACKUP_DIR"
@@ -65,20 +73,20 @@ echo "Backups saved to $BACKUP_DIR"
 
 ```bash
 # Stop the service that uses the database
-./scripts/claw.sh stop chat-service
+docker stop claw-chat-service-1
 
 # Drop and recreate the database
-./scripts/claw.sh exec postgres-chat \
-  psql -U claw_chat_user -d postgres -c "DROP DATABASE IF EXISTS claw_chat;"
-./scripts/claw.sh exec postgres-chat \
-  psql -U claw_chat_user -d postgres -c "CREATE DATABASE claw_chat OWNER claw_chat_user;"
+docker exec claw-pg-chat \
+  psql -U claw -d postgres -c "DROP DATABASE IF EXISTS claw_chat;"
+docker exec claw-pg-chat \
+  psql -U claw -d postgres -c "CREATE DATABASE claw_chat OWNER claw;"
 
 # Restore from backup
-./scripts/claw.sh exec -T postgres-chat \
-  psql -U claw_chat_user claw_chat < backup_chat_20250101_120000.sql
+docker exec -i claw-pg-chat \
+  psql -U claw claw_chat < backup_chat_20250101_120000.sql
 
 # Restart the service
-./scripts/claw.sh start chat-service
+docker start claw-chat-service-1
 ```
 
 ### Prisma Migration Rollback
@@ -89,19 +97,19 @@ in its place, with `--prod`.
 
 ```bash
 # Check current migration status
-./scripts/claw.sh exec chat-service \
+docker exec claw-chat-service-1 \
   npx prisma migrate status
 
 # List applied migrations
-./scripts/claw.sh exec chat-service \
+docker exec claw-chat-service-1 \
   npx prisma migrate status --schema=prisma/schema.prisma
 
 # Mark a migration as rolled back (manual SQL required)
 # 1. Write the reverse SQL
 # 2. Execute it against the database
 # 3. Delete the migration record from _prisma_migrations table:
-./scripts/claw.sh exec postgres-chat \
-  psql -U claw_chat_user claw_chat -c \
+docker exec claw-pg-chat \
+  psql -U claw claw_chat -c \
   "DELETE FROM _prisma_migrations WHERE migration_name = '20250101120000_problematic_migration';"
 
 # 4. Delete the migration directory from prisma/migrations/
@@ -120,29 +128,29 @@ in its place, with `--prod`.
 
 ```bash
 # Backup all MongoDB databases
-./scripts/claw.sh exec mongodb \
+docker exec claw-mongodb \
   mongodump --username claw_user --password "$MONGO_PASSWORD" \
   --authenticationDatabase admin --out /tmp/mongodump
 
 # Copy to host
-./scripts/claw.sh cp \
-  mongodb:/tmp/mongodump ./backups/mongodump_$(date +%Y%m%d)
+docker cp \
+  claw-mongodb:/tmp/mongodump ./backups/mongodump_$(date +%Y%m%d)
 ```
 
 ### Restore MongoDB
 
 ```bash
 # Copy backup to container
-./scripts/claw.sh cp \
-  ./backups/mongodump_20250101 mongodb:/tmp/mongodump
+docker cp \
+  ./backups/mongodump_20250101 claw-mongodb:/tmp/mongodump
 
 # Restore
-./scripts/claw.sh exec mongodb \
+docker exec claw-mongodb \
   mongorestore --username claw_user --password "$MONGO_PASSWORD" \
   --authenticationDatabase admin /tmp/mongodump
 
 # Restart affected services
-./scripts/claw.sh restart audit-service client-logs-service server-logs-service
+docker restart claw-audit-service claw-client-logs-service claw-server-logs-service
 ```
 
 ## Data Volume Management
@@ -157,16 +165,16 @@ docker volume ls | grep claw
 
 ```bash
 # Backup a named volume
-docker run --rm -v claw_postgres-chat-data:/data -v $(pwd)/backups:/backup \
-  alpine tar czf /backup/postgres-chat-data.tar.gz -C /data .
+docker run --rm -v claw_pg-chat-data:/data -v $(pwd)/backups:/backup \
+  alpine tar czf /backup/pg-chat-data.tar.gz -C /data .
 ```
 
 ### Volume Restore
 
 ```bash
 # Restore a named volume
-docker run --rm -v claw_postgres-chat-data:/data -v $(pwd)/backups:/backup \
-  alpine sh -c "cd /data && tar xzf /backup/postgres-chat-data.tar.gz"
+docker run --rm -v claw_pg-chat-data:/data -v $(pwd)/backups:/backup \
+  alpine sh -c "cd /data && tar xzf /backup/pg-chat-data.tar.gz"
 ```
 
 ## Emergency: Complete Data Reset
@@ -177,8 +185,8 @@ If you need to start fresh (destroys all data):
 # Stop everything
 ./scripts/claw.sh down
 
-# Remove all volumes
-./scripts/claw.sh down -v
+# Remove all volumes (`claw.sh down -v` does not do this: the script ignores `-v`)
+docker volume ls -q --filter name=claw_ | xargs -r docker volume rm
 
 # Start fresh
 ./scripts/claw.sh up -d

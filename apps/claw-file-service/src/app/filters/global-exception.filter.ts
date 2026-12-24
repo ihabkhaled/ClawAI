@@ -8,12 +8,13 @@ import {
 } from '@nestjs/common';
 import { pickPasswordChangeRefusalCode } from '@claw/shared-auth';
 import { isClientHttpError } from '@claw/shared-utilities';
-import { Response } from 'express';
+import { Request, Response } from 'express';
 import {
   BusinessException,
   FileSecurityRefusalException,
   TranscribeChunkException,
 } from '../../common/errors';
+import { INTERNAL_ROUTE_PREFIX } from '../../common/constants/internal-routes.constants';
 import { ErrorResponseBody, SettingsErrorDetails } from './types/error-response-body.type';
 import { pickSettingsErrorDetails } from './utilities/settings-error-details.utility';
 
@@ -24,6 +25,9 @@ export class GlobalExceptionFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
+    const isInternal = (ctx.getRequest<Request>().originalUrl ?? '').startsWith(
+      INTERNAL_ROUTE_PREFIX,
+    );
 
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
     let message = 'Internal server error';
@@ -82,6 +86,10 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     if (exception instanceof FileSecurityRefusalException) {
       body.reasonCodes = [...exception.reasonCodes];
+      // Only a sibling service reads this: to a user it would say whether their file got as far as the scanner.
+      if (exception.scannerNeverReached && isInternal) {
+        body.scannerNeverReached = true;
+      }
     }
 
     if (exception instanceof TranscribeChunkException && exception.failedAttempts.length > 0) {

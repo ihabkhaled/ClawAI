@@ -7,5 +7,5 @@ import type { DeepResearchAcceptedFlag } from '@/types/deep-research-surface.typ
 export function withoutDeepResearchStart<T extends DeepResearchAcceptedFlag>(
   answer: T | undefined,
 ): T | undefined {
-  return answer?.deepResearch === true ? undefined : answer;
+  return answer?.deepResearch === true || answer?.fileAnswer === true ? undefined : answer;
 }

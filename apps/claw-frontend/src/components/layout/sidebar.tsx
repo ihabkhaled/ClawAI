@@ -3,9 +3,11 @@
 import { X, Zap } from 'lucide-react';
 import Link from 'next/link';
 
+import { CopyrightNotice } from '@/components/common/copyright-notice';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { APP_VERSION, ROUTES } from '@/constants';
+import { useDrawerLink } from '@/hooks/layout/use-drawer-link';
 import { useSidebarController } from '@/hooks/layout/use-sidebar-controller';
 import { useTranslation } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -17,6 +19,7 @@ import { SidebarNavItem } from './sidebar-nav-item';
 export function Sidebar() {
   const { isOpen, close, handleOverlayClick, items } = useSidebarController();
   const { t } = useTranslation();
+  const homeLink = useDrawerLink(ROUTES.CHAT);
 
   return (
     <>
@@ -50,6 +53,7 @@ export function Sidebar() {
         <div className="flex h-16 items-center justify-between gap-2 px-4 sm:px-6">
           <Link
             href={ROUTES.CHAT}
+            {...homeLink}
             className="group focus-visible:ring-primary/40 flex min-h-11 items-center gap-3 rounded-lg transition-colors outline-none focus-visible:ring-2"
           >
             <div className="bg-primary/10 ring-primary/20 duration-normal ease-expo-out group-hover:bg-primary/15 group-hover:ring-primary/30 flex h-9 w-9 items-center justify-center rounded-xl ring-1 transition-all">
@@ -72,6 +76,7 @@ export function Sidebar() {
             <X className="h-5 w-5" />
           </Button>
         </div>
+        <CopyrightNotice className="-mt-1 px-4 pb-2 sm:px-6" />
         <Separator />
         <nav className="scroll-fade-y flex-1 space-y-1 overflow-y-auto px-3 py-4">
           {items.map((item) => (

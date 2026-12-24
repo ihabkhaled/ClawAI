@@ -109,6 +109,20 @@ export class CreditLedgerRepository {
     `;
   }
 
+  /** The request ids of every hold this user took under ids that begin with a prefix (a file try's calls). */
+  async findHoldRequestIdsByPrefix(userId: string, prefix: string, since: Date): Promise<string[]> {
+    const rows = await this.prisma.creditLedgerEntry.findMany({
+      where: {
+        userId,
+        occurredAt: { gte: since },
+        kind: CreditLedgerKind.RESERVATION,
+        requestId: { startsWith: prefix },
+      },
+      select: { requestId: true },
+    });
+    return [...new Set(rows.flatMap((row) => (row.requestId === null ? [] : [row.requestId])))];
+  }
+
   /** The holds this user's requests took, by their request ids. */
   async findHoldsByRequestIds(
     userId: string,

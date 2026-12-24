@@ -1,3 +1,4 @@
+import { ZH_FILES_FROM_CHAT_CONTENT } from '@/constants/files-from-chat-content/zh.constants';
 import { FeatureCapability } from '@/enums/feature-capability.enum';
 import type { FeaturesFlagshipDictionary } from '@/types/features-cluster.types';
 
@@ -7,8 +8,7 @@ export const ZH_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
   cardSummaries: {
     [FeatureCapability.MULTIMODAL_AI]:
       '语音与视频留言、为看不见图像的模型描述图片的辅助模型，以及能挑选可处理该附件的模型的路由。',
-    [FeatureCapability.FILES_FROM_CHAT]:
-      '用日常语言要一份 PDF、电子表格或演示文稿，就能拿到一个真正的文件，并由撰写它的模型命名。',
+    [FeatureCapability.FILES_FROM_CHAT]: ZH_FILES_FROM_CHAT_CONTENT.cardSummary,
     [FeatureCapability.SMART_ATTACHMENTS]:
       '把文档、代码、媒体甚至整个压缩包拖进聊天；每次上传都会经过病毒扫描，并为模型提取其中的文本。',
     [FeatureCapability.NARRATED_RESEARCH]:
@@ -89,62 +89,7 @@ export const ZH_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
       productNote:
         '语音与视频留言、转写以及感知模态的路由均已上线；视觉辅助是一项方案功能，由运营方通过指定辅助模型来开启。',
     },
-    [FeatureCapability.FILES_FROM_CHAT]: {
-      seo: {
-        title: '从聊天生成文件：PDF、DOCX、XLSX、PPTX 与 ZIP',
-        description:
-          '用日常语言向 ClawAI 要一份文档、电子表格、演示文稿或压缩包，即可下载 PDF、DOCX、XLSX、PPTX、ZIP 等十种格式之一的真实文件，并由模型为它命名和撰写摘要。',
-        keywords: ['AI 生成 PDF', 'AI 创建电子表格', 'AI 演示文稿生成器'],
-      },
-      eyebrow: '功能',
-      title: '从聊天生成文件',
-      summary:
-        '说一句“把这个做成 PDF”或“把那些放进电子表格”，ClawAI 交给你的就是一个文件，而不是一段需要你复制的文字。模型撰写内容，格式适配器构建文件，结果就放在对话里，随时可以下载。',
-      sections: [
-        {
-          id: 'ten-formats-from-plain-language',
-          heading: '一句日常语言请求，十种文件格式',
-          paragraphs: [
-            '像“把这份计划做成 PDF”或“把这张表导出为 CSV”这样的请求会被识别出来，并交给文件生成处理。支持的格式有 PDF、DOCX、XLSX、PPTX、ZIP、HTML、Markdown、纯文本、CSV 和 JSON——每种格式都有自己的适配器，因此电子表格有真正的单元格，演示文稿有真正的幻灯片，而不是一整张长页面。',
-          ],
-        },
-        {
-          id: 'named-by-the-model',
-          heading: '由撰写它的模型命名并概括',
-          paragraphs: [
-            '模型会为每个文件起一个最长 120 个字符的描述性标题，并写一句话摘要，显示在聊天中的文件卡片上，而不是“document (3).pdf”这样的名字。阿拉伯文、中文、印地文或任何其他文字的标题都会按原样保留，不会被音译。',
-            '另外，任何一条回答都可以一键导出为 Markdown、TXT、HTML、DOCX、PDF、XLSX、PPTX 或 ZIP。这些导出只是转换你已有的回答，因此永远不会占用你每日的文件额度。',
-          ],
-        },
-        {
-          id: 'downloads-and-allowances',
-          heading: '私密下载，以及每个方案都有的每日额度',
-          paragraphs: [
-            '只有创建文件的人才能通过经过身份验证的链接下载它。下载链接在一小时内有效；之后你可以免费重新构建同一个文件，或者让模型用新内容重新生成。',
-            '每个方案（包括免费方案）都有一个由运营方设定的 AI 撰写文件每日额度，更高的档位会提高或取消这个上限。撰写本身同样计入你的常规用量额度，以先达到的那个限制为准。',
-          ],
-        },
-      ],
-      faq: [
-        {
-          question: 'ClawAI 能创建哪些文件格式？',
-          answer:
-            '十种：PDF、DOCX、XLSX、PPTX、ZIP、HTML、Markdown、纯文本、CSV 和 JSON。回答导出支持其中八种——Markdown、TXT、HTML、DOCX、PDF、XLSX、PPTX 和 ZIP。',
-        },
-        {
-          question: '为什么我的下载链接失效了？',
-          answer:
-            '生成的文件在一小时内可以下载。之后请打开文件卡片重新构建——内容相同，不收费——如果想要重写内容，也可以让模型重新生成。',
-        },
-        {
-          question: '我能生成的文件数量有上限吗？',
-          answer:
-            '有，每个方案都有一个由运营方设定的每日额度，免费方案同样可用。导出你已有的回答不计入这个额度。',
-        },
-      ],
-      productNote:
-        '文件生成是一个独立的服务，每种格式对应一个适配器，并有自己的计量维度（FILE_GENERATION），与普通聊天用量分开。',
-    },
+    [FeatureCapability.FILES_FROM_CHAT]: ZH_FILES_FROM_CHAT_CONTENT.page,
     [FeatureCapability.SMART_ATTACHMENTS]: {
       seo: {
         title: '智能附件：压缩包、媒体与病毒扫描',
@@ -500,7 +445,7 @@ export const ZH_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'voices-and-billing',
           heading: '声音、可用性与计费',
           paragraphs: [
-            '声音来自由运营方选定的 Gemini 或 OpenAI 文字转语音模型。朗读是一项方案功能；如果尚未指定声音，按钮会直接告诉你，而不是悄无声息地失败。生成失败的部分不会收费。',
+            '声音来自 Grok（xAI）和 Gemini（Google）的文字转语音模型。先由 Grok 朗读，它无法应答时改由 Gemini 朗读。在设置中选择 Gemini 的声音会让 Gemini 排在前面，运营方也可以调整顺序。朗读是一项方案功能；如果没有可用的声音，按钮会直接告诉你，而不是悄无声息地失败。生成失败的部分不会收费。',
           ],
         },
       ],
@@ -508,7 +453,7 @@ export const ZH_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: '朗读用的是我浏览器的声音吗？',
           answer:
-            '不是。语音由服务器上的 Gemini 或 OpenAI 文字转语音模型生成，因此在每台设备、每个浏览器上听起来都一样。',
+            '不是。语音由服务器上的 Grok 或 Gemini 语音模型生成，因此不依赖你设备或浏览器内置的声音。',
         },
         {
           question: '它能朗读很长的回答吗？',
@@ -539,7 +484,7 @@ export const ZH_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'providers-and-fallback',
           heading: '一次请求，背后有多家提供商',
           paragraphs: [
-            '图像请求可以由 Gemini 图像模型、OpenAI 的 gpt-image-1、xAI 的 Grok Imagine，或运行在你自己硬件上的本地 Stable Diffusion 模型（SDXL-Turbo 和一个 ComfyUI 工作流）来处理。如果选中的提供商失败，请求会转到下一家——先云端、后本地——而不是直接返回错误。',
+            '图像请求可以由 Gemini 图像模型、OpenAI 的 gpt-image-2.6、xAI 的 Grok Imagine，或运行在你自己硬件上的本地 Stable Diffusion 模型（SDXL-Turbo 和一个 ComfyUI 工作流）来处理。如果选中的提供商失败，请求会转到下一家——先云端、后本地——而不是直接返回错误。',
             '如果你自己选定了某个图像模型，就会使用该模型，即使提示词中并没有明显的图像相关关键词。',
           ],
         },
@@ -554,7 +499,7 @@ export const ZH_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'prompts-sizes-and-edits',
           heading: '提示词、尺寸与编辑',
           paragraphs: [
-            '提示词最长 4,000 个字符，图像尺寸可在 256 到 4,096 像素之间选择。附上一张最大 25 MB 的参考图，就能编辑现有图片，而不必从头开始。图像生成是付费方案功能，在独立的维度上计量，与聊天 token 分开。',
+            '提示词最长 4,000 个字符。图像每边最小 256 像素，长边最大 2,048 像素，运营方可以提高这一上限。附上一张最大 25 MB 的参考图，就能编辑现有图片，而不必从头开始。付费方案包含图像生成；在 Free 方案中，只要你持有按量付费额度即可使用。它与聊天 token 分开计量。',
           ],
         },
       ],
@@ -562,7 +507,7 @@ export const ZH_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: '由哪些模型来生成图像？',
           answer:
-            'Gemini 图像模型、OpenAI 的 gpt-image-1、xAI 的 Grok Imagine，以及本地 Stable Diffusion 模型。其中哪些可用，取决于运营方的配置。',
+            'Gemini 图像模型、OpenAI 的 gpt-image-2.6、xAI 的 Grok Imagine，以及本地 Stable Diffusion 模型。其中哪些可用，取决于运营方的配置。',
         },
         {
           question: '我可以编辑一张已有的图片吗？',
@@ -571,7 +516,8 @@ export const ZH_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         },
         {
           question: '免费方案能使用图像生成吗？',
-          answer: '图像生成是付费方案功能，与聊天分开计量。价格页面列出了哪些方案包含这项功能。',
+          answer:
+            '付费方案包含该功能。在 Free 方案中，只要你持有按量付费额度即可解锁，每张图片从该额度中支付。',
         },
       ],
       productNote:
@@ -607,7 +553,7 @@ export const ZH_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'what-you-can-make',
           heading: '图片、视频和音频',
           paragraphs: [
-            '图片来自 Gemini、OpenAI 或 xAI 的图片模型,视频来自 Veo 或 Grok Imagine,音频可以是语音(OpenAI 或 Gemini 的声音)或短音乐(Gemini Lyria)。可用的模型取决于运营方接入了什么。聊天模型可以指定模型,但只能是平台已知列表中的模型;其他情况会回退到默认模型。',
+            '图片来自 Gemini、OpenAI 或 xAI 的图片模型，短视频片段来自 Google（Veo 或 Gemini Omni）或 Grok Imagine，音频可以是语音（Grok 或 Gemini 的声音）或短音乐（Google Lyria）。可用的模型取决于运营方接入了什么。聊天模型可以指定模型，但只能是平台已知列表中的模型；其他情况会回退到默认模型。',
           ],
         },
         {
@@ -615,6 +561,13 @@ export const ZH_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           heading: '等待、限制与费用',
           paragraphs: [
             '生成与其他生成一样计量:从你的套餐额度或按量付费余额中扣除,两者都不足时会被拒绝。生成媒体的这一轮不会逐字流式输出,因为模型需要等待结果。一次回答最多生成两项,对比视图中一条消息最多生成三项,每一项的等待时间都有上限。',
+          ],
+        },
+        {
+          id: 'provider-tools',
+          heading: 'OpenAI 自带的搜索和代码工具',
+          paragraphs: [
+            '在付费方案中，部分 GPT 模型在回答时还可以使用 OpenAI 自带的联网搜索或代码工具。每次使用从你的额度中支付。如果 Research 已经搜索过，就不会再用该工具搜索一次。这些工具不会在仅本地或隐私优先的对话中使用，编程代理也不使用。',
           ],
         },
       ],

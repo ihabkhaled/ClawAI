@@ -20,6 +20,7 @@ import type {
   FallbackCandidate,
   FallbackChainOutcome,
 } from '../types/fallback-executor.types';
+import { attemptErrorMessage } from '../utilities/attempt-error-message.utility';
 
 @Injectable()
 export class FallbackExecutorManager {
@@ -122,12 +123,8 @@ export class FallbackExecutorManager {
           outcome.status === 'SUCCESS' || outcome.status === 'RE_ROUTE'
             ? outcome.qualityReasons
             : undefined,
-        errorMessage:
-          outcome.status === 'FAILURE'
-            ? (outcome.errorMessage ?? (outcome.error as Error | undefined)?.message ?? null)
-            : (outcome.status === 'RE_ROUTE' ? outcome.errorMessage ?? null : null),
-        errorCode:
-          outcome.status === 'FAILURE' ? (outcome.errorCode ?? null) : null,
+        errorMessage: attemptErrorMessage(outcome),
+        errorCode: outcome.status === 'FAILURE' ? (outcome.errorCode ?? null) : null,
       };
       return { record, outcome };
     } catch (error) {

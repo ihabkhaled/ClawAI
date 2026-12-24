@@ -1,3 +1,5 @@
+import { CopyrightNotice } from '@/components/common/copyright-notice';
+import { CopyrightNoticeVariant } from '@/enums/copyright-notice-variant.enum';
 import type { PublicSharedChatHeaderProps } from '@/types';
 
 /**
@@ -20,6 +22,7 @@ export function PublicSharedChatHeader({
 }: PublicSharedChatHeaderProps): React.ReactElement {
   return (
     <header className="border-b pb-4">
+      <CopyrightNotice variant={CopyrightNoticeVariant.COMPACT} />
       <h1 className="text-2xl font-bold tracking-tight text-balance sm:text-3xl">{title}</h1>
       <div className="text-muted-foreground mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm">
         <span>{publishedLabel}</span>

@@ -179,7 +179,7 @@ export const ES_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     {
       question: '¿Puede ClawAI subir los clips a mi canal de YouTube?',
       answer:
-        'Todavía no. La subida a tu propio canal de YouTube no está disponible hoy. Descarga tus clips y publícalos tú.',
+        'Todavía no. La subida a tu propio canal de YouTube no está disponible hoy. Descarga tus clips y publícalos tú. Cuando se abra la subida, también podrás programar tus clips para que se publiquen uno tras otro. Publicarlos en TikTok tampoco es posible: todavía no está disponible.',
     },
     {
       question: '¿Necesito ser dueño del video?',

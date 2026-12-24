@@ -33,6 +33,16 @@ vi.mock('next/image', () => ({
 }));
 
 describe('MarketingFooter', () => {
+  // globals.css hides [data-no-print] on paper; the copyright notice must not be inside it (ADR-316).
+  it('keeps the copyright notice when the page is printed, and hides the links', () => {
+    const { container } = render(<MarketingFooter {...buildMarketingFooterData(Locale.EN)} />);
+
+    expect(
+      container.querySelector('[data-copyright-notice]')?.closest('[data-no-print]'),
+    ).toBeNull();
+    expect(screen.getByText('marketing.footer.github').closest('[data-no-print]')).not.toBeNull();
+  });
+
   it('renders GitHub and documentation links pointing at the real repository', () => {
     render(<MarketingFooter {...buildMarketingFooterData(Locale.EN)} />);
     expect(screen.getByText('marketing.footer.github')).toHaveAttribute(

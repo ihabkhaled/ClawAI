@@ -619,7 +619,7 @@ e2e:
   steps:
     - uses: actions/checkout@v4
     - name: Start Docker Compose
-      run: ./scripts/claw.sh up -d --wait
+      run: ./scripts/claw.sh up
     - name: Wait for services
       run: |
         for i in $(seq 1 60); do

@@ -1,7 +1,7 @@
 # ADR-304: Production backups are streamed encrypted to the owner's Google Drive, and the deployer keeps the disk clean
 
 - Status: Accepted (2026-12-14, the owner's decisions of that day). The code is on main.
-  Installed on the server 2026-12-15: the first real backup ran (64 files, 1.42 GiB, exit 0, about 10 minutes, 504 MB peak memory), reached Google Drive, and one file was decrypted with the owner's key. The daily timer (02:37 UTC) and the freshness check are enabled. **A full restore of a real backup is not proven; restores are only ever tested on made-up data in throwaway containers.**
+  Installed on the server 2026-12-15: the first real backup ran (64 files, exit 0, about 10 minutes), reached Google Drive, and one file was decrypted with the owner's key. The daily timer (02:37 UTC) and the freshness check are enabled. **A full restore of a real backup is not proven; restores are only ever tested on made-up data in throwaway containers.**
 - Amends: nothing. It is the first ADR for backups. The disk part extends the build-cache bound the deployer has had since
   2026-09-25 (header of `scripts/deploy-prod.sh`).
 - Rules: [rule 63](../../rules/63-docs-move-with-code.md), [rule 69](../../rules/69-security-pass-on-every-change.md),
@@ -51,9 +51,15 @@ was in the last good backup and is now gone fails the run.
 
 8. **Daily**, plus **pre-release** and **post-release** runs. A run is named
    `<UTC date-time>_<release>_<daily|pre-release|post-release>`. The daily timer starts the first; `scripts/deploy-prod.sh`
-   starts the other two, only for a release that rebuilds a service: post-release after every such healthy rollout
-   (a failure warns), pre-release only when it carries a database migration, before any container is recreated (a
-   failure aborts the deployment, because a migration is never reversed). A host without the tool warns and deploys.
+   starts the other two for every release: pre-release before any container is recreated (a failure aborts the
+   deployment) and post-release after the healthy rollout (a failure warns, also on the GitHub run). A host without the
+   tool warns and deploys.
+   Amended 2026-12-15 (owner order: a backup before and after every release). Before, the pre-release run was taken
+   only when the release carried a database migration. Now it is taken with or without one, once, because new code
+   writes data from its first second. Amended 2026-12-24: a release that rebuilds no service (documents, nginx, the
+   scanner, image-only containers) is backed up too; deploying the live commit again is not. The price is about 20
+   minutes a release in backups (one run takes about 10 minutes, measured 2026-12-24) and more space on Drive under
+   the unchanged retention of item 9 ([runbook](../11-runbooks/runbook-backups.md#space-on-drive)).
 9. Retention, on Drive: **every complete run younger than 7 days**, then the newest daily run of each of 4 weeks and every
    release run of the last 10 releases; the newest good run of each kind is always kept; a partial run lives 3 days;
    nothing is pruned after a run that was not good. Pruned runs go to Drive's trash (30 days), and a server prunes only

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import { type TokenUsageLedger } from '../../../generated/prisma';
+import { type Prisma, type TokenUsageLedger } from '../../../generated/prisma';
 import { type TokenUsageBreakdown, type TokenUsageRangeInput } from '../types/quota.types';
 
 @Injectable()
@@ -22,6 +22,7 @@ export class TokenLedgerRepository {
         outputTokens: true,
         totalTokens: true,
         requestCount: true,
+        refundedTokens: true,
       },
       where: {
         userId: params.userId,
@@ -33,6 +34,7 @@ export class TokenLedgerRepository {
       outputTokens: result._sum.outputTokens ?? 0,
       totalTokens: result._sum.totalTokens ?? 0,
       requestCount: result._sum.requestCount ?? 0,
+      refundedTokens: result._sum.refundedTokens ?? 0,
     };
   }
 
@@ -47,7 +49,20 @@ export class TokenLedgerRepository {
     return result._sum.totalTokens ?? 0;
   }
 
-  // Upsert the per-day ledger row, incrementing the running totals.
+  /** Tokens given back, summed over a date range. Shown beside the net figure of `sumTotalTokens`. */
+  async sumRefundedTokens(params: TokenUsageRangeInput): Promise<number> {
+    const result = await this.prisma.tokenUsageLedger.aggregate({
+      _sum: { refundedTokens: true },
+      where: {
+        userId: params.userId,
+        date: { gte: params.fromDate, lte: params.throughDate },
+      },
+    });
+    return result._sum.refundedTokens ?? 0;
+  }
+
+  // Upsert the per-day ledger row, incrementing the running totals. A call that belongs to a file try (`charge`) is
+  // kept in the same transaction, so what the ledger counted and what a refund can give back never differ.
   async addUsage(params: {
     userId: string;
     planId: string | null;
@@ -55,8 +70,38 @@ export class TokenLedgerRepository {
     inputTokens: number;
     outputTokens: number;
     totalTokens: number;
+    charge?: { chargeId: string; dayKey: string; weekKey: string; monthKey: string };
   }): Promise<void> {
-    await this.prisma.tokenUsageLedger.upsert({
+    const { charge, ...usage } = params;
+    const upsert = this.upsertUsage(usage);
+    if (charge === undefined) {
+      await upsert;
+      return;
+    }
+    await this.prisma.$transaction([
+      upsert,
+      this.prisma.tokenCallCharge.create({
+        data: {
+          ...charge,
+          userId: params.userId,
+          inputTokens: params.inputTokens,
+          outputTokens: params.outputTokens,
+          totalTokens: params.totalTokens,
+          ledgerDate: params.date,
+        },
+      }),
+    ]);
+  }
+
+  private upsertUsage(params: {
+    userId: string;
+    planId: string | null;
+    date: string;
+    inputTokens: number;
+    outputTokens: number;
+    totalTokens: number;
+  }): Prisma.PrismaPromise<TokenUsageLedger> {
+    return this.prisma.tokenUsageLedger.upsert({
       where: { userId_date: { userId: params.userId, date: params.date } },
       update: {
         inputTokens: { increment: params.inputTokens },

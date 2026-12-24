@@ -49,6 +49,7 @@ function publication(overrides: Partial<HighlightPublicationView> = {}): Highlig
     nextAttemptAt: null,
     createdAt: '2026-11-29T10:00:00.000Z',
     publishedAt: null,
+    publishAt: null,
     ...overrides,
   };
 }
@@ -165,5 +166,50 @@ describe('an upload whose saved video link was deleted', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
     expect(screen.queryByText(englishT('highlights.visibility.PRIVATE'))).not.toBeInTheDocument();
+  });
+});
+
+describe('an upload set to go public later', () => {
+  const later = (): string => new Date(Date.now() + 86_400_000).toISOString();
+  const scheduledFor = /^Scheduled for /u;
+
+  it('shows the time and calls an uploaded video scheduled, not published', () => {
+    mount(publication({ status: HighlightPublicationStatus.PUBLISHED, publishAt: later() }));
+
+    expect(screen.getByText(scheduledFor)).toBeInTheDocument();
+    expect(screen.getByText('Scheduled')).toBeInTheDocument();
+  });
+
+  it('says that a private choice pauses the schedule while it can still change', () => {
+    mount(
+      publication({
+        status: HighlightPublicationStatus.QUEUED,
+        visibility: HighlightVisibility.PUBLIC,
+        publishAt: later(),
+      }),
+    );
+
+    expect(
+      screen.getByText(englishT('highlights.publication.pauseScheduleHint')),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['its time has passed', HighlightPublicationStatus.PUBLISHED, '2020-01-01T00:00:00.000Z'],
+    ['it failed', HighlightPublicationStatus.FAILED, '2999-01-01T00:00:00.000Z'],
+    ['it was cancelled', HighlightPublicationStatus.CANCELLED, '2999-01-01T00:00:00.000Z'],
+  ])('shows no time once %s', (_reason, status, publishAt) => {
+    mount(publication({ status, publishAt }));
+
+    expect(screen.queryByText(scheduledFor)).not.toBeInTheDocument();
+  });
+
+  it('shows no time for a paused schedule, which the server sends without one', () => {
+    mount(publication({ status: HighlightPublicationStatus.QUEUED, publishAt: null }));
+
+    expect(screen.queryByText(scheduledFor)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(englishT('highlights.publication.pauseScheduleHint')),
+    ).not.toBeInTheDocument();
   });
 });

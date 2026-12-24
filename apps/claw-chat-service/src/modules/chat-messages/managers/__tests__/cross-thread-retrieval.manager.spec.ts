@@ -67,6 +67,7 @@ function messageRow(
     role: 'USER',
     content,
     createdAt,
+    stored: { id: messageId, threadId, role: 'USER', content, metadata: null, createdAt } as never,
   };
 }
 
@@ -282,6 +283,26 @@ describe('CrossThreadRetrievalManager', () => {
       expect(result.searchedThreadIds).toEqual(['t-orchid']);
       expect(result.usedThreadIds).toEqual([]);
       expect(result.skippedReason).toBe(CrossThreadSkipReason.NO_RELEVANT_MESSAGE);
+    });
+
+    it('obeys a tighter ceiling, and reads nothing when it is zero', async () => {
+      const long = `ORCHID-731 ${'architecture decision '.repeat(400)}`;
+      const { repo, calls } = repositoryWith({
+        candidates: [candidate('t-old', 'Project ORCHID-731 architecture')],
+        messages: [messageRow('m-long', 't-old', long)],
+      });
+      const manager = new CrossThreadRetrievalManager(repo);
+      const ask = { ...BASE, enabled: true, intent: 'What did we decide about ORCHID-731?' };
+
+      const open = await manager.retrieve(ask);
+      const capped = await manager.retrieve({ ...ask, maxTokens: 500 });
+      const readsBefore = calls.length;
+      const off = await manager.retrieve({ ...ask, maxTokens: 0 });
+
+      expect(open.estimatedTokens).toBeGreaterThan(500);
+      expect(capped).toMatchObject({ selections: [], estimatedTokens: 0 });
+      expect(off.skippedReason).toBe(CrossThreadSkipReason.NO_BUDGET);
+      expect(calls).toHaveLength(readsBefore);
     });
 
     it('never spends more than its share of the input budget', async () => {

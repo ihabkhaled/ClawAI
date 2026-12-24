@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 
+import { CopyrightNotice } from '@/components/common/copyright-notice';
 import { CurrencySwitcher } from '@/components/common/currency-switcher';
 import { MarketingAuthActions } from '@/components/marketing/marketing-auth-actions';
 import { MarketingLocaleSwitcher } from '@/components/marketing/marketing-locale-switcher';
@@ -33,6 +34,7 @@ export function MarketingMobileMenu({
       <SheetContent side={side} className="flex w-full flex-col gap-4 sm:max-w-xs">
         <SheetHeader>
           <SheetTitle>{t('marketing.header.menuTitle')}</SheetTitle>
+          <CopyrightNotice />
         </SheetHeader>
 
         <nav aria-label={t('marketing.header.navLabel')} className="flex flex-col gap-1">

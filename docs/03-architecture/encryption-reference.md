@@ -10,15 +10,15 @@ ClawAI encrypts sensitive data at rest using AES-256-GCM. The primary use case i
 
 ### Algorithm Properties
 
-| Property | Value |
-| --- | --- |
-| Algorithm | AES-256-GCM (Galois/Counter Mode) |
-| Key Size | 256 bits (64 hex characters) |
-| IV Size | 12 bytes (96 bits), randomly generated per encryption |
-| Auth Tag Size | 16 bytes (128 bits) |
-| Confidentiality | AES-256 provides 256-bit symmetric encryption |
-| Integrity | GCM auth tag detects any tampering with ciphertext |
-| Uniqueness | Random IV per encryption ensures identical plaintexts produce different ciphertexts |
+| Property        | Value                                                                               |
+| --------------- | ----------------------------------------------------------------------------------- |
+| Algorithm       | AES-256-GCM (Galois/Counter Mode)                                                   |
+| Key Size        | 256 bits (64 hex characters)                                                        |
+| IV Size         | 12 bytes (96 bits), randomly generated per encryption                               |
+| Auth Tag Size   | 16 bytes (128 bits)                                                                 |
+| Confidentiality | AES-256 provides 256-bit symmetric encryption                                       |
+| Integrity       | GCM auth tag detects any tampering with ciphertext                                  |
+| Uniqueness      | Random IV per encryption ensures identical plaintexts produce different ciphertexts |
 
 ### Encryption Flow
 
@@ -73,12 +73,12 @@ Plaintext API key (used immediately, not stored)
 
 ### ENCRYPTION_KEY
 
-| Property | Detail |
-| --- | --- |
-| Format | 64 hexadecimal characters (256 bits) |
-| Storage | `.env` file at repository root |
-| Access | Only connector-service reads this value |
-| Generation | `openssl rand -hex 32` or equivalent |
+| Property        | Detail                                      |
+| --------------- | ------------------------------------------- |
+| Format          | 64 hexadecimal characters (256 bits)        |
+| Storage         | `.env` file at repository root              |
+| Access          | Only connector-service reads this value     |
+| Generation      | `openssl rand -hex 32` or equivalent        |
 | Version Control | Never committed (`.env` is in `.gitignore`) |
 
 ### Key Access Pattern
@@ -120,6 +120,7 @@ Decrypt on read:  when making API calls to cloud providers
 ### Rotation Steps
 
 1. **Generate new key**:
+
    ```bash
    openssl rand -hex 32
    ```
@@ -135,8 +136,9 @@ Decrypt on read:  when making API calls to cloud providers
    - Update `scripts/install.sh` and `scripts/install.ps1` if the key is templated
 
 4. **Restart connector-service**:
+
    ```bash
-   ./scripts/claw.sh restart connector-service
+   ./scripts/claw.sh service:recreate connector-service
    ```
 
 5. **Verify**: Test a connector connection to confirm decryption works with the new key.
@@ -144,6 +146,7 @@ Decrypt on read:  when making API calls to cloud providers
 ### Rollback
 
 If the rotation fails mid-process:
+
 - The transaction should be rolled back (all connectors keep old encryption)
 - Revert `ENCRYPTION_KEY` to the old value
 - Restart connector-service
@@ -152,19 +155,19 @@ If the rotation fails mid-process:
 
 ## What Is Encrypted
 
-| Data | Location | Encryption |
-| --- | --- | --- |
-| Cloud provider API keys | `Connector.encryptedConfig` | AES-256-GCM |
-| Base URLs (if sensitive) | Part of `encryptedConfig` | AES-256-GCM |
+| Data                     | Location                    | Encryption  |
+| ------------------------ | --------------------------- | ----------- |
+| Cloud provider API keys  | `Connector.encryptedConfig` | AES-256-GCM |
+| Base URLs (if sensitive) | Part of `encryptedConfig`   | AES-256-GCM |
 
 ### What Is NOT Encrypted (but Protected)
 
-| Data | Protection Method |
-| --- | --- |
-| User passwords | argon2id hashing (one-way, not decryptable) |
-| JWT tokens | Signed with HMAC-SHA256 (integrity, not confidentiality) |
-| Database credentials | Environment variables, Docker network isolation |
-| RabbitMQ credentials | Environment variables, Docker network isolation |
+| Data                 | Protection Method                                        |
+| -------------------- | -------------------------------------------------------- |
+| User passwords       | argon2id hashing (one-way, not decryptable)              |
+| JWT tokens           | Signed with HMAC-SHA256 (integrity, not confidentiality) |
+| Database credentials | Environment variables, Docker network isolation          |
+| RabbitMQ credentials | Environment variables, Docker network isolation          |
 
 ---
 
@@ -173,6 +176,7 @@ If the rotation fails mid-process:
 ### Threat: Database Breach
 
 If an attacker gains read access to the `claw_connectors` PostgreSQL database:
+
 - They see `encryptedConfig` values (base64 encoded ciphertext)
 - Without `ENCRYPTION_KEY`, ciphertext is computationally infeasible to decrypt (AES-256)
 - The auth tag prevents modification without detection
@@ -180,12 +184,14 @@ If an attacker gains read access to the `claw_connectors` PostgreSQL database:
 ### Threat: Environment Variable Leak
 
 If `ENCRYPTION_KEY` is leaked but database is not compromised:
+
 - Key alone is useless without the encrypted data
 - Rotate key immediately as a precaution
 
 ### Threat: Both Compromised
 
 If both database and `ENCRYPTION_KEY` are compromised:
+
 - Attacker can decrypt all API keys
 - Immediate action: revoke all cloud provider API keys at the provider level
 - Generate new API keys and new ENCRYPTION_KEY
@@ -194,6 +200,7 @@ If both database and `ENCRYPTION_KEY` are compromised:
 ### Residual Risk
 
 The primary residual risk is that ENCRYPTION_KEY and database access are co-located on the same machine in the current Docker Compose deployment. For production hardening, consider:
+
 - External secrets manager (HashiCorp Vault, AWS Secrets Manager)
 - Managed database with separate access controls
 - Hardware Security Module (HSM) for key storage

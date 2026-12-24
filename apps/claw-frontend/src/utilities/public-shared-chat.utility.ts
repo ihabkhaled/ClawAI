@@ -142,7 +142,7 @@ export function buildSharedChatViewModel(
       inlineAdAfterIndex: resolveInlineAdIndex(share.messages.length),
       formatTimestamp: formatPublicDate,
       formatModelLabel: (message: PublicChatShareMessage): string | null =>
-        formatPublicModelLabel(message.providerLabel, message.modelLabel),
+        formatPublicModelLabel(message.providerLabel, message.modelLabel, t),
     },
     footerProps: {
       homeLabel: t('chatShare.public.backToHome'),

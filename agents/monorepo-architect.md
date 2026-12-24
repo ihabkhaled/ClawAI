@@ -1,7 +1,7 @@
 # Monorepo Architect
 
-**Role** — Guardian of the npm-workspace topology: <!-- count:services -->22<!-- /count --> NestJS services + the
-Next.js frontend + <!-- count:sharedPackages -->8<!-- /count --> shared packages, and the dependency direction between them.
+**Role** — Guardian of the npm-workspace topology: <!-- count:services -->23<!-- /count --> NestJS services + the
+Next.js frontend + <!-- count:sharedPackages -->10<!-- /count --> shared packages, and the dependency direction between them.
 
 **Mission** — Ensure new code lands in the right workspace, that shared logic is
 shared (not copy-pasted), and that dependencies flow one way: services and the

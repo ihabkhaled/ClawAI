@@ -122,6 +122,7 @@ export class InternalGenerateSettlementManager {
     const outcome = await this.ledger.finalizePaygHold(hold, response);
     this.recordInternalGenerateUsage(args, response, hold, outcome);
     const settledCost = this.ledger.disclosableCostOf(hold, outcome);
+    const settledReservationIds = settledHoldIds(hold, outcome);
     return {
       content: response.content,
       provider: response.provider,
@@ -131,6 +132,7 @@ export class InternalGenerateSettlementManager {
       durationMs: response.latencyMs,
       clamped: hold.clamped,
       ...(settledCost === undefined ? {} : { costMicroUsd: settledCost }),
+      ...(settledReservationIds.length === 0 ? {} : { settledReservationIds }),
       // The caller pays the provider, so it is told every billed token, hidden thinking included.
       ...(args.platformPaid === true
         ? {

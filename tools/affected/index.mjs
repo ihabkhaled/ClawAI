@@ -244,18 +244,29 @@ export function createCiMergeMatrix(result, workspaces, full = false) {
 }
 
 const DEPLOY_PATHS =
-  /^(?:scripts\/deploy|tools\/release\/|tools\/__tests__\/deploy-prod|docker\/|\.github\/workflows\/deploy-production\.yml$)/u;
-const PRODUCTION_DOCKERFILE = /(?:^|\/)Dockerfile$/u;
+  /^(?:scripts\/deploy|tools\/release\/|tools\/__tests__\/deploy-prod|docker\/|\.github\/workflows\/deploy-(?:production|attempt)\.yml$)/u;
+// An image of scripts/qa/ is built by hand to check files and never ships (rules/69: test-only does not block).
+const PRODUCTION_DOCKERFILE = /^(?!scripts\/qa\/)(?:.*\/)?Dockerfile$/u;
 
 /** True when the change can affect the production deploy (runs the deploy rehearsal in CI). */
 export function touchesDeploy(files) {
   return files.some((file) => DEPLOY_PATHS.test(file));
 }
 
-/** Production Dockerfiles among the changed files (the CI image scan builds and scans each). */
+/**
+ * Code whose real programs exist only in its image: a runner has no qpdf, poppler or 7zz, so the unit tests that
+ * need them skip there. Such a change builds the image too, and the image scan job runs its smoke script inside it.
+ */
+const IMAGE_SMOKE = {
+  code: /^(?:apps\/claw-convert-worker|packages\/shared-convert)\/(?!.*\.md$)/u,
+  dockerfile: 'apps/claw-convert-worker/Dockerfile',
+};
+
+/** Production Dockerfiles the CI image job builds and scans: the changed ones, and one whose smoke run is due. */
 export function changedDockerfiles(files) {
-  return files
-    .filter((file) => PRODUCTION_DOCKERFILE.test(file) && existsSync(repoPath(file)))
+  const smoke = files.some((file) => IMAGE_SMOKE.code.test(file)) ? [IMAGE_SMOKE.dockerfile] : [];
+  return [...new Set([...files.filter((file) => PRODUCTION_DOCKERFILE.test(file)), ...smoke])]
+    .filter((file) => existsSync(repoPath(file)))
     .sort();
 }
 

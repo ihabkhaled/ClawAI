@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { VideoAssetRole, VideoGenerationStatus } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import {
+  OMNI_OPERATION_PREFIX,
   OUTPUT_ASSETS_INCLUDE,
   VIDEO_ACTIVE_STATUSES,
 } from '../constants/video-generation.constants';
@@ -180,8 +181,39 @@ export class VideoGenerationRepository {
   async findStale(updatedBefore: Date): Promise<VideoStaleJobRecord[]> {
     return this.prisma.videoGeneration.findMany({
       where: { status: { in: [...VIDEO_ACTIVE_STATUSES] }, updatedAt: { lt: updatedBefore } },
-      select: { id: true, paygReservationId: true },
+      select: { id: true, paygReservationId: true, providerOperationId: true, startedAt: true },
       take: 100,
+    });
+  }
+
+  /** Running rows quiet since `quietBefore` whose job the vendor keeps (see `isResumableVideoRow`). */
+  async findResumable(quietBefore: Date): Promise<VideoGenerationRecord[]> {
+    return this.prisma.videoGeneration.findMany({
+      where: {
+        status: { in: [...VIDEO_ACTIVE_STATUSES] },
+        updatedAt: { lt: quietBefore },
+        providerOperationId: { not: null },
+        NOT: { providerOperationId: { startsWith: OMNI_OPERATION_PREFIX } },
+      },
+      include: OUTPUT_ASSETS_INCLUDE,
+      take: 100,
+    });
+  }
+
+  /** Takes a quiet row over. One conditional write, so of two copies of the service only one wins. */
+  async claim(id: string, quietBefore: Date): Promise<boolean> {
+    const result = await this.prisma.videoGeneration.updateMany({
+      where: { id, status: { in: [...VIDEO_ACTIVE_STATUSES] }, updatedAt: { lt: quietBefore } },
+      data: { updatedAt: new Date() },
+    });
+    return result.count > 0;
+  }
+
+  /** The heartbeat of a running job. A finished or cancelled row is left as it is. */
+  async touch(id: string): Promise<void> {
+    await this.prisma.videoGeneration.updateMany({
+      where: { id, status: { in: [...VIDEO_ACTIVE_STATUSES] } },
+      data: { updatedAt: new Date() },
     });
   }
 }

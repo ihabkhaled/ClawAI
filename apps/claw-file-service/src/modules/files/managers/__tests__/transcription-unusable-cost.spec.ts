@@ -367,7 +367,10 @@ describe('platform-paid chunk: every billed attempt reaches the caller once', ()
     const json = vi.fn();
     const response = { status: vi.fn(() => ({ json })) };
     const host = {
-      switchToHttp: () => ({ getResponse: () => response }),
+      switchToHttp: () => ({
+        getRequest: () => ({ originalUrl: '/api/v1/internal/files/transcribe' }),
+        getResponse: () => response,
+      }),
     } as unknown as ArgumentsHost;
 
     new GlobalExceptionFilter().catch(error, host);
@@ -435,7 +438,7 @@ describe('user-metered paths: the user is never charged, the platform books the 
     ]);
   });
 
-  it('books an answer that raced a cancel, on a released hold', async () => {
+  it('finalizes a USABLE answer that raced a cancel: the vendor billed it, so the user is charged and the platform books nothing', async () => {
     const harness = await buildHarness([FLASH_LITE]);
     const cancel = new AbortController();
     httpPost.mockImplementation(async () => {
@@ -445,10 +448,23 @@ describe('user-metered paths: the user is never charged, the platform books the 
 
     await harness.walk.runCandidates({ ...context, signal: cancel.signal }, [FLASH_LITE]);
 
+    expect(harness.wire().map((call) => call.path)).toEqual(['reserve', 'finalize']);
+    expect(harness.ledger.create).not.toHaveBeenCalled();
+  });
+
+  it('releases an UNUSABLE answer (empty) that raced a cancel: the user pays nothing, the platform books the cost', async () => {
+    const harness = await buildHarness([FLASH_LITE]);
+    const cancel = new AbortController();
+    httpPost.mockImplementation(async () => {
+      cancel.abort();
+      return said('   ');
+    });
+
+    await harness.walk.runCandidates({ ...context, signal: cancel.signal }, [FLASH_LITE]);
+
     expect(harness.wire().map((call) => call.path)).toEqual(['reserve', 'release']);
-    expect(harness.ledger.create.mock.calls).toMatchObject([
-      [{ reason: TranscriptionUnusableReason.CANCELLED, costMicroUsd: BigInt(SAID_COST) }],
-    ]);
+    expect(harness.wire().map((call) => call.path)).not.toContain('finalize');
+    expect(harness.ledger.create).toHaveBeenCalledTimes(1);
   });
 
   it('books nothing for a provider HTTP error', async () => {
@@ -650,8 +666,10 @@ describe('the caller deadline bounds every provider call of a chunk', () => {
     [undefined, 17_000],
     [TranscribeChunkPayer.HIGHLIGHT_STUDIO, 57_000],
   ])('without a stated patience, payer %s gets its own', async (payer, bound) => {
-    const harness = await buildHarness([FLASH_LITE]);
-    httpPost.mockResolvedValue(said('words'));
+    const harness = await buildHarness([
+      payer === undefined ? FLASH_LITE : { provider: 'GROQ', model: 'whisper-large-v3-turbo' },
+    ]);
+    httpPost.mockResolvedValue(payer === undefined ? said('words') : { text: 'words' });
 
     await harness.chunk.transcribe(payer === undefined ? dto : { ...dto, payer });
 
@@ -709,32 +727,32 @@ describe('a chunk whose caller left is booked by the platform, once', () => {
   const booked = (harness: Harness, rows: number) =>
     vi.waitFor(() => expect(harness.ledger.create).toHaveBeenCalledTimes(rows));
 
-  it.each([
-    [undefined, PaygSurface.LIVE_INTELLIGENCE],
-    [TranscribeChunkPayer.HIGHLIGHT_STUDIO, PaygSurface.HIGHLIGHT_STUDIO],
-  ])('books the real usage of an answer nobody received (%s)', async (payer, surface) => {
-    const harness = await buildHarness([FLASH_LITE, FLASH]);
-    const caller = leaving();
-    httpPost.mockResolvedValueOnce(cutOff()).mockImplementationOnce(async () => {
-      caller.leave();
-      return said('words nobody receives');
-    });
+  it.each([[undefined, PaygSurface.LIVE_INTELLIGENCE]])(
+    'books the real usage of an answer nobody received (%s)',
+    async (payer, surface) => {
+      const harness = await buildHarness([FLASH_LITE, FLASH]);
+      const caller = leaving();
+      httpPost.mockResolvedValueOnce(cutOff()).mockImplementationOnce(async () => {
+        caller.leave();
+        return said('words nobody receives');
+      });
 
-    await harness.chunk.transcribe(payer === undefined ? dto : { ...dto, payer }, caller);
+      await harness.chunk.transcribe(payer === undefined ? dto : { ...dto, payer }, caller);
 
-    await booked(harness, 2);
-    expect(harness.ledger.create.mock.calls.map((call) => call[0])).toMatchObject([
-      { surface, reason: TranscriptionUnusableReason.TRUNCATED, estimated: false },
-      {
-        surface,
-        reason: TranscriptionUnusableReason.UNDELIVERED,
-        inputTokens: 300,
-        outputTokens: 10,
-        costMicroUsd: BigInt(SAID_COST),
-        estimated: false,
-      },
-    ]);
-  });
+      await booked(harness, 2);
+      expect(harness.ledger.create.mock.calls.map((call) => call[0])).toMatchObject([
+        { surface, reason: TranscriptionUnusableReason.TRUNCATED, estimated: false },
+        {
+          surface,
+          reason: TranscriptionUnusableReason.UNDELIVERED,
+          inputTokens: 300,
+          outputTokens: 10,
+          costMicroUsd: BigInt(SAID_COST),
+          estimated: false,
+        },
+      ]);
+    },
+  );
 
   it('starts no further paid call once the caller has left', async () => {
     const harness = await buildHarness([FLASH_LITE, FLASH]);

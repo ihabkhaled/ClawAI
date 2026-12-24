@@ -1,11 +1,13 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   ArchiveOperationAction,
   ArchiveOutputFormat,
   ArchiveOutputProtection,
   ArchiveResultCode,
+  Permission,
 } from '@claw/shared-types';
 import { CachedSettingsReader } from '@claw/shared-settings';
+import { ENTITLEMENTS_ADAPTER, type EntitlementsAdapter } from '@claw/shared-entitlements';
 import { type File, FileIngestionStatus } from '../../../generated/prisma';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
 import {
@@ -19,7 +21,11 @@ import {
 import { archiveUnlockQueue } from '../../../common/utilities/archive-unlock-queue.utility';
 import { ClamavClient } from '../../../infrastructure/clamav/clamav.client';
 import { fileSettingsRegistry } from '../../tunable-settings/settings/file.settings';
+import { ArchiveBarReason } from '../../../common/enums/archive-bar-reason.enum';
+import { FileSlotMiss } from '../../../common/enums/file-slot-miss.enum';
+import { archiveOutputSchema } from '../dto/file-slot.dto';
 import { ArchiveRepackManager } from '../managers/archive-repack.manager';
+import { FileSlotManager } from '../managers/file-slot.manager';
 import { ZipExpansionManager } from '../managers/zip-expansion.manager';
 import { FilesRepository } from '../repositories/files.repository';
 import {
@@ -31,12 +37,15 @@ import {
   emptyArchiveResult,
   isLockedReason,
   isUsablePassword,
+  listed,
+  namedFile,
   needsOpening,
   outputPasswordOf,
   refusedArchiveResult,
   requestProblem,
 } from '../utilities/archive-operation.utility';
 import { archiveOutputName } from '../utilities/archive-output-name.utility';
+import { provenanceToKeep } from '../utilities/file-provenance.utility';
 import type {
   ArchiveChildFile,
   ArchiveOperationRequest,
@@ -44,6 +53,7 @@ import type {
   ArchiveOutputFile,
   ArchiveSkippedSummary,
   ArchiveState,
+  ArchiveStateRow,
 } from '../types/archive-operation.types';
 import type { ArchiveFormat } from '../../../common/enums/archive-format.enum';
 import type { ArchiveExtractionMetadata } from '../types/zip-expansion.types';
@@ -74,6 +84,8 @@ export class ArchiveOperationService {
     private readonly repackManager: ArchiveRepackManager,
     private readonly clamav: ClamavClient,
     private readonly settings: CachedSettingsReader,
+    private readonly slots: FileSlotManager,
+    @Inject(ENTITLEMENTS_ADAPTER) private readonly entitlements: EntitlementsAdapter,
   ) {}
 
   async getState(fileId: string, userId: string): Promise<ArchiveState> {
@@ -81,23 +93,48 @@ export class ArchiveOperationService {
     if (row?.userId !== userId) {
       throw new EntityNotFoundException('File', fileId);
     }
+    const isArchive = isArchiveMimeType(row.mimeType);
     return {
-      isArchive: isArchiveMimeType(row.mimeType),
+      isArchive,
       filename: row.filename,
       ingestionStatus: row.ingestionStatus,
-      locked: isLockedReason(row.extractionError),
+      locked: isLockedReason(row.extractionError) || (isArchive && (await this.isOwnLocked(row))),
     };
   }
 
-  async run(request: ArchiveOperationRequest): Promise<ArchiveOperationResult> {
-    return archiveUnlockQueue.run(`${request.userId}:${request.fileId}`, () =>
-      this.perform(request),
-    );
+  /** An archive the service packed itself was never opened, so no stored reason says it is locked. */
+  private async isOwnLocked(row: ArchiveStateRow): Promise<boolean> {
+    const { ingestionStatus, extractionMetadata, storagePath: archivePath } = row;
+    if (ingestionStatus !== FileIngestionStatus.COMPLETED || extractionMetadata !== null) {
+      return false;
+    }
+    const maxEntryCount = this.settings.get(fileSettingsRegistry.settings.archiveMaxEntryCount);
+    const format = readArchiveFormat(archivePath);
+    return format !== null && isArchiveLocked({ archivePath, format, maxEntryCount });
   }
 
-  private async perform(request: ArchiveOperationRequest): Promise<ArchiveOperationResult> {
+  /** `signal` aborts when the caller hung up. */
+  async run(
+    request: ArchiveOperationRequest,
+    signal?: AbortSignal,
+  ): Promise<ArchiveOperationResult> {
+    return archiveUnlockQueue.run(`${request.userId}:${request.fileId}`, () => {
+      // The turn may come long after the caller left.
+      signal?.throwIfAborted();
+      return this.perform(request, signal);
+    });
+  }
+
+  private async perform(
+    request: ArchiveOperationRequest,
+    signal: AbortSignal | undefined,
+  ): Promise<ArchiveOperationResult> {
     const file = await this.findOwned(request);
     const result = emptyArchiveResult(file.filename);
+    const barred = await this.barred(request.userId);
+    if (barred !== null) {
+      return { ...result, code: ArchiveResultCode.FAILED, reasonCode: barred };
+    }
     this.logger.log(
       `perform: file=${file.id} action=${request.action} protection=${request.protection} candidates=${String(request.passwords.length)}`,
     );
@@ -113,8 +150,21 @@ export class ArchiveOperationService {
     }
     const opened = await this.open(file, request, result);
     return opened.code === ArchiveResultCode.UNLOCKED
-      ? this.deliver(file, request, opened)
+      ? this.deliver(file, request, opened, signal)
       : opened;
+  }
+
+  /** Null when the account may use files. Checked after the owner, so a foreign id stays "not found". */
+  private async barred(userId: string): Promise<ArchiveBarReason | null> {
+    try {
+      const granted = await this.entitlements.getEntitlements(userId, { enforceTrial: false });
+      return granted.isAdmin || granted.permissions.includes(Permission.FILES_USE)
+        ? null
+        : ArchiveBarReason.FILES_NOT_ALLOWED;
+    } catch {
+      this.logger.warn('barred: permissions could not be read, refusing');
+      return ArchiveBarReason.PERMISSIONS_UNREAD;
+    }
   }
 
   private async findOwned(request: ArchiveOperationRequest): Promise<File> {
@@ -214,20 +264,17 @@ export class ArchiveOperationService {
     file: File,
     request: ArchiveOperationRequest,
     opened: ArchiveOperationResult,
+    signal: AbortSignal | undefined,
   ): Promise<ArchiveOperationResult> {
     const { settings } = fileSettingsRegistry;
     const maxEntries = this.settings.get(settings.archiveRepackMaxEntries);
-    const files = await this.filesRepository.findArchiveChildFiles(
-      file.id,
-      file.userId,
-      maxEntries + 1,
-    );
+    const files = await this.filesInside(file, request, maxEntries + 1);
     const result = { ...opened, ...(await this.skippedOf(file)), fileCount: files.length };
     if (files.length === 0) {
       return { ...result, code: ArchiveResultCode.NOTHING_TO_PACK };
     }
     if (request.action === ArchiveOperationAction.UNLOCK) {
-      return result;
+      return { ...result, ...listed(request, files, maxEntries) };
     }
     if (files.length > maxEntries) {
       return { ...result, code: ArchiveResultCode.TOO_MANY_FILES };
@@ -247,36 +294,74 @@ export class ArchiveOperationService {
           : ArchiveResultCode.NEW_PASSWORD_NEEDED,
       };
     }
-    return this.produce(file, request, result, files);
+    const password = outputPasswordOf(request, result.sourcePasswordIndex);
+    return password !== undefined && !isUsablePassword(password, request.format)
+      ? { ...result, code: ArchiveResultCode.NEW_PASSWORD_UNSUPPORTED }
+      : this.underSlot(request, result, signal, () =>
+          this.produce(file, request, files, password, signal),
+        );
+  }
+
+  private async filesInside(
+    file: File,
+    { only }: ArchiveOperationRequest,
+    limit: number,
+  ): Promise<ArchiveChildFile[]> {
+    const files = await this.filesRepository.findArchiveChildFiles(file.id, file.userId, limit);
+    return only === undefined ? files : files.filter(({ id }) => only.includes(id));
+  }
+
+  /** Reserved last: a wrong password or an archive too large to pack is no file and no failure. */
+  private async underSlot(
+    { reservation, userId }: ArchiveOperationRequest,
+    result: ArchiveOperationResult,
+    signal: AbortSignal | undefined,
+    make: () => Promise<ArchiveOutputFile>,
+  ): Promise<ArchiveOperationResult> {
+    const outcome = await this.slots.run<ArchiveOutputFile>({
+      userId,
+      reservation,
+      make,
+      signal,
+      isDelivered: () => true,
+      answerSchema: archiveOutputSchema,
+    });
+    if ('value' in outcome) {
+      return { ...result, code: ArchiveResultCode.DELIVERED, output: outcome.value };
+    }
+    if ('planLimit' in outcome) {
+      return { ...result, code: ArchiveResultCode.FAILED, planLimit: outcome.planLimit };
+    }
+    const isGone = outcome.miss === FileSlotMiss.GONE;
+    return {
+      ...result,
+      code: isGone ? ArchiveResultCode.FAILED : ArchiveResultCode.STILL_PROCESSING,
+    };
   }
 
   private async produce(
     file: File,
     request: ArchiveOperationRequest,
-    result: ArchiveOperationResult,
     files: ArchiveChildFile[],
-  ): Promise<ArchiveOperationResult> {
-    const password = outputPasswordOf(request, result.sourcePasswordIndex);
-    if (password !== undefined && !isUsablePassword(password, request.format)) {
-      return { ...result, code: ArchiveResultCode.NEW_PASSWORD_UNSUPPORTED };
-    }
-    const only = files.length === 1 ? files[0] : undefined;
-    // One plain file asked for as itself is handed back as itself.
+    password: string | undefined,
+    signal: AbortSignal | undefined,
+  ): Promise<ArchiveOutputFile> {
+    const [first, ...others] = files;
+    // A few plain files asked for as themselves are handed back as themselves, not in one more archive.
     const asItself =
       request.action === ArchiveOperationAction.EXTRACT &&
       password === undefined &&
-      request.format === undefined;
-    const output =
-      asItself && only
-        ? {
-            fileId: only.id,
-            filename: only.filename,
-            sizeBytes: only.sizeBytes,
-            encrypted: false,
-            weakEncryption: false,
-          }
-        : await this.pack(file, request, files, password);
-    return { ...result, code: ArchiveResultCode.DELIVERED, output };
+      request.format === undefined &&
+      files.length <= this.settings.get(fileSettingsRegistry.settings.archiveLooseMaxFiles);
+    return asItself && first
+      ? {
+          ...namedFile(first),
+          sizeBytes: first.sizeBytes,
+          encrypted: false,
+          weakEncryption: false,
+          ...(others.length === 0 ? {} : { others: others.map(namedFile) }),
+        }
+      : this.pack(file, request, files, password, signal);
   }
 
   private async pack(
@@ -284,6 +369,7 @@ export class ArchiveOperationService {
     request: ArchiveOperationRequest,
     files: ArchiveChildFile[],
     password: string | undefined,
+    signal: AbortSignal | undefined,
   ): Promise<ArchiveOutputFile> {
     const kind =
       ARCHIVE_OUTPUT_KINDS.get(request.format ?? ArchiveOutputFormat.ZIP) ??
@@ -303,9 +389,11 @@ export class ArchiveOperationService {
           mimeType: kind.mimeType,
           stagedPath: packed.stagedPath,
           sizeBytes: packed.sizeBytes,
+          provenance: provenanceToKeep(file.provenance),
         });
         return { ...stored, sizeBytes: packed.sizeBytes, encrypted, weakEncryption: zipCrypto };
       },
+      signal,
     );
   }
 

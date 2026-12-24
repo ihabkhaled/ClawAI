@@ -8,14 +8,16 @@ import {
   computeUsageRatio,
   computeUsageWindowPercent,
   formatQuotaLimit,
+  formatRefundedTokensText,
   resolveUsageTone,
 } from '@/utilities/billing.utility';
 
-export function UsageWindowBar({ label, window, t }: UsageWindowBarProps): ReactElement {
+export function UsageWindowBar({ label, window, t, locale }: UsageWindowBarProps): ReactElement {
   const ratio = computeUsageRatio(window.used, window.limit);
   const tone = resolveUsageTone(ratio);
   const percent = computeUsageWindowPercent(window);
   const isUnlimited = tone === UsageTone.UNLIMITED;
+  const refundedText = formatRefundedTokensText(t, locale, window.refunded);
 
   return (
     <div className="grid grid-cols-1 gap-1.5">
@@ -46,6 +48,9 @@ export function UsageWindowBar({ label, window, t }: UsageWindowBarProps): React
           style={{ width: `${isUnlimited ? 100 : percent}%` }}
         />
       </div>
+      {refundedText === null ? null : (
+        <p className="text-muted-foreground text-xs">{refundedText}</p>
+      )}
     </div>
   );
 }

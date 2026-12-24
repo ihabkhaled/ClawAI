@@ -1,3 +1,4 @@
+import { csvSafeCell } from '@claw/shared-types';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 
@@ -7,7 +8,6 @@ import { convertToXlsx } from '../adapters/xlsx.adapter';
 import { convertToZip } from '../adapters/zip.adapter';
 import { documentMeta, parseMarkdownDocument } from '../utilities/markdown-document.utility';
 import { slidesFor } from '../utilities/pptx-deck.utility';
-import { csvSafeCell } from '../utilities/spreadsheet-cell.utility';
 import { columnName, safeSheetName, sheetsFor } from '../utilities/xlsx-workbook.utility';
 import { bundleFiles, safeBundlePath } from '../utilities/zip-bundle.utility';
 
@@ -143,11 +143,7 @@ describe('slide deck', () => {
     const bullets = Array.from({ length: 20 }, (_, index) => `- point ${String(index)}`).join('\n');
     const blocks = parseMarkdownDocument(`# Deck\n\n## Agenda\n\n${bullets}`);
     const slides = slidesFor(blocks, documentMeta(blocks, null));
-    expect(slides.map((slide) => slide.title)).toEqual([
-      'Agenda',
-      'Agenda (cont.)',
-      'Agenda (cont.)',
-    ]);
+    expect(slides.map((slide) => slide.title)).toEqual(['Agenda', 'Agenda (2)', 'Agenda (3)']);
     expect(slides.flatMap((slide) => slide.lines)).toHaveLength(20);
   });
 

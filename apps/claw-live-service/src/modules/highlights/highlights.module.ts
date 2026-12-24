@@ -17,6 +17,7 @@ import { HighlightResearchModule } from './research/highlight-research.module';
 import { HighlightRetentionModule } from './retention/highlight-retention.module';
 import { HighlightSelectionModule } from './selection/highlight-selection.module';
 import { HighlightSourceFetchModule } from './source-fetch/highlight-source-fetch.module';
+import { HighlightTiktokModule } from './tiktok/highlight-tiktok.module';
 import { HighlightTokensModule } from './tokens/highlight-tokens.module';
 import { HighlightUploadCheckModule } from './upload-check/highlight-upload-check.module';
 import { HighlightUploadModule } from './upload/highlight-upload.module';
@@ -24,7 +25,7 @@ import { HighlightYoutubeModule } from './youtube/highlight-youtube.module';
 
 /**
  * Highlight Studio: a long recorded video becomes highlight clips with a title, description and tags,
- * ready to download and, where it applies, to upload to the user's YouTube. Routes
+ * ready to download and, where it applies, to upload to the user's YouTube or post to TikTok. Routes
  * `/api/v1/highlights/**`; tables `highlight_*` in `claw_live`.
  *
  * Sub-modules see only `contracts/` and the ports each provides (all @Global). `LIVE_ROLE` decides
@@ -52,6 +53,7 @@ import { HighlightYoutubeModule } from './youtube/highlight-youtube.module';
     HighlightRenderModule,
     HighlightDeliveryModule,
     HighlightYoutubeModule,
+    HighlightTiktokModule,
     HighlightSourceFetchModule,
   ],
 })

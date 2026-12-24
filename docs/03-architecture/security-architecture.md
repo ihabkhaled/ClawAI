@@ -270,6 +270,8 @@ Zod schema.parse(body/params/query)
 - **Thread title**: Max 200 characters
 - **System prompt**: Max 10,000 characters
 - **File uploads**: Max file size enforced at Nginx and application level. Every byte a user hands us (multipart, raw chunk, base64, NDJSON, archive entry, a downloaded link, a relay to Drive or a provider) is cleared by the filename, magic-byte, archive-bomb and ClamAV checks before it is used, and an unsure or unavailable scanner refuses ([rule 73](../../rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md), every entry point in [`context/upload-entry-points.md`](../../context/upload-entry-points.md)); production refuses `CLAMAV_ENABLED=false`
+- **File conversion**: programs that decode users' files (ffmpeg, qpdf, tesseract and others) run only in `convert-worker`: no secret, no database, no internet, one process per job, reachable from file-service alone. What it returns is scanned and checked like an upload ([threats and controls](file-studio-architecture.md#threats-and-what-stops-them))
+- **Sending or deleting a file from chat**: two server steps; the second is the user's own click or yes, and a file goes only to its owner's email or Drive ([ADR-321](../13-adr/adr-321-sending-or-deleting-a-file-needs-the-users-own-confirmation.md))
 - **Array inputs**: Max 50 items (e.g., fileIds, contextPackIds)
 - **Pagination**: Max page size 100, default 20
 

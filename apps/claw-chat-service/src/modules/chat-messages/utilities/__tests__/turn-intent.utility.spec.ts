@@ -143,7 +143,7 @@ describe('previousTurnKind', () => {
     expect(previousTurnKind([user, assistant(metadata), user])).toBe(expected);
   });
 
-  it('uses the LATEST assistant answer and is TEXT on a new thread', () => {
+  it('uses the LATEST assistant answer and is nothing on a new thread', () => {
     expect(
       previousTurnKind([
         assistant({ type: 'image_generation' }),
@@ -152,7 +152,8 @@ describe('previousTurnKind', () => {
         user,
       ]),
     ).toBe('TEXT');
-    expect(previousTurnKind([user])).toBe('TEXT');
-    expect(previousTurnKind([])).toBe('TEXT');
+    // Routing reads "write me a CV in word" as a new file only where there is no answer to use.
+    expect(previousTurnKind([user])).toBeUndefined();
+    expect(previousTurnKind([])).toBeUndefined();
   });
 });

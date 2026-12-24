@@ -23,6 +23,7 @@ export class UserErasureRepository {
     erasedAt: Date,
   ): Promise<void> {
     await transaction.tokenUsageLedger.deleteMany({ where: { userId } });
+    await transaction.tokenCallCharge.deleteMany({ where: { userId } });
     await transaction.featureUsageRecord.deleteMany({ where: { userId } });
     await transaction.entitlementInboxEvent.deleteMany({ where: { userId } });
     await transaction.creditFreeAllowanceUsage.deleteMany({ where: { userId } });

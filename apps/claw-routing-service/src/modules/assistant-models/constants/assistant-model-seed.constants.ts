@@ -106,32 +106,11 @@ export const ASSISTANT_MODEL_SEED_ENTRIES: readonly AssistantModelSeedEntry[] = 
     timeoutMs: 30_000,
     maxTokens: 1_024,
   },
-  // TTS_VOICE: reads an assistant reply aloud (multimodal batch 9). Gemini
-  // first because it is the connector a typical install has; its TTS model
-  // is token-priced and returns 24 kHz WAV (older ones raw PCM, which
-  // chat-service wraps). 3.8 Flash-Lite TTS is the closest in price to the
-  // 2.5 preview that Google shuts down 2026-12-18.
-  // OpenAI `tts-1` second: priced per CHARACTER (ttsPerCharacterMicroUsd), so
-  // the meter settles exactly on what was sent — gpt-4o-mini-tts is not
-  // seeded because its response reports no usage to settle tokens on.
-  // maxTokens is the Gemini audio-output ceiling: 4 tokens per character
-  // covers the 4,000-character cap with room (unused by tts-1).
-  {
-    role: AssistantModelRole.TTS_VOICE,
-    order: 1,
-    provider: RouterProvider.GEMINI,
-    modelAlias: 'gemini-3.8-flash-lite-tts',
-    timeoutMs: 60_000,
-    maxTokens: 16_384,
-  },
-  {
-    role: AssistantModelRole.TTS_VOICE,
-    order: 2,
-    provider: RouterProvider.OPENAI,
-    modelAlias: 'tts-1',
-    timeoutMs: 60_000,
-    maxTokens: 16_384,
-  },
+  // TTS_VOICE ("Read aloud") is NOT seeded since 2026-12-24: an empty role means "use the speech list
+  // AUDIO_AUTO walks" (image-service media settings: Grok, ElevenLabs v4 Turbo through OpenRouter, then
+  // Google), so there is one list to keep and OpenAI's speech models, which close on 2027-01-06, are not
+  // a default. Rows an administrator saves here decide instead (migration 20261224180000 emptied the role
+  // where it still held exactly the two old seeded rows).
   // RESEARCH_PLANNER and RESEARCH_NOTES (Deep research): cheap and good, and only models whose price the catalog holds, so the
   // job's money cap can be checked before a call (an unpriced model skips the step). Gemini because it is the connector a
   // typical install has; `gemini-3.1-flash-lite` first ($0.25 in, $1.50 out per million), `gemini-2.5-flash` as the second.

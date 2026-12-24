@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nest
 import amqplib from 'amqplib';
 import { EXCHANGE_NAME, RABBITMQ_QUEUE_PREFIX } from '@claw/shared-constants';
 import { type EventPattern } from '@claw/shared-types';
+import { DeferDeliveryError } from './defer-delivery.error';
 import {
   type PendingSubscription,
   RABBITMQ_MODULE_OPTIONS,
@@ -22,6 +23,11 @@ export class RabbitMQService implements OnModuleInit, OnModuleDestroy {
   private readonly exchangeName: string;
   private readonly queuePrefix: string;
   private readonly pendingSubscriptions: PendingSubscription[] = [];
+  private consumerTags: string[] = [];
+  /** True once this process is shutting down: a failed handler then leaves its message unacked. */
+  private closing = false;
+  /** True once `stopConsuming` ran: nothing is subscribed again, not even after a reconnect. */
+  private consumingStopped = false;
 
   constructor(
     @Inject(RABBITMQ_MODULE_OPTIONS)
@@ -62,6 +68,9 @@ export class RabbitMQService implements OnModuleInit, OnModuleDestroy {
       });
 
       this.connection.on('close', () => {
+        if (this.closing) {
+          return;
+        }
         this.logger.warn('RabbitMQ connection closed, attempting reconnect...');
         this.channel = null;
         this.confirmChannel = null;
@@ -77,7 +86,31 @@ export class RabbitMQService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /**
+   * Stops taking new deliveries; the ones already handed to a handler stay open until they are acked
+   * or the channel closes (the broker then gives them to another consumer). From here a handler that
+   * throws leaves its message unacked instead of retrying it from a timer. A service that must finish
+   * or hand back its running work on SIGTERM calls this first, then closes with the module.
+   */
+  async stopConsuming(): Promise<void> {
+    this.consumingStopped = true;
+    this.closing = true;
+    const tags = this.consumerTags;
+    this.consumerTags = [];
+    for (const tag of tags) {
+      try {
+        await this.channel?.cancel(tag);
+      } catch (err) {
+        this.logger.warn(
+          `Could not stop consumer ${tag}: ${err instanceof Error ? err.message : 'unknown error'}`,
+        );
+      }
+    }
+    this.logger.log(`Stopped consuming (${String(tags.length)} consumer(s))`);
+  }
+
   private async disconnect(): Promise<void> {
+    this.closing = true;
     try {
       if (this.channel) {
         await this.channel.close();
@@ -189,7 +222,7 @@ export class RabbitMQService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async replayPendingSubscriptions(): Promise<void> {
-    if (this.pendingSubscriptions.length === 0) {
+    if (this.pendingSubscriptions.length === 0 || this.consumingStopped) {
       return;
     }
 
@@ -206,7 +239,7 @@ export class RabbitMQService implements OnModuleInit, OnModuleDestroy {
     pattern: string,
     handler: (data: unknown) => Promise<void>,
   ): Promise<void> {
-    if (!this.channel) {
+    if (!this.channel || this.consumingStopped) {
       return;
     }
 
@@ -227,12 +260,17 @@ export class RabbitMQService implements OnModuleInit, OnModuleDestroy {
     });
     await this.channel.bindQueue(queueName, this.exchangeName, pattern);
 
-    await this.channel.consume(queueName, (msg) => {
+    const consumer = await this.channel.consume(queueName, (msg) => {
       if (!msg) {
         return;
       }
       void this.handleConsumedMessage(msg, pattern, handler);
     });
+    // A test double may answer nothing; a real broker always names the consumer.
+    const consumerTag = (consumer as { consumerTag?: string } | undefined)?.consumerTag;
+    if (consumerTag !== undefined) {
+      this.consumerTags.push(consumerTag);
+    }
 
     this.logger.log(`Subscribed to: ${pattern} on queue: ${queueName} (DLQ: ${dlqName})`);
   }
@@ -251,6 +289,17 @@ export class RabbitMQService implements OnModuleInit, OnModuleDestroy {
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : 'Unknown error';
 
+      if (err instanceof DeferDeliveryError) {
+        this.giveBack(msg, pattern);
+        return;
+      }
+      if (this.closing) {
+        // The connection closes next and the broker hands the message to another consumer. Acking
+        // here, or republishing from a timer this process will not live to run, would lose it.
+        this.logger.warn(`Left ${pattern} unacked while shutting down: ${errMsg}`);
+        return;
+      }
+
       if (retryCount < MAX_RETRIES) {
         this.logger.warn(
           `Retry ${String(retryCount + 1)}/${String(MAX_RETRIES)} for ${pattern}: ${errMsg}`,
@@ -268,6 +317,18 @@ export class RabbitMQService implements OnModuleInit, OnModuleDestroy {
         );
         this.channel?.nack(msg, false, false);
       }
+    }
+  }
+
+  /** Returns one message to its queue untouched, as if it had never been delivered. */
+  private giveBack(msg: amqplib.ConsumeMessage, pattern: string): void {
+    try {
+      this.channel?.nack(msg, false, true);
+    } catch (err) {
+      // A closed channel gives every unacked message back by itself.
+      this.logger.warn(
+        `Could not give ${pattern} back: ${err instanceof Error ? err.message : 'unknown error'}`,
+      );
     }
   }
 }

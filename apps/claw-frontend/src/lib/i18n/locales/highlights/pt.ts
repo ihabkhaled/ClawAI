@@ -1,6 +1,8 @@
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
 import { fillPluralForms } from '@/utilities/plural-forms.utility';
 
+import { highlightsTiktokPt } from './tiktok/pt';
+
 export const highlightsPt: HighlightsLocaleTranslation = {
   nav: {
     highlights: 'Estúdio de destaques',
@@ -550,6 +552,29 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     pastEnd: 'O vídeo original termina em {time}.',
     noOverlap: 'O novo corte precisa incluir parte do clipe original.',
   },
+  schedule: {
+    whenLabel: 'Quando publicar',
+    now: 'Publicar agora',
+    later: 'Agendar',
+    publicNote: 'Os vídeos agendados ficam públicos no horário marcado.',
+    uploadNote:
+      'Os vídeos são enviados agora e o YouTube os publica nos horários definidos. Depois do envio, mude os horários no YouTube Studio. Se um envio começar atrasado, o horário dele é adiado.',
+    startLabel: 'O primeiro vídeo fica público em',
+    timeZone: 'Os horários estão no seu fuso horário ({zone}).',
+    gapLabel: 'Minutos entre os vídeos',
+    gapHint: 'De 1 a {max} minutos.',
+    previewTitle: 'Horários de publicação',
+    previewHint:
+      'Você pode mudar qualquer horário. Mudar o início ou o intervalo desfaz suas alterações.',
+    timeLabel: 'Horário de publicação de {title}',
+    submit: 'Enviar e agendar',
+    startHint: 'No mínimo daqui a {lead} minutos e no máximo daqui a {days} dias.',
+    problems: {
+      noStart: 'Escolha a data e a hora de início.',
+      gapInvalid: 'Informe o intervalo em minutos inteiros, 1 ou mais.',
+      noTime: 'Dê data e hora a cada vídeo.',
+    },
+  },
   publication: {
     upload: 'Enviar ao YouTube',
     uploadAll: 'Enviar todos ao YouTube',
@@ -570,6 +595,10 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     retryUnknownConfirm: 'Reenviar',
     retriesAt: 'Nova tentativa em {time}',
     uploadedPercent: '{percent}% enviado',
+    scheduled: 'Agendado',
+    scheduledFor: 'Agendado para {time}',
+    pauseScheduleHint:
+      'Escolher Privado ou Não listado pausa o agendamento. Voltar para Público o restaura.',
     changeVisibility: 'Mudar a visibilidade antes de o envio começar',
     automaticVisibility: 'Envio automático: {visibility}',
     actionError: 'Não foi possível alterar o envio.',
@@ -614,7 +643,11 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     callbackInvalid: 'Este link de login não é válido. Comece a conexão de novo.',
     callbackBack: 'Voltar ao Estúdio de destaques',
   },
+  tiktok: highlightsTiktokPt.tiktok,
+  tiktokPrivacy: highlightsTiktokPt.tiktokPrivacy,
+  tiktokStatus: highlightsTiktokPt.tiktokStatus,
   admin: {
+    ...highlightsTiktokPt.admin,
     title: 'Administração do Estúdio de destaques',
     description: 'Chaves, limites, preços, o app do Google e todos os trabalhos.',
     loading: 'Carregando…',
@@ -678,8 +711,16 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     youtubeMaxAccountsPerUser: 'Canais do YouTube que um usuário pode conectar',
     youtubeOpenPublicationsPerUser:
       'Envios ao YouTube que um usuário pode ter em espera ao mesmo tempo',
+    youtubeScheduleMaxGapMinutes: 'Envios agendados: máximo de minutos entre dois vídeos',
+    youtubeScheduleMinLeadMinutes:
+      'Envios agendados: publicação mais próxima, em minutos a partir de agora',
+    youtubeScheduleLateLeadMinutes:
+      'Envios agendados: adiar um envio atrasado quando o horário estiver tão perto (minutos)',
+    youtubeScheduleMaxDaysAhead: 'Envios agendados: início mais distante, em dias',
     maxSearchesPerJob: 'Máximo de buscas na web por trabalho',
     candidatesPerClip: 'Candidatos pré-selecionados por clipe pedido',
+    providerWordMinMatchPercent:
+      'Palavras que precisam coincidir para confiar nos tempos do fornecedor (%)',
     maxCandidates: 'Máximo de candidatos pré-selecionados por trabalho',
     deniedPlatforms: 'Plataformas bloqueadas',
     deniedPlatformsHint: 'Nomes de plataformas separados por vírgulas.',
@@ -789,6 +830,7 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     defaultPlanOff: 'O plano padrão deve continuar desativado.',
   },
   errors: {
+    ...highlightsTiktokPt.errors,
     featureDisabled: 'O Estúdio de destaques está desligado no momento.',
     planNotAllowed: 'Seu plano não inclui trabalhos novos.',
     policyUnavailable: 'Não foi possível ler as configurações. Tente mais tarde.',
@@ -862,6 +904,14 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     youtubeDuplicate: 'Este corte já foi enviado ou está na fila deste canal.',
     youtubeOutcomeUnknown: 'Não confirmamos o envio. Confira seu canal.',
     youtubeLimit: 'O limite de envios do YouTube foi atingido. Tentaremos depois.',
+    scheduleGapTooLarge: 'Entre dois vídeos seguidos pode haver no máximo 60 minutos.',
+    scheduleGapTooSmall: 'É preciso pelo menos um minuto entre dois vídeos.',
+    scheduleInPast:
+      'Um horário de publicação já passou ou está perto demais. Escolha um horário mais tarde.',
+    scheduleTooFar: 'O agendamento começa longe demais. Escolha uma data mais próxima.',
+    scheduleNeedsPublic: 'Os vídeos agendados precisam ser públicos.',
+    scheduleTimeTaken:
+      'Outro vídeo deste canal já está agendado a menos de um minuto de um desses horários. Escolha outro horário.',
     youtubeRejected: 'O YouTube não aceitou o envio.',
     unknown: 'Algo deu errado. Tente novamente.',
     dailyProbeLimit: 'Você verificou links de vídeo demais hoje. Tente novamente amanhã.',

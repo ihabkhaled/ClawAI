@@ -1,4 +1,4 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { type PaygMeter } from '@claw/shared-entitlements';
 import { PaygSurface } from '@claw/shared-types';
 import { RouterErrorCode } from '../../../common/enums';
@@ -258,10 +258,10 @@ describe('RouterInferenceCoordinatorManager — PAYG metering (U5/U6)', () => {
   });
 
   describe('refusal degrades to local rather than refusing the user', () => {
-    // BUDGET_EXCEEDED is REQUEST-scoped, so the walk stops and the caller
+    // BUDGET_EXCEEDED skips the provider. With no other one the walk ends and the caller
     // (`tryCloudRouting`) returns null — which drops AUTO mode to the local
     // heuristic router instead of failing the message. That is D4 exactly.
-    it('stops the walk with BUDGET_EXCEEDED when the reservation is refused', async () => {
+    it('ends the walk with BUDGET_EXCEEDED when the reservation is refused', async () => {
       const payg = meter();
       payg.reserve.mockRejectedValue(new Error('PAYG_CREDIT_EXHAUSTED'));
       const gemini = fakeProvider(RouterProvider.GEMINI, [ok(goodAnswer())]);
@@ -278,6 +278,69 @@ describe('RouterInferenceCoordinatorManager — PAYG metering (U5/U6)', () => {
       expect(gemini.requests).toHaveLength(0);
       expect(payg.finalize).not.toHaveBeenCalled();
       expect(payg.release).not.toHaveBeenCalled();
+    });
+
+    // Production (2026-12-23): Gemini is the paid backup behind free Ollama Cloud models.
+    it.each([RouterErrorCode.PROVIDER_5XX, RouterErrorCode.TIMEOUT])(
+      'asks the waiting free models after %s when the paid backup is refused',
+      async (code) => {
+        const payg = meter();
+        payg.reserve.mockImplementation((request: { provider: string }) =>
+          request.provider === RouterProvider.GEMINI
+            ? Promise.reject(new Error('PAYG_CREDIT_EXHAUSTED'))
+            : Promise.resolve({ metered: false, maxOutputTokens: ROUTER_MAX_OUTPUT_TOKENS }),
+        );
+        const free = { provider: RouterProvider.OLLAMA_CLOUD };
+        const ollama = fakeProvider(RouterProvider.OLLAMA_CLOUD, [fail(code), ok(goodAnswer())]);
+        const gemini = fakeProvider(RouterProvider.GEMINI, [ok(goodAnswer())]);
+
+        const result = await build(payg).run(
+          new Map([
+            [RouterProvider.OLLAMA_CLOUD, ollama.adapter],
+            [RouterProvider.GEMINI, gemini.adapter],
+          ]),
+          options({
+            chain: [
+              entry({ ...free, entryId: 'e1', order: 1 }),
+              entry({ ...free, entryId: 'e2', order: 2 }),
+              entry({ entryId: 'e3', order: 3 }),
+              entry({ entryId: 'e4', order: 4 }),
+            ],
+          }),
+        );
+
+        expect(result.ok).toBe(true);
+        expect(ollama.requests).toHaveLength(2);
+        // Refused once, never called, and not asked a second time for its other model.
+        expect(gemini.requests).toHaveLength(0);
+        expect(payg.reserve).toHaveBeenCalledTimes(3);
+      },
+    );
+
+    it('uses the paid backup when the free provider is overloaded and credit is there', async () => {
+      const free = { provider: RouterProvider.OLLAMA_CLOUD };
+      const ollama = fakeProvider(RouterProvider.OLLAMA_CLOUD, [
+        fail(RouterErrorCode.PROVIDER_5XX),
+      ]);
+      const gemini = fakeProvider(RouterProvider.GEMINI, [ok(goodAnswer())]);
+
+      const result = await build(meter()).run(
+        new Map([
+          [RouterProvider.OLLAMA_CLOUD, ollama.adapter],
+          [RouterProvider.GEMINI, gemini.adapter],
+        ]),
+        options({
+          chain: [
+            entry({ ...free, entryId: 'e1', order: 1 }),
+            entry({ ...free, entryId: 'e2', order: 2 }),
+            entry({ entryId: 'e3', order: 3 }),
+          ],
+        }),
+      );
+
+      expect(result.ok).toBe(true);
+      expect(ollama.requests).toHaveLength(1);
+      expect(gemini.requests).toHaveLength(1);
     });
 
     // FAILS CLOSED. An unreachable auth-service is not a licence to spend a

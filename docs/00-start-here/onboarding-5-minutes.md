@@ -33,7 +33,7 @@ cd ClawAI
 npm install
 ```
 
-This installs dependencies for all <!-- count:services -->22<!-- /count --> backend services, the frontend, and shared packages (npm workspaces handles everything from the root).
+This installs dependencies for all <!-- count:services -->23<!-- /count --> backend services, the frontend, and shared packages (npm workspaces handles everything from the root).
 
 ---
 
@@ -65,7 +65,7 @@ The installer creates the `.env` file, sets up databases, runs Prisma migrations
 ./scripts/claw.sh up -d
 ```
 
-This starts the whole stack: the <!-- count:services -->22<!-- /count --> backend services, frontend, Nginx, the per-service PostgreSQL databases, MongoDB, Redis, RabbitMQ, Ollama, and ClamAV.
+This starts the whole stack: the <!-- count:services -->23<!-- /count --> backend services, frontend, Nginx, the per-service PostgreSQL databases, MongoDB, Redis, RabbitMQ, Ollama, and ClamAV.
 
 Wait about 60 seconds for all services to initialize, run migrations, and pull local models.
 
@@ -98,13 +98,13 @@ Password: $ADMIN_PASSWORD (from your local .env)
 
 ### Daily Development
 
-| Command                                  | What It Does                |
-| ---------------------------------------- | --------------------------- |
-| `./scripts/claw.sh up -d`                | Start all containers        |
-| `./scripts/claw.sh down`                 | Stop all containers         |
-| `./scripts/claw.sh logs -f chat-service` | Follow logs for one service |
-| `./scripts/claw.sh status`               | Check all service health    |
-| `./scripts/claw.sh logs`                 | Tail all service logs       |
+| Command                               | What It Does                |
+| ------------------------------------- | --------------------------- |
+| `./scripts/claw.sh up -d`             | Start all containers        |
+| `./scripts/claw.sh down`              | Stop all containers         |
+| `./scripts/claw.sh logs chat-service` | Follow logs for one service |
+| `./scripts/claw.sh status`            | Check all service health    |
+| `./scripts/claw.sh logs`              | Tail all service logs       |
 
 ### Code Quality
 
@@ -316,8 +316,8 @@ RabbitMQ takes 10-20 seconds to start. Services retry automatically, but if it p
 The ollama runtime may auto-pull models on startup. This requires disk space and a working internet connection. Check progress:
 
 ```bash
-./scripts/claw.sh logs -f ollama
-./scripts/claw.sh logs -f ollama-service
+./scripts/claw.sh logs ollama
+./scripts/claw.sh logs ollama-service
 ```
 
 ### Workspace OAuth flow fails
@@ -337,7 +337,7 @@ Check that:
 After changing code in `packages/shared-*`, dependent services need to be restarted:
 
 ```bash
-./scripts/claw.sh restart chat-service routing-service workspace-service agent-service
+docker restart claw-chat-service-1 claw-routing-service claw-workspace-service claw-agent-service
 ```
 
 ### "Cannot find module" after pulling changes

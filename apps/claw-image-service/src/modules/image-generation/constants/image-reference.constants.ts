@@ -13,3 +13,8 @@ export const IMAGE_REFERENCE_FETCH_TIMEOUT_MS = 30_000;
 
 /** Path of file-service's owner-checked internal content read. */
 export const IMAGE_REFERENCE_CONTENT_PATH = '/api/v1/internal/files';
+
+// invariant(wire): the admin setting `media.image.referenceMax` cannot be set above 6 pictures
+// in all, so the main reference plus 5 more is the most a request body may carry. It bounds
+// memory on the wire; the number a request may really carry is the setting, checked at the call.
+export const IMAGE_ADDITIONAL_REFERENCES_BODY_MAX = 5;

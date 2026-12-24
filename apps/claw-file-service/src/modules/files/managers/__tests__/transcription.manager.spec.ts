@@ -39,6 +39,7 @@ import {
 } from '../../constants/transcription.constants';
 import { waitForTranscriptionBackoff } from '../../utilities/transcription-backoff.utility';
 import { probeAudioSeconds } from '../../utilities/audio-duration.utility';
+import { probePeakVolumeDb } from '../../utilities/audio-level.utility';
 import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 
 vi.mock('../../adapters/gemini-transcription.adapter', () => ({
@@ -56,6 +57,9 @@ vi.mock('../../utilities/stt-normalize.utility', () => ({
 vi.mock('../../utilities/audio-duration.utility', () => ({
   probeAudioSeconds: vi.fn(),
 }));
+vi.mock('../../utilities/audio-level.utility', () => ({
+  probePeakVolumeDb: vi.fn(),
+}));
 vi.mock('../../../../common/utilities', () => ({
   readFile: vi.fn(() => Buffer.from('on-disk-audio')),
 }));
@@ -64,6 +68,7 @@ const mockedGemini = transcribeWithGemini as Mock;
 const mockedOpenAi = transcribeWithOpenAi as Mock;
 const mockedProbe = probeAudioSeconds as Mock;
 const mockedBackoff = waitForTranscriptionBackoff as Mock;
+const mockedPeak = probePeakVolumeDb as Mock;
 
 /** An axios error carrying a provider body, the shape `httpPost` re-throws. */
 const providerError = (status: number, data: unknown): Error => {
@@ -171,6 +176,8 @@ const publishedPayload = (rabbit: Harness['rabbit'], pattern: string): Record<st
 describe('TranscriptionManager', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // The clip's length is read; the tests of an unreadable length are in transcription-metering.spec.ts.
+    mockedProbe.mockResolvedValue(12);
   });
 
   it('subscribes to file.transcribe_requested at module init', async () => {
@@ -214,7 +221,7 @@ describe('TranscriptionManager', () => {
     expect(publishedPatterns(harness.rabbit)).not.toContain(EventPattern.FILE_TRANSCRIBE_FAILED);
   });
 
-  it('routes OPENAI through gpt-4o-mini-transcribe, not the snapshot chat model', async () => {
+  it('routes OPENAI through gpt-transcribe, not the snapshot chat model', async () => {
     mockedOpenAi.mockResolvedValue({ text: 'openai transcript' });
     mockedProbe.mockResolvedValueOnce(12);
     const harness = buildHarness(buildFile());
@@ -235,13 +242,13 @@ describe('TranscriptionManager', () => {
       'openai-key',
       expect.any(String),
       'audio/mpeg',
-      'gpt-4o-mini-transcribe',
+      'gpt-transcribe',
       undefined,
       undefined,
       undefined,
     );
     expect(publishedPayload(harness.rabbit, EventPattern.FILE_TRANSCRIBE_COMPLETED).model).toBe(
-      'gpt-4o-mini-transcribe',
+      'gpt-transcribe',
     );
   });
 
@@ -254,7 +261,7 @@ describe('TranscriptionManager', () => {
     expect(mockedProbe).not.toHaveBeenCalled();
   });
 
-  it("keeps whisper-1 for a video's derived audio (it needs segments)", async () => {
+  it("still hears a video's derived audio on OpenAI when no timed vendor exists (gpt-transcribe gives no times)", async () => {
     mockedOpenAi.mockResolvedValue({ text: 'video words', segments: [] });
     const harness = buildHarness(buildFile());
     harness.capability.findCapableModels.mockResolvedValue([
@@ -277,8 +284,37 @@ describe('TranscriptionManager', () => {
       instruction: 'timestamped',
     });
 
-    expect(mockedProbe).not.toHaveBeenCalled();
-    expect(outcome).toMatchObject({ status: 'TRANSCRIBED', model: 'whisper-1' });
+    expect(mockedOpenAi).toHaveBeenCalledTimes(1);
+    expect(mockedOpenAi.mock.calls[0]?.[4]).toBe('gpt-transcribe');
+    expect(outcome).toMatchObject({ status: 'TRANSCRIBED' });
+  });
+
+  it("asks a timed vendor first for a video's derived audio, and OpenAI only after it", async () => {
+    mockedOpenAi.mockResolvedValue({ text: 'video words', segments: [] });
+    const harness = buildHarness(buildFile());
+    harness.capability.findCapableModels.mockResolvedValue([
+      { provider: 'OPENAI', model: 'gpt-transcribe' },
+      { provider: 'GROQ', model: 'whisper-large-v3-turbo' },
+    ]);
+    harness.capability.fetchConnectorConfig.mockResolvedValue({
+      provider: 'GROQ',
+      apiKey: 'groq-key',
+      baseUrl: 'https://api.groq.com/openai/v1',
+    });
+
+    await harness.manager.transcribeDerivedAudio({
+      fileId: 'video-1',
+      userId: 'user-1',
+      audioBase64: 'YXVkaW8=',
+      mimeType: 'audio/wav',
+      sizeBytes: 1024,
+      audioSeconds: 10,
+      requestScope: 'video-audio',
+      instruction: 'timestamped',
+    });
+
+    expect(mockedOpenAi).toHaveBeenCalledTimes(1);
+    expect(mockedOpenAi.mock.calls[0]?.[4]).toBe('whisper-large-v3-turbo');
   });
 
   it('routes LOCAL through the OpenAI adapter on the container, with its own model (ADR-128)', async () => {
@@ -454,6 +490,36 @@ describe('TranscriptionManager', () => {
     );
   });
 
+  describe('an answer with no words', () => {
+    const run = async (text: string, peakDb: number) => {
+      mockedGemini.mockResolvedValue({ text });
+      mockedPeak.mockResolvedValue(peakDb);
+      const harness = buildHarness(buildFile());
+      const release = vi.spyOn(harness.payg, 'release');
+      await harness.manager.handleJob({ fileId: 'file-1', userId: 'user-1' });
+      return { harness, release };
+    };
+
+    it('stores invented time marks as no speech, charges nothing and asks no other model', async () => {
+      const { harness, release } = await run('00:02\n00:04', -45.5);
+      expect(harness.filesRepository.saveExtractionResult).toHaveBeenCalledWith(
+        'file-1',
+        expect.objectContaining({ extractedText: 'No speech was detected in this audio file.' }),
+      );
+      expect(release).toHaveBeenCalledTimes(1);
+      expect(mockedGemini).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps a phone number read aloud', async () => {
+      const { harness, release } = await run('0100 555 1234', -12);
+      expect(harness.filesRepository.saveExtractionResult).toHaveBeenCalledWith(
+        'file-1',
+        expect.objectContaining({ extractedText: '0100 555 1234' }),
+      );
+      expect(release).not.toHaveBeenCalled();
+    });
+  });
+
   describe('provider fallback on an audio-modality rejection', () => {
     // Reproduces the live bug: the connector catalog marked
     // models/antigravity-preview-05-2026 supportsAudio: true, so it was
@@ -502,7 +568,7 @@ describe('TranscriptionManager', () => {
         'test-key',
         expect.any(String),
         'audio/mpeg',
-        'gpt-4o-mini-transcribe',
+        'gpt-transcribe',
         undefined,
         undefined,
         undefined,

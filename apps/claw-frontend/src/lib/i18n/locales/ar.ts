@@ -19,6 +19,8 @@ import { deepResearchPlanAr } from './deep-research-plan/ar';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessAr } from './feature-access/ar';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
+import { fileStudioAr } from './file-studio/ar';
+import { harnessStageAr } from './harness-stage/ar';
 import { highlightPlansAr } from './highlight-plans/ar';
 import { highlightsAr } from './highlights/ar';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -35,6 +37,8 @@ import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translat
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
 import { platformModelsAr } from './platform-models/ar';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
+import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
+import { PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS } from './plugin-connection-categories-translations';
 import { PLUGIN_CONSENT_TRANSLATIONS } from './plugin-consent-translations';
 import { PLUGIN_IMPORT_TRANSLATIONS } from './plugin-import-translations';
 import { PLUGIN_OAUTH_TRANSLATIONS } from './plugin-oauth-translations';
@@ -70,12 +74,15 @@ import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
+import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
+import { videoProjectAr } from './video-project/ar';
 
 export const ar: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.ar,
   pluginsAdminCatalog: PLUGINS_ADMIN_CATALOG_TRANSLATIONS.ar,
   pluginChat: PLUGIN_CHAT_TRANSLATIONS.ar,
   pluginConsent: PLUGIN_CONSENT_TRANSLATIONS.ar,
+  pluginConnect: PLUGIN_CONNECT_TRANSLATIONS.ar,
   threadTime: THREAD_TIME_TRANSLATIONS.ar,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.ar,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.ar,
@@ -88,6 +95,7 @@ export const ar: TranslationDictionary = {
   pluginImport: PLUGIN_IMPORT_TRANSLATIONS.ar,
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.ar,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.ar,
+  pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.ar,
   featureAccess: featureAccessAr,
   deepResearchPlan: deepResearchPlanAr,
   platformModels: platformModelsAr,
@@ -149,6 +157,7 @@ export const ar: TranslationDictionary = {
     brandName: 'ClawAI',
     brandTagline: 'تنسيق الذكاء الاصطناعي',
     brandVersion: 'ClawAI الإصدار {version}',
+    allRightsReserved: 'جميع الحقوق محفوظة.',
     select: 'اختيار',
     download: 'تنزيل',
     noDataAvailable: 'لا توجد بيانات متاحة',
@@ -485,6 +494,7 @@ export const ar: TranslationDictionary = {
   },
   chat: {
     fileLibrary: FILE_LIBRARY_TRANSLATIONS.ar,
+    fileCard: fileStudioAr,
     credit: {
       modelBadge: 'يستهلك رصيدًا',
       badgeLabel: 'الرصيد',
@@ -720,6 +730,9 @@ export const ar: TranslationDictionary = {
       monthlyTokensTitle: 'لقد استهلكت رموز هذا الشهر',
       monthlyTokensBody:
         'انتهت حصتك الشهرية من الرموز. تُعاد ضبطها مع بداية الشهر المقبل، أو يمكنك الانتقال إلى خطة أكبر الآن.',
+      planUsageTitle: 'لقد بلغت حد استخدام هذا الشهر',
+      planUsageBody:
+        'لقد بلغت حد الاستخدام الشهري في خطتك. يُعاد ضبطه مع بداية الشهر المقبل، أو يمكنك الانتقال إلى خطة أكبر الآن.',
       dailyChatsTitle: 'لقد بدأت عدداً كافياً من المحادثات اليوم',
       dailyChatsBody:
         'تسمح خطتك بعدد محدد من المحادثات الجديدة يومياً. تابع في محادثة قائمة، أو انتقل إلى خطة أكبر.',
@@ -1247,6 +1260,7 @@ export const ar: TranslationDictionary = {
       dailyTokenLimitExceeded: 'لقد تجاوزت الحد اليومي للرموز.',
       weeklyTokenLimitExceeded: 'لقد تجاوزت الحد الأسبوعي للرموز.',
       monthlyTokenLimitExceeded: 'لقد تجاوزت الحد الشهري للرموز.',
+      planUsageLimitReached: 'لقد بلغت حد الاستخدام الشهري في خطتك.',
       dailyChatLimitExceeded: 'لقد تجاوزت الحد اليومي لمحادثات الدردشة.',
       dailyMessageLimitExceeded: 'لقد تجاوزت الحد اليومي للرسائل.',
       workspaceConnectionLimitExceeded: 'لقد وصلت إلى حد اتصالات مساحة العمل.',
@@ -1299,6 +1313,13 @@ export const ar: TranslationDictionary = {
     provenanceLatency: 'زمن الاستجابة',
     provenanceInputTokens: 'الرموز المدخلة',
     provenanceOutputTokens: 'الرموز الصادرة',
+    provenanceRunInputTokens: 'الرموز المدخلة، الطلب كاملًا',
+    provenanceRunOutputTokens: 'الرموز الصادرة، الطلب كاملًا',
+    provenanceRunSteps: 'خطوات النموذج',
+    provenanceLastStepInputTokens: 'الرموز المدخلة، الخطوة الأخيرة (ما احتوته نافذة النموذج)',
+    provenanceLastStepOutputTokens: 'الرموز الصادرة، الخطوة الأخيرة',
+    provenanceRunNote:
+      'كل خطوة ترسل المحادثة كاملة إلى النموذج من جديد، لذلك يكون إجمالي الطلب أكبر من الخطوة الأخيرة.',
     provenanceEstimatedCost: 'التكلفة التقديرية',
     provenanceRoutingMode: 'وضع التوجيه',
     provenanceFallbackUsed: 'تم استخدام البديل',
@@ -1345,10 +1366,22 @@ export const ar: TranslationDictionary = {
       paintingOn: 'الرسم قيد التشغيل',
       paintingOff: 'الرسم متوقف',
       refusal: {
-        title: 'لم يتم تطبيق التعديل بالقناع',
+        title: 'لم يتم إنشاء أي شيء',
         invalid: 'القناع لا يطابق الصورة. ارسمه من جديد ثم أرسل.',
         notSupported:
           'النموذج المحدد لا يستطيع تعديل جزء من الصورة. اختر نموذج تعديل صور يدعم الأقنعة، أو أرسل بدون قناع.',
+        tooMany:
+          'أقصى عدد من الصور يمكن لهذا النموذج استخدامه هو {max}. احذف بعضها ثم أرسل مرة أخرى.',
+        tooManyNoMax:
+          'أرفقت صورًا أكثر مما يستطيع هذا النموذج استخدامه. احذف بعضها ثم أرسل مرة أخرى.',
+        picturesOff: 'إنشاء الصور متوقف حاليًا. حاول مرة أخرى لاحقًا.',
+        contentNotAllowed:
+          'يطلب هذا الطلب محتوى لا ننتجه: محتوى جنسي يخص أشخاصًا حقيقيين، أو محتوى جنسي أو مسيئًا أو استغلاليًا يخص القاصرين.',
+        contentCheckUnavailable:
+          'فحص الأمان غير متاح حاليًا، لذلك لم يبدأ أي شيء ولم يُخصم أي مبلغ. حاول مرة أخرى بعد قليل.',
+        afterResultTitle: 'تم تنفيذ جزء من طلبك فقط',
+        afterResultUnavailable:
+          'فحص الأمان غير متاح حاليًا، لذلك لم يبدأ الباقي. ما تم إنشاؤه بالفعل موجود بالأسفل. حاول مرة أخرى بعد قليل.',
       },
     },
     attachFiles: 'إرفاق ملفات',
@@ -1524,6 +1557,9 @@ export const ar: TranslationDictionary = {
     fileLimitTitle: 'تم بلوغ حد ملفات الذكاء الاصطناعي لليوم',
     fileLimitBody:
       'أنشأت {used} من {limit} ملفات بالذكاء الاصطناعي اليوم في خطتك. يُعاد ضبط الحد غدًا. لا يزال تنزيل أي إجابة متاحًا، والخطة الأعلى ترفع الحد.',
+    fileTaskLimitTitle: 'تم بلوغ حد مهام الملفات لليوم',
+    fileTaskLimitBody:
+      'استخدمت {used} من {limit} من مهام الملفات اليوم في خطتك (تحويل الملفات وضغطها وفك ضغطها بلا ذكاء اصطناعي). يُعاد ضبط الحد غدًا، والخطة الأعلى ترفعه.',
     exportAnswer: 'تنزيل بصيغة',
     exportFailed: 'تعذّر تصدير هذه الإجابة. حاول مرة أخرى.',
     expandAnswer: 'توسيع',
@@ -2577,6 +2613,14 @@ export const ar: TranslationDictionary = {
     userUsageCreditsMonth: 'الشهر',
     userUsageCreditsConsumed: 'المستهلَك',
     userUsageCreditsEntries: 'قيود السجل',
+    userUsageCostHeading: 'تكلفة المزوّدين هذا الشهر',
+    userUsageCostSpent: 'التكلفة الفعلية',
+    userUsageCostCeiling: 'سقف الخطة',
+    userUsageCostNoCeiling: 'بلا سقف',
+    userUsageCostPlan: 'الخطة: {plan}',
+    userUsageCostNoPlan: 'لا ينطبق على هذا الحساب أي حدّ من خطة.',
+    userUsageCostNote:
+      'مكالمات المزوّدين المسوّاة منذ اليوم الأول من الشهر (بالتوقيت العالمي). لا تُحتسب المكالمات المدفوعة من رصيد المستخدم الخاص.',
     userStatisticsGeneratedAt: 'تم القياس في {timestamp}',
     userSubscriptionAction: 'الاشتراك والفوترة',
     userSubscriptionDialogTitle: 'الاشتراك والفوترة',
@@ -4980,6 +5024,7 @@ export const ar: TranslationDictionary = {
   adminCredit: ADMIN_CREDIT_TRANSLATIONS.ar.admin,
   researchProviderTemplates: RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS.ar,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.ar,
+  harnessStage: harnessStageAr,
   narration: NARRATION_TRANSLATIONS.ar,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.ar,
   researchProviderEdit: RESEARCH_PROVIDER_EDIT_TRANSLATIONS.ar,
@@ -4997,6 +5042,7 @@ export const ar: TranslationDictionary = {
   highlightPlans: highlightPlansAr,
   highlights: highlightsAr,
   speechCosts: speechCostsAr,
+  videoProject: videoProjectAr,
   live: LIVE_TRANSLATIONS.ar,
   mediaUi: MEDIA_UI_TRANSLATIONS.ar,
   smartRouterAdmin: SMART_ROUTER_ADMIN_TRANSLATIONS.ar,
@@ -5159,7 +5205,7 @@ export const ar: TranslationDictionary = {
     form: {
       monthlyFairUseCeiling: 'سقف الاستخدام العادل الشهري (ميكرو دولار)',
       monthlyFairUseCeilingHelp:
-        'حدّ الإنفاق الشهري الإجمالي عبر جميع المزوّدين، بما في ذلك النماذج المحلية، بوحدة الميكرو دولار (1,000,000 = 1.00 دولار). اتركه فارغًا لعدم وضع سقف. هذا ليس رصيد الموصّلات؛ يُحدَّد ذلك أدناه كنسبة من السعر.',
+        'سقف شهري للتكلفة الفعلية لمزوّدي الذكاء الاصطناعي لكل مستخدم في هذه الخطة، بوحدة الميكرو دولار (1,000,000 = 1.00 دولار). يتوقف المستخدم الذي يبلغه حتى الشهر المقبل، حتى لو تبقّت لديه رموز. اتركه فارغًا لعدم وضع سقف. هذا ليس رصيد الموصّلات؛ يُحدَّد ذلك أدناه كنسبة من السعر.',
       paygCreditPercent: 'نسبة رصيد الموصّلات (نقاط أساس)',
       paygCreditPercentHelp:
         'نسبة السعر الشهري لهذه الخطة التي تتحوّل إلى رصيد موصّلات. 3000 = 30%. الخطة المجانية لا تمنح رصيدًا مهما كانت النسبة.',
@@ -5220,6 +5266,10 @@ export const ar: TranslationDictionary = {
       orchestrationLabsHint:
         'سير عمل متقدم متعدد النماذج، ولكل ميزة منها إذن مطابق يجب منحه لدور المستخدم أيضًا.',
       unlimitedPlaceholder: 'غير محدود',
+      maxFileGenerationsPerDay: 'الملفات المكتوبة بالذكاء الاصطناعي يوميًا',
+      maxFileTransformsPerDay: 'عمليات تحويل الملفات وتعديلها يوميًا',
+      filesPerDayHint: 'الفراغ يعني استخدام القيمة الافتراضية للمنصة، و0 يعطّل الميزة.',
+      filesPerDayInvalid: 'أدخل عددا صحيحا من 0 إلى 100000، أو اختر «غير محدود».',
       submitting: 'جارٍ الحفظ...',
       submitCreate: 'إنشاء الخطة',
       submitUpdate: 'حفظ التغييرات',
@@ -5618,6 +5668,7 @@ export const ar: TranslationDictionary = {
         IMAGE: 'صورة',
         VIDEO: 'فيديو',
         FILE_GENERATION: 'توليد ملف',
+        FILE_TRANSFORM: 'تحويل الملفات وتعديلها',
         CODING_AGENT: 'وكيل برمجي',
         WORKSPACE_ACTION: 'إجراء مساحة عمل',
         ROUTING: 'توجيه',
@@ -5833,6 +5884,7 @@ export const ar: TranslationDictionary = {
       empty: 'لم يُسجَّل أي استخدام بعد.',
       usedOfLimit: '{used} من {limit}',
       usedUnlimited: 'تم استخدام {used}',
+      refunded: USAGE_REFUND_TRANSLATIONS.ar,
     },
     features: {
       title: 'الميزات المشمولة',
@@ -5848,6 +5900,7 @@ export const ar: TranslationDictionary = {
       MEMORY: 'الذاكرة',
       CONTEXT_PACKS: 'حزم السياق',
       FILE_GENERATION: 'ملفات يكتبها الذكاء الاصطناعي',
+      FILE_TRANSFORM: 'تحويل الملفات وتعديلها',
       PLUGIN_CALLS: 'استدعاءات الإضافات',
       THREAD_GENERATION: 'إنشاءات Thread',
       DEEP_RESEARCH: 'البحث المعمّق',
@@ -5943,7 +5996,6 @@ export const ar: TranslationDictionary = {
       github: 'مستودع GitHub',
       documentation: 'التوثيق',
       getStartedHeading: 'ابدأ الآن',
-      copyright: '© {year} ClawAI · الإصدار {version}',
       socialX: 'X',
       socialLinkedin: 'LinkedIn',
       socialDiscord: 'Discord',
@@ -6156,7 +6208,7 @@ export const ar: TranslationDictionary = {
       enterprise: {
         eyebrow: 'محلي أولًا وخاص',
         title: 'شغّله على أجهزتك الخاصة',
-        body: 'ClawAI مفتوح المصدر بموجب ترخيص Apache-2.0 ويعمل على خوادمك الخاصة، مع نماذج محلية تُقدَّم عبر Ollama أو llama.cpp ووضع توجيه «محلي فقط» يُبقي كل طلب على أجهزة تتحكم بها. وللمؤسسات، يمكننا تحديد نطاق نشر خاص معك.',
+        body: 'الشيفرة المصدرية لـ ClawAI مجانية للاستخدام والاستضافة الذاتية، ولا يجوز بيعها، ويعمل على خوادمك الخاصة، مع نماذج محلية تُقدَّم عبر Ollama أو llama.cpp ووضع توجيه «محلي فقط» يُبقي كل طلب على أجهزة تتحكم بها. وللمؤسسات، يمكننا تحديد نطاق نشر خاص معك.',
         point1Title: 'يعمل على خوادمك',
         point1Body: 'يُنشر داخل مركز بياناتك أو سحابتك الخاصة، ويديره فريقك، خلف جدارك الناري.',
         point2Title: 'نماذج محلية فقط',
@@ -6257,7 +6309,8 @@ export const ar: TranslationDictionary = {
         imageDesc:
           'صِف صورة ضمن المحادثة التي أنت فيها بالفعل، واحصل عليها داخل المحادثة نفسها، إلى جانب الطلب الذي أنتجها.',
         fileGenName: 'توليد الملفات والمستندات',
-        fileGenDesc: 'صدِّر أي إجابة بصيغة PDF أو DOCX أو CSV أو HTML أو Markdown أو TXT أو JSON.',
+        fileGenDesc:
+          'اكتب ملفاً جديداً، أو حوّل ملفاً لديك أو عدّله، أو صدّر أي إجابة بصيغة PDF أو DOCX أو XLSX أو PPTX أو HTML أو Markdown أو TXT أو ZIP.',
       },
       architecture: {
         title: 'مبنيّ كخدمات مستقلة، لا ككتلة واحدة',

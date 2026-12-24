@@ -117,12 +117,14 @@ All routes are prefixed with `/api/v1/`. Nginx uses dynamic variables for upstre
 
 ### Image Service (port 4012)
 
-| Frontend Path      | Backend Destination         | Notes                                        |
-| ------------------ | --------------------------- | -------------------------------------------- |
-| `/api/v1/images`   | `http://image-service:4012` | Image generation requests                    |
-| `/api/v1/images/*` | `http://image-service:4012` | SSE endpoint (special config)                |
-| `/api/v1/videos`   | `http://image-service:4012` | Video generation poll/retry/cancel (ADR-137) |
-| `/api/v1/audio`    | `http://image-service:4012` | Audio generation poll/retry/cancel           |
+| Frontend Path            | Backend Destination          | Notes                                                                                                                 |
+| ------------------------ | ---------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `/api/v1/images`         | `http://image-service:4012`  | Image generation requests                                                                                             |
+| `/api/v1/images/*`       | `http://image-service:4012`  | SSE endpoint (special config)                                                                                         |
+| `/api/v1/videos`         | `http://image-service:4012`  | Video generation poll/retry/cancel (ADR-137)                                                                          |
+| `/api/v1/audio`          | `http://image-service:4012`  | Audio generation poll/retry/cancel                                                                                    |
+| `/api/v1/video-projects` | `https://image-service:4012` | Chat video card: read, start, stop, retry (2026-12-24). `/api/v1/internal/video-projects` is never routed (404 block) |
+| `/api/v1/admin/media`    | `https://image-service:4012` | Media settings registry (tunable-settings, rule 76); longer than the generic `/api/v1/admin`                          |
 
 ### Threads Service (port 4019)
 
@@ -159,6 +161,12 @@ All routes are prefixed with `/api/v1/`. Nginx uses dynamic variables for upstre
 | `/api/v1/live/streams/:id/hls/*`   | `https://live-service:4022` | Same-origin HLS proxy: regex location, `proxy_buffering off`                                              |
 | `/api/v1/live/*`                   | `https://live-service:4022` | Sessions, history, usage, admin. `/api/v1/internal/*` is never routed (closed by the 404 block)           |
 
+### Incident Service (port 4024)
+
+| Frontend Path         | Backend Destination             | Notes                                                                                                                                                                                                                                                                       |
+| --------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/api/v1/incidents/*` | `https://incident-service:4024` | Reports, installation keys, own data, admin. `client_max_body_size 256k`, `client_body_timeout 10s`, `limit_req zone=incident_ingest` (60 a minute per address, burst 30), `limit_conn incident_conn 10`. A 502 while the service is switched off (`CLAW_INCIDENT_SERVICE`) |
+
 ### Highlight Studio (live-service, port 4022)
 
 live-service's Highlight worker gateway (`/api/v1/internal/highlight-worker/`, ADR-237) is never routed: both edge
@@ -171,15 +179,15 @@ container, `live-service`.
 | Frontend Path                                  | Backend Destination         | Notes                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | ---------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/api/v1/highlights/jobs/:id/stream`           | `https://live-service:4022` | Job progress as Server-Sent Events: regex location, `proxy_buffering off`, 86400 s read timeout, headers restated, placed before the prefix                                                                                                                                                                                                                                                                                         |
-| `/api/v1/highlights/media/:token`              | `https://live-service:4022` | Clip and thumbnail media. The token is a short-lived bearer credential IN THE PATH. GET/HEAD only (`limit_except GET`, others 403), unbuffered, `Range`/`If-Range` forwarded (206), 300 s read timeout, `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, every security header restated, access log `claw_media` (fixed path), error log `crit` only                                                                      |
+| `/api/v1/highlights/media/:token`              | `https://live-service:4022` | Clip and thumbnail media. The token is a short-lived bearer credential IN THE PATH. GET/HEAD only (`limit_except GET`, others 403), unbuffered, `Range`/`If-Range` forwarded (206), 300 s read timeout, `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, every security header restated, access log `claw_media` (fixed path), error log `crit` only, own 429 (`@claw_429_media`, same fixed path)                        |
 | `/api/v1/highlights/plans`                     | `https://live-service:4022` | The public plan limits (ADR-256): exact-match location (`location =`), before the prefix. GET/HEAD only, `Cache-Control: public, max-age=30` on successful answers only (no `always`, so a 503 is never cached), every security header restated, upstream copies hidden. Limits only, no price. The service also caches 30 s and throttles per address                                                                              |
 | `/api/v1/highlights/uploads/:id/chunks/:index` | `https://live-service:4022` | A video-file upload chunk (ADR-254, ADR-259): regex location, POST only (`limit_except POST`), a raw body of at most 4 MiB (`client_max_body_size 4m`, equal to the service's `raw` limit), 120 s read timeout, placed before the prefix. The assembled file is checked in the isolated worker (sniff, ClamAV, ffprobe) before any decoder reads it ([rule 73](../../rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md)) |
 | `/api/v1/highlights/*`                         | `https://live-service:4022` | Config, probes, estimates, jobs, clips, publications, YouTube, admin. `client_max_body_size 256k` (small JSON, including the JSON of the upload routes; above the service's own 100 KB)                                                                                                                                                                                                                                             |
 
-**The YouTube OAuth callback (a frontend page).** Google redirects the browser to
-`/highlights/youtube/callback?code=...&state=...`, and the frontend answers a 308 to the locale-prefixed path with
-the query kept. `location ~* "^(?:/[a-z]{2})?/highlights/youtube/callback"` (both configs) takes every spelling: no
-prefix, all 13 locales, any case, a trailing slash. It writes `log_format claw_oauth` (a fixed path, a `"-"`
+**The YouTube and TikTok OAuth callbacks (frontend pages).** Google or TikTok redirects the browser to
+`/highlights/{youtube,tiktok}/callback?code=...&state=...`, and the frontend answers a 308 to the locale-prefixed path with
+the query kept. `location ~* "^(?:/[a-z]{2})?/highlights/(?:youtube|tiktok)/callback"` (both configs) takes every spelling: no
+prefix, all 13 locales, any case, a trailing slash. It writes `log_format claw_oauth` (the fixed path `/highlights/oauth/callback`, a `"-"`
 referer, every other `claw_edge` field in place), sends `Referrer-Policy: no-referrer` (otherwise the
 page's own asset and API requests carry the full URL as their Referer), `Cache-Control: no-store`, and logs only
 `crit` to the error log. An internal redirect is logged where it ends, so its 429 is `@claw_429_oauth` with the same
@@ -188,6 +196,17 @@ format, and it has no maintenance page (a down frontend shows plain 502). The Ne
 covered: a refusal made before a location is chosen (a fake-crawler 403, a scanner-probe 404, a request over the
 header buffers) and a plain-HTTP request to port 80; Google redirects only to the registered https address.
 Tests: `tools/__tests__/nginx-oauth-callback-log.test.mjs` and the OAuth case in `nginx-edge-docker.test.mjs`.
+
+**The platform sign-in callback (plugin-service API route).** A platform (GitHub, Notion, ...) redirects the browser straight
+to `/api/v1/plugins/oauth/callback?code=...&state=...`, so the same protection applies there. `location ^~ /api/v1/plugins/oauth/callback`
+(both configs; `^~` and the longer prefix make it win over `/api/v1/plugins`) writes `log_format claw_plugin_oauth`: identical to
+`claw_oauth` (same fields in the same order, so the fail2ban filters match) but with the fixed path
+`/api/v1/plugins/oauth/callback`, a `"-"` referer and no query. It sends `Referrer-Policy: no-referrer` and `Cache-Control: no-store`,
+logs only `crit` to the error log, sets no `proxy_set_header` (the server-level client address and request id are inherited), and
+its 429 is `@claw_429_plugin_oauth` with the same format. The plugin service also scrubs the query from its own pino request log
+(`scrubRequestLog`, `apps/claw-plugin-service/src/modules/oauth/utilities`); the chat service and the frontend never receive the route.
+Same untouched cases as above (a refusal before a location is chosen, plain HTTP on port 80). Tests: the plugin cases in
+`tools/__tests__/nginx-oauth-callback-log.test.mjs` and the format list in `nginx-access-log-v2.test.mjs`.
 
 **Why the media route logs differently.** `claw_edge` writes the whole request line, which for media IS the
 token. `log_format claw_media` (in `nginx.conf` and the distributed template) writes
@@ -316,6 +335,10 @@ proxy_read_timeout    60s;   # Time to read response from upstream (overridden f
 
 These apply to all non-SSE routes. SSE endpoints override `proxy_read_timeout` to 86400s (24 hours).
 
+**Chat surfaces outlast the file look.** Compare, Consensus, Escalation and the labs ask whether a message wants a file
+before they answer (at most 55 s). Their locations read for 60 s or more, checked by
+`tools/__tests__/nginx-surface-file-timeouts.test.mjs`. The file itself is made after the answer.
+
 **Scan-backed routes outlast the scanner.** file-service waits up to 90 s for a restarting ClamAV
 (`CLAMAV_SCAN_DEADLINE_MS`) before it answers `503 ANTIVIRUS_UNAVAILABLE`; the 60 s default would turn that into a `504`.
 Every route whose request waits on the scan therefore reads longer than 100 s, in both edge files: `/api/v1/files` (150 s
@@ -326,8 +349,14 @@ before it is stored) and the regex location for `POST /api/v1/workspace/chains/:
 `CHAIN_RUN_RESPONSE_WAIT_MS` (20 s): a chain of up to 20 sequential steps that is still going answers `RUNNING` and
 finishes on its own, so its length cannot cause a `504`; a scanner outage fails the upload step as `(503)` in the run
 record. Action approve and bulk approve execute after the response, and the AI-action approval queue never executes.
+The regex location for `POST /api/v1/workspace/deliveries/:id/confirm` reads for 1200 s in both files: it reads the file, scans it and
+mails or uploads it in one request, and its one-use id is spent first, so a `504` would make the user send the file twice. The test
+below computes the longest case from the highest timeout an admin can set.
 Live audio waits at most 15 s, and the Highlight chunk route does not wait: its check runs in the worker afterwards.
 `tools/__tests__/nginx-scan-route-timeouts.test.mjs` fails when one of them drops below 100 s.
+
+**The convert worker has no location, on purpose.** nginx is not on its network, and file-service is its only caller. A conversion is part of
+a chat turn, so no conversion time limit shows up here.
 
 ---
 
@@ -409,7 +438,7 @@ crawler=$claw_crawler_claimed verdict=$claw_crawler_verdict
 | `probe`        | whether the scanner-probe rule matched  |
 | `limit`        | what the rate limit did                 |
 
-`claw_media` and `claw_oauth` carry the same new fields. **Add a new field before `crawler=`**: the fail2ban filters
+`claw_media`, `claw_oauth` and `claw_plugin_oauth` carry the same new fields. **Add a new field before `crawler=`**: the fail2ban filters
 anchor on the end of the line. The security watchdog reads both old and new lines.
 
 nginx also sends `X-Request-ID $request_id` to every service (server level, and again in every `location` that sets its

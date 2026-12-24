@@ -9,9 +9,12 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import { RabbitMQModule } from '@claw/shared-rabbitmq';
 import { EntitlementsModule, PermissionGuard } from '@claw/shared-entitlements';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import type { IncomingMessage } from 'node:http';
 
 import { PrismaModule } from '../infrastructure/database/prisma/prisma.module';
+import { PrismaService } from '../infrastructure/database/prisma/prisma.service';
+import { createPaygFinalizeStore } from '../infrastructure/payg/payg-finalize.store';
 import { RedisModule } from '../infrastructure/redis/redis.module';
 import { RedisService } from '../infrastructure/redis/redis.service';
 import { ENTITLEMENTS_TIMEOUT_MS } from '../common/constants';
@@ -19,6 +22,7 @@ import { ENTITLEMENTS_TIMEOUT_MS } from '../common/constants';
 import { AppConfig } from './config/app.config';
 
 import { AuthGuard } from './guards/auth.guard';
+import { AppLanguageInterceptor } from './interceptors/app-language.interceptor';
 import { ClientSurfaceInterceptor } from './interceptors/client-surface.interceptor';
 import { RolesGuard } from './guards/roles.guard';
 import { GlobalExceptionFilter } from './filters/global-exception.filter';
@@ -34,6 +38,7 @@ import { ChatMessagesModule } from '../modules/chat-messages/chat-messages.modul
 import { ContextReceiptsModule } from '../modules/context-receipts/context-receipts.module';
 import { ContextPreviewModule } from '../modules/context-preview/context-preview.module';
 import { AccountDeletionModule } from '../modules/account-deletion/account-deletion.module';
+import { chatSettingsRegistry } from '../modules/tunable-settings/settings/chat.settings';
 import { TunableSettingsModule } from '../modules/tunable-settings/tunable-settings.module';
 
 @Module({
@@ -86,10 +91,27 @@ import { TunableSettingsModule } from '../modules/tunable-settings/tunable-setti
     // against, by CLASS token, so a manager injects `private readonly payg:
     // PaygMeter` and a missing provider is a boot error rather than a silent
     // `undefined` that skips metering everywhere.
-    EntitlementsModule.forRoot({
-      authServiceUrl: AppConfig.get().AUTH_SERVICE_URL,
-      interServiceToken: AppConfig.get().INTER_SERVICE_AUTH_TOKEN,
-      timeoutMs: ENTITLEMENTS_TIMEOUT_MS,
+    EntitlementsModule.forRootAsync({
+      imports: [TunableSettingsModule],
+      inject: [CachedSettingsReader, PrismaService],
+      // The settle-retry numbers are registry settings (rule 76): read on every use, so an edit applies at once.
+      useFactory: (reader: CachedSettingsReader, prisma: PrismaService) => ({
+        authServiceUrl: AppConfig.get().AUTH_SERVICE_URL,
+        interServiceToken: AppConfig.get().INTER_SERVICE_AUTH_TOKEN,
+        timeoutMs: ENTITLEMENTS_TIMEOUT_MS,
+        finalizeRetryBaseDelayMs: () =>
+          reader.get(chatSettingsRegistry.settings.paygFinalizeRetryBaseDelayMs),
+        finalizeRetryMaxDelayMs: () =>
+          reader.get(chatSettingsRegistry.settings.paygFinalizeRetryMaxDelayMs),
+        finalizeRetryMaxPending: () =>
+          reader.get(chatSettingsRegistry.settings.paygFinalizeRetryMaxPending),
+        finalizeReplayIntervalMs: () =>
+          reader.get(chatSettingsRegistry.settings.paygFinalizeReplayIntervalMs),
+        finalizeReplayBatchSize: () =>
+          reader.get(chatSettingsRegistry.settings.paygFinalizeReplayBatchSize),
+        // Settles auth-service has not confirmed survive a restart (shared-entitlements PaygFinalizeStore).
+        finalizeStore: createPaygFinalizeStore(prisma),
+      }),
     }),
     PrismaModule,
     RedisModule,
@@ -149,6 +171,11 @@ import { TunableSettingsModule } from '../modules/tunable-settings/tunable-setti
       // Attributes every request's model calls to the app in its token (analytics only).
       provide: APP_INTERCEPTOR,
       useClass: ClientSurfaceInterceptor,
+    },
+    {
+      // The work log of every chat surface is written in the language the app is shown in.
+      provide: APP_INTERCEPTOR,
+      useClass: AppLanguageInterceptor,
     },
     {
       provide: APP_GUARD,

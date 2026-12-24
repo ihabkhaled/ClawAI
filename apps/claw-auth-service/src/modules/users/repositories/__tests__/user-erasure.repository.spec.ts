@@ -11,6 +11,7 @@ function fakeTransaction() {
   });
   return {
     tokenUsageLedger: model(),
+    tokenCallCharge: model(),
     featureUsageRecord: model(),
     entitlementInboxEvent: model(),
     creditFreeAllowanceUsage: model(),
@@ -40,6 +41,7 @@ describe('UserErasureRepository', () => {
 
     for (const table of [
       tx.tokenUsageLedger,
+      tx.tokenCallCharge,
       tx.featureUsageRecord,
       tx.entitlementInboxEvent,
       tx.creditFreeAllowanceUsage,

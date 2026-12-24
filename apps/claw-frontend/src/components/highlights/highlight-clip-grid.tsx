@@ -1,5 +1,5 @@
 import { HighlightClipStatus } from '@claw/shared-types';
-import { Upload } from 'lucide-react';
+import { Send, Upload } from 'lucide-react';
 
 import { HighlightAutoUploadNote } from '@/components/highlights/highlight-auto-upload-note';
 import { HighlightClipCard } from '@/components/highlights/highlight-clip-card';
@@ -48,9 +48,22 @@ export function HighlightClipGrid({ page, job }: HighlightClipGridProps): React.
               {t('highlights.publication.uploadAll')}
             </Button>
           ) : null}
+          {page.tiktok.canPost && hasReady ? (
+            <Button
+              variant="outline"
+              className="gap-1"
+              onClick={() => page.tiktok.open({ clipId: null })}
+            >
+              <Send className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />
+              {t('highlights.tiktok.postAll')}
+            </Button>
+          ) : null}
         </div>
         {page.access.canCreate && hasReady && needsOwnYoutubeChannel(job) ? (
           <HighlightOwnYoutubeNote t={t} />
+        ) : null}
+        {page.tiktok.needsOwnChannel && hasReady ? (
+          <p className="text-muted-foreground text-sm">{t('highlights.tiktok.ownChannelNeeded')}</p>
         ) : null}
         {job.autoUploadNote === null || job.autoUploadNote === undefined ? null : (
           <HighlightAutoUploadNote code={job.autoUploadNote} t={t} />
@@ -140,6 +153,9 @@ export function HighlightClipGrid({ page, job }: HighlightClipGridProps): React.
               isPlaying={page.playingClipId === clip.id}
               onPlay={page.setPlayingClipId}
               onUpload={(clipId) => page.openPublish({ clipId })}
+              onPostTiktok={
+                page.tiktok.canPost ? (clipId) => page.tiktok.open({ clipId }) : undefined
+              }
             />
           ))}
         </ul>

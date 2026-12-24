@@ -1,0 +1,51 @@
+/**
+ * Admin-screen texts of the slideshow settings, keyed by setting key, in all 13 locales. The
+ * worker never shows them; the frontend's registry-setting translations take them over.
+ */
+export const SLIDESHOW_SETTING_TRANSLATIONS = {
+  'convert.slideshow.audio.enabled': {
+    en: 'Allow adding a sound file to a video made from pictures.',
+    ar: 'السماح بإضافة ملف صوتي إلى فيديو مصنوع من صور.',
+    de: 'Hinzufügen einer Tondatei zu einem Video aus Bildern erlauben.',
+    es: 'Permitir añadir un archivo de sonido a un vídeo hecho con imágenes.',
+    fr: 'Autoriser l’ajout d’un fichier audio à une vidéo faite d’images.',
+    it: 'Consenti di aggiungere un file audio a un video creato da immagini.',
+    ja: '画像から作る動画に音声ファイルを追加することを許可します。',
+    pt: 'Permitir adicionar um arquivo de áudio a um vídeo feito de imagens.',
+    ru: 'Разрешить добавлять звуковой файл к видео из картинок.',
+    zh: '允许为图片制作的视频添加声音文件。',
+    fa: 'اجازه افزودن فایل صوتی به ویدیویی که از تصاویر ساخته شده است.',
+    hi: 'तस्वीरों से बने वीडियो में ध्वनि फ़ाइल जोड़ने दें।',
+    th: 'อนุญาตให้เพิ่มไฟล์เสียงในวิดีโอที่สร้างจากรูปภาพ',
+  },
+  'convert.slideshow.maxImages': {
+    en: 'Pictures one slideshow video may use.',
+    ar: 'عدد الصور المسموح بها في فيديو عرض الشرائح الواحد.',
+    de: 'Bilder, die ein Diashow-Video verwenden darf.',
+    es: 'Imágenes que puede usar un vídeo de diapositivas.',
+    fr: 'Images qu’une vidéo diaporama peut utiliser.',
+    it: 'Immagini che un video presentazione può usare.',
+    ja: 'スライドショー動画 1 本で使える画像の数。',
+    pt: 'Imagens que um vídeo de slides pode usar.',
+    ru: 'Сколько картинок может быть в одном видео-слайд-шоу.',
+    zh: '一个幻灯片视频可使用的图片数量。',
+    fa: 'تعداد تصاویری که یک ویدیوی اسلایدشو می‌تواند استفاده کند.',
+    hi: 'एक स्लाइड-शो वीडियो में कितनी तस्वीरें हो सकती हैं।',
+    th: 'จำนวนรูปภาพที่ใช้ได้ในวิดีโอสไลด์โชว์หนึ่งรายการ',
+  },
+  'convert.slideshow.minSecondsPerImage': {
+    en: 'Shortest time a picture may show; a request that needs less is refused.',
+    ar: 'أقصر مدة لعرض الصورة؛ يُرفض أي طلب يحتاج إلى أقل منها.',
+    de: 'Kürzeste Anzeigedauer eines Bildes; Anfragen, die weniger brauchen, werden abgelehnt.',
+    es: 'Tiempo mínimo que se muestra una imagen; se rechaza una petición que necesite menos.',
+    fr: 'Durée minimale d’affichage d’une image ; une demande exigeant moins est refusée.',
+    it: 'Tempo minimo di visualizzazione di un’immagine; se ne serve meno, la richiesta è rifiutata.',
+    ja: '画像の最短表示時間。これより短くする必要があるリクエストは拒否されます。',
+    pt: 'Tempo mínimo de exibição de uma imagem; um pedido que precise de menos é recusado.',
+    ru: 'Наименьшее время показа картинки; запрос, которому нужно меньше, отклоняется.',
+    zh: '每张图片的最短显示时间；需要更短时间的请求会被拒绝。',
+    fa: 'کوتاه‌ترین زمان نمایش هر تصویر؛ درخواستی که کمتر بخواهد رد می‌شود.',
+    hi: 'तस्वीर दिखने का न्यूनतम समय; इससे कम माँगने वाला अनुरोध अस्वीकार होता है।',
+    th: 'เวลาขั้นต่ำที่แสดงรูปภาพหนึ่งรูป คำขอที่ต้องใช้น้อยกว่านี้จะถูกปฏิเสธ',
+  },
+} as const;

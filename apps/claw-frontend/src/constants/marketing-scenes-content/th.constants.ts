@@ -53,8 +53,8 @@ export const TH_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'เชื่อมต่อเครื่องมือของคุณเพื่อให้ AI ทำงานกับมันได้',
     },
     [MarketingSceneId.BILLING_PLANS]: {
-      alt: 'หน้าการเรียกเก็บเงินที่แสดงแพ็กเกจที่มีและแพ็กเกจปัจจุบัน',
-      caption: 'แพ็กเกจชัดเจน และคุณเห็นเสมอว่าใช้แพ็กเกจใดอยู่',
+      alt: 'หน้าการเรียกเก็บเงินที่แสดงแพ็กเกจพร้อมราคาและขีดจำกัด',
+      caption: 'แพ็กเกจชัดเจน เห็นราคาและขีดจำกัดเทียบกันได้',
     },
     [MarketingSceneId.PLAN_OVERVIEW]: {
       alt: 'หน้าแพ็กเกจที่แสดงสิ่งที่แพ็กเกจของคุณรวมอยู่และคุณใช้ไปแล้วเท่าใด',
@@ -84,10 +84,6 @@ export const TH_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: 'การ์ดทัวร์ผลิตภัณฑ์แบบสั้นที่เปิดบนหน้าแชต ชี้ไปที่ฟีเจอร์หนึ่ง',
       caption: 'ทัวร์สั้น ๆ พาคุณรู้จักแอป',
     },
-    [MarketingSceneId.DASHBOARD]: {
-      alt: 'แดชบอร์ดของ ClawAI ที่แสดงภาพรวมกิจกรรมและการใช้งานล่าสุดของคุณ',
-      caption: 'พื้นที่ทำงานของคุณในพริบตาเดียว',
-    },
     [MarketingSceneId.OBSERVABILITY_CONSUMPTION]: {
       alt: 'มุมมอง Observability สำหรับผู้ดูแลระบบ แท็บการใช้ทรัพยากร พร้อมกราฟแสดงปริมาณการใช้โมเดล',
       caption: 'ผู้ดูแลระบบดูการใช้ทรัพยากรได้ในรูปกราฟ',
@@ -96,10 +92,6 @@ export const TH_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: 'บทสนทนาแชตของ ClawAI บนหน้าจอโทรศัพท์',
       caption: 'แชตเดิม บนโทรศัพท์ของคุณ',
     },
-    [MarketingSceneId.MOBILE_DASHBOARD]: {
-      alt: 'แดชบอร์ดของ ClawAI บนหน้าจอโทรศัพท์',
-      caption: 'แดชบอร์ดของคุณพอดีกับหน้าจอเล็กด้วย',
-    },
     [MarketingSceneId.LINKS_WATCHED_VIDEO]: {
       alt: 'แชต ClawAI ที่วางลิงก์ YouTube ของวิดีโอ NASA เรื่องอุปราคา มีภาพตัวอย่างและความยาว บันทึกการทำงานว่าอ่าน ดาวน์โหลด และถอดเสียง และคำตอบที่อธิบายภาพเคลื่อนไหวพร้อมเวลา',
       caption: 'เมื่อถามว่าบนจอมีอะไร ClawAI จะดาวน์โหลดวิดีโอ ดู แล้วตอบพร้อมเวลา',
@@ -107,6 +99,14 @@ export const TH_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
     [MarketingSceneId.LINKS_CAPTIONS_ANSWER]: {
       alt: 'แชต ClawAI ที่วางลิงก์ YouTube พร้อมสรุปเรื่องจันทรุปราคาแบบระบุเวลา ซึ่งบอกว่าไม่ได้ดาวน์โหลดวิดีโอ และข้อความมาจากบทถอดเสียงกับคำอธิบาย',
       caption: 'สรุปได้จากคำบรรยายและคำอธิบาย โดยไม่ต้องดาวน์โหลดวิดีโอ',
+    },
+    [MarketingSceneId.FILES_CONVERTED]: {
+      alt: 'แชต ClawAI ที่แนบไฟล์ PDF สองไฟล์ไปกับคำขอ «merge both» และคำตอบคือไฟล์ PDF ที่เสร็จแล้วหนึ่งไฟล์ พร้อมปุ่มเปิดและดาวน์โหลด',
+      caption: 'แนบ PDF สองไฟล์ ขอให้รวมกัน แล้วรับไฟล์เดียวกลับมา',
+    },
+    [MarketingSceneId.FILES_SCAN_TO_SHEET]: {
+      alt: 'แชต ClawAI ที่แนบรูปถ่ายตารางที่พิมพ์ไว้ไปกับคำขอ «to excel» และคำตอบคือสเปรดชีตที่เสร็จแล้ว พร้อมปุ่มดาวน์โหลดและโน้ตบอกเซลล์ที่ควรตรวจ',
+      caption: 'ถ่ายรูปตาราง ขอเป็น Excel แล้วดูว่าควรตรวจเซลล์ไหน',
     },
   },
 };

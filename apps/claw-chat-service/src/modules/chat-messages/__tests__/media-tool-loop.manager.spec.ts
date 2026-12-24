@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ImageMaskRefusalCode } from '../../../common/enums';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
 import { ToolChoiceMode } from '../../../common/enums/tool-choice-mode.enum';
 import type { CachedSettingsReader } from '@claw/shared-settings';
@@ -10,6 +11,7 @@ import {
   createSettingsReader,
   storedRow,
 } from '../../tunable-settings/__tests__/support/settings-reader.helper';
+import { IMAGE_MASK_REFUSAL_TEXT_BY_CODE } from '../constants/image-mask-refusal.constants';
 import { MEDIA_TOOL_NAME } from '../constants/media-tools.constants';
 import { MediaKind } from '../enums/media-kind.enum';
 import { MediaToolLoopManager } from '../managers/media-tool-loop.manager';
@@ -506,6 +508,29 @@ describe('MediaToolLoopManager', () => {
     expect(planRefusal).not.toHaveBeenCalled();
   });
 
+  it('a monthly plan limit stops at once: one provider, no second start, never "top up"', async () => {
+    gateway.awaitMedia.mockResolvedValue({
+      state: 'failed',
+      snapshot: { id: 'gen-1', status: 'FAILED', errorCode: 'PROVIDER_COST_BUDGET_EXCEEDED' },
+    });
+    const { manager, planRefusal } = setup();
+    const { callModel, rounds } = modelReplying(
+      response('', [call(MediaKind.IMAGE, 'c1', { prompt: 'fox' })]),
+      response('', [call(MediaKind.IMAGE, 'c2', { prompt: 'fox again' })]),
+      response('The monthly plan limit is reached.'),
+    );
+    await manager.run({
+      context: context(),
+      executionOptions: undefined,
+      callModel,
+      planRefusal,
+    });
+    expect(gateway.startMedia).toHaveBeenCalledTimes(1);
+    const toolResult = rounds[1]?.context.toolTurns?.[0]?.results[0];
+    expect(toolResult?.content).toContain('"code":"PLAN_LIMIT"');
+    expect(toolResult?.content).not.toContain('top up');
+  });
+
   it('a plan refusal from the media service on a clear single-lane request shows the upgrade notice', async () => {
     gateway.startMedia.mockResolvedValue({ ok: false, reason: 'PLAN', status: 403 });
     const { manager, planRefusal, refusal } = setup();
@@ -769,7 +794,7 @@ describe('MediaToolLoopManager', () => {
     expect(result.mediaGenerations?.[0]?.status).toBe('failed');
   });
 
-  it('video has two cloud providers: GEMINI then GROK', async () => {
+  it('video has two cloud providers: GROK then GEMINI', async () => {
     gateway.awaitMedia
       .mockResolvedValueOnce({
         state: 'failed',
@@ -782,7 +807,7 @@ describe('MediaToolLoopManager', () => {
       response('ok'),
     );
     await manager.run({ context: context(), executionOptions: undefined, callModel, planRefusal });
-    expect(providersStarted()).toEqual(['VIDEO_GEMINI', 'VIDEO_GROK']);
+    expect(providersStarted()).toEqual(['VIDEO_GROK', 'VIDEO_GEMINI']);
   });
 
   it('credit errors stop at once: no second provider is tried', async () => {
@@ -1121,6 +1146,51 @@ describe('MediaToolLoopManager', () => {
       expect(rounds[1]?.context.toolTurns?.[0]?.results[0]?.content).toContain('NO_MODEL');
     });
 
+    it('never reads the picker catalog for audio: speech goes to AUDIO_AUTO even when the catalog lists OpenAI speech', async () => {
+      const catalog = catalogOf([{ provider: 'AUDIO_OPENAI', model: 'gpt-4o-mini-tts' }]);
+      const loop = manager(catalog);
+      const { callModel } = modelReplying(
+        response('', [
+          call(MediaKind.AUDIO, 'c1', { prompt: 'hello', voice: 'rex', language: 'ar-EG' }),
+        ]),
+        response('ok'),
+      );
+      await loop.run({
+        context: contextSaying('say hello as audio'),
+        executionOptions: undefined,
+        callModel,
+        planRefusal: vi.fn(),
+      });
+      expect(providers()).toEqual(['AUDIO_AUTO']);
+      expect(gateway.startMedia.mock.calls[0]?.[0]).toMatchObject({
+        model: 'auto',
+        voice: 'rex',
+        language: 'ar-EG',
+      });
+      expect((catalog as unknown as { candidates: unknown }).candidates).not.toHaveBeenCalled();
+    });
+
+    it('sends music to Gemini with no model, so image-service picks Lyria 4 and the backup', async () => {
+      const loop = manager(catalogOf([{ provider: 'AUDIO_OPENAI', model: 'gpt-4o-mini-tts' }]));
+      const { callModel } = modelReplying(
+        response('', [
+          call(MediaKind.AUDIO, 'c1', { prompt: 'a calm tune', kind: 'MUSIC', instrumental: true }),
+        ]),
+        response('ok'),
+      );
+      await loop.run({
+        context: contextSaying('make a calm instrumental song'),
+        executionOptions: undefined,
+        callModel,
+        planRefusal: vi.fn(),
+      });
+      expect(providers()).toEqual(['AUDIO_GEMINI']);
+      expect(gateway.startMedia.mock.calls[0]?.[0]).toMatchObject({
+        audioKind: 'MUSIC',
+        instrumental: true,
+      });
+    });
+
     it('honors an audio model the user named, resolved by the catalog', async () => {
       const loop = manager(
         catalogOf([{ provider: 'AUDIO_GEMINI', model: 'other' }], {
@@ -1197,5 +1267,97 @@ describe('MediaToolLoopManager', () => {
       });
       expect(gateway.startMedia).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('MediaToolLoopManager content-check refusals', () => {
+  beforeEach(() => {
+    gateway.startMedia.mockReset();
+    gateway.awaitMedia.mockReset().mockResolvedValue(DONE);
+  });
+
+  const cases = [MediaKind.IMAGE, MediaKind.VIDEO, MediaKind.AUDIO].flatMap((kind) =>
+    [ImageMaskRefusalCode.CONTENT_NOT_ALLOWED, ImageMaskRefusalCode.CONTENT_CHECK_UNAVAILABLE].map(
+      (code) => ({ kind, code }),
+    ),
+  );
+
+  it.each(cases)(
+    'answers a $kind refused with $code by its notice, and tries nothing else',
+    async ({ kind, code }) => {
+      gateway.startMedia.mockResolvedValue({
+        ok: false,
+        reason: 'REJECTED',
+        status: 422,
+        contentRefusal: code,
+      });
+      const { manager, planRefusal } = setup();
+      const { callModel } = modelReplying(
+        response('', [
+          call(kind, 'c1', { prompt: 'neutral words' }),
+          call(kind, 'c2', { prompt: 'more neutral words' }),
+        ]),
+      );
+      const result = await manager.run({
+        context: context(),
+        executionOptions: undefined,
+        callModel,
+        planRefusal,
+      });
+      expect(result.imageMaskRefusal).toEqual({ code });
+      expect(result.content).toBe(IMAGE_MASK_REFUSAL_TEXT_BY_CODE.get(code));
+      expect(result.toolCalls).toBeUndefined();
+      expect(result.mediaGenerations).toBeUndefined();
+      expect(gateway.startMedia).toHaveBeenCalledTimes(1);
+      expect(callModel).toHaveBeenCalledTimes(1);
+      expect(planRefusal).not.toHaveBeenCalled();
+    },
+  );
+
+  it('reports the code from the direct path of a model that cannot call tools', async () => {
+    gateway.startMedia.mockResolvedValue({
+      ok: false,
+      reason: 'REJECTED',
+      status: 422,
+      contentRefusal: ImageMaskRefusalCode.CONTENT_NOT_ALLOWED,
+    });
+    const { manager } = setup();
+    const direct = await manager.generateDirect(context(), undefined);
+    expect(direct.contentRefusal).toBe(ImageMaskRefusalCode.CONTENT_NOT_ALLOWED);
+    expect(direct.generations).toEqual([]);
+    expect(gateway.startMedia).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('MediaToolLoopManager refusal after something was already made', () => {
+  beforeEach(() => {
+    gateway.startMedia.mockReset();
+    gateway.awaitMedia.mockReset().mockResolvedValue(DONE);
+  });
+
+  it.each([
+    ImageMaskRefusalCode.CONTENT_NOT_ALLOWED,
+    ImageMaskRefusalCode.CONTENT_CHECK_UNAVAILABLE,
+  ])('says %s stopped only the rest, never that nothing was made or charged', async (code) => {
+    gateway.startMedia
+      .mockResolvedValueOnce(STARTED)
+      .mockResolvedValue({ ok: false, reason: 'REJECTED', status: 422, contentRefusal: code });
+    const { manager, planRefusal } = setup();
+    const { callModel } = modelReplying(
+      response('', [
+        call(MediaKind.IMAGE, 'c1', { prompt: 'neutral words' }),
+        call(MediaKind.AUDIO, 'c2', { prompt: 'more neutral words' }),
+      ]),
+    );
+    const result = await manager.run({
+      context: context(),
+      executionOptions: undefined,
+      callModel,
+      planRefusal,
+    });
+    expect(result.mediaGenerations).toHaveLength(1);
+    expect(result.imageMaskRefusal).toEqual({ code, afterResult: true });
+    expect(result.content).not.toMatch(/nothing/iu);
+    expect(result.content).not.toBe(IMAGE_MASK_REFUSAL_TEXT_BY_CODE.get(code));
   });
 });

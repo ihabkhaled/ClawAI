@@ -213,36 +213,36 @@ model LiveStream {
 
 /// One shared processing pipeline. At most one active run per processingKey (activeKey emulates a partial unique).
 model LiveProcessingRun {
-  id               String        @id @default(cuid())
-  streamId         String        @map("stream_id")
-  processingKey    String        @map("processing_key")
+  id                    String        @id @default(cuid())
+  streamId              String        @map("stream_id")
+  processingKey         String        @map("processing_key")
   /// Equals processingKey while the run is PENDING/ACTIVE/DELAYED/STOPPING, NULL otherwise.
-  activeKey        String?       @unique @map("active_key")
-  mode             LiveMode
-  pipelineVersion  Int           @map("pipeline_version")
-  status           LiveRunStatus @default(PENDING)
+  activeKey             String?       @unique @map("active_key")
+  mode                  LiveMode
+  pipelineVersion       Int           @map("pipeline_version")
+  status                LiveRunStatus @default(PENDING)
   /// Fencing token: bumped on every lease claim; every worker write must match it.
-  generation       Int           @default(0)
-  leaseOwner       String?       @map("lease_owner")
-  leaseExpiresAt   DateTime?     @map("lease_expires_at")
+  generation            Int           @default(0)
+  leaseOwner            String?       @map("lease_owner")
+  leaseExpiresAt        DateTime?     @map("lease_expires_at")
   /// Media time (epoch ms) of the last committed chunk end — the durable checkpoint.
-  checkpointAt     BigInt?       @map("checkpoint_at")
-  nextSegmentSeq   Int           @default(0) @map("next_segment_seq")
-  lastCommitAt     DateTime?     @map("last_commit_at")
+  checkpointAt          BigInt?       @map("checkpoint_at")
+  nextSegmentSeq        Int           @default(0) @map("next_segment_seq")
+  lastCommitAt          DateTime?     @map("last_commit_at")
   /// When the current worker last delivered a result (a heard or silent chunk). Cleared on every claim.
   /// Viewers are billed only while this is fresh: `lastCommitAt` moves on every lease renewal.
-  lastWorkAt       DateTime?     @map("last_work_at")
+  lastWorkAt            DateTime?     @map("last_work_at")
   /// When the current unbroken stretch of delivered results began. No second before it is billed.
-  workingSince     DateTime?     @map("working_since")
-  failureCode      String?       @map("failure_code")
+  workingSince          DateTime?     @map("working_since")
+  failureCode           String?       @map("failure_code")
   /// BROWSER_CAPTURE runs only: the one viewer session allowed to push tab audio into this run.
-  captureSessionId String?       @map("capture_session_id")
-  startedAt        DateTime      @default(now()) @map("started_at")
+  captureSessionId      String?       @map("capture_session_id")
+  startedAt             DateTime      @default(now()) @map("started_at")
   /// Seconds of a recorded video this run has transcribed (RECORDED runs; drives summary billing).
-  processedMediaSeconds Int      @default(0) @map("processed_media_seconds")
-  endedAt          DateTime?     @map("ended_at")
-  createdAt        DateTime      @default(now()) @map("created_at")
-  updatedAt        DateTime      @updatedAt @map("updated_at")
+  processedMediaSeconds Int           @default(0) @map("processed_media_seconds")
+  endedAt               DateTime?     @map("ended_at")
+  createdAt             DateTime      @default(now()) @map("created_at")
+  updatedAt             DateTime      @updatedAt @map("updated_at")
 
   stream    LiveStream              @relation(fields: [streamId], references: [id], onDelete: Cascade)
   segments  LiveTranscriptSegment[]
@@ -482,36 +482,36 @@ enum LiveOwedOutcome {
 model LiveOwedCharge {
   /// The ledger key (`live:<session>:<block>`, the Highlight charge key, or the Enhance request id)
   /// and the auth requestId.
-  chargeKey       String           @id @map("charge_key")
-  userId          String           @map("user_id")
+  chargeKey        String           @id @map("charge_key")
+  userId           String           @map("user_id")
   /// PaygSurface.
-  surface         String
-  workflow        String?
+  surface          String
+  workflow         String?
   /// Live: the session and run (plain ids, they may be deleted). Null for Highlight.
-  sessionId       String?          @map("session_id")
-  runId           String?          @map("run_id")
-  seconds         Int              @default(0)
+  sessionId        String?          @map("session_id")
+  runId            String?          @map("run_id")
+  seconds          Int              @default(0)
   /// "YYYY-MM" the seconds were delivered in (their free allowance).
-  usageMonth      String?          @map("usage_month")
+  usageMonth       String?          @map("usage_month")
   /// Null until the plan could be read and the price decided. Always null for a token-priced call.
-  microUsd        BigInt?          @map("micro_usd")
+  microUsd         BigInt?          @map("micro_usd")
   /// A token-priced call (Enhance): what the provider reported. auth prices it. Null otherwise.
-  provider        String?
-  model           String?
-  promptTokens    Int?             @map("prompt_tokens")
-  completionTokens Int?            @map("completion_tokens")
+  provider         String?
+  model            String?
+  promptTokens     Int?             @map("prompt_tokens")
+  completionTokens Int?             @map("completion_tokens")
   /// Read only while unpriced: had the viewer approved paying, and what was left under the cap.
-  paidApproved    Boolean          @default(false) @map("paid_approved")
-  capLeftMicroUsd BigInt?          @map("cap_left_micro_usd")
+  paidApproved     Boolean          @default(false) @map("paid_approved")
+  capLeftMicroUsd  BigInt?          @map("cap_left_micro_usd")
   /// The auth hold being settled; null when none is held yet.
-  reservationId   String?          @map("reservation_id")
-  attempts        Int              @default(0)
-  nextAttemptAt   DateTime         @map("next_attempt_at")
+  reservationId    String?          @map("reservation_id")
+  attempts         Int              @default(0)
+  nextAttemptAt    DateTime         @map("next_attempt_at")
   /// When auth first said the hold was gone with nothing debited. A new hold waits for a second look.
-  releasedSeenAt  DateTime?        @map("released_seen_at")
-  settledAt       DateTime?        @map("settled_at")
-  outcome         LiveOwedOutcome?
-  createdAt       DateTime         @default(now()) @map("created_at")
+  releasedSeenAt   DateTime?        @map("released_seen_at")
+  settledAt        DateTime?        @map("settled_at")
+  outcome          LiveOwedOutcome?
+  createdAt        DateTime         @default(now()) @map("created_at")
 
   @@index([settledAt, nextAttemptAt])
   @@index([userId])
@@ -774,6 +774,18 @@ enum HighlightPublicationStatus {
   CANCELLED
 }
 
+enum HighlightTiktokPostStatus {
+  QUEUED
+  POSTING
+  PROCESSING
+  PUBLISHED
+  FAILED
+  CANCELLED
+  OUTCOME_UNKNOWN
+
+  @@map("highlight_tiktok_post_status")
+}
+
 enum HighlightChargeKind {
   ANALYSIS
   MODEL
@@ -820,32 +832,32 @@ model HighlightJob {
   requestHash     String             @map("request_hash")
 
   /// PRIVATE: may carry a share token. Never returned, logged or sent in an event.
-  sourceUrl      String       @map("source_url")
-  sourceIdentity String       @map("source_identity")
-  platform       LivePlatform
+  sourceUrl       String              @map("source_url")
+  sourceIdentity  String              @map("source_identity")
+  platform        LivePlatform
   /// The canonical watch URL we built: the only URL a download tool receives. For an UPLOAD it is
   /// `upload:<id>`, never a link, and no download tool ever sees it.
-  watchUrl       String       @map("watch_url")
+  watchUrl        String              @map("watch_url")
   /// UPLOAD: the video is a file the user uploaded (`platform` then holds a placeholder, never shown).
-  sourceKind     HighlightSourceKind @default(LINK) @map("source_kind")
+  sourceKind      HighlightSourceKind @default(LINK) @map("source_kind")
   /// The `highlight_uploads` row an UPLOAD job reads. Unique: one upload feeds one job.
-  sourceUploadId String?             @unique @map("source_upload_id")
+  sourceUploadId  String?             @unique @map("source_upload_id")
   /// YouTube-link job: the channel id proven (videos.list) to own the video, set once by the API when
   /// the user's connected channel was checked against it (ADR-258). Never a link, never shown.
-  sourceChannelId String?     @map("source_channel_id")
-  title          String?
-  durationMs     Int          @map("duration_ms")
+  sourceChannelId String?             @map("source_channel_id")
+  title           String?
+  durationMs      Int                 @map("duration_ms")
 
-  outputLanguage String              @map("output_language")
-  aspect         HighlightAspect
-  clipCount      Int                 @map("clip_count")
-  clipMinMs      Int                 @map("clip_min_ms")
-  clipMaxMs      Int                 @map("clip_max_ms")
-  categories     HighlightCategory[]
+  outputLanguage    String              @map("output_language")
+  aspect            HighlightAspect
+  clipCount         Int                 @map("clip_count")
+  clipMinMs         Int                 @map("clip_min_ms")
+  clipMaxMs         Int                 @map("clip_max_ms")
+  categories        HighlightCategory[]
   /// At most 500 characters of untrusted user text.
-  userNote       String?             @map("user_note")
+  userNote          String?             @map("user_note")
   /// ADR-270: how the user wants titles, descriptions, tags and translated captions worded.
-  styleInstructions String? @map("style_instructions")
+  styleInstructions String?             @map("style_instructions")
 
   visibility       HighlightVisibility @default(PRIVATE)
   autoUpload       Boolean             @default(false) @map("auto_upload")
@@ -914,6 +926,7 @@ model HighlightJob {
   candidates         HighlightCandidate[]
   clips              HighlightClip[]
   publications       HighlightPublication[]
+  tiktokPosts        HighlightTiktokPost[]
 
   @@unique([userId, idempotencyKey])
   @@index([userId, createdAt, id])
@@ -927,38 +940,38 @@ model HighlightJob {
 /// One video-file upload (ADR-254). The bytes live in `uploads/<id>/` on the upload volume, never a
 /// file name. Rows are metadata only and are kept two days so the daily cap can count them.
 model HighlightUpload {
-  id          String                @id @default(cuid())
-  userId      String                @map("user_id")
-  status      HighlightUploadStatus @default(UPLOADING)
+  id                  String                @id @default(cuid())
+  userId              String                @map("user_id")
+  status              HighlightUploadStatus @default(UPLOADING)
   /// mp4, mov, webm or mkv, as the browser named it. Checked against the content when it completes.
-  extension   String
-  sizeBytes   BigInt                @map("size_bytes")
-  chunkBytes  Int                   @map("chunk_bytes")
-  totalChunks Int                   @map("total_chunks")
+  extension           String
+  sizeBytes           BigInt                @map("size_bytes")
+  chunkBytes          Int                   @map("chunk_bytes")
+  totalChunks         Int                   @map("total_chunks")
   /// One bit per chunk, set with `set_bit` (bit n is chunk n, numbered from the right of each byte).
-  received    Bytes
+  received            Bytes
   /// A HighlightErrorCode, set with REJECTED.
-  failureCode String?               @map("failure_code")
+  failureCode         String?               @map("failure_code")
   /// What the check measured, set with READY.
-  durationMs  Int?                  @map("duration_ms")
-  width       Int?
-  height      Int?
-  sha256      String?
+  durationMs          Int?                  @map("duration_ms")
+  width               Int?
+  height              Int?
+  sha256              String?
   /// ADR-259: the API queues the check (status VALIDATING) with the caller's limits; the isolated worker claims it
   /// with a lease and a fence, scans the file with ClamAV, probes it, and reports READY (with `scannedAt`) or REJECTED.
-  checkMaxSeconds     Int?      @map("check_max_seconds")
-  checkMaxHeight      Int?      @map("check_max_height")
-  checkMaxBytes       BigInt?   @map("check_max_bytes")
-  checkQueuedAt       DateTime? @map("check_queued_at")
-  checkAttempts       Int       @default(0) @map("check_attempts")
-  checkGeneration     Int       @default(0) @map("check_generation")
-  checkLeaseOwner     String?   @map("check_lease_owner")
-  checkLeaseExpiresAt DateTime? @map("check_lease_expires_at")
-  checkRetryAt        DateTime? @map("check_retry_at")
+  checkMaxSeconds     Int?                  @map("check_max_seconds")
+  checkMaxHeight      Int?                  @map("check_max_height")
+  checkMaxBytes       BigInt?               @map("check_max_bytes")
+  checkQueuedAt       DateTime?             @map("check_queued_at")
+  checkAttempts       Int                   @default(0) @map("check_attempts")
+  checkGeneration     Int                   @default(0) @map("check_generation")
+  checkLeaseOwner     String?               @map("check_lease_owner")
+  checkLeaseExpiresAt DateTime?             @map("check_lease_expires_at")
+  checkRetryAt        DateTime?             @map("check_retry_at")
   /// Set only with READY: the moment the file passed the virus scan. A READY row without it is never handed out.
-  scannedAt           DateTime? @map("scanned_at")
-  createdAt   DateTime              @default(now()) @map("created_at")
-  updatedAt   DateTime              @default(now()) @map("updated_at")
+  scannedAt           DateTime?             @map("scanned_at")
+  createdAt           DateTime              @default(now()) @map("created_at")
+  updatedAt           DateTime              @default(now()) @map("updated_at")
 
   @@index([userId, createdAt])
   @@index([status, updatedAt])
@@ -1077,22 +1090,22 @@ model HighlightAsset {
 }
 
 model HighlightTranscriptSegment {
-  id       String                     @id @default(cuid())
-  jobId    String                     @map("job_id")
-  seq      Int
-  startMs  Int                        @map("start_ms")
-  endMs    Int                        @map("end_ms")
-  text     String
-  language String?
-  isLyric  Boolean                    @default(false) @map("is_lyric")
-  source   HighlightTranscriptSource?
-  timing   HighlightTranscriptTiming?
+  id        String                     @id @default(cuid())
+  jobId     String                     @map("job_id")
+  seq       Int
+  startMs   Int                        @map("start_ms")
+  endMs     Int                        @map("end_ms")
+  text      String
+  language  String?
+  isLyric   Boolean                    @default(false) @map("is_lyric")
+  source    HighlightTranscriptSource?
+  timing    HighlightTranscriptTiming?
   /// Optional word offsets, when a transcript gives them.
-  words    Json?
+  words     Json?
   /// Where the voice stops inside the chunk (`[{startMs,endMs}]`, source ms). Null = not measured.
-  pauses   Json?
+  pauses    Json?
   /// Inner full stops timed by forced alignment (`[{tail,stopMs,goMs}]`, ADR-247). Null = not aligned.
-  wordStops Json?                     @map("word_stops")
+  wordStops Json?                      @map("word_stops")
 
   job HighlightJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
 
@@ -1223,10 +1236,11 @@ model HighlightClip {
   createdAt    DateTime            @default(now()) @map("created_at")
   updatedAt    DateTime            @updatedAt @map("updated_at")
 
-  job        HighlightJob         @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  candidate  HighlightCandidate   @relation(fields: [candidateId], references: [id], onDelete: Cascade)
-  renditions HighlightRendition[]
-  edits      HighlightClipEdit[]
+  job         HighlightJob          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  candidate   HighlightCandidate    @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  renditions  HighlightRendition[]
+  edits       HighlightClipEdit[]
+  tiktokPosts HighlightTiktokPost[]
 
   @@unique([jobId, rank])
   @@map("highlight_clips")
@@ -1450,6 +1464,13 @@ model HighlightPublication {
   leaseExpiresAt         DateTime? @map("lease_expires_at")
   generation             Int       @default(0)
   publishedAt            DateTime? @map("published_at")
+  /// Scheduled publishing (ADR-313): when the video goes public. Null = as soon as it is uploaded.
+  /// It moves later when the upload starts too late.
+  publishAt              DateTime? @map("publish_at")
+  /// The gap kept when `publishAt` has to move.
+  scheduleGapMinutes     Int?      @map("schedule_gap_minutes")
+  /// Fingerprint of the requested schedule, never changed: a replayed Idempotency-Key must match it.
+  scheduleHash           String?   @map("schedule_hash")
   /// Set with a final status; cleared once the finished event is sent.
   finishedEventPendingAt DateTime? @map("finished_event_pending_at")
   createdAt              DateTime  @default(now()) @map("created_at")
@@ -1465,12 +1486,137 @@ model HighlightPublication {
   @@index([jobId])
   @@index([renditionId])
   @@index([accountId, status])
+  @@index([accountId, publishAt])
   @@index([finishedEventPendingAt])
   @@map("highlight_publications")
 }
 
 /// videos.insert calls per Pacific calendar day: the project-wide quota. `day` is built only by
 /// highlightQuotaDay (contracts) and is checked as YYYY-MM-DD in SQL.
+/// The TikTok app an administrator enters (ADR-314).
+model HighlightTiktokAppConfig {
+  id                 String   @id @default("singleton")
+  clientKey          String?  @map("client_key")
+  /// encryptWithAad(ENCRYPTION_KEY) with AAD bound to this row. Never returned or logged.
+  clientSecretCipher String?  @map("client_secret_cipher")
+  redirectUri        String?  @map("redirect_uri")
+  enabled            Boolean  @default(false)
+  /// TikTok audited the app. Until then only SELF_ONLY posts are accepted.
+  audited            Boolean  @default(false)
+  updatedBy          String?  @map("updated_by")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  @@map("highlight_tiktok_app_config")
+}
+
+model HighlightTiktokAccount {
+  id                    String                        @id @default(cuid())
+  userId                String                        @map("user_id")
+  /// TikTok's id of the account. One ClawAI user per TikTok account.
+  openId                String                        @unique @map("open_id")
+  nickname              String
+  /// encryptWithAad(ENCRYPTION_KEY) with AAD bound to user and account. Rotates on every refresh.
+  refreshTokenCipher    String                        @map("refresh_token_cipher")
+  status                HighlightYoutubeAccountStatus @default(ACTIVE)
+  /// Compare-and-set version and short lease: one refresh at a time across replicas.
+  tokenVersion          Int                           @default(0) @map("token_version")
+  refreshLeaseExpiresAt DateTime?                     @map("refresh_lease_expires_at")
+  createdAt             DateTime                      @default(now()) @map("created_at")
+  updatedAt             DateTime                      @updatedAt @map("updated_at")
+
+  posts HighlightTiktokPost[]
+
+  @@index([userId])
+  @@map("highlight_tiktok_accounts")
+}
+
+model HighlightTiktokPost {
+  id             String                    @id @default(cuid())
+  jobId          String                    @map("job_id")
+  clipId         String                    @map("clip_id")
+  renditionId    String                    @map("rendition_id")
+  /// The video file that was held. A re-render points the rendition at another one.
+  assetId        String                    @map("asset_id")
+  aspect         HighlightRenditionAspect
+  accountId      String?                   @map("account_id")
+  userId         String                    @map("user_id")
+  /// Kept when the account is disconnected, so the daily cap cannot be reset by reconnecting.
+  openId         String                    @map("open_id")
+  status         HighlightTiktokPostStatus @default(QUEUED)
+  /// "renditionId:openId", cleared only when the post is FAILED or CANCELLED.
+  activeKey      String?                   @unique @map("active_key")
+  idempotencyKey String                    @map("idempotency_key")
+  /// sha256 of the create request: the same key with another hash is a 409.
+  requestHash    String                    @map("request_hash")
+
+  /// Exactly what the user approved.
+  title          String
+  privacyLevel   String   @map("privacy_level")
+  allowComment   Boolean  @map("allow_comment")
+  allowDuet      Boolean  @map("allow_duet")
+  allowStitch    Boolean  @map("allow_stitch")
+  yourBrand      Boolean  @map("your_brand")
+  brandedContent Boolean  @map("branded_content")
+  consentVersion String   @map("consent_version")
+  consentedAt    DateTime @map("consented_at")
+  durationMs     Int      @map("duration_ms")
+
+  /// When ClawAI posts it. TikTok has no scheduler.
+  publishAt  DateTime  @map("publish_at")
+  /// The clip file is never held past this.
+  holdUntil  DateTime  @map("hold_until")
+  heldBytes  BigInt    @map("held_bytes")
+  /// Set once the held file exists.
+  heldAt     DateTime? @map("held_at")
+  /// Set once the held file is deleted.
+  releasedAt DateTime? @map("released_at")
+
+  /// Written before the init call: from then on TikTok may have the post.
+  initStartedAt DateTime? @map("init_started_at")
+  publishId     String?   @map("publish_id")
+  postId        String?   @map("post_id")
+  pullExpiresAt DateTime? @map("pull_expires_at")
+
+  errorCode      String?   @map("error_code")
+  failReason     String?   @map("fail_reason")
+  attempts       Int       @default(0)
+  nextAttemptAt  DateTime? @map("next_attempt_at")
+  leaseOwner     String?   @map("lease_owner")
+  leaseExpiresAt DateTime? @map("lease_expires_at")
+  generation     Int       @default(0)
+  publishedAt    DateTime? @map("published_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  job     HighlightJob            @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  clip    HighlightClip           @relation(fields: [clipId], references: [id], onDelete: Cascade)
+  account HighlightTiktokAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, idempotencyKey, renditionId])
+  @@index([status, publishAt])
+  @@index([openId, status])
+  @@index([userId, createdAt])
+  @@index([jobId])
+  @@index([clipId])
+  @@index([accountId])
+  @@index([releasedAt, status])
+  @@map("highlight_tiktok_posts")
+}
+
+/// One call that asked TikTok to post, for the daily limit and the spacing. It holds no user, job or
+/// TikTok id (only a hash of the account's), so deleting those resets nothing. Pruned after 24 hours.
+model HighlightTiktokSend {
+  /// "postId:attempt".
+  id      String   @id
+  openKey String   @map("open_key")
+  sentAt  DateTime @map("sent_at")
+
+  @@index([openKey, sentAt])
+  @@index([sentAt])
+  @@map("highlight_tiktok_sends")
+}
+
 model HighlightYoutubeQuotaDay {
   day         String   @id
   insertCount Int      @default(0) @map("insert_count")
@@ -1698,4 +1844,36 @@ model HighlightScannerHealth {
   checkedAt        DateTime  @map("checked_at")
 
   @@map("highlight_scanner_health")
+}
+
+/// Admin-tunable settings of this service (rule 76, ADR-295, ADR-300). The boot seeder inserts the
+/// registry defaults with ON CONFLICT DO NOTHING; an admin's value is never overwritten. The actor is
+/// an opaque auth-service user id with no foreign key.
+model TunableSetting {
+  id              String   @id @default(cuid())
+  key             String   @unique @db.VarChar(128)
+  value           String   @db.Text
+  version         Int      @default(1)
+  defaultHash     String?  @map("default_hash") @db.VarChar(64)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at")
+  updatedByUserId String?  @map("updated_by_user_id")
+
+  @@map("tunable_settings")
+}
+
+/// Append-only: one row per admin change or reset, written in the change's own transaction.
+model TunableSettingHistory {
+  id          String   @id @default(cuid())
+  key         String   @db.VarChar(128)
+  action      String   @db.VarChar(16)
+  oldValue    String?  @map("old_value") @db.Text
+  newValue    String?  @map("new_value") @db.Text
+  version     Int
+  reason      String   @db.VarChar(500)
+  actorUserId String?  @map("actor_user_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([key, createdAt])
+  @@index([actorUserId])
+  @@map("tunable_setting_history")
 }

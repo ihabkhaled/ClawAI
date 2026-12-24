@@ -20,6 +20,10 @@ describe('classifyGeminiModelKind', () => {
     expect(classifyGeminiModelKind(['generateAnswer'])).toBe('TOOL');
   });
 
+  it('classifies a createDecision-only model (gemini-decision-1) as DECISION, not TOOL', () => {
+    expect(classifyGeminiModelKind(['createDecision'])).toBe('DECISION');
+  });
+
   it('raises no objection when the method list is unknown or empty', () => {
     expect(classifyGeminiModelKind(undefined)).toBe('CHAT');
     expect(classifyGeminiModelKind([])).toBe('CHAT');

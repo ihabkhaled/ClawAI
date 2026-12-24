@@ -4,6 +4,8 @@
 // measured anything. None of them is a price: prices live in routing-service's
 // `ModelCostVersion` rows (rule 37 item 13). Declaration ownership: rules/12.
 
+import { GEMINI_DEDICATED_TRANSCRIPTION_MODEL } from './transcription.constants';
+
 /** Prefix of every transcription `requestId`: `transcription:${fileId}:${provider}`. */
 export const TRANSCRIPTION_PAYG_REQUEST_ID_PREFIX = 'transcription';
 
@@ -63,6 +65,10 @@ export const TRANSCRIPTION_PAYG_CHARS_PER_TOKEN = 4;
 export const TRANSCRIPTION_INSUFFICIENT_CREDIT_MESSAGE =
   'Not enough credit to transcribe this recording. Add credit, then upload it again.';
 
+/** The monthly money limit of the plan: credit does not lift it, so none is suggested. */
+export const TRANSCRIPTION_PLAN_LIMIT_MESSAGE =
+  "You have reached this month's usage limit of your plan, so this recording was not transcribed.";
+
 export const TRANSCRIPTION_CREDIT_CHECK_UNAVAILABLE_MESSAGE =
   'Audio transcription is temporarily unavailable because the credit check could not be completed. Try again later.';
 
@@ -74,7 +80,19 @@ export const TRANSCRIPTION_CREDIT_CHECK_UNAVAILABLE_MESSAGE =
  */
 export const TRANSCRIPTION_PAYG_PER_SECOND_PROVIDERS: readonly string[] = Object.freeze([
   'OPENAI',
+  'GROQ',
   'LOCAL',
+]);
+
+/**
+ * Models of a TOKEN-priced provider that are nevertheless priced per SECOND of input audio. The
+ * dedicated `gemini-transcribe-1` is a per-minute product (routing-service seed v22: one
+ * `audioPerUnitMicroUsd` row, audio in plus text out), and its Interactions answer carries no usage
+ * block, so settling it on tokens would only ever settle on a guess. Matched on the lower-cased key
+ * without a `models/` prefix.
+ */
+export const TRANSCRIPTION_PAYG_PER_SECOND_MODELS: readonly string[] = Object.freeze([
+  GEMINI_DEDICATED_TRANSCRIPTION_MODEL,
 ]);
 
 /** Axios error codes that mean the provider call timed out, not failed. */

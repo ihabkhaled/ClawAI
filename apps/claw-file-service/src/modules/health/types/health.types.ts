@@ -2,7 +2,7 @@ import { type HealthCheckStatus, type ServiceStatus } from '../../../common/enum
 
 /**
  * file-service `/health`. health-service's fan-out reads `services.clamav`
- * to drive the "Antivirus scanner" status component, so the key is a
+ * and `services.convertWorker` to drive their status components, so the keys are a
  * contract (see health-service's DEPENDENCY_PROBES). No host, port or error text.
  */
 export interface HealthStatus {
@@ -13,5 +13,10 @@ export interface HealthStatus {
     redis: ServiceStatus;
     /** clamd `zPING` → `PONG`. DOWN degrades, never fails, this service. */
     clamav: ServiceStatus;
+    /**
+     * The convert worker, which only this service can reach. DISABLED while an admin has conversions
+     * off (`convert.enabled`). DOWN degrades, never fails, this service.
+     */
+    convertWorker: ServiceStatus;
   };
 }

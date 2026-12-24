@@ -20,27 +20,27 @@ The image service orchestrates AI image generation across multiple providers (Op
 
 ### ImageGeneration
 
-| Column             | Type                  | Notes                                                                                      |
-| ------------------ | --------------------- | ------------------------------------------------------------------------------------------ |
-| id                 | String                | CUID primary key                                                                           |
-| userId             | String                | Requesting user                                                                            |
-| threadId           | String?               | Associated chat thread                                                                     |
-| userMessageId      | String?               | Triggering user message                                                                    |
-| assistantMessageId | String?               | Response message ID                                                                        |
-| prompt             | String                | User's image prompt                                                                        |
-| revisedPrompt      | String?               | Provider-revised prompt                                                                    |
-| provider           | String                | IMAGE_OPENAI, IMAGE_GEMINI, IMAGE_LOCAL                                                    |
-| model              | String                | gpt-image-1, gemini-2.5-flash-image, sdxl-turbo (older rows may hold the retired dall-e-3) |
-| width              | Int                   | Default 1024                                                                               |
-| height             | Int                   | Default 1024                                                                               |
-| quality            | String?               | Provider-specific quality                                                                  |
-| style              | String?               | Provider-specific style                                                                    |
-| status             | ImageGenerationStatus | QUEUED through COMPLETED/FAILED                                                            |
-| errorCode          | String?               | Error identifier                                                                           |
-| errorMessage       | String?               | Human-readable error                                                                       |
-| latencyMs          | Int?                  | Generation time                                                                            |
-| supersededById     | String? (indexed)     | Row that took this job over (AUTO fallback or retry-alternate); null on a chain head       |
-| paygReservationId  | String?               | Open PAYG hold of the running attempt; omitted from every read except stale recovery       |
+| Column             | Type                  | Notes                                                                                                                                     |
+| ------------------ | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| id                 | String                | CUID primary key                                                                                                                          |
+| userId             | String                | Requesting user                                                                                                                           |
+| threadId           | String?               | Associated chat thread                                                                                                                    |
+| userMessageId      | String?               | Triggering user message                                                                                                                   |
+| assistantMessageId | String?               | Response message ID                                                                                                                       |
+| prompt             | String                | User's image prompt                                                                                                                       |
+| revisedPrompt      | String?               | Provider-revised prompt                                                                                                                   |
+| provider           | String                | IMAGE_OPENAI, IMAGE_GEMINI, IMAGE_LOCAL                                                                                                   |
+| model              | String                | gpt-image-2.6-flare, gemini-nano-banana-2.1, sdxl-turbo (older rows may hold the retired dall-e-3, gpt-image-1 or gemini-2.5-flash-image) |
+| width              | Int                   | Default 1024                                                                                                                              |
+| height             | Int                   | Default 1024                                                                                                                              |
+| quality            | String?               | Provider-specific quality                                                                                                                 |
+| style              | String?               | Provider-specific style                                                                                                                   |
+| status             | ImageGenerationStatus | QUEUED through COMPLETED/FAILED                                                                                                           |
+| errorCode          | String?               | Error identifier                                                                                                                          |
+| errorMessage       | String?               | Human-readable error                                                                                                                      |
+| latencyMs          | Int?                  | Generation time                                                                                                                           |
+| supersededById     | String? (indexed)     | Row that took this job over (AUTO fallback or retry-alternate); null on a chain head                                                      |
+| paygReservationId  | String?               | Open PAYG hold of the running attempt; omitted from every read except stale recovery                                                      |
 
 `threadId` / `userMessageId` are filled from chat-service's dispatch since
 2026-09-25 (batch 10a); they were always null before. `assistantMessageId`
@@ -137,9 +137,10 @@ the image free, never double-charged).
 
 ## Provider Adapters
 
-### OpenAI GPT Image (`gpt-image-1`)
+### OpenAI GPT Image (`gpt-image-2.6-flare`)
 
-- `dall-e-3` is retired for new OpenAI keys ("The model 'dall-e-3' does not exist"). image-service's `IMAGE_MODEL_OPENAI`, routing-service's `IMAGE_MODEL_OPENAI`, and the frontend's `IMAGE_MODEL_OPTIONS` / `IMAGE_CAPABILITIES` must all name the same current model (`gpt-image-1`, fixed 2026-09-25).
+- `dall-e-3` is retired for new OpenAI keys ("The model 'dall-e-3' does not exist"). image-service's `IMAGE_MODEL_OPENAI`, routing-service's `IMAGE_MODEL_OPENAI`, and the frontend's `IMAGE_MODEL_OPTIONS` / `IMAGE_CAPABILITIES` must all name the same current model (`gpt-image-2.6-flare`; `gpt-image-1` closed 2026-10-23, so it is no longer a default anywhere).
+- 2026-12-24: the 2.6 models (`-flare` fast, `-sunburst` detail and edit) take the size as one of 1024x1024, 1536x1024 or 1024x1536 (the manager snaps to the nearest shape) and quality `high`, or `low` when asked (`<model>@low` price row). Flat per-image rows: $0.05268 high, $0.02472 low (OpenAI model page, read 2026-12-24); the 20% margin is auth-service's and is not added here. Edit input pictures are not billed separately (known under-charge).
 
 - Endpoint: POST `https://api.openai.com/v1/images/generations`
 - Supports: text-to-image, revised prompts, quality/style parameters
@@ -168,16 +169,17 @@ the image free, never double-charged).
 - The API key rides in the `x-goog-api-key` header, never in `?key=` — the shared HTTP client logs request URLs, so a query-string key used to write the Gemini key to the image-service log in plain text
 - Catalog model ids carry the `models/` prefix (`models/gemini-3-pro-image`); the adapter strips it before building the path (`normalizeGeminiModelId`)
 - The requested model is tried first, then `IMAGE_CAPABLE_MODELS` as fallback — needed because the `imagen-*` family in the catalog answers `404 NOT_FOUND` on this endpoint (**Imagen has been shut down in the Gemini API**; Google's own migration guide says to use `generateContent` on a `gemini-*-image` model instead) and because a retired/renamed model 400s. A safety block (`finishReason`/`promptFeedback.blockReason` in `GEMINI_SAFETY_FINISH_REASONS`) is NOT retried across candidates — every Gemini model would refuse the same prompt
-- Supports: text-to-image with reference images
+- Supports: text-to-image with reference images, up to 14 (`maxReferences`); with any picture attached the prompt uses the edit wording (`intent: 'edit'`). Default model `gemini-nano-banana-2.1` (1K $0.0336, 2K $0.0504, 4K $0.113). `gemini-2.5-flash-image` shuts down 2027-03-15 and is not a default.
 - Returns: inline base64 image data, `usageMetadata` for PAYG settlement
 
 ### xAI Grok Imagine
 
 - Endpoint: POST `https://api.x.ai/v1/images/generations` (no admin base URL configured — falls back to `XAI_DEFAULT_BASE_URL`)
-- Body: `{ model, prompt, n: 1, response_format: 'b64_json' }` — `size`, `quality`, `style` are OpenAI-only and never sent
+- Body: `{ model, prompt, n: 1, response_format: 'b64_json' }` — since 2026-12-24 the adapter also sends the 1K resolution and `quality: 'low'` when asked (xAI takes `quality` only on `grok-imagine-image-2.0`); the longest side is capped at 1024 because no 2K Grok row is priced; `style` is never sent
+- **Edit** (2026-12-24): `POST https://api.x.ai/v1/images/edits` with `{ model: 'grok-imagine-image', prompt, image: { type: 'image_url', url: <data URI> } }`, one picture, no mask; metered on the `grok-imagine-image-2.0` row ($0.04)
 - Response: `{ data: [{ b64_json, mime_type: "image/jpeg" }], usage: { cost_in_usd_ticks } }` — verified live against `grok-imagine-image`, `grok-imagine-image-2.0`, `grok-imagine-image-quality` on 2026-09-23
 - `usage.cost_in_usd_ticks` is a price, not a token count (1 tick = $1e-10; 200,000,000 = $0.02). It is carried as `providerCostTicks` and logged on the settlement line (`imageSettlement … heldMicroUsd=<our charge> providerCostTicks=<xAI>`) for reconciliation only — never billed from
-- Metered per image (routing seed v8, 2026-09-25): reserve `imageUnits: 1` against `GROK:grok-imagine-image` ($0.02) or `GROK:grok-imagine-image-2.0` ($0.08, top tier — no quality/resolution is sent, so xAI picks); finalize on images returned. `meteredImageModelKey` sends any OTHER Grok image model (`grok-imagine-image-quality`, a future id) to the dearest row, `grok-imagine-image-2.0`. Before v8 there was no row: routing's provider fallback priced Grok images at `grok-4`'s token rate and the zero-token finalize settled them at $0. No row at all → auth refuses `PAYG_MODEL_UNPRICED` (402 on the row), never a $0 image. Deploy routing before image-service
+- Metered per image (routing seed v8, 2026-09-25): reserve `imageUnits: 1` against `GROK:grok-imagine-image` ($0.02) or `GROK:grok-imagine-image-2.0` ($0.04, reconciled 2026-12-24 with the docs.grok.com models and pricing pages; the old $0.08 figure is gone); finalize on images returned. `grok-imagine-image-quality` meters on its own $0.05 row; a Grok image id with no row is refused (`IMAGE_MODEL_UNAVAILABLE`) before any hold, never charged on a cheaper row. Before v8 there was no row: routing's provider fallback priced Grok images at `grok-4`'s token rate and the zero-token finalize settled them at $0. No row at all → auth refuses `PAYG_MODEL_UNPRICED` (402 on the row), never a $0 image. Deploy routing before image-service
 
 ### Stable Diffusion (Local)
 
@@ -200,6 +202,7 @@ All paths are under `/api/v1`. Verified against the controllers 2026-09-25.
 | GET    | `/images/:id/events` (SSE)                       | Bearer header (`connectSse`)                        | `ImageGenerationOwnerGuard` → 404 before the stream opens | Live status events                                  |
 | POST   | `/internal/images/generate`                      | `Authorization: Service <INTER_SERVICE_AUTH_TOKEN>` | caller is trusted (chat-service)                          | Enqueue a generation                                |
 | GET    | `/internal/images/:generationId`                 | Service token                                       | —                                                         | Read any generation                                 |
+| GET    | `/internal/images/:generationId/stored-file`     | Service token                                       | `userId` in the query → 404                               | `{ fileId }` of the stored picture, or null         |
 | POST   | `/internal/images/:generationId/retry`           | Service token                                       | —                                                         | Retry                                               |
 | POST   | `/internal/images/:generationId/retry-alternate` | Service token                                       | —                                                         | Alternate-model retry                               |
 | GET    | `/internal/images/:generationId/events` (SSE)    | Service token                                       | —                                                         | Live status events                                  |
@@ -264,7 +267,9 @@ A reference image comes from chat-service as base64 **plus**
    (chain-terminal). It never silently generates without the reference.
 4. A caller that sends bare base64 with no `referenceFileId` gets it used on
    that send only; nothing is stored.
-5. Used by Gemini (native) and Stable Diffusion (img2img); OpenAI / xAI ignore it.
+5. Used by Gemini (native, up to 14 pictures), OpenAI (edits endpoint, one picture, optional mask), xAI Grok (edits endpoint, one picture) and Stable Diffusion (img2img); ComfyUI ignores it and is refused.
+6. More than one picture (2026-12-24): the generate body takes `additionalReferences` (`{base64, mimeType?, fileId?}`, at most 5). They are stored as extra `REFERENCE` assets and read back in order on a retry. The count is checked before any hold against the smaller of the provider's limit and the admin setting `media.image.referenceMax` (default 4); over it answers `IMAGE_TOO_MANY_REFERENCES` (chain-terminal), and the AUTO fallback skips providers whose limit is lower than the count.
+7. Size and quality: the manager clamps the longest side to `media.image.maxSide` (default 2048), then fits it to the provider (OpenAI snaps to three shapes, Grok is capped at 1024). chat-service's `generate_image` tool passes `size` and `quality` (`standard` or `low`) to every provider.
 
 ## Cancellation (`POST /images/:id/cancel`, 2026-09-25)
 
@@ -402,6 +407,18 @@ auto-fallback chain is a continuation of an entry that already passed.
 chat-service checks the same gate first and turns a refusal into a translated
 in-chat notice; this check is the authority.
 
+## Content safety gate (rule 78 item 10, 2026-12-24)
+
+One shared gate (`modules/content-safety`) refuses sexual content of real people and anything sexual, abusive or exploitative involving
+minors, before any credit hold or vendor call, on every picture and video path: picture create/edit and every attempt (retry, alternate,
+fallback), single clip, image-to-video and its retry, and the multi-scene project (the port `CONTENT_SAFETY_PORT`, called once for the
+storyboard and again when a scene prompt changes). The judge is the media-judge Gemini decision client with two yes/no questions over the
+words and every reference picture, so it works in all 13 app languages. A verdict is cached for an hour by a hash of the input (a retry pays
+nothing). No answer: a video is refused with 503 `CONTENT_CHECK_UNAVAILABLE` and no charge; a picture continues on the vendor filters with a
+warning and a metric. The judge's cost is platform-paid and metered (`claw_image_content_safety_*`); logs carry the category and ids only.
+Registry settings (group "Media: switches"): the check has no off switch; `media.safety.timeoutSeconds`,
+`media.safety.model`, `media.safety.refuseAtPercent`. Codes: 422 `CONTENT_NOT_ALLOWED`, 503 `CONTENT_CHECK_UNAVAILABLE`.
+
 ## Failure taxonomy (`ImageFailureCode`)
 
 Every generation failure is classified into one of these codes before it is
@@ -427,7 +444,10 @@ under-classifies auth failures).
 | `IMAGE_CONNECTOR_NOT_CONFIGURED` | No connector row for the chat provider this capability borrows from                                                                               | Yes (a different capability may have its connector configured)                                                                                                                      |
 | `IMAGE_STORAGE_FAILED`           | The provider produced the image but `POST /internal/files/store-image` on file-service failed                                                     | **No** — `isChainTerminalFailureCode` stops `spawnFallback`; storage is shared by every provider, so paying another provider for an image just to lose it the same way wastes money |
 | `IMAGE_REFERENCE_UNAVAILABLE`    | A retry's stored reference could not be read back from file-service (deleted, not the owner's, service down, empty, too large)                    | **No** — every provider would be sent the same missing reference                                                                                                                    |
-| `IMAGE_EDIT_UNAVAILABLE`         | A reference-image job reached a provider that cannot use a reference (Grok, ComfyUI)                                                              | Yes — a reference job's chain only walks edit-capable providers                                                                                                                     |
+| `IMAGE_EDIT_UNAVAILABLE`         | A reference-image job reached a provider that cannot use a reference (ComfyUI)                                                                    | Yes — a reference job's chain only walks edit-capable providers                                                                                                                     |
+| `IMAGE_TOO_MANY_REFERENCES`      | More reference pictures than the provider takes or than the admin setting `media.image.referenceMax` allows (checked before any hold)             | **No** (chain-terminal); the AUTO fallback only skips providers with a lower limit                                                                                                  |
+| `IMAGE_GENERATION_DISABLED`      | 503: the admin switch `media.enabled` or `media.image.enabled` is off (checked first on every path, before any hold)                              | **No** (chain-terminal)                                                                                                                                                             |
+| `CONTENT_NOT_ALLOWED`            | 422: the content check refused the request (rule 78 item 10); stored on the row when an attempt is refused                                        | **No** (chain-terminal)                                                                                                                                                             |
 | `IMAGE_MASK_NOT_SUPPORTED`       | 422: a mask for a provider without mask support                                                                                                   | **No** (chain-terminal)                                                                                                                                                             |
 | `IMAGE_MASK_INVALID`             | 422: mask not a PNG (magic bytes), no alpha, over 4 MB, or not the upright source's size                                                          | **No** (chain-terminal)                                                                                                                                                             |
 | `IMAGE_GENERATION_INTERRUPTED`   | Stale-job recovery: the process running the job died; row is `TIMED_OUT`, hold released                                                           | No successor is spawned; the user retries                                                                                                                                           |
@@ -462,6 +482,13 @@ The image service also generates video. See [ADR-137](../13-adr/adr-137-video-ge
 for the design and `apps/claw-image-service/CLAUDE.md` for the invariants. Tables:
 `video_generations`, `video_generation_assets` (migration `20260930140000_add_video_generations`).
 
+### Filmed video through Omni 1.2, Grok and OpenRouter (2026-12-24)
+
+One clip per call: length, shape and height are the vendor's own limits narrowed by the `media.video.*` settings, a request outside them is
+answered in words (never cut), clips travel as streams (vendor to a private file, file to file-service, scanned there) and
+`VideoShotService` is the call the multi-shot project runner makes (start or resume, poll, store, settle). OpenRouter video is off until
+`media.openrouterVideo.enabled`. Details: `apps/claw-image-service/CLAUDE.md` and `.clawai-lab/research/provider-tools/VIDEO-SEAM.md`.
+
 ## Veo behaviour (2026-10)
 
 `VEO_MODEL_FALLBACK_CHAIN` (`common/constants/video.constants.ts`): a model-specific refusal
@@ -471,37 +498,70 @@ for the design and `apps/claw-image-service/CLAUDE.md` for the invariants. Table
 2026-10-03: fast, lite and standard 3.1 all completed text- and image-to-video. See
 [runbook-video-generation-failure.md](../11-runbooks/runbook-video-generation-failure.md).
 
-## Audio generation: speech and music (2026-10-31)
+## Audio generation: speech and music (2026-10-31, rebuilt 2026-12-24)
 
 `src/modules/audio-generation/` is the audio twin of video. Tables `audio_generations` and
-`audio_generation_assets` (idempotent migration `20261031100000_add_audio_generations`).
-Unlike video, the providers answer in ONE synchronous call, so the "async job, poll" is our own:
-the caller enqueues, the row runs in the background, the caller polls.
+`audio_generation_assets` (migrations `20261031100000_add_audio_generations` and
+`20261224170000_add_audio_answered_by_and_options`). Unlike video, the providers answer in ONE
+synchronous call, so the "async job, poll" is our own: the caller enqueues, the row runs in the
+background, the caller polls.
 
-| Provider       | Kind   | Endpoint                                                                                                                                                        | Metered as                 |
-| -------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
-| `AUDIO_OPENAI` | SPEECH | `POST {base}/audio/speech` (mp3 or wav; `tts-1`, `tts-1-hd`, `gpt-4o-mini-tts`)                                                                                 | `ttsCharacters` sent       |
-| `AUDIO_GEMINI` | SPEECH | `models/{id}:generateContent`, AUDIO modality (`gemini-3.8-flash-lite-tts` default, `gemini-3.8-flash-tts`); 3.8 returns a WAV kept as is, older PCM is wrapped | `usageMetadata` tokens     |
-| `AUDIO_GEMINI` | MUSIC  | `POST {base}/interactions` (`lyria-3-clip-preview` 30 s, `lyria-3-pro-preview`, `lyria-3.5`)                                                                    | one song = `imageUnits: 1` |
+| Provider           | Kind   | Endpoint                                                                                                               | Metered as                 |
+| ------------------ | ------ | ---------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| `AUDIO_AUTO`       | SPEECH | Walks the admin-ordered voice list below; music runs as `AUDIO_GEMINI`                                                 | per attempt                |
+| `AUDIO_XAI`        | SPEECH | `POST {base}/tts` (connector `GROK`; voices `eve`, `ara`, `rex`; language, speed)                                      | `ttsCharacters` sent       |
+| `AUDIO_OPENROUTER` | SPEECH | `POST /audio/speech` (connector `OPENROUTER`; `vendor/model` ids such as `elevenlabs/eleven-v4-turbo`)                 | `ttsCharacters` sent       |
+| `AUDIO_GEMINI`     | SPEECH | `models/{id}:generateContent`, AUDIO modality (`gemini-3.8-flash-tts`, `gemini-3.8-flash-lite-tts`); 3.8 returns a WAV | `usageMetadata` tokens     |
+| `AUDIO_GEMINI`     | MUSIC  | `POST {base}/interactions` (`lyria-4` first, `lyria-3.5` backup)                                                       | one song = `imageUnits: 1` |
+| `AUDIO_OPENAI`     | SPEECH | `POST {base}/audio/speech` (`tts-1`, `tts-1-hd`, `gpt-4o-mini-tts`). Closes 2027-01-06; never a default                | `ttsCharacters` sent       |
 
-xAI is NOT an audio provider: its docs list text to speech at $15 per 1M characters but publish
-no model id or request shape.
+**Voice list.** `AUDIO_AUTO` tries the four registry settings `media.speech.voice1Model` to
+`voice4Model` in order (seeded: `grok-tts` for Arabic ar-EG, `elevenlabs/eleven-v4-turbo`,
+`gemini-3.8-flash-tts`, `gemini-3.8-flash-lite-tts`). Every try has its own PAYG hold; a failed one is
+released before the next, so only the voice that answers is charged. The walk stops on a cancel, a
+credit refusal, refused text, a storage failure or an oversize clip. The picked voice is kept for the
+vendor that knows it. The row records `answered_provider`, `answered_model`, `answered_voice`.
+
+**OpenRouter voices.** OpenRouter refuses a speech call with no voice, so every model offered there has
+a voice list and a default (ElevenLabs `sarah`, Qwen `longanhuan_v3.1`, Grok `eve`): the user's pick is
+sent when the model has it, else the default. The vendor's own error text is logged short and redacted.
+
+**Read aloud.** `GET /internal/audio/speech-chain` (service token) serves this same list as `[{provider (connector), modelAlias, timeoutMs, maxTokens}]`; chat-service "Read aloud" uses it as its default voice list and does the vendor calls itself (settle-after-store, parallel segments).
+
+**Music.** `media.music.firstModel` (`lyria-4`), then `media.music.backupModel` (`lyria-3.5`) only
+on an outage, quota, timeout, missing model or missing price; a refused brief or a model the user
+named never moves. The backup has its own hold and settlement.
+
+**Options.** `language`, `speed`, `style` (words for tone) and `instrumental` (music) go from the
+request to the adapter and are stored on the row, so a retry repeats them. Through OpenRouter,
+`style` goes as `instructions` only to Qwen 3.1 plus/flash (the others do not list it), and `speed` is
+kept inside each model's published range; `elevenlabs/eleven-v4*` lists none and is sent none.
+
+**Settings** (registry group `media`, rule 76): `media.speech.chunkLetters`, `maxLetters`,
+`styleMaxLetters`, `timeoutSeconds`; `media.music.maxLetters`, `styleMaxLetters`, `timeoutSeconds`;
+the voice and music model slots; `media.enabled`, `media.speech.enabled`, `media.music.enabled`.
+A failed read serves the seeded default.
 
 Internal contract (service token): `POST /internal/audio/generate`
-`{userId, workspaceId?, threadId?, messageId?, kind, provider, model?, prompt, voice?, format?}`
+`{userId, workspaceId?, threadId?, messageId?, kind, provider, model?, prompt, voice?, format?, language?, speed?, style?, instrumental?}`
 returns `{id, status}`; `GET /internal/audio/:id` returns
-`{id, status, assetUrl?, mimeType?, durationSec?, errorCode?, errorMessage?, provider, model, kind}`.
+`{id, status, assetUrl?, mimeType?, durationSec?, errorCode?, errorMessage?, provider, model, voice?, kind}`
+(provider, model and voice are those that answered, once known).
 Status is `QUEUED | RUNNING | COMPLETED | FAILED | TIMED_OUT | CANCELLED`. Public JWT routes:
 `GET /audio/:id` (with `latest`), `POST /audio/:id/retry`, `POST /audio/:id/cancel`.
 No `audio.generated` event: video publishes none either.
 
-Money: `PaygSurface.TTS`. Hold before the call, settle only after the asset row exists, release on
-every other exit. The plan gate is `ImagePlanGateManager`. Prices are in the routing cost seed, not
-here; `audio-payg.constants.ts` is the verified reference table. A model with no seeded row is
-refused with `PAYG_MODEL_UNPRICED` until one is added (fails closed). Google shuts the 2.5 and 3.1
-preview TTS models down on 2026-12-18; their rows stay for old receipts (cost seed v18). Music also needs a per-song unit in the
-meter (today it rides `imageUnits`), tracked as an open item. File-service stores only
-`audio/mpeg` and `audio/wav`.
+Money: `PaygSurface.TTS`. Hold before the call, settle only after the asset row is written, release
+on every other exit (a failed row write releases too). The plan gate is `ImagePlanGateManager`.
+Prices are in the routing cost seed (v22 adds `grok-tts`, which is OUR key, xAI publishes no model
+id, `lyria-4`, the OpenRouter speech models); `audio-payg.constants.ts` is a reference table. A
+model with no seeded row is refused with `PAYG_MODEL_UNPRICED` (fails closed). image-service sends
+units only: the 20% margin is added in auth, never here. Music carries it, speech does not (owner
+decision 2026-12-24). Google shuts the 2.5 and 3.1 preview TTS models down on 2026-12-18; their rows
+stay for old receipts. File-service stores only `audio/mpeg` and `audio/wav`.
+
+Not verified: `api.x.ai` serving `/tts` (docs show `api.grok.com`), the OpenRouter id
+`elevenlabs/eleven-v4-turbo`, xAI voices beyond eve, ara and rex, the Gemini 3.8 maximum input.
 
 ### Internal cancel and assistant-message link (2026-11-01)
 
@@ -514,6 +574,13 @@ the missing-id 404, idempotent, safe on finished rows):
   by the execution path when the in-flight provider call returns and finds the row CANCELLED.
 - `POST /internal/{videos,audio}/:id/assistant-message`, body `{userId, assistantMessageId}` (images
   already had it), answer `{linked}`. Audio stores it in `audio_generations.assistant_message_id`.
+
+### The stored file of a generated picture, video or sound (2026-12-22)
+
+`GET /internal/{images,videos}/:generationId/stored-file?userId=` and `GET /internal/audio/:id/stored-file?userId=`
+answer `{ fileId }`, so chat-service can work on "make that video an mp3". The owner is checked (a stranger gets the
+missing-id 404), a row replaced by a fallback or a retry is followed to the one that delivered, and `fileId` is null
+until that row is COMPLETED. Methods: `getStoredFileForUser` in the three generation services.
 
 ## Base URLs are trimmed in one pass (2026-11-29)
 
@@ -547,6 +614,22 @@ proxy. axios error shapes are unchanged. Never use these two for a link taken fr
 
 ## Account deletion (2026-12-12)
 
-The one `user.deleted` subscriber hard-deletes the user's image, video and audio generation rows (assets and events cascade).
+The one `user.deleted` subscriber hard-deletes the user's image, video and audio generation rows and video projects with their shots (assets and events cascade).
 The bytes live in file-service and go with its own purge. Nothing is kept here. Rules, caps and retry behaviour:
 [`apps/claw-image-service/CLAUDE.md`](../../apps/claw-image-service/CLAUDE.md), section "Account deletion" ([ADR-293](../13-adr/adr-293-deleting-an-account-wipes-every-service-and-keeps-only-the-money-trail.md)).
+
+## Video projects (2026-12-24)
+
+`modules/video-project` and `modules/video-quote`: a storyboard becomes one finished video (shots, voice, music, captions, join, check).
+Behind `media.video.projectsEnabled` (OFF). Routes, state machine, money (nothing charged at Start; each step holds and settles its own
+money; the +20% margin only in auth-service), the ladder, Stop, restart, plan check and the shared content gate are written in
+[`apps/claw-image-service/CLAUDE.md`](../../apps/claw-image-service/CLAUDE.md#video-projects-2026-12-24) and the route contract in
+`.clawai-lab/research/provider-tools/VIDEO-API.md`. Not built: reference pictures in a project. The quality check judges a first-try clip only when
+`media.check.enabled` is on, otherwise it only proves the file exists. The free monthly video is silent. The account-deletion purge also removes
+`VideoProject` rows and their kept clips.
+
+## Unconfirmed settles are kept in the database (2026-12-24)
+
+- **Settles survive a restart (2026-12-24).** The service passes a database `PaygFinalizeStore` (`src/infrastructure/payg/payg-finalize.store.ts`, table `payg_pending_finalizes`, migration `..._payg_pending_finalizes`) to `EntitlementsModule.forRootAsync`: a settle auth-service has not confirmed is saved, reloaded at boot (`PaygMeter.onApplicationBootstrap`) and sent again, then deleted. Several replicas may replay one row; auth books a hold once. The `<service>.paygFinalizeRetry*` settings set the waits.
+- **A settle never waits for a restart (2026-12-24).** `PaygMeter.onApplicationBootstrap` also starts a periodic sweep of `payg_pending_finalizes`: every `<service>.paygFinalizeReplayIntervalMs` (default 60 s) it sends up to `<service>.paygFinalizeReplayBatchSize` (default 50) settles, oldest first, that no process of this service is retrying (the ones past `paygFinalizeRetryMaxPending`, or left by another replica). A sweep never overlaps itself and stops at shutdown. A booked or refused settle leaves the table; a refused one is not sent again. Replicas that sweep the same row both send it and auth books it once.
+- **A Stop never makes a vendor shot free (2026-12-24).** A cancel after the vendor made the output finalizes the hold on the measured units (`settleCancelledAfterVendor` for pictures; speech and music settle the same way; the audio that a cancel beat to the database is settled, not released). A Stop before the vendor call, a vendor failure with no output and a file we failed to store are released.

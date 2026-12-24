@@ -42,7 +42,7 @@ export class FilesRepository {
 
   /** The new row without its stored bytes; null when the owner's account was deleted (ADR-266). */
   async create(data: CreateFileData): Promise<FileRow | null> {
-    this.logger.debug(`create: filename=${data.filename}`);
+    this.logger.debug(`create: mimeType=${data.mimeType}`);
     return this.prisma.$transaction(async (transaction) => {
       const deleted = await isOwnerDeleted(transaction, data.userId);
       return deleted ? null : transaction.file.create({ data, omit: { content: true } });
@@ -514,6 +514,8 @@ export class FilesRepository {
         mimeType: true,
         ingestionStatus: true,
         extractionError: true,
+        extractionMetadata: true,
+        storagePath: true,
       },
     });
   }

@@ -24,3 +24,13 @@ describe('InternalVideoController cancel', () => {
     expect(cancelVideoSchema.safeParse({}).success).toBe(false);
   });
 });
+
+describe('InternalVideoController stored file', () => {
+  it('asks for the file as the named owner', async () => {
+    const service = { getStoredFileForUser: vi.fn().mockResolvedValue({ fileId: 'f1' }) };
+    const controller = new InternalVideoController(service as never);
+
+    expect(await controller.getStoredFile('g1', { userId: 'u1' })).toEqual({ fileId: 'f1' });
+    expect(service.getStoredFileForUser).toHaveBeenCalledWith('g1', 'u1');
+  });
+});

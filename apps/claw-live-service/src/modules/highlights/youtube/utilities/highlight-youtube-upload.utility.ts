@@ -18,15 +18,21 @@ import {
 } from './highlight-google-parse.utility';
 import { highlightRefusal, isHighlightSuccessStatus } from './highlight-google-result.utility';
 import { highlightTagList } from './highlight-youtube-content.utility';
+import { highlightActivePublishAt } from '../../shared/utilities/highlight-active-publish-at.utility';
 
-/** A publication's frozen values as the upload sends them. */
+/**
+ * A publication's frozen values as the upload sends them. A scheduled one is sent private with its
+ * time: YouTube publishes it then (`status.publishAt` needs `private`).
+ */
 export function highlightUploadMetadata(row: HighlightUploadRow): HighlightUploadMetadata {
+  const publishAt = highlightActivePublishAt(row);
   return {
     title: row.title,
     description: row.description,
     tags: highlightTagList(row.tags),
     language: row.language,
-    privacyStatus: row.visibility.toLowerCase(),
+    privacyStatus: publishAt === null ? row.visibility.toLowerCase() : 'private',
+    ...(publishAt === null ? {} : { publishAt: publishAt.toISOString() }),
     madeForKids: row.madeForKids,
     paidPromotion: row.paidPromotion,
     syntheticMedia: row.syntheticMedia,
@@ -47,6 +53,7 @@ export function highlightInsertBody(metadata: HighlightUploadMetadata): Record<s
     },
     status: {
       privacyStatus: metadata.privacyStatus,
+      ...(metadata.publishAt === undefined ? {} : { publishAt: metadata.publishAt }),
       selfDeclaredMadeForKids: metadata.madeForKids,
       containsSyntheticMedia: metadata.syntheticMedia,
     },

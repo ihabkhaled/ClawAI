@@ -55,6 +55,7 @@ import {
   TH_PUBLIC_LAUNCH_LABELS,
   TH_PUBLIC_LAUNCH_PAGES,
 } from './public-launch-content/th.constants';
+import { TIKTOK_PRIVACY_SECTION_BY_LOCALE } from './public-launch-content/tiktok-privacy-section.constants';
 import { YOUTUBE_PRIVACY_SECTION_BY_LOCALE } from './public-launch-content/youtube-privacy-section.constants';
 import {
   ZH_PUBLIC_LAUNCH_LABELS,
@@ -104,10 +105,15 @@ function buildLaunchPages(locale: Locale): PublicLaunchPageDictionary {
   const core = CORE_PAGES_BY_LOCALE[locale];
   return {
     ...core,
-    // The privacy page ends with its YouTube and Google sign-in section (Google's OAuth review reads it).
+    // The privacy page ends with its TikTok section and its YouTube and Google sign-in section (the
+    // app reviews of TikTok and Google read them).
     privacy: {
       ...core.privacy,
-      sections: [...core.privacy.sections, YOUTUBE_PRIVACY_SECTION_BY_LOCALE[locale]],
+      sections: [
+        ...core.privacy.sections,
+        TIKTOK_PRIVACY_SECTION_BY_LOCALE[locale],
+        YOUTUBE_PRIVACY_SECTION_BY_LOCALE[locale],
+      ],
     },
     ...PUBLIC_COMMERCE_POLICY_CONTENT_BY_LOCALE[locale].pages,
   };

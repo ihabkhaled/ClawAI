@@ -1320,6 +1320,64 @@ describe('ChatExecutionManager', () => {
         expect(request.body).not.toHaveProperty('maskFileId');
       });
 
+      it('sends the pictures after the first as additional references, capped at five', async () => {
+        httpRequest.mockResolvedValueOnce(imageAccepted);
+        const base = maskedContext();
+        const extra = (n: number): AssembledContext['fileContents'][number] =>
+          ({
+            id: `file-${String(n)}`,
+            filename: `p${String(n)}.png`,
+            mimeType: 'image/png',
+            content: `cGljdHVyZS${String(n)}`,
+          }) as AssembledContext['fileContents'][number];
+        const context = {
+          ...base,
+          fileContents: [...base.fileContents, ...[1, 2, 3, 4, 5, 6, 7].map(extra)],
+        } as unknown as AssembledContext;
+        const visionHop = vi
+          .spyOn(Object.getPrototypeOf(manager), 'buildImagePromptFromVision')
+          .mockResolvedValue('a sky');
+
+        await manager.callProvider(
+          'IMAGE_GEMINI',
+          'gemini-nano-banana-2.1',
+          context,
+          Date.now(),
+          false,
+        );
+
+        const request = httpRequest.mock.calls[0]?.[0] as {
+          body: { additionalReferences: { fileId: string }[] };
+        };
+        expect(request.body.additionalReferences.map((r) => r.fileId)).toEqual([
+          'file-1',
+          'file-2',
+          'file-3',
+          'file-4',
+          'file-5',
+        ]);
+        visionHop.mockRestore();
+      });
+
+      it('sends no additional references for one picture', async () => {
+        httpRequest.mockResolvedValueOnce(imageAccepted);
+        const visionHop = vi
+          .spyOn(Object.getPrototypeOf(manager), 'buildImagePromptFromVision')
+          .mockResolvedValue('a sky');
+
+        await manager.callProvider(
+          'IMAGE_GEMINI',
+          'gemini-nano-banana-2.1',
+          maskedContext(),
+          Date.now(),
+          false,
+        );
+
+        const request = httpRequest.mock.calls[0]?.[0] as { body: Record<string, unknown> };
+        expect(request.body).not.toHaveProperty('additionalReferences');
+        visionHop.mockRestore();
+      });
+
       it.each(['IMAGE_MASK_INVALID', 'IMAGE_MASK_NOT_SUPPORTED'])(
         'turns a 422 %s into a finished refusal reply, not a thrown failure',
         async (code) => {
@@ -1345,6 +1403,53 @@ describe('ChatExecutionManager', () => {
           visionHop.mockRestore();
         },
       );
+
+      it('turns a 422 IMAGE_TOO_MANY_REFERENCES into a notice that carries the maximum', async () => {
+        httpRequest.mockResolvedValueOnce({
+          ok: false,
+          status: 422,
+          data: { code: 'IMAGE_TOO_MANY_REFERENCES', message: 'too many', max: 4, statusCode: 422 },
+        });
+        const visionHop = vi
+          .spyOn(Object.getPrototypeOf(manager), 'buildImagePromptFromVision')
+          .mockResolvedValue('a sky');
+
+        const response = await manager.callProvider(
+          'IMAGE_GEMINI',
+          'gemini-nano-banana-2.1',
+          maskedContext(),
+          Date.now(),
+          false,
+        );
+
+        expect(response.imageMaskRefusal).toEqual({ code: 'IMAGE_TOO_MANY_REFERENCES', max: 4 });
+        expect(response.content).toContain('4');
+        expect(response.imageGenerationId).toBeUndefined();
+        visionHop.mockRestore();
+      });
+
+      it('turns a 503 IMAGE_GENERATION_DISABLED into a finished notice, not a failure', async () => {
+        httpRequest.mockResolvedValueOnce({
+          ok: false,
+          status: 503,
+          data: { code: 'IMAGE_GENERATION_DISABLED', message: 'off', statusCode: 503 },
+        });
+        const visionHop = vi
+          .spyOn(Object.getPrototypeOf(manager), 'buildImagePromptFromVision')
+          .mockResolvedValue('a sky');
+
+        const response = await manager.callProvider(
+          'IMAGE_GEMINI',
+          'gemini-nano-banana-2.1',
+          maskedContext(),
+          Date.now(),
+          false,
+        );
+
+        expect(response.imageMaskRefusal).toEqual({ code: 'IMAGE_GENERATION_DISABLED' });
+        expect(response.imageGenerationId).toBeUndefined();
+        visionHop.mockRestore();
+      });
     });
 
     // pack §79: the user's instruction leads, verbatim; their words are kept as
@@ -1502,7 +1607,7 @@ describe('ChatExecutionManager', () => {
     });
   });
 
-  it('consumes one AI-file allowance once the file is queued', async () => {
+  it('holds one AI-file allowance and hands it to the job, which consumes it when the file is real', async () => {
     vi.spyOn(FileWriterCandidatesClient.prototype, 'resolve').mockResolvedValue([]);
     httpRequest
       .mockResolvedValueOnce({
@@ -1530,12 +1635,17 @@ describe('ChatExecutionManager', () => {
       false,
     );
 
+    // The last word names this run, so a repeat of the turn can tell whether it is still alive.
     expect(accessControl.reserveFeature).toHaveBeenCalledWith(
       expect.any(String),
       'FILE_GENERATION',
       expect.any(String),
+      expect.any(String),
     );
-    expect(accessControl.settleFeature).toHaveBeenCalledWith('feature-res-1', 'CONSUME');
+    expect(httpRequest.mock.calls.at(-1)?.at(0)).toMatchObject({
+      body: { reservationId: 'feature-res-1', reservationFeature: 'FILE_GENERATION' },
+    });
+    expect(accessControl.settleFeature).not.toHaveBeenCalled();
   });
 
   it('gives the allowance back when the file cannot be written', async () => {
@@ -1552,7 +1662,9 @@ describe('ChatExecutionManager', () => {
       )
       .catch(() => {});
 
-    expect(accessControl.settleFeature).toHaveBeenCalledWith('feature-res-1', 'RELEASE');
+    expect(accessControl.settleFeature).toHaveBeenCalledWith('feature-res-1', 'RELEASE', {
+      code: 'INTERNAL_ERROR',
+    });
     expect(accessControl.settleFeature).not.toHaveBeenCalledWith('feature-res-1', 'CONSUME');
   });
 
@@ -2245,9 +2357,12 @@ describe('ChatExecutionManager', () => {
         outcome: { applied: true, results: [{ url: found }], runId: 'r', warning: null },
       }));
 
+      const asked = makeContext('find it');
+      Object.assign(asked.threadMessages.at(-1) as object, { metadata: { researchMode: 'AUTO' } });
+
       const result = await internal.maybeRunSearchFirst(
         { selectedWorkflow: 'SEARCH_FIRST', threadId: 'thread-1', messageId: 'm' },
-        makeContext('find it'),
+        asked,
         'find it',
       );
 
@@ -2255,6 +2370,67 @@ describe('ChatExecutionManager', () => {
         expect.objectContaining({ urls: [found], question: 'find it' }),
       );
       expect(result.executionContext.mediaLinkEvidence).toBe('LINKED VIDEO');
+    });
+
+    it.each([null, { researchMode: 'NONE' }])(
+      'runs no search-first when the user switched web research off (%j)',
+      async (metadata) => {
+        const internal = manager as unknown as {
+          searchFirstManager: { run: Mock };
+          maybeRunSearchFirst: (
+            payload: object,
+            context: AssembledContext,
+            prompt: string,
+          ) => Promise<{ searchOutcome: unknown }>;
+        };
+        const asked = makeContext('find it');
+        Object.assign(asked.threadMessages.at(-1) as object, { metadata });
+
+        const result = await internal.maybeRunSearchFirst(
+          { selectedWorkflow: 'SEARCH_FIRST', threadId: 'thread-1', messageId: 'm' },
+          asked,
+          'find it',
+        );
+
+        expect(internal.searchFirstManager.run).not.toHaveBeenCalled();
+        expect(result.searchOutcome).toBeNull();
+      },
+    );
+  });
+
+  describe('search-first on a connected-app turn', () => {
+    const ask =
+      'check the live file w1-live-check.txt in ihabkhaled/private-repo "Secret Plan" for the newest release';
+
+    const searchedWith = async (researchMode: string): Promise<unknown> => {
+      const internal = manager as unknown as {
+        searchFirstManager: { run: Mock };
+        maybeRunSearchFirst: (p: object, c: AssembledContext, q: string) => Promise<object>;
+      };
+      internal.searchFirstManager.run.mockClear();
+      internal.searchFirstManager.run.mockImplementation(async (_q: string, c: object) => ({
+        context: c,
+        outcome: { applied: false, results: [], runId: null, warning: null },
+      }));
+      const asked = makeContext(ask);
+      Object.assign(asked.threadMessages.at(-1) as object, { metadata: { researchMode } });
+
+      await internal.maybeRunSearchFirst(
+        { selectedWorkflow: 'SEARCH_FIRST', threadId: 'thread-1', messageId: 'm' },
+        { ...asked, pluginRefs: [{ installId: 'github', label: 'GitHub' }] },
+        ask,
+      );
+      return internal.searchFirstManager.run.mock.calls[0]?.[0];
+    };
+
+    it('runs no automatic search', async () => {
+      await expect(searchedWith('AUTO')).resolves.toBeUndefined();
+    });
+
+    it('runs the search the user picked, without the private names', async () => {
+      await expect(searchedWith('SEARCH')).resolves.toBe(
+        'check the live file in for the newest release',
+      );
     });
   });
 

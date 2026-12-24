@@ -213,7 +213,7 @@ Rotating the JWT secret invalidates ALL existing access tokens and refresh token
 3. **Restart all backend services**
 
    ```bash
-   ./scripts/claw.sh restart auth-service chat-service connector-service routing-service memory-service file-service audit-service ollama-service health-service client-logs-service server-logs-service image-service
+   ./scripts/claw.sh service:recreate auth-service chat-service connector-service routing-service memory-service file-service audit-service ollama-service health-service client-logs-service server-logs-service image-service
    ```
 
 4. **Clear expired sessions (optional)**
@@ -264,7 +264,7 @@ This is a high-risk operation. Incorrect execution will make all connector API k
 4. **Restart the connector service**
 
    ```bash
-   ./scripts/claw.sh restart connector-service
+   ./scripts/claw.sh service:recreate connector-service
    ```
 
 5. **Re-create or update each connector** with its API key, which will be encrypted with the new key.
@@ -278,7 +278,8 @@ This is a high-risk operation. Incorrect execution will make all connector API k
 ClawAI services are stateless (state is in databases and RabbitMQ) and can be scaled horizontally. In Docker Compose:
 
 ```bash
-./scripts/claw.sh up -d --scale chat-service=3
+# .env: CHAT_SERVICE_REPLICAS=3, then (claw.sh has no --scale option)
+./scripts/claw.sh service:recreate chat-service
 ```
 
 When scaling, consider:
@@ -350,7 +351,7 @@ docker exec -it claw-mongodb mongosh --eval "db.runCommand('ping')" --quiet
 curl http://localhost:11434/api/tags
 
 # Docker container status
-./scripts/claw.sh ps
+./scripts/claw.sh status
 docker stats --no-stream
 ```
 
@@ -362,14 +363,14 @@ docker stats --no-stream
 
 ```bash
 # Real-time logs
-docker logs claw-chat-service -f --tail=100
+docker logs claw-chat-service-1 -f --tail=100
 
 # Filter by log level (services use Pino JSON format)
-docker logs claw-chat-service 2>&1 | grep '"level":50'  # errors
-docker logs claw-chat-service 2>&1 | grep '"level":40'  # warnings
+docker logs claw-chat-service-1 2>&1 | grep '"level":50'  # errors
+docker logs claw-chat-service-1 2>&1 | grep '"level":40'  # warnings
 
 # Search for a specific request ID
-docker logs claw-chat-service 2>&1 | grep '<request-id>'
+docker logs claw-chat-service-1 2>&1 | grep '<request-id>'
 ```
 
 ### Centralized Logs
@@ -422,10 +423,10 @@ Determine the blast radius:
 
 ```bash
 # If a service is causing cascading failures, stop it
-./scripts/claw.sh stop <service>
+docker stop claw-<service>
 
 # Check if dependent services recover
-./scripts/claw.sh ps
+./scripts/claw.sh status
 ```
 
 ### 4. Diagnose
@@ -447,7 +448,7 @@ Apply the fix (restart, rollback, configuration change, code fix).
 
 ```bash
 # Restart
-./scripts/claw.sh restart <service>
+docker restart claw-<service>
 
 # Rebuild and restart
 ./scripts/claw.sh service:rebuild <service>

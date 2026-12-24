@@ -32,6 +32,7 @@ The file service handles file uploads, local storage, content extraction, and ch
 | isExtracted     | Boolean             | True for a file extracted from an archive |
 | archivePath     | String?             | Path inside that archive, e.g. docs/a.md  |
 | purpose         | FilePurpose         | LIBRARY (default) or IMAGE_MASK           |
+| provenance      | Json?               | Origin; null is an ordinary upload        |
 
 > `content` and `extractedText` are not interchangeable, and the difference is
 > the whole of ADR-095. `content` is base64 of the bytes as uploaded — correct
@@ -125,6 +126,7 @@ the caller's own, the same rule `FilesService.getFile` uses.
 | Method | Path                                | Description                                                                 |
 | ------ | ----------------------------------- | --------------------------------------------------------------------------- |
 | GET    | /internal/files/:id/content         | The payload chat-service attaches to a turn                                 |
+| GET    | /internal/files/:id/cells           | The filled cells of a workbook by their real address, for the edit planner  |
 | GET    | /internal/files/:id/ingestion-state | Cheap readiness poll — status and text length, no text                      |
 | GET    | /internal/files/:id/chunks          | Chunks, for retrieval                                                       |
 | POST   | /internal/files/:id/video-frames    | JPEG frames of a processed video (batch 7), owner-checked                   |
@@ -198,16 +200,19 @@ than `STALE_PROCESSING_TIMEOUT_MS` (10 min) as FAILED. It runs only on its cron
 
 ### What each format extracts with
 
-| MIME / extension  | Extractor                                                                                         |
-| ----------------- | ------------------------------------------------------------------------------------------------- |
-| `application/pdf` | `pdf-parse`, falling back to OCR when the text layer is shorter than `SCANNED_PDF_CHAR_THRESHOLD` |
-| `.docx`           | `extractTextFromDocxBounded` — `word/document.xml` only, one line per paragraph (mammoth removed) |
-| `.xlsx`           | `ooxml-parser.utility` — sharedStrings + sheet parts, one TSV line per row, grouped by sheet name |
-| `.pptx`           | `ooxml-parser.utility` — slide parts in numeric order, plus speaker notes                         |
-| `.rtf`            | `rtf-parser.utility` — strips control words, font and colour tables                               |
-| `image/*`         | tesseract OCR when `OCR_ENABLED`, else a filename placeholder                                     |
-| `video/*`         | A filename placeholder; the bytes go to the model natively where supported                        |
-| everything else   | UTF-8 decode                                                                                      |
+| MIME / extension  | Extractor                                                                                          |
+| ----------------- | -------------------------------------------------------------------------------------------------- |
+| `application/pdf` | `pdf-parse`, falling back to OCR when the text layer is shorter than `SCANNED_PDF_CHAR_THRESHOLD`  |
+| `.docx`           | `extractTextFromDocxBounded` — `word/document.xml` only, one line per paragraph (mammoth removed)  |
+| `.xlsx`           | `ooxml-parser.utility` — sharedStrings + sheet parts, one TSV line per row, grouped by sheet name  |
+| `.pptx`           | `ooxml-parser.utility` — slide parts in numeric order, plus speaker notes                          |
+| `.rtf`            | `rtf-parser.utility` — strips control words, font and colour tables                                |
+| ODT, ODS, ODP     | `extractTextFromOpenDocument` — `content.xml`, a line per paragraph or row, a tab between cells    |
+| EPUB, Parquet     | Not read: stored, and convertible, and the model is told so                                        |
+| STL (3D model)    | Not read: stored, and the model is told so. Binary size must match its triangle count, or text STL |
+| `image/*`         | tesseract OCR when `OCR_ENABLED`, else a filename placeholder                                      |
+| `video/*`         | A filename placeholder; the bytes go to the model natively where supported                         |
+| everything else   | UTF-8 decode                                                                                       |
 
 XLSX used to be `buffer.toString('utf-8')` over a ZIP container, and PPTX was
 accepted for upload with no extractor at all.
@@ -230,7 +235,8 @@ image/audio/video, archive entries, and since ADR-262 also `extract-text`, `tran
 
 The frontend maps `ANTIVIRUS_UNAVAILABLE` to `files.antivirusUnavailable` (13
 locales) and a 422 `FILE_SECURITY_CHECK_FAILED` to `mediaUi.uploadRefusal.*` (infected, unsupported type, other) by the check names in its message (`fileUploadErrorKey`); never the English text. `GET /api/v1/health` includes `services.clamav` from a real clamd
-`zPING` → `PONG` (2 s timeout); clamd down makes the service `degraded`, HTTP 200.
+`zPING` → `PONG` (2 s timeout); clamd down makes the service `degraded`, HTTP 200. `services.convertWorker` works the same way (health route of the convert
+worker, 2 s; `disabled` while `convert.enabled` is off).
 Constants: `src/common/constants/clamav.constants.ts`. Runbook:
 [`runbook-clamav-unreachable.md`](../11-runbooks/runbook-clamav-unreachable.md).
 
@@ -262,8 +268,8 @@ contentBase64 }`, strict; **at most 15,000,000 bytes decoded** (20,000,000 base6
   Callers pass the name and type they will store the file under. Never logs content or names.
 - **Machine field on a refusal:** the 422 and 503 bodies carry `reasonCodes: string[]` next to `code` and the unchanged English
   `message`: the failed checks' stable names (`filename_validation`, `magic_bytes`, `zip_bomb_detection`, `antivirus_scan`) each
-  followed by its reason name (`dangerous_extension`, `double_extension_attack`, `mime_magic_mismatch`, ...); `["antivirus_unavailable"]`
-  on a 503. Never a signature name, file name or content. Clients read the codes, not the sentence. The frontend (`fileUploadErrorKey`) does: codes first, the message text only for an older backend with no `reasonCodes`.
+  followed by its reason name (`dangerous_extension`, `double_extension_attack`, `mime_magic_mismatch`, ...); `["antivirus_unavailable"]` (and, on `/internal/` routes only, the body `scannerNeverReached: true` when no try connected)
+  on a 503. Never a signature name, file name or content, in the codes or in the `message` (a found threat reads `antivirus_scan: infected`). Clients read the codes, not the sentence. The frontend (`fileUploadErrorKey`) does: codes first, the message text only for an older backend with no `reasonCodes`.
 - No scan failure is logged with the file's name (`runAllChecks` and `runSecurityChecks` log type and size).
 - **Chunked staging** (`ChunkedUploadManager`): a chunk that takes the staged bytes over the declared size is 413
   `CHUNKED_UPLOAD_EXCEEDS_DECLARED_SIZE`; a user with `file.chunkedUploadMaxOpenSessionsPerUser` open sessions (default and
@@ -401,7 +407,115 @@ removal, so retries do not depend on the broker.
 
 The new archive is a ZIP (default) or a 7z; no other format is written. It is built from the stored child files,
 byte for byte, AES-256 when a password is given (ZipCrypto only for a ZIP that Windows Explorer must open), and stored as
-the user's own file. ClamAV unreachable refuses. Limits are in the table below.
+the user's own file. ClamAV unreachable refuses. Limits are in the table below. Extracting and re-packing take one daily
+`FILE_TRANSFORM` slot, named by `reservation` in the body; unlocking takes none.
+
+## Converting and editing files
+
+Why this service alone calls the worker: [ADR-317](../13-adr/adr-317-file-service-is-the-only-caller-of-an-isolated-conversion-worker.md).
+The whole path from a chat message: [file-studio-architecture](../03-architecture/file-studio-architecture.md).
+
+| Method | Path                                   | Auth          | Does                                                                  |
+| ------ | -------------------------------------- | ------------- | --------------------------------------------------------------------- |
+| POST   | /internal/files/transform              | service token | Convert, edit or pack the user's files; one result per asked format   |
+| GET    | /internal/files/transform/capabilities | service token | The engines that are on, formats per request, longest wait per format |
+
+Body: `userId`, `reservation` (`userMessageId`, `operationIndex`, `regenerateCounter`), `action` (`create`, `convert`, `edit`,
+`archive`), optional `engine`, `sources` (`[{ fileId }]`), `texts` (`[{ format, content, name? }]`, inputs that are not stored files),
+`outputFormats`, `ops`, and optional `outputName`, `locale` and `secrets` (passwords an operation names by `passwordRef`).
+
+Answer: `results`, one per format in the asked order. `ok: true` has `outputs` (`fileId`, `filename`, `mimeType`, `sizeBytes`,
+`format`), `lossNotes` (always tell the user), `missed` (parts of a batch that are not there) and `info`. `ok: false` has a
+`FileErrorCode` and `errorParams`.
+
+Every source is owner-checked and scanned before the convert worker sees it; every output is scanned, reopened and checked before it
+is stored. One daily `FILE_TRANSFORM` slot is taken per format, counted only when a file was stored. Files from a platform
+(`provenance.origin = platform`) are refused when `file.transform.platformSourcesEnabled` is off.
+
+Sources and outputs wait in `claw-transform-<host>-<process>-*` folders under the temp folder. Each request removes its own; what a
+crash left behind is removed when the service starts again, never a folder of another replica or of a running process. The same
+holds for `claw-link-zip-*` (a file packed as a zip) and `claw-extract-*` (a document whose text is read).
+
+`store-generated-audio` (MP3, M4A, WAV) and `store-generated-video` (MP4) take an optional `provenance` (`origin`, `platform`,
+`sourceHash`; anything else is 400), and so does `upload-internal`. No job follows the first two; a platform file stored there
+also says it was not read, so opening it later cannot start a charged one.
+
+| Key                                     | Default | Bounds      | Replaces |
+| --------------------------------------- | ------- | ----------- | -------- |
+| `file.transform.maxFormats`             | 4       | 1 to 8      | new      |
+| `file.transform.maxConcurrent`          | 8       | 1 to 32     | new      |
+| `file.transform.maxConcurrentPerUser`   | 2       | 1 to 10     | new      |
+| `file.transform.maxWaitMs`              | 60000   | 0 to 180000 | new      |
+| `file.transform.maxWaiting`             | 60      | 0 to 500    | new      |
+| `file.transform.maxWaitingPerUser`      | 4       | 0 to 50     | new      |
+| `file.transform.replayMinutes`          | 60      | 5 to 1440   | new      |
+| `file.transform.platformSourcesEnabled` | on      | on / off    | new      |
+
+**A request over the limit waits its turn** (`TransformSlotsManager`). First come, first served; a user who already has
+`maxConcurrentPerUser` running is passed over until one of theirs ends, and may have `maxWaitingPerUser` in the line, so one account
+never holds up the others. `BUSY` (`service_full` or `user_full`) comes after `maxWaitMs`, or at once when the line is full. A waiting
+request is only its JSON body: no file is read, no folder made and no daily slot taken before its turn. A slot chat already holds
+(`reservation.holdId`) is kept alive by chat, which renews its lease until the answer. A caller that hangs up or presses Stop leaves
+the line; a shutdown answers everybody in it `BUSY`. The limits and the line are in memory, so they hold per process: two replicas
+work on twice as many.
+
+The longest honest answer for one output format, at the default settings. `capabilities` tells chat this sum:
+
+| Wait                                                             | Longest   |
+| ---------------------------------------------------------------- | --------- |
+| A place here (`file.transform.maxWaitMs`)                        | 60 s      |
+| A slot in the convert worker (`convert.queueWaitMs`)             | 60 s      |
+| Sending the bytes and fetching the result (`REQUEST_TIMEOUT_MS`) | 120 s     |
+| The job (`convert.timeoutMs`)                                    | 120 s     |
+| Checking the finished file (`output.verify.timeout_ms`)          | 20 s      |
+| **Sum**                                                          | **380 s** |
+
+It must stay below the 540 s a chat turn waits for all of its files (`chat.fileTurnMaxWaitMs`; the browser stops at 600 s). Not in the
+sum: a source over 1 MiB may wait up to 90 s for the shared file memory. nginx is not part of it: every chat surface answers the send
+first and makes the file afterwards, and the answer comes over the event stream (read timeout one day). A video or audio job has one worker
+slot, so several at once can still end in the worker's own `BUSY` after its 60 s.
+
+Links and archives never had this refusal: they wait in lines of their own, first come first served. A page waits up to 30 s for one of 2 readers
+(then `BUSY`), a picture up to 90 s for file memory, an archive up to 300 s for the one packing place; after the last two waits the work starts
+anyway. A caller that leaves is taken out of these lines too, and its daily slot comes back as cancelled, not failed.
+
+**Busy is not a failed file.** Where no place was free and the user's file was not touched, the daily slot goes back with the reason `BUSY`,
+which does not count towards `auth.fileFailuresPerHour`: the worker answered `turnedAway` (its line was full or the wait ran out), or no page
+reader came free in 30 s. Everything that began counts as before: a worker that ran out of disk also answers `BUSY`, without `turnedAway`.
+
+**Nor is an outage of ours.** The same reason is used when no connection to the worker could be made, and when the virus scanner was away. The
+file is still refused. The scanner counts as away only when every try of that scan failed before it connected (`scannerNeverReached: true`
+in the 503 body of an internal route, beside the unchanged `reasonCodes`). One try that connected and then broke, stayed silent or was closed without a verdict is a
+failed file, since the file itself may have stopped the scanner. A worker that was reached and then broke, timed out or answered an error counts too.
+
+This service also stores and serves the settings of the worker (`convert.*`, `office-edit.*`) and of the check of a finished file
+(`output.verify.*`), on the same admin routes. The worker is reached at `CONVERT_WORKER_URL` (default `http://convert-worker:4023`).
+
+`modules/file-manage` (`internal/file-manage/search`, `delete-preview`, `delete-confirm`) lets chat find and delete the user's own
+files; a delete needs the token of the list the user said yes to.
+
+## Delivering a linked or owned file (ADR-315)
+
+| Method | Path                    | Auth          | Does                                                              |
+| ------ | ----------------------- | ------------- | ----------------------------------------------------------------- |
+| POST   | /internal/files/deliver | service token | Fetch a link or read the user's file, scan it, hand back the file |
+
+The body is `userId`, `format` and one of `url` or `fileId`; the answer is a `LinkFileResultCode`. A picture in another format
+or size, the text of a page or a ZIP takes one daily `FILE_TRANSFORM` slot, named by `reservation` (null: an input of a step that
+is counted itself); the bytes as they are take none. `planLimit` on the answer means the plan allows no more files today. Every byte is scanned
+before it is parsed or stored; a scanner that is down refuses. `file.link.maxDownloadMb` (25) and
+`file.link.downloadTimeoutMs` (20000) bound the fetch. An optional `resize` (images only) makes a smaller copy,
+`file.link.smallerScalePercent` (50) of each side when no size is given; otherwise `CANNOT_RESIZE`. A converted picture
+is bounded by `file.link.maxImageSidePx` (10000), `file.link.maxImageMegapixels` (40) and
+`file.link.imageTimeoutSeconds` (30) and runs under the shared file-memory budget. Logs carry file ids, never names or
+storage paths.
+
+The caller needs `FILES_USE`. A web page is read in a worker stopped after `file.link.pageReadTimeoutMs` (5000).
+Audio, video and archives are handed back without transcription or extraction. Codes added: `URL_TOO_LONG`,
+`OUTPUT_TOO_LARGE`, `PAGE_TOO_COMPLEX`, `NOT_ALLOWED`, `TABLE_TOO_LARGE`, `BUSY`.
+Conversion limits: `file.link.maxTableColumns` (200), `file.link.maxTableCells` (50000, workbooks),
+`file.link.maxDocumentTableCells` (10000, PDF/DOCX/HTML), `file.link.maxRenderChars` (500000). Text for the renderer keeps tables, lines and literal
+Markdown marks.
 
 ## ZIP archive expansion
 
@@ -434,6 +548,7 @@ error: the archive row ends `FAILED`, `extractionError` holds
 | `file.archive.compressionRatioThreshold` | `1000`                     | Per-entry `uncompressed / compressed` ratio above which the archive is rejected as a likely ZIP bomb.              |
 | `file.archive.repackMaxTotalMb`          | `200`                      | Largest total the chat will pack into a new ZIP (at most 400).                                                     |
 | `file.archive.repackMaxEntries`          | `2000`                     | Most files the chat will pack into a new ZIP.                                                                      |
+| `file.archive.looseMaxFiles`             | `10`                       | Most files "unzip" hands back one by one; an archive with more comes back as one new ZIP.                          |
 | `file.archive.maxPasswordCandidates`     | `6`                        | Most words from the chat tried as the password in one turn.                                                        |
 | `file.archive.replySkippedMaxNames`      | `10`                       | Most left-out files a chat reply names; the rest are only counted.                                                 |
 | `ZIP_TEMP_EXTRACTION_PATH` (env)         | `/tmp/claw-zip-extraction` | Staging directory, a 1 GB `tmpfs` in dev + prod compose. Holds bytes only while one archive is expanded or packed. |
@@ -677,15 +792,33 @@ An audio upload completes with `extractedText = "[Audio file: …]"`; a
 `file.transcribe_requested` job (published and consumed by this service) runs
 `TranscriptionManager`. Limits, in order: 12 MB (`MAX_TRANSCRIBABLE_AUDIO_BYTES`,
 refused as `AUDIO_TOO_LARGE` before any provider or meter call), then the PAYG
-hold. Candidates come from connector-service (`supportsAudio`). OpenAI never
-uses the routed chat model: plain audio goes to `gpt-4o-mini-transcribe`
-(`response_format=json`, 50 micro-USD per audio second), a video's derived audio
-to `whisper-1` (`verbose_json`, needs the segments). The gpt-4o models return no
-`duration`, so before the reserve `probeAudioSeconds` (ffprobe on a temp copy,
+hold. Candidates come from connector-service: a vendor is configured when the
+models snapshot holds any row of it. The vendors, in the order of the admin setting
+`file.stt.providerOrder` (default Gemini, Groq, OpenAI; six allowed orders): Gemini `gemini-transcribe-1`
+(Interactions API `POST {native base}/interactions`, audio inline, verbatim mode, word times), Groq
+`whisper-large-v3-turbo` (OpenAI-compatible, `timestamp_granularities[]` word and segment, default base
+`https://api.groq.com/openai/v1`) and OpenAI `gpt-transcribe` (`response_format=json`, no times). The old Gemini chat
+rows follow them, then the LOCAL container. `whisper-1`, `gpt-4o-transcribe` and `gpt-4o-mini-transcribe` are no longer
+called (OpenAI closes them 2027-02-26). `gpt-transcribe` and `gemini-transcribe-1` return no `duration` and are
+priced per second (routing seed v22: 75 and 54 micro-USD, Groq 12), so before the reserve `probeAudioSeconds` (ffprobe on a temp copy,
 dir removed in `finally`) measures the length; the hold and the finalize both use
-those whole seconds. A failed probe falls back to the byte-derived estimate,
-never zero. The choice is a constant map (`transcription.constants.ts`), not an
+those whole seconds. A failed probe is tried again on the converted audio that is sent; if the length is
+still unknown, the byte-derived worst case may size the HOLD but is never what a user is charged: a
+per-second vendor that reports no length of its own (`gpt-transcribe`) is skipped with a log line, and a
+token-priced Gemini row or LOCAL answers; Groq and `gemini-transcribe-1` settle on their own duration or
+the last word end, and an answer that measured nothing releases the hold (the user is not charged). The
+chunk path prices the same way and reports `costKnown: false` rather than the worst case. The choice is a constant map (`transcription.constants.ts`), not an
 env var.
+
+**No price, no call; one charge.** A model with no price (`PAYG_MODEL_UNPRICED`) is passed over without a hold and the
+next vendor is tried; a walk that ends there answers `CREDIT_CHECK_UNAVAILABLE`. A vendor that fails releases its
+hold before the next is held, so only the vendor that answered is charged. An empty wallet still ends the walk.
+
+**Word times (Highlights).** `transcribe-chunk` for the Highlight payer returns `words` when a vendor that gives them
+(Gemini, Groq) answered, and ranks those vendors first when they have a price. With none priced and configured it logs it
+and hears the chunk as before, without times. Live Intelligence never asks. Not verified against a live vendor:
+the `gemini-transcribe-1` request and answer shape (from the vendor's docs only), its usage fields (not read, so it is
+settled per second) and its inline size limit.
 
 **The connector base is pinned (2026-12-11, ADR-245 amendment).** Both adapters send the recording and the API key to
 a base an administrator typed, so each spreads `pinnedAxiosConfig(url)` into its `httpPost` config: a host no `*_URL`
@@ -824,6 +957,30 @@ image-service's `callMeteredCloudProvider`); `PaygMeter` comes from the global
 
 Runbook: [`skills/add-a-voice-note-or-transcription-path.md`](../../skills/add-a-voice-note-or-transcription-path.md).
 
+## An answer with no words is not a transcript (2026-12-24)
+
+A clip at -58 dB mean (-45.5 dB peak) passed the -50 dB silence gate, `gemini-transcribe-1` answered empty twice, and
+the next model in the walk (the language-preferred Gemini flash-lite) answered `00:02 / 00:04`, which was stored as
+words. GROQ and OpenAI were never asked: the walk stops at the first answer with any text.
+
+`isNoSpeechTranscript` (`utilities/transcript-speech.utility.ts`) now reads every answer:
+
+| The answer, without bracketed time marks and sound tags | Result                                                           |
+| ------------------------------------------------------- | ---------------------------------------------------------------- |
+| has a letter                                            | a transcript                                                     |
+| has nothing (stamps, tags, note signs, punctuation)     | no speech                                                        |
+| is two or more clock stamps (`00:02 00:04`)             | no speech                                                        |
+| other digits, in any digit script                       | no speech only when the peak is under the faint level; else kept |
+
+- The faint level is the admin setting `file.stt.faintAudioPeakDb` (default -35 dB, -60 to -25).
+- No speech ends the walk: another model would be paid to invent words over the same sound.
+- The user is charged nothing (the hold is released, as for any empty answer) and the call is booked as a platform cost
+  with reason `EMPTY`.
+- An audio upload stores `No speech was detected in this audio file.`; a video is `NO_SPEECH`; the read route answers
+  422 `TRANSCRIBE_READ_NO_SPEECH`; a linked recording is `NO_SPEECH`.
+- The level is measured only for a digits-only answer, on the bytes as uploaded; an unmeasured level keeps the digits.
+- The live chunk route is unchanged: it still reads every digits-only chunk as no speech.
+
 ## Video processing (multimodal batch 7)
 
 ffmpeg (Debian `ffmpeg`, which provides `ffprobe`) is installed in both images.
@@ -883,6 +1040,13 @@ extracted per request in a temp dir and cached in Redis for 10 minutes keyed by
 (file, timestamp). Only the thumbnail lives on the row. 404 for a non-owner,
 409 until processed (or when processing failed), 400 past `durationMs`, 401
 without the service token. chat-service calls it in batch 8.
+
+**Cells by address (2026-12-23).** The text of a workbook leaves out blank rows and missing cells, which is
+fine for reading and wrong for changing: an edit planned from it could land in another cell. The internal
+`GET /internal/files/:id/cells?userId=` reads the stored file itself and answers
+`{ sheets: [{ name, cells: [{ ref, value, formula? }] }], cut }`, up to `DOCUMENT_TEXT_MAX_CHARS` characters.
+Owner only; a stranger's id and a file that is no XLSX answer 404. Sheets come in tab order with the name on
+their own tab, followed through the workbook's relationships, in this answer and in the text.
 
 **Media facts for chat (batch 8).** The internal `GET /internal/files/:id/content`
 adds `media: { durationMs, width, height, hasAudio, failureReason }` for a
@@ -985,7 +1149,15 @@ A password-protected PDF answers 422 `PDF_PASSWORD_PROTECTED` and a damaged one 
 
 **Rows no job follows.** `store-image` and the published share copy start no extraction, so they are
 stored `COMPLETED` (until 2026-12-03 they stayed `PENDING` for ever). Their text is read the first
-time the file is used.
+time the file is used. `store-image` takes an optional `expiresAt` (ISO time, 2026-12-22): the row's
+`retentionExpiresAt` is the earlier of that and the user's plan, so the daily retention sweep removes the
+bytes of a job that died before it recorded them. It also takes an optional `idempotencyKey` (up to 200 characters,
+2026-12-22): the same user, key and bytes always name the same row id, so a caller that lost the answer sends it again and gets
+the first file, never a second copy.
+
+**Text saved as UTF-16 (2026-12-22).** Files with a UTF-16 byte-order mark are decoded before they are checked and
+read (`common/utilities/text-decode.utility.ts`), so a `.srt`, `.vtt`, `.ics` or `.vcf` from a Windows program is
+accepted. Text that still holds a zero character after decoding is refused as binary.
 
 **Office documents too (2026-11-01).** The same call reads `.docx`, `.xlsx`, `.pptx`
 and `.rtf` (`documentTextExtension`, `extractTextFromDocument` in
@@ -1116,7 +1288,7 @@ List: `docs/08-runtime-devops/metrics-and-dashboards.md`.
 ## Local speech (ADR-128)
 
 `LOCAL` is a transcription candidate served by the `speech` container
-(`LOCAL_SPEECH_BASE_URL`, default `http://speech:8000`, blank = off). It reuses
+(`LOCAL_SPEECH_BASE_URL`, blank by default = off; a server with the container sets it). It reuses
 `transcribeWithOpenAi` with model `Systran/faster-whisper-small`, is appended
 **after** every cloud candidate (and is the only one when no cloud connector is
 audio-capable or connector-service is down), and is offered only while
@@ -1164,8 +1336,25 @@ only, uncached) in `infra/nginx/locations.conf` and the distributed template.
 
 ## Generated video (ADR-137)
 
-`POST /internal/files/store-generated-video` (service-auth) stores a clip generated by
-image-service. See [ADR-137](../13-adr/adr-137-video-generation.md).
+`POST /internal/files/store-generated-video` stores a clip generated by image-service (base64 in a JSON body; kept for other callers).
+The clip path is now `POST /internal/files/store-generated-video-stream` (2026-12-24): raw `application/octet-stream`, `Content-Length`
+equal to `x-scan-size`, `x-scan-media-class: video`, owner, name and `video/mp4` in the query, service token. The body is written to a
+private temp file as it arrives (no base64, no whole clip in memory), scanned (container check, ClamAV) and only then copied into storage;
+the row keeps no base64 copy (`content` null), and the internal content read answers a `video/*` row from the stored file so a chat that
+attaches it still gets the bytes. The route bypasses the JSON parser and the whole-body budget like `scan-stream`
+(`isScanStreamRequest`) and takes one of the two stream-scan places (busy answers 503 `SCAN_BUSY`). Entry point row 18b in
+`context/upload-entry-points.md`.
+
+## Compose: a video from a storyboard or from clips (2026-12-24)
+
+`POST /internal/files/compose` (`ComposeModule`): body `{userId, requestId, kind: 'motion'|'assemble', spec, outputName?, locale?}`. The spec goes to
+the isolated worker as a JSON input (name `spec.json`), every asset input is named with its asset id (a stored file id the user owns), no ops, output
+MP4; inputs and output are scanned and verified (`TransformSourceManager`, `TransformJobManager`). Own line (`ComposeSlotsManager`) that yields to short
+conversions (`file.compose.yieldToShortMs`, looked at every `file.compose.yieldPollMs`, `TransformSlotsManager.activeCount`). `GET /internal/files/compose/capabilities` answers
+`{enabled, engines, maxWaitMs}`; `POST /internal/files/compose/stop` stops a render. Off until `file.compose.enabled`. Settings `file.compose.*`
+in `compose.settings.ts`.
+
+See [ADR-137](../13-adr/adr-137-video-generation.md).
 
 ## Image and video normalisation (2026-10)
 
@@ -1181,7 +1370,7 @@ cap are unchanged. New dependencies mean the image needs a rebuild (`service:reb
 
 - Stateless, authenticated (`FILES_USE`), body `{ contentBase64, fileName, mimeType? }`, 200 `{ text, durationSeconds, provider, model?, truncated }`. Nothing is stored, no event is published.
 - Audio: mp3, m4a, wav, ogg, flac, aac (`.webm` only with an `audio/*` mimeType), 12 MB cap (413). Video: mp4, mov, mkv, webm; the transcript of the AUDIO TRACK only. Video duration cap `min(plan maxVideoSeconds, 1800 s)`; plan value 0 means disabled.
-- Errors `TRANSCRIBE_READ_*`: 400 `EMPTY_MEDIA`; 402 `INSUFFICIENT_CREDIT`; 422 `UNSUPPORTED_MEDIA_TYPE`, `MEDIA_TOO_LONG`, `VIDEO_DISABLED_FOR_PLAN`, `MEDIA_UNREADABLE`, `NO_AUDIO_TRACK`, `AUDIO_EXTRACTION_FAILED`, `NO_SPEECH`; 422 `BLOCKED` (content policy, permanent, since 2026-12-01); 502 `FAILED`; 429 `BUSY`; 503 `CREDIT_CHECK_UNAVAILABLE`, `ENTITLEMENTS_UNAVAILABLE`, `TOOL_UNAVAILABLE`, `UNAVAILABLE`. Every 400/401/413/422 answers before any hold.
+- Errors `TRANSCRIBE_READ_*`: 400 `EMPTY_MEDIA`; 402 `INSUFFICIENT_CREDIT`, or `PROVIDER_COST_BUDGET_EXCEEDED` when the plan's monthly limit is reached (own code, no prefix, never "add credit"); 422 `UNSUPPORTED_MEDIA_TYPE`, `MEDIA_TOO_LONG`, `VIDEO_DISABLED_FOR_PLAN`, `MEDIA_UNREADABLE`, `NO_AUDIO_TRACK`, `AUDIO_EXTRACTION_FAILED`, `NO_SPEECH`; 422 `BLOCKED` (content policy, permanent, since 2026-12-01); 502 `FAILED`; 429 `BUSY`; 503 `CREDIT_CHECK_UNAVAILABLE`, `ENTITLEMENTS_UNAVAILABLE`, `TOOL_UNAVAILABLE`, `UNAVAILABLE`. Every 400/401/413/422 answers before any hold.
 - Money: the existing transcription meter, booked to `PaygSurface.TRANSCRIPTION_READ`, requestId `transcription-read:{userId}:{uuid}:{provider}`. The ranked provider walk is the one above (Gemini, OpenAI, free LOCAL last). A read does NOT count against the day/week/month token windows (rule 46: those are chat tokens enforced by chat-service) and is never free-allowance eligible (rule 37 item 22).
 - Files: `managers/transcription-read.manager.ts`, `services/transcription-read.service.ts`, `dto/transcribe-text.dto.ts`, `constants/transcribe-read.constants.ts` (design record), `utilities/transcribe-read-media.utility.ts`.
 - Per replica at most `TRANSCRIBE_READ_MAX_CONCURRENT` (2) reads run at once; the next one is a 429 `TRANSCRIBE_READ_BUSY` before any ffmpeg or hold, so a client may retry it without a double charge. Only a read that passed the cheap checks takes a slot, and a slot is given back on any outcome (2026-11-23).
@@ -1457,13 +1646,13 @@ name heard as another word, numbers never checked. Now (every value an admin set
 3. **A stronger first model for hard languages.** `resolveSttLanguageProfile` takes the hint, else the script of the context. A hard language
    (Arabic, Persian, Pashto, Urdu, Kurdish, Sindhi, Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Punjabi, Kannada, Malayalam, Nepali, Sinhala,
    Burmese, Khmer, Lao, Thai, Amharic, Tigrinya, Hausa, Yoruba, Igbo, Somali under the default set) starts with `file.stt.hardLanguageModel`
-   (`gemini-2.5-flash`); every other note starts with `file.stt.easyLanguageModel` (`gemini-2.5-flash-lite`, today's order). The pick goes in
+   (`gemini-3.1-flash-lite`, audio priced); every other note starts with `file.stt.easyLanguageModel` (`gemini-2.5-flash-lite`, today's order). The pick goes in
    front of the normal walk only when the catalogue holds it as an audio-capable row (`findPreferredModels`); otherwise the walk is unchanged.
    `file.stt.hardLanguageSet` chooses the set: `dialect-heavy`, `arabic-only`, `off`.
 4. **A second listening for risky notes.** After a transcript, `assessTranscriptRisk` adds up signs: numbers and number words 0.35, a Latin name
    inside non-Latin speech 0.35, `[unclear]` 0.5, a very short answer for a long recording 0.4, repetition 0.4, the wrong script for the hinted
    language 0.5 (capped at 1). At or above `file.stt.riskThreshold` (0.35: one sign is enough) and with `file.stt.recheckMaxPerJob` above 0, ONE
-   more call listens again, with a different model when the catalogue holds one (`file.stt.recheckModel`, `gemini-2.5-flash`), told the draft as
+   more call listens again, with a different model when the catalogue holds one (`file.stt.recheckModel`, `gemini-3-flash-preview`), told the draft as
    DATA and the risky words to check. `acceptRecheck` keeps the correction only if it passes the same cleaning (no refusal, no echoed tags or
    fences), keeps the script and a length band, changes only spans within two words of a risky word (or inserts a name or number), at most six
    words per span and 40 percent of the transcript in all; a language-mismatch fix is accepted only if it lands in the hinted script. Anything
@@ -1482,10 +1671,19 @@ name heard as another word, numbers never checked. Now (every value an admin set
    `transcribe-media` and `transcribe-read`.
 
 **Keys.** `file.stt.hintsEnabled` true; `contextMaxChars` 600 (0 to 2000); `normalizeAudio` true; `hardLanguageSet` `dialect-heavy`;
-`hardLanguageModel` `gemini-2.5-flash`; `easyLanguageModel` `gemini-2.5-flash-lite`; `recheckEnabled` true; `recheckMaxPerJob` 1 (0 to 3);
-`recheckModel` `gemini-2.5-flash`; `riskThreshold` 0.35 (0.05 to 1); plus the six above. Cost: a risky note takes up to one more call (the owner
+`hardLanguageModel` `gemini-3.1-flash-lite`; `easyLanguageModel` `gemini-2.5-flash-lite`; `recheckEnabled` true; `recheckMaxPerJob` 1 (0 to 3);
+`recheckModel` `gemini-3-flash-preview`; `riskThreshold` 0.35 (0.05 to 1); plus the six above. Cost: a risky note takes up to one more call (the owner
 approved about 2x on affected notes). **Open:** the registry has no list or map type, so the dialect table and the hard-language members are
-code data (`invariant(data)`); the three model keys are validated by shape on write and against the audio catalogue when used, but the admin
+code data (`invariant(data)`). Google reroutes `gemini-2.5-flash` since 2026-12-01 (the model that answers would not be the one that is priced), so no default names it:
+the hard-language and re-check defaults moved to models with an audio price row, and migration `20261224210000_stt_models_follow_current_defaults` moves a
+row that is still the untouched seed (old value, old default hash, no history row); a value an admin set is never changed. The registry defaults are
+in the shutdown guard (`DEFAULT_MODEL_SITES`, runbook [vendor-shutdowns](../11-runbooks/vendor-shutdowns.md)). The three model keys are validated by shape on write and against the audio catalogue when used, but the admin
 screen does not show the shared `ModelPicker` for them yet (rule 71, to be built). **Who sends the hints:** the uploader (the composer), not
 chat-service; the job is requested by file-service from the upload, so a hint must arrive with the upload. Chunked uploads and
 `upload-internal` carry no hint yet.
+
+## Unconfirmed settles are kept in the database (2026-12-24)
+
+- **Settles survive a restart (2026-12-24).** The service passes a database `PaygFinalizeStore` (`src/infrastructure/payg/payg-finalize.store.ts`, table `payg_pending_finalizes`, migration `..._payg_pending_finalizes`) to `EntitlementsModule.forRootAsync`: a settle auth-service has not confirmed is saved, reloaded at boot (`PaygMeter.onApplicationBootstrap`) and sent again, then deleted. Several replicas may replay one row; auth books a hold once. The `<service>.paygFinalizeRetry*` settings set the waits.
+- **A cancel after the vendor answered is settled (2026-12-24).** Transcription: an answer that arrived before the cancel finalizes the hold on what it measured (`TranscriptionMeterManager.finalize`), no longer released and no longer booked as a platform-absorbed call. A cancel with no answer still releases the hold as CANCELLED.
+- **A settle never waits for a restart (2026-12-24).** `PaygMeter.onApplicationBootstrap` also starts a periodic sweep of `payg_pending_finalizes`: every `<service>.paygFinalizeReplayIntervalMs` (default 60 s) it sends up to `<service>.paygFinalizeReplayBatchSize` (default 50) settles, oldest first, that no process of this service is retrying (the ones past `paygFinalizeRetryMaxPending`, or left by another replica). A sweep never overlaps itself and stops at shutdown. A booked or refused settle leaves the table; a refused one is not sent again. Replicas that sweep the same row both send it and auth books it once.

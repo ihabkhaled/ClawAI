@@ -6,6 +6,7 @@ import type { ReactElement } from 'react';
 
 import { CreditDualConsumptionNotice } from '@/components/billing/credit-dual-consumption-notice';
 import { FreeAllowanceMeter } from '@/components/billing/free-allowance-meter';
+import { VideoCreditNotice } from '@/components/billing/video-credit-notice';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -189,6 +190,7 @@ export function CreditBalanceCard({
         ) : null}
 
         <CreditDualConsumptionNotice t={t} />
+        <VideoCreditNotice t={t} />
       </CardContent>
     </Card>
   );

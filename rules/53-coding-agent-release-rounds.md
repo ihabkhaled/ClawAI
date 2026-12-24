@@ -57,3 +57,8 @@ comes to look finished while delivering nothing.
 `live-agent-session.mjs` (also used by the coding agent's `npm run check:live`).
 
 Runbook: [`skills/run-coding-agent-release-rounds.md`](../skills/run-coding-agent-release-rounds.md)
+
+## A model "without tools" is probed first (2026-09-30)
+
+Run `POST /connectors/:id/models/:modelKey/probe-tools` before calling a model unable to use tools. A passed probe with a failed round means
+our request has the wrong shape. Pick the models of a round from `/connectors/available-models`, never from the price list (ADR-129).

@@ -14,6 +14,8 @@ export enum HighlightEnumSection {
   ACCOUNT_STATUS = 'accountStatus',
   FLAGS = 'flags',
   FRAMINGS = 'framings',
+  TIKTOK_PRIVACY = 'tiktokPrivacy',
+  TIKTOK_STATUS = 'tiktokStatus',
 }
 
 /** Where the video of a new job comes from (ADR-254). */
@@ -103,6 +105,35 @@ export enum HighlightPublishBlocker {
   NO_DECLARATIONS = 'needsDeclarations',
 }
 
+/** Whether an upload made by hand is public at once or at a set time. */
+export enum HighlightPublishTiming {
+  NOW = 'NOW',
+  SCHEDULE = 'SCHEDULE',
+}
+
+/** What the schedule form refuses before the server is asked. */
+export enum HighlightScheduleProblem {
+  NO_START = 'NO_START',
+  GAP_INVALID = 'GAP_INVALID',
+  GAP_TOO_LARGE = 'GAP_TOO_LARGE',
+  GAP_TOO_SMALL = 'GAP_TOO_SMALL',
+  NO_TIME = 'NO_TIME',
+  IN_PAST = 'IN_PAST',
+  TOO_FAR = 'TOO_FAR',
+  /** TikTok only: the first video is too long after now or the last waiting post. */
+  FIRST_TOO_LATE = 'FIRST_TOO_LATE',
+}
+
+/** Why the TikTok post form cannot be sent yet. The value names its sentence. */
+export enum HighlightTiktokBlocker {
+  NO_ACCOUNT = 'needsAccount',
+  NO_CLIPS = 'noClips',
+  NEEDS_PRIVACY = 'needsPrivacy',
+  NEEDS_DISCLOSURE = 'disclosureRequired',
+  NEEDS_RIGHTS = 'needsRights',
+  NEEDS_CONSENT = 'needsConsent',
+}
+
 export enum HighlightOauthCallbackState {
   WORKING = 'WORKING',
   CONNECTED = 'CONNECTED',
@@ -181,6 +212,33 @@ export enum HighlightErrorMessage {
   YOUTUBE_OUTCOME_UNKNOWN = 'youtubeOutcomeUnknown',
   YOUTUBE_LIMIT = 'youtubeLimit',
   YOUTUBE_REJECTED = 'youtubeRejected',
+  SCHEDULE_GAP_TOO_LARGE = 'scheduleGapTooLarge',
+  SCHEDULE_GAP_TOO_SMALL = 'scheduleGapTooSmall',
+  SCHEDULE_IN_PAST = 'scheduleInPast',
+  SCHEDULE_TOO_FAR = 'scheduleTooFar',
+  SCHEDULE_NEEDS_PUBLIC = 'scheduleNeedsPublic',
+  SCHEDULE_TIME_TAKEN = 'scheduleTimeTaken',
+  TIKTOK_NOT_CONFIGURED = 'tiktokNotConfigured',
+  TIKTOK_DISABLED = 'tiktokDisabled',
+  TIKTOK_RECONNECT = 'tiktokReconnect',
+  TIKTOK_ACCOUNT_TAKEN = 'tiktokAccountTaken',
+  TIKTOK_ACCOUNT_LIMIT = 'tiktokAccountLimit',
+  TIKTOK_CONNECT_EXPIRED = 'tiktokConnectExpired',
+  TIKTOK_DENIED = 'tiktokDenied',
+  TIKTOK_SCOPE_MISSING = 'tiktokScopeMissing',
+  TIKTOK_UNAVAILABLE = 'tiktokUnavailable',
+  TIKTOK_CANNOT_POST_NOW = 'tiktokCannotPostNow',
+  TIKTOK_PRIVACY_NOT_ALLOWED = 'tiktokPrivacyNotAllowed',
+  TIKTOK_INTERACTION_NOT_ALLOWED = 'tiktokInteractionNotAllowed',
+  TIKTOK_DISCLOSURE_INVALID = 'tiktokDisclosureInvalid',
+  TIKTOK_CONSENT_REQUIRED = 'tiktokConsentRequired',
+  TIKTOK_CLIP_TOO_LONG = 'tiktokClipTooLong',
+  TIKTOK_PRIVATE_ONLY = 'tiktokPrivateOnly',
+  TIKTOK_DUPLICATE = 'tiktokDuplicate',
+  TIKTOK_PENDING_LIMIT = 'tiktokPendingLimit',
+  TIKTOK_HOLD_EXPIRED = 'tiktokHoldExpired',
+  TIKTOK_OUTCOME_UNKNOWN = 'tiktokOutcomeUnknown',
+  TIKTOK_POST_FAILED = 'tiktokPostFailed',
   FILE_SOURCE_DISABLED = 'fileSourceDisabled',
   YOUTUBE_DOWNLOAD_DISABLED = 'youtubeDownloadDisabled',
   DAILY_UPLOAD_LIMIT = 'dailyUploadLimit',

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { HighlightErrorCode } from '@claw/shared-types';
 
 import { HighlightPublicationStatus } from '../../../../generated/prisma';
+import { highlightActivePublishAt } from '../../shared/utilities/highlight-active-publish-at.utility';
 import { HighlightYoutubeApiClient } from '../clients/highlight-youtube-api.client';
 import {
   HIGHLIGHT_PROCESSING_GIVE_UP_MS,
@@ -19,6 +20,7 @@ import {
   highlightRemoteVisibility,
   highlightVerdictPatch,
 } from '../utilities/highlight-publication-state.utility';
+import { highlightKeptVisibility } from '../utilities/highlight-publish-schedule.utility';
 import { highlightRequeueAt } from '../utilities/highlight-upload-schedule.utility';
 import { HighlightPublicationEventService } from '../services/highlight-publication-event.service';
 import { HighlightYoutubeTokenService } from '../services/highlight-youtube-token.service';
@@ -62,7 +64,11 @@ export class HighlightProcessingManager {
       const video = videos.get(row.videoId ?? '') ?? null;
       const patch = highlightVerdictPatch(
         highlightProcessingVerdict(video),
-        highlightRemoteVisibility(video?.privacyStatus ?? null),
+        highlightKeptVisibility(
+          highlightActivePublishAt(row),
+          highlightRemoteVisibility(video?.privacyStatus ?? null),
+          now,
+        ),
         now,
       );
       // A listed video is a fresh confirmation of the id we keep (YouTube's 30-day rule).

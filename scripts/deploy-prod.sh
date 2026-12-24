@@ -103,7 +103,9 @@
 #     untracked host state this box owns (.env, certs/, .deploy/,
 #     infra/nginx/public-tls/*.conf)
 #   * reverse a Prisma migration — the prod entrypoint runs `migrate deploy`
-#     forward only (scripts/docker-entrypoint.prod.sh)
+#     forward only (scripts/docker-entrypoint.prod.sh). When the previous image
+#     cannot read rows a migration wrote, it says so and names the SQL a person
+#     runs (scripts/rollback, report_unreadable_rows)
 #   * print .env or any secret
 #
 # Docker disk clean-up (owner order 2026-12-14: production keeps its disk at about
@@ -138,18 +140,19 @@
 # failed deploys grew the cache to 236 GB and filled the production disk. Until
 # 2026-12-14 images were never removed at all.
 #
-# Release backups (owner order 2026-12-14), scripts/backup/claw-backup.sh, only for
-# a release that rebuilds a service:
-#   * pre-release: only when the release carries a database migration (a changed
-#     prisma/migrations/*/migration.sql between the deployed and the target commit;
-#     a first deployment cannot tell, so it counts). Taken after the build and
-#     before ANY container is recreated, named after the OLD release. If it fails,
-#     the deployment is ABORTED with nothing recreated: migrations are never
-#     reversed (see "Rollback"), so migrating without a backup is the one risk that
-#     cannot be undone, and a delayed release costs far less.
+# Release backups (owner order 2026-12-14), scripts/backup/claw-backup.sh, for every
+# release: one that moves the deployed commit or recreates a container, rebuilds or
+# not. Deploying the commit that is already live takes none.
+#   * pre-release: every release, with or without a database migration (owner
+#     order 2026-12-15). Taken after the build (if any) and before ANY container is
+#     recreated or nginx reloaded, named after the OLD release (0.0.0 on a first deployment). If it
+#     fails, the deployment is ABORTED with nothing recreated: a migration is never
+#     reversed (see "Rollback") and new code writes data from its first second, so
+#     a delayed release costs far less than releasing without a way back.
 #   * post-release: after the healthy rollout is recorded and before the disk
 #     clean-up, named after the NEW release. A failure only warns: the release is
 #     already serving, and failing or rolling it back would not repair a backup.
+#     It is flagged as a warning annotation on the GitHub run.
 #   * A host without the tool (no /etc/claw-backup) gets a WARNING and deploys.
 #     CLAW_DEPLOY_SKIP_BACKUP=1 is the emergency way past a broken tool.
 # Runbook: docs/11-runbooks/runbook-backups.md
@@ -208,6 +211,9 @@ COMPOSE_PROJECT="claw"
 SVC_COMPOSE_REL="docker/docker-compose.prod.services.yml"
 DB_COMPOSE_REL="docker/docker-compose.prod.databases.yml"
 DEP_GRAPH_REL=".ai/manifests/workspace-dependency-graph.json"
+
+# Optional in production: exists only while CLAW_INCIDENT_SERVICE=true (compose profile `incident`).
+INCIDENT_SERVICE="incident-service"
 
 LOCK_WAIT_SECONDS="${CLAW_DEPLOY_LOCK_WAIT:-1800}"
 HEALTH_TIMEOUT_SECONDS="${CLAW_DEPLOY_HEALTH_TIMEOUT:-420}"
@@ -371,6 +377,11 @@ OTHER_IMAGE_SERVICES=()
 # ensure_file_service_first recreates it ALONE and waits for it BEFORE those callers are recreated.
 FILE_SERVICE="file-service"
 FILE_SERVICE_RECREATED=0
+
+# The file conversion worker, called by file-service only. ensure_convert_worker_first recreates it ALONE and waits for
+# it BEFORE file-service, so a new file-service never meets a worker that is missing or of the previous release.
+CONVERT_WORKER_SERVICE="convert-worker"
+CONVERT_WORKER_RECREATED=0
 
 # file-service's scanner (ADR-262). It is declared in the DATABASES compose file, which the deployer otherwise never
 # applies, so its pinned image and infra/clamav-fileservice/clamd.conf used to reach production only by hand.
@@ -1430,6 +1441,26 @@ plan_pending_highlight_scanner() {
   esac
 }
 
+# Turning incident-service on changes the .env, not a tracked file, so the diff alone would never create it. While it is
+# switched on and its container is not healthy (absent, or left behind by a failed first start), every deployment (a
+# redeploy of the recorded SHA included) plans it, together with health-service, which reads the same switch at boot. The
+# preflight then checks its values, database and certificate.
+plan_pending_incident_service() {
+  grep -qx "$INCIDENT_SERVICE" "$TMP_DIR/buildable" || return 0
+  [ "$(database_container_state "claw-$INCIDENT_SERVICE")" != "healthy" ] || return 0
+  local svc
+  for svc in "$INCIDENT_SERVICE" health-service; do
+    grep -qx "$svc" "$TMP_DIR/buildable" || continue
+    case " ${PLAN_SERVICES[*]-} " in
+      *" $svc "*) ;;
+      *)
+        PLAN_SERVICES+=("$svc")
+        PLAN_BUILD_SERVICES+=("$svc")
+        ;;
+    esac
+  done
+}
+
 # =============================================================================
 # Local-AI + GPU resolution — same precedence rules as scripts/claw.sh
 # =============================================================================
@@ -1448,7 +1479,9 @@ resolve_local_ai() {
 # `local-ai` from LOCAL_AI, plus the scraper sidecars named by
 # CLAW_SCRAPER_PROFILES (env override > production .env > none), validated
 # against the same list scripts/claw.sh accepts. `local-ai` is never taken
-# from CLAW_SCRAPER_PROFILES: only CLAW_LOCAL_AI controls it.
+# from CLAW_SCRAPER_PROFILES: only CLAW_LOCAL_AI controls it. `incident` comes from
+# CLAW_INCIDENT_SERVICE=true alone; without it incident-service is neither built
+# nor asked for its .env values, database or certificate name.
 resolve_active_profiles() {
   ACTIVE_PROFILES=""
   if [ "$LOCAL_AI" = "true" ]; then
@@ -1471,6 +1504,13 @@ resolve_active_profiles() {
       *) printf 'WARNING: ignoring unknown CLAW_SCRAPER_PROFILES entry %s\n' "$name" >&2 ;;
     esac
   done
+  local incident="${CLAW_INCIDENT_SERVICE:-}"
+  if [ -z "$incident" ] && [ -f "$ENV_FILE" ]; then
+    incident="$(grep -E '^CLAW_INCIDENT_SERVICE=' "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '\r' || true)"
+  fi
+  case "$(printf '%s' "$incident" | tr '[:upper:]' '[:lower:]')" in
+    true | 1 | yes) ACTIVE_PROFILES="${ACTIVE_PROFILES:+$ACTIVE_PROFILES,}incident" ;;
+  esac
 }
 
 # True when a service with this comma-separated profile list is deployable on
@@ -1884,8 +1924,12 @@ wait_for_service_health() {
 
 # The one place a container is removed: a single replica of the service being
 # deployed or rolled back, so that compose creates its replacement.
+# It is stopped first, with the container's own stop timeout (stop_grace_period): `rm -f` alone is a
+# SIGKILL, which gave a chat replica no time to finish or hand back the answers it was writing, and
+# those were found again only when their lease ran out. A stopped container is then removed as before.
 remove_replica() {
   local id="$1"
+  docker stop "$id" >/dev/null 2>&1 200>&- || true
   docker rm -f "$id" >/dev/null 2>&1 200>&- || true
 }
 
@@ -2083,8 +2127,31 @@ applied_migrations() {
   done
 }
 
+# A migration that only adds can still stop the previous image: its Prisma client refuses a whole query when one row
+# holds an enum value it does not know (FILE_TRANSFORM, 2026-12-22: a rolled-back auth-service could read no plan).
+# The value and the rows therefore belong in two releases. When one release carries both, it ships
+# scripts/rollback/<migration>.sql. This deployer never runs that file, because it never reverses a migration; it names
+# it, so that a person can.
+#
+# report_unreadable_rows <commit that holds the migrations>
+report_unreadable_rows() {
+  local commit="$1" shipped path app migration
+  shipped="$(grep -E '^apps/[^/]+/prisma/migrations/[^/]+/migration\.sql$' "$CHANGED_FILES_FILE" 2>/dev/null || true)"
+  # shellcheck disable=SC2046
+  for path in $shipped; do
+    app="${path%%/prisma/*}"
+    migration="$(basename "$(dirname "$path")")"
+    git cat-file -e "$commit:scripts/rollback/$migration.sql" 2>/dev/null || continue
+    # Without a new value in this change, the image that goes back knows them all.
+    git grep -q 'ADD VALUE' "$commit" -- $(printf '%s\n' "$shipped" | grep -F "$app/") || continue
+    err "  THE OLDER IMAGE CANNOT READ the rows $migration wrote. Run this file by hand NOW"
+    err "  (docs/PRODUCTION_DEPLOYMENT.md, 2.5a): git show $commit:scripts/rollback/$migration.sql"
+  done
+}
+
 report_migrations() {
   local applied="$1" shipped
+  report_unreadable_rows "$DEPLOYMENT_TARGET_SHA"
   shipped="$(grep -E '/prisma/migrations/[^/]+/migration\.sql$' "$CHANGED_FILES_FILE" 2>/dev/null || true)"
   if [ -n "$applied" ]; then
     err "  DATABASE MIGRATIONS RAN during this deployment and were NOT reversed:"
@@ -2372,6 +2439,36 @@ ensure_highlight_scanner() {
   fi
 }
 
+# Recreates the file conversion worker ALONE and waits for it BEFORE file-service, its only caller, is recreated.
+#
+# This is the first container move of a release that adds the worker, and so also the moment compose creates the new
+# network the two share. A network or a worker that cannot start therefore fails the deployment here, with every
+# application container still running as it was; the recorded SHA is unchanged. The worker has no replicas and no
+# state, so a plain recreate is safe. Only when the worker is in the plan; nothing changes otherwise.
+ensure_convert_worker_first() {
+  local svc planned=0
+  CONVERT_WORKER_RECREATED=0
+  for svc in "${PLAN_SERVICES[@]}"; do
+    [ "$svc" = "$CONVERT_WORKER_SERVICE" ] && planned=1
+  done
+  [ "$planned" = "1" ] || return 0
+
+  section "conversion worker first (alone, before file-service, its only caller):"
+  set_deployment_phase "deploying" "$CONVERT_WORKER_SERVICE"
+  if ! compose up -d --no-deps --no-build "$CONVERT_WORKER_SERVICE"; then
+    err ""
+    dump_diagnostics "$CONVERT_WORKER_SERVICE"
+    die "docker compose up failed for $CONVERT_WORKER_SERVICE. file-service was not recreated; the recorded deployed SHA is unchanged."
+  fi
+  CONVERT_WORKER_RECREATED=1
+  set_deployment_phase "verifying" "$CONVERT_WORKER_SERVICE"
+  if ! wait_for_service_health "$CONVERT_WORKER_SERVICE"; then
+    err ""
+    dump_diagnostics "$CONVERT_WORKER_SERVICE"
+    die "$CONVERT_WORKER_SERVICE did not become healthy within ${HEALTH_TIMEOUT_SECONDS}s. file-service was not recreated; the recorded deployed SHA is unchanged (docs/04-backend/service-guide-convert-worker.md, 'Rollout order')."
+  fi
+}
+
 # Recreates file-service ALONE and waits for it BEFORE any other application container is recreated.
 #
 # live-service, plugin-service and workspace-service call file-service's scan route for every byte (Highlight chunks,
@@ -2644,22 +2741,26 @@ release_version_of() {
     sed -nE 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -n 1 || true
 }
 
-# Whether this release can change a database schema. A first deployment (or a
-# recorded SHA that is unknown) has no diff to read, so it counts as yes.
-release_carries_migrations() {
-  [ "$FIRST_DEPLOYMENT" = "1" ] && return 0
-  grep -qE '(^|/)prisma/migrations/[^/]+/migration\.sql$' "$CHANGED_FILES_FILE"
+# A release is anything that moves the deployed commit or recreates a container.
+release_changes_production() {
+  [ "$DEPLOYMENT_PREVIOUS_SHA" != "$DEPLOYMENT_TARGET_SHA" ] ||
+    [ "$((${#PLAN_SERVICES[@]} + ${#PLAN_IMAGE_SERVICES[@]}))" -gt 0 ] ||
+    [ "$PLAN_CLAMAV" = "1" ]
 }
 
-# False, with the reason said out loud, when no backup is going to be taken.
+# False, with the reason said out loud, when no backup is going to be taken. A
+# line that starts with ::warning is an annotation on the GitHub run: a release
+# without its backup must not look like any other green one.
 release_backup_wanted() {
   local kind="$1"
   if [ "$SKIP_BACKUP" = "1" ]; then
     err "WARNING: CLAW_DEPLOY_SKIP_BACKUP=1: NO $kind backup is taken."
+    log "::warning title=No release backup::CLAW_DEPLOY_SKIP_BACKUP=1: no $kind backup was taken."
     return 1
   fi
   if [ ! -d "$BACKUP_CONF_DIR" ]; then
     err "WARNING: the backup tool is not installed on this host (no $BACKUP_CONF_DIR): NO $kind backup is taken. Install: docs/11-runbooks/runbook-backups.md."
+    log "::warning title=No release backup::The backup tool is not installed: no $kind backup was taken."
     return 1
   fi
 }
@@ -2704,11 +2805,7 @@ run_release_backup() {
 # ends the deployment (see "Release backups" at the top).
 backup_before_release() {
   local old_sha="$1" release status=0
-  [ "${#PLAN_SERVICES[@]}" -gt 0 ] || return 0
-  if ! release_carries_migrations; then
-    log "No database migration in this release: no pre-release backup."
-    return 0
-  fi
+  release_changes_production || return 0
   release_backup_wanted pre-release || return 0
   # Passed explicitly: the checkout already holds the NEW commit's package.json.
   # 0.0.0 stands for "no previous release is known".
@@ -2717,10 +2814,10 @@ backup_before_release() {
     release="$(release_version_of "$old_sha")"
     release="${release:-0.0.0}"
   fi
-  section "Backing up before the database migration (release $release)..."
+  section "Backing up before the release (release $release)..."
   run_release_backup pre-release "$release" || status=$?
   if [ "$status" -ne 0 ]; then
-    die "the pre-release backup failed (exit $status), and this release carries a database migration. No container was recreated. Fix the backup (docs/11-runbooks/runbook-backups.md) and deploy again, or, only in an emergency, run with CLAW_DEPLOY_SKIP_BACKUP=1."
+    die "the pre-release backup failed (exit $status), and no release goes ahead without it. No container was recreated. Fix the backup (docs/11-runbooks/runbook-backups.md) and deploy again, or, only in an emergency, run with CLAW_DEPLOY_SKIP_BACKUP=1."
   fi
   log "Pre-release backup of $release done."
 }
@@ -2728,12 +2825,13 @@ backup_before_release() {
 # After the healthy, recorded rollout. Never changes the deployment's outcome.
 backup_after_release() {
   local status=0
-  [ "${#PLAN_SERVICES[@]}" -gt 0 ] || return 0
+  release_changes_production || return 0
   release_backup_wanted post-release || return 0
   section "Backing up the new release (${DEPLOYMENT_VERSION:-unknown version})..."
   run_release_backup post-release "$DEPLOYMENT_VERSION" || status=$?
   if [ "$status" -ne 0 ]; then
     err "WARNING: the post-release backup failed (exit $status); the deployment is unaffected. Run it by hand: docs/11-runbooks/runbook-backups.md."
+    log "::warning title=Post-release backup failed::The new release is live but has no backup (exit $status). Run it by hand on the server."
   else
     log "Post-release backup done."
   fi
@@ -3024,6 +3122,8 @@ main() {
   section "ClawAI Production Deployment"
   log ""
   log "Checkout:  $PROJECT_ROOT"
+  # Networks and `up` behave differently between releases of both (memory/deployment-lessons.md): keep the versions.
+  log "Docker:    engine $(docker version --format '{{.Server.Version}}' 2>/dev/null || printf unknown), compose $(docker compose version --short 2>/dev/null || printf unknown)"
   log "Requested: $target_rev"
 
   assert_clean_tree
@@ -3105,6 +3205,7 @@ main() {
   compute_plan
   plan_clamav_recreate "$old_sha" "$new_sha"
   plan_pending_highlight_scanner
+  plan_pending_incident_service
   warn_removed_services "$old_sha" "$new_sha"
   DEPLOYMENT_SERVICES="${PLAN_SERVICES[*]} ${PLAN_IMAGE_SERVICES[*]}"
   if [ "$PLAN_CLAMAV" = "1" ] && [ "$SKIP_SCANNER" != "1" ]; then
@@ -3196,6 +3297,8 @@ main() {
 
   local svc
   if [ "${#PLAN_SERVICES[@]}" -eq 0 ] && [ "${#PLAN_IMAGE_SERVICES[@]}" -eq 0 ]; then
+    # Nothing to build is still a release: backed up before the scanner or nginx is touched.
+    backup_before_release "$old_sha"
     # A release of the scanner's configuration alone builds nothing, and still has to reach the scanner.
     ensure_clamav_current
     local recorded=""
@@ -3216,6 +3319,7 @@ main() {
     log ""
     log "Deployment successful."
     log "Recorded deployed SHA: $new_sha"
+    backup_after_release || true
     return 0
   fi
 
@@ -3271,11 +3375,16 @@ main() {
   # The Highlight upload scanner first (ADR-259): healthy before the worker is recreated, or the deployment fails
   # here with no application container touched.
   ensure_highlight_scanner
+  # The conversion worker next, alone and healthy before file-service, its only caller, is recreated.
+  ensure_convert_worker_first
   # file-service next (ADR-262), alone and healthy before live, plugin and workspace (its callers) are recreated.
   ensure_file_service_first
   BULK_SERVICES=()
   for svc in "${PLAN_SERVICES[@]}"; do
     if [ "$svc" = "$FILE_SERVICE" ] && [ "$FILE_SERVICE_RECREATED" = "1" ]; then
+      continue
+    fi
+    if [ "$svc" = "$CONVERT_WORKER_SERVICE" ] && [ "$CONVERT_WORKER_RECREATED" = "1" ]; then
       continue
     fi
     if [ "$(service_container_ids "$svc" | grep -c . || true)" -gt 1 ]; then
@@ -3354,6 +3463,10 @@ main() {
   log ""
   log "Deployment successful."
   log "Recorded deployed SHA: $new_sha"
+  # An older commit deployed on purpose. Only now: a newer container that restarts would write the rows again.
+  if [ -n "$old_sha" ] && git merge-base --is-ancestor "$new_sha" "$old_sha" 2>/dev/null; then
+    report_unreadable_rows "$old_sha"
+  fi
 
   backup_after_release || true
 

@@ -48,6 +48,9 @@ export function useConsensusPage(): UseConsensusPageReturn {
   // the poll has not yet seen the synthesis row. It drops as soon as
   // either terminal condition is reached.
   const isStreamActive = isPending || (isPolling && !isSynthesisReady);
+  // The run is in the background once the send returns, so a connect or approval card (which the
+  // shell mounts only while the run is active) must stay up for the whole poll, not just the send.
+  const isRunning = isStreamActive;
   const {
     stages,
     hasProgress,
@@ -156,6 +159,7 @@ export function useConsensusPage(): UseConsensusPageReturn {
     handleToggleModel,
     handleSend,
     isPending,
+    isRunning,
     isError,
     canSend,
     canSubmit,

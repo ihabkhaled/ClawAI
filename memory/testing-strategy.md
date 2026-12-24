@@ -84,3 +84,27 @@ I/O-bound orchestration where a mock proves little.
 
 **Related.** [testing/coverage-policy](../testing/coverage-policy.md);
 ADR-063 coverage-targets.
+
+---
+
+### Parts tested against stubs hide the contract between them (2026-12-22)
+
+**What happened.** The file studio was built by many owners at once, each with green unit tests and stubbed neighbours. Joining them
+showed gaps that no unit test could see: a service that did not start because a module did not export a provider, a settle call that
+auth-service answered differently, a request field the neighbour refused.
+
+**The durable lesson.** A stub is the caller's opinion of its neighbour. Only the neighbour's own code can confirm it.
+
+**How to apply.** For each edge between services, keep one test that runs the real caller against the real controller over HTTP
+(`file-allowance.contract.spec.ts` in claw-auth-service is the example), and one module spec that uses the real infrastructure
+modules. Start the built image once before calling a service done.
+
+**Related.** [rules/44](../rules/44-live-verification-before-done.md);
+[testing/integration-testing-standard](../testing/integration-testing-standard.md).
+
+### Test harnesses that measured the wrong thing (2026-12-24)
+
+- Never measure server latency by polling: a flat median was the poller's own interval.
+- A chat test pins its model with the `provider` and `model` fields. `forcedProvider` and `forcedModel` are ignored, and the run silently
+  uses AUTO (2026-10-07).
+- A short page test does not prove a fetch helper stable. Watch an hour of load before calling it fixed (2026-12-22).

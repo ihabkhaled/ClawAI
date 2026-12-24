@@ -5,12 +5,12 @@ One entry per backend service. Derived from `.ai/manifests/services.json`
 `api-endpoints.json` (routes), and `nginx-routes.json` (gateway prefix). When any
 of these drift, regenerate the manifests and update this file.
 
-Last verified: 2026-10-04.
+Last verified: 2026-10-04 (media tools bullets added 2026-12-24).
 
 Every service depends on `@claw/shared-constants`, `@claw/shared-types`,
 `@claw/shared-utilities` (health depends on shared-utilities only); most also on
 `@claw/shared-rabbitmq` and `@claw/shared-entitlements`. Only agent, payment,
-research, and workspace add `@claw/shared-auth`. auth, payment, routing and chat also use `@claw/shared-settings` (their own settings registry, rule 76); threads, thread-generation, file and research host theirs through `@claw/shared-settings-nest`, the shared Nest module (ADR-300, ADR-301); live-service has no registry on purpose. All 17 non-health services publish
+research, and workspace add `@claw/shared-auth`. auth, payment, routing and chat also use `@claw/shared-settings` (their own settings registry, rule 76); threads, thread-generation, file, research, file-generation, live and workspace host theirs through `@claw/shared-settings-nest`, the shared Nest module (ADR-300, ADR-301). In live-service it holds only the platform media settings. All 17 non-health services publish
 `log.server`.
 
 ---
@@ -22,15 +22,17 @@ research, and workspace add `@claw/shared-auth`. auth, payment, routing and chat
 - **Responsibility:** JWT + refresh-token rotation (argon2), RBAC roles/permissions, plans & entitlements, quota reserve/finalize/release (`/internal/quota/*`), user CRUD.
 - **Produces:** `user.created`, `user.deactivated`, `user.login`, `user.logout`, `user.role_changed`.
 - **Pitfalls:** identity/permission changes are the authentication-security pack — read `rules/08-security-rules.md`. Quota endpoints are internal-only.
+- **Media tools (2026-12-24):** the money side of media. `POST /internal/credit/media-quote` (price shown to the user), the 20% media margin (`auth.mediaMarginBps`, only for pictures, filmed video and music), `weighted_usage_records.media_margin_bps` and `.charged_micro_usd`, and `credit_late_settles` for a settle that comes after the sweeper released the hold (admin list `GET /api/v1/admin/credit/late-settles`). There is no `video-allowance` and no `VIDEO_STUDIO` surface in the code, although ADR-329 names them.
 
 ## claw-chat-service — :4002 · PostgreSQL
 
 - **Path:** `apps/claw-chat-service` · **Gateway:** `/api/v1/chat-threads`, `/api/v1/chat-messages`
 - **Owns:** ChatThread, ChatMessage, ChatMessageContextReceipt, MessageAttachment, FileDeliveryRecord
-- **Responsibility:** threads/messages, context assembly (pulls memories, context packs, file chunks over HTTP), execution + fallback, SSE streaming (`stream/:threadId`), multi-model modes (parallel, best-of-n, consensus, cost-ensemble, decompose, escalation-chain, pipeline, role-pack, verify, repair).
+- **Responsibility:** threads/messages, context assembly (pulls memories, context packs, file chunks over HTTP), execution + fallback, SSE streaming (`stream/:threadId`), multi-model modes (parallel, best-of-n, consensus, cost-ensemble, decompose, escalation-chain, pipeline, role-pack, verify, repair), file requests on every surface (`modules/file-turn`, ADR-318).
 - **Produces:** `message.created`, `message.completed`, `message.routed` (consumed), `message.feedback_set`, `context.receipt_written`, `chat_thread.memory_toggled`, `chat_thread.context_toggled`.
 - **Consumes:** `message.routed` (from routing).
 - **Pitfalls:** SSE routes need `@SkipLogging()`, `@SkipThrottle()`, and nginx `proxy_buffering off`. When all providers fail you MUST store an error ASSISTANT message or the frontend polls forever (see `CLAUDE.md` "Fallback & Error Handling").
+- **Media tools (2026-12-24):** `VideoProjectDispatchManager` turns a VIDEO turn (`turnIntent.media`) into a video project through image-service, writing the storyboard with the admin planner models (falls back to the single clip when projects are off); vendor web search and code tools (`modules/vendor-tools`, policy `decideVendorTool`, applied by `VendorToolsManager.apply`, CHAT and COMPARE only, settings `chat.vendor*`). No `make_video` tool exists.
 
 ## claw-connector-service — :4003 · PostgreSQL
 
@@ -40,15 +42,17 @@ research, and workspace add `@claw/shared-auth`. auth, payment, routing and chat
 - **Produces:** `connector.created/updated/deleted`, `connector.synced`, `connector.health_checked`.
 - **Consumers of its events:** audit + routing (synced, health_checked).
 - **Pitfalls:** never expose `encryptedConfig`/API keys in responses. Vendor SDKs go in adapters only.
+- **Media tools (2026-12-24):** `ModelKind` gained IMAGE, VIDEO, TRANSCRIPTION, DECISION; `GET /connectors/models-by-kind` lists media models; the chat picker shows only CHAT, speaking or music AUDIO, and IMAGE or VIDEO models the shared media tables know.
 
 ## claw-routing-service — :4004 · PostgreSQL
 
 - **Path:** `apps/claw-routing-service` · **Gateway:** `/api/v1/routing`
 - **Owns:** RoutingDecision, RoutingPolicy, RouterModelRegistry/Profile/Topic/Learned scores, ReplayRun/Case, RouterCircuitBreaker, RoutingFeedback/Outcome records, TaxonomyRole, and more (14 models).
-- **Responsibility:** 5-stage AUTO pipeline (privacy → image → file → category → Ollama/heuristic), 7 routing modes, policies, replay lab, circuit breakers, learning loop.
+- **Responsibility:** 5-stage AUTO pipeline (privacy → image → file → category → Ollama/heuristic), 7 routing modes, policies, replay lab, circuit breakers, learning loop, reading file requests (`turnIntent.file`, ADR-318).
 - **Produces:** `routing.models.synced`, plus routing profile/circuit-breaker lifecycle events.
 - **Consumes:** `message.created`, `message.completed`, `connector.synced/health_checked`, `model.pulled/deleted`, `llamacpp.model.loaded/unloaded/crashed`, routing profile events. Publishes `message.routed` back to chat.
 - **Pitfalls:** model-routing pack; largest endpoint surface after workspace (57). Router prompt is built dynamically from installed models (5-min TTL cache).
+- **Media tools (2026-12-24):** a VIDEO turn carries `turnIntent.media` (seconds, shape, height, style, look, voice, music); price rows for sized video (`<model>@<height>p`), transcription, decision and vendor tools (seed version 22); `model_cost_versions.code_run_per_unit_micro_usd`. A model with no price row is refused, never free.
 
 ## claw-memory-service — :4005 · PostgreSQL (pgvector)
 
@@ -63,10 +67,11 @@ research, and workspace add `@claw/shared-auth`. auth, payment, routing and chat
 
 - **Path:** `apps/claw-file-service` · **Gateway:** `/api/v1/files`
 - **Owns:** File, FileChunk
-- **Responsibility:** upload + 4-check security (ClamAV, magic bytes, filename, ZIP bomb), chunking (JSON/CSV/MD/text), OCR (optional), retention sweep, `/internal/files/*` for chat/image.
+- **Responsibility:** upload + 4-check security (ClamAV, magic bytes, filename, ZIP bomb), chunking (JSON/CSV/MD/text), OCR (optional), retention sweep, `/internal/files/*` for the other services, conversion through the convert worker (its only caller, ADR-317), search and delete from chat.
 - **Produces:** `file.uploaded/chunked/deleted/downloaded/failed`, `file.upload_started/completed`, `file.ocr_started/completed/failed`, `file.extraction_failed`, `file.retention_expired`, `file.archive_expanded`.
 - **Pitfalls:** ClamAV fail-safe rejects on scanner down; ZIP guardrails run before extraction. Every route that takes a user's bytes scans first, and other services call `POST /api/v1/internal/files/scan` instead of carrying a scanner ([rule 73](../rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md), [every entry point](upload-entry-points.md)).
 - **Billed media read:** `POST /api/v1/files/transcribe-text` (stateless; audio, or the audio track of a video; `PaygSurface.TRANSCRIPTION_READ`; ADR-216). Needs ffmpeg for video; unit-tested only so far.
+- **Media tools (2026-12-24):** video composing for a project at `POST /api/v1/internal/files/compose` (kinds `motion`, `assemble`), `/compose/stop`, `GET /compose/capabilities`, one render at a time, **OFF** until `file.compose.enabled`; the speech-to-text provider chain (`file.stt.*`, Gemini then Groq then OpenAI by default); `store-generated-video-stream` keeps a finished scene. It is the only caller of the convert worker for these jobs.
 
 ## claw-audit-service — :4007 · MongoDB
 
@@ -108,21 +113,23 @@ research, and workspace add `@claw/shared-auth`. auth, payment, routing and chat
 ## claw-image-service — :4012 · PostgreSQL
 
 - **Path:** `apps/claw-image-service` · **Gateway:** `/api/v1/images`
-- **Owns:** ImageGeneration, ImageGenerationAsset, ImageGenerationEvent, AudioGeneration, AudioGenerationAsset (plus video generation); audio (speech, music) generation at `/internal/audio/*` and `/audio/*` (ADR-215), the media endpoints chat-service's media tools call (ADR-213)
+- **Owns:** ImageGeneration, ImageGenerationAsset, ImageGenerationEvent, VideoGeneration (+ assets), AudioGeneration, AudioGenerationAsset, VideoProject, VideoShot, TunableSetting, TunableSettingHistory; audio (speech, music) generation at `/internal/audio/*` and `/audio/*` (ADR-215), the media endpoints chat-service's media tools call (ADR-213)
 - **Responsibility:** image generation (OpenAI gpt-image-1/Gemini/xAI/SD/ComfyUI adapters), owner-only retry/retry-alternate + owner-guarded SSE `/images/:id/events`, service-token-guarded `/internal/images/*`, SSE progress (SD WebUI + ComfyUI adapters).
 - **Pitfalls:** `image.generated`/`image.failed` patterns declared; ComfyUI/SD gated by `local-ai`.
+- **Media tools (2026-12-24; live, multi-scene videos included):** multi-scene video projects (image-service module `video-project`; the storyboard writer `video-director` is in chat-service; `/api/v1/video-projects` and `/internal/video-projects`, worker with a lease, on in production, switch `media.video.projectsEnabled`); the voice chain `AUDIO_AUTO` (four admin slots) and music with a backup; sized video prices; its own settings registry at `/api/v1/admin/media/tunable-settings` (group `media.*`, [settings table](../docs/06-data/media-tools-settings.md)). It holds each paid step's money through auth-service; it never owns money. Runbook: [runbook-media-job-stuck-or-vendor-down](../docs/11-runbooks/runbook-media-job-stuck-or-vendor-down.md).
 
 ## claw-file-generation-service — :4013 · PostgreSQL
 
 - **Path:** `apps/claw-file-generation-service` · **Gateway:** `/api/v1/file-generations`
-- **Owns:** FileGeneration, FileGenerationAsset, FileGenerationEvent
-- **Responsibility:** file export (PDF/DOCX/CSV/HTML/MD/TXT/JSON), retry, `/internal/file-generations/generate`.
+- **Owns:** FileGeneration (also the job queue), FileGenerationAsset, FileGenerationEvent, TunableSetting(+History)
+- **Responsibility:** makes new files from text: documents, slides, workbooks, charts, calendars and other niche formats, project ZIPs, translated documents; answer export, retry, `/internal/file-generations/generate`.
+- **Pitfalls:** a format and kind that do not fit are refused, never swapped for TXT; it uses the daily slot only after the file is stored. Design: [file-generation-architecture](../docs/03-architecture/file-generation-architecture.md).
 
 ## claw-workspace-service — :4014 · PostgreSQL
 
 - **Path:** `apps/claw-workspace-service` · **Gateway:** `/api/v1/workspace`
 - **Owns:** 25 models — WorkspaceConnector(+Grant), WorkspaceObject(+Link/Embedding), WorkspaceSyncRun, WorkspaceChain(+Run/Step), AiActionPolicy/ApprovalQueue, WebhookDelivery, AutoSuggestRun, SuggestionTriggerRule/Deduplication, DigestSnapshot, and more.
-- **Responsibility:** 12 workspace connectors (GitHub, GitLab, Jira, Slack, Drive, OneDrive, SharePoint, Confluence, Figma, Gmail, Bitbucket, ClickUp), OAuth2/PKCE, webhooks, scheduled sync, AI actions with approval queue, auto-suggest.
+- **Responsibility:** 12 workspace connectors (GitHub, GitLab, Jira, Slack, Drive, OneDrive, SharePoint, Confluence, Figma, Gmail, Bitbucket, ClickUp), OAuth2/PKCE, webhooks, scheduled sync, AI actions with approval queue, auto-suggest, sending a file to its owner's email or Drive after a confirmation (ADR-321).
 - **Produces:** the largest event set — `workspace.sync.*`, `workspace_action.*`, `workspace_connector.*`, `workspace_object.synced`, `ai_action.*`, `workspace.auto_suggest.*`, `workspace.webhook.*`, `memory.preference.upserted`.
 - **Pitfalls:** largest service (103 endpoints, the most test files); security-sensitive (OAuth secrets, webhook signatures).
 
@@ -181,7 +188,22 @@ research, and workspace add `@claw/shared-auth`. auth, payment, routing and chat
 
 - **Path:** `apps/claw-live-service` · **Gateway:** `/api/v1/live` (the SSE route `/api/v1/live/sessions/:id/stream` and the HLS proxy `/api/v1/live/streams/:id/hls/*` are unbuffered; its `/api/v1/internal/*` routes are closed at the edge) · **Also in production:** the Highlight worker's sidecars `highlight-db-relay`, `highlight-egress` and `highlight-clamav` (the upload scanner: official ClamAV image, no port, reachable only from the worker over the internal `claw-highlight-scan` network, ADR-259; not file-service's `clamav`)
 - **Owns:** `claw_live` PostgreSQL (streams, processing runs, transcript segments, feed events and versions, translations, memory snapshots, viewer sessions and coverage, usage months and charges, billing state, provider costs, versioned policy, run tombstones) and the Redis keys `live:*` / `claw:live:*` (presence, SSE fan-out and replay).
-- **Responsibility:** one shared processing run per source and mode (chunked ffmpeg audio, STT through file-service, summaries through a platform-paid model chain), per-viewer sessions, hybrid billing (free monthly seconds, then PAYG blocks), admin policy and the `user.deleted` purge (pending). Needs ffmpeg in both images. Skeleton only so far (health, config, auth guards, first migration, default policy seeder). Contract: [live-intelligence-architecture](../docs/03-architecture/live-intelligence-architecture.md); decision [ADR-221](../docs/13-adr/adr-221-live-intelligence-shared-live-stream-analysis.md).
+- **Responsibility:** one shared processing run per source and mode (chunked ffmpeg audio, STT through file-service, summaries through a platform-paid model chain), per-viewer sessions, hybrid billing (free monthly seconds, then PAYG blocks), admin policy and the `user.deleted` purge (pending). It also hands public platform audio and video back as a file for chat (ADR-320). Needs ffmpeg in both images. Skeleton only so far (health, config, auth guards, first migration, default policy seeder). Contract: [live-intelligence-architecture](../docs/03-architecture/live-intelligence-architecture.md); decision [ADR-221](../docs/13-adr/adr-221-live-intelligence-shared-live-stream-analysis.md).
+
+## claw-incident-service — :4024 · coding-agent diagnostic reports
+
+- **Path:** `apps/claw-incident-service` · **Gateway:** `/api/v1/incidents` (own edge limits: 256 KB body, `incident_ingest` rate zone, `incident_conn` connection cap)
+- **Owns:** `claw_incident` PostgreSQL (installation keys, sanitized events, grouped incidents, counters, kill switches, audit) and its Redis budgets and nonces, which fail closed.
+- **Responsibility:** accept signed, opt-in reports from the coding agent, store and group them, let a user see and delete their own. A report is attacker-controlled text: it is stored, never acted on, and no route calls a model, a shell, git or a deploy (ADR-229).
+- **Production:** optional. The container exists only while `CLAW_INCIDENT_SERVICE=true`; the intake then still waits for its database kill switches. Guide: [service-guide-incident](../docs/04-backend/service-guide-incident.md).
+
+## claw-convert-worker — :4023 · file conversion
+
+- **Path:** `apps/claw-convert-worker` · **Gateway:** none. One internal network, `claw-convert-link`, shared only with file-service, its only caller.
+- **Owns:** nothing. No database, no secret, no volume; job files live in a 512 MB `/tmp` and are wiped after each job.
+- **Responsibility:** converts and edits existing files (documents, images, audio, video, PDF, archives, data, OCR, compare, mail merge) with one forked process per job. file-service scans before and after, verifies and stores.
+- **Architecture:** plain Node, not NestJS. Settings and limits arrive with each job (`packages/shared-convert`). Hard limits: 2 GB, 2 CPUs, 256 processes, read-only root.
+- **Guide:** [service-guide-convert-worker](../docs/04-backend/service-guide-convert-worker.md).
 
 ## claw-security-watchdog — :4100 (default) · MongoDB (own)
 

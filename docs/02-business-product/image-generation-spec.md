@@ -2,7 +2,7 @@
 
 ## Overview
 
-ClawAI supports AI image generation through four providers: Google Gemini 2.5 Flash Image (the default), OpenAI `gpt-image-1`, xAI `grok-imagine-image`, and local Stable Diffusion via ComfyUI. A chat model can also call the `generate_image` tool to make an image mid-answer ([ADR-213](../13-adr/adr-213-chat-models-make-media-through-tools.md)). Users can generate images from text prompts within chat threads, generate variations from reference images, and manage their generation history.
+ClawAI supports AI image generation through four providers: Google Gemini Nano Banana 2.1 (`gemini-nano-banana-2.1`, the default), OpenAI `gpt-image-2.6-flare`, xAI `grok-imagine-image`, and local Stable Diffusion via ComfyUI. A chat model can also call the `generate_image` tool to make an image mid-answer ([ADR-213](../13-adr/adr-213-chat-models-make-media-through-tools.md)). Users can generate images from text prompts within chat threads, generate variations from reference images, and manage their generation history.
 
 ---
 
@@ -10,9 +10,9 @@ ClawAI supports AI image generation through four providers: Google Gemini 2.5 Fl
 
 | Provider        | Model                    | Quality               | Cost | Privacy |
 | --------------- | ------------------------ | --------------------- | ---- | ------- |
-| OpenAI          | gpt-image-1              | High (photorealistic) | Paid | Cloud   |
+| OpenAI          | gpt-image-2.6-flare      | High (photorealistic) | Paid | Cloud   |
 | xAI             | grok-imagine-image       | High                  | Paid | Cloud   |
-| Google          | Gemini 2.5 Flash Image   | High (versatile)      | Paid | Cloud   |
+| Google          | Nano Banana 2.1 (Gemini) | High (versatile)      | Paid | Cloud   |
 | Local (ComfyUI) | SDXL-Turbo, FLUX, SD 3.5 | Medium                | Free | Local   |
 
 ---
@@ -23,7 +23,7 @@ ClawAI supports AI image generation through four providers: Google Gemini 2.5 Fl
 
 1. User types a prompt in chat: "Generate an image of a futuristic city skyline at sunset"
 2. AUTO routing detects image intent (90+ keyword patterns)
-3. Routes to the default image provider (Gemini 2.5 Flash Image)
+3. Routes to the default image provider (Gemini Nano Banana 2.1)
 4. "Generating image..." indicator appears
 5. Generated image appears in the message thread
 6. Metadata shows: provider, model, dimensions, generation time
@@ -35,6 +35,14 @@ ClawAI supports AI image generation through four providers: Google Gemini 2.5 Fl
 3. System detects reference-based image generation intent
 4. Reference image is sent along with the text prompt to the image provider
 5. Generated variation appears in the thread
+
+Several pictures, size and quality (2026-12-24):
+
+- The user can attach more than one picture. Gemini takes up to 14; OpenAI and Grok edit one picture; ComfyUI cannot use a reference. A request with more pictures than the chosen provider or the admin setting `media.image.referenceMax` allows is refused with a clear message, and AUTO moves to a provider that fits.
+- The chat model can ask for a `size` (square, portrait, landscape) and a `quality` (`standard` or `low` for a quick, cheaper draft). The size is limited by the admin setting `media.image.maxSide` and by what the provider draws (OpenAI three shapes, Grok at most 1024 on the longest side).
+- Grok edits work for one picture and no mask; there is no 2K Grok picture because no 2K price exists.
+- Prices come from the routing seed; the 20% platform margin is added by billing, once. A model with no price row is refused.
+- The admin switches `media.enabled` and `media.image.enabled` turn pictures off for every path (create, edit, retry, fallback); the request is refused before any credit is held, and chat shows a translated notice. Too many pictures also shows a translated notice that names the maximum.
 
 ### Retry and Alternate
 
@@ -89,7 +97,7 @@ flowchart LR
 - **Service**: Orchestrates generation, manages history
 - **Adapters** (4 plus an edit adapter): Provider-specific API adapters
   - `gemini-image.adapter.ts` - Google Gemini image generation
-  - `openai-image.adapter.ts` - OpenAI gpt-image-1 generation
+  - `openai-image.adapter.ts` - OpenAI gpt-image-2.6 generation
   - `xai-image.adapter.ts` - xAI grok-imagine-image generation
   - `stable-diffusion.adapter.ts` - Local ComfyUI/SD generation
 - **Repository**: Image job and result persistence

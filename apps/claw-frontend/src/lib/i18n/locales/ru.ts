@@ -19,6 +19,8 @@ import { deepResearchPlanRu } from './deep-research-plan/ru';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessRu } from './feature-access/ru';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
+import { fileStudioRu } from './file-studio/ru';
+import { harnessStageRu } from './harness-stage/ru';
 import { highlightPlansRu } from './highlight-plans/ru';
 import { highlightsRu } from './highlights/ru';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -35,6 +37,8 @@ import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translat
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
 import { platformModelsRu } from './platform-models/ru';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
+import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
+import { PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS } from './plugin-connection-categories-translations';
 import { PLUGIN_CONSENT_TRANSLATIONS } from './plugin-consent-translations';
 import { PLUGIN_IMPORT_TRANSLATIONS } from './plugin-import-translations';
 import { PLUGIN_OAUTH_TRANSLATIONS } from './plugin-oauth-translations';
@@ -70,12 +74,15 @@ import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
+import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
+import { videoProjectRu } from './video-project/ru';
 
 export const ru: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.ru,
   pluginsAdminCatalog: PLUGINS_ADMIN_CATALOG_TRANSLATIONS.ru,
   pluginChat: PLUGIN_CHAT_TRANSLATIONS.ru,
   pluginConsent: PLUGIN_CONSENT_TRANSLATIONS.ru,
+  pluginConnect: PLUGIN_CONNECT_TRANSLATIONS.ru,
   threadTime: THREAD_TIME_TRANSLATIONS.ru,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.ru,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.ru,
@@ -88,6 +95,7 @@ export const ru: TranslationDictionary = {
   pluginImport: PLUGIN_IMPORT_TRANSLATIONS.ru,
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.ru,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.ru,
+  pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.ru,
   featureAccess: featureAccessRu,
   deepResearchPlan: deepResearchPlanRu,
   platformModels: platformModelsRu,
@@ -149,6 +157,7 @@ export const ru: TranslationDictionary = {
     brandName: 'ClawAI',
     brandTagline: 'Оркестрация ИИ',
     brandVersion: 'ClawAI v{version}',
+    allRightsReserved: 'Все права защищены.',
     select: 'Выбрать',
     download: 'Скачать',
     noDataAvailable: 'Данные недоступны',
@@ -497,6 +506,7 @@ export const ru: TranslationDictionary = {
   },
   chat: {
     fileLibrary: FILE_LIBRARY_TRANSLATIONS.ru,
+    fileCard: fileStudioRu,
     credit: {
       modelBadge: 'Расходует кредит',
       badgeLabel: 'Кредит',
@@ -738,6 +748,9 @@ export const ru: TranslationDictionary = {
       monthlyTokensTitle: 'Месячный запас токенов израсходован',
       monthlyTokensBody:
         'Ваша месячная норма токенов исчерпана. Она обновится в начале следующего месяца, либо можно перейти на более крупный тариф прямо сейчас.',
+      planUsageTitle: 'Достигнут лимит использования за этот месяц',
+      planUsageBody:
+        'Вы достигли месячного лимита использования по вашему тарифу. Он обновится в начале следующего месяца, либо можно перейти на более крупный тариф прямо сейчас.',
       dailyChatsTitle: 'На сегодня начато достаточно чатов',
       dailyChatsBody:
         'Ваш тариф допускает определённое число новых бесед в день. Продолжите в существующей беседе или перейдите на более крупный тариф.',
@@ -1312,6 +1325,7 @@ export const ru: TranslationDictionary = {
       dailyTokenLimitExceeded: 'Вы превысили дневной лимит токенов.',
       weeklyTokenLimitExceeded: 'Вы превысили недельный лимит токенов.',
       monthlyTokenLimitExceeded: 'Вы превысили месячный лимит токенов.',
+      planUsageLimitReached: 'Вы достигли месячного лимита использования по вашему тарифу.',
       dailyChatLimitExceeded: 'Вы превысили дневной лимит чатов.',
       dailyMessageLimitExceeded: 'Вы превысили дневной лимит сообщений.',
       workspaceConnectionLimitExceeded: 'Вы достигли лимита подключений рабочих пространств.',
@@ -1365,6 +1379,13 @@ export const ru: TranslationDictionary = {
     provenanceLatency: 'Задержка',
     provenanceInputTokens: 'Входные токены',
     provenanceOutputTokens: 'Выходные токены',
+    provenanceRunInputTokens: 'Входные токены, весь запрос',
+    provenanceRunOutputTokens: 'Выходные токены, весь запрос',
+    provenanceRunSteps: 'Шаги модели',
+    provenanceLastStepInputTokens: 'Входные токены, последний шаг (что вмещало окно модели)',
+    provenanceLastStepOutputTokens: 'Выходные токены, последний шаг',
+    provenanceRunNote:
+      'Каждый шаг заново отправляет модели весь разговор, поэтому итог по запросу больше, чем у последнего шага.',
     provenanceEstimatedCost: 'Оценочная стоимость',
     provenanceRoutingMode: 'Режим маршрутизации',
     provenanceFallbackUsed: 'Использован резерв',
@@ -1413,10 +1434,22 @@ export const ru: TranslationDictionary = {
       paintingOn: 'Рисование включено',
       paintingOff: 'Рисование выключено',
       refusal: {
-        title: 'Правка по маске не применена',
+        title: 'Ничего не создано',
         invalid: 'Маска не соответствует изображению. Нарисуйте её заново и отправьте.',
         notSupported:
           'Выбранная модель не умеет править часть изображения. Выберите модель редактирования изображений с поддержкой масок или отправьте без маски.',
+        tooMany:
+          'Эта модель может использовать не более {max} изображений. Уберите лишние и отправьте снова.',
+        tooManyNoMax:
+          'Вы прикрепили больше изображений, чем может использовать эта модель. Уберите лишние и отправьте снова.',
+        picturesOff: 'Создание изображений сейчас отключено. Попробуйте позже.',
+        contentNotAllowed:
+          'Этот запрос просит содержимое, которое мы не создаём: сексуальное содержимое с реальными людьми либо сексуальное, насильственное или эксплуатирующее содержимое с несовершеннолетними.',
+        contentCheckUnavailable:
+          'Проверка безопасности сейчас недоступна, поэтому ничего не запущено и ничего не списано. Повторите попытку чуть позже.',
+        afterResultTitle: 'Выполнена только часть запроса',
+        afterResultUnavailable:
+          'Проверка безопасности сейчас недоступна, поэтому остальное не запущено. Уже созданное показано ниже. Повторите попытку чуть позже.',
       },
     },
     attachFiles: 'Прикрепить файлы',
@@ -1595,6 +1628,9 @@ export const ru: TranslationDictionary = {
     fileLimitTitle: 'Дневной лимит файлов ИИ исчерпан',
     fileLimitBody:
       'Сегодня вы создали {used} из {limit} файлов с ИИ по вашему тарифу. Лимит обновится завтра. Скачивание ответов по-прежнему работает, а более высокий тариф увеличивает лимит.',
+    fileTaskLimitTitle: 'Дневной лимит файловых задач исчерпан',
+    fileTaskLimitBody:
+      'Вы использовали {used} из {limit} файловых задач на сегодня в вашем тарифе (конвертация, упаковка и распаковка файлов, без ИИ). Лимит обновится завтра, а более высокий тариф его повышает.',
     exportAnswer: 'Скачать как',
     exportFailed: 'Не удалось экспортировать этот ответ. Попробуйте ещё раз.',
     expandAnswer: 'Развернуть',
@@ -2678,6 +2714,14 @@ export const ru: TranslationDictionary = {
     userUsageCreditsMonth: 'Месяц',
     userUsageCreditsConsumed: 'Израсходовано',
     userUsageCreditsEntries: 'Записей в книге',
+    userUsageCostHeading: 'Расходы на провайдеров в этом месяце',
+    userUsageCostSpent: 'Фактические расходы',
+    userUsageCostCeiling: 'Потолок тарифа',
+    userUsageCostNoCeiling: 'Без потолка',
+    userUsageCostPlan: 'Тариф: {plan}',
+    userUsageCostNoPlan: 'К этой учётной записи не применяется лимит тарифа.',
+    userUsageCostNote:
+      'Расчётные вызовы провайдеров с 1-го числа месяца (UTC). Вызовы, оплаченные из собственного кредита пользователя, не учитываются.',
     userStatisticsGeneratedAt: 'Измерено {timestamp}',
     userSubscriptionAction: 'Подписка и оплата',
     userSubscriptionDialogTitle: 'Подписка и оплата',
@@ -5146,6 +5190,7 @@ export const ru: TranslationDictionary = {
   adminCredit: ADMIN_CREDIT_TRANSLATIONS.ru.admin,
   researchProviderTemplates: RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS.ru,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.ru,
+  harnessStage: harnessStageRu,
   narration: NARRATION_TRANSLATIONS.ru,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.ru,
   researchProviderEdit: RESEARCH_PROVIDER_EDIT_TRANSLATIONS.ru,
@@ -5163,6 +5208,7 @@ export const ru: TranslationDictionary = {
   highlightPlans: highlightPlansRu,
   highlights: highlightsRu,
   speechCosts: speechCostsRu,
+  videoProject: videoProjectRu,
   live: LIVE_TRANSLATIONS.ru,
   mediaUi: MEDIA_UI_TRANSLATIONS.ru,
   smartRouterAdmin: SMART_ROUTER_ADMIN_TRANSLATIONS.ru,
@@ -5325,7 +5371,7 @@ export const ru: TranslationDictionary = {
     form: {
       monthlyFairUseCeiling: 'Месячный предел добросовестного использования (микро-USD)',
       monthlyFairUseCeilingHelp:
-        'Предел общих месячных расходов по ВСЕМ провайдерам, включая локальные модели, в микро-USD (1 000 000 = $1,00). Оставьте пустым, чтобы предела не было. Это не кредит коннекторов — он задаётся ниже как доля от цены.',
+        'Месячный предел реальных расходов на провайдеров ИИ для одного пользователя этого тарифа, в микро-USD (1 000 000 = $1,00). Достигнув его, пользователь блокируется до следующего месяца, даже если токены остались. Оставьте пустым, чтобы предела не было. Это не кредит коннекторов — он задаётся ниже как доля от цены.',
       paygCreditPercent: 'Ставка кредита коннекторов (базисные пункты)',
       paygCreditPercentHelp:
         'Доля месячной цены тарифа, которая превращается в кредит коннекторов. 3000 = 30%. Тариф за $0 не даёт кредита при любой ставке.',
@@ -5390,6 +5436,10 @@ export const ru: TranslationDictionary = {
       orchestrationLabsHint:
         'Продвинутые мультимодельные рабочие процессы. Для каждой также требуется соответствующее разрешение, предоставленное роли пользователя.',
       unlimitedPlaceholder: 'Без ограничений',
+      maxFileGenerationsPerDay: 'Файлы, созданные ИИ, в день',
+      maxFileTransformsPerDay: 'Конвертации и правки файлов в день',
+      filesPerDayHint: 'Пусто: значение платформы по умолчанию. 0 отключает.',
+      filesPerDayInvalid: 'Введите целое число от 0 до 100000 или отметьте «Без ограничений».',
       submitting: 'Сохранение...',
       submitCreate: 'Создать тариф',
       submitUpdate: 'Сохранить изменения',
@@ -5793,6 +5843,7 @@ export const ru: TranslationDictionary = {
         IMAGE: 'Изображение',
         VIDEO: 'Видео',
         FILE_GENERATION: 'Генерация файла',
+        FILE_TRANSFORM: 'Конвертация и редактирование файлов',
         CODING_AGENT: 'Агент кода',
         WORKSPACE_ACTION: 'Действие рабочей области',
         ROUTING: 'Маршрутизация',
@@ -6016,6 +6067,7 @@ export const ru: TranslationDictionary = {
       empty: 'Потребление пока не зафиксировано.',
       usedOfLimit: '{used} из {limit}',
       usedUnlimited: 'Израсходовано {used}',
+      refunded: USAGE_REFUND_TRANSLATIONS.ru,
     },
     features: {
       title: 'Что входит в тариф',
@@ -6031,6 +6083,7 @@ export const ru: TranslationDictionary = {
       MEMORY: 'Память',
       CONTEXT_PACKS: 'Наборы контекста',
       FILE_GENERATION: 'Файлы, созданные ИИ',
+      FILE_TRANSFORM: 'Конвертация и редактирование файлов',
       PLUGIN_CALLS: 'Вызовы плагинов',
       THREAD_GENERATION: 'Созданные Thread',
       DEEP_RESEARCH: 'Глубокое исследование',
@@ -6126,7 +6179,6 @@ export const ru: TranslationDictionary = {
       github: 'Репозиторий GitHub',
       documentation: 'Документация',
       getStartedHeading: 'Начать',
-      copyright: '© {year} ClawAI · v{version}',
       socialX: 'X',
       socialLinkedin: 'LinkedIn',
       socialDiscord: 'Discord',
@@ -6349,7 +6401,7 @@ export const ru: TranslationDictionary = {
       enterprise: {
         eyebrow: 'Локально и конфиденциально',
         title: 'Запускайте на собственном оборудовании',
-        body: 'ClawAI — проект с открытым исходным кодом под лицензией Apache-2.0, который работает на ваших собственных серверах: локальные модели запускаются через Ollama или llama.cpp, а режим маршрутизации «Только локально» оставляет каждый запрос на оборудовании, которое вы контролируете. Для организаций мы можем вместе с вами спланировать частное развёртывание.',
+        body: 'Исходный код ClawAI можно бесплатно использовать и размещать у себя, но нельзя продавать; ClawAI работает на ваших собственных серверах: локальные модели запускаются через Ollama или llama.cpp, а режим маршрутизации «Только локально» оставляет каждый запрос на оборудовании, которое вы контролируете. Для организаций мы можем вместе с вами спланировать частное развёртывание.',
         point1Title: 'Работает на ваших серверах',
         point1Body:
           'Развёртывание в вашем дата-центре или частном облаке, под управлением вашей команды и за вашим межсетевым экраном.',
@@ -6459,7 +6511,7 @@ export const ru: TranslationDictionary = {
           'опишите изображение прямо в текущей беседе и получите его в той же ветке вместе с промптом, который его создал.',
         fileGenName: 'Генерация файлов и документов',
         fileGenDesc:
-          'экспортируйте любой ответ в формате PDF, DOCX, CSV, HTML, Markdown, TXT или JSON.',
+          'напишите новый файл, преобразуйте или исправьте свой либо экспортируйте любой ответ в PDF, DOCX, XLSX, PPTX, HTML, Markdown, TXT или ZIP.',
       },
       architecture: {
         title: 'Построено как независимые сервисы, а не единый монолит',

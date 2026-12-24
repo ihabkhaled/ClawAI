@@ -20,6 +20,7 @@ import {
   NATIVE_TOOL_PREFIX,
   NON_ROUTABLE_HOST_SUFFIXES,
   NUMERIC_HOST_PATTERN,
+  OAUTH_SCOPE_PATTERN,
   PUBLISHER_MAX,
   RESERVED_SLUGS,
   RESULT_BYTES_DEFAULT,
@@ -32,7 +33,6 @@ import {
   SUMMARY_MAX,
   TOOL_DESCRIPTION_MAX,
   TOOL_NAME_PATTERN,
-  TOOL_TIMEOUT_DEFAULT_MS,
   TOOL_TIMEOUT_MAX_MS,
   TOOL_TIMEOUT_MIN_MS,
   TOOL_TITLE_MAX,
@@ -138,12 +138,9 @@ const toolSchema = z.strictObject({
   scopes: z.array(z.string().regex(SCOPE_ID_PATTERN)).max(MAX_SCOPES_PER_MANIFEST).default([]),
   resultKind: z.literal('text').default('text'),
   maxResultBytes: z.number().int().min(1).max(RESULT_BYTES_MAX).default(RESULT_BYTES_DEFAULT),
-  timeoutMs: z
-    .number()
-    .int()
-    .min(TOOL_TIMEOUT_MIN_MS)
-    .max(TOOL_TIMEOUT_MAX_MS)
-    .default(TOOL_TIMEOUT_DEFAULT_MS),
+  // No default on purpose: a tool that never set a timeout follows the admin setting `call.timeoutMs`. A default baked
+  // into every published manifest would look like the tool's own choice and the setting would never apply.
+  timeoutMs: z.number().int().min(TOOL_TIMEOUT_MIN_MS).max(TOOL_TIMEOUT_MAX_MS).optional(),
 });
 
 const runtimeSchema = z.discriminatedUnion('kind', [
@@ -179,14 +176,28 @@ const authSchema = z
     z.strictObject({ kind: z.literal(AuthKind.BEARER_TOKEN), headerName: authHeaderName }),
     z.strictObject({
       kind: z.literal(AuthKind.OAUTH2_PKCE),
-      oauth: z.strictObject({
-        authorizeUrl: httpsUrl,
-        tokenUrl: httpsUrl,
-        scopes: z.array(z.string().regex(SCOPE_ID_PATTERN)).max(MAX_SCOPES_PER_MANIFEST),
-        pkce: z.literal(true),
-        /** The public client id registered with the vendor. Without it the entry cannot sign in. */
-        clientId: z.string().regex(OAUTH_CLIENT_ID_PATTERN).optional(),
-      }),
+      oauth: z
+        .strictObject({
+          /** Both addresses, or neither together with `discovery: true`. */
+          authorizeUrl: httpsUrl.optional(),
+          tokenUrl: httpsUrl.optional(),
+          /**
+           * True when the sign-in addresses are not written down: they come from the server's own
+           * published metadata when a user connects (vetted discovery), never from the browser.
+           */
+          discovery: z.literal(true).optional(),
+          scopes: z.array(z.string().regex(OAUTH_SCOPE_PATTERN)).max(MAX_SCOPES_PER_MANIFEST),
+          pkce: z.literal(true),
+          /** The public client id registered with the vendor. Without it the entry cannot sign in. */
+          clientId: z.string().regex(OAUTH_CLIENT_ID_PATTERN).optional(),
+        })
+        .refine(
+          (oauth) =>
+            oauth.discovery === true
+              ? oauth.authorizeUrl === undefined && oauth.tokenUrl === undefined
+              : oauth.authorizeUrl !== undefined && oauth.tokenUrl !== undefined,
+          'give both sign-in addresses, or neither together with discovery: true',
+        ),
     }),
   ])
   .default({ kind: AuthKind.NONE });

@@ -5,6 +5,8 @@ export {
 } from './business.exception';
 export { SpeechProviderError } from './speech-provider.error';
 export { StreamCeilingError, StreamIdleTimeoutError } from './stream-timeout.errors';
+export { FileStillRunningError } from './file-still-running.error';
+export { FileWorkFoundError } from './file-work-found.error';
 export { LaneTimeoutError } from './lane-timeout.error';
 export { ProviderCreditExhaustedException } from './provider-credit-exhausted.exception';
 export { ProviderOutputLimitException } from './provider-output-limit.exception';
@@ -15,3 +17,5 @@ export { ProviderUnsupportedParameterException } from './provider-unsupported-pa
 export { ProviderModelUnavailableException } from './provider-model-unavailable.exception';
 export { RuntimeRunStoppedException } from './runtime-run-stopped.exception';
 export { GenerationConcurrencyExceededException } from './generation-concurrency-exceeded.exception';
+export { ProviderFunctionToolsRejectedException } from './provider-function-tools-rejected.exception';
+export { ProviderVendorToolRejectedException } from './provider-vendor-tool-rejected.exception';

@@ -17,6 +17,9 @@ export const FILE_INGESTION_STATE_PATH =
 export const FILE_TEXT_ONLY_CONTENT_PATH =
   '/api/v1/internal/files/{FILE_ID}/content?userId={USER_ID}&includeContent=false';
 
+/** The filled cells of a workbook, by their real addresses. */
+export const FILE_CELLS_PATH = '/api/v1/internal/files/{FILE_ID}/cells?userId={USER_ID}';
+
 /** Mime prefix → the input a model needs to read it directly. */
 export const MIME_PREFIX_MODALITIES: ReadonlyArray<readonly [string, RequiredModality]> = [
   ['image/', RequiredModality.IMAGE_INPUT],

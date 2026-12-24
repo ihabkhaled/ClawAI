@@ -1,3 +1,4 @@
+import { DE_FILES_FROM_CHAT_CONTENT } from '@/constants/files-from-chat-content/de.constants';
 import { FeatureCapability } from '@/enums/feature-capability.enum';
 import type { FeaturesFlagshipDictionary } from '@/types/features-cluster.types';
 
@@ -7,8 +8,7 @@ export const DE_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
   cardSummaries: {
     [FeatureCapability.MULTIMODAL_AI]:
       'Sprach- und Videonachrichten, ein Helfer, der Bilder für Modelle ohne Bildverständnis beschreibt, und Routing, das ein Modell wählt, das mit dem Anhang umgehen kann.',
-    [FeatureCapability.FILES_FROM_CHAT]:
-      'Bitten Sie in normaler Sprache um ein PDF, eine Tabelle oder eine Präsentation und erhalten Sie eine echte Datei zurück, benannt von dem Modell, das sie geschrieben hat.',
+    [FeatureCapability.FILES_FROM_CHAT]: DE_FILES_FROM_CHAT_CONTENT.cardSummary,
     [FeatureCapability.SMART_ATTACHMENTS]:
       'Ziehen Sie Dokumente, Code, Medien oder ganze Archive in den Chat; jeder Upload wird auf Viren geprüft und sein Text für das Modell extrahiert.',
     [FeatureCapability.NARRATED_RESEARCH]:
@@ -91,62 +91,7 @@ export const DE_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
       productNote:
         'Sprach- und Videonachrichten, Transkription und modalitätsbewusstes Routing sind ausgeliefert; der Bild-Helfer ist eine Planfunktion, die ein Betreiber durch Zuweisen eines Helfermodells einschaltet.',
     },
-    [FeatureCapability.FILES_FROM_CHAT]: {
-      seo: {
-        title: 'Dateien aus dem Chat: PDF, DOCX, XLSX, PPTX und ZIP',
-        description:
-          'Bitten Sie ClawAI in normaler Sprache um ein Dokument, eine Tabelle, eine Präsentation oder ein Archiv und laden Sie eine echte Datei in einem von zehn Formaten herunter, vom Modell benannt und zusammengefasst.',
-        keywords: ['PDF mit KI erstellen', 'Tabelle mit KI erstellen', 'KI-PowerPoint-Generator'],
-      },
-      eyebrow: 'Funktion',
-      title: 'Dateien aus dem Chat',
-      summary:
-        'Sagen Sie „mach daraus ein PDF“ oder „pack das in eine Tabelle“, und ClawAI gibt Ihnen eine Datei statt eines Textblocks zum Kopieren. Das Modell schreibt den Inhalt, ein Format-Adapter baut die Datei, und das Ergebnis liegt im Gespräch zum Herunterladen bereit.',
-      sections: [
-        {
-          id: 'ten-formats-from-plain-language',
-          heading: 'Zehn Dateiformate aus einer Anfrage in normaler Sprache',
-          paragraphs: [
-            'Eine Anfrage wie „erstelle ein PDF von diesem Plan“ oder „exportiere die Tabelle als CSV“ wird erkannt und an die Dateigenerierung weitergegeben. Unterstützt werden PDF, DOCX, XLSX, PPTX, ZIP, HTML, Markdown, reiner Text, CSV und JSON — jedes Format mit eigenem Adapter, sodass eine Tabelle echte Zellen und eine Präsentation echte Folien hat statt einer einzigen langen Seite.',
-          ],
-        },
-        {
-          id: 'named-by-the-model',
-          heading: 'Benannt und zusammengefasst vom Modell, das sie geschrieben hat',
-          paragraphs: [
-            'Statt „Dokument (3).pdf“ gibt das Modell jeder Datei einen aussagekräftigen Titel mit bis zu 120 Zeichen und eine Zusammenfassung in einem Satz, die auf der Dateikarte im Chat erscheinen. Titel auf Arabisch, Chinesisch, Hindi oder in jeder anderen Schrift bleiben so erhalten, wie sie geschrieben wurden, statt transliteriert zu werden.',
-            'Unabhängig davon lässt sich jede einzelne Antwort mit einem Klick als Markdown, TXT, HTML, DOCX, PDF, XLSX, PPTX oder ZIP exportieren. Diese Exporte wandeln eine bereits vorhandene Antwort um und zählen daher nie gegen Ihr tägliches Dateikontingent.',
-          ],
-        },
-        {
-          id: 'downloads-and-allowances',
-          heading: 'Private Downloads und ein Tageskontingent in jedem Plan',
-          paragraphs: [
-            'Nur die Person, die eine Datei erstellt hat, kann sie über einen authentifizierten Link herunterladen. Der Download bleibt eine Stunde lang verfügbar; danach können Sie dieselbe Datei kostenlos neu erstellen oder das Modell bitten, sie mit frischem Inhalt neu zu generieren.',
-            'Jeder Plan, auch Free, hat ein vom Betreiber festgelegtes Tageskontingent für KI-geschriebene Dateien; höhere Stufen erhöhen es oder heben die Grenze auf. Für das Schreiben selbst gilt zusätzlich Ihr normales Nutzungskontingent, und es greift jeweils die Grenze, die zuerst erreicht wird.',
-          ],
-        },
-      ],
-      faq: [
-        {
-          question: 'Welche Dateiformate kann ClawAI erstellen?',
-          answer:
-            'Zehn: PDF, DOCX, XLSX, PPTX, ZIP, HTML, Markdown, reiner Text, CSV und JSON. Der Antwort-Export deckt acht davon ab — Markdown, TXT, HTML, DOCX, PDF, XLSX, PPTX und ZIP.',
-        },
-        {
-          question: 'Warum funktioniert mein Download-Link nicht mehr?',
-          answer:
-            'Generierte Dateien bleiben eine Stunde lang herunterladbar. Danach öffnen Sie die Dateikarte und erstellen die Datei neu — gleicher Inhalt, kostenlos — oder bitten das Modell, sie neu zu generieren, wenn sie umgeschrieben werden soll.',
-        },
-        {
-          question: 'Gibt es eine Grenze, wie viele Dateien ich erzeugen kann?',
-          answer:
-            'Ja, ein vom Betreiber festgelegtes Tageskontingent pro Plan, das auch im Free-Plan verfügbar ist. Der Export einer bereits vorhandenen Antwort zählt nicht dagegen.',
-        },
-      ],
-      productNote:
-        'Die Dateigenerierung ist ein eigener Dienst mit einem Adapter pro Format und einer eigenen Abrechnungsfläche (FILE_GENERATION), getrennt von der normalen Chat-Nutzung.',
-    },
+    [FeatureCapability.FILES_FROM_CHAT]: DE_FILES_FROM_CHAT_CONTENT.page,
     [FeatureCapability.SMART_ATTACHMENTS]: {
       seo: {
         title: 'Intelligente Anhänge: Archive, Medien und Virenscan',
@@ -511,7 +456,7 @@ export const DE_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'voices-and-billing',
           heading: 'Stimmen, Verfügbarkeit und Abrechnung',
           paragraphs: [
-            'Die Stimmen stammen von Text-to-Speech-Modellen von Gemini oder OpenAI, ausgewählt vom Betreiber. Vorlesen ist eine Planfunktion; ist keine Stimme zugewiesen, sagt Ihnen die Taste das, statt stillschweigend zu scheitern. Abschnitte, deren Erzeugung fehlschlägt, werden nicht berechnet.',
+            'Die Stimmen stammen von Text-to-Speech-Modellen von Grok (xAI) und Gemini (Google). Zuerst liest Grok; kann es nicht antworten, liest stattdessen Gemini. Wenn Sie in den Einstellungen eine Gemini-Stimme wählen, kommt Gemini zuerst, und der Betreiber kann die Reihenfolge ändern. Vorlesen ist eine Planfunktion; ist keine Stimme verfügbar, sagt Ihnen die Taste das, statt stillschweigend zu scheitern. Abschnitte, deren Erzeugung fehlschlägt, werden nicht berechnet.',
           ],
         },
       ],
@@ -519,7 +464,7 @@ export const DE_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: 'Nutzt das Vorlesen die Stimme meines Browsers?',
           answer:
-            'Nein. Die Sprache wird auf dem Server von einem Text-to-Speech-Modell von Gemini oder OpenAI erzeugt und klingt daher auf jedem Gerät und in jedem Browser gleich.',
+            'Nein. Die Sprache wird auf dem Server von einem Stimmmodell von Grok oder Gemini erzeugt und hängt nicht von der in Ihrem Gerät oder Browser eingebauten Stimme ab.',
         },
         {
           question: 'Kann es eine sehr lange Antwort vorlesen?',
@@ -551,7 +496,7 @@ export const DE_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'providers-and-fallback',
           heading: 'Mehrere Anbieter hinter einer Anfrage',
           paragraphs: [
-            'Bildanfragen können von Gemini-Bildmodellen, gpt-image-1 von OpenAI, Grok Imagine von xAI oder lokalen Stable-Diffusion-Modellen (SDXL-Turbo und ein ComfyUI-Workflow) auf Ihrer eigenen Hardware bedient werden. Fällt der gewählte Anbieter aus, geht die Anfrage an den nächsten — erst Cloud, dann lokal —, statt einen Fehler zurückzugeben.',
+            'Bildanfragen können von Gemini-Bildmodellen, gpt-image-2.6 von OpenAI, Grok Imagine von xAI oder lokalen Stable-Diffusion-Modellen (SDXL-Turbo und ein ComfyUI-Workflow) auf Ihrer eigenen Hardware bedient werden. Fällt der gewählte Anbieter aus, geht die Anfrage an den nächsten — erst Cloud, dann lokal —, statt einen Fehler zurückzugeben.',
             'Wählen Sie selbst ein bestimmtes Bildmodell, wird dieses Modell verwendet, auch wenn der Prompt kein offensichtliches Bild-Schlüsselwort enthält.',
           ],
         },
@@ -566,7 +511,7 @@ export const DE_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'prompts-sizes-and-edits',
           heading: 'Prompts, Größen und Bearbeitungen',
           paragraphs: [
-            'Prompts dürfen bis zu 4.000 Zeichen lang sein, und Bilder lassen sich in Größen von 256 bis 4.096 Pixeln anfordern. Hängen Sie ein Referenzbild mit bis zu 25 MB an, um ein vorhandenes Bild zu bearbeiten, statt bei null anzufangen. Die Bildgenerierung ist eine Funktion der kostenpflichtigen Pläne und wird auf einer eigenen Fläche abgerechnet, getrennt von Chat-Tokens.',
+            'Prompts dürfen bis zu 4.000 Zeichen lang sein. Ein Bild beginnt bei 256 Pixeln je Seite, und seine längere Seite kann bis zu 2.048 Pixel messen; der Betreiber kann diese Grenze anheben. Hängen Sie ein Referenzbild mit bis zu 25 MB an, um ein vorhandenes Bild zu bearbeiten, statt bei null anzufangen. Kostenpflichtige Pläne enthalten die Bildgenerierung; im Free-Plan steht sie offen, solange Sie nutzungsbasiertes Guthaben haben. Sie wird getrennt von Chat-Tokens abgerechnet.',
           ],
         },
       ],
@@ -574,7 +519,7 @@ export const DE_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: 'Welche Modelle erzeugen die Bilder?',
           answer:
-            'Gemini-Bildmodelle, gpt-image-1 von OpenAI, Grok Imagine von xAI und lokale Stable-Diffusion-Modelle. Welche davon verfügbar sind, hängt davon ab, was der Betreiber konfiguriert hat.',
+            'Gemini-Bildmodelle, gpt-image-2.6 von OpenAI, Grok Imagine von xAI und lokale Stable-Diffusion-Modelle. Welche davon verfügbar sind, hängt davon ab, was der Betreiber konfiguriert hat.',
         },
         {
           question: 'Kann ich ein vorhandenes Bild bearbeiten?',
@@ -584,7 +529,7 @@ export const DE_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: 'Ist die Bildgenerierung im kostenlosen Plan verfügbar?',
           answer:
-            'Die Bildgenerierung ist eine Funktion der kostenpflichtigen Pläne und wird getrennt vom Chat abgerechnet. Die Preisseite zeigt, welche Pläne sie enthalten.',
+            'Kostenpflichtige Pläne enthalten sie. Im Free-Plan wird sie freigeschaltet, solange Sie nutzungsbasiertes Guthaben haben, und jedes Bild wird aus diesem Guthaben bezahlt.',
         },
       ],
       productNote:
@@ -624,7 +569,7 @@ export const DE_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'what-you-can-make',
           heading: 'Bilder, Video und Audio',
           paragraphs: [
-            'Bilder stammen von Gemini-, OpenAI- oder xAI-Bildmodellen, Videos von Veo oder Grok Imagine, Audio als Sprache (OpenAI- oder Gemini-Stimmen) oder kurze Musikstücke (Gemini Lyria). Welche Modelle verfügbar sind, hängt davon ab, was der Betreiber angebunden hat. Ein Chat-Modell darf ein Modell nennen, aber nur eines aus der bekannten Liste der Plattform; alles andere fällt auf den Standard zurück.',
+            'Bilder stammen von Gemini-, OpenAI- oder xAI-Bildmodellen, kurze Videoclips von Google (Veo oder Gemini Omni) oder Grok Imagine, Audio als Sprache (Grok- oder Gemini-Stimmen) oder kurze Musikstücke (Google Lyria). Welche Modelle verfügbar sind, hängt davon ab, was der Betreiber angebunden hat. Ein Chat-Modell darf ein Modell nennen, aber nur eines aus der bekannten Liste der Plattform; alles andere fällt auf den Standard zurück.',
           ],
         },
         {
@@ -632,6 +577,13 @@ export const DE_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           heading: 'Warten, Grenzen und Kosten',
           paragraphs: [
             'Die Erzeugung wird wie jede andere Erzeugung abgerechnet: Sie verbraucht das Kontingent Ihres Tarifs oder Ihr Pay-as-you-go-Guthaben und wird abgelehnt, wenn beides nicht reicht. Ein Zug mit Medien wird nicht Wort für Wort gestreamt, weil das Modell auf das Ergebnis warten muss. Eine Antwort kann bis zu zwei Elemente erzeugen, eine Nachricht in der Vergleichsansicht bis zu drei, jeweils mit begrenzter Wartezeit.',
+          ],
+        },
+        {
+          id: 'provider-tools',
+          heading: 'Die eigenen Such- und Code-Werkzeuge von OpenAI',
+          paragraphs: [
+            'In kostenpflichtigen Plänen können einige GPT-Modelle beim Antworten auch die eigene Websuche oder das Code-Werkzeug von OpenAI nutzen. Jede Nutzung wird aus Ihrem Guthaben bezahlt. Hat Research bereits gesucht, wird diese Suche nicht noch einmal ausgeführt. In rein lokalen oder datenschutzorientierten Chats und vom Coding-Agenten werden diese Werkzeuge nicht verwendet.',
           ],
         },
       ],

@@ -89,9 +89,13 @@ export class UsageViewService {
     periodKey: string,
     limit: number | null,
   ): Promise<UsageWindowView> {
-    const used = await this.ledger.sumTotalTokens({ userId, ...range });
+    const [used, refunded] = await Promise.all([
+      this.ledger.sumTotalTokens({ userId, ...range }),
+      this.ledger.sumRefundedTokens({ userId, ...range }),
+    ]);
     return {
       used,
+      refunded,
       limit,
       remaining: limit === null ? null : Math.max(0, limit - used),
       periodKey,

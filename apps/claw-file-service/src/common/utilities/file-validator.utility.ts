@@ -3,6 +3,7 @@ import type { ArchiveFormat } from '../enums/archive-format.enum';
 import { ScanStreamMediaClass } from '../enums/scan-stream-media-class.enum';
 import type { FileValidationResult } from '../../modules/files/types/file-security.types';
 import { acceptedArchiveFormats, sniffArchiveFormat } from './archive-format.utility';
+import { decodeUtf16 } from './text-decode.utility';
 import { isMpegAudioFrame, isStreamOnlyContainer } from './media-stream-containers.utility';
 import {
   AAC_ADTS_SECOND_BYTES,
@@ -26,11 +27,24 @@ import {
   MIME_TO_MAGIC_BYTES,
   MP3_FRAME_SYNC_SECOND_BYTES,
   MP4_MAJOR_BRANDS,
+  PARQUET_MAGIC,
+  STL_COUNT_BYTES,
+  STL_HEADER_BYTES,
+  STL_TEXT_FACET,
+  STL_TEXT_START,
+  STL_TRIANGLE_BYTES,
+  TEXT_FORMAT_HEAD_BYTES,
+  TEXT_FORMAT_START,
   TIFF_BIG_ENDIAN_SIGNATURE,
   TIFF_LITTLE_ENDIAN_SIGNATURE,
   VIDEO_MIME_DETECTION_ALIASES,
   WEBM_DOCTYPE,
 } from '../../modules/files/constants/file-security.constants';
+
+import {
+  MIME_TYPE_PARQUET,
+  MIME_TYPE_STL,
+} from '../../modules/files/constants/file-processing.constants';
 
 const logger = new Logger('FileValidator');
 
@@ -89,6 +103,12 @@ export async function validateMagicBytes(
     ([k]) => k === declaredMimeType,
   )?.[1];
   if (!expectedSignatures) {
+    const isNamed = matchesNamedFormat(buffer, declaredMimeType);
+    if (isNamed !== null) {
+      return isNamed
+        ? { valid: true, reason: 'magic_bytes_match' }
+        : { valid: false, reason: `mime_magic_mismatch: declared ${declaredMimeType}` };
+    }
     const acceptedFormats = acceptedArchiveFormats(declaredMimeType);
     if (acceptedFormats !== undefined) {
       return validateArchiveSignature(buffer, declaredMimeType, acceptedFormats);
@@ -107,6 +127,48 @@ export async function validateMagicBytes(
     `validateMagicBytes: MISMATCH — declared ${declaredMimeType} but magic bytes don't match`,
   );
   return { valid: false, reason: `mime_magic_mismatch: declared ${declaredMimeType}` };
+}
+
+/** Parquet, STL and the text formats that open with their own name. Null: the type is neither. */
+function matchesNamedFormat(buffer: Buffer, mimeType: string): boolean | null {
+  if (mimeType === MIME_TYPE_PARQUET) {
+    const size = PARQUET_MAGIC.length;
+    return (
+      buffer.length > 2 * size &&
+      buffer.subarray(0, size).equals(PARQUET_MAGIC) &&
+      buffer.subarray(-size).equals(PARQUET_MAGIC)
+    );
+  }
+  if (mimeType === MIME_TYPE_STL) {
+    return isBinaryStl(buffer) || isTextStl(buffer);
+  }
+  const start = TEXT_FORMAT_START.get(mimeType);
+  if (start === undefined) {
+    return null;
+  }
+  const head = buffer.subarray(0, TEXT_FORMAT_HEAD_BYTES);
+  return start.test(textHead(head).trimStart());
+}
+
+/** The first characters, or '' for bytes that are no text: a zero byte is one only outside UTF-16. */
+function textHead(head: Buffer): string {
+  const text = decodeUtf16(head) ?? (head.includes(0) ? '' : new TextDecoder().decode(head));
+  return text.includes('\0') ? '' : text;
+}
+
+/** A binary mesh has no signature: its size must be what its own triangle count says, to the byte. */
+function isBinaryStl(buffer: Buffer): boolean {
+  const meshStart = STL_HEADER_BYTES + STL_COUNT_BYTES;
+  return (
+    buffer.length > meshStart &&
+    buffer.length === meshStart + buffer.readUInt32LE(STL_HEADER_BYTES) * STL_TRIANGLE_BYTES
+  );
+}
+
+function isTextStl(buffer: Buffer): boolean {
+  const head = buffer.subarray(0, TEXT_FORMAT_HEAD_BYTES);
+  const text = head.includes(0) ? '' : new TextDecoder().decode(head);
+  return STL_TEXT_START.test(text) && STL_TEXT_FACET.test(text);
 }
 
 /**

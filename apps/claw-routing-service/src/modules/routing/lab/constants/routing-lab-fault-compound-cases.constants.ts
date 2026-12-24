@@ -179,7 +179,7 @@ export const ROUTING_LAB_FAULT_COMPOUND_CASES: readonly RoutingLabCase[] = [
     id: 'case-fault-compound-10-hard-stop-mid-chain-budget-exceeded',
     category: RoutingLabCaseCategory.FAULT_COMPOUND,
     description:
-      'Entry 1 advances normally; entry 2 hits BUDGET_EXCEEDED, and Ollama Cloud is never called.',
+      'Entry 1 advances normally; entry 2 hits BUDGET_EXCEEDED, which skips Gemini only.',
     configurationVariant: RoutingLabConfigurationVariant.DEFAULT,
     privacyClass: PrivacyClass.CLOUD_PERMITTED,
     domain: DOMAIN,

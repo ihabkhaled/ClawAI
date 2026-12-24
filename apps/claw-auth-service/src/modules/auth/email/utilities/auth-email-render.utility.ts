@@ -1,3 +1,5 @@
+import { COPYRIGHT_NOTICE, COPYRIGHT_URL } from '@claw/shared-constants';
+
 import { AUTH_EMAIL_DICTIONARIES } from '../copy';
 import { AUTH_EMAIL_RTL_LOCALES, AUTH_EMAIL_THEME } from '../constants/auth-email-theme.constants';
 import type { AuthEmailRenderInput, RenderedAuthEmail } from '../types/auth-email-render.type';
@@ -126,11 +128,16 @@ export function renderAuthEmail(input: AuthEmailRenderInput): RenderedAuthEmail 
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background:${AUTH_EMAIL_THEME.cardColor};border:1px solid ${AUTH_EMAIL_THEME.borderColor};border-radius:16px">`,
     `<tr><td style="padding:28px 32px 0;text-align:${align}"><span style="font-size:18px;font-weight:700;color:${AUTH_EMAIL_THEME.headingColor};letter-spacing:-0.01em">${AUTH_EMAIL_THEME.brandName}</span></td></tr>`,
     `<tr><td style="padding:20px 32px 28px">${htmlBlocks.join('')}</td></tr>`,
-    `<tr><td style="padding:0 32px 28px"><hr style="border:none;border-top:1px solid ${AUTH_EMAIL_THEME.borderColor};margin:0 0 16px"><p style="margin:0;font-size:12px;line-height:1.6;color:${AUTH_EMAIL_THEME.mutedColor};text-align:${align}">${escapeHtml(chrome.footerNote)}</p><p dir="ltr" style="margin:8px 0 0;font-size:12px;text-align:left"><a href="${safeSiteUrl}" style="color:${AUTH_EMAIL_THEME.mutedColor}">${safeSiteUrl}</a></p></td></tr>`,
+    `<tr><td style="padding:0 32px 28px"><hr style="border:none;border-top:1px solid ${AUTH_EMAIL_THEME.borderColor};margin:0 0 16px"><p style="margin:0;font-size:12px;line-height:1.6;color:${AUTH_EMAIL_THEME.mutedColor};text-align:${align}">${escapeHtml(chrome.footerNote)}</p><p dir="ltr" style="margin:8px 0 0;font-size:12px;text-align:left"><a href="${safeSiteUrl}" style="color:${AUTH_EMAIL_THEME.mutedColor}">${safeSiteUrl}</a></p><p style="margin:8px 0 0;font-size:12px;line-height:1.6;color:${AUTH_EMAIL_THEME.mutedColor};text-align:${align}"><a href="${COPYRIGHT_URL}" style="color:${AUTH_EMAIL_THEME.mutedColor}"><span dir="ltr">${COPYRIGHT_NOTICE}</span> ${escapeHtml(chrome.rightsReserved)}</a></p></td></tr>`,
     `</table></td></tr></table></body></html>`,
   ].join('');
 
-  textBlocks.push('', chrome.footerNote, input.siteUrl);
+  textBlocks.push(
+    '',
+    chrome.footerNote,
+    input.siteUrl,
+    `${COPYRIGHT_NOTICE} ${chrome.rightsReserved} ${COPYRIGHT_URL}`,
+  );
 
   return { subject: copy.subject, text: textBlocks.join('\n'), html };
 }

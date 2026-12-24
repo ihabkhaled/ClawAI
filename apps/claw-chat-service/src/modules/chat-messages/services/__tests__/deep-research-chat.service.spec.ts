@@ -86,7 +86,7 @@ describe('DeepResearchChatService', () => {
     expect(t.call).toHaveBeenCalledOnce();
     expect(stored).toMatchObject({
       content: 'Short version.',
-      metadata: { type: 'deep_research_summary', summaryOf: 'msg-1' },
+      metadata: { type: 'deep_research_summary', summaryOf: 'msg-1', outsideTextUsed: true },
     });
     expect(t.streams.emitCompletion).toHaveBeenCalledWith('thread-1', 'GEMINI', 'big');
   });

@@ -24,6 +24,10 @@ import {
   type NotInPickerModel,
   type SyncModelsResult,
 } from '../types/connectors.types';
+import {
+  type ModelsByKindQueryDto,
+  modelsByKindQuerySchema,
+} from '../dto/models-by-kind-query.dto';
 import { ModelVisibilityService } from '../services/model-visibility.service';
 import {
   type ModelVisibilityQueryDto,
@@ -60,6 +64,17 @@ export class ConnectorsController {
   @RequirePermissions(Permission.MODEL_USE_ALLOWED)
   async getAvailableModels(): Promise<AvailableModelEntry[]> {
     return this.connectorsService.getAvailableModels();
+  }
+
+  // Media model catalogue (image, video, audio, transcription, decision) for the price screens and
+  // the media pickers: the chat list above is CHAT-shaped. Same permission as `available-models`.
+  // MUST stay above @Get(':id').
+  @Get('models-by-kind')
+  @RequirePermissions(Permission.MODEL_USE_ALLOWED)
+  async getModelsByKind(
+    @Query(new ZodValidationPipe(modelsByKindQuerySchema)) query: ModelsByKindQueryDto,
+  ): Promise<AvailableModelEntry[]> {
+    return this.connectorsService.getModelsByKind(query.kinds);
   }
 
   // Admin diagnostic: "why is model X not in the chat picker?" Walks every gate

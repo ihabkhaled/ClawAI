@@ -1,12 +1,18 @@
 import { Logger } from '@nestjs/common';
 import { declaredHost, httpPost, pinnedAxiosConfig } from '@claw/shared-utilities';
-import { TRANSCRIPTION_PROVIDER_TIMEOUT_MS } from '../constants/transcription.constants';
+import {
+  SPEECH_GRANULARITY_SEGMENT,
+  SPEECH_GRANULARITY_WORD,
+  SPEECH_TIMESTAMP_GRANULARITY_FIELD,
+  TRANSCRIPTION_PROVIDER_TIMEOUT_MS,
+} from '../constants/transcription.constants';
 import { transcriptionResolution } from '../constants/transcription-outbound.constants';
 import {
   type OpenAiSpeechHints,
   type OpenAiTranscriptionResponse,
   type TranscriptionProviderResult,
 } from '../types/transcription.types';
+import { wordsFromOpenAi } from '../utilities/transcript-words.utility';
 import { openAiResponseFormat } from '../utilities/transcription-model.utility';
 import {
   audioFilenameForMimeType,
@@ -16,7 +22,9 @@ import {
 const logger = new Logger('OpenAiTranscriptionAdapter');
 
 /**
- * Transcribes audio with OpenAI's `/audio/transcriptions` (Whisper).
+ * Transcribes audio with an OpenAI-compatible `/audio/transcriptions` (OpenAI, Groq, the local container).
+ * With `hints.wordTimes` it also asks for word and segment times (Groq's `timestamp_granularities[]`);
+ * the words come back as `words` only when the provider sent them.
  *
  * `model` is a parameter rather than a constant so the signature matches every
  * other adapter, but note what the caller passes: an OPENAI_TRANSCRIPTION_*_MODEL
@@ -56,6 +64,10 @@ export const transcribeWithOpenAi = async (
   if (hints?.prompt !== undefined && hints.prompt.length > 0) {
     form.append('prompt', hints.prompt);
   }
+  if (hints?.wordTimes === true) {
+    form.append(SPEECH_TIMESTAMP_GRANULARITY_FIELD, SPEECH_GRANULARITY_WORD);
+    form.append(SPEECH_TIMESTAMP_GRANULARITY_FIELD, SPEECH_GRANULARITY_SEGMENT);
+  }
 
   // ADR-245: an administrator typed this base. Resolve once, check, connect only there.
   const pin = await pinnedAxiosConfig(url, transcriptionResolution);
@@ -87,9 +99,11 @@ export const transcribeWithOpenAi = async (
       text: (segment.text ?? '').trim(),
     }))
     .filter((segment) => segment.text.length > 0);
+  const words = wordsFromOpenAi(response.words);
   return {
     text: transcript,
     durationSeconds: response.duration,
+    ...(words.length > 0 ? { words } : {}),
     ...(segments.length > 0 ? { segments } : {}),
     ...(typeof response.language === 'string' && response.language.length > 0
       ? { language: response.language }

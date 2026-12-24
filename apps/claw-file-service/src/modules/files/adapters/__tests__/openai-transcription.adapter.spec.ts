@@ -2,7 +2,8 @@ import { vi } from 'vitest';
 
 const httpPost = vi.fn();
 
-vi.mock('@claw/shared-utilities', () => ({
+vi.mock('@claw/shared-utilities', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   httpPost: (...args: unknown[]) => httpPost(...args),
   declaredHost: (url: string) => url,
   // The pin itself runs for real in `transcription-pinned.spec.ts`.
@@ -131,5 +132,59 @@ describe('transcribeWithOpenAi', () => {
     const [, form] = httpPost.mock.calls[0] as [string, FormData, unknown, unknown];
     expect(form.has('language')).toBe(false);
     expect(form.get('prompt')).toBe('only a prompt');
+  });
+});
+
+describe('transcribeWithOpenAi on Groq with word times', () => {
+  beforeEach(() => {
+    httpPost.mockReset();
+  });
+
+  it('asks for word and segment times and returns the words in ms', async () => {
+    httpPost.mockResolvedValue({
+      text: 'Hi there',
+      duration: 2,
+      words: [
+        { word: 'Hi', start: 0, end: 0.4 },
+        { word: 'there', start: 0.5, end: 1.1 },
+      ],
+      segments: [{ start: 0, end: 1.1, text: 'Hi there' }],
+    });
+
+    const result = await transcribeWithOpenAi(
+      'https://api.groq.com/openai/v1',
+      'k',
+      'YmFzZTY0',
+      'audio/mpeg',
+      'whisper-large-v3-turbo',
+      undefined,
+      undefined,
+      { wordTimes: true },
+    );
+
+    const [url, form] = httpPost.mock.calls[0] as [string, FormData, unknown, unknown];
+    expect(url).toBe('https://api.groq.com/openai/v1/audio/transcriptions');
+    expect(form.get('response_format')).toBe('verbose_json');
+    expect(form.getAll('timestamp_granularities[]')).toEqual(['word', 'segment']);
+    expect(result.words).toEqual([
+      { startMs: 0, endMs: 400, text: 'Hi' },
+      { startMs: 500, endMs: 1100, text: 'there' },
+    ]);
+    expect(result.segments).toEqual([{ startMs: 0, endMs: 1100, text: 'Hi there' }]);
+  });
+
+  it('sends no granularity field without the flag', async () => {
+    httpPost.mockResolvedValue({ text: 'x' });
+
+    await transcribeWithOpenAi(
+      'https://api.groq.com/openai/v1',
+      'k',
+      'YmFzZTY0',
+      'audio/mpeg',
+      'm',
+    );
+
+    const [, form] = httpPost.mock.calls[0] as [string, FormData, unknown, unknown];
+    expect(form.has('timestamp_granularities[]')).toBe(false);
   });
 });

@@ -3,12 +3,19 @@ import { extractGeminiUsage } from '@claw/shared-utilities';
 
 import { ImageFailureCode } from '../../../common/enums';
 import { type BusinessException } from '../../../common/errors';
+import { geminiImageConfigFor } from './image-size.utility';
 import { imageFailure, readProviderHttpStatus } from './provider-error.utility';
 import {
   GEMINI_DEFAULT_IMAGE_MIME_TYPE,
+  GEMINI_EDIT_INSTRUCTION,
+  GEMINI_EDIT_SYSTEM_INSTRUCTION,
   GEMINI_MODEL_RESOURCE_PREFIX,
+  GEMINI_REPRODUCE_INSTRUCTION,
+  GEMINI_REPRODUCE_SYSTEM_INSTRUCTION,
 } from '../constants/gemini-image.constants';
 import { GEMINI_SAFETY_FINISH_REASONS } from '../constants/image-failure.constants';
+import { GEMINI_MAX_REFERENCE_IMAGES } from '../constants/image-size.constants';
+import type { GeminiImageOptions, ImageReferenceInput } from '../types/image-size.types';
 import type { ImageProviderResponse } from '../types/image-generation.types';
 import type {
   GeminiGenerateContentRequest,
@@ -17,6 +24,22 @@ import type {
 } from '../types/gemini-image.types';
 
 const logger = new Logger('GeminiImageAdapter');
+
+/** The pictures to send: the list in `options` when given, else the single positional one. */
+export function collectGeminiReferences(
+  base64: string | undefined,
+  mimeType: string | undefined,
+  options: GeminiImageOptions,
+): readonly ImageReferenceInput[] {
+  const references = options.references ?? (base64 && mimeType ? [{ base64, mimeType }] : []);
+  if (references.length > GEMINI_MAX_REFERENCE_IMAGES) {
+    throw imageFailure(
+      ImageFailureCode.PROVIDER_REJECTED,
+      `At most ${String(GEMINI_MAX_REFERENCE_IMAGES)} reference pictures`,
+    );
+  }
+  return references;
+}
 
 /** `models/gemini-3-pro-image` (catalog id) → `gemini-3-pro-image` (path segment). */
 export function normalizeGeminiModelId(model: string): string {
@@ -27,31 +50,32 @@ export function normalizeGeminiModelId(model: string): string {
 
 export function buildGeminiRequest(
   prompt: string,
-  referenceImageBase64?: string,
-  referenceImageMimeType?: string,
+  references: readonly ImageReferenceInput[] = [],
+  options: Pick<GeminiImageOptions, 'width' | 'height' | 'intent'> = {},
 ): GeminiGenerateContentRequest {
-  const generationConfig = { responseModalities: ['TEXT', 'IMAGE'] };
-  if (!referenceImageBase64 || !referenceImageMimeType) {
+  const imageConfig = geminiImageConfigFor(options);
+  const generationConfig = {
+    responseModalities: ['TEXT', 'IMAGE'],
+    ...(imageConfig === undefined ? {} : { imageConfig }),
+  };
+  if (references.length === 0) {
     logger.debug('generateWithGemini: no reference image — using text prompt only');
     return { contents: [{ parts: [{ text: `Generate an image: ${prompt}` }] }], generationConfig };
   }
   logger.log(
-    `generateWithGemini: including reference image — mimeType=${referenceImageMimeType} base64Len=${String(referenceImageBase64.length)}`,
+    `generateWithGemini: including reference images — count=${String(references.length)} intent=${options.intent ?? 'reproduce'}`,
   );
+  const edit = options.intent === 'edit';
   const parts: GeminiPart[] = [
-    { inlineData: { mimeType: referenceImageMimeType, data: referenceImageBase64 } },
-    {
-      text: `Look at the reference image above carefully. Generate a NEW image that closely reproduces the same visual appearance — matching the subject, composition, colors, lighting, style, textures, and mood as closely as possible.\n\nDetailed instructions:\n${prompt}`,
-    },
+    ...references.map((ref) => ({ inlineData: { mimeType: ref.mimeType, data: ref.base64 } })),
+    { text: `${edit ? GEMINI_EDIT_INSTRUCTION : GEMINI_REPRODUCE_INSTRUCTION}${prompt}` },
   ];
   return {
     contents: [{ parts }],
     generationConfig,
     systemInstruction: {
       parts: [
-        {
-          text: 'You are an image generation model. When a reference image is provided, your primary goal is to generate a new image that visually matches the reference as closely as possible. Preserve the same art style, color palette, composition, lighting, and subject matter. Only deviate from the reference where the user explicitly requests changes.',
-        },
+        { text: edit ? GEMINI_EDIT_SYSTEM_INSTRUCTION : GEMINI_REPRODUCE_SYSTEM_INSTRUCTION },
       ],
     },
   };

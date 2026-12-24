@@ -92,3 +92,8 @@ provider key is carried into routing as a runtime string next to the generic
 provider enum, so provider identity does not collapse to the implementation
 adapter. Preserve each service's database boundary. See ADR-157. Built-in
 presets remain in their existing code registry until explicitly migrated.
+
+### Long chats are not summarised by a model (2026-12-24)
+
+Each model call spends the user's allowance, so a summary needs a billing decision first. Titles are derived, not generated, for the same
+reason. See ADR-086.

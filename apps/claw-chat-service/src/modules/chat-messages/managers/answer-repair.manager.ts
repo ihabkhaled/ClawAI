@@ -1,9 +1,12 @@
 import { LongIoPolicy } from '../../../common/enums/long-io-policy.enum';
 import type { MediaGenerationRef } from '../types/media-tools.types';
 import {
-  buildMediaMetaPart,
+  labToolMetaPart,
+  readStoredContentRefusal,
   readStoredMediaGenerations,
 } from '../utilities/media-metadata.utility';
+import { raiseTaint, usedOutsideText } from '../utilities/plugin-taint.utility';
+import type { AssembledContext } from '../types/context.types';
 import { attachmentMemoryMetaPart } from '../utilities/attachment-memory.utility';
 import type { AttachmentMemoryPart } from '../types/attachment-memory.types';
 import { Injectable, Logger } from '@nestjs/common';
@@ -95,7 +98,7 @@ export class AnswerRepairManager {
         repairTypes: dto.repairTypes,
         modelSelection: selection,
         ...(dto.fileIds !== undefined && dto.fileIds.length > 0 ? { fileIds: dto.fileIds } : {}),
-        ...pluginRefsMetadata(dto.pluginRefs),
+        ...pluginRefsMetadata(dto.pluginRefs, dto.platformCards),
       },
     });
 
@@ -193,6 +196,7 @@ export class AnswerRepairManager {
         Date.now() - startTime,
         routedMessageId,
         bundle.context.attachmentMemory,
+        bundle.context,
       );
 
       this.logger.log(
@@ -246,8 +250,11 @@ export class AnswerRepairManager {
     latencyMs: number,
     sourceMessageId?: string,
     memory?: readonly AttachmentMemoryPart[],
+    context?: AssembledContext,
   ): Promise<void> {
-    const preserved = await this.sourceMedia(sourceMessageId, threadId);
+    const source = await this.sourceOf(sourceMessageId, threadId);
+    // A repair rewrites text that may have come from a tool or from the web: the rewrite keeps that mark (N1).
+    const runContext = source.outsideText && context !== undefined ? raiseTaint(context) : context;
     const provider = selection.actualProvider;
     const model = selection.actualModel;
     await this.chatMessagesRepository.create({
@@ -264,21 +271,32 @@ export class AnswerRepairManager {
         repairProvider: provider,
         repairModel: model,
         modelSelection: selection,
-        ...buildMediaMetaPart({ mediaGenerations: preserved }),
+        ...labToolMetaPart({ mediaGenerations: source.media, ...source.refusal }, runContext),
         ...attachmentMemoryMetaPart(memory),
         ...(transcript === null ? {} : { researchTranscript: transcript }),
       },
     });
   }
 
-  /** The cards of the message being repaired: a repair rewrites its text and keeps its media. */
-  private async sourceMedia(
+  /**
+   * The message being repaired: a repair rewrites its text and keeps its media cards, and keeps its mark when that
+   * text used a tool or outside text.
+   */
+  private async sourceOf(
     messageId: string | undefined,
     threadId: string,
-  ): Promise<MediaGenerationRef[]> {
-    if (messageId === undefined) return [];
+  ): Promise<{
+    media: MediaGenerationRef[];
+    outsideText: boolean;
+    refusal: ReturnType<typeof readStoredContentRefusal>;
+  }> {
+    if (messageId === undefined) return { media: [], outsideText: false, refusal: {} };
     const source = await this.findSourceInThread(messageId, threadId);
-    return readStoredMediaGenerations(source?.metadata);
+    return {
+      media: readStoredMediaGenerations(source?.metadata),
+      outsideText: usedOutsideText(source?.metadata),
+      refusal: readStoredContentRefusal(source?.metadata),
+    };
   }
 
   /**

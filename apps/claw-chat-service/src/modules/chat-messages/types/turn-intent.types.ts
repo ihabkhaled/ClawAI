@@ -1,3 +1,13 @@
+import type { FileManifestPayload } from '@claw/shared-types';
+
+import type { AttachmentModalityFields } from './attachment-modality.types';
+
+/** What `message.created` says about a turn besides its text and plan. */
+export type CreatedTurnFields = AttachmentModalityFields & {
+  previousTurnKind?: PreviousTurnKind;
+  fileManifest?: FileManifestPayload;
+};
+
 /** What the latest assistant answer in the thread was; routing reads it as `previousTurnKind` (ADR-218). */
 export type PreviousTurnKind = 'TEXT' | 'IMAGE' | 'VIDEO' | 'AUDIO' | 'FILE';
 

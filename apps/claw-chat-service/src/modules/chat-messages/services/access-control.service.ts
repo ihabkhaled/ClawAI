@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 
 import { resolveQuotaHeadroom } from '../utilities/quota-headroom.utility';
+import { tokenDetails } from '../utilities/token-details.utility';
 import {
   QUOTA_WINDOW_ERROR_CODE,
   QUOTA_WINDOW_MESSAGE,
@@ -9,11 +10,15 @@ import {
   describeEntitlementsFailure,
   EntitlementsAdapter,
   type FeatureReservation,
+  type FeatureSettlementDetails,
   type FeatureSettlementOutcome,
+  type FileTryRefund,
+  type FileTryTurn,
   hasPermission,
   hasPlanFeature,
   isModelAllowedForUsage,
   isPaygCreditExhaustedError,
+  keepFeatureLease,
   ModelUsageType,
   type PaygFinalizeCalls,
   type PaygFinalizeUsage,
@@ -807,10 +812,15 @@ export class AccessControlService {
     planId: string | null;
     inputTokens: number;
     outputTokens: number;
+    cachedTokens?: number;
+    cacheWriteTokens?: number;
+    reasoningTokens?: number;
     provider: string;
     model: string;
     /** Credit holds that already recorded this call; auth then writes no second usage row. */
     settledReservationIds?: readonly string[];
+    /** Names the call when it belongs to a file try (ADR-319), so the tokens it counted can be given back. */
+    chargeId?: string | undefined;
   }): Promise<void> {
     // Counted on the quota by an earlier run of this turn (ADR-286).
     const claim = claimTurnCharge(TurnChargeKind.USAGE);
@@ -826,11 +836,13 @@ export class AccessControlService {
         estimatedTokens: 0,
         inputTokens: params.inputTokens,
         outputTokens: params.outputTokens,
+        ...tokenDetails(params),
         provider: params.provider,
         model: params.model,
         ...(params.settledReservationIds === undefined || params.settledReservationIds.length === 0
           ? {}
           : { settledReservationIds: [...params.settledReservationIds] }),
+        ...(params.chargeId === undefined ? {} : { chargeId: params.chargeId }),
       });
     } catch (error) {
       this.logger.warn(
@@ -856,9 +868,15 @@ export class AccessControlService {
     userId: string,
     feature: ReservedFeature,
     requestId: string,
+    leaseOwner?: string,
   ): Promise<FeatureReservation> {
     try {
-      return await this.adapter.reserveFeatureUsage({ userId, feature, requestId });
+      return await this.adapter.reserveFeatureUsage({
+        userId,
+        feature,
+        requestId,
+        ...(leaseOwner === undefined ? {} : { leaseOwner }),
+      });
     } catch (error) {
       this.logger.warn(
         `reserveFeature: feature=${feature} request=${requestId} unreachable, allowing - ${(error as Error).message}`,
@@ -867,20 +885,48 @@ export class AccessControlService {
     }
   }
 
+  /** Says the run is alive until the returned function is called, so a repeat never runs beside it. */
+  keepFeatureLease(
+    reservationId: string | null,
+    leaseOwner: string,
+    leaseSeconds: number | null | undefined,
+  ): () => void {
+    return keepFeatureLease({ adapter: this.adapter, reservationId, leaseOwner, leaseSeconds });
+  }
+
   /** Counts a delivered run or gives back a failed one; best effort. */
   async settleFeature(
     reservationId: string | null,
     outcome: FeatureSettlementOutcome,
+    details?: FeatureSettlementDetails,
   ): Promise<void> {
     if (reservationId === null) {
       return;
     }
     try {
-      await this.adapter.settleFeatureUsage(reservationId, outcome);
+      await (details === undefined
+        ? this.adapter.settleFeatureUsage(reservationId, outcome)
+        : this.adapter.settleFeatureUsage(reservationId, outcome, details));
     } catch (error) {
       this.logger.warn(
         `settleFeature: reservation=${reservationId} outcome=${outcome} failed - ${(error as Error).message}`,
       );
+    }
+  }
+
+  /**
+   * The refund of the model tokens of a file turn that failed through our fault (ADR-319), asked for now so the
+   * reply can say it. Never throws and never promises: any failure is `PENDING`, and auth-service finishes the
+   * refund on its own.
+   */
+  async refundFileTry(userId: string, turn: FileTryTurn): Promise<FileTryRefund> {
+    try {
+      return await this.adapter.refundFileTry({ userId, ...turn });
+    } catch (error) {
+      this.logger.warn(
+        `refundFileTry: user=${userId} turn=${turn.userMessageId} not answered, the background job finishes it - ${(error as Error).message}`,
+      );
+      return { state: 'PENDING' };
     }
   }
 

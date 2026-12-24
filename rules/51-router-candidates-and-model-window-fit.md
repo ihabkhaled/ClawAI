@@ -41,7 +41,8 @@ model was sent a 16.7k-token prompt.
    model gets a role, not a constant — runbook
    [`skills/add-a-helper-model-role.md`](../skills/add-a-helper-model-role.md).
 8. **File intent needs a file word.** Change `detectFileIntent` only together
-   with its case table (`file-intent.utility.spec.ts`), and add any new false
+   with its case tables (`file-intent.utility.spec.ts` and
+   `file-intent-topics.spec.ts`), and add any new false
    positive to it first.
 
 ## Added 2026-09-25 (ADR-119)
@@ -190,3 +191,8 @@ model was sent a 16.7k-token prompt.
     AUTO does not ask the plan again. A local pick is never swapped for a cloud
     model. A new routing path or a new access mode gets a case in
     `routing.plan-gate.spec.ts`.
+
+## The admin routing sync waits for the owner (2026-11-28)
+
+Do not run the routing registry Sync in the admin pages without the owner's yes: it adds many models to the AUTO candidates and publishes
+provider prices, so it changes routing and money.

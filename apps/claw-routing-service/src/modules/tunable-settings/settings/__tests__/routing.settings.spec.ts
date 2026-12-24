@@ -30,12 +30,21 @@ describe('routing settings registry', () => {
     ['cloudRouterMaxCandidates', 30],
     // SYNCED_PRICE_MAX_CHANGE_FACTOR = 20 (and 20 is also the highest the setting allows)
     ['syncedPriceMaxChangeFactor', 20],
+    // File requests: new keys, the default is what the reader falls back to
+    ['turnIntentTimeoutMs', 5_000],
+    ['turnIntentAttemptTimeoutMs', 3_500],
+    ['fileIntentMaxOps', 6],
+    ['fileIntentMaxSources', 10],
+    ['fileIntentAskConfidencePercent', 60],
+    ['fileFallbackMaxChars', 160],
+    ['fileFallbackMaxWords', 14],
+    ['fileFallbackMaxCreateWords', 30],
   ] as const)('%s defaults to the value the old constant had', (name, expected) => {
     expect(settings[name].default).toBe(expected);
   });
 
   it('keeps every key under the routing scope with a unit, description, group and appliesAt', () => {
-    expect(routingSettingsRegistry.definitions).toHaveLength(9);
+    expect(routingSettingsRegistry.definitions).toHaveLength(18);
     for (const definition of routingSettingsRegistry.definitions) {
       expect(definition.key.startsWith('routing.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -65,6 +74,15 @@ describe('routing settings registry', () => {
       'routing.cloudRouterMaxCandidates': [5, 100],
       // The default IS the maximum: the setting can only make the price guard stricter (ADR-299).
       'routing.syncedPriceMaxChangeFactor': [2, 20],
+      'routing.fileIntentEnabled': [undefined, undefined],
+      'routing.turnIntentTimeoutMs': [1_000, 15_000],
+      'routing.turnIntentAttemptTimeoutMs': [500, 15_000],
+      'routing.fileIntentMaxOps': [1, 12],
+      'routing.fileIntentMaxSources': [1, 50],
+      'routing.fileIntentAskConfidencePercent': [0, 100],
+      'routing.fileFallbackMaxChars': [20, 1_000],
+      'routing.fileFallbackMaxWords': [1, 40],
+      'routing.fileFallbackMaxCreateWords': [3, 200],
     });
   });
 
@@ -78,6 +96,15 @@ describe('routing settings registry', () => {
       'semanticAnalyzerTimeoutMs',
       'semanticAnalyzerMaxAttempts',
       'cloudRouterMaxCandidates',
+      'fileIntentEnabled',
+      'turnIntentTimeoutMs',
+      'turnIntentAttemptTimeoutMs',
+      'fileIntentMaxOps',
+      'fileIntentMaxSources',
+      'fileIntentAskConfidencePercent',
+      'fileFallbackMaxChars',
+      'fileFallbackMaxWords',
+      'fileFallbackMaxCreateWords',
     ] as const) {
       expect(settings[name].danger).toBe(SettingDanger.Caution);
     }
@@ -95,6 +122,12 @@ describe('routing settings registry', () => {
   });
 
   // ADR-299: an unreadable registry must not loosen the guard on a charged rate, and the sync reads it once per run.
+  it('switches file understanding on by default, so a fresh install reads short requests', () => {
+    expect(settings.fileIntentEnabled.default).toBe(true);
+    expect(validateValue(settings.fileIntentEnabled, false).ok).toBe(true);
+    expect(validateValue(settings.fileIntentEnabled, 1).ok).toBe(false);
+  });
+
   it('makes the synced price guard dangerous, fail closed and applied at the next sync run', () => {
     const guard = settings.syncedPriceMaxChangeFactor;
     expect(guard.danger).toBe(SettingDanger.Dangerous);
@@ -182,11 +215,20 @@ describe('routing settings registry', () => {
       'routing.cbFailureWindowMs',
       'routing.cbOpenDurationMs',
       'routing.cloudRouterMaxCandidates',
+      'routing.fileFallbackMaxChars',
+      'routing.fileFallbackMaxCreateWords',
+      'routing.fileFallbackMaxWords',
+      'routing.fileIntentAskConfidencePercent',
+      'routing.fileIntentEnabled',
+      'routing.fileIntentMaxOps',
+      'routing.fileIntentMaxSources',
       'routing.plannerMaxAttempts',
       'routing.plannerTimeoutMs',
       'routing.semanticAnalyzerMaxAttempts',
       'routing.semanticAnalyzerTimeoutMs',
       'routing.syncedPriceMaxChangeFactor',
+      'routing.turnIntentAttemptTimeoutMs',
+      'routing.turnIntentTimeoutMs',
     ]);
   });
 });

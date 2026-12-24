@@ -64,6 +64,8 @@ export class HighlightWordTimingManager {
     wav: Buffer | undefined,
     signal: AbortSignal,
   ): Promise<HighlightTranscribedPiece> {
+    // The vendor's own word times were stored with the piece: nothing to compute.
+    if (piece.wordStops !== undefined) return piece;
     if (wav === undefined || !needsHighlightWordTimes(piece)) return piece;
     const samples = highlightAlignSamples(wav);
     if (samples === null) return piece;

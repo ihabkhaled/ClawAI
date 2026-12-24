@@ -7,6 +7,8 @@ import type {
   HighlightAdminPolicyUpdateRequest,
   HighlightAdminPolicyView,
   HighlightAdminUserUsage,
+  HighlightAdminTiktokAppUpdateRequest,
+  HighlightAdminTiktokAppView,
   HighlightAdminYoutubeAppUpdateRequest,
   HighlightAdminYoutubeAppView,
 } from '@claw/shared-types';
@@ -64,6 +66,22 @@ export const highlightAdminRepository = {
   async saveYoutubeApp(input: HighlightAdminYoutubeAppUpdateRequest): Promise<void> {
     const { clientSecret, ...rest } = input;
     await apiClient.put<unknown>(HIGHLIGHT_API.ADMIN_YOUTUBE_APP, {
+      ...rest,
+      ...(clientSecret === undefined || clientSecret === '' ? {} : { clientSecret }),
+    });
+  },
+
+  async getTiktokApp(): Promise<HighlightAdminTiktokAppView> {
+    const response = await apiClient.get<HighlightAdminTiktokAppView>(
+      HIGHLIGHT_API.ADMIN_TIKTOK_APP,
+    );
+    return response.data;
+  },
+
+  /** The secret is write-only: an empty one is never sent, so the stored one is kept. */
+  async saveTiktokApp(input: HighlightAdminTiktokAppUpdateRequest): Promise<void> {
+    const { clientSecret, ...rest } = input;
+    await apiClient.put<unknown>(HIGHLIGHT_API.ADMIN_TIKTOK_APP, {
       ...rest,
       ...(clientSecret === undefined || clientSecret === '' ? {} : { clientSecret }),
     });

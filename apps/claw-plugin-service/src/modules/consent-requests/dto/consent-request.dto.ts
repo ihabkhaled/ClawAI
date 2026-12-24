@@ -21,5 +21,7 @@ export type ListQuery = z.infer<typeof listQuerySchema>;
 export const waitBodySchema = z.strictObject({
   userId: z.string().min(1).max(REQUEST_ID_MAX),
   waitMs: z.number().int().min(0).max(CONSENT_WAIT_MAX_MS).default(CONSENT_WAIT_MAX_MS),
+  /** A zero-retention turn: the stored argument preview is blanked as soon as the request is settled. */
+  zeroRetention: z.boolean().optional(),
 });
 export type WaitBody = z.infer<typeof waitBodySchema>;

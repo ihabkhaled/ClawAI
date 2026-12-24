@@ -1,3 +1,4 @@
+import { PLAN_LIMIT_FAILURE_CODE } from '../../../common/constants/plan-limit.constants';
 import { HttpStatus } from '@nestjs/common';
 
 import { ImageFailureCode } from '../../../common/enums';
@@ -61,6 +62,18 @@ export const IMAGE_FAILURE_MESSAGES: ReadonlyMap<ImageFailureCode, string> = new
     'No image-editing model is available for the attached image. An administrator needs to enable Gemini, OpenAI or local Stable Diffusion.',
   ],
   [
+    ImageFailureCode.TOO_MANY_REFERENCES,
+    'More pictures were attached than this image model can use. Attach fewer pictures, or pick a model that takes several.',
+  ],
+  [
+    ImageFailureCode.PICTURES_DISABLED,
+    'Picture generation is switched off right now. Try again later.',
+  ],
+  [
+    ImageFailureCode.CONTENT_NOT_ALLOWED,
+    'This request asks for content we do not make: sexual content involving real people, or sexual, abusive or exploitative content involving minors.',
+  ],
+  [
     ImageFailureCode.MASK_NOT_SUPPORTED,
     'This image model cannot apply a mask. Use an OpenAI image model, or send the edit without a mask.',
   ],
@@ -91,6 +104,8 @@ export function imageFailureMessage(code: ImageFailureCode): string {
  * way. The chain stops instead of spending money it cannot turn into a picture.
  */
 export const IMAGE_CHAIN_TERMINAL_FAILURE_CODES: readonly string[] = [
+  // The monthly plan limit: every further attempt would be refused the same way.
+  PLAN_LIMIT_FAILURE_CODE,
   ImageFailureCode.STORAGE_FAILED,
   // Every provider would be sent the same missing reference.
   ImageFailureCode.REFERENCE_UNAVAILABLE,
@@ -98,6 +113,13 @@ export const IMAGE_CHAIN_TERMINAL_FAILURE_CODES: readonly string[] = [
   // unusable mask would be refused by every one of them.
   ImageFailureCode.MASK_INVALID,
   ImageFailureCode.MASK_NOT_SUPPORTED,
+  // Refused before any hold: the admin cap `media.image.referenceMax` or the adapter's own
+  // limit. The chain already skips a rung that takes fewer pictures than were attached.
+  ImageFailureCode.TOO_MANY_REFERENCES,
+  // Every provider is switched off together; another one would be refused the same way.
+  ImageFailureCode.PICTURES_DISABLED,
+  // Every provider would be refused the same words for the same reason.
+  ImageFailureCode.CONTENT_NOT_ALLOWED,
 ];
 
 /** Lower-cased fragments that mark a provider refusal as a content-policy block. */

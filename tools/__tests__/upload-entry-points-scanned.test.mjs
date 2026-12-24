@@ -136,6 +136,7 @@ const scansOf = (entry) =>
   ];
 const FILES = 'apps/claw-file-service/src/modules/files';
 const FILES_SERVICE = `${FILES}/services/files.service.ts`;
+const TRANSFORM = 'apps/claw-file-service/src/modules/file-transform';
 
 const ALLOW_LIST = new Map([
   // ----- file-service: the reference pipeline (FileSecurityManager.runAllChecks via runSecurityChecks) -----
@@ -157,6 +158,39 @@ const ALLOW_LIST = new Map([
       anchor: 'async completeChunkedUpload(',
       reason:
         'POST /files/upload/chunked/*: the assembled file is scanned at complete, never per chunk',
+    },
+  ],
+  [
+    `${TRANSFORM}/dto/file-transform.dto.ts`,
+    {
+      scans: [
+        {
+          // Text pasted in chat becomes an input file only after its scan.
+          scanSite: `${TRANSFORM}/managers/transform-source.manager.ts`,
+          anchor: 'private async textSource(',
+          window: 900,
+          needle: 'fileSecurityManager.assertClean(',
+          before: 'writeStagedFile(',
+        },
+        {
+          // A stored file is scanned again before the conversion worker opens it.
+          scanSite: `${TRANSFORM}/managers/transform-source.manager.ts`,
+          anchor: 'private async scannedRow(',
+          window: 700,
+          needle: 'fileSecurityManager.assertClean(',
+          before: 'path: storagePath',
+        },
+        {
+          // What the worker answers is scanned before it is stored.
+          scanSite: FILES_SERVICE,
+          anchor: 'async storeDerivedFile(',
+          window: 900,
+          needle: 'this.runSecurityChecks(',
+          before: 'writeStoredFile(',
+        },
+      ],
+      reason:
+        'POST /internal/files/transform: every input is scanned before the isolated conversion worker gets it, and every file it answers is scanned before it is stored',
     },
   ],
   [
@@ -248,6 +282,38 @@ const ALLOW_LIST = new Map([
     },
   ],
   [
+    'apps/claw-file-service/src/modules/file-transform/dto/file-transform.dto.ts',
+    {
+      scans: [
+        {
+          scanSite:
+            'apps/claw-file-service/src/modules/file-transform/managers/transform-source.manager.ts',
+          anchor: 'private async scannedRow(',
+          window: 700,
+          needle: 'fileSecurityManager.assertClean(',
+          before: 'detectMimeTypeFromBytes(',
+        },
+        {
+          scanSite:
+            'apps/claw-file-service/src/modules/file-transform/managers/transform-source.manager.ts',
+          anchor: 'private async textSource(',
+          window: 900,
+          needle: 'fileSecurityManager.assertClean(',
+          before: 'writeStagedFile(',
+        },
+        {
+          scanSite: FILES_SERVICE,
+          anchor: 'async storeDerivedFile(',
+          window: 900,
+          needle: 'this.runSecurityChecks(',
+          before: 'writeStoredFile(',
+        },
+      ],
+      reason:
+        'POST /internal/files/transform: stored files and pasted text are scanned before the isolated worker sees a byte; each file it answers is scanned and reopened before it is stored',
+    },
+  ],
+  [
     `${FILES}/controllers/files.controller.ts`,
     {
       scanSite: FILES_SERVICE,
@@ -288,6 +354,28 @@ const ALLOW_LIST = new Map([
       window: 2_000,
       reason:
         'POST /internal/files/scan-stream: a recording over 15 MB piped to clamd as it arrives (container check on the first bytes, then ClamAV; never held whole, stored or retried; service token, internal)',
+    },
+  ],
+  [
+    `${FILES}/controllers/files-generated-video-stream.controller.ts`,
+    {
+      scans: [
+        {
+          scanSite: `${FILES}/services/generated-video-stream.service.ts`,
+          anchor: 'async store(',
+          window: 2_500,
+          needle: 'this.scanStaged(',
+          before: 'storeArchiveOutput(',
+        },
+        {
+          scanSite: `${FILES}/services/generated-video-stream.service.ts`,
+          anchor: 'private async scanStaged(',
+          window: 600,
+          needle: 'runMediaStreamChecks',
+        },
+      ],
+      reason:
+        'POST /internal/files/store-generated-video-stream: a clip image-service made, sent as raw bytes; written to a private temp file, read back through the media stream checks (container check, then ClamAV) and only then copied into storage (service token, internal: nginx never routes it)',
     },
   ],
   [
@@ -382,7 +470,7 @@ const ALLOW_LIST = new Map([
       scanSite: FILES_SERVICE,
       needle: 'runSecurityChecks',
       reason:
-        'internal/images/generate (service token): the reference and mask bytes are an attachment chat-service read back from file-service by id, scanned when it was stored',
+        'internal/images/generate (service token): the reference pictures (the first and up to 5 additional ones) and mask bytes are attachments chat-service read back from file-service by id, scanned when it was stored',
     },
   ],
   [
@@ -528,6 +616,29 @@ const ALLOW_LIST = new Map([
 // carried in a draft rather than declared in a DTO, a controller or a parser mount. They are checked for their scan call like
 // every other entry, but they are not part of the discovery (so they are never "stale" for want of a hit).
 const UNDISCOVERED = new Map([
+  [
+    'apps/claw-file-service/src/common/utilities/link-download.utility.ts',
+    {
+      scans: [
+        {
+          // The scan comes before anything parses, converts or stores the fetched bytes.
+          scanSite: `${FILES}/services/link-file.service.ts`,
+          anchor: 'async deliver(',
+          window: 900,
+          needle: 'this.files.scanBeforeUse(',
+          before: 'this.produce(',
+        },
+        {
+          scanSite: FILES_SERVICE,
+          anchor: 'async scanBeforeUse(',
+          window: 400,
+          needle: 'this.runSecurityChecks(',
+        },
+      ],
+      reason:
+        'a link a user wrote in chat (ADR-315): fetched through the pinned egress with a size cap, then the whole pipeline runs before the bytes are parsed, converted or stored; upload-internal scans the stored output again',
+    },
+  ],
   [
     'apps/claw-live-service/src/modules/highlights/media/services/highlight-acquire-stage.service.ts',
     {

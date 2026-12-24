@@ -48,10 +48,11 @@ describe('/features flagship pages', () => {
     expect(FLAGSHIP_CAPABILITIES).toHaveLength(13);
     for (const capability of FLAGSHIP_CAPABILITIES) {
       expect(FEATURES_CAPABILITY_ORDER).toContain(capability);
-      // The research and links pages carry their own review dates (their own test files).
+      // The research, links and files pages carry their own review dates (their own test files).
       if (
         capability !== FeatureCapability.NARRATED_RESEARCH &&
-        capability !== FeatureCapability.LINKS_IN_CHAT
+        capability !== FeatureCapability.LINKS_IN_CHAT &&
+        capability !== FeatureCapability.FILES_FROM_CHAT
       ) {
         expect(getFeatureCapabilityReviewDate(capability)).toBe(FEATURES_FLAGSHIP_REVIEW_DATE);
       }

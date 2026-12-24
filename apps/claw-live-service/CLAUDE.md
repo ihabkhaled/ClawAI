@@ -326,6 +326,25 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
   unreadable success or an unknown refusal ends `OUTCOME_UNKNOWN` (never retried on its own; it keeps `active_key`).
   A new session is allowed only before that point, at most 3 per upload, each counted against the quota. If YouTube
   then says the upload is incomplete, every pre-send check runs again before more bytes go out.
+- **Spaced publishing (ADR-313, 2026-12-22).** Both publish routes take an optional
+  `schedule: { startAt, gapMinutes, times? }`; a clip's time is its override, else `startAt + index * gapMinutes` in job
+  order. `HighlightPublicationScheduleService` refuses the WHOLE request (`HIGHLIGHT_SCHEDULE_*`, 400) unless the upload
+  is PUBLIC and the sorted times are 1 minute to `youtubeScheduleMaxGapMinutes` apart (default and ceiling 60, per
+  request only), the earliest at least `youtubeScheduleMinLeadMinutes` (15) ahead and the start within
+  `youtubeScheduleMaxDaysAhead` (30). The upload goes at once as `private` + `status.publishAt`.
+  - **Every write of a time goes through `HighlightScheduleRepository`** (transaction + advisory lock per account):
+    create (`HIGHLIGHT_SCHEDULE_TIME_TAKEN` when closer than a minute to a pending time of the channel), late move and
+    retry. Never write `publish_at` elsewhere.
+  - **Read a row's time only through `highlightActivePublishAt`** (null unless PUBLIC). A hidden row keeps `publish_at`
+    and gets it back with PUBLIC. The row keeps PUBLIC while YouTube says private before that time
+    (`highlightKeptVisibility`: upload answer, processing poll and 30-day refresh).
+  - `schedule_hash` never changes and is part of the replay check. Auto-upload is never scheduled.
+  - **Late:** an upload within `youtubeScheduleLateLeadMinutes` (5) of its time, or after it, moves to the later of
+    `now + lead` and `latest of the channel + schedule_gap_minutes`, and drops its old session (it holds the old time):
+    only while the last chunk is unsent, or after it when YouTube answers 308 for fewer bytes than the file. Never on
+    any other answer.
+  - Rolling back to a build without this publishes queued scheduled rows at once. Specs:
+    `highlight-publish-schedule.spec.ts`, `highlight-youtube-schedule.spec.ts`.
 - **Fenced.** A claim bumps `generation` (global advisory lock: 2 uploads on all replicas, 1 per channel); every holder
   write names it and every cancel CAS includes `bytes_sent`, so a cancel and the last-chunk mark never both win.
 - **A YouTube-link source goes only to the channel that owns the video (ADR-258)**, checked at queue, retry,
@@ -407,6 +426,41 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
   migrated database; it deletes the YouTube rows and refuses `claw_live`) it also runs on real Postgres and proves the
   locks and conditional updates (two tests fail with the advisory locks removed). Run it after any change to a
   repository here. Google is faked only by overriding the DI token in a spec: never add a setting that can move it.
+
+## Highlight Studio TikTok posting (ADR-314, 2026-12-22: live; only "Only me" posts have worked, public posting waits for the audit)
+
+`modules/highlights/tiktok`. Setup: [runbook](../../docs/11-runbooks/runbook-tiktok-publish-setup.md). Off until the
+Highlight feature is on AND an administrator enables a configured app (`PUT highlights/admin/tiktok-app`).
+
+- **ClawAI is the scheduler.** The publisher ticks every 15 s in the publishing role: recover dead leases, re-plan,
+  check statuses, send at most one due post per account, delete what is finished.
+- **`PULL_FROM_URL` only.** TikTok downloads `media/tt.<claims>.<hmac>` (one post, one attempt, expiring) through the
+  media route, so the token is redacted like a download token. Never log it.
+- **The held file is a hard link** `clips/.tiktok-holds/<postId>.mp4`, inside the clips volume. The row is written
+  first, then the file. Held at most `tiktokScheduleMaxHoldHours`; deleted when published, failed, cancelled,
+  disconnected, or orphaned. After `PUBLISHED` only the files of the posted rendition go, and only if it still points
+  at the held `asset_id`, no other post of it waits and no YouTube upload of it waits or can be retried. Expire the clip
+  only when no other rendition is pending or ready and no edit is running.
+- **The 60-minute rule is per TikTok account, across requests.** Times are written only under the account's advisory
+  lock and only as `planHighlightTiktokTimes` says (gap ceiling, 1 minute apart, daily cap rolls over, an outage moves
+  the whole queue later, never a burst). Never write `publish_at` elsewhere.
+- **Never twice.** Claim (lease + generation), then `markAsking` BEFORE `init`: one transaction that writes
+  `init_started_at` (fenced, clip not deleted, job not deleting) and the send history. Every CAS includes
+  `init_started_at`, so a cancel and a send never both win. No answer, 5xx or dead holder is `OUTCOME_UNKNOWN`.
+- **Daily cap and spacing read `highlight_tiktok_sends`**, never the posts (they cascade with the job). It holds a hash
+  of the TikTok account id and a time, no user or job; pruned after 24 h.
+- **Deleting a clip or a job calls `HIGHLIGHT_TIKTOK_PORT`** next to the YouTube cancel. Keep both.
+- **Take the time from the tick's clock** at each claim and call, never one `now` for a whole tick.
+- **A gate that closes mid-send holds the post** (`QUEUED`, same time); it never fails it.
+- **TikTok's audit rules are server-enforced** at queue and again at send: privacy from the creator's own options with
+  no default, switches off unless the creator allows them, disclosure, consent version, maximum duration; an app not
+  marked audited may only post `SELF_ONLY`. `audited` is TikTok's **Content Posting API audit**, not the app review, and
+  stays off until TikTok says it passed. If TikTok still answers a public post with
+  `unaudited_client_can_only_post_to_private_accounts`, the sender fails that post as
+  `HIGHLIGHT_TIKTOK_UNAUDITED_PRIVATE_ONLY` and turns `audited` off itself (`markUnaudited`); public posts queued earlier
+  fail the same way at send time, without asking TikTok.
+- TikTok allows one pending sign-in state per user in the shared table, so starting a TikTok sign-in drops a pending
+  YouTube one and the other way round.
 
 ## Highlight Studio retry and style request (ADR-270, 2026-12-04: tests and throwaway Postgres only)
 
@@ -729,6 +783,14 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
   change only if its interval excludes zero. Pause-preference rules gained 3 points on dev and nothing held-out.
   Today's estimate alone puts **one edge in two** mid-sentence on fast multi-speaker panels; word timing (next
   bullet) brings that to about two in five. `evaluate.mjs --word-stops` scores with it on.
+- **Word times from the speech vendor (2026-12-24, media-tools slice, part T1).** `transcribe-chunk` for the Highlight payer carries an optional
+  `words: {startMs,endMs,text}[]` (`transcribeReplySchema`, `TranscribeWord`; a list that does not parse is dropped, never the reply) when
+  `gemini-transcribe-1` or Groq turbo answered. `HighlightTranscribeManager` turns them into `wordStops` (`highlight-provider-word-stops.utility.ts`:
+  words matched to the stored text in order, case and punctuation ignored, look-ahead 3, at least 80% matched) AFTER the clock stamps are
+  stripped, only when `wordTimingEnabled` is on; `HighlightWordTimingManager` skips a piece that already has stops. No `words` = the aligner path
+  below, unchanged. file-service never fails a chunk for want of word times: with no priced word-time vendor it logs and hears the chunk as before,
+  so a 503 there still means only "no vendor at all". The policy's `platformModelChains.speech` picks (GEMINI and OPENAI only) still travel as
+  `models`; for Highlights the priced word-time vendors are asked before them.
 - **Word timing by forced alignment (ADR-247 second amendment, built 2026-12-01).** After a TRANSCRIBE unit's
   pieces are heard, `HighlightWordTimingManager` places each piece's OWN words on its OWN audio (wav2vec2-base-960h
   int8 ONNX, English only) and stores the inner full stops in `highlight_transcript_segments.word_stops`
@@ -961,6 +1023,15 @@ fake edges; keep it green when a stage's inputs or ports change.
 - Caps, slots and timeouts are constants; the only switch is the optional policy key `chatMediaLinksEnabled`
   (absent = on, never seeded, unreadable policy = off). Keep both timeouts under chat's (30 s, 240 s).
 - Never log a link whole or yt-dlp's text. The stored file name never holds the title.
+
+## Platform media hand-back and stored settings (2026-12-22; real image and one real YouTube clip run, file-service stubbed; not deployed)
+
+- `modules/platform-media` hands back the audio or video of a public link. Rules:
+  [its CLAUDE.md](src/modules/platform-media/CLAUDE.md). It imports `MediaLinksModule`, so slots, quotas and gates are shared.
+- `modules/tunable-settings` hosts scope `platform-media` (`@claw/shared-settings`, tables `TunableSetting` and
+  `TunableSettingHistory`) at `live/admin/tunable-settings`. Live has no global `PermissionGuard`, so the module adds it to
+  this route. The highlight worker's database role has no grant on these tables. A new scope adds a file under `settings/`.
+- `GET /api/v1/metrics` (public, `claw_live_*`) reports settings health.
 
 ## Constraints that bite
 

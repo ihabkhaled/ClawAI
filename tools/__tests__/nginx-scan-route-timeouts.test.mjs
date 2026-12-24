@@ -126,6 +126,40 @@ test('the chain run and resume location matches those two routes and proxies to 
   }
 });
 
+// Confirming a delivery reads the file (metadata, then content), scans it and uploads it in one request. The
+// pending id is spent first, so a 504 here makes the user ask again and the file is sent twice.
+const DELIVERY_CONFIRM_ROUTE = '~ ^/api/v1/workspace/deliveries/[^/]+/confirm/?$';
+
+test('a delivery confirm outlasts every step it runs, at the highest timeout an admin can set', async () => {
+  const readDelivery = (path) =>
+    readFile(new URL(`../../apps/claw-workspace-service/src/${path}`, import.meta.url), 'utf8');
+  const settings = await readDelivery('modules/tunable-settings/settings/delivery.settings.ts');
+  const scan = await readDelivery('common/constants/file-scan-client.constants.ts');
+  const maxStep = /'delivery\.timeout_seconds',[^}]*?\bmax: (\d+),/u.exec(settings);
+  const scanMs = /FILE_SCAN_TIMEOUT_MS = ([\d_]+);/u.exec(scan);
+  assert.ok(maxStep && scanMs, 'the delivery timeouts moved: read them from their new place');
+  // Metadata read, content read and upload take the setting; the scan has its own limit.
+  const longest = 3 * Number(maxStep[1]) + Number(scanMs[1].replaceAll('_', '')) / 1000;
+  const pattern = new RegExp(DELIVERY_CONFIRM_ROUTE.slice(2), 'u');
+  assert.match('/api/v1/workspace/deliveries/d1/confirm', pattern);
+  for (const uri of ['/api/v1/workspace/deliveries', '/api/v1/workspace/deliveries/d1']) {
+    assert.doesNotMatch(uri, pattern);
+  }
+  for (const [name, blocks] of Object.entries(await loadBoth())) {
+    const body = blocks.get(DELIVERY_CONFIRM_ROUTE);
+    assert.notEqual(body, undefined, `${name} has no location for a delivery confirm`);
+    const seconds = toSeconds(directive(body, 'proxy_read_timeout') ?? '60s');
+    assert.ok(
+      seconds >= longest + MARGIN_SECONDS,
+      `${name}: a delivery confirm reads for ${String(seconds)} s, its steps can take ${String(longest)} s`,
+    );
+    const generic = blocks.get('/api/v1/workspace');
+    const upstream = (value) => /set\s+(\$\S+\s+[^;]+);/u.exec(value)?.[1];
+    assert.equal(upstream(body), upstream(generic));
+    assert.equal(directive(body, 'proxy_pass'), directive(generic, 'proxy_pass'));
+  }
+});
+
 test('the artifacts publish route has the body and send timeouts of the files route', async () => {
   const { locations, distributed } = await loadBoth();
   for (const blocks of [locations, distributed]) {

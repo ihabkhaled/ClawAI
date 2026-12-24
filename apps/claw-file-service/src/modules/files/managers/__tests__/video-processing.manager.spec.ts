@@ -290,6 +290,20 @@ describe('VideoProcessingManager', () => {
     });
   });
 
+  it('records NO_SPEECH when the transcriber heard no words', async () => {
+    const harness = buildHarness(buildFile());
+    harness.transcription.transcribeDerivedAudio.mockResolvedValue({
+      status: DerivedTranscriptionStatus.TRANSCRIBED,
+      text: '',
+      segments: [],
+      provider: 'GEMINI',
+      model: 'gemini-2.5-flash-lite',
+    });
+    await harness.manager.handleJob(JOB);
+    expect(media(theWrite(harness)).audioStatus).toBe(VideoAudioStatus.NO_SPEECH);
+    expect(String(theWrite(harness).extractedText)).toContain('No speech detected');
+  });
+
   it('parses Gemini-style [mm:ss] lines when the provider returned no segments', async () => {
     const harness = buildHarness(buildFile());
     harness.transcription.transcribeDerivedAudio.mockResolvedValue({

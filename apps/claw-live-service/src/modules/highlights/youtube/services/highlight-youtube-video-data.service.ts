@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 
+import { highlightActivePublishAt } from '../../shared/utilities/highlight-active-publish-at.utility';
 import { HighlightYoutubeApiClient } from '../clients/highlight-youtube-api.client';
 import { HIGHLIGHT_VIDEO_STATUS_BATCH } from '../constants/highlight-youtube-upload.constants';
 import {
@@ -13,6 +14,7 @@ import { HighlightYoutubeResultKind } from '../enums/highlight-youtube-result-ki
 import { HighlightVideoDataRepository } from '../repositories/highlight-video-data.repository';
 import type { HighlightStoredVideo } from '../types/highlight-video-data.types';
 import { highlightRemoteVisibility } from '../utilities/highlight-publication-state.utility';
+import { highlightKeptVisibility } from '../utilities/highlight-publish-schedule.utility';
 import { HighlightYoutubeTokenService } from './highlight-youtube-token.service';
 
 /**
@@ -83,7 +85,15 @@ export class HighlightYoutubeVideoDataService {
       const video = answer.value.get(row.videoId ?? '');
       await (video === undefined
         ? this.videos.forget(row.id, now)
-        : this.videos.recordSeen(row.id, highlightRemoteVisibility(video.privacyStatus), now));
+        : this.videos.recordSeen(
+            row.id,
+            highlightKeptVisibility(
+              highlightActivePublishAt(row),
+              highlightRemoteVisibility(video.privacyStatus),
+              now,
+            ),
+            now,
+          ));
     }
   }
 }

@@ -68,6 +68,8 @@ export const ANTIVIRUS_UNAVAILABLE_ERROR_CODE = 'ANTIVIRUS_UNAVAILABLE';
 export const FILE_SECURITY_CHECK_FAILED_ERROR_CODE = 'FILE_SECURITY_CHECK_FAILED';
 /** Name of the antivirus check in `FileSecurityCheckResult.checks` (its reason is never exposed). */
 export const ANTIVIRUS_CHECK_NAME = 'antivirus_scan';
+/** What the antivirus check says in a 422 message when it found something: the signature name stays in the log. */
+export const ANTIVIRUS_FOUND_REASON = 'infected';
 
 /** `reasonCodes` entry of a refusal whose only failing check is the scanner being unreachable. */
 export const ANTIVIRUS_UNAVAILABLE_REASON_CODE = 'antivirus_unavailable';

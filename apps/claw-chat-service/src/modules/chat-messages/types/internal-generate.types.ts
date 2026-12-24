@@ -85,6 +85,11 @@ export type InternalGenerateResponse = {
    */
   costMicroUsd?: number;
   /**
+   * The credit holds that already wrote this call's usage row. A caller that writes its own ledger line for the
+   * tokens names them there, or the call is counted twice. Absent when no hold wrote one.
+   */
+  settledReservationIds?: string[];
+  /**
    * `true` only when the platform paid: no user quota and no wallet moved. `costMicroUsd` is then never
    * sent; the caller prices the measured token counts with its own rate to book the platform's spend.
    */

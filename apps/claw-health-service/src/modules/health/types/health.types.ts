@@ -1,4 +1,5 @@
 import { type ServiceStatus } from '@claw/shared-types';
+import { type AlertEnv } from '../../../app/config/app-config.types';
 import { type AggregatedHealthStatus } from '../enums/aggregated-health-status.enum';
 
 export interface ServiceHealthResult {
@@ -20,7 +21,7 @@ export interface AggregatedHealth {
   services: ServiceHealthResult[];
   summary: AggregatedHealthSummary;
   /**
-   * Dependencies their source reported `disabled` (DEPENDENCY_PROBES). Not in
+   * Dependencies their source reported `disabled` (DEPENDENCY_PROBES) and OPTIONAL_SERVICES this host leaves out. Not in
    * `services`: disabled is neither up nor down, and must never read as an outage.
    */
   disabledDependencies: string[];
@@ -34,6 +35,12 @@ export interface DependencyProbe {
   name: string;
   source: string;
   key: string;
+}
+
+/** A service this host may leave out, and the environment variable that turns it on. */
+export interface OptionalService {
+  name: string;
+  variable: keyof Pick<AlertEnv, 'CLAW_INCIDENT_SERVICE'>;
 }
 
 /** What one service's health check produced: its row, and the body it answered with. */

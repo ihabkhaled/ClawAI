@@ -49,13 +49,22 @@ export function usesGeminiNativeBody(
   context: AssembledContext,
   executionOptions: ExecutionOptions | undefined,
 ): boolean {
-  return !hasNativeToolCatalog(executionOptions) && shouldUseGeminiNativeRequest(provider, context);
+  return (
+    !hasNativeToolCatalog(executionOptions) &&
+    shouldUseGeminiNativeRequest(provider, context, executionOptions)
+  );
 }
 
-export function shouldUseGeminiNativeRequest(provider: string, context: AssembledContext): boolean {
+export function shouldUseGeminiNativeRequest(
+  provider: string,
+  context: AssembledContext,
+  executionOptions?: ExecutionOptions,
+): boolean {
   return (
     provider === GEMINI_PROVIDER &&
-    (AppConfig.get().ENABLE_GEMINI_FILES_API ||
+    // Gemini's own search and code tools exist only on the native body.
+    (executionOptions?.geminiServerTools !== undefined ||
+      AppConfig.get().ENABLE_GEMINI_FILES_API ||
       hasVideoAttachment(context) ||
       // A NATIVE_AUDIO decision is only true if the audio really rides the
       // payload, and only the native request carries it (rule 42 item 22).
@@ -93,8 +102,25 @@ export function splitSystemTail(
     : { stableContext: context, systemTail: '' };
 }
 
+// The `system` value of an Anthropic body: one block per part when the prompt
+// cache is on and there are several parts, the joined string otherwise, and
+// undefined when there is no system text at all.
+export function selectAnthropicSystemValue(
+  promptCache: boolean,
+  system: string,
+  systemTexts: string[],
+): string | Array<{ type: 'text'; text: string }> | undefined {
+  if (promptCache && systemTexts.length > 1) {
+    return systemTexts.map((text) => ({ type: 'text' as const, text }));
+  }
+  return system.length > 0 ? system : undefined;
+}
+
+// `system` is every system part joined into one string; `systemTexts` is the
+// same parts before joining, in order, for callers that keep them as blocks.
 export function partitionAnthropicSystem(messages: OpenAiChatMessage[]): {
   system: string;
+  systemTexts: string[];
   conversation: OpenAiChatMessage[];
 } {
   const systemTexts: string[] = [];
@@ -115,7 +141,7 @@ export function partitionAnthropicSystem(messages: OpenAiChatMessage[]): {
     }
     conversation.push(message);
   }
-  return { system: systemTexts.join('\n'), conversation };
+  return { system: systemTexts.join('\n'), systemTexts, conversation };
 }
 
 export function applyShortConstraintToOpenAiMessages(

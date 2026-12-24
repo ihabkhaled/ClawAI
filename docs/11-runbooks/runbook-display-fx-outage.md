@@ -129,3 +129,7 @@ Stated so an incident does not go looking here:
 - a changed wallet balance — the wallet is micro-USD and switching display
   currency writes nothing;
 - a blocked checkout — display FX has no path into checkout creation.
+
+## "Not found" for EGP is normal
+
+Frankfurter covers the currencies of the European Central Bank only, EUR included. EGP comes from the fallback provider.

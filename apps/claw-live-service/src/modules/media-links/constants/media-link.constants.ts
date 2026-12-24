@@ -94,3 +94,6 @@ export const MEDIA_LINK_NO_CAPTION_TEXT: MediaLinkCaptions = {
   captionSource: null,
   transcript: [],
 };
+
+// invariant(wire): hex characters of the watch URL's hash that a stored file and its tags carry
+export const MEDIA_LINK_SOURCE_HASH_LENGTH = 16;

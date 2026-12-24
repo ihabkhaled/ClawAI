@@ -5,7 +5,6 @@ import type { PluginRiskLevel } from '@/enums/plugin-risk-level.enum';
 export type PluginConsentOptions = {
   allowChat: boolean;
   always: boolean;
-  alwaysNeedsConfirmation: boolean;
 };
 
 /** One open question, as `GET /plugins/consent-requests` returns it. The arguments are already redacted and cut. */
@@ -30,7 +29,6 @@ export type PluginConsentRequestView = {
 
 export type PluginConsentDecisionBody = {
   choice: PluginConsentChoice;
-  confirmDestructive?: boolean;
 };
 
 /** An "Allow for this chat" grant, listed on the Installed page so it can be revoked. */
@@ -48,6 +46,8 @@ export type PluginConsentCardProps = {
   request: PluginConsentRequestView;
   busy: boolean;
   failed: boolean;
+  /** The translation key of the sentence shown when the answer could not be saved. */
+  failureKey: string;
   onDecide: (id: string, body: PluginConsentDecisionBody) => void;
   onExpired: () => void;
 };
@@ -66,12 +66,4 @@ export type PluginConsentActionsProps = {
   remaining: number;
   denyRef: React.RefObject<HTMLButtonElement | null>;
   onChoose: (choice: PluginConsentChoice) => void;
-};
-
-export type PluginConsentConfirmProps = {
-  toolTitle: string;
-  busy: boolean;
-  confirmRef: React.RefObject<HTMLButtonElement | null>;
-  onConfirm: () => void;
-  onBack: () => void;
 };

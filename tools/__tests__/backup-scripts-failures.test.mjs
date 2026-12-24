@@ -3,7 +3,7 @@
 // databases needs docker and is run by hand: bash scripts/backup/restore-proof.sh
 // Part of the backup script tests: failures are loud and leave nothing behind. See backup-scripts.test.mjs.
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 
 import { filesUnder, remoteRoot, run } from './helpers/backup-fakes.mjs';
@@ -50,6 +50,17 @@ describe('failures are loud and leave nothing behind', () => {
     const result = run(dir, 'claw-backup.sh');
     assert.equal(result.status, 1, output(result));
     assert.deepEqual(runFiles(dir, onlyRun(dir)), [HOST_FILE]);
+  });
+
+  test('a disk below the floor stops the run before anything is sent', () => {
+    const dir = world();
+    // The fake world's config file sets the floor to 1 MB; the later line wins.
+    appendFileSync(`${dir}/backup.env`, '\nCLAW_BACKUP_MIN_FREE_MB=999999999\n');
+    const result = run(dir, 'claw-backup.sh', ['--kind', 'pre-release', '--release', '1.2.3']);
+    assert.equal(result.status, 1, output(result));
+    assert.match(output(result), /Nothing was backed up/u);
+    assert.equal(status(dir).lastRunOk, false);
+    assert.ok(!existsSync(remoteRoot(dir)) || filesUnder(remoteRoot(dir)).length === 0);
   });
 
   test('old runs are kept when the run is not good', () => {

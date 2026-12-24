@@ -19,6 +19,8 @@ import { deepResearchPlanFa } from './deep-research-plan/fa';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessFa } from './feature-access/fa';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
+import { fileStudioFa } from './file-studio/fa';
+import { harnessStageFa } from './harness-stage/fa';
 import { highlightPlansFa } from './highlight-plans/fa';
 import { highlightsFa } from './highlights/fa';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -35,6 +37,8 @@ import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translat
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
 import { platformModelsFa } from './platform-models/fa';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
+import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
+import { PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS } from './plugin-connection-categories-translations';
 import { PLUGIN_CONSENT_TRANSLATIONS } from './plugin-consent-translations';
 import { PLUGIN_IMPORT_TRANSLATIONS } from './plugin-import-translations';
 import { PLUGIN_OAUTH_TRANSLATIONS } from './plugin-oauth-translations';
@@ -70,12 +74,15 @@ import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
+import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
+import { videoProjectFa } from './video-project/fa';
 
 export const fa: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.fa,
   pluginsAdminCatalog: PLUGINS_ADMIN_CATALOG_TRANSLATIONS.fa,
   pluginChat: PLUGIN_CHAT_TRANSLATIONS.fa,
   pluginConsent: PLUGIN_CONSENT_TRANSLATIONS.fa,
+  pluginConnect: PLUGIN_CONNECT_TRANSLATIONS.fa,
   threadTime: THREAD_TIME_TRANSLATIONS.fa,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.fa,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.fa,
@@ -88,6 +95,7 @@ export const fa: TranslationDictionary = {
   pluginImport: PLUGIN_IMPORT_TRANSLATIONS.fa,
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.fa,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.fa,
+  pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.fa,
   featureAccess: featureAccessFa,
   deepResearchPlan: deepResearchPlanFa,
   platformModels: platformModelsFa,
@@ -149,6 +157,7 @@ export const fa: TranslationDictionary = {
     brandName: 'ClawAI',
     brandTagline: 'ارکستراسیون هوش مصنوعی',
     brandVersion: 'ClawAI v{version}',
+    allRightsReserved: 'کلیه حقوق محفوظ است.',
     select: 'انتخاب کنید',
     download: 'دانلود کنید',
     noDataAvailable: 'هیچ داده ای در دسترس نیست',
@@ -494,6 +503,7 @@ export const fa: TranslationDictionary = {
   },
   chat: {
     fileLibrary: FILE_LIBRARY_TRANSLATIONS.fa,
+    fileCard: fileStudioFa,
     credit: {
       modelBadge: 'اعتبار مصرف می‌کند',
       badgeLabel: 'اعتبار',
@@ -733,6 +743,9 @@ export const fa: TranslationDictionary = {
       monthlyTokensTitle: 'توکن‌های این ماه تمام شد',
       monthlyTokensBody:
         'سهمیه ماهانه توکن شما مصرف شده است. ابتدای ماه آینده بازنشانی می‌شود، یا هم‌اکنون به طرح بزرگ‌تری بروید.',
+      planUsageTitle: 'به سقف استفاده این ماه رسیده‌اید',
+      planUsageBody:
+        'به سقف استفاده ماهانه طرح خود رسیده‌اید. ابتدای ماه آینده بازنشانی می‌شود، یا هم‌اکنون به طرح بزرگ‌تری بروید.',
       dailyChatsTitle: 'امروز به اندازه کافی گفت‌وگو آغاز کرده‌اید',
       dailyChatsBody:
         'طرح شما تعداد مشخصی گفت‌وگوی تازه در روز اجازه می‌دهد. در گفت‌وگویی موجود ادامه دهید یا به طرح بزرگ‌تری بروید.',
@@ -1287,6 +1300,7 @@ export const fa: TranslationDictionary = {
       dailyTokenLimitExceeded: 'از محدودیت روزانه توکن عبور کرده‌اید.',
       weeklyTokenLimitExceeded: 'از محدودیت هفتگی توکن عبور کرده‌اید.',
       monthlyTokenLimitExceeded: 'از محدودیت ماهانه توکن عبور کرده‌اید.',
+      planUsageLimitReached: 'به سقف استفاده ماهانه طرح خود رسیده‌اید.',
       dailyChatLimitExceeded: 'از محدودیت روزانه رشته‌های گفتگو عبور کرده‌اید.',
       dailyMessageLimitExceeded: 'از محدودیت روزانه پیام‌ها عبور کرده‌اید.',
       workspaceConnectionLimitExceeded: 'به محدودیت اتصال‌های فضای کاری رسیده‌اید.',
@@ -1340,6 +1354,13 @@ export const fa: TranslationDictionary = {
     provenanceLatency: 'تأخیر',
     provenanceInputTokens: 'توکن های ورودی',
     provenanceOutputTokens: 'توکن های خروجی',
+    provenanceRunInputTokens: 'توکن‌های ورودی، کل درخواست',
+    provenanceRunOutputTokens: 'توکن‌های خروجی، کل درخواست',
+    provenanceRunSteps: 'مراحل مدل',
+    provenanceLastStepInputTokens: 'توکن‌های ورودی، آخرین مرحله (آنچه پنجرهٔ مدل در خود داشت)',
+    provenanceLastStepOutputTokens: 'توکن‌های خروجی، آخرین مرحله',
+    provenanceRunNote:
+      'هر مرحله کل گفتگو را دوباره برای مدل می‌فرستد، پس مجموع درخواست از آخرین مرحله بزرگ‌تر است.',
     provenanceEstimatedCost: 'هزینه تخمینی',
     provenanceRoutingMode: 'حالت مسیریابی',
     provenanceFallbackUsed: 'بازگشتی استفاده شده است',
@@ -1387,10 +1408,22 @@ export const fa: TranslationDictionary = {
       paintingOn: 'رسم روشن',
       paintingOff: 'رسم خاموش',
       refusal: {
-        title: 'ویرایش با ماسک اعمال نشد',
+        title: 'چیزی ساخته نشد',
         invalid: 'ماسک با تصویر همخوانی ندارد. دوباره آن را رسم کنید و بفرستید.',
         notSupported:
           'مدل انتخاب‌شده نمی‌تواند بخشی از تصویر را ویرایش کند. مدل ویرایش تصویری که از ماسک پشتیبانی می‌کند انتخاب کنید یا بدون ماسک بفرستید.',
+        tooMany:
+          'این مدل حداکثر {max} تصویر را می‌تواند استفاده کند. چند تصویر را حذف کنید و دوباره بفرستید.',
+        tooManyNoMax:
+          'تعداد تصاویر پیوست‌شده بیشتر از حدی است که این مدل می‌تواند استفاده کند. چند تصویر را حذف کنید و دوباره بفرستید.',
+        picturesOff: 'ساخت تصویر فعلاً خاموش است. بعداً دوباره تلاش کنید.',
+        contentNotAllowed:
+          'این درخواست محتوایی می‌خواهد که ما نمی‌سازیم: محتوای جنسی درباره افراد واقعی، یا محتوای جنسی، آزارگرانه یا سوءاستفاده‌گرانه درباره کودکان و نوجوانان.',
+        contentCheckUnavailable:
+          'بررسی ایمنی اکنون در دسترس نیست، بنابراین چیزی آغاز نشد و هزینه‌ای کسر نشد. کمی بعد دوباره تلاش کنید.',
+        afterResultTitle: 'فقط بخشی از درخواست شما ساخته شد',
+        afterResultUnavailable:
+          'بررسی ایمنی اکنون در دسترس نیست، بنابراین بقیه آغاز نشد. آنچه پیش‌تر ساخته شده در پایین است. کمی بعد دوباره تلاش کنید.',
       },
     },
     attachFiles: 'فایل ها را ضمیمه کنید',
@@ -1568,6 +1601,9 @@ export const fa: TranslationDictionary = {
     fileLimitTitle: 'به سقف روزانه فایل‌های هوش مصنوعی رسیدید',
     fileLimitBody:
       'امروز {used} از {limit} فایل هوش مصنوعی طرح خود را ساخته‌اید. این سقف فردا بازنشانی می‌شود. دانلود پاسخ‌ها همچنان کار می‌کند و طرح بالاتر سقف را افزایش می‌دهد.',
+    fileTaskLimitTitle: 'سقف کارهای فایل امروز پر شد',
+    fileTaskLimitBody:
+      'امروز {used} از {limit} کار فایل طرح خود را استفاده کرده‌اید (تبدیل، فشرده‌سازی و بازکردن فایل‌ها، بدون هوش مصنوعی). سقف فردا دوباره تنظیم می‌شود و طرح بالاتر آن را بیشتر می‌کند.',
     exportAnswer: 'دانلود به‌صورت',
     exportFailed: 'صدور این پاسخ ممکن نشد. دوباره تلاش کنید.',
     expandAnswer: 'بزرگ‌نمایی',
@@ -2639,6 +2675,14 @@ export const fa: TranslationDictionary = {
     userUsageCreditsMonth: 'ماه',
     userUsageCreditsConsumed: 'مصرف‌شده',
     userUsageCreditsEntries: 'ثبت‌های دفتر',
+    userUsageCostHeading: 'هزینهٔ ارائه‌دهندگان در این ماه',
+    userUsageCostSpent: 'هزینهٔ واقعی',
+    userUsageCostCeiling: 'سقف طرح',
+    userUsageCostNoCeiling: 'بدون سقف',
+    userUsageCostPlan: 'طرح: {plan}',
+    userUsageCostNoPlan: 'هیچ محدودیت طرحی برای این حساب اعمال نمی‌شود.',
+    userUsageCostNote:
+      'فراخوانی‌های تسویه‌شدهٔ ارائه‌دهندگان از اول ماه (UTC). فراخوانی‌هایی که از اعتبار خود کاربر پرداخت شده‌اند حساب نمی‌شوند.',
     userStatisticsGeneratedAt: 'اندازه‌گیری در {timestamp}',
     userSubscriptionAction: 'اشتراک و صورت‌حساب',
     userSubscriptionDialogTitle: 'اشتراک و صورت‌حساب',
@@ -5088,6 +5132,7 @@ export const fa: TranslationDictionary = {
   adminCredit: ADMIN_CREDIT_TRANSLATIONS.fa.admin,
   researchProviderTemplates: RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS.fa,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.fa,
+  harnessStage: harnessStageFa,
   narration: NARRATION_TRANSLATIONS.fa,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.fa,
   researchProviderEdit: RESEARCH_PROVIDER_EDIT_TRANSLATIONS.fa,
@@ -5105,6 +5150,7 @@ export const fa: TranslationDictionary = {
   highlightPlans: highlightPlansFa,
   highlights: highlightsFa,
   speechCosts: speechCostsFa,
+  videoProject: videoProjectFa,
   live: LIVE_TRANSLATIONS.fa,
   mediaUi: MEDIA_UI_TRANSLATIONS.fa,
   smartRouterAdmin: SMART_ROUTER_ADMIN_TRANSLATIONS.fa,
@@ -5267,7 +5313,7 @@ export const fa: TranslationDictionary = {
     form: {
       monthlyFairUseCeiling: 'سقف ماهانهٔ استفادهٔ منصفانه (میکرو‌دلار)',
       monthlyFairUseCeilingHelp:
-        'سقف کل هزینهٔ ماهانه در همهٔ ارائه‌دهندگان، شامل مدل‌های محلی، به میکرو‌دلار (۱٬۰۰۰٬۰۰۰ = ۱٫۰۰ دلار). برای نداشتن سقف خالی بگذارید. این اعتبار رابط‌ها نیست؛ آن در پایین به‌صورت سهمی از قیمت تعیین می‌شود.',
+        'سقف ماهانهٔ هزینهٔ واقعی ارائه‌دهندگان هوش مصنوعی برای هر کاربر این طرح، به میکرو‌دلار (۱٬۰۰۰٬۰۰۰ = ۱٫۰۰ دلار). کاربری که به آن برسد تا ماه بعد متوقف می‌شود، حتی اگر توکن باقی داشته باشد. برای نداشتن سقف خالی بگذارید. این اعتبار رابط‌ها نیست؛ آن در پایین به‌صورت سهمی از قیمت تعیین می‌شود.',
       paygCreditPercent: 'نرخ اعتبار رابط‌ها (پایهٔ نقطه)',
       paygCreditPercentHelp:
         'سهمی از قیمت ماهانهٔ این پلن که به اعتبار رابط تبدیل می‌شود. ۳۰۰۰ = ۳۰٪. پلن رایگان با هر نرخی اعتباری نمی‌دهد.',
@@ -5332,6 +5378,10 @@ export const fa: TranslationDictionary = {
       orchestrationLabsHint:
         'گردش کار پیشرفته و چند مدل. برای فعال شدن هر کدام، مجوز متناظر آن نیز باید به نقش کاربر اعطا شده باشد.',
       unlimitedPlaceholder: 'نامحدود',
+      maxFileGenerationsPerDay: 'فایل‌های نوشته‌شده با هوش مصنوعی در روز',
+      maxFileTransformsPerDay: 'تبدیل و ویرایش فایل در روز',
+      filesPerDayHint: 'خالی یعنی مقدار پیش‌فرض پلتفرم. 0 آن را خاموش می‌کند.',
+      filesPerDayInvalid: 'عددی صحیح از 0 تا 100000 وارد کنید یا «نامحدود» را انتخاب کنید.',
       submitting: 'در حال ذخیره...',
       submitCreate: 'طرح ایجاد کنید',
       submitUpdate: 'ذخیره تغییرات',
@@ -5734,6 +5784,7 @@ export const fa: TranslationDictionary = {
         IMAGE: 'تصویر',
         VIDEO: 'ویدیو',
         FILE_GENERATION: 'تولید فایل',
+        FILE_TRANSFORM: 'تبدیل و ویرایش فایل',
         CODING_AGENT: 'عامل برنامه‌نویسی',
         WORKSPACE_ACTION: 'اقدام فضای کاری',
         ROUTING: 'مسیریابی',
@@ -5954,6 +6005,7 @@ export const fa: TranslationDictionary = {
       empty: 'هنوز استفاده ای ثبت نشده است.',
       usedOfLimit: '{used} از {limit}',
       usedUnlimited: '{used} استفاده شده است',
+      refunded: USAGE_REFUND_TRANSLATIONS.fa,
     },
     features: {
       title: 'ویژگی های گنجانده شده است',
@@ -5969,6 +6021,7 @@ export const fa: TranslationDictionary = {
       MEMORY: 'حافظه',
       CONTEXT_PACKS: 'بسته های زمینه',
       FILE_GENERATION: 'فایل‌های نوشته‌شده با هوش مصنوعی',
+      FILE_TRANSFORM: 'تبدیل و ویرایش فایل',
       PLUGIN_CALLS: 'فراخوانی افزونه‌ها',
       THREAD_GENERATION: 'Threadهای ساخته‌شده',
       DEEP_RESEARCH: 'پژوهش عمیق',
@@ -6064,7 +6117,6 @@ export const fa: TranslationDictionary = {
       github: 'مخزن GitHub',
       documentation: 'مستندات',
       getStartedHeading: 'شروع کنید',
-      copyright: '© {year} ClawAI · v{version}',
       socialX: 'X',
       socialLinkedin: 'لینکدین',
       socialDiscord: 'اختلاف نظر',
@@ -6282,7 +6334,7 @@ export const fa: TranslationDictionary = {
       enterprise: {
         eyebrow: 'محلی‌محور و خصوصی',
         title: 'روی سخت‌افزار خودتان اجرایش کنید',
-        body: 'ClawAI متن‌باز و تحت مجوز Apache-2.0 است و روی سرورهای خودتان اجرا می‌شود، با مدل‌های محلی که از طریق Ollama یا llama.cpp ارائه می‌شوند و حالت مسیریابی «فقط محلی» که هر درخواست را روی سخت‌افزار تحت کنترل شما نگه می‌دارد. برای سازمان‌ها، می‌توانیم یک استقرار خصوصی را با شما تعریف کنیم.',
+        body: 'استفاده و میزبانی کد منبع ClawAI رایگان است، اما فروش آن مجاز نیست، و روی سرورهای خودتان اجرا می‌شود، با مدل‌های محلی که از طریق Ollama یا llama.cpp ارائه می‌شوند و حالت مسیریابی «فقط محلی» که هر درخواست را روی سخت‌افزار تحت کنترل شما نگه می‌دارد. برای سازمان‌ها، می‌توانیم یک استقرار خصوصی را با شما تعریف کنیم.',
         point1Title: 'روی سرورهای شما اجرا می شود',
         point1Body:
           'در مرکز داده یا ابر خصوصی شما که توسط تیم شما مدیریت می شود، در پشت فایروال شما مستقر می شود.',
@@ -6391,7 +6443,8 @@ export const fa: TranslationDictionary = {
         imageDesc:
           'تصویری را در مکالمه‌ای که قبلاً در آن حضور دارید توصیف کنید و آن را در کنار پیامی که آن را تولید کرده است، در تاپیک بازگردانید.',
         fileGenName: 'تولید فایل و سند',
-        fileGenDesc: 'هر پاسخی را به عنوان PDF، DOCX، CSV، HTML، Markdown، TXT یا JSON صادر کنید.',
+        fileGenDesc:
+          'فایل تازه بنویسید، فایل خود را تبدیل یا ویرایش کنید، یا هر پاسخ را به‌صورت PDF، DOCX، XLSX، PPTX، HTML، Markdown، TXT یا ZIP خروجی بگیرید.',
       },
       architecture: {
         title: 'به عنوان خدمات مستقل ساخته شده است، نه یکپارچه',

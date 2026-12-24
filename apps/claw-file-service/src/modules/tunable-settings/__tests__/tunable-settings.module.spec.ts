@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import { vi } from 'vitest';
 import { REQUIRE_PERMISSIONS_KEY } from '@claw/shared-entitlements';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
+import { readJobSettings } from '@claw/shared-convert';
 import { CachedSettingsReader } from '@claw/shared-settings';
 import { Permission } from '@claw/shared-types';
 
@@ -14,6 +15,7 @@ import { UserRole } from '../../../common/enums';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { FileMediaMetricsService } from '../../metrics/services/file-media-metrics.service';
 import { fileSettingsRegistry } from '../settings/file.settings';
+import { hostedSettingsRegistry } from '../settings/hosted.settings';
 import { FileTunableSettingsModule } from '../tunable-settings.module';
 import { InMemoryPrisma } from './support/in-memory-prisma.helper';
 
@@ -119,7 +121,11 @@ describe('FileTunableSettingsModule (a real Nest app over an in-memory Prisma)',
     expect(status).toBe(200);
     expect(body['scope']).toBe('file');
     const items = body['items'] as Array<Record<string, unknown>>;
-    expect(items).toHaveLength(25);
+    // Every setting this service stores: its own, the convert worker's (it has no database) and the
+    // check of a finished file.
+    expect(items).toHaveLength(hostedSettingsRegistry.definitions.length);
+    const scopes = new Set(items.map((item) => String(item['key']).split('.')[0]));
+    expect(scopes).toEqual(new Set(['file', 'convert', 'office-edit', 'output']));
     expect(items.find((item) => item['key'] === KEY)).toMatchObject({
       key: KEY,
       min: 2,
@@ -127,6 +133,15 @@ describe('FileTunableSettingsModule (a real Nest app over an in-memory Prisma)',
       default: 10,
       canEdit: true,
     });
+  });
+
+  it('a changed convert.* setting is in the very next job', async () => {
+    const { status } = await call(booted, 'PUT', '/convert.maxInputFiles', {
+      body: { value: 3, reason: 'smaller batches', expectedVersion: 1 },
+    });
+
+    expect(status).toBe(200);
+    expect(readJobSettings(booted.app.get(CachedSettingsReader)).maxInputFiles).toBe(3);
   });
 
   it('lowers the cap, takes effect on this replica at once and audits the change', async () => {

@@ -78,6 +78,7 @@ export function finalizeFixedPriceViolation(
     input.reasoningTokens,
     input.toolCalls,
     input.searchCalls,
+    input.codeRuns,
     input.imageUnits,
     input.audioSeconds,
     input.ttsCharacters,

@@ -17,6 +17,7 @@ import type {
   HighlightPublicationChoice,
   HighlightPublishableClip,
 } from '../types/highlight-publication.types';
+import { highlightScheduleHash } from './highlight-publish-schedule.utility';
 import { isHighlightYoutubeText } from './highlight-youtube-content.utility';
 
 /** All three answers, or null: none of them ever has a default. */
@@ -83,7 +84,8 @@ export function isHighlightSameRequest(
     row.madeForKids === body.madeForKids &&
     row.paidPromotion === body.paidPromotion &&
     row.syntheticMedia === body.syntheticMedia &&
-    row.notifySubscribers === (body.notifySubscribers ?? false)
+    row.notifySubscribers === (body.notifySubscribers ?? false) &&
+    (row.scheduleHash ?? null) === highlightScheduleHash(body.schedule)
   );
 }
 

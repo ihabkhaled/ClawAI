@@ -99,10 +99,11 @@ export const extractVideoFrame = async (
 export const detectAudioVolume = async (
   audioPath: string,
   signal?: AbortSignal,
+  formatWhitelist?: string,
 ): Promise<MediaProcessResult> => {
   const result = await runMediaProcess({
     command: FFMPEG_BINARY,
-    args: buildVolumeDetectArgs(audioPath),
+    args: buildVolumeDetectArgs(audioPath, formatWhitelist),
     timeoutMs: MEDIA_VOLUME_DETECT_TIMEOUT_MS,
     maxStdoutBytes: MEDIA_STDOUT_MAX_BYTES,
     maxStderrBytes: MEDIA_VOLUME_DETECT_STDERR_MAX_BYTES,

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Runs typecheck with TypeScript 7's native `tsc` (package "typescript7", an
-// npm alias for typescript@^7.0.2) instead of the old @typescript/native-preview
+// npm alias for typescript@7.1.2) instead of the old @typescript/native-preview
 // (tsgo) package, which is gone now that TS7 ships tsc natively.
 //
 // "typescript" (^6.0.3) stays installed alongside it because @typescript-eslint

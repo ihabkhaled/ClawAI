@@ -2,6 +2,7 @@
 
 import { HighlightBlockerNotice } from '@/components/highlights/highlight-blocker-notice';
 import { HighlightRightsField } from '@/components/highlights/highlight-rights-field';
+import { HighlightScheduleFields } from '@/components/highlights/highlight-schedule-fields';
 import { HighlightTermsNotice } from '@/components/highlights/highlight-terms-notice';
 import { HighlightUploadFields } from '@/components/highlights/highlight-upload-fields';
 import { Button } from '@/components/ui/button';
@@ -20,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { HIGHLIGHT_SCHEDULE_PUBLIC_NOTE_ID } from '@/constants/highlight-schedule.constants';
 import { HighlightEnumSection, HighlightPublishBlocker } from '@/enums/highlight.enum';
 import { useHighlightPublishDialog } from '@/hooks/highlights/use-highlight-publish-dialog';
 import type { HighlightPublishDialogProps } from '@/types/highlight-component.types';
@@ -73,6 +75,7 @@ export function HighlightPublishDialog(props: HighlightPublishDialogProps): Reac
             </Select>
           </div>
         ) : null}
+        <HighlightScheduleFields schedule={dialog.schedule} t={t} />
         <HighlightUploadFields
           idPrefix="highlight-publish"
           isAutomatic={false}
@@ -80,6 +83,9 @@ export function HighlightPublishDialog(props: HighlightPublishDialogProps): Reac
           patch={dialog.patch}
           accounts={dialog.youtube.accounts}
           t={t}
+          visibilityLockNoteId={
+            dialog.schedule.isScheduled ? HIGHLIGHT_SCHEDULE_PUBLIC_NOTE_ID : undefined
+          }
         />
         {dialog.needsRights ? (
           <HighlightRightsField
@@ -109,10 +115,19 @@ export function HighlightPublishDialog(props: HighlightPublishDialogProps): Reac
           </Button>
           <Button
             onClick={dialog.submit}
-            disabled={dialog.blocker !== null || dialog.aspect === null || dialog.isSubmitting}
+            disabled={
+              dialog.blocker !== null ||
+              dialog.schedule.problem !== null ||
+              dialog.aspect === null ||
+              dialog.isSubmitting
+            }
             isLoading={dialog.isSubmitting}
           >
-            {t('highlights.publication.submit')}
+            {t(
+              dialog.schedule.isScheduled
+                ? 'highlights.schedule.submit'
+                : 'highlights.publication.submit',
+            )}
           </Button>
         </DialogFooter>
       </DialogContent>

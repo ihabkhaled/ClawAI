@@ -187,6 +187,45 @@ HTTP, so nothing replays them and nothing is charged twice. Each is started thro
 kill (SIGKILL, out of memory) when any replica's sweep finds a row with no heartbeat for 2 minutes. Nothing is
 resumed: step outputs are not stored. Specs: `interrupted-run.manager.spec.ts`, `killed-background-run.spec.ts`.
 
+## A restart hands back the answers being written (2026-12-24)
+
+An ordinary chat answer being written at a restart ends in exactly one of two ways: another replica answers it (a text
+answer, from the start), or the thread gets `RUN_INTERRUPTED_MESSAGE` (a picture, sound, video or file whose generation had
+started: only those claim the generation slot). Never silence.
+
+**Why it vanished.** (1) Releases roll the 4 replicas with `remove_replica` in `scripts/deploy-prod.sh`, which was
+`docker rm -f`: SIGKILL, no hook, no ack. The broker did redeliver, but only after the dead run's 20 s lease ran out,
+and a replica later in the same rollout could be killed with the redelivered turn on it. (2) On SIGTERM
+(`docker restart`, any compose recreate) Nest destroys feature modules first and the global ones (Redis, Prisma, then
+RabbitMQ) last, and nothing waited for a running turn: it threw on a closed connection, `onMessageRouted` swallowed the
+error, the consumer acked, and no reply was stored. Specs: `src/__tests__/shutdown-order.spec.ts` (the order),
+`services/__tests__/turn-shutdown.spec.ts`.
+
+**What happens now (`TurnShutdownManager.onModuleDestroy`, in `ChatMessagesModule`, before any connection closes).**
+
+1. `RabbitMQService.stopConsuming()`: no new delivery; one that still arrives is handed back unread.
+2. A delivery only waiting for another run's lease is handed back at once.
+3. Running turns get `TURN_SHUTDOWN_GRACE_MS` (10 s) and answer normally if they end in it.
+4. The rest are abandoned: lease freed, `LiveTurn.abandoned`. An abandoned turn that has not asked for its generation
+   slot is refused it (`TurnAbandonedError`) and writes nothing; one already generating may still finish. A failure of
+   an abandoned turn writes no error reply (`currentTurnAbandoned()`), and `onMessageRouted` throws
+   `DeferDeliveryError`, so the message stays unacked and the broker gives it to another replica when the channel
+   closes. There the ADR-286 rules decide: not started is answered once, started gets the one interrupted notice,
+   charges are claimed once in `chat_turn_charges`.
+
+- **`stop_grace_period: 20s`** for chat-service in both compose files (the 10 s default would kill the process before the
+  connections close), and `remove_replica` runs `docker stop` before `docker rm -f` so a release uses it. Worst case a
+  restart is 10 s longer per replica, only when an answer is being written; an idle replica stops as before.
+  `TURN_SHUTDOWN_GRACE_MS` is an invariant (it must fit that stop time), not a setting.
+- **A hard kill** (SIGKILL, out of memory) runs no hook: the message is redelivered when the connection drops and waits
+  for the lease (`TURN_RUN_LEASE_MS`, 20 s), then the same rules apply.
+- **A coding-agent run (runtime v2 loop)** handed back before its claim is answered by another replica. After the claim a
+  second delivery is refused, so the stop ends the run as failed with `TURN_INTERRUPTED_CODE` (`endInterrupted`), also when
+  the stop falls inside the claim. Before 2026-12-24 the client waited up to an hour. No tool or model call runs twice.
+  Spec: `runtime-v2-loop.shutdown.spec.ts`. A hard kill (SIGKILL) still leaves such a run waiting.
+- The notice text is English (`RUN_INTERRUPTED_MESSAGE`); a handler in another module that fails during a stop is left
+  unacked by `@claw/shared-rabbitmq` too (see its `stopConsuming` and `DeferDeliveryError`).
+
 ## A routed turn is billed once, however often it is delivered (ADR-286)
 
 A restart before the answer is stored delivers `message.routed` again, and the turn runs again.
@@ -197,6 +236,25 @@ delivery already made releases its hold instead.
 - **A new call to a service that bills on its own** asks `mayStartTurnGeneration()` first, as `startMedia` and the
   delegated branch of `reservePaygHold` do.
 - Spec: `turn-charged-once.spec.ts`.
+
+## A file try that ends through our fault gives its tokens back (ADR-319, 2026-12-23)
+
+The model that writes a file (`FileGenerationDispatchManager`, ledger context `FILE_GENERATION`) and the model steps of a file turn
+(`FileHelperModelManager`: office edit plan, platform summary) are the user's call, charged by the chokepoint above. A try that ends with no file
+through our fault gets those tokens back.
+
+- **Every call of a try is named.** Its `requestId` is `filetry:<userMessageId>:<regenerateCounter>:<tag>` (`file-try-charge.utility.ts`: `writerCallId`,
+  `fileTryCallId`, `chargeIdOf`; 128 characters at most, no colon inside a part). `settlePaygHold` and `recordChokepointUsage` pass it on as
+  `chargeId` to `internal/quota/finalize`, and a credit hold keeps it as its request id. A new model call inside a file try must be given one.
+- **Say how a try ended.** `hold.release(reason, code)` carries a code; `file-try-end.utility.ts` (`thrownTryEnd`, `isOurFaultEnd`) maps a thrown error
+  (a Stop is `CANCELLED`, never ours). Whether a code is ours is one pure function, `fileTryEndVerdict` in `@claw/shared-types`; do not re-decide it here.
+- **Ask for the refund in one place per path.** The writer path calls `withRefundNotice` (`file-try-refund-notice.utility.ts`) after the release; the file-turn
+  path calls `withRefundedOutcome` (`file-turn/utilities/file-try-refund-outcome.utility.ts`) once in `FileDispatchManager.run`. Both go through
+  `AccessControlService.refundFileTry`, which never throws (a failed ask is `PENDING`: auth-service's sweeper finishes it).
+- **The sentence "nothing was charged" (13 languages, `FILE_TRY_REFUNDED_TEXT`) is added only when auth-service answers `REFUNDED`.** Never say it on any
+  other answer. A failed file whose reply was already sent (a job that fails later) gets the refund from the sweeper; the file card shows the state.
+- Specs: `file-generation-dispatch.refund.spec.ts`, `file-try-refund-notice.utility.spec.ts`, `file-try-end.utility.spec.ts`,
+  `file-try-charge.utility.spec.ts`, `file-turn/__tests__/file-try-refund-outcome.utility.spec.ts`.
 
 ## Chat billing gaps: quota, deadlines, caller holds, picked reviewers (2026-11-29)
 
@@ -1077,7 +1135,12 @@ text>)` again. Credit refusals → `ProviderCreditExhaustedException`
   failure.
 - A refusal returns `fileLimitResponse`, which becomes
   `metadata.type='file_limit'` on the message. Never throw it: the send
-  already returned 201.
+  already returned 201. File work done without a model (convert, pack, unpack, resize) is another
+  allowance (`FILE_TRANSFORM`): its refusal passes `'FILE_TRANSFORM'` and the locale, says "file tasks", and
+  stores `fileLimit.feature`, so the card never says "AI-written files".
+- A writer that answers with a refusal or an apology (`writer-decline.utility.ts`: short, opens with a refusal to
+  help, 13 languages and spoken Arabic) is shown as chat text, makes no file and gives the place back
+  (`HANDED_OVER`). A real letter of apology is content and still becomes a file.
 - `reserveFeature` fails open when auth-service is unreachable. That is
   deliberate: a plan limit is a business rule, not security.
 
@@ -1183,6 +1246,10 @@ one.
 The hollow-completion test that matters is the false-positive set: "Done. The
 file already contained the value." explains itself and must pass through. Only
 a claim with nothing after it is hollow.
+
+After a tool has run, use `isUnfulfilledIntentAfterTools`: a reply that opens by reporting finished work is judged
+on its last sentence, and an offer ("If you use Express, I will switch it") is never an announcement. Without this a
+run that had written its file was failed with "nothing ran". Every new pattern needs a false-positive case beside it.
 
 ## An agent run can carry attachments
 
@@ -1358,6 +1425,21 @@ enrichment.systemPrompt` at its one `chatContextGateway.build()` call site.
   called it once all 7 moved off raw strings.
 
 See rule 41 item 15 and the `## Update — 2026-09-24` section of ADR-118.
+
+## A clip is made in the size the user named (2026-12-24)
+
+Length, shape and size go to image-service exactly as asked, from the router path and from the `generate_video` tool. The planner knows
+the platform makes media (`RESEARCH_PLANNER_MEDIA_RULE`). Details: [service guide](../../docs/04-backend/service-guide-chat.md).
+
+**One scene is one clip (`VideoGenerationManager.makeVideo`).** Do not send a VIDEO turn to the project path first again: on
+1.334.1 "5 seconds, 480p" became two shots and 6 paid seconds. A project is used only for a voice over, music or a drawn
+look (router `media`), several scenes (the shot planner's `"scenes"`, read from meaning, never a word list), or a length
+image-service refuses for one clip. When the user named seconds, `fitStoryboardSeconds` makes the storyboard add up to them
+and the reply says so when it cannot.
+
+The `generate_video` tool follows the same rule (`MediaToolLoopManager.generate`): `withAskedClipWishes` puts the user's
+seconds, size and shape over whatever the calling model sent, and `VideoProjectDispatchManager.fromToolCall` makes a project
+for a voice, music, a drawn look, `"scenes":"several"` or more than 15 s, at most one per answer.
 
 ## Every lane gets the media its own model can read (ADR-120, 2026-09-25)
 
@@ -1677,11 +1759,16 @@ errorCode }`. `NONE` = never read, or the stored reading is of other text.
   older than the lock TTL is **stale**: GET reports PARTIAL/FAILED with
   `TTS_FAILED`, the next POST resumes (keeps stored segments, new generation).
 - **Walk per segment** (`SpeechSynthesisManager.synthesize`): candidates from
-  routing `TTS_VOICE` (60 s cache; Gemini `…-tts` and OpenAI `tts-1`/`tts-1-hd`
-  only). Per-attempt timeout = min(candidate, 12 s + 60 ms/char capped at 40 s,
+  routing `TTS_VOICE` (60 s cache; Gemini `…-tts`, xAI `grok-tts`, OpenRouter
+  `vendor/model` and OpenAI `tts-1`/`tts-1-hd` only, OpenAI only until 2027-01-06),
+  or the AUDIO_AUTO speech list when that role is empty or holds only OpenAI models
+  (section "Read aloud on the AUDIO_AUTO speech list" below). Per-attempt timeout = min(candidate, 12 s + 60 ms/char capped at 40 s,
   job window). A **timeout is retried once on the same candidate**, then the next
   candidate; a rejection moves on at once. A key-less provider is skipped before
   any hold.
+- **OpenRouter voice** (2026-12-24): OpenRouter refuses a call with no voice, so `speechVoiceFor`
+  sends the pick when the model has it, else the model default (`OPENROUTER_SPEECH_VOICES`, the same
+  lists as image-service: change both together). A refusal logs the vendor's words, short and redacted.
 - **Rate limits** (2026-09-25; live: Gemini 429 in 339 ms with 3 segments in
   flight, OpenAI fallback out of quota, segment dropped → PARTIAL). A Gemini 429 /
   `RESOURCE_EXHAUSTED` or an OpenAI 429 that is not `insufficient_quota` is
@@ -1880,7 +1967,7 @@ question about curl or a link inside a question does not trigger it (rule 41 ite
 
 ## Inpainting mask hop (2026-09-29)
 
-`CreateMessageDto.maskFileId` -> user message metadata (`maskFileId`) -> `callImageService` forwards it to image-service when a reference image exists. A 422 `IMAGE_MASK_INVALID` / `IMAGE_MASK_NOT_SUPPORTED` is turned by `image-mask-refusal.utility.ts` into an assistant message with metadata `{type:'image_mask_refusal', maskRefusalCode}` (no retry, no other provider fallback). Only OpenAI supports masks.
+`CreateMessageDto.maskFileId` -> user message metadata (`maskFileId`) -> `callImageService` forwards it to image-service when a reference image exists. A 422 `IMAGE_MASK_INVALID` / `IMAGE_MASK_NOT_SUPPORTED` / `IMAGE_TOO_MANY_REFERENCES` or a 503 `IMAGE_GENERATION_DISABLED` (pictures switched off by `media.enabled` / `media.image.enabled`) is turned by `image-mask-refusal.utility.ts` into an assistant message with metadata `{type:'image_mask_refusal', maskRefusalCode, refusalMax?}` (`refusalMax` is the `max` image-service sends with the too-many-pictures refusal; the frontend names it in the notice) (no retry, no other provider fallback). Only OpenAI supports masks.
 
 ## Zero data retention — `X-Claw-Zero-Retention: 1` (F055, 2026-09-30)
 
@@ -1942,6 +2029,31 @@ request-scoped boolean; no global state.
   unrecognised / float / no reply / unmetered), `payg-cost-disclosure.utility.spec.ts`,
   `runtime-v2-usage.utility.spec.ts`, `runtime-v2.store.spec.ts` (`appendUsage`),
   `runtime-v2-loop.usage-event.spec.ts` (turn, repair, claim, ordering, store failure).
+
+## Runtime V2 run totals on the final answer (2026-12-23)
+
+- **Why.** A coding-agent run is many paid model calls. The stored answer keeps the LAST call's `inputTokens` /
+  `outputTokens` (the size of the model's window at the end; context-size code reads it as that and it is unchanged), so the
+  web chat read 70,000 where the VS Code extension, which adds every step, read 700,000. The final answer now also carries
+  `metadata.runtimeV2.runTotals = { steps, inputTokens, outputTokens, cachedInputTokens? }` for the whole run
+  (`runtimeV2RunTotalsMetadataSchema`, strict, counts only; `cachedInputTokens` only when a step reported
+  `cachedPromptTokens`). No provider, model, rate or cost, ever (rule 37 item 22).
+- **Source.** `RuntimeV2LoopManager.paidCall` (the one way the loop reaches a provider: turn, repair, drift correction,
+  retry) calls `recordStep` after the call settles. `RuntimeV2StepUsageStore` writes one record per call, `[in, out, cached]`,
+  into the Redis hash `chat:runtime:v2:{runtime-v2}:run:<runId>:steps`, same TTL as the run. Redis, not memory: a run that moves
+  between chat-service replicas keeps every step, and the replica that finishes it adds them up (`totalsFromStepRecords`).
+- **No double count.** The hash field is `<turn>:<n>`: the turn is `first` or the result's `idempotencyKey`, `n` the call's
+  place in that turn (`runWithStepScope`, async context, so no signature grew). A result delivered again writes the same
+  fields again. (A replayed result normally never reaches the loop: `submitResult` skips `continueAfterResult`.)
+- **One step, no totals.** `runTotalsMetadata` returns nothing below 2 steps (`RUNTIME_V2_TOTALS_MIN_STEPS`, an invariant:
+  the last step already is the whole run), so an ordinary answer is stored byte for byte as before. A missing store, a failed
+  record or a failed read is logged with the run id and never fails a paid turn or the answer; the answer then carries
+  whatever totals could be read, or none.
+- **Gap.** A record that failed to write is not marked, so a run that lost one step to a Redis error shows a total one step
+  short. Redis is also the run's own state, so such a run is very likely failing anyway.
+- Tests: `runtime-v2-loop.run-totals.spec.ts` (several steps on both finish paths, repair as a step, redelivered result,
+  one-step run, failing store), `runtime-v2-step-usage.store.spec.ts` (two replicas, redelivery, TTL),
+  `runtime-v2-run-totals.utility.spec.ts`.
 
 ## Video generation (ADR-137)
 
@@ -2073,6 +2185,8 @@ read `choice.message.*` without checking it: `OpenAiChatChoice.message` is optio
   `RUNTIME_TOOL_DUPLICATE_IDENTITY`, `RUNTIME_TOOL_CATALOG_TOO_LARGE`.
 
 ## Anthropic prompt caching is per model, default OFF, and sized into the hold (2026-10-01, ADR-153)
+
+- Never join the system parts into one string again when caching is on (2026-12-24, ADR-153 amendment). The coding agent's tool messages are system-role messages. Each part stays its own block, the first and the last block are marked, and at most three of the four marks are used. One joined string changes on every step and is never read from the cache.
 
 - The switch is `connector_models.prompt_caching`, read from the models snapshot via
   `ModelCapabilityClient.resolvePromptCaching`. Never an env var; unknown means OFF.
@@ -2227,6 +2341,21 @@ protects a "plain order to search" - the prompts tell the members). Null → the
 chain. Log: `council: needsWeb=… depth=… answered=x/y majority=[…] languages=[…] ms=…`. Specs:
 `services/__tests__/harness-council.spec.ts`.
 
+### Gemini is the research gate's last backup (2026-12-24)
+
+The `RESEARCH_GATE` list may end with a `GEMINI` row (routing-service allows it; `HARNESS_COUNCIL` stays Ollama only).
+`ResearchGateService.generate` sends a `GEMINI` candidate to `clients/research-gate-gemini.client.ts`: the `GEMINI`
+connector's key as a Bearer header (never in a URL or a log; only the status or the error name is logged), Gemini's
+OpenAI-compatible `/chat/completions`, `response_format: json_object`, temperature 0, thinking from the shared
+`geminiThinkingSetting` table (`utilities/research-gate-gemini.utility.ts`). Every walk tries the rows in order, so it runs
+only after each earlier row failed. **The platform pays, recorded not charged:** no hold, quota or wallet (the gate has no
+user and search must work for a user with no credit); one `UnbilledThinkingClient` record per answered call (auth-service
+`unbilled_thinking_records`, user `platform:research-gate`, context `RESEARCH_GATE_BACKUP`, billed answer + hidden thinking
+tokens, with the price of the prompt included). A local-only turn never reaches it: `isOnPremiseCandidate` is an allow-list of local providers
+(`RESEARCH_GATE_ON_PREMISE_PROVIDERS`), so a new cloud provider is refused on a private turn by default. Worst case added
+delay: the sum of the failed rows' `timeoutMs` per walk (a 429 returns fast). Specs:
+`services/__tests__/research-gate-gemini-backup.spec.ts`, `utilities/__tests__/research-gate-gemini.utility.spec.ts`.
+
 **The council's plan reaches research-service (research engine B1).** A researching council fills
 `ResearchPlan.subQuestions`, `languages` and `depth` (clamped to `RESEARCH_MAX_DEPTH` = 5 since plan B8, ADR-248:
 research-service applies the plan's depth cap and monthly bounds and says a lowered depth in the bundle warnings, so
@@ -2247,7 +2376,7 @@ request that has a thread sends `threadId` (AUTO, explicit modes, context-gatewa
 - **Evidence is fitted, always.** Anything the enricher or search-first puts in a prompt goes through `fitSourcesToResearchBudget` (45% of the window, `EVIDENCE_FIT_BUDGET_SHARE`). Enricher: 10 results, 6 parallel fetches, ceilings 6,000 / 8,000 chars; assumed window 16,384 tokens when the caller does not know the model's (`RESEARCH_ENRICHER_ASSUMED_WINDOW_TOKENS`).
 - **`providers[]` and `mode`** (ADR-210) are optional on the wire: `parseGatewayProviders` returns `[]` for the old shape. `SEARCH_DONE` narration carries `providers` / `providerCount`. Never derive `searchRequestCount` from `providers.length`.
 - **`web_search` tool** (`executeResearchWebSearch`): configured providers through the gateway; the hosted Ollama search only when research-service is down or has no provider. Chat records no `WEB_SEARCH` unit on the research path (research-service records one per provider call); only the hosted fallback records one. A turn's tool calls run in parallel, limit `RESEARCH_TOOL_CALL_PARALLEL_LIMIT` (4), `mapWithConcurrency` keeps the model's call order and ids.
-- **Search-first** is skipped when the turn already carries research evidence (it would search twice).
+- **Search-first** is skipped when the turn already carries research evidence or a research run (it would search twice), with research off, and on a connected-app turn unless the user picked a search mode (then without private-looking words).
 - **New wire fields are optional and sent only when set** (`researchEngineFields` in `runResearch`): `threadId`, `queries`, `languages`, `depth`, `round`, `excludeUrls`. Empty lists are left off, so old callers send the old body. `bundle.stats` and the item provenance fields (`query`, `round`, `contentHash`, `reusedFromRunId`) are read defensively.
 - Tests: `research-gateway.utility.spec.ts`, `research-gateway-parity.spec.ts`, `research-wait-before-model.spec.ts`, `research-web-search-tool.utility.spec.ts`, `bounded-parallel.utility.spec.ts`, `research-client.utility.spec.ts`.
 
@@ -2294,6 +2423,15 @@ sends those queries with `round` = n and `excludeUrls` = every URL already read;
   research also stops the answer that follows: `carryStop` leaves a Redis marker (`claw:chat:stop-carry:<thread>`,
   20 s) that the next `register` on ANY replica consumes (the answer runs on whichever replica takes the job). A run
   replaced by a newer one (`STREAM_RUN_REPLACED_MESSAGE`, `wasReplaced`) is never carried.
+- **Language of the work log (ADR-323)**: a prompt that writes `thinking` or `narration` ends with `harnessLanguageRule(...)` and
+  its reply goes through `inHarnessLanguage`. Never write "in the user's language" in such a prompt: the planner also reads the
+  earlier chat and takes its language. The answer is the other way round: the newest message decides, never the app.
+  A message whose words show no language ("ok", an emoji, a product name) gets one named by code, never left to the model:
+  the user's earlier messages, or the answer a short one got (`earlierLanguageOf`), then the app's (`fallbackLanguageOf`),
+  then English. For a bare name or number (`isNameOnly`) that language leads the note; said last, models ignored it.
+  A short message code can read is named too (`seenLanguageOf`: "these words are Spanish"), never when it may quote text.
+  That note ends with the language (`LINKED_MEDIA_TURN_LANGUAGE_CLOSING`), or foreign web sources decide it.
+  A common word two languages share belongs in both word lists, or it decides alone ("in" made German English).
 - **Narration uses the existing kinds** (no new `NarrationKind`; UI strings follow): `BACK_TO_AI {round}`,
   `REPLANNED {round, queries}`, `SEARCH_STARTED {query, round, queries, languages}`, `SEARCH_DONE {count, warnings,
 providers, providerCount, round, queries, languages, duplicatesRemoved, reusedFromThread}` — the last four only
@@ -2318,6 +2456,15 @@ mimeType, durationSec, no bytes, no link) as the tool result to the SAME model.
 
 - Plan gate and metering stay in the media services; the loop also checks the plan so a plan without media never
   sees the tools, and a clear media request still gets the existing upgrade notice (`planRefusal`).
+- A content-check refusal at start (422 `CONTENT_NOT_ALLOWED`, 503 `CONTENT_CHECK_UNAVAILABLE`, any kind) is
+  carried as `MediaStartOutcome.contentRefusal`. The loop tries no other provider or call, asks the model nothing
+  more, and answers with `imageMaskRefusal` (the translated notice). `generateDirect` returns it as
+  `contentRefusal`. A Compare lane stores the same `image_mask_refusal` metadata; a lab keeps its answer and
+  stores `metadata.mediaContentRefusal`, shown under it (a repair keeps it).
+  If media was already made in that answer, the refusal is marked `afterResult` and the stored text speaks only
+  about the rest (`MEDIA_REFUSAL_AFTER_RESULT_TEXT`); never say "nothing was made or charged" then.
+- A fast-path escalation reads `executionContext` (search-first results and `ownSearchRan` included) with the full
+  citations, so it never pays for a second search.
 - The answer stays a normal metered chat answer: media rides as `LlmResponse.mediaGenerations`, NOT as
   `imageGenerationId` (which marks a generation turn and skips token accounting).
 - Limits: 3 tool rounds, 2 calls per answer, 3 generations per user message across Compare lanes, polls bounded per
@@ -2459,9 +2606,38 @@ parts or continue an answer in a surface manager.
 
 ## "Read aloud" on Gemini 3.8 TTS (2026-11-29)
 
-The TTS_VOICE default is `gemini-3.8-flash-lite-tts` (Google shuts the 2.5 preview down 2026-12-18). Its
+Gemini 3.8 Flash-Lite TTS was the TTS_VOICE default (Google shut the 2.5 preview down 2026-12-18); since 2026-12-24 it is the
+last voice of the speech list, see the next section. Its
 audio arrives as a finished WAV: `SpeechProviderClient` passes it through (`looksLikeWav`) and wraps only
 raw PCM. All 30 saved Gemini voices were accepted by the new model (live, 2026-11-29).
+
+## "Read aloud" on the AUDIO_AUTO speech list (2026-12-24)
+
+OpenAI's speech models close on 2027-01-06 and the owner wants the best voice first, Google only as a fallback, everywhere.
+
+- **One list.** The default voices are the ones `AUDIO_AUTO` walks in image-service: Grok (`grok-tts`, xAI direct, ar-EG
+  capable, language `auto`), ElevenLabs v4 Turbo (`elevenlabs/eleven-v4-turbo` through OpenRouter), then Gemini 3.8 Flash and
+  Flash-Lite. The order is the four registry slots `media.speech.voice1Model` to `voice4Model`; `SpeechChainClient` reads it from
+  `GET /internal/audio/speech-chain` on image-service (60 s cache; an unreachable image-service reuses the last list).
+- **Who decides** (`composeSpeechCandidates`): the admin's TTS_VOICE rows win whenever they hold anything but OpenAI models and
+  are never touched. An empty role, or one holding only OpenAI models, gets the chain behind it. From 2027-01-06 an OpenAI row is
+  skipped at run time (`SPEECH_OPENAI_CLOSES_AT_MS`). Routing migration `20261224180000_tts_voice_default_to_speech_chain` empties
+  a role that still holds exactly the two old seeded rows; the seed no longer fills TTS_VOICE.
+- **Why not call image-service to speak.** Its audio path is an async job that stores the file itself and settles on its own
+  hold; Read aloud needs bytes back inside a segment walk, stores them in file-service, settles ONLY after the store, runs 3
+  segments in parallel and streams the first 160 characters first. Reusing it would add a queue hop and break the settle-after-store
+  rule. So the two thin vendor calls (xAI `POST /tts`, OpenRouter `POST /audio/speech`, same wire as the image-service adapters) live
+  in `SpeechProviderClient`, and the ORDER, the one thing that must not exist twice, is shared through the endpoint above.
+- **Voice.** The user's saved voice (Gemini or OpenAI catalog) is kept: `preferVoiceOwner` puts the provider that owns that voice
+  first, so a user who picked "Puck" still hears Puck. Without a pick Grok reads as `eve` and ElevenLabs with `sarah` (OpenRouter needs a voice)
+  (`speechVoiceFor`). The player's speed is the browser's; there is no server speed preference.
+- **Money.** xAI and OpenRouter bill the characters sent (`ttsCharacters`, price rows `GROK grok-tts` and `OPENROUTER
+elevenlabs/eleven-v4-turbo` in the routing seed), settled only after the store, one charge per audio made: a failed attempt
+  releases its hold before the next voice starts (distinct requestId per attempt), exactly as for Gemini and OpenAI. Speech
+  carries no margin (owner decision); chat adds none.
+- **Not proven without a real vendor call**: that `api.x.ai` serves `/tts`, that OpenRouter accepts the ElevenLabs id with the voice we send,
+  first-sound latency of Grok and ElevenLabs against Gemini, the characters-per-request limit of ElevenLabs (segments are at most
+  600 characters), and the MP3 containers playing in every browser.
 
 ## Native audio is billed at the audio rate (2026-11-29)
 
@@ -2768,7 +2944,9 @@ Contract and table list: [service guide](../../docs/04-backend/service-guide-cha
   be undefined in a hand-built spec, and a failed read returns the default), never in a constructor. Today: `generationConcurrencyMaxPerUser`
   (dangerous; replaced env `MAX_CONCURRENT_GENERATIONS_PER_USER`, now ignored), `generationConcurrencySlotTtlMs`, `webSearchesPerAnswer`,
   `webFetchesPerAnswer`, `mediaToolTurnBudget`, `maxPromptTemplatesPerUser`, `runtimeV2TransientProviderRetries`,
-  `runtimeV2EmptyResponseRetries`, `modelResearchSearchesPerRun`, `pluginCallsPerTurn` (the hard cap of 20 stays a constant),
+  `runtimeV2EmptyResponseRetries`, `agentOtherChatsMaxTokens` (what other chats may add to one agent step, ADR-325),
+  `agentHistoryMessages` (how many of the newest rows one agent step reads; the pinned task is always kept, ADR-325 amendment),
+  `modelResearchSearchesPerRun`, `pluginCallsPerTurn` (the hard cap of 20 stays a constant),
   `mediaToolCallsPerAnswer`, `researchPlannerMaxPages` (the 200-page crawl ceiling stays a constant), `providerBreakerOpenMs` (the breaker's
   probe and state lifetimes are derived from it: `providerBreakerProbeTtlMs(openMs)` and `providerBreakerStateTtlMs(openMs)`, pass the window
   you read, never a constant). Their old constants are gone; each `default` is the old value, pinned by `chat.settings.spec.ts`.
@@ -2796,7 +2974,9 @@ Both models failing delivers a sources-only PARTIAL in the chat message and writ
 - The planner also names the output format (ZIP, 7z or other) and whether Windows Explorer must open it.
 - A planner model picks read / extract / re-pack / nothing; `archive-planner.utility.ts` is only the fallback.
 - It answers with a fixed reply plus `metadata.archiveResult`. Never let a model write or zip extracted bytes, and
-  never announce a file before file-service says it is stored.
+  never announce a file before file-service says it is stored. The reply is in the user's language (13, from
+  `archive-replies.constants.ts`; `archiveReplyLocale` takes the routed language, else the newest message with words
+  of its own, never a password). `FILES_NOT_ALLOWED` and `PERMISSIONS_UNREAD` have their own sentences.
 - Passwords come from the user's messages (`archive-password.utility.ts`). Only `clear` values (by a label, or the reply
   to our question) may protect a new archive. A word taken for its shape is only tried and hidden, and only in a message
   that mentions a password or answers us. Only `kept` values are hidden on other turns; always whole words.
@@ -2805,4 +2985,134 @@ Both models failing delivers a sources-only PARTIAL in the chat message and writ
   through `redactArchivePasswords`. Keep that true for any new sender.
 - The reply to the source-password question never locks the new archive, whatever the planner answered
   (`withoutAnswerAsNewPassword`); only the interrupted request can ask for that.
-- Only the normal send path runs it. Compare, Consensus and Escalation do not yet.
+- It runs as one lane of the file turn below, on every chat surface.
+
+## The file turn (ADR-318, 2026-12-22)
+
+`modules/file-turn` is the one place a message becomes file work, on every surface (rules/59). Routing's model
+reads the message; `FileTurnManager` finds the sources and hands the job over. Never add a second path beside it.
+
+- Who makes a format comes from the capability matrix (`routesFor`), never from a model. A new engine row in
+  `@claw/shared-types` is picked up without a change here.
+- **One rule for every lane:** a way is taken only when every asked operation has a place in it and every source is read
+  by it. `laneOffers` says what each lane takes, `routesFor` puts the rest in a job before or after it (`FileChainManager`,
+  one slot, step files removed), and what fits nowhere comes back in `blocked` or `left` and is said by name. Never pick a
+  lane that ignores an operation, and never read `sources[0]` alone.
+- A wording change beside an operation or a type (`changesWords`, or `mayChangeWords` settled by the helper) is part of the
+  plan (`FilePlan.rewords`): only a lane that rewrites or edits the text may take it. Never drop it for the operation.
+- `file-turn.routes-matrix.spec.ts` and `file-turn.property.spec.ts` fail when an operation or a source disappears
+  without a word. After a change here run them wide: `FILE_MATRIX_EVERY=1` (three minutes) and `FILE_PROPERTY_EVERY=311`.
+- CREATE from a source is always written by a model, never a plain conversion. A table is never typed again by a model:
+  the edit plan gives data operations or exact replacements, and a translation goes through a workbook.
+- A writer that stopped for length is asked to go on (`written-content.utility.ts`); a file still cut, or a new version of
+  a source longer than what a model is given, is refused, never handed over. File names go to a writer as quoted data.
+- `NONE` with no source = the turn goes on to the models; `WORK` = one writer model writes it; `REPLY` = answered.
+- Never consume an allowance slot here. The service that verified the file does; chat only gives a slot back when no
+  job started. The key is message, slot number and `fileRunCounter` (raised by regenerate and edit).
+- A question keeps its sources and its request (`metadata.fileTurn.pending`); an exact answer is finished with no
+  model (`completePending`), anything else goes back to routing as `pendingQuestion`.
+- A password never reaches a model, a log or metadata; a delete token never leaves the server. Deleting needs the
+  card's click or a plain yes; sending only ever writes a card.
+- Read a yes with `readConfirmation(text, question)` only: an unknown word, a condition or a question is never a yes.
+- What a password is for comes from `passwordPurposes`: a lock stays `SECRET_n` everywhere, a Wi-Fi password for a sign is
+  printed. `settlePasswords` adds a lock routing missed. Never mask or unmask by yourself.
+- A model call of a file step goes through `FileHelperModelManager.ask`, so the user pays for it. Never
+  `ResearchGateService.askPlanner`, which charges nobody.
+- `file-turn.cases.spec.ts` runs every row of `tools/file-cases` with a scripted planner and with none. Add the
+  sentence there first. `NO_FILE` and `NEAREST_TYPE` list what no engine makes: shorten them, never lengthen them
+  to pass.
+- Call `startFileWork()` before anything is made, fetched or changed. A surface asks `claims()`, which ends there: work
+  that starts without it would run inside the send's own request, and twice.
+- A surface (Compare, Consensus, Escalation, the labs) never makes the file in its request. It stores the message,
+  publishes `message.routed` with `fileTurnOnly` and answers at once. A `fileTurnOnly` turn never reaches a model.
+- `message.routed` is delivered again after a restart. A repeat looks up the job of its reservation; while the first run
+  holds the lease it throws `FileStillRunningError`, which only `handleChatTurn` catches (it waits and asks again). Never
+  turn it into a fallback, an error row or "already handled".
+- Service calls take their wait and Stop from `fileCallLimits`. Stop releases the slot as `CANCELLED`; a hold passed on
+  (`holdId`) is settled by the service that got it, never here.
+- **A Stop carried over routing's reading must outlive it** (2026-12-23). A Stop pressed before the turn reaches
+  chat-service finds no run and is carried (`STREAM_CANCEL_CARRY_TTL_SECONDS`, four times `FILE_WORK_LOOK_MAX_MS`, 120 s); the next `register` for the thread
+  starts stopped. At 20 s it expired while routing read the message (up to 25 s), the turn ran to the end and the user's
+  Stop did nothing. The next send, edit or regenerate forgets a carry (`forgetCarriedStop`). Never shorten it again.
+- **A Stop that crosses the end of a job gives the file, not "stopped"**: when the hang-up fails, `FileTransformClient.runOnce`
+  asks file-service for the slot's finished result first. A file that was made and stored is handed over; the slot is
+  already counted, so "stopped, no file" would charge for a file the user never sees.
+- A stopped turn that keeps a finished file says so (`stoppedPart`, 13 languages), so the user is not left to guess why
+  one of three formats is missing. The release reason stays `CANCELLED`, which is how a Stop is told from our own fault.
+- **Names of files made from several files** (`file-output-name.utility.ts`, words in `FILE_OUTPUT_WORDS`, 13
+  languages): a join is `merged.<ext>` (`MERGE` in the ops of a job with two or more sources), a pack of several files
+  is `archive.<ext>`, a translation is `<own name>-<language tag>.<ext>` (`stock-table-ar.xlsx`). `workerRequest` sends
+  them as `outputName`; `renderBodyOf` as `filename`, kept to 200 characters so the 255 of the renderer holds. A name the
+  plan already set (the Office edit keeps the file's own) is never replaced. file-service still sanitises every name.
+- **Progress of a file turn** (`FileJob.step`, `fileStepSink`): `reading` when the turn is known to be file work
+  (`startFileWork`), `making` and `checking` around each converter call (`FileTransformClient.run`). They go out as
+  `RESPONSE_STREAMING` stages `file-turn:<step>`, labels in `FILE_STEP_LABELS` (13 languages); the panel updates a stage by
+  its id. After a Stop the last step is left open, the Stop reply closes the panel. When the file step starts it clears the
+  narration log, and a `FILE` turn says "back to the model" only after the file step (`narrateAnswering`): a conversion has
+  no model to go back to. The planner's "I can answer directly" line is written before routing and is already streamed.
+- **Doubtful cells are said once, in the reply text** (`resultNotes`): the text is stored, survives a reload, copy,
+  export and speech, and is in the chat's language. `resultsReply` removes `info.ocr.numbersToCheck` from
+  `metadata.fileTransform.results`, so the card (`file-result-notes.utility.ts` in the frontend) has nothing to repeat.
+
+## Handing back a linked or attached file (ADR-315, 2026-12-22)
+
+`LinkFileTurnManager` runs in `stepBeforeTheModel`, after the archive step, when the newest message holds a link or a
+file, or is short enough to point at an earlier one (`link-file-source.utility.ts`: upload, delivery, generated
+picture or document, link). A planner model (`chat.message.routed`, rules/59) answers `DELIVER`, `ASK` or `NONE`.
+
+- Never require a word such as "file" or "convert"; new short phrases go in `link-file-turn.short.spec.ts`.
+- The reply is built from file-service's result code, in 13 languages; never announce a file it did not store.
+- `fallbackLinkPlan` delivers only a bare type, or a generation turn with at most `chat.linkFileFallbackMaxWords`
+  words besides the type (any count for a binary type on a source in the same message). Do not turn it into a word list.
+- `decideWriterFormat` runs before the writer: a binary type is refused, another unknown type goes to `.txt` AND says so.
+  Everyday words (`EVERYDAY_WORD_FORMATS`) are a type in prose only when dotted or alone. From words alone it refuses
+  only the one type named, closing a short request (`chat.writerFormatTargetMaxWords`), never a `*.ext` pattern.
+- With no planner, a picture or video turn (`isMediaTurn`) is taken over only by a bare type.
+- An archive in the thread does not switch the step off: `askedFile` runs it unless the archive step read files and
+  the message brings no link or file of its own.
+- Media hosts are matched on every subdomain (`deliverableLink`); add a new short domain to `MEDIA_PLATFORM_HOSTS`.
+- A blank, reasoning-only, echoed or `NO_FILE_CONTENT:` writer reply makes no file and releases the allowance.
+- Delivered file ids are `metadata.deliveredFileIds`; the result is `metadata.linkFile`.
+- Compare, Consensus and Escalation run it through `SurfaceFileTurnManager` (`answerFileSend`); never copy it into a surface.
+
+## Platform connections in every chat mode (2026-12-23, K3)
+
+- `PlatformNeedManager.prepare` (normal chat in `assembleRoutedContext`, every other mode in `ChatContextGatewayManager.build`) decides once per message which connected platforms to offer and whether to raise a connect card; `PlatformConnectManager` is the bounded, Stop-aware pause (runs before any paid call, holds nothing). Failure never fails the turn: it goes on as before. Settings `chat.platformToolsPerTurn`, `chat.platformCandidatesCacheSeconds`, `chat.platformConnectMaxWaitMinutes`. Repair, Verify, the judge, the critic, the coding agent and Deep research get no tools. Guide: "Platform connections in every chat mode".
+
+## Run id, cards flag, pause limit (2026-12-23, K-FIX KA)
+
+Every plugin invoke carries `run {id, owner, ordinal}`; a new surface that builds a plugin turn must pass the user
+message's run id (`runIdOf`) and `zeroRetention`. Only `platformCards: true` may pause a turn for a card; edit and
+regenerate read it from the stored message metadata. Pause counts are `chat.platformPausesPer*` settings. Guide:
+[service guide](../../docs/04-backend/service-guide-chat.md) "Run id, cards flag, pause limit".
+
+## Outside text never reaches an "Always" write (2026-12-23, K-FIX KD)
+
+Any text the user did not type raises `context.pluginTaint` (shared box, raise only, never clear): search-first, research
+evidence, earlier tool runs, memories, context packs, remembered images (unknown provenance counts as tainted). A new
+orchestration step must call models through `ModeExecutionGatewayManager.call` (it passes the taint on) and store its
+message with `labToolMetaPart(final, context)` so `pluginCalls` and `outsideTextUsed` reach the next turn. Use
+`labRunIdOf(messageId)` for the run id, never the bare message id. An unknown change outcome (`PLUGIN_RUN_OUTCOME_UNKNOWN`,
+timeout, cut connection on a non-READ call) is told as "not known, may have happened, not repeated, check the platform", never
+"did not run". A lost shared card is `PLUGIN_CONSENT_USED`, never "not approved". Guide:
+[service guide](../../docs/04-backend/service-guide-chat.md) "Outside text never reaches an Always write without a card".
+
+## Vendor tools, video projects and kept settles (2026-12-24): what not to break
+
+The full description is in the [service guide](../../docs/04-backend/service-guide-chat.md), sections "Vendor tools", "Video projects
+from chat" and "Unconfirmed settles". When you change code here:
+
+- Research off (`NONE` or absent) means nothing searches, and a connected-app turn gets no automatic search and no vendor search. Ask `utilities/turn-web-search.utility.ts`; never read `researchRequested` alone. It reads the research choice on the USER message, so a surface that
+  offers vendor tools must store it (Compare does) and mark `ownSearchRan` when its shared research searched.
+- Only `resolveExecutionOptions` sets `vendorToolsOffer: true`. Labs, deep research, the coding agent and local-only turns never send one.
+- A tool with no price row is not sent. A rate of 0 is a known zero; null means no price.
+- Count vendor runs from the vendor's own report, as `searchCalls` and `codeRuns`, never inside `toolCalls`.
+- What a vendor fetched is outside text: keep `outsideTextUsed`, or the next turn could write without asking.
+- The storyboard is written through `ChatExecutionManager.callProvider`, one hold key per call, so a replay is billed once.
+- A settle auth-service has not confirmed stays in `payg_pending_finalizes`. Never delete a row that was neither booked nor refused.
+
+## Media at the monthly plan limit
+
+A media tool call that meets `PROVIDER_COST_BUDGET_EXCEEDED` (at the start or on the failed row) answers the model
+`PLAN_LIMIT`, tries no other provider and starts nothing more in that answer. A linked recording shows the plan
+limit sentence, never "add credit".

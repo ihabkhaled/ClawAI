@@ -2,12 +2,14 @@ import { ApiErrorCode, QuotaWindowKind } from '@/enums';
 import { ChatLimitAction } from '@/enums/chat-limit-action.enum';
 import { ChatLimitKind } from '@/enums/chat-limit-kind.enum';
 import type { ApiClientError } from '@/services/shared/api-client';
-import type { ChatLimitNotice, EntitlementQuota } from '@/types';
+import type { ChatLimitNotice } from '@/types';
+import type { LimitNoticeQuota } from '@/types/chat-limit-notice.types';
 
 const KIND_BY_CODE: ReadonlyMap<string, ChatLimitKind> = new Map([
   [ApiErrorCode.QUOTA_DAILY_EXCEEDED, ChatLimitKind.DailyTokens],
   [ApiErrorCode.QUOTA_WEEKLY_EXCEEDED, ChatLimitKind.WeeklyTokens],
   [ApiErrorCode.QUOTA_MONTHLY_EXCEEDED, ChatLimitKind.MonthlyTokens],
+  [ApiErrorCode.PROVIDER_COST_BUDGET_EXCEEDED, ChatLimitKind.PlanUsage],
   [ApiErrorCode.PLAN_DAILY_CHAT_LIMIT_EXCEEDED, ChatLimitKind.DailyChats],
   [ApiErrorCode.PLAN_DAILY_MESSAGE_LIMIT_EXCEEDED, ChatLimitKind.DailyMessages],
   [ApiErrorCode.PLAN_TRIAL_EXPIRED, ChatLimitKind.TrialExpired],
@@ -23,6 +25,7 @@ const TITLE_KEY_BY_KIND: Record<ChatLimitKind, string> = {
   [ChatLimitKind.DailyTokens]: 'chat.limits.dailyTokensTitle',
   [ChatLimitKind.WeeklyTokens]: 'chat.limits.weeklyTokensTitle',
   [ChatLimitKind.MonthlyTokens]: 'chat.limits.monthlyTokensTitle',
+  [ChatLimitKind.PlanUsage]: 'chat.limits.planUsageTitle',
   [ChatLimitKind.DailyChats]: 'chat.limits.dailyChatsTitle',
   [ChatLimitKind.DailyMessages]: 'chat.limits.dailyMessagesTitle',
   [ChatLimitKind.TrialExpired]: 'chat.limits.trialExpiredTitle',
@@ -38,6 +41,7 @@ const BODY_KEY_BY_KIND: Record<ChatLimitKind, string> = {
   [ChatLimitKind.DailyTokens]: 'chat.limits.dailyTokensBody',
   [ChatLimitKind.WeeklyTokens]: 'chat.limits.weeklyTokensBody',
   [ChatLimitKind.MonthlyTokens]: 'chat.limits.monthlyTokensBody',
+  [ChatLimitKind.PlanUsage]: 'chat.limits.planUsageBody',
   [ChatLimitKind.DailyChats]: 'chat.limits.dailyChatsBody',
   [ChatLimitKind.DailyMessages]: 'chat.limits.dailyMessagesBody',
   [ChatLimitKind.TrialExpired]: 'chat.limits.trialExpiredBody',
@@ -60,6 +64,8 @@ const ACTION_BY_KIND: Record<ChatLimitKind, ChatLimitAction> = {
   [ChatLimitKind.DailyTokens]: ChatLimitAction.Upgrade,
   [ChatLimitKind.WeeklyTokens]: ChatLimitAction.Upgrade,
   [ChatLimitKind.MonthlyTokens]: ChatLimitAction.Upgrade,
+  // Same next step as a used-up token window: credit does not lift either.
+  [ChatLimitKind.PlanUsage]: ChatLimitAction.Upgrade,
   [ChatLimitKind.DailyChats]: ChatLimitAction.Upgrade,
   [ChatLimitKind.DailyMessages]: ChatLimitAction.Upgrade,
   [ChatLimitKind.TrialExpired]: ChatLimitAction.Upgrade,
@@ -114,17 +120,7 @@ export function resolveChatLimitNoticeFromCode(
   }
 
   const kind = KIND_BY_CODE.get(code);
-  if (kind === undefined) {
-    return null;
-  }
-
-  return {
-    kind,
-    titleKey: TITLE_KEY_BY_KIND[kind],
-    bodyKey: BODY_KEY_BY_KIND[kind],
-    action: ACTION_BY_KIND[kind],
-    showCreditDisclaimer: CREDIT_KINDS.has(kind),
-  };
+  return kind === undefined ? null : noticeOf(kind);
 }
 
 const NOTICE_KIND_BY_WINDOW: Readonly<Record<QuotaWindowKind, ChatLimitKind>> = {
@@ -149,10 +145,14 @@ const NOTICE_KIND_BY_WINDOW: Readonly<Record<QuotaWindowKind, ChatLimitKind>> = 
  * figures rather than to "no limits".
  */
 export function resolveExhaustedQuotaNotice(
-  quota: EntitlementQuota | null | undefined,
+  quota: LimitNoticeQuota | null | undefined,
 ): ChatLimitNotice | null {
   if (!quota || quota.unlimited || quota.adminBypass) {
     return null;
+  }
+  // The month wall wins over a token window, as the backend gate reports it.
+  if (quota.providerCostReached === true) {
+    return noticeOf(ChatLimitKind.PlanUsage);
   }
   const windows =
     quota.windows && quota.windows.length > 0
@@ -162,10 +162,10 @@ export function resolveExhaustedQuotaNotice(
     .filter((w) => w.limit !== null && w.used >= w.limit)
     .sort((a, b) => (a.limit ?? 0) - a.used - ((b.limit ?? 0) - b.used));
   const blocking = exhausted[0];
-  if (blocking === undefined) {
-    return null;
-  }
-  const kind = NOTICE_KIND_BY_WINDOW[blocking.window];
+  return blocking === undefined ? null : noticeOf(NOTICE_KIND_BY_WINDOW[blocking.window]);
+}
+
+function noticeOf(kind: ChatLimitKind): ChatLimitNotice {
   return {
     kind,
     titleKey: TITLE_KEY_BY_KIND[kind],

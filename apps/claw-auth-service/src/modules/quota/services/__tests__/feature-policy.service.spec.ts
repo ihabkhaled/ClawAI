@@ -26,6 +26,7 @@ describe('FeaturePolicyService', () => {
     service = new FeaturePolicyService(
       planBilling as unknown as PlanBillingRepository,
       usage as unknown as FeatureUsageRepository,
+      { get: (definition: { default: number }) => definition.default } as never,
     );
   });
 
@@ -208,12 +209,12 @@ describe('FeaturePolicyService', () => {
 
   it('consume marks the held run as spent', async () => {
     await service.consume('rec-1');
-    expect(usage.consume).toHaveBeenCalledWith('rec-1');
+    expect(usage.consume).toHaveBeenCalledWith('rec-1', {});
   });
 
   it('release gives the run back so a failed execution is not charged', async () => {
     await service.release('rec-1');
-    expect(usage.release).toHaveBeenCalledWith('rec-1');
+    expect(usage.release).toHaveBeenCalledWith('rec-1', {});
   });
 
   it('records an idempotent lifetime observation without consulting plan limits', async () => {

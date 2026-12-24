@@ -33,6 +33,7 @@ const API_ERROR_MESSAGE_KEY_BY_CODE: ReadonlyMap<string, string> = new Map<strin
   [ApiErrorCode.QUOTA_DAILY_EXCEEDED, 'chat.errors.dailyTokenLimitExceeded'],
   [ApiErrorCode.QUOTA_WEEKLY_EXCEEDED, 'chat.errors.weeklyTokenLimitExceeded'],
   [ApiErrorCode.QUOTA_MONTHLY_EXCEEDED, 'chat.errors.monthlyTokenLimitExceeded'],
+  [ApiErrorCode.PROVIDER_COST_BUDGET_EXCEEDED, 'chat.errors.planUsageLimitReached'],
   [ApiErrorCode.PLAN_DAILY_CHAT_LIMIT_EXCEEDED, 'chat.errors.dailyChatLimitExceeded'],
   [ApiErrorCode.PLAN_DAILY_MESSAGE_LIMIT_EXCEEDED, 'chat.errors.dailyMessageLimitExceeded'],
   [
@@ -71,6 +72,10 @@ const API_ERROR_MESSAGE_KEY_BY_CODE: ReadonlyMap<string, string> = new Map<strin
   [ApiErrorCode.ANTIVIRUS_UNAVAILABLE, 'files.antivirusUnavailable'],
   [ApiErrorCode.IMAGE_MASK_INVALID, 'chat.maskEdit.refusal.invalid'],
   [ApiErrorCode.IMAGE_MASK_NOT_SUPPORTED, 'chat.maskEdit.refusal.notSupported'],
+  [ApiErrorCode.IMAGE_TOO_MANY_REFERENCES, 'chat.maskEdit.refusal.tooManyNoMax'],
+  [ApiErrorCode.IMAGE_GENERATION_DISABLED, 'chat.maskEdit.refusal.picturesOff'],
+  [ApiErrorCode.CONTENT_NOT_ALLOWED, 'chat.maskEdit.refusal.contentNotAllowed'],
+  [ApiErrorCode.CONTENT_CHECK_UNAVAILABLE, 'chat.maskEdit.refusal.contentCheckUnavailable'],
   [ApiErrorCode.PROMPT_LIBRARY_FULL, 'promptLibrary.limitReached'],
   [ApiErrorCode.QUOTE_SOURCE_NOT_FOUND, 'chat.quote.sourceMissing'],
   [ApiErrorCode.CONTEXT_SAVE_NOT_PENDING, 'chat.contextSave.notPending'],

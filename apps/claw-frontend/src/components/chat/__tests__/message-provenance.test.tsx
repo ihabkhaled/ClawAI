@@ -92,4 +92,35 @@ describe('MessageProvenance', () => {
     expect(screen.getByText('codeLabels.messageDetails.progressSummary:')).toBeInTheDocument();
     expect(screen.getByText('Queued successfully.')).toBeInTheDocument();
   });
+
+  it('names a platform file reply "File tools" in the provider row, with no model row and no raw names', () => {
+    const message: ChatMessage = {
+      id: 'msg-2',
+      threadId: 'thread-1',
+      role: MessageRole.ASSISTANT,
+      content: 'Here is photo.jpg.',
+      provider: 'CLAW',
+      model: 'file-turn',
+      routingMode: RoutingMode.AUTO,
+      routerModel: null,
+      usedFallback: false,
+      inputTokens: 0,
+      outputTokens: 0,
+      feedback: null,
+      latencyMs: 12,
+      metadata: {
+        routeRoadmap: {
+          steps: [{ stage: 'execution', provider: 'CLAW', model: 'file-turn' }],
+        },
+      },
+      createdAt: '2026-12-23T12:00:00.000Z',
+    };
+
+    render(<MessageProvenance message={message} />);
+    fireEvent.click(screen.getByLabelText('chat.toggleProvenance'));
+
+    expect(screen.getAllByText(/chat\.fileCard\.toolsBadge/u).length).toBeGreaterThan(0);
+    expect(screen.queryByText('chat.provenanceModel:')).toBeNull();
+    expect(screen.queryByText(/CLAW|file-turn/u)).toBeNull();
+  });
 });

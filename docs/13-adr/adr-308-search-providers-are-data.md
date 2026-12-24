@@ -1,6 +1,6 @@
 # ADR-308: Search providers are data: one mapped HTTP adapter, templates as rows, nothing deleted, nothing rewritten
 
-- Status: Accepted (2026-12-13, owner answers; written 2026-12-17). **Decided, not built.** The statements about
+- Status: Accepted (2026-12-13, owner answers; written 2026-12-17). **Built** (checked 2026-12-24). What follows is the text of the decision as written. The statements about
   today's code are checked; everything under "Decision" is the target.
 - Extends: [ADR-157](adr-157-runtime-managed-connector-providers.md)'s pattern (provider definitions are rows with an
   adapter family) to research search providers. Feeds [ADR-307](adr-307-deep-research-is-a-research-mode-and-a-paid-job.md).

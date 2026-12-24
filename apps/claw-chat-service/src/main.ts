@@ -20,6 +20,7 @@ function resolveHttpsOptions(): { cert: Buffer; key: Buffer } | undefined {
     return undefined;
   }
   try {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- paths come from this container's own environment
     return { cert: fs.readFileSync(certPath), key: fs.readFileSync(keyPath) };
   } catch (error) {
     process.stderr.write(
@@ -35,6 +36,8 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bufferLogs: true,
     httpsOptions: resolveHttpsOptions(),
+    // An open answer stream never ends by itself, so the server would never finish closing.
+    forceCloseConnections: true,
   });
 
   configureChatBodyParser(app);
@@ -62,7 +65,8 @@ async function bootstrap(): Promise<void> {
     // RabbitMQ not available â€” continue with pino only
   }
 
-  app.enableShutdownHooks();
+  // In the image node is PID 1 and ignores the signal Nest sends again, so it has to exit itself.
+  app.enableShutdownHooks(['SIGTERM', 'SIGINT'], { useProcessExit: true });
   await app.listen(process.env['PORT'] ?? config.CHAT_PORT, '0.0.0.0');
 }
 

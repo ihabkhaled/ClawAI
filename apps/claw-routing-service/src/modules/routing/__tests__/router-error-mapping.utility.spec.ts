@@ -128,6 +128,7 @@ describe('failure scope', () => {
     RouterErrorCode.RATE_LIMITED,
     RouterErrorCode.AUTHENTICATION_FAILED,
     RouterErrorCode.AUTHORIZATION_FAILED,
+    RouterErrorCode.BUDGET_EXCEEDED,
   ])('%s condemns the whole provider', (code) => {
     expect(resolveFailureScope(code)).toBe(RouterFailureScope.PROVIDER);
     expect(shouldSkipProvider(code)).toBe(true);
@@ -147,15 +148,14 @@ describe('failure scope', () => {
     expect(isTerminalForRequest(code)).toBe(false);
   });
 
-  it.each([
-    RouterErrorCode.CANCELLED,
-    RouterErrorCode.BUDGET_EXCEEDED,
-    RouterErrorCode.POLICY_BLOCKED,
-  ])('%s stops the request rather than routing around it', (code) => {
-    expect(resolveFailureScope(code)).toBe(RouterFailureScope.REQUEST);
-    expect(isTerminalForRequest(code)).toBe(true);
-    expect(shouldSkipProvider(code)).toBe(false);
-  });
+  it.each([RouterErrorCode.CANCELLED, RouterErrorCode.POLICY_BLOCKED])(
+    '%s stops the request rather than routing around it',
+    (code) => {
+      expect(resolveFailureScope(code)).toBe(RouterFailureScope.REQUEST);
+      expect(isTerminalForRequest(code)).toBe(true);
+      expect(shouldSkipProvider(code)).toBe(false);
+    },
+  );
 
   // Wrongly condemning a provider costs more candidates than wrongly advancing
   // one entry, so the unknown case takes the narrower scope.
@@ -196,7 +196,7 @@ describe('quarantine policy', () => {
 
   // Quarantine is about the record being wrong; a cancelled request implies
   // nothing about the endpoint.
-  it('never quarantines on a request-scoped failure', () => {
+  it('never quarantines on a cancelled, unpaid or blocked request', () => {
     for (const code of [
       RouterErrorCode.CANCELLED,
       RouterErrorCode.BUDGET_EXCEEDED,

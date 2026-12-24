@@ -29,6 +29,7 @@ import { CreditBillingModeService } from '../../services/credit-billing-mode.ser
 import { CreditEventService } from '../../services/credit-event.service';
 import { CreditFreeAllowanceService } from '../../services/credit-free-allowance.service';
 import { CreditGrantService } from '../../services/credit-grant.service';
+import { CreditLateSettleService } from '../../services/credit-late-settle.service';
 import { CreditWalletService } from '../../services/credit-wallet.service';
 import { PlanCallLimitService } from '../../services/plan-call-limit.service';
 import { ThreadJobBudgetCreditLinkService } from '../../services/thread-job-budget-credit-link.service';
@@ -87,27 +88,37 @@ class FakeWalletStore {
 
   ensure = vi.fn(() => Promise.resolve(this.wallet));
 
-  applyMovements = vi.fn((_walletId: string, steps: readonly CreditMovementStep[]) => {
-    for (const step of steps) {
-      const update: unknown = step.walletUpdate;
-      for (const field of MOVED_FIELDS) {
-        const operation: unknown = isRecord(update) ? update[field] : undefined;
-        if (!isRecord(operation)) {
-          continue;
-        }
-        const increment = operation['increment'];
-        const decrement = operation['decrement'];
-        if (typeof increment === 'bigint') {
-          this.wallet = { ...this.wallet, [field]: this.wallet[field] + increment };
-        }
-        if (typeof decrement === 'bigint') {
-          this.wallet = { ...this.wallet, [field]: this.wallet[field] - decrement };
-        }
+  applyMovements = vi.fn(
+    async (
+      _walletId: string,
+      steps: readonly CreditMovementStep[],
+      gate?: (tx: never) => Promise<number>,
+    ) => {
+      // Like the real repository: the hold's state change runs first and a gate that changed no row writes nothing.
+      if (gate !== undefined && (await gate(undefined as never)) === 0) {
+        return null;
       }
-      this.ledger.push(step.ledger);
-    }
-    return Promise.resolve(this.wallet);
-  });
+      for (const step of steps) {
+        const update: unknown = step.walletUpdate;
+        for (const field of MOVED_FIELDS) {
+          const operation: unknown = isRecord(update) ? update[field] : undefined;
+          if (!isRecord(operation)) {
+            continue;
+          }
+          const increment = operation['increment'];
+          const decrement = operation['decrement'];
+          if (typeof increment === 'bigint') {
+            this.wallet = { ...this.wallet, [field]: this.wallet[field] + increment };
+          }
+          if (typeof decrement === 'bigint') {
+            this.wallet = { ...this.wallet, [field]: this.wallet[field] - decrement };
+          }
+        }
+        this.ledger.push(step.ledger);
+      }
+      return this.wallet;
+    },
+  );
 }
 
 function usageRecord(overrides: Partial<WeightedUsageRecord>): WeightedUsageRecord {
@@ -135,6 +146,8 @@ function usageRecord(overrides: Partial<WeightedUsageRecord>): WeightedUsageReco
     weightedTokens: 0,
     estimatedCostMicroUsd: 0n,
     actualCostMicroUsd: null,
+    mediaMarginBps: null,
+    chargedMicroUsd: null,
     currency: 'USD',
     state: WeightedUsageState.RESERVED,
     dayKey: '2026-11-22',
@@ -290,6 +303,7 @@ describe('CreditReservationManager — fixed-price surfaces', () => {
         },
         { provide: CreditFreeAllowanceService, useValue: freeAllowance },
         { provide: CachedSettingsReader, useValue: createDefaultSettingsReader() },
+        { provide: CreditLateSettleService, useValue: { book: vi.fn().mockResolvedValue(null) } },
       ],
     }).compile();
 
@@ -438,6 +452,7 @@ describe('CreditReservationManager — fixed-price surfaces', () => {
           rawInputTokens: 0,
           rawOutputTokens: 0,
         }),
+        undefined,
       );
       expect(store.ledger.find((row) => row.kind === CreditLedgerKind.CONSUMPTION)).toMatchObject({
         amountMicroUsd: -BigInt(BLOCK_PRICE),
@@ -458,6 +473,7 @@ describe('CreditReservationManager — fixed-price surfaces', () => {
       expect(outcome).toMatchObject({ settledCostMicroUsd: BLOCK_PRICE });
       expect(usage['markFinalized']).toHaveBeenCalledWith(
         expect.objectContaining({ actualCostMicroUsd: BigInt(BLOCK_PRICE) }),
+        undefined,
       );
       expect(store.wallet.grantMicroUsd).toBe(BALANCE - BigInt(BLOCK_PRICE));
     });

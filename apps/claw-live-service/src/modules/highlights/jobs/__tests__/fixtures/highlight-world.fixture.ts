@@ -31,6 +31,7 @@ import {
   HIGHLIGHT_PUBLICATION_PORT,
   HIGHLIGHT_SOURCE_PROBE_PORT,
   HIGHLIGHT_STAGE_REGISTRY,
+  HIGHLIGHT_TIKTOK_PORT,
   HIGHLIGHT_TOKEN_METER_PORT,
   HIGHLIGHT_UPLOAD_PORT,
 } from '../../../contracts/constants/highlight-tokens.constants';
@@ -178,6 +179,7 @@ export class HighlightWorld {
       { provide: HIGHLIGHT_MODEL_GATEWAY_PORT, useValue: this.ports.models },
       { provide: HIGHLIGHT_ESTIMATE_PORT, useValue: this.ports.estimates },
       { provide: HIGHLIGHT_PUBLICATION_PORT, useValue: this.ports.publications },
+      { provide: HIGHLIGHT_TIKTOK_PORT, useValue: this.ports.tiktok },
       { provide: HIGHLIGHT_CLIP_STORE_PORT, useValue: this.ports.store },
       { provide: HIGHLIGHT_MEDIA_WORKSPACE_PORT, useValue: this.ports.workspace },
       { provide: HIGHLIGHT_EVENT_PORT, useValue: this.ports.events },

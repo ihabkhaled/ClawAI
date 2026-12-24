@@ -6,4 +6,6 @@ export enum ConsentDecision {
   REQUIRED_FIRST_USE = 'REQUIRED_FIRST_USE',
   REQUIRED_EVERY_CALL = 'REQUIRED_EVERY_CALL',
   REQUIRED_TAINTED = 'REQUIRED_TAINTED',
+  /** The first read of a connected account's data: reading opens private data, so it asks too. */
+  REQUIRED_FIRST_READ = 'REQUIRED_FIRST_READ',
 }

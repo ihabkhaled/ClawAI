@@ -22,8 +22,15 @@ import {
   OPENAI_RESPONSES_MIN_OUTPUT_TOKENS,
 } from '../constants/openai-responses-request.constants';
 import { ROLE_ASSISTANT, ROLE_TOOL } from '../constants/provider-tool.constants';
+import type { VendorServerTools } from '../types/vendor-server-tools.types';
+import { buildVendorServerToolEntries, vendorMaxToolCalls } from './vendor-server-tools.utility';
 
-export function toOpenAiResponsesRequest(body: OpenAiResponsesSourceBody): OpenAiResponsesRequest {
+// `serverTools` adds the vendor's own tools (web search, code) beside the function tools.
+// For xAI the request carries no reasoning or service tier: neither is documented there.
+export function toOpenAiResponsesRequest(
+  body: OpenAiResponsesSourceBody,
+  serverTools?: VendorServerTools,
+): OpenAiResponsesRequest {
   const request: OpenAiResponsesRequest = {
     model: body.model,
     input: body.messages.flatMap((message) => toInputItems(message)),
@@ -31,18 +38,28 @@ export function toOpenAiResponsesRequest(body: OpenAiResponsesSourceBody): OpenA
     // Chat Completions kept nothing by default; Responses stores by default.
     store: false,
   };
-  if (body.tools !== undefined && body.tools.length > 0) {
-    request.tools = body.tools.map((tool) => toFunctionTool(tool));
-    if (body.tool_choice !== undefined) {
+  const functionTools = (body.tools ?? []).map((tool) => toFunctionTool(tool));
+  const vendorTools = serverTools === undefined ? [] : buildVendorServerToolEntries(serverTools);
+  if (functionTools.length > 0 || vendorTools.length > 0) {
+    request.tools = [...functionTools, ...vendorTools];
+    if (functionTools.length > 0 && body.tool_choice !== undefined) {
       request.tool_choice = body.tool_choice;
     }
+  }
+  const maxToolCalls =
+    vendorTools.length > 0 && serverTools !== undefined
+      ? vendorMaxToolCalls(serverTools)
+      : undefined;
+  if (maxToolCalls !== undefined) {
+    request.max_tool_calls = maxToolCalls;
   }
   const cap = body.max_completion_tokens ?? body.max_tokens;
   if (cap !== undefined) {
     request.max_output_tokens = Math.max(cap, OPENAI_RESPONSES_MIN_OUTPUT_TOKENS);
   }
+  const isGrok = serverTools?.vendor === 'GROK';
   const effort = body.reasoning_effort ?? body.reasoning?.effort;
-  if (effort !== undefined) {
+  if (effort !== undefined && !isGrok) {
     request.reasoning = { effort };
   }
   if (body.response_format !== undefined) {
@@ -51,7 +68,7 @@ export function toOpenAiResponsesRequest(body: OpenAiResponsesSourceBody): OpenA
   if (body.temperature !== undefined) {
     request.temperature = body.temperature;
   }
-  if (body.service_tier !== undefined) {
+  if (body.service_tier !== undefined && !isGrok) {
     request.service_tier = body.service_tier;
   }
   // `stream_options` is dropped: a Responses stream always ends with usage.

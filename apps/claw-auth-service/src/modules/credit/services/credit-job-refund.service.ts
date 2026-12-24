@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import { CreditLedgerKind } from '../../../generated/prisma';
 import {
-  CREDIT_JOB_REFUND_REASON,
+  CREDIT_JOB_REFUND_REASONS,
   CREDIT_JOB_REFUND_SOURCE_PREFIX,
 } from '../constants/credit-job-refund.constants';
 import { CreditLedgerRepository } from '../repositories/credit-ledger.repository';
@@ -16,8 +16,8 @@ import { CreditWalletService } from './credit-wallet.service';
 
 /**
  * Gives a user back everything their wallet paid for named holds, for a piece of work that delivered
- * nothing (a Highlight Studio job with no clips). Repeating it moves no money: each hold has one
- * refund row, enforced by the ledger's unique key.
+ * nothing (a Highlight Studio job with no clips, a file try that failed on our side). Repeating it moves
+ * no money: each hold has one refund row, enforced by the ledger's unique key.
  */
 @Injectable()
 export class CreditJobRefundService {
@@ -57,7 +57,7 @@ export class CreditJobRefundService {
         userId: input.userId,
         walletId: wallet.id,
         refunds,
-        reason: CREDIT_JOB_REFUND_REASON,
+        reason: CREDIT_JOB_REFUND_REASONS[input.reason ?? 'NO_CLIPS'],
         ...(input.kind === undefined ? {} : { kind: input.kind }),
       });
     }

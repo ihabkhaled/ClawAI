@@ -85,3 +85,12 @@ locale.
 
 **How to apply.** Pass an explicit locale to `localeCompare`/`Intl.Collator` for
 user-facing sort; use codepoint comparison for machine-facing keys.
+
+### A new prop goes through every layer (2026-12-24, recurring)
+
+**How to apply.** Component types, hook types, hook, page, JSX: a missed middle layer drops it with no error.
+
+### A language rule covers every text on the surface (2026-11-24)
+
+**How to apply.** Captions, cards, highlights, final result and history: test each one in the viewer's language. Highlights stayed
+untranslated while the summary card passed.

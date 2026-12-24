@@ -2,11 +2,13 @@ import { ImageCancelledState } from '@/components/chat/image-cancelled-state';
 import { ImageCompletedState } from '@/components/chat/image-completed-state';
 import { ImageErrorState } from '@/components/chat/image-error-state';
 import { ImageLoadingState } from '@/components/chat/image-loading-state';
+import { PLAN_LIMIT_MESSAGE_KEY } from '@/constants/plan-limit.constants';
 import { ImageGenerationStatus } from '@/enums';
 import { useAuthenticatedImage } from '@/hooks/chat/use-authenticated-image';
 import { useImageGenerationBubbleState } from '@/hooks/chat/use-image-generation-bubble-state';
 import { useTranslation } from '@/lib/i18n';
 import { getImageStatusLabelKey, isInProgressImageStatus } from '@/utilities';
+import { isPlanLimitCode } from '@/utilities/plan-limit.utility';
 
 export function ImageGenerationBubble({
   generationId,
@@ -33,6 +35,8 @@ export function ImageGenerationBubble({
     generation?.status === ImageGenerationStatus.COMPLETED ? firstAsset?.url : undefined,
   );
 
+  const atPlanLimit = isPlanLimitCode(generation?.errorCode);
+
   return (
     <div className="my-2">
       {!generation || isInProgressImageStatus(generation.status) ? (
@@ -52,11 +56,11 @@ export function ImageGenerationBubble({
       generation?.status === ImageGenerationStatus.TIMED_OUT ? (
         <ImageErrorState
           status={t(getImageStatusLabelKey(generation.status))}
-          error={generation.errorMessage}
+          error={atPlanLimit ? t(PLAN_LIMIT_MESSAGE_KEY) : generation.errorMessage}
           provider={generation.provider}
           model={generation.model}
-          onRetry={handleRetry}
-          showModelPicker={isAutoMode}
+          onRetry={atPlanLimit ? undefined : handleRetry}
+          showModelPicker={isAutoMode && !atPlanLimit}
           onRetryWithModel={handleRetryWithModel}
         />
       ) : null}

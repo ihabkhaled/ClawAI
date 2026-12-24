@@ -1,6 +1,8 @@
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
 import { fillPluralForms } from '@/utilities/plural-forms.utility';
 
+import { highlightsTiktokDe } from './tiktok/de';
+
 export const highlightsDe: HighlightsLocaleTranslation = {
   nav: { highlights: 'Highlight-Studio', adminHighlights: 'Highlight-Studio verwalten' },
   list: {
@@ -562,6 +564,29 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     pastEnd: 'Das Ausgangsvideo endet bei {time}.',
     noOverlap: 'Der neue Schnitt muss einen Teil des ursprünglichen Clips enthalten.',
   },
+  schedule: {
+    whenLabel: 'Wann veröffentlichen',
+    now: 'Jetzt veröffentlichen',
+    later: 'Planen',
+    publicNote: 'Geplante Videos sind zu ihrem Zeitpunkt öffentlich.',
+    uploadNote:
+      'Die Videos werden jetzt hochgeladen und YouTube veröffentlicht sie zu den festgelegten Zeiten. Nach dem Upload änderst du die Zeiten in YouTube Studio. Beginnt ein Upload verspätet, verschiebt sich seine Zeit nach hinten.',
+    startLabel: 'Erstes Video wird öffentlich am',
+    timeZone: 'Die Zeiten gelten in deiner Zeitzone ({zone}).',
+    gapLabel: 'Minuten zwischen den Videos',
+    gapHint: 'Von 1 bis {max} Minuten.',
+    previewTitle: 'Veröffentlichungszeiten',
+    previewHint:
+      'Du kannst jede Zeit ändern. Ein neuer Start oder Abstand setzt deine Änderungen zurück.',
+    timeLabel: 'Veröffentlichungszeit von {title}',
+    submit: 'Hochladen und planen',
+    startHint: 'Frühestens in {lead} Minuten, höchstens {days} Tage im Voraus.',
+    problems: {
+      noStart: 'Wähle Startdatum und Startzeit.',
+      gapInvalid: 'Gib den Abstand als ganze Zahl von Minuten an, mindestens 1.',
+      noTime: 'Gib jedem Video Datum und Uhrzeit.',
+    },
+  },
   publication: {
     upload: 'Zu YouTube hochladen',
     uploadAll: 'Alle zu YouTube hochladen',
@@ -582,6 +607,10 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     retryUnknownConfirm: 'Erneut hochladen',
     retriesAt: 'Nächster Versuch um {time}',
     uploadedPercent: '{percent} % hochgeladen',
+    scheduled: 'Geplant',
+    scheduledFor: 'Geplant für {time}',
+    pauseScheduleHint:
+      'Mit „Privat“ oder „Nicht gelistet“ pausiert die Planung. Mit „Öffentlich“ gilt sie wieder.',
     changeVisibility: 'Sichtbarkeit vor dem Upload ändern',
     automaticVisibility: 'Automatischer Upload: {visibility}',
     actionError: 'Der Upload konnte nicht geändert werden.',
@@ -627,7 +656,11 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     callbackInvalid: 'Dieser Anmeldelink ist ungültig. Starte die Verbindung neu.',
     callbackBack: 'Zurück zum Highlight-Studio',
   },
+  tiktok: highlightsTiktokDe.tiktok,
+  tiktokPrivacy: highlightsTiktokDe.tiktokPrivacy,
+  tiktokStatus: highlightsTiktokDe.tiktokStatus,
   admin: {
+    ...highlightsTiktokDe.admin,
     title: 'Highlight-Studio verwalten',
     description: 'Schalter, Grenzen, Preise, die Google-App und alle Aufträge.',
     loading: 'Wird geladen…',
@@ -691,8 +724,15 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     uploadsPerDayFloor: 'Uploads pro Tag: das niedrigste Limit, das ein Tarif bekommt',
     youtubeMaxAccountsPerUser: 'YouTube-Kanäle, die ein Nutzer verbinden darf',
     youtubeOpenPublicationsPerUser: 'Wartende YouTube-Uploads pro Nutzer gleichzeitig',
+    youtubeScheduleMaxGapMinutes: 'Geplante Uploads: höchstens Minuten zwischen zwei Videos',
+    youtubeScheduleMinLeadMinutes: 'Geplante Uploads: früheste Veröffentlichung, Minuten ab jetzt',
+    youtubeScheduleLateLeadMinutes:
+      'Geplante Uploads: verspäteten Upload verschieben, wenn seine Zeit so nah ist (Minuten)',
+    youtubeScheduleMaxDaysAhead: 'Geplante Uploads: spätester Start, in Tagen',
     maxSearchesPerJob: 'Höchstzahl an Websuchen pro Auftrag',
     candidatesPerClip: 'Kandidaten je gewünschtem Clip in der Auswahlliste',
+    providerWordMinMatchPercent:
+      'Erforderliche Wortübereinstimmung, bevor Wortzeiten des Anbieters gelten (%)',
     maxCandidates: 'Höchstzahl an Kandidaten pro Auftrag',
     deniedPlatforms: 'Gesperrte Plattformen',
     deniedPlatformsHint: 'Plattformnamen, durch Kommas getrennt.',
@@ -802,6 +842,7 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     defaultPlanOff: 'Der Standardtarif muss ausgeschaltet bleiben.',
   },
   errors: {
+    ...highlightsTiktokDe.errors,
     featureDisabled: 'Das Highlight-Studio ist derzeit abgeschaltet.',
     planNotAllowed: 'Dein Tarif enthält keine neuen Highlight-Aufträge.',
     policyUnavailable: 'Die Einstellungen konnten nicht gelesen werden. Versuche es später.',
@@ -882,6 +923,15 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     youtubeDuplicate: 'Dieser Clip ist für diesen Kanal schon hochgeladen oder wartet darauf.',
     youtubeOutcomeUnknown: 'Wir konnten den Upload nicht bestätigen. Prüfe deinen Kanal.',
     youtubeLimit: 'Das YouTube-Uploadlimit ist erreicht. Es wird später erneut versucht.',
+    scheduleGapTooLarge:
+      'Zwischen zwei aufeinanderfolgenden Videos dürfen höchstens 60 Minuten liegen.',
+    scheduleGapTooSmall: 'Zwischen zwei Videos muss mindestens eine Minute liegen.',
+    scheduleInPast:
+      'Ein Zeitpunkt liegt in der Vergangenheit oder zu bald. Wähle eine spätere Zeit.',
+    scheduleTooFar: 'Der Plan beginnt zu weit in der Zukunft. Wähle ein früheres Datum.',
+    scheduleNeedsPublic: 'Geplante Videos müssen öffentlich sein.',
+    scheduleTimeTaken:
+      'Auf diesem Kanal ist bereits ein anderes Video innerhalb einer Minute zu einem dieser Zeitpunkte geplant. Wähle eine andere Zeit.',
     youtubeRejected: 'YouTube hat den Upload nicht angenommen.',
     unknown: 'Etwas ist schiefgelaufen. Versuche es erneut.',
     dailyProbeLimit: 'Du hast heute zu viele Videolinks geprüft. Versuch es morgen erneut.',

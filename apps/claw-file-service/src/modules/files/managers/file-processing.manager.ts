@@ -19,10 +19,12 @@ import { extractTextFromPdf, renderPdfPages } from '../../../common/utilities/pd
 import { extractTextFromImage } from '../../../common/utilities/ocr-parser.utility';
 import {
   extractTextFromDocxBounded,
+  extractTextFromOpenDocument,
   extractTextFromPptx,
   extractTextFromXlsx,
 } from '../../../common/utilities/ooxml-parser.utility';
 import { extractTextFromRtf } from '../../../common/utilities/rtf-parser.utility';
+import { decodeText } from '../../../common/utilities/text-decode.utility';
 import { AppConfig } from '../../../app/config/app.config';
 import { FilesRepository } from '../repositories/files.repository';
 import { FileChunksRepository } from '../repositories/file-chunks.repository';
@@ -36,9 +38,11 @@ import {
   MIME_TYPE_PDF,
   MIME_TYPE_PPTX,
   MIME_TYPE_XLSX,
+  OPEN_DOCUMENT_MIME_TYPES,
   RTF_MIME_TYPES,
   SCANNED_PDF_OCR_MAX_PAGES,
   SCANNED_PDF_RENDER_SCALE,
+  UNREAD_BINARY_TEXT_BY_MIME,
 } from '../constants/file-processing.constants';
 import { isArchiveMimeType } from '../../../common/utilities/archive-format.utility';
 import { PdfExtractionFailureCode } from '../../../common/enums/pdf-extraction-failure-code.enum';
@@ -163,27 +167,37 @@ export class FileProcessingManager {
     }
 
     if (mimeType === MIME_TYPE_DOCX) {
-      this.logger.debug(`extractText: parsing DOCX "${filename}"`);
+      this.logger.debug('extractText: parsing DOCX');
       return extractTextFromDocxBounded(storagePath);
     }
 
     // XLSX and PPTX are ZIP containers. Decoding one as UTF-8 yields deflate
     // noise, which is what this branch used to hand the models for a workbook.
     if (mimeType === MIME_TYPE_XLSX) {
-      this.logger.debug(`extractText: parsing XLSX "${filename}"`);
+      this.logger.debug('extractText: parsing XLSX');
       return extractTextFromXlsx(storagePath);
     }
 
     if (mimeType === MIME_TYPE_PPTX) {
-      this.logger.debug(`extractText: parsing PPTX "${filename}"`);
+      this.logger.debug('extractText: parsing PPTX');
       return extractTextFromPptx(storagePath);
+    }
+
+    if (OPEN_DOCUMENT_MIME_TYPES.has(mimeType)) {
+      this.logger.debug('extractText: parsing an OpenDocument file');
+      return extractTextFromOpenDocument(storagePath);
+    }
+
+    const unreadText = UNREAD_BINARY_TEXT_BY_MIME.get(mimeType);
+    if (unreadText !== undefined) {
+      return unreadText;
     }
 
     if (
       (RTF_MIME_TYPES as readonly string[]).includes(mimeType) ||
       filename.toLowerCase().endsWith('.rtf')
     ) {
-      this.logger.debug(`extractText: stripping RTF control words from "${filename}"`);
+      this.logger.debug('extractText: stripping RTF control words');
       return extractTextFromRtf(buffer);
     }
 
@@ -196,7 +210,7 @@ export class FileProcessingManager {
     // queues the probe / transcript AFTER the write, so a fast job can never
     // be overwritten by the placeholder that requested it.
     if (mimeType.startsWith('video/')) {
-      this.logger.debug(`extractText: video "${filename}" — preserving binary payload`);
+      this.logger.debug('extractText: video — preserving binary payload');
       return `${VIDEO_PLACEHOLDER_PREFIX}${filename}]`;
     }
 
@@ -209,12 +223,12 @@ export class FileProcessingManager {
     // row is written; queueing it from here would race the write and let a fast
     // transcript be overwritten by the placeholder that requested it.
     if (mimeType.startsWith('audio/')) {
-      this.logger.debug(`extractText: audio "${filename}" — preserving binary payload`);
+      this.logger.debug('extractText: audio — preserving binary payload');
       return `${AUDIO_PLACEHOLDER_PREFIX}${filename}]`;
     }
 
-    this.logger.debug(`extractText: text file "${filename}" (${mimeType}) — UTF-8 decode`);
-    return buffer.toString('utf-8');
+    this.logger.debug(`extractText: text file (${mimeType}) — decode`);
+    return decodeText(buffer);
   }
 
   // Slice D backend 3 — PDF extraction with OCR fallback for scanned PDFs.

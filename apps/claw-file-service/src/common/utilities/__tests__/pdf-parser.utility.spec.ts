@@ -232,3 +232,53 @@ describe('extractTextFromPdf', () => {
     });
   });
 });
+
+describe('extractTextFromPdf page markers', () => {
+  beforeEach(() => {
+    getText.mockReset();
+    getInfo.mockReset();
+    getInfo.mockResolvedValue({ total: 2 });
+  });
+
+  it('never returns the "-- 1 of 2 --" lines the library adds', async () => {
+    getText.mockResolvedValue({
+      text: 'one\n\n-- 1 of 2 --\n\ntwo\n\n-- 2 of 2 --\n\n',
+      pages: [
+        { num: 1, text: 'one' },
+        { num: 2, text: 'two' },
+      ],
+      total: 2,
+    });
+
+    const result = await extractTextFromPdf(Buffer.from('%PDF'), 1);
+
+    expect(result.text).toBe('one\n\ntwo');
+  });
+
+  it('is empty for an image-only document', async () => {
+    getText.mockResolvedValue({
+      text: '\n\n-- 1 of 1 --\n\n',
+      pages: [{ num: 1, text: '' }],
+      total: 1,
+    });
+
+    const result = await extractTextFromPdf(Buffer.from('%PDF'), 1);
+
+    expect(result.text.trim()).toBe('');
+  });
+});
+
+describe('extractTextFromPdf on a long image-only document', () => {
+  it('has no text at all, not even the note about the cut pages', async () => {
+    getInfo.mockResolvedValue({ total: PDF_TEXT_MAX_PAGES + 1 });
+    getText.mockResolvedValue({
+      text: '\n\n-- 1 of 501 --\n\n',
+      pages: [{ num: 1, text: '' }],
+      total: PDF_TEXT_MAX_PAGES + 1,
+    });
+
+    const result = await extractTextFromPdf(Buffer.from('%PDF'), 1);
+
+    expect(result.text).toBe('');
+  });
+});

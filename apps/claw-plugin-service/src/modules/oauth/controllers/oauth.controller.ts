@@ -10,12 +10,12 @@ import { INSTALL_ID_PIPE } from '../../installs/constants/install-pipes.constant
 import { SERVER_ID_PIPE } from '../../mcp-servers/constants/server-pipes.constants';
 import {
   OAUTH_CACHE_CONTROL,
-  OAUTH_COOKIE_OPTIONS,
   OAUTH_COOKIE_PATH,
   OAUTH_THROTTLE,
 } from '../constants/oauth.constants';
 import { OAuthSignInService } from '../services/oauth-sign-in.service';
 import { type OAuthOwner, type OAuthStartResponse } from '../types/oauth.types';
+import { applyOAuthCookie } from '../utilities/apply-oauth-cookie.utility';
 
 /**
  * OAuth sign-in for an installed plugin or one of the user's own MCP servers. Starting needs the JWT
@@ -71,10 +71,7 @@ export class OAuthController {
 
   private async start(owner: OAuthOwner, response: Response): Promise<OAuthStartResponse> {
     const { authorizeUrl, expiresAt, cookie } = await this.signIn.start(owner);
-    response.cookie(cookie.name, cookie.value, {
-      ...OAUTH_COOKIE_OPTIONS,
-      maxAge: cookie.maxAgeMs,
-    });
+    applyOAuthCookie(response, cookie);
     return { authorizeUrl, expiresAt };
   }
 }

@@ -6,14 +6,18 @@
 // every outcome. Bounds are the parsers' own (ADR-053, ADR-095).
 
 import * as fsp from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+import { createScratchDirectory } from '@claw/shared-utilities';
 
 import {
   DOCUMENT_TEXT_EXTENSIONS,
   DOCUMENT_TEXT_MAX_CHARS,
 } from '../../modules/files/constants/extract-text.constants';
+import { DOCUMENT_SCRATCH_PREFIX } from '../constants/scratch-prefix.constants';
+import type { BoundedSheets, TableLimits } from '../types/sheet-rows.types';
 import {
+  extractSheetsFromXlsx,
   extractTextFromDocxBounded,
   extractTextFromPptx,
   extractTextFromXlsx,
@@ -30,7 +34,7 @@ async function withTemporaryFile<T>(
   buffer: Buffer,
   read: (filePath: string) => Promise<T>,
 ): Promise<T> {
-  const directory = await fsp.mkdtemp(join(tmpdir(), 'claw-extract-'));
+  const directory = await createScratchDirectory(DOCUMENT_SCRATCH_PREFIX);
   try {
     const filePath = join(directory, `document${extension}`);
     await fsp.writeFile(filePath, buffer, { mode: 0o600 });
@@ -62,6 +66,13 @@ export function capDocumentText(text: string): string {
   const cut = text.lastIndexOf('\n', DOCUMENT_TEXT_MAX_CHARS);
   const kept = text.slice(0, cut > 0 ? cut : DOCUMENT_TEXT_MAX_CHARS);
   return `${kept}\n[Text cut: the document is longer than ${String(DOCUMENT_TEXT_MAX_CHARS)} characters]`;
+}
+
+export async function extractSheetsFromDocument(
+  buffer: Buffer,
+  limits: TableLimits,
+): Promise<BoundedSheets> {
+  return withTemporaryFile('.xlsx', buffer, (path) => extractSheetsFromXlsx(path, limits));
 }
 
 export async function extractTextFromDocument(extension: string, buffer: Buffer): Promise<string> {

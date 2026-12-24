@@ -34,6 +34,19 @@ export class AccountDeletionRepository {
       ACCOUNT_DELETION_BATCH_SIZE,
       ACCOUNT_DELETION_MAX_BATCHES,
     );
+    await this.forgetSettingsActor(userId);
     return { generations };
+  }
+
+  /** An admin who changed a setting: the change stays, the account id goes (as auth's ON DELETE SET NULL). */
+  private async forgetSettingsActor(userId: string): Promise<void> {
+    await this.prisma.tunableSettingHistory.updateMany({
+      where: { actorUserId: userId },
+      data: { actorUserId: null },
+    });
+    await this.prisma.tunableSetting.updateMany({
+      where: { updatedByUserId: userId },
+      data: { updatedByUserId: null },
+    });
   }
 }

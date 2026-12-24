@@ -1,0 +1,35 @@
+/** Why a project was not delivered. Stored beside the FileErrorCode and translated in 13 locales. */
+export enum ProjectReason {
+  INCOMPLETE = 'INCOMPLETE',
+  TOO_LARGE = 'TOO_LARGE',
+  UNSAFE_PATH = 'UNSAFE_PATH',
+  VERIFY_FAILED = 'VERIFY_FAILED',
+  UNSUPPORTED_DELIVERABLE = 'UNSUPPORTED_DELIVERABLE',
+  REFUSED_UNSAFE = 'REFUSED_UNSAFE',
+  SOURCE_CORRUPT = 'SOURCE_CORRUPT',
+  MANIFEST_INVALID = 'MANIFEST_INVALID',
+  DISABLED = 'DISABLED',
+  TIMEOUT = 'TIMEOUT',
+  CRASHED = 'CRASHED',
+}
+
+export enum ProjectIssueKind {
+  MISSING = 'missing',
+  UNCLOSED = 'unclosed',
+  EMPTY = 'empty',
+  UNDECLARED = 'undeclared',
+  BAD_PATH = 'bad_path',
+  BINARY = 'binary',
+  LOCKFILE = 'lockfile',
+  PLACEHOLDER = 'placeholder',
+  SECRET = 'secret',
+  INSTALL_HOOK = 'install_hook',
+  CREDENTIAL_FORM = 'credential_form',
+  SYNTAX = 'syntax',
+  BROKEN_LINK = 'broken_link',
+  UNDECLARED_PACKAGE = 'undeclared_package',
+  EXTERNAL_ASSET = 'external_asset',
+  NOT_RTL = 'not_rtl',
+  NO_README = 'no_readme',
+  NO_ENTRY = 'no_entry',
+}

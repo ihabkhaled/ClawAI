@@ -69,6 +69,6 @@ describe('FeatureUsageConsumptionService.settle', () => {
     const policy = { consume: vi.fn(async () => {}), release: vi.fn(async () => {}) };
     await build({}, policy).settle('r1', outcome);
 
-    expect(policy[method as 'consume' | 'release']).toHaveBeenCalledWith('r1');
+    expect(policy[method as 'consume' | 'release']).toHaveBeenCalledWith('r1', {});
   });
 });

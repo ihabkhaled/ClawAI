@@ -334,6 +334,48 @@ choice, never refused). A failed quota record is only logged, as in chat.
 - **Attack:** claim a spend of 0 to get a full refund of a delivered report. **Control:** the spend comes from research-service's own cost ledger on its CONSUME (the server-to-server token only); the browser never sends it.
 - **Residual:** credit 0 is the existing refusal (no hold is attempted); a job whose report is delivered keeps the platform fee even if the report is short, as for any stopped job.
 
+### Daily file allowance (2026-12-22, `FILE_TRANSFORM` and `FILE_GENERATION`; real Postgres, not run live)
+
+- **Attack:** send many file jobs at once to pass the daily count. **Control:** the count and the hold are one transaction under a per-user,
+  per-feature advisory lock; 12 simultaneous requests against a cap of 5 held exactly 5 on real Postgres.
+- **Attack:** redeliver or replay one request to get a second file for one slot, or to have one run release the other's count.
+  **Control:** the key is built from server facts (`file:<message>:<operation>:<regenerate>`); a second delivery answers `existing` and the
+  caller does no work; `settle` changes only a `RESERVED` row and answers `settled: false` otherwise.
+- **Attack:** call an AI job a plain conversion so it costs no tokens. **Control:** the server picks the feature, never the request body; model
+  work inside a file turn (an edit plan, a platform summary) goes through `FileHelperModelManager`, the user's own call path, so it is
+  charged as tokens. Never through `ResearchGateService.askPlanner`, which charges nobody (its last backup, a Gemini row of `RESEARCH_GATE` added 2026-12-24, is paid by the platform and recorded under user `platform:research-gate` in auth-service's unbilled-token records, never charged to a user). The owner allowed the charge (2026-12-22).
+- **Attack:** set a plan number out of range or as another user. **Control:** the plan API needs `ADMIN_PLANS_MANAGE`, takes 0 to 100,000 or `null`,
+  and writes the actor and both numbers to the action log. The internal routes accept only the service token.
+- **Attack:** pin holds by crashing jobs, or let them pin a user out. **Control:** a hold older than `auth.fileReservationStaleSeconds` (1 hour) is freed on that
+  user's next file request. A job that delivers after that is not counted, so the setting must stay above the longest job.
+- **Attack:** stop file jobs on purpose, or convert through a link or an archive, to work for free. **Control:** a stopped job gives its slot
+  back and makes no file; links, archives and conversions take their slot in one place (`FileSlotManager` of file-service), where the work is done.
+- **Attack:** retry a failed AI file to have it counted as a plain one, or the other way round. **Control:** the job keeps the feature it was
+  reserved as and every retry reserves that one.
+- **Attack:** kill or outlast a translation so its token reservation is settled on another day or never. **Control:** the reservation has a name,
+  is written on the job before it is taken, and is settled once against its own day, week and month.
+- **Attack:** send jobs that always fail, since a failed job is free (owner decision). **Control:** `auth.fileFailuresPerHour` (30) caps the failed
+  runs of both features per user and hour; past it a reserve is refused. The worker's one media job at a time, its queue, timeout and input
+  limits, and the edge rate limits bound the rest. **Residual:** administrators are not capped, and neither are runs made while a reserve cannot be reached.
+- **Attack:** make failing jobs look like "busy", which is not counted as a failure. **Control:** no caller of the public API names the reason.
+  file-service and file-generation-service say `BUSY` only when the worker or the scanner never got the file; the worker's server, not the engine
+  that reads the file, marks an answer `turnedAway`. Running out of time, memory or disk after the start is a failure, and so is a scan or
+  a save where one try did connect: a file that kills the scanner is counted, although every later try finds it gone.
+- **Attack:** get platform audio or video without end, since it takes no daily slot. **Control:** `platform-media.perUserPerDay` (20) with its size,
+  length and one-at-a-time limits (ADR-320). The hand-back itself costs no tokens and no slot; only the summary uses a model, and it is charged as tokens
+  (owner allowed, 2026-12-22).
+- **Attack (ADR-319, 2026-12-23):** cause "our fault" on purpose to get free model output, or to be paid back twice. **Control:** the refund of the tokens
+  of a failed file try is decided by one pure rule over the release code (`fileTryEndVerdict`; Stop, the user's own file or scan failure, a plan limit,
+  a writer's own refusal and any unknown code are never ours) and by the whole turn (one delivered file, or one open hold, ends it). It moves only the
+  calls named `filetry:<userMessageId>:<regenerateCounter>:<tag>` in `token_call_charges`, each once (a Redis marker, then a database claim in the
+  same transaction as the ledger), never above what was charged, never across users, never into a rolled-over window. The credit side reuses
+  `CreditJobRefundService` (once per hold, `pending` while a hold is open). The text of a failed try is never shown, and `auth.fileTryRefundsPerHour`
+  (10 per user and hour) caps the refunds; past it the tokens stay charged (`CAPPED`). **Residual:** a refund followed by a retry that delivers a file
+  costs us that model call; a crafted file that makes our own worker fail is bounded only by the cap; the free credit-connector request count of a refunded
+  call is not given back; translation jobs meter themselves and are not covered.
+- **Residual:** administrators and users with no plan are observed, never limited, so their duplicate deliveries are not detected either.
+- **Residual:** if auth-service cannot be reached the calling service decides; ADR-110 lets a count (not money) fail open.
+
 ## 3. What ClawAI is _not_
 
 **Tokenization does not make this PCI compliant.** Using hosted checkout means
@@ -349,6 +391,22 @@ Claiming compliance because "we only store tokens" is exactly the mistake this
 section exists to prevent.
 
 ---
+
+### Late settlement, media margin and priced sizes (2026-12-24; unit tests written, not run; no live test)
+
+- **Attack or failure:** a job runs longer than the hold lives, the sweeper gives the hold back, and the finalize that arrives afterwards is dropped, so a long video is free. **Control:** a finalize that finds its hold RELEASED by the sweeper (reason TIMEOUT only) books the charge through `CreditLateSettleService` (`credit_late_settles`, one row per reservation, plus a ledger row keyed `late-settle:<reservationId>`). The charge is never more than the hold and never more than the wallet holds; the part the wallet could not cover stays on the row in state SHORT for the admin (`GET admin/credit/late-settles`). The sweeper also finishes rows a crash left PENDING on every sweep.
+- **Attack:** replay or race the same settle (or a refund) to be charged twice or refunded twice. **Control:** the live path settles through a conditional update on state RESERVED, so a second finalize moves 0 rows; the late path has a unique row per reservation and a unique ledger key, and the late cost columns are written once. A concurrent double settle books once. A negative or zero amount books nothing (a negative is clamped to 0).
+- **Failure:** the client's finalize fails (network, auth restart). **Control:** `PaygMeter` keeps the finalize and retries it with a doubling wait (2 s up to 300 s) and never gives up on a 5xx or a network error; a 400, 404, 413 or 422 is dropped. With a `finalizeStore` the pending list survives a restart; without it the list is memory-only (residual).
+- **Attack:** pick a size or model with no price to get it free, or send a size the seed does not know. **Control:** an unpriced model or size is refused at the hold (`PAYG_MODEL_UNPRICED`); an unseeded sized key (`<model>@<height>p`) falls to the dearest priced sibling of its media family and never to free; with no sibling it is refused. A dated snapshot id prices through its family row.
+- **Attack:** make the platform lose its margin by sending a lower price, or double the margin. **Control:** the margin is applied in exactly one place, auth-service (`auth.mediaMarginBps`, default 2000 = 20%, 0..10000, Live, Dangerous), to calls on the IMAGE or VIDEO surface or with counted pictures or video seconds (music counts as one picture on the speech surface). It is never applied to chat tokens, voice characters, transcription or tool calls. The hold uses every rate raised by the margin (rounded up) so hold >= charge; the charge is `ceil(vendor * (10000 + bps) / 10000)`, capped at the hold. Other services never multiply: they ask `POST internal/credit/media-quote` (service token) for the quote.
+- **Control (what is stored):** `weighted_usage_records.actual_cost_micro_usd` stays the VENDOR cost; `media_margin_bps` and `charged_micro_usd` hold the margin in force and the amount taken, only for media calls. The margin is frozen on the row at settle, so changing the setting later changes nothing already booked. All amounts are whole micro-USD (BigInt); a fraction is rounded up, never down.
+- **Fix (cost recorded as 0):** the plain quota path wrote `cost = 0` for tokens it could not price. `SettledUsagePricingService` now prices the settled usage (cached, cache-write and reasoning tokens included) at the model rate in force; a model with no rate stays unpriced (null) and is logged rather than recorded as free. Old rows are not backfilled.
+- **Control (one transaction, 2026-12-24):** the state change and the wallet movement are ONE database transaction, both ways. A finalize runs `markFinalized` (RESERVED to FINALIZED) as the gate of the wallet transaction: a crash before commit leaves the hold RESERVED with the money still held (the sweeper or a retry settles it), a gate that matches no row writes nothing (a replay or a lost race moves no money). A release does the same with `markReleased` and the RESERVATION_RELEASE ledger row, so the sweeper's RELEASED mark and its ledger row can never be apart and a late settle always finds the release it books against. Specs for each crash point: `credit-wallet.repository.spec.ts` (crash at wallet, crash at ledger, retry, replay), `credit-reservation.manager.spec.ts`. A hold marked FINALIZED without a wallet move by code from BEFORE this change is not repaired.
+- **Control (a model with no token price, 2026-12-24):** a chat call on a rate card that has only per-unit prices (token rates null) is refused at the hold as unpriced (`usesTokensWithoutTokenPrice`); at finalize it charges the hold, never 0. Picture, video, speech and transcription surfaces are unaffected.
+- **Control (vendor code runs, 2026-12-24):** `codeRuns` (integer 0 to 1000 on the finalize body) settle at `runs x codeRunPerUnitMicroUsd` from the routing row, no margin, capped at the hold like web search. A null or absent rate with runs above 0 charges the whole hold and logs an error (unknown is never free); a rate of 0 is a known zero (Gemini). A replayed finalize moves nothing a second time.
+- **Control (a Stop never makes a vendor shot free, 2026-12-24):** once a vendor has made the output or accepted the job, the hold is FINALIZED (on the measured units, or the full hold for a job it holds), never released: picture (`settleCancelledAfterVendor`), speech and music (`settleIfCancelledAfterVendor`, and the cancel that wins after the file is stored), transcription (an answer that raced the cancel), video (the video execution manager finalizes once the vendor has the job). A Stop BEFORE the vendor call, a vendor failure with no output, and a file we failed to store are still released, so the user pays nothing (refund decision). A synchronous call aborted in flight with no answer is released: acceptance cannot be seen.
+- **Control (settles survive a restart, 2026-12-24):** chat, file and image-service pass a database `PaygFinalizeStore` (table `payg_pending_finalizes`: reservation id, the body sent, the hold; ids and counts only, no token). A settle that auth has not confirmed is saved, reloaded at boot and sent again, and a periodic sweep (`<service>.paygFinalizeReplay*` settings: interval 60 s, batch 50, oldest first, no overlap) sends the ones that overflowed the memory queue or that another replica left, so none waits for a restart; saving twice keeps one row, a refused or booked settle leaves the table, a damaged row is skipped and made visible: every sweep logs one warning with the count and the reservation ids (never the stored text), and the runbook query lists the same rows. Several replicas may replay the same row; auth books a hold once (conditional state change plus unique ledger key), so the replay cannot double charge. Live-service has no store and keeps its own owed-charge table.
+- **Residual:** (1) a SHORT late settle when the wallet is spent; (2) a synchronous vendor call aborted mid-flight with no answer is released, though the vendor may still bill it; (3) a settle that overflows the in-memory retry queue waits in the table for the next sweep (60 s by default); (4) the Grok 720p price (a corrected +40% / +75% on the bare rows) is unverified until the first real xAI bill.
 
 ## 4. Residual risks
 

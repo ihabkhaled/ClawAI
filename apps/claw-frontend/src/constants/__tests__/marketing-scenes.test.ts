@@ -40,6 +40,16 @@ const FEATURE_SHOTS: Partial<Record<MarketingSceneId, object>> = {
     width: 925,
     height: 848,
   },
+  [MarketingSceneId.FILES_CONVERTED]: {
+    src: '/marketing/files-from-chat/converted-files.webp',
+    width: 920,
+    height: 496,
+  },
+  [MarketingSceneId.FILES_SCAN_TO_SHEET]: {
+    src: '/marketing/files-from-chat/scan-to-sheet.webp',
+    width: 920,
+    height: 494,
+  },
 };
 const APP_SCENE_IDS = SCENE_IDS.filter((id) => FEATURE_SHOTS[id] === undefined);
 
@@ -66,8 +76,7 @@ describe('marketing scene registry', () => {
 
   it('uses 1440x900 for desktop and 390x844 for phone scenes', () => {
     for (const id of APP_SCENE_IDS) {
-      const isMobile =
-        id === MarketingSceneId.MOBILE_CHAT || id === MarketingSceneId.MOBILE_DASHBOARD;
+      const isMobile = id === MarketingSceneId.MOBILE_CHAT;
       const expected = isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 };
       expect(MARKETING_SCENES[id]).toMatchObject(expected);
     }

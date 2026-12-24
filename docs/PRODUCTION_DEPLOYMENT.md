@@ -49,6 +49,11 @@ cd /srv/clawai && bash ./scripts/deploy-prod.sh <github.event.workflow_run.head_
 `head_sha` is the exact commit CI just tested — never whatever `origin/main`
 happens to be by the time the SSH session runs.
 
+The SSH step lives in `deploy-attempt.yml`. If one GitHub runner never connects,
+a second, fresh runner tries once; a deploy that already reached the server is
+never started again. See
+[runbook-deploy-ssh-unreachable.md](11-runbooks/runbook-deploy-ssh-unreachable.md).
+
 ### 2.2 What `scripts/deploy-prod.sh` does
 
 1. Validates the argument is a commit SHA.
@@ -159,18 +164,24 @@ the 20 GB cache bound left 101 GB). Runbook:
 [runbook-production-disk-cleanup.md](11-runbooks/runbook-production-disk-cleanup.md). An unused digest-pinned image (`name:tag@sha256:`) counts as untagged and may be
 removed and pulled again by digest.
 
-Release backups (owner order 2026-12-14), only for a release that rebuilds a service, with
-`scripts/backup/claw-backup.sh` ([runbook-backups.md](11-runbooks/runbook-backups.md)):
+Release backups (owner orders 2026-12-14 and 2026-12-15): every release is backed up before and after, with
+`scripts/backup/claw-backup.sh` ([runbook-backups.md](11-runbooks/runbook-backups.md)). A release is any deployment
+that moves the deployed commit or recreates a container, whether or not it rebuilds a service. Deploying the commit
+that is already live takes no backup.
 
-| Backup       | When                                                                                                                                     | Named after | If it fails                                        |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------- | -------------------------------------------------- |
-| pre-release  | the release changes a `prisma/migrations/*/migration.sql` (or is a first deployment); after the build, before any container is recreated | old release | the deployment is aborted, image tags are put back |
-| post-release | every such release; after the healthy rollout is recorded, before the disk clean-up                                                      | new release | a WARNING only                                     |
+| Backup       | When                                                                                                       | Named after | If it fails                                                                      | Why                                                                                    |
+| ------------ | ---------------------------------------------------------------------------------------------------------- | ----------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| pre-release  | every release, with or without a migration; after the build, before any container is recreated or reloaded | old release | the deployment is aborted, nothing recreated, image tags put back                | a migration is never reversed, and new code writes data from its first second          |
+| post-release | every release; after the healthy rollout is recorded, before the disk clean-up                             | new release | the release stays live and green; the log and a warning on the GitHub run say so | a restore point that matches the new schema; failing a healthy release repairs nothing |
+
+Before 2026-12-15 the pre-release run was taken only for a release with a `prisma/migrations/*/migration.sql` (or a
+first deployment). Before 2026-12-24 a release that rebuilt no service (documents, nginx, the scanner, image-only
+containers) took neither.
 
 Each run is bounded by `CLAW_DEPLOY_BACKUP_TIMEOUT` (default 7200 s, the wait for a running nightly backup
-included) and prints a "still running" line every 30 s. A host without `/etc/claw-backup` warns and deploys. The
-tool's keys are root-only: a deploy user that is not root needs passwordless `sudo`. Emergency only, when the
-backup tool itself is broken: `CLAW_DEPLOY_SKIP_BACKUP=1` on the server takes no backup.
+included) and prints a "still running" line every 30 s. A host without `/etc/claw-backup` warns (also on the GitHub
+run) and deploys. The tool's keys are root-only: a deploy user that is not root needs passwordless `sudo`. Emergency
+only, when the backup tool itself is broken: `CLAW_DEPLOY_SKIP_BACKUP=1` on the server takes no backup.
 The operator may also enable the daemon's own garbage collection as a second
 bound (host change, not made by the script):
 
@@ -478,7 +489,17 @@ service, a SIGTERM or the orphan guard.
    never stop serving.
 4. **All services of the release go back together**, the healthy ones too, so
    production matches the recorded SHA.
-5. Each recreated service is waited for, and the log ends with a **Rollback
+5. **The previous image must be able to read the new rows.** A Prisma client
+   refuses a whole query when one row holds an enum value it does not know. So a
+   new value lands one release before the first row that uses it (expand, then
+   use), and going back one release needs nobody. For going back further, or
+   when one release carried both, `scripts/rollback/<migration>.sql` exists (a
+   guard requires it: `tools/__tests__/rollback-sql.test.mjs`). The deployer
+   never runs it. It prints `THE OLDER IMAGE CANNOT READ the rows` with the file's
+   name: run it at once, as one transaction, on that service's database
+   ([commands](11-runbooks/runbook-convert-worker.md#rollback)). The rows are
+   kept in `rolled_back_*` tables and the next release puts them back.
+6. Each recreated service is waited for, and the log ends with a **Rollback
    summary**. The exit status stays non-zero.
 
 | Summary line                                    | Meaning                                                                                    | What to do                                                 |
@@ -490,6 +511,7 @@ service, a SIGTERM or the orphan guard.
 | `Not covered by rollback`                       | Image-only containers, `clamav` and nginx configuration keep what this release gave them   | Check each; the scanners have their own rules (§2.3a)      |
 | `DATABASE MIGRATIONS RAN ... NOT reversed`      | A new container applied them; the previous image now runs against the new schema           | Fix forward. Never reverse a migration by hand             |
 | `This release carries database migrations`      | The release has migration files but no new container logged applying one                   | Check `_prisma_migrations` before assuming nothing changed |
+| `THE OLDER IMAGE CANNOT READ the rows`          | The way back goes past the release that added the value, so that image fails on the rows   | Run the `scripts/rollback` file it names, at once          |
 
 A migration that failed half way can stop the previous image from starting too
 (`prisma migrate deploy` refuses a database with a failed migration). That shows
@@ -513,7 +535,10 @@ docker compose --env-file .env -p claw -f docker/docker-compose.prod.databases.y
 The checkout stays on the failed commit after a rollback, so a hand-run
 `compose up` there combines the new compose file with the previous images.
 And because a deployment runs the deployer that was on disk when it started, the
-release that first ships the rollback is not protected by it.
+release that first ships the rollback is not protected by it. The same holds for
+every later change of the deployer: land it in a push of its own, before the
+release that needs it. A push that changes only `scripts/` moves the checkout
+and rebuilds nothing.
 
 ## 3. Deployment state
 
@@ -627,7 +652,9 @@ CLAW_DEPLOY_ALLOW_ROLLBACK=1 bash scripts/deploy-prod.sh <older-sha>
 ```
 
 This does **not** reverse any Prisma migration — only forward-compatible
-schema changes can be safely rolled back at the application layer. If the
+schema changes can be safely rolled back at the application layer. When the
+older image cannot read rows a migration wrote, it prints the
+`scripts/rollback/<migration>.sql` file that a person then runs (§2.5a). If the
 target commit's schema is incompatible with the newer data already written,
 this is a manual database recovery, not something this script can do safely.
 

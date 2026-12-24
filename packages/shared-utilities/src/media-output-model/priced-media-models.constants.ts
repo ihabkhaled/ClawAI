@@ -30,6 +30,7 @@ export const PRICED_MEDIA_MODEL_KEYS_BY_PROVIDER: ReadonlyMap<
       'veo-3.1-fast',
       'veo-3.1-generate',
       'gemini-omni-1.1-flash',
+      'gemini-omni-1.2-flash',
       'gemini-2.5-flash-preview-tts',
       'gemini-2.5-pro-preview-tts',
       'gemini-3.1-flash-tts-preview',
@@ -38,6 +39,7 @@ export const PRICED_MEDIA_MODEL_KEYS_BY_PROVIDER: ReadonlyMap<
       'lyria-3-clip-preview',
       'lyria-3-pro-preview',
       'lyria-3.5',
+      'lyria-4',
     ]),
   ],
   [
@@ -49,6 +51,8 @@ export const PRICED_MEDIA_MODEL_KEYS_BY_PROVIDER: ReadonlyMap<
       'gpt-image-1-mini',
       'gpt-image-1.5',
       'gpt-image-2',
+      'gpt-image-2.6-flare',
+      'gpt-image-2.6-sunburst',
       'chatgpt-image-latest',
       'tts-1',
       'tts-1-hd',
@@ -63,13 +67,15 @@ export const PRICED_MEDIA_MODEL_KEYS_BY_PROVIDER: ReadonlyMap<
       'grok-imagine-image-2.0',
       'grok-imagine-video',
       'grok-imagine-video-1.5',
+      'grok-imagine-video-1.5-lite',
+      'grok-tts',
     ]),
   ],
 ]);
 
 /**
  * Models the provider has SHUT DOWN (https://ai.google.dev/gemini-api/docs/deprecations, read
- * 2026-11-01): Veo 3.1 on 2026-10-22 (replacement gemini-omni-1.1-flash), the Gemini 3.x image
+ * 2026-11-01): Veo 3.1 on 2026-10-22 (replacement gemini-omni-1.2-flash), the Gemini 3.x image
  * previews on 2026-06-25, and the 2.5 and 3.1 preview TTS models on 2026-12-18 (read 2026-11-29;
  * replacements gemini-3.8-flash-tts / -flash-lite-tts). They keep a price row for old receipts but
  * are never priced-and-exposed again, and a sync that no longer lists them lets them go REMOVED.

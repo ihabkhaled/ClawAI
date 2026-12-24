@@ -8,6 +8,10 @@ Procedure and tools: [skills/akinator/SKILL.md](../skills/akinator/SKILL.md).
 
 The owner should never have to type a command, or repeat an instruction, to get the full pass.
 
+**Highest priority (owner, 2026-12-24).** An agent reads this rule and `skills/akinator/SKILL.md` before it does anything, the way it reads
+`CLAUDE.md` and the rules. It holds by default in every repository of the workspace: ClawAI, the coding agent and the watchdog. In all three
+the skill is in the repository, a reminder runs with each Claude Code prompt, and the commit hook refuses code that brings no document.
+
 ## The rule
 
 Every prompt that can change the repository runs the **complete Akinator pass** before the work is called done:
@@ -31,6 +35,16 @@ ask, resolve, audit, plan, implement, document, skillify, rule, contextify, memo
   that touches money, permissions, deletion, security or a public contract stops and asks, or cites the rule that already answers it.
 - **Honest reporting.** A station that was not run is reported as not run. A tool that was not run is not reported green
   ([rule 60](60-qa-evidence-is-mandatory-and-machine-checked.md)).
+
+- **The repositories are the only knowledge base (owner, 2026-12-24).** There is no Confluence, Jira, ClickUp or shared document. Every
+  request, decision, lesson and small fact is written here the same day: requests in the
+  [requirements register](../docs/02-business-product/requirements-register.md), decisions in an ADR or the rule they change, lessons in
+  `memory/`, what matters most as a rule. A private note or a chat is not a record. This holds for ClawAI, the coding agent and the watchdog.
+- **Read the request again before "done".** Each order in it has a line in a file, or the reason it has none. A private fact (a person, a
+  server, a bill, an incident, a key) stays out, because the repositories are public, and is named to the owner as left out.
+- **What a check can prove.** The commit check proves that a document moved with the code. It cannot prove that every spoken sentence was
+  written down; the second reading above is what covers that. An audit on 2026-12-24 found about 70 orders and lessons that lived only in
+  private notes, with every commit check green.
 
 ## Where it auto-triggers
 

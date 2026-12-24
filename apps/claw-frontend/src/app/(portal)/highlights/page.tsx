@@ -11,6 +11,7 @@ import { HighlightAccessNotice } from '@/components/highlights/highlight-access-
 import { HighlightJobList } from '@/components/highlights/highlight-job-list';
 import { HighlightPlanLimits } from '@/components/highlights/highlight-plan-limits';
 import { HighlightPreviousJobsPanel } from '@/components/highlights/highlight-previous-jobs-panel';
+import { TiktokConnectionCard } from '@/components/highlights/tiktok-connection-card';
 import { YoutubeConnectionCard } from '@/components/highlights/youtube-connection-card';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -20,7 +21,8 @@ import { HighlightsPageTab } from '@/enums/highlights-page-tab.enum';
 import { useHighlightsPage } from '@/hooks/highlights/use-highlights-page';
 
 /**
- * Highlight Studio: the user's jobs, the optional YouTube connection and the way to start one.
+ * Highlight Studio: the user's jobs, the optional YouTube and TikTok connections and the way to
+ * start one.
  * Without access to new work (ADR-242) the jobs stay, to open, download and delete.
  */
 export default function HighlightsPage(): React.ReactElement {
@@ -90,6 +92,7 @@ export default function HighlightsPage(): React.ReactElement {
       </Tabs>
       <Suspense fallback={null}>
         <YoutubeConnectionCard />
+        <TiktokConnectionCard />
       </Suspense>
     </div>
   );

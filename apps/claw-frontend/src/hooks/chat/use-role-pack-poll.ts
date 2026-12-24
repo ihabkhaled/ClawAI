@@ -8,6 +8,7 @@ import {
   ROLE_PACK_POLL_MESSAGES_LIMIT,
   ROUTES,
 } from '@/constants';
+import { useLabPollBudget } from '@/hooks/chat/use-lab-poll-budget';
 import { chatRepository } from '@/repositories/chat/chat.repository';
 import { queryKeys } from '@/repositories/shared/query-keys';
 import type { RolePackMetadata, RolePackResult, UseRolePackPollResult } from '@/types';
@@ -17,19 +18,21 @@ export function useRolePackPoll(threadId: string | null): UseRolePackPollResult 
   const [pollingEnabled, setPollingEnabled] = useState(false);
   const [isRolePackError, setIsRolePackError] = useState(false);
   const autoNavTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pollCountRef = useRef(0);
+  const { spend: spendPoll, reset: resetPollBudget } = useLabPollBudget(
+    MAX_ROLE_PACK_POLL_COUNT,
+    ROLE_PACK_POLL_INTERVAL_MS,
+  );
 
   useEffect(() => {
-    pollCountRef.current = 0;
+    resetPollBudget();
     setIsRolePackError(false);
     setPollingEnabled(!!threadId);
-  }, [threadId]);
+  }, [threadId, resetPollBudget]);
 
   const { data } = useQuery({
     queryKey: queryKeys.threads.messages(threadId ?? '', 1),
     queryFn: () => {
-      pollCountRef.current += 1;
-      if (pollCountRef.current >= MAX_ROLE_PACK_POLL_COUNT) {
+      if (spendPoll()) {
         setPollingEnabled(false);
       }
       return chatRepository.getMessagesPaginated(

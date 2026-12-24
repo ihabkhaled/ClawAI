@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import {
+  IMAGE_ADDITIONAL_REFERENCES_BODY_MAX,
   IMAGE_REFERENCE_FILE_ID_MAX_LENGTH,
   IMAGE_REFERENCE_MAX_BASE64_LENGTH,
 } from '../constants/image-reference.constants';
@@ -29,6 +30,20 @@ export const generateImageSchema = z.object({
   referenceImageBase64: z.string().max(IMAGE_REFERENCE_MAX_BASE64_LENGTH).optional(),
   referenceImageMimeType: z.string().max(50).optional(),
   referenceFileId: z.string().min(1).max(IMAGE_REFERENCE_FILE_ID_MAX_LENGTH).optional(),
+  // Further pictures beside the main reference, in the order attached. The same kind of bytes as
+  // the main one (an attachment chat-service read back from file-service, scanned when stored).
+  // The count a provider takes is checked at the call (`TOO_MANY_REFERENCES`); this only bounds
+  // the body.
+  additionalReferences: z
+    .array(
+      z.object({
+        base64: z.string().min(1).max(IMAGE_REFERENCE_MAX_BASE64_LENGTH),
+        mimeType: z.string().max(50).optional(),
+        fileId: z.string().min(1).max(IMAGE_REFERENCE_FILE_ID_MAX_LENGTH).optional(),
+      }),
+    )
+    .max(IMAGE_ADDITIONAL_REFERENCES_BODY_MAX)
+    .optional(),
   // The user's words before a reference-image rewrite (pack §79); debugging only.
   originalPrompt: z.string().min(1).max(4000).optional(),
   // A PNG alpha mask stored in file-service (pack §81). Needs a reference image.
@@ -53,6 +68,11 @@ export type LinkAssistantMessageDto = z.infer<typeof linkAssistantMessageSchema>
 export const cancelImageSchema = z.object({ userId: z.string().min(1).max(100) });
 
 export type CancelImageDto = z.infer<typeof cancelImageSchema>;
+
+/** Query of the internal stored-file route: the owner the row must belong to. */
+export const storedImageFileQuerySchema = z.object({ userId: z.string().min(1).max(100) });
+
+export type StoredImageFileQueryDto = z.infer<typeof storedImageFileQuerySchema>;
 
 export const listImagesQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),

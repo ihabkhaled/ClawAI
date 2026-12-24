@@ -29,6 +29,14 @@ export type AudioGenerationRecord = {
   provider: string;
   model: string;
   voice: string | null;
+  /** The vendor, model and voice that really answered; null until a vendor has. */
+  answeredProvider: string | null;
+  answeredModel: string | null;
+  answeredVoice: string | null;
+  language: string | null;
+  speed: number | null;
+  style: string | null;
+  instrumental: boolean;
   format: string;
   status: AudioGenerationStatus;
   errorCode: string | null;
@@ -54,6 +62,8 @@ export type AudioInternalView = {
   errorMessage?: string;
   provider: string;
   model: string;
+  /** The voice that spoke (speech only), once a vendor has answered. */
+  voice?: string;
   kind: AudioKind;
 };
 
@@ -85,7 +95,19 @@ export type CreateAudioGenerationData = {
   provider: string;
   model: string;
   voice?: string | null;
+  language?: string | null;
+  speed?: number | null;
+  style?: string | null;
+  instrumental?: boolean;
   format: string;
+};
+
+/** Who really answered: set on the row when a vendor delivers. */
+export type AudioAnswer = {
+  provider: string;
+  model: string;
+  /** The voice the vendor spoke with, or null when the vendor chose its own default. */
+  voice: string | null;
 };
 
 export type StoreAudioResponse = { fileId: string };
@@ -99,6 +121,18 @@ export type AudioSynthesisRequest = {
   format: string;
   /** Gemini TTS only: the ceiling the hold allows. Always sent when present. */
   maxOutputTokens?: number;
+  /** Speech: a BCP-47 code such as `ar-EG`. Empty or absent: the vendor detects the language. */
+  language?: string;
+  /** Speech: 1 is normal. Each vendor clamps it to the range it documents. */
+  speed?: number;
+  /** Speech: delivery direction. Music: style words. */
+  style?: string;
+  /** Music: no vocals. */
+  instrumental?: boolean;
+  /** Speech: the longest text one vendor call carries (setting `media.speech.chunkLetters`). */
+  chunkCharacters?: number;
+  /** The longest this vendor call may take (setting `media.speech|music.timeoutSeconds`). */
+  timeoutMs?: number;
 };
 
 /** Token usage a provider reported (Gemini `usageMetadata`). */
@@ -138,6 +172,10 @@ export type ExecuteAudioInput = {
   prompt: string;
   voice: string;
   format: string;
+  language?: string | null;
+  speed?: number | null;
+  style?: string | null;
+  instrumental?: boolean;
   isCancelled: () => Promise<boolean>;
   /** Called with the auth-service reservation id right after the hold is taken. */
   onHoldReserved: (reservationId: string) => Promise<void>;
@@ -150,6 +188,8 @@ export type ExecuteAudioResult = {
   durationSeconds: number | null;
   latencyMs: number;
   settlement: AudioSettlement;
+  /** The vendor, model and voice that really answered. */
+  answered: AudioAnswer;
 };
 
 export type AudioStaleJobRecord = { id: string; paygReservationId: string | null };
@@ -179,3 +219,9 @@ export interface LyriaInteractionResponse {
 
 /** How a model is metered: per character sent, per song, or per token. */
 export type AudioMeterMode = 'CHARACTERS' | 'SONG' | 'TOKENS';
+
+/** The per-request choices a row stores so a retry repeats them. */
+export type AudioOptionFields = Pick<
+  CreateAudioGenerationData,
+  'instrumental' | 'language' | 'speed' | 'style'
+>;

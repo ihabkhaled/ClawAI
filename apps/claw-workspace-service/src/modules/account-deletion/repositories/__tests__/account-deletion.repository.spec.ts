@@ -21,6 +21,7 @@ const DELETE_MODELS = [
   'userAutomationPreference',
   'userEmailSignature',
   'userEmailTemplate',
+  'fileDeliveryReceipt',
 ] as const;
 const UPDATE_MODELS = [
   'aiActionPolicy',
@@ -159,6 +160,7 @@ describe('AccountDeletionRepository', () => {
         'userAutomationPreference',
         'userEmailSignature',
         'userEmailTemplate',
+        'fileDeliveryReceipt',
         'workspaceConnectorGrant',
       ]) {
         expect(prisma[model]?.['deleteMany']).toHaveBeenCalledWith({ where: { userId: 'user-1' } });

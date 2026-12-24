@@ -174,3 +174,38 @@ All additive.
 
 `ArchiveOperation*` enums describe what chat asks file-service to do with an archive and why it refused.
 The password-count bound they share is an `invariant(security)` constant in `archive-operation.constants.ts`.
+
+## Spaced scheduled publishing (ADR-313, 2026-12-22)
+
+Publish requests take an optional `HighlightPublishSchedule` (start, gap, per-clip times) and publication views carry
+`publishAt`. The policy adds four `youtubeSchedule*` limits and `HighlightErrorCode` six `HIGHLIGHT_SCHEDULE_*` codes.
+
+## TikTok publishing (ADR-314, 2026-12-22)
+
+`types/highlight-tiktok.type.ts` is the whole wire contract of Highlight Studio's TikTok posting: accounts, sign-in,
+creator info with its limits, the create request, the post view and the admin app. Enums:
+`HighlightTiktokPostStatus`, `HighlightTiktokPrivacy` (no default). Constants: `HIGHLIGHT_TIKTOK_CONSENT_VERSION` and
+`HIGHLIGHT_TIKTOK_TITLE_MAX_CHARS`. The policy adds twelve `tiktok*` limits and `HighlightErrorCode` the
+`HIGHLIGHT_TIKTOK_*` codes. Account status, app state and availability reuse the `HighlightYoutube*` enums.
+
+## Link and attachment hand-back (ADR-315, 2026-12-22)
+
+`DeliverFileRequest` and `DeliverFileResponse` are what chat-service and file-service exchange to hand a linked or owned
+file back in a `LinkFileFormat`. Only `DELIVERED` carries a file and only `RENDER_NEEDED` carries text to lay out; every
+other `LinkFileResultCode` is an honest refusal the chat reply explains.
+
+## Platform connections (ADR-324)
+
+`types/plugin-connections.type.ts` holds what plugin-service answers and the frontend and chat-service read: `ConnectionView`
+and `ConnectionToolView` (one platform for one user, never a credential), `PluginConnectionPermission` (ask, always, never),
+`InstallToolsOutcome` (how reading a platform's tools ended) and `PlatformPublishResult` (the admin's bulk publish run).
+`types/plugin-installs.type.ts` holds the shape of one installed plugin.
+
+## What a user asked of a video (2026-12-24)
+
+`events/media-intent-payloads.types.ts` is the part of a routed message that says what the user wants from a video: length,
+shape, height, style, drawn or filmed, voice, music and the picture or file to start from. Every field is optional; the
+administrator's defaults fill the rest. The highlight policy adds `providerWordMinMatchPercent` (default 80).
+
+`HighlightErrorCode.HIGHLIGHT_PLAN_USAGE_LIMIT_REACHED` (2026-12-24, REQ-QUOTA-001): a Highlight job is refused at the plan's
+monthly usage limit, apart from a used-up token window.

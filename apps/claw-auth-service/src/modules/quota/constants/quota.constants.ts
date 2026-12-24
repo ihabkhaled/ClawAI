@@ -59,5 +59,16 @@ function windowEndMs(window: QuotaWindow, now: Date): number {
     : Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 0, 0, 0);
 }
 
+// invariant(unit): seconds in a day
+const SECONDS_PER_DAY = 86_400;
+
+/** A token hold outlives every counter it moved by a day, so a job that crosses a month end can still settle. */
+export function tokenHoldTtlSeconds(now: Date): number {
+  const windows = [QuotaWindow.WEEK, QuotaWindow.MONTH];
+  return (
+    Math.max(...windows.map((window) => secondsUntilEndOfWindow(window, now))) + SECONDS_PER_DAY
+  );
+}
+
 /** Most credit holds one quota finalize may name: one per paid turn of one call. */
 export const QUOTA_MAX_SETTLED_HOLDS = 128;

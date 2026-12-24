@@ -10,6 +10,13 @@ frontend change: the server sends the definition.
 
 The server sends each setting's title (its key), description, group and unit in English. The page shows them in the reader's language from a frontend dictionary (`src/lib/i18n/locales/registry-setting-text/` per scope, `registry-setting-group-translations.ts`, `registry-setting-unit-translations.ts`), looked up by `utilities/registry-settings-text.utility.ts`. A missing entry falls back to the server's English (a missing title to the raw key, which always stays as a small line under the title). Number and unit render in an LTR `<bdi>` so right-to-left languages read "30000 ms". A new scope is one more text file, one entry in `REGISTRY_SETTINGS_API_BASES` and one row in the guard's `SCOPES` list; `src/lib/i18n/__tests__/registry-setting-text-guard.test.ts` fails when a key, group or unit has no text in any of the 13 locales, when an API base has no setting text under its key prefix, when the bases and the guard rows differ, and when a service ships a `*.settings.ts` registry file the guard does not list.
 
+The `incident` scope (claw-incident-service, ADR-229) was added this way: `registry-setting-text/incident.ts`, its groups and
+units, and its API base. Its page shows an error, not values, on a host that does not run that optional service.
+
+The self-healing repair settings (`incident.fix*`, group "Fix requests") are in the same file in all 13 locales: when an error may
+become a fix request, how many may be open, how often one is tried, and the money and computer limits of one repair. They are
+shown to admins only and change nothing while self-healing is switched off.
+
 ## Contract
 
 The wire shapes are `packages/shared-settings/src/schemas/setting-contract.schemas.ts`. The frontend does not

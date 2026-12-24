@@ -47,6 +47,8 @@ export type DocumentBlock =
 /** What a renderer needs besides the blocks. */
 export type DocumentMeta = {
   title: string;
-  /** The document's main direction, from its first strong letters. */
+  /** The document's main direction. */
   rtl: boolean;
+  /** Its language when the script tells ('ar', 'ja', 'th', …), else null. */
+  language: string | null;
 };

@@ -1,0 +1,22 @@
+/** Every traineddata file the worker image ships (its Dockerfile), by tesseract code. */
+export const OCR_LANGUAGES: readonly string[] = [
+  'eng',
+  'ara',
+  'fas',
+  'fra',
+  'deu',
+  'spa',
+  'por',
+  'ita',
+  'rus',
+  'chi_sim',
+  'chi_tra',
+  'jpn',
+  'hin',
+  'tha',
+  'urd',
+  'heb',
+  'ben',
+  'kor',
+  'vie',
+];

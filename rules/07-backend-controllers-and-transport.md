@@ -88,3 +88,7 @@ async create(
 - [ ] No `try/catch`/`throw`/logic/DB access in the controller.
 - [ ] New routes added to nginx and the endpoint manifest.
 - [ ] SSE routes follow the streaming contract.
+
+## Choosing an uploaded file attaches a reference (2026-11-29)
+
+The file is never downloaded and uploaded again, on any surface, the Files page included. Doing so made large files very slow.

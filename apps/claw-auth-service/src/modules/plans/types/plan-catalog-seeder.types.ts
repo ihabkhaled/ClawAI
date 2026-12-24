@@ -19,7 +19,10 @@ declare module '*/plan-catalog.seeder.cjs' {
       findUnique(args: { where: { activeKey: string } }): Promise<unknown>;
       create(args: { data: Record<string, unknown> }): Promise<unknown>;
     };
-    planFeatureRule: { upsert(args: Record<string, unknown>): Promise<unknown> };
+    planFeatureRule: {
+      upsert(args: Record<string, unknown>): Promise<unknown>;
+      count(args: { where: { planId: string } }): Promise<number>;
+    };
     planModelAccess: { count(args: { where: { planId: string } }): Promise<number> };
     userPlanAssignment: { updateMany(args: Record<string, unknown>): Promise<{ count: number }> };
   };

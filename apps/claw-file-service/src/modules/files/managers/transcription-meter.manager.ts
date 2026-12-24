@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { isPaygCreditExhaustedError, PaygMeter } from '@claw/shared-entitlements';
-import { PaygSurface } from '@claw/shared-types';
+import { BillingErrorCode, PaygSurface } from '@claw/shared-types';
 import { TranscriptionCreditRefusalCode, TranscriptionReserveStatus } from '../../../common/enums';
 import {
   TRANSCRIPTION_PAYG_UNIT_PRICED_OUTPUT_TOKENS,
@@ -18,8 +18,8 @@ import {
   estimateTranscriptOutputTokens,
   holdAudioSeconds,
   isPerSecondPricedProvider,
-  measuredAudioSeconds,
   measuredTokenUsage,
+  settledAudioSeconds,
   transcriptionRefusal,
   transcriptionRefusalCode,
   transcriptionReleaseReason,
@@ -37,11 +37,11 @@ import {
  * and finalize/release are then no-ops. Nothing here special-cases that.
  *
  * Units, per rule 37 item 17:
- *  - OPENAI (whisper-1) is priced per SECOND of input audio. The hold is sized
- *    on a worst-case clip length from the byte size; the finalize carries the
- *    `duration` verbose_json measured.
- *  - GEMINI is priced per TOKEN. The hold is sized on 32 audio tokens/s plus
- *    the instruction; the finalize carries `usageMetadata`.
+ *  - OPENAI (gpt-transcribe), GROQ (whisper-large-v3-turbo), LOCAL and Gemini's dedicated
+ *    `gemini-transcribe-1` are priced per SECOND of input audio. The hold is sized on a
+ *    worst-case clip length from the byte size; the finalize carries the measured duration.
+ *  - Every other GEMINI row (a chat model) is priced per TOKEN. The hold is sized on 32 audio
+ *    tokens/s plus the instruction; the finalize carries `usageMetadata`.
  *
  * Never logs a balance: rule 37 item 4 forbids a balance beside a user id, and
  * the reservation id is what an operator needs to find the ledger rows.
@@ -70,7 +70,7 @@ export class TranscriptionMeterManager {
         : undefined,
     );
     const seconds = holdAudioSeconds(input.sizeBytes, input.audioSeconds);
-    const perSecond = isPerSecondPricedProvider(input.provider);
+    const perSecond = isPerSecondPricedProvider(input.provider, input.model);
     const promptTokens = perSecond ? 0 : estimateGeminiPromptTokens(seconds);
 
     let meterHold: TranscriptionMeterHold;
@@ -94,8 +94,10 @@ export class TranscriptionMeterManager {
       meterHold = {
         hold,
         provider: input.provider,
+        model: input.model,
         requestId,
         reservedAudioSeconds: seconds,
+        ...(input.audioSeconds === undefined ? {} : { measuredAudioSeconds: input.audioSeconds }),
         reservedPromptTokens: promptTokens,
         surface,
       };
@@ -103,10 +105,21 @@ export class TranscriptionMeterManager {
       const code = isPaygCreditExhaustedError(error)
         ? transcriptionRefusalCode(error.errorCode)
         : TranscriptionCreditRefusalCode.CREDIT_CHECK_UNAVAILABLE;
+      // No price for this model: nothing was held and nothing is owed, so the walk may try the next vendor.
+      const isUnpriced =
+        isPaygCreditExhaustedError(error) &&
+        error.errorCode === BillingErrorCode.PAYG_MODEL_UNPRICED;
       this.logger.warn(
-        `reserve: refused fileId=${input.fileId} requestId=${requestId} surface=${surface} outcome=${code}`,
+        `reserve: refused fileId=${input.fileId} requestId=${requestId} surface=${surface} outcome=${code} unpriced=${String(isUnpriced)}`,
       );
-      return { status: TranscriptionReserveStatus.REFUSED, ...transcriptionRefusal(code) };
+      return {
+        status: TranscriptionReserveStatus.REFUSED,
+        ...transcriptionRefusal(
+          code,
+          isPaygCreditExhaustedError(error) ? error.errorCode : undefined,
+        ),
+        ...(isUnpriced ? { isUnpriced } : {}),
+      };
     }
 
     if (meterHold.hold.clamped) {
@@ -135,11 +148,16 @@ export class TranscriptionMeterManager {
     result: TranscriptionProviderResult,
   ): Promise<void> {
     const { hold } = meterHold;
-    if (isPerSecondPricedProvider(meterHold.provider)) {
-      const audioSeconds = measuredAudioSeconds(
-        result.durationSeconds,
-        meterHold.reservedAudioSeconds,
-      );
+    if (isPerSecondPricedProvider(meterHold.provider, meterHold.model)) {
+      // Never the reserved worst case: that sized the hold, it is not what the audio measured.
+      const audioSeconds = settledAudioSeconds(result, meterHold.measuredAudioSeconds);
+      if (audioSeconds === undefined) {
+        await this.payg.release(hold, 'PROVIDER_ERROR');
+        this.logger.warn(
+          `finalize: requestId=${meterHold.requestId} reservationId=${String(hold.reservationId)} surface=${meterHold.surface} outcome=RELEASED reason=NO_MEASURED_LENGTH provider=${meterHold.provider} model=${meterHold.model}`,
+        );
+        return;
+      }
       await this.payg.finalize(
         hold,
         { promptTokens: 0, completionTokens: 0, cachedPromptTokens: 0, reasoningTokens: 0 },
@@ -166,9 +184,9 @@ export class TranscriptionMeterManager {
   }
 
   /**
-   * Gives the hold back because the USER cancelled (a video cancel). Reason
-   * `CANCELLED`, never finalized: whatever the provider did, the user gets no
-   * transcript (rule 37 item 17: never charge for output not received).
+   * Gives the hold back because the USER cancelled before the vendor answered (a video cancel). Reason
+   * `CANCELLED`. An answer the vendor already gave is NOT released through here: it is finalized on what it
+   * measured (`finalize`), because the vendor billed it.
    */
   async releaseCancelled(meterHold: TranscriptionMeterHold): Promise<void> {
     await this.payg.release(meterHold.hold, 'CANCELLED');

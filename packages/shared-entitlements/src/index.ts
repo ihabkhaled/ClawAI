@@ -4,13 +4,34 @@ export {
   type EntitlementsAdapterOptions,
   type QuotaReserveResult,
   type QuotaFinalizeInput,
+  type FeatureReleaseReason,
   type FeatureReservation,
   type FeatureReservationInput,
+  type FeatureSettlementDetails,
   type FeatureSettlementOutcome,
   type FeatureUsageInput,
   type ReservedFeature,
   type ResearchUsageFeature,
 } from './entitlements-adapter';
+export { fileReservationKey, keepFeatureLease, runWithFileAllowance } from './file-allowance';
+export {
+  FILE_TRY_END_CODES,
+  fileTryChargeId,
+  fileTryChargePrefix,
+  fileTryEndVerdict,
+  isFileTryChargeId,
+  parseFileHoldKey,
+  parseFileTryRefund,
+  type FileTryEndCode,
+  type FileTryRefund,
+  type FileTryTurn,
+} from './file-try';
+export type {
+  FeatureLease,
+  FileAllowanceRunInput,
+  FileAllowanceRunResult,
+  FileReservationKeyParts,
+} from './file-allowance.types';
 export { CREDIT_UNLOCKABLE_FEATURES } from './credit-unlockable-features.constants';
 export { describeEntitlementsFailure } from './describe-failure';
 export {
@@ -31,7 +52,11 @@ export {
 } from './types';
 export { PermissionGuard } from './permission.guard';
 export { RequirePermissions } from './require-permissions.decorator';
-export { EntitlementsModule, type EntitlementsModuleOptions } from './entitlements.module';
+export {
+  EntitlementsModule,
+  type EntitlementsModuleAsyncOptions,
+  type EntitlementsModuleOptions,
+} from './entitlements.module';
 export { ENTITLEMENTS_ADAPTER, REQUIRE_PERMISSIONS_KEY } from './entitlements.tokens';
 export {
   ModelAuthorizationDenial,
@@ -54,3 +79,17 @@ export type {
   PaygUnmeteredReason,
 } from './payg-meter.types';
 export type { EntitlementsLookupOptions } from './entitlements-lookup.types';
+export { PaygMeterHttpError } from './payg-meter-http.error';
+export type {
+  PaygFinalizeRetryOptions,
+  PaygRetrySetting,
+  PaygFinalizeStore,
+  PaygPendingFinalize,
+} from './payg-finalize-retry.types';
+export type { PaygMediaQuote, PaygMediaQuoteItem } from './payg-meter.types';
+export {
+  paygFinalizeStoreOver,
+  pendingFinalizeFromRow,
+  type PaygFinalizeRow,
+  type PaygFinalizeRowAccess,
+} from './payg-finalize-row';

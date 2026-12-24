@@ -1,3 +1,4 @@
+import type { PluginConnectionCategory } from '@/constants/plugin-connections.constants';
 import type { Direction } from '@/enums/direction.enum';
 import type { Locale } from '@/enums/locale.enum';
 import type { ResearchRunStatus, ResearchWorkflowKind } from '@/enums/research-run.enum';
@@ -19,6 +20,7 @@ import type { DeepResearchDashboardLocaleTranslation } from '@/types/deep-resear
 import type { DeepResearchHubLocaleTranslation } from '@/types/deep-research-hub-i18n.types';
 import type { DeepResearchLocaleTranslation } from '@/types/deep-research-i18n.types';
 import type { DeepResearchJobsLocaleTranslation } from '@/types/deep-research-jobs-i18n.types';
+import type { HarnessStageLocaleTranslation } from '@/types/harness-stage.types';
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
 import type { HighlightPlansLocaleTranslation } from '@/types/highlight-plans-i18n.types';
 import type { CodeLabelsLocaleTranslation } from '@/types/i18n-code-labels.types';
@@ -27,6 +29,7 @@ import type { UiTextLocaleTranslation } from '@/types/i18n-ui-text.types';
 import type { LiveLocaleTranslation } from '@/types/live-i18n.types';
 import type { ModelScaleLocaleTranslation } from '@/types/model-scale.types';
 import type { PlatformModelsTranslation } from '@/types/platform-models-i18n.types';
+import type { PluginConnectLocaleTranslation } from '@/types/plugin-connect-i18n.types';
 import type { PluginImportLocaleTranslation } from '@/types/plugin-import-i18n.types';
 import type { PluginsOAuthLocaleTranslation } from '@/types/plugin-oauth-i18n.types';
 import type {
@@ -42,9 +45,11 @@ import type { ResearchProviderEditLocaleTranslation } from '@/types/research-pro
 import type { ResearchProviderTemplateLocaleTranslation } from '@/types/research-provider-template-i18n.types';
 import type { AdminWatchdogTranslation } from '@/types/security-watchdog-i18n.types';
 import type { SpeechCostsLocaleTranslation } from '@/types/speech-cost-i18n.types';
+import type { VideoProjectLocaleTranslation } from '@/types/video-project.types';
 
 import type { DeepResearchPlanTranslation } from './deep-research-plan-i18n.types';
 import type { FeatureAccessTranslation } from './feature-access-i18n.types';
+import type { FileStudioLocaleTranslation } from './file-studio-i18n.types';
 
 export type TranslationDictionary = {
   /** Admin sessions page, system-wide session actions and their errors (ADR-204). */
@@ -64,6 +69,8 @@ export type TranslationDictionary = {
   pluginChat: PluginChatLocaleTranslation;
   /** The in-chat consent card and the per-chat grants list. */
   pluginConsent: PluginConsentLocaleTranslation;
+  /** Platform connections: the connect card, the connections page, the admin app setup. */
+  pluginConnect: PluginConnectLocaleTranslation;
   /** Relative-time wording shared by Thread bylines and comments. */
   threadTime: ThreadTimeLocaleTranslation;
   threadArticle: ThreadArticleLocaleTranslation;
@@ -81,6 +88,7 @@ export type TranslationDictionary = {
   pluginImport: PluginImportLocaleTranslation;
   pluginQa: PluginQaFixesLocaleTranslation;
   pluginsStatus: PluginsStatusLocaleTranslation;
+  pluginConnectionCategories: Record<PluginConnectionCategory, string>;
   /** The catalog curation console: curated entries, approval queue, rules, audit log. */
   pluginsAdminCatalog: PluginsAdminCatalogLocaleTranslation;
   /**
@@ -142,6 +150,7 @@ export type TranslationDictionary = {
     brandName: string;
     brandTagline: string;
     brandVersion: string;
+    allRightsReserved: string;
     select: string;
     download: string;
     noDataAvailable: string;
@@ -456,6 +465,7 @@ export type TranslationDictionary = {
   };
   chat: {
     fileLibrary: FileLibraryLocaleTranslation;
+    fileCard: FileStudioLocaleTranslation;
     credit: {
       modelBadge: string;
       badgeLabel: string;
@@ -673,6 +683,8 @@ export type TranslationDictionary = {
       weeklyTokensBody: string;
       monthlyTokensTitle: string;
       monthlyTokensBody: string;
+      planUsageTitle: string;
+      planUsageBody: string;
       dailyChatsTitle: string;
       dailyChatsBody: string;
       dailyMessagesTitle: string;
@@ -1173,6 +1185,7 @@ export type TranslationDictionary = {
       dailyTokenLimitExceeded: string;
       weeklyTokenLimitExceeded: string;
       monthlyTokenLimitExceeded: string;
+      planUsageLimitReached: string;
       dailyChatLimitExceeded: string;
       dailyMessageLimitExceeded: string;
       workspaceConnectionLimitExceeded: string;
@@ -1216,6 +1229,12 @@ export type TranslationDictionary = {
     provenanceLatency: string;
     provenanceInputTokens: string;
     provenanceOutputTokens: string;
+    provenanceRunInputTokens: string;
+    provenanceRunOutputTokens: string;
+    provenanceRunSteps: string;
+    provenanceLastStepInputTokens: string;
+    provenanceLastStepOutputTokens: string;
+    provenanceRunNote: string;
     provenanceEstimatedCost: string;
     provenanceRoutingMode: string;
     provenanceFallbackUsed: string;
@@ -1264,6 +1283,13 @@ export type TranslationDictionary = {
         title: string;
         invalid: string;
         notSupported: string;
+        tooMany: string;
+        tooManyNoMax: string;
+        picturesOff: string;
+        contentNotAllowed: string;
+        contentCheckUnavailable: string;
+        afterResultTitle: string;
+        afterResultUnavailable: string;
       };
     };
     attachFiles: string;
@@ -1434,6 +1460,8 @@ export type TranslationDictionary = {
     fileDownloadFailed: string;
     fileLimitTitle: string;
     fileLimitBody: string;
+    fileTaskLimitTitle: string;
+    fileTaskLimitBody: string;
     // "Download as" and "Expand" on every AI answer (F2).
     exportAnswer: string;
     exportFailed: string;
@@ -2492,6 +2520,13 @@ export type TranslationDictionary = {
     userUsageCreditsMonth: string;
     userUsageCreditsConsumed: string;
     userUsageCreditsEntries: string;
+    userUsageCostHeading: string;
+    userUsageCostSpent: string;
+    userUsageCostCeiling: string;
+    userUsageCostNoCeiling: string;
+    userUsageCostPlan: string;
+    userUsageCostNoPlan: string;
+    userUsageCostNote: string;
     userStatisticsGeneratedAt: string;
     userSubscriptionAction: string;
     userSubscriptionDialogTitle: string;
@@ -4814,6 +4849,7 @@ export type TranslationDictionary = {
   };
   researchProviderTemplates: ResearchProviderTemplateLocaleTranslation;
   routerTrace: RouterTraceLocaleTranslation;
+  harnessStage: HarnessStageLocaleTranslation;
   narration: NarrationLocaleTranslation;
   researchPlatforms: ResearchPlatformsLocaleTranslation;
   researchProviderEdit: ResearchProviderEditLocaleTranslation;
@@ -4832,6 +4868,7 @@ export type TranslationDictionary = {
   /** The Highlight limits of every plan: marketing page, pricing cards, in-app pages (highlight-plans/). */
   highlightPlans: HighlightPlansLocaleTranslation;
   speechCosts: SpeechCostsLocaleTranslation;
+  videoProject: VideoProjectLocaleTranslation;
   live: LiveLocaleTranslation;
   mediaUi: MediaUiLocaleTranslation;
   threadTranslation: ThreadTranslationLocaleTranslation;
@@ -5192,6 +5229,10 @@ export type TranslationDictionary = {
       orchestrationLabs: string;
       orchestrationLabsHint: string;
       unlimitedPlaceholder: string;
+      maxFileGenerationsPerDay: string;
+      maxFileTransformsPerDay: string;
+      filesPerDayHint: string;
+      filesPerDayInvalid: string;
       submitting: string;
       submitCreate: string;
       submitUpdate: string;
@@ -5578,6 +5619,7 @@ export type TranslationDictionary = {
         IMAGE: string;
         VIDEO: string;
         FILE_GENERATION: string;
+        FILE_TRANSFORM: string;
         CODING_AGENT: string;
         WORKSPACE_ACTION: string;
         ROUTING: string;
@@ -5786,6 +5828,8 @@ export type TranslationDictionary = {
       empty: string;
       usedOfLimit: string;
       usedUnlimited: string;
+      /** Tokens given back for a file we could not make (ADR-319), one text per plural form; `{count}`. */
+      refunded: PluralForms;
     };
     features: {
       title: string;
@@ -5801,6 +5845,7 @@ export type TranslationDictionary = {
       MEMORY: string;
       CONTEXT_PACKS: string;
       FILE_GENERATION: string;
+      FILE_TRANSFORM: string;
       PLUGIN_CALLS: string;
       THREAD_GENERATION: string;
       DEEP_RESEARCH: string;
@@ -5893,7 +5938,6 @@ export type TranslationDictionary = {
       github: string;
       documentation: string;
       getStartedHeading: string;
-      copyright: string;
       socialX: string;
       socialLinkedin: string;
       socialDiscord: string;
@@ -7055,6 +7099,7 @@ export type PluginsLocaleTranslation = {
   loadingMore: string;
   openPlugin: string;
   toolsCount: string;
+  toolsAfterConnect: string;
   categories: {
     all: string;
     search: string;
@@ -7336,6 +7381,7 @@ export type UsageAnalyticsLocaleTranslation = {
     WEB_FETCH: string;
     WEB_EXTRACT: string;
     FILE_GENERATION: string;
+    FILE_TRANSFORM: string;
     COMPARE_MODE: string;
     JUDGE_MODE: string;
     RESEARCH_MODE: string;
@@ -7533,7 +7579,24 @@ export type AdminModelCostsNeedsPriceTranslation = {
   };
 };
 
-export type AdminModelCostsLocaleTranslation = AdminModelCostsNeedsPriceTranslation & {
+/** The per-unit price fields (picture, second, character, search, tool call) of the price form. */
+export type AdminModelCostsPerUnitTranslation = {
+  perUnit: {
+    title: string;
+    help: string;
+    image: string;
+    video: string;
+    audio: string;
+    speech: string;
+    search: string;
+    tool: string;
+  };
+};
+
+type AdminModelCostsSharedTranslation = AdminModelCostsNeedsPriceTranslation &
+  AdminModelCostsPerUnitTranslation;
+
+export type AdminModelCostsLocaleTranslation = AdminModelCostsSharedTranslation & {
   title: string;
   description: string;
   error: string;
@@ -7931,6 +7994,8 @@ export type MediaUiLocaleTranslation = {
     uploadFailedReason: string;
     processingFailedReason: string;
     unsupportedReason: string;
+    tooLargeReason: string;
+    emptyReason: string;
     remove: string;
     cancelled: string;
     cancelledHint: string;
@@ -8780,6 +8845,7 @@ export type PluginChatLocaleTranslation = {
     noTools: string;
     consentNotAvailable: string;
     limitReached: string;
+    noChangeRan: string;
   };
 };
 
@@ -8797,10 +8863,7 @@ export type PluginConsentLocaleTranslation = {
     deny: string;
     timeLeft: string;
     expired: string;
-    confirmTitle: string;
-    confirmBody: string;
-    confirmYes: string;
-    confirmBack: string;
+    scopeRefused: string;
     error: string;
     listLabel: string;
   };

@@ -410,6 +410,7 @@ and the arithmetic are in each service's `app/constants/body-limit.constants.ts`
 | agent             | 100 kB; command results and chunk pushes 1 MB (bearer)                                  | 65,536 characters each of stdout and stderr.                       |
 | auth              | 100 kB; job debits/refund 512 kB (service token); plan model access 256 kB (user token) | 2,000 request ids; 500 model rows.                                 |
 | llamacpp          | 100 kB; completions 8 MB (service token)                                                | chat-service sends the whole conversation.                         |
+| incident          | 64 kB; signed report batch 256 kB, raw (user token and signature)                       | Short forms; a batch is capped at 256 KiB at the edge too.         |
 | ollama            | 100 kB; generate and chat 75 MB (service token)                                         | Prompts up to 200,000 characters with images as base64.            |
 | plugin            | 100 kB; curated entry save 2 MB (user token)                                            | 64 tools with 16 KiB schemas.                                      |
 | research          | 100 kB; internal runs and citation check 256 kB (service token)                         | 60 URLs of 2,048 characters; 50 citations.                         |

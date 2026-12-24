@@ -33,6 +33,10 @@ export enum StreamEventType {
   // reload re-reads it from there. RESOLVED follows when the user answered or it timed out.
   PLUGIN_CONSENT_REQUESTED = 'plugin_consent_requested',
   PLUGIN_CONSENT_RESOLVED = 'plugin_consent_resolved',
+  // The answer needs a platform the user has not connected: the turn waits (holding no credit) and the chat
+  // shows the connect card. RESOLVED follows when the user connected, said no, or the time ran out.
+  PLUGIN_CONNECT_REQUESTED = 'plugin_connect_requested',
+  PLUGIN_CONNECT_RESOLVED = 'plugin_connect_resolved',
   // The model only promised a search (ADR-227). Its promise is stored; the client shows it, clears the live
   // text and keeps waiting while the search runs and the answer streams. Never a terminal frame.
   SEARCH_CONTINUATION = 'search_continuation',

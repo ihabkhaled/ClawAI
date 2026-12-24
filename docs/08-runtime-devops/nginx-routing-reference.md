@@ -263,6 +263,21 @@ The two regex locations (SSE and the HLS proxy) win over the prefix and sit befo
 `/api/v1/live` prefix is routed; `/api/v1/internal/` stays closed. Bind-mounted single file: restart nginx
 after editing. The current, authoritative table is `infra/nginx/locations.conf`.
 
+### Incident Service (port 4024)
+
+```nginx
+location /api/v1/incidents {
+    set $incident_backend https://incident-service:4024;
+    proxy_pass $incident_backend;
+    client_max_body_size 256k;
+    client_body_timeout 10s;
+    limit_conn incident_conn 10;
+    limit_req zone=incident_ingest burst=30 nodelay;
+}
+```
+
+The zones are in `nginx.conf` and the distributed template. Guarded by `tools/__tests__/incident-nginx-routing.test.mjs`.
+
 ### Highlight Studio (live-service, port 4022)
 
 ```nginx
@@ -285,9 +300,10 @@ location /api/v1/highlights/ {
 }
 ```
 
-The YouTube OAuth callback page (`location ~* "^(?:/[a-z]{2})?/highlights/youtube/callback"`) has its own log format
+The YouTube and TikTok OAuth callback pages (`location ~* "^(?:/[a-z]{2})?/highlights/(?:youtube|tiktok)/callback"`) have their own log format
 (`claw_oauth`, no query and no referer), `Referrer-Policy: no-referrer` and its own 429; see
-[nginx-reference](nginx-reference.md).
+[nginx-reference](nginx-reference.md). The plugin sign-in callback (`location ^~ /api/v1/plugins/oauth/callback`) is protected the same way, with
+`claw_plugin_oauth` (fixed path `/api/v1/plugins/oauth/callback`) and `@claw_429_plugin_oauth`.
 
 The job stream and the media route are regex locations before the prefix. The highlight-worker container
 has no route. `/api/v1/internal/highlight-worker/*` (the worker gateway) is not routed: `/api/v1/internal/` is a 404 in
@@ -405,7 +421,7 @@ To add a new service route:
 3. Restart nginx:
 
    ```bash
-   ./scripts/claw.sh restart nginx
+   docker restart claw-nginx
    ```
 
 4. Verify:

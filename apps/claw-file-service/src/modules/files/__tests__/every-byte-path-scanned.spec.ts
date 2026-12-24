@@ -92,7 +92,6 @@ const CLAM_REPLIES: Record<ClamMode, string> = {
 let clamMode: ClamMode = 'OK';
 let scans = 0;
 let clamServer: Server;
-let deadPort = 0;
 const sockets = new Set<Socket>();
 
 const startFakeClamd = (): Promise<Server> =>
@@ -112,12 +111,9 @@ const startFakeClamd = (): Promise<Server> =>
     server.listen(0, '127.0.0.1', () => resolve(server));
   });
 
-const closedPort = async (): Promise<number> => {
-  const server = await startFakeClamd();
-  const { port } = server.address() as AddressInfo;
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  return port;
-};
+// Nothing listens on port 1, and no system hands it out. A port that was open and closed again is given to the next
+// server that asks, which can be the fake clamd of a test file running beside this one.
+const CLOSED_PORT = 1;
 
 // ---- the app ----------------------------------------------------------------------------------------------
 
@@ -138,7 +134,6 @@ beforeAll(async () => {
   state.storagePath = mkdtempSync(join(tmpdir(), 'claw-scan-all-'));
   clamServer = await startFakeClamd();
   state.clamPort = (clamServer.address() as AddressInfo).port;
-  deadPort = await closedPort();
 
   const security = new FileSecurityManager(new ClamavClient());
   const filesService = new FilesService(
@@ -463,7 +458,7 @@ describe('every route that takes bytes scans them first', () => {
     });
 
     it('refuses when the scanner is down (fail closed) and reaches nothing after it', async () => {
-      state.clamPort = deadPort;
+      state.clamPort = CLOSED_PORT;
       const hit = await path.call();
       path.refused.down(hit);
       expect(scans).toBe(0);
@@ -530,7 +525,7 @@ describe('POST /internal/files/scan', () => {
     await scan(named);
     clamMode = 'FOUND';
     await scan({ ...ok, filename: 'jane-doe-passport.txt' });
-    state.clamPort = deadPort;
+    state.clamPort = CLOSED_PORT;
     await scan({ ...ok, filename: 'jane-doe-passport.txt' });
     vi.restoreAllMocks();
     expect(lines.length).toBeGreaterThan(0);

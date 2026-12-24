@@ -173,3 +173,72 @@ for i = 1, #KEYS do
 end
 return 1
 `;
+
+/** What a token hold reads once it was settled, so a second settlement changes nothing. */
+export const TOKEN_HOLD_SETTLED = 'settled';
+
+/** One token reservation under the id its caller chose. */
+export function tokenHoldKey(holdId: string): string {
+  return `quota:hold:${holdId}`;
+}
+
+// Takes `estimate` tokens under a caller-chosen id. The hold and the counters are one step, so there is never a
+// counted reservation nobody can name.
+// KEYS  hold, day, week, month
+// ARGV  estimate, dailyLimit, hold payload, holdTtl, dayTtl, weekTtl, monthTtl
+// Returns { 1, payload } taken, { 2, payload } this id was held before, { 0, used } over the day limit.
+export const RESERVE_TOKEN_HOLD_LUA = `
+local held = redis.call('GET', KEYS[1])
+if held then return { 2, held } end
+local estimate = tonumber(ARGV[1])
+local used = tonumber(redis.call('GET', KEYS[2]) or '0')
+if used + estimate > tonumber(ARGV[2]) then return { 0, tostring(used) } end
+for i = 2, 4 do
+  if redis.call('INCRBY', KEYS[i], ARGV[1]) == estimate then
+    redis.call('EXPIRE', KEYS[i], ARGV[i + 3])
+  end
+end
+redis.call('SET', KEYS[1], ARGV[3], 'EX', ARGV[4])
+return { 1, ARGV[3] }
+`;
+
+// Closes a hold and moves the counters of ITS day, week and month by ARGV[1]. The EXISTS and clamp rules are those
+// of ADJUST_QUOTA_LUA: a period that is over is gone, and the next one never pays or gains for it.
+// KEYS  hold, day, week, month
+// Returns 1 when this call closed the hold, 0 when it was closed or is unknown.
+export const SETTLE_TOKEN_HOLD_LUA = `
+local held = redis.call('GET', KEYS[1])
+if not held or held == '${TOKEN_HOLD_SETTLED}' then return 0 end
+redis.call('SET', KEYS[1], '${TOKEN_HOLD_SETTLED}', 'KEEPTTL')
+for i = 2, 4 do
+  if redis.call('EXISTS', KEYS[i]) == 1 then
+    local next = tonumber(redis.call('GET', KEYS[i]) or '0') + tonumber(ARGV[1])
+    if next < 0 then next = 0 end
+    redis.call('SET', KEYS[i], next, 'KEEPTTL')
+  end
+end
+return 1
+`;
+
+export function tokenRefundMarkerKey(chargeRowId: string): string {
+  return `quota:refunded:${chargeRowId}`;
+}
+
+// Takes `ARGV[1]` tokens off the day, week and month counters a call was counted in, ONCE: the marker is set in the same
+// step, so a repeat of the refund, or two at once, cannot take them twice. The EXISTS and clamp rules are those of
+// SETTLE_TOKEN_HOLD_LUA: a period that is over is gone, and the next one never gains for it; a counter never goes
+// below zero.
+// KEYS  marker, day, week, month
+// ARGV  tokens, markerTtl
+// Returns 1 when this call moved the counters, 0 when an earlier call had.
+export const GIVE_BACK_TOKENS_LUA = `
+if not redis.call('SET', KEYS[1], '1', 'NX', 'EX', ARGV[2]) then return 0 end
+for i = 2, 4 do
+  if redis.call('EXISTS', KEYS[i]) == 1 then
+    local next = tonumber(redis.call('GET', KEYS[i]) or '0') - tonumber(ARGV[1])
+    if next < 0 then next = 0 end
+    redis.call('SET', KEYS[i], next, 'KEEPTTL')
+  end
+end
+return 1
+`;

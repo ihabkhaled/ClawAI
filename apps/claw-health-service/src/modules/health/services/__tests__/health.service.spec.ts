@@ -4,6 +4,7 @@ import { ServiceStatus } from '@claw/shared-types';
 import { httpGet } from '@common/utilities';
 import { HealthService } from '../health.service';
 import { AggregatedHealthStatus } from '../../enums/aggregated-health-status.enum';
+import { AppConfig } from '../../../../app/config/app.config';
 
 vi.mock('@common/utilities', () => ({
   httpGet: vi.fn(),
@@ -46,6 +47,39 @@ describe('HealthService', () => {
       await service.checkAll();
       expect(info).toHaveBeenCalledTimes(2);
       expect(info.mock.calls[1]?.[0]).toContain('(was healthy)');
+    });
+  });
+
+  // incident-service is optional in production (compose profile `incident`): a host without it is healthy, not degraded.
+  describe('optional services', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      AppConfig.reset();
+    });
+
+    const checkWith = async (value: string) => {
+      vi.stubEnv('CLAW_INCIDENT_SERVICE', value);
+      AppConfig.reset();
+      mockHttpGet.mockImplementation((url: string) =>
+        url.includes('incident-service') ? Promise.reject(new Error('down')) : Promise.resolve({}),
+      );
+      return service.checkAll();
+    };
+
+    it('does not probe a switched-off service and stays healthy', async () => {
+      const result = await checkWith('false');
+      expect(mockHttpGet.mock.calls.some(([url]) => url.includes('incident-service'))).toBe(false);
+      expect(result.services.some((row) => row.name === 'incident-service')).toBe(false);
+      expect(result.disabledDependencies).toContain('incident-service');
+      expect(result.status).toBe(AggregatedHealthStatus.HEALTHY);
+    });
+
+    it('probes a switched-on service and reports it down', async () => {
+      const result = await checkWith('true');
+      const row = result.services.find((entry) => entry.name === 'incident-service');
+      expect(row?.status).toBe(ServiceStatus.DOWN);
+      expect(result.disabledDependencies).not.toContain('incident-service');
+      expect(result.status).toBe(AggregatedHealthStatus.DEGRADED);
     });
   });
 
@@ -104,7 +138,7 @@ describe('HealthService', () => {
       expect(status('crawl4ai')).toBe(ServiceStatus.UP);
       expect(status('flaresolverr')).toBe(ServiceStatus.DOWN);
       expect(result.services.some((s) => s.name === 'firecrawl')).toBe(false);
-      expect(result.disabledDependencies).toEqual(['firecrawl']);
+      expect(result.disabledDependencies).toEqual(['incident-service', 'firecrawl']);
     });
   });
 

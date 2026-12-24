@@ -3,8 +3,11 @@ import { PublicLaunchPageSlug } from '@/enums/public-launch-page-slug.enum';
 
 export const PUBLIC_LAUNCH_EFFECTIVE_DATE = '2026-07-27';
 
-/** When the privacy notice gained its YouTube and Google sign-in section. */
-export const PUBLIC_PRIVACY_YOUTUBE_SECTION_DATE = '2026-12-02';
+/** When the privacy notice last gained a section: posting to TikTok. */
+export const PUBLIC_PRIVACY_UPDATED_DATE = '2026-12-22';
+
+/** When the terms last changed: the line on the source code's own licence (ADR-316). */
+export const PUBLIC_TERMS_UPDATED_DATE = '2026-12-22';
 
 /** Pages whose effective date is not the launch date, because they were published later. */
 export const PUBLIC_LAUNCH_EFFECTIVE_DATE_BY_SLUG: Readonly<
@@ -12,8 +15,9 @@ export const PUBLIC_LAUNCH_EFFECTIVE_DATE_BY_SLUG: Readonly<
 > = {
   [PublicLaunchPageSlug.DELIVERY_SHIPPING]: PUBLIC_COMMERCE_POLICY_EFFECTIVE_DATE,
   [PublicLaunchPageSlug.REFUND_CANCELLATION]: PUBLIC_COMMERCE_POLICY_EFFECTIVE_DATE,
-  // The YouTube and Google sign-in section was added to the privacy notice on this date.
-  [PublicLaunchPageSlug.PRIVACY]: PUBLIC_PRIVACY_YOUTUBE_SECTION_DATE,
+  // The TikTok section was added to the privacy notice on this date.
+  [PublicLaunchPageSlug.PRIVACY]: PUBLIC_PRIVACY_UPDATED_DATE,
+  [PublicLaunchPageSlug.TERMS]: PUBLIC_TERMS_UPDATED_DATE,
 };
 
 export const LEGAL_PUBLIC_LAUNCH_SLUGS: ReadonlySet<PublicLaunchPageSlug> = new Set([

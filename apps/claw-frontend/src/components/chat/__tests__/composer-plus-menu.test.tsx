@@ -23,6 +23,10 @@ vi.mock('@/components/research/deep/deep-research-composer-link', () => ({
   DeepResearchComposerLink: () => null,
 }));
 
+vi.mock('@/components/chat/composer-plus-menu-connections-item', () => ({
+  ComposerPlusMenuConnectionsItem: () => null,
+}));
+
 vi.mock('@/lib/i18n', () => ({
   useTranslation: () => ({
     t: (key: string, values?: Record<string, string>) =>

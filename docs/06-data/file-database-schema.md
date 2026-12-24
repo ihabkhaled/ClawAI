@@ -21,18 +21,19 @@ Prisma schema: apps/claw-file-service/prisma/schema.prisma
 
 Stores uploaded file metadata and optionally the full content.
 
-| Column           | Type                | Nullable | Default     | Constraints | Description                        |
-| ---------------- | ------------------- | -------- | ----------- | ----------- | ---------------------------------- |
-| id               | String (CUID)       | NO       | `cuid()`    | PK          | File identifier                    |
-| user_id          | String              | NO       | -           | -           | Owning user ID                     |
-| filename         | String              | NO       | -           | -           | Original filename                  |
-| mime_type        | String              | NO       | -           | -           | MIME type (e.g., text/plain)       |
-| size_bytes       | Int                 | NO       | -           | -           | File size in bytes                 |
-| storage_path     | String              | NO       | -           | -           | Path on disk (FILE_STORAGE_PATH)   |
-| content          | String              | YES      | -           | -           | Full text content (for text files) |
-| ingestion_status | FileIngestionStatus | NO       | `COMPLETED` | -           | Processing status                  |
-| created_at       | DateTime            | NO       | `now()`     | -           | Upload timestamp                   |
-| updated_at       | DateTime            | NO       | auto        | -           | Last update timestamp              |
+| Column           | Type                | Nullable | Default     | Constraints | Description                                                                                                                                                                                                      |
+| ---------------- | ------------------- | -------- | ----------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| id               | String (CUID)       | NO       | `cuid()`    | PK          | File identifier                                                                                                                                                                                                  |
+| user_id          | String              | NO       | -           | -           | Owning user ID                                                                                                                                                                                                   |
+| filename         | String              | NO       | -           | -           | Original filename                                                                                                                                                                                                |
+| mime_type        | String              | NO       | -           | -           | MIME type (e.g., text/plain)                                                                                                                                                                                     |
+| size_bytes       | Int                 | NO       | -           | -           | File size in bytes                                                                                                                                                                                               |
+| storage_path     | String              | NO       | -           | -           | Path on disk (FILE_STORAGE_PATH)                                                                                                                                                                                 |
+| content          | String              | YES      | -           | -           | Full text content (for text files)                                                                                                                                                                               |
+| ingestion_status | FileIngestionStatus | NO       | `COMPLETED` | -           | Processing status                                                                                                                                                                                                |
+| provenance       | Json                | YES      | -           | -           | Where the bytes came from (`origin`, platform, hash of the address); null = an ordinary upload. Added 2026-12-22 (`20261222120000_add_file_provenance`); everything made from the file carries the strictest one |
+| created_at       | DateTime            | NO       | `now()`     | -           | Upload timestamp                                                                                                                                                                                                 |
+| updated_at       | DateTime            | NO       | auto        | -           | Last update timestamp                                                                                                                                                                                            |
 
 **Indexes**:
 
@@ -135,3 +136,17 @@ The file service exposes internal endpoints for other services:
 - `GET /internal/files/:id/content` — used by chat-service for file content
 - `GET /internal/files/download/:id` — used by image/file-gen services
 - `POST /internal/files/store-image` — used by image-service to store generated images
+
+---
+
+## payg_pending_finalizes (2026-12-24)
+
+Migration `20261224200000_payg_pending_finalizes` (additive and idempotent, one new table, nothing existing touched). Settles that auth-service has not confirmed, kept here so a restart or deploy cannot lose a charge (`@claw/shared-entitlements` `PaygFinalizeStore`). The same table exists in the chat, file and image databases; it holds ids and counts only, and a replayed row cannot book twice because auth-service books a hold once.
+
+| Column            | Type               | Notes                                                                       |
+| ----------------- | ------------------ | --------------------------------------------------------------------------- |
+| `reservation_id`  | VARCHAR(64), PK    | the auth hold                                                               |
+| `body`, `hold`    | TEXT               | the settle and the hold, as JSON text; a damaged row is skipped, never sent |
+| `attempts`        | INTEGER, default 0 |                                                                             |
+| `first_failed_at` | TIMESTAMP(3)       |                                                                             |
+| `created_at`      | TIMESTAMP(3)       | index                                                                       |

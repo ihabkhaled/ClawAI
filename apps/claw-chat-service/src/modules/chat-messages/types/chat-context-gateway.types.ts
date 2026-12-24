@@ -29,6 +29,12 @@ export type ChatContextRequest = {
   routedMessageId?: string;
   /** How much history to load. Defaults to the same limit a chat turn uses. */
   historyLimit?: number;
+  /**
+   * A message of this thread that must stay in the history, first, even when
+   * newer rows would push it out of `historyLimit` — the question a coding-agent
+   * run is working on. Ignored when it belongs to another thread.
+   */
+  pinnedMessageId?: string;
 
   /** Needed to know the model's real context window, not the conservative default. */
   provider?: string;
@@ -48,6 +54,13 @@ export type ChatContextRequest = {
    * blind to the user's own instructions.
    */
   personaInstruction?: string;
+
+  /**
+   * Text the client supplied next to its prompt (a coding-agent run's open files and selection). It is DATA the
+   * platform did not write: it is added to the system prompt inside an untrusted fence, cut with a visible note when
+   * it does not fit the window, and counted against the history budget like an attachment.
+   */
+  workspaceContext?: string;
 
   /**
    * Web-research evidence a caller already gathered (via
@@ -94,6 +107,13 @@ export type ChatContextRequest = {
    * protect.
    */
   maxOutputTokens?: number;
+
+  /**
+   * The most the user's other conversations may add, in tokens. Absent means
+   * the ordinary share of the window. A coding-agent run sets it, because its
+   * context is sent again on every step (ADR-087, ADR-325).
+   */
+  crossThreadMaxTokens?: number;
 
   /**
    * Every model this ONE context will be sent to — compare's lanes.

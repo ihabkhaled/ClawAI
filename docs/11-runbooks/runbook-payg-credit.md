@@ -554,3 +554,60 @@ docker exec claw-routing-service sh -c   'cd /app/apps/claw-routing-service && n
 Idempotent: a second run reports `ALREADY_APPLIED inserted=0`. Changing a price
 without bumping `MODEL_COST_SEED_VERSION` is a `CHECKSUM_MISMATCH` that writes
 **nothing** — bump the version to apply.
+
+## Late settles and the media margin (2026-12-24)
+
+- **Late settles:** `GET /admin/credit/late-settles?state=SHORT` lists charges the wallet could not fully cover. A PENDING row older than one sweep means the sweeper is not running. Rows are booked once; never edit the ledger by hand.
+- **Margin:** `auth.mediaMarginBps` (Credit group, default 2000). A change applies to the next hold; booked rows keep their own `media_margin_bps`. To see vendor cost versus charge, compare `actual_cost_micro_usd` and `charged_micro_usd` on `weighted_usage_records`.
+- **Seed v22:** sized video prices (`model@720p`) are new rows; an admin edit of any price is never overwritten by a seed.
+
+## Holds marked FINALIZED with no wallet move (read-only check, 2026-12-24)
+
+Before the 2026-12-24 change a crash could leave a hold FINALIZED while its money never moved (the state change and the wallet movement were two writes). Since then they are one transaction, so no new row can be in this state; rows written before the change are NOT repaired by code. To count and list them (read-only, run against auth-service's database; it changes nothing):
+
+```sql
+-- A settled paid hold always has a CONSUMPTION ledger row for its reservation, even one for 0 micro-USD.
+SELECT w.reservation_id, w.user_id, w.provider, w.model,
+       w.credit_grant_micro_usd + w.credit_purchased_micro_usd AS held_micro_usd,
+       w.actual_cost_micro_usd, w.finalized_at
+FROM weighted_usage_records w
+WHERE w.is_payg
+  AND NOT w.is_free_allowance
+  AND w.state = 'FINALIZED'
+  AND w.credit_grant_micro_usd + w.credit_purchased_micro_usd > 0
+  AND NOT EXISTS (
+    SELECT 1 FROM credit_ledger_entries l
+    WHERE l.reservation_id = w.reservation_id AND l.kind = 'CONSUMPTION'
+  )
+ORDER BY w.finalized_at;
+```
+
+Read the result by `finalized_at`: rows after the deploy of this change would be a new bug, report them at once; older rows are the known legacy set, each one is a hold that was never charged or refunded (the wallet's `reserved_micro_usd` still counts it). Any repair is a decision for the owner, one row at a time, through an audited admin adjustment, never a bulk update.
+
+## Unbooked settles waiting in a service table (2026-12-24)
+
+Chat, file and image-service keep a settle auth-service has not confirmed in their own table `payg_pending_finalizes` (ids and counts only). A periodic sweep sends the old ones, so a row should not stay long. Read it (read-only):
+
+```sql
+SELECT reservation_id, attempts, first_failed_at, created_at
+FROM payg_pending_finalizes
+ORDER BY created_at
+LIMIT 100;
+```
+
+- A few rows younger than a minute during an auth-service blip are normal. Rows older than a few sweeps mean auth-service is down, the settle is refused (a refused settle is deleted by the sweep, so it should not stay), or the service is not running. Check auth-service health first.
+- **Damaged rows.** A row whose stored text is not a settle (not valid JSON, no hold, or a body that names another reservation) is never sent and never deleted by the code, so it would sit in the table for ever. Each sweep logs ONE warning per service: `N unconfirmed settle row(s) are damaged and skipped, not sent (reservations: ...)` with the count and at most 20 reservation ids, never the stored text. Search the service log for `are damaged and skipped`. The same rows are found in the table (read-only, selects no stored text) with:
+
+  ```sql
+  SELECT reservation_id, attempts, first_failed_at, created_at
+  FROM payg_pending_finalizes
+  WHERE left(body, 1) <> '{'
+     OR left(hold, 1) <> '{'
+     OR body NOT LIKE '%"reservationId":"' || reservation_id || '"%'
+  ORDER BY created_at
+  LIMIT 100;
+  ```
+
+  The check is a text test (it works on every Postgres version and never fails on bad JSON); a row it lists matches the log's ids. A damaged row is a lost charge until someone decides: find the hold in auth-service by that `reservation_id` (`weighted_usage_records`, see the legacy-hold query above), settle it by an audited admin adjustment if it was used, and only then remove the row, one row at a time, with the owner's go. Never delete in bulk.
+
+- Tune with the registry settings `<service>.paygFinalizeReplayIntervalMs` (60 s), `<service>.paygFinalizeReplayBatchSize` (50) and `<service>.paygFinalizeRetryMaxPending` (5000 in memory). Never delete a row by hand: it is money not yet charged.

@@ -35,6 +35,7 @@ export class FakeHighlightPrisma {
     errorCode: null,
   }));
   readonly highlightYoutubeAppConfig = new FakeTable('appconfig');
+  readonly highlightTiktokAppConfig = new FakeTable('tiktokconfig');
   readonly highlightJob = new FakeTable('job', () => ({
     // The column's own default (schema.prisma).
     sourceKind: 'LINK',

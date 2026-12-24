@@ -19,6 +19,8 @@ import { deepResearchPlanFr } from './deep-research-plan/fr';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessFr } from './feature-access/fr';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
+import { fileStudioFr } from './file-studio/fr';
+import { harnessStageFr } from './harness-stage/fr';
 import { highlightPlansFr } from './highlight-plans/fr';
 import { highlightsFr } from './highlights/fr';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -35,6 +37,8 @@ import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translat
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
 import { platformModelsFr } from './platform-models/fr';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
+import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
+import { PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS } from './plugin-connection-categories-translations';
 import { PLUGIN_CONSENT_TRANSLATIONS } from './plugin-consent-translations';
 import { PLUGIN_IMPORT_TRANSLATIONS } from './plugin-import-translations';
 import { PLUGIN_OAUTH_TRANSLATIONS } from './plugin-oauth-translations';
@@ -70,12 +74,15 @@ import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
+import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
+import { videoProjectFr } from './video-project/fr';
 
 export const fr: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.fr,
   pluginsAdminCatalog: PLUGINS_ADMIN_CATALOG_TRANSLATIONS.fr,
   pluginChat: PLUGIN_CHAT_TRANSLATIONS.fr,
   pluginConsent: PLUGIN_CONSENT_TRANSLATIONS.fr,
+  pluginConnect: PLUGIN_CONNECT_TRANSLATIONS.fr,
   threadTime: THREAD_TIME_TRANSLATIONS.fr,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.fr,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.fr,
@@ -88,6 +95,7 @@ export const fr: TranslationDictionary = {
   pluginImport: PLUGIN_IMPORT_TRANSLATIONS.fr,
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.fr,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.fr,
+  pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.fr,
   featureAccess: featureAccessFr,
   deepResearchPlan: deepResearchPlanFr,
   platformModels: platformModelsFr,
@@ -149,6 +157,7 @@ export const fr: TranslationDictionary = {
     brandName: 'ClawAI',
     brandTagline: 'Orchestration IA',
     brandVersion: 'ClawAI v{version}',
+    allRightsReserved: 'Tous droits réservés.',
     select: 'Sélectionner',
     download: 'Télécharger',
     noDataAvailable: 'Aucune donnée disponible',
@@ -497,6 +506,7 @@ export const fr: TranslationDictionary = {
   },
   chat: {
     fileLibrary: FILE_LIBRARY_TRANSLATIONS.fr,
+    fileCard: fileStudioFr,
     credit: {
       modelBadge: 'Consomme du crédit',
       badgeLabel: 'Crédit',
@@ -744,6 +754,9 @@ export const fr: TranslationDictionary = {
       monthlyTokensTitle: 'Vous avez utilisé les jetons du mois',
       monthlyTokensBody:
         'Votre quota mensuel de jetons est épuisé. Il se réinitialise au début du mois prochain, ou vous pouvez passer à un forfait supérieur.',
+      planUsageTitle: "Limite d'utilisation du mois atteinte",
+      planUsageBody:
+        "Vous avez atteint la limite d'utilisation mensuelle de votre forfait. Elle se réinitialise au début du mois prochain, ou vous pouvez passer à un forfait supérieur.",
       dailyChatsTitle: "Vous avez ouvert assez de conversations aujourd'hui",
       dailyChatsBody:
         'Votre forfait autorise un nombre défini de nouvelles conversations par jour. Continuez dans une conversation existante, ou passez à un forfait supérieur.',
@@ -1333,6 +1346,8 @@ export const fr: TranslationDictionary = {
       dailyTokenLimitExceeded: 'Vous avez dépassé votre limite quotidienne de jetons.',
       weeklyTokenLimitExceeded: 'Vous avez dépassé votre limite hebdomadaire de jetons.',
       monthlyTokenLimitExceeded: 'Vous avez dépassé votre limite mensuelle de jetons.',
+      planUsageLimitReached:
+        "Vous avez atteint la limite d'utilisation mensuelle de votre forfait.",
       dailyChatLimitExceeded: 'Vous avez dépassé votre limite quotidienne de discussions.',
       dailyMessageLimitExceeded: 'Vous avez dépassé votre limite quotidienne de messages.',
       workspaceConnectionLimitExceeded:
@@ -1387,6 +1402,14 @@ export const fr: TranslationDictionary = {
     provenanceLatency: 'Latence',
     provenanceInputTokens: "Jetons d'entrée",
     provenanceOutputTokens: 'Jetons de sortie',
+    provenanceRunInputTokens: "Jetons d'entrée, requête entière",
+    provenanceRunOutputTokens: 'Jetons de sortie, requête entière',
+    provenanceRunSteps: 'Étapes du modèle',
+    provenanceLastStepInputTokens:
+      "Jetons d'entrée, dernière étape (ce que contenait la fenêtre du modèle)",
+    provenanceLastStepOutputTokens: 'Jetons de sortie, dernière étape',
+    provenanceRunNote:
+      'Chaque étape renvoie toute la conversation au modèle, donc le total de la requête dépasse celui de la dernière étape.',
     provenanceEstimatedCost: 'Coût estimé',
     provenanceRoutingMode: 'Mode de routage',
     provenanceFallbackUsed: 'Repli utilisé',
@@ -1435,10 +1458,22 @@ export const fr: TranslationDictionary = {
       paintingOn: 'Peinture activée',
       paintingOff: 'Peinture désactivée',
       refusal: {
-        title: "La modification avec masque n'a pas été appliquée",
+        title: "Rien n'a été créé",
         invalid: "Le masque ne correspond pas à l'image. Dessinez-le à nouveau, puis envoyez.",
         notSupported:
           "Le modèle sélectionné ne peut pas modifier une partie d'une image. Choisissez un modèle d'édition d'images compatible avec les masques, ou envoyez sans masque.",
+        tooMany:
+          'Ce modèle peut utiliser au maximum {max} images. Retirez-en quelques-unes, puis envoyez à nouveau.',
+        tooManyNoMax:
+          "Vous avez joint plus d'images que ce modèle ne peut en utiliser. Retirez-en quelques-unes, puis envoyez à nouveau.",
+        picturesOff: "La génération d'images est désactivée pour le moment. Réessayez plus tard.",
+        contentNotAllowed:
+          "Cette demande réclame un contenu que nous ne créons pas : du contenu sexuel impliquant des personnes réelles, ou du contenu sexuel, abusif ou d'exploitation impliquant des mineurs.",
+        contentCheckUnavailable:
+          "La vérification de sécurité n'est pas disponible pour le moment : rien n'a été lancé et rien n'a été débité. Réessayez dans un instant.",
+        afterResultTitle: 'Seule une partie de votre demande a été réalisée',
+        afterResultUnavailable:
+          "La vérification de sécurité n'est pas disponible pour le moment : le reste n'a pas été lancé. Ce qui a déjà été créé se trouve ci-dessous. Réessayez dans un instant.",
       },
     },
     attachFiles: 'Joindre des fichiers',
@@ -1619,6 +1654,9 @@ export const fr: TranslationDictionary = {
     fileLimitTitle: 'Limite quotidienne de fichiers IA atteinte',
     fileLimitBody:
       'Vous avez créé aujourd’hui {used} fichiers IA sur les {limit} de votre forfait. La limite se réinitialise demain. Télécharger en fonctionne toujours sur chaque réponse, et un forfait supérieur relève la limite.',
+    fileTaskLimitTitle: 'Limite quotidienne de tâches sur fichiers atteinte',
+    fileTaskLimitBody:
+      'Vous avez utilisé {used} des {limit} tâches sur fichiers de votre forfait aujourd’hui (convertir, compresser et décompresser des fichiers, sans IA). La limite se réinitialise demain, et un forfait supérieur la relève.',
     exportAnswer: 'Télécharger en',
     exportFailed: "Impossible d'exporter cette réponse. Réessayez.",
     expandAnswer: 'Agrandir',
@@ -2714,6 +2752,14 @@ export const fr: TranslationDictionary = {
     userUsageCreditsMonth: 'Mois',
     userUsageCreditsConsumed: 'Consommé',
     userUsageCreditsEntries: 'Écritures du grand livre',
+    userUsageCostHeading: 'Coût fournisseurs ce mois-ci',
+    userUsageCostSpent: 'Coût réel',
+    userUsageCostCeiling: 'Plafond du forfait',
+    userUsageCostNoCeiling: 'Aucun plafond',
+    userUsageCostPlan: 'Forfait : {plan}',
+    userUsageCostNoPlan: 'Aucune limite de forfait ne s’applique à ce compte.',
+    userUsageCostNote:
+      'Appels fournisseurs réglés depuis le 1er du mois (UTC). Les appels payés avec le crédit propre de l’utilisateur ne sont pas comptés.',
     userStatisticsGeneratedAt: 'Mesuré le {timestamp}',
     userSubscriptionAction: 'Abonnement et facturation',
     userSubscriptionDialogTitle: 'Abonnement et facturation',
@@ -5202,6 +5248,7 @@ export const fr: TranslationDictionary = {
   adminCredit: ADMIN_CREDIT_TRANSLATIONS.fr.admin,
   researchProviderTemplates: RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS.fr,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.fr,
+  harnessStage: harnessStageFr,
   narration: NARRATION_TRANSLATIONS.fr,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.fr,
   researchProviderEdit: RESEARCH_PROVIDER_EDIT_TRANSLATIONS.fr,
@@ -5219,6 +5266,7 @@ export const fr: TranslationDictionary = {
   highlightPlans: highlightPlansFr,
   highlights: highlightsFr,
   speechCosts: speechCostsFr,
+  videoProject: videoProjectFr,
   live: LIVE_TRANSLATIONS.fr,
   mediaUi: MEDIA_UI_TRANSLATIONS.fr,
   smartRouterAdmin: SMART_ROUTER_ADMIN_TRANSLATIONS.fr,
@@ -5383,7 +5431,7 @@ export const fr: TranslationDictionary = {
     form: {
       monthlyFairUseCeiling: 'Plafond mensuel d’usage raisonnable (micro-USD)',
       monthlyFairUseCeilingHelp:
-        'Plafond des dépenses mensuelles totales sur TOUS les fournisseurs, modèles locaux compris, en micro-USD (1 000 000 = 1,00 $). Laisser vide pour aucun plafond. Ce n’est pas le crédit connecteurs : celui-ci se définit ci-dessous comme une part du prix.',
+        'Plafond mensuel des dépenses réelles auprès des fournisseurs d’IA pour un utilisateur de ce forfait, en micro-USD (1 000 000 = 1,00 $). L’utilisateur qui l’atteint est bloqué jusqu’au mois suivant, même s’il lui reste des jetons. Laisser vide pour aucun plafond. Ce n’est pas le crédit connecteurs : celui-ci se définit ci-dessous comme une part du prix.',
       paygCreditPercent: 'Taux de crédit connecteurs (points de base)',
       paygCreditPercentHelp:
         'Part du prix mensuel de ce forfait convertie en crédit connecteurs. 3000 = 30 %. Un forfait à 0 $ n’accorde aucun crédit, quel que soit le taux.',
@@ -5448,6 +5496,10 @@ export const fr: TranslationDictionary = {
       orchestrationLabsHint:
         'Flux de travail multi-modèles avancés. Chacun nécessite également que l’autorisation correspondante soit accordée au rôle de l’utilisateur.',
       unlimitedPlaceholder: 'Illimité',
+      maxFileGenerationsPerDay: 'Fichiers rédigés par l’IA par jour',
+      maxFileTransformsPerDay: 'Conversions et modifications de fichiers par jour',
+      filesPerDayHint: 'Vide applique la valeur par défaut de la plateforme. 0 désactive.',
+      filesPerDayInvalid: 'Saisissez un nombre entier de 0 à 100000 ou cochez « Illimité ».',
       submitting: 'Enregistrement...',
       submitCreate: 'Créer le forfait',
       submitUpdate: 'Enregistrer les modifications',
@@ -5858,6 +5910,7 @@ export const fr: TranslationDictionary = {
         IMAGE: 'Image',
         VIDEO: 'Vidéo',
         FILE_GENERATION: 'Génération de fichier',
+        FILE_TRANSFORM: 'Conversions et modifications de fichiers',
         CODING_AGENT: 'Agent de code',
         WORKSPACE_ACTION: 'Action d’espace',
         ROUTING: 'Routage',
@@ -6084,6 +6137,7 @@ export const fr: TranslationDictionary = {
       empty: 'Aucune consommation enregistrée pour l’instant.',
       usedOfLimit: '{used} sur {limit}',
       usedUnlimited: '{used} utilisés',
+      refunded: USAGE_REFUND_TRANSLATIONS.fr,
     },
     features: {
       title: 'Fonctionnalités incluses',
@@ -6099,6 +6153,7 @@ export const fr: TranslationDictionary = {
       MEMORY: 'Mémoire',
       CONTEXT_PACKS: 'Packs de contexte',
       FILE_GENERATION: 'Fichiers rédigés par l’IA',
+      FILE_TRANSFORM: 'Conversions et modifications de fichiers',
       PLUGIN_CALLS: 'Appels de plugins',
       THREAD_GENERATION: 'Threads créés',
       DEEP_RESEARCH: 'Recherche approfondie',
@@ -6195,7 +6250,6 @@ export const fr: TranslationDictionary = {
       github: 'Dépôt GitHub',
       documentation: 'Documentation',
       getStartedHeading: 'Commencer',
-      copyright: '© {year} ClawAI · v{version}',
       socialX: 'X',
       socialLinkedin: 'LinkedIn',
       socialDiscord: 'Discord',
@@ -6422,7 +6476,7 @@ export const fr: TranslationDictionary = {
       enterprise: {
         eyebrow: 'Local d’abord et privé',
         title: 'Faites-le tourner sur votre propre matériel',
-        body: 'ClawAI est open source sous licence Apache-2.0 et fonctionne sur vos propres serveurs, avec des modèles locaux servis via Ollama ou llama.cpp et un mode de routage Local uniquement qui garde chaque requête sur du matériel que vous contrôlez. Pour les organisations, nous pouvons définir avec vous un déploiement privé sur mesure.',
+        body: 'Le code source de ClawAI peut être utilisé et auto-hébergé gratuitement, mais pas vendu, et ClawAI fonctionne sur vos propres serveurs, avec des modèles locaux servis via Ollama ou llama.cpp et un mode de routage Local uniquement qui garde chaque requête sur du matériel que vous contrôlez. Pour les organisations, nous pouvons définir avec vous un déploiement privé sur mesure.',
         point1Title: 'Fonctionne sur vos serveurs',
         point1Body:
           'Déployé dans votre centre de données ou votre cloud privé, géré par votre équipe, derrière votre pare-feu.',
@@ -6534,7 +6588,7 @@ export const fr: TranslationDictionary = {
           "décrivez une image dans la conversation où vous êtes déjà et récupérez-la dans le fil, aux côtés du prompt qui l'a produite.",
         fileGenName: 'Génération de fichiers et de documents',
         fileGenDesc:
-          "exportez n'importe quelle réponse en PDF, DOCX, CSV, HTML, Markdown, TXT ou JSON.",
+          'rédigez un nouveau fichier, convertissez ou modifiez un des vôtres, ou exportez n’importe quelle réponse en PDF, DOCX, XLSX, PPTX, HTML, Markdown, TXT ou ZIP.',
       },
       architecture: {
         title: 'Conçu comme des services indépendants, non comme un monolithe',

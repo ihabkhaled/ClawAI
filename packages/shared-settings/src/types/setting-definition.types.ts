@@ -99,6 +99,8 @@ export type DefineRegistryOptions = {
 
 export type SettingsRegistry<D extends SettingDefinitionMap = SettingDefinitionMap> = {
   readonly scope: string;
+  /** Every scope its keys belong to: its own, plus those `combineRegistries` hosts beside it. */
+  readonly scopes: readonly string[];
   /** The accessor map: `registry.settings.maxClips` is that exact, typed definition. */
   readonly settings: D;
   readonly definitions: readonly AnySettingDefinition[];

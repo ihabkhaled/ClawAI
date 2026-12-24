@@ -112,6 +112,10 @@ inside destinations is unhealthy. Both run every 15 s with four retries.
 `claw-scraper-egress` (the scraping sidecars' and the headless browser's way out) has the same 403 check. `claw-research-browser` (research-service's Chromium, ADR-292) is healthy when a TCP connect to its port 3300 succeeds. `claw-video-downloader` (live-service's
 yt-dlp) answers `GET /health` on its own port 8099. Neither is reported to the status page.
 
+`claw-convert-worker` (file-service's conversion worker) answers `GET /api/v1/health` on its own port 4023 every 15 s, plain
+HTTP inside its container. Only file-service can reach it, so file-service reports it (`services.convertWorker`) and the
+status page shows it as `convert-worker` under Files. Down means conversions are refused; uploads keep working.
+
 `claw-highlight-clamav` (the upload scanner, ADR-259) runs the image's own `clamdcheck.sh` (a `PING` answered `PONG` on
 port 3310) every 30 s with five retries and a 180 s start period (the signatures load in about a minute). It is not
 reported to the status page: an unhealthy scanner never lets a file through, it makes uploads wait, retry and then be
@@ -229,7 +233,7 @@ The `/observability` page in the frontend displays this data in a dashboard with
 
 ```bash
 # All container statuses
-./scripts/claw.sh ps
+./scripts/claw.sh status
 
 # Specific container health details
 docker inspect --format='{{json .State.Health}}' claw-chat-service | jq
@@ -322,7 +326,7 @@ After a system reboot, Docker volumes persist but containers need to start fresh
 ./scripts/claw.sh up -d
 
 # Wait for health checks
-./scripts/claw.sh ps
+./scripts/claw.sh status
 # Repeat until all show (healthy)
 ```
 

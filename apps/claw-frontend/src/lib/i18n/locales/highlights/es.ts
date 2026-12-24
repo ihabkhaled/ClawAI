@@ -1,6 +1,8 @@
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
 import { fillPluralForms } from '@/utilities/plural-forms.utility';
 
+import { highlightsTiktokEs } from './tiktok/es';
+
 export const highlightsEs: HighlightsLocaleTranslation = {
   nav: {
     highlights: 'Estudio de momentos',
@@ -555,6 +557,29 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     pastEnd: 'El video original termina en {time}.',
     noOverlap: 'El nuevo corte debe incluir parte del clip original.',
   },
+  schedule: {
+    whenLabel: 'Cuándo publicar',
+    now: 'Publicar ahora',
+    later: 'Programar',
+    publicNote: 'Los videos programados son públicos a su hora.',
+    uploadNote:
+      'Los videos se suben ahora y YouTube los publica a las horas fijadas. Después de la subida, cambia las horas en YouTube Studio. Si una subida empieza tarde, su hora se retrasa.',
+    startLabel: 'El primer video se hace público el',
+    timeZone: 'Las horas están en tu zona horaria ({zone}).',
+    gapLabel: 'Minutos entre videos',
+    gapHint: 'De 1 a {max} minutos.',
+    previewTitle: 'Horas de publicación',
+    previewHint:
+      'Puedes cambiar cualquier hora. Si cambias el inicio o el intervalo, se pierden tus cambios.',
+    timeLabel: 'Hora de publicación de {title}',
+    submit: 'Subir y programar',
+    startHint: 'Como mínimo dentro de {lead} minutos y como máximo dentro de {days} días.',
+    problems: {
+      noStart: 'Elige la fecha y la hora de inicio.',
+      gapInvalid: 'Escribe el intervalo como un número entero de minutos, 1 o más.',
+      noTime: 'Pon fecha y hora a cada video.',
+    },
+  },
   publication: {
     upload: 'Subir a YouTube',
     uploadAll: 'Subir todos a YouTube',
@@ -575,6 +600,10 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     retryUnknownConfirm: 'Volver a subir',
     retriesAt: 'Se reintenta el {time}',
     uploadedPercent: '{percent} % subido',
+    scheduled: 'Programado',
+    scheduledFor: 'Programado para {time}',
+    pauseScheduleHint:
+      'Si eliges Privado u Oculto, la programación queda en pausa. Si vuelves a Público, se recupera.',
     changeVisibility: 'Cambiar la visibilidad antes de que empiece la subida',
     automaticVisibility: 'Subida automática: {visibility}',
     actionError: 'No se pudo cambiar la subida.',
@@ -619,7 +648,11 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     callbackInvalid: 'Este enlace de acceso no es válido. Vuelve a iniciar la conexión.',
     callbackBack: 'Volver al Estudio de momentos',
   },
+  tiktok: highlightsTiktokEs.tiktok,
+  tiktokPrivacy: highlightsTiktokEs.tiktokPrivacy,
+  tiktokStatus: highlightsTiktokEs.tiktokStatus,
   admin: {
+    ...highlightsTiktokEs.admin,
     title: 'Administración del Estudio de momentos',
     description: 'Interruptores, límites, precios, la aplicación de Google y todos los trabajos.',
     loading: 'Cargando…',
@@ -683,8 +716,16 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     youtubeMaxAccountsPerUser: 'Canales de YouTube que un usuario puede conectar',
     youtubeOpenPublicationsPerUser:
       'Subidas a YouTube que un usuario puede tener en espera a la vez',
+    youtubeScheduleMaxGapMinutes: 'Subidas programadas: máximo de minutos entre dos videos',
+    youtubeScheduleMinLeadMinutes:
+      'Subidas programadas: publicación más temprana, minutos desde ahora',
+    youtubeScheduleLateLeadMinutes:
+      'Subidas programadas: mover una subida tardía cuando su hora esté así de cerca (minutos)',
+    youtubeScheduleMaxDaysAhead: 'Subidas programadas: inicio más lejano, en días',
     maxSearchesPerJob: 'Máximo de búsquedas web por trabajo',
     candidatesPerClip: 'Candidatos preseleccionados por cada clip pedido',
+    providerWordMinMatchPercent:
+      'Palabras que deben coincidir para confiar en los tiempos del proveedor (%)',
     maxCandidates: 'Máximo de candidatos preseleccionados por trabajo',
     deniedPlatforms: 'Plataformas bloqueadas',
     deniedPlatformsHint: 'Nombres de plataformas separados por comas.',
@@ -794,6 +835,7 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     defaultPlanOff: 'El plan por defecto debe seguir desactivado.',
   },
   errors: {
+    ...highlightsTiktokEs.errors,
     featureDisabled: 'El Estudio de momentos está desactivado ahora.',
     planNotAllowed: 'Tu plan no incluye trabajos nuevos.',
     policyUnavailable: 'No se pudieron leer los ajustes. Inténtalo más tarde.',
@@ -869,6 +911,13 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     youtubeDuplicate: 'Este clip ya está subido o en espera en este canal.',
     youtubeOutcomeUnknown: 'No pudimos confirmar la subida. Revisa tu canal.',
     youtubeLimit: 'Se alcanzó el límite de subida de YouTube. Se reintentará más tarde.',
+    scheduleGapTooLarge: 'Entre dos videos seguidos puede haber 60 minutos como máximo.',
+    scheduleGapTooSmall: 'Entre dos videos debe haber al menos un minuto.',
+    scheduleInPast: 'Una hora de publicación ya pasó o está demasiado cerca. Elige una posterior.',
+    scheduleTooFar: 'La programación empieza demasiado lejos. Elige una fecha anterior.',
+    scheduleNeedsPublic: 'Los videos programados deben ser públicos.',
+    scheduleTimeTaken:
+      'Ya hay otro video de este canal programado a menos de un minuto de una de estas horas. Elige otra hora.',
     youtubeRejected: 'YouTube no aceptó la subida.',
     unknown: 'Algo salió mal. Inténtalo de nuevo.',
     dailyProbeLimit: 'Hoy has comprobado demasiados enlaces de video. Inténtalo mañana.',

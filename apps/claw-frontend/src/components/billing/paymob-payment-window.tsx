@@ -80,7 +80,7 @@ export function PaymobPaymentWindow(): React.ReactElement {
   }, [elementId, isSetup, session]);
 
   return (
-    <main className="bg-background flex min-h-screen flex-col gap-4 p-4">
+    <main className="bg-background flex flex-1 flex-col gap-4 p-4">
       <h1 className="text-xl font-semibold">{t('billing.gatewayDialog.title')}</h1>
       {session === null && !error ? (
         <div className="text-muted-foreground flex items-center gap-2" role="status">

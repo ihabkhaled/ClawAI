@@ -1,3 +1,4 @@
+import { PT_FILES_FROM_CHAT_CONTENT } from '@/constants/files-from-chat-content/pt.constants';
 import { FeatureCapability } from '@/enums/feature-capability.enum';
 import type { FeaturesFlagshipDictionary } from '@/types/features-cluster.types';
 
@@ -7,8 +8,7 @@ export const PT_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
   cardSummaries: {
     [FeatureCapability.MULTIMODAL_AI]:
       'Notas de voz e de vídeo, um assistente que descreve imagens para modelos que não enxergam e um roteamento que escolhe um modelo capaz de lidar com o anexo.',
-    [FeatureCapability.FILES_FROM_CHAT]:
-      'Peça um PDF, uma planilha ou uma apresentação em linguagem natural e receba um arquivo de verdade, nomeado pelo modelo que o escreveu.',
+    [FeatureCapability.FILES_FROM_CHAT]: PT_FILES_FROM_CHAT_CONTENT.cardSummary,
     [FeatureCapability.SMART_ATTACHMENTS]:
       'Solte documentos, código, mídia ou arquivos compactados inteiros no chat; cada envio passa por antivírus e tem o texto extraído para o modelo.',
     [FeatureCapability.NARRATED_RESEARCH]:
@@ -95,62 +95,7 @@ export const PT_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
       productNote:
         'Notas de voz e de vídeo, transcrição e roteamento sensível à modalidade já estão disponíveis; o assistente de visão é um recurso de plano que o operador ativa ao atribuir um modelo assistente.',
     },
-    [FeatureCapability.FILES_FROM_CHAT]: {
-      seo: {
-        title: 'Arquivos a partir do chat: PDF, DOCX, XLSX, PPTX e ZIP',
-        description:
-          'Peça à ClawAI um documento, uma planilha, uma apresentação ou um arquivo compactado em linguagem natural e baixe um arquivo de verdade em um de dez formatos, nomeado e resumido pelo modelo.',
-        keywords: ['gerar PDF com IA', 'criar planilha com IA', 'gerador de PowerPoint com IA'],
-      },
-      eyebrow: 'Recurso',
-      title: 'Arquivos a partir do chat',
-      summary:
-        'Diga «transforme isto em PDF» ou «coloque isso em uma planilha» e a ClawAI entrega um arquivo, não um bloco de texto para copiar. O modelo escreve o conteúdo, um adaptador de formato monta o arquivo e o resultado fica na conversa, pronto para baixar.',
-      sections: [
-        {
-          id: 'ten-formats-from-plain-language',
-          heading: 'Dez formatos de arquivo a partir de um pedido em linguagem natural',
-          paragraphs: [
-            'Um pedido como «crie um PDF deste plano» ou «exporte a tabela como CSV» é reconhecido e enviado para a geração de arquivos. Os formatos aceitos são PDF, DOCX, XLSX, PPTX, ZIP, HTML, Markdown, texto simples, CSV e JSON — cada um montado por seu próprio adaptador, para que uma planilha tenha células de verdade e uma apresentação tenha slides de verdade, e não uma única página comprida.',
-          ],
-        },
-        {
-          id: 'named-by-the-model',
-          heading: 'Nomeado e resumido pelo modelo que o escreveu',
-          paragraphs: [
-            'Em vez de «documento (3).pdf», o modelo dá a cada arquivo um título descritivo de até 120 caracteres e um resumo de uma frase, que aparecem no cartão do arquivo no chat. Títulos em árabe, chinês, hindi ou qualquer outra escrita são mantidos como foram escritos, sem transliteração.',
-            'À parte disso, qualquer resposta pode ser exportada com um clique como Markdown, TXT, HTML, DOCX, PDF, XLSX, PPTX ou ZIP. Essas exportações convertem uma resposta que você já tem, por isso nunca contam para a sua cota diária de arquivos.',
-          ],
-        },
-        {
-          id: 'downloads-and-allowances',
-          heading: 'Downloads privados e uma cota diária em todos os planos',
-          paragraphs: [
-            'Só a pessoa que criou um arquivo pode baixá-lo, por meio de um link autenticado. O download fica disponível por uma hora; depois disso, você pode reconstruir o mesmo arquivo de graça ou pedir ao modelo que o gere novamente com conteúdo novo.',
-            'Todos os planos, incluindo o Free, têm uma cota diária de arquivos escritos por IA definida pelo operador, e os níveis mais altos a aumentam ou removem o limite. Sua cota de uso normal também se aplica à escrita em si, e vale o limite que for atingido primeiro.',
-          ],
-        },
-      ],
-      faq: [
-        {
-          question: 'Quais formatos de arquivo a ClawAI consegue criar?',
-          answer:
-            'Dez: PDF, DOCX, XLSX, PPTX, ZIP, HTML, Markdown, texto simples, CSV e JSON. A exportação de respostas cobre oito deles — Markdown, TXT, HTML, DOCX, PDF, XLSX, PPTX e ZIP.',
-        },
-        {
-          question: 'Por que meu link de download parou de funcionar?',
-          answer:
-            'Os arquivos gerados ficam disponíveis para download por uma hora. Depois disso, abra o cartão do arquivo e reconstrua-o — o mesmo conteúdo, sem custo — ou peça ao modelo que o gere de novo se quiser que ele seja reescrito.',
-        },
-        {
-          question: 'Existe um limite de quantos arquivos posso gerar?',
-          answer:
-            'Sim, uma cota diária por plano definida pelo operador, e ela também está disponível no Free. Exportar uma resposta que você já tem não conta para essa cota.',
-        },
-      ],
-      productNote:
-        'A geração de arquivos é um serviço próprio, com um adaptador por formato e sua própria superfície de medição (FILE_GENERATION), separada do uso comum do chat.',
-    },
+    [FeatureCapability.FILES_FROM_CHAT]: PT_FILES_FROM_CHAT_CONTENT.page,
     [FeatureCapability.SMART_ATTACHMENTS]: {
       seo: {
         title: 'Anexos inteligentes: arquivos compactados, mídia e antivírus',
@@ -525,7 +470,7 @@ export const PT_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'voices-and-billing',
           heading: 'Vozes, disponibilidade e cobrança',
           paragraphs: [
-            'As vozes vêm de modelos de conversão de texto em fala do Gemini ou da OpenAI, escolhidos pelo operador. A leitura em voz alta é um recurso de plano; se nenhuma voz tiver sido atribuída, o botão avisa isso em vez de falhar em silêncio. Os trechos que falham na geração não são cobrados.',
+            'As vozes vêm de modelos de conversão de texto em fala do Grok (xAI) e do Gemini (Google). O Grok lê primeiro e, se não puder responder, o Gemini lê no lugar dele. Escolher uma voz do Gemini nas configurações coloca o Gemini em primeiro, e o operador pode mudar a ordem. A leitura em voz alta é um recurso de plano; se nenhuma voz estiver disponível, o botão avisa isso em vez de falhar em silêncio. Os trechos que falham na geração não são cobrados.',
           ],
         },
       ],
@@ -533,7 +478,7 @@ export const PT_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: 'A leitura em voz alta usa a voz do meu navegador?',
           answer:
-            'Não. A fala é gerada no servidor por um modelo de conversão de texto em fala do Gemini ou da OpenAI, então soa igual em qualquer dispositivo e navegador.',
+            'Não. A fala é gerada no servidor por um modelo de voz do Grok ou do Gemini, então não depende da voz embutida no seu dispositivo ou navegador.',
         },
         {
           question: 'Ela consegue ler uma resposta muito longa?',
@@ -569,7 +514,7 @@ export const PT_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'providers-and-fallback',
           heading: 'Vários provedores por trás de um único pedido',
           paragraphs: [
-            'Os pedidos de imagem podem ser atendidos por modelos de imagem do Gemini, pelo gpt-image-1 da OpenAI, pelo Grok Imagine da xAI ou por modelos Stable Diffusion locais (SDXL-Turbo e um fluxo do ComfyUI) rodando no seu próprio hardware. Se o provedor escolhido falhar, o pedido passa para o próximo — primeiro nuvem, depois local — em vez de devolver um erro.',
+            'Os pedidos de imagem podem ser atendidos por modelos de imagem do Gemini, pelo gpt-image-2.6 da OpenAI, pelo Grok Imagine da xAI ou por modelos Stable Diffusion locais (SDXL-Turbo e um fluxo do ComfyUI) rodando no seu próprio hardware. Se o provedor escolhido falhar, o pedido passa para o próximo — primeiro nuvem, depois local — em vez de devolver um erro.',
             'Se você mesmo escolher um modelo de imagem específico, é esse modelo que será usado, mesmo quando o prompt não contém uma palavra-chave óbvia de imagem.',
           ],
         },
@@ -584,7 +529,7 @@ export const PT_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'prompts-sizes-and-edits',
           heading: 'Prompts, tamanhos e edições',
           paragraphs: [
-            'Os prompts podem ter até 4.000 caracteres, e as imagens podem ser pedidas em tamanhos de 256 a 4.096 pixels. Anexe uma imagem de referência de até 25 MB para editar uma imagem existente em vez de começar do zero. A geração de imagens é um recurso dos planos pagos e é medida em sua própria superfície, separada dos tokens de chat.',
+            'Os prompts podem ter até 4.000 caracteres. Uma imagem começa em 256 pixels de lado e o lado maior pode chegar a 2.048 pixels, um limite que o operador pode aumentar. Anexe uma imagem de referência de até 25 MB para editar uma imagem existente em vez de começar do zero. Os planos pagos incluem a geração de imagens e no plano Free ela fica aberta enquanto você tiver crédito pré-pago por uso. É medida separadamente dos tokens de chat.',
           ],
         },
       ],
@@ -592,7 +537,7 @@ export const PT_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: 'Quais modelos geram as imagens?',
           answer:
-            'Modelos de imagem do Gemini, o gpt-image-1 da OpenAI, o Grok Imagine da xAI e modelos Stable Diffusion locais. Quais deles estão disponíveis depende do que o operador configurou.',
+            'Modelos de imagem do Gemini, o gpt-image-2.6 da OpenAI, o Grok Imagine da xAI e modelos Stable Diffusion locais. Quais deles estão disponíveis depende do que o operador configurou.',
         },
         {
           question: 'Posso editar uma imagem que já tenho?',
@@ -602,7 +547,7 @@ export const PT_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: 'A geração de imagens está disponível no plano gratuito?',
           answer:
-            'A geração de imagens é um recurso dos planos pagos e é medida separadamente do chat. A página de preços mostra quais planos a incluem.',
+            'Os planos pagos a incluem. No plano Free ela é liberada enquanto você tiver crédito pré-pago por uso, e cada imagem é paga com esse crédito.',
         },
       ],
       productNote:
@@ -642,7 +587,7 @@ export const PT_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           id: 'what-you-can-make',
           heading: 'Imagens, vídeo e áudio',
           paragraphs: [
-            'As imagens vêm de modelos Gemini, OpenAI ou xAI, o vídeo do Veo ou do Grok Imagine, e o áudio como fala (vozes da OpenAI ou do Gemini) ou peças curtas de música (Gemini Lyria). Os modelos disponíveis dependem do que o operador conectou. Um modelo de chat pode indicar um modelo, mas só da lista conhecida da plataforma; qualquer outro volta ao padrão.',
+            'As imagens vêm de modelos Gemini, OpenAI ou xAI, os clipes curtos de vídeo do Google (Veo ou Gemini Omni) ou do Grok Imagine, e o áudio como fala (vozes do Grok ou do Gemini) ou peças curtas de música (Google Lyria). Os modelos disponíveis dependem do que o operador conectou. Um modelo de chat pode indicar um modelo, mas só da lista conhecida da plataforma; qualquer outro volta ao padrão.',
           ],
         },
         {
@@ -650,6 +595,13 @@ export const PT_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           heading: 'Espera, limites e custo',
           paragraphs: [
             'A geração é medida como qualquer outra: usa a franquia do seu plano ou o crédito pré-pago por uso, e é recusada se nenhum dos dois cobrir. Um turno que cria mídia não é transmitido palavra por palavra, porque o modelo precisa esperar o resultado. Uma resposta pode criar até dois itens e uma mensagem até três na visão Comparar, cada um com espera limitada.',
+          ],
+        },
+        {
+          id: 'provider-tools',
+          heading: 'As ferramentas de busca e código da própria OpenAI',
+          paragraphs: [
+            'Nos planos pagos, alguns modelos GPT também podem usar, ao responder, a busca na web ou a ferramenta de código da própria OpenAI. Cada uso é pago com o seu crédito. Quando o Research já fez a busca, ela não é repetida. Essas ferramentas não são usadas em conversas apenas locais ou com prioridade de privacidade, nem pelo agente de programação.',
           ],
         },
       ],

@@ -5,6 +5,7 @@ import {
   ATTACHMENT_POINTER_EARLIER,
   ATTACHMENT_POINTER_LEAD,
   ATTACHMENT_POINTER_MARKER,
+  ATTACHMENT_POINTER_NO_FILE_WORK,
   ATTACHMENT_POINTER_UNDESCRIBED_IMAGES,
   ATTACHMENT_POINTER_UNREADABLE,
   CANNOT_VIEW_ATTACHMENT_PATTERN,
@@ -178,6 +179,9 @@ export function buildAttachmentTurnPointer(context: AttachmentPointerContext): s
   }
   if (hasEarlier) {
     lines.push(ATTACHMENT_POINTER_EARLIER);
+  }
+  if (context.writesFile !== true && context.visionHelperCall !== true) {
+    lines.push(ATTACHMENT_POINTER_NO_FILE_WORK);
   }
   return lines.join('\n');
 }

@@ -12,7 +12,7 @@ E2E tests require the full development environment running:
 ./scripts/claw.sh up -d
 
 # Wait for all services to be healthy
-./scripts/claw.sh ps
+./scripts/claw.sh status
 # All should show (healthy)
 ```
 
@@ -383,7 +383,7 @@ Before releasing, manually verify these flows:
 ### Check Service Logs
 
 ```bash
-./scripts/claw.sh logs --since 5m chat-service routing-service
+for c in claw-chat-service-1 claw-routing-service; do docker logs --since 5m "$c" 2>&1; done
 ```
 
 ### Check Database State

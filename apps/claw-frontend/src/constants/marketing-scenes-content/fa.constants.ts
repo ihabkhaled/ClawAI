@@ -53,8 +53,8 @@ export const FA_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'ابزارهایتان را وصل کنید تا هوش مصنوعی با آن‌ها کار کند.',
     },
     [MarketingSceneId.BILLING_PLANS]: {
-      alt: 'صفحه صورتحساب با طرح‌های موجود و طرح فعلی.',
-      caption: 'طرح‌های روشن، و همیشه می‌دانید کدام را دارید.',
+      alt: 'صفحهٔ صورت‌حساب که طرح‌ها را با قیمت و محدودیت‌هایشان نشان می‌دهد.',
+      caption: 'طرح‌های روشن، با قیمت و محدودیت در کنار هم.',
     },
     [MarketingSceneId.PLAN_OVERVIEW]: {
       alt: 'صفحه طرح که نشان می‌دهد طرح شما چه چیزهایی دارد و چقدر از آن را مصرف کرده‌اید.',
@@ -84,10 +84,6 @@ export const FA_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: 'کارت یک تور کوتاه محصول روی صفحه گفتگو که به یکی از قابلیت‌ها اشاره می‌کند.',
       caption: 'یک تور کوتاه شما را با برنامه آشنا می‌کند.',
     },
-    [MarketingSceneId.DASHBOARD]: {
-      alt: 'داشبورد ClawAI با نمایی کلی از فعالیت و مصرف اخیر شما.',
-      caption: 'فضای کاری شما در یک نگاه.',
-    },
     [MarketingSceneId.OBSERVABILITY_CONSUMPTION]: {
       alt: 'نمای رصد برای مدیر در زبانه مصرف، با نمودارهایی از میزان استفاده از مدل‌ها.',
       caption: 'مدیران مصرف را در نمودارها می‌بینند.',
@@ -95,10 +91,6 @@ export const FA_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
     [MarketingSceneId.MOBILE_CHAT]: {
       alt: 'یک گفتگوی ClawAI روی صفحه تلفن همراه.',
       caption: 'همان گفتگو، روی تلفن شما.',
-    },
-    [MarketingSceneId.MOBILE_DASHBOARD]: {
-      alt: 'داشبورد ClawAI روی صفحه تلفن همراه.',
-      caption: 'داشبورد شما روی صفحه کوچک هم جا می‌شود.',
     },
     [MarketingSceneId.LINKS_WATCHED_VIDEO]: {
       alt: 'گفت‌وگویی در ClawAI با پیوند YouTube به ویدیوی NASA دربارهٔ گرفتگی، تصویر بندانگشتی و مدت آن، گزارش خواندن، دانلود و پیاده‌سازی گفتار، و پاسخی که پویانمایی‌ها را با زمان‌ها شرح می‌دهد.',
@@ -108,6 +100,14 @@ export const FA_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
     [MarketingSceneId.LINKS_CAPTIONS_ANSWER]: {
       alt: 'گفت‌وگویی در ClawAI با پیوند YouTube و خلاصه‌ای زمان‌دار دربارهٔ ماه‌گرفتگی که می‌گوید ویدیو دانلود نشده و متن از پیاده‌سازی گفتار و توضیحات آن آمده است.',
       caption: 'خلاصه می‌تواند از زیرنویس و توضیحات به دست آید، بدون دانلود ویدیو.',
+    },
+    [MarketingSceneId.FILES_CONVERTED]: {
+      alt: 'گفتگویی در ClawAI که دو فایل PDF به درخواست «merge both» پیوست شده و پاسخ یک PDF آماده است با دکمه‌های باز کردن و دانلود.',
+      caption: 'دو PDF پیوست کنید، بخواهید ادغام شوند و یک فایل بگیرید.',
+    },
+    [MarketingSceneId.FILES_SCAN_TO_SHEET]: {
+      alt: 'گفتگویی در ClawAI که عکس یک جدول چاپی به درخواست «to excel» پیوست شده و پاسخ صفحه‌گسترده آماده است با دکمهٔ دانلود و یادداشتی که سلول‌های نیازمند بررسی را نام می‌برد.',
+      caption: 'از جدول عکس بگیرید، اکسل بخواهید و ببینید کدام سلول‌ها را باید بررسی کنید.',
     },
   },
 };

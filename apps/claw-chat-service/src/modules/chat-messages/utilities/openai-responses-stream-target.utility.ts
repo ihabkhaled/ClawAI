@@ -1,5 +1,6 @@
 import { OPENAI_RESPONSES_PATH } from '../constants/openai-responses.constants';
 import type { OpenAiChatRequest } from '../types/execution.types';
+import type { VendorServerTools } from '../types/vendor-server-tools.types';
 import type { OpenAiResponsesStreamTarget } from '../types/openai-responses-stream.types';
 import type { StreamToolCallPayload } from '../types/provider-stream.types';
 import { createReasoningAwareResponsesTranslator } from './openai-responses-reasoning.utility';
@@ -13,11 +14,12 @@ export function openAiStreamTarget(
   model: string,
   baseUrl: string,
   body: OpenAiChatRequest,
+  serverTools?: VendorServerTools,
 ): OpenAiResponsesStreamTarget {
-  return needsOpenAiResponsesApi(provider, model, body)
+  return needsOpenAiResponsesApi(provider, model, body, serverTools)
     ? {
         url: `${baseUrl}${OPENAI_RESPONSES_PATH}`,
-        body: toOpenAiResponsesRequest(body),
+        body: toOpenAiResponsesRequest(body, serverTools),
         translateEvent: createReasoningAwareResponsesTranslator(),
       }
     : { url: `${baseUrl}/chat/completions`, body };

@@ -29,7 +29,7 @@ export default function ConsensusPage(): React.ReactElement {
     setPrompt,
     handleToggleModel,
     handleSend,
-    isPending,
+    isRunning,
     canSubmit,
     selectionError,
     synthesisMessage,
@@ -62,9 +62,9 @@ export default function ConsensusPage(): React.ReactElement {
         />
       }
       onSubmit={handleSend}
-      submitLabel={isPending ? t('consensus.running') : t('consensus.sendPrompt')}
+      submitLabel={isRunning ? t('consensus.running') : t('consensus.sendPrompt')}
       isSubmitDisabled={!canSubmit}
-      isPending={isPending}
+      isPending={isRunning}
       hasProgress={hasProgress}
       stages={stages}
       narration={narration}

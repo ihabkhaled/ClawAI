@@ -37,7 +37,7 @@ export function ComposerResearchChip(props: ComposerResearchChipProps): React.Re
           className="touch:h-11 h-9 max-w-[9rem] shrink-0 gap-1.5 rounded-full px-2.5 text-xs"
         >
           <Globe className="text-primary size-3.5 shrink-0" aria-hidden="true" />
-          <span className="truncate">{modeLabel}</span>
+          <span className="truncate max-sm:sr-only">{modeLabel}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent

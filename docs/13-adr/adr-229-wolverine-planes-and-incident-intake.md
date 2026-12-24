@@ -216,6 +216,39 @@ Where the plan and the code disagree. Each is reflected in the decisions above.
 8. **Throttler bypass.** The shared throttler skips any request carrying the inter-service token. The plan does not mention it.
    The intake must not depend on that throttler.
 
+## Update 2026-12-23: what B4 built
+
+The intake service exists (`apps/claw-incident-service`), off by default in production and behind the kill switches. Review fixes
+the same day: switching it off keeps the service up (a stopped service keeps expired data and can lose an erasure), the lookup of
+a signing key is charged first, a refused admin call is audited (`ADMIN_DENIED`), `ingest` and `uploads` both gate the intake,
+the sweep also deletes replaced and revoked keys, and the sweep and body-read limits are registry settings. See the
+[service guide](../04-backend/service-guide-incident.md).
+
+## Update 2026-12-24: fix requests (REQ-HEAL-001)
+
+The owner decided to collect reports **and** let our own agent prepare a tested fix that waits for review. Decision 1
+holds: the service only keeps the state of a fix request; the work runs in a runner a person starts (`tools/healing`).
+
+- **Changed from decision 6, why and what it costs.** No separate healer VM and no pull-only route yet: a person starts
+  the runner on their own computer. It claims, asks whether to stop, and returns a result through three routes under
+  `/api/v1/internal/` with its own secret (`INCIDENT_HEAL_TOKEN`), not the inter-service token.
+- **The agent never runs on that computer.** Each attempt is a throwaway container with no network, no host folder, no
+  credential, a normal user and memory, processor, process and time limits. It gets a fresh copy of the committed code.
+  Its only way out is the runner, which adds the ClawAI credential outside the container and passes only the routes a
+  coding run needs, with one model and a limited number of calls. The result is a patch file and the test output of a
+  second, clean container. Nothing applies, commits or pushes it. The cost: the person must build an image, and the
+  diff is a file instead of a change in Source Control.
+- Rejected on review (2026-12-24): the first design ran the headless agent on the host in the main folder, guarded by a
+  command sandbox, a repository allow list and a block file. The agent itself runs git and commands, so a hostile report
+  could still have reached the person's computer and credentials.
+- Before: nothing turned an incident into work. After: at most one request per group, one claimed at a time, proposed only
+  when a runner asks, the switch `repair_jobs` is ON and enough enrolled accounts reported it; each claim reserves money
+  under a daily cap, and an admin can stop a running attempt.
+- Rejected: the service starting the runner (breaks invariant 3); the inter-service token for the runner (one leak would
+  open every internal route); giving the container the ClawAI token with an allow-listed network (hostile test code could
+  use the whole account). The separate VM stays the target before any unattended run.
+- Runbook: [runbook-self-healing](../11-runbooks/runbook-self-healing.md).
+
 ## What would make this stale
 
 - A second consumer of the incident store outside claw-incident-service, or a need to merge it back into another service.

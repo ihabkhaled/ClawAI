@@ -34,14 +34,38 @@ describe('public launch page content', () => {
       for (const slug of LAUNCH_SLUGS) {
         const page = localePages[slug];
         expect(page.eyebrow.trim().length).toBeGreaterThan(0);
-        // Four core sections; the privacy page also carries its YouTube and Google sign-in section.
-        const expectedSections = slug === 'privacy' ? 5 : 4;
+        // Four core sections; the privacy page also carries its TikTok and YouTube sections.
+        const expectedSections = slug === 'privacy' ? 6 : 4;
         expect(page.sections).toHaveLength(expectedSections);
         // Dense scripts (zh, ja, …) say the same in far fewer characters: same floor as the commerce check.
         const minimum = DENSE_SCRIPT_LOCALES.has(locale) ? 60 : 120;
         expect(page.sections.every((section) => section.body.length > minimum)).toBe(true);
         expect(new Set(page.sections.map((section) => section.id)).size).toBe(expectedSections);
       }
+    }
+  });
+
+  it('says on the terms page, in every locale, that the source code has its own licence', () => {
+    const forbidsSelling: Readonly<Record<Locale, string>> = {
+      [Locale.EN]: 'may not be sold',
+      [Locale.AR]: 'ولا يجوز بيعها',
+      [Locale.DE]: 'nicht verkauft werden',
+      [Locale.ES]: 'no puede venderse',
+      [Locale.FA]: 'فروش آن مجاز نیست',
+      [Locale.FR]: 'ne peut pas être vendu',
+      [Locale.HI]: 'बेचा नहीं जा सकता',
+      [Locale.IT]: 'non si può vendere',
+      [Locale.JA]: '販売はできず',
+      [Locale.PT]: 'não pode ser vendido',
+      [Locale.RU]: 'нельзя продавать',
+      [Locale.TH]: 'ห้ามนำไปขาย',
+      [Locale.ZH]: '不得出售',
+    };
+
+    for (const locale of Object.values(Locale)) {
+      const [service] = PUBLIC_LAUNCH_CONTENT_BY_LOCALE[locale].terms.sections;
+      expect(service?.id).toBe('service');
+      expect(service?.body, locale).toContain(forbidsSelling[locale]);
     }
   });
 

@@ -12,6 +12,7 @@ import { useAdminPluginCatalog } from '../use-admin-plugin-catalog';
 import { useAdminPluginSettings } from '../use-admin-plugin-settings';
 import { useAdminPluginsPage } from '../use-admin-plugins-page';
 
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
 vi.mock('@/lib/i18n', () => ({
   useTranslation: () => ({ t: (key: string) => key, locale: 'en', dir: 'ltr' }),
 }));
@@ -124,6 +125,14 @@ describe('useAdminPluginSettings', () => {
     expect(result.current.draft).toEqual({ 'userServers.enabled': true, 'loop.maxRounds': '5' });
     expect(result.current.isDirty).toBe(false);
     expect(result.current.saved).toBe(false);
+  });
+
+  it('gives every setting its admin text, with a unit for a number and none for a flag', async () => {
+    const { result } = render(() => useAdminPluginSettings());
+    await waitFor(() => expect(result.current.settings).toHaveLength(2));
+    expect(Object.keys(result.current.texts)).toEqual(['userServers.enabled', 'loop.maxRounds']);
+    expect(result.current.texts['userServers.enabled']?.unit).toBeNull();
+    expect(result.current.texts['loop.maxRounds']?.unit).not.toBeNull();
   });
 
   it('saves only the changed values and then reports saved', async () => {

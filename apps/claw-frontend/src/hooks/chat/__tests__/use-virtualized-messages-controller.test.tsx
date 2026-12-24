@@ -72,6 +72,28 @@ describe('useVirtualizedMessagesController', () => {
     expect(result.current.initialTopMostItemIndex).toBe(1);
   });
 
+  it('keeps the footer component the same function while what it shows changes', () => {
+    const { result, rerender } = renderHook(
+      ({ narrationCount }: { narrationCount: number }) =>
+        useVirtualizedMessagesController(
+          makeParams({
+            isWaitingForResponse: true,
+            narration: Array.from({ length: narrationCount }, (_, index) => ({
+              id: `n${String(index)}`,
+              text: 'step',
+            })) as never,
+          }),
+        ),
+      { initialProps: { narrationCount: 1 } },
+    );
+    const before = result.current.footerContent;
+    const contextBefore = result.current.footerContext;
+    rerender({ narrationCount: 2 });
+    // A new function here would unmount the footer, and a connect card in the middle of a sign-in would forget it.
+    expect(result.current.footerContent).toBe(before);
+    expect(result.current.footerContext).not.toBe(contextBefore);
+  });
+
   it('handleFollowOutput returns smooth at-bottom and false otherwise', () => {
     const { result } = renderHook(() => useVirtualizedMessagesController(makeParams()));
     expect(result.current.handleFollowOutput(true)).toBe('smooth');

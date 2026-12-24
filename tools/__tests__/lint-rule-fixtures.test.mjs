@@ -220,7 +220,7 @@ test('no workspace depends on ESLint, and no ESLint config is left', () => {
 
 test('every rule an Oxlint config switches on has a fixture, and Oxlint flags it', async () => {
   const setups = await lintSetups();
-  assert.equal(setups.flatMap((s) => s.names).length, 32);
+  assert.equal(setups.flatMap((s) => s.names).length, 36);
   const { problems, units } = await checkCoverage(setups);
   assert.ok(units.length > 200);
   assert.deepEqual(problems, []);

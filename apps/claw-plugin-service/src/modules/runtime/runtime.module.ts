@@ -7,6 +7,7 @@ import { InstallsModule } from '../installs/installs.module';
 import { McpServersModule } from '../mcp-servers/mcp-servers.module';
 import { OAuthTokensModule } from '../oauth/oauth-tokens.module';
 import { OwnServersChatModule } from '../own-servers-chat/own-servers-chat.module';
+import { RunLedgerModule } from '../run-ledger/run-ledger.module';
 import { RuntimeSettingsModule } from '../runtime-settings/runtime-settings.module';
 import { DatetimeMathAdapter } from './adapters/datetime-math.adapter';
 import { WeatherAdapter } from './adapters/weather.adapter';
@@ -17,6 +18,9 @@ import { AdapterRegistryManager } from './managers/adapter-registry.manager';
 import { BuiltinExecutorManager } from './managers/builtin-executor.manager';
 import { CallLimiterManager } from './managers/call-limiter.manager';
 import { ConsentGateManager } from './managers/consent-gate.manager';
+import { InstallToolsManager } from './managers/install-tools.manager';
+import { McpToolSnapshotManager } from '../mcp-servers/managers/mcp-tool-snapshot.manager';
+import { InstallToolsRepository } from './repositories/install-tools.repository';
 import { InvocationAuditManager } from './managers/invocation-audit.manager';
 import { InvokeTargetManager } from './managers/invoke-target.manager';
 import { McpExecutorManager } from './managers/mcp-executor.manager';
@@ -37,8 +41,10 @@ import { PluginResolveService } from './services/plugin-resolve.service';
     OAuthTokensModule,
     OwnServersChatModule,
     PluginEventsModule,
+    RunLedgerModule,
     RuntimeSettingsModule,
   ],
+  exports: [InstallToolsManager],
   controllers: [PluginInvokeController, PluginInternalController],
   providers: [
     PluginInvokeService,
@@ -58,6 +64,9 @@ import { PluginResolveService } from './services/plugin-resolve.service';
     DatetimeMathAdapter,
     InvokeTargetsRepository,
     InvocationAuditRepository,
+    InstallToolsManager,
+    InstallToolsRepository,
+    McpToolSnapshotManager,
   ],
 })
 export class RuntimeModule {}

@@ -44,6 +44,14 @@ export const RUNTIME_V2_JSON_KEY_CHARACTERS = 120;
 export const RUNTIME_V2_JSON_STRING_CHARACTERS = 65_536;
 export const RUNTIME_V2_PROMPT_BYTES = 32_768;
 export const RUNTIME_V2_STEERING_BYTES = 32_768;
+// invariant(security): the hard ceiling of the optional workspace-context field on a run start. The schema refuses
+// anything larger before the live setting (`chat.runtimeV2WorkspaceContextMaxBytes`) is read, so no setting value
+// can ever admit more than this; it equals the setting's own maximum. Untrusted client text must stay bounded.
+export const RUNTIME_V2_WORKSPACE_CONTEXT_CEILING_BYTES = 1_048_576;
+// invariant(wire): the longest research provider id, the same 64 the ordinary message route accepts.
+export const RUNTIME_V2_RESEARCH_PROVIDER_ID_MAX = 64;
+// invariant(wire): the longest client intent label, the same 20,000 the ordinary message route accepts.
+export const RUNTIME_V2_CLIENT_INTENT_MAX = 20_000;
 export const RUNTIME_V2_ARGUMENT_BYTES = 262_144;
 export const RUNTIME_V2_TOOL_CATALOG_BYTES = 2_097_152;
 export const RUNTIME_V2_TOOL_CATALOG_ENTRIES = 256;
@@ -83,3 +91,16 @@ export const RUNTIME_V2_RESULT_STATUSES = [
  * unbounded context cost decided by the client.
  */
 export const RUNTIME_V2_MAX_FILE_IDS = 10;
+
+// invariant(security): the risk classes a read-only run may use. `inspect` reads the workspace and `database-read`
+// reads a database; every other class (workspace-write, external-write, network, process, git-mutate, database-write,
+// browser, elevation, publish, destructive) can change something or leave the machine, so read-only refuses it. A
+// definition qualifies only when EVERY class it declares is in this list. Adding a class here widens what a read-only
+// run can do, so it needs a security review, never a setting.
+export const RUNTIME_V2_READ_ONLY_RISK_CLASSES: readonly (typeof RUNTIME_V2_RISK_CLASSES)[number][] =
+  ['inspect', 'database-read'];
+
+// invariant(security): the untrusted workspace context may take at most this share of the input room the model window leaves
+// after the answer's reserve; the rest stays for the task, the tool trail and the system prompt. A design ratio, not
+// a business number: it only decides how a context too large for the window is cut.
+export const RUNTIME_V2_WORKSPACE_CONTEXT_WINDOW_SHARE = 0.5;

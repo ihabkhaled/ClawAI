@@ -54,6 +54,42 @@ describe('buildThreadMarkdown', () => {
     expect(markdown).toContain('Because it was cheapest.');
   });
 
+  it('keeps what a file reply says, which the chat shows above the file card', () => {
+    const content = 'Here is report.pdf. I used report.docx from earlier in this chat.';
+    const markdown = buildThreadMarkdown({
+      title: 'T',
+      exportedAt: EXPORTED_AT,
+      messages: [
+        message({
+          role: MessageRole.ASSISTANT,
+          content,
+          metadata: { fileTurn: {}, fileTransform: { results: [{ ok: true }] } },
+        }),
+      ],
+    });
+
+    expect(markdown).toContain(content);
+  });
+
+  it('writes "File tools" for a platform file reply, never CLAW / file-turn', () => {
+    const markdown = buildThreadMarkdown({
+      title: 'T',
+      exportedAt: EXPORTED_AT,
+      messages: [
+        message({ role: MessageRole.ASSISTANT, provider: 'CLAW', model: 'file-turn' }),
+        message({
+          id: 'm3',
+          role: MessageRole.ASSISTANT,
+          provider: 'FILE_GENERATION',
+          model: 'auto',
+        }),
+      ],
+    });
+
+    expect(markdown).toContain('## Assistant — File tools');
+    expect(markdown).not.toMatch(/CLAW|file-turn|FILE_GENERATION|auto/u);
+  });
+
   it('omits the attribution entirely when there is none, rather than printing an empty dash', () => {
     const markdown = buildThreadMarkdown({
       title: 'T',

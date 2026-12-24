@@ -32,6 +32,11 @@ describe('UsageViewService', () => {
         .mockResolvedValueOnce(125)
         .mockResolvedValueOnce(900)
         .mockResolvedValueOnce(2400),
+      sumRefundedTokens: vi
+        .fn()
+        .mockResolvedValueOnce(40)
+        .mockResolvedValueOnce(40)
+        .mockResolvedValueOnce(40),
     };
     const users = {
       findUserById: vi.fn().mockResolvedValue({ role: 'USER', activePlanId: 'plan-1' }),
@@ -85,13 +90,16 @@ describe('UsageViewService', () => {
       fromDate: '2026-08-01',
       throughDate: '2026-08-01',
     });
-    expect(result.day).toMatchObject({ used: 125, remaining: 875 });
+    expect(result.day).toMatchObject({ used: 125, remaining: 875, refunded: 40 });
     expect(result.week).toMatchObject({ used: 900, remaining: 4100 });
     expect(result.month).toMatchObject({ used: 2400, remaining: 17_600 });
   });
 
   it('shows durable observed operation counts for a user without a plan', async () => {
-    const ledger = { sumTotalTokens: vi.fn().mockResolvedValue(0) };
+    const ledger = {
+      sumTotalTokens: vi.fn().mockResolvedValue(0),
+      sumRefundedTokens: vi.fn().mockResolvedValue(0),
+    };
     const users = {
       findUserById: vi.fn().mockResolvedValue({ role: 'USER', activePlanId: null }),
     };
@@ -128,7 +136,10 @@ describe('UsageViewService', () => {
   });
 
   it('does not expose an assigned commercial-plan limit in the admin usage view', async () => {
-    const ledger = { sumTotalTokens: vi.fn().mockResolvedValue(321) };
+    const ledger = {
+      sumTotalTokens: vi.fn().mockResolvedValue(321),
+      sumRefundedTokens: vi.fn().mockResolvedValue(0),
+    };
     const users = {
       findUserById: vi.fn().mockResolvedValue({ role: 'ADMIN', activePlanId: 'plan-team' }),
     };
@@ -183,7 +194,10 @@ describe('UsageViewService Thread allowance row', () => {
     );
     const snapshot = vi.fn().mockResolvedValue(allowanceRow);
     const service = new UsageViewService(
-      { sumTotalTokens: vi.fn().mockResolvedValue(0) } as never,
+      {
+        sumTotalTokens: vi.fn().mockResolvedValue(0),
+        sumRefundedTokens: vi.fn().mockResolvedValue(0),
+      } as never,
       { findUserById: vi.fn().mockResolvedValue({ role: 'USER', activePlanId: 'p' }) } as never,
       { findEffectiveForUser: vi.fn().mockResolvedValue(plan) } as never,
       { evaluate } as never,
@@ -203,7 +217,10 @@ describe('UsageViewService Thread allowance row', () => {
     const evaluate = vi.fn().mockResolvedValue({ feature: PlanFeatureKey.WEB_SEARCH });
     const evaluateObserved = vi.fn().mockResolvedValue({ feature: PlanFeatureKey.WEB_SEARCH });
     const service = new UsageViewService(
-      { sumTotalTokens: vi.fn().mockResolvedValue(0) } as never,
+      {
+        sumTotalTokens: vi.fn().mockResolvedValue(0),
+        sumRefundedTokens: vi.fn().mockResolvedValue(0),
+      } as never,
       { findUserById: vi.fn().mockResolvedValue({ role: 'ADMIN', activePlanId: null }) } as never,
       { findEffectiveForUser: vi.fn() } as never,
       { evaluate, evaluateObserved } as never,
@@ -224,10 +241,36 @@ describe('UsageViewService Thread allowance row', () => {
     });
   });
 
+  // The release before this one knows the value but hides it, so a filter left behind by a merge must fail here.
+  it('shows both daily file counts: written by AI and made without it', async () => {
+    const evaluateObserved = vi.fn(({ feature }) => Promise.resolve({ feature }));
+    const service = new UsageViewService(
+      {
+        sumTotalTokens: vi.fn().mockResolvedValue(0),
+        sumRefundedTokens: vi.fn().mockResolvedValue(0),
+      } as never,
+      { findUserById: vi.fn().mockResolvedValue({ role: 'ADMIN', activePlanId: null }) } as never,
+      { findEffectiveForUser: vi.fn() } as never,
+      { evaluate: vi.fn(), evaluateObserved } as never,
+      { snapshot: vi.fn() } as never,
+      DEEP_RESEARCH_ALLOWANCE as never,
+      SWITCH_ON as never,
+    );
+
+    const view = await service.getForUser('u1');
+
+    expect(view.features.map(({ feature }) => feature)).toEqual(
+      expect.arrayContaining([PlanFeatureKey.FILE_GENERATION, PlanFeatureKey.FILE_TRANSFORM]),
+    );
+  });
+
   it('has no Deep research row while the feature is not public, and does not even read its allowance', async () => {
     DEEP_RESEARCH_ALLOWANCE.usageRow.mockClear();
     const service = new UsageViewService(
-      { sumTotalTokens: vi.fn().mockResolvedValue(0) } as never,
+      {
+        sumTotalTokens: vi.fn().mockResolvedValue(0),
+        sumRefundedTokens: vi.fn().mockResolvedValue(0),
+      } as never,
       { findUserById: vi.fn().mockResolvedValue({ role: 'ADMIN', activePlanId: null }) } as never,
       { findEffectiveForUser: vi.fn() } as never,
       { evaluate: vi.fn(), evaluateObserved: vi.fn().mockResolvedValue({ feature: 'X' }) } as never,

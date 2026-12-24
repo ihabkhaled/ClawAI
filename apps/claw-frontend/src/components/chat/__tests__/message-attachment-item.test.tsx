@@ -119,7 +119,9 @@ describe('MessageAttachmentItem', () => {
     render(<MessageAttachmentItem fileId="file-1" />);
 
     expect(screen.getByTestId('attachment-media-preview')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'chat.attachment.play' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'chat.attachment.play chat.attachment.voiceNote' }),
+    ).toBeInTheDocument();
   });
 
   it('routes a video note to the media preview with a Play control', () => {

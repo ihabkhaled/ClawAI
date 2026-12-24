@@ -2,6 +2,9 @@ import { HttpStatus, NotFoundException } from '@nestjs/common';
 import { ExecutionContextHost } from '@nestjs/core/helpers/execution-context-host';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SettingErrorCode, SettingsError } from '@claw/shared-settings';
+
+import { BusinessException } from '../../../common/errors';
 import { GlobalExceptionFilter } from '../global-exception.filter';
 
 // The error body-parser throws, built the way `http-errors` builds it.
@@ -66,5 +69,30 @@ describe('GlobalExceptionFilter: errors thrown before Nest (TD-032)', () => {
 
     expect(sent.status).toBe(HttpStatus.NOT_FOUND);
     expect(sent.body).toMatchObject({ message: 'Not here' });
+  });
+
+  it('puts the bounds and version of a refused setting write on the body, and nothing else', () => {
+    const sent = send(
+      new BusinessException('Out of range', 'SETTING_OUT_OF_RANGE', HttpStatus.BAD_REQUEST, {
+        min: 512,
+        max: 4096,
+        currentVersion: 3,
+        secret: 'never on the wire',
+      }),
+    );
+
+    expect(sent.status).toBe(HttpStatus.BAD_REQUEST);
+    expect(sent.body).toMatchObject({ code: 'SETTING_OUT_OF_RANGE', min: 512, max: 4096 });
+    expect(sent.body).toMatchObject({ currentVersion: 3 });
+    expect(sent.body).not.toHaveProperty('secret');
+  });
+
+  it('answers 503 for a setting that is not loaded yet', () => {
+    const sent = send(
+      new SettingsError(SettingErrorCode.Unavailable, 'not loaded', 'media.image.maxSide'),
+    );
+
+    expect(sent.status).toBe(HttpStatus.SERVICE_UNAVAILABLE);
+    expect(sent.body).toMatchObject({ code: SettingErrorCode.Unavailable });
   });
 });

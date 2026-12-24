@@ -18,20 +18,20 @@ The service now also owns router education artifacts: execution outcomes, thumbs
 
 ### RoutingDecision
 
-| Column           | Type        | Notes                                |
-| ---------------- | ----------- | ------------------------------------ |
-| id               | String      | CUID primary key                     |
-| messageId        | String?     | Associated message                   |
-| threadId         | String      | Thread context                       |
-| selectedProvider | String      | Chosen provider (e.g., ANTHROPIC)    |
-| selectedModel    | String      | Chosen model (e.g., claude-sonnet-4) |
-| routingMode      | RoutingMode | Mode used for this decision          |
-| confidence       | Decimal?    | 0.0-1.0 confidence score             |
-| reasonTags       | String[]    | Why this route was chosen            |
-| privacyClass     | String?     | Privacy classification               |
-| costClass        | String?     | Cost classification                  |
-| fallbackProvider | String?     | Backup provider if primary fails     |
-| fallbackModel    | String?     | Backup model                         |
+| Column           | Type        | Notes                                  |
+| ---------------- | ----------- | -------------------------------------- |
+| id               | String      | CUID primary key                       |
+| messageId        | String?     | Associated message                     |
+| threadId         | String      | Thread context                         |
+| selectedProvider | String      | Chosen provider (e.g., ANTHROPIC)      |
+| selectedModel    | String      | Chosen model (e.g., claude-sonnet-4-6) |
+| routingMode      | RoutingMode | Mode used for this decision            |
+| confidence       | Decimal?    | 0.0-1.0 confidence score               |
+| reasonTags       | String[]    | Why this route was chosen              |
+| privacyClass     | String?     | Privacy classification                 |
+| costClass        | String?     | Cost classification                    |
+| fallbackProvider | String?     | Backup provider if primary fails       |
+| fallbackModel    | String?     | Backup model                           |
 
 ### RoutingPolicy
 
@@ -124,18 +124,19 @@ The `RoutingDecision` record stores `complexityClass`, a structured `explanation
 
 ## API Endpoints
 
-| Method | Path                      | Description                                        |
-| ------ | ------------------------- | -------------------------------------------------- |
-| GET    | /policies                 | List routing policies (paginated)                  |
-| POST   | /policies                 | Create policy (ADMIN)                              |
-| PATCH  | /policies/:id             | Update policy (ADMIN)                              |
-| DELETE | /policies/:id             | Delete policy (ADMIN)                              |
-| GET    | /decisions                | List recent routing decisions                      |
-| POST   | /evaluate                 | Evaluate routing for a message                     |
-| POST   | /replay                   | Replay historical decisions against current router |
-| GET    | /education/snapshot       | Latest router education snapshot                   |
-| GET    | /education/model-profiles | Learned model profiles                             |
-| GET    | /education/topic-profiles | Learned topic profiles                             |
+| Method | Path                          | Description                                                                        |
+| ------ | ----------------------------- | ---------------------------------------------------------------------------------- |
+| GET    | /policies                     | List routing policies (paginated)                                                  |
+| POST   | /policies                     | Create policy (ADMIN)                                                              |
+| PATCH  | /policies/:id                 | Update policy (ADMIN)                                                              |
+| DELETE | /policies/:id                 | Delete policy (ADMIN)                                                              |
+| GET    | /decisions                    | List recent routing decisions                                                      |
+| POST   | /evaluate                     | Evaluate routing for a message                                                     |
+| POST   | /replay                       | Replay historical decisions against current router                                 |
+| POST   | /internal/routing/turn-intent | Turn kind and file request of a send that has no `message.created` (service token) |
+| GET    | /education/snapshot           | Latest router education snapshot                                                   |
+| GET    | /education/model-profiles     | Learned model profiles                                                             |
+| GET    | /education/topic-profiles     | Learned topic profiles                                                             |
 
 `GET /routing/model-sizes` (`MODEL_USE_ALLOWED`, 2026-11-28, ADR-234) lists every live model's context window and
 parameter count (`{ provider, modelKey, contextWindowTokens, parameterCountBillions, activeParameterCountBillions }`,
@@ -274,8 +275,9 @@ unmetered rather than billed to a guess. One hold per ATTEMPT (keyed
 granted `maxOutputTokens` is always what reaches the provider, which is what
 makes an overspend impossible by construction. A refused reservation — exhausted
 credit or an unreachable auth-service alike — becomes `BUDGET_EXCEEDED`, which
-is REQUEST-scoped, so AUTO mode drops to the local heuristic router rather than
-refusing the user's message.
+skips that provider only (2026-12-23): a free model may still answer, and no call is
+made without its own hold. When none answers, AUTO mode drops to the local heuristic
+router rather than refusing the user's message.
 
 ## Key Constants
 
@@ -283,9 +285,18 @@ refusing the user's message.
 LOCAL_PROVIDER = 'local-ollama'
 LOCAL_MODEL_DEFAULT = 'gemma3:4b'
 CLOUD_MODEL_REASONING = 'claude-opus-4'
-CLOUD_MODEL_DEFAULT = 'claude-sonnet-4'
+CLOUD_MODEL_DEFAULT = 'claude-sonnet-4-6'   // primary picks only; never a backup (see below)
 CLOUD_MODEL_GEMINI_DEFAULT = 'gemini-2.5-flash'
 ```
+
+> **Retired backup (2026-12-24).** Anthropic retired `claude-sonnet-4` (404), yet it was the
+> backup of most AUTO turns and cost one failed attempt each time. `buildFallbackChain` now
+> carries no Anthropic entry (OpenAI, Gemini, Grok and Ollama Cloud entries are unchanged), and
+> `CLOUD_MODEL_DEFAULT` (the primary coding pick, the cloud-priority heuristic, the bare word
+> "claude" and the capability matrix) is `claude-sonnet-4-6`: live, PREMIUM, same price as the
+> retired one. A Claude model the user picks stays selectable and still runs as the primary. The
+> router prompts interpolate the constant, so they cannot advertise a retired name again. The
+> historical cost-seed and intelligence rows for `claude-sonnet-4` stay so old usage is priced.
 
 ## Key Managers
 
@@ -426,7 +437,7 @@ LOCAL MODELS (free, private, no internet needed):
 
 CLOUD MODELS (paid, internet required, higher quality):
   - OPENAI / gpt-4o-mini ...
-  - ANTHROPIC / claude-sonnet-4 ...
+  - ANTHROPIC / claude-sonnet-4-6 ...
   ...
 
 Healthy providers: OPENAI, ANTHROPIC, GEMINI, local-ollama
@@ -560,14 +571,17 @@ Canonical home: the "Assistant model role TTS_VOICE (multimodal batch 9, 2026-09
 ## Which providers each assistant role accepts (2026-12-10)
 
 `ASSISTANT_ROLE_DIALABLE_PROVIDERS` lists what the consumer can really call; saving anything else answers
-`400 ASSISTANT_MODEL_PROVIDER_NOT_SUPPORTED`.
+`400 ASSISTANT_MODEL_PROVIDER_NOT_SUPPORTED`. Since 2026-12-24 `RESEARCH_GATE` takes `OLLAMA_CLOUD`, `OLLAMA` and `GEMINI`
+(Gemini as the last backup, see the "RESEARCH_GATE: Gemini is the last backup" section of
+[`apps/claw-routing-service/CLAUDE.md`](../../apps/claw-routing-service/CLAUDE.md)); `HARNESS_COUNCIL` stays Ollama only.
 
-| Role                                                        | Providers accepted       |
-| ----------------------------------------------------------- | ------------------------ |
-| `HARNESS_COUNCIL`, `RESEARCH_GATE`                          | `OLLAMA_CLOUD`, `OLLAMA` |
-| `RESEARCH_VALIDATION`, `RESEARCH_PLANNER`, `RESEARCH_NOTES` | `GEMINI`, `OLLAMA_CLOUD` |
-| `TTS_VOICE`                                                 | `GEMINI`, `OPENAI`       |
-| Every other role                                            | any                      |
+| Role                                                         | Providers accepted                       |
+| ------------------------------------------------------------ | ---------------------------------------- |
+| `HARNESS_COUNCIL`                                            | `OLLAMA_CLOUD`, `OLLAMA`                 |
+| `RESEARCH_GATE` (Gemini = last backup, 2026-12-24)           | `OLLAMA_CLOUD`, `OLLAMA`, `GEMINI`       |
+| `RESEARCH_VALIDATION`, `RESEARCH_PLANNER`, `RESEARCH_NOTES`  | `GEMINI`, `OLLAMA_CLOUD`                 |
+| `TTS_VOICE` (empty = the AUDIO_AUTO speech list, 2026-12-24) | `GEMINI`, `GROK`, `OPENROUTER`, `OPENAI` |
+| Every other role                                             | any                                      |
 
 The Smart router page picks these, and chain entries, with the chat's own model dropdown, showing only models that can
 do the job (rules in the frontend's `ASSISTANT_ROLE_PICKER_RULES`). Chain entries hide image, speech, embedding and
@@ -603,6 +617,92 @@ Connector snapshot `modalitiesOut` now comes from the shared id classifier (`IMA
 ## Turn intent classifier (ADR-218, 2026-11-22)
 
 `TurnIntentManager` (`managers/turn-intent.manager.ts`) runs the published router chain through `RouterInferenceCoordinatorManager.runValidated` with its own prompt and Zod schema (`constants/turn-intent.constants.ts`). Input: message head and tail (1,500 + 1,500 characters), `previousTurnKind` from `message.created`, attachment mime types, the picked model's kind. Short deadline; any failure returns null and the keyword detectors decide (`source: HEURISTIC`). PAYG-metered like router calls. Result cached per turn in memory. Not called for privacy-enforced, LOCAL_ONLY/PRIVACY_FIRST or Runtime V2 turns. A generation-only pick with a `TEXT` answer at confidence ≥ 0.7 becomes an AUTO text decision with `pickOverridden`. Reason tags `intent_model_<kind>`, `intent_pick_overridden`. Off whenever the router configuration is disabled. Rule: [67](../../rules/67-turn-intent-is-semantic-keywords-are-only-the-fallback.md).
+
+**An overloaded model is not a dead provider.** On 2026-12-23 `gemma4:31b` and `gpt-oss:120b` answered 503 for two minutes while
+Ollama Cloud served other models. The walk dropped every other model of the provider after the first 5xx, so nothing read the
+messages and "excel sheet of home costs" got advice instead of a file. Now a 5xx or a timeout (`OVERLOAD_ROUTER_ERRORS`)
+sends the provider's other models to the end of the walk: other providers first, then those, each once, inside the same deadline and
+attempt limit. A rate limit, a network or a key error still skips the provider. A failed reading is not cached.
+**The backup is Gemini (owner, 2026-12-23):** the last entry of the published chain is `gemini-3.5-flash-lite`. It is asked as soon as one
+Ollama Cloud model is overloaded (about 3% of the routing calls of the two weeks before), and it is paid from the sender's credit; without credit
+it is skipped and the other free models are asked. Admin, router configuration, removes it. Symptom and check:
+[runbook](../11-runbooks/runbook-routing-misclassification.md#file-requests-get-advice-instead-of-a-file).
+
+### File requests (ADR-318, 2026-12-22)
+
+**Clear words win over "just chat" (2026-12-23).** "And json" after "excel" was read as chat 3 times in 4. When the words alone name work
+on a file that was attached or made (`isWorkOnFile`), that work is done; "what is json" stays chat. **Several attached files and a zip
+need no question:** a reading that names no file takes all of them. When the reading holds no password while it asks, it stays a question,
+so an open zip is never handed over as the locked one.
+
+When `message.created` carries `fileManifest` (the names and types of the chat's files, links and last answer, under handles
+such as `ATT1`), the same classifier call also fills `turnIntent.file`. There is no second call.
+
+- The model names handles, formats and operations only. `gateFileIntent` drops an unknown handle, format or value.
+- `changesWords` tells chat that the text must change too, beside a type or an operation. When the model leaves the field
+  out, and the plain words do not explain the whole message, the reading carries `mayChangeWords` and chat asks once.
+  A pack (`archive`) carries them like a convert; opening an archive is never asked about in chat.
+- Below the confidence setting, with more than one reading, the action becomes `ASK` with one short question.
+- With no model, `fallbackFileIntent` reads the words of 31 languages and dialects (`constants/file-lexicon-*.constants.ts`).
+  A bare request ("png please", "صغرها") works on the one possible file or the last answer; a document with its own subject
+  ("make a pdf about sleep") is new content; anything else, code included, is chat. "Summarize this pdf" is a question about
+  a file, not a request for one.
+- Without the list of files (evaluate endpoint, replays, a list that could not be read) the same reading goes first, then the
+  older `detectFileIntent`, which uses the same word classes to leave code and talk about a format in chat. With
+  `fileIntentEnabled` off only `detectFileIntent` runs. A Runtime V2 agent run is never a file job.
+- A request that names no source means what is attached now, then the file the last answer made, then the only file of the
+  chat, then the last answer. The same holds when the model asks which file, points at the last answer ("Here is a.zip."), or
+  calls a bare "word" new content: the real model does all three, and new content would be written from memory, not converted
+  (measured on the live site, 2026-12-23). Text "of this message" (`PASTE`) is taken only when the message holds more than
+  the request, or the file would say "put this in Word". "Make it shorter" about the last answer, with no file and no type
+  named, stays in chat. A delete never guesses, and a send that names a stored file looks that file up. "Find my pdf files" lists that type only.
+  Of earlier files with one name the newest is meant ("sound only" after a smaller copy of a clip), unless the work joins files.
+- **A file sent with the request wins** (`sourcesMeant`): when the model names only the handles of earlier files, the attached one is used
+  unless the message names the earlier file or says "previous", "old", "السابق" (`FILE_EARLIER_WORDS`). A listed file is found by its
+  handle, its name, both ("ATT1 (report.pdf)") or the name without its type; of two with one name the attached one is meant, then the
+  newest. A word that is neither listed nor in the message was made up: the likely file is taken, and several still ask. A file name
+  nobody listed asks, and a delete is never settled by a shared name.
+- **A slip of the model does not cost the request:** "none" as a refusal, an unknown kind of question or a copied field is ignored, and an
+  operation written as the action ("sort"), or work with no action, is an edit. An unknown action, refusal or operation still asks. The
+  log then says which part was unreadable (`classify: file part unreadable (action:invalid_value)`), never what was said.
+- **Tables and page writing:** the model sees no table, so a column called by its name ("sort by age"), or a column number
+  the user did not write (a guess: "only people over 30" filtered the city), is left to chat, which plans the change with the table
+  open (`withoutGuessedColumns`). Page numbers or a watermark that the model also calls new words are checked by a short question
+  first, because a new text loses the page layout. "Crop to a square" is a resize that fills the shape.
+- Finding, deleting and sending a file are published as an ordinary text turn; chat does the work from `turnIntent.file`.
+- A user's local-only choice keeps the message away from cloud models here too.
+- Measured on the live site with the real model (2026-12-23): of 100 short messages in 34 languages and dialects 95 were right on
+  v1.328.0 and 100 on v1.328.2. `apps/claw-routing-service/scripts/classifier-accuracy.mjs` sends 100 cases of the test table to the real model (paid; `--dry-run` sends nothing, `--export <file>` writes the cases).
+- Work on a file sent in the same message is followed when the words say it whole ("sound only" with a video), also when the
+  model answers that it is chat. About an earlier file the model's reading stands, with one exception: a short change that names
+  no file ("first 2 seconds only" after "sound only") is about the file just made, not the one it was made from
+  (`isOnOlderFile`). "Of the video", a file name or "the previous one" keeps the model's choice (`meansAnother`).
+- **A value beside a file is a change.** "Tenant is Ali", "rent 450" or "السعر 500" with a file just sent is an edit with
+  `changesWords`; a question, an opinion or a remark about the file stays chat. Measured on the real model on 2026-12-23: 21 of 22
+  messages right, all 12 chat messages stayed chat.
+- **One file in several types is one file.** Of `people.xlsx` made from `people.csv` a change takes the newest (`newestCopies`), and so
+  does "save it to my drive" (`newestVersion`; nothing is sent before the user confirms). Joining, comparing and packing keep all. A
+  convert that also changes something ("first 2 seconds only" as mp3) is a change here; a plain convert keeps every file named.
+- "Sound only" with a video just sent is file work, also when the model calls it speech or takes the last answer for its source.
+- **Removing a row, line or column is a change of one file.** "Delete the power row" was read as a comparison and asked for a second
+  file; a comparison with one file in the chat becomes the change it is (`withoutLoneCompare`).
+- **A table takes no watermark** (`withoutGuessedWatermark`): "add water 90 in planned" with an xlsx, csv or json is a change of the
+  table, unless a word for watermark or stamp is in the message (`WATERMARK_WORDS`).
+
+| Setting (`routing.`)             | Default | Bounds          | What                                      |
+| -------------------------------- | ------- | --------------- | ----------------------------------------- |
+| `fileIntentEnabled`              | on      |                 | Off: file requests are read as before     |
+| `turnIntentTimeoutMs`            | 5,000   | 1,000 to 15,000 | Longest wait for the reading of a message |
+| `turnIntentAttemptTimeoutMs`     | 3,500   | 500 to 15,000   | The same, for one model                   |
+| `fileIntentMaxOps`               | 6       | 1 to 12         | Operations in one request                 |
+| `fileIntentMaxSources`           | 10      | 1 to 50         | Files in one request                      |
+| `fileIntentAskConfidencePercent` | 60      | 0 to 100        | Below this, ask                           |
+| `fileFallbackMaxChars`           | 160     | 20 to 1,000     | Longest message the fallback acts on      |
+| `fileFallbackMaxWords`           | 14      | 1 to 40         | The same, in words                        |
+| `fileFallbackMaxCreateWords`     | 30      | 3 to 200        | The same, for "write me a ..."            |
+
+Code: `settings/file-understanding.settings.ts`, `constants/file-format-aliases.constants.ts`, module notes in
+[`modules/routing/CLAUDE.md`](../../apps/claw-routing-service/src/modules/routing/CLAUDE.md).
 
 ## Model size: context window and parameter count (ADR-234, 2026-11-28)
 
@@ -744,6 +844,23 @@ Seven direct OpenAI GPT-6 prices entered by an administrator get the cache-write
 appends a version copying the active row, and skips a row that already has a rate or whose input rate differs. Table:
 [the change note](../changes/2026-12-10-gpt6-cache-write-rate.md).
 
+## The guess for an unpriced text model comes from a text row (2026-12-24)
+
+`findMostExpensiveForProvider` still takes the provider's dearest priced row, but never an image, video, speech or
+music model (`isMediaOutputModel`), nor a live, realtime, transcription, embedding or other non-chat one
+(`NON_CHAT_TOOL_MODEL_PATTERN`), even when it bills per token. No text row left means unpriced. An unknown media
+model keeps its own media-family fallback. Why: before, an unpriced Gemini chat model was priced by an image
+model ($2 in / $120 out per M). After, on the seed it is `gemini-3.1-pro-preview` ($2 / $12).
+
+## Cost seed v23: gpt-5.6-sol (2026-12-24)
+
+The seeded price was below OpenAI's. Before $4 / $0.40 cached / $20 out per M; after $5 / $0.50 / $30, cache write
+$6.25, and above 272K input $10 / $1 / $45. Source: developers.openai.com/api/docs/pricing and
+/models/gpt-5.6-sol, read 2026-12-24. It applies at boot: a `SEED` row is superseded, an administrator's is not.
+
+The first boot of a new seed version also appends versions to other corrected `SEED` rows that carry a search or
+code-run rate: the supersede step drops those two rates and the fill step restores them. Prices do not change.
+
 ## Privacy-first never uses a cloud model (2026-11-30)
 
 Behaviour: [routing engine](../03-architecture/routing-engine.md#privacy_first). `routingRefusalCode` on
@@ -794,7 +911,7 @@ moment of use; the last, the price-move guard, is the one exception and is descr
 | `routing.syncedPriceMaxChangeFactor`  | 20      | 2 to 20 (1), integer       | dangerous | `SYNCED_PRICE_MAX_CHANGE_FACTOR` |
 
 The three breaker keys are read by `CircuitBreakerManager`; a breaker already open keeps counting from when it opened. The planner and
-analyzer keys are read by `AiRoutePlannerManager` and `SemanticIntentAnalyzerManager` on every call. A timeout or network error in the
+analyzer keys are read by `AIRoutePlannerManager` and `SemanticIntentAnalyzerManager` on every call. A timeout or network error in the
 analyzer is never retried; only an invalid JSON reply uses a further attempt.
 
 `routing.cloudRouterMaxCandidates` is how many models the cloud router lists in its prompt. `CloudRouterEligibilityManager.resolveEligibleDeployments`
@@ -856,3 +973,18 @@ Canonical home: the "Assistant model role DEEP_RESEARCH_WRITER" section of [`app
 
 - The seeded `DEEP_RESEARCH_WRITER` list now ends with two Gemini models (`gemini-2.5-flash`, `gemini-3.1-flash-lite`) after the Ollama Cloud pair, so an install with only a Gemini connector still has a fallback writer.
 - The admin replace route accepts a per-model timeout up to `ASSISTANT_MODEL_TIMEOUT_MAX_MS` (180000), so the seeded list can be saved unchanged.
+
+## The request stamp on `message.routed` (ADR-324)
+
+`message.created` carries the moment the sender published it (`timestamp`). Routing copies it to `message.routed` as
+`requestedAt` (absent when the event had none). A redelivered event keeps the same stamp, while Regenerate or an edit
+publishes a new one, so chat-service can tell "the same request again" from "a new request" and a platform change is
+sent once. The event's fields are read by `utilities/message-created-fields.utility.ts`.
+
+## Cost seed v22: sized video prices, per-unit prices in the form (2026-12-24)
+
+- Seed v22 (`model-cost-seed-media.constants.ts`, other agents add rows there) holds sized video rows keyed `<model>@<height>p` (`gemini-omni-1.2-flash`, `grok-imagine-video`, `-1.5`, `-1.5-lite`), lyria-4, OpenRouter speech, transcription and decision rows. Seeds only fill gaps: a row an administrator has published (source not SEED) is never retired or overwritten; the corrections retire SEED rows only.
+- An unseeded sized key falls to the dearest priced row of its media family (`isFallbackRate`), never to free; with no sibling the model is UNPRICED and refused. A dated snapshot id prices through its family row (`claude-haiku-4-5-20251001` through `claude-haiku-4-5`, $1 / $5; no second row is seeded because it would drift from the family row when an admin edits it).
+- `isPriced` of a snapshot is `hasUsablePricing(rates)` (token pair OR any per-unit price), so a per-unit-only row published from the admin form is priced. The catalogue (`ModelCostCatalogRow`) returns the six per-unit fields (`imagePerUnitMicroUsd`, `videoPerUnitMicroUsd`, `audioPerUnitMicroUsd`, `ttsPerCharacterMicroUsd`, `searchCallPerUnitMicroUsd`, `toolCallPerUnitMicroUsd`), so the form prefills them; a publish that leaves one out keeps the replaced version's price. The seventh, `codeRunPerUnitMicroUsd` (column `code_run_per_unit_micro_usd`, migration `20261224120000_model_cost_code_run_rate`), is the price of one provider-run code execution, apart from plugin tool turns (`toolCall`) and search: null = none published, 0 = a known zero (Gemini bills tokens only). It rides on the cost snapshot, the catalogue and the publish DTO, but is not part of `isPriced`. Seed v22 fills it (and the search rate) per vendor on rows that lack it (`model-cost-seed-tool-rates.constants.ts`).
+- The 20% media margin is NOT here: routing stores vendor prices only; auth-service adds the margin (see its CLAUDE.md).
+- Tests written, not run on Windows: `__tests__/model-cost-per-unit-priced.spec.ts`.

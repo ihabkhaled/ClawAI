@@ -67,11 +67,13 @@ describe('startMedia', () => {
       model: 'm',
       durationSeconds: 6,
       aspectRatio: '9:16',
+      height: 480,
     });
     expect(http.httpRequest.mock.calls[2]?.[0].url).toContain('/internal/videos/generate');
     expect(http.httpRequest.mock.calls[2]?.[0].body).toMatchObject({
       durationSeconds: 6,
       aspectRatio: '9:16',
+      heightPixels: 480,
     });
   });
 
@@ -88,6 +90,12 @@ describe('startMedia', () => {
       data: { code: 'PLAN_FEATURE_DISABLED' },
     });
     expect(await startMedia(request)).toMatchObject({ ok: false, reason: 'PLAN' });
+    http.httpRequest.mockResolvedValue({
+      ok: false,
+      status: 402,
+      data: { code: 'PROVIDER_COST_BUDGET_EXCEEDED' },
+    });
+    expect(await startMedia(request)).toMatchObject({ ok: false, reason: 'PLAN_LIMIT' });
     http.httpRequest.mockResolvedValue({ ok: false, status: 402, data: {} });
     expect(await startMedia(request)).toMatchObject({ ok: false, reason: 'PAYMENT' });
     http.httpRequest.mockResolvedValue({ ok: false, status: 422, data: {} });
@@ -218,5 +226,36 @@ describe('cancelMedia, linkMedia and the audio turn id', () => {
     const body = http.httpRequest.mock.calls[0]?.[0].body;
     expect(body).toMatchObject({ threadId: 't1', messageId: 'um1' });
     expect(body).not.toHaveProperty('userMessageId');
+  });
+});
+
+describe('startMedia content refusals', () => {
+  beforeEach(() => http.httpRequest.mockReset());
+
+  const cases = Object.values(MediaKind)
+    .filter((kind) => kind !== MediaKind.VIDEO_PROJECT)
+    .flatMap((kind) => [
+      { kind, status: 422, code: 'CONTENT_NOT_ALLOWED', reason: 'REJECTED' },
+      { kind, status: 503, code: 'CONTENT_CHECK_UNAVAILABLE', reason: 'UNAVAILABLE' },
+    ]);
+
+  it.each(cases)(
+    'keeps the code of a $status for $kind',
+    async ({ kind, status, code, reason }) => {
+      http.httpRequest.mockResolvedValue({ ok: false, status, data: { code } });
+      const out = await startMedia({ kind, userId: 'u', prompt: 'p', provider: 'x' });
+      expect(out).toEqual({ ok: false, reason, status, contentRefusal: code });
+    },
+  );
+
+  it('adds no code to any other refusal', async () => {
+    http.httpRequest.mockResolvedValue({ ok: false, status: 503, data: { code: 'OTHER' } });
+    const out = await startMedia({
+      kind: MediaKind.AUDIO,
+      userId: 'u',
+      prompt: 'p',
+      provider: 'x',
+    });
+    expect(out).toEqual({ ok: false, reason: 'UNAVAILABLE', status: 503 });
   });
 });

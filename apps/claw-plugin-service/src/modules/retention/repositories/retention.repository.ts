@@ -39,6 +39,24 @@ export class RetentionRepository {
     return result.count;
   }
 
+  /**
+   * Closed or lapsed connect requests past the cutoff. A "do not suggest again" row is the user's standing
+   * choice, so it is kept however old it is.
+   */
+  async deleteConnectRequestsBefore(cutoff: Date, limit: number): Promise<number> {
+    const where = { expiresAt: { lt: cutoff }, neverSuggest: false };
+    const rows = await this.prisma.pluginConnectRequest.findMany({
+      where,
+      select: { id: true },
+      take: limit,
+    });
+    if (rows.length === 0) return 0;
+    const result = await this.prisma.pluginConnectRequest.deleteMany({
+      where: { id: { in: rows.map((row) => row.id) }, ...where },
+    });
+    return result.count;
+  }
+
   async deleteExpiredOAuthStates(now: Date): Promise<number> {
     const result = await this.prisma.pluginOAuthState.deleteMany({
       where: { expiresAt: { lt: now } },

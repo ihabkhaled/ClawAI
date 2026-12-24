@@ -42,9 +42,9 @@ health-service reads it back with two range queries → `GET /api/v1/health/stat
 ## Verify a change (the B3 browser lane)
 
 1. Stack up (`./scripts/claw.sh up`), sign in as admin, open `/observability`.
-2. `./scripts/claw.sh stop payment-service`. Within one scrape plus the page's
+2. `docker stop claw-payment-service`. Within one scrape plus the page's
    60 s poll, Payments reads **Down** and an incident appears **Ongoing**.
-3. `./scripts/claw.sh start payment-service`. The state returns to
+3. `docker start claw-payment-service`. The state returns to
    **Operational** and the incident closes with a duration.
 4. Screenshot at 320, 375, 768 and 1440 px, and once in Arabic (RTL).
 5. As a non-admin, `/api/v1/health/status` returns 403; signed out, 401.

@@ -31,7 +31,7 @@ These are the four automated quality checks that run in CI and as pre-commit hoo
 npm run typecheck
 ```
 
-**Pass criteria:** Zero errors across all workspaces (frontend + <!-- count:services -->22<!-- /count --> backend services + <!-- count:sharedPackages -->8<!-- /count --> shared packages).
+**Pass criteria:** Zero errors across all workspaces (frontend + <!-- count:services -->23<!-- /count --> backend services + <!-- count:sharedPackages -->10<!-- /count --> shared packages).
 
 **What this catches:**
 
@@ -119,7 +119,7 @@ npm run build
 ### B1: All Docker Containers Healthy
 
 ```bash
-./scripts/claw.sh ps
+./scripts/claw.sh status
 ```
 
 **Pass criteria:** Every container shows status `(healthy)`. No containers in `(unhealthy)`, `restarting`, or `exited` state.

@@ -33,9 +33,10 @@ export function describeDrift(
   registry: SettingsRegistry,
   rows: readonly StoredSettingRow[],
 ): SettingsDrift {
-  const prefix = `${registry.scope}.`;
+  const prefixes = registry.scopes.map((scope) => `${scope}.`);
   const drift: SettingsDrift = { orphans: [], defaultChanged: [] };
-  for (const row of rows.filter((candidate) => candidate.key.startsWith(prefix))) {
+  const owned = rows.filter(({ key }) => prefixes.some((prefix) => key.startsWith(prefix)));
+  for (const row of owned) {
     const definition = registry.get(row.key);
     if (definition === undefined) {
       drift.orphans.push(row.key);

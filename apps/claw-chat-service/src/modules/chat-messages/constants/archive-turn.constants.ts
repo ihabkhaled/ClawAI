@@ -40,6 +40,9 @@ export const ASKED_FOR_FORMAT: ReadonlySet<string> = new Set([
   ArchiveResultCode.NEW_PASSWORD_UNSUPPORTED,
 ]);
 
+/** Where a reply that asks something keeps the request it interrupted. */
+export const ARCHIVE_REQUEST_METADATA_KEY = 'archiveRequest';
+
 /** Actions that give the user a file. */
 export const FILE_ACTIONS: ReadonlySet<ArchiveTurnAction> = new Set([
   ArchiveTurnAction.EXTRACT,

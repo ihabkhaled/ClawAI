@@ -7,6 +7,7 @@ import {
   SettingType,
 } from '@claw/shared-settings';
 
+import { fileQuotaSettingDefinitions } from '../../quota/settings/file-quota.settings';
 import { TUNABLE_SETTINGS_SCOPE } from '../constants/tunable-settings.constants';
 
 /**
@@ -333,6 +334,21 @@ export const authSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
     danger: SettingDanger.Dangerous,
     failMode: SettingFailMode.Refuse,
   }),
+  mediaMarginBps: defineSetting({
+    key: 'auth.mediaMarginBps',
+    type: SettingType.Int,
+    default: 2000,
+    min: 0,
+    max: 10_000,
+    step: 100,
+    unit: 'basis points',
+    description:
+      "The platform's margin on pictures, music and filmed video, in basis points (2000 = 20%). It is added once, in auth-service, to the vendor cost of a picture, a song or a second of video, and the user is charged that amount. The vendor cost and the charged amount are both kept on the usage row. It is never added to chat tokens, voice or transcription. 0 sells at cost.",
+    group: 'Credit',
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Dangerous,
+    failMode: SettingFailMode.Default,
+  }),
   deepResearchFreeMinAccountAgeHours: defineSetting({
     key: 'auth.deepResearchFreeMinAccountAgeHours',
     type: SettingType.Int,
@@ -393,4 +409,6 @@ export const authSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
     danger: SettingDanger.None,
     failMode: SettingFailMode.Default,
   }),
+  // Daily file allowances for a plan with no rule of its own, and when an abandoned hold is freed.
+  ...fileQuotaSettingDefinitions,
 });

@@ -284,6 +284,30 @@ and the provenance lines (`researchWorkflow`, `riskSummary`, `qualityTierLabel`)
 Durations are written with `Intl` (`formatStageDuration`); a leaf that only formats a figure reads the language with
 `useDisplayLocale`.
 
+### The chat harness panel follows the app language (2026-12-23)
+
+Every line of the harness panel ("Working on it...", the progress steps, the stage timeline) is in the language the page
+is shown in; only the answer follows the language of the message.
+
+- **The request says which language.** `lib/http-client.ts` sends the bare 13-locale tag (`en`, `ar`, ..., `zh`) in the
+  standard, CORS-safelisted `Accept-Language` header on every API call, and `utilities/sse.utility.ts` on the stream.
+  `utilities/app-language.utility.ts` reads it from the URL locale first (right at once after a client-side language
+  switch, before `LocaleProvider` has rewritten `<html lang>`), then from `<html lang>` (`zh-Hans` becomes `zh`), and
+  sends none on the server or when neither names a supported language.
+- **Stage text is worded by the page, by the stage id.** chat-service words stages in English;
+  `constants/harness-stage.constants.ts` lists every id it can send (`HARNESS_STAGE_RULES`) and the `harnessStage`
+  dictionary group (`locales/harness-stage/<locale>.ts`, 13 locales, keys in `HarnessStageText`) holds the words.
+  `resolveShownStage` (`utilities/harness-stage.utility.ts`) is the one entry: harness rule, then the router-trace
+  dictionary, then the server's own text for an id it does not know. Counts and model names stay data inside the
+  translated sentence (named groups of the rule's pattern become the `{placeholders}`). Where several stages share one id
+  (dispatched / returned) the server's English words tell them apart; if the server rewords them the line shows the
+  server text, never a blank. The three file steps reuse the server's own words (`file-step-labels.constants.ts`).
+- **Adding a stage:** add the rule, the `HarnessStageText` member and its words in all 13 locales; the parity test
+  (`harness-stage-translations.test.ts`) fails on a missing key, a changed placeholder, an English line left in place, or
+  a dictionary word no rule uses.
+- **Not fixable on the page:** text a model or the server writes in its own words (the planner's own sentence in the work
+  log, error messages in a stage's detail, the "Reason" of Why this model) shows as it came.
+
 ---
 
 ## 8. Testing Translation Completeness

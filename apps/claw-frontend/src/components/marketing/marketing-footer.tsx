@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 
+import { CopyrightNotice } from '@/components/common/copyright-notice';
 import { MarketingLocaleSwitcher } from '@/components/marketing/marketing-locale-switcher';
 import { Button } from '@/components/ui/button';
 import { APP_VERSION, MARKETING_GITHUB_URL, ROUTES } from '@/constants';
@@ -36,13 +37,12 @@ export function MarketingFooter({
   const { t } = useTranslation();
   const localise = useLocalizedHref();
   const openFeedback = useFeedbackDialogStore((state) => state.openFeedback);
-  const year = new Date().getFullYear();
   const socialLinks = getConfiguredSocialLinks();
 
   return (
-    <footer data-no-print className="border-border bg-surface-shell border-t">
+    <footer className="border-border bg-surface-shell border-t">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-7">
+        <div data-no-print className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-7">
           <div className="sm:col-span-2 lg:col-span-2">
             <Link href="/" className="flex items-center gap-2 font-semibold">
               <Image src="/claw-logo.png" alt="" width={28} height={28} aria-hidden="true" />
@@ -188,10 +188,13 @@ export function MarketingFooter({
         </div>
 
         <div className="border-border mt-10 flex flex-col items-start gap-4 border-t pt-6 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-muted-foreground text-xs">
-            {t('marketing.footer.copyright', { year, version: APP_VERSION })}
-          </p>
-          <div className="flex items-center gap-3">
+          <div>
+            <CopyrightNotice />
+            <p className="text-muted-foreground text-xs">
+              {t('common.brandVersion', { version: APP_VERSION })}
+            </p>
+          </div>
+          <div data-no-print className="flex items-center gap-3">
             {socialLinks.map((social) => (
               <a
                 key={social.platform}

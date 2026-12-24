@@ -1,7 +1,12 @@
 import type { ExplorerEventItem, FacetCount, ReportData } from './explorer.types';
 
-/** A cell starting with one of these is read as a formula by spreadsheet programs. */
-const FORMULA_START = /^[=+\-@\t\r\n]/;
+/**
+ * A cell starting with one of these is read as a formula by spreadsheet programs, also in its
+ * full-width, small or raised form, and also behind characters nobody sees (zero-width, direction
+ * marks, control characters).
+ */
+const FORMULA_START =
+  /^[\p{Default_Ignorable_Code_Point}\p{Cf}\p{Cc}]*[=+\-@\t\r\n\uFF1D\uFF0B\uFF0D\uFF20\uFE66\uFE62\uFE63\uFE6B\u207C\u207A\u208C\u208A\uFB29]/u;
 
 function cellText(value: unknown): string {
   if (value === null || value === undefined) return '';

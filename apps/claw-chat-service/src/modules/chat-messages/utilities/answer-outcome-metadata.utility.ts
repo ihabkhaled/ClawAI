@@ -1,10 +1,10 @@
 import { TokenLedgerContext } from '@claw/shared-types';
-import { IMAGE_MASK_REFUSAL_METADATA_TYPE } from '../constants/image-mask-refusal.constants';
 import { PLAN_FEATURE_REFUSAL_METADATA_TYPE } from '../constants/plan-feature-refusal.constants';
 import { MAX_STORED_REASONING_CHARS } from '../constants/stored-reasoning.constants';
 import type { LlmResponse } from '../types/execution.types';
 import { responseAttachmentMemory } from './attachment-memory.utility';
 import { classifyModelTurn } from './model-turn.utility';
+import { imageMaskRefusalMetaPart } from './image-mask-refusal.utility';
 
 // The parts of an assistant message's metadata that come from the model response alone.
 
@@ -99,6 +99,10 @@ export function buildTokenUsageMetaPart(llmResponse: LlmResponse): Record<string
 }
 
 export function buildGenerationMetaPart(llmResponse: LlmResponse): Record<string, unknown> {
+  return { ...llmResponse.fileTurnMetadata, ...generationOutcome(llmResponse) };
+}
+
+function generationOutcome(llmResponse: LlmResponse): Record<string, unknown> {
   if (llmResponse.imageGenerationId) {
     return { type: 'image_generation', generationId: llmResponse.imageGenerationId };
   }
@@ -119,11 +123,9 @@ export function buildGenerationMetaPart(llmResponse: LlmResponse): Record<string
     };
   }
   if (llmResponse.imageMaskRefusal) {
-    // image-service refused the drawn mask (422); the chat renders a translated notice.
-    return {
-      type: IMAGE_MASK_REFUSAL_METADATA_TYPE,
-      maskRefusalCode: llmResponse.imageMaskRefusal.code,
-    };
+    // image-service refused the picture request (mask, too many pictures, pictures off);
+    // the chat renders a translated notice, with the maximum when the refusal has one.
+    return imageMaskRefusalMetaPart(llmResponse.imageMaskRefusal);
   }
   return llmResponse.fileLimit ? { type: 'file_limit', fileLimit: llmResponse.fileLimit } : {};
 }

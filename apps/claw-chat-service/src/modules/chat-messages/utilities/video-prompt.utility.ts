@@ -9,7 +9,9 @@ import {
   VIDEO_PLANNER_HISTORY_MESSAGES,
   VIDEO_PLANNER_SYSTEM_PROMPT,
 } from '../constants/video-generation.constants';
+import { VideoSceneCount } from '../enums/video-scene-count.enum';
 import type { AssembledContext } from '../types/context.types';
+import type { PlannedVideoShot } from '../types/video-generation.types';
 import {
   buildMentalHealthAccuracyNote,
   buildPlatformIdentityBlock,
@@ -17,6 +19,11 @@ import {
 
 /** The rewritten prompt from a planner reply, or null when the reply is unusable. */
 export function parsePlannedVideoPrompt(raw: string): string | null {
+  return parsePlannedVideoShot(raw)?.prompt ?? null;
+}
+
+/** The shot description and how many scenes the planner read, or null when the reply is unusable. */
+export function parsePlannedVideoShot(raw: string): PlannedVideoShot | null {
   const start = raw.indexOf('{');
   const end = raw.lastIndexOf('}');
   if (start < 0 || end <= start) {
@@ -24,7 +31,11 @@ export function parsePlannedVideoPrompt(raw: string): string | null {
   }
   try {
     const parsed = VIDEO_PLANNED_PROMPT_SCHEMA.safeParse(JSON.parse(raw.slice(start, end + 1)));
-    return parsed.success ? parsed.data.prompt : null;
+    if (!parsed.success) {
+      return null;
+    }
+    const { prompt, scenes } = parsed.data;
+    return { prompt, severalScenes: scenes === VideoSceneCount.SEVERAL };
   } catch {
     return null;
   }

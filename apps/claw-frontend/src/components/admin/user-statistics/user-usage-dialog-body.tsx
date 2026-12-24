@@ -5,6 +5,7 @@ import type { ReactElement } from 'react';
 
 import { UserUsageBreakdownSection } from '@/components/admin/usage-analytics/user-usage-breakdown-section';
 import { UserUsageCreditsTable } from '@/components/admin/user-statistics/user-usage-credits-table';
+import { UserUsageProviderCost } from '@/components/admin/user-statistics/user-usage-provider-cost';
 import { UserUsageTokenWindowCard } from '@/components/admin/user-statistics/user-usage-token-window-card';
 import { EmptyState } from '@/components/common/empty-state';
 import { LoadingSpinner } from '@/components/common/loading-spinner';
@@ -68,6 +69,10 @@ export function UserUsageDialogBody({ userId, t }: UserUsageDialogBodyProps): Re
           />
         </div>
       </section>
+
+      {statistics.providerCost ? (
+        <UserUsageProviderCost providerCost={statistics.providerCost} t={t} />
+      ) : null}
 
       <section className="space-y-2">
         <h3 className="text-sm font-semibold">{t('admin.userUsageCreditsHeading')}</h3>

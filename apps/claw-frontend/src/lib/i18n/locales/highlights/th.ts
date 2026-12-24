@@ -1,6 +1,8 @@
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
 import { fillPluralForms } from '@/utilities/plural-forms.utility';
 
+import { highlightsTiktokTh } from './tiktok/th';
+
 export const highlightsTh: HighlightsLocaleTranslation = {
   nav: { highlights: 'สตูดิโอไฮไลต์', adminHighlights: 'จัดการสตูดิโอไฮไลต์' },
   list: {
@@ -514,6 +516,28 @@ export const highlightsTh: HighlightsLocaleTranslation = {
     pastEnd: 'วิดีโอต้นฉบับจบที่ {time}',
     noOverlap: 'ช่วงใหม่ต้องมีบางส่วนของคลิปเดิม',
   },
+  schedule: {
+    whenLabel: 'เวลาเผยแพร่',
+    now: 'เผยแพร่ทันที',
+    later: 'ตั้งเวลา',
+    publicNote: 'วิดีโอที่ตั้งเวลาไว้จะเป็นสาธารณะเมื่อถึงเวลา',
+    uploadNote:
+      'วิดีโอจะอัปโหลดตอนนี้ และ YouTube จะเผยแพร่ตามเวลาที่ตั้งไว้ หลังอัปโหลดแล้วให้แก้เวลาใน YouTube Studio หากการอัปโหลดเริ่มช้า เวลาเผยแพร่จะเลื่อนออกไป',
+    startLabel: 'วิดีโอแรกจะเป็นสาธารณะเมื่อ',
+    timeZone: 'เวลาอ้างอิงตามเขตเวลาของคุณ ({zone})',
+    gapLabel: 'ระยะห่างระหว่างวิดีโอ (นาที)',
+    gapHint: 'ตั้งแต่ 1 ถึง {max} นาที',
+    previewTitle: 'เวลาเผยแพร่ของแต่ละวิดีโอ',
+    previewHint: 'คุณแก้เวลาใดก็ได้ การเปลี่ยนเวลาเริ่มหรือระยะห่างจะล้างสิ่งที่คุณแก้ไว้',
+    timeLabel: 'เวลาเผยแพร่ของ {title}',
+    submit: 'อัปโหลดและตั้งเวลา',
+    startHint: 'อย่างน้อยอีก {lead} นาทีนับจากนี้ และไม่เกิน {days} วันข้างหน้า',
+    problems: {
+      noStart: 'เลือกวันและเวลาเริ่ม',
+      gapInvalid: 'ใส่ระยะห่างเป็นจำนวนนาทีเต็ม ตั้งแต่ 1 ขึ้นไป',
+      noTime: 'กำหนดวันและเวลาให้ทุกวิดีโอ',
+    },
+  },
   publication: {
     upload: 'อัปโหลดไป YouTube',
     uploadAll: 'อัปโหลดทั้งหมดไป YouTube',
@@ -533,6 +557,10 @@ export const highlightsTh: HighlightsLocaleTranslation = {
     retryUnknownConfirm: 'อัปโหลดซ้ำ',
     retriesAt: 'จะลองใหม่เวลา {time}',
     uploadedPercent: 'อัปโหลดแล้ว {percent}%',
+    scheduled: 'ตั้งเวลาแล้ว',
+    scheduledFor: 'ตั้งเวลาไว้ {time}',
+    pauseScheduleHint:
+      'หากเลือกส่วนตัวหรือไม่เป็นสาธารณะ กำหนดเวลาจะหยุดไว้ชั่วคราว เลือกสาธารณะอีกครั้งเพื่อใช้กำหนดเวลาเดิม',
     changeVisibility: 'เปลี่ยนการเผยแพร่ก่อนเริ่มอัปโหลด',
     automaticVisibility: 'อัปโหลดอัตโนมัติ: {visibility}',
     actionError: 'เปลี่ยนการอัปโหลดไม่สำเร็จ',
@@ -576,7 +604,11 @@ export const highlightsTh: HighlightsLocaleTranslation = {
     callbackInvalid: 'ลิงก์ลงชื่อเข้าใช้นี้ใช้ไม่ได้ เริ่มเชื่อมต่อใหม่',
     callbackBack: 'กลับไปที่สตูดิโอไฮไลต์',
   },
+  tiktok: highlightsTiktokTh.tiktok,
+  tiktokPrivacy: highlightsTiktokTh.tiktokPrivacy,
+  tiktokStatus: highlightsTiktokTh.tiktokStatus,
   admin: {
+    ...highlightsTiktokTh.admin,
     title: 'จัดการสตูดิโอไฮไลต์',
     description: 'สวิตช์ ขีดจำกัด ราคา แอป Google และงานทั้งหมด',
     loading: 'กำลังโหลด…',
@@ -635,8 +667,13 @@ export const highlightsTh: HighlightsLocaleTranslation = {
     uploadsPerDayFloor: 'การอัปโหลดต่อวัน: ขีดจำกัดต่ำสุดที่ทุกแพ็กเกจได้รับ',
     youtubeMaxAccountsPerUser: 'จำนวนช่อง YouTube ที่ผู้ใช้หนึ่งคนเชื่อมต่อได้',
     youtubeOpenPublicationsPerUser: 'จำนวนการอัปโหลดไป YouTube ที่ผู้ใช้หนึ่งคนรอคิวได้พร้อมกัน',
+    youtubeScheduleMaxGapMinutes: 'อัปโหลดตั้งเวลา: จำนวนนาทีสูงสุดระหว่างสองวิดีโอ',
+    youtubeScheduleMinLeadMinutes: 'อัปโหลดตั้งเวลา: เวลาเผยแพร่เร็วที่สุด (นาทีนับจากนี้)',
+    youtubeScheduleLateLeadMinutes: 'อัปโหลดตั้งเวลา: เลื่อนรายการที่ล่าช้าเมื่อใกล้ถึงเวลาเท่านี้ (นาที)',
+    youtubeScheduleMaxDaysAhead: 'อัปโหลดตั้งเวลา: เริ่มได้ไกลสุดกี่วัน',
     maxSearchesPerJob: 'จำนวนการค้นหาเว็บสูงสุดต่อหนึ่งงาน',
     candidatesPerClip: 'จำนวนผู้เข้ารอบต่อหนึ่งคลิปที่ขอ',
+    providerWordMinMatchPercent: 'สัดส่วนคำที่ต้องตรงกันก่อนเชื่อเวลาของคำจากผู้ให้บริการ (%)',
     maxCandidates: 'จำนวนผู้เข้ารอบสูงสุดต่อหนึ่งงาน',
     deniedPlatforms: 'แพลตฟอร์มที่ถูกบล็อก',
     deniedPlatformsHint: 'ชื่อแพลตฟอร์มคั่นด้วยจุลภาค',
@@ -739,6 +776,7 @@ export const highlightsTh: HighlightsLocaleTranslation = {
     defaultPlanOff: 'แพ็กเกจเริ่มต้นต้องปิดไว้',
   },
   errors: {
+    ...highlightsTiktokTh.errors,
     featureDisabled: 'ขณะนี้ปิดสตูดิโอไฮไลต์อยู่',
     planNotAllowed: 'แพ็กเกจของคุณไม่มีงานใหม่',
     policyUnavailable: 'อ่านการตั้งค่าไม่ได้ ลองใหม่ภายหลัง',
@@ -806,6 +844,12 @@ export const highlightsTh: HighlightsLocaleTranslation = {
     youtubeDuplicate: 'คลิปนี้อัปโหลดแล้วหรือกำลังรอสำหรับช่องนี้',
     youtubeOutcomeUnknown: 'ยืนยันการอัปโหลดไม่ได้ ตรวจช่องของคุณ',
     youtubeLimit: 'ถึงขีดจำกัดการอัปโหลดของ YouTube แล้ว จะลองใหม่ภายหลัง',
+    scheduleGapTooLarge: 'วิดีโอสองรายการที่ต่อกันห่างกันได้ไม่เกิน 60 นาที',
+    scheduleGapTooSmall: 'วิดีโอสองรายการต้องห่างกันอย่างน้อยหนึ่งนาที',
+    scheduleInPast: 'มีเวลาเผยแพร่ที่ผ่านไปแล้วหรือใกล้เกินไป กรุณาเลือกเวลาหลังจากนี้',
+    scheduleTooFar: 'กำหนดการเริ่มไกลเกินไป กรุณาเลือกวันที่เร็วขึ้น',
+    scheduleNeedsPublic: 'วิดีโอที่ตั้งเวลาต้องเป็นสาธารณะ',
+    scheduleTimeTaken: 'ช่องนี้มีวิดีโออื่นตั้งเวลาไว้ห่างจากเวลาที่เลือกไม่ถึงหนึ่งนาที กรุณาเลือกเวลาอื่น',
     youtubeRejected: 'YouTube ไม่รับการอัปโหลดนี้',
     unknown: 'เกิดข้อผิดพลาด ลองอีกครั้ง',
     dailyProbeLimit: 'วันนี้คุณตรวจลิงก์วิดีโอมากเกินไป ลองใหม่พรุ่งนี้',

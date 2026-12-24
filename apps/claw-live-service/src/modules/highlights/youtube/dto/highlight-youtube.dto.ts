@@ -27,6 +27,22 @@ export const highlightOauthCompleteBodySchema = z.strictObject({
 
 const declaration = z.boolean().nullable().optional();
 
+const instant = z.iso.datetime({ offset: true });
+
+/** The shape only; the time rules are the policy's and have their own error codes (ADR-313). */
+export const highlightScheduleSchema = z.strictObject({
+  startAt: instant,
+  gapMinutes: z.number().int().min(1),
+  times: z
+    .array(z.strictObject({ clipId: highlightPathIdSchema, publishAt: instant }))
+    .max(HIGHLIGHT_PUBLISH_CLIP_IDS_MAX)
+    .refine(
+      (times) => new Set(times.map((time) => time.clipId)).size === times.length,
+      'a clip is listed twice',
+    )
+    .optional(),
+});
+
 /** The declarations are optional here so a missing one gets its own error code. */
 const publicationShape = {
   accountId: highlightPathIdSchema,
@@ -36,6 +52,7 @@ const publicationShape = {
   paidPromotion: declaration,
   syntheticMedia: declaration,
   notifySubscribers: z.boolean().optional(),
+  schedule: highlightScheduleSchema.optional(),
 };
 
 export const highlightPublicationBodySchema = z.strictObject(publicationShape);

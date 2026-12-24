@@ -32,25 +32,40 @@ function request(overrides: Partial<PluginConsentRequestView> = {}): PluginConse
     createdAt: NOW.toISOString(),
     expiresAt: new Date(NOW.getTime() + 90_000).toISOString(),
     decidedAt: null,
-    options: { allowChat: true, always: true, alwaysNeedsConfirmation: false },
+    options: { allowChat: true, always: true },
     ...overrides,
   };
 }
 
-function setup(overrides: Partial<PluginConsentRequestView> = {}, props: { busy?: boolean } = {}) {
+function setup(
+  overrides: Partial<PluginConsentRequestView> = {},
+  props: { busy?: boolean; failed?: boolean; failureKey?: string } = {},
+) {
   const onDecide = vi.fn();
   const onExpired = vi.fn();
   render(
     <PluginConsentCard
       request={request(overrides)}
       busy={props.busy ?? false}
-      failed={false}
+      failed={props.failed ?? false}
+      failureKey={props.failureKey ?? 'pluginConsent.card.error'}
       onDecide={onDecide}
       onExpired={onExpired}
     />,
   );
   return { onDecide, onExpired };
 }
+
+describe('PluginConsentCard wording', () => {
+  it.each([
+    [PluginRiskLevel.Read, 'pluginConnect.consent.readTitle:Notes'],
+    [PluginRiskLevel.Write, 'pluginConnect.consent.changeTitle:Notes'],
+    [PluginRiskLevel.Destructive, 'pluginConnect.consent.deleteTitle:Notes'],
+  ])('a %s tool says what it wants to do on the platform', (riskLevel, title) => {
+    setup({ riskLevel });
+    expect(screen.getByRole('heading', { level: 4 })).toHaveTextContent(title);
+  });
+});
 
 describe('PluginConsentCard', () => {
   beforeEach(() => {
@@ -92,7 +107,7 @@ describe('PluginConsentCard', () => {
   });
 
   it('hides the options the server did not allow', () => {
-    setup({ options: { allowChat: false, always: false, alwaysNeedsConfirmation: false } });
+    setup({ options: { allowChat: false, always: false } });
     expect(screen.queryByRole('button', { name: 'pluginConsent.card.allowChat' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'pluginConsent.card.alwaysAllow' })).toBeNull();
     expect(screen.getByRole('button', { name: 'pluginConsent.card.allowOnce' })).toBeEnabled();
@@ -109,37 +124,22 @@ describe('PluginConsentCard', () => {
     expect(onDecide).toHaveBeenCalledWith('req-1', { choice: PluginConsentChoice.Deny });
   });
 
-  it('DESTRUCTIVE: Always allow asks a second question first, and only the second yes sends it', () => {
-    const { onDecide } = setup({
+  it('DESTRUCTIVE: offers only what the server allows, so no Always and no second question', () => {
+    setup({
       riskLevel: PluginRiskLevel.Destructive,
-      options: { allowChat: false, always: true, alwaysNeedsConfirmation: true },
+      options: { allowChat: false, always: false },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'pluginConsent.card.alwaysAllow' }));
-    expect(onDecide).not.toHaveBeenCalled();
-    expect(screen.getByTestId('plugin-consent-confirm')).toHaveTextContent(
-      'pluginConsent.card.confirmBody:Create a note',
-    );
-    expect(screen.getByRole('button', { name: 'pluginConsent.card.confirmYes' })).toHaveFocus();
-    fireEvent.click(screen.getByRole('button', { name: 'pluginConsent.card.confirmYes' }));
-    expect(onDecide).toHaveBeenCalledWith('req-1', {
-      choice: PluginConsentChoice.AlwaysAllow,
-      confirmDestructive: true,
-    });
+    expect(screen.queryByRole('button', { name: 'pluginConsent.card.alwaysAllow' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'pluginConsent.card.allowChat' })).toBeNull();
+    expect(screen.queryByTestId('plugin-consent-confirm')).toBeNull();
+    expect(screen.getByRole('button', { name: 'pluginConsent.card.allowOnce' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'pluginConsent.card.deny' })).toBeEnabled();
   });
 
-  it('DESTRUCTIVE: going back, or Escape, leaves the confirmation without deciding anything', () => {
-    const { onDecide } = setup({
-      riskLevel: PluginRiskLevel.Destructive,
-      options: { allowChat: false, always: true, alwaysNeedsConfirmation: true },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'pluginConsent.card.alwaysAllow' }));
-    fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' });
-    expect(screen.queryByTestId('plugin-consent-confirm')).toBeNull();
-    expect(onDecide).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'pluginConsent.card.alwaysAllow' }));
-    fireEvent.click(screen.getByRole('button', { name: 'pluginConsent.card.confirmBack' }));
-    expect(screen.queryByTestId('plugin-consent-confirm')).toBeNull();
-    expect(onDecide).not.toHaveBeenCalled();
+  it('a refused choice shows the translated sentence the caller picked, never a raw code', () => {
+    setup({}, { failed: true, failureKey: 'pluginConsent.card.scopeRefused' });
+    expect(screen.getByRole('alert')).toHaveTextContent('pluginConsent.card.scopeRefused');
+    expect(screen.getByRole('alert')).not.toHaveTextContent('SCOPE_NOT_ALLOWED');
   });
 
   it('timeout: when the clock runs out the buttons go away, a plain sentence appears and the list refreshes', () => {

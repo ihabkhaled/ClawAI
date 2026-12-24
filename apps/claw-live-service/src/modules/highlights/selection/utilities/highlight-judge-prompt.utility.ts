@@ -37,6 +37,7 @@ import {
   HIGHLIGHT_JUDGE_CATEGORY_LINE,
   HIGHLIGHT_JUDGE_LANGUAGE_LINE,
   HIGHLIGHT_JUDGE_SYSTEM_PROMPT,
+  HIGHLIGHT_JUDGE_WHOLE_VIDEO_MARK,
   HIGHLIGHT_LANGUAGE_NAMES,
 } from '../constants/highlight-judge-prompt.constants';
 import type {
@@ -46,6 +47,7 @@ import type {
   HighlightStoredCandidate,
 } from '../types/highlight-selection.types';
 import { HIGHLIGHT_MODEL_REPAIR_INSTRUCTION } from '../../contracts/constants/highlight-model-call.constants';
+import { isHighlightWholeSource } from './highlight-whole-source.utility';
 
 function second(ms: number): string {
   return String(Math.floor(ms / 1_000));
@@ -156,12 +158,16 @@ function candidateBlock(
   candidate: HighlightStoredCandidate,
   material: HighlightJudgeMaterial,
   maxChars: number,
+  durationMs: number,
 ): string {
   const range = {
     startMs: Math.max(0, candidate.startMs - HIGHLIGHT_JUDGE_CONTEXT_MS),
     endMs: candidate.endMs + HIGHLIGHT_JUDGE_CONTEXT_MS,
   };
-  const head = `${HIGHLIGHT_JUDGE_CANDIDATE_LINE} ${candidate.candidateKey}: clip is seconds ${second(candidate.startMs)} to ${second(candidate.endMs)}`;
+  const whole = isHighlightWholeSource(candidate, durationMs)
+    ? HIGHLIGHT_JUDGE_WHOLE_VIDEO_MARK
+    : '';
+  const head = `${HIGHLIGHT_JUDGE_CANDIDATE_LINE} ${candidate.candidateKey}${whole}: clip is seconds ${second(candidate.startMs)} to ${second(candidate.endMs)}`;
   const room = Math.max(0, maxChars - head.length - 40);
   const speechRoom = Math.floor(room * HIGHLIGHT_JUDGE_SPEECH_SHARE);
   // The clip's own words first: what is around it only gets the room they leave.
@@ -233,6 +239,8 @@ export function buildHighlightJudgePrompt(request: {
   brief: HighlightResearchBrief | null;
   userNote: string | null;
   images: readonly HighlightJudgeImage[];
+  /** The source's length: a candidate that is all of it is marked WHOLE VIDEO. */
+  durationMs: number;
 }): string {
   const head = header(request.allowed, request.language, request.images);
   const note = cleanHighlightText(request.userNote ?? '', HIGHLIGHT_JUDGE_NOTE_MAX_CHARS);
@@ -247,7 +255,7 @@ export function buildHighlightJudgePrompt(request: {
   const body = [
     topic,
     ...request.candidates.map((candidate) =>
-      cutHighlightText(candidateBlock(candidate, request.material, each), each),
+      cutHighlightText(candidateBlock(candidate, request.material, each, request.durationMs), each),
     ),
   ].join('\n');
   return `${head}\n${streamDataBlock(body)}`;

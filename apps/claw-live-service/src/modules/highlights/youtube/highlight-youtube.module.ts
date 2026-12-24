@@ -21,6 +21,7 @@ import { HighlightUploadManager } from './managers/highlight-upload.manager';
 import { HighlightOauthStateRepository } from './repositories/highlight-oauth-state.repository';
 import { HighlightPublicationRepository } from './repositories/highlight-publication.repository';
 import { HighlightPublishSourceRepository } from './repositories/highlight-publish-source.repository';
+import { HighlightScheduleRepository } from './repositories/highlight-schedule.repository';
 import { HighlightUploadQueueRepository } from './repositories/highlight-upload-queue.repository';
 import { HighlightVideoDataRepository } from './repositories/highlight-video-data.repository';
 import { HighlightYoutubeAccountRepository } from './repositories/highlight-youtube-account.repository';
@@ -33,6 +34,7 @@ import { HighlightPublicationControlService } from './services/highlight-publica
 import { HighlightPublicationCreateService } from './services/highlight-publication-create.service';
 import { HighlightPublicationEventService } from './services/highlight-publication-event.service';
 import { HighlightPublicationPortService } from './services/highlight-publication-port.service';
+import { HighlightPublicationScheduleService } from './services/highlight-publication-schedule.service';
 import { HighlightSourceOwnershipService } from './services/highlight-source-ownership.service';
 import { HighlightPublicationStopService } from './services/highlight-publication-stop.service';
 import { HighlightUploadCheckService } from './services/highlight-upload-check.service';
@@ -82,6 +84,7 @@ import { HighlightYoutubeVideoDataService } from './services/highlight-youtube-v
     HighlightOauthStateRepository,
     HighlightPublicationRepository,
     HighlightPublishSourceRepository,
+    HighlightScheduleRepository,
     HighlightUploadQueueRepository,
     HighlightVideoDataRepository,
     HighlightYoutubeAccountRepository,
@@ -103,6 +106,7 @@ import { HighlightYoutubeVideoDataService } from './services/highlight-youtube-v
     HighlightSourceOwnershipService,
     HighlightPublicationAdmissionService,
     HighlightPublicationCreateService,
+    HighlightPublicationScheduleService,
     HighlightPublicationControlService,
     HighlightPublicationStopService,
     HighlightPublicationAutoService,
@@ -116,6 +120,11 @@ import { HighlightYoutubeVideoDataService } from './services/highlight-youtube-v
     HighlightUploaderService,
     { provide: HIGHLIGHT_PUBLICATION_PORT, useExisting: HighlightPublicationPortService },
   ],
-  exports: [HIGHLIGHT_PUBLICATION_PORT],
+  // The last two are TikTok's check that a YouTube-link source is the user's own video.
+  exports: [
+    HIGHLIGHT_PUBLICATION_PORT,
+    HighlightSourceOwnershipService,
+    HighlightYoutubeAccountRepository,
+  ],
 })
 export class HighlightYoutubeModule {}

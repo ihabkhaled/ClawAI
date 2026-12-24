@@ -10,6 +10,7 @@ import { generateWithOpenAI } from '../../adapters/openai-image.adapter';
 import { generateWithXai } from '../../adapters/xai-image.adapter';
 import { XAI_DEFAULT_BASE_URL } from '../../constants/xai-image.constants';
 import { ImageExecutionManager } from '../image-execution.manager';
+import { mediaSettingsStub } from '../../__tests__/fixtures/media-settings.fixture';
 import type { ComfyUIProgressAdapter } from '../../../runtime-progress/adapters/comfyui-progress.adapter';
 import type { StableDiffusionWebuiProgressAdapter } from '../../../runtime-progress/adapters/stable-diffusion-webui-progress.adapter';
 import type { ExecuteImageInput } from '../../types/image-generation.types';
@@ -36,6 +37,7 @@ function build(): ImageExecutionManager {
     comfy as ComfyUIProgressAdapter,
     meter as PaygMeter,
     {} as StableDiffusionWebuiProgressAdapter,
+    mediaSettingsStub(),
   );
 }
 
@@ -88,6 +90,7 @@ describe('ImageExecutionManager — cloud providers', () => {
       'xai-k',
       'a red apple on a wooden table',
       'grok-imagine-image',
+      {},
     );
     expect(generateWithGemini).not.toHaveBeenCalled();
     expect(generateWithOpenAI).not.toHaveBeenCalled();

@@ -5,6 +5,9 @@ model reads. ZIP goes through node-stream-zip; every other format through 7-Zip
 compiled to WASM. Adding a format — or just a MIME label a browser sends for an
 existing one — touches the same short list every time.
 
+This is about **reading** an attached archive. Making, editing or converting one on request ("zip these", "make it 7z") is the
+file studio's archive engine: [add-a-file-engine-or-format](add-a-file-engine-or-format.md).
+
 Governing: [ADR-114](../docs/13-adr/adr-114-seven-zip-wasm-for-every-archive-format.md) ·
 [`apps/claw-file-service/CLAUDE.md`](../apps/claw-file-service/CLAUDE.md) ·
 [`service-guide-file.md`](../docs/04-backend/service-guide-file.md) → "Every other archive format"

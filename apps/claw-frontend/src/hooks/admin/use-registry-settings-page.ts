@@ -7,6 +7,7 @@ import { usePermissions } from '@/hooks/auth/use-permissions';
 import { useTranslation } from '@/lib/i18n';
 import type { UseRegistrySettingsPageReturn } from '@/types/registry-settings-ui.types';
 import type { RegistrySettingView } from '@/types/registry-settings.types';
+import { registryScopeLabel } from '@/utilities/registry-settings-text.utility';
 import { groupRegistrySettings, isValidRegistryScope } from '@/utilities/registry-settings.utility';
 
 /**
@@ -15,7 +16,7 @@ import { groupRegistrySettings, isValidRegistryScope } from '@/utilities/registr
  * but no button that would be refused.
  */
 export function useRegistrySettingsPage(): UseRegistrySettingsPageReturn {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const { can } = usePermissions();
   const scope = useParams<{ scope: string }>().scope ?? '';
   const isScopeValid = isValidRegistryScope(scope);
@@ -33,6 +34,7 @@ export function useRegistrySettingsPage(): UseRegistrySettingsPageReturn {
   return {
     t,
     scope,
+    scopeLabel: registryScopeLabel(scope, locale),
     isScopeValid,
     isLoading: isScopeValid && settings.isLoading,
     isError: settings.isError,

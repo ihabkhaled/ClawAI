@@ -22,10 +22,10 @@ change type needs (`rules/23-git-commits-hooks-and-release-gates.md`, gate matri
 ## Ownership (generated)
 - Port: 4006
 - Database: postgresql
-- Prisma models: DeletedAccount, File, FileChunk, PublishedArtifact, TranscriptionPlatformCost, TunableSetting, TunableSettingHistory
-- API endpoints: 43 (see `.ai/manifests/api-endpoints.json`)
-- Test files: 161 (vitest)
-- Depends on: @claw/shared-auth, @claw/shared-constants, @claw/shared-entitlements, @claw/shared-rabbitmq, @claw/shared-settings, @claw/shared-settings-nest, @claw/shared-types, @claw/shared-utilities
+- Prisma models: DeletedAccount, File, FileChunk, PaygPendingFinalize, PublishedArtifact, TranscriptionPlatformCost, TunableSetting, TunableSettingHistory
+- API endpoints: 55 (see `.ai/manifests/api-endpoints.json`)
+- Test files: 211 (vitest)
+- Depends on: @claw/shared-auth, @claw/shared-constants, @claw/shared-convert, @claw/shared-entitlements, @claw/shared-output-verify, @claw/shared-rabbitmq, @claw/shared-settings, @claw/shared-settings-nest, @claw/shared-types, @claw/shared-utilities
 
 ## Before editing
 1. `npm run knowledge:context -- --task="<task>" --service=file-service`

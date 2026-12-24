@@ -261,6 +261,11 @@ GLM, Qwen, DeepSeek, Mistral, or any other).
 
 ---
 
+### Recommend the right choice, not the short one (owner, 2026-12-12)
+
+Weigh what a refactor costs now against what the shortcut costs later, and recommend the most correct design or business choice. For a
+doubtful one, ask several models or agents and agree on the answer.
+
 ## Enforcement
 
 - **Review checklist** — this rule is behavioral and deliberately has no

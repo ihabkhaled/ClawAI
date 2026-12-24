@@ -3,7 +3,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { MediaFinalStepManager } from './media-final-step.manager';
 import { runInMediaTurn } from '../utilities/media-turn.utility';
 import type { MediaFinalStepResult } from '../types/media-tools.types';
-import { buildMediaMetaPart } from '../utilities/media-metadata.utility';
+import type { AssembledContext } from '../types/context.types';
+import { labToolMetaPart } from '../utilities/media-metadata.utility';
 import { attachmentMemoryMetaPart } from '../utilities/attachment-memory.utility';
 import { randomUUID } from 'node:crypto';
 import { ProgressActorType, StreamEventType } from '../../../common/enums';
@@ -86,7 +87,7 @@ export class PipelineManager {
         pipelineRequest: true,
         modelSelection: selection,
         ...(dto.fileIds !== undefined && dto.fileIds.length > 0 ? { fileIds: dto.fileIds } : {}),
-        ...pluginRefsMetadata(dto.pluginRefs),
+        ...pluginRefsMetadata(dto.pluginRefs, dto.platformCards),
       },
     });
 
@@ -179,6 +180,7 @@ export class PipelineManager {
           ...attachmentMemoryMetaPart(bundle.context.attachmentMemory),
         },
         final,
+        bundle.context,
       );
 
       this.announceComplete(
@@ -233,6 +235,7 @@ export class PipelineManager {
     provider: string,
     metadata: Record<string, unknown>,
     final?: MediaFinalStepResult,
+    context?: AssembledContext,
   ): Promise<void> {
     const saved = await this.chatMessagesRepository.create({
       threadId,
@@ -242,7 +245,7 @@ export class PipelineManager {
       model,
       latencyMs,
       usedFallback: false,
-      metadata: { ...metadata, ...buildMediaMetaPart(final ?? {}) } as Prisma.InputJsonValue,
+      metadata: { ...metadata, ...labToolMetaPart(final ?? {}, context) } as Prisma.InputJsonValue,
     });
     void this.mediaFinalStep?.linkSaved(final, threadId, saved.id);
   }

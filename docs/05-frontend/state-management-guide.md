@@ -190,7 +190,7 @@ const clearAuth = useAuthStore((state) => state.clearAuth);
 
 ### Sidebar Store (`src/stores/sidebar.store.ts`)
 
-Stores sidebar expanded/collapsed state. Persisted to localStorage.
+Stores whether the menu drawer is open (small screens). Not persisted.
 
 ### Log Store (`src/stores/log.store.ts`)
 

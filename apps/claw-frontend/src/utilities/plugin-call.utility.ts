@@ -2,7 +2,7 @@ import { AlertCircle, CheckCircle2, type LucideIcon, ShieldQuestion } from 'luci
 
 import { PLUGIN_CALL_STATUS_KEYS, PLUGIN_NOTICE_KEYS } from '@/constants/plugin-call.constants';
 import { PluginCallStatus } from '@/enums/plugin-call-status.enum';
-import type { PluginNoticeCode } from '@/enums/plugin-notice-code.enum';
+import { PluginNoticeCode } from '@/enums/plugin-notice-code.enum';
 import type { PluginCallView, PluginNoticeView } from '@/types/plugin-call.types';
 import type { PluginRefPayload } from '@/types/plugin-mention.types';
 
@@ -76,8 +76,15 @@ export function readPluginCalls(metadata: Record<string, unknown> | null): Plugi
   });
 }
 
-/** Why a mentioned plugin did not run, read defensively from stored metadata. */
+/** Why a mentioned plugin did not run, and whether no change ran, read defensively from stored metadata. */
 export function readPluginNotices(metadata: Record<string, unknown> | null): PluginNoticeView[] {
+  const stored = readStoredNotices(metadata);
+  return metadata?.['platformNoChange'] === true
+    ? [...stored, { code: PluginNoticeCode.PLATFORM_NO_CHANGE }]
+    : stored;
+}
+
+function readStoredNotices(metadata: Record<string, unknown> | null): PluginNoticeView[] {
   const raw = metadata?.['pluginNotices'];
   if (!Array.isArray(raw)) {
     return [];

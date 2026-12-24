@@ -38,6 +38,8 @@ import type { HighlightsPageTab } from '@/enums/highlights-page-tab.enum';
 import type { SseConnectionHealth } from '@/enums/sse-connection-health.enum';
 import type { GroupedModels, ParallelModelRow, TranslateFunction } from '@/types';
 import type { FeatureAccessView } from '@/types/feature-access.types';
+import type { UseHighlightPublishScheduleResult } from '@/types/highlight-schedule.types';
+import type { UseHighlightTiktokEntryResult } from '@/types/highlight-tiktok.types';
 import type { UseHighlightUploadResult } from '@/types/highlight-upload.types';
 
 export type HighlightPublishForm = {
@@ -396,6 +398,9 @@ export type UseHighlightJobPageResult = {
   publishTarget: HighlightPublishTarget | null;
   openPublish: (target: HighlightPublishTarget) => void;
   closePublish: () => void;
+  tiktok: UseHighlightTiktokEntryResult;
+  /** The plan's monthly usage limit is reached: a paused job cannot resume yet. */
+  isUsageLimitReached: boolean;
 };
 
 export type UseHighlightClipEditResult = {
@@ -485,6 +490,8 @@ export type UseHighlightClipPlayerResult = {
 export type UseHighlightPublicationRowResult = {
   t: TranslateFunction;
   locale: string;
+  /** The set publish time while it is still ahead, else null. */
+  scheduledFor: string | null;
   isBusy: boolean;
   cancel: () => void;
   confirmingRetry: boolean;
@@ -514,9 +521,24 @@ export type UseHighlightPublishDialogResult = {
   rightsAccepted: boolean;
   setRightsAccepted: (accepted: boolean) => void;
   blocker: HighlightPublishBlocker | null;
+  schedule: UseHighlightPublishScheduleResult;
   isSubmitting: boolean;
   error: string | null;
   submit: () => void;
+};
+
+/** One provider's sign-in callback: where it lands and how its code is exchanged. */
+export type HighlightOauthExchangeInput<T> = {
+  path: string;
+  queryKey: (state: string) => readonly string[];
+  accountsKey: readonly string[];
+  exchange: (request: { code: string; state: string }) => Promise<T>;
+};
+
+export type HighlightOauthExchangeResult<T> = {
+  state: HighlightOauthCallbackState;
+  data: T | null;
+  error: Error | null;
 };
 
 export type HighlightOauthCallback = {

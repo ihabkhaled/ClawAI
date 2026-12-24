@@ -259,6 +259,14 @@ describe('PluginInvokeClient', () => {
       expect((await client.invoke(request)).status).toBe(PluginInvokeStatus.CONSENT_REQUIRED);
     });
 
+    it('a 4xx with no code is a refusal that proves the call never left (F4)', async () => {
+      httpRequest.mockResolvedValue({ ok: false, status: 400, data: { message: 'bad body' } });
+      expect(await client.invoke(request)).toMatchObject({
+        status: PluginInvokeStatus.ERROR,
+        errorCode: 'PLUGIN_SERVICE_REFUSED',
+      });
+    });
+
     it('turns a status-less error body into an ERROR result with a stable code', async () => {
       httpRequest.mockResolvedValue({ ok: false, status: 500, data: { message: 'boom' } });
       expect(await client.invoke(request)).toMatchObject({

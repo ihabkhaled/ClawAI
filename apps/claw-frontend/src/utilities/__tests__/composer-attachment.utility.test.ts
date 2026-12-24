@@ -8,6 +8,7 @@ import type { ComposerUploadEntry } from '@/types/composer-attachment.types';
 import {
   classifyUploadError,
   describeComposerAttachmentChip,
+  describeRefusedFile,
   isProcessingCancelled,
   resolveComposerAttachmentChips,
 } from '@/utilities/composer-attachment.utility';
@@ -205,6 +206,32 @@ describe('classifyUploadError', () => {
       ComposerAttachmentState.Failed,
     );
     expect(classifyUploadError(refused(400, 'SOMETHING_NEW'))).toBe(ComposerAttachmentState.Failed);
+  });
+});
+
+describe('describeRefusedFile', () => {
+  it('calls a file over the cap too large, with the cap in the sentence, and Failed', () => {
+    expect(describeRefusedFile({ code: 'too_big', path: ['sizeBytes'] }, t)).toEqual({
+      state: ComposerAttachmentState.Failed,
+      reason: 'mediaUi.attachmentState.tooLargeReason(50)',
+    });
+  });
+
+  it('calls an empty file empty, and Failed', () => {
+    expect(describeRefusedFile({ code: 'too_small', path: ['sizeBytes'] }, t)).toEqual({
+      state: ComposerAttachmentState.Failed,
+      reason: 'mediaUi.attachmentState.emptyReason',
+    });
+  });
+
+  it('keeps a missing or oversized name or type as Unsupported, with no English detail', () => {
+    for (const path of ['filename', 'mimeType']) {
+      expect(describeRefusedFile({ code: 'too_big', path: [path] }, t)).toEqual({
+        state: ComposerAttachmentState.Unsupported,
+        reason: null,
+      });
+    }
+    expect(describeRefusedFile(undefined, t).state).toBe(ComposerAttachmentState.Unsupported);
   });
 });
 

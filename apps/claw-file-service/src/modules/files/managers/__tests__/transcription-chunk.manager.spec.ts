@@ -17,6 +17,7 @@ import { TranscribeChunkErrorCode } from '../../../../common/enums';
 import { TranscribeChunkException } from '../../../../common/errors';
 import { FileMediaMetricsService } from '../../../metrics/services/file-media-metrics.service';
 import { FileSecurityManager } from '../file-security.manager';
+import { transcribeWithGeminiTranscribe } from '../../adapters/gemini-transcribe.adapter';
 import { transcribeWithGemini } from '../../adapters/gemini-transcription.adapter';
 import { transcribeWithOpenAi } from '../../adapters/openai-transcription.adapter';
 import { TranscriptionCapabilityClient } from '../../clients/transcription-capability.client';
@@ -38,6 +39,9 @@ import { TranscriptionMeterManager } from '../transcription-meter.manager';
 vi.mock('../../adapters/gemini-transcription.adapter', () => ({
   transcribeWithGemini: vi.fn(),
 }));
+vi.mock('../../adapters/gemini-transcribe.adapter', () => ({
+  transcribeWithGeminiTranscribe: vi.fn(),
+}));
 vi.mock('../../adapters/openai-transcription.adapter', () => ({
   transcribeWithOpenAi: vi.fn(),
 }));
@@ -45,6 +49,7 @@ vi.mock('../../utilities/audio-duration.utility', () => ({
   probeAudioSeconds: vi.fn(),
 }));
 
+const mockedGeminiTranscribe = vi.mocked(transcribeWithGeminiTranscribe);
 const mockedGemini = vi.mocked(transcribeWithGemini);
 const mockedOpenAi = vi.mocked(transcribeWithOpenAi);
 const mockedProbe = vi.mocked(probeAudioSeconds);
@@ -223,8 +228,13 @@ describe('TranscriptionChunkManager (ADR-221 platform-paid chunk)', () => {
       'HIGHLIGHT_CHUNK',
     ],
   ])('books payer %s as %s, still with no wallet hold', async (payer, userId, label, source) => {
-    const harness = await buildHarness([GEMINI]);
+    const harness = await buildHarness([
+      payer === TranscribeChunkPayer.HIGHLIGHT_STUDIO
+        ? { provider: 'GROQ', model: 'whisper-large-v3-turbo' }
+        : GEMINI,
+    ]);
     mockedGemini.mockResolvedValue({ text: 'words' });
+    mockedOpenAi.mockResolvedValue({ text: 'words' });
     const walk = vi.spyOn(harness.transcription, 'runCandidates');
     const metric = vi.spyOn(harness.metrics, 'recordTranscriptionJob');
 
@@ -237,6 +247,159 @@ describe('TranscriptionChunkManager (ADR-221 platform-paid chunk)', () => {
     });
     expect(metric.mock.calls[0]?.[0]).toBe(source);
     expect(harness.fetchMock).not.toHaveBeenCalled();
+  });
+
+  describe('Highlights word times never stop a chunk', () => {
+    const GROQ_TURBO = { provider: 'GROQ', model: 'whisper-large-v3-turbo' };
+    const GPT_TRANSCRIBE = { provider: 'OPENAI', model: 'gpt-transcribe' };
+    const highlights = (): TranscribeChunkDto =>
+      dto({ payer: TranscribeChunkPayer.HIGHLIGHT_STUDIO });
+    const warnings = (): string[] =>
+      vi.mocked(Logger.prototype.warn).mock.calls.map((call) => String(call[0]));
+
+    beforeEach(() => {
+      vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
+    });
+
+    it('with no word-time vendor configured, hears the chunk as before and logs it', async () => {
+      const harness = await buildHarness([GEMINI, GPT_TRANSCRIBE]);
+      mockedGemini.mockResolvedValue({ text: 'words' });
+
+      const result = await harness.manager.transcribe(highlights());
+
+      expect(result).toMatchObject({ text: 'words', provider: 'GEMINI' });
+      expect(result.words).toBeUndefined();
+      expect(mockedOpenAi).not.toHaveBeenCalled();
+      expect(warnings().join('\n')).toContain('no word-time vendor is priced and configured');
+    });
+
+    it('with the word-time vendor unpriced, hears it last and the old walk first', async () => {
+      const harness = await buildHarness([GROQ_TURBO, GEMINI]);
+      // The word-time vendor is looked up first (unpriced); every later lookup is priced.
+      harness.rateClient.findRates.mockResolvedValueOnce(null);
+      mockedGemini.mockResolvedValue({ text: 'words' });
+
+      const result = await harness.manager.transcribe(highlights());
+
+      expect(result.provider).toBe('GEMINI');
+      expect(mockedOpenAi).not.toHaveBeenCalled();
+      expect(warnings().join('\n')).toContain('no word-time vendor is priced and configured');
+    });
+
+    it('asks the priced word-time vendor first, whatever the order of the list', async () => {
+      const words = [{ startMs: 0, endMs: 200, text: 'hi' }];
+      const harness = await buildHarness([GPT_TRANSCRIBE, GROQ_TURBO, GEMINI]);
+      mockedOpenAi.mockResolvedValue({ text: 'hi', words });
+
+      const result = await harness.manager.transcribe(highlights());
+
+      expect(result).toMatchObject({ provider: 'GROQ', model: 'whisper-large-v3-turbo', words });
+      expect(mockedOpenAi).toHaveBeenCalledTimes(1);
+      expect(mockedOpenAi.mock.calls[0]?.[4]).toBe('whisper-large-v3-turbo');
+      expect(warnings().join('\n')).not.toContain('no word-time vendor');
+    });
+
+    it('falls to the next vendor, without word times, when the timed one refuses the audio', async () => {
+      const harness = await buildHarness([GROQ_TURBO, GPT_TRANSCRIBE]);
+      mockedOpenAi.mockRejectedValueOnce(modalityRejection());
+      mockedOpenAi.mockResolvedValueOnce({ text: 'plain words' });
+
+      const result = await harness.manager.transcribe(highlights());
+
+      expect(result).toMatchObject({ provider: 'OPENAI', text: 'plain words' });
+      expect(result.words).toBeUndefined();
+      expect(mockedOpenAi).toHaveBeenCalledTimes(2);
+      expect(harness.fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('Live Intelligence keeps the order of the list and never asks for word times', async () => {
+      const harness = await buildHarness([GEMINI, GROQ_TURBO]);
+      mockedGemini.mockResolvedValue({ text: 'words' });
+
+      const result = await harness.manager.transcribe(dto());
+
+      expect(result.provider).toBe('GEMINI');
+      expect(harness.rateClient.findRates).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('the chunk length could not be read (ffprobe failed)', () => {
+    const perSecond = (provider: string, model: string): ModelCostRates =>
+      rates({
+        provider,
+        model,
+        inputPerMillionMicroUsd: null,
+        outputPerMillionMicroUsd: null,
+        audioPerUnitMicroUsd: 54,
+      });
+
+    beforeEach(() => {
+      mockedProbe.mockResolvedValue(undefined);
+    });
+
+    it('skips gpt-transcribe, which reports no length: a token-priced Gemini row answers', async () => {
+      const harness = await buildHarness([{ provider: 'OPENAI', model: 'gpt-transcribe' }, GEMINI]);
+      mockedGemini.mockResolvedValue({
+        text: 'words',
+        usage: {
+          promptTokens: 300,
+          completionTokens: 10,
+          cachedPromptTokens: 0,
+          reasoningTokens: 0,
+        },
+      });
+
+      const result = await harness.manager.transcribe(dto());
+
+      expect(result).toMatchObject({ provider: 'GEMINI', costMicroUsd: 320, costKnown: true });
+      expect(mockedOpenAi).not.toHaveBeenCalled();
+    });
+
+    it('prices gemini-transcribe-1 on the last word end, not on the byte worst case', async () => {
+      const GEMINI_TRANSCRIBE = { provider: 'GEMINI', model: 'gemini-transcribe-1' };
+      const harness = await buildHarness(
+        [GEMINI_TRANSCRIBE],
+        perSecond('GEMINI', 'gemini-transcribe-1'),
+      );
+      mockedGeminiTranscribe.mockResolvedValue({
+        text: 'hello there',
+        words: [{ startMs: 0, endMs: 4_200, text: 'hello' }],
+      });
+
+      const result = await harness.manager.transcribe(dto());
+
+      // ceil(4.2 s) = 5 s * 54 micro-USD; 19 bytes would have been a 1 s worst case.
+      expect(result).toMatchObject({ provider: 'GEMINI', costMicroUsd: 270, costKnown: true });
+    });
+
+    it('reports the cost as unknown, never as the worst case, when nothing measured the length', async () => {
+      const harness = await buildHarness(
+        [{ provider: 'GROQ', model: 'whisper-large-v3-turbo' }],
+        perSecond('GROQ', 'whisper-large-v3-turbo'),
+      );
+      mockedOpenAi.mockResolvedValue({ text: 'words' });
+
+      const result = await harness.manager.transcribe(dto());
+
+      expect(result).toMatchObject({ text: 'words', costMicroUsd: 0, costKnown: false });
+    });
+  });
+
+  it('returns the word times to Highlights, and none to Live Intelligence', async () => {
+    const words = [
+      { startMs: 0, endMs: 300, text: 'hi' },
+      { startMs: 400, endMs: 800, text: 'there' },
+    ];
+    const harness = await buildHarness([{ provider: 'GROQ', model: 'whisper-large-v3-turbo' }]);
+    mockedOpenAi.mockResolvedValue({ text: 'hi there', words });
+
+    const highlights = await harness.manager.transcribe(
+      dto({ payer: TranscribeChunkPayer.HIGHLIGHT_STUDIO }),
+    );
+    const live = await harness.manager.transcribe(dto());
+
+    expect(highlights.words).toEqual(words);
+    expect(live.words).toBeUndefined();
   });
 
   it('returns 200 noSpeech with empty text when the provider heard nothing', async () => {

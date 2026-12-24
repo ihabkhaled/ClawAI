@@ -13,6 +13,7 @@ change type, is the gate matrix in
 | [`ai-native-os.yml`](../../.github/workflows/ai-native-os.yml)                             | push to main/develop; pull request                    | Separate advisory checks for knowledge, docs, QA and tooling                                                                                                                                                                                                                                                          |
 | [`release.yml`](../../.github/workflows/release.yml)                                       | `CI` completed successfully on main                   | Version bump, tag, GitHub release, then deploy                                                                                                                                                                                                                                                                        |
 | [`deploy-production.yml`](../../.github/workflows/deploy-production.yml)                   | called by `release.yml`                               | Deploys the exact release commit                                                                                                                                                                                                                                                                                      |
+| [`deploy-attempt.yml`](../../.github/workflows/deploy-attempt.yml)                         | called by `deploy-production.yml`                     | One runner's attempt at the rollout over SSH                                                                                                                                                                                                                                                                          |
 | [`dependency-remediation.yml`](../../.github/workflows/dependency-remediation.yml)         | daily cron; manual                                    | Pins patched releases of new production advisories and pushes one `chore(deps)` commit (ADR-202)                                                                                                                                                                                                                      |
 | [`security-scan.yml`](../../.github/workflows/security-scan.yml)                           | weekly cron; manual                                   | Whole-history gitleaks, `npm audit` over every dependency at moderate and above, OSV-Scanner (rules/69)                                                                                                                                                                                                               |
 | [`lighthouse.yml`](../../.github/workflows/lighthouse.yml)                                 | frontend paths                                        | Lighthouse CI budgets and accessibility                                                                                                                                                                                                                                                                               |
@@ -47,26 +48,32 @@ runs independently, so its failures cannot change the `CI` workflow conclusion.
 
 ## `ci.yml` jobs
 
-| Job                                       | Runs when                                                   | Proves                                                                                                                                                                               |
-| ----------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `changes`                                 | always                                                      | Affected workspaces; deploy paths; changed Dockerfiles. No check of its own: every other job waits for it                                                                            |
-| `dependency-direction`                    | always                                                      | No version moved down (rules/70)                                                                                                                                                     |
-| `setup`                                   | any workspace affected                                      | One `npm ci` (cached by OS + Node + lockfile hash), shared packages built in dependency order, every Prisma client generated                                                         |
-| `lint`                                    | any workspace affected                                      | One job, every affected workspace reported by name. Oxlint: no error, no warning above `tools/lint/warnings-baseline.json`                                                           |
-| `typecheck`                               | any workspace affected                                      | One job, every affected workspace reported by name                                                                                                                                   |
-| `test`, `test-shard`                      | one job per affected workspace, or per shard of a split one | The suite passes with `--coverage`; a whole suite meets its coverage floor                                                                                                           |
-| `coverage-merge`                          | a sharded workspace was tested                              | Merged shard coverage meets the workspace floor (no single shard sees the whole suite)                                                                                               |
-| `changed-lines-coverage`                  | pull requests                                               | Lines the PR adds or changes in workspace source meet `changedLines` on their own                                                                                                    |
-| `runtime-v2-coverage`, `runtime-v2-redis` | chat-service affected                                       | Runtime V2 security coverage and the Redis Lua authority                                                                                                                             |
-| `build`                                   | any workspace affected, right after `setup`                 | Each affected workspace builds: the frontend in its own job, the rest together                                                                                                       |
-| `policy`                                  | always                                                      | Advisory formatting ratchet; coverage thresholds and lint baseline; production `npm audit`; actionlint (with shellcheck)                                                             |
-| `secrets`                                 | always                                                      | gitleaks over every commit the push or PR adds, with `.gitleaks.toml`                                                                                                                |
-| `codeql`                                  | always                                                      | CodeQL default suite for javascript-typescript; a finding not in `tools/security/codeql-accepted.json` fails, unless it is only in a test file or a local QA script (then a warning) |
-| `codeql-partitions`                       | always                                                      | The parallel CodeQL jobs (`.github/codeql/*.yml`) scan every file one whole scan would                                                                                               |
-| `osv-scan`                                | always                                                      | OSV-Scanner (pinned release and checksum) over `package-lock.json`, development tools included; advisory like `policy`                                                               |
-| `image-scan`                              | a production Dockerfile changed                             | The image builds; Trivy finds no fixable HIGH/CRITICAL vulnerability and no HIGH/CRITICAL Dockerfile misconfiguration                                                                |
-| `submodule-integrity`                     | always                                                      | The coding-agent submodule pointer exists upstream                                                                                                                                   |
-| `CI success`                              | always                                                      | Required gates above; Policy is advisory                                                                                                                                             |
+| Job                                       | Runs when                                                    | Proves                                                                                                                                                                               |
+| ----------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `changes`                                 | always                                                       | Affected workspaces; deploy paths; changed Dockerfiles. No check of its own: every other job waits for it                                                                            |
+| `dependency-direction`                    | always                                                       | No version moved down (rules/70)                                                                                                                                                     |
+| `setup`                                   | any workspace affected                                       | One `npm ci` (cached by OS + Node + lockfile hash), shared packages built in dependency order, every Prisma client generated                                                         |
+| `lint`                                    | any workspace affected                                       | One job, every affected workspace reported by name. Oxlint: no error, no warning above `tools/lint/warnings-baseline.json`                                                           |
+| `typecheck`                               | any workspace affected                                       | One job, every affected workspace reported by name                                                                                                                                   |
+| `test`, `test-shard`                      | one job per affected workspace, or per shard of a split one  | The suite passes with `--coverage`; a whole suite meets its coverage floor                                                                                                           |
+| `coverage-merge`                          | a sharded workspace was tested                               | Merged shard coverage meets the workspace floor (no single shard sees the whole suite)                                                                                               |
+| `changed-lines-coverage`                  | pull requests                                                | Lines the PR adds or changes in workspace source meet `changedLines` on their own                                                                                                    |
+| `runtime-v2-coverage`, `runtime-v2-redis` | chat-service affected                                        | Runtime V2 security coverage and the Redis Lua authority                                                                                                                             |
+| `build`                                   | any workspace affected, right after `setup`                  | Each affected workspace builds: the frontend in its own job, the rest together                                                                                                       |
+| `policy`                                  | always                                                       | Advisory formatting ratchet; coverage thresholds and lint baseline; production `npm audit`; actionlint (with shellcheck)                                                             |
+| `secrets`                                 | always                                                       | gitleaks over every commit the push or PR adds, with `.gitleaks.toml`                                                                                                                |
+| `codeql`                                  | always                                                       | CodeQL default suite for javascript-typescript; a finding not in `tools/security/codeql-accepted.json` fails, unless it is only in a test file or a local QA script (then a warning) |
+| `codeql-partitions`                       | always                                                       | The parallel CodeQL jobs (`.github/codeql/*.yml`) scan every file one whole scan would                                                                                               |
+| `osv-scan`                                | always                                                       | OSV-Scanner (pinned release and checksum) over `package-lock.json`, development tools included; advisory like `policy`                                                               |
+| `image-scan`                              | a production Dockerfile changed (never one of `scripts/qa/`) | The image builds; Trivy finds no fixable HIGH/CRITICAL vulnerability and no HIGH/CRITICAL Dockerfile misconfiguration                                                                |
+| `submodule-integrity`                     | always                                                       | The coding-agent submodule pointer exists upstream                                                                                                                                   |
+| `healing-sandbox`                         | always                                                       | A hostile stand-in agent stays inside the self-healing repair containers (`tools/healing/__tests__`)                                                                                 |
+| `CI success`                              | always                                                       | Required gates above; Policy is advisory                                                                                                                                             |
+
+The `test` job of `claw-incident-service` has one extra step, `node tools/incident/adversarial-suite.mjs check`: every
+B4 case of the [adversarial catalog](../16-quality-engineering/wolverine-adversarial-suite-catalog.md) is claimed in
+`apps/claw-incident-service/adversarial-cases.json` by a test that exists and is not skipped, or is listed there as not
+covered with a reason. A change that does not affect that service never runs it.
 
 Matrix jobs do not install or build anything themselves: the local
 [`prepare`](../../.github/actions/prepare/action.yml) action restores
@@ -78,7 +85,13 @@ Oxlint reports are reviewed in `tools/lint/reviewed-warnings.json`; `npm run lin
 A root-invariant change (lockfile, root config, CI, tooling) or an unavailable
 comparison base selects every workspace.
 
-`image-scan` runs once per changed production Dockerfile. Reproduce it with the same Trivy version the pinned
+The conversion worker's image is also built when `apps/claw-convert-worker` or `packages/shared-convert` changes, and
+the job then runs every engine inside it with the production limits (`scripts/qa/convert-worker-smoke.sh`).
+
+`image-scan` runs once per changed production Dockerfile. Every image is built from the repository root,
+except `tools/healing/Dockerfile`: it is built from the coding agent submodule, which the job fetches first, and it
+carries no `npm`, like the service images ([ADR-246](../13-adr/adr-246-production-images-install-from-the-lockfile.md)).
+Reproduce it with the same Trivy version the pinned
 action installs (0.70.0 on 2026-11-30; the job log names it). The image scan runs with `timeout: 20m`: the
 research image ships Chromium and did not finish within Trivy's 5 minute default. A finding is fixed in the image, never ignored
 ([rules/72](../../rules/72-production-images-install-from-the-lockfile.md)). A change only to `package-lock.json`
@@ -120,9 +133,17 @@ volumes, networks or containers; best effort, never the deployment's outcome. Th
 (`tools/__tests__/deploy-prod-e2e.sh`, `deploy-prod.test.mjs`); runbook
 [runbook-production-disk-cleanup.md](../11-runbooks/runbook-production-disk-cleanup.md).
 
-Deploy release backups (`scripts/deploy-prod.sh`, owner order 2026-12-14): a release that carries a database migration
-is backed up after the build and before any container is recreated, and is aborted when that backup fails; every
-release that rebuilds a service is backed up after the healthy rollout (a failure only warns). Rehearsed with a faked
+Deploy runners (`deploy-production.yml` calls `deploy-attempt.yml`): when the first runner never opens an SSH
+connection, a second runner tries once, in the same concurrency group. A runner that reached the server is never
+replaced, so the second one never meets a release backup that the first one started
+([runbook](../11-runbooks/runbook-deploy-ssh-unreachable.md)). Seen live on release v1.335.0: `First runner` green,
+`Second runner` skipped, `Verdict` green. The handover to a second runner has not been seen live.
+
+Deploy release backups (`scripts/deploy-prod.sh`, owner orders 2026-12-14 and 2026-12-15): every release, rebuilding
+or not, is backed up before any container is recreated or reloaded, and is aborted when that backup fails; it is backed
+up again after the healthy rollout (a failure leaves the run green with a warning annotation). Before 2026-12-15 the
+first backup was taken only for a release with a database migration, and before 2026-12-24 a release that rebuilt no
+service took none. Rehearsed with a faked
 `claw-backup.sh`; details in [PRODUCTION_DEPLOYMENT.md](../PRODUCTION_DEPLOYMENT.md) section 2.2.
 
 Deploy order guard (`scripts/deploy-prod.sh`, ADR-259): the Highlight upload scanner `highlight-clamav` is made healthy
@@ -150,7 +171,9 @@ Rollback guard (`scripts/deploy-prod.sh`,
 after the build started puts the previous images and containers back and still exits non-zero.
 `tools/__tests__/deploy-prod-rollback-e2e.sh` runs the real deployer through a first deployment, a two-service release
 with a migration, a scaled service, a failed build, an already broken service and a release that adds a new service (its
-containers, absent from the previous compose file, are removed and reported as removed, never as a failed rollback); the `deploy-rehearsal` job runs it
+containers, absent from the previous compose file, are removed and reported as removed, never as a failed rollback), a
+migration whose rows the previous image cannot read (`scripts/rollback`), and a release that adds a worker and an internal
+network to running services, broken and repaired; the `deploy-rehearsal` job runs it
 against a fake daemon, and `CLAW_DEPLOY_DOCKER_REHEARSAL=1 npm run knowledge:test:rehearsal` also runs it against a
 real one.
 
@@ -283,3 +306,25 @@ the browser calls of the audited Thread article reach the job's fixture. It appl
 `tools/gates/registry.mjs` claims every job of every workflow (and every `policy` step) with its local enforcement point and its auto-fix, or the reason a human must decide. `tools/__tests__/gate-registry.test.mjs` fails when a job is added without an entry. Plain `git commit` / `git push` repair format, generated files, ratchet baselines and dependency pins; QA evidence, the `Docs:` trailer, secrets and failing tests stay human decisions.
 
 file-service lint also checks filesystem paths in the 7-Zip utility and the archive repack manager (ADR-312, 2026-12-22).
+
+## Automated change diagnostics
+
+The required commit-quality job checks the PR commit range for documentation and QA
+evidence and the proposed merged tree for the inventory, knowledge and workspace
+versions, dependency records and test environment. A skipped or failed job fails CI
+success. Version-only declarations follow [rule 63](../../rules/63-docs-move-with-code.md).
+The release and dependency repair workflows validate their generated commit before
+publishing it, including dependency direction. The parent CI run covers the release
+source. A generated commit does not start another release cycle.
+
+Production and development bumps have separate groups. XML parser and compiler
+migrations stay outside routine groups. A stale lock or incompatible peer still blocks
+the change. Review the relevant root overrides and workspace constraints before
+regenerating the lock and running a clean install.
+
+After the feedback workflow lands on the default branch, completed CI, AI, Lighthouse
+and research PR runs can update one comment per workflow. The reporter checks the
+repository, branch, open PR and exact revision. It reads job metadata and selected
+diagnostics without checking out PR code or executing artifacts. A later passing run
+updates the same comment. An initial pass stays quiet. Code and merge decisions stay
+with the reviewer. No bot identity grants a check exemption.

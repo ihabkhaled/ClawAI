@@ -18,6 +18,9 @@
 | Packages | npm workspaces (`packages/*`, `apps/*`)                                                                                                                                                         |
 
 Root `overrides` pins audited transitive dependencies across the workspace.
+`@xmldom/xmldom` stays on `^0.8`: the safety check of drawings (SVG) parses with it, so 0.9 needs that check tested
+against the new parser first.
+
 `multer` is pinned to `^2.5.0`, the fixed release for the pending-file-filter
 denial-of-service advisory; verify with `node tools/security/npm-audit.mjs`.
 
@@ -79,7 +82,7 @@ git push origin <branch>                 # pre-push; then CI
 Which gate runs for which change type:
 [rules/23 — gate matrix](../rules/23-git-commits-hooks-and-release-gates.md#gate-matrix-by-change-type).
 **Never** run the all-workspace lint/typecheck/test/build for a scoped change —
-it regenerates <!-- count:prismaClients -->18<!-- /count --> Prisma clients and compiles every service
+it regenerates <!-- count:prismaClients -->19<!-- /count --> Prisma clients and compiles every service
 ([rules/34](../rules/34-gate-economy-and-machine-resources.md)). Want one proof up
 front instead of two hook runs? `npm run gates:receipt` after staging.
 

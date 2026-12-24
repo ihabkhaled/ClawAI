@@ -9,7 +9,7 @@ and `tools/__tests__/upload-entry-points-scanned.test.mjs` fails until the place
 [`rules/42`](../rules/42-attachment-understanding.md) · [`rules/68`](../rules/68-internal-surfaces-stay-internal.md) ·
 [`rules/69`](../rules/69-security-pass-on-every-change.md) · [`secure-every-change`](secure-every-change.md) ·
 [`security-review`](security-review.md) · [`context/upload-entry-points.md`](../context/upload-entry-points.md) ·
-[`add-an-archive-format`](add-an-archive-format.md) · [`add-a-new-service`](add-a-new-service.md)
+[`add-an-archive-format`](add-an-archive-format.md) · [`add-a-file-engine-or-format`](add-a-file-engine-or-format.md) · [`add-a-new-service`](add-a-new-service.md)
 
 ## When NOT to use
 

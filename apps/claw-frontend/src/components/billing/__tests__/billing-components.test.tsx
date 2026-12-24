@@ -332,6 +332,53 @@ describe('UsageWindowBar', () => {
     render(<UsageWindowBar label="Today" window={makeWindow(0, 0)} t={t} />);
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100');
   });
+
+  describe('tokens given back (ADR-319)', () => {
+    it('says how many tokens came back, in the language number format', () => {
+      render(
+        <UsageWindowBar
+          label="Today"
+          window={{ ...makeWindow(50, 100), refunded: 1078 }}
+          t={t}
+          locale="de"
+        />,
+      );
+      expect(
+        screen.getByText('billing.usage.refunded.other:{"count":"1.078"}'),
+      ).toBeInTheDocument();
+    });
+
+    it('picks the singular form for one token', () => {
+      render(
+        <UsageWindowBar
+          label="Today"
+          window={{ ...makeWindow(50, 100), refunded: 1 }}
+          t={t}
+          locale="en"
+        />,
+      );
+      expect(screen.getByText('billing.usage.refunded.one:{"count":"1"}')).toBeInTheDocument();
+    });
+
+    it.each([0, undefined, -5, Number.NaN])('shows nothing when refunded is %s', (refunded) => {
+      render(
+        <UsageWindowBar
+          label="Today"
+          window={{ ...makeWindow(50, 100), ...(refunded === undefined ? {} : { refunded }) }}
+          t={t}
+          locale="en"
+        />,
+      );
+      expect(screen.queryByText(/billing\.usage\.refunded/)).not.toBeInTheDocument();
+    });
+
+    it('does not break when the locale is missing', () => {
+      render(
+        <UsageWindowBar label="Today" window={{ ...makeWindow(50, 100), refunded: 12 }} t={t} />,
+      );
+      expect(screen.getByText(/billing\.usage\.refunded\.other/)).toBeInTheDocument();
+    });
+  });
 });
 
 describe('PaymentMethodList', () => {

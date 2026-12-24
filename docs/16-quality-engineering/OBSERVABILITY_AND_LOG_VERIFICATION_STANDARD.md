@@ -118,7 +118,7 @@ ClawAI produces observable output at six layers. Every significant action should
 
 1. Open the Docker logs for the target service:
    ```bash
-   ./scripts/claw.sh logs -f <service-name> --since 1m
+   docker logs -f --since 1m claw-<service-name>
    ```
 2. Verify the request was received (look for the endpoint path and HTTP method in the log).
 3. Verify no unhandled exceptions.
@@ -129,7 +129,7 @@ ClawAI produces observable output at six layers. Every significant action should
 
 1. **Check audit log** -- for audited actions, verify an entry exists in the MongoDB audit collection:
    ```bash
-   ./scripts/claw.sh exec mongodb mongosh --eval "
+   docker exec claw-mongodb mongosh --eval "
      use claw_audit;
      db.auditlogs.find().sort({createdAt: -1}).limit(5).pretty();
    "
@@ -137,7 +137,7 @@ ClawAI produces observable output at six layers. Every significant action should
 2. **Check the database** -- verify the record was created/updated/deleted in the correct service database:
    ```bash
    # PostgreSQL example (chat service)
-   ./scripts/claw.sh exec pg-chat psql -U claw -d claw_chat -c "
+   docker exec claw-pg-chat psql -U claw -d claw_chat -c "
      SELECT id, role, content, provider, model FROM chat_messages ORDER BY created_at DESC LIMIT 5;
    "
    ```
@@ -157,16 +157,16 @@ Example verification for `message.completed` event:
 
 ```bash
 # 1. Chat service published the event
-./scripts/claw.sh logs chat-service --since 1m | grep "message.completed"
+docker logs --since 1m claw-chat-service-1 2>&1 | grep "message.completed"
 
 # 2. Audit service consumed it
-./scripts/claw.sh logs audit-service --since 1m | grep "message.completed"
+docker logs --since 1m claw-audit-service 2>&1 | grep "message.completed"
 
 # 3. Memory service consumed it (for extraction)
-./scripts/claw.sh logs memory-service --since 1m | grep "message.completed"
+docker logs --since 1m claw-memory-service 2>&1 | grep "message.completed"
 
 # 4. Audit entry was created
-./scripts/claw.sh exec mongodb mongosh --eval "
+docker exec claw-mongodb mongosh --eval "
   use claw_audit;
   db.auditlogs.find({action: 'message.completed'}).sort({createdAt: -1}).limit(1).pretty();
 "
@@ -176,7 +176,7 @@ Example verification for `message.completed` event:
 
 1. **Check the structured error log** in Docker:
    ```bash
-   ./scripts/claw.sh logs <service> --since 1m | grep -i "error\|exception\|fail"
+   docker logs --since 1m claw-<service> 2>&1 | grep -i "error\|exception\|fail"
    ```
 2. Verify the error log includes:
    - Request ID (`X-Request-ID` or `requestId` field).
@@ -190,7 +190,7 @@ Example verification for `message.completed` event:
 
 1. **No "Cannot set headers after they are sent to the client"** -- this is the most common SSE bug. Check Docker logs:
    ```bash
-   ./scripts/claw.sh logs <service> --since 1m | grep "Cannot set headers"
+   docker logs --since 1m claw-<service> 2>&1 | grep "Cannot set headers"
    ```
 2. **No pino-http autoLogging conflict** -- verify the SSE endpoint is excluded from autoLogging.
 3. **Events are reaching the client** -- check the browser Network tab for the SSE request. The "EventStream" tab should show incoming events.
@@ -224,7 +224,7 @@ Verify redaction is working:
 
 ```bash
 # This should NOT show any raw tokens
-./scripts/claw.sh logs auth-service --since 5m | grep -i "eyJ\|Bearer\|password\|apiKey\|secret"
+docker logs --since 5m claw-auth-service 2>&1 | grep -i "eyJ\|Bearer\|password\|apiKey\|secret"
 ```
 
 ### Structured Log Format
@@ -375,13 +375,13 @@ Connect to the service's database:
 
 ```bash
 # Chat service database
-./scripts/claw.sh exec pg-chat psql -U claw -d claw_chat
+docker exec -it claw-pg-chat psql -U claw -d claw_chat
 
 # Auth service database
-./scripts/claw.sh exec pg-auth psql -U claw -d claw_auth
+docker exec -it claw-pg-auth psql -U claw -d claw_auth
 
 # Connector service database
-./scripts/claw.sh exec pg-connectors psql -U claw -d claw_connectors
+docker exec -it claw-pg-connector psql -U claw -d claw_connectors
 ```
 
 **Checklist for every record:**
@@ -400,7 +400,7 @@ Connect to the service's database:
 Connect to MongoDB:
 
 ```bash
-./scripts/claw.sh exec mongodb mongosh
+docker exec -it claw-mongodb mongosh
 ```
 
 ```javascript
@@ -490,19 +490,19 @@ For the full message flow (the most complex event chain):
 
 ```bash
 # Follow logs for a specific service (real-time)
-./scripts/claw.sh logs -f <service-name>
+./scripts/claw.sh logs <service-name>
 
 # Last 1 minute of logs
-./scripts/claw.sh logs <service-name> --since 1m
+docker logs --since 1m claw-<service-name>
 
 # Last 50 lines
-./scripts/claw.sh logs <service-name> --tail 50
+docker logs --tail 50 claw-<service-name>
 
 # All services (noisy, use sparingly)
-./scripts/claw.sh logs --since 30s
+docker ps --format '{{.Names}}' --filter name=claw- | xargs -I{} docker logs --since 30s {}
 
 # Filter for errors only
-./scripts/claw.sh logs <service-name> --since 5m 2>&1 | grep -i "error\|exception\|fail"
+docker logs --since 5m claw-<service-name> 2>&1 | grep -i "error\|exception\|fail"
 ```
 
 ### MongoDB Compass

@@ -47,6 +47,8 @@ function context(): AssembledContext {
     workspaceCitations: [],
     platformSurface: ChatSurface.CHAT,
     pluginRefs: [{ installId: INSTALL, label: 'Mail' }],
+    // The web app says it can show a card (M3); without this the turn answers at once.
+    platformCards: true,
   } as unknown as AssembledContext;
 }
 

@@ -93,6 +93,29 @@ these runs, and its own are not removed by this one. Delete runs of a retired se
 The run is niced, I/O idle, limited to 1 GB of memory, holds a lock, and refuses to start under 200 MB free in
 `/var/lib/claw-backup` (a sanity floor: nothing large is written).
 
+### Space on Drive
+
+No sizes are written here: this repository is public, and they change as the data grows. Work them out when needed:
+
+1. **One run:** the last line of a backup's log gives its size (`backup <run> GOOD: ...`), also `lastRunBytes` in
+   `/var/lib/claw-backup/status.json`.
+2. **Kept:** that size times the runs the retention above keeps (every run younger than 7 days, the weekly runs and the
+   release runs; two runs per release plus the nightly one).
+3. **Trash:** add the runs pruned in the last 30 days. They still count against the quota.
+4. **Days left:** the free space divided by what one day adds (size of one run times the runs of a day).
+
+**Watch the quota:** `rclone about` on the server's remote (see the table below for the config path), or the storage
+page of the Google account.
+
+**When Drive is full** every upload fails. Releases then abort at the `pre-release` run, nightly runs fail, and pruning
+does not run (it only runs after a good backup), so it does not heal by itself. Empty the Drive trash, or buy more
+storage. Emptying the trash removes the pruned runs for good and keeps the runs in `ClawAI-Backups`; it empties the
+whole account's trash. Do not delete run folders to make room without checking that a newer complete run
+(`MANIFEST.sha256`) exists.
+
+`CLAW_BACKUP_KEEP_DAILY`, `CLAW_BACKUP_KEEP_WEEKLY` and `CLAW_BACKUP_KEEP_RELEASES` in `/etc/claw-backup/backup.env`
+set what is kept. Lowering them shortens how far back you can restore.
+
 ## Release backups and the command line
 
 ```bash
@@ -122,17 +145,52 @@ I/O priority).
 
 ### What the deployer runs
 
-`scripts/deploy-prod.sh` runs the backup itself, only for a release that rebuilds a service:
+`scripts/deploy-prod.sh` runs the backup itself, before and after every release (owner order 2026-12-15). A release
+is any deployment that moves the deployed commit or recreates a container, whether or not it rebuilds a service.
+Deploying the commit that is already live takes none.
 
-| Kind           | When                                                                                                                                                         | If it fails                                                                             |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| `pre-release`  | the release changes a Prisma `migration.sql` (or is a first deployment); after the build, before any container is recreated; named after the **old** release | the deployment is **aborted**, nothing recreated, image tags put back                   |
-| `post-release` | every such release, after the healthy rollout is recorded, before the disk clean-up; named after the **new** release                                         | a WARNING only; run `claw-backup.sh --kind post-release --release vX.Y.Z` by hand later |
+| Kind           | When                                                                                                                                        | If it fails                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `pre-release`  | every release, with or without a migration; after the build, before any container is recreated or reloaded; named after the **old** release | the deployment is **aborted**, nothing recreated, image tags put back                      |
+| `post-release` | every release, after the healthy rollout is recorded, before the disk clean-up; named after the **new** release                             | the release stays live and green; the log and a warning on the GitHub run name the failure |
+
+**Why.** Before: the way back if the release damages data (a migration is never reversed, and new code writes data
+from its first second). After: a restore point that matches the new schema.
+
+**Before and now.** Until 2026-12-15 the `pre-release` run was taken only for a release that changed a Prisma
+`migration.sql`. Until 2026-12-24 a release that rebuilt no service took neither. A first deployment names its first
+run `v0.0.0`.
+
+**After a failed `post-release` run** (the GitHub run is green with a warning "Post-release backup failed"), run it by
+hand: `sudo bash /srv/clawai/scripts/backup/claw-backup.sh --kind post-release --release vX.Y.Z`. The 26-hour check
+does not catch it, because the `pre-release` run of the same release already counts as a recent good backup.
+
+**Time.** One run takes about 10 minutes (measured 2026-12-24), so a release spends about 20 minutes in backups. Every
+release made by the pipeline rebuilds the frontend and was already backed up afterwards, so it takes about 10 minutes
+longer than before; a hand deployment that rebuilds nothing takes about 20 minutes longer. The deploy job has GitHub's
+default limit of 360 minutes and the build is capped at 180.
+
+**Low disk on the server** (under 200 MB free in `/var/lib/claw-backup`) makes the tool exit 1 like any other failure:
+the release is aborted before any container moves. No dump is written to the server disk, but `BGSAVE` rewrites each
+Redis's own RDB file, which needs room for one copy of it.
 
 It passes `--timeout 7200 --lock-wait 60` (`CLAW_DEPLOY_BACKUP_TIMEOUT` changes the first), prints a
 "still running" line every 30 s, uses `sudo -n` when the deploy user cannot read `/etc/claw-backup`, and on a host
-without that directory warns and deploys. When the tool itself is broken and a release cannot wait, run the
-deployment on the server with `CLAW_DEPLOY_SKIP_BACKUP=1` (no backup is taken at all).
+without that directory warns and deploys.
+
+### A release that cannot wait (override)
+
+A broken tool, a full Drive or **one stopped database container** aborts every release, urgent fixes too. First try to
+fix the cause (see the message table below). If the release cannot wait, deploy by hand on the server, logged in as
+`deploy`. The GitHub workflow cannot pass the override.
+
+```bash
+cd /srv/clawai
+CLAW_DEPLOY_SKIP_BACKUP=1 CLAW_DEPLOY_TRIGGER=manual bash ./scripts/deploy-prod.sh <release commit SHA>
+```
+
+No backup at all is taken, before or after. Do not put the variable in front of `sudo` (it is dropped there) and do not
+save it in `.env` or a shell profile.
 
 **The deploy robot logs in as `deploy`, not your user.** It needs `/etc/sudoers.d/claw-backup-deploy` (one line: `deploy` may run `bash <repo>/scripts/backup/claw-backup.sh *` as root; the installer writes it). Without it the pre-release backup fails with `sudo: I'm sorry ... I can't do that` and the deployment aborts before any container is touched (happened 2026-12-15, v1.300.1; fixed by adding the rule and re-running the deploy).
 
@@ -380,3 +438,8 @@ cannot see or touch any other container or volume. It checks that the nested dae
 on a host that has `/etc/claw-backup`. Do not run it on the production server.
 
 Upgrading rclone: change the version and both checksums at the top of `infra/backup/install-backup.sh`.
+
+## Sizes stay out of the public log
+
+The deploy log is public on GitHub and shows what the backup prints. The backup therefore logs how many files it sent, never how large
+they are. The size of the last run is on the server only, in `/var/lib/claw-backup/status.json` (`lastRunBytes`).

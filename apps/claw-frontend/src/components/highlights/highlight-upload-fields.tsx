@@ -24,6 +24,7 @@ export function HighlightUploadFields({
   patch,
   accounts,
   t,
+  visibilityLockNoteId,
 }: HighlightUploadFieldsProps): React.ReactElement {
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -55,6 +56,7 @@ export function HighlightUploadFields({
         <Select
           name={`${idPrefix}-visibility`}
           value={form.visibility}
+          disabled={visibilityLockNoteId !== undefined}
           onValueChange={(value) =>
             patch({
               visibility:
@@ -65,7 +67,7 @@ export function HighlightUploadFields({
         >
           <SelectTrigger
             id={`${idPrefix}-visibility`}
-            aria-describedby={isAutomatic ? `${idPrefix}-visibility-note` : undefined}
+            aria-describedby={isAutomatic ? `${idPrefix}-visibility-note` : visibilityLockNoteId}
           >
             <SelectValue />
           </SelectTrigger>

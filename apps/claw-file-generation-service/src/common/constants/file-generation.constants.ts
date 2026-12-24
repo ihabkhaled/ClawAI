@@ -1,4 +1,7 @@
-export const FORMAT_TO_MIME_TYPE: Record<string, string> = {
+import { type FileFormat } from '../../generated/prisma';
+
+/** Typed by format, so a new format without a type or an extension does not compile. */
+export const FORMAT_TO_MIME_TYPE: Readonly<Record<FileFormat, string>> = {
   TXT: 'text/plain',
   MD: 'text/markdown',
   PDF: 'application/pdf',
@@ -9,9 +12,21 @@ export const FORMAT_TO_MIME_TYPE: Record<string, string> = {
   XLSX: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   PPTX: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   ZIP: 'application/zip',
+  ICS: 'text/calendar',
+  VCF: 'text/vcard',
+  SRT: 'application/x-subrip',
+  VTT: 'text/vtt',
+  IPYNB: 'application/x-ipynb+json',
+  TEX: 'application/x-tex',
+  EPUB: 'application/epub+zip',
+  STL: 'model/stl',
+  ODT: 'application/vnd.oasis.opendocument.text',
+  RTF: 'application/rtf',
+  PNG: 'image/png',
+  SVG: 'image/svg+xml',
 };
 
-export const FORMAT_TO_EXTENSION: Record<string, string> = {
+export const FORMAT_TO_EXTENSION: Readonly<Record<FileFormat, string>> = {
   TXT: 'txt',
   MD: 'md',
   PDF: 'pdf',
@@ -22,4 +37,16 @@ export const FORMAT_TO_EXTENSION: Record<string, string> = {
   XLSX: 'xlsx',
   PPTX: 'pptx',
   ZIP: 'zip',
+  ICS: 'ics',
+  VCF: 'vcf',
+  SRT: 'srt',
+  VTT: 'vtt',
+  IPYNB: 'ipynb',
+  TEX: 'tex',
+  EPUB: 'epub',
+  STL: 'stl',
+  ODT: 'odt',
+  RTF: 'rtf',
+  PNG: 'png',
+  SVG: 'svg',
 };

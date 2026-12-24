@@ -11,6 +11,9 @@ import type { OrchestrationPageShellProps } from '@/types/orchestration.types';
 // and "The answer is long - writing part 2" are visible while a lab runs (rules/59).
 
 vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('@/components/chat/plugin-prompts-host', () => ({
+  PluginPromptsHost: () => <div data-testid="plugin-prompts-host" />,
+}));
 vi.mock('@/components/chat/voice-video-recorder', () => ({
   VoiceVideoRecorder: () => <div data-testid="recorder" />,
 }));
@@ -90,6 +93,16 @@ describe('OrchestrationPageShell work log', () => {
   it('draws nothing for a lab run with no work log lines, or a page that passes none', () => {
     renderShell({ isPending: true, narration: [] });
     expect(screen.queryByTestId('narration-log')).not.toBeInTheDocument();
+  });
+
+  it('every lab shows the connect and consent cards while its run waits, and only then', () => {
+    renderShell({ isPending: true });
+    expect(screen.getByTestId('plugin-prompts-host')).toBeInTheDocument();
+  });
+
+  it('draws no platform cards when the lab is idle', () => {
+    renderShell({ isPending: false });
+    expect(screen.queryByTestId('plugin-prompts-host')).not.toBeInTheDocument();
   });
 
   it('a page that passes no narration prop still renders', () => {

@@ -68,7 +68,11 @@ describe('RuntimeMetricsHud', () => {
       modelLoadMs: 500,
       promptEvalMs: 200,
       generationMs: 2_300,
-      bottleneck: { stage: StreamBottleneckStage.GENERATION, durationMs: 2_300, percentOfTotal: 0.77 },
+      bottleneck: {
+        stage: StreamBottleneckStage.GENERATION,
+        durationMs: 2_300,
+        percentOfTotal: 0.77,
+      },
     };
     render(<RuntimeMetricsHud metrics={enriched} usage={baseUsage} />);
     expect(screen.getByText(/runtimeProgress\.bottleneck\.badge/)).toBeInTheDocument();

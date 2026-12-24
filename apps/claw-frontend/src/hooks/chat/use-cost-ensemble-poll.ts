@@ -8,6 +8,7 @@ import {
   MAX_COST_ENSEMBLE_POLL_COUNT,
   ROUTES,
 } from '@/constants';
+import { useLabPollBudget } from '@/hooks/chat/use-lab-poll-budget';
 import { chatRepository } from '@/repositories/chat/chat.repository';
 import { queryKeys } from '@/repositories/shared/query-keys';
 import type { CostEnsembleMetadata, CostEnsembleResult, UseCostEnsemblePollResult } from '@/types';
@@ -17,19 +18,21 @@ export function useCostEnsemblePoll(threadId: string | null): UseCostEnsemblePol
   const [pollingEnabled, setPollingEnabled] = useState(false);
   const [isCostEnsembleError, setIsCostEnsembleError] = useState(false);
   const autoNavTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pollCountRef = useRef(0);
+  const { spend: spendPoll, reset: resetPollBudget } = useLabPollBudget(
+    MAX_COST_ENSEMBLE_POLL_COUNT,
+    COST_ENSEMBLE_POLL_INTERVAL_MS,
+  );
 
   useEffect(() => {
-    pollCountRef.current = 0;
+    resetPollBudget();
     setIsCostEnsembleError(false);
     setPollingEnabled(!!threadId);
-  }, [threadId]);
+  }, [threadId, resetPollBudget]);
 
   const { data } = useQuery({
     queryKey: queryKeys.threads.messages(threadId ?? '', 1),
     queryFn: () => {
-      pollCountRef.current += 1;
-      if (pollCountRef.current >= MAX_COST_ENSEMBLE_POLL_COUNT) {
+      if (spendPoll()) {
         setPollingEnabled(false);
       }
       return chatRepository.getMessagesPaginated(

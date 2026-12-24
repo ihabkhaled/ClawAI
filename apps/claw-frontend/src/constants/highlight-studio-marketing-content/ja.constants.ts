@@ -179,7 +179,7 @@ export const JA_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     {
       question: 'ClawAI がクリップを私の YouTube チャンネルにアップロードできますか？',
       answer:
-        'まだできません。自分の YouTube チャンネルへのアップロードは、現在利用できません。クリップをダウンロードして、自分で投稿してください。',
+        'まだできません。自分の YouTube チャンネルへのアップロードは、現在利用できません。クリップをダウンロードして、自分で投稿してください。アップロードが利用できるようになると、クリップを順番に公開する予約もできます。TikTok への投稿もまだ利用できません。',
     },
     {
       question: '動画を所有している必要はありますか？',

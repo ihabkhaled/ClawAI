@@ -5,6 +5,29 @@ export const MIME_TYPE_XLSX = 'application/vnd.openxmlformats-officedocument.spr
 export const MIME_TYPE_PPTX =
   'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 
+export const MIME_TYPE_ODT = 'application/vnd.oasis.opendocument.text';
+export const MIME_TYPE_ODS = 'application/vnd.oasis.opendocument.spreadsheet';
+export const MIME_TYPE_ODP = 'application/vnd.oasis.opendocument.presentation';
+export const MIME_TYPE_EPUB = 'application/epub+zip';
+export const MIME_TYPE_PARQUET = 'application/vnd.apache.parquet';
+export const MIME_TYPE_STL = 'model/stl';
+
+/** The three OpenDocument types: one reader takes the text out of all of them. */
+export const OPEN_DOCUMENT_MIME_TYPES: ReadonlySet<string> = new Set([
+  MIME_TYPE_ODT,
+  MIME_TYPE_ODS,
+  MIME_TYPE_ODP,
+]);
+
+const UNREAD_CONVERTIBLE_TEXT =
+  '[This file is stored but its text was not read. It can be converted to a readable format.]';
+/** Binary formats with no reader here, and what a model is shown for one: never its bytes as text. */
+export const UNREAD_BINARY_TEXT_BY_MIME: ReadonlyMap<string, string> = new Map([
+  [MIME_TYPE_EPUB, UNREAD_CONVERTIBLE_TEXT],
+  [MIME_TYPE_PARQUET, UNREAD_CONVERTIBLE_TEXT],
+  [MIME_TYPE_STL, '[This 3D model is stored but its contents were not read.]'],
+]);
+
 // Browsers disagree on which of these they send for a .rtf file, so both are
 // treated as RTF rather than trusting one and decoding the other as plain text.
 export const RTF_MIME_TYPES = ['application/rtf', 'text/rtf'] as const;
@@ -17,6 +40,7 @@ export const EXTRACTION_REQUIRED_MIME_TYPES = new Set<string>([
   MIME_TYPE_DOCX,
   MIME_TYPE_XLSX,
   MIME_TYPE_PPTX,
+  ...OPEN_DOCUMENT_MIME_TYPES,
   ...RTF_MIME_TYPES,
 ]);
 

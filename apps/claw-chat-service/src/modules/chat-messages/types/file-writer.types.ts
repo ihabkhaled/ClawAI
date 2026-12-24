@@ -1,3 +1,6 @@
+import type { ThreadSettings } from './execution.types';
+import type { FileHold, FileSlot } from './file-render.types';
+
 /** One FILE_WRITER candidate as routing-service serves it. */
 export interface FileWriterCandidate {
   provider: string;
@@ -29,3 +32,18 @@ export interface CachedFileWriterCandidates {
 
 /** A file format named in a request, and whether it was named as the target ("as a pdf"). */
 export type FormatMention = { format: string; index: number; targeted: boolean };
+
+/** One file being written, with everything a retry of a part needs. */
+export type WriterJob = {
+  /** Whose Stop key ends the work. */
+  threadId: string;
+  prompt: string;
+  format: string;
+  startTime: number;
+  usedFallback: boolean;
+  threadSettings: ThreadSettings | undefined;
+  fileWriters: FileContentCandidateOptions | undefined;
+  slot: FileSlot;
+  /** The slot held for the file, before any token is spent on it. */
+  hold: FileHold;
+};

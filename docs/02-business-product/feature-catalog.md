@@ -2,7 +2,7 @@
 
 Complete catalog of every feature in the platform with status, description, and user stories.
 
-Last updated: 2026-04-11
+Last updated: 2026-04-11 (section 15 added 2026-12-24; sections 1 to 14 are not re-verified)
 
 > **Superseded as the headline list.** The current flagships, each traced to wired
 > code, are in [flagship-features.md](flagship-features.md) (audited 2026-09-26,
@@ -80,7 +80,7 @@ Last updated: 2026-04-11
 | F-026 | Route Evaluation          | GA     | Test routing decisions without sending actual messages                                 |
 | F-027 | Decision History          | GA     | Paginated routing decision audit trail per thread                                      |
 | F-028 | Image Intent Detection    | GA     | 90+ keywords for image generation routing                                              |
-| F-029 | File Generation Detection | GA     | Regex-based verb + format detection for file export routing                            |
+| F-029 | File Generation Detection | GA     | A model reads the request; keywords are only the fallback                              |
 | F-030 | Fallback Chain            | GA     | Primary -> fallback -> local Ollama -> error                                           |
 | F-031 | Provider Health Check     | GA     | Only routes to healthy, active connectors                                              |
 | F-032 | Routing Replay Lab        | GA     | Re-run historical routing decisions against the current router and compare old vs new  |
@@ -156,7 +156,7 @@ Last updated: 2026-04-11
 
 | #     | Feature                | Status | Description                                                |
 | ----- | ---------------------- | ------ | ---------------------------------------------------------- |
-| F-100 | File Upload            | GA     | Upload JSON, CSV, Markdown, plain text files               |
+| F-100 | File Upload            | GA     | Documents, sheets, pictures, audio, video and archives     |
 | F-101 | File Chunking          | GA     | Automatic chunking for context injection                   |
 | F-102 | File List              | GA     | Paginated list with filename, size, type, ingestion status |
 | F-103 | File Context Injection | GA     | Chunks included in prompt during context assembly          |
@@ -187,17 +187,21 @@ Last updated: 2026-04-11
 
 ## 8. File Generation
 
-| #     | Feature              | Status | Description                                                      |
-| ----- | -------------------- | ------ | ---------------------------------------------------------------- |
-| F-140 | 7 Format Export      | Beta   | PDF, DOCX, CSV, HTML, Markdown, TXT, JSON                        |
-| F-141 | Two-Phase Generation | Beta   | Phase 1: LLM generates content; Phase 2: format adapter converts |
-| F-142 | File Download        | Beta   | Download generated files via API                                 |
-| F-143 | Intent Detection     | GA     | Routing detects "create a PDF", "export as CSV" etc.             |
+| #     | Feature              | Status | Description                                                       |
+| ----- | -------------------- | ------ | ----------------------------------------------------------------- |
+| F-140 | File Creation        | GA     | PDF, Word, Excel, PowerPoint, CSV, HTML, Markdown, TXT, JSON, ZIP |
+| F-141 | Two-Phase Generation | GA     | A model writes the content; a renderer makes the real file        |
+| F-142 | File Download        | GA     | Owner-only downloads that expire; the file can be rebuilt         |
+| F-143 | Intent Detection     | GA     | A model reads short requests in any language                      |
+| F-144 | File Studio          | Beta   | Convert, edit, combine and send files. Built, not deployed        |
+
+What each kind of file can become, the limits and what is left out on purpose: [file studio specification](file-generation-spec.md).
 
 ### User Stories
 
 - **F-140**: "As an analyst, I want to say 'generate a CSV report of the analysis' and download the file."
 - **F-141**: "As a user, I want to export my conversation summary as a PDF document."
+- **F-144**: "As a user, I want to attach a file, type one word, and get the file I meant."
 
 ---
 
@@ -287,22 +291,41 @@ Last updated: 2026-04-11
 
 ---
 
+## 15. Video, Voice, Music and Vendor Tools
+
+Built 2026-12-24. On v1.334.0 read aloud, pictures, single video clips and music are live; read aloud (Grok, Google), pictures and clips were tried with real vendors, music and the ElevenLabs voice were not. Videos of several scenes are on for users: a filmed two-scene one and a drawn one passed live. Vendor web search and code tools are on for paid plans and are proven live only with an OpenAI model (2026-12-24); the Gemini code tool is not reliable yet, and Grok and Claude were not tried. "Scaffolded" below means the code and tests exist and the path is OFF or unproven. Spec: [video-voice-and-vendor-tools-spec.md](video-voice-and-vendor-tools-spec.md).
+
+| #     | Feature                                | Status     | Description                                                                                               |
+| ----- | -------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------- |
+| F-230 | Multi-scene video project              | Beta       | Storyboard, scenes, assemble, check, deliver; one card in chat; switch `media.video.projectsEnabled`      |
+| F-231 | Filmed scene ladder and drawn fallback | Scaffolded | Grok then Google for filmed scenes; a dearer vendor is never used silently, the scene is drawn instead    |
+| F-232 | Free-plan drawn video                  | Scaffolded | One 15-second drawn video per month with the ClawAI end card; needs `media.video.motionEnabled`           |
+| F-233 | Per-step money holds and media margin  | Scaffolded | Each paid step holds its own money; 20% margin on filmed video, music and pictures, added in auth-service |
+| F-234 | Voice chain with admin slots           | Scaffolded | Four slots tried in order; the answer names the voice that spoke                                          |
+| F-235 | Music with a backup model              | Scaffolded | Lyria 4 first, Lyria 3.5 as backup                                                                        |
+| F-236 | Speech-to-text provider chain          | Scaffolded | Gemini, Groq, OpenAI in an admin-set order; word times kept for Highlights                                |
+| F-237 | Vendor web search and code runs        | Scaffolded | The chat model's vendor searches or runs code during an answer; metered; CHAT and COMPARE only            |
+| F-238 | Admin settings for all media tools     | Scaffolded | `media.*`, `chat.vendor*`, `file.compose.*`, `file.stt.*` in the settings registry                        |
+
+---
+
 ## Feature Count Summary
 
-| Category              | GA     | Beta  | Scaffolded | Planned | Total  |
-| --------------------- | ------ | ----- | ---------- | ------- | ------ |
-| Chat & Messaging      | 19     | 0     | 0          | 0       | 19     |
-| Intelligent Routing   | 13     | 0     | 0          | 0       | 13     |
-| Memory System         | 7      | 0     | 0          | 0       | 7      |
-| Model Catalog         | 7      | 0     | 0          | 0       | 7      |
-| Connectors            | 6      | 0     | 0          | 0       | 6      |
-| File Management       | 4      | 0     | 0          | 0       | 4      |
-| Image Generation      | 5      | 0     | 0          | 0       | 5      |
-| File Generation       | 1      | 3     | 0          | 0       | 4      |
-| Workspace             | 5      | 0     | 0          | 0       | 5      |
-| Local Agent Runtime   | 4      | 0     | 0          | 0       | 4      |
-| Auth & Authz          | 5      | 0     | 0          | 0       | 5      |
-| Audit & Observability | 6      | 0     | 0          | 0       | 6      |
-| Settings              | 5      | 0     | 0          | 0       | 5      |
-| Infrastructure        | 5      | 0     | 0          | 0       | 5      |
-| **Total**             | **92** | **3** | **0**      | **0**   | **95** |
+| Category              | GA     | Beta  | Scaffolded | Planned | Total   |
+| --------------------- | ------ | ----- | ---------- | ------- | ------- |
+| Chat & Messaging      | 19     | 0     | 0          | 0       | 19      |
+| Intelligent Routing   | 13     | 0     | 0          | 0       | 13      |
+| Memory System         | 7      | 0     | 0          | 0       | 7       |
+| Model Catalog         | 7      | 0     | 0          | 0       | 7       |
+| Connectors            | 6      | 0     | 0          | 0       | 6       |
+| File Management       | 4      | 0     | 0          | 0       | 4       |
+| Image Generation      | 5      | 0     | 0          | 0       | 5       |
+| File Generation       | 4      | 1     | 0          | 0       | 5       |
+| Workspace             | 5      | 0     | 0          | 0       | 5       |
+| Local Agent Runtime   | 4      | 0     | 0          | 0       | 4       |
+| Auth & Authz          | 5      | 0     | 0          | 0       | 5       |
+| Audit & Observability | 6      | 0     | 0          | 0       | 6       |
+| Settings              | 5      | 0     | 0          | 0       | 5       |
+| Infrastructure        | 5      | 0     | 0          | 0       | 5       |
+| Media tools           | 0      | 0     | 9          | 0       | 9       |
+| **Total**             | **95** | **1** | **9**      | **0**   | **105** |

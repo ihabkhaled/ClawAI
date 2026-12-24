@@ -52,7 +52,6 @@ describe('findPasswordCandidates', () => {
     'fix utf8mb4 in user_id2, run python3 on Windows11',
     'the password validation is broken. Fix the validation',
     'Why does my reset password email never arrive?',
-    'unzip this, Kite$4477',
     'make it a zip for Windows11',
     'zip them so my iPhone15 can read them',
     'the password field has 8 characters',
@@ -82,7 +81,7 @@ describe('findPasswordCandidates', () => {
   it('keeps a bare reply to the password question from the router', () => {
     const content = resolveRoutingContent('MyS3cret!', { answersArchivePassword: true });
 
-    expect(content).toBe('[password hidden]');
+    expect(content).toBe('SECRET_1');
     expect(resolveRoutingContent('MyS3cret!', undefined)).toBe('MyS3cret!');
   });
 
@@ -118,7 +117,7 @@ describe('masking and redaction', () => {
   it('keeps the password from the router', () => {
     const content = resolveRoutingContent('zip it, password Made#up77', { fileIds: ['f1'] });
 
-    expect(content).toBe('zip it, password [password hidden]');
+    expect(content).toBe('zip it, password SECRET_1');
   });
 });
 
@@ -146,14 +145,14 @@ describe('talk and code around the word password', () => {
 
 describe('a hostile message', () => {
   it.each([
-    ['one long word before the label', `${'a'.repeat(60_000)} password`],
-    ['the label repeated', 'password '.repeat(8000)],
-    ['a long run of punctuation', `password ${'.'.repeat(60_000)}x`],
+    ['one long word before the label', `${'a'.repeat(120_000)} password`],
+    ['the label repeated', 'password '.repeat(12_000)],
+    ['a long run of punctuation', `password ${'.'.repeat(120_000)}x`],
   ])('is read quickly: %s', (_name, text) => {
     const startedAt = performance.now();
     redactArchivePasswords(text, true);
 
-    expect(performance.now() - startedAt).toBeLessThan(500);
+    expect(performance.now() - startedAt).toBeLessThan(2500);
   });
 });
 

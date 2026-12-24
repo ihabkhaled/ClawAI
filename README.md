@@ -180,6 +180,7 @@ Nginx Reverse Proxy (:4000)
   +--> Thread Generation (:4020) -> PostgreSQL claw_thread_generation (:5457)
   +--> Plugins (:4021) ----------> PostgreSQL claw_plugin (:5459)
   +--> Live (:4022) -------------> PostgreSQL claw_live (:5460) + Redis, ffmpeg
+  +--> Incident (:4024) ---------> PostgreSQL claw_incident (:5461) + Redis
                                    + llamacpp-data volume (binary + GGUF weights)
 
 Shared infrastructure:
@@ -247,6 +248,7 @@ Shared infrastructure:
 | Thread Generation | 4020 | PostgreSQL `claw_thread_generation` (5457) | Durable generation jobs: research, authors, consensus, Judge, Critic, private drafts                                                                                                                                                                                  |
 | Plugins           | 4021 | PostgreSQL `claw_plugin` (5459)            | Plugin and MCP catalog, installs, consent and invocation history (browse-only in Batch 1)                                                                                         |
 | Live              | 4022 | PostgreSQL `claw_live` (5460)              | Live Intelligence: shared live-stream analysis (captions, summaries, highlights) and usage billing; needs ffmpeg and Redis |
+| Incident          | 4024 | PostgreSQL `claw_incident` (5461)          | Signed, opt-in diagnostic reports from the coding agent; optional in production and closed by default                      |
 
 ### Infrastructure
 
@@ -269,7 +271,7 @@ Shared infrastructure:
 ### Configuration notes
 
 - `INTER_SERVICE_AUTH_TOKEN` must be a real random value in production; twelve services refuse to boot with a placeholder. The installers generate one.
-- In production every service port (4001-4022) is bound to `127.0.0.1`; only nginx (80/443/4000) and the frontend (3000) are public. Services reach each other by container name.
+- In production every service port (4001-4024) is bound to `127.0.0.1`; only nginx (80/443/4000) and the frontend (3000) are public. Services reach each other by container name.
 - Provider API keys are encrypted at rest and served only to sibling services that present the service token (`/api/v1/internal/connectors/config`); logs redact secret-like query parameters and fields.
 - Notification email uses the existing SMTP settings and `PUBLIC_SITE_URL`; the in-app bell needs no extra configuration. Prices are never environment variables: they live in the model-cost tables (admin override > provider sync > seed).
 - After pulling changes that touch `packages/shared-*`, rebuild the dev services (`./scripts/claw.sh --dev service:rebuild <service>`); dev containers bake those packages.
@@ -304,6 +306,8 @@ claw/
 │   ├── claw-thread-generation-service/ # Durable Threads generation jobs (:4020)
 │   ├── claw-plugin-service/          # Plugin and MCP catalog, installs, consent (:4021)
 │   ├── claw-live-service/            # Live Intelligence: live-stream analysis (:4022)
+│   ├── claw-incident-service/        # Signed diagnostic reports from the coding agent (:4024)
+│   ├── claw-convert-worker/          # File conversion worker (:4023, internal, called by file-service only)
 │   ├── claw-security-watchdog/       # Security watchdog: AI-assisted host monitoring, admin dashboard API (:4100, internal)
 │   └── claw-coding-agent/            # VS Code Coding Agent (submodule, separate repository)
 ├── packages/
@@ -312,6 +316,10 @@ claw/
 │   ├── shared-rabbitmq/              # @claw/shared-rabbitmq
 │   ├── shared-auth/                  # @claw/shared-auth
 │   ├── shared-entitlements/          # @claw/shared-entitlements
+│   ├── shared-settings/              # @claw/shared-settings
+│   ├── shared-settings-nest/         # @claw/shared-settings-nest
+│   ├── shared-convert/               # @claw/shared-convert
+│   ├── shared-output-verify/         # @claw/shared-output-verify
 │   └── shared-utilities/             # @claw/shared-utilities
 ├── docs/                             # Documentation and ADRs
 ├── infra/                            # Docker, nginx, and deployment configs
@@ -369,4 +377,4 @@ claw/
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
+ClawAI is source-available: the [licence](LICENSE) is the Apache License 2.0 with the Commons Clause License Condition v1.0 and a Copyright Notice Condition. You may use, change and self-host it free of charge; you may not sell it, and the "© 2026 ClawAI (claw-ai.co). All rights reserved." notice with its link to https://claw-ai.co must stay visible in every copy and deployment. Third-party dependencies keep their own licences, and versions released earlier under Apache-2.0 stay under it. See [NOTICE](NOTICE).

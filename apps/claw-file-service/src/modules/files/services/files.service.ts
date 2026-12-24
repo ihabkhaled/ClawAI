@@ -15,6 +15,8 @@ import {
   type FileDeletionReason,
   type FileDownloadedPayload,
   type FileDownloadMethod,
+  FileOrigin,
+  type FileProvenance,
   type FileUploadCompletedPayload,
   type FileUploadStartedPayload,
 } from '@claw/shared-types';
@@ -27,12 +29,21 @@ import {
   deleteFile,
   openStoredFile,
   readFile,
+  readStoredFile,
   saveFile,
   sendStoredFile,
   writeStoredFile,
 } from '../../../common/utilities';
-import { copyIntoStorage, uniqueStoredName } from '../../../common/utilities/file-storage.utility';
-import { resolveUploadMimeType } from '../../../common/utilities/archive-format.utility';
+import {
+  copyIntoStorage,
+  readStagedFile,
+  storedFilePath,
+  uniqueStoredName,
+} from '../../../common/utilities/file-storage.utility';
+import {
+  isArchiveMimeType,
+  resolveUploadMimeType,
+} from '../../../common/utilities/archive-format.utility';
 import {
   contentReadBudget,
   wholeFileMemoryBudget,
@@ -41,7 +52,9 @@ import {
   sendJsonAndWait,
   sendJsonWithBase64Field,
 } from '../../../common/utilities/streamed-json.utility';
+import { type WorkbookCells } from '../../../common/types/sheet-rows.types';
 import { type StoredFileStream } from '../../../common/types/stored-file.types';
+import { extractCellsFromXlsx } from '../../../common/utilities/ooxml-parser.utility';
 import {
   documentTextExtension,
   extractTextFromDocument,
@@ -55,8 +68,11 @@ import {
 import {
   EXTRACTION_NEVER_STARTED_MESSAGE,
   EXTRACTION_REQUIRED_MIME_TYPES,
+  MIME_TYPE_XLSX,
+  UNREAD_BINARY_TEXT_BY_MIME,
 } from '../constants/file-processing.constants';
 import { throwIfSecurityRefused } from '../../../common/utilities/security-verdict.utility';
+import { DISK_ONLY_CONTENT_MIME_PREFIX } from '../constants/generated-video-stream.constants';
 import { VIDEO_PROCESSING_STALE_MS } from '../constants/video-processing.constants';
 import {
   isVideoPlaceholderRow,
@@ -85,10 +101,12 @@ import {
   type FileContentOptions,
   type FileIngestionState,
   type InternalFileContentResponse,
+  type OwnedFileBytes,
 } from '../types/internal-file.types';
 import {
   ALLOWED_MIME_TYPES,
   type CreateFileData,
+  type DerivedFile,
   type ExtractedTextResult,
   type FileRow,
   MAX_FILE_SIZE,
@@ -105,7 +123,10 @@ import {
   SCAN_ONLY_MAX_BASE64_LENGTH,
   SCAN_ONLY_MAX_DECODED_BYTES,
 } from '../constants/byte-scan.constants';
-import { EXTRACT_TEXT_SCANNED_PAGE_MIN_CHARS } from '../constants/extract-text.constants';
+import {
+  DOCUMENT_TEXT_MAX_CHARS,
+  EXTRACT_TEXT_SCANNED_PAGE_MIN_CHARS,
+} from '../constants/extract-text.constants';
 import { extractTextFromPdf } from '../../../common/utilities/pdf-parser.utility';
 import { PdfUnreadableError } from '../../../common/errors/pdf-unreadable.error';
 import { PdfPasswordProtectedError } from '../../../common/errors/pdf-password-protected.error';
@@ -124,6 +145,11 @@ import {
 } from '../types/owner-file-view.types';
 import { toChunkPreview } from '../utilities/chunk-preview.utility';
 import { toOwnerFileView } from '../utilities/owner-file-view.utility';
+import { provenanceToKeep } from '../utilities/file-provenance.utility';
+import { storedFileId } from '../utilities/stored-file-id.utility';
+import { PRISMA_UNIQUE_VIOLATION } from '../constants/stored-file-id.constants';
+import { LINK_STORED_ONLY_TEXT } from '../constants/link-file.constants';
+import { isStoredOnlyOnHandBack } from '../utilities/link-file.utility';
 
 @Injectable()
 export class FilesService {
@@ -149,14 +175,18 @@ export class FilesService {
    * claw-workspace-service for Gmail attachments. Runs the full
    * FileSecurityManager pipeline (ClamAV + magic byte + extension blocklist).
    */
-  async createInternalFile(body: CreateInternalFileBody): Promise<FileRow> {
+  async createInternalFile(
+    body: CreateInternalFileBody,
+    options: { handBack?: boolean } = {},
+  ): Promise<FileRow> {
+    const provenance = provenanceToKeep(body.provenance);
     this.logger.log(
-      `createInternalFile: ingest "${body.filename}" mimeType=${body.mimeType} sourceObjectId=${body.sourceWorkspaceObjectId ?? 'none'}`,
+      `createInternalFile: ingest mimeType=${body.mimeType} sourceObjectId=${body.sourceWorkspaceObjectId ?? 'none'}`,
     );
     this.validateMimeType(body.mimeType);
     const buffer = Buffer.from(body.contentBase64, 'base64');
     this.validateFileSize(buffer.length);
-    return this.withinMemoryBudget(body.filename, buffer.length, async () => {
+    return this.withinMemoryBudget('internal ingest', buffer.length, async () => {
       const declaredMimeType = await resolveUploadMimeType(body.mimeType, buffer);
       await this.runSecurityChecks(body.filename, declaredMimeType, buffer);
       // HEIC / AVIF / TIFF / BMP are stored as the JPEG every model can read.
@@ -176,9 +206,62 @@ export class FilesService {
         storagePath,
         content: stored.converted ? stored.buffer.toString('base64') : body.contentBase64,
         retentionExpiresAt: this.computeRetentionExpiry(),
+        ...(provenance === undefined ? {} : { provenance }),
       });
       this.publishUploadCompleted(file);
+      await this.readUnlessHandedBack(file, options.handBack === true);
+      return file;
+    });
+  }
+
+  /** A file handed back to its asker is kept, not read, when reading it could cost credit (ADR-315). */
+  private async readUnlessHandedBack(file: FileRow, handBack: boolean): Promise<void> {
+    if (!handBack || !isStoredOnlyOnHandBack(file.mimeType)) {
       this.startExtraction(file);
+      return;
+    }
+    await this.keepUnread(file);
+  }
+
+  /** The row ends here: no job follows it, and what a model is shown says so. */
+  private async keepUnread(file: FileRow): Promise<void> {
+    await this.filesRepository.saveExtractionResult(file.id, {
+      extractedText: LINK_STORED_ONLY_TEXT,
+      extractionError: null,
+      status: FileIngestionStatus.COMPLETED,
+    });
+  }
+
+  /**
+   * A file made from the user's own files (a conversion, an edit): scanned like an upload, then
+   * judged by `verify` (it throws for a file that must not be handed over), then kept byte for byte.
+   * An upload's image is turned into JPEG; an asked-for TIFF must stay a TIFF.
+   */
+  async storeDerivedFile(
+    derived: DerivedFile,
+    verify: (bytes: Buffer) => Promise<void>,
+  ): Promise<FileRow> {
+    const { userId, filename, mimeType, stagedPath, sizeBytes, provenance } = derived;
+    this.validateFileSize(sizeBytes);
+    return this.withinMemoryBudget('derived file', sizeBytes, async () => {
+      const buffer = await readStagedFile(stagedPath);
+      await this.runSecurityChecks(filename, mimeType, buffer);
+      await verify(buffer);
+      const safeName = this.fileSecurityManager.getSanitizedFilename(filename);
+      const storagePath = await writeStoredFile(uniqueStoredName(safeName), buffer);
+      const file = await this.createRow({
+        userId,
+        filename: safeName,
+        mimeType,
+        sizeBytes: buffer.length,
+        storagePath,
+        // An archive is only downloaded; everything else can be attached to a later turn.
+        content: isArchiveMimeType(mimeType) ? null : buffer.toString('base64'),
+        retentionExpiresAt: this.computeRetentionExpiry(),
+        ...(provenance === null ? {} : { provenance }),
+      });
+      this.publishUploadCompleted(file);
+      await this.readUnlessHandedBack(file, true);
       return file;
     });
   }
@@ -187,7 +270,7 @@ export class FilesService {
     // Checked before the line below: only an allowlisted type is written to the log.
     this.validateMimeType(dto.mimeType);
     this.logger.log(
-      `uploadFile: uploading file "${dto.filename}" (${dto.mimeType}, ${String(dto.sizeBytes)} bytes) for user ${userId}`,
+      `uploadFile: uploading a file (${dto.mimeType}, ${String(dto.sizeBytes)} bytes) for user ${userId}`,
     );
     this.validateFileSize(dto.sizeBytes);
     const contentBuffer = dto.content ? Buffer.from(dto.content, 'base64') : Buffer.alloc(0);
@@ -272,7 +355,7 @@ export class FilesService {
   private async prepareChunkedUpload(userId: string, uploadId: string): Promise<CreateFileData> {
     const { manifest, buffer } = await this.chunkedUploadManager.reassemble(userId, uploadId);
     this.logger.log(
-      `completeChunkedUpload: reassembled ${String(manifest.totalChunks)} chunks for "${manifest.filename}" (${String(buffer.length)} bytes)`,
+      `completeChunkedUpload: reassembled ${String(manifest.totalChunks)} chunks (${String(buffer.length)} bytes)`,
     );
     try {
       return await this.prepareUpload(userId, manifest.filename, manifest.mimeType, buffer);
@@ -287,7 +370,7 @@ export class FilesService {
     dto: UploadFileDto,
     contentBuffer: Buffer,
   ): Promise<FileRow> {
-    return this.withinMemoryBudget(dto.filename, contentBuffer.length, async () => {
+    return this.withinMemoryBudget('upload', contentBuffer.length, async () => {
       const record = await this.prepareUpload(userId, dto.filename, dto.mimeType, contentBuffer);
       return this.saveUploadRecord({ ...record, purpose: dto.purpose }, toSttHintInput(dto));
     });
@@ -338,9 +421,7 @@ export class FilesService {
   /** Create the row, then publish and start extraction, as every upload path does. */
   private async saveUploadRecord(record: CreateFileData, hints?: SttHintInput): Promise<FileRow> {
     const file = await this.createRow(record);
-    this.logger.log(
-      `persistUploadedFile: uploaded file ${file.id} "${file.filename}" (security checks passed)`,
-    );
+    this.logger.log(`persistUploadedFile: uploaded file ${file.id} (security checks passed)`);
     this.publishUploadCompleted(file);
     this.startExtraction(file, hints);
     return file;
@@ -351,12 +432,31 @@ export class FilesService {
    * is refused, and its bytes go too: with no row, nothing would ever remove them (ADR-266).
    */
   private async createRow(data: CreateFileData): Promise<FileRow> {
-    const file = await this.filesRepository.create(data);
+    let file: FileRow | null;
+    try {
+      file = await this.filesRepository.create(data);
+    } catch (error: unknown) {
+      return this.sameStoreRow(data, error);
+    }
     if (file === null) {
       deleteFile(data.storagePath);
       throw new AccountDeletedError();
     }
     return file;
+  }
+
+  /** One store sent twice at the same time: the later one drops its copy of the bytes for the row that won. */
+  private async sameStoreRow(data: CreateFileData, error: unknown): Promise<FileRow> {
+    if (data.id === undefined || Reflect.get(Object(error), 'code') !== PRISMA_UNIQUE_VIOLATION) {
+      throw error;
+    }
+    deleteFile(data.storagePath);
+    const kept = await this.filesRepository.findRowById(data.id);
+    if (kept === null) {
+      throw error;
+    }
+    this.logger.log(`sameStoreRow: ${kept.id} was stored by an earlier call`);
+    return kept;
   }
 
   /**
@@ -439,6 +539,36 @@ export class FilesService {
   }
 
   /**
+   * Scans bytes another part of this service fetched, before anything parses them (rule 73, ADR-315).
+   * Throws the shared refusal (422, or 503 when the scanner is the sole failing check).
+   */
+  async scanBeforeUse(filename: string, mimeType: string, buffer: Buffer): Promise<void> {
+    await this.withinMemoryBudget('scan before use', buffer.length, () =>
+      this.runSecurityChecks(filename, mimeType, buffer),
+    );
+  }
+
+  /** The owner's stored file as bytes, null when there is none for this user (ADR-315). */
+  async readOwnedFile(
+    fileId: string,
+    userId: string,
+    maxBytes: number,
+  ): Promise<OwnedFileBytes | null> {
+    const file = await this.filesRepository.findById(fileId, { metadataOnly: true });
+    if (file === null || file.userId !== userId) {
+      return null;
+    }
+    const buffer = file.sizeBytes > maxBytes ? null : await readStoredFile(file.storagePath);
+    const provenance = provenanceToKeep(file.provenance);
+    return {
+      filename: file.filename,
+      mimeType: file.mimeType,
+      buffer,
+      ...(provenance === undefined ? {} : { provenance }),
+    };
+  }
+
+  /**
    * The upload pipeline's one entry: filename, magic bytes, archive shape, ClamAV. Throws the shared
    * refusal (422, or 503 when the scanner is the sole failing check). Rule 73: a refusal is never logged
    * with the file's name.
@@ -517,7 +647,7 @@ export class FilesService {
       throw new EntityNotFoundException('File', id);
     }
     this.validateOwnership(file, userId);
-    this.logger.debug(`getFile: found file ${id} "${file.filename}" (${file.mimeType})`);
+    this.logger.debug(`getFile: found file ${id} (${file.mimeType})`);
     const placeholderIds = await this.filesRepository.findPlaceholderIds([id]);
     return toOwnerFileView(
       withOwnerFacingIngestionStatus(withPlaceholderMarker(file, placeholderIds)),
@@ -583,7 +713,12 @@ export class FilesService {
     if (res.destroyed) {
       return;
     }
-    const hasBytes = options.includeContent && (await this.filesRepository.hasStoredContent(id));
+    // A generated video is stored as a file only (no base64 column, so no 67 MB string in the database);
+    // its bytes are still read from disk, or a chat that attaches it would see an empty file.
+    const hasBytes =
+      options.includeContent &&
+      (file.mimeType.startsWith(DISK_ONLY_CONTENT_MIME_PREFIX) ||
+        (await this.filesRepository.hasStoredContent(id)));
     const stored = hasBytes ? await this.openStoredContent(file) : null;
     if (hasBytes && stored === null) {
       // No copy on disk to read: the stored base64 column is the only one left.
@@ -597,6 +732,18 @@ export class FilesService {
     }
     const { content: _omitted, ...withoutContent } = answer;
     await sendJsonWithBase64Field(res, withoutContent, 'content', stored.stream, stored.sizeBytes);
+  }
+
+  /** Read from the stored file itself, never from the text kept beside it. */
+  async getWorkbookCells(id: string, userId: string): Promise<WorkbookCells> {
+    const file = await this.filesRepository.findById(id, { metadataOnly: true });
+    if (file?.userId !== userId || file.mimeType !== MIME_TYPE_XLSX) {
+      throw new EntityNotFoundException('Workbook', id);
+    }
+    this.logger.debug(`getWorkbookCells: reading the cells of ${id}`);
+    return contentReadBudget.run(file.sizeBytes, () =>
+      extractCellsFromXlsx(storedFilePath(file.storagePath), DOCUMENT_TEXT_MAX_CHARS),
+    );
   }
 
   private async openStoredContent(file: OwnerFileView): Promise<StoredFileStream | null> {
@@ -789,9 +936,7 @@ export class FilesService {
     this.validateOwnership(file, userId);
 
     const sizeBytes = await this.streamStoredFile(file, res, 'private, max-age=3600');
-    this.logger.debug(
-      `downloadFile: completed — fileId=${id}, filename="${file.filename}", bytes=${String(sizeBytes)}`,
-    );
+    this.logger.debug(`downloadFile: completed — fileId=${id}, bytes=${String(sizeBytes)}`);
     this.publishFileDownloaded(file, userId, 'BROWSER');
   }
 
@@ -803,9 +948,7 @@ export class FilesService {
     }
 
     const sizeBytes = await this.streamStoredFile(file, res, 'public, max-age=86400');
-    this.logger.debug(
-      `downloadFilePublic: completed — fileId=${id}, filename="${file.filename}", bytes=${String(sizeBytes)}`,
-    );
+    this.logger.debug(`downloadFilePublic: completed — fileId=${id}, bytes=${String(sizeBytes)}`);
     // Internal route — downloadedBy is 'system' (the service token).
     this.publishFileDownloaded(file, 'system', 'INTERNAL_API');
   }
@@ -859,23 +1002,33 @@ export class FilesService {
     filename: string;
     mimeType: string;
     base64Data: string;
+    expiresAt?: Date;
+    idempotencyKey?: string;
   }): Promise<{ fileId: string }> {
-    this.logger.log(
-      `storeImage: storing image "${data.filename}" (${data.mimeType}) for user ${data.userId}`,
-    );
+    this.logger.log(`storeImage: storing an image (${data.mimeType}) for user ${data.userId}`);
     this.validateMimeType(data.mimeType);
     const contentBuffer = Buffer.from(data.base64Data, 'base64');
     this.validateFileSize(contentBuffer.length);
+    const id = storedFileId(data.userId, data.idempotencyKey, contentBuffer);
+    if (id !== undefined && (await this.filesRepository.findById(id, { metadataOnly: true }))) {
+      this.logger.log(`storeImage: ${id} was stored by an earlier call`);
+      return { fileId: id };
+    }
     const file = await this.storeSiblingBytes(
       { userId: data.userId, filename: data.filename, mimeType: data.mimeType },
       contentBuffer,
       data.base64Data,
       // No job follows, so PENDING would be for ever. Text is read when the file is first used.
-      { ingestionStatus: FileIngestionStatus.COMPLETED, extractedText: null },
+      {
+        ingestionStatus: FileIngestionStatus.COMPLETED,
+        extractedText: UNREAD_BINARY_TEXT_BY_MIME.get(data.mimeType) ?? null,
+        retentionExpiresAt: this.earlierExpiry(data.expiresAt),
+        ...(id === undefined ? {} : { id }),
+      },
     );
 
     this.logger.log(
-      `storeImage: stored ${file.id} "${file.filename}" (${String(contentBuffer.length)} bytes, security checks passed)`,
+      `storeImage: stored ${file.id} (${String(contentBuffer.length)} bytes, security checks passed)`,
     );
     return { fileId: file.id };
   }
@@ -890,7 +1043,7 @@ export class FilesService {
     base64Data: string,
     extra: SiblingStoredExtra,
   ): Promise<FileRow> {
-    return this.withinMemoryBudget(file.filename, buffer.length, async () => {
+    return this.withinMemoryBudget('store image', buffer.length, async () => {
       await this.runSecurityChecks(file.filename, file.mimeType, buffer);
       const safeName = this.fileSecurityManager.getSanitizedFilename(file.filename);
       const storagePath = await writeStoredFile(uniqueStoredName(safeName), buffer);
@@ -921,7 +1074,7 @@ export class FilesService {
       { userId: data.userId, filename: data.filename, mimeType: data.mimeType },
       buffer,
       data.base64Data,
-      { ingestionStatus: FileIngestionStatus.COMPLETED, extractedText: data.transcript ?? null },
+      this.siblingMediaExtra(data.provenance, data.transcript),
     );
     this.logger.log(
       `storeGeneratedAudio: stored ${file.id} (${data.mimeType}, ${String(buffer.length)} bytes)`,
@@ -941,12 +1094,25 @@ export class FilesService {
       { userId: data.userId, filename: data.filename, mimeType: data.mimeType },
       buffer,
       data.base64Data,
-      { ingestionStatus: FileIngestionStatus.COMPLETED, extractedText: null },
+      this.siblingMediaExtra(data.provenance),
     );
     this.logger.log(
       `storeGeneratedVideo: stored ${file.id} (${data.mimeType}, ${String(buffer.length)} bytes)`,
     );
     return { fileId: file.id };
+  }
+
+  /**
+   * No job follows either media route. Platform media also says it was not read: a video row without a
+   * text is read, on the user's credit, the first time a message opens it (`healLegacyRowIfNeeded`).
+   */
+  private siblingMediaExtra(provenance?: FileProvenance, transcript?: string): SiblingStoredExtra {
+    const unread = provenance?.origin === FileOrigin.PLATFORM ? LINK_STORED_ONLY_TEXT : null;
+    return {
+      ingestionStatus: FileIngestionStatus.COMPLETED,
+      extractedText: transcript ?? unread,
+      ...(provenance === undefined ? {} : { provenance }),
+    };
   }
 
   /**
@@ -959,6 +1125,7 @@ export class FilesService {
     mimeType: string;
     stagedPath: string;
     sizeBytes: number;
+    provenance?: FileProvenance;
   }): Promise<{ fileId: string; filename: string }> {
     const safeName = this.fileSecurityManager.getSanitizedFilename(data.filename);
     const storagePath = await copyIntoStorage(uniqueStoredName(safeName), data.stagedPath);
@@ -972,6 +1139,7 @@ export class FilesService {
       retentionExpiresAt: this.computeRetentionExpiry(),
       ingestionStatus: FileIngestionStatus.COMPLETED,
       extractedText: null,
+      ...(data.provenance === undefined ? {} : { provenance: data.provenance }),
     });
     this.logger.log(`storeArchiveOutput: stored ${file.id} (${String(data.sizeBytes)} bytes)`);
     return { fileId: file.id, filename: file.filename };
@@ -1027,6 +1195,12 @@ export class FilesService {
       return null;
     }
 
+    const provenance = provenanceToKeep(source.provenance);
+    if (provenance?.origin === FileOrigin.PLATFORM) {
+      this.logger.warn(`createPublishedCopy: refusing platform media ${sourceFileId}`);
+      return null;
+    }
+
     const buffer = readFile(source.storagePath);
     const storagePath = saveFile(uniqueStoredName(source.filename, 'share-'), buffer);
     const copy = await this.createRow({
@@ -1040,6 +1214,7 @@ export class FilesService {
       ingestionStatus: FileIngestionStatus.COMPLETED,
       // The whole point: no expiry, so the retention sweep never reaps it.
       retentionExpiresAt: null,
+      ...(provenance === undefined ? {} : { provenance }),
     });
 
     this.logger.log(`createPublishedCopy: ${sourceFileId} -> ${copy.id} (no retention)`);
@@ -1065,6 +1240,13 @@ export class FilesService {
     const millisPerDay = 24 * 60 * 60 * 1000;
     return new Date(Date.now() + days * millisPerDay);
   }
+
+  /** The end time the maker of a file gave, unless the retention of every file comes first. */
+  private earlierExpiry(asked: Date | undefined): Date | null {
+    const planned = this.computeRetentionExpiry();
+    return asked === undefined || (planned !== null && planned < asked) ? planned : asked;
+  }
+
   /**
    * Text from bytes the caller already has, without keeping them.
    *
@@ -1097,12 +1279,12 @@ export class FilesService {
       );
       if (documentExtension !== undefined) {
         const text = await extractTextFromDocument(documentExtension, buffer);
-        this.logger.debug(`extractText: "${dto.filename}" ${String(text.length)} chars`);
+        this.logger.debug(`extractText: document ${String(text.length)} chars`);
         return { text, pages: [{ number: 1, text }], totalPages: 1, isScanned: false };
       }
       const extraction = await this.readPdfForCaller(buffer, dto.pages);
       this.logger.debug(
-        `extractText: "${dto.filename}" ${String(extraction.pages.length)}/${String(extraction.totalPages)} pages, ${String(extraction.text.length)} chars`,
+        `extractText: pdf ${String(extraction.pages.length)}/${String(extraction.totalPages)} pages, ${String(extraction.text.length)} chars`,
       );
       return {
         text: extraction.text,

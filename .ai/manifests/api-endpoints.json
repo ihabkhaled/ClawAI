@@ -712,6 +712,11 @@
     "claw-auth-service": [
       {
         "method": "GET",
+        "route": "/admin/credit/late-settles",
+        "source": "apps/claw-auth-service/src/modules/credit/controllers/admin-credit-late-settle.controller.ts"
+      },
+      {
+        "method": "GET",
         "route": "/admin/credit/packages",
         "source": "apps/claw-auth-service/src/modules/credit/controllers/admin-credit.controller.ts"
       },
@@ -1266,6 +1271,11 @@
         "source": "apps/claw-auth-service/src/modules/credit/controllers/credit-internal.controller.ts"
       },
       {
+        "method": "POST",
+        "route": "/internal/credit/media-quote",
+        "source": "apps/claw-auth-service/src/modules/credit/controllers/credit-internal.controller.ts"
+      },
+      {
         "method": "GET",
         "route": "/internal/credit/packages",
         "source": "apps/claw-auth-service/src/modules/credit/controllers/credit-internal.controller.ts"
@@ -1343,6 +1353,16 @@
       {
         "method": "POST",
         "route": "/internal/quota/features/consume",
+        "source": "apps/claw-auth-service/src/modules/quota/controllers/quota-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/quota/features/refund-try",
+        "source": "apps/claw-auth-service/src/modules/quota/controllers/quota-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/quota/features/renew",
         "source": "apps/claw-auth-service/src/modules/quota/controllers/quota-internal.controller.ts"
       },
       {
@@ -1736,6 +1756,11 @@
         "method": "POST",
         "route": "/chat-messages/:id/speech/cancel",
         "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-speech.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/chat-messages/:messageId/file-delete",
+        "source": "apps/claw-chat-service/src/modules/file-turn/controllers/file-turn.controller.ts"
       },
       {
         "method": "GET",
@@ -2132,6 +2157,11 @@
         "source": "apps/claw-connector-service/src/modules/connectors/controllers/connectors.controller.ts"
       },
       {
+        "method": "GET",
+        "route": "/connectors/:id",
+        "source": "apps/claw-connector-service/src/modules/connectors/controllers/connectors.controller.ts"
+      },
+      {
         "method": "PATCH",
         "route": "/connectors/:id",
         "source": "apps/claw-connector-service/src/modules/connectors/controllers/connectors.controller.ts"
@@ -2174,6 +2204,11 @@
       {
         "method": "GET",
         "route": "/connectors/model-visibility",
+        "source": "apps/claw-connector-service/src/modules/connectors/controllers/connectors.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/connectors/models-by-kind",
         "source": "apps/claw-connector-service/src/modules/connectors/controllers/connectors.controller.ts"
       },
       {
@@ -2304,6 +2339,11 @@
         "source": "apps/claw-file-generation-service/src/modules/file-generation/controllers/internal-file-generation.controller.ts"
       },
       {
+        "method": "GET",
+        "route": "/internal/file-generations/by-reservation/:reservationId",
+        "source": "apps/claw-file-generation-service/src/modules/file-generation/controllers/internal-file-generation.controller.ts"
+      },
+      {
         "method": "POST",
         "route": "/internal/file-generations/generate",
         "source": "apps/claw-file-generation-service/src/modules/file-generation/controllers/internal-file-generation.controller.ts"
@@ -2312,6 +2352,11 @@
         "method": "POST",
         "route": "/internal/file-generations/render-pdf",
         "source": "apps/claw-file-generation-service/src/modules/file-generation/controllers/internal-file-generation.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/metrics",
+        "source": "apps/claw-file-generation-service/src/modules/metrics/controllers/metrics.controller.ts"
       }
     ],
     "claw-file-service": [
@@ -2421,6 +2466,21 @@
         "source": "apps/claw-file-service/src/modules/health/controllers/health.controller.ts"
       },
       {
+        "method": "POST",
+        "route": "/internal/file-manage/delete-confirm",
+        "source": "apps/claw-file-service/src/modules/file-manage/controllers/file-manage-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/file-manage/delete-preview",
+        "source": "apps/claw-file-service/src/modules/file-manage/controllers/file-manage-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/file-manage/search",
+        "source": "apps/claw-file-service/src/modules/file-manage/controllers/file-manage-internal.controller.ts"
+      },
+      {
         "method": "DELETE",
         "route": "/internal/files/:id",
         "source": "apps/claw-file-service/src/modules/files/controllers/files-internal.controller.ts"
@@ -2434,6 +2494,11 @@
         "method": "GET",
         "route": "/internal/files/:id/archive-state",
         "source": "apps/claw-file-service/src/modules/files/controllers/files-archive-internal.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/internal/files/:id/cells",
+        "source": "apps/claw-file-service/src/modules/files/controllers/files-internal.controller.ts"
       },
       {
         "method": "GET",
@@ -2454,6 +2519,26 @@
         "method": "POST",
         "route": "/internal/files/:id/video-frames",
         "source": "apps/claw-file-service/src/modules/files/controllers/files-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/files/compose",
+        "source": "apps/claw-file-service/src/modules/compose/controllers/compose-internal.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/internal/files/compose/capabilities",
+        "source": "apps/claw-file-service/src/modules/compose/controllers/compose-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/files/compose/stop",
+        "source": "apps/claw-file-service/src/modules/compose/controllers/compose-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/files/deliver",
+        "source": "apps/claw-file-service/src/modules/files/controllers/files-link-internal.controller.ts"
       },
       {
         "method": "GET",
@@ -2502,6 +2587,11 @@
       },
       {
         "method": "POST",
+        "route": "/internal/files/store-generated-video-stream",
+        "source": "apps/claw-file-service/src/modules/files/controllers/files-generated-video-stream.controller.ts"
+      },
+      {
+        "method": "POST",
         "route": "/internal/files/store-image",
         "source": "apps/claw-file-service/src/modules/files/controllers/files-internal.controller.ts"
       },
@@ -2514,6 +2604,21 @@
         "method": "POST",
         "route": "/internal/files/transcribe-media",
         "source": "apps/claw-file-service/src/modules/files/controllers/files-media-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/files/transform",
+        "source": "apps/claw-file-service/src/modules/file-transform/controllers/file-transform-internal.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/internal/files/transform/capabilities",
+        "source": "apps/claw-file-service/src/modules/file-transform/controllers/file-transform-internal.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/internal/files/transform/finished",
+        "source": "apps/claw-file-service/src/modules/file-transform/controllers/file-transform-internal.controller.ts"
       },
       {
         "method": "POST",
@@ -2610,9 +2715,19 @@
         "source": "apps/claw-image-service/src/modules/audio-generation/controllers/internal-audio.controller.ts"
       },
       {
+        "method": "GET",
+        "route": "/internal/audio/:id/stored-file",
+        "source": "apps/claw-image-service/src/modules/audio-generation/controllers/internal-audio.controller.ts"
+      },
+      {
         "method": "POST",
         "route": "/internal/audio/generate",
         "source": "apps/claw-image-service/src/modules/audio-generation/controllers/internal-audio.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/internal/audio/speech-chain",
+        "source": "apps/claw-image-service/src/modules/audio-generation/controllers/internal-audio-speech-chain.controller.ts"
       },
       {
         "method": "GET",
@@ -2640,9 +2755,34 @@
         "source": "apps/claw-image-service/src/modules/image-generation/controllers/internal-image.controller.ts"
       },
       {
+        "method": "GET",
+        "route": "/internal/images/:generationId/stored-file",
+        "source": "apps/claw-image-service/src/modules/image-generation/controllers/internal-image.controller.ts"
+      },
+      {
         "method": "POST",
         "route": "/internal/images/generate",
         "source": "apps/claw-image-service/src/modules/image-generation/controllers/internal-image.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/video-projects",
+        "source": "apps/claw-image-service/src/modules/video-project/controllers/internal-video-project.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/internal/video-projects/:id",
+        "source": "apps/claw-image-service/src/modules/video-project/controllers/internal-video-project.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/video-projects/:id/assistant-message",
+        "source": "apps/claw-image-service/src/modules/video-project/controllers/internal-video-project.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/internal/video-projects/director-limits",
+        "source": "apps/claw-image-service/src/modules/video-project/controllers/internal-video-project.controller.ts"
       },
       {
         "method": "GET",
@@ -2660,6 +2800,11 @@
         "source": "apps/claw-image-service/src/modules/video-generation/controllers/internal-video.controller.ts"
       },
       {
+        "method": "GET",
+        "route": "/internal/videos/:generationId/stored-file",
+        "source": "apps/claw-image-service/src/modules/video-generation/controllers/internal-video.controller.ts"
+      },
+      {
         "method": "POST",
         "route": "/internal/videos/generate",
         "source": "apps/claw-image-service/src/modules/video-generation/controllers/internal-video.controller.ts"
@@ -2668,6 +2813,41 @@
         "method": "GET",
         "route": "/metrics",
         "source": "apps/claw-image-service/src/modules/metrics/controllers/metrics.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/video-projects",
+        "source": "apps/claw-image-service/src/modules/video-project/controllers/video-project.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/video-projects/:id",
+        "source": "apps/claw-image-service/src/modules/video-project/controllers/video-project.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/video-projects/:id/captions",
+        "source": "apps/claw-image-service/src/modules/video-project/controllers/video-project.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/video-projects/:id/retry",
+        "source": "apps/claw-image-service/src/modules/video-project/controllers/video-project.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/video-projects/:id/shots/:shotId/retry",
+        "source": "apps/claw-image-service/src/modules/video-project/controllers/video-project.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/video-projects/:id/start",
+        "source": "apps/claw-image-service/src/modules/video-project/controllers/video-project.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/video-projects/:id/stop",
+        "source": "apps/claw-image-service/src/modules/video-project/controllers/video-project.controller.ts"
       },
       {
         "method": "GET",
@@ -2683,6 +2863,123 @@
         "method": "POST",
         "route": "/videos/:id/retry",
         "source": "apps/claw-image-service/src/modules/video-generation/controllers/video-generation.controller.ts"
+      }
+    ],
+    "claw-incident-service": [
+      {
+        "method": "DELETE",
+        "route": "/",
+        "source": "apps/claw-incident-service/src/modules/incident-own-data/controllers/incident-own-data.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/",
+        "source": "apps/claw-incident-service/src/modules/incident-own-data/controllers/incident-own-data.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/:id/heartbeat",
+        "source": "apps/claw-incident-service/src/modules/incident-fixes/controllers/heal-runner.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/:id/result",
+        "source": "apps/claw-incident-service/src/modules/incident-fixes/controllers/heal-runner.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/audit",
+        "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/challenge",
+        "source": "apps/claw-incident-service/src/modules/incident-keys/controllers/incident-keys.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/claim",
+        "source": "apps/claw-incident-service/src/modules/incident-fixes/controllers/heal-runner.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/config",
+        "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
+      },
+      {
+        "method": "PUT",
+        "route": "/config",
+        "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/events",
+        "source": "apps/claw-incident-service/src/modules/incident-ingest/controllers/incident-ingest.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/fix-requests",
+        "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/fix-requests/:id/review",
+        "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/health",
+        "source": "apps/claw-incident-service/src/modules/health/controllers/health.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/incidents",
+        "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/incidents/:id",
+        "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/keys",
+        "source": "apps/claw-incident-service/src/modules/incident-keys/controllers/incident-keys.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/keys",
+        "source": "apps/claw-incident-service/src/modules/incident-keys/controllers/incident-keys.controller.ts"
+      },
+      {
+        "method": "DELETE",
+        "route": "/keys/:id",
+        "source": "apps/claw-incident-service/src/modules/incident-keys/controllers/incident-keys.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/keys/:id/rotate",
+        "source": "apps/claw-incident-service/src/modules/incident-keys/controllers/incident-keys.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/metrics",
+        "source": "apps/claw-incident-service/src/modules/metrics/controllers/metrics.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/quarantine",
+        "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/quarantine/:eventId",
+        "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/quarantine/:eventId/release",
+        "source": "apps/claw-incident-service/src/modules/incident-admin/controllers/incident-admin.controller.ts"
       }
     ],
     "claw-live-service": [
@@ -2795,6 +3092,16 @@
         "method": "POST",
         "route": "/highlights/admin/source-fetch/test",
         "source": "apps/claw-live-service/src/modules/highlights/source-fetch/controllers/highlight-source-fetch-admin.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/highlights/admin/tiktok-app",
+        "source": "apps/claw-live-service/src/modules/highlights/tiktok/controllers/highlight-tiktok-app.controller.ts"
+      },
+      {
+        "method": "PUT",
+        "route": "/highlights/admin/tiktok-app",
+        "source": "apps/claw-live-service/src/modules/highlights/tiktok/controllers/highlight-tiktok-app.controller.ts"
       },
       {
         "method": "GET",
@@ -2917,6 +3224,11 @@
         "source": "apps/claw-live-service/src/modules/highlights/realtime/controllers/highlight-stream.controller.ts"
       },
       {
+        "method": "POST",
+        "route": "/highlights/jobs/:id/tiktok/posts",
+        "source": "apps/claw-live-service/src/modules/highlights/tiktok/controllers/highlight-tiktok-posts.controller.ts"
+      },
+      {
         "method": "GET",
         "route": "/highlights/media/:token",
         "source": "apps/claw-live-service/src/modules/highlights/delivery/controllers/highlight-media.controller.ts"
@@ -2950,6 +3262,41 @@
         "method": "POST",
         "route": "/highlights/sources/probe",
         "source": "apps/claw-live-service/src/modules/highlights/media/controllers/highlight-source-probe.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/highlights/tiktok/accounts",
+        "source": "apps/claw-live-service/src/modules/highlights/tiktok/controllers/highlight-tiktok-accounts.controller.ts"
+      },
+      {
+        "method": "DELETE",
+        "route": "/highlights/tiktok/accounts/:id",
+        "source": "apps/claw-live-service/src/modules/highlights/tiktok/controllers/highlight-tiktok-accounts.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/highlights/tiktok/accounts/:id/creator-info",
+        "source": "apps/claw-live-service/src/modules/highlights/tiktok/controllers/highlight-tiktok-accounts.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/highlights/tiktok/oauth/complete",
+        "source": "apps/claw-live-service/src/modules/highlights/tiktok/controllers/highlight-tiktok-accounts.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/highlights/tiktok/oauth/start",
+        "source": "apps/claw-live-service/src/modules/highlights/tiktok/controllers/highlight-tiktok-accounts.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/highlights/tiktok/posts",
+        "source": "apps/claw-live-service/src/modules/highlights/tiktok/controllers/highlight-tiktok-posts.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/highlights/tiktok/posts/:id/cancel",
+        "source": "apps/claw-live-service/src/modules/highlights/tiktok/controllers/highlight-tiktok-posts.controller.ts"
       },
       {
         "method": "POST",
@@ -3015,6 +3362,11 @@
         "method": "POST",
         "route": "/internal/media-links/fetch",
         "source": "apps/claw-live-service/src/modules/media-links/controllers/media-links-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/platform-media/deliver",
+        "source": "apps/claw-live-service/src/modules/platform-media/controllers/platform-media-internal.controller.ts"
       },
       {
         "method": "GET",
@@ -3145,6 +3497,11 @@
         "method": "GET",
         "route": "/live/usage",
         "source": "apps/claw-live-service/src/modules/sessions/controllers/live-usage.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/metrics",
+        "source": "apps/claw-live-service/src/modules/metrics/controllers/metrics.controller.ts"
       }
     ],
     "claw-llamacpp-service": [
@@ -3948,6 +4305,16 @@
       },
       {
         "method": "POST",
+        "route": "/internal/plugins/connect-requests",
+        "source": "apps/claw-plugin-service/src/modules/connect-requests/controllers/internal-connect-requests.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/plugins/connect-requests/:id/wait",
+        "source": "apps/claw-plugin-service/src/modules/connect-requests/controllers/internal-connect-requests.controller.ts"
+      },
+      {
+        "method": "POST",
         "route": "/internal/plugins/consent-requests/:id/wait",
         "source": "apps/claw-plugin-service/src/modules/consent-requests/controllers/internal-consent-requests.controller.ts"
       },
@@ -3955,6 +4322,11 @@
         "method": "POST",
         "route": "/internal/plugins/invoke",
         "source": "apps/claw-plugin-service/src/modules/runtime/controllers/plugin-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/plugins/platforms/candidates",
+        "source": "apps/claw-plugin-service/src/modules/connect-requests/controllers/internal-connect-requests.controller.ts"
       },
       {
         "method": "POST",
@@ -4022,6 +4394,26 @@
         "source": "apps/claw-plugin-service/src/modules/admin-curation/controllers/curated-catalog.controller.ts"
       },
       {
+        "method": "POST",
+        "route": "/plugins/admin/curated/publish-ready",
+        "source": "apps/claw-plugin-service/src/modules/admin-curation/controllers/curated-catalog.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/plugins/admin/oauth-apps",
+        "source": "apps/claw-plugin-service/src/modules/oauth-apps/controllers/oauth-apps-admin.controller.ts"
+      },
+      {
+        "method": "DELETE",
+        "route": "/plugins/admin/oauth-apps/:name",
+        "source": "apps/claw-plugin-service/src/modules/oauth-apps/controllers/oauth-apps-admin.controller.ts"
+      },
+      {
+        "method": "PUT",
+        "route": "/plugins/admin/oauth-apps/:name",
+        "source": "apps/claw-plugin-service/src/modules/oauth-apps/controllers/oauth-apps-admin.controller.ts"
+      },
+      {
         "method": "GET",
         "route": "/plugins/admin/rules",
         "source": "apps/claw-plugin-service/src/modules/admin-curation/controllers/host-rules-admin.controller.ts"
@@ -4068,6 +4460,11 @@
       },
       {
         "method": "GET",
+        "route": "/plugins/agent-tools",
+        "source": "apps/claw-plugin-service/src/modules/agent-tools/controllers/agent-tools.controller.ts"
+      },
+      {
+        "method": "GET",
         "route": "/plugins/catalog",
         "source": "apps/claw-plugin-service/src/modules/catalog/controllers/plugin-catalog.controller.ts"
       },
@@ -4075,6 +4472,46 @@
         "method": "GET",
         "route": "/plugins/catalog/:slug",
         "source": "apps/claw-plugin-service/src/modules/catalog/controllers/plugin-catalog.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/plugins/connect-requests",
+        "source": "apps/claw-plugin-service/src/modules/connect-requests/controllers/connect-requests.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/plugins/connect-requests/:id",
+        "source": "apps/claw-plugin-service/src/modules/connect-requests/controllers/connect-requests.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/plugins/connect-requests/:id/decision",
+        "source": "apps/claw-plugin-service/src/modules/connect-requests/controllers/connect-requests.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/plugins/connect-requests/timing",
+        "source": "apps/claw-plugin-service/src/modules/connect-requests/controllers/connect-requests.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/plugins/connections",
+        "source": "apps/claw-plugin-service/src/modules/platform-connections/controllers/platform-connections.controller.ts"
+      },
+      {
+        "method": "DELETE",
+        "route": "/plugins/connections/:slug",
+        "source": "apps/claw-plugin-service/src/modules/platform-connections/controllers/platform-connections.controller.ts"
+      },
+      {
+        "method": "PATCH",
+        "route": "/plugins/connections/:slug/permissions",
+        "source": "apps/claw-plugin-service/src/modules/platform-connections/controllers/platform-connections.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/plugins/connections/:slug/refresh-tools",
+        "source": "apps/claw-plugin-service/src/modules/platform-connections/controllers/platform-connections.controller.ts"
       },
       {
         "method": "GET",
@@ -4724,6 +5161,11 @@
         "method": "GET",
         "route": "/internal/router-models/visibility",
         "source": "apps/claw-routing-service/src/modules/router-models/controllers/model-visibility-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/routing/turn-intent",
+        "source": "apps/claw-routing-service/src/modules/routing/controllers/turn-intent-internal.controller.ts"
       },
       {
         "method": "GET",
@@ -5480,6 +5922,11 @@
       },
       {
         "method": "GET",
+        "route": "/metrics",
+        "source": "apps/claw-workspace-service/src/modules/metrics/controllers/metrics.controller.ts"
+      },
+      {
+        "method": "GET",
         "route": "/workspace/actions",
         "source": "apps/claw-workspace-service/src/modules/actions/controllers/workspace-action.controller.ts"
       },
@@ -5754,6 +6201,26 @@
         "source": "apps/claw-workspace-service/src/modules/ticket-planning/controllers/decompose-fanout.controller.ts"
       },
       {
+        "method": "POST",
+        "route": "/workspace/deliveries",
+        "source": "apps/claw-workspace-service/src/modules/delivery/controllers/delivery.controller.ts"
+      },
+      {
+        "method": "DELETE",
+        "route": "/workspace/deliveries/:id",
+        "source": "apps/claw-workspace-service/src/modules/delivery/controllers/delivery.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/workspace/deliveries/:id/confirm",
+        "source": "apps/claw-workspace-service/src/modules/delivery/controllers/delivery.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/workspace/deliveries/requests/:requestId",
+        "source": "apps/claw-workspace-service/src/modules/delivery/controllers/delivery.controller.ts"
+      },
+      {
         "method": "GET",
         "route": "/workspace/digests",
         "source": "apps/claw-workspace-service/src/modules/digest/controllers/digest.controller.ts"
@@ -6006,5 +6473,5 @@
     ]
   },
   "generated": true,
-  "total": 1192
+  "total": 1285
 }

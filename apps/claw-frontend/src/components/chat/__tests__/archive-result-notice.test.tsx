@@ -24,6 +24,7 @@ const RESULT: ArchiveResultData = {
   outputName: 'a-protected.zip',
   encrypted: true,
   weakEncryption: false,
+  lostLock: false,
   fileCount: 3,
   skippedCount: 1,
   skippedPaths: ['bad.exe'],
@@ -47,6 +48,34 @@ describe('ArchiveResultNotice', () => {
 
     expect(screen.getByText('archive.weakEncryptionNote')).toBeDefined();
     expect(screen.queryByText('archive.encryptedNote')).toBeNull();
+  });
+
+  it('says when the copy of a locked archive has no password', () => {
+    render(<ArchiveResultNotice result={{ ...RESULT, encrypted: false, lostLock: true }} />);
+
+    expect(screen.getByText('archive.noPasswordNote')).toBeDefined();
+  });
+
+  it.each([
+    ['FILES_NOT_ALLOWED', 'chat.fileCard.errors.filesNotAllowed'],
+    ['PERMISSIONS_UNREAD', 'chat.fileCard.errors.permissionsUnread'],
+  ])('says plainly why an account that may not use files got nothing: %s', (reasonCode, key) => {
+    render(
+      <ArchiveResultNotice
+        result={{
+          ...RESULT,
+          code: ArchiveResultCode.FAILED,
+          reasonCode,
+          encrypted: false,
+          skippedCount: 0,
+          fileIds: [],
+        }}
+      />,
+    );
+
+    expect(screen.getByText(key)).toBeDefined();
+    expect(screen.queryByText(/archive\.results\.FAILED/u)).toBeNull();
+    expect(screen.queryByText(/archive\.reasonNote/u)).toBeNull();
   });
 
   it('shows only the reason when no file was made', () => {

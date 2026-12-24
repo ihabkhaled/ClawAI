@@ -55,16 +55,14 @@ describe('useOrchestrationComposer — per-attachment status (same as chat)', ()
     mockFiles.mockReturnValue([]);
   });
 
-  it('refuses a file the client cannot send as a Not supported chip, without uploading it', async () => {
+  it('says an empty file failed because it is empty, without uploading it', async () => {
     const { result } = renderHook(() => useOrchestrationComposer(), { wrapper });
 
     // Empty: refused by uploadFileSchema before any request.
     act(() => result.current.ingestFiles([new File([], 'empty.txt', { type: 'text/plain' })]));
 
     await waitFor(() => expect(result.current.attachmentChips.chips).toHaveLength(1));
-    expect(result.current.attachmentChips.chips[0]?.state).toBe(
-      ComposerAttachmentState.Unsupported,
-    );
+    expect(result.current.attachmentChips.chips[0]?.state).toBe(ComposerAttachmentState.Failed);
     expect(mockUpload).not.toHaveBeenCalled();
   });
 

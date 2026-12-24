@@ -6,6 +6,7 @@ import {
   RUNTIME_V2_ANNOUNCEMENT_EXCERPT_CHARACTERS,
   RUNTIME_V2_EMPTY_RESPONSE_CODE,
   RUNTIME_V2_FAILURE_MESSAGE_CHARACTERS,
+  RUNTIME_V2_READ_ONLY_REPAIR_INSTRUCTION,
   RUNTIME_V2_STREAM_ERROR_EVENT_TYPE,
   RUNTIME_V2_UNKNOWN_FAILURE_CODE,
 } from '../constants/runtime-v2-failure.constants';
@@ -21,6 +22,7 @@ import {
 } from '../constants/runtime-v2-model-output.constants';
 import type { LlmResponse } from '../types/execution.types';
 import type { RuntimeV2TerminalReason } from '../types/runtime-v2-store.types';
+import { RuntimeV2ReadOnlyRefusal } from './runtime-v2-read-only-refusal.error';
 import { classifyModelTurn, isUnansweredTurn } from './model-turn.utility';
 
 /**
@@ -147,6 +149,7 @@ export function repairAttemptsFor(error: unknown): number {
  * than repeating one unanswerable ask.
  */
 export function repairGuidance(error: unknown, attempt: number): string {
+  if (error instanceof RuntimeV2ReadOnlyRefusal) return RUNTIME_V2_READ_ONLY_REPAIR_INSTRUCTION;
   if (!isTruncatedToolRequest(error)) {
     return RUNTIME_V2_REPAIR_INSTRUCTION;
   }

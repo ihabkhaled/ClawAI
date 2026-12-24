@@ -15,6 +15,7 @@ import { BusinessException } from '../../../../common/errors';
 import { generateWithXai } from '../../adapters/xai-image.adapter';
 import { IMAGE_PAYG_NOMINAL_OUTPUT_TOKENS } from '../../constants/image-payg.constants';
 import { ImageExecutionManager } from '../image-execution.manager';
+import { mediaSettingsStub } from '../../__tests__/fixtures/media-settings.fixture';
 import type { ComfyUIProgressAdapter } from '../../../runtime-progress/adapters/comfyui-progress.adapter';
 import type { ExecuteImageInput, ImageSettlement } from '../../types/image-generation.types';
 
@@ -64,6 +65,7 @@ const build = (payg: MeterMock): ImageExecutionManager =>
     { streamGenerate: vi.fn() } as unknown as ComfyUIProgressAdapter,
     payg as unknown as PaygMeter,
     {} as never,
+    mediaSettingsStub(),
   );
 
 // The routing model-cost seed v8 row for `GROK:grok-imagine-image`, as auth
@@ -168,16 +170,28 @@ describe('ImageExecutionManager — Grok per-image metering (seed v8)', () => {
     expect(consumptionMicroUsd(settlement, GROK_IMAGINE_IMAGE_V8_RATES)).toBe(20_000);
   });
 
-  it('meters an unknown Grok image model on the dearest Grok row (grok-imagine-image-2.0)', async () => {
+  it('meters grok-imagine-image-quality on its own row', async () => {
     const payg = meter();
 
     await build(payg).execute(input({ model: 'grok-imagine-image-quality' }));
 
     expect(payg.reserve).toHaveBeenCalledWith(
-      expect.objectContaining({ provider: 'GROK', model: 'grok-imagine-image-2.0' }),
+      expect.objectContaining({ provider: 'GROK', model: 'grok-imagine-image-quality' }),
     );
-    // The provider call still names the model the user picked.
     expect(xai.generateWithXai.mock.calls[0]?.[3]).toBe('grok-imagine-image-quality');
+  });
+
+  it('refuses a Grok image model with no row before any hold or call', async () => {
+    const payg = meter();
+
+    const error = await build(payg)
+      .execute(input({ model: 'grok-imagine-image-3' }))
+      .catch((thrown: unknown) => thrown);
+
+    expect(error).toBeInstanceOf(BusinessException);
+    expect((error as BusinessException).code).toBe('IMAGE_MODEL_UNAVAILABLE');
+    expect(payg.reserve).not.toHaveBeenCalled();
+    expect(xai.generateWithXai).not.toHaveBeenCalled();
   });
 
   it('blocks with PAYG_MODEL_UNPRICED — never a $0 image — when no Grok row exists', async () => {

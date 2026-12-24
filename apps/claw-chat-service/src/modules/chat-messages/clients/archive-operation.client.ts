@@ -3,6 +3,7 @@ import { ArchiveResultCode } from '@claw/shared-types';
 
 import { AppConfig } from '../../../app/config/app.config';
 import { buildInterServiceAuthHeader, httpRequest } from '../../../common/utilities';
+import { fileCallLimits } from '../../file-turn/utilities/file-job.utility';
 import type {
   ArchiveOperationCall,
   ArchiveOperationResponse,
@@ -48,7 +49,7 @@ export class ArchiveOperationClient {
         method: 'POST',
         headers: { Authorization: buildInterServiceAuthHeader() },
         body,
-        timeoutMs,
+        ...fileCallLimits(timeoutMs),
       });
       if (response.ok) {
         return response.data;

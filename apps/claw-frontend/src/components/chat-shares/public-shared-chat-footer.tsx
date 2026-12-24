@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { CopyrightNotice } from '@/components/common/copyright-notice';
 import type { PublicSharedChatFooterProps } from '@/types';
 
 /**
@@ -40,6 +41,7 @@ export function PublicSharedChatFooter({
           {reportLabel}
         </Link>
       </div>
+      <CopyrightNotice className="mt-2" />
     </footer>
   );
 }

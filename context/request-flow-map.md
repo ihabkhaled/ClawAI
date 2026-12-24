@@ -57,6 +57,7 @@ Selected mappings from the manifest:
 | `/api/v1/agent`                                                                  | agent:4015       |
 | `/api/v1/research`                                                               | research:4016    |
 | `/api/v1/llamacpp`                                                               | llamacpp:4017    |
+| `/api/v1/live`                                                                   | live:4022        |
 | `/api/v1/payments`, `/api/v1/billing`, `/api/v1/admin/billing`                   | payment:4018     |
 | `/`                                                                              | frontend:3000    |
 
@@ -85,6 +86,24 @@ configurations.
 10. memory consumes → extracts FACT/PREFERENCE/INSTRUCTION/SUMMARY (Ollama)
 11. audit consumes → usage ledger + audit log
 ```
+
+## A file request in chat (ADR-318)
+
+```
+1. chat publishes message.created with fileManifest (names and types under handles)
+2. routing answers message.routed with turnIntent.file
+3. FileTurnManager: find the sources, ask one question if needed, pick a lane per format
+4. TRANSFORM  → file  /internal/files/transform → scan → convert-worker → scan, verify, store
+   RENDER     → file-generation /generate (text that exists, no model)
+   WRITE      → writer model → file-generation /generate
+   platform link → live /internal/platform-media/deliver
+5. the reply is written from the results; the file cards read metadata.fileTransform or the generation
+6. delete: card → POST /api/v1/chat-messages/:id/file-delete {confirm}
+   send:   card → POST /api/v1/workspace/deliveries → POST .../:id/confirm (browser to workspace, never through chat;
+           sent once per chat message: `file_delivery_receipts`)
+```
+
+Picture: [file-studio-architecture](../docs/03-architecture/file-studio-architecture.md).
 
 ## SSE streaming path
 

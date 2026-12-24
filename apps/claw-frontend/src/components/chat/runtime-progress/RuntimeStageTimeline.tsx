@@ -1,7 +1,9 @@
+import { STREAM_STAGE_LABEL_KEYS } from '@/constants';
 import { useTranslation } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { RuntimeStageTimelineProps } from '@/types';
 import { formatStageDuration } from '@/utilities';
+import { codeLabel } from '@/utilities/code-label.utility';
 
 // Renders the lifecycle stages as a vertical timeline. Each row shows the
 // stage id, a status badge (active / completed / queued), and the elapsed
@@ -58,7 +60,9 @@ export function RuntimeStageTimeline({
               )}
               aria-hidden
             />
-            <span className="text-foreground truncate font-medium">{stage}</span>
+            <span className="text-foreground truncate font-medium">
+              {codeLabel(STREAM_STAGE_LABEL_KEYS, stage, t)}
+            </span>
             <span className="text-muted-foreground flex items-center gap-1.5">
               <span className="bg-muted touch:text-xs rounded-full px-1.5 py-0.5 text-[10px] tracking-wide uppercase">
                 {statusLabel}

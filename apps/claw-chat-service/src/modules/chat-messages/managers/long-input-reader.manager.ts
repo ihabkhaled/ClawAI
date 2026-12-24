@@ -52,6 +52,7 @@ import { StreamCancellationService } from '../services/stream-cancellation.servi
 import type { LlmResponse } from '../types/execution.types';
 import { APPROX_CHARS_PER_TOKEN } from '../../../common/constants/execution.constants';
 import { resolveModelTokenBudget } from '../utilities/model-token-budget.utility';
+import { isWrittenWhole } from '../utilities/written-content.utility';
 import { ChatExecutionManager } from './chat-execution.manager';
 
 /**
@@ -83,7 +84,7 @@ export class LongInputReaderManager {
 
   /** Normal chat: the answering model reads, under the thread's Stop key. */
   async readAll(input: LongInputReadRequest): Promise<LongInputResult> {
-    if ((input.context.oversizedFiles ?? []).length === 0) {
+    if ((input.context.oversizedFiles ?? []).length === 0 || isWrittenWhole(input.context)) {
       return { context: input.context, answer: null };
     }
     const { selectedProvider, selectedModel } = input.payload;

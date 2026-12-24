@@ -24,6 +24,7 @@ export {
   ArchiveResultCode,
 } from './archive-operation.enum';
 export * from './archive-operation.constants';
+export { LinkFileFormat, LinkFileResultCode } from './link-file.enum';
 export { AuditSeverity } from './audit-severity.enum';
 export { HealthCheckStatus, ServiceStatus } from './health-status.enum';
 export { LocalModelRole } from './local-model-role.enum';
@@ -139,6 +140,12 @@ export { HighlightYoutubeAppState } from './highlight-youtube-app-state.enum';
 export { HighlightSourceFetchTestStatus } from './highlight-source-fetch-test-status.enum';
 export { HighlightYoutubeAvailability } from './highlight-youtube-availability.enum';
 export { HIGHLIGHT_YOUTUBE_CONSENT_VERSION } from './highlight-youtube-consent.constants';
+export {
+  HIGHLIGHT_TIKTOK_CONSENT_VERSION,
+  HIGHLIGHT_TIKTOK_TITLE_MAX_CHARS,
+} from './highlight-tiktok.constants';
+export { HighlightTiktokPostStatus } from './highlight-tiktok-post-status.enum';
+export { HighlightTiktokPrivacy } from './highlight-tiktok-privacy.enum';
 export { TranscribeChunkPayer } from './transcribe-chunk-payer.enum';
 export { VideoAudioStatus } from './video-audio-status.enum';
 export { VideoProcessingFailureReason } from './video-processing-failure-reason.enum';

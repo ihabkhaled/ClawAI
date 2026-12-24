@@ -93,6 +93,15 @@ export class StreamCancellationService implements OnModuleInit {
       );
   }
 
+  /** A new message begins: a Stop pressed for the one before is not for this one. */
+  async forgetCarriedStop(key: string): Promise<void> {
+    try {
+      await this.redis.del(`${STREAM_CANCEL_CARRY_KEY_PREFIX}${key}`);
+    } catch (error: unknown) {
+      this.logger.warn(`forgetCarriedStop: failed — ${describeStreamError(error)}`);
+    }
+  }
+
   /** Consumes a carried Stop (DEL is atomic: only one registration takes it) and aborts this run. */
   private async applyCarriedStop(key: string, controller: AbortController): Promise<void> {
     try {
@@ -100,10 +109,15 @@ export class StreamCancellationService implements OnModuleInit {
       if (!carried) {
         return;
       }
-      controller.abort();
-      if (this.controllers.get(key) === controller) {
-        this.controllers.delete(key);
+      // A short step of the turn may be over before the Stop is read: it is for what runs after it.
+      const running = this.controllers.get(key);
+      if (running === undefined && !controller.signal.aborted) {
+        this.carryStop(key);
+        return;
       }
+      controller.abort();
+      running?.abort();
+      this.controllers.delete(key);
       this.logger.log(`register: run starts stopped - Stop was pressed during research key=${key}`);
     } catch (error: unknown) {
       this.logger.warn(`register: could not read carried Stop — ${describeStreamError(error)}`);

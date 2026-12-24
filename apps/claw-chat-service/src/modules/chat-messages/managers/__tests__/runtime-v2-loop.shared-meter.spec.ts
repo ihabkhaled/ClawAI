@@ -4,6 +4,16 @@ import { type Mock, vi } from 'vitest';
 import { BusinessException } from '../../../../common/errors';
 import { RuntimeV2LoopManager } from '../runtime-v2-loop.manager';
 
+vi.mock('../../../../app/config/app.config', () => ({
+  AppConfig: {
+    get: () => ({
+      CHAT_NATIVE_TOOL_CALLING_ENABLED: true,
+      CHAT_TOOL_CATALOG_MAX_BYTES: 262_144,
+      ENABLE_ANTHROPIC_NATIVE_PDF: false,
+    }),
+  },
+}));
+
 /**
  * Shared-meter plan M1.5, M1.6 and M1.7: a refusal mid-run ends the run with
  * the web's machine code, an AUTO run's routed model is checked against the
@@ -82,7 +92,7 @@ describe('RuntimeV2LoopManager on the shared meter', () => {
     };
     access = { assertRoutedAgentModel: vi.fn().mockResolvedValue(undefined) };
     manager = new RuntimeV2LoopManager(
-      { create: vi.fn() } as never,
+      { create: vi.fn(), findById: vi.fn().mockResolvedValue({ metadata: {} }) } as never,
       { findById: vi.fn().mockResolvedValue({ id: 'thread_1', userId: 'owner_1' }) } as never,
       store as never,
       { build: vi.fn().mockResolvedValue({ context: { systemPrompt: 'base' } }) } as never,

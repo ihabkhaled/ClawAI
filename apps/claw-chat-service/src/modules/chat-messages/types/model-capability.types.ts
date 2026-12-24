@@ -14,10 +14,14 @@ export type ModelsSnapshotEntry = {
   modalitiesIn?: string[];
   /** The model's output ceiling, when the catalog knows it (ADR-125). */
   maxOutputTokens?: number | null;
+  /** The whole context window, when the vendor publishes it. */
+  contextWindowTokens?: number | null;
   exposure?: string;
   kind?: string;
   /** F093: prompt caching switched on for this model by an administrator. */
   promptCaching?: boolean;
+  /** The vendor reports that this model takes function tools. Absent from an older connector-service. */
+  supportsTools?: boolean;
 };
 
 /** The snapshot keyed by `modelMatchKey(provider, modelKey)`. */

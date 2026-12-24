@@ -1,0 +1,266 @@
+# The file studio test stack (README.md). Throwaway: real services from this tree, made-up users, a scripted model.
+# Every published port is on 127.0.0.1. Secrets are random and live in .clawai-lab/fstudio-stack/stack.env (git-ignored).
+name: fstudio
+
+x-service-env: &service-env
+  JWT_SECRET: ${FSTUDIO_JWT_SECRET:?run stack.mjs, not docker compose}
+  JWT_ACCESS_EXPIRY: 7d
+  INTER_SERVICE_AUTH_TOKEN: ${FSTUDIO_SERVICE_TOKEN}
+  ENCRYPTION_KEY: ${FSTUDIO_ENCRYPTION_KEY}
+  REDIS_URL: redis://redis:6379
+  RABBITMQ_URL: amqp://fstudio:fstudio@rabbitmq:5672
+  THROTTLE_TTL: '60000'
+  THROTTLE_LIMIT: '2500'
+  # Real services of this stack.
+  AUTH_SERVICE_URL: http://auth-service:4001
+  CHAT_SERVICE_URL: http://chat-service:4002
+  ROUTING_SERVICE_URL: http://routing-service:4004
+  FILE_SERVICE_URL: http://file-service:4006
+  FILE_GENERATION_SERVICE_URL: http://file-generation-service:4013
+  # Not part of this stack: all answered by the scripted fake (fake/server.mjs).
+  CONNECTOR_SERVICE_URL: http://fake:8080
+  OLLAMA_SERVICE_URL: http://fake:8080
+  LLAMACPP_SERVICE_URL: http://fake:8080
+  MEMORY_SERVICE_URL: http://fake:8080
+  IMAGE_SERVICE_URL: http://fake:8080
+  WORKSPACE_SERVICE_URL: http://fake:8080
+  RESEARCH_SERVICE_URL: http://fake:8080
+  PLUGIN_SERVICE_URL: http://fake:8080
+  LIVE_SERVICE_URL: http://fake:8080
+  PAYMENT_SERVICE_URL: http://fake:8080
+  LOCAL_SPEECH_BASE_URL: ''
+  OLLAMA_ROUTER_WARMUP_ENABLED: 'false'
+
+x-node-service: &node-service
+  restart: unless-stopped
+  init: true
+  networks: [net]
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+    rabbitmq: { condition: service_healthy }
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: fstudio-postgres
+    restart: unless-stopped
+    command:
+      ['postgres', '-c', 'shared_buffers=64MB', '-c', 'max_connections=200', '-c', 'fsync=off']
+    environment:
+      POSTGRES_USER: fstudio
+      POSTGRES_PASSWORD: fstudio
+      POSTGRES_DB: fstudio
+    volumes:
+      - ./init-databases.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - pg-data:/var/lib/postgresql/data
+    mem_limit: 600m
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U fstudio -d fs_generation']
+      interval: 3s
+      timeout: 5s
+      retries: 40
+    networks: [net]
+
+  redis:
+    image: redis:7-alpine
+    container_name: fstudio-redis
+    restart: unless-stopped
+    command:
+      [
+        'redis-server',
+        '--save',
+        '',
+        '--appendonly',
+        'no',
+        '--maxmemory',
+        '40mb',
+        '--maxmemory-policy',
+        'noeviction',
+      ]
+    mem_limit: 48m
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks: [net]
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: fstudio-rabbitmq
+    hostname: fstudio-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: fstudio
+      RABBITMQ_DEFAULT_PASS: fstudio
+    mem_limit: 208m
+    healthcheck:
+      test: ['CMD', 'rabbitmq-diagnostics', '-q', 'check_port_connectivity']
+      interval: 10s
+      timeout: 15s
+      retries: 20
+    networks: [net]
+
+  # Real clamd with the signatures the image ships, and the scan limits production mounts. No updates are fetched.
+  clamav:
+    image: clamav/clamav-debian:1.5.5@sha256:5d5e5c417136d53eb326985c8cb7b39427e8cd70f1d8d1ab039622d80322e7cf
+    container_name: fstudio-clamav
+    restart: unless-stopped
+    environment:
+      CLAMAV_NO_FRESHCLAMD: 'true'
+    entrypoint: ['/bin/sh', '-c']
+    command: ['cp /etc/claw-clamd/clamd.conf /etc/clamav/clamd.conf && exec /init']
+    volumes:
+      - ../../../../infra/clamav-fileservice:/etc/claw-clamd:ro
+    mem_limit: 1300m
+    healthcheck:
+      test: ['CMD-SHELL', 'clamdscan --ping 1 || exit 1']
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 90s
+    networks: [net]
+
+  # The limits and the lock-down of docker/docker-compose.prod.services.yml; reachable by file-service only.
+  convert-worker:
+    image: fstudio/convert-worker:stack
+    container_name: fstudio-convert-worker
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs: ['/tmp:size=512m,mode=1777']
+    cpus: 2
+    mem_limit: 2g
+    memswap_limit: 2g
+    pids_limit: 256
+    oom_score_adj: 800
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    environment:
+      CONVERT_WORKER_PORT: '4023'
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:4023/api/v1/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [convert-link]
+
+  # Connector, memory and every other absent service, plus the model provider and the file planner.
+  fake:
+    image: node:24-alpine
+    container_name: fstudio-fake
+    restart: unless-stopped
+    init: true
+    command: ['node', '/app/stack/fake/server.mjs']
+    environment:
+      SERVICE_TOKEN: ${FSTUDIO_SERVICE_TOKEN}
+      CASES_DIR: /app/cases
+    volumes:
+      - ./fake:/app/stack/fake:ro
+      - ../../../../tools/file-cases/cases:/app/cases:ro
+    ports: ['127.0.0.1:47080:8080']
+    mem_limit: 64m
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8080/__fake/health']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks: [net]
+
+  auth-service:
+    <<: *node-service
+    image: fstudio/auth-service:stack
+    container_name: fstudio-auth-service
+    environment:
+      <<: *service-env
+      AUTH_DATABASE_URL: postgresql://fstudio:fstudio@postgres:5432/fs_auth
+      SEED_ON_START: 'true'
+      ADMIN_EMAIL: admin@fstudio.test
+      ADMIN_USERNAME: fsadmin
+      ADMIN_PASSWORD: First-${FSTUDIO_PASSWORD}
+    ports: ['127.0.0.1:47001:4001']
+    mem_limit: 224m
+    healthcheck: &health-4001
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:4001/api/v1/health || exit 1']
+      interval: 5s
+      timeout: 5s
+      retries: 40
+
+  routing-service:
+    <<: *node-service
+    image: fstudio/routing-service:stack
+    container_name: fstudio-routing-service
+    environment:
+      <<: *service-env
+      ROUTING_DATABASE_URL: postgresql://fstudio:fstudio@postgres:5432/fs_routing
+      SEED_ON_START: 'true'
+    ports: ['127.0.0.1:47004:4004']
+    mem_limit: 256m
+    healthcheck:
+      <<: *health-4001
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:4004/api/v1/health || exit 1']
+
+  chat-service:
+    <<: *node-service
+    image: fstudio/chat-service:stack
+    container_name: fstudio-chat-service
+    environment:
+      <<: *service-env
+      CHAT_DATABASE_URL: postgresql://fstudio:fstudio@postgres:5432/fs_chat
+    ports: ['127.0.0.1:47002:4002']
+    mem_limit: 368m
+    healthcheck:
+      <<: *health-4001
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:4002/api/v1/health || exit 1']
+
+  file-service:
+    <<: *node-service
+    image: fstudio/file-service:stack
+    container_name: fstudio-file-service
+    user: '0:0'
+    environment:
+      <<: *service-env
+      FILES_DATABASE_URL: postgresql://fstudio:fstudio@postgres:5432/fs_files
+      FILE_STORAGE_PATH: /data/files
+      CONVERT_WORKER_URL: http://convert-worker:4023
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: '3310'
+    volumes: ['file-data:/data/files']
+    tmpfs: ['/tmp/claw-zip-extraction:size=256m,mode=1700,uid=1001,gid=1001']
+    ports: ['127.0.0.1:47006:4006']
+    mem_limit: 600m
+    networks: [net, convert-link]
+    healthcheck:
+      <<: *health-4001
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:4006/api/v1/health || exit 1']
+
+  file-generation-service:
+    <<: *node-service
+    image: fstudio/file-generation-service:stack
+    container_name: fstudio-file-generation-service
+    environment:
+      <<: *service-env
+      FILE_GENERATION_DATABASE_URL: postgresql://fstudio:fstudio@postgres:5432/fs_generation
+    ports: ['127.0.0.1:47013:4013']
+    mem_limit: 424m
+    healthcheck:
+      <<: *health-4001
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:4013/api/v1/health || exit 1']
+
+networks:
+  net:
+    name: fstudio-net
+  convert-link:
+    name: fstudio-convert-link
+    internal: true
+
+volumes:
+  pg-data:
+    name: fstudio-pg-data
+  file-data:
+    name: fstudio-file-data

@@ -8,16 +8,16 @@ This guide covers procedures for rotating all secrets in the ClawAI platform. Re
 
 ## Secret Inventory
 
-| Secret | Format | Used By | Risk If Compromised |
-| --- | --- | --- | --- |
-| `JWT_SECRET` | Random string (min 32 chars) | auth-service (sign), all services (verify) | Full account impersonation |
-| `ENCRYPTION_KEY` | 64 hex characters (256 bits) | connector-service | Cloud provider API key exposure |
-| `PG_*_PASSWORD` | String (9 instances) | Each PostgreSQL service | Database access |
-| `MONGO_PASSWORD` | String | audit, client-logs, server-logs services | Audit/log data access |
-| `RABBITMQ_PASSWORD` | String | All services | Event bus compromise |
-| `REDIS_URL` | Connection string (may contain password) | Services using Redis | Cache/session access |
-| `ADMIN_PASSWORD` | String | Initial seed only | Default admin account access |
-| Cloud provider API keys | Various formats | connector-service (encrypted) | Financial abuse of provider accounts |
+| Secret                  | Format                                   | Used By                                    | Risk If Compromised                  |
+| ----------------------- | ---------------------------------------- | ------------------------------------------ | ------------------------------------ |
+| `JWT_SECRET`            | Random string (min 32 chars)             | auth-service (sign), all services (verify) | Full account impersonation           |
+| `ENCRYPTION_KEY`        | 64 hex characters (256 bits)             | connector-service                          | Cloud provider API key exposure      |
+| `PG_*_PASSWORD`         | String (9 instances)                     | Each PostgreSQL service                    | Database access                      |
+| `MONGO_PASSWORD`        | String                                   | audit, client-logs, server-logs services   | Audit/log data access                |
+| `RABBITMQ_PASSWORD`     | String                                   | All services                               | Event bus compromise                 |
+| `REDIS_URL`             | Connection string (may contain password) | Services using Redis                       | Cache/session access                 |
+| `ADMIN_PASSWORD`        | String                                   | Initial seed only                          | Default admin account access         |
+| Cloud provider API keys | Various formats                          | connector-service (encrypted)              | Financial abuse of provider accounts |
 
 ---
 
@@ -30,18 +30,21 @@ This guide covers procedures for rotating all secrets in the ClawAI platform. Re
 **Procedure**:
 
 1. Generate new secret:
+
    ```bash
    openssl rand -base64 48
    ```
 
 2. Update `.env`:
+
    ```
    JWT_SECRET=<new-value>
    ```
 
 3. Restart ALL backend services (all verify JWT signatures):
+
    ```bash
-   ./scripts/claw.sh restart
+   ./scripts/claw.sh down && ./scripts/claw.sh up
    ```
 
 4. **Effect**: All existing access tokens are immediately invalidated. Users' next request receives 401 and must re-login. Refresh tokens also fail since sessions reference the old secret.
@@ -57,6 +60,7 @@ This guide covers procedures for rotating all secrets in the ClawAI platform. Re
 **Procedure**:
 
 1. Generate new key:
+
    ```bash
    openssl rand -hex 32
    ```
@@ -69,13 +73,15 @@ This guide covers procedures for rotating all secrets in the ClawAI platform. Re
    - Updates all records in a single transaction
 
 3. Update `.env`:
+
    ```
    ENCRYPTION_KEY=<new-64-hex-chars>
    ```
 
 4. Restart connector-service:
+
    ```bash
-   ./scripts/claw.sh restart connector-service
+   ./scripts/claw.sh service:recreate connector-service
    ```
 
 5. Verify: Test a connector connection to confirm decryption works.
@@ -91,28 +97,30 @@ This guide covers procedures for rotating all secrets in the ClawAI platform. Re
 **Procedure** (for each PG instance):
 
 1. Connect to PostgreSQL as superuser:
+
    ```sql
    ALTER USER <username> WITH PASSWORD '<new-password>';
    ```
 
 2. Update `.env` with new password values:
+
    ```
    PG_AUTH_PASSWORD=<new>
    PG_CHAT_PASSWORD=<new>
-   PG_CONNECTORS_PASSWORD=<new>
+   PG_CONNECTOR_PASSWORD=<new>
    PG_ROUTING_PASSWORD=<new>
    PG_MEMORY_PASSWORD=<new>
    PG_FILES_PASSWORD=<new>
    PG_OLLAMA_PASSWORD=<new>
    PG_IMAGES_PASSWORD=<new>
-   PG_FILE_GEN_PASSWORD=<new>
+   PG_FILE_GENERATIONS_PASSWORD=<new>
    ```
 
 3. Update `DATABASE_URL` values in `.env` that reference the passwords.
 
 4. Restart affected services:
    ```bash
-   ./scripts/claw.sh restart auth-service chat-service connector-service routing-service memory-service file-service ollama-service image-service file-generation-service
+   ./scripts/claw.sh service:recreate auth-service chat-service connector-service routing-service memory-service file-service ollama-service image-service file-generation-service
    ```
 
 **Recommended frequency**: Every 180 days.
@@ -126,11 +134,13 @@ This guide covers procedures for rotating all secrets in the ClawAI platform. Re
 **Procedure**:
 
 1. Connect to MongoDB as admin:
+
    ```javascript
-   db.changeUserPassword("username", "newPassword")
+   db.changeUserPassword('username', 'newPassword');
    ```
 
 2. Update `.env`:
+
    ```
    MONGO_PASSWORD=<new>
    ```
@@ -139,7 +149,7 @@ This guide covers procedures for rotating all secrets in the ClawAI platform. Re
 
 4. Restart affected services:
    ```bash
-   ./scripts/claw.sh restart audit-service client-logs-service server-logs-service
+   ./scripts/claw.sh service:recreate audit-service client-logs-service server-logs-service
    ```
 
 **Recommended frequency**: Every 180 days.
@@ -153,11 +163,13 @@ This guide covers procedures for rotating all secrets in the ClawAI platform. Re
 **Procedure**:
 
 1. Update RabbitMQ user password via management UI or CLI:
+
    ```bash
    rabbitmqctl change_password <user> <new-password>
    ```
 
 2. Update `.env`:
+
    ```
    RABBITMQ_PASSWORD=<new>
    RABBITMQ_URL=amqp://<user>:<new>@rabbitmq:5672
@@ -165,7 +177,7 @@ This guide covers procedures for rotating all secrets in the ClawAI platform. Re
 
 3. Restart all services:
    ```bash
-   ./scripts/claw.sh restart
+   ./scripts/claw.sh down && ./scripts/claw.sh up
    ```
 
 **Recommended frequency**: Every 180 days.
@@ -211,14 +223,14 @@ This guide covers procedures for rotating all secrets in the ClawAI platform. Re
 
 ## Rotation Schedule
 
-| Secret | Frequency | Trigger Events |
-| --- | --- | --- |
-| JWT_SECRET | 90 days | Personnel change, suspected compromise |
-| ENCRYPTION_KEY | 180 days | Personnel change, suspected compromise |
-| Database passwords | 180 days | Personnel change |
-| RabbitMQ password | 180 days | Personnel change |
-| Cloud API keys | 90 days | Personnel change, billing anomaly |
-| ADMIN_PASSWORD | Immediate | First deployment |
+| Secret             | Frequency | Trigger Events                         |
+| ------------------ | --------- | -------------------------------------- |
+| JWT_SECRET         | 90 days   | Personnel change, suspected compromise |
+| ENCRYPTION_KEY     | 180 days  | Personnel change, suspected compromise |
+| Database passwords | 180 days  | Personnel change                       |
+| RabbitMQ password  | 180 days  | Personnel change                       |
+| Cloud API keys     | 90 days   | Personnel change, billing anomaly      |
+| ADMIN_PASSWORD     | Immediate | First deployment                       |
 
 ---
 

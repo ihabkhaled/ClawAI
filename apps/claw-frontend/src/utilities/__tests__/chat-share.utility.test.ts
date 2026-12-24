@@ -130,6 +130,14 @@ describe('buildShareMetaDescription', () => {
 });
 
 describe('formatPublicModelLabel', () => {
+  it('says "File tools" for a platform file reply, not CLAW · file-turn', () => {
+    const t = (key: string): string => (key === 'chat.fileCard.toolsBadge' ? 'File tools' : key);
+
+    expect(formatPublicModelLabel('CLAW', 'file-turn', t)).toBe('File tools');
+    expect(formatPublicModelLabel('FILE_GENERATION', 'auto', t)).toBe('File tools');
+    expect(formatPublicModelLabel('OpenAI', 'gpt-4o', t)).toBe('OpenAI · gpt-4o');
+  });
+
   it('joins provider and model', () => {
     expect(formatPublicModelLabel('OpenAI', 'gpt-4o')).toBe('OpenAI · gpt-4o');
   });

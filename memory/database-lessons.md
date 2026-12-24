@@ -74,3 +74,23 @@ batch (e.g. file retention deletes in batches of 100). Test with over-limit inpu
 
 **Related.** [backend-patterns](backend-patterns.md);
 [testing/database-testing-standard](../testing/database-testing-standard.md).
+
+---
+
+### An additive enum value still blocks a rollback (2026-12-22)
+
+**What happened.** New values were added to database enums for daily file counts and new file formats. The migration only adds, so it
+looked safe both ways. An older image cannot read a row that holds a value its Prisma client does not know: the query fails for the
+whole page of rows, not only for that one.
+
+**The durable lesson.** "Additive" describes the schema, not the data. After the first row with the new value, the old code is no
+longer compatible.
+
+**How to apply.** Release the enum value alone first, and the rows and the code that writes them one release later: a rollback, which the
+deployer does by itself and maybe at night, then lands on code that reads every row. In that first release, look for code that lists or
+accepts the whole enum (`Object.values`, `z.nativeEnum`): it must not offer the value yet. For going back further, write
+`scripts/rollback/<migration>.sql`; the deployer only names it, a person runs it, and `tools/__tests__/rollback-sql.test.mjs` asks for it
+for every new value. `scripts/qa/rollback-sql-proof.mjs` rehearses both ways with the real clients. The auth one is explained in [auth-database-schema](../docs/06-data/auth-database-schema.md).
+
+**Related.** [ADR-319](../docs/13-adr/adr-319-files-made-without-ai-cost-no-tokens-and-have-a-daily-count.md);
+[deployment-lessons](deployment-lessons.md).

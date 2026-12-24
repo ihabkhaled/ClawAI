@@ -247,6 +247,7 @@ describe('catalog integrity', () => {
       'MEMORY',
       'CONTEXT_PACKS',
       'FILE_GENERATION',
+      'FILE_TRANSFORM',
       'PLUGIN_CALLS',
     ];
     for (const plan of catalog) {

@@ -84,6 +84,19 @@ export const HIGHLIGHT_API = {
   ADMIN_POLICY: '/highlights/admin/policy',
   ADMIN_POLICY_ROLLBACK: '/highlights/admin/policy/rollback',
   ADMIN_YOUTUBE_APP: '/highlights/admin/youtube-app',
+  ADMIN_TIKTOK_APP: '/highlights/admin/tiktok-app',
+  /** The caller's TikTok accounts and posts (ADR-314). */
+  TIKTOK_ACCOUNTS: '/highlights/tiktok/accounts',
+  TIKTOK_ACCOUNT: (id: string): string => `/highlights/tiktok/accounts/${encodeURIComponent(id)}`,
+  TIKTOK_CREATOR_INFO: (id: string): string =>
+    `/highlights/tiktok/accounts/${encodeURIComponent(id)}/creator-info`,
+  TIKTOK_OAUTH_START: '/highlights/tiktok/oauth/start',
+  TIKTOK_OAUTH_COMPLETE: '/highlights/tiktok/oauth/complete',
+  TIKTOK_POSTS: '/highlights/tiktok/posts',
+  TIKTOK_POST_CANCEL: (id: string): string =>
+    `/highlights/tiktok/posts/${encodeURIComponent(id)}/cancel`,
+  JOB_TIKTOK_POSTS: (id: string): string =>
+    `/highlights/jobs/${encodeURIComponent(id)}/tiktok/posts`,
   ADMIN_SOURCE_FETCH: '/highlights/admin/source-fetch',
   ADMIN_SOURCE_FETCH_TEST: '/highlights/admin/source-fetch/test',
   ADMIN_USER_USAGE: (userId: string): string =>
@@ -155,6 +168,14 @@ export const HIGHLIGHT_ACTIVE_PUBLICATION_STATUSES: ReadonlySet<HighlightPublica
     HighlightPublicationStatus.WAITING_QUOTA,
     HighlightPublicationStatus.UPLOADING,
     HighlightPublicationStatus.PROCESSING,
+  ]);
+
+/** An upload in one of these will not go public at its set time, so no time is shown. */
+export const HIGHLIGHT_UNSCHEDULED_PUBLICATION_STATUSES: ReadonlySet<HighlightPublicationStatus> =
+  new Set([
+    HighlightPublicationStatus.FAILED,
+    HighlightPublicationStatus.CANCELLED,
+    HighlightPublicationStatus.OUTCOME_UNKNOWN,
   ]);
 
 export const HIGHLIGHT_CANCELLABLE_PUBLICATION_STATUSES: ReadonlySet<HighlightPublicationStatus> =

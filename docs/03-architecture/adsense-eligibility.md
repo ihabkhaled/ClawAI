@@ -29,7 +29,7 @@ in the tree. The fix splits them into three independently-gated concerns.
 app/layout.tsx              — root; NEVER references AdSense
 app/(auth)/layout.tsx       — NEVER references AdSense
 app/(portal)/layout.tsx     — NEVER references AdSense
-app/(payment)/...           — no layout.tsx of its own; inherits the root
+app/(payment)/...           — layout.tsx holds only the copyright notice (ADR-316); no ads
 app/(marketing)/layout.tsx  — the ONLY place <AdSenseHead /> is mounted
 ```
 

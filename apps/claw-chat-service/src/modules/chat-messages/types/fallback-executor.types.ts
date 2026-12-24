@@ -7,11 +7,7 @@
 // recorded for observability), promoted to drive the LlmResponse drawer
 // when true.
 
-export type FallbackAttemptStatus =
-  | 'SUCCESS'
-  | 'FAILURE'
-  | 'RE_ROUTE'
-  | 'SKIPPED_QUALITY';
+export type FallbackAttemptStatus = 'SUCCESS' | 'FAILURE' | 'RE_ROUTE' | 'SKIPPED_QUALITY';
 
 export type AttemptRecord = {
   attemptIndex: number;

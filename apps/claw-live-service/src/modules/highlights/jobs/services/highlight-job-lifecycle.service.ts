@@ -8,11 +8,13 @@ import {
 import { HighlightJobStatus } from '../../../../generated/prisma';
 import {
   HIGHLIGHT_PUBLICATION_PORT,
+  HIGHLIGHT_TIKTOK_PORT,
   HIGHLIGHT_TOKEN_METER_PORT,
   HIGHLIGHT_UPLOAD_PORT,
 } from '../../contracts/constants/highlight-tokens.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import type { PublicationPort } from '../../contracts/ports/highlight-publication.port';
+import type { HighlightTiktokPort } from '../../contracts/ports/highlight-tiktok.port';
 import type { HighlightTokenMeterPort } from '../../contracts/ports/highlight-token-meter.port';
 import type { HighlightUploadPort } from '../../contracts/ports/highlight-upload.port';
 import { highlightTokenGateError } from '../../contracts/utilities/highlight-token-room.utility';
@@ -53,6 +55,9 @@ export class HighlightJobLifecycleService {
     @Optional()
     @Inject(HIGHLIGHT_UPLOAD_PORT)
     private readonly uploads?: HighlightUploadPort,
+    @Optional()
+    @Inject(HIGHLIGHT_TIKTOK_PORT)
+    private readonly tiktok?: HighlightTiktokPort,
   ) {}
 
   /**
@@ -191,6 +196,12 @@ export class HighlightJobLifecycleService {
       await this.publications?.cancelForJob(jobId);
     } catch {
       this.logger.warn(`uploads of job ${jobId} could not be stopped`);
+    }
+    // Apart from YouTube, so one failing never skips the other.
+    try {
+      await this.tiktok?.cancelForJob(jobId);
+    } catch {
+      this.logger.warn(`TikTok posts of job ${jobId} could not be stopped`);
     }
   }
 }

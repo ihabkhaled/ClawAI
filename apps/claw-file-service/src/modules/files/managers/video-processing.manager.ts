@@ -367,6 +367,9 @@ export class VideoProcessingManager implements OnModuleInit {
     if (result.status === DerivedTranscriptionStatus.FAILED) {
       return this.audioOutcome(VideoAudioStatus.TRANSCRIPTION_FAILED, result.reason);
     }
+    if (result.text.length === 0) {
+      return this.audioOutcome(VideoAudioStatus.NO_SPEECH, null);
+    }
     const segments =
       result.segments.length > 0
         ? boundSegments(result.segments, summary.durationMs)

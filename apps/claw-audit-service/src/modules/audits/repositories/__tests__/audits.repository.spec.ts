@@ -1,8 +1,9 @@
-import { vi, type Mocked, type Mock } from 'vitest';
+import { type Mock, type Mocked, vi } from 'vitest';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { getModelToken } from '@nestjs/mongoose';
 import { AuditsRepository } from '../audits.repository';
 import { AuditLog } from '../../schemas/audit-log.schema';
+import { AuditsService } from '../../services/audits.service';
 
 describe('AuditsRepository', () => {
   let repository: AuditsRepository;
@@ -52,6 +53,39 @@ describe('AuditsRepository', () => {
       severity: 'INFO',
     } as never);
     expect(result).toEqual({ _id: 'audit-1' });
+  });
+
+  describe('a row with its own id', () => {
+    const id = 'a'.repeat(24);
+    const input = { userId: 'u1', action: 'EXPORT' };
+    const serviceOver = (save: Mock): { service: AuditsService; model: Mock } => {
+      const model = vi.fn(function modelDocument() {
+        return { save };
+      });
+      return { service: new AuditsService(new AuditsRepository(model as never)), model };
+    };
+
+    it('is stored under that id', async () => {
+      const { service, model } = serviceOver(vi.fn().mockResolvedValue({}));
+
+      await service.createAuditLogOnce(id, input);
+
+      const [document] = model.mock.calls[0] as [{ _id: unknown }];
+      expect(String(document._id)).toBe(id);
+      expect(document).toMatchObject(input);
+    });
+
+    it('is left alone when it is already there', async () => {
+      const { service } = serviceOver(vi.fn().mockRejectedValue({ code: 11_000 }));
+
+      await expect(service.createAuditLogOnce(id, input)).resolves.toBeUndefined();
+    });
+
+    it('passes any other failure on', async () => {
+      const { service } = serviceOver(vi.fn().mockRejectedValue(new Error('db down')));
+
+      await expect(service.createAuditLogOnce(id, input)).rejects.toThrow('db down');
+    });
   });
 
   describe('findAll / buildAuditQuery', () => {

@@ -31,15 +31,12 @@ export const turnIntentAnswerSchema = z
     intent: z.enum(TURN_INTENT_KINDS),
     fileFormat: z.string().min(1).max(16).nullable().default(null),
     confidence: z.number().min(0).max(1),
+    // Parsed by `fileIntentAnswerSchema`, apart, so a drifted file part never loses the kind.
+    file: z.unknown().optional(),
+    // Read field by field by `readMediaIntent`, so one drifted field never loses the kind or the others.
+    media: z.unknown().optional(),
   })
   .strict();
-
-/**
- * Short on purpose: the classifier sits in front of every AUTO and MANUAL turn,
- * so it may cost far less than the router's own budget. Never above the
- * snapshot's `totalDeadlineMs`.
- */
-export const TURN_INTENT_DEADLINE_MS = 2_500;
 
 /**
  * Below this a valid answer is LOW_CONFIDENCE and the walk moves on; an
@@ -100,14 +97,14 @@ export const TURN_INTENT_INSTRUCTION = [
   '- Translating, summarizing or rewriting an attached file means answering in chat: TEXT.',
   'fileFormat: the requested file extension in lower case for FILE when named, else null.',
   'Reply with ONE JSON object and nothing else:',
-  '{"intent":"TEXT|IMAGE_GENERATE|IMAGE_EDIT|VIDEO|AUDIO_SPEECH|AUDIO_MUSIC|FILE","fileFormat":string|null,"confidence":number between 0 and 1}',
+  '{"intent":"TEXT|IMAGE_GENERATE|IMAGE_EDIT|VIDEO|AUDIO_SPEECH|AUDIO_MUSIC|FILE","fileFormat":string|null,"confidence":number between 0 and 1,"media":object|omitted}',
 ].join('\n');
 
 /** Appended to the one repair attempt, with the malformed answer echoed back. */
 export const TURN_INTENT_REPAIR_INSTRUCTION =
   'Your previous answer was rejected. Reply with ONE JSON object and nothing else — ' +
   'no prose, no markdown fence, no extra keys. Required shape: ' +
-  '{"intent":"TEXT|IMAGE_GENERATE|IMAGE_EDIT|VIDEO|AUDIO_SPEECH|AUDIO_MUSIC|FILE","fileFormat":string|null,"confidence":number between 0 and 1}.';
+  '{"intent":"TEXT|IMAGE_GENERATE|IMAGE_EDIT|VIDEO|AUDIO_SPEECH|AUDIO_MUSIC|FILE","fileFormat":string|null,"confidence":number between 0 and 1,"media":object|omitted}.';
 
 /** Marks where a long message was cut ("[... N characters omitted ...]"); the model must know it saw an excerpt. */
 export const TURN_INTENT_OMITTED_PREFIX = '[... ';
@@ -124,3 +121,49 @@ export const TURN_INTENT_MESSAGE_CLOSE = 'USER_MESSAGE>>>';
  * long pasted briefs as FILE requests. Order only — never adds a model the admin did not publish.
  */
 export const TURN_INTENT_PREFERRED_MODEL_IDS: readonly string[] = ['gemma4:31b'];
+
+// invariant(security): shape bound on a model's answer; the admin maximum on length is applied downstream
+export const MEDIA_MAX_SECONDS_ASKED = 36_000;
+
+export const MEDIA_SHAPES = ['16:9', '9:16', '1:1'] as const;
+export const MEDIA_HEIGHTS = [360, 480, 720, 1080] as const;
+export const MEDIA_STYLES = ['clean', 'bold', 'night', 'paper', 'neon', 'story'] as const;
+export const MEDIA_LOOKS = ['DRAWN', 'FILMED'] as const;
+export const MEDIA_SOURCES = [
+  'ATTACHED_IMAGE',
+  'ATTACHED_FILE',
+  'LAST_ANSWER',
+  'LAST_VIDEO',
+] as const;
+
+/** One schema per field: a field that fails is dropped and never costs the others. */
+export const mediaFieldSchemas = {
+  seconds: z.number().int().min(1).max(MEDIA_MAX_SECONDS_ASKED),
+  shape: z.enum(MEDIA_SHAPES),
+  height: z.union([z.literal(360), z.literal(480), z.literal(720), z.literal(1080)]),
+  style: z.enum(MEDIA_STYLES),
+  look: z.enum(MEDIA_LOOKS),
+  voice: z.boolean(),
+  voiceLanguage: z
+    .string()
+    .max(20)
+    // eslint-disable-next-line security/detect-unsafe-regex -- anchored, every part bounded and each repeat starts with a literal '-', so it cannot backtrack badly
+    .regex(/^[a-z]{2,3}(-[a-z0-9]{2,8}){0,3}$/iu),
+  music: z.boolean(),
+  source: z.enum(MEDIA_SOURCES),
+} as const;
+
+/** Appended to the classifier prompt; the answer's `media` part is read by `readMediaIntent`. */
+export const TURN_INTENT_MEDIA_INSTRUCTION = [
+  'MEDIA WISHES. Only when intent is VIDEO, also add a "media" object. For every other intent leave "media" out.',
+  'A question ABOUT video (how to edit one, which format or codec, what a word means, advice) is TEXT with no "media".',
+  'Put in "media" ONLY what the user said, or clearly meant by a platform or format they named. Unsaid means absent: leave the field out, never guess, never fill a default, never write null.',
+  'seconds: whole seconds asked ("one minute" is 60, in any language and any digit style).',
+  'shape: "16:9", "9:16" or "1:1". Vertical, phone, reel, short-form, story and TikTok-style mean "9:16"; wide, landscape and YouTube mean "16:9"; square means "1:1".',
+  'height: 360, 480, 720 or 1080, only when a resolution is named.',
+  'style: one of "clean","bold","night","paper","neon","story", only when the user names a look that matches one.',
+  'look: "DRAWN" for animated, illustrated, slides or motion-graphics video; "FILMED" for real, realistic or camera-like footage.',
+  'voice: true for narration or a voice-over, false when the user wants no voice. voiceLanguage: BCP-47 tag of the narration language, only when the user names one.',
+  'music: true for background music, false when the user wants none.',
+  'source: "ATTACHED_IMAGE" (build on the attached picture), "ATTACHED_FILE" (build from the attached document), "LAST_ANSWER" (make the previous answer into a video), "LAST_VIDEO" (change the previous video, e.g. "make it 30s and vertical").',
+].join('\n');

@@ -1,6 +1,6 @@
 import { CachedSettingsReader, type StoredSettingRow } from '@claw/shared-settings';
 
-import { fileSettingsRegistry } from '../../settings/file.settings';
+import { hostedSettingsRegistry } from '../../settings/hosted.settings';
 
 const SILENT_LOGGER = { warn: (): void => undefined, error: (): void => undefined };
 const SILENT_METRICS = { increment: (): void => undefined, gauge: (): void => undefined };
@@ -11,7 +11,7 @@ export function storedRow(key: string, value: string, version = 1): StoredSettin
 }
 
 /**
- * A real `CachedSettingsReader` over the file registry whose table is whatever `load` returns. With no argument
+ * A real `CachedSettingsReader` over every setting this service hosts, whose table is whatever `load` returns. With no argument
  * the table is empty, so every key serves its registry default: what a spec wants when it is not about settings.
  * Call `await reader.refresh()` to make stored rows visible.
  */
@@ -20,7 +20,7 @@ export function createSettingsReader(
 ): CachedSettingsReader {
   return new CachedSettingsReader({
     load,
-    registries: [fileSettingsRegistry],
+    registries: [hostedSettingsRegistry],
     clock: { now: () => Date.now() },
     logger: SILENT_LOGGER,
     metrics: SILENT_METRICS,

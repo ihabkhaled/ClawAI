@@ -232,6 +232,27 @@ describe('orchestration parity with normal chat', () => {
     });
   });
 
+  it('Compare, Consensus and Escalation run the shared file step before their models (ADR-315)', () => {
+    const service = source('services/chat-messages.service.ts');
+    expect(
+      service.match(/this\.answerFileSend\(userId, onThread\(thread\.id\), localOnly, dto\)/g),
+    ).toHaveLength(3);
+  });
+
+  it.each([
+    ['Decompose', 'executeDecomposition'],
+    ['Best of N', 'executeBestOfN'],
+    ['Cost ensemble', 'executeCostEnsemble'],
+    ['Verify', 'executeVerify'],
+    ['Pipeline', 'executePipeline'],
+    ['Role pack', 'executeRolePack'],
+  ])('%s runs the shared file step before its models', (label, run) => {
+    const service = source('services/chat-messages.service.ts');
+    const step = service.indexOf(`this.answerLabFile(userId, '${label}', localOnly, request)`);
+    expect(step).toBeGreaterThan(-1);
+    expect(service.indexOf(`Manager.${run}(`, step)).toBeGreaterThan(step);
+  });
+
   it('the judge and critic call models through the chat chokepoint', () => {
     const text = source('managers/judge-referee.manager.ts');
     expect(text).toContain('callProvider');

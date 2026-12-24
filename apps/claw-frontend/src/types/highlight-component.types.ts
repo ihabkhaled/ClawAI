@@ -15,6 +15,7 @@ import type {
 import type { HighlightDeclarationAnswer, HighlightPublishBlocker } from '@/enums/highlight.enum';
 import type { TranslateFunction } from '@/types';
 import type { FeatureAccessView } from '@/types/feature-access.types';
+import type { UseHighlightPublishScheduleResult } from '@/types/highlight-schedule.types';
 import type {
   HighlightPublishDialogInput,
   HighlightPublishForm,
@@ -81,6 +82,27 @@ export type HighlightUploadFieldsProps = {
   patch: (patch: Partial<HighlightPublishForm>) => void;
   accounts: ReadonlyArray<{ id: string; channelTitle: string }>;
   t: TranslateFunction;
+  /** Set when the visibility cannot be chosen: the id of the sentence that says why. */
+  visibilityLockNoteId?: string;
+};
+
+export type HighlightScheduleFieldsProps = {
+  schedule: UseHighlightPublishScheduleResult;
+  t: TranslateFunction;
+};
+
+export type HighlightSchedulePreviewProps = {
+  schedule: {
+    slots: UseHighlightPublishScheduleResult['slots'];
+    setTime: UseHighlightPublishScheduleResult['setTime'];
+  };
+  t: TranslateFunction;
+  /** Another platform's wording; the YouTube one by default. */
+  titleKey?: string;
+  hintKey?: string;
+  timeLabelKey?: string;
+  /** A line under one clip's time, or null for none. */
+  noteFor?: (clipId: string) => string | null;
 };
 
 export type HighlightRightsFieldProps = {
@@ -125,6 +147,8 @@ export type HighlightClipCardProps = {
   isPlaying: boolean;
   onPlay: (clipId: string | null) => void;
   onUpload: (clipId: string) => void;
+  /** Absent when this job cannot be posted to TikTok. */
+  onPostTiktok?: (clipId: string) => void;
 };
 
 export type HighlightMaybeSectionProps = {

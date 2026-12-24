@@ -18,7 +18,8 @@ import { MediaLinkSlotsService } from './services/media-link-slots.service';
 /**
  * A link pasted in chat, or found by chat's search, read with the platform registry, the egress
  * guard and the scan Live already has (ADR-271). Loaded by the API role only, never by the
- * highlight worker.
+ * highlight worker. What it exports is the same instances PlatformMediaModule downloads through, so
+ * both share one set of slots, quotas and gates.
  */
 @Module({
   imports: [SourcesModule, FileScanModule],
@@ -33,6 +34,15 @@ import { MediaLinkSlotsService } from './services/media-link-slots.service';
     MediaLinkDownloadManager,
     MediaLinkAssembleManager,
     MediaLinkImageManager,
+    MediaLinkQuotaRepository,
+    MediaLinkFileStoreClient,
+  ],
+  exports: [
+    MediaLinkDescribeService,
+    MediaLinkGateService,
+    MediaLinkProbeManager,
+    MediaLinkDownloadManager,
+    MediaLinkAssembleManager,
     MediaLinkQuotaRepository,
     MediaLinkFileStoreClient,
   ],

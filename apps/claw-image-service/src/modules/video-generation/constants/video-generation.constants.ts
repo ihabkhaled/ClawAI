@@ -4,6 +4,9 @@ import { type PaygReleaseReason } from '@claw/shared-entitlements';
 
 import { VideoAssetRole, VideoGenerationStatus } from '../../../generated/prisma';
 
+export const MS_PER_SECOND = 1_000;
+export const MS_PER_MINUTE = 60 * MS_PER_SECOND;
+
 /** How often a running job asks the provider whether the clip is ready. */
 export const VIDEO_POLL_INTERVAL_MS = 8_000;
 
@@ -14,18 +17,15 @@ export const VIDEO_POLL_INTERVAL_MS = 8_000;
  */
 export const VIDEO_MAX_WAIT_MS = 12 * 60 * 1_000;
 
-/**
- * A row still running this long after its last write is an orphan of a dead
- * process. Longer than the wait budget so a healthy job is never mistaken for one.
- */
-export const VIDEO_STALE_AFTER_MS = VIDEO_MAX_WAIT_MS + 5 * 60 * 1_000;
-
 export const VIDEO_STALE_SWEEP_INTERVAL_MS = 60_000;
 
 export const VIDEO_START_TIMEOUT_MS = 60_000;
 export const VIDEO_POLL_TIMEOUT_MS = 30_000;
 export const VIDEO_DOWNLOAD_TIMEOUT_MS = 180_000;
 export const VIDEO_STORE_TIMEOUT_MS = 120_000;
+
+/** invariant(math): slack kept between the end of a job and the moment the credit sweeper may reclaim its hold. */
+export const VIDEO_HOLD_SAFETY_MS = 60_000;
 
 /**
  * The largest clip stored (decoded bytes). file-service accepts 50 MB per file;
@@ -35,6 +35,8 @@ export const VIDEO_MAX_BYTES = 40 * 1024 * 1024;
 
 export const VIDEO_MIME_TYPE = 'video/mp4';
 export const VIDEO_RESOLUTION = '720p';
+/** The short side the service films at when nothing asks for another (matches the seeded default height). */
+export const VIDEO_HEIGHT_PIXELS_DEFAULT = 720;
 
 /** Gemini Omni answers the whole clip in one call, so the start call itself can take minutes. */
 export const VIDEO_OMNI_REQUEST_TIMEOUT_MS = 480_000;
@@ -58,6 +60,9 @@ export const VIDEO_ACTIVE_STATUSES: readonly VideoGenerationStatus[] = [
   VideoGenerationStatus.GENERATING,
   VideoGenerationStatus.FINALIZING,
 ];
+
+/** A known video provider whose admin switch is off (OpenRouter video). */
+export const VIDEO_PROVIDER_DISABLED_CODE = 'VIDEO_PROVIDER_DISABLED';
 
 export const VIDEO_GENERATION_CANCELLED_CODE = 'VIDEO_GENERATION_CANCELLED';
 export const VIDEO_GENERATION_CANCELLED_MESSAGE = 'Video generation was cancelled by the user';
@@ -131,13 +136,16 @@ export const SEEDED_VIDEO_PRICE_KEYS: readonly string[] = [
   'veo-3.1-fast-generate-preview',
   'veo-3.1-generate-preview',
   'gemini-omni-1.1-flash',
+  'gemini-omni-1.2-flash',
   'grok-imagine-video',
   'grok-imagine-video-1.5',
+  'grok-imagine-video-1.5-lite',
 ];
+
+/** Retired model ids the vendor already reroutes, and the current model each is made and priced with. */
+export const VIDEO_MODEL_RENAMES: ReadonlyMap<string, string> = new Map([
+  ['gemini-omni-1.1-flash', 'gemini-omni-1.2-flash'],
+]);
 
 /** Dearest seeded Veo row: what an unseeded `veo-*` id is metered on. */
 export const VEO_WORST_CASE_PRICE_KEY = 'veo-3.1-generate-preview';
-/** The one Gemini Omni video row (about $0.10/s at 720p): what any `gemini-omni-*` id is metered on. */
-export const OMNI_PRICE_KEY = 'gemini-omni-1.1-flash';
-/** Dearest seeded Grok video row: what an unseeded `grok-imagine-video*` id is metered on. */
-export const GROK_VIDEO_WORST_CASE_PRICE_KEY = 'grok-imagine-video-1.5';

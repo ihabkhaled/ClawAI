@@ -178,13 +178,13 @@ user's credit and free plans get `creditConnectorFreeRequestsPerMonth` free requ
 
 ### Internal endpoints (`/internal/connectors`)
 
-| Method | Path                     | Consumer     | Description                     |
-| ------ | ------------------------ | ------------ | ------------------------------- |
-| GET    | /config                  | all services | Decrypted provider credentials  |
-| GET    | /models-snapshot         | routing      | Upstream model catalog          |
-| GET    | /health-snapshot         | routing      | Per-provider connector health   |
-| POST   | /models/validate-exposed | auth         | Filter offerable provider/model |
-| GET    | /payg-policy             | auth         | Which providers debit credit    |
+| Method | Path                     | Consumer      | Description                                                         |
+| ------ | ------------------------ | ------------- | ------------------------------------------------------------------- |
+| GET    | /config                  | all services  | Decrypted provider credentials                                      |
+| GET    | /models-snapshot         | routing, chat | Upstream model catalog; `supportsTools` decides chat's native tools |
+| GET    | /health-snapshot         | routing       | Per-provider connector health                                       |
+| POST   | /models/validate-exposed | auth          | Filter offerable provider/model                                     |
+| GET    | /payg-policy             | auth          | Which providers debit credit                                        |
 
 `GET /internal/connectors/payg-policy` returns
 `{ providers: { OPENAI: true, OLLAMA: false, … } }` — one entry per DISTINCT
@@ -503,3 +503,18 @@ events and sync runs belong to the connector. When an administrator account is d
 `modules/account-deletion` null the `createdBy` and `updatedBy` of the provider definitions that person authored; the
 definitions themselves are shared configuration and stay. The event is re-published at +1 h and +24 h; the update is
 idempotent, and a failure throws so the broker retries and then dead-letters.
+
+## Media kinds and the models-by-kind catalogue (2026-12-24)
+
+`ModelKind` also has `IMAGE`, `VIDEO`, `TRANSCRIPTION` and `DECISION` (migration `20261224120000_model_kinds_for_media`, additive). Rows keep their old kind until the next sync rewrites it (the scheduler runs every 6 hours, `MODEL_SYNC_INTERVAL_MS`). `GET /connectors/models-by-kind?kinds=IMAGE,VIDEO` (MODEL_USE_ALLOWED; kinds AUDIO, IMAGE, VIDEO, TRANSCRIPTION or DECISION, never CHAT) answers the exposed ACTIVE rows shaped like `available-models`, for the price screens and media pickers. A model is priced-and-exposed only when it is in `PRICED_MEDIA_MODEL_KEYS_BY_PROVIDER` (`packages/shared-utilities`), kept equal to the routing seed by `priced-media-models.spec.ts`; add a model there in the same change that seeds its price. Tests written, not run on Windows: `dto/__tests__/models-by-kind-query.dto.spec.ts`.
+
+### OpenRouter media models get their own kind (2026-12-24)
+
+- OpenRouter names the output type itself, and that name wins over any guess from the model id: `speech` is AUDIO, `transcription`
+  is TRANSCRIPTION, `decisions` is DECISION, `video` and `image` are media rows. `embeddings` and `rerank` are dropped.
+- These rows arrive UNEXPOSED, so no chat dropdown offers a model that cannot chat.
+- A listed price is kept as a token price only for a decision model or a model that also answers in text. The list puts prices per
+  character, per second and per image in the same field, and reading those as token prices would charge a wrong amount.
+- `context_length: 0` means "not published". Before this change it failed the check and the model was silently dropped.
+- They arrive because the preset asks for `?output_modalities=all` (`packages/shared-utilities`). Without it OpenRouter lists text
+  models only. That line landed after the kinds above on purpose: the other way round those models would arrive as chat models.

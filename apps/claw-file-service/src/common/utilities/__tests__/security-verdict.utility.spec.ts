@@ -29,6 +29,19 @@ describe('throwIfSecurityRefused (the one verdict-to-HTTP mapping, ADR-262)', ()
     expect(error.code).toBe('ANTIVIRUS_UNAVAILABLE');
     expect(error.message).not.toMatch(/ECONN|\d+\.\d+\.\d+\.\d+/);
     expect(error.reasonCodes).toEqual(['antivirus_unavailable']);
+    expect(error.scannerNeverReached).toBe(false);
+  });
+
+  it('says so when the scanner never got the file, still as a refusal', () => {
+    const error = refusal({
+      passed: false,
+      antivirusUnavailable: true,
+      scannerNeverReached: true,
+      checks: [{ name: 'antivirus_scan', passed: false, reason: 'antivirus_unavailable' }],
+    });
+    expect(error.getStatus()).toBe(503);
+    expect(error.reasonCodes).toEqual(['antivirus_unavailable']);
+    expect(error.scannerNeverReached).toBe(true);
   });
 
   it('is a 422 with the reason codes for a file a check refused', () => {
@@ -42,7 +55,9 @@ describe('throwIfSecurityRefused (the one verdict-to-HTTP mapping, ADR-262)', ()
     });
     expect(error.getStatus()).toBe(422);
     expect(error.code).toBe('FILE_SECURITY_CHECK_FAILED');
-    expect(error.message).toContain('antivirus_scan: Eicar-Test-Signature');
+    // The signature name is the scanner's own word: it stays in the log, out of the answer to the caller.
+    expect(error.message).toContain('antivirus_scan: infected');
+    expect(error.message).not.toMatch(/eicar|signature/iu);
     expect(error.message).not.toContain('filename_validation');
     // The signature name stays out of the machine field.
     expect(error.reasonCodes).toEqual(['antivirus_scan']);
@@ -78,6 +93,7 @@ describe('throwIfSecurityRefused (the one verdict-to-HTTP mapping, ADR-262)', ()
     });
     expect(error.reasonCodes).toEqual(['antivirus_unexpected_response']);
     expect(error.message).toContain('antivirus_scan: unexpected_response');
+    expect(error.message).not.toContain('boom');
     expect(JSON.stringify(error.reasonCodes)).not.toContain('boom');
   });
 });

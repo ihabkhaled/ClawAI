@@ -12,6 +12,8 @@ import { requestBodyBudget } from './common/utilities/whole-file-memory-budget.u
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bufferLogs: true,
+    // Kept-alive connections of other services would hold a shutdown until Docker kills the process.
+    forceCloseConnections: true,
     httpsOptions: resolveHttpsOptions(),
   });
   app.useLogger(app.get(Logger));
@@ -39,6 +41,9 @@ async function bootstrap(): Promise<void> {
     // RabbitMQ not available â€” continue with pino only
   }
 
+  // A deploy sends SIGTERM: everyone waiting for a conversion gets an answer. The exit is ours: node is PID 1 in the
+  // image, where Nest's re-sent signal does nothing.
+  app.enableShutdownHooks(['SIGTERM', 'SIGINT'], { useProcessExit: true });
   await app.listen(process.env['PORT'] ?? AppConfig.get().FILES_PORT);
 }
 

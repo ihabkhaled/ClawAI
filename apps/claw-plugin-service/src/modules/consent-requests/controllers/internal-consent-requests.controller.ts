@@ -26,6 +26,6 @@ export class InternalConsentRequestsController {
     @Param('id', new ZodValidationPipe(requestIdSchema)) id: string,
     @Body(new ZodValidationPipe(waitBodySchema)) body: WaitBody,
   ): Promise<ConsentRequestView> {
-    return this.service.wait(body.userId, id, body.waitMs);
+    return this.service.wait(body.userId, id, body.waitMs, body.zeroRetention === true);
   }
 }

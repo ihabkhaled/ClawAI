@@ -1,6 +1,7 @@
 import { AudioGenerationCard } from '@/components/chat/audio-generation-card';
 import { ImageGenerationBubble } from '@/components/chat/image-generation-bubble';
 import { VideoGenerationBubble } from '@/components/chat/video-generation-bubble';
+import { VideoProjectBubble } from '@/components/video-project/video-project-bubble';
 import { MediaGenerationKind } from '@/enums/media-generation-kind.enum';
 import type { MediaGenerationView } from '@/types/media-generation.types';
 
@@ -25,6 +26,9 @@ export function MediaGenerationCards({
           return (
             <ImageGenerationBubble key={item.id} generationId={item.id} prompt={item.prompt} />
           );
+        }
+        if (item.kind === MediaGenerationKind.VIDEO_PROJECT) {
+          return <VideoProjectBubble key={item.id} projectId={item.id} />;
         }
         if (item.kind === MediaGenerationKind.AUDIO) {
           return <AudioGenerationCard key={item.id} generationId={item.id} prompt={item.prompt} />;

@@ -164,6 +164,8 @@ export class HighlightUploadSessionManager {
     sent: boolean,
   ): Promise<HighlightSessionResult | null> {
     if (reply.nextOffset >= input.totalBytes) return this.later(input, cursor, reply.retryAfterMs);
+    // No video exists, so this session may be left unfinished for a new one.
+    if (input.mustRestart()) return highlightSessionEnd(HighlightSessionResultKind.EXPIRED);
     if (reply.nextOffset > cursor.offset) {
       cursor.failures = 0;
       cursor.stalls = 0;

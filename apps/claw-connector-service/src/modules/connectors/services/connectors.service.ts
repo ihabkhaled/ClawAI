@@ -8,6 +8,7 @@ import {
   type ConnectorModel,
   ConnectorProvider,
   type ConnectorProviderDefinition,
+  type ModelKind,
 } from '../../../generated/prisma';
 import { AppConfig } from '../../../app/config/app.config';
 import { encrypt } from '../../../common/utilities';
@@ -451,6 +452,22 @@ export class ConnectorsService implements OnApplicationBootstrap {
         displayName: formatModelDisplayName(model.displayName),
         ...media,
         ...audioOut,
+      };
+    });
+  }
+
+  // The exposed models of the given non-chat kinds, shaped like `getAvailableModels` rows so one client
+  // type reads both. The kind stays as stored (IMAGE, VIDEO, TRANSCRIPTION, DECISION, AUDIO).
+  async getModelsByKind(kinds: readonly ModelKind[]): Promise<AvailableModelEntry[]> {
+    const rows = await this.connectorModelsRepository.findExposedByKinds(kinds);
+    return rows.map(({ connector, ...model }) => {
+      const provider = connector.providerDefinition?.key ?? model.provider;
+      return {
+        ...model,
+        provider,
+        providerDisplayName: connector.providerDefinition?.displayName,
+        displayName: formatModelDisplayName(model.displayName),
+        ...snapshotMediaOutputFields(model.modelKey, provider),
       };
     });
   }

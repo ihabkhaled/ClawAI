@@ -2,10 +2,14 @@ import { Module } from '@nestjs/common';
 import { FileTunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { FilesController } from './controllers/files.controller';
 import { FilesInternalController } from './controllers/files-internal.controller';
+import { FilesGeneratedVideoStreamController } from './controllers/files-generated-video-stream.controller';
 import { FilesScanStreamController } from './controllers/files-scan-stream.controller';
+import { GeneratedVideoStreamService } from './services/generated-video-stream.service';
 import { ScanStreamService } from './services/scan-stream.service';
 import { FileArchiveController } from './controllers/file-archive.controller';
 import { FilesArchiveInternalController } from './controllers/files-archive-internal.controller';
+import { FilesLinkInternalController } from './controllers/files-link-internal.controller';
+import { LinkFileService } from './services/link-file.service';
 import { ArchiveRepackManager } from './managers/archive-repack.manager';
 import { ArchiveOperationService } from './services/archive-operation.service';
 import { FilesService } from './services/files.service';
@@ -16,6 +20,8 @@ import { FileProcessingManager } from './managers/file-processing.manager';
 import { FileSecurityManager } from './managers/file-security.manager';
 import { ChunkedUploadManager } from './managers/chunked-upload.manager';
 import { FileRemovalManager } from './managers/file-removal.manager';
+import { FileSlotManager } from './managers/file-slot.manager';
+import { FileReplayRepository } from './repositories/file-replay.repository';
 import { FileRetentionSweeperManager } from './managers/file-retention-sweeper.manager';
 import { ZipExpansionManager } from './managers/zip-expansion.manager';
 import { ArchiveRecoveryManager } from './managers/archive-recovery.manager';
@@ -51,17 +57,26 @@ import { TranscriptionCostReportService } from './services/transcription-cost-re
     FileArchiveController,
     FilesInternalController,
     FilesArchiveInternalController,
+    // ADR-315: the real bytes behind a link or an owned file, in the asked format.
+    FilesLinkInternalController,
     FilesScanStreamController,
+    // A clip image-service generated, streamed in raw and scanned before it is stored (rule 73).
+    FilesGeneratedVideoStreamController,
     FilesMediaInternalController,
   ],
   providers: [
     FilesService,
     // ADR-262 addendum: the stream scan other services call for a recording over 15 MB.
     ScanStreamService,
+    GeneratedVideoStreamService,
     ArchiveEntriesService,
     // ADR-312: what chat asks of an archive (open, extract, re-pack).
     ArchiveOperationService,
     ArchiveRepackManager,
+    LinkFileService,
+    // The daily slot of a file made from the user's own files; file-transform uses it too.
+    FileSlotManager,
+    FileReplayRepository,
     FilesRepository,
     FileChunksRepository,
     FileProcessingManager,
@@ -113,6 +128,7 @@ import { TranscriptionCostReportService } from './services/transcription-cost-re
     FilesRepository,
     FileChunksRepository,
     FileSecurityManager,
+    FileSlotManager,
     // Account deletion (ADR-266) removes files and half-finished uploads through these.
     FileRemovalManager,
     ChunkedUploadManager,

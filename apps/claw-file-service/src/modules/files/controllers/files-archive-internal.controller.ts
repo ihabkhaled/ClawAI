@@ -7,8 +7,10 @@ import {
   Param,
   Post,
   Query,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import { type Response } from 'express';
 import { Public } from '../../../app/decorators/public.decorator';
 import { ServiceTokenGuard } from '../../../app/guards/service-token.guard';
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
@@ -18,6 +20,7 @@ import {
   internalFileContentQuerySchema,
 } from '../dto/internal-file-content-query.dto';
 import { ArchiveOperationService } from '../services/archive-operation.service';
+import { callerSignal } from '../utilities/caller-signal.utility';
 import { type ArchiveOperationResult, type ArchiveState } from '../types/archive-operation.types';
 
 /**
@@ -45,7 +48,8 @@ export class FilesArchiveInternalController {
   async runArchiveOperation(
     @Param('id') fileId: string,
     @Body(new ZodValidationPipe(archiveOperationSchema)) body: ArchiveOperationDto,
+    @Res({ passthrough: true }) response: Response,
   ): Promise<ArchiveOperationResult> {
-    return this.archiveOperationService.run({ ...body, fileId });
+    return this.archiveOperationService.run({ ...body, fileId }, callerSignal(response));
   }
 }

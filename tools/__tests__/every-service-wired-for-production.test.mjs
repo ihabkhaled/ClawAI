@@ -57,12 +57,31 @@ const dependabot = read('.github/dependabot.yml');
 const coverageFloors = JSON.parse(read('tools/coverage/thresholds.json')).floors;
 // Not probed by health-service: the checker itself and the web app.
 const NOT_HEALTH_PROBED = new Set(['claw-health-service', 'claw-frontend']);
+// On a network health-service must never join, so its one caller reports it: health-service must have that row
+// (DEPENDENCY_PROBES) and the caller must answer the key. As strict as a SERVICE_URLS entry, one hop longer.
+const REPORTED_BY_ITS_CALLER = new Map([
+  ['claw-convert-worker', { source: 'file-service', key: 'convertWorker' }],
+]);
 
 for (const name of servicesWithDockerfile) {
   const key = name.replace(/^claw-/u, '');
   if (!NOT_HEALTH_PROBED.has(name)) {
     test(`${name} is probed by health-service and shown on the status page`, () => {
-      assert.ok(healthConstants.includes(`'${key}':`), `${key} is missing from SERVICE_URLS`);
+      const reporter = REPORTED_BY_ITS_CALLER.get(name);
+      if (reporter === undefined) {
+        assert.ok(healthConstants.includes(`'${key}':`), `${key} is missing from SERVICE_URLS`);
+      } else {
+        const row = `{ name: '${key}', source: '${reporter.source}', key: '${reporter.key}' }`;
+        assert.ok(healthConstants.includes(row), `DEPENDENCY_PROBES has no ${row}`);
+        const caller = read(
+          `apps/claw-${reporter.source}/src/modules/health/services/health.service.ts`,
+        );
+        assert.match(
+          caller,
+          new RegExp(`\\b${reporter.key}\\b`, 'u'),
+          `${reporter.source} does not report ${reporter.key} in its health body`,
+        );
+      }
       assert.ok(
         statusPageConstants.includes(`'${key}'`),
         `${key} is missing from the status page groups`,

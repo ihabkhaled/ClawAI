@@ -10,91 +10,47 @@
 | Env prefix  | `FILE_GENERATION_`                   |
 | Nginx route | `/api/v1/file-generations`           |
 
-The file generation service converts AI-generated content into downloadable files in 7 formats: PDF, DOCX, CSV, HTML, Markdown, plain text, and JSON. It uses a two-phase approach: first generating structured content via an LLM, then converting it to the requested format.
+The service renders text into finished files. Each file has a `kind` that picks its renderer: documents, niche formats,
+pictures, project ZIPs and translations. The kinds, the job flow and the safety rules are in
+[file-generation-architecture](../03-architecture/file-generation-architecture.md); the columns are in the
+[database schema](../06-data/filegen-database-schema.md). It reads a user's existing file only as a source of text or data;
+changing the file itself is the [convert worker](service-guide-convert-worker.md)'s work.
 
-## Database Schema
+## Rendering
 
-### FileGeneration
-
-| Column             | Type                 | Notes                               |
-| ------------------ | -------------------- | ----------------------------------- |
-| id                 | String               | CUID primary key                    |
-| userId             | String               | Requesting user                     |
-| threadId           | String?              | Associated chat thread              |
-| userMessageId      | String?              | Triggering user message             |
-| assistantMessageId | String?              | Response message ID                 |
-| prompt             | String               | User's file generation prompt       |
-| content            | String? (Text)       | Generated content before conversion |
-| format             | FileFormat           | TXT, MD, PDF, DOCX, CSV, JSON, HTML |
-| filename           | String?              | Output filename                     |
-| provider           | String               | LLM provider used                   |
-| model              | String               | LLM model used                      |
-| status             | FileGenerationStatus | QUEUED through COMPLETED/FAILED     |
-| latencyMs          | Int?                 | Total generation time               |
-
-### FileGenerationAsset
-
-| Column       | Type   | Notes                 |
-| ------------ | ------ | --------------------- |
-| generationId | String | FK to FileGeneration  |
-| storageKey   | String | Local storage path    |
-| url          | String | Serve URL             |
-| downloadUrl  | String | Direct download URL   |
-| mimeType     | String | application/pdf, etc. |
-| sizeBytes    | Int?   | File size             |
-
-### FileGenerationEvent
-
-Status change audit trail for each generation.
-
-## Generation Status Flow
-
-```
-QUEUED -> STARTING -> GENERATING_CONTENT -> CONVERTING -> FINALIZING -> COMPLETED
-                                                                     -> FAILED
-                                                                     -> TIMED_OUT
-                                                                     -> CANCELLED
-```
-
-## Two-Phase Generation
-
-### Phase 1: Content Generation
-
-1. User prompt is sent to an LLM (typically the LOCAL_FILE_GENERATION role model)
-2. The prompt is augmented with format-specific instructions:
-   - CSV: "Generate data in CSV format with headers"
-   - JSON: "Generate valid JSON structure"
-   - Markdown: "Generate well-structured Markdown"
-3. Raw content is stored in the `content` column
-
-### Phase 2: Format Conversion
-
-Every format except TXT and MD is rendered from the same parsed document:
+Every document format except TXT and MD is rendered from the same parsed document:
 `parseMarkdownDocument` (markdown-it → typed blocks) in
 `utilities/markdown-document.utility.ts` (ADR-107). A separator-less pipe table is repaired first (`repairPipeTables`, ADR-119).
 
-| Format | How                                                                                           |
-| ------ | --------------------------------------------------------------------------------------------- |
-| PDF    | Typst (`PdfRenderer`, `utilities/typst-document.utility.ts`): every script, RTL, tables, code |
-| DOCX   | docx 9 (`utilities/docx-document.utility.ts`): real runs, lists, tables, `bidi` paragraphs    |
-| HTML   | markdown-it with `html: false`; `<title>` and `dir` from the answer                           |
-| CSV    | the first Markdown table (csv-stringify); else pass-through / one column                      |
-| JSON   | valid JSON pretty-printed; else the first table as records; else `{ content }`                |
-| MD/TXT | written as received                                                                           |
+| Format | How                                                                                                                                                         |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PDF    | Typst (`convertToPdf`, `utilities/typst-document.utility.ts`): every script, RTL, tables, code                                                              |
+| DOCX   | docx 9 (`utilities/docx-document.utility.ts`): real runs, lists, tables, `bidi` paragraphs                                                                  |
+| HTML   | markdown-it with `html: false`; a picture is written as its text; a policy meta tag loads nothing from another address; `<title>` and `dir` from the answer |
+| CSV    | every Markdown table, stacked (csv-stringify); else pass-through / one column                                                                               |
+| JSON   | valid JSON pretty-printed; else the first table as records; else `{ content }`                                                                              |
+| MD/TXT | written as received                                                                                                                                         |
+| XLSX   | one sheet per table, the other text on a last one; numbers stay numbers; never formulas                                                                     |
+| PPTX   | one slide per heading                                                                                                                                       |
+| ZIP    | the files of a fenced bundle, with cleaned paths                                                                                                            |
 
 **Answer text enters Typst only as escaped string literals** (`typstString`),
 so Typst code written in an answer is printed, never run. The compiler's
-workspace is an empty temp directory. Fonts come from `fonts-noto-core` and
-`fonts-noto-cjk` in the image.
+workspace is an empty temp directory. Fonts come from `fonts-noto-core`,
+`fonts-noto-cjk` and `fonts-noto-color-emoji` in the image.
 
-## Content Extraction
+**A PDF is made in its own process** (the render child of `modules/visuals`), killed at `filerender.pdfTimeoutMs`, on abort, and
+when its real memory passes `filerender.pdfMaxProcessMb`: Typst is synchronous native code, and a text of 50,000 combining
+accents took it to 5-8 GB inside the service (security review, 2026-12-22).
+Defaults: 120,000 ms, 512 MB heap, 1,536 MB in all. A one-page report takes about 190 ms in the child (6 ms in the
+service before) and the child peaks at 98 MB; a 590,000-character answer takes 2.1 s with the service at 236 MB (1.08 GB
+before). Four PDFs at once finish in 0.6 s (three small) and 2.8 s (one of 413 pages).
 
-Each format adapter includes a content extraction strategy for parsing LLM output:
+`scripts/qa/file-studio/created-files/run.mjs` makes 99 files in seven languages with the real builders
+and output verifier, and judges them with outside readers and drawn pages.
 
-- **CSV adapter**: Extracts tabular data, handles headers and rows
-- **JSON adapter**: Parses JSON from LLM output, strips markdown fences
-- **PDF adapter**: Splits content into paragraphs, detects headings
-- **DOCX adapter**: Maps markdown-style structures to Word paragraphs
+The other kinds have their own notes beside the code: `modules/niche-formats`, `modules/visuals`,
+`modules/project-bundle` and `modules/document-translation`.
 
 ## API Endpoints
 
@@ -103,18 +59,55 @@ All under `/api/v1/file-generations` (checked against the controllers
 that do not exist). Users never create a generation directly: chat-service does,
 over the internal route.
 
-| Method | Path                          | Auth    | Description                                         |
-| ------ | ----------------------------- | ------- | --------------------------------------------------- |
-| GET    | /                             | Bearer  | List the caller's generations                       |
-| POST   | /export                       | Bearer  | Export an answer as a file, no model (ADR-105)      |
-| GET    | /:id                          | Bearer  | One generation with its assets (owner only)         |
-| POST   | /:id/retry                    | Bearer  | Retry a failed generation (owner only)              |
-| SSE    | /:id/events                   | owner   | Status stream; refused before it opens for others   |
-| GET    | /:id/assets/:assetId/download | owner   | Streamed download (ADR-104)                         |
-| POST   | /:id/rebuild                  | owner   | Rebuild expired bytes from the saved text (ADR-104) |
-| POST   | /internal/…/generate          | service | chat-service queues a model-written file            |
-| GET    | /internal/…/:id, …/:id/events | service | chat-service polls and streams                      |
-| POST   | /internal/…/:id/retry         | service | chat-service retries                                |
+| Method | Path                          | Auth    | Description                                                                                                           |
+| ------ | ----------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------- |
+| GET    | /                             | Bearer  | List the caller's generations                                                                                         |
+| POST   | /export                       | Bearer  | Export an answer as a file, no model (ADR-105)                                                                        |
+| GET    | /:id                          | Bearer  | One generation with its assets (owner only)                                                                           |
+| POST   | /:id/retry                    | Bearer  | Retry a failed generation (owner only)                                                                                |
+| SSE    | /:id/events                   | owner   | Status stream; refused before it opens for others                                                                     |
+| GET    | /:id/assets/:assetId/download | owner   | Streamed download (ADR-104)                                                                                           |
+| POST   | /:id/rebuild                  | owner   | Rebuild expired bytes from the saved text (ADR-104)                                                                   |
+| POST   | /internal/…/generate          | service | chat-service queues a file (body below)                                                                               |
+| POST   | /internal/…/render-pdf        | service | live-service exports: PDF back, nothing stored                                                                        |
+| GET    | /admin/tunable-settings       | ADMIN   | Settings of every renderer; `PUT` and `DELETE` a key (`ADMIN_SYSTEM_VIEW` to read, `ADMIN_SETTINGS_MANAGE` to change) |
+| GET    | /internal/…/:id, …/:id/events | service | chat-service polls and streams                                                                                        |
+| POST   | /internal/…/:id/retry         | service | chat-service retries                                                                                                  |
+
+### Body of `generate`
+
+`format` is required, and `content` unless a source file replaces it. Optional: `kind`, `contentFormat`, `sourceFileId`,
+`targetLanguage`, `project`, `filename`, and `reservationId` (the daily slot the caller holds). A format the kind cannot
+write is a 400. The options are stored with the job, so a retry does the same work, and they are never sent to a user.
+
+## The queue
+
+A job is a row, claimed once by one instance. The rules are in the
+[service notes](../../apps/claw-file-generation-service/CLAUDE.md#the-queue-s06); the numbers are settings:
+
+| Setting (`filegen.`)   | Default | What                                                      |
+| ---------------------- | ------- | --------------------------------------------------------- |
+| `maxConcurrentJobs`    | 2       | Files made at once per instance                           |
+| `maxActiveJobsPerUser` | 5       | Exports, rebuilds and retries one user may have open      |
+| `maxJobSeconds`        | 120     | Longest time to build one file                            |
+| `storeAttemptSeconds`  | 120     | How long one try to save it waits for file-service        |
+| `storeWaitSeconds`     | 300     | Longest time to save it, all tries included               |
+| `storeRetrySeconds`    | 3       | Pause between two tries                                   |
+| `stuckJobGraceSeconds` | 30      | Wait after both limits before a crashed job is requeued   |
+| `maxJobAttempts`       | 2       | Runs of one job before it fails                           |
+| `maxRetries`           | 3       | Times a user may retry a failed file                      |
+| `maxQueueMinutes`      | 15      | Longest wait in the queue                                 |
+| `queuePollSeconds`     | 5       | How often an idle instance looks                          |
+| `assetTtlMinutes`      | 60      | How long the bytes are kept; the text stays for a rebuild |
+| `verifyOutput`         | on      | Check every file before it is stored                      |
+
+**Saving is tried again (2026-12-22).** No answer, 502, 503 and 504 are tried again until `storeWaitSeconds` is over, so a
+restart of file-service or of its virus scanner does not fail finished work; any other answer fails the job at once. Every try
+of one attempt carries the same `idempotencyKey`, so file-service keeps one copy even when it stored a try whose answer was
+lost ([its guide](service-guide-file.md)).
+
+The other groups on the same screen are `filerender.*`, `niche.*`, `visuals.*`, `project.*`, `doctranslate.*` and
+`output.verify.*`. `GET /api/v1/metrics` has the queue and job series.
 
 ## Events
 
@@ -157,7 +150,7 @@ The expiry sweep runs every 5 min and deletes bytes via file-service
 
 An export is a generation with `provider: 'EXPORT'`, `model: 'none'`. It costs
 no tokens and downloads through the ADR-104 link. The chat builds `.md` and
-`.txt` itself; only HTML, DOCX and PDF come here.
+`.txt` itself; every other format comes here (`EXPORT_FORMATS`).
 
 | Bound                               | Value     | Why                                                                                              |
 | ----------------------------------- | --------- | ------------------------------------------------------------------------------------------------ |
@@ -216,3 +209,8 @@ user id, and file-service's own account purge removes them (ADR-266); an asset w
 deleted needs nothing more. Redis holds nothing per user. Nothing is kept. The same event id is re-published at +1h and
 +24h (`round` 1 and 2); the handler is idempotent and finds nothing the second time. Any failure throws, so the broker
 retries 3 times (5/10/15 s) and then dead-letters. Log lines carry the event id, round and counts, never the user id.
+
+## No file made of nothing (ADR-315)
+
+`POST /internal/generate` refuses blank content and content that only repeats the prompt, and an unknown format is
+refused (`UNSUPPORTED_FILE_FORMAT`, 422) instead of being written as TXT.

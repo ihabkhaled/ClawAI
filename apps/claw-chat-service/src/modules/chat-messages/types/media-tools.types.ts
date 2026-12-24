@@ -1,3 +1,4 @@
+import type { ImageMaskRefusalCode } from '../../../common/enums';
 import type { MediaGenerationState } from '../enums/media-generation-state.enum';
 import type { MediaKind } from '../enums/media-kind.enum';
 import type { AssembledContext } from './context.types';
@@ -50,19 +51,32 @@ export type MediaStartRequest = {
   threadId?: string | undefined;
   userMessageId?: string | undefined;
   workspaceId?: string | undefined;
-  /** Image: pixels. Video: seconds and aspect ratio. Audio: voice, format and speech or music. */
+  /** Image: pixels. Video: seconds, aspect ratio and `height` (the short side). Audio: voice, format and speech or music. */
   width?: number | undefined;
   height?: number | undefined;
+  /** Image: `low` is a cheap draft; otherwise the best quality. */
+  quality?: string | undefined;
   durationSeconds?: number | undefined;
   aspectRatio?: string | undefined;
   voice?: string | undefined;
   format?: string | undefined;
   audioKind?: 'SPEECH' | 'MUSIC' | undefined;
+  /** Speech: a BCP-47 tag, the speaking speed and the delivery. Music: the style and no-vocals. */
+  language?: string | undefined;
+  speed?: number | undefined;
+  style?: string | undefined;
+  instrumental?: boolean | undefined;
 };
 
 export type MediaStartOutcome =
   | { ok: true; id: string; provider: string; model: string }
-  | { ok: false; reason: 'PLAN' | 'PAYMENT' | 'REJECTED' | 'UNAVAILABLE'; status: number };
+  | {
+      ok: false;
+      reason: 'PLAN' | 'PLAN_LIMIT' | 'PAYMENT' | 'REJECTED' | 'UNAVAILABLE';
+      status: number;
+      /** The content check refused, or could not answer: the user is shown why. */
+      contentRefusal?: ImageMaskRefusalCode;
+    };
 
 export type MediaAwaitOptions = {
   pollMs: number;
@@ -84,11 +98,20 @@ export type MediaToolArgs = {
   prompt: string;
   model?: string | undefined;
   size?: 'square' | 'portrait' | 'landscape' | undefined;
+  quality?: 'standard' | 'low' | undefined;
   durationSeconds?: number | undefined;
-  aspectRatio?: '16:9' | '9:16' | undefined;
+  aspectRatio?: '16:9' | '9:16' | '1:1' | undefined;
+  /** Video: the short side in pixels, only when the user named a size. */
+  heightPixels?: number | undefined;
+  /** Video: the calling model read more than one scene or a story. */
+  severalScenes?: boolean | undefined;
   voice?: string | undefined;
   format?: string | undefined;
   audioKind?: 'SPEECH' | 'MUSIC' | undefined;
+  language?: string | undefined;
+  speed?: number | undefined;
+  style?: string | undefined;
+  instrumental?: boolean | undefined;
 };
 
 export type MediaToolArgsResult =
@@ -112,12 +135,24 @@ export type MediaPollLimits = { pollMs: number; maxPolls: number };
 /** What a tool-call step hands back to the model (JSON text) and whether it is an error. */
 export type MediaCallOutcome = { content: string; isError: boolean };
 
+/** A video tool call answered by a project (no `generations` = the project was refused, or already made). */
+export type VideoToolProject = {
+  outcome: MediaCallOutcome;
+  generations: readonly MediaGenerationRef[];
+  /** The content check refused the story: the turn shows the translated notice. */
+  contentRefusal?: ImageMaskRefusalCode;
+};
+
 /** What the final step of a many-candidate surface hands back: the answer and the media it made. */
 export type MediaFinalStepResult = {
   content: string;
   mediaGenerations?: readonly MediaGenerationRef[];
   /** What the media step's model said between tool calls (ADR-289). */
   answerSegments?: readonly string[];
+  /** The content check refused the media of this turn: the saved message says so under the answer. */
+  contentRefusal?: ImageMaskRefusalCode;
+  /** Media was already made before that refusal. */
+  contentRefusalAfterResult?: boolean;
 };
 
 /** The loop's running state for one answer. */
@@ -127,7 +162,11 @@ export type MediaLoopState = {
   segments: string[];
   callsMade: number;
   planDenied: boolean;
+  /** The monthly plan limit answered: no further media is started in this answer. */
+  planLimitReached?: boolean;
   cancelled: boolean;
+  /** Set by a content-check refusal: nothing else is started and the answer is the refusal notice. */
+  contentRefusal?: ImageMaskRefusalCode;
   turnKey: string;
   claimRetried: boolean;
 };

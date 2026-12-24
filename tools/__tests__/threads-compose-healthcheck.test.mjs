@@ -13,6 +13,7 @@ const serviceDefinitions = [
   ['thread-generation-service', 4020],
   ['plugin-service', 4021],
   ['live-service', 4022],
+  ['incident-service', 4024],
 ];
 
 function readServiceBlock(composeFile, serviceName) {

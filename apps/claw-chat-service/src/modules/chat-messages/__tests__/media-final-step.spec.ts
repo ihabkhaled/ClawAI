@@ -1,6 +1,7 @@
 import { TokenLedgerContext } from '@claw/shared-types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ImageMaskRefusalCode } from '../../../common/enums';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
 import { MediaGenerationState } from '../enums/media-generation-state.enum';
 import { MediaKind } from '../enums/media-kind.enum';
@@ -19,7 +20,7 @@ import type { AccessControlService } from '../services/access-control.service';
 import type { AssembledContext } from '../types/context.types';
 import type { LlmResponse } from '../types/execution.types';
 import type { PluginModelRound } from '../types/plugin-tools.types';
-import { readStoredMediaGenerations } from '../utilities/media-metadata.utility';
+import { labToolMetaPart, readStoredMediaGenerations } from '../utilities/media-metadata.utility';
 import { wantsMediaTools } from '../utilities/media-tool-eligibility.utility';
 import answer_repair_source from '../managers/answer-repair.manager.ts?raw';
 import answer_review_source from '../managers/answer-review.manager.ts?raw';
@@ -296,12 +297,14 @@ describe('every surface that produces an answer carries the media to its saved m
   ])('%s finalizes once and saves mediaGenerations', (_name, source, ledger) => {
     expect(source).toContain('mediaFinalStep?.finalize');
     expect(source).toContain(ledger);
-    expect(source).toContain('buildMediaMetaPart(final ?? {})');
+    expect(source).toContain('labToolMetaPart(final ?? {}');
   });
 
   it('repair keeps the media of the message it rewrites; the judge revision keeps it too', () => {
     expect(answer_repair_source).toContain('readStoredMediaGenerations(source?.metadata)');
-    expect(answer_repair_source).toContain('buildMediaMetaPart({ mediaGenerations: preserved })');
+    expect(answer_repair_source).toContain(
+      'labToolMetaPart({ mediaGenerations: source.media, ...source.refusal }',
+    );
     expect(answer_review_source).toContain('...mediaGenerationsField(finalResponse)');
   });
 });
@@ -605,5 +608,78 @@ describe('a final answer from a model that cannot call tools still gets its medi
     );
     expect(await run(manager, 'draw a red apple')).toEqual({ content: 'The lab answer.' });
     expect(gateway.startMedia).not.toHaveBeenCalled();
+  });
+});
+
+describe('a lab whose media the content check refused', () => {
+  const callProvider = vi.fn();
+  const generateDirect = vi.fn();
+  const manager = new MediaFinalStepManager({ callProvider } as never, { generateDirect } as never);
+  const code = ImageMaskRefusalCode.CONTENT_NOT_ALLOWED;
+  const input = {
+    threadSettings: undefined,
+    ledgerContext: TokenLedgerContext.BEST_OF_N,
+    answer: 'Here is a red apple.',
+    context: ctx('draw a red apple'),
+  };
+
+  it('keeps the answer and carries the code, from a model that calls tools', async () => {
+    callProvider.mockResolvedValue({ content: 'fallback', imageMaskRefusal: { code } });
+    const result = await manager.finalize({ ...input, provider: 'GROK', model: GROK });
+    expect(result).toEqual({ content: 'Here is a red apple.', contentRefusal: code });
+  });
+
+  it('keeps the answer and carries the code, from a model that cannot call tools', async () => {
+    generateDirect.mockResolvedValue({ generations: [], cancelled: false, contentRefusal: code });
+    const result = await manager.finalize({ ...input, provider: 'local-ollama', model: 'm' });
+    expect(result).toEqual({ content: 'Here is a red apple.', contentRefusal: code });
+  });
+
+  it('stores the code beside the lab answer', () => {
+    expect(labToolMetaPart({ contentRefusal: code }, undefined)).toMatchObject({
+      mediaContentRefusal: code,
+    });
+  });
+});
+
+describe('a lab refused after it had already made media', () => {
+  const callProvider = vi.fn();
+  const manager = new MediaFinalStepManager({ callProvider } as never);
+  const media = [
+    { kind: MediaKind.IMAGE, id: 'g1', status: MediaGenerationState.COMPLETED, prompt: 'apple' },
+  ];
+  const run = async (code: ImageMaskRefusalCode) => {
+    callProvider.mockResolvedValue({
+      content: 'fallback',
+      mediaGenerations: media,
+      imageMaskRefusal: { code, afterResult: true },
+    });
+    return manager.finalize({
+      threadSettings: undefined,
+      ledgerContext: TokenLedgerContext.BEST_OF_N,
+      answer: 'Here is a red apple.',
+      context: ctx('draw a red apple'),
+      provider: 'GROK',
+      model: GROK,
+    });
+  };
+
+  it('marks the refusal as following a result, and stores the mark', async () => {
+    const result = await run(ImageMaskRefusalCode.CONTENT_NOT_ALLOWED);
+    expect(result).toMatchObject({ contentRefusalAfterResult: true });
+    expect(result.content).toBe('Here is a red apple.');
+    expect(labToolMetaPart(result, undefined)).toMatchObject({
+      mediaContentRefusal: 'CONTENT_NOT_ALLOWED',
+      mediaContentRefusalAfterResult: true,
+    });
+  });
+
+  it('keeps the answer clean when the check did not answer: the translated notice says it', async () => {
+    const result = await run(ImageMaskRefusalCode.CONTENT_CHECK_UNAVAILABLE);
+    expect(result).toMatchObject({
+      content: 'Here is a red apple.',
+      contentRefusal: 'CONTENT_CHECK_UNAVAILABLE',
+      contentRefusalAfterResult: true,
+    });
   });
 });

@@ -6,13 +6,19 @@ import {
 
 import {
   MEDIA_AUDIO_GEMINI_HINT,
+  MEDIA_AUDIO_MUSIC_TARGET,
+  MEDIA_AUDIO_OPENAI_CLOSES_AT_MS,
+  MEDIA_AUDIO_OPENROUTER_PATTERN,
   MEDIA_AUDIO_PROVIDER_GEMINI,
   MEDIA_AUDIO_PROVIDER_OPENAI,
+  MEDIA_AUDIO_PROVIDER_OPENROUTER,
+  MEDIA_AUDIO_PROVIDER_XAI,
+  MEDIA_AUDIO_XAI_MODEL,
   MEDIA_DEFAULT_TARGET,
   MEDIA_FALLBACK_MAX_ATTEMPTS,
   MEDIA_IMAGE_SIZE_PIXELS,
-  MEDIA_IMAGE_SIZE_PROVIDER,
   MEDIA_KNOWN_MODELS,
+  MEDIA_MODEL_ALIASES,
   MEDIA_PROMPT_MAX_CHARS,
   MEDIA_PROVIDER_ORDER,
   MEDIA_TOOL_DESCRIPTION,
@@ -27,6 +33,7 @@ import { RUNTIME_V2_SCHEMA_VERSION } from '../constants/runtime-v2.constants';
 import { MEDIA_TOOL_ARG_SCHEMA } from '../dto/media-tool-args.dto';
 import { type ToolDefinitionDto, toolDefinitionSchema } from '../dto/runtime-v2.dto';
 import { MediaKind } from '../enums/media-kind.enum';
+import { VideoSceneCount } from '../enums/video-scene-count.enum';
 import type {
   MediaStartRequest,
   MediaTarget,
@@ -83,11 +90,18 @@ export function parseMediaToolArgs(kind: MediaKind, raw: unknown): MediaToolArgs
       prompt: String(data['prompt']),
       model: data['model'] as string | undefined,
       size: data['size'] as MediaToolArgs['size'],
+      quality: data['quality'] as MediaToolArgs['quality'],
       durationSeconds: data['durationSeconds'] as number | undefined,
       aspectRatio: data['aspectRatio'] as MediaToolArgs['aspectRatio'],
+      heightPixels: data['heightPixels'] as number | undefined,
+      severalScenes: data['scenes'] === VideoSceneCount.SEVERAL,
       voice: data['voice'] as string | undefined,
       format: data['format'] as string | undefined,
       audioKind: data['kind'] as MediaToolArgs['audioKind'],
+      language: data['language'] as string | undefined,
+      speed: data['speed'] as number | undefined,
+      style: data['style'] as string | undefined,
+      instrumental: data['instrumental'] as boolean | undefined,
     },
   };
 }
@@ -103,9 +117,24 @@ function providerOfNamedModel(kind: MediaKind, named: string): string | undefine
   if (kind === MediaKind.VIDEO) {
     return inferVideoCapabilityProvider(named) ?? kindEntry(MEDIA_KNOWN_MODELS, kind).get(named);
   }
-  if (MEDIA_AUDIO_GEMINI_HINT.test(named)) return MEDIA_AUDIO_PROVIDER_GEMINI;
-  // The shared audio-output classifier knows speech and music ids (gpt-4o-mini-tts, tts-1, ...).
-  return classifyAudioOutputModel(named) === undefined ? undefined : MEDIA_AUDIO_PROVIDER_OPENAI;
+  return audioProviderOfNamedModel(named);
+}
+
+/**
+ * Audio: the provider a model the user named belongs to. An OpenRouter id (`vendor/model`) goes to
+ * OpenRouter, the xAI voice id to xAI, a Gemini or Lyria id to Gemini. An OpenAI speech id goes to
+ * OpenAI only until OpenAI closes those models (2027-01-06); after that it is unknown, so the user
+ * gets the platform's own voice list and never a dead model. Undefined when unknown.
+ */
+function audioProviderOfNamedModel(named: string): string | undefined {
+  const id = named.replace(/^models\//iu, '');
+  if (id.toLowerCase() === MEDIA_AUDIO_XAI_MODEL) return MEDIA_AUDIO_PROVIDER_XAI;
+  if (MEDIA_AUDIO_OPENROUTER_PATTERN.test(id)) return MEDIA_AUDIO_PROVIDER_OPENROUTER;
+  if (MEDIA_AUDIO_GEMINI_HINT.test(id)) return MEDIA_AUDIO_PROVIDER_GEMINI;
+  const isOpenAiSpeech = classifyAudioOutputModel(id) !== undefined;
+  return isOpenAiSpeech && Date.now() < MEDIA_AUDIO_OPENAI_CLOSES_AT_MS
+    ? MEDIA_AUDIO_PROVIDER_OPENAI
+    : undefined;
 }
 
 /** The target the user named, if any model they named is one the platform can serve. */
@@ -113,12 +142,21 @@ export function resolveNamedMediaTarget(args: MediaToolArgs): MediaTarget | unde
   const named = args.model?.trim();
   if (named === undefined || named === '') return undefined;
   const provider = providerOfNamedModel(args.kind, named);
-  return provider === undefined ? undefined : { provider, model: named };
+  return provider === undefined
+    ? undefined
+    : { provider, model: MEDIA_MODEL_ALIASES.get(named.toLowerCase()) ?? named };
+}
+
+function isMusicCall(args: MediaToolArgs): boolean {
+  return args.kind === MediaKind.AUDIO && args.audioKind === 'MUSIC';
 }
 
 /** The provider and model a call starts on: the model the user named, else the default. */
 export function resolveMediaTarget(args: MediaToolArgs): MediaTarget {
-  return resolveNamedMediaTarget(args) ?? kindEntry(MEDIA_DEFAULT_TARGET, args.kind);
+  return (
+    resolveNamedMediaTarget(args) ??
+    (isMusicCall(args) ? MEDIA_AUDIO_MUSIC_TARGET : kindEntry(MEDIA_DEFAULT_TARGET, args.kind))
+  );
 }
 
 /**
@@ -133,9 +171,9 @@ export function resolveMediaTargets(args: MediaToolArgs, userText?: string): Med
     userText === undefined ||
     userText.toLowerCase().includes(args.model?.trim().toLowerCase() ?? '\0');
   const named = userNamedIt ? resolveNamedMediaTarget(args) : undefined;
-  return named !== undefined
-    ? [named]
-    : [...kindEntry(MEDIA_PROVIDER_ORDER, args.kind)].slice(0, MEDIA_FALLBACK_MAX_ATTEMPTS);
+  if (named !== undefined) return [named];
+  if (isMusicCall(args)) return [MEDIA_AUDIO_MUSIC_TARGET];
+  return [...kindEntry(MEDIA_PROVIDER_ORDER, args.kind)].slice(0, MEDIA_FALLBACK_MAX_ATTEMPTS);
 }
 
 /** The service request for one validated call. */
@@ -144,12 +182,9 @@ export function toMediaStartRequest(
   target: MediaTarget,
   turn: { userId: string; threadId?: string | undefined; userMessageId?: string | undefined },
 ): MediaStartRequest {
+  const isImage = args.kind === MediaKind.IMAGE;
   const pixels =
-    args.kind === MediaKind.IMAGE &&
-    args.size !== undefined &&
-    target.provider === MEDIA_IMAGE_SIZE_PROVIDER
-      ? MEDIA_IMAGE_SIZE_PIXELS.get(args.size)
-      : undefined;
+    isImage && args.size !== undefined ? MEDIA_IMAGE_SIZE_PIXELS.get(args.size) : undefined;
   const isVideo = args.kind === MediaKind.VIDEO;
   return {
     kind: args.kind,
@@ -160,11 +195,16 @@ export function toMediaStartRequest(
     threadId: turn.threadId,
     userMessageId: turn.userMessageId,
     width: pixels?.width,
-    height: pixels?.height,
+    height: isVideo ? args.heightPixels : pixels?.height,
+    quality: isImage ? args.quality : undefined,
     durationSeconds: isVideo ? (args.durationSeconds ?? MEDIA_VIDEO_SECONDS.fallback) : undefined,
     aspectRatio: isVideo ? (args.aspectRatio ?? '16:9') : undefined,
     voice: args.voice,
     format: args.format,
     audioKind: args.kind === MediaKind.AUDIO ? (args.audioKind ?? 'SPEECH') : undefined,
+    language: args.language,
+    speed: args.speed,
+    style: args.style,
+    instrumental: args.instrumental,
   };
 }

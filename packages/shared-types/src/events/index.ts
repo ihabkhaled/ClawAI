@@ -164,3 +164,4 @@ export type {
   TurnIntentSource,
   TurnIntentPayload,
 } from './event-payloads.type';
+export type { VideoMediaIntentPayload } from './media-intent-payloads.types';

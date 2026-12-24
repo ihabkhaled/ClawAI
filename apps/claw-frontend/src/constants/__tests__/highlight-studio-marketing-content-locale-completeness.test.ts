@@ -201,7 +201,17 @@ describe('Highlight Studio marketing content', () => {
       expect(all, `${locale} ${fact}`).toContain(fact);
     }
     expect(all, locale).not.toMatch(/[$€£]\s?\d/u);
-    expect(all, locale).not.toMatch(OTHER_PRODUCTS);
+    // The one other product the page may name: the upload answer says TikTok is not available.
+    const tiktokMentions = Object.entries(flatten(content)).filter(([, value]) =>
+      /tiktok/iu.test(value),
+    );
+    expect(
+      tiktokMentions.map(([key]) => key),
+      locale,
+    ).toEqual([UPLOAD_ANSWER_FIELD]);
+    const tiktokSentence = String(tiktokMentions[0]?.[1]).split('TikTok')[1];
+    expect(tiktokSentence, locale).toMatch(NOT_AVAILABLE_WORD[locale]);
+    expect(all.replaceAll('TikTok', ''), locale).not.toMatch(OTHER_PRODUCTS);
   });
 
   it.each(LOCALES)('%s no longer says anything is kept for days', (locale) => {

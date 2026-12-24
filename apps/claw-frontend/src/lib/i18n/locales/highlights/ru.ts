@@ -1,6 +1,8 @@
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
 import { fillPluralForms } from '@/utilities/plural-forms.utility';
 
+import { highlightsTiktokRu } from './tiktok/ru';
+
 export const highlightsRu: HighlightsLocaleTranslation = {
   nav: { highlights: 'Студия хайлайтов', adminHighlights: 'Управление Студией хайлайтов' },
   list: {
@@ -556,6 +558,28 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     pastEnd: 'Исходное видео заканчивается на {time}.',
     noOverlap: 'Новая нарезка должна включать часть исходного клипа.',
   },
+  schedule: {
+    whenLabel: 'Когда опубликовать',
+    now: 'Опубликовать сейчас',
+    later: 'Запланировать',
+    publicNote: 'Запланированные видео становятся открытыми в своё время.',
+    uploadNote:
+      'Видео загружаются сейчас, а YouTube публикует их в заданное время. После загрузки меняйте время в YouTube Studio. Если загрузка начнётся с опозданием, время публикации сдвинется позже.',
+    startLabel: 'Первое видео станет открытым',
+    timeZone: 'Время указано в вашем часовом поясе ({zone}).',
+    gapLabel: 'Минут между видео',
+    gapHint: 'От 1 до {max} минут.',
+    previewTitle: 'Время публикации',
+    previewHint: 'Любое время можно изменить. Новое начало или интервал сбрасывают ваши изменения.',
+    timeLabel: 'Время публикации: {title}',
+    submit: 'Загрузить и запланировать',
+    startHint: 'Не раньше чем через {lead} минут и не позже чем через {days} дней.',
+    problems: {
+      noStart: 'Выберите дату и время начала.',
+      gapInvalid: 'Укажите интервал целым числом минут, не меньше 1.',
+      noTime: 'Укажите дату и время для каждого видео.',
+    },
+  },
   publication: {
     upload: 'Загрузить на YouTube',
     uploadAll: 'Загрузить всё на YouTube',
@@ -576,6 +600,10 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     retryUnknownConfirm: 'Загрузить снова',
     retriesAt: 'Повторная попытка {time}',
     uploadedPercent: 'Загружено {percent}%',
+    scheduled: 'Запланировано',
+    scheduledFor: 'Запланировано на {time}',
+    pauseScheduleHint:
+      'Доступ «Приватный» или «По ссылке» приостанавливает расписание. Выбор «Открытый» восстанавливает его.',
     changeVisibility: 'Изменить доступ до начала загрузки',
     automaticVisibility: 'Автоматическая загрузка: {visibility}',
     actionError: 'Не удалось изменить загрузку.',
@@ -621,7 +649,11 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     callbackInvalid: 'Эта ссылка входа недействительна. Начните подключение заново.',
     callbackBack: 'Вернуться в Студию хайлайтов',
   },
+  tiktok: highlightsTiktokRu.tiktok,
+  tiktokPrivacy: highlightsTiktokRu.tiktokPrivacy,
+  tiktokStatus: highlightsTiktokRu.tiktokStatus,
   admin: {
+    ...highlightsTiktokRu.admin,
     title: 'Управление Студией хайлайтов',
     description: 'Переключатели, лимиты, цены, приложение Google и все задачи.',
     loading: 'Загрузка…',
@@ -685,8 +717,16 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     youtubeMaxAccountsPerUser: 'Сколько каналов YouTube может подключить пользователь',
     youtubeOpenPublicationsPerUser:
       'Сколько загрузок на YouTube может ждать у одного пользователя одновременно',
+    youtubeScheduleMaxGapMinutes: 'Отложенные загрузки: максимум минут между двумя видео',
+    youtubeScheduleMinLeadMinutes:
+      'Отложенные загрузки: самое раннее время публикации, минут от текущего момента',
+    youtubeScheduleLateLeadMinutes:
+      'Отложенные загрузки: переносить опоздавшую загрузку, когда до её времени осталось столько минут',
+    youtubeScheduleMaxDaysAhead: 'Отложенные загрузки: самое позднее начало, в днях',
     maxSearchesPerJob: 'Максимум веб-поисков на одну задачу',
     candidatesPerClip: 'Кандидатов в шорт-листе на каждый запрошенный клип',
+    providerWordMinMatchPercent:
+      'Доля совпавших слов, чтобы доверять времени слов от поставщика (%)',
     maxCandidates: 'Максимум кандидатов в шорт-листе на одну задачу',
     deniedPlatforms: 'Заблокированные платформы',
     deniedPlatformsHint: 'Названия платформ через запятую.',
@@ -793,6 +833,7 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     defaultPlanOff: 'Тариф по умолчанию должен оставаться выключенным.',
   },
   errors: {
+    ...highlightsTiktokRu.errors,
     featureDisabled: 'Студия хайлайтов сейчас отключена.',
     planNotAllowed: 'Ваш тариф не включает новые задачи.',
     policyUnavailable: 'Не удалось прочитать настройки. Повторите позже.',
@@ -866,6 +907,13 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     youtubeDuplicate: 'Этот клип уже загружен на канал или ждёт загрузки.',
     youtubeOutcomeUnknown: 'Не удалось подтвердить загрузку. Проверьте канал.',
     youtubeLimit: 'Достигнут лимит загрузок YouTube. Повторим позже.',
+    scheduleGapTooLarge: 'Между двумя видео подряд может быть не больше 60 минут.',
+    scheduleGapTooSmall: 'Между двумя видео должна быть хотя бы одна минута.',
+    scheduleInPast: 'Одно из времён уже прошло или слишком близко. Выберите более позднее.',
+    scheduleTooFar: 'Расписание начинается слишком нескоро. Выберите более раннюю дату.',
+    scheduleNeedsPublic: 'Запланированные видео должны быть открытыми.',
+    scheduleTimeTaken:
+      'На этом канале уже запланировано другое видео с разницей меньше минуты с одним из этих времён. Выберите другое время.',
     youtubeRejected: 'YouTube отклонил загрузку.',
     unknown: 'Что-то пошло не так. Повторите попытку.',
     dailyProbeLimit:

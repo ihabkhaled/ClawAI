@@ -82,6 +82,8 @@ export type UseRegistryModelFieldReturn = {
 export type UseRegistrySettingsPageReturn = {
   t: TranslateFunction;
   scope: string;
+  /** The area's name in the viewer's language. */
+  scopeLabel: string;
   isScopeValid: boolean;
   isLoading: boolean;
   isError: boolean;

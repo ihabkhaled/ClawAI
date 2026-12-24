@@ -66,6 +66,13 @@ export interface TranscriptionTokenUsage {
   cachedAudioPromptTokens?: number;
 }
 
+/** One spoken word with its start and end, in whole milliseconds from the start of the audio. */
+export interface TranscriptWord {
+  startMs: number;
+  endMs: number;
+  text: string;
+}
+
 /**
  * What one adapter call produced. `text` is the transcript; the other two are
  * the MEASURED quantities PAYG settles on (rule 37 item 17): Gemini reports
@@ -78,6 +85,8 @@ export interface TranscriptionProviderResult {
   durationSeconds?: number;
   /** OpenAI `verbose_json` segments, in ms. Absent for Gemini (it has no segment API). */
   segments?: TranscriptSegment[];
+  /** Word times, only from a model that returns them (never guessed). */
+  words?: TranscriptWord[];
   /** Language the provider detected (OpenAI `verbose_json`). Absent when not reported. */
   language?: string;
 }
@@ -130,12 +139,17 @@ export interface TranscriptionRequestContext {
   fileId: string;
   userId: string;
   base64: string;
+  /** The bytes as uploaded, when `base64` was loudness-normalised: levels are read from these. */
+  sourceBase64?: string;
   mimeType: string;
   sizeBytes: number;
   audioSeconds?: number;
   requestScope?: string;
   instruction?: string;
-  /** True for a video's derived audio: needs whisper-1's timestamped segments. */
+  /**
+   * True for a video's derived audio: a model that gives times is asked first. A provider that
+   * gives none (OpenAI's gpt-transcribe) is still asked after them, so the track gets a transcript.
+   */
   needsSegments?: boolean;
   /** A video cancel: aborts the provider call and releases (never finalizes) the hold. */
   signal?: AbortSignal;
@@ -165,6 +179,8 @@ export interface TranscriptionRequestContext {
 export interface OpenAiSpeechHints {
   language?: string;
   prompt?: string;
+  /** Ask for word and segment times (Groq's `timestamp_granularities[]`). */
+  wordTimes?: boolean;
 }
 
 /** The provider and model one call went to. */
@@ -189,6 +205,11 @@ export interface TranscriptionUnansweredCall {
 export interface TranscriptionCreditRefusal {
   reasonCode: TranscriptionCreditRefusalCode;
   reason: string;
+  /**
+   * True when the refusal is that this model has no price. Nothing was held and no provider was
+   * called, so the walk may go on to the next vendor; only a walk that ends with nothing says it.
+   */
+  isUnpriced?: boolean;
 }
 
 /**
@@ -199,8 +220,13 @@ export interface TranscriptionCreditRefusal {
 export interface TranscriptionMeterHold {
   hold: PaygHold;
   provider: string;
+  /** The model the hold was priced on: it decides per-second or per-token settling. */
+  model: string;
   requestId: string;
+  /** The seconds the hold was SIZED on: a worst case when the length was not measured. Never settled on. */
   reservedAudioSeconds: number;
+  /** The length measured from the audio sent (ffprobe); absent when it could not be read. */
+  measuredAudioSeconds?: number;
   reservedPromptTokens: number;
   /** The surface the hold was taken on, for the settle/release log lines. */
   surface: PaygSurface;
@@ -224,11 +250,16 @@ export interface TranscriptionReserveRefused extends TranscriptionCreditRefusal 
  */
 export type TranscriptionReserveOutcome = TranscriptionReserveHeld | TranscriptionReserveRefused;
 
+/** The bytes a level is measured on. */
+export type TranscriptionAudioBytes = Pick<TranscriptionRequestContext, 'base64' | 'sourceBase64'>;
+
 export interface TranscriptionAttemptCompleted {
   status: TranscriptionAttemptStatus.COMPLETED;
-  /** Trimmed; non-empty except on a platform-paid call that heard no speech. */
+  /** Trimmed; `''` when the call heard no speech. */
   transcript: string;
   result: TranscriptionProviderResult;
+  /** The billed answer that held no words: the user is not charged, the platform books it. */
+  noSpeechBilled?: TranscriptionProviderResult;
 }
 
 export interface TranscriptionAttemptRefused extends TranscriptionCreditRefusal {
@@ -317,6 +348,8 @@ export interface TranscriptionWalkState {
   seen: Set<TranscriptionFailureKind>;
   /** The candidate the walk touched last, for the event and the log. */
   last: TranscriptionCapability;
+  /** The first candidate refused for having no price: the answer if no later vendor answers. */
+  unpriced: (TranscriptionRunTarget & TranscriptionAttemptRefused) | null;
 }
 
 // ---- Provider response read models ----
@@ -384,6 +417,14 @@ export interface OpenAiTranscriptionResponse {
   duration?: number;
   language?: string;
   segments?: OpenAiTranscriptionSegment[];
+  words?: OpenAiTranscriptionWord[];
+}
+
+/** One `verbose_json` word; `start`/`end` are seconds from the start. */
+export interface OpenAiTranscriptionWord {
+  word?: string;
+  start?: number;
+  end?: number;
 }
 
 /** One `verbose_json` segment; `start`/`end` are seconds from the start. */
@@ -391,4 +432,32 @@ export interface OpenAiTranscriptionSegment {
   start?: number;
   end?: number;
   text?: string;
+}
+
+// ---- gemini-transcribe-1 (Interactions API) read models ----
+
+/** One `word_info` annotation; offsets are strings of seconds with an `s` suffix ("0.120s"). */
+export interface GeminiTranscribeAnnotation {
+  type?: string;
+  text?: string;
+  language_code?: string;
+  start_offset?: string;
+  end_offset?: string;
+}
+
+export interface GeminiTranscribeContent {
+  type?: string;
+  text?: string;
+  annotations?: GeminiTranscribeAnnotation[];
+}
+
+export interface GeminiTranscribeStep {
+  type?: string;
+  content?: GeminiTranscribeContent[];
+}
+
+export interface GeminiTranscribeResponse {
+  id?: string;
+  status?: string;
+  steps?: GeminiTranscribeStep[];
 }

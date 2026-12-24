@@ -139,3 +139,8 @@ export type PreviewContextDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 };
+
+export type ComposerPlusMenuConnectionsItemProps = {
+  /** Closes the menu before the connections page opens. */
+  onDone: () => void;
+};

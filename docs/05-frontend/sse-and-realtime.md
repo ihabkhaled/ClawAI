@@ -198,6 +198,12 @@ This dual approach ensures:
 - Messages are never missed (polling always works even if SSE fails)
 - The "AI is thinking..." indicator stops correctly
 
+### Language of the stream
+
+The stream request carries the app language in `Accept-Language` like every other API call, and the stage lines it
+brings (`progressStages`, the orchestration timeline) are worded by the page from the stage id, not shown as the
+server's English. See `i18n-implementation.md` > "The chat harness panel follows the app language".
+
 ---
 
 ## 7. ThinkingIndicator Component
@@ -226,7 +232,7 @@ function ThinkingIndicator({
 
 ### States
 
-1. **Thinking** -- default animated spinner with "AI is thinking..."
+1. **Thinking** -- default animated spinner with `t('chat.aiThinking')`
 2. **Fallback attempt** -- shows which provider failed and what is being tried next
 3. **Error** -- shows error message when all providers failed
 

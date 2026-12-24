@@ -113,3 +113,45 @@ page the entry names. This log is the history between them.
 - **Touched:** [REQ-THREADS-002](requirements-register.md#req-threads-002),
   [ADR-190](../13-adr/adr-190-thread-author-preferences-are-arbitrated-by-the-judge.md),
   [Threads product spec](clawai-threads-product-spec.md).
+
+---
+
+## DRIFT-006 — From "the AI writes a file" to "any file, from one short message" (2026-12-22)
+
+- **Area:** product, scope.
+- **Before:** chat made new files from words, and an existing file could only be read.
+- **After:** chat also converts, edits, combines and sends the user's own files, understood from one to four words in any UI language. A file that
+  was not asked for counts as the worst error.
+- **Why:** the owner wants users to be served without long prompts or other tools, and asked for the whole range at once.
+- **Decided by:** the owner, 2026-12-22.
+- **Impact:** a second daily count for work without AI, no tokens; a new isolated service; media kept short and small, no extra server memory.
+  Handing back media from platform links breaks YouTube's terms and can put our YouTube upload access at risk; the owner accepted this and it has
+  an admin switch, on by default. Office to PDF, running code and background removal wait.
+- **Touched:** [ADR-317](../13-adr/adr-317-file-service-is-the-only-caller-of-an-isolated-conversion-worker.md) to ADR-321, [file studio specification](file-generation-spec.md), [plan allowances](../business/plan-allowances.md),
+  [flagship features](flagship-features.md), [feature catalog](feature-catalog.md), [roadmap](product-roadmap.md).
+
+---
+
+## DRIFT-007 — From "one short clip" to a checked multi-scene video, a voice chain and vendor tools (2026-12-24)
+
+- **Area:** product, scope, business, architecture.
+- **Before:** chat made one short video clip from one video model, speech came from OpenAI and Gemini, and the chat model had no vendor search or code tool.
+- **After:** chat can make a multi-scene video from a checked storyboard (filmed scenes Grok first then Google, drawn scenes as second choice and for Free), with a voice chain of several vendors, music with a backup, a speech-to-text chain, and web search and code runs by the chat model's own vendor. Filmed video, music and pictures carry a 20% margin. Everything starts OFF for video.
+- **Why:** the owner wants video, voice and the vendors' own tools in chat, with every limit an admin setting. Nothing has been tried with a real vendor yet.
+- **Decided by:** the owner, 2026-12-24 (answers kept in [the spec](video-voice-and-vendor-tools-spec.md)).
+- **Impact:** new vendor cost lines and a margin; a new image-service table pair for projects; the video path needs file-service compose and three off switches turned on in order. Money wording in ADR-329 and rule 78 ("charged at the start") does not match the code (each step holds its own money); the owner must pick which is right.
+- **Touched:** [REQ-MEDIA-001](requirements-register.md#req-media-001) to REQ-MEDIA-005, [ADR-329](../13-adr/adr-329-a-video-is-a-storyboard-small-paid-steps-and-one-local-render.md), [rule 78](../../rules/78-a-generated-video-is-a-checked-storyboard.md),
+  [flagship features](flagship-features.md), [feature catalog](feature-catalog.md), [roadmap](product-roadmap.md), [media settings table](../06-data/media-tools-settings.md).
+
+---
+
+## DRIFT-008 — Token quota: the design counts cost, the code counts raw tokens (found 2026-12-24)
+
+- **Area:** business, money.
+- **Before (design):** one quota unit is one millionth of a dollar of provider cost (`packages/shared-constants/src/billing.constants.ts`, [plan allowances](../business/plan-allowances.md)).
+- **After (code):** a settled request without a credit hold counts its raw tokens, whatever the model costs (`quota.service.ts`, `recordAttribution`). A run of about 660,000 tokens on two cheap models cost about $0.09 at the stored prices and counted as $0.67.
+- **Why:** _Unknown: no decision was found that chose raw tokens._
+- **Decided by:** the owner, 2026-12-24: both. Real cost and tokens each stop the user, whichever comes first ([REQ-QUOTA-001](requirements-register.md)).
+- **Impact:** cheap models use up a plan too fast; a costly model's output counts for less than it costs. The coding agent's `--max-spend` stops too early on cheap models.
+- **Also found:** the plan's monthly cost ceiling is stored but no caller of the check that enforces it was found, and live daily token limits (Free 1,000,000) differ from the documented daily amounts (Free $0.05).
+- **Touched:** nothing changed yet; the change is planned for the next release.

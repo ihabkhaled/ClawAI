@@ -52,6 +52,7 @@ export const publishModelCostSchema = z
     videoPerUnitMicroUsd: rateSchema,
     toolCallPerUnitMicroUsd: rateSchema,
     searchCallPerUnitMicroUsd: rateSchema,
+    codeRunPerUnitMicroUsd: rateSchema,
     ttsPerCharacterMicroUsd: rateSchema,
     // Long-prompt tier. The threshold is a token count (never 0); null clears.
     longContextThresholdTokens: thresholdSchema,

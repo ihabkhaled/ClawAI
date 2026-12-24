@@ -1,0 +1,220 @@
+import type { HighlightTiktokLocaleTranslation } from '@/types/highlight-tiktok-i18n.types';
+
+export const highlightsTiktokIt: HighlightTiktokLocaleTranslation = {
+  tiktok: {
+    cardTitle: 'Pubblicazione su TikTok',
+    cardDescription:
+      'Collega TikTok per pubblicare le clip da qui. È facoltativo: puoi sempre scaricarle.',
+    loading: 'Caricamento dei tuoi account TikTok…',
+    error: 'Impossibile caricare i tuoi account TikTok.',
+    notConfigured:
+      'La pubblicazione su TikTok non è ancora configurata. Puoi scaricare le clip e pubblicarle tu.',
+    disabled: 'La pubblicazione su TikTok è al momento disattivata.',
+    noAccounts: 'Nessun account TikTok collegato.',
+    connect: 'Collega TikTok',
+    connectAnother: 'Collega un altro account',
+    reconnect: 'Ricollega',
+    disconnect: 'Scollega',
+    disconnectTitle: 'Scollegare questo account TikTok?',
+    disconnectDescription:
+      'I post in attesa di questo account vengono annullati. I video già su TikTok restano lì.',
+    disconnected: 'Account TikTok scollegato.',
+    connectError: 'Impossibile collegare TikTok. Riprova.',
+    adminSetup: 'Configura la pubblicazione su TikTok',
+    termsLink: 'Termini di servizio di TikTok',
+    privacyLink: 'Informativa sulla privacy di TikTok',
+    callbackTitle: 'Collegamento a TikTok',
+    callbackWorking: 'Completamento del collegamento…',
+    callbackConnected: 'Collegato a {nickname}.',
+    callbackDenied: 'Non hai concesso l’accesso, quindi non è stato collegato nulla.',
+    callbackInvalid: 'Questo link di accesso non è valido. Ricomincia il collegamento.',
+    callbackBack: 'Torna a Highlight Studio',
+    postClip: 'Pubblica su TikTok',
+    postAll: 'Pubblica tutto su TikTok',
+    ownChannelNeeded:
+      'Per pubblicare su TikTok clip dei tuoi video YouTube, collega prima il canale YouTube a cui appartengono.',
+    dialogTitle: 'Pubblica questa clip su TikTok',
+    dialogAllTitle: 'Pubblica tutte le clip pronte su TikTok',
+    dialogDescription:
+      'Nulla viene inviato a TikTok finché non accetti qui sotto e premi il pulsante.',
+    accountLabel: 'Account TikTok',
+    postingAs: 'Pubblicazione su {nickname}',
+    creatorLoading: 'Verifica del tuo account su TikTok…',
+    creatorError:
+      'TikTok non ha risposto sul tuo account. Ora non puoi pubblicare; riprova più tardi.',
+    clipsTitle: 'Cosa verrà pubblicato',
+    titleLabel: 'Didascalia di {title}',
+    titleCount: '{count} di {max} caratteri',
+    preview: 'Riproduci anteprima',
+    previewLabel: 'Anteprima di {title}',
+    tooLong: 'è troppo lunga per questo account (massimo {seconds} secondi) ed è esclusa.',
+    noClips: 'Non ci sono altre clip in questo formato per questo account.',
+    privacyLabel: 'Chi può guardare questo video',
+    privacyPlaceholder: 'Scegli chi può guardarlo',
+    unauditedNote:
+      'TikTok non ha ancora terminato l’audit di ClawAI per la pubblicazione pubblica, quindi per ora è possibile solo «Solo io» e il tuo account TikTok deve essere privato al momento della pubblicazione. Per pubblicare in pubblico, scarica la clip e caricala tu stesso su TikTok.',
+    brandedPrivateNote: 'I contenuti di marca non possono essere privati.',
+    brandedUnaudited:
+      'Non ancora disponibile: i contenuti di marca non possono essere privati e, finché TikTok non termina l’audit di ClawAI, sono possibili solo post privati.',
+    interactionsTitle: 'Consenti agli utenti di',
+    allowComment: 'Commentare',
+    allowDuet: 'Duetto',
+    allowStitch: 'Stitch',
+    interactionDisabled: 'disattivato nelle impostazioni di TikTok',
+    disclosureLabel: 'Dichiara il contenuto del video',
+    disclosureHint: 'Attivalo se il video promuove beni o servizi in cambio di qualcosa di valore.',
+    yourBrand: 'Il tuo brand',
+    yourBrandHint: 'Stai promuovendo te stesso o la tua attività.',
+    brandedContent: 'Contenuto di marca',
+    brandedContentHint: 'Stai promuovendo un altro brand o una terza parte.',
+    labelPromotional: 'Il tuo video sarà etichettato come «Contenuto promozionale».',
+    labelPartnership: 'Il tuo video sarà etichettato come «Partnership pagata».',
+    disclosureRequired: 'Indica se il contenuto promuove te, una terza parte o entrambi.',
+    consentMusic: 'Pubblicando, accetti la {music} di TikTok.',
+    consentBranded: 'Pubblicando, accetti la {policy} e la {music} di TikTok.',
+    musicLink: 'Conferma sull’uso della musica',
+    brandedPolicyLink: 'Normativa sui contenuti di marca',
+    processingNote:
+      'Dopo la pubblicazione TikTok può impiegare qualche minuto a elaborare il video prima di mostrarlo sul profilo.',
+    deleteNote:
+      'Dopo la pubblicazione su TikTok, ClawAI elimina i file del formato pubblicato, a meno che un altro post o caricamento non ne abbia ancora bisogno. Gli altri formati restano.',
+    submit: 'Pubblica',
+    submitSchedule: 'Programma i post',
+    queued: 'Il post TikTok è in attesa di invio.',
+    submitError: 'Impossibile creare il post TikTok.',
+    sourceNotOwned: 'Collega il canale YouTube proprietario del video di origine e riprova.',
+    needsAccount: 'Collega prima un account TikTok nella pagina Highlight Studio.',
+    needsPrivacy: 'Scegli chi può guardare questo video.',
+    needsConsent: 'Spunta la casella per accettare prima di pubblicare.',
+    needsRights: 'Conferma di avere i diritti su questo video.',
+    startLabel: 'Il primo video viene pubblicato il',
+    startHint:
+      'Il primo video esce entro {minutes} minuti da ora o dall’ultimo post in attesa, e tutti entro {hours} ore.',
+    previewTitle: 'Orari di pubblicazione',
+    previewHint:
+      'Puoi cambiare qualsiasi orario. Cambiando inizio o intervallo le modifiche si azzerano.',
+    timeLabel: 'Orario di pubblicazione di {title}',
+    holdRule: 'Tra due video consecutivi passano al massimo {minutes} minuti.',
+    dailyRule:
+      'Al massimo {limit} post per account in 24 ore ({used} usati). I video in più passano al giorno dopo.',
+    rollsOver: 'Limite giornaliero: esce verso {time}.',
+    problems: {
+      gapTooLarge: 'Tra due video consecutivi possono passare al massimo {minutes} minuti.',
+      tooFar: 'Ogni video deve uscire entro {hours} ore da adesso.',
+      firstTooLate:
+        'Il primo video deve uscire entro {minutes} minuti da ora o dall’ultimo post in attesa.',
+    },
+    postsTitle: 'Post TikTok',
+    postsError: 'Impossibile caricare i post TikTok.',
+    scheduledFor: 'Esce il {time}',
+    postedAt: 'Pubblicato il {time}',
+    cancel: 'Annulla post',
+    cancelError: 'Impossibile annullare il post.',
+    failReason:
+      'Riprova tra qualche minuto, oppure scarica la clip e caricala su TikTok. Codice per l’assistenza: {reason}',
+    failReasons: {
+      unaudited:
+        'TikTok non ha ancora terminato l’audit di ClawAI per la pubblicazione pubblica, quindi per ora accetta solo post privati. Pubblica come «Solo io» con il tuo account TikTok impostato su privato, oppure scarica la clip e caricala tu stesso su TikTok.',
+      domainNotVerified:
+        'TikTok non ha potuto confermare l’indirizzo di download di ClawAI. È un problema di configurazione da parte nostra, non tuo. Per ora scarica la clip e caricala su TikTok.',
+      videoPullFailed: 'TikTok non è riuscito a scaricare la clip. Riprova tra qualche minuto.',
+      privacyMismatch:
+        'La scelta di chi può guardare non è più disponibile sul tuo account TikTok. Controlla le impostazioni di privacy di TikTok e pubblica di nuovo.',
+      tooManyPosts:
+        'Il tuo account TikTok ha raggiunto il limite giornaliero di post fatti da app. Riprova domani.',
+      banned:
+        'TikTok non consente a questo account di pubblicare tramite app. Carica la clip tu stesso su TikTok.',
+      userCap:
+        'TikTok ha raggiunto il limite giornaliero di post di ClawAI. Riprova domani, oppure scarica la clip e caricala su TikTok.',
+      rateLimit: 'TikTok ha chiesto a ClawAI di rallentare. Riprova tra qualche minuto.',
+      videoRejected:
+        'TikTok non ha accettato questo file video (formato, durata o frequenza dei fotogrammi). Scarica la clip e prova a caricarla su TikTok.',
+      reconnect:
+        'TikTok non permette più a ClawAI di pubblicare per te. Collega di nuovo il tuo account TikTok.',
+      cancelledAtTikTok: 'Il post è stato annullato su TikTok.',
+      tiktokSide: 'TikTok ha avuto un errore suo. Riprova a pubblicare tra qualche minuto.',
+    },
+    processingHint: 'TikTok sta elaborando il video. Può richiedere qualche minuto.',
+    publishedHint: 'Può volerci qualche minuto prima che compaia sul profilo.',
+    untitledClip: 'Clip senza didascalia',
+  },
+  tiktokPrivacy: {
+    PUBLIC_TO_EVERYONE: 'Tutti',
+    MUTUAL_FOLLOW_FRIENDS: 'Amici',
+    FOLLOWER_OF_CREATOR: 'Follower',
+    SELF_ONLY: 'Solo io',
+  },
+  tiktokStatus: {
+    QUEUED: 'In attesa',
+    POSTING: 'Invio in corso',
+    PROCESSING: 'TikTok sta elaborando',
+    PUBLISHED: 'Pubblicato',
+    FAILED: 'Non riuscito',
+    CANCELLED: 'Annullato',
+    OUTCOME_UNKNOWN: 'Esito sconosciuto',
+  },
+  admin: {
+    tiktokTitle: 'App TikTok per pubblicare le clip',
+    tiktokClientKey: 'Chiave client',
+    tiktokSecretRequired: 'Inserisci il secret di questa chiave client.',
+    tiktokPullUrlPrefix: 'Indirizzo di download di cui TikTok deve verificare il dominio',
+    tiktokCopyPullUrl: 'Copia indirizzo di download',
+    tiktokAudited: 'ClawAI ha superato l’audit della Content Posting API di TikTok',
+    tiktokAuditedHint:
+      'È l’audit della Content Posting API di TikTok, non la revisione dell’app: un’app approvata può essere ancora non verificata. Lascialo spento finché TikTok non dice che l’audit è stato superato. Da spento sono accettati solo i post «Solo io», e ClawAI lo spegne da solo se TikTok rifiuta un post pubblico.',
+    tiktokNotConfigured: 'Non configurata: mancano chiave client e secret di TikTok',
+    tiktokMissingKey: 'Manca la chiave client.',
+    tiktokMissingRedirect:
+      'L’indirizzo del server è cambiato: salva di nuovo l’app e aggiorna l’indirizzo di reindirizzamento su TikTok.',
+    tiktokUpdatedAt: 'Ultimo salvataggio: {time}',
+    tiktokStepsTitle: 'Configurazione su TikTok for Developers',
+    tiktokStep1:
+      'Su developers.tiktok.com crea un’app Web con i link alle pagine di termini e privacy.',
+    tiktokStep2:
+      'Aggiungi Login Kit e Content Posting API, attiva Direct Post e chiedi solo user.info.basic e video.publish.',
+    tiktokStep3: 'In Login Kit aggiungi esattamente l’indirizzo di reindirizzamento qui sotto.',
+    tiktokStep4:
+      'In URL properties verifica il dominio dell’indirizzo di download qui sotto (forma dominio, record DNS TXT).',
+    tiktokStep5: 'Incolla qui chiave client e secret, attiva l’app e salva.',
+    tiktokStep6:
+      'Richiedi l’audit della Content Posting API (distinto dalla revisione dell’app) e attiva l’interruttore di audit solo dopo che TikTok dice che è stato superato.',
+    tiktokScheduleMaxGapMinutes: 'TikTok: intervallo massimo tra i post (minuti)',
+    tiktokDefaultGapMinutes: 'TikTok: intervallo suggerito tra i post (minuti)',
+    tiktokScheduleMaxHoldHours: 'TikTok: attesa massima prima di un post (ore)',
+    tiktokScheduleLateGraceMinutes: 'TikTok: ritardo ammesso di un orario scelto (minuti)',
+    tiktokDailyPostsPerAccount: 'TikTok: post per account in 24 ore',
+    tiktokMaxAccountsPerUser: 'TikTok: account per utente',
+    tiktokMaxPendingPostsPerUser: 'TikTok: post in attesa per utente',
+    tiktokMaxHeldBytes: 'TikTok: file conservati per i post in attesa, per utente (GiB)',
+    tiktokPullUrlMinutes: 'TikTok: durata del link di download (minuti)',
+    tiktokMaxPostAttempts: 'TikTok: tentativi per post',
+    tiktokProcessingTimeoutHours: 'TikTok: tempo limite di elaborazione (ore)',
+    tiktokRetryDelayMinutes: 'TikTok: attesa prima di riprovare (minuti)',
+  },
+  errors: {
+    tiktokNotConfigured: 'La pubblicazione su TikTok non è ancora configurata su questo server.',
+    tiktokDisabled: 'La pubblicazione su TikTok è al momento disattivata.',
+    tiktokReconnect: 'Ricollega il tuo account TikTok.',
+    tiktokAccountTaken: 'Questo account TikTok è già collegato a un altro utente ClawAI.',
+    tiktokAccountLimit: 'Hai raggiunto il numero massimo di account TikTok collegati.',
+    tiktokConnectExpired: 'L’accesso a TikTok ha richiesto troppo tempo. Ricomincia.',
+    tiktokDenied: 'L’accesso a TikTok non è stato concesso.',
+    tiktokScopeMissing: 'Consenti entrambi i permessi chiesti da TikTok e ricollega.',
+    tiktokUnavailable: 'TikTok non ha risposto. Riprova più tardi.',
+    tiktokCannotPostNow: 'Questo account TikTok ora non può pubblicare. Riprova più tardi.',
+    tiktokPrivacyNotAllowed: 'Questa visibilità non è consentita per il post.',
+    tiktokInteractionNotAllowed:
+      'Commenti, Duetto o Stitch sono disattivati su TikTok. Togli la spunta e riprova.',
+    tiktokDisclosureInvalid: 'Controlla le dichiarazioni sul contenuto.',
+    tiktokConsentRequired: 'Accetta la dichiarazione prima di pubblicare.',
+    tiktokClipTooLong: 'Una clip è più lunga di quanto questo account possa pubblicare.',
+    tiktokPrivateOnly:
+      'TikTok non ha ancora terminato l’audit di ClawAI per la pubblicazione pubblica. Per ora funzionano solo i post «Solo io» da un account TikTok privato, oppure scarica la clip e caricala su TikTok.',
+    tiktokDuplicate: 'Questa clip è già in attesa o pubblicata su questo account.',
+    tiktokPendingLimit: 'Troppi post in attesa. Annullane uno o aspetta.',
+    tiktokHoldExpired: 'Il post non è stato inviato in tempo ed è stato fermato.',
+    tiktokOutcomeUnknown:
+      'TikTok non ha confermato il post. Controlla il tuo account prima di ripubblicare.',
+    tiktokPostFailed: 'TikTok non ha accettato il post.',
+  },
+};

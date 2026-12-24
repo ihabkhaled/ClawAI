@@ -43,6 +43,7 @@ const judgePrompt = (startMs: number, endMs: number): string =>
     brief: null,
     userNote: null,
     images: [],
+    durationMs: 1_800_000,
   });
 
 describe('speech in the copy and judge prompts', () => {

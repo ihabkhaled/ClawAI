@@ -1,6 +1,15 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import { resolveUploadMimeType } from '@/utilities/upload-mime.utility';
+
+/** The server's own list of accepted types: a label that is not in it is refused. */
+const FILE_SERVICE_TYPES = readFileSync(
+  path.resolve(__dirname, '../../../../claw-file-service/src/modules/files/types/files.types.ts'),
+  'utf8',
+);
 
 const named = (name: string, type = ''): Pick<File, 'name' | 'type'> => ({ name, type });
 
@@ -24,6 +33,39 @@ describe('resolveUploadMimeType', () => {
   ])('labels an unlabelled %s as %s', (name, expected) => {
     expect(resolveUploadMimeType(named(name))).toBe(expected);
     expect(resolveUploadMimeType(named(name, 'application/octet-stream'))).toBe(expected);
+  });
+
+  // An unlabelled one is stored as octet-stream, and chat never hands its text to the model.
+  it.each([
+    ['report.odt', 'application/vnd.oasis.opendocument.text'],
+    ['budget.ODS', 'application/vnd.oasis.opendocument.spreadsheet'],
+    ['deck.odp', 'application/vnd.oasis.opendocument.presentation'],
+    ['book.epub', 'application/epub+zip'],
+    ['table.parquet', 'application/vnd.apache.parquet'],
+    ['trip.ics', 'text/calendar'],
+    ['ali.vcf', 'text/vcard'],
+    ['movie.vtt', 'text/vtt'],
+    ['movie.srt', 'application/x-subrip'],
+    ['work.ipynb', 'application/x-ipynb+json'],
+    ['voice.opus', 'audio/opus'],
+    ['part.stl', 'model/stl'],
+  ])('labels an unlabelled %s as a type file-service takes', (name, expected) => {
+    expect(resolveUploadMimeType(named(name))).toBe(expected);
+    expect(resolveUploadMimeType(named(name, 'application/octet-stream'))).toBe(expected);
+    expect(FILE_SERVICE_TYPES).toContain(`'${expected}'`);
+  });
+
+  it.each([
+    ['ali.vcf', 'text/x-vcard', 'text/vcard'],
+    ['ali.vcf', 'text/directory', 'text/vcard'],
+    ['movie.srt', 'text/srt', 'application/x-subrip'],
+    ['movie.srt', 'application/x-srt', 'application/x-subrip'],
+    ['table.parquet', 'application/x-parquet', 'application/vnd.apache.parquet'],
+    ['part.stl', 'application/vnd.ms-pki.stl', 'model/stl'],
+    ['movie.mkv', 'video/matroska', 'video/x-matroska'],
+  ])('renames the label some systems give %s (%s), which would be refused', (name, sent, label) => {
+    expect(FILE_SERVICE_TYPES).not.toContain(`'${sent}'`);
+    expect(resolveUploadMimeType(named(name, sent))).toBe(label);
   });
 
   it('keeps the label the browser gave', () => {

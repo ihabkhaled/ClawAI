@@ -842,10 +842,17 @@ describe('web Stop on the other Ollama steps of a turn', () => {
     await harness.stop.cancel(THREAD);
     await requestClosed();
 
-    await expect(pending).resolves.toMatchObject({ finishReason: 'cancelled', content: '' });
+    // An empty answer was shown to the user as a warning that the model said nothing.
+    await expect(pending).resolves.toMatchObject({
+      finishReason: 'cancelled',
+      content: 'Stopped. No file was made.',
+    });
     expect(calls).toHaveLength(1);
     expect(harness.access.settleFeature).toHaveBeenCalledTimes(1);
-    expect(harness.access.settleFeature).toHaveBeenCalledWith('feature-res-1', 'RELEASE');
+    // A Stop is no failed file: without the reason it would count towards the hourly failure limit.
+    expect(harness.access.settleFeature).toHaveBeenCalledWith('feature-res-1', 'RELEASE', {
+      reason: 'CANCELLED',
+    });
     // The writer's call is the only paid one: one hold, settled once on its prompt. The file step itself holds
     // nothing (the file service meters its own work), so its settlement carries no tokens.
     expect(harness.access.reserveCredit).toHaveBeenCalledTimes(1);

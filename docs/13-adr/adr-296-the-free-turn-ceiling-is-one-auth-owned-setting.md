@@ -15,7 +15,7 @@
   (rejected: two owners for one number is the defect ADR-295 names). (3) A new internal GET on auth read by a chat cached reader (runner-up: a
   new hot-path dependency and a cold-start refusal across the network for one number; revisit when three or more money keys must cross services).
 - **Cost.** One optional field on a payload chat already reads per turn, one new key in the existing auth registry, no new table, no migration.
-- **Risk if wrong.** An admin typo at the $0.50 (500,000) ceiling would let a Free user with ten requests a month cost about $5 instead of
+- **Risk if wrong.** An admin typo at the $0.50 (500,000) ceiling would let a Free user with ten requests a month (the seeded count; production gives 1, checked 2026-12-24) cost about $5 instead of
   $1.50; a plan's own ceiling, the Free meter and the per-request clamp still cap it. A zero ceiling would refuse every free request, so the minimum
   is above zero. A refund cap of 1,000 would make failing a Thread job a free generation, so the maximum is 20.
 - **Rollback.** `DELETE` the key (the seeded default returns, audited, no deploy); an older auth image ignores the tables and reads its constant.

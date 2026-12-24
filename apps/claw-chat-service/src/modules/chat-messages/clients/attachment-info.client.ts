@@ -4,11 +4,14 @@ import { AppConfig } from '../../../app/config/app.config';
 import { buildInterServiceAuthHeader, httpRequest } from '../../../common/utilities';
 import {
   ATTACHMENT_LOOKUP_TIMEOUT_MS,
+  FILE_CELLS_PATH,
   FILE_INGESTION_STATE_PATH,
   FILE_TEXT_ONLY_CONTENT_PATH,
 } from '../constants/attachment-modality.constants';
 import type { FileIngestionStateWire } from '../types/attachment-modality.types';
 import type { FileContentResponse } from '../types/context.types';
+import type { WorkbookCells } from '../types/workbook-cells.types';
+import { workbookCellsSchema } from '../constants/workbook-cells.constants';
 
 /**
  * Small, bounded reads of a turn's attachments BEFORE the turn is routed
@@ -50,6 +53,12 @@ export class AttachmentInfoClient {
       (file): file is FileContentResponse =>
         file !== null && typeof file.filename === 'string' && typeof file.mimeType === 'string',
     );
+  }
+
+  /** The filled cells of a workbook; null when it cannot be read. */
+  async cells(fileId: string, userId: string): Promise<WorkbookCells | null> {
+    const answer = await this.get<unknown>(FILE_CELLS_PATH, fileId, userId);
+    return workbookCellsSchema.safeParse(answer).data ?? null;
   }
 
   private async get<T>(path: string, fileId: string, userId: string): Promise<T | null> {

@@ -19,20 +19,20 @@
 
 ```bash
 # Follow logs for a specific service
-./scripts/claw.sh logs -f chat-service
+./scripts/claw.sh logs chat-service
 
 # Get last 100 lines
-./scripts/claw.sh logs chat-service --tail=100
+docker logs --tail=100 claw-chat-service-1
 
 # Check for critical errors
-./scripts/claw.sh logs chat-service --tail=200 | \
+docker logs --tail=200 claw-chat-service-1 2>&1 | \
   grep -E "ERROR|FATAL|UnhandledPromiseRejection|Cannot read"
 
 # Check all services at once (last 20 lines each)
-./scripts/claw.sh logs --tail=20
+for c in $(docker ps --filter name=claw- --format '{{.Names}}'); do echo "== $c"; docker logs --tail=20 "$c"; done
 
 # Check logs since a specific time
-./scripts/claw.sh logs --since="5m" connector-service
+docker logs --since=5m claw-connector-service
 ```
 
 ---
@@ -41,22 +41,22 @@
 
 ```bash
 # PostgreSQL — connect to a service database
-docker exec claw-db-chat psql -U claw_user -d claw_chat
+docker exec claw-pg-chat psql -U claw -d claw_chat
 
 # PostgreSQL — run a quick query without psql interactive mode
-docker exec claw-db-chat psql -U claw_user -d claw_chat \
+docker exec claw-pg-chat psql -U claw -d claw_chat \
   -tAc "SELECT COUNT(*) FROM \"ChatMessage\" WHERE role = 'ASSISTANT' LIMIT 10;"
 
 # Check connector models count
-docker exec claw-db-connectors psql -U claw_user -d claw_connectors \
+docker exec claw-pg-connector psql -U claw -d claw_connectors \
   -tAc "SELECT provider, COUNT(*) FROM \"ConnectorModel\" GROUP BY provider;"
 
 # Check recent routing decisions
-docker exec claw-db-routing psql -U claw_user -d claw_routing \
+docker exec claw-pg-routing psql -U claw -d claw_routing \
   -tAc "SELECT selectedProvider, selectedModel, createdAt FROM \"RoutingDecision\" ORDER BY createdAt DESC LIMIT 10;"
 
 # MongoDB — check audit logs
-docker exec claw-mongo mongosh claw_audit --eval \
+docker exec claw-mongodb mongosh claw_audit --eval \
   'db.auditLogs.find().sort({createdAt:-1}).limit(5).pretty()'
 ```
 
@@ -124,7 +124,7 @@ curl -s -u admin:admin http://localhost:15672/api/queues/%2F/claw.events.dlq | j
 
 ```
 localhost:11434  →  ollama:11434
-localhost:4002   →  claw-chat-service:4002
+localhost:4002   →  chat-service:4002
 ```
 
 Check where the URL comes from — usually stored in DB or in env config.
@@ -183,31 +183,31 @@ When a message is sent but AI doesn't respond:
 
 ```bash
 # 1. Was the USER message stored?
-docker exec claw-db-chat psql -U claw_user -d claw_chat \
+docker exec claw-pg-chat psql -U claw -d claw_chat \
   -tAc "SELECT id, role, content, createdAt FROM \"ChatMessage\" ORDER BY createdAt DESC LIMIT 3;"
 
 # 2. Was message.created published?
-./scripts/claw.sh logs chat-service --tail=50 | \
+docker logs --tail=50 claw-chat-service-1 2>&1 | \
   grep "message.created\|Published event"
 
 # 3. Did routing service receive it?
-./scripts/claw.sh logs routing-service --tail=50 | \
+docker logs --tail=50 claw-routing-service 2>&1 | \
   grep "handleMessageCreated\|selectedProvider"
 
 # 4. Was message.routed published?
-./scripts/claw.sh logs routing-service --tail=50 | \
+docker logs --tail=50 claw-routing-service 2>&1 | \
   grep "message.routed\|Published"
 
 # 5. Did chat service receive routing?
-./scripts/claw.sh logs chat-service --tail=50 | \
+docker logs --tail=50 claw-chat-service-1 2>&1 | \
   grep "handleMessageRouted\|callProvider\|OLLAMA"
 
 # 6. Did the LLM call succeed?
-./scripts/claw.sh logs chat-service --tail=50 | \
+docker logs --tail=50 claw-chat-service-1 2>&1 | \
   grep "callOllama\|callAnthropic\|callOpenAI\|provider.*error"
 
 # 7. Was ASSISTANT message stored?
-docker exec claw-db-chat psql -U claw_user -d claw_chat \
+docker exec claw-pg-chat psql -U claw -d claw_chat \
   -tAc "SELECT role, provider, model, metadata FROM \"ChatMessage\" ORDER BY createdAt DESC LIMIT 5;"
 ```
 
@@ -217,11 +217,17 @@ docker exec claw-db-chat psql -U claw_user -d claw_chat \
 
 ```bash
 # Check all service health status
-./scripts/claw.sh ps
+./scripts/claw.sh status
 
-# Check specific service health
-docker inspect claw-chat-service | jq '.[0].State.Health'
+# Check specific service health (chat has one container per replica; list them)
+docker ps --filter name=claw-chat-service --format '{{.Names}}'
+docker inspect claw-chat-service-1 | jq '.[0].State.Health'
 
 # Force health check run
-docker exec claw-chat-service wget -qO- http://localhost:4002/health
+docker exec claw-chat-service-1 wget -qO- http://localhost:4002/health
 ```
+
+## Screenshots first
+
+Read every screenshot the owner sends before opening a log, in time order: status bar, clock, address, loading or error state. Say a short
+guess, then look. The cause of a failed file list was once visible in the status bar while the server logs were being searched (2026-11-29).

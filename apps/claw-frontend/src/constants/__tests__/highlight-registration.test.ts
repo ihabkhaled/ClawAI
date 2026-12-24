@@ -11,6 +11,8 @@ import {
   HighlightRenditionAspect,
   HighlightStage,
   HighlightStageStatus,
+  HighlightTiktokPostStatus,
+  HighlightTiktokPrivacy,
   HighlightVisibility,
   HighlightYoutubeAccountStatus,
   Permission as SharedPermission,
@@ -52,6 +54,8 @@ const SECTION_VALUES: Record<HighlightEnumSection, string[]> = {
   [HighlightEnumSection.PUBLICATION_STATUS]: Object.values(HighlightPublicationStatus),
   [HighlightEnumSection.ACCOUNT_STATUS]: Object.values(HighlightYoutubeAccountStatus),
   [HighlightEnumSection.FLAGS]: Object.values(HighlightModerationFlag),
+  [HighlightEnumSection.TIKTOK_PRIVACY]: Object.values(HighlightTiktokPrivacy),
+  [HighlightEnumSection.TIKTOK_STATUS]: Object.values(HighlightTiktokPostStatus),
 };
 
 function flatten(value: unknown, prefix: string, out: Record<string, string>) {
@@ -79,6 +83,7 @@ describe('Highlight Studio registration', () => {
       ROUTES.HIGHLIGHT_NEW,
       ROUTES.HIGHLIGHT_JOB('abc'),
       '/highlights/youtube/callback',
+      '/highlights/tiktok/callback',
     ]) {
       expect(requiredPermissionForPath(path)).toBeNull();
     }

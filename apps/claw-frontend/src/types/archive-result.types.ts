@@ -5,6 +5,7 @@ export type ArchiveLocaleTranslation = {
   results: Record<ArchiveResultCode, string>;
   encryptedNote: string;
   weakEncryptionNote: string;
+  noPasswordNote: string;
   skippedNote: string;
   reasonNote: string;
   fileFailures: {
@@ -22,6 +23,8 @@ export type ArchiveResultData = {
   outputName: string;
   encrypted: boolean;
   weakEncryption: boolean;
+  /** Made from a locked archive, and opens for everybody. */
+  lostLock: boolean;
   fileCount: number;
   skippedCount: number;
   skippedPaths: string[];

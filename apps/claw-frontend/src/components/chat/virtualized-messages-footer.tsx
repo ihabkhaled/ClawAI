@@ -3,10 +3,11 @@
 import { AnswerSegments } from '@/components/chat/answer-segments';
 import { ChatLimitNoticeCard } from '@/components/chat/chat-limit-notice-card';
 import { NarrationLog } from '@/components/chat/narration-log';
-import { PluginConsentPrompts } from '@/components/chat/plugin-consent-prompts';
+import { PluginPromptsHost } from '@/components/chat/plugin-prompts-host';
 import { RuntimeProgressPanel } from '@/components/chat/runtime-progress';
 import { useTranslation } from '@/lib/i18n';
 import type { VirtualizedMessagesFooterProps } from '@/types';
+import { hasFileTurnStage, withoutPlannerLine } from '@/utilities/narration.utility';
 
 // Pure-render footer mounted as Virtuoso's `components.Footer`. Wraps the
 // ThinkingIndicator so the rest of the live-progress UI scrolls inside the
@@ -33,6 +34,10 @@ export function VirtualizedMessagesFooter({
   if (!isWaitingForResponse && !streamError && limitNotice === null) {
     return null;
   }
+  const shownNarration =
+    narration !== undefined && hasFileTurnStage(progressStages)
+      ? withoutPlannerLine(narration)
+      : narration;
   // The limit notice stays in the transcript after the spinner has gone: the
   // refusal is part of what happened in this thread, and a toast that has
   // already faded leaves a composer that looks like it silently did nothing.
@@ -46,13 +51,13 @@ export function VirtualizedMessagesFooter({
       {/* The live half of the work log. The same component renders the stored
           log on the answer after it lands, so live and after-refresh are one
           view with two data sources. */}
-      {isWaitingForResponse && narration !== undefined && narration.length > 0 ? (
-        <NarrationLog entries={narration} isLive t={t} />
+      {isWaitingForResponse && shownNarration !== undefined && shownNarration.length > 0 ? (
+        <NarrationLog entries={shownNarration} isLive t={t} />
       ) : null}
       {isWaitingForResponse && answerSegments !== undefined ? (
         <AnswerSegments segments={answerSegments} />
       ) : null}
-      {isWaitingForResponse ? <PluginConsentPrompts /> : null}
+      {isWaitingForResponse ? <PluginPromptsHost /> : null}
       {!isWaitingForResponse && !streamError ? null : (
         <RuntimeProgressPanel
           fallbackAttempts={fallbackAttempts}

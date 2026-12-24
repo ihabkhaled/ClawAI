@@ -105,6 +105,9 @@ describe('every settings area can be opened from Admin, Settings', () => {
       'threads',
       'thread-generation',
       'file',
+      'filegen',
+      'delivery',
+      'platform-media',
       'research',
     ];
     for (const name of names) {
@@ -112,6 +115,8 @@ describe('every settings area can be opened from Admin, Settings', () => {
         `/admin/settings/${name}`,
       );
     }
+    // A plain name, not the word the setting keys start with.
+    expect(screen.getByTestId('registry-scope-filegen')).toHaveTextContent('Creating files');
     expect(screen.getByTestId('registry-scope-research').getAttribute('aria-current')).toBe('page');
     expect(screen.getByTestId('registry-scope-auth').getAttribute('aria-current')).toBeNull();
   });

@@ -10,16 +10,21 @@ import type {
   UseAdminPluginSettingsReturn,
 } from '@/types/plugin-installs.types';
 import { diffSettings, pluginErrorKey, settingsToDraft } from '@/utilities/plugin-installs.utility';
+import { pluginSettingText } from '@/utilities/plugin-setting-text.utility';
 
 /** The PluginSetting rows. Only changed values are sent, and an invalid draft sends nothing. */
 export function useAdminPluginSettings(): UseAdminPluginSettingsReturn {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: queryKeys.plugins.adminSettings(),
     queryFn: () => pluginAdminRepository.listSettings(),
   });
   const settings = useMemo(() => query.data ?? [], [query.data]);
+  const texts = useMemo(
+    () => Object.fromEntries(settings.map((row) => [row.key, pluginSettingText(row.key, locale)])),
+    [settings, locale],
+  );
   const [draft, setDraft] = useState<PluginSettingsDraft>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState(false);
@@ -40,6 +45,7 @@ export function useAdminPluginSettings(): UseAdminPluginSettingsReturn {
   const pending = diffSettings(settings, draft);
   return {
     settings,
+    texts,
     draft,
     errors,
     setDraftValue: (key, value) => {

@@ -4,9 +4,15 @@ import {
   ALLOWED_LINK_PROTOCOLS,
   CODE_LANGUAGE_PATTERN,
   DEFAULT_DOCUMENT_TITLE,
+  HEBREW_LETTER,
   LTR_LETTER,
   MAX_HEADING_LEVEL,
+  PERSIAN_LETTER,
   RTL_LETTER,
+  SCRIPT_LANGUAGE_SHARE,
+  SCRIPT_LANGUAGES,
+  URDU_LETTER,
+  URL_TEXT,
 } from '../constants/document-render.constants';
 import { BlockKind, InlineKind, TableAlign } from '../enums/document-node.enum';
 import type {
@@ -19,6 +25,7 @@ import type {
   TableBlock,
   TokenCursor,
 } from '../types/markdown-document.types';
+import { keepWrittenLines } from './markdown-lines.utility';
 import { repairPipeTables } from './pipe-table.utility';
 
 /**
@@ -27,29 +34,138 @@ import { repairPipeTables } from './pipe-table.utility';
  */
 export function parseMarkdownDocument(markdown: string): DocumentBlock[] {
   const parser = new MarkdownIt({ html: false, linkify: true });
+  keepWrittenLines(parser);
   const cursor: TokenCursor = { tokens: parser.parse(repairPipeTables(markdown), {}), index: 0 };
   return parseBlocks(cursor, null);
 }
 
-/** The title (first heading, else the fallback) and main direction of a document. */
+/** The title (first heading, else the fallback), main direction and language of a document. */
 export function documentMeta(blocks: DocumentBlock[], fallbackTitle: string | null): DocumentMeta {
   const heading = blocks.find((block) => block.kind === BlockKind.HEADING);
   const headingText = heading?.kind === BlockKind.HEADING ? inlineText(heading.content).trim() : '';
   const title = headingText.length > 0 ? headingText : (fallbackTitle ?? DEFAULT_DOCUMENT_TITLE);
-  return { title, rtl: isRightToLeft(blocks.map(blockText).join(' ')) };
+  const text = blocks.map(blockText).join(' ');
+  const rtl = documentIsRtl(blocks, isRightToLeft(text));
+  return { title, rtl, language: rtl ? rtlScriptLanguage(text) : scriptLanguage(text) };
 }
 
-/** Whether the first letter that has a direction belongs to a right-to-left script. */
-export function isRightToLeft(text: string): boolean {
-  for (const char of text) {
-    if (RTL_LETTER.test(char)) {
-      return true;
+/**
+ * Two of three decide: how the document opens, most of its paragraphs, and most of its letters. An
+ * Arabic guide full of English commands is still Arabic, and an English one that quotes Arabic is
+ * still English.
+ */
+function documentIsRtl(blocks: DocumentBlock[], letters: boolean): boolean {
+  const votes = directionVotes(blocks);
+  const paragraphs = majority(votes, letters);
+  return [votes[0] ?? letters, paragraphs, letters].filter(Boolean).length > 1;
+}
+
+function directionVotes(blocks: DocumentBlock[]): boolean[] {
+  return flattenBlocks(blocks).flatMap((block) => blockDirection(block) ?? []);
+}
+
+function majority(votes: boolean[], tie: boolean): boolean {
+  const rtl = votes.filter(Boolean).length;
+  return rtl * 2 === votes.length ? tie : rtl * 2 > votes.length;
+}
+
+/** Whether a block reads right to left; one without letters follows `fallback`. */
+export function blockIsRtl(block: DocumentBlock, fallback: boolean): boolean {
+  return blockDirection(block) ?? fallback;
+}
+
+/** Whether inline content reads right to left; content without letters follows `fallback`. */
+export function inlineIsRtl(nodes: InlineNode[], fallback: boolean): boolean {
+  return inlineDirection(nodes) ?? fallback;
+}
+
+/** A table follows its header: an Arabic price list of English products is an Arabic table. */
+function blockDirection(block: DocumentBlock): boolean | null {
+  switch (block.kind) {
+    case BlockKind.HEADING:
+    case BlockKind.PARAGRAPH:
+      return inlineDirection(block.content);
+    case BlockKind.TABLE:
+      return inlineDirection(block.header.flat()) ?? inlineDirection(block.rows.flat(2));
+    case BlockKind.LIST:
+    case BlockKind.QUOTE: {
+      const votes = directionVotes([block]);
+      return votes.length === 0 ? null : majority(votes, isRightToLeft(blockText(block)));
     }
-    if (LTR_LETTER.test(char)) {
-      return false;
-    }
+    case BlockKind.CODE:
+    case BlockKind.RULE:
+      return null;
   }
-  return false;
+}
+
+/** Code is Latin whatever the language around it, so it votes only when there is nothing else. */
+function inlineDirection(nodes: InlineNode[]): boolean | null {
+  return textDirection(proseText(nodes)) ?? textDirection(inlineText(nodes));
+}
+
+function textDirection(text: string): boolean | null {
+  return /\p{L}/u.test(text) ? isRightToLeft(text) : null;
+}
+
+function proseText(nodes: InlineNode[]): string {
+  return nodes
+    .map((node) => {
+      if (node.kind === InlineKind.TEXT) {
+        return node.marks.code ? ' ' : node.text;
+      }
+      return node.kind === InlineKind.LINK ? proseText(node.children) : ' ';
+    })
+    .join('');
+}
+
+/** The language a left-to-right text is certainly in ('ja', 'zh', 'hi', …), else null. */
+function scriptLanguage(text: string): string | null {
+  const letters = text.replaceAll(URL_TEXT, ' ').replaceAll(/[^\p{L}]/gu, '').length;
+  const found = SCRIPT_LANGUAGES.find(
+    ([, letter]) => (text.match(letter)?.length ?? 0) * SCRIPT_LANGUAGE_SHARE > letters,
+  );
+  return found?.[0] ?? null;
+}
+
+/**
+ * Whether most letters belong to a right-to-left script, so a Persian or Arabic paragraph that
+ * opens with "iPhone" still reads right to left. A tie goes to the first letter with a direction.
+ */
+export function isRightToLeft(text: string): boolean {
+  let rtl = 0;
+  let ltr = 0;
+  let first: boolean | null = null;
+  for (const char of text.replaceAll(URL_TEXT, ' ')) {
+    if (!/\p{L}/u.test(char) && !RTL_LETTER.test(char)) {
+      continue;
+    }
+    const isRtl = RTL_LETTER.test(char);
+    if (isRtl && !/\p{L}/u.test(char)) {
+      continue;
+    }
+    if (isRtl) {
+      rtl += 1;
+    } else if (LTR_LETTER.test(char)) {
+      ltr += 1;
+    }
+    first ??= isRtl;
+  }
+  return rtl === ltr ? (first ?? false) : rtl > ltr;
+}
+
+/** The language of right-to-left text ('ar', 'fa', 'ur' or 'he'), or null for left-to-right. */
+export function rtlLanguage(text: string): string | null {
+  return isRightToLeft(text) ? rtlScriptLanguage(text) : null;
+}
+
+function rtlScriptLanguage(text: string): string {
+  if (HEBREW_LETTER.test(text)) {
+    return 'he';
+  }
+  if (URDU_LETTER.test(text)) {
+    return 'ur';
+  }
+  return PERSIAN_LETTER.test(text) ? 'fa' : 'ar';
 }
 
 /** The visible text of inline nodes, marks dropped. */
@@ -289,7 +405,10 @@ function parseInline(tokens: MarkdownToken[]): InlineNode[] {
         if (link !== undefined) {
           const href = safeHref(link.href);
           if (href === null) {
-            target().push(...link.children);
+            // A loop: a link can hold more children than a call can take as arguments.
+            for (const child of link.children) {
+              target().push(child);
+            }
           } else {
             target().push({ ...link, href });
           }

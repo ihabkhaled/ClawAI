@@ -181,7 +181,7 @@ export const DE_PUBLIC_LAUNCH_PAGES: PublicLaunchCorePageDictionary = {
       {
         id: 'service',
         title: 'Nutzung des Dienstes',
-        body: 'Diese Bedingungen regeln den Zugang zur ClawAI-Anwendung und ihren gehosteten oder selbst betriebenen Funktionen. Nutzer müssen korrekte Kontoangaben machen, ihre Zugangsdaten schützen, geltendes Recht einhalten und nur Daten, Systeme und Integrationen verwenden, auf die sie zugreifen dürfen. Für eine gesondert vereinbarte private Bereitstellung können zusätzliche Geschäftsbedingungen gelten.',
+        body: 'Diese Bedingungen regeln den Zugang zur ClawAI-Anwendung und ihren gehosteten oder selbst betriebenen Funktionen. Nutzer müssen korrekte Kontoangaben machen, ihre Zugangsdaten schützen, geltendes Recht einhalten und nur Daten, Systeme und Integrationen verwenden, auf die sie zugreifen dürfen. Für eine gesondert vereinbarte private Bereitstellung können zusätzliche Geschäftsbedingungen gelten. Für den Quellcode von ClawAI gilt eine eigene Lizenz: Er darf kostenlos genutzt und selbst gehostet, aber nicht verkauft werden, und der ClawAI-Urheberrechtshinweis muss sichtbar bleiben.',
       },
       {
         id: 'availability',

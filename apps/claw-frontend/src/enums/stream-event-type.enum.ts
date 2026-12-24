@@ -35,4 +35,7 @@ export enum StreamEventType {
   NARRATION = 'narration',
   PLUGIN_CONSENT_REQUESTED = 'plugin_consent_requested',
   PLUGIN_CONSENT_RESOLVED = 'plugin_consent_resolved',
+  // A platform the answer needs is not connected yet: the turn waits on a connect card.
+  PLUGIN_CONNECT_REQUESTED = 'plugin_connect_requested',
+  PLUGIN_CONNECT_RESOLVED = 'plugin_connect_resolved',
 }

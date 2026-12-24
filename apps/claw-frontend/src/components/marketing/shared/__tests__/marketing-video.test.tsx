@@ -333,7 +333,7 @@ describe('MarketingVideoSection', () => {
     expect(names).toHaveLength(3);
     expect(names[0]).toContain('clawai بيجمعلك موديلات ذكااء اصطناعي في مكان واحد');
     expect(names[1]).toContain('مكان واحد في موديلات ذكاء اصطناعي كثيرة ClawAI');
-    expect(names[2]).toContain('ClawAI — Open-Source Local-First AI Orchestration Platform');
+    expect(names[2]).toContain('ClawAI — Local-First AI Orchestration Platform');
     expect(screen.queryByText('العربية')).toBeNull();
   });
 

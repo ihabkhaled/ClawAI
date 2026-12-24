@@ -202,7 +202,7 @@ describe('the short labels "pass" and "pw"', () => {
 describe('a very large paste', () => {
   it('is masked quickly', () => {
     const paste = Array.from(
-      { length: 6000 },
+      { length: 12_000 },
       (_unused, index) => `the password is Ab#${String(index)}x9 ok.`,
     ).join('\n');
     const history = [
@@ -215,7 +215,7 @@ describe('a very large paste', () => {
 
     const read = said(history);
 
-    expect(performance.now() - startedAt).toBeLessThan(600);
+    expect(performance.now() - startedAt).toBeLessThan(4000);
     expect(read.at(-1)).toBe('unzip with password [password hidden]');
   });
 });

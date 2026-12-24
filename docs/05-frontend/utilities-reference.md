@@ -354,6 +354,8 @@ catalogue to what one role can run (`ASSISTANT_ROLE_PICKER_RULES`: text, vision 
 routing service accepts for that role); `assistantModelFromPickerValue` turns a pick into the router's provider
 name; `routingDeployments` and `deploymentPickerGroups` list chain deployments, text models only, one per model.
 The admin's own plan never locks a model there, because the platform pays for these calls.
+The web search planner (`RESEARCH_GATE`) offers Gemini next to Ollama since 2026-12-24, so an admin can end its list
+with a backup that works while Ollama Cloud refuses (ADR-327).
 
 ### Research narration: information missing from the chat (2026-12-10)
 

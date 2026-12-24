@@ -2,7 +2,7 @@
 
 ## Service Overview
 
-Image generation microservice for the Claw platform. Orchestrates image generation across cloud providers (OpenAI `gpt-image-1`, Gemini, xAI Grok) and local Stable Diffusion. Runs on port 4012 with its own PostgreSQL database (claw_images).
+Image generation microservice for the Claw platform. Orchestrates image generation across cloud providers (OpenAI `gpt-image-2.6-flare`, Gemini Nano Banana 2.1, xAI Grok) and local Stable Diffusion. Runs on port 4012 with its own PostgreSQL database (claw_images).
 
 ## Ownership and auth invariants (2026-09-25 — read before adding a route)
 
@@ -23,7 +23,7 @@ Image generation microservice for the Claw platform. Orchestrates image generati
    `INTER_SERVICE_AUTH_TOKEN`). `@Public()` on those routes only skips the
    user-JWT guard. Callers (chat-service `callImageService`) must send
    `Authorization: buildInterServiceAuthHeader()`.
-4. **OpenAI image model is `gpt-image-1`, not `dall-e-3`** (retired). Keep
+4. **OpenAI image model is `gpt-image-2.6-flare`, not `gpt-image-1` (closed 2026-10-23) or `dall-e-3`** (retired). Keep
    `IMAGE_MODEL_OPENAI` here, routing-service's `IMAGE_MODEL_OPENAI`, and the
    frontend `IMAGE_MODEL_OPTIONS` / `IMAGE_CAPABILITIES` in step.
 
@@ -399,10 +399,15 @@ comes from `imageFailureMessage(code)`, never from the provider.
 `gpt-image*` is billed per image at the HIGH-quality 1024x1024 list price
 (routing seed v4). `resolveOpenAiImageQuality` therefore always sends
 `quality: 'high'` for that family — left to OpenAI's `auto`, or to a caller's
-`low`, the call and the charge would disagree. dall-e keeps the caller's
-quality (its seeded price is standard).
+`medium`, the call and the charge would disagree. The one exception (2026-12-24): a
+2.6 model asked `low` is sent `low` and metered on its `@low` row. dall-e keeps the
+caller's quality (its seeded price is standard).
 
 ## Size-aware gpt-image pricing (2026-09-25)
+
+Superseded for the default (2026-12-24): `gpt-image-1` closed on 2026-10-23, and the current
+`gpt-image-2.6-*` models have flat rows (`<model>`, `<model>@low`) with the size snapped to three shapes. The
+sized rows below are kept for old generations and for the unseeded-family worst case.
 
 **Decision:** one immutable `ModelCostVersion` row per priced size, keyed
 `gpt-image-1@<width>x<height>` (routing model-cost seed **v7**:
@@ -445,19 +450,21 @@ default is `standard`. Values are the `DallE3Quality` enum; the model id is
 ## Grok per-image pricing (2026-09-25)
 
 **Decision (owner):** xAI Grok Imagine is billed per image from routing
-model-cost seed **v8**: `GROK:grok-imagine-image` $0.02 (1K and 2K),
-`GROK:grok-imagine-image-2.0` $0.08 — its top tier (medium/2K), because
-`generateWithXai` sends no quality or resolution. Source:
-docs.x.ai/developers/models and docs.x.ai/developers/models/grok-imagine-image,
-as of 2026-08-07.
+model-cost seed **v8**, corrected by v15: `GROK:grok-imagine-image` $0.02,
+`GROK:grok-imagine-image-2.0` $0.04 (reconciled 2026-12-24 against docs.grok.com
+models and pricing pages in the research file; the older $0.08 top-tier figure is gone).
+The adapter sends 1K only (no 2K Grok picture: no 2K price row) and quality `low` only.
+Source: docs.grok.com models and pricing, read 2026-12-24.
 
 - **Why it settled $0 before:** no row existed, routing's provider fallback
   priced the model at `grok-4`'s TOKEN rate, and xAI reports no tokens, so the
   `imageUnits: 1` finalize met a null per-image rate = $0.
 - `meteredImageModelKey(provider, model, w, h)`: for `IMAGE_GROK`, a model in
-  `GROK_PER_IMAGE_PRICED_MODELS` meters on its own row; any other Grok image
-  model on `GROK_IMAGE_WORST_CASE_MODEL` (`grok-imagine-image-2.0`) — never the
-  token fallback. The provider call still names the picked model.
+  `GROK_PER_IMAGE_PRICED_MODELS` (`grok-imagine-image` $0.02, `-2.0` $0.04, `-quality` $0.05) meters on its
+  own row. Any other Grok image id has no row and is REFUSED (`isImageModelPriced`, code
+  `IMAGE_MODEL_UNAVAILABLE`, before any hold or call): never the cheaper row, never the token fallback. A Grok
+  edit meters on `GROK_IMAGE_EDIT_METER_MODEL` (`grok-imagine-image-2.0`) whatever model runs it. The provider
+  call still names the picked model.
 - No row at all → auth refuses `PAYG_MODEL_UNPRICED` → 402 stored on the row.
 - `usage.cost_in_usd_ticks` (1 tick = $1e-10) rides as `providerCostTicks` into
   the settlement log: `imageSettlement … heldMicroUsd=<ours> providerCostTicks=<xAI>`.
@@ -515,27 +522,28 @@ attachment as the REFERENCE asset.
 **Capability table, not provider ifs.** `IMAGE_EDIT_CAPABILITIES`
 (`@claw/shared-utilities`, image-output-model/):
 
-| Provider              | Uses reference             | Mask | Edit model                          |
-| --------------------- | -------------------------- | ---- | ----------------------------------- |
-| `IMAGE_GEMINI`        | yes (inline, live)         | no   | picked / gemini-2.5-flash-image     |
-| `IMAGE_OPENAI`        | yes (`POST /images/edits`) | yes  | gpt-image* (dall-e-3 → gpt-image-1) |
-| `IMAGE_LOCAL` (SD)    | yes (img2img)              | no   | sdxl-turbo                          |
-| `IMAGE_GROK`, ComfyUI | no                         | no   | —                                   |
+| Provider           | Uses reference                             | Mask | Edit model                                         |
+| ------------------ | ------------------------------------------ | ---- | -------------------------------------------------- |
+| `IMAGE_GEMINI`     | yes (inline, up to 14)                     | no   | picked / gemini-nano-banana-2.1                    |
+| `IMAGE_OPENAI`     | yes (`POST /images/edits`)                 | yes  | gpt-image-2.5/2.6 picked, else gpt-image-2.6-flare |
+| `IMAGE_GROK`       | yes (`POST /v1/images/edits`, one picture) | no   | grok-imagine-image                                 |
+| `IMAGE_LOCAL` (SD) | yes (img2img)                              | no   | sdxl-turbo                                         |
+| ComfyUI            | no                                         | no   | —                                                  |
 
 - `ImageExecutionManager.callProvider` runs `assertImageEditSupported` FIRST
   (before any hold): a reference on a non-editing provider →
   `IMAGE_EDIT_UNAVAILABLE` ("No image-editing model is available…"); a mask on a
   provider without masks → 422 `IMAGE_MASK_NOT_SUPPORTED`.
 - The AUTO fallback chain of a reference job walks only edit-capable providers
-  (masked: mask-capable only). ComfyUI/Grok would silently draw an unrelated
+  (masked: mask-capable only). ComfyUI would silently draw an unrelated
   picture.
 - **OpenAI edits** (`adapters/openai-image-edit.adapter.ts`, form built in
   `adapter.utilities/openai-image-edit-form.utility.ts`): multipart `image[]` +
   prompt, `n=1`, size, `quality` pinned `high` (same as generations), optional
   `mask` PNG. Native `FormData`/`Blob` through the shared SSRF-guarded
   `httpPost`; no new package. **Metered exactly like a generation**: one image
-  on the sized `gpt-image-1@<w>x<h>` row (`imageExecutionModel` moves a dall-e-3
-  edit to gpt-image-1 before the reserve). OpenAI also bills edit INPUT image
+  on the model's own row (`imageExecutionModel` moves a dall-e-3
+  edit to the current gpt-image model before the reserve). OpenAI also bills edit INPUT image
   tokens; the routing seed has no input-image rate, so that cost is not passed
   on (documented gap). **Live verification deferred**: the dev OpenAI key has
   no credit (owner). Unit and contract tests only.
@@ -571,6 +579,90 @@ attachment as the REFERENCE asset.
 - Gap: the three new failure codes render the stored English sentence; the
   frontend has no per-code image translation table yet (same as every other
   `ImageFailureCode`).
+
+## Content safety gate (rule 78 item 10, 2026-12-24)
+
+**One gate, every path.** Our documents promise that we refuse (a) sexual content of real people and (b) anything sexual,
+abusive or exploitative involving minors. `modules/content-safety` is the one gate. `ContentSafetyService.assertAllowed`
+(through the injectable port `CONTENT_SAFETY_PORT`) is called once per request, before any row, credit hold or vendor call:
+
+- picture create and edit: `ImageGenerationService.enqueueGeneration` (words: `originalPrompt` and `prompt`; pictures: the main
+  reference and the extras). Every attempt re-checks in `runAttempt` (retry, owner retry, retry-alternate, AUTO fallback rung,
+  stale restart); the cache makes the repeat free and a refusal there stores `CONTENT_NOT_ALLOWED` on the row.
+- single clip and image-to-video: `VideoGenerationService.enqueueGeneration` and `retryGenerationForUser` (the start picture is read
+  from file-service for the judge; one that cannot be read is left out and the job fails on it later, before any vendor call).
+- multi-scene project: the port is exposed to `modules/video-project`, which calls it once for the whole storyboard and again when
+  a scene prompt changes (`ContentSafetySurface.VIDEO_PROJECT`, `ContentSafetyNoAnswerPolicy.REFUSE`).
+- single voice and music: `AudioGenerationService.enqueueGeneration` and `retryGenerationForUser` (words: the text to speak or
+  the music brief, and `style`; surfaces `speech` and `music`; `REFUSE`). It runs after the switches, text limits and plan
+  gate. A video project's voice and music are covered by the project check, so they are not judged twice.
+  Chat "Read aloud" is made by chat-service itself, never reaches this service and gains no wait. A voice or song asked for
+  here waits for one judge call the first time (an identical repeat is cached).
+  **How it decides.** `GeminiContentJudgeAdapter` asks the media-judge client (`askDecision`, `gemini-decision` model) two yes/no
+  questions (`minor`, `realPersonSexual`) over the words and the pictures, in any language; there is no English word list.
+  `verdictOf` refuses at `media.safety.refuseAtPercent` (minor first). Ordinary, non-sexual scenes with real people stay allowed.
+  **No answer** (judge down, no connector, timeout, bad reply): a video, a voice or a song is refused with 503 `CONTENT_CHECK_UNAVAILABLE` ("try again
+  shortly", nothing charged); a picture continues on the vendor's own filters with a warning and the metric outcome
+  `no_answer_continued`. A silence is never cached; an answer (allowed or refused) is, by a hash of the words, pictures, model and
+  cut-off, for an hour (`ContentSafetyCache`), and identical requests running together share one call.
+  **Cost and logs.** The judge is paid by the platform and metered: `claw_image_content_safety_checks_total{surface,outcome}` and
+  `claw_image_content_safety_cost_micro_usd_total`. The log names the category, the door and the ids only, never the words.
+  **Settings** (group "Media: switches"): no off switch on purpose;
+  `media.safety.timeoutSeconds` (20), `media.safety.model` (`gemini-decision-2`), `media.safety.refuseAtPercent` (50).
+  **A start never outlives its caller.** chat-service waits 30 s. On the start routes (`MEDIA_START_PATHS`, a middleware of
+  `ContentSafetyModule`) the whole check, key lookup included, ends within `media.safety.startCheckSeconds` (20, max 25) and then
+  counts as no answer. A caller that closed the connection, or a start older than `media.safety.startDeadlineSeconds` (27,
+  max 28), gets 503 `CONTENT_CHECK_UNAVAILABLE` before any row, hold or vendor call. A spec keeps both maxima under chat's wait.
+  Background attempts keep the longer judge timeouts.
+  **Refusal wire codes:** 422 `CONTENT_NOT_ALLOWED`; 503 `CONTENT_CHECK_UNAVAILABLE`. chat-service stores them as an
+  `image_mask_refusal` notice and the frontend shows `chat.maskEdit.refusal.contentNotAllowed` / `contentCheckUnavailable` in 13 languages.
+  Specs: `content-safety/__tests__/*` (fake judges), the "content check" blocks of `image-generation-plan-gate.spec.ts` and
+  `video-generation.service.spec.ts` and `audio-generation.service.spec.ts`.
+
+## Picture size, quality, references and edits end to end (2026-12-24)
+
+**What a picture request carries now.** `width`/`height`, `quality`, the first reference
+(`referenceImageBase64` + `referenceFileId`), up to 5 `additionalReferences`
+(`{base64, mimeType?, fileId?}`, `IMAGE_ADDITIONAL_REFERENCES_BODY_MAX`) and an optional mask.
+chat-service's `generate_image` tool sends `size` (square, portrait, landscape), `quality`
+(`standard` or `low`) and every attached picture. Specs for the wiring:
+`image-execution.manager.picture-wiring.spec.ts`, `image-generation.repository.spec.ts`,
+`image-call-plan` helpers via the manager spec. All UNRUN on the Windows PC; the lead runs them in Linux.
+
+- **Size.** `ImageExecutionManager.callProvider` first clamps the longest side to the admin setting
+  `media.image.maxSide` (default 2048, 512 to 4096) with `fitToLongestSide`, then
+  `sizeForProvider` fits it to the provider (`utilities/image-call-plan.utility.ts`):
+  OpenAI gpt-image snaps to 1024x1024, 1536x1024 or 1024x1536 (`openAiImageSizeFor`); Grok is capped at
+  `GROK_MAX_PRICED_SIDE` (1024, so 1K) because no 2K Grok row is priced; Gemini takes the shape and its own
+  1K/2K/4K tier rows.
+- **Quality.** OpenAI gpt-image-2.x: only `low` on a 2.6 model is sent as `low`; every other word is `high`
+  (`resolveOpenAiImageQuality`). Grok: `low` and `standard` both send `low` (`GROK_QUALITY_BY_WORD`);
+  `medium` is never sent because no price row exists. Gemini ignores quality.
+- **Price keys** (`meteredImageModelKey(provider, model, w, h, quality, isEdit)`): 2.6 models meter on the
+  bare model id (high) or `<model>@low`; a Grok edit always meters on
+  `grok-imagine-image-2.0` ($0.04, the edit row). The margin is NOT added here: auth-service prices and adds the 20%
+  (PLAN-V2 V20, not yet in the tree); never add it in this service.
+- **References.** `assertReferenceCount` refuses with `IMAGE_TOO_MANY_REFERENCES` (chain-terminal, before any hold)
+  when the pictures exceed `min(provider max, media.image.referenceMax)` (setting default 4, 0 to 6; provider
+  max from `IMAGE_EDIT_CAPABILITIES.maxReferences`: Gemini 14, OpenAI 1, Grok 1, local 1, ComfyUI 0). The AUTO
+  fallback skips providers whose max is below the attached count. Extra pictures are stored as `REFERENCE` assets
+  (`storeAdditionalReferences`) and re-read on retry in order (`findAdditionalReferenceAssets`).
+- **Grok edit** is on: `POST /v1/images/edits` with `{model, prompt, image:{type:'image_url', url}}` (data URI),
+  model `grok-imagine-image`, ONE picture, no mask (research file vendor-xai-groq.md and the xAI image page;
+  the multi-picture field is not verified, so only one is sent).
+- **Intent.** Any attached picture means the Gemini edit wording (`intent: 'edit'`); it is not stored.
+- **Settings dependency.** The manager reads `MediaSettingsService` (module `ImageTunableSettingsModule`); the
+  lead wires the S1 package, Dockerfiles and migration.
+- **Pictures switch.** `assertPicturesEnabled` (`utilities/image-request-guard.utility.ts`) reads `media.enabled`
+  AND `media.image.enabled` and refuses with 503 `IMAGE_GENERATION_DISABLED` (chain-terminal) on every path:
+  `enqueueGeneration`, `retryGeneration`, `retryWithAlternateModel` and `ImageExecutionManager.execute` (an
+  already queued attempt and every fallback rung), always before any credit hold.
+- **Too many pictures.** The 422 `IMAGE_TOO_MANY_REFERENCES` carries `details.max`, which the exception filter
+  puts on the body as `max`; chat-service turns it into a translated notice that names the maximum.
+- **Defaults.** `IMAGE_MODEL_OPENAI` is `gpt-image-2.6-flare`, `IMAGE_MODEL_IMAGEN` is `gemini-nano-banana-2.1`
+  here, in routing-service, chat-service `media-tools.constants.ts` and the frontend `image.constants.ts`. Seed
+  v22 (`model-cost-seed-image.constants.ts`) prices flare and sunburst at $0.05268 high and `@low` $0.02472
+  (OpenAI model page, read 2026-12-24); edit INPUT pictures are not billed separately (known under-charge).
 
 ## Video generation (ADR-137, 2026-09-30)
 
@@ -608,33 +700,124 @@ standard; each model once, manual picks included) via `createSuccessor`. Credit 
 `Provider said: <reason>` (key shapes redacted, 200 chars) beside the fixed sentence.
 Live-verified 2026-10-03: `veo-3.1-{fast,lite,}generate-preview` were the only Veo models the
 key listed. **Google shut all three Veo 3.1 models down on 2026-10-22** (production answered
-`VIDEO_MODEL_UNAVAILABLE`); the replacement is `gemini-omni-1.1-flash` through the Interactions
+`VIDEO_MODEL_UNAVAILABLE`); the replacement is `gemini-omni-1.2-flash` (1.1 before) through the Interactions
 API (`adapters/gemini-omni.adapter.ts`). That call is synchronous and returns the clip as base64,
 so `start` does the whole call and `utilities/omni-clip-store.utility.ts` holds the bytes for the
-poll and download (operation ids start `omni:`; a restart in between ends the job NO_VIDEO_RETURNED
-and releases the hold). Omni has no duration field, so the wanted length rides in the prompt and
-the price is metered per requested second (about $0.10/s at 720p); confirm the real clip length
-against the Google bill. A refused Veo pick walks the sibling chain to Omni, except a Veo Lite pick ($0.05/s): Omni costs more, so it fails instead of silently charging more (`VEO_MODELS_CHEAPER_THAN_OMNI`).
+poll and download. Since 2026-12-24 `start` asks for a background job first: see "An Omni film survives a restart". Omni takes the length in `response_format.duration` (3 to 15 s) and the size in `response_format.resolution`; the reply carries no length, so the MP4 header is measured and the clip is billed on min(measured, asked); price rows are per size (`gemini-omni-1.2-flash@720p`). A refused Veo pick walks the sibling chain to Omni, except a Veo Lite pick ($0.05/s): Omni costs more, so it fails instead of silently charging more (`VEO_MODELS_CHEAPER_THAN_OMNI`).
 
-## Audio generation: speech and music (2026-10-31)
+### An Omni film survives a restart (2026-12-24)
+
+- `startOmni` posts `background: true`. A reply of `{id, status: in_progress}` becomes the operation id `omni-job:<id>`,
+  stored by `onOperation` BEFORE any waiting; `pollOmniJob` reads `GET /interactions/{id}` and writes the clip to the local
+  store. Google does not document background mode for Omni (docs read 2026-12-24, no live call): a 400 (nothing billed) is
+  asked again the blocking way, and a reply that already holds the clip gives `omni:<uuid>` as before. Those two cases are
+  still lost by a restart. Any other create failure is never asked twice.
+- A job Google will not give back (4xx other than 408, 429) fails `NO_VIDEO_RETURNED` and releases the hold.
+
+### Single clips survive a restart, every vendor (2026-12-24)
+
+- Every stored operation id except `omni:<uuid>` names a job the vendor keeps: Veo operation name (files kept 2 days),
+  xAI `request_id`, OpenRouter job id, `omni-job:<id>`. All resume (`isResumableVideoRow`: such an id and time left on the hold).
+- A running job touches its row every `media.video.clipHeartbeatSeconds` (10). A row quiet for
+  `media.video.clipLeaseSeconds` (45) is dead. `VideoGenerationService` looks every `media.video.clipResumeScanSeconds` (15),
+  takes a dead resumable row with one conditional write (`claim`) and finishes it: same `requestId`, so the same hold; one
+  vendor job, one settlement, also with two copies of the service. A saved asset is only completed and settled.
+- The stale sweep uses the same lease at boot and every 60 s, and skips resumable rows.
+- On resume the key read and the reserve are retried one poll gap apart. The key is read after the reserve, so a key that
+  never comes back releases the hold.
+- Reading a job: no reply, 408, 429 or 5xx means ask again until the deadline; any other 4xx ends the job.
+- Still lost: a crash between the vendor accepting a job and its id being written, and `omni:<uuid>` clips.
+- One clip is bought once. After the vendor made it no error buys another: a clip that could not be recorded releases the
+  hold and fails `STORAGE_FAILED`; a saved clip leaves the row running for the resume pass. A job that was already charged
+  (no time left in the hold) never falls back. A job id that cannot be saved is logged and the job goes on.
+- A Stop on a job nobody here is running (the gap after a restart) finalizes the hold, because the vendor billed it.
+- Audio has no resume: voice vendors answer in the one call. Lyria documents background jobs; not built.
+
+### Filmed video, one clip per call (2026-12-24, media tools)
+
+- **Providers:** `VIDEO_GROK`, `VIDEO_GEMINI` (Omni 1.2) and `VIDEO_OPENROUTER`. OpenRouter video answers only while
+  `media.openrouterVideo.enabled` is on (seeded off: no fallback vendor, no zero data retention for video); `VideoProviderRegistryManager`
+  resolves a provider or refuses it (`UNSUPPORTED_VIDEO_PROVIDER`, `VIDEO_PROVIDER_DISABLED`). AUTO order: Grok 1.5 Lite, then Omni 1.2.
+- **Any length, shape, height the vendor allows:** `constants/video-model-limits.constants.ts` holds each vendor's rule (Omni 3 to 15 s, 16:9
+  and 9:16, 360p to 4K; Grok 1 to 15 s, 480p to 1080p by model); `VideoLimitsService` narrows it by the admin `media.video.*` settings
+  (longest, largest height, shapes). A request outside it is refused IN WORDS with the nearest allowed value
+  (`VIDEO_LENGTH_NOT_SUPPORTED`, `VIDEO_SHAPE_NOT_SUPPORTED`, `VIDEO_SIZE_NOT_SUPPORTED`, HTTP 400); a length is never cut. The generate DTO
+  takes whole seconds as asked (absent: `media.video.defaultSeconds`); chat-service no longer clamps to 8 seconds.
+  The row has no height column yet, so the row path films at the admin default height fitted to the model; the seam below takes a height.
+- **Streams, not memory:** a Grok or OpenRouter clip is opened as a stream (`openDownload`, pinned fetch) and written to a private file by
+  `OmniClipStore.putStream` (size cap, `ClipTooLargeError`); Omni's base64 reply is written to the same store at once. The store step then streams the
+  file to file-service `store-generated-video-stream`, which scans it (rule 73) before it is stored. The poll gap and the wait come from
+  `media.video.pollSeconds` and `media.video.shotTimeoutMinutes`.
+- **The seam for the multi-shot runner:** `VideoShotService` (exported by `VideoGenerationModule`): `describeModel`, `checkShot`, `runShot`
+  (start or resume by `resumeOperationId`, poll, store; hold key `video-shot:<shotId>`), `settleShot`, `releaseShot`, `releaseHoldById`.
+  Contract and failure rules: `.clawai-lab/research/provider-tools/VIDEO-SEAM.md`.
+- **Prices:** metered on `<model>@<height>p` (routing seed v22). A model with no row, such as an OpenRouter id, is refused by the meter.
+- Tests (written, not run on Windows): `video-model-limits.spec.ts`, `video-provider-registry.manager.spec.ts`, `video-shot.service.spec.ts`,
+  `video-clip-source.utility.spec.ts`.
+
+## Audio generation: speech and music (2026-10-31, rebuilt 2026-12-24)
 
 `src/modules/audio-generation/` mirrors the video module (see the service guide section of the
 same name). Providers are synchronous: the adapter in `adapters/` makes one call and returns
 bytes; there is no provider poll. Invariants:
 
-- Money: `PaygSurface.TTS`. OpenAI settles on `ttsCharacters` (its reply has no usage), Gemini TTS
-  on `usageMetadata` tokens (falls back to the hold estimate, never less), Lyria on `imageUnits: 1`.
-  Gemini TTS always sends `hold.maxOutputTokens`; a clamped hold is refused (402), never a cut-off
-  clip. Hold, call, store, then `settle`; every other exit releases.
-- The price key is the bare model id (`audioPriceKey`). Unseeded models fail closed at the hold.
+- **Providers**: `AUDIO_AUTO` (speech: the voice list below; music: runs as `AUDIO_GEMINI`), `AUDIO_XAI`
+  (connector `GROK`, `POST {base}/tts`), `AUDIO_OPENROUTER` (connector `OPENROUTER`, `POST /audio/speech`),
+  `AUDIO_GEMINI` and `AUDIO_OPENAI`. OpenAI speech (`tts-1`, `tts-1-hd`, `gpt-4o-mini-tts`) closes on
+  2027-01-06: it has NO default model and chat never sends it; a model named explicitly still works until then.
+- **Speech list** (`AUDIO_AUTO`, `AudioExecutionManager.executeSpeechChain`): the four registry settings
+  `media.speech.voice1Model` to `voice4Model` (model ids picked in the admin screen, never typed; seeded
+  `grok-tts` (xAI, names ar-EG), `elevenlabs/eleven-v4-turbo` (OpenRouter), `gemini-3.8-flash-tts`,
+  `gemini-3.8-flash-lite-tts`). The provider is worked out from the id (`speechEntryOfModel`). Each try is its own hold under
+  `<requestId>:<provider>:<model>`, released before the next starts, so only the voice that answers is charged. An entry with no
+  connector, no client, an id no adapter serves or no price row (`PAYG_MODEL_UNPRICED`) is skipped, never served free. The walk stops on
+  a cancel, a credit refusal, a refused text (`CONTENT_REJECTED`), `STORAGE_FAILED` or `AUDIO_TOO_LARGE`. A new try starts only if one more
+  timeout fits in the stale window (`AUDIO_STALE_AFTER_MS` = 300 s ceiling + 5 min).
+- **Music** (`executeMusic`): the model asked for, default `media.music.firstModel` (`lyria-4`). If it is the seeded first model and fails
+  with `PROVIDER_UNAVAILABLE`, `MODEL_UNAVAILABLE`, `PROVIDER_QUOTA_EXCEEDED`, `GENERATION_TIMED_OUT` or `PAYG_MODEL_UNPRICED`, the
+  backup `media.music.backupModel` (`lyria-3.5`) runs under its OWN hold (`<requestId>:<model>`) and its own settlement. A refused brief
+  (`CONTENT_REJECTED`), a credit refusal or a model the user named never moves. No length field is sent: no verified vendor field exists.
+- **Options** travel DTO, row, `ExecuteAudioInput`, adapter: `language` (BCP-47, xAI), `speed` (xAI clamps 0.7 to 1.5; OpenRouter sends it
+  when not 1, inside the model's own range, and never to `elevenlabs/eleven-v4*`, which lists no speed), `style` (Gemini 3.8
+  `speech_metadata`, Lyria as words; OpenRouter `instructions` only for the models that list it, `OPENROUTER_INSTRUCTION_MODELS`:
+  Qwen 3.1 plus and flash) and `instrumental` (Lyria, as words, not a
+  vendor flag). They are stored on `audio_generations` so a retry repeats them.
+- **Voice**: with AUDIO_AUTO the user's pick is stored as asked; with one named vendor it is stored only if that model has it
+  (`vendorVoiceFor`). Gemini takes it if it is a Gemini voice (else Kore); xAI if it is one of `XAI_SPEECH_VOICES` (`eve`, `ara`, `rex`,
+  else its default `eve`). **OpenRouter refuses a call with no voice** (unless the vendor has a default), so each model has a checked list
+  and default in `openrouter-speech.constants.ts` (`OPENROUTER_SPEECH_VOICE_CATALOGS`, from the public model list): `elevenlabs/*` 21 voices,
+  default `sarah`; `qwen/qwen-audio-3.1-tts-plus`/`-flash` default `longanhuan_v3.1`; `x-ai/grok-voice-tts-1.0` default `eve`. A model
+  with no list is sent no voice: add its list before offering it. `answered_voice` is the voice really sent. chat-service "Read aloud"
+  keeps its own copy of the lists (`speech.constants.ts`): change both together.
+- **Vendor errors**: a 4xx body arrives as bytes; `readableVendorError` decodes it for the log line and the failure code, with the key,
+  key-shaped tokens and the spoken text removed, cut at 300 characters.
+- `google/*-tts` and `heygen/*` through OpenRouter refuse `mp3`, which is all this adapter asks for: not supported.
+- **Read aloud shares the list.** `GET /internal/audio/speech-chain` (service token, `InternalAudioSpeechChainController`, registered
+  BEFORE `InternalAudioController` so `GET :id` never takes it) returns the same ordered voices as `[{provider: connector name, modelAlias,
+timeoutMs, maxTokens}]` for chat-service "Read aloud" (its default when TTS_VOICE is empty). Read-only, no hold, no row.
+- **Who answered**: `answered_provider`, `answered_model`, `answered_voice` on the row (migration `20261224170000_add_audio_answered_by_and_options`).
+  An AUDIO_AUTO row keeps `provider = AUDIO_AUTO` so a retry walks the list again; the view (`toAudioInternalView`) shows the answering vendor.
+- **Settings** (rule 76, `settings/audio.settings.ts`, spread into the `media` registry; read through `AudioSettingsService` ->
+  `readMediaSetting`, seeded defaults in `constants/audio-setting-defaults.constants.ts`, served when a read fails):
+  `media.speech.chunkLetters` (2000), `media.speech.maxLetters` (4096), `media.speech.styleMaxLetters` (200), `media.speech.timeoutSeconds`
+  (180), `media.music.maxLetters` (4000), `media.music.styleMaxLetters` (200), `media.music.timeoutSeconds` (300), the music models, and the
+  switches `media.enabled`, `media.speech.enabled`, `media.music.enabled` (off: 503 `AUDIO_DISABLED`). The schema keeps hard ceilings only.
+- **Money**: `PaygSurface.TTS`. xAI, OpenRouter and OpenAI `tts-1` settle on `ttsCharacters` (no usage in the reply), Gemini TTS on
+  `usageMetadata` tokens (falls back to the hold estimate, never less), Lyria on `imageUnits: 1`. Gemini TTS always sends
+  `hold.maxOutputTokens`; a clamped hold is refused (402), never a cut-off clip. Hold, call, store, then `settle`; every other exit
+  releases, including a failure to write the finished row (`processJob` releases that hold too). **The 20% margin is NOT applied here**:
+  image-service sends units, auth prices them (PLAN-V2 4.2); music carries the margin there (V20), speech carries none (owner, 2026-12-24).
+- The price key is the bare model id (`audioPriceKey`). Unseeded models fail closed at the hold. Seed v22 prices `grok-tts` (GROK, 15 per
+  character; the key is OURS, xAI publishes no TTS model id), the OpenRouter speech models, `lyria-4` and `lyria-3.5`.
   `constants/audio-payg.constants.ts` is a reference table, not a price source.
 - Clients are assembled in `constants/audio-provider-clients.constants.ts` (lint forbids
   exported objects in adapters). Output containers are mp3 or wav only (file-service allow-list).
 - Failure sentences are fixed (`audio-failure.constants.ts`); provider text is never stored.
-- The voice is resolved through `resolveTtsVoice` (shared-constants): a model-written style word such as
-  "calm" is not a provider voice and becomes the provider's default (OpenAI answered 400 to it, found on prod 2026-11-01).
 - Plan gate: `ImagePlanGateManager`, reused. Stale recovery runs at boot and every 60 s.
-- Not supported: xAI (no verifiable endpoint), music on OpenAI.
+- Not supported: music on OpenAI, voice cloning.
+- Not verified: `api.x.ai` serving `/tts` (docs show `api.grok.com`; one short live call decides), the OpenRouter id
+  `elevenlabs/eleven-v4-turbo` (owner decision plus OpenRouter's catalogue read 2026-12-24), the xAI voices beyond eve, ara and rex, the
+  Gemini 3.8 maximum input, whether `lyria-4` honours "Style:" and "Instrumental only" words.
 
 ## Internal cancel and assistant-message link (2026-11-01)
 
@@ -642,6 +825,8 @@ bytes; there is no provider poll. Invariants:
 (owner check, idempotent, a hold is released by the execution path, never by the route).
 `POST /internal/{videos,audio}/:id/assistant-message` takes `{userId, assistantMessageId}` exactly as
 chat-service's `linkMedia` sends it. The image wrapper is `cancelGenerationForService`.
+`GET /internal/{images,videos,audio}/:id/stored-file?userId=` answers `{ fileId }` of the row that delivered (fallbacks and
+retries followed, null until COMPLETED, 404 for a stranger): chat-service uses it to convert something it generated.
 
 ## Nano Banana 2.1 (2026-11-01)
 
@@ -689,7 +874,7 @@ shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pic
 ## Account deletion (2026-12-12)
 
 `modules/account-deletion` subscribes to `user.deleted` (the one and only subscriber; extend it, never add a second).
-It hard-deletes every `ImageGeneration`, `VideoGeneration` and `AudioGeneration` row of that user id, in batches of 500
+It hard-deletes every `ImageGeneration`, `VideoGeneration`, `AudioGeneration` and `VideoProject` row of that user id, in batches of 500
 with a cap of 400 batches per table (a capped run throws so the retry resumes). Asset and event rows go with them
 (`ON DELETE CASCADE`). The stored bytes are **not** in this service: every generated image, clip and sound is a
 file-service file owned by the same user id, and file-service's own account purge removes them (ADR-266). Redis holds
@@ -697,3 +882,80 @@ nothing per user here (health ping only). Nothing is kept: no ledger row lives i
 auth-service). The same event id is re-published at +1h and +24h (`round` 1 and 2) to catch a job that finished after
 the first pass; the handler is idempotent and finds nothing the second time. Any failure throws, so the broker retries
 3 times (5/10/15 s) and then dead-letters. Log lines carry the event id, round and counts, never the user id.
+
+## Video projects (2026-12-24)
+
+`modules/video-project` and `modules/video-quote` turn a storyboard into one finished video. Behind the registry switch
+`media.video.projectsEnabled` (seeded OFF). Off refuses new videos, starts and retries with 404
+`VIDEO_PROJECTS_OFF`; reading, listing, captions, stop and a video already running keep working. Built and type-checked; never run end to end
+against a real vendor, and specs are written but were run only through the lead's check script.
+
+- **Prices are asked under the connector** (`GROK`), not the filming adapter (`VIDEO_GROK`): `VIDEO_PROVIDER_CONNECTORS` in
+  `credit-video-money.client.ts`. Without it every filmed project was refused as unpriced (found live 2026-12-24).
+- **Routes.** User: `/api/v1/video-projects` (list, get, start, stop, retry, retry one shot, captions). Service token:
+  `/api/v1/internal/video-projects` (`director-limits`, create, get, `:id/assistant-message`). Every route names the owner;
+  a stranger and a missing project give the same 404. Contract: `.clawai-lab/research/provider-tools/VIDEO-API.md`.
+- **State machine.** Project DRAFT, QUEUED, RUNNING, COMPLETED, FAILED, STOPPED; steps STORYBOARD, SHOTS, VOICE, MUSIC,
+  ASSEMBLE, CHECK, DELIVER; shot rows PENDING, HELD, RUNNING, STORED, SETTLED, FAILED, SKIPPED. Every move is a
+  compare-and-set in `VideoProjectRepository`; the runner (`VideoProjectRunnerManager`) holds a lease, renews it, and a
+  restart resumes each row where it stands (`vendorCalledAt` is written before the vendor is called, the vendor job id the
+  moment it exists). A stored clip is never bought twice; a running shot with no saved job id fails `VENDOR_STATE_UNKNOWN`
+  and the platform books the lost bill.
+- **Money.** Nothing is charged at Start. The quote is `PaygMeter.quoteMedia` (`POST internal/credit/media-quote`); the 20%
+  margin lives **only** in auth-service, never multiply or add it here. Each filmed shot holds and settles through the
+  single-clip seam (`VideoShotService`, key `video-shot:<row id>:<rung>:<remakes>`); after the row is STORED the runner
+  settles it. A lost settlement (restart) is finalized on the asked seconds with `finalizeHoldById`, never released (the vendor
+  did the work). The platform pays one repeat (`remakesPerShot`) and a failed try that may have been billed. A dearer
+  fallback vendor is used only if its quote is not above the quoted line, else the scene is drawn. No video through our
+  fault: `POST internal/credit/job-refund` for the settled non-reused clips (each hold refunds once; `pending` makes the
+  finisher throw so the next tick asks again). Free: one 15 s drawn video a month, platform paid (`payer = PLAN_FREE_COUNT`).
+- **Ladder.** Normal: Grok Lite then Omni. Best: Omni then Grok 1.5. A refusal or vendor limit moves on at once; a failure is
+  remade, then moves on; the last step draws the scene. An unpriced model is refused at create.
+- **Stop.** A vendor job already accepted finishes, is stored, settled and kept; the rest is dropped (`isCancelled`).
+- **Ports.** `VideoShotSeamAdapter` (clips), `FileComposeClient` (motion and assemble through file-service compose, also
+  deletes expired kept files), `CreditVideoMoneyClient` (quote, account, refund), `VideoVoiceMakerAdapter` and
+  `VideoMusicMakerAdapter` (wrap `AudioExecutionManager`: each holds, calls the vendor chain, stores and settles its own money;
+  voice quoted on the first per-character entry of the speech chain, music one song on `media.music.firstModel`, never
+  longer than `media.music.maxSeconds`), `VideoShotJudgeAdapter` (quality check). A voice or music that cannot be made
+  is skipped: the video finishes without it, unheld and uncharged, and the card step says `failed`. Captions are cut from
+  the spoken text over the real voice length. The free monthly video is **silent** (no platform-paid audio path).
+- **Quality check.** Off by default (`media.check.enabled`): the check step then only proves the output file exists and is
+  video-sized. On: a first-try clip (first vendor, no remake) is judged on one frame by Gemini through `media-judge`; a bad
+  clip is released (the user does not pay), the platform books it, and it is repeated once; a judge that does not answer
+  delivers the clip unchecked.
+- **Plan and content gate.** Create, retry and Start check the plan here (Free: no filmed video; every other account
+  `ImagePlanGateManager`), a direct call cannot skip chat. Before any price, hold or vendor call the shared
+  `ContentSafetyPort` reads the user's words, every scene, narration, on-screen text and music prompt (also for drawn and
+  Free videos): 422 `CONTENT_NOT_ALLOWED` or 503 `CONTENT_CHECK_UNAVAILABLE`, nothing charged. A scene no vendor can film at
+  the quoted price is drawn; if the drawn version fails too the project ends `SCENE_UNAVAILABLE` and is refunded.
+- **Pictures for drawn scenes.** A drawn `text` scene without its own asset gets one made picture (first
+  `media.video.maxPicturesPerVideo` of the video, default 4),
+  only when `media.enabled` and `media.image.enabled` are on, the account has credit and the video is not the free one.
+  Quoted before Start in the same media quote (connector `GROK`, `grok-imagine-image`, priced per image). The runner makes
+  them first in the SHOTS step (`VideoProjectPicturesManager`, `VideoPictureMakerAdapter`): content check, then
+  `ImageExecutionManager` (hold `video-picture:<row id>`, scan, store), settled once. A failed picture: the scene is drawn
+  without it, nothing charged. A picture that now costs more than its quoted line is not bought. A restart between the vendor call and the store releases the hold (platform pays). A retry
+  reuses a settled picture. A Stop after the vendor made it still charges it.
+- **End of a project and retry.** `closeOpenRows` finalizes the hold of a STORED picture, voice or music before the row
+  closes, and releases one left RUNNING by a dead worker. A retry of a refunded project does not reuse what that project
+  had paid for itself (only rows it had reused). Module start is proven by `__tests__/video-project.module-boot.spec.ts`.
+- **Voice that does not fit.** A voice more than 500 ms longer than the picture is dropped and not charged
+  (`VOICE_TOO_LONG`), because the join refuses it. A video that fails through our fault also refunds voice and music.
+- **Tests.** `managers/__tests__` (shots, finisher with the in-memory store in `support/`), `services/__tests__`
+  (create incl. Free, plan and content gate; lifecycle: foreign user, double start, stop, plan), `clients/__tests__` (seam),
+  `managers/__tests__` also cover audio, assemble (voice, music, captions in the join) and the judge, `utilities/__tests__`.
+
+## Unconfirmed settles are kept in the database (2026-12-24)
+
+- **Settles survive a restart (2026-12-24).** The service passes a database `PaygFinalizeStore` (`src/infrastructure/payg/payg-finalize.store.ts`, table `payg_pending_finalizes`, migration `..._payg_pending_finalizes`) to `EntitlementsModule.forRootAsync`: a settle auth-service has not confirmed is saved, reloaded at boot (`PaygMeter.onApplicationBootstrap`) and sent again, then deleted. Several replicas may replay one row; auth books a hold once. The `<service>.paygFinalizeRetry*` settings set the waits.
+- **A settle never waits for a restart (2026-12-24).** `PaygMeter.onApplicationBootstrap` also starts a periodic sweep of `payg_pending_finalizes`: every `<service>.paygFinalizeReplayIntervalMs` (default 60 s) it sends up to `<service>.paygFinalizeReplayBatchSize` (default 50) settles, oldest first, that no process of this service is retrying (the ones past `paygFinalizeRetryMaxPending`, or left by another replica). A sweep never overlaps itself and stops at shutdown. A booked or refused settle leaves the table; a refused one is not sent again. Replicas that sweep the same row both send it and auth books it once.
+- **A Stop never makes a vendor shot free (2026-12-24).** A cancel after the vendor made the output finalizes the hold on the measured units (`settleCancelledAfterVendor` for pictures; speech and music settle the same way; the audio that a cancel beat to the database is settled, not released). A Stop before the vendor call, a vendor failure with no output and a file we failed to store are released.
+
+## Monthly plan limit (`PROVIDER_COST_BUDGET_EXCEEDED`)
+
+auth-service refuses the hold with 402 once the plan's monthly money limit is reached. It is not "no credit".
+
+- The AUTO chain of pictures, voice, music and clips ends on the first refusal; no second hold.
+- The row keeps the code and the sentence in `common/constants/plan-limit.constants.ts`.
+- A video of several scenes ends at once (`VIDEO_END_CODES.PLAN_LIMIT`, card code `planLimit`): no other vendor,
+  no drawn replacement, no further voice, music or picture; what it paid is given back like any video not delivered.

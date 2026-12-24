@@ -20,8 +20,8 @@ questions about the stream is out of scope for the first release.
    for the video or channel link. Owner OAuth captions
    and tab-audio capture are not built.
 2. **Home:** a new `claw-live-service`.
-3. **Speech-to-text:** chunked transcription through the providers we already have (Gemini → OpenAI →
-   local faster-whisper). No new vendor. Captions arrive about 7–12 s behind the speech, not 3 s, and the
+3. **Speech-to-text:** chunked transcription through the providers we already have (the admin order `file.stt.providerOrder`,
+   default Gemini, then Groq, then OpenAI, then other Gemini audio models, the local faster-whisper last). No new vendor. Captions arrive about 7–12 s behind the speech, not 3 s, and the
    UI and docs say so.
 4. **Pricing defaults** (seeded, admin-editable, versioned):
 

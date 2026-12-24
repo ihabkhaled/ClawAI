@@ -3,6 +3,8 @@ import {
   CHAT_SERVICE_PORT,
   EXCHANGE_NAME,
   HEALTH_SERVICE_PORT,
+  INCIDENT_SERVICE,
+  INCIDENT_SERVICE_PORT,
   LIVE_SERVICE,
   LIVE_SERVICE_PORT,
   LLAMACPP_SERVICE_PORT,
@@ -23,14 +25,16 @@ describe('shared-constants', () => {
     expect(RABBITMQ_QUEUE_PREFIX).toBe('claw');
   });
 
-  it('assigns each service a unique port in the 4001-4022 range', () => {
+  it('assigns each service a unique port in the 4001-4024 range', () => {
     const portEntries = Object.entries(constants).filter(([key]) => key.endsWith('_SERVICE_PORT'));
     const ports = portEntries.map(([, value]) => value as number);
 
     expect(ports.length).toBeGreaterThanOrEqual(16);
     for (const port of ports) {
       expect(port).toBeGreaterThanOrEqual(4001);
-      expect(port).toBeLessThanOrEqual(4022);
+      expect(port).toBeLessThanOrEqual(4024);
+      // 4023 belongs to the convert worker, which is not a Nest service.
+      expect(port).not.toBe(4023);
     }
     expect(new Set(ports).size).toBe(ports.length);
   });
@@ -45,11 +49,16 @@ describe('shared-constants', () => {
     expect(THREAD_GENERATION_SERVICE_PORT).toBe(4020);
     expect(PLUGIN_SERVICE_PORT).toBe(4021);
     expect(LIVE_SERVICE_PORT).toBe(4022);
+    expect(INCIDENT_SERVICE_PORT).toBe(4024);
     expect(SECURITY_WATCHDOG_HTTP_PORT).toBe(4100);
   });
 
   it('names the plugin service like its compose service', () => {
     expect(PLUGIN_SERVICE).toBe('plugin-service');
+  });
+
+  it('names the incident service like its compose service', () => {
+    expect(INCIDENT_SERVICE).toBe('incident-service');
   });
 
   it('names the live service like its compose service', () => {

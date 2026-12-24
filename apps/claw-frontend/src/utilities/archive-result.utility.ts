@@ -28,6 +28,7 @@ export function readArchiveResult(
     outputName: textOf(value, 'outputName'),
     encrypted: Reflect.get(value, 'encrypted') === true,
     weakEncryption: Reflect.get(value, 'weakEncryption') === true,
+    lostLock: Reflect.get(value, 'lostLock') === true,
     fileCount: countOf(value, 'fileCount'),
     skippedCount: countOf(value, 'skippedCount'),
     skippedPaths: Array.isArray(skipped)

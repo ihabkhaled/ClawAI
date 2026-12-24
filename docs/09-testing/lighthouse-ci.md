@@ -254,3 +254,7 @@ The Upload step now sets `include-hidden-files: true` and `if-no-files-found: wa
 is a hidden directory, so a failed run used to upload nothing and the failing audit could not be read.
 **How to diagnose next time:** `lighthouse <url> -G=<dir>` then read `<dir>/artifacts.json` →
 `InspectorIssues`; or download the `lighthouse-reports-<shard>` artifact of the failed run.
+
+## Never lower a budget
+
+A failing budget is fixed at its cause, never by lowering the number (owner, 2026-10-27).

@@ -136,6 +136,9 @@ import { WorkspaceEntitlementService } from './services/workspace-entitlement.se
     WorkspaceSyncSchedulerManager,
     WorkspaceAdapterFactory,
     OAuthTokenManager,
+    // DeliveryModule finds the user's own Drive connection and its token through these.
+    TokenRefreshManager,
+    WorkspaceConnectorRepository,
   ],
 })
 export class WorkspaceModule {}

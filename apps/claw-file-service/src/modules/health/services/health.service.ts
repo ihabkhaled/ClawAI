@@ -3,6 +3,7 @@ import { PrismaService } from '../../../infrastructure/database/prisma/prisma.se
 import { RedisService } from '../../../infrastructure/redis/redis.service';
 import { ClamavClient } from '../../../infrastructure/clamav/clamav.client';
 import { HealthCheckStatus, ServiceStatus } from '../../../common/enums';
+import { ConvertWorkerHealthClient } from '../clients/convert-worker-health.client';
 import { HealthStatus } from '../types/health.types';
 
 @Injectable()
@@ -11,24 +12,26 @@ export class HealthService {
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
     private readonly clamav: ClamavClient,
+    private readonly convertWorker: ConvertWorkerHealthClient,
   ) {}
 
   async check(): Promise<HealthStatus> {
-    const [dbOk, redisOk, clamavOk] = await Promise.all([
+    const [dbOk, redisOk, clamavOk, convertWorkerOk] = await Promise.all([
       this.checkDatabase(),
       this.checkRedis(),
       this.clamav.ping(),
+      this.convertWorker.ping(),
     ]);
 
     const allUp = dbOk && redisOk;
     const allDown = !dbOk && !redisOk;
-    // clamd down refuses uploads but nothing else: DEGRADED, never DOWN, and
-    // the HTTP answer stays 200 so the container healthcheck does not restart
-    // file-service over a dependency a restart cannot fix.
-    const clamavDown = clamavOk === false;
+    // clamd down refuses uploads, a worker down refuses conversions, and nothing else stops:
+    // DEGRADED, never DOWN, and the HTTP answer stays 200 so the container healthcheck does not
+    // restart file-service over a dependency a restart cannot fix.
+    const helperDown = clamavOk === false || convertWorkerOk === false;
 
     let status: HealthCheckStatus;
-    if (allUp && !clamavDown) {
+    if (allUp && !helperDown) {
       status = HealthCheckStatus.OK;
     } else if (allDown) {
       status = HealthCheckStatus.DOWN;
@@ -42,12 +45,13 @@ export class HealthService {
       services: {
         database: dbOk ? ServiceStatus.UP : ServiceStatus.DOWN,
         redis: redisOk ? ServiceStatus.UP : ServiceStatus.DOWN,
-        clamav: this.clamavStatus(clamavOk),
+        clamav: this.helperStatus(clamavOk),
+        convertWorker: this.helperStatus(convertWorkerOk),
       },
     };
   }
 
-  private clamavStatus(ok: boolean | null): ServiceStatus {
+  private helperStatus(ok: boolean | null): ServiceStatus {
     if (ok === null) {
       return ServiceStatus.DISABLED;
     }

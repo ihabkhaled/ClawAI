@@ -15,6 +15,10 @@ import type {
 } from '@claw/shared-types';
 
 import type { HighlightErrorMessage } from '@/enums/highlight.enum';
+import type {
+  HighlightTiktokAdminTranslation,
+  HighlightTiktokLocaleTranslation,
+} from '@/types/highlight-tiktok-i18n.types';
 import type { PluralForms } from '@/types/plugin-qa-fixes-i18n.types';
 
 /**
@@ -425,6 +429,29 @@ export type HighlightsLocaleTranslation = {
     pastEnd: string;
     noOverlap: string;
   };
+  /** Publishing at spaced times instead of at once. */
+  schedule: {
+    whenLabel: string;
+    now: string;
+    later: string;
+    publicNote: string;
+    uploadNote: string;
+    startLabel: string;
+    timeZone: string;
+    gapLabel: string;
+    gapHint: string;
+    previewTitle: string;
+    previewHint: string;
+    timeLabel: string;
+    submit: string;
+    /** `{lead}` minutes and `{days}` days: the soonest and latest a schedule may start. */
+    startHint: string;
+    problems: {
+      noStart: string;
+      gapInvalid: string;
+      noTime: string;
+    };
+  };
   publication: {
     upload: string;
     uploadAll: string;
@@ -444,6 +471,11 @@ export type HighlightsLocaleTranslation = {
     retryUnknownConfirm: string;
     retriesAt: string;
     uploadedPercent: string;
+    /** The state of an upload YouTube holds until its time. */
+    scheduled: string;
+    /** `{time}` is the set publish time in the reader's time zone. */
+    scheduledFor: string;
+    pauseScheduleHint: string;
     changeVisibility: string;
     /** `{visibility}` is the translated visibility of an automatic upload. */
     automaticVisibility: string;
@@ -486,7 +518,10 @@ export type HighlightsLocaleTranslation = {
     callbackInvalid: string;
     callbackBack: string;
   };
-  admin: {
+  tiktok: HighlightTiktokLocaleTranslation['tiktok'];
+  tiktokPrivacy: HighlightTiktokLocaleTranslation['tiktokPrivacy'];
+  tiktokStatus: HighlightTiktokLocaleTranslation['tiktokStatus'];
+  admin: HighlightTiktokAdminTranslation & {
     title: string;
     description: string;
     loading: string;
@@ -542,8 +577,13 @@ export type HighlightsLocaleTranslation = {
     uploadsPerDayFloor: string;
     youtubeMaxAccountsPerUser: string;
     youtubeOpenPublicationsPerUser: string;
+    youtubeScheduleMaxGapMinutes: string;
+    youtubeScheduleMinLeadMinutes: string;
+    youtubeScheduleLateLeadMinutes: string;
+    youtubeScheduleMaxDaysAhead: string;
     maxSearchesPerJob: string;
     candidatesPerClip: string;
+    providerWordMinMatchPercent: string;
     maxCandidates: string;
     deniedPlatforms: string;
     deniedPlatformsHint: string;

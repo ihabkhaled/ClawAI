@@ -91,6 +91,9 @@ export type UsageWindow = {
   // null means unlimited.
   limit: number | null;
   remaining: number | null;
+  // Tokens given back in this window for a file that could not be made through our fault (ADR-319).
+  // `used` is already net of them. Absent from an older auth-service during a deployment: read as 0.
+  refunded?: number;
   periodKey: string;
 };
 

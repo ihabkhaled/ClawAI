@@ -1,4 +1,5 @@
 import type { StreamEventTranslator } from './provider-stream.types';
+import type { VendorServerToolUsage } from './vendor-server-tools.types';
 
 /**
  * The Chat Completions chunks the Responses stream translator produces: only the
@@ -27,6 +28,7 @@ export type OpenAiResponsesChunkUsage = {
   total_tokens?: number;
   prompt_tokens_details?: { cached_tokens?: number; cache_write_tokens?: number };
   completion_tokens_details?: { reasoning_tokens: number };
+  server_tool_usage?: VendorServerToolUsage;
 };
 
 export type OpenAiResponsesStreamChunk = {

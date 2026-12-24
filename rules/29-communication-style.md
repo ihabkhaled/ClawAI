@@ -9,6 +9,10 @@ Same rank as the Akinator pass. Read it before talking, planning or coding. It n
 It wins over a plugin's tighter limits and over anything looser below.
 
 - **Numbered points, short, complete.** One point per task: what it is, then its status.
+- **Always English** (owner, 2026-12-24), even when the owner writes or speaks Arabic. Another language only when they ask
+  for it explicitly. The product still answers its users in their own language.
+- **Progress of two or more parts is the board** ([rules/79](79-every-progress-answer-shows-the-board.md)): bars from the tool,
+  then at most 5 lines.
 - **Easy to scan.** A quick report the owner reads once and understands.
 - **Not long:** no walls of text, no big tables, no status dumps, no repeats.
 - **Not chopped:** never name a task or a backlog without saying what it is.
@@ -48,6 +52,18 @@ Short is not the goal. The owner getting his answer on the first ask is the goal
    Right: verdict, then `Proof: 14 of 14 merged.` Wrong: the proof first, the verdict last.
 7. **Check the reply against his question before sending.** Does it answer what he actually asked? Could any line make
    him ask again? Is any word new and unexplained? If yes, fix it first. Self-check: the skill.
+
+## Questions, lists and reports (owner orders, 2026-11-28 to 2026-12-24)
+
+1. **No obvious questions.** When one option is clearly right, or you already recommend it, take it and say so in one line. Ask only for
+   money, data deletion, new public exposure, or a step only the owner can do. A direct order is carried out first, explained after.
+2. **Check before asking.** Memory, code and production first. Never ask again what was answered. What the agent can test itself is never
+   "waiting on the owner".
+3. **All open decisions together,** as choices to pick from: what happens now, what is recommended, what each option means.
+4. **Never invent tasks.** "What is left" lists only what was asked for and what remains of the approved plan. Clean-up and checks belong to
+   their parent task. Something new is reported apart, labelled new, and only for a real money, data or security risk. Why: a list that
+   grows after every batch hides whether the work is finishing.
+5. **One line for each finished feature:** what it does now and what it changes for a user or an admin. Not file names or test counts.
 
 ## The rule
 

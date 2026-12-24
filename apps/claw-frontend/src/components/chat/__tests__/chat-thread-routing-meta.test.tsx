@@ -8,7 +8,13 @@ vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ t: (key: string) => `t:$
 
 describe('ChatThreadRoutingMeta', () => {
   it('shows the routing mode in words, never the stored code', () => {
-    render(<ChatThreadRoutingMeta routingMode={RoutingMode.MANUAL_MODEL} lastModel={null} />);
+    render(
+      <ChatThreadRoutingMeta
+        routingMode={RoutingMode.MANUAL_MODEL}
+        lastProvider={null}
+        lastModel={null}
+      />,
+    );
 
     expect(screen.getByTestId('chat-thread-routing-mode')).toHaveTextContent(
       't:codeLabels.routingModes.MANUAL_MODEL',
@@ -17,7 +23,13 @@ describe('ChatThreadRoutingMeta', () => {
   });
 
   it('keeps the mode on one line and lets only the model name shorten', () => {
-    render(<ChatThreadRoutingMeta routingMode={RoutingMode.AUTO} lastModel="a-long-model-name" />);
+    render(
+      <ChatThreadRoutingMeta
+        routingMode={RoutingMode.AUTO}
+        lastProvider="openai"
+        lastModel="a-long-model-name"
+      />,
+    );
 
     // Plain `truncate` wraps anywhere on a touch screen (globals.css): "AUTO" read "AU / TO".
     expect(screen.getByTestId('chat-thread-routing-mode')).toHaveClass(
@@ -28,5 +40,30 @@ describe('ChatThreadRoutingMeta', () => {
       'truncate-fixed',
       'min-w-0',
     );
+  });
+
+  it('says "File tools" beside the title for a platform-written reply, never "file-turn"', () => {
+    render(
+      <ChatThreadRoutingMeta
+        routingMode={RoutingMode.AUTO}
+        lastProvider="CLAW"
+        lastModel="file-turn"
+      />,
+    );
+
+    expect(screen.getByText('t:chat.fileCard.toolsBadge')).toBeInTheDocument();
+    expect(screen.queryByText('file-turn')).not.toBeInTheDocument();
+  });
+
+  it('keeps a real model name', () => {
+    render(
+      <ChatThreadRoutingMeta
+        routingMode={RoutingMode.AUTO}
+        lastProvider="openai"
+        lastModel="gpt-4o-mini"
+      />,
+    );
+
+    expect(screen.getByText('gpt-4o-mini')).toBeInTheDocument();
   });
 });

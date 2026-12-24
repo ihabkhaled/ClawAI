@@ -12,6 +12,7 @@ const counts = {
   images: { removed: 2, exhausted: false },
   videos: { removed: 1, exhausted: false },
   audios: done,
+  videoProjects: { removed: 3, exhausted: false },
 };
 
 describe('Image AccountDeletionService', () => {
@@ -46,7 +47,9 @@ describe('Image AccountDeletionService', () => {
 
   it('accepts the re-published rounds and a second run that finds nothing', async () => {
     const repository = {
-      deleteAllForUser: vi.fn().mockResolvedValue({ images: done, videos: done, audios: done }),
+      deleteAllForUser: vi
+        .fn()
+        .mockResolvedValue({ images: done, videos: done, audios: done, videoProjects: done }),
     };
     const service = new AccountDeletionService(repository as never);
 
@@ -82,6 +85,22 @@ describe('Image AccountDeletionService', () => {
         images: { removed: 200000, exhausted: true },
         videos: done,
         audios: done,
+        videoProjects: done,
+      }),
+    };
+
+    await expect(new AccountDeletionService(repository as never).handle(EVENT)).rejects.toThrow(
+      'batch cap reached',
+    );
+  });
+
+  it('fails the event when the video project purge hit the batch cap', async () => {
+    const repository = {
+      deleteAllForUser: vi.fn().mockResolvedValue({
+        images: done,
+        videos: done,
+        audios: done,
+        videoProjects: { removed: 200000, exhausted: true },
       }),
     };
 

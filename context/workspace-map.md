@@ -6,20 +6,22 @@ The npm-workspace inventory. Ground truth: root `package.json`
 (`"workspaces": ["packages/*", "apps/*"]`), `.ai/manifests/services.json`,
 `.ai/manifests/packages.json`, `.ai/manifests/tests.json`.
 
-**Total workspaces: <!-- count:workspaces -->32<!-- /count -->** = <!-- count:sharedPackages -->8<!-- /count --> shared packages + <!-- count:services -->22<!-- /count --> backend services + 1 frontend.
+**Total workspaces: <!-- count:workspaces -->36<!-- /count -->** = <!-- count:sharedPackages -->10<!-- /count --> shared packages + <!-- count:services -->23<!-- /count --> backend services + 1 frontend.
 
 ## Shared packages (`packages/`)
 
-| Package                      | Depends on (internal)                                            | Owns                                                          |
-| ---------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------- |
-| `@claw/shared-types`         | —                                                                | types, enums, event payloads, EventPattern, Permission enum   |
-| `@claw/shared-constants`     | —                                                                | ports, exchange name, API prefix, service names, pagination   |
-| `@claw/shared-auth`          | shared-types, shared-utilities                                   | AuthGuard, RolesGuard, `@Public`, `@Roles`, `@CurrentUser`    |
-| `@claw/shared-rabbitmq`      | shared-constants, shared-types                                   | RabbitMQModule, RabbitMQService (retry+DLQ), StructuredLogger |
-| `@claw/shared-utilities`     | shared-constants, shared-types                                   | jwt, http-client, crypto, url-safety, retry, time helpers     |
-| `@claw/shared-entitlements`  | shared-types                                                     | plan feature gates (`allow*` fields)                          |
-| `@claw/shared-settings`      | zod only                                                         | typed settings registry: definitions, bounds, cached reader   |
-| `@claw/shared-settings-nest` | shared-settings, shared-rabbitmq, shared-types, shared-utilities | Nest module for the registry (ADR-300)                        |
+| Package                      | Depends on (internal)                                            | Owns                                                                           |
+| ---------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `@claw/shared-types`         | —                                                                | types, enums, event payloads, EventPattern, Permission enum                    |
+| `@claw/shared-constants`     | —                                                                | ports, exchange name, API prefix, service names, pagination                    |
+| `@claw/shared-auth`          | shared-types, shared-utilities                                   | AuthGuard, RolesGuard, `@Public`, `@Roles`, `@CurrentUser`                     |
+| `@claw/shared-rabbitmq`      | shared-constants, shared-types                                   | RabbitMQModule, RabbitMQService (retry+DLQ), StructuredLogger                  |
+| `@claw/shared-utilities`     | shared-constants, shared-types                                   | jwt, http-client, crypto, url-safety, retry, time helpers                      |
+| `@claw/shared-entitlements`  | shared-types                                                     | plan feature gates (`allow*` fields)                                           |
+| `@claw/shared-settings`      | zod only                                                         | typed settings registry: definitions, bounds, cached reader                    |
+| `@claw/shared-settings-nest` | shared-settings, shared-rabbitmq, shared-types, shared-utilities | Nest module for the registry (ADR-300)                                         |
+| `@claw/shared-convert`       | shared-types, shared-settings                                    | `convert.*` settings, job limits, protocol and client of the conversion worker |
+| `@claw/shared-output-verify` | shared-types, shared-settings                                    | whether a finished file may reach the user (structure, substance, fidelity)    |
 
 Full ownership rules: [package-boundaries.md](package-boundaries.md). Dependency
 edges: `.ai/manifests/workspace-dependency-graph.json`.
@@ -49,6 +51,9 @@ edges: `.ai/manifests/workspace-dependency-graph.json`.
 | claw-threads-service           | 4019            | none     | 2          | 1         |
 | claw-thread-generation-service | 4020            | Postgres | 2          | 1         |
 
+Not in the table (added by hand, 2026-12-23): `claw-incident-service` (4024, Postgres `claw_incident` + Redis, optional in
+production) takes signed diagnostic reports from the coding agent. See [service-catalog.md](service-catalog.md).
+
 Counts from `.ai/manifests/services.json` + `tests.json`. The
 env-only-port note for client-logs/server-logs is expanded in
 [port-and-service-map.md](port-and-service-map.md).
@@ -61,7 +66,7 @@ env-only-port note for client-logs/server-logs is expanded in
 
 ## Test totals
 
-<!-- count:specFiles -->4849<!-- /count --> test files across the monorepo (`.ai/manifests/tests.json`). Every backend
+<!-- count:specFiles -->5474<!-- /count --> test files across the monorepo (`.ai/manifests/tests.json`). Every backend
 
 service, shared package and the frontend uses **vitest** (ADR-099). See
 [testing-map.md](testing-map.md).

@@ -49,7 +49,7 @@ describe('getMarketingVideosForPlacement', () => {
     expect(home.at(-1)?.id).toBe('ZuKqBODBH2k');
   });
 
-  it('puts one open-source Short on each of its four pages', () => {
+  it('puts one part-numbered Short on each of its four pages', () => {
     const placements = [
       [MarketingVideoPlacement.LOCAL_FIRST_AI, '9sECnKbvxZE'],
       [MarketingVideoPlacement.HOW_IT_WORKS, 'zcdv4Jyo1LE'],
@@ -138,7 +138,7 @@ describe('buildMarketingVideoView', () => {
     expect(view).toMatchObject({ title: 'ذكاء اصطناعي مجاني' });
   });
 
-  it('numbers the four same-title open-source Shorts #1 to #4 and nothing more', () => {
+  it('numbers the four same-title Shorts #1 to #4 and nothing more', () => {
     const titles = [
       MarketingVideoPlacement.LOCAL_FIRST_AI,
       MarketingVideoPlacement.HOW_IT_WORKS,
@@ -153,18 +153,18 @@ describe('buildMarketingVideoView', () => {
     expect(titles).toHaveLength(4);
     for (const [index, title] of titles.entries()) {
       expect(title).toBe(
-        `ClawAI — منصة Open Source بتشغّل وتوجّه موديلات الـ AI محليًا وعلى الكلاود #${index + 1}`,
+        `ClawAI — منصة بتشغّل وتوجّه موديلات الـ AI محليًا وعلى الكلاود #${index + 1}`,
       );
     }
   });
 
-  it('shows the English-titled Short with its title exactly as published', () => {
+  it('shows the English-titled Short without the words "open source"', () => {
     const [short] = getMarketingVideosForPlacement(MarketingVideoPlacement.HOME_ACTION, Locale.EN);
     const view = buildMarketingVideoView(short as NonNullable<typeof short>, t);
 
     expect(view).toMatchObject({
       id: 'ZuKqBODBH2k',
-      title: 'ClawAI — Open-Source Local-First AI Orchestration Platform',
+      title: 'ClawAI — Local-First AI Orchestration Platform',
     });
   });
 });

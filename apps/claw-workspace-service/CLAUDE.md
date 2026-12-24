@@ -63,6 +63,19 @@ Peer connector-sharing: `WorkspaceConnectorGrant`.
 Chains / automations: `WorkspaceChain`, `WorkspaceChainTemplate`, `WorkspaceChainRun`,
 `WorkspaceChainRunStep`.
 
+Admin settings (rule 76): `TunableSetting`, `TunableSettingHistory` (scope `delivery`, route
+`workspace/admin/tunable-settings`, files under `modules/tunable-settings/settings/`).
+
+## File delivery (2026-12-22, not deployed)
+
+`modules/delivery` sends a user's file to their own email or Google Drive, only after the user confirms. Rules:
+[its CLAUDE.md](src/modules/delivery/CLAUDE.md). Email needs `CONTACT_EMAIL_ENABLED`, `CONTACT_EMAIL_PROVIDER=smtp`,
+`CONTACT_EMAIL_FROM` and `CONTACT_SMTP_*` in this container; without them it answers `EMAIL_UNAVAILABLE`.
+Settings health is on `GET /api/v1/metrics` (`claw_workspace_*`).
+
+Boot traps are not unit-test visible: `DeliveryRepository` injects `REDIS_CLIENT`, so `RedisModule` must export it. A
+module spec imports the real infrastructure module and overrides only the client.
+
 ## Key Environment Variables
 
 - `WORKSPACE_DATABASE_URL`
@@ -87,10 +100,10 @@ npm run migrate:dev  # Create and run migration
 ## Docker Rebuild Procedure
 
 ```bash
-./scripts/claw.sh stop workspace-service
-./scripts/claw.sh rm -f workspace-service
+docker stop claw-workspace-service
+docker rm claw-workspace-service
 docker rmi claw-workspace-service
-./scripts/claw.sh up -d --build workspace-service
+./scripts/claw.sh service:rebuild workspace-service
 ```
 
 ## AI Action Approval Engine (Stream 10)

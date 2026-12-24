@@ -33,16 +33,23 @@ import {
   listCuratedQuerySchema,
   type PreviewCuratedBody,
   previewCuratedBodySchema,
+  type PublishReadyBody,
+  publishReadyBodySchema,
   type UpdateCuratedBody,
   updateCuratedBodySchema,
 } from '../dto/curation.dto';
 import { CuratedCatalogService } from '../services/curated-catalog.service';
+import { PlatformPublishService } from '../services/platform-publish.service';
+import { type PlatformPublishResult } from '../types/platform-publish.types';
 
 /** Admin curation of the curated remote-MCP catalog entries (PLUGINS_ADMIN). */
 @RequirePermissions(Permission.PLUGINS_ADMIN)
 @Controller('plugins/admin/curated')
 export class CuratedCatalogController {
-  constructor(private readonly catalog: CuratedCatalogService) {}
+  constructor(
+    private readonly catalog: CuratedCatalogService,
+    private readonly platforms: PlatformPublishService,
+  ) {}
 
   @Get()
   @Header('Cache-Control', ADMIN_CACHE_CONTROL)
@@ -50,6 +57,18 @@ export class CuratedCatalogController {
     @Query(new ZodValidationPipe(listCuratedQuerySchema)) query: ListCuratedQuery,
   ): Promise<CuratedEntryView[]> {
     return this.catalog.list(query.includeDeleted);
+  }
+
+  /** One bounded run over the ready drafts: probe, publish what answers, report each. Run again while remaining > 0. */
+  @Post('publish-ready')
+  @HttpCode(200)
+  @Throttle({ default: ADMIN_OUTBOUND_THROTTLE })
+  @Header('Cache-Control', ADMIN_CACHE_CONTROL)
+  publishReady(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(publishReadyBodySchema)) body: PublishReadyBody,
+  ): Promise<PlatformPublishResult> {
+    return this.platforms.run(user.id, body);
   }
 
   @Post('preview')

@@ -58,7 +58,7 @@ ADR: [ADR-179](../../docs/13-adr/adr-179-user-mcp-servers-are-ssrf-guarded-and-c
 - `modules/own-servers-chat` ([ADR-184](../../docs/13-adr/adr-184-own-mcp-servers-reach-chat-through-the-pinned-snapshot.md)): the user's own servers inside chat. `resolve` tries a ref id that is not an install as one of the caller's own servers and offers the stored, approved snapshot (no network; `APPROVED`, breaker closed, enabled tools, max 100, text cleaned again; 30 s bounded in-memory cache; 2 s deadline). A server in review or failing, or a failed lookup, becomes the notice `PLUGIN_SERVER_NEEDS_REVIEW` / `PLUGIN_SERVER_UNAVAILABLE`, never an error. `invoke` accepts the same id in `installId` (install first, then the caller's server, else the same 404). `GET /plugins/mentions` merges installs and own servers for the `@` picker.
 - `modules/runtime-settings`: reads the admin `PluginSetting` rows the runtime needs; a missing or out-of-range value reads as the seeded default.
 
-- `modules/consent-requests` ([ADR-185](../../docs/13-adr/adr-185-the-in-chat-consent-card-parks-the-turn-on-a-stored-argument-bound-request.md)): the in-chat consent card. A non-READ call that needs a yes stores a `plugin_consent_requests` row (user, call id, **argument hash**, redacted preview, 120 s deadline) and answers `CONSENT_REQUIRED` with its id. `POST /plugins/consent-requests/:id/decision` (JWT user only, `404` for anyone else) is `ALLOW_ONCE`, `ALLOW_CHAT` (WRITE only, 24 h, `plugin_chat_consents`), `ALWAYS_ALLOW` (DESTRUCTIVE needs `confirmDestructive`, stored as `confirmed_destructive`) or `DENY`; one conditional update decides, so two answers produce one winner. chat-service waits on `POST /internal/plugins/consent-requests/:id/wait` (bounded DB poll) and resumes the **same `callId`** with `consentRequestId`; `ConsentFlowManager.review` spends the approval in one conditional update bound to user + call + tool + target + hash (no replay, no other user, changed arguments ask again). `PluginInvokeService` takes the flow as an `@Optional()` last constructor argument.
+- `modules/consent-requests` ([ADR-185](../../docs/13-adr/adr-185-the-in-chat-consent-card-parks-the-turn-on-a-stored-argument-bound-request.md)): the in-chat consent card. A non-READ call that needs a yes stores a `plugin_consent_requests` row (user, call id, **argument hash**, redacted preview, 120 s deadline) and answers `CONSENT_REQUIRED` with its id. `POST /plugins/consent-requests/:id/decision` (JWT user only, `404` for anyone else) is `ALLOW_ONCE`, `ALLOW_CHAT` (WRITE only, 24 h, `plugin_chat_consents`), `ALWAYS_ALLOW` (never for a DESTRUCTIVE tool: deleting asks every time, no stored grant counts) or `DENY`; one conditional update decides, so two answers produce one winner. chat-service waits on `POST /internal/plugins/consent-requests/:id/wait` (bounded DB poll) and resumes the **same `callId`** with `consentRequestId`; `ConsentFlowManager.review` spends the approval in one conditional update bound to user + call + tool + target + hash (no replay, no other user, changed arguments ask again). `PluginInvokeService` takes the flow as an `@Optional()` last constructor argument.
 
 ## What exists (OAuth sign-in, events, retention, 2026-12-10)
 
@@ -75,7 +75,19 @@ Contract: the service guide, "OAuth sign-in", "Events", "Retention".
 - The web UI for sign-in is built (`docs/05-frontend/plugins-installs.md`, "Signing in with OAuth"). The curated entry
   view returns `oauth` (addresses, scopes, client id) so the admin form can edit an entry without losing them.
 
-Not built: OAuth client secrets and dynamic client registration.
+Platform connections (2026-12-23, K1): `modules/oauth-apps` holds the OAuth apps an admin registers (client id plus sealed
+secret, token method, extra authorize parameters, one app per slug or shared by a named group; admin routes
+`/plugins/admin/oauth-apps`, `hasSecret` only, audited by name). `modules/oauth` now sends the secret on exchange and refresh,
+reads MCP authorization discovery (protected-resource metadata, issuer metadata, dynamic client registration, all through
+`SafeEgressManager`, sealed per server), checks `iss` on the callback, revokes at the provider on request
+(`OAuthTokenManager.revokeAtProvider`) and tells every listener registered with `OAuthSignInListenerRegistry` when a sign-in started from a
+connect request ends. An app secret never appears in a response, log, audit row, error or manifest: keep it so. Contract:
+[service guide](../../docs/04-backend/service-guide-plugin.md#oauth-sign-in-2026-12-10).
+
+- `modules/agent-tools` (2026-12-23): `GET /plugins/agent-tools` (JWT, `PLUGINS_USE`, `private, no-store`), the read-only tool list of the VS Code coding agent: the caller's installs and own servers with each tool's name, title, description, input schema, risk and whether it is connected. Running a tool stays `POST /plugins/invoke` and its consent flow, so no platform token leaves this service. Plan gate fails closed; text is cleaned again; every read is `where { userId }`. Totals and text lengths are admin settings (`agentTools.*`, read by `RuntimeSettingsManager.loadAgentTools`); only the 64-character native function name is a code invariant. Guide: "The coding agent's tool list".
+
+- `modules/platform-connections` (2026-12-23, K2): `GET /plugins/connections` (every connectable platform with this user's state and tools), `PATCH /plugins/connections/:slug/permissions` (Ask, Always or Never for one tool or one risk class), `POST /plugins/connections/:slug/refresh-tools`, `DELETE /plugins/connections/:slug` (revoke at the provider, then delete the install). Owner is always the JWT user; someone else's slug is 404. "Always" on a DESTRUCTIVE tool, or on the whole class, is refused (`SCOPE_NOT_ALLOWED`): deleting asks every time. Rules live in `plugin_tool_permissions`; effective rule = `utilities/effective-permission.utility.ts`. READ asks once on a connected account (`consent.askBeforeRead`, an admin setting, never a stored permission); a public plugin with no account never asks for READ.
+- Platform seeds (K2): 151 remote platforms as data in `admin-curation/constants/platform-seeds/*.seeds.ts`, created by `PlatformSeederService` as disabled drafts (an admin-touched entry is never rewritten). `POST /plugins/admin/curated/publish-ready` ("check and publish all ready platforms") probes at most `platforms.bulkProbeMaxPerRun` ready drafts through `McpClientManager` and publishes the ones that answer; a server that asks for a sign-in (401/403) is published sign-in-only. Tools listed only after sign-in are read with the user's own connection (`InstallToolsManager`, `plugin_install_tools`, capped by `platforms.userToolsMax`) and never shared. Risk of a tool: WRITE by default, delete-like names DESTRUCTIVE, send/pay-like names at least WRITE, a server hint only raises (`classify-tool-risk.utility.ts`); READ only for a name a person put in the seed's `readTools` (24 platforms, each cited to the vendor's own page in a comment; the rest stay WRITE). Tools have a stored `local_name` (what the user and model see) and the vendor `name` goes on the wire; a tool-level Ask is a stored row that beats a class Always; withdrawing or changing a tool removes only `ALWAYS` rows; `granted_risk` lapses a grant when the tool's risk rises. Details: the service guide, "Permission rules, names and review fixes".
 
 ## What exists (admin curation, ADR-187)
 
@@ -135,7 +147,7 @@ ADR: [ADR-186](../../docs/13-adr/adr-186-plugins-are-imported-from-github-or-an-
 - **A server's tools are hostile until the owner says otherwise.** Names, descriptions and schemas are vetted and hashed; every tool starts as WRITE; server hints never lower a risk; a changed hash blocks calls until the exact hash is approved.
 - **One open consent card per identical question.** `pending_key` (unique, set only while PENDING, cleared on decide/expire) is how `ConsentRequestsRepository.open` dedupes across call ids; any new path that closes a request must clear it, and the caller must resume with the returned row's `callId`.
 - **Import errors are always coded.** A reader/parser crash becomes `PARSE_FAILED` (422), a NUL byte `CONTENT_INVALID`, multer's 413 `FILE_TOO_LARGE`, GitHub's limit 429 + `Retry-After`. A zip symlink is refused whatever host the zip names; a root `SKILL.md` is a one-skill plugin.
-- **`CONSENT_REQUIRED` holds nothing and writes no audit row**, so the same call id can come back with `userApproved`. A tainted turn asks for every non-READ call, whatever was granted.
+- **`CONSENT_REQUIRED` holds nothing and writes no audit row**, so the same call id can come back with `userApproved`. A tainted turn asks for every non-READ call, whatever was granted, and for a READ call that could carry text to somebody else (a URL or free-text argument sent outside; `mayCarryTextOutside`) even on a connected, granted account, unless the seed says the platform itself is the only recipient (`readTools` minus `outsideReadTools`); unknown means ask.
 - **Vitest runs without decorator metadata here**, so a missing provider is invisible to the specs. After touching a module, compile and boot the module graph once (the recipe is in the runbook).
 - **The `PLUGIN_CALLS` hold is keyed by the call id** (`plugin-call:<callId>`) and settled on every path: consume on `OK`, release on anything else. No answer from auth-service means the tool does not run.
 - **Regexes over hostile input must be linear** (HTML, SSE, tool results). `html-to-text.utility.spec` times pathological pages.
@@ -190,3 +202,28 @@ Rules for anyone touching it:
 A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
 list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
 shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).
+
+## Platform connections proof kit (2026-12-23, ADR-324)
+
+Test code only, in `src/modules/__tests__/proof-kit`: a fake sign-in provider, a fake MCP server and `buildProofWorld()`, behind the
+real `SafeEgressManager` with an injected resolver and transport. **There is no production switch** that reaches a private address;
+never add one. Integration specs sit in `src/modules/__tests__/integration`. Steps:
+[skills/connect-a-platform-in-chat.md](../../skills/connect-a-platform-in-chat.md); vendor apps:
+[runbook-platform-app-setup](../../docs/11-runbooks/runbook-platform-app-setup.md).
+
+- `modules/connect-requests` (2026-12-23, K3): the in-chat "connect this platform first" card. `GET /plugins/connect-requests?conversationId=`, `POST /plugins/connect-requests/:id/decision {choice: CONNECT|NOT_NOW|NEVER_SUGGEST}` (owner always from the JWT, another user's id is 404), and the service-token routes `/internal/plugins/platforms/candidates` and `/internal/plugins/connect-requests[/:id/wait]`. One open request per user, platform and conversation (`pendingKey`). A request is CONNECTED when the install can run tools (read from the install; `ConnectSignInListener` also hears the OAuth callback). Settings `connections.*` (master switch `connections.autoSuggest`; the wait poll, catalog cache and the browser's card timings, served on `GET /plugins/connect-requests/timing`, are settings too; `connections.listMax` caps the connections screen). A platform that needs no account is never offered as a card. Guide: "Connect requests".
+
+## Run ledger (2026-12-23, K-FIX KA)
+
+`modules/run-ledger` makes a non-READ call run once per user request (key: user, run id, target, tool, ordinal). Rules:
+claim before the send and settle after; a replay or unknown outcome is answered, never re-sent; rows hold no arguments;
+expiry and waits are `runLedger.*` settings, never constants; a new write path in the invoke service must go through
+`guarded` so it is claimed. Guide: [service guide](../../docs/04-backend/service-guide-plugin.md) "The run ledger".
+
+- **Expired claims (N2):** clear them only with `deleteExpiredRunTool(key, now)` (rows expired at the caller's own `now`); never delete a run's rows
+  without the expiry condition. The owner row is lengthened by every further call of its loop (`extendOwner`). `runLedger.retentionMinutes` has a
+  derived minimum (`retention-floor.utility.ts`: largest stale time + a card lifetime + the longest call, rounded up; 19 today): never lower it.
+- **Unknown effect (N4):** a non-READ call that was sent and whose end is not known answers `PLUGIN_RUN_OUTCOME_UNKNOWN` and its claim is kept as
+  unknown, never as a failure; a failure that surely came before the send frees the claim. Executors say which with `ExecutionResult.effect`
+  (`CallEffect`); `EgressError.sent` is true only once the TLS connection was up.
+- **Zero retention (M8):** a consent request opened for a zero-retention call stores no `argsPreview`.

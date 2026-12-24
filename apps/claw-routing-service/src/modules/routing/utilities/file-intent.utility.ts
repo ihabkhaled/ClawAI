@@ -1,10 +1,12 @@
 import { generationRequestText } from '@claw/shared-utilities';
 import { trimEdgeCharacters } from '../../../common/utilities/edge-trim.utility';
 import {
+  FILE_INTENT_CODE_EXTENSION,
   FILE_INTENT_CREATE_VERBS,
   FILE_INTENT_DELIVERY_VERBS,
   FILE_INTENT_EXTENSION,
   FILE_INTENT_FOR_ME,
+  FILE_INTENT_LATE_NEGATIONS,
   FILE_INTENT_LEADING_FORMAT_WORDS,
   FILE_INTENT_LEADING_NAMED_FILE,
   FILE_INTENT_NEGATION_WINDOW,
@@ -15,7 +17,12 @@ import {
   FILE_INTENT_STRONG_WORDS,
   FILE_INTENT_WORD_EDGE_PUNCTUATION,
 } from '../constants/file-intent.constants';
+import { FILE_EXTRA_VERBS } from '../constants/file-format-aliases.constants';
 import type { FileIntentResult } from '../types/file-intent.types';
+import { describesItsContent, isOrdinaryChat } from './file-keyword-guard.utility';
+import { isFileMentionOnly } from './file-mention.utility';
+import { containsAny, findFormatMentions, hasTargetMarker } from './file-text.utility';
+import { normalizeFileText } from './file-normalize.utility';
 
 /**
  * Does this message ask for a FILE, or for text in the chat?
@@ -37,7 +44,26 @@ export function detectFileIntent(message: string): FileIntentResult {
   // generate a document"), a pasted document's body and a "save this as
   // context" command are never a file request (rules/57, ADR-127).
   const lower = generationRequestText(message).toLowerCase();
-  if (lower.length === 0) return { isFileRequest: false, reason: 'none' };
+  const text = normalizeFileText(lower);
+  if (lower.length === 0 || isFileMentionOnly(text) || isCancelledAfterwards(text)) {
+    return { isFileRequest: false, reason: 'none' };
+  }
+  const found = readKeywords(lower, text);
+  // The word lists see a verb and a format; the word classes see that both belong to a script.
+  const vetoed =
+    found.isFileRequest && !FILE_INTENT_CODE_EXTENSION.test(lower) && isOrdinaryChat(text);
+  return vetoed ? { isFileRequest: false, reason: 'none' } : found;
+}
+
+/** "PDF istemiyorum, buraya yaz": the only format named is the one refused. */
+function isCancelledAfterwards(text: string): boolean {
+  return (
+    containsAny(text, FILE_INTENT_LATE_NEGATIONS) &&
+    new Set(findFormatMentions(text).map((mention) => mention.format)).size <= 1
+  );
+}
+
+function readKeywords(lower: string, text: string): FileIntentResult {
   const words = tokenize(lower);
   const negated = negatedIndexes(words);
   const indexesOf = (list: readonly string[]): number[] =>
@@ -50,7 +76,11 @@ export function detectFileIntent(message: string): FileIntentResult {
   const strongAt = indexesOf(FILE_INTENT_STRONG_WORDS);
   const soft = indexesOf(FILE_INTENT_SOFT_WORDS).length > 0;
   const deliverAt = indexesOf(FILE_INTENT_DELIVERY_VERBS);
-  const verbAt = [...indexesOf(FILE_INTENT_CREATE_VERBS), ...deliverAt];
+  const verbAt = [
+    ...indexesOf(FILE_INTENT_CREATE_VERBS),
+    ...indexesOf(FILE_EXTRA_VERBS),
+    ...deliverAt,
+  ];
   // "zip" is both a format and a verb; one token cannot be both halves of the
   // pair, or "zip codes in cairo" is a file request.
   const strong = strongAt.length > 0;
@@ -60,7 +90,8 @@ export function detectFileIntent(message: string): FileIntentResult {
   const leadingStrong =
     leadingWord !== undefined &&
     !negated.has(0) &&
-    (FILE_INTENT_LEADING_FORMAT_WORDS.includes(stripPunctuation(leadingWord)) ||
+    ((FILE_INTENT_LEADING_FORMAT_WORDS.includes(stripPunctuation(leadingWord)) &&
+      describesItsContent(text)) ||
       opensWithNamedFile(words));
 
   if (FILE_INTENT_QUESTION.test(lower) && !FILE_INTENT_FOR_ME.test(lower)) {
@@ -70,9 +101,22 @@ export function detectFileIntent(message: string): FileIntentResult {
   if (extension) return { isFileRequest: true, reason: 'extension' };
   if (strong && strongWithVerb) return { isFileRequest: true, reason: 'strong_word_with_verb' };
   if (leadingStrong) return { isFileRequest: true, reason: 'leading_strong_word' };
-  return soft && deliver
-    ? { isFileRequest: true, reason: 'soft_word_with_delivery_verb' }
+  if (soft && deliver) return { isFileRequest: true, reason: 'soft_word_with_delivery_verb' };
+  return asksByNativeName(text, verbAt.length > 0)
+    ? { isFileRequest: true, reason: 'format_alias' }
     : { isFileRequest: false, reason: 'none' };
+}
+
+/**
+ * A format named in another language ("حولها لوورد", "eine Exceltabelle"), with a verb or a target
+ * marker. English names are left to the lists above. A negated message never counts.
+ */
+function asksByNativeName(text: string, hasVerb: boolean): boolean {
+  if (containsAny(text, FILE_INTENT_NEGATIONS)) return false;
+  const verb = hasVerb || containsAny(text, FILE_EXTRA_VERBS);
+  return findFormatMentions(text).some(
+    (mention) => mention.native && !mention.soft && (verb || hasTargetMarker(text, mention)),
+  );
 }
 
 /**

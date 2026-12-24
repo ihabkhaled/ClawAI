@@ -312,6 +312,64 @@ describe('useComposerAttachments', () => {
   });
 });
 
+describe('useComposerAttachments — a file the schema refuses before any upload', () => {
+  beforeEach(() => {
+    mockUpload.mockReset();
+    mockProgress = null;
+  });
+
+  function mount(): ReturnType<
+    typeof renderHook<ReturnType<typeof useComposerAttachments>, unknown>
+  > {
+    return renderHook(
+      () =>
+        useComposerAttachments({
+          selectedFileIds: [],
+          onChange: stateSink([]).onChange,
+          disabled: false,
+        }),
+      { wrapper: makeWrapper() },
+    );
+  }
+
+  // The chip used to say "Not supported: This file type cannot be attached: File must be at most
+  // 50 MB" (an English sentence in every language, and the wrong reason: the type was fine).
+  it('says a file over the size limit is too large, in the user language, never "type not supported"', () => {
+    vi.mocked(showToast.error).mockClear();
+    const { result } = mount();
+    const big = new File([new Uint8Array(10)], 'scan.pdf', { type: 'application/pdf' });
+    Object.defineProperty(big, 'size', { value: 60 * 1024 * 1024 });
+
+    act(() => {
+      result.current.ingestFiles([big]);
+    });
+
+    expect(mockUpload).not.toHaveBeenCalled();
+    expect(result.current.uploads[0]).toEqual(
+      expect.objectContaining({
+        state: ComposerAttachmentState.Failed,
+        reason: 'mediaUi.attachmentState.tooLargeReason',
+      }),
+    );
+    const shown = JSON.stringify(vi.mocked(showToast.error).mock.calls);
+    expect(shown).toContain('mediaUi.attachmentState.tooLargeReason');
+    expect(shown).not.toContain('50 MB');
+  });
+
+  it('says an empty file is empty, not unsupported', () => {
+    const { result } = mount();
+    act(() => {
+      result.current.ingestFiles([new File([], 'blank.txt', { type: 'text/plain' })]);
+    });
+    expect(result.current.uploads[0]).toEqual(
+      expect.objectContaining({
+        state: ComposerAttachmentState.Failed,
+        reason: 'mediaUi.attachmentState.emptyReason',
+      }),
+    );
+  });
+});
+
 describe('useComposerAttachments — cap, concurrency and tiles', () => {
   beforeEach(() => {
     mockUpload.mockReset();

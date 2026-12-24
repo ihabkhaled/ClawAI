@@ -69,11 +69,7 @@ describe('ImageGenerationProgressPanel', () => {
   it('disables the interrupt button while cancelling', () => {
     const onCancel = vi.fn();
     render(
-      <ImageGenerationProgressPanel
-        progress={buildEnvelope()}
-        onCancel={onCancel}
-        isCancelling
-      />,
+      <ImageGenerationProgressPanel progress={buildEnvelope()} onCancel={onCancel} isCancelling />,
     );
     const button = screen.getByLabelText('runtimeProgress.image.interrupt');
     expect(button).toBeDisabled();

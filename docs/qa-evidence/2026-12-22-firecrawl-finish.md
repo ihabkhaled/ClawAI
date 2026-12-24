@@ -33,4 +33,4 @@ The Firecrawl browser image never relaunches a dead Chromium: `/health` answers 
 
 ## Open gaps
 
-L05 is NOT_RUN and L08 is FAIL. Followed up on production the same day (v1.323.12): the five caps were live, seven of eight real pages were read, and the first nightly run finished 500 of 500 (298 readable). L08 failed after 20 minutes: the API froze on a 17 MB sitemap, so the tier was switched off again. The fix is in [2026-12-22-firecrawl-freeze.md](2026-12-22-firecrawl-freeze.md).
+L05 is NOT_RUN and L08 is FAIL. Followed up on production the same day (v1.323.12): the five caps were live, seven of eight real pages were read, and the first nightly run finished 500 of 500 (298 readable). L08 failed after 20 minutes: the API froze on a 17 MB sitemap, so the tier was switched off again. The fix is in [2026-12-22-firecrawl-freeze.md](2026-12-22-firecrawl-freeze.md). With it live (v1.323.13) the tier was switched on again and held for 75 minutes of load.

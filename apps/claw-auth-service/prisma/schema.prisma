@@ -573,6 +573,9 @@ model TokenUsageLedger {
   totalTokens    Int      @default(0) @map("total_tokens")
   requestCount   Int      @default(0) @map("request_count")
   modelBreakdown Json?    @map("model_breakdown")
+  /// Tokens given back for file tries that failed on our side (ADR-319). `totalTokens` is already net of them,
+  /// so an older image that never reads this column still shows what the user really used.
+  refundedTokens Int      @default(0) @map("refunded_tokens")
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
@@ -841,6 +844,8 @@ enum PlanFeatureKey {
   CONTEXT_PACKS
   /// AI-written files (F3d, ADR-110). Exports of existing answers never count.
   FILE_GENERATION
+  /// One file made without AI: convert, edit, trim, merge or zip. A count per UTC day, no tokens.
+  FILE_TRANSFORM
   /// One plugin or MCP tool call (plugins-and-mcp-design.md section 5). Reserved by plugin-service per invoke.
   PLUGIN_CALLS
   /// One Thread generation job (ADR-242), capped by the plan's two Thread columns; it has no feature rule.
@@ -888,6 +893,14 @@ enum FeatureUsageState {
   RESERVED
   CONSUMED
   RELEASED
+}
+
+/// Why a hold was given back although the work did not fail. A failed run has no reason.
+enum FeatureReleaseReason {
+  /// Another hold counts the file instead.
+  HANDED_OVER
+  /// The user stopped it.
+  CANCELLED
 }
 
 enum WeightedUsageState {
@@ -985,13 +998,53 @@ model FeatureUsageRecord {
   consumedAt DateTime?         @map("consumed_at")
   releasedAt DateTime?         @map("released_at")
 
+  /// Null on a released hold: the run failed, which counts towards `auth.fileFailuresPerHour`.
+  releaseReason  FeatureReleaseReason? @map("release_reason")
+  /// The run that holds it, and until when it is known to be alive. Null: the caller asked for no lease.
+  leaseOwner     String?               @map("lease_owner")
+  leaseExpiresAt DateTime?             @map("lease_expires_at")
+
+  /// Why a released hold ended: a release cause or an error code (`FILE_TRY_END_CODES`). Null: the caller said nothing.
+  releaseCode String? @map("release_code")
+  /// The refund of the model tokens of this try (ADR-319). Null: none owed. PENDING: owed, not finished.
+  /// DONE: recorded. CAPPED: owed, withheld by `auth.fileTryRefundsPerHour`. Plain text, so an older image reads it.
+  tryRefundState    String?   @map("try_refund_state")
+  tryRefundAt       DateTime? @map("try_refund_at")
+  tryRefundAttempts Int       @default(0) @map("try_refund_attempts")
+
   // Makes reservation idempotent per request — a retried request reuses its
   // reservation instead of burning a second trial.
   @@unique([userId, feature, requestId])
   @@index([userId, feature, periodKey, state])
   // Admin analytics: tools delivered in a time window.
   @@index([state, consumedAt])
+  // The sweep that finishes the refunds still owed.
+  @@index([tryRefundState, releasedAt])
   @@map("feature_usage_records")
+}
+
+/// One model call made for a file try, as the token quota counted it (ADR-319). Written only for a call that names a
+/// charge id; a refund gives back exactly these tokens once, to the windows they were counted in. The row is kept
+/// after the refund, so the usage page can show it.
+model TokenCallCharge {
+  id           String    @id @default(cuid())
+  userId       String    @map("user_id")
+  /// The request id of the call (`filetry:<message>:<regenerate>:<call>`), also the id of its credit hold.
+  chargeId     String    @map("charge_id") @db.VarChar(200)
+  inputTokens  Int       @map("input_tokens")
+  outputTokens Int       @map("output_tokens")
+  totalTokens  Int       @map("total_tokens")
+  /// The UTC day, ISO week and month the tokens were counted in. A refund never moves a later period.
+  ledgerDate   String    @map("ledger_date")
+  dayKey       String    @map("day_key")
+  weekKey      String    @map("week_key")
+  monthKey     String    @map("month_key")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  refundedAt   DateTime? @map("refunded_at")
+
+  @@index([userId, chargeId])
+  @@index([createdAt])
+  @@map("token_call_charges")
 }
 
 /// User-selected aggregate credit ceiling for one Threads generation job.
@@ -1083,6 +1136,11 @@ model WeightedUsageRecord {
   weightedTokens          Int                @default(0) @map("weighted_tokens")
   estimatedCostMicroUsd   BigInt             @default(0) @map("estimated_cost_micro_usd")
   actualCostMicroUsd      BigInt?            @map("actual_cost_micro_usd")
+  // Media margin (rule 76, setting auth.mediaMarginBps). actual_cost_micro_usd stays the VENDOR cost; the two
+  // columns below are written only on a margin call: the margin that was applied (basis points) and the amount
+  // the user was charged for the call. NULL = no margin was applied (text, voice, every older row).
+  mediaMarginBps          Int?               @map("media_margin_bps")
+  chargedMicroUsd         BigInt?            @map("charged_micro_usd")
   currency                String             @default("USD")
   state                   WeightedUsageState @default(RESERVED)
   // UTC period keys: YYYY-MM-DD, ISO week (YYYY-Www), YYYY-MM.
@@ -1380,6 +1438,27 @@ model CreditLedgerEntry {
   @@index([userId, occurredAt])
   @@index([reservationId])
   @@map("credit_ledger_entries")
+}
+
+/// A settle that arrived after the sweeper gave its hold back. One row per reservation; the outbox and the admin's list of what was not fully booked.
+model CreditLateSettle {
+  id                String    @id @default(cuid())
+  reservationId     String    @unique @map("reservation_id")
+  userId            String    @map("user_id")
+  /// PENDING, BOOKED or SHORT (text, not an enum).
+  state             String    @default("PENDING")
+  actualMicroUsd    BigInt    @map("actual_micro_usd")
+  chargedMicroUsd   BigInt    @default(0) @map("charged_micro_usd")
+  shortfallMicroUsd BigInt    @default(0) @map("shortfall_micro_usd")
+  attempts          Int       @default(0)
+  lastErrorCode     String?   @map("last_error_code")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+  bookedAt          DateTime? @map("booked_at")
+
+  @@index([state, createdAt])
+  @@index([userId])
+  @@map("credit_late_settles")
 }
 
 /// A purchasable top-up SKU. The row itself carries no money — every price lives

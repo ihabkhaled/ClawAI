@@ -1,5 +1,9 @@
 import { type Logger } from '@nestjs/common';
-import { BusinessException, PickedModelFailedException } from '../../../common/errors';
+import {
+  BusinessException,
+  FileStillRunningError,
+  PickedModelFailedException,
+} from '../../../common/errors';
 import type { LlmResponse, MessageRoutedData, ThreadSettings } from '../types/execution.types';
 import type {
   CandidateChainState,
@@ -357,7 +361,8 @@ export class CandidateChainManager {
     try {
       return await this.runCandidateInner(args);
     } catch (error: unknown) {
-      if (error instanceof BusinessException && error.code === 'STREAM_CANCELLED') {
+      const isWaiting = error instanceof FileStillRunningError;
+      if (isWaiting || (error instanceof BusinessException && error.code === 'STREAM_CANCELLED')) {
         throw error;
       }
       this.emitCandidateFailure(
@@ -397,7 +402,9 @@ export class CandidateChainManager {
     const escalation = await this.review.maybeEscalateFastPath(
       response,
       args.candidate,
-      args.context,
+      // What the first answer read, search-first results and its "already searched" mark included, so no second
+      // search is paid for; only the fast path's citation trim is undone.
+      { ...args.executionContext, workspaceCitations: args.context.workspaceCitations },
       args.payload,
       args.executionOptions,
       args.threadSettings,

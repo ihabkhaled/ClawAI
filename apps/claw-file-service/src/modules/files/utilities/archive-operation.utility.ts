@@ -10,9 +10,24 @@ import {
 } from '../constants/archive-formats.constants';
 import { ARCHIVE_ENCRYPTED_ERROR_CODE } from '../constants/zip-expansion.constants';
 import type {
+  ArchiveChildFile,
+  ArchiveNamedFile,
   ArchiveOperationRequest,
   ArchiveOperationResult,
 } from '../types/archive-operation.types';
+
+export function namedFile({ id, filename }: ArchiveChildFile): ArchiveNamedFile {
+  return { fileId: id, filename };
+}
+
+/** What an opened archive holds, when it was asked for. */
+export function listed(
+  { withFiles }: ArchiveOperationRequest,
+  files: readonly ArchiveChildFile[],
+  limit: number,
+): Pick<ArchiveOperationResult, 'files'> {
+  return withFiles === true ? { files: files.slice(0, limit).map(namedFile) } : {};
+}
 
 /** The answer every step starts from: nothing made, nothing proven. */
 export function emptyArchiveResult(sourceFilename: string): ArchiveOperationResult {

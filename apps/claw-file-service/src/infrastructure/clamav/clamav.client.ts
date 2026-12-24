@@ -24,6 +24,7 @@ import { ClamScanOutcome } from '../../common/enums/clam-scan-outcome.enum';
 import {
   clamErrorCode,
   computeClamBackoffMs,
+  isNeverConnected,
   isTransientClamError,
   sendInstream,
   sendInstreamStream,
@@ -63,6 +64,7 @@ export class ClamavClient {
     const failFast = startedAt < this.failFastUntilMs;
     let attempt = 0;
     let lastCode = 'UNKNOWN';
+    let isNeverReached = true;
 
     for (;;) {
       attempt += 1;
@@ -82,6 +84,7 @@ export class ClamavClient {
         return this.interpret(reply);
       } catch (error: unknown) {
         lastCode = clamErrorCode(error);
+        isNeverReached &&= isNeverConnected(error);
         const elapsed = Date.now() - startedAt;
         const remaining = CLAMAV_SCAN_DEADLINE_MS - elapsed;
         if (failFast || !isTransientClamError(error) || remaining <= 0) {
@@ -105,6 +108,7 @@ export class ClamavClient {
       clean: false,
       outcome: ClamScanOutcome.UNAVAILABLE,
       reason: ANTIVIRUS_UNAVAILABLE_REASON,
+      ...(isNeverReached ? { neverReached: true } : {}),
     };
   }
 

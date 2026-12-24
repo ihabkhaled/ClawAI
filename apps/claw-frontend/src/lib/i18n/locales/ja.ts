@@ -19,6 +19,8 @@ import { deepResearchPlanJa } from './deep-research-plan/ja';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessJa } from './feature-access/ja';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
+import { fileStudioJa } from './file-studio/ja';
+import { harnessStageJa } from './harness-stage/ja';
 import { highlightPlansJa } from './highlight-plans/ja';
 import { highlightsJa } from './highlights/ja';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -35,6 +37,8 @@ import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translat
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
 import { platformModelsJa } from './platform-models/ja';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
+import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
+import { PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS } from './plugin-connection-categories-translations';
 import { PLUGIN_CONSENT_TRANSLATIONS } from './plugin-consent-translations';
 import { PLUGIN_IMPORT_TRANSLATIONS } from './plugin-import-translations';
 import { PLUGIN_OAUTH_TRANSLATIONS } from './plugin-oauth-translations';
@@ -70,12 +74,15 @@ import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
+import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
+import { videoProjectJa } from './video-project/ja';
 
 export const ja: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.ja,
   pluginsAdminCatalog: PLUGINS_ADMIN_CATALOG_TRANSLATIONS.ja,
   pluginChat: PLUGIN_CHAT_TRANSLATIONS.ja,
   pluginConsent: PLUGIN_CONSENT_TRANSLATIONS.ja,
+  pluginConnect: PLUGIN_CONNECT_TRANSLATIONS.ja,
   threadTime: THREAD_TIME_TRANSLATIONS.ja,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.ja,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.ja,
@@ -88,6 +95,7 @@ export const ja: TranslationDictionary = {
   pluginImport: PLUGIN_IMPORT_TRANSLATIONS.ja,
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.ja,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.ja,
+  pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.ja,
   featureAccess: featureAccessJa,
   deepResearchPlan: deepResearchPlanJa,
   platformModels: platformModelsJa,
@@ -149,6 +157,7 @@ export const ja: TranslationDictionary = {
     brandName: 'ClawAI',
     brandTagline: 'AI オーケストレーション',
     brandVersion: 'ClawAI v{version}',
+    allRightsReserved: '全著作権所有。',
     select: '選択してください',
     download: 'ダウンロード',
     noDataAvailable: '利用可能なデータがありません',
@@ -497,6 +506,7 @@ export const ja: TranslationDictionary = {
   },
   chat: {
     fileLibrary: FILE_LIBRARY_TRANSLATIONS.ja,
+    fileCard: fileStudioJa,
     credit: {
       modelBadge: 'クレジットを消費',
       badgeLabel: 'クレジット',
@@ -736,6 +746,9 @@ export const ja: TranslationDictionary = {
       monthlyTokensTitle: '今月のトークンを使い切りました',
       monthlyTokensBody:
         '1か月あたりのトークン枠を使い切りました。翌月の開始時にリセットされます。今すぐ上位プランに変更することもできます。',
+      planUsageTitle: '今月の利用上限に達しました',
+      planUsageBody:
+        'ご利用プランの今月の利用上限に達しました。翌月の開始時にリセットされます。今すぐ上位プランに変更することもできます。',
       dailyChatsTitle: '本日の新規チャット数の上限に達しました',
       dailyChatsBody:
         'ご利用のプランでは1日に開始できる会話数が決まっています。既存のスレッドで続けるか、上位プランに変更してください。',
@@ -1290,6 +1303,7 @@ export const ja: TranslationDictionary = {
       dailyTokenLimitExceeded: '1日のトークン上限を超えました。',
       weeklyTokenLimitExceeded: '週間トークン上限を超えました。',
       monthlyTokenLimitExceeded: '月間トークン上限を超えました。',
+      planUsageLimitReached: 'ご利用プランの月間利用上限に達しました。',
       dailyChatLimitExceeded: '1日のチャットスレッド上限を超えました。',
       dailyMessageLimitExceeded: '1日のメッセージ上限を超えました。',
       workspaceConnectionLimitExceeded: 'ワークスペース接続の上限に達しました。',
@@ -1343,6 +1357,14 @@ export const ja: TranslationDictionary = {
     provenanceLatency: 'レイテンシ',
     provenanceInputTokens: '入力トークン',
     provenanceOutputTokens: '出力トークン',
+    provenanceRunInputTokens: '入力トークン（リクエスト全体）',
+    provenanceRunOutputTokens: '出力トークン（リクエスト全体）',
+    provenanceRunSteps: 'モデルのステップ数',
+    provenanceLastStepInputTokens:
+      '入力トークン（最後のステップ、モデルのウィンドウに入っていた量）',
+    provenanceLastStepOutputTokens: '出力トークン（最後のステップ）',
+    provenanceRunNote:
+      '各ステップで会話全体をモデルに再送するため、リクエスト全体の合計は最後のステップより大きくなります。',
     provenanceEstimatedCost: '推定コスト',
     provenanceRoutingMode: 'ルーティング モード',
     provenanceFallbackUsed: 'フォールバックが使用されました',
@@ -1391,10 +1413,22 @@ export const ja: TranslationDictionary = {
       paintingOn: '塗りオン',
       paintingOff: '塗りオフ',
       refusal: {
-        title: 'マスク編集は適用されませんでした',
+        title: '何も作成されませんでした',
         invalid: 'マスクが画像と一致しません。描き直してから送信してください。',
         notSupported:
           '選択したモデルは画像の一部だけを編集できません。マスクに対応した画像編集モデルを選ぶか、マスクなしで送信してください。',
+        tooMany:
+          'このモデルが使える画像は最大 {max} 枚です。何枚か外してからもう一度送信してください。',
+        tooManyNoMax:
+          'このモデルが使える枚数を超える画像が添付されています。何枚か外してからもう一度送信してください。',
+        picturesOff: '画像の生成は現在オフになっています。しばらくしてからもう一度お試しください。',
+        contentNotAllowed:
+          'このリクエストは当社が作成しない内容を求めています。実在の人物に関する性的な内容、または未成年者に関する性的・虐待的・搾取的な内容です。',
+        contentCheckUnavailable:
+          '現在、安全チェックを利用できないため、何も開始されず、料金も発生していません。しばらくしてからもう一度お試しください。',
+        afterResultTitle: 'リクエストの一部のみが作成されました',
+        afterResultUnavailable:
+          '現在、安全チェックを利用できないため、残りは開始されませんでした。作成済みのものは下にあります。しばらくしてからもう一度お試しください。',
       },
     },
     attachFiles: 'ファイルを添付',
@@ -1571,6 +1605,9 @@ export const ja: TranslationDictionary = {
     fileLimitTitle: '本日の AI ファイル上限に達しました',
     fileLimitBody:
       '本日はプランの AI 作成ファイル {limit} 件のうち {used} 件を使用しました。上限は明日リセットされます。回答のダウンロードは引き続き利用でき、上位プランでは上限が上がります。',
+    fileTaskLimitTitle: '本日のファイル作業の上限に達しました',
+    fileTaskLimitBody:
+      'プランの本日のファイル作業 {limit} 件のうち {used} 件を使用しました（ファイルの変換・圧縮・展開。AI は使いません）。上限は明日リセットされ、上位プランでは上限が上がります。',
     exportAnswer: '形式を選んでダウンロード',
     exportFailed: 'この回答をエクスポートできませんでした。もう一度お試しください。',
     expandAnswer: '拡大',
@@ -2644,6 +2681,14 @@ export const ja: TranslationDictionary = {
     userUsageCreditsMonth: '月',
     userUsageCreditsConsumed: '消費額',
     userUsageCreditsEntries: '台帳の記録数',
+    userUsageCostHeading: '今月のプロバイダー費用',
+    userUsageCostSpent: '実際の費用',
+    userUsageCostCeiling: 'プランの上限',
+    userUsageCostNoCeiling: '上限なし',
+    userUsageCostPlan: 'プラン: {plan}',
+    userUsageCostNoPlan: 'このアカウントにはプランの上限が適用されません。',
+    userUsageCostNote:
+      '今月1日（UTC）以降の確定したプロバイダー呼び出し。ユーザー自身のクレジットで支払われた呼び出しは含まれません。',
     userStatisticsGeneratedAt: '{timestamp} 時点の計測',
     userSubscriptionAction: 'サブスクリプションと請求',
     userSubscriptionDialogTitle: 'サブスクリプションと請求',
@@ -5098,6 +5143,7 @@ export const ja: TranslationDictionary = {
   adminCredit: ADMIN_CREDIT_TRANSLATIONS.ja.admin,
   researchProviderTemplates: RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS.ja,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.ja,
+  harnessStage: harnessStageJa,
   narration: NARRATION_TRANSLATIONS.ja,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.ja,
   researchProviderEdit: RESEARCH_PROVIDER_EDIT_TRANSLATIONS.ja,
@@ -5115,6 +5161,7 @@ export const ja: TranslationDictionary = {
   highlightPlans: highlightPlansJa,
   highlights: highlightsJa,
   speechCosts: speechCostsJa,
+  videoProject: videoProjectJa,
   live: LIVE_TRANSLATIONS.ja,
   mediaUi: MEDIA_UI_TRANSLATIONS.ja,
   smartRouterAdmin: SMART_ROUTER_ADMIN_TRANSLATIONS.ja,
@@ -5277,7 +5324,7 @@ export const ja: TranslationDictionary = {
     form: {
       monthlyFairUseCeiling: '月間フェアユース上限（マイクロUSD）',
       monthlyFairUseCeilingHelp:
-        'ローカルモデルを含むすべてのプロバイダーでの月間総支出の上限。マイクロUSD 単位（1,000,000 = $1.00）。上限なしにする場合は空欄にします。これはコネクタークレジットではありません。クレジットは下の「価格に対する割合」で決まります。',
+        'このプランのユーザー1人あたりの、AIプロバイダーへの実際の支出の月間上限。マイクロUSD 単位（1,000,000 = $1.00）。上限に達したユーザーは、トークンが残っていても翌月まで利用できません。上限なしにする場合は空欄にします。これはコネクタークレジットではありません。クレジットは下の「価格に対する割合」で決まります。',
       paygCreditPercent: 'コネクタークレジット率（ベーシスポイント）',
       paygCreditPercentHelp:
         'このプランの月額料金のうちコネクタークレジットに変換される割合。3000 = 30%。料金が $0 のプランは、率にかかわらずクレジットを付与しません。',
@@ -5340,6 +5387,10 @@ export const ja: TranslationDictionary = {
       orchestrationLabsHint:
         '高度なマルチモデル ワークフローです。それぞれ、ユーザーのロールに対応する権限も別途付与する必要があります。',
       unlimitedPlaceholder: '無制限',
+      maxFileGenerationsPerDay: '1日あたりのAI作成ファイル数',
+      maxFileTransformsPerDay: '1日あたりのファイル変換・編集回数',
+      filesPerDayHint: '空欄はプラットフォームの既定値を使います。0 でオフになります。',
+      filesPerDayInvalid: '0 から 100000 の整数を入力するか「無制限」を選んでください。',
       submitting: '保存中...',
       submitCreate: 'プランの作成',
       submitUpdate: '変更を保存',
@@ -5744,6 +5795,7 @@ export const ja: TranslationDictionary = {
         IMAGE: '画像',
         VIDEO: '動画',
         FILE_GENERATION: 'ファイル生成',
+        FILE_TRANSFORM: 'ファイルの変換と編集',
         CODING_AGENT: 'コーディングエージェント',
         WORKSPACE_ACTION: 'ワークスペース操作',
         ROUTING: 'ルーティング',
@@ -5961,7 +6013,8 @@ export const ja: TranslationDictionary = {
       error: '使用状況を読み込めませんでした。',
       empty: '使用状況はまだ記録されていません。',
       usedOfLimit: '{used}/{limit}',
-      usedUnlimited: '{used} 中古',
+      usedUnlimited: '{used} 使用済み',
+      refunded: USAGE_REFUND_TRANSLATIONS.ja,
     },
     features: {
       title: '含まれる機能',
@@ -5977,6 +6030,7 @@ export const ja: TranslationDictionary = {
       MEMORY: 'メモリ',
       CONTEXT_PACKS: 'コンテキスト パック',
       FILE_GENERATION: 'AI が作成したファイル',
+      FILE_TRANSFORM: 'ファイルの変換と編集',
       PLUGIN_CALLS: 'プラグイン呼び出し',
       THREAD_GENERATION: '作成した Thread',
       DEEP_RESEARCH: 'ディープリサーチ',
@@ -6072,7 +6126,6 @@ export const ja: TranslationDictionary = {
       github: 'GitHub リポジトリ',
       documentation: 'ドキュメント',
       getStartedHeading: '始めましょう',
-      copyright: '© {year} ClawAI · v{version}',
       socialX: 'X',
       socialLinkedin: 'LinkedIn',
       socialDiscord: '不和',
@@ -6291,7 +6344,7 @@ export const ja: TranslationDictionary = {
       enterprise: {
         eyebrow: 'ローカルファーストでプライベート',
         title: '自前のハードウェアで動かす',
-        body: 'ClawAI は Apache-2.0 ライセンスのオープンソースで、自社のサーバー上で動作します。Ollama や llama.cpp で提供するローカルモデルと、すべてのリクエストを自分が管理するハードウェア上に留める「ローカルのみ」ルーティングモードを備えています。組織向けには、プライベート導入の範囲を一緒に決めることもできます。',
+        body: 'ClawAI のソースコードは無料で利用・セルフホストできますが、販売はできません。自社のサーバー上で動作します。Ollama や llama.cpp で提供するローカルモデルと、すべてのリクエストを自分が管理するハードウェア上に留める「ローカルのみ」ルーティングモードを備えています。組織向けには、プライベート導入の範囲を一緒に決めることもできます。',
         point1Title: 'サーバー上で実行',
         point1Body:
           'ファイアウォールの背後にあるデータ センターまたはプライベート クラウドに展開され、チームによって管理されます。',
@@ -6401,7 +6454,7 @@ export const ja: TranslationDictionary = {
           'は、すでに参加している会話内の画像を説明し、それを生成したプロンプトとともにスレッドに戻します。',
         fileGenName: 'ファイルとドキュメントの生成',
         fileGenDesc:
-          'は、回答を PDF、DOCX、CSV、HTML、Markdown、TXT、または JSON としてエクスポートします。',
+          '新しいファイルの作成、手元のファイルの変換や編集、回答の PDF、DOCX、XLSX、PPTX、HTML、Markdown、TXT、ZIP への書き出しができます。',
       },
       architecture: {
         title: '1 つのモノリスではなく、独立したサービスとして構築',

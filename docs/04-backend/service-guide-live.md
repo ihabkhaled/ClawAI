@@ -25,18 +25,20 @@ design (about 7-12 s).
 
 ## Modules (`src/modules`)
 
-| Module        | Owns                                                                                                                                                                                      |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| sources       | URL resolve (platform registry, HLS, fixture), Twitch server-pull resolver, SSRF guard with pinned DNS (host or host-suffix pin), HLS fetcher, same-origin HLS proxy, fixture broadcaster |
-| processing    | one run per processing key; DB lease with generation fence (`run-coordinator`, `fenced-run-writer`); reconciler (claims expired leases); worker; summary, translation and vision managers |
-| realtime      | SSE stream, Redis event bus and replay buffer (`Last-Event-ID`)                                                                                                                           |
-| sessions      | viewer sessions, presence, heartbeat, coverage, reaper, `sendBeacon` close, usage                                                                                                         |
-| billing       | free seconds, 60 s blocks, fixed-price PAYG through auth-service, grace                                                                                                                   |
-| history       | paginated history, feed within coverage, versions, export (PDF, Markdown, TXT)                                                                                                            |
-| enhance       | user-picked model rewrite of one card, estimate first                                                                                                                                     |
-| deletion      | history deletion, `user.deleted` consumer, orphan-run sweeper                                                                                                                             |
-| admin, policy | overview, stop a run, versioned policy (`LivePolicyVersion`), rollback                                                                                                                    |
-| highlights    | Highlight Studio: 16 global sub-modules, `contracts/` and `shared/`. Built 2026-11-29/30 (routes, engine, all stages, billing, delivery, YouTube); seeded off, not live (ADR-237)         |
+| Module           | Owns                                                                                                                                                                                      |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| sources          | URL resolve (platform registry, HLS, fixture), Twitch server-pull resolver, SSRF guard with pinned DNS (host or host-suffix pin), HLS fetcher, same-origin HLS proxy, fixture broadcaster |
+| processing       | one run per processing key; DB lease with generation fence (`run-coordinator`, `fenced-run-writer`); reconciler (claims expired leases); worker; summary, translation and vision managers |
+| realtime         | SSE stream, Redis event bus and replay buffer (`Last-Event-ID`)                                                                                                                           |
+| sessions         | viewer sessions, presence, heartbeat, coverage, reaper, `sendBeacon` close, usage                                                                                                         |
+| billing          | free seconds, 60 s blocks, fixed-price PAYG through auth-service, grace                                                                                                                   |
+| history          | paginated history, feed within coverage, versions, export (PDF, Markdown, TXT)                                                                                                            |
+| enhance          | user-picked model rewrite of one card, estimate first                                                                                                                                     |
+| deletion         | history deletion, `user.deleted` consumer, orphan-run sweeper                                                                                                                             |
+| admin, policy    | overview, stop a run, versioned policy (`LivePolicyVersion`), rollback                                                                                                                    |
+| highlights       | Highlight Studio: 16 global sub-modules, `contracts/` and `shared/`. Built 2026-11-29/30 (routes, engine, all stages, billing, delivery, YouTube); seeded off, not live (ADR-237)         |
+| platform-media   | Hands audio or video of a public platform link back as a file (ADR-320); see the last section                                                                                             |
+| tunable-settings | The admin settings of `platform-media` (rule 76)                                                                                                                                          |
 
 **A run never stays alive with nothing to do it** (2026-12-03). When no worker can be built for a claimed run, the
 reconciler ends it `FAILED` with a safe reason (`STOPPED` if it was already stopping). Each pass also moves a live run
@@ -61,6 +63,7 @@ older than 60 s that no open session holds to `STOPPING`. Detail: the architectu
 | `DELETE /history`, `DELETE /history/:id`                                | delete history; financial rows stay                                        |
 | `GET /admin/overview`, `POST /admin/runs/:runId/stop`                   | staff: live runs, lag, money; stop one run                                 |
 | `GET /admin/policy`, `PUT /admin/policy`, `POST /admin/policy/rollback` | versioned policy                                                           |
+| `/admin/tunable-settings` (`GET`, `PUT` and `DELETE` a key, history)    | admin settings of platform media                                           |
 
 Full request and response shapes: [architecture section 9](../03-architecture/live-intelligence-architecture.md).
 
@@ -827,6 +830,31 @@ writes only), shown on the job page with the existing "not on your channel" mess
 processed recording of the stored channel with a length is listed. A channel that cannot stream live answers an empty
 page with `liveStreamingNotEnabled: true`.
 
+**Spaced scheduled publishing
+([ADR-313](../13-adr/adr-313-highlight-spaced-scheduled-publishing.md), 2026-12-22: built and unit-tested, not deployed).**
+`POST /api/v1/highlights/clips/:id/publications` and `jobs/:id/publications` take an optional
+`schedule: { startAt, gapMinutes, times?: [{ clipId, publishAt }] }`, and every publication view carries
+`publishAt: string | null`. Migration `20261222100000_highlight_publication_schedule` (additive) adds `publish_at`,
+`schedule_gap_minutes`, `schedule_hash` and an index on `(account_id, publish_at)` to `highlight_publications`.
+
+| Refusal (400, nothing queued)      | When                                                                   |
+| ---------------------------------- | ---------------------------------------------------------------------- |
+| `HIGHLIGHT_SCHEDULE_NEEDS_PUBLIC`  | The visibility is not `PUBLIC`                                         |
+| `HIGHLIGHT_SCHEDULE_GAP_TOO_LARGE` | `gapMinutes` or a consecutive gap above `youtubeScheduleMaxGapMinutes` |
+| `HIGHLIGHT_SCHEDULE_GAP_TOO_SMALL` | Two times of the request less than a minute apart                      |
+| `HIGHLIGHT_SCHEDULE_IN_PAST`       | The earliest time is nearer than `youtubeScheduleMinLeadMinutes`       |
+| `HIGHLIGHT_SCHEDULE_TOO_FAR`       | The start or the earliest time is beyond `youtubeScheduleMaxDaysAhead` |
+| `HIGHLIGHT_SCHEDULE_TIME_TAKEN`    | A time is less than a minute from one pending on the same channel      |
+
+Optional policy settings: `youtubeScheduleMaxGapMinutes` (60, range 1 to 60), `youtubeScheduleMinLeadMinutes` (15),
+`youtubeScheduleLateLeadMinutes` (5), `youtubeScheduleMaxDaysAhead` (30). A `PUBLISHED` upload whose `publishAt` is in
+the future is uploaded and processed but not public yet. The maximum gap holds inside one request only. A waiting
+upload made `PRIVATE` or `UNLISTED` shows no `publishAt` and gets it back with `PUBLIC`. An upload that runs late moves
+behind the channel's latest time, also after its last chunk when YouTube says the upload is incomplete.
+
+**Operating it.** Rolling back to a build without ADR-313 publishes queued scheduled uploads at once: cancel them or set
+them to `PRIVATE` first. Cancelling a middle clip leaves its gap open.
+
 | Upload status     | Meaning and what happens next                                                                             |
 | ----------------- | --------------------------------------------------------------------------------------------------------- |
 | `QUEUED`          | Waiting for a slot, for a retry time, or (with `HIGHLIGHT_YOUTUBE_REAUTH_REQUIRED`) for the user          |
@@ -855,6 +883,44 @@ page with `liveStreamingNotEnabled: true`.
   Google. With `HIGHLIGHT_PG_SPEC_OWNER_URL` (a throwaway migrated database) it also proves the channel lock, the upload
   claim, the refresh lease, the one-time state, the quota counters and the double-submit key on real Postgres. A refused
   `channels.list` because the YouTube Data API is not enabled now answers `HIGHLIGHT_YOUTUBE_NOT_CONFIGURED`.
+
+**TikTok publishing ([ADR-314](../13-adr/adr-314-highlight-tiktok-publishing.md), 2026-12-22, live: a real
+"Only me" post worked, public posting waits for TikTok's audit; first tested on a fake TikTok, migration `20261222120000_highlight_tiktok_posts` applied and the web pages shipped).** Setup: [runbook](../11-runbooks/runbook-tiktok-publish-setup.md).
+
+| Route (under `/api/v1/highlights`)     | What it does                                                        |
+| -------------------------------------- | ------------------------------------------------------------------- |
+| `GET tiktok/accounts`                  | The caller's accounts and whether TikTok posting is available       |
+| `POST tiktok/oauth/start`, `complete`  | Connect an account (single-use state)                               |
+| `GET tiktok/accounts/:id/creator-info` | Fresh from TikTok: nickname, privacy options, switches, limits      |
+| `DELETE tiktok/accounts/:id`           | Disconnect: cancel its waiting posts, revoke, delete the held files |
+| `POST jobs/:id/tiktok/posts`           | Queue clips with a schedule (`Idempotency-Key` required)            |
+| `GET tiktok/posts?jobId=`              | The caller's posts, latest time first, at most 200                  |
+| `POST tiktok/posts/:id/cancel`         | Cancel before TikTok is asked; later posts close the gap            |
+| `GET`, `PUT admin/tiktok-app`          | Admin: client key, write-only secret, `enabled`, `audited`          |
+| `GET media/tt.<signed>`                | Public, signed, expiring: the file TikTok downloads                 |
+
+Settings (optional policy keys): `tiktokScheduleMaxGapMinutes` (60), `tiktokDefaultGapMinutes` (30),
+`tiktokScheduleMaxHoldHours` (96), `tiktokScheduleLateGraceMinutes` (5), `tiktokDailyPostsPerAccount` (15),
+`tiktokMaxAccountsPerUser` (3), `tiktokMaxPendingPostsPerUser` (60), `tiktokMaxHeldBytes` (20 GiB),
+`tiktokPullUrlMinutes` (120), `tiktokMaxPostAttempts` (3), `tiktokProcessingTimeoutHours` (6),
+`tiktokRetryDelayMinutes` (5).
+
+| Post status       | Meaning and what happens next                                                        |
+| ----------------- | ------------------------------------------------------------------------------------ |
+| `QUEUED`          | Waiting for its time (or for the app, the account or the user's access to be usable) |
+| `POSTING`         | One replica holds a lease and is about to ask, or is asking, TikTok                  |
+| `PROCESSING`      | TikTok accepted it; status is asked every 30 s                                       |
+| `PUBLISHED`       | Done. The held file and the clip's own files are deleted                             |
+| `FAILED`          | With `errorCode` and, from TikTok, `failReason`                                      |
+| `OUTCOME_UNKNOWN` | TikTok may have it. Never sent again; the user looks in the account                  |
+| `CANCELLED`       | By the user, a disconnect, a deleted clip or job                                     |
+
+**Operating it.** Watch the disk: waiting posts keep their bytes past the result wipe (at most
+`tiktokMaxHeldBytes` a user). Deleting a clip or a job cancels its unsent posts. The daily cap and spacing come from
+`highlight_tiktok_sends` (account hash and time, 24 h), so deleting resets neither. After `PUBLISHED` only the posted
+rendition's files are deleted, and only when no TikTok post or YouTube upload (waiting or retryable) needs them. Stop
+everything with `"enabled": false` or the kill switch; the queue waits and resumes at
+the same pace. Rolling back keeps the queue and posts nothing.
 
 **Operating it.** `YouTube refused the Google app` (ERROR): the client id, secret or API enablement is wrong.
 `channel link <id>: grant not revoked, token destroyed` (ERROR): ask the user to remove the access in their Google
@@ -1507,7 +1573,9 @@ cannot be cut is skipped and the candidate is judged on its sweep sheet alone.
    languages) is a part no clip may touch; in the last 15% of the video (at least 60 s, at most 5 minutes) it takes
    everything after it. The OBSERVE and judge prompts
    refuse them too, and two judges that are at least half of the panel flagging `AD_OR_SPONSOR` drop the candidate
-   (`PROMOTIONAL`).
+   (`PROMOTIONAL`). One exception: a candidate that is the whole source (starts and ends within 1 s of its edges) is the
+   user's own complete short video, so it is marked `WHOLE VIDEO` for the judges, who are told it is never
+   `AD_OR_SPONSOR`, and `PROMOTIONAL` does not drop it. The quality floor still applies.
 
 A transcript stored before the migration has no pauses: only the gaps between chunks count, as before.
 
@@ -1530,6 +1598,14 @@ recorded, ADR-247). Unscripted talk is better, not solved: the launch label stay
 with the estimated times: 17% to 23% on three clear talks, **52% on two fast multi-speaker panels**. Pause rules,
 8 s pieces and a text-model filter did not help new videos; word-level timing did. Whisper word times cost too much
 and the isolated worker cannot reach local speech, so the next step uses a forced aligner.
+
+**Word times from the speech vendor (2026-12-24, media-tools slice, part T1).** file-service's `transcribe-chunk` for the Highlight
+payer returns `words` (`{startMs,endMs,text}`, from the piece's start) when `gemini-transcribe-1` or Groq turbo answered.
+`HighlightTranscribeManager` matches them to the stored text's own words (case and punctuation ignored, a short look-ahead,
+at least `providerWordMinMatchPercent` of the spoken words found: a policy setting, default 80, 50 to 100, with a field in the admin policy editor) and stores the full stops they time in `word_stops`, for any language whose text
+carries `. ? ! …`. A piece that has them skips the aligner below. With no `words` (a vendor without times, an older
+file-service, words that do not fit, or `wordTimingEnabled` off) the piece takes the path described next, unchanged.
+Log line, counts only: `vendor word times jobId=… seq=… withTimes=N/M stops=K`.
 
 **Word timing by forced alignment (ADR-247 second amendment, built 2026-12-01,
 [record](../qa-evidence/2026-12-01-highlight-word-timing.md)).** After a unit's pieces are heard, TRANSCRIBE aligns
@@ -1892,7 +1968,8 @@ Decision: [ADR-271](../13-adr/adr-271-chat-reads-and-watches-public-platform-lin
 
 `fetch` of a post with no video stores its one public picture (10 MB, JPEG/PNG/GIF/WebP, 3 redirects) and answers
 `durationSeconds: 0`. Same daily cap, slot and kill switch as a video. `maxDurationSeconds: 0` asks for a picture
-only. Captions are scanned before they are read.
+only. Captions are scanned before they are read. The stored file carries `provenance` (`origin: platform`, the platform, a
+hash of the watch URL), so what is made from it is still platform media.
 
 An item has an empty `transcript` only when the platform lists no usable track, or the track was read and holds no
 words (or came only in a format that cannot be read). A listed track that could not be read fails the item instead
@@ -1921,3 +1998,34 @@ directory and are removed after every request. A fetch holds up to about 70 MB o
 file-service.
 
 **Ticket for a system-side failure (2026-12-15, ADR-305).** The finished-event outbox (API role; the worker role has no broker client, ADR-237) also publishes `highlight.job_failed` for a FAILED job whose code is on our side. audit-service files one system ticket per job (`highlights-generation:<jobId>`). A user-side failure publishes nothing; a publish error is logged and never changes the job.
+
+## Platform media as a file (ADR-320, 2026-12-22)
+
+`POST /api/v1/internal/platform-media/deliver` (service token, chat-service only):
+`{ userId, url, format: mp3 | m4a | mp4, rightsConfirmed, language }`. It always answers with `ok`: the stored file with its
+origin and a `summarySource` for chat's summary, or a `code` with a sentence in the user's language and the limit.
+
+Order: switches and rights, link registry, daily count, length, download, scan, ffmpeg, check of the result, store. Links, address
+guard, download and scan are those of [chat link analysis](#chat-link-analysis-adr-271-2026-12-04). It never logs in, sends cookies
+or uses the paid fetch of ADR-302, and storing starts no paid transcription.
+
+Codes: `DISABLED`, `FORMAT_OFF`, `RIGHTS_NOT_CONFIRMED`, `UNSUPPORTED_LINK`, `BLOCKED_BY_SITE`, `NOT_PUBLIC`, `LIVE_STREAM`,
+`DOWNLOAD_DISABLED`, `TOO_LONG`, `TOO_LARGE`, `LIMIT_REACHED`, `STORAGE_LIMIT_REACHED`, `UNSAFE_FILE`, `NO_AUDIO_TRACK`,
+`NO_VIDEO_TRACK`, `VERIFY_FAILED`, `BUSY`, `TIMEOUT`, `UNAVAILABLE`.
+
+| Setting (`platform-media.`)                         | Default       | Bounds            |
+| --------------------------------------------------- | ------------- | ----------------- |
+| `enabled`, `mp3Enabled`, `m4aEnabled`, `mp4Enabled` | on            |                   |
+| `maxVideoSeconds` / `maxAudioSeconds`               | 60 / 300      | 5 to 1,800        |
+| `maxVideoBytes` / `maxAudioBytes`                   | 25 MB / 15 MB | 1 to 50 MB        |
+| `maxVideoHeight`                                    | 720           | 144 to 1,080      |
+| `concurrency`                                       | 1             | 1 to 4            |
+| `timeoutMs`                                         | 120,000       | 10,000 to 170,000 |
+| `perUserPerDay`                                     | 20            | 0 to 500          |
+
+They are on the admin settings screen under `/api/v1/live/admin/tunable-settings` and apply from the next request. The Live policy
+switches `chatMediaLinksEnabled` and `youtubeDownloadEnabled` also turn it off. Tables: `TunableSetting`,
+`TunableSettingHistory` (migration `20261222180000_live_tunable_settings`).
+
+Deploy file-service first: an older one refuses the origin field, and the answer is `UNAVAILABLE`. Tested with one real public
+19-second clip; every other platform with a fake downloader. Not deployed.

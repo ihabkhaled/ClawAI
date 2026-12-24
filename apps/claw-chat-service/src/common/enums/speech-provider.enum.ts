@@ -6,6 +6,10 @@
 export enum SpeechProvider {
   GEMINI = 'GEMINI',
   OPENAI = 'OPENAI',
+  /** xAI text to speech, called direct through the GROK connector (per character). */
+  GROK = 'GROK',
+  /** `vendor/model` speech models through the OPENROUTER connector, e.g. ElevenLabs (per character). */
+  OPENROUTER = 'OPENROUTER',
   /** The free local container (speaches, ADR-128): not a connector, never metered. */
   LOCAL = 'LOCAL',
 }

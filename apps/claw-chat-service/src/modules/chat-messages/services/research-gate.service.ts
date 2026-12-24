@@ -40,7 +40,12 @@ import type {
   ResearchPlanOptions,
 } from '../types/research-gate.types';
 import type { ResearchKnownAddresses } from '../types/research-url-provenance.types';
+import { ResearchGateGeminiClient } from '../clients/research-gate-gemini.client';
 import { CLOUD_FORWARDED_MODEL_TAG } from '../constants/local-only.constants';
+import {
+  RESEARCH_GATE_GEMINI_PROVIDER,
+  RESEARCH_GATE_ON_PREMISE_PROVIDERS,
+} from '../constants/research-gate-gemini.constants';
 import { RESEARCH_GAP_CHECK_FAILED_CLOSED } from '../constants/research-gap-check.constants';
 import { currentLocalOnlyTurn } from '../utilities/local-only-turn.utility';
 import {
@@ -51,6 +56,11 @@ import {
   parseResearchGateVerdict,
 } from '../utilities/research-gate.utility';
 import { applyCouncilToPlan, currentDateLine } from '../utilities/harness-council.utility';
+import {
+  harnessLanguageOf,
+  harnessLanguageRule,
+  inHarnessLanguage,
+} from '../utilities/harness-language.utility';
 import { markMissingInfo } from '../utilities/research-conversation.utility';
 import {
   buildGapCheckPrompt,
@@ -61,6 +71,7 @@ import {
   parseCrawlFollowUp,
   parseResearchPlan,
 } from '../utilities/research-plan.utility';
+import { wantsFileOfPlatformLink } from '../utilities/platform-file-request.utility';
 import { HarnessCouncilService } from './harness-council.service';
 
 /**
@@ -93,10 +104,19 @@ import { HarnessCouncilService } from './harness-council.service';
  * The configured order is CLOUD-FIRST. Production runs no local Ollama, so a
  * local first choice fails every call, fails closed, and makes AUTO research
  * silently never fire — a feature that looks implemented and does nothing.
+ *
+ * The LAST entry may be Gemini (2026-12-24). On 2026-12-23 every Ollama Cloud model
+ * answered 429 for about 50 minutes and, with nothing else to dial, live search and
+ * the thinking lines stopped for everyone. Every walk below tries the entries in
+ * order, so Gemini runs only when each earlier one failed, and the platform pays it
+ * (recorded, charged to no user): see `ResearchGateGeminiClient`.
  */
 @Injectable()
 export class ResearchGateService {
   private readonly logger = new Logger(ResearchGateService.name);
+
+  /** The backup model of the list: reached only when every entry before it failed. */
+  private readonly gemini = new ResearchGateGeminiClient();
 
   /**
    * Verdicts are cached briefly because one turn asks twice: once where
@@ -318,6 +338,17 @@ export class ResearchGateService {
     known?: ResearchKnownAddresses,
   ): Promise<ResearchPlan> {
     const userUrls = detectPromptUrls(message);
+    return wantsFileOfPlatformLink(message, userUrls)
+      ? this.unansweredPlan('', [])
+      : this.planTurn(message, userUrls, { attachmentDigest, conversation }, known);
+  }
+
+  private async planTurn(
+    message: string,
+    userUrls: string[],
+    { attachmentDigest, conversation }: { attachmentDigest: string; conversation: string },
+    known?: ResearchKnownAddresses,
+  ): Promise<ResearchPlan> {
     const planOptions: ResearchPlanOptions = {
       hasAttachments: attachmentDigest.length > 0,
       defaultMaxPages: readChatSetting(
@@ -357,6 +388,7 @@ export class ResearchGateService {
     planOptions: ResearchPlanOptions,
   ): Promise<ResearchPlan> {
     const candidates = await this.resolveCandidates();
+    const language = harnessLanguageOf(message);
     const digestBlock =
       context.attachmentDigest.length > 0
         ? `\n\n${RESEARCH_PLANNER_ATTACHMENT_DIGEST_LABEL}\n${context.attachmentDigest}`
@@ -373,7 +405,9 @@ export class ResearchGateService {
 ${currentDateLine()}${historyBlock}
 
 User message:
-${message}${digestBlock}`,
+${message}${digestBlock}
+
+${harnessLanguageRule(language)}`,
         RESEARCH_PLANNER_MIN_OUTPUT_TOKENS,
       );
       const plan = raw === null ? null : parseResearchPlan(raw, userUrls, planOptions);
@@ -381,7 +415,10 @@ ${message}${digestBlock}`,
         this.logger.log(
           `plan: action=${plan.action} urls=${String(plan.urls.length)} maxPages=${String(plan.maxPages)} model=${candidate.modelAlias}`,
         );
-        return { ...plan, decidedBy: candidate.modelAlias };
+        return {
+          ...this.inOneLanguage(plan, language, candidate.modelAlias),
+          decidedBy: candidate.modelAlias,
+        };
       }
       this.logger.debug(`plan: ${candidate.modelAlias} gave no usable plan, trying the next model`);
     }
@@ -389,6 +426,21 @@ ${message}${digestBlock}`,
       `plan: no planner answered (tried ${String(candidates.length)}) - falling back to the user's own URLs`,
     );
     return this.unansweredPlan(message, userUrls, planOptions.defaultMaxPages);
+  }
+
+  /** The work log speaks one language: a line a model wrote in another is dropped, and said in the log. */
+  private inOneLanguage<T extends { thinking: string; narration: string }>(
+    step: T,
+    language: string | undefined,
+    author: string,
+  ): T {
+    const kept = inHarnessLanguage(step, language);
+    if (kept.thinking !== step.thinking || kept.narration !== step.narration) {
+      this.logger.log(
+        `harness: ${author} did not write in ${String(language)} - its line is left out`,
+      );
+    }
+    return kept;
   }
 
   /** Nobody planned: crawl the user's own links, search a plain order to search, else answer. */
@@ -428,6 +480,7 @@ ${message}${digestBlock}`,
   async followUpAfterCrawl(message: string, crawlSummary: string): Promise<CrawlFollowUp> {
     const candidates = await this.resolveCandidates();
     const summary = crawlSummary.slice(0, RESEARCH_REPLAN_SUMMARY_MAX_CHARS);
+    const language = harnessLanguageOf(message);
     for (const candidate of candidates) {
       const raw = await this.generate(
         candidate,
@@ -439,7 +492,9 @@ User message:
 ${message}
 
 What the pages said (summary):
-${summary}`,
+${summary}
+
+${harnessLanguageRule(language)}`,
         RESEARCH_PLANNER_MIN_OUTPUT_TOKENS,
       );
       const followUp = raw === null ? null : parseCrawlFollowUp(raw);
@@ -447,7 +502,7 @@ ${summary}`,
         this.logger.log(
           `followUpAfterCrawl: needsSearch=${String(followUp.needsSearch)} model=${candidate.modelAlias}`,
         );
-        return followUp;
+        return this.inOneLanguage(followUp, language, candidate.modelAlias);
       }
     }
     return { needsSearch: false, query: null, narration: '', thinking: '' };
@@ -474,7 +529,7 @@ ${summary}`,
       return { ...RESEARCH_GAP_CHECK_FAILED_CLOSED };
     }
     this.logger.log(`gapCheck: done=${String(gap.done)} queries=${String(gap.queries.length)}`);
-    return gap;
+    return this.inOneLanguage(gap, harnessLanguageOf(message), 'gap check');
   }
 
   /**
@@ -545,6 +600,9 @@ ${summary}`,
     if (candidate.provider === OLLAMA_CLOUD_PROVIDER) {
       return this.generateOnOllamaCloud(candidate, prompt, minOutputTokens);
     }
+    if (candidate.provider === RESEARCH_GATE_GEMINI_PROVIDER) {
+      return this.gemini.generate(candidate, prompt, minOutputTokens);
+    }
     const config = AppConfig.get();
     try {
       const response = await httpRequest<ResearchGateModelReply>({
@@ -582,10 +640,13 @@ ${summary}`,
     }
   }
 
-  /** A candidate the local runtime itself runs: not hosted Ollama, and not a tag it forwards there. */
+  /**
+   * A candidate the operator's own runtime runs: a local provider, and not a tag it forwards to ollama.com.
+   * Named, not inferred: hosted Ollama and Gemini are cloud, and so is any provider nobody has said is local.
+   */
   private isOnPremiseCandidate(candidate: ResearchGateCandidate): boolean {
     return (
-      candidate.provider !== OLLAMA_CLOUD_PROVIDER &&
+      RESEARCH_GATE_ON_PREMISE_PROVIDERS.has(candidate.provider) &&
       !CLOUD_FORWARDED_MODEL_TAG.test(candidate.modelAlias)
     );
   }

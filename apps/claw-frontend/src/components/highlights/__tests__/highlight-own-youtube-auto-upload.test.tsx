@@ -96,6 +96,7 @@ function grid(job: Partial<Parameters<typeof highlightJob>[0]>) {
     playingClipId: null,
     setPlayingClipId: vi.fn(),
     openPublish: vi.fn(),
+    tiktok: { canPost: false, needsOwnChannel: false },
   } as unknown as HighlightClipGridProps['page'];
   const Wrapper = createHighlightWrapper();
   render(

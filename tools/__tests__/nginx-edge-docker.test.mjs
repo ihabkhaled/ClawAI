@@ -87,7 +87,7 @@ function request({ ip = '198.51.100.20', agent = BROWSER, url = '/', extra = [] 
  * the 429s; with `keepBodies` also the body of one 429 (a refused request cannot be re-sent: a sequential client
  * is slower than the refill, so the refusals must be captured inside the flood itself).
  */
-function flood({ ip, agent = BROWSER, url, count, keepBodies = false }) {
+function flood({ ip, agent = BROWSER, url, count, keepBodies = false, extra = [] }) {
   if (keepBodies) docker(['exec', EDGE, 'sh', '-c', 'rm -rf /tmp/fb && mkdir -p /tmp/fb']);
   const result = docker([
     'exec',
@@ -107,6 +107,7 @@ function flood({ ip, agent = BROWSER, url, count, keepBodies = false }) {
     `X-Test-Client-IP: ${ip}`,
     '-A',
     agent,
+    ...extra,
     '-w',
     '%{http_code}|%header{retry-after}|%header{content-type}|%header{cache-control}|%header{x-content-type-options}\n',
     `https://claw.local${url}?[1-${count}]`,
@@ -539,7 +540,7 @@ describe('nginx edge policy in throwaway containers (ADR-232)', { skip }, () => 
     assert.ok(lines.some((line) => /verdict=none$/u.test(line)));
   });
 
-  test('the YouTube OAuth callback query reaches no log: every locale, a refused burst, the headers', () => {
+  test('the YouTube and TikTok OAuth callback queries reach no log: every locale, a refused burst, the headers', () => {
     const locales = ['en', 'ar', 'de', 'es', 'fr', 'hi', 'it', 'pt', 'ru', 'ja', 'th', 'fa', 'zh'];
     // Built here, never a literal: a marker that must not appear anywhere in nginx's output.
     const secret = `oauth-marker-${process.pid}-${Date.now()}`;
@@ -549,7 +550,9 @@ describe('nginx edge policy in throwaway containers (ADR-232)', { skip }, () => 
       '/highlights/youtube/callback/',
       '/EN/highlights/youtube/callback',
       '/en/Highlights/YouTube/Callback',
+      '/highlights/tiktok/callback',
       ...locales.map((locale) => `/${locale}/highlights/youtube/callback`),
+      ...locales.map((locale) => `/${locale}/highlights/tiktok/callback`),
     ];
     for (const route of paths) {
       const answer = request({ ip: '203.0.113.80', url: `${route}${query}`, extra: ['-i'] });
@@ -580,12 +583,31 @@ describe('nginx edge policy in throwaway containers (ADR-232)', { skip }, () => 
     const line = log.split('\n').find((entry) => entry.startsWith('203.0.113.80 '));
     assert.match(
       line,
-      /"GET \/highlights\/youtube\/callback HTTP\/2\.0" 200 \d+ "-" ".*" rid=[0-9a-f]{32} .* crawler= verdict=none$/u,
+      /"GET \/highlights\/oauth\/callback HTTP\/2\.0" 200 \d+ "-" ".*" rid=[0-9a-f]{32} .* crawler= verdict=none$/u,
     );
-    assert.match(log, /^203\.0\.113\.81 .*"GET \/highlights\/youtube\/callback HTTP\/2\.0" 429 /mu);
+    assert.match(log, /^203\.0\.113\.81 .*"GET \/highlights\/oauth\/callback HTTP\/2\.0" 429 /mu);
     // Every other page is still logged whole.
     request({ ip: '203.0.113.83', url: '/en/highlights/new?from=oauth-control' });
     assert.match(docker(['logs', EDGE]).output, /"GET \/en\/highlights\/new\?from=oauth-control /u);
+  });
+
+  test('a throttled media request logs no token', () => {
+    // Built here, never a literal: a marker that must not appear anywhere in nginx's output.
+    const token = `media-marker-${process.pid}-${Date.now()}`;
+    const refused = flood({
+      ip: '203.0.113.85',
+      url: `/api/v1/highlights/media/${token}?n=`,
+      count: 1500,
+      // Refused by the location itself (403), so no request waits for an upstream; the limit runs first.
+      extra: ['-X', 'DELETE'],
+    });
+    assert.ok((refused.codes['429'] ?? 0) >= 50, JSON.stringify(refused.codes));
+    const log = docker(['logs', EDGE]).output;
+    assert.ok(!log.includes(token), 'the media token reached an nginx log');
+    assert.match(
+      log,
+      /^203\.0\.113\.85 .*"DELETE \/api\/v1\/highlights\/media\/- HTTP\/2\.0" 429 /mu,
+    );
   });
 
   test('the highlight worker gateway never leaves the stack, however the path is spelled', () => {

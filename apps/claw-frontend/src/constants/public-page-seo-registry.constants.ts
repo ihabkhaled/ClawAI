@@ -7,12 +7,14 @@ import { LEARN_PAGE_SEO_BY_LOCALE } from '@/constants/learn-seo.constants';
 import { LIVE_INTELLIGENCE_SEO_BY_LOCALE } from '@/constants/live-intelligence-seo.constants';
 import { MODEL_FIT_PAGE_SEO_BY_LOCALE } from '@/constants/model-fit-seo.constants';
 import { MODELS_PAGE_SEO_BY_LOCALE } from '@/constants/models-seo.constants';
+import { PLATFORM_CONNECTIONS_SEO_BY_LOCALE } from '@/constants/platform-connections-seo.constants';
 import { PROMPT_GUIDE_PAGE_SEO_BY_LOCALE } from '@/constants/prompt-guide-seo.constants';
 import { PUBLIC_COMMERCE_POLICY_SEO_BY_LOCALE } from '@/constants/public-commerce-policy-content.constants';
 import { PUBLIC_PAGE_SEO_BY_LOCALE } from '@/constants/public-page-seo.constants';
 import { THREADS_DISCOVERY_SEO_BY_LOCALE } from '@/constants/threads-discovery-seo.constants';
 import { THREADS_PUBLIC_BOARD_SEO_BY_LOCALE } from '@/constants/threads-public-board-seo.constants';
 import { USE_CASES_CLUSTER_PAGE_SEO_BY_LOCALE } from '@/constants/use-cases-cluster-seo.constants';
+import { VIDEO_IN_CHAT_SEO_BY_LOCALE } from '@/constants/video-in-chat-seo.constants';
 import type { Locale } from '@/enums/locale.enum';
 import type { PublicPageSeoCopy } from '@/types/content-registry.types';
 
@@ -63,7 +65,9 @@ const CLUSTER_SEO_SOURCES: ReadonlyArray<LocaleSeoSource> = [
   THREADS_PUBLIC_BOARD_SEO_BY_LOCALE,
   LIVE_INTELLIGENCE_SEO_BY_LOCALE,
   HIGHLIGHT_STUDIO_SEO_BY_LOCALE,
+  PLATFORM_CONNECTIONS_SEO_BY_LOCALE,
   DEEP_RESEARCH_SEO_BY_LOCALE,
+  VIDEO_IN_CHAT_SEO_BY_LOCALE,
   FEATURES_CLUSTER_PAGE_SEO_BY_LOCALE,
   PROMPT_GUIDE_PAGE_SEO_BY_LOCALE,
   PUBLIC_COMMERCE_POLICY_SEO_BY_LOCALE,

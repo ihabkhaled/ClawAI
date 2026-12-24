@@ -3,4 +3,6 @@ export type HighlightStoredVideo = {
   id: string;
   accountId: string | null;
   videoId: string | null;
+  publishAt: Date | null;
+  visibility: string;
 };

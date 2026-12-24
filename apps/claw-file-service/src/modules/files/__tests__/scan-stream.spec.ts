@@ -173,24 +173,19 @@ const startClamd = (): Promise<Server> =>
     server.listen(0, '127.0.0.1', () => resolve(server));
   });
 
-const closedPort = async (): Promise<number> => {
-  const server = await startClamd();
-  const { port } = server.address() as AddressInfo;
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  return port;
-};
+// Nothing listens on port 1, and no system hands it out. A port that was open and closed again is given to the next
+// server that asks, which can be the fake clamd of a test file running beside this one.
+const CLOSED_PORT = 1;
 
 // ---- the app ----------------------------------------------------------------------------------------------
 
 const scanBytes = vi.fn();
 let app: NestExpressApplication;
 let appPort = 0;
-let deadPort = 0;
 
 beforeAll(async () => {
   clamServer = await startClamd();
   state.clamPort = (clamServer.address() as AddressInfo).port;
-  deadPort = await closedPort();
 
   const security = new FileSecurityManager(new ClamavClient());
   const moduleRef = await Test.createTestingModule({
@@ -409,7 +404,7 @@ describe('POST /internal/files/scan-stream: verdicts', () => {
   });
 
   it('clamd down: 503 ANTIVIRUS_UNAVAILABLE with its reason code, nothing hangs', async () => {
-    state.clamPort = deadPort;
+    state.clamPort = CLOSED_PORT;
     const hit = await scanOf(Buffer.concat([MP4_HEAD, Buffer.alloc(1_000, 5)]));
     expect(hit.status).toBe(503);
     expect(hit.body['code']).toBe('ANTIVIRUS_UNAVAILABLE');
@@ -827,7 +822,7 @@ describe('POST /internal/files/scan-stream: logs', () => {
     clamMode = 'SIZE_ERROR';
     await scanOf(marked);
     clamMode = 'OK';
-    state.clamPort = deadPort;
+    state.clamPort = CLOSED_PORT;
     await scanOf(marked);
     await scanOf(Buffer.from('not a recording at all'.repeat(10)));
     vi.restoreAllMocks();

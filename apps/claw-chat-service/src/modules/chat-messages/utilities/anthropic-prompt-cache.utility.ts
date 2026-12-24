@@ -5,10 +5,15 @@
 // always zero.
 //
 // Placement, within Anthropic's four-breakpoint budget:
-//   1. the system prompt, converted to block form and marked — stable across
-//      every turn of every thread, so a new thread reads it too;
+//   1. the system prompt, converted to block form and marked. With one block
+//      that block is marked. With several (one per system part, so a coding
+//      agent step that appends tool messages only adds blocks at the end) the
+//      FIRST and the LAST non-empty block are marked: the first is the stable
+//      instructions, which every turn of every thread reads; the last lets the
+//      next step read back everything before the parts it appends;
 //   2. one automatic top-level breakpoint, which the API puts on the last
 //      cacheable block and moves forward each turn, so turn N reads turns 1..N-1.
+// That is at most three marks with the top-level one; Anthropic allows four.
 //
 // Privacy boundary: Anthropic isolates caches per organisation (the connector's
 // API key) and a hit needs a byte-identical prefix, so one user cannot read
@@ -40,10 +45,12 @@ function markSystem(
   const blocks: AnthropicSystemTextBlock[] =
     typeof system === 'string' ? [{ type: 'text', text: system }] : system.map((b) => ({ ...b }));
   const nonEmpty = blocks.filter((block) => block.text.length > 0);
+  const first = nonEmpty[0];
   const last = nonEmpty.at(-1);
-  if (last === undefined) {
+  if (first === undefined || last === undefined) {
     return undefined;
   }
+  first.cache_control = ephemeral();
   last.cache_control = ephemeral();
   return nonEmpty;
 }

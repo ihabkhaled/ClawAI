@@ -238,6 +238,74 @@ describe('PinnedHttpsTransport', () => {
     }
   });
 
+  describe('whether the request may have left (finding N4)', () => {
+    const connect = (transport: TestTransport): void => {
+      const socket = new EventEmitter();
+      transport.request.emit('socket', socket);
+      socket.emit('secureConnect');
+    };
+
+    it('says it did not leave when the connection failed before TLS was up', async () => {
+      const transport = new TestTransport();
+      transport.openRequestNever = true;
+      const pending = transport.send(INPUT);
+      transport.request.emit('error', Object.assign(new Error('x'), { code: 'ECONNREFUSED' }));
+
+      await expect(pending).rejects.toMatchObject({ code: EgressErrorCode.NETWORK, sent: false });
+    });
+
+    it('says it may have left when the connection broke after TLS was up', async () => {
+      const transport = new TestTransport();
+      transport.openRequestNever = true;
+      const pending = transport.send(INPUT);
+      connect(transport);
+      transport.request.emit('error', Object.assign(new Error('x'), { code: 'ECONNRESET' }));
+
+      await expect(pending).rejects.toMatchObject({ code: EgressErrorCode.NETWORK, sent: true });
+    });
+
+    it('says it did not leave on a deadline hit before TLS was up and may have left on one hit after', async () => {
+      vi.useFakeTimers();
+      try {
+        const early = new TestTransport();
+        early.openRequestNever = true;
+        const first = early.send({ ...INPUT, timeoutMs: 500 });
+        const firstCheck = expect(first).rejects.toMatchObject({
+          code: EgressErrorCode.TIMEOUT,
+          sent: false,
+        });
+        await vi.advanceTimersByTimeAsync(600);
+        await firstCheck;
+
+        const late = new TestTransport();
+        late.openRequestNever = true;
+        const second = late.send({ ...INPUT, timeoutMs: 500 });
+        connect(late);
+        const secondCheck = expect(second).rejects.toMatchObject({
+          code: EgressErrorCode.TIMEOUT,
+          detail: 'deadline',
+          sent: true,
+        });
+        await vi.advanceTimersByTimeAsync(600);
+        await secondCheck;
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('says it may have left when the answer was cut', async () => {
+      const transport = new TestTransport();
+      transport.respond = (response) => {
+        response.emit('aborted');
+      };
+
+      await expect(transport.send(INPUT)).rejects.toMatchObject({
+        code: EgressErrorCode.NETWORK,
+        sent: true,
+      });
+    });
+  });
+
   it('rejects with NETWORK carrying only the error code, never the address', async () => {
     const transport = new TestTransport();
     transport.openRequestNever = true;

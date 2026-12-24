@@ -5,11 +5,13 @@ import { PrismaService } from '../../../../infrastructure/database/prisma/prisma
 import { RedisService } from '../../../../infrastructure/redis/redis.service';
 import { ClamavClient } from '../../../../infrastructure/clamav/clamav.client';
 import { HealthCheckStatus, ServiceStatus } from '../../../../common/enums';
+import { ConvertWorkerHealthClient } from '../../clients/convert-worker-health.client';
 
 describe('HealthService', () => {
   let prismaMock: { $queryRaw: Mock };
   let redisMock: { getClient: Mock };
   let clamavMock: { ping: Mock };
+  let convertWorkerMock: { ping: Mock };
 
   const buildService = async (): Promise<HealthService> => {
     const module: TestingModule = await Test.createTestingModule({
@@ -18,6 +20,7 @@ describe('HealthService', () => {
         { provide: PrismaService, useValue: prismaMock },
         { provide: RedisService, useValue: redisMock },
         { provide: ClamavClient, useValue: clamavMock },
+        { provide: ConvertWorkerHealthClient, useValue: convertWorkerMock },
       ],
     }).compile();
     return module.get<HealthService>(HealthService);
@@ -31,6 +34,7 @@ describe('HealthService', () => {
       }),
     };
     clamavMock = { ping: vi.fn().mockResolvedValue(true) };
+    convertWorkerMock = { ping: vi.fn().mockResolvedValue(true) };
   });
 
   // Contract read by health-service's fan-out (antivirus status component).
@@ -42,7 +46,28 @@ describe('HealthService', () => {
       database: ServiceStatus.UP,
       redis: ServiceStatus.UP,
       clamav: ServiceStatus.UP,
+      convertWorker: ServiceStatus.UP,
     });
+  });
+
+  // Contract read by health-service's DEPENDENCY_PROBES (key `convertWorker`).
+  it.each([
+    [false, ServiceStatus.DOWN, HealthCheckStatus.DEGRADED],
+    [null, ServiceStatus.DISABLED, HealthCheckStatus.OK],
+  ])(
+    'a convert worker answer of %s reads %s and leaves the service %s',
+    async (ok, row, status) => {
+      convertWorkerMock.ping.mockResolvedValue(ok);
+      const result = await (await buildService()).check();
+      expect(result.services.convertWorker).toBe(row);
+      expect(result.status).toBe(status);
+    },
+  );
+
+  it('is never DOWN because of its helpers, even when both are gone', async () => {
+    clamavMock.ping.mockResolvedValue(false);
+    convertWorkerMock.ping.mockResolvedValue(false);
+    expect((await (await buildService()).check()).status).toBe(HealthCheckStatus.DEGRADED);
   });
 
   it('is DEGRADED (never DOWN, never throws) when only clamd is unreachable', async () => {

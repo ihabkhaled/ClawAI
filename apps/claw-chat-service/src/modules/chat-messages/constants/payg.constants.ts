@@ -90,6 +90,9 @@ export const PAYG_WORKFLOW_VISION_PROMPT = 'vision-prompt';
 /** The helper that describes an image for a lane that cannot see (PaygSurface.VISION_HELPER). */
 export const PAYG_WORKFLOW_VISION_HELPER = 'vision-helper';
 export const PAYG_WORKFLOW_FILE_CONTENT = 'file-content';
+/** The exact edits of an Office file, and the short summary under a platform video. */
+export const PAYG_WORKFLOW_OFFICE_EDIT_PLAN = 'office-edit-plan';
+export const PAYG_WORKFLOW_PLATFORM_SUMMARY = 'platform-summary';
 export const PAYG_WORKFLOW_CODING_AGENT = 'runtime-v2';
 export const PAYG_WORKFLOW_CODING_AGENT_REPAIR = 'runtime-v2-repair';
 export const PAYG_WORKFLOW_TOOL_LOOP = 'ollama-cloud-tool-loop';

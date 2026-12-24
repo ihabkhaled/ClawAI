@@ -1,6 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { declaredHost, httpGet } from '@claw/shared-utilities';
 import { AppConfig } from '../../../app/config/app.config';
+import { fileSettingsRegistry } from '../../tunable-settings/settings/file.settings';
 import {
   LOCAL_SPEECH_HEALTH_PATH,
   LOCAL_SPEECH_PROBE_TIMEOUT_MS,
@@ -42,6 +44,8 @@ export class TranscriptionCapabilityClient {
   // Static so every holder shares one answer, matching chat-service's
   // ModelContextWindowClient. The capability set is a property of the
   // deployment, not of the caller.
+  constructor(private readonly settings: CachedSettingsReader) {}
+
   private static cached: {
     capabilities: TranscriptionCapability[];
     audioEntries: TranscriptionSnapshotEntry[];
@@ -160,7 +164,10 @@ export class TranscriptionCapabilityClient {
     // Ranking, not snapshot order, decides who goes first: the snapshot is
     // sorted by key, and the first GEMINI key alphabetically was a preview.
     const capabilities = [
-      ...selectTranscriptionCandidates(models),
+      ...selectTranscriptionCandidates(
+        models,
+        String(this.settings.get(fileSettingsRegistry.settings.sttProviderOrder.key)),
+      ),
       // LAST: the free container is the fallback when every cloud provider is
       // absent, or has refused, and the only candidate when none is capable.
       ...(await this.localCandidate()),

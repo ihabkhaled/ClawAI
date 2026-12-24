@@ -1,3 +1,5 @@
+import type { ChatMessage } from '../../../generated/prisma';
+
 /** A thread that might be worth reading, before its messages have been read. */
 export type CrossThreadCandidate = {
   threadId: string;
@@ -28,6 +30,8 @@ export type CrossThreadMessageRow = {
   role: string;
   content: string;
   createdAt: Date;
+  /// The stored row, whose metadata tells which message answered our password question.
+  stored: ChatMessage;
 };
 
 /**

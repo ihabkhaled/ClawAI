@@ -44,6 +44,8 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
       uploadFailedReason: 'The upload did not finish',
       processingFailedReason: 'The file could not be processed',
       unsupportedReason: 'This file type cannot be attached',
+      tooLargeReason: 'This file is larger than {max} MB.',
+      emptyReason: 'This file is empty.',
       remove: 'Remove {name}',
       cancelled: 'Cancelled',
       cancelledHint:
@@ -182,6 +184,8 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
       uploadFailedReason: 'لم يكتمل الرفع',
       processingFailedReason: 'تعذّرت معالجة الملف',
       unsupportedReason: 'لا يمكن إرفاق هذا النوع من الملفات',
+      tooLargeReason: 'حجم هذا الملف أكبر من {max} ميغابايت.',
+      emptyReason: 'هذا الملف فارغ.',
       remove: 'إزالة {name}',
       cancelled: 'أُلغي',
       cancelledHint: 'أُوقفت المعالجة. لا يزال بإمكانك إرساله؛ وسيُبلَّغ النموذج بأنه لم يُعالَج',
@@ -313,6 +317,8 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
       uploadFailedReason: 'L’envoi ne s’est pas terminé',
       processingFailedReason: 'Le fichier n’a pas pu être traité',
       unsupportedReason: 'Ce type de fichier ne peut pas être joint',
+      tooLargeReason: 'Ce fichier dépasse {max} Mo.',
+      emptyReason: 'Ce fichier est vide.',
       remove: 'Retirer {name}',
       cancelled: 'Annulé',
       cancelledHint:
@@ -456,6 +462,8 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
       uploadFailedReason: 'Il caricamento non è stato completato',
       processingFailedReason: 'Non è stato possibile elaborare il file',
       unsupportedReason: 'Questo tipo di file non può essere allegato',
+      tooLargeReason: 'Questo file supera i {max} MB.',
+      emptyReason: 'Questo file è vuoto.',
       remove: 'Rimuovi {name}',
       cancelled: 'Annullato',
       cancelledHint:
@@ -600,6 +608,8 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
       uploadFailedReason: 'Der Upload wurde nicht abgeschlossen',
       processingFailedReason: 'Die Datei konnte nicht verarbeitet werden',
       unsupportedReason: 'Dieser Dateityp kann nicht angehängt werden',
+      tooLargeReason: 'Diese Datei ist größer als {max} MB.',
+      emptyReason: 'Diese Datei ist leer.',
       remove: '{name} entfernen',
       cancelled: 'Abgebrochen',
       cancelledHint:
@@ -743,6 +753,8 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
       uploadFailedReason: 'La subida no terminó',
       processingFailedReason: 'No se pudo procesar el archivo',
       unsupportedReason: 'Este tipo de archivo no se puede adjuntar',
+      tooLargeReason: 'Este archivo pesa más de {max} MB.',
+      emptyReason: 'Este archivo está vacío.',
       remove: 'Quitar {name}',
       cancelled: 'Cancelado',
       cancelledHint:
@@ -883,6 +895,8 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
       uploadFailedReason: 'Загрузка не завершилась',
       processingFailedReason: 'Не удалось обработать файл',
       unsupportedReason: 'Этот тип файла нельзя прикрепить',
+      tooLargeReason: 'Этот файл больше {max} МБ.',
+      emptyReason: 'Этот файл пустой.',
       remove: 'Удалить {name}',
       cancelled: 'Отменено',
       cancelledHint:
@@ -1020,6 +1034,8 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
       uploadFailedReason: 'O envio não terminou',
       processingFailedReason: 'Não foi possível processar o arquivo',
       unsupportedReason: 'Este tipo de arquivo não pode ser anexado',
+      tooLargeReason: 'Este arquivo tem mais de {max} MB.',
+      emptyReason: 'Este arquivo está vazio.',
       remove: 'Remover {name}',
       cancelled: 'Cancelado',
       cancelledHint:
@@ -1160,6 +1176,8 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
       uploadFailedReason: 'अपलोड पूरा नहीं हुआ',
       processingFailedReason: 'फ़ाइल प्रोसेस नहीं हो सकी',
       unsupportedReason: 'इस प्रकार की फ़ाइल संलग्न नहीं की जा सकती',
+      tooLargeReason: 'यह फ़ाइल {max} MB से बड़ी है।',
+      emptyReason: 'यह फ़ाइल खाली है।',
       remove: '{name} हटाएँ',
       cancelled: 'रद्द किया गया',
       cancelledHint:
@@ -1294,6 +1312,8 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
       uploadFailedReason: 'アップロードが完了しませんでした',
       processingFailedReason: 'ファイルを処理できませんでした',
       unsupportedReason: 'この種類のファイルは添付できません',
+      tooLargeReason: 'このファイルは {max} MB を超えています。',
+      emptyReason: 'このファイルは空です。',
       remove: '{name} を削除',
       cancelled: 'キャンセル済み',
       cancelledHint:
@@ -1430,6 +1450,8 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
       uploadFailedReason: 'การอัปโหลดไม่เสร็จสมบูรณ์',
       processingFailedReason: 'ไม่สามารถประมวลผลไฟล์ได้',
       unsupportedReason: 'ไม่สามารถแนบไฟล์ประเภทนี้ได้',
+      tooLargeReason: 'ไฟล์นี้ใหญ่กว่า {max} MB',
+      emptyReason: 'ไฟล์นี้ว่างเปล่า',
       remove: 'นำ {name} ออก',
       cancelled: 'ยกเลิกแล้ว',
       cancelledHint: 'หยุดการประมวลผลแล้ว คุณยังส่งไฟล์นี้ได้ และโมเดลจะได้รับแจ้งว่าไฟล์ยังไม่ได้ประมวลผล',
@@ -1556,6 +1578,8 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
       uploadFailedReason: 'بارگذاری کامل نشد',
       processingFailedReason: 'پردازش فایل ممکن نشد',
       unsupportedReason: 'این نوع فایل را نمی‌توان پیوست کرد',
+      tooLargeReason: 'حجم این فایل بیشتر از {max} مگابایت است.',
+      emptyReason: 'این فایل خالی است.',
       remove: 'حذف {name}',
       cancelled: 'لغو شد',
       cancelledHint:
@@ -1688,6 +1712,8 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
       uploadFailedReason: '上传未完成',
       processingFailedReason: '无法处理该文件',
       unsupportedReason: '无法附加此类型的文件',
+      tooLargeReason: '此文件超过 {max} MB。',
+      emptyReason: '此文件为空。',
       remove: '移除 {name}',
       cancelled: '已取消',
       cancelledHint: '处理已停止。你仍可发送它；模型会被告知它未经处理',

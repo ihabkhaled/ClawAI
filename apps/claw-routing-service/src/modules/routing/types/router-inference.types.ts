@@ -133,7 +133,8 @@ export type RouterEntryOutcome<TDecision = RouterDecisionPayload> =
 export interface RouterWalkState {
   attempts: RouterAttemptRecord[];
   quarantined: string[];
-  skippedProviders: Set<RouterProvider>;
+  /** With the failure that condemned each: an overload only sends its other models to the end. */
+  skippedProviders: Map<RouterProvider, RouterErrorCode>;
   lastCode: RouterErrorCode;
   deadlineAt: number;
 }

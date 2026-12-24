@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
+import { AppConfig } from '../../../app/config/app.config';
 import { PrometheusAdapter } from '../adapters/prometheus.adapter';
 import {
   PROMQL_BUCKETS_WITH_DATA,
@@ -9,6 +10,7 @@ import {
 } from '../constants/status-page.constants';
 import { UptimeWindow } from '../enums/uptime-window.enum';
 import { type StatusHistory } from '../types/status-page.types';
+import { switchedOffServices } from '../utilities/optional-services.utility';
 import { buildHistory } from '../utilities/status-aggregation.utility';
 
 /**
@@ -47,6 +49,7 @@ export class StatusHistoryManager {
       failingByService,
       endSeconds,
       bucketSeconds: step,
+      switchedOff: switchedOffServices(AppConfig.get()),
     });
   }
 }

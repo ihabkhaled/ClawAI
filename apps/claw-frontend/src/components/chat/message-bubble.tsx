@@ -20,8 +20,12 @@ import { ContextReceiptButton } from '@/components/chat/context-receipt-button';
 import { ContextSaveCard } from '@/components/chat/context-save-card';
 import { CreditClampedNotice } from '@/components/chat/credit-clamped-notice';
 import { CreditFallbackNotice } from '@/components/chat/credit-fallback-notice';
+import { DeliveredFiles } from '@/components/chat/delivered-files';
+import { FileDeleteCard } from '@/components/chat/file-delete-card';
 import { FileGenerationBubble } from '@/components/chat/file-generation-bubble';
 import { FileLimitNotice } from '@/components/chat/file-limit-notice';
+import { FileSendCard } from '@/components/chat/file-send-card';
+import { FileTransformNotice } from '@/components/chat/file-transform-notice';
 import { ImageGenerationBubble } from '@/components/chat/image-generation-bubble';
 import { ImageMaskRefusalNotice } from '@/components/chat/image-mask-refusal-notice';
 import { IntentPickOverriddenNotice } from '@/components/chat/intent-pick-overridden-notice';
@@ -56,6 +60,7 @@ import { DeepResearchBubbleLazy } from '@/components/research/deep/chat/deep-res
 import { DeepResearchSuggestionCardLazy } from '@/components/research/deep/chat/deep-research-suggestion-card.lazy';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { VideoProjectPlannedReply } from '@/components/video-project/video-project-planned-reply';
 import { MESSAGE_ROLE_LABEL_KEYS } from '@/constants';
 import { ComponentSize, MessageFeedback, MessageRole, RoutingMode } from '@/enums';
 import { useTranslation } from '@/lib/i18n';
@@ -78,10 +83,25 @@ import {
   readDeepResearchJobId,
   readDeepResearchSuggestion,
 } from '@/utilities/deep-research-chat.utility';
+import { readDeliveredFileIds } from '@/utilities/delivered-files.utility';
+import { readFileDelete } from '@/utilities/file-delete-request.utility';
 import { readFileLimit } from '@/utilities/file-limit.utility';
-import { readImageMaskRefusal } from '@/utilities/image-mask-refusal.utility';
+import { readFileReplyText } from '@/utilities/file-reply-text.utility';
+import { readFileSend } from '@/utilities/file-send.utility';
+import { readFileTransform } from '@/utilities/file-transform.utility';
+import {
+  readImageMaskRefusal,
+  readImageRefusalMax,
+  readMediaContentRefusal,
+  readRefusalAfterResult,
+} from '@/utilities/image-mask-refusal.utility';
 import { readMediaGenerations } from '@/utilities/media-generation.utility';
-import { getStoredNarration } from '@/utilities/narration.utility';
+import {
+  describeAnsweringModel,
+  isInternalProvider,
+} from '@/utilities/message-model-label.utility';
+import { asksForSpokenReply } from '@/utilities/message-speech-request.utility';
+import { getStoredNarration, withoutPlannerLine } from '@/utilities/narration.utility';
 import {
   offersPickedModelRecovery,
   readCreditFallback,
@@ -97,6 +117,8 @@ import {
 } from '@/utilities/plugin-call.utility';
 import { describeResearchBadge } from '@/utilities/research-run.utility';
 import { describeRoute } from '@/utilities/route-label.utility';
+import { readVendorToolTranscript } from '@/utilities/vendor-tool-sources.utility';
+import { readPlannedVideoId } from '@/utilities/video-project-planned.utility';
 
 function MessageBubbleBase({
   message,
@@ -119,13 +141,13 @@ function MessageBubbleBase({
     | undefined;
   const displayedProvider = routeRoadmap?.finalProvider ?? message.provider;
   const displayedModel = routeRoadmap?.finalModel ?? message.model;
-  const providerModel = [displayedProvider, displayedModel ?? 'unknown']
-    .filter(Boolean)
-    .join(' / ');
+  const providerModel = describeAnsweringModel(displayedProvider, displayedModel, t);
   const routerModel =
     typeof routeRoadmap?.routerModel === 'string' ? routeRoadmap.routerModel : null;
   const routeSummary =
-    message.routingMode === RoutingMode.AUTO && routerModel
+    message.routingMode === RoutingMode.AUTO &&
+    routerModel &&
+    !isInternalProvider(displayedProvider)
       ? describeRoute(routerModel, displayedModel ?? t('codeLabels.messageDetails.unknown'), t)
       : null;
   const researchSummary = routeRoadmap?.research;
@@ -158,12 +180,22 @@ function MessageBubbleBase({
   const fileLimit = readFileLimit(metadata);
   const planFeatureRefusal = readPlanFeatureRefusal(metadata);
   const imageMaskRefusal = readImageMaskRefusal(metadata);
+  const mediaContentRefusal = isUser ? null : readMediaContentRefusal(metadata);
   const archiveResult = isUser ? null : readArchiveResult(metadata);
-  const isNotice =
+  const deliveredFileIds = isUser ? [] : readDeliveredFileIds(metadata);
+  const fileTransform = isUser ? null : readFileTransform(metadata);
+  const fileDelete = isUser ? null : readFileDelete(metadata);
+  const fileSend = isUser ? null : readFileSend(metadata);
+  const fileReplyText = isUser ? null : readFileReplyText(metadata, message.content);
+  // These cards say everything the stored text says, in the reader's language.
+  const replacesText =
+    fileDelete !== null ||
+    fileSend !== null ||
     fileLimit !== null ||
     planFeatureRefusal !== null ||
     imageMaskRefusal !== null ||
     archiveResult !== null;
+  const isNotice = replacesText || fileTransform !== null;
   const fileGenerationId =
     typeof metadata?.['generationId'] === 'string' && isFileGeneration
       ? metadata['generationId']
@@ -177,16 +209,24 @@ function MessageBubbleBase({
     !isUser &&
     onRegenerate !== undefined &&
     offersPickedModelRecovery(metadata, message.routingMode);
+  const plannedVideoId = readPlannedVideoId(mediaGenerations, message.content);
+  const isSpeechRequested = !isUser && asksForSpokenReply(metadata, mediaGenerations);
   const assistantContent = hasVisibleAssistantContent ? (
-    <MarkdownRenderer
-      content={storedErrorText ?? message.content}
-      citations={storedErrorText === null ? citations : undefined}
-    />
+    <VideoProjectPlannedReply projectId={plannedVideoId}>
+      <MarkdownRenderer
+        content={storedErrorText ?? message.content}
+        citations={storedErrorText === null ? citations : undefined}
+      />
+    </VideoProjectPlannedReply>
   ) : (
     <p className="text-muted-foreground whitespace-pre-wrap">{t('chat.noVisibleAnswer')}</p>
   );
   const storedReasoning = getStoredReasoning(message);
   const storedNarration = isUser ? [] : getStoredNarration(message.metadata);
+  // A reply the platform wrote for a file never opens with the research planner's "I can answer directly".
+  const shownNarration = isInternalProvider(message.provider)
+    ? withoutPlannerLine(storedNarration)
+    : storedNarration;
   // What actually reached the model per attachment (`metadata.fileDelivery`,
   // written by chat-service on single-chat turns too). Empty = no chip.
   const fileDelivery = isUser ? [] : resolveFileDelivery(message);
@@ -213,10 +253,13 @@ function MessageBubbleBase({
     typeof metadata?.['toolTranscript'] === 'object' && metadata['toolTranscript'] !== null
       ? (metadata['toolTranscript'] as OllamaToolTranscript)
       : null;
-  const researchTranscript =
+  const ownResearchTranscript =
     typeof metadata?.['researchTranscript'] === 'object' && metadata['researchTranscript'] !== null
       ? (metadata['researchTranscript'] as ResearchTranscript)
       : null;
+  // The provider's own search and fetch tools cite their pages in the same badge (never both: the vendor
+  // does not search again when our own search already ran).
+  const researchTranscript = ownResearchTranscript ?? readVendorToolTranscript(metadata);
 
   const handleFeedback = (value: MessageFeedback): void => {
     if (!onFeedback) {
@@ -288,9 +331,9 @@ function MessageBubbleBase({
         {/* The work log that led to this answer, ABOVE it and outside it: the
             answer stays its own bubble, and the log is collapsed so it never
             stands between the reader and the reply. */}
-        {storedNarration.length > 0 ? (
+        {shownNarration.length > 0 ? (
           <div className="w-full min-w-0">
-            <NarrationLog entries={storedNarration} isLive={false} t={t} />
+            <NarrationLog entries={shownNarration} isLive={false} t={t} />
           </div>
         ) : null}
 
@@ -324,6 +367,9 @@ function MessageBubbleBase({
               {contextFileIds.length > 0 ? <MessageAttachments fileIds={contextFileIds} /> : null}
             </>
           ) : null}
+          {fileReplyText === null || replacesText ? null : (
+            <BidiPlainText content={fileReplyText} />
+          )}
           {!isUser && isImageGeneration && imageGenerationId ? (
             <ImageGenerationBubble
               generationId={imageGenerationId}
@@ -337,16 +383,35 @@ function MessageBubbleBase({
           {!isUser && isFileGeneration && fileGenerationId ? (
             <FileGenerationBubble
               generationId={fileGenerationId}
-              prompt={message.content}
               onRegenerate={onRegenerate ? () => onRegenerate(message.id) : undefined}
             />
           ) : null}
           {archiveResult === null ? null : <ArchiveResultNotice result={archiveResult} />}
-          {!isUser && fileLimit !== null ? (
-            <FileLimitNotice used={fileLimit.used} limit={fileLimit.limit} />
+          {deliveredFileIds.length > 0 ? (
+            <DeliveredFiles
+              files={deliveredFileIds.map((fileId) => ({ fileId, filename: null }))}
+            />
           ) : null}
+          {fileTransform === null ? null : (
+            <FileTransformNotice view={fileTransform} messageId={message.id} />
+          )}
+          {fileDelete === null ? null : (
+            <FileDeleteCard
+              request={fileDelete}
+              messageId={message.id}
+              threadId={message.threadId}
+            />
+          )}
+          {fileSend === null ? null : (
+            <FileSendCard request={{ ...fileSend, requestId: message.id }} />
+          )}
+          {!isUser && fileLimit !== null ? <FileLimitNotice {...fileLimit} /> : null}
           {!isUser && imageMaskRefusal !== null ? (
-            <ImageMaskRefusalNotice code={imageMaskRefusal} />
+            <ImageMaskRefusalNotice
+              code={imageMaskRefusal}
+              max={readImageRefusalMax(metadata)}
+              afterResult={readRefusalAfterResult(metadata)}
+            />
           ) : null}
           {!isUser && planFeatureRefusal !== null ? (
             <PlanFeatureNotice feature={planFeatureRefusal} />
@@ -363,11 +428,19 @@ function MessageBubbleBase({
           !isVideoGeneration &&
           !isFileGeneration &&
           !isNotice &&
+          fileReplyText === null &&
           (deepResearchJobId === null || hasVisibleAssistantContent)
             ? assistantContent
             : null}
           {/* Media the chat model made with a tool: cards under its reply. */}
           {mediaGenerations.length > 0 ? <MediaGenerationCards items={mediaGenerations} /> : null}
+          {/* A lab answer whose media was refused: the answer stays, the reason goes under it. */}
+          {mediaContentRefusal === null ? null : (
+            <ImageMaskRefusalNotice
+              code={mediaContentRefusal}
+              afterResult={readRefusalAfterResult(metadata)}
+            />
+          )}
           {/* Every model failed: one-click retries + the model picker. */}
           {showPickedModelRecovery && onRegenerate !== undefined ? (
             <PickedModelRecovery
@@ -436,17 +509,17 @@ function MessageBubbleBase({
           contextFileIds.length > 0) ? (
           <div data-tour="message-meta" className="flex max-w-full flex-wrap items-center gap-1.5">
             {providerModel ? (
-              <Badge variant="outline" className="max-w-full truncate text-xs">
+              <Badge variant="outline" className="max-w-full min-w-0 text-xs break-words">
                 {providerModel}
               </Badge>
             ) : null}
             {routeSummary ? (
-              <Badge variant="outline" className="max-w-full truncate text-xs">
+              <Badge variant="outline" className="max-w-full min-w-0 text-xs break-words">
                 {routeSummary}
               </Badge>
             ) : null}
             {researchBadgeLabel ? (
-              <Badge variant="outline" className="max-w-full truncate text-xs">
+              <Badge variant="outline" className="max-w-full min-w-0 text-xs break-words">
                 {researchBadgeLabel}
               </Badge>
             ) : null}
@@ -583,7 +656,7 @@ function MessageBubbleBase({
         !isImageGeneration &&
         !isVideoGeneration &&
         !isNotice ? (
-          <MessageSpeechPlayer messageId={message.id} />
+          <MessageSpeechPlayer messageId={message.id} isRequested={isSpeechRequested} />
         ) : null}
 
         {!isUser ? <WhyThisModelPanel message={message} /> : null}

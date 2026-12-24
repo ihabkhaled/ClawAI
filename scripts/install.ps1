@@ -689,6 +689,9 @@ if ([string]::IsNullOrWhiteSpace($pluginEncryptionKey)) {
 } else {
     Write-Ok "Preserved PLUGIN_ENCRYPTION_KEY from existing .env"
 }
+# The incident service stays off unless an earlier .env turned it on.
+$incidentServiceValue = 'false'
+if ((Get-EnvValue -Path $envFile -Key 'CLAW_INCIDENT_SERVICE') -eq 'true') { $incidentServiceValue = 'true' }
 # Every Postgres database gets its OWN password.
 #
 # One shared credential defeats the reason each service owns a separate
@@ -712,7 +715,8 @@ if ([string]::IsNullOrWhiteSpace($pluginEncryptionKey)) {
 $pgDbKeys = @(
     'AUTH', 'CHAT', 'CONNECTOR', 'ROUTING', 'MEMORY', 'FILES', 'OLLAMA',
     'IMAGES', 'FILE_GENERATIONS', 'WORKSPACE', 'AGENT', 'RESEARCH',
-    'PAYMENTS', 'LLAMACPP', 'THREAD_GENERATION', 'THREADS', 'PLUGIN', 'LIVE'
+    'PAYMENTS', 'LLAMACPP', 'THREAD_GENERATION', 'THREADS', 'PLUGIN', 'LIVE',
+    'INCIDENT'
 )
 $pgPasswords = @{}
 $pgPreservedCount = 0
@@ -1187,6 +1191,10 @@ PG_LIVE_USER=claw
 PG_LIVE_PASSWORD=$($pgPasswords.LIVE)
 PG_LIVE_DB=claw_live
 PG_LIVE_PORT=5460
+PG_INCIDENT_USER=claw
+PG_INCIDENT_PASSWORD=$($pgPasswords.INCIDENT)
+PG_INCIDENT_DB=claw_incident
+PG_INCIDENT_PORT=5461
 
 # =============================================================================
 # MongoDB
@@ -1382,6 +1390,8 @@ NEXT_PUBLIC_ADSENSE_SHARED_CHAT_INLINE_SLOT=
 NEXT_PUBLIC_ADSENSE_SHARED_CHAT_BOTTOM_SLOT=
 # Public contact form (/api/contact). Server-only - SMTP creds never reach the
 # browser. OFF by default; set ENABLED=true + PROVIDER=smtp with credentials.
+# The same settings mail a file to its owner (workspace-service, file delivery). Off or incomplete: that delivery
+# answers "not available" and nothing else changes; no service needs them to boot.
 CONTACT_EMAIL_ENABLED=false
 CONTACT_EMAIL_PROVIDER=none
 CONTACT_EMAIL_FROM=no-reply@claw-ai.co
@@ -1544,8 +1554,10 @@ THREADS_SERVICE_URL=https://threads-service:4019
 THREAD_GENERATION_SERVICE_URL=https://thread-generation-service:4020
 PLUGIN_SERVICE_URL=https://plugin-service:4021
 LIVE_SERVICE_URL=https://live-service:4022
+INCIDENT_SERVICE_URL=https://incident-service:4024
 # The video downloader is set on live-service by the compose files (YTDLP_RUNNER_URL,
 # YTDLP_RUNNER_PROXY_HOST); never set the pair here.
+# The same for the file conversion worker (CONVERT_WORKER_URL on file-service): never set it here.
 LLAMACPP_SERVICE_URL=https://llamacpp-service:4017
 
 # =============================================================================
@@ -1581,6 +1593,7 @@ THREADS_SERVICE_PORT=4019
 THREAD_GENERATION_SERVICE_PORT=4020
 PLUGIN_SERVICE_PORT=4021
 LIVE_SERVICE_PORT=4022
+INCIDENT_SERVICE_PORT=4024
 LLAMACPP_PORT=4017
 
 # Research service: headless-browser fallback (ADR-094).
@@ -1590,6 +1603,8 @@ RESEARCH_HEADLESS_RENDER_ENABLED=true
 # crawl4ai,flaresolverr,firecrawl. Empty = none. Starting one does not enable
 # it - enable the strategy DB-level afterwards. See .env.example.
 CLAW_SCRAPER_PROFILES=
+# Incident service in production (the coding agent's diagnostic reports): false = the container does not exist.
+CLAW_INCIDENT_SERVICE=$incidentServiceValue
 FIRECRAWL_POSTGRES_PASSWORD=$firecrawlPostgresPassword
 FIRECRAWL_REDIS_PASSWORD=$firecrawlRedisPassword
 FIRECRAWL_RABBITMQ_PASSWORD=$firecrawlRabbitmqPassword
@@ -1691,6 +1706,7 @@ THREAD_GENERATION_DATABASE_URL=postgresql://claw:$($pgPasswords.THREAD_GENERATIO
 THREADS_DATABASE_URL=postgresql://claw:$($pgPasswords.THREADS)@pg-threads:5432/claw_threads?schema=public
 PLUGIN_DATABASE_URL=postgresql://claw:$($pgPasswords.PLUGIN)@pg-plugin:5432/claw_plugin?schema=public
 LIVE_DATABASE_URL=postgresql://claw:$($pgPasswords.LIVE)@pg-live:5432/claw_live?schema=public
+INCIDENT_DATABASE_URL=postgresql://claw:$($pgPasswords.INCIDENT)@pg-incident:5432/claw_incident?schema=public
 
 # claw-llamacpp-service (Local Frontier LLM runtime)
 # Path matches the `llamacpp-data` Docker named volume so binary + weights

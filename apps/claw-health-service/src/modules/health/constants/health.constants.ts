@@ -1,4 +1,4 @@
-import { type DependencyProbe } from '../types/health.types';
+import { type DependencyProbe, type OptionalService } from '../types/health.types';
 
 export const SERVICE_URLS: Record<string, string> = {
   'auth-service': 'https://auth-service:4001/api/v1/health',
@@ -22,9 +22,22 @@ export const SERVICE_URLS: Record<string, string> = {
   'thread-generation-service': 'https://thread-generation-service:4020/api/v1/health',
   'plugin-service': 'https://plugin-service:4021/api/v1/health',
   'live-service': 'https://live-service:4022/api/v1/health',
+  // OPTIONAL_SERVICES: probed only when CLAW_INCIDENT_SERVICE=true.
+  'incident-service': 'https://incident-service:4024/api/v1/health',
   // Plain http: the watchdog has no TLS and no shared packages (ADR-274). `/api/v1/health` is 200 while it serves.
   'security-watchdog': 'http://security-watchdog:4100/api/v1/health',
 };
+
+/**
+ * Services a host may leave out on purpose, each with the variable that turns it on. Switched off, the service is not
+ * probed and is listed as a disabled dependency, so a host that never ran it is not reported degraded.
+ */
+export const OPTIONAL_SERVICES: readonly OptionalService[] = [
+  { name: 'incident-service', variable: 'CLAW_INCIDENT_SERVICE' },
+];
+
+/** The values that turn an optional service on: the same three scripts/deploy-prod.sh and scripts/claw.sh accept. */
+export const OPTIONAL_SERVICE_ON_VALUES: readonly string[] = ['true', '1', 'yes'];
 
 export const HEALTH_CHECK_TIMEOUT_MS = 5000;
 
@@ -51,6 +64,9 @@ export const HEALTH_CHECK_TIMEOUT_MS = 5000;
  * `deepWorker`: the deep research job worker container (no port). It beats a short-lived Redis key; research-service
  * answers `up`/`down`, and leaves the key out when Redis does not answer. Down degrades Research, never takes it down.
  *
+ * `convertWorker`: the file conversion worker sits on a network only file-service reaches (no other service may send it
+ * a job), so file-service reads its health and answers `up`/`down`. Down stops conversions, never uploads or chat.
+ *
  * A dependency reported `disabled` gets no row and no series (it is not an
  * outage), but is listed in `AggregatedHealth.disabledDependencies` so the
  * status page shows it as DISABLED instead of "unknown".
@@ -64,6 +80,8 @@ export const DEPENDENCY_PROBES: readonly DependencyProbe[] = [
   { name: 'firecrawl', source: 'research-service', key: 'firecrawl' },
   // The deep research job worker has no port: research-service reports it from a beat the worker leaves in Redis.
   { name: 'research-worker', source: 'research-service', key: 'deepWorker' },
+  // On a network only file-service is on, so file-service reports it.
+  { name: 'convert-worker', source: 'file-service', key: 'convertWorker' },
 ];
 
 /** What a source service reports for a dependency it has switched off on purpose. */

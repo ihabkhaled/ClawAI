@@ -33,6 +33,45 @@ describe('ImageMaskRefusalNotice', () => {
     expect(screen.getByText('chat.maskEdit.refusal.notSupported')).toBeInTheDocument();
     expect(screen.queryByText('chat.maskEdit.refusal.invalid')).not.toBeInTheDocument();
   });
+
+  it('names the maximum for too many pictures', () => {
+    render(<ImageMaskRefusalNotice code={ImageMaskRefusalCode.TooManyPictures} max={4} />);
+
+    expect(screen.getByText('chat.maskEdit.refusal.tooMany')).toBeInTheDocument();
+  });
+
+  it('still explains too many pictures when no maximum came back', () => {
+    render(<ImageMaskRefusalNotice code={ImageMaskRefusalCode.TooManyPictures} />);
+
+    expect(screen.getByText('chat.maskEdit.refusal.tooManyNoMax')).toBeInTheDocument();
+  });
+
+  it('explains a request the content check refused', () => {
+    render(<ImageMaskRefusalNotice code={ImageMaskRefusalCode.ContentNotAllowed} />);
+
+    expect(screen.getByText('chat.maskEdit.refusal.contentNotAllowed')).toBeInTheDocument();
+  });
+
+  it('explains a video the content check could not answer for', () => {
+    render(<ImageMaskRefusalNotice code={ImageMaskRefusalCode.ContentCheckUnavailable} />);
+
+    expect(screen.getByText('chat.maskEdit.refusal.contentCheckUnavailable')).toBeInTheDocument();
+  });
+
+  it.each([ImageMaskRefusalCode.ContentNotAllowed, ImageMaskRefusalCode.ContentCheckUnavailable])(
+    'shows no picture icon for %s, which a voice or a song can get too',
+    (code) => {
+      const { container } = render(<ImageMaskRefusalNotice code={code} />);
+
+      expect(container.querySelector('svg.lucide-image-off')).toBeNull();
+    },
+  );
+
+  it('explains pictures switched off', () => {
+    render(<ImageMaskRefusalNotice code={ImageMaskRefusalCode.PicturesOff} />);
+
+    expect(screen.getByText('chat.maskEdit.refusal.picturesOff')).toBeInTheDocument();
+  });
 });
 
 describe('chat.maskEdit — real translations in all 13 locales', () => {
@@ -51,8 +90,42 @@ describe('chat.maskEdit — real translations in all 13 locales', () => {
       if (name !== 'en') {
         expect(block.title).not.toBe(en.chat.maskEdit.title);
         expect(block.refusal.notSupported).not.toBe(en.chat.maskEdit.refusal.notSupported);
+        expect(block.refusal.tooMany).not.toBe(en.chat.maskEdit.refusal.tooMany);
+        expect(block.refusal.picturesOff).not.toBe(en.chat.maskEdit.refusal.picturesOff);
+        expect(block.refusal.contentNotAllowed).not.toBe(
+          en.chat.maskEdit.refusal.contentNotAllowed,
+        );
+        expect(block.refusal.contentCheckUnavailable).not.toBe(
+          en.chat.maskEdit.refusal.contentCheckUnavailable,
+        );
+      }
+      expect(block.refusal.tooMany).toContain('{max}');
+      if (name === 'en') {
+        expect(block.refusal.tooManyNoMax).not.toContain('{max}');
       }
       expect(block.actionFor).toContain('{name}');
     },
   );
+});
+
+describe('ImageMaskRefusalNotice after something was made', () => {
+  it('says only a part was made when the check did not answer, never "nothing was charged"', () => {
+    render(
+      <ImageMaskRefusalNotice code={ImageMaskRefusalCode.ContentCheckUnavailable} afterResult />,
+    );
+
+    expect(screen.getByText('chat.maskEdit.refusal.afterResultTitle')).toBeInTheDocument();
+    expect(screen.getByText('chat.maskEdit.refusal.afterResultUnavailable')).toBeInTheDocument();
+    expect(
+      screen.queryByText('chat.maskEdit.refusal.contentCheckUnavailable'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('replaces the "nothing was made" title and keeps the reason', () => {
+    render(<ImageMaskRefusalNotice code={ImageMaskRefusalCode.ContentNotAllowed} afterResult />);
+
+    expect(screen.queryByText('chat.maskEdit.refusal.title')).not.toBeInTheDocument();
+    expect(screen.getByText('chat.maskEdit.refusal.afterResultTitle')).toBeInTheDocument();
+    expect(screen.getByText('chat.maskEdit.refusal.contentNotAllowed')).toBeInTheDocument();
+  });
 });

@@ -71,6 +71,8 @@ export type AttachmentMediaPreviewProps = {
   kind: AttachmentPreviewKind.Audio | AttachmentPreviewKind.Video;
   /** A processed video's probe facts; drives the poster thumbnail + length label. */
   media?: VideoMediaSummary | null;
+  /** The chat made it: it is not a recorded note, and its download button is beside the player. */
+  isDelivered?: boolean;
 };
 
 export type AttachmentFilePreviewProps = {

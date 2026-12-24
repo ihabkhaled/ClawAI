@@ -1,6 +1,8 @@
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
 import { fillPluralForms } from '@/utilities/plural-forms.utility';
 
+import { highlightsTiktokEn } from './tiktok/en';
+
 export const highlightsEn: HighlightsLocaleTranslation = {
   nav: { highlights: 'Highlight Studio', adminHighlights: 'Highlight Studio admin' },
   list: {
@@ -541,6 +543,28 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     pastEnd: 'The source video ends at {time}.',
     noOverlap: 'The new cut must include part of the original clip.',
   },
+  schedule: {
+    whenLabel: 'When to publish',
+    now: 'Publish now',
+    later: 'Schedule',
+    publicNote: 'Scheduled videos are Public at their time.',
+    uploadNote:
+      'The videos upload now and YouTube publishes them at the set times. After the upload, change the times in YouTube Studio. If an upload starts late, its time moves later.',
+    startLabel: 'First video goes public at',
+    timeZone: 'Times are in your time zone ({zone}).',
+    gapLabel: 'Minutes between videos',
+    gapHint: 'From 1 to {max} minutes.',
+    previewTitle: 'Publish times',
+    previewHint: 'You can change any time. Changing the start or the gap resets your changes.',
+    timeLabel: 'Publish time of {title}',
+    submit: 'Upload and schedule',
+    startHint: 'At least {lead} minutes from now, and at most {days} days ahead.',
+    problems: {
+      noStart: 'Choose a start date and time.',
+      gapInvalid: 'Enter the gap as a whole number of minutes, 1 or more.',
+      noTime: 'Give every video a date and time.',
+    },
+  },
   publication: {
     upload: 'Upload to YouTube',
     uploadAll: 'Upload all to YouTube',
@@ -561,6 +585,10 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     retryUnknownConfirm: 'Upload again',
     retriesAt: 'Tries again at {time}',
     uploadedPercent: '{percent}% uploaded',
+    scheduled: 'Scheduled',
+    scheduledFor: 'Scheduled for {time}',
+    pauseScheduleHint:
+      'Choosing Private or Unlisted pauses the schedule. Choosing Public again restores it.',
     changeVisibility: 'Change visibility before the upload starts',
     automaticVisibility: 'Automatic upload: {visibility}',
     actionError: 'The upload could not be changed.',
@@ -605,7 +633,11 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     callbackInvalid: 'This sign-in link is not valid. Start the connection again.',
     callbackBack: 'Back to Highlight Studio',
   },
+  tiktok: highlightsTiktokEn.tiktok,
+  tiktokPrivacy: highlightsTiktokEn.tiktokPrivacy,
+  tiktokStatus: highlightsTiktokEn.tiktokStatus,
   admin: {
+    ...highlightsTiktokEn.admin,
     title: 'Highlight Studio admin',
     description: 'Switches, limits, prices, the Google app and every job.',
     loading: 'Loading…',
@@ -665,8 +697,14 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     uploadsPerDayFloor: 'Uploads per day: the lowest limit any plan gets',
     youtubeMaxAccountsPerUser: 'YouTube channels one user may connect',
     youtubeOpenPublicationsPerUser: 'YouTube uploads one user may have waiting at once',
+    youtubeScheduleMaxGapMinutes: 'Scheduled uploads: most minutes between two videos',
+    youtubeScheduleMinLeadMinutes: 'Scheduled uploads: soonest publish time, minutes from now',
+    youtubeScheduleLateLeadMinutes:
+      'Scheduled uploads: move a late upload when its time is this near (minutes)',
+    youtubeScheduleMaxDaysAhead: 'Scheduled uploads: furthest start, in days',
     maxSearchesPerJob: 'Most web searches one job may run',
     candidatesPerClip: 'Candidates shortlisted for each clip asked for',
+    providerWordMinMatchPercent: 'Words that must match before vendor word times are trusted (%)',
     maxCandidates: 'Most candidates one job shortlists',
     deniedPlatforms: 'Blocked platforms',
     deniedPlatformsHint: 'Platform names separated by commas.',
@@ -773,6 +811,7 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     defaultPlanOff: 'The default plan must stay off.',
   },
   errors: {
+    ...highlightsTiktokEn.errors,
     featureDisabled: 'Highlight Studio is switched off right now.',
     planNotAllowed: 'Your plan does not include new highlight jobs.',
     policyUnavailable: 'The settings could not be read. Try again later.',
@@ -846,6 +885,13 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     youtubeDuplicate: 'This clip is already uploaded or waiting for this channel.',
     youtubeOutcomeUnknown: 'We could not confirm the upload. Check your channel.',
     youtubeLimit: 'The YouTube upload limit is reached. It is tried again later.',
+    scheduleGapTooLarge: 'Two videos in a row can be at most 60 minutes apart.',
+    scheduleGapTooSmall: 'Two videos need at least one minute between them.',
+    scheduleInPast: 'A publish time is in the past or too soon. Choose a later time.',
+    scheduleTooFar: 'The schedule starts too far ahead. Choose an earlier date.',
+    scheduleNeedsPublic: 'Scheduled videos must be Public.',
+    scheduleTimeTaken:
+      'Another video on this channel is already scheduled within a minute of one of these times. Choose a different time.',
     youtubeRejected: 'YouTube did not accept the upload.',
     unknown: 'Something went wrong. Try again.',
     dailyProbeLimit: 'You checked too many video links today. Try again tomorrow.',

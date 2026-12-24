@@ -11,7 +11,11 @@ import {
   type TranscriptionUnusableCall,
 } from '../types/transcription.types';
 import { estimateChunkCostMicroUsd } from '../utilities/transcribe-chunk-cost.utility';
-import { holdAudioSeconds, measuredAudioSeconds } from '../utilities/transcription-payg.utility';
+import {
+  holdAudioSeconds,
+  isPerSecondPricedProvider,
+  settledAudioSeconds,
+} from '../utilities/transcription-payg.utility';
 
 /**
  * What the PLATFORM pays for a provider call. One pricing for both payers: the chunk route sends
@@ -37,10 +41,36 @@ export class TranscriptionCostManager {
   ): Promise<{ costMicroUsd: number; costKnown: boolean }> {
     const isFree = provider === LOCAL_TRANSCRIPTION_PROVIDER;
     const rates = isFree ? null : await this.rates.findRates(provider, model);
+    // A per-second call whose length nothing measured has no known cost: never the worst case.
+    const isMeasured =
+      !isPerSecondPricedProvider(provider, model) ||
+      settledAudioSeconds(result, audio.measuredSeconds) !== undefined;
     return {
-      costMicroUsd: estimateChunkCostMicroUsd({ provider, result, ...audio }, rates),
-      costKnown: isFree || rates !== null,
+      costMicroUsd: estimateChunkCostMicroUsd({ provider, model, result, ...audio }, rates),
+      costKnown: isFree || (rates !== null && isMeasured),
     };
+  }
+
+  /**
+   * The audio seconds the ledger row shows. A per-second call shows only what was measured (its cost
+   * is unknown otherwise); a token-priced one, priced on tokens, may show the size-derived bound.
+   */
+  private ledgerSeconds(call: TranscriptionUnusableCall, audio: TranscriptionPricedAudio): number {
+    const measured = settledAudioSeconds(call.result, audio.measuredSeconds);
+    if (measured !== undefined) {
+      return measured;
+    }
+    return isPerSecondPricedProvider(call.provider, call.model)
+      ? 0
+      : holdAudioSeconds(audio.sizeBytes, audio.measuredSeconds);
+  }
+
+  /** Whether a rate card is on file for this call: LOCAL is free, an unreadable or unpriced one is not. */
+  async isPriced(provider: string, model: string): Promise<boolean> {
+    return (
+      provider === LOCAL_TRANSCRIPTION_PROVIDER ||
+      (await this.rates.findRates(provider, model)) !== null
+    );
   }
 
   async price(
@@ -53,10 +83,7 @@ export class TranscriptionCostManager {
       provider: call.provider,
       model: call.model.length > 0 ? call.model : null,
       reason: call.reason,
-      durationSeconds: measuredAudioSeconds(
-        call.result.durationSeconds,
-        holdAudioSeconds(audio.sizeBytes, audio.measuredSeconds),
-      ),
+      durationSeconds: this.ledgerSeconds(call, audio),
       // A call that never answered reported no tokens: only its cost bound is an estimate.
       inputTokens: isEstimate ? null : (call.result.usage?.promptTokens ?? null),
       outputTokens: isEstimate ? null : (call.result.usage?.completionTokens ?? null),

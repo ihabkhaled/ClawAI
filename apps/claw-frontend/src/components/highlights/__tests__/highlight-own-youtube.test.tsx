@@ -40,6 +40,7 @@ function mount(
     playingClipId: null,
     setPlayingClipId: vi.fn(),
     openPublish,
+    tiktok: { canPost: false, needsOwnChannel: false },
   } as unknown as HighlightClipGridProps['page'];
   const Wrapper = createHighlightWrapper();
   render(

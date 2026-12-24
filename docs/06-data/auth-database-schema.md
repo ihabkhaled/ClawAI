@@ -100,9 +100,9 @@ See `docs/13-adr/adr-140-dynamic-trial-length.md`.
 
 ### plans (free credit-connector allowance, ADR-142)
 
-| Column                                     | Type    | Notes                                                                                                                                                                                 |
-| ------------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `credit_connector_free_requests_per_month` | integer | Free requests per credit connector per UTC month. `NULL` = unlimited, `0` = none (default). CHECK `>= 0` when set. Seeded Free = 2, every other plan 0; never overwritten on re-seed. |
+| Column                                     | Type    | Notes                                                                                                                                                                                                                                                   |
+| ------------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `credit_connector_free_requests_per_month` | integer | Free requests per UTC month, one total across all credit connectors. `NULL` = unlimited, `0` = none (default). CHECK `>= 0` when set. Seeded Free = 10, every other plan 0; never overwritten on re-seed. Production gives Free 1 (checked 2026-12-24). |
 
 ### plans (plugins, plugins-and-mcp-design.md section 5)
 
@@ -115,6 +115,38 @@ See `docs/13-adr/adr-140-dynamic-trial-length.md`.
 
 Migrations `20261013100000_add_plugins_plan_gate`, `20261013120000_add_plugin_calls_feature` (the `PlanFeatureKey` value) and
 `20261013120100_plugin_calls_plan_limits`.
+
+### plan_feature_rules (daily file counts, 2026-12-22)
+
+`FILE_TRANSFORM` joins `PlanFeatureKey` (migration `20261222100000_add_file_transform_feature`, the enum value alone), and
+`20261222100100_plan_file_transform_allowance` writes one `LIMITED` / `DAY` row for every existing plan: Free 20, Starter 60,
+Plus 150, Pro 500, Team, Scale and Unlimited 2000, any other plan 20. `ON CONFLICT DO NOTHING`: an existing rule is never rewritten.
+
+**Going back one release needs nothing:** the enum value is in the release before the rows, so that image reads them. **Going back to
+before `20261222100000`:** the older Prisma client refuses a value it does not know
+(`Value 'FILE_TRANSFORM' not found in enum`), so no plan can be read at all, and the administrators' usage page fails. The deployer names the file and does not run it: as
+soon as the older image is up, run `scripts/rollback/20261222100100_plan_file_transform_allowance.sql`
+([commands](../11-runbooks/runbook-convert-worker.md#rollback)). It moves the rules and the usage rows with the new value to
+`rolled_back_plan_feature_rules` and `rolled_back_feature_usage_records` and forgets the second migration. The next release runs
+that migration again, which puts them back (edited numbers and today's counts too) and drops the two tables.
+
+### feature_usage_records (leases and release reasons, 2026-12-22)
+
+Migration `20261222130000_feature_hold_lease_and_release_reason` adds three nullable columns: `release_reason` (`HANDED_OVER` or
+`CANCELLED`, which also stands for a run the platform had no room for; null on a released row means the work failed), `lease_owner` and `lease_expires_at` (who runs a file job, and until when
+it is taken to be alive). Existing rows keep null. An older image ignores the columns, so a rollback needs no script for them.
+
+### token_call_charges and the file-try refund columns (ADR-319, 2026-12-23)
+
+Migration `20261223100000_file_try_token_refund`, additive, no enum value (an older image reads every row).
+
+- `token_call_charges`: one row per model call of a file try, written by `finalize` when the call carries a `chargeId`
+  (`filetry:<userMessageId>:<regenerateCounter>:<tag>`). Columns: `id`, `user_id`, `charge_id` (VARCHAR 200), `input_tokens`, `output_tokens`,
+  `total_tokens`, `ledger_date`, `day_key`, `week_key`, `month_key` (the windows the tokens were counted in), `created_at`, `refunded_at` (NULL until refunded;
+  set once by a conditional update). Indexes `(user_id, charge_id)` and `(created_at)`.
+- `token_usage_ledger.refunded_tokens` (INT, default 0): tokens given back that day. `total_tokens` stays the net figure.
+- `feature_usage_records`: `release_code` (TEXT, how the try ended), `try_refund_state` (TEXT: `PENDING`, `DONE`, `CAPPED`, `NOT_OWED`),
+  `try_refund_at`, `try_refund_attempts`; index `(try_refund_state, released_at)` for the sweeper.
 
 ### credit_free_allowance_usage
 
@@ -282,6 +314,37 @@ Migration `20261203120000_add_unbilled_thinking_records` (additive and idempoten
 | `answered`                 | BOOLEAN           | false when the call failed                  |
 | `created_at`               | TIMESTAMP(3)      | indexed                                     |
 
+## Media margin and late settles (2026-12-24)
+
+Two migrations, both additive and idempotent, no backfill. Older rows keep NULL in the new columns.
+
+### weighted_usage_records: margin columns
+
+Migration `20261224130000_media_margin_columns`.
+
+| Column                                     | Type          | Notes                                                                                                  |
+| ------------------------------------------ | ------------- | ------------------------------------------------------------------------------------------------------ |
+| `weighted_usage_records.media_margin_bps`  | INTEGER, NULL | Margin applied to this row in basis points; set only for pictures, filmed video and music (2000 = 20%) |
+| `weighted_usage_records.charged_micro_usd` | BIGINT, NULL  | What the user was charged; `actual_cost_micro_usd` stays the vendor cost                               |
+
+The margin is added in auth-service only (setting `auth.mediaMarginBps`, 0 to 10,000, default 2000). Chat tokens, voice, reading speech and vendor tool calls never carry it.
+
+### credit_late_settles
+
+Migration `20261224120000_credit_late_settles`. A settle that arrives after the credit sweeper already released the hold (`PAYG_RESERVATION_TTL_MS`, 15 minutes) is kept here and booked later instead of being lost.
+
+| Column                                                         | Type               | Notes                                                      |
+| -------------------------------------------------------------- | ------------------ | ---------------------------------------------------------- |
+| `id`                                                           | TEXT, primary key  |                                                            |
+| `reservation_id`                                               | TEXT, unique       | the hold that was already released                         |
+| `user_id`                                                      | TEXT               | index                                                      |
+| `state`                                                        | TEXT               | `PENDING` (default), `BOOKED`, `SHORT` (text, not an enum) |
+| `actual_micro_usd`, `charged_micro_usd`, `shortfall_micro_usd` | BIGINT             | shortfall is what the wallet could not cover               |
+| `attempts`, `last_error_code`                                  | INTEGER, TEXT NULL |                                                            |
+| `created_at`, `updated_at`, `booked_at`                        | TIMESTAMP(3)       | index (`state`, `created_at`)                              |
+
+Read it in the admin dashboard route `GET /api/v1/admin/credit/late-settles` (permission `ADMIN_CREDIT_MANAGE`). Rollback: an older auth image ignores both the table and the columns.
+
 ## user_deletion_outbox_events (ADR-266, ADR-293)
 
 One row per deleted account: `event_id` (unique), `user_id` and `user_id_digest` (both nulled after the last delivery), `deleted_at`,
@@ -291,7 +354,7 @@ Written in the same transaction as the user delete.
 
 ### What survives a deleted account (ADR-293)
 
-No foreign key reaches these tables, so `UserErasureRepository` handles them: `token_usage_ledger`, `feature_usage_records`,
+No foreign key reaches these tables, so `UserErasureRepository` handles them: `token_usage_ledger`, `token_call_charges`, `feature_usage_records`,
 `entitlement_inbox_events`, `credit_free_allowance_usage`, `plan_retirement_migrations` are deleted; `weighted_usage_records`,
 `unbilled_thinking_records`, `user_credit_wallets`, `credit_ledger_entries` (user and actor), `session_admin_audit`,
 `banned_device_marks` are kept with `user_id` replaced by `deleted:<random uuid>`. Everything with a cascading foreign key to

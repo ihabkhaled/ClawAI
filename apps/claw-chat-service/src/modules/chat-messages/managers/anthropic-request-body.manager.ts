@@ -27,8 +27,13 @@ import {
   partitionAnthropicSystem,
   resolveBoundedMaxTokens,
   resolveToolChoiceMode,
+  selectAnthropicSystemValue,
   splitSystemTail,
 } from '../utilities/provider-request-shape.utility';
+import {
+  buildAnthropicVendorToolSpecs,
+  vendorToolHoldTokens,
+} from '../utilities/anthropic-vendor-tools.utility';
 import { estimatePromptTokens } from '../utilities/prompt-estimate.utility';
 import { type ProviderRequestParamsManager } from './provider-request-params.manager';
 
@@ -59,7 +64,7 @@ export class AnthropicRequestBodyManager {
     const { stableContext, systemTail } = splitSystemTail(context, promptCache);
     const openAiMessages = this.contextAssembly.buildChatMessages(stableContext);
     const baseMessages = applyShortConstraintToOpenAiMessages(openAiMessages, executionOptions);
-    const { system, conversation } = partitionAnthropicSystem(baseMessages);
+    const { system, systemTexts, conversation } = partitionAnthropicSystem(baseMessages);
     const shape = transformOpenAiMessagesToAnthropic(
       appendTailToConversation(conversation, systemTail),
     );
@@ -79,8 +84,11 @@ export class AnthropicRequestBodyManager {
       messages: [...shape.messages, ...toolTurnMessages],
       stream,
     };
-    if (system.length > 0) {
-      requestBody.system = system;
+    // One block per part, in order: a step only appends parts, so every block
+    // before the new ones stays byte-identical and the cache can read it back.
+    const systemValue = selectAnthropicSystemValue(promptCache, system, systemTexts);
+    if (systemValue !== undefined) {
+      requestBody.system = systemValue;
     }
     const anthropicTemperature = this.params.resolveTemperature(
       model,
@@ -107,6 +115,7 @@ export class AnthropicRequestBodyManager {
     }
     if (promptCache) {
       this.attachAnthropicTools(requestBody, executionOptions);
+      this.attachVendorTools(requestBody, executionOptions);
     }
     const anthropicEffort = effortLevelForRequest(
       this.params.resolveEffortForDialect(executionOptions, ProviderToolDialect.ANTHROPIC),
@@ -136,13 +145,14 @@ export class AnthropicRequestBodyManager {
     if (executionOptions?.anthropicPromptCache !== true) {
       return 0;
     }
+    const vendorTokens = this.vendorToolTokens(executionOptions);
     const toolCatalog = this.toolCatalogs.resolveNativeToolCatalog(
       provider,
       ProviderToolDialect.ANTHROPIC,
       executionOptions,
     );
     if (toolCatalog === undefined) {
-      return 0;
+      return vendorTokens;
     }
     // JSON (braces, quotes, enums) tokenizes near 2.5 bytes per token, not the
     // four of prose, and a short hold is absorbed by the platform. The margin
@@ -151,7 +161,39 @@ export class AnthropicRequestBodyManager {
     const toolTurnTokens = Math.ceil(
       Buffer.byteLength(JSON.stringify(context.toolTurns ?? [])) / CACHED_JSON_BYTES_PER_TOKEN,
     );
-    return catalogTokens + toolTurnTokens + CACHED_TOOL_PROMPT_MARGIN_TOKENS;
+    return catalogTokens + toolTurnTokens + CACHED_TOOL_PROMPT_MARGIN_TOKENS + vendorTokens;
+  }
+
+  // What the hold adds for Anthropic's own tools: their definitions, and the pages the allowed uses can read in.
+  private vendorToolTokens(executionOptions: ExecutionOptions | undefined): number {
+    const specs = buildAnthropicVendorToolSpecs(executionOptions?.anthropicVendorTools);
+    if (specs.length === 0) {
+      return 0;
+    }
+    const definitionTokens = Math.ceil(
+      Buffer.byteLength(JSON.stringify(specs)) / CACHED_JSON_BYTES_PER_TOKEN,
+    );
+    return (
+      definitionTokens +
+      CACHED_TOOL_PROMPT_MARGIN_TOKENS +
+      vendorToolHoldTokens(executionOptions?.anthropicVendorTools)
+    );
+  }
+
+  // Anthropic runs these tools itself: the body only names them and their own maximum of uses. They sit after the
+  // client tools so the client catalog keeps its place in the cached prefix.
+  private attachVendorTools(
+    requestBody: AnthropicMessagesRequest,
+    executionOptions: ExecutionOptions | undefined,
+  ): void {
+    const specs = buildAnthropicVendorToolSpecs(executionOptions?.anthropicVendorTools);
+    if (specs.length === 0) {
+      return;
+    }
+    requestBody.tools = [...(requestBody.tools ?? []), ...specs];
+    this.logger.debug(
+      `buildAnthropicMessagesRequestBody: attached ${String(specs.length)} vendor tools`,
+    );
   }
 
   // The Runtime tool catalog on the cached native body, in Anthropic's shape. The

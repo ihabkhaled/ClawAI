@@ -4,17 +4,22 @@ import { httpPost } from '@common/utilities';
 
 import { ImageFailureCode } from '../../../common/enums';
 import { trimTrailingSlashes } from '../../../common/utilities/trailing-slash.utility';
+import { grokImageSizeFor, grokQualityFor } from '../adapter.utilities/image-size.utility';
 import {
   extractProviderErrorMessage,
   imageFailure,
   toImageProviderException,
 } from '../adapter.utilities/provider-error.utility';
-import {
-  XAI_DEFAULT_IMAGE_MIME_TYPE,
-  XAI_IMAGE_TIMEOUT_MS,
-} from '../constants/xai-image.constants';
+import { readXaiImage } from '../adapter.utilities/xai-image-response.utility';
+import { XAI_EDIT_MAX_SOURCE_IMAGES } from '../constants/image-size.constants';
+import { XAI_EDIT_PATH, XAI_IMAGE_TIMEOUT_MS } from '../constants/xai-image.constants';
 import type { ImageProviderResponse } from '../types/image-generation.types';
-import type { XaiImageRequest, XaiImageResponse } from '../types/xai-image.types';
+import type { XaiImageEditInput, XaiImageOptions } from '../types/image-size.types';
+import type {
+  XaiImageEditRequest,
+  XaiImageRequest,
+  XaiImageResponse,
+} from '../types/xai-image.types';
 
 const logger = new Logger('XaiImageAdapter');
 
@@ -29,16 +34,30 @@ const logger = new Logger('XaiImageAdapter');
  * `response_format: 'b64_json'` keeps the bytes in the response, so no second
  * download from an xAI blob host is needed and the only outbound host is the
  * connector's own base URL, declared to the SSRF guard below.
+ *
+ * `options` adds the size (`aspect_ratio`, `resolution`) and, on the one model
+ * that has it, `quality`; without it the request is the plain text one.
  */
 export const generateWithXai = async (
   baseUrl: string,
   apiKey: string,
   prompt: string,
   model: string,
+  options: XaiImageOptions = {},
 ): Promise<ImageProviderResponse> => {
   const cleanBaseUrl = trimTrailingSlashes(baseUrl);
-  const body: XaiImageRequest = { model, prompt, n: 1, response_format: 'b64_json' };
-  logger.log(`generateWithXai: starting — model=${model} promptLen=${String(prompt.length)}`);
+  const quality = grokQualityFor(model, options.quality);
+  const body: XaiImageRequest = {
+    model,
+    prompt,
+    n: 1,
+    response_format: 'b64_json',
+    ...grokImageSizeFor(options),
+    ...(quality === undefined ? {} : { quality }),
+  };
+  logger.log(
+    `generateWithXai: starting — model=${model} promptLen=${String(prompt.length)} aspect=${body.aspect_ratio ?? 'default'} resolution=${body.resolution ?? 'default'} quality=${quality ?? 'default'}`,
+  );
 
   let response: XaiImageResponse;
   try {
@@ -54,22 +73,47 @@ export const generateWithXai = async (
     );
     throw toImageProviderException(error, 'xAI');
   }
+  return readXaiImage(response, model);
+};
 
-  const first = response.data?.[0];
-  if (first?.b64_json === undefined && first?.url === undefined) {
-    logger.error(`generateWithXai: model=${model} returned no image payload`);
-    throw imageFailure(ImageFailureCode.NO_IMAGE_RETURNED, 'xAI returned no image payload');
+/**
+ * One Grok image EDIT: `POST /v1/images/edits`, JSON, one source picture as a
+ * base64 data URI. The vendor page shows the request only with a public link, so
+ * the data-URI body is not verified live. More than one picture is refused until
+ * the multi-image field name is confirmed.
+ */
+export const editWithXai = async (input: XaiImageEditInput): Promise<ImageProviderResponse> => {
+  if (input.references.length === 0 || input.references.length > XAI_EDIT_MAX_SOURCE_IMAGES) {
+    throw imageFailure(ImageFailureCode.EDIT_UNAVAILABLE, 'xAI edit takes exactly one picture');
   }
-  logger.log(
-    `generateWithXai: image generated — model=${model} hasBase64=${String(first.b64_json !== undefined)} costTicks=${String(response.usage?.cost_in_usd_ticks ?? 'n/a')}`,
-  );
-  const costTicks = response.usage?.cost_in_usd_ticks;
-  return {
-    imageBase64: first.b64_json,
-    imageUrl: first.url,
-    revisedPrompt: first.revised_prompt,
-    mimeType: first.mime_type ?? XAI_DEFAULT_IMAGE_MIME_TYPE,
-    // Reconciliation only: the charge comes from the seeded per-image row.
-    ...(costTicks === undefined ? {} : { providerCostTicks: costTicks }),
+  const [source] = input.references;
+  const cleanBaseUrl = trimTrailingSlashes(input.baseUrl);
+  const { aspect_ratio: aspectRatio } = grokImageSizeFor(input);
+  const body: XaiImageEditRequest = {
+    model: input.model,
+    prompt: input.prompt,
+    image: {
+      type: 'image_url',
+      url: `data:${source?.mimeType ?? ''};base64,${source?.base64 ?? ''}`,
+    },
+    ...(aspectRatio === undefined ? {} : { aspect_ratio: aspectRatio }),
   };
+  logger.log(
+    `editWithXai: starting — model=${input.model} promptLen=${String(input.prompt.length)}`,
+  );
+  let response: XaiImageResponse;
+  try {
+    response = await httpPost<XaiImageResponse>(
+      `${cleanBaseUrl}${XAI_EDIT_PATH}`,
+      body,
+      { headers: { Authorization: `Bearer ${input.apiKey}` }, timeout: XAI_IMAGE_TIMEOUT_MS },
+      declaredHost(cleanBaseUrl),
+    );
+  } catch (error: unknown) {
+    logger.error(
+      `editWithXai: xAI refused model=${input.model} — ${extractProviderErrorMessage(error)}`,
+    );
+    throw toImageProviderException(error, 'xAI');
+  }
+  return readXaiImage(response, input.model);
 };

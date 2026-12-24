@@ -40,6 +40,15 @@ export type ModelCostCatalogRow = {
   longContextInputPerMillionMicroUsd: number | null;
   longContextCachedInputPerMillionMicroUsd: number | null;
   longContextOutputPerMillionMicroUsd: number | null;
+  // Per-artifact prices in integer micro-USD: one picture, one second of video or of input audio, one character
+  // of speech, one search, one tool call. Null = none published (not free).
+  imagePerUnitMicroUsd: number | null;
+  videoPerUnitMicroUsd: number | null;
+  audioPerUnitMicroUsd: number | null;
+  ttsPerCharacterMicroUsd: number | null;
+  searchCallPerUnitMicroUsd: number | null;
+  toolCallPerUnitMicroUsd: number | null;
+  codeRunPerUnitMicroUsd: number | null;
   costClass: string;
   isAdminOverride: boolean;
   version: number;

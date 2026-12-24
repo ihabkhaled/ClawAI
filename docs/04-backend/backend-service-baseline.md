@@ -61,11 +61,13 @@ wrapper. Example: a `jwt.utility.ts` wraps `jsonwebtoken`, and services import
 When rebuilding a service (especially after a shared-package change), never skip a step:
 
 ```bash
-./scripts/claw.sh stop <service>
-./scripts/claw.sh rm -f <service>
+docker stop claw-<service>
+docker rm claw-<service>
 docker rmi claw-<service>
-./scripts/claw.sh up -d --build <service>
+./scripts/claw.sh service:rebuild <service>
 ```
+
+chat-service has no fixed container name: its containers are `claw-chat-service-1` and so on.
 
 Full procedure: [`docs/08-runtime-devops/docker-guide.md`](../08-runtime-devops/docker-guide.md).
 

@@ -28,5 +28,7 @@ test('maintenance page is self-contained, branded, responsive, and accessible', 
   assert.match(maintenance, /<h1[^>]*>We’ll be right back<\/h1>/u);
   assert.match(maintenance, /ClawAI/u);
   assert.match(maintenance, /role="status"/u);
-  assert.doesNotMatch(maintenance, /https?:\/\//u);
+  // The one outside address allowed is the copyright link: a click target, never a loaded asset.
+  assert.match(maintenance, /href="https:\/\/claw-ai\.co"/u);
+  assert.doesNotMatch(maintenance.replace('href="https://claw-ai.co"', ''), /https?:\/\//u);
 });

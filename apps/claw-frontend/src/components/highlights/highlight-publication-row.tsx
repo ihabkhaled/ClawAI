@@ -20,6 +20,7 @@ import {
 } from '@/utilities/highlight-link.utility';
 import {
   canCancelHighlightPublication,
+  canChangeHighlightVisibility,
   canRetryHighlightPublication,
 } from '@/utilities/highlight-publication.utility';
 
@@ -36,7 +37,11 @@ export function HighlightPublicationRow({
     <li className="border-border flex flex-col gap-2 rounded-md border p-2 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="outline">
-          {t(highlightEnumKey(HighlightEnumSection.PUBLICATION_STATUS, publication.status))}
+          {t(
+            row.scheduledFor !== null && publication.status === HighlightPublicationStatus.PUBLISHED
+              ? 'highlights.publication.scheduled'
+              : highlightEnumKey(HighlightEnumSection.PUBLICATION_STATUS, publication.status),
+          )}
         </Badge>
         <span>{t(highlightEnumKey(HighlightEnumSection.ASPECTS, publication.aspect))}</span>
         {publication.channelTitle === null ? null : (
@@ -50,6 +55,13 @@ export function HighlightPublicationRow({
           </span>
         ) : null}
       </div>
+      {row.scheduledFor === null ? null : (
+        <p className="text-xs font-medium">
+          {t('highlights.publication.scheduledFor', {
+            time: formatHighlightDate(row.scheduledFor, locale),
+          })}
+        </p>
+      )}
       {publication.errorCode === null ? null : (
         <p className="text-destructive text-xs">
           {t(highlightErrorMessageKey(publication.errorCode))}
@@ -72,6 +84,11 @@ export function HighlightPublicationRow({
           t={t}
         />
       )}
+      {row.scheduledFor !== null && allowNewWork && canChangeHighlightVisibility(publication) ? (
+        <p className="text-muted-foreground text-xs">
+          {t('highlights.publication.pauseScheduleHint')}
+        </p>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         {watchUrl === null ? null : (
           <a

@@ -1,8 +1,12 @@
+import { HttpStatus } from '@nestjs/common';
+
 import {
   ARCHIVE_EXPANSION_MAX_WAIT_MS,
   ARCHIVE_EXPANSION_SLOTS,
   CONTENT_READ_BUDGET_BYTES,
   CONTENT_READ_MAX_WAIT_MS,
+  PAGE_READ_MAX_WAIT_MS,
+  PAGE_READ_SLOTS,
   REQUEST_BODY_BUDGET_BYTES,
   REQUEST_BODY_BYPASS_BYTES,
   REQUEST_BODY_MAX_WAIT_MS,
@@ -12,6 +16,8 @@ import {
   WHOLE_FILE_MEMORY_BYPASS_BYTES,
   WHOLE_FILE_MEMORY_MAX_WAIT_MS,
 } from '../constants/whole-file-memory.constants';
+import { PAGE_READER_BUSY_CODE } from '../../modules/files/constants/link-file.constants';
+import { BusinessException } from '../errors';
 import { SCAN_STREAM_MAX_CONCURRENT } from '../../modules/files/constants/scan-stream.constants';
 import { ByteBudget } from './byte-budget.utility';
 import { ConcurrencyGate } from './concurrency-gate.utility';
@@ -52,6 +58,22 @@ export const archiveExpansionSlots = new ByteBudget(
   ARCHIVE_EXPANSION_SLOTS,
   0,
   ARCHIVE_EXPANSION_MAX_WAIT_MS,
+);
+
+/**
+ * Each web page reader is a worker thread with its own memory, so the count must hold: a page that
+ * has waited too long is refused, not started.
+ */
+export const pageReadSlots = new ByteBudget(
+  PAGE_READ_SLOTS,
+  0,
+  PAGE_READ_MAX_WAIT_MS,
+  () =>
+    new BusinessException(
+      'Too many web pages are being read right now.',
+      PAGE_READER_BUSY_CODE,
+      HttpStatus.SERVICE_UNAVAILABLE,
+    ),
 );
 
 export const videoFrameSlots = new ByteBudget(VIDEO_FRAME_SLOTS, 0, VIDEO_FRAME_SLOT_MAX_WAIT_MS);

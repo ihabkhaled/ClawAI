@@ -1,7 +1,7 @@
 'use client';
 
 import { HighlightClipStatus } from '@claw/shared-types';
-import { Download, Pencil, Play, Scissors, Square, Trash2, Upload } from 'lucide-react';
+import { Download, Pencil, Play, Scissors, Send, Square, Trash2, Upload } from 'lucide-react';
 
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { HighlightClipEditForm } from '@/components/highlights/highlight-clip-edit-form';
@@ -31,6 +31,7 @@ export function HighlightClipCard({
   isPlaying,
   onPlay,
   onUpload,
+  onPostTiktok,
 }: HighlightClipCardProps): React.ReactElement {
   const card = useHighlightClipCard(clip);
   const { t, edit, recut } = card;
@@ -127,6 +128,17 @@ export function HighlightClipCard({
           >
             <Upload className="h-3.5 w-3.5" aria-hidden="true" />
             {t('highlights.publication.upload')}
+          </Button>
+        ) : null}
+        {onPostTiktok !== undefined && hasFiles ? (
+          <Button
+            variant="outline"
+            size="sm"
+            className="touch:min-h-11 gap-1"
+            onClick={() => onPostTiktok(clip.id)}
+          >
+            <Send className="h-3.5 w-3.5 rtl:-scale-x-100" aria-hidden="true" />
+            {t('highlights.tiktok.postClip')}
           </Button>
         ) : null}
       </div>

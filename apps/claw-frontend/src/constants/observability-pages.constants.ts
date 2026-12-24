@@ -361,8 +361,7 @@ export const ROLLING_DAYS: Partial<Record<ObservabilityPeriod, number>> = {
   [ObservabilityPeriod.Last90Days]: 90,
 };
 
-/** A cell a spreadsheet would run as a formula, and a cell that must be quoted in CSV. */
-export const FORMULA_START = /^[=+\-@\t\r]/u;
+/** A cell that must be quoted in CSV. */
 export const NEEDS_QUOTES = /[",\n\r]/u;
 
 /** U+FEFF: the first character of a CSV so a spreadsheet opens it as UTF-8. */

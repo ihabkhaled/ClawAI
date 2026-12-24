@@ -45,6 +45,46 @@ describe('ModelCostRepository.findMostExpensiveForProvider', () => {
   });
 });
 
+describe('ModelCostRepository.findMostExpensiveForProvider: media models priced per token', () => {
+  const tokenRow = (modelKey: string, input: bigint, output: bigint): Record<string, unknown> => ({
+    modelKey,
+    inputPerMillionMicroUsd: input,
+    outputPerMillionMicroUsd: output,
+  });
+  const dearestOf = async (provider: string, rows: unknown[]): Promise<string | undefined> => {
+    const repository = new ModelCostRepository({
+      modelCostVersion: { findMany: vi.fn().mockResolvedValue(rows) },
+    } as unknown as PrismaService);
+    return (await repository.findMostExpensiveForProvider(provider))?.modelKey;
+  };
+
+  it.each([
+    ['GEMINI', 'gemini-3-pro-image'],
+    ['GEMINI', 'nano-banana-pro-preview'],
+    ['GEMINI', 'models/gemini-3-pro-image'],
+    ['GEMINI', 'gemini-3.8-flash-tts'],
+    ['GEMINI', 'gemini-omni-1.2-flash'],
+    ['OPENAI', 'gpt-image-2'],
+    ['GEMINI', 'models/gemini-3.5-live-translate-preview'],
+    ['GEMINI', 'models/gemini-3.5-transcribe'],
+    ['GEMINI', 'models/gemini-2.5-flash-native-audio-latest'],
+    ['OPENAI', 'gpt-realtime-2'],
+  ])('%s: %s never stands in for a text model', async (provider, mediaKey) => {
+    const rows = [
+      tokenRow(mediaKey, 2_000_000n, 120_000_000n),
+      tokenRow('text-model', 2_000_000n, 12_000_000n),
+    ];
+
+    await expect(dearestOf(provider, rows)).resolves.toBe('text-model');
+  });
+
+  it('answers null (unpriced) when the provider has only media rows', async () => {
+    const rows = [tokenRow('gemini-3-pro-image', 2_000_000n, 120_000_000n)];
+
+    await expect(dearestOf('GEMINI', rows)).resolves.toBeUndefined();
+  });
+});
+
 describe('ModelCostSeedService — re-priced models', () => {
   it('publishes routing.model_cost.published for each re-priced model, identity only', async () => {
     const publish = vi.fn().mockResolvedValue(undefined);

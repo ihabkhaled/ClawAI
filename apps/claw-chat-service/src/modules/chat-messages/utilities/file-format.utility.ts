@@ -1,6 +1,7 @@
 import {
   DATA_FILE_FORMATS,
   DEFAULT_FILE_FORMAT,
+  FILE_FAILED_TOO_OFTEN_TEXT,
   FILE_FORMAT_KEYWORDS,
   FILE_FORMAT_TARGET_PREFIX,
   FILE_LIMIT_FALLBACK_TEXT,
@@ -10,11 +11,15 @@ import {
   NAMED_FILE_FORMATS,
   WHOLE_CODE_FENCE,
 } from '../constants/file-writer.constants';
+import { FILE_TASK_LIMIT_REPLIES } from '../constants/file-limit-replies.constants';
 import { FILE_GENERATION_PROVIDER } from '../../../common/constants';
+import { FAILURE_CAP_WINDOW } from '../../file-turn/constants/file-turn.constants';
 import { MemoryRecordType } from '../../../common/enums';
 import type { MemoryRecordResponse } from '../types/context.types';
 import type { LlmResponse } from '../types/execution.types';
+import type { FileFeature } from '../types/file-render.types';
 import type { FormatMention } from '../types/file-writer.types';
+import type { ConfirmationLocale } from '../types/save-to-context.types';
 
 /**
  * The file format a request asks for (F3b, ADR-108), by whole words.
@@ -28,7 +33,9 @@ export function detectRequestedFileFormat(prompt: string): string {
   const mentions: FormatMention[] = [];
   for (const [format, pattern] of FILE_FORMAT_KEYWORDS) {
     for (const match of prompt.matchAll(pattern)) {
-      const before = prompt.slice(Math.max(0, match.index - 12), match.index);
+      const before = prompt
+        .slice(Math.max(0, match.index - 12), match.index)
+        .replaceAll(/\s+/gu, ' ');
       mentions.push({
         format,
         index: match.index,
@@ -48,8 +55,8 @@ export function detectRequestedFileFormat(prompt: string): string {
 /** The file writer's system prompt for a format. */
 export function fileWriterSystemPrompt(format: string): string {
   const instruction =
-    FILE_WRITER_FORMAT_INSTRUCTIONS[format] ??
-    FILE_WRITER_FORMAT_INSTRUCTIONS[DEFAULT_FILE_FORMAT] ??
+    (Reflect.get(FILE_WRITER_FORMAT_INSTRUCTIONS, format) as string | undefined) ??
+    (Reflect.get(FILE_WRITER_FORMAT_INSTRUCTIONS, DEFAULT_FILE_FORMAT) as string | undefined) ??
     '';
   const naming = NAMED_FILE_FORMATS.includes(format) ? ` ${FILE_WRITER_NAMING_INSTRUCTION}` : '';
   return `${FILE_WRITER_BASE_PROMPT.replace('{FORMAT}', format)}${naming} ${instruction}`;
@@ -72,10 +79,9 @@ export function fileWriterMemories(
   memories: readonly MemoryRecordResponse[],
   format: string,
 ): MemoryRecordResponse[] {
-  if (!DATA_FILE_FORMATS.includes(format)) {
-    return [...memories];
-  }
-  return memories.filter((memory) => memory.type !== MemoryRecordType.INSTRUCTION);
+  return DATA_FILE_FORMATS.includes(format)
+    ? memories.filter((memory) => memory.type !== MemoryRecordType.INSTRUCTION)
+    : [...memories];
 }
 
 export function unwrapWholeCodeFence(content: string, format: string): string {
@@ -84,32 +90,45 @@ export function unwrapWholeCodeFence(content: string, format: string): string {
   }
   const match = WHOLE_CODE_FENCE.exec(content.trim());
   const inner = match?.[1];
-  if (inner === undefined || inner.includes('\n```')) {
-    return content;
-  }
-  return inner.trim();
+  return inner === undefined || inner.includes('\n```') ? content : inner.trim();
+}
+
+function limitText(isTransform: boolean, locale: ConfirmationLocale): string {
+  return isTransform
+    ? (Reflect.get(FILE_TASK_LIMIT_REPLIES, locale) as string)
+    : FILE_LIMIT_FALLBACK_TEXT;
 }
 
 /**
- * The reply when the plan's AI-file allowance is used (ADR-110). The chat
- * shows a translated notice from `fileLimit`; `content` is the English
- * fallback for anything that reads the message text.
+ * The reply when the plan's allowance of file work is used (ADR-110). The chat shows a translated
+ * notice from `fileLimit`; `content` is the fallback for anything that reads the message text.
+ * `feature` says which allowance it was: the files a model writes (the default) or file work done
+ * without one, which is counted apart and must not be called "AI-written".
  */
 export function fileLimitResponse(
   refusal: { used: number; limit: number; window: string | null },
   startTime: number,
   usedFallback: boolean,
+  feature: FileFeature = 'FILE_GENERATION',
+  locale: ConfirmationLocale = 'en',
 ): LlmResponse {
+  const isTransform = feature === 'FILE_TRANSFORM';
+  const text =
+    refusal.window === FAILURE_CAP_WINDOW
+      ? FILE_FAILED_TOO_OFTEN_TEXT
+      : limitText(isTransform, locale);
   return {
-    content: FILE_LIMIT_FALLBACK_TEXT.replace('{used}', String(refusal.used)).replace(
-      '{limit}',
-      String(refusal.limit),
-    ),
+    content: text.replace('{used}', String(refusal.used)).replace('{limit}', String(refusal.limit)),
     provider: FILE_GENERATION_PROVIDER,
     model: 'auto',
     latencyMs: Date.now() - startTime,
     finishReason: 'stop',
     usedFallback,
-    fileLimit: { used: refusal.used, limit: refusal.limit, window: refusal.window },
+    fileLimit: {
+      used: refusal.used,
+      limit: refusal.limit,
+      window: refusal.window,
+      ...(isTransform ? { feature } : {}),
+    },
   };
 }

@@ -214,6 +214,34 @@ bash scripts/ensure-prod-env.sh --env /srv/clawai/.env --check   # on the server
 git grep -n "^<name>-service|" scripts/prod-required-env.manifest
 ```
 
+### A service production may leave out (example: `incident-service`, 2026-12-23)
+
+Merging to `main` deploys, so a service whose host state is not ready would stop every release at the preflight.
+
+- [ ] Put the service AND its database behind one compose profile in the prod files, with its own `.env` switch mapped to the
+      profile in `scripts/claw.sh` and `resolve_active_profiles` of `scripts/deploy-prod.sh`; plan it when it is on but absent.
+- [ ] No `:?` variable for it in any prod compose file: compose interpolates before it applies profiles, so every deploy would
+      fail. Use an empty default (postgres refuses an empty password) and list the database in `OPTIONAL_DATABASES`
+      (`prod-compose-internal-ports-loopback.test.mjs`).
+- [ ] Manifest rules name only that service, never a caller, and never the switch itself.
+- [ ] health-service lists it in `OPTIONAL_SERVICES`; its URL comes from the compose file.
+- [ ] A guard like `tools/__tests__/incident-optional-in-production.test.mjs`.
+
+### A worker only one service calls (example: `convert-worker`, 2026-12-22)
+
+A container that opens hostile bytes gets the opposite of sections 4 to 7: no TLS name, no nginx route, no `.env` rule,
+no secret and no published port. Instead:
+
+- [ ] One new internal network holding only it and its caller, in every compose file that declares it, with a guard test
+      over all compose files (`tools/__tests__/convert-worker-compose.test.mjs`).
+- [ ] Its caller reports it in its own health answer; `DEPENDENCY_PROBES` turns that into the status row, and
+      `REPORTED_BY_ITS_CALLER` in `every-service-wired-for-production.test.mjs` names the pair.
+- [ ] `scripts/deploy-prod.sh` makes it healthy alone before its caller, with a case in `deploy-prod-e2e.sh`.
+- [ ] A new network goes into `compose-networks-are-append-only.test.mjs`. Never rename one that is in use
+      (`node scripts/qa/compose-network-rollout-proof.mjs` shows why).
+- [ ] The watchdog knows it (`apps/claw-security-watchdog/src/watchers/container/known-services.ts`), or its first start
+      in production is reported as a threat.
+
 ## 8. Health, status page, metrics
 
 - [ ] `apps/claw-health-service/src/modules/health/constants/health.constants.ts`: `SERVICE_URLS` entry

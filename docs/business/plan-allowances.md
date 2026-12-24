@@ -130,22 +130,73 @@ token pace ($0.05, 50,000 tokens) usually binds before the 15th large file.
 Stored as `plan_feature_rules` rows (`FILE_GENERATION`, `DAY`); a change is
 one row, and it survives redeploys.
 
+A plan with no `FILE_GENERATION` rule (a new custom plan) gets `auth.fileGenerationsPerDayDefault` (15) since
+2026-12-22; before that it was refused.
+
+## Files made without AI per day (2026-12-22)
+
+Owner decision: converting, editing, trimming, merging or zipping a file runs no model, so it costs **no tokens**. It
+is a count per UTC day.
+
+| Plan                                    | Files made without AI / day |
+| --------------------------------------- | --------------------------: |
+| Free                                    |                          20 |
+| Starter                                 |                          60 |
+| Plus                                    |                         150 |
+| Pro                                     |                         500 |
+| Team                                    |                       2,000 |
+| Scale                                   |                       2,000 |
+| Unlimited                               |                       2,000 |
+| Custom plans that existed on 2026-12-22 |                          20 |
+| Custom plans made later                 |   the admin setting (20) \* |
+
+\* `auth.fileTransformsPerDayDefault`, used while the plan has no number of its own.
+
+- Stored as `plan_feature_rules` rows (`FILE_TRANSFORM`, `DAY`). The admin plan API sets both daily counts with
+  `maxFileTransformsPerDay` and `maxFileGenerationsPerDay`: a number, `null` (no cap) or `0` (off). A change is audited and
+  survives redeploys and reseeds.
+- Only a file that was checked and delivered counts: one slot per finished file, so "as pdf and word" takes two. A failed job gives its
+  slot back. A slot held by a job that died comes back after `auth.fileReservationStaleSeconds`.
+- What counts as what:
+
+  | Work                                                                   | AI-written count | Without-AI count | Tokens  |
+  | ---------------------------------------------------------------------- | :--------------: | :--------------: | :-----: |
+  | Convert, trim, merge, zip, OCR, compare, fill a template               |        no        |       yes        |   no    |
+  | Change words or cells in an Office file (a model writes the plan)      |        no        |       yes        |  plan   |
+  | Text or a link the user gave, laid out as a document with no AI writer |        no        |       yes        |   no    |
+  | A new file the AI writes                                               |       yes        |        no        |   yes   |
+  | A whole document translated                                            |        no        |       yes        |   yes   |
+  | Audio or video from a platform link, with its summary                  |        no        |        no        | summary |
+  | Exporting an answer the user already has                               |        no        |        no        |   no    |
+
+- Platform links are limited per user per day by `platform-media.perUserPerDay` (20), not by the plan. The owner allowed charging them in
+  tokens (2026-12-22). The file itself is free; the summary is a model call made through `FileHelperModelManager`, the user's own call path,
+  so it is paid in tokens like any answer. The same holds for the plan of an Office edit.
+- Failed jobs are free, so they have a cap of their own: `auth.fileFailuresPerHour` (30) per user and hour, for both counts together.
+- **What a failed file costs the user (owner decision 2026-12-23, ADR-319):** nothing, when our own fault means no file came out (our renderer,
+  worker, scanner or storage was away, full or refused what our model wrote; our service restarted; our timeout; the chosen model returned nothing
+  usable). Then the daily place **and** the AI tokens of that try come back (a user on credit gets the credit back), and the reply says so.
+  It costs what it cost when the user pressed Stop, the user's own file is broken, locked, too big or unsupported, the plan limit was reached, or
+  a file was delivered (one of two formats delivered is a delivery). Refunds are capped at `auth.fileTryRefundsPerHour` (10) per user and hour.
+- Why it is built this way: [ADR-319](../13-adr/adr-319-files-made-without-ai-cost-no-tokens-and-have-a-daily-count.md).
+- Nothing here changes a margin number: this work uses our own processor, not a paid provider.
+
 ## Media features per plan (ADR-122, 2026-09-25)
 
 Owner decision: **Free keeps the basics, paid gets everything.** Image
 understanding (a model that can see, or OCR + an honest note), voice notes
 (transcription, PAYG-metered on its own) and short video are on every plan.
-The four entitlements below are the paid half. Image and video generation on Free are unlocked by PAYG credit ([ADR-139](../13-adr/adr-139-credit-unlocks-media-generation.md)); audio generation (speech and music) uses the same `allowImageGeneration` unlock and the same metering ([ADR-215](../13-adr/adr-215-audio-generation-speech-and-music.md)).
+The four entitlements below are the paid half. Image generation and the single video clip on Free are unlocked by PAYG credit ([ADR-139](../13-adr/adr-139-credit-unlocks-media-generation.md)); audio generation (speech and music) uses the same `allowImageGeneration` unlock and the same metering ([ADR-215](../13-adr/adr-215-audio-generation-speech-and-music.md)). The multi-scene video is different on Free: one drawn 15 s video a month paid by the platform, never from credit, and no filmed video even with credit (see the paragraph under the table and [media-pricing.md](media-pricing.md)).
 
-| Plan      | Image generation / edit | Helper vision | Text-to-speech | Max video length |
-| --------- | :---------------------: | :-----------: | :------------: | ---------------: |
-| Free      |   no (credit unlocks)   |      no       |       no       |             60 s |
-| Starter   |           yes           |      yes      |      yes       |            600 s |
-| Plus      |           yes           |      yes      |      yes       |            600 s |
-| Pro       |           yes           |      yes      |      yes       |            600 s |
-| Team      |           yes           |      yes      |      yes       |            600 s |
-| Scale     |           yes           |      yes      |      yes       |            600 s |
-| Unlimited |           yes           |      yes      |      yes       |            600 s |
+| Plan      | Image generation / edit | Helper vision | Text-to-speech | Max video length analysed (`maxVideoSeconds`) |
+| --------- | :---------------------: | :-----------: | :------------: | --------------------------------------------: |
+| Free      |   no (credit unlocks)   |      no       |       no       |                                          60 s |
+| Starter   |           yes           |      yes      |      yes       |                                         600 s |
+| Plus      |           yes           |      yes      |      yes       |                                         600 s |
+| Pro       |           yes           |      yes      |      yes       |                                         600 s |
+| Team      |           yes           |      yes      |      yes       |                                         600 s |
+| Scale     |           yes           |      yes      |      yes       |                                         600 s |
+| Unlimited |           yes           |      yes      |      yes       |                                         600 s |
 
 Why each one is paid:
 
@@ -162,13 +213,18 @@ Why each one is paid:
   tokens ($10 / 1M). **Enforced** since batch 9: chat-service's
   `POST /chat-messages/:id/speech` answers 403 `PLAN_FEATURE_DISABLED` before
   any hold, and the "Read aloud" control is dimmed with the plan reason.
-- **Max video length** (`maxVideoSeconds`) — `null` unlimited, `0` disabled.
+- **Max video length analysed** (`maxVideoSeconds`) — the longest video the AI will _read_ (frame extraction), not the length of a video it _makes_. `null` unlimited, `0` disabled.
   Ten minutes on every paid tier, **including Unlimited**: ffmpeg frame
   extraction is local CPU that no PAYG surface prices yet, so no tier is
   uncapped until it is. Enforced by the video batches.
   **Owner decision (2026-09-25): `maxVideoSeconds` = 600 for every paid plan,
   Unlimited included — never `null`.** Revisit only if ffmpeg CPU becomes a
   PAYG-metered surface.
+
+**Video from credit, and the Free video (owner decisions 2026-12-24; built in code and switched off, never run end to end):** every paid plan makes drawn and
+filmed video from its credit; Free gets one drawn 15 s video a month, paid by the platform at a fixed price, never from the wallet or
+the free allowance. Longest video 60 s by default (an admin setting). Filmed video, music and pictures carry a 20% margin. Details,
+prices and wording: [media-pricing.md](media-pricing.md). The 60 s in the Free row above is the analysis cap, not the length of a made video. The longest made video is the admin setting `media.video.maxSeconds` (60 by default), the same for every plan; the per-plan fields for filmed and drawn video that were proposed are **not built**.
 
 Stored as `Plan` columns (`allow_image_generation`, `allow_helper_vision`,
 `allow_text_to_speech`, `max_video_seconds`), edited in the admin plan editor.

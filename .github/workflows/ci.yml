@@ -105,6 +105,27 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           jq . <<<"$result"
 
+  # A peer resolution failure must not hide a documentation failure.
+  commit-quality:
+    name: Commit quality (docs, QA, generated files and workspace pins)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Check the submitted commits and merged tree
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$BASE" =~ ^0+$ ]]; then BASE="$(git rev-parse HEAD^)"; fi
+          node tools/gates/commit-quality.mjs "$BASE" "$HEAD_SHA"
+
   # A job of its own, not a step of `changes`: every other job waits for that one,
   # so a refused downgrade would have hidden all of them. Needs no install: the
   # checker is Node standard library only (rules/70).
@@ -256,6 +277,10 @@ jobs:
           npm run test --workspace="$WORKSPACE" -- \
             --coverage --coverage.reporter=text-summary --coverage.reporter=json-summary --coverage.reporter=lcov \
             "${floor[@]}"
+      # Only this service's own matrix job runs it, so an unrelated change neither starts nor waits for it.
+      - name: Adversarial intake cases are claimed (incident service only)
+        if: ${{ !cancelled() && matrix.dir == 'apps/claw-incident-service' }}
+        run: node tools/incident/adversarial-suite.mjs check
       - name: Repo-relative lcov for the changed-lines check
         run: node tools/coverage/changed-lines.mjs normalize ${{ matrix.dir }} ${{ matrix.dir }}/coverage/lcov.info > lcov-${{ matrix.slug }}.info
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -563,12 +588,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: javascript-typescript
           build-mode: none
           config-file: ./.github/codeql/${{ matrix.partition }}.yml
-      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:javascript-typescript/partition:${{ matrix.partition }}
           upload: never
@@ -617,7 +642,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build the image
         id: image
-        run: docker build -f "${{ matrix.dockerfile }}" -t claw-scan:ci .
+        env:
+          DOCKERFILE: ${{ matrix.dockerfile }}
+        # The repair image is built from the coding agent's own tree, every other image from the repository root.
+        run: |
+          context=.
+          if [ "$DOCKERFILE" = 'tools/healing/Dockerfile' ]; then
+            git submodule update --init --depth 1 apps/claw-coding-agent
+            context=apps/claw-coding-agent
+          fi
+          docker build -f "$DOCKERFILE" -t claw-scan:ci "$context"
       # Both scans report, whatever the other one or the build said.
       - name: Scan the Dockerfile for misconfiguration
         if: ${{ !cancelled() }}
@@ -638,6 +672,11 @@ jobs:
           exit-code: '1'
           # research-service ships Chromium: its scan needs longer than Trivy's 5 minute default.
           timeout: 20m
+      # The only place CI meets the worker's real programs (ffmpeg, qpdf, poppler, tesseract, 7zz): every engine
+      # once, over the real protocol, inside the limits and the lockdown of docker-compose.prod.services.yml.
+      - name: Run every conversion engine inside the image
+        if: ${{ !cancelled() && steps.image.outcome == 'success' && matrix.dockerfile == 'apps/claw-convert-worker/Dockerfile' }}
+        run: bash scripts/qa/convert-worker-smoke.sh claw-scan:ci
 
   submodule-integrity:
     name: Submodule pointer integrity (coding-agent)
@@ -659,6 +698,23 @@ jobs:
 
   # The one gate a release waits for. It needs every REQUIRED job and no advisory
   # one (`policy`, `osv-scan`), and it lists every job that failed, not just the first.
+  healing-sandbox:
+    name: Healing runner sandbox
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      # The container tests skip when the image is missing, so the pull stays in this step.
+      - name: Run a hostile stand-in agent against the repair containers
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker pull node:24-bookworm-slim
+          node --test --test-concurrency=1 "tools/healing/__tests__/*.test.mjs"
+
   ci-success:
     name: CI success
     if: always()
@@ -666,6 +722,7 @@ jobs:
       [
         changes,
         dependency-direction,
+        commit-quality,
         setup,
         lint,
         typecheck,
@@ -681,6 +738,7 @@ jobs:
         codeql,
         image-scan,
         submodule-integrity,
+        healing-sandbox,
       ]
     runs-on: ubuntu-latest
     steps:
@@ -692,7 +750,7 @@ jobs:
           set -euo pipefail
           output() { jq -r --arg name "$1" '.changes.outputs[$name] // ""' <<<"$NEEDS"; }
           # A job listed here applies to this change: if it was skipped, that is a hole, not a pass.
-          applies=" changes dependency-direction secrets codeql-partitions codeql submodule-integrity "
+          applies=" changes dependency-direction commit-quality secrets codeql-partitions codeql submodule-integrity healing-sandbox "
           if [ "$(output has_affected)" = "true" ]; then
             applies+="setup lint typecheck build "
             if [ "$EVENT_NAME" = "pull_request" ]; then applies+="changed-lines-coverage "; fi

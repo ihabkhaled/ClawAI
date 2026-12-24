@@ -9,11 +9,13 @@ import {
   FILE_ACTIONS,
 } from '../constants/archive-turn.constants';
 import { ARCHIVE_QUESTION_PATTERN } from '../constants/archive-password.constants';
+import { DELIVERED_FILE_IDS_METADATA_KEY } from '../constants/link-file.constants';
 import { findClearPasswords } from './archive-password.utility';
 import { fallbackArchivePlan, namedFormatOf, targetFormatOf } from './archive-planner.utility';
 import type {
   ArchiveNewPassword,
   ArchivePlan,
+  ArchiveTarget,
   ArchiveTurnState,
 } from '../types/archive-turn.types';
 
@@ -31,6 +33,16 @@ export function gavePassword({ latest, latestClear, latestPasswords }: ArchiveTu
     latestClear.length > 0 ||
     (latestPasswords.length > 0 && !ARCHIVE_QUESTION_PATTERN.test(latest.content))
   );
+}
+
+/** Nothing to open, or only some entries are locked and no password was given: just read it. */
+export function isReadAsItIs(
+  { passwords }: Pick<ArchiveTurnState, 'passwords'>,
+  { locked, delivered, ingestionStatus }: ArchiveTarget,
+): boolean {
+  // One made in this chat was never unpacked, so there is nothing of it to read yet.
+  const isOpen = !locked && !delivered;
+  return isOpen || (passwords.length === 0 && ingestionStatus === 'COMPLETED');
 }
 
 // A password written with "make a new zip" of an archive that needs none is for the new one.
@@ -51,7 +63,7 @@ export function protectionOf(
   newPassword: ArchiveNewPassword,
   { passwords, clearPasswords }: Pick<ArchiveTurnState, 'passwords' | 'clearPasswords'>,
 ): { protection: ArchiveOutputProtection; outputPassword?: string } {
-  if (newPassword.kind === 'NONE') {
+  if (newPassword.kind === 'NONE' || newPassword.kind === 'REMOVED') {
     return { protection: ArchiveOutputProtection.NONE };
   }
   if (newPassword.kind === 'SAME') {
@@ -101,9 +113,12 @@ export function withoutAnswerAsNewPassword(turn: ArchiveTurnState, plan: Archive
 
 // The request that was interrupted: a wrong guess or a bare answer in between is not it.
 function interruptedRequest(turn: ArchiveTurnState): ArchivePlan | undefined {
-  return turn.earlier
-    .map((message) => requestOf(message, turn))
-    .find((plan) => FILE_ACTIONS.has(plan.action));
+  return (
+    turn.interrupted ??
+    turn.earlier
+      .map((message) => requestOf(message, turn))
+      .find((plan) => FILE_ACTIONS.has(plan.action))
+  );
 }
 
 // An answer to the last reply's question carries on the request that asked it.
@@ -155,6 +170,16 @@ export function fileIdsOf(message: ChatMessage | undefined): string[] {
   const metadata = message?.metadata as Record<string, unknown> | null | undefined;
   const fileIds = metadata?.['fileIds'];
   return Array.isArray(fileIds) ? fileIds.filter((id): id is string => typeof id === 'string') : [];
+}
+
+/** The files a reply gave the user. */
+export function deliveredIdsOf(message: ChatMessage): string[] {
+  const metadata = message.metadata as Record<string, unknown> | null | undefined;
+  const ids: unknown =
+    metadata === null || metadata === undefined
+      ? undefined
+      : Reflect.get(metadata, DELIVERED_FILE_IDS_METADATA_KEY);
+  return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [];
 }
 
 export function lastArchiveResult(messages: readonly ChatMessage[]): string | null {

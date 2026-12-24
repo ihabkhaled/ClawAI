@@ -21,7 +21,7 @@ export enum RouterFailureScope {
   PROVIDER = 'PROVIDER',
 
   /**
-   * The request is over. Cancellation, exhausted budget and policy blocks are
+   * The request is over. Cancellation and policy blocks are
    * not the chain's problem to route around; continuing would be wrong rather
    * than merely wasteful.
    */

@@ -5,7 +5,12 @@ import { EventPattern } from '@claw/shared-types';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
 import { randomBytes } from 'node:crypto';
 
+import { CachedSettingsReader } from '@claw/shared-settings';
+
+import { ResearchMode } from '../../../common/enums/research-mode.enum';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
+import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
+import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
 import { MessageRole, type Prisma } from '../../../generated/prisma';
 import { ChatThreadsRepository } from '../../chat-threads/repositories/chat-threads.repository';
 import { RUNTIME_V2_ACTIVE_TTL_SECONDS } from '../constants/runtime-v2-run.constants';
@@ -15,6 +20,12 @@ import { RuntimeV2Store } from '../repositories/runtime-v2.store';
 import type { RuntimeV2RoutingSelection } from '../types/runtime-v2-routing.types';
 import type { RuntimeV2BoundInput, RuntimeV2StartAck } from '../types/runtime-v2-store.types';
 import { runtimeV2MessageMetadataSchema } from '../types/runtime-v2-run.types';
+import { appLanguageField } from '../utilities/user-message-metadata.utility';
+import {
+  assertResearchModeRunnable,
+  runtimeStartCarrierMetadata,
+} from '../utilities/runtime-v2-start-carriers.utility';
+import { assertWorkspaceContextWithinLimit } from '../utilities/runtime-v2-workspace-context.utility';
 import {
   resolveRuntimeRouting,
   runtimeV2AutoPlanFields,
@@ -35,6 +46,8 @@ export class RuntimeV2RunService {
     @Optional() private readonly zeroRetention?: ZeroRetentionService,
     // Optional for the same reason. Absent → the run's usage rows name no app.
     @Optional() private readonly turnClients?: TurnClientStore,
+    // Optional for the same reason. Absent → the context size limit is the setting's default.
+    @Optional() private readonly settings?: CachedSettingsReader,
   ) {}
 
   async start(
@@ -42,6 +55,9 @@ export class RuntimeV2RunService {
     request: RuntimeStartDto,
     zeroRetention?: boolean,
   ): Promise<RuntimeV2StartAck> {
+    // Everything the request alone decides is refused first: before the thread
+    // is read, a quota is reserved, a row is written or an event is published.
+    const routing = this.checkCarriers(request);
     const thread = await this.threads.findById(request.threadId);
     if (thread?.userId !== ownerId) {
       throw new EntityNotFoundException('ChatThread', request.threadId);
@@ -49,6 +65,7 @@ export class RuntimeV2RunService {
 
     // The plan first: an expired trial is refused under its own code.
     const entitlements = await this.access.entitlementsFor(ownerId);
+    const researchMode = await this.gatedResearchMode(ownerId, request);
     await this.access.reserveStart(ownerId, request);
     const messageId = `msg_${randomBytes(16).toString('hex')}`;
     let acknowledgement: RuntimeV2StartAck;
@@ -65,7 +82,6 @@ export class RuntimeV2RunService {
     }
 
     const binding = this.binding(ownerId, acknowledgement, request);
-    const routing = resolveRuntimeRouting(request.provider, request.model);
     if (acknowledgement.replayed) {
       return this.completeReplay(ownerId, request, acknowledgement, routing, entitlements);
     }
@@ -74,14 +90,34 @@ export class RuntimeV2RunService {
       // Marked before the prompt is stored or published, so however fast the
       // run ends, its terminal event finds the mark and purges it (F055).
       await this.markZeroRetention(zeroRetention, acknowledgement.runId);
-      await this.storeFirstMessage(ownerId, request, acknowledgement, routing, entitlements);
+      await this.storeFirstMessage(
+        ownerId,
+        request,
+        acknowledgement,
+        routing,
+        entitlements,
+        researchMode,
+      );
     } catch (error) {
       await this.compensate(binding, false);
       throw error;
     }
     await this.publishOrUndo(binding, request, acknowledgement, routing, entitlements);
+    await this.markPublishedOrUncertain(acknowledgement, request, researchMode);
+    return acknowledgement;
+  }
+
+  private async markPublishedOrUncertain(
+    acknowledgement: RuntimeV2StartAck,
+    request: RuntimeStartDto,
+    researchMode: ResearchMode | undefined,
+  ): Promise<void> {
     try {
-      await this.markPublished(acknowledgement, request, this.attachmentMetadata(request));
+      // The same base the message was stored with: markPublished REPLACES the metadata.
+      await this.markPublished(acknowledgement, request, {
+        ...this.attachmentMetadata(request),
+        ...runtimeStartCarrierMetadata(request, researchMode),
+      });
     } catch {
       throw new BusinessException(
         'Runtime start publication state is uncertain',
@@ -89,8 +125,6 @@ export class RuntimeV2RunService {
         HttpStatus.SERVICE_UNAVAILABLE,
       );
     }
-
-    return acknowledgement;
   }
 
   private async publishOrUndo(
@@ -123,6 +157,7 @@ export class RuntimeV2RunService {
     acknowledgement: RuntimeV2StartAck,
     routing: RuntimeV2RoutingSelection,
     entitlements: UserEntitlements,
+    researchMode: ResearchMode | undefined,
   ): Promise<void> {
     const stored = await this.messages.createUserMessageWithinDailyLimit(
       ownerId,
@@ -141,6 +176,10 @@ export class RuntimeV2RunService {
         metadata: {
           ...this.runtimeMetadata(acknowledgement, request, false),
           ...this.attachmentMetadata(request),
+          // The prompt stays the message content. The workspace context sits
+          // beside it as data, never inside the text the model reads as the user.
+          ...runtimeStartCarrierMetadata(request, researchMode),
+          ...appLanguageField(),
         },
       },
       resolvePlanLimit(entitlements, (limits) => limits.messagesPerDay),
@@ -152,6 +191,35 @@ export class RuntimeV2RunService {
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
+  }
+
+  /**
+   * What the request alone decides, before anything is read or reserved: the
+   * context against the live size setting, Deep research (a separate paid job
+   * an agent run cannot host) and the routing mode against provider and model.
+   */
+  private checkCarriers(request: RuntimeStartDto): RuntimeV2RoutingSelection {
+    if (request.workspaceContext !== undefined) {
+      assertWorkspaceContextWithinLimit(
+        request.workspaceContext,
+        readChatSetting(
+          this.settings,
+          chatSettingsRegistry.settings.runtimeV2WorkspaceContextMaxBytes,
+        ),
+      );
+    }
+    assertResearchModeRunnable(request.researchMode);
+    return resolveRuntimeRouting(request.provider, request.model, request.routingMode);
+  }
+
+  /** The research mode the plan lets this run use; undefined when none was asked for. */
+  private async gatedResearchMode(
+    ownerId: string,
+    request: RuntimeStartDto,
+  ): Promise<ResearchMode | undefined> {
+    return request.researchMode === undefined
+      ? undefined
+      : this.access.gateResearch(ownerId, request.researchMode);
   }
 
   private async markZeroRetention(requested: boolean | undefined, runId: string): Promise<void> {

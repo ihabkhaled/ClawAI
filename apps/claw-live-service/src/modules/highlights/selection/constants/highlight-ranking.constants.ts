@@ -20,6 +20,14 @@ export const HIGHLIGHT_MIN_RAW_QUALITY = 0.55;
 export const HIGHLIGHT_AGREEMENT_MAD_SPAN = 2.5;
 export const HIGHLIGHT_HIGH_AGREEMENT = 0.6;
 
+/**
+ * A candidate that starts and ends within this of the source's own edges is the whole video. A cut
+ * lands on the last word and the container's length is a little longer, so the edges never match
+ * to the millisecond.
+ */
+// invariant(math): the gap between the end of the last word and the container's end, under a second.
+export const HIGHLIGHT_WHOLE_SOURCE_SLACK_MS = 1_000;
+
 /** A penalty flag counts only when this many judges raised it. */
 export const HIGHLIGHT_FLAG_QUORUM = 2;
 export const HIGHLIGHT_FLAG_PENALTIES: ReadonlyMap<HighlightModerationFlag, number> = new Map([

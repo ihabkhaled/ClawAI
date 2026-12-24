@@ -74,3 +74,8 @@ export const VIDEO_FRAME_SLOT_MAX_WAIT_MS = 8_000;
 
 /** The largest JSON body any route takes (a 15 MB file is a base64 body of about 21 MB). */
 export const REQUEST_JSON_BODY_LIMIT = '75mb';
+
+// invariant(security): web pages being turned into text at once, and how long one waits for a turn.
+export const PAGE_READ_SLOTS = 2;
+// invariant(security): a queued page read gives up rather than pile up.
+export const PAGE_READ_MAX_WAIT_MS = 30_000;

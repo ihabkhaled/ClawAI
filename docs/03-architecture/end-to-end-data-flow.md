@@ -86,6 +86,39 @@ consensus and escalation use. Each passes its enricher's evidence to
 through `injectResearchEvidenceIntoContext`, so these 7 get the identical
 `researchGroundingInjected` signal (ADR-118, 2026-09-24 update).
 
+## Media flows: voice, clip, video project, vendor tools (2026-12-24)
+
+Voice, pictures, single clips, music and (since 2026-12-24) multi-scene videos are live. These flows use HTTP and the owning service's database; the only
+event change is a new `media` field on the `message.routed` turn intent.
+
+1. **Voice and music.** Chat (the `generate_audio` tool) or the audio routes call image-service. `AUDIO_AUTO` walks the four
+   `media.speech.voice*Model` slots; each try puts its own hold on the credit wallet (a `weighted_usage_records` row), settles or
+   releases it, and is skipped if no connector or price row exists. Music tries `media.music.firstModel`, then `backupModel`.
+2. **Reading speech.** file-service runs `file.stt.providerOrder` over providers that have a connector and a price row.
+3. **Single clip.** Chat's video manager calls image-service `video-generation`; the picture height now travels with the job
+   (`video_generations.height_pixels`) and picks the sized price row.
+4. **Video project (switch `media.video.projectsEnabled`, on in production).** Routing marks the turn as VIDEO and adds `turnIntent.media` (seconds, shape, height, style, look,
+   voice, music, source) to `message.routed`. Chat's `VideoProjectDispatchManager` asks image-service for the limits
+   (`director-limits`), has the user's own chat model write the storyboard (the thread's last chat answer, charged once through the
+   normal chat call; the admin planner chain only when the thread has none or the model gives no usable answer), and creates the project (`video_projects`, `video_shots`).
+   The card polls `GET /video-projects/:id`. On Start the image-service worker (lease plus tick) runs one scene at a time: a
+   filmed scene calls the vendor through connector-service; every scene is then composed by file-service
+   (`POST /api/v1/internal/files/compose`, kinds `motion` and `assemble`), which sends the job to the convert worker; the result
+   is stored through `store-generated-video-stream`. Before any price or vendor call image-service passes the story through the shared content
+   gate and checks the plan. Voice and music are made through the audio-generation module and captions come from the spoken text. If projects are off or image-service cannot be reached, chat falls back
+   to the single-clip path.
+5. **Money.** Each paid step holds its own money through auth-service when it begins; nothing is charged at Start. The price
+   shown comes from `POST /api/v1/internal/credit/media-quote`. The 20% margin is added in auth-service only, for filmed
+   video, music and pictures. A hold no one settles is released by the credit sweeper after 15 minutes; a settle that comes
+   later is booked in `credit_late_settles`. A failed file refunds through `internal/credit/job-refund` (reason NO_FILE).
+6. **Vendor tools.** Inside a chat answer, `VendorToolsManager.apply` (policy `decideVendorTool`) may add the vendor's own web
+   search or code tool to the provider call, for CHAT and COMPARE only. The hold is the maximum uses times the seeded rate
+   (`model_cost_versions`); sources are cleaned and capped before they reach the answer.
+
+Order of the gates for a project: plan feature check in chat, then `media.video.projectsEnabled`, then `file.compose.enabled`
+(drawn scenes also need `media.video.motionEnabled`). Settings are edited at `/api/v1/admin/media/tunable-settings`.
+Stuck jobs: [runbook](../11-runbooks/runbook-media-job-stuck-or-vendor-down.md). Settings table: [media-tools-settings](../06-data/media-tools-settings.md).
+
 ## Tracing a bug across services
 
 1. **Find the request id.** The frontend sends `X-Request-ID`; it propagates through nginx and into every service log (pino) and is the join key in `claw-server-logs`.
@@ -98,4 +131,5 @@ through `injectResearchEvidenceIntoContext`, so these 7 get the identical
 - [event-bus.md](event-bus.md) — full event catalog (producers/consumers)
 - [message-flow.md](message-flow.md) — message-flow deep dive (if present)
 - [routing-engine.md](routing-engine.md) — the 5-stage routing pipeline
+- [../02-business-product/video-voice-and-vendor-tools-spec.md](../02-business-product/video-voice-and-vendor-tools-spec.md) — video, voice, music and vendor tools
 - [../08-runtime-devops/port-service-map.md](../08-runtime-devops/port-service-map.md)

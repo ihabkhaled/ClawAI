@@ -3,7 +3,7 @@ import {
   type TranscriptionMetricSource,
   type TranscriptionUnusableReason,
 } from '../../../common/enums';
-import { type TranscriptionProviderResult } from './transcription.types';
+import { type TranscriptionProviderResult, type TranscriptWord } from './transcription.types';
 
 // ADR-221 — platform-paid chunk transcription (Live Intelligence).
 
@@ -16,6 +16,8 @@ export interface TranscribeChunkPayerProfile {
   callerTimeoutMs: number;
   /** The platform ledger's surface for a call this payer's caller can no longer book. */
   surface: PaygSurface;
+  /** True when this payer's captions need a time for every word: only a word-time model may serve it. */
+  needsWordTimes: boolean;
 }
 
 /** Who waits for a chunk reply. */
@@ -60,6 +62,8 @@ export interface TranscribeChunkResult {
    * error body of a refusal.
    */
   failedAttempts: TranscribeChunkFailedAttempt[];
+  /** Word times, only when the model that answered returns them and the payer needs them. */
+  words?: TranscriptWord[];
 }
 
 /** One billed provider call that gave nothing usable, as platform cost. */
@@ -103,6 +107,8 @@ export interface TranscriptionPlatformCostRow {
 /** What the cost estimate needs from one completed provider call. */
 export interface ChunkCostInput {
   provider: string;
+  /** The model called: a per-second model of a token-priced provider is read from it. */
+  model?: string;
   /** Seconds the clip measured (ffprobe), when known. */
   measuredSeconds?: number;
   sizeBytes: number;

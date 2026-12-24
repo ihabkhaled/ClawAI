@@ -6,6 +6,7 @@ import { ImageFailureCode } from '../../../common/enums';
 import { BusinessException } from '../../../common/errors';
 import {
   buildGeminiRequest,
+  collectGeminiReferences,
   describeMissingImage,
   isModelLevelRefusal,
   normalizeGeminiModelId,
@@ -22,6 +23,7 @@ import {
   GEMINI_OPENAI_COMPAT_SUFFIX,
   IMAGE_CAPABLE_MODELS,
 } from '../constants/gemini-image.constants';
+import type { GeminiImageOptions } from '../types/image-size.types';
 import type { ImageProviderResponse } from '../types/image-generation.types';
 import type { GeminiGenerateContentResponse } from '../types/gemini-image.types';
 
@@ -29,6 +31,8 @@ const logger = new Logger('GeminiImageAdapter');
 
 /**
  * One Gemini image via `:generateContent` with the IMAGE response modality.
+ * `options` adds the size (`imageConfig`), several reference pictures and the
+ * edit intent; without it the request is the text-only or single-reference one.
  *
  * The REQUESTED model is tried first, then the known-capable list. The fallback
  * exists for catalog entries that cannot serve `:generateContent` — the
@@ -42,10 +46,12 @@ export const generateWithGemini = async (
   model: string,
   referenceImageBase64?: string,
   referenceImageMimeType?: string,
+  options: GeminiImageOptions = {},
 ): Promise<ImageProviderResponse> => {
   const cleanBaseUrl = baseUrl.replace(GEMINI_OPENAI_COMPAT_SUFFIX, '');
   const requested = normalizeGeminiModelId(model);
-  const body = buildGeminiRequest(prompt, referenceImageBase64, referenceImageMimeType);
+  const references = collectGeminiReferences(referenceImageBase64, referenceImageMimeType, options);
+  const body = buildGeminiRequest(prompt, references, options);
   const candidates = [requested, ...IMAGE_CAPABLE_MODELS.filter((m) => m !== requested)];
   logger.log(
     `generateWithGemini: requested=${requested} candidates=${String(candidates.length)} promptLen=${String(prompt.length)}`,

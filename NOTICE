@@ -1,0 +1,24 @@
+ClawAI
+Copyright (c) 2026 ClawAI (claw-ai.co). All rights reserved.
+https://claw-ai.co
+
+ClawAI is licensed under the Apache License, Version 2.0, with the Commons
+Clause License Condition v1.0 and a Copyright Notice Condition. See the LICENSE
+file. It is free to download, use and host, it may not be sold, and the
+copyright notice and the link to https://claw-ai.co must stay visible in the
+user interface.
+
+Earlier versions
+Versions of ClawAI released before this change were published under the plain
+Apache License, Version 2.0, without the two conditions, and they stay under it.
+The conditions apply to this version and later ones.
+
+Parts with their own licences
+Third-party dependencies, fonts, models and test fixtures keep their own
+licences; nothing here changes them. The same is true of the files in this
+repository that carry their own licence file, including:
+
+- skills/akinator/ (MIT)
+- apps/claw-security-watchdog/standalone-repo-scaffold/ (Apache-2.0)
+- apps/claw-frontend/src/app/fonts/ (SIL Open Font License 1.1)
+- apps/claw-file-service/src/common/utilities/__tests__/__fixtures__/rar/

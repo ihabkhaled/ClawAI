@@ -1,6 +1,7 @@
 /* eslint-disable security/detect-non-literal-fs-filename -- the temp files of the fake tools */
 import 'reflect-metadata';
 
+import { createHash } from 'node:crypto';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -738,6 +739,12 @@ describe('fetch', () => {
       userId: 'user-1',
       mimeType: 'video/mp4',
       contentBase64: MP4_HEAD.toString('base64'),
+      // What is made from this file later (a conversion, a delivery) is still platform media.
+      provenance: {
+        origin: 'platform',
+        platform: 'YOUTUBE',
+        sourceHash: createHash('sha256').update(YOUTUBE).digest('hex').slice(0, 16),
+      },
     });
     expect(stored[0]?.body['filename']).toMatch(/^youtube-video-[\da-f]{8}\.mp4$/u);
     expect([...directories].every((directory) => !existsSync(directory))).toBe(true);
@@ -985,6 +992,7 @@ describe('fetch of an image post', () => {
       userId: 'user-1',
       mimeType: 'image/jpeg',
       contentBase64: JPEG.toString('base64'),
+      provenance: { origin: 'platform', platform: 'INSTAGRAM' },
     });
     expect(stored[0]?.body['filename']).toMatch(/^instagram-image-[\da-f]{8}\.jpg$/u);
     expect(downloads()).toHaveLength(0);

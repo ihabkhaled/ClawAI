@@ -30,6 +30,8 @@ export type AttachmentTurnContext = {
 /** What the attachment pointer needs: the turn's files plus, when stamped, how each reached this lane. */
 export type AttachmentPointerContext = AttachmentTurnContext & {
   attachmentDelivery?: { decisions: readonly { fileId: string; mode: FileDeliveryMode }[] };
+  visionHelperCall?: boolean;
+  writesFile?: boolean;
 };
 
 /** An assembled context as the user-turn builders read it: files, delivery plan and the save note. */

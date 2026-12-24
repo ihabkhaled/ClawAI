@@ -71,7 +71,8 @@ describe('FileGenerationService.exportForUser', () => {
       {
         create,
         createEvent: vi.fn(),
-        findById: vi.fn().mockResolvedValue(null),
+        countActiveByUser: vi.fn().mockResolvedValue(0),
+        findNextQueued: vi.fn().mockResolvedValue(null),
       } as never,
       { generateFilename: vi.fn().mockReturnValue('generated.docx') } as never,
       { publish: vi.fn() } as never,
@@ -90,6 +91,7 @@ describe('FileGenerationService.exportForUser', () => {
         filename: 'Plan.docx',
         title: 'Plan',
       }),
+      [{ format: 'DOCX', kind: 'DOCUMENT', filename: 'Plan.docx' }],
     );
   });
 
@@ -109,7 +111,12 @@ describe('FileGenerationService.exportForUser', () => {
   ])('stores the title %j as a clean title and filename', async (raw, title, filename) => {
     const create = vi.fn().mockResolvedValue({ id: 'g1', status: 'QUEUED', format: 'TXT' });
     const service = new FileGenerationService(
-      { create, createEvent: vi.fn(), findById: vi.fn().mockResolvedValue(null) } as never,
+      {
+        create,
+        createEvent: vi.fn(),
+        countActiveByUser: vi.fn().mockResolvedValue(0),
+        findNextQueued: vi.fn().mockResolvedValue(null),
+      } as never,
       { generateFilename: vi.fn() } as never,
       { publish: vi.fn() } as never,
       { publish: vi.fn().mockResolvedValue(undefined) } as never,
@@ -121,7 +128,10 @@ describe('FileGenerationService.exportForUser', () => {
       title: raw,
     });
 
-    expect(create).toHaveBeenCalledWith(expect.objectContaining({ title, filename }));
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ title, filename }),
+      expect.anything(),
+    );
   });
 });
 

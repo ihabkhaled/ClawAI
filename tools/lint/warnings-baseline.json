@@ -6,9 +6,6 @@
     "apps/claw-agent-service/src/common/utilities/token.utility.ts": {
       "unicorn/prefer-ternary": 1
     },
-    "apps/claw-agent-service/src/modules/agent/controllers/__tests__/runtime-protocol.controller.spec.ts": {
-      "sort-imports": 1
-    },
     "apps/claw-agent-service/src/modules/agent/repositories/agent-command.repository.ts": {
       "unicorn/prefer-ternary": 1
     },
@@ -64,9 +61,6 @@
       "sort-imports": 1
     },
     "apps/claw-audit-service/src/modules/audits/managers/__tests__/audit-event.manager.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-audit-service/src/modules/audits/repositories/__tests__/audits.repository.spec.ts": {
       "sort-imports": 1
     },
     "apps/claw-audit-service/src/modules/audits/repositories/observability.repository.ts": {
@@ -206,9 +200,6 @@
     "apps/claw-chat-service/src/infrastructure/redis/redis-client.adapter.ts": {
       "unicorn/prefer-ternary": 1
     },
-    "apps/claw-chat-service/src/main.ts": {
-      "security/detect-non-literal-fs-filename": 2
-    },
     "apps/claw-chat-service/src/modules/chat-messages/__tests__/router-trace-stream.service.spec.ts": {
       "sort-imports": 1
     },
@@ -219,15 +210,6 @@
       "@typescript-eslint/consistent-type-imports": 1
     },
     "apps/claw-chat-service/src/modules/chat-messages/constants/context-composer.constants.ts": {
-      "security/detect-unsafe-regex": 1
-    },
-    "apps/claw-chat-service/src/modules/chat-messages/constants/file-writer.constants.ts": {
-      "security/detect-unsafe-regex": 1
-    },
-    "apps/claw-chat-service/src/modules/chat-messages/constants/runtime-v2-model-output.constants.ts": {
-      "security/detect-unsafe-regex": 2
-    },
-    "apps/claw-chat-service/src/modules/chat-messages/constants/speech.constants.ts": {
       "security/detect-unsafe-regex": 1
     },
     "apps/claw-chat-service/src/modules/chat-messages/constants/video-timestamp.constants.ts": {
@@ -241,9 +223,6 @@
     },
     "apps/claw-chat-service/src/modules/chat-messages/managers/__tests__/lab-modes-research-grounding.spec.ts": {
       "security/detect-non-literal-fs-filename": 2
-    },
-    "apps/claw-chat-service/src/modules/chat-messages/managers/__tests__/video-generation.manager.spec.ts": {
-      "@typescript-eslint/consistent-type-imports": 1
     },
     "apps/claw-chat-service/src/modules/chat-messages/managers/context-composer.manager.ts": {
       "@typescript-eslint/prefer-optional-chain": 1,
@@ -267,13 +246,6 @@
     "apps/claw-chat-service/src/modules/chat-messages/utilities/__tests__/speech-job-state.utility.spec.ts": {
       "@typescript-eslint/no-shadow": 1
     },
-    "apps/claw-chat-service/src/modules/chat-messages/utilities/cost-estimator.utility.ts": {
-      "security/detect-object-injection": 1
-    },
-    "apps/claw-chat-service/src/modules/chat-messages/utilities/file-format.utility.ts": {
-      "security/detect-object-injection": 2,
-      "unicorn/prefer-ternary": 2
-    },
     "apps/claw-chat-service/src/modules/chat-messages/utilities/final-metrics.utility.ts": {
       "security/detect-object-injection": 1
     },
@@ -282,9 +254,6 @@
     },
     "apps/claw-chat-service/src/modules/chat-messages/utilities/image-generation-prompt.utility.ts": {
       "unicorn/prefer-ternary": 1
-    },
-    "apps/claw-chat-service/src/modules/chat-messages/utilities/image-mask-refusal.utility.ts": {
-      "security/detect-object-injection": 2
     },
     "apps/claw-chat-service/src/modules/chat-messages/utilities/provider-effort.utility.ts": {
       "security/detect-object-injection": 1,
@@ -308,10 +277,6 @@
     },
     "apps/claw-chat-service/src/modules/chat-messages/utilities/speech-job-state.utility.ts": {
       "security/detect-object-injection": 2
-    },
-    "apps/claw-chat-service/src/modules/chat-messages/utilities/stream-progress-tracker.utility.ts": {
-      "@typescript-eslint/prefer-nullish-coalescing": 1,
-      "unicorn/prefer-ternary": 1
     },
     "apps/claw-chat-service/src/modules/chat-messages/utilities/thinking-fragment-scanner.utility.ts": {
       "unicorn/prefer-ternary": 1
@@ -386,9 +351,6 @@
     "apps/claw-connector-service/src/modules/health/services/__tests__/health.service.spec.ts": {
       "sort-imports": 1
     },
-    "apps/claw-file-generation-service/src/app/config/app.config.ts": {
-      "@typescript-eslint/prefer-nullish-coalescing": 1
-    },
     "apps/claw-file-generation-service/src/app/guards/auth.guard.ts": {
       "unicorn/prefer-ternary": 1
     },
@@ -397,30 +359,6 @@
     },
     "apps/claw-file-generation-service/src/app/pipes/zod-validation.pipe.ts": {
       "security/detect-object-injection": 1
-    },
-    "apps/claw-file-generation-service/src/main.ts": {
-      "security/detect-non-literal-fs-filename": 2
-    },
-    "apps/claw-file-generation-service/src/modules/file-generation/__tests__/file-generation.service.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-file-generation-service/src/modules/file-generation/adapters/json.adapter.ts": {
-      "security/detect-object-injection": 1
-    },
-    "apps/claw-file-generation-service/src/modules/file-generation/adapters/pdf.adapter.ts": {
-      "security/detect-non-literal-fs-filename": 1
-    },
-    "apps/claw-file-generation-service/src/modules/file-generation/constants/file-asset.constants.ts": {
-      "security/detect-non-literal-regexp": 2
-    },
-    "apps/claw-file-generation-service/src/modules/file-generation/utilities/document-table.utility.ts": {
-      "security/detect-object-injection": 1
-    },
-    "apps/claw-file-generation-service/src/modules/file-generation/utilities/docx-document.utility.ts": {
-      "security/detect-object-injection": 2
-    },
-    "apps/claw-file-generation-service/src/modules/file-generation/utilities/typst-document.utility.ts": {
-      "security/detect-object-injection": 2
     },
     "apps/claw-file-generation-service/src/modules/health/services/__tests__/health.service.spec.ts": {
       "sort-imports": 1
@@ -443,9 +381,6 @@
     },
     "apps/claw-health-service/src/modules/health/utilities/prometheus-text.utility.ts": {
       "unicorn/prefer-ternary": 1
-    },
-    "apps/claw-health-service/src/modules/health/utilities/status-aggregation.utility.ts": {
-      "security/detect-object-injection": 1
     },
     "apps/claw-image-service/src/app/config/app.config.ts": {
       "@typescript-eslint/prefer-nullish-coalescing": 1
@@ -866,9 +801,6 @@
       "sort-imports": 1,
       "unicorn/prefer-ternary": 1
     },
-    "apps/claw-routing-service/src/modules/routing/__tests__/router-inference-coordinator-payg.spec.ts": {
-      "sort-imports": 1
-    },
     "apps/claw-routing-service/src/modules/routing/__tests__/router-shadow-evaluation.manager.spec.ts": {
       "sort-imports": 1
     },
@@ -1165,9 +1097,6 @@
     },
     "packages/shared-utilities/src/url-detection/url-detection.constants.ts": {
       "security/detect-unsafe-regex": 1
-    },
-    "packages/shared-utilities/src/video-generation/video-generation.constants.ts": {
-      "security/detect-unsafe-regex": 6
     }
   }
 }

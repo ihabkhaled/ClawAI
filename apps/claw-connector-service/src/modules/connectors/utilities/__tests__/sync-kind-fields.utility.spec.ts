@@ -41,3 +41,39 @@ describe('syncKindFields', () => {
     });
   });
 });
+
+describe('syncKindFields for media models', () => {
+  it.each([
+    ['OPENAI', 'gpt-image-2.6-flare', 'IMAGE'],
+    ['OPENAI', 'whisper-1', 'TRANSCRIPTION'],
+    ['OPENAI', 'tts-1', 'AUDIO'],
+    ['GROK', 'grok-imagine-image', 'IMAGE'],
+    ['GROK', 'grok-imagine-video', 'VIDEO'],
+    ['GEMINI', 'models/gemini-3-pro-image', 'IMAGE'],
+    ['GEMINI', 'models/gemini-omni-1.1-flash', 'VIDEO'],
+    ['GEMINI', 'models/gemini-transcribe-1', 'TRANSCRIPTION'],
+  ])('%s %s is written as %s on create and on update, never unexposed', (provider, id, kind) => {
+    expect(syncKindFields(model(id, 'CHAT'), false, provider)).toMatchObject({ kind });
+    const update = syncKindFields(model(id, 'CHAT'), true, provider);
+    expect(update).toMatchObject({ kind });
+    expect(update).not.toHaveProperty('exposure');
+  });
+
+  it('turns a Gemini decision model into DECISION with its reason, and Imagen predict into IMAGE', () => {
+    expect(
+      syncKindFields(
+        model('models/gemini-decision-1', 'DECISION', 'Google lists only: createDecision'),
+        true,
+        'GEMINI',
+      ),
+    ).toEqual({ kind: 'DECISION', kindReason: 'Google lists only: createDecision' });
+    expect(
+      syncKindFields(model('models/imagen-4.0-generate', 'TOOL'), true, 'GEMINI'),
+    ).toMatchObject({ kind: 'IMAGE' });
+  });
+
+  it('classes the Ollama and Hugging Face decision ids as DECISION by id', () => {
+    expect(syncKindFields(model('clef-2'), false, 'OLLAMA')).toMatchObject({ kind: 'DECISION' });
+    expect(syncKindFields(model('clef'), false, 'OLLAMA')).toMatchObject({ kind: 'DECISION' });
+  });
+});

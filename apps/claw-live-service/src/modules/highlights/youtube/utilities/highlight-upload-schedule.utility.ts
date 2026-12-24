@@ -46,7 +46,8 @@ export function highlightRetryDelayMs(
 
 /**
  * The fair order: the user with the fewest uploads today first, then the one served longest ago,
- * then the oldest item. No plan jumps the queue.
+ * then the oldest item, a scheduled one counting from its publish time so a batch goes out in the
+ * order it will publish. No plan jumps the queue.
  */
 export function orderHighlightUploads(
   candidates: readonly HighlightUploadCandidate[],
@@ -54,10 +55,12 @@ export function orderHighlightUploads(
 ): HighlightUploadCandidate[] {
   const count = (userId: string): number => usage.get(userId)?.insertCount ?? 0;
   const served = (userId: string): number => usage.get(userId)?.lastServedAt.getTime() ?? 0;
+  const due = (item: HighlightUploadCandidate): number =>
+    (item.publishAt ?? item.createdAt).getTime();
   return [...candidates].sort(
     (left, right) =>
       count(left.userId) - count(right.userId) ||
       served(left.userId) - served(right.userId) ||
-      left.createdAt.getTime() - right.createdAt.getTime(),
+      due(left) - due(right),
   );
 }

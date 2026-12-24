@@ -8,8 +8,8 @@ ClawAI does **not** use `nest build` to compile services. It compiles with
 the **`typescript7`** alias (`"typescript7": "npm:typescript@7.x"`) and invoked
 through [`tools/typescript/run-ts7.mjs`](../../tools/typescript/run-ts7.mjs) —
 plus **`tsc-alias`** to rewrite path aliases after compilation. This applies to
-**all <!-- count:services -->22<!-- /count --> backend services AND all
-<!-- count:sharedPackages -->8<!-- /count --> shared packages**. The frontend
+**all <!-- count:services -->23<!-- /count --> backend services AND all
+<!-- count:sharedPackages -->10<!-- /count --> shared packages**. The frontend
 
 (`claw-frontend`) typechecks with TypeScript 7 (`apps/claw-frontend/scripts/typecheck-ts7.mjs`) and
 bundles/tests with Next.js + Vitest.
@@ -40,7 +40,7 @@ Two TypeScript versions coexist on purpose:
 ```jsonc
 // root package.json devDependencies
 "typescript": "6.0.3",                  // the JS API, for the typescript-eslint rule library (loaded by Oxlint plugins) and other tooling
-"typescript7": "npm:typescript@7.0.2",  // the compiler every build and typecheck runs
+"typescript7": "npm:typescript@7.1.2",  // the compiler every build and typecheck runs
 ```
 
 - **`typescript7`** is what compiles. `tools/typescript/run-ts7.mjs` resolves
@@ -226,7 +226,7 @@ the base image is older than the fixed Node versions of the 2026-10-21 security 
 
 ## Root scripts and dependency overrides (2026-10-31)
 
-- `npm run security:fix` runs `tools/security/audit-fix.mjs`: it pins the patched release of any production dependency flagged by `npm audit`, regenerates the lockfile, verifies, and rolls back on failure. Pre-commit and a daily workflow call it (ADR-202).
+- `npm run security:fix` runs `tools/security/audit-fix.mjs`: it pins the patched release of any production dependency flagged by `npm audit`, resolves it again with `npm update --package-lock-only`, checks that the new lockfile still holds every package it names, re-audits, and rolls back on failure. Pre-commit and a daily workflow call it (ADR-202).
 - Root `overrides` pin transitive packages that carry an advisory (for example `ip-address` ^10.7.5, pulled in by `geoip-country`, and `follow-redirects`). Remove an override once the parent package ships the fix.
 - 2026-12-05: the `minimatch` override now needs at least 11.0.10 (Dependabot alert #177, development only).
 - `geoip-country` (apps/claw-auth-service) is the offline country lookup for the admin Users page (ADR-200): 8 MB, pure JavaScript, no install script.

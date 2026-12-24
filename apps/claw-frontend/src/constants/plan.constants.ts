@@ -65,6 +65,9 @@ export const PLAN_FORM_DEFAULTS: PlanFormState = {
   maxUserMcpServers: '0',
   // The Free daily plugin-call allowance. Blank would mean unlimited.
   maxPluginCallsPerDay: '25',
+  // Blank: the platform default for this plan, set in the auth settings.
+  maxFileGenerationsPerDay: '',
+  maxFileTransformsPerDay: '',
   // Mirrors the server default (2). Blank would mean unlimited.
   creditConnectorFreeRequestsPerMonth: '2',
   // A new plan has no meter and no price limit, so it never gives provider spend away by omission.
@@ -178,6 +181,21 @@ export const PLAN_MAX_INSTALLED_PLUGINS_LIMIT = 10_000;
 export const PLAN_MAX_USER_MCP_SERVERS_LIMIT = 1_000;
 export const PLAN_MAX_PLUGIN_CALLS_PER_DAY_LIMIT = 1_000_000;
 
+// invariant(wire): the highest files-per-day cap the auth-service DTO accepts; a field bound, not a plan's number.
+export const PLAN_FILES_PER_DAY_LIMIT = 100_000;
+
+/** The two files-per-day caps of a plan, in the order the form shows them. */
+export const PLAN_FILE_CAP_FIELDS = [
+  'maxFileGenerationsPerDay',
+  'maxFileTransformsPerDay',
+] as const;
+
+/** Form value for "no cap". Blank means something else there: the platform default. */
+export const PLAN_FILE_CAP_UNLIMITED = 'unlimited';
+
+/** What an update sends to drop a plan's own cap and return to the platform default. */
+export const PLAN_FILE_CAP_DEFAULT = 'DEFAULT';
+
 /** Upper bound on free credit-connector requests per month, matching the auth-service DTO. */
 export const PLAN_CREDIT_FREE_REQUESTS_LIMIT = 100_000;
 
@@ -190,3 +208,6 @@ export const PLAN_FORM_ERROR_ALIASES: Readonly<Record<string, string>> = {
 
 /** Upper bound on the per-call token caps, matching the auth-service DTOs. */
 export const PLAN_CALL_TOKEN_LIMIT = 10_000_000;
+
+// invariant(wire): the bound of the auth-service plan DTO for the monthly cost ceiling, micro-USD ($1,000).
+export const PLAN_MONTHLY_COST_CEILING_LIMIT_MICRO_USD = 1_000_000_000;

@@ -5,7 +5,7 @@ import { runInMediaTurn } from '../utilities/media-turn.utility';
 import { estimateTokensFromText } from '../utilities/token-estimator.utility';
 import type { HttpResponse } from '../../../common/types';
 import type { MediaFinalStepResult } from '../types/media-tools.types';
-import { buildMediaMetaPart, isAbortedSignal } from '../utilities/media-metadata.utility';
+import { isAbortedSignal, labToolMetaPart } from '../utilities/media-metadata.utility';
 import { attachmentMemoryMetaPart } from '../utilities/attachment-memory.utility';
 import type { AttachmentMemoryPart } from '../types/attachment-memory.types';
 import { PaygSurface, TokenLedgerContext } from '@claw/shared-types';
@@ -94,12 +94,19 @@ export class ConsensusExecutionManager {
     researchProviderId?: string,
     userToken?: string,
     pluginRefs?: readonly PluginRef[],
+    platformCards?: boolean,
   ): Promise<ConsensusResponse> {
     this.logger.log(
       `executeConsensus: queuing ${String(models.length)} models in thread ${threadId}`,
     );
 
-    const userMessage = await this.storeUserMessage(threadId, content, fileIds, pluginRefs);
+    const userMessage = await this.storeUserMessage(
+      threadId,
+      content,
+      fileIds,
+      pluginRefs,
+      platformCards,
+    );
 
     void runInMediaTurn(this.mediaFinalStep, threadId, () =>
       this.executeInBackground(
@@ -187,6 +194,7 @@ export class ConsensusExecutionManager {
         enrichment.transcript,
         final,
         context.attachmentMemory,
+        context,
       );
 
       this.announceDone(
@@ -917,10 +925,11 @@ Rules: agreementScore 0.0-1.0, confidenceLevel must be HIGH/MEDIUM/LOW, max 3 it
     content: string,
     fileIds?: string[],
     pluginRefs?: readonly PluginRef[],
+    platformCards?: boolean,
   ): Promise<{ id: string }> {
     const stored = {
       ...(fileIds && fileIds.length > 0 ? { fileIds } : {}),
-      ...pluginRefsMetadata(pluginRefs),
+      ...pluginRefsMetadata(pluginRefs, platformCards),
     };
     const metadata = Object.keys(stored).length > 0 ? stored : undefined;
     return this.chatMessagesRepository.create({ threadId, role: 'USER', content, metadata });
@@ -962,6 +971,7 @@ Rules: agreementScore 0.0-1.0, confidenceLevel must be HIGH/MEDIUM/LOW, max 3 it
     researchTranscript: ResearchTranscript | null,
     final?: MediaFinalStepResult,
     memory?: readonly AttachmentMemoryPart[],
+    context?: AssembledContext,
   ): Promise<void> {
     const saved = await this.chatMessagesRepository.create({
       threadId,
@@ -980,7 +990,7 @@ Rules: agreementScore 0.0-1.0, confidenceLevel must be HIGH/MEDIUM/LOW, max 3 it
         confidenceLevel: synthesis.analysis.confidenceLevel,
         synthesisRationale: synthesis.analysis.synthesisRationale,
         modelBreakdown: synthesis.modelBreakdown,
-        ...buildMediaMetaPart(final ?? {}),
+        ...labToolMetaPart(final ?? {}, context),
         ...attachmentMemoryMetaPart(memory),
         ...(researchTranscript === null ? {} : { researchTranscript }),
       },

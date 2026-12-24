@@ -15,6 +15,7 @@ import HighlightsPage from '@/app/(portal)/highlights/page';
 import { HighlightPublishDialog } from '@/components/highlights/highlight-publish-dialog';
 import { FeatureAccessStatus } from '@/enums/feature-access-status.enum';
 import { createHighlightWrapper } from '@/hooks/highlights/__tests__/highlight-query-wrapper';
+import { highlightTiktokRepository } from '@/repositories/highlights/highlight-tiktok.repository';
 import { highlightYoutubeRepository } from '@/repositories/highlights/highlight-youtube.repository';
 import { highlightRepository } from '@/repositories/highlights/highlight.repository';
 import type { FeatureAccessView } from '@/types/feature-access.types';
@@ -50,6 +51,10 @@ vi.mock('@/repositories/highlights/highlight-youtube.repository', () => ({
   highlightYoutubeRepository: { listAccounts: vi.fn() },
 }));
 
+vi.mock('@/repositories/highlights/highlight-tiktok.repository', () => ({
+  highlightTiktokRepository: { listAccounts: vi.fn() },
+}));
+
 const FEATURE_OFF =
   'New highlight work is paused right now. You can still open your jobs, download results whose download time has not ended, and delete jobs.';
 
@@ -58,6 +63,10 @@ beforeEach(() => {
   vi.mocked(highlightRepository.listJobs).mockResolvedValue({
     items: [highlightJob({ status: HighlightJobStatus.COMPLETED, title: 'Finished video' })],
     nextCursor: null,
+  });
+  vi.mocked(highlightTiktokRepository.listAccounts).mockResolvedValue({
+    availability: HighlightYoutubeAvailability.AVAILABLE,
+    items: [],
   });
   vi.mocked(highlightYoutubeRepository.listAccounts).mockResolvedValue({
     availability: HighlightYoutubeAvailability.AVAILABLE,

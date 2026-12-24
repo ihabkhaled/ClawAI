@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { Topbar } from '@/components/layout/topbar';
+import { APP_VERSION } from '@/constants';
 
 vi.mock('@/hooks/auth/use-route-permission-guard', () => ({
   useRoutePermissionGuard: () => ({ allowed: true }),
@@ -29,5 +30,13 @@ describe('Topbar mobile layout', () => {
     render(<Topbar />);
 
     expect(screen.getByRole('banner')).toHaveClass('w-full', 'min-w-0');
+  });
+
+  it('shows the whole version at every width', () => {
+    render(<Topbar />);
+
+    const version = screen.getByTestId('topbar-version');
+    expect(version).toHaveTextContent(`v${APP_VERSION}`);
+    expect(version.className).not.toMatch(/hidden|truncate/);
   });
 });

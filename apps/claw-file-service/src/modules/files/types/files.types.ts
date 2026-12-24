@@ -1,3 +1,4 @@
+import { type FileProvenance } from '@claw/shared-types';
 import {
   type File,
   type FileChunk,
@@ -6,6 +7,8 @@ import {
 } from '../../../generated/prisma';
 
 export interface CreateFileData {
+  /** Omitted: a new id. Given by a store that may be sent twice, so the second meets the first one's row. */
+  id?: string;
   userId: string;
   filename: string;
   mimeType: string;
@@ -24,13 +27,26 @@ export interface CreateFileData {
   extractedText?: string | null;
   /** Omitted: LIBRARY. Anything else is left out of the owner's file list. */
   purpose?: FilePurpose;
+  /** Omitted: an ordinary upload. */
+  provenance?: FileProvenance;
 }
+
+/** A file made from the user's own, in a private staging folder, to be scanned and kept as it is. */
+export type DerivedFile = Pick<CreateFileData, 'userId' | 'filename' | 'mimeType' | 'sizeBytes'> & {
+  stagedPath: string;
+  provenance: FileProvenance | null;
+};
 
 /** Who a file made by a sibling service belongs to and what it is. */
 export type SiblingStoredFile = Pick<CreateFileData, 'userId' | 'filename' | 'mimeType'>;
 
 /** What differs between the sibling-service store routes. */
-export type SiblingStoredExtra = Partial<Pick<CreateFileData, 'ingestionStatus' | 'extractedText'>>;
+export type SiblingStoredExtra = Partial<
+  Pick<
+    CreateFileData,
+    'id' | 'ingestionStatus' | 'extractedText' | 'provenance' | 'retentionExpiresAt'
+  >
+>;
 
 export interface FileFilters {
   userId: string;
@@ -92,6 +108,7 @@ export const CONVERTED_IMAGE_MIME_TYPES = [
 export const AUDIO_MIME_TYPES = [
   'audio/webm',
   'audio/ogg',
+  'audio/opus',
   'audio/mpeg',
   'audio/mp4',
   'audio/x-m4a',
@@ -125,6 +142,10 @@ export const ALLOWED_MIME_TYPES = [
   'text/x-log',
   'text/rtf',
   'text/tab-separated-values',
+  'text/calendar',
+  'text/vcard',
+  'text/vtt',
+  'application/x-subrip',
   // Structured data
   'application/json',
   'application/xml',
@@ -137,12 +158,20 @@ export const ALLOWED_MIME_TYPES = [
   'application/graphql',
   'application/ld+json',
   'application/x-ndjson',
+  'application/x-ipynb+json',
   // Documents (binary, need text extraction)
   'application/pdf',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   'application/rtf',
+  'application/vnd.oasis.opendocument.text',
+  'application/vnd.oasis.opendocument.spreadsheet',
+  'application/vnd.oasis.opendocument.presentation',
+  'application/epub+zip',
+  'application/vnd.apache.parquet',
+  // A 3D model
+  'model/stl',
   // Code & config (often sent as octet-stream)
   'application/octet-stream',
   'application/x-sh',

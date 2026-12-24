@@ -3,8 +3,16 @@ import { HttpException, HttpStatus } from '@nestjs/common';
 export class BusinessException extends HttpException {
   public readonly code: string;
 
-  constructor(message: string, code: string, status: HttpStatus = HttpStatus.BAD_REQUEST) {
-    super({ message, code, statusCode: status }, status);
+  constructor(
+    message: string,
+    code: string,
+    status: HttpStatus = HttpStatus.BAD_REQUEST,
+    details?: Record<string, unknown>,
+  ) {
+    super(
+      { message, code, statusCode: status, ...(details === undefined ? {} : { details }) },
+      status,
+    );
     this.code = code;
   }
 }

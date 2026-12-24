@@ -33,6 +33,14 @@ export default defineConfig({
     // Loading it here rather than relying on some import pulling it in first is
     // what the old Jest setupFiles entry was for.
     setupFiles: ['reflect-metadata'],
+    // What AppConfig requires; nothing here is reached by a unit test.
+    env: {
+      FILE_GENERATION_DATABASE_URL: 'postgresql://unit.invalid/tests',
+      REDIS_URL: 'redis://unit.invalid',
+      RABBITMQ_URL: 'amqp://unit.invalid',
+      JWT_SECRET: 'unit-tests-only-unit-tests-only-unit',
+      FILE_SERVICE_URL: 'http://file-service.invalid',
+    },
     testTimeout: 30_000,
     coverage: {
       provider: 'v8',

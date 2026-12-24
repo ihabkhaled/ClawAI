@@ -232,3 +232,113 @@ commit-specific fingerprints (`tools/security/.gitleaksignore`), never as a wide
 
 **Related.** [rules/69](../rules/69-security-pass-on-every-change.md),
 [skills/secure-every-change](../skills/secure-every-change.md), `tools/security/scan-lib.mjs`.
+
+### Two versions of one library in a process can share a global (2026-12-22)
+
+**What happened.** file-service gained a check that reopens finished PDFs. It loads a newer pdf.js than the upload reader.
+Both write their worker to the same global, so after the first check every PDF upload became unreadable, and in the other
+order the check failed. Each part passed its own tests.
+
+**The durable lesson.** Separate `node_modules` folders do not isolate a library that writes to `globalThis`. Load order then
+becomes behaviour.
+
+**How to apply.** When a process gets a second copy of a library, search it for `globalThis` writes and test both orders in one
+process. In file-service load pdf.js only through `readyPdfReaders`.
+
+**Related.** `two-pdf-readers.spec.ts` in claw-file-service.
+
+### An honest answer the caller cannot parse looks like an outage (2026-12-22)
+
+**What happened.** The conversion worker answered with a reason, but a column title was longer than the caller's schema allowed, or
+the header was over a 64 KB cap. The caller dropped the reply and told the user the engine was unavailable.
+
+**The durable lesson.** A strict reply check turns any overlong text into a false outage, and the real reason is lost.
+
+**How to apply.** The sender shortens free text (names, titles) to the contract's limits before it answers. Test the contract with the
+longest legal values, and log a reply that fails the check as a contract error, not as an outage.
+
+**Related.** [ADR-317](../docs/13-adr/adr-317-file-service-is-the-only-caller-of-an-isolated-conversion-worker.md);
+`packages/shared-convert`.
+
+### Windows and shared-folder traps that cost hours (2026-08 to 2026-12)
+
+- **The git hooks stash the whole folder while they run,** so another session's commit can seem to erase your edits. Look at
+  `git stash list` and restore only your own paths; never pop it. Before a commit in a shared folder, save a copy of the other session's files.
+- **A failed hook can leave the index half reset or generated files unmerged.** Check `git diff --cached --name-only`, restore generated
+  files from `HEAD`, then stage explicit paths again.
+- **A lowercase drive letter breaks the frontend tests** with many "Invalid Chai property" failures. Run from the uppercase path.
+- **`npm install` in a nested worktree can point the main folder's `node_modules/@claw/*` links into it.** When a test contradicts its
+  source, run `readlink node_modules/@claw/*` first.
+- **Never force-remove a worktree that holds links into the main folder:** Windows follows them and deletes the targets. Remove the links
+  first, then check that `git ls-files -d` is empty.
+- **Local containers mount `apps/*/src`.** Stop them before a large commit: the hook's stash triggers rebuilds, and a half-written
+  `src/generated/prisma` then breaks the typecheck. Delete that folder and generate again.
+- **Git Bash and Python read `/tmp` as different folders,** and long inline scripts lose quotes and backslashes. Write the script to a file
+  with a full path and read the result back.
+- **ADR numbers collide between sessions.** Look at `docs/13-adr` right before the push and renumber only your own.
+
+**Related.** [rules/77](../rules/77-work-lands-in-small-slices.md) item 1.
+
+## A model that writes tool calls as text was probably never offered tools (2026-12-24)
+
+- **Symptom.** Agent runs on OpenRouter ended with vendor markup or an empty reply, and the models were blamed.
+- **Cause.** The vendor was missing from the provider table, so no native tools were sent. The log said so on every call.
+- **Lesson.** Before translating or repairing a model's output, read what the request carried: `grep 'no known native tool surface'`.
+- **Related.** [chat guide, native tool calling](../docs/04-backend/service-guide-chat.md).
+
+## An agent that reads the same files again and again has too little memory (2026-12-24)
+
+- **Symptom.** 140 tool calls, the same four files opened about 20 times each, no file changed, the spending cap reached.
+- **Cause.** The model's window was unknown to routing-service, so each prompt was cut to about 24,000 tokens.
+- **Lesson.** Before blaming the model, read `truncateToTokenBudget` and `no routing row` in the chat-service log.
+- **Related.** [ADR-086 addendum](../docs/13-adr/adr-086-conversational-context-composer.md).
+
+## Never add a key to an answer that released clients parse strictly (2026-12-24)
+
+- **Symptom.** Installed coding agents fell back to the old chat engine and said the server is out of date.
+- **Cause.** The runtime protocol answer gained `startFields`; the extension rejects the whole answer on one unknown key.
+- **Lesson.** Released clients cannot be changed. Send a new key only to a client that asks for it, and test the exact answer
+  against the last released parser, not only against the new one.
+- **Related.** [agent guide, runtime protocol answer](../docs/04-backend/service-guide-agent.md).
+
+## A price guess for an unknown model took the dearest row, which was an image model (2026-12-24)
+
+- **Symptom.** A chat model with no price row was priced at $2 in / $120 out per million, ten times the provider's Pro output rate.
+- **Cause.** The guess took the dearest token-priced row of the provider. Image models bill per token too, so one won.
+- **Lesson.** "Has a token rate" does not mean "is a text model". Filter by what the model produces, and check the guess
+  for every provider against the real price table, not only the filter.
+- **Related.** [routing guide](../docs/04-backend/service-guide-routing.md).
+
+## Two queue tests failed only in a long-lived container (2026-12-24)
+
+- **Symptom.** `slice-queue.test.mjs` waited for ended processes to disappear and failed, although the code was right.
+- **Cause.** The container's first process was `sleep`, which never collects ended child processes, so they stay in the
+  process list as zombies and look alive.
+- **Lesson.** Run the hooks under an init, for example `docker exec -i <container> tini -s -- bash <script>`, or start the
+  container with `--init`.
+
+## A tool fix in the agent lane does not reach chat by itself (2026-12-24)
+
+- **Symptom.** OpenRouter models in chat were offered no platform tools, although agent runs on the same models were.
+- **Cause.** `nativeToolsProven` was set only where the agent lane builds its options.
+- **Lesson.** A capability read in one lane belongs where every surface passes (`routeProviderCall`, rule 59). Input
+  tokens far below a turn with tools are the quick tell.
+- **Related.** [platform tools guide](../docs/04-backend/service-guide-chat-platform-tools.md).
+
+## A model's claim of a change is not evidence, and a prompt line is not a fix (2026-12-24)
+
+- **Symptom.** Answers reported a commit or an issue, with a made-up address, and no tool had run.
+- **Cause.** The model copied the shape of an earlier success in the thread.
+- **Lesson.** State what happened from the server's own tool records (`platformNoChange`), never by matching the words
+  of the answer, which fails in most languages.
+- **Related.** [platform tools guide](../docs/04-backend/service-guide-chat-platform-tools.md).
+
+## A test passed on every machine except GitHub, because of its environment (2026-12-24)
+
+- **Symptom.** Two new `httpRequest` specs passed in the main folder and in the hook container, and failed on GitHub with
+  "refusing a host this service does not call". The release behind them was blocked.
+- **Cause.** The request guard allows every host when no `*_SERVICE_URL` is set, and only the named ones when any is.
+  GitHub sets some for every test job.
+- **Lesson.** A spec that calls `httpRequest` passes `allowedHosts` itself. Before a push, run the tests with the same
+  service addresses that `ci.yml` sets.
+- **Related.** `packages/shared-utilities/src/http-client/request-url.utility.ts`.

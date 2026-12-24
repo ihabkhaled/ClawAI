@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import {
   type ClawRuntimeProgressEvent,
@@ -11,6 +11,19 @@ import { ImageGenerationRepository } from '../repositories/image-generation.repo
 import { ImageExecutionManager } from '../managers/image-execution.manager';
 import { ImagePlanGateManager } from '../managers/image-plan-gate.manager';
 import { ImageMediaMetricsService } from '../../metrics/services/image-media-metrics.service';
+import { CONTENT_SAFETY_PORT } from '../../content-safety/constants/content-safety.constants';
+import {
+  ContentSafetyNoAnswerPolicy,
+  ContentSafetySurface,
+} from '../../content-safety/enums/content-safety.enums';
+import type { ContentSafetyPort } from '../../content-safety/types/content-safety.types';
+import { MEDIA_SETTING_KEYS } from '../../tunable-settings/constants/media-setting-keys.constants';
+import { MediaSettingsService } from '../../tunable-settings/services/media-settings.service';
+import {
+  assertPicturesEnabled,
+  assertRequestedReferences,
+  referenceCountOf,
+} from '../utilities/image-request-guard.utility';
 import { ImageGenerationEventsService } from './image-generation-events.service';
 import {
   type ExecuteImageInput,
@@ -52,7 +65,12 @@ import {
   sniffReferenceImageMime,
 } from '../utilities/image-reference-mime.utility';
 import { BusinessException } from '../../../common/errors';
-import { supportsImageEdit, supportsImageMask } from '@claw/shared-utilities';
+import type { StoredFileRef } from '../../../common/types';
+import {
+  imageEditCapabilityOf,
+  supportsImageEdit,
+  supportsImageMask,
+} from '@claw/shared-utilities';
 import { assertValidImageMask, imageEditRefusal } from '../utilities/image-mask.utility';
 import { toUprightImage } from '../utilities/image-orientation.utility';
 import { IMAGE_FALLBACK_CHAIN, IMAGE_LOCAL_PROVIDERS } from '../../../common/constants';
@@ -72,6 +90,9 @@ export class ImageGenerationService {
     private readonly eventsService: ImageGenerationEventsService,
     private readonly rabbitMQ: RabbitMQService,
     private readonly planGate: ImagePlanGateManager,
+    private readonly mediaSettings: MediaSettingsService,
+    // The content gate (rule 78, item 10): refuses before any row, hold or vendor call.
+    @Inject(CONTENT_SAFETY_PORT) private readonly safety: ContentSafetyPort,
     // Optional so hand-built specs keep their shape; the global MetricsModule provides it.
     @Optional() private readonly metrics?: ImageMediaMetricsService,
   ) {}
@@ -82,7 +103,9 @@ export class ImageGenerationService {
    * no row, no event, no PAYG hold and no provider call behind.
    */
   async enqueueGeneration(params: GenerateImageParams): Promise<ImageGenerationRecord> {
+    this.assertRequestFits(params);
     await this.planGate.assertCanGenerate(params.userId);
+    await this.assertRequestContent(params);
     // A mask is checked BEFORE a row exists: a refused mask leaves nothing behind.
     const mask = await this.prepareMask(params);
     const record = await this.repository.create({
@@ -100,6 +123,7 @@ export class ImageGenerationService {
       style: params.style,
     });
     const reference = await this.storeReference(record.id, params);
+    const additional = reference ? await this.storeAdditionalReferences(record.id, params) : [];
     await this.storeMask(record.id, params, mask);
 
     await this.repository.createEvent({
@@ -120,7 +144,13 @@ export class ImageGenerationService {
     );
 
     // Fire-and-forget: process the job asynchronously
-    void this.processJobWithFallback(record.id, params.isAutoMode ?? false, reference, mask);
+    void this.processJobWithFallback(
+      record.id,
+      params.isAutoMode ?? false,
+      reference,
+      mask,
+      additional,
+    );
 
     return record;
   }
@@ -167,6 +197,13 @@ export class ImageGenerationService {
     // A link the walk refused to follow is not shown either — not even its id.
     const ownLink = latest.id === record.id ? latest.supersededById : record.supersededById;
     return { ...record, supersededById: ownLink, latest };
+  }
+
+  /** Owner only. The file of the row that delivered: a fallback or a retry may have made it. */
+  async getStoredFileForUser(id: string, userId: string): Promise<StoredFileRef> {
+    const latest = await this.resolveLatest(await this.getByIdForUser(id, userId), userId);
+    const isDone = latest.status === ImageGenerationStatus.COMPLETED;
+    return { fileId: isDone ? (latest.assets.at(0)?.storageKey ?? null) : null };
   }
 
   /**
@@ -277,6 +314,7 @@ export class ImageGenerationService {
 
   async retryGeneration(generationId: string): Promise<ImageGenerationRecord> {
     this.logger.log(`retryGeneration: retrying generation ${generationId}`);
+    assertPicturesEnabled(this.mediaSettings);
     const record = await this.getById(generationId);
     this.assertChainHead(record);
     // A retry is a new paid run for the job's owner; a plan that lost the
@@ -319,6 +357,7 @@ export class ImageGenerationService {
     this.logger.log(
       `retryWithAlternateModel: retrying generation ${generationId} with provider=${provider ?? 'auto'} model=${model ?? 'auto'}`,
     );
+    assertPicturesEnabled(this.mediaSettings);
     const record = await this.getById(generationId);
     this.assertChainHead(record);
     await this.planGate.assertCanGenerate(record.userId);
@@ -416,6 +455,31 @@ export class ImageGenerationService {
       await this.storeBareReference(generationId, params.userId, params.referenceImageBase64);
     }
     return { base64: params.referenceImageBase64, mimeType: params.referenceImageMimeType };
+  }
+
+  /**
+   * Keeps the extra reference pictures of a send the same way as the main one (an upload by its
+   * file id, bare base64 as the owner's file), so a retry reads them all back. The list is
+   * handed on as sent; the limit is checked at the provider call, not here, so a refusal is
+   * the one failure the user sees.
+   */
+  private async storeAdditionalReferences(
+    generationId: string,
+    params: GenerateImageParams,
+  ): Promise<ImageReference[]> {
+    const extras = params.additionalReferences ?? [];
+    for (const extra of extras) {
+      if (extra.fileId !== undefined && extra.mimeType !== undefined) {
+        await this.repository.createReferenceAsset({
+          generationId,
+          fileId: extra.fileId,
+          mimeType: extra.mimeType,
+        });
+      } else if (extra.fileId === undefined) {
+        await this.storeBareReference(generationId, params.userId, extra.base64);
+      }
+    }
+    return extras.map((extra) => ({ base64: extra.base64, mimeType: extra.mimeType }));
   }
 
   /** Stores bare-base64 reference bytes as the owner's file; never fails the send. */
@@ -594,19 +658,26 @@ export class ImageGenerationService {
     isAutoMode: boolean,
     reference: ImageReference | undefined,
     mask?: ImageReference,
+    additional: ImageReference[] = [],
   ): Promise<void> {
     const chain: ImageFallbackChainState = {
       attempts: 0,
       paidBlocked: false,
       requiresEdit: reference !== undefined,
       requiresMask: mask !== undefined,
+      referenceCount: reference === undefined ? 0 : 1 + additional.length,
     };
     const spawnSuccessor: ImageSuccessorSpawner | undefined = isAutoMode
       ? async (failed, described) => this.spawnFallback(failed, described, chain)
       : undefined;
     let nextId: string | undefined = generationId;
     for (let hop = 0; nextId !== undefined && hop <= IMAGE_AUTO_FALLBACK_MAX_ATTEMPTS; hop++) {
-      nextId = await this.processJob(nextId, { reference, mask, spawnSuccessor });
+      nextId = await this.processJob(nextId, {
+        reference,
+        mask,
+        additionalReferences: additional,
+        spawnSuccessor,
+      });
     }
   }
 
@@ -662,7 +733,8 @@ export class ImageGenerationService {
   /**
    * The next rung of the chain this job may use: local only after a credit
    * refusal; for an edit only providers that use the reference (a text-only
-   * rung would ignore the user's image); for a masked edit only mask-capable.
+   * rung would ignore the user's image) and take as many pictures as were attached;
+   * for a masked edit only mask-capable.
    */
   private findNextFallback(
     currentKey: string,
@@ -673,6 +745,7 @@ export class ImageGenerationService {
       (c) =>
         (!chain.paidBlocked || IMAGE_LOCAL_PROVIDERS.includes(c.provider)) &&
         (!chain.requiresEdit || supportsImageEdit(c.provider)) &&
+        chain.referenceCount <= (imageEditCapabilityOf(c.provider)?.maxReferences ?? 0) &&
         (!chain.requiresMask || supportsImageMask(c.provider)),
     );
   }
@@ -724,6 +797,56 @@ export class ImageGenerationService {
     return end.successorId;
   }
 
+  /**
+   * The content check of a new request: its words and every reference picture, before a row, a hold or a
+   * vendor call. A silent judge lets a picture go on.
+   */
+  private assertRequestContent(params: GenerateImageParams): Promise<void> {
+    const hasReference = params.referenceImageBase64 !== undefined;
+    return this.assertContentAllowed(
+      params.userId,
+      undefined,
+      [params.originalPrompt, params.prompt],
+      [
+        hasReference
+          ? { base64: params.referenceImageBase64 ?? '', mimeType: params.referenceImageMimeType }
+          : undefined,
+        ...(hasReference ? (params.additionalReferences ?? []) : []),
+      ],
+    );
+  }
+
+  /**
+   * The admin switch and the picture count, checked before the plan gate's paid lookup and before any
+   * row, hold or provider call.
+   */
+  private assertRequestFits(params: GenerateImageParams): void {
+    assertPicturesEnabled(this.mediaSettings);
+    assertRequestedReferences(
+      params.provider,
+      referenceCountOf(params),
+      params.isAutoMode ?? false,
+      this.mediaSettings.readMediaNumber(MEDIA_SETTING_KEYS.imageReferenceMax),
+    );
+  }
+
+  /** The content gate for one picture request; throws `CONTENT_NOT_ALLOWED` (422) when it is refused. */
+  private async assertContentAllowed(
+    userId: string,
+    requestId: string | undefined,
+    texts: ReadonlyArray<string | null | undefined>,
+    pictures: ReadonlyArray<{ base64: string; mimeType?: string } | undefined>,
+  ): Promise<void> {
+    await this.safety.assertAllowed({
+      surface: ContentSafetySurface.PICTURE,
+      userId,
+      requestId,
+      texts: texts.filter((text): text is string => typeof text === 'string' && text.length > 0),
+      pictures: pictures.filter((picture) => picture !== undefined),
+      onNoAnswer: ContentSafetyNoAnswerPolicy.CONTINUE,
+    });
+  }
+
   /** The provider call and its persistence, or the failure path; never throws. */
   private async runAttempt(
     generationId: string,
@@ -731,11 +854,28 @@ export class ImageGenerationService {
     options: ImageAttemptOptions,
   ): Promise<ImageAttemptEnd> {
     try {
-      const reference = options.reference ?? (await this.readStoredReference(generation));
+      const stored =
+        options.reference === undefined ? await this.readStoredReferences(generation) : undefined;
+      const reference = options.reference ?? stored?.reference;
+      const additional = options.additionalReferences ?? stored?.additional ?? [];
       // A mask only ever exists beside a reference.
       const mask = options.mask ?? (reference ? await this.readStoredMask(generation) : undefined);
+      // Every attempt (first, retry, alternate model, fallback rung) re-checks the same words and pictures
+      // before any hold; the answer is cached, so a repeat costs nothing.
+      await this.assertContentAllowed(
+        generation.userId,
+        generation.id,
+        [generation.originalPrompt, generation.prompt],
+        [reference, ...additional],
+      );
       return {
-        outcome: await this.executeAndPersistGeneration(generationId, generation, reference, mask),
+        outcome: await this.executeAndPersistGeneration(
+          generationId,
+          generation,
+          reference,
+          mask,
+          additional,
+        ),
       };
     } catch (error: unknown) {
       return this.handleProcessJobFailure(generationId, generation, error, options.spawnSuccessor);
@@ -751,14 +891,33 @@ export class ImageGenerationService {
     this.metrics?.recordGeneration(generation.provider, end.outcome, Date.now() - startedAt);
   }
 
-  /** The stored reference for a retry, or undefined when the job never had one. */
-  private async readStoredReference(
+  /**
+   * The stored reference pictures for a retry, in the order they were attached: the main one,
+   * then the extras. A job that never had a reference has none; one that cannot be read back
+   * fails the retry (`REFERENCE_UNAVAILABLE`) rather than drawing without it.
+   */
+  private async readStoredReferences(
     generation: ImageGenerationRecord,
-  ): Promise<ImageReference | undefined> {
+  ): Promise<{ reference?: ImageReference; additional: ImageReference[] }> {
     const asset = await this.repository.findReferenceAsset(generation.id);
-    return asset
-      ? this.executionManager.loadStoredReference(asset.storageKey, generation.userId)
-      : undefined;
+    if (!asset) {
+      return { additional: [] };
+    }
+    const reference = await this.executionManager.loadStoredReference(
+      asset.storageKey,
+      generation.userId,
+    );
+    const extraAssets = await this.repository.findAdditionalReferenceAssets(
+      generation.id,
+      asset.id,
+    );
+    const additional: ImageReference[] = [];
+    for (const extra of extraAssets) {
+      additional.push(
+        await this.executionManager.loadStoredReference(extra.storageKey, generation.userId),
+      );
+    }
+    return { reference, additional };
   }
 
   /** The stored mask for a retry, or undefined when the job never had one. */
@@ -776,9 +935,10 @@ export class ImageGenerationService {
     generation: ImageGenerationRecord,
     reference: ImageReference | undefined,
     mask?: ImageReference,
+    additional: ImageReference[] = [],
   ): Promise<ImageGenerationMetricOutcome> {
     const result = await this.executionManager.execute({
-      ...this.buildExecuteInput(generationId, generation, reference),
+      ...this.buildExecuteInput(generationId, generation, reference, additional),
       maskImageBase64: mask?.base64,
     });
 
@@ -824,6 +984,7 @@ export class ImageGenerationService {
     generationId: string,
     generation: ImageGenerationRecord,
     reference: ImageReference | undefined,
+    additional: ImageReference[] = [],
   ): ExecuteImageInput {
     return {
       prompt: generation.prompt,
@@ -842,6 +1003,7 @@ export class ImageGenerationService {
       style: generation.style ?? undefined,
       referenceImageBase64: reference?.base64,
       referenceImageMimeType: reference?.mimeType,
+      additionalReferences: additional.length > 0 ? additional : undefined,
       onProgress: (event) => {
         this.publishProgress(generation, event);
       },
@@ -860,7 +1022,7 @@ export class ImageGenerationService {
     stage: ImageGenerationStatus,
     result: GenerateImageResult,
   ): Promise<void> {
-    const holdReleased = await this.executionManager.releaseCancelled(result.settlement);
+    const holdReleased = await this.executionManager.settleCancelledAfterVendor(result.settlement);
     this.discardCancelled(generation, stage, holdReleased);
   }
 

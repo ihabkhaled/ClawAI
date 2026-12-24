@@ -29,15 +29,6 @@ export class ChatConsentsRepository {
     return row !== null;
   }
 
-  /** A stored grant for a DESTRUCTIVE tool counts only when the user passed the second confirmation. */
-  async hasConfirmedDestructive(installId: string, toolName: string): Promise<boolean> {
-    const row = await this.prisma.pluginToolConsent.findFirst({
-      where: { installId, toolName, confirmedDestructive: true, level: 'DESTRUCTIVE' },
-      select: { id: true },
-    });
-    return row !== null;
-  }
-
   async listActive(userId: string, now: Date, limit: number): Promise<ChatGrantRow[]> {
     const rows = await this.prisma.pluginChatConsent.findMany({
       where: { userId, expiresAt: { gt: now } },

@@ -364,13 +364,16 @@ Module `src/modules/catalog/`. Skill: `skills/add-a-source-to-the-research-catal
 
 No per-provider env keys — secrets are stored encrypted in `search_providers.encryptedSecret`.
 
+The service refuses to start without `RESEARCH_DATABASE_URL`, `REDIS_URL`, `RABBITMQ_URL`, `JWT_SECRET` and `ENCRYPTION_KEY`.
+Unit tests do not need them in the shell: a spec that reaches `AppConfig` mocks it (`media-download.service.spec.ts`).
+
 ## Docker Rebuild
 
 ```bash
-./scripts/claw.sh stop research-service
-./scripts/claw.sh rm -f research-service
+docker stop claw-research-service
+docker rm claw-research-service
 docker rmi claw-research-service
-./scripts/claw.sh up -d --build research-service
+./scripts/claw.sh service:rebuild research-service
 ```
 
 ## API (Phase 1)

@@ -3,6 +3,7 @@
 import { PanelLeftOpen } from 'lucide-react';
 
 import { GroupedThreadList } from '@/components/chat/grouped-thread-list';
+import { CopyrightNotice } from '@/components/common/copyright-notice';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
@@ -40,6 +41,7 @@ export function ThreadListDrawer({ label }: ThreadListDrawerProps): React.ReactE
       <SheetContent side={side} className="flex flex-col gap-3">
         <SheetHeader>
           <SheetTitle>{label}</SheetTitle>
+          <CopyrightNotice />
         </SheetHeader>
 
         <Input

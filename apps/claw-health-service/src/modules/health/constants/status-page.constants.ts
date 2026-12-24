@@ -16,7 +16,11 @@ export const COMPONENT_MEMBERS: readonly ComponentMembers[] = [
     component: StatusComponent.CHAT,
     services: ['chat-service', 'routing-service', 'connector-service', 'memory-service'],
   },
-  { component: StatusComponent.FILES, services: ['file-service', 'file-generation-service'] },
+  // `convert-worker` is a DEPENDENCY_PROBES row file-service reports: only file-service can reach the worker.
+  {
+    component: StatusComponent.FILES,
+    services: ['file-service', 'file-generation-service', 'convert-worker'],
+  },
   // `clamav` is a DEPENDENCY_PROBES row (file-service reports clamd), not a SERVICE_URLS entry.
   { component: StatusComponent.ANTIVIRUS, services: ['clamav'] },
   // Two DEPENDENCY_PROBES rows reported by live-service: reachable, and signatures at most two days old.
@@ -45,6 +49,7 @@ export const COMPONENT_MEMBERS: readonly ComponentMembers[] = [
       'thread-generation-service',
       'plugin-service',
       'live-service',
+      'incident-service',
       'security-watchdog',
     ],
   },

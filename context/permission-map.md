@@ -77,8 +77,8 @@ Seeded from `USER_DEFAULT_PERMISSIONS` in
 `CHAT_READ_OWN`, `CHAT_DELETE_OWN`, `WORKSPACE_VIEW`, `WORKSPACE_APP_CONFIG_VIEW`,
 `WORKSPACE_CONNECT_OWN`, `WORKSPACE_READ_OWN`, `WORKSPACE_SYNC_OWN`,
 `WORKSPACE_ACTION_OWN`, `MODEL_USE_ALLOWED`, `AGENT_USE`, `RESEARCH_USE`,
-`LIVE_USE` (ADR-221), `HIGHLIGHTS_USE` (2026-11-29), among others. The constant is the full list.
-Everything else (memory/context management pages, files, observability, admin) is
+`LIVE_USE` (ADR-221), `HIGHLIGHTS_USE` (2026-11-29), `FILES_USE`, among others. The constant is the full list.
+Everything else (memory/context management pages, observability, admin) is
 withheld by default and admin-grantable per role.
 
 ## `_OWN` vs `ADMIN_*` vs `_VIEW`
@@ -220,5 +220,49 @@ Authenticated public contributions do not require generation entitlement.
 | `GET /api/v1/admin/tunable-settings/:key/history` | auth    | `ADMIN_SYSTEM_VIEW`     |
 | `PUT /api/v1/admin/tunable-settings/:key`         | auth    | `ADMIN_SETTINGS_MANAGE` |
 | `DELETE /api/v1/admin/tunable-settings/:key`      | auth    | `ADMIN_SETTINGS_MANAGE` |
+
+The other services that host settings use the same two permissions under their own prefix. New on 2026-12-22:
+`/api/v1/live/admin/tunable-settings` (platform media), `/api/v1/workspace/admin/tunable-settings` (delivery) and
+`/api/v1/file-generations/admin/tunable-settings` (file rendering).
+
+## Incident service (ADR-229, 2026-12-23)
+
+| Endpoint                                                           | Gate                                                                                                                           |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /incidents/challenge`, `POST /incidents/keys`, rotate, revoke | Signed-in user; the account budget; `key_registration` switch                                                                  |
+| `POST /incidents/events`                                           | User token plus an Ed25519 signature per batch; `ingest` and `uploads` switches and enrolment (same 403)                       |
+| `GET /incidents/mine`, `DELETE /incidents/mine`                    | The signed-in user, own rows only                                                                                              |
+| `/incidents/admin/*`                                               | `ADMIN` role plus `ADMIN_SYSTEM_VIEW`; changes also `ADMIN_SETTINGS_MANAGE`. A refused call writes `ADMIN_DENIED` to the audit |
+| `/incidents/admin/tunable-settings`                                | The same two settings permissions (scope `incident`)                                                                           |
+
+## Files from chat (2026-12-22)
+
+| Action                                  | Gate                                                                                      |
+| --------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Convert, edit, pack or hand back a file | `FILES_USE`, read by file-service before any byte; unreadable permissions refuse          |
+| Find or delete own files                | Signed-in owner; every id is checked; a foreign id is 404                                 |
+| Answer the delete card                  | Owner of the message                                                                      |
+| Send a file (`/workspace/deliveries`)   | Signed-in owner; only to their own email or their own writable Drive connection (ADR-321) |
+
+## Video projects, media settings and vendor tools (2026-12-24)
+
+Voice, pictures, single clips, music and (since 2026-12-24) multi-scene videos are live; admins can switch each off (see the [spec](../docs/02-business-product/video-voice-and-vendor-tools-spec.md)).
+
+| Endpoint                                                                                                              | Service   | Gate                                                                                                           |
+| --------------------------------------------------------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/video-projects`, `GET :id`, `POST :id/start`, `stop`, `retry`, `shots/:shotId/retry`, `GET :id/captions` | image     | Signed-in owner; another user's project is 404; `media.video.projectsEnabled` off answers `VIDEO_PROJECTS_OFF` |
+| `GET /api/v1/internal/video-projects/director-limits`, `POST` (create), `GET :id`, `POST :id/assistant-message`       | image     | Service token only; the path stays closed at the public edge                                                   |
+| `POST /api/v1/internal/files/compose`, `/compose/stop`, `GET /compose/capabilities`                                   | file      | Service token only; `file.compose.enabled` off refuses                                                         |
+| `POST /api/v1/internal/credit/media-quote`, `POST /api/v1/internal/credit/job-refund`                                 | auth      | Service token only                                                                                             |
+| `GET /api/v1/admin/credit/late-settles`                                                                               | auth      | `ADMIN` role plus `ADMIN_CREDIT_MANAGE`                                                                        |
+| `/api/v1/admin/media/tunable-settings` (read, history, write, reset)                                                  | image     | Read `ADMIN_SYSTEM_VIEW`, write `ADMIN_SETTINGS_MANAGE` (the same two as above, scope `media`)                 |
+| `GET /connectors/models-by-kind`                                                                                      | connector | Same permission as `available-models` (code comment)                                                           |
+
+Plan gate: the plan feature `allowImageGeneration` is checked **only in chat-service** before a video is dispatched. The image-service
+project routes have no plan check of their own, and the Free plan rule (one 15-second drawn video a month) is the plan slug `free`
+plus the `media.video.free*` settings. Vendor web search and code runs are not a permission; they are the `chat.vendor*` settings
+and a priced model (the Free plan is off by default).
+
+## Who may change settings
 
 `ADMIN_SETTINGS_MANAGE` is ADMIN-only (in the admin catalogue, in no default user grant). A key may name a stricter `editPermission`.

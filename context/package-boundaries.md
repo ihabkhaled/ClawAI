@@ -1,6 +1,6 @@
 # Package Boundaries
 
-The <!-- count:sharedPackages -->8<!-- /count --> shared packages under `packages/` carry everything that crosses a service
+The <!-- count:sharedPackages -->10<!-- /count --> shared packages under `packages/` carry everything that crosses a service
 boundary at compile time. Ground truth: `.ai/manifests/packages.json`,
 `workspace-dependency-graph.json`.
 
@@ -19,17 +19,20 @@ copies with imports (extend-don't-parallelize).
 | Package                          | Owns                                                                                                                                                                                                                                                                                                                     | Internal deps                                                    |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
 | **`@claw/shared-types`**         | TypeScript types, enums, event payloads, the `EventPattern` union, the `Permission` enum                                                                                                                                                                                                                                 | none (leaf)                                                      |
-| **`@claw/shared-constants`**     | ports (`*_SERVICE_PORT`; the security watchdog's `SECURITY_WATCHDOG_HTTP_PORT` 4100 is deliberately outside that range), exchange name (`claw.events`), API prefix, service-name constants, pagination defaults                                                                                                          | none (leaf)                                                      |
+| **`@claw/shared-constants`**     | ports (`*_SERVICE_PORT`; the security watchdog's `SECURITY_WATCHDOG_HTTP_PORT` 4100 is deliberately outside that range), exchange name (`claw.events`), API prefix, service-name constants, pagination defaults, the fixed copyright line and address (`legal.constants.ts`, ADR-316)                                    | none (leaf)                                                      |
 | **`@claw/shared-utilities`**     | domain-neutral functions: jwt verify, http-client (retry/backoff), crypto primitives, url-safety, regex/time/encoding helpers                                                                                                                                                                                            | shared-constants, shared-types                                   |
 | **`@claw/shared-auth`**          | AuthGuard, RolesGuard, `@Public`, `@Roles`, `@CurrentUser` decorators                                                                                                                                                                                                                                                    | shared-types, shared-utilities                                   |
 | **`@claw/shared-rabbitmq`**      | RabbitMQModule, RabbitMQService (publish/consume with retry + DLQ), StructuredLogger                                                                                                                                                                                                                                     | shared-constants, shared-types                                   |
 | **`@claw/shared-entitlements`**  | plan feature gates (`allowCompareMode`, `allowJudgeMode`, `allowMemory`, …) enforced by chat `AccessControlService` + FE `useFeatureGates`                                                                                                                                                                               | shared-types                                                     |
 | **`@claw/shared-settings`**      | typed settings registry: definitions, bounds validation, cached reader with last-known-good, seed planning, update contract (ADR-295, rule 76); pure TypeScript, no Nest or Prisma                                                                                                                                       | zod only                                                         |
 | **`@claw/shared-settings-nest`** | the NestJS side of the registry: `TunableSettingsModule.register({...})` (seeder, Prisma repository, audited admin API, metrics, reader provider) and a controller factory; a service passes its registry, Prisma client, actor resolver, exception, metrics class and route prefix (ADR-300); Nest is a peer dependency | shared-settings, shared-rabbitmq, shared-types, shared-utilities |
+| **`@claw/shared-convert`**       | what file-service needs to call the conversion worker and the worker needs to answer: every `convert.*` and `office-edit.*` setting, limits, the frame, schemas and `sendJob`                                                                                                                                            |
+| **`@claw/shared-output-verify`** | `verifyOutput(...)`: the last check of a finished file before it is stored; never replaces the security scan (rule 73)                                                                                                                                                                                                   |
 
 Recent additions to the leaf packages (2026-10-13): `shared-types` gained the `PLUGINS_*` permissions and the owner-only Thread generation
 progress, save-proposal and observability page contracts; `shared-constants` gained `PLUGIN_SERVICE` / `PLUGIN_SERVICE_PORT` (4021);
 `shared-entitlements` plan payloads carry `allowPlugins` and the `maxInstalledPlugins` / `maxUserMcpServers` limits, plus `maxPluginCallsPerDay` (the metered `PLUGIN_CALLS` allowance), where `null` = unlimited and `0` = disabled.
+2026-12-23: `shared-constants` gained `INCIDENT_SERVICE` / `INCIDENT_SERVICE_PORT` (4024). 4023 is the convert worker, which is not a Nest service.
 
 Dependency DAG (from the manifest): `shared-types` and `shared-constants` are
 leaves; `shared-utilities` and `shared-rabbitmq` → both leaves;
@@ -41,7 +44,7 @@ leaves; `shared-utilities` and `shared-rabbitmq` → both leaves;
 - **Every service** imports `shared-constants`, `shared-types`,
   `shared-utilities`.
 - **All except health** import `shared-rabbitmq`.
-- **`shared-entitlements`** is imported by audit, chat, connector, file,
+- **`shared-entitlements`** is imported by audit, chat, connector, file, file-generation,
   llamacpp, memory, ollama, research, routing, server-logs, workspace.
 - **`shared-auth`** is imported only by agent, payment, research, workspace.
 - **`health`** imports `shared-utilities` **only**.
@@ -117,3 +120,5 @@ streams list (ADR-260), read by live-service and the frontend picker.
 `@claw/shared-utilities` (2026-11-29, frontend slow-text track, unrelated to Highlight Studio): the `generation-request/` handover and greeting scans are now single-pass (`writing-handover.utility.ts`, `request-prefix.utility.ts`, the `WritingHandover` type) with the same matches as the patterns they replace; no new package edge. Services bake the package `dist`, so routing-service and chat-service pick it up on their next image rebuild.
 
 - **shared-types events (2026-11-22):** `TurnIntentKind`, `TurnIntentSource`, `TurnIntentPayload` and `MessageRoutedPayload.turnIntent` (ADR-221). File-service and workspace/agent payloads live in `file-event-payloads.type.ts` and `workspace-agent-event-payloads.type.ts`, re-exported from `event-payloads.type.ts` (size budget); import paths are unchanged.
+
+`@claw/shared-rabbitmq` gained `RabbitMQService.stopConsuming()` and `DeferDeliveryError` (2026-12-24, ADR-326). A service that must finish or hand back its running work on SIGTERM calls `stopConsuming()` first: no new delivery arrives, and a handler that fails from then on leaves its message unacked, so the broker gives it to another consumer when the connection closes. A handler that throws `DeferDeliveryError` returns its message to the queue at once, with no retry counted and no dead letter. Only chat-service uses them.

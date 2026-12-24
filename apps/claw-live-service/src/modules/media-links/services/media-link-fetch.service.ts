@@ -32,7 +32,11 @@ import { MediaLinkImageManager } from '../managers/media-link-image.manager';
 import { MediaLinkProbeManager } from '../managers/media-link-probe.manager';
 import type { MediaLinkDeadline, MediaLinkStoreRequest } from '../types/media-link.types';
 import { mediaLinkCodeOf } from '../utilities/media-link-failure.utility';
-import { identifyMediaLink, toMediaLinkSource } from '../utilities/media-link-source.utility';
+import {
+  identifyMediaLink,
+  mediaLinkProvenance,
+  toMediaLinkSource,
+} from '../utilities/media-link-source.utility';
 import { MediaLinkGateService } from './media-link-gate.service';
 import { MediaLinkSlotsService } from './media-link-slots.service';
 
@@ -111,6 +115,7 @@ export class MediaLinkFetchService {
           filename: this.filename(source, imageUrl === null ? 'video' : 'image', media.extension),
           mimeType: media.mimeType,
           path: media.path,
+          provenance: mediaLinkProvenance(source),
         },
         media.bytes,
         { signal, endsAt },

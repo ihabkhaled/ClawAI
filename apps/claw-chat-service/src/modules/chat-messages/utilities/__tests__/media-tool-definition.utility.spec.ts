@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ChatSurface } from '../../../../common/enums/chat-surface.enum';
 import { MediaGenerationState } from '../../enums/media-generation-state.enum';
@@ -75,18 +75,100 @@ describe('parseMediaToolArgs', () => {
     const audio = parseMediaToolArgs(MediaKind.AUDIO, { prompt: 'hello', kind: 'MUSIC' });
     expect(audio.ok && audio.args.audioKind).toBe('MUSIC');
   });
+
+  it('reads the language, speed, style and instrumental choice of an audio call', () => {
+    const speech = parseMediaToolArgs(MediaKind.AUDIO, {
+      prompt: 'hello',
+      language: 'ar-EG',
+      speed: '1.25',
+      style: 'warm and slow',
+    });
+    expect(speech.ok && speech.args).toMatchObject({
+      language: 'ar-EG',
+      speed: 1.25,
+      style: 'warm and slow',
+    });
+    const music = parseMediaToolArgs(MediaKind.AUDIO, {
+      prompt: 'a tune',
+      kind: 'MUSIC',
+      instrumental: true,
+    });
+    expect(music.ok && music.args.instrumental).toBe(true);
+  });
+
+  it('drops a speed no voice takes, a style that is too long and a language that is too long', () => {
+    const parsed = parseMediaToolArgs(MediaKind.AUDIO, {
+      prompt: 'hello',
+      speed: 9,
+      style: 'x'.repeat(500),
+      language: 'a-very-long-language-tag',
+      instrumental: 'yes',
+    });
+    expect(parsed.ok).toBe(true);
+    expect(parsed.ok && parsed.args.speed).toBeUndefined();
+    expect(parsed.ok && parsed.args.style).toBeUndefined();
+    expect(parsed.ok && parsed.args.language).toBeUndefined();
+    expect(parsed.ok && parsed.args.instrumental).toBeUndefined();
+  });
+
+  it('sends the audio options to image-service', () => {
+    const request = toMediaStartRequest(
+      {
+        kind: MediaKind.AUDIO,
+        prompt: 'hello',
+        audioKind: 'SPEECH',
+        language: 'ar-EG',
+        speed: 1.1,
+        style: 'warm',
+        instrumental: false,
+      },
+      { provider: 'AUDIO_AUTO', model: 'auto' },
+      { userId: 'u' },
+    );
+    expect(request).toMatchObject({
+      provider: 'AUDIO_AUTO',
+      model: 'auto',
+      language: 'ar-EG',
+      speed: 1.1,
+      style: 'warm',
+      instrumental: false,
+    });
+  });
 });
 
 describe('resolveMediaTarget and toMediaStartRequest', () => {
+  it('films on Grok 1.5 Lite by default and on Omni 1.2 as the second', () => {
+    const video = { kind: MediaKind.VIDEO, prompt: 'p' } as const;
+    expect(resolveMediaTarget(video)).toEqual({
+      provider: 'VIDEO_GROK',
+      model: 'grok-imagine-video-1.5-lite',
+    });
+    expect(resolveMediaTargets(video)).toEqual([
+      { provider: 'VIDEO_GROK', model: 'grok-imagine-video-1.5-lite' },
+      { provider: 'VIDEO_GEMINI', model: 'gemini-omni-1.2-flash' },
+    ]);
+  });
+
+  it('makes a typed retired Omni 1.1 name with Omni 1.2, so the model asked is the model priced', () => {
+    const named = (model: string) =>
+      resolveMediaTarget({ kind: MediaKind.VIDEO, prompt: 'p', model });
+    expect(named('gemini-omni-1.1-flash')).toEqual({
+      provider: 'VIDEO_GEMINI',
+      model: 'gemini-omni-1.2-flash',
+    });
+    expect(named('gemini-omni-1.2-flash').model).toBe('gemini-omni-1.2-flash');
+    expect(named('grok-imagine-video-1.5').provider).toBe('VIDEO_GROK');
+  });
+
   it('uses the default model unless a known one is named', () => {
     const base = { kind: MediaKind.IMAGE, prompt: 'p' } as const;
     expect(resolveMediaTarget({ ...base })).toEqual({
       provider: 'IMAGE_GEMINI',
-      model: 'gemini-2.5-flash-image',
+      model: 'gemini-nano-banana-2.1',
     });
-    expect(resolveMediaTarget({ ...base, model: 'gpt-image-1' })).toEqual({
+    expect(resolveMediaTarget({ ...base, model: 'gpt-image-2.6-flare' })).toEqual({
       provider: 'IMAGE_OPENAI',
-      model: 'gpt-image-1',
+      model: 'gpt-image-2.6-flare',
     });
     expect(resolveMediaTarget({ ...base, model: 'grok-imagine-image' })).toEqual({
       provider: 'IMAGE_GROK',
@@ -101,20 +183,46 @@ describe('resolveMediaTarget and toMediaStartRequest', () => {
     ).toBe('AUDIO_GEMINI');
   });
 
-  it('sends pixels only to the OpenAI image model', () => {
+  it('sends pixels and quality to every image provider, and nothing for other kinds', () => {
     const turn = { userId: 'u' };
-    const openai = toMediaStartRequest(
-      { kind: MediaKind.IMAGE, prompt: 'p', size: 'portrait' },
-      { provider: 'IMAGE_OPENAI', model: 'gpt-image-1' },
-      turn,
-    );
-    expect(openai).toMatchObject({ width: 1024, height: 1536 });
-    const gemini = toMediaStartRequest(
-      { kind: MediaKind.IMAGE, prompt: 'p', size: 'portrait' },
-      { provider: 'IMAGE_GEMINI', model: 'm' },
-      turn,
-    );
-    expect(gemini.width).toBeUndefined();
+    const targets = [
+      { provider: 'IMAGE_OPENAI', model: 'gpt-image-2.6-flare' },
+      { provider: 'IMAGE_GEMINI', model: 'gemini-nano-banana-2.1' },
+      { provider: 'IMAGE_GROK', model: 'grok-imagine-image' },
+    ];
+    for (const target of targets) {
+      const request = toMediaStartRequest(
+        { kind: MediaKind.IMAGE, prompt: 'p', size: 'portrait', quality: 'low' },
+        target,
+        turn,
+      );
+      expect(request).toMatchObject({ width: 1024, height: 1536, quality: 'low' });
+    }
+    const plain = toMediaStartRequest({ kind: MediaKind.IMAGE, prompt: 'p' }, targets[0]!, turn);
+    expect(plain.width).toBeUndefined();
+    expect(plain.quality).toBeUndefined();
+  });
+
+  it('parses a quality word and drops a bad one without losing the image', () => {
+    const ok = parseMediaToolArgs(MediaKind.IMAGE, { prompt: 'p', quality: 'low' });
+    expect(ok.ok && ok.args.quality).toBe('low');
+    const bad = parseMediaToolArgs(MediaKind.IMAGE, { prompt: 'p', quality: 'ultra' });
+    expect(bad.ok && bad.args.quality).toBeUndefined();
+  });
+
+  it('passes a named clip size on as the height, and drops a size the tool does not list', () => {
+    const start = (heightPixels: unknown): number | undefined => {
+      const parsed = parseMediaToolArgs(MediaKind.VIDEO, { prompt: 'p', heightPixels });
+      if (!parsed.ok) throw new Error(parsed.message);
+      return toMediaStartRequest(
+        parsed.args,
+        { provider: 'VIDEO_GROK', model: 'grok-imagine-video-1.5-lite' },
+        { userId: 'u' },
+      ).height;
+    };
+    expect(start(480)).toBe(480);
+    expect(start(123)).toBeUndefined();
+    expect(start(undefined)).toBeUndefined();
   });
 
   it('defaults speech for audio and 4s 16:9 for video', () => {
@@ -122,7 +230,7 @@ describe('resolveMediaTarget and toMediaStartRequest', () => {
     expect(
       toMediaStartRequest(
         { kind: MediaKind.AUDIO, prompt: 'hi' },
-        { provider: 'AUDIO_OPENAI', model: undefined },
+        { provider: 'AUDIO_AUTO', model: 'auto' },
         turn,
       ).audioKind,
     ).toBe('SPEECH');
@@ -141,8 +249,25 @@ describe('resolveMediaTargets', () => {
     const providers = (kind: MediaKind): string[] =>
       resolveMediaTargets({ kind, prompt: 'p' }).map((t) => t.provider);
     expect(providers(MediaKind.IMAGE)).toEqual(['IMAGE_GEMINI', 'IMAGE_OPENAI', 'IMAGE_GROK']);
-    expect(providers(MediaKind.VIDEO)).toEqual(['VIDEO_GEMINI', 'VIDEO_GROK']);
-    expect(providers(MediaKind.AUDIO)).toEqual(['AUDIO_OPENAI', 'AUDIO_GEMINI']);
+    expect(providers(MediaKind.VIDEO)).toEqual(['VIDEO_GROK', 'VIDEO_GEMINI']);
+    // One target: image-service walks its own voice list, best voice first, Google as the fallback.
+    expect(providers(MediaKind.AUDIO)).toEqual(['AUDIO_AUTO']);
+  });
+
+  it('speech starts on AUDIO_AUTO and music on Gemini with no model named, never on OpenAI', () => {
+    expect(resolveMediaTargets({ kind: MediaKind.AUDIO, prompt: 'p' })).toEqual([
+      { provider: 'AUDIO_AUTO', model: 'auto' },
+    ]);
+    expect(
+      resolveMediaTargets({ kind: MediaKind.AUDIO, prompt: 'p', audioKind: 'SPEECH' }),
+    ).toEqual([{ provider: 'AUDIO_AUTO', model: 'auto' }]);
+    expect(resolveMediaTargets({ kind: MediaKind.AUDIO, prompt: 'p', audioKind: 'MUSIC' })).toEqual(
+      [{ provider: 'AUDIO_GEMINI', model: undefined }],
+    );
+    expect(resolveMediaTarget({ kind: MediaKind.AUDIO, prompt: 'p' })).toEqual({
+      provider: 'AUDIO_AUTO',
+      model: 'auto',
+    });
   });
 
   it('a model the user never named is ignored: the full fallback list applies', () => {
@@ -212,25 +337,62 @@ describe('audio create-intent', () => {
     expect(audio?.description).toContain('never for explanations');
   });
 
-  it('honors a named audio model via the shared classifier', () => {
-    expect(
+  describe('a named audio model', () => {
+    const named = (model: string) =>
       resolveMediaTargets(
-        { kind: MediaKind.AUDIO, prompt: 'hello', model: 'gpt-4o-mini-tts' },
-        'use gpt-4o-mini-tts to say hello as audio',
-      ),
-    ).toEqual([{ provider: 'AUDIO_OPENAI', model: 'gpt-4o-mini-tts' }]);
-    expect(
-      resolveMediaTargets({ kind: MediaKind.AUDIO, prompt: 'hello' }, 'say hello as audio').map(
-        (t) => t.provider,
-      ),
-    ).toEqual(['AUDIO_OPENAI', 'AUDIO_GEMINI']);
+        { kind: MediaKind.AUDIO, prompt: 'hello', model },
+        `use ${model} to say hello as audio`,
+      );
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('goes to Gemini for a Gemini or Lyria id', () => {
+      expect(named('gemini-3.8-flash-tts')).toEqual([
+        { provider: 'AUDIO_GEMINI', model: 'gemini-3.8-flash-tts' },
+      ]);
+      expect(named('lyria-4')).toEqual([{ provider: 'AUDIO_GEMINI', model: 'lyria-4' }]);
+    });
+
+    it('goes to OpenRouter for a vendor/model id and to xAI for its voice id', () => {
+      expect(named('elevenlabs/eleven-v4')).toEqual([
+        { provider: 'AUDIO_OPENROUTER', model: 'elevenlabs/eleven-v4' },
+      ]);
+      expect(named('grok-tts')).toEqual([{ provider: 'AUDIO_XAI', model: 'grok-tts' }]);
+    });
+
+    it('still goes to OpenAI before OpenAI closes its speech models on 2027-01-06', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-12-24T12:00:00Z'));
+
+      expect(named('gpt-4o-mini-tts')).toEqual([
+        { provider: 'AUDIO_OPENAI', model: 'gpt-4o-mini-tts' },
+      ]);
+    });
+
+    it('no longer maps a bare OpenAI speech id after it closes: the platform voice list answers', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2027-01-06T00:00:00Z'));
+
+      expect(named('gpt-4o-mini-tts')).toEqual([{ provider: 'AUDIO_AUTO', model: 'auto' }]);
+      expect(named('tts-1')).toEqual([{ provider: 'AUDIO_AUTO', model: 'auto' }]);
+    });
   });
 
-  it('the fallback constants use the ids the production catalog has', () => {
-    const image = resolveMediaTargets({ kind: MediaKind.IMAGE, prompt: 'p' });
-    expect(image.find((t) => t.provider === 'IMAGE_OPENAI')?.model).toBe('chatgpt-image-latest');
+  it('the audio fallback names no OpenAI or Gemini speech id', () => {
     const audio = resolveMediaTargets({ kind: MediaKind.AUDIO, prompt: 'p' });
-    expect(audio.find((t) => t.provider === 'AUDIO_OPENAI')?.model).toBe('gpt-4o-mini-tts');
+    expect(JSON.stringify(audio)).not.toMatch(/openai|gpt-4o|tts-1|gemini/iu);
+    expect(JSON.stringify(buildMediaToolCatalog([MediaKind.AUDIO]))).not.toMatch(
+      /gpt-4o-mini-tts/u,
+    );
+  });
+
+  it('shows the model the speech and music options, and never an OpenAI model id', () => {
+    const schema = JSON.stringify(buildMediaToolCatalog([MediaKind.AUDIO])[0]);
+    for (const field of ['language', 'speed', 'style', 'instrumental']) {
+      expect(schema).toContain(`"${field}"`);
+    }
   });
 });
 

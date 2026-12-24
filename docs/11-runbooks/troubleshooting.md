@@ -11,7 +11,7 @@
 
 ```bash
 # Check container status
-./scripts/claw.sh ps
+./scripts/claw.sh status
 
 # Check logs for the failing service
 docker logs claw-auth-service --tail=200
@@ -29,7 +29,7 @@ docker inspect --format='{{.State.Health.Status}}' claw-rabbitmq
 **Database not ready**: The service started before its PostgreSQL instance was healthy. Restart the service:
 
 ```bash
-./scripts/claw.sh restart auth-service
+docker restart claw-auth-service
 ```
 
 **Prisma migration failure**: Check if the migration failed during startup. View the entrypoint logs:
@@ -62,7 +62,7 @@ docker logs claw-auth-service 2>&1 | grep -i "prisma\|migration\|error"
 
 ```bash
 # Check if the database container is running
-./scripts/claw.sh ps pg-auth
+docker ps -a --filter name=claw-pg-auth
 
 # Test connection from inside the service container
 docker exec -it claw-auth-service sh -c "wget -qO- http://pg-auth:5432 || echo 'Connection test complete'"
@@ -88,11 +88,12 @@ AUTH_DATABASE_URL=postgresql://claw:claw_secret@localhost:5441/claw_auth?schema=
 **Volume corruption**: Remove the database volume and let it recreate:
 
 ```bash
-./scripts/claw.sh stop pg-auth
+docker stop claw-pg-auth
+docker rm claw-pg-auth
 docker volume rm $(docker volume ls -q | grep pg-auth-data)
-./scripts/claw.sh up -d pg-auth
+./scripts/claw.sh db:up
 # Wait for healthy, then restart the service
-./scripts/claw.sh restart auth-service
+docker restart claw-auth-service
 ```
 
 ---
@@ -128,7 +129,7 @@ docker exec -it claw-rabbitmq rabbitmqctl list_queues
 **Exchange not created**: The `claw.events` topic exchange is created by the first service that connects. If all services started before RabbitMQ was ready, restart them:
 
 ```bash
-./scripts/claw.sh restart auth-service chat-service connector-service routing-service memory-service
+docker restart claw-auth-service claw-chat-service-1 claw-connector-service claw-routing-service claw-memory-service
 ```
 
 **Dead Letter Queue filling up**: Check the DLQ in the management UI. Messages in the DLQ indicate consumer errors. Check the consuming service's logs.
@@ -193,7 +194,7 @@ curl -N -H "Authorization: Bearer <token>" http://localhost:4000/api/v1/chat-mes
 docker exec -it claw-nginx cat /etc/nginx/nginx.conf | grep -A 5 "stream"
 
 # Check chat service logs
-docker logs claw-chat-service --tail=100 -f
+docker logs claw-chat-service-1 --tail=100 -f
 ```
 
 ### Fixes
@@ -236,6 +237,11 @@ A controller or interceptor is trying to modify the response after it has alread
 - Review interceptors that may be modifying the response after streaming has begun
 
 ---
+
+## Windows: many "Invalid Chai property" failures in frontend tests
+
+A shell whose folder is written with a lowercase drive letter makes Vitest load `jest-dom` twice (seen 2026-11-23,
+in the pre-push run). Run tests and pushes from the path with the uppercase drive letter. Never bypass the hook.
 
 ## AI Provider Failures / Fallback Chain
 
@@ -385,7 +391,7 @@ docker inspect claw-ollama | grep -i oom
 **Model pulled but not synced**: The ollama-service syncs models to its database on startup. Restart the ollama-service to trigger a re-sync:
 
 ```bash
-./scripts/claw.sh restart ollama-service
+docker restart claw-ollama-service
 ```
 
 ---
@@ -450,7 +456,7 @@ This means a service has up to 45s + (15s x 10) = **195 seconds** to become heal
 docker inspect --format='{{json .State.Health}}' claw-chat-service | python3 -m json.tool
 
 # Manually run the health check
-docker exec -it claw-chat-service wget -qO- http://localhost:4002/api/v1/health
+docker exec -it claw-chat-service-1 wget -qO- http://localhost:4002/api/v1/health
 ```
 
 ### Fixes

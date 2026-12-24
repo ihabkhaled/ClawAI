@@ -8,6 +8,7 @@ import type {
 import {
   HIGHLIGHT_CANCELLABLE_PUBLICATION_STATUSES,
   HIGHLIGHT_RETRYABLE_PUBLICATION_STATUSES,
+  HIGHLIGHT_UNSCHEDULED_PUBLICATION_STATUSES,
   HIGHLIGHT_UPLOAD_ALL_SENT_PERCENT,
   HIGHLIGHT_VISIBILITY_EDITABLE_STATUSES,
 } from '@/constants/highlight.constants';
@@ -37,6 +38,13 @@ export function canCancelHighlightPublication(publication: HighlightPublicationV
 /** Only an upload made by hand, before it starts: an automatic one keeps the job's choice. */
 export function canChangeHighlightVisibility(publication: HighlightPublicationView): boolean {
   return !publication.isAutomatic && HIGHLIGHT_VISIBILITY_EDITABLE_STATUSES.has(publication.status);
+}
+
+/** The set time to count down to, or null when this upload has none that still applies. */
+export function highlightScheduledTime(publication: HighlightPublicationView): string | null {
+  return HIGHLIGHT_UNSCHEDULED_PUBLICATION_STATUSES.has(publication.status)
+    ? null
+    : publication.publishAt;
 }
 
 /** The shapes that have a finished file, for one clip or for every clip of the job. */

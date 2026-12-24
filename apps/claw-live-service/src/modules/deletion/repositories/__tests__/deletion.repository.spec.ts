@@ -194,6 +194,8 @@ describe('DeletionRepository.anonymiseAccountRecords', () => {
       liveUsageCharge: { updateMany: vi.fn() },
       liveOwedCharge: { updateMany: vi.fn() },
       livePolicyVersion: { updateMany: vi.fn() },
+      tunableSetting: { updateMany: vi.fn() },
+      tunableSettingHistory: { updateMany: vi.fn() },
     };
     const prisma = { $transaction: vi.fn((fn: (client: unknown) => unknown) => fn(tx)) };
     return { repository: new DeletionRepository(prisma as never), tx };
@@ -215,6 +217,19 @@ describe('DeletionRepository.anonymiseAccountRecords', () => {
     expect(tx.livePolicyVersion.updateMany).toHaveBeenCalledWith({
       where: { createdBy: 'u1' },
       data: { createdBy: null },
+    });
+  });
+
+  it('takes a deleted admin off the settings and their history, and keeps the change', async () => {
+    const { repository, tx } = buildRepo();
+    await repository.anonymiseAccountRecords('u1', 'deleted:abc');
+    expect(tx.tunableSetting.updateMany).toHaveBeenCalledWith({
+      where: { updatedByUserId: 'u1' },
+      data: { updatedByUserId: null },
+    });
+    expect(tx.tunableSettingHistory.updateMany).toHaveBeenCalledWith({
+      where: { actorUserId: 'u1' },
+      data: { actorUserId: null },
     });
   });
 

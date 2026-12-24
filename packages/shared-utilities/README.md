@@ -20,6 +20,10 @@ exposure migration both use it, and sync never marks a known priced media model 
 
 `gemini-nano-banana-2.1` is a priced Gemini image model and the image pattern recognises the `gemini-nano-banana*` id.
 
+## Image edit capabilities (2026-12-24)
+
+`IMAGE_EDIT_CAPABILITIES` (`image-output-model/`) is the one table that says which image provider can use a reference picture, which can take a mask, how many pictures each takes (`maxReferences`) and which model does the edit (`imageEditModelFor`). Order: Gemini (14 pictures, `gemini-nano-banana-2.1`), OpenAI (1, mask, `gpt-image-2.6-flare`; `gpt-image-2.5`/`2.6` ids are kept), Grok (1, no mask, `grok-imagine-image`), local SD (1), ComfyUI (none). Routing, chat-service and image-service all read it. `gpt-image-2.6-flare` and `-sunburst` are in the priced OpenAI set.
+
 ## Generation mentions read in one pass (2026-11-29)
 
 `generation-request/` no longer holds a pattern that re-reads a run of spaces from each of its
@@ -118,3 +122,30 @@ root barrel (security-watchdog export downloads, ADR-277).
 `model-context-window` matches OpenAI by family (`gpt-5` and every later generation: 400,000 tokens), so a new
 `gpt-6` id gets a real window on the day it appears instead of the assumed default. chat-service sizes the reply
 from it. A dev container built before this needs the package rebuilt.
+
+## Markdown made from real content (ADR-315, 2026-12-22)
+
+`markdown-source` turns rows and plain lines into Markdown that renders as the same rows and lines: user text is escaped
+and building stops at the caller's cell and character limits. Never pad rows to the widest one before checking a limit.
+`prompt-echo` recognises a generated file that only repeats the request.
+
+## Copyright footer on every mail (ADR-316)
+
+`createSmtpEmailTransport` adds the ClawAI copyright line and the `https://claw-ai.co` link to any text or HTML
+body that does not already carry it. Do not add a second footer in a caller, and never send through nodemailer
+directly.
+
+## scratch-directory (2026-12-22)
+
+`createScratchDirectory(prefix)` makes a private temp folder named after the host and the process.
+`sweepScratchDirectories(prefix)`, called in `onModuleInit`, removes what dead processes of the same host left and never a
+folder of another host (container) or of a running process, so several replicas may share a host. Use both for any new
+temp folder that holds bytes of a user: a `finally` does not run in a killed process. Used by file-service
+(`claw-transform-`, `claw-link-zip-`, `claw-extract-`) and live-service (`claw-platform-media-`).
+
+## Empty answers and the OpenRouter model list (2026-12-24)
+
+- `fetch-client`: a 204 or 205 answer has no body by definition, so `data` is `undefined` and the call succeeds. Any other
+  answer must still be JSON.
+- `connector-presets`: OpenRouter is asked for `?output_modalities=all`. Without it the list holds text models only.
+  connector-service gives each media model its own kind and keeps it hidden until an admin shows it.

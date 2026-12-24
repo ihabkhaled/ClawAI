@@ -39,6 +39,8 @@ export const ROUTER_ERROR_FAILURE_SCOPE: Readonly<Record<RouterErrorCode, Router
     [RouterErrorCode.RATE_LIMITED]: RouterFailureScope.PROVIDER,
     [RouterErrorCode.AUTHENTICATION_FAILED]: RouterFailureScope.PROVIDER,
     [RouterErrorCode.AUTHORIZATION_FAILED]: RouterFailureScope.PROVIDER,
+    // No credit hold for this provider. Another one may be free, and each call needs its own hold.
+    [RouterErrorCode.BUDGET_EXCEEDED]: RouterFailureScope.PROVIDER,
     // This model specifically is wrong; a sibling on the same provider may work.
     [RouterErrorCode.MODEL_NOT_FOUND]: RouterFailureScope.MODEL,
     [RouterErrorCode.MODEL_RETIRED]: RouterFailureScope.MODEL,
@@ -48,9 +50,17 @@ export const ROUTER_ERROR_FAILURE_SCOPE: Readonly<Record<RouterErrorCode, Router
     [RouterErrorCode.UNKNOWN]: RouterFailureScope.MODEL,
     // Not the chain's to route around.
     [RouterErrorCode.CANCELLED]: RouterFailureScope.REQUEST,
-    [RouterErrorCode.BUDGET_EXCEEDED]: RouterFailureScope.REQUEST,
     [RouterErrorCode.POLICY_BLOCKED]: RouterFailureScope.REQUEST,
   });
+
+/**
+ * Failures that are often one overloaded model: on 2026-12-23 two models answered 503, and one timed out,
+ * while the same provider served others. Its other models wait until every other provider was asked.
+ */
+export const OVERLOAD_ROUTER_ERRORS: ReadonlySet<RouterErrorCode> = new Set([
+  RouterErrorCode.PROVIDER_5XX,
+  RouterErrorCode.TIMEOUT,
+]);
 
 /**
  * Failures that mean the deployment record itself is wrong, not merely unlucky.

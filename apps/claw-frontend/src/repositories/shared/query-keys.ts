@@ -319,6 +319,11 @@ export const queryKeys = {
   // `state` is the progressive job's state (seeded by that POST, then polled
   // while GENERATING); `player` holds the per-message open flag in the cache
   // instead of module-level state.
+  // One video project's card (price, steps, shots, final file): polled while it runs, never while it waits for Start.
+  videoProjects: {
+    all: ['videoProjects'] as const,
+    detail: (projectId: string) => [...queryKeys.videoProjects.all, 'detail', projectId] as const,
+  },
   speech: {
     all: ['speech'] as const,
     availability: () => [...queryKeys.speech.all, 'availability'] as const,
@@ -417,6 +422,10 @@ export const queryKeys = {
     syncRuns: (id: string) => [...queryKeys.workspaceConnectors.all, 'syncRuns', id] as const,
     healthEvents: (id: string) =>
       [...queryKeys.workspaceConnectors.all, 'healthEvents', id] as const,
+  },
+  fileSends: {
+    all: ['fileSends'] as const,
+    receipt: (requestId: string) => [...queryKeys.fileSends.all, requestId] as const,
   },
   workspaceSyncHealth: {
     all: ['workspaceSyncHealth'] as const,
@@ -724,6 +733,12 @@ export const queryKeys = {
     mentions: (locale: string) => ['plugins', 'mentions', locale] as const,
     consentPending: () => ['plugins', 'consent', 'pending'] as const,
     chatGrants: () => ['plugins', 'consent', 'chat-grants'] as const,
+    connectPending: (conversationId: string | null) =>
+      ['plugins', 'connect', 'pending', conversationId ?? 'all'] as const,
+    connectPendingRoot: () => ['plugins', 'connect', 'pending'] as const,
+    connectTiming: () => ['plugins', 'connect', 'timing'] as const,
+    connections: () => ['plugins', 'connections'] as const,
+    adminOAuthApps: () => ['plugins', 'admin', 'oauth-apps'] as const,
     adminCatalog: () => ['plugins', 'admin', 'catalog'] as const,
     adminSettings: () => ['plugins', 'admin', 'settings'] as const,
   },
@@ -798,6 +813,16 @@ export const queryKeys = {
       [...queryKeys.highlights.all, 'admin-jobs', pageSize, cursor] as const,
     adminPolicy: () => [...queryKeys.highlights.all, 'admin-policy'] as const,
     adminYoutubeApp: () => [...queryKeys.highlights.all, 'admin-youtube-app'] as const,
+    adminTiktokApp: () => [...queryKeys.highlights.all, 'admin-tiktok-app'] as const,
+    tiktokAccounts: () => [...queryKeys.highlights.all, 'tiktok-accounts'] as const,
+    // Asked of TikTok again every time the post form opens (TikTok's content sharing rules).
+    tiktokCreator: (accountId: string) =>
+      [...queryKeys.highlights.all, 'tiktok-creator', accountId] as const,
+    tiktokPostsRoot: () => [...queryKeys.highlights.all, 'tiktok-posts'] as const,
+    /** `jobId` '' is every post of the caller. */
+    tiktokPosts: (jobId: string) => [...queryKeys.highlights.tiktokPostsRoot(), jobId] as const,
+    tiktokOauthCallback: (state: string) =>
+      [...queryKeys.highlights.all, 'tiktok-oauth-callback', state] as const,
     adminSourceFetch: () => [...queryKeys.highlights.all, 'admin-source-fetch'] as const,
     adminUserUsage: (userId: string) =>
       [...queryKeys.highlights.all, 'admin-user-usage', userId] as const,

@@ -1,5 +1,6 @@
 import type { MediaLinkFailureCode } from '@claw/shared-types';
 
+import { PLAN_LIMIT_MESSAGE_KEY } from '@/constants/plan-limit.constants';
 import { MediaTranscriptRefusal } from '@/enums/media-transcript-refusal.enum';
 import { MediaWatchRefusal } from '@/enums/media-watch-refusal.enum';
 import { PlatformContentBlockedReason } from '@/enums/platform-content-blocked-reason.enum';
@@ -68,6 +69,7 @@ export const PLATFORM_PROVENANCE_READ_KEYS: Readonly<Record<PlatformContentProve
 export const MEDIA_TRANSCRIPT_REFUSAL_KEYS: Readonly<Record<MediaTranscriptRefusal, string>> = {
   [MediaTranscriptRefusal.NO_CREDIT]: 'narration.mediaNoCredit',
   [MediaTranscriptRefusal.CREDIT_CHECK_UNAVAILABLE]: 'narration.mediaCreditUnknown',
+  [MediaTranscriptRefusal.PLAN_LIMIT]: PLAN_LIMIT_MESSAGE_KEY,
 };
 
 export const MEDIA_WATCH_REFUSAL_KEYS: Readonly<Record<MediaWatchRefusal, string>> = {

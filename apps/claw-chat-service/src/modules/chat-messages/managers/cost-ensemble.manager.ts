@@ -3,7 +3,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { MediaFinalStepManager } from './media-final-step.manager';
 import { runInMediaTurn } from '../utilities/media-turn.utility';
 import type { MediaFinalStepResult } from '../types/media-tools.types';
-import { buildMediaMetaPart } from '../utilities/media-metadata.utility';
+import type { AssembledContext } from '../types/context.types';
+import { labToolMetaPart } from '../utilities/media-metadata.utility';
 import { attachmentMemoryMetaPart } from '../utilities/attachment-memory.utility';
 import { randomUUID } from 'node:crypto';
 
@@ -102,7 +103,7 @@ export class CostEnsembleManager {
         costEnsembleRequest: true,
         modelSelection: selection,
         ...(dto.fileIds !== undefined && dto.fileIds.length > 0 ? { fileIds: dto.fileIds } : {}),
-        ...pluginRefsMetadata(dto.pluginRefs),
+        ...pluginRefsMetadata(dto.pluginRefs, dto.platformCards),
       },
     });
 
@@ -200,6 +201,7 @@ export class CostEnsembleManager {
         },
         resolvedSelection,
         final,
+        bundle.context,
       );
 
       this.announceComplete(threadId, resolvedSelection);
@@ -276,6 +278,7 @@ export class CostEnsembleManager {
     metadata: Record<string, unknown>,
     selection: AdvancedModelSelectionResolution,
     final?: MediaFinalStepResult,
+    context?: AssembledContext,
   ): Promise<void> {
     const saved = await this.chatMessagesRepository.create({
       threadId,
@@ -289,7 +292,7 @@ export class CostEnsembleManager {
         selection.modelSelectionMode === 'MANUAL_MODEL'
           ? RoutingMode.MANUAL_MODEL
           : RoutingMode.AUTO,
-      metadata: { ...metadata, ...buildMediaMetaPart(final ?? {}) } as Prisma.InputJsonValue,
+      metadata: { ...metadata, ...labToolMetaPart(final ?? {}, context) } as Prisma.InputJsonValue,
     });
     void this.mediaFinalStep?.linkSaved(final, threadId, saved.id);
   }

@@ -54,6 +54,8 @@ const PUBLISH = 'highlights/youtube/services/highlight-publication-create.servic
 const CONTROL = 'highlights/youtube/services/highlight-publication-control.service.ts';
 const CONNECT = 'highlights/youtube/services/highlight-youtube-connect.service.ts';
 const OWN_VIDEOS = 'highlights/youtube/services/highlight-own-videos.service.ts';
+const TIKTOK_POST = 'highlights/tiktok/services/highlight-tiktok-post.service.ts';
+const TIKTOK_CONNECT = 'highlights/tiktok/services/highlight-tiktok-connect.service.ts';
 
 const newWork = (file: string): readonly [Gate, Enforcement] => [
   'NEW_WORK',
@@ -96,11 +98,14 @@ const ROUTES: Readonly<Record<string, Gate | readonly [Gate, Enforcement]>> = {
   // Chat link analysis: chat-service's calls, never a user's.
   'POST internal/media-links/describe': 'SERVICE',
   'POST internal/media-links/fetch': 'SERVICE',
+  'POST internal/platform-media/deliver': 'SERVICE',
 
   // Highlight Studio
   'GET highlights/config': 'STATUS',
   // The plan limits for visitors (marketing and pricing pages): not behind the feature switch, no price.
   'GET highlights/plans': 'PUBLIC',
+  // Read by Prometheus on the Docker network; nginx never routes it (tools/__tests__ metrics checks).
+  'GET metrics': 'PUBLIC',
   'POST highlights/sources/probe': newWork(
     'highlights/media/services/highlight-probe-route.service.ts',
   ),
@@ -123,6 +128,12 @@ const ROUTES: Readonly<Record<string, Gate | readonly [Gate, Enforcement]>> = {
   // The wizard's picker of the channel's own uploads (ADR-260): new work, owner-scoped, nothing stored.
   'GET highlights/youtube/videos': newWork(OWN_VIDEOS),
   'GET highlights/youtube/live-streams': newWork(OWN_VIDEOS),
+  'POST highlights/jobs/:id/tiktok/posts': newWork(TIKTOK_POST),
+  'POST highlights/tiktok/oauth/start': newWork(TIKTOK_CONNECT),
+  'POST highlights/tiktok/oauth/complete': newWork(TIKTOK_CONNECT),
+  'GET highlights/tiktok/accounts/:id/creator-info': newWork(
+    'highlights/tiktok/services/highlight-tiktok-account.service.ts',
+  ),
   // A chunk is the owner's own upload, created under the full rule; the platform switches still apply.
   'POST highlights/uploads/:id/chunks/:index': 'OWNER',
   'GET highlights/uploads/:id': 'OWNER',
@@ -149,6 +160,10 @@ const ROUTES: Readonly<Record<string, Gate | readonly [Gate, Enforcement]>> = {
   'POST highlights/publications/:id/cancel': 'OWNER',
   'GET highlights/youtube/accounts': 'OWNER',
   'DELETE highlights/youtube/accounts/:id': 'OWNER',
+  'GET highlights/tiktok/accounts': 'OWNER',
+  'DELETE highlights/tiktok/accounts/:id': 'OWNER',
+  'GET highlights/tiktok/posts': 'OWNER',
+  'POST highlights/tiktok/posts/:id/cancel': 'OWNER',
   'GET highlights/admin/overview': 'ADMIN',
   'GET highlights/admin/jobs': 'ADMIN',
   'POST highlights/admin/jobs/:id/stop': 'ADMIN',
@@ -158,6 +173,8 @@ const ROUTES: Readonly<Record<string, Gate | readonly [Gate, Enforcement]>> = {
   'POST highlights/admin/policy/rollback': 'ADMIN',
   'GET highlights/admin/youtube-app': 'ADMIN',
   'PUT highlights/admin/youtube-app': 'ADMIN',
+  'GET highlights/admin/tiktok-app': 'ADMIN',
+  'PUT highlights/admin/tiktok-app': 'ADMIN',
   'GET highlights/admin/source-fetch': 'ADMIN',
   'PUT highlights/admin/source-fetch': 'ADMIN',
   'POST highlights/admin/source-fetch/test': 'ADMIN',

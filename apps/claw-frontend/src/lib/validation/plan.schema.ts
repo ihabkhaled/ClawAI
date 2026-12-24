@@ -4,11 +4,14 @@ import { z } from 'zod';
 import {
   PAYG_CREDIT_PERCENT_BPS_MAX,
   PLAN_CALL_TOKEN_LIMIT,
+  PLAN_MONTHLY_COST_CEILING_LIMIT_MICRO_USD,
   PLAN_DEEP_RESEARCH_COST_MAX,
   PLAN_DEEP_RESEARCH_COST_MIN,
   PLAN_DEEP_RESEARCH_JOBS_LIMIT,
   PLAN_DEEP_RESEARCH_PRICE_MAX_MICRO_USD,
   PLAN_DEEP_RESEARCH_PRICE_MIN_MICRO_USD,
+  PLAN_FILE_CAP_UNLIMITED,
+  PLAN_FILES_PER_DAY_LIMIT,
   PLAN_CREDIT_FREE_REQUESTS_LIMIT,
   PLAN_MAX_INSTALLED_PLUGINS_LIMIT,
   PLAN_MAX_PLUGIN_CALLS_PER_DAY_LIMIT,
@@ -186,6 +189,25 @@ const deepResearchCostField = z
   })
   .transform((value): number | null => parseDeepResearchCost(value) ?? null);
 
+const filesPerDayError = { error: 'adminPlans.form.filesPerDayInvalid' };
+/** Blank = left out, so the platform default stays; `unlimited` = null; else a whole number up to the bound. */
+const filesPerDayField = z.preprocess(
+  (value: unknown): unknown => (value === PLAN_FILE_CAP_UNLIMITED ? null : blankToUndefined(value)),
+  z
+    .union(
+      [
+        z.null(),
+        z.coerce
+          .number()
+          .int(filesPerDayError)
+          .min(0, filesPerDayError)
+          .max(PLAN_FILES_PER_DAY_LIMIT, filesPerDayError),
+      ],
+      filesPerDayError,
+    )
+    .optional(),
+);
+
 const featureStateField = z.nativeEnum(FeatureAccessState);
 
 export const createPlanSchema = z.object({
@@ -226,7 +248,17 @@ export const createPlanSchema = z.object({
   // micro-USD — every provider, local models included. NOT the connector-credit
   // allowance, which is derived from the price and the rate below. Blank means
   // no ceiling; an explicit 0 puts every request over budget.
-  monthlyProviderCostCeilingMicroUsd: optionalNonNegativeInt,
+  // Blank is sent as null, so an administrator can take a ceiling away again.
+  monthlyProviderCostCeilingMicroUsd: z.preprocess(
+    (value) => (value === undefined ? value : (blankToUndefined(value) ?? null)),
+    z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(PLAN_MONTHLY_COST_CEILING_LIMIT_MICRO_USD)
+      .nullable()
+      .optional(),
+  ),
   // The share of the plan's monthly price that becomes connector credit, in
   // basis points. Bounded 0..10000 here because the database bounds it with a
   // CHECK constraint: rejecting 12000 in the form is a field error the operator
@@ -262,6 +294,8 @@ export const createPlanSchema = z.object({
     (value: unknown): unknown => (blankToUndefined(value) === undefined ? null : value),
     z.union([z.null(), z.coerce.number().int().min(0).max(PLAN_MAX_PLUGIN_CALLS_PER_DAY_LIMIT)]),
   ),
+  maxFileGenerationsPerDay: filesPerDayField,
+  maxFileTransformsPerDay: filesPerDayField,
   // Free requests per credit connector per month. Blank is an explicit null
   // (unlimited); 0 turns the allowance off. Error text is a translation key.
   creditConnectorFreeRequestsPerMonth: z

@@ -122,3 +122,39 @@ describe('MessageBubble — plan feature refusal (ADR-122)', () => {
     expect(screen.queryByText('Unlock Image generation')).not.toBeInTheDocument();
   });
 });
+
+describe('MessageBubble — lab answer whose media was refused', () => {
+  it('keeps the answer and puts the translated reason under it', () => {
+    render(
+      <MessageBubble
+        message={assistant({ metadata: { mediaContentRefusal: 'CONTENT_NOT_ALLOWED' } })}
+      />,
+    );
+
+    expect(screen.getByText('Photosynthesis turns light into chemical energy.')).toBeVisible();
+    expect(screen.getByText(en.chat.maskEdit.refusal.contentNotAllowed)).toBeVisible();
+  });
+});
+
+describe('MessageBubble — refusal after something was already made', () => {
+  it('shows the translated true notice, never "nothing was charged", when the check was down', () => {
+    render(
+      <MessageBubble
+        message={assistant({
+          content: 'The rest of this request was not started.',
+          metadata: {
+            type: 'image_mask_refusal',
+            maskRefusalCode: 'CONTENT_CHECK_UNAVAILABLE',
+            refusalAfterResult: true,
+          },
+        })}
+      />,
+    );
+
+    expect(screen.getByText(en.chat.maskEdit.refusal.afterResultTitle)).toBeVisible();
+    expect(screen.getByText(en.chat.maskEdit.refusal.afterResultUnavailable)).toBeVisible();
+    expect(
+      screen.queryByText(en.chat.maskEdit.refusal.contentCheckUnavailable),
+    ).not.toBeInTheDocument();
+  });
+});

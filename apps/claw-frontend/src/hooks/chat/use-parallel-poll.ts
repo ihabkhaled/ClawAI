@@ -9,6 +9,7 @@ import {
   ROUTES,
 } from '@/constants';
 import { MessageRole } from '@/enums';
+import { useLabPollBudget } from '@/hooks/chat/use-lab-poll-budget';
 import { chatRepository } from '@/repositories/chat/chat.repository';
 import { queryKeys } from '@/repositories/shared/query-keys';
 import type { ChatMessage } from '@/types';
@@ -27,23 +28,25 @@ export function useParallelPoll(
   const [pollingEnabled, setPollingEnabled] = useState(false);
   const [isParallelError, setIsParallelError] = useState(false);
   const autoNavTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pollCountRef = useRef(0);
+  const { spend: spendPoll, reset: resetPollBudget } = useLabPollBudget(
+    MAX_PARALLEL_POLL_COUNT,
+    PARALLEL_POLL_INTERVAL_MS,
+  );
 
   useEffect(() => {
-    pollCountRef.current = 0;
+    resetPollBudget();
     setIsParallelError(false);
     setPollingEnabled(!!threadId && expectedModelCount > 0);
-  }, [threadId, expectedModelCount]);
+  }, [threadId, expectedModelCount, resetPollBudget]);
 
   const { data } = useQuery({
     queryKey: queryKeys.threads.messages(threadId ?? '', 1),
     queryFn: () => {
-      pollCountRef.current += 1;
       // Backstop: a compare run where every lane fails before writing any
       // parallelExecution-tagged message never reaches `expectedModelCount`
       // and would otherwise poll forever, leaving the submit button
       // disabled forever. Matches the cap the other orchestration labs use.
-      if (pollCountRef.current >= MAX_PARALLEL_POLL_COUNT) {
+      if (spendPoll()) {
         setPollingEnabled(false);
         setIsParallelError(true);
       }

@@ -103,6 +103,14 @@ export function useMessageSpeechPlayer(messageId: string): UseMessageSpeechPlaye
     setAudioError(true);
   }, []);
 
+  // A finished reading starts again from its first part; nothing new is made or charged.
+  const replay = useCallback((): void => {
+    setChosenIndex(null);
+    setPaused(false);
+    setAudioError(false);
+    setFinished(false);
+  }, []);
+
   const stop = useCallback((): void => {
     cancelIfGenerating(state);
     setOpen(false);
@@ -136,6 +144,9 @@ export function useMessageSpeechPlayer(messageId: string): UseMessageSpeechPlaye
     canTogglePause: currentUrl !== null,
     togglePause,
     stop,
+    // A job that ended with no audio has nothing to play again.
+    isFinished: isFinished && (state?.segments.length ?? 0) > 0,
+    replay,
     onEnded,
     onPlay,
     onPause,

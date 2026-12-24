@@ -276,8 +276,15 @@ async function upsertPrices(prisma, planId, definition) {
   }
 }
 
+// On a plan that has its rules, a missing file rule means "use the platform default": an administrator removed it, and
+// migrations 20260919200100 and 20261222100100 had already written one for every plan. It is never put back.
+const FILE_FEATURES = ['FILE_GENERATION', 'FILE_TRANSFORM'];
+
 async function upsertFeatureRules(prisma, planId, features) {
+  // No rule at all: a new plan, or one whose first run stopped before its rules were written.
+  const isFirstFill = (await prisma.planFeatureRule.count({ where: { planId } })) === 0;
   for (const [feature, rule] of Object.entries(features)) {
+    if (!isFirstFill && FILE_FEATURES.includes(feature)) continue;
     await prisma.planFeatureRule.upsert({
       where: { planId_feature: { planId, feature } },
       update: {},

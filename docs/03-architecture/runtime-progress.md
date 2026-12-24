@@ -613,6 +613,18 @@ message → poll stops; no lane ever responds → max-count backstop trips).
 
 ---
 
+## 12. The video project card (2026-12-24)
+
+A multi-scene video project does **not** use the SSE progress envelope above. It is a poll: the chat card reads
+`GET /api/v1/video-projects/:id` from image-service about every 3 seconds, at most 600 times, and stops when the project is
+completed, failed or cancelled (frontend `video-project.constants.ts`). The card shows the steps (storyboard, voice,
+music, shots, assemble, check; there is no pictures step; a voice or music that could not be made shows `failed` and the video finishes without it), a percent, the price and the buttons Start, Stop and Retry. The server side of the percent is
+written by the image-service worker, which holds a lease on the project (`media.video.leaseSeconds`) and ticks every
+`media.video.workerTickSeconds`. Live since 2026-12-24 (a filmed and a drawn video passed); the polling numbers should be rechecked against the
+frontend constant when the card changes. Flow: [end-to-end-data-flow](end-to-end-data-flow.md#media-flows-voice-clip-video-project-vendor-tools-2026-12-24).
+
+---
+
 ## See also
 
 - `STREAMING_AUDIT.md` — Phase 0 audit of the cloud rich-progress system.

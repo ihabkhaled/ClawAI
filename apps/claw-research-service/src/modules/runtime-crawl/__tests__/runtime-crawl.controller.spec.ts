@@ -17,9 +17,9 @@ describe('RuntimeCrawlController wiring', () => {
     expect(Reflect.getMetadata(REQUIRE_PERMISSIONS_KEY, RuntimeCrawlController)).toEqual([
       Permission.RESEARCH_USE,
     ]);
-    expect(Reflect.getMetadata(GUARDS_METADATA, RuntimeCrawlController)).toContain(
+    expect(Reflect.getMetadata(GUARDS_METADATA, RuntimeCrawlController)).toEqual([
       ResearchAccessGuard,
-    );
+    ]);
   });
 
   it('passes the authenticated user id to the manager, never an id from the request', async () => {

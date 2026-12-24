@@ -92,6 +92,24 @@ describe('PluginInvokeService with the in-chat consent card', () => {
     expect(audit.record).not.toHaveBeenCalled();
   });
 
+  it('a zero-retention question still shows the card its preview in the answer, but opens the request with none (M8)', async () => {
+    const flow = {
+      review: vi.fn().mockResolvedValue({ redeemed: false, extraGrant: false, refusal: null }),
+      open: vi.fn().mockResolvedValue(OPEN_VIEW),
+    };
+    const { service } = build(flow);
+
+    const response = await service.invoke(
+      USER,
+      { ...(BODY as object), zeroRetention: true } as never,
+      signal(),
+    );
+
+    expect(response.consent?.argsPreview).toContain('Cairo');
+    expect(flow.open).toHaveBeenCalledTimes(1);
+    expect(flow.open.mock.calls[0]?.[0]).toMatchObject({ keepResult: false });
+  });
+
   it('resumes the SAME call once the approval is redeemed: runs exactly once and audits one row', async () => {
     const flow = {
       review: vi.fn().mockResolvedValue({ redeemed: true, extraGrant: false, refusal: null }),
@@ -185,7 +203,7 @@ describe('PluginInvokeService with the in-chat consent card', () => {
     expect(flow.open).not.toHaveBeenCalled();
   });
 
-  it('DESTRUCTIVE asks every call; only a confirmed standing grant skips it', async () => {
+  it('DESTRUCTIVE asks every call, even when an older build stored a confirmed standing grant (kg item 3)', async () => {
     const ask = {
       review: vi.fn().mockResolvedValue({ redeemed: false, extraGrant: false, refusal: null }),
       open: vi.fn().mockResolvedValue({
@@ -199,9 +217,12 @@ describe('PluginInvokeService with the in-chat consent card', () => {
     );
     const standing = {
       review: vi.fn().mockResolvedValue({ redeemed: false, extraGrant: true, refusal: null }),
-      open: vi.fn(),
+      open: vi.fn().mockResolvedValue(OPEN_VIEW),
     };
-    const allowed = build(standing, RiskLevel.DESTRUCTIVE);
-    expect((await allowed.service.invoke(USER, BODY, signal())).status).toBe(InvokeOutcome.OK);
+    const stillAsked = build(standing, RiskLevel.DESTRUCTIVE);
+    expect((await stillAsked.service.invoke(USER, BODY, signal())).status).toBe(
+      InvokeOutcome.CONSENT_REQUIRED,
+    );
+    expect(stillAsked.run).not.toHaveBeenCalled();
   });
 });

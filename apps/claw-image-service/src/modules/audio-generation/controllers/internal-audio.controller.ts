@@ -6,12 +6,14 @@ import {
   HttpStatus,
   Param,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 
 import { Public } from '../../../app/decorators/public.decorator';
 import { ServiceTokenGuard } from '../../../app/guards/service-token.guard';
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
+import type { StoredFileRef } from '../../../common/types';
 import {
   type CancelAudioDto,
   cancelAudioSchema,
@@ -19,6 +21,8 @@ import {
   generateAudioSchema,
   type LinkAudioAssistantMessageDto,
   linkAudioAssistantMessageSchema,
+  type StoredAudioFileQueryDto,
+  storedAudioFileQuerySchema,
 } from '../dto/generate-audio.dto';
 import { AudioGenerationService } from '../services/audio-generation.service';
 import type { AudioInternalView } from '../types/audio-generation.types';
@@ -43,6 +47,16 @@ export class InternalAudioController {
   @Get(':id')
   async getGeneration(@Param('id') id: string): Promise<AudioInternalView> {
     return this.audioService.getInternalById(id);
+  }
+
+  /** The file-service id of the finished media, for its owner only: "make that shorter". */
+  @Public()
+  @Get(':id/stored-file')
+  async getStoredFile(
+    @Param('id') id: string,
+    @Query(new ZodValidationPipe(storedAudioFileQuerySchema)) query: StoredAudioFileQueryDto,
+  ): Promise<StoredFileRef> {
+    return this.audioService.getStoredFileForUser(id, query.userId);
   }
 
   @Public()

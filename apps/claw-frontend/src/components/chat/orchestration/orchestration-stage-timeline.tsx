@@ -9,6 +9,7 @@ import {
 import { OrchestrationStageStatus } from '@/enums/orchestration-stage-status.enum';
 import { cn } from '@/lib/utils';
 import type { OrchestrationStageTimelineProps } from '@/types/orchestration.types';
+import { resolveShownStage } from '@/utilities/harness-stage.utility';
 
 // Vertical timeline of OrchestrationStage rows.
 //
@@ -53,13 +54,15 @@ export function OrchestrationStageTimeline({
         const isLast = index === stages.length - 1;
         const isActive = stage.status === OrchestrationStageStatus.Active;
         const statusLabel = t(ORCHESTRATION_STAGE_LABEL_KEYS[stage.status]);
+        // The server words these in English; the page finds them by id and words them in the app language.
+        const shown = resolveShownStage(stage, t);
 
         return (
           <li
             key={stage.id}
             className="grid grid-cols-[auto_1fr_auto] items-start gap-x-3 gap-y-1 text-xs"
             data-status={stage.status}
-            aria-label={`${stage.label} — ${statusLabel}`}
+            aria-label={`${shown.label} — ${statusLabel}`}
           >
             {/* Dot column (always visible, also doubles as the connector
                 anchor). */}
@@ -89,15 +92,15 @@ export function OrchestrationStageTimeline({
                 collapseOnMobile is true. */}
             <div className={cn('min-w-0 pb-3', collapseOnMobile ? 'max-[479px]:hidden' : '')}>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <span className="text-foreground font-medium">{stage.label}</span>
-                {stage.actorName !== undefined && stage.actorName !== '' ? (
+                <span className="text-foreground font-medium">{shown.label}</span>
+                {shown.actorName !== undefined && shown.actorName !== '' ? (
                   <span className="bg-muted touch:text-xs text-muted-foreground rounded-full px-1.5 py-0.5 text-[10px]">
-                    {stage.actorName}
+                    {shown.actorName}
                   </span>
                 ) : null}
               </div>
-              {stage.detail !== undefined && stage.detail !== '' ? (
-                <p className="text-muted-foreground mt-0.5 line-clamp-2">{stage.detail}</p>
+              {shown.detail !== undefined && shown.detail !== '' ? (
+                <p className="text-muted-foreground mt-0.5 line-clamp-2">{shown.detail}</p>
               ) : null}
             </div>
 

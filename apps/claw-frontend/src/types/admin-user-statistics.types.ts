@@ -14,6 +14,23 @@ import type {
 import type { AdminUser } from './audit.types';
 import type { TranslateFunction } from './i18n.types';
 
+// ─── Wire shape ─────────────────────────────────────────────────────────────
+
+/** This UTC month's real provider cost beside the plan's money ceiling (REQ-QUOTA-001). Admin only. */
+export type AdminUserProviderCost = {
+  /** Micro-USD as a decimal string; calls paid from the user's own credit are not in it. */
+  spentMicroUsd: string;
+  /** `null` = no money ceiling applies; `'0'` = blocked. */
+  ceilingMicroUsd: string | null;
+  /** `null` when no plan limits this account: no plan, or an administrator. */
+  planName: string | null;
+};
+
+/** `providerCost` is optional only so a server one release behind cannot break the dialog. */
+export type AdminUserUsageStatisticsView = AdminUserUsageStatistics & {
+  providerCost?: AdminUserProviderCost;
+};
+
 // ─── Hook returns ───────────────────────────────────────────────────────────
 
 /**
@@ -25,7 +42,7 @@ import type { TranslateFunction } from './i18n.types';
  * copy the operator sees.
  */
 export type UseAdminUserUsageReturn = {
-  statistics: AdminUserUsageStatistics | null;
+  statistics: AdminUserUsageStatisticsView | null;
   hasTokenUsage: boolean;
   isLoading: boolean;
   isError: boolean;
@@ -89,6 +106,11 @@ export type UserUsageTokenWindowCardProps = {
   label: string;
   /** Named `usageWindow`, not `window`, so the prop cannot shadow the DOM global. */
   usageWindow: AdminUsageTokenWindow;
+  t: TranslateFunction;
+};
+
+export type UserUsageProviderCostProps = {
+  providerCost: AdminUserProviderCost;
   t: TranslateFunction;
 };
 

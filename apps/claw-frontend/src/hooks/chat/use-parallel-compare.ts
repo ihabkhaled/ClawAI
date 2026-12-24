@@ -70,7 +70,7 @@ export function useParallelCompare(): UseParallelCompareReturn {
         setUpgradeFeature(gate);
         return;
       }
-      showToast.apiError(error, t('compare.compareFailed'));
+      showToast.apiError(error, t('compare.compareFailed'), { translate: t });
     },
   });
 

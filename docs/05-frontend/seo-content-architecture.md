@@ -255,12 +255,13 @@ omissions) and `repositioning-slogan-keys.test.ts` (slogan keys × 13 locales).
 `/features/threads`, `/threads/discover` and the home Threads band; a neutral "Watch the ClawAI
 Threads video in three parts" strip on `/features/threads`; "See ClawAI in action" on the home page
 (three Shorts); the two "free AI" Shorts on `/pricing`, `/supported-models` and `/model-providers`;
-one open-source Short each on `/local-first-ai`, `/how-it-works`, `/architecture` and
+one part-numbered Short each on `/local-first-ai`, `/how-it-works`, `/architecture` and
 `/integrations`. A page adds `<MarketingVideoSection placement={...} />`.
 
 What the copy may claim: we do not know what each clip narrates, so the self-hosted clips are
 described neutrally ("ClawAI Threads video, part 1 of 3") with no step story, and the Shorts show
-their YouTube title VERBATIM from the registry (never translated or paraphrased; the four
+their YouTube title from the registry, verbatim except that the words "open source" are left out
+(ClawAI is source-available, ADR-316; never translated or paraphrased otherwise; the four
 same-title Shorts get `#1` to `#4` only to tell them apart). There are no spoken-language badges,
 because the audio language is unconfirmed; the Arabic locale puts Arabic-titled Shorts first by
 the title's script, not by a claim about the audio.
@@ -283,6 +284,17 @@ heading and a line of text, so a page never becomes video-only (rule 38).
 sound, so no caption track; its description tells the scenes in order and carries the CC BY credit for
 the footage, in 13 locales. A local entry may set its own `uploadDate` (the others share the date of the
 first videos). Retake guide: `docs/features/highlight-studio/marketing-screenshots.md`.
+
+**Platform connections page (2026-12-23, [ADR-324](../13-adr/adr-324-a-normal-message-can-ask-to-connect-a-platform-and-then-use-it.md)).**
+`/features/platform-connections`, 13 locales, FAQPage data. **Held back behind a launch gate (review K, H7):** `PLATFORM_CONNECTIONS_PUBLIC_PAGE_LAUNCHED`
+(`platform-connections-marketing.constants.ts`) is false, the registry entry is spread only when it is true (same shape as Deep research,
+without the live catalogue half), so the page is in no sitemap, llms.txt, feed, footer or hreflang set, is absent from `lighthouserc.json`, and the
+route answers 404 with a noindex head. `platform-connections-launch-gate.test.ts` pins this and proves the page joins every list when the key
+is on; `sitemap-coverage.test.ts` exempts the route while gated. Releasing means flipping the key, that test's first assertion, adding the URL to
+`lighthouserc.json` (regenerate `lighthouserc.pr.json`) and to the lists in `content-registry.utility.test.ts`. Copy: `platform-connections-marketing-content/<locale>.constants.ts`; the test
+`platform-connections-marketing-content-locale-completeness.test.ts` fails on a platform name, a count, a price or an English string
+under a localized URL. It has **no video and no screenshots yet** (gap in the QA record): add them from the running app, never
+mock-ups. It names no platform until one has passed the proof stack and one real sign-in.
 
 ### F5 — no topical clusters exist
 
@@ -941,7 +953,7 @@ Owner order: the public site always exposes Contact (email, optional phone), the
 
 - **Constants:** `src/constants/public-contact.constants.ts` holds `PUBLIC_CONTACT_EMAIL` (`admin@claw-ai.co`), `PUBLIC_CONTACT_PHONE` (`null` until the owner supplies one; the phone row and JSON-LD telephone render only when set) and `PUBLIC_COMPANY_ADDRESS` (Cairo, EG).
 - **Pages:** `/contact`, `/about` (adds the company details card), `/privacy`, `/terms`, `/cookies`, `/acceptable-use`, and the new `/delivery-shipping` and `/refund-cancellation` (slugs in `PublicLaunchPageSlug`, indexable legal entries in the content registry, in `lighthouserc.json` and `lighthouserc.pr.json`; sitemap and `llms.txt` come from the registry).
-- **Copy:** the two new policies, the contact/footer/pricing labels and their SEO text are translated in all 13 locales (`public-commerce-policy-content/<locale>.constants.ts`). The older legal bodies (privacy, terms, cookies, acceptable use) are still English in every locale: open item.
+- **Copy:** the two new policies, the contact/footer/pricing labels and their SEO text are translated in all 13 locales (`public-commerce-policy-content/<locale>.constants.ts`). The older legal bodies (privacy, terms, cookies, acceptable use) are translated in every locale too, marked "Owner legal review pending" (2026-11-23): the review is the open item.
 - **Footer:** a "Company & legal" column links all eight pages plus the address and email. JSON-LD Organization carries email, address and ContactPoint.
 - **Policy terms** (owner decision): digital delivery only; cancel anytime, access until the paid period ends, no refund of the used period, refunds only for billing errors or by law. Open: unspent purchased PAYG credit is refundable per `docs/business/credit-refund-and-reversal.md`, which the policy does not yet mention.
 
@@ -987,3 +999,22 @@ attaches) or the Live page (live analysis and recorded summaries on their own su
 `links-in-chat-feature-page.test.tsx`; it names no platform and no platform count. `FeaturePageTeaser` (server only,
 the page's own title and summary) links it from the homepage and pricing. The research page's captions paragraph was
 changed in 13 locales: it no longer says ClawAI never asks YouTube for captions, because chat now does for links.
+
+## 13. Files in chat page (2026-12-22)
+
+`/features/files-from-chat` keeps its URL and capability (`FeatureCapability.FILES_FROM_CHAT`) and was rewritten to cover
+creating, converting, editing and delivering files. A second page would have competed with it for the same searches. Its
+review date is `FEATURES_FILES_REVIEW_DATE`; its copy lives in `src/constants/files-from-chat-content/<locale>.constants.ts`
+and is imported by the flagship content files. Two parts of the capability page are new and optional for every page:
+`items` (a list under a section) and `requestExamples` (one short request in each site language, marked with `lang` and
+`dir`). `files-from-chat-feature-page.test.tsx` checks every named format against the capability matrix and every number
+against the setting default, in 13 locales. Changing one of those defaults, or the scan languages, changes the copy.
+The header links the page through `/features`; the footer, homepage and pricing link it directly. The page does not
+mention files made from platform links, and says that Office to PDF with the same layout is not available.
+The "Not available" item also says that bold, fonts and colours of an existing Office file cannot be changed: a visitor who reads
+"edit a workbook" would expect it. Change that sentence in all 13 locales the day the engine can do it.
+
+## Steps only the domain owner can do
+
+The domain owner verifies the site and submits the sitemap once in Google Search Console and once in Bing Webmaster Tools (Bing also feeds
+Copilot). ChatGPT, Claude and Perplexity have no form. CI never reports these steps. _Whether they were done is unknown: ask the owner._

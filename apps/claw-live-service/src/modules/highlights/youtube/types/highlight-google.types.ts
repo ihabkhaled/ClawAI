@@ -102,6 +102,8 @@ export type HighlightUploadMetadata = {
   tags: string[];
   language: string;
   privacyStatus: string;
+  /** ISO-8601; only for a scheduled upload. */
+  publishAt?: string;
   madeForKids: boolean;
   paidPromotion: boolean;
   syntheticMedia: boolean;

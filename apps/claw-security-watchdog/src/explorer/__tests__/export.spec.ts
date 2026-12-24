@@ -36,6 +36,27 @@ describe('CSV', () => {
     },
   );
 
+  it.each([
+    '\u200B=1+1',
+    '\uFEFF=1',
+    '\u202E+cmd|calc',
+    '\u0000\u00AD@SUM(A1)',
+    '\uFF1D1+1',
+    '\uFF20SUM(A1)',
+    '\uFE631+cmd',
+    '\u207A1+cmd',
+  ])('guards the formula start hidden in %j', (value) => {
+    expect(toCsvCell(value)).toBe(`"'${value}"`);
+  });
+
+  it('leaves plain text alone and stays fast on a long hidden run', () => {
+    expect(toCsvCell('GET /a=b')).toBe('"GET /a=b"');
+    expect(toCsvCell('\u200Bplain')).toBe('"\u200Bplain"');
+    const started = Date.now();
+    toCsvCell(`${'\u200B'.repeat(200_000)}x`);
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+
   it('quotes per RFC 4180 and serializes objects and nulls', () => {
     expect(toCsv(['a', 'b'], [{ a: 'x,"y"\r\nz', b: null }, { a: { k: 1 } }])).toBe(
       '"a","b"\r\n"x,""y""\r\nz",""\r\n"{""k"":1}",""\r\n',

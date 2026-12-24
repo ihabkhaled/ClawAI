@@ -155,6 +155,67 @@ describe('RouterInferenceCoordinatorManager', () => {
       }
     });
 
+    // Two overloaded models answered 503 while the same provider served others (2026-12-23).
+    it.each([RouterErrorCode.PROVIDER_5XX, RouterErrorCode.TIMEOUT])(
+      'asks the siblings after %s when no other provider can answer',
+      async (code) => {
+        const ollama = fakeProvider(RouterProvider.OLLAMA_CLOUD, [
+          fail(code),
+          fail(RouterErrorCode.PROVIDER_5XX),
+          ok(goodAnswer('dep_c')),
+        ]);
+        const cloud = { provider: RouterProvider.OLLAMA_CLOUD };
+        const result = await coordinator.run(
+          new Map([[RouterProvider.OLLAMA_CLOUD, ollama.adapter]]),
+          options({
+            chain: [
+              entry({ ...cloud, entryId: 'e1', order: 1 }),
+              entry({ ...cloud, entryId: 'e2', order: 2, deploymentId: 'dep_b' }),
+              entry({ ...cloud, entryId: 'e3', order: 3, deploymentId: 'dep_c' }),
+            ],
+          }),
+        );
+        expect(ollama.requests).toHaveLength(3);
+        expect(result.ok).toBe(true);
+      },
+    );
+
+    it('asks each entry once when a whole provider is down', async () => {
+      const gemini = fakeProvider(RouterProvider.GEMINI, [
+        fail(RouterErrorCode.PROVIDER_5XX),
+        fail(RouterErrorCode.PROVIDER_5XX),
+        ok(goodAnswer()),
+      ]);
+      const result = await coordinator.run(
+        new Map([[RouterProvider.GEMINI, gemini.adapter]]),
+        options({
+          chain: [
+            entry({ entryId: 'e1', order: 1 }),
+            entry({ entryId: 'e2', order: 2, deploymentId: 'dep_b' }),
+          ],
+        }),
+      );
+      expect(gemini.requests).toHaveLength(2);
+      expect(result.ok).toBe(false);
+    });
+
+    it('never comes back to a provider whose key was refused', async () => {
+      const gemini = fakeProvider(RouterProvider.GEMINI, [
+        fail(RouterErrorCode.AUTHENTICATION_FAILED),
+        ok(goodAnswer('dep_b')),
+      ]);
+      await coordinator.run(
+        new Map([[RouterProvider.GEMINI, gemini.adapter]]),
+        options({
+          chain: [
+            entry({ entryId: 'e1', order: 1 }),
+            entry({ entryId: 'e2', order: 2, deploymentId: 'dep_b' }),
+          ],
+        }),
+      );
+      expect(gemini.requests).toHaveLength(1);
+    });
+
     // A bad model id must not condemn its siblings.
     it('still tries the same provider after a model-scoped failure', async () => {
       const gemini = fakeProvider(RouterProvider.GEMINI, [
@@ -327,38 +388,37 @@ describe('RouterInferenceCoordinatorManager', () => {
   });
 
   describe('request-scoped stops', () => {
-    it.each([
-      RouterErrorCode.CANCELLED,
-      RouterErrorCode.BUDGET_EXCEEDED,
-      RouterErrorCode.POLICY_BLOCKED,
-    ])('stops the whole walk on %s rather than trying the next entry', async (code) => {
-      const gemini = fakeProvider(RouterProvider.GEMINI, [fail(code)]);
-      const ollama = fakeProvider(RouterProvider.OLLAMA_CLOUD, [ok(goodAnswer('dep_c'))]);
+    it.each([RouterErrorCode.CANCELLED, RouterErrorCode.POLICY_BLOCKED])(
+      'stops the whole walk on %s rather than trying the next entry',
+      async (code) => {
+        const gemini = fakeProvider(RouterProvider.GEMINI, [fail(code)]);
+        const ollama = fakeProvider(RouterProvider.OLLAMA_CLOUD, [ok(goodAnswer('dep_c'))]);
 
-      const result = await coordinator.run(
-        new Map([
-          [RouterProvider.GEMINI, gemini.adapter],
-          [RouterProvider.OLLAMA_CLOUD, ollama.adapter],
-        ]),
-        options({
-          chain: [
-            entry({ entryId: 'e1', order: 1 }),
-            entry({
-              entryId: 'e2',
-              order: 2,
-              provider: RouterProvider.OLLAMA_CLOUD,
-              deploymentId: 'dep_c',
-            }),
-          ],
-        }),
-      );
+        const result = await coordinator.run(
+          new Map([
+            [RouterProvider.GEMINI, gemini.adapter],
+            [RouterProvider.OLLAMA_CLOUD, ollama.adapter],
+          ]),
+          options({
+            chain: [
+              entry({ entryId: 'e1', order: 1 }),
+              entry({
+                entryId: 'e2',
+                order: 2,
+                provider: RouterProvider.OLLAMA_CLOUD,
+                deploymentId: 'dep_c',
+              }),
+            ],
+          }),
+        );
 
-      expect(ollama.requests).toHaveLength(0);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.code).toBe(code);
-      }
-    });
+        expect(ollama.requests).toHaveLength(0);
+        expect(result.ok).toBe(false);
+        if (!result.ok) {
+          expect(result.code).toBe(code);
+        }
+      },
+    );
   });
 
   describe('budgets', () => {

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
+import { CallEffect } from '../../../common/enums/call-effect.enum';
 import { McpFailureKind } from '../../../common/enums/mcp-failure-kind.enum';
 import { SafeEgressManager } from '../../egress/managers/safe-egress.manager';
 import { type EgressResponse } from '../../egress/types/egress.types';
@@ -78,7 +79,10 @@ export class McpClientManager {
 
   async callTool(endpoint: McpEndpoint, params: McpCallParams): Promise<McpCallResult> {
     const exchange = this.start(endpoint, params.timeoutMs, params.signal);
-    await this.open(exchange);
+    // Whatever goes wrong while the session is being opened happened before the tool call was made.
+    await this.open(exchange).catch((error: unknown) => {
+      throw this.beforeTheCall(error);
+    });
     const wireBudget = Math.min(
       params.maxResultBytes * MCP_RESPONSE_EXPANSION + MCP_RESPONSE_OVERHEAD_BYTES,
       MCP_RESPONSE_MAX_BYTES,
@@ -92,6 +96,17 @@ export class McpClientManager {
     return typeof outcome === 'string'
       ? { text: outcome, isError: true, droppedBlocks: 0 }
       : this.toCallResult(outcome);
+  }
+
+  /** The same failure, marked as having happened before the tools/call request left. */
+  private beforeTheCall(error: unknown): McpFailure {
+    const failure = mcpFailureFromEgress(error);
+    return new McpFailure(
+      failure.kind,
+      failure.detail,
+      failure.blockedInternal,
+      CallEffect.NOT_SENT,
+    );
   }
 
   private start(endpoint: McpEndpoint, totalMs: number, signal?: AbortSignal): Exchange {
@@ -174,7 +189,8 @@ export class McpClientManager {
     const found = extractJsonRpcResponse(contentType, response.body, id);
     if (found === null) {
       const kind = response.truncated ? McpFailureKind.OVERSIZED : McpFailureKind.REJECTED;
-      throw new McpFailure(kind, 'no response for the request');
+      // The server was reached; an answer that cannot be read does not say what it did.
+      throw new McpFailure(kind, 'no response for the request', false, CallEffect.UNKNOWN);
     }
     this.rememberSession(exchange, response.headers['mcp-session-id']);
     return found;
@@ -202,12 +218,22 @@ export class McpClientManager {
                 extractJsonRpcResponse('text/event-stream', text, waitForId) !== null,
       });
       if (response.status < 200 || response.status >= 300) {
-        throw new McpFailure(McpFailureKind.REJECTED, `http ${String(response.status)}`);
+        // A 4xx is the server refusing the request (nothing was done); anything else may have been acted on.
+        throw new McpFailure(
+          McpFailureKind.REJECTED,
+          `http ${String(response.status)}`,
+          false,
+          this.refused(response.status) ? null : CallEffect.UNKNOWN,
+        );
       }
       return response;
     } catch (error) {
       throw mcpFailureFromEgress(error);
     }
+  }
+
+  private refused(status: number): boolean {
+    return status >= 400 && status < 500;
   }
 
   private headersFor(exchange: Exchange): Record<string, string> {
@@ -239,7 +265,14 @@ export class McpClientManager {
 
   private toCallResult(raw: unknown): McpCallResult {
     const parsed = toolCallResultSchema.safeParse(raw);
-    if (!parsed.success) throw new McpFailure(McpFailureKind.REJECTED, 'bad tools/call result');
+    if (!parsed.success) {
+      throw new McpFailure(
+        McpFailureKind.REJECTED,
+        'bad tools/call result',
+        false,
+        CallEffect.UNKNOWN,
+      );
+    }
     const texts: string[] = [];
     let dropped = 0;
     for (const block of parsed.data.content ?? []) {

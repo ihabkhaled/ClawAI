@@ -139,6 +139,50 @@ scrape_configs:
     static_configs:
       - targets: ['thread-generation-service:4020']
 
+  # The settings registries of live, workspace and file generation (ADR-295 addendum, ADR-300): the same series, prefixed
+  # claw_live_settings_, claw_workspace_settings_ and claw_filegen_settings_. The convert.* settings are part of
+  # claw-file-media above. Internal only, no nginx route. One instance each, so static targets.
+  - job_name: claw-live-settings
+    metrics_path: /api/v1/metrics
+    scheme: https
+    tls_config:
+      ca_file: /certs/rootCA.pem
+      server_name: live-service
+    static_configs:
+      - targets: ['live-service:4022']
+
+  # incident-service: its counters (claw_incident_*) and settings registry (claw_incident_settings_*). Discovered by
+  # name because the container is optional (CLAW_INCIDENT_SERVICE): switched off, there is no target, not a down one.
+  - job_name: claw-incident
+    metrics_path: /api/v1/metrics
+    scheme: https
+    tls_config:
+      ca_file: /certs/rootCA.pem
+      server_name: incident-service
+    dns_sd_configs:
+      - names: ['incident-service']
+        type: A
+        port: 4024
+        refresh_interval: 30s
+
+  - job_name: claw-workspace-settings
+    metrics_path: /api/v1/metrics
+    scheme: https
+    tls_config:
+      ca_file: /certs/rootCA.pem
+      server_name: workspace-service
+    static_configs:
+      - targets: ['workspace-service:4014']
+
+  - job_name: claw-file-generation-settings
+    metrics_path: /api/v1/metrics
+    scheme: https
+    tls_config:
+      ca_file: /certs/rootCA.pem
+      server_name: file-generation-service
+    static_configs:
+      - targets: ['file-generation-service:4013']
+
   # Research: search provider and platform calls, page fetches, run counts and
   # latency, depth limits and the estimated spend. Bounded enum labels only.
   # The research settings registry (claw_research_settings_*) joins this same page, so this one job carries it:

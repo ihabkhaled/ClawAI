@@ -19,6 +19,8 @@ import { deepResearchPlanTh } from './deep-research-plan/th';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessTh } from './feature-access/th';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
+import { fileStudioTh } from './file-studio/th';
+import { harnessStageTh } from './harness-stage/th';
 import { highlightPlansTh } from './highlight-plans/th';
 import { highlightsTh } from './highlights/th';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -35,6 +37,8 @@ import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translat
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
 import { platformModelsTh } from './platform-models/th';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
+import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
+import { PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS } from './plugin-connection-categories-translations';
 import { PLUGIN_CONSENT_TRANSLATIONS } from './plugin-consent-translations';
 import { PLUGIN_IMPORT_TRANSLATIONS } from './plugin-import-translations';
 import { PLUGIN_OAUTH_TRANSLATIONS } from './plugin-oauth-translations';
@@ -70,12 +74,15 @@ import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
+import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
+import { videoProjectTh } from './video-project/th';
 
 export const th: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.th,
   pluginsAdminCatalog: PLUGINS_ADMIN_CATALOG_TRANSLATIONS.th,
   pluginChat: PLUGIN_CHAT_TRANSLATIONS.th,
   pluginConsent: PLUGIN_CONSENT_TRANSLATIONS.th,
+  pluginConnect: PLUGIN_CONNECT_TRANSLATIONS.th,
   threadTime: THREAD_TIME_TRANSLATIONS.th,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.th,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.th,
@@ -88,6 +95,7 @@ export const th: TranslationDictionary = {
   pluginImport: PLUGIN_IMPORT_TRANSLATIONS.th,
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.th,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.th,
+  pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.th,
   featureAccess: featureAccessTh,
   deepResearchPlan: deepResearchPlanTh,
   platformModels: platformModelsTh,
@@ -148,6 +156,7 @@ export const th: TranslationDictionary = {
     brandName: 'ClawAI',
     brandTagline: 'การจัดระบบ AI',
     brandVersion: 'ClawAI v{version}',
+    allRightsReserved: 'สงวนลิขสิทธิ์ทั้งหมด',
     select: 'เลือก',
     download: 'ดาวน์โหลด',
     noDataAvailable: 'ไม่มีข้อมูล',
@@ -473,6 +482,7 @@ export const th: TranslationDictionary = {
   },
   chat: {
     fileLibrary: FILE_LIBRARY_TRANSLATIONS.th,
+    fileCard: fileStudioTh,
     credit: {
       modelBadge: 'ใช้เครดิต',
       badgeLabel: 'เครดิต',
@@ -706,6 +716,9 @@ export const th: TranslationDictionary = {
       monthlyTokensTitle: 'คุณใช้โทเค็นของเดือนนี้หมดแล้ว',
       monthlyTokensBody:
         'โควตาโทเค็นรายเดือนของคุณหมดแล้ว ระบบจะรีเซ็ตเมื่อเริ่มเดือนถัดไป หรือจะเปลี่ยนไปใช้แพ็กเกจที่ใหญ่ขึ้นตอนนี้ก็ได้',
+      planUsageTitle: 'ถึงขีดจำกัดการใช้งานของเดือนนี้แล้ว',
+      planUsageBody:
+        'คุณใช้งานถึงขีดจำกัดรายเดือนของแพ็กเกจแล้ว ระบบจะรีเซ็ตเมื่อเริ่มเดือนถัดไป หรือจะเปลี่ยนไปใช้แพ็กเกจที่ใหญ่ขึ้นตอนนี้ก็ได้',
       dailyChatsTitle: 'วันนี้คุณเริ่มแชทครบจำนวนแล้ว',
       dailyChatsBody: 'แพ็กเกจของคุณกำหนดจำนวนบทสนทนาใหม่ต่อวัน ใช้บทสนทนาเดิมต่อ หรือเปลี่ยนไปใช้แพ็กเกจที่ใหญ่ขึ้น',
       dailyMessagesTitle: 'วันนี้คุณส่งข้อความครบจำนวนแล้ว',
@@ -1216,6 +1229,7 @@ export const th: TranslationDictionary = {
       dailyTokenLimitExceeded: 'คุณใช้โทเค็นเกินขีดจำกัดรายวันแล้ว',
       weeklyTokenLimitExceeded: 'คุณใช้โทเค็นเกินขีดจำกัดรายสัปดาห์แล้ว',
       monthlyTokenLimitExceeded: 'คุณใช้โทเค็นเกินขีดจำกัดรายเดือนแล้ว',
+      planUsageLimitReached: 'คุณใช้งานถึงขีดจำกัดรายเดือนของแพ็กเกจแล้ว',
       dailyChatLimitExceeded: 'คุณสร้างเธรดแชทเกินขีดจำกัดรายวันแล้ว',
       dailyMessageLimitExceeded: 'คุณส่งข้อความเกินขีดจำกัดรายวันแล้ว',
       workspaceConnectionLimitExceeded: 'คุณใช้การเชื่อมต่อพื้นที่ทำงานถึงขีดจำกัดแล้ว',
@@ -1264,6 +1278,12 @@ export const th: TranslationDictionary = {
     provenanceLatency: 'เวลาแฝง',
     provenanceInputTokens: 'โทเค็นอินพุต',
     provenanceOutputTokens: 'โทเค็นเอาท์พุต',
+    provenanceRunInputTokens: 'โทเค็นอินพุต ทั้งคำขอ',
+    provenanceRunOutputTokens: 'โทเค็นเอาต์พุต ทั้งคำขอ',
+    provenanceRunSteps: 'ขั้นตอนของโมเดล',
+    provenanceLastStepInputTokens: 'โทเค็นอินพุต ขั้นตอนสุดท้าย (สิ่งที่หน้าต่างของโมเดลบรรจุอยู่)',
+    provenanceLastStepOutputTokens: 'โทเค็นเอาต์พุต ขั้นตอนสุดท้าย',
+    provenanceRunNote: 'ทุกขั้นตอนจะส่งบทสนทนาทั้งหมดให้โมเดลอีกครั้ง ยอดรวมของคำขอจึงมากกว่าขั้นตอนสุดท้าย',
     provenanceEstimatedCost: 'ค่าใช้จ่ายโดยประมาณ',
     provenanceRoutingMode: 'โหมดการกำหนดเส้นทาง',
     provenanceFallbackUsed: 'ใช้ทางเลือกสำรอง',
@@ -1310,10 +1330,20 @@ export const th: TranslationDictionary = {
       paintingOn: 'เปิดการระบาย',
       paintingOff: 'ปิดการระบาย',
       refusal: {
-        title: 'ไม่ได้ใช้การแก้ไขด้วยมาสก์',
+        title: 'ไม่มีการสร้างสิ่งใด',
         invalid: 'มาสก์ไม่ตรงกับรูปภาพ โปรดวาดใหม่แล้วส่งอีกครั้ง',
         notSupported:
           'โมเดลที่เลือกไม่สามารถแก้ไขเฉพาะบางส่วนของรูปภาพได้ โปรดเลือกโมเดลแก้ไขรูปภาพที่รองรับมาสก์ หรือส่งโดยไม่ใช้มาสก์',
+        tooMany: 'โมเดลนี้ใช้รูปภาพได้สูงสุด {max} รูป โปรดเอาออกบางรูปแล้วส่งอีกครั้ง',
+        tooManyNoMax: 'คุณแนบรูปภาพเกินกว่าที่โมเดลนี้ใช้ได้ โปรดเอาออกบางรูปแล้วส่งอีกครั้ง',
+        picturesOff: 'ปิดการสร้างรูปภาพอยู่ในขณะนี้ โปรดลองอีกครั้งภายหลัง',
+        contentNotAllowed:
+          'คำขอนี้ต้องการเนื้อหาที่เราไม่สร้าง ได้แก่ เนื้อหาทางเพศที่เกี่ยวกับบุคคลจริง หรือเนื้อหาทางเพศ การล่วงละเมิด หรือการแสวงหาประโยชน์ที่เกี่ยวกับผู้เยาว์',
+        contentCheckUnavailable:
+          'ขณะนี้ไม่สามารถตรวจสอบความปลอดภัยได้ จึงไม่มีการเริ่มทำงานและไม่มีการเรียกเก็บเงิน โปรดลองอีกครั้งในอีกสักครู่',
+        afterResultTitle: 'สร้างได้เพียงบางส่วนของคำขอ',
+        afterResultUnavailable:
+          'ขณะนี้ไม่สามารถตรวจสอบความปลอดภัยได้ ส่วนที่เหลือจึงไม่ได้เริ่มทำงาน สิ่งที่สร้างแล้วอยู่ด้านล่าง โปรดลองอีกครั้งในอีกสักครู่',
       },
     },
     attachFiles: 'แนบไฟล์',
@@ -1488,6 +1518,9 @@ export const th: TranslationDictionary = {
     fileLimitTitle: 'ถึงขีดจำกัดไฟล์ AI ของวันนี้แล้ว',
     fileLimitBody:
       'วันนี้คุณสร้างไฟล์ด้วย AI ไปแล้ว {used} จาก {limit} ไฟล์ตามแผนของคุณ ขีดจำกัดจะรีเซ็ตพรุ่งนี้ การดาวน์โหลดคำตอบยังใช้ได้ และแผนที่สูงกว่าจะเพิ่มขีดจำกัด',
+    fileTaskLimitTitle: 'ถึงขีดจำกัดงานไฟล์ของวันนี้แล้ว',
+    fileTaskLimitBody:
+      'วันนี้คุณใช้งานไฟล์ไปแล้ว {used} จาก {limit} งานในแพ็กเกจ (แปลง บีบอัด และแตกไฟล์โดยไม่ใช้ AI) ขีดจำกัดจะรีเซ็ตพรุ่งนี้ และแพ็กเกจที่สูงขึ้นจะเพิ่มขีดจำกัดให้',
     exportAnswer: 'ดาวน์โหลดเป็น',
     exportFailed: 'ไม่สามารถส่งออกคำตอบนี้ได้ ลองอีกครั้ง',
     expandAnswer: 'ขยาย',
@@ -2530,6 +2563,14 @@ export const th: TranslationDictionary = {
     userUsageCreditsMonth: 'เดือน',
     userUsageCreditsConsumed: 'ใช้ไป',
     userUsageCreditsEntries: 'รายการในบัญชีแยกประเภท',
+    userUsageCostHeading: 'ค่าใช้จ่ายผู้ให้บริการเดือนนี้',
+    userUsageCostSpent: 'ค่าใช้จ่ายจริง',
+    userUsageCostCeiling: 'เพดานของแพ็กเกจ',
+    userUsageCostNoCeiling: 'ไม่มีเพดาน',
+    userUsageCostPlan: 'แพ็กเกจ: {plan}',
+    userUsageCostNoPlan: 'บัญชีนี้ไม่มีขีดจำกัดจากแพ็กเกจ',
+    userUsageCostNote:
+      'การเรียกผู้ให้บริการที่ชำระยอดแล้วตั้งแต่วันที่ 1 ของเดือน (UTC) ไม่นับการเรียกที่จ่ายด้วยเครดิตของผู้ใช้เอง',
     userStatisticsGeneratedAt: 'วัดเมื่อ {timestamp}',
     userSubscriptionAction: 'การสมัครสมาชิกและการเรียกเก็บเงิน',
     userSubscriptionDialogTitle: 'การสมัครสมาชิกและการเรียกเก็บเงิน',
@@ -4905,6 +4946,7 @@ export const th: TranslationDictionary = {
   adminCredit: ADMIN_CREDIT_TRANSLATIONS.th.admin,
   researchProviderTemplates: RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS.th,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.th,
+  harnessStage: harnessStageTh,
   narration: NARRATION_TRANSLATIONS.th,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.th,
   researchProviderEdit: RESEARCH_PROVIDER_EDIT_TRANSLATIONS.th,
@@ -4922,6 +4964,7 @@ export const th: TranslationDictionary = {
   highlightPlans: highlightPlansTh,
   highlights: highlightsTh,
   speechCosts: speechCostsTh,
+  videoProject: videoProjectTh,
   live: LIVE_TRANSLATIONS.th,
   mediaUi: MEDIA_UI_TRANSLATIONS.th,
   smartRouterAdmin: SMART_ROUTER_ADMIN_TRANSLATIONS.th,
@@ -5084,7 +5127,7 @@ export const th: TranslationDictionary = {
     form: {
       monthlyFairUseCeiling: 'เพดานการใช้งานที่เป็นธรรมต่อเดือน (ไมโครดอลลาร์)',
       monthlyFairUseCeilingHelp:
-        'เพดานค่าใช้จ่ายรวมต่อเดือนจากผู้ให้บริการทั้งหมด รวมถึงโมเดลในเครื่อง หน่วยไมโครดอลลาร์ (1,000,000 = $1.00) เว้นว่างไว้หากไม่ต้องการเพดาน ค่านี้ไม่ใช่เครดิตคอนเนกเตอร์ ซึ่งกำหนดด้านล่างเป็นสัดส่วนของราคา',
+        'เพดานรายเดือนของค่าใช้จ่ายจริงจากผู้ให้บริการ AI ต่อผู้ใช้หนึ่งคนในแพ็กเกจนี้ หน่วยไมโครดอลลาร์ (1,000,000 = $1.00) ผู้ใช้ที่ถึงเพดานจะถูกระงับจนถึงเดือนถัดไป แม้โทเค็นยังเหลือ เว้นว่างไว้หากไม่ต้องการเพดาน ค่านี้ไม่ใช่เครดิตคอนเนกเตอร์ ซึ่งกำหนดด้านล่างเป็นสัดส่วนของราคา',
       paygCreditPercent: 'อัตราเครดิตคอนเนกเตอร์ (เบสิสพอยต์)',
       paygCreditPercentHelp:
         'สัดส่วนของราคารายเดือนของแพ็กเกจนี้ที่จะกลายเป็นเครดิตคอนเนกเตอร์ 3000 = 30% แพ็กเกจราคา $0 จะไม่ได้รับเครดิตไม่ว่าอัตราจะเป็นเท่าใด',
@@ -5143,6 +5186,10 @@ export const th: TranslationDictionary = {
       orchestrationLabs: 'ห้องปฏิบัติการประสานงาน',
       orchestrationLabsHint: 'เวิร์กโฟลว์หลายโมเดลขั้นสูง แต่ละแบบยังต้องได้รับสิทธิ์การใช้งานที่ตรงกันในบทบาทผู้ใช้ด้วย',
       unlimitedPlaceholder: 'ไม่จำกัด',
+      maxFileGenerationsPerDay: 'ไฟล์ที่ AI เขียนต่อวัน',
+      maxFileTransformsPerDay: 'การแปลงและแก้ไขไฟล์ต่อวัน',
+      filesPerDayHint: 'เว้นว่างเพื่อใช้ค่าเริ่มต้นของแพลตฟอร์ม 0 คือปิด',
+      filesPerDayInvalid: 'ใส่จำนวนเต็ม 0 ถึง 100000 หรือเลือก "ไม่จำกัด"',
       submitting: 'ประหยัด...',
       submitCreate: 'สร้างแผน',
       submitUpdate: 'บันทึกการเปลี่ยนแปลง',
@@ -5535,6 +5582,7 @@ export const th: TranslationDictionary = {
         IMAGE: 'รูปภาพ',
         VIDEO: 'วิดีโอ',
         FILE_GENERATION: 'สร้างไฟล์',
+        FILE_TRANSFORM: 'การแปลงและแก้ไขไฟล์',
         CODING_AGENT: 'เอเจนต์เขียนโค้ด',
         WORKSPACE_ACTION: 'การทำงานเวิร์กสเปซ',
         ROUTING: 'การกำหนดเส้นทาง',
@@ -5747,6 +5795,7 @@ export const th: TranslationDictionary = {
       empty: 'ยังไม่มีการบันทึกการใช้งาน',
       usedOfLimit: '{used} ของ {limit}',
       usedUnlimited: '{used} ใช้แล้ว',
+      refunded: USAGE_REFUND_TRANSLATIONS.th,
     },
     features: {
       title: 'คุณสมบัติที่รวมอยู่',
@@ -5762,6 +5811,7 @@ export const th: TranslationDictionary = {
       MEMORY: 'หน่วยความจำ',
       CONTEXT_PACKS: 'แพ็คบริบท',
       FILE_GENERATION: 'ไฟล์ที่ AI เขียน',
+      FILE_TRANSFORM: 'การแปลงและแก้ไขไฟล์',
       PLUGIN_CALLS: 'การเรียกใช้ปลั๊กอิน',
       THREAD_GENERATION: 'Thread ที่สร้าง',
       DEEP_RESEARCH: 'การค้นคว้าเชิงลึก',
@@ -5856,7 +5906,6 @@ export const th: TranslationDictionary = {
       github: 'ที่เก็บ GitHub',
       documentation: 'เอกสารประกอบ',
       getStartedHeading: 'เริ่มต้นเลย',
-      copyright: '© {year} ClawAI · v{version}',
       socialX: 'เอ็กซ์',
       socialLinkedin: 'ลิงค์อิน',
       socialDiscord: 'ความไม่ลงรอยกัน',
@@ -6066,7 +6115,7 @@ export const th: TranslationDictionary = {
       enterprise: {
         eyebrow: 'เน้นทำงานในเครื่องและเป็นส่วนตัว',
         title: 'รันบนฮาร์ดแวร์ของคุณเอง',
-        body: 'ClawAI เป็นโอเพนซอร์สภายใต้สัญญาอนุญาต Apache-2.0 และทำงานบนเซิร์ฟเวอร์ของคุณเอง พร้อมโมเดลในเครื่องที่ให้บริการผ่าน Ollama หรือ llama.cpp และโหมดการกำหนดเส้นทาง «เฉพาะในเครื่อง» ที่เก็บทุกคำขอไว้บนฮาร์ดแวร์ที่คุณควบคุม สำหรับองค์กร เราสามารถร่วมกำหนดขอบเขตการติดตั้งแบบส่วนตัวกับคุณได้',
+        body: 'ซอร์สโค้ดของ ClawAI ใช้งานและโฮสต์เองได้ฟรี แต่ห้ามนำไปขาย และทำงานบนเซิร์ฟเวอร์ของคุณเอง พร้อมโมเดลในเครื่องที่ให้บริการผ่าน Ollama หรือ llama.cpp และโหมดการกำหนดเส้นทาง «เฉพาะในเครื่อง» ที่เก็บทุกคำขอไว้บนฮาร์ดแวร์ที่คุณควบคุม สำหรับองค์กร เราสามารถร่วมกำหนดขอบเขตการติดตั้งแบบส่วนตัวกับคุณได้',
         point1Title: 'ทำงานบนเซิร์ฟเวอร์ของคุณ',
         point1Body: 'ปรับใช้ในศูนย์ข้อมูลหรือคลาวด์ส่วนตัวของคุณ ซึ่งจัดการโดยทีมของคุณ ด้านหลังไฟร์วอลล์ของคุณ',
         point2Title: 'รุ่นท้องถิ่นเท่านั้น',
@@ -6164,7 +6213,8 @@ export const th: TranslationDictionary = {
         imageName: 'การสร้างภาพ',
         imageDesc: 'อธิบายภาพในการสนทนาที่คุณสนทนาอยู่และนำภาพนั้นกลับมาในชุดข้อความ ควบคู่ไปกับข้อความแจ้งที่เกิดขึ้น',
         fileGenName: 'การสร้างไฟล์และเอกสาร',
-        fileGenDesc: 'ส่งออกคำตอบใด ๆ เป็น PDF, DOCX, CSV, HTML, Markdown, TXT หรือ JSON',
+        fileGenDesc:
+          'เขียนไฟล์ใหม่ แปลงหรือแก้ไขไฟล์ที่คุณมี หรือส่งออกคำตอบใด ๆ เป็น PDF, DOCX, XLSX, PPTX, HTML, Markdown, TXT หรือ ZIP',
       },
       architecture: {
         title: 'สร้างขึ้นเป็นบริการอิสระ ไม่ใช่เสาหินเดียว',

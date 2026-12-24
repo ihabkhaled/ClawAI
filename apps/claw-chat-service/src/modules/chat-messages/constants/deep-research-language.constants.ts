@@ -25,11 +25,16 @@ export const DEEP_RESEARCH_UKRAINIAN_LETTERS = /[іїєґІЇЄҐ]/u;
 // Heuristic cut-off, never a limit: a script must hold at least this share of a message's letters to decide its language.
 export const DEEP_RESEARCH_SCRIPT_DECIDING_SHARE = 0.3;
 
-/** Common words per Latin-script language; a hit scores two, a language-only letter one. */
+/**
+ * Common words per Latin-script language; a hit scores two, a language-only letter one. A word two languages share is
+ * listed in both, so it cancels out: "wetter in hamburg" is not English and "precio de la casa" is not French.
+ */
 export const DEEP_RESEARCH_LATIN_WORDS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   [
     'en',
     new Set([
+      'no',
+      'as',
       'the',
       'and',
       'of',
@@ -55,6 +60,10 @@ export const DEEP_RESEARCH_LATIN_WORDS: ReadonlyMap<string, ReadonlySet<string>>
   [
     'fr',
     new Set([
+      'on',
+      'en',
+      'son',
+      'que',
       'le',
       'la',
       'les',
@@ -82,6 +91,12 @@ export const DEEP_RESEARCH_LATIN_WORDS: ReadonlyMap<string, ReadonlySet<string>>
   [
     'es',
     new Set([
+      'como',
+      'de',
+      'la',
+      'que',
+      'no',
+      'o',
       'el',
       'los',
       'las',
@@ -105,6 +120,8 @@ export const DEEP_RESEARCH_LATIN_WORDS: ReadonlyMap<string, ReadonlySet<string>>
   [
     'de',
     new Set([
+      'in',
+      'es',
       'der',
       'die',
       'das',
@@ -128,6 +145,10 @@ export const DEEP_RESEARCH_LATIN_WORDS: ReadonlyMap<string, ReadonlySet<string>>
   [
     'it',
     new Set([
+      'in',
+      'la',
+      'le',
+      'no',
       'il',
       'lo',
       'gli',
@@ -152,6 +173,8 @@ export const DEEP_RESEARCH_LATIN_WORDS: ReadonlyMap<string, ReadonlySet<string>>
   [
     'pt',
     new Set([
+      'de',
+      'que',
       'o',
       'os',
       'as',

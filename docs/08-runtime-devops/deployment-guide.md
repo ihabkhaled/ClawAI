@@ -29,7 +29,7 @@ cp .env.example .env
 ./scripts/claw.sh up -d
 
 # 4. Wait for services to be healthy (~2-5 minutes first run)
-./scripts/claw.sh ps
+./scripts/claw.sh status
 
 # 5. Access the application
 # Frontend: http://localhost:3000
@@ -213,7 +213,7 @@ Returns status for each service (HEALTHY, DEGRADED, UNHEALTHY) with response tim
 
 ```bash
 # Check all container statuses
-./scripts/claw.sh ps
+./scripts/claw.sh status
 
 # Resource usage
 docker stats
@@ -293,10 +293,10 @@ Ollama models are stored in the `ollama-data` volume. Back up this volume or rel
 
 Prisma migrations run automatically on container startup. For manual migrations (a production image has no
 `npm` or `npx`, [ADR-246](../13-adr/adr-246-production-images-install-from-the-lockfile.md); the working
-directory is `/app`). chat-service has no fixed container name in production, so go through compose:
+directory is `/app`). chat-service has no fixed container name, so its replicas are `claw-chat-service-1`, `-2` and so on:
 
 ```bash
-./scripts/claw.sh --prod exec chat-service ./node_modules/.bin/prisma migrate deploy
+docker exec claw-chat-service-1 ./node_modules/.bin/prisma migrate deploy
 ```
 
 ### Log Rotation
@@ -311,7 +311,7 @@ directory is `/app`). chat-service has no fixed container name in production, so
 docker volume prune
 
 # Remove all ClawAI volumes (DESTRUCTIVE)
-./scripts/claw.sh down -v
+./scripts/claw.sh down && docker volume ls -q --filter name=claw_ | xargs -r docker volume rm
 ```
 
 ## Image-only containers (2026-09-20)
@@ -366,6 +366,16 @@ To add a new profiled service: give it a profile, and if it is not `local-ai`,
 add the profile name to BOTH the `CLAW_SCRAPER_PROFILES` validation in
 `scripts/claw.sh` and `resolve_active_profiles` in `scripts/deploy-prod.sh`.
 
+## An optional service: incident-service (2026-12-23)
+
+`incident-service` and `pg-incident` sit behind the compose profile `incident`, on only while the production `.env` has
+`CLAW_INCIDENT_SERVICE=true` (its own switch, not an entry of `CLAW_SCRAPER_PROFILES`). Off, a deploy does not build or
+recreate it and the preflight asks for none of its values. Its database password is `${PG_INCIDENT_PASSWORD:-}`, not `:?`:
+compose interpolates every file before it applies profiles, so a required variable would stop every deploy of a host that
+does not run the service. On, with no container yet, `plan_pending_incident_service` adds it (and health-service) to the next
+deployment, a redeploy of the recorded SHA included, and the preflight enforces the manifest as for any service. Steps:
+[runbook-incident-service](../11-runbooks/runbook-incident-service.md).
+
 ## One image, several containers (2026-11-29)
 
 A compose service may name the image it builds (`image:` beside `build:`). Two
@@ -400,6 +410,36 @@ file-service changes nothing. The preflight also pins `CLAMAV_ENABLED=true` in t
 failure) when the scanner's signatures are older than two days. The whole ordered rollout with its preconditions, the three
 live-service migrations and what they lock, the post-deploy checks and the rollback are in the runbook, "Rollout of the
 every-byte-scanned release" and "Rollback of the every-byte-scanned release".
+
+**The conversion worker comes before file-service.** `ensure_convert_worker_first` recreates `convert-worker` alone and
+waits for it, after the scanners and before `ensure_file_service_first`, because file-service is its only caller. A
+worker that does not come up fails the deployment there (`file-service was not recreated`). A deployment runs the deployer
+of the release before it, so the first release that carries the worker is still ordered the old way: file-service first,
+the worker with the rest. That is safe too: file-service boots without the worker and answers 200 `degraded`, and a
+worker that fails puts everything back. Rehearsed with the old deployer (`CLAW_NETWORK_REHEARSAL_DEPLOYER`) in
+`tools/__tests__/deploy-prod-rollback-e2e.sh`.
+
+**A deployment runs the deployer that was on disk when it started.** A new step in `scripts/deploy-prod.sh` therefore works from the
+**next** release on. When a feature needs a new step, ship the script one release earlier; the file studio is such a case
+([order](../11-runbooks/runbook-convert-worker.md#first-deploy)).
+
+**Rows an older image cannot read.** Migrations are never reversed. A new enum value makes the previous image fail as soon as one row holds it,
+whether the migration or the new code wrote that row. **So release the value first, alone, and the rows one release later** (expand, then
+use): the image a failed deployment goes back to then reads them, with nothing to run. Push the second release only when the first is the
+deployed one. For going back further, commit `scripts/rollback/<migration>.sql` beside such a migration
+(`tools/__tests__/rollback-sql.test.mjs` requires it). It moves what the older image cannot read into a `rolled_back_<table>` table and
+forgets the migration; the migration, run again by the next release, puts the rows back and drops that table. It must be safe to run
+twice. The deployer never runs it: it names it, and a person runs it once the older image is up
+([commands](../11-runbooks/runbook-convert-worker.md#rollback)). Rehearse a new one with the Prisma clients of both releases:
+`node scripts/qa/rollback-sql-proof.mjs`.
+
+**Networks are only ever added in a staged deployment.** Renaming a production network that is in use leaves services
+down (2026-12-11), and compose 5.8 does not apply a change of a used network's options at all. The guard is
+`tools/__tests__/compose-networks-are-append-only.test.mjs`; the rehearsal with real containers is
+`node scripts/qa/compose-network-rollout-proof.mjs`. A rename needs a planned stop of every member. Production is Docker
+29.7.1 (2026-12-14); its compose version is not recorded. Docker published that engine with compose 5.3.1 and, three days
+later, 5.4.0, so both were rehearsed besides 5.8.1. Adding the network and rolling back work on all three; only 5.4.0 and
+newer reproduce the outage of 2026-12-11, 5.3.1 does not. The deployer now prints both versions at the top of its log.
 
 `scripts/deploy-prod.sh` plans such a pair as one unit:
 

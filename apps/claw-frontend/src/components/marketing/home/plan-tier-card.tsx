@@ -7,6 +7,7 @@ import { PlanFeatureGates } from '@/components/account/plan-feature-gates';
 import { ScrollRegion } from '@/components/common/scroll-region';
 import { PlanDeepResearchLine } from '@/components/feature-access/plan-deep-research-line';
 import { PlanFeatureRowList } from '@/components/feature-access/plan-feature-rows';
+import { PlanVideoLine } from '@/components/feature-access/plan-video-line';
 import { PlanHighlightLine } from '@/components/marketing/home/plan-highlight-line';
 import { buttonVariants } from '@/components/ui/button';
 import { ROUTES } from '@/constants';
@@ -18,6 +19,7 @@ import type { PublicPlanCardProps } from '@/types/public-pricing.types';
 import { computeIntervalDiscountPercent } from '@/utilities/billing.utility';
 import { formatCreditRatePercent, microUsdToMinor } from '@/utilities/credit.utility';
 import { localizeHref } from '@/utilities/locale.utility';
+import { localizePlanDescription } from '@/utilities/plan-description.utility';
 import { planFeatureRows } from '@/utilities/plan-feature-rows.utility';
 import {
   formatPlanQuota,
@@ -81,7 +83,9 @@ export function PlanTierCard({
       >
         <h2 className="text-foreground text-lg font-semibold">{plan.name}</h2>
         {plan.description === null ? null : (
-          <p className="text-muted-foreground mt-1 text-sm">{plan.description}</p>
+          <p dir="auto" className="text-muted-foreground mt-1 text-sm">
+            {localizePlanDescription(plan.description, locale)}
+          </p>
         )}
       </ScrollRegion>
 
@@ -212,6 +216,7 @@ export function PlanTierCard({
           overagePriceMicroUsd={plan.deepResearchOveragePriceMicroUsd}
           maxCostMicroUsdPerJob={plan.deepResearchMaxCostMicroUsdPerJob}
         />
+        <PlanVideoLine isFree={isFree} t={t} />
         <PlanFeatureGates featureGates={plan.featureGates} t={t} />
       </div>
 

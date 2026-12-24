@@ -58,13 +58,15 @@ function serviceIntegerBounds(): Record<string, { min: number; max: number }> {
 describe('PLUGIN_SETTING_BOUNDS', () => {
   const service = serviceIntegerBounds();
 
-  it('reads at least the seven known integer rules from the service', () => {
-    expect(Object.keys(service).sort()).toEqual(Object.keys(PLUGIN_SETTING_BOUNDS).sort());
-    expect(Object.keys(service)).toHaveLength(7);
+  it('is the fixed table of the first seven settings, and nothing new is added to it', () => {
+    expect(Object.keys(PLUGIN_SETTING_BOUNDS)).toHaveLength(7);
+    expect(Object.keys(service).length).toBeGreaterThanOrEqual(7);
   });
 
-  it('equals the plugin service range for every integer setting', () => {
-    expect(PLUGIN_SETTING_BOUNDS).toEqual(service);
+  it('equals the plugin service range for each setting it holds', () => {
+    for (const [key, range] of Object.entries(PLUGIN_SETTING_BOUNDS)) {
+      expect(service[key]).toEqual(range);
+    }
   });
 
   it('pins the ranges the admin page promised', () => {

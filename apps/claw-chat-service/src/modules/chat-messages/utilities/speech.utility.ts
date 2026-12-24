@@ -9,12 +9,15 @@ import {
   GEMINI_TTS_PROMPT_OVERHEAD_TOKENS,
   LOCAL_TTS_MODEL,
   OPENAI_PER_CHARACTER_TTS_MODELS,
+  OPENROUTER_MODEL_SEPARATOR,
   SPEECH_DEFAULT_TIMEOUT_MS,
   SPEECH_FILE_STORE_RESERVE_MS,
   SPEECH_FILENAME_PREFIX,
   SPEECH_MAX_TIMEOUT_MS,
   SPEECH_MIME_MP3,
   SPEECH_MIN_ATTEMPT_MS,
+  SPEECH_OPENAI_CLOSES_AT_MS,
+  SPEECH_PER_CHARACTER_PROVIDERS,
   SPEECH_POST_PROVIDER_RESERVE_MS,
   SPEECH_PROVIDER_BY_NAME,
   SPEECH_SEGMENT_BASE_TIMEOUT_MS,
@@ -22,6 +25,7 @@ import {
   SPEECH_SEGMENT_TIMEOUT_PER_CHARACTER_MS,
   SPEECH_SETTLEMENT_RESERVE_MS,
   SPEECH_UNIT_PRICED_OUTPUT_TOKENS,
+  XAI_SPEECH_MODEL,
 } from '../constants/speech.constants';
 import type {
   SpeechCandidate,
@@ -34,14 +38,22 @@ import type {
 /**
  * TTS_VOICE rows chat-service can actually call and meter exactly, in order.
  * Skipped: a provider with no speech adapter, an OpenAI model not priced per
- * character (gpt-4o-mini-tts reports no usage to settle on), a Gemini id that
- * is not a `-tts` model. Timeouts are clamped so one candidate cannot hold a
+ * character (gpt-4o-mini-tts reports no usage to settle on) or one that has
+ * closed (2027-01-06), a Gemini id that is not a `-tts` model, an xAI id other
+ * than our price key, an OpenRouter id that is not `vendor/model`. Timeouts are clamped so one candidate cannot hold a
  * request open indefinitely.
  */
-export function toSpeechCandidates(wire: readonly TtsVoiceCandidateWire[]): SpeechCandidate[] {
+export function toSpeechCandidates(
+  wire: readonly TtsVoiceCandidateWire[],
+  now: number = Date.now(),
+): SpeechCandidate[] {
   return wire.flatMap((row): SpeechCandidate[] => {
     const provider = speechProviderOf(row.provider);
-    if (provider === null || !isSupportedSpeechModel(provider, row.modelAlias)) {
+    if (
+      provider === null ||
+      !isSupportedSpeechModel(provider, row.modelAlias) ||
+      (provider === SpeechProvider.OPENAI && now >= SPEECH_OPENAI_CLOSES_AT_MS)
+    ) {
       return [];
     }
     const timeoutMs =
@@ -56,6 +68,12 @@ export function isSupportedSpeechModel(provider: SpeechProvider, model: string):
   if (provider === SpeechProvider.LOCAL) {
     return model === LOCAL_TTS_MODEL;
   }
+  if (provider === SpeechProvider.GROK) {
+    return model === XAI_SPEECH_MODEL;
+  }
+  if (provider === SpeechProvider.OPENROUTER) {
+    return model.includes(OPENROUTER_MODEL_SEPARATOR);
+  }
   return provider === SpeechProvider.OPENAI
     ? OPENAI_PER_CHARACTER_TTS_MODELS.has(model)
     : model.toLowerCase().includes(GEMINI_TTS_MODEL_MARKER);
@@ -66,14 +84,13 @@ function speechProviderOf(value: string): SpeechProvider | null {
 }
 
 /**
- * OpenAI tts-1 / tts-1-hd bill characters (`ttsPerCharacterMicroUsd`); Gemini
- * bills tokens. LOCAL reports characters too (no tokens exist), and is exempt
- * on the auth side, so the hold it takes is `metered: false`.
+ * OpenAI tts-1 / tts-1-hd, xAI and OpenRouter speech bill characters
+ * (`ttsPerCharacterMicroUsd`); Gemini bills tokens. LOCAL reports characters
+ * too (no tokens exist), and is exempt on the auth side, so the hold it takes
+ * is `metered: false`.
  */
 export function isPerCharacterPriced(candidate: SpeechCandidate): boolean {
-  return (
-    candidate.provider === SpeechProvider.OPENAI || candidate.provider === SpeechProvider.LOCAL
-  );
+  return SPEECH_PER_CHARACTER_PROVIDERS.has(candidate.provider);
 }
 
 /**

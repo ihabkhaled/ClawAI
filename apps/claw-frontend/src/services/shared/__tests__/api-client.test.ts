@@ -70,6 +70,9 @@ function mockError(
     errorCode?: string;
     errors?: Record<string, string[]>;
     reasonCodes?: unknown;
+    limit?: unknown;
+    used?: unknown;
+    window?: unknown;
   },
 ): void {
   mockHandlers.push({ error: { response: { status, data } } });
@@ -195,6 +198,33 @@ describe('apiClient', () => {
       'filename_validation',
       'dangerous_extension',
     ]);
+  });
+
+  it.each([
+    [413, 20, 20],
+    [413, 'twenty', undefined],
+    [500, 20, undefined],
+  ])('reads the limit behind a refusal (%s, %s)', async (status, limit, expected) => {
+    mockError(status, { message: 'x', code: 'LIMIT_EXCEEDED', limit });
+
+    const error: unknown = await apiClient
+      .post('/workspace/deliveries', {})
+      .catch((caught: unknown) => caught);
+    expect((error as ApiClientError).limit).toBe(expected);
+  });
+
+  it.each([
+    [429, { used: 15, limit: 15, window: 'DAY' }, { used: 15, limit: 15, window: 'DAY' }],
+    [429, { used: 0, window: 'HOUR' }, { used: 0, limit: undefined, window: 'HOUR' }],
+    [429, { used: '15', window: 5 }, { used: undefined, limit: undefined, window: undefined }],
+    [500, { used: 15, window: 'DAY' }, { used: undefined, limit: undefined, window: undefined }],
+  ])('reads how much of an allowance is used (%s, %j)', async (status, sent, expected) => {
+    mockError(status, { message: 'x', code: 'FILE_ALLOWANCE_EXHAUSTED', ...sent });
+
+    const error = await apiClient
+      .post('/file-generations/g1/retry')
+      .catch((caught: unknown) => caught as ApiClientError);
+    expect(error).toMatchObject(expected);
   });
 
   it('keeps reasonCodes on a 503 together with its code', async () => {

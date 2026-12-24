@@ -1,4 +1,5 @@
 import { REGISTRY_SETTING_GROUP_TRANSLATIONS } from '@/lib/i18n/locales/registry-setting-group-translations';
+import { REGISTRY_SETTING_SCOPE_TRANSLATIONS } from '@/lib/i18n/locales/registry-setting-scope-translations';
 import { REGISTRY_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text-translations';
 import { REGISTRY_SETTING_UNIT_TRANSLATIONS } from '@/lib/i18n/locales/registry-setting-unit-translations';
 import type {
@@ -39,6 +40,14 @@ function labelFor(
 /** A group heading in the viewer's language; an unknown group keeps the server's text. */
 export function registryGroupLabel(group: string, locale: string): string {
   return labelFor(REGISTRY_SETTING_GROUP_TRANSLATIONS, group, locale);
+}
+
+/** The name of a settings area in the viewer's language; an unknown scope keeps its code. */
+export function registryScopeLabel(scope: string, locale: string): string {
+  const texts = Object.entries(REGISTRY_SETTING_SCOPE_TRANSLATIONS).find(
+    ([name]) => name === scope,
+  );
+  return textFor(texts?.[1], locale) ?? scope;
 }
 
 /** A unit word in the viewer's language; an unknown unit keeps the server's text. */

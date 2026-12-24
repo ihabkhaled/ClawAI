@@ -1,12 +1,7 @@
 export {
   VIDEO_ANIMATE_ATTACHED_IMAGE_PATTERNS,
-  VIDEO_ASPECT_RATIOS,
-  VIDEO_ASPECT_RATIO_DEFAULT,
   VIDEO_AUTO_PROVIDER_ORDER,
   VIDEO_CAPABILITY_PROVIDER_BY_CONNECTOR,
-  VIDEO_DURATION_SECONDS_DEFAULT,
-  VIDEO_DURATION_SECONDS_MAX,
-  VIDEO_DURATION_SECONDS_MIN,
   VIDEO_PROVIDER_CONNECTORS,
 } from './video-generation.constants';
 export {
@@ -17,6 +12,33 @@ export {
   classifyVideoIntent,
   inferVideoCapabilityProvider,
   isVideoOutputModel,
-  readVideoRequestOptions,
   resolveVideoCapabilityProvider,
 } from './video-generation.utility';
+export {
+  DECIMAL_DIGIT_BLOCK_STARTS,
+  VIDEO_HEIGHTS,
+  VIDEO_READING_LANGUAGES,
+  VIDEO_SHAPES,
+  VIDEO_SHAPE_RATIO,
+} from './video-request.constants';
+export type {
+  VideoFrameSize,
+  VideoHeight,
+  VideoHeightFit,
+  VideoHeightStatus,
+  VideoLengthFit,
+  VideoLengthLimits,
+  VideoLengthStatus,
+  VideoRequestReading,
+  VideoShape,
+} from './video-request.types';
+export {
+  fitVideoHeight,
+  fitVideoLength,
+  normalizeVideoReadingText,
+  readVideoHeight,
+  readVideoLength,
+  readVideoRequest,
+  readVideoShape,
+  videoFrameSize,
+} from './video-request.utility';

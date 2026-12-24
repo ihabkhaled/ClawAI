@@ -1276,6 +1276,8 @@ model ModelCostVersion {
   videoPerUnitMicroUsd      BigInt? @map("video_per_unit_micro_usd")
   toolCallPerUnitMicroUsd   BigInt? @map("tool_call_per_unit_micro_usd")
   searchCallPerUnitMicroUsd BigInt? @map("search_call_per_unit_micro_usd")
+  // One provider-run code execution (container session or run), apart from plugin tool turns. Null = none published, 0 = known zero.
+  codeRunPerUnitMicroUsd    BigInt? @map("code_run_per_unit_micro_usd")
   ttsPerCharacterMicroUsd   BigInt? @map("tts_per_character_micro_usd")
 
   costClass  CostClass       @default(STANDARD) @map("cost_class")

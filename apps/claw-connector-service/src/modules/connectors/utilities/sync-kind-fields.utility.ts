@@ -14,7 +14,7 @@ export function syncKindFields(
   isUpdate: boolean,
   provider?: string,
 ): SyncKindFields {
-  const byId = nonChatKind(model.modelKey);
+  const byId = nonChatKind(model.modelKey, provider);
   const byAdapter = adapterKindFields(model, isUpdate, provider);
   const fields: SyncKindFields = { ...byId, ...byAdapter };
   if (fields.kind === undefined) return fields;

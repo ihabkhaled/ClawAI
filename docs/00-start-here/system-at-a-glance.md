@@ -85,6 +85,8 @@ ClawAI ("Every AI, one workspace" — see [product vision](../01-executive-conte
 | 14  | **workspace**       | 4014 | PostgreSQL `claw_workspace`        | External workspace sync, search, object graph, actions       |
 | 15  | **agent**           | 4015 | PostgreSQL `claw_agent`            | Desktop agent sessions, command approval, repos, file events |
 | 21  | **plugin**          | 4021 | PostgreSQL `claw_plugin`           | Plugin and MCP catalog, installs, consent, credentials       |
+| 23  | **convert-worker**  | 4023 | None                               | Converts and edits existing files in an isolated container   |
+| 25  | **incident**        | 4024 | PostgreSQL `claw_incident`         | Signed diagnostic reports from the coding agent (optional)   |
 | --  | **frontend**        | 3000 | --                                 | Next.js 16 UI                                                |
 | --  | **nginx**           | 4000 | --                                 | Reverse proxy, route mapping                                 |
 
@@ -106,6 +108,7 @@ ClawAI ("Every AI, one workspace" — see [product vision](../01-executive-conte
 | PostgreSQL | `claw_workspace`        | workspace-service       | Connectors, sync runs, objects, actions         |
 | PostgreSQL | `claw_agent`            | agent-service           | Sessions, commands, repos, file events          |
 | PostgreSQL | `claw_plugin`           | plugin-service          | Plugin catalog, installs, consents, credentials |
+| PostgreSQL | `claw_incident`         | incident-service        | Installation keys, reports, incidents, audit    |
 | MongoDB    | `claw_audit`            | audit-service           | Audit logs, usage ledger                        |
 | MongoDB    | `claw_client_logs`      | client-logs-service     | Frontend logs (TTL 30d)                         |
 | MongoDB    | `claw_server_logs`      | server-logs-service     | Backend logs (TTL 30d)                          |

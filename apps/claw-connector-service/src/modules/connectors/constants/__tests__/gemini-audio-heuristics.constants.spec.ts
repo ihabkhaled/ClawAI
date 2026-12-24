@@ -30,6 +30,15 @@ describe('isGeminiAudioCapableModel', () => {
     expect(isGeminiAudioCapableModel('models/text-embedding-004')).toBe(false);
   });
 
+  it('accepts the numbered gemini-transcribe family only', () => {
+    expect(isGeminiAudioCapableModel('gemini-transcribe-1')).toBe(true);
+    expect(isGeminiAudioCapableModel('models/gemini-transcribe-1')).toBe(true);
+    expect(isGeminiAudioCapableModel('models/gemini-transcribe-1.5')).toBe(true);
+    expect(isGeminiAudioCapableModel('models/gemini-transcribe-preview')).toBe(false);
+    expect(isGeminiAudioCapableModel('models/gemini-transcribe-1-extra')).toBe(false);
+    expect(isGeminiAudioCapableModel('models/gemini-transcribe')).toBe(false);
+  });
+
   it('is case-insensitive', () => {
     expect(isGeminiAudioCapableModel('Models/Gemini-2.5-Flash')).toBe(true);
     expect(isGeminiAudioCapableModel('MODELS/ANTIGRAVITY-PREVIEW-05-2026')).toBe(false);

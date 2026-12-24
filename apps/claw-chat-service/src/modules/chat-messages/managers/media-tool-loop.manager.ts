@@ -1,15 +1,18 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { CachedSettingsReader } from '@claw/shared-settings';
+import { type ImageMaskRefusalCode } from '../../../common/enums';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
 import { ToolChoiceMode } from '../../../common/enums/tool-choice-mode.enum';
 import { withCallerAbort } from '../../../common/utilities/abort-signal.utility';
 import {
   MEDIA_CANCELLED_TURN_TTL_MS,
+  MEDIA_CHAIN_STOP_REASONS,
   MEDIA_CLAIM_REMOVED_TEXT,
   MEDIA_CLAIM_RETRY_INSTRUCTION,
   MEDIA_CREDIT_ERROR_CODES,
   MEDIA_LOOP_PLAIN_OPTIONS,
   MEDIA_PLAN_ERROR_CODES,
+  MEDIA_PLAN_LIMIT_ERROR_CODE,
   MEDIA_POLL,
   MEDIA_PROMPT_CARD_CHARS,
   MEDIA_PROMPT_MAX_CHARS,
@@ -21,11 +24,13 @@ import {
   MEDIA_RESULT_HINT_NO_MODEL,
   MEDIA_RESULT_HINT_PENDING,
   MEDIA_RESULT_HINT_PLAN,
+  MEDIA_RESULT_HINT_PLAN_LIMIT,
   MEDIA_RESULT_HINT_READY,
   MEDIA_RESULT_HINT_UNKNOWN_TOOL,
   MEDIA_RESULT_TEXT_MAX_CHARS,
   MEDIA_STOPPED_TEXT,
   MEDIA_TOOL_FENCE_SOURCE,
+  MEDIA_TOOL_KINDS,
   MEDIA_TOOL_MAX_ROUNDS,
   MEDIA_TOOL_TURN_BUDGET_MAX_KEYS,
   MEDIA_TOOL_TURN_BUDGET_TTL_MS,
@@ -40,6 +45,7 @@ import { MediaGenerationState } from '../enums/media-generation-state.enum';
 import { MediaKind } from '../enums/media-kind.enum';
 import { ModelTurnKind } from '../enums/model-turn-kind.enum';
 import { MediaCatalogManager } from './media-catalog.manager';
+import { VideoProjectDispatchManager } from './video-project-dispatch.manager';
 import { AccessControlService } from '../services/access-control.service';
 import { ChatStreamService } from '../services/chat-stream.service';
 import { StreamCancellationService } from '../services/stream-cancellation.service';
@@ -60,6 +66,8 @@ import type {
 import type { NormalizedToolCall } from '../types/provider-tool.types';
 import type { ToolTurn } from '../types/tool-turn.types';
 import { answerSegmentsField, keepAnswerSegment } from '../utilities/answer-segment.utility';
+import { MEDIA_REFUSAL_AFTER_RESULT_TEXT } from '../constants/image-mask-refusal.constants';
+import { imageMaskRefusalResponse } from '../utilities/image-mask-refusal.utility';
 import { claimsMedia, stripMediaClaims } from '../utilities/media-claim.utility';
 import { isAbortedSignal } from '../utilities/media-metadata.utility';
 import { classifyModelTurn } from '../utilities/model-turn.utility';
@@ -80,6 +88,7 @@ import {
 import { toToolTurnCall } from '../utilities/provider-tool-translation.utility';
 import { fencePluginResult, sanitizePluginText } from '../utilities/plugin-result-fence.utility';
 import { latestUserTurnText } from '../utilities/quoted-turn.utility';
+import { withAskedClipWishes } from '../utilities/video-project-need.utility';
 
 /**
  * Lets a tool-calling chat model make media: offers `generate_image`, `generate_video` and
@@ -110,6 +119,7 @@ export class MediaToolLoopManager {
     @Optional() private readonly stream?: ChatStreamService,
     // Optional so hand-built specs keep their shape; without it the registry default applies (rule 76).
     @Optional() private readonly settings?: CachedSettingsReader,
+    @Optional() private readonly videoProjects?: VideoProjectDispatchManager,
   ) {}
 
   async run(args: MediaToolLoopArgs): Promise<LlmResponse> {
@@ -117,12 +127,14 @@ export class MediaToolLoopManager {
     const options: ExecutionOptions = {
       ...(args.executionOptions ?? MEDIA_LOOP_PLAIN_OPTIONS),
       fastPathEnabled: false,
+      // Every round of a tool loop is paid; the provider's own search is never added to one.
+      vendorToolsOffer: false,
     };
     const text = latestUserTurnText(args.context.threadMessages) ?? '';
     if (!(await this.planAllows(args.context.userId))) {
       return this.planDeniedAnswer(args, base, options, text);
     }
-    const definitions = buildMediaToolCatalog(Object.values(MediaKind));
+    const definitions = buildMediaToolCatalog(MEDIA_TOOL_KINDS);
     const lastUser = this.lastRealUser(args.context);
     const state: MediaLoopState = {
       context: this.withInstructions(base),
@@ -198,7 +210,11 @@ export class MediaToolLoopManager {
   async generateDirect(
     context: AssembledContext,
     signal: AbortSignal | undefined,
-  ): Promise<{ generations: MediaGenerationRef[]; cancelled: boolean }> {
+  ): Promise<{
+    generations: MediaGenerationRef[];
+    cancelled: boolean;
+    contentRefusal?: ImageMaskRefusalCode;
+  }> {
     const text = latestUserTurnText(context.threadMessages) ?? '';
     // A MODEL intent from routing names the kind in any language (ADR-218); else keywords.
     const kind = detectTurnMediaKind(context, text);
@@ -238,7 +254,11 @@ export class MediaToolLoopManager {
       toolArgs,
       signal,
     );
-    return { generations: state.generations, cancelled: state.cancelled };
+    return {
+      generations: state.generations,
+      cancelled: state.cancelled,
+      ...(state.contentRefusal === undefined ? {} : { contentRefusal: state.contentRefusal }),
+    };
   }
 
   private async planAllows(userId: string): Promise<boolean> {
@@ -314,12 +334,8 @@ export class MediaToolLoopManager {
           { ...turn, assistantText: response.content },
         ],
       };
-      // Stop pressed: no further paid model call for an answer nobody is waiting for.
-      if (state.cancelled) return this.stoppedAnswer(response, state);
-      // A plan refusal on a clear single-lane request shows the existing upgrade notice.
-      if (state.planDenied && this.showsPlanNotice(args)) {
-        return { ...args.planRefusal(), ...answerSegmentsField(state.segments) };
-      }
+      const early = this.earlyAnswer(args, state, response);
+      if (early !== undefined) return early;
     }
     args.context.callAbortSignal?.throwIfAborted();
     // Still asking for tools after the cap: stop offering them and ask for the answer.
@@ -329,6 +345,24 @@ export class MediaToolLoopManager {
       options: { ...options, toolCatalog: definitions, toolChoice: ToolChoiceMode.NONE },
     });
     return this.finish(finalResponse, state);
+  }
+
+  /** The answer that ends the loop right after a tool step, or undefined when the model gets the results. */
+  private earlyAnswer(
+    args: MediaToolLoopArgs,
+    state: MediaLoopState,
+    response: LlmResponse,
+  ): LlmResponse | undefined {
+    // Stop pressed: no further paid model call for an answer nobody is waiting for.
+    if (state.cancelled) return this.stoppedAnswer(response, state);
+    // The content check said no, or did not answer: the notice is the answer, with no further paid call.
+    if (state.contentRefusal !== undefined) {
+      return this.refusedAnswer(response, state.contentRefusal, state);
+    }
+    // A plan refusal on a clear single-lane request shows the existing upgrade notice.
+    return state.planDenied && this.showsPlanNotice(args)
+      ? { ...args.planRefusal(), ...answerSegmentsField(state.segments) }
+      : undefined;
   }
 
   /**
@@ -397,6 +431,10 @@ export class MediaToolLoopManager {
       return this.failure('CANCELLED', MEDIA_RESULT_HINT_CANCELLED);
     }
     if (state.planDenied) return this.failure('PLAN', MEDIA_RESULT_HINT_PLAN);
+    if (state.planLimitReached) return this.planLimitOutcome(state);
+    if (state.contentRefusal !== undefined) {
+      return this.failure(state.contentRefusal, MEDIA_RESULT_HINT_FAILED);
+    }
     // The per-answer call cap is the registry setting chat.mediaToolCallsPerAnswer, read at the moment of use.
     const callsPerAnswer = readChatSetting(
       this.settings,
@@ -419,9 +457,20 @@ export class MediaToolLoopManager {
   private async generate(
     args: MediaToolLoopArgs,
     state: MediaLoopState,
-    toolArgs: MediaToolArgs,
+    requested: MediaToolArgs,
     signal: AbortSignal | undefined,
   ): Promise<MediaCallOutcome> {
+    const toolArgs = withAskedClipWishes(requested, args.context);
+    const project = await this.videoProjects?.fromToolCall(
+      args.context,
+      toolArgs,
+      state.generations,
+    );
+    if (project !== undefined) {
+      state.generations.push(...project.generations);
+      state.contentRefusal ??= project.contentRefusal;
+      return project.outcome;
+    }
     const userText = latestUserTurnText(args.context.threadMessages);
     const { targets, denied } = await this.targetsFor(args.context.userId, toolArgs, userText);
     if (denied) return this.failure('MODEL_NOT_IN_PLAN', MEDIA_RESULT_HINT_MODEL_DENIED);
@@ -453,7 +502,7 @@ export class MediaToolLoopManager {
    * allows it (a refused model returns `denied` and never falls back to another model); an unlisted
    * name falls back to the shared classifiers, which are access-checked the same way. Otherwise the
    * user's catalog gives the best plan-allowed model per provider, cheapest first; only a catalog
-   * outage falls back to the constants.
+   * outage falls back to the constants. Audio skips the catalog (see below).
    */
   private async targetsFor(
     userId: string,
@@ -465,6 +514,9 @@ export class MediaToolLoopManager {
     const userNamedIt =
       named.length > 0 && (userText ?? '').toLowerCase().includes(named.toLowerCase());
     if (userNamedIt) return this.namedTargets(userId, toolArgs.kind, named, fallback);
+    // Audio never reads the picker catalog: it would list OpenAI speech (closing 2027-01-06) and
+    // old Lyria clips. image-service owns the voice list and the music models, in order.
+    if (toolArgs.kind === MediaKind.AUDIO) return { targets: fallback, denied: false };
     const candidates = await this.catalog?.candidates(userId, toolArgs.kind, toolArgs.audioKind);
     return { targets: candidates ?? fallback, denied: false };
   }
@@ -520,7 +572,9 @@ export class MediaToolLoopManager {
       if (isAbortedSignal(signal)) {
         return { done: true, outcome: this.cancelledOutcome(state, args.context) };
       }
-      const stops = started.reason === 'PLAN' || started.reason === 'PAYMENT';
+      // A content refusal is about the words, not the provider: another one is never tried.
+      const stops =
+        MEDIA_CHAIN_STOP_REASONS.has(started.reason) || started.contentRefusal !== undefined;
       return { done: stops || isLast, outcome: this.startFailure(state, started) };
     }
     const poll = kindEntry(MEDIA_POLL, toolArgs.kind);
@@ -552,7 +606,17 @@ export class MediaToolLoopManager {
   /** A failure the next provider could avoid: not a plan or credit refusal. */
   private isProviderFailure(snapshot: MediaSnapshot): boolean {
     const code = snapshot.errorCode ?? 'GENERATION_FAILED';
-    return !MEDIA_PLAN_ERROR_CODES.has(code) && !MEDIA_CREDIT_ERROR_CODES.has(code);
+    return (
+      code !== MEDIA_PLAN_LIMIT_ERROR_CODE &&
+      !MEDIA_PLAN_ERROR_CODES.has(code) &&
+      !MEDIA_CREDIT_ERROR_CODES.has(code)
+    );
+  }
+
+  /** The monthly plan limit: said plainly, and nothing more is started in this answer. */
+  private planLimitOutcome(state: MediaLoopState): MediaCallOutcome {
+    state.planLimitReached = true;
+    return this.failure('PLAN_LIMIT', MEDIA_RESULT_HINT_PLAN_LIMIT);
   }
 
   /** The saved reply of a stopped turn: never empty, or the upstream retry would run the loop again. */
@@ -565,6 +629,36 @@ export class MediaToolLoopManager {
       finishedForTools: false,
       ...(state.generations.length === 0 ? {} : { mediaGenerations: state.generations }),
       ...answerSegmentsField(state.segments),
+    };
+  }
+
+  /** The turn's reply when the content check refused: the code rides on it, so the chat shows a translated notice. */
+  private refusedAnswer(
+    base: LlmResponse,
+    code: ImageMaskRefusalCode,
+    state: MediaLoopState,
+  ): LlmResponse {
+    const startTime = Date.now() - base.latencyMs;
+    return {
+      ...base,
+      ...imageMaskRefusalResponse(code, base.provider, base.model, startTime, base.usedFallback),
+      ...this.afterResultRefusal(code, state.generations),
+      toolCalls: undefined,
+      finishedForTools: false,
+      ...(state.generations.length === 0 ? {} : { mediaGenerations: state.generations }),
+      ...answerSegmentsField(state.segments),
+    };
+  }
+
+  /** Something was already made and charged: the refusal speaks about the rest only. */
+  private afterResultRefusal(
+    code: ImageMaskRefusalCode,
+    generations: readonly MediaGenerationRef[],
+  ): Partial<LlmResponse> | undefined {
+    if (!generations.some((made) => made.status !== MediaGenerationState.FAILED)) return undefined;
+    return {
+      content: MEDIA_REFUSAL_AFTER_RESULT_TEXT.get(code) ?? '',
+      imageMaskRefusal: { code, afterResult: true },
     };
   }
 
@@ -586,10 +680,15 @@ export class MediaToolLoopManager {
     state: MediaLoopState,
     started: Extract<MediaStartOutcome, { ok: false }>,
   ): MediaCallOutcome {
+    if (started.contentRefusal !== undefined) {
+      state.contentRefusal = started.contentRefusal;
+      return this.failure(started.contentRefusal, MEDIA_RESULT_HINT_FAILED);
+    }
     if (started.reason === 'PLAN') {
       state.planDenied = true;
       return this.failure('PLAN', MEDIA_RESULT_HINT_PLAN);
     }
+    if (started.reason === 'PLAN_LIMIT') return this.planLimitOutcome(state);
     if (started.reason === 'PAYMENT') {
       return this.failure(
         'CREDIT',
@@ -721,6 +820,7 @@ export class MediaToolLoopManager {
       state.planDenied = true;
       return this.failure('PLAN', MEDIA_RESULT_HINT_PLAN);
     }
+    if (code === MEDIA_PLAN_LIMIT_ERROR_CODE) return this.planLimitOutcome(state);
     return MEDIA_CREDIT_ERROR_CODES.has(code)
       ? this.failure('CREDIT', MEDIA_RESULT_HINT_CREDIT)
       : this.failure(code, MEDIA_RESULT_HINT_FAILED, snapshot.errorMessage);

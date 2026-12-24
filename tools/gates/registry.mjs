@@ -26,6 +26,24 @@ const OS = 'ai-native-os.yml';
 
 export const GATES = [
   {
+    id: 'commit-quality',
+    what: 'docs impact, QA evidence, generated files and workspace pins across the submitted range',
+    ci: [{ workflow: CI, job: 'commit-quality' }],
+    local: { point: 'commit-msg', via: '.husky/commit-msg', invokes: 'docs-impact.mjs' },
+    failable: 'yes-needs-judgment',
+    autofix: { kind: 'none', how: '' },
+    human: 'version metadata is derived, but changes to behavior need real documentation and evidence',
+  },
+  {
+    id: 'pr-feedback',
+    what: 'report failing jobs on the matching open pull request',
+    ci: [{ workflow: 'pr-feedback.yml', job: 'comment' }],
+    advisory: true,
+    local: { point: 'ci-only', reason: 'requires the completed GitHub run and current PR revision' },
+    failable: 'external-state',
+    autofix: { kind: 'auto', how: 'update the workflow comment when the next run completes' },
+  },
+  {
     id: 'lint-staged-format-lint',
     what: 'Oxlint (--max-warnings 0) then Prettier on every staged file, strictly in sequence (one lint-staged glob)',
     ci: [{ workflow: CI, job: 'lint' }],
@@ -85,6 +103,25 @@ export const GATES = [
     failable: 'yes-needs-judgment',
     autofix: { kind: 'none', how: '' },
     human: 'a failing test is a defect or a stale expectation; deciding which is judgment',
+  },
+  {
+    id: 'incident-adversarial-claims',
+    what: 'every B4 case of the adversarial catalog is claimed by a real claw-incident-service test or listed as not covered with a reason',
+    ci: [
+      {
+        workflow: CI,
+        job: 'test',
+        step: 'Adversarial intake cases are claimed (incident service only)',
+      },
+    ],
+    local: {
+      point: 'ci-only',
+      reason:
+        'only means something beside the full suite of the service; run it by hand with node tools/incident/adversarial-suite.mjs run',
+    },
+    failable: 'yes-needs-judgment',
+    autofix: { kind: 'none', how: '' },
+    human: 'a case without a test needs that test, or an honest reason why it is not covered',
   },
   {
     id: 'coverage-floor',
@@ -314,6 +351,15 @@ export const GATES = [
     human: 'push the submodule commit before the pointer',
   },
   {
+    id: 'healing-sandbox',
+    what: 'a hostile stand-in agent cannot leave the self-healing repair container',
+    ci: [{ workflow: CI, job: 'healing-sandbox' }],
+    local: { point: 'ci-only', reason: 'needs a Docker daemon and the Node base image' },
+    failable: 'yes-needs-judgment',
+    autofix: { kind: 'none', how: '' },
+    human: 'fix the container limits in tools/healing',
+  },
+  {
     id: 'ci-infrastructure',
     what: 'affected-matrix detection, install, shared-package build and the final CI success aggregator (no rule of its own)',
     ci: [
@@ -472,7 +518,10 @@ export const GATES = [
     ci: [
       { workflow: 'release.yml', job: 'release' },
       { workflow: 'release.yml', job: 'deploy' },
-      { workflow: 'deploy-production.yml', job: 'deploy' },
+      { workflow: 'deploy-production.yml', job: 'first' },
+      { workflow: 'deploy-production.yml', job: 'second' },
+      { workflow: 'deploy-production.yml', job: 'verdict' },
+      { workflow: 'deploy-attempt.yml', job: 'deploy' },
       { workflow: 'publish-wiki.yml', job: 'publish' },
       { workflow: 'claw-sh-gpu-detection.yml', job: 'detection-linux' },
       { workflow: 'claw-sh-gpu-detection.yml', job: 'detection-macos' },

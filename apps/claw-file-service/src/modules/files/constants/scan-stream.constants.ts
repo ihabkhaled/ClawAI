@@ -2,8 +2,16 @@
 // scan route (15 MB) is piped to clamd as it arrives. Declaration ownership: rules/12. The clamd side of the
 // numbers (deadline, idle, frame) lives in `common/constants/clamav.constants.ts`.
 
+import { STORE_GENERATED_VIDEO_STREAM_ROUTE_PATH } from './generated-video-stream.constants';
+
 /** The route, with the global prefix: the body parsers in `main.ts` leave this path's body alone. */
 export const SCAN_STREAM_ROUTE_PATH = '/api/v1/internal/files/scan-stream';
+
+/** Routes whose body is raw bytes streamed to a scanner, never parsed and never held whole. */
+export const STREAM_ROUTE_PATHS: readonly string[] = [
+  SCAN_STREAM_ROUTE_PATH,
+  STORE_GENERATED_VIDEO_STREAM_ROUTE_PATH,
+];
 
 /**
  * The most a stream scan accepts, in bytes. Live Intelligence downloads reach about 1.5 GB. Below libclamav's

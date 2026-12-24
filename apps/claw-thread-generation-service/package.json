@@ -1,6 +1,6 @@
 {
   "name": "claw-thread-generation-service",
-  "version": "1.323.13",
+  "version": "1.336.1",
   "private": true,
   "description": "ClawAI Threads isolated generation worker service",
   "license": "UNLICENSED",
@@ -30,9 +30,9 @@
     "@claw/shared-settings-nest": "*",
     "@claw/shared-types": "*",
     "@claw/shared-utilities": "*",
-    "@nestjs/common": "^12.7.3",
-    "@nestjs/core": "^12.7.2",
-    "@nestjs/platform-express": "^12.7.3",
+    "@nestjs/common": "^12.7.4",
+    "@nestjs/core": "^12.7.4",
+    "@nestjs/platform-express": "^12.7.4",
     "@nestjs/throttler": "^6.8.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
@@ -46,14 +46,14 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@nestjs/testing": "^12.7.2",
+    "@nestjs/testing": "^12.7.4",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
     "nodemon": "^3.1.14",
     "prettier": "^3.10.3",
     "prisma": "^7.10.1",
     "tsc-alias": "^1.9.12",
-    "typescript": "7.1.2",
+    "typescript": "6.0.3",
     "unplugin-swc": "^2.0.0",
     "vitest": "5.1.2"
   },

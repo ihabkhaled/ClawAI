@@ -171,6 +171,52 @@ export type HighlightPolicyAddedSettings = {
    * further calls of that user go through the platform's own path and the reason is recorded. Admin plans never reach it.
    */
   unpaidDailyLimitMicroUsd?: number;
+  /**
+   * The most minutes between two consecutive scheduled publications of one request (ADR-313).
+   * Default 60, and never above 60.
+   */
+  youtubeScheduleMaxGapMinutes?: number;
+  /** How far ahead the earliest scheduled time of a request must be, in minutes. Default 15. */
+  youtubeScheduleMinLeadMinutes?: number;
+  /**
+   * An upload that starts when its publish time is nearer than this many minutes (or passed) is
+   * moved later. Default 5; never more than the lead above.
+   */
+  youtubeScheduleLateLeadMinutes?: number;
+  /** How many days ahead a schedule may start. Default 30. */
+  youtubeScheduleMaxDaysAhead?: number;
+  /**
+   * TikTok posting (ADR-314). The most minutes between two consecutive posts of one account, and
+   * from now (or the last waiting post) to the first. Default 60, and never above 60.
+   */
+  tiktokScheduleMaxGapMinutes?: number;
+  /** The gap the post form starts with. Default 30. */
+  tiktokDefaultGapMinutes?: number;
+  /** The longest ClawAI holds a clip waiting to be posted, in hours. Default 96. */
+  tiktokScheduleMaxHoldHours?: number;
+  /** A post later than this many minutes is a backlog: the whole queue moves later. Default 5. */
+  tiktokScheduleLateGraceMinutes?: number;
+  /** Posts per TikTok account in any 24 hours. Default 15, TikTok's own cap. */
+  tiktokDailyPostsPerAccount?: number;
+  /** TikTok accounts one user may have connected. Default 3. */
+  tiktokMaxAccountsPerUser?: number;
+  /** TikTok posts one user may have waiting or running. Default 60. */
+  tiktokMaxPendingPostsPerUser?: number;
+  /** Bytes of clip files held for one user's waiting TikTok posts. Default 20 GiB. */
+  tiktokMaxHeldBytes?: number;
+  /** How long the address TikTok downloads a clip from stays open, in minutes. Default 120. */
+  tiktokPullUrlMinutes?: number;
+  /** How many times one post is sent after a refusal or a failed download. Default 3. */
+  tiktokMaxPostAttempts?: number;
+  /** A post TikTok is still processing after this many hours is left as unknown. Default 6. */
+  tiktokProcessingTimeoutHours?: number;
+  /** Wait before a refused or failed post is tried again, in minutes. Default 5. */
+  tiktokRetryDelayMinutes?: number;
+  /**
+   * Share of a piece's spoken words, in percent, that must be found in the speech vendor's word list
+   * before its word times are trusted. Default 80.
+   */
+  providerWordMinMatchPercent?: number;
 };
 
 export type HighlightPolicyAddedNumberKey = keyof HighlightPolicyAddedSettings;

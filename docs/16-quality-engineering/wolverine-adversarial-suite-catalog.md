@@ -1,6 +1,11 @@
 # Wolverine adversarial suite: the B1 test catalog
 
-Status: Draft for B1 (2026-11-28). Nothing here runs yet: the intake, healer and release code it tests do not exist.
+Status: Draft for B1 (2026-11-28). The five B4 groups (AUTH, REPLAY, FLOOD, INJ, KILL: 113 cases) are answered by the unit
+tests of `claw-incident-service` since 2026-12-23, except the cases that file lists as not covered (20 on 2026-12-23,
+each with its reason: later batches, the live stack, or a part that is not built). `apps/claw-incident-service/adversarial-cases.json` names the test of
+each case, or says why it is not covered, and `node tools/incident/adversarial-suite.mjs check` fails on a missing or
+broken claim. A claim is a unit test with fakes, not a run of the harness below. The other groups do not run yet: PRIV
+is partly built in B4, and the healer and release code does not exist.
 Decision: [ADR-229](../13-adr/adr-229-wolverine-planes-and-incident-intake.md).
 Threat model: [agent-incident-threat-model.md](../03-architecture/agent-incident-threat-model.md).
 Plan: [self-healing-coding-agent-plan.md](../implementation/self-healing-coding-agent-plan.md) section 6.3.

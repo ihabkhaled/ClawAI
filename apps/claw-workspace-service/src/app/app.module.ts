@@ -35,6 +35,8 @@ import { EmailTemplatesModule } from '../modules/email-templates/email-templates
 import { ConnectorAccessModule } from '../modules/connector-access/connector-access.module';
 import { ChainsModule } from '../modules/chains/chains.module';
 import { AccountDeletionModule } from '../modules/account-deletion/account-deletion.module';
+import { DeliveryModule } from '../modules/delivery/delivery.module';
+import { WorkspaceTunableSettingsModule } from '../modules/tunable-settings/tunable-settings.module';
 
 @Module({
   imports: [
@@ -118,6 +120,9 @@ import { AccountDeletionModule } from '../modules/account-deletion/account-delet
     ConnectorAccessModule,
     ChainsModule,
     AccountDeletionModule,
+    // The admin-tunable settings of this service (rule 76) and file delivery by email or Drive.
+    WorkspaceTunableSettingsModule,
+    DeliveryModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },

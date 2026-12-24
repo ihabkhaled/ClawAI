@@ -26,6 +26,8 @@ export interface StatusHistoryInput {
   /** The latest bucket timestamp the queries covered. */
   endSeconds: number;
   bucketSeconds: number;
+  /** Optional services this host switched off: never probed, so left out of every component's member count. */
+  switchedOff?: readonly string[];
 }
 
 /** Uptime over one window, in integer basis points (10,000 = 100 %). */

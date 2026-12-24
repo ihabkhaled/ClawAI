@@ -251,20 +251,7 @@ export class ProviderStreamExecutor {
       return;
     }
     if (fragment.kind === 'usage') {
-      state.inputTokens = fragment.promptTokens ?? state.inputTokens;
-      state.outputTokens = fragment.completionTokens ?? state.outputTokens;
-      // `??` and not `|| 0`: a provider that reports nothing must stay absent
-      // so the PAYG finalize can tell "no measured sub-count" from a measured
-      // zero. Coercing to 0 here would make a cache hit indistinguishable from
-      // a cache miss.
-      state.cachedPromptTokens = fragment.cachedPromptTokens ?? state.cachedPromptTokens;
-      state.cacheCreationPromptTokens =
-        fragment.cacheCreationPromptTokens ?? state.cacheCreationPromptTokens;
-      state.reasoningTokens = fragment.reasoningTokens ?? state.reasoningTokens;
-      state.audioPromptTokens = fragment.audioPromptTokens ?? state.audioPromptTokens;
-      state.cachedAudioPromptTokens =
-        fragment.cachedAudioPromptTokens ?? state.cachedAudioPromptTokens;
-      state.unreportedOutputTokens = streamHiddenTokens(fragment) ?? state.unreportedOutputTokens;
+      this.applyUsage(fragment, state);
       return;
     }
     if (fragment.kind === 'tool-calls') {
@@ -279,6 +266,27 @@ export class ProviderStreamExecutor {
     if (fragment.finalTimings !== undefined) {
       state.finalTimings = fragment.finalTimings;
     }
+  }
+
+  private applyUsage(
+    fragment: Extract<NormalizedStreamFragment, { kind: 'usage' }>,
+    state: LoopState,
+  ): void {
+    state.inputTokens = fragment.promptTokens ?? state.inputTokens;
+    state.outputTokens = fragment.completionTokens ?? state.outputTokens;
+    // `??` and not `|| 0`: a provider that reports nothing must stay absent
+    // so the PAYG finalize can tell "no measured sub-count" from a measured
+    // zero. Coercing to 0 here would make a cache hit indistinguishable from
+    // a cache miss.
+    state.cachedPromptTokens = fragment.cachedPromptTokens ?? state.cachedPromptTokens;
+    state.cacheCreationPromptTokens =
+      fragment.cacheCreationPromptTokens ?? state.cacheCreationPromptTokens;
+    state.reasoningTokens = fragment.reasoningTokens ?? state.reasoningTokens;
+    state.audioPromptTokens = fragment.audioPromptTokens ?? state.audioPromptTokens;
+    state.cachedAudioPromptTokens =
+      fragment.cachedAudioPromptTokens ?? state.cachedAudioPromptTokens;
+    state.unreportedOutputTokens = streamHiddenTokens(fragment) ?? state.unreportedOutputTokens;
+    state.vendorTools = fragment.vendorTools ?? state.vendorTools;
   }
 
   private applyContent(
@@ -489,6 +497,7 @@ export class ProviderStreamExecutor {
       ...(state.unreportedOutputTokens === undefined
         ? {}
         : { unreportedOutputTokens: state.unreportedOutputTokens }),
+      ...(state.vendorTools === undefined ? {} : { vendorTools: state.vendorTools }),
       finishReason: state.finishReason,
       cancelled: state.cancelled,
       ...(state.toolCalls === undefined ? {} : { toolCalls: state.toolCalls }),

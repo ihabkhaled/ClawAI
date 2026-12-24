@@ -15,3 +15,5 @@ export const XAI_IMAGE_TIMEOUT_MS = 120_000;
  * response that omits the field.
  */
 export const XAI_DEFAULT_IMAGE_MIME_TYPE = 'image/jpeg';
+
+export const XAI_EDIT_PATH = '/images/edits';

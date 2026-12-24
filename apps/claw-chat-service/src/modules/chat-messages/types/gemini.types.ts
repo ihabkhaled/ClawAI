@@ -41,13 +41,56 @@ export type GeminiRequestBody = {
   };
 };
 
+export type GeminiServerToolSelection = {
+  googleSearch: boolean;
+  urlContext: boolean;
+  codeExecution: boolean;
+};
+
+export type GeminiServerToolEntry =
+  | { google_search: Record<string, never> }
+  | { url_context: Record<string, never> }
+  | { code_execution: Record<string, never> };
+
+export type GeminiGroundingChunk = {
+  web?: { uri?: string; title?: string };
+};
+
+export type GeminiGroundingMetadata = {
+  webSearchQueries?: string[];
+  groundingChunks?: GeminiGroundingChunk[];
+};
+
+export type GeminiUrlMetadataEntry = {
+  retrieved_url?: string;
+  retrievedUrl?: string;
+  url_retrieval_status?: string;
+  urlRetrievalStatus?: string;
+};
+
+export type GeminiUrlContextMetadata = {
+  url_metadata?: GeminiUrlMetadataEntry[];
+  urlMetadata?: GeminiUrlMetadataEntry[];
+};
+
+export type GeminiResponsePart = {
+  text?: string;
+  executable_code?: unknown;
+  executableCode?: unknown;
+  code_execution_result?: unknown;
+  codeExecutionResult?: unknown;
+};
+
 export type GeminiGenerateContentResponse = {
   candidates?: Array<{
     content?: {
       role?: string;
-      parts?: Array<{ text?: string }>;
+      parts?: GeminiResponsePart[];
     };
     finishReason?: string;
+    groundingMetadata?: GeminiGroundingMetadata;
+    url_context_metadata?: GeminiUrlContextMetadata;
+    urlContextMetadata?: GeminiUrlContextMetadata;
   }>;
   usageMetadata?: {
     promptTokenCount?: number;
@@ -134,4 +177,16 @@ export type GeminiFileResource = {
 export type GeminiFilesApiResponseBody = {
   file?: GeminiFileResource;
   error?: { message?: string; status?: string };
+};
+
+export type GeminiToolSource = {
+  url: string;
+  title: string;
+};
+
+export type GeminiToolEvidence = {
+  searchQueries: number;
+  urlRetrievals: number;
+  codeRuns: number;
+  sources: GeminiToolSource[];
 };

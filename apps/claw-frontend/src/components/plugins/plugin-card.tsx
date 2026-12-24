@@ -16,6 +16,8 @@ export function PluginCard({ plugin, t }: PluginCardProps): React.ReactElement {
   const nameId = `${baseId}-name`;
   const summaryId = `${baseId}-summary`;
   const detailsId = `${baseId}-details`;
+  // A platform that lists its tools after sign-in reports none here, and its risk would read as "Read only".
+  const toolsKnown = plugin.toolCount > 0;
   return (
     <Link
       href={ROUTES.PLUGIN_DETAIL(plugin.slug)}
@@ -40,13 +42,15 @@ export function PluginCard({ plugin, t }: PluginCardProps): React.ReactElement {
             {plugin.summary}
           </p>
           <div id={detailsId} className="mt-auto flex flex-wrap items-center gap-2">
-            <PluginRiskBadge risk={plugin.maxRisk} t={t} />
+            {toolsKnown ? <PluginRiskBadge risk={plugin.maxRisk} t={t} /> : null}
             {plugin.installed ? (
               <Badge variant="success">{t('pluginsInstall.install.installed')}</Badge>
             ) : null}
             <Badge variant="outline">{categoryLabel(t, plugin.category)}</Badge>
             <span className="text-muted-foreground ms-auto text-xs">
-              {t('plugins.toolsCount', { value: plugin.toolCount })}
+              {toolsKnown
+                ? t('plugins.toolsCount', { value: plugin.toolCount })
+                : t('plugins.toolsAfterConnect')}
             </span>
           </div>
         </CardContent>

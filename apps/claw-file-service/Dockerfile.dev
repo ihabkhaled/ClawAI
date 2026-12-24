@@ -33,6 +33,8 @@ RUN cd packages/shared-utilities && npm run build
 RUN cd packages/shared-rabbitmq && npm run build
 RUN cd packages/shared-settings && npm run build
 RUN cd packages/shared-settings-nest && npm run build
+RUN cd packages/shared-convert && npm run build
+RUN cd packages/shared-output-verify && npm run build
 RUN cd packages/shared-auth && npm run build
 RUN cd packages/shared-entitlements && npm run build
 

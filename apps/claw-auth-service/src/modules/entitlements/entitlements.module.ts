@@ -10,6 +10,7 @@ import { EntitlementsInternalController } from './controllers/entitlements-inter
 import { MeEntitlementsController } from './controllers/me-entitlements.controller';
 import { QuotaInternalController } from '../quota/controllers/quota-internal.controller';
 import { EntitlementsService } from './services/entitlements.service';
+import { SettledUsagePricingService } from './services/settled-usage-pricing.service';
 import { UsageViewService } from './services/usage-view.service';
 import { EntitlementApplierService } from './services/entitlement-applier.service';
 import { EntitlementInboxService } from './services/entitlement-inbox.service';
@@ -19,6 +20,8 @@ import { BillingEntitlementReconcileConsumer } from './consumers/billing-entitle
 import { EntitlementReconciliationService } from './services/entitlement-reconciliation.service';
 import { PaymentEntitlementClient } from './clients/payment-entitlement.client';
 import { FeatureUsageConsumptionService } from '../quota/services/feature-usage-consumption.service';
+import { FileTryRefundService } from './services/file-try-refund.service';
+import { FileTryRefundSweeperService } from './services/file-try-refund-sweeper.service';
 import { RuntimeAdmissionInternalController } from './controllers/runtime-admission-internal.controller';
 import { RuntimeAdmissionService } from './services/runtime-admission.service';
 import { ThreadJobBudgetInternalController } from './controllers/thread-job-budget-internal.controller';
@@ -47,6 +50,7 @@ import { DeepResearchAllowanceModule } from '../deep-research-allowance/deep-res
   ],
   providers: [
     EntitlementsService,
+    SettledUsagePricingService,
     UsageViewService,
     AuthRepository,
     EntitlementInboxService,
@@ -57,6 +61,8 @@ import { DeepResearchAllowanceModule } from '../deep-research-allowance/deep-res
     EntitlementReconciliationService,
     PaymentEntitlementClient,
     FeatureUsageConsumptionService,
+    FileTryRefundService,
+    FileTryRefundSweeperService,
     RuntimeAdmissionService,
     ThreadJobBudgetRepository,
     ThreadJobBudgetFreeMeterRepository,

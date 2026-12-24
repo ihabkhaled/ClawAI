@@ -40,6 +40,13 @@ with the repo instead of with the change is a gate people start bypassing.
    only when a shared package, a config or a Dockerfile changed; heavy jobs through
    `npm run slice:queue` ([rules/77](77-work-lands-in-small-slices.md)).
 
+**Format the changed files only:** `npx prettier --write <paths>`, never a directory and never `npm run format`. One directory run rewrote
+about 300 unrelated files (2026-09-30).
+
+**No agent opens a window on a person's desktop** and none takes the focus, not even minimized: no headed browser, no visible editor, no
+browser tool with a real window (owner, 2026-11-28). Run headless, in a container with a virtual display, or in CI; otherwise report
+SKIPPED. Why: a new window interrupts what the person is doing.
+
 ## What this costs when ignored
 
 A one-file change ran the full lint pass for a workspace (tens of seconds to
@@ -63,15 +70,15 @@ git add <explicit paths> && git commit && git push
 ## TypeScript runs side by side, deliberately
 
 `typescript` is pinned to **6.0.3** and `typescript7` is an alias for
-**7.0.2**. That is not drift — it is the arrangement Microsoft documents for
+**7.1.2**. That is not drift — it is the arrangement Microsoft documents for
 running the new compiler alongside tooling that has not caught up.
 
-- **Build and typecheck use 7.0.2**, through `tools/typescript/run-ts7.mjs`,
+- **Build and typecheck use 7.1.2**, through `tools/typescript/run-ts7.mjs`,
   which resolves the `typescript7` alias. This is what `npm run build` and
   `npm run typecheck` actually execute.
 - **The typescript-eslint rule library uses the 6.x API.** Oxlint itself does not need TypeScript, but the
   `@typescript-eslint/eslint-plugin` rules its plugins load (a root dev dependency, ADR-310) do not support TS 7.0
-  (typescript-eslint#10940). Bumping the plain `typescript` dependency to 7.0.2 breaks those rules **repo-wide**
+  (typescript-eslint#10940). Bumping the plain `typescript` dependency to 7.1.2 breaks those rules **repo-wide**
   — including the `lint-staged` step in pre-commit, so nobody can commit.
 
 If you need to raise the compiler, raise the `typescript7` alias. Leave
@@ -88,6 +95,10 @@ Related: [`rules/34-gate-economy-and-machine-resources.md`](34-gate-economy-and-
    `runtime-v2-coverage` and `runtime-v2-redis` were skipped for weeks, then a chat change
    woke them and they failed with "Failed to resolve entry for @claw/shared-utilities" (no
    `dist`). Any new `needs.changes`-gated job copies the "Build shared packages" step.
+   Code whose programs exist only in its image (the convert worker: qpdf, poppler, 7zz,
+   ffmpeg) is tested there: a change to it or to `shared-convert` also builds the image, and
+   `image-scan` runs its smoke script inside. A unit test skipped on a runner is not a pass.
+   Only images that ship are built there: a Dockerfile under `scripts/qa/` belongs to a test tool and is left out.
 8. **After `git pull`, stale Prisma clients still need regenerating.** Upstream moved
    `shared-types`, `shared-utilities` and the Prisma schemas; the stale local `dist` and
    Prisma clients made pre-commit typecheck fail in services nobody touched. The hooks now

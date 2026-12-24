@@ -11,7 +11,7 @@ import {
 import type { GeminiRouterAdapter } from '../../adapters/gemini-router.adapter';
 import type { LegacyLocalRouterAdapter } from '../../adapters/legacy-local-router.adapter';
 import type { OllamaCloudRouterAdapter } from '../../adapters/ollama-cloud-router.adapter';
-import { TURN_INTENT_DEADLINE_MS } from '../../constants/turn-intent.constants';
+import { fileUnderstandingSettings } from '../../settings/file-understanding.settings';
 import type { RouterConfigurationRepository } from '../../repositories/router-configuration.repository';
 import type { RouterConfigurationSnapshot } from '../../types/router-chain-resolution.types';
 import type { RouterInferenceResponse } from '../../types/router-inference.types';
@@ -96,6 +96,21 @@ const build = (
 };
 
 describe('TurnIntentManager', () => {
+  it('gates the file part and publishes it when the turn carries a manifest', async () => {
+    const raw = JSON.stringify({
+      intent: 'TEXT',
+      fileFormat: null,
+      confidence: 0.9,
+      file: { action: 'convert', sources: ['ATT1'], outputFormats: ['exe'], language: 'en' },
+    });
+    const { manager } = build([ok(raw)]);
+    const gated = await manager.classify({
+      message: 'exe please',
+      fileManifest: { items: [{ handle: 'ATT1', name: 'a.docx', family: null }] },
+    });
+    expect(gated?.fileIntent).toMatchObject({ action: 'refuse', refusal: 'unsupported' });
+  });
+
   it('parses a valid answer', async () => {
     const { manager } = build([ok(answer('FILE', 0.92, 'pdf'))]);
     const result = await manager.classify({ message: 'make this a pdf', userId: 'u1' });
@@ -135,12 +150,18 @@ describe('TurnIntentManager', () => {
     await expect(manager.classify({ message: 'hello' })).resolves.toBeNull();
   });
 
-  it('uses the short deadline, never above the snapshot budget', async () => {
+  it('waits as long as the settings say, never above the snapshot budget', async () => {
     const { manager, coordinator } = build([ok(answer('TEXT'))]);
     const spy = vi.spyOn(coordinator, 'runValidated');
     await manager.classify({ message: 'hello', userId: 'u1' });
     const options = spy.mock.calls[0]?.[1];
-    expect(options?.totalDeadlineMs).toBe(TURN_INTENT_DEADLINE_MS);
+    expect(options?.totalDeadlineMs).toBe(fileUnderstandingSettings.turnIntentTimeoutMs.default);
+    // The chain is timed for a one-line decision; this answer is longer (live, 2026-12-23).
+    for (const entry of options?.chain ?? []) {
+      expect(entry.attemptTimeoutMs).toBeGreaterThanOrEqual(
+        fileUnderstandingSettings.turnIntentAttemptTimeoutMs.default,
+      );
+    }
     // Metered like a router call: the sender's wallet travels.
     expect(options?.userId).toBe('u1');
 
@@ -167,6 +188,17 @@ describe('TurnIntentManager', () => {
     const again = await manager.classify(request);
     expect(again?.intent).toBe('IMAGE_GENERATE');
     expect(invoke).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks again after a failure: no answer is never remembered', async () => {
+    const { manager, invoke } = build([
+      { ok: false, code: RouterErrorCode.PROVIDER_5XX, safeMessage: 'busy', latencyMs: 250 },
+      ok(answer('IMAGE_GENERATE')),
+    ]);
+    const request = { message: 'ارسم بيت', userId: 'u1' };
+    expect(await manager.classify(request)).toBeNull();
+    expect((await manager.classify(request))?.intent).toBe('IMAGE_GENERATE');
+    expect(invoke).toHaveBeenCalledTimes(2);
   });
 
   it('a cached entry expires after the TTL', async () => {

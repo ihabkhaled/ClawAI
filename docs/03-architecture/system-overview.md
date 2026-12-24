@@ -73,23 +73,24 @@ graph TB
 
 ## Backend Services
 
-| #   | Service                 | Port | Database                    | Purpose                                                                  |
-| --- | ----------------------- | ---- | --------------------------- | ------------------------------------------------------------------------ |
-| 1   | auth-service            | 4001 | PG `claw_auth`              | JWT authentication, RBAC, user management, sessions                      |
-| 2   | chat-service            | 4002 | PG `claw_chat`              | Threads, messages, context assembly, LLM execution, SSE                  |
-| 3   | connector-service       | 4003 | PG `claw_connectors`        | Cloud provider management, API key encryption, health checks, model sync |
-| 4   | routing-service         | 4004 | PG `claw_routing`           | Intelligent routing (7 modes), policies, decision recording              |
-| 5   | memory-service          | 4005 | PG `claw_memory` (pgvector) | Memory extraction, CRUD, context packs, semantic retrieval               |
-| 6   | file-service            | 4006 | PG `claw_files`             | File upload, chunking, download, scanning                                |
-| 7   | audit-service           | 4007 | MongoDB `claw_audit`        | Audit events, usage ledger                                               |
-| 8   | ollama-service          | 4008 | PG `claw_ollama`            | Local model management, catalog, pull jobs, generation proxy             |
-| 9   | health-service          | 4009 | None                        | Aggregates health from downstream services                               |
-| 10  | client-logs-service     | 4010 | MongoDB `claw_client_logs`  | Frontend log ingestion (TTL 30d)                                         |
-| 11  | server-logs-service     | 4011 | MongoDB `claw_server_logs`  | Backend log aggregation (TTL 30d)                                        |
-| 12  | image-service           | 4012 | PG `claw_images`            | Image generation (DALL-E, Gemini, local runtimes)                        |
-| 13  | file-generation-service | 4013 | PG `claw_file_generations`  | File export (PDF/DOCX/CSV/HTML/MD/TXT/JSON)                              |
-| 14  | workspace-service       | 4014 | PG `claw_workspace`         | Workspace connectors, sync, search, objects, actions                     |
-| 15  | agent-service           | 4015 | PG `claw_agent`             | Desktop agent sessions, command approvals, repos, file events            |
+| #   | Service                 | Port | Database                    | Purpose                                                                                                                                                      |
+| --- | ----------------------- | ---- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | auth-service            | 4001 | PG `claw_auth`              | JWT authentication, RBAC, user management, sessions                                                                                                          |
+| 2   | chat-service            | 4002 | PG `claw_chat`              | Threads, messages, context assembly, LLM execution, SSE                                                                                                      |
+| 3   | connector-service       | 4003 | PG `claw_connectors`        | Cloud provider management, API key encryption, health checks, model sync                                                                                     |
+| 4   | routing-service         | 4004 | PG `claw_routing`           | Intelligent routing (7 modes), policies, decision recording                                                                                                  |
+| 5   | memory-service          | 4005 | PG `claw_memory` (pgvector) | Memory extraction, CRUD, context packs, semantic retrieval                                                                                                   |
+| 6   | file-service            | 4006 | PG `claw_files`             | File upload, chunking, download, scanning                                                                                                                    |
+| 7   | audit-service           | 4007 | MongoDB `claw_audit`        | Audit events, usage ledger                                                                                                                                   |
+| 8   | ollama-service          | 4008 | PG `claw_ollama`            | Local model management, catalog, pull jobs, generation proxy                                                                                                 |
+| 9   | health-service          | 4009 | None                        | Aggregates health from downstream services                                                                                                                   |
+| 10  | client-logs-service     | 4010 | MongoDB `claw_client_logs`  | Frontend log ingestion (TTL 30d)                                                                                                                             |
+| 11  | server-logs-service     | 4011 | MongoDB `claw_server_logs`  | Backend log aggregation (TTL 30d)                                                                                                                            |
+| 12  | image-service           | 4012 | PG `claw_images`            | Image generation (DALL-E, Gemini, local runtimes)                                                                                                            |
+| 13  | file-generation-service | 4013 | PG `claw_file_generations`  | New files from text: documents, charts, projects, translations                                                                                               |
+| 14  | workspace-service       | 4014 | PG `claw_workspace`         | Workspace connectors, sync, search, objects, actions                                                                                                         |
+| 15  | agent-service           | 4015 | PG `claw_agent`             | Desktop agent sessions, command approvals, repos, file events                                                                                                |
+| 23  | convert-worker          | 4023 | None                        | Converts existing files; reachable from file-service only ([ADR-317](../13-adr/adr-317-file-service-is-the-only-caller-of-an-isolated-conversion-worker.md)) |
 
 Services 16-21 (research, llamacpp, payment, threads, thread-generation and **plugin**) are listed in [services-index.md](../04-backend/services-index.md). `plugin-service` (4021, PostgreSQL `claw_plugin`) owns the plugin and MCP catalog, installs, tool consent and write-only credentials.
 
@@ -115,6 +116,7 @@ Each service owns its database exclusively. No cross-database queries.
 | claw_workspace        | workspace-service       | WorkspaceConnector, WorkspaceSyncRun, WorkspaceObject, WorkspaceAction                                                             | --         |
 | claw_agent            | agent-service           | AgentSession, TerminalCommand, LocalRepo, FileWatchEvent                                                                           | --         |
 | claw_plugin           | plugin-service          | PluginCatalogEntry, PluginVersion, PluginTool, PluginInstall, PluginToolConsent, PluginCredential, PluginInvocation, PluginSetting | --         |
+| claw_incident         | incident-service        | InstallationKey, IncidentEvent, Incident, IncidentCounter, IncidentConfig, IncidentAudit                                           | --         |
 
 ### MongoDB (3 Databases)
 

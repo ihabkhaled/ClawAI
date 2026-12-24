@@ -2,6 +2,8 @@ import { SHARED_CHAT_DESCRIPTION_MAX_CHARS } from '@/constants/chat-share.consta
 import { BadgeTone } from '@/enums/badge-tone.enum';
 import { ChatShareSafetyStatus, ChatShareVisibility } from '@/enums/chat-share.enum';
 import type { OwnerChatShare } from '@/types/chat-share.types';
+import type { TranslateFunction } from '@/types/i18n.types';
+import { internalProviderLabel, isInternalProvider } from '@/utilities/message-model-label.utility';
 
 /** i18n keys for the visibility badge, keyed by visibility. */
 export function visibilityLabelKey(visibility: ChatShareVisibility): string {
@@ -86,7 +88,11 @@ export function buildShareMetaDescription(source: string | null): string | null 
 export function formatPublicModelLabel(
   providerLabel: string | null,
   modelLabel: string | null,
+  t?: TranslateFunction,
 ): string | null {
+  if (t !== undefined && isInternalProvider(providerLabel)) {
+    return internalProviderLabel(providerLabel, t);
+  }
   if (modelLabel !== null && modelLabel.length > 0) {
     return providerLabel !== null && providerLabel.length > 0
       ? `${providerLabel} · ${modelLabel}`

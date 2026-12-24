@@ -1,6 +1,8 @@
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
 import { fillPluralForms } from '@/utilities/plural-forms.utility';
 
+import { highlightsTiktokAr } from './tiktok/ar';
+
 export const highlightsAr: HighlightsLocaleTranslation = {
   nav: { highlights: 'استوديو اللقطات', adminHighlights: 'إدارة استوديو اللقطات' },
   list: {
@@ -536,6 +538,28 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     pastEnd: 'ينتهي الفيديو الأصلي عند {time}.',
     noOverlap: 'يجب أن تتضمن القصّة الجديدة جزءًا من المقطع الأصلي.',
   },
+  schedule: {
+    whenLabel: 'موعد النشر',
+    now: 'النشر الآن',
+    later: 'جدولة',
+    publicNote: 'تصبح الفيديوهات المجدولة عامة في موعدها.',
+    uploadNote:
+      'تُرفع الفيديوهات الآن وينشرها YouTube في المواعيد المحددة. بعد الرفع، غيّر المواعيد من YouTube Studio. إذا تأخر بدء الرفع، يتأخر موعد النشر معه.',
+    startLabel: 'يصبح أول فيديو عامًا في',
+    timeZone: 'المواعيد بتوقيت منطقتك الزمنية ({zone}).',
+    gapLabel: 'الدقائق بين كل فيديو وآخر',
+    gapHint: 'من 1 إلى {max} دقيقة.',
+    previewTitle: 'مواعيد النشر',
+    previewHint: 'يمكنك تغيير أي موعد. تغيير البداية أو الفاصل يلغي تعديلاتك.',
+    timeLabel: 'موعد نشر {title}',
+    submit: 'رفع وجدولة',
+    startHint: 'بعد {lead} دقيقة من الآن على الأقل، وخلال {days} يومًا على الأكثر.',
+    problems: {
+      noStart: 'اختر تاريخ ووقت البداية.',
+      gapInvalid: 'أدخل الفاصل بعدد صحيح من الدقائق، 1 أو أكثر.',
+      noTime: 'حدّد تاريخًا ووقتًا لكل فيديو.',
+    },
+  },
   publication: {
     upload: 'رفع إلى YouTube',
     uploadAll: 'رفع الكل إلى YouTube',
@@ -556,6 +580,10 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     retryUnknownConfirm: 'ارفع مجددًا',
     retriesAt: 'إعادة المحاولة في {time}',
     uploadedPercent: 'رُفع {percent}%',
+    scheduled: 'مجدول',
+    scheduledFor: 'مجدول في {time}',
+    pauseScheduleHint:
+      'اختيار «خاص» أو «غير مدرج» يوقف الجدولة مؤقتًا، واختيار «عام» من جديد يعيدها.',
     changeVisibility: 'تغيير الظهور قبل بدء الرفع',
     automaticVisibility: 'رفع تلقائي: {visibility}',
     actionError: 'تعذّر تعديل الرفع.',
@@ -600,7 +628,11 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     callbackInvalid: 'رابط تسجيل الدخول هذا غير صالح. ابدأ الربط من جديد.',
     callbackBack: 'العودة إلى استوديو اللقطات',
   },
+  tiktok: highlightsTiktokAr.tiktok,
+  tiktokPrivacy: highlightsTiktokAr.tiktokPrivacy,
+  tiktokStatus: highlightsTiktokAr.tiktokStatus,
   admin: {
+    ...highlightsTiktokAr.admin,
     title: 'إدارة استوديو اللقطات',
     description: 'المفاتيح والحدود والأسعار وتطبيق Google وكل المهام.',
     loading: 'جارٍ التحميل…',
@@ -662,8 +694,15 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     youtubeMaxAccountsPerUser: 'قنوات YouTube التي يمكن للمستخدم الواحد ربطها',
     youtubeOpenPublicationsPerUser:
       'عمليات الرفع إلى YouTube التي قد يتركها المستخدم الواحد قيد الانتظار',
+    youtubeScheduleMaxGapMinutes: 'الرفع المجدول: أقصى عدد دقائق بين فيديوهين',
+    youtubeScheduleMinLeadMinutes: 'الرفع المجدول: أقرب موعد نشر، بالدقائق من الآن',
+    youtubeScheduleLateLeadMinutes:
+      'الرفع المجدول: أخِّر الرفع المتأخر عندما يقترب موعده بهذا القدر (دقائق)',
+    youtubeScheduleMaxDaysAhead: 'الرفع المجدول: أبعد بداية، بالأيام',
     maxSearchesPerJob: 'أقصى عدد من عمليات البحث على الويب لمهمة واحدة',
     candidatesPerClip: 'المرشحون المختارون لكل مقطع مطلوب',
+    providerWordMinMatchPercent:
+      'نسبة الكلمات المطلوب تطابقها قبل الوثوق بتوقيت الكلمات من المزوّد (%)',
     maxCandidates: 'أقصى عدد من المرشحين تختارهم مهمة واحدة',
     deniedPlatforms: 'المنصات المحظورة',
     deniedPlatformsHint: 'أسماء المنصات مفصولة بفواصل.',
@@ -769,6 +808,7 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     defaultPlanOff: 'يجب أن تبقى الخطة الافتراضية متوقفة.',
   },
   errors: {
+    ...highlightsTiktokAr.errors,
     featureDisabled: 'استوديو اللقطات متوقف حاليًا.',
     planNotAllowed: 'خطتك لا تتضمن مهام لقطات جديدة.',
     policyUnavailable: 'تعذّرت قراءة الإعدادات. حاول لاحقًا.',
@@ -839,6 +879,13 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     youtubeDuplicate: 'هذا المقطع مرفوع بالفعل أو بانتظار الرفع إلى هذه القناة.',
     youtubeOutcomeUnknown: 'تعذّر تأكيد الرفع. تحقق من قناتك.',
     youtubeLimit: 'بلغنا حد الرفع في YouTube. ستُعاد المحاولة لاحقًا.',
+    scheduleGapTooLarge: 'لا يمكن أن يزيد الفاصل بين فيديوهين متتاليين على 60 دقيقة.',
+    scheduleGapTooSmall: 'يجب أن تفصل دقيقة واحدة على الأقل بين أي فيديوهين.',
+    scheduleInPast: 'أحد مواعيد النشر في الماضي أو قريب جدًا. اختر وقتًا لاحقًا.',
+    scheduleTooFar: 'تبدأ الجدولة في موعد بعيد جدًا. اختر تاريخًا أقرب.',
+    scheduleNeedsPublic: 'يجب أن تكون الفيديوهات المجدولة عامة.',
+    scheduleTimeTaken:
+      'هناك فيديو آخر على هذه القناة مجدول في غضون دقيقة من أحد هذه المواعيد. اختر وقتًا مختلفًا.',
     youtubeRejected: 'لم يقبل YouTube عملية الرفع.',
     unknown: 'حدث خطأ ما. حاول مجددًا.',
     dailyProbeLimit: 'تحققت من عدد كبير جدًا من روابط الفيديو اليوم. حاول مرة أخرى غدًا.',

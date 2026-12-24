@@ -57,6 +57,26 @@ describe('deriveDependencyResults', () => {
     ]);
   });
 
+  // The conversion worker is on a network only file-service is on: file-service reports it (key `convertWorker`).
+  it('probes the conversion worker through file-service: down and switched off are told apart', () => {
+    const probes = DEPENDENCY_PROBES.filter((probe) => probe.name === 'convert-worker');
+    expect(probes).toEqual([
+      { name: 'convert-worker', source: 'file-service', key: 'convertWorker' },
+    ]);
+    const bodies = (convertWorker: string): Map<string, unknown> =>
+      new Map([['file-service', { status: 'degraded', services: { convertWorker } }]]);
+    expect(deriveDependencyResults(probes, bodies('down'))).toEqual([
+      {
+        name: 'convert-worker',
+        status: ServiceStatus.DOWN,
+        responseTimeMs: null,
+        error: DEPENDENCY_DOWN_ERROR,
+      },
+    ]);
+    expect(deriveDependencyResults(probes, bodies('disabled'))).toEqual([]);
+    expect(deriveDisabledDependencies(probes, bodies('disabled'))).toEqual(['convert-worker']);
+  });
+
   it('reports clamav UP when file-service says up', () => {
     const results = deriveDependencyResults(
       DEPENDENCY_PROBES,

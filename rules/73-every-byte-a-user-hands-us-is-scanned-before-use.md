@@ -59,7 +59,14 @@ signature. They are still listed in the guard, as text-only entries with their c
 7. **Abuse tests, through the real entry point** ([rules/69](69-security-pass-on-every-change.md)): the EICAR test string
    (built at run time, never typed as one literal) is refused; wrong magic bytes for the declared type are refused; a
    zip bomb and a path-traversal entry are refused; the scanner down returns the refusal and stores nothing.
-8. **No waiver without the owner.** Skipping a path "because the file is trusted", "because it is internal" or "because
+8. **A clean file is still opened far from everything of value, and its result is scanned again.** A tool that converts or edits a user's file
+   on request (ffmpeg, poppler, qpdf, tesseract, 7-Zip, an image library) belongs in `claw-convert-worker`: no secret, no database, no
+   internet, and file-service as its only caller. What comes back is scanned and checked before it is stored, because a result can carry
+   what the input hid. Nothing else joins that network (`tools/__tests__/convert-worker-compose.test.mjs`;
+   [skill](../skills/add-a-file-engine-or-format.md)). Unchanged: file-service reading a cleared file for its text, transcript or frames
+   (rule 42), the isolated Highlight worker, and file-generation-service opening Office packages and ZIP projects with its
+   own JavaScript readers, inside size limits.
+9. **No waiver without the owner.** Skipping a path "because the file is trusted", "because it is internal" or "because
    it is small" needs a [rule 25](25-exceptions-and-waivers.md) waiver and a written owner decision. There is none today. Quarantine staging (rule 1) is a defined mechanism, not a waiver.
 
 ## Prohibited patterns

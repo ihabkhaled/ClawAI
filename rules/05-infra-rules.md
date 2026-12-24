@@ -118,7 +118,7 @@ When rebuilding after shared package changes or dependency changes:
 ./scripts/claw.sh stop <service>
 ./scripts/claw.sh rm -f <service>
 docker rmi claw-<service>
-./scripts/claw.sh up -d --build <service>
+./scripts/claw.sh service:rebuild <service>
 ```
 
 **NEVER skip steps.** Just restarting or `--build` alone leaves stale compiled code.
@@ -296,25 +296,8 @@ whole repository — is [rules/23](23-git-commits-hooks-and-release-gates.md#wha
 
 ## Port Assignments
 
-| Service                      | Port |
-| ---------------------------- | ---- |
-| claw-auth-service            | 4001 |
-| claw-chat-service            | 4002 |
-| claw-connector-service       | 4003 |
-| claw-routing-service         | 4004 |
-| claw-memory-service          | 4005 |
-| claw-file-service            | 4006 |
-| claw-audit-service           | 4007 |
-| claw-ollama-service          | 4008 |
-| claw-health-service          | 4009 |
-| claw-client-logs-service     | 4010 |
-| claw-server-logs-service     | 4011 |
-| claw-image-service           | 4012 |
-| claw-file-generation-service | 4013 |
-| claw-agent-service           | 4015 |
-| claw-research-service        | 4016 |
-
-Next available port: **4017**
+One list, with the next free port: [`context/port-and-service-map.md`](../context/port-and-service-map.md). A new service takes that port and
+updates the map in the same change.
 
 ---
 

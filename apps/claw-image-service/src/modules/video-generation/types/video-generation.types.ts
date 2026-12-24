@@ -1,3 +1,5 @@
+import { type Readable } from 'node:stream';
+
 import {
   type PaygFinalizeCalls,
   type PaygFinalizeUsage,
@@ -31,6 +33,8 @@ export type VideoGenerationRecord = {
   model: string;
   durationSeconds: number;
   aspectRatio: string;
+  /** The short side in pixels the clip is filmed at; null means the admin default height. */
+  heightPixels: number | null;
   isAutoMode: boolean;
   /** The file-service id of the image the clip animates; null for text-to-video. */
   sourceFileId: string | null;
@@ -79,6 +83,7 @@ export type CreateVideoGenerationData = {
   model: string;
   durationSeconds: number;
   aspectRatio: string;
+  heightPixels?: number | null;
   isAutoMode: boolean;
   sourceFileId?: string | null;
 };
@@ -95,14 +100,22 @@ export type VideoStartRequest = {
   aspectRatio: string;
   /** Image-to-video: the clip starts from this image. */
   sourceImage?: VideoSourceImage;
+  /** Output height in pixels, the short side (360, 480, 720, 1080, 2160); absent means 720. */
+  heightPixels?: number;
+  /** Pictures of the same character or place; Omni takes at most 6 pictures in all, start picture included. */
+  referenceImages?: VideoSourceImage[];
 };
+
+/** One part of an Omni call's input: text, or a picture as base64. */
+export type OmniInputPart = { type: string; text?: string; data?: string; mime_type?: string };
 
 /** The slice of a Gemini Interactions reply a video needs: `steps[model_output].content[video].data`. */
 export type OmniInteractionResponse = {
+  id?: string;
   status?: string;
   steps?: Array<{
     type?: string;
-    content?: Array<{ type?: string; mime_type?: string; data?: string }>;
+    content?: Array<{ type?: string; mime_type?: string; data?: string; uri?: string }>;
   }>;
 };
 
@@ -122,6 +135,11 @@ export type VideoProviderClient = {
   start: (config: VideoProviderConfig, request: VideoStartRequest) => Promise<string>;
   poll: (config: VideoProviderConfig, operationId: string) => Promise<VideoPollResult>;
   download: (config: VideoProviderConfig, downloadUrl: string) => Promise<Buffer>;
+  /**
+   * The finished clip as a stream, when the provider can give one: it is written to a private file as it
+   * arrives and never held whole. Without it the store step falls back to `download`.
+   */
+  openDownload?: (config: VideoProviderConfig, downloadUrl: string) => Promise<Readable>;
 };
 
 export type VideoSettlement = {
@@ -140,6 +158,16 @@ export type ExecuteVideoInput = {
   durationSeconds: number;
   aspectRatio: string;
   sourceImage?: VideoSourceImage;
+  referenceImages?: VideoSourceImage[];
+  /** The short side in pixels; absent means the admin default height. */
+  heightPixels?: number;
+  /** Set on a restart: skip the vendor start and poll this job. */
+  resumeOperationId?: string;
+  /**
+   * When the hold was taken, as epoch ms, so a restart still knows how long it has been held. Absent on
+   * a first run (now). Absent on a restart: the age is unknown and the hold is finalized, not waited on.
+   */
+  heldSince?: number;
   isCancelled: () => Promise<boolean>;
   /** Called when the provider accepts the job (the operation / request id). */
   onOperation: (operationId: string) => Promise<void>;
@@ -152,6 +180,8 @@ export type ExecuteVideoResult = {
   sizeBytes: number;
   mimeType: string;
   durationSeconds: number;
+  /** The price row the clip was metered on, for example `gemini-omni-1.2-flash@720p`. */
+  priceKey: string;
   latencyMs: number;
   settlement: VideoSettlement;
 };
@@ -159,6 +189,8 @@ export type ExecuteVideoResult = {
 export type VideoStaleJobRecord = {
   id: string;
   paygReservationId: string | null;
+  providerOperationId: string | null;
+  startedAt: Date | null;
 };
 
 export interface VeoStartResponse {

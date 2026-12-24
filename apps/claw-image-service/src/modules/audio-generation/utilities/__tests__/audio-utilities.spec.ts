@@ -30,6 +30,11 @@ describe('audio metering mode', () => {
       'TOKENS',
     );
     expect(audioMeterMode('MUSIC', 'AUDIO_GEMINI', 'lyria-3.5')).toBe('SONG');
+    expect(audioMeterMode('MUSIC', 'AUDIO_GEMINI', 'lyria-4')).toBe('SONG');
+    expect(audioMeterMode('SPEECH', 'AUDIO_XAI', 'grok-tts')).toBe('CHARACTERS');
+    expect(audioMeterMode('SPEECH', 'AUDIO_OPENROUTER', 'elevenlabs/eleven-v4-turbo')).toBe(
+      'CHARACTERS',
+    );
     expect(audioPriceKey(' models/lyria-3.5 ')).toBe('lyria-3.5');
   });
 });
@@ -53,7 +58,9 @@ describe('generateAudioSchema', () => {
   });
 
   it('rejects an unknown provider, a bad kind and an empty prompt', () => {
-    expect(generateAudioSchema.safeParse({ ...base, provider: 'AUDIO_XAI' }).success).toBe(false);
+    expect(generateAudioSchema.safeParse({ ...base, provider: 'AUDIO_UNKNOWN' }).success).toBe(
+      false,
+    );
     expect(generateAudioSchema.safeParse({ ...base, kind: 'VIDEO' }).success).toBe(false);
     expect(generateAudioSchema.safeParse({ ...base, prompt: '  ' }).success).toBe(false);
   });

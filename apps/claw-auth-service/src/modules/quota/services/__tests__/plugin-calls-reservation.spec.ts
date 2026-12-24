@@ -42,7 +42,7 @@ const buildPolicy = (found: PlanFeatureRule | null, used: number) => {
     release: vi.fn(),
   };
   const billing = { findFeatureRule: vi.fn().mockResolvedValue(found) };
-  const policy = new FeaturePolicyService(billing as never, usage as never);
+  const policy = new FeaturePolicyService(billing as never, usage as never, {} as never);
   return { policy, usage, billing };
 };
 
@@ -147,8 +147,8 @@ describe('PLUGIN_CALLS reservation', () => {
       await service.settle('res-1', FeatureSettlement.CONSUME);
       await service.settle('res-2', FeatureSettlement.RELEASE);
 
-      expect(policy.consume).toHaveBeenCalledWith('res-1');
-      expect(policy.release).toHaveBeenCalledWith('res-2');
+      expect(policy.consume).toHaveBeenCalledWith('res-1', {});
+      expect(policy.release).toHaveBeenCalledWith('res-2', {});
     });
   });
 });

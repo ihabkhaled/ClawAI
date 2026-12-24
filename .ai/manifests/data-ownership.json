@@ -49,6 +49,7 @@
         "AbuseSuspension",
         "BannedDeviceMark",
         "CreditFreeAllowanceUsage",
+        "CreditLateSettle",
         "CreditLedgerEntry",
         "CreditPackage",
         "CreditPackageVersion",
@@ -76,6 +77,7 @@
         "SystemSetting",
         "ThreadJobBudget",
         "ThreadJobBudgetCall",
+        "TokenCallCharge",
         "TokenUsageLedger",
         "TunableSetting",
         "TunableSettingHistory",
@@ -106,6 +108,7 @@
         "ChatThread",
         "FileDeliveryRecord",
         "MessageAttachment",
+        "PaygPendingFinalize",
         "PromptTemplate",
         "TunableSetting",
         "TunableSettingHistory",
@@ -140,7 +143,9 @@
       "prismaModels": [
         "FileGeneration",
         "FileGenerationAsset",
-        "FileGenerationEvent"
+        "FileGenerationEvent",
+        "TunableSetting",
+        "TunableSettingHistory"
       ],
       "service": "claw-file-generation-service"
     },
@@ -151,6 +156,7 @@
         "DeletedAccount",
         "File",
         "FileChunk",
+        "PaygPendingFinalize",
         "PublishedArtifact",
         "TranscriptionPlatformCost",
         "TunableSetting",
@@ -167,10 +173,32 @@
         "ImageGeneration",
         "ImageGenerationAsset",
         "ImageGenerationEvent",
+        "PaygPendingFinalize",
+        "TunableSetting",
+        "TunableSettingHistory",
         "VideoGeneration",
-        "VideoGenerationAsset"
+        "VideoGenerationAsset",
+        "VideoProject",
+        "VideoShot"
       ],
       "service": "claw-image-service"
+    },
+    {
+      "database": "postgresql",
+      "mongooseModels": [],
+      "prismaModels": [
+        "FixRequest",
+        "FixSpend",
+        "Incident",
+        "IncidentAudit",
+        "IncidentConfig",
+        "IncidentCounter",
+        "IncidentEvent",
+        "InstallationKey",
+        "TunableSetting",
+        "TunableSettingHistory"
+      ],
+      "service": "claw-incident-service"
     },
     {
       "database": "postgresql",
@@ -200,6 +228,10 @@
         "HighlightSourceFetchDay",
         "HighlightSpendReservation",
         "HighlightStageRun",
+        "HighlightTiktokAccount",
+        "HighlightTiktokAppConfig",
+        "HighlightTiktokPost",
+        "HighlightTiktokSend",
         "HighlightTokenHold",
         "HighlightTombstone",
         "HighlightTranscriptSegment",
@@ -227,7 +259,9 @@
         "LiveTranslation",
         "LiveUsageCharge",
         "LiveUsageMonth",
-        "LiveViewerSession"
+        "LiveViewerSession",
+        "TunableSetting",
+        "TunableSettingHistory"
       ],
       "service": "claw-live-service"
     },
@@ -320,17 +354,24 @@
         "PluginAdminAudit",
         "PluginCatalogEntry",
         "PluginChatConsent",
+        "PluginConnectRequest",
         "PluginConsentRequest",
         "PluginCredential",
         "PluginHostRule",
         "PluginImportAudit",
         "PluginImportDraft",
         "PluginInstall",
+        "PluginInstallTool",
         "PluginInvocation",
+        "PluginOAuthApp",
+        "PluginOAuthAppSlug",
+        "PluginOAuthDiscovery",
         "PluginOAuthState",
+        "PluginRunClaim",
         "PluginSetting",
         "PluginTool",
         "PluginToolConsent",
+        "PluginToolPermission",
         "PluginVersion"
       ],
       "service": "claw-plugin-service"
@@ -462,10 +503,13 @@
         "AiActionPolicy",
         "AutoSuggestRun",
         "DigestSnapshot",
+        "FileDeliveryReceipt",
         "ImplPromptHandoff",
         "SuggestionDeduplication",
         "SuggestionTriggerRule",
         "SyncCadenceDefault",
+        "TunableSetting",
+        "TunableSettingHistory",
         "UserAutomationPreference",
         "UserDigestPreference",
         "UserEmailSignature",

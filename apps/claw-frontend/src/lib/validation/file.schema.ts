@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
-const MAX_FILE_SIZE_BYTES = 52428800;
+// invariant(wire): the same hard cap as file-service MAX_FILE_SIZE; a bigger upload is refused there too.
+export const MAX_UPLOAD_FILE_MB = 50;
+const MAX_FILE_SIZE_BYTES = MAX_UPLOAD_FILE_MB * 1024 * 1024;
 
 export const uploadFileSchema = z.object({
   filename: z
@@ -14,7 +16,7 @@ export const uploadFileSchema = z.object({
   sizeBytes: z
     .number()
     .min(1, 'File must not be empty')
-    .max(MAX_FILE_SIZE_BYTES, 'File must be at most 50 MB'),
+    .max(MAX_FILE_SIZE_BYTES, `File must be at most ${String(MAX_UPLOAD_FILE_MB)} MB`),
 });
 
 export type UploadFileInput = z.infer<typeof uploadFileSchema>;

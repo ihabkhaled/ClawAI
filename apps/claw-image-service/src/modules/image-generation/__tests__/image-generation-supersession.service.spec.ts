@@ -13,12 +13,17 @@ import { ImageFailureCode } from '../../../common/enums';
 import { ImageGenerationStatus } from '../../../generated/prisma';
 import { IMAGE_SUPERSESSION_MAX_HOPS } from '../constants/image-supersession.constants';
 import { imageFailure } from '../adapter.utilities/provider-error.utility';
+import { contentSafetyStub } from '../../content-safety/__tests__/fixtures/content-safety.fixture';
+import { mediaSettingsStub } from './fixtures/media-settings.fixture';
 import { ImageGenerationService } from '../services/image-generation.service';
 import { ImageMediaMetricsService } from '../../metrics/services/image-media-metrics.service';
 import type { ImageExecutionManager } from '../managers/image-execution.manager';
 import type { ImageGenerationEventsService } from '../services/image-generation-events.service';
 import type { ImageGenerationRepository } from '../repositories/image-generation.repository';
-import type { ExecuteImageInput } from '../types/image-generation.types';
+import type {
+  ExecuteImageInput,
+  ImageGenerationAssetRecord,
+} from '../types/image-generation.types';
 import {
   baseRecord,
   buildInMemoryImageRepo,
@@ -72,6 +77,8 @@ describe('ImageGenerationService — supersession, reference reuse and progress'
       { publish } as unknown as ImageGenerationEventsService,
       { publish: busPublish } as unknown as RabbitMQService,
       { assertCanGenerate: vi.fn().mockResolvedValue(undefined) } as never,
+      mediaSettingsStub(),
+      contentSafetyStub(),
       metrics,
     );
   };
@@ -80,7 +87,7 @@ describe('ImageGenerationService — supersession, reference reuse and progress'
     const record = await service.enqueueGeneration({
       prompt: 'a cute cat',
       provider: 'IMAGE_GEMINI',
-      model: 'gemini-2.5-flash-image',
+      model: 'gemini-nano-banana-2.1',
       userId: OWNER,
       isAutoMode: true,
       ...extra,
@@ -118,7 +125,7 @@ describe('ImageGenerationService — supersession, reference reuse and progress'
       await service.enqueueGeneration({
         prompt: 'a cute cat',
         provider: 'IMAGE_GEMINI',
-        model: 'gemini-2.5-flash-image',
+        model: 'gemini-nano-banana-2.1',
         userId: OWNER,
         isAutoMode: false,
       });
@@ -147,6 +154,28 @@ describe('ImageGenerationService — supersession, reference reuse and progress'
       expect(view.supersededById).toBe(successorId);
       expect(view.latest.id).toBe(successorId);
       expect(view.latest.status).toBe(ImageGenerationStatus.COMPLETED);
+    });
+
+    it('gives the owner the stored file of the picture the fallback made, and a stranger a 404', async () => {
+      build();
+      execute.mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce(OK);
+      const rootId = await enqueueAuto();
+      // The stand-in keeps no output assets: what the job stored is put on its row here.
+      const stored = repo.createAsset.mock.calls[0]?.[0] as ImageGenerationAssetRecord;
+      const made = repo.rows.get(stored.generationId) ?? baseRecord();
+      repo.rows.set(made.id, { ...made, assets: [stored] });
+
+      expect(await service.getStoredFileForUser(rootId, OWNER)).toEqual({ fileId: 'file-out' });
+      const error = await captureError(service.getStoredFileForUser(rootId, STRANGER));
+      expect(error.getStatus()).toBe(HttpStatus.NOT_FOUND);
+    });
+
+    it('has no stored file for a picture that never came out', async () => {
+      build();
+      execute.mockRejectedValue(new Error('down'));
+      const rootId = await enqueueAuto();
+
+      expect(await service.getStoredFileForUser(rootId, OWNER)).toEqual({ fileId: null });
     });
 
     it('names the successor ON the FAILED event, so a live listener can switch before it closes', async () => {
@@ -228,7 +257,7 @@ describe('ImageGenerationService — supersession, reference reuse and progress'
       const record = await service.enqueueGeneration({
         prompt: 'a cute cat',
         provider: 'IMAGE_GEMINI',
-        model: 'gemini-2.5-flash-image',
+        model: 'gemini-nano-banana-2.1',
         userId: OWNER,
       });
       await flush();
@@ -387,7 +416,7 @@ describe('ImageGenerationService — supersession, reference reuse and progress'
       const record = await service.enqueueGeneration({
         prompt: 'make it blue',
         provider: 'IMAGE_GEMINI',
-        model: 'gemini-2.5-flash-image',
+        model: 'gemini-nano-banana-2.1',
         userId: OWNER,
         ...REFERENCE,
       });
@@ -410,7 +439,7 @@ describe('ImageGenerationService — supersession, reference reuse and progress'
       const record = await service.enqueueGeneration({
         prompt: 'make it blue',
         provider: 'IMAGE_GEMINI',
-        model: 'gemini-2.5-flash-image',
+        model: 'gemini-nano-banana-2.1',
         userId: OWNER,
         ...REFERENCE,
       });
@@ -429,7 +458,7 @@ describe('ImageGenerationService — supersession, reference reuse and progress'
       const record = await service.enqueueGeneration({
         prompt: 'make it blue',
         provider: 'IMAGE_GEMINI',
-        model: 'gemini-2.5-flash-image',
+        model: 'gemini-nano-banana-2.1',
         userId: OWNER,
         ...REFERENCE,
       });
@@ -465,7 +494,7 @@ describe('ImageGenerationService — supersession, reference reuse and progress'
       const record = await service.enqueueGeneration({
         prompt: 'make it blue',
         provider: 'IMAGE_GEMINI',
-        model: 'gemini-2.5-flash-image',
+        model: 'gemini-nano-banana-2.1',
         userId: OWNER,
         referenceImageBase64: BARE_PNG,
         referenceImageMimeType: 'image/jpeg',

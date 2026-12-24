@@ -53,8 +53,8 @@ export const DE_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'Verbinde deine Tools, damit die KI mit ihnen arbeiten kann.',
     },
     [MarketingSceneId.BILLING_PLANS]: {
-      alt: 'Die Abrechnungsseite mit den verfügbaren Tarifen und dem aktuellen Tarif.',
-      caption: 'Klare Tarife, und du siehst immer, welcher aktiv ist.',
+      alt: 'Die Abrechnungsseite mit den Tarifen, ihren Preisen und Limits.',
+      caption: 'Klare Tarife, Preise und Limits nebeneinander.',
     },
     [MarketingSceneId.PLAN_OVERVIEW]: {
       alt: 'Die Tarifseite zeigt, was dein Tarif enthält und wie viel davon du schon genutzt hast.',
@@ -84,10 +84,6 @@ export const DE_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: 'Eine kurze Produkttour-Karte auf der Chat-Seite, die auf eine Funktion zeigt.',
       caption: 'Eine kurze Tour zeigt dir alles.',
     },
-    [MarketingSceneId.DASHBOARD]: {
-      alt: 'Das ClawAI-Dashboard mit einem Überblick über deine letzte Aktivität und Nutzung.',
-      caption: 'Dein Arbeitsbereich auf einen Blick.',
-    },
     [MarketingSceneId.OBSERVABILITY_CONSUMPTION]: {
       alt: 'Die Observability-Ansicht für Administratoren im Tab „Verbrauch“, mit Diagrammen zur Nutzung der Modelle.',
       caption: 'Administratoren sehen den Verbrauch in Diagrammen.',
@@ -95,10 +91,6 @@ export const DE_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
     [MarketingSceneId.MOBILE_CHAT]: {
       alt: 'Eine ClawAI-Chat-Unterhaltung auf einem Smartphone-Bildschirm.',
       caption: 'Derselbe Chat, auf deinem Smartphone.',
-    },
-    [MarketingSceneId.MOBILE_DASHBOARD]: {
-      alt: 'Das ClawAI-Dashboard auf einem Smartphone-Bildschirm.',
-      caption: 'Dein Dashboard passt auch auf einen kleinen Bildschirm.',
     },
     [MarketingSceneId.LINKS_WATCHED_VIDEO]: {
       alt: 'Ein ClawAI-Chat mit eingefügtem YouTube-Link zu einem NASA-Video über Finsternisse, Vorschaubild und Länge, einem Arbeitsprotokoll vom Lesen, Herunterladen und Transkribieren und einer Antwort, die die Animationen mit Zeitangaben beschreibt.',
@@ -109,6 +101,15 @@ export const DE_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: 'Ein ClawAI-Chat mit eingefügtem YouTube-Link und einer Zusammenfassung mit Zeitmarken zur Mondfinsternis, die sagt, dass das Video nicht heruntergeladen wurde und der Text aus Transkript und Beschreibung stammt.',
       caption:
         'Eine Zusammenfassung kann aus Untertiteln und Beschreibung entstehen, ohne Download.',
+    },
+    [MarketingSceneId.FILES_CONVERTED]: {
+      alt: 'Ein ClawAI-Chat, in dem zwei PDF-Dateien an die Anfrage „merge both“ angehängt sind; die Antwort ist eine fertige PDF-Datei mit den Schaltflächen Öffnen und Herunterladen.',
+      caption: 'Hänge zwei PDFs an, bitte um das Zusammenfügen und erhalte eine Datei.',
+    },
+    [MarketingSceneId.FILES_SCAN_TO_SHEET]: {
+      alt: 'Ein ClawAI-Chat, in dem das Foto einer gedruckten Tabelle an die Anfrage „to excel“ angehängt ist; die Antwort ist die fertige Tabelle mit einer Schaltfläche Herunterladen und einem Hinweis auf die zu prüfenden Zellen.',
+      caption:
+        'Fotografiere eine Tabelle, bitte um Excel und sieh, welche Zellen du prüfen solltest.',
     },
   },
 };

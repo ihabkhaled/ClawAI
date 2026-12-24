@@ -267,6 +267,8 @@ export type {
   HighlightPublicationListResponse,
   HighlightPublicationView,
   HighlightPublicationVisibilityRequest,
+  HighlightPublishSchedule,
+  HighlightPublishScheduleTime,
   HighlightRetryPublicationRequest,
 } from './highlight-publication.type';
 export type {
@@ -278,6 +280,20 @@ export type {
   HighlightYoutubeVideosResponse,
   HighlightYoutubeVideoView,
 } from './highlight-youtube.type';
+export type {
+  HighlightAdminTiktokAppUpdateRequest,
+  HighlightAdminTiktokAppView,
+  HighlightCreateTiktokPostsRequest,
+  HighlightTiktokAccountsResponse,
+  HighlightTiktokAccountView,
+  HighlightTiktokCreatorInfoResponse,
+  HighlightTiktokLimits,
+  HighlightTiktokOauthCompleteRequest,
+  HighlightTiktokOauthStartResponse,
+  HighlightTiktokPostClip,
+  HighlightTiktokPostListResponse,
+  HighlightTiktokPostView,
+} from './highlight-tiktok.type';
 export type {
   HighlightCategoryPackView,
   HighlightConfigResponse,
@@ -330,3 +346,22 @@ export type {
   MediaLinkFetchRequest,
   MediaLinkFetchResponse,
 } from './media-link.type';
+export type {
+  DeliverFileRequest,
+  DeliverFileResponse,
+  DeliveredFileOutput,
+  DeliverRenderContent,
+  DeliverResize,
+  FileSlotKey,
+  FileSlotLimit,
+} from './link-file.type';
+export type {
+  ConnectionToolView,
+  ConnectionView,
+  InstallToolsOutcome,
+  PlatformPublishOutcomeKind,
+  PlatformPublishResult,
+  PlatformPublishRow,
+  PluginConnectionPermission,
+  PluginConnectionRisk,
+} from './plugin-connections.type';

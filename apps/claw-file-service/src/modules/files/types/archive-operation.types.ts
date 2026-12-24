@@ -4,8 +4,10 @@ import type {
   ArchiveOutputFormat,
   ArchiveOutputProtection,
   ArchiveResultCode,
+  FileSlotLimit,
 } from '@claw/shared-types';
 import type { ArchiveFormat } from '../../../common/enums/archive-format.enum';
+import type { FileSlotReservation } from './file-slot.types';
 import type { ArchiveEntryHeader } from './zip-expansion.types';
 
 /** An archive on disk about to be probed for a lock. */
@@ -33,10 +35,16 @@ export type ArchiveOperationRequest = {
   protection: ArchiveOutputProtection;
   /** Only for `ArchiveOutputProtection.PASSWORD`. */
   outputPassword?: string;
-  /** Absent: ZIP, and a single extracted file is handed back as it is. */
+  /** Absent: ZIP, and a few extracted files are handed back as they are. */
   format?: ArchiveOutputFormat;
   /** Protect a ZIP with ZipCrypto, which Windows Explorer opens, instead of AES-256. */
   windowsCompatible?: boolean;
+  /** UNLOCK also says which files are inside. */
+  withFiles?: boolean;
+  /** EXTRACT hands back only these files of the archive. */
+  only?: readonly string[];
+  /** The daily slot of this file; see `FileSlotJob`. */
+  reservation?: FileSlotReservation | null;
 };
 
 /** One format the service can create. */
@@ -59,6 +67,9 @@ export type ArchiveSkippedFile = {
   status: string;
 };
 
+/** A stored file, as chat names it. */
+export type ArchiveNamedFile = { fileId: string; filename: string };
+
 export type ArchiveOutputFile = {
   fileId: string;
   filename: string;
@@ -66,6 +77,8 @@ export type ArchiveOutputFile = {
   encrypted: boolean;
   /** Protected with ZipCrypto, which can be broken. */
   weakEncryption: boolean;
+  /** The files after this one, when the archive was taken apart instead of packed again. */
+  others?: ArchiveNamedFile[];
 };
 
 export type ArchiveOperationResult = {
@@ -83,6 +96,10 @@ export type ArchiveOperationResult = {
   /** True when the source archive is password-protected. */
   sourceLocked: boolean;
   output?: ArchiveOutputFile;
+  /** What an opened archive holds, for UNLOCK asked with `withFiles`. */
+  files?: ArchiveNamedFile[];
+  /** The plan allows no more files now; read it before `code`. */
+  planLimit?: FileSlotLimit;
 };
 
 /** The columns `findArchiveState` reads. */
@@ -92,6 +109,8 @@ export type ArchiveStateRow = {
   mimeType: string;
   ingestionStatus: FileIngestionStatus;
   extractionError: string | null;
+  extractionMetadata: unknown;
+  storagePath: string;
 };
 
 /** An archive built in staging, valid only while its consumer runs. */

@@ -58,15 +58,15 @@ bug of 2026-05-10), keep that original date.
 
 - [Thread generation recovery](2026-10-27-thread-generation-recovery.md) — production retry and fallback lessons.
 - [Known Pitfalls](known-pitfalls.md) — the recurring traps (SSE, polling-on-error,
-  authed SSE, i18n, FE/BE type mirroring, `localeCompare`).
+  authed SSE, i18n, FE/BE type mirroring, `localeCompare`, two copies of one library).
 - [Architecture Decisions](architecture-decisions.md)
-- [Testing Strategy](testing-strategy.md)
+- [Testing Strategy](testing-strategy.md) — includes the contract test between real services (2026-12-22).
 - [Frontend Patterns](frontend-patterns.md)
 - [Backend Patterns](backend-patterns.md)
 - [Authentication Lessons](authentication-lessons.md)
 - [Authorization Lessons](authorization-lessons.md)
 - [RabbitMQ Lessons](rabbitmq-lessons.md)
-- [Database Lessons](database-lessons.md)
+- [Database Lessons](database-lessons.md) — includes why a new enum value blocks a rollback (2026-12-22).
 - [Deployment Lessons](deployment-lessons.md)
 - [Observability Lessons](observability-lessons.md)
 - [Documentation Lessons](documentation-lessons.md)

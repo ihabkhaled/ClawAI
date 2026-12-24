@@ -1,8 +1,6 @@
-import {
-  MARKDOWN_LINE_BREAK_SPLIT,
-  MARKDOWN_TABLE_FORMULA_START,
-  MARKDOWN_TABLE_PLAIN_NUMBER,
-} from '@/constants/markdown-table.constants';
+import { csvSafeCell } from '@claw/shared-types';
+
+import { MARKDOWN_LINE_BREAK_SPLIT } from '@/constants/markdown-table.constants';
 import { CSV_BYTE_ORDER_MARK } from '@/constants/observability-pages.constants';
 import type { ShortenedTable, ShortenedTableLabels } from '@/types/markdown-table.types';
 import { splitTableCells } from '@/utilities/markdown-table-cells.utility';
@@ -13,9 +11,7 @@ import { splitTableCells } from '@/utilities/markdown-table-cells.utility';
  */
 export function markdownTableCsvCell(cell: string): string {
   const text = cell.trim().replaceAll('\\|', '|');
-  const isFormula =
-    MARKDOWN_TABLE_FORMULA_START.test(text) && !MARKDOWN_TABLE_PLAIN_NUMBER.test(text);
-  return `"${(isFormula ? `'${text}` : text).replaceAll('"', '""')}"`;
+  return `"${csvSafeCell(text).replaceAll('"', '""')}"`;
 }
 
 function tableToCsvLines(source: string): string[] {

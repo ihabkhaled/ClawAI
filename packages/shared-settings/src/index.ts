@@ -76,7 +76,7 @@ export type {
   SettingUpdateInput,
   SettingUpsertInput,
 } from './types/setting-store.types';
-export { defineRegistry } from './utilities/define-registry.utility';
+export { combineRegistries, defineRegistry } from './utilities/define-registry.utility';
 export { defineSetting } from './utilities/define-setting.utility';
 export { defaultHashOf, describeDrift, planSeed } from './utilities/plan-seed.utility';
 export { hashSettingText } from './utilities/setting-hash.utility';

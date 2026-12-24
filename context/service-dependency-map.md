@@ -19,7 +19,9 @@ Every service imports `@claw/shared-constants`, `@claw/shared-types`,
 `@claw/shared-utilities`. Additions:
 
 - **`@claw/shared-rabbitmq`** — all services except `health`.
-- **`@claw/shared-entitlements`** — audit, chat, connector, file, llamacpp,
+- **`@claw/shared-convert`** — file and convert-worker only (settings, limits and wire format of a job).
+- **`@claw/shared-output-verify`** — file and file-generation (the last check of a finished file).
+- **`@claw/shared-entitlements`** — audit, chat, connector, file, file-generation, llamacpp,
   memory, ollama, payment, plugin, research, routing, server-logs, workspace.
 - **security-watchdog** uses `@claw/shared-constants`, `shared-types` and `shared-utilities` only, its own MongoDB, and verifies the
   admin JWT locally with `JWT_SECRET`. Callers: nginx (the four dashboard endpoints) and health-service (`/api/v1/health`).
@@ -62,31 +64,42 @@ consumes `message.routed`** to continue execution.
 Services expose `/internal/*` endpoints (service-token protected) for
 synchronous data other services need at request time:
 
-| Caller            | Callee            | Endpoint (purpose)                                                                           |
-| ----------------- | ----------------- | -------------------------------------------------------------------------------------------- |
-| chat              | memory            | `/internal/memories/retrieve` (retrieval bundle)                                             |
-| chat              | memory            | context-pack items for assembly                                                              |
-| chat              | file              | `/internal/files/:id/content`, `/chunks` (attachments)                                       |
-| chat              | connector         | `/internal/connectors/config`, `/models-snapshot`                                            |
-| chat              | auth              | `/internal/quota/reserve`/`finalize`/`release`                                               |
-| image             | file              | `/internal/files/store-image`                                                                |
-| routing           | connector         | `/internal/connectors/models-snapshot`                                                       |
-| routing           | llamacpp          | `/internal/llamacpp/loaded-snapshot`                                                         |
-| routing           | ollama            | installed models (dynamic router prompt)                                                     |
-| workspace         | chat              | `/internal/chat/generate`, `/internal/chat/threads/seeded`                                   |
-| thread-generation | chat              | `/internal/thread-snapshots/:threadId` (owner-checked source snapshot)                       |
-| thread-generation | research          | `/internal/research/runs` (versioned evidence bundle)                                        |
-| thread-generation | routing           | `/internal/router-models/context-window/:provider/:model`                                    |
-| thread-generation | auth              | `/internal/threads/budgets/reserve`, `/close` (existing entitlement cap)                     |
-| thread-generation | chat              | `/internal/chat/generate` (budget-bound provider calls)                                      |
-| threads           | thread-generation | `/internal/threads/generations`, owner-state and cancel                                      |
-| threads           | auth              | `/internal/users/public-profiles`, `/internal/users/by-username/:username` (names, mentions) |
-| workspace         | file-gen / image  | `/internal/file-generations/generate`, `/internal/images/generate`                           |
-| agent             | chat              | `/internal/agent/terminal/seed-command`                                                      |
-| payment           | auth              | `/internal/plans/*`, `/internal/billing-metrics/provider-costs`                              |
-| auth              | payment           | `/internal/payments/users/:userId/entitlement`                                               |
-| plugin            | auth              | `/internal/users/:id/entitlements` (via `@claw/shared-entitlements`)                         |
-| health            | all               | `/health` aggregation                                                                        |
+| Caller                      | Callee            | Endpoint (purpose)                                                                                              |
+| --------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------- |
+| chat                        | memory            | `/internal/memories/retrieve` (retrieval bundle)                                                                |
+| chat                        | memory            | context-pack items for assembly                                                                                 |
+| chat                        | file              | `/internal/files/:id/content`, `/chunks` (attachments)                                                          |
+| chat                        | connector         | `/internal/connectors/config`, `/models-snapshot`                                                               |
+| chat                        | auth              | `/internal/quota/reserve`/`finalize`/`release`                                                                  |
+| chat                        | file              | `/internal/files/transform` (+ `/capabilities`), `/internal/files/deliver`, `/internal/file-manage/*` (ADR-318) |
+| chat                        | file-generation   | `/internal/file-generations/generate`                                                                           |
+| chat                        | routing           | `/internal/routing/turn-intent` (file request of a lab or Compare send)                                         |
+| chat                        | live              | `/internal/platform-media/deliver` (ADR-320)                                                                    |
+| file                        | convert-worker    | `POST /api/v1/jobs`, `GET /api/v1/health`: plain HTTP, no token, private network, **only caller** (ADR-317)     |
+| file, chat, file-generation | auth              | `/internal/quota/features/reserve`, `/settle` (daily file counts, ADR-319)                                      |
+| file-generation             | file              | `/internal/files/store-image`, `download-internal`, metadata (owner checked by the caller)                      |
+| file-generation             | chat              | `/internal/chat/generate` (document translation)                                                                |
+| live                        | file              | `/internal/files/store-generated-audio`, `/store-generated-video` (no transcription starts)                     |
+| workspace                   | file              | metadata, bytes and `/internal/files/scan` for a delivery (ADR-321)                                             |
+| image                       | file              | `/internal/files/store-image`                                                                                   |
+| routing                     | connector         | `/internal/connectors/models-snapshot`                                                                          |
+| routing                     | llamacpp          | `/internal/llamacpp/loaded-snapshot`                                                                            |
+| routing                     | ollama            | installed models (dynamic router prompt)                                                                        |
+| workspace                   | chat              | `/internal/chat/generate`, `/internal/chat/threads/seeded`                                                      |
+| thread-generation           | chat              | `/internal/thread-snapshots/:threadId` (owner-checked source snapshot)                                          |
+| thread-generation           | research          | `/internal/research/runs` (versioned evidence bundle)                                                           |
+| thread-generation           | routing           | `/internal/router-models/context-window/:provider/:model`                                                       |
+| thread-generation           | auth              | `/internal/threads/budgets/reserve`, `/close` (existing entitlement cap)                                        |
+| thread-generation           | chat              | `/internal/chat/generate` (budget-bound provider calls)                                                         |
+| threads                     | thread-generation | `/internal/threads/generations`, owner-state and cancel                                                         |
+| threads                     | auth              | `/internal/users/public-profiles`, `/internal/users/by-username/:username` (names, mentions)                    |
+| incident                    | auth              | the shared guards' session and access checks (`@claw/shared-auth`, `@claw/shared-entitlements`)                 |
+| workspace                   | file-gen / image  | `/internal/file-generations/generate`, `/internal/images/generate`                                              |
+| agent                       | chat              | `/internal/agent/terminal/seed-command`                                                                         |
+| payment                     | auth              | `/internal/plans/*`, `/internal/billing-metrics/provider-costs`                                                 |
+| auth                        | payment           | `/internal/payments/users/:userId/entitlement`                                                                  |
+| plugin                      | auth              | `/internal/users/:id/entitlements` (via `@claw/shared-entitlements`)                                            |
+| health                      | all               | `/health` aggregation                                                                                           |
 
 Internal endpoints are discovered in `.ai/manifests/api-endpoints.json` (routes
 starting `/internal/`). Inter-service base URLs come from `*_SERVICE_URL` env

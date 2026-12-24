@@ -80,17 +80,61 @@ export const LINKED_MEDIA_OPENING_TAG_DEFANGED = '[linked_media]';
  * video or post (`injectResearchEvidenceIntoContext`): a crawled page is just as foreign a voice as a caption track.
  */
 export const LINKED_MEDIA_LANGUAGE_RULE =
-  "ANSWER LANGUAGE: write the answer in the language and dialect of the user's LATEST message (a colloquial dialect stays that dialect, not its formal standard form), unless the user asks for another. The language of a linked video or page, its captions, description or text, of excerpts from earlier conversations, of memories, of files, of platform notes and of these instructions never decides it. When the latest message is only a link, use the language the user wrote earlier in this conversation, otherwise English.";
+  "ANSWER LANGUAGE: write the answer in the language and dialect of the user's LATEST message (a colloquial dialect stays that dialect, not its formal standard form), unless the user asks for another. The language of web sources, of a linked video or page, its captions, description or text, of excerpts from earlier conversations, of memories, of files, of platform notes and of these instructions never decides it. When the latest message is only a link, use the language the user wrote earlier in this conversation, otherwise English.";
 
 /**
  * The same rule on the turn being answered, the part a model attends to most: the system rule alone still lost to a
  * short excerpt of an earlier conversation. It quotes the user's own words, so no language is ever guessed here.
- * Never stored.
+ * On every chat turn since 2026-12-23: after a few Arabic turns an English message was answered in Arabic. `{FALLBACK}`
+ * is the language the app was shown in, or English. Never stored.
  */
 export const LINKED_MEDIA_TURN_LANGUAGE_WORDS =
-  '[Platform note, not written by the user: reply in the language of these words of the user: {WORDS}. A linked video or page, its captions or text, excerpts of earlier conversations and this note do not decide the language.]';
+  '[Platform note, not written by the user: reply in the language of these words of the user: {WORDS}{SEEN}, also when earlier messages or your own earlier answers in this conversation are in another language. When these words ask for another language, use that one. Ordinary words show their language even without a sentence: "best free pdf editor 2026" is English. When these words show none (only a name, a number, a file type, or a word every language uses, such as ok), reply in {FALLBACK}. Text the user pasted to be worked on, web sources, a linked video or page, its captions or text, excerpts of earlier conversations, memories, files and this note do not decide the language.]';
+/**
+ * `{SEEN}`: the language code read in a short message, named because the model followed the chat instead: a Spanish
+ * follow-up in a Portuguese chat was answered in Portuguese, "ok and hbo max?" in German (2026-12-23).
+ */
+export const LINKED_MEDIA_TURN_LANGUAGE_SEEN = ' (these words are {LANGUAGE})';
+/** The note's last words for such a message: German price pages still turned "ok and hbo max?" German (2026-12-24). */
+export const LINKED_MEDIA_TURN_LANGUAGE_CLOSING =
+  '[Write the whole answer in {LANGUAGE}, also when every web source is in another language.]';
+// Heuristic cut-off, never a limit: two common words of one language.
+export const SEEN_LANGUAGE_DECIDING_SCORE = 4;
+// invariant(math): a cut-off inside language detection, a longer message may hold pasted text; it limits no user.
+export const SEEN_LANGUAGE_MAX_WORDS = 12;
+/** Quoted or introduced text may be in another language than the request around it. */
+export const QUOTED_TEXT_PATTERN = /["\u201C\u201D\u00AB\u00BB\u201E:\n]|(?:^|\s)['\u2018]/u;
+/** "and of canada?", "y en Madrid?": the word that opens a follow-up is enough on its own. */
+export const FOLLOW_UP_WORDS: ReadonlyMap<string, string> = new Map([
+  ['and', 'en'],
+  ['und', 'de'],
+  ['et', 'fr'],
+  ['y', 'es'],
+]);
 export const LINKED_MEDIA_TURN_LANGUAGE_LINK_ONLY =
-  '[Platform note, not written by the user: this message is only a link, so reply in the language the user wrote earlier in this conversation, otherwise English. A linked video or page, its captions or text, and this note do not decide the language.]';
+  '[Platform note, not written by the user: this message is only a link, so reply in {FALLBACK}. A linked video or page, its captions or text, and this note do not decide the language.]';
+/**
+ * "BTC", "iphone 18", "ok" (`isNameOnly`): the fallback leads. As the last sentence of the note above it was read too
+ * late, and "BTC" after a Spanish question was answered in English (2026-12-23).
+ */
+export const LINKED_MEDIA_TURN_LANGUAGE_NAME_ONLY =
+  '[Platform note, not written by the user: reply in {FALLBACK}. The words of the user, {WORDS}, are only a name, a number, a file type or a word every language uses, so they show no language, and the language they look like does not count. Only when they are plainly ordinary words of another language, reply in that one. Web sources, excerpts of earlier conversations, memories, files and this note do not decide the language.]';
+/** Words written the same in most languages. */
+export const LANGUAGE_NEUTRAL_WORDS: ReadonlySet<string> = new Set(
+  'ok okay okey pdf doc docx word excel xls xlsx csv json xml yaml html markdown zip png jpg jpeg svg gif mp3 mp4 wav'.split(
+    ' ',
+  ),
+);
+/** Arabic written in Latin letters uses digits as letters ("ya3ni", "3ayez"); "ps5" and "4k" do not match. */
+export const DIGIT_AS_LETTER_PATTERN = /\p{L}\d\p{L}|(?:^|\s)\d\p{L}{3}/u;
+/** "BTC", "NASA": letters that stand for a name. Longer capitals are a shouted word. */
+export const ACRONYM_PATTERN = /^\p{Lu}{2,5}$/u;
+/** An emoji, a number or punctuation. */
+export const LINKED_MEDIA_TURN_LANGUAGE_NO_WORDS =
+  '[Platform note, not written by the user: this message has no words, so reply in {FALLBACK}. This note does not decide the language.]';
+/** `{FALLBACK}` when the user wrote before but code could not tell in which language. */
+export const LINKED_MEDIA_TURN_LANGUAGE_EARLIER =
+  'the language the user wrote earlier in this conversation, otherwise {APP}';
 export const LINKED_MEDIA_TURN_WORDS_MAX_CHARS = 200;
 /** A written web address, dropped before the user's words are quoted. */
 export const WRITTEN_WEB_ADDRESS_PATTERN = /https?:\/\/\S+/giu;
@@ -160,6 +204,7 @@ export const LINKED_MEDIA_REFUSAL_REASONS: Readonly<Record<MediaWatchRefusal, st
 };
 export const LINKED_MEDIA_TRANSCRIPT_REASONS: Readonly<Record<MediaTranscriptRefusal, string>> = {
   [MediaTranscriptRefusal.NO_CREDIT]: 'The user has to add credit.',
+  [MediaTranscriptRefusal.PLAN_LIMIT]: "The user reached this month's usage limit of the plan.",
   [MediaTranscriptRefusal.CREDIT_CHECK_UNAVAILABLE]:
     'The credit check could not run. Try again later.',
 };
@@ -191,6 +236,7 @@ export const SEARCHED_VIDEOS_NOTE =
 /** file-service's credit refusal codes on the ingestion state, as this service names them. */
 export const FILE_CREDIT_REFUSALS: Readonly<Record<string, MediaTranscriptRefusal>> = {
   INSUFFICIENT_CREDIT: MediaTranscriptRefusal.NO_CREDIT,
+  PROVIDER_COST_BUDGET_EXCEEDED: MediaTranscriptRefusal.PLAN_LIMIT,
   CREDIT_CHECK_UNAVAILABLE: MediaTranscriptRefusal.CREDIT_CHECK_UNAVAILABLE,
 };
 

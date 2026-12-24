@@ -4,7 +4,10 @@ import { PaygSurface } from '@claw/shared-types';
 import { RouterErrorCode } from '../../../common/enums';
 import type { RouterProvider } from '../../../generated/prisma';
 import { ROUTER_MAX_OUTPUT_TOKENS } from '../constants/router-adapter.constants';
-import { MAX_STRUCTURED_OUTPUT_REPAIRS } from '../constants/router-error.constants';
+import {
+  MAX_STRUCTURED_OUTPUT_REPAIRS,
+  OVERLOAD_ROUTER_ERRORS,
+} from '../constants/router-error.constants';
 import type {
   RouterChainEntryInput,
   RouterCoordinatorOptions,
@@ -38,7 +41,8 @@ import {
  * - a malformed answer earns exactly one stricter re-ask, then the chain moves on;
  * - a decision naming an ineligible deployment is refused, never trusted;
  * - low confidence is a distinct outcome from provider failure;
- * - cancellation, budget and policy stop the walk instead of routing around it.
+ * - cancellation and policy stop the walk instead of routing around it;
+ * - a refused credit hold skips that provider only: a free model may still answer.
  */
 @Injectable()
 export class RouterInferenceCoordinatorManager {
@@ -86,18 +90,26 @@ export class RouterInferenceCoordinatorManager {
     const state: RouterWalkState = {
       attempts: [],
       quarantined: [],
-      skippedProviders: new Set<RouterProvider>(),
+      skippedProviders: new Map<RouterProvider, RouterErrorCode>(),
       lastCode: RouterErrorCode.UNKNOWN,
       deadlineAt: now() + options.totalDeadlineMs,
     };
 
     const ordered = [...options.chain].sort((left, right) => left.order - right.order);
 
-    for (const entry of ordered) {
-      if (state.skippedProviders.has(entry.provider)) {
+    // The siblings of an overloaded model go to the end of the walk instead of being lost.
+    const queue = [...ordered];
+    const waited = new Set<RouterChainEntryInput>();
+    for (const entry of queue) {
+      const failedWith = state.skippedProviders.get(entry.provider);
+      if (failedWith !== undefined && !waited.has(entry)) {
         this.logger.debug(
           `run: skipping entry ${String(entry.order)} - provider ${entry.provider} already failed`,
         );
+        if (OVERLOAD_ROUTER_ERRORS.has(failedWith)) {
+          waited.add(entry);
+          queue.push(entry);
+        }
         continue;
       }
       if (state.attempts.length >= options.maxAttempts || now() >= state.deadlineAt) {
@@ -205,7 +217,7 @@ export class RouterInferenceCoordinatorManager {
         }
 
         if (shouldSkipProvider(response.code)) {
-          state.skippedProviders.add(entry.provider);
+          state.skippedProviders.set(entry.provider, response.code);
         }
         return { ok: false, stop: false };
       }
@@ -296,8 +308,9 @@ export class RouterInferenceCoordinatorManager {
     if (hold === null) {
       // FAILS CLOSED. Exhausted credit and an unreachable auth-service are
       // treated alike on purpose: neither is a licence to spend a provider's
-      // money unbounded. BUDGET_EXCEEDED is REQUEST-scoped, so the walk stops
-      // and `tryCloudRouting` returns null, which drops AUTO mode to the local
+      // money unbounded. BUDGET_EXCEEDED is PROVIDER-scoped: this provider is
+      // skipped and the next one asks for its own hold. When none is granted,
+      // `tryCloudRouting` returns null, which drops AUTO mode to the local
       // heuristic router instead of refusing the user's message. That is D4
       // exactly: degrade to local, never take the product down.
       return {

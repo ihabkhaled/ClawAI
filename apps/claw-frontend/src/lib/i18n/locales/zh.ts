@@ -19,6 +19,8 @@ import { deepResearchPlanZh } from './deep-research-plan/zh';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessZh } from './feature-access/zh';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
+import { fileStudioZh } from './file-studio/zh';
+import { harnessStageZh } from './harness-stage/zh';
 import { highlightPlansZh } from './highlight-plans/zh';
 import { highlightsZh } from './highlights/zh';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -35,6 +37,8 @@ import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translat
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
 import { platformModelsZh } from './platform-models/zh';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
+import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
+import { PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS } from './plugin-connection-categories-translations';
 import { PLUGIN_CONSENT_TRANSLATIONS } from './plugin-consent-translations';
 import { PLUGIN_IMPORT_TRANSLATIONS } from './plugin-import-translations';
 import { PLUGIN_OAUTH_TRANSLATIONS } from './plugin-oauth-translations';
@@ -70,12 +74,15 @@ import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
+import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
+import { videoProjectZh } from './video-project/zh';
 
 export const zh: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.zh,
   pluginsAdminCatalog: PLUGINS_ADMIN_CATALOG_TRANSLATIONS.zh,
   pluginChat: PLUGIN_CHAT_TRANSLATIONS.zh,
   pluginConsent: PLUGIN_CONSENT_TRANSLATIONS.zh,
+  pluginConnect: PLUGIN_CONNECT_TRANSLATIONS.zh,
   threadTime: THREAD_TIME_TRANSLATIONS.zh,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.zh,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.zh,
@@ -88,6 +95,7 @@ export const zh: TranslationDictionary = {
   pluginImport: PLUGIN_IMPORT_TRANSLATIONS.zh,
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.zh,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.zh,
+  pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.zh,
   featureAccess: featureAccessZh,
   deepResearchPlan: deepResearchPlanZh,
   platformModels: platformModelsZh,
@@ -148,6 +156,7 @@ export const zh: TranslationDictionary = {
     brandName: 'ClawAI',
     brandTagline: '人工智能编排',
     brandVersion: 'ClawAI v{version}',
+    allRightsReserved: '保留所有权利。',
     select: '选择',
     download: '下载',
     noDataAvailable: '无可用数据',
@@ -471,6 +480,7 @@ export const zh: TranslationDictionary = {
   },
   chat: {
     fileLibrary: FILE_LIBRARY_TRANSLATIONS.zh,
+    fileCard: fileStudioZh,
     credit: {
       modelBadge: '消耗额度',
       badgeLabel: '额度',
@@ -703,6 +713,8 @@ export const zh: TranslationDictionary = {
       monthlyTokensTitle: '本月的额度已用完',
       monthlyTokensBody:
         '你本月的 token 额度已用完，将在下月开始时重置，也可以现在升级到更大的套餐。',
+      planUsageTitle: '本月用量已达上限',
+      planUsageBody: '你已达到套餐的本月用量上限，将在下月开始时重置，也可以现在升级到更大的套餐。',
       dailyChatsTitle: '今天开启的对话已达上限',
       dailyChatsBody:
         '你的套餐每天可开启的新对话数量有限。可以在已有对话中继续，或升级到更大的套餐。',
@@ -1211,6 +1223,7 @@ export const zh: TranslationDictionary = {
       dailyTokenLimitExceeded: '您已超出每日令牌限制。',
       weeklyTokenLimitExceeded: '您已超出每周令牌限制。',
       monthlyTokenLimitExceeded: '您已超出每月令牌限制。',
+      planUsageLimitReached: '您已达到套餐的每月用量上限。',
       dailyChatLimitExceeded: '您已超出每日聊天线程限制。',
       dailyMessageLimitExceeded: '您已超出每日消息限制。',
       workspaceConnectionLimitExceeded: '您已达到工作区连接限制。',
@@ -1257,6 +1270,12 @@ export const zh: TranslationDictionary = {
     provenanceLatency: '延迟',
     provenanceInputTokens: '输入令牌',
     provenanceOutputTokens: '输出代币',
+    provenanceRunInputTokens: '输入令牌（整个请求）',
+    provenanceRunOutputTokens: '输出令牌（整个请求）',
+    provenanceRunSteps: '模型步骤数',
+    provenanceLastStepInputTokens: '输入令牌（最后一步，即模型窗口中的内容）',
+    provenanceLastStepOutputTokens: '输出令牌（最后一步）',
+    provenanceRunNote: '每一步都会把整段对话重新发送给模型，因此整个请求的总量大于最后一步。',
     provenanceEstimatedCost: '预计费用',
     provenanceRoutingMode: '路由方式',
     provenanceFallbackUsed: '使用后备',
@@ -1303,10 +1322,20 @@ export const zh: TranslationDictionary = {
       paintingOn: '涂抹已开启',
       paintingOff: '涂抹已关闭',
       refusal: {
-        title: '蒙版编辑未应用',
+        title: '未生成任何内容',
         invalid: '蒙版与图片不匹配。请重新绘制后再发送。',
         notSupported:
           '所选模型无法只编辑图片的一部分。请选择支持蒙版的图片编辑模型，或不带蒙版发送。',
+        tooMany: '此模型最多可使用 {max} 张图片。请移除一些后再发送。',
+        tooManyNoMax: '您附加的图片超过了此模型可使用的数量。请移除一些后再发送。',
+        picturesOff: '图片生成目前已关闭。请稍后再试。',
+        contentNotAllowed:
+          '此请求要求我们不制作的内容：涉及真实人物的性内容，或涉及未成年人的性、虐待或剥削内容。',
+        contentCheckUnavailable:
+          '安全检查目前不可用，因此没有开始任何操作，也没有扣费。请稍后再试。',
+        afterResultTitle: '仅完成了您请求的一部分',
+        afterResultUnavailable:
+          '安全检查目前不可用，因此其余部分未开始。已生成的内容见下方。请稍后再试。',
       },
     },
     attachFiles: '附加文件',
@@ -1479,6 +1508,9 @@ export const zh: TranslationDictionary = {
     fileLimitTitle: '今日 AI 文件额度已用完',
     fileLimitBody:
       '今天您已使用套餐中 {limit} 个 AI 文件中的 {used} 个。额度将于明天重置。任何回答仍可下载，升级套餐可提高额度。',
+    fileTaskLimitTitle: '今日文件任务已达上限',
+    fileTaskLimitBody:
+      '你的套餐今天的文件任务已用 {used}/{limit}（转换、压缩和解压文件，不使用 AI）。限额明天重置，更高的套餐可提高限额。',
     exportAnswer: '下载为',
     exportFailed: '无法导出此回答，请重试。',
     expandAnswer: '展开',
@@ -2518,6 +2550,13 @@ export const zh: TranslationDictionary = {
     userUsageCreditsMonth: '月份',
     userUsageCreditsConsumed: '已消耗',
     userUsageCreditsEntries: '账目条数',
+    userUsageCostHeading: '本月提供商成本',
+    userUsageCostSpent: '实际成本',
+    userUsageCostCeiling: '套餐上限',
+    userUsageCostNoCeiling: '无上限',
+    userUsageCostPlan: '套餐：{plan}',
+    userUsageCostNoPlan: '此账户不受任何套餐上限限制。',
+    userUsageCostNote: '自本月 1 日（UTC）起已结算的提供商调用。使用用户自有额度支付的调用不计入。',
     userStatisticsGeneratedAt: '统计时间：{timestamp}',
     userSubscriptionAction: '订阅与账单',
     userSubscriptionDialogTitle: '订阅与账单',
@@ -4868,6 +4907,7 @@ export const zh: TranslationDictionary = {
   adminCredit: ADMIN_CREDIT_TRANSLATIONS.zh.admin,
   researchProviderTemplates: RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS.zh,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.zh,
+  harnessStage: harnessStageZh,
   narration: NARRATION_TRANSLATIONS.zh,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.zh,
   researchProviderEdit: RESEARCH_PROVIDER_EDIT_TRANSLATIONS.zh,
@@ -4885,6 +4925,7 @@ export const zh: TranslationDictionary = {
   highlightPlans: highlightPlansZh,
   highlights: highlightsZh,
   speechCosts: speechCostsZh,
+  videoProject: videoProjectZh,
   live: LIVE_TRANSLATIONS.zh,
   mediaUi: MEDIA_UI_TRANSLATIONS.zh,
   smartRouterAdmin: SMART_ROUTER_ADMIN_TRANSLATIONS.zh,
@@ -5046,7 +5087,7 @@ export const zh: TranslationDictionary = {
     form: {
       monthlyFairUseCeiling: '每月合理使用上限（微美元）',
       monthlyFairUseCeilingHelp:
-        '所有服务商（含本地模型）每月总支出的上限，单位为微美元（1,000,000 = $1.00）。留空表示不设上限。此项不是连接器额度——额度在下方按价格比例设定。',
+        '此套餐中单个用户的每月 AI 服务商实际支出上限，单位为微美元（1,000,000 = $1.00）。达到上限的用户即使还有 token 也会被停用到下月。留空表示不设上限。此项不是连接器额度——额度在下方按价格比例设定。',
       paygCreditPercent: '连接器额度比例（基点）',
       paygCreditPercentHelp:
         '本套餐月费中转为连接器额度的比例。3000 = 30%。价格为 $0 的套餐无论比例如何都不会获得额度。',
@@ -5105,6 +5146,10 @@ export const zh: TranslationDictionary = {
       orchestrationLabs: '编排实验室',
       orchestrationLabsHint: '进阶多模型工作流程，每一项还需要为用户角色单独授予对应权限才能使用。',
       unlimitedPlaceholder: '无限',
+      maxFileGenerationsPerDay: '每日 AI 生成文件数',
+      maxFileTransformsPerDay: '每日文件转换与编辑次数',
+      filesPerDayHint: '留空则使用平台默认值。0 表示关闭。',
+      filesPerDayInvalid: '请输入 0 到 100000 的整数，或勾选“无限”。',
       submitting: '保存...',
       submitCreate: '创建计划',
       submitUpdate: '保存更改',
@@ -5495,6 +5540,7 @@ export const zh: TranslationDictionary = {
         IMAGE: '图像',
         VIDEO: '视频',
         FILE_GENERATION: '文件生成',
+        FILE_TRANSFORM: '文件转换与编辑',
         CODING_AGENT: '编码代理',
         WORKSPACE_ACTION: '工作区操作',
         ROUTING: '路由',
@@ -5705,7 +5751,8 @@ export const zh: TranslationDictionary = {
       error: '我们无法加载您的使用情况。',
       empty: '尚未记录使用情况。',
       usedOfLimit: '已使用 {used}，上限 {limit}',
-      usedUnlimited: '{used} 二手',
+      usedUnlimited: '已使用 {used}',
+      refunded: USAGE_REFUND_TRANSLATIONS.zh,
     },
     features: {
       title: '包含的功能',
@@ -5721,6 +5768,7 @@ export const zh: TranslationDictionary = {
       MEMORY: '记忆',
       CONTEXT_PACKS: '上下文包',
       FILE_GENERATION: 'AI 生成的文件',
+      FILE_TRANSFORM: '文件转换与编辑',
       PLUGIN_CALLS: '插件调用',
       THREAD_GENERATION: '已创建的 Thread',
       DEEP_RESEARCH: '深度研究',
@@ -5813,7 +5861,6 @@ export const zh: TranslationDictionary = {
       github: 'GitHub 存储库',
       documentation: '文档',
       getStartedHeading: '开始使用',
-      copyright: '© {year} ClawAI · v{version}',
       socialX: 'X',
       socialLinkedin: '领英',
       socialDiscord: '不和谐',
@@ -6019,7 +6066,7 @@ export const zh: TranslationDictionary = {
       enterprise: {
         eyebrow: '本地优先，私密可控',
         title: '在你自己的硬件上运行',
-        body: 'ClawAI 以 Apache-2.0 许可证开源，可运行在你自己的服务器上，通过 Ollama 或 llama.cpp 提供本地模型，并配有仅本地路由模式，让每个请求都留在你掌控的硬件上。对于组织，我们可以与你一起规划私有部署的范围。',
+        body: 'ClawAI 的源代码可免费使用和自行部署，但不得出售；它可运行在你自己的服务器上，通过 Ollama 或 llama.cpp 提供本地模型，并配有仅本地路由模式，让每个请求都留在你掌控的硬件上。对于组织，我们可以与你一起规划私有部署的范围。',
         point1Title: '在您的服务器上运行',
         point1Body: '部署到您的数据中心或私有云中，由您的团队在防火墙后面进行管理。',
         point2Title: '仅限本地型号',
@@ -6111,7 +6158,8 @@ export const zh: TranslationDictionary = {
         imageName: '图像生成',
         imageDesc: '在您已经参与的对话中描述一个图像，然后将其连同生成它的提示一起返回到线程中。',
         fileGenName: '文件和文档生成',
-        fileGenDesc: '将任何答案导出为 PDF、DOCX、CSV、HTML、Markdown、TXT 或 JSON。',
+        fileGenDesc:
+          '撰写新文件，转换或编辑你已有的文件，或将任何回答导出为 PDF、DOCX、XLSX、PPTX、HTML、Markdown、TXT 或 ZIP。',
       },
       architecture: {
         title: '作为独立服务构建，而不是一个整体',

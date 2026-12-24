@@ -143,6 +143,8 @@ model VideoGeneration {
   model               String
   durationSeconds     Int                   @default(4) @map("duration_seconds")
   aspectRatio         String                @default("16:9") @map("aspect_ratio")
+  /// The short side, in pixels, the clip is filmed at; null means the admin default height.
+  heightPixels        Int?                  @map("height_pixels")
   /// AUTO picked the provider, so a failure may fall through to the next one.
   isAutoMode          Boolean               @default(false) @map("is_auto_mode")
   /// Image-to-video: the file-service id of the image the clip animates.
@@ -221,6 +223,19 @@ model AudioGeneration {
   provider          String
   model             String
   voice             String?
+  /// The vendor, model and voice that really answered. A row made with AUDIO_AUTO keeps that
+  /// provider so a retry walks the list again; these three say who spoke.
+  answeredProvider  String?               @map("answered_provider")
+  answeredModel     String?               @map("answered_model")
+  answeredVoice     String?               @map("answered_voice")
+  /// Speech: a BCP-47 code such as ar-EG (empty: the vendor detects it). Kept so a retry speaks the same way.
+  language          String?
+  /// Speech: speaking speed, 1 is normal.
+  speed             Float?
+  /// Speech: delivery direction. Music: the style words.
+  style             String?
+  /// Music: no vocals.
+  instrumental      Boolean               @default(false)
   /// The container asked for (mp3 or wav).
   format            String                @default("mp3")
   status            AudioGenerationStatus @default(QUEUED)
@@ -262,4 +277,218 @@ model AudioGenerationAsset {
 
   @@index([generationId])
   @@map("audio_generation_assets")
+}
+
+// ─── Durable video project: every step saved, leased, resumable ──────────────
+
+enum VideoProjectStatus {
+  /// Quoted, waiting for the user to press Start. Nothing is held or bought.
+  DRAFT
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+  STOPPED
+}
+
+enum VideoProjectStep {
+  STORYBOARD
+  SHOTS
+  VOICE
+  MUSIC
+  ASSEMBLE
+  CHECK
+  DELIVER
+}
+
+enum VideoProjectKind {
+  FILMED
+  DRAWN
+  MIXED
+}
+
+enum VideoShotKind {
+  FILMED
+  DRAWN
+  PICTURE
+  VOICE
+  MUSIC
+}
+
+enum VideoShotStatus {
+  /// Nothing bought yet.
+  PENDING
+  /// The credit hold is taken, the vendor is not called yet.
+  HELD
+  /// The vendor was called (vendorCalledAt is written BEFORE the call).
+  RUNNING
+  /// The bytes are stored in file-service; the hold is still open.
+  STORED
+  /// The hold is booked. Terminal.
+  SETTLED
+  /// No bytes. The hold was released.
+  FAILED
+  /// Replaced by a drawn scene, or stopped before it was bought. Terminal.
+  SKIPPED
+}
+
+model VideoProject {
+  id                    String             @id @default(cuid())
+  userId                String             @map("user_id")
+  workspaceId           String?            @map("workspace_id")
+  threadId              String?            @map("thread_id")
+  messageId             String?            @map("message_id")
+  assistantMessageId    String?            @map("assistant_message_id")
+  /// Same key from the same user returns the same project (a double tap on Start).
+  idempotencyKey        String?            @map("idempotency_key")
+  status                VideoProjectStatus @default(DRAFT)
+  step                  VideoProjectStep   @default(STORYBOARD)
+  kind                  VideoProjectKind   @default(DRAWN)
+  /// The checked storyboard (MotionSpec) the job runs.
+  spec                  Json
+  shape                 String
+  height                Int
+  fps                   Int
+  targetSeconds         Int                @map("target_seconds")
+  language              String?
+  /// Money is integer micro-dollars.
+  quotedMicroUsd        Int                @default(0) @map("quoted_micro_usd")
+  chargedMicroUsd       Int                @default(0) @map("charged_micro_usd")
+  refundedMicroUsd      Int                @default(0) @map("refunded_micro_usd")
+  platformCostMicroUsd  Int                @default(0) @map("platform_cost_micro_usd")
+  refundReason          String?            @map("refund_reason")
+  quoteExpiresAt        DateTime?          @map("quote_expires_at")
+  confirmedAt           DateTime?          @map("confirmed_at")
+  /// Only the holder of an unexpired lease writes the job.
+  leaseOwner            String?            @map("lease_owner")
+  leaseExpiresAt        DateTime?          @map("lease_expires_at")
+  resumeCount           Int                @default(0) @map("resume_count")
+  assembleAttempts      Int                @default(0) @map("assemble_attempts")
+  stopRequestedAt       DateTime?          @map("stop_requested_at")
+  errorCode             String?            @map("error_code")
+  errorMessage          String?            @map("error_message")
+  outputFileId          String?            @map("output_file_id")
+  outputMs              Int?               @map("output_ms")
+  /// Kept shots are deleted after this moment (media.video.shotKeepDays).
+  shotsKeepUntil        DateTime?          @map("shots_keep_until")
+  startedAt             DateTime?          @map("started_at")
+  completedAt           DateTime?          @map("completed_at")
+  /// What the card shows as the title (the storyboard's own words, cleaned).
+  title                 String?
+  /// Who pays: PLAN_FREE_COUNT (the platform, one drawn video a month on Free), CREDIT or NONE (nothing to pay). Set when the project is made.
+  payer                 String?
+  /// What the vendors billed us for every shot, charged to the user or not.
+  vendorCostMicroUsd    Int                @default(0) @map("vendor_cost_micro_usd")
+  /// The end card (Free only).
+  endCard               Boolean            @default(false) @map("end_card")
+  captions              Boolean            @default(false)
+  /// A retry makes a new draft from this project.
+  retryOfId             String?            @map("retry_of_id")
+  createdAt             DateTime           @default(now()) @map("created_at")
+  updatedAt             DateTime           @updatedAt @map("updated_at")
+
+  shots VideoShot[]
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, createdAt])
+  @@index([status, leaseExpiresAt])
+  @@index([userId, status])
+  @@index([shotsKeepUntil])
+  @@index([assistantMessageId])
+  @@map("video_projects")
+}
+
+model VideoShot {
+  id                   String          @id @default(cuid())
+  projectId            String          @map("project_id")
+  userId               String          @map("user_id")
+  /// The scene id inside the storyboard.
+  sceneId              String          @map("scene_id")
+  position             Int
+  kind                 VideoShotKind
+  status               VideoShotStatus @default(PENDING)
+  provider             String?
+  model                String?
+  /// Price row used, for example "model@720p".
+  priceKey             String?         @map("price_key")
+  seconds              Int             @default(0)
+  height               Int?
+  prompt               String?
+  referenceFileIds     String[]        @default([]) @map("reference_file_ids")
+  /// The open auth hold of this step; null once settled or released.
+  holdReservationId    String?         @map("hold_reservation_id")
+  holdExpiresAt        DateTime?       @map("hold_expires_at")
+  vendorCalledAt       DateTime?       @map("vendor_called_at")
+  providerOperationId  String?         @map("provider_operation_id")
+  attempts             Int             @default(0)
+  remakes              Int             @default(0)
+  /// Which vendor of the ladder this shot is on (0 = the first).
+  rung                 Int             @default(0)
+  quotedMicroUsd       Int             @default(0) @map("quoted_micro_usd")
+  chargedMicroUsd      Int             @default(0) @map("charged_micro_usd")
+  /// What the vendor billed us for this shot, charged to the user or not.
+  vendorCostMicroUsd   Int             @default(0) @map("vendor_cost_micro_usd")
+  outputFileId         String?         @map("output_file_id")
+  outputBytes          Int?            @map("output_bytes")
+  outputMs             Int?            @map("output_ms")
+  keepUntil            DateTime?       @map("keep_until")
+  errorCode            String?         @map("error_code")
+  createdAt            DateTime        @default(now()) @map("created_at")
+  updatedAt            DateTime        @updatedAt @map("updated_at")
+
+  project VideoProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, sceneId, kind])
+  @@index([projectId, position])
+  @@index([userId])
+  @@index([keepUntil])
+  @@index([status, holdExpiresAt])
+  @@map("video_shots")
+}
+
+/// Admin-tunable settings of this service (rule 76, ADR-295, ADR-300). The boot seeder inserts the
+/// registry defaults with ON CONFLICT DO NOTHING; an admin's value is never overwritten. The actor is
+/// an opaque auth-service user id with no foreign key.
+model TunableSetting {
+  id              String   @id @default(cuid())
+  key             String   @unique @db.VarChar(128)
+  value           String   @db.Text
+  version         Int      @default(1)
+  defaultHash     String?  @map("default_hash") @db.VarChar(64)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at")
+  updatedByUserId String?  @map("updated_by_user_id")
+
+  @@map("tunable_settings")
+}
+
+/// Append-only: one row per admin change or reset, written in the change's own transaction.
+model TunableSettingHistory {
+  id          String   @id @default(cuid())
+  key         String   @db.VarChar(128)
+  action      String   @db.VarChar(16)
+  oldValue    String?  @map("old_value") @db.Text
+  newValue    String?  @map("new_value") @db.Text
+  version     Int
+  reason      String   @db.VarChar(500)
+  actorUserId String?  @map("actor_user_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([key, createdAt])
+  @@index([actorUserId])
+  @@map("tunable_setting_history")
+}
+
+// A settle auth-service has not confirmed yet (shared-entitlements PaygFinalizeStore). Written when a settle fails to
+// reach auth-service, read at boot so a restart or deploy cannot lose the charge, deleted when auth books it. Holds the
+// reservation id, the body that was sent (ids and counts only) and the hold: no token, no key, no user id.
+model PaygPendingFinalize {
+  reservationId String   @id @map("reservation_id") @db.VarChar(64)
+  body          String   @db.Text
+  hold          String   @db.Text
+  attempts      Int      @default(0)
+  firstFailedAt DateTime @map("first_failed_at")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("payg_pending_finalizes")
 }

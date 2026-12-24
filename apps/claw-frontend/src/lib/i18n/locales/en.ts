@@ -19,6 +19,8 @@ import { deepResearchPlanEn } from './deep-research-plan/en';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessEn } from './feature-access/en';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
+import { fileStudioEn } from './file-studio/en';
+import { harnessStageEn } from './harness-stage/en';
 import { highlightPlansEn } from './highlight-plans/en';
 import { highlightsEn } from './highlights/en';
 import { LIVE_TRANSLATIONS } from './live-translations';
@@ -35,6 +37,8 @@ import { OBSERVABILITY_PAGES_TRANSLATIONS } from './observability-pages-translat
 import { PICKED_MODEL_TRANSLATIONS } from './picked-model-translations';
 import { platformModelsEn } from './platform-models/en';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
+import { PLUGIN_CONNECT_TRANSLATIONS } from './plugin-connect-translations';
+import { PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS } from './plugin-connection-categories-translations';
 import { PLUGIN_CONSENT_TRANSLATIONS } from './plugin-consent-translations';
 import { PLUGIN_IMPORT_TRANSLATIONS } from './plugin-import-translations';
 import { PLUGIN_OAUTH_TRANSLATIONS } from './plugin-oauth-translations';
@@ -70,12 +74,15 @@ import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
 import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
+import { USAGE_REFUND_TRANSLATIONS } from './usage-refund-translations';
+import { videoProjectEn } from './video-project/en';
 
 export const en: TranslationDictionary = {
   pluginsAccess: PLUGINS_ACCESS_TRANSLATIONS.en,
   pluginsAdminCatalog: PLUGINS_ADMIN_CATALOG_TRANSLATIONS.en,
   pluginChat: PLUGIN_CHAT_TRANSLATIONS.en,
   pluginConsent: PLUGIN_CONSENT_TRANSLATIONS.en,
+  pluginConnect: PLUGIN_CONNECT_TRANSLATIONS.en,
   threadTime: THREAD_TIME_TRANSLATIONS.en,
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.en,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.en,
@@ -88,6 +95,7 @@ export const en: TranslationDictionary = {
   pluginImport: PLUGIN_IMPORT_TRANSLATIONS.en,
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.en,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.en,
+  pluginConnectionCategories: PLUGIN_CONNECTION_CATEGORIES_TRANSLATIONS.en,
   featureAccess: featureAccessEn,
   deepResearchPlan: deepResearchPlanEn,
   platformModels: platformModelsEn,
@@ -149,6 +157,7 @@ export const en: TranslationDictionary = {
     brandName: 'ClawAI',
     brandTagline: 'AI Orchestration',
     brandVersion: 'ClawAI v{version}',
+    allRightsReserved: 'All rights reserved.',
     select: 'Select',
     download: 'Download',
     noDataAvailable: 'No data available',
@@ -494,6 +503,7 @@ export const en: TranslationDictionary = {
   },
   chat: {
     fileLibrary: FILE_LIBRARY_TRANSLATIONS.en,
+    fileCard: fileStudioEn,
     credit: {
       modelBadge: 'Uses credit',
       badgeLabel: 'Credit',
@@ -734,6 +744,9 @@ export const en: TranslationDictionary = {
       monthlyTokensTitle: "You have used this month's tokens",
       monthlyTokensBody:
         'Your monthly token allowance is spent. It resets at the start of next month, or you can move to a larger plan now.',
+      planUsageTitle: "You have reached this month's usage limit",
+      planUsageBody:
+        "You have reached this month's usage limit of your plan. It resets at the start of next month, or you can move to a larger plan now.",
       dailyChatsTitle: 'You have started enough chats today',
       dailyChatsBody:
         'Your plan allows a set number of new conversations per day. Continue in an existing thread, or move to a larger plan.',
@@ -1285,6 +1298,7 @@ export const en: TranslationDictionary = {
       dailyTokenLimitExceeded: 'You have exceeded your daily token limit.',
       weeklyTokenLimitExceeded: 'You have exceeded your weekly token limit.',
       monthlyTokenLimitExceeded: 'You have exceeded your monthly token limit.',
+      planUsageLimitReached: "You have reached this month's usage limit of your plan.",
       dailyChatLimitExceeded: 'You have exceeded your daily chat thread limit.',
       dailyMessageLimitExceeded: 'You have exceeded your daily message limit.',
       workspaceConnectionLimitExceeded: 'You have reached your workspace connection limit.',
@@ -1338,6 +1352,13 @@ export const en: TranslationDictionary = {
     provenanceLatency: 'Latency',
     provenanceInputTokens: 'Input tokens',
     provenanceOutputTokens: 'Output tokens',
+    provenanceRunInputTokens: 'Input tokens, whole request',
+    provenanceRunOutputTokens: 'Output tokens, whole request',
+    provenanceRunSteps: 'Model steps',
+    provenanceLastStepInputTokens: 'Input tokens, last step (what the model window held)',
+    provenanceLastStepOutputTokens: 'Output tokens, last step',
+    provenanceRunNote:
+      'Each step sends the whole conversation to the model again, so the request total is larger than the last step.',
     provenanceEstimatedCost: 'Estimated cost',
     provenanceRoutingMode: 'Routing mode',
     provenanceFallbackUsed: 'Fallback used',
@@ -1385,10 +1406,21 @@ export const en: TranslationDictionary = {
       paintingOn: 'Painting on',
       paintingOff: 'Painting off',
       refusal: {
-        title: 'The masked edit was not applied',
+        title: 'Nothing was made',
         invalid: 'The mask does not match the image. Draw it again, then send.',
         notSupported:
           'The selected model cannot edit part of an image. Pick an image editing model that supports masks, or send without a mask.',
+        tooMany: 'The most pictures this model can use is {max}. Remove some and send again.',
+        tooManyNoMax:
+          'You attached more pictures than this model can use. Remove some and send again.',
+        picturesOff: 'Picture generation is switched off right now. Try again later.',
+        contentNotAllowed:
+          'This request asks for content we do not make: sexual content involving real people, or sexual, abusive or exploitative content involving minors.',
+        contentCheckUnavailable:
+          'The safety check is not available right now, so nothing was started and nothing was charged. Try again shortly.',
+        afterResultTitle: 'Only part of your request was made',
+        afterResultUnavailable:
+          'The safety check is not available right now, so the rest was not started. What was already made is below. Try again shortly.',
       },
     },
     attachFiles: 'Attach Files',
@@ -1566,6 +1598,9 @@ export const en: TranslationDictionary = {
     fileLimitTitle: "Today's AI file limit is reached",
     fileLimitBody:
       'You have created {used} of {limit} AI-written files today on your plan. The limit resets tomorrow. Download as on any answer still works, and a higher plan raises the limit.',
+    fileTaskLimitTitle: "Today's file task limit is reached",
+    fileTaskLimitBody:
+      'You have used {used} of {limit} file tasks today on your plan (converting, packing and unpacking files, with no AI). The limit resets tomorrow, and a higher plan raises it.',
     exportAnswer: 'Download as',
     exportFailed: 'Could not export this answer. Try again.',
     expandAnswer: 'Expand',
@@ -2633,6 +2668,14 @@ export const en: TranslationDictionary = {
     userUsageCreditsMonth: 'Month',
     userUsageCreditsConsumed: 'Consumed',
     userUsageCreditsEntries: 'Ledger entries',
+    userUsageCostHeading: 'Provider cost this month',
+    userUsageCostSpent: 'Real cost',
+    userUsageCostCeiling: 'Plan ceiling',
+    userUsageCostNoCeiling: 'No ceiling',
+    userUsageCostPlan: 'Plan: {plan}',
+    userUsageCostNoPlan: 'No plan limit applies to this account.',
+    userUsageCostNote:
+      'Settled provider calls since the 1st of the month (UTC). Calls paid from the user’s own credit are not counted.',
     userStatisticsGeneratedAt: 'Measured at {timestamp}',
     userSubscriptionAction: 'Subscription & billing',
     userSubscriptionDialogTitle: 'Subscription and billing',
@@ -5058,6 +5101,7 @@ export const en: TranslationDictionary = {
   adminCredit: ADMIN_CREDIT_TRANSLATIONS.en.admin,
   researchProviderTemplates: RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS.en,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.en,
+  harnessStage: harnessStageEn,
   narration: NARRATION_TRANSLATIONS.en,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.en,
   researchProviderEdit: RESEARCH_PROVIDER_EDIT_TRANSLATIONS.en,
@@ -5075,6 +5119,7 @@ export const en: TranslationDictionary = {
   highlightPlans: highlightPlansEn,
   highlights: highlightsEn,
   speechCosts: speechCostsEn,
+  videoProject: videoProjectEn,
   live: LIVE_TRANSLATIONS.en,
   mediaUi: MEDIA_UI_TRANSLATIONS.en,
   smartRouterAdmin: SMART_ROUTER_ADMIN_TRANSLATIONS.en,
@@ -5238,7 +5283,7 @@ export const en: TranslationDictionary = {
     form: {
       monthlyFairUseCeiling: 'Monthly fair-use ceiling (micro-USD)',
       monthlyFairUseCeilingHelp:
-        'Cap on total monthly spend across ALL providers, local models included, in micro-USD (1,000,000 = $1.00). Leave blank for no ceiling. This is not the connector credit — that is set below as a share of the price.',
+        'Monthly cap on the real AI provider cost of one user on this plan, in micro-USD (1,000,000 = $1.00). A user who reaches it is stopped until next month, even with tokens left. Leave blank for no ceiling. This is not the connector credit — that is set below as a share of the price.',
       paygCreditPercent: 'Connector credit rate (basis points)',
       paygCreditPercentHelp:
         "Share of this plan's monthly price that becomes connector credit. 3000 = 30%. A plan priced at $0 grants no credit, whatever the rate.",
@@ -5302,6 +5347,10 @@ export const en: TranslationDictionary = {
       orchestrationLabsHint:
         'Advanced multi-model workflows. Each also needs the matching permission granted to the user’s role.',
       unlimitedPlaceholder: 'Unlimited',
+      maxFileGenerationsPerDay: 'AI-written files per day',
+      maxFileTransformsPerDay: 'File conversions and edits per day',
+      filesPerDayHint: 'Empty uses the platform default. 0 turns it off.',
+      filesPerDayInvalid: 'Enter a whole number from 0 to 100000, or tick Unlimited.',
       submitting: 'Saving...',
       submitCreate: 'Create plan',
       submitUpdate: 'Save changes',
@@ -5705,6 +5754,7 @@ export const en: TranslationDictionary = {
         IMAGE: 'Image',
         VIDEO: 'Video',
         FILE_GENERATION: 'File generation',
+        FILE_TRANSFORM: 'File conversions and edits',
         CODING_AGENT: 'Coding agent',
         WORKSPACE_ACTION: 'Workspace action',
         ROUTING: 'Routing',
@@ -5923,6 +5973,7 @@ export const en: TranslationDictionary = {
       empty: 'No usage recorded yet.',
       usedOfLimit: '{used} of {limit}',
       usedUnlimited: '{used} used',
+      refunded: USAGE_REFUND_TRANSLATIONS.en,
     },
     features: {
       title: 'Included features',
@@ -5938,6 +5989,7 @@ export const en: TranslationDictionary = {
       MEMORY: 'Memory',
       CONTEXT_PACKS: 'Context packs',
       FILE_GENERATION: 'AI-written files',
+      FILE_TRANSFORM: 'File conversions and edits',
       PLUGIN_CALLS: 'Plugin calls',
       THREAD_GENERATION: 'Thread creations',
       DEEP_RESEARCH: 'Deep research',
@@ -6033,7 +6085,6 @@ export const en: TranslationDictionary = {
       github: 'GitHub repository',
       documentation: 'Documentation',
       getStartedHeading: 'Get started',
-      copyright: '© {year} ClawAI · v{version}',
       socialX: 'X',
       socialLinkedin: 'LinkedIn',
       socialDiscord: 'Discord',
@@ -6248,7 +6299,7 @@ export const en: TranslationDictionary = {
       enterprise: {
         eyebrow: 'Local-first and private',
         title: 'Run it on your own hardware',
-        body: 'ClawAI is open source under the Apache-2.0 licence and runs on your own servers, with local models served through Ollama or llama.cpp and a Local-Only routing mode that keeps every request on hardware you control. For organisations, we can scope a private deployment with you.',
+        body: 'ClawAI’s source code is free to use and self-host, but not to sell, and it runs on your own servers, with local models served through Ollama or llama.cpp and a Local-Only routing mode that keeps every request on hardware you control. For organisations, we can scope a private deployment with you.',
         point1Title: 'Runs on your servers',
         point1Body:
           'Deployed into your data centre or private cloud, managed by your team, behind your firewall.',
@@ -6357,7 +6408,8 @@ export const en: TranslationDictionary = {
         imageDesc:
           'describe an image in the conversation you are already in and get it back in the thread, alongside the prompt that produced it.',
         fileGenName: 'File & document generation',
-        fileGenDesc: 'export any answer as PDF, DOCX, CSV, HTML, Markdown, TXT, or JSON.',
+        fileGenDesc:
+          'write a new file, convert or edit one you have, or export any answer as PDF, DOCX, XLSX, PPTX, HTML, Markdown, TXT or ZIP.',
       },
       architecture: {
         title: 'Built as independent services, not one monolith',

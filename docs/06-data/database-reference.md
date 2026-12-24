@@ -492,6 +492,10 @@ ClawAI follows a **database-per-service** pattern. Each microservice owns its da
 | `payload_json`  | Json?                        | Nullable                    | --       | Event-specific data |
 | `created_at`    | DateTime                     | Not null                    | `now()`  |                     |
 
+#### Media tables added 2026-12-24
+
+The image database also holds `video_generations` (new column `height_pixels`), `audio_generations` (new answered-by and option columns), `video_projects`, `video_shots`, `tunable_settings` and `tunable_setting_history`. Columns and migrations: [image-database-schema.md](image-database-schema.md#media-tables-added-2026-12-24-video-audio-projects-settings). Auth gained `credit_late_settles` and two margin columns on `weighted_usage_records` ([auth-database-schema.md](auth-database-schema.md#media-margin-and-late-settles-2026-12-24)); connector gained four `ModelKind` values ([connector-database-schema.md](connector-database-schema.md)); routing gained one column on `model_cost_versions` ([routing-database-schema.md](routing-database-schema.md)). Every setting of the media tools, with default and range: [media-tools-settings.md](media-tools-settings.md).
+
 ---
 
 ### 2.9 File Generation Service (`claw_file_generation`)

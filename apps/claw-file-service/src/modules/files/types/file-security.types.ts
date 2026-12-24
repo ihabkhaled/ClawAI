@@ -5,6 +5,11 @@ export type ClamScanResult = {
   outcome: ClamScanOutcome;
   /** Stable, host-free reason: `clean`, a signature name, `antivirus_unavailable`, … */
   reason: string;
+  /**
+   * With `UNAVAILABLE` only: no try of this scan ever connected, so clamd was away whatever the file is. Absent when
+   * one did: the file may be what stopped it.
+   */
+  neverReached?: true;
 };
 
 export type FileValidationResult = {
@@ -21,6 +26,8 @@ export type FileSecurityCheckResult = {
    * retryable ANTIVIRUS_UNAVAILABLE instead of "file rejected".
    */
   antivirusUnavailable: boolean;
+  /** `antivirusUnavailable`, and the scanner never got the file: our outage, not something the file did. */
+  scannerNeverReached?: true;
 };
 
 export type FileSecurityCheck = {

@@ -1,10 +1,7 @@
-import type {
-  AdminUserPlanOverview,
-  AdminUserSubscriptionStatistics,
-  AdminUserUsageStatistics,
-} from '@claw/shared-types';
+import type { AdminUserPlanOverview, AdminUserSubscriptionStatistics } from '@claw/shared-types';
 
 import { apiClient } from '@/services/shared/api-client';
+import type { AdminUserUsageStatisticsView } from '@/types/admin-user-statistics.types';
 
 /**
  * The three per-user panels the admin users page opens from a table row.
@@ -19,8 +16,8 @@ import { apiClient } from '@/services/shared/api-client';
  */
 export const adminUserStatisticsRepository = {
   /** Requires ADMIN_USAGE_VIEW server-side. */
-  async getUsageStatistics(userId: string): Promise<AdminUserUsageStatistics> {
-    const response = await apiClient.get<AdminUserUsageStatistics>(
+  async getUsageStatistics(userId: string): Promise<AdminUserUsageStatisticsView> {
+    const response = await apiClient.get<AdminUserUsageStatisticsView>(
       `/admin/users/${userId}/usage-statistics`,
     );
     return response.data;

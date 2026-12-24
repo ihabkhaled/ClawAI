@@ -80,7 +80,7 @@ An intentional example in a fenced block (a path or command that is meant not to
 exist) is preceded by the line `<!-- docs:example -->`.
 
 Counts come from the manifests. Write
-`<!-- count:services -->22<!-- /count -->` and `npm run knowledge:build` keeps the
+`<!-- count:services -->23<!-- /count -->` and `npm run knowledge:build` keeps the
 number current; the keys are `services`, `workspaces`, `sharedPackages`,
 `specFiles` and `prismaClients`.
 
@@ -102,3 +102,17 @@ trailers).
 [rules/33](33-knowledge-compounding-and-context-velocity.md) (knowledge delta) ·
 [rules/24](24-generated-files-and-knowledge-freshness.md) (generated files) ·
 [rules/23](23-git-commits-hooks-and-release-gates.md) (landing a change).
+
+## Version-only commits
+
+The commit hook writes a missing declaration when the staged blobs prove a version-only
+change. CI derives the same declaration for each commit without rewriting its history.
+The comparison covers existing npm dependency ranges, package versions, lock resolution,
+pinned action revisions and Docker base tags. Changing scripts, package names, workflow
+commands or source still requires an explicit declaration. An invalid trailer still fails.
+The check makes no claim about compatibility. Dependency direction, installation, tests,
+builds and security checks still judge the submitted tree.
+
+The Commit quality job in CI checks that declaration on every submitted non-merge
+commit. Its verdict feeds CI success even when the separate AI workflow is advisory.
+A failed installation cannot suppress this check.

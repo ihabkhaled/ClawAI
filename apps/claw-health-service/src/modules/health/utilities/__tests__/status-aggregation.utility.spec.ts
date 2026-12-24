@@ -225,6 +225,24 @@ describe('buildHistory', () => {
     expect(history.incidents).toHaveLength(2);
   });
 
+  it('does not count a switched-off optional service as a member: every running member down is DOWN, not DEGRADED', () => {
+    const platform = COMPONENT_MEMBERS.find(
+      (group) => group.component === StatusComponent.PLATFORM,
+    );
+    const buckets = lastBuckets(DAY_BUCKETS);
+    const failing = Object.fromEntries(
+      (platform?.services ?? []).map((name) => [name, buckets.slice(-2)]),
+    );
+    delete failing['incident-service'];
+
+    const withIt = buildHistory(input(failing));
+    const without = buildHistory({ ...input(failing), switchedOff: ['incident-service'] });
+
+    expect(withIt.incidents[0]?.state).toBe(ComponentState.DEGRADED);
+    expect(without.incidents[0]?.component).toBe(StatusComponent.PLATFORM);
+    expect(without.incidents[0]?.state).toBe(ComponentState.DOWN);
+  });
+
   it('returns at most MAX_INCIDENTS, newest first', () => {
     const buckets = lastBuckets(DAY_BUCKETS);
     const alternating = buckets.filter((_, index) => index % 2 === 0);

@@ -10,6 +10,9 @@ const SCENE_DIRECTORY = '/marketing/app';
 const LINKS_SCENE_DIRECTORY = '/marketing/links-in-chat';
 /** The links shots are the conversation column only, so each has its own height. */
 const LINKS_SCENE_WIDTH = 925;
+const FILES_SCENE_DIRECTORY = '/marketing/files-from-chat';
+/** The files shots are the conversation column inside its border. */
+const FILES_SCENE_WIDTH = 920;
 
 function desktopScene(id: MarketingSceneId): MarketingSceneAsset {
   return { src: `${SCENE_DIRECTORY}/${id}.png`, ...DESKTOP };
@@ -21,6 +24,10 @@ function mobileScene(id: MarketingSceneId): MarketingSceneAsset {
 
 function linksScene(id: MarketingSceneId, height: number): MarketingSceneAsset {
   return { src: `${LINKS_SCENE_DIRECTORY}/${id}.webp`, width: LINKS_SCENE_WIDTH, height };
+}
+
+function filesScene(id: MarketingSceneId, height: number): MarketingSceneAsset {
+  return { src: `${FILES_SCENE_DIRECTORY}/${id}.webp`, width: FILES_SCENE_WIDTH, height };
 }
 
 /**
@@ -49,20 +56,19 @@ export const MARKETING_SCENES: Record<MarketingSceneId, MarketingSceneAsset> = {
   [MarketingSceneId.THREAD_REVIEW]: desktopScene(MarketingSceneId.THREAD_REVIEW),
   [MarketingSceneId.NOTIFICATIONS_PANEL]: desktopScene(MarketingSceneId.NOTIFICATIONS_PANEL),
   [MarketingSceneId.TOUR_CARD]: desktopScene(MarketingSceneId.TOUR_CARD),
-  [MarketingSceneId.DASHBOARD]: desktopScene(MarketingSceneId.DASHBOARD),
   [MarketingSceneId.OBSERVABILITY_CONSUMPTION]: desktopScene(
     MarketingSceneId.OBSERVABILITY_CONSUMPTION,
   ),
   [MarketingSceneId.MOBILE_CHAT]: mobileScene(MarketingSceneId.MOBILE_CHAT),
-  [MarketingSceneId.MOBILE_DASHBOARD]: mobileScene(MarketingSceneId.MOBILE_DASHBOARD),
   [MarketingSceneId.LINKS_WATCHED_VIDEO]: linksScene(MarketingSceneId.LINKS_WATCHED_VIDEO, 860),
   [MarketingSceneId.LINKS_CAPTIONS_ANSWER]: linksScene(MarketingSceneId.LINKS_CAPTIONS_ANSWER, 848),
+  [MarketingSceneId.FILES_CONVERTED]: filesScene(MarketingSceneId.FILES_CONVERTED, 496),
+  [MarketingSceneId.FILES_SCAN_TO_SHEET]: filesScene(MarketingSceneId.FILES_SCAN_TO_SHEET, 494),
 };
 
 /** Phone screenshots are narrow; the figure caps their width so they do not stretch. */
 export const MARKETING_MOBILE_SCENES: ReadonlySet<MarketingSceneId> = new Set([
   MarketingSceneId.MOBILE_CHAT,
-  MarketingSceneId.MOBILE_DASHBOARD,
 ]);
 
 export const MARKETING_FIGURE_SIZES = '(min-width: 1024px) 560px, (min-width: 640px) 50vw, 100vw';
@@ -83,7 +89,12 @@ export const FEATURE_CAPABILITY_SCENES: Record<
     MarketingSceneId.LINKS_WATCHED_VIDEO,
     MarketingSceneId.LINKS_CAPTIONS_ANSWER,
   ],
-  [FeatureCapability.FILES_FROM_CHAT]: [MarketingSceneId.FILES, MarketingSceneId.CHAT_CONVERSATION],
+  [FeatureCapability.FILES_FROM_CHAT]: [
+    MarketingSceneId.FILES_CONVERTED,
+    MarketingSceneId.FILES_SCAN_TO_SHEET,
+    MarketingSceneId.FILES,
+    MarketingSceneId.CHAT_CONVERSATION,
+  ],
   [FeatureCapability.IMAGE_GENERATION]: [
     MarketingSceneId.CHAT_CONVERSATION,
     MarketingSceneId.FILES,
@@ -191,7 +202,6 @@ export const MARKETING_PAGE_SCENES: Record<MarketingScenePage, ReadonlyArray<Mar
     MarketingSceneId.CHAT_CONVERSATION,
     MarketingSceneId.CHAT_MODEL_PICKER,
     MarketingSceneId.COMPARE_SETUP,
-    MarketingSceneId.DASHBOARD,
   ],
   [MarketingScenePage.FEATURES_HUB]: [
     MarketingSceneId.CHAT_CONVERSATION,
@@ -200,11 +210,9 @@ export const MARKETING_PAGE_SCENES: Record<MarketingScenePage, ReadonlyArray<Mar
     MarketingSceneId.FILES,
     MarketingSceneId.CONNECTORS,
     MarketingSceneId.MOBILE_CHAT,
-    MarketingSceneId.MOBILE_DASHBOARD,
   ],
   [MarketingScenePage.HOW_IT_WORKS]: [
     MarketingSceneId.TOUR_CARD,
-    MarketingSceneId.DASHBOARD,
     MarketingSceneId.CHAT_MODEL_PICKER,
     MarketingSceneId.CHAT_CONVERSATION,
     MarketingSceneId.CHAT_CONTEXT_MENU,

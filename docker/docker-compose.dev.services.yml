@@ -176,6 +176,10 @@ services:
     env_file: ../.env
     environment:
       <<: *development-watch-environment
+    # A restart gives the answers being written up to 10 s to finish (TURN_SHUTDOWN_GRACE_MS), then
+    # hands the rest to another replica. Docker's default stop time is that same 10 s, which would kill
+    # the process before the connections close.
+    stop_grace_period: 20s
     # Replica count, 1 unless raised deliberately. Set CHAT_SERVICE_REPLICAS to
     # exercise the cross-replica paths locally before production does.
     deploy:
@@ -356,6 +360,9 @@ services:
     environment:
       <<: *development-watch-environment
       OCR_ENABLED: ${OCR_ENABLED:-false}
+      # The file conversion worker, on the network only the two of them share. A constant of the stack, never an
+      # .env value: production needs nothing new in .env for it.
+      CONVERT_WORKER_URL: http://convert-worker:4023
     ports:
       - '4006:4006'
     volumes:
@@ -386,6 +393,59 @@ services:
       start_period: 45s
     networks:
       - claw-network
+      # The conversion worker, and nothing else.
+      - convert-link
+
+  # File conversion worker (file studio). It opens users' files with ffmpeg, qpdf, poppler, tesseract, 7-Zip and
+  # friends, so it holds nothing worth taking: no env_file, no secret, no certificate, no volume, no port, and one
+  # internal network whose only other member is file-service, its only caller. Every limit it obeys is a
+  # convert.* setting that file-service sends with the job. Pinned by tools/__tests__/convert-worker-compose.test.mjs.
+  convert-worker:
+    labels:
+      claw.service: convert-worker
+    logging: *claw-logging
+    build:
+      context: ..
+      dockerfile: apps/claw-convert-worker/Dockerfile.dev
+    container_name: claw-convert-worker
+    restart: unless-stopped
+    init: true
+    # Not read_only like production: the development container compiles its mounted source.
+    tmpfs:
+      - /tmp:size=512m,mode=1777
+    cpus: 2
+    mem_limit: 2g
+    memswap_limit: 2g
+    pids_limit: 256
+    oom_score_adj: 800
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      <<: *development-watch-environment
+      CONVERT_WORKER_PORT: '4023'
+    volumes:
+      - ../apps/claw-convert-worker/package.json:/app/apps/claw-convert-worker/package.json:ro
+      - ../apps/claw-convert-worker/tsconfig.json:/app/apps/claw-convert-worker/tsconfig.json:ro
+      - ../apps/claw-convert-worker/tsconfig.build.json:/app/apps/claw-convert-worker/tsconfig.build.json:ro
+      - ../apps/claw-convert-worker/src:/app/apps/claw-convert-worker/src
+      - ../tools:/app/tools:ro
+    command: ['./docker-entrypoint.dev.sh']
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4023/api/v1/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+    networks:
+      - convert-link
 
   audit-service:
     labels:
@@ -676,6 +736,9 @@ services:
       <<: *development-watch-environment
       # Names the watchdog's host to the outbound-request guard so health-service may probe it.
       SECURITY_WATCHDOG_SERVICE_URL: http://security-watchdog:4100
+      # The same for incident-service, which always runs in development, so it is always probed here.
+      INCIDENT_SERVICE_URL: https://incident-service:4024
+      CLAW_INCIDENT_SERVICE: 'true'
     ports:
       - '4009:4009'
     volumes:
@@ -983,6 +1046,10 @@ services:
     env_file: ../.env
     environment:
       <<: *development-watch-environment
+      # Every service listens on HTTPS only and the code default is http, so these are constants of the stack, never an
+      # .env value: without them a counted file or a translation fails on an old .env.
+      AUTH_SERVICE_URL: https://auth-service:4001
+      CHAT_SERVICE_URL: https://chat-service:4002
     ports:
       - '4013:4013'
     volumes:
@@ -1145,6 +1212,58 @@ services:
           'node',
           '-e',
           "require('node:https').get('https://localhost:4021/api/v1/health', { rejectUnauthorized: false }, (response) => process.exit(response.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 45s
+    networks:
+      - claw-network
+
+  # ---------------------------------------------------------------------------
+  # Incident Service (Wolverine B4, ADR-229). Always on in development; its kill switches are still off by default.
+  # ---------------------------------------------------------------------------
+  incident-service:
+    labels:
+      claw.service: incident-service
+    logging: *claw-logging
+    build:
+      context: ..
+      dockerfile: apps/claw-incident-service/Dockerfile.dev
+    container_name: claw-incident-service
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    env_file: ../.env
+    environment:
+      <<: *development-watch-environment
+      # A .env written before this service existed has no value; the default matches pg-incident's development default.
+      INCIDENT_DATABASE_URL: ${INCIDENT_DATABASE_URL:-postgresql://claw:${PG_INCIDENT_PASSWORD:-claw_secret}@pg-incident:5432/claw_incident?schema=public}
+    depends_on:
+      pg-incident:
+        condition: service_healthy
+    ports:
+      - '4024:4024'
+    volumes:
+      - ../apps/claw-incident-service/package.json:/app/apps/claw-incident-service/package.json:ro
+      - ../apps/claw-incident-service/prisma:/app/apps/claw-incident-service/prisma:ro
+      - ../apps/claw-incident-service/prisma.config.ts:/app/apps/claw-incident-service/prisma.config.ts:ro
+      - ../apps/claw-incident-service/tsconfig.json:/app/apps/claw-incident-service/tsconfig.json:ro
+      - ../apps/claw-incident-service/tsconfig.build.json:/app/apps/claw-incident-service/tsconfig.build.json:ro
+      - ../apps/claw-incident-service/src:/app/apps/claw-incident-service/src
+      - ../tools:/app/tools:ro
+      - ../certs:/certs:ro
+    # TLS is enabled inside the service container. Its loopback probe accepts
+    # the local certificate and uses Node because this image has no wget.
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "require('node:https').get('https://localhost:4024/api/v1/health', { rejectUnauthorized: false }, (response) => process.exit(response.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))",
         ]
       interval: 15s
       timeout: 10s
@@ -1964,6 +2083,14 @@ networks:
   claw-network:
     external: true
     name: claw-network
+  # file-service <-> convert-worker, and nothing else. No route out, no address for the host.
+  convert-link:
+    name: claw-convert-link
+    driver: bridge
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.inhibit_ipv4: 'true'
   # live-service <-> video-downloader, and nothing else. No route out.
   downloader-link:
     name: claw-downloader-link

@@ -573,6 +573,69 @@ describe('RoutingService', () => {
       });
     });
 
+    describe('the stamp of the request travels on message.routed (F3)', () => {
+      const created = {
+        messageId: 'message-send',
+        threadId: 'thread-send',
+        content: 'send the weekly report',
+        routingMode: RoutingMode.MANUAL_MODEL,
+        forcedProvider: 'GEMINI',
+        forcedModel: 'models/gemini-2.5-flash',
+        modelAccessMode: 'ALLOW_ALL',
+      };
+      const routedEvents = () =>
+        rabbitMQ.publish.mock.calls
+          .filter(([pattern]) => pattern === EventPattern.MESSAGE_ROUTED)
+          .map(([, body]) => body as Record<string, unknown>);
+
+      const handler = async () => {
+        routingManager.evaluateRoute?.mockResolvedValue({
+          selectedProvider: 'GEMINI',
+          selectedModel: 'models/gemini-2.5-flash',
+          routingMode: RoutingMode.MANUAL_MODEL,
+          confidence: 1,
+          reasonTags: ['user_forced'],
+          privacyClass: 'cloud',
+          costClass: 'medium',
+          fallbackChain: [],
+        });
+        await service.onModuleInit();
+        const call = rabbitMQ.subscribe.mock.calls.find(
+          ([pattern]) => pattern === EventPattern.MESSAGE_CREATED,
+        );
+        return call?.[1] as (data: unknown) => Promise<void>;
+      };
+
+      it('a redelivered message.created is routed with the same request stamp', async () => {
+        const handle = await handler();
+        const sent = { ...created, timestamp: '2026-12-23T10:00:00.000Z' };
+
+        await handle(sent);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        await handle(sent);
+
+        const [first, second] = routedEvents();
+        expect(first?.['requestedAt']).toBe('2026-12-23T10:00:00.000Z');
+        expect(second?.['requestedAt']).toBe(first?.['requestedAt']);
+      });
+
+      it('a Regenerate or an edit (a new message.created, a new stamp) is a new stamp', async () => {
+        const handle = await handler();
+
+        await handle({ ...created, timestamp: '2026-12-23T10:00:00.000Z' });
+        await handle({ ...created, regenerate: true, timestamp: '2026-12-23T10:05:00.000Z' });
+
+        const [first, second] = routedEvents();
+        expect(first?.['requestedAt']).not.toBe(second?.['requestedAt']);
+      });
+
+      it('an older publisher without a stamp leaves it out (chat-service then falls back)', async () => {
+        const handle = await handler();
+        await handle(created);
+        expect(routedEvents()[0]).not.toHaveProperty('requestedAt');
+      });
+    });
+
     it('publishes the preferred file writer of a manual file request (F6)', async () => {
       routingManager.evaluateRoute?.mockResolvedValueOnce({
         selectedProvider: 'FILE_GENERATION',

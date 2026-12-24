@@ -64,6 +64,13 @@
         "docker/docker-compose.dev.services.yml",
         "docker/docker-compose.prod.services.yml"
       ],
+      "name": "convert-worker"
+    },
+    {
+      "files": [
+        "docker/docker-compose.dev.services.yml",
+        "docker/docker-compose.prod.services.yml"
+      ],
       "name": "crawl4ai"
     },
     {
@@ -175,6 +182,13 @@
         "docker/docker-compose.prod.services.yml"
       ],
       "name": "image-service"
+    },
+    {
+      "files": [
+        "docker/docker-compose.dev.services.yml",
+        "docker/docker-compose.prod.services.yml"
+      ],
+      "name": "incident-service"
     },
     {
       "files": [
@@ -302,6 +316,13 @@
         "docker/docker-compose.prod.databases.yml"
       ],
       "name": "pg-images"
+    },
+    {
+      "files": [
+        "docker/docker-compose.dev.databases.yml",
+        "docker/docker-compose.prod.databases.yml"
+      ],
+      "name": "pg-incident"
     },
     {
       "files": [

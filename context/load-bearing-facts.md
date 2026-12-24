@@ -127,11 +127,22 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
   filename, magic-byte, archive-bomb and ClamAV verdict first; an unsure scanner refuses. A new entry point fails
   `tools/__tests__/upload-entry-points-scanned.test.mjs` until it is listed with its scan site; the table is
   [upload-entry-points.md](upload-entry-points.md) ([rules/73](../rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md)).
-- **A tunable number is a registry setting, not a constant or an env var.** auth, payment, routing, chat, threads, thread-generation, file and research each host their own
-  `tunable_settings` + `tunable_setting_history` tables behind `@claw/shared-settings` (the last four use the shared Nest module `@claw/shared-settings-nest`, ADR-300 and ADR-301: one `TunableSettingsModule.register` per service, the actor resolver is required; live-service has none, its forgiveness window stays a constant because forgiveness cannot be undone); an admin edits them at
+- **Only file-service may talk to the convert worker.** It runs ffmpeg, qpdf, tesseract and other decoders on users' bytes, so it has no
+  secret, no database and no internet, and its network `claw-convert-link` (no token on it) has exactly two members. Its settings live in
+  file-service and travel with each job. Deploy it before file-service, and file-service before live-service (strict request bodies)
+  ([ADR-317](../docs/13-adr/adr-317-file-service-is-the-only-caller-of-an-isolated-conversion-worker.md)).
+- **A file is claimed only when it is stored, and its origin never gets lost.** Both services that store files run
+  `@claw/shared-output-verify` first; a result carries the strictest origin of its sources (`platform` over `link` over `upload`).
+  Sending and deleting need the user's own second request; chat never confirms
+  ([ADR-321](../docs/13-adr/adr-321-sending-or-deleting-a-file-needs-the-users-own-confirmation.md)).
+- **file-service holds two copies of pdf.js, and both write to one global.** Load them only through `readyPdfReaders`.
+- **A tunable number is a registry setting, not a constant or an env var.** auth, payment, routing, chat, threads, thread-generation, file, research, file-generation, live and workspace each host their own
+  `tunable_settings` + `tunable_setting_history` tables behind `@claw/shared-settings` (from threads on they use the shared Nest module `@claw/shared-settings-nest`, ADR-300 and ADR-301: one `TunableSettingsModule.register` per service, the actor resolver is required; live-service hosts only platform media, its forgiveness window stays a constant because forgiveness cannot be undone); an admin edits them at
   `/admin/settings/<scope>` with a reason, bounds and an audit row, live within the 60 s cache. The seeder is `ON CONFLICT DO NOTHING`:
   never turn it into an upsert. Never check the whole codebase locally to land one ([rules/76](../rules/76-business-and-operational-numbers-are-registry-settings.md),
   [rules/77](../rules/77-work-lands-in-small-slices.md) item 14, [runbook](../docs/11-runbooks/runbook-registry-settings.md)).
+- **A progress bar is a step reached, not time left.** `npm run progress:board` reads it from an agent's report or activity log; a report older than
+  the board's `since` does not count, and an open part keeps its parent below 100% ([rules/79](../rules/79-every-progress-answer-shows-the-board.md)).
 - **A bought Deep research is a budget, held at start and refunded for what it did not spend.** `admit` with `budgetMicroUsd` charges the budget (range from
   `auth.deepResearchBudgetMin/MaxMicroUsd`), freezes the fee (`auth.deepResearchBudgetMarginBps`, 1060) on the `deep_research_admissions` row, and the job may spend `floor(budget * 10000 / (10000 + bps))`.
   CONSUME carries the spend and refunds the rest once; RELEASE refunds all. Each plan's per-job cap is `Plan.deepResearchMaxCostMicroUsdPerJob`; research-service uses auth's cap and keeps the bounds row as fallback. A job at its cap still writes its report ([ADR-311](../docs/13-adr/adr-311-a-deep-research-is-bought-with-a-budget-and-stops-at-its-money-cap.md)).
@@ -144,3 +155,25 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
   job-refund path. The memory is one `deep_research_admissions` row per `(userId, requestId)`; only INCLUDED, PAID and
   EXEMPT answers are holds, NEEDS_CONSENT keeps just the quote, and a replay of an ACTIVE or CONSUMED id never holds twice (a RELEASED id is a new attempt)
   ([rules/37](../rules/37-payg-credit-integrity.md) item 25, ADR-307).
+- **Video, voice and vendor tools are built but OFF or unproven; none was tried with a real vendor (2026-12-24).** A multi-scene video needs
+  three switches on in order: `file.compose.enabled`, `media.video.projectsEnabled`, then `media.video.motionEnabled` for drawn scenes; the public
+  page also waits on the frontend constant `VIDEO_IN_CHAT_PUBLIC_PAGE_LAUNCHED` (false, answers 404). Turning one on does not turn on the others
+  ([spec](../docs/02-business-product/video-voice-and-vendor-tools-spec.md), [settings](../docs/06-data/media-tools-settings.md)).
+- **A video project charges nothing at Start; each paid step holds and settles its own money.** The ADR-329 and rule 78 wording ("charged at the
+  start, unused part given back", a `video-allowance` and a `VIDEO_STUDIO` surface) is not what the code does; the code holds per step
+  (`video-shot:<shot id>:<rung>:<remakes>`) through `PaygMeter`. A hold nobody settles is released after 15 minutes and a later settle lands in
+  `credit_late_settles`. A settle auth has not confirmed is kept in the service's own table `payg_pending_finalizes` (chat, file, image), so a restart does not lose it (not yet run against a real restart).
+- **The media margin (20%, `auth.mediaMarginBps`) is added in auth-service only, and only for pictures, filmed video and music.** Never add it in
+  image-service, chat or the frontend. `media.marginPercent` in image-service and the nine `media.vendorTools.*` switches are read by nothing; the real
+  vendor tool switches are `chat.vendor*`. `actual_cost_micro_usd` stays the vendor cost.
+- **A model with no price row is refused, never free** (voice, music, video, transcription, vendor tools). Sized video prices are keyed
+  `<model>@<height>p`; the bare key of Omni 1.2 is its dearest size, the bare key of the Grok models is their 720p price (the size the adapter sends). New rows are routing seed constants (version 22), not a migration.
+- **The filmed vendor order (Grok first, Google second; a later vendor only if it costs no more than the quote, else the scene is drawn) is a code constant, not an admin
+  list.** The voice chain, by contrast, is four admin slots (`media.speech.voice1Model` to `voice4Model`), and the read-aloud role `TTS_VOICE` is empty by default, which means "use that same chain" (chat-service reads it from
+  image-service); a list an admin saved there still decides. OpenAI speech closes 2027-01-06 ([vendor-shutdowns](../docs/11-runbooks/vendor-shutdowns.md)).
+- **One render at a time.** The convert worker has 2 CPUs and 2 GB; `file.compose.maxConcurrent` defaults to 1. Real render time and peak memory are
+  not measured. Omni vendor job ids live only in memory, so after a restart that scene is remade once.
+- **A video project's voice, music, captions and quality check are wired but never run; its pictures step is always skipped, the quality check is
+  off (`media.check.enabled`) and the storyboard writer uses the admin planner models.** Read the module's own doc before promising any of them.
+- **Vendor web search and code runs are decided in one pure function (`decideVendorTool`)** and only for CHAT and COMPARE; never add a second
+  decision place. The hold is the maximum uses times the seeded rate; a missing rate means the tool is not offered.

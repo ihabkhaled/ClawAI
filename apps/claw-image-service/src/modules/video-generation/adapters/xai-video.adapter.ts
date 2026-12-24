@@ -1,3 +1,5 @@
+import { type Readable } from 'node:stream';
+
 import { Logger } from '@nestjs/common';
 import { declaredHost } from '@claw/shared-utilities';
 import { httpGet, httpPost } from '@common/utilities';
@@ -9,9 +11,9 @@ import { VIDEO_CONTENT_POLICY_MARKERS } from '../constants/video-failure.constan
 import {
   VIDEO_DOWNLOAD_TIMEOUT_MS,
   VIDEO_POLL_TIMEOUT_MS,
-  VIDEO_RESOLUTION,
   VIDEO_START_TIMEOUT_MS,
 } from '../constants/video-generation.constants';
+import { XAI_VIDEO_DEFAULT_HEIGHT } from '../constants/xai-video.constants';
 import type {
   VideoPollResult,
   VideoProviderConfig,
@@ -19,8 +21,14 @@ import type {
   XaiVideoPollResponse,
   XaiVideoStartResponse,
 } from '../types/video-generation.types';
-import { toVideoProviderException, videoFailure } from '../utilities/video-provider-error.utility';
+import {
+  isPassingReadFailure,
+  toVideoProviderException,
+  videoFailure,
+} from '../utilities/video-provider-error.utility';
+import { openProviderClip } from '../utilities/video-clip-download.utility';
 import { xaiAuthHeaders, xaiBase, xaiImageField } from '../utilities/video-provider-wire.utility';
+import { refuseUnsupportedXaiRequest } from '../utilities/xai-video-request.utility';
 
 const logger = new Logger('XaiVideoAdapter');
 
@@ -37,7 +45,11 @@ export const startXaiVideo = async (
   config: VideoProviderConfig,
   request: VideoStartRequest,
 ): Promise<string> => {
-  logger.log(`start: model=${request.model} seconds=${String(request.durationSeconds)}`);
+  const height = request.heightPixels ?? XAI_VIDEO_DEFAULT_HEIGHT;
+  refuseUnsupportedXaiRequest(request, height);
+  logger.log(
+    `start: model=${request.model} seconds=${String(request.durationSeconds)} height=${String(height)}`,
+  );
   try {
     const response = await httpPost<XaiVideoStartResponse>(
       `${xaiBase(config)}/videos/generations`,
@@ -46,7 +58,7 @@ export const startXaiVideo = async (
         prompt: request.prompt,
         duration: request.durationSeconds,
         aspect_ratio: request.aspectRatio,
-        resolution: VIDEO_RESOLUTION,
+        resolution: `${String(height)}p`,
         ...xaiImageField(request),
       },
       { headers: xaiAuthHeaders(config), timeout: VIDEO_START_TIMEOUT_MS },
@@ -74,6 +86,9 @@ export const pollXaiVideo = async (
       declaredHost(xaiBase(config)),
     );
   } catch (error: unknown) {
+    if (isPassingReadFailure(error)) {
+      return { state: 'PENDING' };
+    }
     throw toVideoProviderException(error, 'xAI');
   }
   const status = (response.status ?? 'pending').toLowerCase();
@@ -115,7 +130,29 @@ export const downloadXaiVideo = async (
   downloadUrl: string,
 ): Promise<Buffer> => {
   try {
+    if (!downloadUrl.startsWith('https://')) {
+      throw videoFailure(VideoFailureCode.NO_VIDEO_RETURNED, 'result link is not https');
+    }
     return await downloadProviderMedia(downloadUrl, {
+      allowedHosts: providerImageDownloadHosts(downloadUrl),
+      allowPrivate: false,
+      timeoutMs: VIDEO_DOWNLOAD_TIMEOUT_MS,
+    });
+  } catch (error: unknown) {
+    throw toVideoProviderException(error, 'xAI');
+  }
+};
+
+/** The same download as a stream: the clip goes to a file as it arrives and is never held whole. */
+export const openXaiVideo = async (
+  _config: VideoProviderConfig,
+  downloadUrl: string,
+): Promise<Readable> => {
+  try {
+    if (!downloadUrl.startsWith('https://')) {
+      throw videoFailure(VideoFailureCode.NO_VIDEO_RETURNED, 'result link is not https');
+    }
+    return await openProviderClip(downloadUrl, {
       allowedHosts: providerImageDownloadHosts(downloadUrl),
       allowPrivate: false,
       timeoutMs: VIDEO_DOWNLOAD_TIMEOUT_MS,

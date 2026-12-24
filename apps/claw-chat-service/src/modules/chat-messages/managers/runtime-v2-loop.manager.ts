@@ -6,11 +6,13 @@ import { EventPattern, PaygSurface, TokenLedgerContext } from '@claw/shared-type
 import {
   BusinessException,
   EntityNotFoundException,
+  ProviderFunctionToolsRejectedException,
   RuntimeRunStoppedException,
 } from '../../../common/errors';
 import { MessageRole, RoutingMode } from '../../../generated/prisma';
 import { ChatThreadsRepository } from '../../chat-threads/repositories/chat-threads.repository';
 import {
+  RUNTIME_V2_ANNOUNCED_AFTER_TOOLS_MESSAGE,
   RUNTIME_V2_ANNOUNCED_WITHOUT_ACTING_CODE,
   RUNTIME_V2_ANNOUNCED_WITHOUT_ACTING_MESSAGE,
   RUNTIME_V2_BUDGET_EXHAUSTED_CODE,
@@ -20,11 +22,9 @@ import {
   RUNTIME_V2_UNREPAIRABLE_REQUEST_CODE,
   RUNTIME_V2_UNREPAIRABLE_REQUEST_MESSAGE,
 } from '../constants/runtime-v2-failure.constants';
-import {
-  RUNTIME_V2_ACTIVE_TTL_SECONDS,
-  RUNTIME_V2_CONTINUATION_HISTORY_MESSAGES,
-} from '../constants/runtime-v2-run.constants';
-import { THREAD_CONTEXT_LIMIT } from '../../../common/constants';
+import { RUNTIME_V2_ACTIVE_TTL_SECONDS } from '../constants/runtime-v2-run.constants';
+import { RUN_INTERRUPTED_MESSAGE } from '../constants/background-run.constants';
+import { TURN_INTERRUPTED_CODE } from '../constants/turn-charge.constants';
 import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
 import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
 import {
@@ -37,6 +37,8 @@ import { RuntimeV2Store } from '../repositories/runtime-v2.store';
 import type { MessageRoutedData } from '../types/execution.types';
 import type { RuntimeV2BoundInput } from '../types/runtime-v2-store.types';
 import type { RuntimeV2ModelTurn } from '../types/runtime-v2-turn.types';
+import type { LiveTurn } from '../types/turn-shutdown.types';
+import { TurnAbandonedError } from '../utilities/turn-charge.utility';
 import { assertNotPrivacyRefused } from '../utilities/privacy-first-refusal.utility';
 import {
   createRuntimeV2Identity,
@@ -65,29 +67,51 @@ import {
   isCapabilityDenial,
   isHollowCompletion,
   isUnfulfilledIntent,
+  isUnfulfilledIntentAfterTools,
   parseRuntimeV2ModelOutput,
+  reportsFinishedWork,
   RUNTIME_V2_CAPABILITY_CORRECTION_INSTRUCTION,
   RUNTIME_V2_INTENT_CORRECTION_ATTEMPTS,
   RUNTIME_V2_INTENT_CORRECTION_INSTRUCTION,
 } from '../utilities/runtime-v2-model-output.utility';
 import {
+  findRequestedDefinition,
+  readOnlyRefusedFailure,
+  refuseNonReadInvocation,
+} from '../utilities/runtime-v2-read-only.utility';
+import { RuntimeV2ReadOnlyRefusal } from '../utilities/runtime-v2-read-only-refusal.error';
+import type { RuntimeV2RunCarriers } from '../types/runtime-v2-run-carriers.types';
+import {
+  readRunCarriers,
+  withRunReadOnly,
+  workspaceContextPart,
+} from '../utilities/runtime-v2-run-carriers.utility';
+import {
   runtimeV2OutputFromNativeCalls,
   runtimeV2TurnExecutionOptions,
   settleNativeTurn,
 } from '../utilities/runtime-v2-native-tools.utility';
+import { RUNTIME_V2_FIRST_TURN_STEP_KEY } from '../constants/runtime-v2-run-totals.constants';
+import { RuntimeV2StepUsageStore } from '../repositories/runtime-v2-step-usage.store';
+import { RuntimeV2ToolLaneService } from '../services/runtime-v2-tool-lane.service';
+import type { ExecutionOptions } from '../types/execution-options.types';
 import { buildAgentUsageEvent } from '../utilities/agent-usage-event.utility';
+import { runTotalsMetadata } from '../utilities/runtime-v2-run-totals.utility';
+import {
+  currentStepScope,
+  nextStepField,
+  runWithStepScope,
+} from '../utilities/runtime-v2-step-scope.utility';
 import { withCallDeadline } from '../utilities/call-deadline.utility';
 import type { PaygCallOptions } from '../types/payg.types';
 import { RuntimeV2RunStopService } from '../services/runtime-v2-run-stop.service';
 import { AccessControlService } from '../services/access-control.service';
 import { ChatExecutionManager } from './chat-execution.manager';
+import { NativeToolCatalogManager } from './native-tool-catalog.manager';
 import { ContextAssemblyManager } from './context-assembly.manager';
 import { ChatContextGatewayManager } from './chat-context-gateway.manager';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
-import {
-  RUNTIME_V2_FIRST_TURN_HISTORY_MESSAGES,
-  RUNTIME_V2_OUTPUT_RESERVE_TOKENS,
-} from '../constants/runtime-v2-transcript.constants';
+import { RUNTIME_V2_OUTPUT_RESERVE_TOKENS } from '../constants/runtime-v2-transcript.constants';
 import type { RuntimeThreadContext } from '../types/runtime-thread-context.types';
 import {
   runtimeV2ContinuationFileIds,
@@ -97,6 +121,9 @@ import {
 @Injectable()
 export class RuntimeV2LoopManager {
   private readonly logger = new Logger(RuntimeV2LoopManager.name);
+
+  /** Decides nothing of its own: asks what the request builders will do with this run's tools. */
+  private readonly toolCatalogs = new NativeToolCatalogManager();
 
   constructor(
     private readonly messages: ChatMessagesRepository,
@@ -111,9 +138,13 @@ export class RuntimeV2LoopManager {
     @Optional() private readonly runStop?: RuntimeV2RunStopService,
     // Optional so hand-built specs keep their shape; without it the registry defaults apply (rule 76).
     @Optional() private readonly settings?: CachedSettingsReader,
+    // Optional for the same reason. Absent: no step is recorded and no totals are stored.
+    @Optional() private readonly stepUsage?: RuntimeV2StepUsageStore,
+    // Optional for the same reason. Absent: the provider table alone decides how the tools travel.
+    @Optional() private readonly toolLane?: RuntimeV2ToolLaneService,
   ) {}
 
-  async tryHandleRouted(payload: MessageRoutedData): Promise<boolean> {
+  async tryHandleRouted(payload: MessageRoutedData, live?: LiveTurn): Promise<boolean> {
     let binding: RuntimeV2BoundInput;
     try {
       binding = await this.store.resolveMessageBinding({
@@ -130,7 +161,9 @@ export class RuntimeV2LoopManager {
     }
 
     try {
-      await this.executeClaimedRun(binding, payload);
+      await runWithStepScope(RUNTIME_V2_FIRST_TURN_STEP_KEY, () =>
+        this.executeClaimedRun(binding, payload, live),
+      );
     } catch (error: unknown) {
       // Stop can end the run before the claim does: there is nothing to answer.
       if (!(await this.endedByStop(binding, error))) throw error;
@@ -172,8 +205,11 @@ export class RuntimeV2LoopManager {
     if (thread?.userId !== binding.ownerId) {
       throw new EntityNotFoundException('ChatThread', binding.threadId);
     }
+    const claimId = binding.claimId;
     try {
-      await this.continueClaimedRun(binding, command, thread, binding.claimId);
+      await runWithStepScope(command.idempotencyKey, () =>
+        this.continueClaimedRun(binding, command, thread, claimId),
+      );
     } catch (error: unknown) {
       // Stop already ended the run with `run.cancelled`: the result was accepted,
       // there is nothing to write and nothing went wrong.
@@ -249,39 +285,25 @@ export class RuntimeV2LoopManager {
     await this.finishContinuation(binding, command, output.content, response, claimId);
   }
 
+  /** How many of the newest rows one coding-agent step reads (a tunable setting). */
+  private agentHistoryMessages(): number {
+    return readChatSetting(this.settings, chatSettingsRegistry.settings.agentHistoryMessages);
+  }
+
   /**
-   * Recent history for a continuation, with the run's own question guaranteed.
-   *
-   * Each tool call now adds two transcript entries, so a task that makes a
-   * dozen of them fills a 20-message window with nothing but its own tool
-   * traffic and evicts the user's actual request. The model is then asked to
-   * continue with no question in view and answers with nothing at all — the
-   * provider returned empty content and the run died. Pinning the originating
-   * message keeps the request in front of the model no matter how long the
-   * tool trail gets.
+   * Newest rows of the thread for a continuation, oldest first. The run's own
+   * task is always in it: a long tool trail would otherwise push it out and
+   * the model would continue with no question in view.
    */
   private async continuationHistory(
     binding: RuntimeV2BoundInput,
   ): Promise<Parameters<ContextAssemblyManager['assemble']>[1]> {
-    const recent = await this.messages.findRecentByThreadId(
-      binding.threadId,
-      RUNTIME_V2_CONTINUATION_HISTORY_MESSAGES,
-    );
-    const ordered = [...recent].reverse();
-    // The window that actually reaches the model is exactly THREAD_CONTEXT_LIMIT
-    // long, because `assemble` slices to that many. The question of whether the
-    // origin needs pinning has to be asked of THAT window and not of the wider
-    // fetch: asking the wider one meant that from the moment the trail grew past
-    // twenty entries — about the tenth tool step — the origin was still inside
-    // the forty rows read from the database, so this said "no pin needed", and
-    // the slice then cut it off anyway. The model was handed twenty of its own
-    // tool records and no question at all.
-    const window = ordered.slice(-THREAD_CONTEXT_LIMIT);
+    const limit = this.agentHistoryMessages();
+    const recent = await this.messages.findRecentByThreadId(binding.threadId, limit);
+    const window = [...recent].reverse();
     if (window.some((message) => message.id === binding.messageId)) return window;
-    const origin =
-      ordered.find((message) => message.id === binding.messageId) ??
-      (await this.messages.findById(binding.messageId));
-    return origin === null ? window : [origin, ...window.slice(-(THREAD_CONTEXT_LIMIT - 1))];
+    const origin = await this.messages.findById(binding.messageId);
+    return origin === null ? window : [origin, ...window.slice(-(limit - 1))];
   }
 
   /**
@@ -297,6 +319,7 @@ export class RuntimeV2LoopManager {
     _thread: RuntimeThreadContext,
   ): Promise<Awaited<ReturnType<ContextAssemblyManager['assemble']>>> {
     const history = await this.continuationHistory(binding);
+    const carriers = await this.runCarriers(binding);
     // The same gateway a chat turn uses. It carries the two things this loop
     // used to lose: the thread's own settings (so "use relevant previous
     // chats" means the same here as in chat) and the model's REAL context
@@ -306,15 +329,22 @@ export class RuntimeV2LoopManager {
       userId: binding.ownerId,
       threadId: binding.threadId,
       surface: ChatSurface.AGENT,
-      historyLimit: history.length,
+      historyLimit: this.agentHistoryMessages(),
+      // Keeps the task in the context however long the tool trail gets.
+      pinnedMessageId: binding.messageId,
       provider: binding.provider,
       model: binding.model,
       maxOutputTokens: RUNTIME_V2_OUTPUT_RESERVE_TOKENS,
+      crossThreadMaxTokens: readChatSetting(
+        this.settings,
+        chatSettingsRegistry.settings.agentOtherChatsMaxTokens,
+      ),
       routingMode: RoutingMode.MANUAL_MODEL,
       // F030: images the tool returned ride the ordinary attachment path. The
       // tool-result message is the last user-role turn, so a seeing lane gets
       // the bytes on it and a blind lane gets the honest no-vision note.
       ...runtimeV2ContinuationFileIds(history, command.result.fileIds),
+      ...workspaceContextPart(carriers),
     });
     const resultDocument = JSON.stringify({
       status: command.result.status,
@@ -323,8 +353,8 @@ export class RuntimeV2LoopManager {
       error: command.result.error ?? null,
     });
     return {
-      ...context,
-      systemPrompt: [context.systemPrompt, buildRuntimeV2ModelInstruction(binding.toolDefinitions)]
+      ...withRunReadOnly(context, carriers),
+      systemPrompt: [context.systemPrompt, await this.modelInstruction(binding)]
         .filter((value): value is string => value !== null)
         .join('\n\n'),
       // Differs on every turn, so it stays out of the cached prefix.
@@ -367,7 +397,7 @@ export class RuntimeV2LoopManager {
       ...(response.outputTokens === undefined ? {} : { outputTokens: response.outputTokens }),
       latencyMs: response.latencyMs,
       usedFallback: false,
-      metadata: { runtimeV2: { runId: binding.runId, generation: binding.generation } },
+      metadata: await this.answerMetadata(binding),
     });
     await this.store.terminalize({
       ...binding,
@@ -629,11 +659,22 @@ export class RuntimeV2LoopManager {
     if (turn.output.kind !== 'final' || binding.toolDefinitions.length === 0) {
       return turn;
     }
-    if (isCapabilityDenial(turn.output.content)) {
+    // "I created the file. I can't run it without a database" reports work a tool really did; only a reply
+    // that did nothing can deny what the catalog grants.
+    const reported = !firstTurn && reportsFinishedWork(turn.output.content);
+    if (!reported && isCapabilityDenial(turn.output.content)) {
       return this.correctCapabilityDrift(binding, runtimeContext, routingMode);
     }
-    if (isUnfulfilledIntent(turn.output.content)) {
-      return this.nudgeIntoActing(binding, runtimeContext, routingMode, turn, isUnfulfilledIntent);
+    const announces = firstTurn ? isUnfulfilledIntent : isUnfulfilledIntentAfterTools;
+    if (announces(turn.output.content)) {
+      return this.nudgeIntoActing(
+        binding,
+        runtimeContext,
+        routingMode,
+        turn,
+        announces,
+        !firstTurn,
+      );
     }
     // A completion claim on the first turn is a claim about work that cannot
     // have happened: no tool has run yet. A live round asked for a file and
@@ -659,6 +700,7 @@ export class RuntimeV2LoopManager {
     routingMode: string,
     turn: RuntimeV2ModelTurn,
     stillUnfulfilled: (content: string) => boolean,
+    toolsRan = false,
   ): Promise<RuntimeV2ModelTurn> {
     let announcement = turn.output.kind === 'final' ? turn.output.content : '';
     let lastFailure: string | undefined;
@@ -700,12 +742,60 @@ export class RuntimeV2LoopManager {
     // an operator reading "announced without acting" needs to know whether the
     // model refused to act or the correction call never landed.
     throw new BusinessException(
-      `${RUNTIME_V2_ANNOUNCED_WITHOUT_ACTING_MESSAGE} ${excerpt(announcement)}${
+      `${toolsRan ? RUNTIME_V2_ANNOUNCED_AFTER_TOOLS_MESSAGE : RUNTIME_V2_ANNOUNCED_WITHOUT_ACTING_MESSAGE} ${excerpt(announcement)}${
         lastFailure === undefined ? '' : ` Last correction failure: ${lastFailure}`
       }`,
       RUNTIME_V2_ANNOUNCED_WITHOUT_ACTING_CODE,
       HttpStatus.UNPROCESSABLE_ENTITY,
     );
+  }
+
+  private async modelInstruction(binding: RuntimeV2BoundInput): Promise<string> {
+    return buildRuntimeV2ModelInstruction(
+      binding.toolDefinitions,
+      this.toolCatalogs.carriesToolsNatively(
+        binding.provider,
+        binding.model,
+        await this.turnOptions(binding),
+      ),
+    );
+  }
+
+  private async turnOptions(binding: RuntimeV2BoundInput): Promise<ExecutionOptions> {
+    return (
+      (await this.toolLane?.executionOptions(
+        binding.provider,
+        binding.model,
+        binding.toolDefinitions,
+      )) ?? runtimeV2TurnExecutionOptions(binding.toolDefinitions)
+    );
+  }
+
+  /**
+   * The prompt that matches how this call carries its tools. The prompt is written before the call, so when the tools
+   * do not go out natively after all (refused, or the catalog was unreachable in between) the short list in it is
+   * replaced with the full one; otherwise the model would know the tools by name only.
+   */
+  private promptForLane<T extends { systemPrompt?: string | null }>(
+    binding: RuntimeV2BoundInput,
+    context: T,
+    options: ExecutionOptions,
+  ): T {
+    const short = buildRuntimeV2ModelInstruction(binding.toolDefinitions, true);
+    const prompt = context.systemPrompt;
+    if (
+      typeof prompt !== 'string' ||
+      !prompt.includes(short) ||
+      this.toolCatalogs.carriesToolsNatively(binding.provider, binding.model, options)
+    ) {
+      return context;
+    }
+    return {
+      ...context,
+      systemPrompt: prompt
+        .split(short)
+        .join(buildRuntimeV2ModelInstruction(binding.toolDefinitions)),
+    };
   }
 
   /** Context for the run's first turn, before any tool has been called. */
@@ -714,6 +804,7 @@ export class RuntimeV2LoopManager {
     payload: MessageRoutedData,
     _thread: RuntimeThreadContext,
   ): Promise<Awaited<ReturnType<ContextAssemblyManager['assemble']>>> {
+    const carriers = await this.runCarriers(binding);
     // Through the shared gateway, like every other surface. The tool catalogue
     // is a PERSONA — appended to the user's system prompt, never substituted
     // for it, so the agent still knows what the user asked it to be.
@@ -721,14 +812,24 @@ export class RuntimeV2LoopManager {
       userId: binding.ownerId,
       threadId: binding.threadId,
       surface: ChatSurface.AGENT,
-      historyLimit: RUNTIME_V2_FIRST_TURN_HISTORY_MESSAGES,
+      historyLimit: this.agentHistoryMessages(),
       provider: binding.provider,
       model: binding.model,
       maxOutputTokens: RUNTIME_V2_OUTPUT_RESERVE_TOKENS,
-      personaInstruction: buildRuntimeV2ModelInstruction(binding.toolDefinitions),
+      personaInstruction: await this.modelInstruction(binding),
+      crossThreadMaxTokens: readChatSetting(
+        this.settings,
+        chatSettingsRegistry.settings.agentOtherChatsMaxTokens,
+      ),
       routingMode: payload.routingMode as RoutingMode,
+      ...workspaceContextPart(carriers),
     });
-    return context;
+    return withRunReadOnly(context, carriers);
+  }
+
+  /** The first message of the run holds what the start promised: read-only and the workspace context. */
+  private async runCarriers(binding: RuntimeV2BoundInput): Promise<RuntimeV2RunCarriers> {
+    return readRunCarriers(await this.messages.findById(binding.messageId));
   }
 
   /**
@@ -765,14 +866,21 @@ export class RuntimeV2LoopManager {
         if (turn.response === undefined) throw turn.error;
         const response = turn.response;
         lastContent = response.content;
-        return {
-          response,
-          // A native call is the provider's own structured answer; only without
-          // one is the text searched for a request the model wrote by hand.
-          output:
-            runtimeV2OutputFromNativeCalls(response.toolCalls, binding.toolDefinitions) ??
-            parseRuntimeV2ModelOutput(response.content, binding.toolDefinitions),
-        };
+        // A native call is the provider's own structured answer; only without
+        // one is the text searched for a request the model wrote by hand.
+        const output =
+          runtimeV2OutputFromNativeCalls(response.toolCalls, binding.toolDefinitions) ??
+          parseRuntimeV2ModelOutput(response.content, binding.toolDefinitions);
+        // The single choke point of a read-only run: every tool request of every
+        // turn, repair and correction passes here before it can become an invocation.
+        if (output.kind === 'tool') {
+          refuseNonReadInvocation(
+            { readOnly: runtimeContext.runReadOnly === true },
+            findRequestedDefinition(binding.toolDefinitions, output.toolName, output.toolVersion),
+            output.toolName,
+          );
+        }
+        return { response, output };
       } catch (error: unknown) {
         rejection = error;
         if (repairs >= repairAttemptsFor(error)) {
@@ -793,6 +901,8 @@ export class RuntimeV2LoopManager {
     // exception filter and the user was shown "Internal server error" with
     // nothing to act on.
     //
+    // A model that kept asking for a write on a read-only run is told so by its own code.
+    if (rejection instanceof RuntimeV2ReadOnlyRefusal) throw readOnlyRefusedFailure(rejection);
     // The diagnosis comes before the quote. The whole message is bounded and
     // the quoted request is the long part, so putting the reason last would
     // make it the first thing lost — and it is the part worth reading.
@@ -847,6 +957,11 @@ export class RuntimeV2LoopManager {
    * One paid model call of the run, the only way this loop reaches a provider.
    * It holds the run's Stop key while in flight, and whatever was billed is
    * reported, a stopped call included.
+   *
+   * A vendor that refuses our function tools for this model gets the same turn
+   * once more with the tools written in the prompt. That is a call of its own,
+   * under its own hold; the refused one was already released. Its own failure
+   * is thrown as it is, so this can never loop.
    */
   private async paidCall(
     binding: RuntimeV2BoundInput,
@@ -854,18 +969,53 @@ export class RuntimeV2LoopManager {
     routingMode: string,
     paygCall: PaygCallOptions,
   ): Promise<Awaited<ReturnType<ChatExecutionManager['callProvider']>>> {
+    const options = await this.turnOptions(binding);
+    try {
+      return await this.paidCallWith(binding, runtimeContext, routingMode, paygCall, options);
+    } catch (error: unknown) {
+      if (
+        !(error instanceof ProviderFunctionToolsRejectedException) ||
+        !this.toolCatalogs.carriesToolsNatively(binding.provider, binding.model, options)
+      ) {
+        throw error;
+      }
+      this.logger.warn(
+        `Runtime V2 run ${binding.runId}: ${binding.provider}/${binding.model} refused function tools - asking once more with the tools in the prompt`,
+      );
+      this.toolLane?.recordRefusal(binding.provider, binding.model);
+      return this.paidCallWith(
+        binding,
+        runtimeContext,
+        routingMode,
+        {
+          ...paygCall,
+          requestId: `${paygCall.requestId ?? binding.runId}:text-tools:${createRuntimeV2PaidCallId()}`,
+        },
+        { ...options, nativeToolsOff: true },
+      );
+    }
+  }
+
+  private async paidCallWith(
+    binding: RuntimeV2BoundInput,
+    runtimeContext: Parameters<ChatExecutionManager['callProvider']>[2],
+    routingMode: string,
+    paygCall: PaygCallOptions,
+    options: ExecutionOptions,
+  ): Promise<Awaited<ReturnType<ChatExecutionManager['callProvider']>>> {
+    const context = this.promptForLane(binding, runtimeContext, options);
     const call = (
       signal: AbortSignal | undefined,
     ): Promise<Awaited<ReturnType<ChatExecutionManager['callProvider']>>> =>
       this.execution.callProvider(
         binding.provider,
         binding.model,
-        withCallDeadline(runtimeContext, signal),
+        withCallDeadline(context, signal),
         Date.now(),
         false,
         undefined,
         routingMode,
-        runtimeV2TurnExecutionOptions(binding.toolDefinitions),
+        options,
         TokenLedgerContext.CHAT,
         paygCall,
       );
@@ -875,6 +1025,7 @@ export class RuntimeV2LoopManager {
         : this.runStop.guard(binding, call));
       void this.publishUsage(binding, response, routingMode);
       await this.reportSettledCost(binding, response);
+      await this.recordStep(binding, response);
       return response;
     } catch (error: unknown) {
       // No cost event: `run.cancelled` closed the journal. Audit still counts it.
@@ -944,6 +1095,57 @@ export class RuntimeV2LoopManager {
   }
 
   /**
+   * Writes what one paid call used into the run's step record, for the totals on
+   * the final answer. Like the cost report it runs after the money has moved, so
+   * a failure is logged and never fails the turn; the answer then simply carries
+   * the totals it could add up.
+   */
+  private async recordStep(
+    binding: RuntimeV2BoundInput,
+    response: Awaited<ReturnType<ChatExecutionManager['callProvider']>>,
+  ): Promise<void> {
+    const scope = currentStepScope();
+    if (this.stepUsage === undefined || scope === undefined) return;
+    try {
+      await this.stepUsage.record(binding, nextStepField(scope), response);
+    } catch (error: unknown) {
+      this.logger.warn(
+        `Runtime V2 step not recorded for run ${binding.runId}: ${
+          error instanceof Error ? error.message : 'unknown error'
+        }`,
+      );
+    }
+  }
+
+  /**
+   * The metadata of the run's final answer: which run it closes and, when the run
+   * took more than one model call, what all of them used. The answer's own
+   * `inputTokens` stays the last call's (it is the size of the model's window and
+   * other code reads it as that); the totals sit beside it.
+   */
+  private async answerMetadata(binding: RuntimeV2BoundInput): Promise<{
+    runtimeV2: ReturnType<typeof runTotalsMetadata> & { runId: string; generation: string };
+  }> {
+    let totals = null;
+    try {
+      totals = (await this.stepUsage?.totals(binding)) ?? null;
+    } catch (error: unknown) {
+      this.logger.warn(
+        `Runtime V2 totals not read for run ${binding.runId}: ${
+          error instanceof Error ? error.message : 'unknown error'
+        }`,
+      );
+    }
+    return {
+      runtimeV2: {
+        runId: binding.runId,
+        generation: binding.generation,
+        ...runTotalsMetadata(totals),
+      },
+    };
+  }
+
+  /**
    * Publishes the answer to the journal, stores it, then ends the run.
    *
    * The journal write comes BEFORE terminalizing so a client reading by cursor
@@ -976,7 +1178,7 @@ export class RuntimeV2LoopManager {
       ...(response.outputTokens === undefined ? {} : { outputTokens: response.outputTokens }),
       latencyMs: response.latencyMs,
       usedFallback: false,
-      metadata: { runtimeV2: { runId: binding.runId, generation: binding.generation } },
+      metadata: await this.answerMetadata(binding),
     });
     await this.store.terminalize({
       ...binding,
@@ -987,15 +1189,54 @@ export class RuntimeV2LoopManager {
     });
   }
 
+  private async endInterrupted(binding: RuntimeV2BoundInput, claimId: string): Promise<void> {
+    try {
+      await this.store.terminalize({
+        ...binding,
+        claimId,
+        idempotencyKey: createRuntimeV2Identity('terminal'),
+        status: 'failed',
+        completedAt: new Date().toISOString(),
+        reason: runtimeV2TerminalReason(
+          new BusinessException(
+            RUN_INTERRUPTED_MESSAGE,
+            TURN_INTERRUPTED_CODE,
+            HttpStatus.CONFLICT,
+          ),
+        ),
+      });
+    } catch (error: unknown) {
+      this.logger.warn(
+        `endInterrupted: run ${binding.runId} was not ended: ${error instanceof Error ? error.name : 'UnknownError'}`,
+      );
+    }
+  }
+
+  private async releaseOnShutdown(
+    binding: RuntimeV2BoundInput,
+    claimId: string,
+    live?: LiveTurn,
+  ): Promise<void> {
+    if (live === undefined) return;
+    live.releaseRun = () => this.endInterrupted(binding, claimId);
+    // The stop came while the claim was being made: its release found nothing to end yet.
+    if (live.abandoned) {
+      await live.releaseRun();
+      throw new TurnAbandonedError();
+    }
+  }
+
   private async executeClaimedRun(
     binding: RuntimeV2BoundInput,
     payload: MessageRoutedData,
+    live?: LiveTurn,
   ): Promise<void> {
     const thread = await this.threads.findById(binding.threadId);
     if (thread?.userId !== binding.ownerId) {
       throw new EntityNotFoundException('ChatThread', binding.threadId);
     }
     const deliveryId = createRuntimeV2Identity('delivery');
+    if (live?.abandoned === true) throw new TurnAbandonedError();
     const claim = await this.store.claimRouted({
       ...binding,
       deliveryId,
@@ -1004,6 +1245,7 @@ export class RuntimeV2LoopManager {
       model: payload.selectedModel,
     });
     if (!claim.claimed) return;
+    await this.releaseOnShutdown(binding, claim.claimId, live);
 
     await this.store.markProviderDispatched({
       ...binding,

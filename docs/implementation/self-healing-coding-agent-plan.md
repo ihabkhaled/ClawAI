@@ -1,6 +1,10 @@
 # ClawAI Coding Agent program: harness parity, model team and Wolverine self-healing
 
 Status: IN PROGRESS, v2 (2026-11-28). B1 drafted: threat model, ADR-229, adversarial catalog (243 cases). Nothing else below is built unless the audit (§3) says so.
+Update 2026-12-24: parts of pillar 1 and 2 ship in the extension and the intake service is built, switched off; the
+fix-preparing side is not built (the ledger has the detail).
+Owner decision 2026-12-05: before the healer works on a report it checks the recorded work (documents, wiki, history)
+for the same or an already finished fix and confirms that in the code, so nothing is built twice (not built).
 Owner decisions: §4. Requirement ledger: [self-healing-coding-agent-ledger.md](self-healing-coding-agent-ledger.md).
 
 Sources, in authority order:

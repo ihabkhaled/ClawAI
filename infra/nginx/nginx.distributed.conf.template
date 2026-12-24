@@ -112,6 +112,12 @@ http {
     # Per-address brake for the whole /api/v1/agent surface (owner decision 2026-11-28, ADR-230).
     # Generous on purpose: signed-in extensions poll; it only stops a flood from one address.
     limit_req_zone $binary_remote_addr zone=agent_api:10m rate=300r/m;
+    # Diagnostic reports from the coding agent (incident-service, ADR-229, threats F01 and F07). A device sends a small
+    # batch now and then; the per-account and per-key budgets live in the service and fail closed. Its own connection
+    # cap as well: a slow body may hold only a few connections, not the 100 of per_ip_conn. Never exempts a private
+    # source address, like chat_send.
+    limit_req_zone $binary_remote_addr zone=incident_ingest:10m rate=60r/m;
+    limit_conn_zone $binary_remote_addr zone=incident_conn:10m;
     # Chat send, in-thread search and the AI-backed deep-research job queue. Same rationale and
     # sizing as nginx.conf (docs/11-runbooks/dos-resilience-controls.md §1):
     # keyed unconditionally on $binary_remote_addr, never exempted for a private source address.
@@ -306,12 +312,23 @@ http {
                           'host="$host" rlen=$request_length probe=$claw_scanner_probe limit=$limit_req_status '
                           'crawler=$claw_crawler_claimed verdict=$claw_crawler_verdict';
 
-    # --- Access log for the YouTube OAuth callback (the same log_format is in nginx.conf) ---
-    # Google sends the browser to /highlights/youtube/callback?code=...&state=..., and the frontend then 308s
+    # --- Access log for the YouTube and TikTok OAuth callbacks (the same log_format is in nginx.conf) ---
+    # Google or TikTok sends the browser to /highlights/{youtube,tiktok}/callback?code=...&state=..., and the frontend then 308s
     # it to the locale-prefixed path with the same query. claw_edge would record both lines whole. This format
     # writes a FIXED path, no query and no referer, with every other field where claw_edge has it. Only the
     # callback location and its 429 answer use it.
-    log_format claw_oauth '$remote_addr - $remote_user [$time_local] "$request_method /highlights/youtube/callback $server_protocol" '
+    log_format claw_oauth '$remote_addr - $remote_user [$time_local] "$request_method /highlights/oauth/callback $server_protocol" '
+                          '$status $body_bytes_sent "-" "$http_user_agent" '
+                          'rid=$request_id rt=$request_time ust="$upstream_status" uaddr="$upstream_addr" '
+                          'host="$host" rlen=$request_length probe=$claw_scanner_probe limit=$limit_req_status '
+                          'crawler=$claw_crawler_claimed verdict=$claw_crawler_verdict';
+
+    # --- Access log for the platform sign-in callback of the plugin service (the same log_format is in nginx.conf) ---
+    # A platform (GitHub, Notion, ...) sends the browser to /api/v1/plugins/oauth/callback?code=...&state=..., so the
+    # request line carries a one-time code and our state, and claw_edge would record it whole, with the Referer.
+    # This format writes a FIXED path, no query and no referer, with every other field where claw_edge has it.
+    # Only the callback location and its 429 answer use it.
+    log_format claw_plugin_oauth '$remote_addr - $remote_user [$time_local] "$request_method /api/v1/plugins/oauth/callback $server_protocol" '
                           '$status $body_bytes_sent "-" "$http_user_agent" '
                           'rid=$request_id rt=$request_time ust="$upstream_status" uaddr="$upstream_addr" '
                           'host="$host" rlen=$request_length probe=$claw_scanner_probe limit=$limit_req_status '
@@ -372,6 +389,7 @@ http {
     map $host $origin_thread_generation { default "${CLAW_THREAD_GENERATION_ORIGIN}"; }
     map $host $origin_plugin          { default "${CLAW_PLUGIN_ORIGIN}"; }
     map $host $origin_live            { default "${CLAW_LIVE_ORIGIN}"; }
+    map $host $origin_incident        { default "${CLAW_INCIDENT_ORIGIN}"; }
     map $host $origin_watchdog        { default "${CLAW_WATCHDOG_ORIGIN}"; }
     map $host $origin_chat            { default "${CLAW_CHAT_ORIGIN}"; }
     map $host $origin_connector       { default "${CLAW_CONNECTOR_ORIGIN}"; }
@@ -580,6 +598,14 @@ http {
             client_max_body_size 256k;
         }
 
+        # Media settings registry of image-service (tunable-settings, rule 76). Longer than the generic auth
+        # /api/v1/admin below.
+        location /api/v1/admin/media {
+            set $backend https://$origin_image;
+            proxy_pass $backend;
+            client_max_body_size 256k;
+        }
+
         # Security-watchdog admin dashboard API (ADR-274 amendment): the listed endpoints only. The origin is host:port
         # of the watchdog (plain http, no TLS; it is not a Vercel function). It checks the admin JWT itself.
         location ~ ^/api/v1/admin/watchdog/(alerts|alerts/search|heartbeats|heartbeats/history|events|insights|actions|actions/search|export|alerts/[0-9a-f]+-[0-9a-f-]+|alerts/[A-Za-z0-9_-]+/ack|alerts/[0-9a-f]+-[0-9a-f-]+/(notes|snooze|resolve|triage)|alerts-bulk-ack|suppressions|suppressions/[A-Za-z0-9_-]+/revoke|false-positives|on-call|posture|ops-status|dashboard|signals|addresses/[0-9A-Fa-f.:]+|response|response/settings|response/blocks|response/blocks/[A-Za-z0-9-]+/unblock|row-flagging|row-flagging/settings|ai|ai/settings|ai/analyses/[A-Za-z0-9_-]+)$ {
@@ -670,6 +696,44 @@ http {
             proxy_cache off;
         }
 
+        # The platform sign-in callback of the plugin service. Its query is a one-time code and our state, so: the
+        # access log writes a FIXED path (claw_plugin_oauth, nginx.conf), Referrer-Policy no-referrer keeps anything the
+        # answer shows from carrying the URL into another log line, and the error log (which quotes the request line)
+        # writes only crit. `^~` makes this prefix win over the plain /api/v1/plugins one and over every regex
+        # location. An internal redirect is logged where it ENDS, so the 429 answer is this route's own. No
+        # proxy_set_header here: the server-level ones (client address, request id) are inherited, like the prefix route.
+        location ^~ /api/v1/plugins/oauth/callback {
+            access_log /var/log/nginx/access.log claw_plugin_oauth;
+            error_log /var/log/nginx/error.log crit;
+            error_page 429 @claw_429_plugin_oauth;
+            set $backend https://$origin_plugin;
+            proxy_pass $backend;
+            # Any add_header here drops the server-level ones, so every security header is restated, and the
+            # upstream copies are hidden first so exactly one of each reaches the browser.
+            proxy_hide_header Cache-Control;
+            proxy_hide_header X-Content-Type-Options;
+            proxy_hide_header X-Frame-Options;
+            proxy_hide_header Referrer-Policy;
+            add_header Cache-Control "no-store" always;
+            add_header X-Content-Type-Options "nosniff" always;
+            add_header X-Frame-Options "DENY" always;
+            add_header X-XSS-Protection "0" always;
+            add_header Referrer-Policy "no-referrer" always;
+            add_header Permissions-Policy "camera=(self), microphone=(self), geolocation=()" always;
+        }
+
+        # The 429 of the plugin sign-in callback: @claw_429's answer, logged with the same fixed path.
+        location @claw_429_plugin_oauth {
+            access_log /var/log/nginx/access.log claw_plugin_oauth;
+            error_log /var/log/nginx/error.log crit;
+            default_type application/json;
+            add_header Retry-After $claw_retry_after always;
+            add_header Cache-Control "no-store" always;
+            add_header X-Content-Type-Options "nosniff" always;
+            add_header Referrer-Policy "no-referrer" always;
+            return 429 '{"statusCode":429,"code":"EDGE_RATE_LIMITED","message":"Too many requests. Please slow down and try again shortly."}';
+        }
+
         # Plugins and MCP (plugin-service). Public prefix only; /api/v1/internal/
         # stays closed.
         location /api/v1/plugins {
@@ -679,6 +743,21 @@ http {
             proxy_pass $backend;
             proxy_send_timeout 300s;
             proxy_read_timeout 300s;
+        }
+
+        # Incident intake (incident-service, Wolverine B4, ADR-229). Same limits as locations.conf: a small body, short
+        # timeouts, few connections. per_ip_conn is restated because an own limit_conn drops the inherited one.
+        location /api/v1/incidents {
+            set $backend https://$origin_incident;
+            proxy_pass $backend;
+            client_max_body_size 256k;
+            client_body_timeout 10s;
+            proxy_read_timeout 30s;
+            limit_conn incident_conn 10;
+            limit_conn per_ip_conn 100;
+            limit_req zone=incident_ingest burst=30 nodelay;
+            limit_req zone=claw_general burst=400 nodelay;
+            limit_req zone=claw_crawler burst=150 nodelay;
         }
 
         # Live Intelligence (live-service, ADR-221). Public prefix only; /api/v1/internal/ stays closed.
@@ -750,6 +829,8 @@ http {
             limit_except GET {
                 deny all;
             }
+            # The server-wide 429 page logs the request line, and the path here is the token.
+            error_page 429 @claw_429_media;
             access_log /var/log/nginx/access.log claw_media;
             error_log /var/log/nginx/error.log crit;
             set $backend https://$origin_live;
@@ -903,22 +984,24 @@ http {
             proxy_read_timeout 180s;
         }
 
+        # The labs first ask whether the message wants a file (up to 25 s, then up to 30 s to open a locked archive).
+        # Checked by tools/__tests__/nginx-surface-file-timeouts.test.mjs.
         location /api/v1/chat-messages/decompose {
             set $backend https://$origin_chat;
             proxy_pass $backend;
-            proxy_read_timeout 30s;
+            proxy_read_timeout 60s;
         }
 
         location /api/v1/chat-messages/best-of-n {
             set $backend https://$origin_chat;
             proxy_pass $backend;
-            proxy_read_timeout 30s;
+            proxy_read_timeout 60s;
         }
 
         location /api/v1/chat-messages/verify {
             set $backend https://$origin_chat;
             proxy_pass $backend;
-            proxy_read_timeout 30s;
+            proxy_read_timeout 60s;
         }
 
         location /api/v1/chat-messages/pipeline {
@@ -1145,6 +1228,13 @@ http {
             proxy_pass $backend;
         }
 
+        # --- Video projects (image-service): the chat video card. Internal routes stay closed under
+        # /api/v1/internal/. ---
+        location /api/v1/video-projects {
+            set $backend https://$origin_image;
+            proxy_pass $backend;
+        }
+
         # --- File Generation Service ---
         location /api/v1/file-generations {
             set $backend https://$origin_file_generation;
@@ -1201,6 +1291,15 @@ http {
             proxy_pass $backend;
             proxy_send_timeout 300s;
             proxy_read_timeout 300s;
+        }
+
+        # Confirming a delivery reads the file, scans it and mails it or uploads it to Drive in one request. Its one-use
+        # id is spent first, so a 504 here would make the user send the file twice: keep this above the sum of the
+        # steps at the highest admin timeout (tools/__tests__/nginx-scan-route-timeouts.test.mjs).
+        location ~ ^/api/v1/workspace/deliveries/[^/]+/confirm/?$ {
+            set $backend https://$origin_workspace;
+            proxy_pass $backend;
+            proxy_read_timeout 1200s;
         }
 
         location /api/v1/workspace {
@@ -1426,13 +1525,13 @@ http {
             return 200 '{"status":"ok","role":"edge"}';
         }
 
-        # The YouTube OAuth callback PAGE (frontend). Its query is Google's one-time code and our state, so:
+        # The YouTube and TikTok OAuth callback PAGES (frontend). Their query is a one-time code and our state, so:
         # the access log writes a FIXED path (claw_oauth, nginx.conf), Referrer-Policy no-referrer keeps the page's
         # own requests (assets, API calls) from carrying the URL into any other log line, and the error log (which
         # quotes the request line) writes only crit. Every locale prefix and none: the frontend 308s the unprefixed
         # path to the prefixed one with the query kept. An internal redirect is logged where it ENDS, so the 429
         # answer is this route's own and no other error page applies (a down frontend shows nginx's plain 502).
-        location ~* "^(?:/[a-z]{2})?/highlights/youtube/callback" {
+        location ~* "^(?:/[a-z]{2})?/highlights/(?:youtube|tiktok)/callback" {
             access_log /var/log/nginx/access.log claw_oauth;
             error_log /var/log/nginx/error.log crit;
             error_page 429 @claw_429_oauth;
@@ -1466,6 +1565,18 @@ http {
             add_header X-XSS-Protection "0" always;
             add_header Referrer-Policy "no-referrer" always;
             add_header Permissions-Policy "camera=(self), microphone=(self), geolocation=()" always;
+        }
+
+        # The 429 of a media download: @claw_429's answer, logged with the same fixed path.
+        location @claw_429_media {
+            access_log /var/log/nginx/access.log claw_media;
+            error_log /var/log/nginx/error.log crit;
+            default_type application/json;
+            add_header Retry-After $claw_retry_after always;
+            add_header Cache-Control "no-store" always;
+            add_header X-Content-Type-Options "nosniff" always;
+            add_header Referrer-Policy "no-referrer" always;
+            return 429 '{"statusCode":429,"code":"EDGE_RATE_LIMITED","message":"Too many requests. Please slow down and try again shortly."}';
         }
 
         # The 429 of the callback: @claw_429's answer, logged with the same fixed path.

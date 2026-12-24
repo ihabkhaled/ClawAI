@@ -42,10 +42,12 @@ const VIDEO_BASE = `/${MARKETING_VIDEOS_PUBLIC_DIR}`;
 const SHORTS_BASE = `${VIDEO_BASE}/shorts`;
 const K = MARKETING_VIDEOS_KEY_PREFIX;
 
-/** YouTube titles, verbatim. The four open-source Shorts share one title. */
-const SHORT_TITLE_OVERVIEW = 'ClawAI — Open-Source Local-First AI Orchestration Platform';
-const SHORT_TITLE_OPEN_SOURCE =
-  'ClawAI — منصة Open Source بتشغّل وتوجّه موديلات الـ AI محليًا وعلى الكلاود';
+/**
+ * YouTube titles, except that the words "open source" are left out: ClawAI is source-available
+ * (ADR-316). The four part-numbered Shorts share one title.
+ */
+const SHORT_TITLE_OVERVIEW = 'ClawAI — Local-First AI Orchestration Platform';
+const SHORT_TITLE_PARTS = 'ClawAI — منصة بتشغّل وتوجّه موديلات الـ AI محليًا وعلى الكلاود';
 
 const localVideo = (
   id: string,
@@ -114,10 +116,10 @@ export const MARKETING_VIDEOS: ReadonlyArray<MarketingVideoEntry> = [
     MarketingVideoPlacement.MODEL_PROVIDERS,
   ]),
 
-  shortVideo('9sECnKbvxZE', SHORT_TITLE_OPEN_SOURCE, [MarketingVideoPlacement.LOCAL_FIRST_AI], 1),
-  shortVideo('zcdv4Jyo1LE', SHORT_TITLE_OPEN_SOURCE, [MarketingVideoPlacement.HOW_IT_WORKS], 2),
-  shortVideo('apX5d9hJPQo', SHORT_TITLE_OPEN_SOURCE, [MarketingVideoPlacement.ARCHITECTURE], 3),
-  shortVideo('VXdm870CELM', SHORT_TITLE_OPEN_SOURCE, [MarketingVideoPlacement.INTEGRATIONS], 4),
+  shortVideo('9sECnKbvxZE', SHORT_TITLE_PARTS, [MarketingVideoPlacement.LOCAL_FIRST_AI], 1),
+  shortVideo('zcdv4Jyo1LE', SHORT_TITLE_PARTS, [MarketingVideoPlacement.HOW_IT_WORKS], 2),
+  shortVideo('apX5d9hJPQo', SHORT_TITLE_PARTS, [MarketingVideoPlacement.ARCHITECTURE], 3),
+  shortVideo('VXdm870CELM', SHORT_TITLE_PARTS, [MarketingVideoPlacement.INTEGRATIONS], 4),
   // Recorded from the running app with a throwaway demo account, sped up (docs/features/research-engine).
   localVideo('research-rounds', 'research', RESEARCH_VIDEO_SECONDS, [
     MarketingVideoPlacement.RESEARCH,

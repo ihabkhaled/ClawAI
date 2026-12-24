@@ -574,13 +574,44 @@ assert_equals "an unhealthy file-service does not record the SHA" "$(deployed_sh
 assert_contains "an unhealthy file-service records failed status" "$(cat "$PROD/.deploy/status.json")" '"state":"failed"'
 assert_contains "an unhealthy file-service keeps the bounded failure code" "$(cat "$PROD/.deploy/status.json")" '"failureCode":"DEPLOYMENT_FAILED"'
 
-# file-service alone changed: it is recreated and waited for; no caller moves.
+# ─── The conversion worker is healthy ALONE before file-service, its only caller ─
+# Its first release also creates the network the two share, so this is the first container move of that release.
 printf '%s\n' "$SHA_FS_BROKEN" >"$PROD/.deploy/deployed-sha"
+SHA_CONVERT="$(commit_two apps/claw-convert-worker/src/main.ts apps/claw-file-service/src/main.ts 'conversion worker and file-service code')"
+reset_docker_log
+out="$(deploy "$SHA_CONVERT")"
+assert_contains "a conversion worker plus file-service deployment succeeds" "$out" "Deployment successful"
+assert_equals "the conversion worker is recreated exactly once" "$(up_line_count convert-worker)" "1"
+assert_equals "file-service is recreated exactly once after the worker" "$(up_line_count file-service)" "1"
+cw_line="$(up_line_number convert-worker)"
+fs_line="$(up_line_number file-service)"
+assert_equals "the conversion worker is recreated ALONE" "$(sed -n "${cw_line:-0}p" "$CLAW_STUB_LOG" | grep -c 'file-service' || true)" "0"
+health_line="$(first_line_after 'inspect.*cid-convert-worker' "${cw_line:-0}")"
+if [ -n "$health_line" ] && [ -n "$fs_line" ] && [ "$cw_line" -lt "$health_line" ] && [ "$health_line" -lt "$fs_line" ]; then
+  ok "the conversion worker is recreated and inspected for health BEFORE file-service is recreated"
+else
+  bad "the conversion worker is recreated and inspected for health BEFORE file-service is recreated" "worker: ${cw_line:-none}, health: ${health_line:-none}, file-service: ${fs_line:-none}"
+fi
+assert_equals "the conversion worker deployment is recorded" "$(deployed_sha)" "$SHA_CONVERT"
+
+# The worker does not turn healthy: file-service and everything else keep running as they were.
+SHA_CONVERT_BROKEN="$(commit_two apps/claw-convert-worker/src/main.ts apps/claw-file-service/src/main.ts 'conversion worker that will not start')"
+reset_docker_log
+out="$(CLAW_STUB_UNHEALTHY_CID=cid-convert-worker deploy "$SHA_CONVERT_BROKEN")"
+assert_contains "an unhealthy conversion worker is named" "$out" "convert-worker did not become healthy"
+assert_contains "the failure says file-service was not recreated" "$out" "file-service was not recreated"
+assert_contains "the failure dumps the worker's logs" "$out" "last 200 log lines: convert-worker"
+assert_equals "no application container moves after a failed conversion worker" "$(grep -c ' up -d .*\(file-service\|live-service\|plugin-service\|workspace-service\)' "$CLAW_STUB_LOG" || true)" "0"
+assert_equals "an unhealthy conversion worker does not record the SHA" "$(deployed_sha)" "$SHA_CONVERT"
+
+# file-service alone changed: it is recreated and waited for; no caller moves.
+printf '%s\n' "$SHA_CONVERT_BROKEN" >"$PROD/.deploy/deployed-sha"
 SHA_FS_ONLY="$(commit_change apps/claw-file-service/src/main.ts 'file-service code only')"
 reset_docker_log
 out="$(deploy "$SHA_FS_ONLY")"
 assert_contains "a file-service-only deployment succeeds" "$out" "Deployment successful"
 assert_equals "file-service alone is recreated once" "$(up_line_count file-service)" "1"
+assert_equals "the conversion worker is not touched when it is not in the plan" "$(up_line_count convert-worker)" "0"
 assert_equals "no caller moves for a file-service-only change" "$(grep -c ' up -d .*\(live-service\|plugin-service\|workspace-service\|highlight-worker\)' "$CLAW_STUB_LOG" || true)" "0"
 assert_equals "the file-service-only deployment is recorded" "$(deployed_sha)" "$SHA_FS_ONLY"
 
@@ -1199,8 +1230,8 @@ assert_equals "redeploying without the override recreates it" "$(up_line_count h
 assert_equals "and clears its marker" "$(marker_state "$HL_MARKER")" "absent"
 
 # ─── Release backups (owner order 2026-12-14) ───
-# Every release that rebuilds a service is backed up afterwards; one that carries a database migration is also backed
-# up BEFORE any container is recreated, and does not go ahead without that backup.
+# Every release is backed up BEFORE any container is recreated and again afterwards (owner order 2026-12-15), with or
+# without a database migration, and does not go ahead without the first backup. One that rebuilds nothing counts too.
 release_commit() {
   # release_commit <version> <file to change> <message>
   printf '{ "name": "claw-e2e", "version": "%s" }\n' "$1" >"$SRC/package.json"
@@ -1250,8 +1281,25 @@ SHA_PLAIN="$(release_commit 10.3.0 apps/claw-payment-service/src/main.ts 'no mig
 reset_docker_log
 out="$(deploy "$SHA_PLAIN")"
 assert_contains "a release without a migration succeeds" "$out" "Deployment successful"
-assert_equals "it takes no pre-release backup" "$(backup_count pre-release)" "0"
-assert_equals "it still takes the post-release backup" "$(backup_count post-release)" "1"
+assert_equals "it takes one pre-release backup, named after the OLD release" \
+  "$(grep -c '^backup --kind pre-release --timeout 7200 --lock-wait 60 --release 10.2.0$' "$CLAW_STUB_LOG")" "1"
+assert_equals "and one post-release backup" "$(backup_count post-release)" "1"
+pre_line="$(line_of '^backup --kind pre-release')"
+first_up="$(line_of ' up -d ')"
+assert_equals "without a migration too the backup comes before any container is recreated" \
+  "$([ "${pre_line:-99999}" -lt "${first_up:-0}" ] && echo yes || echo no)" "yes"
+
+# A backup disk below the tool's floor is exit 1 like any other failure of the tool.
+start_from_head
+SHA_NO_ROOM="$(release_commit 10.3.1 apps/claw-payment-service/src/main.ts 'no room for the backup state')"
+reset_docker_log
+out="$(CLAW_STUB_BACKUP_FAIL=pre-release deploy "$SHA_NO_ROOM")"
+assert_contains "a failed pre-release backup aborts a release without a migration" "$out" "the pre-release backup failed (exit 1)"
+assert_equals "nothing is recreated without that backup" "$(all_up_count)" "0"
+assert_equals "the release without a backup is not recorded" "$(deployed_sha)" "$SHA_PLAIN"
+reset_docker_log
+out="$(deploy "$SHA_NO_ROOM")"
+assert_contains "the same release deploys once the backup works" "$out" "Deployment successful"
 
 start_from_head
 SHA_BLOCKED="$(release_commit 10.4.0 "$MIGRATIONS/003_third/migration.sql" '-- third')"
@@ -1261,7 +1309,7 @@ assert_contains "a failed pre-release backup aborts a migration release" "$out" 
 assert_contains "it names the override" "$out" "CLAW_DEPLOY_SKIP_BACKUP=1"
 assert_equals "nothing is recreated after a failed pre-release backup" "$(all_up_count)" "0"
 assert_equals "no post-release backup follows" "$(backup_count post-release)" "0"
-assert_equals "the aborted release is not recorded" "$(deployed_sha)" "$SHA_PLAIN"
+assert_equals "the aborted release is not recorded" "$(deployed_sha)" "$SHA_NO_ROOM"
 assert_contains "the aborted release records failed status" "$(cat "$PROD/.deploy/status.json")" '"state":"failed"'
 assert_contains "the image tags are put back" "$out" "Rollback summary:"
 
@@ -1276,6 +1324,7 @@ SHA_POST_FAILS="$(release_commit 10.5.0 apps/claw-payment-service/src/main.ts 'p
 reset_docker_log
 out="$(CLAW_STUB_BACKUP_FAIL=post-release CLAW_STUB_BACKUP_SLEEP=3 CLAW_DEPLOY_BACKUP_HEARTBEAT=1 deploy "$SHA_POST_FAILS")"
 assert_contains "a failed post-release backup only warns" "$out" "WARNING: the post-release backup failed (exit 1)"
+assert_contains "and flags it on the workflow run" "$out" "::warning title=Post-release backup failed::"
 assert_contains "the deployment still succeeds" "$out" "Deployment successful"
 assert_equals "and is recorded" "$(deployed_sha)" "$SHA_POST_FAILS"
 assert_contains "a long backup keeps the connection talking" "$out" "The post-release backup is still running"
@@ -1284,11 +1333,29 @@ assert_contains "the clean-up still runs" "$out" "Docker disk after clean-up:"
 start_from_head
 SHA_DOCS_AGAIN="$(release_commit 10.5.0 docs/notes.md 'docs after backups')"
 reset_docker_log
+out="$(CLAW_STUB_BACKUP_FAIL=pre-release deploy "$SHA_DOCS_AGAIN")"
+assert_contains "a release that rebuilds nothing does not go ahead without its backup either" "$out" "the pre-release backup failed (exit 1)"
+assert_equals "and is not recorded" "$(deployed_sha)" "$SHA_POST_FAILS"
+reset_docker_log
 out="$(deploy "$SHA_DOCS_AGAIN")"
-assert_equals "a release that rebuilds nothing takes no backup" "$(backup_count '')" "0"
+assert_contains "a release that rebuilds nothing succeeds" "$out" "Deployment successful"
+assert_equals "it takes one pre-release backup" "$(backup_count pre-release)" "1"
+assert_equals "and one post-release backup" "$(backup_count post-release)" "1"
+reset_docker_log
+out="$(deploy "$SHA_DOCS_AGAIN")"
+assert_equals "deploying the live commit again takes no backup" "$(backup_count '')" "0"
 
 out="$(CLAW_DEPLOY_BACKUP_TIMEOUT=soon deploy "$SHA_DOCS_AGAIN")"
 assert_contains "rejects a non-numeric backup timeout" "$out" "CLAW_DEPLOY_BACKUP_TIMEOUT must be a whole number"
+
+# A first deployment has no old release to name, and is backed up first all the same.
+rm -f "$PROD/.deploy/deployed-sha"
+reset_docker_log
+out="$(deploy "$SHA_DOCS_AGAIN")"
+assert_contains "a first deployment with the backup tool succeeds" "$out" "Deployment successful"
+assert_equals "a first deployment takes one pre-release backup, of release 0.0.0" \
+  "$(grep -c '^backup --kind pre-release --timeout 7200 --lock-wait 60 --release 0.0.0$' "$CLAW_STUB_LOG")" "1"
+assert_equals "and one post-release backup" "$(backup_count post-release)" "1"
 rm -rf "${CLAW_DEPLOY_BACKUP_CONF_DIR:?}"
 
 # ─── No database is ever brought up, by any path of this rehearsal ───────────

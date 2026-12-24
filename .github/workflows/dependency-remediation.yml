@@ -58,6 +58,9 @@ jobs:
             -m "Pinned by tools/security/audit-fix.mjs (daily dependency-remediation run); re-audited clean." \
             -m "Docs: none - dependency pin applied by tools/security/audit-fix.mjs, no doc describes this version"
           for attempt in 1 2 3; do
+            node tools/gates/commit-quality.mjs "$(git rev-parse HEAD^)" "$(git rev-parse HEAD)" --automation
+            npm ci --dry-run --ignore-scripts --no-audit --no-fund
+            node tools/security/npm-audit.mjs
             if git push origin HEAD:refs/heads/main; then
               echo "Pushed $(git rev-parse --short HEAD)."
               exit 0

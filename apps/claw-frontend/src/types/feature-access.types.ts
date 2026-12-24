@@ -131,3 +131,14 @@ export type PlanDeepResearchLineProps = {
   maxCostMicroUsdPerJob?: number | null;
   overagePriceMicroUsd?: number | null;
 };
+
+export type PlanVideoLineProps = {
+  /** The Free plan gets one drawn video a month; every paid plan films from its credit. */
+  isFree: boolean;
+  t: TranslateFunction;
+};
+
+export type VideoCreditNoticeProps = {
+  t: TranslateFunction;
+  className?: string;
+};

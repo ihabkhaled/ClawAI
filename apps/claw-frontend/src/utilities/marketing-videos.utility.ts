@@ -35,6 +35,12 @@ export function getMarketingVideosForPlacement(
   return entries.toSorted((a, b) => rank(a) - rank(b));
 }
 
+/** The seconds of a `m:ss` or `h:mm:ss` clock label. */
+export function parseClockSeconds(label: string): number {
+  // invariant(unit): sixty seconds to a minute, sixty minutes to an hour.
+  return label.split(':').reduce((total, part) => total * 60 + Number(part), 0);
+}
+
 /** The privacy-enhanced embed URL a facade swaps in when it is clicked. */
 export function buildYouTubeEmbedUrl(videoId: string): string {
   return `${YOUTUBE_EMBED_ORIGIN}${YOUTUBE_EMBED_PATH_PREFIX}${encodeURIComponent(videoId)}?${YOUTUBE_EMBED_QUERY}`;

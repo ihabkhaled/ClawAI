@@ -13,4 +13,15 @@ export const INSTALL_TARGET_SELECT = {
   },
   credential: { select: { kind: true, headerName: true, ciphertext: true } },
   consents: { select: { toolName: true, level: true } },
+  permissions: { select: { toolName: true, risk: true, permission: true, grantedRisk: true } },
+  installTools: {
+    select: {
+      name: true,
+      localName: true,
+      title: true,
+      description: true,
+      inputSchema: true,
+      riskLevel: true,
+    },
+  },
 } as const;

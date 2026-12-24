@@ -11,6 +11,8 @@ export type UsageWindowView = {
   used: number;
   limit: number | null;
   remaining: number | null;
+  /** Tokens given back in this window for file tries that failed through our fault (ADR-319). `used` is already net of them. */
+  refunded?: number;
   // Which day/week/month the counters belong to, so a stale render is
   // recognisable rather than silently wrong across a period rollover.
   periodKey: string;

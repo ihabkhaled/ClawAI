@@ -114,12 +114,12 @@ export const MODEL_COST_CORRECTIONS_V20: readonly ModelCostSeedCorrection[] = Ob
     provider: 'OPENAI',
     modelKey: 'gpt-5.6-sol',
     rates: {
-      cacheWritePerMillionMicroUsd: 5_000_000,
+      cacheWritePerMillionMicroUsd: 6_250_000,
       longContext: {
         thresholdTokens: 272_000,
-        inputPerMillionMicroUsd: 8_000_000,
-        cachedInputPerMillionMicroUsd: 800_000,
-        outputPerMillionMicroUsd: 30_000_000,
+        inputPerMillionMicroUsd: 10_000_000,
+        cachedInputPerMillionMicroUsd: 1_000_000,
+        outputPerMillionMicroUsd: 45_000_000,
       },
     },
   },

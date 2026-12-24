@@ -88,7 +88,9 @@ Four rules follow from it:
   add a third upload entry point, it must call it too. A row created without it
   sits at PENDING forever and keeps the file-list poller alive. A path that
   deliberately starts none (generated media, `store-image`, the share copy) must
-  store `ingestionStatus: COMPLETED`.
+  store `ingestionStatus: COMPLETED`. `store-image` takes an optional `expiresAt`: the row's
+  `retentionExpiresAt` is the earlier of it and the user's plan, so bytes whose maker died are still swept. An optional
+  `idempotencyKey` makes the row id (user, key and bytes): a repeated store answers the first file. Never make that id random again.
 - **`ingestionStatus` is load-bearing.** `PENDING`/`PROCESSING` means "not yet",
   never "empty". A reader that treats an unfinished row as a blank file
   reintroduces the original bug in a new place.
@@ -142,6 +144,8 @@ wire protocol only (INSTREAM, PING); never open a clamd socket anywhere else.
   (`up`/`down`/`disabled`). clamd down is `degraded` with HTTP 200 — never let it
   fail the container healthcheck; restarting file-service does not fix clamd.
   health-service reads that key for the "Antivirus scanner" status component.
+- The same answer has `services.convertWorker` (`ConvertWorkerHealthClient`, 2 s, only this service can reach the worker):
+  `disabled` while `convert.enabled` is off, `down` is `degraded` with HTTP 200. The service starts and runs without the worker.
 - nginx `/api/v1/files` `proxy_read_timeout 150s` must stay above the deadline.
 - **The reply `…OK` is read as clean, so clamd's own config is part of this contract** (ADR-262): the `clamav` service is
   pinned by digest and mounts `infra/clamav-fileservice/clamd.conf` (limits 2147483647, `AlertExceedsMax yes`); clamd skips an
@@ -161,18 +165,19 @@ shape, ClamAV) BEFORE any parser, workspace, ffprobe, ffmpeg, hold, provider or 
 ONE place, `throwIfSecurityRefused` (`common/utilities/security-verdict.utility.ts`): **422 `FILE_SECURITY_CHECK_FAILED`** with
 reason codes, or **503 `ANTIVIRUS_UNAVAILABLE`** when the scanner is the sole failing check. Never write a second mapping.
 
-| Entry point                                                     | Scan site (before what)                                                                                    |
-| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `POST /files/upload`, `upload/chunked/:id/complete`             | `FilesService.prepareUpload` -> `runSecurityChecks` (before storage); chunked: once, on the assembled file |
-| `POST /internal/files/upload-internal`                          | `createInternalFile` -> `runSecurityChecks`                                                                |
-| `store-image`, `store-generated-audio`, `store-generated-video` | `storeSiblingBytes` -> `runSecurityChecks` (`store-image` body is zod-validated)                           |
-| archive entries                                                 | `ZipExpansionManager.onboardSingleEntry` -> `runAllChecks` per entry                                       |
-| `POST /files/extract-text`                                      | `FilesService.extractText` -> `runSecurityChecks`, inside `wholeFileMemoryBudget`, before pdfjs/OOXML/RTF  |
-| `POST /files/transcribe-text`                                   | `TranscriptionReadManager.read` -> `security.assertClean`, before the size gates, ffprobe, hold, provider  |
-| `POST /internal/files/transcribe-media`                         | `TranscriptionMediaManager.prepare` -> `scanRefusal`, before ffprobe, ffmpeg, provider                     |
-| `POST /internal/files/transcribe-chunk`                         | `TranscriptionChunkManager.transcribe` -> `security.assertClean`, before the length probe and provider     |
-| `POST /artifacts`                                               | `ArtifactsService.assertScanned` (after the NUL check), before the row is written                          |
-| `POST /internal/files/scan` (service token)                     | `FilesService.scanBytes` -> `runSecurityChecks`; stores nothing                                            |
+| Entry point                                                     | Scan site (before what)                                                                                     |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `POST /files/upload`, `upload/chunked/:id/complete`             | `FilesService.prepareUpload` -> `runSecurityChecks` (before storage); chunked: once, on the assembled file  |
+| `POST /internal/files/upload-internal`                          | `createInternalFile` -> `runSecurityChecks`                                                                 |
+| `store-image`, `store-generated-audio`, `store-generated-video` | `storeSiblingBytes` -> `runSecurityChecks` (`store-image` body is zod-validated)                            |
+| archive entries                                                 | `ZipExpansionManager.onboardSingleEntry` -> `runAllChecks` per entry                                        |
+| `POST /files/extract-text`                                      | `FilesService.extractText` -> `runSecurityChecks`, inside `wholeFileMemoryBudget`, before pdfjs/OOXML/RTF   |
+| `POST /files/transcribe-text`                                   | `TranscriptionReadManager.read` -> `security.assertClean`, before the size gates, ffprobe, hold, provider   |
+| `POST /internal/files/transcribe-media`                         | `TranscriptionMediaManager.prepare` -> `scanRefusal`, before ffprobe, ffmpeg, provider                      |
+| `POST /internal/files/transcribe-chunk`                         | `TranscriptionChunkManager.transcribe` -> `security.assertClean`, before the length probe and provider      |
+| `POST /artifacts`                                               | `ArtifactsService.assertScanned` (after the NUL check), before the row is written                           |
+| `POST /internal/files/scan` (service token)                     | `FilesService.scanBytes` -> `runSecurityChecks`; stores nothing                                             |
+| `POST /internal/files/transform` (service token)                | `TransformSourceManager` -> `assertClean` before the worker sees a byte; `storeDerivedFile` for each output |
 
 - **Routes that store nothing scan under a neutral name** (`byte-scan.constants.ts`: `document.pdf`, `recording.mp3`,
   `chunk.audio`, `artifact.txt`), never the caller's: it can be a path or a link and is not stored. The type is what the
@@ -197,7 +202,7 @@ reason codes, or **503 `ANTIVIRUS_UNAVAILABLE`** when the scanner is the sole fa
 - **The refusal body carries `reasonCodes: string[]`** (additive, `FileSecurityRefusalException` + `GlobalExceptionFilter`): the stable
   names of the checks that failed, `filename_validation`, `magic_bytes`, `zip_bomb_detection`, `antivirus_scan`, each followed by its
   reason name without detail (`dangerous_extension`, `double_extension_attack`, `mime_magic_mismatch`, `invalid_characters`, ...);
-  a 503 carries `["antivirus_unavailable"]`. Never a signature name, file name or content (the antivirus check contributes
+  a 503 carries `["antivirus_unavailable"]` (and the body `scannerNeverReached: true` when no try connected, on `/api/v1/internal/` routes only: to a user it would tell whether their file reached the scanner). Never a signature name, file name or content, in the codes or in the `message` (a found threat reads `antivirus_scan: infected`, an unreadable reply `antivirus_scan: unexpected_response`; the signature stays in the log) (the antivirus check contributes
   its name only, except an unreadable scanner reply, which is `antivirus_unexpected_response` instead: see the 2026-12-03 section
   below; an Office package refusal adds `ooxml_package`). The English `message` is unchanged and is not for clients to parse: read `code` and `reasonCodes`.
   `transcribe-media` has no such body (it answers `200 REFUSED` with `reason`).
@@ -252,6 +257,18 @@ deletion the database refuses waits in `FILE_STORAGE_PATH/.pending-deletions/`.
 `DeletedAccountsRepository.record` must stay a no-op for a repeat of an open deletion and must reopen a completed one
 (`round > 0`); do not make a repeat an error. Stored names carry no owner, so a per-user disk sweep is not possible.
 
+## Converting and editing files, and where a file came from (2026-12-22)
+
+- `modules/file-transform` is the only caller of claw-convert-worker (its own CLAUDE.md). Never add a second one, and never
+  store a file made from a user's file with `createInternalFile`: `storeDerivedFile` keeps the bytes as they are and verifies them.
+- `files.provenance` says where a file came from; null is an ordinary upload. Everything made from a file **inherits** it
+  (`provenanceToKeep`, `inheritProvenance`): archive entries, re-packs, conversions, share copies. A value that cannot be read counts
+  as `platform`. Media from a platform never gets a public copy.
+- live-service sends `provenance` on both of its routes. A file the user asked to **have** goes to `store-generated-audio` /
+  `-video`: no job, ever. With origin `platform` the row also gets `LINK_STORED_ONLY_TEXT`, because a video row without a text is
+  read on the user's credit the first time a message opens it. A link the user asked **about** goes to `upload-internal` and is read.
+  There is no "skip processing" flag: the route decides.
+
 ## Opening and re-packing from chat (ADR-312, 2026-12-22)
 
 chat-service calls `GET internal/files/:id/archive-state` and `POST internal/files/:id/archive-operation`
@@ -260,6 +277,8 @@ chat-service calls `GET internal/files/:id/archive-state` and `POST internal/fil
 tmpfs staging (inside `archiveExpansionSlots`) and writes a ZIP (default) or a 7z, AES-256 with a password.
 Only those two are written (`ARCHIVE_OUTPUT_KINDS`); RAR and others answer `OUTPUT_FORMAT_UNSUPPORTED`.
 `windowsCompatible` makes a ZipCrypto ZIP, reported as `weakEncryption`. 7z uses `-mx=1`: packing blocks the loop.
+`EXTRACT` with no lock and no format hands back the children themselves (`output` and `output.others`), up to
+`file.archive.looseMaxFiles`. `UNLOCK` with `withFiles` lists them, so chat can work on one ("the csv in it as excel").
 RAR input tests use real archives in `common/utilities/__tests__/__fixtures__/rar/` (ISC, see its LICENSE).
 
 - Passwords are engine arguments only: never logged, stored, returned or put in an event.
@@ -422,25 +441,50 @@ Three behaviours worth knowing before changing it:
   fast transcript would be overwritten by the placeholder that asked for it.
 - **Every paid attempt is PAYG-metered** (`PaygSurface.TRANSCRIPTION`,
   `TranscriptionMeterManager`, multimodal batch 4). Reserve → call → finalize on
-  MEASURED units (OpenAI: plain audio uses `gpt-4o-mini-transcribe` — `json`
-  only, no `duration` — so `probeAudioSeconds` (ffprobe, temp dir removed in
-  `finally`) measures the seconds BEFORE the reserve and hold + settle use them;
-  a failed probe keeps the byte estimate, never $0. A video's derived audio
-  stays on `whisper-1` `verbose_json` for its segments/`duration`. Model choice
-  is the constant map in `transcription.constants.ts`, not an env var. Gemini:
-  `usageMetadata` tokens) → or release on throw / timeout / empty transcript.
+  MEASURED units (`gpt-transcribe` and `gemini-transcribe-1` return no `duration`
+  and are priced per second, so `probeAudioSeconds` (ffprobe, temp dir removed in
+  `finally`) measures the seconds BEFORE the reserve and hold + settle use them,
+  whenever any candidate is per-second priced; a failed probe is retried on the
+  converted audio, and if the length stays unknown the byte worst case sizes the HOLD only, never a
+  settle: `gpt-transcribe` (no length of its own) is skipped with a log line, Groq settles on its
+  `duration`, `gemini-transcribe-1` on its last word end, and an answer that measured nothing releases
+  the hold (chunk path: `costKnown: false`). Per-second = OPENAI, GROQ, LOCAL and
+  the models in `TRANSCRIPTION_PAYG_PER_SECOND_MODELS`; any other Gemini row is
+  per token on `usageMetadata`. Model choice is the constant map in
+  `transcription.constants.ts`, not an env var) → or release on throw / timeout / empty transcript.
   Charged to the uploader. `requestId` = `transcription:${fileId}:${provider}`.
   A credit refusal is a RESULT that stops the candidate loop — never fall
   through to a second paid provider — and is recorded as `INSUFFICIENT_CREDIT`
-  (402 or clamped hold) or `CREDIT_CHECK_UNAVAILABLE` (meter down / model
-  unpriced; fails closed, no provider call). `PaygMeter` comes from the global
+  (402 or clamped hold) or `CREDIT_CHECK_UNAVAILABLE` (meter down; fails closed,
+  no provider call). **One refusal does not stop the walk: a model with no price**
+  (`PAYG_MODEL_UNPRICED`, `isUnpriced`). No hold exists and nothing was called, so
+  the next vendor is tried (it does not use up a provider call); if no vendor answers,
+  the walk ends `CREDIT_CHECK_UNAVAILABLE`. A vendor that fails after its hold
+  releases that hold, so the user is charged once, by the vendor that answered. `PaygMeter` comes from the global
   `EntitlementsModule` in `AppModule`. Never log a balance (rule 37 item 4).
   A second call to the same provider in one job (another model, or the 429
   retry) is `…:${provider}:2` — its own hold, never a reuse.
+- **Speech vendors and their order (2026-12-24, media-tools slice, part T1).** The dedicated
+  transcribers, first to last: `gemini-transcribe-1` (Gemini Interactions API,
+  `gemini-transcribe.adapter.ts`, word times), Groq `whisper-large-v3-turbo`
+  (OpenAI-compatible adapter, word times), `gpt-transcribe` (OpenAI, no times). `whisper-1` and the gpt-4o
+  transcribers are gone (OpenAI closes them 2027-02-26). The order is the admin setting
+  `file.stt.providerOrder` (six allowed orders, default `gemini-groq-openai`, read
+  through `CachedSettingsReader`, cached 60 s). A vendor counts as configured when the
+  connector snapshot holds ANY row of it (the transcribers are not catalogue rows); the
+  old Gemini chat rows follow the three, then LOCAL. Prices: routing-service seed v22
+  (`gemini-transcribe-1` 54, `gpt-transcribe` 75, `whisper-large-v3-turbo` 12 micro-USD per second, no margin);
+  a model with no price is never called for a user.
+- **Word times: Highlights asks, never requires.** The HIGHLIGHT_STUDIO payer of
+  `transcribe-chunk` returns `words: {startMs,endMs,text}[]` (ms from the chunk's start) when a vendor that gives them
+  answered. `TranscriptionChunkManager#timedPricedFirst` puts the vendors that give word times AND have a rate
+  card first; with none priced and configured it logs `no word-time vendor is priced and configured` and
+  walks the vendors that worked before, so the chunk is still heard (never a 503 for want of times). Live Intelligence never asks.
+  A video's derived audio (`needsSegments`) is ranked the same way (timed vendors first) and never drops OpenAI.
 - **Which models, in what order, and when to move on** (rule 42 item 20).
-  `selectTranscriptionCandidates` ranks: provider priority, ≤2 models per
-  provider (OpenAI once), stable `flash-lite` → `flash` first, preview /
-  image / tts / live / non-transcription lines only if nothing stable exists.
+  `selectTranscriptionCandidates` ranks: the dedicated transcribers in the admin's order, then ≤2 extra
+  Gemini chat rows (stable `flash-lite` → `flash` first; preview /
+  image / tts / live / non-transcription lines only if nothing stable exists).
   `TranscriptionManager#runCandidates` classifies each failure
   (`classifyTranscriptionFailure`): model refusal → next model; transient 429
   → one backoff retry per job, then skip the provider; no credit (402, or
@@ -484,6 +528,12 @@ Three behaviours worth knowing before changing it:
 Runbook: [`skills/add-a-voice-note-or-transcription-path.md`](../../skills/add-a-voice-note-or-transcription-path.md) ·
 [`docs/11-runbooks/runbook-voice-note-transcription-failed.md`](../../docs/11-runbooks/runbook-voice-note-transcription-failed.md).
 
+## An answer with no words is not a transcript (2026-12-24)
+
+Stamps, sound tags, or digits over faint audio are "no speech", never words (`isNoSpeechTranscript`, applied in
+`TranscriptionManager` for metered calls and in the linked-recording path). Digits a voice really said are kept. Nothing
+is charged. Detail: `docs/04-backend/service-guide-file.md`.
+
 ## Speech accuracy: hints, rules, order, second listening (2026-12-16)
 
 Voice notes and video tracks no longer go out with one generic instruction. Full design: `docs/04-backend/service-guide-file.md` → "Speech accuracy".
@@ -504,7 +554,11 @@ Voice notes and video tracks no longer go out with one generic instruction. Full
   `refusedProviderCooldownMs`, `maxAudioBytes`): the constants in `transcription.constants.ts` are their seed defaults. `maxAudioBytes` is tighten-only.
   `TranscriptionManager` takes a `CachedSettingsReader` as its last constructor argument; specs pass `createDefaultSettingsReader()`.
 - **Model keys** (`hardLanguageModel`, `easyLanguageModel`, `recheckModel`) are `ModelId` settings used only when the audio catalogue holds them
-  (`findPreferredModels`). The admin screen must offer them through `ModelPicker` (rule 71): not built yet.
+  (`findPreferredModels`). The admin screen must offer them through `ModelPicker` (rule 71): not built yet. Defaults: hard `gemini-3.1-flash-lite`,
+  easy `gemini-2.5-flash-lite`, re-check `gemini-3-flash-preview`, each with an audio price row; `gemini-2.5-flash` is rerouted by Google since
+  2026-12-01, so the model asked would not be the model priced. Migration `20261224210000_stt_models_follow_current_defaults` moves only a row that is
+  still the untouched seed (value, default hash, no history row); an admin's own value stays. The shutdown guard reads these defaults
+  (`tools/lib/vendor-shutdowns.constants.mjs`).
 
 ## Video is processed here: probe, plan limit, audio track, frames (multimodal batch 7)
 
@@ -654,8 +708,8 @@ Full mechanism: [`service-guide-file.md`](../../docs/04-backend/service-guide-fi
 ## Generated audio is stored, never transcribed (multimodal batch 9, 2026-09-25)
 
 `POST /internal/files/store-generated-audio` (service token, Zod
-`storeGeneratedAudioSchema`: `userId`, `filename`, `mimeType` ∈ {`audio/mpeg`,
-`audio/wav`}, base64 ≤ the 50 MB file cap, optional `transcript` ≤ 20,000) stores
+`storeGeneratedAudioSchema`: `userId`, `filename`, `mimeType` ∈ {`audio/mpeg`, `audio/mp4`,
+`audio/wav`}, base64 ≤ the 50 MB file cap, optional `transcript` ≤ 20,000 and `provenance`) stores
 the audio chat-service synthesised for a reply's owner ("Read aloud").
 
 - Same security pipeline as an upload (magic bytes, ClamAV, sanitized name).
@@ -690,6 +744,11 @@ Labels are enums or `TRANSCRIPTION_PROVIDER_PRIORITY`; anything else is `other`.
 and service-auth rules as the generated-image route; the file is the user's, source
 `GENERATED`.
 
+- **Clip stream (2026-12-24):** `POST /internal/files/store-generated-video-stream` is how image-service sends a finished clip: raw octet-stream,
+  scanned from a private temp file before `storeArchiveOutput`; the row keeps `content` null and `writeFileContent` serves `video/*` rows from disk.
+  Listed in `isScanStreamRequest` (no JSON parser, no whole-body budget). The base64 route stays for other callers.
+- **Compose (2026-12-24):** `ComposeModule`, `POST /internal/files/compose`, `/compose/capabilities`, `/compose/stop`: spec as the JSON input, assets named by
+  asset id, MP4 out, no ops, everything scanned; off until `file.compose.enabled`. See the service guide.
 - **`POST /files/extract-text` reads office documents too (2026-11-01):** `.docx`, `.xlsx`, `.pptx` and `.rtf` come back as ONE page (`totalPages: 1`, a `pages` range is ignored) via `extractTextFromDocument`; XLSX/PPTX go through a private temp folder (0600) that is removed in `finally`. Stateless like the PDF path: no row, no event, no bytes kept. DOCX is read by `extractTextFromDocxBounded` (`word/document.xml` only, the same bounded reader as XLSX/PPTX), NOT by mammoth, which has no caps (upload uses the same reader since 2026-11-01, mammoth is removed from this service; upload text is one newline per paragraph and ignores headers, footers, notes and comments); every OOXML reader refuses a repeated entry name, text is found by the forward-only `elementsOf` scan (NEVER a lazy `[\s\S]*?` regex over a part: quadratic on unclosed openers, 80,000 took 3.3 s), and returned text is capped at `DOCUMENT_TEXT_MAX_CHARS` with a visible cut line. Keep the temp-folder cleanup and the parsers' bounds; do not add a format without a parser that has them. Live-checked on the dev stack with real files.
 - **Scanned PDF vs short text PDF (2026-10-01):** `extractTextFromPdf` now sets `isScanned` only when every page has no text AND `getImage()` finds an image (default 80px threshold). A PDF with under `SCANNED_PDF_CHAR_THRESHOLD` characters of real text keeps its text; it used to go to OCR and come back as `[Image file: ...]`. The parser's `-- N of M --` page markers are ignored (page text is checked, not `result.text`). Not live-verified until deployed.
 
@@ -760,7 +819,7 @@ empty, a text-only model's refusal, or an answer that raced a cancel. An HTTP er
 
 - Stateless, authenticated (`FILES_USE`), body `{ contentBase64, fileName, mimeType? }`, 200 `{ text, durationSeconds, provider, model?, truncated }`. Nothing is stored, no event is published.
 - Audio: mp3, m4a, wav, ogg, flac, aac (`.webm` only with an `audio/*` mimeType), 12 MB cap (413). Video: mp4, mov, mkv, webm; the transcript of the AUDIO TRACK only. Video duration cap `min(plan maxVideoSeconds, 1800 s)`; plan value 0 means disabled.
-- Errors `TRANSCRIBE_READ_*`: 400 `EMPTY_MEDIA`; 402 `INSUFFICIENT_CREDIT`; 422 `UNSUPPORTED_MEDIA_TYPE`, `MEDIA_TOO_LONG`, `VIDEO_DISABLED_FOR_PLAN`, `MEDIA_UNREADABLE`, `NO_AUDIO_TRACK`, `AUDIO_EXTRACTION_FAILED`, `NO_SPEECH`; 422 `BLOCKED` (content policy, permanent, since 2026-12-01); 502 `FAILED`; 429 `BUSY`; 503 `CREDIT_CHECK_UNAVAILABLE`, `ENTITLEMENTS_UNAVAILABLE`, `TOOL_UNAVAILABLE`, `UNAVAILABLE`. Every 400/401/413/422 answers before any hold.
+- Errors `TRANSCRIBE_READ_*`: 400 `EMPTY_MEDIA`; 402 `INSUFFICIENT_CREDIT`, or `PROVIDER_COST_BUDGET_EXCEEDED` when the plan's monthly limit is reached (own code, no prefix, never "add credit"); 422 `UNSUPPORTED_MEDIA_TYPE`, `MEDIA_TOO_LONG`, `VIDEO_DISABLED_FOR_PLAN`, `MEDIA_UNREADABLE`, `NO_AUDIO_TRACK`, `AUDIO_EXTRACTION_FAILED`, `NO_SPEECH`; 422 `BLOCKED` (content policy, permanent, since 2026-12-01); 502 `FAILED`; 429 `BUSY`; 503 `CREDIT_CHECK_UNAVAILABLE`, `ENTITLEMENTS_UNAVAILABLE`, `TOOL_UNAVAILABLE`, `UNAVAILABLE`. Every 400/401/413/422 answers before any hold.
 - Money: the existing transcription meter, booked to `PaygSurface.TRANSCRIPTION_READ`, requestId `transcription-read:{userId}:{uuid}:{provider}`. The ranked provider walk is the one above (Gemini, OpenAI, free LOCAL last). A read does NOT count against the day/week/month token windows (rule 46: those are chat tokens enforced by chat-service) and is never free-allowance eligible (rule 37 item 22).
 - Files: `managers/transcription-read.manager.ts`, `services/transcription-read.service.ts`, `dto/transcribe-text.dto.ts`, `constants/transcribe-read.constants.ts` (design record), `utilities/transcribe-read-media.utility.ts`.
 - Per replica at most `TRANSCRIBE_READ_MAX_CONCURRENT` (2) reads run at once; the next one is a 429 `TRANSCRIBE_READ_BUSY` before any ffmpeg or hold, so a client may retry it without a double charge. Only a read that passed the cheap checks takes a slot, and a slot is given back on any outcome (2026-11-23).
@@ -904,3 +963,49 @@ shared `@claw/shared-settings-nest` package: `modules/tunable-settings/` owns th
   columns have no foreign key, and `AccountPurgeManager` nulls them first when an admin account is erased (`anonymiseSettingsActor`).
 - **Metrics**: `claw_file_settings_*` joins `GET /api/v1/metrics` through `FileMediaMetricsService.registerSection` (scrape job
   `claw-file-media`). Never put a setting value in a label or log.
+
+## The daily slot of a file made here (2026-12-22)
+
+`FileSlotManager` is the only place of this service that takes a `FILE_TRANSFORM` slot: for a conversion or edit
+(`file-transform`), a link or owned file in another image, text or ZIP form (`LinkFileService`) and an extracted or
+packed archive (`ArchiveOperationService`, reserved after the password checks). Bytes as they are, text handed to the
+renderer and opening an archive take none.
+
+- `reservation` in the request names the slot (`fileReservationKey`): a repeat gets the kept answer, never a second file or
+  count. `null`: an input of a step counted later. Absent (an older chat-service): counted under a one-time key.
+- `planLimit` on an answer means the plan refused; the link code is then `BUSY` and the archive code `FAILED`.
+- Never reserve in a controller, a caller or a second place: chat-service takes no slot for these files.
+
+## Delivering a linked or owned file (ADR-315, 2026-12-22)
+
+`POST internal/files/deliver` (`FilesLinkInternalController`, `ServiceTokenGuard`) answers a `LinkFileResultCode`.
+`LinkFileService` loads the link (`downloadLink`, pinned egress) or the user's own file, takes the type from the bytes,
+calls `FilesService.scanBeforeUse`, and only then keeps, converts, extracts or zips. Never parse before the scan.
+`RENDER_NEEDED` hands text to chat for file-generation-service. Limits: `file.link.maxDownloadMb`,
+`file.link.downloadTimeoutMs`, `file.link.smallerScalePercent` (`resize`, images only), and for every converted
+picture `file.link.maxImageSidePx`, `file.link.maxImageMegapixels`, `file.link.imageTimeoutSeconds`.
+
+- `FILES_USE` is checked first, as for an upload. Audio, video and archives handed back are stored unprocessed
+  (`createInternalFile(body, { handBack: true })`): processing would charge transcription credit.
+- **Never parse an untrusted web page on the event loop**: `readablePage` runs in a worker under
+  `file.link.pageReadTimeoutMs`.
+- The renderer reads `render.markdown` as Markdown: build it with `link-markdown.utility.ts` (tables, hard breaks,
+  escapes), never pass raw text.
+
+- **Bound what you build while building it** (`bounded-rows.utility.ts`, `*ToBoundedMarkdown`, `eachElement`):
+  never pad to a source's own column or row count, and check passed-through Markdown with `fitsTableLimits`.
+- `pageReadSlots` refuses after its wait; the other budgets start anyway. A slot is freed only after the worker is gone.
+
+**Never log a file name or a storage path** (the path ends in the name): a delivered link is named after its URL, which
+can be a secret share token. Log the file id, type and size. `files.service-no-filename-logs.spec.ts` checks this.
+
+## Unconfirmed settles are kept in the database (2026-12-24)
+
+- **Settles survive a restart (2026-12-24).** The service passes a database `PaygFinalizeStore` (`src/infrastructure/payg/payg-finalize.store.ts`, table `payg_pending_finalizes`, migration `..._payg_pending_finalizes`) to `EntitlementsModule.forRootAsync`: a settle auth-service has not confirmed is saved, reloaded at boot (`PaygMeter.onApplicationBootstrap`) and sent again, then deleted. Several replicas may replay one row; auth books a hold once. The `<service>.paygFinalizeRetry*` settings set the waits.
+- **A settle never waits for a restart (2026-12-24).** `PaygMeter.onApplicationBootstrap` also starts a periodic sweep of `payg_pending_finalizes`: every `<service>.paygFinalizeReplayIntervalMs` (default 60 s) it sends up to `<service>.paygFinalizeReplayBatchSize` (default 50) settles, oldest first, that no process of this service is retrying (the ones past `paygFinalizeRetryMaxPending`, or left by another replica). A sweep never overlaps itself and stops at shutdown. A booked or refused settle leaves the table; a refused one is not sent again. Replicas that sweep the same row both send it and auth books it once.
+
+## Transcription at the monthly plan limit
+
+The stored reason is `TRANSCRIPTION_PLAN_LIMIT_MESSAGE` and the ingestion state's `creditRefusal` is
+`PROVIDER_COST_BUDGET_EXCEEDED`. The `file.transcribe_failed` event and the stateless read route still use their
+balance reason codes: the shared union has no member for the plan limit yet.

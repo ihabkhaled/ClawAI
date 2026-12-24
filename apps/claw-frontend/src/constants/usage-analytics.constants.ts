@@ -42,6 +42,7 @@ export const KNOWN_USAGE_TOOLS: readonly string[] = [
   'WEB_FETCH',
   'WEB_EXTRACT',
   'FILE_GENERATION',
+  'FILE_TRANSFORM',
   'COMPARE_MODE',
   'JUDGE_MODE',
   'RESEARCH_MODE',

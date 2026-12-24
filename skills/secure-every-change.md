@@ -76,6 +76,9 @@ release time, by every agent and every tool.
    and oversized input (every `z.string()` and `z.array()` has `.max()`), injection (path, command, header, prompt),
    SSRF and private addresses, replay and duplicates, ReDoS, a secret leaking into a log, response or error, and the
    default (flag-off) state. Fake secrets are built at run time, never typed ([rule 69](../rules/69-security-pass-on-every-change.md) item 6).
+   A pattern that reads a user's message is timed at the longest message the route takes (100,000 characters), through the
+   function that calls it, with a text that reaches it, and the test must fail on the old pattern (file studio 2026-12-23: one
+   message of blanks after "zip, old" stopped chat for 4 s). Bound every repeat: `\s{0,5}`, not `\s*`.
    Existing patterns: `ssrf-pentest.spec.ts` in claw-plugin-service, `tools/__tests__/internal-controllers-guarded.test.mjs`,
    `tools/__tests__/upload-entry-points-scanned.test.mjs` (every place user bytes arrive is listed with its scan site).
    A change that takes bytes adds the EICAR, wrong-magic-byte, archive-bomb and scanner-down tests ([rule 73](../rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md)).

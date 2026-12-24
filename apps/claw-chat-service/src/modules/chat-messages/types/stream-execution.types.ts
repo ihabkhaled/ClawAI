@@ -1,5 +1,9 @@
 import { type AiStreamProtocol } from '../../../common/enums';
-import { type StreamEventTranslator, type StreamToolCallPayload } from './provider-stream.types';
+import {
+  type StreamEventTranslator,
+  type StreamToolCallPayload,
+  type VendorToolStreamReport,
+} from './provider-stream.types';
 import { type StreamMetrics } from './stream.types';
 
 // Fully-built streaming request handed to ProviderStreamExecutor. The caller
@@ -58,6 +62,8 @@ export type StreamExecutionResult = {
   cachedAudioPromptTokens?: number;
   /** Tokens in the provider's total and in no other field (hidden thinking). Present only above 0. */
   unreportedOutputTokens?: number;
+  /** The vendor's own tools, as the stream's usage fragment reported them. */
+  vendorTools?: VendorToolStreamReport;
   finishReason?: string;
   cancelled: boolean;
   // Native tool calls, in the raw shape the stream's own protocol produced.

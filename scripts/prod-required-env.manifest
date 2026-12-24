@@ -44,6 +44,15 @@ live-service|-|database|claw-pg-live
 live-service|-|cert-san|live-service
 health-service|LIVE_SERVICE_URL|literal|https://live-service:4022
 live-service|LIVE_SERVICE_URL|literal|https://live-service:4022
+# Incident service (Wolverine B4). OPTIONAL in production: its containers sit behind the `incident` compose profile, so
+# these rules are enforced only when the .env has CLAW_INCIDENT_SERVICE=true. That switch has no rule here on purpose:
+# ensure-prod-env.sh appends what a rule names, and adding values must never turn a service on. For the same reason
+# there is NO health-service rule: health-service gets INCIDENT_SERVICE_URL from the compose file.
+incident-service|PG_INCIDENT_PASSWORD|password|
+incident-service|INCIDENT_DATABASE_URL|derived|postgresql://claw:{PG_INCIDENT_PASSWORD}@pg-incident:5432/claw_incident?schema=public
+incident-service|-|database|claw-pg-incident
+incident-service|-|cert-san|incident-service
+incident-service|INCIDENT_SERVICE_URL|literal|https://incident-service:4024
 # Highlight Studio: live-service seals YouTube tokens with the shared ENCRYPTION_KEY (a set value must be
 # valid, or the service refuses to boot). highlight-worker is the same image as live-service but gets no
 # platform secret and not the database owner's password (ADR-237). Its one secret is HIGHLIGHT_WORKER_TOKEN,

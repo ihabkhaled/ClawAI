@@ -226,6 +226,12 @@ export {
   resolveRouterTraceDescription,
 } from './router-trace-label.utility';
 export {
+  resolveCurrentStageLabel,
+  resolveHarnessActorName,
+  resolveHarnessStage,
+  resolveShownStage,
+} from './harness-stage.utility';
+export {
   buildBottleneckSegments,
   getStreamMetricsBottleneck,
   type BottleneckSegment,

@@ -25,7 +25,10 @@ export type GeminiPromptFeedback = {
 
 export type GeminiGenerateContentRequest = {
   contents: Array<{ parts: GeminiPart[] }>;
-  generationConfig: { responseModalities: string[] };
+  generationConfig: {
+    responseModalities: string[];
+    imageConfig?: { aspectRatio?: string; imageSize?: string };
+  };
   systemInstruction?: { parts: Array<{ text: string }> };
 };
 

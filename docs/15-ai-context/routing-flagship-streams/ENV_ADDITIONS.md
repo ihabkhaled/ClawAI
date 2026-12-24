@@ -121,7 +121,7 @@ ROUTING_R9_CALIBRATION_SNAPSHOT_CRON="0 4 * * *"
 ```bash
 # Disable a stream instantly:
 sed -i 's/ROUTING_R1_LEARNED_BIAS_ENABLED=true/ROUTING_R1_LEARNED_BIAS_ENABLED=false/' .env
-./scripts/claw.sh restart routing-service
+./scripts/claw.sh service:recreate routing-service
 # < 10 seconds, no DB migration needed.
 ```
 

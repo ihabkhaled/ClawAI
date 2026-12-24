@@ -1,5 +1,5 @@
 import { HttpStatus, Logger } from '@nestjs/common';
-import { type Mock, type MockInstance, vi } from 'vitest';
+import { afterEach, beforeEach, type Mock, type MockInstance, vi } from 'vitest';
 import type { PaygHold } from '@claw/shared-entitlements';
 import { resolveTtsVoice } from '@claw/shared-constants';
 import { PaygSurface, SpeechUnavailableReason } from '@claw/shared-types';
@@ -54,6 +54,22 @@ const WAV: SynthesizedAudio = {
 };
 const MP3: SynthesizedAudio = { bytes: Buffer.from('ID3...'), mimeType: 'audio/mpeg', usage: null };
 
+/**
+ * The clock the specs run on: before OpenAI's speech models close (2027-01-06), so the OpenAI
+ * candidates these specs use are still offered whenever the suite runs. Time still passes.
+ */
+const SPEC_CLOCK_START_MS = Date.UTC(2026, 11, 24, 12);
+let clockSpy: MockInstance<typeof Date.now> | null = null;
+beforeEach(() => {
+  const realStart = Date.now();
+  clockSpy = vi
+    .spyOn(Date, 'now')
+    .mockImplementation(() => SPEC_CLOCK_START_MS + (new Date().getTime() - realStart));
+});
+afterEach(() => {
+  clockSpy?.mockRestore();
+});
+
 type LedgerRow = { kind: string; requestId: string; units?: unknown };
 
 type Harness = {
@@ -105,6 +121,8 @@ function fakeRedis(): FakeRedis {
 
 type HarnessOptions = {
   candidates?: TtsVoiceCandidateWire[];
+  /** The AUDIO_AUTO speech list image-service serves (default: none). */
+  chain?: TtsVoiceCandidateWire[];
   local?: boolean;
   metadata?: Record<string, unknown>;
   content?: string;
@@ -186,6 +204,7 @@ function build(options: HarnessOptions = {}): Harness {
   );
   const synthesis = new SpeechSynthesisManager(
     { resolve: vi.fn(async () => options.candidates ?? [GEMINI_ROW, OPENAI_ROW]) } as never,
+    { resolve: vi.fn(async () => options.chain ?? []) } as never,
     {
       resolveApiKey,
       resolveCredentials: vi.fn(async (provider: SpeechProvider) => {
@@ -805,7 +824,7 @@ describe('SpeechJobManager — rate limits: wait, retry the same provider, slow 
 
   let random: MockInstance<typeof Math.random>;
   beforeEach(() => {
-    vi.useFakeTimers();
+    vi.useFakeTimers({ now: SPEC_CLOCK_START_MS });
     random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
   });
   afterEach(() => {
@@ -1321,10 +1340,14 @@ describe('MessageSpeechService.cancel — the owner stops a reading', () => {
 
 describe('MessageSpeechService — the saved voice (voice picker)', () => {
   it('every speech provider chat-service can call has a voice catalog and a default', () => {
-    // LOCAL has one fixed voice owned by the manager (LOCAL_TTS_VOICE), not a picker catalog.
-    for (const provider of Object.values(SpeechProvider).filter(
-      (p) => p !== SpeechProvider.LOCAL,
-    )) {
+    // LOCAL has one fixed voice owned by the manager (LOCAL_TTS_VOICE); xAI and OpenRouter voices are
+    // handled by `speechVoiceFor` (no picker catalog: the picker offers Gemini and OpenAI voices).
+    const pickerless = new Set([
+      SpeechProvider.LOCAL,
+      SpeechProvider.GROK,
+      SpeechProvider.OPENROUTER,
+    ]);
+    for (const provider of Object.values(SpeechProvider).filter((p) => !pickerless.has(p))) {
       expect(resolveTtsVoice(provider, null)).toEqual(expect.any(String));
     }
   });
@@ -1431,5 +1454,146 @@ describe('Read-aloud metrics', () => {
       'claw_chat_tts_segment_attempts_total{provider="gemini",outcome="refused"} 1',
     );
     expect(text).toContain('claw_chat_tts_jobs_total{status="failed"} 1');
+  });
+});
+
+// "Read aloud" on the AUDIO_AUTO speech list (2026-12-24): Grok, ElevenLabs through OpenRouter, then Google.
+describe('Read aloud on the AUDIO_AUTO speech list', () => {
+  const GROK_ROW: TtsVoiceCandidateWire = {
+    provider: 'GROK',
+    modelAlias: 'grok-tts',
+    timeoutMs: 180_000,
+    maxTokens: 16_384,
+  };
+  const ELEVEN_ROW: TtsVoiceCandidateWire = {
+    provider: 'OPENROUTER',
+    modelAlias: 'elevenlabs/eleven-v4-turbo',
+    timeoutMs: 180_000,
+    maxTokens: 16_384,
+  };
+  const GEMINI_38_ROW: TtsVoiceCandidateWire = {
+    provider: 'GEMINI',
+    modelAlias: 'gemini-3.8-flash-tts',
+    timeoutMs: 180_000,
+    maxTokens: 16_384,
+  };
+  const CHAIN = [GROK_ROW, ELEVEN_ROW, GEMINI_38_ROW];
+  const providersCalled = (harness: Harness): string[] =>
+    harness.providerSynthesize.mock.calls.map(
+      (call: unknown[]) => (call[0] as SpeechProviderRequest).candidate.provider,
+    );
+
+  it('an empty TTS_VOICE list reads with the chain: Grok first, one charge on its characters', async () => {
+    const harness = build({ candidates: [], chain: CHAIN });
+    harness.providerSynthesize.mockResolvedValue(MP3);
+    await startAndFinish(harness);
+
+    expect(providersCalled(harness)).toEqual([SpeechProvider.GROK]);
+    expect(harness.reserveCredit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider: 'GROK',
+        model: 'grok-tts',
+        ttsCharacters: expect.any(Number),
+      }),
+    );
+    expect(harness.finalizeCredit).toHaveBeenCalledTimes(1);
+    expect(harness.speech().status).toBe(SpeechJobStatus.READY);
+  });
+
+  it('a Grok failure falls to ElevenLabs: the failed hold is released, ONE charge in all', async () => {
+    const harness = build({ candidates: [], chain: CHAIN });
+    harness.providerSynthesize
+      .mockRejectedValueOnce(new SpeechProviderError('down', 503, false))
+      .mockResolvedValueOnce(MP3);
+    await startAndFinish(harness);
+
+    expect(providersCalled(harness)).toEqual([SpeechProvider.GROK, SpeechProvider.OPENROUTER]);
+    expect(harness.ledger.map((row) => row.kind)).toEqual([
+      'RESERVATION',
+      'RESERVATION_RELEASE',
+      'RESERVATION',
+      'CONSUMPTION',
+    ]);
+    expect(harness.finalizeCredit).toHaveBeenCalledTimes(1);
+  });
+
+  it('Google answers only after Grok and ElevenLabs both failed, and is metered in tokens', async () => {
+    const harness = build({ candidates: [], chain: CHAIN });
+    harness.providerSynthesize
+      .mockRejectedValueOnce(new SpeechProviderError('down', 503, false))
+      .mockRejectedValueOnce(new SpeechProviderError('down', 503, false))
+      .mockResolvedValueOnce(WAV);
+    await startAndFinish(harness);
+
+    expect(providersCalled(harness)).toEqual([
+      SpeechProvider.GROK,
+      SpeechProvider.OPENROUTER,
+      SpeechProvider.GEMINI,
+    ]);
+    expect(harness.finalizeCredit).toHaveBeenCalledTimes(1);
+    expect(harness.releaseCredit).toHaveBeenCalledTimes(2);
+  });
+
+  it('a TTS_VOICE list of closing OpenAI models only keeps its order and gets the chain behind it', async () => {
+    const harness = build({ candidates: [OPENAI_ROW], chain: CHAIN });
+    harness.providerSynthesize
+      .mockRejectedValueOnce(new SpeechProviderError('down', 503, false))
+      .mockResolvedValueOnce(MP3);
+    await startAndFinish(harness);
+
+    expect(providersCalled(harness)).toEqual([SpeechProvider.OPENAI, SpeechProvider.GROK]);
+  });
+
+  it("an admin's own TTS_VOICE order decides: the chain is not added behind it", async () => {
+    const harness = build({ candidates: [GEMINI_ROW], chain: CHAIN });
+    harness.providerSynthesize.mockRejectedValue(new SpeechProviderError('down', 503, false));
+    await startAndFinish(harness);
+
+    expect(new Set(providersCalled(harness))).toEqual(new Set([SpeechProvider.GEMINI]));
+  });
+
+  it('after OpenAI closes (2027-01-06) an OpenAI row is never called, the chain serves', async () => {
+    clockSpy?.mockRestore();
+    clockSpy = vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2027, 0, 7));
+    const harness = build({ candidates: [OPENAI_ROW], chain: CHAIN });
+    harness.providerSynthesize.mockResolvedValue(MP3);
+    await startAndFinish(harness);
+
+    expect(providersCalled(harness)).toEqual([SpeechProvider.GROK]);
+  });
+
+  it("keeps the user's picked voice: the provider that owns it goes first", async () => {
+    const harness = build({ candidates: [], chain: CHAIN, voice: 'Puck' });
+    harness.providerSynthesize.mockResolvedValue(WAV);
+    await startAndFinish(harness);
+
+    expect(providersCalled(harness)).toEqual([SpeechProvider.GEMINI]);
+    const request = harness.providerSynthesize.mock.calls[0]?.[0] as SpeechProviderRequest;
+    expect(request.voice).toBe('Puck');
+  });
+
+  it('Grok and ElevenLabs each read with their default voice', async () => {
+    const harness = build({ candidates: [], chain: CHAIN, voice: null });
+    harness.providerSynthesize
+      .mockRejectedValueOnce(new SpeechProviderError('down', 503, false))
+      .mockResolvedValueOnce(MP3);
+    await startAndFinish(harness);
+
+    const voices = harness.providerSynthesize.mock.calls.map(
+      (call: unknown[]) => (call[0] as SpeechProviderRequest).voice,
+    );
+    expect(voices).toEqual(['eve', 'sarah']);
+  });
+
+  it('is available when only the chain has a configured voice', async () => {
+    const harness = build({ candidates: [], chain: CHAIN });
+
+    expect(await harness.service.getAvailability(USER)).toEqual({ available: true, reason: null });
+  });
+
+  it('is unavailable when nothing is listed and no chain answers', async () => {
+    const harness = build({ candidates: [], chain: [] });
+
+    expect((await harness.service.getAvailability(USER)).available).toBe(false);
   });
 });

@@ -21,7 +21,6 @@ export const MESSAGE_ROLE_LABEL_KEYS: Readonly<Record<MessageRole, string>> = {
   [MessageRole.TOOL]: 'chat.messageRole.tool',
 };
 
-export const THINKING_INDICATOR_LABEL = 'AI is thinking...';
 export const MODEL_AUTO_VALUE = '__auto__';
 /**
  * How long the page keeps expecting an answer before it stops waiting.

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
+import { CopyrightNotice } from '@/components/common/copyright-notice';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { DEFAULT_LOCALE } from '@/lib/i18n/i18n.constants';
 import { getTranslation } from '@/lib/i18n/translations';
@@ -35,6 +36,7 @@ export default function NotFound(): React.ReactElement {
       <Link href="/" className={buttonVariants({})}>
         {backHome}
       </Link>
+      <CopyrightNotice />
     </div>
   );
 }

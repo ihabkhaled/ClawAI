@@ -74,6 +74,9 @@ export const OPENAI_VISION_GPT5_MAJOR = '5';
  */
 export const OPENAI_AUDIO_INPUT_SEGMENTS: readonly string[] = ['audio', 'transcribe'];
 
+/** `whisper-1` takes audio over `/v1/audio/transcriptions`; `gpt-realtime-whisper` is websocket and does not match. */
+export const OPENAI_WHISPER_ID_PREFIX = 'whisper-';
+
 const DIGITS = '0123456789';
 
 function isDigitsOnly(token: string): boolean {
@@ -120,8 +123,11 @@ export function isOpenAiVisionCapableModel(modelId: string): boolean {
 
 /** True only for OpenAI models that accept audio input over the HTTP API. */
 export function isOpenAiAudioInputModel(modelId: string): boolean {
-  const segments = modelId.toLowerCase().split('-');
-  return segments.some((segment) => OPENAI_AUDIO_INPUT_SEGMENTS.includes(segment));
+  const lower = modelId.toLowerCase();
+  return (
+    lower.startsWith(OPENAI_WHISPER_ID_PREFIX) ||
+    lower.split('-').some((segment) => OPENAI_AUDIO_INPUT_SEGMENTS.includes(segment))
+  );
 }
 
 /**

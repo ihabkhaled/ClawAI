@@ -2,7 +2,9 @@
 
 import { Zap } from 'lucide-react';
 
+import { CopyrightNotice } from '@/components/common/copyright-notice';
 import { LOGIN_FEATURE_HIGHLIGHTS } from '@/constants/login.constants';
+import { CopyrightNoticeVariant } from '@/enums/copyright-notice-variant.enum';
 import { useTranslation } from '@/lib/i18n';
 
 /**
@@ -34,6 +36,7 @@ export function AuthMobileIntro(): React.ReactElement {
           <span className="text-muted-foreground truncate text-xs">
             {t('auth.welcomeSubtitle')}
           </span>
+          <CopyrightNotice variant={CopyrightNoticeVariant.COMPACT} />
         </div>
       </div>
 

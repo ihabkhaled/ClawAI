@@ -1,6 +1,7 @@
 import type {
   HighlightCreatePublicationRequest,
   HighlightErrorCode,
+  HighlightPublishSchedule,
   HighlightRenditionAspect,
   HighlightVisibility,
 } from '@claw/shared-types';
@@ -103,6 +104,8 @@ export type HighlightPublicationChoice = HighlightDeclarations & {
   visibility: HighlightVisibility;
   notifySubscribers: boolean;
   idempotencyKey: string;
+  /** Only an upload made by hand can be scheduled. */
+  schedule?: HighlightPublishSchedule;
 };
 
 /** The text sent to YouTube, exactly as stored on the clip. */
@@ -146,6 +149,8 @@ export type HighlightUploadCandidate = {
   status: HighlightPublicationStatus;
   generation: number;
   createdAt: Date;
+  /** Null for an unscheduled upload. */
+  publishAt: Date | null;
 };
 
 export type HighlightUserUploadUsage = {

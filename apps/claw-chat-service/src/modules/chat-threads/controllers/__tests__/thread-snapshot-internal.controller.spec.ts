@@ -8,8 +8,8 @@ import { ThreadSnapshotInternalController } from '../thread-snapshot-internal.co
 describe('ThreadSnapshotInternalController', () => {
   it('bypasses user JWT auth only for the route, then requires the service-token guard', () => {
     expect(Reflect.getMetadata(IS_PUBLIC_KEY, ThreadSnapshotInternalController)).toBe(true);
-    expect(Reflect.getMetadata(GUARDS_METADATA, ThreadSnapshotInternalController)).toContain(
+    expect(Reflect.getMetadata(GUARDS_METADATA, ThreadSnapshotInternalController)).toEqual([
       ServiceTokenGuard,
-    );
+    ]);
   });
 });

@@ -145,6 +145,10 @@ async function harness(
   };
 }
 
+vi.mock('../../utilities/audio-level.utility', () => ({
+  probePeakVolumeDb: vi.fn(() => Promise.resolve(-12)),
+}));
+
 const heard = (text: string) => ({
   text,
   usage: { promptTokens: 4_000, completionTokens: 100, cachedPromptTokens: 0, reasoningTokens: 0 },
@@ -179,6 +183,21 @@ describe('TranscriptionMediaManager (ADR-251 platform-paid linked recording)', (
     expect(h.fetchMock).not.toHaveBeenCalled();
     expect(h.ledger.create).not.toHaveBeenCalled();
     expect(mockedGemini.mock.calls[0]?.[6]).toContain('[mm:ss]');
+  });
+
+  it('keeps a number read aloud, and drops invented time marks', async () => {
+    mockedGemini.mockResolvedValue(heard('[00:00] 0100 555 1234'));
+    const h = await harness();
+    await expect(h.manager.transcribe(dto(), staying)).resolves.toMatchObject({
+      outcome: TranscribeMediaOutcome.TRANSCRIBED,
+      segments: [{ startSec: 0, text: '0100 555 1234' }],
+    });
+
+    mockedGemini.mockResolvedValue(heard('00:02\n00:04'));
+    await expect(h.manager.transcribe(dto(), staying)).resolves.toMatchObject({
+      outcome: TranscribeMediaOutcome.NO_SPEECH,
+      segments: [],
+    });
   });
 
   it('refuses a recording longer than the caller allows before any provider is asked', async () => {

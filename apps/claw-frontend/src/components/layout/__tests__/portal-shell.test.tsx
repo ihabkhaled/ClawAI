@@ -53,6 +53,20 @@ vi.mock('@/components/common/error-boundary', () => ({
 }));
 
 describe('PortalShell (regression: behavior-preserving extraction from the old client layout)', () => {
+  // Printing hides the side bar and the top bar (globals.css), so the shell prints its own line.
+  it('has a copyright notice that shows only on paper, outside the scrolling content', () => {
+    mockAuthGuard.mockReturnValue({ isReady: true });
+    const { container } = render(
+      <PortalShell>
+        <div>page content</div>
+      </PortalShell>,
+    );
+    const notice = container.querySelector('[data-copyright-notice]');
+
+    expect(notice).toHaveClass('hidden', 'print:block');
+    expect(notice?.closest('main, [data-no-print], [data-top-obstacle], aside, nav')).toBeNull();
+  });
+
   it('renders a loading state while the auth guard is not ready', () => {
     mockAuthGuard.mockReturnValue({ isReady: false });
     render(

@@ -29,6 +29,6 @@ import { HighlightMediaTokenService } from './services/highlight-media-token.ser
     HighlightMediaFileService,
     HighlightMediaResponseManager,
   ],
-  exports: [HIGHLIGHT_CLIP_STORE_PORT],
+  exports: [HIGHLIGHT_CLIP_STORE_PORT, HIGHLIGHT_CLIP_STORE_ROOT],
 })
 export class HighlightDeliveryModule {}

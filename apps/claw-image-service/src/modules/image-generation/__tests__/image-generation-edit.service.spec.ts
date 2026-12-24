@@ -2,6 +2,8 @@ import { HttpStatus } from '@nestjs/common';
 import { type Mock, vi } from 'vitest';
 
 import { BusinessException } from '../../../common/errors';
+import { contentSafetyStub } from '../../content-safety/__tests__/fixtures/content-safety.fixture';
+import { mediaSettingsStub } from './fixtures/media-settings.fixture';
 import { ImageGenerationService } from '../services/image-generation.service';
 import type { ExecuteImageInput, GenerateImageParams } from '../types/image-generation.types';
 import {
@@ -81,6 +83,8 @@ describe('ImageGenerationService — edits, masks and the original prompt', () =
       { publish: vi.fn() } as never,
       { publish: vi.fn().mockResolvedValue(undefined) } as never,
       { assertCanGenerate: vi.fn().mockResolvedValue(undefined) } as never,
+      mediaSettingsStub(),
+      contentSafetyStub(),
     );
   });
 
@@ -167,7 +171,7 @@ describe('ImageGenerationService — edits, masks and the original prompt', () =
     await service.enqueueGeneration({
       ...EDIT,
       provider: 'IMAGE_GEMINI',
-      model: 'gemini-2.5-flash-image',
+      model: 'gemini-nano-banana-2.1',
       isAutoMode: true,
     });
     await flush();

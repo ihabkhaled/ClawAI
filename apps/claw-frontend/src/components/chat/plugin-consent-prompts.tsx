@@ -28,6 +28,7 @@ export function PluginConsentPrompts(): React.ReactElement | null {
           request={request}
           busy={prompts.isDeciding}
           failed={prompts.decideFailed}
+          failureKey={prompts.decideFailureKey}
           onDecide={prompts.answer}
           onExpired={prompts.refresh}
         />

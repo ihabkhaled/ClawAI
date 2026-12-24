@@ -384,17 +384,17 @@ RoutingPolicy {
 
 ### AUTO Mode Routing Table
 
-| Task Category            | Primary Provider | Primary Model    | Fallback Provider      | Fallback Model  |
-| ------------------------ | ---------------- | ---------------- | ---------------------- | --------------- |
-| Coding / debugging       | anthropic        | claude-sonnet-4  | openai                 | gpt-4o          |
-| Architecture / reasoning | anthropic        | claude-opus-4    | google                 | gemini-2.5-pro  |
-| Image / video / web      | google           | gemini-2.5-flash | openai                 | gpt-4o          |
-| Math / algorithms        | deepseek         | deepseek-chat    | local-ollama           | phi3:mini       |
-| Creative writing         | openai           | gpt-4o-mini      | anthropic              | claude-sonnet-4 |
-| Simple Q&A               | local-ollama     | gemma3:4b        | openai                 | gpt-4o-mini     |
-| File / data analysis     | google           | gemini-2.5-flash | anthropic              | claude-sonnet-4 |
-| Privacy-sensitive        | local-ollama     | gemma3:4b        | _(none - never cloud)_ | _(none)_        |
-| General / unknown        | openai           | gpt-4o-mini      | local-ollama           | gemma3:4b       |
+| Task Category            | Primary Provider | Primary Model     | Fallback Provider      | Fallback Model   |
+| ------------------------ | ---------------- | ----------------- | ---------------------- | ---------------- |
+| Coding / debugging       | anthropic        | claude-sonnet-4-6 | openai                 | gpt-4o           |
+| Architecture / reasoning | anthropic        | claude-opus-4     | google                 | gemini-2.5-pro   |
+| Image / video / web      | google           | gemini-2.5-flash  | openai                 | gpt-4o           |
+| Math / algorithms        | deepseek         | deepseek-chat     | local-ollama           | phi3:mini        |
+| Creative writing         | openai           | gpt-4o-mini       | gemini                 | gemini-2.5-flash |
+| Simple Q&A               | local-ollama     | gemma3:4b         | openai                 | gpt-4o-mini      |
+| File / data analysis     | google           | gemini-2.5-flash  | openai                 | gpt-4o-mini      |
+| Privacy-sensitive        | local-ollama     | gemma3:4b         | _(none - never cloud)_ | _(none)_         |
+| General / unknown        | openai           | gpt-4o-mini       | local-ollama           | gemma3:4b        |
 
 ### Provider Health Requirements
 
@@ -452,7 +452,9 @@ The frontend displays routing decisions in the `RoutingTransparency` component:
 
 ## Fallback Chain Construction
 
-The routing engine builds a fallback chain for every decision:
+The routing engine builds a fallback chain for every decision. Anthropic is never a blind backup
+since 2026-12-24 (its old backup `claude-sonnet-4` was retired and 404s); a Claude model that is the
+primary still runs, and the chain's cloud entries are OpenAI, Gemini, Grok and Ollama Cloud:
 
 ```
 1. Selected provider/model (from router or heuristic)
@@ -658,7 +660,7 @@ Every routing decision includes automatic complexity classification and a human-
 
 ```json
 {
-  "summary": "Routed to ANTHROPIC/claude-sonnet-4 for complex coding task",
+  "summary": "Routed to ANTHROPIC/claude-sonnet-4-6 for complex coding task",
   "factors": [
     {
       "label": "Complexity",

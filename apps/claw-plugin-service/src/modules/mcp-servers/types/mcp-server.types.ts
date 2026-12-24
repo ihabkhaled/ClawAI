@@ -1,6 +1,7 @@
 import type { AuthKind } from '../../../common/enums/auth-kind.enum';
 import type { RiskLevel } from '../../../common/enums/risk-level.enum';
 import type { ServerState } from '../../../common/enums/server-status.enum';
+import type { OAuthDiscoverMarker } from '../../oauth/schemas/oauth-client-config.schema';
 import type { OAuthClientConfig } from '../../oauth/types/oauth.types';
 import type { Prisma } from '../../../generated/prisma';
 import type { SERVER_SELECT } from '../constants/server-query.constants';
@@ -51,7 +52,7 @@ export type CreateServerInput = {
   /** Null for an OAuth server: its tools cannot be listed before the owner signs in. */
   toolsHash: string | null;
   tools: SnapshotTool[];
-  oauthConfig?: OAuthClientConfig;
+  oauthConfig?: OAuthClientConfig | OAuthDiscoverMarker;
   /** Sealed in the same transaction as the server, so a server never exists half-configured. */
   credential?: SealedServerCredential;
 };

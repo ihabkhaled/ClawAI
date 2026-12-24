@@ -65,6 +65,7 @@ function settingsState(
       { key: 'loop.maxRounds', value: 5, updatedAt: null },
       { key: 'custom.unknown', value: 9, updatedAt: null },
     ],
+    texts: {},
     draft: { 'userServers.enabled': true, 'loop.maxRounds': '5', 'custom.unknown': '9' },
     errors: {},
     setDraftValue: () => undefined,
@@ -197,6 +198,23 @@ describe('AdminPluginSettingRow', () => {
   const flag: PluginSettingView = { key: 'userServers.enabled', value: true, updatedAt: null };
   const rounds: PluginSettingView = { key: 'loop.maxRounds', value: 5, updatedAt: null };
   const unknown: PluginSettingView = { key: 'custom.unknown', value: 9, updatedAt: null };
+
+  it('shows the written title, description and unit of a setting instead of the old label', () => {
+    render(
+      <AdminPluginSettingRow
+        setting={rounds}
+        text={{ title: 'Rounds per turn', description: 'How many rounds.', unit: 'rounds' }}
+        value="5"
+        error={undefined}
+        onChange={vi.fn()}
+        t={tStub}
+      />,
+    );
+    expect(screen.getByText('Rounds per turn')).toBeTruthy();
+    expect(screen.getByText('How many rounds.')).toBeTruthy();
+    expect(screen.getByText('rounds')).toBeTruthy();
+    expect(screen.queryByText('pluginsInstall.admin.setting.loopMaxRounds')).toBeNull();
+  });
 
   it('draws a flag as a switch with its translated label and reports changes', () => {
     const onChange = vi.fn();

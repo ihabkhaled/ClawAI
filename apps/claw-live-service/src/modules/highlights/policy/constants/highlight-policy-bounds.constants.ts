@@ -32,6 +32,9 @@ import {
   HIGHLIGHT_POLICY_BLOCK_MINUTES,
   HIGHLIGHT_PROBES_PER_DAY_CEILING,
   HIGHLIGHT_RESULT_RETENTION_HOURS_CEILING,
+  HIGHLIGHT_SCHEDULE_DAYS_AHEAD_CEILING,
+  HIGHLIGHT_SCHEDULE_GAP_MINUTES_CEILING,
+  HIGHLIGHT_SCHEDULE_LEAD_MINUTES_CEILING,
   HIGHLIGHT_SEARCHES_PER_JOB_CEILING,
   HIGHLIGHT_SOURCE_BYTES_CEILING,
   HIGHLIGHT_SOURCE_HEIGHT_CEILING,
@@ -76,6 +79,26 @@ export const HIGHLIGHT_POLICY_BOUNDS: Required<HighlightPolicyBounds> = {
     maxCandidates: between(1, HIGHLIGHT_MAX_CANDIDATES_CEILING),
     // What the platform absorbs of one user's unpaid calls a day (ADR-305): zero sends every call of the user to the platform path.
     unpaidDailyLimitMicroUsd: between(0, HIGHLIGHT_PLATFORM_BUDGET_CEILING_MICRO_USD),
+    // Spaced publishing (ADR-313). The lead has a floor: YouTube publishes a past time at once.
+    youtubeScheduleMaxGapMinutes: between(1, HIGHLIGHT_SCHEDULE_GAP_MINUTES_CEILING),
+    youtubeScheduleMinLeadMinutes: between(2, HIGHLIGHT_SCHEDULE_LEAD_MINUTES_CEILING),
+    youtubeScheduleLateLeadMinutes: between(1, HIGHLIGHT_SCHEDULE_LEAD_MINUTES_CEILING),
+    youtubeScheduleMaxDaysAhead: between(1, HIGHLIGHT_SCHEDULE_DAYS_AHEAD_CEILING),
+    // TikTok posting (ADR-314). The gap ceiling and the daily cap are the owner's and TikTok's own.
+    tiktokScheduleMaxGapMinutes: between(1, HIGHLIGHT_SCHEDULE_GAP_MINUTES_CEILING),
+    tiktokDefaultGapMinutes: between(1, HIGHLIGHT_SCHEDULE_GAP_MINUTES_CEILING),
+    tiktokScheduleMaxHoldHours: between(1, 168),
+    tiktokScheduleLateGraceMinutes: between(1, 60),
+    tiktokDailyPostsPerAccount: between(1, 15),
+    tiktokMaxAccountsPerUser: between(1, HIGHLIGHT_YOUTUBE_ACCOUNTS_CEILING),
+    tiktokMaxPendingPostsPerUser: between(1, HIGHLIGHT_OPEN_PUBLICATIONS_CEILING),
+    tiktokMaxHeldBytes: between(1, HIGHLIGHT_DISK_BYTES_CEILING),
+    tiktokPullUrlMinutes: between(60, 360),
+    tiktokMaxPostAttempts: between(1, 10),
+    tiktokProcessingTimeoutHours: between(1, 48),
+    tiktokRetryDelayMinutes: between(1, 60),
+    // Under half, a drifted match would be trusted and a cut could fall inside a word.
+    providerWordMinMatchPercent: between(50, 100),
   },
   global: {
     minClipMs: clipMs,
