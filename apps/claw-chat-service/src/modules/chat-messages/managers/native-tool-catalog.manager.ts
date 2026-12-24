@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { AppConfig } from '../../../app/config/app.config';
 import { ANTHROPIC_PROVIDER } from '../../../common/constants';
-import { ProviderToolDialect } from '../../../common/enums';
+import { ProviderToolDialect, ToolChoiceMode } from '../../../common/enums';
 import { OPENAI_RESPONSES_MAX_TOOLS } from '../constants/openai-responses.constants';
 import type { ToolDefinitionDto } from '../dto/runtime-v2.dto';
 import type { ExecutionOptions } from '../types/execution-options.types';
@@ -124,6 +124,8 @@ export class NativeToolCatalogManager {
     dialect: ProviderToolDialect,
     executionOptions: ExecutionOptions | undefined,
   ): readonly NormalizedToolCall[] {
+    // Asked with "call no tool": a call that comes anyway (a valid one or a mistyped one) is not a request to run it.
+    if (executionOptions?.toolChoice === ToolChoiceMode.NONE) return [];
     const toolCatalog = this.resolveNativeToolCatalog(provider, dialect, executionOptions);
     if (!toolCatalog) {
       return [];

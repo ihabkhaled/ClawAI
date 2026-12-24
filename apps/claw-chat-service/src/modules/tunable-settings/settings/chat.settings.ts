@@ -213,6 +213,21 @@ export const chatSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
     danger: SettingDanger.Caution,
     failMode: SettingFailMode.Default,
   }),
+  pluginCallCorrectionsPerTurn: defineSetting({
+    key: 'chat.pluginCallCorrectionsPerTurn',
+    type: SettingType.Int,
+    default: 2,
+    min: 0,
+    max: 5,
+    step: 1,
+    unit: 'retries',
+    description:
+      'How many times in one turn a model that called a connected app with a wrong tool name, target or argument may try again. The wrong call never runs. Past this the model answers without tools and says what it could not do. Every retry is one more paid model call; 0 gives no second try.',
+    group: 'Plugins',
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
   platformToolsPerTurn: defineSetting({
     key: 'chat.platformToolsPerTurn',
     type: SettingType.Int,

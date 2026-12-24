@@ -176,3 +176,6 @@ export const PLATFORM_NOT_CONNECTED_REASON: Readonly<Record<string, string>> = {
 export const MS_PER_SECOND = 1_000;
 // invariant(wire): what a message that needs nothing from a platform decides - no tools, no notice.
 export const NO_PLATFORM_DECISION: { refs: never[]; notices: never[] } = { refs: [], notices: [] };
+
+/** Bracket words of an app's name that say which edition it is, not which product ("Figma (remote)"). */
+export const PLATFORM_NAME_QUALIFIERS: ReadonlySet<string> = new Set(['live', 'remote', 'sandbox']);

@@ -36,6 +36,8 @@ export type ResearchOrchestrationInput = {
    * site is crawled directly, with no planner call (ADR-136).
    */
   selfSiteUrl?: string;
+  /** Read only the links in the message: no planner and no search, and none of its other words are sent. */
+  linksOnly?: boolean;
 };
 
 /** The research engine's request fields (B1/B2) before they are bounded for the wire (`buildResearchEngineFields`). */

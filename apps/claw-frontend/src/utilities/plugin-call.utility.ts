@@ -76,12 +76,16 @@ export function readPluginCalls(metadata: Record<string, unknown> | null): Plugi
   });
 }
 
-/** Why a mentioned plugin did not run, and whether no change ran, read defensively from stored metadata. */
+/** Why a mentioned plugin did not run, and what its turn could not do, read defensively from stored metadata. */
 export function readPluginNotices(metadata: Record<string, unknown> | null): PluginNoticeView[] {
-  const stored = readStoredNotices(metadata);
-  return metadata?.['platformNoChange'] === true
-    ? [...stored, { code: PluginNoticeCode.PLATFORM_NO_CHANGE }]
-    : stored;
+  const notices = readStoredNotices(metadata);
+  if (metadata?.['platformNoChange'] === true) {
+    notices.push({ code: PluginNoticeCode.PLATFORM_NO_CHANGE });
+  }
+  if (metadata?.['platformReadFailed'] === true) {
+    notices.push({ code: PluginNoticeCode.PLATFORM_READ_FAILED });
+  }
+  return notices;
 }
 
 function readStoredNotices(metadata: Record<string, unknown> | null): PluginNoticeView[] {

@@ -17,6 +17,7 @@ import type {
   FileReading,
   PlatformFirstSignals,
 } from '../types/platform-first.types';
+import { namesProduct } from './platform-names.utility';
 import { platformsOfLastAnswer } from './platform-need.utility';
 
 const MAKING_ACTIONS: ReadonlySet<FileAction> = new Set([FileAction.CREATE, FileAction.CONVERT]);
@@ -87,10 +88,12 @@ export function platformCue(text: string, wish: DocumentWish): boolean {
 /** A connected platform's own name or slug in the message: no word list, any language. */
 export function namesPlatform(text: string, connected: readonly PlatformCandidate[]): boolean {
   const lower = text.toLocaleLowerCase();
-  return connected.some((candidate) =>
-    [candidate.name, candidate.slug.replaceAll('-', ' ')].some(
-      (name) => name.length >= 3 && lower.includes(name.toLocaleLowerCase()),
-    ),
+  return connected.some(
+    (candidate) =>
+      namesProduct(lower, candidate.name) ||
+      [candidate.name, candidate.slug.replaceAll('-', ' ')].some(
+        (name) => name.length >= 3 && lower.includes(name.toLocaleLowerCase()),
+      ),
   );
 }
 

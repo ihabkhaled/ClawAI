@@ -80,6 +80,27 @@ describe('ResearchOrchestratorManager', () => {
     expect(kinds()).toEqual([NarrationKind.PLANNED]);
   });
 
+  it('only opens the links of a message about a connected app: no planner, no search', async () => {
+    mockedRunResearch.mockResolvedValue(
+      runWith('SITE_CRAWL', ['https://example.com/spec']) as never,
+    );
+
+    await manager.run({
+      ...input,
+      intent: 'Use Jira: does SCRUM-4 match https://example.com/spec ?',
+      linksOnly: true,
+    });
+
+    expect(plan).not.toHaveBeenCalled();
+    expect(followUpAfterCrawl).not.toHaveBeenCalled();
+    expect(mockedRunResearch).toHaveBeenCalledTimes(1);
+    expect(mockedRunResearch.mock.calls[0]?.[1]).toMatchObject({
+      workflow: ResearchWorkflow.SITE_CRAWL,
+      intent: 'https://example.com/spec',
+      maxPages: 1,
+    });
+  });
+
   it('says the information is missing before a search the planner did not expect', async () => {
     plan.mockResolvedValue({
       action: PlannedResearchAction.SEARCH,

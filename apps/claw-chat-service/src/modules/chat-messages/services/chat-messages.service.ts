@@ -257,7 +257,10 @@ import { stoppedSearchAnswer } from '../utilities/stopped-search-answer.utility'
 import { openStopScope } from '../utilities/stop-scope.utility';
 import { StreamCancellationService } from './stream-cancellation.service';
 import { conversationProvenance } from '../utilities/research-url-provenance.utility';
-import type { ResearchConversationContext } from '../types/research-orchestration.types';
+import type {
+  ResearchConversationContext,
+  ResearchOrchestrationInput,
+} from '../types/research-orchestration.types';
 import { latestUserTurnText } from '../utilities/quoted-turn.utility';
 import {
   asksAboutThisPlatform,
@@ -1310,11 +1313,11 @@ export class ChatMessagesService implements OnModuleInit {
       }
       return null;
     }
-    // AUTO alone: a private repository or project name never goes to web search on its own.
-    if (
+    // AUTO alone: a private repository or project name never goes to web search on its own. A link is still opened.
+    const linksOnly =
       dto.researchMode === ResearchMode.AUTO &&
-      (await this.keepsOffTheWeb(userId, threadId, dto.pluginRefs, intent))
-    ) {
+      (await this.keepsOffTheWeb(userId, threadId, dto.pluginRefs, intent));
+    if (linksOnly && detectPromptUrls(intent).length === 0) {
       this.logger.log(
         `research: AUTO skipped for thread ${threadId} - the turn uses a connected app`,
       );
@@ -1326,13 +1329,15 @@ export class ChatMessagesService implements OnModuleInit {
       forcedProvider,
       forcedModel,
       fileIds: dto.fileIds,
+      ...(linksOnly ? { linksOnly } : {}),
     });
   }
 
   /**
-   * Whether AUTO research stays off this turn: it is about a connected app (mentioned with @, or, with no @, its
-   * name, the user's own work in it, or the last answer having used it). A link the user wrote is still opened. The
-   * planner that picks the app runs only after routing, so research cannot wait for its verdict.
+   * Whether AUTO may not search for this turn: it is about a connected app (mentioned with @, or, with no @, its
+   * name, the user's own work in it, or the last answer having used it). A link in it changes nothing: the words
+   * around the link are as private. The planner that picks the app runs only after routing, so research cannot wait
+   * for its verdict.
    */
   private async keepsOffTheWeb(
     userId: string,
@@ -1340,7 +1345,6 @@ export class ChatMessagesService implements OnModuleInit {
     pluginRefs: readonly PluginRef[] | undefined,
     text: string,
   ): Promise<boolean> {
-    if (detectPromptUrls(text).length > 0) return false;
     if (pluginRefs !== undefined && pluginRefs.length > 0) return true;
     const connected = await this.connectedApps(userId, threadId);
     if (connected.length === 0) return false;
@@ -1408,10 +1412,14 @@ export class ChatMessagesService implements OnModuleInit {
       forcedProvider?: string;
       forcedModel?: string;
       fileIds?: readonly string[];
+      linksOnly?: boolean;
     },
   ): Promise<ResearchRunResponse | null> {
     if (!(await this.accessControlService.hasResearchAccess(userId))) {
       return null;
+    }
+    if (options.linksOnly === true) {
+      return this.openTypedLinks({ userId, userToken, threadId, intent });
     }
     // "Listen to this clip and research the person mentioned": the planner
     // sees a SHORT digest of the attachments' derived text (multimodal batch 8).
@@ -1438,6 +1446,22 @@ export class ChatMessagesService implements OnModuleInit {
       ...(attachmentDigest.length > 0 ? { attachmentDigest } : {}),
       ...(conversation.length > 0 ? { conversation, knownAddresses } : {}),
     });
+    return this.completedResearch(threadId, run);
+  }
+
+  /** A connected-app turn: the links the user wrote are opened, and its words go nowhere. */
+  private async openTypedLinks(
+    input: ResearchOrchestrationInput,
+  ): Promise<ResearchRunResponse | null> {
+    const run = await this.researchOrchestrator.run({ ...input, linksOnly: true });
+    return this.completedResearch(input.threadId, run);
+  }
+
+  /** Says on the stream that a run finished, and hands it back. */
+  private completedResearch(
+    threadId: string,
+    run: ResearchRunResponse | null,
+  ): ResearchRunResponse | null {
     if (run !== null) {
       const bundle = extractResearchBundle(run);
       this.chatStreamService.emitResearchCompleted(
@@ -3755,23 +3779,32 @@ export class ChatMessagesService implements OnModuleInit {
     // The same vetting every surface applies: a model's request is not trusted (ADR-244). Only what the user typed
     // proves a link or a secret: `intent` also carries quoted text.
     const typed = [...turn.chronologicalMessages].reverse().find((m) => m.role === 'USER');
-    const query = vettedRequestQuery(
-      pending.query,
-      typed?.content ?? '',
-      turn.context,
-      turn.executed,
-    );
+    const words = typed?.content ?? '';
+    const query = vettedRequestQuery(pending.query, words, turn.context, turn.executed);
     if (query === null) {
       this.logger.warn(
         `gatePromisedSearch: research request not searched for thread ${turn.originalPayload.threadId}`,
       );
       return { note: MODEL_RESEARCH_NOTE_LIMIT };
     }
-    // Nor on a platform turn whose user left research on AUTO: what it is about may be private.
-    if (isAutoPlatformTurn(turn)) {
+    if (await this.isPrivateAutoTurn(turn, userId, words)) {
       return { note: SEARCH_CONTINUATION_NOTE_OFF };
     }
     return { pending: { ...pending, query: pending.query === null ? null : query } };
+  }
+
+  /**
+   * A platform turn whose user left research on AUTO: what it is about may be private, so nothing is searched. The
+   * same words count when the app's tools were not offered (the app list or the planner did not answer).
+   */
+  private async isPrivateAutoTurn(
+    turn: PromisedSearchTurn,
+    userId: string,
+    typed: string,
+  ): Promise<boolean> {
+    if (isAutoPlatformTurn(turn)) return true;
+    if (turn.latestUserMetadata?.['researchMode'] !== ResearchMode.AUTO) return false;
+    return this.keepsOffTheWeb(userId, turn.originalPayload.threadId, undefined, typed);
   }
 
   /**

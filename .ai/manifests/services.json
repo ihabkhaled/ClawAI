@@ -171,7 +171,7 @@
         "TunableSettingHistory",
         "TurnCharge"
       ],
-      "testFiles": 701,
+      "testFiles": 703,
       "testRunner": "vitest"
     },
     {
@@ -630,7 +630,7 @@
         "PluginToolPermission",
         "PluginVersion"
       ],
-      "testFiles": 157,
+      "testFiles": 158,
       "testRunner": "vitest"
     },
     {

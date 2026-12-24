@@ -2308,6 +2308,7 @@ chat-service hosts a settings registry for the `chat.*` keys (`modules/tunable-s
 | `chat.agentOtherChatsMaxTokens`          | 1,500   | 0 to 20,000 (100)            | caution   | next run | new, ADR-325                                           |
 | `chat.agentHistoryMessages`              | 60      | 20 to 200 (10)               | caution   | next run | new, ADR-325 amendment                                 |
 | `chat.modelResearchSearchesPerRun`       | 4       | 0 to 20 (1)                  | caution   | live     | `MODEL_RESEARCH_MAX_SEARCHES_PER_RUN`                  |
+| `chat.pluginCallCorrectionsPerTurn`      | 2       | 0 to 5 (1)                   | caution   | live     | `PLUGIN_CALL_CORRECTIONS_MAX`                          |
 | `chat.pluginCallsPerTurn`                | 6       | 1 to 20 (1)                  | caution   | live     | `PLUGIN_DEFAULT_MAX_CALLS_PER_TURN`                    |
 | `chat.mediaToolCallsPerAnswer`           | 2       | 0 to 10 (1)                  | caution   | live     | `MEDIA_TOOL_MAX_CALLS_PER_ANSWER`                      |
 | `chat.researchPlannerMaxPages`           | 12      | 1 to 200 (1)                 | caution   | live     | `RESEARCH_PLANNER_DEFAULT_MAX_PAGES`                   |

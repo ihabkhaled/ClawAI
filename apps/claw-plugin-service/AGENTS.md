@@ -24,7 +24,7 @@ change type needs (`rules/23-git-commits-hooks-and-release-gates.md`, gate matri
 - Database: postgresql
 - Prisma models: ImportedPlugin, ImportedPluginFile, McpServer, McpServerCredential, McpServerTool, PluginAdminAudit, PluginCatalogEntry, PluginChatConsent, PluginConnectRequest, PluginConsentRequest, PluginCredential, PluginHostRule, PluginImportAudit, PluginImportDraft, PluginInstall, PluginInstallTool, PluginInvocation, PluginOAuthApp, PluginOAuthAppSlug, PluginOAuthDiscovery, PluginOAuthState, PluginRunClaim, PluginSetting, PluginTool, PluginToolConsent, PluginToolPermission, PluginVersion
 - API endpoints: 79 (see `.ai/manifests/api-endpoints.json`)
-- Test files: 157 (vitest)
+- Test files: 158 (vitest)
 - Depends on: @claw/shared-auth, @claw/shared-constants, @claw/shared-entitlements, @claw/shared-rabbitmq, @claw/shared-types, @claw/shared-utilities
 
 ## Before editing

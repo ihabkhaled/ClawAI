@@ -1,6 +1,7 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { CachedSettingsReader } from '@claw/shared-settings';
 
+import { detectPromptUrls } from '../../../common/utilities/prompt-url.utility';
 import { userTypedLinkUrls } from '../../../common/utilities/user-link-url.utility';
 import { userTypedMediaUrls } from '../../../common/utilities/user-media-url.utility';
 import { NarrationKind } from '../../../common/enums/narration-kind.enum';
@@ -146,9 +147,17 @@ export class ResearchOrchestratorManager {
     input: ResearchOrchestrationInput,
     turn: ResearchTurnState,
   ): Promise<ResearchRunResponse | null> {
-    if (input.selfSiteUrl !== undefined) {
-      return this.selfCrawl(input, turn, input.selfSiteUrl);
-    }
+    if (input.linksOnly === true) return this.crawlLinks(input, turn);
+    return input.selfSiteUrl === undefined
+      ? this.plannedRun(input, turn)
+      : this.selfCrawl(input, turn, input.selfSiteUrl);
+  }
+
+  /** The planner decides: answer, open pages, search, or open and then search. */
+  private async plannedRun(
+    input: ResearchOrchestrationInput,
+    turn: ResearchTurnState,
+  ): Promise<ResearchRunResponse | null> {
     const plan = await this.planner.plan(
       input.intent,
       input.attachmentDigest ?? '',
@@ -202,6 +211,17 @@ export class ResearchOrchestratorManager {
       crawled,
     );
     return mergeResearchRuns(crawled, searched);
+  }
+
+  /** Opens the links the user typed. Research-service gets the links alone, never the words around them. */
+  private async crawlLinks(
+    input: ResearchOrchestrationInput,
+    turn: ResearchTurnState,
+  ): Promise<ResearchRunResponse | null> {
+    const links = detectPromptUrls(input.intent);
+    return links.length === 0
+      ? null
+      : this.crawl({ ...input, intent: links.join(' ') }, turn, links, links.length);
   }
 
   /**

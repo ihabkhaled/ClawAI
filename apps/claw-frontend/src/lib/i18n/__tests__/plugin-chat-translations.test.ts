@@ -49,7 +49,7 @@ describe('plugin chat translations (the @ picker, call timeline and notices)', (
       ...Object.values(PLUGIN_CALL_STATUS_KEYS),
       ...Object.values(PLUGIN_NOTICE_KEYS),
     ].filter((key) => key.startsWith(PREFIX));
-    expect(used.length).toBe(11);
+    expect(used.length).toBe(12);
     for (const key of used) {
       expect(key.startsWith(PREFIX), key).toBe(true);
       expect(english[key.slice(PREFIX.length)], key).toBeTruthy();

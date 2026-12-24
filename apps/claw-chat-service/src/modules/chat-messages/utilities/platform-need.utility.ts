@@ -20,6 +20,7 @@ import type {
   TurnTexts,
 } from '../types/plugin-connect.types';
 import type { ResolvedPluginTool } from '../types/plugin-tools.types';
+import { namesProduct } from './platform-names.utility';
 
 /** A short digest of a message's words, so an edit of the same message is a different decision. */
 export function textHashOf(text: string): string {
@@ -57,10 +58,12 @@ export function mightNeedPlatform(text: string, candidates: readonly PlatformCan
   const folded = trimmed.toLocaleLowerCase();
   return (
     cueRegExp().test(folded) ||
-    candidates.some((candidate) =>
-      [candidate.name, candidate.slug.replaceAll('-', ' ')].some(
-        (name) => name.length >= 3 && folded.includes(name.toLocaleLowerCase()),
-      ),
+    candidates.some(
+      (candidate) =>
+        namesProduct(folded, candidate.name) ||
+        [candidate.name, candidate.slug.replaceAll('-', ' ')].some(
+          (name) => name.length >= 3 && folded.includes(name.toLocaleLowerCase()),
+        ),
     )
   );
 }

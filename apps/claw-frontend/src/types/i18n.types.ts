@@ -8846,6 +8846,7 @@ export type PluginChatLocaleTranslation = {
     consentNotAvailable: string;
     limitReached: string;
     noChangeRan: string;
+    readFailed: string;
   };
 };
 

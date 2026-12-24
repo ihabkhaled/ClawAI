@@ -75,6 +75,19 @@ export const PLATFORM_REPORT_INSTRUCTION =
   'Earlier answers in the conversation are not proof. If no tool result shows it, say that it was not done. ' +
   'Never invent an id, address or confirmation.';
 
+/** A failed read of a connected app, as the model is told: it has nothing, so it may state nothing. */
+export const PLUGIN_READ_FAILED_TEXT =
+  'so the data could not be read and you do not have it. Do not state any value, status or content this call would have returned, not from memory or an earlier answer either. Tell the user it could not be read.';
+
+/** Why a call was refused, in fixed words: its own text may come from a tool result, so it is never quoted back. */
+export const PLUGIN_CALL_REFUSED_TEXT: ReadonlyMap<string, string> = new Map([
+  ['MODEL_TOOL_UNKNOWN', 'it named a tool that is not offered.'],
+  [
+    'MODEL_TOOL_ARGUMENT_INVALID',
+    'its operation, target id or arguments are not what that tool accepts.',
+  ],
+]);
+
 /** Said once to a model that answered nothing after its tool results. */
 export const PLUGIN_ANSWER_NOW_INSTRUCTION =
   'Answer the user now in plain words, from the tool results above. No tool can be called any more.';

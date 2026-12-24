@@ -19,6 +19,7 @@ export const PLUGIN_NOTICE_KEYS: Readonly<Record<PluginNoticeCode, string>> = {
   [PluginNoticeCode.SERVER_UNAVAILABLE]: 'chat.pluginOwnServerUnavailable',
   [PluginNoticeCode.SERVER_NEEDS_REVIEW]: 'chat.pluginOwnServerNeedsReview',
   [PluginNoticeCode.PLATFORM_NO_CHANGE]: 'pluginChat.notices.noChangeRan',
+  [PluginNoticeCode.PLATFORM_READ_FAILED]: 'pluginChat.notices.readFailed',
 };
 
 /** Statuses a reader should see as a problem rather than a result. */

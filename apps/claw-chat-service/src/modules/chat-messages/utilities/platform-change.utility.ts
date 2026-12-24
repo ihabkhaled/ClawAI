@@ -19,3 +19,22 @@ export function platformChangeMayHaveRun(records: readonly PluginCallRecord[]): 
         PLATFORM_CHANGE_SPENT_CODES.has(record.errorCode ?? '')),
   );
 }
+
+/**
+ * Whether a read of a connected app failed and no call of the same tool in a later round read it: the answer lacks
+ * that data. A call beside it in the same round asked for something else, so it does not make up for it.
+ */
+export function platformReadFailed(records: readonly PluginCallRecord[]): boolean {
+  return records.some(
+    (record) =>
+      record.riskLevel === 'READ' &&
+      record.status !== PluginInvokeStatus.OK &&
+      !records.some(
+        (later) =>
+          later.round > record.round &&
+          later.status === PluginInvokeStatus.OK &&
+          later.pluginSlug === record.pluginSlug &&
+          later.toolName === record.toolName,
+      ),
+  );
+}

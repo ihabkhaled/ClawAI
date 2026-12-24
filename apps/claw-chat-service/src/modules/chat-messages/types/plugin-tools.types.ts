@@ -170,6 +170,8 @@ export type PluginLoopRoundState = {
   paidCalls: number;
   /** The vendor refused our function tools: the rest of this loop sends none. */
   toolsRefused: boolean;
+  /** Calls with a wrong tool name, target or operation handed back to the model so far. */
+  corrections: number;
   tainted: boolean;
   /** Names this loop in the run ledger: the first loop to claim a change owns it, every other loop only replays. */
   runOwner: string;

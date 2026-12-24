@@ -82,6 +82,25 @@ describe('readPluginNotices', () => {
     // Only the server's own flag counts, never a notice code stored in the list.
     expect(readPluginNotices({ platformNoChange: false })).toEqual([]);
   });
+
+  it('says a read failed when the server marked it, beside the other notices', () => {
+    expect(readPluginNotices({ platformReadFailed: true })).toEqual([
+      { code: 'PLATFORM_READ_FAILED' },
+    ]);
+    expect(
+      readPluginNotices({
+        pluginNotices: [{ code: 'PLUGIN_LIMIT_REACHED' }],
+        platformNoChange: true,
+        platformReadFailed: true,
+      }),
+    ).toEqual([
+      { code: 'PLUGIN_LIMIT_REACHED' },
+      { code: 'PLATFORM_NO_CHANGE' },
+      { code: 'PLATFORM_READ_FAILED' },
+    ]);
+    expect(readPluginNotices({ platformReadFailed: 'true' })).toEqual([]);
+    expect(readPluginNotices({ platformReadFailed: false })).toEqual([]);
+  });
 });
 
 describe('readPluginRefs', () => {

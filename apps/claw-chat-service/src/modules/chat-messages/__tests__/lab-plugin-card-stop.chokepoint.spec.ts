@@ -203,3 +203,59 @@ describe('Stop while a card waits, in a lab', () => {
     expect(response.content).toContain('Done.');
   });
 });
+
+describe('a mistyped target id on a change, through the real chokepoint', () => {
+  const mistyped = {
+    ...toolCall,
+    message: {
+      ...toolCall.message,
+      tool_calls: [
+        {
+          id: 'call-0',
+          function: {
+            name: PLUGIN_TOOL.nativeName,
+            arguments: { operation: 'call', targetId: 'wrong-id', arguments: { item: 'x' } },
+          },
+        },
+      ],
+    },
+  };
+  const invokeOnce = () =>
+    vi.fn(async (request: { consentRequestId?: string }) =>
+      request.consentRequestId === undefined
+        ? asked
+        : { status: PluginInvokeStatus.OK, content: 'order made', truncated: false, durationMs: 1 },
+    );
+
+  it('asks permission once and makes the change once after the correction', async () => {
+    const invoke = invokeOnce();
+    const wait = vi.fn(async () => PluginConsentState.APPROVED);
+    const harness = await buildStopHarness({ plugin: pluginLoop(invoke, wait) });
+    provider.behave('whole-answer');
+    provider.queue(mistyped, toolCall, finalAnswer);
+
+    const response = await labCall(harness);
+
+    expect(response.content).toContain('Done.');
+    expect(wait).toHaveBeenCalledTimes(1);
+    expect(invoke.mock.calls.filter(([request]) => request.consentRequestId)).toHaveLength(1);
+    expect(provider.calls).toHaveLength(3);
+  });
+
+  it('a model that never gets it right ends with its own words, no raw error and no change', async () => {
+    const invoke = invokeOnce();
+    const harness = await buildStopHarness({ plugin: pluginLoop(invoke, vi.fn()) });
+    provider.behave('whole-answer');
+    const talking = {
+      ...mistyped,
+      message: { ...mistyped.message, content: 'I could not do it.' },
+    };
+    provider.queue(mistyped, mistyped, mistyped, talking);
+
+    const response = await labCall(harness);
+
+    expect(response.content).toContain('I could not do it.');
+    expect(invoke).not.toHaveBeenCalled();
+    expect(provider.calls).toHaveLength(4);
+  });
+});

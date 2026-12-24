@@ -9,7 +9,7 @@ import {
 import type { AssembledContext } from '../types/context.types';
 import type { LlmResponse } from '../types/execution.types';
 import type { PluginCallRecord, PluginTaint } from '../types/plugin-tools.types';
-import { platformChangeMayHaveRun } from './platform-change.utility';
+import { platformChangeMayHaveRun, platformReadFailed } from './platform-change.utility';
 
 function isNonEmpty(value: unknown): boolean {
   if (value === true) return true;
@@ -106,6 +106,7 @@ export function taintMetaPart(context: AssembledContext | undefined): Record<str
     ...(flag.platformTurn === true && !platformChangeMayHaveRun(flag.calls)
       ? { platformNoChange: true }
       : {}),
+    ...(platformReadFailed(flag.calls) ? { platformReadFailed: true } : {}),
   };
 }
 

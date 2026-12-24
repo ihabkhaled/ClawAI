@@ -158,4 +158,7 @@ connect" and shows no risk badge (the detail page hides the badge too), because 
 - **Where it comes from:** the server's own tool records, sent as `metadata.platformNoChange`. The screen never guesses from the text.
 - **In code:** `PluginNoticeCode.PLATFORM_NO_CHANGE`, its text key in `plugin-call.constants.ts`, read by `plugin-call.utility.ts`. A new
   notice also raises the count in `plugin-chat-translations.test.ts`.
+- **A failed read (2026-12-24):** when a read in a connected app failed or was refused and was not repeated with success, the server sends
+  `metadata.platformReadFailed` and the answer carries `pluginChat.notices.readFailed`
+  (`PluginNoticeCode.PLATFORM_READ_FAILED`), after the other notices, in all 13 languages.
 - **Server side:** [platform tools in chat](../04-backend/service-guide-chat-platform-tools.md).

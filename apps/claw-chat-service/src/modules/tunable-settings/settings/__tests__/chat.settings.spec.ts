@@ -38,6 +38,8 @@ describe('chat settings registry', () => {
     ['modelResearchSearchesPerRun', 4],
     // PLUGIN_DEFAULT_MAX_CALLS_PER_TURN = 6
     ['pluginCallsPerTurn', 6],
+    // PLUGIN_CALL_CORRECTIONS_MAX = 2
+    ['pluginCallCorrectionsPerTurn', 2],
     ['platformToolsPerTurn', 40],
     ['platformCandidatesCacheSeconds', 30],
     ['platformConnectMaxWaitMinutes', 12],
@@ -135,6 +137,7 @@ describe('chat settings registry', () => {
     ['agentHistoryMessages', 20, 200, 10, 'messages'],
     ['modelResearchSearchesPerRun', 0, 20, 1, 'searches'],
     ['pluginCallsPerTurn', 1, 20, 1, 'calls'],
+    ['pluginCallCorrectionsPerTurn', 0, 5, 1, 'retries'],
     ['platformToolsPerTurn', 1, 64, 1, 'tools'],
     ['platformCandidatesCacheSeconds', 0, 300, 5, 'seconds'],
     ['platformConnectMaxWaitMinutes', 1, 65, 1, 'minutes'],
@@ -193,7 +196,7 @@ describe('chat settings registry', () => {
 
   it('keeps every key under the chat scope with a unit, description, group and appliesAt', () => {
     expect(chatSettingsRegistry.scope).toBe('chat');
-    expect(chatSettingsRegistry.definitions).toHaveLength(85);
+    expect(chatSettingsRegistry.definitions).toHaveLength(86);
     for (const definition of chatSettingsRegistry.definitions) {
       expect(definition.key.startsWith('chat.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -301,6 +304,8 @@ describe('chat settings registry', () => {
     ['modelResearchSearchesPerRun', 21],
     ['pluginCallsPerTurn', 0],
     ['pluginCallsPerTurn', 21],
+    ['pluginCallCorrectionsPerTurn', -1],
+    ['pluginCallCorrectionsPerTurn', 6],
     ['platformToolsPerTurn', 0],
     ['platformToolsPerTurn', 65],
     ['platformCandidatesCacheSeconds', 301],
@@ -388,6 +393,7 @@ describe('chat settings registry', () => {
       'chat.platformPausesPerReplica',
       'chat.platformPausesPerUser',
       'chat.platformToolsPerTurn',
+      'chat.pluginCallCorrectionsPerTurn',
       'chat.pluginCallsPerTurn',
       'chat.projectWriterMaxRounds',
       'chat.providerBreakerOpenMs',

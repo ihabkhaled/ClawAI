@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { CachedSettingsReader } from '@claw/shared-settings';
 
-import { ProviderFunctionToolsRejectedException } from '../../../common/errors';
+import { BusinessException, ProviderFunctionToolsRejectedException } from '../../../common/errors';
 import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
 import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
@@ -13,6 +13,7 @@ import { PluginInvokePort } from '../clients/plugin-invoke.port';
 import {
   PLATFORM_REPORT_INSTRUCTION,
   PLUGIN_ANSWER_NOW_INSTRUCTION,
+  PLUGIN_CALL_REFUSED_TEXT,
   PLUGIN_CONSENT_DECLINED_TEXT,
   PLUGIN_CONSENT_DENIED_CODE,
   PLUGIN_CONSENT_DENIED_TEXT,
@@ -26,6 +27,7 @@ import {
   PLUGIN_CONSENT_WAIT_SLICE_MS,
   PLUGIN_FAILED_WAIT,
   PLUGIN_LOOP_PLAIN_OPTIONS,
+  PLUGIN_READ_FAILED_TEXT,
   PLUGIN_RUN_CODE_TEXT,
   PLUGIN_RUN_ID_MAX,
   PLUGIN_RUN_OUTCOME_UNKNOWN_CODE,
@@ -34,6 +36,7 @@ import {
   PLUGIN_UNKNOWN_EFFECT_CODES,
   PLUGIN_UNTRUSTED_RESULTS_INSTRUCTION,
 } from '../constants/plugin-tools.constants';
+import { NATIVE_TOOL_CALL_REJECTION_CODES } from '../constants/runtime-v2-native-tools.constants';
 import type { ToolDefinitionDto } from '../dto/runtime-v2.dto';
 import { ModelTurnKind } from '../enums/model-turn-kind.enum';
 import { PluginConsentState } from '../enums/plugin-consent-state.enum';
@@ -62,7 +65,7 @@ import type { NormalizedToolCall } from '../types/provider-tool.types';
 import type { ToolTurn } from '../types/tool-turn.types';
 import { ChatStreamService } from '../services/chat-stream.service';
 import { RuntimeV2ToolLaneService } from '../services/runtime-v2-tool-lane.service';
-import { platformChangeMayHaveRun } from '../utilities/platform-change.utility';
+import { platformChangeMayHaveRun, platformReadFailed } from '../utilities/platform-change.utility';
 import { answerSegmentsField, keepAnswerSegment } from '../utilities/answer-segment.utility';
 import { classifyModelTurn } from '../utilities/model-turn.utility';
 import { capPlatformTools } from '../utilities/platform-need.utility';
@@ -75,6 +78,8 @@ import { markTainted, recordPluginCalls, startsTainted } from '../utilities/plug
 import { abortable } from '../utilities/abortable.utility';
 import { noPauseSlot } from '../utilities/no-pause-slot.utility';
 import { isUserStopSignal } from '../utilities/user-stop.utility';
+
+const REJECTED_CALL_CODES: ReadonlySet<string> = new Set(NATIVE_TOOL_CALL_REJECTION_CODES);
 
 /**
  * Runs a message that @mentioned plugins: offers ONLY the mentioned plugins' tools to
@@ -154,6 +159,7 @@ export class PluginToolLoopManager {
       paidCalls: 0,
       // A refusal remembered from an earlier turn: no tools are sent, and the answer says so.
       toolsRefused: options.nativeToolsOff === true,
+      corrections: 0,
       runOwner: randomUUID(),
       ordinals: new Map(),
     };
@@ -244,25 +250,34 @@ export class PluginToolLoopManager {
 
   /**
    * One paid model call, each on its own round number (so its own hold). A vendor that refuses our function tools
-   * is remembered and asked once more without them, the same way the agent lane records it.
+   * is remembered and asked once more without them, the same way the agent lane records it. `correction` is said to
+   * this call only: kept for later rounds it would ask for a change that has been made by then.
    */
   private async askModel(
     args: PluginToolLoopArgs,
     state: PluginLoopRoundState,
     options: ExecutionOptions,
+    correction?: string,
   ): Promise<LlmResponse> {
     const ask = (sent: ExecutionOptions): Promise<LlmResponse> => {
       const round = state.paidCalls;
       state.paidCalls += 1;
       return args.callModel({
         round,
-        context: state.context,
+        context:
+          correction === undefined
+            ? state.context
+            : this.withInstruction(state.context, correction),
         options: state.toolsRefused ? { ...sent, nativeToolsOff: true } : sent,
       });
     };
     try {
       return await ask(options);
     } catch (error: unknown) {
+      if (this.isBadCall(error) && state.corrections <= this.correctionsAllowed()) {
+        const next = this.correctCall(args, state, options, error);
+        return this.askModel(args, state, next.options, next.correction);
+      }
       if (!(error instanceof ProviderFunctionToolsRejectedException) || state.toolsRefused) {
         throw error;
       }
@@ -276,6 +291,46 @@ export class PluginToolLoopManager {
       this.noteOnce(state, PluginNoticeCode.NO_TOOLS);
       return ask(options);
     }
+  }
+
+  private correctionsAllowed(): number {
+    return readChatSetting(
+      this.settings,
+      chatSettingsRegistry.settings.pluginCallCorrectionsPerTurn,
+    );
+  }
+
+  /** The model named a tool, target or operation that was not offered. Nothing ran. */
+  private isBadCall(error: unknown): error is BusinessException {
+    return error instanceof BusinessException && REJECTED_CALL_CODES.has(error.code);
+  }
+
+  /**
+   * The mistake goes back to the model so it can call again. After the last correction no tool may be called and it
+   * answers from what it has, so one mistyped id never ends the answer (or a Compare lane) with a raw error.
+   * Returns the options of the next call and what only that call is told.
+   */
+  private correctCall(
+    args: PluginToolLoopArgs,
+    state: PluginLoopRoundState,
+    options: ExecutionOptions,
+    error: BusinessException,
+  ): { options: ExecutionOptions; correction: string } {
+    this.logger.warn(
+      `correctCall: ${args.provider ?? 'provider'}/${args.model ?? 'model'} made an invalid tool call (${error.code})`,
+    );
+    const again = state.corrections < this.correctionsAllowed();
+    state.corrections += 1;
+    if (!again) this.noteOnce(state, PluginNoticeCode.LIMIT_REACHED);
+    const correction = `Your last tool call was not run: ${PLUGIN_CALL_REFUSED_TEXT.get(error.code) ?? ''} ${
+      again
+        ? 'Call it again using exactly the names and values the tool lists.'
+        : 'No tool can be called any more. Answer without it and say what could not be read or done.'
+    }`;
+    return {
+      options: again ? options : { ...options, toolChoice: ToolChoiceMode.NONE },
+      correction,
+    };
   }
 
   /**
@@ -605,10 +660,16 @@ export class PluginToolLoopManager {
         if (this.effectUnknown(result, tool)) return PLUGIN_RUN_OUTCOME_UNKNOWN_TEXT;
         const runText = PLUGIN_RUN_CODE_TEXT.get(result.errorCode ?? '');
         if (runText !== undefined) return runText;
-        return result.errorCode === PLUGIN_CONSENT_EXPIRED_CODE ||
+        if (
+          result.errorCode === PLUGIN_CONSENT_EXPIRED_CODE ||
           result.errorCode === PLUGIN_CONSENT_UNAVAILABLE_CODE
-          ? PLUGIN_CONSENT_EXPIRED_TEXT
-          : `The tool did not run (${result.errorCode ?? result.status}). Do not retry it; continue without it.`;
+        ) {
+          return PLUGIN_CONSENT_EXPIRED_TEXT;
+        }
+        const code = result.errorCode ?? result.status;
+        return tool?.riskLevel === 'READ'
+          ? `The tool did not run (${code}), ${PLUGIN_READ_FAILED_TEXT}`
+          : `The tool did not run (${code}). Do not retry it; continue without it.`;
       }
     }
   }
@@ -700,6 +761,7 @@ export class PluginToolLoopManager {
       finishedForTools: false,
       pluginCalls: state.records,
       ...(platformChangeMayHaveRun(state.records) ? {} : { platformNoChange: true as const }),
+      ...(platformReadFailed(state.records) ? { platformReadFailed: true as const } : {}),
       ...(state.notices.length === 0 ? {} : { pluginNotices: state.notices }),
       ...answerSegmentsField(state.segments),
     };

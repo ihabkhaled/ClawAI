@@ -38,6 +38,11 @@ type Internals = {
 };
 
 const GITHUB = { slug: 'github', name: 'GitHub', connected: true };
+const ATLASSIAN = {
+  slug: 'atlassian',
+  name: 'Atlassian (Jira, Confluence, Bitbucket)',
+  connected: true,
+};
 const REF = { installId: '11111111-1111-4111-8111-111111111111', label: 'GitHub' };
 
 function build(options: { connected?: unknown[]; history?: unknown[] } = {}) {
@@ -189,6 +194,85 @@ describe('the other chat surfaces keep the same private data off the web (rules/
   });
 });
 
+describe('a product name or a link does not let the words of an app turn out', () => {
+  beforeEach(() => {
+    vi.spyOn(AppConfig, 'get').mockReturnValue({
+      PUBLIC_SITE_URL: 'https://claw-ai.co',
+    } as unknown as ReturnType<typeof AppConfig.get>);
+  });
+
+  it.each([
+    ['is not searched', 'Use Jira and tell me the latest status of the launch ticket', 0],
+    ['is searched when it is about something else', 'What is the gold price today in Cairo', 1],
+  ])('a voice note %s', async (_name, extractedText, searches) => {
+    const { service, research } = build({ connected: [ATLASSIAN] });
+    Object.assign(service, {
+      attachmentInfo: {
+        textOnly: vi.fn(async () => [
+          {
+            mimeType: 'audio/webm',
+            ingestionStatus: 'COMPLETED',
+            extractedText,
+          },
+        ]),
+      },
+    });
+    await service.runResearchIfRequested(
+      'user-1',
+      'token',
+      { content: '', researchMode: ResearchMode.AUTO, fileIds: ['file-1'] } as Dto,
+      'thread-1',
+    );
+    expect(research).toHaveBeenCalledTimes(searches);
+  });
+
+  const LINK = 'Use Jira: does SCRUM-4 match https://example.com/spec ?';
+
+  it('normal chat: "Use Jira" is not searched', async () => {
+    const { send, research } = build({ connected: [ATLASSIAN] });
+    await send({
+      content: 'Use Jira: what is the latest summary of the launch?',
+      researchMode: ResearchMode.AUTO,
+    });
+    expect(research).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the app is named', { content: LINK }, [ATLASSIAN]],
+    [
+      'the app is mentioned',
+      { content: 'compare https://example.com/spec', pluginRefs: [REF] },
+      [],
+    ],
+  ])('normal chat only opens the link when %s', async (_name, dto, connected) => {
+    const { send, research } = build({ connected });
+    await send({ ...dto, researchMode: ResearchMode.AUTO });
+    expect(research).toHaveBeenCalledTimes(1);
+    expect((research.mock.calls[0] as unknown[])[4]).toMatchObject({ linksOnly: true });
+  });
+
+  it('normal chat keeps full research for a link that is not about an app', async () => {
+    const { send, research } = build({ connected: [ATLASSIAN] });
+    await send({
+      content: 'summarise https://example.com/post',
+      researchMode: ResearchMode.AUTO,
+    });
+    expect((research.mock.calls[0] as unknown[])[4]).not.toHaveProperty('linksOnly');
+  });
+
+  it.each(['Use Jira: what is the latest summary of the launch?', LINK])(
+    'Compare and the labs do not search: %s',
+    async (content) => {
+      const { service } = build({ connected: [ATLASSIAN] });
+      const out = await service.withGatedResearch('user-1', {
+        content,
+        researchMode: ResearchMode.AUTO,
+      });
+      expect(out.researchMode).toBe(ResearchMode.NONE);
+    },
+  );
+});
+
 describe('a search the model promised on a platform turn', () => {
   const turn = (researchMode: ResearchMode, executed: object): unknown => ({
     latestUserMetadata: { researchMode },
@@ -203,6 +287,19 @@ describe('a search the model promised on a platform turn', () => {
     const { service } = build();
     const out = await service.gatePromisedSearch(
       turn(ResearchMode.AUTO, { pluginCalls: [] }),
+      'user-1',
+      pending,
+    );
+    expect(out).toHaveProperty('note');
+  });
+
+  it('is not made for words about a connected app whose tools were not offered', async () => {
+    const { service } = build({ connected: [GITHUB] });
+    const out = await service.gatePromisedSearch(
+      {
+        ...(turn(ResearchMode.AUTO, {}) as object),
+        chronologicalMessages: [{ role: 'USER', content: 'what is new on my GitHub?' }],
+      },
       'user-1',
       pending,
     );

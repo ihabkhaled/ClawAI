@@ -308,6 +308,8 @@ export type LlmResponse = {
   pluginNotices?: readonly PluginNotice[];
   // A platform turn whose tool records show no change on any connected platform (`metadata.platformNoChange`).
   platformNoChange?: true;
+  // A read of a connected app failed and was not read later in the turn (`metadata.platformReadFailed`).
+  platformReadFailed?: true;
   // Media the chat model made with a media tool this answer (`metadata.mediaGenerations`): the
   // cards shown under the text. Not the same as `imageGenerationId`, which marks a turn that IS a
   // generation and skips token accounting; this answer is a normal, metered chat answer.
@@ -525,6 +527,10 @@ export type ThreadSettings = {
    * against the room history may take, so history is cut rather than the model window overrun.
    */
   reservedPromptTokens?: number;
+  /** The plan's input room (`planInputRoomOf`), set by the assembler; absent when no plan limit applies. */
+  planInputTokens?: number;
+  /** The part of that room files, evidence, memories and packs are shares of. */
+  planSharedTokens?: number;
   /** The selected provider, used only to pick a fallback window. */
   provider?: string | null;
   /**

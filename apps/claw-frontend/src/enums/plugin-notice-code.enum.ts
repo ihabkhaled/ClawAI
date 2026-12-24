@@ -8,4 +8,6 @@ export enum PluginNoticeCode {
   SERVER_NEEDS_REVIEW = 'PLUGIN_SERVER_NEEDS_REVIEW',
   /** From `metadata.platformNoChange`: no change ran in a connected app, whatever the answer says. */
   PLATFORM_NO_CHANGE = 'PLATFORM_NO_CHANGE',
+  /** From `metadata.platformReadFailed`: a read in a connected app failed, so the answer may not come from it. */
+  PLATFORM_READ_FAILED = 'PLATFORM_READ_FAILED',
 }

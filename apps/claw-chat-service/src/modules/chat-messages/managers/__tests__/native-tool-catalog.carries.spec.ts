@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AppConfig } from '../../../../app/config/app.config';
+import { ProviderToolDialect, ToolChoiceMode } from '../../../../common/enums';
 import type { ToolDefinitionDto } from '../../dto/runtime-v2.dto';
 import { runtimeV2TurnExecutionOptions } from '../../utilities/runtime-v2-native-tools.utility';
 import { NativeToolCatalogManager } from '../native-tool-catalog.manager';
@@ -48,6 +49,22 @@ describe('NativeToolCatalogManager.carriesToolsNatively', () => {
   ])('says no when %s', (_name, provider, change) => {
     withConfig(change);
     expect(manager.carriesToolsNatively(provider, 'any-model', options)).toBe(false);
+  });
+
+  it.each([
+    ['a mistyped call', 'workspace_nothing'],
+    ['a good call', 'workspace_read'],
+  ])('drops %s when the model was told to call no tool', (_name, name) => {
+    withConfig({});
+    const raw = [
+      { id: 'c1', type: 'function', function: { name, arguments: '{"arguments":{"path":"a"}}' } },
+    ];
+    expect(
+      manager.extractNativeToolCalls(raw, 'OPENAI', ProviderToolDialect.OPENAI, {
+        ...options,
+        toolChoice: ToolChoiceMode.NONE,
+      }),
+    ).toEqual([]);
   });
 
   it('says no for a run with no tools', () => {

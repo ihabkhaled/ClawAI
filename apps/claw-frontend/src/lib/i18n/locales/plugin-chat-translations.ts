@@ -39,6 +39,8 @@ export const PLUGIN_CHAT_TRANSLATIONS: Record<Locale, PluginChatLocaleTranslatio
       limitReached:
         'The plugin call limit for one message was reached, so the model answered with what it had.',
       noChangeRan: 'Nothing was changed in your connected apps in this answer.',
+      readFailed:
+        'Something could not be read from your connected apps, so parts of this answer may not come from them.',
     },
   },
   [Locale.AR]: {
@@ -71,6 +73,8 @@ export const PLUGIN_CHAT_TRANSLATIONS: Record<Locale, PluginChatLocaleTranslatio
       limitReached:
         'تم بلوغ حد استدعاءات الإضافات للرسالة الواحدة، لذلك أجاب النموذج بما توفر لديه.',
       noChangeRan: 'لم يتم تغيير أي شيء في تطبيقاتك المتصلة في هذه الإجابة.',
+      readFailed:
+        'تعذّرت قراءة بعض البيانات من تطبيقاتك المتصلة، لذا قد لا تكون أجزاء من هذه الإجابة مأخوذة منها.',
     },
   },
   [Locale.FR]: {
@@ -105,6 +109,8 @@ export const PLUGIN_CHAT_TRANSLATIONS: Record<Locale, PluginChatLocaleTranslatio
       limitReached:
         'La limite d’appels de plugins pour un message a été atteinte : le modèle a répondu avec ce qu’il avait.',
       noChangeRan: 'Rien n’a été modifié dans vos applications connectées dans cette réponse.',
+      readFailed:
+        'Certaines données de vos applications connectées n’ont pas pu être lues ; une partie de cette réponse peut ne pas en provenir.',
     },
   },
   [Locale.IT]: {
@@ -139,6 +145,8 @@ export const PLUGIN_CHAT_TRANSLATIONS: Record<Locale, PluginChatLocaleTranslatio
       limitReached:
         'È stato raggiunto il limite di chiamate ai plugin per un messaggio, quindi il modello ha risposto con ciò che aveva.',
       noChangeRan: 'In questa risposta non è stato modificato nulla nelle tue app collegate.',
+      readFailed:
+        'Non è stato possibile leggere alcuni dati dalle tue app collegate, quindi parti di questa risposta potrebbero non provenire da esse.',
     },
   },
   [Locale.DE]: {
@@ -173,6 +181,8 @@ export const PLUGIN_CHAT_TRANSLATIONS: Record<Locale, PluginChatLocaleTranslatio
       limitReached:
         'Das Limit für Plugin-Aufrufe pro Nachricht wurde erreicht, deshalb hat das Modell mit dem geantwortet, was es hatte.',
       noChangeRan: 'In dieser Antwort wurde in deinen verbundenen Apps nichts geändert.',
+      readFailed:
+        'Einiges konnte nicht aus deinen verbundenen Apps gelesen werden, daher stammen Teile dieser Antwort möglicherweise nicht daraus.',
     },
   },
   [Locale.ES]: {
@@ -207,6 +217,8 @@ export const PLUGIN_CHAT_TRANSLATIONS: Record<Locale, PluginChatLocaleTranslatio
       limitReached:
         'Se alcanzó el límite de llamadas a plugins por mensaje, así que el modelo respondió con lo que tenía.',
       noChangeRan: 'En esta respuesta no se cambió nada en tus aplicaciones conectadas.',
+      readFailed:
+        'No se pudo leer parte de la información de tus aplicaciones conectadas, así que partes de esta respuesta pueden no provenir de ellas.',
     },
   },
   [Locale.RU]: {
@@ -240,6 +252,8 @@ export const PLUGIN_CHAT_TRANSLATIONS: Record<Locale, PluginChatLocaleTranslatio
       limitReached:
         'Достигнут лимит вызовов плагинов на одно сообщение, поэтому модель ответила тем, что у неё было.',
       noChangeRan: 'В этом ответе в ваших подключённых приложениях ничего не изменено.',
+      readFailed:
+        'Часть данных из ваших подключённых приложений прочитать не удалось, поэтому части этого ответа могут быть взяты не из них.',
     },
   },
   [Locale.PT]: {
@@ -274,6 +288,8 @@ export const PLUGIN_CHAT_TRANSLATIONS: Record<Locale, PluginChatLocaleTranslatio
       limitReached:
         'O limite de chamadas de plugins por mensagem foi atingido, então o modelo respondeu com o que tinha.',
       noChangeRan: 'Nada foi alterado nos seus aplicativos conectados nesta resposta.',
+      readFailed:
+        'Não foi possível ler alguns dados dos seus aplicativos conectados, então partes desta resposta podem não vir deles.',
     },
   },
   [Locale.HI]: {
@@ -306,6 +322,8 @@ export const PLUGIN_CHAT_TRANSLATIONS: Record<Locale, PluginChatLocaleTranslatio
       limitReached:
         'एक संदेश के लिए प्लगइन कॉल की सीमा पूरी हो गई, इसलिए मॉडल ने जो उसके पास था उसी से उत्तर दिया।',
       noChangeRan: 'इस उत्तर में आपके जुड़े हुए ऐप्स में कुछ भी नहीं बदला गया।',
+      readFailed:
+        'आपके जुड़े हुए ऐप्स से कुछ डेटा पढ़ा नहीं जा सका, इसलिए इस उत्तर के कुछ हिस्से उनसे नहीं भी हो सकते।',
     },
   },
   [Locale.JA]: {
@@ -339,6 +357,8 @@ export const PLUGIN_CHAT_TRANSLATIONS: Record<Locale, PluginChatLocaleTranslatio
       limitReached:
         '1通のメッセージで使えるプラグイン呼び出しの上限に達したため、モデルは手元の情報で回答しました。',
       noChangeRan: 'この回答では、接続済みアプリの内容は何も変更されていません。',
+      readFailed:
+        '接続済みアプリから一部の情報を読み取れなかったため、この回答の一部はアプリの内容に基づいていない可能性があります。',
     },
   },
   [Locale.TH]: {
@@ -368,6 +388,7 @@ export const PLUGIN_CHAT_TRANSLATIONS: Record<Locale, PluginChatLocaleTranslatio
       consentNotAvailable: 'การทำงานของปลั๊กอินต้องได้รับอนุมัติจากคุณ ซึ่งแชตยังขอไม่ได้ จึงไม่ได้ดำเนินการ',
       limitReached: 'ถึงขีดจำกัดการเรียกปลั๊กอินต่อหนึ่งข้อความแล้ว โมเดลจึงตอบด้วยข้อมูลที่มี',
       noChangeRan: 'คำตอบนี้ไม่ได้เปลี่ยนแปลงสิ่งใดในแอปที่เชื่อมต่อของคุณ',
+      readFailed: 'ไม่สามารถอ่านข้อมูลบางส่วนจากแอปที่เชื่อมต่อของคุณได้ คำตอบบางส่วนจึงอาจไม่ได้มาจากแอปเหล่านั้น',
     },
   },
   [Locale.FA]: {
@@ -401,6 +422,8 @@ export const PLUGIN_CHAT_TRANSLATIONS: Record<Locale, PluginChatLocaleTranslatio
       limitReached:
         'سقف تعداد فراخوانی افزونه برای یک پیام پر شد، بنابراین مدل با همان چیزی که داشت پاسخ داد.',
       noChangeRan: 'در این پاسخ هیچ چیزی در برنامه‌های متصل شما تغییر نکرد.',
+      readFailed:
+        'خواندن بخشی از داده‌ها از برنامه‌های متصل شما ممکن نشد، بنابراین بخش‌هایی از این پاسخ ممکن است از آن‌ها نباشد.',
     },
   },
   [Locale.ZH]: {
@@ -430,6 +453,7 @@ export const PLUGIN_CHAT_TRANSLATIONS: Record<Locale, PluginChatLocaleTranslatio
       consentNotAvailable: '某个插件操作需要你的批准，但聊天暂时无法请求批准，因此未执行。',
       limitReached: '单条消息的插件调用次数已达上限，因此模型只用已有的信息作答。',
       noChangeRan: '本次回答没有对您已连接的应用做任何更改。',
+      readFailed: '无法从您已连接的应用中读取部分内容，因此本回答的某些部分可能并非来自这些应用。',
     },
   },
 };

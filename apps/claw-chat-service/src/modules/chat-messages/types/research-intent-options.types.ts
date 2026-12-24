@@ -7,4 +7,6 @@ export type ResearchIntentOptions = {
   forcedProvider?: string;
   forcedModel?: string;
   fileIds?: readonly string[];
+  /** A connected-app turn under AUTO: open the links the user wrote and search nothing. */
+  linksOnly?: boolean;
 };
