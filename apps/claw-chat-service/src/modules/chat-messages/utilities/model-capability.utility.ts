@@ -50,6 +50,15 @@ export function snapshotPromptCaching(
   return index?.get(modelMatchKey(provider, model))?.promptCaching === true;
 }
 
+/** Whether the catalog proves this model takes function tools. Any doubt reads as no. */
+export function snapshotSupportsTools(
+  index: ModelsSnapshotIndex | null,
+  provider: string,
+  model: string,
+): boolean {
+  return index?.get(modelMatchKey(provider, model))?.supportsTools === true;
+}
+
 /**
  * What (provider, model) can take natively.
  *

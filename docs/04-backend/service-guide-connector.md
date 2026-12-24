@@ -178,13 +178,13 @@ user's credit and free plans get `creditConnectorFreeRequestsPerMonth` free requ
 
 ### Internal endpoints (`/internal/connectors`)
 
-| Method | Path                     | Consumer     | Description                     |
-| ------ | ------------------------ | ------------ | ------------------------------- |
-| GET    | /config                  | all services | Decrypted provider credentials  |
-| GET    | /models-snapshot         | routing      | Upstream model catalog          |
-| GET    | /health-snapshot         | routing      | Per-provider connector health   |
-| POST   | /models/validate-exposed | auth         | Filter offerable provider/model |
-| GET    | /payg-policy             | auth         | Which providers debit credit    |
+| Method | Path                     | Consumer      | Description                                                         |
+| ------ | ------------------------ | ------------- | ------------------------------------------------------------------- |
+| GET    | /config                  | all services  | Decrypted provider credentials                                      |
+| GET    | /models-snapshot         | routing, chat | Upstream model catalog; `supportsTools` decides chat's native tools |
+| GET    | /health-snapshot         | routing       | Per-provider connector health                                       |
+| POST   | /models/validate-exposed | auth          | Filter offerable provider/model                                     |
+| GET    | /payg-policy             | auth          | Which providers debit credit                                        |
 
 `GET /internal/connectors/payg-policy` returns
 `{ providers: { OPENAI: true, OLLAMA: false, … } }` — one entry per DISTINCT

@@ -1,6 +1,7 @@
 import {
   BusinessException,
   ProviderCreditExhaustedException,
+  ProviderFunctionToolsRejectedException,
   ProviderModelUnavailableException,
   ProviderOutputLimitException,
   ProviderRateLimitedException,
@@ -42,6 +43,10 @@ import {
   PROVIDER_MODEL_UNAVAILABLE_PATTERN,
   PROVIDER_MODEL_UNAVAILABLE_STATUSES,
 } from '../constants/provider-model-unavailable.constants';
+import {
+  FUNCTION_TOOLS_REJECTION_PATTERNS,
+  FUNCTION_TOOLS_REJECTION_STATUSES,
+} from '../constants/function-tools-rejection.constants';
 import {
   VENDOR_TOOL_REJECTION_PATTERN,
   VENDOR_TOOL_REJECTION_STATUSES,
@@ -371,6 +376,16 @@ export function toProviderHttpFailure(input: ProviderHttpFailureInput): Business
     VENDOR_TOOL_REJECTION_PATTERN.test(text)
   ) {
     return new ProviderVendorToolRejectedException(safe, input.failureCode);
+  }
+  // After the vendor's own tools: a sentence naming web search is about that tool, not about ours.
+  if (
+    rejectedParameter === undefined &&
+    FUNCTION_TOOLS_REJECTION_STATUSES.includes(input.status) &&
+    FUNCTION_TOOLS_REJECTION_PATTERNS.some((pattern) => pattern.test(text))
+  ) {
+    return Object.assign(new ProviderFunctionToolsRejectedException(safe, input.failureCode), {
+      upstreamStatus: input.status,
+    });
   }
   // The upstream HTTP status rides along (`upstreamStatus`) so the picked-model
   // fallback can tell a provider-wide outage (5xx) from a model-level refusal.

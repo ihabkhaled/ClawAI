@@ -2,6 +2,7 @@ import {
   RUNTIME_V2_ASK_PATTERN,
   RUNTIME_V2_CAPABILITY_CORRECTION_INSTRUCTION,
   RUNTIME_V2_CAPABILITY_DENIAL_PATTERNS,
+  RUNTIME_V2_CODE_SPAN_PATTERN,
   RUNTIME_V2_DIALECT_TOOL_CALL_MESSAGE,
   RUNTIME_V2_HOLLOW_COMPLETION_PATTERN,
   RUNTIME_V2_HOLLOW_COMPLETION_REMAINDER_CHARACTERS,
@@ -21,6 +22,7 @@ import {
   RUNTIME_V2_UNFULFILLED_INTENT_MAX_CHARACTERS,
   RUNTIME_V2_UNFULFILLED_INTENT_PATTERNS,
   RUNTIME_V2_UNFULFILLED_INTENT_TAIL_CHARACTERS,
+  RUNTIME_V2_VENDOR_TOOL_MARKUP_PATTERN,
   runtimeV2ToolRequestSchema,
 } from '../constants/runtime-v2-model-output.constants';
 import { readWholeTextFence } from '../../../common/utilities/whole-text-fence.utility';
@@ -263,7 +265,8 @@ function assertNotDialectToolCall(content: string): void {
   const normalized = content.toLowerCase();
   if (
     RUNTIME_V2_TOOL_CALL_DIALECT_MARKERS.some((marker) => normalized.includes(marker)) ||
-    RUNTIME_V2_TOOL_CALL_TAG_PATTERN.test(content)
+    RUNTIME_V2_TOOL_CALL_TAG_PATTERN.test(content) ||
+    RUNTIME_V2_VENDOR_TOOL_MARKUP_PATTERN.test(content.replaceAll(RUNTIME_V2_CODE_SPAN_PATTERN, ''))
   ) {
     throw new Error(RUNTIME_V2_DIALECT_TOOL_CALL_MESSAGE);
   }

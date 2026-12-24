@@ -27,6 +27,12 @@ export type ExecutionOptions = {
   // Undefined means "no tools on this call" — ordinary chat, compare, judge
   // and every non-agent path are unaffected.
   toolCatalog?: readonly ToolDefinitionDto[];
+  // The model catalog proves this exact model takes function tools, so they may go out natively even when its
+  // provider is not in the dialect table (OpenRouter and the preset vendors). Undefined = the table alone decides.
+  nativeToolsProven?: boolean;
+  // The vendor refused our function tools for this model: write the catalog in the prompt instead. This is not
+  // `vendorToolsOff`, which drops the vendor's OWN search and code tools.
+  nativeToolsOff?: boolean;
   // How hard to push the model toward calling a tool this turn. Defaults to
   // AUTO when a catalog is present. REQUIRED must be released after one turn
   // or the run can never produce a final answer.

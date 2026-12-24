@@ -1318,6 +1318,19 @@ The composer uploads a mask PNG as a file (`purpose: IMAGE_MASK`, so it is not l
   reads flattened input and an `operation` inside `arguments`, and defaults a
   single-target tool's `targetId`. Its errors list the valid choices.
 - To check it live: `docker logs claw-chat-service-1 | grep -E 'attached [0-9]+ native tools|native tool call'`.
+- **Gateway vendors are decided per model (2026-12-24).** `PROVIDER_TOOL_DIALECT_BY_PROVIDER` names only the vendors with one known
+  answer. OpenRouter, Groq and every preset vendor serve many models, so `RuntimeV2ToolLaneService` asks the catalog
+  (`supportsTools` in connector-service's models snapshot) and sets `nativeToolsProven`. No row, no flag or no snapshot means the text
+  format, as before. Do not add a gateway to the table: its models without tool support would be sent tools they refuse.
+- **A refused tool list costs one more call, never the run.** When the vendor says the model takes no function tools
+  (`ProviderFunctionToolsRejectedException`, `function-tools-rejection.constants.ts`), `paidCall` asks once more with
+  `nativeToolsOff`, the full tool list in the prompt and a new hold. The process then remembers that model until it restarts. A second
+  refusal ends the turn. A refusal of the vendor's OWN search or code tool is a different failure with its own retry (`vendorToolsOff`).
+- **Vendor tool markup in an answer is a correction, never a call.** DeepSeek's `<｜DSML｜…` and minimax's `]<]minimax[>[`
+  (`RUNTIME_V2_VENDOR_TOOL_MARKUP_PATTERN`) get the repair turn. Markup inside a code block or inline code is a quote and stays an
+  answer. Nothing written that way is executed: a file the model repeats could carry the same text.
+- **What it fixed.** Agent runs on OpenRouter failed because the vendor was missing from the table: the tools went out as text and cheap
+  models answered in their own markup. The running production servers had logged `has no known native tool surface` 280 times.
 
 ## One meter for the web app and the coding agent (2026-11-30)
 

@@ -18,6 +18,8 @@ export type ModelsSnapshotEntry = {
   kind?: string;
   /** F093: prompt caching switched on for this model by an administrator. */
   promptCaching?: boolean;
+  /** The vendor reports that this model takes function tools. Absent from an older connector-service. */
+  supportsTools?: boolean;
 };
 
 /** The snapshot keyed by `modelMatchKey(provider, modelKey)`. */

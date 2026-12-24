@@ -67,6 +67,8 @@ export const modelsSnapshotResponseSchema = z.object({
       // F093: the administrator's per-model prompt-caching switch. Absent (an
       // older connector-service) reads as off.
       promptCaching: z.boolean().optional(),
+      // Absent (an older connector-service) reads as not proven.
+      supportsTools: z.boolean().optional(),
     }),
   ),
 });

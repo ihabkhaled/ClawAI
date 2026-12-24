@@ -154,6 +154,13 @@ export const RUNTIME_V2_TOOL_CALL_DIALECT_MARKERS: readonly string[] = [
 export const RUNTIME_V2_TOOL_CALL_TAG_PATTERN =
   /<\/?[a-z0-9_.:-]*(?:tool|function)[_▁-]?call[^>]*>/iu;
 
+// Tool markup two vendors' models write as plain text when no native tools were offered: DeepSeek's
+// `<｜DSML｜tool_calls>` and minimax's `]<]minimax[>[`. Consulted with code blocks and inline code removed, so an
+// answer that quotes the markup stays an answer. It only asks for a correction; nothing is ever run from it.
+export const RUNTIME_V2_VENDOR_TOOL_MARKUP_PATTERN = /<\/?[｜|]dsml[｜|]|\]<\]minimax\[>\[/iu;
+
+export const RUNTIME_V2_CODE_SPAN_PATTERN = /```[\s\S]*?(?:```|$)|`[^`\n]*`/gu;
+
 export const RUNTIME_V2_DIALECT_TOOL_CALL_MESSAGE =
   'The model asked for a tool in a format Runtime Protocol 2.0 does not accept.';
 

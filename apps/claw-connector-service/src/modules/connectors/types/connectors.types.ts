@@ -331,6 +331,8 @@ export interface UpstreamModelSnapshotEntry {
    * `cache_control`). chat-service reads it from here; absent means off.
    */
   promptCaching?: boolean;
+  /** The vendor reports that this model takes function tools. chat-service offers them natively on it. */
+  supportsTools?: boolean;
   /** Provider-published prices, integer micro-USD per million tokens; absent = unpublished. */
   inputCostPerMTokMicroUsd?: number;
   outputCostPerMTokMicroUsd?: number;

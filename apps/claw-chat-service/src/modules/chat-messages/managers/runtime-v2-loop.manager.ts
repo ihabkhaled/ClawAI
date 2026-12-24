@@ -6,6 +6,7 @@ import { EventPattern, PaygSurface, TokenLedgerContext } from '@claw/shared-type
 import {
   BusinessException,
   EntityNotFoundException,
+  ProviderFunctionToolsRejectedException,
   RuntimeRunStoppedException,
 } from '../../../common/errors';
 import { MessageRole, RoutingMode } from '../../../generated/prisma';
@@ -92,6 +93,8 @@ import {
 } from '../utilities/runtime-v2-native-tools.utility';
 import { RUNTIME_V2_FIRST_TURN_STEP_KEY } from '../constants/runtime-v2-run-totals.constants';
 import { RuntimeV2StepUsageStore } from '../repositories/runtime-v2-step-usage.store';
+import { RuntimeV2ToolLaneService } from '../services/runtime-v2-tool-lane.service';
+import type { ExecutionOptions } from '../types/execution-options.types';
 import { buildAgentUsageEvent } from '../utilities/agent-usage-event.utility';
 import { runTotalsMetadata } from '../utilities/runtime-v2-run-totals.utility';
 import {
@@ -137,6 +140,8 @@ export class RuntimeV2LoopManager {
     @Optional() private readonly settings?: CachedSettingsReader,
     // Optional for the same reason. Absent: no step is recorded and no totals are stored.
     @Optional() private readonly stepUsage?: RuntimeV2StepUsageStore,
+    // Optional for the same reason. Absent: the provider table alone decides how the tools travel.
+    @Optional() private readonly toolLane?: RuntimeV2ToolLaneService,
   ) {}
 
   async tryHandleRouted(payload: MessageRoutedData, live?: LiveTurn): Promise<boolean> {
@@ -349,7 +354,7 @@ export class RuntimeV2LoopManager {
     });
     return {
       ...withRunReadOnly(context, carriers),
-      systemPrompt: [context.systemPrompt, this.modelInstruction(binding)]
+      systemPrompt: [context.systemPrompt, await this.modelInstruction(binding)]
         .filter((value): value is string => value !== null)
         .join('\n\n'),
       // Differs on every turn, so it stays out of the cached prefix.
@@ -745,15 +750,52 @@ export class RuntimeV2LoopManager {
     );
   }
 
-  private modelInstruction(binding: RuntimeV2BoundInput): string {
+  private async modelInstruction(binding: RuntimeV2BoundInput): Promise<string> {
     return buildRuntimeV2ModelInstruction(
       binding.toolDefinitions,
       this.toolCatalogs.carriesToolsNatively(
         binding.provider,
         binding.model,
-        runtimeV2TurnExecutionOptions(binding.toolDefinitions),
+        await this.turnOptions(binding),
       ),
     );
+  }
+
+  private async turnOptions(binding: RuntimeV2BoundInput): Promise<ExecutionOptions> {
+    return (
+      (await this.toolLane?.executionOptions(
+        binding.provider,
+        binding.model,
+        binding.toolDefinitions,
+      )) ?? runtimeV2TurnExecutionOptions(binding.toolDefinitions)
+    );
+  }
+
+  /**
+   * The prompt that matches how this call carries its tools. The prompt is written before the call, so when the tools
+   * do not go out natively after all (refused, or the catalog was unreachable in between) the short list in it is
+   * replaced with the full one; otherwise the model would know the tools by name only.
+   */
+  private promptForLane<T extends { systemPrompt?: string | null }>(
+    binding: RuntimeV2BoundInput,
+    context: T,
+    options: ExecutionOptions,
+  ): T {
+    const short = buildRuntimeV2ModelInstruction(binding.toolDefinitions, true);
+    const prompt = context.systemPrompt;
+    if (
+      typeof prompt !== 'string' ||
+      !prompt.includes(short) ||
+      this.toolCatalogs.carriesToolsNatively(binding.provider, binding.model, options)
+    ) {
+      return context;
+    }
+    return {
+      ...context,
+      systemPrompt: prompt
+        .split(short)
+        .join(buildRuntimeV2ModelInstruction(binding.toolDefinitions)),
+    };
   }
 
   /** Context for the run's first turn, before any tool has been called. */
@@ -774,7 +816,7 @@ export class RuntimeV2LoopManager {
       provider: binding.provider,
       model: binding.model,
       maxOutputTokens: RUNTIME_V2_OUTPUT_RESERVE_TOKENS,
-      personaInstruction: this.modelInstruction(binding),
+      personaInstruction: await this.modelInstruction(binding),
       crossThreadMaxTokens: readChatSetting(
         this.settings,
         chatSettingsRegistry.settings.agentOtherChatsMaxTokens,
@@ -915,6 +957,11 @@ export class RuntimeV2LoopManager {
    * One paid model call of the run, the only way this loop reaches a provider.
    * It holds the run's Stop key while in flight, and whatever was billed is
    * reported, a stopped call included.
+   *
+   * A vendor that refuses our function tools for this model gets the same turn
+   * once more with the tools written in the prompt. That is a call of its own,
+   * under its own hold; the refused one was already released. Its own failure
+   * is thrown as it is, so this can never loop.
    */
   private async paidCall(
     binding: RuntimeV2BoundInput,
@@ -922,18 +969,53 @@ export class RuntimeV2LoopManager {
     routingMode: string,
     paygCall: PaygCallOptions,
   ): Promise<Awaited<ReturnType<ChatExecutionManager['callProvider']>>> {
+    const options = await this.turnOptions(binding);
+    try {
+      return await this.paidCallWith(binding, runtimeContext, routingMode, paygCall, options);
+    } catch (error: unknown) {
+      if (
+        !(error instanceof ProviderFunctionToolsRejectedException) ||
+        !this.toolCatalogs.carriesToolsNatively(binding.provider, binding.model, options)
+      ) {
+        throw error;
+      }
+      this.logger.warn(
+        `Runtime V2 run ${binding.runId}: ${binding.provider}/${binding.model} refused function tools - asking once more with the tools in the prompt`,
+      );
+      this.toolLane?.recordRefusal(binding.provider, binding.model);
+      return this.paidCallWith(
+        binding,
+        runtimeContext,
+        routingMode,
+        {
+          ...paygCall,
+          requestId: `${paygCall.requestId ?? binding.runId}:text-tools:${createRuntimeV2PaidCallId()}`,
+        },
+        { ...options, nativeToolsOff: true },
+      );
+    }
+  }
+
+  private async paidCallWith(
+    binding: RuntimeV2BoundInput,
+    runtimeContext: Parameters<ChatExecutionManager['callProvider']>[2],
+    routingMode: string,
+    paygCall: PaygCallOptions,
+    options: ExecutionOptions,
+  ): Promise<Awaited<ReturnType<ChatExecutionManager['callProvider']>>> {
+    const context = this.promptForLane(binding, runtimeContext, options);
     const call = (
       signal: AbortSignal | undefined,
     ): Promise<Awaited<ReturnType<ChatExecutionManager['callProvider']>>> =>
       this.execution.callProvider(
         binding.provider,
         binding.model,
-        withCallDeadline(runtimeContext, signal),
+        withCallDeadline(context, signal),
         Date.now(),
         false,
         undefined,
         routingMode,
-        runtimeV2TurnExecutionOptions(binding.toolDefinitions),
+        options,
         TokenLedgerContext.CHAT,
         paygCall,
       );

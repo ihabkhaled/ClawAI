@@ -278,3 +278,10 @@ longest legal values, and log a reply that fails the check as a contract error, 
 - **ADR numbers collide between sessions.** Look at `docs/13-adr` right before the push and renumber only your own.
 
 **Related.** [rules/77](../rules/77-work-lands-in-small-slices.md) item 1.
+
+## A model that writes tool calls as text was probably never offered tools (2026-12-24)
+
+- **Symptom.** Agent runs on OpenRouter ended with vendor markup or an empty reply, and the models were blamed.
+- **Cause.** The vendor was missing from the provider table, so no native tools were sent. The log said so on every call.
+- **Lesson.** Before translating or repairing a model's output, read what the request carried: `grep 'no known native tool surface'`.
+- **Related.** [chat guide, native tool calling](../docs/04-backend/service-guide-chat.md).

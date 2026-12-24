@@ -136,6 +136,7 @@ import { RuntimeV2StreamService } from './services/runtime-v2-stream.service';
 import { RuntimeV2CommandController } from './controllers/runtime-v2-command.controller';
 import { RuntimeV2CommandService } from './services/runtime-v2-command.service';
 import { RuntimeV2RunStopService } from './services/runtime-v2-run-stop.service';
+import { RuntimeV2ToolLaneService } from './services/runtime-v2-tool-lane.service';
 import { RuntimeV2LoopManager } from './managers/runtime-v2-loop.manager';
 import { RuntimeV2ToolCatalogController } from './controllers/runtime-v2-tool-catalog.controller';
 import { RuntimeV2ToolCatalogService } from './services/runtime-v2-tool-catalog.service';
@@ -366,6 +367,7 @@ import { FileDeleteAnswerService } from '../file-turn/services/file-delete-answe
     RuntimeV2StreamService,
     RuntimeV2CommandService,
     RuntimeV2RunStopService,
+    RuntimeV2ToolLaneService,
     RuntimeV2LoopManager,
     RuntimeV2ToolCatalogStore,
     RuntimeV2StepUsageStore,
