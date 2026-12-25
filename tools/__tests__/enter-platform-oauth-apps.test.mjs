@@ -25,6 +25,8 @@ const GOOGLE_ID = 'marker-google-id-0003';
 const GOOGLE_SECRET = 'marker-google-secret-0004';
 const SLACK_ID = 'marker-slack-id-0005';
 const SLACK_SECRET = 'marker-slack-secret-0006';
+const SLACK_AUTHORIZE = 'https://slack.com/oauth/v2_user/authorize';
+const SLACK_TOKEN = 'https://slack.com/api/oauth.v2.user.access';
 const MARKERS = [PASSWORD, TOKEN, GOOGLE_ID, GOOGLE_SECRET, SLACK_ID, SLACK_SECRET];
 
 async function startFake({
@@ -151,6 +153,8 @@ test('an app that is already saved with no secret in the file keeps its secret (
       slugs: ['slack'],
       tokenAuthMethod: 'CLIENT_SECRET_POST',
       extraAuthorizeParams: {},
+      authorizeUrl: SLACK_AUTHORIZE,
+      tokenUrl: SLACK_TOKEN,
     },
   ];
   const fake = await startFake({ saved });
@@ -177,6 +181,8 @@ test('an identical saved app without a new secret is left alone', async () => {
       slugs: ['slack'],
       tokenAuthMethod: 'CLIENT_SECRET_POST',
       extraAuthorizeParams: {},
+      authorizeUrl: SLACK_AUTHORIZE,
+      tokenUrl: SLACK_TOKEN,
     },
   ];
   const fake = await startFake({ saved });
@@ -312,6 +318,74 @@ test('a dotenv file works for the known apps, and unknown lines are only counted
     assert.equal(fake.calls.find((c) => c.method === 'PUT').body.clientSecret, GOOGLE_SECRET);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
+    await fake.close();
+  }
+});
+
+test('slack saved without its sign-in addresses gets them, even with no new secret', async () => {
+  const saved = [
+    {
+      name: 'slack',
+      clientId: SLACK_ID,
+      hasSecret: true,
+      slugs: ['slack'],
+      tokenAuthMethod: 'CLIENT_SECRET_POST',
+      extraAuthorizeParams: {},
+      authorizeUrl: null,
+      tokenUrl: null,
+    },
+  ];
+  const fake = await startFake({ saved });
+  const f = appsFile({ slack: { clientId: SLACK_ID } });
+  const out = capture();
+  try {
+    assert.equal(await run(['--file', f.file, '--base', fake.base, '--apply'], ENV, out.io), 0);
+    const put = fake.calls.find((c) => c.method === 'PUT');
+    assert.equal(put.body.authorizeUrl, SLACK_AUTHORIZE);
+    assert.equal(put.body.tokenUrl, SLACK_TOKEN);
+    assert.equal(put.body.clientSecret, undefined);
+    assert.match(out.text(), /slack: updated \(sign-in addresses\)/u);
+  } finally {
+    f.cleanup();
+    await fake.close();
+  }
+});
+
+test('addresses an administrator saved are kept when the file names none', async () => {
+  const addresses = {
+    authorizeUrl: 'https://id.example.test/authorize',
+    tokenUrl: 'https://id.example.test/token',
+    revocationUrl: 'https://id.example.test/revoke',
+  };
+  const saved = [
+    {
+      name: 'google',
+      clientId: GOOGLE_ID,
+      hasSecret: true,
+      slugs: ['google-drive'],
+      tokenAuthMethod: 'CLIENT_SECRET_POST',
+      extraAuthorizeParams: {},
+      ...addresses,
+    },
+  ];
+  const fake = await startFake({ saved });
+  const f = appsFile({ google: { clientId: GOOGLE_ID } });
+  try {
+    assert.equal(
+      await run(['--file', f.file, '--base', fake.base, '--apply'], ENV, capture().io),
+      0,
+    );
+    const { body } = fake.calls.find((c) => c.method === 'PUT');
+    assert.deepEqual(
+      {
+        authorizeUrl: body.authorizeUrl,
+        tokenUrl: body.tokenUrl,
+        revocationUrl: body.revocationUrl,
+      },
+      addresses,
+    );
+  } finally {
+    f.cleanup();
     await fake.close();
   }
 });

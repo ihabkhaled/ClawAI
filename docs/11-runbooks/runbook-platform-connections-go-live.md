@@ -139,8 +139,8 @@ The file: `{ "apps": { "google": { "clientId": "...", "clientSecret": "..." }, "
 `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` style lines. Known names (`google`, `microsoft`, `slack`, `hubspot`, `figma`,
 `dropbox`, `asana`) already carry their platform list and sign-in parameters. `--only google,slack` limits a run. Exit code 0 is
 all good, 1 a failure, 2 refused to start. Leaving the secret out for an app that is already saved keeps the stored one.
-The Slack, HubSpot, Figma, Dropbox and Asana entries name no authorize or token address in the seeds; whether the vendor's discovery
-supplies them is **unknown until the first real sign-in**; if it fails, add `authorizeUrl` and `tokenUrl` to that app's entry.
+The script fills Slack's two sign-in addresses itself, and a run never clears addresses saved earlier. The HubSpot, Figma,
+Dropbox and Asana entries name none; whether the vendor's discovery supplies them is **unknown until the first real sign-in**; if it fails, add `authorizeUrl` and `tokenUrl` to that app's entry.
 
 **Publish.** Admin > Plugins > Catalog curation > **Check and publish ready platforms** (or
 `POST /api/v1/plugins/admin/curated/publish-ready`; run again while `remaining` is above 0). It publishes only the platforms whose
@@ -263,9 +263,41 @@ Proof, per-app state and code faults: [the live check record](../qa-evidence/202
 - **Slack needs two places.** In the Slack app: turn on the MCP server (Agents), add the callback under OAuth and
   Permissions > Redirect URLs, add the user scopes of the seed. In ClawAI: the two addresses
   `https://slack.com/oauth/v2_user/authorize` and `https://slack.com/api/oauth.v2.user.access` on the `slack` app; the
-  admin screen has no fields for them, so use the script's `authorizeUrl` and `tokenUrl`. Slack lets only internal or
+  admin screen has no fields for them: the entry script writes both for `slack` by itself (run it again with
+  `--only slack --apply`; it reports `sign-in addresses`). Slack lets only internal or
   Marketplace apps use its server, so "everyone" needs a Marketplace listing.
 - **Google** also needs each Workspace MCP service enabled, and "Use this client for an AI-powered agent" ticked on the
   OAuth client. **Figma** admits only clients in its MCP catalog (there is a waitlist).
 - **Slack cannot connect yet** (fault 4). Microsoft 365, Fabric IQ, HubSpot, Figma, Dropbox and Asana have no OAuth app.
   Google waits for app verification.
+
+## 11. Publish list, 2026-12-25
+
+The rule (owner): an app is shown to all users only after one live read, and one change that asks permission, have
+passed. An app with no tool that changes anything needs the read only. Google also waits for verification. A publish
+dry run that says `READY` is **not** a proof.
+
+**Never press "Check and publish ready platforms", or call `publish-ready` without `slugs`.** It publishes every draft
+whose dry run is ready, over a hundred, the Google apps included.
+
+Published and proven (17): `github`, `atlassian`, `drawio`, `imagekit-devtools`, `squarespace`, `structurizr`
+(read and change in chat), and `astro-docs`, `aws-knowledge`, `cloudflare-docs`, `context7`, `deepwiki`,
+`discord-docs`, `docker-docs`, `microsoft-learn`, `openai-docs`, `postgresql-docs`, `twilio-docs` (documentation
+look-ups; read proof). **Nothing else is ready to publish today.**
+
+| Drafts                                       | Apps                                                                                                                                                                                                           | Proof still needed, then `publish-ready` with that slug                                                                                          |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Sign-in by discovery (90)                    | every draft not named in another row                                                                                                                                                                           | A vendor test account. Add the app's address as the test account's own server, sign in, one read, one change allowed once and seen at the vendor |
+| Pasted token or key (14)                     | `bitrise`, `checkly`, `cockroachdb-cloud`, `google-developer-knowledge`, `google-stitch`, `guru`, `motherduck`, `paddle-sandbox`, `render`, `revenuecat`, `terraform`, `weights-and-biases`, `wrike`, `zapier` | The same, with the vendor's token                                                                                                                |
+| Google (9)                                   | `gmail`, `google-calendar`, `google-chat`, `google-contacts`, `google-docs`, `google-drive`, `google-sheets`, `google-slides`, `google-tasks`                                                                  | Google app verification, a listed test user, one read, one change                                                                                |
+| Slack (1)                                    | `slack`                                                                                                                                                                                                        | The Slack app steps in section 10, the script run for the two addresses, a test workspace, one read, one change                                  |
+| No OAuth app of ours (6)                     | `asana`, `dropbox`, `fabric-iq`, `figma`, `hubspot`, `microsoft-365`                                                                                                                                           | Create the app at the vendor, save it, a test account, one read, one change                                                                      |
+| Drawing only in the vendor's widget (2)      | `excalidraw`, `tldraw`                                                                                                                                                                                         | Keep hidden: chat shows no widget                                                                                                                |
+| Sign-in refused by the same-origin rule (11) | `apify`, `close`, `descript`, `incident-io`, `mermaid-chart`, `planetscale`, `read-ai`, `semgrep`, `teamwork`, `turso`, `whimsical`                                                                            | Keep hidden until a security review changes the rule                                                                                             |
+| No verified server address (6)               | `bright-data`, `firecrawl`, `honeycomb`, `mem0`, `new-relic`, `sourcegraph`                                                                                                                                    | Find the vendor's address first                                                                                                                  |
+
+**Open gap: apps that use our own OAuth app** (Google, Slack and the six without one). A user's own server cannot use
+that app, and a draft cannot be installed even by an admin, so their proof needs the curated entry published first. A
+possible way, not tried: before publishing, set the entry's `allowedPlanSlugs` to a plan slug nobody has (admins still
+pass), prove it, then clear the list. The app is then listed for everyone but installable by admins only, so this needs
+the owner's yes.

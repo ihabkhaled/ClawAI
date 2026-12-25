@@ -60,6 +60,9 @@ export const KNOWN_APPS = {
     secret: 'required',
     tokenAuthMethod: 'CLIENT_SECRET_POST',
     extraAuthorizeParams: {},
+    // Slack's sign-in host differs from its MCP host, so discovery refuses it: the app must name both addresses.
+    authorizeUrl: 'https://slack.com/oauth/v2_user/authorize',
+    tokenUrl: 'https://slack.com/api/oauth.v2.user.access',
   },
   hubspot: {
     slugs: ['hubspot'],
@@ -83,6 +86,7 @@ export const KNOWN_APPS = {
 };
 
 const NAME_PATTERN = /^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/u;
+const ADDRESS_KEYS = ['authorizeUrl', 'tokenUrl', 'revocationUrl'];
 const METHODS = new Set(['CLIENT_SECRET_POST', 'CLIENT_SECRET_BASIC', 'NONE']);
 
 class Refused extends Error {}
@@ -161,6 +165,11 @@ export function readAppsFile(path) {
   return parseDotenv(text);
 }
 
+/** The PUT replaces the whole app, so an address the file does not name keeps the one already saved. */
+function keepSavedAddresses(body, saved) {
+  for (const key of ADDRESS_KEYS) body[key] ??= saved?.[key] ?? null;
+}
+
 /** The body of one PUT, or throws Refused naming the app and the problem (never a value). */
 export function buildBody(name, entry) {
   if (!NAME_PATTERN.test(name)) throw new Refused(`${name}: not a valid app name`);
@@ -181,8 +190,8 @@ export function buildBody(name, entry) {
     scopeSeparator: entry.scopeSeparator ?? ' ',
     extraAuthorizeParams: entry.extraAuthorizeParams ?? known?.extraAuthorizeParams ?? {},
     usePkce: entry.usePkce ?? true,
-    authorizeUrl: entry.authorizeUrl ?? null,
-    tokenUrl: entry.tokenUrl ?? null,
+    authorizeUrl: entry.authorizeUrl ?? known?.authorizeUrl ?? null,
+    tokenUrl: entry.tokenUrl ?? known?.tokenUrl ?? null,
     revocationUrl: entry.revocationUrl ?? null,
     slugs: [...new Set(slugs)],
   };
@@ -262,6 +271,8 @@ function describePlan(name, body, saved, secretRule) {
     JSON.stringify(saved.extraAuthorizeParams ?? {}) !== JSON.stringify(body.extraAuthorizeParams)
   )
     changes.push('extra parameters');
+  if (ADDRESS_KEYS.some((key) => (saved[key] ?? null) !== body[key]))
+    changes.push('sign-in addresses');
   if (body.clientSecret !== undefined)
     changes.push('secret (replaced; the stored one cannot be compared)');
   return changes.length === 0
@@ -330,6 +341,7 @@ export async function run(argv, env, io) {
     for (const name of names) {
       const body = bodies.get(name);
       const secretRule = KNOWN_APPS[name]?.secret ?? 'unknown';
+      keepSavedAddresses(body, saved.get(name));
       const plan = describePlan(name, body, saved.get(name), '');
       const warnings = [];
       if (
