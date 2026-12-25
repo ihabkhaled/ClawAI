@@ -132,6 +132,16 @@ describe('PlanChangeService', () => {
       );
     });
 
+    it('prices the target for this buyer, so a price they were not told of does not apply', async () => {
+      await service.quote('user-1', 'plan-pro', BillingInterval.MONTHLY);
+
+      expect(catalog.requireActivePrice).toHaveBeenCalledWith(
+        'plan-pro',
+        BillingInterval.MONTHLY,
+        'user-1',
+      );
+    });
+
     it('refuses to quote a change to the plan the user is already on', async () => {
       await expect(
         service.quote('user-1', 'plan-starter', BillingInterval.MONTHLY),

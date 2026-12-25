@@ -54,7 +54,7 @@ export class PlanChangeService {
     // credit they are owed for time already paid for.
     const [currentPrice, targetPrice] = await Promise.all([
       this.catalog.requirePriceVersion(subscription.planPriceVersionId),
-      this.catalog.requireActivePrice(targetPlanId, billingInterval),
+      this.catalog.requireActivePrice(targetPlanId, billingInterval, userId),
     ]);
 
     if (currentPrice.currency !== targetPrice.currency) {

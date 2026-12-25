@@ -29,6 +29,8 @@ lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (
 
 ## Findings
 
+- Plan change: the quote now names the buyer (plan-change.service.spec.ts, seen failing first). A same-plan change of billing length is already refused by the quote; its existing spec still passes.
+
 - Found by the postgres case and fixed before commit: a first version read the other term lengths by publication time and could answer the new yearly price.
 - Open: the pricing and billing pages show the price on sale while an existing subscriber is charged less at the gateway.
 

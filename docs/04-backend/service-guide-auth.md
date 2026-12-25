@@ -1772,8 +1772,10 @@ buyer pays. payment-service names the buyer at checkout; `BuyerPriceService` in 
   buyer's version was published.
 - The answered version may be retired. Activation already pins a retired version of the plan, with its own credit
   and limit shares.
-- Not gated: an upgrade to another plan (a new purchase at the price on sale, prorated from the version held) and
-  credit top-ups.
+- A plan change asks for the target plan the same way, so a plan the buyer still holds a running term of (left for a
+  dearer one, say) keeps its price too; a plan never bought is at the price on sale. A change of billing length on the
+  same plan is not a plan change: payment-service refuses the quote (`SUBSCRIPTION_CHANGE_CONFLICT`), and the length
+  is chosen at the next purchase, where the rules above apply. Credit top-ups are never gated.
 - The catalogue and pricing pages show the price on sale; the gateway page shows the amount charged.
 - Deploy order does not matter: the old auth-service ignores `buyerUserId`.
 

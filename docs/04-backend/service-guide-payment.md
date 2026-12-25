@@ -309,7 +309,7 @@ There is **no automatic renewal** (state on 2026-12-25). Nothing creates a gatew
 is written as `null` on activation) and no job charges anyone. A term ends at `entitlementValidUntil` (period end plus the grace
 setting), the lifecycle reconciliation expires it, and the customer buys again. Checkout names the buyer to auth-service, which
 answers the price that buyer pays: a subscriber whose term is still running keeps the price they paid until the
-[price change mail](service-guide-auth.md#what-a-buyer-is-charged-2026-12-25) was sent to them; others pay the price on sale. A subscription keeps its
+[price change mail](service-guide-auth.md#what-a-buyer-is-charged-2026-12-25) was sent to them; others pay the price on sale. A plan-change quote names the buyer the same way. A subscription keeps its
 own `planPriceVersionId` and `amountMinor` for the whole term, so publishing a new price changes nothing already paid.
 The billing page offers no button for the plan a customer is already on, and "pay again early" is not a supported path.
 
