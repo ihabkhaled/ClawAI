@@ -100,6 +100,31 @@ export function isBoughtBy(
   );
 }
 
+/**
+ * May a "nothing is paid" answer end the plan in force? Yes when the subscription it names bought that plan. It
+ * may also name a newer row than the buying one (an unfinished or ended later purchase): then only a bought
+ * plan whose own time has run out. A granted plan never.
+ */
+export function mayEndUnpaidPlan(
+  current: Pick<
+    UserPlanAssignment,
+    'grantType' | 'sourceSubscriptionId' | 'entitlementValidUntil'
+  > | null,
+  input: Pick<ApplyEntitlementInput, 'subscriptionId' | 'effectiveAtMs'>,
+): boolean {
+  if (isBoughtBy(current, input.subscriptionId)) {
+    return true;
+  }
+  const until = current?.entitlementValidUntil;
+  return (
+    input.subscriptionId !== null &&
+    current?.grantType === EntitlementGrantType.PAID_SUBSCRIPTION &&
+    until !== null &&
+    until !== undefined &&
+    until.getTime() <= input.effectiveAtMs
+  );
+}
+
 /** Marks the returned subscription, so buying again in the same month cannot give its credit twice. */
 export async function markPaymentReturned(
   prisma: Prisma.TransactionClient,

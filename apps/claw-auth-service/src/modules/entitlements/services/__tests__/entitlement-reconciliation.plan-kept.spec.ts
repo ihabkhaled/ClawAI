@@ -26,6 +26,11 @@ const held = (grantType: string, sourceSubscriptionId: string | null = null) => 
   startsAt: new Date(0),
 });
 
+const boughtUntil = (grantType: string, entitlementValidUntil: string | null) => ({
+  ...held(grantType, 'sub-1'),
+  entitlementValidUntil: entitlementValidUntil === null ? null : new Date(entitlementValidUntil),
+});
+
 const answer = (
   subscriptionId: string | null,
   status: SubscriptionStatus | null,
@@ -124,6 +129,41 @@ describe('what a reconciliation may do to the plan a user holds', () => {
     expect(tx.user.update).not.toHaveBeenCalled();
     expect(outcome).toBe('SKIPPED_STALE');
   });
+
+  it('ends a bought plan whose time has run out, when a newer subscription row is the unpaid one', async () => {
+    const { written, outcome } = await reconcile(
+      boughtUntil('PAID_SUBSCRIPTION', '2026-07-01T00:00:00.000Z'),
+      answer('sub-2', SubscriptionStatus.EXPIRED),
+    );
+
+    expect(outcome).toBe('APPLIED');
+    expect(written).toMatchObject({ planId: 'free', grantType: 'FREE_DEFAULT' });
+  });
+
+  it.each([
+    ['still has time', 'PAID_SUBSCRIPTION', LATER, answer('sub-2', SubscriptionStatus.EXPIRED)],
+    ['has no end date', 'PAID_SUBSCRIPTION', null, answer('sub-2', SubscriptionStatus.EXPIRED)],
+    [
+      'is an admin grant',
+      'ADMIN_GRANT',
+      '2026-07-01T00:00:00.000Z',
+      answer('sub-2', SubscriptionStatus.EXPIRED),
+    ],
+    [
+      'is a promotion',
+      'PROMOTIONAL',
+      '2026-07-01T00:00:00.000Z',
+      answer('sub-2', SubscriptionStatus.EXPIRED),
+    ],
+    ['has no payment record', 'PAID_SUBSCRIPTION', '2026-07-01T00:00:00.000Z', answer(null, null)],
+  ])(
+    'leaves a plan that %s alone under another subscription',
+    async (_name, type, until, reply) => {
+      const { written } = await reconcile(boughtUntil(type, until), reply);
+
+      expect(written).toBeUndefined();
+    },
+  );
 
   it.each([SubscriptionStatus.EXPIRED, SubscriptionStatus.CANCELLED])(
     'ends the plan its own %s subscription bought',

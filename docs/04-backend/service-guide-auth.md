@@ -954,6 +954,10 @@ Before: the plan grant and the money limit followed the UTC calendar month for e
   FAILED or still PENDING. The `entitlement_inbox_events` row stays FAILED with its attempts and error until it
   succeeds. A top-up whose ledger row already exists is closed without a second credit. Not covered: nothing re-sends
   a dead-lettered event by itself, and the dead-letter queue keeps it for 24 hours.
+- **A reconciliation that finds nothing paid ends only a bought plan.** It ends the plan the named subscription
+  bought, and also a bought plan whose own end date has passed when payment names a different, newer subscription
+  row. A granted, promotional or trial plan, a bought plan with time left, and a user payment has no record of are
+  left as they are.
 - Every paid month is stamped on the wallet, also at zero credit, so its reset date matches the money limit's. A move to
   an admin grant takes the calendar grant when the paid month ends.
 - **A payment that was not applied is recorded and alerted.** A paid event older than an assignment no payment made
