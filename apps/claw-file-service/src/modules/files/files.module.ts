@@ -27,6 +27,7 @@ import { ZipExpansionManager } from './managers/zip-expansion.manager';
 import { ArchiveRecoveryManager } from './managers/archive-recovery.manager';
 import { TranscriptionManager } from './managers/transcription.manager';
 import { TranscriptionMeterManager } from './managers/transcription-meter.manager';
+import { TranscriptionTrialGateManager } from './managers/transcription-trial-gate.manager';
 import { TranscriptionCapabilityClient } from './clients/transcription-capability.client';
 import { VideoProcessingManager } from './managers/video-processing.manager';
 import { VideoMediaManager } from './managers/video-media.manager';
@@ -95,6 +96,7 @@ import { TranscriptionCostReportService } from './services/transcription-cost-re
     // Multimodal batch 4 - PAYG metering per transcription attempt. PaygMeter
     // comes from the @Global() EntitlementsModule in AppModule.
     TranscriptionMeterManager,
+    TranscriptionTrialGateManager,
     TranscriptionCapabilityClient,
     // Multimodal batch 7 - video processing (ffprobe/ffmpeg). The manager
     // subscribes to file.video_process_requested in onModuleInit, which

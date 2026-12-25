@@ -5,6 +5,7 @@
 // the rate card and the ledger table are stubbed.
 
 import { CachedSettingsReader } from '@claw/shared-settings';
+import { TranscriptionTrialGateManager } from '../transcription-trial-gate.manager';
 import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { type ArgumentsHost, HttpStatus } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -153,6 +154,10 @@ const buildHarness = async (
   const moduleRef = await Test.createTestingModule({
     providers: [
       TranscriptionManager,
+      {
+        provide: TranscriptionTrialGateManager,
+        useValue: { refusalFor: vi.fn().mockResolvedValue(null) },
+      },
       TranscriptionMeterManager,
       TranscriptionCostManager,
       { provide: CachedSettingsReader, useValue: createDefaultSettingsReader() },

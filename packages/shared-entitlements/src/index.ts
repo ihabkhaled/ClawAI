@@ -34,6 +34,7 @@ export type {
 } from './file-allowance.types';
 export { CREDIT_UNLOCKABLE_FEATURES } from './credit-unlockable-features.constants';
 export { describeEntitlementsFailure } from './describe-failure';
+export { findTrialRefusal } from './trial-refusal';
 export {
   allowedModelKeys,
   hasPermission,

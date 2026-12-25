@@ -141,7 +141,9 @@ export type FileTranscribeFailureReasonCode =
   /** The plan's monthly cost limit is reached. More credit does not help; it opens again next month. */
   | 'PROVIDER_COST_BUDGET_EXCEEDED'
   /** The credit check itself could not run (meter unreachable, model unpriced). Fails closed. */
-  | 'CREDIT_CHECK_UNAVAILABLE';
+  | 'CREDIT_CHECK_UNAVAILABLE'
+  /** The uploader's trial is over or was never granted: chat's refusal. */
+  | 'PLAN_TRIAL_EXPIRED';
 
 /** The job. Carries only identifiers — the bytes are read from the row. */
 export interface FileTranscribeRequestedPayload extends BaseEventPayload {

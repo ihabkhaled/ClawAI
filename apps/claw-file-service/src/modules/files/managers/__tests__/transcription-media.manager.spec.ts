@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PaygMeter } from '@claw/shared-entitlements';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
 import { ModelCostClass, type ModelCostRates } from '@claw/shared-types';
+import { TranscriptionTrialGateManager } from '../transcription-trial-gate.manager';
 import { TranscribeMediaOutcome, TranscribeMediaRefusal } from '../../../../common/enums';
 import { FileMediaMetricsService } from '../../../metrics/services/file-media-metrics.service';
 import { FileSecurityManager } from '../file-security.manager';
@@ -116,6 +117,10 @@ async function harness(
   const moduleRef = await Test.createTestingModule({
     providers: [
       TranscriptionManager,
+      {
+        provide: TranscriptionTrialGateManager,
+        useValue: { refusalFor: vi.fn().mockResolvedValue(null) },
+      },
       TranscriptionMeterManager,
       TranscriptionCostManager,
       {

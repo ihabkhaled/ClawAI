@@ -16,6 +16,7 @@ import { fileSettingsRegistry } from '../../tunable-settings/settings/file.setti
 import { TranscriptionCapabilityClient } from '../clients/transcription-capability.client';
 import { TranscriptionCostManager } from './transcription-cost.manager';
 import { TranscriptionMeterManager } from './transcription-meter.manager';
+import { TranscriptionTrialGateManager } from './transcription-trial-gate.manager';
 import {
   DerivedTranscriptionStatus,
   MediaJobKind,
@@ -152,6 +153,7 @@ export class TranscriptionManager implements OnModuleInit {
     private readonly metrics: FileMediaMetricsService,
     private readonly costs: TranscriptionCostManager,
     private readonly settings: CachedSettingsReader,
+    private readonly trialGate: TranscriptionTrialGateManager,
   ) {}
 
   /** A number setting, read from the cached registry (the default until it loads, never a throw). */
@@ -284,6 +286,14 @@ export class TranscriptionManager implements OnModuleInit {
       isSilentPeak(peakDb, this.num(fileSettingsRegistry.settings.sttSilencePeakDb))
     ) {
       await this.recordSilence(file, userId, startedAt, peakDb);
+      return;
+    }
+
+    const refusal = await this.trialGate.refusalFor(userId);
+    if (refusal !== null) {
+      // The stored value is the code: the app shows it in the reader's language.
+      await this.recordFailure(file, refusal.code);
+      this.publishFailed(file.id, userId, refusal.reasonCode, refusal.message);
       return;
     }
 
@@ -423,6 +433,10 @@ export class TranscriptionManager implements OnModuleInit {
     }
     if (input.signal?.aborted === true) {
       return { status: DerivedTranscriptionStatus.CANCELLED, holdReleased: false };
+    }
+    const refusal = await this.trialGate.refusalFor(input.userId);
+    if (refusal !== null) {
+      return { status: DerivedTranscriptionStatus.FAILED, reason: refusal.message };
     }
     const startedAt = Date.now();
     let candidates: TranscriptionCapability[];

@@ -12,6 +12,23 @@
 
 The file service handles file uploads, local storage, content extraction, and chunking. Files are split into chunks for inclusion in LLM prompts during context assembly.
 
+## Ended or never granted trial
+
+New paid transcription for an account that chat refuses with `PLAN_TRIAL_EXPIRED` does not start
+(`TranscriptionTrialGateManager`, the enforced entitlements read; the shared check is `findTrialRefusal`).
+
+| Entry point                                                                   | Who pays | Trial check                                    |
+| ----------------------------------------------------------------------------- | -------- | ---------------------------------------------- |
+| Upload of audio (chat voice note, chat or coding-agent upload, archive entry) | uploader | here, once, before the first provider          |
+| Sound track of an uploaded video                                              | uploader | here, once                                     |
+| `POST /files/transcribe-text` (coding agent)                                  | caller   | here: 403 with `PLAN_TRIAL_EXPIRED`            |
+| `internal/files/transcribe-chunk` (Live, Highlight)                           | platform | where the session or job starts, never mid-run |
+| `internal/files/transcribe-media` (research)                                  | platform | where the research run starts                  |
+
+The file is still stored and downloadable; the row says why it has no transcript. A silent recording is
+still answered without any read of the plan. Between two attempts of a running job nothing is asked.
+If auth-service does not answer, nothing paid starts (503, or `CREDIT_CHECK_UNAVAILABLE` on the upload job).
+
 ## Database Schema
 
 ### File
@@ -1699,3 +1716,5 @@ chat-service; the job is requested by file-service from the upload, so a hint mu
 - **Settles survive a restart (2026-12-24).** The service passes a database `PaygFinalizeStore` (`src/infrastructure/payg/payg-finalize.store.ts`, table `payg_pending_finalizes`, migration `..._payg_pending_finalizes`) to `EntitlementsModule.forRootAsync`: a settle auth-service has not confirmed is saved, reloaded at boot (`PaygMeter.onApplicationBootstrap`) and sent again, then deleted. Several replicas may replay one row; auth books a hold once. The `<service>.paygFinalizeRetry*` settings set the waits.
 - **A cancel after the vendor answered is settled (2026-12-24).** Transcription: an answer that arrived before the cancel finalizes the hold on what it measured (`TranscriptionMeterManager.finalize`), no longer released and no longer booked as a platform-absorbed call. A cancel with no answer still releases the hold as CANCELLED.
 - **A settle never waits for a restart (2026-12-24).** `PaygMeter.onApplicationBootstrap` also starts a periodic sweep of `payg_pending_finalizes`: every `<service>.paygFinalizeReplayIntervalMs` (default 60 s) it sends up to `<service>.paygFinalizeReplayBatchSize` (default 50) settles, oldest first, that no process of this service is retrying (the ones past `paygFinalizeRetryMaxPending`, or left by another replica). A sweep never overlaps itself and stops at shutdown. A booked or refused settle leaves the table; a refused one is not sent again. Replicas that sweep the same row both send it and auth books it once.
+
+A recording refused because the trial is over stores the code `PLAN_TRIAL_EXPIRED` in `extractionError`, never a sentence.

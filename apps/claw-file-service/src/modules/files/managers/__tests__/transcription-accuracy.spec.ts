@@ -108,6 +108,7 @@ async function build(overrides: Record<string, string> = {}, catalogue = [LITE, 
     new FileMediaMetricsService(),
     { recordPlatformCost: vi.fn() } as unknown as TranscriptionCostManager,
     settings,
+    { refusalFor: vi.fn().mockResolvedValue(null) } as never,
   );
   return { manager, repository, capability, payg };
 }

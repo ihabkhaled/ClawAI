@@ -160,3 +160,4 @@ When `planTerms` is null or absent the card shows no credit amount. Every other 
 `PlanUsageNote` (billing plan cards, pricing and home cards) says that the token numbers are an upper bound and that the
 monthly usage limit applies too, whichever is reached first. It names no amount: only administrators see the limit's
 amount, and the plan catalogue does not publish it.
+A failed attachment whose `extractionError` is `PLAN_TRIAL_EXPIRED` shows the translated trial-over line.

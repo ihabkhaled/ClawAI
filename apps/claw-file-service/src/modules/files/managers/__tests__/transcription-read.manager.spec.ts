@@ -18,6 +18,7 @@ import { Reflector } from '@nestjs/core';
 import { PaygMeter, REQUIRE_PERMISSIONS_KEY } from '@claw/shared-entitlements';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
 import { PaygSurface, Permission, VideoProcessingFailureReason } from '@claw/shared-types';
+import { TranscriptionTrialGateManager } from '../transcription-trial-gate.manager';
 import { TranscriptionManager } from '../transcription.manager';
 import { TranscriptionMeterManager } from '../transcription-meter.manager';
 import { TranscriptionCostManager } from '../transcription-cost.manager';
@@ -103,6 +104,7 @@ interface WireCall {
   body: Record<string, unknown>;
 }
 interface Harness {
+  trialGate: { refusalFor: Mock };
   reader: TranscriptionReadManager;
   service: TranscriptionReadService;
   capability: { findCapableModels: Mock; fetchConnectorConfig: Mock };
@@ -144,9 +146,11 @@ const buildHarness = async (
     url.endsWith('/reserve') ? reserveReply() : Promise.resolve(jsonResponse(200, {})),
   );
   vi.stubGlobal('fetch', fetchMock);
+  const trialGate = { refusalFor: vi.fn().mockResolvedValue(null) };
   const moduleRef = await Test.createTestingModule({
     providers: [
       TranscriptionManager,
+      { provide: TranscriptionTrialGateManager, useValue: trialGate },
       TranscriptionMeterManager,
       TranscriptionCostManager,
       {
@@ -187,6 +191,7 @@ const buildHarness = async (
     capability,
     media,
     planLimit,
+    trialGate,
     wire: (): WireCall[] =>
       fetchMock.mock.calls.map(([url, init]) => ({
         path: url.slice(url.lastIndexOf('/') + 1),
@@ -216,6 +221,22 @@ const refusal = async (promise: Promise<unknown>): Promise<TranscribeReadExcepti
 const paths = (h: Harness): string[] => h.wire().map((c) => c.path);
 const audioDto = { fileName: 'memo.mp3', contentBase64: AUDIO_B64 };
 const videoDto = { fileName: 'clip.mp4', contentBase64: AUDIO_B64 };
+
+describe('TranscriptionReadManager after a trial is over', () => {
+  it('reads nothing paid for a caller whose trial is over', async () => {
+    const harness = await buildAudioHarness([GEMINI]);
+    harness.trialGate.refusalFor.mockResolvedValue({
+      code: 'PLAN_TRIAL_EXPIRED',
+      message: 'Plan trial expired',
+      status: 403,
+    });
+    await expect(harness.service.transcribeText('user-1', audioDto)).rejects.toMatchObject({
+      code: 'PLAN_TRIAL_EXPIRED',
+      status: 403,
+    });
+    expect(harness.wire()).toEqual([]);
+  });
+});
 
 describe('TranscriptionReadManager silent audio', () => {
   it('refuses a measured silent file as no speech, before any hold or provider call', async () => {

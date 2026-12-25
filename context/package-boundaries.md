@@ -124,3 +124,9 @@ streams list (ADR-260), read by live-service and the frontend picker.
 `@claw/shared-rabbitmq` gained `RabbitMQService.stopConsuming()` and `DeferDeliveryError` (2026-12-24, ADR-326). A service that must finish or hand back its running work on SIGTERM calls `stopConsuming()` first: no new delivery arrives, and a handler that fails from then on leaves its message unacked, so the broker gives it to another consumer when the connection closes. A handler that throws `DeferDeliveryError` returns its message to the queue at once, with no retry counted and no dead letter. Only chat-service uses them.
 
 `@claw/shared-utilities` also owns `media-price-connector` (2026-12-24): the one mapping from a media provider name (`VIDEO_*`, `IMAGE_*`, `AUDIO_*`) to the connector whose price and plan rules apply. `@claw/shared-entitlements` plan payloads carry `maxInputTokensPerCall` (`null` means no limit).
+
+## Trial refusal (2026-12-25)
+
+`@claw/shared-entitlements` `findTrialRefusal` is the one read that says an account's trial is over or was never
+granted (the enforced entitlements read chat uses); a service decides what an unreachable account service means.
+`@claw/shared-types` `FileTranscribeFailureReasonCode` gained `PLAN_TRIAL_EXPIRED` for the upload transcription job.

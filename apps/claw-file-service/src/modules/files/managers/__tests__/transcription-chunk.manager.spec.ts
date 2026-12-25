@@ -6,6 +6,7 @@
 // never take a user wallet hold.
 
 import { CachedSettingsReader } from '@claw/shared-settings';
+import { TranscriptionTrialGateManager } from '../transcription-trial-gate.manager';
 import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { HttpStatus, Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -117,6 +118,10 @@ const buildHarness = async (
   const moduleRef = await Test.createTestingModule({
     providers: [
       TranscriptionManager,
+      {
+        provide: TranscriptionTrialGateManager,
+        useValue: { refusalFor: vi.fn().mockResolvedValue(null) },
+      },
       TranscriptionMeterManager,
       TranscriptionCostManager,
       { provide: CachedSettingsReader, useValue: createDefaultSettingsReader() },

@@ -89,4 +89,6 @@ export const EXTRACTION_ERROR_KEY_BY_SENTENCE: ReadonlyMap<string, string> = new
     "You have reached this month's usage limit of your plan, so this recording was not transcribed.",
     PLAN_LIMIT_MESSAGE_KEY,
   ],
+  // An ended trial is stored as its code, never as an English sentence.
+  ['PLAN_TRIAL_EXPIRED', 'chat.errors.planTrialExpired'],
 ]);

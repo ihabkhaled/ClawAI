@@ -2,6 +2,7 @@ import { CachedSettingsReader } from '@claw/shared-settings';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { PaygSurface, VideoProcessingFailureReason } from '@claw/shared-types';
+import { BusinessException } from '../../../common/errors/business.exception';
 import { fileSettingsRegistry } from '../../tunable-settings/settings/file.settings';
 import {
   TranscribeReadErrorCode,
@@ -48,6 +49,7 @@ import { isSilentPeak } from '../utilities/volume-detect.utility';
 import { recordingScanTarget } from '../utilities/transcribe-scan.utility';
 import { FileSecurityManager } from './file-security.manager';
 import { TranscriptionManager } from './transcription.manager';
+import { TranscriptionTrialGateManager } from './transcription-trial-gate.manager';
 import { VideoMediaManager } from './video-media.manager';
 import { VideoPlanLimitManager } from './video-plan-limit.manager';
 
@@ -75,6 +77,7 @@ export class TranscriptionReadManager {
     private readonly metrics: FileMediaMetricsService,
     private readonly security: FileSecurityManager,
     private readonly settings: CachedSettingsReader,
+    private readonly trialGate: TranscriptionTrialGateManager,
   ) {}
 
   private silenceBelowDb(): number {
@@ -261,6 +264,10 @@ export class TranscriptionReadManager {
 
   /** The metered provider walk. Every refusal is a typed exception; nothing is stored. */
   private async transcribe(userId: string, audio: ReadAudio): Promise<TranscribeReadResult> {
+    const refusal = await this.trialGate.refusalFor(userId);
+    if (refusal !== null) {
+      throw new BusinessException(refusal.message, refusal.code, refusal.status);
+    }
     const startedAt = Date.now();
     const candidates = await this.candidates();
     const outcome = await this.transcription.runCandidates(

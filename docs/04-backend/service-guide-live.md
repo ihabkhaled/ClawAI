@@ -9,7 +9,7 @@ each model call is paid from bought credit.
 
 An account that chat refuses with `PLAN_TRIAL_EXPIRED` also starts no new Live session or Highlight work here. The check is the entitlements
 read chat uses (without `enforceTrial=false`), so administrators and admin-given plans pass, bought credit changes
-nothing, and the answer carries the same code. Running work finishes and saved results stay readable. A TikTok post scheduled earlier is still sent. An unreachable auth-service answers 503.
+nothing, and the answer carries the same code. Running work finishes and saved results stay readable. A TikTok post scheduled earlier is still sent. An unreachable auth-service answers 503. The read itself is `findTrialRefusal` in `@claw/shared-entitlements`, shared with file-service.
 
 ## Overview
 

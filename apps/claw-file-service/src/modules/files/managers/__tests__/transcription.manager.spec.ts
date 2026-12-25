@@ -108,6 +108,7 @@ const buildFile = (overrides: Partial<File> = {}): File =>
   }) as File;
 
 interface Harness {
+  trialGate: { refusalFor: Mock };
   manager: TranscriptionManager;
   filesRepository: { findById: Mock; saveExtractionResult: Mock };
   rabbit: { publish: Mock; publishConfirmed: Mock; subscribe: Mock };
@@ -158,6 +159,7 @@ const buildHarness = (
     }),
   );
   const metrics = new FileMediaMetricsService();
+  const trialGate = { refusalFor: vi.fn().mockResolvedValue(null) };
   const manager = new TranscriptionManager(
     filesRepository as unknown as FilesRepository,
     rabbit as unknown as RabbitMQService,
@@ -168,8 +170,9 @@ const buildHarness = (
       recordPlatformCost: vi.fn().mockResolvedValue(undefined),
     } as unknown as TranscriptionCostManager,
     reader,
+    trialGate as never,
   );
-  return { manager, filesRepository, rabbit, capability, payg, metrics };
+  return { manager, filesRepository, rabbit, capability, payg, metrics, trialGate };
 };
 
 const publishedPatterns = (rabbit: Harness['rabbit']): string[] =>
@@ -186,6 +189,44 @@ describe('TranscriptionManager', () => {
     vi.clearAllMocks();
     // The clip's length is read; the tests of an unreadable length are in transcription-metering.spec.ts.
     mockedProbe.mockResolvedValue(12);
+  });
+
+  it('sends nothing to a provider for an uploader whose trial is over, and says why', async () => {
+    const harness = buildHarness(buildFile());
+    harness.trialGate.refusalFor.mockResolvedValue({
+      code: 'PLAN_TRIAL_EXPIRED',
+      message: 'Plan trial expired',
+      status: 403,
+      reasonCode: 'PLAN_TRIAL_EXPIRED',
+    });
+
+    await harness.manager.handleJob({ fileId: 'file-1', userId: 'user-1' });
+
+    expect(mockedGemini).not.toHaveBeenCalled();
+    expect(harness.payg.reserve).not.toHaveBeenCalled();
+    expect(harness.filesRepository.saveExtractionResult).toHaveBeenCalledWith(
+      'file-1',
+      expect.objectContaining({ extractionError: 'PLAN_TRIAL_EXPIRED' }),
+    );
+    expect(publishedPayload(harness.rabbit, EventPattern.FILE_TRANSCRIBE_FAILED)).toMatchObject({
+      reasonCode: 'PLAN_TRIAL_EXPIRED',
+    });
+  });
+
+  it('reads no video sound track either for an ended trial', async () => {
+    const harness = buildHarness(buildFile());
+    harness.trialGate.refusalFor.mockResolvedValue({ message: 'Plan trial expired' });
+
+    await expect(
+      harness.manager.transcribeDerivedAudio({
+        fileId: 'file-1',
+        userId: 'user-1',
+        audioBase64: 'YQ==',
+        mimeType: 'audio/wav',
+        sizeBytes: 1,
+      } as never),
+    ).resolves.toEqual({ status: 'FAILED', reason: 'Plan trial expired' });
+    expect(harness.payg.reserve).not.toHaveBeenCalled();
   });
 
   it('subscribes to file.transcribe_requested at module init', async () => {

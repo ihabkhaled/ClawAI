@@ -159,6 +159,7 @@ beforeAll(async () => {
       metrics as never,
       security,
       createDefaultSettingsReader(),
+      { refusalFor: vi.fn().mockResolvedValue(null) } as never,
     ),
   );
   const chunkService = new TranscriptionChunkService(

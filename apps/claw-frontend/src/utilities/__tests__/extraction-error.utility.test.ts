@@ -91,6 +91,12 @@ describe('extractionErrorDetailKey', () => {
     );
   });
 
+  it('names an ended trial from the stored code, in the reader language', () => {
+    expect(extractionErrorDetailKey(failed({ extractionError: 'PLAN_TRIAL_EXPIRED' }))).toBe(
+      'chat.errors.planTrialExpired',
+    );
+  });
+
   it('every mapped key resolves to a real, non-English-placeholder string in all 13 locales', () => {
     const keys = [
       ...EXTRACTION_ERROR_KEY_BY_VIDEO_REASON.values(),
