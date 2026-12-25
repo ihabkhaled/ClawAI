@@ -837,7 +837,7 @@ nothing (`QuotaService.reserveWeighted`, which would check it, has no caller). A
   their connector in auth pricing and in the chat plan check, which still requires the plan's media gate. A per-second
   or per-image model that arrives on the token-only finalize is logged and recorded as unknown, never 0.
 - **Plan credit rate.** `paygCreditPercentBps` is accepted by plan create and update (0 to 10000), audited as
-  `plan_credit_rate_changed`. The wallet stores the plan and rate of the current grant (`period_grant_plan_id`,
+  `plan_credit_rate_changed`. Since 2026-12-25 see "Plan shares and price versions" below. The wallet stores the plan and rate of the current grant (`period_grant_plan_id`,
   `period_grant_percent_bps`, migration `20261224150000_period_grant_rate`), so editing a rate never moves credit already
   granted. Before: the field was silently dropped.
 - Tests: `quota/services/__tests__/provider-cost-limit.spec.ts`, `entitlements.service.spec.ts`,
@@ -870,6 +870,26 @@ Both routes are under `internal/credit`, need the service token and are not rout
   new, for 5 kinds of account, 3 states of the limit and 12 kinds of call: the same answers, usage rows, ledger and wallet.
 - Tests on real databases: `credit-switch-on-proof.postgres.spec.ts` (opt-in: `PAYG_PROOF_PG_URL`,
   `PAYG_PROOF_REDIS_URL`; CI skips it).
+
+### Plan shares and price versions (2026-12-25)
+
+- `plan_price_versions` has `credit_percent_bps`, `cost_limit_percent_bps` (null = the plan's fixed limit) and
+  `monthly_base_minor`, written when a version is published. `plans.cost_limit_percent_bps` is what the next version
+  gets. `user_plan_assignments.plan_price_version_id` is what the user pays; every new assignment sets it.
+  `user_credit_wallets.period_grant_price_version_id` keeps a grant's rate for the same version.
+- Migration `20261225040000_plan_shares` fills today's rate and monthly price, pins every active assignment to the
+  monthly version on sale, and changes no credit or limit. `prisma/seeders/price-version-shares.seeder.cjs` fills
+  versions that the seeders publish, and pins active assignments that have no version, at each start.
+- Credit is read in `CreditGrantService.resolvePeriodGrant`, the limit in `planMoneyLimitMicroUsd`; both through the
+  plan returned by `PlansRepository.findEffectiveForUser`, which carries the pinned version.
+- Admin plan create and update take `costLimitPercentBps` (0 to 10000 or null); with the credit share above 10000 it
+  is 400 `PLAN_SHARES_TOO_HIGH`. A save that names a share publishes new versions of every term when they differ;
+  the share and its versions are stored in one transaction.
+- `GET auth/me/entitlements` adds `planTerms { priceVersion, monthlyCreditMicroUsd }` (never the limit). The admin plan
+  overview adds `terms { priceVersion, monthlyCreditMicroUsd, monthlyCostLimitMicroUsd }`.
+- Billing events: `planPriceVersionId` is stored on the assignment. Without it (an older producer) the user keeps the
+  paid version of the same plan, else gets the one on sale.
+- Proof on a real database: `plan-shares.postgres.spec.ts` (`PLAN_SHARES_PG=1`; CI skips it).
 
 ## Admin usage analytics (2026-10-05)
 

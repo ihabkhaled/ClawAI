@@ -347,6 +347,9 @@ model Plan {
   // access to paid models is a separate product decision, not a side effect of
   // a percentage.
   paygCreditPercentBps                Int                 @default(3000) @map("payg_credit_percent_bps")
+  // The share of the monthly price a user may cost the platform, for the NEXT price version. null = the fixed
+  // column monthly_provider_cost_ceiling_micro_usd. With the credit share, at most 10000 (database check).
+  costLimitPercentBps                 Int?                @map("cost_limit_percent_bps")
   // Discount off the plain monthly rate for a longer term, in basis points
   // (2000 = 20%). QUARTERLY / SEMIANNUAL / YEARLY PlanPriceVersion amounts are
   // DERIVED from the active MONTHLY price and these three numbers
@@ -528,6 +531,8 @@ model UserPlanAssignment {
   // Opaque payment-service identifiers. Never a cross-database foreign key.
   sourceSubscriptionId  String?              @map("source_subscription_id")
   sourceEventId         String?              @map("source_event_id")
+  // The price version this user is on: it fixes their credit and money limit. null = the plan's live terms.
+  planPriceVersionId    String?              @map("plan_price_version_id")
   startsAt              DateTime             @default(now()) @map("starts_at")
   endsAt                DateTime?            @map("ends_at")
   createdAt             DateTime             @default(now()) @map("created_at")
@@ -536,6 +541,7 @@ model UserPlanAssignment {
   user            User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   plan            Plan                 @relation(fields: [planId], references: [id])
   trialRedemption PlanTrialRedemption?
+  planPriceVersion PlanPriceVersion? @relation(fields: [planPriceVersionId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([planId])
@@ -953,7 +959,14 @@ model PlanPriceVersion {
   createdAt       DateTime            @default(now()) @map("created_at")
   createdByUserId String?             @map("created_by_user_id")
 
-  plan Plan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  // Frozen when the version is published, never changed later.
+  creditPercentBps    Int? @map("credit_percent_bps")
+  costLimitPercentBps Int? @map("cost_limit_percent_bps")
+  // The plan's MONTHLY price at that moment, without a term discount.
+  monthlyBaseMinor    Int? @map("monthly_base_minor")
+
+  plan        Plan                 @relation(fields: [planId], references: [id], onDelete: Cascade)
+  assignments UserPlanAssignment[]
 
   @@unique([planId, billingInterval, version])
   @@index([planId])
@@ -1369,6 +1382,7 @@ model UserCreditWallet {
   /// takes back nor adds to credit already granted.
   periodGrantPlanId     String? @map("period_grant_plan_id")
   periodGrantPercentBps Int?    @map("period_grant_percent_bps")
+  periodGrantPriceVersionId String? @map("period_grant_price_version_id")
   /// UTC `YYYY-MM`. Renewal is driven off a MISMATCH with the current key, so a
   /// missed run self-heals on the next tick instead of skipping a period.
   periodKey           String   @map("period_key")

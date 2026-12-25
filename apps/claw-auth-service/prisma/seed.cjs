@@ -27,6 +27,7 @@ const creditPackageRepricingSeeder = require('./seeders/credit-package-repricing
 const planQuarterlySemiannualPricingSeeder = require('./seeders/plan-quarterly-semiannual-pricing.seeder.cjs');
 const planIntervalDiscountsSeeder = require('./seeders/plan-interval-discounts.seeder.cjs');
 const abuseDefenseSeeder = require('./seeders/abuse-defense.seeder.cjs');
+const priceVersionShares = require('./seeders/price-version-shares.seeder.cjs');
 
 const { assertAdminPassword } = require('./admin-password.cjs');
 
@@ -459,6 +460,9 @@ async function seed() {
   // 3e. Abuse auto-suspension settings (visible, editable rows) and the device marks of accounts
   //     already banned for life (ADR-233). Creates only what is missing; edited values survive.
   await runVersionedSeeder(prisma, abuseDefenseSeeder);
+
+  // 3f. The seeders above publish price versions without their frozen shares. Fills only empty ones.
+  await priceVersionShares.run(prisma);
 
   const freePlanId = planBySlug['free'].id;
   const planless = await prisma.user.findMany({

@@ -57,7 +57,7 @@ spend that does not draw the wallet).
 
 **The amounts below are examples at the seed prices.** An administrator can change a plan's price and its credit rate.
 What a user really gets is `active monthly price x the plan's own credit rate`, read when the grant is made
-(`CreditGrantService.resolvePeriodGrant`); a new rate applies from the next grant. An administrator sees the real value
+(`CreditGrantService.resolvePeriodGrant`). Since 2026-12-25 both numbers are those frozen on the price version the user is on (see "Shares of the price" below). An administrator sees the real value
 on Admin > Plans > a plan, as the preview under "Connector credit rate"; users see it on the plan cards. The amount a
 user was granted is in the admin credit ledger (`PLAN_GRANT`).
 
@@ -183,6 +183,24 @@ when plan money and bought credit are both used up. The token limit is unchanged
 | Expected cost            | A guess. It never refuses a user who has room left under the limit                                            |
 | Live and Highlight units | Not stopped at the money limit while nobody is charged credit; a charged user pays them from bought credit    |
 
+### Shares of the price (owner decision, 2026-12-25)
+
+Before: credit was the monthly price on sale times the plan's rate, read at each grant, and the money limit was a fixed
+number per plan. So a price or rate change reached people who had already paid. Now every published price version keeps
+three numbers that never change: the credit share, the limit share (may be empty) and the plan's monthly price.
+
+| Point                             | Rule                                                                                                                                                          |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Each month, whatever the term     | Credit = monthly price x credit share; money limit = monthly price x limit share. No term discount, no daily cap                                              |
+| No limit share, or a $0 price     | The plan's fixed money limit, as before                                                                                                                       |
+| Who it applies to                 | The version bought, until a renewal or a new purchase. An admin grant keeps the version it was given with                                                     |
+| A price or share change           | Publishes new versions for every term at once                                                                                                                 |
+| Smaller plan inside a month       | Lowers the month's credit at once; what was already spent stays spent. Credit held by a running call stays until the call ends                                |
+| Larger plan inside a month        | The larger credit comes with the next month                                                                                                                   |
+| Paying again after the plan ended | No credit until the next month, unless it is paid within the grace days. The owner decided on 2026-12-25 to count from the payment day instead; not built yet |
+
+The release that added this changes no price, share, credit or limit.
+
 ### Ollama cloud counts at Ollama's published prices (owner decision, 2026-12-24)
 
 Before: Ollama cloud use was recorded without a cost. Now: it is priced from [ollama.com/pricing](https://ollama.com/pricing)
@@ -194,7 +212,7 @@ stand-in price and is never refused for it. A local Ollama runtime stays free.
 ### The connector credit rate saves (owner decision, 2026-12-24)
 
 Before: the plan form showed `paygCreditPercentBps` and the API dropped it. Now: it saves (0 to 10,000 basis points),
-with an audit record of who changed it, before and after. It applies from the next grant: credit already granted this
+with an audit record of who changed it, before and after. Since 2026-12-25 it applies to new purchases and renewals (below); credit already granted this
 period is neither taken back nor topped up. Existing plans keep their rate until an administrator saves a new one.
 
 **One grant per month (2026-12-24).** The month's credit is given once however many requests arrive together. Before,

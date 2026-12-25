@@ -80,6 +80,13 @@ export type AdminUserTrial = {
   state: AdminUserTrialState;
 };
 
+/** Micro-USD as decimal text. The limit is `null` when the plan has no money limit. Admin screens only. */
+export type AdminUserPlanTerms = {
+  priceVersion: number;
+  monthlyCreditMicroUsd: string;
+  monthlyCostLimitMicroUsd: string | null;
+};
+
 /** Everything the auth service contributes to the admin subscription modal. */
 export type AdminUserPlanOverview = {
   userId: string;
@@ -89,4 +96,6 @@ export type AdminUserPlanOverview = {
   assignment: AdminUserPlanAssignment | null;
   /** `null` when the user has never redeemed a trial. */
   trial: AdminUserTrial | null;
+  /** What the user's price version gives each month; `null` when the plan has no price. */
+  terms?: AdminUserPlanTerms | null;
 };

@@ -323,6 +323,18 @@ choice, never refused). A failed quota record is only logged, as in chat.
   over it is capped at its base-rate hold. **Related:** a price keyed `models/<id>` is now matched, so a model no
   longer settles at another model's dearest rate.
 
+**Terms fixed at purchase (2026-12-25).**
+
+- Credit and money limit come from the price version on the user's assignment, so a later price or share change cannot
+  alter what was paid for. The version is taken from the billing event only when it belongs to the event's plan; else the
+  held paid version of that plan, else the one on sale. A retired version is accepted: a checkout opened before a price
+  change is honoured.
+- An older version id can only reach auth through the billing event, which only the trusted producer sends.
+- A move to a smaller plan inside a month used to replace the grant with a full smaller one, so spent credit came back.
+  Now the month's spend is taken off the smaller allowance.
+- Credit plus limit share above the whole price is refused by the service and by a database check.
+- Open: a sale at loss is still possible when an administrator sets a fixed money limit far above the price.
+
 ### Deep research allowance (2026-12-17, ADR-307; unit tests with an in-memory database, not run live)
 
 - **Attack:** start the same job twice, in parallel or after it settled, to take two holds or two charges for one job.

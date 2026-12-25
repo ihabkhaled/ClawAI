@@ -23,6 +23,19 @@ export type PriceSetEntry = {
   force: boolean;
 };
 
+/** The two shares of the price an admin edits; a missing one stays as it is. */
+export type PlanPriceShares = {
+  paygCreditPercentBps?: number;
+  costLimitPercentBps?: number | null;
+};
+
+/** What a price version is frozen with when it is published. */
+export type PriceVersionTerms = {
+  creditPercentBps: number;
+  costLimitPercentBps: number | null;
+  monthlyBaseMinor: number;
+};
+
 /** Everything `PlanBillingRepository.publishPriceSet` writes in one transaction. */
 export type PriceSetParams = {
   planId: string;
@@ -33,6 +46,9 @@ export type PriceSetParams = {
   legacyDisplay?: { priceMonthly: number; priceYearly: number | null };
   createdByUserId: string | null;
 };
+
+/** The part of a publication that mints versions. */
+export type PriceMintParams = Pick<PriceSetParams, 'planId' | 'entries' | 'createdByUserId'>;
 
 /** What the admin sees after a discount or monthly-price change. */
 export type PlanIntervalPricingView = {

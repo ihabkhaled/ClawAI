@@ -137,12 +137,6 @@
     "apps/claw-auth-service/src/modules/entitlements/__tests__/entitlement-inbox.service.spec.ts": {
       "sort-imports": 1
     },
-    "apps/claw-auth-service/src/modules/entitlements/services/entitlement-applier.service.ts": {
-      "max-lines-per-function": 1
-    },
-    "apps/claw-auth-service/src/modules/entitlements/services/entitlement-reconciliation.service.ts": {
-      "unicorn/prefer-ternary": 1
-    },
     "apps/claw-auth-service/src/modules/health/services/__tests__/health.service.spec.ts": {
       "sort-imports": 1
     },
@@ -151,9 +145,6 @@
     },
     "apps/claw-auth-service/src/modules/plans/__tests__/media-plan-gates.spec.ts": {
       "security/detect-non-literal-fs-filename": 1
-    },
-    "apps/claw-auth-service/src/modules/plans/services/plan-interval-pricing.service.ts": {
-      "security/detect-object-injection": 1
     },
     "apps/claw-auth-service/src/modules/plans/utilities/plan-interval-price.utility.ts": {
       "security/detect-object-injection": 1

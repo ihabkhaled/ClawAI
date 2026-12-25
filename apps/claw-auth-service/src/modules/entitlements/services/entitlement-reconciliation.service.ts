@@ -42,10 +42,7 @@ export class EntitlementReconciliationService {
       return 'REJECTED_VERSION';
     }
     const claimed = await this.claim(event);
-    if (!claimed) {
-      return 'DUPLICATE';
-    }
-    return this.apply(event.eventId, event.userId);
+    return !claimed ? 'DUPLICATE' : this.apply(event.eventId, event.userId);
   }
 
   private async claim(event: BillingEntitlementReconcileRequest): Promise<boolean> {
@@ -71,6 +68,7 @@ export class EntitlementReconciliationService {
         pattern,
         userId,
         planId: state.planId,
+        planPriceVersionId: state.planPriceVersionId,
         subscriptionId: state.subscriptionId,
         effectiveAtMs: new Date(state.effectiveAt).getTime(),
         entitlementValidUntilMs: new Date(state.entitlementValidUntil).getTime(),

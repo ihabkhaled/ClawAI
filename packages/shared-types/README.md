@@ -209,3 +209,6 @@ administrator's defaults fill the rest. The highlight policy adds `providerWordM
 
 `HighlightErrorCode.HIGHLIGHT_PLAN_USAGE_LIMIT_REACHED` (2026-12-24, REQ-QUOTA-001): a Highlight job is refused at the plan's
 monthly usage limit, apart from a used-up token window.
+
+Since 2026-12-25 `AdminUserPlanOverview` may carry `terms` (`AdminUserPlanTerms`): what the price version a user is on gives each
+month, credit and money limit, in micro-USD as text. It is for admin screens only; a user never receives the money limit.

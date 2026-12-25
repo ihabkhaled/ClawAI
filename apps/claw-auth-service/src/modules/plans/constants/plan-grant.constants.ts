@@ -9,3 +9,6 @@ export const PLAN_GRANT_MAX_DURATION_MONTHS = 60;
 export const PLAN_GRANT_MAX_DURATION_DAYS = 3650;
 
 export const PLAN_CREDIT_RATE_CHANGED_ACTION = 'plan_credit_rate_changed';
+export const PLAN_COST_LIMIT_SHARE_CHANGED_ACTION = 'plan_cost_limit_share_changed';
+// invariant(db-column): mirrors the default of plans.payg_credit_percent_bps.
+export const DEFAULT_PLAN_CREDIT_PERCENT_BPS = 3000;

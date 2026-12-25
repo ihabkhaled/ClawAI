@@ -8,6 +8,7 @@ import { CreditEventService } from './credit-event.service';
 import { CreditWalletService } from './credit-wallet.service';
 import { type CreditBalances, type PlanPeriodGrant } from '../types/credit.types';
 import { availableMicroUsd } from '../utilities/credit-bucket.utility';
+import { planCreditTerms } from '../../plans/utilities/plan-credit-terms.utility';
 import { creditFromPayment } from '../utilities/credit-conversion.utility';
 import { currentGrantPeriodKey, nextGrantResetAt } from '../utilities/credit-period.utility';
 import {
@@ -20,7 +21,7 @@ import {
  * what happens to whatever is left when the period ends.
  *
  * The allowance is a SHARE OF WHAT THE USER PAYS:
- * `activeMonthlyPrice.amountMinor × Plan.paygCreditPercentBps / 10000`
+ * `monthlyBaseMinor × creditPercentBps / 10000`, both frozen on the price version the user is on
  * (ADR-078, amended). Pay $20 on a 30% plan and $6 becomes connector credit.
  *
  * Derived, never stored. An absolute per-plan credit column would be a second
@@ -154,23 +155,28 @@ export class CreditGrantService {
       (await this.plans.findDefault());
     if (plan === null) {
       this.logger.warn(`resolvePeriodGrant: no plan resolved for user=${userId}`);
-      return { amountMicroUsd: 0n, planId: null, percentBps: null };
+      return { amountMicroUsd: 0n, planId: null, percentBps: null, priceVersionId: null };
     }
-    const percentBps =
-      granted?.periodGrantPlanId === plan.id
-        ? (granted.periodGrantPercentBps ?? plan.paygCreditPercentBps)
-        : plan.paygCreditPercentBps;
-    const price = await this.planBilling.findActivePrice(plan.id, BillingIntervalKind.MONTHLY);
-    if (price === null || price.amountMinor <= 0) {
+    const terms = planCreditTerms(
+      plan,
+      await this.planBilling.findActivePrice(plan.id, BillingIntervalKind.MONTHLY),
+    );
+    const sameGrant =
+      granted?.periodGrantPlanId === plan.id &&
+      (granted.periodGrantPriceVersionId ?? null) === terms.pinnedPriceVersionId;
+    const percentBps = sameGrant
+      ? (granted.periodGrantPercentBps ?? terms.creditPercentBps)
+      : terms.creditPercentBps;
+    if (terms.monthlyBaseMinor <= 0) {
       this.logger.log(
         `resolvePeriodGrant: plan ${plan.slug} has no priced monthly version — no PAYG grant`,
       );
-      return { amountMicroUsd: 0n, planId: plan.id, percentBps };
     }
     return {
-      amountMicroUsd: creditFromPayment(price.amountMinor, percentBps),
+      amountMicroUsd: creditFromPayment(terms.monthlyBaseMinor, percentBps),
       planId: plan.id,
       percentBps,
+      priceVersionId: terms.pinnedPriceVersionId,
     };
   }
 
@@ -178,12 +184,21 @@ export class CreditGrantService {
   private async roll(wallet: UserCreditWallet, now: Date): Promise<UserCreditWallet | null> {
     const periodKey = currentGrantPeriodKey(now);
     const grant = await this.resolvePeriodGrant(wallet.userId);
+    // A smaller plan within the month lowers the allowance, it does not start it again: what was spent of this
+    // month's grant stays spent.
+    const sameMonth = wallet.periodKey === periodKey && !CreditGrantService.isUngranted(wallet);
+    const spent = sameMonth ? wallet.periodGrantMicroUsd - wallet.grantMicroUsd : 0n;
+    const unspent = grant.amountMicroUsd - (spent > 0n ? spent : 0n);
+    const held = sameMonth ? CreditGrantService.heldFromGrant(wallet) : 0n;
+    const left = unspent > held ? unspent : held;
     this.logger.log(`roll: user=${wallet.userId} period=${periodKey}`);
     const rolled = await this.wallets.applyPeriodRoll({
       userId: wallet.userId,
       walletId: wallet.id,
       expiringMicroUsd: wallet.grantMicroUsd,
-      newGrantMicroUsd: grant.amountMicroUsd,
+      newGrantMicroUsd: left,
+      periodGrantMicroUsd: grant.amountMicroUsd,
+      periodGrantPriceVersionId: grant.priceVersionId,
       periodGrantPlanId: grant.planId,
       periodGrantPercentBps: grant.percentBps,
       periodKey,
@@ -198,6 +213,18 @@ export class CreditGrantService {
     // audit trail could not support.
     void this.events.publishGrantRenewed(wallet.userId, periodKey, grant.amountMicroUsd);
     return rolled;
+  }
+
+  /**
+   * What open holds took from the grant (holds use the grant first). It stays in the wallet when a plan shrinks:
+   * the call settles against it, and without it the balance goes below zero and eats bought credit and next month's.
+   */
+  private static heldFromGrant(wallet: UserCreditWallet): bigint {
+    const held =
+      wallet.reservedMicroUsd < wallet.grantMicroUsd
+        ? wallet.reservedMicroUsd
+        : wallet.grantMicroUsd;
+    return held > 0n ? held : 0n;
   }
 
   /**

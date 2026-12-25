@@ -3,11 +3,15 @@ import { BusinessException, EntityNotFoundException } from '../../../common/erro
 import { RabbitMQService, StructuredLogger } from '@claw/shared-rabbitmq';
 import { EventPattern, LogLevel } from '@claw/shared-types';
 import { addCalendarMonths } from '@claw/shared-utilities';
+import { BASIS_POINTS_DENOMINATOR } from '../constants/plan-interval-pricing.constants';
+import { PlanIntervalPricingService } from './plan-interval-pricing.service';
 import { PlansRepository } from '../repositories/plans.repository';
 import { ExposedModelClient } from '../clients/exposed-model.client';
 import { EXPOSED_MODEL_VALIDATION_MAX_PAIRS } from '../constants/exposed-model.constants';
 import { PLAN_QUOTA_WINDOWS_INCOHERENT } from '../constants/quota-window.constants';
 import {
+  DEFAULT_PLAN_CREDIT_PERCENT_BPS,
+  PLAN_COST_LIMIT_SHARE_CHANGED_ACTION,
   PLAN_CREDIT_RATE_CHANGED_ACTION,
   PLAN_GRANT_DURATION_INVALID,
   PLAN_GRANT_MAX_DURATION_DAYS,
@@ -50,6 +54,7 @@ import {
   type PendingPlanRetirementMigration,
   type PlanFeatureGates,
   type PlanModelAccessView,
+  type PlanPriceShares,
   type PlanRetirementResult,
   type PlanView,
   type PlanWithAccess,
@@ -75,6 +80,7 @@ export class PlansService {
     private readonly plansRepository: PlansRepository,
     private readonly exposedModels: ExposedModelClient,
     private readonly rabbitMQService: RabbitMQService,
+    private readonly intervalPricing: PlanIntervalPricingService,
   ) {
     this.structuredLogger = new StructuredLogger(
       this.rabbitMQService,
@@ -142,11 +148,13 @@ export class PlansService {
         HttpStatus.CONFLICT,
       );
     }
+    this.assertPriceSharesFit(dto, undefined);
     this.logger.log(`createPlan: slug=${dto.slug}`);
     const view = this.toView(await this.plansRepository.create(toPlanWriteData(dto)));
     this.auditFeatureAccess(view.id, actorId, null, toFeatureAccessSnapshot(view));
     this.auditFileAllowance(view.id, actorId, dto);
     this.auditCreditRate(view.id, actorId, null, view.paygCreditPercentBps);
+    this.auditCostLimitShare(view.id, actorId, null, view.costLimitPercentBps);
     return view;
   }
 
@@ -164,7 +172,16 @@ export class PlansService {
       current.slug,
     );
     this.assertTrialLengthCoherent(dto, current);
-    const view = this.toView(await this.plansRepository.update(id, toPlanWriteData(dto)));
+    this.assertPriceSharesFit(dto, current);
+    // A share reaches customers on a new price version, saved together with the plan's own copy of it.
+    const { paygCreditPercentBps, costLimitPercentBps, ...rest } = dto;
+    if (paygCreditPercentBps !== undefined || costLimitPercentBps !== undefined) {
+      await this.intervalPricing.publishShares(id, actorId, {
+        paygCreditPercentBps,
+        costLimitPercentBps,
+      });
+    }
+    const view = this.toView(await this.plansRepository.update(id, toPlanWriteData(rest)));
     this.logger.log(`updatePlan: id=${id}`);
     this.auditFeatureAccess(
       id,
@@ -174,7 +191,42 @@ export class PlansService {
     );
     this.auditFileAllowance(id, actorId, dto);
     this.auditCreditRate(id, actorId, current.paygCreditPercentBps, view.paygCreditPercentBps);
+    this.auditCostLimitShare(id, actorId, current.costLimitPercentBps, view.costLimitPercentBps);
     return view;
+  }
+
+  /** Credit and money limit together are at most the whole price. */
+  private assertPriceSharesFit(dto: UpdatePlanDto, current: PlanView | undefined): void {
+    const limit =
+      dto.costLimitPercentBps === undefined
+        ? current?.costLimitPercentBps
+        : dto.costLimitPercentBps;
+    if (limit === null || limit === undefined) return;
+    const credit =
+      dto.paygCreditPercentBps ?? current?.paygCreditPercentBps ?? DEFAULT_PLAN_CREDIT_PERCENT_BPS;
+    if (credit + limit > BASIS_POINTS_DENOMINATOR) {
+      throw new BusinessException(
+        'The credit share and the limit share together cannot exceed the price',
+        'PLAN_SHARES_TOO_HIGH',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+  }
+
+  private auditCostLimitShare(
+    planId: string,
+    actorId: string,
+    before: number | null,
+    after: number | null,
+  ): void {
+    if (before === after) return;
+    this.structuredLogger.logAction({
+      level: LogLevel.INFO,
+      message: `Plan limit share set on plan ${planId}`,
+      action: PLAN_COST_LIMIT_SHARE_CHANGED_ACTION,
+      service: PlansService.name,
+      metadata: { planId, actorId, before, after },
+    });
   }
 
   /** Who changed the share of a plan's price granted as AI credit. Silent when it did not move. */
@@ -711,13 +763,20 @@ export class PlansService {
       // number because the ceiling is micro-USD and stays far inside the safe
       // integer range; serialising a bigint would throw at the controller.
       monthlyProviderCostCeilingMicroUsd: toNumberOrNull(plan.monthlyProviderCostCeilingMicroUsd),
-      paygCreditPercentBps: plan.paygCreditPercentBps,
+      ...this.toPriceShares(plan),
       ...this.toFeatureGates(plan),
       modelAccessMode: plan.modelAccessMode,
       allowedCostClasses: plan.allowedCostClasses,
       modelAccess: plan.modelAccess.map((m) => this.toModelAccessView(m)),
       createdAt: plan.createdAt,
       updatedAt: plan.updatedAt,
+    };
+  }
+
+  private toPriceShares(plan: PlanWithAccess): PlanPriceShares {
+    return {
+      paygCreditPercentBps: plan.paygCreditPercentBps,
+      costLimitPercentBps: plan.costLimitPercentBps,
     };
   }
 

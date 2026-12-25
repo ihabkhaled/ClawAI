@@ -46,7 +46,10 @@ describe('AdminUserPlanService', () => {
       }),
       findById: vi.fn().mockResolvedValue(buildPlan()),
     };
-    const service = new AdminUserPlanService(plans as never);
+    const service = new AdminUserPlanService(
+      plans as never,
+      { forUser: vi.fn().mockResolvedValue(null) } as never,
+    );
 
     const result = await service.getPlanOverview('user-1');
 
@@ -89,7 +92,10 @@ describe('AdminUserPlanService', () => {
       }),
       findById: vi.fn(),
     };
-    const service = new AdminUserPlanService(plans as never);
+    const service = new AdminUserPlanService(
+      plans as never,
+      { forUser: vi.fn().mockResolvedValue(null) } as never,
+    );
 
     const result = await service.getPlanOverview('user-1');
 
@@ -107,7 +113,10 @@ describe('AdminUserPlanService', () => {
       findTrialRedemption: vi.fn().mockResolvedValue(null),
       findById: vi.fn(),
     };
-    const service = new AdminUserPlanService(plans as never);
+    const service = new AdminUserPlanService(
+      plans as never,
+      { forUser: vi.fn().mockResolvedValue(null) } as never,
+    );
 
     const result = await service.getPlanOverview('user-1');
 
@@ -118,6 +127,7 @@ describe('AdminUserPlanService', () => {
       plan: null,
       assignment: null,
       trial: null,
+      terms: null,
     });
   });
 
@@ -133,7 +143,10 @@ describe('AdminUserPlanService', () => {
       findTrialRedemption: vi.fn().mockResolvedValue(null),
       findById: vi.fn().mockResolvedValue(buildPlan()),
     };
-    const service = new AdminUserPlanService(plans as never);
+    const service = new AdminUserPlanService(
+      plans as never,
+      { forUser: vi.fn().mockResolvedValue(null) } as never,
+    );
 
     const result = await service.getPlanOverview('user-1');
 
@@ -171,7 +184,10 @@ describe('AdminUserPlanService', () => {
       findTrialRedemption: vi.fn().mockResolvedValue(buildTrialRedemption()),
       findById: vi.fn().mockResolvedValue(buildPlan()),
     };
-    const service = new AdminUserPlanService(plans as never);
+    const service = new AdminUserPlanService(
+      plans as never,
+      { forUser: vi.fn().mockResolvedValue(null) } as never,
+    );
 
     const result = await service.getPlanOverview('user-1');
 
@@ -194,7 +210,10 @@ describe('AdminUserPlanService', () => {
       findTrialRedemption: vi.fn().mockResolvedValue(buildTrialRedemption()),
       findById: vi.fn().mockResolvedValue(buildPlan()),
     };
-    const service = new AdminUserPlanService(plans as never);
+    const service = new AdminUserPlanService(
+      plans as never,
+      { forUser: vi.fn().mockResolvedValue(null) } as never,
+    );
 
     const result = await service.getPlanOverview('user-1');
 
@@ -216,7 +235,10 @@ describe('AdminUserPlanService', () => {
       }),
       findById: vi.fn().mockResolvedValue(buildPlan()),
     };
-    const service = new AdminUserPlanService(plans as never);
+    const service = new AdminUserPlanService(
+      plans as never,
+      { forUser: vi.fn().mockResolvedValue(null) } as never,
+    );
 
     const result = await service.getPlanOverview('user-1');
 
@@ -239,7 +261,10 @@ describe('AdminUserPlanService', () => {
       }),
       findById: vi.fn().mockResolvedValue(buildPlan()),
     };
-    const service = new AdminUserPlanService(plans as never);
+    const service = new AdminUserPlanService(
+      plans as never,
+      { forUser: vi.fn().mockResolvedValue(null) } as never,
+    );
 
     const result = await service.getPlanOverview('user-1');
 

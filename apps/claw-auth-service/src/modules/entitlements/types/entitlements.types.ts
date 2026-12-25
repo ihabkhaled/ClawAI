@@ -87,6 +87,11 @@ export type UserEntitlements = {
   };
 };
 
+/** The signed-in user's own view: the entitlements and the monthly credit in force (never the money limit). */
+export type MyEntitlements = UserEntitlements & {
+  planTerms: { priceVersion: number; monthlyCreditMicroUsd: string } | null;
+};
+
 // What chat-service's AUTO credit guard reads, in integer micro-USD: the two wallet figures and the
 // per-turn ceiling it compares the allowance bucket with (the auth setting
 // `auth.freeTurnCeilingMicroUsd`, ADR-296). Mirrors `paygWallet` in `@claw/shared-entitlements`;

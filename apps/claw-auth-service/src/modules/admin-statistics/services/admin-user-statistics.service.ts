@@ -4,6 +4,7 @@ import { type AdminCreditMonthConsumption, type AdminUsageTokenWindow } from '@c
 import { utcMonthKey } from '../../../common/utilities/period-key.utility';
 import { UserRole } from '../../../common/enums';
 import { AuthRepository } from '../../auth/repositories/auth.repository';
+import { planMoneyLimitMicroUsd } from '../../credit/utilities/plan-money-limit.utility';
 import { PlansRepository } from '../../plans/repositories/plans.repository';
 import { type PlanWithAccess } from '../../plans/types/plans.types';
 import { WeightedUsageRepository } from '../../quota/repositories/weighted-usage.repository';
@@ -82,7 +83,7 @@ export class AdminUserStatisticsService {
     ]);
     return {
       spentMicroUsd: spent.toString(),
-      ceilingMicroUsd: plan?.monthlyProviderCostCeilingMicroUsd?.toString() ?? null,
+      ceilingMicroUsd: planMoneyLimitMicroUsd(plan)?.toString() ?? null,
       planName: plan?.name ?? null,
     };
   }

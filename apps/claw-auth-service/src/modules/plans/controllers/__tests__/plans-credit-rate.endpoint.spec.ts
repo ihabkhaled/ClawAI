@@ -48,6 +48,8 @@ const row = (over: Record<string, unknown> = {}) => ({
 describe('PATCH admin/plans/:id paygCreditPercentBps', () => {
   const repo = { findById: vi.fn(), update: vi.fn() };
   const roles = { resolvePermissionsForRequest: vi.fn() };
+  const pricing = { publishShares: vi.fn() };
+  let saved: Record<string, unknown> = {};
   let logAction: Mock;
   let app: INestApplication;
   let url: string;
@@ -61,7 +63,7 @@ describe('PATCH admin/plans/:id paygCreditPercentBps', () => {
         { provide: ExposedModelClient, useValue: {} },
         { provide: RabbitMQService, useValue: { publish: vi.fn() } },
         { provide: PlanCatalogService, useValue: {} },
-        { provide: PlanIntervalPricingService, useValue: {} },
+        { provide: PlanIntervalPricingService, useValue: pricing },
         { provide: RolesService, useValue: roles },
         { provide: APP_GUARD, useClass: AuthGuard },
         { provide: APP_GUARD, useClass: RolesGuard },
@@ -80,8 +82,19 @@ describe('PATCH admin/plans/:id paygCreditPercentBps', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     roles.resolvePermissionsForRequest.mockResolvedValue([Permission.ADMIN_PLANS_MANAGE]);
+    saved = {};
     repo.findById.mockResolvedValue(row());
-    repo.update.mockImplementation(async (_id: string, data: Record<string, unknown>) => row(data));
+    // The two writes land in one row: shares through the publication, everything else through the update.
+    pricing.publishShares.mockImplementation(
+      async (_id: string, _actor: string, shares: Record<string, unknown>) => {
+        saved = Object.fromEntries(
+          Object.entries(shares).filter(([, value]) => value !== undefined),
+        );
+      },
+    );
+    repo.update.mockImplementation(async (_id: string, data: Record<string, unknown>) =>
+      row({ ...saved, ...data }),
+    );
   });
 
   const patch = (body: unknown, role: string = UserRole.ADMIN): Promise<Response> =>
@@ -102,7 +115,10 @@ describe('PATCH admin/plans/:id paygCreditPercentBps', () => {
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toMatchObject({ paygCreditPercentBps: 4500 });
-    expect(repo.update).toHaveBeenCalledWith('plan-x', { paygCreditPercentBps: 4500 });
+    expect(pricing.publishShares).toHaveBeenCalledWith('plan-x', 'admin-1', {
+      paygCreditPercentBps: 4500,
+    });
+    expect(repo.update).toHaveBeenCalledWith('plan-x', {});
     expect(rateAudits()).toEqual([
       { planId: 'plan-x', actorId: 'admin-1', before: 3000, after: 4500 },
     ]);
@@ -125,6 +141,40 @@ describe('PATCH admin/plans/:id paygCreditPercentBps', () => {
     expect(response.status).toBe(200);
     expect(repo.update).toHaveBeenCalledWith('plan-x', { name: 'Renamed' });
     expect(rateAudits()).toEqual([]);
+  });
+
+  it.each([2000, null])('saves the limit share %s and publishes new versions', async (share) => {
+    const response = await patch({ costLimitPercentBps: share });
+
+    expect(response.status).toBe(200);
+    expect(repo.update).toHaveBeenCalledWith('plan-x', {});
+    expect(pricing.publishShares).toHaveBeenCalledWith('plan-x', 'admin-1', {
+      costLimitPercentBps: share,
+    });
+  });
+
+  it('reports a failed share save, writes nothing else and no audit', async () => {
+    pricing.publishShares.mockRejectedValue(new Error('publishing failed'));
+
+    const response = await patch({ name: 'Renamed', paygCreditPercentBps: 4500 });
+
+    expect(response.status).toBe(500);
+    expect(repo.update).not.toHaveBeenCalled();
+    expect(rateAudits()).toEqual([]);
+  });
+
+  it('publishes nothing when a save names no share', async () => {
+    await patch({ name: 'Renamed' });
+
+    expect(pricing.publishShares).not.toHaveBeenCalled();
+  });
+
+  it('refuses shares that together exceed the price', async () => {
+    const response = await patch({ costLimitPercentBps: 7001 });
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ code: 'PLAN_SHARES_TOO_HIGH' });
+    expect(repo.update).not.toHaveBeenCalled();
   });
 
   it('refuses a normal user', async () => {

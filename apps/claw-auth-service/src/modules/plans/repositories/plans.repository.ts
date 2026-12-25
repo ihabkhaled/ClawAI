@@ -30,6 +30,7 @@ import {
   type PlanRetirementResult,
   type PlanWithAccess,
 } from '../types/plans.types';
+import { onSalePriceVersionId } from '../utilities/on-sale-price-version.utility';
 
 @Injectable()
 export class PlansRepository {
@@ -69,9 +70,11 @@ export class PlansRepository {
         OR: [{ entitlementValidUntil: null }, { entitlementValidUntil: { gt: now } }],
       },
       orderBy: { startsAt: 'desc' },
-      include: { plan: { include: { modelAccess: true } } },
+      include: { plan: { include: { modelAccess: true } }, planPriceVersion: true },
     });
-    return assignment?.plan ?? null;
+    return assignment === null
+      ? null
+      : { ...assignment.plan, pinnedPrice: assignment.planPriceVersion };
   }
 
   /**
@@ -323,13 +326,14 @@ export class PlansRepository {
    * spent rather than consuming or restoring one.
    */
   async assignDefaultPlan(userId: string, planId: string): Promise<void> {
+    const planPriceVersionId = await onSalePriceVersionId(this.prisma, planId);
     await this.prisma.$transaction([
       this.prisma.userPlanAssignment.updateMany({
         where: { userId, status: 'ACTIVE' },
         data: { status: 'EXPIRED', endsAt: new Date() },
       }),
       this.prisma.userPlanAssignment.create({
-        data: { userId, planId, status: 'ACTIVE', assignedByUserId: undefined },
+        data: { userId, planId, planPriceVersionId, status: 'ACTIVE', assignedByUserId: undefined },
       }),
       this.prisma.user.update({ where: { id: userId }, data: { activePlanId: planId } }),
     ]);
@@ -343,6 +347,7 @@ export class PlansRepository {
     grantReason: string,
     now: Date,
   ): Promise<void> {
+    const planPriceVersionId = await onSalePriceVersionId(this.prisma, planId);
     await this.prisma.$transaction([
       this.prisma.userPlanAssignment.updateMany({
         where: { userId, status: 'ACTIVE' },
@@ -352,6 +357,7 @@ export class PlansRepository {
         data: {
           userId,
           planId,
+          planPriceVersionId,
           status: 'ACTIVE',
           assignedByUserId,
           grantType: 'ADMIN_GRANT',
@@ -396,6 +402,7 @@ export class PlansRepository {
           data: {
             userId,
             planId,
+            planPriceVersionId: await onSalePriceVersionId(tx, planId),
             status: 'ACTIVE',
             assignedByUserId,
             startsAt: now,
@@ -452,6 +459,7 @@ export class PlansRepository {
         data: {
           userId,
           planId,
+          planPriceVersionId: await onSalePriceVersionId(tx, planId),
           status: 'ACTIVE',
           assignedByUserId,
           grantType: 'ADMIN_GRANT',
@@ -544,6 +552,7 @@ export class PlansRepository {
       const assignments = await tx.userPlanAssignment.findMany({
         where: { planId: sourcePlanId, status: 'ACTIVE' },
       });
+      const replacementPriceVersionId = await onSalePriceVersionId(tx, replacementPlanId);
       let billingPending = 0;
       for (const assignment of assignments) {
         await tx.userPlanAssignment.update({
@@ -554,6 +563,7 @@ export class PlansRepository {
           data: {
             userId: assignment.userId,
             planId: replacementPlanId,
+            planPriceVersionId: replacementPriceVersionId,
             status: 'ACTIVE',
             assignedByUserId: assignment.assignedByUserId,
             grantType: assignment.grantType,

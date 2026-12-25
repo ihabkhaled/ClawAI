@@ -8,7 +8,7 @@ import {
 import { EntitlementInboxRepository } from '../repositories/entitlement-inbox.repository';
 import { EntitlementApplierService } from './entitlement-applier.service';
 import { billingEventSchema } from '../schemas/billing-event.schema';
-import { type InboxApplyOutcome } from '../types/entitlement-inbox.types';
+import { type ClaimedBillingEvent, type InboxApplyOutcome } from '../types/entitlement-inbox.types';
 
 // Consumes billing events from the payment service.
 //
@@ -76,16 +76,7 @@ export class EntitlementInboxService {
 
   private async applyClaimed(
     pattern: string,
-    event: {
-      eventId: string;
-      userId: string;
-      effectiveAt: string;
-      entitlementValidUntil: string;
-      planId?: string;
-      subscriptionId?: string;
-      isFullRefund?: boolean;
-      cancelAtPeriodEnd?: boolean;
-    },
+    event: ClaimedBillingEvent,
   ): Promise<InboxApplyOutcome> {
     if (pattern === EventPattern.BILLING_PAYMENT_REFUNDED && event.isFullRefund === false) {
       await this.repository.markProcessed(event.eventId);
@@ -105,6 +96,7 @@ export class EntitlementInboxService {
         pattern,
         userId: event.userId,
         planId: event.planId ?? null,
+        planPriceVersionId: event.planPriceVersionId ?? null,
         subscriptionId: event.subscriptionId ?? null,
         effectiveAtMs: new Date(event.effectiveAt).getTime(),
         entitlementValidUntilMs: new Date(event.entitlementValidUntil).getTime(),

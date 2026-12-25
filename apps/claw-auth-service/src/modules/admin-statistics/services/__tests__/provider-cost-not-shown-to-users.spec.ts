@@ -67,6 +67,7 @@ describe('provider cost figures never reach a normal user', () => {
         get: vi.fn().mockResolvedValue(null),
       } as never,
     ),
+    { forUser: vi.fn().mockResolvedValue(null) } as never,
   );
   const user = { id: 'u1' } as never;
   const asJson = (value: unknown): string =>

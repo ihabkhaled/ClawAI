@@ -26,8 +26,23 @@ export type ApplyEntitlementInput = {
   pattern: string;
   userId: string;
   planId: string | null;
+  /** The price version the payment was for; null when the event carried none. */
+  planPriceVersionId: string | null;
   subscriptionId: string | null;
   effectiveAtMs: number;
   entitlementValidUntilMs: number;
   sourceEventId: string;
+};
+
+/** The fields of a claimed billing event that decide what is applied. */
+export type ClaimedBillingEvent = {
+  eventId: string;
+  userId: string;
+  effectiveAt: string;
+  entitlementValidUntil: string;
+  planId?: string;
+  planPriceVersionId?: string;
+  subscriptionId?: string;
+  isFullRefund?: boolean;
+  cancelAtPeriodEnd?: boolean;
 };

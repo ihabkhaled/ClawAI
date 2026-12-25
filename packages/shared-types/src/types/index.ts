@@ -79,6 +79,7 @@ export type {
 export type {
   AdminUserPlanAssignment,
   AdminUserPlanOverview,
+  AdminUserPlanTerms,
   AdminUserPlanSummary,
   AdminUserTrial,
 } from './admin-user-plan.type';

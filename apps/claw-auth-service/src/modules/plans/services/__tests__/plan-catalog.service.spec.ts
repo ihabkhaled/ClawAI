@@ -89,7 +89,6 @@ describe('PlanCatalogService', () => {
       | 'findActivePrice'
       | 'findPriceById'
       | 'listPricesForPlan'
-      | 'publishNewPrice'
       | 'publishPriceSet'
     >
   >;
@@ -104,7 +103,6 @@ describe('PlanCatalogService', () => {
       findActivePrice: vi.fn(),
       findPriceById: vi.fn(),
       listPricesForPlan: vi.fn(),
-      publishNewPrice: vi.fn(),
       publishPriceSet: vi.fn(),
     } as never;
     settings = {
@@ -372,7 +370,6 @@ describe('PlanCatalogService', () => {
         legacyDisplay: { priceMonthly: 12, priceYearly: 115.2 },
         createdByUserId: 'admin-1',
       });
-      expect(billing.publishNewPrice).not.toHaveBeenCalled();
       expect(price.version).toBe(4);
     });
 

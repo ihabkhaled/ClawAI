@@ -3,6 +3,7 @@ import { SystemSettingsModule } from '../system-settings/system-settings.module'
 import { TunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { PlansController } from './controllers/plans.controller';
 import { PlansInternalController } from './controllers/plans-internal.controller';
+import { PlanTermsService } from './services/plan-terms.service';
 import { PlansService } from './services/plans.service';
 import { PlanCatalogService } from './services/plan-catalog.service';
 import { PlanIntervalPricingService } from './services/plan-interval-pricing.service';
@@ -17,6 +18,7 @@ import { ExposedModelClient } from './clients/exposed-model.client';
     PlansService,
     PlanCatalogService,
     PlanIntervalPricingService,
+    PlanTermsService,
     PlansRepository,
     PlanBillingRepository,
     ExposedModelClient,
@@ -25,6 +27,7 @@ import { ExposedModelClient } from './clients/exposed-model.client';
     PlansService,
     PlanCatalogService,
     PlanIntervalPricingService,
+    PlanTermsService,
     PlansRepository,
     PlanBillingRepository,
   ],

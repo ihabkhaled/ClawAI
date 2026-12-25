@@ -133,6 +133,7 @@ class FakeWalletStore {
     periodGrantMicroUsd: BALANCE,
     periodGrantPlanId: null,
     periodGrantPercentBps: null,
+    periodGrantPriceVersionId: null,
     periodKey: '2026-09',
     grantResetsAt: new Date('2026-10-01T00:00:00.000Z'),
     lifetimeGrantedMicroUsd: BALANCE,

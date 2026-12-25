@@ -13,6 +13,7 @@ import { type PlanPriceVersionView } from '../types/plan-catalog.types';
 import {
   type PlanIntervalDiscounts,
   type PlanIntervalPricingView,
+  type PlanPriceShares,
   type PriceSetEntry,
 } from '../types/plan-interval-pricing.types';
 import { toPriceVersionView } from '../utilities/plan-catalog.utility';
@@ -73,6 +74,19 @@ export class PlanIntervalPricingService {
       throw new EntityNotFoundException('Monthly price', input.planId);
     }
     return toPriceVersionView(monthly);
+  }
+
+  /**
+   * Saves the plan's shares and publishes them as new versions at the same prices, in one transaction: the share
+   * the catalogue shows is always the one a buyer gets. No version is minted when those on sale already carry them.
+   */
+  async publishShares(
+    planId: string,
+    createdByUserId: string,
+    shares: PlanPriceShares = {},
+  ): Promise<void> {
+    const minted = await this.billing.publishShares(planId, shares, createdByUserId);
+    this.logger.log(`publishShares: plan=${planId} minted=${String(minted.length)}`);
   }
 
   /** Stores new term discounts and re-derives the longer-term prices. */
@@ -154,7 +168,7 @@ export class PlanIntervalPricingService {
       wanted.map((price) => this.billing.findActivePrice(planId, price.billingInterval)),
     );
     return wanted
-      .filter((_, index) => existing[index] !== null)
+      .filter((_, index) => (existing.at(index) ?? null) !== null)
       .map((price) => ({ ...price, currency, force: false }));
   }
 

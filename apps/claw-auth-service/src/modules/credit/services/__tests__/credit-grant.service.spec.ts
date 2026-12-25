@@ -70,6 +70,33 @@ describe('CreditGrantService — mid-period plan changes', () => {
     expect(balances.availableMicroUsd).toBe(0n);
   });
 
+  it.each([
+    [1_000_000n, 2_000_000n],
+    [4_000_000n, 0n],
+  ])('does not give back what was spent when the plan shrinks (%s spent)', async (spent, left) => {
+    wallets.ensure.mockResolvedValue(wallet({ grantMicroUsd: PRO_GRANT_MICRO_USD - spent }));
+    planBilling.findActivePrice.mockResolvedValue({ amountMinor: 1_000 });
+
+    await makeService().ensureCurrentPeriod('u1');
+
+    expect(wallets.applyPeriodRoll).toHaveBeenCalledWith(
+      expect.objectContaining({ newGrantMicroUsd: left, periodGrantMicroUsd: 3_000_000n }),
+    );
+  });
+
+  it('keeps what an open hold took from the grant when the plan shrinks', async () => {
+    wallets.ensure.mockResolvedValue(
+      wallet({ grantMicroUsd: 2_000_000n, reservedMicroUsd: 1_500_000n }),
+    );
+    planBilling.findActivePrice.mockResolvedValue({ amountMinor: 1_000 });
+
+    await makeService().ensureCurrentPeriod('u1');
+
+    expect(wallets.applyPeriodRoll).toHaveBeenCalledWith(
+      expect.objectContaining({ expiringMicroUsd: 2_000_000n, newGrantMicroUsd: 1_500_000n }),
+    );
+  });
+
   it('leaves an unchanged plan alone', async () => {
     wallets.ensure.mockResolvedValue(wallet());
     planBilling.findActivePrice.mockResolvedValue({ amountMinor: 1_667 });

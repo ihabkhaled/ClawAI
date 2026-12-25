@@ -13,6 +13,7 @@ import {
   type UserPlanAssignment,
 } from '../../../generated/prisma';
 import { PlansRepository } from '../../plans/repositories/plans.repository';
+import { PlanTermsService } from '../../plans/services/plan-terms.service';
 import { resolveTrialDaysRemaining } from '../utilities/trial-days-remaining.utility';
 
 /**
@@ -28,15 +29,19 @@ import { resolveTrialDaysRemaining } from '../utilities/trial-days-remaining.uti
 export class AdminUserPlanService {
   private readonly logger = new Logger(AdminUserPlanService.name);
 
-  constructor(private readonly plans: PlansRepository) {}
+  constructor(
+    private readonly plans: PlansRepository,
+    private readonly planTerms: PlanTermsService,
+  ) {}
 
   async getPlanOverview(userId: string): Promise<AdminUserPlanOverview> {
     this.logger.debug(`getPlanOverview: ${userId}`);
     const now = new Date();
 
-    const [assignment, redemption] = await Promise.all([
+    const [assignment, redemption, terms] = await Promise.all([
       this.plans.findLatestAssignmentForUser(userId),
       this.plans.findTrialRedemption(userId),
+      this.planTerms.forUser(userId),
     ]);
 
     const plan = assignment === null ? null : await this.plans.findById(assignment.planId);
@@ -47,6 +52,14 @@ export class AdminUserPlanService {
       plan: plan === null ? null : AdminUserPlanService.toPlanSummary(plan),
       assignment: assignment === null ? null : AdminUserPlanService.toAssignment(assignment),
       trial: redemption === null ? null : AdminUserPlanService.toTrial(redemption, assignment, now),
+      terms:
+        terms === null
+          ? null
+          : {
+              priceVersion: terms.priceVersion,
+              monthlyCreditMicroUsd: terms.monthlyCreditMicroUsd.toString(),
+              monthlyCostLimitMicroUsd: terms.monthlyCostLimitMicroUsd?.toString() ?? null,
+            },
     };
   }
 

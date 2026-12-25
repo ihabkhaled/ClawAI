@@ -100,6 +100,7 @@ describe('PlansService', () => {
       repo as unknown as PlansRepository,
       exposedModels as unknown as ExposedModelClient,
       rabbit as unknown as RabbitMQService,
+      { publishShares: vi.fn() } as never,
     );
   });
 

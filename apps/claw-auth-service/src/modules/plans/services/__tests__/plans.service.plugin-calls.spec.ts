@@ -30,6 +30,7 @@ const build = (): Harness => {
     repo as unknown as PlansRepository,
     { findExposed: vi.fn() } as unknown as ExposedModelClient,
     { publish: vi.fn(async () => {}) } as unknown as RabbitMQService,
+    { publishShares: vi.fn() } as never,
   );
   return { service, repo };
 };

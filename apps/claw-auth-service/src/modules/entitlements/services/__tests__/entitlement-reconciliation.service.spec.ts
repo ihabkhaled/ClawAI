@@ -48,6 +48,7 @@ describe('EntitlementReconciliationService', () => {
       pattern: EventPattern.BILLING_SUBSCRIPTION_RENEWED,
       userId: 'user-1',
       planId: 'plan-1',
+      planPriceVersionId: 'price-1',
       subscriptionId: 'subscription-1',
       effectiveAtMs: Date.parse('2026-07-26T12:00:00.000Z'),
       entitlementValidUntilMs: Date.parse('2026-08-26T12:00:00.000Z'),

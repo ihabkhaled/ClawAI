@@ -100,8 +100,17 @@ export const createPlanSchema = z
       .nullable()
       .optional(),
     // The share of the plan's monthly price granted as AI credit, in basis points (10000 = all of it). Omitted
-    // on create = the column default; on update = unchanged. It applies from the next grant.
+    // on create = the column default; on update = unchanged. A change applies to new purchases and renewals.
     paygCreditPercentBps: z.number().int().min(0).max(BASIS_POINTS_DENOMINATOR).optional(),
+    // The share of the monthly price a user may cost the platform in a month. null = the fixed ceiling below.
+    // With the credit share at most 10000. Published with the next price version.
+    costLimitPercentBps: z
+      .number()
+      .int()
+      .min(0)
+      .max(BASIS_POINTS_DENOMINATOR)
+      .nullable()
+      .optional(),
     // Per-call limits on a platform-paid call (ADR-197). null = no cap, 0 = refuse every call.
     maxInputTokensPerCall: z.number().int().min(0).max(10_000_000).nullable().optional(),
     maxOutputTokensPerCall: z.number().int().min(0).max(10_000_000).nullable().optional(),

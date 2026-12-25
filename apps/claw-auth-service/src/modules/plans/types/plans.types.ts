@@ -6,6 +6,7 @@ import {
   type PlanLifecycleStatus,
   type PlanModelAccess,
   type PlanModelAccessMode,
+  type PlanPriceVersion,
 } from '../../../generated/prisma';
 
 // Prisma Plan joined with its model-access rows — the shape repositories
@@ -13,6 +14,21 @@ import {
 export type PlanWithAccess = Plan & {
   modelAccess: PlanModelAccess[];
   featureRules?: PlanFeatureRule[];
+  /** The price version of the assignment in force; absent for a plan read without a user. */
+  pinnedPrice?: PlanPriceVersion | null;
+};
+
+export type PlanTermsInForce = {
+  priceVersion: number;
+  monthlyCreditMicroUsd: bigint;
+  monthlyCostLimitMicroUsd: bigint | null;
+};
+
+export type PlanCreditTerms = {
+  pinnedPriceVersionId: string | null;
+  priceVersion: number | null;
+  monthlyBaseMinor: number;
+  creditPercentBps: number;
 };
 
 export type PlanFeatureGates = {
@@ -112,6 +128,7 @@ export type PlanView = {
   monthlyProviderCostCeilingMicroUsd: number | null;
   /** Share of the monthly price granted as connector credit, in basis points. */
   paygCreditPercentBps: number;
+  costLimitPercentBps: number | null;
   allowCompareMode: boolean;
   allowJudgeMode: boolean;
   allowResearchMode: boolean;
@@ -238,3 +255,6 @@ export type AddTrialDaysResult = {
   /** Whole days from now to `expiresAt`, rounded up. */
   daysRemaining: number;
 };
+
+/** The parts of a plan's price given back as credit and allowed as provider cost, in basis points. */
+export type PlanPriceShares = Pick<PlanView, 'paygCreditPercentBps' | 'costLimitPercentBps'>;

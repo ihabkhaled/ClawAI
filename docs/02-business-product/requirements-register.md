@@ -446,9 +446,27 @@ Spec: [video-voice-and-vendor-tools-spec.md](video-voice-and-vendor-tools-spec.m
 - **Statement:** The plan form's connector credit rate saves.
 - **Status:** current · **Priority:** medium
 - **Source:** owner answer, 2026-12-24.
-- **Acceptance:** an administrator's new rate is stored, audited and applies from the next grant; existing plans and granted credit do not change.
-- **Current state:** built 2026-12-24; live check not run.
-- **History:** 2026-12-24 created.
+- **Acceptance:** an administrator's new rate is stored, audited and published on new price versions: it applies to new purchases and renewals, never to a term already paid or to credit already granted.
+- **Current state:** built 2026-12-25 with REQ-PLAN-CREDIT-002; unit and real-database tests passed; live check not run.
+- **History:** 2026-12-24 created (applied from the next grant). 2026-12-25 changed by owner decision: applies to new purchases and renewals.
+
+### REQ-PLAN-CREDIT-002
+
+- **Statement:** A plan's monthly credit and monthly money limit are shares of its monthly price, fixed on the price version the user bought.
+- **Status:** current · **Priority:** high
+- **Source:** owner answers, 2026-12-25.
+- **Acceptance:** credit = monthly price x credit share and limit = monthly price x limit share, each month, whatever the term, without the term discount; both shares 0 to 100% and together at most 100%; a version without a limit share keeps the plan's fixed limit; release day changes nobody's credit or limit; an admin grant keeps the version it was given with; no month is granted twice.
+- **Current state:** built 2026-12-25 in auth-service; unit and real-database tests passed; live check not run. No price, share or switch value is changed by it.
+- **History:** 2026-12-25 created.
+
+### REQ-PLAN-CREDIT-003
+
+- **Statement:** A plan's credit and monthly money limit count from the day the customer paid, not from the first of the calendar month.
+- **Status:** current · **Priority:** high
+- **Source:** owner answer, 2026-12-25 ("From the payment day").
+- **Acceptance:** each monthly payment gives exactly one month of credit, at once; a yearly payment gives 12 monthly credits; a customer who pays again after the plan ended gets the credit with the payment; no payment gives credit twice.
+- **Current state:** not built. Before: credit follows calendar months, so one payment can give credit in two or three of them, and paying again after a lapse can give none until the next month. It must be built and reviewed before credit charging is switched on for everyone.
+- **History:** 2026-12-25 created.
 
 ### REQ-HEAL-001
 

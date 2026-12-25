@@ -392,6 +392,9 @@ export class CreditWalletService {
     newGrantMicroUsd: bigint;
     periodGrantPlanId: string | null;
     periodGrantPercentBps: number | null;
+    periodGrantPriceVersionId?: string | null;
+    /** The period's full allowance when less than that is put in the wallet now. */
+    periodGrantMicroUsd?: bigint;
     periodKey: string;
     grantResetsAt: Date;
     gate: CreditStateGate;
@@ -594,6 +597,8 @@ export class CreditWalletService {
     newGrantMicroUsd: bigint;
     periodGrantPlanId: string | null;
     periodGrantPercentBps: number | null;
+    periodGrantPriceVersionId?: string | null;
+    periodGrantMicroUsd?: bigint;
     periodKey: string;
     grantResetsAt: Date;
   }): CreditMovementStep[] {
@@ -602,7 +607,8 @@ export class CreditWalletService {
         walletUpdate: {
           grantMicroUsd: { increment: params.newGrantMicroUsd },
           lifetimeGrantedMicroUsd: { increment: params.newGrantMicroUsd },
-          periodGrantMicroUsd: params.newGrantMicroUsd,
+          periodGrantMicroUsd: params.periodGrantMicroUsd ?? params.newGrantMicroUsd,
+          periodGrantPriceVersionId: params.periodGrantPriceVersionId ?? null,
           periodGrantPlanId: params.periodGrantPlanId,
           periodGrantPercentBps: params.periodGrantPercentBps,
           periodKey: params.periodKey,
