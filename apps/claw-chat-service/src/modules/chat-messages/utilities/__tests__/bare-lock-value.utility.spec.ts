@@ -3,6 +3,7 @@
 import { resolveRoutingContent, routedSecrets } from '../attachment-only-turn.utility';
 import { passwordPurposes } from '../password-purpose.utility';
 import { readPasswords, redactArchivePasswords } from '../archive-password.utility';
+import { startCpuTimer } from '../../../../__tests__/support/cpu-time.helper';
 
 describe('a password beside a lock verb, with no word for it', () => {
   it.each([
@@ -84,9 +85,9 @@ describe('a password beside a lock verb, with no word for it', () => {
     ['blanks after "is"', `zip, the old one is${' '.repeat(99_000)}`],
     ['quotes', `lock it with a${'"'.repeat(99_000)}x`],
   ])('reads a hostile message in no time: %s', (_name, text) => {
-    const started = performance.now();
+    const cpu = startCpuTimer();
     readPasswords(text);
-    expect(performance.now() - started).toBeLessThan(3_000);
+    expect(cpu()).toBeLessThan(3_000);
   });
 
   it('reads the old password after a few blanks', () => {

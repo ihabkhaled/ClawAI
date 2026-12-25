@@ -37,10 +37,8 @@ export function createPatternBudget(): PatternBudget {
  * left. Any other error of `task` is passed on.
  */
 export function runWithinPatternBudget<T>(budget: PatternBudget, task: () => T): T {
-  const timeout = Math.min(
-    PATTERN_RUN_TIMEOUT_MS,
-    Math.floor(PATTERN_REQUEST_BUDGET_MS - budget.spentMs),
-  );
+  const { runMs = PATTERN_RUN_TIMEOUT_MS, requestMs = PATTERN_REQUEST_BUDGET_MS } = budget;
+  const timeout = Math.min(runMs, Math.floor(requestMs - budget.spentMs));
   if (timeout < 1 || budget.runs >= PATTERN_REQUEST_MAX_RUNS) {
     throw new PolicyPatternTimeoutException();
   }

@@ -57,9 +57,11 @@ export class CommandRiskService implements OnModuleInit {
     }
   }
 
-  async assess(command: string): Promise<RiskAssessment> {
+  async assess(
+    command: string,
+    budget: PatternBudget = createPatternBudget(),
+  ): Promise<RiskAssessment> {
     const policies = await this.repo.findActive();
-    const budget = createPatternBudget();
     const commandRules = policies.filter((policy) => this.isCommandRule(policy));
     const legacyResult = this.evaluate(command, commandRules, budget);
     if (this.dualWriteEnabled()) {

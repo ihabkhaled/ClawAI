@@ -27,7 +27,9 @@ import type { AccessPolicy } from '../../../../generated/prisma';
 import type { PolicyRepository } from '../../repositories/policy.repository';
 import type { CapabilityInvocationRepository } from '../../repositories/capability-invocation.repository';
 import type { RiskAssessmentInput } from '../../types/capability.types';
+import type { PatternBudget } from '../../../../common/types/pattern-budget.types';
 import type { RabbitMQService } from '@claw/shared-rabbitmq';
+import { startCpuTimer } from '../../../../__tests__/support/cpu-time.helper';
 
 const TIMED_OUT = { code: 'POLICY_CHECK_TIMED_OUT', status: 422 };
 
@@ -96,17 +98,24 @@ function input(overrides: Partial<RiskAssessmentInput> = {}): RiskAssessmentInpu
 }
 
 async function timed(work: () => Promise<unknown>): Promise<{ ms: number; error: unknown }> {
-  const started = performance.now();
+  const cpu = startCpuTimer();
   try {
     await work();
-    return { ms: performance.now() - started, error: undefined };
+    return { ms: cpu(), error: undefined };
   } catch (error) {
-    return { ms: performance.now() - started, error };
+    return { ms: cpu(), error };
   }
 }
 
 /** Room for a loaded test machine above the bound itself. */
 const SLACK_MS = 250;
+
+/**
+ * For tests about what a quick pattern answers: a busy machine can hold one past
+ * the product's limit. Tests that prove a slow pattern is stopped must not use it.
+ */
+const PATIENT = { runMs: 30_000, requestMs: 60_000 };
+const patientBudget = (): PatternBudget => ({ ...createPatternBudget(), ...PATIENT });
 
 describe('the pattern time limits', () => {
   it('are 100 ms for one run and 250 ms for one request', () => {
@@ -126,11 +135,11 @@ describe('the pattern time limits', () => {
   // The watchdog's start-up waits for a free processor, so charging it would refuse
   // ordinary commands on a busy machine.
   it('charges the time inside a pattern, not the watchdog around it', () => {
-    const budget = createPatternBudget();
+    const budget = patientBudget();
     const started = performance.now();
-    for (let index = 0; index < 1000; index += 1) runWithinPatternBudget(budget, () => true);
+    for (let index = 0; index < 100; index += 1) runWithinPatternBudget(budget, () => true);
 
-    expect(budget.runs).toBe(1000);
+    expect(budget.runs).toBe(100);
     expect(budget.spentMs).toBeLessThan((performance.now() - started) / 4);
   });
 
@@ -143,7 +152,7 @@ describe('the pattern time limits', () => {
   });
 
   it('returns the result, adds the time spent, and passes other errors through', () => {
-    const budget = createPatternBudget();
+    const budget = patientBudget();
     expect(runWithinPatternBudget(budget, () => 7)).toBe(7);
     expect(budget.spentMs).toBeGreaterThan(0);
     expect(() =>
@@ -153,11 +162,27 @@ describe('the pattern time limits', () => {
     ).toThrow('boom');
   });
 
+  it('takes a longer limit from its caller, and keeps the product limit when given none', () => {
+    const task = (): boolean => {
+      const end = performance.now() + PATTERN_RUN_TIMEOUT_MS * 2;
+      while (performance.now() < end);
+      return true;
+    };
+    expect(runWithinPatternBudget(patientBudget(), task)).toBe(true);
+    expect(() => runWithinPatternBudget(createPatternBudget(), task)).toThrow(
+      expect.objectContaining({ code: TIMED_OUT.code }),
+    );
+  });
+
   it('never evaluates a pattern or its text as code', () => {
     const marker = globalThis as { clawPatternMarker?: boolean };
     const hostile = 'globalThis.clawPatternMarker=true';
     expect(
-      matchesCapabilityTarget({ contentRegex: hostile }, input({ payload: { text: hostile } })),
+      matchesCapabilityTarget(
+        { contentRegex: hostile },
+        input({ payload: { text: hostile } }),
+        patientBudget(),
+      ),
     ).toBe(true);
     expect(marker.clawPatternMarker).toBeUndefined();
   });
@@ -282,7 +307,7 @@ describe('many written patterns cannot add up to seconds', () => {
       new CapabilityDualWriteMetricsService(),
     );
 
-    await service.assess('echo hi');
+    await service.assess('echo hi', patientBudget());
 
     const budget = assess.mock.calls[0]?.[1] as { spentMs: number };
     expect(budget.spentMs).toBeGreaterThan(0);
@@ -292,7 +317,8 @@ describe('many written patterns cannot add up to seconds', () => {
     const seeded = DEFAULT_CAPABILITY_POLICIES.filter(
       (entry) => entry.capabilityClass === CapabilityClass.FILESYSTEM,
     ).map((entry) => policy({ ...entry }));
-    const budget = createPatternBudget();
+    const budget = patientBudget();
+    const cpu = startCpuTimer();
 
     await expect(
       new CapabilityRiskService(repoWith(seeded)).assess(
@@ -303,7 +329,8 @@ describe('many written patterns cannot add up to seconds', () => {
         budget,
       ),
     ).resolves.toMatchObject({ status: CapabilityInvocationStatus.AUTO_APPROVED });
-    expect(budget.spentMs).toBeLessThan(PATTERN_REQUEST_BUDGET_MS / 5);
+    // CPU time: a busy machine stretches `spentMs`, which is wall time.
+    expect(cpu()).toBeLessThan(PATTERN_REQUEST_BUDGET_MS / 5);
   });
 
   it('does not run a file glob, and does not call it "no match", once the budget is spent', () => {

@@ -4,4 +4,7 @@ export type PatternBudget = {
   spentMs: number;
   /** Bounded runs started. */
   runs: number;
+  /** Longer limits for a server-side caller; the product's when absent. Never from input. */
+  runMs?: number;
+  requestMs?: number;
 };

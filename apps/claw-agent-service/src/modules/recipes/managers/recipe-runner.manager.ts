@@ -59,7 +59,12 @@ export class RecipeRunnerManager {
     private readonly approvalManager: CapabilityApprovalManager,
   ) {}
 
-  async start(userId: string, recipeId: string, dto: StartRunDto): Promise<RecipeRun> {
+  async start(
+    userId: string,
+    recipeId: string,
+    dto: StartRunDto,
+    budget?: PatternBudget,
+  ): Promise<RecipeRun> {
     this.logger.debug(`start: userId=${userId} recipeId=${recipeId}`);
     const recipe = await this.recipeRepo.findByIdForUser(recipeId, userId);
     if (recipe === null) {
@@ -83,7 +88,7 @@ export class RecipeRunnerManager {
       startedAt: new Date(),
     });
     await this.seedSteps(run.id, dsl);
-    void this.advance(run.id);
+    void this.advance(run.id, budget);
     return run;
   }
 

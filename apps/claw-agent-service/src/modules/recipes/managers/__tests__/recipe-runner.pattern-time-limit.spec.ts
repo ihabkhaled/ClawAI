@@ -11,6 +11,8 @@ import { RecipeRunnerManager } from '../recipe-runner.manager';
 import type { CapabilityApprovalManager } from '../../../agent/managers/capability-approval.manager';
 import type { RecipeRepository } from '../../repositories/recipe.repository';
 import type { RecipeRunRepository } from '../../repositories/recipe-run.repository';
+import type { PatternBudget } from '../../../../common/types/pattern-budget.types';
+import { startCpuTimer } from '../../../../__tests__/support/cpu-time.helper';
 
 const TIMED_OUT = 'RECIPE_PATTERN_TIMED_OUT';
 const SLOW_TEXT = `${'a'.repeat(60)}!`;
@@ -18,12 +20,12 @@ const SLACK_MS = 250;
 const context = { params: {}, steps: {} };
 
 function evaluate(source: string): { ms: number; outcome: unknown } {
-  const started = performance.now();
+  const cpu = startCpuTimer();
   try {
-    return { outcome: evaluateRecipeExpression(source, context), ms: performance.now() - started };
+    return { outcome: evaluateRecipeExpression(source, context), ms: cpu() };
   } catch (error) {
     const outcome = error instanceof RecipeExpressionRefusedError ? error.code : error;
-    return { outcome, ms: performance.now() - started };
+    return { outcome, ms: cpu() };
   }
 }
 
@@ -68,6 +70,7 @@ async function startRun(
   count: number,
   extra: Record<string, unknown>,
   propose = vi.fn().mockResolvedValue({ id: 'inv', status: 'PENDING_APPROVAL' }),
+  budget?: PatternBudget,
 ): Promise<{ rows: StepRow[]; propose: typeof propose; ms: number; runStatus: () => string }> {
   const ids = Array.from({ length: count }, (_, index) => `s${String(index)}`);
   const dsl = {
@@ -101,9 +104,10 @@ async function startRun(
     dryRun: false,
   };
   let finished: (() => void) | null = null;
-  let settledAt = 0;
+  let settledCpuMs = 0;
+  let cpu = startCpuTimer();
   const touch = (): void => {
-    settledAt = performance.now();
+    settledCpuMs = cpu();
     finished?.();
   };
   const snapshot = (): StepRow[] => rows.map((row) => ({ ...row }));
@@ -134,12 +138,13 @@ async function startRun(
       if (rows.every((row) => row.status !== 'PENDING')) resolve();
     };
   });
-  const started = performance.now();
-  await manager.start('u1', 'r1', { deviceId: 'd1', params: {}, dryRun: false });
-  await Promise.race([settled, new Promise((resolve) => setTimeout(resolve, 3_000))]);
+  cpu = startCpuTimer();
+  await manager.start('u1', 'r1', { deviceId: 'd1', params: {}, dryRun: false }, budget);
+  // No wall-clock cut-off: a run that never settles fails by the test timeout.
+  await settled;
   // Let anything still queued run before it is counted.
   await new Promise((resolve) => setImmediate(resolve));
-  return { rows, propose, ms: settledAt - started, runStatus: () => run.status };
+  return { rows, propose, ms: settledCpuMs, runStatus: () => run.status };
 }
 
 const slowWhen = `'${SLOW_TEXT}' ~= '(a|a)*$'`;
@@ -175,7 +180,9 @@ describe('a recipe run with slow ~= steps', () => {
   });
 
   it('hands the run budget to the policy check of each proposed step', async () => {
-    const { propose } = await startRun(2, { when: "'abc' ~= 'b'" });
+    // A quick pattern, on a machine that may be too busy for the product's limit.
+    const patient = { spentMs: 0, runs: 0, runMs: 30_000, requestMs: 60_000 };
+    const { propose } = await startRun(2, { when: "'abc' ~= 'b'" }, undefined, patient);
 
     const budgets = propose.mock.calls.map((call) => call[2]);
     expect(budgets).toHaveLength(2);

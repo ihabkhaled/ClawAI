@@ -8,6 +8,7 @@ import {
   wholeMessageCandidate,
 } from '../archive-password.utility';
 import { resolveRoutingContent } from '../attachment-only-turn.utility';
+import { startCpuTimer } from '../../../../__tests__/support/cpu-time.helper';
 
 describe('findPasswordCandidates', () => {
   it.each([
@@ -149,10 +150,10 @@ describe('a hostile message', () => {
     ['the label repeated', 'password '.repeat(12_000)],
     ['a long run of punctuation', `password ${'.'.repeat(120_000)}x`],
   ])('is read quickly: %s', (_name, text) => {
-    const startedAt = performance.now();
+    const cpu = startCpuTimer();
     redactArchivePasswords(text, true);
 
-    expect(performance.now() - startedAt).toBeLessThan(2500);
+    expect(cpu()).toBeLessThan(2500);
   });
 });
 

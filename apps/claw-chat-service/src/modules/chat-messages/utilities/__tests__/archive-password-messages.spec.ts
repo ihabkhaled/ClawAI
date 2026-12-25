@@ -6,6 +6,7 @@ import { type ChatMessage, MessageRole } from '../../../../generated/prisma';
 import { redactArchiveHistory } from '../archive-history.utility';
 import { readPasswords, redactArchivePasswords } from '../archive-password.utility';
 import { fallbackArchivePlan } from '../archive-planner.utility';
+import { startCpuTimer } from '../../../../__tests__/support/cpu-time.helper';
 
 const SECRET = 'Z905@m31846';
 
@@ -211,11 +212,11 @@ describe('a very large paste', () => {
       user(paste),
       user('unzip with password Made#up77'),
     ];
-    const startedAt = performance.now();
+    const cpu = startCpuTimer();
 
     const read = said(history);
 
-    expect(performance.now() - startedAt).toBeLessThan(4000);
+    expect(cpu()).toBeLessThan(4000);
     expect(read.at(-1)).toBe('unzip with password [password hidden]');
   });
 });
@@ -233,11 +234,11 @@ describe('what is done to a password is not the password', () => {
 
 describe('long runs of punctuation in a pasted message', () => {
   it.each(['?', '"', '!'])('are read without rescanning a run of %s', (mark) => {
-    const started = Date.now();
+    const cpu = startCpuTimer();
 
     const reading = readPasswords(`password: Zx9!${mark.repeat(100_000)}a`, true);
 
     expect(reading.hidden).toBeDefined();
-    expect(Date.now() - started).toBeLessThan(2000);
+    expect(cpu()).toBeLessThan(2000);
   });
 });

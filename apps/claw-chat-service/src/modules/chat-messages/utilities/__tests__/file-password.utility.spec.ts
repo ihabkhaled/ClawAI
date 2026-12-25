@@ -7,6 +7,7 @@ import { PasswordPurpose } from '../../enums/password-purpose.enum';
 import { redactArchiveHistory } from '../archive-history.utility';
 import { readPasswords, redactArchivePasswords } from '../archive-password.utility';
 import { passwordPurposes, printedPasswords } from '../password-purpose.utility';
+import { startCpuTimer } from '../../../../__tests__/support/cpu-time.helper';
 
 const { LOCK, OPEN, PRINTED } = PasswordPurpose;
 const user = (content: string): ChatMessage =>
@@ -193,10 +194,10 @@ describe('a hostile message about a file', () => {
     ['ascii before a verb', `${'x'.repeat(100_000)}で保護`],
     ['用 repeated', '用'.repeat(50_000)],
   ])('is read quickly: %s', (_name, text) => {
-    const started = performance.now();
+    const cpu = startCpuTimer();
     redactArchivePasswords(text, true);
     history(text);
 
-    expect(performance.now() - started).toBeLessThan(3_000);
+    expect(cpu()).toBeLessThan(3_000);
   });
 });
