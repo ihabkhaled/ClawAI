@@ -1,3 +1,5 @@
+import type { Document, Element } from '@xmldom/xmldom';
+
 import {
   CONTENT_TYPES_PART,
   FORMULA_MAX_CHARS,
@@ -31,6 +33,7 @@ import {
   elements,
   parseXml,
   readPart,
+  rootOf,
   setText,
   writePart,
 } from './xml.utility';
@@ -320,7 +323,7 @@ function dropCalculationChain(pack: OfficePackage): void {
 /** `isVouchedFor`: the results the file came with were right, so those that are left still are. */
 function askForRecalculation(pack: OfficePackage, isVouchedFor: boolean): void {
   const workbook = readPart(pack, 'xl/workbook.xml');
-  const root = workbook.documentElement;
+  const root = rootOf(workbook);
   let calculation = children(root, 'calcPr')[0];
   if (calculation === undefined) {
     calculation = createLike(root, 'calcPr');

@@ -28,6 +28,8 @@ the frame and the client live in [`packages/shared-convert`](../../packages/shar
    decoding everything. The worker checks time, memory, output count and size, and magic bytes.
 4. Return `ok: true` only after reopening the output. Otherwise an honest `FileErrorCode`. Never a junk file.
 5. No network. Never let a parser follow a reference out of the file (SVG, playlists, XML entities).
+   XML: a DOCTYPE or ENTITY is refused before parsing, and each `DOMParser` passes `onError` and catches its
+   throw (SVG refuses warnings too, office readers allow them). `engines/__tests__/xml-hostile.spec.ts` holds the cases.
 6. No new npm package: everything is installed (images `sharp`, `@resvg/resvg-js`, `qrcode`; PDF `pdf-lib`,
    `pdfjs-dist`; sheets and data `read-excel-file`, `write-excel-file`, `csv-parse`, `csv-stringify`, `yaml`,
    `smol-toml`, `fast-xml-parser`, `@xmldom/xmldom`, `hyparquet`, `hyparquet-writer`; office containers

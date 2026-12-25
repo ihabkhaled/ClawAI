@@ -258,3 +258,9 @@ writes, and a pair outside it is a 400: nothing falls back to TXT.
 - **One job, one slot.** A retry first gives back what the failed attempt still holds, or runs on it when auth does not
   answer. A settle consumes one hold and releases the others. A hold marked `delivered` is always consumed, and a retry of
   a file that was delivered once (its rebuild failed) takes no new slot.
+
+## XML reading
+
+Office XML is read with xmldom 0.9 (upgraded 2026-12-25). Hostile XML stays refused:
+document type and entity tricks, and broken markup, never reach a parsed document.
+Parse through `utilities/xml.utility.ts`, never with a new parser call.

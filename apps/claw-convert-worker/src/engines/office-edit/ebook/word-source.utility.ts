@@ -1,5 +1,6 @@
 /* oxlint-disable unicorn/prefer-spread -- xmldom node lists are array-like, not iterable */
 import { FileErrorCode } from '@claw/shared-types';
+import type { Document, Element } from '@xmldom/xmldom';
 
 import { EditReason } from '../enums/office-edit.enum';
 import { OfficeEditError } from '../errors/office-edit.error';

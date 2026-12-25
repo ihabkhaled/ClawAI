@@ -1,4 +1,5 @@
 import { FileErrorCode } from '@claw/shared-types';
+import type { Document, Element } from '@xmldom/xmldom';
 
 import {
   CHART_PART,

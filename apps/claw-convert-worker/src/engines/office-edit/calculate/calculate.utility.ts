@@ -1,3 +1,5 @@
+import type { Element } from '@xmldom/xmldom';
+
 import type { FoundFormula, OfficePackage } from '../types/office-edit.types';
 import { areaOf } from '../utilities/references.utility';
 import { AGREEMENT, DIGITS } from './calculate.constants';

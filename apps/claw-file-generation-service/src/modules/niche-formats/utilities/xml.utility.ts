@@ -1,5 +1,5 @@
 /* eslint-disable unicorn/prefer-spread -- xmldom node lists are array-like, not iterable */
-import { DOMParser } from '@xmldom/xmldom';
+import { DOMParser, type Element, type Node } from '@xmldom/xmldom';
 
 import { NicheReason } from '../enums/niche.enums';
 import { NicheError } from '../errors/niche.error';
@@ -13,7 +13,10 @@ export function escapeXml(value: string): string {
     .replaceAll('"', '&quot;');
 }
 
-/** Parses one XML part; any error, and any entity declaration, refuses the whole file. */
+/**
+ * Parses one XML part; any error, any entity declaration and any DOCTYPE with rules of its own
+ * refuses the whole file. A plain DOCTYPE, as XHTML carries, is allowed.
+ */
 export function parseXml(source: string): Element {
   if (source.includes('<!ENTITY')) {
     throw NicheError.corrupt(NicheReason.INVALID_FILE);
@@ -21,13 +24,14 @@ export function parseXml(source: string): Element {
   let root: Element | null;
   try {
     const parser = new DOMParser({
-      errorHandler: (level: string) => {
+      onError: (level) => {
         if (level !== 'warning') {
           throw NicheError.corrupt(NicheReason.INVALID_FILE);
         }
       },
     });
-    root = parser.parseFromString(source, 'application/xml').documentElement;
+    const document = parser.parseFromString(source, 'application/xml');
+    root = document.doctype?.internalSubset ? null : document.documentElement;
   } catch {
     throw NicheError.corrupt(NicheReason.INVALID_FILE);
   }

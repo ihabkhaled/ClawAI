@@ -1,5 +1,6 @@
 import type { FileErrorCode, FileErrorParams, FileFormat, FileLossNote } from '@claw/shared-types';
 import type { z } from 'zod';
+import type { Element } from '@xmldom/xmldom';
 
 import type { DocumentBlock } from '../../file-generation/types/markdown-document.types';
 import type { NicheNote, StlBodyKind } from '../enums/niche.enums';

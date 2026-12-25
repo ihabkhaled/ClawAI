@@ -1,4 +1,5 @@
 import { FileErrorCode } from '@claw/shared-types';
+import type { Element } from '@xmldom/xmldom';
 
 import { EditReason } from '../enums/office-edit.enum';
 import { OfficeEditError } from '../errors/office-edit.error';

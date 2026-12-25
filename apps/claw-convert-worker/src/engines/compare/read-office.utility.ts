@@ -3,7 +3,7 @@
 import { crc32 } from 'node:zlib';
 
 import { FileErrorCode, FileFormat } from '@claw/shared-types';
-import { DOMParser } from '@xmldom/xmldom';
+import { DOMParser, type Element, type Node } from '@xmldom/xmldom';
 import { type Entry, fromBufferPromise, type ZipFile } from 'yauzl';
 
 import {
@@ -69,7 +69,11 @@ export function parseXml(source: string): Element {
     return fail();
   }
   const parser = new DOMParser({
-    errorHandler: { warning: () => null, error: fail, fatalError: fail },
+    onError: (level) => {
+      if (level !== 'warning') {
+        fail();
+      }
+    },
   });
   let root: Element | null;
   try {

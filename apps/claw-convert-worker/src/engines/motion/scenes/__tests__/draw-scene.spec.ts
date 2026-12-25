@@ -25,11 +25,7 @@ const SAMPLE: Omit<SceneInput, 'kind'> = {
 function wellFormed(svg: string): void {
   const errors: string[] = [];
   new DOMParser({
-    errorHandler: {
-      warning: (m: string) => errors.push(m),
-      error: (m: string) => errors.push(m),
-      fatalError: (m: string) => errors.push(m),
-    },
+    onError: (_level, message) => errors.push(message),
   }).parseFromString(svg, 'image/svg+xml');
   expect(errors).toEqual([]);
   expect(() => new Resvg(svg, { font: { loadSystemFonts: false } })).not.toThrow();

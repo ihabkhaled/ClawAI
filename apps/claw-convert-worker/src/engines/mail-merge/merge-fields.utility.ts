@@ -1,4 +1,5 @@
 import { FileErrorCode } from '@claw/shared-types';
+import type { Document, Element } from '@xmldom/xmldom';
 
 import { children, createLike, elements, setText } from '../office-edit/utilities/xml.utility';
 import { MERGE_FIELD, RULE_FIELD } from './mail-merge.constants';

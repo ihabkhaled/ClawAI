@@ -1,3 +1,5 @@
+import type { Element } from '@xmldom/xmldom';
+
 import {
   DATE_FORMAT_IDS,
   NUMBER_TEXT,

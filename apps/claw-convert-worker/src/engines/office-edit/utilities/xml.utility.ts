@@ -1,6 +1,6 @@
 /* oxlint-disable unicorn/prefer-spread -- xmldom node lists are array-like, not iterable */
 import { FileErrorCode } from '@claw/shared-types';
-import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
+import { type Document, DOMParser, type Element, XMLSerializer } from '@xmldom/xmldom';
 
 import { XML_NAMESPACE } from '../constants/office-edit.constants';
 import { EditReason } from '../enums/office-edit.enum';
@@ -11,8 +11,16 @@ function corrupt(): OfficeEditError {
   return new OfficeEditError(FileErrorCode.SOURCE_CORRUPT, EditReason.UNREADABLE);
 }
 
-function fail(): never {
-  throw corrupt();
+/** A warning is a tolerated habit of a real writer; anything worse refuses the file. */
+function refuseErrors(level: string): void {
+  if (level !== 'warning') {
+    throw corrupt();
+  }
+}
+
+/** XML 1.0 line endings only: U+0085, U+2028 and U+2029 are the user's own text and stay. */
+function lineEndings(source: string): string {
+  return source.replaceAll(/\r\n?/gu, '\n');
 }
 
 /** UTF-8 only, and no DOCTYPE at all: that is where entity bombs and external entities live. */
@@ -21,14 +29,27 @@ export function parseXml(bytes: Buffer): Document {
   if (source.includes('\u0000') || /<!DOCTYPE|<!ENTITY/iu.test(source)) {
     throw corrupt();
   }
-  const parser = new DOMParser({
-    errorHandler: { warning: () => {}, error: fail, fatalError: fail },
-  });
-  const document = parser.parseFromString(source, 'application/xml');
+  const parser = new DOMParser({ onError: refuseErrors, normalizeLineEndings: lineEndings });
+  let document: Document;
+  try {
+    document = parser.parseFromString(source, 'application/xml');
+  } catch {
+    // The reader wraps whatever is thrown in its own error, so the refusal is raised here.
+    throw corrupt();
+  }
   if (!document.documentElement) {
     throw corrupt();
   }
   return document;
+}
+
+/** Every part that parsed has a root; this says so to the compiler, and refuses if it ever has none. */
+export function rootOf(document: Document): Element {
+  const root = document.documentElement;
+  if (root === null) {
+    throw corrupt();
+  }
+  return root;
 }
 
 export function readPart(pack: OfficePackage, name: string): Document {
@@ -57,7 +78,11 @@ export function children(parent: Element, localName: string): Element[] {
 /** A new element in the namespace and with the prefix of `like`. */
 export function createLike(like: Element, localName: string): Element {
   const name = like.prefix ? `${like.prefix}:${localName}` : localName;
-  return like.ownerDocument.createElementNS(like.namespaceURI, name);
+  const owner = like.ownerDocument;
+  if (owner === null) {
+    throw corrupt();
+  }
+  return owner.createElementNS(like.namespaceURI, name);
 }
 
 /** Word gives every paragraph and row an id of its own, which a copy must not repeat. */

@@ -1,7 +1,9 @@
+import type { Document } from '@xmldom/xmldom';
+
 import type { OfficePackage } from '../types/office-edit.types';
 import { relationshipsOf } from '../utilities/relationships.utility';
 import { sheetsOf } from '../utilities/sheet-list.utility';
-import { children, elements, readPart } from '../utilities/xml.utility';
+import { children, elements, readPart, rootOf } from '../utilities/xml.utility';
 import { MAX_FORMULA_TEXT, STEPS_PER_LOOK } from './calculate.constants';
 import type {
   Budget,
@@ -145,7 +147,7 @@ export function openWorkbook(
   parsed: Workbook['parsed'],
 ): Workbook {
   const document = readPart(pack, 'xl/workbook.xml');
-  const calculation = children(document.documentElement, 'calcPr')[0];
+  const calculation = children(rootOf(document), 'calcPr')[0];
   const flag = (name: string, usual: boolean): boolean =>
     isOn(calculation?.getAttribute(name), usual);
   const mode = calculation?.getAttribute('calcMode') ?? '';

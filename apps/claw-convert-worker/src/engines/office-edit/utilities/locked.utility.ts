@@ -1,4 +1,5 @@
 import { FileErrorCode, FileFormat } from '@claw/shared-types';
+import type { Element } from '@xmldom/xmldom';
 
 import { OfficeEditError } from '../errors/office-edit.error';
 import type { EditOp, OfficePackage } from '../types/office-edit.types';

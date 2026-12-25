@@ -1,4 +1,6 @@
 /* eslint-disable unicorn/prefer-spread -- xmldom node lists are array-like, not iterable */
+import type { Element, Node } from '@xmldom/xmldom';
+
 import { LimitUnit } from '../../../common/enums';
 import {
   ODF,

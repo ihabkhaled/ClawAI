@@ -1,4 +1,6 @@
 /* oxlint-disable unicorn/prefer-spread -- xmldom node lists are array-like, not iterable */
+import type { Element } from '@xmldom/xmldom';
+
 import {
   AFTER_BIDI,
   AFTER_RTL,
@@ -47,7 +49,7 @@ function setFlag(
     flag.setAttributeNS(properties.namespaceURI, `${properties.prefix ?? 'w'}:val`, '0');
   }
   let next = properties.firstChild;
-  while (next !== null && !after.has((next as Element).localName)) {
+  while (next !== null && !after.has((next as Element).localName ?? '')) {
     next = next.nextSibling;
   }
   properties.insertBefore(flag, next);

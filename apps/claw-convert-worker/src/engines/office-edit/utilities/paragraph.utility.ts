@@ -1,5 +1,6 @@
 /* oxlint-disable unicorn/prefer-spread -- xmldom node lists are array-like, not iterable */
 import { FileErrorCode } from '@claw/shared-types';
+import type { Document, Element, Node } from '@xmldom/xmldom';
 
 import { ROW_OWN_ELEMENTS, TRACKED_MARKS } from '../constants/office-edit.constants';
 import { EditOpKind, EditReason } from '../enums/office-edit.enum';
@@ -86,7 +87,7 @@ function markLook(paragraph: Element): Element | undefined {
   }
   for (const node of Array.from(mark.childNodes)) {
     // Who inserted or deleted the mark itself is no look.
-    if (!TRACKED_MARKS.has((node as Element).localName)) {
+    if (!TRACKED_MARKS.has((node as Element).localName ?? '')) {
       look.appendChild(node.cloneNode(true));
     }
   }

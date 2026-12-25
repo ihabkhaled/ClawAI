@@ -1,5 +1,6 @@
 import type { officeEditSettings, SettingValuesOf } from '@claw/shared-convert';
 import type { z } from 'zod';
+import type { Element } from '@xmldom/xmldom';
 
 import type { EditOpKind } from '../enums/office-edit.enum';
 import type { editOpSchema } from '../utilities/plan.schema';

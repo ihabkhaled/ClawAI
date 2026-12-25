@@ -1,4 +1,6 @@
 /* oxlint-disable unicorn/prefer-spread -- xmldom node lists are array-like, not iterable */
+import type { Element } from '@xmldom/xmldom';
+
 import { children, elements } from '../utilities/xml.utility';
 import {
   EMU_PER_PIXEL,
@@ -185,7 +187,7 @@ function linkHtml(reading: Reading, node: Element): string {
 }
 
 function inlinePieceHtml(reading: Reading, node: Element): string {
-  if (INLINE_WRAPPERS.has(node.localName)) {
+  if (INLINE_WRAPPERS.has(node.localName ?? '')) {
     return inlineHtml(reading, node);
   }
   switch (node.localName) {

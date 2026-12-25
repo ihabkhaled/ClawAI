@@ -1,3 +1,5 @@
+import type { Element } from '@xmldom/xmldom';
+
 import { LINE_END } from '../constants/office-edit.constants';
 import { children, createLike, setText } from './xml.utility';
 

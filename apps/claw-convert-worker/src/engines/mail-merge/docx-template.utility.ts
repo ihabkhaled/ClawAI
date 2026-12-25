@@ -1,4 +1,5 @@
 import { FileErrorCode, FileFormat } from '@claw/shared-types';
+import type { Document } from '@xmldom/xmldom';
 
 import { DOCX_TEXT_PART_PATTERN } from '../office-edit/constants/office-edit.constants';
 import type { OfficePackage, PackageBounds } from '../office-edit/types/office-edit.types';
@@ -15,6 +16,7 @@ import {
   dropIds,
   elements,
   parseXml,
+  rootOf,
   writePart,
 } from '../office-edit/utilities/xml.utility';
 import {
@@ -118,7 +120,7 @@ function splitBody(pack: OfficePackage): { head: string; body: string; tail: str
     }
   }
   const [body] = elements(document, 'body');
-  dropIds(document.documentElement);
+  dropIds(rootOf(document));
   const clean: OfficePackage = new Map();
   writePart(clean, DOCUMENT_PART, document);
   const xml = clean.get(DOCUMENT_PART)?.toString('utf8') ?? '';

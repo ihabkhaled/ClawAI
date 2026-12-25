@@ -1,5 +1,6 @@
 /* oxlint-disable unicorn/prefer-spread -- xmldom node lists are array-like, not iterable */
 import { FileErrorCode, FileFormat, type FileOp, FileOpType } from '@claw/shared-types';
+import type { Document } from '@xmldom/xmldom';
 
 import {
   CUSTOM_PROPERTIES_PART,
@@ -151,7 +152,7 @@ function removeMetadata(pack: OfficePackage): number {
   for (const part of PROPERTY_PARTS.filter((name) => pack.has(name))) {
     const document = readPart(pack, part);
     for (const node of Array.from(document.getElementsByTagName('*'))) {
-      if (IDENTITY_PROPERTIES.has(node.localName) && node.textContent) {
+      if (IDENTITY_PROPERTIES.has(node.localName ?? '') && node.textContent) {
         node.textContent = '';
         removed += 1;
       }

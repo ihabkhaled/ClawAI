@@ -1,5 +1,12 @@
 import { FileErrorCode } from '@claw/shared-types';
-import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
+import {
+  type Attr,
+  type Document,
+  DOMParser,
+  type Element,
+  type Node,
+  XMLSerializer,
+} from '@xmldom/xmldom';
 import sharp from 'sharp';
 
 import {
@@ -120,9 +127,7 @@ async function inspectAttributes(element: Element, context: ImageContext): Promi
 }
 
 function childElements(element: Element): Element[] {
-  return listed<ChildNode>(element.childNodes).filter(
-    (node): node is Element => node.nodeType === 1,
-  );
+  return listed<Node>(element.childNodes).filter((node): node is Element => node.nodeType === 1);
 }
 
 /** How many elements the renderer ends up drawing, counting every `<use>` copy. */
@@ -166,7 +171,8 @@ function parse(source: string): Document {
   };
   try {
     return new DOMParser({
-      errorHandler: { warning: fail, error: fail, fatalError: fail },
+      // Every level, warnings too: a drawing the reader had to guess about is not drawn.
+      onError: fail,
     }).parseFromString(source, 'image/svg+xml');
   } catch {
     throw corrupt();
@@ -207,7 +213,7 @@ export async function safeSvg(
       cleaned = true;
       continue;
     }
-    if (!ELEMENTS.has(element.localName)) {
+    if (!ELEMENTS.has(element.localName ?? '')) {
       throw refused();
     }
     cleaned = (await inspectAttributes(element, context)) || cleaned;

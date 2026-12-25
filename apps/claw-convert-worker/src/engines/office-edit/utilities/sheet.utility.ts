@@ -1,5 +1,6 @@
 /* oxlint-disable unicorn/prefer-spread -- xmldom node lists are array-like, not iterable */
 import { FileErrorCode } from '@claw/shared-types';
+import type { Document, Element } from '@xmldom/xmldom';
 
 import {
   FORMULA_MAX_CHARS,
@@ -20,6 +21,7 @@ import {
   elements,
   parseXml,
   readPart,
+  rootOf,
   setText,
   writePart,
 } from './xml.utility';
@@ -88,7 +90,7 @@ function assertNotTableEdge(pack: OfficePackage, part: string, column: number, r
     if (!target.type.endsWith('/table')) {
       continue;
     }
-    const table = readPart(pack, target.part).documentElement;
+    const table = rootOf(readPart(pack, target.part));
     const { left, right, top, bottom } = areaOf(table.getAttribute('ref') ?? '');
     // xmldom answers '' for an attribute that is not there; a table has a header unless it says 0.
     const headers = table.getAttribute('headerRowCount') === '0' ? 0 : 1;
@@ -263,7 +265,7 @@ function sheetViewOf(document: Document): Element {
   if (found !== undefined) {
     return found;
   }
-  const root = document.documentElement;
+  const root = rootOf(document);
   // Schema order: the views come before the format, the columns and the data.
   const next = ['sheetFormatPr', 'cols', 'sheetData'].flatMap((name) => children(root, name))[0];
   if (next === undefined) {

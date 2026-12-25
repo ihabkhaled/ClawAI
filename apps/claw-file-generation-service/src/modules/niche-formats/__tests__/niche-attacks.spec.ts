@@ -5,6 +5,7 @@ import { FileErrorCode, FileFormat } from '@claw/shared-types';
 
 import { buildFromSpec } from '../utilities/niche-build.utility';
 import { buildNicheFile } from '../utilities/niche-file.utility';
+import { parseXml } from '../utilities/xml.utility';
 import { defaultNicheSettings } from './support-niche-settings';
 import { cpuMs } from '../../../common/utilities/__tests__/cpu-time.fixtures';
 
@@ -199,4 +200,37 @@ describe('an RTF file and a LaTeX text that are built to be slow', () => {
     },
     30_000,
   );
+});
+
+/** The XML parts of an office or book file are read with this one parser. */
+describe('bad XML in a part refuses the whole file', () => {
+  const GOOD = '<html xmlns="http://www.w3.org/1999/xhtml"><body><p>a</p></body></html>';
+
+  it.each([
+    ['a tag left open', '<a><b></a>'],
+    ['nothing closed', '<a>'],
+    ['a second root', '<a/><b/>'],
+    ['text after the root', '<a/>tail'],
+    ['an entity nobody declared', '<a>&nope;</a>'],
+    ['an attribute said twice', '<a b="1" b="2"/>'],
+    ['a prefix nobody declared', '<a><zz:x/></a>'],
+    ['nothing at all', ''],
+    ['an external entity', '<!DOCTYPE a [<!ENTITY x SYSTEM "file:///etc/passwd">]><a>&x;</a>'],
+    ['an external subset with rules', '<!DOCTYPE a [<!ATTLIST a b CDATA "1">]><a/>'],
+  ])('%s', (_name, source) => {
+    expect(() => parseXml(source)).toThrow(
+      expect.objectContaining({ code: FileErrorCode.SOURCE_CORRUPT }) as Error,
+    );
+  });
+
+  it.each([
+    ['as written', GOOD],
+    ['with a plain DOCTYPE', `<!DOCTYPE html>${GOOD}`],
+    [
+      'with the XHTML 1.1 DOCTYPE',
+      `<?xml version="1.0"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">${GOOD}`,
+    ],
+  ])('reads a good part %s', (_name, source) => {
+    expect(parseXml(source).localName).toBe('html');
+  });
 });

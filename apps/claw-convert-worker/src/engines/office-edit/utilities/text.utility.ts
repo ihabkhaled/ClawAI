@@ -1,4 +1,6 @@
 /* oxlint-disable unicorn/prefer-spread -- xmldom node lists are array-like, not iterable */
+import type { Document, Element } from '@xmldom/xmldom';
+
 import { TYPESET_CHARS } from '../constants/office-edit.constants';
 import type { TextPiece } from '../types/office-edit.types';
 import { layLines } from './lines.utility';
@@ -8,7 +10,7 @@ import { elements, setText } from './xml.utility';
 function ownerOf(node: Element, paragraphNames: ReadonlySet<string>): Element | null {
   let current = node.parentNode as Element | null;
   while (current?.nodeType === 1) {
-    if (paragraphNames.has(current.localName)) {
+    if (paragraphNames.has(current.localName ?? '')) {
       return current;
     }
     current = current.parentNode as Element | null;

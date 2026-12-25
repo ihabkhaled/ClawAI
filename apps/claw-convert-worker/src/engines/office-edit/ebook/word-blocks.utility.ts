@@ -1,3 +1,5 @@
+import type { Element } from '@xmldom/xmldom';
+
 import { children, elements } from '../utilities/xml.utility';
 import {
   BLOCK_WRAPPERS,
@@ -148,7 +150,7 @@ function* contentOf(container: Element): Generator<Element> {
   for (const node of childElements(container)) {
     if (node.localName === 'p' || node.localName === 'tbl') {
       yield node;
-    } else if (BLOCK_WRAPPERS.has(node.localName)) {
+    } else if (BLOCK_WRAPPERS.has(node.localName ?? '')) {
       yield* contentOf(node);
     }
   }

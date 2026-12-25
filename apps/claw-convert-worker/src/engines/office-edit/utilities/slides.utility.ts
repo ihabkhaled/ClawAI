@@ -1,4 +1,5 @@
 import { FileErrorCode, type FileOp, FileOpType } from '@claw/shared-types';
+import type { Element } from '@xmldom/xmldom';
 
 import {
   OFFICE_RELATIONSHIP_NAMESPACE,

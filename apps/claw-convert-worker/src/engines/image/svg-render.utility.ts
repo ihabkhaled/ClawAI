@@ -28,9 +28,13 @@ function probe(svg: string): Size {
  */
 async function drawShaped(svg: string, own: Size, size: Size): Promise<Buffer> {
   const document = new DOMParser().parseFromString(svg, 'image/svg+xml');
+  const root = document.documentElement;
+  if (root === null) {
+    throw new ImageFailure(FileErrorCode.SOURCE_CORRUPT);
+  }
   // Plain pixels, so both renderers agree on the size whatever the units or missing sides were.
-  document.documentElement.setAttribute('width', String(own.width));
-  document.documentElement.setAttribute('height', String(own.height));
+  root.setAttribute('width', String(own.width));
+  root.setAttribute('height', String(own.height));
   const { MIN, MAX } = SVG_DENSITY_RANGE;
   return sharp(Buffer.from(new XMLSerializer().serializeToString(document)), {
     density: Math.min(MAX, Math.max(MIN, (SVG_DENSITY * size.width) / own.width)),

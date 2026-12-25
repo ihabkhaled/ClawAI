@@ -1,3 +1,5 @@
+import type { Document, Element } from '@xmldom/xmldom';
+
 import type { OfficePackage } from '../types/office-edit.types';
 
 /** What one style, with its parents, says about a paragraph or a run. */

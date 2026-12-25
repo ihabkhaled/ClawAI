@@ -13,7 +13,7 @@ Compares two files and writes a difference report. No model, no network.
   written into every difference, so the text of all differences is added up (`rowWriter`, `textChars` in
   `write-report.utility.ts`) against `maxOutputBytes` before anything is rendered, and refused as `outputBytes`.
   Reports are escaped for their format (HTML with a CSP, Markdown, `csvSafeCell` for CSV, text-typed XLSX cells).
-  xmldom reads a tag of 160,000 attributes in 0.4 s (linear), so the document readers need no tag limit here.
+  xmldom 0.9 reads a tag of 160,000 attributes in about 0.2 s (linear, measured 2026-12-25), so the document readers need no tag limit here.
 - **Honesty:** what was not compared is written in the report (formatting, formulas, whitespace, order).
   A file with no text is refused. Over a `convert.compare.*` limit it refuses with the number.
 - **Language:** `job.locale` when the caller sends it, else English (`compare-translations.ts`).
