@@ -7,6 +7,7 @@ import { ResearchSpendService } from '../../governance/services/research-spend.s
 import { ResearchMetricsService } from '../../metrics/services/research-metrics.service';
 
 import {
+  GOOGLE_PROVIDER_KIND,
   PROVIDER_RESULTS_CEILING,
   SEARCH_DEFAULT_MAX_RESULTS,
   SEARCH_DEFAULT_TIMEOUT_MS,
@@ -41,6 +42,7 @@ import { SearchProviderCreditService } from './search-provider-credit.service';
 import { SearchProviderHealthService } from './search-provider-health.service';
 import { SearchProviderService } from './search-provider.service';
 import { SearchResultCacheService } from './search-result-cache.service';
+import { SerpApiDailyBudgetService } from './serpapi-daily-budget.service';
 import { isJobOnlyProvider } from '../utilities/job-only-provider.utility';
 import { classifySearchError, httpStatusOf } from '../utilities/classify-search-error.utility';
 import {
@@ -87,6 +89,7 @@ export class SearchExecutionService {
     @Optional() private readonly metrics?: ResearchMetricsService,
     @Optional() private readonly settings?: CachedSettingsReader,
     @Optional() private readonly credit?: SearchProviderCreditService,
+    @Optional() private readonly serpApiBudget?: SerpApiDailyBudgetService,
   ) {}
 
   async execute(userId: string, dto: ExecuteSearchDto): Promise<SearchExecutionResult> {
@@ -482,10 +485,37 @@ export class SearchExecutionService {
             refusal: null,
           };
         }
+        if (await this.isOverDailyCap(provider)) {
+          return this.cappedEntry(provider, run, warnings);
+        }
         attemptedProviders.push(provider.name);
         return this.callProvider(provider, run, dto, maxResults, networkCallIds, warnings);
       }),
     );
+  }
+
+  /** SerpAPI's quota is monthly, so a day's share is taken before the call (never for a cached answer). */
+  private async isOverDailyCap(provider: SearchProvider): Promise<boolean> {
+    return (
+      String(provider.kind) === GOOGLE_PROVIDER_KIND &&
+      this.serpApiBudget !== undefined &&
+      !(await this.serpApiBudget.tryTake())
+    );
+  }
+
+  /** The row is not asked: no unit is held and its breaker learns nothing. */
+  private cappedEntry(
+    provider: SearchProvider,
+    run: SearchRun,
+    warnings: string[],
+  ): ProviderCallEntry {
+    this.health.abandonProbe(provider.id);
+    const outcome = this.buildOutcome(provider, SearchProviderRunStatus.SKIPPED, 0, 0, {
+      code: ResearchErrorCode.PROVIDER_DAILY_CAP_REACHED,
+    });
+    this.observe(run, outcome);
+    warnings.push(`Provider ${provider.name} skipped: daily limit reached`);
+    return { provider, outcome, results: null, providerWarnings: [], lease: null, refusal: null };
   }
 
   /**

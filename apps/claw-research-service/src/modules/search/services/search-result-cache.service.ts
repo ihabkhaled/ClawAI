@@ -4,6 +4,7 @@ import {
   SEARCH_CACHE_TTL_SECONDS,
   SEARCH_REDIS_TIMEOUT_MS,
 } from '../../../common/constants/search.constants';
+import { ResearchErrorCode } from '../../../common/enums/research-error-code.enum';
 import { SearchProviderRunStatus } from '../../../common/enums/search-provider-run-status.enum';
 import { RedisService } from '../../../infrastructure/redis/redis.service';
 import type { SearchExecutionResult } from '../types/search-execution-result.types';
@@ -65,7 +66,12 @@ export class SearchResultCacheService {
     return (
       result.results.length > 0 &&
       result.providers.length > 0 &&
-      result.providers.every((outcome) => outcome.status === SearchProviderRunStatus.OK)
+      result.providers.every(
+        (outcome) =>
+          outcome.status === SearchProviderRunStatus.OK ||
+          // Asking again inside the cache window cannot bring back a provider that spent its day.
+          outcome.errorCode === ResearchErrorCode.PROVIDER_DAILY_CAP_REACHED,
+      )
     );
   }
 

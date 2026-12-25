@@ -1628,6 +1628,10 @@ Rows production already holds are fixed by a small corrections table applied aft
 
 Every kind now recognises its own vendor's out-of-credit answer (SerpAPI 429 "run out of searches", Brave 429 `QUOTA_LIMITED`, Tavily 432 and 433, Exa, Firecrawl and Ollama web 402, a mapped row's status or body code), marks the row, tells the admins once, and search falls to the next provider. A vendor read that finds its account empty does the same through the same service. A marked row comes back by itself: every `research.search.creditRecheckMinutes` (default 360 minutes, 0 = never) one test call checks it, and a healthy answer clears the mark; the clear-credit button still works at any time. The seeded set gains DataForSEO (POST with an array body, Basic auth, outcome in the task code) and the SerpAPI Pinterest engine; Serpent News reads `results.articles`. Apify TikTok and Apify Reddit were dropped after the 2026-12-13 trials (Apify TikTok refuses runs capped under 0.50 USD, the Reddit actor refused the input) and are not built: Serpent covers both.
 
+## Update 2026-12-25 - SerpAPI daily cap (Free plan, 250 searches a month)
+
+Registry setting `research.search.serpApiDailyCallCap` (default 8, 0 = never ask) is the most SerpAPI searches all replicas send in one UTC day, all SerpAPI rows together (Redis counter `research:serpapi:calls:<date>`). The call is taken before a row is asked; a cached answer takes none. Over the cap, or with the counter unreadable, the row is `SKIPPED` with `PROVIDER_DAILY_CAP_REACHED`, holds no unit, leaves its breaker alone, and the other providers answer (their merged answer is still cached). Connection tests and the out-of-credit recheck are not counted. On the Free plan keep only the Google row enabled, with `publicConfig` `googleMaxQueriesPerRun: 1` and `googleMaxPages: 1`.
+
 ## Update 2026-12-17 - Admins only switch and the hub (slice fin-admin-preview)
 
 - `ResearchJobConfig` gains `adminPreview` and `workerSeenAt`; `ResearchJob` gains `startedByAdmin` (migration `20261218090000_deep_research_admin_preview`, additive).

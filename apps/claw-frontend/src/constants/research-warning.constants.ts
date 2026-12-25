@@ -18,7 +18,10 @@ const { PAGE_REASON, DEPTH, DEEP } = ResearchNoticeRuleKind;
 /** Tried in this order; the first match decides. */
 export const RESEARCH_NOTICE_RULES: readonly ResearchNoticeRule[] = [
   { pattern: /^Provider .{1,200}? did not answer in time/u, key: `${N}.search.sourceSlow` },
-  { pattern: /^Provider .{1,200}? skipped: circuit open/u, key: `${N}.search.sourceSkipped` },
+  {
+    pattern: /^Provider .{1,200}? skipped: (?:circuit open|daily limit)/u,
+    key: `${N}.search.sourceSkipped`,
+  },
   { pattern: /^Provider .{1,200}? skipped: .{0,200}?allowance/u, key: `${N}.search.planLimit` },
   { pattern: /^Provider .{1,200}? (?:failed|skipped):/u, key: `${N}.search.sourceFailed` },
   {
@@ -196,7 +199,7 @@ export const RESEARCH_CODE_KEYS: ReadonlyMap<string, string> = new Map(
         'ANTIVIRUS_UNAVAILABLE',
         'PROBE_RUN_ACTIVE',
       ],
-      rateLimited: ['PROVIDER_RATE_LIMITED'],
+      rateLimited: ['PROVIDER_RATE_LIMITED', 'PROVIDER_DAILY_CAP_REACHED'],
       repository: ['CLONE_FAILED', 'CLONE_UNSUPPORTED_HOST'],
       unsupported: ['WORKFLOW_NOT_IMPLEMENTED', 'INVALID_INTENT', 'UPLOAD_REJECTED'],
       notInPlan: ['PLAN_FEATURE_DISABLED'],

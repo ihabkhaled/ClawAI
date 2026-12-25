@@ -82,8 +82,8 @@ describe('research settings registry', () => {
     // 2 original + 39 deeper-research keys + 11 deep-worker keys + 18 admission keys + 34 deep planner, notes and
     // hand-over keys + 18 deep-discovery keys + 23 vendor-read keys + 5 source-catalogue keys + 5 fetch retention keys
     // + 14 free-source keys + 7 catalogue probe keys + 13 job-run keys + 4 start-default and notes-grace keys (each
-    // group is pinned in its own spec).
-    expect(researchSettingsRegistry.definitions).toHaveLength(196);
+    // group is pinned in its own spec), and the SerpAPI daily cap.
+    expect(researchSettingsRegistry.definitions).toHaveLength(197);
     // The report hand-over is on by default: the chat writer is on main before this ships (ADR-307).
     expect(researchSettingsRegistry.settings.handoverEnabled.default).toBe(true);
     expect(keys.every((key) => key.startsWith('research.'))).toBe(true);

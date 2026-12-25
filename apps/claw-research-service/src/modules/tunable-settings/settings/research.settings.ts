@@ -239,6 +239,17 @@ export const researchSettingsRegistry = defineRegistry(
         'How many extra rows of a Google answer are read as evidence on top of the organic results: the answer box (at most one) and the "people also ask" questions. They come in the same paid call, so they cost nothing more. 0 reads only the organic results, as before.',
       appliesAt: SettingAppliesAt.Live,
     }),
+    serpApiDailyCallCap: intSetting({
+      key: 'research.search.serpApiDailyCallCap',
+      default: 8,
+      min: 0,
+      max: 100_000,
+      unit: 'calls',
+      group: 'Search',
+      description:
+        'The most SerpAPI searches sent in one day (UTC), all SerpAPI engines together. After that SerpAPI is left out until the next day and the other search providers answer alone. 8 a day keeps the Free plan (250 a month) alive the whole month; raise it for a paid plan. 0 never asks SerpAPI. Connection tests are not counted.',
+      appliesAt: SettingAppliesAt.Live,
+    }),
     creditRecheckMinutes: intSetting({
       key: 'research.search.creditRecheckMinutes',
       default: 360,
