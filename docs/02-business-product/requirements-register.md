@@ -330,9 +330,11 @@ Spec: [video-voice-and-vendor-tools-spec.md](video-voice-and-vendor-tools-spec.m
 - **Source:** owner order, 2026-12-23.
 - **Acceptance:** proven in chat for each published platform; unpublished platforms stay hidden.
 - **Release rule (owner, 2026-12-24):** each platform is shown to every user as soon as it passes live: one read, and one write that asks
-  first. Google waits for its app verification.
+  first. Google waits for its app verification. **Changed for Google, 2026-12-25:** the nine Google apps are shown to
+  everyone before verification and proof; the verification warning is accepted.
 - **Current state:** built; a few platforms published, the rest hidden until proven.
-- **History:** 2026-12-24 created; release rule added the same day.
+- **History:** 2026-12-24 created; release rule added the same day. 2026-12-25 Google exception added; the nine Google
+  apps published.
 
 ### REQ-NAV-001
 
