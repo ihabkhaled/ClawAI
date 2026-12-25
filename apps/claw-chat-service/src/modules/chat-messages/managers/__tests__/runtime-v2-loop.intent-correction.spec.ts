@@ -256,10 +256,19 @@ describe('RuntimeV2LoopManager transient provider retry', () => {
       .mockRejectedValue(
         new BusinessException('Internal Server Error', RUNTIME_V2_TRANSIENT_PROVIDER_CODE),
       );
-
-    await expect(call(callProvider)).rejects.toMatchObject({
-      code: RUNTIME_V2_TRANSIENT_PROVIDER_CODE,
-    });
+    // The three waits are 7.5 seconds of backoff: a fake clock runs them without sleeping.
+    vi.useFakeTimers();
+    try {
+      const started = Date.now();
+      const refused = expect(call(callProvider)).rejects.toMatchObject({
+        code: RUNTIME_V2_TRANSIENT_PROVIDER_CODE,
+      });
+      await vi.runAllTimersAsync();
+      await refused;
+      expect(Date.now() - started).toBe(500 + 2_000 + 5_000);
+    } finally {
+      vi.useRealTimers();
+    }
     expect(callProvider).toHaveBeenCalledTimes(OLD_TRANSIENT_RETRIES + 1);
   });
 

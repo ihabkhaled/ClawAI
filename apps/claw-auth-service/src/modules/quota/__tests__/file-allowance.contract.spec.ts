@@ -64,6 +64,54 @@ type FileGenerationAllowance = {
   reserveForRetry: (generationId: string, userId: string, retry: number) => Promise<Answer>;
   releaseUnused: (generationId: string, reservationId: string) => Promise<void>;
 };
+type LedgerClient = {
+  $transaction: (run: (tx: unknown) => Promise<unknown>) => Promise<unknown>;
+  $executeRaw: () => Promise<number>;
+  featureUsageRecord: { findUnique: (query: object) => Promise<FeatureUsageRecord | null> };
+};
+
+/**
+ * Makes the in-memory table behave as Postgres does when transactions overlap: none reads before all
+ * `parties` have started, a read is a copy, and `pg_advisory_xact_lock` is held until the commit.
+ */
+const contend = (client: LedgerClient, parties: number): (() => void) => {
+  const read = client.featureUsageRecord.findUnique;
+  let waiting = parties;
+  let open = (): void => {};
+  const allStarted = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  let lock: Promise<void> = Promise.resolve();
+  const reads = vi
+    .spyOn(client.featureUsageRecord, 'findUnique')
+    .mockImplementation(async (query) => {
+      const row = await read(query);
+      return row === null ? null : { ...row };
+    });
+  const transactions = vi.spyOn(client, '$transaction').mockImplementation(async (run) => {
+    let unlock = (): void => {};
+    const $executeRaw = async (): Promise<number> => {
+      const held = lock;
+      lock = new Promise<void>((resolve) => {
+        unlock = resolve;
+      });
+      await held;
+      return 1;
+    };
+    waiting -= 1;
+    if (waiting === 0) open();
+    await allStarted;
+    try {
+      return await run({ ...client, $executeRaw });
+    } finally {
+      unlock();
+    }
+  });
+  return () => {
+    reads.mockRestore();
+    transactions.mockRestore();
+  };
+};
 
 describe('file-service, file-generation-service and auth-service agree on reserve and settle', () => {
   const ledger = createMemoryFeatureLedger();
@@ -303,18 +351,26 @@ describe('file-service, file-generation-service and auth-service agree on reserv
       it('takes over the hold of a run whose owner died, once, without a second slot', async () => {
         const first = await reserve('a');
         expire();
+        const restore = contend(ledger.prisma as unknown as LedgerClient, 2);
 
-        const [one, two] = await Promise.all([reserve('b'), reserve('c')]);
+        // Either repeat may reach the server first, so the winner is found, not assumed.
+        const owners = ['b', 'c'];
+        const answers = await Promise.all(owners.map((owner) => reserve(owner))).finally(restore);
 
-        expect(one).toMatchObject({
-          reservationId: first.reservationId,
-          existing: null,
-          takenOver: true,
-          leaseSeconds: 60,
-        });
-        expect(two).toMatchObject({ existing: 'RESERVED' });
-        expect(two['takenOver']).toBeUndefined();
+        const winners = answers.filter((answer) => answer['takenOver'] === true);
+        expect(winners).toEqual([
+          expect.objectContaining({
+            reservationId: first.reservationId,
+            existing: null,
+            leaseSeconds: 60,
+          }),
+        ]);
+        const others = answers.filter((answer) => answer['takenOver'] === undefined);
+        expect(others).toEqual([
+          expect.objectContaining({ reservationId: first.reservationId, existing: 'RESERVED' }),
+        ]);
         expect(ledger.rows).toHaveLength(1);
+        expect(ledger.rows[0]?.leaseOwner).toBe(owners[answers.indexOf(winners[0]!)]);
       });
 
       it('an owner that keeps renewing is never taken over; one that lost the hold cannot renew or give it back', async () => {
