@@ -4165,6 +4165,11 @@
         },
         {
           "method": "GET",
+          "route": "/admin/billing/refunds/topup-transactions",
+          "source": "apps/claw-payment-service/src/modules/refunds/controllers/topup-refund.controller.ts"
+        },
+        {
+          "method": "GET",
           "route": "/admin/billing/tunable-settings",
           "source": "apps/claw-payment-service/src/modules/tunable-settings/controllers/admin-tunable-settings.controller.ts"
         },
@@ -12462,7 +12467,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6551
+        "value": 6552
       },
       "localeCount": 13,
       "locales": [
@@ -15838,7 +15843,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1585
+        "testFiles": 1587
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -15870,7 +15875,7 @@
       },
       "claw-payment-service": {
         "runner": "vitest",
-        "testFiles": 147
+        "testFiles": 150
       },
       "claw-plugin-service": {
         "runner": "vitest",
@@ -16970,7 +16975,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 74,
-    "endpointCount": 1294,
+    "endpointCount": 1295,
     "envVarCount": 439,
     "eventCount": 200,
     "frontendRouteCount": 230,
@@ -16982,7 +16987,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5650,
+    "totalTestFiles": 5655,
     "workspaceCount": 36
   }
 }

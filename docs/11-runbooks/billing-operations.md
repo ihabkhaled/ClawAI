@@ -33,6 +33,9 @@ Refunds are **idempotent by key**. Re-running a refund does not return the money
 twice. A `PENDING` refund already reserves its amount, so another operator
 cannot exceed the captured total while the provider result is in flight.
 
+**Bought credit.** The **Bought credit** section of the same page shows each top-up and what has been refunded of it.
+It is for reading only; "Not known" means the balance could not be read, so retry before deciding anything.
+
 ---
 
 ## Chargeback

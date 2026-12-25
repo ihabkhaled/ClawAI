@@ -3,6 +3,7 @@
 import type { ReactElement } from 'react';
 
 import { RefundTransactionCard } from '@/components/admin/refunds/refund-transaction-card';
+import { TopupRefundSection } from '@/components/admin/refunds/topup-refund-section';
 import { PageHeader } from '@/components/common/page-header';
 import { Button } from '@/components/ui/button';
 import { useAdminRefunds } from '@/hooks/admin/use-admin-refunds';
@@ -70,6 +71,8 @@ export default function AdminRefundsPage(): ReactElement {
           />
         ))}
       </div>
+
+      <TopupRefundSection />
     </div>
   );
 }

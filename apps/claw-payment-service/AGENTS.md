@@ -23,8 +23,8 @@ change type needs (`rules/23-git-commits-hooks-and-release-gates.md`, gate matri
 - Port: 4018
 - Database: postgresql
 - Prisma models: BillingCustomer, CheckoutSession, FxQuote, GatewayConfiguration, GatewayPlanMapping, IdempotencyRecord, InboxEvent, Invoice, InvoiceDelivery, InvoiceLine, OutboxEvent, PaymentMethod, PaymentTransaction, ProrationQuote, ReconciliationDivergence, ReconciliationRun, Refund, SeedExecution, Subscription, TunableSetting, TunableSettingHistory, WebhookEvent
-- API endpoints: 44 (see `.ai/manifests/api-endpoints.json`)
-- Test files: 147 (vitest)
+- API endpoints: 45 (see `.ai/manifests/api-endpoints.json`)
+- Test files: 150 (vitest)
 - Depends on: @claw/shared-auth, @claw/shared-constants, @claw/shared-entitlements, @claw/shared-rabbitmq, @claw/shared-settings, @claw/shared-types, @claw/shared-utilities
 
 ## Before editing

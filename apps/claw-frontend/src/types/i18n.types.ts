@@ -9,6 +9,7 @@ import type {
 } from '@/types/abuse-defense-i18n.types';
 import type { AdminCreditTranslation } from '@/types/admin-credit-i18n.types';
 import type { AdminSessionsSectionTranslation } from '@/types/admin-sessions-i18n.types';
+import type { AdminTopupRefundsTranslation } from '@/types/admin-topup-refunds-i18n.types';
 import type {
   AdminSecurityTranslation,
   BotCheckAuthTranslation,
@@ -54,6 +55,7 @@ import type { FileStudioLocaleTranslation } from './file-studio-i18n.types';
 export type TranslationDictionary = {
   /** Admin sessions page, system-wide session actions and their errors (ADR-204). */
   adminSessions: AdminSessionsSectionTranslation;
+  adminTopupRefunds: AdminTopupRefundsTranslation;
   /** Admin "Sign-up protection" page and the linked-accounts view (anti-abuse-translations.ts). */
   adminSecurity: AdminSecurityTranslation;
   /** Admin "Abuse protection" page and the user dialog's abuse history (abuse-defense-translations.ts). */

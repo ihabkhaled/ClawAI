@@ -2,6 +2,7 @@ import { apiClient } from '@/services/shared/api-client';
 import type {
   AdminRefundableTransaction,
   AdminRefundView,
+  AdminTopupTransactionPage,
   CreateAdminRefundRequest,
 } from '@/types';
 
@@ -11,6 +12,14 @@ export const refundsRepository = {
   async listRefundableTransactions(): Promise<AdminRefundableTransaction[]> {
     const response = await apiClient.get<AdminRefundableTransaction[]>(
       `${REFUNDS_BASE}/refundable-transactions`,
+    );
+    return response.data;
+  },
+
+  async listTopupTransactions(page: number, limit: number): Promise<AdminTopupTransactionPage> {
+    const response = await apiClient.get<AdminTopupTransactionPage>(
+      `${REFUNDS_BASE}/topup-transactions`,
+      { page: String(page), limit: String(limit) },
     );
     return response.data;
   },

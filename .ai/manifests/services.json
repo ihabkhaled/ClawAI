@@ -551,7 +551,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-payment-service",
-      "endpointCount": 44,
+      "endpointCount": 45,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -589,7 +589,7 @@
         "TunableSettingHistory",
         "WebhookEvent"
       ],
-      "testFiles": 147,
+      "testFiles": 150,
       "testRunner": "vitest"
     },
     {

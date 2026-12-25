@@ -9,6 +9,11 @@ vi.mock('@/hooks/admin/use-admin-refunds', () => ({
   useAdminRefunds: () => mockHook(),
 }));
 
+// The bought-credit list has its own spec; here only its place on the page matters.
+vi.mock('@/components/admin/refunds/topup-refund-section', () => ({
+  TopupRefundSection: () => <div data-testid="topup-refunds" />,
+}));
+
 function hook(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     transactions: [],
@@ -34,6 +39,7 @@ describe('AdminRefundsPage', () => {
     mockHook.mockReturnValue(hook());
     render(<AdminRefundsPage />);
     expect(screen.getByText('adminRefunds.empty')).toBeInTheDocument();
+    expect(screen.getByTestId('topup-refunds')).toBeInTheDocument();
   });
 
   it('renders refundable captures from the ledger', () => {

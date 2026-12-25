@@ -1828,6 +1828,7 @@ Every route below requires `ADMIN_PLANS_MANAGE`.
 | GET    | `/api/v1/admin/billing/dashboard`                       | Revenue, cost, margin, refund, drift data                                                                               |
 | GET    | `/api/v1/admin/billing/dashboard/price-version-counts`  | Subscribers by immutable price version                                                                                  |
 | GET    | `/api/v1/admin/billing/refunds/refundable-transactions` | Refundable ledger                                                                                                       |
+| GET    | `/api/v1/admin/billing/refunds/topup-transactions`      | Bought-credit payments and their refunds, paged, read only                                                              |
 | POST   | `/api/v1/admin/billing/refunds`                         | Reserve and submit a partial/full refund                                                                                |
 | POST   | `/api/v1/admin/billing/reconciliation`                  | Start an owner-safe reconciliation run                                                                                  |
 

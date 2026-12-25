@@ -4,6 +4,7 @@ import { ABUSE_DEFENSE_TRANSLATIONS } from './abuse-defense-translations';
 import { ADMIN_CREDIT_TRANSLATIONS } from './admin-credit-translations';
 import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations';
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
+import { ADMIN_TOPUP_REFUNDS_TRANSLATIONS } from './admin-topup-refunds-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
 import { ARCHIVE_TRANSLATIONS } from './archive-translations';
 import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
@@ -5230,6 +5231,7 @@ export const it: TranslationDictionary = {
   },
   adminDeployment: DEPLOYMENT_TRANSLATIONS.it.section,
   adminSessions: ADMIN_SESSIONS_TRANSLATIONS.it.section,
+  adminTopupRefunds: ADMIN_TOPUP_REFUNDS_TRANSLATIONS.it,
   adminSecurity: ANTI_ABUSE_TRANSLATIONS.it.admin,
   adminAbuse: ABUSE_DEFENSE_TRANSLATIONS.it.admin,
   registrySettings: REGISTRY_SETTINGS_TRANSLATIONS.it.section,

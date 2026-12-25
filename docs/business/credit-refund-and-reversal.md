@@ -127,6 +127,9 @@ at most $10 comes back. Money follows credit in proportion, rounded down. Refund
 full. A refund made in the PayPal dashboard is recorded, not capped. Known open points are recorded internally.
 How it works: [payment service guide](../04-backend/service-guide-payment.md).
 
+The operator sees this before refunding: the Refunds page lists bought-credit payments apart from the plan charges,
+with the paid, refunded, in-progress, unused and refundable amounts. It has no refund button.
+
 ## Open questions
 
 | #   | Question                                                                                   | Owner          |

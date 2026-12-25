@@ -323,6 +323,12 @@ dollars, parsed to integer micro-USD by `parseCreditAdjustment`). The page rende
 pasting an id from the Users page; there is no user picker and no package management on this page yet. Spec:
 `tests/e2e/admin-credit.spec.ts`.
 
+## `/admin/refunds`: bought credit (2026-12-25)
+
+Below the plan charges, `TopupRefundSection` (`hooks/admin/use-admin-topup-refunds.ts`, the shared `Pagination`) lists credit
+top-ups from `GET /api/v1/admin/billing/refunds/topup-transactions` with what was paid, refunded, in progress, unused and
+refundable. It is read only. An amount the server could not read shows as "Not known", never as zero.
+
 ## `/research/providers` (admin)
 
 The search providers screen. Table: key state, one-click on/off, out of credit, chat or Deep research only, cost per call; a vendor bar

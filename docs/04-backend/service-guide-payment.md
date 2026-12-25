@@ -358,7 +358,12 @@ protection as a plan charge, and auth receives `billing.credit.topup_reversed`. 
 purchased credit ([rule](../business/credit-refund-and-reversal.md)).
 
 - Events that failed before this change are **not** replayed; a redelivery is still a duplicate.
-- An administrator refunds a top-up by transaction id; top-ups are not in the Refunds list.
+- An administrator refunds a top-up by transaction id. The Refunds page shows top-ups in a second section, **read only**
+  (2026-12-25): `GET /api/v1/admin/billing/refunds/topup-transactions?page=&limit=` (`ADMIN_PLANS_MANAGE`, 20 rows by
+  default, at most 100) gives each captured top-up with what was paid, refunded (`SUCCEEDED` rows), in progress
+  (`PENDING`), unused and refundable. A fully refunded one stays listed. Unused and refundable are `null`, shown as
+  "Not known", when auth cannot give the balance. The list is a preview: the refund reads the balance again under the
+  user's lock. A chargeback writes no refund row, so it does not show here.
 - **Hand refunds of bought credit stop at the unspent part** (owner decision, 2026-12-25). Only `CREDIT_TOPUP` charges; plan refunds and automatic refunds are unchanged, and a dashboard refund is still
   only recorded. Payment reads `GET /api/v1/internal/credit/wallet/:userId`, takes `min(purchased, available)`, subtracts the
   user's open hand refunds of top-ups and the reversals unsent or sent within `payment.creditReversalSettleMs`, converts to
