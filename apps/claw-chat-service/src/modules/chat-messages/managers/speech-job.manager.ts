@@ -57,12 +57,12 @@ import { SpeechSynthesisManager } from './speech-synthesis.manager';
  * Cancellation (owner's Stop, pack §72): the job polls the reply's Redis
  * cancel flag (`SpeechJobCancelStore`, per generation, every
  * `SPEECH_JOB_CANCEL_POLL_INTERVAL_MS` — the cancel may land on any replica).
- * Once seen: no new segment starts, in-flight provider requests are aborted
- * locally, a result that arrives anyway is discarded and its hold RELEASED
- * (never finalized), and segments already stored stay stored and charged. The
- * job ends CANCELLED (READY if every segment had already landed). A write
- * never replaces a newer generation's state, and never turns a CANCELLED
- * state back into GENERATING.
+ * Once seen: no new segment starts and no new attempt is made. Requests
+ * already with the provider finish; their audio is stored and charged on the
+ * measured units, and a segment that yields no audio is released. The job
+ * ends CANCELLED (READY if every segment had landed). A write never replaces a
+ * newer generation's state, and never turns a CANCELLED state back into
+ * GENERATING.
  */
 @Injectable()
 export class SpeechJobManager {
@@ -184,7 +184,7 @@ export class SpeechJobManager {
     }
   }
 
-  /** Stops every worker and aborts every in-flight provider request. Once. */
+  /** Stops every worker: no new segment, attempt or wait. Once. */
   private markCancelled(input: SpeechJobInput, progress: SpeechJobProgress): void {
     if (progress.cancelled) {
       return;
@@ -226,18 +226,14 @@ export class SpeechJobManager {
         deadlineAt,
         onRateLimited: () => this.onRateLimited(input, progress),
         signal: progress.abort.signal,
+        refreshCancel: () => this.checkCancel(input, progress),
       });
     } catch (error: unknown) {
       this.onSegmentFailure(input, progress, segment, error);
       return;
     }
-    // A fresh read after the provider call: a result that lands after the stop is discarded.
+    // A part made after the owner's stop is kept too: it is paid for, so the user gets it.
     await this.checkCancel(input, progress);
-    if (progress.cancelled) {
-      // Arrived after the owner's stop: never stored, never charged.
-      await this.settle(input, segment, result, false, true);
-      return;
-    }
     let delivered = false;
     try {
       const stored = await this.store(input, segment, result, deadlineAt);
@@ -267,12 +263,11 @@ export class SpeechJobManager {
     segment: SpeechTextSegment,
     result: SpeechSynthesisResult,
     delivered: boolean,
-    cancelled = false,
   ): Promise<void> {
     try {
       await (delivered
         ? this.synthesis.settle(result.settlement)
-        : this.synthesis.releaseUnstored(result.settlement, cancelled));
+        : this.synthesis.releaseUnstored(result.settlement));
     } catch {
       this.logger.error(
         `ttsSettlement messageId=${input.messageId} segment=${String(segment.index + 1)} reservationId=${String(result.settlement.held.hold.reservationId)} outcome=${delivered ? 'FINALIZE_FAILED' : 'RELEASE_FAILED'}`,

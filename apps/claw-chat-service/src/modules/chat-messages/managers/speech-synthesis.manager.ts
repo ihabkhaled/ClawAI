@@ -90,11 +90,10 @@ import {
  *   jitter (each wait ≤ 10 s), at most 3 times, never past the deadline —
  *   then the walk moves on.
  * - A CANCELLED job (`input.signal` aborted by the owner's stop) starts no
- *   new attempt and no rate-limit wait; an attempt in flight has its local
- *   HTTP request aborted, and its hold — or a hold whose result arrived after
- *   the stop — is RELEASED (`CANCELLED`), never finalized: the result is
- *   discarded. The provider may still finish upstream; nothing claims it
- *   stopped. The walk then throws `TTS_CANCELLED`.
+ *   new attempt and no rate-limit wait. A request already with the provider is
+ *   left to finish: its audio is returned like any other, so the caller stores
+ *   it and settles the measured units. One that ends with no audio is RELEASED
+ *   (`CANCELLED`). With nothing delivered, the walk throws `TTS_CANCELLED`.
  */
 @Injectable()
 export class SpeechSynthesisManager {
@@ -322,6 +321,12 @@ export class SpeechSynthesisManager {
     }
     // Throws the terminal 402 / 503 itself: a refusal never reaches the next candidate.
     const held = await this.reserve(input, candidate, attemptNumber);
+    // A stop can land while the reserve runs: nothing has left for the vendor yet, so the hold goes back.
+    await input.refreshCancel?.();
+    if (this.isCancelled(input)) {
+      await this.releaseCancelled(held);
+      return { record: record(SpeechAttemptOutcome.CANCELLED, held.requestId) };
+    }
     try {
       const audio = await this.provider.synthesize({
         candidate,
@@ -330,13 +335,8 @@ export class SpeechSynthesisManager {
         apiKey: credentials.apiKey,
         baseUrl: credentials.baseUrl,
         maxOutputTokens: held.hold.maxOutputTokens,
-        signal: input.signal,
       });
-      if (this.isCancelled(input)) {
-        // The answer arrived after the owner's stop: discarded, never charged.
-        await this.releaseCancelled(held);
-        return { record: record(SpeechAttemptOutcome.CANCELLED, held.requestId) };
-      }
+      // No abort on the owner's stop: the vendor has the request and bills it, so its answer is delivered.
       // Measured now, settled after the store: the hold stays open until then.
       const settlement = speechSettlement(held, candidate, input.segment.characters, audio.usage);
       return {
@@ -345,7 +345,7 @@ export class SpeechSynthesisManager {
       };
     } catch (error: unknown) {
       if (this.isCancelled(input)) {
-        // Our own abort (the owner's stop), not the provider's answer.
+        // Stopped and no audio came back: nothing to deliver, so nothing is charged.
         await this.releaseCancelled(held);
         return { record: record(SpeechAttemptOutcome.CANCELLED, held.requestId) };
       }
@@ -437,17 +437,16 @@ export class SpeechSynthesisManager {
   }
 
   /**
-   * Gives the hold back when the audio could not be stored — or was discarded
-   * because the owner stopped the job first: the user gets no audio, so the
-   * user pays nothing. Idempotent on the auth side (rule 37 item 11).
+   * Gives the hold back when the audio could not be stored: the user gets no
+   * audio, so the user pays nothing. Idempotent on the auth side (rule 37 item 11).
    */
-  async releaseUnstored(settlement: SpeechSettlement, cancelled = false): Promise<void> {
+  async releaseUnstored(settlement: SpeechSettlement): Promise<void> {
     await this.accessControl.releaseCredit(
       settlement.held.hold,
-      cancelled ? SPEECH_CANCELLED_RELEASE_REASON : SPEECH_STORE_FAILED_RELEASE_REASON,
+      SPEECH_STORE_FAILED_RELEASE_REASON,
     );
     this.logger.warn(
-      `ttsSettlement reservationId=${String(settlement.held.hold.reservationId)} outcome=RELEASED reason=${cancelled ? SPEECH_CANCELLED_LOG_REASON : SPEECH_STORE_FAILED_LOG_REASON}`,
+      `ttsSettlement reservationId=${String(settlement.held.hold.reservationId)} outcome=RELEASED reason=${SPEECH_STORE_FAILED_LOG_REASON}`,
     );
   }
 

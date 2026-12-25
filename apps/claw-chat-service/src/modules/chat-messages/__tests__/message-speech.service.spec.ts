@@ -1090,35 +1090,32 @@ const LONGER_REPLY = `${LONG_REPLY} ${LONG_REPLY}`;
 
 type ProviderGate = {
   calls: () => number;
-  aborts: () => number;
+  failAll: () => void;
   answerAll: () => void;
 };
 
-/** Provider calls after the first `passFirst` wait for the test — or reject when the job aborts them. */
+/** Provider calls after the first `passFirst` wait for the test — or fail when the test says so. */
 function gateProvider(harness: Harness, passFirst = 0): ProviderGate {
   const waiting: Array<(audio: SynthesizedAudio) => void> = [];
+  const failures: Array<() => void> = [];
   let calls = 0;
-  let aborts = 0;
-  harness.providerSynthesize.mockImplementation(async (request: SpeechProviderRequest) => {
+  harness.providerSynthesize.mockImplementation(async () => {
     calls += 1;
-    return calls <= passFirst ? WAV : held(request);
+    return calls <= passFirst ? WAV : held();
   });
-  function held(request: SpeechProviderRequest): Promise<SynthesizedAudio> {
+  function held(): Promise<SynthesizedAudio> {
     return new Promise<SynthesizedAudio>((resolve, reject) => {
       waiting.push(resolve);
-      request.signal?.addEventListener(
-        'abort',
-        () => {
-          aborts += 1;
-          reject(new SpeechProviderError('speech provider deadline', null, true));
-        },
-        { once: true },
-      );
+      failures.push(() => reject(new SpeechProviderError('speech returned no audio', 500, false)));
     });
   }
   return {
     calls: () => calls,
-    aborts: () => aborts,
+    failAll: () => {
+      for (const fail of failures.splice(0)) {
+        fail();
+      }
+    },
     answerAll: () => {
       for (const resolve of waiting.splice(0)) {
         resolve(WAV);
@@ -1158,7 +1155,34 @@ describe('MessageSpeechService.cancel — the owner stops a reading', () => {
     expect(harness.release).toHaveBeenCalled();
   });
 
-  it('mid-flight: the answer that lands after the stop is discarded, its hold RELEASED, never finalized', async () => {
+  it('a stop while the credit is being reserved: no vendor call, no charge, the hold released', async () => {
+    const harness = build({ candidates: [GEMINI_ROW], content: LONGER_REPLY });
+    const reserve = harness.reserveCredit.getMockImplementation();
+    let open = (): void => {};
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    harness.reserveCredit.mockImplementation(async (input) => {
+      await gate;
+      return reserve?.(input);
+    });
+    await harness.service.start(USER, MESSAGE_ID);
+    await until(() => harness.reserveCredit.mock.calls.length === 3);
+
+    // Answered before the watcher's next tick: only a fresh read after the reserve can see it.
+    await harness.service.cancel(USER, MESSAGE_ID);
+    open();
+    await jobsDone(harness);
+
+    expect(harness.providerSynthesize).not.toHaveBeenCalled();
+    expect(harness.finalizeCredit).not.toHaveBeenCalled();
+    expect(harness.store).not.toHaveBeenCalled();
+    expect(releaseReasons(harness)).toEqual(['CANCELLED', 'CANCELLED', 'CANCELLED']);
+    expect(harness.reserveCredit).toHaveBeenCalledTimes(3);
+    expect(harness.speech()).toMatchObject({ status: SpeechJobStatus.CANCELLED, errorCode: null });
+  });
+
+  it('a stop while the voice vendor is working: what it made is stored and charged once, on measured units', async () => {
     const harness = build({ candidates: [GEMINI_ROW] });
     const gate = gateProvider(harness);
     await harness.service.start(USER, MESSAGE_ID);
@@ -1166,23 +1190,19 @@ describe('MessageSpeechService.cancel — the owner stops a reading', () => {
 
     const body = await harness.service.cancel(USER, MESSAGE_ID);
     expect(body.status).toBe(SpeechJobStatus.CANCELLED);
-    expect(harness.speech().status).toBe(SpeechJobStatus.CANCELLED);
 
     gate.answerAll();
     await jobsDone(harness);
 
-    expect(harness.store).not.toHaveBeenCalled();
-    expect(harness.finalizeCredit).not.toHaveBeenCalled();
-    expect(harness.ledger.map((row) => row.kind)).toEqual(['RESERVATION', 'RESERVATION_RELEASE']);
-    expect(releaseReasons(harness)).toEqual(['CANCELLED']);
-    expect(harness.speech()).toMatchObject({
-      status: SpeechJobStatus.CANCELLED,
-      segments: [],
-      errorCode: null,
-    });
+    expect(harness.store).toHaveBeenCalledTimes(1);
+    expect(harness.finalizeCredit).toHaveBeenCalledTimes(1);
+    expect(harness.releaseCredit).not.toHaveBeenCalled();
+    // Its only part landed, so the reading is complete.
+    expect(harness.speech().status).toBe(SpeechJobStatus.READY);
+    expect(harness.speech().segments.map((segment) => segment.fileId)).toEqual(['file-1']);
   });
 
-  it('keeps the segments already stored (heard and charged); starts no new one; releases the rest', async () => {
+  it('charges every part that had left for the vendor, and never one that had not', async () => {
     const harness = build({ candidates: [GEMINI_ROW], content: LONGER_REPLY });
     const gate = gateProvider(harness, 1);
     await harness.service.start(USER, MESSAGE_ID);
@@ -1192,35 +1212,48 @@ describe('MessageSpeechService.cancel — the owner stops a reading', () => {
     gate.answerAll();
     await jobsDone(harness);
 
-    // Segment 1 stored; 2-4 were in flight (released); the rest never started.
-    expect(harness.reserveCredit).toHaveBeenCalledTimes(4);
-    expect(harness.store).toHaveBeenCalledTimes(1);
-    expect(harness.finalizeCredit).toHaveBeenCalledTimes(1);
-    expect(releaseReasons(harness)).toEqual(['CANCELLED', 'CANCELLED', 'CANCELLED']);
+    // Segment 1 was done, 2-4 were with the vendor: 4 charged. The rest never started.
     expect(harness.speech().totalSegments).toBeGreaterThan(4);
+    expect(harness.reserveCredit).toHaveBeenCalledTimes(4);
+    expect(harness.providerSynthesize).toHaveBeenCalledTimes(4);
+    expect(harness.finalizeCredit).toHaveBeenCalledTimes(4);
+    expect(releaseReasons(harness)).toEqual([]);
+    expect(harness.speech().segments.map((segment) => segment.index)).toEqual([0, 1, 2, 3]);
     expect(harness.speech().status).toBe(SpeechJobStatus.CANCELLED);
-    expect(harness.speech().segments.map((segment) => segment.fileId)).toEqual(['file-1']);
-    await expect(harness.service.getState(USER, MESSAGE_ID)).resolves.toMatchObject({
-      status: SpeechJobStatus.CANCELLED,
-      segments: [expect.objectContaining({ index: 0, fileId: 'file-1' })],
-    });
   });
 
-  it('aborts the in-flight request when another replica sets the flag (watcher), and releases its hold', async () => {
+  it('a stop seen by the watcher leaves the vendor call running; a vendor failure after it costs nothing', async () => {
     const harness = build({ candidates: [GEMINI_ROW] });
     const gate = gateProvider(harness);
     await harness.service.start(USER, MESSAGE_ID);
     await until(() => gate.calls() === 1);
 
     await harness.replicaCancelStore().request(MESSAGE_ID, 1);
-    await until(() => gate.aborts() === 1, 400);
+    await new Promise((resolve) => setTimeout(resolve, 1_200));
+    gate.failAll();
     await jobsDone(harness);
 
     expect(harness.finalizeCredit).not.toHaveBeenCalled();
     expect(releaseReasons(harness)).toEqual(['CANCELLED']);
-    // Aborted locally once, never retried on the same or the next candidate.
+    // Never retried on the same or the next candidate.
     expect(harness.providerSynthesize).toHaveBeenCalledTimes(1);
     expect(harness.speech().status).toBe(SpeechJobStatus.CANCELLED);
+  });
+
+  it('a part we could not store after a stop costs nothing', async () => {
+    const harness = build({ candidates: [GEMINI_ROW] });
+    harness.store.mockRejectedValueOnce(
+      new BusinessException('The voice model could not read this reply.', 'TTS_FAILED', 502),
+    );
+    const gate = gateProvider(harness);
+    await harness.service.start(USER, MESSAGE_ID);
+    await until(() => gate.calls() === 1);
+    await harness.service.cancel(USER, MESSAGE_ID);
+    gate.answerAll();
+    await jobsDone(harness);
+
+    expect(harness.finalizeCredit).not.toHaveBeenCalled();
+    expect(releaseReasons(harness)).toEqual(['CANCELLED']);
   });
 
   it('a POST while the stopped job winds down answers 409; after it, a POST resumes the missing segments', async () => {
@@ -1244,7 +1277,8 @@ describe('MessageSpeechService.cancel — the owner stops a reading', () => {
     const secondRun = harness.reserveCredit.mock.calls
       .slice(4)
       .map((call) => (call[0] as { requestId: string }).requestId);
-    expect(secondRun).toHaveLength(total - 1);
+    // The four parts made and paid for in the first run are not made again.
+    expect(secondRun).toHaveLength(total - 4);
     expect(secondRun.every((id) => id.includes(':g2:'))).toBe(true);
     expect(harness.speech().status).toBe(SpeechJobStatus.READY);
     expect(harness.speech().segments[0]?.fileId).toBe('file-1');
@@ -1264,10 +1298,10 @@ describe('MessageSpeechService.cancel — the owner stops a reading', () => {
   });
 
   it('is idempotent: a second stop answers CANCELLED again and writes nothing', async () => {
-    const harness = build({ candidates: [GEMINI_ROW] });
+    const harness = build({ candidates: [GEMINI_ROW], content: LONGER_REPLY });
     const gate = gateProvider(harness);
     await harness.service.start(USER, MESSAGE_ID);
-    await until(() => gate.calls() === 1);
+    await until(() => gate.calls() === 3);
     await harness.service.cancel(USER, MESSAGE_ID);
     gate.answerAll();
     await jobsDone(harness);

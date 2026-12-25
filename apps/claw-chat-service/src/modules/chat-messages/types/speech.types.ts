@@ -61,8 +61,6 @@ export type SpeechProviderRequest = {
   /** The connector's configured base URL; null/absent → the provider's default host. */
   baseUrl?: string | null;
   maxOutputTokens: number;
-  /** The job's cancel signal: aborts the local HTTP request, never the provider's work. */
-  signal?: AbortSignal;
 };
 
 /** One piece of the speakable text, synthesised as its own provider call and hold. */
@@ -90,6 +88,8 @@ export type SpeechSynthesisInput = {
   onRateLimited?: () => void;
   /** Fires when the owner cancels the job: no new attempt starts, an in-flight one is aborted. */
   signal?: AbortSignal;
+  /** Reads the owner's stop now instead of waiting for the next watcher tick; `signal` carries the answer. */
+  refreshCancel?: () => Promise<void>;
 };
 
 export type SpeechAttemptRecord = {

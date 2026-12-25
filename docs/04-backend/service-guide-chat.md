@@ -1052,6 +1052,9 @@ canonical section below.
 
 Canonical home: the "Read aloud" section of [`apps/claw-chat-service/CLAUDE.md`](../../apps/claw-chat-service/CLAUDE.md) (it also covers the voice picker and the metrics).
 
+Stop: no new part is started; a part already with the voice provider finishes, is stored and is charged on its measured
+units. A part with no audio costs nothing (rule 37 item 20).
+
 ## Reasoning never reaches the answer (rule 56, 2026-09-25)
 
 Canonical home (the incident, `splitBufferedReasoning`, `parseOllamaChatResponse`, the

@@ -80,13 +80,29 @@ describe('FeatureUsageRepository: how a try ended (ADR-319)', () => {
   });
 
   it('counts a turn with two files once toward the hourly limit', async () => {
-    const { repository, findMany } = build();
-    findMany.mockResolvedValue([
-      { requestId: 'file:m1:0:0' },
-      { requestId: 'file:m1:1:0' },
-      { requestId: 'file:m2:0:0' },
-    ]);
+    const tx = {
+      $executeRaw: vi.fn(),
+      featureUsageRecord: {
+        count: vi.fn().mockResolvedValue(0),
+        findMany: vi
+          .fn()
+          .mockResolvedValue([
+            { requestId: 'file:m1:0:0' },
+            { requestId: 'file:m1:1:0' },
+            { requestId: 'file:m2:0:0' },
+          ]),
+        updateMany: vi.fn(),
+      },
+    };
+    const repository = new FeatureUsageRepository({
+      $transaction: (run: (client: unknown) => unknown) => run(tx),
+    } as never);
+    const claim = (limit: number) =>
+      repository.claimTryRefundPlace({ userId: 'u1', ids: ['h9'], since: new Date(), limit });
 
-    await expect(repository.countRefundedTurnsSince('u1', new Date())).resolves.toBe(2);
+    await expect(claim(2)).resolves.toBe('over');
+    expect(tx.featureUsageRecord.updateMany).not.toHaveBeenCalled();
+    await expect(claim(3)).resolves.toBe('claimed');
+    expect(tx.featureUsageRecord.updateMany).toHaveBeenCalledTimes(1);
   });
 });

@@ -1807,12 +1807,12 @@ errorCode }`. `NONE` = never read, or the stored reading is of other text.
   it is. Redis down → 503 `TTS_FAILED` and the state stays GENERATING — a stop
   that cannot reach the job is never claimed. The job (any replica) reads the
   flag before each segment, right after each provider call, and every
-  `SPEECH_JOB_CANCEL_POLL_INTERVAL_MS` = 1 s; once seen: no new segment starts,
-  in-flight provider requests are aborted LOCALLY (`AbortSignal` through
-  `httpRequest` / `httpPostBinary`; the provider may still render upstream —
-  never claimed stopped), a result that lands anyway is discarded and its hold
-  RELEASED (`CANCELLED`, log `reason=CANCELLED_BY_OWNER`), never finalized; a
-  rate-limit wait is cut short. Segments already stored stay stored and charged
+  `SPEECH_JOB_CANCEL_POLL_INTERVAL_MS` = 1 s; once seen: no new segment starts and
+  no new attempt is made. A stop is read again after each credit reserve: a part not yet sent is not sent and its
+  hold is released. A request already with the provider finishes: its
+  audio is stored, becomes playable and is charged on the measured units, never
+  more. A segment that yields no audio, or that we could not store, is RELEASED
+  (`CANCELLED` / `PROVIDER_ERROR`); a rate-limit wait is cut short. Segments already stored stay stored and charged
   (the user heard them). The job ends CANCELLED (READY if every segment had
   landed), `errorCode: null`. Job writes never replace a newer generation's
   state and never turn CANCELLED back into GENERATING. A POST while the stopped
@@ -1822,8 +1822,7 @@ errorCode }`. `NONE` = never read, or the stored reading is of other text.
   its answer replaces the cached state, so polling stops; phase `CANCELLED`
   reads `chat.speech.cancelled`. Tests: `message-speech.service.spec.ts`
   ("MessageSpeechService.cancel"), `chat-speech.controller.spec.ts`,
-  `speech-rate-limit.utility.spec.ts` (`waitMs`), `http-client.utility.spec.ts`
-  (`httpPostBinary` signal).
+  `speech-rate-limit.utility.spec.ts` (`waitMs`).
 - **Logs**: `speech: job started messageId=… generation=… segments=… kept=…`,
   `ttsAttempt {messageId, segment, provider, model, requestId, outcome, latencyMs}`,
   `ttsSegment … failed code=… stop=…`, `ttsSettlement reservationId=… outcome=…`,

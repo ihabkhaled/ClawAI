@@ -634,7 +634,8 @@ The third user is `FILE_TRANSFORM` (2026-12-22): files made without AI, no token
   (`filetry:<userMessageId>:<regenerateCounter>:<tag>`) that stores one `token_call_charges` row beside the counters.
   `POST /api/v1/internal/quota/features/refund-try` (service token) takes `{ userId, userMessageId, regenerateCounter }` and answers
   `{ state: 'REFUNDED', tokens, creditMicroUsd }`, `{ state: 'NOT_OWED' }` (a file was delivered, or the cause was not ours), `{ state: 'PENDING' }`
-  (a hold is still open, or the credit hold is) or `{ state: 'CAPPED' }` (`auth.fileTryRefundsPerHour`). It is idempotent: a repeat or a
+  (a hold is still open, or the credit hold is) or `{ state: 'CAPPED' }` (`auth.fileTryRefundsPerHour`,
+  counted under a per-user database lock; if it cannot be read the answer is `PENDING` and the background job settles it). It is idempotent: a repeat or a
   concurrent call answers the same figures and moves no money twice. The usage view (`GET /auth/me/usage`) adds `refunded` to each window. A sweeper
   finishes holds the caller could not.
 - A failed run is free, so the failures have their own cap: past `auth.fileFailuresPerHour` a reserve is refused with

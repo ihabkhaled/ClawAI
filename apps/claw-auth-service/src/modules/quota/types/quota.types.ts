@@ -405,3 +405,6 @@ export type PlatformCostRow = {
   costMicroUsd: bigint;
   occurredAt: Date;
 };
+
+/** One claim on the hourly file-try refund limit: a place was taken, the turn had one, or none is left. */
+export type TryRefundPlace = 'claimed' | 'known' | 'over';

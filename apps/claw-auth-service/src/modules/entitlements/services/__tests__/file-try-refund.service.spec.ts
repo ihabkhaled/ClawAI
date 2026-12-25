@@ -42,7 +42,11 @@ function setup({
     setTryRefundState: vi.fn(async (ids: string[], state: string) => {
       for (const hold of holds) if (ids.includes(hold.id)) hold.tryRefundState = state;
     }),
-    countRefundedTurnsSince: vi.fn(async () => refundedTurns),
+    claimTryRefundPlace: vi.fn(async ({ ids, limit }: { ids: string[]; limit: number }) => {
+      if (holds.some((hold) => ids.includes(hold.id) && hold.tryRefundState === 'DONE'))
+        return 'known';
+      return refundedTurns >= limit ? 'over' : 'claimed';
+    }),
   };
   const windowMoves: string[] = [];
   const markers = new Set<string>();
@@ -239,6 +243,18 @@ describe('FileTryRefundService', () => {
       tokens: 700,
       creditMicroUsd: 500,
     });
+  });
+
+  it('gives nothing back, and leaves the turn waiting, while the limit cannot be read', async () => {
+    const t = setup({ holds: [failedHold('SCAN_REFUSED')], charges: [charge('a', 700)] });
+    t.usage.claimTryRefundPlace.mockRejectedValueOnce(new Error('db down'));
+
+    await expect(t.service.refundTurn('u1', TURN)).resolves.toEqual({ state: 'PENDING' });
+
+    expect(t.windowMoves).toEqual([]);
+    expect(t.creditRefund.refund).not.toHaveBeenCalled();
+    expect(t.holds[0]?.tryRefundState).toBe('PENDING');
+    await expect(t.service.refundTurn('u1', TURN)).resolves.toMatchObject({ state: 'REFUNDED' });
   });
 
   it('leaves a turn with nothing charged open for the early caller and closes it for the background job', async () => {

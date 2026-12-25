@@ -557,8 +557,9 @@ Module rules are in `src/modules/quota/CLAUDE.md`; the wiring is here.
   `refunded_tokens` up). A crash between the two is repaired by the repeat: the marker is already set, the claim is not. Never edit `weighted_usage_records`.
 - **Credit:** `CreditJobRefundService.refund({ reason: 'NO_FILE' })` on the union of charge ids and the credit ledger RESERVATION request ids with the
   turn's prefix. `pending` (a hold still open) keeps the turn `PENDING`.
-- **The cap `auth.fileTryRefundsPerHour` is read, then the refund is written**: concurrent turns of one user can overshoot it by the number of turns in
-  flight, as the Threads refund cap does. Each refund is still exactly-once. Do not add a global lock without a decision.
+- **The cap `auth.fileTryRefundsPerHour`** is claimed, not read: `FeatureUsageRepository.claimTryRefundPlace` counts and marks the turn
+  (`try_refund_at` on a `PENDING` slot) in one transaction under a per-user advisory lock, so it holds across chats and replicas. If the claim
+  cannot be made, nothing is given back and the slots stay `PENDING` for the sweeper (after `fileTryRefundMaxAttempts`, settle by hand).
 - **Rollback to v1.327.x:** the change is additive (table `token_call_charges`, columns `refunded_tokens`, `release_code`, `try_refund_*`, no enum value).
   `total_tokens` stays the net figure, so an older image shows correct usage.
 - **Not covered:** the free credit-connector request count of a refunded call, translation jobs, a turn with no file hold.

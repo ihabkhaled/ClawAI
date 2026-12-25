@@ -46,10 +46,6 @@ import { looksLikeWav, pcm16ToWav, pcmSampleRate } from '../utilities/wav-audio.
  * provider's retry hint — never the text, never the key. Metering is
  * the caller's (`SpeechSynthesisManager`); this class only speaks HTTP.
  *
- * A cancelled job aborts the LOCAL request through `request.signal` (an
- * `AbortError`, reported like the deadline); the provider may still finish
- * rendering upstream — nothing here claims it stopped.
- *
  * Host: the connector's configured base URL when set (like chat completions),
  * else the provider default (`speechProviderBaseUrl`). The allowlist is
  * declared from that base, never from the finished URL.
@@ -127,7 +123,6 @@ export class SpeechProviderClient {
         body,
         timeoutMs: request.candidate.timeoutMs,
         allowedHosts: declaredHost(base),
-        signal: request.signal,
       }),
     );
     if (!response.ok) {
@@ -170,7 +165,6 @@ export class SpeechProviderClient {
         },
         timeoutMs: request.candidate.timeoutMs,
         allowedHosts: declaredHost(base),
-        signal: request.signal,
       }),
     );
     if (!response.ok && isGeminiRateLimited(response.status, response.data.error)) {

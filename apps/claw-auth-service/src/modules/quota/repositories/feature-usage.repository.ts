@@ -8,6 +8,7 @@ import {
   type HeldFeature,
   type HoldLease,
   type HoldSettlement,
+  type TryRefundPlace,
 } from '../types/quota.types';
 import { fileTryEndVerdict, type FileTryTurn, parseFileHoldKey } from '@claw/shared-types';
 import { releaseReasonOf } from '../utilities/release-reason.utility';
@@ -310,24 +311,49 @@ export class FeatureUsageRepository {
     });
   }
 
-  /** The turns one user had refunded since a moment (a turn with two files counts once). */
-  async countRefundedTurnsSince(userId: string, since: Date): Promise<number> {
-    const rows = await this.prisma.featureUsageRecord.findMany({
-      where: {
-        userId,
-        feature: { in: [...FILE_ALLOWANCE_FEATURES] },
-        tryRefundState: FileTryRefundState.DONE,
-        tryRefundAt: { gte: since },
-      },
-      select: { requestId: true },
-      take: TURN_COUNT_ROW_LIMIT,
+  /**
+   * Takes one of the user's refund places since `since` for the slots of one turn (a turn with two files takes one).
+   * The count and the mark run under one lock per user, so chats and server copies asking at the same moment cannot
+   * all get a place. A place is `tryRefundAt` set on a PENDING or DONE slot; a turn that has one keeps it.
+   */
+  claimTryRefundPlace(params: {
+    userId: string;
+    ids: readonly string[];
+    since: Date;
+    limit: number;
+  }): Promise<TryRefundPlace> {
+    const ids = [...params.ids];
+    const states = [FileTryRefundState.PENDING, FileTryRefundState.DONE];
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw(
+        Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${`file-try-refund:${params.userId}`}, 0))`,
+      );
+      const own = await tx.featureUsageRecord.count({
+        where: { id: { in: ids }, tryRefundState: { in: states }, tryRefundAt: { not: null } },
+      });
+      if (own > 0) return 'known';
+      const rows = await tx.featureUsageRecord.findMany({
+        where: {
+          userId: params.userId,
+          feature: { in: [...FILE_ALLOWANCE_FEATURES] },
+          tryRefundState: { in: states },
+          tryRefundAt: { gte: params.since },
+        },
+        select: { requestId: true },
+        take: TURN_COUNT_ROW_LIMIT,
+      });
+      const turns = new Set<string>();
+      for (const { requestId } of rows) {
+        const turn = parseFileHoldKey(requestId);
+        if (turn !== null) turns.add(`${turn.userMessageId}:${String(turn.regenerateCounter)}`);
+      }
+      if (turns.size >= params.limit) return 'over';
+      await tx.featureUsageRecord.updateMany({
+        where: { id: { in: ids } },
+        data: { tryRefundState: FileTryRefundState.PENDING, tryRefundAt: new Date() },
+      });
+      return 'claimed';
     });
-    const turns = new Set<string>();
-    for (const { requestId } of rows) {
-      const turn = parseFileHoldKey(requestId);
-      if (turn !== null) turns.add(`${turn.userMessageId}:${String(turn.regenerateCounter)}`);
-    }
-    return turns.size;
   }
 
   /** Failed slots whose model tokens are owed, left alone for the grace time and under the attempt limit. */

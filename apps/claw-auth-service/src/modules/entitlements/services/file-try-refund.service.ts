@@ -11,6 +11,7 @@ import { TokenCallChargeRepository } from '../../quota/repositories/token-call-c
 import { QuotaService } from '../../quota/services/quota.service';
 import { fileQuotaSettingDefinitions } from '../../quota/settings/file-quota.settings';
 import { FileTryRefundState } from '../../quota/enums/file-try-refund-state.enum';
+import type { TryRefundPlace } from '../../quota/types/quota.types';
 import { FileTurnVerdict } from '../../quota/enums/file-turn-verdict.enum';
 import { fileTurnVerdict } from '../../quota/utilities/file-try-turn.utility';
 import { CREDIT_LOOKBACK_MS } from '../constants/file-try-refund.constants';
@@ -63,12 +64,6 @@ export class FileTryRefundService {
     settled: boolean,
   ): Promise<FileTryRefund> {
     const ids = holds.map((hold) => hold.id);
-    const alreadyRefunded = holds.some((hold) => hold.tryRefundState === FileTryRefundState.DONE);
-    if (!alreadyRefunded && (await this.overHourlyLimit(userId))) {
-      await this.usage.setTryRefundState(ids, FileTryRefundState.CAPPED);
-      this.logger.warn(`refundTurn: capped user=${userId} turn=${turn.userMessageId}`);
-      return { state: 'CAPPED' };
-    }
     const prefix = fileTryChargePrefix(turn);
     const since = new Date(
       Math.min(...holds.map((hold) => hold.reservedAt.getTime())) - CREDIT_LOOKBACK_MS,
@@ -78,6 +73,16 @@ export class FileTryRefundService {
     if (requestIds.length === 0) {
       if (settled) await this.closeOpenHolds(holds);
       return { state: 'NOT_OWED' };
+    }
+    const place = await this.takePlace(userId, ids);
+    if (place === null) {
+      // The limit cannot be checked: the slots stay PENDING and the background job settles them later.
+      return { state: 'PENDING' };
+    }
+    if (place === 'over') {
+      await this.usage.setTryRefundState(ids, FileTryRefundState.CAPPED);
+      this.logger.warn(`refundTurn: capped user=${userId} turn=${turn.userMessageId}`);
+      return { state: 'CAPPED' };
     }
     const now = new Date();
     await this.giveBackCharges(charged, now);
@@ -126,13 +131,21 @@ export class FileTryRefundService {
       .reduce((sum, charge) => sum + charge.totalTokens, 0);
   }
 
-  private async overHourlyLimit(userId: string): Promise<boolean> {
-    const limit = this.tunables.get(fileQuotaSettingDefinitions.fileTryRefundsPerHour);
-    const done = await this.usage.countRefundedTurnsSince(
-      userId,
-      new Date(Date.now() - FILE_FAILURE_WINDOW_MS),
-    );
-    return done >= limit;
+  /** A place under `auth.fileTryRefundsPerHour`; null when it cannot be read, and then nothing is given back. */
+  private async takePlace(userId: string, ids: readonly string[]): Promise<TryRefundPlace | null> {
+    try {
+      return await this.usage.claimTryRefundPlace({
+        userId,
+        ids,
+        since: new Date(Date.now() - FILE_FAILURE_WINDOW_MS),
+        limit: this.tunables.get(fileQuotaSettingDefinitions.fileTryRefundsPerHour),
+      });
+    } catch (error: unknown) {
+      this.logger.warn(
+        `refundTurn: limit unreadable, settle later user=${userId} error=${error instanceof Error ? error.name : 'unknown'}`,
+      );
+      return null;
+    }
   }
 
   /** Stops the background job from looking again at a turn that owes nothing. */
