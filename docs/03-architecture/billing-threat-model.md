@@ -351,7 +351,7 @@ choice, never refused). A failed quota record is only logged, as in chat.
 - One subscription has one start: a repeated, late or reordered event, a plan change and a reconciliation keep it, so
   none of them can open a new month. The wallet's month only moves forward, inside the same locked gate as before.
 - Refund or chargeback then a new purchase: the use of the returned month is carried over, also across several refunds.
-  A partial refund changes nothing.
+  A partial refund changes nothing. Only the plan bought by the returned subscription ends (ADR-064).
 - A hold belongs to the paid month it was taken in; its counters live until that month ends.
 - An older release writing during a deploy or rollback cannot grant inside a paid month: the stored period key is the
   calendar month the paid month ends in.

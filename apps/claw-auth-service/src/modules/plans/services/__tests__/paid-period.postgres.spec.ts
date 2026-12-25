@@ -222,6 +222,38 @@ describe.skipIf(!ENABLED)('paid months, on a real PostgreSQL', () => {
     await expect(costNow(userId)).resolves.toBe(0n);
   });
 
+  it('ends only the plan the returned subscription bought', async () => {
+    clock('2027-05-20T08:00:00Z');
+    const userId = await createUser(stack);
+    await send(userId, 'starter', { sub: `old-${userId}` });
+    clock('2027-05-21T08:00:00Z');
+    await send(userId, 'pro', { sub: `new-${userId}` });
+    const held = async () =>
+      stack.prisma.userPlanAssignment.findFirstOrThrow({
+        where: { userId, status: 'ACTIVE' },
+        include: { plan: true },
+      });
+    for (const pattern of [
+      EventPattern.BILLING_PAYMENT_REFUNDED,
+      EventPattern.BILLING_PAYMENT_CHARGEBACK,
+    ]) {
+      clock(new Date(Date.now() + 60_000).toISOString());
+      await send(userId, 'starter', { sub: `old-${userId}`, pattern });
+      expect((await held()).sourceSubscriptionId).toBe(`new-${userId}`);
+    }
+    const returned = await stack.prisma.userPlanAssignment.findFirstOrThrow({
+      where: { userId, sourceSubscriptionId: `old-${userId}` },
+    });
+    expect(returned.paidRefundedAt).not.toBeNull();
+
+    clock(new Date(Date.now() + 60_000).toISOString());
+    await send(userId, 'pro', {
+      sub: `new-${userId}`,
+      pattern: EventPattern.BILLING_PAYMENT_REFUNDED,
+    });
+    expect((await held()).plan.slug).toBe('free');
+  });
+
   it('grants once for a repeated event and many callers at the start of a month', async () => {
     clock('2027-06-15T00:00:00Z');
     const userId = await createUser(stack);

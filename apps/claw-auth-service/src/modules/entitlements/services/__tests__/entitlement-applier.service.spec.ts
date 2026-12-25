@@ -202,4 +202,25 @@ describe('what a payment revocation may end', () => {
 
     expect(create.mock.calls[0]?.[0].data).toMatchObject({ planId: 'free' });
   });
+
+  describe.each(['billing.payment.refunded', 'billing.payment.chargeback'])('%s', (pattern) => {
+    it.each([
+      ['still has time', AFTER],
+      ['has run out', BEFORE],
+    ])('keeps a plan another subscription bought that %s', async (_name, until) => {
+      const { create, returned } = await revokeOn(pattern, 'PAID_SUBSCRIPTION', 'sub-2', until);
+
+      expect(create).not.toHaveBeenCalled();
+      expect(returned).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['its own plan', 'sub-1'],
+      ['a plan with no subscription on record', null],
+    ])('ends %s', async (_name, source) => {
+      const { create } = await revokeOn(pattern, 'PAID_SUBSCRIPTION', source);
+
+      expect(create.mock.calls[0]?.[0].data).toMatchObject({ planId: 'free' });
+    });
+  });
 });

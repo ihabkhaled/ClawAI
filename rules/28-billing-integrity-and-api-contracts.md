@@ -21,7 +21,9 @@ tests for any frontend repository that calls a changed API.
 2. **Refund entitlement policy is fixed.** A partial refund preserves paid
    access. When cumulative successful refunds equal the captured amount, paid
    access is revoked immediately and the subscription becomes `REFUNDED`. A
-   chargeback is distinct, terminal, and also revokes immediately.
+   chargeback is distinct, terminal, and also revokes immediately. Either one ends
+   only the plan its own subscription bought, never one another subscription bought
+   or a given one (ADR-064).
 3. **Refund capacity is concurrent-safe.** A committed `PENDING` refund reserves
    its amount; both the manager and PostgreSQL must reject an aggregate above
    the captured amount.

@@ -34,6 +34,10 @@ be the idempotency boundary.
   paid entitlement ends immediately.
 - A chargeback remains distinct: it moves the subscription to the terminal
   `CHARGEBACK` state and revokes entitlement immediately.
+- A refund or chargeback of one subscription ends only the plan that subscription
+  bought (owner decision, 2026-12-25). A plan another subscription bought keeps
+  running, as does a plan an administrator or a promotion gave. The returned
+  payment is still recorded against its own subscription.
 - Paymob's undocumented handling of the idempotency header is not trusted as the
   safety boundary. The committed local reservation and no-replay behavior after
   an ambiguous provider response provide the merchant-side guarantee.

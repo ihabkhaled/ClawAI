@@ -8,6 +8,7 @@ import {
 import {
   ENTITLEMENT_REVOKING_PATTERNS,
   GIVEN_GRANT_TYPES,
+  RETURNED_PAYMENT_PATTERNS,
   REVOKED_GRANT_REASON_PREFIX,
 } from '../constants/entitlement-inbox.constants';
 import { BILLING_INTERVAL_MONTHS } from '../../plans/constants/plan-interval-pricing.constants';
@@ -129,8 +130,8 @@ export function mayEndUnpaidPlan(
 }
 
 /**
- * Is the plan in force out of this revocation's reach? A given plan always is. An expiry also leaves a bought
- * plan that another subscription paid for and that still has time.
+ * Is the plan in force out of this revocation's reach? A given plan always is. A refund, chargeback or expiry
+ * also leaves a bought plan that another subscription paid for; an expiry still ends one whose time has run out.
  */
 export function isOutOfRevocationReach(
   current: Pick<
@@ -145,11 +146,19 @@ export function isOutOfRevocationReach(
   if (GIVEN_GRANT_TYPES.includes(current.grantType)) {
     return true;
   }
+  if (
+    current.grantType !== EntitlementGrantType.PAID_SUBSCRIPTION ||
+    !current.sourceSubscriptionId
+  ) {
+    return false;
+  }
+  if (input.pattern === EventPattern.BILLING_SUBSCRIPTION_EXPIRED) {
+    return !mayEndUnpaidPlan(current, input);
+  }
   return (
-    input.pattern === EventPattern.BILLING_SUBSCRIPTION_EXPIRED &&
-    current.grantType === EntitlementGrantType.PAID_SUBSCRIPTION &&
-    Boolean(current.sourceSubscriptionId) &&
-    !mayEndUnpaidPlan(current, input)
+    RETURNED_PAYMENT_PATTERNS.includes(input.pattern) &&
+    input.subscriptionId !== null &&
+    !isBoughtBy(current, input.subscriptionId)
   );
 }
 
