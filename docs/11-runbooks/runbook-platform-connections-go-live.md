@@ -296,8 +296,24 @@ look-ups; read proof). **Nothing else is ready to publish today.**
 | Sign-in refused by the same-origin rule (11) | `apify`, `close`, `descript`, `incident-io`, `mermaid-chart`, `planetscale`, `read-ai`, `semgrep`, `teamwork`, `turso`, `whimsical`                                                                            | Keep hidden until a security review changes the rule                                                                                             |
 | No verified server address (6)               | `bright-data`, `firecrawl`, `honeycomb`, `mem0`, `new-relic`, `sourcegraph`                                                                                                                                    | Find the vendor's address first                                                                                                                  |
 
-**Open gap: apps that use our own OAuth app** (Google, Slack and the six without one). A user's own server cannot use
-that app, and a draft cannot be installed even by an admin, so their proof needs the curated entry published first. A
-possible way, not tried: before publishing, set the entry's `allowedPlanSlugs` to a plan slug nobody has (admins still
-pass), prove it, then clear the list. The app is then listed for everyone but installable by admins only, so this needs
-the owner's yes.
+**Why these apps are hidden:** nobody has proven that they work.
+
+**Apps that use our own OAuth app, 2026-12-25.** A draft cannot be installed, even by an admin, so their chat proof can
+only happen after publishing. The owner's answer was to show them to everyone and try them with several plans. It was
+applied only where Connect would work for an ordinary user, and **nothing qualified**, so nothing new was published:
+
+| Apps                                                                                                                                          | Client saved on production | What it lacks before publishing                                                                                                                                                                                                                                                                        |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `gmail`, `google-calendar`, `google-chat`, `google-contacts`, `google-docs`, `google-drive`, `google-sheets`, `google-slides`, `google-tasks` | yes (`google`)             | Google's app verification. Google accepts our client and callback before sign-in, but an unverified app blocks or warns ordinary users after it, which only a person signing in can see. Also to confirm in the Google console: the APIs and their MCP services are enabled, and the publishing status |
+| `slack`                                                                                                                                       | yes (`slack`)              | The two sign-in addresses (run the script), the callback, scopes and MCP switch in the Slack app, and a Marketplace listing (Slack serves only internal or Marketplace apps)                                                                                                                           |
+| `asana`, `dropbox`, `fabric-iq`, `figma`, `hubspot`, `microsoft-365`                                                                          | no                         | The app itself                                                                                                                                                                                                                                                                                         |
+
+**Owner, at the vendor page:** in the Google console read Audience > Publishing status and start verification; in the
+Slack app do the steps of section 10. To publish Google anyway, knowing users may be blocked, name the nine slugs in
+`publish-ready`; switch one off with `PATCH /api/v1/plugins/admin/curated/<slug>/state` `{"enabled": false}`.
+
+**Plan test, 2026-12-25** (admin, Pro, Starter, Free, Unlimited; API only, no chat, no paid call): every account saw the
+same 20 catalogue entries (17 published here plus 3 built-in); `gmail`, `google-drive`, `slack`, `figma` and
+`excalidraw` answered 404 in the catalogue; installing `gmail` or `slack` answered 409 `PLUGIN_UNAVAILABLE`; installing
+`deepwiki` answered 201. GitHub Connect (Starter, Free, Unlimited) answered 200 and reached GitHub's login with the
+claw-ai.co callback; admin and Pro already had GitHub installed and were not touched. Test installs were removed.
