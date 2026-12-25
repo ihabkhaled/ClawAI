@@ -54,6 +54,8 @@ export const createVideoProjectSchema = z.object({
   assetIds: z.array(z.string().min(1).max(64)).max(ASSET_IDS_MAX).optional(),
   /** Wait for Start at any price: several answers to one message each show theirs first. */
   confirmFirst: z.boolean().optional(),
+  /** Epoch ms after which the caller no longer waits for the answer: a later project waits for Start. */
+  startBy: z.number().int().positive().optional(),
 });
 export type CreateVideoProjectDto = z.infer<typeof createVideoProjectSchema>;
 

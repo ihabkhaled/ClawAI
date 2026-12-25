@@ -6,6 +6,8 @@ export interface DirectorCharges {
   requestIds: string[];
   /** The plan-token counting of those calls, not yet run. */
   counts: Array<() => Promise<void>>;
+  /** Puts the ids on record before their paid call, so a process that dies cannot lose them. */
+  onRequest?: (requestIds: string[]) => Promise<void>;
   /** True once the story became a project, or was rejected because of what was asked. */
   keep: boolean;
 }

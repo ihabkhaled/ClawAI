@@ -21,6 +21,9 @@ export const VIDEO_ABOUT_THIS_APP_PATTERN =
 
 export const VIDEO_SERVICE_TIMEOUT_MS = 30_000;
 
+// invariant(wire): a project that may still start must be saved this long before we stop waiting for the answer.
+export const VIDEO_PROJECT_START_MARGIN_MS = 5_000;
+
 /** The shape of a video when the user names none. */
 export const DEFAULT_VIDEO_ASPECT_RATIO = '16:9';
 

@@ -66,7 +66,7 @@ export function buildDirectorModel(args: DirectorModelArgs): DirectorModelAsk | 
   return async (call) => {
     calls += 1;
     const requestId = `${VIDEO_DIRECTOR_WORKFLOW}:${run}:${String(calls)}`;
-    noteDirectorRequest(requestId);
+    await noteDirectorRequest(requestId);
     const turn: ChatMessage = {
       ...anchor,
       id: `${anchor.id}:director:${String(calls)}`,

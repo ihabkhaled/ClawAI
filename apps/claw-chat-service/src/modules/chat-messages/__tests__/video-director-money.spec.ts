@@ -149,41 +149,51 @@ describe('a video written by the user picked model: what it costs', () => {
   let stories: VideoStoryRefundManager;
   let perHour: number;
   let counterDown: boolean;
+  let abandonedAfterMs: number;
 
-  /** The real refund manager over a table kept in memory, with the registry's numbers. */
+  /** The real refund manager over a table kept in memory: a new one is a new process on the same table. */
   const storyRefunds = (): VideoStoryRefundManager => {
-    records = new Map();
+    const rows = (): VideoStoryRefundRecord[] => [...records.values()];
+    const isOpen = (id: string): boolean => records.get(id)?.state === VideoStoryRefundState.OPEN;
     const repository = {
-      add: (row: VideoStoryRefundRecord) => {
-        if (records.has(row.id)) return Promise.resolve(false);
-        records.set(row.id, { ...row });
-        return Promise.resolve(true);
+      open: (row: VideoStoryRefundRecord) => {
+        if (!records.has(row.id) || isOpen(row.id)) records.set(row.id, { ...row });
+        return Promise.resolve();
+      },
+      drop: (id: string) => {
+        if (isOpen(id)) records.delete(id);
+        return Promise.resolve();
       },
       listPending: () =>
-        Promise.resolve(
-          [...records.values()].filter((row) => row.state === VideoStoryRefundState.PENDING),
-        ),
+        Promise.resolve(rows().filter((row) => row.state === VideoStoryRefundState.PENDING)),
+      listAbandoned: (before: Date) =>
+        Promise.resolve(rows().filter((row) => isOpen(row.id) && row.createdAt < before)),
       save: (id: string, state: VideoStoryRefundState, attempts: number) => {
         records.set(id, { ...(records.get(id) as VideoStoryRefundRecord), state, attempts });
         return Promise.resolve();
       },
-      countSince: (userId: string) =>
-        Promise.resolve([...records.values()].filter((row) => row.userId === userId).length),
       // One step, as the real repository's per-user lock makes it.
       claim: (row: VideoStoryRefundRecord, _since: Date, limit: number) => {
         if (counterDown) return Promise.reject(new Error('database is down'));
-        if (records.has(row.id)) return Promise.resolve('known');
-        const had = [...records.values()].filter((other) => other.userId === row.userId).length;
-        if (had >= limit) return Promise.resolve('over');
-        records.set(row.id, { ...row });
+        if (records.has(row.id) && !isOpen(row.id)) return Promise.resolve('known');
+        const had = rows().filter((other) => other.userId === row.userId && !isOpen(other.id));
+        if (had.length >= limit) {
+          records.delete(row.id);
+          return Promise.resolve('over');
+        }
+        records.set(row.id, { ...row, state: VideoStoryRefundState.PENDING });
         return Promise.resolve('claimed');
       },
     };
-    if (counterDown) repository.countSince = () => Promise.reject(new Error('database is down'));
-    const { videoStoryRefundsPerHour, videoStoryRefundMaxAttempts } = chatSettingsRegistry.settings;
+    const {
+      videoStoryRefundsPerHour,
+      videoStoryRefundMaxAttempts,
+      videoStoryRefundAbandonedAfterMs,
+    } = chatSettingsRegistry.settings;
     const settings = {
       get: (definition: { key: string; default: number }) => {
         if (definition.key === videoStoryRefundsPerHour.key) return perHour;
+        if (definition.key === videoStoryRefundAbandonedAfterMs.key) return abandonedAfterMs;
         return definition.key === videoStoryRefundMaxAttempts.key ? 3 : definition.default;
       },
     };
@@ -194,6 +204,8 @@ describe('a video written by the user picked model: what it costs', () => {
     vi.clearAllMocks();
     perHour = 10;
     counterDown = false;
+    abandonedAfterMs = 900_000;
+    records = new Map();
     appConfigGet.mockReturnValue({
       IMAGE_SERVICE_URL: 'http://image.test',
       AUTH_SERVICE_URL: 'http://auth.test',
@@ -583,6 +595,49 @@ describe('a video written by the user picked model: what it costs', () => {
 
     expect(own.content).toContain('on top of the video price');
     expect(planner.content).not.toContain('on top of the video price');
+  });
+
+  it('leaves nothing on record for a story that is kept', async () => {
+    fakeNetwork(covered, created);
+
+    await ask();
+
+    expect(records.size).toBe(0);
+  });
+
+  it('gives a story back exactly once after the process died while writing it', async () => {
+    perHour = 3;
+    // The paid call is made and the process stops: nothing after it ever runs.
+    let paid = false;
+    vi.mocked(writeStoryboard).mockImplementationOnce(async (_request, _limits, complete) => {
+      await complete({ system: 'placeholder', user: 'placeholder', maxOutputTokens: 100 });
+      paid = true;
+      return new Promise<never>(() => undefined);
+    });
+    fakeNetwork(covered, created);
+    void ask();
+    await vi.waitFor(() => {
+      expect(paid).toBe(true);
+    });
+    const [hold] = account.reserveCredit.mock.calls.map(
+      (call) => (call[0] as { requestId: string }).requestId,
+    );
+    const restarted = storyRefunds();
+
+    await restarted.sweep();
+    expect(refunds()).toHaveLength(0); // still young enough to be running
+    abandonedAfterMs = -1;
+    await restarted.sweep();
+    await restarted.sweep();
+
+    expect(refunds().map((call) => call.body?.['requestIds'])).toEqual([[hold]]);
+    // It takes one of the hour's three places: of three more lost stories only two come back.
+    notWritten(DirectorFailure.INVALID);
+    const claims = { claim: vi.fn().mockResolvedValue(true) };
+    for (const minute of ['1', '2', '3']) {
+      await runAsChargedTurn(claims, `m1:2026-12-25T10:0${minute}:00.000Z`, ask);
+    }
+    expect(refunds()).toHaveLength(3);
   });
 
   /** Two video lanes of one send through the real Compare manager. */

@@ -27,6 +27,8 @@ import type {
   ProjectOutcome,
   ShotChange,
   ShotStored,
+  StartLimits,
+  StartOutcome,
   VideoProjectStore,
   VideoProjectWithShots,
 } from '../types/video-project-store.types';
@@ -131,18 +133,30 @@ export class VideoProjectRepository implements VideoProjectStore {
     });
   }
 
-  /** DRAFT to QUEUED, only while the quote is still valid. A second Start changes nothing. */
-  async confirmStart(id: string, userId: string, now: Date): Promise<boolean> {
-    const result = await this.prisma.videoProject.updateMany({
-      where: {
-        id,
-        userId,
-        status: VideoProjectStatus.DRAFT,
-        quoteExpiresAt: { gt: now },
-      },
-      data: { status: VideoProjectStatus.QUEUED, confirmedAt: now },
+  /**
+   * DRAFT to QUEUED, only while the quote is still valid; a second Start changes nothing. The two per-user limits
+   * are counted again here under one lock per user, so videos started at the same moment cannot all pass them.
+   */
+  confirmStart(id: string, userId: string, now: Date, limits: StartLimits): Promise<StartOutcome> {
+    const draft = { id, userId, status: VideoProjectStatus.DRAFT, quoteExpiresAt: { gt: now } };
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`video-start:${userId}`}, 0))`;
+      const project = await tx.videoProject.findFirst({ where: draft, select: { payer: true } });
+      if (project === null) return 'unchanged';
+      const active = await tx.videoProject.count({ where: this.activeOf(userId) });
+      if (active >= limits.perUserAtOnce) return 'busy';
+      if (project.payer === 'PLAN_FREE_COUNT') {
+        const used = await tx.videoProject.count({
+          where: this.freeOf(userId, limits.freeSince),
+        });
+        if (used >= limits.freePerMonth) return 'freeUsed';
+      }
+      await tx.videoProject.updateMany({
+        where: draft,
+        data: { status: VideoProjectStatus.QUEUED, confirmedAt: now },
+      });
+      return 'started';
     });
-    return result.count > 0;
   }
 
   /** One writer at a time: succeeds when nobody holds the lease, it ran out, or the caller holds it. */
@@ -429,23 +443,27 @@ export class VideoProjectRepository implements VideoProjectStore {
   }
 
   async countActiveForUser(userId: string): Promise<number> {
-    return this.prisma.videoProject.count({
-      where: { userId, status: { in: [...VIDEO_PROJECT_LEASABLE_STATUSES] } },
-    });
+    return this.prisma.videoProject.count({ where: this.activeOf(userId) });
   }
 
   /** Free monthly videos this user has used since a moment: delivered or still in the making. A failed or stopped one gives its place back. */
   async countFreeSince(userId: string, since: Date): Promise<number> {
-    return this.prisma.videoProject.count({
-      where: {
-        userId,
-        payer: 'PLAN_FREE_COUNT',
-        createdAt: { gte: since },
-        status: {
-          in: [VideoProjectStatus.QUEUED, VideoProjectStatus.RUNNING, VideoProjectStatus.COMPLETED],
-        },
+    return this.prisma.videoProject.count({ where: this.freeOf(userId, since) });
+  }
+
+  private activeOf(userId: string): Prisma.VideoProjectWhereInput {
+    return { userId, status: { in: [...VIDEO_PROJECT_LEASABLE_STATUSES] } };
+  }
+
+  private freeOf(userId: string, since: Date): Prisma.VideoProjectWhereInput {
+    return {
+      userId,
+      payer: 'PLAN_FREE_COUNT',
+      createdAt: { gte: since },
+      status: {
+        in: [VideoProjectStatus.QUEUED, VideoProjectStatus.RUNNING, VideoProjectStatus.COMPLETED],
       },
-    });
+    };
   }
 
   async countQueued(): Promise<number> {

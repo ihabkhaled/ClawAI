@@ -16,6 +16,7 @@ function build() {
     findUnique: vi.fn(),
     findFirst: vi.fn(),
     findMany: vi.fn().mockResolvedValue([]),
+    count: vi.fn().mockResolvedValue(0),
     create: vi.fn(),
     update: vi.fn(),
     updateMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -30,7 +31,9 @@ function build() {
   const prisma = {
     videoProject,
     videoShot,
-    $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn({ videoProject, videoShot })),
+    $transaction: vi.fn(async (fn: (tx: unknown) => unknown) =>
+      fn({ videoProject, videoShot, $executeRaw: vi.fn() }),
+    ),
   };
   return { repository: new VideoProjectRepository(prisma as never), videoProject, videoShot };
 }
@@ -91,15 +94,31 @@ describe('lease', () => {
 });
 
 describe('start and stop', () => {
+  const limits = { perUserAtOnce: 1, freePerMonth: 1, freeSince: new Date(0) };
+  const draft = {
+    id: 'p1',
+    userId: 'u1',
+    status: VideoProjectStatus.DRAFT,
+    quoteExpiresAt: { gt: NOW },
+  };
+
   it('starts a draft only while its quote is valid', async () => {
     const { repository, videoProject } = build();
-    await repository.confirmStart('p1', 'u1', NOW);
-    expect(videoProject.updateMany.mock.calls[0]?.[0].where).toEqual({
-      id: 'p1',
-      userId: 'u1',
-      status: VideoProjectStatus.DRAFT,
-      quoteExpiresAt: { gt: NOW },
-    });
+    videoProject.findFirst.mockResolvedValue({ payer: 'CREDIT' });
+    await expect(repository.confirmStart('p1', 'u1', NOW, limits)).resolves.toBe('started');
+    expect(videoProject.updateMany.mock.calls[0]?.[0].where).toEqual(draft);
+  });
+
+  it.each([
+    ['unchanged', null, 0],
+    ['busy', { payer: 'CREDIT' }, 1],
+    ['freeUsed', { payer: 'PLAN_FREE_COUNT' }, 0],
+  ])('answers %s and writes nothing', async (outcome, found, active) => {
+    const { repository, videoProject } = build();
+    videoProject.findFirst.mockResolvedValue(found);
+    videoProject.count.mockResolvedValueOnce(active).mockResolvedValueOnce(1);
+    await expect(repository.confirmStart('p1', 'u1', NOW, limits)).resolves.toBe(outcome);
+    expect(videoProject.updateMany).not.toHaveBeenCalled();
   });
 
   it('stops a draft at once', async () => {

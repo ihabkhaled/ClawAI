@@ -459,7 +459,11 @@ export class VideoProjectCreateService {
       settings,
     });
     const project = await this.store.create(data);
-    const start = { userId: input.userId, confirmFirst: input.request?.confirmFirst };
+    const start = {
+      userId: input.userId,
+      confirmFirst: input.request?.confirmFirst,
+      startBy: input.request?.startBy,
+    };
     return this.afterCreate(project, start, settings.confirmAboveCents);
   }
 
@@ -482,11 +486,14 @@ export class VideoProjectCreateService {
   /** A cheap or free video starts at once; a dear one, or one asked to wait, waits for the user's Start. */
   private async afterCreate(
     project: VideoProjectWithShots,
-    { userId, confirmFirst }: VideoStartRequest,
+    { userId, confirmFirst, startBy }: VideoStartRequest,
     confirmAboveCents: number,
   ): Promise<CreateResult> {
+    // Nobody is shown a card for a video that lands after the caller gave up, so it costs nothing by itself.
+    const late = startBy !== undefined && this.clock().getTime() > startBy;
     const waits =
       confirmFirst === true ||
+      late ||
       (project.payer !== 'PLAN_FREE_COUNT' &&
         needsStartPress(project.quotedMicroUsd, confirmAboveCents));
     if (project.status === VideoProjectStatus.DRAFT && !waits) {

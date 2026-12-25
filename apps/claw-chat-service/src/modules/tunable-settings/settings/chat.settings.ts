@@ -123,6 +123,20 @@ export const chatSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
     danger: SettingDanger.Caution,
     failMode: SettingFailMode.Default,
   }),
+  videoStoryRefundAbandonedAfterMs: defineSetting({
+    key: 'chat.videoStoryRefundAbandonedAfterMs',
+    type: SettingType.Int,
+    default: 900_000,
+    min: 300_000,
+    max: 3_300_000,
+    unit: 'ms',
+    description:
+      'How long a video story may stay unsettled before chat-service treats its writer as dead and gives it back. Keep it above the longest story run.',
+    group: 'Credit',
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
   videoStoryRefundRetryIntervalMs: defineSetting({
     key: 'chat.videoStoryRefundRetryIntervalMs',
     type: SettingType.Int,

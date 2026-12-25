@@ -117,7 +117,14 @@ export class VideoProjectLifecycleService {
     await this.assertPayerAllows(userId, project);
     if (project.payer === 'PLAN_FREE_COUNT')
       await this.assertFreePlace(userId, settings.freePerMonth, now);
-    await this.store.confirmStart(id, userId, now);
+    // The checks above answer early; this one decides, when several Starts arrive together.
+    const outcome = await this.store.confirmStart(id, userId, now, {
+      perUserAtOnce: settings.perUserAtOnce,
+      freePerMonth: settings.freePerMonth,
+      freeSince: startOfUtcMonth(now),
+    });
+    if (outcome === 'busy') throw this.alreadyRunning();
+    if (outcome === 'freeUsed') throw this.freeVideoUsed();
     const fresh = await this.require(userId, id);
     this.worker.kick(id);
     return this.view(fresh);
@@ -167,11 +174,7 @@ export class VideoProjectLifecycleService {
 
   private async assertRoom(userId: string, perUser: number, queueLimit: number): Promise<void> {
     if ((await this.store.countActiveForUser(userId)) >= perUser) {
-      throw new BusinessException(
-        'A video of yours is already being made',
-        VIDEO_PROJECT_ERRORS.ALREADY_RUNNING,
-        HttpStatus.CONFLICT,
-      );
+      throw this.alreadyRunning();
     }
     if ((await this.store.countQueued()) >= queueLimit) {
       throw new BusinessException(
@@ -186,7 +189,19 @@ export class VideoProjectLifecycleService {
   private async assertFreePlace(userId: string, perMonth: number, now: Date): Promise<void> {
     const used = await this.store.countFreeSince(userId, startOfUtcMonth(now));
     if (used < perMonth) return;
-    throw new BusinessException(
+    throw this.freeVideoUsed();
+  }
+
+  private alreadyRunning(): BusinessException {
+    return new BusinessException(
+      'A video of yours is already being made',
+      VIDEO_PROJECT_ERRORS.ALREADY_RUNNING,
+      HttpStatus.CONFLICT,
+    );
+  }
+
+  private freeVideoUsed(): BusinessException {
+    return new BusinessException(
       "This month's free video is already used",
       VIDEO_PROJECT_ERRORS.NOT_ON_PLAN,
       HttpStatus.FORBIDDEN,

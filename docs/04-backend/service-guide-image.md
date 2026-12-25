@@ -659,7 +659,10 @@ chat-service release, or no voice maker). No voice row, hold or charge. A speech
 `GET internal/video-projects/director-limits` takes an optional `userId` and answers `voiceIncluded`.
 
 `GET internal/video-projects/by-key?userId=&idempotencyKey=` (service token) answers `{ projectId? }`: chat asks it when a
-create call got no answer.
+create call got no answer. A create naming `startBy` that lands after it waits for Start at any price.
+
+**Start limits.** `VideoProjectRepository.confirmStart` counts the videos at once per user and the free videos of the
+month again under one database lock per user, so Starts that arrive together cannot pass them.
 
 **Preflight (2026-12-25).** `POST internal/video-projects/preflight` (service token) takes `userId`, `look`, `shape`, `height?`,
 `seconds`, `longestSeconds`, `voice`, `music` and saves nothing. `refusal`: the create refusals that need no story, priced on the

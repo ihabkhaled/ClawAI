@@ -144,6 +144,7 @@ model VideoStoryRefund {
 }
 
 enum VideoStoryRefundState {
+  OPEN
   PENDING
   DONE
   FAILED

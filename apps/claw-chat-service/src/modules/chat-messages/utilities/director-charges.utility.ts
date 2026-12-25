@@ -4,8 +4,8 @@ import type { DirectorCharges } from '../types/director-charges.types';
 
 const storage = new AsyncLocalStorage<DirectorCharges>();
 
-export function newDirectorCharges(): DirectorCharges {
-  return { requestIds: [], counts: [], keep: false };
+export function newDirectorCharges(onRequest?: DirectorCharges['onRequest']): DirectorCharges {
+  return { requestIds: [], counts: [], keep: false, ...(onRequest ? { onRequest } : {}) };
 }
 
 /** Runs the writing of a story: what it bills is noted on `charges`. */
@@ -13,8 +13,12 @@ export function holdDirectorCharges<T>(charges: DirectorCharges, work: () => T):
   return storage.run(charges, work);
 }
 
-export function noteDirectorRequest(requestId: string): void {
-  storage.getStore()?.requestIds.push(requestId);
+/** Call and await it before the paid call it names. */
+export async function noteDirectorRequest(requestId: string): Promise<void> {
+  const charges = storage.getStore();
+  if (charges === undefined) return;
+  charges.requestIds.push(requestId);
+  await charges.onRequest?.(charges.requestIds);
 }
 
 /** Counts plan tokens now, or later when the call is a story that may still come to nothing. */

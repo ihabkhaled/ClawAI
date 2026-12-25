@@ -81,13 +81,24 @@ export interface ShotStored {
  * it in memory, so the state machine is tested without a database. Every state change is a compare-and-set: it
  * answers false when the row was not in a state that may make that move.
  */
+/** The per-user limits a Start is admitted under. */
+export interface StartLimits {
+  perUserAtOnce: number;
+  freePerMonth: number;
+  /** Free videos are counted from here: the start of the month. */
+  freeSince: Date;
+}
+
+/** `unchanged` = not a draft with a valid price any more, so another Start already dealt with it. */
+export type StartOutcome = 'started' | 'unchanged' | 'busy' | 'freeUsed';
+
 export interface VideoProjectStore {
   create(data: NewProject): Promise<VideoProjectWithShots>;
   findByIdForUser(id: string, userId: string): Promise<VideoProjectWithShots | null>;
   findById(id: string): Promise<VideoProjectWithShots | null>;
   findByKey(userId: string, key: string): Promise<VideoProjectWithShots | null>;
   listForUser(userId: string, take: number, afterId?: string): Promise<VideoProject[]>;
-  confirmStart(id: string, userId: string, now: Date): Promise<boolean>;
+  confirmStart(id: string, userId: string, now: Date, limits: StartLimits): Promise<StartOutcome>;
   requestStop(id: string, userId: string, now: Date): Promise<boolean>;
   claimLease(id: string, owner: string, now: Date, ttlSeconds: number): Promise<boolean>;
   renewLease(id: string, owner: string, now: Date, ttlSeconds: number): Promise<boolean>;

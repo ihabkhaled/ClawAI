@@ -383,6 +383,8 @@ describe('VideoProjectCreateService, the price', () => {
   it.each([
     ['starts a cheap video at once', {}, 1],
     ['waits for Start when asked to, however cheap', { confirmFirst: true }, 0],
+    ['waits for Start when the caller has stopped waiting', { startBy: NOW.getTime() - 1 }, 0],
+    ['starts within the caller wait', { startBy: NOW.getTime() + 1_000 }, 1],
   ])('%s', async (_name, asked, starts) => {
     const parts = build({ free: false });
     parts.money.account.mockResolvedValue({ isFreePlan: false, canBuy: true });

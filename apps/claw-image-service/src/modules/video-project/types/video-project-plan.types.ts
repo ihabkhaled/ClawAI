@@ -69,10 +69,11 @@ export interface CreateVideoRequest {
   storyboard: unknown;
   assetIds?: string[];
   confirmFirst?: boolean;
+  startBy?: number;
 }
 
 /** What starting a new project reads of its request. */
-export type VideoStartRequest = Pick<CreateVideoRequest, 'userId' | 'confirmFirst'>;
+export type VideoStartRequest = Pick<CreateVideoRequest, 'userId' | 'confirmFirst' | 'startBy'>;
 
 /** What deciding who may make a video reads of a request: no story yet. */
 /** The paid audio of a video, priced on its own. */

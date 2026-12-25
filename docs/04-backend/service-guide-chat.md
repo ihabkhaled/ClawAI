@@ -2750,6 +2750,8 @@ the money goes through the same hold and settle as the model call. Files: `modul
 - **Sources and trust.** Vendor sources are sanitised (http/https only, bounded, control characters removed, deduped, capped by
   `chat.vendorToolMaxSources`) and stored in `metadata.vendorTools`. Page text the vendor fetched is outside text: the message
   gets `outsideTextUsed: true` and `vendorTools` is in `PLUGIN_OUTSIDE_TEXT_KEYS`, so the next turn starts tainted (no "Always" write).
+- **Charging off.** There is no hold, so after the answer the vendor's fee for the calls it reported is sent to auth
+  `platform-cost` and counts toward the monthly money limit. With charging on only the settlement counts it.
 - **Settings** (group "Vendor tools"): `chat.vendorToolsEnabled`, `vendorToolsFreePlanEnabled`, `vendorWebSearchEnabled`,
   `vendorCodeExecutionEnabled`, `vendorWebSearchesPerAnswer` (3), `vendorCodeRunsPerAnswer` (2), `vendorToolResultTokensPerUse`,
   `vendorToolMaxSources`, `vendorWebFetchMaxContentTokens`.
@@ -2824,9 +2826,14 @@ said "I cannot generate video files" while the clip was being filmed.
 - **A refund that gets no answer** stays `PENDING` in `video_story_refunds` and is sent again with the same hold ids every
   `chat.videoStoryRefundRetryIntervalMs`, at most `chat.videoStoryRefundMaxAttempts` times; then it is `FAILED`, logged, and
   settled by hand. auth-service books a hold once, so a repeat moves no money twice.
+- **A process that dies while writing.** The ids are written to `video_story_refunds` as `OPEN` before each paid
+  director call. A kept story deletes the row; a lost one turns it into `PENDING` under the limit's lock. A row still
+  `OPEN` after `chat.videoStoryRefundAbandonedAfterMs` (default 15 minutes) is taken up by the same sweep, counted
+  against the limit like any lost story.
 - **A create that gets no answer.** The project may exist, so no single clip is made. Chat asks
   `GET internal/video-projects/by-key?userId=&idempotencyKey=` and shows that card; if none is found the reply says it could
-  not confirm the video and the story is treated as lost.
+  not confirm the video and the story is treated as lost. The create call names `startBy`, so a project saved after
+  chat stopped waiting never starts by itself.
 - **The writing is outside the card price.** When the user's own model wrote the story, the reply says it is charged like a
   chat message on top of the video price.
 - **What the drawn-video prompt asks for.** Show the subject: name the concrete thing in each heading (the worker picks a picture from those

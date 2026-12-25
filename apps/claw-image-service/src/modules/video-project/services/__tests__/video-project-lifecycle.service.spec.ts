@@ -35,7 +35,7 @@ function build(row: ReturnType<typeof projectRow> | null = projectRow(), setting
     countActiveForUser: vi.fn(async () => 0),
     countQueued: vi.fn(async () => 0),
     countFreeSince: vi.fn(async () => 0),
-    confirmStart: vi.fn(async () => true),
+    confirmStart: vi.fn(async () => 'started'),
     requestStop: vi.fn(async () => undefined),
     queuePositionOf: vi.fn(async () => 1),
   };
@@ -221,5 +221,18 @@ describe('VideoProjectLifecycleService', () => {
     } as never);
     await service.start('owner', 'p1');
     expect(store.confirmStart).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('VideoProjectLifecycleService, a Start that lost the race', () => {
+  it.each([
+    ['busy', 'VIDEO_ALREADY_RUNNING'],
+    ['freeUsed', 'VIDEO_NOT_ON_PLAN'],
+  ])('says why when the store answers %s', async (outcome, code) => {
+    const { service, store, worker } = build();
+    store.confirmStart.mockResolvedValue(outcome as never);
+
+    await expect(service.start('owner', 'p1')).rejects.toMatchObject({ code });
+    expect(worker.kick).not.toHaveBeenCalled();
   });
 });

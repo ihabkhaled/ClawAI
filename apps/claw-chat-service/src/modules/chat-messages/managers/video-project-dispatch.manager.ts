@@ -27,7 +27,10 @@ import {
   VIDEO_PROJECT_PROMPT_CARD_CHARS,
   VIDEO_PROJECT_REFUSAL_REPLY,
 } from '../constants/video-project-dispatch.constants';
-import { VIDEO_SERVICE_TIMEOUT_MS } from '../constants/video-generation.constants';
+import {
+  VIDEO_PROJECT_START_MARGIN_MS,
+  VIDEO_SERVICE_TIMEOUT_MS,
+} from '../constants/video-generation.constants';
 import { MediaGenerationState } from '../enums/media-generation-state.enum';
 import { ContentPrecheckSurface } from '../enums/content-precheck-surface.enum';
 import { MediaKind } from '../enums/media-kind.enum';
@@ -184,7 +187,9 @@ export class VideoProjectDispatchManager {
     if (clearance.refusal !== undefined) {
       return this.declined(turn, look, askedFilmed, clearance.refusal);
     }
-    const charges = newDirectorCharges();
+    const charges = newDirectorCharges((ids) =>
+      Promise.resolve(this.stories?.open(turn.input.userId, ids)),
+    );
     let result: VideoProjectAttempt | undefined;
     let notGivenBack = false;
     try {
@@ -200,6 +205,7 @@ export class VideoProjectDispatchManager {
    * charged and counted like any answer, and true says the reply must say so.
    */
   private async settle(userId: string, charges: DirectorCharges): Promise<boolean> {
+    if (charges.keep) await this.stories?.keep(charges.requestIds);
     const givenBack = charges.keep || (await this.stories?.refund(userId, charges.requestIds));
     const notGivenBack = givenBack === false;
     if (notGivenBack) charges.keep = true;
@@ -487,6 +493,8 @@ export class VideoProjectDispatchManager {
           music: media.music ?? false,
           captions: voice,
           storyboard,
+          // Past this nobody is waiting, so the project must not start and charge without its card.
+          startBy: Date.now() + VIDEO_SERVICE_TIMEOUT_MS - VIDEO_PROJECT_START_MARGIN_MS,
         },
         timeoutMs: VIDEO_SERVICE_TIMEOUT_MS,
       });
