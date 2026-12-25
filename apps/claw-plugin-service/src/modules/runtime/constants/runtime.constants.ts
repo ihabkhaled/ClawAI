@@ -20,6 +20,15 @@ export const ARGS_PREVIEW_MAX_ITEMS = 10;
 export const REDACTED = '[redacted]';
 export const SENSITIVE_KEY_PATTERN = /pass|secret|token|key|auth|credential|cookie|session/i;
 export const LONG_TOKEN_PATTERN = /[A-Za-z0-9_-]{32,}/g;
+// invariant(security): the only argument names the consent card shows despite the two rules above, so a person can
+// see what they approve. A name is matched exactly and the whole value must have the identifier's shape.
+export const VISIBLE_IDENTIFIER_ARGS: ReadonlyMap<string, RegExp> = new Map([
+  ['issueIdOrKey', /^(?:[A-Za-z]\w{1,9}-\d{1,10}|\d{1,18})$/],
+  ['issueKey', /^[A-Za-z]\w{1,9}-\d{1,10}$/],
+  ['projectIdOrKey', /^(?:[A-Z][A-Z0-9_]{1,9}|\d{1,18})$/],
+  ['projectKey', /^[A-Z][A-Z0-9_]{1,9}$/],
+  ['cloudId', /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i],
+]);
 
 export const RESULT_FENCE_TAG = 'tool_result';
 export const RESULT_FENCE_ESCAPE = /<\s{0,8}\/?\s{0,8}tool_result/gi;

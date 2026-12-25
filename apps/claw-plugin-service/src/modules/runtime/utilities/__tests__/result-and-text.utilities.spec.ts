@@ -146,6 +146,36 @@ describe('hashArguments and buildArgsPreview', () => {
     expect(preview).toContain('[redacted]');
   });
 
+  it('shows the Jira identifiers a person needs to approve a call, at any depth', () => {
+    const args = {
+      cloudId: '00000000-1111-2222-3333-444444444444',
+      issueIdOrKey: 'SCRUM-4',
+      issueKey: 'scrum-12',
+      projectIdOrKey: 10_001,
+      nested: { projectKey: 'SCRUM' },
+    };
+
+    expect(buildArgsPreview(args)).toBe(JSON.stringify(args));
+  });
+
+  it('keeps a secret hidden under a field named key, or under an identifier name', () => {
+    const preview = buildArgsPreview({
+      key: 'hunter2',
+      apiKey: 'SCRUM-4',
+      issueIdOrKey: 'correct horse battery',
+      issueKey: 'p4ss!word-1',
+      projectKey: 'hunter2',
+      projectIdOrKey: { value: 'nested-value' },
+      IssueIdOrKey: 'SCRUM-7',
+      cloudId: 'not-a-uuid-but-a-long-credential-value-000000',
+      other: '00000000-1111-2222-3333-444444444444',
+    });
+
+    expect(Object.values(JSON.parse(preview) as Record<string, unknown>)).toEqual(
+      Array.from({ length: 9 }, () => '[redacted]'),
+    );
+  });
+
   it('caps the preview at 512 characters and long strings at 120', () => {
     const preview = buildArgsPreview({
       body: 'x'.repeat(5000),
