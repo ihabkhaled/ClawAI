@@ -1,5 +1,6 @@
 import { runtimeStartSchema } from '../runtime-v2.dto';
 import { runtimeStartCarrierMetadata } from '../../utilities/runtime-v2-start-carriers.utility';
+import { storedResearchRequest } from '../../utilities/runtime-v2-research.utility';
 import { readRunCarriers } from '../../utilities/runtime-v2-run-carriers.utility';
 
 const hash = `sha256:${'a'.repeat(64)}`;
@@ -58,6 +59,25 @@ describe('a chat question whose client can show a permission card', () => {
   it('is refused for anything but a chat question', () => {
     expect(
       runtimeStartSchema.safeParse({ ...start, readOnly: true, approvalCards: true }).success,
+    ).toBe(false);
+  });
+});
+
+describe('a run started by another run (a sub-agent)', () => {
+  it('stores the parent thread and hands it to the research step', () => {
+    const parsed = runtimeStartSchema.parse({
+      ...start,
+      readOnly: true,
+      researchMode: 'AUTO',
+      parentThreadId: 'thread-000009',
+    });
+    const metadata = runtimeStartCarrierMetadata(parsed, parsed.researchMode);
+    expect(storedResearchRequest(metadata)).toMatchObject({ parentThreadId: 'thread-000009' });
+  });
+
+  it('refuses a parent thread id that is not an id', () => {
+    expect(
+      runtimeStartSchema.safeParse({ ...start, readOnly: true, parentThreadId: '../x y' }).success,
     ).toBe(false);
   });
 });

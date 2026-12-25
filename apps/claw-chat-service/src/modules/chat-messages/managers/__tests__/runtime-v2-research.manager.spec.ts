@@ -72,6 +72,7 @@ function world(
     { hasResearchAccess } as never,
     { append } as never,
     { getController, register, release } as never,
+    { findById: vi.fn() } as never,
     options.runStop as never,
     { report } as never,
   );

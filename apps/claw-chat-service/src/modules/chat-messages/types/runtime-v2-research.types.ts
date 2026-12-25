@@ -6,8 +6,8 @@ import type { ChatMessagesService } from '../services/chat-messages.service';
  */
 export type RuntimeV2ResearchRunner = Pick<
   ChatMessagesService,
-  'runResearchForIntent' | 'buildResearchMetadata'
-> & { keepsOffTheWeb: ChatMessagesService['keepsOffTheWeb'] };
+  'runResearchForIntent' | 'buildResearchMetadata' | 'keepsOffTheWeb'
+>;
 
 /**
  * What a run's research ended as; stored on its first user message so it never runs twice. `withheld`: the run can

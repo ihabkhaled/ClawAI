@@ -24,6 +24,8 @@ export type UserMessageMetadata = {
   readOnly?: true;
   /** Runtime V2 start only: a plain question, which gets what a chat turn gets. */
   chatTurn?: true;
+  /** The thread of the run that started this one (a sub-agent); its connected-app hold applies here too. */
+  parentThreadId?: string;
   approvalCards?: true;
   /** The language the app was shown in when this was sent; the answer uses it when the words show none. */
   appLanguage?: string;

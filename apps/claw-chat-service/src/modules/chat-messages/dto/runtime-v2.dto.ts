@@ -361,6 +361,9 @@ export const runtimeStartSchema = z
     readOnly: z.boolean().optional(),
     // A plain question a person typed: it gets what chat gives a turn (connected apps, files, media).
     chatTurn: z.boolean().optional(),
+    // The thread of the run that started this one (a sub-agent). It can only narrow: AUTO research stays off the
+    // web whenever that thread's turn would.
+    parentThreadId: z.string().regex(RUNTIME_V2_ID_PATTERN).optional(),
     // The client shows a permission card, so a change in a connected app may pause on one. Chat questions only.
     approvalCards: z.boolean().optional(),
   })

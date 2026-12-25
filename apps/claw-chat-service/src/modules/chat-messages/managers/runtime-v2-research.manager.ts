@@ -5,11 +5,13 @@ import { NarrationKind } from '../../../common/enums/narration-kind.enum';
 import { ResearchMode } from '../../../common/enums/research-mode.enum';
 import { RuntimeRunStoppedException } from '../../../common/errors';
 import { detectPromptUrls } from '../../../common/utilities/prompt-url.utility';
-import type { Prisma } from '../../../generated/prisma';
+import { MessageRole, type Prisma } from '../../../generated/prisma';
+import { ChatThreadsRepository } from '../../chat-threads/repositories/chat-threads.repository';
 import {
   RUNTIME_V2_RESEARCH_CALLER,
   RUNTIME_V2_RESEARCH_RUNNER,
 } from '../constants/runtime-v2-research.constants';
+import { THREAD_HISTORY_FETCH_LIMIT } from '../../../common/constants';
 import { ChatMessagesRepository } from '../repositories/chat-messages.repository';
 import { RuntimeV2Store } from '../repositories/runtime-v2.store';
 import { AccessControlService } from '../services/access-control.service';
@@ -54,6 +56,7 @@ export class RuntimeV2ResearchManager {
     private readonly access: AccessControlService,
     private readonly narration: NarrationService,
     private readonly cancellation: StreamCancellationService,
+    private readonly threads: ChatThreadsRepository,
     @Optional() private readonly runStop?: RuntimeV2RunStopService,
     @Optional() private readonly pastedLinks?: PastedLinkAbuseService,
   ) {}
@@ -111,12 +114,7 @@ export class RuntimeV2ResearchManager {
       // AUTO alone, as normal chat: a connected app's words never go to web search. A link is still opened.
       const linksOnly =
         request.mode === ResearchMode.AUTO &&
-        (await this.runner().keepsOffTheWeb(
-          binding.ownerId,
-          binding.threadId,
-          pluginRefsFor(undefined, metadata),
-          intent,
-        ));
+        (await this.isHeldOffTheWeb(binding, request, intent, metadata));
       if (linksOnly && detectPromptUrls(intent).length === 0) {
         return { outcome: 'not-needed', run: null };
       }
@@ -152,6 +150,33 @@ export class RuntimeV2ResearchManager {
       );
       return { outcome: 'failed', run: null };
     }
+  }
+
+  /** Held by its own words, or, for a sub-agent, by the run that started it: its task text may name no app. */
+  private async isHeldOffTheWeb(
+    binding: RuntimeV2BoundInput,
+    request: RuntimeV2ResearchRequest,
+    intent: string,
+    metadata: unknown,
+  ): Promise<boolean> {
+    const { ownerId, threadId } = binding;
+    const refs = pluginRefsFor(undefined, metadata);
+    if (await this.runner().keepsOffTheWeb(ownerId, threadId, refs, intent)) return true;
+    const parent = request.parentThreadId;
+    return parent !== undefined && this.isParentHeldOffTheWeb(ownerId, parent);
+  }
+
+  /** A parent thread that is not the owner's is never read, and holds: the field can only narrow a run. */
+  private async isParentHeldOffTheWeb(ownerId: string, threadId: string): Promise<boolean> {
+    if ((await this.threads.findById(threadId))?.userId !== ownerId) return true;
+    const newestFirst = await this.messages.findRecentByThreadId(
+      threadId,
+      THREAD_HISTORY_FETCH_LIMIT,
+    );
+    const asked = newestFirst.find((message) => message.role === MessageRole.USER);
+    if (asked === undefined) return false;
+    const refs = pluginRefsFor(undefined, asked.metadata);
+    return this.runner().keepsOffTheWeb(ownerId, threadId, refs, asked.content);
   }
 
   /**

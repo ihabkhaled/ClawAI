@@ -27,16 +27,25 @@ const manual = { routingMode: 'MANUAL_MODEL' } as never;
 
 type World = { orchestrate: Mock; updateMetadata: Mock; append: Mock; run: () => Promise<void> };
 
-function world(
-  content: string,
-  options: { mode?: ResearchMode; history?: unknown[]; metadata?: object } = {},
-): World {
+type WorldOptions = {
+  mode?: ResearchMode;
+  history?: unknown[];
+  metadata?: object;
+  /** The parent run's thread, newest message first, and who owns it. */
+  parent?: { owner?: string; messages: unknown[] };
+};
+
+function world(content: string, options: WorldOptions = {}): World {
   const orchestrate = vi.fn().mockResolvedValue(null);
   const runner = Object.assign(Object.create(ChatMessagesService.prototype), {
     logger: { log: vi.fn(), warn: vi.fn() },
     platformNeed: { connected: vi.fn(async () => [GITHUB, ATLASSIAN]) },
     // Newest first, as the repository returns it.
-    chatMessagesRepository: { findRecentByThreadId: vi.fn(async () => options.history ?? []) },
+    chatMessagesRepository: {
+      findRecentByThreadId: vi.fn(async (threadId: string) =>
+        threadId === 'thread_parent' ? (options.parent?.messages ?? []) : (options.history ?? []),
+      ),
+    },
     accessControlService: { hasResearchAccess: vi.fn(async () => true) },
     researchOrchestrator: { run: orchestrate, confirmsPlatformQuestion: vi.fn() },
     attachmentDigest: vi.fn(async () => ''),
@@ -57,11 +66,13 @@ function world(
         },
       }),
       updateMetadata,
+      findRecentByThreadId: vi.fn(async () => options.parent?.messages ?? []),
     } as never,
     { hasRunEnded: vi.fn().mockResolvedValue(false) } as never,
     { hasResearchAccess: vi.fn().mockResolvedValue(true) } as never,
     { append } as never,
     { getController: vi.fn(), register: vi.fn(), release: vi.fn() } as never,
+    { findById: vi.fn(async () => ({ userId: options.parent?.owner ?? 'owner_1' })) } as never,
   );
   return {
     orchestrate,
@@ -140,6 +151,43 @@ describe('agent AUTO research and a connected app', () => {
       expect.objectContaining({ intent: 'what is the newest Node release?' }),
     );
     expect(w.orchestrate.mock.calls[0]?.[0]).not.toHaveProperty('linksOnly');
+  });
+
+  const child = { metadata: { parentThreadId: 'thread_parent' } };
+  const ask = (content: string): unknown => ({ role: 'USER', content, metadata: {} });
+
+  it('holds a sub-agent task that names no app while its parent run is held', async () => {
+    const w = world('list the open items about billing', {
+      ...child,
+      parent: { messages: [ask('plan the Jira sprint')] },
+    });
+
+    await w.run();
+
+    expect(w.orchestrate).not.toHaveBeenCalled();
+    expect(w.updateMetadata.mock.calls[0]?.[1]).toMatchObject({ runtimeV2Research: 'not-needed' });
+  });
+
+  it('researches a sub-agent task whose parent run is about no app', async () => {
+    const w = world('list the open items about billing', {
+      ...child,
+      parent: { messages: [ask('what is new in Node?')] },
+    });
+
+    await w.run();
+
+    expect(w.orchestrate).toHaveBeenCalledTimes(1);
+  });
+
+  it('holds when the named parent thread belongs to someone else, without reading it', async () => {
+    const w = world('what is new in Node?', {
+      ...child,
+      parent: { owner: 'owner_2', messages: [ask('what is new in Node?')] },
+    });
+
+    await w.run();
+
+    expect(w.orchestrate).not.toHaveBeenCalled();
   });
 
   it('leaves an explicit Search by the user alone', async () => {

@@ -1346,7 +1346,7 @@ export class ChatMessagesService implements OnModuleInit {
    * around the link are as private. The planner that picks the app runs only after routing, so research cannot wait
    * for its verdict.
    */
-  private async keepsOffTheWeb(
+  async keepsOffTheWeb(
     userId: string,
     threadId: string | undefined,
     pluginRefs: readonly PluginRef[] | undefined,

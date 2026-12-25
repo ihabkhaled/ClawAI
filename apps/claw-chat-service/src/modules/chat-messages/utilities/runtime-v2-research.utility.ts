@@ -28,10 +28,12 @@ export function storedResearchRequest(metadata: unknown): RuntimeV2ResearchReque
   if (!HOSTED_MODES.has(mode)) return null;
   const providerId = stored['researchProviderId'];
   const fileIds = stored['fileIds'];
+  const parentThreadId = stored['parentThreadId'];
   return {
     mode: mode as ResearchMode,
     readOnly: stored['readOnly'] === true,
     ...(typeof providerId === 'string' ? { providerId } : {}),
+    ...(typeof parentThreadId === 'string' ? { parentThreadId } : {}),
     ...(Array.isArray(fileIds)
       ? { fileIds: fileIds.filter((id): id is string => typeof id === 'string') }
       : {}),

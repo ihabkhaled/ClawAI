@@ -46,10 +46,14 @@ your own repository or ticket) could go to a search vendor. **After:** the run a
 (`keepsOffTheWeb`): an app named or mentioned with @, your own work in it, or a follow-up to an answer that used an app.
 Then nothing is searched; a link you wrote is still opened, and only the link is sent. An explicit Search is unchanged.
 A search the model only promises is never run by an agent run. A sub-agent is a run of its own with a fresh history, so
-only its task text is checked: a task that names neither the app nor your work in it is searched as usual.
+its task text alone may name neither the app nor your work in it. A run start may therefore carry
+`parentThreadId`, the thread of the run that started it: if the last question there is held, this run is held too. The
+field only narrows: a thread that is not yours is never read and holds the run. Without it, only the task text is
+checked. **No shipped client sends it yet** (the extension sends no research mode for a sub-agent, so nothing of ours
+reaches this today). A server without the field refuses a start that carries it, so the server ships first.
 If the app list does not answer, the run is not held back (same as normal chat).
 
-Test: `runtime-v2-research.connected-app.spec.ts`.
+Tests: `runtime-v2-research.connected-app.spec.ts`, `runtime-v2-chat-turn.dto.spec.ts`.
 
 ## Runs with no tool (cases 9 and 10, untrusted workspaces)
 
