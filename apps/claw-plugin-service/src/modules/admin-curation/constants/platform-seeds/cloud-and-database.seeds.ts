@@ -16,14 +16,15 @@ export const CLOUD_AND_DATABASE_PLATFORM_SEEDS: readonly PlatformSeed[] = [
     url: 'https://knowledge-mcp.global.api.aws',
     signIn: { kind: 'none' },
     sourceUrl: 'https://awslabs.github.io/mcp/servers/aws-knowledge-mcp-server',
-    checkedOn: '2026-12-23',
-    // READ tools: names and read-only wording from https://awslabs.github.io/mcp/servers/aws-knowledge-mcp-server.
+    checkedOn: '2026-12-25',
+    // READ tools: the five tools https://awslabs.github.io/mcp/servers/aws-knowledge-mcp-server lists (documentation
+    // look-ups). The server answers each name with an `aws___` prefix and marks it read-only (tools/list, 2026-12-25).
     readTools: [
-      'search_documentation',
-      'read_documentation',
-      'list_regions',
-      'get_regional_availability',
-      'retrieve_skill',
+      'aws___search_documentation',
+      'aws___read_documentation',
+      'aws___list_regions',
+      'aws___get_regional_availability',
+      'aws___retrieve_skill',
     ],
   },
   {

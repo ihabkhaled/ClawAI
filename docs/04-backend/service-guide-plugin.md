@@ -441,6 +441,9 @@ Settings (admin-editable, seeded): `consent.askBeforeRead` (true), `platforms.bu
 - **Discovery cache write (L2).** `OAuthDiscoveryRepository.replaceIfUnchanged` updates only where the sealed value is still the one that was read, so two processes cannot overwrite each other. The loser's dynamically registered client stays orphaned at the vendor.
 - **Readiness (L3).** A platform the seed says needs an admin app (`platformAppModeOf`: the seed decides, then the manifest) is not self-serve until an admin app exists, even if its manifest says `discovery`.
 - **Curated READ tools (M7).** `readTools` in the seeds lists tool names taken from the vendor's own public page (cited in a comment above each list). Only tools that page calls read or read-only are listed (the Exa, Tavily and Notion pages describe reading but never say "read-only"; their seed comments say a person judged them, and `clickup_get_brain_upload`, whose page gives no description, was dropped); `outsideReadTools` names the listed tools that hand an address or text to a third party (see the outbound-text rule); a name with a delete, send, pay or post word still classifies as WRITE or DESTRUCTIVE whatever the list says. GitHub comes from the official repository's tool snapshots (`readOnlyHint: true`); the Atlassian entry also covers Bitbucket, which the same server serves. A platform with no such page stays with no READ tool (Slack, Sentry, Linear, the Google Workspace servers, Canva, Cloudflare, Postman and about 120 more).
+- **Names as the server answers them (2026-12-25).** A `readTools` name must match the name in the server's own tool list exactly. AWS Knowledge
+  answers every name with an `aws___` prefix; the seed had the bare names, so all five asked. Fixed in the seed. An entry
+  already published keeps the risk stored in its manifest until it is published again.
 
 ## OAuth sign-in (2026-12-10)
 

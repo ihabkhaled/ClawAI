@@ -222,6 +222,17 @@ describe('platform seeds (data)', () => {
     }
   });
 
+  it('lists the AWS Knowledge READ tools under the names its server answers with', () => {
+    // tools/list on the public endpoint, 2026-12-25: every name carries the aws___ prefix.
+    expect(PLATFORM_SEED_BY_SLUG.get('aws-knowledge')?.readTools).toEqual([
+      'aws___search_documentation',
+      'aws___read_documentation',
+      'aws___list_regions',
+      'aws___get_regional_availability',
+      'aws___retrieve_skill',
+    ]);
+  });
+
   it('declares which READ tools hand an address or text to a party other than the platform (N3)', () => {
     for (const seed of PLATFORM_SEEDS) {
       const read = seed.readTools ?? [];
@@ -403,7 +414,7 @@ describe('PlatformSeederService', () => {
   it('soft-fails: a database error is logged, not thrown, at boot', async () => {
     const { seeder, repository } = build();
     repository.findBySlug = () => Promise.reject(new Error('db down'));
-    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(vi.fn());
 
     await expect(seeder.onModuleInit()).resolves.toBeUndefined();
   });

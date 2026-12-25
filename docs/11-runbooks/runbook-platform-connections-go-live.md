@@ -256,5 +256,16 @@ Proof, per-app state and code faults: [the live check record](../qa-evidence/202
   drawio, imagekit-devtools, squarespace (read only, no tool buys) and structurizr passed and were published. excalidraw
   and tldraw failed: their drawing only appears in the vendor's own widget, which chat does not show. Keep both drafts.
   Never publish either on a release that still offers widget-only tools to the model.
+- **Where a sign-in starts, checked 2026-12-25 without signing in** (callback
+  `https://claw-ai.co/api/v1/plugins/oauth/callback`). Google accepts it (a wrong one is refused before sign-in). Slack,
+  Figma, Bitbucket and ClickUp show their login before checking anything, so nothing is proven there. GitLab answered with
+  a bot check. ClickUp's MCP server refuses our ClickUp app's client id: it issues its own on registration.
+- **Slack needs two places.** In the Slack app: turn on the MCP server (Agents), add the callback under OAuth and
+  Permissions > Redirect URLs, add the user scopes of the seed. In ClawAI: the two addresses
+  `https://slack.com/oauth/v2_user/authorize` and `https://slack.com/api/oauth.v2.user.access` on the `slack` app; the
+  admin screen has no fields for them, so use the script's `authorizeUrl` and `tokenUrl`. Slack lets only internal or
+  Marketplace apps use its server, so "everyone" needs a Marketplace listing.
+- **Google** also needs each Workspace MCP service enabled, and "Use this client for an AI-powered agent" ticked on the
+  OAuth client. **Figma** admits only clients in its MCP catalog (there is a waitlist).
 - **Slack cannot connect yet** (fault 4). Microsoft 365, Fabric IQ, HubSpot, Figma, Dropbox and Asana have no OAuth app.
   Google waits for app verification.
