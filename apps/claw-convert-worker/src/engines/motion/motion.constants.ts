@@ -149,3 +149,6 @@ export const BITS_PER_BYTE = 8;
 export const BITS_PER_KILOBIT = 1000;
 export const MS_PER_SECOND = 1000;
 export const PERCENT = 100;
+
+// invariant(math): the colour font of the worker image; an emoji of a scene is set with it
+export const EMOJI_FONT = 'Noto Color Emoji';

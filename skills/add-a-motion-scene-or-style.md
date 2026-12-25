@@ -85,5 +85,6 @@ A model never writes code, a path, a link or ffmpeg text.
 1. Add the name to `ArtName` (`apps/claw-convert-worker/src/engines/motion/scenes/scene.enums.ts`); a more particular name goes earlier.
 2. Draw it in `art-drawings.constants.ts` (400 by 400, our own vectors only; scrolling strips repeat every `amount` units) and add its words
    in all 13 languages to `art-keywords.constants.ts`.
-3. Add the same name to `MOTION_ICONS` in `apps/claw-chat-service/src/modules/video-director/constants/video-director.constants.ts`.
+3. A subject with no drawing needs nothing: the director names one emoji per scene (`icon`). Add a drawing only for a richer, moving one
+   chosen from words.
 4. Run `art.spec.ts`, then render and **look** at it (rule 65); measure a 60 s render, each moving piece is one more ffmpeg input.

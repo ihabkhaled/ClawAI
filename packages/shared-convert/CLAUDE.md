@@ -25,3 +25,4 @@ Everything a service needs to call the convert worker, and the worker needs to a
   `isHeavyEngine`: their own queue (`convert.heavy.concurrency`), and their job limits come from `convert.heavy.*` (`jobLimitsFor`), including
   `heavyMaxInputFiles` for `prepareJob`. Their switches are `convert.motion.enabled` and `convert.assemble.enabled`. The matrix rows are
   `explicit` (`packages/shared-types/src/file/matrix/compose.ts`): only file-service's compose route asks for them.
+  A scene's optional `icon` is one emoji (`MOTION_ICON_PATTERN`): anything else is dropped, never a reason to refuse the board.

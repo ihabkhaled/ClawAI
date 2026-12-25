@@ -16,6 +16,7 @@ import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
 import {
   type CreateVideoProjectDto,
   createVideoProjectSchema,
+  directorLimitsQuerySchema,
   type LinkVideoProjectMessageDto,
   linkVideoProjectMessageSchema,
   type OwnerQueryDto,
@@ -41,8 +42,10 @@ export class InternalVideoProjectController {
 
   @Public()
   @Get('director-limits')
-  directorLimits(): DirectorLimitsAnswer {
-    return this.limits.read();
+  directorLimits(
+    @Query(new ZodValidationPipe(directorLimitsQuerySchema)) query: Partial<OwnerQueryDto>,
+  ): Promise<DirectorLimitsAnswer> {
+    return this.limits.read(query.userId);
   }
 
   @Public()

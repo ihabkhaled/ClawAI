@@ -109,7 +109,8 @@ export function drawScene(scene: SceneInput, context: SceneContext): SceneDrawin
     return { ctx, part: drawer(ctx, cased) };
   };
   // The words keep the room beside (or under) the illustration; kinds that hold pictures or data keep it all.
-  const art = ART_KINDS.has(scene.kind) ? artOf(scene, context.subject) : undefined;
+  const picture = context.picture === undefined ? artOf(scene, undefined) : context.picture;
+  const art = ART_KINDS.has(scene.kind) ? (picture ?? undefined) : undefined;
   const split = art === undefined ? undefined : splitForArt(frame, rtl);
   const beside = split === undefined ? undefined : layout(split.safe);
   // Words come first: an illustration that would cut them or make them tiny is left out.

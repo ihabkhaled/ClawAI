@@ -2745,6 +2745,11 @@
         "source": "apps/claw-image-service/src/modules/audio-generation/controllers/internal-audio-speech-chain.controller.ts"
       },
       {
+        "method": "POST",
+        "route": "/internal/content-check",
+        "source": "apps/claw-image-service/src/modules/content-safety/controllers/internal-content-check.controller.ts"
+      },
+      {
         "method": "GET",
         "route": "/internal/images/:generationId",
         "source": "apps/claw-image-service/src/modules/image-generation/controllers/internal-image.controller.ts"
@@ -6488,5 +6493,5 @@
     ]
   },
   "generated": true,
-  "total": 1288
+  "total": 1289
 }

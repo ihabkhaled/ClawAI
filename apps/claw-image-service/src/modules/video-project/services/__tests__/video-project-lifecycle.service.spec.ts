@@ -17,6 +17,7 @@ function projectRow(overrides: Record<string, unknown> = {}) {
     userId: 'owner',
     status: VideoProjectStatus.DRAFT,
     payer: 'CREDIT',
+    quotedMicroUsd: 100,
     quoteExpiresAt: new Date(NOW.getTime() + 60_000),
     confirmedAt: null,
     shots: [],
@@ -131,6 +132,26 @@ describe('VideoProjectLifecycleService', () => {
     expect(poor.store.confirmStart).not.toHaveBeenCalled();
   });
 
+  it('refuses Start when the price is more than the wallet holds, and starts when it is not', async () => {
+    const row = projectRow({ payer: 'CREDIT', quotedMicroUsd: 500_000 });
+    const short = build(row);
+    short.money.account.mockResolvedValueOnce({
+      isFreePlan: false,
+      canBuy: true,
+      availableMicroUsd: 499_999,
+    } as never);
+    await expect(short.service.start('owner', 'p1')).rejects.toMatchObject({ status: 402 });
+    expect(short.store.confirmStart).not.toHaveBeenCalled();
+    const enough = build(row);
+    enough.money.account.mockResolvedValueOnce({
+      isFreePlan: false,
+      canBuy: true,
+      availableMicroUsd: 500_000,
+    } as never);
+    await enough.service.start('owner', 'p1');
+    expect(enough.store.confirmStart).toHaveBeenCalledTimes(1);
+  });
+
   it('refuses a second free video in the month', async () => {
     const free = build(projectRow({ payer: 'PLAN_FREE_COUNT' }));
     free.store.countFreeSince.mockResolvedValueOnce(1);
@@ -172,5 +193,33 @@ describe('VideoProjectLifecycleService', () => {
     const { service, store } = build(projectRow({ payer: 'PLAN_FREE_COUNT', kind: 'FILMED' }));
     await expect(service.start('owner', 'p1')).rejects.toMatchObject({ status: 403 });
     expect(store.confirmStart).not.toHaveBeenCalled();
+  });
+
+  it('refuses a filmed draft once the plan can no longer film, with bought credit or without', async () => {
+    for (const account of [
+      { isFreePlan: false, canBuy: true, filmedBlocked: true },
+      { isFreePlan: true, canBuy: false },
+    ]) {
+      const { service, money, planGate, store } = build(projectRow({ kind: 'FILMED' }));
+      money.account.mockResolvedValueOnce(account);
+      await expect(service.start('owner', 'p1')).rejects.toMatchObject({
+        code: 'VIDEO_NOT_ON_PLAN',
+        status: 403,
+        message: 'A filmed video is not part of the free plan',
+      });
+      expect(planGate.assertCanGenerate).not.toHaveBeenCalled();
+      expect(store.confirmStart).not.toHaveBeenCalled();
+    }
+  });
+
+  it('starts a drawn draft of a Free account that bought credit', async () => {
+    const { service, money, store } = build(projectRow({ kind: 'DRAWN' }));
+    money.account.mockResolvedValueOnce({
+      isFreePlan: false,
+      canBuy: true,
+      filmedBlocked: true,
+    } as never);
+    await service.start('owner', 'p1');
+    expect(store.confirmStart).toHaveBeenCalledTimes(1);
   });
 });

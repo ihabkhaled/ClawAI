@@ -1,4 +1,4 @@
-export { subjectOf } from './art.utility';
+export { picturesOf } from './art-plan.utility';
 export { drawScene, KIND_DRAWERS } from './draw-scene';
 export { SCENE_KINDS, SCENE_SHAPES, SCENE_STYLES } from './scene.constants';
 export {

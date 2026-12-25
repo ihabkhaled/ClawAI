@@ -66,7 +66,7 @@
     },
     "claw-convert-worker": {
       "runner": "vitest",
-      "testFiles": 55
+      "testFiles": 56
     },
     "claw-file-generation-service": {
       "runner": "vitest",
@@ -86,7 +86,7 @@
     },
     "claw-image-service": {
       "runner": "vitest",
-      "testFiles": 126
+      "testFiles": 130
     },
     "claw-incident-service": {
       "runner": "vitest",
@@ -146,5 +146,5 @@
     }
   },
   "generated": true,
-  "total": 5531
+  "total": 5536
 }

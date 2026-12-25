@@ -94,6 +94,15 @@ describe('toProjectView', () => {
     expect(view.videoFileId).toBe('final');
   });
 
+  it('carries the stored voice notice instead of a voice step, and none for an older project', () => {
+    const old = project([clip]);
+    expect(toProjectView(old, null).notice).toBeUndefined();
+    const spec = { ...(old.spec as object), voiceText: null, voiceNotice: 'voiceNotMade' };
+    const view = toProjectView(project([clip], { spec }), null);
+    expect(view.notice).toBe('voiceNotMade');
+    expect(stepOf(view, 'voice')).toBeUndefined();
+  });
+
   it('shows a step that was never asked for as skipped, and a stopped one as skipped too', () => {
     const stopped = row(VideoShotKind.MUSIC, 'music', VideoShotStatus.SKIPPED, 'STOPPED');
     const view = toProjectView(project([clip, stopped]), null);

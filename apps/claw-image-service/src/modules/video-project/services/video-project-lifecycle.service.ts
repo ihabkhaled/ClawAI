@@ -22,9 +22,10 @@ import type { FilmedBoard, StoredVideoPlan } from '../types/video-project-plan.t
 import type { VideoSettingsReader } from '../types/video-project-settings.types';
 import type { VideoProjectStore, VideoProjectWithShots } from '../types/video-project-store.types';
 import type { VideoProjectView } from '../types/video-project-view.types';
-import type { VideoMoneyPort } from '../types/video-ports.types';
+import type { VideoAccount, VideoMoneyPort } from '../types/video-ports.types';
 import { buildCaptions, toWebVtt } from '../utilities/video-project-captions.utility';
 import { narrationLines } from '../utilities/video-project-plan.utility';
+import { canPayFor } from '../utilities/video-project-money.utility';
 import { startOfUtcMonth } from '../utilities/video-project-day.utility';
 import { isTerminalProject } from '../utilities/video-project-transitions.utility';
 import { toProjectView } from '../utilities/video-project-view.utility';
@@ -113,8 +114,7 @@ export class VideoProjectLifecycleService {
       );
     }
     await this.assertRoom(userId, settings.perUserAtOnce, settings.queueLimit);
-    await this.assertPlanAllows(userId, project);
-    if (project.payer === 'CREDIT') await this.assertCanPay(userId);
+    await this.assertPayerAllows(userId, project);
     if (project.payer === 'PLAN_FREE_COUNT')
       await this.assertFreePlace(userId, settings.freePerMonth, now);
     await this.store.confirmStart(id, userId, now);
@@ -124,21 +124,45 @@ export class VideoProjectLifecycleService {
   }
 
   /**
-   * The plan check of a direct call (chat's check is a courtesy). A filmed video is never the free monthly one; every
-   * other video needs the media plan feature of its owner. The free drawn video is the plan's own allowance.
+   * Every payer check of creation again, on Start: the plan, the credit and what may be filmed can all have changed
+   * since the quote. The free drawn video is the plan's own allowance; a filmed video is never the free one.
    */
-  private async assertPlanAllows(userId: string, project: VideoProjectWithShots): Promise<void> {
+  private async assertPayerAllows(userId: string, project: VideoProjectWithShots): Promise<void> {
+    const isFilmed = project.kind === VideoProjectKind.FILMED;
     if (project.payer === 'PLAN_FREE_COUNT') {
-      if (project.kind === VideoProjectKind.FILMED) {
-        throw new BusinessException(
-          'A filmed video is not part of the free plan',
-          VIDEO_PROJECT_ERRORS.NOT_ON_PLAN,
-          HttpStatus.FORBIDDEN,
-        );
-      }
+      if (isFilmed) throw this.filmedNotOnPlan();
       return;
     }
-    await this.planGate.assertCanGenerate(userId);
+    const account = await this.accountOf(userId);
+    if (isFilmed && (account.isFreePlan || account.filmedBlocked === true))
+      throw this.filmedNotOnPlan();
+    if (!account.isFreePlan) await this.planGate.assertCanGenerate(userId);
+    if (canPayFor(account, Number(project.quotedMicroUsd))) return;
+    throw new BusinessException(
+      'Add credit to make this video',
+      VIDEO_PROJECT_ERRORS.NO_CREDIT,
+      HttpStatus.PAYMENT_REQUIRED,
+    );
+  }
+
+  private filmedNotOnPlan(): BusinessException {
+    return new BusinessException(
+      'A filmed video is not part of the free plan',
+      VIDEO_PROJECT_ERRORS.NOT_ON_PLAN,
+      HttpStatus.FORBIDDEN,
+    );
+  }
+
+  private async accountOf(userId: string): Promise<VideoAccount> {
+    try {
+      return await this.money.account(userId);
+    } catch {
+      throw new BusinessException(
+        'Prices are not available right now. Nothing was charged.',
+        VIDEO_PROJECT_ERRORS.MONEY_UNAVAILABLE,
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
+    }
   }
 
   private async assertRoom(userId: string, perUser: number, queueLimit: number): Promise<void> {
@@ -166,24 +190,6 @@ export class VideoProjectLifecycleService {
       "This month's free video is already used",
       VIDEO_PROJECT_ERRORS.NOT_ON_PLAN,
       HttpStatus.FORBIDDEN,
-    );
-  }
-
-  private async assertCanPay(userId: string): Promise<void> {
-    try {
-      const account = await this.money.account(userId);
-      if (account.canBuy) return;
-    } catch {
-      throw new BusinessException(
-        'Prices are not available right now. Nothing was charged.',
-        VIDEO_PROJECT_ERRORS.MONEY_UNAVAILABLE,
-        HttpStatus.SERVICE_UNAVAILABLE,
-      );
-    }
-    throw new BusinessException(
-      'Add credit to make this video',
-      VIDEO_PROJECT_ERRORS.NO_CREDIT,
-      HttpStatus.PAYMENT_REQUIRED,
     );
   }
 

@@ -55,7 +55,7 @@ export async function runMotionJob(
     size,
     fps,
     digits: deps.digitsOf(spec.scenes, spec.language),
-    subject: deps.subjectOf(spec.scenes),
+    pictures: deps.picturesOf(spec.scenes),
     deadline:
       startedAt + Math.min(settings.renderTimeoutSeconds * MS_PER_SECOND, job.limits.timeoutMs),
   };

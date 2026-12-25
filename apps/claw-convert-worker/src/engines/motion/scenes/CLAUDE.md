@@ -21,6 +21,8 @@ transparent full-frame SVG layers (one per movable part: heading, each list row,
 - Add a scene kind: a drawer in a `draw-*.scenes.ts`, then a line in `KIND_DRAWERS` (`draw-scene.ts`) and `SCENE_KINDS`.
 - **Words first**: the illustration is dropped when the text would be cut, shrunk past its floor or set under `ART_MIN_TEXT_UNITS`.
 - **Sensitive words** (`art-sensitive.constants.ts`, 13 languages): no illustration. Add to it whenever in doubt.
+- **The picture of a scene** (`art-plan.utility.ts`, `picturesOf`): the scene's `icon` (one emoji, set by the engine with the colour
+  font, `ArtPart.glyph`), else the strongest drawing its own words name, else the video's subject. One picture never stands for two
+  headings; a scene that would repeat one shows words alone. No special cases per subject.
 - **Illustrations**: add a name to `ArtName`, its drawing to `art-drawings.constants.ts` (400 by 400) and its words to
-  `art-keywords.constants.ts` (all 13 languages; narrow words, a wrong picture is worse than none). The director's list
-  (`MOTION_ICONS` in chat-service `video-director`) has the same names. Look at every card before shipping (`__tests__/art.spec.ts` checks form only).
+  `art-keywords.constants.ts` (all 13 languages; narrow words, a wrong picture is worse than none). Look at every card before shipping (`__tests__/art.spec.ts` checks form only).

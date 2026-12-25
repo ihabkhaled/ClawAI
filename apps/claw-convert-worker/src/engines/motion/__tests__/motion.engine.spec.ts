@@ -32,7 +32,7 @@ const DEPS: MotionDeps = {
   introColour: () => '#101820',
   entranceLook: () => ({ enterSec: 0.4, staggerSec: 0.1, slide: 0.04 }),
   digitsOf: () => 'latn',
-  subjectOf: () => undefined,
+  picturesOf: () => new Map<string, string>(),
   localise: (text) => text,
 };
 

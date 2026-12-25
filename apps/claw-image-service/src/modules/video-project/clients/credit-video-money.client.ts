@@ -9,7 +9,7 @@ import { z } from 'zod';
 
 import { AppConfig } from '../../../app/config/app.config';
 import { IMAGE_PROVIDER_CONNECTORS, VIDEO_PROVIDER_CONNECTORS } from '../../../common/constants';
-import { buildInterServiceAuthHeader, httpPost } from '@common/utilities';
+import { buildInterServiceAuthHeader, httpGet, httpPost } from '@common/utilities';
 import type {
   MediaPriceItem,
   MoneyQuote,
@@ -32,6 +32,11 @@ import { MediaSettingsService } from '../../tunable-settings/services/media-sett
 // invariant(wire): the free plan's slug (packages/shared-constants PLAN_SLUG_FREE).
 const FREE_PLAN_SLUG = 'free';
 const JOB_REFUND_ROUTE = '/api/v1/internal/credit/job-refund';
+const WALLET_ROUTE = '/api/v1/internal/credit/wallet';
+
+const walletAnswer = z.object({
+  availableMicroUsd: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+});
 
 const refundAnswer = z.object({
   pending: z.boolean(),
@@ -77,10 +82,32 @@ export class CreditVideoMoneyClient implements VideoMoneyPort {
     }
   }
 
+  /**
+   * Who is asking, and what they can spend. `hasPaygCredit` is false for everyone while metering is off (nothing can
+   * be charged), so a paid plan's credit is read from the wallet itself, which answers the same with metering on or
+   * off. A wallet that cannot be read throws: nothing is guessed.
+   */
   async account(userId: string): Promise<VideoAccount> {
     const ent = await this.entitlements.getEntitlements(userId);
-    const hasCredit = ent.isAdmin || ent.hasPaygCredit === true;
-    return { isFreePlan: ent.plan?.slug === FREE_PLAN_SLUG && !hasCredit, canBuy: hasCredit };
+    if (ent.isAdmin) return { isFreePlan: false, canBuy: true };
+    const onFreePlan = ent.plan?.slug === FREE_PLAN_SLUG;
+    if (onFreePlan && ent.hasPaygCredit !== true) return { isFreePlan: true, canBuy: false };
+    const availableMicroUsd = await this.walletAvailableMicroUsd(userId);
+    return {
+      isFreePlan: false,
+      canBuy: availableMicroUsd > 0,
+      availableMicroUsd,
+      // Filmed video is never part of Free, also when the account bought credit.
+      ...(onFreePlan ? { filmedBlocked: true } : {}),
+    };
+  }
+
+  private async walletAvailableMicroUsd(userId: string): Promise<number> {
+    const raw = await httpGet<unknown>(
+      `${AppConfig.get().AUTH_SERVICE_URL}${WALLET_ROUTE}/${encodeURIComponent(userId)}`,
+      { headers: { Authorization: buildInterServiceAuthHeader() } },
+    );
+    return walletAnswer.parse(raw).availableMicroUsd;
   }
 
   async refundHolds(input: {

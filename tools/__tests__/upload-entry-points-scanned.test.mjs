@@ -465,6 +465,15 @@ const ALLOW_LIST = new Map([
   ],
   // ----- bytes that arrive already cleared by file-service, or never become files -----
   [
+    'apps/claw-image-service/src/modules/content-safety/dto/content-check.dto.ts',
+    {
+      scanSite: FILES_SERVICE,
+      needle: 'runSecurityChecks',
+      reason:
+        'internal/content-check (service token): the same attachment pictures as internal/images/generate, read back from file-service by id (scanned when stored); only the content judge reads them, nothing is stored',
+    },
+  ],
+  [
     'apps/claw-image-service/src/modules/image-generation/dto/generate-image.dto.ts',
     {
       scanSite: FILES_SERVICE,

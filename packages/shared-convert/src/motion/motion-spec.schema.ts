@@ -13,6 +13,7 @@ import {
   MOTION_CHART_VALUE_ABS_MAX,
   MOTION_FPS,
   MOTION_HEIGHTS,
+  MOTION_ICON_PATTERN,
   MOTION_ID_PATTERN,
   MOTION_LANGUAGE_PATTERN,
   MOTION_MAX_ITEM_LETTERS,
@@ -95,6 +96,8 @@ export const motionSceneSchema = z
     assetId: assetId.optional(),
     move: z.enum(MotionMove),
     say: sceneText.optional(),
+    // The emoji that shows the scene's own subject. A wrong one is dropped, never a reason to lose the video.
+    icon: z.string().regex(MOTION_ICON_PATTERN).optional().catch(undefined),
   })
   .refine((scene) => sceneHasWhatItNeeds(scene.kind, scene), {
     message: 'scene lacks what its kind needs',

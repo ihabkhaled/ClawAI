@@ -30,6 +30,9 @@ export interface FilmedBoard {
   shots: FilmedShotPlan[];
 }
 
+/** Why a video that was asked with a voice has none; the card says it (`videoProject.notices.*`). */
+export type VideoVoiceNotice = 'voiceNotInFreeVideo' | 'voiceNotMade';
+
 /** What a project keeps in its `spec` column: the checked storyboard and what was quoted for it. */
 export interface StoredVideoPlan {
   version: 1;
@@ -40,6 +43,8 @@ export interface StoredVideoPlan {
   /** What each unit costs us by `ref`: the platform's cost book. Never shown to a user. */
   vendorLines: Record<string, number>;
   voiceText: string | null;
+  /** Absent on older projects and when the video has the voice that was asked for. */
+  voiceNotice?: VideoVoiceNotice;
   musicPrompt: string | null;
 }
 
@@ -102,6 +107,10 @@ export interface BuildPlanInput {
   board: FilmedBoard | MotionSpec;
   wantedHeight: number;
   voice: boolean;
+  /** A voice was asked and the plan allows one, whether or not there are lines to speak. */
+  voiceAsked?: boolean;
+  /** A reason already known: the plan leaves the voice out, or the video is made again. */
+  voiceNotice?: VideoVoiceNotice | undefined;
   music: boolean;
   /** How many drawn text scenes get a generated picture at most; absent or 0 means none. */
   pictures?: number;
@@ -132,9 +141,12 @@ export interface SaveProjectInput {
 export interface PayerRefusalInput {
   isFreeVideo: boolean;
   isFreePlan: boolean;
-  canBuy: boolean;
+  account: { canBuy: boolean; availableMicroUsd?: number };
   look: VideoLook;
   seconds: number;
   priceMicro: number;
   userId: string;
 }
+
+/** What a create request gets besides its pictures and shots, decided before the plan is built. */
+export type VideoExtras = Pick<BuildPlanInput, 'voice' | 'voiceAsked' | 'voiceNotice' | 'music'>;

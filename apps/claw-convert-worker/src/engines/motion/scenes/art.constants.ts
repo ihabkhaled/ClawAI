@@ -35,6 +35,15 @@ export const ART_SPACE = {
   squareShare: 0.42,
 } as const;
 
+// invariant(math): where an emoji sits on the 400 by 400 card, how far it floats and how long one float takes
+export const EMOJI_CARD = {
+  sky: ['#BFE4FF', '#EAF7FF'],
+  ground: '<ellipse cx="200" cy="344" rx="112" ry="18" fill="#1B2350" fill-opacity="0.14"/>',
+  box: [88, 76, 224, 224],
+  bob: 10,
+  periodSec: 3.2,
+} as const;
+
 // invariant(math): the illustrations are square
 export const ART_ASPECT = 1;
 export const ART_GAP_UNITS = 5;

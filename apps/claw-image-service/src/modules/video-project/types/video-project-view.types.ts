@@ -1,3 +1,5 @@
+import type { VideoVoiceNotice } from './video-project-plan.types';
+
 /**
  * The card's own words (apps/claw-frontend/src/types/video-project.types.ts and src/enums/video-project.enum.ts).
  * The values are the card's enum VALUES, so the hook needs no map. Keep them in step with that file.
@@ -34,6 +36,8 @@ export interface VideoProjectView {
   queuePosition: number | null;
   price: { micros: number; isEstimate: boolean } | null;
   errorCode: CardErrorCode | null;
+  /** Why the video has no voice although one was asked for. */
+  notice?: VideoVoiceNotice;
   final: { height: number; seconds: number } | null;
   captionsLanguage?: string;
   /** Extra, ignored by the card. */

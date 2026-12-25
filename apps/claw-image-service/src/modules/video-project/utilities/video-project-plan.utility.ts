@@ -123,6 +123,9 @@ export function buildPlan(input: BuildPlanInput): BuiltPlan {
   const lines = narrationLines(input.board);
   const narration = input.voice && lines.length > 0 ? lines.join(' ') : null;
   const position = rows.length;
+  const voiceNotice =
+    input.voiceNotice ??
+    (input.voiceAsked === true && narration === null ? 'voiceNotMade' : undefined);
   if (narration !== null) {
     rows.push({
       sceneId: VOICE_SCENE_ID,
@@ -153,6 +156,7 @@ export function buildPlan(input: BuildPlanInput): BuiltPlan {
       units,
       vendorLines: {},
       voiceText: narration,
+      ...(voiceNotice === undefined ? {} : { voiceNotice }),
       musicPrompt,
     },
     rows,

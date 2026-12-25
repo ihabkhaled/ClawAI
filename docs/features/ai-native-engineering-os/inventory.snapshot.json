@@ -2772,6 +2772,11 @@
           "source": "apps/claw-image-service/src/modules/audio-generation/controllers/internal-audio-speech-chain.controller.ts"
         },
         {
+          "method": "POST",
+          "route": "/internal/content-check",
+          "source": "apps/claw-image-service/src/modules/content-safety/controllers/internal-content-check.controller.ts"
+        },
+        {
           "method": "GET",
           "route": "/internal/images/:generationId",
           "source": "apps/claw-image-service/src/modules/image-generation/controllers/internal-image.controller.ts"
@@ -11942,7 +11947,7 @@
           "file": "skills/add-a-media-generation-provider.md"
         },
         {
-          "bytes": 6628,
+          "bytes": 6654,
           "file": "skills/add-a-motion-scene-or-style.md"
         },
         {
@@ -15786,7 +15791,7 @@
       },
       "claw-convert-worker": {
         "runner": "vitest",
-        "testFiles": 55
+        "testFiles": 56
       },
       "claw-file-generation-service": {
         "runner": "vitest",
@@ -15806,7 +15811,7 @@
       },
       "claw-image-service": {
         "runner": "vitest",
-        "testFiles": 126
+        "testFiles": 130
       },
       "claw-incident-service": {
         "runner": "vitest",
@@ -16930,7 +16935,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 74,
-    "endpointCount": 1288,
+    "endpointCount": 1289,
     "envVarCount": 439,
     "eventCount": 200,
     "frontendRouteCount": 230,
@@ -16942,7 +16947,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5531,
+    "totalTestFiles": 5536,
     "workspaceCount": 36
   }
 }

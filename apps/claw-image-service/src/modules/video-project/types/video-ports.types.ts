@@ -53,8 +53,12 @@ export type MoneyQuote =
 export interface VideoAccount {
   /** On the Free plan with no credit: gets the monthly platform-paid drawn video. */
   isFreePlan: boolean;
-  /** Has pay-as-you-go credit, or is an admin: may buy a filmed video. */
+  /** Has credit to spend, or is an admin: may buy a filmed video. */
   canBuy: boolean;
+  /** What the wallet can spend now; absent for an administrator (nothing to run out of). */
+  availableMicroUsd?: number;
+  /** On the Free plan with bought credit: may pay for a drawn video, never a filmed one. */
+  filmedBlocked?: boolean;
 }
 
 export interface VideoMoneyPort {

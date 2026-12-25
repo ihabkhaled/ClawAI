@@ -1,7 +1,6 @@
 import type { SCENE_KINDS, SCENE_SHAPES, SCENE_STYLES } from './scene.constants';
 import type {
   ArtMotion,
-  ArtName,
   ChartKind,
   PictureFit,
   SceneDecor,
@@ -28,7 +27,7 @@ export interface SceneInput {
   readonly value?: unknown;
   readonly chart?: unknown;
   readonly assetId?: string | undefined;
-  /** The name of a built-in illustration; anything else is ignored. */
+  /** One emoji, or the name of a built-in illustration; anything else is ignored. */
   readonly icon?: unknown;
 }
 
@@ -46,8 +45,8 @@ export interface SceneContext {
   readonly bottomReserve?: number | undefined;
   /** The digit system of the whole video; found from this scene's own text when not given. */
   readonly digits?: DigitSystem | undefined;
-  /** What the whole video is about, for a scene whose own words name nothing. */
-  readonly subject?: ArtName | undefined;
+  /** The picture chosen for this scene from the whole video (null: none). Not given: the scene chooses alone. */
+  readonly picture?: string | null | undefined;
 }
 
 /**
@@ -56,6 +55,8 @@ export interface SceneContext {
  */
 export interface ArtPart {
   readonly svg: string;
+  /** An emoji the engine sets with the colour font instead of the SVG. */
+  readonly glyph?: string | undefined;
   readonly box: Box;
   readonly motion: ArtMotion;
   readonly amount: number;
@@ -68,6 +69,7 @@ export interface ArtPart {
 export interface ArtPiece {
   readonly box: readonly [number, number, number, number];
   readonly body: string;
+  readonly glyph?: string;
   readonly motion: ArtMotion;
   readonly amount?: number;
   readonly periodSec?: number;

@@ -14,6 +14,9 @@ export type ListVideoProjectsQueryDto = z.infer<typeof listVideoProjectsQuerySch
 export const ownerQuerySchema = z.object({ userId: z.string().min(1).max(ID_MAX) });
 export type OwnerQueryDto = z.infer<typeof ownerQuerySchema>;
 
+// An older chat-service names no user.
+export const directorLimitsQuerySchema = ownerQuerySchema.partial();
+
 // invariant(wire): wire limits of one create body; the real limits are the admin settings checked in the service.
 const IDEMPOTENCY_KEY_MAX = 128;
 // invariant(wire): bound of one field of the create body

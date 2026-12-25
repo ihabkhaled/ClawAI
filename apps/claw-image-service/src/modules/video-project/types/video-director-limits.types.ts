@@ -18,4 +18,6 @@ export interface DirectorLimitsAnswer {
   };
   defaults: { seconds: number; maxSeconds: number; height: number };
   look: { filmedEnabled: boolean; drawnEnabled: boolean };
+  /** False on a plan whose video has no voice: the director then writes no spoken lines. */
+  voiceIncluded: boolean;
 }

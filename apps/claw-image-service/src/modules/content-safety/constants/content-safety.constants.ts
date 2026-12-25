@@ -3,6 +3,7 @@ import type { CounterDefinition } from '@claw/shared-utilities';
 import {
   ContentSafetyCode,
   ContentSafetyMetricOutcome,
+  ContentSafetyNoAnswerPolicy,
   ContentSafetySurface,
 } from '../enums/content-safety.enums';
 
@@ -50,7 +51,13 @@ export const MEDIA_START_PATHS: readonly string[] = [
   'internal/videos/generate',
   'internal/video-projects',
   'internal/audio/generate',
+  'internal/content-check',
 ];
+/** What a silent judge means for the check-only route: the same as on the route that would make the media. */
+export const CONTENT_CHECK_NO_ANSWER_POLICY = {
+  [ContentSafetySurface.PICTURE]: ContentSafetyNoAnswerPolicy.CONTINUE,
+  [ContentSafetySurface.VIDEO_PROJECT]: ContentSafetyNoAnswerPolicy.REFUSE,
+} as const;
 export const CONTENT_CHECK_TIMED_OUT_REASON = 'START_TIMEOUT';
 
 export const MS_PER_SECOND = 1_000;

@@ -7,6 +7,7 @@ import {
   CONTENT_SAFETY_PORT,
   MEDIA_START_PATHS,
 } from './constants/content-safety.constants';
+import { InternalContentCheckController } from './controllers/internal-content-check.controller';
 import { ContentSafetyMetricsService } from './services/content-safety-metrics.service';
 import { ContentSafetyService } from './services/content-safety.service';
 import { trackStartRequest } from './utilities/start-request.utility';
@@ -17,6 +18,7 @@ import { trackStartRequest } from './utilities/start-request.utility';
  */
 @Module({
   imports: [ImageTunableSettingsModule],
+  controllers: [InternalContentCheckController],
   providers: [
     GeminiContentJudgeAdapter,
     { provide: CONTENT_JUDGE_PORT, useExisting: GeminiContentJudgeAdapter },

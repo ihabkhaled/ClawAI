@@ -1,8 +1,10 @@
+import { MOTION_ICON_PATTERN } from '@claw/shared-convert';
 import { FileErrorCode } from '@claw/shared-types';
 import sharp, { type OverlayOptions } from 'sharp';
 
 import { overLimit, refuse } from '../video/utilities/video-refusal.utility';
 import {
+  EMOJI_FONT,
   LAYER_SVG_MAX_BYTES,
   PICTURE_FORMATS,
   PNG_LEVEL,
@@ -118,6 +120,31 @@ export async function pictureFile(
 export async function artPng(svg: string, maxPixels: number): Promise<Buffer> {
   return sharp(checkedSvg(svg), { limitInputPixels: maxPixels })
     .ensureAlpha()
+    .png({ compressionLevel: PNG_LEVEL })
+    .toBuffer();
+}
+
+/**
+ * One emoji in colour at the size of its box. The SVG reader draws emoji as black shapes, so it is set as text
+ * with the colour font; the text is checked to be one emoji, because the text renderer reads markup.
+ */
+export async function glyphPng(glyph: string, box: LayerBox, maxPixels: number): Promise<Buffer> {
+  if (!MOTION_ICON_PATTERN.test(glyph)) {
+    return refuse(FileErrorCode.REFUSED_UNSAFE, { check: 'glyph' });
+  }
+  const set = await sharp({
+    text: {
+      text: glyph,
+      font: EMOJI_FONT,
+      rgba: true,
+      width: box.width,
+      height: box.height,
+    },
+  })
+    .png({ compressionLevel: PNG_LEVEL })
+    .toBuffer();
+  return sharp(set, { limitInputPixels: maxPixels })
+    .resize(box.width, box.height, { fit: 'contain', background: '#00000000' })
     .png({ compressionLevel: PNG_LEVEL })
     .toBuffer();
 }

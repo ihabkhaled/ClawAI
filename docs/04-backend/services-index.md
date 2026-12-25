@@ -607,6 +607,7 @@ Orchestrates image generation across cloud providers (OpenAI DALL-E 3, Google Ge
 - `POST /images/:id/retry-alternate` -- Retry with different provider/model
 - `SSE /images/:id/events` -- Real-time generation progress (public)
 - `POST /internal/images/generate` -- Enqueue image generation (internal, public)
+- `POST /internal/content-check` -- Content check before a paid step (service token)
 - `GET /internal/images/:generationId` -- Get generation status (internal, public)
 - `GET /internal/images/:generationId/stored-file` -- Stored file id of the result, for its owner (internal, public)
 - `POST /internal/images/:generationId/retry` -- Retry (internal, public)

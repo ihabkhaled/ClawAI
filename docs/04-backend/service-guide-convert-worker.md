@@ -88,8 +88,11 @@ every picture, clip or sound is named by its asset id, the output is an MP4. The
   caption band. The fonts are in the image (Noto core, CJK, mono and emoji, so Arabic, Hebrew, Thai, Devanagari and CJK all draw).
 - **Illustrations and movement.** Words get a picture beside them (above them in tall and square frames, mirrored in Arabic): 27 vector
   drawings of our own (no third-party art) with moving pieces (rain falls, waves flow, gears turn), and specks rise behind every scene without
-  a picture of the user's. The drawing is named by the scene's `icon` when the storyboard form carries it, else read from the scene's words in the
-  13 app languages. Old storyboards draw as before plus this decoration; nothing in the form changed.
+  a picture of the user's. A scene's `icon` (one emoji, optional in the storyboard form) is its picture, so any subject in any language has
+  one: it is set in colour with the Noto Color Emoji font of the image (`glyphPng`; the SVG reader draws emoji as black shapes). A scene
+  without one gets the drawing its own words call for most, in the 13 app languages; never a weaker match.
+- **One picture, one subject** (`art-plan.utility.ts`, chosen once for the whole video). Scenes with different headings never show the
+  same picture: a scene whose picture is already another subject's shows its words alone. The same heading may repeat its picture.
   Words come first: when the picture would cut them or make them smaller than a phone can read, it is left out. A scene
   about death, religion, illness, violence or politics gets no picture, and then neither does the video as a whole
   (`art-sensitive.constants.ts`). A list that still cannot fit drops its last rows; rows never overlap.

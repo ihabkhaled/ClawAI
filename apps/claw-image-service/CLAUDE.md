@@ -895,6 +895,10 @@ against a real vendor, and specs are written but were run only through the lead'
 - **Routes.** User: `/api/v1/video-projects` (list, get, start, stop, retry, retry one shot, captions). Service token:
   `/api/v1/internal/video-projects` (`director-limits`, create, get, `:id/assistant-message`). Every route names the owner;
   a stranger and a missing project give the same 404. Contract: `.clawai-lab/research/provider-tools/VIDEO-API.md`.
+- **Check-only route.** `POST /api/v1/internal/content-check` (service token): the content gate alone, asked by chat before a
+  paid step so a refusal charges nothing. Same judge, codes and cache; never a second copy of the rules.
+- **Who may buy a filmed video.** Read the wallet (`internal/credit/wallet/:userId`), not `hasPaygCredit` (false while metering
+  is off). Price above what the wallet can spend is `NO_CREDIT`; Free never films.
 - **State machine.** Project DRAFT, QUEUED, RUNNING, COMPLETED, FAILED, STOPPED; steps STORYBOARD, SHOTS, VOICE, MUSIC,
   ASSEMBLE, CHECK, DELIVER; shot rows PENDING, HELD, RUNNING, STORED, SETTLED, FAILED, SKIPPED. Every move is a
   compare-and-set in `VideoProjectRepository`; the runner (`VideoProjectRunnerManager`) holds a lease, renews it, and a

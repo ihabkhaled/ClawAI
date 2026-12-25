@@ -10,7 +10,14 @@ import { ffmpegOrRefuse, overLimit, refuse } from '../video/utilities/video-refu
 import { captionPng, captionReserve } from './motion-caption.utility';
 import { ffmpegWithFrames } from './motion-ffmpeg.utility';
 import { sceneInputArgs, sceneOutputArgs } from './motion-graph.utility';
-import { artPng, checkedBox, composeStack, cornerMask, pictureFile } from './motion-layers.utility';
+import {
+  artPng,
+  checkedBox,
+  composeStack,
+  cornerMask,
+  glyphPng,
+  pictureFile,
+} from './motion-layers.utility';
 import { isAnimated, sceneFrames, withinDeadline } from './motion-limits.utility';
 import {
   ANIMATION_SHARE,
@@ -46,7 +53,12 @@ import type {
   StackItem,
 } from './motion.types';
 
-function sceneRequest(context: MotionContext, reserve: number, progress?: number): SceneRequest {
+function sceneRequest(
+  context: MotionContext,
+  scene: MotionScene,
+  reserve: number,
+  progress?: number,
+): SceneRequest {
   const { spec, size } = context;
   return {
     style: spec.style,
@@ -56,7 +68,7 @@ function sceneRequest(context: MotionContext, reserve: number, progress?: number
     frame: size,
     bottomReserve: reserve,
     digits: context.digits,
-    ...(context.subject === undefined ? {} : { subject: context.subject }),
+    picture: context.pictures.get(scene.id) ?? null,
     ...(progress === undefined ? {} : { progress }),
   };
 }
@@ -106,8 +118,11 @@ async function artFiles(
 ): Promise<{ art: MovingArt[]; files: string[] }> {
   const art: MovingArt[] = [];
   const files: string[] = [];
-  for (const [position, { svg, ...moving }] of pieces.slice(0, MAX_ART_PIECES).entries()) {
-    const png = await artPng(svg, context.job.limits.maxPixels);
+  for (const [position, { svg, glyph, ...moving }] of pieces.slice(0, MAX_ART_PIECES).entries()) {
+    const png =
+      glyph === undefined
+        ? await artPng(svg, context.job.limits.maxPixels)
+        : await glyphPng(glyph, moving.box, context.job.limits.maxPixels);
     files.push(await savePng(context, index, `art${String(position)}`, png));
     art.push(moving);
   }
@@ -132,7 +147,7 @@ async function animatedFrames(
     withinDeadline(context.job, context.deadline);
     const drawing = deps.drawScene(
       scene,
-      sceneRequest(context, reserve, moving === 1 ? 1 : index / (moving - 1)),
+      sceneRequest(context, scene, reserve, moving === 1 ? 1 : index / (moving - 1)),
     );
     if (drawing.pictures.some((slot) => slot.video)) {
       refuse(FileErrorCode.CONVERSION_FAILED, { check: 'animatedClip' });
@@ -299,7 +314,7 @@ async function layeredScene(
   target: string,
 ): Promise<void> {
   const { deps, spec, size, fps } = context;
-  const drawing = deps.drawScene(scene, sceneRequest(context, reserve));
+  const drawing = deps.drawScene(scene, sceneRequest(context, scene, reserve));
   const moving = drawing.pictures.filter((slot) => isMoving(slot));
   const baked = drawing.pictures.filter((slot) => !isMoving(slot));
   const seconds = frames / fps;
@@ -389,7 +404,7 @@ export async function renderSceneClip(
     const decoration = await artFiles(
       context,
       index,
-      deps.drawScene(scene, sceneRequest(context, reserve)).art,
+      deps.drawScene(scene, sceneRequest(context, scene, reserve)).art,
     );
     const request: SceneGraphRequest = {
       size,

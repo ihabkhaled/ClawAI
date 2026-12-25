@@ -163,7 +163,8 @@ export function buildSteps(
   return [
     { key: 'storyboard' as CardStepKey, status: 'done' },
     ...picturesStep(project.shots),
-    { key: 'voice', status: voice },
+    // A voice that was never going to be made has a notice instead of a step that says "not needed".
+    ...(plan.voiceNotice === undefined ? [{ key: 'voice' as const, status: voice }] : []),
     { key: 'music', status: music },
     shotsStep(project, plan),
     { key: 'assemble', status: stepAt(project, VideoProjectStep.ASSEMBLE) },
@@ -194,6 +195,7 @@ export function toProjectView(
     kind: cardKind(project.kind),
     status: CARD_STATUS_OF[project.status],
     steps: buildSteps(project, plan),
+    ...(plan.voiceNotice === undefined ? {} : { notice: plan.voiceNotice }),
     shots: filmedShotViews(project, plan),
     queuePosition: project.status === VideoProjectStatus.QUEUED ? queuePosition : null,
     price: isFree ? null : { micros: project.quotedMicroUsd, isEstimate: false },

@@ -160,6 +160,45 @@ describe('VideoProjectCreateService, the Free drawn video', () => {
     expect(store.create).not.toHaveBeenCalled();
   });
 
+  const unspoken = {
+    ...MOTION_BOARD,
+    scenes: MOTION_BOARD.scenes.map(({ say: _say, ...scene }) => scene),
+  };
+  const stored = (store: ReturnType<typeof build>['store']) =>
+    store.create.mock.calls[0]?.[0] as {
+      shots: Array<{ kind: string }>;
+      spec: { voiceText: string | null; units: { voice: unknown }; voiceNotice?: string };
+    };
+
+  it('says a paid video has no voice when the story has no spoken line, with no voice step', async () => {
+    const { service, store } = build({ free: false });
+
+    await service.create(request({ storyboard: unspoken }));
+
+    expect(stored(store).shots.filter((row) => row.kind === 'VOICE')).toHaveLength(0);
+    expect(stored(store).spec).toMatchObject({ voiceText: null, voiceNotice: 'voiceNotMade' });
+  });
+
+  it('says a voice is not in the Free video, also when the chat sent no spoken line', async () => {
+    for (const storyboard of [MOTION_BOARD, unspoken]) {
+      const { service, store } = build();
+      await service.create(request({ storyboard }));
+      expect(stored(store).spec.voiceNotice).toBe('voiceNotInFreeVideo');
+    }
+    const { service, store } = build();
+    await service.create(request({ voice: false }));
+    expect(stored(store).spec.voiceNotice).toBeUndefined();
+  });
+
+  it('accepts a storyboard of the release before this one, with no icon and no say', async () => {
+    const { service, store } = build({ free: false });
+
+    const result = await service.create(request({ voice: false, storyboard: unspoken }));
+
+    expect(result).toMatchObject({ ok: true });
+    expect(stored(store).spec.voiceNotice).toBeUndefined();
+  });
+
   it('refuses a filmed video on a Free plan so the chat can offer the drawn one', async () => {
     const { service, store } = build();
     const filmed = {
@@ -439,6 +478,23 @@ describe('VideoProjectCreateService, a retry', () => {
     const data = parts.store.create.mock.calls[0]?.[0] as Record<string, unknown>;
     return data['shots'] as Array<{ kind: string; reused?: unknown }>;
   }
+
+  it('makes a project of the release before this one again, its voice included and no notice', async () => {
+    const rows = await retryOf({
+      spec: {
+        version: 1,
+        look: 'DRAWN',
+        best: false,
+        storyboard: { ...board, scenes: [{ ...board.scenes[0], say: 'Foxes' }] },
+        units: { shots: [], pictures: [], voice: null, music: null },
+        vendorLines: {},
+        voiceText: 'Foxes',
+        musicPrompt: null,
+      },
+      shots: [],
+    });
+    expect(rows.map((row) => row.kind)).toContain('VOICE');
+  });
 
   it('keeps the pictures of a project that had reused all of them', async () => {
     const rows = await retryOf({ shots: [keptPicture(null)] });

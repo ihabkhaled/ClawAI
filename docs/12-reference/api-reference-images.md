@@ -138,6 +138,11 @@ data: {"status":"FAILED","generationId":"climg...","error":"Provider returned 42
 
 ## Internal Endpoints (Not Exposed via Nginx)
 
+### POST /internal/content-check
+
+Service token. `{ userId, surface: "picture" | "video_project", texts, pictures? }` answers `200 { "allowed": true }`,
+`422 CONTENT_NOT_ALLOWED` or `503 CONTENT_CHECK_UNAVAILABLE`. It makes and charges nothing.
+
 ### POST /internal/images/generate
 
 Enqueue a new image generation. Used by chat-service when it detects an image generation request.

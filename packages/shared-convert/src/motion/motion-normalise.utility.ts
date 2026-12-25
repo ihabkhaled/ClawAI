@@ -9,6 +9,7 @@ import {
   MOTION_DEFAULT_CAPTIONS,
   MOTION_DEFAULT_MOVE,
   MOTION_DEFAULT_STYLE,
+  MOTION_ICON_PATTERN,
   MOTION_ID_PATTERN,
   MOTION_MAX_ITEM_LETTERS,
   MOTION_MAX_ITEMS,
@@ -51,6 +52,7 @@ const SCENE_KEYS = new Set([
   'assetId',
   'move',
   'say',
+  'icon',
 ]);
 const TOP_KEYS = new Set([
   'version',
@@ -236,6 +238,10 @@ class Run {
       assetId: this.asset(raw['assetId'], `${path}.assetId`),
       move: enumValue(MotionMove, raw['move']) ?? MOTION_DEFAULT_MOVE,
       say: this.text(raw['say'], max, `${path}.say`),
+      icon:
+        typeof raw['icon'] === 'string' && MOTION_ICON_PATTERN.test(raw['icon'])
+          ? raw['icon']
+          : undefined,
     };
     return this.repair(draft, path);
   }
@@ -275,6 +281,7 @@ class Run {
       ...(draft.chart === undefined ? {} : { chart: draft.chart }),
       ...(draft.assetId === undefined ? {} : { assetId: draft.assetId }),
       ...(draft.say === undefined ? {} : { say: draft.say }),
+      ...(draft.icon === undefined ? {} : { icon: draft.icon }),
     };
   }
 }

@@ -206,6 +206,7 @@ All paths are under `/api/v1`. Verified against the controllers 2026-09-25.
 | POST   | `/internal/images/:generationId/retry`           | Service token                                       | —                                                         | Retry                                               |
 | POST   | `/internal/images/:generationId/retry-alternate` | Service token                                       | —                                                         | Alternate-model retry                               |
 | GET    | `/internal/images/:generationId/events` (SSE)    | Service token                                       | —                                                         | Live status events                                  |
+| POST   | `/internal/content-check`                        | Service token                                       | `userId` in the body (log only)                           | Content check only; nothing made or charged         |
 
 ### Ownership and auth invariants (2026-09-25)
 
@@ -618,7 +619,23 @@ The one `user.deleted` subscriber hard-deletes the user's image, video and audio
 The bytes live in file-service and go with its own purge. Nothing is kept here. Rules, caps and retry behaviour:
 [`apps/claw-image-service/CLAUDE.md`](../../apps/claw-image-service/CLAUDE.md), section "Account deletion" ([ADR-293](../13-adr/adr-293-deleting-an-account-wipes-every-service-and-keeps-only-the-money-trail.md)).
 
+### Check-only route (2026-12-25)
+
+`POST /api/v1/internal/content-check` (service token, never routed by nginx): `{ userId, surface: 'picture' | 'video_project',
+texts, pictures? }` answers `{ allowed: true }`, `422 CONTENT_NOT_ALLOWED` or `503 CONTENT_CHECK_UNAVAILABLE`. chat-service
+asks it before a paid step (the vision read of a picture edit, the storyboard of a video), so a refused request costs the user
+nothing. Same `ContentSafetyService`, rules, codes, cache and start-time budget as the media routes; a silent judge stops a
+video and lets a picture continue, as those routes do. The judge's cost is the platform's. The media route still checks the
+final prompt or storyboard; an unchanged text and pictures are a cache hit there (same process), a rewritten one is judged again.
+
 ## Video projects (2026-12-24)
+
+**Who may buy a filmed video (2026-12-25).** An administrator always. A paid plan when the price is not more than what its wallet
+can spend now (`GET /internal/credit/wallet/:userId`, plan credit plus bought credit), with `payg.credit.enabled` on or off; the
+entitlements' `hasPaygCredit` is false for everyone while metering is off and refused every paid plan. Short of credit is
+`NO_CREDIT` with `priceMicroUsd`, at create and again at Start. Free never films, also with bought credit. A wallet that cannot
+be read is `MONEY_UNAVAILABLE`. A drawn video whose generated pictures cost more than the wallet holds is made without them, at create
+and at Retry; it is refused only when the rest is still too dear.
 
 `modules/video-project` and `modules/video-quote`: a storyboard becomes one finished video (shots, voice, music, captions, join, check).
 Behind `media.video.projectsEnabled` (OFF). Routes, state machine, money (nothing charged at Start; each step holds and settles its own
@@ -627,6 +644,15 @@ money; the +20% margin only in auth-service), the ladder, Stop, restart, plan ch
 `.clawai-lab/research/provider-tools/VIDEO-API.md`. Not built: reference pictures in a project. The quality check judges a first-try clip only when
 `media.check.enabled` is on, otherwise it only proves the file exists. The free monthly video is silent. The account-deletion purge also removes
 `VideoProject` rows and their kept clips.
+
+**An asked voice the video does not have is said so (2026-12-25).** The plan stores `spec.voiceNotice`, the view returns it as
+`notice`, the card shows `videoProject.notices.<notice>` (13 languages) and leaves the voice step out. `voiceNotInFreeVideo`: a voice was
+asked on the Free video. `voiceNotMade`: a voice was asked and there is nothing to speak (no line in the storyboard, from any
+chat-service release, or no voice maker). No voice row, hold or charge. A speech call that fails still shows the voice step as `failed`.
+`GET internal/video-projects/director-limits` takes an optional `userId` and answers `voiceIncluded`.
+
+**Release order.** convert-worker, file-service, image-service and the frontend (all with `shared-convert`) first, then chat-service: an
+old image-service refuses a storyboard that carries `icon`, a new one accepts the old storyboard.
 
 ## Unconfirmed settles are kept in the database (2026-12-24)
 

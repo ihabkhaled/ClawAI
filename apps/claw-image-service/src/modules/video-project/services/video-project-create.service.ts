@@ -24,6 +24,7 @@ import type {
   PricedVideo,
   SaveProjectInput,
   StoredVideoPlan,
+  VideoExtras,
 } from '../types/video-project-plan.types';
 import type {
   VideoProjectSettings,
@@ -54,6 +55,7 @@ import {
 } from '../utilities/video-project-create.utility';
 import { addMinutes, startOfUtcDay, startOfUtcMonth } from '../utilities/video-project-day.utility';
 import { buildPlan } from '../utilities/video-project-plan.utility';
+import { canPayFor } from '../utilities/video-project-money.utility';
 import { checkStoryboard } from '../utilities/video-project-storyboard.utility';
 import { CONTENT_SAFETY_PORT } from '../../content-safety/constants/content-safety.constants';
 import {
@@ -86,16 +88,21 @@ export class VideoProjectCreateService {
     if (!admitted.ok) return admitted;
     const planned = this.planOf(request, settings, admitted);
     if (!planned.ok) return planned;
+    const bare = this.planOf(request, settings, { ...admitted, canBuy: false });
+    if (!bare.ok) return bare;
     // Before any price, hold or vendor call.
     await this.assertContentAllowed(request, planned.built);
-    return this.save({
-      userId: request.userId,
-      request,
-      height: planned.height,
-      built: planned.built,
-      captions: request.captions,
-      reuse: [],
-    });
+    return this.saveAffordable(
+      {
+        userId: request.userId,
+        request,
+        height: planned.height,
+        built: planned.built,
+        captions: request.captions,
+        reuse: [],
+      },
+      bare.built,
+    );
   }
 
   /** The switch, the look, the engine, the account and its plan, in that order; nothing is priced yet. */
@@ -109,7 +116,9 @@ export class VideoProjectCreateService {
     const account = await this.accountOf(request.userId);
     if (account === null) return refuse('MONEY_UNAVAILABLE');
     // Rule: Free has no filmed video; every other plan needs the media plan feature, here and not only in chat.
-    if (account.isFreePlan && request.look === 'FILMED') return refuse('FREE_NOT_ALLOWED');
+    if ((account.isFreePlan || account.filmedBlocked === true) && request.look === 'FILMED') {
+      return refuse('FREE_NOT_ALLOWED');
+    }
     if (!account.isFreePlan) await this.planGate.assertCanGenerate(request.userId);
     return {
       ok: true,
@@ -124,7 +133,8 @@ export class VideoProjectCreateService {
     settings: VideoProjectSettings,
     { silent, canBuy }: { silent: boolean; canBuy: boolean },
   ): CreateRefused | { ok: true; built: BuiltPlan; height: number } {
-    const { voice, music } = this.extras(request, silent);
+    const extras = this.extras(request, silent);
+    const { voice } = extras;
     const board = voice ? request.storyboard : withoutSpokenLines(request.storyboard);
     const checked = checkStoryboard(board, {
       look: request.look,
@@ -143,8 +153,7 @@ export class VideoProjectCreateService {
       best: request.bestQuality,
       board: checked.board,
       wantedHeight: height,
-      voice,
-      music,
+      ...extras,
       // Pictures cost credit, so an account that cannot buy gets the video without them, not a refusal.
       pictures: !silent && canBuy && settings.picturesEnabled ? settings.maxPicturesPerVideo : 0,
       language: request.language,
@@ -187,8 +196,10 @@ export class VideoProjectCreateService {
   }
 
   /** Whether the voice and the music this request asks for can be made at all (a maker is wired, priced and on). */
-  private extras(request: CreateVideoRequest, silent: boolean): { voice: boolean; music: boolean } {
+  private extras(request: CreateVideoRequest, silent: boolean): VideoExtras {
     return {
+      voiceAsked: !silent && request.voice,
+      voiceNotice: silent && request.voice ? 'voiceNotInFreeVideo' : undefined,
       voice: !silent && request.voice && this.voiceMaker?.available() === true,
       music: !silent && request.music && this.musicMaker?.available() === true,
     };
@@ -238,7 +249,6 @@ export class VideoProjectCreateService {
     source: VideoProjectWithShots,
     redoSceneId: string | undefined,
   ): Promise<VideoProjectView> {
-    const plan = source.spec as unknown as StoredVideoPlan;
     const account = await this.accountOf(source.userId);
     if (account !== null && !account.isFreePlan)
       await this.planGate.assertCanGenerate(source.userId);
@@ -250,26 +260,21 @@ export class VideoProjectCreateService {
         HttpStatus.CONFLICT,
       );
     }
-    const built = buildPlan({
-      look: plan.look,
-      best: plan.best,
-      board: plan.storyboard,
-      wantedHeight: source.height,
-      voice: plan.voiceText !== null,
-      music: plan.musicPrompt !== null,
-      pictures: retryPictureCap(source, account, this.settings.read().maxPicturesPerVideo),
-      language: source.language ?? 'en',
-      ...(source.title === null ? {} : { title: source.title }),
-    });
-    const result = await this.save({
-      userId: source.userId,
-      request: undefined,
-      height: source.height,
-      built,
-      captions: source.captions,
-      reuse,
-      from: source,
-    });
+    const result = await this.saveAffordable(
+      {
+        userId: source.userId,
+        request: undefined,
+        height: source.height,
+        built: this.retryPlan(
+          source,
+          retryPictureCap(source, account, this.settings.read().maxPicturesPerVideo),
+        ),
+        captions: source.captions,
+        reuse,
+        from: source,
+      },
+      this.retryPlan(source, 0),
+    );
     if (!result.ok) {
       throw new BusinessException(
         'This video cannot be made again right now',
@@ -278,6 +283,23 @@ export class VideoProjectCreateService {
       );
     }
     return result.view;
+  }
+
+  /** The plan of the old project again, with at most this many generated pictures. */
+  private retryPlan(source: VideoProjectWithShots, pictures: number): BuiltPlan {
+    const plan = source.spec as unknown as StoredVideoPlan;
+    return buildPlan({
+      look: plan.look,
+      best: plan.best,
+      board: plan.storyboard,
+      wantedHeight: source.height,
+      voice: plan.voiceText !== null,
+      voiceNotice: plan.voiceNotice,
+      music: plan.musicPrompt !== null,
+      pictures,
+      language: source.language ?? 'en',
+      ...(source.title === null ? {} : { title: source.title }),
+    });
   }
 
   /** Clips of the old project that may be used again, except the scene being redone. */
@@ -300,6 +322,16 @@ export class VideoProjectCreateService {
     }
   }
 
+  /** Pictures are the one optional purchase: a wallet that cannot cover them gets the video without, not a refusal. */
+  private async saveAffordable(input: SaveProjectInput, bare: BuiltPlan): Promise<CreateResult> {
+    const result = await this.save(input);
+    const isShortForPictures =
+      !result.ok &&
+      result.refusal.code === 'NO_CREDIT' &&
+      input.built.plan.units.pictures.length > 0;
+    return isShortForPictures ? this.save({ ...input, built: bare }) : result;
+  }
+
   private async save(input: SaveProjectInput): Promise<CreateResult> {
     const settings = this.settings.read();
     const { built } = input;
@@ -317,8 +349,8 @@ export class VideoProjectCreateService {
     const isFreeVideo = account.isFreePlan && plan.look === 'DRAWN';
     const refusal = await this.payerRefusal({
       isFreeVideo,
-      isFreePlan: account.isFreePlan,
-      canBuy: account.canBuy,
+      isFreePlan: account.isFreePlan || account.filmedBlocked === true,
+      account,
       look: plan.look,
       seconds: built.targetSeconds,
       priceMicro: quote.priceMicroUsd,
@@ -386,7 +418,9 @@ export class VideoProjectCreateService {
     if (input.priceMicro > settings.maxCostCents * MICRO_PER_CENT) {
       return refuse('OVER_MAX_COST', { max: settings.maxCostCents });
     }
-    return input.priceMicro > 0 && !input.canBuy ? refuse('NO_CREDIT') : null;
+    return canPayFor(input.account, input.priceMicro)
+      ? null
+      : refuse('NO_CREDIT', { priceMicroUsd: input.priceMicro });
   }
 
   /** The monthly free video: short, cheap for the platform, one place a month, inside the platform's daily cap. */

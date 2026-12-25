@@ -3,7 +3,7 @@ import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 
 import { VideoRefusal } from '../../video/utilities/video-refusal.utility';
-import { checkedBox, composeStack, cornerMask } from '../motion-layers.utility';
+import { checkedBox, composeStack, cornerMask, glyphPng } from '../motion-layers.utility';
 import type { MotionContext, PictureSlot, StackItem } from '../motion.types';
 
 const size = { width: 200, height: 100 };
@@ -160,5 +160,28 @@ describe('cornerMask', () => {
     const mask = await cornerMask({ x: 0, y: 0, width: 100, height: 100 }, 30);
     expect((await pixel(mask, 50, 50))[0]).toBe(255);
     expect((await pixel(mask, 0, 0))[0]).toBe(0);
+  });
+});
+
+describe('glyphPng', () => {
+  const box = { x: 0, y: 0, width: 64, height: 48 };
+  const sizeOf = async (glyph: string) => {
+    const meta = await sharp(await glyphPng(glyph, box, 4_000_000)).metadata();
+    return [meta.width, meta.height, meta.format];
+  };
+
+  it.each([
+    ['one code point', '\u{1F33E}'],
+    ['a flag of two', '\u{1F1EA}\u{1F1EC}'],
+    ['a joined family', '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}'],
+    ['a skin tone', '\u{1F9D1}\u{1F3FD}\u200D\u{1F373}'],
+    ['one no font knows yet', '\u{1FAFF}'],
+  ])('draws %s at the size of its box', async (_name, glyph) => {
+    expect(await sizeOf(glyph)).toEqual([64, 48, 'png']);
+  });
+
+  it.each(['a', '<b>x</b>', '\u{1F33E}\u{1F525}', ''])('refuses %j', async (glyph) => {
+    const refused = await refusal(() => glyphPng(glyph, box, 4_000_000));
+    expect(refused.errorCode).toBe(FileErrorCode.REFUSED_UNSAFE);
   });
 });

@@ -59,14 +59,15 @@ All internal endpoints are prefixed with `/api/v1/internal/` and marked `@Public
 
 ### Image Service Internal API
 
-| Endpoint                                         | Method | Called By    | Purpose                    |
-| ------------------------------------------------ | ------ | ------------ | -------------------------- |
-| `/internal/images/generate`                      | POST   | chat-service | Enqueue image generation   |
-| `/internal/images/:generationId`                 | GET    | chat-service | Check generation status    |
-| `/internal/images/:generationId/stored-file`     | GET    | chat-service | File id of the result      |
-| `/internal/images/:generationId/retry`           | POST   | chat-service | Retry failed generation    |
-| `/internal/images/:generationId/retry-alternate` | POST   | chat-service | Retry with different model |
-| `/internal/images/:generationId/events`          | SSE    | chat-service | Stream generation progress |
+| Endpoint                                         | Method | Called By    | Purpose                           |
+| ------------------------------------------------ | ------ | ------------ | --------------------------------- |
+| `/internal/images/generate`                      | POST   | chat-service | Enqueue image generation          |
+| `/internal/content-check`                        | POST   | chat-service | Check a request before paid steps |
+| `/internal/images/:generationId`                 | GET    | chat-service | Check generation status           |
+| `/internal/images/:generationId/stored-file`     | GET    | chat-service | File id of the result             |
+| `/internal/images/:generationId/retry`           | POST   | chat-service | Retry failed generation           |
+| `/internal/images/:generationId/retry-alternate` | POST   | chat-service | Retry with different model        |
+| `/internal/images/:generationId/events`          | SSE    | chat-service | Stream generation progress        |
 
 ### File Generation Service Internal API
 

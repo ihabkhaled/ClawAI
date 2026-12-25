@@ -1,3 +1,5 @@
+import { MOTION_ICON_PATTERN } from '@claw/shared-convert';
+
 import { ART_DRAWINGS } from './art-drawings.constants';
 import {
   ART_ASPECT,
@@ -5,12 +7,14 @@ import {
   ART_MATCHERS,
   ART_NAMES,
   ART_SPACE,
+  EMOJI_CARD,
   MOTE_COUNT,
   MOTE_SECONDS,
   SENSITIVE_MATCHER,
 } from './art.constants';
 import { ArtMotion, ArtName } from './scene.enums';
 import type {
+  ArtDrawing,
   ArtPart,
   ArtPiece,
   Box,
@@ -68,17 +72,38 @@ export function subjectOf(scenes: readonly SceneInput[]): ArtName | undefined {
   return scenes.some((scene) => isSensitive(scene)) ? undefined : strongest(scoresOf(scenes));
 }
 
-/** The scene's named illustration, else the one its words call for, else the video's subject. */
-export function artOf(scene: SceneInput, subject: ArtName | undefined): ArtName | undefined {
-  if (isSensitive(scene)) {
-    return undefined;
-  }
-  if (typeof scene.icon === 'string' && ART_NAMES.has(scene.icon)) {
-    return scene.icon as ArtName;
-  }
+/**
+ * The drawing the scene's own words call for most. Only the strongest: the runner-up of a scene is a passing
+ * word of it, and drawing that one shows the wrong thing.
+ */
+function ownArt(scene: SceneInput, subject: ArtName | undefined): ArtName[] {
   const own = strongest(scoresOf([scene]));
   // "Stages of growth" in a video about seeds is a plant growing, not a chart.
-  return own === ArtName.GROWTH && subject === ArtName.PLANT ? subject : (own ?? subject);
+  const picked = own === ArtName.GROWTH && subject === ArtName.PLANT ? subject : own;
+  return picked === undefined ? [] : [picked];
+}
+
+/** The picture the storyboard names: one of our drawings, or one emoji. */
+function namedArt(scene: SceneInput): string | undefined {
+  const icon = scene.icon;
+  if (typeof icon !== 'string') {
+    return undefined;
+  }
+  return ART_NAMES.has(icon) || MOTION_ICON_PATTERN.test(icon) ? icon : undefined;
+}
+
+/** What a scene could show, best first: the named picture, then the drawing its words call for. */
+export function artChoices(scene: SceneInput, subject: ArtName | undefined): string[] {
+  if (isSensitive(scene)) {
+    return [];
+  }
+  const named = namedArt(scene);
+  return [...(named === undefined ? [] : [named]), ...ownArt(scene, subject)];
+}
+
+/** One scene on its own: its first choice, else the video's subject. */
+export function artOf(scene: SceneInput, subject: ArtName | undefined): string | undefined {
+  return isSensitive(scene) ? undefined : (artChoices(scene, subject)[0] ?? subject);
 }
 
 /** Where the illustration goes and what is left for the words: beside them in a wide frame, above them else. */
@@ -105,6 +130,24 @@ export function splitForArt(frame: Frame, rtl: boolean): { art: Box; safe: Box }
   };
 }
 
+/** A picture for any subject: the scene's emoji, floating over a soft shadow. */
+function emojiDrawing(glyph: string): ArtDrawing {
+  return {
+    sky: EMOJI_CARD.sky,
+    ground: EMOJI_CARD.ground,
+    pieces: [
+      {
+        box: EMOJI_CARD.box,
+        body: '',
+        glyph,
+        motion: ArtMotion.BOB,
+        amount: EMOJI_CARD.bob,
+        periodSec: EMOJI_CARD.periodSec,
+      },
+    ],
+  };
+}
+
 function evenUp(value: number): number {
   return Math.max(2, Math.ceil(value / 2) * 2);
 }
@@ -113,6 +156,23 @@ function evenUp(value: number): number {
 function partOf(piece: ArtPiece, area: Box): ArtPart {
   const scale = area.width / ART_SPACE.units;
   const [x, y, width, height] = piece.box;
+  if (piece.glyph !== undefined) {
+    // Set as text by the engine (the colour font draws it), so there is no SVG of its own.
+    return {
+      svg: '',
+      glyph: piece.glyph,
+      box: {
+        x: area.x + Math.round(x * scale),
+        y: area.y + Math.round(y * scale),
+        width: evenUp(width * scale),
+        height: evenUp(height * scale),
+      },
+      motion: piece.motion,
+      amount: (piece.amount ?? 0) * scale,
+      periodSec: piece.periodSec ?? 1,
+      phase: 0,
+    };
+  }
   const amount = piece.amount ?? 0;
   const scroll =
     piece.motion === ArtMotion.FALL ||
@@ -145,9 +205,9 @@ function partOf(piece: ArtPiece, area: Box): ArtPart {
   };
 }
 
-/** The sky card with what never moves, then the moving pieces over it. */
-export function artParts(name: ArtName, area: Box, radiusUnits: number, unit: number): ArtPart[] {
-  const drawing = ART_DRAWINGS.get(name);
+/** The sky card with what never moves, then the moving pieces over it. A name we do not draw is an emoji. */
+export function artParts(name: string, area: Box, radiusUnits: number, unit: number): ArtPart[] {
+  const drawing = ART_NAMES.has(name) ? ART_DRAWINGS.get(name as ArtName) : emojiDrawing(name);
   if (drawing === undefined) {
     return [];
   }

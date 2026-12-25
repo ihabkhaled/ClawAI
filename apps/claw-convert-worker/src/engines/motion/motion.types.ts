@@ -43,6 +43,8 @@ export type PictureSlot = {
 /** One piece of the moving decoration: a drawing of its own size that ffmpeg places and moves. */
 export type ArtPiece = {
   svg: string;
+  /** An emoji set with the colour font instead of the SVG. */
+  glyph?: string | undefined;
   box: LayerBox;
   motion: ArtMotionName;
   /** Pixels (bob, drift), radians (sway), a share of the size (pulse) or the strip length (fall, rise, flow). */
@@ -55,7 +57,7 @@ export type ArtMotionName =
   'still' | 'bob' | 'drift' | 'spin' | 'sway' | 'pulse' | 'fall' | 'rise' | 'flow';
 
 /** A piece saved as a picture, ready to be an ffmpeg input. */
-export type MovingArt = Omit<ArtPiece, 'svg'>;
+export type MovingArt = Omit<ArtPiece, 'svg' | 'glyph'>;
 
 /** What the scenes folder draws for one scene: back to front, background, pictures, layers. */
 export type SceneDrawingView = {
@@ -79,7 +81,7 @@ export type SceneRequest = {
   /** The digit system of the whole video. */
   digits?: string;
   /** What the whole video is about: the illustration of a scene whose words name nothing. */
-  subject?: string;
+  picture?: string | null;
   /** 0 to 1, only for the animated kinds. */
   progress?: number;
 };
@@ -104,7 +106,7 @@ export type MotionDeps = {
   entranceLook: (style: string) => EntranceLook;
   /** The one digit system of a video, from the digits its own text uses, else from its language. */
   digitsOf: (scenes: readonly MotionScene[], language: string) => string;
-  subjectOf: (scenes: readonly MotionScene[]) => string | undefined;
+  picturesOf: (scenes: readonly MotionScene[]) => ReadonlyMap<string, string>;
   localise: (text: string, digits: string) => string;
 };
 
@@ -123,7 +125,7 @@ export type MotionContext = {
   size: Size;
   fps: number;
   digits: string;
-  subject: string | undefined;
+  pictures: ReadonlyMap<string, string>;
   /** `Date.now()` value after which the whole render is refused. */
   deadline: number;
 };

@@ -21,6 +21,18 @@ export function quoteWithinCap(quoteMicroUsd: number, capMicroUsd: number): bool
   return assertMicroUsd(quoteMicroUsd) <= assertMicroUsd(capMicroUsd);
 }
 
+/** Whether the account can pay this price now; a free step needs no credit. */
+export function canPayFor(
+  account: { canBuy: boolean; availableMicroUsd?: number },
+  priceMicroUsd: number,
+): boolean {
+  return (
+    assertMicroUsd(priceMicroUsd) === 0 ||
+    (account.canBuy &&
+      (account.availableMicroUsd === undefined || priceMicroUsd <= account.availableMicroUsd))
+  );
+}
+
 export function needsConfirmation(quoteMicroUsd: number, confirmAboveMicroUsd: number): boolean {
   return assertMicroUsd(quoteMicroUsd) > assertMicroUsd(confirmAboveMicroUsd);
 }

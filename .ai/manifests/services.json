@@ -309,7 +309,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-image-service",
-      "endpointCount": 42,
+      "endpointCount": 43,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -339,7 +339,7 @@
         "VideoProject",
         "VideoShot"
       ],
-      "testFiles": 126,
+      "testFiles": 130,
       "testRunner": "vitest"
     },
     {

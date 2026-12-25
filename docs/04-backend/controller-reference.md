@@ -278,14 +278,15 @@ Checks every other service listed in `SERVICE_URLS` (`apps/claw-health-service/s
 
 ### InternalImageController — `/api/v1/internal/images`
 
-| Method | Endpoint                                         | Auth              | Description          | Request Body            | Response                                    |
-| ------ | ------------------------------------------------ | ----------------- | -------------------- | ----------------------- | ------------------------------------------- |
-| POST   | `/internal/images/generate`                      | Public (internal) | Enqueue generation   | `GenerateImageDto`      | `{ generationId, status, provider, model }` |
-| GET    | `/internal/images/:generationId`                 | Public (internal) | Get generation       | None                    | Generation record                           |
-| GET    | `/internal/images/:generationId/stored-file`     | Public (internal) | Stored file id       | `userId` (query)        | `{ fileId: string \| null }`                |
-| POST   | `/internal/images/:generationId/retry`           | Public (internal) | Retry generation     | None                    | `{ generationId, status }`                  |
-| POST   | `/internal/images/:generationId/retry-alternate` | Public (internal) | Retry with alt model | `{ provider?, model? }` | `{ generationId, status, provider, model }` |
-| SSE    | `/internal/images/:generationId/events`          | Public (internal) | Stream events        | None                    | `Observable<MessageEvent>`                  |
+| Method | Endpoint                                         | Auth              | Description               | Request Body            | Response                                    |
+| ------ | ------------------------------------------------ | ----------------- | ------------------------- | ----------------------- | ------------------------------------------- |
+| POST   | `/internal/images/generate`                      | Public (internal) | Enqueue generation        | `GenerateImageDto`      | `{ generationId, status, provider, model }` |
+| POST   | `/internal/content-check`                        | Public (internal) | Check only, service token | `contentCheckSchema`    | `{ allowed: true }`                         |
+| GET    | `/internal/images/:generationId`                 | Public (internal) | Get generation            | None                    | Generation record                           |
+| GET    | `/internal/images/:generationId/stored-file`     | Public (internal) | Stored file id            | `userId` (query)        | `{ fileId: string \| null }`                |
+| POST   | `/internal/images/:generationId/retry`           | Public (internal) | Retry generation          | None                    | `{ generationId, status }`                  |
+| POST   | `/internal/images/:generationId/retry-alternate` | Public (internal) | Retry with alt model      | `{ provider?, model? }` | `{ generationId, status, provider, model }` |
+| SSE    | `/internal/images/:generationId/events`          | Public (internal) | Stream events             | None                    | `Observable<MessageEvent>`                  |
 
 ---
 

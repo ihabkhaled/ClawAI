@@ -63,6 +63,10 @@ export const MOTION_ID_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
 export const MOTION_ASSET_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
 // oxlint-disable-next-line security/detect-unsafe-regex -- at most three short subtags, so the match cannot run away
 export const MOTION_LANGUAGE_PATTERN = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/;
+// invariant(security): the picture a scene names is one emoji (a flag, or one pictograph with its joined parts), never text or markup
+export const MOTION_ICON_PATTERN =
+  // oxlint-disable-next-line security/detect-unsafe-regex -- every repeat starts with a different code point and at most four follow, so it cannot run away
+  /^(?:\p{Regional_Indicator}{2}|\p{Extended_Pictographic}\p{Emoji_Modifier}?\uFE0F?(?:\u200D\p{Extended_Pictographic}\p{Emoji_Modifier}?\uFE0F?){0,4})$/u;
 export const MOTION_ELLIPSIS = '…';
 export const MOTION_DEFAULT_MOVE = MotionMove.Fade;
 export const MOTION_DEFAULT_CAPTIONS = true;
