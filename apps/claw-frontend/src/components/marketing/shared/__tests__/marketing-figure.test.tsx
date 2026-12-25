@@ -29,7 +29,7 @@ describe('MarketingFigure', () => {
   });
 
   it('reserves the real size and loads lazily by default', () => {
-    render(<MarketingFigure sceneId={MarketingSceneId.USAGE} locale={Locale.EN} />);
+    render(<MarketingFigure sceneId={MarketingSceneId.MEMORY} locale={Locale.EN} />);
     const image = screen.getByRole('img');
 
     expect(image).toHaveAttribute('width', '1440');
@@ -39,7 +39,7 @@ describe('MarketingFigure', () => {
   });
 
   it('does not lazy-load an image marked priority', () => {
-    render(<MarketingFigure sceneId={MarketingSceneId.USAGE} locale={Locale.EN} priority />);
+    render(<MarketingFigure sceneId={MarketingSceneId.MEMORY} locale={Locale.EN} priority />);
 
     expect(screen.getByRole('img')).not.toHaveAttribute('loading', 'lazy');
   });

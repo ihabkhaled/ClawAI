@@ -29,8 +29,8 @@ export const DE_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'Teile einen Chat per Link, zu deinen Bedingungen.',
     },
     [MarketingSceneId.COMPARE_SETUP]: {
-      alt: 'Die Vergleichsseite mit drei ausgewählten Modellen und einem eingegebenen Prompt, bereit zum Senden.',
-      caption: 'Stelle eine Frage und sieh drei Modelle nebeneinander antworten.',
+      alt: 'Die Vergleichsseite mit der Liste der wählbaren Modelle und dem Feld für Ihren Prompt.',
+      caption: 'Modelle auswählen und allen dieselbe Frage stellen.',
     },
     [MarketingSceneId.LABS_CONSENSUS]: {
       alt: 'Die Konsens-Seite, auf der mehrere Modelle dieselbe Frage beantworten und auf ein gemeinsames Ergebnis hinarbeiten.',
@@ -52,18 +52,6 @@ export const DE_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: 'Die Konnektoren-Seite mit den Diensten, die du mit deinem Arbeitsbereich verbinden kannst.',
       caption: 'Verbinde deine Tools, damit die KI mit ihnen arbeiten kann.',
     },
-    [MarketingSceneId.BILLING_PLANS]: {
-      alt: 'Die Abrechnungsseite mit den Tarifen, ihren Preisen und Limits.',
-      caption: 'Klare Tarife, Preise und Limits nebeneinander.',
-    },
-    [MarketingSceneId.PLAN_OVERVIEW]: {
-      alt: 'Die Tarifseite zeigt, was dein Tarif enthält und wie viel davon du schon genutzt hast.',
-      caption: 'Sieh genau, was dein Tarif enthält.',
-    },
-    [MarketingSceneId.USAGE]: {
-      alt: 'Die Nutzungsseite mit Diagrammen, wie viele Tokens du im Zeitverlauf verbraucht hast.',
-      caption: 'Verfolge deine Nutzung in Echtzeit.',
-    },
     [MarketingSceneId.SETTINGS]: {
       alt: 'Die Einstellungsseite, bis zur Karte für Benachrichtigungen mit ihren Schaltern gescrollt.',
       caption: 'Wähle, welche Benachrichtigungen du erhältst.',
@@ -83,10 +71,6 @@ export const DE_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
     [MarketingSceneId.TOUR_CARD]: {
       alt: 'Eine kurze Produkttour-Karte auf der Chat-Seite, die auf eine Funktion zeigt.',
       caption: 'Eine kurze Tour zeigt dir alles.',
-    },
-    [MarketingSceneId.OBSERVABILITY_CONSUMPTION]: {
-      alt: 'Die Observability-Ansicht für Administratoren im Tab „Verbrauch“, mit Diagrammen zur Nutzung der Modelle.',
-      caption: 'Administratoren sehen den Verbrauch in Diagrammen.',
     },
     [MarketingSceneId.MOBILE_CHAT]: {
       alt: 'Eine ClawAI-Chat-Unterhaltung auf einem Smartphone-Bildschirm.',

@@ -6762,7 +6762,7 @@ export const it: TranslationDictionary = {
         judgeDesc:
           'Un modello indipendente valuta una risposta rispetto a criteri espliciti; una fase Critic aggiunge un commento scritto su cosa è debole e perché.',
         outro:
-          'Il piano Free include una prova a testa di Confronto, Judge e Ricerca. I piani a pagamento prevedono quote mensili che crescono con il livello, e dal piano Team in su non hanno tetto.',
+          'I piani a pagamento prevedono quote mensili che crescono con il livello, e dal piano Team in su non hanno tetto.',
       },
       memory: {
         title: 'Una memoria che passa da una conversazione all’altra',
@@ -6946,8 +6946,7 @@ export const it: TranslationDictionary = {
         plansHeading: 'I piani',
         plansBody:
           'Sette livelli, dal piano gratuito a Unlimited. Ogni piano a pagamento raggiunge tutti i modelli; ciò che cambia è quanto puoi usarli e quali modalità multi-modello sono sbloccate.',
-        bullet1:
-          'Free. Un piccolo plafond giornaliero, i modelli di fascia base e una prova a testa di Confronto, Judge e Ricerca.',
+        bullet1: 'Free. Un piccolo plafond giornaliero e i modelli di fascia base.',
         bullet2:
           'Starter, Plus e Pro. Quote crescenti; tutti i piani a pagamento includono i modelli Premium e Ultra.',
         bullet3:
@@ -7022,7 +7021,7 @@ export const it: TranslationDictionary = {
         judgeDesc:
           'un modello indipendente valuta la risposta rispetto a criteri espliciti, e una fase Critic mette per iscritto cosa è debole e perché.',
         outro:
-          'Il piano Free ti dà una prova a testa di Confronto, Judge e Ricerca. I piani a pagamento hanno quote mensili che crescono con il livello, e dal piano Team in su non hanno tetto. Riparazione, Verifica, Role pack e Pipeline completano il quadro sui piani superiori.',
+          'I piani a pagamento hanno quote mensili che crescono con il livello, e dal piano Team in su non hanno tetto. Riparazione, Verifica, Role pack e Pipeline completano il quadro sui piani superiori.',
       },
       context: {
         title: 'Cosa riceve il modello oltre al tuo messaggio',
@@ -7503,7 +7502,7 @@ export const it: TranslationDictionary = {
           'Crea un account con un indirizzo email e una password e sei subito sul piano Free. Invia un messaggio. Se non scegli un modello, ClawAI ne sceglie uno per te.',
         freeTierQ: 'Esiste un piano gratuito?',
         freeTierA:
-          'Sì — senza carta di credito. Include un piccolo plafond giornaliero, l’accesso ai modelli di fascia base e una prova a testa di Confronto, Judge e Ricerca, così puoi vedere cosa fanno le modalità a pagamento prima di pagarle.',
+          'Sì — senza carta di credito. Include un piccolo plafond giornaliero e l’accesso ai modelli di fascia base.',
       },
       plansBilling: {
         title: 'Piani e fatturazione',
@@ -7541,7 +7540,7 @@ export const it: TranslationDictionary = {
           'Sì. Scegline uno dal selettore e ogni messaggio di quella conversazione andrà a quello. Puoi cambiarlo a metà conversazione, oppure orientare la modalità Auto verso velocità, profondità di ragionamento o costo mantenendo la classificazione messaggio per messaggio.',
         compareJudgeQ: 'Cosa sono Confronto, Consenso e Judge?',
         compareJudgeA:
-          'Il Confronto invia uno stesso prompt fino a cinque modelli e mostra le risposte affiancate. Il Consenso sintetizza un’unica risposta dai punti in cui più modelli concordano. Judge fa valutare una risposta a un modello indipendente rispetto a criteri espliciti, e Critic aggiunge un commento scritto su ciò che è debole. Il piano Free include una prova di Confronto e una di Judge; i piani a pagamento hanno quote mensili, senza tetto dal piano Team in su.',
+          'Il Confronto invia uno stesso prompt fino a cinque modelli e mostra le risposte affiancate. Il Consenso sintetizza un’unica risposta dai punti in cui più modelli concordano. Judge fa valutare una risposta a un modello indipendente rispetto a criteri espliciti, e Critic aggiunge un commento scritto su ciò che è debole. I piani a pagamento hanno quote mensili, senza tetto dal piano Team in su.',
         allowanceBurnQ: 'Il Confronto consuma più plafond?',
         allowanceBurnA:
           'Sì. Eseguire un prompt su quattro modelli costa più o meno quattro risposte, pesate in base a quanto è costoso ciascun modello. Il consumo stimato viene mostrato prima dell’esecuzione, e ogni risposta riporta quanto ha effettivamente consumato.',

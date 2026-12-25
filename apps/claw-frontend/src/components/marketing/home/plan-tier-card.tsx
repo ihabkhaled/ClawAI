@@ -12,6 +12,7 @@ import { PlanHighlightLine } from '@/components/marketing/home/plan-highlight-li
 import { buttonVariants } from '@/components/ui/button';
 import { ROUTES } from '@/constants';
 import { CHECKOUT_URL_INTERVAL_PARAM } from '@/constants/billing.constants';
+import { BillingInterval } from '@/enums/billing.enum';
 import { useLocalizedMoney } from '@/hooks/display-currency/use-localized-money';
 import { useTranslation } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -23,6 +24,7 @@ import { localizePlanDescription } from '@/utilities/plan-description.utility';
 import { planFeatureRows } from '@/utilities/plan-feature-rows.utility';
 import {
   formatPlanQuota,
+  isFreePlan,
   resolvePlanMonthlyCreditMicroUsd,
   resolvePlanPrice,
 } from '@/utilities/pricing-catalog.utility';
@@ -33,7 +35,10 @@ export function PlanTierCard({
   highlightLimits,
 }: PublicPlanCardProps): React.ReactElement {
   const { t, locale } = useTranslation();
-  const price = resolvePlanPrice(plan, interval);
+  // Free is a fact of the plan, not of the selected term: the catalogue gives it a $0 monthly price
+  // and no longer terms, so on those it keeps showing that $0 and its sign-up button.
+  const isFree = isFreePlan(plan);
+  const price = resolvePlanPrice(plan, isFree ? BillingInterval.MONTHLY : interval);
   // Localized from the CANONICAL amount, never from a converted figure stored
   // anywhere. A conversion failure renders the canonical price rather than
   // blanking the card.
@@ -52,7 +57,6 @@ export function PlanTierCard({
     DisplayRoundingPolicy.PRECISE_USAGE,
   );
   const creditRatePercent = formatCreditRatePercent(plan.paygCreditPercentBps);
-  const isFree = price?.amountMinor === 0;
   const cadenceKey = `marketing.pricing.cadence.${interval}`;
   const disabled = t('billing.quota.disabled');
   const unlimited = t('billing.quota.unlimited');

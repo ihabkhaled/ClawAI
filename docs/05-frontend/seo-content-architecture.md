@@ -1014,6 +1014,27 @@ mention files made from platform links, and says that Office to PDF with the sam
 The "Not available" item also says that bold, fonts and colours of an existing Office file cannot be changed: a visitor who reads
 "edit a workbook" would expect it. Change that sentence in all 13 locales the day the engine can do it.
 
+## 14. App pictures on public pages, and what delays the home page (2026-12-25)
+
+**Pictures.** `public/marketing/app/*` are lossless or lossy WebP, never PNG. Each scene keeps its true size in
+`MARKETING_SCENES`; `marketing-scenes.test.ts` reads it from the file. A picture is published only when it shows the real
+product with no person's data, no e-mail, no internal id and no error.
+
+**No public picture shows a price, a credit amount or a plan limit.** Those are admin settings and a picture cannot
+follow them. Crop it out, use another screen, or leave the scene out; numbers belong in text that reads the live
+catalogue. The billing, plan, usage and observability pictures were removed for this.
+
+**No typed trial counts either.** The pages used to promise "one trial run each of Compare, Judge and Research"; the
+production Free plan has Compare switched off, so the sentence is gone in all 13 languages.
+
+**Home page largest content (measured, not fixed).** The largest content is the 250 px hero picture. The HTML is about
+814 KB (224 KB gzip), and 629 KB of it (194 KB gzip) is the whole translation dictionary that `app/layout.tsx` hands to
+`Providers`; the admin namespaces travel to every public visitor. The dictionary shares the connection with the hero
+picture. With scripts blocked on a throttled phone connection (150 ms, 1.6 Mbps, local production build), the hero picture
+appears at about 2.2 s with the dictionary and about 1.35 s without it. `fetchPriority="high"` on the hero was tried and
+made no measurable difference. The fix is a root layout that sends public pages only the namespaces they read, with the
+full dictionary provided by the portal and auth layouts; it touches every `useTranslation` caller and is its own change.
+
 ## Steps only the domain owner can do
 
 The domain owner verifies the site and submits the sitemap once in Google Search Console and once in Bing Webmaster Tools (Bing also feeds

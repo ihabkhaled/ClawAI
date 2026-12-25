@@ -27,6 +27,9 @@ const WEBP_HEADER_BYTES = 30;
 const WEBP_WIDTH_OFFSET = 26;
 const WEBP_HEIGHT_OFFSET = 28;
 const WEBP_SIZE_MASK = 0x3fff;
+// A lossless WebP ("VP8L") packs width-1 and height-1, 14 bits each, after its signature byte.
+const WEBP_LOSSLESS_SIZE_OFFSET = 21;
+const WEBP_SIZE_BITS = 14;
 
 /** Screenshots of one feature page: their own directory and their true captured size. */
 const FEATURE_SHOTS: Partial<Record<MarketingSceneId, object>> = {
@@ -51,12 +54,27 @@ const FEATURE_SHOTS: Partial<Record<MarketingSceneId, object>> = {
     height: 494,
   },
 };
+/** App captures cut down so that no price, credit amount or plan limit is in the picture. */
+const CROPPED_SCENES: Partial<Record<MarketingSceneId, object>> = {
+  [MarketingSceneId.CHAT_RESEARCH_ROUNDS]: { width: 1440, height: 770 },
+  [MarketingSceneId.COMPARE_SETUP]: { width: 1161, height: 488 },
+  [MarketingSceneId.SETTINGS]: { width: 1184, height: 448 },
+  [MarketingSceneId.NOTIFICATIONS_PANEL]: { width: 628, height: 640 },
+};
 const APP_SCENE_IDS = SCENE_IDS.filter((id) => FEATURE_SHOTS[id] === undefined);
 
 function pixelSize(file: string): { width: number; height: number } {
   if (file.endsWith('.webp')) {
     const header = readFileSync(file).subarray(0, WEBP_HEADER_BYTES);
-    expect(header.toString('ascii', 12, 16), `${file} must be lossy WebP`).toBe('VP8 ');
+    const chunk = header.toString('ascii', 12, 16);
+    if (chunk === 'VP8L') {
+      const packed = header.readUInt32LE(WEBP_LOSSLESS_SIZE_OFFSET);
+      return {
+        width: (packed & WEBP_SIZE_MASK) + 1,
+        height: ((packed >>> WEBP_SIZE_BITS) & WEBP_SIZE_MASK) + 1,
+      };
+    }
+    expect(chunk, `${file} must be a plain lossy or lossless WebP`).toBe('VP8 ');
     return {
       width: header.readUInt16LE(WEBP_WIDTH_OFFSET) & WEBP_SIZE_MASK,
       height: header.readUInt16LE(WEBP_HEIGHT_OFFSET) & WEBP_SIZE_MASK,
@@ -77,7 +95,8 @@ describe('marketing scene registry', () => {
   it('uses 1440x900 for desktop and 390x844 for phone scenes', () => {
     for (const id of APP_SCENE_IDS) {
       const isMobile = id === MarketingSceneId.MOBILE_CHAT;
-      const expected = isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 };
+      const whole = isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 };
+      const expected = CROPPED_SCENES[id] ?? whole;
       expect(MARKETING_SCENES[id]).toMatchObject(expected);
     }
   });
@@ -92,7 +111,7 @@ describe('marketing scene registry', () => {
     for (const id of SCENE_IDS) {
       const { src } = MARKETING_SCENES[id];
       if (FEATURE_SHOTS[id] === undefined) {
-        expect(src).toBe(`/marketing/app/${id}.png`);
+        expect(src).toBe(`/marketing/app/${id}.webp`);
       }
       expect(existsSync(path.join(PUBLIC_DIRECTORY, src)), `${src} is missing`).toBe(true);
     }

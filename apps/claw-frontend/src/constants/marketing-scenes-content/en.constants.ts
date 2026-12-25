@@ -29,8 +29,8 @@ export const EN_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'Share a chat with a link, on your terms.',
     },
     [MarketingSceneId.COMPARE_SETUP]: {
-      alt: 'The Compare page with three models selected and a prompt typed in, ready to send.',
-      caption: 'Ask one question and see three models answer side by side.',
+      alt: 'The Compare page with its list of models to pick from and the box for your prompt.',
+      caption: 'Pick the models and ask them all the same question.',
     },
     [MarketingSceneId.LABS_CONSENSUS]: {
       alt: 'The Consensus page, where several models answer the same question and work towards one agreed result.',
@@ -52,18 +52,6 @@ export const EN_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: 'The Connectors page listing the services you can link to your workspace.',
       caption: 'Connect your tools so the AI can work with them.',
     },
-    [MarketingSceneId.BILLING_PLANS]: {
-      alt: 'The Billing page listing the plans with their prices and limits.',
-      caption: 'Clear plans, with prices and limits side by side.',
-    },
-    [MarketingSceneId.PLAN_OVERVIEW]: {
-      alt: 'The Plan page showing what your plan includes and how much of it you have used.',
-      caption: 'See exactly what your plan includes.',
-    },
-    [MarketingSceneId.USAGE]: {
-      alt: 'The Usage page with charts of how many tokens you have used over time.',
-      caption: 'Track your usage as it happens.',
-    },
     [MarketingSceneId.SETTINGS]: {
       alt: 'The Settings page scrolled down to the notifications card, with its switches.',
       caption: 'Choose which notifications you get.',
@@ -83,10 +71,6 @@ export const EN_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
     [MarketingSceneId.TOUR_CARD]: {
       alt: 'A short product tour card open on the chat page, pointing at a feature.',
       caption: 'A short tour shows you around.',
-    },
-    [MarketingSceneId.OBSERVABILITY_CONSUMPTION]: {
-      alt: 'The administrator Observability view on the Consumption tab, with charts of how much the models were used.',
-      caption: 'Administrators see consumption in charts.',
     },
     [MarketingSceneId.MOBILE_CHAT]: {
       alt: 'A ClawAI chat conversation on a phone screen.',

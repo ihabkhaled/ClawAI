@@ -29,8 +29,8 @@ export const IT_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'Condividi una chat con un link, alle tue condizioni.',
     },
     [MarketingSceneId.COMPARE_SETUP]: {
-      alt: 'La pagina Confronta con tre modelli selezionati e un prompt scritto, pronto per essere inviato.',
-      caption: 'Fai una domanda e guarda tre modelli rispondere fianco a fianco.',
+      alt: 'La pagina Confronta con l’elenco dei modelli da scegliere e il riquadro per il tuo messaggio.',
+      caption: 'Scegli i modelli e fai a tutti la stessa domanda.',
     },
     [MarketingSceneId.LABS_CONSENSUS]: {
       alt: 'La pagina Consenso, dove più modelli rispondono alla stessa domanda e puntano a un risultato condiviso.',
@@ -52,18 +52,6 @@ export const IT_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: 'La pagina Connettori con i servizi che puoi collegare al tuo spazio di lavoro.',
       caption: 'Collega i tuoi strumenti perché l’IA possa lavorarci.',
     },
-    [MarketingSceneId.BILLING_PLANS]: {
-      alt: 'La pagina di fatturazione con i piani, i loro prezzi e limiti.',
-      caption: 'Piani chiari, con prezzi e limiti affiancati.',
-    },
-    [MarketingSceneId.PLAN_OVERVIEW]: {
-      alt: 'La pagina Piano, che mostra cosa include il tuo piano e quanto ne hai usato.',
-      caption: 'Vedi esattamente cosa include il tuo piano.',
-    },
-    [MarketingSceneId.USAGE]: {
-      alt: 'La pagina Utilizzo con grafici di quanti token hai usato nel tempo.',
-      caption: 'Segui il tuo utilizzo in tempo reale.',
-    },
     [MarketingSceneId.SETTINGS]: {
       alt: 'La pagina Impostazioni scorsa fino alla scheda delle notifiche, con i suoi interruttori.',
       caption: 'Scegli quali notifiche ricevere.',
@@ -83,10 +71,6 @@ export const IT_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
     [MarketingSceneId.TOUR_CARD]: {
       alt: 'Una breve scheda del tour del prodotto aperta sulla pagina della chat, che indica una funzione.',
       caption: 'Un breve tour ti mostra l’app.',
-    },
-    [MarketingSceneId.OBSERVABILITY_CONSUMPTION]: {
-      alt: 'La vista Osservabilità per amministratori, scheda Consumo, con grafici di quanto sono stati usati i modelli.',
-      caption: 'Gli amministratori vedono il consumo nei grafici.',
     },
     [MarketingSceneId.MOBILE_CHAT]: {
       alt: 'Una conversazione in chat di ClawAI sullo schermo di un telefono.',

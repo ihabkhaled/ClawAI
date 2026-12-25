@@ -6610,7 +6610,7 @@ export const en: TranslationDictionary = {
         judgeDesc:
           'An independent model scores a response against explicit criteria; a Critic pass adds written feedback on what is weak and why.',
         outro:
-          'The free plan includes one trial run each of Compare, Judge and Research. Paid plans carry monthly quotas that rise with the tier, and Team and above are uncapped.',
+          'Paid plans carry monthly quotas that rise with the tier, and Team and above are uncapped.',
       },
       memory: {
         title: 'Memory that carries between conversations',
@@ -6792,8 +6792,7 @@ export const en: TranslationDictionary = {
         plansHeading: 'The plans',
         plansBody:
           'Seven tiers, from Free to Unlimited. Free includes Free, Cheap and Standard model classes; every paid plan includes all five classes. Allowances and multi-model modes vary by plan.',
-        bullet1:
-          'Free. A small daily allowance, entry-tier models, and one trial run each of Compare, Judge and Research.',
+        bullet1: 'Free. A small daily allowance and entry-tier models.',
         bullet2:
           'Starter, Plus and Pro. All five model classes, with rising allowances and larger Compare and Judge quotas as you go up.',
         bullet3:
@@ -6867,7 +6866,7 @@ export const en: TranslationDictionary = {
         judgeDesc:
           'an independent model scores the answer against explicit criteria, and a Critic pass writes out what is weak and why.',
         outro:
-          'Free gives you one trial run each of Compare, Judge and Research. Paid plans have monthly quotas that rise with the tier, and Team and above are uncapped. Repair, Verify, Role packs and Pipelines round out the set on the higher plans.',
+          'Paid plans have monthly quotas that rise with the tier, and Team and above are uncapped. Repair, Verify, Role packs and Pipelines round out the set on the higher plans.',
       },
       context: {
         title: 'What the model is given besides your message',
@@ -7343,7 +7342,7 @@ export const en: TranslationDictionary = {
           'Create an account with an email address and a password and you are on the free plan immediately. Send a message. If you do not choose a model, ClawAI picks one for you.',
         freeTierQ: 'Is there a free plan?',
         freeTierA:
-          'Yes — no card required. It includes a small daily allowance, access to entry-tier models, and one trial run each of Compare, Judge and Research so you can see what the paid modes do before paying for them.',
+          'Yes — no card required. It includes a small daily allowance and access to entry-tier models.',
       },
       plansBilling: {
         title: 'Plans and billing',
@@ -7381,7 +7380,7 @@ export const en: TranslationDictionary = {
           'Yes. Pick one from the selector and every message in that conversation goes to it. You can switch mid-conversation, or bias Auto toward speed, reasoning depth or cost while keeping the per-message classification.',
         compareJudgeQ: 'What are Compare, Consensus and Judge?',
         compareJudgeA:
-          'Compare sends one prompt to up to five models and shows the answers side by side. Consensus synthesises one answer from where several models agree. Judge has an independent model score a response against explicit criteria, and Critic adds written feedback on what is weak. Free includes one trial run of Compare and Judge; paid plans have monthly quotas, uncapped from Team upward.',
+          'Compare sends one prompt to up to five models and shows the answers side by side. Consensus synthesises one answer from where several models agree. Judge has an independent model score a response against explicit criteria, and Critic adds written feedback on what is weak. Paid plans have monthly quotas, uncapped from Team upward.',
         allowanceBurnQ: 'Does Compare use more of my allowance?',
         allowanceBurnA:
           'Yes. Running one prompt against four models costs roughly four answers, weighted by how expensive each model is. The estimated draw is shown before you run it, and each answer reports what it actually consumed.',

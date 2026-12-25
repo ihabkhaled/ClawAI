@@ -29,8 +29,8 @@ export const ZH_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: '用链接分享对话，条件由你决定。',
     },
     [MarketingSceneId.COMPARE_SETUP]: {
-      alt: '对比页面，已选择三个模型并输入了待发送的提示词。',
-      caption: '问一个问题，并排查看三个模型的回答。',
+      alt: '比较页面，包含可供选择的模型列表和输入提示词的文本框。',
+      caption: '选择模型，向它们提出同一个问题。',
     },
     [MarketingSceneId.LABS_CONSENSUS]: {
       alt: '共识页面：多个模型回答同一个问题，并逐步得出一致的结果。',
@@ -52,18 +52,6 @@ export const ZH_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: '连接器页面，列出了可以关联到你的工作区的服务。',
       caption: '连接你的工具，让 AI 能够配合使用。',
     },
-    [MarketingSceneId.BILLING_PLANS]: {
-      alt: '账单页面，列出各套餐及其价格和限额。',
-      caption: '套餐清楚明了，价格和限额一目了然。',
-    },
-    [MarketingSceneId.PLAN_OVERVIEW]: {
-      alt: '套餐页面，显示你的套餐包含的内容以及已使用的用量。',
-      caption: '清楚看到你的套餐包含什么。',
-    },
-    [MarketingSceneId.USAGE]: {
-      alt: '用量页面，用图表展示你随时间消耗的令牌数量。',
-      caption: '实时跟踪你的用量。',
-    },
     [MarketingSceneId.SETTINGS]: {
       alt: '设置页面，已滚动到带有开关的通知卡片。',
       caption: '选择你要接收的通知。',
@@ -83,10 +71,6 @@ export const ZH_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
     [MarketingSceneId.TOUR_CARD]: {
       alt: '聊天页面上打开的简短产品导览卡片，指向某项功能。',
       caption: '一段简短的导览带你熟悉应用。',
-    },
-    [MarketingSceneId.OBSERVABILITY_CONSUMPTION]: {
-      alt: '管理员的可观测性视图，位于“消耗”标签页，用图表展示模型的使用量。',
-      caption: '管理员可以用图表查看消耗情况。',
     },
     [MarketingSceneId.MOBILE_CHAT]: {
       alt: '手机屏幕上的 ClawAI 聊天对话。',

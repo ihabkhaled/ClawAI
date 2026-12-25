@@ -15,11 +15,16 @@ const FILES_SCENE_DIRECTORY = '/marketing/files-from-chat';
 const FILES_SCENE_WIDTH = 920;
 
 function desktopScene(id: MarketingSceneId): MarketingSceneAsset {
-  return { src: `${SCENE_DIRECTORY}/${id}.png`, ...DESKTOP };
+  return { src: `${SCENE_DIRECTORY}/${id}.webp`, ...DESKTOP };
+}
+
+/** A capture cut down so that no price, credit amount or plan limit is in the picture. */
+function croppedScene(id: MarketingSceneId, width: number, height: number): MarketingSceneAsset {
+  return { src: `${SCENE_DIRECTORY}/${id}.webp`, width, height };
 }
 
 function mobileScene(id: MarketingSceneId): MarketingSceneAsset {
-  return { src: `${SCENE_DIRECTORY}/${id}.png`, ...MOBILE };
+  return { src: `${SCENE_DIRECTORY}/${id}.webp`, ...MOBILE };
 }
 
 function linksScene(id: MarketingSceneId, height: number): MarketingSceneAsset {
@@ -39,26 +44,28 @@ export const MARKETING_SCENES: Record<MarketingSceneId, MarketingSceneAsset> = {
   [MarketingSceneId.CHAT_CONVERSATION]: desktopScene(MarketingSceneId.CHAT_CONVERSATION),
   [MarketingSceneId.CHAT_MODEL_PICKER]: desktopScene(MarketingSceneId.CHAT_MODEL_PICKER),
   [MarketingSceneId.CHAT_RESEARCH]: desktopScene(MarketingSceneId.CHAT_RESEARCH),
-  [MarketingSceneId.CHAT_RESEARCH_ROUNDS]: desktopScene(MarketingSceneId.CHAT_RESEARCH_ROUNDS),
+  [MarketingSceneId.CHAT_RESEARCH_ROUNDS]: croppedScene(
+    MarketingSceneId.CHAT_RESEARCH_ROUNDS,
+    1440,
+    770,
+  ),
   [MarketingSceneId.CHAT_CONTEXT_MENU]: desktopScene(MarketingSceneId.CHAT_CONTEXT_MENU),
   [MarketingSceneId.CHAT_SHARE_DIALOG]: desktopScene(MarketingSceneId.CHAT_SHARE_DIALOG),
-  [MarketingSceneId.COMPARE_SETUP]: desktopScene(MarketingSceneId.COMPARE_SETUP),
+  [MarketingSceneId.COMPARE_SETUP]: croppedScene(MarketingSceneId.COMPARE_SETUP, 1161, 488),
   [MarketingSceneId.LABS_CONSENSUS]: desktopScene(MarketingSceneId.LABS_CONSENSUS),
   [MarketingSceneId.FILES]: desktopScene(MarketingSceneId.FILES),
   [MarketingSceneId.MEMORY]: desktopScene(MarketingSceneId.MEMORY),
   [MarketingSceneId.CONTEXT_PACKS]: desktopScene(MarketingSceneId.CONTEXT_PACKS),
   [MarketingSceneId.CONNECTORS]: desktopScene(MarketingSceneId.CONNECTORS),
-  [MarketingSceneId.BILLING_PLANS]: desktopScene(MarketingSceneId.BILLING_PLANS),
-  [MarketingSceneId.PLAN_OVERVIEW]: desktopScene(MarketingSceneId.PLAN_OVERVIEW),
-  [MarketingSceneId.USAGE]: desktopScene(MarketingSceneId.USAGE),
-  [MarketingSceneId.SETTINGS]: desktopScene(MarketingSceneId.SETTINGS),
+  [MarketingSceneId.SETTINGS]: croppedScene(MarketingSceneId.SETTINGS, 1184, 448),
   [MarketingSceneId.THREADS_LIST]: desktopScene(MarketingSceneId.THREADS_LIST),
   [MarketingSceneId.THREAD_REVIEW]: desktopScene(MarketingSceneId.THREAD_REVIEW),
-  [MarketingSceneId.NOTIFICATIONS_PANEL]: desktopScene(MarketingSceneId.NOTIFICATIONS_PANEL),
-  [MarketingSceneId.TOUR_CARD]: desktopScene(MarketingSceneId.TOUR_CARD),
-  [MarketingSceneId.OBSERVABILITY_CONSUMPTION]: desktopScene(
-    MarketingSceneId.OBSERVABILITY_CONSUMPTION,
+  [MarketingSceneId.NOTIFICATIONS_PANEL]: croppedScene(
+    MarketingSceneId.NOTIFICATIONS_PANEL,
+    628,
+    640,
   ),
+  [MarketingSceneId.TOUR_CARD]: desktopScene(MarketingSceneId.TOUR_CARD),
   [MarketingSceneId.MOBILE_CHAT]: mobileScene(MarketingSceneId.MOBILE_CHAT),
   [MarketingSceneId.LINKS_WATCHED_VIDEO]: linksScene(MarketingSceneId.LINKS_WATCHED_VIDEO, 860),
   [MarketingSceneId.LINKS_CAPTIONS_ANSWER]: linksScene(MarketingSceneId.LINKS_CAPTIONS_ANSWER, 848),
@@ -136,22 +143,15 @@ export const FEATURE_CAPABILITY_SCENES: Record<
   ],
   [FeatureCapability.WORKSPACE_CONNECTORS]: [MarketingSceneId.CONNECTORS],
   [FeatureCapability.PAY_AS_YOU_GO_CREDIT]: [
-    MarketingSceneId.BILLING_PLANS,
-    MarketingSceneId.USAGE,
+    MarketingSceneId.CHAT_CONVERSATION,
+    MarketingSceneId.CHAT_MODEL_PICKER,
   ],
-  [FeatureCapability.ADMINISTRATION_AND_ACCESS]: [
-    MarketingSceneId.SETTINGS,
-    MarketingSceneId.OBSERVABILITY_CONSUMPTION,
-  ],
+  [FeatureCapability.ADMINISTRATION_AND_ACCESS]: [MarketingSceneId.SETTINGS],
   [FeatureCapability.OBSERVABILITY_AND_TRANSPARENCY]: [
-    MarketingSceneId.OBSERVABILITY_CONSUMPTION,
-    MarketingSceneId.USAGE,
+    MarketingSceneId.CHAT_RESEARCH_ROUNDS,
     MarketingSceneId.CHAT_CONVERSATION,
   ],
-  [FeatureCapability.RELIABILITY]: [
-    MarketingSceneId.NOTIFICATIONS_PANEL,
-    MarketingSceneId.OBSERVABILITY_CONSUMPTION,
-  ],
+  [FeatureCapability.RELIABILITY]: [MarketingSceneId.NOTIFICATIONS_PANEL],
   [FeatureCapability.SECURITY_AND_DATA_HANDLING]: [
     MarketingSceneId.SETTINGS,
     MarketingSceneId.CHAT_SHARE_DIALOG,
@@ -216,13 +216,10 @@ export const MARKETING_PAGE_SCENES: Record<MarketingScenePage, ReadonlyArray<Mar
     MarketingSceneId.CHAT_MODEL_PICKER,
     MarketingSceneId.CHAT_CONVERSATION,
     MarketingSceneId.CHAT_CONTEXT_MENU,
-    MarketingSceneId.PLAN_OVERVIEW,
-    MarketingSceneId.USAGE,
   ],
   [MarketingScenePage.PRICING]: [
-    MarketingSceneId.BILLING_PLANS,
-    MarketingSceneId.PLAN_OVERVIEW,
-    MarketingSceneId.USAGE,
+    MarketingSceneId.CHAT_CONVERSATION,
+    MarketingSceneId.CHAT_MODEL_PICKER,
   ],
   [MarketingScenePage.COMPARE_HUB]: [
     MarketingSceneId.COMPARE_SETUP,
@@ -246,10 +243,7 @@ export const MARKETING_PAGE_SCENES: Record<MarketingScenePage, ReadonlyArray<Mar
     MarketingSceneId.CHAT_RESEARCH,
     MarketingSceneId.COMPARE_SETUP,
   ],
-  [MarketingScenePage.ARCHITECTURE]: [
-    MarketingSceneId.OBSERVABILITY_CONSUMPTION,
-    MarketingSceneId.CONNECTORS,
-  ],
+  [MarketingScenePage.ARCHITECTURE]: [MarketingSceneId.CONNECTORS],
   [MarketingScenePage.LEARN]: [MarketingSceneId.CHAT_CONVERSATION],
   [MarketingScenePage.PROMPTS]: [
     MarketingSceneId.CHAT_CONVERSATION,

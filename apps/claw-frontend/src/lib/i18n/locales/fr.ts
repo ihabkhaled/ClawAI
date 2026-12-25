@@ -6793,7 +6793,7 @@ export const fr: TranslationDictionary = {
         judgeDesc:
           'Un modèle indépendant note une réponse selon des critères explicites ; une passe Critique ajoute un retour écrit sur ce qui est faible et pourquoi.',
         outro:
-          'Le forfait gratuit inclut un essai gratuit chacun pour Comparaison, Juge et Recherche. Les forfaits payants comportent des quotas mensuels qui augmentent avec le niveau, et Team et au-dessus sont illimités.',
+          'Les forfaits payants comportent des quotas mensuels qui augmentent avec le niveau, et Team et au-dessus sont illimités.',
       },
       memory: {
         title: 'Une mémoire qui persiste entre les conversations',
@@ -6978,8 +6978,7 @@ export const fr: TranslationDictionary = {
         plansHeading: 'Les forfaits',
         plansBody:
           "Sept niveaux, du gratuit à Unlimited. Chaque forfait payant donne accès à tous les modèles ; ce qui change, c'est la quantité que vous pouvez utiliser et quels modes multi-modèles sont débloqués.",
-        bullet1:
-          "Free. Un petit quota quotidien, des modèles d'entrée de gamme, et un essai gratuit chacun pour Comparaison, Juge et Recherche.",
+        bullet1: "Free. Un petit quota quotidien et des modèles d'entrée de gamme.",
         bullet2:
           'Starter, Plus et Pro. Des quotas croissants ; tous les forfaits payants incluent les modèles Premium et Ultra.',
         bullet3:
@@ -7056,7 +7055,7 @@ export const fr: TranslationDictionary = {
         judgeDesc:
           'un modèle indépendant note la réponse selon des critères explicites, et une passe Critique rédige ce qui est faible et pourquoi.',
         outro:
-          "Free vous donne un essai gratuit chacun pour Comparaison, Juge et Recherche. Les forfaits payants ont des quotas mensuels qui augmentent avec le niveau, et Team et au-dessus sont illimités. Réparation, Vérification, les packs de rôles et les pipelines complètent l'ensemble sur les forfaits supérieurs.",
+          "Les forfaits payants ont des quotas mensuels qui augmentent avec le niveau, et Team et au-dessus sont illimités. Réparation, Vérification, les packs de rôles et les pipelines complètent l'ensemble sur les forfaits supérieurs.",
       },
       context: {
         title: 'Ce que reçoit le modèle en plus de votre message',
@@ -7536,7 +7535,7 @@ export const fr: TranslationDictionary = {
           'Créez un compte avec une adresse e-mail et un mot de passe et vous êtes immédiatement sur le forfait gratuit. Envoyez un message. Si vous ne choisissez pas de modèle, ClawAI en choisit un pour vous.',
         freeTierQ: 'Y a-t-il un forfait gratuit ?',
         freeTierA:
-          "Oui — aucune carte requise. Il inclut un petit quota quotidien, l'accès aux modèles d'entrée de gamme, et un essai gratuit chacun pour Comparaison, Juge et Recherche afin que vous puissiez voir ce que font les modes payants avant de les payer.",
+          "Oui — aucune carte requise. Il inclut un petit quota quotidien et l'accès aux modèles d'entrée de gamme.",
       },
       plansBilling: {
         title: 'Forfaits et facturation',
@@ -7574,7 +7573,7 @@ export const fr: TranslationDictionary = {
           'Oui. Choisissez-en un dans le sélecteur et chaque message de cette conversation lui sera envoyé. Vous pouvez changer en cours de conversation, ou orienter le mode Auto vers la vitesse, la profondeur de raisonnement ou le coût tout en conservant la classification par message.',
         compareJudgeQ: 'Que sont Comparaison, Consensus et Juge ?',
         compareJudgeA:
-          "Comparaison envoie un prompt à cinq modèles maximum et montre les réponses côte à côte. Consensus synthétise une réponse à partir des points d'accord de plusieurs modèles. Juge fait noter une réponse par un modèle indépendant selon des critères explicites, et Critique ajoute un retour écrit sur ce qui est faible. Free inclut un essai gratuit de Comparaison et Juge ; les forfaits payants ont des quotas mensuels, illimités à partir de Team.",
+          "Comparaison envoie un prompt à cinq modèles maximum et montre les réponses côte à côte. Consensus synthétise une réponse à partir des points d'accord de plusieurs modèles. Juge fait noter une réponse par un modèle indépendant selon des critères explicites, et Critique ajoute un retour écrit sur ce qui est faible. Les forfaits payants ont des quotas mensuels, illimités à partir de Team.",
         allowanceBurnQ: 'La Comparaison consomme-t-elle davantage mon quota ?',
         allowanceBurnA:
           "Oui. Exécuter un prompt sur quatre modèles coûte environ quatre réponses, pondérées selon le coût de chaque modèle. La consommation estimée est affichée avant que vous ne l'exécutiez, et chaque réponse indique ce qu'elle a réellement consommé.",

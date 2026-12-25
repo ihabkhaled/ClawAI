@@ -6793,7 +6793,7 @@ export const de: TranslationDictionary = {
         judgeDesc:
           'Ein unabhängiges Modell bewertet eine Antwort anhand expliziter Kriterien; ein Kritiker-Durchgang ergänzt schriftliches Feedback dazu, was schwach ist und warum.',
         outro:
-          'Der kostenlose Tarif enthält je einen Testlauf für Vergleich, Judge und Recherche. Kostenpflichtige Tarife haben monatliche Kontingente, die mit der Stufe steigen, und ab Team aufwärts sind sie unbegrenzt.',
+          'Kostenpflichtige Tarife haben monatliche Kontingente, die mit der Stufe steigen, und ab Team aufwärts sind sie unbegrenzt.',
       },
       memory: {
         title: 'Gedächtnis, das zwischen Unterhaltungen bestehen bleibt',
@@ -6977,8 +6977,7 @@ export const de: TranslationDictionary = {
         plansHeading: 'Die Tarife',
         plansBody:
           'Sieben Stufen, von kostenlos bis Unlimited. Jeder kostenpflichtige Tarif erreicht jedes Modell; was sich ändert, ist, wie viel Sie nutzen können und welche Mehrmodell-Modi freigeschaltet sind.',
-        bullet1:
-          'Free. Ein kleines tägliches Kontingent, Modelle der Einstiegsstufe und je ein Testlauf für Vergleich, Judge und Recherche.',
+        bullet1: 'Free. Ein kleines tägliches Kontingent und Modelle der Einstiegsstufe.',
         bullet2:
           'Starter, Plus und Pro. Steigende Kontingente; alle kostenpflichtigen Tarife enthalten Premium- und Ultra-Modelle.',
         bullet3:
@@ -7056,7 +7055,7 @@ export const de: TranslationDictionary = {
         judgeDesc:
           'ein unabhängiges Modell bewertet die Antwort anhand expliziter Kriterien, und ein Kritiker-Durchgang schreibt aus, was schwach ist und warum.',
         outro:
-          'Free gibt Ihnen je einen Testlauf für Vergleich, Judge und Recherche. Kostenpflichtige Tarife haben monatliche Kontingente, die mit der Stufe steigen, und ab Team aufwärts sind sie unbegrenzt. Reparatur, Verifikation, Rollenpakete und Pipelines runden das Angebot in den höheren Tarifen ab.',
+          'Kostenpflichtige Tarife haben monatliche Kontingente, die mit der Stufe steigen, und ab Team aufwärts sind sie unbegrenzt. Reparatur, Verifikation, Rollenpakete und Pipelines runden das Angebot in den höheren Tarifen ab.',
       },
       context: {
         title: 'Was das Modell außer Ihrer Nachricht noch erhält',
@@ -7537,7 +7536,7 @@ export const de: TranslationDictionary = {
           'Erstellen Sie ein Konto mit einer E-Mail-Adresse und einem Passwort, und Sie sind sofort im kostenlosen Tarif. Senden Sie eine Nachricht. Wenn Sie kein Modell wählen, wählt ClawAI eines für Sie.',
         freeTierQ: 'Gibt es einen kostenlosen Tarif?',
         freeTierA:
-          'Ja — keine Karte erforderlich. Er enthält ein kleines tägliches Kontingent, Zugang zu Modellen der Einstiegsstufe und je einen Testlauf für Vergleich, Judge und Recherche, damit Sie sehen können, was die kostenpflichtigen Modi tun, bevor Sie dafür bezahlen.',
+          'Ja — keine Karte erforderlich. Er enthält ein kleines tägliches Kontingent und Zugang zu Modellen der Einstiegsstufe.',
       },
       plansBilling: {
         title: 'Tarife und Abrechnung',
@@ -7575,7 +7574,7 @@ export const de: TranslationDictionary = {
           'Ja. Wählen Sie eines aus der Auswahl, und jede Nachricht in dieser Unterhaltung geht daran. Sie können mitten in der Unterhaltung wechseln oder Auto zugunsten von Geschwindigkeit, Denktiefe oder Kosten gewichten, während die Klassifizierung pro Nachricht erhalten bleibt.',
         compareJudgeQ: 'Was sind Vergleich, Konsens und Judge?',
         compareJudgeA:
-          'Vergleich sendet einen Prompt an bis zu fünf Modelle und zeigt die Antworten nebeneinander. Konsens leitet eine Antwort aus der Übereinstimmung mehrerer Modelle ab. Bei Judge bewertet ein unabhängiges Modell eine Antwort anhand expliziter Kriterien, und Kritiker fügt schriftliches Feedback dazu hinzu, was schwach ist. Free enthält je einen Testlauf für Vergleich und Judge; kostenpflichtige Tarife haben monatliche Kontingente, ab Team aufwärts unbegrenzt.',
+          'Vergleich sendet einen Prompt an bis zu fünf Modelle und zeigt die Antworten nebeneinander. Konsens leitet eine Antwort aus der Übereinstimmung mehrerer Modelle ab. Bei Judge bewertet ein unabhängiges Modell eine Antwort anhand expliziter Kriterien, und Kritiker fügt schriftliches Feedback dazu hinzu, was schwach ist. Kostenpflichtige Tarife haben monatliche Kontingente, ab Team aufwärts unbegrenzt.',
         allowanceBurnQ: 'Verbraucht Vergleich mehr von meinem Kontingent?',
         allowanceBurnA:
           'Ja. Einen Prompt gegen vier Modelle laufen zu lassen kostet ungefähr vier Antworten, gewichtet danach, wie teuer jedes Modell ist. Der geschätzte Verbrauch wird angezeigt, bevor Sie ihn ausführen, und jede Antwort meldet, was sie tatsächlich verbraucht hat.',

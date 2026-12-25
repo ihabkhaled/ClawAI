@@ -29,8 +29,8 @@ export const JA_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'リンクでチャットを、自分の条件で共有できます。',
     },
     [MarketingSceneId.COMPARE_SETUP]: {
-      alt: '3つのモデルを選び、送信できる状態でプロンプトを入力した比較ページ。',
-      caption: '1つの質問で、3つのモデルの回答を並べて見られます。',
+      alt: '比較ページ。選べるモデルの一覧と、プロンプトの入力欄があります。',
+      caption: 'モデルを選んで、すべてに同じ質問をします。',
     },
     [MarketingSceneId.LABS_CONSENSUS]: {
       alt: '複数のモデルが同じ質問に答え、1つの合意した結果に近づくコンセンサスのページ。',
@@ -52,18 +52,6 @@ export const JA_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: 'ワークスペースに連携できるサービスを一覧にしたコネクターページ。',
       caption: 'ツールを連携して、AIがそれらを使えるようにします。',
     },
-    [MarketingSceneId.BILLING_PLANS]: {
-      alt: 'プランと料金、上限が一覧できる請求ページ。',
-      caption: '料金と上限を並べて比べられる、分かりやすいプラン。',
-    },
-    [MarketingSceneId.PLAN_OVERVIEW]: {
-      alt: 'プランに含まれる内容と、どれだけ使ったかを表示したプランページ。',
-      caption: 'プランに何が含まれるかを正確に確認できます。',
-    },
-    [MarketingSceneId.USAGE]: {
-      alt: '時間の経過に伴うトークン使用量をグラフで示した使用状況ページ。',
-      caption: '使用状況をリアルタイムで確認できます。',
-    },
     [MarketingSceneId.SETTINGS]: {
       alt: '通知カードとそのスイッチまでスクロールした設定ページ。',
       caption: '受け取る通知を選べます。',
@@ -83,10 +71,6 @@ export const JA_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
     [MarketingSceneId.TOUR_CARD]: {
       alt: 'チャットページで開いた、機能を指し示す短いプロダクトツアーのカード。',
       caption: '短いツアーがアプリを案内します。',
-    },
-    [MarketingSceneId.OBSERVABILITY_CONSUMPTION]: {
-      alt: 'モデルの使用量をグラフで示す、管理者向けオブザーバビリティの「消費」タブ。',
-      caption: '管理者は消費量をグラフで確認できます。',
     },
     [MarketingSceneId.MOBILE_CHAT]: {
       alt: 'スマートフォンの画面に表示されたClawAIのチャットの会話。',

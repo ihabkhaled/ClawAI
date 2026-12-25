@@ -1,6 +1,6 @@
 /**
  * The real product screenshots used on the public marketing pages. The value is also the file
- * name: `public/marketing/app/<value>.png`, except the `LINKS_*` shots, which are
+ * name: `public/marketing/app/<value>.webp`, except the `LINKS_*` shots, which are
  * `public/marketing/links-in-chat/<value>.webp`, and the `FILES_*` shots, which are
  * `public/marketing/files-from-chat/<value>.webp`.
  */
@@ -17,15 +17,11 @@ export enum MarketingSceneId {
   MEMORY = 'memory',
   CONTEXT_PACKS = 'context-packs',
   CONNECTORS = 'connectors',
-  BILLING_PLANS = 'billing-plans',
-  PLAN_OVERVIEW = 'plan-overview',
-  USAGE = 'usage',
   SETTINGS = 'settings',
   THREADS_LIST = 'threads-list',
   THREAD_REVIEW = 'thread-review',
   NOTIFICATIONS_PANEL = 'notifications-panel',
   TOUR_CARD = 'tour-card',
-  OBSERVABILITY_CONSUMPTION = 'observability-consumption',
   MOBILE_CHAT = 'mobile-chat',
   LINKS_WATCHED_VIDEO = 'watched-video-answer',
   LINKS_CAPTIONS_ANSWER = 'captions-only-answer',

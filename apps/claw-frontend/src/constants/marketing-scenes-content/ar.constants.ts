@@ -29,8 +29,8 @@ export const AR_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'شارك المحادثة برابط وبالشروط التي تحددها.',
     },
     [MarketingSceneId.COMPARE_SETUP]: {
-      alt: 'صفحة المقارنة وقد حُدّدت فيها ثلاثة نماذج وكُتب سؤال جاهز للإرسال.',
-      caption: 'اطرح سؤالاً واحداً وشاهد ثلاثة نماذج تجيب جنباً إلى جنب.',
+      alt: 'صفحة المقارنة وفيها قائمة النماذج للاختيار ومربع كتابة طلبك.',
+      caption: 'اختر النماذج واسألها جميعًا السؤال نفسه.',
     },
     [MarketingSceneId.LABS_CONSENSUS]: {
       alt: 'صفحة الإجماع، حيث تجيب عدة نماذج عن السؤال نفسه وتتجه نحو نتيجة واحدة متفق عليها.',
@@ -52,18 +52,6 @@ export const AR_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: 'صفحة الموصّلات وتعرض الخدمات التي يمكنك ربطها بمساحة عملك.',
       caption: 'اربط أدواتك ليتمكن الذكاء الاصطناعي من العمل معها.',
     },
-    [MarketingSceneId.BILLING_PLANS]: {
-      alt: 'صفحة الفوترة تعرض الخطط بأسعارها وحدودها.',
-      caption: 'خطط واضحة، بأسعارها وحدودها جنبًا إلى جنب.',
-    },
-    [MarketingSceneId.PLAN_OVERVIEW]: {
-      alt: 'صفحة الباقة وتعرض ما تتضمنه باقتك وكم استهلكت منه.',
-      caption: 'اعرف بالضبط ما تتضمنه باقتك.',
-    },
-    [MarketingSceneId.USAGE]: {
-      alt: 'صفحة الاستخدام مع مخططات توضح عدد الرموز التي استهلكتها عبر الزمن.',
-      caption: 'تابع استخدامك لحظة بلحظة.',
-    },
     [MarketingSceneId.SETTINGS]: {
       alt: 'صفحة الإعدادات بعد التمرير إلى بطاقة الإشعارات مع مفاتيح التحكم فيها.',
       caption: 'اختر الإشعارات التي تريد استلامها.',
@@ -83,10 +71,6 @@ export const AR_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
     [MarketingSceneId.TOUR_CARD]: {
       alt: 'بطاقة جولة قصيرة في المنتج مفتوحة على صفحة المحادثة وتشير إلى إحدى الميزات.',
       caption: 'جولة قصيرة تعرّفك على التطبيق.',
-    },
-    [MarketingSceneId.OBSERVABILITY_CONSUMPTION]: {
-      alt: 'عرض المراقبة الخاص بالمسؤول في تبويب الاستهلاك، مع مخططات توضح مقدار استخدام النماذج.',
-      caption: 'يرى المسؤولون الاستهلاك في مخططات.',
     },
     [MarketingSceneId.MOBILE_CHAT]: {
       alt: 'محادثة في ClawAI على شاشة هاتف.',

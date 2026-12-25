@@ -6748,7 +6748,7 @@ export const es: TranslationDictionary = {
         judgeDesc:
           'Un modelo independiente puntúa una respuesta según criterios explícitos; una pasada de Critic añade comentarios escritos sobre qué es débil y por qué.',
         outro:
-          'El plan gratuito incluye una ejecución de prueba de Comparación, Judge e Investigación. Los planes de pago tienen cuotas mensuales que aumentan según el nivel, y desde Team en adelante no tienen límite.',
+          'Los planes de pago tienen cuotas mensuales que aumentan según el nivel, y desde Team en adelante no tienen límite.',
       },
       memory: {
         title: 'Memoria que perdura entre conversaciones',
@@ -6932,8 +6932,7 @@ export const es: TranslationDictionary = {
         plansHeading: 'Los planes',
         plansBody:
           'Siete niveles, desde gratis hasta Unlimited. Todos los planes de pago acceden a todos los modelos; lo que cambia es cuánto puede usar y qué modos multimodelo se desbloquean.',
-        bullet1:
-          'Free. Un pequeño cupo diario, modelos de nivel básico, y una ejecución de prueba de Comparación, Judge e Investigación.',
+        bullet1: 'Free. Un pequeño cupo diario y modelos de nivel básico.',
         bullet2:
           'Starter, Plus y Pro. Cupos crecientes; todos los planes de pago incluyen modelos Premium y Ultra.',
         bullet3:
@@ -7008,7 +7007,7 @@ export const es: TranslationDictionary = {
         judgeDesc:
           'un modelo independiente puntúa la respuesta según criterios explícitos, y una pasada de Critic detalla por escrito qué es débil y por qué.',
         outro:
-          'Free le da una ejecución de prueba de Comparación, Judge e Investigación. Los planes de pago tienen cuotas mensuales que aumentan según el nivel, y desde Team en adelante no tienen límite. Reparación, Verificación, Paquetes de roles y Flujos de trabajo completan el conjunto en los planes superiores.',
+          'Los planes de pago tienen cuotas mensuales que aumentan según el nivel, y desde Team en adelante no tienen límite. Reparación, Verificación, Paquetes de roles y Flujos de trabajo completan el conjunto en los planes superiores.',
       },
       context: {
         title: 'Qué se le da al modelo además de su mensaje',
@@ -7488,7 +7487,7 @@ export const es: TranslationDictionary = {
           'Cree una cuenta con una dirección de correo electrónico y una contraseña, y estará en el plan gratuito de inmediato. Envíe un mensaje. Si no elige un modelo, ClawAI elige uno por usted.',
         freeTierQ: '¿Hay un plan gratuito?',
         freeTierA:
-          'Sí: no se necesita tarjeta. Incluye un pequeño cupo diario, acceso a modelos de nivel básico, y una ejecución de prueba de Comparación, Judge e Investigación para que vea qué hacen los modos de pago antes de pagar por ellos.',
+          'Sí: no se necesita tarjeta. Incluye un pequeño cupo diario y acceso a modelos de nivel básico.',
       },
       plansBilling: {
         title: 'Planes y facturación',
@@ -7526,7 +7525,7 @@ export const es: TranslationDictionary = {
           'Sí. Elija uno del selector y todos los mensajes de esa conversación se le enviarán. Puede cambiar a mitad de la conversación, o sesgar Auto hacia la velocidad, la profundidad de razonamiento o el costo manteniendo la clasificación por mensaje.',
         compareJudgeQ: '¿Qué son Comparación, Consenso y Judge?',
         compareJudgeA:
-          'Comparación envía un mismo prompt a hasta cinco modelos y muestra las respuestas una junto a otra. Consenso sintetiza una sola respuesta a partir de los puntos en los que coinciden varios modelos. Judge hace que un modelo independiente puntúe una respuesta según criterios explícitos, y Critic añade comentarios escritos sobre qué es débil. Free incluye una ejecución de prueba de Comparación y Judge; los planes de pago tienen cuotas mensuales, sin límite desde Team en adelante.',
+          'Comparación envía un mismo prompt a hasta cinco modelos y muestra las respuestas una junto a otra. Consenso sintetiza una sola respuesta a partir de los puntos en los que coinciden varios modelos. Judge hace que un modelo independiente puntúe una respuesta según criterios explícitos, y Critic añade comentarios escritos sobre qué es débil. Los planes de pago tienen cuotas mensuales, sin límite desde Team en adelante.',
         allowanceBurnQ: '¿La Comparación consume más de mi cupo?',
         allowanceBurnA:
           'Sí. Ejecutar un prompt contra cuatro modelos cuesta aproximadamente lo mismo que cuatro respuestas, ponderado según lo costoso que sea cada modelo. El consumo estimado se muestra antes de ejecutarlo, y cada respuesta indica lo que realmente consumió.',

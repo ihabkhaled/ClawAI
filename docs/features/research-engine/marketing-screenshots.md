@@ -2,7 +2,7 @@
 
 The public page is the narrated-research capability page,
 `/features/narrated-research-and-web-crawling` (rule 66 for the research engine, ADR-223/224/225). It shows
-`public/marketing/app/chat-research-rounds.png` (1440x900) and the existing `chat-research.png`.
+`public/marketing/app/chat-research-rounds.webp` (1440x770: cropped above the composer, which shows a credit balance) and the existing `chat-research.webp`.
 
 ## How to retake `chat-research-rounds.png`
 

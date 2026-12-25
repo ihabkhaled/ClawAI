@@ -29,8 +29,8 @@ export const HI_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'अपनी शर्तों पर, लिंक से चैट साझा करें।',
     },
     [MarketingSceneId.COMPARE_SETUP]: {
-      alt: 'तुलना पेज, जिसमें तीन मॉडल चुने गए हैं और भेजने के लिए तैयार एक प्रॉम्प्ट लिखा है।',
-      caption: 'एक सवाल पूछें और तीन मॉडलों को साथ-साथ जवाब देते देखें।',
+      alt: 'तुलना पेज, जिसमें चुनने के लिए मॉडलों की सूची और आपके प्रॉम्प्ट का बॉक्स है।',
+      caption: 'मॉडल चुनें और सब से एक ही सवाल पूछें।',
     },
     [MarketingSceneId.LABS_CONSENSUS]: {
       alt: 'सहमति पेज, जहाँ कई मॉडल एक ही सवाल का जवाब देते हैं और एक साझा नतीजे की ओर बढ़ते हैं।',
@@ -52,18 +52,6 @@ export const HI_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: 'कनेक्टर पेज, जिसमें वे सेवाएँ सूचीबद्ध हैं जिन्हें आप अपने वर्कस्पेस से जोड़ सकते हैं।',
       caption: 'अपने टूल जोड़ें ताकि AI उनके साथ काम कर सके।',
     },
-    [MarketingSceneId.BILLING_PLANS]: {
-      alt: 'बिलिंग पेज, जिस पर प्लान उनकी कीमतों और सीमाओं के साथ दिखते हैं।',
-      caption: 'साफ़ प्लान, कीमतें और सीमाएँ साथ-साथ।',
-    },
-    [MarketingSceneId.PLAN_OVERVIEW]: {
-      alt: 'प्लान पेज, जो दिखाता है कि आपके प्लान में क्या शामिल है और आपने कितना इस्तेमाल किया है।',
-      caption: 'ठीक-ठीक देखें कि आपके प्लान में क्या शामिल है।',
-    },
-    [MarketingSceneId.USAGE]: {
-      alt: 'उपयोग पेज, जिसमें समय के साथ इस्तेमाल किए गए टोकन के चार्ट दिख रहे हैं।',
-      caption: 'अपना उपयोग उसी समय देखते रहें।',
-    },
     [MarketingSceneId.SETTINGS]: {
       alt: 'सेटिंग्स पेज, जो नीचे स्क्रॉल होकर सूचनाओं वाले कार्ड और उसके स्विच तक पहुँचा है।',
       caption: 'चुनें कि आपको कौन-सी सूचनाएँ मिलें।',
@@ -83,10 +71,6 @@ export const HI_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
     [MarketingSceneId.TOUR_CARD]: {
       alt: 'चैट पेज पर खुला एक छोटा प्रोडक्ट टूर कार्ड, जो एक फ़ीचर की ओर इशारा करता है।',
       caption: 'एक छोटा टूर आपको ऐप दिखाता है।',
-    },
-    [MarketingSceneId.OBSERVABILITY_CONSUMPTION]: {
-      alt: 'एडमिन का ऑब्ज़र्वेबिलिटी व्यू, खपत टैब पर, जिसमें मॉडलों के इस्तेमाल के चार्ट हैं।',
-      caption: 'एडमिन खपत को चार्ट में देखते हैं।',
     },
     [MarketingSceneId.MOBILE_CHAT]: {
       alt: 'फ़ोन की स्क्रीन पर ClawAI की एक चैट बातचीत।',

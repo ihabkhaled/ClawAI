@@ -29,8 +29,8 @@ export const TH_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'แชร์แชตด้วยลิงก์ ตามเงื่อนไขของคุณ',
     },
     [MarketingSceneId.COMPARE_SETUP]: {
-      alt: 'หน้าเปรียบเทียบที่เลือกสามโมเดลไว้และพิมพ์พรอมต์ไว้พร้อมส่ง',
-      caption: 'ถามหนึ่งคำถาม แล้วดูสามโมเดลตอบเคียงข้างกัน',
+      alt: 'หน้าเปรียบเทียบ มีรายการโมเดลให้เลือกและช่องสำหรับพิมพ์คำถามของคุณ',
+      caption: 'เลือกโมเดลแล้วถามคำถามเดียวกันกับทุกโมเดล',
     },
     [MarketingSceneId.LABS_CONSENSUS]: {
       alt: 'หน้าฉันทามติ ที่หลายโมเดลตอบคำถามเดียวกันแล้วค่อย ๆ ไปสู่ผลลัพธ์ร่วมกัน',
@@ -52,18 +52,6 @@ export const TH_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       alt: 'หน้าตัวเชื่อมต่อที่แสดงบริการที่คุณเชื่อมกับพื้นที่ทำงานได้',
       caption: 'เชื่อมต่อเครื่องมือของคุณเพื่อให้ AI ทำงานกับมันได้',
     },
-    [MarketingSceneId.BILLING_PLANS]: {
-      alt: 'หน้าการเรียกเก็บเงินที่แสดงแพ็กเกจพร้อมราคาและขีดจำกัด',
-      caption: 'แพ็กเกจชัดเจน เห็นราคาและขีดจำกัดเทียบกันได้',
-    },
-    [MarketingSceneId.PLAN_OVERVIEW]: {
-      alt: 'หน้าแพ็กเกจที่แสดงสิ่งที่แพ็กเกจของคุณรวมอยู่และคุณใช้ไปแล้วเท่าใด',
-      caption: 'ดูให้ชัดว่าแพ็กเกจของคุณมีอะไรบ้าง',
-    },
-    [MarketingSceneId.USAGE]: {
-      alt: 'หน้าการใช้งานพร้อมกราฟแสดงจำนวนโทเค็นที่คุณใช้ตามช่วงเวลา',
-      caption: 'ติดตามการใช้งานของคุณแบบทันที',
-    },
     [MarketingSceneId.SETTINGS]: {
       alt: 'หน้าการตั้งค่าที่เลื่อนลงมาถึงการ์ดการแจ้งเตือนพร้อมสวิตช์ต่าง ๆ',
       caption: 'เลือกการแจ้งเตือนที่คุณต้องการรับ',
@@ -83,10 +71,6 @@ export const TH_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
     [MarketingSceneId.TOUR_CARD]: {
       alt: 'การ์ดทัวร์ผลิตภัณฑ์แบบสั้นที่เปิดบนหน้าแชต ชี้ไปที่ฟีเจอร์หนึ่ง',
       caption: 'ทัวร์สั้น ๆ พาคุณรู้จักแอป',
-    },
-    [MarketingSceneId.OBSERVABILITY_CONSUMPTION]: {
-      alt: 'มุมมอง Observability สำหรับผู้ดูแลระบบ แท็บการใช้ทรัพยากร พร้อมกราฟแสดงปริมาณการใช้โมเดล',
-      caption: 'ผู้ดูแลระบบดูการใช้ทรัพยากรได้ในรูปกราฟ',
     },
     [MarketingSceneId.MOBILE_CHAT]: {
       alt: 'บทสนทนาแชตของ ClawAI บนหน้าจอโทรศัพท์',

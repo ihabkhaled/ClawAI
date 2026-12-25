@@ -44,6 +44,11 @@ export function resolvePlanPrice(
   return plan.prices.find((price) => price.isActive && price.billingInterval === interval) ?? null;
 }
 
+/** A plan that costs nothing a month. Longer terms carry no price for it, so they cannot say. */
+export function isFreePlan(plan: PublicPlan): boolean {
+  return resolvePlanPrice(plan, BillingInterval.MONTHLY)?.amountMinor === 0;
+}
+
 /**
  * The connector credit this plan grants each month, in integer micro-USD.
  *

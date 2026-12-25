@@ -195,6 +195,29 @@ describe('PlanTierCard', () => {
     expect(screen.getByRole('link')).toHaveAttribute('href', '/en/register?returnTo=%2Fchat');
   });
 
+  // The catalogue gives Free a $0 monthly price and no price for the longer terms. The card read
+  // "free" from the selected term, so "Yearly" offered a paid video and a checkout for no price.
+  it.each(Object.values(BillingInterval))('keeps the Free card Free on the %s term', (interval) => {
+    const freePlan: PublicPlan = {
+      ...PLAN,
+      slug: 'free',
+      name: 'Free',
+      prices: PLAN.prices
+        .filter((price) => price.billingInterval === BillingInterval.MONTHLY)
+        .map((price) => ({ ...price, amountMinor: 0 })),
+    };
+
+    render(<PlanTierCard plan={freePlan} interval={interval} />);
+
+    expect(screen.getByRole('link')).toHaveAttribute('href', '/en/register?returnTo=%2Fchat');
+    expect(screen.getByRole('link')).toHaveTextContent('marketing.pricing.ctaFree');
+    expect(screen.getByRole('link')).toHaveAttribute('aria-disabled', 'false');
+    expect(screen.getByText('videoProject.pricing.freeVideo')).toBeInTheDocument();
+    expect(screen.queryByText('videoProject.pricing.videoCredit')).not.toBeInTheDocument();
+    expect(screen.queryByText('billing.plans.unavailableForInterval')).not.toBeInTheDocument();
+    expect(screen.queryByText(`marketing.pricing.cadence.${interval}`)).not.toBeInTheDocument();
+  });
+
   it('shows the trial length from the plan, and nothing for a plan with no trial', () => {
     const { rerender } = render(
       <PlanTierCard

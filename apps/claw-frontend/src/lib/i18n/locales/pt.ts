@@ -6716,7 +6716,7 @@ export const pt: TranslationDictionary = {
         judgeDesc:
           'Um modelo independente pontua uma resposta em relação a critérios explícitos; uma passagem do Crítico acrescenta um feedback por escrito sobre o que está fraco e por quê.',
         outro:
-          'O plano gratuito inclui uma execução de teste de Comparação, Juiz e Pesquisa. Os planos pagos têm cotas mensais que aumentam com o nível, e Team e acima não têm limite.',
+          'Os planos pagos têm cotas mensais que aumentam com o nível, e Team e acima não têm limite.',
       },
       memory: {
         title: 'Memória que persiste entre conversas',
@@ -6900,8 +6900,7 @@ export const pt: TranslationDictionary = {
         plansHeading: 'Os planos',
         plansBody:
           'Sete níveis, do gratuito ao Unlimited. Todo plano pago acessa todos os modelos; o que muda é quanto você pode usar e quais modos multimodelo são desbloqueados.',
-        bullet1:
-          'Free. Uma pequena cota diária, modelos de nível básico, e uma execução de teste de Comparação, Juiz e Pesquisa.',
+        bullet1: 'Free. Uma pequena cota diária e modelos de nível básico.',
         bullet2:
           'Starter, Plus e Pro. Cotas crescentes; todos os planos pagos incluem modelos Premium e Ultra.',
         bullet3:
@@ -6975,7 +6974,7 @@ export const pt: TranslationDictionary = {
         judgeDesc:
           'um modelo independente pontua a resposta em relação a critérios explícitos, e uma passagem do Crítico descreve por escrito o que está fraco e por quê.',
         outro:
-          'O Free dá a você uma execução de teste de Comparação, Juiz e Pesquisa. Os planos pagos têm cotas mensais que aumentam com o nível, e Team e acima não têm limite. Reparo, Verificação, Pacotes de funções e Pipelines completam o conjunto nos planos mais altos.',
+          'Os planos pagos têm cotas mensais que aumentam com o nível, e Team e acima não têm limite. Reparo, Verificação, Pacotes de funções e Pipelines completam o conjunto nos planos mais altos.',
       },
       context: {
         title: 'O que o modelo recebe além da sua mensagem',
@@ -7455,7 +7454,7 @@ export const pt: TranslationDictionary = {
           'Crie uma conta com um endereço de e-mail e uma senha, e você já está no plano gratuito imediatamente. Envie uma mensagem. Se você não escolher um modelo, o ClawAI escolhe um por você.',
         freeTierQ: 'Existe um plano gratuito?',
         freeTierA:
-          'Sim — sem necessidade de cartão. Inclui uma pequena cota diária, acesso a modelos de nível básico, e uma execução de teste de Comparação, Juiz e Pesquisa, para que você veja o que os modos pagos fazem antes de pagar por eles.',
+          'Sim — sem necessidade de cartão. Inclui uma pequena cota diária e acesso a modelos de nível básico.',
       },
       plansBilling: {
         title: 'Planos e faturamento',
@@ -7493,7 +7492,7 @@ export const pt: TranslationDictionary = {
           'Sim. Escolha um no seletor e toda mensagem naquela conversa vai para ele. Você pode trocar no meio da conversa, ou inclinar o modo Automático para velocidade, profundidade de raciocínio ou custo, mantendo a classificação por mensagem.',
         compareJudgeQ: 'O que são Comparação, Consenso e Juiz?',
         compareJudgeA:
-          'A Comparação envia um prompt para até cinco modelos e mostra as respostas lado a lado. O Consenso sintetiza uma única resposta a partir do que vários modelos concordam. O Juiz faz com que um modelo independente pontue uma resposta em relação a critérios explícitos, e o Crítico acrescenta um feedback por escrito sobre o que está fraco. O Free inclui uma execução de teste de Comparação e Juiz; os planos pagos têm cotas mensais, sem limite a partir do Team.',
+          'A Comparação envia um prompt para até cinco modelos e mostra as respostas lado a lado. O Consenso sintetiza uma única resposta a partir do que vários modelos concordam. O Juiz faz com que um modelo independente pontue uma resposta em relação a critérios explícitos, e o Crítico acrescenta um feedback por escrito sobre o que está fraco. Os planos pagos têm cotas mensais, sem limite a partir do Team.',
         allowanceBurnQ: 'A Comparação consome mais da minha cota?',
         allowanceBurnA:
           'Sim. Executar um prompt em quatro modelos custa aproximadamente quatro respostas, ponderadas por quão caro é cada modelo. O consumo estimado é mostrado antes de você executar, e cada resposta informa o que realmente consumiu.',
