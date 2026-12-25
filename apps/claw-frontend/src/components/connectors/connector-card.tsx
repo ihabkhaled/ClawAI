@@ -37,7 +37,7 @@ export function ConnectorCard({
   isTestPending,
   isSyncPending,
 }: ConnectorCardProps) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const modelCount = connector._count?.models ?? 0;
   const providerColor =
     PROVIDER_ICON_COLORS[connector.provider] ??
@@ -153,7 +153,7 @@ export function ConnectorCard({
           </Button>
         </div>
         <p className="text-muted-foreground mt-3 text-xs">
-          {t('connectors.updatedAt', { date: formatShortDateTime(connector.updatedAt) })}
+          {t('connectors.updatedAt', { date: formatShortDateTime(connector.updatedAt, locale) })}
         </p>
       </CardContent>
     </Card>

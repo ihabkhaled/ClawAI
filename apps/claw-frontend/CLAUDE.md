@@ -70,6 +70,10 @@ Every `PaygSurface` has a line on the usage page: add it to the surface label ma
 `/billing` says "could not be loaded" (`billing.summary.loadError`) when the subscription read fails and
 nothing is cached. `null` from a successful read still means a free account.
 
+## Message times are in the app language (2026-12-25)
+
+`formatShortDateTime(date, locale)` takes the app locale; never format a shown time with the browser's.
+
 ## Tokens given back show under their usage bar (ADR-319, 2026-12-23)
 
 `UsageWindowBar` shows `window.refunded` (tokens returned for a file we could not make) as a small line under the bar, only

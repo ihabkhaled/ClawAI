@@ -28,9 +28,9 @@ export function formatRelativeDate(
 /**
  * Format a date string as a short date with time (e.g. "Jan 5, 10:30 AM").
  */
-export function formatShortDateTime(dateString: string): string {
+export function formatShortDateTime(dateString: string, locale: string): string {
   const date = new Date(dateString);
-  return date.toLocaleDateString([], {
+  return date.toLocaleDateString(locale, {
     month: 'short',
     day: 'numeric',
     hour: '2-digit',

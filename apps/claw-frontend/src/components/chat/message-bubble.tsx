@@ -127,7 +127,7 @@ function MessageBubbleBase({
   onRegenerate,
   onRerunStarted,
 }: MessageBubbleProps) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const isUser = message.role === MessageRole.USER;
   const roleLabel = t(MESSAGE_ROLE_LABEL_KEYS[message.role]);
   const metadata = message.metadata as Record<string, unknown> | null;
@@ -286,7 +286,7 @@ function MessageBubbleBase({
               faint — dimming text below the contrast floor makes it
               decoration that still has to be read. */}
           <span className="text-muted-foreground touch:text-xs text-[10px]">
-            {formatShortDateTime(message.createdAt)}
+            {formatShortDateTime(message.createdAt, locale)}
           </span>
         </div>
 

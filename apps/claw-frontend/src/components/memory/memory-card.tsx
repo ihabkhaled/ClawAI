@@ -25,7 +25,7 @@ export function MemoryCard({
   onDelete,
   isTogglePending,
 }: MemoryCardProps) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   // Per rendered card, not per memory id: the same memory can be on screen twice (a list and a search result).
   const contentId = useId();
   const typeLabel = t(MEMORY_TYPE_LABELS[memory.type] ?? memory.type);
@@ -90,7 +90,7 @@ export function MemoryCard({
           <MarkdownRenderer content={memoryCardPreview(memory.content)} />
         </div>
         <p className="text-muted-foreground mt-3 text-xs">
-          {t('connectors.updatedAt', { date: formatShortDateTime(memory.updatedAt) })}
+          {t('connectors.updatedAt', { date: formatShortDateTime(memory.updatedAt, locale) })}
         </p>
       </CardContent>
     </Card>
