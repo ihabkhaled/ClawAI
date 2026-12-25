@@ -41,8 +41,8 @@ export class CheckoutController {
   ) {}
 
   @Get('plans')
-  async listPlans(): Promise<PlanCatalogEntry[]> {
-    return this.catalog.listCatalog();
+  async listPlans(@CurrentUser() user: AuthenticatedUser): Promise<PlanCatalogEntry[]> {
+    return this.catalog.listCatalogFor(user.id);
   }
 
   @Post('payment-method-setup-sessions')

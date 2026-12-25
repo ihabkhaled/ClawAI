@@ -1776,8 +1776,12 @@ buyer pays. payment-service names the buyer at checkout; `BuyerPriceService` in 
   dearer one, say) keeps its price too; a plan never bought is at the price on sale. A change of billing length on the
   same plan is not a plan change: payment-service refuses the quote (`SUBSCRIPTION_CHANGE_CONFLICT`), and the length
   is chosen at the next purchase, where the rules above apply. Credit top-ups are never gated.
-- The catalogue and pricing pages show the price on sale; the gateway page shows the amount charged.
-- Deploy order does not matter: the old auth-service ignores `buyerUserId`.
+- `GET /api/v1/internal/plans/buyer-prices?buyerUserId` (service token) lists the versions that buyer pays instead of
+  those on sale (usually none). payment-service lays them over the catalogue for `GET /api/v1/billing/plans`, so the
+  billing page and the billing checkout page show the amount that will be charged. The public pricing pages have no
+  buyer and show the price on sale.
+- Deploy auth-service first: an older one ignores `buyerUserId` at checkout but has no `buyer-prices`, and the billing
+  plan list then answers an error until it is updated.
 
 ## Ended trial on bought credit (2026-12-25)
 

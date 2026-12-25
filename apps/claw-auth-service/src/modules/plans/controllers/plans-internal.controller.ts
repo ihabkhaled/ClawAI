@@ -6,6 +6,8 @@ import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
 import {
   type ActivePriceQueryDto,
   activePriceQuerySchema,
+  type BuyerPricesQueryDto,
+  buyerPricesQuerySchema,
   type PriceVersionParamDto,
   priceVersionParamSchema,
 } from '../dto/plan-catalog.dto';
@@ -49,6 +51,13 @@ export class PlansInternalController {
     @Query(new ZodValidationPipe(activePriceQuerySchema)) query: ActivePriceQueryDto,
   ): Promise<PlanPriceVersionView | null> {
     return this.buyerPrices.findPrice(query.planId, query.billingInterval, query.buyerUserId);
+  }
+
+  @Get('buyer-prices')
+  async listKeptPrices(
+    @Query(new ZodValidationPipe(buyerPricesQuerySchema)) query: BuyerPricesQueryDto,
+  ): Promise<PlanPriceVersionView[]> {
+    return this.buyerPrices.keptPrices(query.buyerUserId);
   }
 
   @Get('price-versions/:id')

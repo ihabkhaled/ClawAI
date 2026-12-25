@@ -37,6 +37,23 @@ export class BuyerPriceService {
     return toPriceVersionView(price);
   }
 
+  /** The versions this buyer pays instead of those on sale; empty for most users. */
+  async keptPrices(userId: string): Promise<PlanPriceVersionView[]> {
+    const now = new Date();
+    const planIds = await this.repository.findRunningPaidPlanIds(userId, now);
+    if (planIds.length === 0) {
+      return [];
+    }
+    const onSale = await this.repository.listOnSale(planIds);
+    const kept = await Promise.all(
+      onSale.map(async (entry) => {
+        const price = await this.priceFor(userId, entry, now);
+        return price.id === entry.id ? [] : [toPriceVersionView(price)];
+      }),
+    );
+    return kept.flat();
+  }
+
   private async priceFor(
     userId: string,
     onSale: PlanPriceVersion,

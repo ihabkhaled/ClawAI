@@ -116,6 +116,8 @@ const catalogEntrySchema = z.object({
 
 export const planCatalogResponseSchema = z.array(catalogEntrySchema).max(64);
 export const planPriceVersionResponseSchema = priceVersionSchema.nullable();
+// Seven plans at four lengths today; the bound is generous.
+export const buyerPricesResponseSchema = z.array(priceVersionSchema).max(256);
 
 /**
  * A purchasable credit package, as auth returns it.

@@ -11,6 +11,7 @@ import {
   PLAN_PRICE_VERSION_CACHE_TTL_MS,
 } from './constants/plan-catalog.constants';
 import {
+  buyerPricesResponseSchema,
   creditPackageListResponseSchema,
   creditPackageResponseSchema,
   planCatalogResponseSchema,
@@ -63,6 +64,32 @@ export class PlanCatalogClient {
     }
     await this.writeCache(cacheKey, parsed.data, this.listCacheTtlMs());
     return parsed.data;
+  }
+
+  /**
+   * The catalogue as one buyer is charged: the prices they keep replace the ones on sale. Never cached per
+   * buyer, and no price is shown when auth cannot say what they pay.
+   */
+  async listCatalogFor(buyerUserId: string): Promise<PlanCatalogEntry[]> {
+    const query = new URLSearchParams({ buyerUserId }).toString();
+    const [catalog, body] = await Promise.all([
+      this.listCatalog(),
+      this.fetch(`${PLAN_CATALOG_PATHS.BUYER_PRICES}?${query}`),
+    ]);
+    const parsed = buyerPricesResponseSchema.safeParse(body);
+    if (!parsed.success) {
+      this.logger.error('listCatalogFor: buyer prices failed schema validation');
+      throw new BillingException(BillingErrorCode.PLAN_CATALOG_UNAVAILABLE);
+    }
+    return catalog.map((plan) => ({
+      ...plan,
+      prices: plan.prices.map(
+        (price) =>
+          parsed.data.find(
+            (kept) => kept.planId === plan.id && kept.billingInterval === price.billingInterval,
+          ) ?? price,
+      ),
+    }));
   }
 
   /**

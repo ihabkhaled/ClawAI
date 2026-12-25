@@ -108,6 +108,18 @@ describe.skipIf(!URL)('what a buyer pays, on a real PostgreSQL', () => {
     expect(await amount(planId, YEARLY, userId)).toBe(5000);
   });
 
+  it('lists the prices the buyer keeps, every length, and nothing for anybody else', async () => {
+    const { userId, risen } = await scenario('PAID_SUBSCRIPTION', 5);
+    const kept = async (buyer: string) =>
+      (await service.keptPrices(buyer)).map((price) => price.amountMinor).sort((a, b) => a - b);
+
+    expect(await kept(userId)).toEqual([500, 5000]);
+    expect(await kept(randomUUID())).toEqual([]);
+
+    await tell(userId, risen[0]?.id ?? '', 'SENT');
+    expect(await kept(userId)).toEqual([5000]);
+  });
+
   it('does not count a mail the server refused', async () => {
     const { planId, userId, risen } = await scenario('PAID_SUBSCRIPTION', 5);
     await tell(userId, risen[0]?.id ?? '', 'FAILED');

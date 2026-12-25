@@ -1,8 +1,8 @@
 {
   "generated": true,
   "hashes": {
-    ".ai/BOOTSTRAP.md": "1384a0be",
-    ".ai/manifests/api-endpoints.json": "e3aae011",
+    ".ai/BOOTSTRAP.md": "981015eb",
+    ".ai/manifests/api-endpoints.json": "7f70db2c",
     ".ai/manifests/data-ownership.json": "89322a15",
     ".ai/manifests/docker-services.json": "af55b2d8",
     ".ai/manifests/environment-variables.json": "fce117d2",
@@ -17,7 +17,7 @@
     ".ai/manifests/prisma-models.json": "a17f0eef",
     ".ai/manifests/rabbitmq-events.json": "ca9c9d2f",
     ".ai/manifests/repository.json": "38f36387",
-    ".ai/manifests/services.json": "25a7c1c4",
+    ".ai/manifests/services.json": "bf8366a9",
     ".ai/manifests/tests.json": "85edac2a",
     ".ai/manifests/workspace-dependency-graph.json": "76021203",
     ".ai/manifests/workspaces.json": "fca9eaad",
@@ -42,7 +42,7 @@
     "QWEN.md": "84e41396",
     "apps/claw-agent-service/AGENTS.md": "f46bd2db",
     "apps/claw-audit-service/AGENTS.md": "3b1b0ab3",
-    "apps/claw-auth-service/AGENTS.md": "728c708c",
+    "apps/claw-auth-service/AGENTS.md": "a5253f0d",
     "apps/claw-chat-service/AGENTS.md": "e4f5e648",
     "apps/claw-client-logs-service/AGENTS.md": "ca845a39",
     "apps/claw-connector-service/AGENTS.md": "918e74dd",

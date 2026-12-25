@@ -17,6 +17,44 @@ vi.mock('@claw/shared-utilities', async () => ({
   httpRequest: vi.fn(),
 }));
 
+const CATALOG_PLAN = {
+  id: 'plan-pro',
+  slug: 'pro',
+  name: 'Pro',
+  description: null,
+  displayOrder: 1,
+  isDefault: false,
+  dailyTokenQuota: null,
+  weeklyTokenQuota: null,
+  monthlyTokenQuota: null,
+  maxChatsPerDay: null,
+  maxMessagesPerDay: null,
+  maxWorkspaceConnections: null,
+  maxContextPacks: null,
+  maxMemoryItems: null,
+  featureGates: Object.fromEntries(
+    [
+      'CompareMode',
+      'JudgeMode',
+      'ResearchMode',
+      'CriticReview',
+      'Workspaces',
+      'Memory',
+      'ContextPacks',
+      'ConsensusMode',
+      'EscalationChain',
+      'RepairLab',
+      'TaskDecomposer',
+      'BestOfN',
+      'Verifier',
+      'PipelineLab',
+      'CostEnsemble',
+      'RolePack',
+    ].map((gate) => [`allow${gate}`, false]),
+  ),
+  features: [],
+};
+
 function buildRedis(): RedisService {
   return {
     get: vi.fn().mockResolvedValue(null),
@@ -66,6 +104,42 @@ describe('PlanCatalogClient', () => {
     await client.listCatalog();
 
     expect(httpRequest).toHaveBeenCalledWith(expect.objectContaining({ timeoutMs: 5_000 }));
+  });
+
+  it('shows a buyer the prices they keep, over the catalogue on sale', async () => {
+    const price = (id: string, billingInterval: string, amountMinor: number) => ({
+      id,
+      planId: 'plan-pro',
+      billingInterval,
+      currency: 'USD',
+      amountMinor,
+      version: 1,
+      isActive: true,
+    });
+    const redis = buildRedis();
+    vi.mocked(redis.get).mockResolvedValue(
+      JSON.stringify([
+        {
+          ...CATALOG_PLAN,
+          prices: [price('new-m', 'MONTHLY', 700), price('new-y', 'YEARLY', 7000)],
+        },
+      ]),
+    );
+    vi.mocked(httpRequest).mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: [price('old-m', 'MONTHLY', 500)],
+    } as never);
+    const client = new PlanCatalogClient(redis, createDefaultSettingsReader());
+
+    const [plan] = await client.listCatalogFor('user-1');
+
+    expect(plan?.prices.map((entry) => entry.amountMinor)).toEqual([500, 7000]);
+    expect(httpRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: 'https://auth.internal/api/v1/internal/plans/buyer-prices?buyerUserId=user-1',
+      }),
+    );
   });
 
   it('turns a failed read into a clean checkout failure', async () => {

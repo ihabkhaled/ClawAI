@@ -1357,6 +1357,11 @@
       },
       {
         "method": "GET",
+        "route": "/internal/plans/buyer-prices",
+        "source": "apps/claw-auth-service/src/modules/plans/controllers/plans-internal.controller.ts"
+      },
+      {
+        "method": "GET",
         "route": "/internal/plans/catalog",
         "source": "apps/claw-auth-service/src/modules/plans/controllers/plans-internal.controller.ts"
       },
@@ -6543,5 +6548,5 @@
     ]
   },
   "generated": true,
-  "total": 1299
+  "total": 1300
 }

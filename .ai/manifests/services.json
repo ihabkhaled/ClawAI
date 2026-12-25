@@ -77,7 +77,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-auth-service",
-      "endpointCount": 194,
+      "endpointCount": 195,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",

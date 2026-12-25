@@ -10,6 +10,7 @@ export const PLAN_CATALOG_PATHS = {
   CATALOG: '/api/v1/internal/plans/catalog',
   PRICE: '/api/v1/internal/plans/price',
   PRICE_VERSION: '/api/v1/internal/plans/price-versions',
+  BUYER_PRICES: '/api/v1/internal/plans/buyer-prices',
 } as const;
 
 // Auth owns the credit catalog beside `PlanPriceVersion`, so payment reaches it

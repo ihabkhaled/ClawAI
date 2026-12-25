@@ -13,6 +13,12 @@ export const activePriceQuerySchema = z.object({
 
 export type ActivePriceQueryDto = z.infer<typeof activePriceQuerySchema>;
 
+export const buyerPricesQuerySchema = z.object({
+  buyerUserId: z.string().min(1).max(64),
+});
+
+export type BuyerPricesQueryDto = z.infer<typeof buyerPricesQuerySchema>;
+
 export const priceVersionParamSchema = z.object({
   id: z.string().min(1).max(64),
 });

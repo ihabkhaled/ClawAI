@@ -6,6 +6,7 @@ import {
   EntitlementGrantType,
   type PlanPriceVersion,
   PriceChangeNoticeStatus,
+  type Prisma,
 } from '../../../generated/prisma';
 import { type PaidPlanTerm } from '../types/buyer-price.types';
 
@@ -20,6 +21,32 @@ export class BuyerPriceRepository {
     });
   }
 
+  listOnSale(planIds: string[]): Promise<PlanPriceVersion[]> {
+    return this.prisma.planPriceVersion.findMany({
+      where: { planId: { in: planIds }, isActive: true },
+      orderBy: [{ planId: 'asc' }, { billingInterval: 'asc' }],
+    });
+  }
+
+  /** The plans this user holds a running bought term of. */
+  async findRunningPaidPlanIds(userId: string, now: Date): Promise<string[]> {
+    const rows = await this.prisma.userPlanAssignment.findMany({
+      where: BuyerPriceRepository.runningPaid(userId, now),
+      select: { planId: true },
+      distinct: ['planId'],
+    });
+    return rows.map((row) => row.planId);
+  }
+
+  private static runningPaid(userId: string, now: Date): Prisma.UserPlanAssignmentWhereInput {
+    return {
+      userId,
+      grantType: EntitlementGrantType.PAID_SUBSCRIPTION,
+      paidRefundedAt: null,
+      entitlementValidUntil: { gt: now },
+    };
+  }
+
   /**
    * The newest bought term of this plan that has not run out, grace included. A granted, trial or free
    * plan was not paid for, and a returned payment does not count.
@@ -30,13 +57,7 @@ export class BuyerPriceRepository {
     now: Date,
   ): Promise<PaidPlanTerm | null> {
     const row = await this.prisma.userPlanAssignment.findFirst({
-      where: {
-        userId,
-        planId,
-        grantType: EntitlementGrantType.PAID_SUBSCRIPTION,
-        paidRefundedAt: null,
-        entitlementValidUntil: { gt: now },
-      },
+      where: { ...BuyerPriceRepository.runningPaid(userId, now), planId },
       include: { planPriceVersion: true },
       orderBy: { startsAt: 'desc' },
     });

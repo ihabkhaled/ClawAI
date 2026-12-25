@@ -130,6 +130,44 @@ describe('BuyerPriceService', () => {
   });
 });
 
+describe('the prices one buyer keeps', () => {
+  const OLD_PRICE = version('v-old', 500);
+  const NEW_PRICE = version('v-new', 700, { isActive: true });
+  const repository = {
+    findRunningPaidPlanIds: vi.fn(),
+    listOnSale: vi.fn(),
+    findRunningPaidTerm: vi.fn(),
+    findVersionPublishedBy: vi.fn(),
+    findCheapestSince: vi.fn(),
+    findTold: vi.fn(),
+  };
+  const service = new BuyerPriceService(repository as unknown as BuyerPriceRepository);
+
+  beforeEach(() => {
+    repository.findRunningPaidPlanIds.mockResolvedValue(['plan-pro']);
+    repository.listOnSale.mockResolvedValue([NEW_PRICE]);
+    repository.findRunningPaidTerm.mockResolvedValue({ startsAt: new Date(), version: OLD_PRICE });
+    repository.findTold.mockResolvedValue(null);
+  });
+
+  it('lists only what differs from the price on sale', async () => {
+    await expect(service.keptPrices('user-1')).resolves.toMatchObject([
+      { id: 'v-old', amountMinor: 500 },
+    ]);
+
+    repository.findTold.mockResolvedValue(NEW_PRICE);
+    await expect(service.keptPrices('user-1')).resolves.toEqual([]);
+  });
+
+  it('reads no price for somebody with no running bought term', async () => {
+    repository.findRunningPaidPlanIds.mockResolvedValue([]);
+    repository.listOnSale.mockClear();
+
+    await expect(service.keptPrices('user-2')).resolves.toEqual([]);
+    expect(repository.listOnSale).not.toHaveBeenCalled();
+  });
+});
+
 describe('the buyer named on the internal price query', () => {
   const query = { planId: 'plan-pro', billingInterval: BillingIntervalKind.MONTHLY };
 
