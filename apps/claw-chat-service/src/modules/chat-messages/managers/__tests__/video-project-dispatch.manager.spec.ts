@@ -74,8 +74,10 @@ describe('VideoProjectDispatchManager', () => {
     });
   });
 
+  // The limits, then the content gate's yes for the user's own request, then what create answers.
   const limitsThen = (...answers: Array<{ ok: boolean; status?: number; data: unknown }>): void => {
     mockedHttp.mockResolvedValueOnce({ ok: true, status: 200, data: LIMITS } as never);
+    mockedHttp.mockResolvedValueOnce({ ok: true, status: 200, data: { allowed: true } } as never);
     for (const answer of answers) {
       mockedHttp.mockResolvedValueOnce({ status: 200, ...answer } as never);
     }
@@ -104,7 +106,7 @@ describe('VideoProjectDispatchManager', () => {
     expect(answer?.mediaGenerations).toEqual([
       expect.objectContaining({ kind: 'videoProject', id: 'proj-1' }),
     ]);
-    const body = mockedHttp.mock.calls[1]?.[0]?.body as Record<string, unknown>;
+    const body = mockedHttp.mock.calls[2]?.[0]?.body as Record<string, unknown>;
     expect(body).toMatchObject({
       userId: 'user-1',
       look: 'FILMED',
@@ -116,7 +118,11 @@ describe('VideoProjectDispatchManager', () => {
   it('asks the user chat model first and the planner chain only when it does not answer', async () => {
     const askPlanner = vi.fn().mockResolvedValue('{"from":"planner"}');
     manager = new VideoProjectDispatchManager({ askPlanner } as never);
-    limitsThen({ ok: true, data: { projectId: 'proj-3' } });
+    // With a director, image-service is asked first whether the user's model may write.
+    limitsThen(
+      { ok: true, data: { ownWriter: true } },
+      { ok: true, data: { projectId: 'proj-3' } },
+    );
     const directorModel = vi
       .fn()
       .mockResolvedValueOnce('{"from":"user model"}')
@@ -162,6 +168,22 @@ describe('VideoProjectDispatchManager', () => {
     expect(mockedWrite.mock.calls.map(([request]) => request.kind)).toEqual(['FILMED', 'MOTION']);
   });
 
+  it('asks for no spoken lines when the plan leaves the voice out, and still says one was asked', async () => {
+    mockedHttp.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      data: { ...LIMITS, voiceIncluded: false },
+    } as never);
+    mockedHttp.mockResolvedValueOnce({ ok: true, status: 200, data: { allowed: true } } as never);
+    mockedHttp.mockResolvedValueOnce({ ok: true, status: 200, data: { projectId: 'p9' } } as never);
+
+    await manager.dispatch(input(context({ voice: true, look: 'DRAWN' })));
+
+    expect(mockedHttp.mock.calls[0]?.[0]?.url).toContain('/director-limits?userId=user-1');
+    expect(mockedWrite.mock.calls[0]?.[0]).toMatchObject({ voice: false, captions: false });
+    expect(mockedHttp.mock.calls[2]?.[0]?.body).toMatchObject({ voice: true });
+  });
+
   it('turns a refusal into one sentence and never starts a project', async () => {
     limitsThen({ ok: true, data: { refusal: { code: 'NO_CREDIT', textKey: 'x', params: {} } } });
     const answer = await manager.dispatch(input(context(undefined)));
@@ -169,11 +191,36 @@ describe('VideoProjectDispatchManager', () => {
     expect(answer?.mediaGenerations).toBeUndefined();
   });
 
+  it('tells the price of the refused video when image-service sends it', async () => {
+    limitsThen({
+      ok: true,
+      data: {
+        refusal: { code: 'NO_CREDIT', textKey: 'x', params: { priceMicroUsd: 1_234_000 } },
+      },
+    });
+    const answer = await manager.dispatch(input(context(undefined)));
+    expect(answer?.content).toContain('$1.24');
+  });
+
   it('says it could not plan the video when no storyboard comes back', async () => {
-    mockedHttp.mockResolvedValueOnce({ ok: true, status: 200, data: LIMITS } as never);
+    limitsThen();
     mockedWrite.mockResolvedValueOnce({ ok: false, reason: 'INVALID', issues: [] } as never);
     const answer = await manager.dispatch(input(context(undefined)));
     expect(answer?.mediaGenerations).toBeUndefined();
-    expect(mockedHttp).toHaveBeenCalledTimes(1);
+    expect(mockedHttp).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks the content gate before the storyboard, and goes on when it cannot be reached', async () => {
+    mockedHttp.mockResolvedValueOnce({ ok: true, status: 200, data: LIMITS } as never);
+    mockedHttp.mockRejectedValueOnce(new Error('down'));
+    mockedHttp.mockResolvedValueOnce({ ok: true, status: 200, data: { projectId: 'p4' } } as never);
+
+    const answer = await manager.dispatch(input(context({})));
+
+    expect(mockedHttp.mock.calls[1]?.[0]).toMatchObject({
+      url: 'http://image.test/api/v1/internal/content-check',
+      body: { userId: 'user-1', surface: 'video_project' },
+    });
+    expect(answer?.mediaGenerations?.[0]?.id).toBe('p4');
   });
 });

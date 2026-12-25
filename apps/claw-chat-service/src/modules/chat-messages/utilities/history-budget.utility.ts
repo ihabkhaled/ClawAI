@@ -13,8 +13,16 @@ import { APPROX_CHARS_PER_TOKEN } from '../../../common/constants/execution.cons
  * When older TOOL rows exist, what the user and the assistant wrote stays whole
  * while it fits in half of what the newest leaves, so a long task is not cut to
  * make room for tool records. The TOOL rows share the rest evenly.
+ *
+ * `windowTokens` is what the model's window alone would give history. A plan's
+ * input limit may make `budgetTokens` smaller, but only the window ever cuts the
+ * newest message: a plan room is applied only when that message fits it.
  */
-export function shortenToBudget(messages: ChatMessage[], budgetTokens: number): ChatMessage[] {
+export function shortenToBudget(
+  messages: ChatMessage[],
+  budgetTokens: number,
+  windowTokens = budgetTokens,
+): ChatMessage[] {
   const budgetChars = Math.max(0, budgetTokens) * APPROX_CHARS_PER_TOKEN;
   const total = messages.reduce((sum, message) => sum + message.content.length, 0);
   if (total <= budgetChars || messages.length === 0) {
@@ -25,10 +33,14 @@ export function shortenToBudget(messages: ChatMessage[], budgetTokens: number): 
     return messages;
   }
   const older = messages.slice(0, -1);
-  const newestChars = Math.max(
-    HISTORY_MIN_MESSAGE_CHARS,
-    Math.min(newest.content.length, Math.floor(budgetChars / 2)),
-  );
+  const windowChars = Math.max(0, windowTokens) * APPROX_CHARS_PER_TOKEN;
+  const newestChars =
+    total <= windowChars
+      ? newest.content.length
+      : Math.max(
+          HISTORY_MIN_MESSAGE_CHARS,
+          Math.min(newest.content.length, Math.floor(windowChars / 2)),
+        );
   const rest = budgetChars - newestChars;
   const toolRows = older.filter((message) => message.role === MessageRole.TOOL);
   let perOther = evenShare(rest, older.length);

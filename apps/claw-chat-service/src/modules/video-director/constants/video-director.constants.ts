@@ -8,6 +8,10 @@ export const FILM_SHOT_MAX_SECONDS = 15;
 // invariant(policy): owner decision 2026-12-24, a wrong storyboard gets one repair try and no more.
 export const REPAIR_TRIES = 1;
 
+// invariant(wire): what is sent back when the voice the user asked for has no spoken line.
+export const NO_VOICE_ISSUE =
+  'the user asked for a voice and there is no spoken line: add "say" to the scenes or shots, short enough for their seconds';
+
 // invariant(security): the longest list of problems sent back to the model, and the longest one problem.
 export const REPAIR_MAX_ISSUES = 12;
 export const REPAIR_MAX_ISSUE_CHARS = 160;
@@ -52,36 +56,6 @@ export const MOTION_STYLES: readonly string[] = [
 export const MOTION_DEFAULT_STYLE = 'clean';
 export const MOTION_STYLE_HINTS =
   'clean (business, plain), bold (promotion, loud), night (space, technology, calm), paper (history, books), neon (games, digital), story (nature, stories, people)';
-// invariant(wire): the illustrations the worker can draw, the same names as ArtName in convert-worker.
-export const MOTION_ICONS: readonly string[] = [
-  'rain',
-  'evaporation',
-  'snow',
-  'storm',
-  'cloud',
-  'plant',
-  'tree',
-  'sun',
-  'water',
-  'mountain',
-  'fire',
-  'night',
-  'rocket',
-  'heart',
-  'money',
-  'gear',
-  'idea',
-  'book',
-  'city',
-  'people',
-  'clock',
-  'phone',
-  'shield',
-  'food',
-  'car',
-  'growth',
-  'globe',
-];
 export const MOTION_SHAPES: readonly string[] = ['16:9', '9:16', '1:1'];
 export const MOTION_HEIGHTS: readonly number[] = [480, 720, 1080];
 export const MOTION_FPS: readonly number[] = [24, 30];

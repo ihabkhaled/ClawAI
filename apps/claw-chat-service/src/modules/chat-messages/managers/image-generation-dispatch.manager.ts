@@ -1,4 +1,7 @@
 import { latestUserTurnText } from '../utilities/quoted-turn.utility';
+import { type ImageMaskRefusalCode } from '../../../common/enums';
+import { ContentPrecheckSurface } from '../enums/content-precheck-surface.enum';
+import { readContentPrecheckRefusal } from '../utilities/content-precheck.utility';
 import { type Logger } from '@nestjs/common';
 import { AppConfig } from '../../../app/config/app.config';
 import type { HttpResponse } from '../../../common/types';
@@ -76,6 +79,27 @@ export class ImageGenerationDispatchManager {
       referenceFileId: firstImage.id,
       ...this.additionalReferencesOf(imageFiles.slice(1)),
     };
+  }
+
+  // A picture edit reads the attached pictures with a paid vision model first, so the user's own request is
+  // checked before that: a refusal charges nothing. image-service checks the final prompt again. Without pictures
+  // there is no paid step, and its own check is enough.
+  private async refusedBeforeVision(
+    originalPrompt: string,
+    context: AssembledContext,
+    userId: string,
+  ): Promise<ImageMaskRefusalCode | undefined> {
+    const pictures = context.fileContents
+      .filter((file) => file.mimeType.startsWith('image/'))
+      .flatMap((file) => (file.content ? [{ base64: file.content, mimeType: file.mimeType }] : []))
+      .slice(0, IMAGE_ADDITIONAL_REFERENCES_MAX + 1);
+    if (pictures.length === 0) return undefined;
+    return readContentPrecheckRefusal({
+      userId,
+      surface: ContentPrecheckSurface.PICTURE,
+      texts: [boundImageGenerationPrompt(originalPrompt)],
+      pictures,
+    });
   }
 
   // The pictures after the first, as extra references; none when there is nothing to add.
@@ -182,7 +206,6 @@ export class ImageGenerationDispatchManager {
       );
     }
     const config = AppConfig.get();
-    this.logger.debug('callImageService: extracting last user message for prompt');
     const lastUserMsg = [...context.threadMessages].reverse().find((m) => m.role === 'USER');
     // The user's own words, plus any quoted text they asked about (ADR-131).
     // Kept on the generation row as `originalPrompt` whenever the prompt sent
@@ -190,6 +213,10 @@ export class ImageGenerationDispatchManager {
     const originalPrompt = latestUserTurnText(context.threadMessages) ?? 'generate an image';
     this.logger.debug(`callImageService: base prompt length=${String(originalPrompt.length)}`);
 
+    const refused = await this.refusedBeforeVision(originalPrompt, context, userId);
+    if (refused !== undefined) {
+      return imageMaskRefusalResponse(refused, provider, model, startTime, usedFallback);
+    }
     const reference = await this.prepareImageReference(originalPrompt, context);
     const { referenceImageBase64, referenceImageMimeType, referenceFileId, additionalReferences } =
       reference;

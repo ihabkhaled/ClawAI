@@ -70,6 +70,30 @@ export interface CreateVideoRequest {
   assetIds?: string[];
 }
 
+/** What deciding who may make a video reads of a request: no story yet. */
+/** The paid audio of a video, priced on its own. */
+export type VideoAudioUnits = Pick<VideoUnits, 'voice' | 'music'>;
+
+export type VideoAdmitRequest = Pick<
+  CreateVideoRequest,
+  'userId' | 'look' | 'shape' | 'seconds' | 'voice'
+>;
+
+/**
+ * What is asked before a storyboard is written: `seconds` is the length asked for, `longestSeconds` the longest the
+ * written story may turn out.
+ */
+export type VideoPreflightRequest = Pick<
+  CreateVideoRequest,
+  'userId' | 'look' | 'shape' | 'height' | 'seconds' | 'voice' | 'music'
+> & { longestSeconds: number };
+
+/** A refusal known before any story, or whether the account surely covers the finished video. */
+export interface VideoPreflightAnswer {
+  refusal?: CreateRefusal;
+  ownWriter?: boolean;
+}
+
 export type CreateRefusalCode =
   | 'OFF'
   | 'NOT_AVAILABLE'

@@ -23,6 +23,7 @@ import {
 } from '../utilities/plugin-refs.utility';
 import { latestTurnTexts } from '../utilities/platform-need.utility';
 import { resolveModelTokenBudget } from '../utilities/model-token-budget.utility';
+import { isPaygExemptProvider } from '../utilities/payg-metering.utility';
 import type { FencedWorkspaceContext } from '../types/runtime-v2-workspace-context.types';
 import { fenceWorkspaceContext } from '../utilities/runtime-v2-workspace-context-block.utility';
 import { taintFlagOf } from '../utilities/plugin-taint.utility';
@@ -512,6 +513,10 @@ export class ChatContextGatewayManager {
     if (lanes.length === 0) {
       return settings;
     }
+    // Only when every lane is local does the plan's input limit not reach the shared prompt.
+    const local = lanes.every((lane) => isPaygExemptProvider(lane.provider))
+      ? { provider: lanes[0]?.provider }
+      : {};
     const windows = await Promise.all(
       lanes.map(async (lane) =>
         this.modelContextWindow.findContextWindowTokens(lane.provider, lane.model),
@@ -522,13 +527,13 @@ export class ChatContextGatewayManager {
       this.logger.log(
         `withSmallestLaneWindow: ${String(windows.length - known.length)}/${String(windows.length)} lane window(s) unknown — keeping the conservative window`,
       );
-      return settings;
+      return { ...(settings ?? {}), ...local };
     }
     const contextWindowTokens = Math.min(...known);
     this.logger.log(
       `withSmallestLaneWindow: ${String(lanes.length)} lanes budgeted at the smallest window=${String(contextWindowTokens)}`,
     );
-    return { ...(settings ?? {}), contextWindowTokens };
+    return { ...(settings ?? {}), ...local, contextWindowTokens };
   }
 
   private latestUserFileIds(messages: ChatMessage[]): string[] {

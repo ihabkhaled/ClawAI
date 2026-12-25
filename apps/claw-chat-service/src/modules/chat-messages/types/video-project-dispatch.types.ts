@@ -19,6 +19,13 @@ export interface VideoProjectDispatchInput {
   directorModel?: DirectorModelAsk;
 }
 
+/** What image-service's `POST internal/video-projects/preflight` answers; empty when it cannot say. */
+export interface VideoProjectPreflight {
+  refusal?: VideoProjectRefusal;
+  /** The account surely covers the finished video, so the user's own model may write its story. */
+  ownWriter?: boolean;
+}
+
 /** What image-service's `GET internal/video-projects/director-limits` answers. */
 export interface VideoProjectLimitsAnswer {
   enabled: boolean;
@@ -39,6 +46,8 @@ export interface VideoProjectLimitsAnswer {
   };
   defaults: { seconds: number; maxSeconds: number; height: number };
   look: { filmedEnabled: boolean; drawnEnabled: boolean };
+  /** Absent from an older image-service. */
+  voiceIncluded?: boolean;
 }
 
 /** A refusal image-service answers with, in words the chat says itself. */

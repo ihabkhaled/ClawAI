@@ -21,13 +21,20 @@ import {
   linkVideoProjectMessageSchema,
   type OwnerQueryDto,
   ownerQuerySchema,
+  type PreflightVideoProjectDto,
+  preflightVideoProjectSchema,
   videoProjectIdParamSchema,
 } from '../dto/video-project.dto';
 import { VideoDirectorLimitsService } from '../services/video-director-limits.service';
 import { VideoProjectCreateService } from '../services/video-project-create.service';
 import { VideoProjectLifecycleService } from '../services/video-project-lifecycle.service';
 import type { DirectorLimitsAnswer } from '../types/video-director-limits.types';
-import type { CreateRefusal, CreateVideoRequest } from '../types/video-project-plan.types';
+import type {
+  CreateRefusal,
+  CreateVideoRequest,
+  VideoPreflightAnswer,
+  VideoPreflightRequest,
+} from '../types/video-project-plan.types';
 import type { VideoProjectView } from '../types/video-project-view.types';
 
 /** chat-service's door: a service token authenticates every route, the user id is named in the body or query. */
@@ -46,6 +53,15 @@ export class InternalVideoProjectController {
     @Query(new ZodValidationPipe(directorLimitsQuerySchema)) query: Partial<OwnerQueryDto>,
   ): Promise<DirectorLimitsAnswer> {
     return this.limits.read(query.userId);
+  }
+
+  @Public()
+  @Post('preflight')
+  @HttpCode(HttpStatus.OK)
+  preflight(
+    @Body(new ZodValidationPipe(preflightVideoProjectSchema)) dto: PreflightVideoProjectDto,
+  ): Promise<VideoPreflightAnswer> {
+    return this.creator.preflight(dto as VideoPreflightRequest);
   }
 
   @Public()

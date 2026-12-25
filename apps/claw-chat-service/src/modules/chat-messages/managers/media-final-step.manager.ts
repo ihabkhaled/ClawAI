@@ -18,6 +18,8 @@ import type { ChatContextBundle } from '../types/chat-context-gateway.types';
 import type { AssembledContext } from '../types/context.types';
 import type { LlmResponse, ThreadSettings } from '../types/execution.types';
 import type { MediaFinalStepResult } from '../types/media-tools.types';
+import type { DirectorModelAsk } from '../types/video-project-dispatch.types';
+import { toolDirectorModel } from '../utilities/video-director-model.utility';
 import { claimsMedia, stripMediaClaims } from '../utilities/media-claim.utility';
 import { bindLabRunStop } from '../utilities/lab-run.utility';
 import { currentLocalOnlyTurn } from '../utilities/local-only-turn.utility';
@@ -131,7 +133,7 @@ export class MediaFinalStepManager {
     // A local-only conversation: the media generators are cloud services, so none is made.
     if (currentLocalOnlyTurn() !== undefined) return { content: clean };
     if (!modelCanCallMediaTools(provider, model)) {
-      return this.directMedia(context, clean, stopSignal);
+      return this.directMedia(context, clean, stopSignal, this.directorOf(input));
     }
     try {
       const response = await this.chatExecutionManager.callProvider(
@@ -185,10 +187,11 @@ export class MediaFinalStepManager {
     context: AssembledContext,
     clean: string,
     signal: AbortSignal | undefined,
+    directorModel: DirectorModelAsk | undefined,
   ): Promise<MediaFinalStepResult> {
     if (this.mediaToolLoop === undefined) return { content: clean };
     try {
-      const direct = await this.mediaToolLoop.generateDirect(context, signal);
+      const direct = await this.mediaToolLoop.generateDirect(context, signal, directorModel);
       if (direct.cancelled) return { content: MEDIA_STOPPED_TEXT };
       return {
         content: clean,
@@ -201,6 +204,23 @@ export class MediaFinalStepManager {
       );
       return { content: clean };
     }
+  }
+
+  /** A hand-picked lab model that cannot call tools still writes the storyboard of its video. */
+  private directorOf(input: {
+    context: AssembledContext;
+    provider: string;
+    model: string;
+    routingMode?: string | undefined;
+  }): DirectorModelAsk | undefined {
+    return toolDirectorModel({
+      context: input.context,
+      provider: input.provider,
+      model: input.model,
+      routingMode: input.routingMode,
+      usedFallback: false,
+      callProvider: (...args) => this.chatExecutionManager.callProvider(...args),
+    });
   }
 
   /** `finalize` for the modes that hold a context bundle and a resolved model selection. */

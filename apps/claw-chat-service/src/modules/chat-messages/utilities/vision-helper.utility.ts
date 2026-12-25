@@ -36,6 +36,7 @@ import type {
   VisionHelperResult,
 } from '../types/vision-helper.types';
 import { fitTextsToBudget } from './text-budget.utility';
+import { planBoundedInputTokens } from './plan-input-room.utility';
 
 /**
  * The hold key for one helper attempt. The first attempt is
@@ -111,10 +112,7 @@ export function fitLaneFileShare(
   observations: readonly DerivedImageObservation[],
   reservedChars = 0,
 ): LaneFileShareFit {
-  const inputTokens = Math.max(
-    0,
-    context.modelBudget.contextWindowTokens - context.modelBudget.reservedOutputTokens,
-  );
+  const inputTokens = planBoundedInputTokens(context.modelBudget);
   // `reservedChars` is framing the caller adds around the fitted texts (the
   // per-frame headers and delimiters of a video block) — it spends the same
   // share, so the texts get what is left.

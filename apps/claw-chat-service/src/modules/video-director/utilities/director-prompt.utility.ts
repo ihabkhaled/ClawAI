@@ -5,7 +5,6 @@ import {
   FILM_SHOT_MIN_SECONDS,
   MOTION_CLIP_KINDS,
   MOTION_DEFAULT_STYLE,
-  MOTION_ICONS,
   MOTION_MOVES,
   MOTION_PICTURE_KINDS,
   MOTION_SCENE_RULES,
@@ -17,7 +16,6 @@ import {
   STORYBOARD_FALLBACK_LANGUAGE,
 } from '../constants/video-director.constants';
 import { StoryboardKind } from '../enums/storyboard-kind.enum';
-import { motionSceneSchema } from '../types/motion-spec.port';
 import type {
   DirectorAsset,
   DirectorLimits,
@@ -72,7 +70,7 @@ function filmedSystem(request: DirectorRequest, limits: DirectorLimits): string 
     'The same person or place in many shots: describe it once in "characters" or "places", then use its id in every shot. Never describe it again inside a shot.',
     `"prompt" is what the camera sees and does in that one shot: present tense, English, at most ${limits.maxShotPromptChars} characters.`,
     request.voice
-      ? `"say" is the words spoken over the shot, in language ${language}, at most ${limits.maxSayCharsPerSecond} characters per second of the shot. Leave it out when the shot is silent.`
+      ? `The user asked for a voice: the shots carry spoken lines. "say" is the words spoken over the shot, in language ${language}, at most ${limits.maxSayCharsPerSecond} characters per second of the shot. Leave it out when the shot is silent.`
       : '"say" must be left out: no voice was asked.',
     '"keepSound" is true only when the clip\'s own sound matters.',
     '"assetIds" lists given picture ids the shot must look like; at most ' +
@@ -93,13 +91,18 @@ function offeredKinds(assets: readonly DirectorAsset[]): [string, string][] {
   );
 }
 
-/** Said only when the shared storyboard form takes `icon`, so a reply is never refused for following the prompt. */
-function iconLines(): string[] {
-  return 'icon' in motionSceneSchema.shape
-    ? [
-        `Every scene without its own file that is not a "compare" also has "icon": the drawing that shows what it is about, one of ${MOTION_ICONS.join(', ')}. Change it when the subject of the scene changes.`,
-      ]
-    : [];
+/** One scene written out, so a small model also sends the fields that no kind lists. */
+function sceneExample(voice: boolean): string {
+  return JSON.stringify({
+    id: 's2',
+    seconds: 4,
+    kind: 'text',
+    move: 'slide',
+    heading: 'The seed wakes',
+    body: 'Water and warmth reach it.',
+    icon: '\u{1F331}',
+    ...(voice ? { say: 'First the seed wakes.' } : {}),
+  });
 }
 
 /** A look the caller really asked for is kept; the default one is a suggestion the writer may better. */
@@ -132,14 +135,15 @@ function motionSystem(request: DirectorRequest, limits: DirectorLimits): string 
     `Allowed "kind" and the fields each one uses: ${kinds.map(([kind, rule]) => `${kind}: ${rule}`).join('; ')}.`,
     `Text is short: at most ${limits.maxTextChars} characters per line, at most ${limits.maxItems} items. Write all shown text in language ${language}.`,
     request.voice
-      ? `"say" is the words spoken during the scene, at most ${limits.maxSayCharsPerSecond} characters per second of the scene.`
+      ? `The user asked for a voice: every scene has "say" (except "clip"), one short spoken sentence in language ${language}, at most ${limits.maxSayCharsPerSecond} characters per second of the scene.`
       : '"say" must be left out: no voice was asked.',
     'Open with a title scene and close with an end scene. Vary the kinds; do not repeat one kind more than twice in a row.',
     'Show, do not only tell: a process is "steps", short points are "list", two sides are "compare", a saying is "quote"; keep "text" short.',
     'The drawing beside the words is picked from them: name the concrete thing in each heading (rain, clouds, a seed, money), not "Introduction" or "Step 2".',
     'Give each scene a "move" that differs from the one before; use "none" only when asked for no movement.',
     ...styleLines(header.style ?? MOTION_DEFAULT_STYLE),
-    ...iconLines(),
+    'Every scene except "picture", "picture-text", "logo", "clip" and "compare" also has "icon": ONE emoji that shows what THIS scene is about (the thing or action in its heading), not the topic of the whole video. Scenes about different things use different emoji. Never a word.',
+    `One scene looks like this (your words, your emoji): ${sceneExample(request.voice)}`,
     assetLines(request.assets),
     'Drawn only: no code, no HTML, no colours or fonts; the style does that.',
   ].join('\n');

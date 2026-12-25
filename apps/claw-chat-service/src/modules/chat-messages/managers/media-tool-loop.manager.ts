@@ -38,6 +38,7 @@ import {
 } from '../constants/media-tools.constants';
 import { PLUGIN_UNTRUSTED_RESULTS_INSTRUCTION } from '../constants/plugin-tools.constants';
 import { IMAGE_GENERATION_PLAN_FEATURE } from '../constants/plan-feature-refusal.constants';
+import type { DirectorModelAsk } from '../types/video-project-dispatch.types';
 import type { ToolDefinitionDto } from '../dto/runtime-v2.dto';
 import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
 import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
@@ -210,6 +211,7 @@ export class MediaToolLoopManager {
   async generateDirect(
     context: AssembledContext,
     signal: AbortSignal | undefined,
+    directorModel?: DirectorModelAsk,
   ): Promise<{
     generations: MediaGenerationRef[];
     cancelled: boolean;
@@ -249,6 +251,7 @@ export class MediaToolLoopManager {
         // The direct path never asks a model or shows a plan notice: these are not called.
         callModel: () => Promise.reject(new Error('generateDirect does not call a model')),
         planRefusal: () => ({ content: '', provider: '', model: '' }) as LlmResponse,
+        ...(directorModel === undefined ? {} : { directorModel }),
       },
       state,
       toolArgs,
@@ -465,6 +468,7 @@ export class MediaToolLoopManager {
       args.context,
       toolArgs,
       state.generations,
+      args.directorModel,
     );
     if (project !== undefined) {
       state.generations.push(...project.generations);

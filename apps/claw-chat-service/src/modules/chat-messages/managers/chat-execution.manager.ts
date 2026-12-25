@@ -143,7 +143,7 @@ import {
   currentLocalOnlyTurn,
   isLocalOnlyMode,
 } from '../utilities/local-only-turn.utility';
-import { buildDirectorModel } from '../utilities/video-director-model.utility';
+import { buildDirectorModel, toolDirectorModel } from '../utilities/video-director-model.utility';
 import { VideoGenerationManager } from './video-generation.manager';
 import { InternalGenerateSettlementManager } from './internal-generate-settlement.manager';
 import { InternalGenerateTransportManager } from './internal-generate-transport.manager';
@@ -742,7 +742,16 @@ export class ChatExecutionManager implements OnModuleInit {
     if (loop === undefined) {
       throw new BusinessException('Media tool loop unavailable', 'MEDIA_TOOLS_NOT_AVAILABLE');
     }
+    const directorModel = toolDirectorModel({
+      context: call.laneInput,
+      provider,
+      model,
+      routingMode,
+      usedFallback,
+      callProvider: (...args) => this.callProvider(...args),
+    });
     return loop.run({
+      ...(directorModel === undefined ? {} : { directorModel }),
       context: call.laneInput,
       executionOptions: call.executionOptions,
       planRefusal: () =>

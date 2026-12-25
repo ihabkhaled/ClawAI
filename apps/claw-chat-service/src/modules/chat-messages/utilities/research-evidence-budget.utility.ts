@@ -11,11 +11,15 @@ import { resolveModelTokenBudget } from './model-token-budget.utility';
  * past the window. `contextWindowTokens` is the answering model's window when the caller
  * knows it; otherwise the surface's assumed window stands in.
  */
-export function researchEvidenceBudgetChars(contextWindowTokens: number): number {
+export function researchEvidenceBudgetChars(
+  contextWindowTokens: number,
+  inputCeilingTokens?: number,
+): number {
   const window = resolveModelTokenBudget({
     contextWindowTokens,
     provider: null,
     requestedOutputTokens: null,
+    inputCeilingTokens,
     systemOverheadTokens: 0,
     toolOverheadTokens: 0,
   });
@@ -32,6 +36,7 @@ export function researchEvidenceBudgetChars(contextWindowTokens: number): number
 export function fitSourcesToResearchBudget<T extends BudgetedSource>(
   sources: readonly T[],
   contextWindowTokens: number,
+  inputCeilingTokens?: number,
 ): { kept: T[]; omitted: number } {
   const fitted = fitEvidenceToBudget(
     sources.map((source) => ({
@@ -40,7 +45,7 @@ export function fitSourcesToResearchBudget<T extends BudgetedSource>(
       url: source.url,
       snippet: source.body,
     })),
-    researchEvidenceBudgetChars(contextWindowTokens),
+    researchEvidenceBudgetChars(contextWindowTokens, inputCeilingTokens),
   );
   return {
     kept: fitted.items.map((item) => ({ ...item.source, body: item.snippet })),

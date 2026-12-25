@@ -1,4 +1,7 @@
-import { VIDEO_PROJECT_REPLIES } from '../../video-director/constants/video-project-replies.constants';
+import {
+  MICRO_USD_PER_CENT,
+  VIDEO_PROJECT_REPLIES,
+} from '../../video-director/constants/video-project-replies.constants';
 import type {
   VideoProjectReplies,
   VideoProjectReplyKey,
@@ -34,12 +37,25 @@ export function videoLengthNote(locale: ConfirmationLocale, actual: number, aske
   return note.replaceAll('{actual}', String(actual)).replaceAll('{asked}', String(asked));
 }
 
-/** One platform-written sentence in the user's language, with `{max}` filled in. */
+/** What the user would pay, rounded up to the cent; `undefined` for anything that is not a positive number. */
+function shownPrice(priceMicroUsd: unknown): string | undefined {
+  return typeof priceMicroUsd === 'number' && Number.isFinite(priceMicroUsd) && priceMicroUsd > 0
+    ? `$${(Math.ceil(priceMicroUsd / MICRO_USD_PER_CENT) / 100).toFixed(2)}`
+    : undefined;
+}
+
+/** One platform-written sentence in the user's language, with `{max}` and `{price}` filled in. */
 export function videoProjectReply(
   locale: ConfirmationLocale,
   key: VideoProjectReplyKey,
   max: number,
+  priceMicroUsd?: unknown,
 ): string {
   const replies = Reflect.get(VIDEO_PROJECT_REPLIES, locale) as VideoProjectReplies;
-  return (Reflect.get(replies, key) as string).replaceAll('{max}', String(max));
+  const price = key === 'noCredit' ? shownPrice(priceMicroUsd) : undefined;
+  const text =
+    price === undefined
+      ? (Reflect.get(replies, key) as string)
+      : replies.noCreditPriced.replaceAll('{price}', () => price);
+  return text.replaceAll('{max}', String(max));
 }

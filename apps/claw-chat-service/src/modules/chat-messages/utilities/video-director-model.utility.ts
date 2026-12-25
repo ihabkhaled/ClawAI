@@ -1,6 +1,9 @@
+import { randomUUID } from 'node:crypto';
+
 import { type ChatMessage, type ChatThread, RoutingMode } from '../../../generated/prisma';
+import { ChatSurface } from '../../../common/enums/chat-surface.enum';
 import { VIDEO_DIRECTOR_WORKFLOW } from '../constants/video-project-dispatch.constants';
-import type { DirectorModelArgs } from '../types/video-director-model.types';
+import type { DirectorModelArgs, ToolDirectorModelArgs } from '../types/video-director-model.types';
 import type { ThreadSettings } from '../types/execution.types';
 import type { DirectorModelAsk, DirectorModelTarget } from '../types/video-project-dispatch.types';
 import { isGenerationProvider } from './generation-provider.utility';
@@ -34,8 +37,9 @@ export function pickedModelPart(
 
 /**
  * Lets the user's own chat model write the storyboard. It goes through the same chokepoint as a chat answer
- * (`callProvider`), so the user's token cost is held and settled once per call, under a key made from the turn
- * and the call number: a retry of the same turn never bills the same call twice. Whatever the provider is
+ * (`callProvider`), so the user's token cost is held and settled once per call, under an id of this run: a
+ * regenerate is never answered by the first one's ids (a redelivery is not billed twice by the turn's charge
+ * claims). Whatever the provider is
  * (Claude, GPT, Gemini, Ollama), the call is the same. No model, or no usable reply, is `null` and the admin
  * planner chain takes over. Nothing of the prompt or the reply is logged.
  */
@@ -45,6 +49,8 @@ export function buildDirectorModel(args: DirectorModelArgs): DirectorModelAsk | 
   const anchor = context.threadMessages.at(-1);
   if (target === undefined || anchor === undefined) return undefined;
   let calls = 0;
+  // One per director: a regenerate and each Compare lane are their own paid requests. Short enough for auth.
+  const run = randomUUID();
   return async (call) => {
     calls += 1;
     const turn: ChatMessage = {
@@ -66,7 +72,7 @@ export function buildDirectorModel(args: DirectorModelArgs): DirectorModelAsk | 
         undefined,
         undefined,
         {
-          requestId: `${VIDEO_DIRECTOR_WORKFLOW}:${anchor.id}:${String(calls)}`,
+          requestId: `${VIDEO_DIRECTOR_WORKFLOW}:${run}:${String(calls)}`,
           threadId: anchor.threadId,
           workflow: VIDEO_DIRECTOR_WORKFLOW,
         },
@@ -76,4 +82,22 @@ export function buildDirectorModel(args: DirectorModelArgs): DirectorModelAsk | 
       return null;
     }
   };
+}
+
+/**
+ * The director of a video a chat model asked for with `generate_video`: that model, when the user picked it by hand
+ * (manual mode, or their own Compare lane). Auto, and a substitute answering for a failed pick, leave the story to
+ * the admin's planner models (undefined).
+ */
+export function toolDirectorModel(args: ToolDirectorModelArgs): DirectorModelAsk | undefined {
+  const { context, provider, model, routingMode, usedFallback, callProvider } = args;
+  const isLane = context.platformSurface === ChatSurface.COMPARE;
+  if (usedFallback || (routingMode !== RoutingMode.MANUAL_MODEL && !isLane)) return undefined;
+  if (isGenerationProvider(provider)) return undefined;
+  return buildDirectorModel({
+    context,
+    routingMode,
+    pickedModel: { provider, model },
+    callProvider,
+  });
 }

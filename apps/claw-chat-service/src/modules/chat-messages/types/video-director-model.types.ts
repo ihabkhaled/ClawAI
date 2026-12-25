@@ -23,3 +23,13 @@ export interface DirectorModelArgs {
   pickedModel?: ThreadSettings['pickedModel'];
   callProvider: DirectorModelCaller;
 }
+
+/** The chat model that called `generate_video`, and how it came to answer. */
+export interface ToolDirectorModelArgs {
+  context: AssembledContext;
+  provider: string;
+  model: string;
+  routingMode: string | undefined;
+  usedFallback: boolean;
+  callProvider: DirectorModelCaller;
+}

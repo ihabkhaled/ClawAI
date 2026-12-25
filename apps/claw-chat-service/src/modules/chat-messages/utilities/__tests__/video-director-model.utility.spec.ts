@@ -109,11 +109,14 @@ describe('buildDirectorModel', () => {
       const turns = (turnContext as AssembledContext).threadMessages;
       expect(turns).toHaveLength(1);
       expect(turns[0]?.content).toBe('write the board\n\na fox');
-      // One hold key per call: stable for a retried turn, different between the two calls of one turn.
+      // One hold key per call, under an id of this run.
       const keys = callProvider.mock.calls.map(
         (args) => (args[9] as { requestId: string }).requestId,
       );
-      expect(keys).toEqual(['video-director:m3:1', 'video-director:m3:2']);
+      expect(keys).toEqual([
+        expect.stringMatching(/^video-director:[0-9a-f-]{36}:1$/),
+        expect.stringMatching(/^video-director:[0-9a-f-]{36}:2$/),
+      ]);
       expect(paygCall).toMatchObject({ workflow: 'video-director', threadId: 'thread-1' });
     },
   );

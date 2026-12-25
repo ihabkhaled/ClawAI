@@ -635,6 +635,20 @@ describe('a lab whose media the content check refused', () => {
     expect(result).toEqual({ content: 'Here is a red apple.', contentRefusal: code });
   });
 
+  it.each([
+    ['MANUAL_MODEL', expect.any(Function)],
+    ['AUTO', undefined],
+  ])(
+    'hands a %s lab model that cannot call tools on as director',
+    async (routingMode, director) => {
+      generateDirect.mockResolvedValue({ generations: [], cancelled: false });
+
+      await manager.finalize({ ...input, provider: 'local-ollama', model: 'm', routingMode });
+
+      expect(generateDirect.mock.calls.at(-1)?.[2]).toEqual(director);
+    },
+  );
+
   it('stores the code beside the lab answer', () => {
     expect(labToolMetaPart({ contentRefusal: code }, undefined)).toMatchObject({
       mediaContentRefusal: code,

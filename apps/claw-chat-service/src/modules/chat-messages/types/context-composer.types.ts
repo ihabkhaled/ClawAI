@@ -23,6 +23,10 @@ export type ModelTokenBudget = {
   availableInputTokens: number;
   /** Where `contextWindowTokens` came from, for the manifest. */
   source: 'MODEL_CATALOG' | 'PROVIDER_DEFAULT' | 'CONSERVATIVE_FALLBACK';
+  /** The plan's input room for the whole prompt; absent when no plan limit applies. */
+  planInputTokens?: number;
+  /** What files, evidence, memories and packs are shares of: the plan room less the fixed text and the own message. */
+  planSharedTokens?: number;
 };
 
 /**
@@ -116,4 +120,6 @@ export type ModelTokenBudgetInput = {
   requestedOutputTokens: number | null | undefined;
   systemOverheadTokens: number;
   toolOverheadTokens: number;
+  /** The most input the call may carry whatever the window holds (the plan's per-call limit). */
+  inputCeilingTokens?: number;
 };

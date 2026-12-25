@@ -2837,6 +2837,11 @@
           "source": "apps/claw-image-service/src/modules/video-project/controllers/internal-video-project.controller.ts"
         },
         {
+          "method": "POST",
+          "route": "/internal/video-projects/preflight",
+          "source": "apps/claw-image-service/src/modules/video-project/controllers/internal-video-project.controller.ts"
+        },
+        {
           "method": "GET",
           "route": "/internal/videos/:generationId",
           "source": "apps/claw-image-service/src/modules/video-generation/controllers/internal-video.controller.ts"
@@ -15789,7 +15794,7 @@
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 726
+        "testFiles": 732
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -16945,7 +16950,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 74,
-    "endpointCount": 1291,
+    "endpointCount": 1292,
     "envVarCount": 439,
     "eventCount": 200,
     "frontendRouteCount": 230,
@@ -16957,7 +16962,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5597,
+    "totalTestFiles": 5603,
     "workspaceCount": 36
   }
 }

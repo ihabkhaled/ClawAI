@@ -11,6 +11,11 @@ import type {
 } from '../types/video-director.types';
 import { buildEditPrompt, buildRepairPrompt, buildWritePrompt } from './director-prompt.utility';
 import { contextOf, parseStoryboard } from './parse-storyboard.utility';
+import {
+  betterStoryboard,
+  storyboardGaps,
+  withoutRepeatedPictures,
+} from './storyboard-gaps.utility';
 
 async function ask(
   complete: DirectorComplete,
@@ -34,35 +39,53 @@ async function run(
   const context = contextOf(request, limits);
   let prompt = first;
   let issues: string[] = [];
+  // A storyboard that is usable but lacks something: kept in case the second answer is no better.
+  let usable: Storyboard | undefined;
   for (let attempt = 0; attempt <= REPAIR_TRIES; attempt += 1) {
     const reply = await ask(complete, prompt, limits);
-    if (reply === undefined) return { ok: false, reason: DirectorFailure.UNAVAILABLE, issues };
+    if (reply === undefined) {
+      return usable === undefined
+        ? { ok: false, reason: DirectorFailure.UNAVAILABLE, issues }
+        : { ok: true, storyboard: usable, repaired: false };
+    }
     const outcome = parseStoryboard(request.kind, reply, context);
     if (outcome.ok) {
       const accepted = accept(outcome.storyboard);
       issues = accepted.issues;
       if (accepted.storyboard !== undefined) {
-        return { ok: true, storyboard: accepted.storyboard, repaired: attempt > 0 };
+        const best =
+          usable === undefined
+            ? accepted.storyboard
+            : betterStoryboard(usable, accepted.storyboard);
+        if (issues.length === 0 || attempt === REPAIR_TRIES) {
+          return { ok: true, storyboard: best, repaired: best !== usable && attempt > 0 };
+        }
+        usable = best;
       }
-    } else if (outcome.refused) {
+    } else if (outcome.refused && usable === undefined) {
       return { ok: false, reason: DirectorFailure.REFUSED, issues: [] };
     } else {
       issues = outcome.issues;
     }
     prompt = buildRepairPrompt(first, reply, issues);
   }
-  return { ok: false, reason: DirectorFailure.INVALID, issues };
+  return usable === undefined
+    ? { ok: false, reason: DirectorFailure.INVALID, issues }
+    : { ok: true, storyboard: usable, repaired: false };
 }
 
-/** Writes a storyboard: one model call, and one repair call with the exact problems if the first is wrong. */
+/**
+ * Writes a storyboard: one model call, and one repair call with the exact problems if the first is wrong or
+ * lacks the asked voice. A valid storyboard is never lost for what it lacks.
+ */
 export function writeStoryboard(
   request: DirectorRequest,
   limits: DirectorLimits,
   complete: DirectorComplete,
 ): Promise<DirectorResult<Storyboard>> {
   return run(request, limits, complete, buildWritePrompt(request, limits), (storyboard) => ({
-    storyboard,
-    issues: [],
+    storyboard: withoutRepeatedPictures(storyboard),
+    issues: storyboardGaps(request, storyboard),
   }));
 }
 

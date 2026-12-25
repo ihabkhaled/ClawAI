@@ -507,3 +507,66 @@ describe('VideoProjectCreateService, a retry', () => {
     expect(rows[0]?.reused).toBeUndefined();
   });
 });
+
+describe('VideoProjectCreateService, asked before the story is written', () => {
+  const ask = (overrides: Record<string, unknown> = {}) =>
+    ({
+      userId: 'user-1',
+      look: 'FILMED',
+      shape: '16:9',
+      seconds: 8,
+      longestSeconds: 60,
+      voice: true,
+      music: false,
+      ...overrides,
+    }) as never;
+
+  /** A paid account with this much to spend, and clips that cost 100 000 micro-USD a second. */
+  const paid = (availableMicroUsd: number) => {
+    const parts = build({ free: false });
+    parts.money.account.mockResolvedValue({
+      isFreePlan: false,
+      canBuy: availableMicroUsd > 0,
+      availableMicroUsd,
+    } as never);
+    parts.money.quote.mockImplementation(async (input) => {
+      const { units } = input as { units: { shots: Array<{ seconds: number }> } };
+      const seconds = units.shots.reduce((sum, shot) => sum + shot.seconds, 0);
+      return { ok: true, priceMicroUsd: seconds * 100_000, lines: [] };
+    });
+    return parts;
+  };
+
+  it('refuses filmed video on Free before any price', async () => {
+    const { service, money } = build();
+    expect(await service.preflight(ask())).toMatchObject({
+      refusal: { code: 'FREE_NOT_ALLOWED' },
+    });
+    expect(money.quote).not.toHaveBeenCalled();
+  });
+
+  it('refuses when the credit does not cover even the clips asked for', async () => {
+    const { service } = paid(500_000);
+    expect(await service.preflight(ask())).toMatchObject({
+      refusal: { code: 'NO_CREDIT', params: { priceMicroUsd: 800_000 } },
+    });
+  });
+
+  it('keeps the story off the user model while the longest video is not covered', async () => {
+    const { service } = paid(1_000_000);
+    expect(await service.preflight(ask())).toEqual({ ownWriter: false });
+  });
+
+  it('lets the user model write when the longest video is covered, and saves nothing', async () => {
+    const { service, store, lifecycle } = paid(6_000_000);
+    expect(await service.preflight(ask())).toEqual({ ownWriter: true });
+    expect(store.create).not.toHaveBeenCalled();
+    expect(lifecycle.start).not.toHaveBeenCalled();
+  });
+
+  it('says the free video of the month is used before a story is paid for', async () => {
+    const { service } = build({ usedThisMonth: 1 });
+    const answer = await service.preflight(ask({ look: 'DRAWN', longestSeconds: 8 }));
+    expect(answer).toMatchObject({ refusal: { code: 'FREE_USED' } });
+  });
+});

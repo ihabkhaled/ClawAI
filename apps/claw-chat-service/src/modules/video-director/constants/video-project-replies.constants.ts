@@ -1,6 +1,9 @@
 import type { ConfirmationLocale } from '../../chat-messages/types/save-to-context.types';
 import type { VideoProjectReplies } from '../types/video-project-replies.types';
 
+// invariant(format): one cent in micro-dollars; a price is shown rounded up to it
+export const MICRO_USD_PER_CENT = 10_000;
+
 /** The 13 UI languages, written by the platform: no model, no tokens. */
 export const VIDEO_PROJECT_REPLIES: Readonly<Record<ConfirmationLocale, VideoProjectReplies>> = {
   en: {
@@ -8,8 +11,9 @@ export const VIDEO_PROJECT_REPLIES: Readonly<Record<ConfirmationLocale, VideoPro
     notAvailable: 'Making videos from a story is not available right now.',
     tooLong: 'That video is longer than the maximum of {max} seconds. Ask for a shorter one.',
     noCredit: 'Making this video needs credit. Add credit and ask again.',
+    noCreditPriced: 'This video costs {price}. Add credit and ask again.',
     freeUsed: "You have used this month's free video.",
-    freeNeedsDrawn: 'Filmed video needs credit. A drawn video is free once a month on your plan.',
+    freeNeedsDrawn: 'Filmed video needs a paid plan. The Free plan makes drawn videos.',
     unpriced: 'I cannot price this video right now, so I did not start it.',
     couldNotWrite: 'I could not plan that video. Try describing it in a different way.',
     refused: 'I cannot help with that video request.',
@@ -20,8 +24,9 @@ export const VIDEO_PROJECT_REPLIES: Readonly<Record<ConfirmationLocale, VideoPro
     notAvailable: 'إنشاء الفيديو من قصة غير متاح الآن.',
     tooLong: 'هذا الفيديو أطول من الحد الأقصى وهو {max} ثانية. اطلب فيديو أقصر.',
     noCredit: 'إنشاء هذا الفيديو يحتاج إلى رصيد. أضف رصيدًا واطلب مرة أخرى.',
+    noCreditPriced: 'سعر هذا الفيديو \u2066{price}\u2069. أضف رصيدًا واطلب مرة أخرى.',
     freeUsed: 'لقد استخدمت فيديو هذا الشهر المجاني.',
-    freeNeedsDrawn: 'الفيديو المصوَّر يحتاج إلى رصيد. الفيديو المرسوم مجاني مرة في الشهر ضمن خطتك.',
+    freeNeedsDrawn: 'الفيديو المصوَّر يحتاج إلى خطة مدفوعة. الخطة المجانية تصنع فيديوهات مرسومة.',
     unpriced: 'لا أستطيع تسعير هذا الفيديو الآن، لذلك لم أبدأه.',
     couldNotWrite: 'لم أستطع تخطيط هذا الفيديو. جرّب وصفه بطريقة مختلفة.',
     refused: 'لا أستطيع المساعدة في طلب الفيديو هذا.',
@@ -32,9 +37,10 @@ export const VIDEO_PROJECT_REPLIES: Readonly<Record<ConfirmationLocale, VideoPro
     notAvailable: 'Videos aus einer Geschichte zu erstellen ist gerade nicht verfügbar.',
     tooLong: 'Das Video ist länger als das Maximum von {max} Sekunden. Bitte ein kürzeres.',
     noCredit: 'Für dieses Video brauchst du Guthaben. Lade Guthaben auf und frage erneut.',
+    noCreditPriced: 'Dieses Video kostet {price}. Lade Guthaben auf und frage erneut.',
     freeUsed: 'Du hast das kostenlose Video dieses Monats schon genutzt.',
     freeNeedsDrawn:
-      'Ein gefilmtes Video braucht Guthaben. Ein gezeichnetes Video ist in deinem Tarif einmal im Monat kostenlos.',
+      'Ein gefilmtes Video braucht einen kostenpflichtigen Tarif. Der Free-Tarif erstellt gezeichnete Videos.',
     unpriced: 'Ich kann dieses Video gerade nicht berechnen und habe es nicht gestartet.',
     couldNotWrite: 'Ich konnte das Video nicht planen. Beschreibe es bitte anders.',
     refused: 'Bei dieser Videoanfrage kann ich nicht helfen.',
@@ -45,9 +51,10 @@ export const VIDEO_PROJECT_REPLIES: Readonly<Record<ConfirmationLocale, VideoPro
     notAvailable: 'Crear vídeos a partir de una historia no está disponible ahora.',
     tooLong: 'Ese vídeo supera el máximo de {max} segundos. Pide uno más corto.',
     noCredit: 'Este vídeo necesita crédito. Añade crédito y vuelve a pedirlo.',
+    noCreditPriced: 'Este vídeo cuesta {price}. Añade crédito y vuelve a pedirlo.',
     freeUsed: 'Ya usaste el vídeo gratuito de este mes.',
     freeNeedsDrawn:
-      'El vídeo filmado necesita crédito. El vídeo dibujado es gratis una vez al mes en tu plan.',
+      'El vídeo filmado necesita un plan de pago. El plan gratuito crea vídeos dibujados.',
     unpriced: 'Ahora no puedo calcular el precio de este vídeo, así que no lo inicié.',
     couldNotWrite: 'No pude planear ese vídeo. Prueba a describirlo de otra forma.',
     refused: 'No puedo ayudar con esa petición de vídeo.',
@@ -58,9 +65,10 @@ export const VIDEO_PROJECT_REPLIES: Readonly<Record<ConfirmationLocale, VideoPro
     notAvailable: 'ساخت ویدیو از روی یک داستان در حال حاضر در دسترس نیست.',
     tooLong: 'این ویدیو از حداکثر {max} ثانیه طولانی‌تر است. ویدیوی کوتاه‌تری بخواهید.',
     noCredit: 'ساخت این ویدیو اعتبار لازم دارد. اعتبار اضافه کنید و دوباره بخواهید.',
+    noCreditPriced: 'قیمت این ویدیو \u2066{price}\u2069 است. اعتبار اضافه کنید و دوباره بخواهید.',
     freeUsed: 'ویدیوی رایگان این ماه را استفاده کرده‌اید.',
     freeNeedsDrawn:
-      'ویدیوی فیلم‌برداری‌شده اعتبار لازم دارد. ویدیوی نقاشی‌شده در طرح شما ماهی یک بار رایگان است.',
+      'ویدیوی فیلم‌برداری‌شده به طرح پولی نیاز دارد. طرح رایگان ویدیوی نقاشی‌شده می‌سازد.',
     unpriced: 'اکنون نمی‌توانم قیمت این ویدیو را حساب کنم، پس آن را شروع نکردم.',
     couldNotWrite: 'نتوانستم این ویدیو را برنامه‌ریزی کنم. آن را به شکل دیگری توضیح دهید.',
     refused: 'نمی‌توانم در این درخواست ویدیو کمک کنم.',
@@ -71,9 +79,10 @@ export const VIDEO_PROJECT_REPLIES: Readonly<Record<ConfirmationLocale, VideoPro
     notAvailable: "Créer des vidéos à partir d'une histoire n'est pas disponible pour le moment.",
     tooLong: 'Cette vidéo dépasse le maximum de {max} secondes. Demandez-en une plus courte.',
     noCredit: 'Cette vidéo nécessite du crédit. Ajoutez du crédit et redemandez.',
+    noCreditPriced: 'Cette vidéo coûte {price}. Ajoutez du crédit et redemandez.',
     freeUsed: 'Vous avez déjà utilisé la vidéo gratuite de ce mois.',
     freeNeedsDrawn:
-      'Une vidéo filmée nécessite du crédit. Une vidéo dessinée est gratuite une fois par mois avec votre forfait.',
+      'Une vidéo filmée nécessite un forfait payant. Le forfait gratuit crée des vidéos dessinées.',
     unpriced: "Je ne peux pas chiffrer cette vidéo pour le moment, je ne l'ai donc pas lancée.",
     couldNotWrite: "Je n'ai pas pu planifier cette vidéo. Essayez de la décrire autrement.",
     refused: 'Je ne peux pas aider pour cette demande de vidéo.',
@@ -84,9 +93,10 @@ export const VIDEO_PROJECT_REPLIES: Readonly<Record<ConfirmationLocale, VideoPro
     notAvailable: 'कहानी से वीडियो बनाना अभी उपलब्ध नहीं है।',
     tooLong: 'यह वीडियो {max} सेकंड की अधिकतम सीमा से लंबा है। छोटा वीडियो मांगें।',
     noCredit: 'इस वीडियो के लिए क्रेडिट चाहिए। क्रेडिट जोड़ें और फिर मांगें।',
+    noCreditPriced: 'इस वीडियो की कीमत {price} है। क्रेडिट जोड़ें और फिर मांगें।',
     freeUsed: 'आप इस महीने का मुफ़्त वीडियो इस्तेमाल कर चुके हैं।',
     freeNeedsDrawn:
-      'फ़िल्माए गए वीडियो के लिए क्रेडिट चाहिए। आपके प्लान में बनाया गया (ड्रॉन) वीडियो महीने में एक बार मुफ़्त है।',
+      'फ़िल्माए गए वीडियो के लिए सशुल्क प्लान चाहिए। मुफ़्त प्लान में बनाए गए (ड्रॉन) वीडियो मिलते हैं।',
     unpriced: 'मैं अभी इस वीडियो की कीमत नहीं बता सकता, इसलिए इसे शुरू नहीं किया।',
     couldNotWrite: 'मैं इस वीडियो की योजना नहीं बना सका। इसे किसी और तरह से बताएं।',
     refused: 'मैं इस वीडियो अनुरोध में मदद नहीं कर सकता।',
@@ -97,9 +107,10 @@ export const VIDEO_PROJECT_REPLIES: Readonly<Record<ConfirmationLocale, VideoPro
     notAvailable: 'Creare video da una storia non è disponibile in questo momento.',
     tooLong: 'Quel video supera il massimo di {max} secondi. Chiedine uno più corto.',
     noCredit: 'Questo video richiede credito. Aggiungi credito e richiedilo di nuovo.',
+    noCreditPriced: 'Questo video costa {price}. Aggiungi credito e richiedilo di nuovo.',
     freeUsed: 'Hai già usato il video gratuito di questo mese.',
     freeNeedsDrawn:
-      'Un video girato richiede credito. Un video disegnato è gratuito una volta al mese con il tuo piano.',
+      'Un video girato richiede un piano a pagamento. Il piano gratuito crea video disegnati.',
     unpriced: 'Non riesco a calcolare il prezzo di questo video ora, quindi non l’ho avviato.',
     couldNotWrite:
       'Non sono riuscito a pianificare quel video. Prova a descriverlo in un altro modo.',
@@ -111,9 +122,10 @@ export const VIDEO_PROJECT_REPLIES: Readonly<Record<ConfirmationLocale, VideoPro
     notAvailable: 'ストーリーからの動画作成は現在ご利用いただけません。',
     tooLong: 'その動画は最長 {max} 秒を超えています。もっと短くお願いします。',
     noCredit: 'この動画にはクレジットが必要です。クレジットを追加してからもう一度お願いします。',
+    noCreditPriced: 'この動画の料金は {price} です。クレジットを追加してからもう一度お願いします。',
     freeUsed: '今月の無料動画はすでに使用済みです。',
     freeNeedsDrawn:
-      '実写風の動画にはクレジットが必要です。イラスト動画はご利用のプランで月に1回無料です。',
+      '実写風の動画には有料プランが必要です。無料プランではイラスト動画を作成します。',
     unpriced: '現在この動画の料金を計算できないため、開始しませんでした。',
     couldNotWrite: 'その動画を構成できませんでした。別の言い方でお試しください。',
     refused: 'この動画のご依頼にはお応えできません。',
@@ -124,9 +136,10 @@ export const VIDEO_PROJECT_REPLIES: Readonly<Record<ConfirmationLocale, VideoPro
     notAvailable: 'Criar vídeos a partir de uma história não está disponível agora.',
     tooLong: 'Esse vídeo passa do máximo de {max} segundos. Peça um mais curto.',
     noCredit: 'Este vídeo precisa de crédito. Adicione crédito e peça de novo.',
+    noCreditPriced: 'Este vídeo custa {price}. Adicione crédito e peça de novo.',
     freeUsed: 'Você já usou o vídeo grátis deste mês.',
     freeNeedsDrawn:
-      'Vídeo filmado precisa de crédito. O vídeo desenhado é grátis uma vez por mês no seu plano.',
+      'Vídeo filmado precisa de um plano pago. O plano gratuito cria vídeos desenhados.',
     unpriced: 'Não consigo calcular o preço deste vídeo agora, então não o iniciei.',
     couldNotWrite: 'Não consegui planejar esse vídeo. Tente descrevê-lo de outra forma.',
     refused: 'Não posso ajudar com esse pedido de vídeo.',
@@ -137,9 +150,10 @@ export const VIDEO_PROJECT_REPLIES: Readonly<Record<ConfirmationLocale, VideoPro
     notAvailable: 'Создание видео по истории сейчас недоступно.',
     tooLong: 'Это видео длиннее максимума в {max} секунд. Попросите покороче.',
     noCredit: 'Для этого видео нужен кредит. Пополните кредит и повторите запрос.',
+    noCreditPriced: 'Это видео стоит {price}. Пополните кредит и повторите запрос.',
     freeUsed: 'Вы уже использовали бесплатное видео этого месяца.',
     freeNeedsDrawn:
-      'Для снятого видео нужен кредит. Нарисованное видео бесплатно один раз в месяц на вашем тарифе.',
+      'Для снятого видео нужен платный тариф. Бесплатный тариф делает нарисованные видео.',
     unpriced: 'Сейчас я не могу рассчитать цену этого видео, поэтому не запустил его.',
     couldNotWrite: 'Не удалось спланировать это видео. Опишите его иначе.',
     refused: 'Я не могу помочь с этим запросом на видео.',
@@ -150,8 +164,9 @@ export const VIDEO_PROJECT_REPLIES: Readonly<Record<ConfirmationLocale, VideoPro
     notAvailable: 'การสร้างวิดีโอจากเรื่องราวยังใช้งานไม่ได้ในตอนนี้',
     tooLong: 'วิดีโอนี้ยาวเกินสูงสุด {max} วินาที ขอแบบที่สั้นกว่านี้',
     noCredit: 'วิดีโอนี้ต้องใช้เครดิต เติมเครดิตแล้วขออีกครั้ง',
+    noCreditPriced: 'วิดีโอนี้ราคา {price} เติมเครดิตแล้วขออีกครั้ง',
     freeUsed: 'คุณใช้วิดีโอฟรีของเดือนนี้ไปแล้ว',
-    freeNeedsDrawn: 'วิดีโอแบบถ่ายทำต้องใช้เครดิต วิดีโอแบบวาดฟรีเดือนละหนึ่งครั้งตามแพ็กเกจของคุณ',
+    freeNeedsDrawn: 'วิดีโอแบบถ่ายทำต้องใช้แพ็กเกจแบบชำระเงิน แพ็กเกจฟรีทำวิดีโอแบบวาด',
     unpriced: 'ตอนนี้ฉันคิดราคาวิดีโอนี้ไม่ได้ จึงยังไม่เริ่มทำ',
     couldNotWrite: 'ฉันวางแผนวิดีโอนี้ไม่ได้ ลองอธิบายด้วยวิธีอื่น',
     refused: 'ฉันช่วยคำขอวิดีโอนี้ไม่ได้',
@@ -162,8 +177,9 @@ export const VIDEO_PROJECT_REPLIES: Readonly<Record<ConfirmationLocale, VideoPro
     notAvailable: '目前无法根据故事制作视频。',
     tooLong: '该视频超过了 {max} 秒的上限，请要求更短的视频。',
     noCredit: '制作这个视频需要余额。请充值后再试。',
+    noCreditPriced: '这个视频的价格是 {price}。请充值后再试。',
     freeUsed: '你已用完本月的免费视频。',
-    freeNeedsDrawn: '实拍视频需要余额。在你的套餐中，绘制视频每月免费一次。',
+    freeNeedsDrawn: '实拍视频需要付费套餐。免费套餐制作绘制视频。',
     unpriced: '我现在无法给这个视频定价，所以没有开始。',
     couldNotWrite: '我无法规划这个视频，请换一种方式描述。',
     refused: '我无法协助这个视频请求。',

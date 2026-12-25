@@ -49,7 +49,11 @@ export function resolveModelTokenBudget(input: ModelTokenBudgetInput): ModelToke
   );
 
   const overhead = Math.max(0, input.systemOverheadTokens) + Math.max(0, input.toolOverheadTokens);
-  const available = contextWindowTokens - reservedOutputTokens - overhead;
+  const inputRoom = Math.min(
+    contextWindowTokens - reservedOutputTokens,
+    input.inputCeilingTokens ?? Number.MAX_SAFE_INTEGER,
+  );
+  const available = inputRoom - overhead;
 
   return {
     contextWindowTokens,

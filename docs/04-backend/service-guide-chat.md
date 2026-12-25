@@ -2686,6 +2686,23 @@ A message that needs a platform no longer needs an `@`. `PlatformNeedManager.pre
 - Specs: `plugin-taint.spec.ts`, `plugin-tool-loop.unknown-outcome.spec.ts`, `lab-plugin-card-stop.chokepoint.spec.ts`,
   `managers/__tests__/chat-context-gateway-run-id.spec.ts`.
 
+## Prompt budget and the plan's input limit (2026-12-25)
+
+The prompt is sized to the smaller of the model's input window and the plan's `maxInputTokensPerCall` (ADR-197), less
+`OUTPUT_BOUNDS_SAFETY_MARGIN`. `ContextAssemblyManager.withPlanLimit` applies it, so chat, regenerate, Compare, the labs
+and the agent continuation share it (`utilities/plan-input-room.utility.ts`).
+
+- History may use the whole room. Files (25%), research evidence (45%), context packs (10%), memories (5%) and media are
+  shares of the room **less the fixed text and the user's own message**, so they shrink first. A lane's own refit, long-input
+  parts and search-first results use the same room.
+- The own message is never cut to meet the plan. If it and the fixed text alone do not fit, nothing is applied and
+  auth-service refuses as before. A limit of 0 is refused as before. The model's own window still protects itself: a
+  typed message too long for it is shortened with a notice, as before (long-input reading covers files only).
+- No limit: administrators, local providers, a plan with none, or unreadable entitlements (auth-service still enforces).
+  A call paid from the user's credit cannot be told apart here (auth decides per connector), so its prompt is sized too.
+- Not covered: a fallback from a local model to a cloud one keeps the unlimited prompt. Evidence added after assembly
+  (Compare research, search-first) is not taken back out of history.
+
 ## Vendor tools: web search and code execution run by the vendor (2026-12-24)
 
 Claude, OpenAI, Grok and Gemini can run a web search and code on their own side. One policy decides per call;
@@ -2771,7 +2788,13 @@ said "I cannot generate video files" while the clip was being filmed.
   seconds, size and shape (text reader, else router `media`), because the model may omit them and its schema only carries
   4 to 8 seconds. `fromToolCall` turns the call into a project for voice over, music, a drawn look, `scenes: "several"`
   (the calling model says so) or more than 15 s; the model is handed the planned or refusal sentence, one project per
-  answer. Its storyboard is written by the admin planner chain, not the user's chat model. Projects off means the clip.
+  answer. When the user picked the calling model by hand (manual mode, their own Compare lane, or a lab's final step), that
+  model writes the storyboard (`toolDirectorModel`, held and settled like an answer; a Compare lane has its own request id). In
+  Auto, or when a substitute answers for a failed pick, the admin planner chain writes it. Projects off means the clip.
+- **A refused request charges nothing.** Before the storyboard (and before the paid vision read of a picture edit) chat asks
+  image-service `POST /api/v1/internal/content-check` about the user's own words and pictures (`readContentPrecheckRefusal`).
+  A refusal is the same translated notice and no paid step runs. If the route cannot be reached the turn goes on: the media
+  route still checks the final prompt or storyboard.
 - **Length of a project.** A writer told "about 5 s" can give two shots of 3. With a length named, the writer is allowed at
   most `floor(seconds / 3)` shots and `fitStoryboardSeconds` moves seconds until the total is exact, never below 3 s or the
   time a spoken line needs. When that still misses, the reply says the real length (`VIDEO_LENGTH_NOTES`, 13 languages).
@@ -2779,14 +2802,28 @@ said "I cannot generate video files" while the clip was being filmed.
 - **Who writes the storyboard.** `video-director` builds the prompt and checks the reply; the model is the user's own chat model
   (`buildDirectorModel`: the model picked for the thread in manual mode, `pickedModelPart`, from the first message on; else the thread's last
   chat answer, which is Auto's pick) through `ChatExecutionManager.callProvider`,
-  the same chokepoint and hold as a chat answer, one hold key per call (`video-director:<message id>:<n>`), so a replayed turn bills each call once.
+  the same chokepoint and hold as a chat answer, one hold per call (`video-director:<uuid>:<n>`, a new uuid for every run, so a regenerate is
+  billed as its own; a redelivered turn is not billed twice, the turn's charge claims see to it).
   Any provider (Claude, GPT, Gemini, Ollama) goes through the same call. An Auto thread with no chat answer yet, or a model that gives nothing
   usable, falls back to the admin planner chain (`ResearchGateService.askPlanner`). The director rules allow a real person but never sexual
   content, never anyone under 18 in a sexual or harmful way.
+- **Price and permission before the user's model writes (2026-12-25).** With a director, chat first asks
+  `POST internal/video-projects/preflight` for each look. A refusal (plan, credit for the clips alone, the free video's limits) is
+  answered at once: no storyboard, no charge. `ownWriter: false` (the longest video that could come out, with voice and music, is
+  not surely covered) or no answer (an image-service without the route) hands the story to the admin planner, so a user never pays
+  for the plan of a video they do not get. Without a director nothing is asked. Still paid and lost: a story image-service then
+  rejects (invalid, or the content check on the written words), and a free drawn video whose unnamed length was written too long.
 - **What the drawn-video prompt asks for.** Show the subject: name the concrete thing in each heading (the worker picks a picture from those
   words), use `steps`, `list`, `compare` and `quote` where they fit, a different `move` each scene, and, when the caller sent the default style,
-  a style that fits the subject. It asks for an `icon` per scene only when the shared storyboard form has that field (it does not yet).
-- **Refusals.** image-service creates the project (`POST internal/video-projects`, key `chat:<user message id>:<look>`); a Free plan that may not
+  a style that fits the subject, and one emoji (`icon`) for what each scene is about, different for different subjects. With a voice
+  asked, every scene has `say`.
+- **Only a missing voice buys a second call** (`storyboard-gaps.utility.ts`). A valid storyboard with no spoken line while a voice was
+  asked is sent back once with the reason; `betterStoryboard` then keeps the answer with more spoken lines, then more pictures. Two
+  subjects sharing an `icon` cost nothing: the first keeps it, the later scene is left without one. A missing `icon` is never re-asked.
+- **A plan without a voice (2026-12-25).** `director-limits?userId=` answers `voiceIncluded: false` for a Free account: no spoken lines
+  are asked for and no repair is paid, while create still receives `voice: true` so image-service can say so.
+- **Refusals.** image-service creates the project (`POST internal/video-projects`, key `chat:<turn key>:<look>`: a redelivery finds its
+  project, a regenerate makes a new one; the two Compare lanes of one send still share one project); a Free plan that may not
   film gets one drawn retry; refusals answer one sentence in the user's language (`video-project-replies.constants.ts`, 13 locales).
   `CONTENT_NOT_ALLOWED` and `CONTENT_CHECK_UNAVAILABLE` from the shared content gate are shown as the picture-refusal notices.
 - **Card.** `mediaGenerations: [{ kind: 'videoProject', id, ... }]`; the message is linked through `/api/v1/internal/video-projects/:id/assistant-message`.

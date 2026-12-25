@@ -9,6 +9,7 @@ import {
 } from '../constants/native-audio.constants';
 import { SECOND_MS } from '../constants/video-timestamp.constants';
 import type { AssembledContext, FileContentResponse } from '../types/context.types';
+import { planBoundedInputTokens } from './plan-input-room.utility';
 
 /** Decoded size of a file's base64 bytes (0 when there are none). */
 export function decodedAudioBytes(file: Pick<FileContentResponse, 'content'>): number {
@@ -27,10 +28,7 @@ export function estimateNativeAudioTokens(file: Pick<FileContentResponse, 'conte
 
 /** The audio slice of this lane's file share, in prompt tokens (rule 51 item 4). */
 export function nativeAudioTokenBudget(modelBudget: AssembledContext['modelBudget']): number {
-  const inputTokens = Math.max(
-    0,
-    modelBudget.contextWindowTokens - modelBudget.reservedOutputTokens,
-  );
+  const inputTokens = planBoundedInputTokens(modelBudget);
   return Math.floor(inputTokens * FILE_FIT_BUDGET_SHARE * NATIVE_AUDIO_FILE_SHARE_FRACTION);
 }
 

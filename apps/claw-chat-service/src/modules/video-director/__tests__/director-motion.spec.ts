@@ -3,15 +3,17 @@ import { describe, expect, it } from 'vitest';
 import {
   MOTION_FPS,
   MOTION_HEIGHTS,
-  MOTION_ICONS,
   MOTION_MOVES,
   MOTION_SHAPES,
   MOTION_STYLES,
 } from '../constants/video-director.constants';
 import { StoryboardKind } from '../enums/storyboard-kind.enum';
-import { motionSceneSchema, motionSpecSchema } from '../types/motion-spec.port';
+import { motionSpecSchema } from '../types/motion-spec.port';
 import { buildWritePrompt } from '../utilities/director-prompt.utility';
 import { contextOf, parseStoryboard } from '../utilities/parse-storyboard.utility';
+import { betterStoryboard } from '../utilities/storyboard-gaps.utility';
+import { writeStoryboard } from '../utilities/write-storyboard.utility';
+import type { Storyboard } from '../types/video-director.types';
 import { FILMED_REQUEST, LIMITS, reply } from './support/director-fixtures';
 
 const request = {
@@ -105,8 +107,150 @@ describe('the drawn-video prompt', () => {
     expect(prompt('neon')).not.toContain('Change "style"');
   });
 
-  it('offers icons only when the shared storyboard form takes them', () => {
-    const offered = prompt('clean').includes(MOTION_ICONS.join(', '));
-    expect(offered).toBe('icon' in motionSceneSchema.shape);
+  it('asks for one emoji per scene, never the same for two subjects', () => {
+    expect(prompt('clean')).toContain('ONE emoji');
+    expect(prompt('clean')).toContain('Scenes about different things use different emoji');
+  });
+
+  it('asks for a spoken line on every scene only when a voice was asked', () => {
+    expect(prompt('clean')).toContain('every scene has "say"');
+    expect(buildWritePrompt({ ...request, voice: false }, LIMITS).system).toContain(
+      '"say" must be left out',
+    );
+  });
+});
+
+const SUBJECTS = [
+  {
+    language: 'en',
+    ask: 'how bread is baked',
+    scenes: ['Mixing flour', 'Kneading', 'Oven'],
+    icons: ['🌾', '👐', '🔥'],
+  },
+  {
+    language: 'en',
+    ask: 'how a bee makes honey',
+    scenes: ['Flowers', 'Hive', 'Jar'],
+    icons: ['🌼', '🐝', '🍯'],
+  },
+  {
+    language: 'en',
+    ask: 'how paper is recycled',
+    scenes: ['Old paper', 'Pulp', 'New sheets'],
+    icons: ['🗞️', '🌀', '📄'],
+  },
+  {
+    language: 'de',
+    ask: 'wie Glas entsteht',
+    scenes: ['Sand', 'Schmelzen', 'Flasche'],
+    icons: ['🏖️', '🔥', '🍾'],
+  },
+  {
+    language: 'ar',
+    ask: 'كيف تنمو الشجرة',
+    scenes: ['البذرة', 'الجذور', 'الأغصان'],
+    icons: ['🌰', '🪴', '🌳'],
+  },
+] as const;
+
+describe.each(SUBJECTS)('a drawn video asked with a voice: $ask', (subject) => {
+  const voiced = { ...request, language: subject.language, request: subject.ask };
+  const scenes = (say: boolean, icons: readonly string[] = subject.icons) =>
+    subject.scenes.map((heading, index) => ({
+      id: `s${index + 1}`,
+      seconds: 4,
+      kind: 'text',
+      heading,
+      body: heading,
+      move: 'fade',
+      icon: icons[index],
+      ...(say ? { say: heading } : {}),
+    }));
+  const board = (say: boolean, icons?: readonly string[]) =>
+    reply({ ...spec(scenes(say, icons)), language: subject.language });
+  const replies = (...texts: string[]) => {
+    const calls: string[] = [];
+    const complete = (call: { user: string }) => {
+      calls.push(call.user);
+      return Promise.resolve(texts[calls.length - 1] ?? 'nothing more');
+    };
+    return { calls, complete };
+  };
+  const spoken = (result: Awaited<ReturnType<typeof writeStoryboard>>): number =>
+    result.ok && 'scenes' in result.storyboard
+      ? result.storyboard.scenes.filter((scene) => scene.say !== undefined).length
+      : -1;
+
+  it('rejects a storyboard without spoken lines once, with the reason', async () => {
+    const { calls, complete } = replies(board(false), board(true));
+    const result = await writeStoryboard(voiced, LIMITS, complete);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toContain('no spoken line');
+    expect(spoken(result)).toBe(subject.scenes.length);
+  });
+
+  it('still delivers the storyboard when the second answer has no voice either, or is broken', async () => {
+    for (const second of [board(false), 'not json']) {
+      const { calls, complete } = replies(board(false), second);
+      const result = await writeStoryboard(voiced, LIMITS, complete);
+      expect(calls).toHaveLength(2);
+      expect(spoken(result)).toBe(0);
+    }
+  });
+
+  it('drops a repeated picture without paying for a second call', async () => {
+    const same = subject.icons.map(() => subject.icons[0]);
+    const { calls, complete } = replies(board(true, same), board(true));
+    const result = await writeStoryboard(voiced, LIMITS, complete);
+    expect(calls).toHaveLength(1);
+    const kept =
+      result.ok && 'scenes' in result.storyboard
+        ? result.storyboard.scenes.map((scene) => scene.icon)
+        : [];
+    expect(kept.filter((icon) => icon !== undefined)).toEqual([subject.icons[0]]);
+  });
+
+  it('does not pay for a second call because a picture is missing', async () => {
+    const { calls, complete } = replies(board(true, []), board(true));
+    expect((await writeStoryboard(voiced, LIMITS, complete)).ok).toBe(true);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('keeps the first answer when the repaired one is no better', async () => {
+    const { complete } = replies(board(false), board(false, []));
+    const result = await writeStoryboard(voiced, LIMITS, complete);
+    expect(result.ok && result.repaired).toBe(false);
+    expect(
+      result.ok && 'scenes' in result.storyboard ? result.storyboard.scenes[0]?.icon : undefined,
+    ).toBe(subject.icons[0]);
+  });
+
+  it('takes a good first answer with one call', async () => {
+    const { calls, complete } = replies(board(true));
+    expect((await writeStoryboard(voiced, LIMITS, complete)).ok).toBe(true);
+    expect(calls).toHaveLength(1);
+  });
+});
+
+describe('betterStoryboard', () => {
+  const board = (say: boolean, icons: readonly string[]) =>
+    ({
+      scenes: [0, 1].map((index) => ({
+        id: `s${index}`,
+        ...(say ? { say: 'words' } : {}),
+        ...(icons[index] === undefined ? {} : { icon: icons[index] }),
+      })),
+    }) as unknown as Storyboard;
+
+  it('puts spoken lines first, then pictures, and takes the newer one on a tie', () => {
+    const spoken = board(true, []);
+    const drawn = board(false, ['🌾', '🔥']);
+    expect(betterStoryboard(spoken, drawn)).toBe(spoken);
+    expect(betterStoryboard(drawn, spoken)).toBe(spoken);
+    const one = board(false, ['🌾']);
+    expect(betterStoryboard(one, drawn)).toBe(drawn);
+    expect(betterStoryboard(drawn, one)).toBe(drawn);
+    const newer = board(true, []);
+    expect(betterStoryboard(spoken, newer)).toBe(newer);
   });
 });

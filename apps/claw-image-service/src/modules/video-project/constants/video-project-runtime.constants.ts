@@ -73,6 +73,8 @@ export const FALLBACK_SPEECH_CHARS_PER_SECOND = 15;
 // invariant(wire): the vendor's own frame is taken from the middle of a clip for the judge.
 export const JUDGE_FRAME_AT_HALF = 0.5;
 // invariant(wire): ref names of the money units.
+/** The one shot a preflight prices: there is no story yet. */
+export const PREFLIGHT_SHOT_REF = 'preflight';
 export const UNIT_VOICE_REF = 'voice';
 export const UNIT_MUSIC_REF = 'music';
 

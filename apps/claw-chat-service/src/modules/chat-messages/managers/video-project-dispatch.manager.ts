@@ -4,6 +4,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { readVideoLength } from '@claw/shared-utilities';
 
 import { AppConfig } from '../../../app/config/app.config';
+import type { ImageMaskRefusalCode } from '../../../common/enums';
 import { buildInterServiceAuthHeader, httpRequest } from '../../../common/utilities';
 import {
   type DirectorComplete,
@@ -28,6 +29,7 @@ import {
 } from '../constants/video-project-dispatch.constants';
 import { VIDEO_SERVICE_TIMEOUT_MS } from '../constants/video-generation.constants';
 import { MediaGenerationState } from '../enums/media-generation-state.enum';
+import { ContentPrecheckSurface } from '../enums/content-precheck-surface.enum';
 import { MediaKind } from '../enums/media-kind.enum';
 import { VideoProjectLookKind } from '../enums/video-project-look.enum';
 import { ResearchGateService } from '../services/research-gate.service';
@@ -40,21 +42,26 @@ import type {
 } from '../types/media-tools.types';
 import type { FittedStoryboard } from '../types/video-storyboard-length.types';
 import type {
+  DirectorModelAsk,
   VideoProjectAttempt,
   VideoProjectCreateAnswer,
   VideoProjectCreateOutcome,
   VideoProjectDispatchInput,
   VideoProjectLimitsAnswer,
+  VideoProjectPreflight,
   VideoProjectRefusal,
   VideoProjectTurn,
 } from '../types/video-project-dispatch.types';
+import { readContentPrecheckRefusal } from '../utilities/content-precheck.utility';
 import {
   imageMaskRefusalResponse,
   readImageMaskRefusalCode,
 } from '../utilities/image-mask-refusal.utility';
 import { harnessLanguageOf } from '../utilities/harness-language.utility';
 import { linkReplyLocale } from '../utilities/link-file-reply.utility';
+import { labRunIdOf } from '../utilities/plugin-refs.utility';
 import { latestUserTurnText } from '../utilities/quoted-turn.utility';
+import { currentTurnKey } from '../utilities/turn-charge.utility';
 import { authoritativeTurnIntent } from '../utilities/turn-intent.utility';
 import { toolCallNeedsProject } from '../utilities/video-project-need.utility';
 import {
@@ -83,7 +90,13 @@ export class VideoProjectDispatchManager {
     if (turn.seconds > turn.limits.defaults.maxSeconds) {
       return this.answer(input, this.say(turn, 'tooLong'));
     }
-    return this.planAcrossLooks(turn);
+    // Before the storyboard is written: that call may be the user's paid model, and a refusal charges nothing.
+    const refusal = await readContentPrecheckRefusal({
+      userId: input.userId,
+      surface: ContentPrecheckSurface.VIDEO_PROJECT,
+      texts: [turn.userText.slice(0, turn.limits.limits.maxMaterialChars)],
+    });
+    return refusal === undefined ? this.planAcrossLooks(turn) : this.contentRefused(input, refusal);
   }
 
   /**
@@ -94,19 +107,21 @@ export class VideoProjectDispatchManager {
     context: AssembledContext,
     args: MediaToolArgs,
     made: readonly MediaGenerationRef[],
+    directorModel?: DirectorModelAsk,
   ): Promise<VideoToolProject | undefined> {
     if (!toolCallNeedsProject(args, context)) return undefined;
     if (made.some((ref) => ref.kind === MediaKind.VIDEO_PROJECT)) {
       return videoToolProject('The whole video is already planned as one project.', []);
     }
     const answer = await this.dispatch({
-      // Only names the answer object; no model is billed under them.
+      // Only names the answer object; a director bills under its own model.
       provider: '',
       model: '',
       context,
       startTime: Date.now(),
       usedFallback: false,
       userId: context.userId,
+      ...(directorModel === undefined ? {} : { directorModel }),
     });
     if (answer === undefined) return undefined;
     const refusal = answer.imageMaskRefusal?.code;
@@ -122,7 +137,7 @@ export class VideoProjectDispatchManager {
     if (intent?.kind !== 'VIDEO') return undefined;
     const userText = latestUserTurnText(input.context.threadMessages);
     if (userText === undefined || userText.trim().length === 0) return undefined;
-    const limits = await this.readLimits();
+    const limits = await this.readLimits(input.userId);
     if (!limits?.enabled) return undefined;
     const language = harnessLanguageOf(userText) ?? intent.media?.voiceLanguage ?? 'en';
     const askedSeconds = intent.media?.seconds ?? readVideoLength(userText);
@@ -155,7 +170,11 @@ export class VideoProjectDispatchManager {
     look: VideoProjectLookKind,
     askedFilmed: boolean,
   ): Promise<VideoProjectAttempt> {
-    const written = await this.write(turn, look);
+    const clearance = await this.clearance(turn, look);
+    if (clearance.refusal !== undefined) {
+      return this.declined(turn, look, askedFilmed, clearance.refusal);
+    }
+    const written = await this.write(turn, look, clearance.ownWriter === true);
     if (!written.ok) {
       const key = written.refused ? 'refused' : 'couldNotWrite';
       return { retryDrawn: false, response: this.answer(turn.input, this.say(turn, key)) };
@@ -170,37 +189,79 @@ export class VideoProjectDispatchManager {
       };
     }
     if ('contentRefusal' in outcome) {
-      // The shared content gate said no (or could not answer): a translated notice, nothing priced, held or charged.
-      this.logger.warn(`dispatch: refused by the content check code=${outcome.contentRefusal}`);
-      const { provider, model, startTime, usedFallback } = turn.input;
       return {
         retryDrawn: false,
-        response: imageMaskRefusalResponse(
-          outcome.contentRefusal,
-          provider,
-          model,
-          startTime,
-          usedFallback,
-        ),
+        response: this.contentRefused(turn.input, outcome.contentRefusal),
       };
     }
     if ('unavailable' in outcome) {
       this.logger.warn('dispatch: image-service did not answer, the single clip path runs');
       return { retryDrawn: false, response: undefined };
     }
-    const { code } = outcome.refusal;
+    return this.declined(turn, look, askedFilmed, outcome.refusal);
+  }
+
+  /** image-service said no: filmed on a plan that may not film is retried drawn, anything else is one sentence. */
+  private declined(
+    turn: VideoProjectTurn,
+    look: VideoProjectLookKind,
+    askedFilmed: boolean,
+    refusal: VideoProjectRefusal,
+  ): VideoProjectAttempt {
+    const { code } = refusal;
     if (code === 'OFF') return { retryDrawn: false, response: undefined };
     if (code === 'FREE_NOT_ALLOWED' && look === VideoProjectLookKind.FILMED) {
       return { retryDrawn: true };
     }
     return {
       retryDrawn: false,
-      response: this.refused(
-        turn,
-        outcome.refusal,
-        askedFilmed && look === VideoProjectLookKind.DRAWN,
-      ),
+      response: this.refused(turn, refusal, askedFilmed && look === VideoProjectLookKind.DRAWN),
     };
+  }
+
+  /**
+   * Asked before the user's own model writes anything: would this video be made for them, and is it surely paid for.
+   * Without a director nothing is asked, the admin planner costs the user nothing. No answer also means the planner.
+   */
+  private async clearance(
+    turn: VideoProjectTurn,
+    look: VideoProjectLookKind,
+  ): Promise<VideoProjectPreflight> {
+    if (turn.input.directorModel === undefined) return {};
+    const media = turn.intent.media ?? {};
+    // A filmed video is priced by the second, so a length nobody named may cost up to the longest one.
+    const open = turn.askedSeconds === undefined && look === VideoProjectLookKind.FILMED;
+    try {
+      const response = await httpRequest<VideoProjectPreflight>({
+        url: `${AppConfig.get().IMAGE_SERVICE_URL}${VIDEO_PROJECT_INTERNAL_PATH}/preflight`,
+        method: 'POST',
+        headers: { Authorization: buildInterServiceAuthHeader() },
+        body: {
+          userId: turn.input.userId,
+          look,
+          shape: this.shapeOf(media.shape),
+          ...(media.height === undefined ? {} : { height: media.height }),
+          seconds: turn.seconds,
+          longestSeconds: open ? turn.limits.defaults.maxSeconds : turn.seconds,
+          voice: media.voice ?? false,
+          music: media.music ?? false,
+        },
+        timeoutMs: MEDIA_READ_TIMEOUT_MS,
+      });
+      return response.ok ? response.data : {};
+    } catch {
+      return {};
+    }
+  }
+
+  /** The shared content gate said no (or could not answer): a translated notice, nothing priced, held or charged. */
+  private contentRefused(
+    input: VideoProjectDispatchInput,
+    code: ImageMaskRefusalCode,
+  ): LlmResponse {
+    this.logger.warn(`dispatch: refused by the content check code=${code}`);
+    const { provider, model, startTime, usedFallback } = input;
+    return imageMaskRefusalResponse(code, provider, model, startTime, usedFallback);
   }
 
   /** The asked length made exact; a length nobody named is left as written. */
@@ -241,17 +302,24 @@ export class VideoProjectDispatchManager {
     this.logger.log(`dispatch: project refused code=${refusal.code}`);
     const prefix =
       wasRetriedAsDrawn && key !== 'freeNeedsDrawn' ? `${this.say(turn, 'freeNeedsDrawn')} ` : '';
-    return this.answer(turn.input, `${prefix}${this.say(turn, key, max)}`);
+    const price: unknown = Reflect.get(refusal.params, 'priceMicroUsd');
+    return this.answer(turn.input, `${prefix}${this.say(turn, key, max, price)}`);
   }
 
-  private say(turn: VideoProjectTurn, key: VideoProjectReplyKey, max?: number): string {
-    return videoProjectReply(turn.locale, key, max ?? turn.limits.defaults.maxSeconds);
+  private say(
+    turn: VideoProjectTurn,
+    key: VideoProjectReplyKey,
+    max?: number,
+    priceMicroUsd?: unknown,
+  ): string {
+    const seconds = max ?? turn.limits.defaults.maxSeconds;
+    return videoProjectReply(turn.locale, key, seconds, priceMicroUsd);
   }
 
-  private async readLimits(): Promise<VideoProjectLimitsAnswer | undefined> {
+  private async readLimits(userId: string): Promise<VideoProjectLimitsAnswer | undefined> {
     try {
       const response = await httpRequest<VideoProjectLimitsAnswer>({
-        url: `${AppConfig.get().IMAGE_SERVICE_URL}${VIDEO_PROJECT_INTERNAL_PATH}/director-limits`,
+        url: `${AppConfig.get().IMAGE_SERVICE_URL}${VIDEO_PROJECT_INTERNAL_PATH}/director-limits?userId=${encodeURIComponent(userId)}`,
         method: 'GET',
         headers: { Authorization: buildInterServiceAuthHeader() },
         timeoutMs: MEDIA_READ_TIMEOUT_MS,
@@ -265,10 +333,12 @@ export class VideoProjectDispatchManager {
   private async write(
     turn: VideoProjectTurn,
     look: VideoProjectLookKind,
+    ownWriter: boolean,
   ): Promise<{ ok: true; storyboard: Storyboard } | { ok: false; refused: boolean }> {
     const { intent, userText, seconds, language, limits, input } = turn;
     const media = intent.media ?? {};
-    const voice = media.voice ?? false;
+    // A plan without a voice gets no spoken lines written and no repair paid for them; create is still told.
+    const voice = (media.voice ?? false) && limits.voiceIncluded !== false;
     const request: DirectorRequest = {
       kind: look === VideoProjectLookKind.FILMED ? StoryboardKind.FILMED : StoryboardKind.MOTION,
       request: userText.slice(0, limits.limits.maxMaterialChars),
@@ -292,7 +362,7 @@ export class VideoProjectDispatchManager {
     };
     const complete: DirectorComplete = async (call) => {
       // The user's own chat model first (their usual token cost, once); the admin planner chain is the fallback.
-      const own = await input.directorModel?.(call);
+      const own = ownWriter ? await input.directorModel?.(call) : null;
       if (own !== null && own !== undefined) return own;
       const raw = await this.planner.askPlanner(
         `${call.system}\n\n${call.user}`,
@@ -327,7 +397,10 @@ export class VideoProjectDispatchManager {
           requestText: turn.userText.slice(0, turn.limits.limits.maxMaterialChars),
           // One chat turn makes one project, also when the turn is answered again after a restart.
           idempotencyKey:
-            lastUser === undefined ? `chat:${randomUUID()}` : `chat:${lastUser.id}:${look}`,
+            // The run, not only the message: a redelivery finds its project, a regenerate makes its own.
+            lastUser === undefined
+              ? `chat:${randomUUID()}`
+              : `chat:${currentTurnKey() ?? labRunIdOf(lastUser.id)}:${look}`,
           ...(lastUser === undefined
             ? {}
             : { threadId: lastUser.threadId, userMessageId: lastUser.id }),

@@ -5,15 +5,17 @@ import type { AssembledContext, FileContentResponse } from '../types/context.typ
 import type { ThreadSettings } from '../types/execution.types';
 import type { OversizedFile } from '../types/oversized-file.types';
 import { resolveModelTokenBudget } from './model-token-budget.utility';
+import { withPlanInputRoom } from './plan-input-room.utility';
 import { fitFileTextsByRelevance } from './relevant-chunks.utility';
 
-/** The answering model's whole input window, in characters, before anything is budgeted. */
+/** The answering model's input window or the plan's room, whichever is smaller, in characters. */
 export function inputWindowChars(settings: ThreadSettings | undefined): number {
   return (
     resolveModelTokenBudget({
       contextWindowTokens: settings?.contextWindowTokens ?? null,
       provider: settings?.provider ?? null,
       requestedOutputTokens: settings?.maxTokens ?? null,
+      inputCeilingTokens: settings?.planSharedTokens,
       systemOverheadTokens: 0,
       toolOverheadTokens: 0,
     }).availableInputTokens * APPROX_CHARS_PER_TOKEN
@@ -67,6 +69,8 @@ export function fitContextToLane(
   const files = context.fileContents.map((file) =>
     whole.has(file.id) ? { ...file, extractedText: whole.get(file.id) } : { ...file },
   );
-  const oversizedFiles = fitTextFilesToWindow(files, inputWindowChars(laneSettings), question);
+  // The lane's window may be bigger than the shared one; the plan's room is not.
+  const settings = withPlanInputRoom(laneSettings, context.modelBudget);
+  const oversizedFiles = fitTextFilesToWindow(files, inputWindowChars(settings), question);
   return { ...context, fileContents: files, oversizedFiles };
 }

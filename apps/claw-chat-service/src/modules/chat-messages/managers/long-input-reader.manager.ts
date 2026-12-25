@@ -52,6 +52,7 @@ import { StreamCancellationService } from '../services/stream-cancellation.servi
 import type { LlmResponse } from '../types/execution.types';
 import { APPROX_CHARS_PER_TOKEN } from '../../../common/constants/execution.constants';
 import { resolveModelTokenBudget } from '../utilities/model-token-budget.utility';
+import { withPlanInputRoom } from '../utilities/plan-input-room.utility';
 import { isWrittenWhole } from '../utilities/written-content.utility';
 import { ChatExecutionManager } from './chat-execution.manager';
 
@@ -109,7 +110,8 @@ export class LongInputReaderManager {
           routingMode: input.payload.routingMode,
           threadId: input.payload.threadId,
           requestKey: input.payload.messageId,
-          threadSettings: input.threadSettings,
+          // The routed turn's parts stay inside the plan's room, like the answer call.
+          threadSettings: withPlanInputRoom(input.threadSettings, input.context.modelBudget),
           ledgerContext: TokenLedgerContext.CHAT,
           stream: { messageId: input.payload.messageId },
           stopped: scope.stopped,
@@ -330,6 +332,7 @@ export class LongInputReaderManager {
       contextWindowTokens: target.threadSettings?.contextWindowTokens ?? null,
       provider: target.threadSettings?.provider ?? null,
       requestedOutputTokens: target.threadSettings?.maxTokens ?? null,
+      inputCeilingTokens: target.threadSettings?.planSharedTokens,
       systemOverheadTokens: 0,
       toolOverheadTokens: 0,
     });

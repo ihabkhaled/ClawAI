@@ -33,6 +33,7 @@ import type {
 } from '../types/vision-helper.types';
 import { videoFrameKey } from './video-context.utility';
 import { fitLaneFileShare } from './vision-helper.utility';
+import { planBoundedInputTokens } from './plan-input-room.utility';
 
 /** The videos this lane gets as frames + transcript, in attachment order. */
 export function videoFrameDecisions(plan: AttachmentDeliveryPlan): AttachmentDeliveryDecision[] {
@@ -48,10 +49,7 @@ export function videoFrameDecisions(plan: AttachmentDeliveryPlan): AttachmentDel
  * 128k model the full sample. Never zero: one frame always fits.
  */
 export function nativeFrameCap(modelBudget: AssembledContext['modelBudget']): number {
-  const inputTokens = Math.max(
-    0,
-    modelBudget.contextWindowTokens - modelBudget.reservedOutputTokens,
-  );
+  const inputTokens = planBoundedInputTokens(modelBudget);
   return Math.max(
     1,
     Math.floor((inputTokens * FILE_FIT_BUDGET_SHARE) / 2 / VIDEO_FRAME_IMAGE_TOKENS),

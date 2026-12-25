@@ -1,3 +1,4 @@
+import type { DirectorModelAsk } from './video-project-dispatch.types';
 import type { ImageMaskRefusalCode } from '../../../common/enums';
 import type { MediaGenerationState } from '../enums/media-generation-state.enum';
 import type { MediaKind } from '../enums/media-kind.enum';
@@ -124,6 +125,8 @@ export type MediaToolLoopArgs = {
   callModel: (round: PluginModelRound) => Promise<LlmResponse>;
   /** The existing plan-upgrade answer, for a clear media request on a plan without media. */
   planRefusal: () => LlmResponse;
+  /** The hand-picked chat model as storyboard writer of a video project; absent in Auto (the admin planner). */
+  directorModel?: DirectorModelAsk;
 };
 
 /** The provider and model one generation runs on. */

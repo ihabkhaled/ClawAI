@@ -5,6 +5,9 @@ import { VideoProjectStatus, type VideoShot } from '../../../generated/prisma';
 import { needsStartPress } from '../../video-quote/utilities/video-quote-view.utility';
 import {
   MICRO_PER_CENT,
+  PREFLIGHT_SHOT_REF,
+  UNIT_MUSIC_REF,
+  UNIT_VOICE_REF,
   VIDEO_CLOCK,
   VIDEO_COMPOSE_PORT,
   VIDEO_MONEY_PORT,
@@ -24,7 +27,11 @@ import type {
   PricedVideo,
   SaveProjectInput,
   StoredVideoPlan,
+  VideoAdmitRequest,
+  VideoAudioUnits,
   VideoExtras,
+  VideoPreflightAnswer,
+  VideoPreflightRequest,
 } from '../types/video-project-plan.types';
 import type {
   VideoProjectSettings,
@@ -53,6 +60,7 @@ import {
   textsOf,
   withoutSpokenLines,
 } from '../utilities/video-project-create.utility';
+import { ladderFor, rungPriceKey } from '../utilities/video-project-ladder.utility';
 import { addMinutes, startOfUtcDay, startOfUtcMonth } from '../utilities/video-project-day.utility';
 import { buildPlan } from '../utilities/video-project-plan.utility';
 import { canPayFor } from '../utilities/video-project-money.utility';
@@ -105,9 +113,85 @@ export class VideoProjectCreateService {
     );
   }
 
+  /**
+   * Asked before a storyboard is written on the user's own model, so nobody pays for the plan of a video they do not
+   * get. A refusal is judged on the least the video can cost (its clips). `ownWriter` is judged on the most (clips of
+   * the longest length, voice and music): below it the admin planner writes, which costs the user nothing.
+   */
+  async preflight(request: VideoPreflightRequest): Promise<VideoPreflightAnswer> {
+    const admitted = await this.admit(request, this.settings.read());
+    if (!admitted.ok) return { refusal: admitted.refusal };
+    const least = await this.payerCheck(request, {
+      units: this.unitsOf(request, request.seconds, false),
+      seconds: request.seconds,
+    });
+    if (least !== null) return { refusal: least.refusal };
+    const most = await this.payerCheck(request, {
+      units: this.unitsOf(request, request.longestSeconds, !admitted.silent),
+      seconds: request.longestSeconds,
+    });
+    return { ownWriter: most === null };
+  }
+
+  /** What a video of this length would be priced on before a story exists. Pictures are dropped when unaffordable. */
+  private unitsOf(request: VideoPreflightRequest, seconds: number, withAudio: boolean): VideoUnits {
+    const settings = this.settings.read();
+    const rung = request.look === 'FILMED' ? ladderFor(false)[0] : undefined;
+    const height = Math.min(request.height ?? settings.defaultHeight, settings.maxHeight);
+    return {
+      shots:
+        rung === undefined
+          ? []
+          : [
+              {
+                ref: PREFLIGHT_SHOT_REF,
+                provider: rung.provider,
+                priceKey: rungPriceKey(rung, height),
+                seconds,
+                references: 0,
+              },
+            ],
+      pictures: [],
+      ...(withAudio ? this.audioUnits(request, seconds) : { voice: null, music: null }),
+    };
+  }
+
+  /** The voice at the most a story this long can say, and one song, each only when it can be made. */
+  private audioUnits(request: VideoPreflightRequest, seconds: number): VideoAudioUnits {
+    const characters = seconds * this.settings.read().director.maxSayCharsPerSecond;
+    return {
+      voice:
+        request.voice && this.voiceMaker?.available() === true
+          ? { ref: UNIT_VOICE_REF, characters }
+          : null,
+      music:
+        request.music && this.musicMaker?.available() === true
+          ? { ref: UNIT_MUSIC_REF, units: 1 }
+          : null,
+    };
+  }
+
+  private async payerCheck(
+    request: VideoPreflightRequest,
+    { units, seconds }: { units: VideoUnits; seconds: number },
+  ): Promise<CreateRefused | null> {
+    const priced = await this.price(request.userId, units);
+    if (!priced.ok) return priced;
+    const { quote, account } = priced;
+    return this.payerRefusal({
+      isFreeVideo: account.isFreePlan && request.look === 'DRAWN',
+      isFreePlan: account.isFreePlan || account.filmedBlocked === true,
+      account,
+      look: request.look,
+      seconds,
+      priceMicro: quote.priceMicroUsd,
+      userId: request.userId,
+    });
+  }
+
   /** The switch, the look, the engine, the account and its plan, in that order; nothing is priced yet. */
   private async admit(
-    request: CreateVideoRequest,
+    request: VideoAdmitRequest,
     settings: VideoProjectSettings,
   ): Promise<CreateRefused | { ok: true; silent: boolean; canBuy: boolean }> {
     const early = earlyRefusal(request, settings);

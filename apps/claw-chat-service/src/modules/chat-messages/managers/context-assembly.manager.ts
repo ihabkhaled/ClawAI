@@ -123,6 +123,12 @@ import {
 } from '../constants/memory-retrieval.constants';
 import { type ModelTokenBudget } from '../types/context-composer.types';
 import { estimateTokensFromText } from '../utilities/token-estimator.utility';
+import { groupIntoTurns } from '../utilities/conversation-turns.utility';
+import {
+  planInputRoomOf,
+  planRoomOf,
+  withPlanInputRoom,
+} from '../utilities/plan-input-room.utility';
 import {
   AUDIO_TRANSCRIPTION_PLACEHOLDER_PREFIX,
   VOICE_NOTE_TRANSCRIPT_FRAME,
@@ -230,16 +236,37 @@ export class ContextAssemblyManager {
         );
   }
 
+  /**
+   * The settings with the plan's per-call input room, so every budget below is the smaller of the window and the plan.
+   * No limit (administrator, local model, none set, unreadable) leaves them alone: auth-service still enforces it.
+   */
+  private async withPlanLimit(
+    userId: string,
+    messages: readonly ChatMessage[],
+    settings: ThreadSettings | undefined,
+  ): Promise<ThreadSettings | undefined> {
+    let limit: number | null = null;
+    try {
+      limit = await this.accessControl.agentInputTokenLimit(userId, settings?.provider ?? '');
+    } catch (error: unknown) {
+      this.logger.warn(
+        `withPlanLimit: unread - ${error instanceof Error ? error.message : 'unknown'}`,
+      );
+    }
+    const fixedText = `${settings?.systemPrompt ?? ''}${buildPlatformIdentityBlock(AppConfig.get().PUBLIC_SITE_URL)}`;
+    return withPlanInputRoom(
+      settings,
+      planInputRoomOf(
+        limit,
+        groupIntoTurns(messages).at(-1)?.estimatedTokens ?? 0,
+        estimateTokensFromText(fixedText),
+      ),
+    );
+  }
+
   private async prepareContextAssembly(request: ContextAssemblyRequest): Promise<AssembledContext> {
-    const {
-      userId,
-      threadMessages,
-      threadSettings,
-      contextPackIds,
-      fileIds,
-      research,
-      routingMode,
-    } = request;
+    const { userId, threadMessages, contextPackIds, fileIds, research, routingMode } = request;
+    const threadSettings = await this.withPlanLimit(userId, threadMessages, request.threadSettings);
     this.logStartAssemble(userId, threadMessages, contextPackIds, fileIds, research);
     // NOTE: no slice. Which of these messages reaches the model is decided
     // below by ContextComposerManager against a real token budget. The line
@@ -365,7 +392,10 @@ export class ContextAssemblyManager {
     );
     const block = formatMediaLinkBlock(
       links,
-      Math.floor(inputWindowChars(settings) * MEDIA_LINK_BLOCK_BUDGET_SHARE),
+      Math.floor(
+        inputWindowChars(withPlanInputRoom(settings, context.modelBudget)) *
+          MEDIA_LINK_BLOCK_BUDGET_SHARE,
+      ),
       question,
     );
     const linked = [...new Set([...(context.linkedMediaFileIds ?? []), ...newIds])];
@@ -424,13 +454,17 @@ export class ContextAssemblyManager {
       currentMessage: lastUserContent,
       mediaLinkEvidence: prepared.mediaLinkEvidence ?? '',
     });
-    const modelBudget = resolveModelTokenBudget({
-      contextWindowTokens: threadSettings?.contextWindowTokens ?? null,
-      provider: threadSettings?.provider ?? null,
-      requestedOutputTokens: threadSettings?.maxTokens ?? null,
-      systemOverheadTokens,
-      toolOverheadTokens: threadSettings?.reservedPromptTokens ?? 0,
-    });
+    const modelBudget = withPlanInputRoom(
+      resolveModelTokenBudget({
+        contextWindowTokens: threadSettings?.contextWindowTokens ?? null,
+        provider: threadSettings?.provider ?? null,
+        requestedOutputTokens: threadSettings?.maxTokens ?? null,
+        inputCeilingTokens: threadSettings?.planInputTokens,
+        systemOverheadTokens,
+        toolOverheadTokens: threadSettings?.reservedPromptTokens ?? 0,
+      }),
+      planRoomOf(threadSettings),
+    );
     // Cross-thread material is retrieved AFTER the budget is known, and spends
     // from it rather than being added on top. It is bounded to a small share:
     // the live conversation is what the user is in, and another thread earns
@@ -1995,6 +2029,7 @@ ${reminder}`;
       contextWindowTokens: threadSettings?.contextWindowTokens ?? null,
       provider: threadSettings?.provider ?? null,
       requestedOutputTokens: threadSettings?.maxTokens ?? null,
+      inputCeilingTokens: threadSettings?.planSharedTokens,
       systemOverheadTokens: 0,
       toolOverheadTokens: 0,
     });

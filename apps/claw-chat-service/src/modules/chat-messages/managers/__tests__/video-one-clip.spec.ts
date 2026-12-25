@@ -109,7 +109,7 @@ beforeEach(() => {
     repaired: false,
   });
   mockedHttp.mockImplementation((async (call: { url: string }) => {
-    if (call.url.endsWith('/director-limits')) {
+    if (call.url.includes('/director-limits')) {
       return { ok: true, status: 200, data: { ...LIMITS, enabled: projectsOn } };
     }
     if (call.url.endsWith('/internal/video-projects')) {

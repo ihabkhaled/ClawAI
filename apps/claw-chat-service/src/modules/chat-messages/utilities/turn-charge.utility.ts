@@ -46,6 +46,11 @@ export function runAsChargedTurn<T>(
       );
 }
 
+/** The routed turn's key: the same for a redelivery, new for a regenerate. Absent outside a routed turn. */
+export function currentTurnKey(): string | undefined {
+  return turnStorage.getStore()?.turnKey;
+}
+
 /** True once the shutdown handed this delivery back: nothing more is written for it. */
 export function currentTurnAbandoned(): boolean {
   return turnStorage.getStore()?.live?.abandoned === true;

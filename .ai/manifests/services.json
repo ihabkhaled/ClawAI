@@ -176,7 +176,7 @@
         "TunableSettingHistory",
         "TurnCharge"
       ],
-      "testFiles": 726,
+      "testFiles": 732,
       "testRunner": "vitest"
     },
     {
@@ -309,7 +309,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-image-service",
-      "endpointCount": 43,
+      "endpointCount": 44,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",

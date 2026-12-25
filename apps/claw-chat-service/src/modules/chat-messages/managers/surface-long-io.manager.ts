@@ -13,6 +13,7 @@ import type {
   SurfaceReadRequest,
 } from '../types/surface-long-io.types';
 import { fitContextToLane } from '../utilities/file-window-fit.utility';
+import { withPlanInputRoom } from '../utilities/plan-input-room.utility';
 import { partsPerLane } from '../utilities/long-input.utility';
 import { bindLabRunStop } from '../utilities/lab-run.utility';
 import { latestUserTurnText } from '../utilities/quoted-turn.utility';
@@ -76,11 +77,14 @@ export class SurfaceLongIoManager {
     if (window === null || window <= 0) {
       return unchanged;
     }
-    const threadSettings = {
-      ...(request.threadSettings ?? {}),
-      provider: request.provider,
-      contextWindowTokens: window,
-    };
+    const threadSettings = withPlanInputRoom(
+      {
+        ...(request.threadSettings ?? {}),
+        provider: request.provider,
+        contextWindowTokens: window,
+      },
+      request.context.modelBudget,
+    );
     return {
       threadSettings,
       context: fitContextToLane(request.context, threadSettings, this.requestOf(request)),

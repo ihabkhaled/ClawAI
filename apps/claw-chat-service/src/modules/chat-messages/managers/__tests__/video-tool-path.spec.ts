@@ -8,6 +8,7 @@ import { MediaKind } from '../../enums/media-kind.enum';
 import type { AccessControlService } from '../../services/access-control.service';
 import type { AssembledContext } from '../../types/context.types';
 import type { LlmResponse } from '../../types/execution.types';
+import type { MediaToolLoopArgs } from '../../types/media-tools.types';
 import { MediaToolLoopManager } from '../media-tool-loop.manager';
 import { VideoProjectDispatchManager } from '../video-project-dispatch.manager';
 
@@ -47,6 +48,15 @@ let projectAnswer: Record<string, unknown>;
 
 /** One turn on a tool-calling chat model: it calls generate_video with `toolArgs`, then writes a reply. */
 async function run(
+  text: string,
+  media: Record<string, unknown> | undefined,
+  ...toolArgs: Array<Record<string, unknown>>
+) {
+  return runDirected(undefined, text, media, ...toolArgs);
+}
+
+async function runDirected(
+  directorModel: MediaToolLoopArgs['directorModel'],
   text: string,
   media: Record<string, unknown> | undefined,
   ...toolArgs: Array<Record<string, unknown>>
@@ -91,6 +101,7 @@ async function run(
       },
     } as unknown as AssembledContext,
     executionOptions: undefined,
+    ...(directorModel === undefined ? {} : { directorModel }),
     callModel: (round) => {
       rounds.push(round.context.toolTurns);
       return Promise.resolve(answers.shift() as LlmResponse);
@@ -122,10 +133,14 @@ beforeEach(() => {
     storyboard: { kind: 'filmed', shots: [{ id: 's1', seconds: 5 }] } as never,
     repaired: false,
   });
-  mockedHttp.mockImplementation((async (call: { url: string }) =>
-    call.url.endsWith('/director-limits')
-      ? { ok: true, status: 200, data: { ...LIMITS, enabled: projectsOn } }
-      : { ok: true, status: 201, data: projectAnswer }) as never);
+  mockedHttp.mockImplementation((async (call: { url: string }) => {
+    if (call.url.includes('/director-limits')) {
+      return { ok: true, status: 200, data: { ...LIMITS, enabled: projectsOn } };
+    }
+    return call.url.endsWith('/preflight')
+      ? { ok: true, status: 200, data: { ownWriter: true } }
+      : { ok: true, status: 201, data: projectAnswer };
+  }) as never);
 });
 
 describe('generate_video: one scene is one clip of exactly what the user asked', () => {
@@ -188,6 +203,18 @@ describe('generate_video: a drawn or several-scene request becomes a project', (
     expect(clips).toHaveLength(0);
     expect(projects).toHaveLength(1);
     expect(result.mediaGenerations).toHaveLength(1);
+  });
+
+  it('has the picked chat model write the storyboard, the admin planner only without one', async () => {
+    mockedWrite.mockImplementation(async (_request, _limits, complete) => {
+      await complete({ system: 's', user: 'u', maxOutputTokens: 10 });
+      return { ok: true, storyboard: { kind: 'filmed', shots: [] } as never, repaired: false };
+    });
+    const directorModel = vi.fn().mockResolvedValue('a storyboard');
+
+    await runDirected(directorModel, 'a story', undefined, { prompt: 'x', scenes: 'several' });
+
+    expect(directorModel).toHaveBeenCalledTimes(1);
   });
 
   it('gives the model the refusal sentence and no card when the project cannot be made', async () => {

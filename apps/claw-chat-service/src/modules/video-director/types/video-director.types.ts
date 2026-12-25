@@ -105,7 +105,7 @@ export type ParseOutcome<Board> =
 /** A storyboard of either kind: filmed shots, or drawn scenes. */
 export type Storyboard = FilmedStoryboard | MotionSpec;
 
-/** What one try gave: the storyboard to keep, or the problems to send back to the model. */
+/** What one try gave: the storyboard to keep, the problems to send back, or both (usable but lacking). */
 export interface StoryboardAcceptance {
   storyboard?: Storyboard;
   issues: string[];

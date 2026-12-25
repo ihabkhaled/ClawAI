@@ -893,7 +893,7 @@ against a real vendor, and specs are written but were run only through the lead'
 - **Prices are asked under the connector** (`GROK`), not the filming adapter (`VIDEO_GROK`): `VIDEO_PROVIDER_CONNECTORS` in
   `credit-video-money.client.ts`. Without it every filmed project was refused as unpriced (found live 2026-12-24).
 - **Routes.** User: `/api/v1/video-projects` (list, get, start, stop, retry, retry one shot, captions). Service token:
-  `/api/v1/internal/video-projects` (`director-limits`, create, get, `:id/assistant-message`). Every route names the owner;
+  `/api/v1/internal/video-projects` (`director-limits`, `preflight`, create, get, `:id/assistant-message`). Every route names the owner;
   a stranger and a missing project give the same 404. Contract: `.clawai-lab/research/provider-tools/VIDEO-API.md`.
 - **Check-only route.** `POST /api/v1/internal/content-check` (service token): the content gate alone, asked by chat before a
   paid step so a refusal charges nothing. Same judge, codes and cache; never a second copy of the rules.

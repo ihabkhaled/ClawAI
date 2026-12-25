@@ -49,6 +49,19 @@ export const createVideoProjectSchema = z.object({
 });
 export type CreateVideoProjectDto = z.infer<typeof createVideoProjectSchema>;
 
+export const preflightVideoProjectSchema = createVideoProjectSchema
+  .pick({
+    userId: true,
+    look: true,
+    shape: true,
+    height: true,
+    seconds: true,
+    voice: true,
+    music: true,
+  })
+  .extend({ longestSeconds: createVideoProjectSchema.shape.seconds });
+export type PreflightVideoProjectDto = z.infer<typeof preflightVideoProjectSchema>;
+
 export const linkVideoProjectMessageSchema = z.object({
   userId: z.string().min(1).max(ID_MAX),
   assistantMessageId: z.string().min(1).max(ID_MAX),

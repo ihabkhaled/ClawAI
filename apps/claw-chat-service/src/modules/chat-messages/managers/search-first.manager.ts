@@ -79,6 +79,7 @@ export class SearchFirstManager {
         body: result.snippet ?? '',
       })),
       searched.modelBudget.contextWindowTokens,
+      searched.modelBudget.planSharedTokens,
     );
     const results = fitted.kept.map(({ body, ...result }) => ({
       ...result,

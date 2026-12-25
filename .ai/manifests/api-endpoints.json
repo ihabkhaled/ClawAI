@@ -2810,6 +2810,11 @@
         "source": "apps/claw-image-service/src/modules/video-project/controllers/internal-video-project.controller.ts"
       },
       {
+        "method": "POST",
+        "route": "/internal/video-projects/preflight",
+        "source": "apps/claw-image-service/src/modules/video-project/controllers/internal-video-project.controller.ts"
+      },
+      {
         "method": "GET",
         "route": "/internal/videos/:generationId",
         "source": "apps/claw-image-service/src/modules/video-generation/controllers/internal-video.controller.ts"
@@ -6503,5 +6508,5 @@
     ]
   },
   "generated": true,
-  "total": 1291
+  "total": 1292
 }

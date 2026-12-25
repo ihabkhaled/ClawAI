@@ -1203,6 +1203,8 @@ describe('ChatExecutionManager', () => {
       status: 201,
       data: { generationId: 'img-1', status: 'QUEUED', provider: 'IMAGE_GEMINI', model: 'g' },
     };
+    // With pictures attached the request is first asked of the content gate, before the paid vision read.
+    const contentAllowed = { ok: true, status: 200, data: { allowed: true } };
 
     beforeEach(() => {
       AppConfig.get.mockReturnValue({
@@ -1245,6 +1247,7 @@ describe('ChatExecutionManager', () => {
     });
 
     it('names the uploaded reference file so image-service can re-read it on a retry', async () => {
+      httpRequest.mockResolvedValueOnce(contentAllowed);
       httpRequest.mockResolvedValueOnce(imageAccepted);
       const visionHop = vi
         .spyOn(Object.getPrototypeOf(manager), 'buildImagePromptFromVision')
@@ -1264,7 +1267,7 @@ describe('ChatExecutionManager', () => {
         false,
       );
 
-      const request = httpRequest.mock.calls[0]?.[0] as { body: Record<string, unknown> };
+      const request = httpRequest.mock.calls.at(-1)?.[0] as { body: Record<string, unknown> };
       expect(request.body).toMatchObject({
         referenceFileId: 'file-ref',
         referenceImageBase64: 'aGVsbG8=',
@@ -1292,6 +1295,7 @@ describe('ChatExecutionManager', () => {
       };
 
       it('forwards maskFileId with the reference image', async () => {
+        httpRequest.mockResolvedValueOnce(contentAllowed);
         httpRequest.mockResolvedValueOnce(imageAccepted);
         const visionHop = vi
           .spyOn(Object.getPrototypeOf(manager), 'buildImagePromptFromVision')
@@ -1305,7 +1309,7 @@ describe('ChatExecutionManager', () => {
           false,
         );
 
-        const request = httpRequest.mock.calls[0]?.[0] as { body: Record<string, unknown> };
+        const request = httpRequest.mock.calls.at(-1)?.[0] as { body: Record<string, unknown> };
         expect(request.body).toMatchObject({ referenceFileId: 'file-ref', maskFileId: 'mask-1' });
         visionHop.mockRestore();
       });
@@ -1321,6 +1325,7 @@ describe('ChatExecutionManager', () => {
       });
 
       it('sends the pictures after the first as additional references, capped at five', async () => {
+        httpRequest.mockResolvedValueOnce(contentAllowed);
         httpRequest.mockResolvedValueOnce(imageAccepted);
         const base = maskedContext();
         const extra = (n: number): AssembledContext['fileContents'][number] =>
@@ -1346,7 +1351,7 @@ describe('ChatExecutionManager', () => {
           false,
         );
 
-        const request = httpRequest.mock.calls[0]?.[0] as {
+        const request = httpRequest.mock.calls.at(-1)?.[0] as {
           body: { additionalReferences: { fileId: string }[] };
         };
         expect(request.body.additionalReferences.map((r) => r.fileId)).toEqual([
@@ -1360,6 +1365,7 @@ describe('ChatExecutionManager', () => {
       });
 
       it('sends no additional references for one picture', async () => {
+        httpRequest.mockResolvedValueOnce(contentAllowed);
         httpRequest.mockResolvedValueOnce(imageAccepted);
         const visionHop = vi
           .spyOn(Object.getPrototypeOf(manager), 'buildImagePromptFromVision')
@@ -1373,7 +1379,7 @@ describe('ChatExecutionManager', () => {
           false,
         );
 
-        const request = httpRequest.mock.calls[0]?.[0] as { body: Record<string, unknown> };
+        const request = httpRequest.mock.calls.at(-1)?.[0] as { body: Record<string, unknown> };
         expect(request.body).not.toHaveProperty('additionalReferences');
         visionHop.mockRestore();
       });
@@ -1381,6 +1387,7 @@ describe('ChatExecutionManager', () => {
       it.each(['IMAGE_MASK_INVALID', 'IMAGE_MASK_NOT_SUPPORTED'])(
         'turns a 422 %s into a finished refusal reply, not a thrown failure',
         async (code) => {
+          httpRequest.mockResolvedValueOnce(contentAllowed);
           httpRequest.mockResolvedValueOnce({
             ok: false,
             status: 422,
@@ -1405,6 +1412,7 @@ describe('ChatExecutionManager', () => {
       );
 
       it('turns a 422 IMAGE_TOO_MANY_REFERENCES into a notice that carries the maximum', async () => {
+        httpRequest.mockResolvedValueOnce(contentAllowed);
         httpRequest.mockResolvedValueOnce({
           ok: false,
           status: 422,
@@ -1429,6 +1437,7 @@ describe('ChatExecutionManager', () => {
       });
 
       it('turns a 503 IMAGE_GENERATION_DISABLED into a finished notice, not a failure', async () => {
+        httpRequest.mockResolvedValueOnce(contentAllowed);
         httpRequest.mockResolvedValueOnce({
           ok: false,
           status: 503,
@@ -1455,6 +1464,7 @@ describe('ChatExecutionManager', () => {
     // pack §79: the user's instruction leads, verbatim; their words are kept as
     // originalPrompt; a failed rewrite sends the original prompt alone.
     it('keeps the user instruction first and sends originalPrompt with a rewritten prompt', async () => {
+      httpRequest.mockResolvedValueOnce(contentAllowed);
       httpRequest.mockResolvedValueOnce(imageAccepted);
       const visionHop = vi
         .spyOn(Object.getPrototypeOf(manager), 'buildImagePromptFromVision')
@@ -1474,7 +1484,7 @@ describe('ChatExecutionManager', () => {
         false,
       );
 
-      const body = (httpRequest.mock.calls[0]?.[0] as { body: Record<string, unknown> }).body;
+      const body = (httpRequest.mock.calls.at(-1)?.[0] as { body: Record<string, unknown> }).body;
       expect(body['originalPrompt']).toBe('remove the background');
       const prompt = String(body['prompt']);
       expect(prompt.indexOf('remove the background')).toBeLessThan(
@@ -1485,6 +1495,7 @@ describe('ChatExecutionManager', () => {
     });
 
     it('sends the original prompt unchanged, without originalPrompt, when the rewrite fails', async () => {
+      httpRequest.mockResolvedValueOnce(contentAllowed);
       httpRequest.mockResolvedValueOnce(imageAccepted);
       const visionHop = vi
         .spyOn(Object.getPrototypeOf(manager), 'buildImagePromptFromVision')
@@ -1505,7 +1516,7 @@ describe('ChatExecutionManager', () => {
         false,
       );
 
-      const body = (httpRequest.mock.calls[0]?.[0] as { body: Record<string, unknown> }).body;
+      const body = (httpRequest.mock.calls.at(-1)?.[0] as { body: Record<string, unknown> }).body;
       expect(body['prompt']).toBe('make it blue');
       expect(body).not.toHaveProperty('originalPrompt');
       visionHop.mockRestore();

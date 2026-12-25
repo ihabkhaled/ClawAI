@@ -20,6 +20,7 @@ import type {
   CreateVideoRequest,
   SaveProjectInput,
   StoredVideoPlan,
+  VideoAdmitRequest,
 } from '../types/video-project-plan.types';
 import type { VideoProjectSettings } from '../types/video-project-settings.types';
 import type {
@@ -52,7 +53,7 @@ function shapeIsOn(shape: CreateVideoRequest['shape'], settings: VideoProjectSet
 
 /** The refusals that need nothing but the request and the numbers: the switch, the look, the shape, the length. */
 export function earlyRefusal(
-  request: CreateVideoRequest,
+  request: VideoAdmitRequest,
   settings: VideoProjectSettings,
 ): CreateRefused | null {
   if (!settings.projectsEnabled) return refuse('OFF');

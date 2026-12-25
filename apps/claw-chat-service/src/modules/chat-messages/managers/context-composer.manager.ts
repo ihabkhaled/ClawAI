@@ -18,6 +18,7 @@ import {
 import { flattenTurns, groupIntoTurns } from '../utilities/conversation-turns.utility';
 import { scoreTurnRelevance } from '../utilities/history-relevance.utility';
 import { shortenToBudget } from '../utilities/history-budget.utility';
+import { historyTokensTakenByPlan } from '../utilities/plan-input-room.utility';
 import { detectReferenceSignal } from '../utilities/reference-signal.utility';
 
 /**
@@ -71,6 +72,7 @@ export class ContextComposerManager {
     const included = shortenToBudget(
       flattenTurns(kept.map((entry) => entry.turn)),
       budget.availableInputTokens,
+      budget.availableInputTokens + historyTokensTakenByPlan(budget),
     );
     const omitted = this.describeOmissions(omittedTurns);
 
@@ -210,8 +212,8 @@ export class ContextComposerManager {
 
   private lastUserContent(messages: readonly ChatMessage[]): string {
     for (let index = messages.length - 1; index >= 0; index -= 1) {
-      const message = messages[index];
-      if (message !== undefined && message.role === 'USER') {
+      const message = messages.at(index);
+      if (message?.role === 'USER') {
         return message.content ?? '';
       }
     }
