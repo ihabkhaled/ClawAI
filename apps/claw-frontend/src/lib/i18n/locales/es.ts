@@ -1643,7 +1643,8 @@ export const es: TranslationDictionary = {
     modelThinking: 'El modelo está pensando...',
     noMatchingThreads: 'No hay conversaciones coincidentes',
     noMessagesYet: 'Aún no hay mensajes',
-    noVisibleAnswer: 'No hay respuesta visible',
+    noVisibleAnswer:
+      'No se produjo ninguna respuesta visible. Vuelve a generarla para intentarlo de nuevo.',
     oneMemory: '1 memoria',
     open: 'Abrir',
     preparingDownload: 'Preparando descarga...',

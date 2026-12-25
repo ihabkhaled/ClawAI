@@ -1597,7 +1597,7 @@ export const en: TranslationDictionary = {
     modelThinking: 'Model is thinking...',
     noMatchingThreads: 'No matching threads',
     noMessagesYet: 'No messages yet',
-    noVisibleAnswer: 'No visible answer',
+    noVisibleAnswer: 'No visible answer was produced. Please regenerate to retry.',
     oneMemory: '1 memory',
     open: 'Open',
     preparingDownload: 'Preparing download...',

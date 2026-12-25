@@ -1627,7 +1627,8 @@ export const ru: TranslationDictionary = {
     modelThinking: 'Модель думает...',
     noMatchingThreads: 'Нет подходящих тредов',
     noMessagesYet: 'Сообщений пока нет',
-    noVisibleAnswer: 'Нет видимого ответа',
+    noVisibleAnswer:
+      'Видимый ответ не получен. Сгенерируйте ответ заново, чтобы повторить попытку.',
     oneMemory: '1 воспоминание',
     open: 'Открыть',
     preparingDownload: 'Подготовка загрузки...',

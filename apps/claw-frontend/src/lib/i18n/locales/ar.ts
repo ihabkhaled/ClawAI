@@ -1556,7 +1556,7 @@ export const ar: TranslationDictionary = {
     modelThinking: 'النموذج يفكر...',
     noMatchingThreads: 'لا توجد محادثات مطابقة',
     noMessagesYet: 'لا توجد رسائل بعد',
-    noVisibleAnswer: 'لا توجد إجابة مرئية',
+    noVisibleAnswer: 'لم تظهر أي إجابة. أعد التوليد للمحاولة مرة أخرى.',
     oneMemory: 'ذاكرة واحدة',
     open: 'فتح',
     preparingDownload: 'جاري تحضير التنزيل...',

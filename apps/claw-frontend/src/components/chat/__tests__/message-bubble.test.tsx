@@ -108,6 +108,31 @@ describe('MessageBubble', () => {
     expect(container.querySelector('.overflow-hidden')).toHaveClass('min-w-0', 'max-w-full');
   });
 
+  it('says an empty answer in the app language, not in the stored English', () => {
+    const message: ChatMessage = {
+      id: 'msg-empty',
+      threadId: 'thread-1',
+      role: MessageRole.ASSISTANT,
+      content: 'Warning: no visible final answer was produced for this reply.',
+      provider: 'local-ollama',
+      model: 'qwen3:1.7b',
+      routingMode: RoutingMode.AUTO,
+      routerModel: null,
+      usedFallback: false,
+      inputTokens: 12,
+      outputTokens: 0,
+      feedback: null,
+      latencyMs: 1200,
+      metadata: { emptyContent: true },
+      createdAt: '2026-04-21T12:00:00.000Z',
+    };
+
+    render(<MessageBubble message={message} />);
+
+    expect(screen.getByText('chat.noVisibleAnswer')).toBeInTheDocument();
+    expect(screen.queryByText(/no visible final answer/u)).not.toBeInTheDocument();
+  });
+
   it('keeps compact route metadata while preserving detailed provenance', () => {
     const message: ChatMessage = {
       id: 'msg-2',

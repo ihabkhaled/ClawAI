@@ -1516,7 +1516,7 @@ export const th: TranslationDictionary = {
     modelThinking: 'นางแบบกำลังคิด...',
     noMatchingThreads: 'ไม่มีเธรดที่ตรงกัน',
     noMessagesYet: 'ยังไม่มีข้อความ',
-    noVisibleAnswer: 'ไม่มีคำตอบที่มองเห็นได้',
+    noVisibleAnswer: 'ไม่มีคำตอบที่แสดงได้ โปรดสร้างคำตอบใหม่เพื่อลองอีกครั้ง',
     oneMemory: '1 หน่วยความจำ',
     open: 'เปิด',
     preparingDownload: 'กำลังเตรียมการดาวน์โหลด...',

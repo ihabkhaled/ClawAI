@@ -1552,7 +1552,7 @@ export const hi: TranslationDictionary = {
     modelThinking: 'मॉडल सोच रहा है...',
     noMatchingThreads: 'कोई मेल खाने वाला थ्रेड नहीं',
     noMessagesYet: 'अभी तक कोई संदेश नहीं',
-    noVisibleAnswer: 'कोई दृश्य उत्तर नहीं',
+    noVisibleAnswer: 'कोई दिखाई देने वाला उत्तर नहीं बना। दोबारा कोशिश करने के लिए उत्तर फिर से बनाएँ।',
     oneMemory: '1 स्मृति',
     open: 'खोलें',
     preparingDownload: 'डाउनलोड तैयार किया जा रहा है...',

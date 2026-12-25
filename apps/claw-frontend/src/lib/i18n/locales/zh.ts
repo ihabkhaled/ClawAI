@@ -1507,7 +1507,7 @@ export const zh: TranslationDictionary = {
     modelThinking: '模型正在思考...',
     noMatchingThreads: '没有匹配的线程',
     noMessagesYet: '还没有消息',
-    noVisibleAnswer: '没有可见的答案',
+    noVisibleAnswer: '未生成可显示的回答。请重新生成后再试。',
     oneMemory: '1 个内存',
     open: '打开',
     preparingDownload: '正在准备下载...',

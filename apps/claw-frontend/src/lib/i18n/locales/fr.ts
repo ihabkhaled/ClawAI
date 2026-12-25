@@ -1653,7 +1653,8 @@ export const fr: TranslationDictionary = {
     modelThinking: 'Le modèle réfléchit...',
     noMatchingThreads: 'Aucun fil correspondant',
     noMessagesYet: 'Aucun message pour le moment',
-    noVisibleAnswer: 'Aucune réponse visible',
+    noVisibleAnswer:
+      'Aucune réponse visible n’a été produite. Relancez la génération pour réessayer.',
     oneMemory: '1 mémoire',
     open: 'Ouvrir',
     preparingDownload: 'Préparation du téléchargement...',

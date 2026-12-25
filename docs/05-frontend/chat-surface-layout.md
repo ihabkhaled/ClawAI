@@ -586,3 +586,9 @@ The context is left out for a local-only or privacy-first thread, and when the t
 
 The composer tray is capped at `max-h-48` on phones (`sm:max-h-60` wider, `22dvh` on short viewports), so a
 five-line failure sentence under a voice note, such as the German money-limit one, is not cut.
+
+## An answer with no text (2026-12-25)
+
+chat-service saves an English sentence and `metadata.emptyContent: true` when a model returns no text. The bubble
+reads the mark and shows `chat.noVisibleAnswer` in the app language. Shared pages and exports still carry the
+stored English sentence.

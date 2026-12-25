@@ -1600,7 +1600,8 @@ export const fa: TranslationDictionary = {
     modelThinking: 'مدل در حال فکر کردن است ...',
     noMatchingThreads: 'هیچ رشته منطبقی وجود ندارد',
     noMessagesYet: 'هنوز پیامی وجود ندارد',
-    noVisibleAnswer: 'پاسخ قابل مشاهده نیست',
+    noVisibleAnswer:
+      'هیچ پاسخ قابل مشاهده‌ای تولید نشد. برای تلاش دوباره، پاسخ را دوباره تولید کنید.',
     oneMemory: '1 حافظه',
     open: 'باز کنید',
     preparingDownload: 'در حال آماده سازی دانلود...',

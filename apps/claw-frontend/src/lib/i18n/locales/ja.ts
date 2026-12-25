@@ -1603,7 +1603,7 @@ export const ja: TranslationDictionary = {
     modelThinking: 'モデルは考えています...',
     noMatchingThreads: '一致するスレッドがありません',
     noMessagesYet: 'まだメッセージはありません',
-    noVisibleAnswer: '目に見える答えはありません',
+    noVisibleAnswer: '表示できる回答が生成されませんでした。再生成してもう一度お試しください。',
     oneMemory: '1メモリ',
     open: '開く',
     preparingDownload: 'ダウンロードを準備しています...',

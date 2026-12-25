@@ -211,16 +211,19 @@ function MessageBubbleBase({
     offersPickedModelRecovery(metadata, message.routingMode);
   const plannedVideoId = readPlannedVideoId(mediaGenerations, message.content);
   const isSpeechRequested = !isUser && asksForSpokenReply(metadata, mediaGenerations);
-  const assistantContent = hasVisibleAssistantContent ? (
-    <VideoProjectPlannedReply projectId={plannedVideoId}>
-      <MarkdownRenderer
-        content={storedErrorText ?? message.content}
-        citations={storedErrorText === null ? citations : undefined}
-      />
-    </VideoProjectPlannedReply>
-  ) : (
-    <p className="text-muted-foreground whitespace-pre-wrap">{t('chat.noVisibleAnswer')}</p>
-  );
+  // chat-service stores an English sentence for an answer with no text; the mark lets the app say it instead.
+  const isEmptyAnswer = !isUser && metadata?.['emptyContent'] === true;
+  const assistantContent =
+    hasVisibleAssistantContent && !isEmptyAnswer ? (
+      <VideoProjectPlannedReply projectId={plannedVideoId}>
+        <MarkdownRenderer
+          content={storedErrorText ?? message.content}
+          citations={storedErrorText === null ? citations : undefined}
+        />
+      </VideoProjectPlannedReply>
+    ) : (
+      <p className="text-muted-foreground whitespace-pre-wrap">{t('chat.noVisibleAnswer')}</p>
+    );
   const storedReasoning = getStoredReasoning(message);
   const storedNarration = isUser ? [] : getStoredNarration(message.metadata);
   // A reply the platform wrote for a file never opens with the research planner's "I can answer directly".

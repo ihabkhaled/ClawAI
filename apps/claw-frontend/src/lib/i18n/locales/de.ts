@@ -1664,7 +1664,8 @@ export const de: TranslationDictionary = {
     modelThinking: 'Modell denkt nach...',
     noMatchingThreads: 'Keine passenden Threads',
     noMessagesYet: 'Noch keine Nachrichten',
-    noVisibleAnswer: 'Keine sichtbare Antwort',
+    noVisibleAnswer:
+      'Es wurde keine sichtbare Antwort erzeugt. Bitte neu generieren, um es erneut zu versuchen.',
     oneMemory: '1 Erinnerung',
     open: 'Öffnen',
     preparingDownload: 'Download wird vorbereitet...',
