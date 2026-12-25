@@ -121,6 +121,20 @@ The one that breaks is the one nobody opened. For each change, exercise:
    was left out. Gates, QA lanes and security checks still all run.
 6. **A test that writes to a code host uses a repository made for that test.** Never one that already exists.
 
+## 7. A service is seen starting before the push
+
+Every change that adds or changes a Nest module, guard or provider of a service, or gives a service a new shared
+package, does both:
+
+1. **The service keeps an `app-di` spec** (`src/app/__tests__/app-di.spec.ts`) that builds the real `AppModule`. A new
+   service gets one with its first module.
+2. **The built image is started once against throwaway stores** and its health route answers:
+   `node tools/qa/start-service-image.mjs <service>`
+   ([steps](../skills/verify-a-batch-live.md#4-start-the-built-service-image-once-before-the-push)).
+
+Why: typecheck, unit tests and CI were all green for a service that could not start, because a guard's module was never
+registered. Only the deployment found it, and the release was rolled back.
+
 ## Enforcement
 
 This rule is enforced by review and by the batch report, not by a hook — a git

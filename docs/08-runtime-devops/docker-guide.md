@@ -183,6 +183,12 @@ The `scripts/claw.sh` script provides granular control with separate compose fil
 ./scripts/claw.sh --prod up
 ```
 
+### Checking that a built service starts
+
+`node tools/qa/start-service-image.mjs <service>` builds one production image and starts it against throwaway data
+stores, without the running stack, a published port or your `.env`. It prints `PASS` or the start error lines. When to
+run it and its options: [verify-a-batch-live](../../skills/verify-a-batch-live.md#4-start-the-built-service-image-once-before-the-push).
+
 ### Starting Individual Services
 
 ```bash

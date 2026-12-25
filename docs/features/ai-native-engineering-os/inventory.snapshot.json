@@ -11717,7 +11717,7 @@
           "file": "rules/43-account-state-disclosure-and-transactional-email.md"
         },
         {
-          "bytes": 6593,
+          "bytes": 7384,
           "file": "rules/44-live-verification-before-done.md"
         },
         {
@@ -11865,7 +11865,7 @@
           "file": "rules/80-the-node-version-lives-in-one-place.md"
         },
         {
-          "bytes": 14697,
+          "bytes": 14721,
           "file": "rules/README.md"
         }
       ],
@@ -11979,7 +11979,7 @@
           "file": "skills/add-a-service-metric.md"
         },
         {
-          "bytes": 5378,
+          "bytes": 5552,
           "file": "skills/add-a-shared-package-to-a-service.md"
         },
         {
@@ -12375,7 +12375,7 @@
           "file": "skills/upgrade-or-merge-a-dependency-pr.md"
         },
         {
-          "bytes": 5124,
+          "bytes": 6906,
           "file": "skills/verify-a-batch-live.md"
         },
         {

@@ -174,6 +174,9 @@ and the runner copies `dist/` plus the **production-only** `node_modules` and ru
 `node dist/main.js` (or a Prisma-aware entrypoint). No image ships npm. See
 [docker-guide.md](docker-guide.md#production-images-adr-246).
 
+To see that a built production image really starts, run `npm run qa:start-image -- <service>`: it uses throwaway data
+stores and no running stack ([rule 44](../../rules/44-live-verification-before-done.md), section 7).
+
 ### CI (`.github/workflows/ci.yml`)
 
 A **setup** job installs once (`npm ci --ignore-scripts`, cached), verifies the

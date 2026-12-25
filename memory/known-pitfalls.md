@@ -373,3 +373,14 @@ longest legal values, and log a reply that fails the check as a contract error, 
   one dual-stack page through each reader. A local Docker often gets no IPv6 answers at all, so give the proxy a public
   resolver (`--dns`) to reproduce it.
 - **Related.** `infra/crawl4ai/gai.conf`, `tools/__tests__/crawl4ai-ipv4-first.test.mjs`.
+
+## A service that cannot start passes typecheck, unit tests and CI (2026-12-25)
+
+- **Symptom.** A release was rolled back: agent-service stopped at boot with "Nest can't resolve dependencies of the
+  PermissionGuard".
+- **Cause.** A new settings module used the guard, and the app never registered `EntitlementsModule`. No check built
+  the whole `AppModule` or started the image.
+- **Lesson.** After a change to a Nest module, guard, provider or shared package, keep the service's `app-di` spec and
+  run `node tools/qa/start-service-image.mjs <service>` before the push (rule 44 section 7). While writing that script:
+  `rabbitmq-diagnostics` run as root before the broker is up breaks its cookie, so probe the port instead.
+- **Related.** `tools/qa/start-service-image.mjs`, `apps/claw-agent-service/src/app/__tests__/app-di.spec.ts`.

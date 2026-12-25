@@ -66,6 +66,7 @@
     "tunables:check": "node tools/tunables/ratchet.mjs check",
     "tunables:baseline": "node tools/tunables/ratchet.mjs bootstrap",
     "qa:evidence:new": "node tools/qa/evidence.mjs new",
+    "qa:start-image": "node tools/qa/start-service-image.mjs",
     "qa:evidence:check": "node tools/qa/evidence.mjs check",
     "qa:evidence:lanes": "node tools/qa/evidence.mjs lanes",
     "gates:receipt": "node tools/affected/index.mjs gates",

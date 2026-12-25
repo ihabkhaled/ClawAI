@@ -106,6 +106,9 @@ Dockerfile copies the same stale dist again.
    docker logs --tail 20 claw-<service>     # expect "Nest application successfully started"
    ```
 
+   Before the push, also start the production image once:
+   `node tools/qa/start-service-image.mjs <service>` ([rule 44 §7](../rules/44-live-verification-before-done.md)).
+
 6. **Ship the Dockerfile lines in the same commit** as the `package.json`
    change. The test runs in CI on every push.
 

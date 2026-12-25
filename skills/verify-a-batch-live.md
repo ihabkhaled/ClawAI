@@ -118,6 +118,35 @@ Copy the observed values into the batch report. Not "verified" — the numbers:
 > `60 → 47` after 13 s, same address; different address `60`; unknown address
 > limited identically. Login: unknown 0.0708 s vs known 0.0692 s over 5 samples.
 
+## 4. Start the built service image once, before the push
+
+Needed by [rule 44 §7](../rules/44-live-verification-before-done.md): a Nest module, guard, provider or shared package
+of a service changed.
+
+1. Run the start spec: `npx vitest run src/app/__tests__/app-di.spec.ts` in the service folder.
+2. From the repository root, with Docker running and `certs/` installed (`scripts/install-tls.sh` or `.ps1`):
+
+   ```bash
+   node tools/qa/start-service-image.mjs agent-service
+   ```
+
+   It builds the production image with the Node version of `.nvmrc`, starts throwaway Postgres, Redis, RabbitMQ (and
+   MongoDB when the service needs it) on an internal network, starts the service with secrets made for this run, and
+   runs the health command of the production compose file. It publishes no port, reads no `.env`, and removes only what
+   it created.
+
+3. Read the last line. `PASS` (exit 0): go on. `FAIL` (exit 1): the start error lines are above it; repair, run again.
+   Exit 2: the check itself could not run (build failure, a store not ready), so nothing is proven.
+
+| Option             | Use                                                                           |
+| ------------------ | ----------------------------------------------------------------------------- |
+| `--skip-build`     | Start the image of the last run again                                         |
+| `--env NAME=VALUE` | A required variable the script cannot make up (it prints a `note:` naming it) |
+| `--context <dir>`  | Build from a copy of the repository, for example to prove the check can fail  |
+| `--timeout <s>`    | Longer wait for the health answer (default 180 seconds)                       |
+
+It does not prove behaviour: other services are not running, so their URLs point nowhere.
+
 ## Failure modes this exists to catch
 
 - **A route resolving to `/undefined`** — a stale chunk, not a code bug.
