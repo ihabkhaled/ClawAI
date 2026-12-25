@@ -226,6 +226,8 @@ describe('TranscriptionManager — PAYG metering', () => {
       provider: 'OPENAI',
       model: 'gpt-transcribe',
       surface: PaygSurface.TRANSCRIPTION,
+      // A rerun of stored work (no transcript saved) is paid for once.
+      oncePerRequestId: true,
       promptTokens: 0,
       requestedMaxOutputTokens: 1,
       audioSeconds: RESERVED_SECONDS,
@@ -801,6 +803,7 @@ describe('TranscriptionManager.transcribeDerivedAudio — video audio track', ()
     expect(reserve?.body).toMatchObject({
       userId: 'uploader-1',
       requestId: 'transcription:video-1:video-audio:GROQ',
+      oncePerRequestId: true,
       surface: PaygSurface.TRANSCRIPTION,
       audioSeconds: 42,
     });

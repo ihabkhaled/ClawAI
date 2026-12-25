@@ -129,6 +129,14 @@ the per-bucket split) and a `RESERVATION` row to `credit_ledger_entries` carryin
 **negative** `amountMicroUsd` and **zero** bucket deltas. The reservation is
 **idempotent on `(userId, requestId)`** — a retried request reuses its hold.
 
+A caller whose `requestId` names one piece of stored work also sends
+`oncePerRequestId: true`. Once that id has been charged (a settled hold, or one the
+sweeper released and a late settle charged), a repeat answers
+`{metered: false, reason: 'ALREADY_CHARGED'}`: the work is redone, the user is not
+charged again. A hold released uncharged does not count. Only attachment
+transcription sends it today (`transcription:<fileId>:…`), for a job that runs again
+because the transcript was not saved. Never send it for work a user can ask for again.
+
 ### 5. Provider call, then finalize or release
 
 The caller uses `hold.maxOutputTokens`, always — never the value it asked for.

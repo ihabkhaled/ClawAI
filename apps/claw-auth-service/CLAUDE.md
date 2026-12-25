@@ -99,6 +99,11 @@ non-trial `FREE_DEFAULT` is `PAYG`, `PAID_SUBSCRIPTION` is `SUBSCRIPTION`, EVERY
 with no cost and no lookup. Pinned by `credit-reservation.manager.spec.ts` ("finalize outcome"),
 `credit-billing-mode.{utility,service}.spec.ts`.
 
+**Charge-once reserve (2026-12-25).** `POST internal/credit/reserve` takes an optional
+`oncePerRequestId`. When that `(userId, requestId)` has already been charged, the manager answers
+`{ metered: false, reason: 'ALREADY_CHARGED' }` before anything else; a hold released uncharged does
+not count. Only file-service attachment transcription sends it.
+
 **Job debit lookup (Highlight Studio, 2026-11-30).** `POST internal/credit/job-debits`
 `{ userId, since, groups: [{ key, requestIds }] }` -> `{ items: [{ key, debitedMicroUsd }] }`
 (`CreditDebitLookupService`, service token; at most 50 groups and 2,000 ids). It sums that user's `CONSUMPTION` rows

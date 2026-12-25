@@ -88,3 +88,9 @@ the two routes with 404):
   `LOCAL` and `LLAMACPP` pass without a call.
 
 `getEntitlements(userId, { creditPays: true })`: only for a call whose every paid step is held at the credit reserve.
+
+## Charge-once reserve (2026-12-25)
+
+`oncePerRequestId: true` on `reserve` is for a `requestId` that names one piece of stored work. Once that id has
+been charged, auth-service answers an unmetered `ALREADY_CHARGED` hold, so redoing the work after a lost result
+costs the user nothing. Sent only when true; never for a call a user can ask for again.

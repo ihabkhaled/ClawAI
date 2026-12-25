@@ -18,6 +18,7 @@ export function toCreditReserveInput(dto: ReserveCreditDto): CreditReserveInput 
     model: dto.model,
     surface: dto.surface,
     workflow: dto.workflow ?? null,
+    ...(dto.oncePerRequestId === undefined ? {} : { oncePerRequestId: dto.oncePerRequestId }),
     promptTokens: dto.promptTokens,
     cachedPromptTokens: dto.cachedPromptTokens,
     cacheWritePromptTokens: dto.cacheWritePromptTokens,

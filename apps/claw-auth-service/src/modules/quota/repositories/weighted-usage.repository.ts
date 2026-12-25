@@ -214,6 +214,23 @@ export class WeightedUsageRepository {
     });
   }
 
+  // Whether the user already paid under this id: a settled hold, or one the sweeper gave back and a late
+  // settle charged. A hold released uncharged does not count.
+  async hasChargedPaygRequest(userId: string, requestId: string): Promise<boolean> {
+    const count = await this.prisma.weightedUsageRecord.count({
+      where: {
+        userId,
+        requestId,
+        isPayg: true,
+        OR: [
+          { state: WeightedUsageState.FINALIZED },
+          { state: WeightedUsageState.RELEASED, chargedMicroUsd: { gt: 0n } },
+        ],
+      },
+    });
+    return count > 0;
+  }
+
   /**
    * The cost of one platform-paid call that took no hold. The database keeps one row per request id, so a repeat
    * answers `false` and changes nothing. No wallet, no ledger.

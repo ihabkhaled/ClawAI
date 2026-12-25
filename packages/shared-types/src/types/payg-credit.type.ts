@@ -105,7 +105,7 @@ export type CreditPackageView = {
 export type PaygReservationOutcome =
   | {
       metered: false;
-      reason: 'NOT_PAYG' | 'METERING_DISABLED' | 'ADMIN_BYPASS';
+      reason: 'NOT_PAYG' | 'METERING_DISABLED' | 'ADMIN_BYPASS' | 'ALREADY_CHARGED';
       /**
        * The ceiling to call the provider with — always the amount requested,
        * because an unmetered request has no balance to clamp against.

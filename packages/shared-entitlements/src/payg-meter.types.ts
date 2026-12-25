@@ -23,6 +23,11 @@ import type {
 export type PaygReserveInput = {
   userId: string;
   requestId: string;
+  /**
+   * The id names one piece of stored work (a file's transcript): once it has been charged, a redo takes no
+   * hold. Never set for a call a user can ask for again.
+   */
+  oncePerRequestId?: boolean;
   /** Present only for a Threads generation call with an active aggregate cap. */
   threadJobBudgetId?: string;
   provider: string;
@@ -94,6 +99,7 @@ export type PaygUnmeteredReason =
   | 'NOT_PAYG'
   | 'METERING_DISABLED'
   | 'ADMIN_BYPASS'
+  | 'ALREADY_CHARGED'
   /** auth-service was unreachable AND the provider is PAYG-exempt, so the call proceeds unmetered. */
   | 'METER_UNAVAILABLE_EXEMPT';
 

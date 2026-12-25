@@ -322,4 +322,17 @@ describe('PaygMeter and the app that asked (shared meter M2)', () => {
     await meter().reserve(input());
     expect(sentBody(plain)).not.toHaveProperty('clientKind');
   });
+
+  describe('a charge-once request id', () => {
+    it('sends oncePerRequestId only when the caller asks for it', async () => {
+      const asked = respondWith(200, { metered: false, reason: 'ALREADY_CHARGED' });
+      const hold = await meter().reserve(input({ oncePerRequestId: true }));
+      expect(sentBody(asked)).toMatchObject({ oncePerRequestId: true });
+      expect(hold).toMatchObject({ metered: false, reason: 'ALREADY_CHARGED' });
+
+      const plain = respondWith(200, { metered: false, reason: 'METERING_DISABLED' });
+      await meter().reserve(input());
+      expect(sentBody(plain)).not.toHaveProperty('oncePerRequestId');
+    });
+  });
 });

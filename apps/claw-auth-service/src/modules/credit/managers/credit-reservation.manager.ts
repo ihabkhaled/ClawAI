@@ -189,6 +189,13 @@ export class CreditReservationManager {
       `reserve: user=${input.userId} provider=${input.provider} model=${input.model}`,
     );
     CreditReservationManager.assertFixedPriceContract(reserveFixedPriceViolation(input));
+    if (await this.isAlreadyCharged(input)) {
+      return {
+        metered: false,
+        reason: 'ALREADY_CHARGED',
+        maxOutputTokens: input.requestedMaxOutputTokens,
+      };
+    }
     if (input.fixedCostMicroUsd !== undefined) {
       return this.reserveFixedPrice(input, input.fixedCostMicroUsd);
     }
@@ -217,6 +224,21 @@ export class CreditReservationManager {
       classification.rate,
       await this.threadBudgets.spendCeilingMicroUsd(input.threadJobBudgetId),
     );
+  }
+
+  /**
+   * Stored work redone under its old id because the result was lost after the charge (a crash between settle
+   * and save). Only a caller whose id names ONE piece of stored work asks for this.
+   */
+  private async isAlreadyCharged(input: CreditReserveInput): Promise<boolean> {
+    if (
+      input.oncePerRequestId !== true ||
+      !(await this.usage.hasChargedPaygRequest(input.userId, input.requestId))
+    ) {
+      return false;
+    }
+    this.logger.warn(`reserve: already charged, not charging again request=${input.requestId}`);
+    return true;
   }
 
   // ── calls that take no credit ─────────────────────────────────────────────

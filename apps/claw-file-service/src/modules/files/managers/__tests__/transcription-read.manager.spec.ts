@@ -402,6 +402,7 @@ describe('TranscriptionReadManager (POST /files/transcribe-text)', () => {
         surface: PaygSurface.TRANSCRIPTION_READ,
         provider: 'GEMINI',
       });
+      expect(reserve?.body).not.toHaveProperty('oncePerRequestId');
       expect(String(reserve?.body.requestId)).toMatch(
         /^transcription-read:user-1:[0-9a-f-]{36}:GEMINI$/,
       );

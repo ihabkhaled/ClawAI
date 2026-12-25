@@ -49,6 +49,8 @@ export type PaygClassification =
 export type CreditReserveInput = {
   userId: string;
   requestId: string;
+  /** Set when the id names one piece of stored work: once it has been charged, no further hold. */
+  oncePerRequestId?: boolean;
   provider: string;
   model: string;
   surface: PaygSurface;

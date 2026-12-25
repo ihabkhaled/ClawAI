@@ -29,6 +29,10 @@ The file is still stored and downloadable; the row says why it has no transcript
 still answered without any read of the plan. Between two attempts of a running job nothing is asked.
 If auth-service does not answer, nothing paid starts (503, or `CREDIT_CHECK_UNAVAILABLE` on the upload job).
 
+An upload or video sound-track transcription is paid once per attachment, provider and attempt: the reserve sends
+`oncePerRequestId`, so a job that runs again because its transcript was not saved is not charged a second time
+([PAYG credit](../03-architecture/payg-credit.md)). A stateless read has a new id each call and does not send it.
+
 ## Database Schema
 
 ### File

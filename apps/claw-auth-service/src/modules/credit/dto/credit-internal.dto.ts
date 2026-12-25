@@ -63,6 +63,8 @@ export const reserveCreditSchema = z.object({
   provider: z.string().min(1).max(CREDIT_PROVIDER_MAX_LENGTH),
   model: z.string().min(1).max(CREDIT_MODEL_MAX_LENGTH),
   surface: z.nativeEnum(PaygSurface),
+  // Charge this id once: after it has been settled, a repeat takes no hold.
+  oncePerRequestId: z.boolean().optional(),
   workflow: z.string().min(1).max(CREDIT_WORKFLOW_MAX_LENGTH).nullish(),
   promptTokens: z.number().int().min(0).max(CREDIT_TOKEN_COUNT_MAX),
   cachedPromptTokens: z.number().int().min(0).max(CREDIT_TOKEN_COUNT_MAX),

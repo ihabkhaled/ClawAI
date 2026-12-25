@@ -618,6 +618,28 @@ describe.skipIf(!PG || !REDIS)('switching payg.credit.enabled on: proof on real 
       await expect(ledgerOf(stack, userId)).resolves.toMatchObject({ reserved: 21_000n });
     });
 
+    it('charges a charge-once id once across a redo, and again only if the first hold was released', async () => {
+      const userId = await userOn('pro');
+      const body = request(userId, TEXT, { oncePerRequestId: true });
+      await meter.release(await meter.reserve(body), 'PROVIDER_ERROR');
+      const paid = await meter.reserve(body);
+      expect(paid.metered).toBe(true);
+      await meter.finalize(paid, usageOf(TEXT));
+      const redo = await meter.reserve(body);
+      expect(redo).toMatchObject({ metered: false, reason: 'ALREADY_CHARGED' });
+      await meter.finalize(redo, usageOf(TEXT));
+      await expect(charged(userId)).resolves.toBe(TEXT.charge);
+      await consistent(userId);
+
+      // A hold the sweeper gave back and a late settle then charged counts as paid too.
+      const late = request(userId, TEXT, { oncePerRequestId: true });
+      const swept = await meter.reserve(late);
+      await manager.release(swept.reservationId ?? '', 'TIMEOUT');
+      await meter.finalize(swept, usageOf(TEXT));
+      await expect(meter.reserve(late)).resolves.toMatchObject({ reason: 'ALREADY_CHARGED' });
+      await expect(charged(userId)).resolves.toBe(TEXT.charge * 2n);
+    });
+
     it('books a settle once when it arrives after the sweeper gave the hold back', async () => {
       const userId = await userOn('pro');
       const hold = await meter.reserve(request(userId, TEXT));

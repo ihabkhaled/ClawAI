@@ -83,6 +83,9 @@ export class TranscriptionMeterManager {
         provider: input.provider,
         model: input.model,
         surface,
+        // An attachment's id names its stored transcript, so a rerun after a lost save is paid once. A
+        // stateless read has a new id each time.
+        ...(surface === PaygSurface.TRANSCRIPTION ? { oncePerRequestId: true } : {}),
         promptTokens,
         cachedPromptTokens: 0,
         ...(perSecond ? {} : { audioPromptTokens: estimateGeminiAudioTokens(seconds) }),

@@ -147,6 +147,7 @@ describe('CreditReservationManager', () => {
   let settings: { isEnabled: Mock; get: Mock };
   let usage: {
     findOpenPaygReservation: Mock;
+    hasChargedPaygRequest: Mock;
     findOpenPlatformReservation: Mock;
     createReservation: Mock;
     findByReservationId: Mock;
@@ -232,6 +233,7 @@ describe('CreditReservationManager', () => {
     settings = { isEnabled: vi.fn().mockResolvedValue(true), get: vi.fn().mockResolvedValue(null) };
     usage = {
       findOpenPaygReservation: vi.fn().mockResolvedValue(null),
+      hasChargedPaygRequest: vi.fn().mockResolvedValue(false),
       findOpenPlatformReservation: vi.fn().mockResolvedValue(null),
       createReservation: vi.fn().mockResolvedValue(makeRecord()),
       findByReservationId: vi.fn().mockResolvedValue(makeRecord()),
@@ -657,6 +659,35 @@ describe('CreditReservationManager', () => {
       expect(client.eval).not.toHaveBeenCalled();
       expect(usage['createReservation']).not.toHaveBeenCalled();
       expect(wallets['applyHold']).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a charge-once request id (stored work redone after a lost result)', () => {
+    it('takes no second hold once that id has been charged', async () => {
+      usage['hasChargedPaygRequest'].mockResolvedValue(true);
+      const input = makeInput({ oncePerRequestId: true });
+      const outcome = await manager.reserve(input);
+      expect(outcome).toEqual({
+        metered: false,
+        reason: 'ALREADY_CHARGED',
+        maxOutputTokens: input.requestedMaxOutputTokens,
+      });
+      expect(usage['hasChargedPaygRequest']).toHaveBeenCalledWith('user-1', input.requestId);
+      expect(client.eval).not.toHaveBeenCalled();
+      expect(wallets['applyHold']).not.toHaveBeenCalled();
+    });
+
+    it('charges normally when nothing was charged for the id yet', async () => {
+      const outcome = await manager.reserve(makeInput({ oncePerRequestId: true }));
+      expect(outcome.metered).toBe(true);
+      expect(wallets['applyHold']).toHaveBeenCalledTimes(1);
+    });
+
+    it('never reads charge history for a caller that does not ask for it', async () => {
+      usage['hasChargedPaygRequest'].mockResolvedValue(true);
+      const outcome = await manager.reserve(makeInput());
+      expect(outcome.metered).toBe(true);
+      expect(usage['hasChargedPaygRequest']).not.toHaveBeenCalled();
     });
   });
 

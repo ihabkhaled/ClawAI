@@ -23,7 +23,7 @@ import {
   readPlatformCostAnswer,
   toolCostWire,
 } from './payg-money-answers';
-import { PAYG_TOOL_COST_MICRO_USD_MAX } from './payg-money.constants';
+import { PAYG_KNOWN_UNMETERED_REASONS, PAYG_TOOL_COST_MICRO_USD_MAX } from './payg-money.constants';
 import { readThreadCallVerdict } from './payg-thread-call-verdict';
 import {
   type PaygFinalizeCalls,
@@ -241,10 +241,10 @@ export class PaygMeter {
         model: input.model,
         surface: input.surface,
         workflow: input.workflow ?? null,
+        ...(input.oncePerRequestId === true ? { oncePerRequestId: true } : {}),
         promptTokens: Math.max(0, Math.floor(input.promptTokens)),
         cachedPromptTokens: Math.max(0, Math.floor(input.cachedPromptTokens ?? 0)),
-        // Present only when positive, so a call that does not ask for caching
-        // sends byte-for-byte the body it sent before F093.
+        // Only when positive: without caching the body is byte-for-byte what it was before F093.
         ...PaygMeter.positiveField(
           'cacheWritePromptTokens',
           Math.floor(input.cacheWritePromptTokens ?? 0),
@@ -618,12 +618,7 @@ export class PaygMeter {
   }
 
   private static narrowReason(reason: string): PaygHold['reason'] {
-    return reason === 'NOT_PAYG' ||
-      reason === 'METERING_DISABLED' ||
-      reason === 'ADMIN_BYPASS' ||
-      reason === 'METER_UNAVAILABLE_EXEMPT'
-      ? reason
-      : 'NOT_PAYG';
+    return PAYG_KNOWN_UNMETERED_REASONS.find((known) => known === reason) ?? 'NOT_PAYG';
   }
 
   private static unmeteredHold(maxOutputTokens: number, reason: PaygHold['reason']): PaygHold {

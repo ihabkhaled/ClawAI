@@ -132,7 +132,9 @@ paid model, rule 1 applies to it like anything else.
     `(userId, requestId)`, which is a feature for a retried request and a silent
     under-charge for a fan-out that reuses one key. Compare keys per lane; routing
     keys `${traceId}:${entryId}:${attemptNumber}`, because a retry inside an entry is
-    a second paid call.
+    a second paid call. `oncePerRequestId` is only for an id that names one piece of
+    stored work which is redone when its result was lost; a call a user can ask for
+    again never sends it.
 
 16. **A clamped answer is visible to the user.** A silently shortened reply is worse
     than a refusal — the user cannot tell a truncation from the model's judgement.
