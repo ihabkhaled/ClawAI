@@ -24,7 +24,7 @@ change type needs (`rules/23-git-commits-hooks-and-release-gates.md`, gate matri
 - Database: postgresql
 - Prisma models: HighlightAsset, HighlightCandidate, HighlightClip, HighlightClipEdit, HighlightJob, HighlightJobContinue, HighlightJobModel, HighlightJobRefund, HighlightModelCall, HighlightOauthState, HighlightObservation, HighlightPickReplacement, HighlightPolicyVersion, HighlightProviderCost, HighlightPublication, HighlightRendition, HighlightResearchNote, HighlightRightsAttestation, HighlightScannerHealth, HighlightSignalBucket, HighlightSourceFetchConfig, HighlightSourceFetchDay, HighlightSpendReservation, HighlightStageRun, HighlightTiktokAccount, HighlightTiktokAppConfig, HighlightTiktokPost, HighlightTiktokSend, HighlightTokenHold, HighlightTombstone, HighlightTranscriptSegment, HighlightUpload, HighlightUsageCharge, HighlightVote, HighlightWorkUnit, HighlightYoutubeAccount, HighlightYoutubeAppConfig, HighlightYoutubeQuotaDay, HighlightYoutubeUserQuotaDay, LiveBillingState, LiveEnhancement, LiveFeedEvent, LiveFeedEventVersion, LiveMemorySnapshot, LiveOwedCharge, LivePolicyVersion, LiveProcessingRun, LiveProviderCost, LiveRunTombstone, LiveSessionCoverage, LiveStream, LiveTranscriptSegment, LiveTranslation, LiveUsageCharge, LiveUsageMonth, LiveViewerSession, TunableSetting, TunableSettingHistory
 - API endpoints: 104 (see `.ai/manifests/api-endpoints.json`)
-- Test files: 365 (vitest)
+- Test files: 367 (vitest)
 - Depends on: @claw/shared-auth, @claw/shared-constants, @claw/shared-entitlements, @claw/shared-rabbitmq, @claw/shared-settings, @claw/shared-settings-nest, @claw/shared-types, @claw/shared-utilities
 
 ## Before editing

@@ -5178,6 +5178,11 @@
         "source": "apps/claw-routing-service/src/modules/router-models/controllers/model-cost-internal.controller.ts"
       },
       {
+        "method": "POST",
+        "route": "/internal/router-models/costs/snapshots",
+        "source": "apps/claw-routing-service/src/modules/router-models/controllers/model-cost-internal.controller.ts"
+      },
+      {
         "method": "GET",
         "route": "/internal/router-models/visibility",
         "source": "apps/claw-routing-service/src/modules/router-models/controllers/model-visibility-internal.controller.ts"
@@ -6493,5 +6498,5 @@
     ]
   },
   "generated": true,
-  "total": 1289
+  "total": 1290
 }

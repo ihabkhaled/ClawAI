@@ -54,6 +54,15 @@ export class HighlightModelAdmissionManager {
     ]);
     if (exposed === null || vision === null) throw this.unavailable();
     const keys = picks.map((pick) => highlightPickKey(pick));
+    // One request for the whole page of picks instead of one per model.
+    if (plan !== null) {
+      await this.pricing.primeRates?.(
+        picks.filter(
+          (pick, index) =>
+            exposed.has(keys.at(index) ?? '') && !isHighlightGenerationProvider(pick.provider),
+        ),
+      );
+    }
     const viewOf = async (
       pick: HighlightModelRef,
       index: number,

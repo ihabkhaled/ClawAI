@@ -7,6 +7,8 @@ import {
   type ResolveCostClassesDto,
   resolveCostClassesSchema,
 } from '../dto/resolve-cost-classes.dto';
+import { type ResolveSnapshotsDto, resolveSnapshotsSchema } from '../dto/resolve-snapshots.dto';
+import { ModelCostSnapshotsService } from '../services/model-cost-snapshots.service';
 import { ModelCostService } from '../services/model-cost.service';
 import { type ResolvedCostClass } from '../types/model-cost-quote.types';
 import { type ModelCostSnapshot } from '../types/model-cost.types';
@@ -29,7 +31,10 @@ import { type ModelCostSnapshot } from '../types/model-cost.types';
 @UseGuards(ServiceTokenGuard)
 @Controller('internal/router-models/costs')
 export class ModelCostInternalController {
-  constructor(private readonly service: ModelCostService) {}
+  constructor(
+    private readonly service: ModelCostService,
+    private readonly snapshots: ModelCostSnapshotsService,
+  ) {}
 
   // Many models' cost classes in one call, for the model picker's plan check. Returns the class
   // band only (plus a yes/no against the free plan's price limit), never a rate (rule 37).
@@ -38,6 +43,15 @@ export class ModelCostInternalController {
     @Body(new ZodValidationPipe(resolveCostClassesSchema)) dto: ResolveCostClassesDto,
   ): Promise<ResolvedCostClass[]> {
     return this.service.resolveCostClasses(dto.models, dto.freeModelPriceCap);
+  }
+
+  // Many models' rates in one call, for callers that would otherwise ask the single route
+  // below once per model of a whole picker.
+  @Post('snapshots')
+  async resolveSnapshots(
+    @Body(new ZodValidationPipe(resolveSnapshotsSchema)) dto: ResolveSnapshotsDto,
+  ): Promise<ModelCostSnapshot[]> {
+    return this.snapshots.getSnapshots(dto.models);
   }
 
   @Get(':provider/:model')

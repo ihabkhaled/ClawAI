@@ -2082,3 +2082,10 @@ switches `chatMediaLinksEnabled` and `youtubeDownloadEnabled` also turn it off. 
 
 Deploy file-service first: an older one refuses the origin field, and the answer is `UNAVAILABLE`. Tested with one real public
 19-second clip; every other platform with a fake downloader. Not deployed.
+
+## Model prices are read in batches
+
+The judge list (`POST /highlights/models/eligibility`), the estimate and the create call read the
+prices of their models with one `POST internal/router-models/costs/snapshots` per 200 models
+(`HighlightModelRateClient.prime`). One request per model took 4 to 6 s for 200 models. When the
+batch route cannot answer, each price is asked alone as before, so the services roll in any order.

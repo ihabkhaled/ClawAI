@@ -62,7 +62,7 @@
     },
     "claw-connector-service": {
       "runner": "vitest",
-      "testFiles": 83
+      "testFiles": 84
     },
     "claw-convert-worker": {
       "runner": "vitest",
@@ -94,7 +94,7 @@
     },
     "claw-live-service": {
       "runner": "vitest",
-      "testFiles": 365
+      "testFiles": 367
     },
     "claw-llamacpp-service": {
       "runner": "vitest",
@@ -122,7 +122,7 @@
     },
     "claw-routing-service": {
       "runner": "vitest",
-      "testFiles": 188
+      "testFiles": 189
     },
     "claw-security-watchdog": {
       "runner": "vitest",
@@ -146,5 +146,5 @@
     }
   },
   "generated": true,
-  "total": 5580
+  "total": 5584
 }

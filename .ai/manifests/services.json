@@ -224,7 +224,7 @@
         "ConnectorProviderDefinition",
         "ModelSyncRun"
       ],
-      "testFiles": 83,
+      "testFiles": 84,
       "testRunner": "vitest"
     },
     {
@@ -453,7 +453,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 365,
+      "testFiles": 367,
       "testRunner": "vitest"
     },
     {
@@ -693,7 +693,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-routing-service",
-      "endpointCount": 84,
+      "endpointCount": 85,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -736,7 +736,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 188,
+      "testFiles": 189,
       "testRunner": "vitest"
     },
     {

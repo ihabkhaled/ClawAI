@@ -21,6 +21,7 @@ import { ModelVisibilityInternalController } from './controllers/model-visibilit
 import { ModelVisibilityService } from './services/model-visibility.service';
 import { ModelCostCatalogService } from './services/model-cost-catalog.service';
 import { ModelCostService } from './services/model-cost.service';
+import { ModelCostSnapshotsService } from './services/model-cost-snapshots.service';
 import { ModelCostSeedService } from './services/model-cost-seed.service';
 import { ModelParameterSeedService } from './services/model-parameter-seed.service';
 import { ModelIntelligenceService } from './services/model-intelligence.service';
@@ -41,6 +42,7 @@ import { RouterModelsService } from './services/router-models.service';
     ModelVisibilityService,
     ModelIntelligenceService,
     ModelCostService,
+    ModelCostSnapshotsService,
     ModelCostCatalogService,
     ModelCostSeedService,
     ModelParameterSeedService,

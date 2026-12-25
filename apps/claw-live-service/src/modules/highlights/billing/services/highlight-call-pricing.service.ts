@@ -17,6 +17,12 @@ export class HighlightCallPricingService implements HighlightCallPricingPort {
     return this.rates.find(provider, model);
   }
 
+  primeRates(
+    models: ReadonlyArray<{ readonly provider: string; readonly model: string }>,
+  ): Promise<void> {
+    return this.rates.prime(models);
+  }
+
   maxCallMicroUsd(rate: HighlightModelRate, size: HighlightCallSize): bigint {
     return highlightCallMaxMicroUsd(rate, size);
   }

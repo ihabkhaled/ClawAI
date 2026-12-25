@@ -995,3 +995,9 @@ sent once. The event's fields are read by `utilities/message-created-fields.util
 **Ollama cloud prices (seed v24, 2026-12-24).** Ollama's published prices are seeded for the provider `OLLAMA_CLOUD`,
 so its use counts toward a plan's monthly money limit. A model Ollama publishes no price for has no row and is recorded
 as unknown, never given another model's price. Local models have no price. Prices an administrator set are kept.
+
+## Many model prices in one call
+
+`POST /api/v1/internal/router-models/costs/snapshots` (service token) takes up to 300
+`{provider, model}` pairs and answers what `GET .../costs/:provider/:model` answers for each, in
+the same order. Each provider's price rows are read once per request (`ModelCostSnapshotsService`).

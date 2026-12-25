@@ -31,3 +31,5 @@ export const highlightModelCostSchema = z.object({
   isPriced: z.boolean(),
   isFallbackRate: z.boolean().default(false),
 });
+
+export const highlightModelCostsSchema = z.array(highlightModelCostSchema);

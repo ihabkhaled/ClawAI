@@ -588,6 +588,35 @@ describe('ModelCostService — unseeded media ids (fallback pricing)', () => {
     return new ModelCostService(repository);
   };
 
+  it('reads the price list once per provider, however many unpriced models one lookup has', async () => {
+    fallbackConfig(true);
+    const repository = {
+      findActive: vi.fn(async () => null),
+      findActiveForProvider: vi.fn(async () => [
+        row('GROK', 'grok-imagine-image', { imagePerUnitMicroUsd: 20_000n }),
+      ]),
+      findMostExpensiveForProvider: vi.fn(async () =>
+        baseRecord({ provider: 'GROK', modelKey: 'grok-4' }),
+      ),
+    };
+    const service = new ModelCostService(repository as unknown as ModelCostRepository);
+    const models = Array.from({ length: 40 }, (_, index) => ({
+      provider: 'GROK',
+      model:
+        index % 2 === 0 ? `grok-made-up-${String(index)}` : `grok-imagine-image-${String(index)}`,
+    }));
+
+    const classes = await service.resolveCostClasses(models);
+
+    expect(classes).toHaveLength(40);
+    expect(repository.findMostExpensiveForProvider).toHaveBeenCalledTimes(1);
+    expect(repository.findActiveForProvider).toHaveBeenCalledTimes(1);
+
+    // A later lookup reads again: a price published meanwhile is used.
+    await service.resolveCostClasses(models);
+    expect(repository.findMostExpensiveForProvider).toHaveBeenCalledTimes(2);
+  });
+
   it('prices an unknown image id at the dearest priced image sibling, not the chat token rate', async () => {
     fallbackConfig(true);
     const service = build([

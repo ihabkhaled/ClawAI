@@ -436,3 +436,8 @@ definition stays. A failure throws (broker retries, then dead letter); a second 
 ## Media kinds and the models-by-kind catalogue (2026-12-24)
 
 `ModelKind` also has `IMAGE`, `VIDEO`, `TRANSCRIPTION` and `DECISION` (migration `20261224120000_model_kinds_for_media`, additive). Rows keep their old kind until the next sync rewrites it (the scheduler runs every 6 hours, `MODEL_SYNC_INTERVAL_MS`). `GET /connectors/models-by-kind?kinds=IMAGE,VIDEO` (MODEL_USE_ALLOWED; kinds AUDIO, IMAGE, VIDEO, TRANSCRIPTION or DECISION, never CHAT) answers the exposed ACTIVE rows shaped like `available-models`, for the price screens and media pickers. A model is priced-and-exposed only when it is in `PRICED_MEDIA_MODEL_KEYS_BY_PROVIDER` (`packages/shared-utilities`), kept equal to the routing seed by `priced-media-models.spec.ts`; add a model there in the same change that seeds its price. Tests written, not run on Windows: `dto/__tests__/models-by-kind-query.dto.spec.ts`.
+
+## A sync of thousands of models (2026-12-25)
+
+A sync writes one statement per model in one transaction. The Prisma transaction limit is 60 s here
+(`prisma.constants.ts`): 3000 new models took 24 s, far over the 5 s default.

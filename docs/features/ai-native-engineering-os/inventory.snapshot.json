@@ -5205,6 +5205,11 @@
           "source": "apps/claw-routing-service/src/modules/router-models/controllers/model-cost-internal.controller.ts"
         },
         {
+          "method": "POST",
+          "route": "/internal/router-models/costs/snapshots",
+          "source": "apps/claw-routing-service/src/modules/router-models/controllers/model-cost-internal.controller.ts"
+        },
+        {
           "method": "GET",
           "route": "/internal/router-models/visibility",
           "source": "apps/claw-routing-service/src/modules/router-models/controllers/model-visibility-internal.controller.ts"
@@ -15787,7 +15792,7 @@
       },
       "claw-connector-service": {
         "runner": "vitest",
-        "testFiles": 83
+        "testFiles": 84
       },
       "claw-convert-worker": {
         "runner": "vitest",
@@ -15819,7 +15824,7 @@
       },
       "claw-live-service": {
         "runner": "vitest",
-        "testFiles": 365
+        "testFiles": 367
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
@@ -15847,7 +15852,7 @@
       },
       "claw-routing-service": {
         "runner": "vitest",
-        "testFiles": 188
+        "testFiles": 189
       },
       "claw-security-watchdog": {
         "runner": "vitest",
@@ -16935,7 +16940,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 74,
-    "endpointCount": 1289,
+    "endpointCount": 1290,
     "envVarCount": 439,
     "eventCount": 200,
     "frontendRouteCount": 230,
@@ -16947,7 +16952,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5580,
+    "totalTestFiles": 5584,
     "workspaceCount": 36
   }
 }

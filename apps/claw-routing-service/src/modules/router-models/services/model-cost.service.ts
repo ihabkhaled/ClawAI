@@ -26,6 +26,8 @@ import { MODEL_ID_PATH_PREFIXES } from '../constants/model-discovery.constants';
 import { normalizeModelId } from '../utilities/model-alias-matching.utility';
 import { dearestMediaSibling } from '../utilities/media-fallback-rate.utility';
 import { stripDatedSnapshot } from '../utilities/model-family.utility';
+import { type ProviderPriceLists } from '../types/model-cost-price-lists.types';
+import { readOnce } from '../utilities/read-once.utility';
 import { ModelCostRepository } from '../repositories/model-cost.repository';
 import { buildSyncedPriceInput, isRejection } from '../utilities/synced-model-price.utility';
 import {
@@ -68,14 +70,20 @@ export class ModelCostService {
     @Optional() private readonly rabbitMQ?: RabbitMQService,
   ) {}
 
-  async getSnapshot(provider: string, modelKey: string): Promise<ModelCostSnapshot> {
+  async getSnapshot(
+    provider: string,
+    modelKey: string,
+    priceLists: ProviderPriceLists = {},
+  ): Promise<ModelCostSnapshot> {
     this.logger.debug(`getSnapshot: provider=${provider} model=${modelKey}`);
     const record = await this.repository.findActive(provider, modelKey);
     if (record) {
       return toModelCostSnapshot(record);
     }
     const aliased = await this.findAliasRecord(provider, modelKey);
-    return aliased ? toModelCostSnapshot(aliased) : this.unpricedSnapshot(provider, modelKey);
+    return aliased
+      ? toModelCostSnapshot(aliased)
+      : this.unpricedSnapshot(provider, modelKey, priceLists);
   }
 
   // The model's OWN price written under another spelling of its id. Never
@@ -144,12 +152,15 @@ export class ModelCostService {
     freeModelPriceCap?: number | null,
   ): Promise<ResolvedCostClass[]> {
     const resolved: ResolvedCostClass[] = [];
+    // A provider's price list is read once per lookup: hundreds of unpriced models each
+    // loading it again took longer than the callers wait.
+    const priceLists: ProviderPriceLists = {};
     for (let start = 0; start < models.length; start += MODEL_COST_CATALOG_BATCH_SIZE) {
       const batch = models.slice(start, start + MODEL_COST_CATALOG_BATCH_SIZE);
       resolved.push(
         ...(await Promise.all(
           batch.map(async ({ provider, model }) => {
-            const snapshot = await this.getSnapshot(provider, model);
+            const snapshot = await this.getSnapshot(provider, model, priceLists);
             return {
               provider,
               model,
@@ -189,6 +200,7 @@ export class ModelCostService {
   private async providerFallbackSnapshot(
     provider: string,
     modelKey: string,
+    priceLists: ProviderPriceLists,
   ): Promise<ModelCostSnapshot | null> {
     // An aggregator hosts many third-party models at wildly different prices:
     // "the dearest one we know" is meaningless there, so refuse (UNPRICED)
@@ -201,9 +213,13 @@ export class ModelCostService {
     const media = classifyMediaOutputModel(modelKey, provider);
     const dearest =
       media === undefined
-        ? await this.repository.findMostExpensiveForProvider(provider)
+        ? await readOnce((priceLists.dearest ??= new Map()), provider, () =>
+            this.repository.findMostExpensiveForProvider(provider),
+          )
         : dearestMediaSibling(
-            await this.repository.findActiveForProvider(provider),
+            await readOnce((priceLists.active ??= new Map()), provider, () =>
+              this.repository.findActiveForProvider(provider),
+            ),
             provider,
             media,
           );
@@ -224,7 +240,11 @@ export class ModelCostService {
 
   // No registry row. Local models fall back to the configured compute cost;
   // everything else is explicitly unpriced.
-  private async unpricedSnapshot(provider: string, modelKey: string): Promise<ModelCostSnapshot> {
+  private async unpricedSnapshot(
+    provider: string,
+    modelKey: string,
+    priceLists: ProviderPriceLists,
+  ): Promise<ModelCostSnapshot> {
     const config = AppConfig.get();
     const isLocal = ModelCostService.isLocalProvider(provider);
     if (!isLocal) {
@@ -234,7 +254,7 @@ export class ModelCostService {
       // A LOCAL provider never reaches here — its zero-rate branch is below and
       // must never be reached by a metered provider (rule 37 rule 6).
       if (config.PAYG_FALLBACK_PRICING_ENABLED) {
-        const fallback = await this.providerFallbackSnapshot(provider, modelKey);
+        const fallback = await this.providerFallbackSnapshot(provider, modelKey, priceLists);
         if (fallback !== null) {
           return fallback;
         }
