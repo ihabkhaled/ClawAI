@@ -235,6 +235,19 @@ function planColumns(definition) {
   };
 }
 
+// A plan with a monthly price version is already in billing, so it is not the pre-billing baseline however its
+// quotas read. Without this, a catalog version bump wrote the catalog's prices and quotas over an edited plan
+// whose daily quota equalled the old seed figure.
+async function isPreBillingRow(prisma, plan) {
+  if (!matchesLegacyFingerprint(plan)) {
+    return false;
+  }
+  const monthly = await prisma.planPriceVersion.findUnique({
+    where: { activeKey: `${plan.id}:MONTHLY` },
+  });
+  return !monthly;
+}
+
 async function upsertPrices(prisma, planId, definition) {
   const intervals = [
     ['MONTHLY', definition.monthlyMinor],
@@ -312,7 +325,7 @@ async function run(prisma) {
       });
       planId = created.id;
       report.created.push(definition.slug);
-    } else if (matchesLegacyFingerprint(existing)) {
+    } else if (await isPreBillingRow(prisma, existing)) {
       // Still the untouched pre-billing baseline → safe to bring forward.
       // The length is the one column here an administrator may have changed
       // without moving the legacy fingerprint, so a stored value is kept.

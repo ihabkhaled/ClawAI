@@ -412,6 +412,15 @@ to "notice" — the next read of the user's effective plan already excludes it,
 and the row itself is left in place as the historical record of what was
 granted, by whom, and why.
 
+### A plan with a price is never "upgraded" by the catalog seeder
+
+`plan-catalog` brings a row forward only when it matches the old seed figures AND has no monthly price
+version (`isPreBillingRow`). Before, the figures alone decided: a version bump wrote the catalog price and
+quotas over an edited, priced plan whose daily quota happened to equal the old one, so `plans.price_monthly`
+no longer matched the price on sale. Checkout and the pricing pages read only `plan_price_versions`;
+`price_monthly` and `price_yearly` are display copies returned by the admin API. To bring them back in step,
+save the plan's term discounts unchanged: it rewrites both and mints no version when the terms are equal.
+
 ### The QUARTERLY/SEMIANNUAL pricing backfill is a separate seeder, not a version bump
 
 The 4-way checkout term selector (1/3/6/12 months) needs a `PlanPriceVersion`
