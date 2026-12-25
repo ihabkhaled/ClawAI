@@ -8,6 +8,7 @@ import {
 } from '@claw/shared-entitlements';
 
 import { BusinessException } from '../../../common/errors';
+import { isFilmedVideoBlocked } from '../../../common/utilities/filmed-video-plan.utility';
 import {
   IMAGE_ENTITLEMENTS_UNAVAILABLE_CODE,
   IMAGE_ENTITLEMENTS_UNAVAILABLE_MESSAGE,
@@ -38,14 +39,31 @@ export class ImagePlanGateManager {
   constructor(@Inject(ENTITLEMENTS_ADAPTER) private readonly entitlements: EntitlementsAdapter) {}
 
   async assertCanGenerate(userId: string): Promise<void> {
+    this.assertMediaFeature(await this.resolve(userId), userId);
+  }
+
+  /** One filmed clip: the media feature, on a plan that may film at all. */
+  async assertCanFilm(userId: string): Promise<void> {
     const ent = await this.resolve(userId);
+    if (isFilmedVideoBlocked(ent)) {
+      this.logger.warn(`assertCanFilm: filmed video is not on this plan user=${userId}`);
+      throw this.notOnPlan();
+    }
+    this.assertMediaFeature(ent, userId);
+  }
+
+  private assertMediaFeature(ent: UserEntitlements, userId: string): void {
     if (hasPlanFeature(ent, IMAGE_GENERATION_PLAN_FEATURE)) {
       return;
     }
     this.logger.warn(
       `assertCanGenerate: plan feature locked user=${userId} feature=${IMAGE_GENERATION_PLAN_FEATURE}`,
     );
-    throw new BusinessException(
+    throw this.notOnPlan();
+  }
+
+  private notOnPlan(): BusinessException {
+    return new BusinessException(
       IMAGE_PLAN_FEATURE_DISABLED_MESSAGE,
       IMAGE_PLAN_FEATURE_DISABLED_CODE,
       HttpStatus.FORBIDDEN,

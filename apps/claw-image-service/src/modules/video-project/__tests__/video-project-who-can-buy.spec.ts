@@ -65,6 +65,7 @@ const FILMED_BOARD = {
 
 interface Account {
   admin?: boolean;
+  planless?: boolean;
   plan: string;
   metering: boolean;
   grant: number;
@@ -85,7 +86,7 @@ function partsFor(
   const entitlements = {
     getEntitlements: vi.fn(async () => ({
       isAdmin: account.admin === true,
-      plan: account.admin === true ? null : { slug: account.plan },
+      plan: account.admin === true || account.planless === true ? null : { slug: account.plan },
       hasPaygCredit: account.admin !== true && account.metering && available > 0,
     })),
   };
@@ -182,6 +183,7 @@ describe.each([false, true])('who may buy a filmed video, metering on=%s', (mete
   it.each([
     ['Free with nothing', row('free', 0)],
     ['Free with purchased credit', row('free', 0, TWO_DOLLARS)],
+    ['no plan at all with purchased credit', { ...row('free', 0, TWO_DOLLARS), planless: true }],
   ])('never films for %s', async (_name, account) => {
     expect(await serviceFor(account).create(filmedRequest)).toMatchObject({
       ok: false,

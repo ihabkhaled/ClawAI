@@ -70,7 +70,7 @@ const flush = (): Promise<void> => new Promise((resolve) => setImmediate(resolve
 describe('VideoGenerationService', () => {
   let repo: Record<string, ReturnType<typeof vi.fn>>;
   let execution: Record<string, ReturnType<typeof vi.fn>>;
-  let planGate: { assertCanGenerate: ReturnType<typeof vi.fn> };
+  let planGate: { assertCanFilm: ReturnType<typeof vi.fn> };
   let sourceImages: { load: ReturnType<typeof vi.fn> };
   let service: VideoGenerationService;
 
@@ -105,7 +105,7 @@ describe('VideoGenerationService', () => {
       settle: vi.fn().mockResolvedValue(undefined),
       releaseUnpersisted: vi.fn().mockResolvedValue(undefined),
     };
-    planGate = { assertCanGenerate: vi.fn().mockResolvedValue(undefined) };
+    planGate = { assertCanFilm: vi.fn().mockResolvedValue(undefined) };
     sourceImages = { load: vi.fn().mockResolvedValue({ base64: 'QUJD', mimeType: 'image/png' }) };
     const { registry, limits } = makeVideoLimits();
     service = new VideoGenerationService(
@@ -271,8 +271,8 @@ describe('VideoGenerationService', () => {
     it('checks the plan BEFORE any row is written, then returns at once', async () => {
       const record = await service.enqueueGeneration(dto);
 
-      expect(planGate.assertCanGenerate).toHaveBeenCalledWith('user-1');
-      expect(planGate.assertCanGenerate.mock.invocationCallOrder[0]).toBeLessThan(
+      expect(planGate.assertCanFilm).toHaveBeenCalledWith('user-1');
+      expect(planGate.assertCanFilm.mock.invocationCallOrder[0]).toBeLessThan(
         repo['create']!.mock.invocationCallOrder[0]!,
       );
       expect(record.id).toBe('gen-1');
@@ -320,7 +320,7 @@ describe('VideoGenerationService', () => {
     });
 
     it('refuses a locked plan without writing a row', async () => {
-      planGate.assertCanGenerate.mockRejectedValue(
+      planGate.assertCanFilm.mockRejectedValue(
         new BusinessException('locked', 'PLAN_FEATURE_DISABLED', 403),
       );
 
@@ -891,7 +891,7 @@ describe('VideoGenerationService', () => {
       const retried = await service.retryGenerationForUser('gen-1', 'user-1');
 
       expect(retried.id).toBe('gen-3');
-      expect(planGate.assertCanGenerate).toHaveBeenCalledWith('user-1');
+      expect(planGate.assertCanFilm).toHaveBeenCalledWith('user-1');
       expect(repo['createSuccessor']).toHaveBeenCalledWith(
         'gen-1',
         expect.objectContaining({ prompt: 'A lighthouse at dusk' }),
@@ -958,7 +958,7 @@ describe('VideoGenerationService: the content check', () => {
     return new VideoGenerationService(
       repo as never,
       execution as never,
-      { assertCanGenerate: vi.fn().mockResolvedValue(undefined) } as never,
+      { assertCanFilm: vi.fn().mockResolvedValue(undefined) } as never,
       sourceImages as never,
       registry,
       limits,

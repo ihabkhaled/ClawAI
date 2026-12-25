@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { PLAN_SLUG_FREE } from '@claw/shared-constants';
 import {
   ENTITLEMENTS_ADAPTER,
   EntitlementsAdapter,
@@ -27,10 +28,9 @@ import {
   VIDEO_VOICE_PORT,
 } from '../constants/video-project-runtime.constants';
 import { MEDIA_SETTING_KEYS } from '../../tunable-settings/constants/media-setting-keys.constants';
+import { isFilmedVideoBlocked } from '../../../common/utilities/filmed-video-plan.utility';
 import { MediaSettingsService } from '../../tunable-settings/services/media-settings.service';
 
-// invariant(wire): the free plan's slug (packages/shared-constants PLAN_SLUG_FREE).
-const FREE_PLAN_SLUG = 'free';
 const JOB_REFUND_ROUTE = '/api/v1/internal/credit/job-refund';
 const WALLET_ROUTE = '/api/v1/internal/credit/wallet';
 
@@ -90,15 +90,15 @@ export class CreditVideoMoneyClient implements VideoMoneyPort {
   async account(userId: string): Promise<VideoAccount> {
     const ent = await this.entitlements.getEntitlements(userId);
     if (ent.isAdmin) return { isFreePlan: false, canBuy: true };
-    const onFreePlan = ent.plan?.slug === FREE_PLAN_SLUG;
+    const onFreePlan = ent.plan?.slug === PLAN_SLUG_FREE;
     if (onFreePlan && ent.hasPaygCredit !== true) return { isFreePlan: true, canBuy: false };
     const availableMicroUsd = await this.walletAvailableMicroUsd(userId);
     return {
       isFreePlan: false,
       canBuy: availableMicroUsd > 0,
       availableMicroUsd,
-      // Filmed video is never part of Free, also when the account bought credit.
-      ...(onFreePlan ? { filmedBlocked: true } : {}),
+      // Filmed video needs a paid plan, also when the account bought credit.
+      ...(isFilmedVideoBlocked(ent) ? { filmedBlocked: true } : {}),
     };
   }
 

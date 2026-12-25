@@ -86,7 +86,7 @@
     },
     "claw-image-service": {
       "runner": "vitest",
-      "testFiles": 130
+      "testFiles": 131
     },
     "claw-incident-service": {
       "runner": "vitest",
@@ -146,5 +146,5 @@
     }
   },
   "generated": true,
-  "total": 5544
+  "total": 5545
 }

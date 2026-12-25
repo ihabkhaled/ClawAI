@@ -35,7 +35,7 @@ describe('a video the content check refuses, wired to the real execution manager
     const service = new VideoGenerationService(
       repository as never,
       new VideoExecutionManager(payg as never, registry, settings),
-      { assertCanGenerate: vi.fn() } as never,
+      { assertCanFilm: vi.fn() } as never,
       { load: vi.fn() } as never,
       registry,
       limits,

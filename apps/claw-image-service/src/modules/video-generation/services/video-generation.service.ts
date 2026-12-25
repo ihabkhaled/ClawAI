@@ -149,7 +149,7 @@ export class VideoGenerationService implements OnApplicationBootstrap, OnModuleD
     // Unknown or switched-off provider: refused here, before the plan gate and before a row exists.
     this.registry.resolve(dto.provider);
     const target = this.acceptableTarget(dto);
-    await this.planGate.assertCanGenerate(dto.userId);
+    await this.planGate.assertCanFilm(dto.userId);
     await this.assertContentAllowed(dto.userId, [dto.originalPrompt, dto.prompt], dto.sourceFileId);
     const row = await this.repository.create({
       userId: dto.userId,
@@ -317,7 +317,7 @@ export class VideoGenerationService implements OnApplicationBootstrap, OnModuleD
         HttpStatus.CONFLICT,
       );
     }
-    await this.planGate.assertCanGenerate(userId);
+    await this.planGate.assertCanFilm(userId);
     await this.assertContentAllowed(
       userId,
       [row.originalPrompt, row.prompt],

@@ -408,6 +408,13 @@ auto-fallback chain is a continuation of an entry that already passed.
 chat-service checks the same gate first and turns a refusal into a translated
 in-chat notice; this check is the authority.
 
+**Filmed video needs a paid plan (2026-12-25).** A single clip and its retry go through `assertCanFilm`: the media
+feature, on a plan that is not Free
+(an account with no plan at all does not film either). Bought credit does not change it, and neither does the charging switch. The plan's
+media gate cannot say "drawn video only" (Free has it on for pictures), so the rule is the plan itself,
+`isFilmedVideoBlocked`, which the video project reads too. Refused before a row, a hold or a vendor call with
+`403 PLAN_FEATURE_DISABLED`; an administrator passes.
+
 ## Content safety gate (rule 78 item 10, 2026-12-24)
 
 One shared gate (`modules/content-safety`) refuses sexual content of real people and anything sexual, abusive or exploitative involving
