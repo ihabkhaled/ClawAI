@@ -85,6 +85,24 @@ describe('AccessControlService: an ended trial on bought credit', () => {
     });
   });
 
+  it.each([true, false])(
+    'refuses the local call of an ended trial when no turn carries it (credit left: %s)',
+    async (creditLeft) => {
+      account(creditLeft);
+      const reserve = vi.fn();
+      const metered = new AccessControlService({ reserve } as unknown as PaygMeter);
+      const call = { userId: 'u1', provider: 'local-ollama', model: 'llama3' };
+
+      await expect(metered.reserveCredit(call as never)).rejects.toMatchObject({
+        code: 'PLAN_TRIAL_EXPIRED',
+      });
+      await expect(
+        runInCreditTurn(async () => metered.reserveCredit(call as never)),
+      ).rejects.toMatchObject({ code: 'PLAN_TRIAL_EXPIRED' });
+      expect(reserve).not.toHaveBeenCalled();
+    },
+  );
+
   it('refuses outside such a turn, without asking for the credit read', async () => {
     account(true);
 

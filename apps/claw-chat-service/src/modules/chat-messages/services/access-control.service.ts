@@ -291,7 +291,13 @@ export class AccessControlService {
       return;
     }
     // Auth unreachable: the gate that admitted this answer already failed closed, so this second look steps aside.
-    const ent = await this.resolve(input.userId).catch(() => null);
+    // An ended trial is not an outage: no hold would stop this call, so it is refused here.
+    const ent = await this.resolve(input.userId).catch((error: unknown) => {
+      if (error instanceof BusinessException && error.code === 'PLAN_TRIAL_EXPIRED') {
+        throw error;
+      }
+      return null;
+    });
     // A local model takes no credit hold at all, so bought credit never carries an ended trial to one.
     this.assertNotCarriedToLocal(input.provider);
     if (ent?.quota.boughtCreditContinues === true) {

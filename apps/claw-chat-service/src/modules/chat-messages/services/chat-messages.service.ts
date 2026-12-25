@@ -192,6 +192,7 @@ import {
 import { type MessageQuoteInput } from '../dto/quote-fields.dto';
 import { type RegenerateMessageDto } from '../dto/regenerate-message.dto';
 import { resolveRegenerateRouting } from '../utilities/regenerate-routing.utility';
+import type { RegenerateRouting } from '../types/regenerate-routing.types';
 import {
   currentLocalOnlyTurn,
   isLocalOnlyMode,
@@ -454,8 +455,10 @@ import {
 import { fileTurnReply, fileTurnText } from '../../file-turn/utilities/file-turn-reply.utility';
 import { waitsForFilePassword } from '../../file-turn/utilities/file-turn-state.utility';
 import {
+  assertCreditTurnMode,
   isCreditPayableAnswer,
-  isCreditPayableSend,
+  isCreditPayableMode,
+  isCreditPayableResearch,
   runInCreditTurn,
 } from '../utilities/credit-turn.utility';
 
@@ -586,9 +589,7 @@ export class ChatMessagesService implements OnModuleInit {
   ): Promise<ChatMessage> {
     const turn = async (): Promise<ChatMessage> =>
       this.createTurn(userId, dto, userToken, zeroRetention);
-    return isCreditPayableSend(dto.provider, dto.model, dto.researchMode)
-      ? runInCreditTurn(turn)
-      : turn();
+    return isCreditPayableResearch(dto.researchMode) ? runInCreditTurn(turn) : turn();
   }
 
   private async createTurn(
@@ -608,13 +609,8 @@ export class ChatMessagesService implements OnModuleInit {
     // user whose daily quota is exhausted, before any work is done. The
     // returned entitlements feed AUTO-mode router gating below. Research mode
     // additionally requires the plan-level allowResearchMode unlock.
-    const entitlements = await this.assertSendAccess(
-      userId,
-      dto,
-      thread,
-      routing.forcedProvider,
-      routing.forcedModel,
-    );
+    const entitlements = await this.assertSendAccess(userId, dto, thread, routing);
+    assertCreditTurnMode(routing.effectiveRoutingMode);
     if (dto.researchMode === ResearchMode.DEEP_RESEARCH) {
       return this.startDeepResearch(userId, sent, thread, routing, entitlements, zeroRetention);
     }
@@ -1234,8 +1230,7 @@ export class ChatMessagesService implements OnModuleInit {
     userId: string,
     dto: CreateMessageDto,
     thread: ChatThread,
-    forcedProvider: string | undefined,
-    forcedModel: string | undefined,
+    routing: ResolvedMessageRouting,
   ): Promise<Awaited<ReturnType<AccessControlService['assertCanSendMessage']>>> {
     // AUTO is deliberately NOT a research request. The composer sends AUTO on
     // every message, so demanding the paid unlock here rejected every free-plan
@@ -1253,8 +1248,8 @@ export class ChatMessagesService implements OnModuleInit {
     // guess at the reply's. It is enough to refuse someone who cannot afford
     // to ask at all, which is the case that used to overrun.
     const entitlements = await this.accessControlService.assertCanSendMessage(userId, {
-      provider: forcedProvider,
-      model: forcedModel,
+      provider: routing.forcedProvider,
+      model: routing.forcedModel,
       promptTokens: estimateTokensFromText(dto.content),
       ...(requireFeature ? { requireFeature } : {}),
     });
@@ -2534,6 +2529,19 @@ export class ChatMessagesService implements OnModuleInit {
     this.refuseDeepResearchRerun(message, target);
 
     const routing = resolveRegenerateRouting(dto, thread, target.routingMode ?? RoutingMode.AUTO);
+    const publish = async (): Promise<ChatMessage> =>
+      this.publishRegeneration(userId, message, target, routing, dto.contextSaveMode);
+    return isCreditPayableMode(routing.routingMode) ? runInCreditTurn(publish) : publish();
+  }
+
+  /** The gated half of a regeneration: the plan check, then the event routing answers. */
+  private async publishRegeneration(
+    userId: string,
+    message: ChatMessage,
+    target: ChatMessage,
+    routing: RegenerateRouting,
+    contextSaveMode: ContextSaveMode | undefined,
+  ): Promise<ChatMessage> {
     const regenProvider = routing.forcedProvider;
     const regenModel = routing.forcedModel;
     const regenRoutingMode = routing.routingMode;
@@ -2547,10 +2555,10 @@ export class ChatMessagesService implements OnModuleInit {
     });
 
     this.logger.log(
-      `regenerateMessage: publishing message.created for ${target.id} (requested via ${id}) mode=${regenRoutingMode}`,
+      `regenerateMessage: publishing message.created for ${target.id} (requested via ${message.id}) mode=${regenRoutingMode}`,
     );
     // Stored BEFORE the event goes out: the re-run reads the mode from the row.
-    await this.applyContextSaveMode(target, dto.contextSaveMode);
+    await this.applyContextSaveMode(target, contextSaveMode);
     const rerunFields = await this.rerunEventFields(userId, target);
     void this.rabbitMQService.publish(EventPattern.MESSAGE_CREATED, {
       messageId: target.id,

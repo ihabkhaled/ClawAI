@@ -652,5 +652,5 @@ Free's credit-connector requests are also bounded by a **$0.25 monthly provider-
 With credit charging on for the user and bought credit left, an ended trial no longer refuses a picture, a filmed clip
 a generated sound or a new transcription: the call is held from the bought credit only and settled there, never from the plan grant. It is
 asked again on every new call. Work that credit does not pay stays refused: live sessions, Highlight jobs, searches,
-deep research, video projects, local and unpriced models. Chat is covered for a plain message with a picked model only; the answer is the only thing held, and AUTO, research, modes and regenerate stay refused.
+deep research, video projects, local and unpriced models. Chat is covered for a plain send or regenerate, on AUTO or a picked model; research, modes, other routing modes and local models stay refused.
 With charging off nothing changes.

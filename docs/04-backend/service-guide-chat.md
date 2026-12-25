@@ -2909,9 +2909,9 @@ credit, and that other media may still work. It never says that no media can be 
 
 ## Ended trial on bought credit (2026-12-25)
 
-With charging on and bought credit left, an ended trial may send a plain message with a model the user picked. The send
+With charging on and bought credit left, an ended trial may send or regenerate a plain message, on AUTO or a picked model. The send
 and its answer are held from bought credit; every plan feature is off for that turn (research, modes, judge), a local
-model and AUTO routing stay refused, and so do regenerate, the labs, the coding agent and deep research. Auth is asked on
+model and the other routing modes stay refused (also when the thread or the first answer sets the mode), and so do the labs, the coding agent and deep research. Auth is asked on
 every read, so the turn stops once the credit is spent. With charging off nothing changes. Known limit: picture and transcription gates outside chat still pass an ended trial
 with bought credit to a local provider, which takes no hold; content-safety and needs-web checks run before the hold.
 

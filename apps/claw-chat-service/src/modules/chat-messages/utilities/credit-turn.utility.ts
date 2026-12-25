@@ -1,8 +1,10 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { HttpStatus } from '@nestjs/common';
 import { type UserEntitlements } from '@claw/shared-entitlements';
 import { RoutingMode } from '@claw/shared-types';
 
 import { type ResearchMode } from '../../../common/enums/research-mode.enum';
+import { BusinessException } from '../../../common/errors';
 
 import { type CreditTurn } from '../types/credit-turn.types';
 
@@ -17,18 +19,26 @@ export function currentCreditTurn(): CreditTurn | undefined {
   return storage.getStore();
 }
 
-/** A send bought credit can pay: a model the user picked and no research asked for. */
-export function isCreditPayableSend(
-  provider: string | undefined,
-  model: string | undefined,
-  researchMode: ResearchMode | string | undefined,
-): boolean {
-  return Boolean(provider) && Boolean(model) && ['NONE', 'AUTO', undefined].includes(researchMode);
+/** AUTO or the user's own pick; every other routing mode stays refused for an ended trial. */
+export function isCreditPayableMode(routingMode: string): boolean {
+  return routingMode === RoutingMode.AUTO || routingMode === RoutingMode.MANUAL_MODEL;
+}
+
+/** A send bought credit can pay asks for no research; its mode is checked once the thread is known. */
+export function isCreditPayableResearch(researchMode: ResearchMode | string | undefined): boolean {
+  return ['NONE', 'AUTO', undefined].includes(researchMode);
+}
+
+/** Refuses a turn bought credit carried when the mode it resolved to is not one credit pays. */
+export function assertCreditTurnMode(routingMode: string): void {
+  if (currentCreditTurn()?.carried === true && !isCreditPayableMode(routingMode)) {
+    throw new BusinessException('Plan trial expired', 'PLAN_TRIAL_EXPIRED', HttpStatus.FORBIDDEN);
+  }
 }
 
 /** The answer of such a send; a file turn has steps credit does not hold. */
 export function isCreditPayableAnswer(routingMode: string, turnKind: string | undefined): boolean {
-  return routingMode === RoutingMode.MANUAL_MODEL && turnKind !== 'FILE';
+  return isCreditPayableMode(routingMode) && turnKind !== 'FILE';
 }
 
 /** Every gate value off: `featureAccess`, the plan's own gates, and the unlock bought credit gives. */

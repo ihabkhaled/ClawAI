@@ -15,7 +15,7 @@ Verdict: PARTIAL
 | L06  | RBAC across roles and plan tiers (admin, paid, FREE)                    | PASS           | vitest access-control.ended-trial and chat-messages.credit-turn; a live trial never reaches the new branch                  |
 | L07  | Device matrix (3+ widths, both orientations, RTL)                       | NOT_APPLICABLE | No frontend change                                                                                                          |
 | L08  | UAT (acceptance criteria walked as the user would)                      | NOT_RUN        | Charging is off in production                                                                                               |
-| L09  | Product verification (it does what the owner asked, edge cases decided) | FAIL           | Only a plain send with a picked model; AUTO, regenerate, research and modes stay refused                                    |
+| L09  | Product verification (it does what the owner asked, edge cases decided) | FAIL           | Plain send and regenerate on AUTO or a picked model; research, modes and other routing modes stay refused                   |
 | L10  | Business verification (money, limits, copy and claims match the code)   | PASS           | vitest credit-bought-continuation.postgres: held, then the second call refused; settle and release covered in the same spec |
 | L11  | Regression (neighbouring features still work)                           | PASS           | vitest chat-service modules/chat-messages all passing                                                                       |
 | L12  | Security (authz and IDOR, secrets, injection)                           | PASS           | Strict by default; the credit read only inside a payable turn                                                               |
@@ -29,7 +29,7 @@ Verdict: PARTIAL
 
 ## Open gaps
 
-L03, L04, L08: after the deploy. L09: AUTO, regenerate, research, modes.
+L03, L04, L08: after the deploy. L09: research, modes.
 
 Review fix: the plan's own feature gates and the bought-credit unlock are off too; red first, then vitest
 chat-service modules/chat-messages passed.
@@ -40,3 +40,9 @@ r35i, full turn on a local stack (real auth, chat, routing; fake model; throwawa
 - Credit 0, open chat: send refused `PLAN_TRIAL_EXPIRED`. Credit 500: answer says credit is used up, nothing charged.
 - AUTO with credit: refused. Charging off with credit: new chat and send refused, nothing charged.
 - Found and fixed here: a buyer could not open a new chat. vitest daily-limit.ended-trial: 1 failed before the fix, 3 passed after.
+
+AUTO and regenerate, same day: 12 tests failed before the change. After it vitest chat-service modules/chat-messages
+passed. The mode is taken from the thread or the first answer, not only the request, and a local model reserve of an
+ended trial is refused even outside a carried turn (both found in review). No full-stack run of AUTO or regenerate
+with credit: the r35i "AUTO with credit: refused" line above is from before this change. A metered router call is held
+by routing-service.
