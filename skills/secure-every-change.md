@@ -99,6 +99,32 @@ release time, by every agent and every tool.
    ([rule 60](../rules/60-qa-evidence-is-mandatory-and-machine-checked.md)). A false positive is dismissed on GitHub with a
    written reason, and a CodeQL one is also listed in `tools/security/codeql-accepted.json`.
 
+## In a Linux build container (no SKIPPED lines)
+
+`security:check` skips OSV-Scanner and the three GitHub alert checks when their tools are missing. To close them:
+
+1. **OSV-Scanner**, pinned, outside the repo. Take the version and `OSV_SHA256` from the `osv-scan` job in
+   [ci.yml](../.github/workflows/ci.yml), then:
+
+   ```bash
+   mkdir -p /opt/osv && cd /opt/osv
+   curl -fsSLo osv-scanner "https://github.com/google/osv-scanner/releases/download/v${OSV_VERSION}/osv-scanner_linux_amd64"
+   echo "${OSV_SHA256}  osv-scanner" | sha256sum --check && chmod +x osv-scanner
+   OSV_SCANNER_BIN=/opt/osv/osv-scanner npm run security:check
+   ```
+
+2. **GitHub alerts** need `gh` signed in. Do not put a token in the container: run
+   `npm run security:check -- --only=alerts` on a machine where `gh` is already signed in. It reads the alerts of the
+   default branch on GitHub, so it says nothing about commits that are not pushed yet; CodeQL below covers those.
+3. **CodeQL** on unpushed work: with the CLI bundle unpacked (here `/opt/cq`), for each partition in
+   `.github/codeql/*.yml` run, from a copy of the tree:
+
+   ```bash
+   codeql database create db-$p --language=javascript-typescript --codescanning-config=.github/codeql/$p.yml --source-root=. --threads=8
+   codeql database analyze db-$p codeql/javascript-queries:codeql-suites/javascript-code-scanning.qls --format=sarif-latest --output=out-$p/javascript.sarif --threads=8
+   node tools/security/sarif-gate.mjs out-$p
+   ```
+
 ## Tools
 
 | Tool                                             | Where it runs                                                                             | What it catches                                                          |
