@@ -1,3 +1,4 @@
+import { UserRole } from '@claw/shared-types';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { json, type NextFunction, type Request, type RequestHandler, type Response } from 'express';
 
@@ -25,17 +26,17 @@ function holdsServiceToken(request: Request): boolean {
   );
 }
 
-function holdsUserToken(request: Request): boolean {
+function holdsAdminToken(request: Request): boolean {
   const authorization = request.headers.authorization;
   if (authorization?.startsWith(USER_AUTHORIZATION_PREFIX) !== true) {
     return false;
   }
   try {
-    verifyAccessToken(
+    const payload = verifyAccessToken(
       authorization.slice(USER_AUTHORIZATION_PREFIX.length),
       AppConfig.get().JWT_SECRET,
     );
-    return true;
+    return payload.role === UserRole.ADMIN;
   } catch {
     return false;
   }
@@ -58,7 +59,7 @@ export function configureBodyParser(app: NestExpressApplication): void {
   app.use(CREDIT_JOB_BODY_ROUTE, raisedBodyParser(CREDIT_JOB_BODY_LIMIT, holdsServiceToken));
   app.use(
     PLAN_MODEL_ACCESS_BODY_ROUTE,
-    raisedBodyParser(PLAN_MODEL_ACCESS_BODY_LIMIT, holdsUserToken),
+    raisedBodyParser(PLAN_MODEL_ACCESS_BODY_LIMIT, holdsAdminToken),
   );
   app.useBodyParser('json', { limit: JSON_BODY_LIMIT });
 }

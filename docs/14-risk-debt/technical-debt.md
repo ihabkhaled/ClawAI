@@ -399,32 +399,32 @@ service or a changed one. A raised limit applies to named routes only, and the
 parser checks the caller first, because it runs before every guard. The routes
 and the arithmetic are in each service's `app/constants/body-limit.constants.ts`.
 
-| Service           | Limit                                                                                   | Why                                                                |
-| ----------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| audit             | 100 kB                                                                                  | Largest body is a 20,000 character feedback report.                |
-| client-logs       | 100 kB                                                                                  | The writes are public, so they stay small.                         |
-| connector         | 100 kB                                                                                  | At most 200 model keys or pairs.                                   |
-| health            | 100 kB                                                                                  | No route takes a body.                                             |
-| payment           | 100 kB                                                                                  | Checkout forms and gateway webhooks, a few kB. `rawBody` kept.     |
-| live              | 100 kB; capture 400 kB, upload chunk 4 MB, worker gateway                               | Every other body is a short form.                                  |
-| agent             | 100 kB; command results and chunk pushes 1 MB (bearer)                                  | 65,536 characters each of stdout and stderr.                       |
-| auth              | 100 kB; job debits/refund 512 kB (service token); plan model access 256 kB (user token) | 2,000 request ids; 500 model rows.                                 |
-| llamacpp          | 100 kB; completions 8 MB (service token)                                                | chat-service sends the whole conversation.                         |
-| incident          | 64 kB; signed report batch 256 kB, raw (user token and signature)                       | Short forms; a batch is capped at 256 KiB at the edge too.         |
-| ollama            | 100 kB; generate and chat 75 MB (service token)                                         | Prompts up to 200,000 characters with images as base64.            |
-| plugin            | 100 kB; curated entry save 2 MB (user token)                                            | 64 tools with 16 KiB schemas.                                      |
-| research          | 100 kB; internal runs and citation check 256 kB (service token)                         | 60 URLs of 2,048 characters; 50 citations.                         |
-| routing           | 100 kB; the routes that take a whole message 1 MB (user token)                          | Messages up to 200,000 characters.                                 |
-| server-logs       | 100 kB; container ingest 1 MB (service token)                                           | Vector never splits one entry, and a line is read up to 256 KiB.   |
-| chat              | 1 MB; internal generate 6 MB (service token)                                            | Unchanged.                                                         |
-| memory            | 4 MB                                                                                    | Unchanged: portable imports.                                       |
-| file-generation   | 8 MB                                                                                    | Unchanged: answer export.                                          |
-| threads           | 8 MB                                                                                    | Unchanged: a 1,000,000 character topic.                            |
-| thread-generation | 16 MB                                                                                   | Unchanged: the topic and the chat snapshot.                        |
-| workspace         | 10 MB; webhooks `WEBHOOK_BODY_MAX_BYTES`                                                | Unchanged.                                                         |
-| file              | 75 MB                                                                                   | Unchanged: base64 uploads, admitted against a memory budget first. |
-| image             | 75 MB                                                                                   | Unchanged: base64 reference images.                                |
-| security-watchdog | 64 KiB and 4 KiB                                                                        | Plain `node:http`, capped in its own readers.                      |
+| Service           | Limit                                                                                  | Why                                                                |
+| ----------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| audit             | 100 kB                                                                                 | Largest body is a 20,000 character feedback report.                |
+| client-logs       | 100 kB                                                                                 | The writes are public, so they stay small.                         |
+| connector         | 100 kB                                                                                 | At most 200 model keys or pairs.                                   |
+| health            | 100 kB                                                                                 | No route takes a body.                                             |
+| payment           | 100 kB                                                                                 | Checkout forms and gateway webhooks, a few kB. `rawBody` kept.     |
+| live              | 100 kB; capture 400 kB, upload chunk 4 MB, worker gateway                              | Every other body is a short form.                                  |
+| agent             | 100 kB; command results and chunk pushes 1 MB (bearer)                                 | 65,536 characters each of stdout and stderr.                       |
+| auth              | 100 kB; job debits/refund 512 kB (service token); plan model access 8 MB (admin token) | 2,000 request ids; 5,000 model rows.                               |
+| llamacpp          | 100 kB; completions 8 MB (service token)                                               | chat-service sends the whole conversation.                         |
+| incident          | 64 kB; signed report batch 256 kB, raw (user token and signature)                      | Short forms; a batch is capped at 256 KiB at the edge too.         |
+| ollama            | 100 kB; generate and chat 75 MB (service token)                                        | Prompts up to 200,000 characters with images as base64.            |
+| plugin            | 100 kB; curated entry save 2 MB (user token)                                           | 64 tools with 16 KiB schemas.                                      |
+| research          | 100 kB; internal runs and citation check 256 kB (service token)                        | 60 URLs of 2,048 characters; 50 citations.                         |
+| routing           | 100 kB; the routes that take a whole message 1 MB (user token)                         | Messages up to 200,000 characters.                                 |
+| server-logs       | 100 kB; container ingest 1 MB (service token)                                          | Vector never splits one entry, and a line is read up to 256 KiB.   |
+| chat              | 1 MB; internal generate 6 MB (service token)                                           | Unchanged.                                                         |
+| memory            | 4 MB                                                                                   | Unchanged: portable imports.                                       |
+| file-generation   | 8 MB                                                                                   | Unchanged: answer export.                                          |
+| threads           | 8 MB                                                                                   | Unchanged: a 1,000,000 character topic.                            |
+| thread-generation | 16 MB                                                                                  | Unchanged: the topic and the chat snapshot.                        |
+| workspace         | 10 MB; webhooks `WEBHOOK_BODY_MAX_BYTES`                                               | Unchanged.                                                         |
+| file              | 75 MB                                                                                  | Unchanged: base64 uploads, admitted against a memory budget first. |
+| image             | 75 MB                                                                                  | Unchanged: base64 reference images.                                |
+| security-watchdog | 64 KiB and 4 KiB                                                                       | Plain `node:http`, capped in its own readers.                      |
 
 Still open, on purpose:
 

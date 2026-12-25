@@ -24,12 +24,12 @@ vi.mock('../../config/app.config', () => ({
 const SERVICE = `Service ${'t'.repeat(32)}`;
 const WRONG = `Service ${'w'.repeat(32)}`;
 
-function bearer(secret: string): string {
+function bearer(secret: string, role: UserRole = UserRole.ADMIN): string {
   const token = jwt.sign(
     {
       sub: 'user-1',
       email: 'user@example.com',
-      role: UserRole.ADMIN,
+      role,
       sessionId: 'session-1',
       tokenKind: USER_TOKEN_KIND,
     },
@@ -41,6 +41,7 @@ function bearer(secret: string): string {
 
 const ADMIN = bearer('j'.repeat(32));
 const FORGED = bearer('f'.repeat(32));
+const NOT_ADMIN = bearer('j'.repeat(32), UserRole.USER);
 
 @Module({})
 class EmptyModule {}
@@ -110,14 +111,14 @@ describe('JSON body limits (TD-032)', () => {
     it.each(['/api/v1/admin/plans/plan-1/model-access'])(
       'accepts its largest real body on %s',
       async (path) => {
-        expect((await post(path, 180_000, ADMIN)).status).toBe(200);
+        expect((await post(path, 7_000_000, ADMIN)).status).toBe(200);
       },
     );
 
     it.each(['/api/v1/admin/plans/plan-1/model-access'])(
       'still has a ceiling on %s',
       async (path) => {
-        expect((await post(path, 300_000, ADMIN)).status).toBe(413);
+        expect((await post(path, 9_000_000, ADMIN)).status).toBe(413);
       },
     );
 
@@ -132,6 +133,13 @@ describe('JSON body limits (TD-032)', () => {
       'keeps a wrong credential at 100 kB on %s',
       async (path) => {
         expect((await post(path, 150_000, FORGED)).status).toBe(413);
+      },
+    );
+
+    it.each(['/api/v1/admin/plans/plan-1/model-access'])(
+      'keeps a signed-in user who is not an administrator at 100 kB on %s',
+      async (path) => {
+        expect((await post(path, 150_000, NOT_ADMIN)).status).toBe(413);
       },
     );
   });

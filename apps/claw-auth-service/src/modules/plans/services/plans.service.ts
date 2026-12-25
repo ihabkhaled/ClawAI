@@ -9,7 +9,6 @@ import { PlanIntervalPricingService } from './plan-interval-pricing.service';
 import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
 import { PlansRepository } from '../repositories/plans.repository';
 import { ExposedModelClient } from '../clients/exposed-model.client';
-import { EXPOSED_MODEL_VALIDATION_MAX_PAIRS } from '../constants/exposed-model.constants';
 import { PLAN_QUOTA_WINDOWS_INCOHERENT } from '../constants/quota-window.constants';
 import {
   DEFAULT_PLAN_CREDIT_PERCENT_BPS,
@@ -680,13 +679,6 @@ export class PlansService {
     id: string,
     models: SetPlanModelAccessDto['models'],
   ): Promise<void> {
-    if (models.length > EXPOSED_MODEL_VALIDATION_MAX_PAIRS) {
-      throw new BusinessException(
-        `A plan cannot be given more than ${String(EXPOSED_MODEL_VALIDATION_MAX_PAIRS)} models in one request.`,
-        'PLAN_MODEL_ACCESS_TOO_MANY',
-        HttpStatus.UNPROCESSABLE_ENTITY,
-      );
-    }
     if (models.length > 0) {
       const requested = models.map((row) => ({ provider: row.provider, model: row.model }));
       const exposed = await this.exposedModels.findExposed(requested);

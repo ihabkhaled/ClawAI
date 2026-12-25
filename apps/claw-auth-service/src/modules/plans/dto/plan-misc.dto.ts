@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { PLAN_MODEL_ACCESS_MAX_ROWS } from '../constants/plan-model-access.constants';
+
 export const reorderPlansSchema = z.object({
   orderedIds: z.array(z.string().min(1).max(64)).min(1).max(200),
 });
@@ -30,11 +32,12 @@ export const planModelAccessRowSchema = z.object({
   allowAsFallback: z.boolean().default(true),
   allowAsJudge: z.boolean().default(false),
   allowInCompare: z.boolean().default(true),
-  dailyTokenLimitOverride: z.number().int().min(0).max(1_000_000_000).optional(),
+  // The admin page sends null for a row with no override.
+  dailyTokenLimitOverride: z.number().int().min(0).max(1_000_000_000).nullish(),
 });
 
 export const setPlanModelAccessSchema = z.object({
-  models: z.array(planModelAccessRowSchema).max(500),
+  models: z.array(planModelAccessRowSchema).max(PLAN_MODEL_ACCESS_MAX_ROWS),
   modelAccessMode: z.enum(['ALLOW_LIST', 'ALLOW_COST_CLASSES', 'DENY_ALL']),
   allowedCostClasses: z.array(z.enum(['FREE', 'CHEAP', 'STANDARD', 'PREMIUM', 'ULTRA'])).max(5),
 });

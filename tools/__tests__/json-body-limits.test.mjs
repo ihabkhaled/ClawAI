@@ -56,7 +56,7 @@ const RECORDED = new Map([
   ['claw-agent-service', raised('agent', ['COMMAND_OUTPUT_BODY_LIMIT', '1mb'])],
   [
     'claw-auth-service',
-    raised('auth', ['CREDIT_JOB_BODY_LIMIT', '512kb'], ['PLAN_MODEL_ACCESS_BODY_LIMIT', '256kb']),
+    raised('auth', ['CREDIT_JOB_BODY_LIMIT', '512kb'], ['PLAN_MODEL_ACCESS_BODY_LIMIT', '8mb']),
   ],
   // The batch route is signed, so it is read raw (256 KiB, as at nginx); every other body is a short form.
   [

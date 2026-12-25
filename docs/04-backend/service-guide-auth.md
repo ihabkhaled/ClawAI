@@ -153,6 +153,21 @@ catalog, or database failures stay pending and retry during the next
 owner-locked reconciliation run; deterministic user overrides are marked
 superseded.
 
+### Saving a plan's model list
+
+`PUT /api/v1/admin/plans/:id/model-access` replaces the whole list in one transaction.
+
+| Bound          | Value                                                               | Where                                   |
+| -------------- | ------------------------------------------------------------------- | --------------------------------------- |
+| Rows per save  | 5,000; a longer list is a 400                                       | `plan-model-access.constants.ts`        |
+| JSON body      | 8 MB for an administrator, else 100 kB (413)                        | `app/constants/body-limit.constants.ts` |
+| Exposure check | 200 pairs a call to connector-service, 5 s each, one call at a time | `ExposedModelClient`                    |
+
+The row bound is a security invariant, not a setting. It moves with the body limit: the body must hold
+that many rows at six bytes a character ([rules/11](../../rules/11-dtos-and-validation.md) rule 8).
+`dailyTokenLimitOverride` may be a number, `null` or absent (no override). One pair that is not offered
+(422 `PLAN_MODEL_NOT_EXPOSED`) or one batch that cannot be checked leaves the saved list unchanged.
+
 ### Effective entitlements and usage truth
 
 `GET /api/v1/auth/me/entitlements` returns effective access, not a raw plan

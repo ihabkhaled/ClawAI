@@ -138,7 +138,7 @@
         "UserPlanAssignment",
         "WeightedUsageRecord"
       ],
-      "testFiles": 380,
+      "testFiles": 382,
       "testRunner": "vitest"
     },
     {

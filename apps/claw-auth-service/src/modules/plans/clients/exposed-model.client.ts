@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { AppConfig } from '../../../app/config/app.config';
 import { buildInterServiceAuthHeader } from '../../../common/utilities';
 import {
+  EXPOSED_MODEL_VALIDATION_MAX_PAIRS,
   EXPOSED_MODEL_VALIDATION_PATH,
   EXPOSED_MODEL_VALIDATION_TIMEOUT_MS,
 } from '../constants/exposed-model.constants';
@@ -28,6 +29,21 @@ export class ExposedModelClient {
   // partial set: treating an outage as "nothing is valid" would wipe a plan,
   // and treating it as "everything is valid" would defeat the check.
   async findExposed(
+    pairs: Array<{ provider: string; model: string }>,
+  ): Promise<Array<{ provider: string; model: string }>> {
+    const valid: Array<{ provider: string; model: string }> = [];
+    // One batch at a time, so a long list never becomes a burst on connector-service.
+    for (let start = 0; start < pairs.length; start += EXPOSED_MODEL_VALIDATION_MAX_PAIRS) {
+      valid.push(
+        ...(await this.askConnector(
+          pairs.slice(start, start + EXPOSED_MODEL_VALIDATION_MAX_PAIRS),
+        )),
+      );
+    }
+    return valid;
+  }
+
+  private async askConnector(
     pairs: Array<{ provider: string; model: string }>,
   ): Promise<Array<{ provider: string; model: string }>> {
     const response = await httpRequest<unknown>({

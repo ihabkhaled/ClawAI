@@ -225,6 +225,9 @@ explicit and audited.
 In `ALLOW_COST_CLASSES` the admin model-access page saves only per-model overrides: a model with no
 row is allowed whenever its class is.
 
+One save carries at most 5,000 rows; see
+[saving a plan's model list](../04-backend/service-guide-auth.md#saving-a-plans-model-list).
+
 ---
 
 ## 6. Atomic enforcement
