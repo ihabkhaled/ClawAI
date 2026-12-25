@@ -213,12 +213,15 @@ Save a second copy of `claw-backup-key.txt` in a password manager. Never put it 
 ### 2. Google Drive access (PC, owner approves once)
 
 rclone's built-in Google client is [being retired during 2026](https://rclone.org/drive/#making-your-own-client-id), so
-use the project's own. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), in the project
-that already serves ClawAI's Google sign-in:
+use our own. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), in the **platform-connections
+project** (the one that holds the OAuth app of [platform connections](runbook-platform-connections-go-live.md); read
+[which project the client may live in](#which-google-cloud-project-the-backup-client-may-live-in) first):
 
 1. APIs & Services, Library: "Google Drive API" is enabled.
 2. Google Auth Platform, Audience: publishing status is **In production** (in "Testing" the access dies after 7 days).
 3. Google Auth Platform, Clients, **Create client**, type **Desktop app**, Create. Copy the client ID and secret.
+   If you use a **Web application** client instead, add `http://127.0.0.1:53682/` (with the trailing slash) to its
+   **Authorised redirect URIs**, or Google refuses the sign-in in the step below.
 
 Then:
 
@@ -229,6 +232,35 @@ rclone --config "$env:USERPROFILE\claw-drive.conf" config create gdrive drive cl
 It prints a link `http://127.0.0.1:53682/auth?state=...`. Open it, choose the Google account, click **Allow**. The
 command ends and `claw-drive.conf` now holds the access. `drive.file` means rclone can only see files it created, never
 the rest of the Drive. Keep `claw-drive.conf` next to the key: a restore needs it.
+
+### Which Google Cloud project the backup client may live in
+
+**Rule: the backup's OAuth client lives in a project where no user-facing feature revokes tokens for the Google account
+that holds the backups.** Revoking one Google token removes that user's **whole grant** to the Cloud project, every
+client of that project included, not only the token or the client that asked.
+
+**What happened (2026-12-25).** The backup client shared a project with Highlight Studio's YouTube client. Disconnecting
+YouTube revokes its token, so doing that with the backup account also killed the Drive sign-in. Two releases then failed
+at the pre-release backup (`401` / `invalid_grant`). The backup client now lives in the platform-connections project.
+
+Where the code revokes a Google token (check again before you move the client):
+
+| Feature                                                 | Revokes at Google                                                                                |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Highlight Studio YouTube (`claw-live-service`)          | on disconnect and on account deletion                                                            |
+| Gmail, Drive, Calendar connectors (`workspace-service`) | on account deletion (`GOOGLE_REVOKE_URL`); an ordinary disconnect does not call it               |
+| Platform connections (`claw-plugin-service`)            | on disconnect, **only if** the Google OAuth app has a `revocationUrl`; the Google seeds set none |
+
+**Caveat.** The platform-connections project is safe only while its Google OAuth app has **no** `revocationUrl`. An
+admin can add one (the OAuth app screen, or the file read by `scripts/ops/enter-platform-oauth-apps.mjs`); from then on a
+user disconnecting a Google platform with the backup account removes the backup's grant too. Before adding one, move the
+backup client to a project of its own. Removing the app's access from the Google account's own settings, or deleting the
+ClawAI account whose connector uses that project and that Google account, has the same effect.
+
+**After changing the client or the project**, redo this step, then step 3 with only `--rclone-config`. Under
+`drive.file` the new app **cannot see the old app's `ClawAI-Backups` folder**: it starts a new one with the same name and
+never prunes the old runs. Delete the old folder by hand in Drive once the new runs are proven and you no longer need it
+(to restore from it, download the files in the Drive web page; the same age key decrypts them).
 
 ### 3. Install on the server
 
@@ -305,6 +337,7 @@ run is 26 hours old or older, which also covers a run that never started. The
 | `... was in the last good backup and is gone` | if removed on purpose: `sudo bash /srv/clawai/scripts/backup/claw-backup.sh --accept-removed` |
 | `... does not hold the bytes that were sent`  | run again; if it repeats, check Drive and the network                                         |
 | `cannot reach gdrive:...`                     | Drive full, or access revoked: redo setup step 2, then step 3 with only `--rclone-config`     |
+| `401` or `invalid_grant` from Drive           | the grant was removed: see which project the client may live in (step 2), then redo it        |
 | `only N MB free`                              | free disk space                                                                               |
 
 ## Restore
