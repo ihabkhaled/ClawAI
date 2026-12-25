@@ -332,6 +332,7 @@ test('CLI: explain, usage exit code, and a staged check on a fresh process stay 
   assert.equal(spawnSync(process.execPath, [cli, 'bogus'], { encoding: 'utf8' }).status, 2);
 
   // Speed budget: 10 realistic files, TypeScript loaded cold, in a child process.
+  // CPU time of this thread, so a busy machine cannot fail a fast check.
   const root = fixtureRepo();
   const sample = readFileSync(
     join(REPO_ROOT, 'apps/claw-agent-service/src/common/constants/agent.constants.ts'),
@@ -341,9 +342,10 @@ test('CLI: explain, usage exit code, and a staged check on a fresh process stay 
   git(root, 'add', '-A');
   const script = `
     const m = await import(${JSON.stringify(pathToFileURL(join(REPO_ROOT, 'tools/tunables/ratchet.mjs')).href)});
-    const t = performance.now();
+    const t = process.threadCpuUsage();
     m.checkStaged(${JSON.stringify(root)}, { quiet: true });
-    console.log(Math.round(performance.now() - t));
+    const spent = process.threadCpuUsage(t);
+    console.log(Math.round((spent.user + spent.system) / 1000));
   `;
   const timed = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
     encoding: 'utf8',
