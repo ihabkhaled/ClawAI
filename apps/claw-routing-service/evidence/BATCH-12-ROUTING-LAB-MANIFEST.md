@@ -1,6 +1,6 @@
 # Batch 12 — Cloud Smart Router Lab Evidence (Synthetic Corpus)
 
-Generated: 2026-09-19T09:31:25.253Z
+Generated: 2026-12-25T10:37:45.434Z
 
 Corpus size: 300 cases.
 
@@ -19,9 +19,9 @@ Corpus size: 300 cases.
 
 | Outcome                                     | Cases |
 | ------------------------------------------- | ----- |
-| Passed                                      | 220   |
+| Passed                                      | 222   |
 | Declined — unavailable (config/eligibility) | 68    |
-| Declined — chain exhausted                  | 12    |
+| Declined — chain exhausted                  | 10    |
 
 **Unavailable declines by reason:**
 
@@ -48,7 +48,7 @@ Corpus size: 300 cases.
 | MALFORMED_STRUCTURED_OUTPUT | 0     |
 | LOW_CONFIDENCE              | 1     |
 | CANCELLED                   | 2     |
-| BUDGET_EXCEEDED             | 2     |
+| BUDGET_EXCEEDED             | 0     |
 | POLICY_BLOCKED              | 2     |
 | UNKNOWN                     | 1     |
 
@@ -58,9 +58,9 @@ Corpus size: 300 cases.
 | -------------- | --------- |
 | 0              | 204       |
 | 1              | 2         |
-| 2              | 14        |
+| 2              | 16        |
 
-Successful decisions: 220 · average depth: 0.14 · max depth: 2
+Successful decisions: 222 · average depth: 0.15 · max depth: 2
 
 ## 4. Error-taxonomy distribution
 
@@ -68,7 +68,7 @@ Successful decisions: 220 · average depth: 0.14 · max depth: 2
 | --------------------------- | -------- | -------- |
 | TIMEOUT                     | 3        | yes      |
 | RATE_LIMITED                | 2        | yes      |
-| PROVIDER_5XX                | 8        | yes      |
+| PROVIDER_5XX                | 10       | yes      |
 | NETWORK                     | 2        | yes      |
 | AUTHENTICATION_FAILED       | 1        | yes      |
 | AUTHORIZATION_FAILED        | 1        | yes      |
@@ -82,7 +82,7 @@ Successful decisions: 220 · average depth: 0.14 · max depth: 2
 | POLICY_BLOCKED              | 2        | yes      |
 | UNKNOWN                     | 2        | yes      |
 
-Total attempts: 282 · failed attempts: 62 · distinct codes observed: 15 / 15
+Total attempts: 286 · failed attempts: 64 · distinct codes observed: 15 / 15
 
 ## What this proves
 
