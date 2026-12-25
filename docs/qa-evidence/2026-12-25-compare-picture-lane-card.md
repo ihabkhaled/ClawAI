@@ -24,7 +24,7 @@ lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (
 | L11  | Regression (neighbouring features still work)                           | PASS           | compare, parallel, lane and media tests in L01                                                                                                                                  |
 | L12  | Security (authz and IDOR, secrets, injection)                           | PASS           | the card id comes from image-service for the same user; it is linked to the lane message by the existing owner link                                                             |
 | L13  | Performance and accessibility                                           | NOT_APPLICABLE | the existing card component                                                                                                                                                     |
-| L14  | i18n (13 locales, RTL)                                                  | PASS           | no new text                                                                                                                                                                     |
+| L14  | i18n (13 locales, RTL)                                                  | PASS           | `git show --name-only 53d9fb59c` lists 0 files under i18n/locales, so no text was added                                                                                         |
 | L15  | Docs, knowledge delta and GitHub gates read                             | NOT_RUN        | service-guide-chat and frontend CLAUDE.md updated; GitHub gates are read by the lead after the push                                                                             |
 
 ## Findings
