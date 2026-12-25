@@ -43,5 +43,7 @@ export function runtimeStartCarrierMetadata(
       ? {}
       : { workspaceContext: request.workspaceContext }),
     ...(request.readOnly === true ? { readOnly: true as const } : {}),
+    ...(request.chatTurn === true ? { chatTurn: true as const } : {}),
+    ...(request.approvalCards === true ? { approvalCards: true as const } : {}),
   };
 }

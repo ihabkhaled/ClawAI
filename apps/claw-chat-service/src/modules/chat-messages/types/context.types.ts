@@ -1,3 +1,4 @@
+import type { AppApprovalListener } from './app-approval.types';
 import type { OversizedFile } from './oversized-file.types';
 import { type ChatMessage, type RoutingMode } from '../../../generated/prisma';
 import type { ChatSurface } from '../../../common/enums/chat-surface.enum';
@@ -233,6 +234,8 @@ export type AssembledContext = {
    * client that cannot show the card (the coding agent, a tab loaded before the deploy) is never left waiting.
    */
   platformCards?: boolean;
+  /** Set on an agent run that asked for permission cards: the loop hands it the question and how it ended. */
+  approvalListener?: AppApprovalListener;
   /**
    * What happened to a platform this turn needed but the user had not connected (declined, timed out,
    * connected). The plugin tool loop writes it on the answer's `pluginNotices`, so a reload shows it.

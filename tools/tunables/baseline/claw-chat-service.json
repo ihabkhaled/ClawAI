@@ -225,7 +225,6 @@
     "apps/claw-chat-service/src/modules/chat-messages/constants/picked-model-fallback.constants.ts::PICKED_MODEL_MAX_SUGGESTIONS": "3",
     "apps/claw-chat-service/src/modules/chat-messages/constants/plugin-tools.constants.ts::PLUGIN_CONSENT_GRACE_MS": "5000",
     "apps/claw-chat-service/src/modules/chat-messages/constants/plugin-tools.constants.ts::PLUGIN_CONSENT_MAX_WAITS": "10",
-    "apps/claw-chat-service/src/modules/chat-messages/constants/plugin-tools.constants.ts::PLUGIN_CONSENT_MAX_WAIT_MS": "150000",
     "apps/claw-chat-service/src/modules/chat-messages/constants/plugin-tools.constants.ts::PLUGIN_CONSENT_WAIT_HOP_MS": "5000",
     "apps/claw-chat-service/src/modules/chat-messages/constants/plugin-tools.constants.ts::PLUGIN_CONSENT_WAIT_SLICE_MS": "20000",
     "apps/claw-chat-service/src/modules/chat-messages/constants/plugin-tools.constants.ts::PLUGIN_DEFAULT_MAX_ROUNDS": "5",

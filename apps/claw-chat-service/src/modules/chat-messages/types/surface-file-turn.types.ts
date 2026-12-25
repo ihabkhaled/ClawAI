@@ -20,3 +20,6 @@ export type SurfaceFileTurnAnswer = {
   prompt: string;
   fileAnswer: true;
 };
+
+/** Who a turn is read for. `threadId` is absent on a run with no chat yet. */
+export type SurfaceTurnReader = Pick<SurfaceFileTurnRequest, 'userId' | 'threadId'>;

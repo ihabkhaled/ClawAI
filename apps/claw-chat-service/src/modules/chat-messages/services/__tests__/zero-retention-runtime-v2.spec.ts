@@ -9,12 +9,14 @@ import { RuntimeV2RedisStateMachine } from '../../repositories/__tests__/runtime
 import { RuntimeV2Store } from '../../repositories/runtime-v2.store';
 import { ZeroRetentionMarkerStore } from '../../repositories/zero-retention-marker.store';
 import { ZeroRetentionRepository } from '../../repositories/zero-retention.repository';
+import type { ZeroRetentionRunStore } from '../../repositories/zero-retention-run.store';
 import type { RuntimeV2BoundInput } from '../../types/runtime-v2-store.types';
 import type {
   ZeroRetentionPrismaPort,
   ZeroRetentionRedisPort,
 } from '../../types/zero-retention.types';
 import { runtimeV2Sha256, stableRuntimeV2Json } from '../../utilities/runtime-v2-identity.utility';
+import type { ChatStreamBusService } from '../chat-stream-bus.service';
 import { ZeroRetentionService } from '../zero-retention.service';
 
 /**
@@ -139,12 +141,14 @@ async function startedRun(zeroRetention: boolean): Promise<Run> {
     new ZeroRetentionMarkerStore(redis),
     new ZeroRetentionRepository({ chatMessage: { findMany, update } }),
     store,
+    { track: vi.fn(), shortenJournal: vi.fn() } as unknown as ZeroRetentionRunStore,
+    { resetReplay: vi.fn() } as unknown as ChatStreamBusService,
   );
   service.onModuleInit();
 
   const request = startRequest();
   const ack = await store.start({ ownerId, messageId, request, ttlSeconds: 900 });
-  if (zeroRetention) await service.markRuntimeRun(ack.runId);
+  if (zeroRetention) await service.markRuntimeRun(ack.runId, threadId);
   const bound: RuntimeV2BoundInput = {
     ownerId,
     threadId,

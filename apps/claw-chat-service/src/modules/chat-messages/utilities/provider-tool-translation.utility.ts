@@ -58,6 +58,7 @@ import {
 } from '../constants/provider-tool.constants';
 import { GEMINI_PROVIDER } from '../../../common/constants/execution.constants';
 import { sanitizeNativeToolName } from './native-tool-name.utility';
+import { repairArgMarkup, splitCallName } from './native-tool-markup.utility';
 
 export { sanitizeNativeToolName };
 
@@ -341,8 +342,12 @@ function extractRawCall(
 }
 
 function normalizeSingleCall(extracted: RawToolCall, lookup: ToolNameLookup): NormalizedToolCall {
-  const entry = resolveLookupEntry(extracted.nativeName, lookup);
-  const payload = parseArgumentPayload(extracted.payload, entry.toolName);
+  const markup = splitCallName(extracted.nativeName);
+  const entry = resolveLookupEntry(markup.nativeName, lookup);
+  const payload = repairArgMarkup({
+    ...parseArgumentPayload(extracted.payload, entry.toolName),
+    ...markup.pairs,
+  });
   const { operation, targetId, args } = readCallShape(payload, entry);
   if (operation === undefined || !entry.operations.includes(operation)) {
     throw new BusinessException(

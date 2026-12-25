@@ -1,4 +1,5 @@
 import { CONVERT_AUDIO_SETTING_TEXT } from '@/lib/i18n/locales/convert-audio-translations';
+import { AGENT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/agent';
 import { AUTH_ABUSE_ACCOUNTS_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-abuse-accounts';
 import { AUTH_FILE_QUOTA_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-file-quota';
 import { AUTH_SESSIONS_CREDIT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-sessions-credit';
@@ -94,4 +95,5 @@ export const REGISTRY_SETTING_TEXT: RegistrySettingTextDictionary = {
   ...PLATFORM_MEDIA_SETTING_TEXT,
   ...INCIDENT_SETTING_TEXT,
   ...MEDIA_SETTING_TEXT,
+  ...AGENT_SETTING_TEXT,
 };

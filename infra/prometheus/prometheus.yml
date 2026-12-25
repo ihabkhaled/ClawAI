@@ -151,6 +151,16 @@ scrape_configs:
     static_configs:
       - targets: ['live-service:4022']
 
+  # agent-service settings registry (claw_agent_settings_*), GET /api/v1/metrics, internal only.
+  - job_name: claw-agent-settings
+    metrics_path: /api/v1/metrics
+    scheme: https
+    tls_config:
+      ca_file: /certs/rootCA.pem
+      server_name: agent-service
+    static_configs:
+      - targets: ['agent-service:4015']
+
   # incident-service: its counters (claw_incident_*) and settings registry (claw_incident_settings_*). Discovered by
   # name because the container is optional (CLAW_INCIDENT_SERVICE): switched off, there is no target, not a down one.
   - job_name: claw-incident

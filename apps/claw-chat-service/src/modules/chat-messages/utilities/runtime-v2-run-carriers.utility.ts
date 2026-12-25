@@ -1,4 +1,5 @@
 import type { RuntimeV2RunCarriers } from '../types/runtime-v2-run-carriers.types';
+import { hasNoWebResults, isResearchWithheld } from './runtime-v2-research.utility';
 
 /** The gateway request part for the run's workspace context: nothing at all when the run has none. */
 export function workspaceContextPart(carriers: RuntimeV2RunCarriers): {
@@ -33,8 +34,15 @@ export function readRunCarriers(
   }
   const stored = metadata as Record<string, unknown>;
   const context = stored['workspaceContext'];
+  const readOnly = stored['readOnly'] !== undefined && stored['readOnly'] !== false;
   return {
-    readOnly: stored['readOnly'] !== undefined && stored['readOnly'] !== false,
+    readOnly,
+    ...(readOnly && stored['chatTurn'] === true ? { chatTurn: true as const } : {}),
+    ...(readOnly && stored['chatTurn'] === true && stored['approvalCards'] === true
+      ? { approvalCards: true as const }
+      : {}),
     ...(typeof context === 'string' && context.length > 0 ? { workspaceContext: context } : {}),
+    ...(hasNoWebResults(metadata) ? { noWebResults: true as const } : {}),
+    ...(isResearchWithheld(metadata) ? { webResearchWithheld: true as const } : {}),
   };
 }

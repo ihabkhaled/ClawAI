@@ -273,6 +273,21 @@ export const chatSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
     danger: SettingDanger.Caution,
     failMode: SettingFailMode.Default,
   }),
+  pluginApprovalMaxWaitSeconds: defineSetting({
+    key: 'chat.pluginApprovalMaxWaitSeconds',
+    type: SettingType.Int,
+    default: 150,
+    min: 15,
+    max: 150,
+    step: 5,
+    unit: 'seconds',
+    description:
+      'The longest one answer waits for the user to allow or refuse a change in a connected app, in the web chat and in the coding agent. The question itself lapses after two minutes, so a value above that changes nothing and a lower one ends the wait sooner. When the time passes the change is not made and the answer says so.',
+    group: 'Plugins',
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
   platformPausesPerUser: defineSetting({
     key: 'chat.platformPausesPerUser',
     type: SettingType.Int,

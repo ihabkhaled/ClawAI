@@ -40,6 +40,13 @@ export interface EffectivePolicy {
    * only the sources every listing organization names survive.
    */
   readonly allowedPluginMarketplaces?: readonly string[];
+  /** Coding agent screen control. Absent means denied. See `agent.desktopControlAllowed`. */
+  readonly desktopUse?: 'allow';
+}
+
+/** What a client says it understands, so it is never sent a field its schema would refuse. */
+export interface ClientCapabilities {
+  readonly desktopScreen?: boolean;
 }
 
 /** The row fields `toEffectivePolicy` reads; the JSON columns arrive unparsed. */

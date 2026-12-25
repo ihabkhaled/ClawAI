@@ -259,3 +259,123 @@ describe('PluginToolLoopManager and the in-chat consent card', () => {
     expect(out.pluginCalls?.[0]?.status).toBe(PluginInvokeStatus.BLOCKED);
   });
 });
+
+describe('the consent card of an agent run (the run journal listener)', () => {
+  async function runListened(
+    h: ReturnType<typeof harness>,
+    listener: (notice: unknown) => Promise<void>,
+  ) {
+    return h.manager.run({
+      context: { ...context(), approvalListener: listener } as unknown as AssembledContext,
+      executionOptions: undefined,
+      callModel: h.callModel,
+      threadId: 'thread-1',
+      messageId: 'msg-1',
+    });
+  }
+
+  it('hands over the question with the app and the exact preview, then only how it ended', async () => {
+    const h = harness({ answers: [PluginConsentState.DENIED] });
+    const listener = vi.fn().mockResolvedValue(null);
+    await runListened(h, listener);
+    expect(listener.mock.calls).toEqual([
+      [
+        {
+          type: 'app.approval.requested',
+          payload: {
+            requestId: REQUEST,
+            appName: 'Mail',
+            toolName: 'send',
+            toolTitle: 'Send mail',
+            riskLevel: 'WRITE',
+            argsPreview: CARD.argsPreview,
+            expiresAt: CARD.expiresAt,
+            options: CARD.options,
+          },
+        },
+      ],
+      [
+        {
+          type: 'app.approval.resolved',
+          payload: { requestId: REQUEST, outcome: PluginConsentState.DENIED },
+        },
+      ],
+    ]);
+  });
+
+  it('keeps a private agent run off the web stream: its replay copy would outlive the run', async () => {
+    const h = harness({ answers: [PluginConsentState.DENIED] });
+    const listener = vi.fn().mockResolvedValue(null);
+    await h.manager.run({
+      context: { ...context(), approvalListener: listener } as unknown as AssembledContext,
+      executionOptions: undefined,
+      callModel: h.callModel,
+      threadId: 'thread-1',
+      zeroRetention: true,
+    });
+    expect(listener).toHaveBeenCalledTimes(2);
+    expect(h.stream.emitPluginConsentRequested).not.toHaveBeenCalled();
+    expect(h.stream.emitPluginConsentResolved).not.toHaveBeenCalled();
+  });
+
+  it('ends the wait at once when the run itself is stopped, and runs nothing', async () => {
+    const h = harness({ answers: [] });
+    const runStop = new AbortController();
+    h.consent.wait = vi.fn(() => new Promise<PluginConsentState>(() => {}));
+    const listener = vi.fn().mockResolvedValue(null);
+    const running = h.manager.run({
+      context: {
+        ...context(),
+        approvalListener: listener,
+        callAbortSignal: runStop.signal,
+      } as unknown as AssembledContext,
+      executionOptions: undefined,
+      callModel: h.callModel,
+      threadId: 'thread-1',
+    });
+    const ended = expect(running).rejects.toThrow('stopped by the user');
+    await vi.waitFor(() => expect(h.consent.wait).toHaveBeenCalled());
+    runStop.abort(new Error('stopped by the user'));
+    await ended;
+    expect(h.invocations).toHaveLength(1);
+    expect(listener).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: 'app.approval.resolved' }),
+    );
+  }, 5_000);
+
+  it('keeps going when the journal refuses the event: the change still needs the yes', async () => {
+    const h = harness({ answers: [PluginConsentState.APPROVED] });
+    const out = await runListened(h, () => Promise.reject(new Error('run ended')));
+    expect(out.pluginCalls?.[0]?.status).toBe(PluginInvokeStatus.OK);
+  });
+
+  it('waits no longer than the admin setting allows', async () => {
+    const h = harness({ answers: [] });
+    const settings = {
+      get: vi.fn((definition: { key: string; default: number }) =>
+        definition.key === 'chat.pluginApprovalMaxWaitSeconds' ? 15 : definition.default,
+      ),
+    };
+    const manager = new PluginToolLoopManager(
+      {
+        resolve: vi.fn(async () => ({
+          tools: [SEND_TOOL],
+          systemBlock: '',
+          limits: { maxRounds: 3, maxCallsPerTurn: 6, timeoutMs: 30_000 },
+          notices: [],
+        })),
+        invoke: vi.fn(async () => ASKED),
+      },
+      h.consent,
+      h.stream as never,
+      settings as never,
+    );
+    await manager.run({
+      context: context(),
+      executionOptions: undefined,
+      callModel: h.callModel,
+      threadId: 'thread-1',
+    });
+    expect(h.waits[0]?.waitMs).toBeLessThanOrEqual(15_000);
+  });
+});

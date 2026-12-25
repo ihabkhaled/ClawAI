@@ -5,6 +5,7 @@ import type {
   RuntimeSteeringDto,
   ToolInvocationDto,
 } from '../../dto/runtime-v2.dto';
+import { PluginConsentState } from '../../enums/plugin-consent-state.enum';
 import { runtimeV2Sha256, stableRuntimeV2Json } from '../../utilities/runtime-v2-identity.utility';
 import { runtimeV2KeyFamily } from '../../utilities/runtime-v2-key.utility';
 import { RuntimeV2Store } from '../runtime-v2.store';
@@ -527,5 +528,42 @@ describe('RuntimeV2Store atomic behavior', () => {
         deliveryId: 'runtime_delivery_auto_2',
       }),
     ).rejects.toMatchObject({ code: 'RUNTIME_RUN_NOT_FOUND' });
+  });
+});
+
+describe('RuntimeV2Store app approval events', () => {
+  const notice = {
+    type: 'app.approval.resolved',
+    payload: { requestId: 'request-1', outcome: PluginConsentState.DENIED },
+  } as const;
+
+  it('journals the question for a claimed run, so a reader from the start sees it again', async () => {
+    const machine = new RuntimeV2RedisStateMachine();
+    const { store, bound } = await started(machine);
+    const claim = await store.claimRouted({ ...bound, deliveryId: 'runtime_delivery_0001' });
+
+    await store.appendAppApproval({ ...bound, claimId: claim.claimId }, notice);
+
+    const replay = await store.readEvents({ ...bound, after: 0 });
+    expect(replay.events.at(-1)).toMatchObject({ type: notice.type, payload: notice.payload });
+  });
+
+  it('adds nothing to a run that was stopped', async () => {
+    const machine = new RuntimeV2RedisStateMachine();
+    const { store, bound } = await started(machine);
+    const claim = await store.claimRouted({ ...bound, deliveryId: 'runtime_delivery_0001' });
+    await store.cancel({
+      ...bound,
+      command: {
+        generation: bound.generation,
+        idempotencyKey: 'runtime_cancel_key_1',
+        epochs,
+        requestedAt: '2026-08-02T10:00:03.000Z',
+      },
+    });
+
+    await expect(
+      store.appendAppApproval({ ...bound, claimId: claim.claimId }, notice),
+    ).rejects.toMatchObject({ code: 'RUNTIME_TRANSITION_DENIED' });
   });
 });

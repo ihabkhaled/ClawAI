@@ -38,6 +38,10 @@ gateway rule reaches auth-service. If the backend serves other paths, change the
 path helpers in the repository only. The base is per scope (`REGISTRY_SETTINGS_API_BASES`): `auth` is
 `/admin/tunable-settings`, `payment` is `/admin/billing/tunable-settings` (nginx sends that prefix to payment-service, ADR-297), `routing` is `/routing/tunable-settings` (the `/routing` prefix already reaches routing-service) `chat` is `/admin/chat/tunable-settings` (a nginx location for chat-service, ADR-298), `threads` is `/admin/threads/tunable-settings`, `thread-generation` is `/admin/thread-generation/tunable-settings`, `file` is `/files/admin/tunable-settings` and `research` is `/admin/research/tunable-settings` (the last four are the paths the frontend calls; the edge and each service's controller must serve them, see the Not done list).
 
+Since 2026-12-25 the scope `agent` (agent-service) is served under `/agent/admin/tunable-settings`; the `/agent` prefix
+already reaches that service. Its texts are in `registry-setting-text/agent.ts`. The first key is
+`agent.desktopControlAllowed`, off by default.
+
 ## What the page does
 
 - **List** grouped by the definition's `group` (category): key, description, value with unit, default, the

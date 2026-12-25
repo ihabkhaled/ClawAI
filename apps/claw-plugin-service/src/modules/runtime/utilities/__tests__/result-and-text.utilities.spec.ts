@@ -156,6 +156,12 @@ describe('hashArguments and buildArgsPreview', () => {
     expect(preview).not.toContain('x'.repeat(121));
   });
 
+  it('says how many list items the card leaves out, so nothing is approved unseen', () => {
+    const to = Array.from({ length: 13 }, (_, index) => `p${String(index)}`);
+    expect(buildArgsPreview({ to })).toContain('"p9","… +3"');
+    expect(buildArgsPreview({ to: to.slice(0, 10) })).not.toContain('…');
+  });
+
   it('survives deep nesting', () => {
     let deep: Record<string, unknown> = { leaf: 'x' };
     for (let level = 0; level < 20; level += 1) deep = { child: deep };

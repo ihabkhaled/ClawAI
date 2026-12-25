@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import type { CachedSettingsReader } from '@claw/shared-settings';
 
 import { OrganizationAccessService } from '../organization-access.service';
 import { OrganizationPolicyService } from '../organization-policy.service';
@@ -19,7 +20,9 @@ function repository(overrides: Partial<OrganizationRepository> = {}): Organizati
 }
 
 function policyService(repo: OrganizationRepository): OrganizationPolicyService {
-  return new OrganizationPolicyService(repo, new OrganizationAccessService(repo));
+  return new OrganizationPolicyService(repo, new OrganizationAccessService(repo), {
+    get: () => false,
+  } as unknown as CachedSettingsReader);
 }
 
 const storedPolicy = {

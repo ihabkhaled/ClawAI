@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 
 import { PrismaModule } from '../../infrastructure/database/prisma/prisma.module';
 import { AuthRateLimitModule } from '../auth-rate-limit/auth-rate-limit.module';
+import { AgentTunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { FleetController } from './controllers/fleet.controller';
 import { FleetInternalController } from './controllers/fleet-internal.controller';
 import { SamlController } from './controllers/saml.controller';
@@ -27,7 +28,7 @@ import { SamlService } from './services/saml.service';
  *   - Fleet-wide capability dashboard
  */
 @Module({
-  imports: [PrismaModule, AuthRateLimitModule],
+  imports: [PrismaModule, AuthRateLimitModule, AgentTunableSettingsModule],
   controllers: [FleetController, FleetInternalController, SamlController],
   providers: [
     OrganizationRepository,

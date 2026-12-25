@@ -615,6 +615,11 @@
         "method": "POST",
         "route": "/internal/agent/terminal/seed-command",
         "source": "apps/claw-agent-service/src/modules/agent/controllers/agent-terminal-internal.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/metrics",
+        "source": "apps/claw-agent-service/src/modules/metrics/controllers/metrics.controller.ts"
       }
     ],
     "claw-audit-service": [
@@ -6483,5 +6488,5 @@
     ]
   },
   "generated": true,
-  "total": 1287
+  "total": 1288
 }

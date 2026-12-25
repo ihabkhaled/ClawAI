@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 
 import { Prisma } from '../../../generated/prisma';
 
@@ -8,16 +9,20 @@ import { OrganizationAccessService } from './organization-access.service';
 import { INERT_RUNNER_POLICY } from '../constants/runner-policy.constants';
 import { readRunnerPolicy } from '../utilities/runner-compliance.utility';
 import { intersectPolicies, toEffectivePolicy } from '../utilities/policy-intersection.utility';
+import { agentSettingsRegistry } from '../../tunable-settings/settings/agent.settings';
 
 import type { UpdateOrganizationPolicyDto } from '../dto/organization-policy.dto';
-import type { EffectivePolicy } from '../types/organization-policy.types';
+import type { ClientCapabilities, EffectivePolicy } from '../types/organization-policy.types';
 import type { RunnerPolicy } from '../types/runner-policy.types';
 
 @Injectable()
 export class OrganizationPolicyService {
+  private readonly logger = new Logger(OrganizationPolicyService.name);
+
   constructor(
     private readonly repo: OrganizationRepository,
     private readonly access: OrganizationAccessService,
+    private readonly settings: CachedSettingsReader,
   ) {}
 
   /**
@@ -27,12 +32,35 @@ export class OrganizationPolicyService {
    * derived from the caller's own memberships and constrains only them. It also
    * never names the organization that imposed a constraint, so a member of two
    * organizations cannot learn one's policy from the other's.
+   *
+   * `desktopUse: 'allow'` is added only for a client that says it knows the field, and only while
+   * the admin setting `agent.desktopControlAllowed` is on. Organizations still narrow it: a tool
+   * list without `desktop.screen` closes it on the client.
    */
-  async effectiveForUser(userId: string): Promise<EffectivePolicy> {
+  async effectiveForUser(
+    userId: string,
+    client: ClientCapabilities = {},
+  ): Promise<EffectivePolicy> {
     const policies = await this.repo.listPoliciesForUser(userId);
-    return policies.length === 0
-      ? UNCONSTRAINED_POLICY
-      : intersectPolicies(policies.map(toEffectivePolicy));
+    const policy =
+      policies.length === 0
+        ? UNCONSTRAINED_POLICY
+        : intersectPolicies(policies.map(toEffectivePolicy));
+    return client.desktopScreen === true && this.desktopControlAllowed()
+      ? { ...policy, desktopUse: 'allow' }
+      : policy;
+  }
+
+  /** Unreadable is off, and never fails the policy itself: a client without one is unconstrained. */
+  private desktopControlAllowed(): boolean {
+    try {
+      return this.settings.get(agentSettingsRegistry.settings.desktopControlAllowed);
+    } catch (error: unknown) {
+      this.logger.warn(
+        `desktopControlAllowed: unreadable, kept off - ${error instanceof Error ? error.message : 'unknown error'}`,
+      );
+      return false;
+    }
   }
 
   async forOrganization(organizationId: string, userId: string): Promise<EffectivePolicy> {

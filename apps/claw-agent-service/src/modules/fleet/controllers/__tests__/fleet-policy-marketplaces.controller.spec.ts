@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { CachedSettingsReader } from '@claw/shared-settings';
 
 import { FleetController } from '../fleet.controller';
 import { OrganizationAccessService } from '../../services/organization-access.service';
@@ -96,6 +97,7 @@ describe('FleetController organization plugin marketplace allowlist (F081)', () 
         OrganizationAccessService,
         { provide: OrganizationRepository, useValue: repository },
         { provide: OrganizationMembershipService, useValue: {} },
+        { provide: CachedSettingsReader, useValue: { get: () => false } },
       ],
     }).compile();
     controller = moduleRef.get(FleetController);

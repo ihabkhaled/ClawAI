@@ -89,7 +89,7 @@ export class RuntimeV2RunService {
     try {
       // Marked before the prompt is stored or published, so however fast the
       // run ends, its terminal event finds the mark and purges it (F055).
-      await this.markZeroRetention(zeroRetention, acknowledgement.runId);
+      await this.markZeroRetention(zeroRetention, acknowledgement.runId, request.threadId);
       await this.storeFirstMessage(
         ownerId,
         request,
@@ -115,6 +115,7 @@ export class RuntimeV2RunService {
     try {
       // The same base the message was stored with: markPublished REPLACES the metadata.
       await this.markPublished(acknowledgement, request, {
+        ...(await this.researchAlreadyStored(acknowledgement.messageId, researchMode)),
         ...this.attachmentMetadata(request),
         ...runtimeStartCarrierMetadata(request, researchMode),
       });
@@ -125,6 +126,21 @@ export class RuntimeV2RunService {
         HttpStatus.SERVICE_UNAVAILABLE,
       );
     }
+  }
+
+  /**
+   * The run may have started before this mark is written, and the mark replaces the metadata: what its research
+   * stored is carried over, so it is neither lost nor done twice.
+   */
+  private async researchAlreadyStored(
+    messageId: string,
+    researchMode: ResearchMode | undefined,
+  ): Promise<Record<string, unknown>> {
+    if (researchMode === undefined || researchMode === ResearchMode.NONE) return {};
+    const stored = this.storedMetadata((await this.messages.findById(messageId))?.metadata);
+    return Object.fromEntries(
+      Object.entries(stored).filter(([key]) => key === 'research' || key === 'runtimeV2Research'),
+    );
   }
 
   private async publishOrUndo(
@@ -222,9 +238,13 @@ export class RuntimeV2RunService {
       : this.access.gateResearch(ownerId, request.researchMode);
   }
 
-  private async markZeroRetention(requested: boolean | undefined, runId: string): Promise<void> {
+  private async markZeroRetention(
+    requested: boolean | undefined,
+    runId: string,
+    threadId: string,
+  ): Promise<void> {
     if (requested !== true || this.zeroRetention === undefined) return;
-    await this.zeroRetention.markRuntimeRun(runId);
+    await this.zeroRetention.markRuntimeRun(runId, threadId);
   }
 
   /** Finishes a start the caller already made, publishing it if that step never landed. */

@@ -1,3 +1,5 @@
+import { MESSAGE_CONTENT_MAX_CHARS } from './message-content.constants';
+
 export const RUNTIME_V2_SCHEMA_VERSION = '2.0';
 // Leading character is alphanumeric, not alpha-only.
 //
@@ -42,7 +44,10 @@ export const RUNTIME_V2_JSON_ENTRIES = 100;
 export const RUNTIME_V2_JSON_ARRAY_ITEMS = 4_000;
 export const RUNTIME_V2_JSON_KEY_CHARACTERS = 120;
 export const RUNTIME_V2_JSON_STRING_CHARACTERS = 65_536;
-export const RUNTIME_V2_PROMPT_BYTES = 32_768;
+// invariant(security): the hard ceiling of a run's prompt. It is the inline limit of a chat message
+// (`MESSAGE_CONTENT_MAX_CHARS`) plus room for the instructions the client puts around the request, so a
+// request that fits an ordinary send fits a run. The model window and the plan's input limit still apply.
+export const RUNTIME_V2_PROMPT_CHARS = MESSAGE_CONTENT_MAX_CHARS + 32_768;
 export const RUNTIME_V2_STEERING_BYTES = 32_768;
 // invariant(security): the hard ceiling of the optional workspace-context field on a run start. The schema refuses
 // anything larger before the live setting (`chat.runtimeV2WorkspaceContextMaxBytes`) is read, so no setting value

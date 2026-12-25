@@ -20,7 +20,6 @@ import {
   PLUGIN_CONSENT_EXPIRED_CODE,
   PLUGIN_CONSENT_EXPIRED_TEXT,
   PLUGIN_CONSENT_GRACE_MS,
-  PLUGIN_CONSENT_MAX_WAIT_MS,
   PLUGIN_CONSENT_MAX_WAITS,
   PLUGIN_CONSENT_UNAVAILABLE_CODE,
   PLUGIN_CONSENT_USED_CODE,
@@ -36,6 +35,7 @@ import {
   PLUGIN_UNKNOWN_EFFECT_CODES,
   PLUGIN_UNTRUSTED_RESULTS_INSTRUCTION,
 } from '../constants/plugin-tools.constants';
+import { MS_PER_SECOND } from '../constants/platform-need.constants';
 import { NATIVE_TOOL_CALL_REJECTION_CODES } from '../constants/runtime-v2-native-tools.constants';
 import type { ToolDefinitionDto } from '../dto/runtime-v2.dto';
 import { ModelTurnKind } from '../enums/model-turn-kind.enum';
@@ -77,6 +77,7 @@ import { PlatformPauseLimiter } from './platform-pause-limiter.manager';
 import { markTainted, recordPluginCalls, startsTainted } from '../utilities/plugin-taint.utility';
 import { abortable } from '../utilities/abortable.utility';
 import { noPauseSlot } from '../utilities/no-pause-slot.utility';
+import { withCallerAbort } from '../../../common/utilities/abort-signal.utility';
 import { isUserStopSignal } from '../utilities/user-stop.utility';
 
 const REJECTED_CALL_CODES: ReadonlySet<string> = new Set(NATIVE_TOOL_CALL_REJECTION_CODES);
@@ -518,15 +519,10 @@ export class PluginToolLoopManager {
     again: { tainted: boolean; run: PluginRunTag | undefined },
   ): Promise<PluginInvokeResult> {
     const { card, callId } = asked;
-    this.announce(args, tool, card, undefined);
+    await this.announce(args, tool, card, undefined);
     const stop = args.context.userStopSignal;
-    const answer = await this.awaitAnswer(
-      args.context.userId,
-      card,
-      stop,
-      args.zeroRetention === true,
-    );
-    this.announce(
+    const answer = await this.awaitAnswer(args.context, card, args.zeroRetention === true);
+    await this.announce(
       args,
       tool,
       card,
@@ -534,12 +530,12 @@ export class PluginToolLoopManager {
         ? PluginConsentState.EXPIRED
         : answer,
     );
+    // The run or call behind this question is over (an agent run's Stop, a deadline): nothing more runs.
+    args.context.callAbortSignal?.throwIfAborted();
     // Stop ends the wait, and an approval that comes after it runs nothing.
     if (answer === PLUGIN_STOPPED_WAIT || isUserStopSignal(stop))
       return this.refusal('PLUGIN_STOPPED');
     if (answer === PluginConsentState.APPROVED) {
-      // An approval that arrives after the deadline runs nothing.
-      args.context.callAbortSignal?.throwIfAborted();
       const resumed = await this.invoke(args, tool, {
         call,
         tainted: again.tainted,
@@ -556,16 +552,20 @@ export class PluginToolLoopManager {
 
   /** Polls plugin-service in slices until the user answers or the request's own deadline passes. */
   private async awaitAnswer(
-    userId: string,
+    context: AssembledContext,
     card: PluginConsentCard,
-    stop: AbortSignal | undefined,
     zeroRetention: boolean,
   ): Promise<PluginConsentState | typeof PLUGIN_STOPPED_WAIT | typeof PLUGIN_FAILED_WAIT> {
     const port = this.consent;
     if (port === undefined) return PluginConsentState.EXPIRED;
+    const { userId, userStopSignal: stop, callAbortSignal } = context;
+    // An agent run's Stop, like a deadline, arrives only on the call's own signal.
+    const ended = stop === undefined ? callAbortSignal : withCallerAbort(stop, callAbortSignal);
     const deadline = Math.min(
       Date.parse(card.expiresAt) + PLUGIN_CONSENT_GRACE_MS,
-      Date.now() + PLUGIN_CONSENT_MAX_WAIT_MS,
+      Date.now() +
+        readChatSetting(this.settings, chatSettingsRegistry.settings.pluginApprovalMaxWaitSeconds) *
+          MS_PER_SECOND,
     );
     for (let attempt = 0; attempt < PLUGIN_CONSENT_MAX_WAITS; attempt += 1) {
       if (isUserStopSignal(stop)) return PLUGIN_STOPPED_WAIT;
@@ -579,7 +579,7 @@ export class PluginToolLoopManager {
             waitMs: Math.min(remaining, PLUGIN_CONSENT_WAIT_SLICE_MS),
             ...(zeroRetention ? { zeroRetention: true } : {}),
           }),
-          stop,
+          ended,
         );
         if (state !== PluginConsentState.PENDING) return state;
       } catch (error: unknown) {
@@ -593,12 +593,16 @@ export class PluginToolLoopManager {
     return PluginConsentState.EXPIRED;
   }
 
-  private announce(
+  /** The card is announced to the web stream and, for an agent run, to its journal. */
+  private async announce(
     args: PluginToolLoopArgs,
     tool: ResolvedPluginTool,
     card: PluginConsentCard,
     outcome: PluginConsentState | undefined,
-  ): void {
+  ): Promise<void> {
+    await this.announceToRun(args, tool, card, outcome);
+    // A private agent run has its own card; the web stream would keep a replay copy of the arguments.
+    if (args.zeroRetention === true && args.context.approvalListener !== undefined) return;
     const threadId = args.threadId;
     if (this.stream === undefined || threadId === undefined || threadId === '') return;
     const payload = {
@@ -616,6 +620,41 @@ export class PluginToolLoopManager {
       this.stream.emitPluginConsentRequested(threadId, payload);
     } else {
       this.stream.emitPluginConsentResolved(threadId, { ...payload, outcome });
+    }
+  }
+
+  /** A journal that refuses (the run was stopped) never changes the answer: the wait and the gate still decide. */
+  private async announceToRun(
+    args: PluginToolLoopArgs,
+    tool: ResolvedPluginTool,
+    card: PluginConsentCard,
+    outcome: PluginConsentState | undefined,
+  ): Promise<void> {
+    const listener = args.context.approvalListener;
+    if (listener === undefined) return;
+    const app = args.context.pluginRefs?.find((ref) => ref.installId === tool.installId);
+    try {
+      await listener(
+        outcome === undefined
+          ? {
+              type: 'app.approval.requested',
+              payload: {
+                requestId: card.requestId,
+                appName: app?.label ?? tool.pluginSlug,
+                toolName: tool.toolName,
+                toolTitle: tool.title,
+                riskLevel: tool.riskLevel,
+                argsPreview: card.argsPreview,
+                expiresAt: card.expiresAt,
+                options: card.options,
+              },
+            }
+          : { type: 'app.approval.resolved', payload: { requestId: card.requestId, outcome } },
+      );
+    } catch (error: unknown) {
+      this.logger.warn(
+        `announceToRun: approval event not journaled - ${error instanceof Error ? error.message : 'unknown error'}`,
+      );
     }
   }
 

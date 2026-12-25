@@ -34,6 +34,10 @@ describe('RuntimeProtocolService', () => {
         routingMode: true,
         clientIntent: true,
         readOnly: true,
+        emptyReadOnlyCatalog: true,
+        longPrompt: true,
+        chatTurn: true,
+        approvalCards: true,
       },
     });
   });

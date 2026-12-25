@@ -217,6 +217,15 @@ describe('what puts outside text in the context (decided per source)', () => {
     expect(usedOutsideText({ pluginCalls: [] })).toBe(false);
   });
 
+  it('a tool result an agent run left in the thread (a file, a page) taints the next question', () => {
+    const threadWith = (kind: string): AssembledContext =>
+      bare({
+        threadMessages: [{ role: 'TOOL', metadata: { runtimeV2: { runId: 'r', kind } } }],
+      } as unknown as Partial<AssembledContext>);
+    expect(startsTainted(threadWith('tool-result'))).toBe(true);
+    expect(startsTainted(threadWith('tool-request'))).toBe(true);
+  });
+
   it('search-first putting web results in the prompt raises the flag', async () => {
     const manager = new SearchFirstManager();
     const context = bare({

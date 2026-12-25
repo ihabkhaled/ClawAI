@@ -8,7 +8,11 @@ export interface RuntimeProtocolFeatures {
 }
 
 export interface RuntimeProtocolStartFields {
+  readonly approvalCards: boolean;
+  readonly chatTurn: boolean;
   readonly clientIntent: boolean;
+  readonly emptyReadOnlyCatalog: boolean;
+  readonly longPrompt: boolean;
   readonly readOnly: boolean;
   readonly research: boolean;
   readonly routingMode: boolean;

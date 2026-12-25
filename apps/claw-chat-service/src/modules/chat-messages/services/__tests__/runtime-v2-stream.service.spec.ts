@@ -17,14 +17,21 @@ interface StubPage {
   readonly terminal: boolean;
 }
 
-function serviceWith(readEvents: Mock): RuntimeV2StreamService {
+function serviceWith(
+  readEvents: Mock,
+  previews: { read: Mock } = { read: vi.fn() },
+): RuntimeV2StreamService {
   const store = {
     resolveBinding: vi
       .fn()
       .mockResolvedValue({ runId: 'run:0123456789abcdef', generation: 'gen:0123456789abcdef' }),
     readEvents,
   };
-  return new RuntimeV2StreamService(store as never, { streamEvents: vi.fn() } as never);
+  return new RuntimeV2StreamService(
+    store as never,
+    { streamEvents: vi.fn() } as never,
+    previews as never,
+  );
 }
 
 function events(service: RuntimeV2StreamService): Promise<unknown[]> {
@@ -90,5 +97,41 @@ describe('RuntimeV2StreamService poll resilience', () => {
     const delivered = (await events(serviceWith(readEvents))) as { sequence: number }[];
 
     expect(delivered.map((event) => event.sequence)).toEqual([9]);
+  });
+});
+
+describe('a permission question of a private run', () => {
+  const question = {
+    sequence: 1,
+    type: 'app.approval.requested',
+    payload: { requestId: 'r-1', argsPreview: '', previewHeld: true },
+  };
+
+  it('is completed from its short lease on the way out, never from the journal', async () => {
+    const readEvents = vi.fn().mockResolvedValue({ events: [question], terminal: true });
+    const read = vi.fn().mockResolvedValue('{"to":"a@b.c"}');
+    const [event] = await events(serviceWith(readEvents, { read }));
+    expect(read).toHaveBeenCalledWith('r-1');
+    expect(event).toMatchObject({ payload: { requestId: 'r-1', argsPreview: '{"to":"a@b.c"}' } });
+    expect(event).not.toHaveProperty('payload.previewHeld');
+  });
+
+  it('stays without a preview when the lease is gone or cannot be read', async () => {
+    const readEvents = vi.fn().mockResolvedValue({ events: [question], terminal: true });
+    for (const read of [
+      vi.fn().mockResolvedValue(null),
+      vi.fn().mockRejectedValue(new Error('Connection is closed.')),
+    ]) {
+      const [event] = await events(serviceWith(readEvents, { read }));
+      expect(event).toMatchObject({ payload: { requestId: 'r-1', argsPreview: '' } });
+    }
+  });
+
+  it('reads no lease for the question of an ordinary run', async () => {
+    const own = { ...question, payload: { requestId: 'r-1', argsPreview: '{}' } };
+    const readEvents = vi.fn().mockResolvedValue({ events: [own], terminal: true });
+    const read = vi.fn();
+    expect(await events(serviceWith(readEvents, { read }))).toEqual([own]);
+    expect(read).not.toHaveBeenCalled();
   });
 });

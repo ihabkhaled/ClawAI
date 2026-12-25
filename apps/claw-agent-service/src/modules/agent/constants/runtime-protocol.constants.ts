@@ -12,6 +12,14 @@ const RUNTIME_PROTOCOL_FEATURES = Object.freeze({
 // Optional Runtime V2 run-start fields this server accepts. Old clients never send them.
 const RUNTIME_PROTOCOL_START_FIELDS = Object.freeze({
   clientIntent: true,
+  // A read-only run may send `toolDefinitions: []`. A client sends an empty catalog only when told this.
+  emptyReadOnlyCatalog: true,
+  // A run's `prompt` takes as much text as a chat message does (chat-service `RUNTIME_V2_PROMPT_CHARS`).
+  longPrompt: true,
+  // A read-only run sent with `chatTurn: true` gets what chat gives a turn: connected apps, files, media.
+  chatTurn: true,
+  // A chat question may send `approvalCards: true`: a change in a connected app then asks on a card.
+  approvalCards: true,
   readOnly: true,
   research: true,
   routingMode: true,

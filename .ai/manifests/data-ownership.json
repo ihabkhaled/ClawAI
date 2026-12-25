@@ -26,7 +26,9 @@
         "RoutineSecret",
         "RunnerCredential",
         "ScheduledCommand",
-        "TerminalCommand"
+        "TerminalCommand",
+        "TunableSetting",
+        "TunableSettingHistory"
       ],
       "service": "claw-agent-service"
     },

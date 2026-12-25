@@ -93,6 +93,25 @@ The intersection rules live in
 surprises people: an **empty allowlist means "everything"**, so combining `[]`
 with `['a']` yields `['a']`, not `[]`.
 
+### Screen control switch (`desktopUse`, 2026-12-24)
+
+One field grants instead of narrowing, so it is off unless a platform admin turns it on.
+
+- **Why:** the coding agent's screen control (its ADR 0010) stays refused unless `policy/effective` says
+  `desktopUse: "allow"`. Before, nothing on the server could say it, so it was refused for everyone.
+- **What:** the registry setting `agent.desktopControlAllowed` (`src/modules/tunable-settings/settings/agent.settings.ts`,
+  boolean, default **off**, danger `dangerous`). Admin API `GET|PUT|DELETE /api/v1/agent/admin/tunable-settings`
+  (ADMIN, `ADMIN_SYSTEM_VIEW` to read, `ADMIN_SETTINGS_MANAGE` to write, audited as `settings.changed`).
+- **Who gets the field:** only a client that asks with `?capabilities=desktop-screen`, and only while the setting is on.
+  Clients released before the field parse the policy strictly and would drop the whole organization policy over an
+  unknown key.
+- **Narrowing:** an organization whose `allowedTools` list is not empty and lacks `desktop.screen` stays closed.
+- **Failure:** a setting that cannot be read is off; the rest of the policy is still served.
+- **Delay:** a replica sees a change within about a minute; a running editor at its next policy fetch.
+- **Turn it on only** after a released extension version passed the 55 misuse cases (the extension's release gate).
+- Tables `tunable_settings`, `tunable_setting_history` (migration `20261224120000_add_tunable_settings`); metrics
+  `claw_agent_settings_*` at the internal `GET /api/v1/metrics`, Prometheus job `claw-agent-settings`.
+
 ### Organization access (REQ-SEC-001 / SEC-005)
 
 Every organization check goes through `OrganizationAccessService`
@@ -278,7 +297,10 @@ platform? }` (`runnerHeartbeatSchema`; a missing body is an empty report, so
   with each run. The thread side is chat-service `repositoryRef` on `createThread`. No migration.
 - **Runtime protocol answer (2026-12-24):** `GET agent/runtime/protocol` sends only the original keys. A client that
   understands the optional run-start fields asks with `?include=start-fields` and also gets `startFields`
-  (`workspaceContext`, `research`, `routingMode`, `clientIntent`, `readOnly`, all `true`). Before this fix the key was
+  (`workspaceContext`, `research`, `routingMode`, `clientIntent`, `readOnly`, `emptyReadOnlyCatalog`,
+  `longPrompt`, `chatTurn`, `approvalCards`, all `true`).
+  `emptyReadOnlyCatalog` says a read-only run may send `toolDefinitions: []`; it also marks the first release that
+  really runs web research for a read-only run ([cases](service-guide-chat-runtime-v2-cases.md)). Before this fix the key was
   sent to everybody since v1.333: every extension up to 1.151 parses the answer strictly, rejected all of it, and used
   the old chat engine with a false "update your server" notice. Never add a key to the default answer.
 - **Routine webhook (F099 repository-event trigger, step 1, 2026-10-01):** a signed

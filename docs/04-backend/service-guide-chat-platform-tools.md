@@ -102,3 +102,9 @@ Jira and the rest) does in chat. Code: `apps/claw-chat-service/src/modules/chat-
 - Live: pick an OpenRouter model and ask a connected app to read a file (input tokens include the tools; a card shows).
   Ask for a change and refuse it: the stored answer has `platformNoChange`.
 - Logs: `refused function tools`, `AUTO skipped ... connected app`, and no `has no known native tool surface`.
+
+## The permission card outside the web app (2026-12-25)
+
+The coding agent's chat panel shows the same consent request: see
+[Runtime V2 cases](service-guide-chat-runtime-v2-cases.md). The wait of every card is the setting
+`chat.pluginApprovalMaxWaitSeconds` (150, 15 to 150; before: the constant `PLUGIN_CONSENT_MAX_WAIT_MS`, 150 s).

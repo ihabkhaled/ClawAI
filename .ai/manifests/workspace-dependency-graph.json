@@ -78,7 +78,19 @@
     },
     {
       "from": "claw-agent-service",
+      "to": "@claw/shared-entitlements"
+    },
+    {
+      "from": "claw-agent-service",
       "to": "@claw/shared-rabbitmq"
+    },
+    {
+      "from": "claw-agent-service",
+      "to": "@claw/shared-settings"
+    },
+    {
+      "from": "claw-agent-service",
+      "to": "@claw/shared-settings-nest"
     },
     {
       "from": "claw-agent-service",

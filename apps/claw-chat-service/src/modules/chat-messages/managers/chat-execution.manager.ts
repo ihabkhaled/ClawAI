@@ -1893,13 +1893,11 @@ export class ChatExecutionManager implements OnModuleInit {
     const userId: string | undefined = args.context.userId;
     // The tool catalog is prompt too, and on the cached native body it is the
     // first thing written to the cache. The text estimate cannot see it.
-    const textAndCatalogTokens =
-      estimatePromptTokens(this.contextAssembly, args.context) +
-      this.requestBodies.anthropic.cachedToolCatalogTokens(
-        args.provider,
-        args.executionOptions,
-        args.context,
-      );
+    const textAndCatalogTokens = this.textAndCatalogTokens(
+      args.provider,
+      args.context,
+      args.executionOptions,
+    );
     return userId === undefined || userId.length === 0
       ? this.paygHoldWithoutUser(args.provider, args.requestedMax)
       : this.accessControlService.reserveCredit({
@@ -1924,6 +1922,29 @@ export class ChatExecutionManager implements OnModuleInit {
             : {}),
           requestedMaxOutputTokens: args.requestedMax,
         });
+  }
+
+  /**
+   * The prompt size the credit hold sends, which is what a plan's per-call input
+   * limit is compared with: the prompt, a cached tool catalog, the vendor tools.
+   */
+  heldPromptTokens(
+    provider: string,
+    context: AssembledContext,
+    options: ExecutionOptions | undefined,
+  ): number {
+    return this.textAndCatalogTokens(provider, context, options) + heldVendorToolTokens(options);
+  }
+
+  private textAndCatalogTokens(
+    provider: string,
+    context: AssembledContext,
+    options: ExecutionOptions | undefined,
+  ): number {
+    return (
+      estimatePromptTokens(this.contextAssembly, context) +
+      this.requestBodies.anthropic.cachedToolCatalogTokens(provider, options, context)
+    );
   }
 
   /** That service bills on its own, so a turn run again must not ask it twice (ADR-286). */

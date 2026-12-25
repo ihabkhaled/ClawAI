@@ -23,7 +23,9 @@
       "RoutineSecret",
       "RunnerCredential",
       "ScheduledCommand",
-      "TerminalCommand"
+      "TerminalCommand",
+      "TunableSetting",
+      "TunableSettingHistory"
     ],
     "claw-auth-service": [
       "AbuseSignal",

@@ -17,7 +17,7 @@ import {
   RUNTIME_V2_MAX_CURSOR,
   RUNTIME_V2_MAX_FILE_IDS,
   RUNTIME_V2_OPERATION_PATTERN,
-  RUNTIME_V2_PROMPT_BYTES,
+  RUNTIME_V2_PROMPT_CHARS,
   RUNTIME_V2_RESEARCH_PROVIDER_ID_MAX,
   RUNTIME_V2_RESULT_BYTES,
   RUNTIME_V2_RESULT_STATUSES,
@@ -163,9 +163,9 @@ export const toolDefinitionSchema = z
     }
   });
 
+// No minimum here: an empty catalog is decided by the whole start, see runtimeStartSchema.
 const toolCatalogSchema = z
   .array(toolDefinitionSchema)
-  .min(1)
   .max(RUNTIME_V2_TOOL_CATALOG_ENTRIES)
   .superRefine((definitions, context) => {
     const identities = definitions.map((definition) => `${definition.name}@${definition.version}`);
@@ -326,7 +326,7 @@ export const runtimeStartSchema = z
     threadId: z.string().regex(RUNTIME_V2_ID_PATTERN),
     clientRequestId: z.string().regex(RUNTIME_V2_ID_PATTERN),
     idempotencyKey: z.string().regex(RUNTIME_V2_ID_PATTERN),
-    prompt: boundedText(RUNTIME_V2_PROMPT_BYTES),
+    prompt: z.string().trim().min(1).max(RUNTIME_V2_PROMPT_CHARS),
     // The files the user attached to this request. Absent until now, so an
     // image or document dropped into an agent run was silently discarded —
     // the same file asked about conversationally reached the model, because
@@ -359,8 +359,40 @@ export const runtimeStartSchema = z
     // Asked for by the client, enforced by the server (the loop refuses any
     // invocation that is not a read). It can only narrow what a run may do.
     readOnly: z.boolean().optional(),
+    // A plain question a person typed: it gets what chat gives a turn (connected apps, files, media).
+    chatTurn: z.boolean().optional(),
+    // The client shows a permission card, so a change in a connected app may pause on one. Chat questions only.
+    approvalCards: z.boolean().optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((value, context) => {
+    // A run may have no tool only when it is read-only (a plain question, a helper call, an untrusted
+    // workspace). Every other run keeps the minimum of one tool.
+    if (value.chatTurn === true && value.readOnly !== true) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Only a read-only run may be a chat question',
+        path: ['chatTurn'],
+      });
+    }
+    if (value.approvalCards === true && value.chatTurn !== true) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Only a chat question can show a permission card',
+        path: ['approvalCards'],
+      });
+    }
+    if (value.toolDefinitions.length === 0 && value.readOnly !== true) {
+      context.addIssue({
+        code: 'too_small',
+        origin: 'array',
+        minimum: 1,
+        inclusive: true,
+        message: 'A run that is not read-only needs at least one tool',
+        path: ['toolDefinitions'],
+      });
+    }
+  });
 
 export const runtimeResultSchema = z
   .object({

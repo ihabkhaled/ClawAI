@@ -4,11 +4,14 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-agent-service",
-      "endpointCount": 123,
+      "endpointCount": 124,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
+        "@claw/shared-entitlements",
         "@claw/shared-rabbitmq",
+        "@claw/shared-settings",
+        "@claw/shared-settings-nest",
         "@claw/shared-types",
         "@claw/shared-utilities"
       ],
@@ -39,9 +42,11 @@
         "RoutineSecret",
         "RunnerCredential",
         "ScheduledCommand",
-        "TerminalCommand"
+        "TerminalCommand",
+        "TunableSetting",
+        "TunableSettingHistory"
       ],
-      "testFiles": 95,
+      "testFiles": 97,
       "testRunner": "vitest"
     },
     {
@@ -171,7 +176,7 @@
         "TunableSettingHistory",
         "TurnCharge"
       ],
-      "testFiles": 707,
+      "testFiles": 718,
       "testRunner": "vitest"
     },
     {

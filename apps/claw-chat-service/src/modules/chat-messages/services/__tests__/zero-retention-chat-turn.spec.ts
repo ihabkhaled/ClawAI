@@ -273,7 +273,7 @@ describe('RuntimeV2RunService with zero data retention', () => {
   it('marks the run before its prompt is stored', async () => {
     await service.start('user-1', request, true);
 
-    expect(zeroRetention.markRuntimeRun).toHaveBeenCalledWith('run-1');
+    expect(zeroRetention.markRuntimeRun).toHaveBeenCalledWith('run-1', expect.any(String));
     expect(createMessage.mock.invocationCallOrder[0]).toBeGreaterThan(
       zeroRetention.markRuntimeRun.mock.invocationCallOrder[0] ?? Infinity,
     );

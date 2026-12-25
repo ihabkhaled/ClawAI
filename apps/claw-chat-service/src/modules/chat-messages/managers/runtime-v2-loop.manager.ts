@@ -9,7 +9,7 @@ import {
   ProviderFunctionToolsRejectedException,
   RuntimeRunStoppedException,
 } from '../../../common/errors';
-import { MessageRole, RoutingMode } from '../../../generated/prisma';
+import { MessageRole, type Prisma, RoutingMode } from '../../../generated/prisma';
 import { ChatThreadsRepository } from '../../chat-threads/repositories/chat-threads.repository';
 import {
   RUNTIME_V2_ANNOUNCED_AFTER_TOOLS_MESSAGE,
@@ -22,6 +22,7 @@ import {
   RUNTIME_V2_UNREPAIRABLE_REQUEST_CODE,
   RUNTIME_V2_UNREPAIRABLE_REQUEST_MESSAGE,
 } from '../constants/runtime-v2-failure.constants';
+import { RUNTIME_V2_NO_TOOLS_REPAIR_INSTRUCTION } from '../constants/runtime-v2-model-output.constants';
 import { RUNTIME_V2_ACTIVE_TTL_SECONDS } from '../constants/runtime-v2-run.constants';
 import { RUN_INTERRUPTED_MESSAGE } from '../constants/background-run.constants';
 import { TURN_INTERRUPTED_CODE } from '../constants/turn-charge.constants';
@@ -86,6 +87,10 @@ import {
   withRunReadOnly,
   workspaceContextPart,
 } from '../utilities/runtime-v2-run-carriers.utility';
+import { withResearchNote } from '../utilities/runtime-v2-research.utility';
+import { RuntimeV2ChatTurnManager } from './runtime-v2-chat-turn.manager';
+import type { RuntimeV2FirstTurn } from '../types/runtime-v2-chat-turn.types';
+import { RuntimeV2ResearchManager } from './runtime-v2-research.manager';
 import {
   runtimeV2OutputFromNativeCalls,
   runtimeV2TurnExecutionOptions,
@@ -93,6 +98,7 @@ import {
 } from '../utilities/runtime-v2-native-tools.utility';
 import { RUNTIME_V2_FIRST_TURN_STEP_KEY } from '../constants/runtime-v2-run-totals.constants';
 import { RuntimeV2StepUsageStore } from '../repositories/runtime-v2-step-usage.store';
+import { RuntimeV2InputLimitService } from '../services/runtime-v2-input-limit.service';
 import { RuntimeV2ToolLaneService } from '../services/runtime-v2-tool-lane.service';
 import type { ExecutionOptions } from '../types/execution-options.types';
 import { buildAgentUsageEvent } from '../utilities/agent-usage-event.utility';
@@ -142,6 +148,12 @@ export class RuntimeV2LoopManager {
     @Optional() private readonly stepUsage?: RuntimeV2StepUsageStore,
     // Optional for the same reason. Absent: the provider table alone decides how the tools travel.
     @Optional() private readonly toolLane?: RuntimeV2ToolLaneService,
+    // Optional for the same reason; the module spec pins it as a provider. Absent: no research.
+    @Optional() private readonly research?: RuntimeV2ResearchManager,
+    // Optional for the same reason. Absent: the plan's input limit is left to the server's refusal.
+    @Optional() private readonly inputLimit?: RuntimeV2InputLimitService,
+    // Optional for the same reason. Absent: a chat question is answered as any other run.
+    @Optional() private readonly chatTurn?: RuntimeV2ChatTurnManager,
   ) {}
 
   async tryHandleRouted(payload: MessageRoutedData, live?: LiveTurn): Promise<boolean> {
@@ -264,20 +276,11 @@ export class RuntimeV2LoopManager {
       first,
     );
     if (output.kind === 'tool') {
-      const invocation = toolInvocationSchema.parse({
-        schemaVersion: '2.0',
-        invocationId: createRuntimeV2Identity('invocation'),
-        runId: binding.runId,
-        turnId: command.result.continuation.nextTurnId,
-        toolName: output.toolName,
-        toolVersion: output.toolVersion,
-        operation: output.operation,
-        arguments: output.arguments,
-        targetId: output.targetId,
-        epochs: binding.epochs,
-        idempotencyKey: createRuntimeV2Identity('invocation-key'),
-        requestedAt: new Date().toISOString(),
-      });
+      const invocation = this.newToolInvocation(
+        binding,
+        output,
+        command.result.continuation.nextTurnId,
+      );
       await this.recordToolRequest(binding, invocation);
       await this.admitOrEndExhaustedRun(binding, command, invocation, claimId);
       return;
@@ -354,7 +357,10 @@ export class RuntimeV2LoopManager {
     });
     return {
       ...withRunReadOnly(context, carriers),
-      systemPrompt: [context.systemPrompt, await this.modelInstruction(binding)]
+      systemPrompt: [
+        withResearchNote(context, carriers).systemPrompt,
+        await this.modelInstruction(binding),
+      ]
         .filter((value): value is string => value !== null)
         .join('\n\n'),
       // Differs on every turn, so it stays out of the cached prefix.
@@ -405,6 +411,27 @@ export class RuntimeV2LoopManager {
       idempotencyKey: `${command.idempotencyKey}:continuation-terminal`,
       status: 'completed',
       completedAt: new Date().toISOString(),
+    });
+  }
+
+  private newToolInvocation(
+    binding: RuntimeV2BoundInput,
+    output: Extract<RuntimeV2ModelTurn['output'], { kind: 'tool' }>,
+    turnId: string | undefined,
+  ): ReturnType<typeof toolInvocationSchema.parse> {
+    return toolInvocationSchema.parse({
+      schemaVersion: '2.0',
+      invocationId: createRuntimeV2Identity('invocation'),
+      runId: binding.runId,
+      turnId,
+      toolName: output.toolName,
+      toolVersion: output.toolVersion,
+      operation: output.operation,
+      arguments: output.arguments,
+      targetId: output.targetId,
+      epochs: binding.epochs,
+      idempotencyKey: createRuntimeV2Identity('invocation-key'),
+      requestedAt: new Date().toISOString(),
     });
   }
 
@@ -803,6 +830,7 @@ export class RuntimeV2LoopManager {
     binding: RuntimeV2BoundInput,
     payload: MessageRoutedData,
     _thread: RuntimeThreadContext,
+    fileIds?: string[],
   ): Promise<Awaited<ReturnType<ContextAssemblyManager['assemble']>>> {
     const carriers = await this.runCarriers(binding);
     // Through the shared gateway, like every other surface. The tool catalogue
@@ -822,9 +850,10 @@ export class RuntimeV2LoopManager {
         chatSettingsRegistry.settings.agentOtherChatsMaxTokens,
       ),
       routingMode: payload.routingMode as RoutingMode,
+      ...(fileIds === undefined ? {} : { fileIds }),
       ...workspaceContextPart(carriers),
     });
-    return withRunReadOnly(context, carriers);
+    return withResearchNote(withRunReadOnly(context, carriers), carriers);
   }
 
   /** The first message of the run holds what the start promised: read-only and the workspace context. */
@@ -937,7 +966,9 @@ export class RuntimeV2LoopManager {
         ...runtimeContext,
         systemPrompt: [
           runtimeContext.systemPrompt,
-          repairGuidance(rejection, attempt),
+          binding.toolDefinitions.length === 0
+            ? RUNTIME_V2_NO_TOOLS_REPAIR_INSTRUCTION
+            : repairGuidance(rejection, attempt),
           repairDiagnosis(rejection),
         ]
           .filter((value): value is string => value !== null && value.length > 0)
@@ -1003,7 +1034,8 @@ export class RuntimeV2LoopManager {
     paygCall: PaygCallOptions,
     options: ExecutionOptions,
   ): Promise<Awaited<ReturnType<ChatExecutionManager['callProvider']>>> {
-    const context = this.promptForLane(binding, runtimeContext, options);
+    const laned = this.promptForLane(binding, runtimeContext, options);
+    const context = (await this.inputLimit?.fit(binding, laned, options)) ?? laned;
     const call = (
       signal: AbortSignal | undefined,
     ): Promise<Awaited<ReturnType<ChatExecutionManager['callProvider']>>> =>
@@ -1160,6 +1192,7 @@ export class RuntimeV2LoopManager {
     content: string,
     response: Awaited<ReturnType<ChatExecutionManager['callProvider']>>,
     claimId: string,
+    extra: Record<string, unknown> = {},
   ): Promise<void> {
     await this.store.appendModelOutput({
       ...binding,
@@ -1178,7 +1211,7 @@ export class RuntimeV2LoopManager {
       ...(response.outputTokens === undefined ? {} : { outputTokens: response.outputTokens }),
       latencyMs: response.latencyMs,
       usedFallback: false,
-      metadata: await this.answerMetadata(binding),
+      metadata: { ...extra, ...(await this.answerMetadata(binding)) } as Prisma.InputJsonObject,
     });
     await this.store.terminalize({
       ...binding,
@@ -1226,6 +1259,71 @@ export class RuntimeV2LoopManager {
     }
   }
 
+  /**
+   * Everything before the first model call: the run's research and context, and for a chat question the file step
+   * and the chat tools. Null when the turn is already answered (a file reply, or a new file written).
+   *
+   * The claim rides on the binding the model calls use so each paid call can publish its cost (F108). Everything
+   * else keeps the unclaimed binding, so no other store call changes shape.
+   */
+  private async prepareFirstTurn(
+    binding: RuntimeV2BoundInput,
+    payload: MessageRoutedData,
+    thread: RuntimeThreadContext & { routingMode?: string | null },
+    claimId: string,
+  ): Promise<RuntimeV2FirstTurn | null> {
+    const chat = (await this.chatTurn?.open(binding)) ?? null;
+    if (chat !== null) await this.chatTurn?.keepResearchPrivate(binding, chat);
+    // Before the context, which reads the evidence off the run's first message.
+    await this.research?.run(binding, payload, thread.routingMode);
+    const files =
+      chat === null
+        ? undefined
+        : await this.chatTurn?.files(binding, payload, thread.routingMode, chat);
+    if (files?.step.kind === 'reply') {
+      const { response, metadata } = files.step;
+      await this.finishFirstTurn(binding, response.content, response, claimId, metadata);
+      return null;
+    }
+    const runtimeContext = await this.buildFirstTurnContext(
+      binding,
+      payload,
+      thread,
+      files?.step.fileIds,
+    );
+    const claimed: RuntimeV2BoundInput = { ...binding, claimId };
+    if (chat === null || files === undefined || this.chatTurn === undefined) {
+      return { runtimeContext, claimed, isChat: false };
+    }
+    if (files.step.work !== undefined) {
+      const written = await this.chatTurn.write(
+        claimed,
+        payload,
+        thread.routingMode,
+        runtimeContext,
+        files.step,
+        files.turnIntent,
+      );
+      const metadata = this.chatTurn.metadataOf(written, runtimeContext);
+      await this.finishFirstTurn(binding, written.content, written, claimId, metadata);
+      return null;
+    }
+    const tools = await this.chatTurn.tools(
+      claimed,
+      payload,
+      thread.routingMode,
+      chat,
+      runtimeContext,
+      await this.modelInstruction(binding),
+      files.turnIntent,
+    );
+    return {
+      runtimeContext: tools.context,
+      claimed: { ...claimed, toolDefinitions: tools.toolDefinitions },
+      isChat: true,
+    };
+  }
+
   private async executeClaimedRun(
     binding: RuntimeV2BoundInput,
     payload: MessageRoutedData,
@@ -1261,11 +1359,9 @@ export class RuntimeV2LoopManager {
       if (payload.routingMode !== RoutingMode.MANUAL_MODEL) {
         await this.access.assertRoutedAgentModel(binding.ownerId, binding.provider, binding.model);
       }
-      const runtimeContext = await this.buildFirstTurnContext(binding, payload, thread);
-      // The claim rides on the binding the model calls use so each paid call can
-      // publish its cost (F108). Everything else keeps the unclaimed binding, so
-      // no other store call changes shape.
-      const claimed: RuntimeV2BoundInput = { ...binding, claimId: claim.claimId };
+      const prepared = await this.prepareFirstTurn(binding, payload, thread, claim.claimId);
+      if (prepared === null) return;
+      const { runtimeContext, claimed, isChat } = prepared;
       const { response, output } = await this.turnWithDriftCorrection(
         claimed,
         runtimeContext,
@@ -1274,20 +1370,7 @@ export class RuntimeV2LoopManager {
         true,
       );
       if (output.kind === 'tool') {
-        const invocation = toolInvocationSchema.parse({
-          schemaVersion: '2.0',
-          invocationId: createRuntimeV2Identity('invocation'),
-          runId: binding.runId,
-          turnId: createRuntimeV2Identity('turn'),
-          toolName: output.toolName,
-          toolVersion: output.toolVersion,
-          operation: output.operation,
-          arguments: output.arguments,
-          targetId: output.targetId,
-          epochs: binding.epochs,
-          idempotencyKey: createRuntimeV2Identity('invocation-key'),
-          requestedAt: new Date().toISOString(),
-        });
+        const invocation = this.newToolInvocation(binding, output, createRuntimeV2Identity('turn'));
         await this.recordToolRequest(binding, invocation);
         await this.store.admitInvocation({
           ...binding,
@@ -1295,7 +1378,13 @@ export class RuntimeV2LoopManager {
         });
         return;
       }
-      await this.finishFirstTurn(binding, output.content, response, claim.claimId);
+      await this.finishFirstTurn(
+        binding,
+        output.content,
+        response,
+        claim.claimId,
+        isChat ? this.chatTurn?.metadataOf(response, runtimeContext) : undefined,
+      );
     } catch (error: unknown) {
       if (await this.endedByStop(binding, error)) return;
       await this.store.terminalize({

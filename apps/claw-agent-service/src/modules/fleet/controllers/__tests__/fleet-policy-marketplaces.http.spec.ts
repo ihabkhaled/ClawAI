@@ -2,6 +2,7 @@ import type { AddressInfo } from 'node:net';
 import { type CanActivate, type ExecutionContext, type INestApplication } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GlobalExceptionFilter } from '../../../../app/filters/global-exception.filter';
 import {
@@ -80,6 +81,7 @@ describe('organization plugin marketplace allowlist over HTTP (F081, ADR-235)', 
         OrganizationAccessService,
         { provide: OrganizationRepository, useValue: repository },
         { provide: OrganizationMembershipService, useValue: {} },
+        { provide: CachedSettingsReader, useValue: { get: () => false } },
         { provide: APP_GUARD, useClass: HeaderUserGuard },
       ],
     }).compile();

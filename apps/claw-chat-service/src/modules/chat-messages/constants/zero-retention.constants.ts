@@ -38,6 +38,38 @@ export const ZERO_RETENTION_RUN_KEY_PREFIX = 'chat:zero-retention:run:';
  */
 export const ZERO_RETENTION_MARKER_TTL_SECONDS = 86_400;
 
+/** Redis sorted set of private runs not yet known to be clean; the score is when to look at each one again. */
+export const ZERO_RETENTION_OPEN_RUNS_KEY = 'chat:zero-retention:open-runs';
+
+/** Redis lease of the arguments shown on a private run's permission card, while the card waits. */
+export const ZERO_RETENTION_PREVIEW_KEY_PREFIX = 'chat:zero-retention:preview:';
+
+// invariant(security): how long the card's arguments of a private run survive a server that died; the waiting server renews it.
+export const ZERO_RETENTION_PREVIEW_LEASE_SECONDS = 15;
+// invariant(security): a renewal well inside the lease, so one missed beat does not blank a waiting card.
+export const ZERO_RETENTION_PREVIEW_RENEW_MS = 5_000;
+// invariant(security): how long an ended private run's journal stays, so its client can still read the answer once.
+export const ZERO_RETENTION_JOURNAL_KEEP_MS = 120_000;
+// invariant(security): when a private run is looked at again; after its end that catches a row written during a Stop.
+export const ZERO_RETENTION_RECHECK_MS = 60_000;
+// invariant(security): private runs one sweep handles; the rest is due at the next one.
+export const ZERO_RETENTION_SWEEP_BATCH = 100;
+
+/** Ends a journal early and never extends it: a second end of the same run keeps the first deadline. */
+export const ZERO_RETENTION_SHORTEN_SCRIPT = `
+local left = redis.call('PTTL', KEYS[1])
+if left == -1 or left > tonumber(ARGV[1]) then return redis.call('PEXPIRE', KEYS[1], ARGV[1]) end
+return 0`;
+
+/** Whether the run's state still exists and says it is working. */
+export const ZERO_RETENTION_IS_ACTIVE_SCRIPT = `
+if redis.call('HGET', KEYS[1], 'lifecycle') == 'active' then return 1 end
+return 0`;
+
+export const ZERO_RETENTION_TRACK_SCRIPT = `return redis.call('ZADD', KEYS[1], ARGV[1], ARGV[2])`;
+export const ZERO_RETENTION_UNTRACK_SCRIPT = `return redis.call('ZREM', KEYS[1], ARGV[1])`;
+export const ZERO_RETENTION_DUE_SCRIPT = `return redis.call('ZRANGEBYSCORE', KEYS[1], '-inf', ARGV[1], 'LIMIT', 0, ARGV[2])`;
+
 /**
  * Terminal states that end a run for good. `paused` (credit ran out) is one:
  * nothing resumes a run, so keeping its transcript kept content for ever.

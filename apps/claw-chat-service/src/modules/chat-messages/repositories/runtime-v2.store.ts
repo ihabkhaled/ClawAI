@@ -1,3 +1,4 @@
+import type { AppApprovalNotice } from '../types/app-approval.types';
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { BusinessException } from '../../../common/errors';
 import {
@@ -104,7 +105,8 @@ const runtimeV2BindingSchema = z
     epochs: runtimeEpochsSchema,
     manifestHash: z.string().min(1),
     toolCatalogHash: z.string().min(1),
-    toolDefinitions: z.array(toolDefinitionSchema).min(1),
+    // Empty only for a read-only run, which admission (runtimeStartSchema) has already decided.
+    toolDefinitions: z.array(toolDefinitionSchema),
     provider: z.string().min(1),
     model: z.string().min(1),
     claimId: z.string().min(1).optional(),
@@ -699,6 +701,27 @@ export class RuntimeV2Store {
       binding(input),
       input.idempotencyKey,
       runtimeV2Sha256(stableRuntimeV2Json(input)),
+      input.claimId,
+      JSON.stringify(ack),
+      JSON.stringify([event]),
+      ttlMilliseconds(input.ttlSeconds),
+    ]);
+  }
+
+  /** Journals a connected app's permission question, or how it ended, on an active claimed run. */
+  async appendAppApproval(
+    input: RuntimeV2BoundInput & { readonly claimId: string },
+    notice: AppApprovalNotice,
+  ): Promise<RuntimeV2MutationAck> {
+    const idempotencyKey = createRuntimeV2Identity('approval');
+    const ack = this.mutationDraft(input);
+    const event = JSON.parse(
+      eventJson(input, notice.type, createRuntimeV2Identity('evt'), { ...notice.payload }),
+    );
+    return this.mutationReply(RuntimeV2RedisOperation.APPEND_MODEL_OUTPUT, input, [
+      binding(input),
+      idempotencyKey,
+      runtimeV2Sha256(stableRuntimeV2Json({ idempotencyKey, notice })),
       input.claimId,
       JSON.stringify(ack),
       JSON.stringify([event]),

@@ -135,6 +135,7 @@ const SCOPES: readonly ScopeRow[] = [
     files: [],
     declared: ['apps/claw-image-service/src/modules/tunable-settings/settings/media.settings.ts'],
   },
+  { scope: 'agent', service: 'claw-agent-service', files: ['agent.settings.ts'] },
   {
     scope: 'research',
     service: 'claw-research-service',

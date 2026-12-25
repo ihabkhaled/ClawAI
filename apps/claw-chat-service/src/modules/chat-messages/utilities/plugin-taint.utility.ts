@@ -139,7 +139,10 @@ export function startsTainted(context: AssembledContext): boolean {
     hasItems(context.contextPackItems) ||
     hasItems(context.rememberedImages) ||
     (context.threadMessages ?? []).some(
-      (message) => message.role === 'ASSISTANT' && usedOutsideText(message.metadata),
+      (message) =>
+        // A TOOL row is what an agent run read or did: a file, a page, a command's output.
+        message.role === 'TOOL' ||
+        (message.role === 'ASSISTANT' && usedOutsideText(message.metadata)),
     )
   );
 }

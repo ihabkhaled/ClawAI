@@ -1,4 +1,14 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Put } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
 import { CurrentUser } from '@claw/shared-auth';
 
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
@@ -12,6 +22,10 @@ import {
   type UpdateOrganizationPolicyDto,
   updateOrganizationPolicySchema,
 } from '../dto/organization-policy.dto';
+import {
+  type EffectivePolicyQueryDto,
+  effectivePolicyQuerySchema,
+} from '../dto/effective-policy-query.dto';
 import { OrganizationMembershipService } from '../services/organization-membership.service';
 import { OrganizationPolicyService } from '../services/organization-policy.service';
 import type { Organization, OrganizationMember } from '../../../generated/prisma';
@@ -68,8 +82,13 @@ export class FleetController {
    * cannot loosen a stricter one.
    */
   @Get('policy/effective')
-  async effectivePolicy(@CurrentUser() user: AuthenticatedUser): Promise<EffectivePolicy> {
-    return this.policies.effectiveForUser(user.id);
+  async effectivePolicy(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query(new ZodValidationPipe(effectivePolicyQuerySchema)) query: EffectivePolicyQueryDto = {},
+  ): Promise<EffectivePolicy> {
+    return this.policies.effectiveForUser(user.id, {
+      desktopScreen: query.capabilities === 'desktop-screen',
+    });
   }
 
   @Get(':id/policy')

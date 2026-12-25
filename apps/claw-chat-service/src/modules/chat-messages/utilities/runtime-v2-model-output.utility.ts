@@ -9,6 +9,7 @@ import {
   RUNTIME_V2_INTENT_CORRECTION_ATTEMPTS,
   RUNTIME_V2_INTENT_CORRECTION_INSTRUCTION,
   RUNTIME_V2_MODEL_INSTRUCTION,
+  RUNTIME_V2_NO_TOOLS_INSTRUCTION,
   RUNTIME_V2_OFFER_PATTERN,
   RUNTIME_V2_REPAIR_INSTRUCTION,
   RUNTIME_V2_REPORT_LEAD_IN_PATTERNS,
@@ -56,6 +57,7 @@ export function buildRuntimeV2ModelInstruction(
   definitions: readonly ToolDefinitionDto[],
   sentNatively = false,
 ): string {
+  if (definitions.length === 0) return RUNTIME_V2_NO_TOOLS_INSTRUCTION;
   const deferred = deferredCatalogInstruction(definitions);
   return [
     RUNTIME_V2_MODEL_INSTRUCTION,

@@ -22,6 +22,9 @@ export type UserMessageMetadata = {
   workspaceContext?: string;
   /** Runtime V2 start only: the run may use read tools only. Absent means unrestricted; never stored as false. */
   readOnly?: true;
+  /** Runtime V2 start only: a plain question, which gets what a chat turn gets. */
+  chatTurn?: true;
+  approvalCards?: true;
   /** The language the app was shown in when this was sent; the answer uses it when the words show none. */
   appLanguage?: string;
   fileIds?: string[];

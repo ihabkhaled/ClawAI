@@ -1099,4 +1099,62 @@ describe('Runtime V2 Redis Lua authority', () => {
     });
     expect(viaMessage.runId).toBe(start.runId);
   });
+
+  // A read-only run with no tool: the Lua keeps the catalog as the string it was given, so `[]` stays a list.
+  it('stores, binds and claims a run with an empty tool catalog', async () => {
+    const input = {
+      ownerId,
+      messageId: 'runtime_e2e_message_20',
+      request: {
+        ...request,
+        clientRequestId: 'runtime_e2e_request_20',
+        idempotencyKey: 'runtime_e2e_start_key20',
+        toolDefinitions: [],
+        toolCatalogHash: runtimeV2Sha256(JSON.stringify([])),
+        readOnly: true,
+      },
+      ttlSeconds: 60,
+    };
+    const start = await store.start(input);
+    const family = runtimeV2KeyFamily(start.runId);
+    for (const key of [
+      family.state,
+      family.events,
+      family.acknowledgements,
+      family.invocations,
+      family.results,
+      family.steering,
+      family.steeringData,
+      runtimeV2MessageKey(input.messageId),
+      runtimeV2StartKey(ownerId, input.request.idempotencyKey),
+      runtimeV2ClientRequestKey(ownerId, input.request.clientRequestId),
+    ]) {
+      cleanupKeys.add(key);
+    }
+    const routed = {
+      messageId: input.messageId,
+      threadId,
+      provider: input.request.provider,
+      model: input.request.model,
+      ttlSeconds: 60,
+    };
+
+    const bound = await store.resolveMessageBinding(routed);
+    expect(bound.toolDefinitions).toEqual([]);
+    const reconnected = await store.resolveBinding({
+      ownerId,
+      threadId,
+      runId: start.runId,
+      generation: start.generation,
+      ttlSeconds: 60,
+    });
+    expect(reconnected.toolDefinitions).toEqual([]);
+    const claim = await store.claimRouted({
+      ...bound,
+      deliveryId: 'runtime_e2e_delivery20',
+      messageId: input.messageId,
+    });
+    expect(claim.claimed).toBe(true);
+    expect(await store.start(input)).toEqual({ ...start, replayed: true });
+  });
 });

@@ -23,6 +23,7 @@ import type { MessageRoutedData } from '../types/execution.types';
 import type {
   SurfaceFileTurnAnswer,
   SurfaceFileTurnRequest,
+  SurfaceTurnReader,
 } from '../types/surface-file-turn.types';
 import { readPasswords } from '../utilities/archive-password.utility';
 import { askedForAPassword, lastArchiveResult } from '../utilities/archive-turn.utility';
@@ -80,7 +81,7 @@ export class SurfaceFileTurnManager {
       metadata,
     } as unknown as ChatMessage;
     const window = [...before, draft];
-    const turnIntent = await this.read(send, window, draft);
+    const turnIntent = await this.readIntent(send, window, draft);
     const isFileWork = await this.fileTurn.claims({
       userId: send.userId,
       threadId: send.threadId ?? '',
@@ -99,8 +100,9 @@ export class SurfaceFileTurnManager {
     );
   }
 
-  private async read(
-    send: SurfaceFileTurnRequest,
+  /** Routing's reading of a turn that was not routed as a chat message (a surface send, an agent chat run). */
+  async readIntent(
+    send: SurfaceTurnReader,
     window: readonly ChatMessage[],
     draft: ChatMessage,
   ): Promise<TurnIntentPayload | undefined> {

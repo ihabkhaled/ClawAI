@@ -129,15 +129,21 @@ import { ZeroRetentionMarkerStore } from './repositories/zero-retention-marker.s
 import { TurnClientStore } from './repositories/turn-client.store';
 import { PastedLinkAbuseService } from './services/pasted-link-abuse.service';
 import { ZeroRetentionRepository } from './repositories/zero-retention.repository';
+import { ZeroRetentionRunStore } from './repositories/zero-retention-run.store';
 import { ZeroRetentionService } from './services/zero-retention.service';
+import { ZeroRetentionPreviewService } from './services/zero-retention-preview.service';
 import { RuntimeV2AccessService } from './services/runtime-v2-access.service';
 import { RuntimeV2RunService } from './services/runtime-v2-run.service';
 import { RuntimeV2StreamService } from './services/runtime-v2-stream.service';
 import { RuntimeV2CommandController } from './controllers/runtime-v2-command.controller';
 import { RuntimeV2CommandService } from './services/runtime-v2-command.service';
 import { RuntimeV2RunStopService } from './services/runtime-v2-run-stop.service';
+import { RuntimeV2InputLimitService } from './services/runtime-v2-input-limit.service';
 import { RuntimeV2ToolLaneService } from './services/runtime-v2-tool-lane.service';
 import { RuntimeV2LoopManager } from './managers/runtime-v2-loop.manager';
+import { RuntimeV2ResearchManager } from './managers/runtime-v2-research.manager';
+import { RuntimeV2ChatTurnManager } from './managers/runtime-v2-chat-turn.manager';
+import { RUNTIME_V2_RESEARCH_RUNNER } from './constants/runtime-v2-research.constants';
 import { RuntimeV2ToolCatalogController } from './controllers/runtime-v2-tool-catalog.controller';
 import { RuntimeV2ToolCatalogService } from './services/runtime-v2-tool-catalog.service';
 import { RuntimeV2StepUsageStore } from './repositories/runtime-v2-step-usage.store';
@@ -361,14 +367,20 @@ import { FileDeleteAnswerService } from '../file-turn/services/file-delete-answe
     TurnClientStore,
     PastedLinkAbuseService,
     ZeroRetentionRepository,
+    ZeroRetentionRunStore,
     ZeroRetentionService,
+    ZeroRetentionPreviewService,
     RuntimeV2AccessService,
     RuntimeV2RunService,
     RuntimeV2StreamService,
     RuntimeV2CommandService,
     RuntimeV2RunStopService,
+    RuntimeV2InputLimitService,
     RuntimeV2ToolLaneService,
     RuntimeV2LoopManager,
+    RuntimeV2ResearchManager,
+    RuntimeV2ChatTurnManager,
+    { provide: RUNTIME_V2_RESEARCH_RUNNER, useExisting: ChatMessagesService },
     RuntimeV2ToolCatalogStore,
     RuntimeV2StepUsageStore,
     RuntimeV2ToolCatalogService,

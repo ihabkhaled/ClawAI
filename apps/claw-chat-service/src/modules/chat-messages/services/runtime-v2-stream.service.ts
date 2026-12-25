@@ -15,6 +15,7 @@ import {
 import { RuntimeV2Store } from '../repositories/runtime-v2.store';
 import type { RuntimeV2RawStreamQuery } from '../types/runtime-v2-stream.types';
 import { ChatStreamService } from './chat-stream.service';
+import { ZeroRetentionPreviewService } from './zero-retention-preview.service';
 
 @Injectable()
 export class RuntimeV2StreamService {
@@ -23,6 +24,7 @@ export class RuntimeV2StreamService {
   constructor(
     private readonly store: RuntimeV2Store,
     private readonly chatStream: ChatStreamService,
+    private readonly previews: ZeroRetentionPreviewService,
   ) {}
 
   /**
@@ -106,11 +108,27 @@ export class RuntimeV2StreamService {
       consecutiveFailures = 0;
       for (const event of page.events) {
         cursor = event.sequence;
-        yield event;
+        yield await this.withHeldPreview(event);
       }
       if (page.terminal) return;
       await this.waitForNextPoll(expiresAtEpochSeconds);
     }
+  }
+
+  /** A private run's question left the arguments out of the journal; they are added here, on the way to its owner. */
+  private async withHeldPreview(event: RuntimeEventDto): Promise<RuntimeEventDto> {
+    const { previewHeld, ...payload } = event.payload ?? {};
+    if (previewHeld !== true) return event;
+    const requestId = payload['requestId'];
+    let argsPreview: string | null = null;
+    try {
+      if (typeof requestId === 'string') argsPreview = await this.previews.read(requestId);
+    } catch {
+      this.logger.warn(
+        'A held approval preview could not be read; the question goes out without it',
+      );
+    }
+    return { ...event, payload: { ...payload, argsPreview: argsPreview ?? '' } };
   }
 
   private leaseExpired(expiresAtEpochSeconds: number | undefined): boolean {

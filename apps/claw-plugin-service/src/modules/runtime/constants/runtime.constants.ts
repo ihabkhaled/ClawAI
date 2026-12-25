@@ -15,6 +15,8 @@ export const TOOL_ARGUMENT_LIMITS: ValidationLimits = {
 export const ARGS_PREVIEW_MAX = 512;
 export const ARGS_PREVIEW_STRING_MAX = 120;
 export const ARGS_PREVIEW_MAX_DEPTH = 6;
+// invariant(security): list items a consent card shows; the rest is counted on the card, never dropped silently.
+export const ARGS_PREVIEW_MAX_ITEMS = 10;
 export const REDACTED = '[redacted]';
 export const SENSITIVE_KEY_PATTERN = /pass|secret|token|key|auth|credential|cookie|session/i;
 export const LONG_TOKEN_PATTERN = /[A-Za-z0-9_-]{32,}/g;

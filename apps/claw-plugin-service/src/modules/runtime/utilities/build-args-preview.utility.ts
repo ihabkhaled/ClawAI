@@ -5,6 +5,7 @@ import { canonicalJson } from '../../catalog/utilities/compute-manifest-hash.uti
 import {
   ARGS_PREVIEW_MAX,
   ARGS_PREVIEW_MAX_DEPTH,
+  ARGS_PREVIEW_MAX_ITEMS,
   ARGS_PREVIEW_STRING_MAX,
   LONG_TOKEN_PATTERN,
   REDACTED,
@@ -25,8 +26,13 @@ function redactValue(key: string, value: unknown, depth: number): unknown {
       ? `${scrubbed.slice(0, ARGS_PREVIEW_STRING_MAX)}…`
       : scrubbed;
   }
-  if (Array.isArray(value))
-    return value.slice(0, 10).map((item) => redactValue('', item, depth + 1));
+  if (Array.isArray(value)) {
+    const shown = value
+      .slice(0, ARGS_PREVIEW_MAX_ITEMS)
+      .map((item) => redactValue('', item, depth + 1));
+    const left = value.length - shown.length;
+    return left > 0 ? [...shown, `… +${String(left)}`] : shown;
+  }
   return isPlainRecord(value)
     ? Object.fromEntries(
         Object.entries(value).map(([name, child]) => [name, redactValue(name, child, depth + 1)]),
@@ -36,8 +42,8 @@ function redactValue(key: string, value: unknown, depth: number): unknown {
 
 /**
  * A short, scrubbed view of the arguments for the consent question the user is asked: values under
- * secret-looking keys and long token-like strings are replaced, long strings and lists are cut,
- * and the whole thing is capped at 512 characters. It IS kept for a while: the consent request row stores it (empty
+ * secret-looking keys and long token-like strings are replaced, long strings and lists are cut with a
+ * mark that says so, and the whole thing is capped at 512 characters. It IS kept for a while: the consent request row stores it (empty
  * for a zero-retention turn) until the sweep removes the request, and chat-service sends it on the stream, where the
  * bus keeps a replay copy for its replay window. The redaction only knows secret-looking key names and long tokens,
  * so a short password in a plain value passes: treat the preview as data the user typed.

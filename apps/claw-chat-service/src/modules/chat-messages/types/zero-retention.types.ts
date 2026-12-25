@@ -33,3 +33,15 @@ export interface ZeroRetentionRedisPort {
   get(key: string): Promise<string | null>;
   set(key: string, value: string, ttlSeconds?: number): Promise<void>;
 }
+
+/** A private run that is not yet known to be clean. Identifiers only. */
+export interface ZeroRetentionOpenRun {
+  readonly runId: string;
+  readonly threadId: string;
+}
+
+/** The slice of `RedisService` the store of open private runs uses. */
+export interface ZeroRetentionRunRedisPort extends ZeroRetentionRedisPort {
+  del(key: string): Promise<void>;
+  evalFailFast(script: string, keys: readonly string[], args: readonly string[]): Promise<unknown>;
+}

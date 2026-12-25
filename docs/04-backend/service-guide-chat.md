@@ -1309,6 +1309,8 @@ The composer uploads a mask PNG as a file (`purpose: IMAGE_MASK`, so it is not l
 
 ## Runtime V2 native tool calling (ADR-129, 2026-09-30)
 
+Runs with web research or with no tools at all: [Runtime V2 cases](service-guide-chat-runtime-v2-cases.md).
+
 - Every agent turn now passes its admitted tools as `executionOptions.toolCatalog`
   (`runtimeV2TurnExecutionOptions`). The provider layer offers them natively or
   drops them: lane off, provider without native tools, or over

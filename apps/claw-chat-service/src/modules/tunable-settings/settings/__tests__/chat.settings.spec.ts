@@ -43,6 +43,8 @@ describe('chat settings registry', () => {
     ['platformToolsPerTurn', 40],
     ['platformCandidatesCacheSeconds', 30],
     ['platformConnectMaxWaitMinutes', 12],
+    // PLUGIN_CONSENT_MAX_WAIT_MS = 150_000
+    ['pluginApprovalMaxWaitSeconds', 150],
     ['platformPausesPerUser', 3],
     ['platformPausesPerReplica', 20],
     // MEDIA_TOOL_MAX_CALLS_PER_ANSWER = 2
@@ -141,6 +143,7 @@ describe('chat settings registry', () => {
     ['platformToolsPerTurn', 1, 64, 1, 'tools'],
     ['platformCandidatesCacheSeconds', 0, 300, 5, 'seconds'],
     ['platformConnectMaxWaitMinutes', 1, 65, 1, 'minutes'],
+    ['pluginApprovalMaxWaitSeconds', 15, 150, 5, 'seconds'],
     ['platformPausesPerUser', 1, 20, 1, 'pauses'],
     ['platformPausesPerReplica', 1, 45, 1, 'pauses'],
     ['mediaToolCallsPerAnswer', 0, 10, 1, 'calls'],
@@ -196,7 +199,7 @@ describe('chat settings registry', () => {
 
   it('keeps every key under the chat scope with a unit, description, group and appliesAt', () => {
     expect(chatSettingsRegistry.scope).toBe('chat');
-    expect(chatSettingsRegistry.definitions).toHaveLength(86);
+    expect(chatSettingsRegistry.definitions).toHaveLength(87);
     for (const definition of chatSettingsRegistry.definitions) {
       expect(definition.key.startsWith('chat.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -311,6 +314,8 @@ describe('chat settings registry', () => {
     ['platformCandidatesCacheSeconds', 301],
     ['platformConnectMaxWaitMinutes', 0],
     ['platformConnectMaxWaitMinutes', 66],
+    ['pluginApprovalMaxWaitSeconds', 14],
+    ['pluginApprovalMaxWaitSeconds', 151],
     ['platformPausesPerUser', 0],
     ['platformPausesPerUser', 21],
     ['platformPausesPerReplica', 0],
@@ -393,6 +398,7 @@ describe('chat settings registry', () => {
       'chat.platformPausesPerReplica',
       'chat.platformPausesPerUser',
       'chat.platformToolsPerTurn',
+      'chat.pluginApprovalMaxWaitSeconds',
       'chat.pluginCallCorrectionsPerTurn',
       'chat.pluginCallsPerTurn',
       'chat.projectWriterMaxRounds',

@@ -53,6 +53,17 @@ export const runtimeV2ToolRequestSchema = z
 // Stating the loop — one call, then you are asked again with the result — is
 // what makes one-per-turn the obviously correct move rather than a restriction
 // to work around.
+/** A read-only run with no tool: a plain question, a helper call or an untrusted workspace. */
+export const RUNTIME_V2_NO_TOOLS_INSTRUCTION = [
+  'You are answering through ClawAI. This run has no tools: you cannot read, list, search, change or run anything.',
+  'Answer the user directly in plain text, from the request, the conversation and any material given with it.',
+  'Never write a tool request. If the answer needs something you were not given, say so.',
+].join(' ');
+
+/** Asked once when a model with no tool wrote a tool request anyway. */
+export const RUNTIME_V2_NO_TOOLS_REPAIR_INSTRUCTION =
+  'Your previous reply was a tool request. This run has no tools, so nothing was executed. Reply with the final answer in plain text and no JSON.';
+
 export const RUNTIME_V2_MODEL_INSTRUCTION = [
   'You are operating through ClawAI Runtime Protocol 2.0.',
   'This is a multi-turn loop: request ONE tool, ClawAI executes it, and you are called again with the result.',
