@@ -278,10 +278,10 @@ export async function runHeal(config, { box = runInBox, ready = prepareBoxes } =
         claimToken: fix.claimToken,
         outcome: outcome.status,
         testsPassed: result.checked.code === 0,
-        summary: `${problems.join('; ')}\n${result.agent.output.slice(-SUMMARY_MAX)}`.slice(
-          0,
-          SUMMARY_MAX,
-        ),
+        summary: [problems.join('; '), result.agent.output.slice(-SUMMARY_MAX)]
+          .filter(Boolean)
+          .join('\n')
+          .slice(0, SUMMARY_MAX),
         changedFiles: result.changed.filter((path) => REPORTABLE.test(path)).slice(0, FILES_MAX),
       });
       return { ...outcome, state: answer.state };

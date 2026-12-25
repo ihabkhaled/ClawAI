@@ -56,6 +56,17 @@ describe('IncidentSanitizerService (ADV-097 to ADV-155)', () => {
     });
   });
 
+  it('keeps the frame lines a repair is found by, as the extension words them', () => {
+    const message = 'class=TypeError step=tool-run';
+    const logTail = [
+      'at RuntimeRunService.start 120:17',
+      'at async Tracker.observe 88:5',
+      'at Object.<anonymous> 40211:12',
+    ].join('\n');
+
+    expect(clean(message, logTail)).toMatchObject({ message, logTail, quarantineReason: null });
+  });
+
   describe('a longer run never skips the redaction', () => {
     const digitsOf = (text: string): string => text.replaceAll(/\P{Nd}/gu, '');
 

@@ -33,6 +33,22 @@ back. **What actually spends is the ClawAI account.** The per-run cap is checked
 the runner limits the number of calls and fixes the model, but the hard stop is the account: use a **dedicated test
 account with a small balance**, never an admin.
 
+## What switching on changes on production
+
+Checked 2026-12-25 from outside: `GET https://claw-ai.co/api/v1/incidents/mine` answers 502, so the service is **off**.
+Going live changes these things and nothing else. Steps 0 to 2 are reversible; a sent report is kept up to
+`incident.eventRetentionDays`.
+
+| Step                                                                          | What changes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Money                                         |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Turn the service on ([runbook-incident-service](runbook-incident-service.md)) | `.env` gains `PG_INCIDENT_PASSWORD`, `INCIDENT_DATABASE_URL`, `INCIDENT_SERVICE_URL`, `CLAW_INCIDENT_SERVICE=true`. New containers `claw-pg-incident` and `claw-incident-service` (768 MB limit) and the volume `pg-incident-data`. The certificate may need re-issuing. The deploy builds the service, runs its migrations and recreates health-service. `/api/v1/incidents` answers 401 instead of 502, the status page and Prometheus (`claw-incident`) watch it, and the backup job includes its database from then on. Every switch is still OFF | none                                          |
+| Enrol and set limits (steps 2 and 3)                                          | One row per setting in the service's database, each in its audit log. No user-visible change                                                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                          |
+| Open intake (step 4)                                                          | Only the enrolled accounts can register a key and send reports; only they are stored                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | none                                          |
+| Runner secret (step 5)                                                        | `.env` gains `INCIDENT_HEAL_TOKEN`; the container is recreated; the runner routes answer it (still 404 at the edge)                                                                                                                                                                                                                                                                                                                                                                                                                                   | none                                          |
+| `repair_jobs` ON (step 6)                                                     | Fix requests are proposed when a runner asks. Nothing runs on the server: a person starts the runner on their own computer                                                                                                                                                                                                                                                                                                                                                                                                                            | reserved per claim; spent by the test account |
+
+Not changed: no other service's behaviour, no other user, no code, no git repository. No report starts anything.
+
 ## Go live, for our own test accounts only
 
 Do the steps in this order; each one has a check. Nothing before step 6 can spend money. The switches and the
@@ -233,6 +249,9 @@ by itself and the next start removes it. A runner that breaks but lives reports 
   service images, both nginx routes, the real headless command in the repair image and a **stand-in model** (receive,
   group, claim, fix, tests in a clean container, review, switch off). A run with a real model, the SSH tunnel and the
   production deploy have not happened.
+- Frame lines (`log_tail`) are stored only when the report's `consent_category` is `DIAGNOSTICS_WITH_LOG_TAIL`; under
+  `DIAGNOSTICS` the server drops them and marks the row `LOG_TAIL_DROPPED`. An extension release that adds frames must
+  send that category.
 - The extension reports codes, tool names and counts, not messages, so a real request gives the agent little to go on.
   Expect many honest "cannot reproduce" results.
 - Cleaning is by pattern. A secret of an unknown shape, a person's name in plain words, a phone number without `+` and a

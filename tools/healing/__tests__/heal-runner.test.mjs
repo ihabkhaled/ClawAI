@@ -135,6 +135,11 @@ describe('a repair run', { skip: hasDocker ? false : `docker or ${IMAGE} is miss
     assert.deepEqual(outcome.problems, []);
     assert.equal(outcome.status, 'PREPARED');
     assert.equal(head(), start, 'the repository was not touched');
+    assert.match(
+      sent().summary,
+      /^\S/,
+      'a clean result has no empty first line in the review list',
+    );
     assert.equal(existsSync(join(work, 'src')), false);
     const patch = readFileSync(outcome.patchPath, 'utf8');
     assert.match(patch, /\+export const fixed = true;/);
