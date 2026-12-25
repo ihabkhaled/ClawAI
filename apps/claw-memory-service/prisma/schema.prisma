@@ -30,6 +30,12 @@ enum MemorySource {
   IMPORTED
 }
 
+/// Whether the text of a memory was the user's own words or came from outside. No value: not known.
+enum MemoryTextOrigin {
+  OWN
+  OUTSIDE
+}
+
 enum MemorySensitivity {
   NORMAL
   SENSITIVE
@@ -105,6 +111,7 @@ model MemoryRecord {
   confidence      Float             @default(1.0)
   source          MemorySource      @default(USER_MANUAL)
   sensitivity     MemorySensitivity @default(NORMAL)
+  textOrigin      MemoryTextOrigin? @map("text_origin")
   retentionPolicy MemoryRetention   @default(PERMANENT) @map("retention_policy")
   expiresAt       DateTime?         @map("expires_at")
   pinned          Boolean           @default(false)
@@ -136,6 +143,7 @@ model MemorySuggestion {
   sourceMessageId   String?                @map("source_message_id")
   confidence        Float
   sensitivity       MemorySensitivity      @default(NORMAL)
+  textOrigin        MemoryTextOrigin?      @map("text_origin")
   reason            String?
   status            MemorySuggestionStatus @default(PENDING)
   decidedAt         DateTime?              @map("decided_at")

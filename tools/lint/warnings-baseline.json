@@ -441,12 +441,6 @@
     "apps/claw-memory-service/src/modules/health/services/__tests__/health.service.spec.ts": {
       "sort-imports": 1
     },
-    "apps/claw-memory-service/src/modules/memory-suggestions/repositories/memory-suggestion.repository.ts": {
-      "unicorn/prefer-ternary": 1
-    },
-    "apps/claw-memory-service/src/modules/memory/__tests__/memory.service.spec.ts": {
-      "@typescript-eslint/prefer-nullish-coalescing": 1
-    },
     "apps/claw-ollama-service/src/app/config/app.config.ts": {
       "@typescript-eslint/prefer-nullish-coalescing": 1
     },

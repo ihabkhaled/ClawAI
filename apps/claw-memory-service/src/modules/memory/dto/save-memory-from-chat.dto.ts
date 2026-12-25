@@ -10,6 +10,8 @@ export const saveMemoryFromChatSchema = z.object({
   sourceThreadId: z.string().min(1).max(255),
   /** The user message that asked; the idempotency key. */
   sourceMessageId: z.string().min(1).max(255),
+  /** Whether the saved text holds text from outside. An older chat-service does not send it: not known. */
+  outsideText: z.boolean().optional(),
 });
 
 export type SaveMemoryFromChatDto = z.infer<typeof saveMemoryFromChatSchema>;

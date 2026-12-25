@@ -22,9 +22,7 @@ function makeStub<T extends object>(): T {
   const cache: Record<string | symbol, Mock> = {};
   return new Proxy({} as T, {
     get: (_target, prop) => {
-      if (!cache[prop]) {
-        cache[prop] = vi.fn();
-      }
+      cache[prop] ??= vi.fn();
       return cache[prop];
     },
   });
@@ -38,6 +36,7 @@ function buildMemoryRecord(overrides: Partial<MemoryRecord> = {}): MemoryRecord 
     content: 'Pretend memory content',
     sourceThreadId: null,
     sourceMessageId: null,
+    textOrigin: null,
     isEnabled: true,
     scope: MemoryScope.USER,
     scopeRef: null,

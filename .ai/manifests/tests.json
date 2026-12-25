@@ -34,7 +34,7 @@
     },
     "@claw/shared-types": {
       "runner": "vitest",
-      "testFiles": 17
+      "testFiles": 18
     },
     "@claw/shared-utilities": {
       "runner": "vitest",
@@ -102,7 +102,7 @@
     },
     "claw-memory-service": {
       "runner": "vitest",
-      "testFiles": 43
+      "testFiles": 44
     },
     "claw-ollama-service": {
       "runner": "vitest",
@@ -146,5 +146,5 @@
     }
   },
   "generated": true,
-  "total": 5586
+  "total": 5588
 }

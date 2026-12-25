@@ -15764,7 +15764,7 @@
       },
       "@claw/shared-types": {
         "runner": "vitest",
-        "testFiles": 17
+        "testFiles": 18
       },
       "@claw/shared-utilities": {
         "runner": "vitest",
@@ -15832,7 +15832,7 @@
       },
       "claw-memory-service": {
         "runner": "vitest",
-        "testFiles": 43
+        "testFiles": 44
       },
       "claw-ollama-service": {
         "runner": "vitest",
@@ -16952,7 +16952,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5586,
+    "totalTestFiles": 5588,
     "workspaceCount": 36
   }
 }

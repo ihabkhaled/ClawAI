@@ -21,7 +21,7 @@ export class MemoryController {
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(createMemorySchema)) dto: CreateMemoryDto,
   ): Promise<MemoryRecord> {
-    return this.memoryService.createMemory(user.id, dto);
+    return this.memoryService.createFromUser(user.id, dto);
   }
 
   @Get()

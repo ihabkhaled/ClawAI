@@ -4,6 +4,7 @@ import type {
   MemoryScope,
   MemorySensitivity,
   MemorySource,
+  MemoryTextOrigin,
   MemoryType,
 } from '../../../generated/prisma';
 import type { MemorySort } from '../dto/list-memories-query.dto';
@@ -23,6 +24,7 @@ export interface CreateMemoryData {
   confidence?: number;
   source?: MemorySource;
   sensitivity?: MemorySensitivity;
+  textOrigin?: MemoryTextOrigin | null;
   retentionPolicy?: MemoryRetention;
   expiresAt?: Date;
   pinned?: boolean;
@@ -64,6 +66,7 @@ export interface CompletedTurn {
   messageId: string;
   userContent: string;
   assistantContent: string;
+  textOrigin: MemoryTextOrigin | null;
 }
 
 export interface MemoryFilters {

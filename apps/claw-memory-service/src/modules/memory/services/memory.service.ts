@@ -9,6 +9,7 @@ import {
   MemorySource,
   type MemorySuggestion,
   MemorySuggestionStatus,
+  MemoryTextOrigin,
 } from '../../../generated/prisma';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
 import { type PaginatedResult } from '../../../common/types';
@@ -35,6 +36,7 @@ import {
 } from '../types/memory.types';
 import { strictestSensitivity } from '../../../common/utilities/strictest-sensitivity.utility';
 import { type SaveMemoryFromChatDto } from '../dto/save-memory-from-chat.dto';
+import { textOriginOf } from '../utilities/text-origin.utility';
 
 @Injectable()
 export class MemoryService implements OnModuleInit {
@@ -58,17 +60,31 @@ export class MemoryService implements OnModuleInit {
     });
   }
 
-  async createMemory(userId: string, dto: CreateMemoryDto): Promise<MemoryRecord> {
+  /** A memory the user adds: their own words unless it is tied to a chat or labelled as made elsewhere. */
+  async createFromUser(userId: string, dto: CreateMemoryDto): Promise<MemoryRecord> {
+    const typed =
+      dto.sourceThreadId === undefined &&
+      dto.sourceMessageId === undefined &&
+      (dto.source ?? MemorySource.USER_MANUAL) === MemorySource.USER_MANUAL;
+    return this.createMemory(userId, dto, typed ? MemoryTextOrigin.OWN : null);
+  }
+
+  async createMemory(
+    userId: string,
+    dto: CreateMemoryDto,
+    textOrigin: MemoryTextOrigin | null = null,
+  ): Promise<MemoryRecord> {
     this.logger.log(`createMemory: type=${dto.type} userId=${userId} scope=${dto.scope ?? 'USER'}`);
     // The server always classifies. The client's value can only raise the label, and no
     // client field (sensitivity or source) switches masking off.
     const verdict = this.sensitivityManager.classify(dto.content);
     const sensitivity = strictestSensitivity(verdict.verdict, dto.sensitivity);
     if (sensitivity === MemorySensitivity.REDACTED) {
-      return this.createRedacted(userId, dto, verdict);
+      return this.createRedacted(userId, dto, verdict, textOrigin);
     }
     const memory = await this.createWithinLimit(userId, {
       ...this.toCreateData(userId, dto),
+      textOrigin,
       content: dto.content,
       sensitivity,
       provenanceJson: dto.provenanceJson,
@@ -93,9 +109,11 @@ export class MemoryService implements OnModuleInit {
     userId: string,
     dto: CreateMemoryDto,
     verdict: SensitivityVerdict,
+    textOrigin: MemoryTextOrigin | null,
   ): Promise<MemoryRecord> {
     const memory = await this.createWithinLimit(userId, {
       ...this.toCreateData(userId, dto),
+      textOrigin,
       content: verdict.redactedPreview ?? '[REDACTED]',
       sensitivity: MemorySensitivity.REDACTED,
       provenanceJson: {
@@ -152,13 +170,17 @@ export class MemoryService implements OnModuleInit {
       );
       return { memory: existing, created: false };
     }
-    const memory = await this.createMemory(dto.userId, {
-      type: dto.type,
-      content: dto.content,
-      sourceThreadId: dto.sourceThreadId,
-      sourceMessageId: dto.sourceMessageId,
-      source: MemorySource.USER_MANUAL,
-    });
+    const memory = await this.createMemory(
+      dto.userId,
+      {
+        type: dto.type,
+        content: dto.content,
+        sourceThreadId: dto.sourceThreadId,
+        sourceMessageId: dto.sourceMessageId,
+        source: MemorySource.USER_MANUAL,
+      },
+      textOriginOf(dto.outsideText),
+    );
     return { memory, created: true };
   }
 
@@ -368,6 +390,7 @@ export class MemoryService implements OnModuleInit {
       messageId,
       userContent: (payload['userContent'] as string | undefined) ?? '',
       assistantContent,
+      textOrigin: textOriginOf(payload['outsideText']),
     };
   }
 
@@ -400,6 +423,7 @@ export class MemoryService implements OnModuleInit {
       reason: sensitivity.reason ?? memory.reason ?? null,
       sourceThreadId: threadId,
       sourceMessageId: messageId,
+      textOrigin: turn.textOrigin,
     });
     void this.rabbitMQService.publish(EventPattern.MEMORY_SUGGESTED, {
       suggestionId: suggestion.id,
@@ -451,6 +475,7 @@ export class MemoryService implements OnModuleInit {
       sourceMessageId: suggestion.sourceMessageId ?? undefined,
       source: MemorySource.AI_EXTRACTED,
       sensitivity: suggestion.sensitivity,
+      textOrigin: suggestion.textOrigin,
       confidence: suggestion.confidence,
       provenanceJson: { suggestionId: suggestion.id, autoApproved: true },
     });

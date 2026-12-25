@@ -8,6 +8,7 @@ import {
   type ContextPackItemType as SharedContextPackItemType,
   type MemoryScope as SharedMemoryScope,
   type MemorySensitivity as SharedMemorySensitivity,
+  type MemoryTextOrigin as SharedMemoryTextOrigin,
   type MemoryType as SharedMemoryType,
 } from '@claw/shared-types';
 import {
@@ -310,6 +311,7 @@ export class MemoryRetrievalService {
       sensitivity: memory.sensitivity as SharedMemorySensitivity,
       sourceThreadId: memory.sourceThreadId,
       sourceMessageId: memory.sourceMessageId,
+      textOrigin: memory.textOrigin as SharedMemoryTextOrigin | null,
     };
   }
 

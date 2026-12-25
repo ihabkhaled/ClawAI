@@ -184,3 +184,20 @@ Retry behaviour: batches of 500 ids (packs 100) with an `id IN (...) AND userId`
 user. Any error, and reaching the 2,000-turn cap, throws; RabbitMQ retries 3 times (5, 10, 15 s) then dead-letters, and the
 +1h and +24h rounds repeat the work. A run with nothing left reads and deletes nothing and succeeds. The log line carries the
 event id, round and counts, never the account id.
+
+## Where a memory's text came from (2026-12-25)
+
+`textOrigin` on `memory_records` and `memory_suggestions`: `OUTSIDE`, `OWN` or empty (not known). It is set by the server
+only and is returned with a retrieved memory. An edit does not change it.
+
+| How the memory was made                                             | `textOrigin`                                                   |
+| ------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Added by the user, not tied to a chat                               | `OWN`                                                          |
+| Saved from a chat, or extracted after a turn                        | from the sender's `outsideText` yes or no; empty when not sent |
+| Approved or auto-approved suggestion                                | the suggestion's                                               |
+| Imported, automation preference, any other write, every earlier row | empty                                                          |
+
+- Deploy: the column is nullable and the field optional, so old and new chat and memory services work together.
+- Not yet: chat-service does not send `outsideText` or read `textOrigin`, so nothing changes for a user today.
+- Earlier rows stay empty; they leave only when the user deletes them or the account.
+- Context pack items and remembered images store no origin yet.

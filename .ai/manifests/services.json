@@ -514,7 +514,7 @@
         "MemoryUsage",
         "WorkspaceObjectEmbedding"
       ],
-      "testFiles": 43,
+      "testFiles": 44,
       "testRunner": "vitest"
     },
     {

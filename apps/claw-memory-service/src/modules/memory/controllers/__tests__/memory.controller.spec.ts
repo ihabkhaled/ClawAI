@@ -6,7 +6,7 @@ import { MemoryService } from '../../services/memory.service';
 describe('MemoryController', () => {
   let controller: MemoryController;
   let serviceMock: {
-    createMemory: Mock;
+    createFromUser: Mock;
     getMemories: Mock;
     getMemory: Mock;
     updateMemory: Mock;
@@ -16,7 +16,7 @@ describe('MemoryController', () => {
 
   beforeEach(async () => {
     serviceMock = {
-      createMemory: vi.fn(),
+      createFromUser: vi.fn(),
       getMemories: vi.fn(),
       getMemory: vi.fn(),
       updateMemory: vi.fn(),
@@ -33,9 +33,9 @@ describe('MemoryController', () => {
   const user = { id: 'u1', email: 'a@b', role: 'OPERATOR' };
 
   it('create forwards user.id and dto', async () => {
-    serviceMock.createMemory.mockResolvedValue({ id: 'm1' });
+    serviceMock.createFromUser.mockResolvedValue({ id: 'm1' });
     await controller.create(user as never, { content: 'x', type: 'FACT' } as never);
-    expect(serviceMock.createMemory).toHaveBeenCalledWith('u1', { content: 'x', type: 'FACT' });
+    expect(serviceMock.createFromUser).toHaveBeenCalledWith('u1', { content: 'x', type: 'FACT' });
   });
 
   it('findAll forwards user.id and query', async () => {

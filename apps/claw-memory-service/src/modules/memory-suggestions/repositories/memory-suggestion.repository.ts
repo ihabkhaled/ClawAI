@@ -26,6 +26,7 @@ export class MemorySuggestionRepository {
         reason: data.reason ?? null,
         sourceThreadId: data.sourceThreadId ?? null,
         sourceMessageId: data.sourceMessageId ?? null,
+        textOrigin: data.textOrigin ?? null,
       },
     });
   }
@@ -53,10 +54,9 @@ export class MemorySuggestionRepository {
   }
 
   async findByIds(ids: string[]): Promise<MemorySuggestion[]> {
-    if (ids.length === 0) {
-      return [];
-    }
-    return this.prisma.memorySuggestion.findMany({ where: { id: { in: ids } } });
+    return ids.length === 0
+      ? []
+      : this.prisma.memorySuggestion.findMany({ where: { id: { in: ids } } });
   }
 
   async decide(id: string, data: DecideSuggestionData): Promise<MemorySuggestion> {

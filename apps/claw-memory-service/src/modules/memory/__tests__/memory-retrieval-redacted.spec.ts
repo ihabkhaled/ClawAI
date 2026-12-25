@@ -49,3 +49,33 @@ describe('MemoryRetrievalService — REDACTED memories (owner bug 5)', () => {
     expect(content).not.toContain('AKIA1234567890ABCDEF');
   });
 });
+
+describe('MemoryRetrievalService — where the text came from', () => {
+  it.each(['OUTSIDE', 'OWN', null])('returns a memory stored as %s with it', async (textOrigin) => {
+    const bundle = await service([
+      {
+        id: 'm1',
+        type: MemoryType.FACT,
+        content: 'The office opens at nine.',
+        sensitivity: MemorySensitivity.NORMAL,
+        textOrigin,
+        pinned: true,
+        scope: 'USER',
+        scopeRef: null,
+        qualityScore: 0.5,
+        priority: 50,
+        updatedAt: new Date(),
+        createdAt: new Date(),
+      },
+    ]).retrieve({
+      userId: 'u1',
+      intent: 'office',
+      attachedPackIds: [],
+      attachedMemoryIds: [],
+      tokenBudget: 4096,
+      includeMemory: true,
+      includeContext: false,
+    } as never);
+    expect(bundle.memories[0]).toMatchObject({ textOrigin });
+  });
+});

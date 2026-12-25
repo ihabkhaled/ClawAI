@@ -2,6 +2,7 @@ import {
   type ContextPackItemType,
   type MemoryScope,
   type MemorySensitivity,
+  type MemoryTextOrigin,
   type MemoryType,
   type RetrievalReason,
 } from '../enums';
@@ -17,6 +18,8 @@ export type RetrievalMemoryItem = {
   sensitivity: MemorySensitivity;
   sourceThreadId: string | null;
   sourceMessageId: string | null;
+  /** Where the memory's text came from. Absent or null: not known. */
+  textOrigin?: MemoryTextOrigin | null;
 };
 
 export type RetrievalPackItem = {

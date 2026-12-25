@@ -214,3 +214,8 @@ monthly usage limit, apart from a used-up token window.
 
 Since 2026-12-25 `AdminUserPlanOverview` may carry `terms` (`AdminUserPlanTerms`): what the price version a user is on gives each
 month, credit and money limit, in micro-USD as text. It is for admin screens only; a user never receives the money limit.
+
+## Where a memory's text came from (2026-12-25)
+
+`MemoryTextOrigin` (`enums/memory-text-origin.enum.ts`): `OWN` is the user's own words, `OUTSIDE` is text from a file, page or
+app. `RetrievalMemoryItem.textOrigin` is optional; absent or null means not known, which is not the same as `OWN`.

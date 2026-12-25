@@ -1,6 +1,7 @@
 import type {
   MemorySensitivity,
   MemorySuggestionStatus,
+  MemoryTextOrigin,
   MemoryType,
 } from '../../../generated/prisma';
 
@@ -13,6 +14,7 @@ export type CreateSuggestionData = {
   reason?: string | null;
   sourceThreadId?: string | null;
   sourceMessageId?: string | null;
+  textOrigin?: MemoryTextOrigin | null;
 };
 
 export type SuggestionFilters = {

@@ -37,6 +37,7 @@ function record(overrides: Partial<MemoryRecord> = {}): MemoryRecord {
     content: 'old',
     sourceThreadId: null,
     sourceMessageId: null,
+    textOrigin: null,
     isEnabled: true,
     scope: MemoryScope.USER,
     scopeRef: null,

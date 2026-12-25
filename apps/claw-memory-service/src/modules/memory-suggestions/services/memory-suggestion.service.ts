@@ -209,6 +209,8 @@ export class MemorySuggestionService {
       expiresAt: dto.expiresAt ? new Date(dto.expiresAt) : undefined,
       source: MemorySource.AI_EXTRACTED,
       sensitivity: strictestSensitivity(suggestion.sensitivity, verdict.verdict),
+      // An edit does not wash it: the origin stays the one the suggestion came with.
+      textOrigin: suggestion.textOrigin,
       confidence: suggestion.confidence,
       provenanceJson: { suggestionId: suggestion.id },
     });
