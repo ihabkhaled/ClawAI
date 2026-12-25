@@ -121,6 +121,11 @@ describe('chat settings registry', () => {
     ['vendorToolResultTokensPerUse', 6_000],
     ['vendorToolMaxSources', 8],
     ['vendorWebFetchMaxContentTokens', 10_000],
+    // Lost video stories: the seeded numbers
+    ['videoStoryRefundsPerHour', 3],
+    ['videoStoryRefundMaxAttempts', 20],
+    ['videoStoryRefundAbandonedAfterMs', 900_000],
+    ['videoStoryRefundRetryIntervalMs', 60_000],
   ] as const)('%s defaults to the value the old constant had', (name, expected) => {
     expect(settings[name].default).toBe(expected);
   });
@@ -179,6 +184,9 @@ describe('chat settings registry', () => {
     ['vendorToolResultTokensPerUse', 500, 30_000, 500, 'tokens'],
     ['vendorToolMaxSources', 1, 20, 1, 'sources'],
     ['vendorWebFetchMaxContentTokens', 1_000, 50_000, 1_000, 'tokens'],
+    ['videoStoryRefundsPerHour', 0, 100, 1, 'stories'],
+    ['videoStoryRefundMaxAttempts', 1, 100, 1, 'tries'],
+    ['videoStoryRefundRetryIntervalMs', 5_000, 3_600_000, undefined, 'ms'],
     ['providerBreakerOpenMs', 60_000, 3_600_000, 60_000, 'ms'],
     ['deepResearchReportWords', 2000, 6000, 500, 'count'],
     ['deepResearchReportWordsLarge', 2000, 6000, 500, 'count'],
@@ -199,7 +207,7 @@ describe('chat settings registry', () => {
 
   it('keeps every key under the chat scope with a unit, description, group and appliesAt', () => {
     expect(chatSettingsRegistry.scope).toBe('chat');
-    expect(chatSettingsRegistry.definitions).toHaveLength(87);
+    expect(chatSettingsRegistry.definitions).toHaveLength(91);
     for (const definition of chatSettingsRegistry.definitions) {
       expect(definition.key.startsWith('chat.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -419,6 +427,10 @@ describe('chat settings registry', () => {
       'chat.vendorWebFetchMaxContentTokens',
       'chat.vendorWebSearchEnabled',
       'chat.vendorWebSearchesPerAnswer',
+      'chat.videoStoryRefundAbandonedAfterMs',
+      'chat.videoStoryRefundMaxAttempts',
+      'chat.videoStoryRefundRetryIntervalMs',
+      'chat.videoStoryRefundsPerHour',
       'chat.webFetchesPerAnswer',
       'chat.webSearchesPerAnswer',
       'chat.writerFormatTargetMaxWords',
