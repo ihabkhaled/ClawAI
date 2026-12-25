@@ -5,6 +5,7 @@ import {
   type LatencyClass,
   type ModalityKind,
   type ModelLifecycle,
+  type Prisma,
   type PrivacyClass,
   type QualityTier,
 } from '../../../generated/prisma';
@@ -100,4 +101,14 @@ export type FindExecutionCandidatesFilter = {
   excludeProviders?: string[];
   /** Keep image/video/audio-output models; default false (text routing leaves them out). */
   includeMediaOutput?: boolean;
+};
+
+/** One row of a batched registry upsert. */
+export type RouterModelRegistryUpsert = {
+  provider: string;
+  modelKey: string;
+  create: Prisma.RouterModelRegistryCreateInput;
+  update: Prisma.RouterModelRegistryUpdateInput;
+  /** NEW is inserted with the others, SAME only has its timestamps moved, CHANGED is upserted. */
+  state: 'NEW' | 'SAME' | 'CHANGED';
 };

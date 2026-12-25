@@ -8,6 +8,7 @@ import { RouterModelRegistryRepository } from '../../router-models/repositories/
 import { ModelCostCatalogService } from '../../router-models/services/model-cost-catalog.service';
 import { ModelCostService } from '../../router-models/services/model-cost.service';
 import { RouterSyncManager } from '../managers/router-sync.manager';
+import { withBatchedMocks } from './batched-registry.fixtures';
 
 // ADR-146: snapshot fetches carry the inter-service token; this spec does not
 // stub AppConfig, so the header builder is stubbed instead.
@@ -45,6 +46,7 @@ describe('RouterSyncManager — Phase 3 intelligence enrichment', () => {
     registryManager = {
       getProtectedFieldNames: vi.fn().mockResolvedValue(new Set<string>()),
     } as unknown as Mocked<RouterModelRegistryManager>;
+    withBatchedMocks(registryRepo, registryManager);
     costs = { applyPublishedPrices: vi.fn().mockResolvedValue({ applied: true, version: 2 }) };
     costCatalog = { auditCoverage: vi.fn().mockResolvedValue({ unpriced: 0, fallback: 0 }) };
     rabbitMQ = {

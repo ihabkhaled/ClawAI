@@ -1,3 +1,12 @@
+import { isUnchanged } from '../utilities/unchanged-row.utility';
+import { inChunks, registryKey } from '../../router-models/utilities/model-import.utility';
+import { SYNC_WRITE_CHUNK_SIZE, UPSTREAM_SNAPSHOT_ENDPOINTS } from '../constants/sync.constants';
+import {
+  type PreparedSyncRow,
+  type SyncProviderResult,
+  type SyncRunResult,
+  type UpstreamModelSnapshot,
+} from '../types/sync.types';
 import { recordGet } from '../../../common/utilities/record-lookup.utility';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
@@ -14,12 +23,6 @@ import {
   mergeEnrichmentRespectingOverrides,
 } from '../../router-models/utilities/model-intelligence-merge.utility';
 import { routingSettingsRegistry } from '../../tunable-settings/settings/routing.settings';
-import { UPSTREAM_SNAPSHOT_ENDPOINTS } from '../constants/sync.constants';
-import {
-  type SyncProviderResult,
-  type SyncRunResult,
-  type UpstreamModelSnapshot,
-} from '../types/sync.types';
 import { toPublishedLongContext } from '../utilities/published-long-context.utility';
 import { fetchSnapshot } from '../utilities/snapshot-fetcher.utility';
 import {
@@ -241,40 +244,13 @@ export class RouterSyncManager {
   ): Promise<SyncProviderResult> {
     let upserted = 0;
     let skipped = 0;
-    for (const upstream of snapshots) {
-      try {
-        const existing = await this.registryRepo.findByProviderAndModelKey(
-          upstream.provider,
-          upstream.modelKey,
-        );
-        const protectedFields =
-          existing === null
-            ? new Set<string>()
-            : await this.registryManager.getProtectedFieldNames(existing.id);
-        const intelligenceOverrideKeys =
-          existing?.adminOverrideJson === null || existing?.adminOverrideJson === undefined
-            ? new Set<string>()
-            : new Set<string>(Object.keys(existing.adminOverrideJson));
-        const enrichment = this.resolveEnrichment(upstream, existing);
-        const filteredEnrichment = mergeEnrichmentRespectingOverrides(
-          {},
-          enrichment,
-          intelligenceOverrideKeys,
-        );
-        const upsertInput = this.toUpsertInput(upstream, protectedFields, filteredEnrichment);
-        await this.registryRepo.upsert(
-          upstream.provider,
-          upstream.modelKey,
-          { ...upsertInput.create, metadataSource: `sync:${source}`, lastSyncedAt: new Date() },
-          { ...upsertInput.update, lastSyncedAt: new Date() },
-        );
-        upserted += 1;
+    for (const chunk of inChunks(snapshots, SYNC_WRITE_CHUNK_SIZE)) {
+      const { rows, failed } = await this.prepareChunk(source, chunk);
+      const written = await this.writeChunk(source, rows);
+      upserted += written.length;
+      skipped += failed + rows.length - written.length;
+      for (const { upstream } of written) {
         await this.applyPublishedPrices(upstream, maxPriceChangeFactor);
-      } catch (error) {
-        this.logger.error(
-          `syncOne(${source}): failed to upsert ${upstream.provider}/${upstream.modelKey}: ${(error as Error).message}`,
-        );
-        skipped += 1;
       }
     }
     return {
@@ -285,6 +261,83 @@ export class RouterSyncManager {
       skippedCount: skipped,
       status: 'OK',
     };
+  }
+
+  /** Reads what the chunk needs once, then builds each row's upsert. */
+  private async prepareChunk(
+    source: string,
+    chunk: ReadonlyArray<UpstreamModelSnapshot>,
+  ): Promise<{ rows: PreparedSyncRow[]; failed: number }> {
+    const stored = new Map(
+      (await this.registryRepo.findManyByKeys(chunk)).map((row) => [registryKey(row), row]),
+    );
+    const pinned = await this.registryManager.getProtectedFieldNamesByProfile(
+      [...stored.values()].map((row) => row.id),
+    );
+    const rows: PreparedSyncRow[] = [];
+    const prepared = new Set<string>();
+    let failed = 0;
+    for (const upstream of chunk) {
+      try {
+        const existing = stored.get(registryKey(upstream)) ?? null;
+        const protectedFields = pinned.get(existing?.id ?? '') ?? new Set<string>();
+        const overrideKeys = new Set<string>(Object.keys(existing?.adminOverrideJson ?? {}));
+        const enrichment = mergeEnrichmentRespectingOverrides(
+          {},
+          this.resolveEnrichment(upstream, existing),
+          overrideKeys,
+        );
+        const input = this.toUpsertInput(upstream, protectedFields, enrichment);
+        const key = registryKey(upstream);
+        // A model listed twice is written twice, in order, as one upsert each.
+        const state = prepared.has(key) ? 'CHANGED' : this.rowState(existing, input.update);
+        prepared.add(key);
+        rows.push({
+          state,
+          upstream,
+          provider: upstream.provider,
+          modelKey: upstream.modelKey,
+          create: { ...input.create, metadataSource: `sync:${source}`, lastSyncedAt: new Date() },
+          update: { ...input.update, lastSyncedAt: new Date() },
+        });
+      } catch (error) {
+        this.logSkipped(source, upstream, error);
+        failed += 1;
+      }
+    }
+    return { rows, failed };
+  }
+
+  private rowState(existing: object | null, update: object): PreparedSyncRow['state'] {
+    if (existing === null) return 'NEW';
+    return isUnchanged(existing, update) ? 'SAME' : 'CHANGED';
+  }
+
+  /** One transaction for the chunk; if a row breaks it, write one by one and skip only that row. */
+  private async writeChunk(source: string, rows: PreparedSyncRow[]): Promise<PreparedSyncRow[]> {
+    try {
+      await this.registryRepo.upsertMany(rows);
+      return rows;
+    } catch (error) {
+      this.logger.warn(`syncOne(${source}): a batch failed, writing its rows one by one`);
+      this.logger.debug((error as Error).message);
+    }
+    const written: PreparedSyncRow[] = [];
+    for (const row of rows) {
+      try {
+        await this.registryRepo.upsert(row.provider, row.modelKey, row.create, row.update);
+        written.push(row);
+      } catch (error) {
+        this.logSkipped(source, row.upstream, error);
+      }
+    }
+    return written;
+  }
+
+  private logSkipped(source: string, upstream: UpstreamModelSnapshot, error: unknown): void {
+    this.logger.error(
+      `syncOne(${source}): failed to upsert ${upstream.provider}/${upstream.modelKey}: ${(error as Error).message}`,
+    );
   }
 
   /// Phase 3: Resolves the enrichment block to apply to this row. Priority

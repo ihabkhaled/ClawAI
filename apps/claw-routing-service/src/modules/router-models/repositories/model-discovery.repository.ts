@@ -1,16 +1,17 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { recordGet } from '../../../common/utilities';
-import { DeploymentType, RouterProvider } from '../../../generated/prisma';
+import { type Prisma, type RouterProvider } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { DISCOVERY_METADATA_SOURCE } from '../constants/model-discovery.constants';
 import {
-  CONNECTOR_PROVIDER_TO_ROUTER_PROVIDER,
-  DISCOVERY_METADATA_SOURCE,
-} from '../constants/model-discovery.constants';
-import { DEPLOYMENT_KEY_SEPARATOR } from '../constants/deployment-seed.constants';
+  MODEL_IMPORT_CHUNK_SIZE,
+  MODEL_IMPORT_TRANSACTION_TIMEOUT_MS,
+} from '../constants/model-import.constants';
+import { byProvider, inChunks, registryKey, toImportRow } from '../utilities/model-import.utility';
 import type {
   AliasMatchCandidate,
   DiscoveredModel,
   DiscoveryImportResult,
+  ModelImportRow,
 } from '../types/model-discovery.types';
 
 @Injectable()
@@ -32,68 +33,98 @@ export class ModelDiscoveryRepository {
    * USABLE, and conflating the two would make an unreachable endpoint routable.
    */
   async importModels(models: readonly DiscoveredModel[]): Promise<DiscoveryImportResult> {
-    let definitionsCreated = 0;
-    let deploymentsCreated = 0;
-    let skipped = 0;
+    const rows = models.map(toImportRow).filter((row): row is ModelImportRow => row !== null);
+    const skipped = models.length - rows.length;
 
-    for (const model of models) {
-      const mappedProvider = recordGet(
-        CONNECTOR_PROVIDER_TO_ROUTER_PROVIDER,
-        model.provider.toUpperCase(),
-      );
-      const isRuntimeCompatible = model.adapterFamily === 'OPENAI_COMPATIBLE';
-      const provider =
-        mappedProvider ?? (isRuntimeCompatible ? RouterProvider.CUSTOM_OPENAI_COMPATIBLE : null);
-      if (!provider || model.modelKey.trim().length === 0) {
-        skipped += 1;
-        continue;
-      }
+    // All or nothing: a failed import leaves the registry as it was.
+    const definitionsCreated = await this.prisma.$transaction(
+      async (tx) => {
+        let discovered = 0;
+        for (const chunk of inChunks(rows, MODEL_IMPORT_CHUNK_SIZE)) {
+          const sources = await this.importChunk(tx, chunk);
+          discovered += sources.filter((source) => source === DISCOVERY_METADATA_SOURCE).length;
+        }
+        return discovered;
+      },
+      { timeout: MODEL_IMPORT_TRANSACTION_TIMEOUT_MS },
+    );
 
-      const definition = await this.prisma.routerModelRegistry.upsert({
-        where: { provider_modelKey: { provider: model.provider, modelKey: model.modelKey } },
-        create: {
-          provider: model.provider,
-          modelKey: model.modelKey,
-          displayName: model.displayName,
-          family: model.family ?? null,
-          contextWindowTokens: model.contextWindowTokens ?? null,
-          maxOutputTokens: model.maxOutputTokens ?? null,
-          metadataSource: DISCOVERY_METADATA_SOURCE,
-        },
-        // Never clobber curated or admin-edited metadata on a re-import.
-        update: { lastSyncedAt: new Date() },
-      });
-      if (definition.metadataSource === DISCOVERY_METADATA_SOURCE) {
-        definitionsCreated += 1;
-      }
-
-      const runtimeProviderKey = isRuntimeCompatible ? model.provider.toUpperCase() : null;
-      const deploymentKey = [provider, runtimeProviderKey ?? '', model.modelKey, 'connector'].join(
-        DEPLOYMENT_KEY_SEPARATOR,
-      );
-
-      await this.prisma.modelDeployment.upsert({
-        where: { deploymentKey },
-        create: {
-          definitionId: definition.id,
-          deploymentKey,
-          provider,
-          runtimeProviderKey,
-          providerModelId: model.modelKey,
-          deploymentType: DeploymentType.CLOUD_API,
-          contextWindowTokens: model.contextWindowTokens ?? null,
-          maxOutputTokens: model.maxOutputTokens ?? null,
-          metadataSource: DISCOVERY_METADATA_SOURCE,
-        },
-        update: { runtimeProviderKey },
-      });
-      deploymentsCreated += 1;
-    }
-
+    const deploymentsCreated = rows.length;
     this.logger.log(
       `importModels: definitions=${String(definitionsCreated)} deployments=${String(deploymentsCreated)} skipped=${String(skipped)}`,
     );
     return { definitionsCreated, deploymentsCreated, skipped };
+  }
+
+  /** Stores one chunk; returns the metadata source of each row's definition. */
+  private async importChunk(
+    tx: Prisma.TransactionClient,
+    rows: readonly ModelImportRow[],
+  ): Promise<Array<string | undefined>> {
+    const keys = byProvider(rows.map((row) => row.definition));
+    const stored = await tx.routerModelRegistry.findMany({
+      where: { OR: keys },
+      select: { provider: true, modelKey: true },
+    });
+    const seen = new Set(stored.map(registryKey));
+    const added: ModelImportRow['definition'][] = [];
+    const listedAgain: ModelImportRow['definition'][] = [];
+    for (const { definition } of rows) {
+      const key = registryKey(definition);
+      (seen.has(key) ? listedAgain : added).push(definition);
+      seen.add(key);
+    }
+    if (added.length > 0) await tx.routerModelRegistry.createMany({ data: added });
+    // Never clobber curated or admin-edited metadata on a re-import.
+    if (listedAgain.length > 0) {
+      await tx.routerModelRegistry.updateMany({
+        where: { OR: byProvider(listedAgain) },
+        data: { lastSyncedAt: new Date() },
+      });
+    }
+
+    const definitions = await tx.routerModelRegistry.findMany({
+      where: { OR: keys },
+      select: { id: true, provider: true, modelKey: true, metadataSource: true },
+    });
+    const byKey = new Map(definitions.map((row) => [registryKey(row), row]));
+    await this.importDeployments(
+      tx,
+      rows.map((row) => ({
+        ...row.deployment,
+        definitionId: byKey.get(registryKey(row.definition))?.id ?? '',
+      })),
+    );
+    return rows.map((row) => byKey.get(registryKey(row.definition))?.metadataSource);
+  }
+
+  private async importDeployments(
+    tx: Prisma.TransactionClient,
+    deployments: readonly Prisma.ModelDeploymentCreateManyInput[],
+  ): Promise<void> {
+    const stored = await tx.modelDeployment.findMany({
+      where: { deploymentKey: { in: deployments.map((row) => row.deploymentKey) } },
+      select: { deploymentKey: true },
+    });
+    const seen = new Set(stored.map((row) => row.deploymentKey));
+    const added: Prisma.ModelDeploymentCreateManyInput[] = [];
+    const listedAgain = new Map<string | null, string[]>();
+    for (const row of deployments) {
+      if (seen.has(row.deploymentKey)) {
+        const provider = row.runtimeProviderKey ?? null;
+        listedAgain.set(provider, [...(listedAgain.get(provider) ?? []), row.deploymentKey]);
+      } else {
+        added.push(row);
+        seen.add(row.deploymentKey);
+      }
+    }
+    if (added.length > 0) await tx.modelDeployment.createMany({ data: added });
+    for (const [runtimeProviderKey, deploymentKeys] of listedAgain) {
+      await tx.modelDeployment.updateMany({
+        where: { deploymentKey: { in: deploymentKeys } },
+        data: { runtimeProviderKey },
+      });
+    }
   }
 
   /** Deployments a chain alias may resolve to. */

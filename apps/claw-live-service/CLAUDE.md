@@ -1258,3 +1258,8 @@ the platform caps". It replaces the older gate text above wherever they differ (
 A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
 list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
 shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).
+
+## Models snapshot view
+
+Highlight model choice asks connector-service for `?view=highlight`. A field read from the snapshot must be listed
+in that view (connector `SNAPSHOT_VIEWS`), or it arrives empty.

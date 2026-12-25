@@ -63,7 +63,7 @@ describe('ModelCapabilityClient', () => {
     });
     expect(httpRequest).toHaveBeenCalledWith(
       expect.objectContaining({
-        url: 'http://connector:4003/api/v1/internal/connectors/models-snapshot',
+        url: 'http://connector:4003/api/v1/internal/connectors/models-snapshot?view=capability',
         timeoutMs: expect.any(Number),
       }),
     );

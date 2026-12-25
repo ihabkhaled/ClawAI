@@ -83,7 +83,8 @@ export const HIGHLIGHT_GEMINI_CONNECTOR = 'GEMINI';
 /** What a platform call of unknown cost counts against the daily budget. Unknown is never zero. */
 export const HIGHLIGHT_PLATFORM_UNKNOWN_COST_MICRO_USD = 50_000n;
 
-export const HIGHLIGHT_MODELS_SNAPSHOT_PATH = '/api/v1/internal/connectors/models-snapshot';
+export const HIGHLIGHT_MODELS_SNAPSHOT_PATH =
+  '/api/v1/internal/connectors/models-snapshot?view=highlight';
 export const HIGHLIGHT_VALIDATE_EXPOSED_PATH =
   '/api/v1/internal/connectors/models/validate-exposed';
 export const HIGHLIGHT_CATALOG_TIMEOUT_MS = 5000;

@@ -226,7 +226,7 @@
         "ConnectorProviderDefinition",
         "ModelSyncRun"
       ],
-      "testFiles": 84,
+      "testFiles": 86,
       "testRunner": "vitest"
     },
     {
@@ -739,7 +739,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 190,
+      "testFiles": 192,
       "testRunner": "vitest"
     },
     {

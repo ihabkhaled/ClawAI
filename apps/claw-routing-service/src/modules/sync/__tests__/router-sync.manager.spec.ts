@@ -14,6 +14,7 @@ import { RouterModelRegistryRepository } from '../../router-models/repositories/
 import { ModelCostCatalogService } from '../../router-models/services/model-cost-catalog.service';
 import { ModelCostService } from '../../router-models/services/model-cost.service';
 import { RouterSyncManager } from '../managers/router-sync.manager';
+import { withBatchedMocks } from './batched-registry.fixtures';
 
 // ADR-146: snapshot fetches carry the inter-service token; this spec does not
 // stub AppConfig, so the header builder is stubbed instead.
@@ -66,6 +67,7 @@ describe('RouterSyncManager', () => {
     registryManager = {
       getProtectedFieldNames: vi.fn().mockResolvedValue(new Set<string>()),
     } as unknown as Mocked<RouterModelRegistryManager>;
+    withBatchedMocks(registryRepo, registryManager);
     costs = { applyPublishedPrices: vi.fn().mockResolvedValue({ applied: true, version: 2 }) };
     costCatalog = { auditCoverage: vi.fn().mockResolvedValue({ unpriced: 0, fallback: 0 }) };
     rabbitMQ = {
@@ -89,6 +91,22 @@ describe('RouterSyncManager', () => {
     expect(result.totals.upsertedCount).toBeGreaterThanOrEqual(2);
     expect(registryRepo.upsert).toHaveBeenCalled();
     expect(result.perProvider.length).toBe(3);
+  });
+
+  it('skips only the row that breaks its batch', async () => {
+    registryRepo.upsertMany.mockRejectedValueOnce(new Error('bad row'));
+    registryRepo.upsert.mockImplementation(async (_provider, modelKey) => {
+      if (modelKey === 'bad') throw new Error('bad row');
+      return { id: 'r1' } as never;
+    });
+    globalThis.fetch = mock200([
+      { provider: 'OPENAI', modelKey: 'good', displayName: 'Good' },
+      { provider: 'OPENAI', modelKey: 'bad', displayName: 'Bad' },
+    ]) as unknown as typeof fetch;
+
+    const result = await manager.syncAll();
+
+    expect(result.perProvider[0]).toMatchObject({ upsertedCount: 1, skippedCount: 1 });
   });
 
   it('treats 404 from an upstream as UPSTREAM_404 (not an error)', async () => {

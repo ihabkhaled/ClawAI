@@ -144,7 +144,7 @@ export class TranscriptionCapabilityClient {
     let models: TranscriptionSnapshotEntry[];
     try {
       const base = AppConfig.get().CONNECTOR_SERVICE_URL;
-      const url = `${base}/api/v1/internal/connectors/models-snapshot`;
+      const url = `${base}/api/v1/internal/connectors/models-snapshot?view=audio`;
       const snapshot = await httpGet<TranscriptionSnapshotResponse>(
         url,
         {

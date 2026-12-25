@@ -24,6 +24,17 @@ export class RouterAdminOverrideRepository {
     return rows.map(mapPrismaOverrideToRecord);
   }
 
+  /** The fields an admin pinned, for many profiles in one read. */
+  async listActiveFields(
+    profileIds: readonly string[],
+  ): Promise<Array<{ profileId: string; fieldName: string }>> {
+    if (profileIds.length === 0) return [];
+    return this.prisma.routerAdminOverride.findMany({
+      where: { profileId: { in: [...profileIds] }, isActive: true },
+      select: { profileId: true, fieldName: true },
+    });
+  }
+
   async upsertOverride(input: {
     profileId: string;
     fieldName: string;

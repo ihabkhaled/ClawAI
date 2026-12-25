@@ -441,3 +441,9 @@ definition stays. A failure throws (broker retries, then dead letter); a second 
 
 A sync writes one statement per model in one transaction. The Prisma transaction limit is 60 s here
 (`prisma.constants.ts`): 3000 new models took 24 s, far over the 5 s default.
+
+## The models snapshot has views (2026-12-25)
+
+`GET /internal/connectors/models-snapshot?view=capability|media|audio|exposed|highlight` answers only what that
+caller reads (`SNAPSHOT_VIEWS`); no view, or an unknown one, answers everything, so services roll in any order.
+A new field a caller reads goes into its view in the same change. A cut Ollama catalogue is logged as a warning.

@@ -153,7 +153,7 @@ describe('TranscriptionCapabilityClient', () => {
     await client.findCapableModel();
 
     expect(mockedHttpGet).toHaveBeenCalledWith(
-      'http://connector-service:4003/api/v1/internal/connectors/models-snapshot',
+      'http://connector-service:4003/api/v1/internal/connectors/models-snapshot?view=audio',
       expect.objectContaining({
         headers: { Authorization: 'Service service-secret-token-0000000000' },
       }),

@@ -3123,3 +3123,8 @@ from chat" and "Unconfirmed settles". When you change code here:
 A media tool call that meets `PROVIDER_COST_BUDGET_EXCEEDED` (at the start or on the failed row) answers the model
 `PLAN_LIMIT`, tries no other provider and starts nothing more in that answer. A linked recording shows the plan
 limit sentence, never "add credit".
+
+## Models snapshot view
+
+`model-capability.client.ts` asks connector-service for `?view=capability` and `media-catalog.manager.ts` for `?view=media`.
+A field read from the snapshot must be listed in that view (connector `SNAPSHOT_VIEWS`), or it arrives empty.

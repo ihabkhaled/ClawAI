@@ -56,7 +56,7 @@ export class ExposedModelsService {
   /** The connector models snapshot; the internal route requires the service token (rules/68, 2026-11-27). */
   private fetchSnapshot(): Promise<HttpResponse<{ models?: ExposedModelSnapshotEntry[] }>> {
     return httpRequest<{ models?: ExposedModelSnapshotEntry[] }>({
-      url: `${AppConfig.get().CONNECTOR_SERVICE_URL}${CONNECTOR_MODELS_SNAPSHOT_URL_PATH}`,
+      url: `${AppConfig.get().CONNECTOR_SERVICE_URL}${CONNECTOR_MODELS_SNAPSHOT_URL_PATH}?view=exposed`,
       method: 'GET',
       headers: { Authorization: buildInterServiceAuthHeader() },
       timeoutMs: EXPOSED_MODELS_TIMEOUT_MS,

@@ -1011,3 +1011,8 @@ can be a secret share token. Log the file id, type and size. `files.service-no-f
 The stored reason is `TRANSCRIPTION_PLAN_LIMIT_MESSAGE` and the ingestion state's `creditRefusal` is
 `PROVIDER_COST_BUDGET_EXCEEDED`. The `file.transcribe_failed` event and the stateless read route still use their
 balance reason codes: the shared union has no member for the plan limit yet.
+
+## Models snapshot view
+
+`transcription-capability.client.ts` asks connector-service for `?view=audio`. A field read from the snapshot must
+be listed in that view (connector `SNAPSHOT_VIEWS`), or it arrives empty.

@@ -676,3 +676,9 @@ The model that writes a Deep research report when the one the user picked fails,
 
 A lookup that takes many models reads a provider's price list once, not once per model (`readOnce` in
 `resolveCostClasses`): 300 unpriced models took 37 s against 3000 price rows, and 0.4 s after.
+
+## Imports and syncs of thousands of models (2026-12-25)
+
+`importModels` writes the whole catalogue in one transaction, in batches: it is saved whole or not at all.
+The router sync reads once per 200 models, inserts new rows together, only moves the timestamps of unchanged
+ones and upserts the rest; a batch that fails is written row by row, so one bad row is skipped as before.

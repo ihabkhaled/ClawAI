@@ -22,7 +22,15 @@ export const UPSTREAM_SERVICE_URLS = Object.freeze({
 /// `nullable=true` means "if upstream omitted, store NULL"; `false` means
 /// the upsert builder substitutes an empty-array fallback (modalities).
 export const SYNC_BASE_FIELDS: ReadonlyArray<{
-  readonly key: 'displayName' | 'family' | 'modalitiesIn' | 'modalitiesOut' | 'contextWindowTokens' | 'maxOutputTokens' | 'inputCostPer1M' | 'outputCostPer1M';
+  readonly key:
+    | 'displayName'
+    | 'family'
+    | 'modalitiesIn'
+    | 'modalitiesOut'
+    | 'contextWindowTokens'
+    | 'maxOutputTokens'
+    | 'inputCostPer1M'
+    | 'outputCostPer1M';
   readonly nullable: boolean;
 }> = Object.freeze([
   { key: 'displayName', nullable: false },
@@ -40,3 +48,6 @@ export const SYNC_BASE_FIELDS: ReadonlyArray<{
 /// a value AND the column isn't admin-pinned.
 export const SYNC_OPTIONAL_TYPED_FIELDS: ReadonlyArray<'qualityTier' | 'privacySupport'> =
   Object.freeze(['qualityTier', 'privacySupport']);
+
+/** Registry rows read and written together. Small enough to stay inside one transaction's 5 s. */
+export const SYNC_WRITE_CHUNK_SIZE = 200; // invariant(provider-limit): Prisma ends a batch transaction after 5 seconds

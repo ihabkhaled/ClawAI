@@ -101,7 +101,7 @@ export class ModelCapabilityClient {
       // Inside the try: AppConfig.get() throws on a misconfigured environment,
       // and a client documented never to throw must not be what takes a turn down.
       const response = await httpRequest<unknown>({
-        url: `${AppConfig.get().CONNECTOR_SERVICE_URL}${MODELS_SNAPSHOT_PATH}`,
+        url: `${AppConfig.get().CONNECTOR_SERVICE_URL}${MODELS_SNAPSHOT_PATH}?view=capability`,
         method: HttpMethod.GET,
         headers: { Authorization: buildInterServiceAuthHeader() },
         timeoutMs: MODEL_CAPABILITY_TIMEOUT_MS,

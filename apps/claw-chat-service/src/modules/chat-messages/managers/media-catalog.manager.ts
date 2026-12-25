@@ -167,7 +167,7 @@ export class MediaCatalogManager {
   private async fetchRows(): Promise<MediaCatalogRow[] | null> {
     try {
       const response = await httpRequest<unknown>({
-        url: `${AppConfig.get().CONNECTOR_SERVICE_URL}${MODELS_SNAPSHOT_PATH}`,
+        url: `${AppConfig.get().CONNECTOR_SERVICE_URL}${MODELS_SNAPSHOT_PATH}?view=media`,
         method: HttpMethod.GET,
         headers: { Authorization: buildInterServiceAuthHeader() },
         timeoutMs: MEDIA_CATALOG_TIMEOUT_MS,

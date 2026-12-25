@@ -91,6 +91,16 @@ export class RouterModelRegistryManager {
     return new Set(overrides.map((o) => o.fieldName));
   }
 
+  async getProtectedFieldNamesByProfile(
+    profileIds: readonly string[],
+  ): Promise<Map<string, Set<string>>> {
+    const names = new Map<string, Set<string>>();
+    for (const { profileId, fieldName } of await this.overrideRepo.listActiveFields(profileIds)) {
+      names.set(profileId, (names.get(profileId) ?? new Set<string>()).add(fieldName));
+    }
+    return names;
+  }
+
   async softRemoveProfile(id: string): Promise<RouterModelRegistryRecord> {
     return this.registryRepo.softDelete(id);
   }

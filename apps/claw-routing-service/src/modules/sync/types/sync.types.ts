@@ -1,3 +1,4 @@
+import { type RouterModelRegistryUpsert } from '../../router-models/types/router-model-registry.types';
 import { type ModalityKind, type PrivacyClass, type QualityTier } from '../../../generated/prisma';
 import { type ModelIntelligenceEnrichment } from '../../router-models/types/model-intelligence.types';
 
@@ -67,3 +68,6 @@ export type SyncRunResult = {
   };
   perProvider: SyncProviderResult[];
 };
+
+/** A listed model with the registry upsert built for it. */
+export type PreparedSyncRow = RouterModelRegistryUpsert & { upstream: UpstreamModelSnapshot };

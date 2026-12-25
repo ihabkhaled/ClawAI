@@ -9,6 +9,7 @@ import { ModelCostCatalogService } from '../../router-models/services/model-cost
 import { ModelCostService } from '../../router-models/services/model-cost.service';
 import { RouterSyncManager } from '../managers/router-sync.manager';
 import { parameterCountColumns } from '../utilities/upsert-input-builder.utility';
+import { withBatchedMocks } from './batched-registry.fixtures';
 
 vi.mock('../../../common/utilities/inter-service-auth.utility', () => ({
   buildInterServiceAuthHeader: (): string => 'Service router-sync-spec-token',
@@ -66,6 +67,7 @@ describe('RouterSyncManager parameter counts', () => {
     registryManager = {
       getProtectedFieldNames: vi.fn().mockResolvedValue(new Set<string>()),
     } as unknown as Mocked<RouterModelRegistryManager>;
+    withBatchedMocks(registryRepo, registryManager);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [

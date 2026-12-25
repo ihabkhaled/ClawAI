@@ -7,11 +7,12 @@ import {
   validateExposedModelsSchema,
 } from '../dto/validate-exposed-models.dto';
 import { ModelsSnapshotManager } from '../managers/models-snapshot.manager';
+import { toSnapshotView } from '../utilities/snapshot-view.utility';
 import { ConnectorsService } from '../services/connectors.service';
 import {
   type ConnectorConfigResult,
   type ConnectorHealthSnapshotResult,
-  type ConnectorModelsSnapshotResult,
+  type ConnectorModelsSnapshotView,
   type ConnectorPaygPolicyResult,
 } from '../types/connectors.types';
 
@@ -40,8 +41,9 @@ export class ConnectorsInternalController {
 
   @Public()
   @Get('models-snapshot')
-  async getModelsSnapshot(): Promise<ConnectorModelsSnapshotResult> {
-    return this.modelsSnapshotManager.build();
+  async getModelsSnapshot(@Query('view') view?: string): Promise<ConnectorModelsSnapshotView> {
+    const snapshot = await this.modelsSnapshotManager.build();
+    return { ...snapshot, models: toSnapshotView(snapshot.models, view) };
   }
 
   @Public()

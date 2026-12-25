@@ -124,6 +124,11 @@ export class OllamaAdapter implements ProviderAdapter {
     this.logger.log(
       `syncModels: cloud=${String(cloudModels.length)} public=${String(publicModels.length)} total=${String(merged.length)}`,
     );
+    if (merged.length > OLLAMA_CATALOG_MAX_MODELS) {
+      this.logger.warn(
+        `syncModels: catalogue cut, keeping ${String(OLLAMA_CATALOG_MAX_MODELS)} of ${String(merged.length)} models`,
+      );
+    }
     return merged.slice(0, OLLAMA_CATALOG_MAX_MODELS);
   }
 
@@ -493,6 +498,9 @@ export class OllamaAdapter implements ProviderAdapter {
 
     for (const slug of [...popularSlugs, ...cloudSlugs]) {
       if (models.length >= OLLAMA_CATALOG_MAX_MODELS) {
+        this.logger.warn(
+          `fetchPublicCatalog: cut at ${String(OLLAMA_CATALOG_MAX_MODELS)} models, the rest of the listing is not read`,
+        );
         break;
       }
 

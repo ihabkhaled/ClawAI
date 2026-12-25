@@ -379,6 +379,11 @@ export interface ConnectorModelsSnapshotResult {
   generatedAt: string;
 }
 
+/** The snapshot as one caller asked for it. */
+export type ConnectorModelsSnapshotView = Omit<ConnectorModelsSnapshotResult, 'models'> & {
+  models: Partial<UpstreamModelSnapshotEntry>[];
+};
+
 /**
  * One row of `GET /connectors/available-models`. `kind` stays as stored (CHAT, or AUDIO for
  * tts/music) for older clients; `modalitiesOut` and `mediaKind` type the media models.

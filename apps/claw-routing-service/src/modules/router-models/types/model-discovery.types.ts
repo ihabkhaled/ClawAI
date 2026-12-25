@@ -1,4 +1,4 @@
-import type { RouterProvider } from '../../../generated/prisma';
+import { type Prisma, type RouterProvider } from '../../../generated/prisma';
 
 /** A deployment considered when resolving a chain alias. */
 export interface AliasMatchCandidate {
@@ -35,3 +35,9 @@ export interface UnresolvedAlias {
   provider: RouterProvider;
   alias: string;
 }
+
+/** The two rows one discovered model stores. */
+export type ModelImportRow = {
+  definition: Prisma.RouterModelRegistryCreateManyInput;
+  deployment: Omit<Prisma.ModelDeploymentCreateManyInput, 'definitionId'>;
+};

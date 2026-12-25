@@ -7,7 +7,9 @@ import { type RouterModelSizeRow } from '../types/model-size.types';
 import {
   type FindExecutionCandidatesFilter,
   type RouterModelRegistryRecord,
+  type RouterModelRegistryUpsert,
 } from '../types/router-model-registry.types';
+import { byProvider } from '../utilities/model-import.utility';
 import { mapPrismaToRecord } from '../utilities/router-model-record.utility';
 
 @Injectable()
@@ -31,6 +33,49 @@ export class RouterModelRegistryRepository {
       where: { provider_modelKey: { provider, modelKey } },
     });
     return row ? mapPrismaToRecord(row) : null;
+  }
+
+  /** The stored rows of many models, in one read. */
+  async findManyByKeys(
+    keys: ReadonlyArray<{ provider: string; modelKey: string }>,
+  ): Promise<RouterModelRegistryRecord[]> {
+    if (keys.length === 0) return [];
+    const rows = await this.prisma.routerModelRegistry.findMany({
+      where: { OR: byProvider(keys) },
+    });
+    return rows.map(mapPrismaToRecord);
+  }
+
+  /** The stored result of upserting every row, with as few statements as that takes. */
+  async upsertMany(rows: readonly RouterModelRegistryUpsert[]): Promise<void> {
+    const added = rows.filter((row) => row.state === 'NEW');
+    const changed = rows.filter((row) => row.state === 'CHANGED');
+    const same = rows.filter((row) => row.state === 'SAME');
+    const enriched = same.filter((row) => row.update.lastEnrichedAt !== undefined);
+    const plain = same.filter((row) => row.update.lastEnrichedAt === undefined);
+    await this.prisma.$transaction([
+      this.prisma.routerModelRegistry.createMany({
+        data: added.map((row) => row.create as Prisma.RouterModelRegistryCreateManyInput),
+      }),
+      ...changed.map(({ provider, modelKey, create, update }) =>
+        this.prisma.routerModelRegistry.upsert({
+          where: { provider_modelKey: { provider, modelKey } },
+          create,
+          update,
+        }),
+      ),
+      ...[plain, enriched]
+        .filter((group) => group.length > 0)
+        .map((group) =>
+          this.prisma.routerModelRegistry.updateMany({
+            where: { OR: byProvider(group) },
+            data: {
+              lastSyncedAt: new Date(),
+              ...(group === enriched ? { lastEnrichedAt: new Date() } : {}),
+            },
+          }),
+        ),
+    ]);
   }
 
   async list(filters: {
