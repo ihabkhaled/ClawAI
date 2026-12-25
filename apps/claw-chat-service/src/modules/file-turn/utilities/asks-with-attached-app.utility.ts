@@ -8,6 +8,8 @@ import {
   APP_CUE_INSTEAD,
   APP_CUE_NEGATIONS,
   APP_CUE_WORDS,
+  APP_LATER_UNSPACED,
+  APP_LATER_WORDS,
   APP_LOOK_AFTER,
   APP_NAME_MIN_LETTERS,
   APP_NO_REFUSES,
@@ -18,6 +20,8 @@ import {
   APP_UNCUED_NOT_BEFORE,
   APP_UNCUED_SCRIPT_AFTER,
   APP_UNCUED_SCRIPT_BEFORE,
+  APP_USED_LATER_AFTER,
+  APP_USER_DOES_IT,
   DOCUMENT_CONTAINER_WORDS,
   STORED_SOURCE_PREFIXES,
 } from '../constants/attached-app.constants';
@@ -67,6 +71,18 @@ function namedInUncuedScript(before: string, after: string): boolean {
     : !APP_UNCUED_NOT_BEFORE.test(left) && !APP_UNCUED_NOT_AFTER.test(right);
 }
 
+/** The user says they will take it to the app later, so it is made here. */
+function usedLater(before: string, after: string): boolean {
+  const clause = before.split(/[.,;:!?()\n]/).at(-1) ?? '';
+  const lastWords = clause.trim().split(/\s+/).slice(-3).join(' ');
+  return (
+    APP_USER_DOES_IT.test(clause) ||
+    APP_LATER_WORDS.test(lastWords) ||
+    APP_LATER_UNSPACED.test(clause) ||
+    APP_USED_LATER_AFTER.test(after)
+  );
+}
+
 function handsWorkTo(text: string, name: string): boolean {
   // Every place the name stands, each judged by what comes before it.
   const parts = text.split(name);
@@ -77,6 +93,7 @@ function handsWorkTo(text: string, name: string): boolean {
       const after = parts.slice(index + 1).join(name);
       if (APP_LOOK_AFTER.test(after.trimStart())) return false;
       if (APP_REFUSED_BEFORE.test(before) || APP_REFUSED_AFTER.test(after)) return false;
+      if (usedLater(before, after)) return false;
       return cued(before, after) || namedInUncuedScript(before, after);
     })
   );

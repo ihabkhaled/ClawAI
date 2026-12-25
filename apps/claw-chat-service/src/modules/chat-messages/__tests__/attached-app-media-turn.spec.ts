@@ -390,3 +390,42 @@ describe('an app named only to be refused', () => {
     expect(handed(content)).toBe(true);
   });
 });
+
+// The user takes the finished picture to the app themselves: our maker makes it now.
+const USED_LATER = [
+  'Draw a banner I can post in Canva later',
+  "Draw a banner that I'll upload to share in Canva",
+  'Make a poster we will edit with Canva',
+  'Make a banner to post in Canva later',
+  'Draw a cat, I want to use it in Canva',
+  'ارسم لافتة لأنشرها في Canva لاحقا',
+  'Zeichne ein Banner, das ich später in Canva poste',
+  'Dessine une bannière à publier dans Canva plus tard',
+  'Dibuja un cartel para subirlo en Canva más tarde',
+];
+
+const STILL_THE_APP_NOW = [
+  'Draw a banner in Canva',
+  'I want a banner, draw it in Canva',
+  'Later today I need this: draw a cat in Canva',
+  'Can you draw a cat in Canva',
+];
+
+describe('work the user takes to the app later stays with our maker', () => {
+  const metadata = {
+    pluginRefs: [{ installId: APP.pluginRefs[0]?.installId, label: 'Canva' }],
+  };
+  const ours = (content: string): boolean =>
+    turnAsksForMedia(
+      { turnIntent: model('IMAGE_GENERATE'), threadMessages: [user(content, metadata)] },
+      content,
+    );
+
+  it.each(USED_LATER)('keeps the maker: %s', (content) => {
+    expect(ours(content)).toBe(true);
+  });
+
+  it.each(STILL_THE_APP_NOW)('hands over: %s', (content) => {
+    expect(ours(content)).toBe(false);
+  });
+});

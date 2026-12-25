@@ -243,3 +243,22 @@ export const APP_REFUSED_BEFORE =
 /** The same, said after the name: Persian, Japanese and Hindi put the negation there. */
 export const APP_REFUSED_AFTER =
   /^\s*(?:(?:استفاده )?(?:نکن|نساز|نکش)|(?:では|で|は|を)[^、。]{0,8}ないで|(?:में|से|पर)\s*(?:मत|नहीं|न\s))/u;
+
+/**
+ * The user takes the finished work to the app themselves ("a banner I can post in Canva later"): our maker
+ * makes it. Read in the clause before the name: "I/we can/will ... post, upload, edit".
+ */
+export const APP_USER_DOES_IT =
+  /(?<!\p{L})(?:i|we)(?: can| could| will| would| shall| should| may| might| want to| need to| plan to| am going to|['’]ll|['’]d) (?:post|upload|edit|use|share|add|put|import|open|paste|place|publish|finish|tweak|print|drop|schedule)(?!\p{L})/u;
+
+/** A word for "later", looked for in the three words before the name ("to post later in Canva"). */
+export const APP_LATER_WORDS =
+  /(?<!\p{L})(?:later|afterwards?|später|plus tard|más tarde|mais tarde|più tardi|позже|потом|لاحقا|لاحقًا|بعدين|بعدا|بعداً|बाद में)(?!\p{L})/u;
+
+/** The same in Chinese and Japanese, which part no words: within three letters before the name. */
+export const APP_LATER_UNSPACED =
+  /(?:以后|之后|稍后|以後|之後|稍後|后面|あとで|後で)[^。、，,]{0,3}$/u;
+
+/** The same word said right after the name ("post it in Canva later"). */
+export const APP_USED_LATER_AFTER =
+  /^["'»”]?\s*(?:(?:later|afterwards?|tomorrow|next week|später|plus tard|más tarde|mais tarde|più tardi|позже|потом|لاحقا|لاحقًا|بعدين|بعدا|بعداً)(?!\p{L})|(?:में )?बाद में|ภายหลัง|ทีหลัง)/u;

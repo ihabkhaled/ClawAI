@@ -127,6 +127,8 @@ Jira and the rest) does in chat. Code: `apps/claw-chat-service/src/modules/chat-
   "without", "no Canva", "instead of using" and their French, Spanish, Italian, Portuguese and German words keep it too.
   An app named only to be refused ("with no Canva", "don't draw it in Canva", and the same in the other languages)
   keeps the maker (`APP_REFUSED_BEFORE`, `APP_REFUSED_AFTER`); a negation about something else does not.
+  Work the user takes to the app later ("a banner I can post in Canva later", "I want to use it in Canva") keeps the
+  maker too (`APP_USER_DOES_IT`, `APP_USED_LATER_AFTER`).
   An app is named by its full label, a bracketed name, or its first word; a first word that is a vendor, a model or
   everyday English ("Google Drive", "Microsoft Teams", "Open ...") never counts on its own (`APP_SHARED_WORDS`).
   During a rollout an old routing-service ignores `attachedAppTurn` and can still start a maker; that lasts only the
