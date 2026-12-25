@@ -3,6 +3,7 @@ import { Observable } from 'rxjs';
 import { resolveClientSurface } from '@claw/shared-types';
 
 import type { AuthenticatedRequest } from '../../common/types';
+import { CLIENT_VERSION_HEADER } from '../../modules/chat-messages/constants/client-surface.constants';
 import { runWithClientSurface } from '../../modules/chat-messages/utilities/client-surface.utility';
 
 /**
@@ -18,7 +19,11 @@ export class ClientSurfaceInterceptor implements NestInterceptor {
     const request = context.switchToHttp().getRequest<Partial<AuthenticatedRequest>>();
     const surface = resolveClientSurface(request.user?.clientSurface);
     return new Observable<unknown>((subscriber) =>
-      runWithClientSurface(surface, () => next.handle().subscribe(subscriber)),
+      runWithClientSurface(
+        surface,
+        () => next.handle().subscribe(subscriber),
+        request.header?.(CLIENT_VERSION_HEADER),
+      ),
     );
   }
 }

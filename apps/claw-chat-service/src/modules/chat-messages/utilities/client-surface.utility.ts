@@ -19,11 +19,17 @@ const clientStorage = new AsyncLocalStorage<ClientScope>();
 export function runWithClientSurface<T>(
   surface: ClientSurface | null | undefined,
   work: () => T,
+  version?: string,
 ): T {
-  return clientStorage.run({ client: knownClientSurface(surface) }, work);
+  return clientStorage.run({ client: knownClientSurface(surface), version }, work);
 }
 
 /** The current app, or undefined when unknown (nothing is sent or stored for it). */
 export function currentClientKind(): ClientSurface | undefined {
   return clientStorage.getStore()?.client;
+}
+
+/** The version the current request named, or undefined. */
+export function currentClientVersion(): string | undefined {
+  return clientStorage.getStore()?.version;
 }

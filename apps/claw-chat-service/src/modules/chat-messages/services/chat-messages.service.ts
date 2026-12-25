@@ -161,6 +161,8 @@ import {
   turnChargeKey,
 } from '../utilities/turn-charge.utility';
 import { runWithClientSurface } from '../utilities/client-surface.utility';
+import { OldEngineEvent } from '../../../common/enums/old-engine-event.enum';
+import { OldEngineUseService } from '../../metrics/services/old-engine-use.service';
 import { RouterTraceStreamService } from './router-trace-stream.service';
 import { RuntimeV2LoopManager } from '../managers/runtime-v2-loop.manager';
 import { ZeroRetentionService } from './zero-retention.service';
@@ -452,6 +454,10 @@ import { waitsForFilePassword } from '../../file-turn/utilities/file-turn-state.
 export class ChatMessagesService implements OnModuleInit {
   private readonly logger = new Logger(ChatMessagesService.name);
   private readonly structuredLogger: StructuredLogger;
+  /** A property, not a constructor argument. Absent in hand-built specs: nothing is counted. */
+  @Optional()
+  @Inject(OldEngineUseService)
+  private readonly oldEngineUse?: OldEngineUseService;
   // A property, not a constructor argument: specs build this service positionally.
   // Everything a turn does with a file (archives ADR-312, links ADR-315, conversion, delivery).
   @Optional()
@@ -571,6 +577,7 @@ export class ChatMessagesService implements OnModuleInit {
   ): Promise<ChatMessage> {
     this.logger.log(`createMessage: starting for user ${userId} in thread ${dto.threadId}`);
     const thread = await this.getThreadForMessage(dto.threadId, userId);
+    this.noteOldEngineUse(OldEngineEvent.TURN, thread);
     const routing = this.resolveRoutingParams(dto, thread);
     this.logResolvedRouting(dto, routing);
     const sent = await this.markPasswordReply(dto);
@@ -1738,6 +1745,7 @@ export class ChatMessagesService implements OnModuleInit {
       return this.compareDeepResponse(dto, deep);
     }
     const thread = await this.resolveCompareThread(userId, dto);
+    this.noteOldEngineUse(OldEngineEvent.COMPARE, thread);
     const file = await this.answerFileSend(userId, onThread(thread.id), localOnly, dto);
     if (file !== null) {
       return fileSendCompareResponse(file);
@@ -2484,6 +2492,7 @@ export class ChatMessagesService implements OnModuleInit {
     }
 
     const thread = await this.ownedThreadForReview(message.threadId, userId);
+    this.noteOldEngineUse(OldEngineEvent.TURN, thread);
     await this.streamCancellation?.forgetCarriedStop(message.threadId);
 
     // The button lives on the ASSISTANT bubble, so `id` is an assistant row.
@@ -2677,6 +2686,7 @@ export class ChatMessagesService implements OnModuleInit {
       throw new EntityNotFoundException('ChatThread', message.threadId);
     }
     this.validateOwnership(thread, userId);
+    this.noteOldEngineUse(OldEngineEvent.TURN, thread);
     await this.streamCancellation?.forgetCarriedStop(message.threadId);
     if (isDeepResearchTurn(message.metadata) && this.deepResearchStart !== undefined) {
       return this.editDeepResearchTurn(
@@ -4632,6 +4642,11 @@ export class ChatMessagesService implements OnModuleInit {
     // repair, verify, best-of-n, cost-ensemble, role-pack, pipeline, decompose)
     // consumes the user's daily quota — not only normal chat. This method only
     // publishes the MESSAGE_COMPLETED event for the audit ledger + memory.
+  }
+
+  /** Production proof that the coding agent has left this engine; nothing is counted for the web app. */
+  private noteOldEngineUse(event: OldEngineEvent, thread: ChatThread): void {
+    this.oldEngineUse?.record(event, thread.origin);
   }
 
   private async getThreadForMessage(threadId: string, userId: string): Promise<ChatThread> {

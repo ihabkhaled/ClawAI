@@ -2792,3 +2792,11 @@ said "I cannot generate video files" while the clip was being filmed.
 
 - **Settles survive a restart (2026-12-24).** The service passes a database `PaygFinalizeStore` (`src/infrastructure/payg/payg-finalize.store.ts`, table `payg_pending_finalizes`, migration `..._payg_pending_finalizes`) to `EntitlementsModule.forRootAsync`: a settle auth-service has not confirmed is saved, reloaded at boot (`PaygMeter.onApplicationBootstrap`) and sent again, then deleted. Several replicas may replay one row; auth books a hold once. The `<service>.paygFinalizeRetry*` settings set the waits.
 - **A settle never waits for a restart (2026-12-24).** `PaygMeter.onApplicationBootstrap` also starts a periodic sweep of `payg_pending_finalizes`: every `<service>.paygFinalizeReplayIntervalMs` (default 60 s) it sends up to `<service>.paygFinalizeReplayBatchSize` (default 50) settles, oldest first, that no process of this service is retrying (the ones past `paygFinalizeRetryMaxPending`, or left by another replica). A sweep never overlaps itself and stops at shutdown. A booked or refused settle leaves the table; a refused one is not sent again. Replicas that sweep the same row both send it and auth books it once.
+
+## Use of the old engine is counted (2026-12-25)
+
+A send, regenerate, edit or comparison from the coding agent on the old chat path adds to
+`claw_chat_old_engine_agent_turns_total` or `claw_chat_old_engine_agent_compare_total`, by app and client version.
+The web app is not counted: it keeps this path. A new way into the old engine must be added to
+`tools/old-engine-entries.mjs`, or its test fails. How to read the counters:
+[metrics and dashboards](../08-runtime-devops/metrics-and-dashboards.md).

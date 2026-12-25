@@ -120,6 +120,18 @@ id, prompt or free-text model name cannot become a series.
 | `claw_chat_tts_first_segment_seconds`                                     | histogram           | `provider`                                                                                                                                  | job start → segment 1 stored                                                                     |
 | `claw_chat_tts_jobs_total` / `claw_chat_tts_job_duration_seconds`         | counter / histogram | `status` (`SpeechJobStatus`)                                                                                                                | `SpeechJobManager.run`, when the job ends                                                        |
 | `claw_image_generations_total` / `claw_image_generation_duration_seconds` | counter / histogram | `provider` (image_openai, image_gemini, image_grok, image_local, image_local_comfyui), `outcome` (completed, failed, cancelled, superseded) | `ImageGenerationService.processJob`, per attempt                                                 |
+| `claw_chat_old_engine_agent_turns_total`                                  | counter             | `surface` (VSCODE, CLI, UNKNOWN, WEB), `client_version`                                                                                     | `OldEngineUseService`: a coding-agent send, regenerate or edit on the old chat engine            |
+| `claw_chat_old_engine_agent_compare_total`                                | counter             | `surface`, `client_version`                                                                                                                 | `OldEngineUseService`: a coding-agent comparison (`/chat-messages/parallel`)                     |
+
+**Who still uses the old chat engine (owner decision, 2026-12-24).** Before: nothing told the web app and
+the coding agent apart on `POST /chat-messages`, so nobody could prove the agent had left the old engine.
+After: a request is counted when the signed app claim is VSCODE or CLI, or the thread is a coding-agent thread
+(sign-ins that named no app). The web app on its own threads is not counted. `client_version` is read from the
+`x-claw-client-version` header; released clients send none and read `unreported`; a value that is not a version,
+or the 41st different one on a replica, reads `other`. Each use also writes one log line,
+`old-engine-use event=... surface=... client_version=...`, with nothing about the user. The counters start at 0
+on every restart, so judge "no use" over time: `sum by (surface, client_version) (increase(claw_chat_old_engine_agent_turns_total[30d]))`.
+`node tools/old-engine-entries.mjs` lists every server-side way into that engine, and its test fails on a new one.
 
 `omitted_no_vision` counts the plan's decision for a blind lane BEFORE the
 helper; `derived_image_text` counts the helper's upgrades of it. `superseded`
