@@ -35,7 +35,13 @@ describe('UserNotificationKind', () => {
     );
   });
 
-  it('has exactly twenty kinds, so a new one cannot slip in without a test and copy', () => {
-    expect(Object.values(UserNotificationKind)).toHaveLength(20);
+  it('adds the admin kind for a video link fetch the plan refuses', () => {
+    expect(UserNotificationKind.HIGHLIGHT_SOURCE_FETCH_LIMITED).toBe(
+      'HIGHLIGHT_SOURCE_FETCH_LIMITED',
+    );
+  });
+
+  it('has exactly twenty-one kinds, so a new one cannot slip in without a test and copy', () => {
+    expect(Object.values(UserNotificationKind)).toHaveLength(21);
   });
 });

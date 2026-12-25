@@ -34,7 +34,10 @@ function setup(): { service: MemoryService; repo: Record<string, Mock>; suggest:
     { record: vi.fn() } as never,
     { get: vi.fn().mockResolvedValue({ pausedAll: false, autoApproveThreshold: 0.8 }) } as never,
     { publish: vi.fn(), subscribe: vi.fn() } as never,
-    { resolve: vi.fn().mockResolvedValue({ isAdmin: true }) } as never,
+    {
+      resolve: vi.fn().mockResolvedValue({ isAdmin: true }),
+      isTrialOver: vi.fn().mockResolvedValue(false),
+    } as never,
   );
   return { service, repo, suggest };
 }
