@@ -254,15 +254,15 @@ benchmark: [`chat-competitive-benchmark-2026-09.md`](chat-competitive-benchmark-
 
 ## Media tools: video, voice, music, vendor tools (2026-12-24)
 
-Spec: [video-voice-and-vendor-tools-spec.md](video-voice-and-vendor-tools-spec.md). Decision: [ADR-329](../13-adr/adr-329-a-video-is-a-storyboard-small-paid-steps-and-one-local-render.md). All entries below were given by the owner before the build; none has been tried with a real vendor yet.
+Spec: [video-voice-and-vendor-tools-spec.md](video-voice-and-vendor-tools-spec.md). Decision: [ADR-329](../13-adr/adr-329-a-video-is-a-storyboard-small-paid-steps-and-one-local-render.md). All entries below were given by the owner before the build; what has run live is said under each one.
 
 ### REQ-MEDIA-001
 
 - **Statement:** A chat request for a video can become a multi-scene project: a checked storyboard, filmed scenes (Grok first, Google as fallback) or drawn scenes, a voice, music, captions and one finished file. The price is shown before it starts, and above a set amount the user confirms with Start.
 - **Status:** current · **Priority:** high
 - **Source:** owner answers before the media-tools build, 2026-12-24.
-- **Acceptance:** a real run on a test account makes a playable file inside the length and cost limits; a stopped project keeps and pays only finished scenes. Not met yet: nothing has run end to end.
-- **Current state:** built and OFF (`media.video.projectsEnabled` and `file.compose.enabled` off; `media.video.motionEnabled` is seeded on); public page hidden. The voice, music, captions and judge steps now have providers in the project module but have never run; the pictures step is skipped and the quality check is off by default.
+- **Acceptance:** a real run on a test account makes a playable file inside the length and cost limits; a stopped project keeps and pays only finished scenes. Met on 2026-12-24 for a filmed and a drawn video.
+- **Current state:** ON in production since 2026-12-24, after a live test passed (the owner's condition); the seeded defaults stay off. Voice and captions ran; the judge step has not. Credit billing is off (REQ-CREDIT-ON-001). Details: [spec](video-voice-and-vendor-tools-spec.md).
 - **History:** 2026-12-24 created.
 
 ### REQ-MEDIA-002
@@ -289,7 +289,7 @@ Spec: [video-voice-and-vendor-tools-spec.md](video-voice-and-vendor-tools-spec.m
 - **Status:** current · **Priority:** high
 - **Source:** owner answers, 2026-12-24.
 - **Acceptance:** each slot can be changed in admin settings; the answer names the voice that spoke.
-- **Current state:** four admin slots, default order Grok, ElevenLabs (via OpenRouter), Gemini, Gemini Lite. The production read-aloud role is unchanged and has no data migration.
+- **Current state:** four admin slots, default order Grok, ElevenLabs (via OpenRouter), Gemini, Gemini Lite. The owner confirmed this order on 2026-12-25 (Grok stays first); the question is closed. The ElevenLabs voice (through OpenRouter) answered a live test on 2026-12-25.
 - **History:** 2026-12-24 created.
 
 ### REQ-MEDIA-005
@@ -523,6 +523,111 @@ Spec: [video-voice-and-vendor-tools-spec.md](video-voice-and-vendor-tools-spec.m
 - **Current state:** a rule for people and agents; no automatic check.
 - **History:** 2026-12-24 created.
 
+## Owner decisions of 22 to 25 December 2026 (added 2026-12-25)
+
+These were decided but had no home, or only part of one. "Not live" and "not built" mean exactly that.
+
+### REQ-PRICE-001
+
+- **Statement:** New monthly prices: Free $0, Starter $7, Plus $15, Pro $25, Team $60, Scale $120, Unlimited $250. A customer may use
+  up to 60% of the price in AI costs: 40% as credit and 20% as the monthly money limit.
+- **Why:** at the old prices and limits, heavy use plus the running costs can lose money.
+- **Status:** current · **Priority:** high · **Decided, NOT live**
+- **Source:** owner answers, 2026-12-25.
+- **Acceptance:**
+  - per month: Starter $2.80 credit and $1.40 limit; Plus $6 and $3; Pro $10 and $5; Team $24 and $12; Scale $48 and $24;
+    Unlimited $100 and $50;
+  - a yearly plan gets the same credit and limit each month as the monthly plan, never the whole year at once;
+  - no daily money cap inside the month; bought credit continues past the limit;
+  - administrators can change prices, the credit share and the limit share later, without a release;
+  - an existing paying customer gets the new price only when they pay again, after an email that tells them first; nobody's
+    credit or limit changes on a release day; administrator grants keep the terms they were given with;
+  - the plan pages say 40%, not 50%.
+- **Current state:** NOT live. No production price, share or limit has changed. The share mechanism is built separately; the
+  price-change email is not built ([rollout and notice](../business/rollout-and-notice.md)). Publish the new prices only after
+  the shares, the pages and the email are live.
+- **History:** 2026-12-25 created.
+
+### REQ-CREDIT-ON-001
+
+- **Statement:** Credit charging is switched on after a test: first on a local copy, then on one live test account; when one use
+  takes the right amount exactly once, it is switched on for everyone.
+- **Why:** the owner decided media is paid from credit, and while the switch is off nothing is taken from any balance.
+- **Status:** current · **Priority:** high · **Charging is OFF**
+- **Source:** owner answer, 2026-12-25.
+- **Acceptance:** both tests pass before the switch; the plan money limit release is live first; customers are told before,
+  because Free users then need bought credit for credit-billed models and media.
+- **Current state:** not switched on. The local test on 2026-12-25 found faults that must be fixed and proven again first.
+- **History:** 2026-12-25 created.
+
+### REQ-REFUND-001
+
+- **Statement:** A refund by hand of bought credit stops at the unspent part. Example: $30 bought and $20 spent allows at most
+  $10 back.
+- **Why:** otherwise spent credit is paid back.
+- **Status:** current · **Priority:** high
+- **Source:** owner answer, 2026-12-25. Rule: [credit refund and reversal](../business/credit-refund-and-reversal.md).
+- **Acceptance:** a larger refund is refused; a refund is also refused when the unspent balance cannot be read.
+- **Current state:** not live when recorded; being built in payment-service.
+- **History:** 2026-12-25 created. Answers the open question of who may return more than the unspent credit: nobody.
+
+### REQ-CONNECT-004
+
+- **Statement:** OpenRouter `:batch` models are hidden from the chat picker, keep their price and are used for background work
+  that may wait (Highlights, bulk translation, deep research steps, nightly work), at about half the price. A router with a
+  variable price gets an estimate from the prices of the models it routes to, marked as an estimate.
+- **Status:** current · **Priority:** medium
+- **Source:** owner answers, 2026-12-24.
+- **Acceptance:** no `:batch` model is offered in chat; a background job uses the batch API; every estimated price says so.
+- **Current state:** the models are hidden and routers are priced as estimates
+  ([media pricing](../business/media-pricing.md)). The background use of batch models is **not built**.
+- **History:** 2026-12-24 decided; 2026-12-25 recorded.
+
+### REQ-ROUTE-001
+
+- **Statement:** A Gemini model is the LAST backup, and only a backup, in two chains: the one that reads each chat message and the
+  one that plans a web search. The other backups stay, including OpenAI while its account is empty; a retired model is removed.
+- **Why:** chat and search keep working when the first providers are down, and cost nothing extra while they are up.
+- **Status:** current · **Priority:** medium
+- **Source:** owner answers, 2026-12-23 (message reading) and 2026-12-24 (web search; remove only the retired model).
+- **Acceptance:** Gemini is asked only after the models before it fail.
+- **Current state:** live. Search planning:
+  [ADR-327](../13-adr/adr-327-web-search-planning-ends-with-a-paid-backup-the-platform-pays.md). The reading chain is admin data,
+  published 2026-12-23.
+- **History:** 2026-12-25 recorded.
+
+### REQ-AGENT-002
+
+- **Statement:** The coding agent's command sandbox is on by default. Tab completion stays off until tested live. Screen control
+  is released on by default once all 55 misuse tests pass.
+- **Why:** the sandbox limits what a command can touch; the other two can act for the user and must be proven first.
+- **Status:** current · **Priority:** high
+- **Source:** owner answers, 2026-12-24.
+- **Acceptance:** the released defaults match, and the 55 tests pass before screen control is on.
+- **Current state:** _Unknown - check the coding agent's repository._ The server switch for screen control is off by default
+  ([agent guide](../04-backend/service-guide-agent.md)).
+- **History:** 2026-12-24 first "off until tested live"; the same evening changed to on once the 55 tests pass.
+
+### REQ-AGENT-003
+
+- **Statement:** The coding agent gets the main features of about ten rival coding agents (from their public documents only),
+  connects to 100 or more software platforms, and can create every kind of file, picture, video and document.
+- **Status:** current · **Priority:** medium
+- **Source:** owner order, 2026-12-23.
+- **Acceptance:** each platform is checked against its vendor's pages before it is listed; no copied or decompiled code.
+- **Current state:** open; not met.
+- **History:** 2026-12-23 ordered; 2026-12-25 recorded.
+
+### REQ-AGENT-004
+
+- **Statement:** The old chat engine is moved off case by case and removed only after many checks prove that nothing uses it.
+- **Status:** current · **Priority:** medium
+- **Source:** owner answer, 2026-12-24. Related:
+  [ADR-328](../13-adr/adr-328-the-agent-run-start-carries-the-old-chat-engines-options.md).
+- **Acceptance:** every case is moved and tested, and use of the old path is shown to be zero before it is deleted.
+- **Current state:** cases are being moved; the old engine is still there.
+- **History:** 2026-12-25 recorded.
+
 ## Dropped or parked by the owner: do not propose again
 
 | Date       | What                                                      | Decision                                                    |
@@ -532,3 +637,4 @@ Spec: [video-voice-and-vendor-tools-spec.md](video-voice-and-vendor-tools-spec.m
 | 2026-12-12 | A native speaker's read of the admin settings text        | Dropped                                                     |
 | 2026-12-12 | A notification to a member promoted to organisation owner | Dropped                                                     |
 | 2026-12-22 | Publishing Highlight clips to Instagram and Facebook      | Put off, so scheduling ships first. YouTube and TikTok only |
+| 2026-12-24 | Coding agent: cloud, triggers, runners, mobile, IDE apps  | Later phase; not counted as remaining work                  |

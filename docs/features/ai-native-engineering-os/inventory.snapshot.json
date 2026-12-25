@@ -11440,7 +11440,7 @@
     "governance": {
       "aiEntrypoints": [
         {
-          "bytes": 15185,
+          "bytes": 15354,
           "file": "CLAUDE.md"
         },
         {
@@ -11844,7 +11844,7 @@
           "file": "rules/76-business-and-operational-numbers-are-registry-settings.md"
         },
         {
-          "bytes": 14326,
+          "bytes": 15902,
           "file": "rules/77-work-lands-in-small-slices.md"
         },
         {
@@ -12090,7 +12090,7 @@
           "file": "skills/choose-the-subagent-model.md"
         },
         {
-          "bytes": 8591,
+          "bytes": 9107,
           "file": "skills/commit-and-push-each-change.md"
         },
         {

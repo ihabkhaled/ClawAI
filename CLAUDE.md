@@ -46,7 +46,8 @@ working in Claude Code, plus a compact index
 > **Work lands in small slices ([rule 77](rules/77-work-lands-in-small-slices.md)).** All work sits in the **main folder
 > on `main`**, visible in Source Control, never in side copies; heavy jobs go through `npm run slice:queue`, finished work is pushed at once by the lead with
 > **no pull request** (2 to 3 related slices per commit, one landing at a time, every GitHub check read), and a batch is not done while
-> `npm run slice:status` exits 1. **Never check the whole codebase locally** (rule 77 item 14): only changed files and their workspaces; GitHub CI runs the rest.
+> `npm run slice:status` exits 1. **Nobody waits idle for a deployment** (item 19): one subagent follows the release while 10 to 15 others code, test
+> and prepare the next batches; tested means pushed. **Never check the whole codebase locally** (rule 77 item 14): only changed files and their workspaces; GitHub CI runs the rest.
 
 > **Progress is always the board with bars ([rule 79](rules/79-every-progress-answer-shows-the-board.md)).** Every task, sub-task and agent,
 > drawn by `npm run progress:board`, never by hand; checked every 30 seconds while the owner follows it. Runbook:

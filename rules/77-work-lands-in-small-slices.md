@@ -93,9 +93,21 @@ costs it one command.
 18. **`git pull` before doing anything (owner, 2026-12-24).** The session that owns a main folder brings it up to date with origin before
     work starts. With unsaved work it runs `npm run main:pull`, never stash, `reset --hard` or checkout
     ([rules/23](23-git-commits-hooks-and-release-gates.md) item 10).
+19. **Nobody waits idle for a deployment (owner, 2026-12-25).** Finishing is a pipeline, not a chain of steps:
+    - **One subagent follows the release** (CI, release commit, deploy, live check). It writes the live checks while it waits. Its goal is a
+      release that **contains** the commit: when a newer version goes out, the lead moves the goal to it, because it holds the older ones.
+    - **At the same time other subagents** write code, test locally, review, and prepare the next batches up to a commit that passed every
+      hook. With several independent parts that is **10 to 15 subagents in each session** ([rules/64](64-subagent-model-selection.md) names the
+      model). One owner per file; each batch agent has its own clone for the rehearsal, and the main folder stays the place where work is seen.
+    - **Tested locally means committed and pushed at once.** The one wait left is the CI run and release commit of the newest `main` commit
+      (item 7); several finished batches then go out in one push. A running deployment is no reason to wait: deployments queue.
+    - **The lead keeps everything moving**: when an agent ends, its result goes to the next step and the agent, or a new one, gets the next
+      task in the same turn. A batch that depends on another one is prepared on top of it, and one that does not goes first.
+      Why: waiting for each deployment left about 1,000 finished files uncommitted in two repositories.
 
 ## Prohibited patterns
 
+- A lead or a subagent that only waits for a deployment, a review or another session while finished or open work exists.
 - A multi-concern batch, or "one more thing" added to an open slice.
 - Finished work left in a side copy, or two sessions writing one file without agreeing.
 - Stacked branches (B branched from A's branch), or two slices both editing the same generated file.

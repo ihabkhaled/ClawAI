@@ -54,6 +54,10 @@ task, until the commit you just made is on the remote.
    pre-commit and commit-msg hooks run; never `--no-verify`.
 5. **Push immediately.**
 6. Only now begin the next commit.
+7. **Do not wait for the deployment** (owner order, 2026-12-25, [rules/77](../rules/77-work-lands-in-small-slices.md) item 19). Hand it to one
+   subagent that follows the release and tests it live; the other subagents go on coding, testing locally and preparing the next batches
+   through every hook. When a newer version goes out, move the follower's goal to that version. The only wait before a push is the CI run
+   and release commit of the newest `main` commit; everything finished by then goes out together.
 
 ```bash
 # commit 1
