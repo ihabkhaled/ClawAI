@@ -60,3 +60,7 @@ reason gets a plain release instead.
 
 `quota.providerCostReached` (optional, 2026-12-24, REQ-QUOTA-001): the plan's monthly usage limit on real provider cost is
 reached. Only the yes/no travels; absent means not reached.
+
+## Ollama reaches the credit meter (2026-12-25)
+
+Before: `PaygMeter` treated `OLLAMA` as free and never asked auth, so a buyer past the plan limit was not charged for hosted Ollama. Now: `OLLAMA` is sent to auth-service like every other connector, and auth decides from the published prices (`docs/business/plan-allowances.md`). Runtimes on our own hardware stay exempt under their own names, `LOCAL` and `LLAMACPP`; routing and chat must send those names for a local Ollama runtime. `exemptProviders` still overrides the list.

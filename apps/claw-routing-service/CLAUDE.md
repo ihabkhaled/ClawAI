@@ -181,6 +181,9 @@ landed in `router_attempts` and went no further.
 `adapter.invoke` in a `PaygMeter` reserve → finalize / release cycle at
 `PaygSurface.ROUTING`.
 
+- **The meter is told `LOCAL` for the local Ollama entry** (`ROUTER_METER_PROVIDER_NAMES`). To auth-service `OLLAMA` is
+  the hosted connector; `OLLAMA_CLOUD` and `LLAMACPP` go as they are. Only the meter's name differs: the call, the
+  attempt record and the log keep `OLLAMA`.
 - **`userId` is carried, never derived.** It comes off the `message.created`
   event (chat-service has always published it; `parseMessageCreatedPayload` used
   to drop it) and travels `RoutingContext` → `CloudRouteRequest` →

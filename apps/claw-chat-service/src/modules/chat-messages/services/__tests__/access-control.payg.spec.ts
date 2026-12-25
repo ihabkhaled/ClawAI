@@ -118,11 +118,11 @@ describe('AccessControlService — the PAYG gate', () => {
         () => ({ promptTokens: 30, completionTokens: 12 }),
       );
 
-      // The runtime tag is rewritten to the connector provider auth knows;
+      // The runtime tag is rewritten to the name the meter exempts;
       // sending `local-ollama` would ask the meter about a provider it has
       // never heard of and fail closed on the operator's own hardware.
       expect(meter.reserve.mock.calls[0]?.[0]).toMatchObject({
-        provider: 'OLLAMA',
+        provider: 'LOCAL',
         surface: PaygSurface.ORCHESTRATION,
         workflow: 'pipeline',
       });

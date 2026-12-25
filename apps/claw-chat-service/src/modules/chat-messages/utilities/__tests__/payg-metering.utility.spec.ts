@@ -1,3 +1,4 @@
+import { PaygMeter } from '@claw/shared-entitlements';
 import { PaygSurface, TokenLedgerContext } from '@claw/shared-types';
 
 import { PAYG_SURFACE_BY_TOKEN_CONTEXT } from '../../constants/payg.constants';
@@ -11,9 +12,39 @@ import {
 } from '../payg-metering.utility';
 
 describe('normalizePaygProvider', () => {
-  it('rewrites the composer runtime tags to the connector provider auth knows', () => {
-    expect(normalizePaygProvider('local-ollama')).toBe('OLLAMA');
+  it('rewrites the composer runtime tags to the names the meter exempts', () => {
+    expect(normalizePaygProvider('local-ollama')).toBe('LOCAL');
     expect(normalizePaygProvider('local-llamacpp')).toBe('LLAMACPP');
+  });
+
+  it('keeps hosted Ollama apart from the local runtime', () => {
+    expect(normalizePaygProvider('OLLAMA')).toBe('OLLAMA');
+  });
+
+  it('leaves the local tags free at the real meter and sends hosted Ollama to auth', async () => {
+    const calls = vi.fn().mockRejectedValue(new Error('auth is not reachable in this test'));
+    vi.stubGlobal('fetch', calls);
+    try {
+      const meter = new PaygMeter({ authServiceUrl: 'http://auth.test', interServiceToken: 't' });
+      const reserve = (provider: string): ReturnType<PaygMeter['reserve']> =>
+        meter.reserve({
+          userId: 'u1',
+          provider: normalizePaygProvider(provider),
+          model: 'gemma3:4b',
+          surface: PaygSurface.CHAT,
+          requestId: 'r1',
+          promptTokens: 10,
+          requestedMaxOutputTokens: 100,
+        });
+
+      await expect(reserve('local-ollama')).resolves.toMatchObject({ metered: false });
+      await expect(reserve('local-llamacpp')).resolves.toMatchObject({ metered: false });
+      expect(calls).not.toHaveBeenCalled();
+      await expect(reserve('OLLAMA')).rejects.toThrow();
+      expect(calls).toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('passes an unknown provider through untouched rather than treating it as free', () => {

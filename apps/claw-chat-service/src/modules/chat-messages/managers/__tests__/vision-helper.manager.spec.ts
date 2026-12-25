@@ -517,7 +517,7 @@ describe('VisionHelperManager', () => {
     );
 
     expect(access.reserveCredit).toHaveBeenCalledWith(
-      expect.objectContaining({ provider: 'OLLAMA', model: 'llava:7b' }),
+      expect.objectContaining({ provider: 'LOCAL', model: 'llava:7b' }),
     );
     expect(lane.attachmentDelivery?.decisions[0]?.helperProvider).toBe('local-ollama');
   });

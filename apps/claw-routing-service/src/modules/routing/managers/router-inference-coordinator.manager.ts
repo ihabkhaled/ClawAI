@@ -3,7 +3,10 @@ import { PaygMeter } from '@claw/shared-entitlements';
 import { PaygSurface } from '@claw/shared-types';
 import { RouterErrorCode } from '../../../common/enums';
 import type { RouterProvider } from '../../../generated/prisma';
-import { ROUTER_MAX_OUTPUT_TOKENS } from '../constants/router-adapter.constants';
+import {
+  ROUTER_MAX_OUTPUT_TOKENS,
+  ROUTER_METER_PROVIDER_NAMES,
+} from '../constants/router-adapter.constants';
 import {
   MAX_STRUCTURED_OUTPUT_REPAIRS,
   OVERLOAD_ROUTER_ERRORS,
@@ -387,7 +390,7 @@ export class RouterInferenceCoordinatorManager {
         // the first. Sharing the key across attempts would silently
         // under-charge every retried route.
         requestId: `${options.traceId}:${entry.entryId}:${String(attemptNumber)}`,
-        provider: entry.provider,
+        provider: ROUTER_METER_PROVIDER_NAMES.get(entry.provider) ?? entry.provider,
         model: entry.providerModelId,
         surface: PaygSurface.ROUTING,
         promptTokens: estimateRouterPromptTokens(request.prompt),

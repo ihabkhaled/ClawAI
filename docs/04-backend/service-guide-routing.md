@@ -268,6 +268,9 @@ a message goes. `RouterInferenceCoordinatorManager.invokeMetered` wraps every
 `adapter.invoke` in a `PaygMeter` reserve → finalize / release cycle at
 `PaygSurface.ROUTING`.
 
+The meter is told `LOCAL` for the local Ollama entry, because auth-service reads `OLLAMA` as the hosted connector;
+`OLLAMA_CLOUD` and `LLAMACPP` go unchanged. The call, the attempt record and the log keep the router's own provider.
+
 `userId` rides the `message.created` event through `RoutingContext` →
 `CloudRouteRequest` → `RouterCoordinatorOptions`; a walk without one is left
 unmetered rather than billed to a guess. One hold per ATTEMPT (keyed

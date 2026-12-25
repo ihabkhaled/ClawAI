@@ -34,16 +34,15 @@ export const PAYG_SURFACE_BY_TOKEN_CONTEXT: Readonly<Record<string, PaygSurface>
 /**
  * Canonical connector provider name for the runtime tags this service uses.
  *
- * `local-ollama` and `local-llamacpp` are composer options, not connector rows.
- * auth-service keys its PAYG policy on the connector provider, and
- * `PAYG_EXEMPT_PROVIDERS` spells them `OLLAMA` / `LLAMACPP`, so sending the raw
- * tag would ask the meter about a provider it has never heard of — and a meter
- * outage would then fail CLOSED on a model running on the operator's own
- * hardware. This is a rename, not an exemption: the decision still belongs to
- * auth-service (ADR-082).
+ * `local-ollama` and `local-llamacpp` are composer options for runtimes on the
+ * operator's own hardware, not connector rows. The meter exempts `LOCAL` and
+ * `LLAMACPP`, so a raw tag would be a provider it has never heard of, and a
+ * meter outage would then fail CLOSED on a model that costs nothing. Before
+ * 2026-12-25 `local-ollama` was sent as `OLLAMA`; that name is the hosted Ollama
+ * connector, which counts toward the plan limit, so a local model must not use it.
  */
 export const PAYG_PROVIDER_ALIASES: Readonly<Record<string, string>> = Object.freeze({
-  'local-ollama': 'OLLAMA',
+  'local-ollama': 'LOCAL',
   'local-llamacpp': 'LLAMACPP',
 });
 

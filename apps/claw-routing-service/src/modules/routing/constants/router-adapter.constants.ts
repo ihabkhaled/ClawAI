@@ -24,6 +24,14 @@ export const OLLAMA_LOCAL_GENERATE_PATH = '/api/v1/ollama/generate';
 export const ROUTER_MAX_OUTPUT_TOKENS = 320;
 
 /**
+ * The name the credit meter is given when it differs from the router's own. auth-service reads `OLLAMA` as the hosted
+ * Ollama connector, while the router's `OLLAMA` is the runtime on our own hardware, which the meter knows as `LOCAL`.
+ */
+export const ROUTER_METER_PROVIDER_NAMES: ReadonlyMap<string, string> = new Map([
+  ['OLLAMA', 'LOCAL'],
+]);
+
+/**
  * Characters per token used to size a PAYG reservation for the router prompt.
  *
  * DELIBERATELY LOW. The real ratio for English prose is nearer 4, so dividing

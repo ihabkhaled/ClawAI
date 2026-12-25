@@ -15,7 +15,7 @@ import {
   UNBILLED_THINKING_TIMEOUT_MS,
 } from '../constants/unbilled-thinking.constants';
 import type { UnbilledThinkingCall } from '../types/unbilled-thinking.types';
-import { normalizePaygProvider } from '../utilities/payg-metering.utility';
+import { priceProviderOf } from '../utilities/media-pick-access.utility';
 
 const rate = z.number().int().nonnegative().nullable().optional();
 
@@ -70,7 +70,7 @@ export class UnbilledThinkingClient {
    */
   private async estimateCostMicroUsd(call: UnbilledThinkingCall): Promise<number | null> {
     try {
-      const provider = encodeURIComponent(normalizePaygProvider(call.provider));
+      const provider = encodeURIComponent(priceProviderOf(call.provider));
       const response = await httpRequest<unknown>({
         url: `${AppConfig.get().ROUTING_SERVICE_URL}${PROVIDER_RATE_PATH_PREFIX}/${provider}/${encodeURIComponent(call.model)}`,
         method: HttpMethod.GET,

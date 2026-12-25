@@ -879,12 +879,16 @@ Rules, each with the failure it prevents:
   loop takes a hold per turn keyed `<run>:turn:<n>` — a ten-turn agentic run is
   ten paid completions, and the later turns are the expensive ones. Runtime V2
   takes one per turn for the same reason.
-- **A local runtime tag is renamed, never exempted.** `normalizePaygProvider`
-  maps `local-ollama` → `OLLAMA` and `local-llamacpp` → `LLAMACPP`, because
-  auth-service keys its PAYG policy on the connector provider. Sending the raw
-  tag would ask the meter about a provider it has never heard of, and a meter
-  outage would then fail closed on the operator's own hardware. The decision
-  itself still belongs to auth-service (ADR-082).
+- **Local Ollama is `LOCAL` at the meter, hosted Ollama is `OLLAMA` (2026-12-25).**
+  `normalizePaygProvider` maps `local-ollama` → `LOCAL` and `local-llamacpp` →
+  `LLAMACPP`, the two names `PaygMeter` lets through without asking auth. Before,
+  both kinds of Ollama were sent as `OLLAMA` and skipped the meter, so a buyer
+  past the plan limit used hosted Ollama without being charged. Never send a
+  raw tag: the meter would fail closed on the operator's own hardware in an auth
+  outage. What a hosted call costs is still auth-service's decision (ADR-082).
+  Prices and cost classes are a different lookup: routing's catalog lists a local
+  Ollama model under `OLLAMA`, so ask it with `priceProviderOf`, never with the
+  meter name, or cost-class plans lose their local models.
 - **`IMAGE_*` and `FILE_GENERATION` are NOT reserved here.** They dispatch to
   image-service / file-generation-service, which meter their own provider calls;
   a hold here would debit one generation twice. The text call that writes a

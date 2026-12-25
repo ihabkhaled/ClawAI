@@ -205,7 +205,7 @@ describe('PaygMeter wire contract', () => {
     it('never calls the meter at all', async () => {
       const stub = respondWith(200, {});
 
-      const hold = await meter().reserve(input({ provider: 'OLLAMA' }));
+      const hold = await meter().reserve(input({ provider: 'LOCAL' }));
 
       expect(stub).not.toHaveBeenCalled();
       expect(hold.metered).toBe(false);
@@ -223,7 +223,7 @@ describe('PaygMeter wire contract', () => {
     it('fails OPEN for an exempt one', async () => {
       globalThis.fetch = vi.fn().mockRejectedValue(new Error('ECONNREFUSED')) as never;
 
-      await expect(meter().reserve(input({ provider: 'OLLAMA' }))).resolves.toMatchObject({
+      await expect(meter().reserve(input({ provider: 'LOCAL' }))).resolves.toMatchObject({
         metered: false,
       });
     });

@@ -164,7 +164,9 @@ export class PaygMeter {
     this.authServiceUrl = options.authServiceUrl.slice(0, end);
     this.interServiceToken = options.interServiceToken;
     this.timeoutMs = options.timeoutMs ?? 5000;
-    this.exemptProviders = options.exemptProviders ?? PAYG_EXEMPT_PROVIDERS;
+    // `OLLAMA` is the hosted connector here (local runtimes are named `LOCAL` or `LLAMACPP`), so auth decides it.
+    this.exemptProviders =
+      options.exemptProviders ?? PAYG_EXEMPT_PROVIDERS.filter((provider) => provider !== 'OLLAMA');
     this.finalizeRetries = new PaygFinalizeRetryQueue(
       (entry) => this.sendPendingFinalize(entry),
       options,

@@ -256,14 +256,14 @@ describe('PAYG credit — the chat chokepoint', () => {
     ).resolves.toMatchObject({ content: 'local answer' });
   });
 
-  it('normalizes a local runtime tag to the connector provider auth knows', async () => {
+  it('sends a local runtime tag under the name the meter exempts', async () => {
     httpRequest.mockResolvedValue({
       ok: true,
       status: 200,
       data: { model: 'qwen3:1.7b', response: 'local', done: true },
     });
     await manager.callProvider('local-ollama', 'qwen3:1.7b', makeContext('hi'), Date.now(), false);
-    expect(accessControl.reserveCredit.mock.calls[0]?.[0]).toMatchObject({ provider: 'OLLAMA' });
+    expect(accessControl.reserveCredit.mock.calls[0]?.[0]).toMatchObject({ provider: 'LOCAL' });
   });
 
   // ── surfaces derived from the ledger context ─────────────────────────────
