@@ -17,6 +17,9 @@ proposal: they change no live page until the slice that owns the page copies the
 | 7   | Vendors' own search and code tools are **on**, metered and charged ("even extra payment"), for paid plans only (the accepted option; Free is off). Never inside research or deep research                | `chat.vendorToolsEnabled` (on), `chat.vendorToolsFreePlanEnabled` (off), `chat.vendorWebSearchEnabled`, `chat.vendorCodeExecutionEnabled`, per answer `chat.vendorWebSearchesPerAnswer` 3 and `chat.vendorCodeRunsPerAnswer` 2 |
 | 8   | Real people are allowed; vendors' filters decide. Hard refusals stay (minors, sexual content of real people)                                                                                             | moderation, unchanged                                                                                                                                                                                                          |
 
+Row 1, as built: a paid user who does not have enough credit when asking is told so; a drawn video is not offered in its
+place. A drawn video replaces a filmed scene that no vendor can make at the quoted price.
+
 ## 2. Who pays, per plan
 
 Credit is 50% of the plan's **live** monthly price (ADR-209). The live price decides, not the seed: an administrator set

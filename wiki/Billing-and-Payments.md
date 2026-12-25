@@ -31,6 +31,16 @@ Billing spans the payment service and the auth service's credit/plan/quota/entit
 - `quota`
 - `entitlements`
 
+## Plan limits and bought credit
+
+A plan has two limits: token windows (day, week, month) and a monthly money limit on what the platform pays model
+providers for the user. The money limit is a share of the monthly price where the user's price version carries one, and
+otherwise a fixed number on the plan. At the limit, calls the platform would pay for are refused. Where credit charging
+applies, credit the user has bought can carry on past it; the plan's monthly credit grant cannot. Administrators, the
+platform's own hardware and Threads jobs are not refused at this limit.
+
+Details: [plan allowances](https://github.com/ihabkhaled/ClawAI/blob/main/docs/business/plan-allowances.md).
+
 ## Integrity rules
 
 - [rules/28-billing-integrity-and-api-contracts.md](https://github.com/ihabkhaled/ClawAI/blob/main/rules/28-billing-integrity-and-api-contracts.md)

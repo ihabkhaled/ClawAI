@@ -1,8 +1,8 @@
 # Video, Voice, Music and Vendor Tools in Chat — Product Specification
 
 Status on 2026-12-24 (v1.334.1): read aloud, pictures, single video clips, music and videos of several scenes are live for users.
-Read aloud (Grok, Google), pictures, clips and multi-scene videos (filmed and drawn, with a voice) were tried with real vendors; the
-ElevenLabs voice was not. Vendor web search and code tools are on for paid plans and are proven live only with an OpenAI model
+Read aloud (Grok, Google), pictures, clips and multi-scene videos (filmed and drawn, with a voice) were tried with real vendors;
+the ElevenLabs voice (through OpenRouter) followed on 2026-12-25. Vendor web search and code tools are on for paid plans and are proven live only with an OpenAI model
 (2026-12-24); the Gemini code tool is not reliable yet, and Grok and Claude were not tried.
 `media.video.projectsEnabled` and `file.compose.enabled` are on in production (their seeds stay off) and the public page
 `/features/video-in-chat` is launched in code (it reaches the site with the next release).
@@ -33,7 +33,7 @@ Every number below is an admin setting, listed with its default in [media-tools-
 
 These were given before the build and are kept here as the source for what the code must do.
 
-1. **Filmed video first uses Grok, then Google.** A filmed scene is made by a video model. The order is Grok first and Google as the fallback. In the code the order is fixed (a constant), not an admin list.
+1. **Filmed video is the first choice.** At normal quality Grok films first and Google is the fallback; for best quality Google films first and Grok is the fallback. In the code the order is fixed (a constant), not an admin list.
 2. **Drawn video is second.** A "drawn" scene is built from pictures and text by our own renderer. It is used when the user asks for it, for the Free plan, and as the fallback when a filmed scene cannot be made.
 3. **Length.** 60 seconds is the seed maximum and an admin can raise it. 15 seconds is the seed default.
 4. **Plans.** Video is on every paid plan, paid from credit. Free gets one 15-second drawn video per month.

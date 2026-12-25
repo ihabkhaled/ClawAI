@@ -113,3 +113,5 @@ git add <explicit paths> && git commit && git push  # hooks: gitleaks (staged), 
 - [ ] Hot paths measured before and after; nothing unbounded.
 - [ ] GitHub shows no open code-scanning, Dependabot or secret-scanning alert, and no security job is red.
 - [ ] No secret-shaped literal was added; no allowlist was widened for a real finding.
+- [ ] No public text (docs, wiki, QA record, commit message) tells how an open security or money problem can be used
+      before its fix is live. The repository is public: write that a known open point exists, keep the detail internal.

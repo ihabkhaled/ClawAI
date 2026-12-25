@@ -258,7 +258,7 @@ Spec: [video-voice-and-vendor-tools-spec.md](video-voice-and-vendor-tools-spec.m
 
 ### REQ-MEDIA-001
 
-- **Statement:** A chat request for a video can become a multi-scene project: a checked storyboard, filmed scenes (Grok first, Google as fallback) or drawn scenes, a voice, music, captions and one finished file. The price is shown before it starts, and above a set amount the user confirms with Start.
+- **Statement:** A chat request for a video can become a multi-scene project: a checked storyboard, filmed scenes (Grok first; Google first for best quality; each is the other's fallback) or drawn scenes, a voice, music, captions and one finished file. The price is shown before it starts, and above a set amount the user confirms with Start.
 - **Status:** current · **Priority:** high
 - **Source:** owner answers before the media-tools build, 2026-12-24.
 - **Acceptance:** a real run on a test account makes a playable file inside the length and cost limits; a stopped project keeps and pays only finished scenes. Met on 2026-12-24 for a filmed and a drawn video.
@@ -535,7 +535,7 @@ These were decided but had no home, or only part of one. "Not live" and "not bui
 
 - **Statement:** New monthly prices: Free $0, Starter $7, Plus $15, Pro $25, Team $60, Scale $120, Unlimited $250. A customer may use
   up to 60% of the price in AI costs: 40% as credit and 20% as the monthly money limit.
-- **Why:** at the old prices and limits, heavy use plus the running costs can lose money.
+- **Why:** price, credit and limit follow each other, so every plan covers its own costs.
 - **Status:** current · **Priority:** high · **Decided, NOT live**
 - **Source:** owner answers, 2026-12-25.
 - **Acceptance:**
@@ -556,23 +556,26 @@ These were decided but had no home, or only part of one. "Not live" and "not bui
 
 - **Statement:** Credit charging is switched on after a test: first on a local copy, then on one live test account; when one use
   takes the right amount exactly once, it is switched on for everyone.
-- **Why:** the owner decided media is paid from credit, and while the switch is off nothing is taken from any balance.
+- **Why:** the owner decided media is paid from credit, and the switch must be proven before it affects customers.
 - **Status:** current · **Priority:** high · **Charging is OFF**
 - **Source:** owner answer, 2026-12-25.
 - **Acceptance:** both tests pass before the switch; the plan money limit release is live first; customers are told before,
   because Free users then need bought credit for credit-billed models and media.
-- **Current state:** not switched on. The local test on 2026-12-25 found faults that must be fixed and proven again first.
+- **Free plan once charging is on (owner decision, 2026-12-25):** pictures, voice, songs and the more expensive models need
+  bought credit; basic chat and one short drawn video a month stay. There is no separate free allowance. The pricing page
+  says so first, then one live account is checked, then charging applies to everyone.
+- **Current state:** in preparation; see the acceptance list.
 - **History:** 2026-12-25 created.
 
 ### REQ-REFUND-001
 
 - **Statement:** A refund by hand of bought credit stops at the unspent part. Example: $30 bought and $20 spent allows at most
   $10 back.
-- **Why:** otherwise spent credit is paid back.
+- **Why:** a refund returns what was not used.
 - **Status:** current · **Priority:** high
 - **Source:** owner answer, 2026-12-25. Rule: [credit refund and reversal](../business/credit-refund-and-reversal.md).
 - **Acceptance:** a larger refund is refused; a refund is also refused when the unspent balance cannot be read.
-- **Current state:** not live when recorded; being built in payment-service.
+- **Current state:** being built in payment-service.
 - **History:** 2026-12-25 created. Answers the open question of who may return more than the unspent credit: nobody.
 
 ### REQ-CONNECT-004

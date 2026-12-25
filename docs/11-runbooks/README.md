@@ -56,6 +56,7 @@
 | Credit paid for but never granted / nothing meters                                                                    | [runbook-payg-credit.md](runbook-payg-credit.md) → boot order, swallowed seed, empty price table; the log is not evidence                                                                                                           |
 | A security watchdog alert arrived: did the attack succeed?                                                            | [runbook-watchdog-alert-triage.md](runbook-watchdog-alert-triage.md) → outcome, status, related events, ban; words in the [glossary](../04-backend/watchdog-glossary.md)                                                            |
 | A watchdog alert says ATTACK SERVED, or an attack got content back                                                    | [runbook-watchdog-served-attack.md](runbook-watchdog-served-attack.md) → save the log, contain, find what left, rotate by file, confirm closed                                                                                      |
+| Highlight Studio jobs stay queued, fail or stop, or the `highlight-worker` container is unhealthy                     | [runbook-highlight-worker.md](runbook-highlight-worker.md) → what runs where, diagnose, disk, deploy, rollback                                                                                                                      |
 | Anything else                                                                                                         | [troubleshooting.md](troubleshooting.md) · [operational-runbooks.md](operational-runbooks.md)                                                                                                                                       |
 
 > **Before any runbook**, do the standard triage from
@@ -82,6 +83,7 @@
 - [runbook-watchdog-host-collector.md](runbook-watchdog-host-collector.md) — the host program that feeds the container, network and fail2ban watchers
 - [runbook-clamav-unreachable.md](runbook-clamav-unreachable.md)
 - [runbook-convert-worker.md](runbook-convert-worker.md) — file conversions from chat: health, limits, switches, first deploy, rollback
+- [runbook-highlight-worker.md](runbook-highlight-worker.md) — the Highlight Studio worker container: network boundary, upload scanner, deploy, diagnose, rollback
 - [runbook-model-kinds-rollback.md](runbook-model-kinds-rollback.md) — connector-service goes back past the media model kinds
 - [runbook-upload-scan-proof.md](runbook-upload-scan-proof.md) — the dynamic proof (EICAR through every upload entry point, then scanner down) before an upload change is called done
 - [runbook-scraper-sidecar-down.md](runbook-scraper-sidecar-down.md)
