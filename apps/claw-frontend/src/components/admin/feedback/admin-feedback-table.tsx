@@ -85,9 +85,12 @@ export function AdminFeedbackTable({ items, onSelect, selection, sort }: AdminFe
                   <bdi>{item.ticketNumber}</bdi>
                 </Button>
               </TableCell>
-              <TableCell className="min-w-[14rem]">
+              <TableCell className="max-w-[20rem] min-w-[12rem] whitespace-normal">
                 <div className="flex items-center gap-2">
-                  <span dir="auto" className="line-clamp-2 font-medium break-words">
+                  <span
+                    dir="auto"
+                    className="line-clamp-2 min-w-0 font-medium [overflow-wrap:anywhere]"
+                  >
                     {item.title}
                   </span>
                   {item.attachments.length > 0 && (

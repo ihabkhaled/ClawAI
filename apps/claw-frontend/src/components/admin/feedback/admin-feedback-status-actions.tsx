@@ -1,6 +1,7 @@
 'use client';
 
 import { FEEDBACK_STATUS_TRANSITIONS } from '@claw/shared-constants';
+import { FeedbackStatus } from '@claw/shared-types';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -20,7 +21,7 @@ export function AdminFeedbackStatusActions({
     FEEDBACK_STATUS_TRANSITIONS[status as keyof typeof FEEDBACK_STATUS_TRANSITIONS] || [];
 
   const handleAction = (newStatus: string) => {
-    if (newStatus === 'archived') {
+    if (newStatus === FeedbackStatus.ARCHIVED) {
       if (confirmingArchive) {
         onChange(newStatus);
         setConfirmingArchive(false);
@@ -34,15 +35,15 @@ export function AdminFeedbackStatusActions({
 
   const getActionLabel = (newStatus: string) => {
     switch (newStatus) {
-      case 'inProgress':
+      case FeedbackStatus.IN_PROGRESS:
         return t('feedback.admin.actions.markInProgress');
-      case 'resolved':
+      case FeedbackStatus.RESOLVED:
         return t('feedback.admin.actions.resolve');
-      case 'closed':
+      case FeedbackStatus.CLOSED:
         return t('feedback.admin.actions.close');
-      case 'open':
+      case FeedbackStatus.OPEN:
         return t('feedback.admin.actions.reopen');
-      case 'archived':
+      case FeedbackStatus.ARCHIVED:
         return confirmingArchive
           ? t('feedback.admin.actions.confirmArchive')
           : t('feedback.admin.actions.archive');
@@ -61,7 +62,9 @@ export function AdminFeedbackStatusActions({
         <Button
           key={newStatus}
           type="button"
-          variant={newStatus === 'archived' && confirmingArchive ? 'destructive' : 'outline'}
+          variant={
+            newStatus === FeedbackStatus.ARCHIVED && confirmingArchive ? 'destructive' : 'outline'
+          }
           size="sm"
           disabled={isChanging}
           onClick={() => handleAction(newStatus)}

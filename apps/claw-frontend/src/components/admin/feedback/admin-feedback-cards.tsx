@@ -37,11 +37,11 @@ export function AdminFeedbackCards({ items, onSelect, selection }: AdminFeedback
             variant="ghost"
             size="sm"
             onClick={() => onSelect(item.id)}
-            className="h-auto w-full p-0 text-start whitespace-normal"
+            className="h-auto w-full flex-col items-stretch p-0 text-start whitespace-normal"
           >
             <CardHeader className="w-full pb-2">
               <div className="flex items-start justify-between gap-2">
-                <CardTitle dir="auto" className="min-w-0 text-base break-words">
+                <CardTitle dir="auto" className="min-w-0 text-base [overflow-wrap:anywhere]">
                   {item.title}
                 </CardTitle>
                 {item.attachments.length > 0 && (
