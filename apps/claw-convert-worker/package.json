@@ -26,7 +26,7 @@
     "@claw/shared-settings": "*",
     "@claw/shared-types": "*",
     "@resvg/resvg-js": "^2.6.2",
-    "@xmldom/xmldom": "^0.8.15",
+    "@xmldom/xmldom": "^0.9.12",
     "chardet": "^2.2.1",
     "csv-parse": "^7.0.3",
     "csv-stringify": "^6.9.0",
