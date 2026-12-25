@@ -45,7 +45,7 @@ The contract is section 3 of the build plan; the code is the authority.
    reports needs `ingest` and `uploads` both ON (either OFF gives the same 403 `INCIDENT_DISABLED`); new devices need
    `key_registration`; claiming a fix request needs `repair_jobs` (off also stops a running one). Money: a claim reserves
    `incident.fixRunCapCents` against `incident.fixDailyCapCents` (table `fix_spend`, UTC day). The runner sees report text of
-   accounts that are enrolled now, and of no other; a waiting request whose accounts were removed is not handed out. The rest are reserved for later batches.
+   accounts that are enrolled now, and of no other; a waiting request whose accounts were removed is not handed out. The switches and the enrolment list have no screen: they are API only (`/incidents/admin/config`). The rest are reserved for later batches.
 
 The edge answers `/api/v1/incidents` with 502 while the container is absent. Before this service existed the path fell
 through to the frontend; it now answers 502 like every other service route whose upstream is down. That is accepted.
@@ -80,5 +80,5 @@ reads the rest of `.env`, the shared `JWT_SECRET` included.
 ## Not live
 
 The coding agent can send reports (setting `clawAI.diagnosticReports`, off by default), and nothing is taken until the
-switches are on. The model team (B6) does not exist. Fix preparation is built with every switch off and has run end to end
+switches are on. It reports failed runs and tool calls with invalid arguments, as codes and counts only. The model team (B6) does not exist. Fix preparation is built with every switch off and has run end to end
 only with a stand-in model. Go-live steps: [runbook-self-healing](../11-runbooks/runbook-self-healing.md).

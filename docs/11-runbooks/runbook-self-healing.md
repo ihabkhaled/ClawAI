@@ -35,13 +35,38 @@ account with a small balance**, never an admin.
 
 ## Go live, for our own test accounts only
 
-Do the steps in this order; each one has a check. Nothing before step 6 can spend money. In production `$BASE` is
-`https://claw-ai.co/api/v1` and `$ADMIN` is an admin's access token, kept in your shell and never written to a file.
+Do the steps in this order; each one has a check. Nothing before step 6 can spend money. The switches and the
+enrolment list have **no screen**: they are changed with the two shell functions below. Run this once in the shell you
+will use (it needs `curl` and `node`; in production `$BASE` is `https://claw-ai.co/api/v1`):
+
+```bash
+export BASE=https://claw-ai.co/api/v1 ADMIN_EMAIL=<your admin email>
+admin_login() {   # asks for the password; the token stays in this shell only and lasts 15 minutes
+  read -rsp 'Admin password: ' PASSWORD; echo
+  export ADMIN="$(PASSWORD="$PASSWORD" node -e "fetch(process.env.BASE+'/auth/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:process.env.ADMIN_EMAIL,password:process.env.PASSWORD})}).then(r=>r.json()).then(j=>process.stdout.write(j.tokens?.accessToken??''))")"
+  unset PASSWORD; [ -n "$ADMIN" ] && echo 'signed in' || echo 'sign-in failed'
+}
+set_config() {   # key, JSON value, expectedVersion
+  curl -sS -X PUT "$BASE/incidents/admin/config" \
+    -H "Authorization: Bearer $ADMIN" -H 'Content-Type: application/json' \
+    -d "{\"key\":\"$1\",\"value\":$2,\"expectedVersion\":$3,\"reason\":\"self-healing test accounts\"}"; echo
+}
+switch_off() {   # key; reads the current version first
+  version="$(curl -sS "$BASE/incidents/admin/config" -H "Authorization: Bearer $ADMIN" | node -e "let t='';process.stdin.on('data',c=>t+=c).on('end',()=>console.log(JSON.parse(t).find(r=>r.key==='$1').version))")"
+  set_config "$1" '"OFF"' "$version"
+}
+admin_login
+```
+
+An answer 401 means the token ran out: run `admin_login` again. If it prints `sign-in failed` after wrong attempts, the
+site wants a bot check: sign in once in the browser, then retry.
 
 ### 1. Before you start
 
-- Two dedicated ClawAI accounts that are ours and not admins (`USER_A`, `USER_B`). Note their ids
-  (`GET $BASE/auth/me` with each one's token). One of them also pays for repairs: give it a **small** balance.
+- Two dedicated ClawAI accounts that are ours and not admins (`USER_A`, `USER_B`). An account an admin created must
+  **sign in once on the site and change its password** first: until then every call answers `PASSWORD_CHANGE_REQUIRED`.
+  Note their ids (`GET $BASE/auth/me` with each one's token) as `ID_A` and `ID_B`. One of them also pays for repairs:
+  give it a **small** balance.
 - The service is running: [runbook-incident-service](runbook-incident-service.md). Check
   `curl -s -o /dev/null -w '%{http_code}\n' $BASE/incidents/mine` prints `401` (not 404 or 502).
 - Docker on the computer that will run repairs.
@@ -50,13 +75,9 @@ Do the steps in this order; each one has a check. Nothing before step 6 can spen
 
 Each switch and the enrolment list is one call. `expectedVersion` is the `version` that
 `curl -s -H "Authorization: Bearer $ADMIN" $BASE/incidents/admin/config` shows for that key, `0` when it has none.
+The answer repeats the key with `version` one higher; 409 `INCIDENT_VERSION_CONFLICT` means the version was old.
 
 ```bash
-set_config() {   # key, JSON value, expectedVersion
-  curl -sS -X PUT "$BASE/incidents/admin/config" \
-    -H "Authorization: Bearer $ADMIN" -H 'Content-Type: application/json' \
-    -d "{\"key\":\"$1\",\"value\":$2,\"expectedVersion\":$3,\"reason\":\"self-healing test accounts\"}"
-}
 set_config enrolled_users "[\"$ID_A\",\"$ID_B\"]" 0
 ```
 
@@ -65,8 +86,23 @@ and only their report text is shown to the agent.
 
 ### 3. Set the limits (admin settings page, incident group)
 
-Leave the defaults except: `incident.fixMaxOpen` 1, `incident.fixMaxAttempts` 1, `incident.fixRunCapCents` 50,
-`incident.fixDailyCapCents` 100. Keep `incident.fixMinOccurrences` 5 and `incident.fixMinAccounts` 2.
+Change three: `incident.fixMaxOpen` 1, `incident.fixRunCapCents` 50, `incident.fixDailyCapCents` 100. Keep
+`incident.fixMinOccurrences` 5, `incident.fixMinAccounts` 2 and `incident.fixMaxAttempts` 2: an attempt that fails for a
+setup reason (balance, model name, Docker) still counts, and one attempt only would lose that group for good.
+
+The same from the shell, one line per setting (each answers the setting with its new `value`):
+
+```bash
+set_limit() {   # key, value
+  curl -sS -X PUT "$BASE/incidents/admin/tunable-settings/$1" -H "Authorization: Bearer $ADMIN" \
+    -H 'Content-Type: application/json' -d "{\"value\":$2,\"expectedVersion\":1,\"reason\":\"self-healing test accounts\"}"; echo
+}
+set_limit incident.fixMaxOpen 1
+set_limit incident.fixRunCapCents 50
+set_limit incident.fixDailyCapCents 100
+```
+
+`expectedVersion` is the setting's `version` from `GET $BASE/incidents/admin/tunable-settings` (1 if never changed).
 
 ### 4. Open intake, one switch at a time
 
@@ -78,16 +114,22 @@ set_config grouping '"ON"' 0
 ```
 
 In the coding agent, signed in as each test account, run **ClawAI: Turn Failure Reports On or Off** and agree to the
-consent screen. VS Code telemetry must be on and zero data retention off.
+consent screen. VS Code telemetry must be on, the workspace trusted and zero data retention off.
 
-Check after making a tool call fail on purpose: `GET $BASE/incidents/admin/incidents` shows a group within a few
-minutes, and `GET $BASE/incidents/admin/quarantine` is empty. Stop here for a day and read what was collected
-(`View Sent Failure Reports` in the extension shows the same from the sender's side).
+Only two things are reported: a **run that fails** (not a cancel, not a refused permission, not a used-up plan) and a
+tool call whose **arguments do not fit the tool**. A command or tool that merely fails is not reported. To get one on
+purpose, start an agent task and cut the network until the run gives up, then reconnect. Reports are sent every
+5 minutes; **ClawAI: Preview Failure Reports** shows what is waiting.
+
+Check: `GET $BASE/incidents/admin/incidents` shows a group with a `count`, and `GET $BASE/incidents/admin/quarantine`
+is `{"items":[],...}`. Stop here for a day and read what was collected (`View Sent Failure Reports` in the extension
+shows the same from the sender's side). After `ingest` or `uploads` was OFF, **reload each editor window**: a window that
+was refused does not try again.
 
 ### 5. Give the runner its secret
 
-On the server: make a secret (`openssl rand -hex 32`), put it in the `.env` file of the deploy folder as `INCIDENT_HEAL_TOKEN=`, and
-**recreate** the container (a restart does not read `.env`):
+On the server, in the deploy folder: make a secret (`openssl rand -hex 32`), put it in `.env` as `INCIDENT_HEAL_TOKEN=`
+(one such line only), and **recreate** the container (a restart does not read `.env`):
 
 ```bash
 docker compose --env-file .env -p claw -f docker/docker-compose.prod.databases.yml \
@@ -103,7 +145,8 @@ It is not the inter-service token and must never equal it. Unset, the runner rou
 set_config repair_jobs '"ON"' 0
 ```
 
-Then, on the repair computer, from a clean checkout:
+Then, on the repair computer, from a clean checkout (the code a repair starts from is the committed `HEAD` of
+`apps/claw-coding-agent`). The CA file is a copy of `certs/rootCA.pem` from the deploy folder (public, never `claw.key`):
 
 ```bash
 ssh -N -L 4024:127.0.0.1:4024 <user>@<server> &        # the runner routes are not public (404 at the edge)
@@ -120,6 +163,10 @@ price. One start takes one request, runs once, reports once and ends. Exit 0: pr
 In `.clawai-lab/healing/`: `<request>-<attempt>.patch`, `.tests.txt` (typecheck and the new tests, from a second clean
 container) and `.json` (problems, refused files, refused requests, agent output). Stay and watch the first runs.
 
+`IDLE` means nothing was handed out: no group passes the conditions, `fixMaxOpen` requests are waiting for review, or
+the day's cap is reserved (`docker logs claw-incident-service` then says `nothing handed out`). Every claim reserves the
+full per-run cap for the UTC day, also when the attempt fails or is stopped: with the values above, two claims a day.
+
 ## What to watch
 
 | Where                                    | Stop and switch off when                                             |
@@ -134,12 +181,13 @@ container) and `.json` (problems, refused files, refused requests, agent output)
 
 ## Switch it off at once
 
-Fastest first; each step stands alone.
+Fastest first; each step stands alone. Run `admin_login` first (the token lasts 15 minutes).
 
-1. `set_config repair_jobs '"OFF"' <version>`: no new claim, and a running container is killed within about 15 seconds
-   (5 seconds of cache, 10 between the runner's checks).
-2. No admin token at hand: stop the runner (`Ctrl+C`); the container ends with it.
-3. `set_config ingest '"OFF"' <version>`, then `uploads`, `key_registration`, `grouping`: nothing more is collected.
+1. `switch_off repair_jobs`: no new claim (403 `INCIDENT_DISABLED`), and a running container is killed within about
+   15 seconds (5 seconds of cache, 10 between the runner's checks). That attempt is spent.
+2. No admin token at hand: stop the runner (`Ctrl+C`); the container ends by itself.
+3. `switch_off ingest`, then `uploads`, `key_registration`, `grouping`: nothing more is collected. Senders get 403 and
+   keep their reports on their own computer for up to 14 days.
 4. Remove `INCIDENT_HEAL_TOKEN` from `.env` and recreate the container (step 5): every runner route answers 401.
 
 Leave the service itself running, so old data still expires
@@ -181,8 +229,10 @@ by itself and the next start removes it. A runner that breaks but lives reports 
 
 ## Known limits
 
-- Proven end to end on a developer computer with the real headless command in the real image and a **stand-in model**
-  (receive, clean, group, claim, fix, tests in a clean container, review). A run with a real model has not happened.
+- Proven end to end on a developer computer with the released extension's report code, the production compose files and
+  service images, both nginx routes, the real headless command in the repair image and a **stand-in model** (receive,
+  group, claim, fix, tests in a clean container, review, switch off). A run with a real model, the SSH tunnel and the
+  production deploy have not happened.
 - The extension reports codes, tool names and counts, not messages, so a real request gives the agent little to go on.
   Expect many honest "cannot reproduce" results.
 - Cleaning is by pattern. A secret of an unknown shape, a person's name in plain words, a phone number without `+` and a

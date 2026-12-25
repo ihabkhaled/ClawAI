@@ -43,7 +43,10 @@ docker ps --filter name=claw-incident-service --format '{{.Status}}'            
 curl -sk -o /dev/null -w '%{http_code}\n' https://127.0.0.1/api/v1/incidents/mine             # 401, not 404 or 502
 ```
 
-The intake still refuses everything: its kill switches in the database are off. An admin opens `ingest`, `uploads` and `key_registration` in the settings page, not this runbook. Both `ingest` and `uploads` must be ON for a report to be taken.
+The intake still refuses everything: its kill switches in the database are off. The switches have no screen; an admin
+changes them with `PUT /api/v1/incidents/admin/config` ([runbook-self-healing](runbook-self-healing.md) has the shell
+functions). `ingest`, `uploads` and `key_registration` must be ON for a first report to be taken, `grouping` for it to
+join an incident.
 
 ## Turn it off
 
@@ -54,9 +57,9 @@ early in a stop longer than about 48 hours is never erased here, and every expir
 
 ### A. Normal "off": leave the service up, close the intake (use this)
 
-1. In the admin settings page (or `PUT /api/v1/incidents/admin/config`) set the switches `ingest`, `uploads` and
-   `key_registration` to `OFF`. The service refuses every report with its one 401 answer, and the sweep and the erasure
-   consumer keep running, so retention and erasure stay true.
+1. With `PUT /api/v1/incidents/admin/config` set the switches `ingest`, `uploads` and `key_registration` to `OFF`. The
+   service refuses every report (403 `INCIDENT_DISABLED` for a known device), and the sweep and the erasure consumer keep
+   running, so retention and erasure stay true.
 2. Leave `CLAW_INCIDENT_SERVICE=true`, so health-service keeps probing it and the status page stays honest.
 
 ### B. Full removal: stop it and drop its data
