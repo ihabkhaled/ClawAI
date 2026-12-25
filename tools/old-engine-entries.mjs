@@ -53,7 +53,7 @@ export const ENTRIES = {
   [`route POST chat-messages/role-pack ${CONTROLLER}`]: { who: 'web' },
   [`route POST chat-messages/pipeline ${CONTROLLER}`]: { who: 'web' },
   // The queue: what makes routing answer a message.
-  [`publish MESSAGE_CREATED ${SERVICE}#regenerateMessage`]: { who: 'shared' },
+  [`publish MESSAGE_CREATED ${SERVICE}#publishRegeneration`]: { who: 'shared' },
   [`publish MESSAGE_CREATED ${SERVICE}#publishRerun`]: { who: 'shared' },
   [`publish MESSAGE_CREATED ${SERVICE}#publishMessageCreated`]: { who: 'shared' },
   [`publish MESSAGE_CREATED ${CHAT}modules/chat-messages/services/runtime-v2-run.service.ts#publish`]:
