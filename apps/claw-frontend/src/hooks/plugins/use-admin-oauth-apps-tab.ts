@@ -6,6 +6,7 @@ import type {
   PutPluginOAuthAppVariables,
 } from '@/types/plugin-oauth-apps.types';
 import { oauthAppErrorKey } from '@/utilities/plugin-oauth-app-form.utility';
+import { publishableDrafts } from '@/utilities/plugin-publish-ready.utility';
 
 import { useAdminOAuthApps } from './use-admin-oauth-apps';
 import { usePluginConnections } from './use-plugin-connections';
@@ -13,7 +14,11 @@ import { usePluginConnections } from './use-plugin-connections';
 /** The OAuth apps tab: the list, which dialog is open, the setup state of each platform and the bulk publish. */
 export function useAdminOAuthAppsTab() {
   const { t } = useTranslation();
-  const { query, save, remove, publish } = useAdminOAuthApps();
+  const { query, save, remove, publish, entries } = useAdminOAuthApps();
+  const [picked, setPicked] = useState<readonly string[]>([]);
+  const drafts = publishableDrafts(entries.data ?? []);
+  // A platform that got published leaves the list, so it leaves the selection with it.
+  const selected = drafts.filter((draft) => picked.includes(draft.slug)).map((draft) => draft.slug);
   const platforms = usePluginConnections();
   const [editing, setEditing] = useState<PluginOAuthAppView | null>(null);
   const [creating, setCreating] = useState(false);
@@ -64,8 +69,17 @@ export function useAdminOAuthAppsTab() {
     },
     isDeleting: remove.isPending,
     deleteFailed: remove.isError,
+    drafts,
+    selected,
+    togglePicked: (slug: string, checked: boolean): void => {
+      setPicked((current) =>
+        checked ? [...current, slug] : current.filter((item) => item !== slug),
+      );
+    },
     publish: () => {
-      publish.mutate();
+      if (selected.length > 0) {
+        publish.mutate(selected);
+      }
     },
     isPublishing: publish.isPending,
     publishResult: publish.data ?? null,

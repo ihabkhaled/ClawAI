@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { ADMIN_CURATION_QUERY_KEYS } from '@/constants/plugin-admin-curation.constants';
+import { pluginAdminCurationRepository } from '@/repositories/plugins/plugin-admin-curation.repository';
 import { pluginOAuthAppsRepository } from '@/repositories/plugins/plugin-oauth-apps.repository';
 import { queryKeys } from '@/repositories/shared/query-keys';
 import type { PutPluginOAuthAppVariables } from '@/types/plugin-oauth-apps.types';
@@ -40,8 +42,17 @@ export function useAdminOAuthApps() {
     },
   });
   const publish = useMutation({
-    mutationFn: () => pluginOAuthAppsRepository.publishReady(),
-    onSettled: refresh,
+    mutationFn: (slugs: string[]) => pluginOAuthAppsRepository.publishReady(slugs),
+    onSettled: async () => {
+      await Promise.all([
+        refresh(),
+        queryClient.invalidateQueries({ queryKey: ADMIN_CURATION_QUERY_KEYS.entries }),
+      ]);
+    },
   });
-  return { query, save, remove, publish };
+  const entries = useQuery({
+    queryKey: ADMIN_CURATION_QUERY_KEYS.entries,
+    queryFn: () => pluginAdminCurationRepository.listEntries(),
+  });
+  return { query, save, remove, publish, entries };
 }

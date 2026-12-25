@@ -45,7 +45,7 @@ import { summarizePublishRun, triedAt } from '../utilities/platform-publish-run.
 import { AdminAuditService } from './admin-audit.service';
 
 /**
- * "Check and publish all ready platforms": one bounded admin run. A platform is ready when it needs no
+ * "Check and publish": one bounded admin run over the platforms the administrator picked. A platform is ready when it needs no
  * app, or its OAuth app exists, or it supports dynamic registration. Each ready draft is probed through
  * the same guarded client as Preview tools. A server that lists tools without a credential is published
  * with exactly those tools (risk by name, never lowered by the server). One that answers but wants a
@@ -76,7 +76,7 @@ export class PlatformPublishService {
     const rows: PlatformPublishRow[] = [];
     const ready: Array<{ record: CuratedRecord; manifest: PluginManifest }> = [];
     for (const record of records) {
-      if (options.slugs !== undefined && !options.slugs.includes(record.slug)) continue;
+      if (!options.slugs.includes(record.slug)) continue;
       const manifest = this.draftManifest(record);
       if (manifest === null) continue;
       const mode = this.readiness.modeOf(record.slug, manifest);

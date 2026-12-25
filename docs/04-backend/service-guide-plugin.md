@@ -418,7 +418,7 @@ publish, post, invite or share is at least WRITE. A server's `destructiveHint` r
 **Seeds and the bulk publish.** `modules/admin-curation/constants/platform-seeds/*.seeds.ts` is the data (one file per category, 151 remote
 https platforms with the vendor page and the day it was read). `PlatformSeederService` creates each as a disabled draft with the stand-in tool; an
 entry an admin touched is never rewritten. A platform is ready when it needs no app, its OAuth app exists in the admin app table, or it supports
-discovery with dynamic client registration. `POST /plugins/admin/curated/publish-ready` (`PLUGINS_ADMIN`, body `{ dryRun?, includeSignInOnly?, slugs? }`; `slugs` limits the run to the named platforms) probes at most
+discovery with dynamic client registration. `POST /plugins/admin/curated/publish-ready` (`PLUGINS_ADMIN`, body `{ dryRun?, includeSignInOnly?, slugs }`; `slugs` is required and not empty, so the run only touches the platforms an administrator picked) probes at most
 `platforms.bulkProbeMaxPerRun` ready drafts, the one tried least recently first (a real run stamps each try on the entry's health, so platforms that keep failing do not take every run; a dry run stamps nothing) (4 at a time, through the guarded client and the host rules) and returns `{ checked, published, signInOnly,
 notReady, failed, remaining, rows[] }`; run it again while `remaining` is above 0. A server that lists tools without a sign-in is published with them;
 one that answers 401 or 403 is published sign-in-only (its tools are read after the first user signs in, stored in `plugin_install_tools` for that

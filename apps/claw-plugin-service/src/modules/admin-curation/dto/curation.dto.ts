@@ -129,8 +129,8 @@ export const publishReadyBodySchema = z.strictObject({
   dryRun: z.boolean().default(false),
   /** Publish platforms that list their tools only after sign-in (read later with each user's own connection). */
   includeSignInOnly: z.boolean().default(true),
-  /** Only these platforms, so an administrator can prove a few before the rest is offered. Left out: every ready one. */
-  slugs: z.array(z.string().regex(SLUG_PATTERN)).min(1).max(CURATED_LIST_MAX).optional(),
+  /** The platforms the administrator picked. Required: one call must never publish every unproven draft. */
+  slugs: z.array(z.string().regex(SLUG_PATTERN)).min(1).max(CURATED_LIST_MAX),
 });
 
 export const curatedStateBodySchema = z.strictObject({ enabled: z.boolean() });

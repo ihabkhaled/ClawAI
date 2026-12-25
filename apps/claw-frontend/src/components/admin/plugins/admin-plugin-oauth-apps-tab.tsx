@@ -100,6 +100,9 @@ export function AdminPluginOAuthAppsTab(): React.ReactElement {
         </h2>
         <AdminPluginPlatformSetupList platforms={tab.platforms} t={t} />
         <AdminPluginPublishReady
+          drafts={tab.drafts}
+          selected={tab.selected}
+          onToggle={tab.togglePicked}
           isPublishing={tab.isPublishing}
           failed={tab.publishFailed}
           result={tab.publishResult}

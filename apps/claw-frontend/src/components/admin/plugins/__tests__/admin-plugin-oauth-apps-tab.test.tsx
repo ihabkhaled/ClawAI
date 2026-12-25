@@ -23,6 +23,10 @@ vi.mock('@/repositories/plugins/plugin-oauth-apps.repository', () => ({
   pluginOAuthAppsRepository: apps,
 }));
 const { listConnections } = vi.hoisted(() => ({ listConnections: vi.fn() }));
+const { listEntries } = vi.hoisted(() => ({ listEntries: vi.fn() }));
+vi.mock('@/repositories/plugins/plugin-admin-curation.repository', () => ({
+  pluginAdminCurationRepository: { listEntries },
+}));
 vi.mock('@/repositories/plugins/plugin-connections.repository', () => ({
   pluginConnectionsRepository: { list: listConnections },
 }));
@@ -57,6 +61,17 @@ describe('AdminPluginOAuthAppsTab', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     apps.list.mockResolvedValue([stored]);
+    const draft = {
+      status: 'DRAFT',
+      needsVerification: true,
+      globallyEnabled: false,
+      deleted: false,
+    };
+    listEntries.mockResolvedValue([
+      { ...draft, slug: 'linear', name: 'Linear' },
+      { ...draft, slug: 'notion', name: 'Notion' },
+      { ...draft, slug: 'live', name: 'Live One', status: 'PUBLISHED', globallyEnabled: true },
+    ]);
     listConnections.mockResolvedValue([
       { slug: 'gmail', name: 'Gmail', needsAdminSetup: false, tools: [] },
       { slug: 'slack', name: 'Slack', needsAdminSetup: true, tools: [] },
@@ -158,7 +173,17 @@ describe('AdminPluginOAuthAppsTab', () => {
     await waitFor(() => expect(apps.remove).toHaveBeenCalledWith('google'));
   });
 
-  it('"check and publish ready platforms" runs once and reports, with "run again" when more remain', async () => {
+  it('publishes nothing until a platform is picked, and offers drafts only', async () => {
+    mount();
+    expect(await screen.findByRole('checkbox', { name: 'Linear' })).not.toBeChecked();
+    expect(screen.queryByRole('checkbox', { name: 'Live One' })).toBeNull();
+    const button = screen.getByRole('button', { name: 'pluginConnect.admin.publishReady' });
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(apps.publishReady).not.toHaveBeenCalled();
+  });
+
+  it('sends exactly the picked platforms and reports, with "run again" when more remain', async () => {
     apps.publishReady.mockResolvedValue({
       checked: 5,
       published: 2,
@@ -168,10 +193,10 @@ describe('AdminPluginOAuthAppsTab', () => {
       remaining: 3,
     });
     mount();
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'pluginConnect.admin.publishReady' }),
-    );
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Notion' }));
+    fireEvent.click(screen.getByRole('button', { name: 'pluginConnect.admin.publishReady' }));
     await waitFor(() => expect(apps.publishReady).toHaveBeenCalledTimes(1));
+    expect(apps.publishReady).toHaveBeenCalledWith(['notion']);
     expect(await screen.findByText('pluginConnect.admin.publishResult:5,3,1')).toBeInTheDocument();
     expect(screen.getByText('pluginConnect.admin.publishRemaining:3')).toBeInTheDocument();
   });
@@ -179,9 +204,8 @@ describe('AdminPluginOAuthAppsTab', () => {
   it('a failed publish says so', async () => {
     apps.publishReady.mockRejectedValue(new Error('down'));
     mount();
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'pluginConnect.admin.publishReady' }),
-    );
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Notion' }));
+    fireEvent.click(screen.getByRole('button', { name: 'pluginConnect.admin.publishReady' }));
     expect(await screen.findByText('pluginConnect.admin.publishFailed')).toBeInTheDocument();
   });
 });

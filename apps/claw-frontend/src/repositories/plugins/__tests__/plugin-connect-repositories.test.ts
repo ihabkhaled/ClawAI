@@ -65,9 +65,11 @@ describe('platform connection repositories', () => {
   it('the admin calls use the admin paths and one bounded publish', async () => {
     await pluginOAuthAppsRepository.list();
     await pluginOAuthAppsRepository.remove('google');
-    await pluginOAuthAppsRepository.publishReady();
+    await pluginOAuthAppsRepository.publishReady(['github']);
     expect(client.get).toHaveBeenCalledWith('/plugins/admin/oauth-apps');
     expect(client.delete).toHaveBeenCalledWith('/plugins/admin/oauth-apps/google');
-    expect(client.post).toHaveBeenCalledWith('/plugins/admin/curated/publish-ready', {});
+    expect(client.post).toHaveBeenCalledWith('/plugins/admin/curated/publish-ready', {
+      slugs: ['github'],
+    });
   });
 });

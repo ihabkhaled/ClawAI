@@ -122,6 +122,9 @@ export type PluginConnectLocaleTranslation = {
     needsApp: string;
     ready: string;
     publishReady: string;
+    publishPickLabel: string;
+    pickedCount: string;
+    noDrafts: string;
     publishing: string;
     publishHelp: string;
     publishResult: string;

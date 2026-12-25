@@ -17,7 +17,8 @@ import { type FakeMcpOptions } from '../../mcp-servers/__tests__/fake-mcp-server
 import { buildHarness, SEARCH_TOOL } from './curation-fixtures';
 
 const ADMIN_ID = 'admin-1';
-const OPEN = { dryRun: false, includeSignInOnly: true };
+const EVERY_SEED = PLATFORM_SEEDS.map((seed) => seed.slug);
+const OPEN = { dryRun: false, includeSignInOnly: true, slugs: EVERY_SEED };
 
 const modeOf = (slug: string): PlatformAppMode | undefined => {
   const seed = PLATFORM_SEEDS.find((candidate) => candidate.slug === slug);
@@ -135,6 +136,11 @@ describe('PlatformPublishService', () => {
     });
   });
 
+  it('refuses a missing list, so one call can never publish every draft', () => {
+    expect(publishReadyBodySchema.safeParse({}).success).toBe(false);
+    expect(publishReadyBodySchema.safeParse({ dryRun: true }).success).toBe(false);
+  });
+
   it('refuses a list that is empty or not made of slugs', () => {
     expect(publishReadyBodySchema.safeParse({ slugs: [] }).success).toBe(false);
     expect(publishReadyBodySchema.safeParse({ slugs: ['../x'] }).success).toBe(false);
@@ -143,7 +149,7 @@ describe('PlatformPublishService', () => {
 
   it('writes nothing in a dry run', async () => {
     const { service, repository, auditRepository } = await build([open]);
-    const result = await service.run(ADMIN_ID, { dryRun: true, includeSignInOnly: true });
+    const result = await service.run(ADMIN_ID, { ...OPEN, dryRun: true });
     expect(result.rows[0]?.outcome).toBe(PlatformPublishOutcome.READY);
     expect(repository.records.get(open)).toMatchObject({
       status: CatalogStatus.DRAFT,
@@ -205,7 +211,7 @@ describe('PlatformPublishService', () => {
 
   it('keeps a sign-in-only platform a draft when the admin did not allow it', async () => {
     const { service, repository } = await build([discovery], { httpFailure: { initialize: 401 } });
-    const result = await service.run(ADMIN_ID, { dryRun: false, includeSignInOnly: false });
+    const result = await service.run(ADMIN_ID, { ...OPEN, includeSignInOnly: false });
     expect(result.failed).toBe(1);
     expect(repository.records.get(discovery)?.status).toBe(CatalogStatus.DRAFT);
   });
@@ -255,8 +261,8 @@ describe('PlatformPublishService', () => {
     const second = firstWith(PlatformAppMode.NONE, [open]);
     const { service } = await build([open, second], { httpFailure: { initialize: 500 } }, 1);
 
-    const dry = await service.run(ADMIN_ID, { dryRun: true, includeSignInOnly: true });
-    const again = await service.run(ADMIN_ID, { dryRun: true, includeSignInOnly: true });
+    const dry = await service.run(ADMIN_ID, { ...OPEN, dryRun: true });
+    const again = await service.run(ADMIN_ID, { ...OPEN, dryRun: true });
 
     expect(again.rows[0]?.slug).toBe(dry.rows[0]?.slug);
   });

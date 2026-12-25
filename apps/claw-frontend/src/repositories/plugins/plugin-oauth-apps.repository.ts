@@ -32,9 +32,11 @@ export const pluginOAuthAppsRepository = {
     await apiClient.delete<void>(appPath(name));
   },
 
-  /** Probes every platform that has what it needs and publishes the ones that pass. Bounded on the server. */
-  async publishReady(): Promise<PluginPublishReadyView> {
-    const response = await apiClient.post<PluginPublishReadyView>(PLUGIN_PUBLISH_READY_PATH, {});
+  /** Probes the picked platforms and publishes the ones that pass. Bounded on the server. */
+  async publishReady(slugs: string[]): Promise<PluginPublishReadyView> {
+    const response = await apiClient.post<PluginPublishReadyView>(PLUGIN_PUBLISH_READY_PATH, {
+      slugs,
+    });
     return response.data;
   },
 };

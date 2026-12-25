@@ -89,6 +89,9 @@ export type PluginPlatformSetupListProps = {
 };
 
 export type PluginPublishReadyPanelProps = {
+  drafts: ReadonlyArray<{ slug: string; name: string }>;
+  selected: readonly string[];
+  onToggle: (slug: string, checked: boolean) => void;
   isPublishing: boolean;
   failed: boolean;
   result: PluginPublishReadyView | null;
