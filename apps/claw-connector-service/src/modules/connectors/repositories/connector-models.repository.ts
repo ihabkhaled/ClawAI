@@ -487,17 +487,21 @@ export class ConnectorModelsRepository {
   async findExposedPairs(
     pairs: Array<{ provider: string; model: string }>,
   ): Promise<Array<{ provider: string; model: string }>> {
-    const pairFilters: Prisma.ConnectorModelWhereInput[] = [];
-    for (const pair of pairs) {
-      pairFilters.push(
-        isConnectorProvider(pair.provider)
-          ? { provider: pair.provider, modelKey: pair.model }
-          : {
-              modelKey: pair.model,
-              connector: { providerDefinition: { key: pair.provider, isActive: true } },
-            },
-      );
+    // One condition per provider, not per pair: every custom-provider pair adds its own joins,
+    // and a few hundred of them took PostgreSQL longer than the callers wait (5 s).
+    const keysByProvider = new Map<string, Set<string>>();
+    for (const { provider, model } of pairs) {
+      const keys = keysByProvider.get(provider) ?? new Set<string>();
+      keysByProvider.set(provider, keys.add(model));
     }
+    const pairFilters = [...keysByProvider].map(
+      ([provider, keys]): Prisma.ConnectorModelWhereInput => ({
+        modelKey: { in: [...keys] },
+        ...(isConnectorProvider(provider)
+          ? { provider }
+          : { connector: { providerDefinition: { key: provider, isActive: true } } }),
+      }),
+    );
     const rows = await this.prisma.connectorModel.findMany({
       where: {
         OR: pairFilters,

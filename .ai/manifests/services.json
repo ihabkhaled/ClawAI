@@ -224,7 +224,7 @@
         "ConnectorProviderDefinition",
         "ModelSyncRun"
       ],
-      "testFiles": 81,
+      "testFiles": 82,
       "testRunner": "vitest"
     },
     {

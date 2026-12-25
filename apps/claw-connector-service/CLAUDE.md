@@ -200,6 +200,11 @@ refused `GEMINI/gemini-2.5-flash` — the VISION_HELPER role's model — because
 the Gemini catalog stores `models/gemini-2.5-flash`. Found by the live
 multimodal QA lane; rule 42 item 13 is the same bug class.
 
+`findExposedPairs` asks **one condition per provider** (`modelKey in [...]`), never one per pair. A
+custom provider's condition joins its definition, so one per pair grew with the catalog until the
+answer took longer than the callers wait (5 s), and Highlight Studio's judge list could not load
+(production, 2026-12-25).
+
 ## Key-credit headroom (ADR-124, 2026-09-25)
 
 `GET /internal/connectors/credit-headroom?provider=` → `{ known, remainingMicroUsd }`
