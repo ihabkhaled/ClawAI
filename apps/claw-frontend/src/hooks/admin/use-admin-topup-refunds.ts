@@ -8,7 +8,7 @@ import { queryKeys } from '@/repositories/shared/query-keys';
 import type { UseAdminTopupRefundsResult } from '@/types';
 
 export function useAdminTopupRefunds(): UseAdminTopupRefundsResult {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const { page, pageSize, goToPage, setPageSize } = usePagination();
   const query = useQuery({
     queryKey: queryKeys.adminRefunds.topupTransactions(page, pageSize),
@@ -32,6 +32,7 @@ export function useAdminTopupRefunds(): UseAdminTopupRefundsResult {
     isError: query.isError,
     error: (query.error as Error | null) ?? null,
     retry,
+    locale,
     t,
   };
 }

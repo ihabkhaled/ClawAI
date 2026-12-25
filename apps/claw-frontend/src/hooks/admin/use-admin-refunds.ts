@@ -10,7 +10,7 @@ import { resolveBillingErrorMessage } from '@/utilities/billing-error.utility';
 import { isAnswerLost, toRefundAttemptKey } from '@/utilities/refund-attempt.utility';
 
 export function useAdminRefunds(): UseAdminRefundsPageResult {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const queryClient = useQueryClient();
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [mutationError, setMutationError] = useState<Error | null>(null);
@@ -73,6 +73,7 @@ export function useAdminRefunds(): UseAdminRefundsPageResult {
     requestRefund,
     clearMutationError,
     retry,
+    locale,
     t,
   };
 }

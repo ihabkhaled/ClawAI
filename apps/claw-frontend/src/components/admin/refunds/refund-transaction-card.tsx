@@ -25,6 +25,7 @@ export function RefundTransactionCard({
   transaction,
   isPending,
   onRefund,
+  locale,
   t,
 }: RefundTransactionCardProps): ReactElement {
   const [isOpen, setIsOpen] = useState(false);
@@ -86,13 +87,17 @@ export function RefundTransactionCard({
               <div>
                 <dt className="text-muted-foreground text-xs">{t('adminRefunds.captured')}</dt>
                 <dd className="font-medium">
-                  {formatMinorAmount(transaction.capturedAmountMinor, transaction.currency)}
+                  {formatMinorAmount(transaction.capturedAmountMinor, transaction.currency, locale)}
                 </dd>
               </div>
               <div>
                 <dt className="text-muted-foreground text-xs">{t('adminRefunds.remaining')}</dt>
                 <dd className="text-primary font-semibold">
-                  {formatMinorAmount(transaction.remainingAmountMinor, transaction.currency)}
+                  {formatMinorAmount(
+                    transaction.remainingAmountMinor,
+                    transaction.currency,
+                    locale,
+                  )}
                 </dd>
               </div>
             </dl>
@@ -102,7 +107,8 @@ export function RefundTransactionCard({
               className="h-2"
             />
             <p className="text-muted-foreground text-xs">
-              {t('adminRefunds.capturedOn')}: {new Date(transaction.capturedAt).toLocaleString()}
+              {t('adminRefunds.capturedOn')}:{' '}
+              {new Date(transaction.capturedAt).toLocaleString(locale)}
             </p>
           </div>
           <div className="flex flex-col gap-2">
@@ -135,7 +141,8 @@ export function RefundTransactionCard({
                 onChange={(event) => setAmount(event.target.value)}
               />
               <p className="text-muted-foreground text-xs">
-                {t('adminRefunds.maximum')}: {formatMinorAmount(maximumMinor, transaction.currency)}
+                {t('adminRefunds.maximum')}:{' '}
+                {formatMinorAmount(maximumMinor, transaction.currency, locale)}
               </p>
             </div>
             <div className="space-y-2">

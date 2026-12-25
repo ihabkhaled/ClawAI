@@ -35,6 +35,7 @@ export type AdminRefundView = {
 };
 
 export type UseAdminRefundsPageResult = {
+  locale: string;
   transactions: AdminRefundableTransaction[];
   isLoading: boolean;
   isError: boolean;
@@ -48,6 +49,7 @@ export type UseAdminRefundsPageResult = {
 };
 
 export type RefundTransactionCardProps = {
+  locale: string;
   transaction: AdminRefundableTransaction;
   isPending: boolean;
   onRefund: (input: CreateAdminRefundRequest) => void;

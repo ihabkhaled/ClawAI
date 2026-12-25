@@ -26,6 +26,7 @@ export type AdminTopupTransactionPage = {
 };
 
 export type UseAdminTopupRefundsResult = {
+  locale: string;
   transactions: AdminTopupTransaction[];
   total: number;
   totalPages: number;
@@ -41,6 +42,7 @@ export type UseAdminTopupRefundsResult = {
 };
 
 export type TopupRefundCardProps = {
+  locale: string;
   transaction: AdminTopupTransaction;
   t: TranslateFunction;
 };

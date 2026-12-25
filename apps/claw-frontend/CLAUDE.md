@@ -2503,3 +2503,6 @@ It also covers the three retry settings (`maxRefusalsInRow`, `retryBaseHours`, `
 
 - **Credit top-up note (2026-12-25):** `billing.credit.faceValueNote` takes no placeholder: the dialog shows it
   before a package is picked, so it never names a price. `credit-face-value-note.test.ts` holds all 13 languages to it.
+
+- **Admin Refunds cards (2026-12-25):** both cards take the app `locale` and pass it to `formatMinorAmount` and the
+  captured date, so Arabic and German admins never read English dates or money.

@@ -25,6 +25,7 @@ describe('RefundTransactionCard', () => {
         transaction={transaction}
         isPending={false}
         onRefund={vi.fn()}
+        locale="en"
         t={(key) => key}
       />,
     );
@@ -43,6 +44,7 @@ describe('RefundTransactionCard', () => {
         transaction={{ ...transaction, automaticRefund }}
         isPending={false}
         onRefund={vi.fn()}
+        locale="en"
         t={(key) => key}
       />,
     );
@@ -56,6 +58,7 @@ describe('RefundTransactionCard', () => {
         transaction={{ ...transaction, remainingAmountMinor: 0 }}
         isPending={false}
         onRefund={vi.fn()}
+        locale="en"
         t={(key) => key}
       />,
     );
@@ -71,6 +74,7 @@ describe('RefundTransactionCard', () => {
         transaction={transaction}
         isPending={false}
         onRefund={onRefund}
+        locale="en"
         t={(key) => key}
       />,
     );
@@ -98,6 +102,7 @@ describe('RefundTransactionCard', () => {
         transaction={transaction}
         isPending={false}
         onRefund={onRefund}
+        locale="en"
         t={(key) => key}
       />,
     );

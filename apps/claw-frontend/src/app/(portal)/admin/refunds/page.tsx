@@ -19,6 +19,7 @@ export default function AdminRefundsPage(): ReactElement {
     requestRefund,
     clearMutationError,
     retry,
+    locale,
     t,
   } = useAdminRefunds();
 
@@ -67,6 +68,7 @@ export default function AdminRefundsPage(): ReactElement {
             transaction={transaction}
             isPending={pendingId === transaction.id}
             onRefund={requestRefund}
+            locale={locale}
             t={t}
           />
         ))}

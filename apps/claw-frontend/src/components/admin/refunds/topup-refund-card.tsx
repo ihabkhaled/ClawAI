@@ -6,11 +6,11 @@ import type { TopupRefundCardProps } from '@/types';
 import { formatMinorAmount } from '@/utilities';
 
 /** What was refunded of one bought-credit payment. Read only: it offers no action. */
-export function TopupRefundCard({ transaction, t }: TopupRefundCardProps): ReactElement {
+export function TopupRefundCard({ transaction, locale, t }: TopupRefundCardProps): ReactElement {
   const money = (amountMinor: number | null): string =>
     amountMinor === null
       ? t('adminTopupRefunds.unknown')
-      : formatMinorAmount(amountMinor, transaction.currency);
+      : formatMinorAmount(amountMinor, transaction.currency, locale);
   const amounts = [
     { label: t('adminTopupRefunds.paid'), value: money(transaction.paidAmountMinor) },
     { label: t('adminTopupRefunds.refunded'), value: money(transaction.refundedAmountMinor) },
@@ -55,7 +55,7 @@ export function TopupRefundCard({ transaction, t }: TopupRefundCardProps): React
           ))}
         </dl>
         <p className="text-muted-foreground text-xs">
-          {t('adminRefunds.capturedOn')}: {new Date(transaction.capturedAt).toLocaleString()}
+          {t('adminRefunds.capturedOn')}: {new Date(transaction.capturedAt).toLocaleString(locale)}
         </p>
       </CardContent>
     </Card>

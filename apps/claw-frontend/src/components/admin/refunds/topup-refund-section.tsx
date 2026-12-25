@@ -20,6 +20,7 @@ export function TopupRefundSection(): ReactElement {
     isError,
     error,
     retry,
+    locale,
     t,
   } = useAdminTopupRefunds();
 
@@ -57,7 +58,7 @@ export function TopupRefundSection(): ReactElement {
 
       <div className="grid grid-cols-1 gap-4">
         {transactions.map((transaction) => (
-          <TopupRefundCard key={transaction.id} transaction={transaction} t={t} />
+          <TopupRefundCard key={transaction.id} transaction={transaction} locale={locale} t={t} />
         ))}
       </div>
 
