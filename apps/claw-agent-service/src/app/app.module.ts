@@ -4,6 +4,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import { ScheduleModule } from '@nestjs/schedule';
 import { RabbitMQModule } from '@claw/shared-rabbitmq';
+import { EntitlementsModule } from '@claw/shared-entitlements';
 import {
   AuthGuard,
   buildThrottlerOptions,
@@ -12,6 +13,7 @@ import {
 } from '@claw/shared-auth';
 import type { IncomingMessage } from 'node:http';
 
+import { AppConfig } from './config/app.config';
 import { PrismaModule } from '../infrastructure/database/prisma/prisma.module';
 import { RedisModule } from '../infrastructure/redis/redis.module';
 import { GlobalExceptionFilter } from './filters/global-exception.filter';
@@ -123,6 +125,17 @@ import { AccountDeletionModule } from '../modules/account-deletion/account-delet
       }),
     ),
     ScheduleModule.forRoot(),
+    // Global: the settings routes check permissions, and the service cannot start without it.
+    EntitlementsModule.forRootAsync({
+      useFactory: () => {
+        const config = AppConfig.get();
+        return {
+          authServiceUrl: config.AUTH_SERVICE_URL,
+          // Without the token auth-service refuses the lookup and the guard denies: it fails closed.
+          interServiceToken: config.INTER_SERVICE_AUTH_TOKEN ?? '',
+        };
+      },
+    }),
     PrismaModule,
     RedisModule,
     HealthModule,

@@ -650,3 +650,12 @@ a new `UserNotificationKind` in shared-types and its text in auth-service, so it
 Organizations that already lost their only OWNER before this change are not repaired.
 Specs: `repositories/__tests__/organization-handover.repository.spec.ts` (an in-memory transactional database with a row lock),
 `services/__tests__/account-deletion.service.spec.ts`.
+
+## The service must be able to start (2026-12-25)
+
+- **What happened:** the settings routes check permissions with `PermissionGuard`, which needs `EntitlementsModule`.
+  agent-service did not register it, so it crashed at start and the release was rolled back. Unit tests and typecheck
+  cannot see a missing Nest provider.
+- **Now:** `app.module.ts` registers `EntitlementsModule` (no new global guard), and `src/app/__tests__/app-di.spec.ts`
+  builds the real AppModule. A new module, guard or provider that cannot be resolved fails that test, not the release.
+- **Without `INTER_SERVICE_AUTH_TOKEN`** the service still starts; the permission lookup is refused, so the guard denies.
