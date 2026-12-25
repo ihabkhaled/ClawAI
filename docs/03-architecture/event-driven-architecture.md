@@ -129,10 +129,10 @@ graph TB
 
 ```
 Max retries:     3
-Retry delay 1:   1 second
-Retry delay 2:   5 seconds
-Retry delay 3:   30 seconds
-Strategy:        Exponential backoff with fixed delays
+Retry delay 1:   5 seconds
+Retry delay 2:   10 seconds
+Retry delay 3:   15 seconds
+Strategy:        Linear backoff; the delay waits on the broker, not in the consumer's memory
 ```
 
 ### Retry Flow
@@ -144,8 +144,8 @@ flowchart TD
     C -->|Yes| D[ACK - remove from queue]
     C -->|No| E{Retry count < 3?}
     E -->|Yes| F[Increment x-retry-count]
-    F --> G[Republish with delay]
-    G --> B
+    F --> G[Publish to the durable delay queue, confirm, then ACK]
+    G -->|Delay ends| A
     E -->|No| H[Route to DLQ]
     H --> I[Manual inspection required]
 ```

@@ -403,11 +403,11 @@ Events related to AI image generation lifecycle.
 ```
 Max retries: 3
 Retry delays:
-  Attempt 1: 1 second
-  Attempt 2: 5 seconds
-  Attempt 3: 30 seconds
+  Attempt 1: 5 seconds
+  Attempt 2: 10 seconds
+  Attempt 3: 15 seconds
 
-Strategy: Exponential backoff with fixed delays
+Strategy: Linear backoff; the delay waits on the broker
 ```
 
 ### How Retries Work
@@ -415,7 +415,7 @@ Strategy: Exponential backoff with fixed delays
 1. Consumer receives a message and attempts processing
 2. If processing throws an exception:
    a. Increment `x-retry-count` header
-   b. If retry count < 3: republish to the same queue with a delay (using RabbitMQ delayed message plugin or TTL + dead-letter routing)
+   b. If retry count < 3: publish a copy to the durable delay queue `<queue>.retry.<delay>ms` (queue TTL, dead-lettering back to `<queue>`), and ack the original after the broker confirms the copy
    c. If retry count >= 3: route to the DLQ
 3. The DLQ (`claw.events.dlq.<service-name>`) holds failed messages for manual inspection
 

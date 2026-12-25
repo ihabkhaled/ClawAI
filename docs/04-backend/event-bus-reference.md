@@ -327,8 +327,9 @@ Message received
   -> Success? ACK message
   -> Failure?
     -> Retry count < 3?
-      -> ACK + republish with x-retry-count header
-      -> Delay: 5s * (retryCount + 1) — exponential backoff
+      -> Publish a copy (x-retry-count + 1) to <queue>.retry.<delay>ms and wait for the broker confirm
+      -> ACK the original
+      -> Delay: 5s * (retryCount + 1), then the broker returns it to <queue> only
     -> Retry count >= 3?
       -> NACK (no requeue) -> Message moves to DLQ
       -> Log error: "Message exhausted 3 retries, sending to DLQ"

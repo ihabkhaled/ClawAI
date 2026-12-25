@@ -1,3 +1,5 @@
+import { type Channel, type ConsumeMessage } from 'amqplib';
+
 export interface RabbitMQModuleOptions {
   url: string;
   exchangeName?: string;
@@ -18,6 +20,14 @@ export interface RabbitMQModuleOptions {
 export type PendingSubscription = {
   pattern: string;
   handler: (data: unknown) => Promise<void>;
+};
+
+/** One consumed message with the channel and queue it came from. Internal: not exported by the index. */
+export type Delivery = {
+  msg: ConsumeMessage;
+  channel: Channel;
+  queueName: string;
+  pattern: string;
 };
 
 export const RABBITMQ_MODULE_OPTIONS = 'RABBITMQ_MODULE_OPTIONS';

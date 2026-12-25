@@ -13,6 +13,12 @@ function createChannel() {
     assertExchange: vi.fn().mockResolvedValue(undefined),
     prefetch: vi.fn().mockResolvedValue(undefined),
     publish: vi.fn().mockReturnValue(true),
+    sendToQueue: vi.fn(
+      (_queue: string, _content: Buffer, _options: unknown, done: (err: unknown) => void) => {
+        done(null);
+        return true;
+      },
+    ),
     assertQueue: vi.fn().mockResolvedValue(undefined),
     bindQueue: vi.fn().mockResolvedValue(undefined),
     consume: vi.fn().mockResolvedValue({ consumerTag: 'ctag-1' }),
@@ -212,22 +218,132 @@ describe('RabbitMQService', () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
-  it('acks a failed message and republishes it later with the retry count raised', async () => {
-    const onMessage = await consumer(vi.fn().mockRejectedValue(new Error('boom')));
-    const msg = consumedMessage({ id: 1 }, 1);
+  const queue = `${RABBITMQ_QUEUE_PREFIX}.chat.thing.happened`;
+  const failingHandler = () => vi.fn().mockRejectedValue(new Error('boom'));
+
+  it.each([
+    [undefined, 1, 5000],
+    [1, 2, 10_000],
+    [2, 3, 15_000],
+  ])(
+    'moves a message with retry count %s to the delay queue of attempt %i (%i ms)',
+    async (count, attempt, delayMs) => {
+      const onMessage = await consumer(failingHandler());
+      const msg = consumedMessage({ id: 1 }, count);
+
+      onMessage(msg);
+      await vi.advanceTimersByTimeAsync(0);
+
+      const delayQueue = `${queue}.retry.${String(delayMs)}ms`;
+      expect(confirm.assertQueue).toHaveBeenCalledWith(delayQueue, {
+        durable: true,
+        arguments: {
+          'x-message-ttl': delayMs,
+          'x-dead-letter-exchange': '',
+          'x-dead-letter-routing-key': queue,
+        },
+      });
+      expect(confirm.sendToQueue).toHaveBeenCalledWith(
+        delayQueue,
+        msg.content,
+        {
+          persistent: true,
+          contentType: 'application/json',
+          headers: { 'x-retry-count': attempt },
+        },
+        expect.any(Function),
+      );
+      expect(channel.ack).toHaveBeenCalledWith(msg);
+      expect(channel.publish).not.toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(0);
+    },
+  );
+
+  it('does not ack before the broker confirmed the delayed copy', async () => {
+    let confirmed: (err: unknown) => void = () => {};
+    confirm.sendToQueue.mockImplementationOnce((_queue, _content, _options, done) => {
+      confirmed = done;
+      return true;
+    });
+    const onMessage = await consumer(failingHandler());
+    const msg = consumedMessage({ id: 1 });
 
     onMessage(msg);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(channel.ack).not.toHaveBeenCalled();
+
+    confirmed(null);
     await vi.advanceTimersByTimeAsync(0);
     expect(channel.ack).toHaveBeenCalledWith(msg);
-    expect(channel.publish).not.toHaveBeenCalled();
+  });
 
-    await vi.advanceTimersByTimeAsync(10_000);
-    expect(channel.publish).toHaveBeenCalledWith(EXCHANGE_NAME, 'thing.happened', msg.content, {
-      persistent: true,
-      contentType: 'application/json',
-      headers: { 'x-retry-count': 2 },
-      expiration: '86400000',
+  it('keeps the message unacked and publishes again when the broker refuses the copy', async () => {
+    confirm.sendToQueue.mockImplementationOnce((_queue, _content, _options, done) => {
+      done(new Error('nacked'));
+      return true;
     });
+    const handler = failingHandler();
+    const onMessage = await consumer(handler);
+    const msg = consumedMessage({ id: 1 });
+
+    onMessage(msg);
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(channel.ack).not.toHaveBeenCalled();
+    expect(channel.nack).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(confirm.sendToQueue).toHaveBeenCalledTimes(2);
+    expect(channel.ack).toHaveBeenCalledWith(msg);
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it('dead-letters a message whose delayed copy can never be stored', async () => {
+    confirm.assertQueue.mockRejectedValue('channel closed');
+    const onMessage = await consumer(failingHandler());
+    const msg = consumedMessage({ id: 1 });
+
+    onMessage(msg);
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    expect(confirm.assertQueue).toHaveBeenCalledTimes(4);
+    expect(channel.nack).toHaveBeenCalledTimes(1);
+    expect(channel.nack).toHaveBeenCalledWith(msg, false, false);
+    expect(channel.ack).not.toHaveBeenCalled();
+  });
+
+  it('stops publishing and leaves the message unacked when consuming stops meanwhile', async () => {
+    confirm.assertQueue.mockRejectedValue(new Error('down'));
+    const service = await connectedService();
+    await service.subscribe('thing.happened', failingHandler());
+    const onMessage = channel.consume.mock.calls[0]?.[1] as (msg: unknown) => void;
+
+    onMessage(consumedMessage({ id: 1 }));
+    await vi.advanceTimersByTimeAsync(0);
+    await service.stopConsuming();
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(confirm.assertQueue).toHaveBeenCalledTimes(1);
+    expect(channel.ack).not.toHaveBeenCalled();
+    expect(channel.nack).not.toHaveBeenCalled();
+  });
+
+  it('leaves a failed message to the broker when its channel is already gone', async () => {
+    let reject: (error: Error) => void = () => {};
+    const onMessage = await consumer(
+      () =>
+        new Promise<void>((_resolve, rejectHandler) => {
+          reject = rejectHandler;
+        }),
+    );
+    onMessage(consumedMessage({ id: 1 }));
+    connection.createChannel.mockResolvedValue(createChannel());
+
+    connection.listeners.get('close')?.();
+    reject(new Error('boom'));
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(confirm.sendToQueue).not.toHaveBeenCalled();
+    expect(channel.ack).not.toHaveBeenCalled();
   });
 
   it('dead-letters a message that exhausted its retries', async () => {
@@ -418,7 +534,9 @@ describe('RabbitMQService', () => {
       onMessage(consumedMessage({ id: 1 }));
       await vi.advanceTimersByTimeAsync(0);
 
-      expect(Logger.prototype.warn).toHaveBeenCalledWith(expect.stringContaining('Could not give'));
+      expect(Logger.prototype.warn).toHaveBeenCalledWith(
+        expect.stringContaining('Could not settle'),
+      );
     });
   });
 });

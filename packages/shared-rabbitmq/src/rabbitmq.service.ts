@@ -4,6 +4,7 @@ import { EXCHANGE_NAME, RABBITMQ_QUEUE_PREFIX } from '@claw/shared-constants';
 import { type EventPattern } from '@claw/shared-types';
 import { DeferDeliveryError } from './defer-delivery.error';
 import {
+  type Delivery,
   type PendingSubscription,
   RABBITMQ_MODULE_OPTIONS,
   type RabbitMQModuleOptions,
@@ -200,17 +201,6 @@ export class RabbitMQService implements OnModuleInit, OnModuleDestroy {
     return typeof headers?.['x-retry-count'] === 'number' ? headers['x-retry-count'] : 0;
   }
 
-  private republishWithRetry(pattern: string, content: Buffer, retryCount: number): void {
-    if (!this.channel) return;
-
-    this.channel.publish(this.exchangeName, pattern, content, {
-      persistent: true,
-      contentType: 'application/json',
-      headers: { 'x-retry-count': retryCount },
-      expiration: String(MESSAGE_TTL_MS),
-    });
-  }
-
   private storePendingSubscription(
     pattern: EventPattern | string,
     handler: (data: unknown) => Promise<void>,
@@ -239,32 +229,34 @@ export class RabbitMQService implements OnModuleInit, OnModuleDestroy {
     pattern: string,
     handler: (data: unknown) => Promise<void>,
   ): Promise<void> {
-    if (!this.channel || this.consumingStopped) {
+    // Delivery tags belong to this channel: acking them on a later one would close that one.
+    const channel = this.channel;
+    if (!channel || this.consumingStopped) {
       return;
     }
 
     const queueName = `${this.queuePrefix}.${this.options.serviceName}.${pattern}`;
     const dlqName = `${queueName}.dlq`;
 
-    await this.channel.assertQueue(dlqName, {
+    await channel.assertQueue(dlqName, {
       durable: true,
       arguments: { 'x-message-ttl': MESSAGE_TTL_MS },
     });
 
-    await this.channel.assertQueue(queueName, {
+    await channel.assertQueue(queueName, {
       durable: true,
       arguments: {
         'x-dead-letter-exchange': '',
         'x-dead-letter-routing-key': dlqName,
       },
     });
-    await this.channel.bindQueue(queueName, this.exchangeName, pattern);
+    await channel.bindQueue(queueName, this.exchangeName, pattern);
 
-    const consumer = await this.channel.consume(queueName, (msg) => {
+    const consumer = await channel.consume(queueName, (msg) => {
       if (!msg) {
         return;
       }
-      void this.handleConsumedMessage(msg, pattern, handler);
+      void this.handleConsumedMessage({ msg, channel, queueName, pattern }, handler);
     });
     // A test double may answer nothing; a real broker always names the consumer.
     const consumerTag = (consumer as { consumerTag?: string } | undefined)?.consumerTag;
@@ -276,26 +268,26 @@ export class RabbitMQService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async handleConsumedMessage(
-    msg: amqplib.ConsumeMessage,
-    pattern: string,
+    delivery: Delivery,
     handler: (data: unknown) => Promise<void>,
   ): Promise<void> {
+    const { msg, channel, pattern } = delivery;
     const retryCount = this.getRetryCount(msg);
 
     try {
       const content = JSON.parse(msg.content.toString()) as Record<string, unknown>;
       await handler(content['data'] ?? content);
-      this.channel?.ack(msg);
+      channel.ack(msg);
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : 'Unknown error';
 
       if (err instanceof DeferDeliveryError) {
-        this.giveBack(msg, pattern);
+        this.giveBack(delivery);
         return;
       }
       if (this.closing) {
         // The connection closes next and the broker hands the message to another consumer. Acking
-        // here, or republishing from a timer this process will not live to run, would lose it.
+        // here would lose it.
         this.logger.warn(`Left ${pattern} unacked while shutting down: ${errMsg}`);
         return;
       }
@@ -304,30 +296,105 @@ export class RabbitMQService implements OnModuleInit, OnModuleDestroy {
         this.logger.warn(
           `Retry ${String(retryCount + 1)}/${String(MAX_RETRIES)} for ${pattern}: ${errMsg}`,
         );
-        this.channel?.ack(msg);
-        setTimeout(
-          () => {
-            this.republishWithRetry(pattern, msg.content, retryCount + 1);
-          },
-          RETRY_DELAY_MS * (retryCount + 1),
-        );
+        await this.retryLater(delivery, retryCount + 1);
       } else {
         this.logger.error(
           `Message exhausted ${String(MAX_RETRIES)} retries on ${pattern}, sending to DLQ: ${errMsg}`,
         );
-        this.channel?.nack(msg, false, false);
+        this.deadLetter(delivery);
       }
     }
   }
 
+  /**
+   * Acks the message only after the broker confirmed its copy in a delay queue, so a crash at any
+   * point leaves one of the two on the broker. While the copy cannot be stored the original stays
+   * unacked; after the same number of tries and the same delays as a retry it is dead-lettered.
+   */
+  private async retryLater(delivery: Delivery, attempt: number): Promise<void> {
+    const { msg, channel, pattern } = delivery;
+    let publishTry = 1;
+    // A shutdown or a replaced channel ends this: the broker redelivers the unacked message.
+    while (!this.closing && this.channel === channel) {
+      try {
+        await this.publishToDelayQueue(delivery, attempt);
+        this.settle(pattern, () => channel.ack(msg));
+        return;
+      } catch (err) {
+        const errMsg = err instanceof Error ? err.message : 'unknown error';
+        if (publishTry > MAX_RETRIES) {
+          this.logger.error(`Could not store the retry of ${pattern}, sending to DLQ: ${errMsg}`);
+          this.deadLetter(delivery);
+          return;
+        }
+        this.logger.warn(`Could not store the retry of ${pattern}, trying again: ${errMsg}`);
+        const waitMs = RETRY_DELAY_MS * publishTry;
+        await new Promise<void>((resolve) => setTimeout(resolve, waitMs));
+        publishTry += 1;
+      }
+    }
+  }
+
+  /**
+   * One delay queue per subscription and delay: RabbitMQ expires only the head of a queue, so mixed
+   * delays would hold each other up. When the TTL ends the broker moves the message back to this
+   * subscription's queue only, not through the exchange to every service bound to the pattern. The
+   * delay is part of the name, so a changed delay declares a new queue instead of clashing with the
+   * arguments of an existing one.
+   */
+  private async publishToDelayQueue({ msg, queueName }: Delivery, attempt: number): Promise<void> {
+    const confirmChannel = this.confirmChannel;
+    if (!confirmChannel) {
+      throw new Error('RabbitMQ confirmed publisher is unavailable');
+    }
+
+    const delayMs = RETRY_DELAY_MS * attempt;
+    const delayQueue = `${queueName}.retry.${String(delayMs)}ms`;
+    // Declared before every use: a publish to a queue that is gone is confirmed and then dropped.
+    await confirmChannel.assertQueue(delayQueue, {
+      durable: true,
+      arguments: {
+        'x-message-ttl': delayMs,
+        'x-dead-letter-exchange': '',
+        'x-dead-letter-routing-key': queueName,
+      },
+    });
+    await new Promise<void>((resolve, reject) => {
+      confirmChannel.sendToQueue(
+        delayQueue,
+        msg.content,
+        {
+          persistent: true,
+          contentType: 'application/json',
+          headers: { 'x-retry-count': attempt },
+        },
+        (err: unknown) => {
+          if (err) {
+            reject(err instanceof Error ? err : new Error('broker refused the message'));
+            return;
+          }
+          resolve();
+        },
+      );
+    });
+  }
+
   /** Returns one message to its queue untouched, as if it had never been delivered. */
-  private giveBack(msg: amqplib.ConsumeMessage, pattern: string): void {
+  private giveBack({ msg, channel, pattern }: Delivery): void {
+    this.settle(pattern, () => channel.nack(msg, false, true));
+  }
+
+  private deadLetter({ msg, channel, pattern }: Delivery): void {
+    this.settle(pattern, () => channel.nack(msg, false, false));
+  }
+
+  private settle(pattern: string, answer: () => void): void {
     try {
-      this.channel?.nack(msg, false, true);
+      answer();
     } catch (err) {
       // A closed channel gives every unacked message back by itself.
       this.logger.warn(
-        `Could not give ${pattern} back: ${err instanceof Error ? err.message : 'unknown error'}`,
+        `Could not settle ${pattern}: ${err instanceof Error ? err.message : 'unknown error'}`,
       );
     }
   }

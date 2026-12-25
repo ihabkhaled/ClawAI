@@ -1,0 +1,48 @@
+# QA evidence - durable-retry-delay
+
+Batch: durable-retry-delay
+Date: 2026-12-25
+Commits: (fill in after committing)
+Verdict: PARTIAL
+
+Every lane is filled in. PASS needs the command and its real output (or a path, a count, a
+screenshot name). NOT_RUN and NOT_APPLICABLE need a reason. Verdict DONE is allowed only when no
+lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (rules/60, rules/49).
+
+| Lane | What                                                                    | Status         | Evidence or reason                                                                                                                                                                                                                                                                                                                                                |
+| ---- | ----------------------------------------------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| L01  | Unit and integration tests (only the changed files)                     | PASS           | `vitest run`: 2 files, 44 tests passed; coverage of rabbitmq.service.ts 99.39% statements, 92.18% branches. Temporary live spec against RabbitMQ 3.13.7: 2 failed on the old code (retry never came back), 2 passed on the new. Temporary configs without SWC (removed), because Windows Application Control blocks the SWC binary; CI runs the committed config. |
+| L02  | Typecheck, lint and build (touched workspaces)                          | PASS           | Package `npm run typecheck` exit 0, `npm run lint` exit 0, prettier clean, `npm run tunables:check` OK with no new constant. Build not run.                                                                                                                                                                                                                       |
+| L03  | Manual API test (curl) with the log line proving the branch ran         | NOT_RUN        | No HTTP surface in this package and the local services are paused. The broker proof is under L01 and L09.                                                                                                                                                                                                                                                         |
+| L04  | Manual browser test (Playwright against the real UI) with screenshots   | NOT_APPLICABLE | No screen changed.                                                                                                                                                                                                                                                                                                                                                |
+| L05  | Automation e2e (a committed or existing spec was run)                   | NOT_RUN        | No committed e2e spec covers a broker retry; the live spec was temporary.                                                                                                                                                                                                                                                                                         |
+| L06  | RBAC across roles and plan tiers (admin, paid, FREE)                    | NOT_APPLICABLE | No permission, role or plan check changed.                                                                                                                                                                                                                                                                                                                        |
+| L07  | Device matrix (3+ widths, both orientations, RTL)                       | NOT_APPLICABLE | No screen changed.                                                                                                                                                                                                                                                                                                                                                |
+| L08  | UAT (acceptance criteria walked as the user would)                      | NOT_RUN        | Needs the change deployed; no user-facing flow was walked.                                                                                                                                                                                                                                                                                                        |
+| L09  | Product verification (it does what the owner asked, edge cases decided) | PASS           | Live broker: handler throws once, service is destroyed during the delay, a second one starts: 3 deliveries then 1 message in the DLQ (count kept). Same with `docker restart` during the delay. A second service on the same pattern received the event once. Queues created by the old code were reused without PRECONDITION_FAILED.                             |
+| L10  | Business verification (money, limits, copy and claims match the code)   | NOT_APPLICABLE | No money, limit or claim changed; retry count and delays keep their values.                                                                                                                                                                                                                                                                                       |
+| L11  | Regression (neighbouring features still work)                           | NOT_RUN        | Public API unchanged, but no consuming service was built, tested or booted.                                                                                                                                                                                                                                                                                       |
+| L12  | Security (authz and IDOR, secrets, injection)                           | PASS           | `npm run security:check`: 7 PASS, 0 FAIL, 0 SKIPPED. Delay queues use the default exchange with a fixed queue name (no input from the message); body copied unchanged, only x-retry-count set; attempts capped at 3, an unstorable retry ends in the DLQ; logs carry pattern and error text as before.                                                            |
+| L13  | Performance and accessibility                                           | NOT_RUN        | No load test. Cost per failed message is one queue declare and one confirmed publish; the success path adds nothing.                                                                                                                                                                                                                                              |
+| L14  | i18n (13 locales, RTL)                                                  | NOT_APPLICABLE | No user-facing text.                                                                                                                                                                                                                                                                                                                                              |
+| L15  | Docs, knowledge delta and GitHub gates read                             | NOT_RUN        | Four docs updated; GitHub gates are read by the lead after the commit.                                                                                                                                                                                                                                                                                            |
+
+## Findings
+
+- Fixed: a crash, kill or restart during the retry delay lost the retry (message acked, copy held in a timer).
+- Fixed: the old republish went through the topic exchange, so every other service bound to the pattern got the event again.
+- Fixed: an answer for an old delivery could be sent on the channel opened after a reconnect.
+- Changed: a retried message no longer has the 24 hour per-message expiration in the main queue.
+- Open, unchanged: a message that kills the process is redelivered without a limit; a channel closed without the connection is not reopened; `publish()` is unconfirmed; broker-internal dead-lettering from a classic queue is not itself confirmed.
+
+## Trade-off note
+
+- Change: the retry delay moves from a process timer to durable per-delay TTL queues.
+- Options: keep the timer (loses retries); one delay queue with per-message TTL (a long delay at the head holds up short ones); delayed-message plugin (not installed); one queue per delay (chosen).
+- Risk if wrong: retries are late, duplicated or dead-lettered, in every consuming service.
+- Rollback: revert the commit and redeploy. Messages already in delay queues still return to their main queue by themselves; the empty queues can be deleted by hand.
+- Dissent: up to three extra queues per subscription that has ever failed.
+
+## Open gaps
+
+L03, L05, L08, L11, L13 and L15 are NOT_RUN. The lead closes L11 and L15 with CI after the commit, and L08 after the deploy. L03, L05 and L13 stay open: no HTTP surface, no committed spec, no load test.
