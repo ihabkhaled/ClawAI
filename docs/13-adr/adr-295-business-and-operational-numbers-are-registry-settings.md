@@ -59,6 +59,10 @@ already drifted.
 
 - **Renaming evades the token list.** The ratchet matches tunable-looking names and shapes. A renamed or split constant slips past it;
   review reads the diff, and the rule lists it as prohibited. The ratchet is a floor, not the whole check.
+- **Some names still pass without a note.** `CHARS` passed from the first version with no recorded reason, so limits in
+  characters were never judged; that was removed on 2026-12-25 and the existing ones were frozen. An unknown note
+  category now fails whatever the name, and a label word (`STATUS`, `CODE`, `TEST`, ...) no longer hides a duration, a
+  byte size or an item count. `LENGTH`, `DIGITS`, `INDEX` and unit tables still pass by name (rule 76 lists them).
 - **A baseline of about 3,300 entries.** That is the amount of existing code the ratchet freezes rather than converts. It is large on
   purpose (a ratchet that fails on day one is switched off), and it only shrinks; converting is a long, ordered program, money and limits first.
 - **The registry is a new runtime read.** A setting is read through a cache of 30 to 60 seconds with jitter with last-known-good and a per-key fail

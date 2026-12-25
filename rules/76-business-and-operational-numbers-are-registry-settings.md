@@ -70,13 +70,19 @@ operator would flip. It does **not** apply to the things in "Constants that stay
 A constant is right when the value is not a business choice. It carries a one-line note the ratchet reads:
 
 ```ts
-// invariant(wire-format): the provider's id header is exactly 36 characters
+// invariant(wire): the provider's id header is exactly 36 characters
 ```
 
 Categories: `wire-format`, `db-column` (a column size), `provider-limit` (the provider's documented maximum),
 `security` (a bound that must not be operator-tunable), `unit-table` (bytes per MB, micro-USD per USD), `math`. The note
 says **why** the value cannot be a business choice. A note that says only "constant" or "do not change" is rejected in
-review.
+review. The ratchet rejects any other category name, also on a constant whose name would need no note.
+
+**Names that need no note.** A name with `LENGTH`, `DIGIT(S)` or `INDEX`/`IDX`, a unit table (`X_PER_Y`), and a label word
+(`STATUS`, `CODE`, `TEST`, `SPEC`, `MOCK`, `FAKE`, `STUB`, `FIXTURE`, `ARRAY`, `E2E`) pass by name. A label word stops
+passing when the name also has a duration, `BYTES` or `ITEMS` (`DEVICE_CODE_TTL_SECONDS` is judged). A limit in
+characters (`CHARS`) is judged like any other limit. The lists are in `tools/tunables/config.json`. A name that passes
+is still under this rule: review reads it.
 
 ## The decision rule
 

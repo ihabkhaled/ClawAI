@@ -92,7 +92,9 @@ Money and limits first: a wrong number there costs money or lets abuse through, 
 
 1. **Decide: tuning or invariant.** Would an admin ever want a different number, or would a different number break the wire
    format, a column, a provider's contract or a security property? Invariant: keep it, write the
-   `// invariant(<category>): <why>` note, and remove it from the baseline. Tuning: continue.
+   `// invariant(<category>): <why>` note (category: `wire`, `db-column`, `provider-limit`, `security`, `unit`, `math`; any
+   other name is rejected), and remove it from the baseline. Tuning: continue. A limit in characters (`..._CHARS`) is a
+   number like any other.
 2. **Trade-off note, if triggered.** If the change touches schema, money, a public contract or 10 or more files, write the
    note before code: Change, Trigger, Options (2+), Cost, Risk if wrong, Rollback, Fallback if the registry is down,
    Decision, Dissent. Then get the independent panel of 2 to 3 Sonnet 5.5 high-effort agents (lenses: money risk, ops and

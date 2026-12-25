@@ -642,6 +642,11 @@
           "method": "POST",
           "route": "/internal/agent/terminal/seed-command",
           "source": "apps/claw-agent-service/src/modules/agent/controllers/agent-terminal-internal.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/metrics",
+          "source": "apps/claw-agent-service/src/modules/metrics/controllers/metrics.controller.ts"
         }
       ],
       "claw-audit-service": [
@@ -1299,6 +1304,11 @@
         },
         {
           "method": "POST",
+          "route": "/internal/credit/may-start",
+          "source": "apps/claw-auth-service/src/modules/credit/controllers/credit-internal.controller.ts"
+        },
+        {
+          "method": "POST",
           "route": "/internal/credit/media-quote",
           "source": "apps/claw-auth-service/src/modules/credit/controllers/credit-internal.controller.ts"
         },
@@ -1310,6 +1320,11 @@
         {
           "method": "GET",
           "route": "/internal/credit/packages/:id/active-version",
+          "source": "apps/claw-auth-service/src/modules/credit/controllers/credit-internal.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/internal/credit/platform-cost",
           "source": "apps/claw-auth-service/src/modules/credit/controllers/credit-internal.controller.ts"
         },
         {
@@ -11825,7 +11840,7 @@
           "file": "rules/75-a-new-service-is-not-done-until-it-runs-in-production.md"
         },
         {
-          "bytes": 12790,
+          "bytes": 13395,
           "file": "rules/76-business-and-operational-numbers-are-registry-settings.md"
         },
         {
@@ -12087,7 +12102,7 @@
           "file": "skills/connect-a-platform-in-chat.md"
         },
         {
-          "bytes": 13025,
+          "bytes": 13201,
           "file": "skills/convert-a-constant-to-a-setting.md"
         },
         {
@@ -13773,6 +13788,16 @@
             "confidence": "verified",
             "source": "apps/claw-agent-service/prisma/schema.prisma",
             "value": "TerminalCommand"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-agent-service/prisma/schema.prisma",
+            "value": "TunableSetting"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-agent-service/prisma/schema.prisma",
+            "value": "TunableSettingHistory"
           }
         ],
         "provider": {
@@ -15737,7 +15762,7 @@
       },
       "claw-agent-service": {
         "runner": "vitest",
-        "testFiles": 95
+        "testFiles": 97
       },
       "claw-audit-service": {
         "runner": "vitest",
@@ -15745,11 +15770,11 @@
       },
       "claw-auth-service": {
         "runner": "vitest",
-        "testFiles": 370
+        "testFiles": 375
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 707
+        "testFiles": 718
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -15846,7 +15871,10 @@
         "internalDeps": [
           "@claw/shared-auth",
           "@claw/shared-constants",
+          "@claw/shared-entitlements",
           "@claw/shared-rabbitmq",
+          "@claw/shared-settings",
+          "@claw/shared-settings-nest",
           "@claw/shared-types",
           "@claw/shared-utilities"
         ],
@@ -16902,7 +16930,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 74,
-    "endpointCount": 1285,
+    "endpointCount": 1288,
     "envVarCount": 439,
     "eventCount": 200,
     "frontendRouteCount": 230,
@@ -16914,7 +16942,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5508,
+    "totalTestFiles": 5526,
     "workspaceCount": 36
   }
 }

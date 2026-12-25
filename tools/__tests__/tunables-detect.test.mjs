@@ -7,6 +7,7 @@ import {
   deadTunableEntries,
   evaluate,
   exemptionReason,
+  freezable,
   isCandidatePath,
   tokenize,
   validateNote,
@@ -108,17 +109,16 @@ test('defineSetting arguments and *.settings.ts files are never judged', () => {
   assert.equal(isCandidatePath('apps/claw-x/src/chat.settings.ts'), false);
 });
 
-test('exemptions: lengths, digits, chars, unit tables, status and code names, test-ish names', () => {
+test('exemptions: lengths, digits, unit tables, status and code names, test-ish names', () => {
   const exempt = [
     'MAX_NAME_LENGTH',
     'maxTitleLength',
     'MAX_OTP_DIGITS',
-    'MAX_CHARS',
     'MS_PER_DAY',
     'maxBytesPerMb',
     'HTTP_STATUS_MAX',
     'ERROR_CODE_MAX',
-    'MOCK_TIMEOUT_MS',
+    'MOCK_MAX_ROWS',
     'TEST_MAX_ROWS',
   ];
   for (const name of exempt) {
@@ -279,4 +279,43 @@ test('deadTunableEntries prunes entries whose constant or file is gone and never
       path === 'apps/claw-x/src/kept.ts' ? new Set(['apps/claw-x/src/kept.ts::MAX_B']) : null,
   });
   assert.deepEqual(dead, ['apps/claw-x/src/gone.ts::MAX_A', 'apps/claw-x/src/kept.ts::MAX_C']);
+});
+
+test('a limit in characters is judged like any other limit', () => {
+  for (const name of ['REPLY_MAX_CHARS', 'quoteMinChars', 'READABILITY_CHAR_THRESHOLD']) {
+    assert.equal(exemptionReason(name), null, name);
+    assert.equal(classify(byName(`const ${name} = 5;`, name), {}), 'new', name);
+    const bad = byName(
+      `// invariant(display): the widest line a card can show\nconst ${name} = 5;`,
+      name,
+    );
+    assert.equal(classify(bad, {}), 'invalid-note', name);
+  }
+});
+
+test('an unknown note category never passes because of the name', () => {
+  for (const name of ['MAX_NAME_LENGTH', 'MS_PER_DAY', 'HTTP_STATUS_MAX', 'MAX_OTP_DIGITS']) {
+    const source = `// invariant(display): the widest line a card can show\nconst ${name} = 5;`;
+    const finding = byName(source, name);
+    assert.equal(classify(finding, {}), 'invalid-note', name);
+    assert.equal(classify(finding, { [finding.key]: '5' }), 'legacy', name);
+    assert.deepEqual(freezable([finding]), [finding], name);
+  }
+  const good = byName('// invariant(math): digits\nconst MAX_OTP_DIGITS = 6;', 'MAX_OTP_DIGITS');
+  assert.equal(classify(good, {}), 'exempt');
+});
+
+test('a status, code or test-like word never hides a duration, a byte size or an item count', () => {
+  for (const name of [
+    'DEVICE_CODE_TTL_SECONDS',
+    'FILE_STATUS_POLL_MS',
+    'FAKE_CRAWLER_WINDOW_MS',
+    'SPEC_MAX_BYTES',
+    'SETTINGS_MAX_ARRAY_ITEMS',
+    'maxTestRunTimeout',
+  ]) {
+    assert.equal(exemptionReason(name), null, name);
+  }
+  assert.ok(exemptionReason('MPEG_BAD_SAMPLE_RATE_INDEX'));
+  assert.ok(exemptionReason('MS_PER_SECOND'));
 });

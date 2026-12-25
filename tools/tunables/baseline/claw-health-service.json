@@ -15,7 +15,11 @@
     "apps/claw-health-service/src/modules/health/constants/scanner-alert.constants.ts::SCANNER_ALERT_TICK_MS": "30000",
     "apps/claw-health-service/src/modules/health/constants/status-page.constants.ts::INCIDENT_WINDOW_SECONDS": "604800",
     "apps/claw-health-service/src/modules/health/constants/status-page.constants.ts::MAX_INCIDENTS": "50",
-    "apps/claw-health-service/src/modules/health/constants/status-page.constants.ts::PROMETHEUS_QUERY_TIMEOUT_MS": "5000"
+    "apps/claw-health-service/src/modules/health/constants/status-page.constants.ts::PROMETHEUS_QUERY_TIMEOUT_MS": "5000",
+    "apps/claw-health-service/src/modules/health/constants/status-page.constants.ts::STATUS_BUCKET_SECONDS": "300",
+    "apps/claw-health-service/src/modules/health/constants/status-page.constants.ts::STATUS_HISTORY_FAILURE_TTL_MS": "30000",
+    "apps/claw-health-service/src/modules/health/constants/status-page.constants.ts::STATUS_HISTORY_TTL_MS": "60000",
+    "apps/claw-health-service/src/modules/health/constants/status-page.constants.ts::STATUS_THROTTLE_TTL_MS": "60000"
   },
   "generatedBy": "node tools/tunables/ratchet.mjs bootstrap",
   "instructions": "Frozen legacy numeric constants. Never edit by hand: autosync prunes entries whose constant is gone; only bootstrap adds.",

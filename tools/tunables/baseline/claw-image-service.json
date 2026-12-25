@@ -64,7 +64,8 @@
     "apps/claw-image-service/src/modules/video-generation/constants/video-generation.constants.ts::VIDEO_STALE_SWEEP_INTERVAL_MS": "60000",
     "apps/claw-image-service/src/modules/video-generation/constants/video-generation.constants.ts::VIDEO_START_TIMEOUT_MS": "60000",
     "apps/claw-image-service/src/modules/video-generation/constants/video-generation.constants.ts::VIDEO_STORE_TIMEOUT_MS": "120000",
-    "apps/claw-image-service/src/modules/video-generation/dto/generate-video.dto.ts::VIDEO_PROMPT_MAX_CHARACTERS": "4000"
+    "apps/claw-image-service/src/modules/video-generation/dto/generate-video.dto.ts::VIDEO_PROMPT_MAX_CHARACTERS": "4000",
+    "apps/claw-image-service/src/modules/video-project/constants/video-project-runtime.constants.ts::MUSIC_PROMPT_MAX_CHARS": "300"
   },
   "generatedBy": "node tools/tunables/ratchet.mjs bootstrap",
   "instructions": "Frozen legacy numeric constants. Never edit by hand: autosync prunes entries whose constant is gone; only bootstrap adds.",

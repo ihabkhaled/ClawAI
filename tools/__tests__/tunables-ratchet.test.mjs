@@ -137,6 +137,30 @@ test('notes and exempt names need no baseline entry', () => {
   assert.equal(checkFull(root, quiet).ok, true);
 });
 
+test('a characters limit and an unknown category fail the check until bootstrap freezes them', () => {
+  const root = fixtureRepo();
+  put(
+    root,
+    FILE,
+    [
+      'export const MAX_REPLY_CHARS = 800;',
+      '// invariant(display): the widest title a result card can show',
+      'export const MAX_TITLE_LENGTH = 80;',
+    ].join('\n'),
+  );
+  git(root, 'add', '-A');
+  assert.deepEqual(
+    checkFull(root, quiet).failures.map((f) => [f.finding.name, f.state]),
+    [
+      ['MAX_REPLY_CHARS', 'new'],
+      ['MAX_TITLE_LENGTH', 'invalid-note'],
+    ],
+  );
+  assert.equal(checkStaged(root, quiet).ok, false);
+  assert.equal(bootstrapBaseline(root, quiet).frozen, 2);
+  assert.equal(checkFull(root, quiet).ok, true);
+});
+
 test('staged mode judges the index, not the working tree, and counts new invariant notes', () => {
   const root = fixtureRepo();
   put(root, FILE, 'export const MAX_ROWS = 5;\n');

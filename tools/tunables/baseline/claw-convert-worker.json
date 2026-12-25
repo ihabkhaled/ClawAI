@@ -1,0 +1,9 @@
+{
+  "entries": {
+    "apps/claw-convert-worker/src/engines/mail-merge/mail-merge.constants.ts::NAME_MAX_CHARS": "60",
+    "apps/claw-convert-worker/src/engines/motion/scenes/scene.constants.ts::MAX_DRAWN_TEXT_CHARS": "2000"
+  },
+  "generatedBy": "node tools/tunables/ratchet.mjs bootstrap",
+  "instructions": "Frozen legacy numeric constants. Never edit by hand: autosync prunes entries whose constant is gone; only bootstrap adds.",
+  "schemaVersion": 1
+}

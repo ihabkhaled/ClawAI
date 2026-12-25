@@ -43,6 +43,8 @@ function compile(config) {
   entry = {
     tokens: new Set(config.tokens),
     exempt: new Set(config.exemptTokens),
+    labels: new Set(config.labelTokens),
+    measures: new Set(config.measureTokens),
     units: new Set(config.unitTokens),
     categories: new Set(config.categories),
     // Permissive on purpose: a file that cannot match this has no tunable.
@@ -89,10 +91,12 @@ export function tokenize(name) {
 
 /** Why a tunable-looking leaf name needs no note, or null when it does. */
 export function exemptionReason(leafName, config = CONFIG) {
-  const { exempt, units } = compile(config);
+  const { exempt, labels, measures, units } = compile(config);
   const tokens = tokenize(leafName);
+  // A label word (STATUS, CODE, TEST, ...) never hides a duration, a byte size or an item count.
+  const measured = tokens.some((token) => measures.has(token));
   for (const token of tokens) {
-    if (exempt.has(token)) return `name contains ${token}`;
+    if (exempt.has(token) || (!measured && labels.has(token))) return `name contains ${token}`;
   }
   const per = tokens.indexOf('PER');
   if (
@@ -144,7 +148,9 @@ function parseNote(commentLines, config) {
     // A reason may continue on the comment lines that follow the marker.
     const why = [match[2], ...commentLines.slice(i + 1)].join(' ');
     const problem = validateNote(match[1], why, config);
-    return { category: match[1].trim(), ok: problem === null, reason: problem, why: why.trim() };
+    const category = match[1].trim();
+    const known = compile(config).categories.has(category);
+    return { category, known, ok: problem === null, reason: problem, why: why.trim() };
   }
   return null;
 }
@@ -454,12 +460,15 @@ export function analyzeText(path, rawText, config = CONFIG) {
 
 // ---------------------------------------------------------------- judgement
 
+/** An exempt name needs no note, but a note it does carry must name a real category. */
+const passesByName = (finding) => Boolean(finding.exempt) && finding.note?.known !== false;
+
 /**
  * How one finding stands against a workspace baseline (`key -> value`).
  * exempt | noted | legacy | invalid-note | changed | new
  */
 export function classify(finding, entries) {
-  if (finding.exempt) return 'exempt';
+  if (passesByName(finding)) return 'exempt';
   if (finding.note?.ok) return 'noted';
   const frozen = entries[finding.key];
   if (frozen === finding.value) return 'legacy';
@@ -506,7 +515,7 @@ export function evaluate(filesFindings, baselineFor) {
 
 /** Findings that must be frozen (not exempt, not carrying a valid note). */
 export function freezable(findings) {
-  return findings.filter((finding) => !finding.exempt && !finding.note?.ok);
+  return findings.filter((finding) => !passesByName(finding) && !finding.note?.ok);
 }
 
 /** Valid-note keys per category, for the "new invariants" count. */

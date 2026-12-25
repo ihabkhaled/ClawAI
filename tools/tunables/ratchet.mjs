@@ -20,6 +20,7 @@ import { GIT_MAX_BUFFER_BYTES } from '../lib/git.mjs';
 import { isMain, REPO_ROOT } from '../lib/repo.mjs';
 import {
   analyzeText,
+  classify,
   CONFIG,
   evaluate,
   freezable,
@@ -226,7 +227,7 @@ export function summarise(scanned) {
   const exemptByReason = {};
   for (const { path, findings } of scanned) {
     for (const finding of findings) {
-      if (finding.exempt) {
+      if (classify(finding, {}) === 'exempt') {
         const reason = finding.exempt.replace(/name contains .*/u, 'name contains an exempt token');
         exemptByReason[reason] = (exemptByReason[reason] ?? 0) + 1;
       }
@@ -242,7 +243,7 @@ export function summarise(scanned) {
     byToken,
     byWorkspace,
     exemptByReason,
-    frozen: all.filter((f) => !f.exempt && !f.note?.ok).length,
+    frozen: freezable(all).length,
     noted: all.filter((f) => !f.exempt && f.note?.ok).length,
   };
 }
@@ -342,7 +343,7 @@ function explain(root, path) {
   const entries = lookup(rel);
   for (const finding of findings) {
     let state;
-    if (finding.exempt) state = `exempt (${finding.exempt})`;
+    if (classify(finding, entries) === 'exempt') state = `exempt (${finding.exempt})`;
     else if (finding.note?.ok) state = `ok: invariant(${finding.note.category})`;
     else if (entries[finding.key] === finding.value) state = 'frozen in the baseline';
     else if (finding.note) state = `FAIL: invariant note rejected - ${finding.note.reason}`;
