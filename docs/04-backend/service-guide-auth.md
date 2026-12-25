@@ -958,6 +958,10 @@ Before: the plan grant and the money limit followed the UTC calendar month for e
   bought, and also a bought plan whose own end date has passed when payment names a different, newer subscription
   row. A granted, promotional or trial plan, a bought plan with time left, and a user payment has no record of are
   left as they are.
+- **A payment event never ends a given plan.** A plan an administrator or a promotion gave stays through a
+  cancellation, expiry, suspension, refund or chargeback of any subscription (a returned payment is still recorded).
+  An expiry also leaves a bought plan that another subscription paid for while it still has time. An administrator
+  who wants the plan gone changes it.
 - Every paid month is stamped on the wallet, also at zero credit, so its reset date matches the money limit's. A move to
   an admin grant takes the calendar grant when the paid month ends.
 - **A payment that was not applied is recorded and alerted.** A paid event older than an assignment no payment made

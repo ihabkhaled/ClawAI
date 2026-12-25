@@ -25,6 +25,7 @@ import { type ApplyEntitlementInput } from '../types/entitlement-inbox.types';
 import {
   findPaidFields,
   isOlderThanApplied,
+  isOutOfRevocationReach,
   isUnappliedPayment,
   markPaymentReturned,
   mayEndUnpaidPlan,
@@ -218,6 +219,9 @@ export class EntitlementApplierService {
       // Before the order check: a returned payment counts even when a newer purchase arrived first.
       if (RETURNED_PAYMENT_PATTERNS.includes(input.pattern)) {
         await markPaymentReturned(tx, input, current);
+      }
+      if (isOutOfRevocationReach(current, input)) {
+        return false;
       }
       // Out-of-order delivery: an older event must never overwrite newer state.
       if (current && (await isOlderThanApplied(tx, current, input))) {

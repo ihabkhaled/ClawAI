@@ -1,3 +1,5 @@
+import { EventPattern } from '@claw/shared-types';
+
 import {
   EntitlementGrantType,
   type Prisma,
@@ -5,6 +7,7 @@ import {
 } from '../../../generated/prisma';
 import {
   ENTITLEMENT_REVOKING_PATTERNS,
+  GIVEN_GRANT_TYPES,
   REVOKED_GRANT_REASON_PREFIX,
 } from '../constants/entitlement-inbox.constants';
 import { BILLING_INTERVAL_MONTHS } from '../../plans/constants/plan-interval-pricing.constants';
@@ -122,6 +125,31 @@ export function mayEndUnpaidPlan(
     until !== null &&
     until !== undefined &&
     until.getTime() <= input.effectiveAtMs
+  );
+}
+
+/**
+ * Is the plan in force out of this revocation's reach? A given plan always is. An expiry also leaves a bought
+ * plan that another subscription paid for and that still has time.
+ */
+export function isOutOfRevocationReach(
+  current: Pick<
+    UserPlanAssignment,
+    'grantType' | 'sourceSubscriptionId' | 'entitlementValidUntil'
+  > | null,
+  input: Pick<ApplyEntitlementInput, 'pattern' | 'subscriptionId' | 'effectiveAtMs'>,
+): boolean {
+  if (current === null) {
+    return false;
+  }
+  if (GIVEN_GRANT_TYPES.includes(current.grantType)) {
+    return true;
+  }
+  return (
+    input.pattern === EventPattern.BILLING_SUBSCRIPTION_EXPIRED &&
+    current.grantType === EntitlementGrantType.PAID_SUBSCRIPTION &&
+    Boolean(current.sourceSubscriptionId) &&
+    !mayEndUnpaidPlan(current, input)
   );
 }
 

@@ -1,5 +1,7 @@
 import { EventPattern } from '@claw/shared-types';
 
+import { EntitlementGrantType } from '../../../generated/prisma';
+
 // Only the payment service may move a user onto a paid plan. This is a security
 // boundary, not a label: an event claiming a paid activation from any other
 // producer is rejected outright.
@@ -31,6 +33,12 @@ export const ENTITLEMENT_REVOKING_PATTERNS: ReadonlyArray<string> = [
 export const RETURNED_PAYMENT_PATTERNS: ReadonlyArray<string> = [
   EventPattern.BILLING_PAYMENT_REFUNDED,
   EventPattern.BILLING_PAYMENT_CHARGEBACK,
+];
+
+// Plans a person was given. No subscription paid for them, so no payment event ends them.
+export const GIVEN_GRANT_TYPES: ReadonlyArray<EntitlementGrantType> = [
+  EntitlementGrantType.ADMIN_GRANT,
+  EntitlementGrantType.PROMOTIONAL,
 ];
 
 // The plan a revoked user falls back to. Leaving them plan-less would fail

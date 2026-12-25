@@ -114,3 +114,92 @@ describe('EntitlementApplierService price version', () => {
     await expect(pinned('bought', null, 'starter')).resolves.toBe('on-sale');
   });
 });
+
+describe('what a payment revocation may end', () => {
+  const NOW = Date.parse('2026-07-26T12:00:00.000Z');
+  const BEFORE = new Date('2026-07-01T00:00:00.000Z');
+  const AFTER = new Date('2026-08-26T00:00:00.000Z');
+
+  async function revokeOn(
+    pattern: string,
+    grantType: string,
+    sourceSubscriptionId: string | null,
+    entitlementValidUntil: Date | null = AFTER,
+  ) {
+    const create = vi.fn().mockResolvedValue({ id: 'a1' });
+    const returned = vi.fn().mockResolvedValue({});
+    const current = {
+      id: 'a0',
+      planId: 'pro',
+      grantType,
+      sourceSubscriptionId,
+      entitlementValidUntil,
+      startsAt: new Date(0),
+    };
+    const tx = {
+      userPlanAssignment: {
+        findFirst: vi.fn().mockResolvedValue(current),
+        update: vi.fn().mockResolvedValue({}),
+        updateMany: returned,
+        create,
+      },
+      planPriceVersion: { findUnique: vi.fn().mockResolvedValue(null) },
+      planTrialRedemption: { findUnique: vi.fn().mockResolvedValue(null), create: vi.fn() },
+      user: { update: vi.fn().mockResolvedValue({}) },
+      $queryRaw: vi.fn().mockResolvedValue([]),
+    };
+    const prisma = {
+      plan: { findUnique: vi.fn().mockResolvedValue({ id: 'free', trialDurationDays: 30 }) },
+      $transaction: vi.fn(async (fn: (client: typeof tx) => Promise<boolean>) => fn(tx)),
+    } as unknown as PrismaService;
+    const applied = await new EntitlementApplierService(prisma, {} as never).apply({
+      pattern,
+      userId: 'u1',
+      planId: null,
+      planPriceVersionId: null,
+      subscriptionId: 'sub-1',
+      sourceEventId: 'e1',
+      effectiveAtMs: NOW,
+      entitlementValidUntilMs: NOW,
+    });
+    return { applied, create, returned };
+  }
+
+  it.each(
+    ENTITLEMENT_REVOKING_PATTERNS.flatMap((pattern) =>
+      ['ADMIN_GRANT', 'PROMOTIONAL'].map((grantType) => [pattern, grantType] as const),
+    ),
+  )('%s never moves a %s plan to free', async (pattern, grantType) => {
+    const { applied, create } = await revokeOn(pattern, grantType, null);
+
+    expect(applied).toBe(false);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('still records a returned payment when the user now holds a granted plan', async () => {
+    const { returned } = await revokeOn('billing.payment.refunded', 'ADMIN_GRANT', null);
+
+    expect(returned).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a running plan another subscription bought when one expires', async () => {
+    const { create } = await revokeOn('billing.subscription.expired', 'PAID_SUBSCRIPTION', 'sub-2');
+
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['its own plan', 'sub-1', AFTER],
+    ['a plan with no subscription on record', null, AFTER],
+    ['an older bought plan whose time has run out', 'sub-0', BEFORE],
+  ])('an expiry ends %s', async (_name, source, until) => {
+    const { create } = await revokeOn(
+      'billing.subscription.expired',
+      'PAID_SUBSCRIPTION',
+      source,
+      until,
+    );
+
+    expect(create.mock.calls[0]?.[0].data).toMatchObject({ planId: 'free' });
+  });
+});
