@@ -104,6 +104,8 @@ Second reference for a service whose only database and secret are not special: r
 - [ ] Workspace `CLAUDE.md` (what it owns, constraints that bite) and, if the reference has one, `README.md`.
       `AGENTS.md` is generated.
 - [ ] Spec for every behaviour; one spec file per unit.
+- [ ] `src/app/__tests__/app-di.spec.ts`: compiles the real `AppModule` with the database, Redis and network edges
+      replaced (copy a neighbour's). Guard: `tools/__tests__/every-service-builds-its-app-module.test.mjs`.
 
 ```bash
 ls apps/claw-<name>-service/{package.json,Dockerfile,Dockerfile.dev,docker-entrypoint.dev.sh,CLAUDE.md}

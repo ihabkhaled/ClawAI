@@ -91,6 +91,9 @@ qa/test-memory-service.sh   # auth → endpoints → psql verify → log scan �
   queue, a poller) is stopped by the spec that made it, as `testPaygMeter` in claw-live-service does. After a change to the shared setup, prove each suite unchanged with
   `node tools/vitest/verify-suite.mjs --ws=<dir> --ref=<commit before>`.
 - **Tests** — `tools/__tests__/ci-gates.test.mjs`.
+- **Boot wiring** — every workspace with an `AppModule` has `src/app/__tests__/app-di.spec.ts`, which compiles the
+  real module with only database, Redis and network edges replaced (a dependency Nest cannot resolve stops the service
+  at start). `tools/__tests__/every-service-builds-its-app-module.test.mjs` fails a workspace without one.
 - **Review checklist** — the batch's `docs/qa-evidence/` record (rules/60) carries
   the QA-script evidence.
 

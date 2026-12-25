@@ -71,7 +71,7 @@
       "port": 4007,
       "portSource": "shared-constants",
       "prismaModels": [],
-      "testFiles": 52,
+      "testFiles": 53,
       "testRunner": "vitest"
     },
     {
@@ -176,7 +176,7 @@
         "TunableSettingHistory",
         "TurnCharge"
       ],
-      "testFiles": 722,
+      "testFiles": 723,
       "testRunner": "vitest"
     },
     {
@@ -197,7 +197,7 @@
       "port": null,
       "portSource": "env-only (no constant)",
       "prismaModels": [],
-      "testFiles": 10,
+      "testFiles": 11,
       "testRunner": "vitest"
     },
     {
@@ -224,7 +224,7 @@
         "ConnectorProviderDefinition",
         "ModelSyncRun"
       ],
-      "testFiles": 82,
+      "testFiles": 83,
       "testRunner": "vitest"
     },
     {
@@ -253,7 +253,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 64,
+      "testFiles": 65,
       "testRunner": "vitest"
     },
     {
@@ -286,7 +286,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 211,
+      "testFiles": 212,
       "testRunner": "vitest"
     },
     {
@@ -303,7 +303,7 @@
       "port": 4009,
       "portSource": "shared-constants",
       "prismaModels": [],
-      "testFiles": 19,
+      "testFiles": 20,
       "testRunner": "vitest"
     },
     {
@@ -339,7 +339,7 @@
         "VideoProject",
         "VideoShot"
       ],
-      "testFiles": 131,
+      "testFiles": 132,
       "testRunner": "vitest"
     },
     {
@@ -453,7 +453,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 357,
+      "testFiles": 358,
       "testRunner": "vitest"
     },
     {
@@ -481,7 +481,7 @@
         "PullJob",
         "RuntimeConfig"
       ],
-      "testFiles": 30,
+      "testFiles": 31,
       "testRunner": "vitest"
     },
     {
@@ -514,7 +514,7 @@
         "MemoryUsage",
         "WorkspaceObjectEmbedding"
       ],
-      "testFiles": 42,
+      "testFiles": 43,
       "testRunner": "vitest"
     },
     {
@@ -543,7 +543,7 @@
         "PullJob",
         "RuntimeConfig"
       ],
-      "testFiles": 32,
+      "testFiles": 33,
       "testRunner": "vitest"
     },
     {
@@ -587,7 +587,7 @@
         "TunableSettingHistory",
         "WebhookEvent"
       ],
-      "testFiles": 137,
+      "testFiles": 138,
       "testRunner": "vitest"
     },
     {
@@ -687,7 +687,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 349,
+      "testFiles": 350,
       "testRunner": "vitest"
     },
     {
@@ -736,7 +736,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 187,
+      "testFiles": 188,
       "testRunner": "vitest"
     },
     {
@@ -758,7 +758,7 @@
       "port": null,
       "portSource": "env-only (no constant)",
       "prismaModels": [],
-      "testFiles": 16,
+      "testFiles": 17,
       "testRunner": "vitest"
     },
     {
@@ -791,7 +791,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 120,
+      "testFiles": 121,
       "testRunner": "vitest"
     },
     {
@@ -831,7 +831,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 160,
+      "testFiles": 161,
       "testRunner": "vitest"
     },
     {
@@ -885,7 +885,7 @@
         "WorkspaceProviderDefinition",
         "WorkspaceSyncRun"
       ],
-      "testFiles": 147,
+      "testFiles": 148,
       "testRunner": "vitest"
     }
   ]
