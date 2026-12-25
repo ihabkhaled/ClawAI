@@ -23,6 +23,7 @@ export function PlanRow({
   onModelAccessHref,
   onPricesHref,
   t,
+  locale,
 }: PlanRowProps): ReactElement {
   const isPending = pendingId === plan.id;
   const unlimited = t('adminPlans.unlimited');
@@ -71,18 +72,18 @@ export function PlanRow({
         <div className="text-muted-foreground grid grid-cols-1 gap-1 text-xs sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <span className="text-foreground font-medium">{t('adminPlans.dailyQuota')}</span>:{' '}
-            {formatTokenCount(plan.dailyTokenQuota)}
+            {formatTokenCount(plan.dailyTokenQuota, locale)}
           </div>
           <div>
             <span className="text-foreground font-medium">{t('adminPlans.monthlyQuota')}</span>:{' '}
-            {formatNullableLimit(plan.monthlyTokenQuota, unlimited)}
+            {formatNullableLimit(plan.monthlyTokenQuota, unlimited, locale)}
           </div>
           {plan.creditConnectorFreeRequestsPerMonth === undefined ? null : (
             <div>
               <span className="text-foreground font-medium">
                 {t('adminPlans.creditFreeRequests')}
               </span>
-              : {formatNullableLimit(plan.creditConnectorFreeRequestsPerMonth, unlimited)}
+              : {formatNullableLimit(plan.creditConnectorFreeRequestsPerMonth, unlimited, locale)}
             </div>
           )}
           {plan.creditConnectorFreeBudgetMicroUsd === undefined ||

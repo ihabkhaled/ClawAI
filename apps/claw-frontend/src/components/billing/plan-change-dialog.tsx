@@ -26,6 +26,7 @@ export function PlanChangeDialog({
   isQuoting,
   isConfirming,
   t,
+  locale,
 }: PlanChangeDialogProps): ReactElement | null {
   if (targetPlan === null) {
     return null;
@@ -47,7 +48,9 @@ export function PlanChangeDialog({
 
         <div className="grid grid-cols-1 gap-4">
           {isQuoting ? <Skeleton className="h-24 w-full" /> : null}
-          {!isQuoting && quote !== null ? <ProrationBreakdown quote={quote} t={t} /> : null}
+          {!isQuoting && quote !== null ? (
+            <ProrationBreakdown quote={quote} t={t} locale={locale} />
+          ) : null}
 
           {/* A scheduled downgrade takes no payment, so it needs no gateway. */}
           {requiresGateway && gateways.length > 0 ? (

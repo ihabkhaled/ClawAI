@@ -26,7 +26,7 @@ const lines = [
 
 describe('ClientSplitTable', () => {
   it('answers how much came from the coding agent, then lists every app', () => {
-    render(<ClientSplitTable lines={lines} t={t} />);
+    render(<ClientSplitTable locale="en" lines={lines} t={t} />);
 
     expect(screen.getByTestId('client-split-share')).toHaveTextContent(
       'clientSurface.splitAgentShare {"requests":"1","total":"4","percent":25}',
@@ -42,6 +42,7 @@ describe('ClientSplitTable', () => {
   it('hides the cost column when the rows carry no cost (the user own page)', () => {
     render(
       <ClientSplitTable
+        locale="en"
         lines={[{ client: ClientSurface.CLI, requests: 2, inputTokens: 5, outputTokens: 5 }]}
         t={t}
       />,
@@ -51,11 +52,12 @@ describe('ClientSplitTable', () => {
   });
 
   it('explains the unknown app only when there is one', () => {
-    const { rerender } = render(<ClientSplitTable lines={lines} t={t} />);
+    const { rerender } = render(<ClientSplitTable locale="en" lines={lines} t={t} />);
     expect(screen.queryByText('clientSurface.splitUnknownNote')).not.toBeInTheDocument();
 
     rerender(
       <ClientSplitTable
+        locale="en"
         lines={[{ client: ClientSurface.UNKNOWN, requests: 1, inputTokens: 1, outputTokens: 1 }]}
         t={t}
       />,
@@ -64,7 +66,7 @@ describe('ClientSplitTable', () => {
   });
 
   it('says so when nothing was recorded', () => {
-    render(<ClientSplitTable lines={[]} t={t} />);
+    render(<ClientSplitTable locale="en" lines={[]} t={t} />);
 
     expect(screen.getByText('clientSurface.splitEmpty')).toBeInTheDocument();
   });

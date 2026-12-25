@@ -1,6 +1,6 @@
 // Formats a token count with locale grouping (e.g. 100000 → "100,000").
-export function formatTokenCount(value: number): string {
-  return value.toLocaleString();
+export function formatTokenCount(value: number, locale: string): string {
+  return value.toLocaleString(locale);
 }
 
 // Renders a nullable numeric limit: null → caller-supplied "unlimited" label,
@@ -8,8 +8,9 @@ export function formatTokenCount(value: number): string {
 export function formatNullableLimit(
   value: number | null | undefined,
   unlimitedLabel: string,
+  locale: string,
 ): string {
-  return value === null || value === undefined ? unlimitedLabel : value.toLocaleString();
+  return value === null || value === undefined ? unlimitedLabel : value.toLocaleString(locale);
 }
 
 // Clamped 0–100 usage percentage for the quota meter. Unlimited plans report 0

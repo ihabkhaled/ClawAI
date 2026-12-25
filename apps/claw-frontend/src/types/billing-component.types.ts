@@ -19,6 +19,7 @@ import type { PlanTerms } from '@/types/plan.types';
 export type BillingStatusBannerProps = {
   subscription: CurrentSubscription | null;
   t: TranslateFunction;
+  locale: string;
 };
 
 export type BillingErrorBannerProps = {
@@ -38,6 +39,7 @@ export type SubscriptionSummaryCardProps = {
   isResumePending: boolean;
   isEndNowPending: boolean;
   t: TranslateFunction;
+  locale: string;
 };
 
 export type BillingIntervalToggleProps = {
@@ -77,8 +79,8 @@ export type UsageWindowBarProps = {
   label: string;
   window: UsageWindow;
   t: TranslateFunction;
-  /** The app language, for the digits of the tokens-given-back line. Optional: the line then uses the browser's. */
-  locale?: string;
+  /** The app language, for dates and numbers. */
+  locale: string;
 };
 
 export type UsageOverviewCardProps = {
@@ -91,13 +93,14 @@ export type UsageOverviewCardProps = {
    */
   wallet?: PaygWalletSnapshot | null;
   t: TranslateFunction;
-  /** Needed only when `wallet` is supplied; money is localized. */
-  locale?: string;
+  /** The app language, for dates and numbers. */
+  locale: string;
 };
 
 export type FeatureAllowanceListProps = {
   features: FeatureAllowance[];
   t: TranslateFunction;
+  locale: string;
 };
 
 export type InvoiceTableProps = {
@@ -108,6 +111,7 @@ export type InvoiceTableProps = {
   pendingId: string | null;
   isDownloadError: boolean;
   t: TranslateFunction;
+  locale: string;
 };
 
 export type PaymentMethodListProps = {
@@ -142,11 +146,13 @@ export type PlanChangeDialogProps = {
   isQuoting: boolean;
   isConfirming: boolean;
   t: TranslateFunction;
+  locale: string;
 };
 
 export type ProrationBreakdownProps = {
   quote: ProrationQuoteView;
   t: TranslateFunction;
+  locale: string;
 };
 
 export type GatewayCheckoutDialogProps = {

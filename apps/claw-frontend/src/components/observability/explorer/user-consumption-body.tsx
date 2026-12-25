@@ -12,6 +12,7 @@ import { SearchBox } from '@/components/observability/explorer/search-box';
 import { UserRequestsTable } from '@/components/observability/explorer/user-requests-table';
 import { UsageLeaderboardDimension } from '@/enums/usage-leaderboard-dimension.enum';
 import { useUserConsumption } from '@/hooks/observability/use-user-consumption';
+import { useTranslation } from '@/lib/i18n';
 import type { UserConsumptionBodyProps } from '@/types/observability-explorer.types';
 import { toSplitLines } from '@/utilities/observability-client.utility';
 import {
@@ -31,6 +32,7 @@ export function UserConsumptionBody({
   initialScope,
   t,
 }: UserConsumptionBodyProps): ReactElement {
+  const { locale } = useTranslation();
   const state = useUserConsumption(userId, initialScope);
   const { detail, requests } = state;
   const options = detail?.filterOptions ?? { providers: [], models: [], workflows: [] };
@@ -56,7 +58,7 @@ export function UserConsumptionBody({
 
             <section className="space-y-2" aria-label={t('clientSurface.splitHeading')}>
               <h4 className="text-sm font-semibold">{t('clientSurface.splitHeading')}</h4>
-              <ClientSplitTable lines={toSplitLines(detail.clients)} t={t} />
+              <ClientSplitTable lines={toSplitLines(detail.clients)} t={t} locale={locale} />
             </section>
 
             <section className="space-y-2" aria-label={t('observabilityExplorer.headingDaily')}>

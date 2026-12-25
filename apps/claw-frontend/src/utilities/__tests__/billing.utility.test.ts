@@ -133,12 +133,12 @@ describe('computeUsageWindowPercent', () => {
 
 describe('formatQuotaLimit', () => {
   it('keeps unlimited and disabled distinct', () => {
-    expect(formatQuotaLimit(null, translate)).toBe('billing.quota.unlimited');
-    expect(formatQuotaLimit(0, translate)).toBe('billing.quota.disabled');
+    expect(formatQuotaLimit(null, translate, 'en')).toBe('billing.quota.unlimited');
+    expect(formatQuotaLimit(0, translate, 'en')).toBe('billing.quota.disabled');
   });
 
   it('formats a real limit', () => {
-    expect(formatQuotaLimit(1000, translate)).toBe((1000).toLocaleString());
+    expect(formatQuotaLimit(1000, translate, 'en')).toBe((1000).toLocaleString('en'));
   });
 });
 

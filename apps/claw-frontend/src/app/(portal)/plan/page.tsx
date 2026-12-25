@@ -55,7 +55,13 @@ export default function PlanPage(): ReactElement {
       {!isLoading && !isError && entitlements !== null ? (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {entitlements.plan !== null ? (
-            <PlanCard plan={entitlements.plan} trial={trial} featureRows={featureRows} t={t} />
+            <PlanCard
+              plan={entitlements.plan}
+              trial={trial}
+              featureRows={featureRows}
+              t={t}
+              locale={locale}
+            />
           ) : (
             <Card>
               <CardHeader>
@@ -104,7 +110,7 @@ export default function PlanPage(): ReactElement {
               <CardTitle className="text-lg">{t('userPlan.allowedModels')}</CardTitle>
             </CardHeader>
             <CardContent>
-              <AllowedModelsList models={entitlements.allowedModels} t={t} />
+              <AllowedModelsList models={entitlements.allowedModels} t={t} locale={locale} />
             </CardContent>
           </Card>
         </div>

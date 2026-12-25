@@ -8,33 +8,33 @@ import {
 
 describe('formatTokenCount', () => {
   it('groups large numbers', () => {
-    expect(formatTokenCount(100000)).toBe((100000).toLocaleString());
+    expect(formatTokenCount(100000, 'en')).toBe((100000).toLocaleString());
   });
 
   it('formats zero', () => {
-    expect(formatTokenCount(0)).toBe((0).toLocaleString());
+    expect(formatTokenCount(0, 'en')).toBe((0).toLocaleString());
   });
 
   it('formats a single digit', () => {
-    expect(formatTokenCount(5)).toBe('5');
+    expect(formatTokenCount(5, 'en')).toBe('5');
   });
 });
 
 describe('formatNullableLimit', () => {
   it('returns the unlimited label when value is null', () => {
-    expect(formatNullableLimit(null, 'Unlimited')).toBe('Unlimited');
+    expect(formatNullableLimit(null, 'Unlimited', 'en')).toBe('Unlimited');
   });
 
   it('returns the unlimited label for a field omitted by an older cached response', () => {
-    expect(formatNullableLimit(undefined, 'Unlimited')).toBe('Unlimited');
+    expect(formatNullableLimit(undefined, 'Unlimited', 'en')).toBe('Unlimited');
   });
 
   it('returns grouped number when value is present', () => {
-    expect(formatNullableLimit(2500, 'Unlimited')).toBe((2500).toLocaleString());
+    expect(formatNullableLimit(2500, 'Unlimited', 'en')).toBe((2500).toLocaleString());
   });
 
   it('treats zero as a real limit, not unlimited', () => {
-    expect(formatNullableLimit(0, 'Unlimited')).toBe((0).toLocaleString());
+    expect(formatNullableLimit(0, 'Unlimited', 'en')).toBe((0).toLocaleString());
   });
 });
 

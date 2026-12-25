@@ -53,6 +53,7 @@ export type ClientSplitTableProps = {
   /** Absent from an auth-service older than this build: shown as nothing recorded. */
   lines: readonly ClientSplitLine[] | undefined;
   t: TranslateFunction;
+  locale: string;
 };
 
 export type ClientBadgesProps = {
@@ -97,4 +98,5 @@ export type UseMyUsageByClientReturn = UseObservabilityClientsReturn;
 export type MyUsageByClientCardProps = {
   usage: UseMyUsageByClientReturn;
   t: TranslateFunction;
+  locale: string;
 };

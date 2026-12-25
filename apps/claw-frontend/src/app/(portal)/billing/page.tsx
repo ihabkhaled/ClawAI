@@ -46,7 +46,7 @@ export default function BillingPage(): ReactElement {
     <div className="flex flex-col gap-6 p-6">
       <PageHeader title={t('billing.page.title')} description={t('billing.page.description')} />
 
-      <BillingStatusBanner subscription={subscription.subscription} t={t} />
+      <BillingStatusBanner subscription={subscription.subscription} t={t} locale={locale} />
 
       {checkout.error !== null ? (
         <BillingErrorBanner message={checkout.error} onDismiss={checkout.clearError} t={t} />
@@ -83,6 +83,7 @@ export default function BillingPage(): ReactElement {
             isResumePending={cancellation.isResumePending}
             isEndNowPending={cancellation.isEndNowPending}
             t={t}
+            locale={locale}
           />
         )}
 
@@ -162,6 +163,7 @@ export default function BillingPage(): ReactElement {
           pendingId={invoices.pendingId}
           isDownloadError={invoices.isDownloadError}
           t={t}
+          locale={locale}
         />
         <PaymentMethodList
           methods={paymentMethods.methods}
@@ -187,6 +189,7 @@ export default function BillingPage(): ReactElement {
         isQuoting={planChange.isQuoting}
         isConfirming={planChange.isConfirming || checkout.isPending}
         t={t}
+        locale={locale}
       />
 
       <ConfirmDialog

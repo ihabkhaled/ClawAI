@@ -16,7 +16,7 @@ import {
   resolveLedgerKindLabelKey,
   resolveSurfaceLabelKey,
 } from '@/utilities/credit.utility';
-import { formatDateTimeSafe } from '@/utilities/date.utility';
+import { formatAppDateTime } from '@/utilities/date.utility';
 
 /**
  * AC-9 — "where did my $5 go".
@@ -44,7 +44,7 @@ export function CreditLedgerTable({
     {
       key: 'occurredAt',
       header: t('billing.credit.ledgerDate'),
-      render: (entry) => formatDateTimeSafe(entry.occurredAt),
+      render: (entry) => formatAppDateTime(entry.occurredAt, locale),
     },
     {
       key: 'surface',

@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { SubscriptionStatus } from '@/enums/billing.enum';
 import { useMoneyFormatter } from '@/hooks/display-currency/use-money-formatter';
 import type { SubscriptionSummaryCardProps } from '@/types/billing-component.types';
-import { formatDateTimeSafe } from '@/utilities/date.utility';
+import { formatAppDateTime } from '@/utilities/date.utility';
 
 export function SubscriptionSummaryCard({
   subscription,
@@ -20,6 +20,7 @@ export function SubscriptionSummaryCard({
   isResumePending,
   isEndNowPending,
   t,
+  locale,
 }: SubscriptionSummaryCardProps): ReactElement {
   // Localized from the subscription's canonical amount. What the gateway will
   // actually charge on renewal is the server's business, not this card's.
@@ -75,7 +76,9 @@ export function SubscriptionSummaryCard({
           </div>
           <div>
             <dt className="text-muted-foreground">{t('billing.summary.renewsOn')}</dt>
-            <dd className="font-medium">{formatDateTimeSafe(subscription.currentPeriodEnd)}</dd>
+            <dd className="font-medium">
+              {formatAppDateTime(subscription.currentPeriodEnd, locale)}
+            </dd>
           </div>
         </dl>
 

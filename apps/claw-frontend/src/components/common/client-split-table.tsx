@@ -17,7 +17,7 @@ import { clientSurfaceLabel, codingAgentShare } from '@/utilities/client-surface
  * Usage by app: the coding agent's share first, then one row per app. The cost
  * column appears only when the rows carry cost (admin views).
  */
-export function ClientSplitTable({ lines, t }: ClientSplitTableProps): ReactElement {
+export function ClientSplitTable({ lines, t, locale }: ClientSplitTableProps): ReactElement {
   if (lines === undefined || lines.length === 0) {
     return <p className="text-muted-foreground text-xs">{t('clientSurface.splitEmpty')}</p>;
   }
@@ -28,8 +28,8 @@ export function ClientSplitTable({ lines, t }: ClientSplitTableProps): ReactElem
     <div className="space-y-2">
       <p className="text-sm font-medium" data-testid="client-split-share">
         {t('clientSurface.splitAgentShare', {
-          requests: share.agentRequests.toLocaleString(),
-          total: share.totalRequests.toLocaleString(),
+          requests: share.agentRequests.toLocaleString(locale),
+          total: share.totalRequests.toLocaleString(locale),
           percent: share.percent,
         })}
       </p>
@@ -50,9 +50,13 @@ export function ClientSplitTable({ lines, t }: ClientSplitTableProps): ReactElem
             {lines.map((line) => (
               <TableRow key={line.client}>
                 <TableCell className="font-medium">{clientSurfaceLabel(line.client, t)}</TableCell>
-                <TableCell className="text-end">{line.requests.toLocaleString()}</TableCell>
-                <TableCell className="text-end">{line.inputTokens.toLocaleString()}</TableCell>
-                <TableCell className="text-end">{line.outputTokens.toLocaleString()}</TableCell>
+                <TableCell className="text-end">{line.requests.toLocaleString(locale)}</TableCell>
+                <TableCell className="text-end">
+                  {line.inputTokens.toLocaleString(locale)}
+                </TableCell>
+                <TableCell className="text-end">
+                  {line.outputTokens.toLocaleString(locale)}
+                </TableCell>
                 {showCost ? (
                   <TableCell className="text-end whitespace-nowrap">
                     {formatMicroUsd(line.costMicroUsd ?? '0')}

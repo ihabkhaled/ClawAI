@@ -34,6 +34,7 @@ describe('FeatureAllowanceList', () => {
   it('shows observed request consumption for unlimited research features', () => {
     render(
       <FeatureAllowanceList
+        locale="en"
         features={[
           {
             feature: PlanFeature.WEB_SEARCH,
@@ -267,6 +268,7 @@ describe('SubscriptionSummaryCard', () => {
 
     render(
       <SubscriptionSummaryCard
+        locale="en"
         assignedPlanName={null}
         subscription={cancellingSubscription}
         onCancel={vi.fn()}
@@ -291,7 +293,7 @@ describe('ProrationBreakdown', () => {
   it('shows credit and charge separately, not just the total', () => {
     // The user is about to be charged a number they did not pick. Showing only
     // the total is how an upgrade turns into a chargeback.
-    render(<ProrationBreakdown quote={makeQuote()} t={t} />);
+    render(<ProrationBreakdown locale="en" quote={makeQuote()} t={t} />);
     expect(screen.getByText('-$5.00')).toBeInTheDocument();
     expect(screen.getByText('$15.00')).toBeInTheDocument();
     expect(screen.getByText('$10.00')).toBeInTheDocument();
@@ -300,6 +302,7 @@ describe('ProrationBreakdown', () => {
   it('states plainly that a scheduled downgrade charges nothing today', () => {
     render(
       <ProrationBreakdown
+        locale="en"
         quote={makeQuote({
           isScheduledForPeriodEnd: true,
           scheduledEffectiveAt: '2026-08-01T00:00:00.000Z',
@@ -319,18 +322,18 @@ describe('UsageWindowBar', () => {
   }
 
   it('reports a real percentage for a limited window', () => {
-    render(<UsageWindowBar label="Today" window={makeWindow(50, 100)} t={t} />);
+    render(<UsageWindowBar locale="en" label="Today" window={makeWindow(50, 100)} t={t} />);
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50');
   });
 
   it('does not claim a percentage for an unlimited window', () => {
-    render(<UsageWindowBar label="Today" window={makeWindow(9000, null)} t={t} />);
+    render(<UsageWindowBar locale="en" label="Today" window={makeWindow(9000, null)} t={t} />);
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
     expect(screen.getByText(/billing\.usage\.usedUnlimited/)).toBeInTheDocument();
   });
 
   it('shows a disabled window as full, not empty', () => {
-    render(<UsageWindowBar label="Today" window={makeWindow(0, 0)} t={t} />);
+    render(<UsageWindowBar locale="en" label="Today" window={makeWindow(0, 0)} t={t} />);
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100');
   });
 
@@ -375,7 +378,12 @@ describe('UsageWindowBar', () => {
 
     it('does not break when the locale is missing', () => {
       render(
-        <UsageWindowBar label="Today" window={{ ...makeWindow(50, 100), refunded: 12 }} t={t} />,
+        <UsageWindowBar
+          locale="en"
+          label="Today"
+          window={{ ...makeWindow(50, 100), refunded: 12 }}
+          t={t}
+        />,
       );
       expect(screen.getByText(/billing\.usage\.refunded\.other/)).toBeInTheDocument();
     });
@@ -519,6 +527,7 @@ describe('InvoiceTable', () => {
   it('stacks each invoice into a card on touch and keeps the table for a mouse', () => {
     const { container } = render(
       <InvoiceTable
+        locale="en"
         invoices={invoices}
         isLoading={false}
         isError={false}
@@ -542,6 +551,7 @@ describe('InvoiceTable', () => {
     const onDownload = vi.fn();
     render(
       <InvoiceTable
+        locale="en"
         invoices={invoices}
         isLoading={false}
         isError={false}

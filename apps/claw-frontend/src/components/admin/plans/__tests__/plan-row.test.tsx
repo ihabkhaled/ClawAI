@@ -80,7 +80,7 @@ const baseProps = {
 
 describe('PlanRow', () => {
   it('renders name, slug and active status; shows deactivate for active plans', () => {
-    render(<PlanRow plan={makePlan({ isActive: true })} {...baseProps} />);
+    render(<PlanRow locale="en" plan={makePlan({ isActive: true })} {...baseProps} />);
     expect(screen.getByText('Pro')).toBeInTheDocument();
     expect(screen.getByText('pro')).toBeInTheDocument();
     expect(screen.getByText('adminPlans.statusActive')).toBeInTheDocument();
@@ -89,24 +89,32 @@ describe('PlanRow', () => {
 
   it('shows the free credit requests only when the plan carries the field', () => {
     const { rerender } = render(
-      <PlanRow plan={makePlan({ creditConnectorFreeRequestsPerMonth: 2 })} {...baseProps} />,
+      <PlanRow
+        locale="en"
+        plan={makePlan({ creditConnectorFreeRequestsPerMonth: 2 })}
+        {...baseProps}
+      />,
     );
     expect(screen.getByText('adminPlans.creditFreeRequests')).toBeInTheDocument();
-    rerender(<PlanRow plan={makePlan()} {...baseProps} />);
+    rerender(<PlanRow locale="en" plan={makePlan()} {...baseProps} />);
     expect(screen.queryByText('adminPlans.creditFreeRequests')).not.toBeInTheDocument();
   });
 
   it('shows a trial badge only for a trial plan', () => {
     const { rerender } = render(
-      <PlanRow plan={makePlan({ isTrial: true, trialDurationDays: 90 })} {...baseProps} />,
+      <PlanRow
+        locale="en"
+        plan={makePlan({ isTrial: true, trialDurationDays: 90 })}
+        {...baseProps}
+      />,
     );
     expect(screen.getByText('adminPlans.trialBadge')).toBeInTheDocument();
-    rerender(<PlanRow plan={makePlan()} {...baseProps} />);
+    rerender(<PlanRow locale="en" plan={makePlan()} {...baseProps} />);
     expect(screen.queryByText('adminPlans.trialBadge')).not.toBeInTheDocument();
   });
 
   it('shows the default badge and hides the set-default button for the default plan', () => {
-    render(<PlanRow plan={makePlan({ isDefault: true })} {...baseProps} />);
+    render(<PlanRow locale="en" plan={makePlan({ isDefault: true })} {...baseProps} />);
     expect(screen.getByText('adminPlans.signupPlanBadge')).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'adminPlans.setSignupPlan' }),
@@ -114,14 +122,16 @@ describe('PlanRow', () => {
   });
 
   it('shows the private badge and activate button for an inactive private plan', () => {
-    render(<PlanRow plan={makePlan({ isActive: false, isPublic: false })} {...baseProps} />);
+    render(
+      <PlanRow locale="en" plan={makePlan({ isActive: false, isPublic: false })} {...baseProps} />,
+    );
     expect(screen.getByText('adminPlans.privateBadge')).toBeInTheDocument();
     expect(screen.getByText('adminPlans.statusInactive')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'adminPlans.activate' })).toBeInTheDocument();
   });
 
   it('omits the description paragraph when description is null', () => {
-    render(<PlanRow plan={makePlan({ description: null })} {...baseProps} />);
+    render(<PlanRow locale="en" plan={makePlan({ description: null })} {...baseProps} />);
     expect(screen.queryByText('Pro tier')).not.toBeInTheDocument();
   });
 
@@ -131,6 +141,7 @@ describe('PlanRow', () => {
     const user = userEvent.setup();
     render(
       <PlanRow
+        locale="en"
         plan={makePlan({ isActive: true, isDefault: false })}
         {...baseProps}
         onDeactivate={onDeactivate}
@@ -144,18 +155,22 @@ describe('PlanRow', () => {
   });
 
   it('disables action buttons while the row is pending', () => {
-    render(<PlanRow plan={makePlan({ isActive: true })} {...baseProps} pendingId="pl1" />);
+    render(
+      <PlanRow locale="en" plan={makePlan({ isActive: true })} {...baseProps} pendingId="pl1" />,
+    );
     expect(screen.getByRole('button', { name: 'adminPlans.deactivate' })).toBeDisabled();
   });
 
   it('offers permanent removal only for a non-default plan', async () => {
     const onRetire = vi.fn();
     const user = userEvent.setup();
-    const { rerender } = render(<PlanRow plan={makePlan()} {...baseProps} onRetire={onRetire} />);
+    const { rerender } = render(
+      <PlanRow locale="en" plan={makePlan()} {...baseProps} onRetire={onRetire} />,
+    );
     await user.click(screen.getByRole('button', { name: 'common.delete' }));
     expect(onRetire).toHaveBeenCalledWith('pl1', 'Pro');
 
-    rerender(<PlanRow plan={makePlan({ isDefault: true })} {...baseProps} />);
+    rerender(<PlanRow locale="en" plan={makePlan({ isDefault: true })} {...baseProps} />);
     expect(screen.queryByRole('button', { name: 'common.delete' })).not.toBeInTheDocument();
   });
 });

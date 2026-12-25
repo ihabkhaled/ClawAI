@@ -48,7 +48,7 @@ describe('UsageMeter', () => {
       unlimited: true,
       adminBypass: true,
     };
-    render(<UsageMeter quota={quota} t={t} />);
+    render(<UsageMeter locale="en" quota={quota} t={t} />);
     expect(screen.getByText('userUsage.adminBypass')).toBeInTheDocument();
     expect(screen.getByText('userUsage.adminBypassHint')).toBeInTheDocument();
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
@@ -62,7 +62,7 @@ describe('UsageMeter', () => {
       unlimited: false,
       adminBypass: false,
     };
-    render(<UsageMeter quota={quota} t={t} />);
+    render(<UsageMeter locale="en" quota={quota} t={t} />);
     expect(screen.getByRole('progressbar')).toBeInTheDocument();
   });
 });
@@ -96,7 +96,15 @@ describe('PlanCard', () => {
         memoryItems: 10,
       },
     };
-    render(<PlanCard plan={plan} trial={{ status: TrialStatus.HIDDEN }} featureRows={[]} t={t} />);
+    render(
+      <PlanCard
+        locale="en"
+        plan={plan}
+        trial={{ status: TrialStatus.HIDDEN }}
+        featureRows={[]}
+        t={t}
+      />,
+    );
     expect(screen.queryByTestId('plan-trial-days')).not.toBeInTheDocument();
     expect(screen.getByText('Pro')).toBeInTheDocument();
     expect(screen.getByText('pro')).toBeInTheDocument();
@@ -145,14 +153,26 @@ describe('PlanCard trial days', () => {
 
   it('shows the days left on a running trial, whatever its length', () => {
     render(
-      <PlanCard plan={trialPlan} trial={banner(TrialStatus.ACTIVE, 87)} featureRows={[]} t={tp} />,
+      <PlanCard
+        locale="en"
+        plan={trialPlan}
+        trial={banner(TrialStatus.ACTIVE, 87)}
+        featureRows={[]}
+        t={tp}
+      />,
     );
     expect(screen.getByTestId('plan-trial-days')).toHaveTextContent('userPlan.trialDaysLeft:87');
   });
 
   it('says the trial has ended once it has', () => {
     render(
-      <PlanCard plan={trialPlan} trial={banner(TrialStatus.EXPIRED, 0)} featureRows={[]} t={tp} />,
+      <PlanCard
+        locale="en"
+        plan={trialPlan}
+        trial={banner(TrialStatus.EXPIRED, 0)}
+        featureRows={[]}
+        t={tp}
+      />,
     );
     expect(screen.getByTestId('plan-trial-days')).toHaveTextContent('userPlan.trialEnded');
   });
@@ -160,7 +180,7 @@ describe('PlanCard trial days', () => {
 
 describe('AllowedModelsList', () => {
   it('renders the all-allowed fallback when the list is empty', () => {
-    render(<AllowedModelsList models={[]} t={t} />);
+    render(<AllowedModelsList locale="en" models={[]} t={t} />);
     expect(screen.getByText('userPlan.allModelsAllowed')).toBeInTheDocument();
   });
 
@@ -177,7 +197,7 @@ describe('AllowedModelsList', () => {
         dailyTokenLimitOverride: 5000,
       },
     ];
-    render(<AllowedModelsList models={models} t={t} />);
+    render(<AllowedModelsList locale="en" models={models} t={t} />);
     expect(screen.getByText('gpt-4o')).toBeInTheDocument();
     expect(screen.getByText('userPlan.modelPrimary')).toBeInTheDocument();
     expect(screen.getByText('userPlan.modelCompare')).toBeInTheDocument();
@@ -197,7 +217,7 @@ describe('AllowedModelsList', () => {
         dailyTokenLimitOverride: null,
       },
     ];
-    render(<AllowedModelsList models={models} t={t} />);
+    render(<AllowedModelsList locale="en" models={models} t={t} />);
     expect(screen.queryByText('userPlan.modelPrimary')).not.toBeInTheDocument();
     expect(screen.queryByText('userPlan.modelCompare')).not.toBeInTheDocument();
     expect(screen.queryByText('userPlan.modelOverride')).not.toBeInTheDocument();

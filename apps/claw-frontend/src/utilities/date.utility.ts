@@ -25,3 +25,16 @@ export function formatDateTimeSafe(iso: string | null | undefined, fallback = 'â
   }
   return date.toLocaleString();
 }
+
+/** A date and time in the APP language (not the browser's), without seconds. */
+export function formatAppDateTime(
+  iso: string | null | undefined,
+  locale: string,
+  fallback = 'â€”',
+): string {
+  const date = new Date(iso ?? '');
+  if (Number.isNaN(date.getTime())) {
+    return fallback;
+  }
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+}

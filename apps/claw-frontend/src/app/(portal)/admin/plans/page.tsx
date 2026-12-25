@@ -16,6 +16,7 @@ import { usePlansPage } from '@/hooks/plans/use-plans-page';
 export default function AdminPlansPage(): ReactElement {
   const {
     t,
+    locale,
     user,
     plans,
     isLoading,
@@ -104,6 +105,7 @@ export default function AdminPlansPage(): ReactElement {
               onModelAccessHref={ROUTES.ADMIN_PLAN_MODEL_ACCESS(plan.id)}
               onPricesHref={ROUTES.ADMIN_PLAN_PRICES(plan.id)}
               t={t}
+              locale={locale}
             />
           ))}
         </div>

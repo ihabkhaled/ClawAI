@@ -76,7 +76,7 @@ export default function UsagePage(): ReactElement {
 
       <FeatureUsageCard {...featureUsage} t={t} />
 
-      <MyUsageByClientCard usage={clientUsage} t={t} />
+      <MyUsageByClientCard usage={clientUsage} t={t} locale={locale} />
     </div>
   );
 }

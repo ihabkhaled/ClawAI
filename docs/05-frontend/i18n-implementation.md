@@ -317,3 +317,21 @@ same keys and interpolation placeholders as English. This prevents missing or
 structurally incompatible translations from reaching production.
 
 The test iterates over all keys in `en.ts` and asserts they exist in every other locale file.
+
+---
+
+## 9. Dates and numbers follow the app language
+
+The browser's language is not the app's. A German or Arabic page that formats with `toLocaleString()` shows US dates
+with seconds and US digit grouping to anyone whose browser is set to English.
+
+- Dates: `formatAppDateTime(iso, locale)` (`utilities/date.utility.ts`): medium date, short time, no seconds.
+- Numbers: `formatTokenCount`, `formatNullableLimit`, `formatQuotaLimit` and `formatFeatureAllowanceUsage` take the
+  app `locale` as a required argument.
+- Money keeps its own rules (`rules/45`). `formatCurrencyAmount` isolates the amount for right-to-left text, so the
+  "converted from" line reads in order in Arabic.
+- `locale` comes from `useTranslation()` or a `locale` prop.
+- Guard: `utilities/__tests__/app-locale-format-guard.test.ts` walks every file the billing, plan, usage and pricing
+  pages import and fails on formatting without a language, including a call that leaves a helper's optional `locale`
+  out. Admin pages outside that walk still use
+  `formatDateTimeSafe` and are not covered.

@@ -25,10 +25,10 @@ export function UsageWindowBar({ label, window, t, locale }: UsageWindowBarProps
         <span className="text-muted-foreground">{label}</span>
         <span className="font-medium">
           {isUnlimited
-            ? t('billing.usage.usedUnlimited', { used: window.used.toLocaleString() })
+            ? t('billing.usage.usedUnlimited', { used: window.used.toLocaleString(locale) })
             : t('billing.usage.usedOfLimit', {
-                used: window.used.toLocaleString(),
-                limit: formatQuotaLimit(window.limit, t),
+                used: window.used.toLocaleString(locale),
+                limit: formatQuotaLimit(window.limit, t, locale),
               })}
         </span>
       </div>

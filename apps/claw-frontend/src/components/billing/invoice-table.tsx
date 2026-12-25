@@ -9,7 +9,7 @@ import type { InvoiceTableProps } from '@/types/billing-component.types';
 import type { InvoiceView } from '@/types/billing.types';
 import type { DataTableColumn } from '@/types/component.types';
 import { formatMinorAmount } from '@/utilities/billing.utility';
-import { formatDateTimeSafe } from '@/utilities/date.utility';
+import { formatAppDateTime } from '@/utilities/date.utility';
 
 export function InvoiceTable({
   invoices,
@@ -19,6 +19,7 @@ export function InvoiceTable({
   pendingId,
   isDownloadError,
   t,
+  locale,
 }: InvoiceTableProps): ReactElement {
   // Five columns need ~42rem, so on a phone the table used to sit in a
   // horizontal scroller 672px wide inside a 300px card. DataTable renders the
@@ -33,7 +34,7 @@ export function InvoiceTable({
     {
       key: 'issued',
       header: t('billing.invoices.issued'),
-      render: (invoice) => formatDateTimeSafe(invoice.issuedAt),
+      render: (invoice) => formatAppDateTime(invoice.issuedAt, locale),
     },
     {
       key: 'status',
@@ -44,7 +45,7 @@ export function InvoiceTable({
       key: 'total',
       header: t('billing.invoices.total'),
       className: 'text-end',
-      render: (invoice) => formatMinorAmount(invoice.totalMinor, invoice.currency),
+      render: (invoice) => formatMinorAmount(invoice.totalMinor, invoice.currency, locale),
     },
     {
       key: 'download',

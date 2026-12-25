@@ -7,6 +7,7 @@ import {
 import type { LocalizedMoneyView } from '@claw/shared-types';
 
 import { DISPLAY_CURRENCY_AUTO } from '@/constants/display-currency.constants';
+import { isolateBidiAmount } from '@/utilities/bidi-amount.utility';
 
 /**
  * Formats a localized amount for display.
@@ -67,12 +68,13 @@ export function formatCurrencyAmount(
   const decimal = `${Math.trunc(absolute / divisor)}.${String(absolute % divisor).padStart(fractionDigits, '0')}`;
   const value = Number(decimal) * (negative ? -1 : 1);
   try {
-    return new Intl.NumberFormat(locale, {
+    const formatted = new Intl.NumberFormat(locale, {
       style: 'currency',
       currency,
       minimumFractionDigits: fractionDigits,
       maximumFractionDigits: fractionDigits,
     }).format(value);
+    return isolateBidiAmount(formatted);
   } catch {
     // An unknown currency or locale must not blow up a billing page. The exact
     // figure is still correct; only the localization is lost.

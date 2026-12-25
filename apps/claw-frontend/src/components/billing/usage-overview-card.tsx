@@ -66,7 +66,7 @@ export function UsageOverviewCard({
             {wallet === null || wallet === undefined ? null : (
               <CreditUsageSection wallet={wallet} t={t} locale={locale ?? ''} />
             )}
-            <FeatureAllowanceList features={usage.features} t={t} />
+            <FeatureAllowanceList features={usage.features} t={t} locale={locale} />
           </>
         ) : null}
       </CardContent>

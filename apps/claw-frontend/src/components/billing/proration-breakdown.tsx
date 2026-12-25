@@ -5,14 +5,14 @@ import type { ReactElement } from 'react';
 import { Separator } from '@/components/ui/separator';
 import { useMoneyFormatter } from '@/hooks/display-currency/use-money-formatter';
 import type { ProrationBreakdownProps } from '@/types/billing-component.types';
-import { formatDateTimeSafe } from '@/utilities/date.utility';
+import { formatAppDateTime } from '@/utilities/date.utility';
 
 // Shows the arithmetic behind the amount, not just the total.
 //
 // The user is about to be charged a number they did not choose, derived from a
 // period they are part-way through. Showing credit and charge separately is the
 // difference between a considered upgrade and a chargeback.
-export function ProrationBreakdown({ quote, t }: ProrationBreakdownProps): ReactElement {
+export function ProrationBreakdown({ quote, t, locale }: ProrationBreakdownProps): ReactElement {
   // An ESTIMATE in the viewer's currency. The proration maths stays in the
   // billing currency on the server, and the amount a checkout actually charges
   // comes back from that quote - never from this line.
@@ -23,7 +23,7 @@ export function ProrationBreakdown({ quote, t }: ProrationBreakdownProps): React
       <div className="border-border grid grid-cols-1 gap-2 rounded-lg border p-3 text-sm">
         <p>
           {t('billing.proration.scheduled', {
-            date: formatDateTimeSafe(quote.scheduledEffectiveAt),
+            date: formatAppDateTime(quote.scheduledEffectiveAt, locale),
           })}
         </p>
         <p className="text-muted-foreground">{t('billing.proration.scheduledNoCharge')}</p>

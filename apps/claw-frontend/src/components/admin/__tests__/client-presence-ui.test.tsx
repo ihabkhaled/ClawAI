@@ -109,7 +109,7 @@ describe('an older auth-service answer', () => {
   });
 
   it('says nothing was recorded when a breakdown has no app split', () => {
-    render(<ClientSplitTable lines={undefined} t={t} />);
+    render(<ClientSplitTable locale="en" lines={undefined} t={t} />);
 
     expect(screen.getByText('clientSurface.splitEmpty')).toBeInTheDocument();
   });

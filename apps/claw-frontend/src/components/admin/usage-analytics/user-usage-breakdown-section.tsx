@@ -12,6 +12,7 @@ import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { USER_USAGE_PRESETS } from '@/constants/usage-analytics.constants';
 import { useAdminUserUsageBreakdown } from '@/hooks/admin/use-admin-user-usage-breakdown';
+import { useTranslation } from '@/lib/i18n';
 import type { UserUsageBreakdownSectionProps } from '@/types/admin-usage-analytics.types';
 
 /**
@@ -25,6 +26,7 @@ export function UserUsageBreakdownSection({
   userId,
   t,
 }: UserUsageBreakdownSectionProps): ReactElement {
+  const { locale } = useTranslation();
   const { preset, setPreset, breakdown, isLoading, isError, refetch } =
     useAdminUserUsageBreakdown(userId);
 
@@ -50,7 +52,7 @@ export function UserUsageBreakdownSection({
         <div className="space-y-4">
           <div className="space-y-2" data-testid="user-usage-by-client">
             <h4 className="text-sm font-semibold">{t('clientSurface.splitHeading')}</h4>
-            <ClientSplitTable lines={breakdown.clients} t={t} />
+            <ClientSplitTable lines={breakdown.clients} t={t} locale={locale} />
           </div>
           <div className="space-y-2">
             <h4 className="text-sm font-semibold">{t('usageAnalytics.modelsHeading')}</h4>

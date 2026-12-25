@@ -147,53 +147,60 @@ export function BillingPlanCard({
           <li className="flex items-center gap-2">
             <Check className="text-muted-foreground h-4 w-4" aria-hidden="true" />
             <span>
-              {t('billing.plans.dailyTokens', { value: formatQuotaLimit(plan.dailyTokenQuota, t) })}
-            </span>
-          </li>
-          <li className="flex items-center gap-2">
-            <Check className="text-muted-foreground h-4 w-4" aria-hidden="true" />
-            <span>
-              {t('adminPlans.form.weeklyTokenQuota')}: {formatQuotaLimit(plan.weeklyTokenQuota, t)}
-            </span>
-          </li>
-          <li className="flex items-center gap-2">
-            <Check className="text-muted-foreground h-4 w-4" aria-hidden="true" />
-            <span>
-              {t('billing.plans.monthlyTokens', {
-                value: formatQuotaLimit(plan.monthlyTokenQuota, t),
+              {t('billing.plans.dailyTokens', {
+                value: formatQuotaLimit(plan.dailyTokenQuota, t, locale),
               })}
             </span>
           </li>
           <li className="flex items-center gap-2">
             <Check className="text-muted-foreground h-4 w-4" aria-hidden="true" />
             <span>
-              {t('billing.plans.chatsPerDay', { value: formatQuotaLimit(plan.maxChatsPerDay, t) })}
+              {t('adminPlans.form.weeklyTokenQuota')}:{' '}
+              {formatQuotaLimit(plan.weeklyTokenQuota, t, locale)}
+            </span>
+          </li>
+          <li className="flex items-center gap-2">
+            <Check className="text-muted-foreground h-4 w-4" aria-hidden="true" />
+            <span>
+              {t('billing.plans.monthlyTokens', {
+                value: formatQuotaLimit(plan.monthlyTokenQuota, t, locale),
+              })}
+            </span>
+          </li>
+          <li className="flex items-center gap-2">
+            <Check className="text-muted-foreground h-4 w-4" aria-hidden="true" />
+            <span>
+              {t('billing.plans.chatsPerDay', {
+                value: formatQuotaLimit(plan.maxChatsPerDay, t, locale),
+              })}
             </span>
           </li>
           <li className="flex items-center gap-2">
             <Check className="text-muted-foreground h-4 w-4" aria-hidden="true" />
             <span>
               {t('adminPlans.form.maxMessagesPerDay')}:{' '}
-              {formatQuotaLimit(plan.maxMessagesPerDay, t)}
+              {formatQuotaLimit(plan.maxMessagesPerDay, t, locale)}
             </span>
           </li>
           <li className="flex items-center gap-2">
             <Check className="text-muted-foreground h-4 w-4" aria-hidden="true" />
             <span>
               {t('adminPlans.form.maxWorkspaceConnections')}:{' '}
-              {formatQuotaLimit(plan.maxWorkspaceConnections, t)}
+              {formatQuotaLimit(plan.maxWorkspaceConnections, t, locale)}
             </span>
           </li>
           <li className="flex items-center gap-2">
             <Check className="text-muted-foreground h-4 w-4" aria-hidden="true" />
             <span>
-              {t('adminPlans.form.maxContextPacks')}: {formatQuotaLimit(plan.maxContextPacks, t)}
+              {t('adminPlans.form.maxContextPacks')}:{' '}
+              {formatQuotaLimit(plan.maxContextPacks, t, locale)}
             </span>
           </li>
           <li className="flex items-center gap-2">
             <Check className="text-muted-foreground h-4 w-4" aria-hidden="true" />
             <span>
-              {t('adminPlans.form.maxMemoryItems')}: {formatQuotaLimit(plan.maxMemoryItems, t)}
+              {t('adminPlans.form.maxMemoryItems')}:{' '}
+              {formatQuotaLimit(plan.maxMemoryItems, t, locale)}
             </span>
           </li>
         </ul>

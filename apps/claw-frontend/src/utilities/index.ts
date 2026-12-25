@@ -27,7 +27,12 @@ export {
   formatStageDuration,
   formatSpeed,
 } from './format-duration.utility';
-export { formatDate, formatOptionalIsoDate, formatDateTimeSafe } from './date.utility';
+export {
+  formatAppDateTime,
+  formatDate,
+  formatOptionalIsoDate,
+  formatDateTimeSafe,
+} from './date.utility';
 export { memoryCardPreview } from './memory-card.utility';
 export { getThreadDateGroupId, groupThreadsByDate } from './thread-grouping.utility';
 export { buildLineageBarProps, toLineageLink } from './thread-lineage.utility';

@@ -4,7 +4,7 @@ import type { ReactElement } from 'react';
 
 import type { AllowedModelsListProps } from '@/types';
 
-export function AllowedModelsList({ models, t }: AllowedModelsListProps): ReactElement {
+export function AllowedModelsList({ models, t, locale }: AllowedModelsListProps): ReactElement {
   if (models.length === 0) {
     return <p className="text-muted-foreground text-sm">{t('userPlan.allModelsAllowed')}</p>;
   }
@@ -31,7 +31,7 @@ export function AllowedModelsList({ models, t }: AllowedModelsListProps): ReactE
           {model.dailyTokenLimitOverride !== null ? (
             <span className="text-muted-foreground ml-auto text-xs">
               {t('userPlan.modelOverride', {
-                limit: model.dailyTokenLimitOverride.toLocaleString(),
+                limit: model.dailyTokenLimitOverride.toLocaleString(locale),
               })}
             </span>
           ) : null}

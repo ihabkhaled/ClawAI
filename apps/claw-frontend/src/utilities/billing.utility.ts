@@ -31,7 +31,7 @@ import { isolateBidiAmount } from '@/utilities/bidi-amount.utility';
 // yen amount by 100 would render a price a hundred times too small.
 function resolveMinorUnitDivisor(currency: string): number {
   try {
-    const digits = new Intl.NumberFormat(undefined, {
+    const digits = new Intl.NumberFormat('en', {
       style: 'currency',
       currency,
     }).resolvedOptions().maximumFractionDigits;
@@ -139,28 +139,33 @@ export function computeUsageWindowPercent(window: UsageWindow): number {
 }
 
 /** Human label for a quota ceiling, keeping unlimited and disabled distinct. */
-export function formatQuotaLimit(limit: number | null, t: TranslateFunction): string {
+export function formatQuotaLimit(
+  limit: number | null,
+  t: TranslateFunction,
+  locale: string,
+): string {
   if (limit === null) {
     return t('billing.quota.unlimited');
   }
   if (limit <= 0) {
     return t('billing.quota.disabled');
   }
-  return limit.toLocaleString();
+  return limit.toLocaleString(locale);
 }
 
 export function formatFeatureAllowanceUsage(
   allowance: FeatureAllowance,
   t: TranslateFunction,
+  locale: string,
 ): string {
   if (allowance.limit !== null) {
     return t('billing.features.usedOfLimit', {
-      used: allowance.used.toLocaleString(),
-      limit: formatQuotaLimit(allowance.limit, t),
+      used: allowance.used.toLocaleString(locale),
+      limit: formatQuotaLimit(allowance.limit, t, locale),
     });
   }
   return allowance.used > 0
-    ? t('billing.usage.usedUnlimited', { used: allowance.used.toLocaleString() })
+    ? t('billing.usage.usedUnlimited', { used: allowance.used.toLocaleString(locale) })
     : t('billing.quota.unlimited');
 }
 

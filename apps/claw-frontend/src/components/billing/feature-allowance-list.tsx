@@ -8,6 +8,7 @@ import { formatFeatureAllowanceUsage } from '@/utilities/billing.utility';
 export function FeatureAllowanceList({
   features,
   t,
+  locale,
 }: FeatureAllowanceListProps): ReactElement | null {
   if (features.length === 0) {
     return null;
@@ -32,7 +33,7 @@ export function FeatureAllowanceList({
                 "3 of 5 used" is the difference between planning and being cut
                 off mid-task. */}
             <span className="text-muted-foreground">
-              {formatFeatureAllowanceUsage(allowance, t)}
+              {formatFeatureAllowanceUsage(allowance, t, locale)}
             </span>
           </li>
         ))}

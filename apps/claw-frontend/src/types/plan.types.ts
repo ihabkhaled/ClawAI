@@ -659,8 +659,8 @@ export type UsageMeterProps = {
    */
   wallet?: PaygWalletSnapshot | null;
   t: TranslateFunction;
-  /** Needed only when `wallet` is supplied; money and dates are localized. */
-  locale?: string;
+  /** The app language, for dates and numbers. */
+  locale: string;
 };
 
 export type PlanFeatureGatesProps = {
@@ -671,11 +671,13 @@ export type PlanFeatureGatesProps = {
 export type PlanLimitsProps = {
   limits: EntitlementPlanLimits;
   t: TranslateFunction;
+  locale: string;
 };
 
 export type AllowedModelsListProps = {
   models: PlanModelAccessView[];
   t: TranslateFunction;
+  locale: string;
 };
 
 export type PlanRowProps = {
@@ -690,6 +692,7 @@ export type PlanRowProps = {
   onModelAccessHref: string;
   onPricesHref: string;
   t: TranslateFunction;
+  locale: string;
 };
 
 export type PlanCardProps = {
@@ -698,6 +701,7 @@ export type PlanCardProps = {
   /** Where the free trial stands; hidden for any plan that is not a running or ended trial. */
   trial: TrialStatusBannerView;
   t: TranslateFunction;
+  locale: string;
 };
 
 /** What the admin "Add trial days" action reports back. */

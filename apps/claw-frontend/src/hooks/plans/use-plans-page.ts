@@ -17,9 +17,10 @@ import { invalidateUserPlanQueries } from '@/utilities/plan-cache.utility';
 
 export function usePlansPage(): UsePlansPageResult & {
   t: TranslateFunction;
+  locale: string;
   user: UserProfile | null;
 } {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const { user } = useCurrentUser();
   const queryClient = useQueryClient();
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -200,6 +201,7 @@ export function usePlansPage(): UsePlansPageResult & {
 
   return {
     t,
+    locale,
     user: user ?? null,
     plans: query.data ?? [],
     isLoading: query.isLoading,

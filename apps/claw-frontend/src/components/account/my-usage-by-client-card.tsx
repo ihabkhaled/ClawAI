@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import type { MyUsageByClientCardProps } from '@/types/client-surface.types';
 
 /** Where the user's own usage came from: web, VS Code or the command line. */
-export function MyUsageByClientCard({ usage, t }: MyUsageByClientCardProps): ReactElement {
+export function MyUsageByClientCard({ usage, t, locale }: MyUsageByClientCardProps): ReactElement {
   return (
     <Card className="max-w-3xl min-w-0" data-testid="my-usage-by-client">
       <CardHeader>
@@ -26,7 +26,7 @@ export function MyUsageByClientCard({ usage, t }: MyUsageByClientCardProps): Rea
           </div>
         ) : null}
         {usage.lines === null || usage.isError ? null : (
-          <ClientSplitTable lines={usage.lines} t={t} />
+          <ClientSplitTable lines={usage.lines} t={t} locale={locale} />
         )}
       </CardContent>
     </Card>

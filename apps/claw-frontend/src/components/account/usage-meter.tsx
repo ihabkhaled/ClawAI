@@ -41,15 +41,17 @@ export function UsageMeter({ quota, wallet, t, locale }: UsageMeterProps): React
           <span className="text-muted-foreground">{t('userUsage.dailyTokens')}</span>
           <span className="font-medium">
             {t('userUsage.usedOfLimit', {
-              used: formatTokenCount(quota.used),
-              limit: formatTokenCount(quota.dailyLimit),
+              used: formatTokenCount(quota.used, locale),
+              limit: formatTokenCount(quota.dailyLimit, locale),
             })}
           </span>
         </div>
         <Progress value={percent} aria-label={t('userUsage.dailyTokens')} />
         <div className="text-muted-foreground flex items-center justify-between text-xs">
           <span>{t('userUsage.percentUsed', { percent: String(percent) })}</span>
-          <span>{t('userUsage.remaining', { remaining: formatTokenCount(quota.remaining) })}</span>
+          <span>
+            {t('userUsage.remaining', { remaining: formatTokenCount(quota.remaining, locale) })}
+          </span>
         </div>
       </div>
 
