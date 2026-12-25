@@ -131,6 +131,7 @@ function usageRecord(overrides: Partial<WeightedUsageRecord>): WeightedUsageReco
     planId: null,
     clientKind: null,
     subscriptionId: null,
+    platformCostKey: null,
     reservationId: 'res-1',
     requestId: 'live:sess-1:0',
     provider: 'CLAW_LIVE',
@@ -277,7 +278,7 @@ describe('CreditReservationManager — fixed-price surfaces', () => {
         { provide: ModelRateClient, useValue: { findRate } },
         // CLAW_LIVE is in no connector policy: the fixed path must not consult it.
         { provide: ConnectorPolicyClient, useValue: { getPolicy: vi.fn().mockResolvedValue({}) } },
-        { provide: SystemSettingService, useValue: { isEnabled } },
+        { provide: SystemSettingService, useValue: { isEnabled, get: vi.fn() } },
         { provide: WeightedUsageRepository, useValue: usage },
         { provide: AuthRepository, useValue: { findUserById } },
         {
@@ -375,6 +376,7 @@ describe('CreditReservationManager — fixed-price surfaces', () => {
       ['ttsCharacters', { ttsCharacters: 1 }],
       ['videoSeconds', { videoSeconds: 1 }],
       ['threadJobBudgetId', { threadJobBudgetId: 'job-1' }],
+      ['toolCostMicroUsd', { toolCostMicroUsd: 1 }],
     ])('rejects a fixed price mixed with %s', async (_name, overrides) => {
       await expectCode(manager.reserve(liveReserve(overrides)), CREDIT_FIXED_PRICE_MIXED);
       expect(store.ledger).toHaveLength(0);

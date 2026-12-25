@@ -390,3 +390,14 @@ export type SettledUsagePriceInput = Pick<
   | 'cacheWriteTokens'
   | 'reasoningTokens'
 >;
+
+/** One platform-paid call reported after it happened (REQ-QUOTA-001). */
+export type PlatformCostRow = {
+  userId: string;
+  requestId: string;
+  provider: string;
+  model: string;
+  surface: string;
+  costMicroUsd: bigint;
+  occurredAt: Date;
+};

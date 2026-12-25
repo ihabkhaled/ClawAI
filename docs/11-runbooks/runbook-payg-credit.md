@@ -328,7 +328,7 @@ Then enable, and watch one metered request move the ledger:
 ```bash
 # turn it on (admin endpoint, ADMIN_SYSTEM_VIEW-class surface)
 curl -sk -X PUT -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
-  -d '{"value":"true"}' https://claw.local/api/v1/admin/system-settings/payg.credit.enabled
+  -d '{"value":"true"}' https://claw.local/api/v1/admin/settings/payg.credit.enabled
 
 # send one chat through a paid provider, then:
 docker exec claw-pg-auth psql -U claw -d claw_auth -tAF'|' -c "
@@ -441,6 +441,26 @@ docker exec claw-pg-auth psql -U claw -d claw_auth -tAc \
   has to be turned off after stage 5" — and note that decision has **not been
   made**.
 
+## 8a. Pilot: charge listed accounts only
+
+Use this before the main switch. Listed users are charged credit; everyone else behaves as before. The main switch is not
+touched. Complete the steps of this runbook that come before turning billing on (migrations, seeds, prices, connector
+classification) first.
+
+1. Take the user id of one test account (admin user list). An administrator account is never charged, so do not use one.
+2. Set the list (comma separated ids, at most 2048 characters). The change is audited and takes effect within the
+   setting cache time (about 15 seconds).
+
+```bash
+curl -sk -X PUT -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"value":"<user-id>"}' https://claw.local/api/v1/admin/settings/payg.credit.pilot_user_ids
+```
+
+3. As that user, send one paid-model message and read the ledger (section 6). The wallet and usage screens of that
+   account show charging on; another account must show no change and write no ledger row.
+4. To stop the pilot, send `{"value":""}`. Holds already open still settle.
+5. To go to everyone, set `payg.credit.enabled` to `true`; the list is then ignored.
+
 ## 9. Kill switch — fastest first
 
 | #   | Action                                            | Effect                                                                    | Speed              | Un-takes money? |
@@ -458,7 +478,7 @@ docker exec claw-pg-auth psql -U claw -d claw_auth -tAc \
 ```bash
 # 1 — the fastest lever
 curl -sk -X PUT -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
-  -d '{"value":"false"}' https://claw.local/api/v1/admin/system-settings/payg.credit.enabled
+  -d '{"value":"false"}' https://claw.local/api/v1/admin/settings/payg.credit.enabled
 
 # or straight at the table if the API is the thing that is broken
 docker exec claw-pg-auth psql -U claw -d claw_auth -c \
@@ -472,6 +492,8 @@ docker exec claw-pg-connector psql -U claw -d claw_connectors -c \
 **Use 1 and 2 together in a real incident.** 1 is instant but lives in auth's cache
 and its table; 2 removes the classification at the source. 3 is slowest and **does
 not un-take money** — it only stops new spend, which 1 already did.
+
+The pilot list charges its users even while the main switch is off: empty it as well.
 
 After any kill-switch use, release outstanding holds so users are not left short:
 either wait for the sweeper's 15-minute TTL, or check for stuck rows with the query

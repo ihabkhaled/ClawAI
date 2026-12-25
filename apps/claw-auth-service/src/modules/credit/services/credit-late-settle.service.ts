@@ -15,6 +15,7 @@ import {
   RETRY_AFTER_CONTENTION,
 } from '../constants/credit-late-settle.constants';
 import { CREDIT_RELEASE_REASON_TIMEOUT } from '../constants/credit-release-reason.constants';
+import { CREDIT_HOLD_OVERDRAWN_REASON } from '../constants/credit.constants';
 import { CreditLateSettleState } from '../enums/credit-late-settle-state.enum';
 import { CreditLateSettleRepository } from '../repositories/credit-late-settle.repository';
 import { CreditLedgerRepository } from '../repositories/credit-ledger.repository';
@@ -30,7 +31,8 @@ import { CreditWalletService } from './credit-wallet.service';
 /**
  * Books a settle that arrives after the sweeper gave its hold back, so a long job is never free.
  *
- * Only a hold the sweeper released (reason TIMEOUT) is booked this way: a hold given back because
+ * Only a hold the sweeper released (reason TIMEOUT), or one undone as overdrawn that a retry of the same request had
+ * already reused (reason OVERDRAWN), is booked this way: a hold given back because
  * the call failed or was cancelled stays given back. The charge is never more than the hold was,
  * and never more than the wallet holds; what the wallet could not cover is kept on the item, in
  * state SHORT, for the admin. Each reservation is booked once: the item row is unique per
@@ -144,7 +146,7 @@ export class CreditLateSettleService {
   ): Promise<CreditSettlement | null | typeof RETRY_AFTER_CONTENTION> {
     const { record } = input;
     const wallet = await this.wallets.ensure(record.userId);
-    const split = splitDebitAcrossBuckets(wanted, wallet.grantMicroUsd, wallet.purchasedMicroUsd);
+    const split = CreditLateSettleService.splitFor(record, wallet, wanted);
     const charged = split.grantMicroUsd + split.purchasedMicroUsd;
     const shortfall = wanted - charged;
     const state = shortfall > 0n ? CreditLateSettleState.SHORT : CreditLateSettleState.BOOKED;
@@ -187,6 +189,20 @@ export class CreditLateSettleService {
     );
   }
 
+  /** A hold taken on bought credit alone (past the money limit) is never booked against the plan's grant. */
+  private static splitFor(
+    record: CreditLateSettleInput['record'],
+    wallet: { grantMicroUsd: bigint; purchasedMicroUsd: bigint },
+    wanted: bigint,
+  ): ReturnType<typeof splitDebitAcrossBuckets> {
+    const boughtOnly = record.creditGrantMicroUsd === 0n && record.creditPurchasedMicroUsd > 0n;
+    return splitDebitAcrossBuckets(
+      wanted,
+      boughtOnly ? 0n : wallet.grantMicroUsd,
+      wallet.purchasedMicroUsd,
+    );
+  }
+
   private static reasonFor(shortfall: bigint): string {
     return shortfall > 0n
       ? `${CREDIT_LATE_SETTLE_REASON} (uncovered ${shortfall.toString()} micro-USD)`
@@ -220,7 +236,8 @@ export class CreditLateSettleService {
     return rows.some(
       (row) =>
         row.kind === CreditLedgerKind.RESERVATION_RELEASE &&
-        row.reason === CREDIT_RELEASE_REASON_TIMEOUT,
+        (row.reason === CREDIT_RELEASE_REASON_TIMEOUT ||
+          row.reason === CREDIT_HOLD_OVERDRAWN_REASON),
     );
   }
 

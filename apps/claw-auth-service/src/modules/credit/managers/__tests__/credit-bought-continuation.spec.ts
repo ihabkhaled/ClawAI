@@ -80,7 +80,17 @@ describe('CreditReservationManager: bought credit past the plan monthly money li
       eval: vi.fn().mockResolvedValue([1, '', '0', '0']),
       mget: vi.fn().mockResolvedValue([null, null]),
     };
-    wallets = { applyHold: vi.fn(), applyRelease: vi.fn(), applySettlement: vi.fn() };
+    const held = {
+      id: 'w',
+      grantMicroUsd: 10n ** 15n,
+      purchasedMicroUsd: 10n ** 15n,
+      reservedMicroUsd: 0n,
+    };
+    wallets = {
+      applyHold: vi.fn().mockResolvedValue(held),
+      applyRelease: vi.fn(),
+      applySettlement: vi.fn(),
+    };
     usage = {
       findOpenPaygReservation: vi.fn().mockResolvedValue(null),
       findOpenPlatformReservation: vi.fn().mockResolvedValue(null),
@@ -115,7 +125,7 @@ describe('CreditReservationManager: bought credit past the plan monthly money li
       } as never,
       rates as never,
       policy as never,
-      { isEnabled: vi.fn().mockResolvedValue(true) } as never,
+      { isEnabled: vi.fn().mockResolvedValue(true), get: vi.fn().mockResolvedValue(null) } as never,
       usage as never,
       users as never,
       { publishBalanceState: vi.fn() } as never,

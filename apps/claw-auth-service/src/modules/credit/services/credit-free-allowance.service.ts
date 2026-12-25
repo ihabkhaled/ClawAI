@@ -31,6 +31,7 @@ import {
   toFreeAllowanceAdmission,
   toFreeAllowanceView,
 } from '../utilities/credit-free-allowance.utility';
+import { planMoneyLimitMicroUsd } from '../utilities/plan-money-limit.utility';
 
 /**
  * The plan's free requests on credit connectors (ADR-142).
@@ -277,7 +278,7 @@ export class CreditFreeAllowanceService {
     return {
       limit: plan.creditConnectorFreeRequestsPerMonth,
       requestCeilingMicroUsd: computeFreeRequestCeilingMicroUsd(
-        plan.monthlyProviderCostCeilingMicroUsd,
+        planMoneyLimitMicroUsd(plan),
         plan.creditConnectorFreeRequestsPerMonth,
         this.readFallbackCeilingMicroUsd(),
       ),

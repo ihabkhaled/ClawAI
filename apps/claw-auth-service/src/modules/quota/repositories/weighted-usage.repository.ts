@@ -6,10 +6,12 @@ import {
   type WeightedUsageRecord,
   WeightedUsageState,
 } from '../../../generated/prisma';
+import { buildPeriodKeys } from '../utilities/quota-reservation.utility';
 import { type ProviderCostAggregateRow } from '../types/provider-cost.types';
 import { randomUUID } from 'node:crypto';
 import { toStoredClientKind } from '../../../common/utilities/stored-client-kind.utility';
 import {
+  type PlatformCostRow,
   type SettledUsageInput,
   type WeightedFinalizeInput,
   type WeightedReservationInput,
@@ -208,6 +210,39 @@ export class WeightedUsageRepository {
       where: { userId, requestId, isPayg: true, state: WeightedUsageState.RESERVED },
       orderBy: { createdAt: 'desc' },
     });
+  }
+
+  /**
+   * The cost of one platform-paid call that took no hold. The database keeps one row per request id, so a repeat
+   * answers `false` and changes nothing. No wallet, no ledger.
+   */
+  async createPlatformCost(row: PlatformCostRow): Promise<boolean> {
+    const { count } = await this.prisma.weightedUsageRecord.createMany({
+      data: [
+        {
+          userId: row.userId,
+          reservationId: randomUUID(),
+          requestId: row.requestId,
+          platformCostKey: row.requestId,
+          provider: row.provider,
+          model: row.model,
+          workflow: row.surface,
+          isPayg: false,
+          state: WeightedUsageState.FINALIZED,
+          estimatedCostMicroUsd: row.costMicroUsd,
+          actualCostMicroUsd: row.costMicroUsd,
+          createdAt: row.occurredAt,
+          finalizedAt: row.occurredAt,
+          ...buildPeriodKeys(row.occurredAt),
+        },
+      ],
+      skipDuplicates: true,
+    });
+    return count === 1;
+  }
+
+  async findPlatformCost(requestId: string): Promise<WeightedUsageRecord | null> {
+    return this.prisma.weightedUsageRecord.findUnique({ where: { platformCostKey: requestId } });
   }
 
   /** The open cost record of a platform-paid call, so a repeated request id writes one. */

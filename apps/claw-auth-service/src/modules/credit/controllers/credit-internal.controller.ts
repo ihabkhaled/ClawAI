@@ -33,12 +33,20 @@ import {
 import { type CreditDebitLookupDto, creditDebitLookupSchema } from '../dto/credit-debit-lookup.dto';
 import { type CreditJobRefundDto, creditJobRefundSchema } from '../dto/credit-job-refund.dto';
 import { type CreditMediaQuoteDto, creditMediaQuoteSchema } from '../dto/credit-media-quote.dto';
+import {
+  type MayStartDto,
+  mayStartSchema,
+  type PlatformCostDto,
+  platformCostSchema,
+} from '../dto/platform-cost.dto';
 import { CreditReservationManager } from '../managers/credit-reservation.manager';
 import { CreditAccountService } from '../services/credit-account.service';
 import { CreditDebitLookupService } from '../services/credit-debit-lookup.service';
 import { CreditJobRefundService } from '../services/credit-job-refund.service';
 import { CreditMediaQuoteService } from '../services/credit-media-quote.service';
 import { CreditPackageService } from '../services/credit-package.service';
+import { CreditPlatformCostService } from '../services/credit-platform-cost.service';
+import { CreditStartGateService } from '../services/credit-start-gate.service';
 import { type CreditDebitLookupResult } from '../types/credit-debit-lookup.types';
 import { type CreditJobRefundResult } from '../types/credit-job-refund.types';
 import { type CreditMediaQuoteResult } from '../types/credit-media-quote.types';
@@ -65,7 +73,25 @@ export class CreditInternalController {
     private readonly debitLookup: CreditDebitLookupService,
     private readonly jobRefunds: CreditJobRefundService,
     private readonly mediaQuotes: CreditMediaQuoteService,
+    private readonly platformCosts: CreditPlatformCostService,
+    private readonly startGate: CreditStartGateService,
   ) {}
+
+  // What the platform paid for a call that took no hold. Moves no credit and is never refused for the limit.
+  @Post('platform-cost')
+  @HttpCode(HttpStatus.OK)
+  async platformCost(
+    @Body(new ZodValidationPipe(platformCostSchema)) dto: PlatformCostDto,
+  ): Promise<{ recorded: boolean }> {
+    return this.platformCosts.record(dto);
+  }
+
+  // Asked before work that takes no hold: 204 to go on, 402 PROVIDER_COST_BUDGET_EXCEEDED to stop.
+  @Post('may-start')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async mayStart(@Body(new ZodValidationPipe(mayStartSchema)) dto: MayStartDto): Promise<void> {
+    await this.startGate.assertMayStart(dto);
+  }
 
   @Post('reserve')
   @HttpCode(HttpStatus.OK)

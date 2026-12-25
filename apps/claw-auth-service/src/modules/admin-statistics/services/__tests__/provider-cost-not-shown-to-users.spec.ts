@@ -43,7 +43,10 @@ describe('provider cost figures never reach a normal user', () => {
       plans as never,
       quota,
       { getBalances: vi.fn() } as never,
-      { isEnabled: vi.fn().mockResolvedValue(false) } as never,
+      {
+        isEnabled: vi.fn().mockResolvedValue(false),
+        get: vi.fn().mockResolvedValue(null),
+      } as never,
       { get: vi.fn() } as never,
     ),
     new UsageViewService(
@@ -59,7 +62,10 @@ describe('provider cost figures never reach a normal user', () => {
       } as never,
       { snapshot: vi.fn().mockResolvedValue({}) } as never,
       { usageRow: vi.fn().mockResolvedValue({}) } as never,
-      { isEnabled: vi.fn().mockResolvedValue(false) } as never,
+      {
+        isEnabled: vi.fn().mockResolvedValue(false),
+        get: vi.fn().mockResolvedValue(null),
+      } as never,
     ),
   );
   const user = { id: 'u1' } as never;

@@ -1272,6 +1272,11 @@
       },
       {
         "method": "POST",
+        "route": "/internal/credit/may-start",
+        "source": "apps/claw-auth-service/src/modules/credit/controllers/credit-internal.controller.ts"
+      },
+      {
+        "method": "POST",
         "route": "/internal/credit/media-quote",
         "source": "apps/claw-auth-service/src/modules/credit/controllers/credit-internal.controller.ts"
       },
@@ -1283,6 +1288,11 @@
       {
         "method": "GET",
         "route": "/internal/credit/packages/:id/active-version",
+        "source": "apps/claw-auth-service/src/modules/credit/controllers/credit-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/credit/platform-cost",
         "source": "apps/claw-auth-service/src/modules/credit/controllers/credit-internal.controller.ts"
       },
       {
@@ -6473,5 +6483,5 @@
     ]
   },
   "generated": true,
-  "total": 1285
+  "total": 1287
 }

@@ -184,6 +184,7 @@ function usageRecord(overrides: Partial<WeightedUsageRecord>): WeightedUsageReco
     planId: null,
     clientKind: null,
     subscriptionId: null,
+    platformCostKey: null,
     reservationId: 'res-1',
     requestId: 'gen-1',
     provider: 'OPENAI',
@@ -296,7 +297,13 @@ describe('CreditReservationManager — unit metering', () => {
           provide: ConnectorPolicyClient,
           useValue: { getPolicy: vi.fn().mockResolvedValue({ OPENAI: true, GEMINI: true }) },
         },
-        { provide: SystemSettingService, useValue: { isEnabled: vi.fn().mockResolvedValue(true) } },
+        {
+          provide: SystemSettingService,
+          useValue: {
+            isEnabled: vi.fn().mockResolvedValue(true),
+            get: vi.fn().mockResolvedValue(null),
+          },
+        },
         { provide: WeightedUsageRepository, useValue: usage },
         {
           provide: AuthRepository,

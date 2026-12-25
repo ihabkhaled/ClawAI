@@ -271,4 +271,12 @@ describe('CreditLateSettleService', () => {
     expect(view?.shortfallMicroUsd).toBe('9007199254740993');
     expect(outbox.findByState).toHaveBeenCalledWith(CreditLateSettleState.SHORT, 100);
   });
+
+  it('books a hold that was undone as overdrawn but still used by a retry', async () => {
+    ledger.findByReservationId.mockResolvedValue([
+      { kind: CreditLedgerKind.RESERVATION_RELEASE, reason: 'OVERDRAWN' },
+    ]);
+    await expect(service.book(input(400_000n))).resolves.not.toBeNull();
+    expect(outbox.book).toHaveBeenCalledTimes(1);
+  });
 });

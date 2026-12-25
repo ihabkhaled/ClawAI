@@ -20,7 +20,10 @@ function build(options: { metering?: boolean; available?: bigint; debited?: numb
       .fn()
       .mockResolvedValue({ items: [{ key: 'job', debitedMicroUsd: options.debited ?? 0 }] }),
   };
-  const settings = { isEnabled: vi.fn().mockResolvedValue(options.metering ?? true) };
+  const settings = {
+    isEnabled: vi.fn().mockResolvedValue(options.metering ?? true),
+    get: vi.fn().mockResolvedValue(null),
+  };
   const service = new DeepResearchCreditService(
     reservations as never,
     grants as never,

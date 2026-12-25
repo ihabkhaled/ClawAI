@@ -30,13 +30,13 @@ const VIEW = { limit: 2, used: 1, remaining: 1, resetsAt: '2026-11-01T00:00:00.0
 
 describe('CreditAccountService.getWallet — freeAllowance (ADR-142)', () => {
   let users: { findUserById: Mock };
-  let settings: { isEnabled: Mock };
+  let settings: { isEnabled: Mock; get: Mock };
   let freeAllowance: { getView: Mock };
   let service: CreditAccountService;
 
   beforeEach(() => {
     users = { findUserById: vi.fn().mockResolvedValue({ id: 'user-1', role: UserRole.USER }) };
-    settings = { isEnabled: vi.fn().mockResolvedValue(true) };
+    settings = { isEnabled: vi.fn().mockResolvedValue(true), get: vi.fn().mockResolvedValue(null) };
     freeAllowance = { getView: vi.fn().mockResolvedValue(VIEW) };
     service = new CreditAccountService(
       {} as unknown as CreditWalletService,

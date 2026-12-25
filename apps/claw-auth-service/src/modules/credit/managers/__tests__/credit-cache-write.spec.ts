@@ -152,7 +152,10 @@ describe('PAYG credit: prompt-cache writes (F093)', () => {
       {
         getPolicy: vi.fn().mockResolvedValue({ ANTHROPIC: true }),
       } as unknown as ConnectorPolicyClient,
-      { isEnabled: vi.fn().mockResolvedValue(true) } as unknown as SystemSettingService,
+      {
+        isEnabled: vi.fn().mockResolvedValue(true),
+        get: vi.fn().mockResolvedValue(null),
+      } as unknown as SystemSettingService,
       usage as unknown as WeightedUsageRepository,
       {
         findUserById: vi.fn().mockResolvedValue({ id: 'user-1', role: UserRole.USER }),

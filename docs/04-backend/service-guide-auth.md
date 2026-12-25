@@ -806,14 +806,14 @@ nothing (`QuotaService.reserveWeighted`, which would check it, has no caller). A
   instead of reading an outage. Before: no check, so read aloud and a picture or video retry ran past the limit.
   `CreditPlanCeilingService` reads the plan and `QuotaService` (not `EntitlementsService`, which would close an import
   cycle). Never refused: administrators, an exempt provider, a `THREADS` call. A call billed in credit reads the limit too.
-  Not covered: fixed-price surfaces (`reserveFixedPrice`).
+  Fixed-price surfaces (`reserveFixedPrice`) read it since 2026-12-25, only for a user charged credit.
 - **Media cost is recorded (2026-12-24).** Before: a picture, video, sound, transcription or router call that took no
   credit hold wrote no usage row. Now reserve answers a zero-money hold (`heldMicroUsd` 0) stored as a
   `weighted_usage_records` row with `is_payg = false` and the expected cost, and finalize writes the vendor cost (the
   expected cost when there is no price or no measured amount); no wallet or ledger entry. `weighted_tokens` of that row
   holds tokens, never the cost: the user's usage breakdown shows it.
-  This is every such call while `payg.credit.enabled` is off (the default and today's state: nobody is charged credit).
-  Still open: transcription chunks and vendor calls paid by the platform with no credit hold.
+  This is every such call while credit charging is off for the user. A platform-paid call with no credit hold counts only
+  when its caller reports it to `internal/credit/platform-cost` (below).
   The plan is chosen as the entitlements read chooses it: the assignment in force, else the default plan.
 - **Bought credit continues (2026-12-24).** Before: every check above refused whatever the wallet held. Now the limit
   applies only when the user has no bought credit left (`boughtCreditMicroUsd`: the purchased bucket, net of holds; never
@@ -842,6 +842,34 @@ nothing (`QuotaService.reserveWeighted`, which would check it, has no caller). A
   granted. Before: the field was silently dropped.
 - Tests: `quota/services/__tests__/provider-cost-limit.spec.ts`, `entitlements.service.spec.ts`,
   `runtime-admission.shared-meter.spec.ts`, `provider-cost-job-hold.spec.ts`, `provider-cost-reserve.spec.ts`, `credit-plan-ceiling.spec.ts`.
+
+### Platform cost, may-start, tool fees and pilot users (2026-12-25)
+
+Both routes are under `internal/credit`, need the service token and are not routed through nginx.
+
+| Route                | Body                                                                                                                              | Answer                                                                                                                                                                           |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST platform-cost` | `userId`, `requestId`, `provider`, `model`, `surface`, `costMicroUsd` (0 to 1,000,000,000), `occurredAt` (this month or the last) | 200 `{ recorded }` (false for a true repeat), 400 `PLATFORM_COST_OUT_OF_PERIOD`, 404 `ENTITY_NOT_FOUND`, 409 `PLATFORM_COST_CONFLICT` (known request id, another user or amount) |
+| `POST may-start`     | `userId`, optional `provider`, `surface`, `expectedCostMicroUsd`                                                                  | 204, 402 `PROVIDER_COST_BUDGET_EXCEEDED`, or 404 `ENTITY_NOT_FOUND`                                                                                                              |
+
+- Before: a cost with no credit hold left no row. Now it can be recorded. The row is `is_payg = false`, unique on the new
+  column `platform_cost_key` (migration `20261225030000_platform_cost_key`), and dated `occurredAt`.
+- `reserve` and `finalize` take an optional `toolCostMicroUsd`. Before: a vendor search or code-run fee was charged only
+  up to a hold that did not include it. Now it is in the hold, the charge and the money limit, never in tokens or
+  `maxInputTokensPerCall`. A tool fee above the whole balance answers as an unaffordable request. Callers must send it:
+  on reserve every fee expected, searches and code runs included; on finalize only a fee that `searchCalls` and
+  `codeRuns` do not already price, or it is charged twice. Refused with a fixed price (400 `CREDIT_FIXED_PRICE_MIXED`).
+- `may-start` refuses only a user whose recorded cost has reached the limit. `expectedCostMicroUsd` is used for one thing:
+  whether bought credit covers the work past the limit.
+- A hold is verified against the wallet the atomic step returns and undone if it no longer fits.
+- `isCreditChargingOn(settings, userId)` is the one place that reads the switch: the main switch, else the pilot list.
+  `planMoneyLimitMicroUsd(plan)` is the one place that reads the plan's money limit.
+- The pilot list is a system setting (`PUT admin/settings/payg.credit.pilot_user_ids`), not a tunables-registry entry:
+  the registry has no list type. A value that is not a list of ids is refused (400 `SYSTEM_SETTING_VALUE_INVALID`).
+- With the main switch off and an empty list nothing changes for any user. Compared on a real database, old code against
+  new, for 5 kinds of account, 3 states of the limit and 12 kinds of call: the same answers, usage rows, ledger and wallet.
+- Tests on real databases: `credit-switch-on-proof.postgres.spec.ts` (opt-in: `PAYG_PROOF_PG_URL`,
+  `PAYG_PROOF_REDIS_URL`; CI skips it).
 
 ## Admin usage analytics (2026-10-05)
 

@@ -29,6 +29,8 @@ import { CreditJobRefundService } from './services/credit-job-refund.service';
 import { CreditMediaQuoteService } from './services/credit-media-quote.service';
 import { CreditEventService } from './services/credit-event.service';
 import { CreditPlanCeilingService } from './services/credit-plan-ceiling.service';
+import { CreditPlatformCostService } from './services/credit-platform-cost.service';
+import { CreditStartGateService } from './services/credit-start-gate.service';
 import { CreditFreeAllowanceService } from './services/credit-free-allowance.service';
 import { PlanCallLimitService } from './services/plan-call-limit.service';
 import { CreditGrantService } from './services/credit-grant.service';
@@ -77,6 +79,8 @@ import { ThreadJobBudgetCreditLinkService } from './services/thread-job-budget-c
     CreditFreeAllowanceService,
     PlanCallLimitService,
     CreditPlanCeilingService,
+    CreditPlatformCostService,
+    CreditStartGateService,
     CreditGrantService,
     CreditLateSettleService,
     CreditBillingModeService,

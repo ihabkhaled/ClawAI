@@ -30,6 +30,7 @@ export function toCreditReserveInput(dto: ReserveCreditDto): CreditReserveInput 
     ...(dto.threadJobBudgetId === undefined ? {} : { threadJobBudgetId: dto.threadJobBudgetId }),
     ...(dto.clientKind === undefined ? {} : { clientKind: dto.clientKind }),
     ...(dto.fixedCostMicroUsd === undefined ? {} : { fixedCostMicroUsd: dto.fixedCostMicroUsd }),
+    ...(dto.toolCostMicroUsd === undefined ? {} : { toolCostMicroUsd: dto.toolCostMicroUsd }),
   };
 }
 
@@ -58,5 +59,6 @@ export function toCreditFinalizeInput(dto: FinalizeCreditDto): CreditFinalizeInp
     ttsCharacters: dto.ttsCharacters,
     videoSeconds: dto.videoSeconds,
     ...(dto.fixedCostMicroUsd === undefined ? {} : { fixedCostMicroUsd: dto.fixedCostMicroUsd }),
+    ...(dto.toolCostMicroUsd === undefined ? {} : { toolCostMicroUsd: dto.toolCostMicroUsd }),
   };
 }

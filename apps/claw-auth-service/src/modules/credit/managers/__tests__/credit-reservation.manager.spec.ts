@@ -144,7 +144,7 @@ describe('CreditReservationManager', () => {
   let grants: { ensureCurrentPeriod: Mock };
   let rates: { findRate: Mock; invalidate: Mock };
   let policy: { getPolicy: Mock };
-  let settings: { isEnabled: Mock };
+  let settings: { isEnabled: Mock; get: Mock };
   let usage: {
     findOpenPaygReservation: Mock;
     findOpenPlatformReservation: Mock;
@@ -199,7 +199,7 @@ describe('CreditReservationManager', () => {
         wallet: makeWallet(),
         availableMicroUsd: 50_000n,
       }),
-      applyHold: vi.fn().mockResolvedValue(makeWallet()),
+      applyHold: vi.fn().mockResolvedValue(makeWallet({ purchasedMicroUsd: 10n ** 12n })),
       applyRelease: gatedWalletMock(makeWallet()),
       applySettlement: gatedWalletMock({
         chargedMicroUsd: 21_000n,
@@ -225,7 +225,7 @@ describe('CreditReservationManager', () => {
     };
     rates = { findRate: vi.fn().mockResolvedValue(PRICED_RATE), invalidate: vi.fn() };
     policy = { getPolicy: vi.fn().mockResolvedValue({ OPENAI: true }) };
-    settings = { isEnabled: vi.fn().mockResolvedValue(true) };
+    settings = { isEnabled: vi.fn().mockResolvedValue(true), get: vi.fn().mockResolvedValue(null) };
     usage = {
       findOpenPaygReservation: vi.fn().mockResolvedValue(null),
       findOpenPlatformReservation: vi.fn().mockResolvedValue(null),

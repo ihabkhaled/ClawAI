@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { PAYG_ENABLED_SETTING_KEY } from '@claw/shared-constants';
 import { PaygSurface } from '@claw/shared-types';
 
 import { CreditLedgerKind } from '../../../generated/prisma';
@@ -14,6 +13,7 @@ import {
   DEEP_RESEARCH_CREDIT_PROVIDER,
 } from '../constants/deep-research-allowance.constants';
 import { isUniqueViolation } from '../utilities/deep-research-decision.utility';
+import { isCreditChargingOn } from '../../credit/utilities/credit-metering.utility';
 
 /**
  * The only place Deep research touches the wallet.
@@ -37,7 +37,7 @@ export class DeepResearchCreditService {
 
   /** What the wallet can pay now. 0 while metering is off: no credit exists to spend. */
   async availableMicroUsd(userId: string): Promise<bigint> {
-    if (!(await this.settings.isEnabled(PAYG_ENABLED_SETTING_KEY, false))) return 0n;
+    if (!(await isCreditChargingOn(this.settings, userId))) return 0n;
     const balances = await this.grants.ensureCurrentPeriod(userId);
     return balances.availableMicroUsd > 0n ? balances.availableMicroUsd : 0n;
   }

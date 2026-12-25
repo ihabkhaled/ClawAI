@@ -68,6 +68,8 @@ export type CreditReserveInput = {
   threadJobBudgetId?: string;
   /** The caller's stated price, only for a FIXED_PRICE_SURFACES call. Held exactly. */
   fixedCostMicroUsd?: number;
+  /** EXPECTED vendor tool fees in micro-USD, all of them: money in the hold and the limit, never tokens. */
+  toolCostMicroUsd?: number;
   /** Which app asked. Analytics only; absent = unknown. */
   clientKind?: ClientSurface;
 };
@@ -100,6 +102,8 @@ export type CreditFinalizeInput = {
   videoSeconds?: number;
   /** The caller's stated price for a fixed-price reservation; settles at min(this, held). */
   fixedCostMicroUsd?: number;
+  /** Vendor tool fees in micro-USD that `searchCalls` and `codeRuns` do not already price: a fee is sent one way. */
+  toolCostMicroUsd?: number;
 };
 
 /**
@@ -198,6 +202,8 @@ export type PricedUsage = {
   chargedMicroUsd: bigint;
   marginBps: number | null;
   isMediaCall: boolean;
+  /** True when no price was known and the whole hold (or expected cost) stands in for it. */
+  isStandIn?: boolean;
 };
 
 /** What a settlement actually moved, so the caller can decide whether to warn. */

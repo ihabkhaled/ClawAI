@@ -32,7 +32,7 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
   >;
   let quotaServiceMock: Mocked<Pick<QuotaService, 'getSnapshot' | 'isProviderCostReached'>>;
   let walletMock: Mocked<Pick<CreditWalletService, 'getBalances'>>;
-  let settingsMock: Mocked<Pick<SystemSettingService, 'isEnabled'>>;
+  let settingsMock: Mocked<Pick<SystemSettingService, 'isEnabled' | 'get'>>;
   let tunables: ReturnType<typeof createSettingsReader>;
 
   const baseUser = {
@@ -98,7 +98,10 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
       isProviderCostReached: vi.fn().mockResolvedValue(false),
     };
     walletMock = { getBalances: vi.fn() };
-    settingsMock = { isEnabled: vi.fn().mockResolvedValue(true) };
+    settingsMock = {
+      isEnabled: vi.fn().mockResolvedValue(true),
+      get: vi.fn().mockResolvedValue(null),
+    };
 
     tunables = await createLoadedSettingsReader();
     service = new EntitlementsService(

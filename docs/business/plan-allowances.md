@@ -141,7 +141,7 @@ nothing enforced it. After it, some Free and cheap-plan users are stopped earlie
 
 | Credit billing (`payg.credit.enabled`) | What counts toward the money limit                                                                                     |
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Off (the default, and the state today) | Every priced call: text and media (picture, video, sound, read aloud, transcription, router). Nobody is charged credit |
+| Off (the default)                      | Every priced call: text and media (picture, video, sound, read aloud, transcription, router). Nobody is charged credit |
 | On                                     | Calls the platform pays: free credit-connector requests and providers not billed in credit. Credit-paid calls do not   |
 | Turned on in the middle of a month     | What was recorded before still counts; nothing is counted twice                                                        |
 
@@ -149,8 +149,9 @@ Media calls whose caller writes no usage row (picture, video, sound, transcripti
 reserve and finalize as a platform-cost row (`is_payg = false`, no wallet or ledger entry). The row carries the expected cost
 from the start and the real cost once settled; a call that is never settled, or settled without any measured amount, keeps the
 expected cost, so it is never free. Local providers cost nothing.
-Still not counted: live-intelligence and Highlight transcription chunks and vendor calls paid by the platform with no
-credit hold, fixed-price holds, a media call with no published price, and a call made while the price lookup is down.
+Still not counted: a call that takes no credit hold and that its caller does not report as a platform cost (live
+transcription chunks and some vendor calls), a media call with no published price, and a call made while the price lookup
+is down.
 
 **Changing the ceiling.** An administrator changes it in the plan form (micro-USD; blank = no money limit, 0 = blocked). Until
 2026-12-24 the form showed the field but the plan create and update API dropped it without an error, so a typed change was never
@@ -170,6 +171,17 @@ when plan money and bought credit are both used up. The token limit is unchanged
 | Model with no published price           | Ollama cloud: not refused, not charged. Every other model, media included: refused as unpriced       |
 | Only the plan grant is left             | Refused                                                                                              |
 | Credit billing switched off (all users) | Refused, bought credit or not: nothing can be charged                                                |
+
+### Pilot users, tool fees and unheld costs (2026-12-25)
+
+| Point                    | Rule                                                                                                          |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Pilot users              | Listed accounts are charged credit while credit billing is off for everyone else. Empty by default            |
+| Vendor tool fees         | Search and code-run fees are money in the hold and the money limit. They use no tokens. Counted once reported |
+| Cost with no hold        | Can be recorded against the month it happened. It never takes credit and is never refused                     |
+| Work that takes no hold  | Can be asked first; it stops at the money limit, unless bought credit covers it for a user charged credit     |
+| Expected cost            | A guess. It never refuses a user who has room left under the limit                                            |
+| Live and Highlight units | Not stopped at the money limit while nobody is charged credit; a charged user pays them from bought credit    |
 
 ### Ollama cloud counts at Ollama's published prices (owner decision, 2026-12-24)
 

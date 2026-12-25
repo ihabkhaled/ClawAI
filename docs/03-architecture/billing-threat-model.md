@@ -120,14 +120,14 @@ Model price book (2026-11-30):
 - The user's own usage breakdown shows the tokens of a platform-paid call, never its cost.
 - The ceiling and the spent amount stay inside auth-service. Only a yes/no leaves it, and the refusal names no figure.
 - A direct retry or a reading that skips the chat send gate is checked at the credit hold itself
-  (`POST internal/credit/reserve`, only for calls that take no hold). Fixed-price holds are not checked there.
+  (`POST internal/credit/reserve`, only for calls that take no hold). Fixed-price holds read the limit only for a user charged credit.
 - The sum holds only what the platform paid. With credit billing off (the default and today's state) that is every priced
-  call, text and media; no user is charged credit. With it on, a credit-paid call is bounded by the wallet and is not in
+  call, text and media; no user is charged credit (pilot users excepted, below). With it on, a credit-paid call is bounded by the wallet and is not in
   the sum; free credit-connector requests are. Turning it on mid-month keeps earlier rows and counts nothing twice.
 - A media or router call records its cost at the credit reserve and finalize (a zero-money `is_payg = false` row).
   A settlement with the price lookup down, or with no measured amount, records the expected cost, never 0.
-- Open: platform-paid transcription chunks and vendor calls with no credit hold, fixed-price holds, unpriced media, a call
-  admitted while the price lookup is down, and a text answer whose usage row could not be written do not raise the sum. Token windows and per-call limits still bound them.
+- Open: a platform-paid call with no credit hold counts only when its caller records it (`POST
+internal/credit/platform-cost`, below). Also unpriced media, a call admitted while the price lookup is down, and a text answer whose usage row could not be written do not raise the sum. Token windows and per-call limits still bound them.
 - A credit-paid call whose credit-hold check fails at settlement keeps a second, platform-side row, so it counts once
   against the ceiling (it errs toward refusing).
 - A long job checks the money limit when it takes its token hold (`POST internal/quota/reserve`), not again while it
@@ -148,8 +148,35 @@ Model price book (2026-11-30):
   settlement, the limit and the price lookup; a model the published list does not name is unknown under either name, never
   priced at another model's rate. `LOCAL` and `LLAMACPP` are free and never refused at the credit hold. The chat send gate
   is for the whole plan: past the limit it stops local models too, as a used-up token window does.
-- Late settlement of a swept hold still takes the plan grant first, as for every credit hold. Fixed-price holds do not read
-  the limit and also take the grant first.
+- A hold taken on bought credit alone is settled on bought credit, also when it is settled late. Fixed-price holds past
+  the limit are taken on bought credit only.
+- A hold is checked again after it is taken: when another call was settled between the wallet read and the atomic step,
+  and the new hold no longer fits, it is released at once and refused. The extra step is one comparison of the wallet the
+  step already returns. If the process stops before the release, the sweeper gives the hold back; if a retry of the same
+  request was already using the undone hold, its settle is still charged, once.
+
+**Cost that took no credit hold, vendor tool fees and the pilot list (2026-12-25).**
+
+- `POST internal/credit/platform-cost` (service token) writes one platform-cost row. It moves no credit and is never
+  refused for the limit, because the money is spent. The request id is unique in the database, so a repeated or parallel
+  report counts once. A known id that comes back with another user or amount is refused (409), so a caller fault cannot
+  lose a cost silently; an unknown user is refused (404). The month comes from `occurredAt`; older than the previous month or later
+  than the current one is refused. One report is capped at $1,000. The route trusts its caller for user and amount, as
+  every internal credit route does.
+- `POST internal/credit/may-start` (service token) is a check, not a reservation: work started in the same instant can
+  pass together. The expected cost never refuses a user who has room left: it is a guess, so one job can pass the limit
+  by its own cost. With credit charging on for the user, bought credit that covers the expected cost lets it start; the
+  platform-cost row does not take that credit, so a surface that only records cost is bounded by the check alone.
+- A vendor tool fee (`toolCostMicroUsd` on reserve and finalize) is money in the hold and in the money limit, never
+  tokens. It is charged without margin, never above the hold, and counts only when the caller sends it. Every expected
+  fee goes on reserve; on finalize one fee is sent once, as the tool cost or through `searchCalls`/`codeRuns`, because
+  auth-service cannot tell that both name the same fee. When a price is unknown at settlement the hold stands in for the
+  whole cost and the fee is not added again. A free request's admission does not count the fee; its settlement does.
+- With charging off, a fixed-price unit (Live, Highlight, Deep research) is not refused at the money limit: it can belong
+  to a running job, and nobody is charged for it. The start of such a job is the place to ask `may-start`.
+- The pilot list (`payg.credit.pilot_user_ids`) turns credit charging on for the listed user ids while the main switch
+  is off. It is written through the audited system-settings route, accepts only a comma separated list of ids, is empty
+  by default, and never changes the main switch.
 
 **The monthly grant is given once (2026-12-24).** The wallet was read, then the period was started without checking it
 again, so a period could be started more than once.

@@ -120,7 +120,7 @@ const build = (): {
     } as never,
     rates,
     { getPolicy: vi.fn().mockResolvedValue({ GEMINI: true }) } as never,
-    { isEnabled: vi.fn().mockResolvedValue(true) } as never,
+    { isEnabled: vi.fn().mockResolvedValue(true), get: vi.fn().mockResolvedValue(null) } as never,
     usage as never,
     { findUserById: vi.fn().mockResolvedValue({ id: 'user-1', role: UserRole.USER }) } as never,
     { publishBalanceState: vi.fn().mockResolvedValue(undefined) } as never,

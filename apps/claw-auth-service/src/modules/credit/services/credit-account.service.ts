@@ -2,7 +2,6 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import {
   CREDIT_LEDGER_MAX_PAGE_SIZE,
   PAYG_ADJUSTMENT_REASON_MIN_LENGTH,
-  PAYG_ENABLED_SETTING_KEY,
 } from '@claw/shared-constants';
 import {
   BillingErrorCode,
@@ -21,6 +20,7 @@ import { CreditGrantService } from './credit-grant.service';
 import { CreditWalletService } from './credit-wallet.service';
 import { type CreditAdjustmentInput, type CreditLedgerPage } from '../types/credit.types';
 import { toLedgerEntryView, toWalletSnapshot } from '../utilities/credit-view.utility';
+import { isCreditChargingOn } from '../utilities/credit-metering.utility';
 
 /**
  * The read side a human sees: their balance, their ledger, and the operator
@@ -56,7 +56,7 @@ export class CreditAccountService {
     }
     const balances = await this.grants.ensureCurrentPeriod(userId);
     const adminBypass = user.role === UserRole.ADMIN;
-    const meteringEnabled = await this.settings.isEnabled(PAYG_ENABLED_SETTING_KEY, false);
+    const meteringEnabled = await isCreditChargingOn(this.settings, userId);
     return {
       ...toWalletSnapshot(balances.wallet, { adminBypass, meteringEnabled }),
       // Nothing is counted for an administrator. With the kill switch off only a

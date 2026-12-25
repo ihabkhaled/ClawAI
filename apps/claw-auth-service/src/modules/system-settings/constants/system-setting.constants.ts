@@ -33,3 +33,6 @@ export const SYSTEM_SETTING_VALUE_REQUIRED_MESSAGE =
 // The audit line of a platform-setting write (server-logs pipeline), beside the registry's `settings.changed`.
 export const SYSTEM_SETTING_AUDIT_ACTION = 'system-setting.changed';
 export const SYSTEM_SETTING_AUDIT_SERVICE_NAME = 'auth-service';
+
+/** One user id of a comma separated list setting. */
+export const USER_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/u;

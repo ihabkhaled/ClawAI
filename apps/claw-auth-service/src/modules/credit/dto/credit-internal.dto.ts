@@ -48,6 +48,13 @@ const fixedCostField = {
   fixedCostMicroUsd: z.number().int().min(0).max(CREDIT_FIXED_COST_MICRO_USD_MAX).optional(),
 };
 
+// Vendor tool fees beside the tokens, bounded like a fixed price. Reserve: every fee EXPECTED, searches and code runs
+// included, because they are not in the hold otherwise. Finalize: only a fee `searchCalls` and `codeRuns` do not
+// already price: the same fee sent both ways is charged twice.
+const toolCostField = {
+  toolCostMicroUsd: z.number().int().min(0).max(CREDIT_FIXED_COST_MICRO_USD_MAX).optional(),
+};
+
 export const reserveCreditSchema = z.object({
   userId: z.string().min(1).max(CREDIT_USER_ID_MAX_LENGTH),
   // The idempotency key for the hold. A retried request reuses its reservation
@@ -72,6 +79,7 @@ export const reserveCreditSchema = z.object({
   // EXPECTED units: the hold is sized on them.
   ...unitCountFields,
   ...fixedCostField,
+  ...toolCostField,
 });
 export type ReserveCreditDto = z.infer<typeof reserveCreditSchema>;
 
@@ -105,6 +113,7 @@ export const finalizeCreditSchema = z.object({
   // settles on these, never on zero tokens.
   ...unitCountFields,
   ...fixedCostField,
+  ...toolCostField,
 });
 export type FinalizeCreditDto = z.infer<typeof finalizeCreditSchema>;
 

@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { CachedSettingsReader } from '@claw/shared-settings';
-import { PAYG_ENABLED_SETTING_KEY, PAYG_MIN_VIABLE_OUTPUT_TOKENS } from '@claw/shared-constants';
+import { PAYG_MIN_VIABLE_OUTPUT_TOKENS } from '@claw/shared-constants';
 import {
   BillingErrorCode,
   type ModelCostRates,
@@ -59,7 +59,10 @@ import {
   FREE_ALLOWANCE_LEDGER_REASON_USED,
   FREE_ALLOWANCE_LEDGER_REASON_USED_UNCOUNTED,
 } from '../constants/credit-free-allowance.constants';
-import { PLATFORM_COST_SURFACES } from '../constants/credit.constants';
+import {
+  CREDIT_HOLD_OVERDRAWN_REASON,
+  PLATFORM_COST_SURFACES,
+} from '../constants/credit.constants';
 import {
   type CreditBucketSplit,
   type CreditFinalizeInput,
@@ -87,6 +90,7 @@ import {
   isCappedAllowance,
   isFreeAllowanceEligible,
 } from '../utilities/credit-free-allowance.utility';
+import { isCreditChargingOn } from '../utilities/credit-metering.utility';
 import {
   finalizeFixedPriceViolation,
   fixedSettlementMicroUsd,
@@ -392,7 +396,8 @@ export class CreditReservationManager {
   /** What a platform-paid call is expected to cost the platform at most: list price, no media margin. */
   private static expectedCostMicroUsd(input: CreditReserveInput, rate: PaygRateSnapshot): bigint {
     const clamp = CreditReservationManager.clampAtRates(input, rate.rates, Number.MAX_SAFE_INTEGER);
-    return clamp.status === 'AFFORDABLE' ? BigInt(clamp.worstCaseCostMicroUsd) : 0n;
+    const model = clamp.status === 'AFFORDABLE' ? BigInt(clamp.worstCaseCostMicroUsd) : 0n;
+    return model + BigInt(input.toolCostMicroUsd ?? 0);
   }
 
   private clampToBalance(
@@ -400,12 +405,20 @@ export class CreditReservationManager {
     rate: PaygRateSnapshot,
     balanceMicroUsd: number,
   ): ReturnType<typeof clampOutputTokensToBalance> {
+    // Vendor tool fees are money beside the tokens: held in full, and never counted as tokens.
+    const toolCost = input.toolCostMicroUsd ?? 0;
+    if (toolCost > 0 && toolCost > balanceMicroUsd) {
+      return { status: 'PROMPT_UNAFFORDABLE', promptCostMicroUsd: toolCost };
+    }
     // A media call is held at the vendor price plus the margin, rounded up, so the settlement
     // (`priceUsage`, same utility) can never exceed the hold.
     const rates = isMediaMarginCall(input)
       ? ratesWithMediaMargin(rate.rates, this.mediaMarginBps())
       : rate.rates;
-    return CreditReservationManager.clampAtRates(input, rates, balanceMicroUsd);
+    const clamp = CreditReservationManager.clampAtRates(input, rates, balanceMicroUsd - toolCost);
+    return clamp.status === 'AFFORDABLE'
+      ? { ...clamp, worstCaseCostMicroUsd: clamp.worstCaseCostMicroUsd + toolCost }
+      : clamp;
   }
 
   private static clampAtRates(
@@ -532,6 +545,31 @@ export class CreditReservationManager {
   }
 
   /**
+   * Adds the vendor's tool fee to the cost and the charge (no margin), never above what was held. A price that
+   * stands in for an unknown one is the whole hold (or expected cost), and the fee is already inside it. Only a
+   * free request's expected cost leaves the fee out.
+   */
+  private static withToolCost(
+    priced: PricedUsage,
+    record: WeightedUsageRecord,
+    toolCostMicroUsd: bigint,
+  ): PricedUsage {
+    if (toolCostMicroUsd <= 0n) {
+      return priced;
+    }
+    if (priced.isStandIn === true && !record.isFreeAllowance) {
+      return priced;
+    }
+    const vendorMicroUsd = priced.vendorMicroUsd + toolCostMicroUsd;
+    const wanted = priced.chargedMicroUsd + toolCostMicroUsd;
+    const held = record.creditGrantMicroUsd + record.creditPurchasedMicroUsd;
+    const capped = wanted < held ? wanted : held;
+    // A call that held no money is not charged: its row carries the cost only.
+    const chargedMicroUsd = record.isFreeAllowance || !record.isPayg ? vendorMicroUsd : capped;
+    return { ...priced, vendorMicroUsd, chargedMicroUsd };
+  }
+
+  /**
    * A fixed price is the caller's versioned policy, not a rate: no lookup, and never more than the hold. The
    * breakdown is all zeros (the contract above). Every other call is priced from the rate card.
    */
@@ -542,13 +580,17 @@ export class CreditReservationManager {
     surface: string | null,
   ): Promise<PricedUsage> {
     return input.fixedCostMicroUsd === undefined
-      ? this.priceUsage(record, breakdown, {
-          surface,
-          imageUnits: input.imageUnits,
-          videoSeconds: input.videoSeconds,
-          audioSeconds: input.audioSeconds,
-          ttsCharacters: input.ttsCharacters,
-        })
+      ? CreditReservationManager.withToolCost(
+          await this.priceUsage(record, breakdown, {
+            surface,
+            imageUnits: input.imageUnits,
+            videoSeconds: input.videoSeconds,
+            audioSeconds: input.audioSeconds,
+            ttsCharacters: input.ttsCharacters,
+          }),
+          record,
+          BigInt(input.toolCostMicroUsd ?? 0),
+        )
       : CreditReservationManager.pricedAtCost(
           fixedSettlementMicroUsd(
             input.fixedCostMicroUsd,
@@ -704,7 +746,9 @@ export class CreditReservationManager {
     input: CreditReserveInput,
     fixedCostMicroUsd: number,
   ): Promise<PaygReservationOutcome> {
-    if (!(await this.settings.isEnabled(PAYG_ENABLED_SETTING_KEY, false))) {
+    if (!(await isCreditChargingOn(this.settings, input.userId))) {
+      // The money limit is not read here: the unit may belong to a running job, which must not be cut off for
+      // money nobody is charged. A caller that wants the limit asks `may-start` before the job.
       return {
         metered: false,
         reason: 'METERING_DISABLED',
@@ -726,6 +770,11 @@ export class CreditReservationManager {
     }
     const balances = await this.grants.ensureCurrentPeriod(input.userId);
     const hold = BigInt(fixedCostMicroUsd);
+    // Past the money limit only BOUGHT credit pays, here as on every other hold.
+    const pastLimit = await this.planCeiling.isReached(input.userId, input.provider, input.surface);
+    if (pastLimit && hold > boughtCreditMicroUsd(balances.wallet)) {
+      throw this.planCeiling.refusal(input.userId);
+    }
     if (hold > balances.availableMicroUsd) {
       // EXHAUSTED, not TOO_EXPENSIVE: there is no prompt to shorten, only credit to add.
       throw new PaygRejectionException(
@@ -736,10 +785,13 @@ export class CreditReservationManager {
     }
     // A concurrent request that takes the credit first makes the Lua refuse with
     // the same PAYG_CREDIT_EXHAUSTED; there is no allowance to fall back on.
-    return this.commitHold(input, balances.wallet, hold, {
-      maxOutputTokens: input.requestedMaxOutputTokens,
-      clamped: false,
-    });
+    return this.commitHold(
+      input,
+      balances.wallet,
+      hold,
+      { maxOutputTokens: input.requestedMaxOutputTokens, clamped: false },
+      pastLimit,
+    );
   }
 
   /**
@@ -767,7 +819,7 @@ export class CreditReservationManager {
       );
       // A media hold already carries the margin, and the vendor cost is unknown here, so no margin is
       // recorded for this row.
-      return CreditReservationManager.pricedAtCost(worstCase);
+      return CreditReservationManager.standIn(worstCase);
     }
     if (
       usesTokensWithoutTokenPrice(
@@ -780,21 +832,21 @@ export class CreditReservationManager {
       this.logger.error(
         `priceUsage: ${record.provider}/${record.model} has no token price but the call used tokens — charging the hold`,
       );
-      return CreditReservationManager.pricedAtCost(worstCase);
+      return CreditReservationManager.standIn(worstCase);
     }
     if (codeRunsWithoutRate(breakdown.codeRuns ?? 0, rate.rates)) {
       // The vendor ran code but the rate card publishes no code-run price: unknown is never free.
       this.logger.error(
         `priceUsage: ${record.provider}/${record.model} ran code but has no code-run rate — charging the hold`,
       );
-      return CreditReservationManager.pricedAtCost(worstCase);
+      return CreditReservationManager.standIn(worstCase);
     }
     const vendorMicroUsd = BigInt(calculateCostMicroUsd(breakdown, rate.rates));
     if (!record.isPayg && vendorMicroUsd === 0n && worstCase > 0n) {
       this.logger.warn(
         `priceUsage: ${record.provider}/${record.model} was settled with no usage — recording the expected cost`,
       );
-      return CreditReservationManager.pricedAtCost(worstCase);
+      return CreditReservationManager.standIn(worstCase);
     }
     if (record.isFreeAllowance || !record.isPayg || !isMediaMarginCall(call)) {
       return CreditReservationManager.pricedAtCost(vendorMicroUsd);
@@ -813,6 +865,11 @@ export class CreditReservationManager {
   /** The margin in force, from the registry (default 20%). The single read of `auth.mediaMarginBps`. */
   private mediaMarginBps(): number {
     return this.tunables.get(authSettingsRegistry.settings.mediaMarginBps);
+  }
+
+  /** The hold, or the cost expected at admission, in place of a price that is not known. */
+  private static standIn(microUsd: bigint): PricedUsage {
+    return { ...CreditReservationManager.pricedAtCost(microUsd), isStandIn: true };
   }
 
   private static pricedAtCost(microUsd: bigint): PricedUsage {
@@ -875,7 +932,7 @@ export class CreditReservationManager {
     provider: string,
     model: string,
   ): Promise<PaygClassification> {
-    if (!(await this.settings.isEnabled(PAYG_ENABLED_SETTING_KEY, false))) {
+    if (!(await isCreditChargingOn(this.settings, userId))) {
       return { isPayg: false, reason: 'METERING_DISABLED' };
     }
     if (isExemptProvider(provider)) {
@@ -1339,13 +1396,14 @@ export class CreditReservationManager {
     periods: QuotaPeriodKeys,
     keys: string[],
   ): Promise<void> {
+    let after: UserCreditWallet;
     try {
       await this.usage.createReservation({
         reservationId,
         input: buildCreditReservationInput(input, split),
         ...periods,
       });
-      await this.wallets.applyHold({
+      after = await this.wallets.applyHold({
         userId: input.userId,
         walletId: wallet.id,
         reservationId,
@@ -1362,6 +1420,58 @@ export class CreditReservationManager {
       await this.usage.deleteByReservationId(reservationId);
       throw error;
     }
+    if (CreditReservationManager.isOverdrawn(after, split)) {
+      await this.undoOverdrawnHold(input, after, reservationId, split, keys);
+    }
+  }
+
+  /**
+   * Another call was held AND settled between this call's wallet read and its Redis check, so both admitted the
+   * same money. The hold just written returns the wallet as it now is: no extra read on the normal path.
+   */
+  private static isOverdrawn(after: UserCreditWallet, split: CreditBucketSplit): boolean {
+    return (
+      after.grantMicroUsd + after.purchasedMicroUsd < after.reservedMicroUsd ||
+      (split.grantMicroUsd > 0n && after.grantMicroUsd < split.grantMicroUsd) ||
+      (split.purchasedMicroUsd > 0n && after.purchasedMicroUsd < split.purchasedMicroUsd)
+    );
+  }
+
+  private async undoOverdrawnHold(
+    input: CreditReserveInput,
+    after: UserCreditWallet,
+    reservationId: string,
+    split: CreditBucketSplit,
+    keys: string[],
+  ): Promise<never> {
+    this.logger.warn(
+      `commitHold: the credit was spent meanwhile, hold undone user=${input.userId}`,
+    );
+    const released = await this.wallets.applyRelease({
+      userId: input.userId,
+      walletId: after.id,
+      reservationId,
+      held: split,
+      kind: CreditLedgerKind.RESERVATION_RELEASE,
+      reason: CREDIT_HOLD_OVERDRAWN_REASON,
+      gate: (tx) => this.usage.markReleased(reservationId, tx),
+    });
+    // Closed by somebody else meanwhile: that release already gave the counters back.
+    if (released !== null) {
+      await this.adjustCounters(keys, split);
+    }
+    const held = split.grantMicroUsd + split.purchasedMicroUsd;
+    throw new PaygRejectionException(
+      BillingErrorCode.PAYG_CREDIT_EXHAUSTED,
+      toSafeBalanceNumber(
+        availableMicroUsd(
+          after.grantMicroUsd,
+          after.purchasedMicroUsd,
+          after.reservedMicroUsd - held,
+        ),
+      ),
+      toSafeBalanceNumber(held),
+    );
   }
 
   // ── settlement ────────────────────────────────────────────────────────────

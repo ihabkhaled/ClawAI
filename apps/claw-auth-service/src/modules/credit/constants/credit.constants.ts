@@ -153,3 +153,12 @@ export const RATE_MODEL_ID_DATED_SUFFIX = /-(?:\d{8}|\d{4}-\d{2}-\d{2})$/;
 // Upper bound on SCAN round trips when busting a model family's cached rates.
 export const RATE_CACHE_SCAN_MAX_ITERATIONS = 1000;
 export const RATE_CACHE_SCAN_COUNT = 200;
+
+/** The system setting listing the users credit is charged for while the main switch is off (the pilot). */
+export const PAYG_PILOT_USERS_SETTING_KEY = 'payg.credit.pilot_user_ids';
+
+// invariant(security): bounds caller input; a reported cost above $1,000 for one call is a bug, not a cost.
+export const PLATFORM_COST_MICRO_USD_MAX = 1_000_000_000;
+
+/** Ledger reason of a hold undone because the same money was settled away while it was being taken. */
+export const CREDIT_HOLD_OVERDRAWN_REASON = 'OVERDRAWN';

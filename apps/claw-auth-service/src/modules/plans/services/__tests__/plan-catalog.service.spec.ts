@@ -93,7 +93,7 @@ describe('PlanCatalogService', () => {
       | 'publishPriceSet'
     >
   >;
-  let settings: { isEnabled: ReturnType<typeof vi.fn> };
+  let settings: { isEnabled: ReturnType<typeof vi.fn>; get: ReturnType<typeof vi.fn> };
   let service: PlanCatalogService;
 
   beforeEach(() => {
@@ -107,7 +107,10 @@ describe('PlanCatalogService', () => {
       publishNewPrice: vi.fn(),
       publishPriceSet: vi.fn(),
     } as never;
-    settings = { isEnabled: vi.fn().mockResolvedValue(false) };
+    settings = {
+      isEnabled: vi.fn().mockResolvedValue(false),
+      get: vi.fn().mockResolvedValue(null),
+    };
     service = new PlanCatalogService(
       plans as unknown as PlansRepository,
       billing as unknown as PlanBillingRepository,

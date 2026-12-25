@@ -5,6 +5,7 @@ import { PaygRejectionException } from '../../../common/errors';
 import { PlansRepository } from '../../plans/repositories/plans.repository';
 import { QuotaService } from '../../quota/services/quota.service';
 import { isCostFreeProvider } from '../utilities/payg-classification.utility';
+import { planMoneyLimitMicroUsd } from '../utilities/plan-money-limit.utility';
 
 /**
  * The plan's monthly usage limit (REQ-QUOTA-001) on a call the platform would pay: a call that takes NO credit
@@ -34,8 +35,7 @@ export class CreditPlanCeilingService {
     const plan =
       (await this.plans.findEffectiveForUser(userId, new Date())) ??
       (await this.plans.findDefault());
-    const ceiling = plan?.monthlyProviderCostCeilingMicroUsd ?? null;
-    return this.quota.isProviderCostReached(userId, ceiling);
+    return this.quota.isProviderCostReached(userId, planMoneyLimitMicroUsd(plan));
   }
 
   async assertUnderCeiling(userId: string, provider: string, surface: PaygSurface): Promise<void> {

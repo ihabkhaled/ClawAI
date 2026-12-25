@@ -13,8 +13,14 @@ const DEEP_RESEARCH_ALLOWANCE = {
   }),
 };
 
-const SWITCH_ON = { isEnabled: vi.fn().mockResolvedValue(true) };
-const SWITCH_OFF = { isEnabled: vi.fn().mockResolvedValue(false) };
+const SWITCH_ON = {
+  isEnabled: vi.fn().mockResolvedValue(true),
+  get: vi.fn().mockResolvedValue(null),
+};
+const SWITCH_OFF = {
+  isEnabled: vi.fn().mockResolvedValue(false),
+  get: vi.fn().mockResolvedValue(null),
+};
 
 describe('UsageViewService', () => {
   beforeEach(() => {

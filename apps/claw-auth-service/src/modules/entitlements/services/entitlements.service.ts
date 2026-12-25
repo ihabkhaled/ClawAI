@@ -1,5 +1,4 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { PAYG_ENABLED_SETTING_KEY } from '@claw/shared-constants';
 import { CachedSettingsReader } from '@claw/shared-settings';
 import { UserRole } from '@claw/shared-types';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
@@ -29,6 +28,8 @@ import {
   pickThreadAllowance,
   resolveFreeCreditCeiling,
 } from '../utilities/entitlement-projection.utility';
+import { isCreditChargingOn } from '../../credit/utilities/credit-metering.utility';
+import { planMoneyLimitMicroUsd } from '../../credit/utilities/plan-money-limit.utility';
 
 @Injectable()
 export class EntitlementsService {
@@ -115,7 +116,7 @@ export class EntitlementsService {
         weekly: plan?.weeklyTokenQuota ?? null,
         monthly: plan?.monthlyTokenQuota ?? null,
       }),
-      this.isMoneyLimitBlocking(userId, plan?.monthlyProviderCostCeilingMicroUsd ?? null),
+      this.isMoneyLimitBlocking(userId, planMoneyLimitMicroUsd(plan)),
     ]);
     return { ...snapshot, providerCostReached, unlimited: false, adminBypass: false };
   }
@@ -130,7 +131,7 @@ export class EntitlementsService {
   // Fails closed: with metering off nothing can be charged, and an unreadable wallet unlocks nothing.
   private async hasBoughtCredit(userId: string): Promise<boolean> {
     try {
-      if (!(await this.settings.isEnabled(PAYG_ENABLED_SETTING_KEY, false))) {
+      if (!(await isCreditChargingOn(this.settings, userId))) {
         return false;
       }
       const { wallet } = await this.creditWallets.getBalances(userId);
@@ -150,7 +151,7 @@ export class EntitlementsService {
   // whole wallet reads as NO_PAYG_WALLET.
   private async resolvePaygWallet(userId: string): Promise<PaygWalletFacts> {
     try {
-      if (!(await this.settings.isEnabled(PAYG_ENABLED_SETTING_KEY, false))) {
+      if (!(await isCreditChargingOn(this.settings, userId))) {
         return NO_PAYG_WALLET;
       }
       const balances = await this.creditWallets.getBalances(userId);
@@ -314,7 +315,7 @@ export class EntitlementsService {
       : null;
     // Bought credit lifts the money limit of a long job's hold: each of its model calls is then paid from that
     // credit at the credit reserve. The token limit stays.
-    const ceiling = plan?.monthlyProviderCostCeilingMicroUsd ?? null;
+    const ceiling = planMoneyLimitMicroUsd(plan);
     return {
       dailyLimit: plan?.dailyTokenQuota ?? 0,
       providerCostCeilingMicroUsd:

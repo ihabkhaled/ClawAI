@@ -18,7 +18,7 @@ import { CreditReservationManager } from '../credit-reservation.manager';
 const CEILING = 5_000_000;
 
 describe('CreditReservationManager: plan monthly limit on calls with no credit hold', () => {
-  let settings: { isEnabled: Mock };
+  let settings: { isEnabled: Mock; get: Mock };
   let users: { findUserById: Mock };
   let policy: { getPolicy: Mock };
   let plans: { findEffectiveForUser: Mock; findDefault: Mock };
@@ -49,7 +49,7 @@ describe('CreditReservationManager: plan monthly limit on calls with no credit h
   };
 
   beforeEach(() => {
-    settings = { isEnabled: vi.fn() };
+    settings = { isEnabled: vi.fn(), get: vi.fn().mockResolvedValue(null) };
     users = { findUserById: vi.fn().mockResolvedValue({ role: UserRole.USER }) };
     policy = { getPolicy: vi.fn() };
     plans = {
@@ -257,5 +257,19 @@ describe('CreditReservationManager: plan monthly limit on calls with no credit h
     });
     await expectRefused(manager.reserve(input()));
     expect(usage.createReservation).not.toHaveBeenCalled();
+  });
+
+  it('does not refuse a fixed-price call at the limit while nobody is charged credit', async () => {
+    mode(false);
+    await expect(
+      manager.reserve(
+        input({
+          provider: 'CLAW_LIVE',
+          surface: PaygSurface.LIVE_INTELLIGENCE,
+          promptTokens: 0,
+          fixedCostMicroUsd: 50_000,
+        }),
+      ),
+    ).resolves.toMatchObject({ metered: false, reason: 'METERING_DISABLED' });
   });
 });

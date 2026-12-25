@@ -49,6 +49,7 @@ export function reserveFixedPriceViolation(
       input.audioSeconds,
       input.ttsCharacters,
       input.videoSeconds,
+      input.toolCostMicroUsd,
     ]) || input.threadJobBudgetId !== undefined;
   return mixed ? CREDIT_FIXED_PRICE_MIXED : null;
 }
@@ -83,6 +84,7 @@ export function finalizeFixedPriceViolation(
     input.audioSeconds,
     input.ttsCharacters,
     input.videoSeconds,
+    input.toolCostMicroUsd,
   ])
     ? CREDIT_FIXED_PRICE_MIXED
     : null;

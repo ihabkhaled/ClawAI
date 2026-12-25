@@ -405,6 +405,42 @@ Spec: [video-voice-and-vendor-tools-spec.md](video-voice-and-vendor-tools-spec.m
 - **Current state:** built 2026-12-24 (price seed v24); live check not run.
 - **History:** 2026-12-24 created.
 
+### REQ-QUOTA-004
+
+- **Statement:** A provider cost that took no credit hold is recorded once and counts toward the money limit of the month it happened.
+- **Status:** current · **Priority:** high
+- **Source:** lead order for the credit pilot, 2026-12-25.
+- **Acceptance:** no credit moves; the limit never refuses the record; one row per request id; a known id with another user or amount is refused; an older month than the previous one is refused.
+- **Current state:** built 2026-12-25 in auth-service; unit and real-database tests passed; live check not run. No service calls the route yet.
+- **History:** 2026-12-25 created.
+
+### REQ-QUOTA-005
+
+- **Statement:** Work that takes no hold can ask first whether the user may start.
+- **Status:** current · **Priority:** high
+- **Source:** lead order for the credit pilot, 2026-12-25.
+- **Acceptance:** 402 at the money limit; the expected cost alone never refuses a user with room left; bought credit counts only for a user charged credit; administrators pass.
+- **Current state:** built 2026-12-25 in auth-service; unit and real-database tests passed; live check not run. No service calls the route yet.
+- **History:** 2026-12-25 created.
+
+### REQ-QUOTA-006
+
+- **Statement:** Vendor tool fees are held and counted as money, never as tokens.
+- **Status:** current · **Priority:** high
+- **Source:** lead order for the credit pilot, 2026-12-25.
+- **Acceptance:** a full-length answer with 2 searches is charged the model cost plus both fees, each fee once.
+- **Current state:** built 2026-12-25 in auth-service; the callers do not send the fee yet.
+- **History:** 2026-12-25 created.
+
+### REQ-QUOTA-007
+
+- **Statement:** Credit charging can be switched on for listed accounts only, before it is switched on for everyone.
+- **Status:** current · **Priority:** high
+- **Source:** owner approval relayed by the lead, 2026-12-25: one test account first, then everyone.
+- **Acceptance:** audited; empty by default, and then nothing changes for any user; ignored when the main switch is on; the main switch is never changed by it; a hold open when a user is taken off the list still settles once.
+- **Current state:** built 2026-12-25 in auth-service; unit and real-database tests passed; live check not run.
+- **History:** 2026-12-25 created.
+
 ### REQ-PLAN-CREDIT-001
 
 - **Statement:** The plan form's connector credit rate saves.

@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 
 import { BusinessException } from '../../../common/errors';
+import { PAYG_PILOT_USERS_SETTING_KEY } from '../../credit/constants/credit.constants';
 import {
   SECURITY_SETTING_PREFIX,
   SYSTEM_SETTING_CACHE_TTL_MS,
@@ -8,6 +9,7 @@ import {
   SYSTEM_SETTING_TRUE,
   SYSTEM_SETTING_VALUE_REQUIRED_CODE,
   SYSTEM_SETTING_VALUE_REQUIRED_MESSAGE,
+  USER_ID_PATTERN,
 } from '../constants/system-setting.constants';
 import { SystemSettingRepository } from '../repositories/system-setting.repository';
 import { type CachedSystemSetting, type SystemSettingView } from '../types/system-setting.types';
@@ -64,10 +66,23 @@ export class SystemSettingService {
     return row === null ? null : toSystemSettingView(row);
   }
 
+  private static isUserIdList(value: string): boolean {
+    return value.trim() === '' || value.split(',').every((id) => USER_ID_PATTERN.test(id.trim()));
+  }
+
   /** An empty value clears a `security.*` setting; for any other key it is refused (400). */
   async set(key: string, value: string): Promise<SystemSettingView> {
     this.logger.log(`set: writing setting key=${key}`);
-    if (value.trim().length === 0 && !key.startsWith(SECURITY_SETTING_PREFIX)) {
+    if (key === PAYG_PILOT_USERS_SETTING_KEY && !SystemSettingService.isUserIdList(value)) {
+      throw new BusinessException(
+        'This setting is a comma separated list of user ids',
+        'SYSTEM_SETTING_VALUE_INVALID',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    const clearable =
+      key.startsWith(SECURITY_SETTING_PREFIX) || key === PAYG_PILOT_USERS_SETTING_KEY;
+    if (value.trim().length === 0 && !clearable) {
       throw new BusinessException(
         SYSTEM_SETTING_VALUE_REQUIRED_MESSAGE,
         SYSTEM_SETTING_VALUE_REQUIRED_CODE,

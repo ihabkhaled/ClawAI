@@ -1103,6 +1103,8 @@ model WeightedUsageRecord {
   subscriptionId          String?            @map("subscription_id")
   reservationId           String             @unique @map("reservation_id")
   requestId               String             @map("request_id")
+  // Set only on a reported platform cost: one row per request id, held by the database.
+  platformCostKey         String?            @unique @map("platform_cost_key")
   provider                String
   model                   String
   workflow                String?
