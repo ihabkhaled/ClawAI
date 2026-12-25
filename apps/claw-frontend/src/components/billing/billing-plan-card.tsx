@@ -37,6 +37,7 @@ export function BillingPlanCard({
   heldCreditMicroUsd,
   onSelect,
   isPending,
+  isCheckoutBlocked = false,
   t,
 }: BillingPlanCardProps): ReactElement {
   const { locale } = useTranslation();
@@ -228,7 +229,7 @@ export function BillingPlanCard({
           <Button
             type="button"
             className="w-full"
-            disabled={isPending || price === null}
+            disabled={isPending || isCheckoutBlocked || price === null}
             onClick={() => onSelect(plan)}
           >
             {t('billing.plans.selectCta')}

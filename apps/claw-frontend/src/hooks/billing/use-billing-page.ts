@@ -48,6 +48,8 @@ export function useBillingPage(): UseBillingPageReturn {
     subscription.isLoading || subscription.isError
       ? null
       : resolveAssignedPlan(subscription.subscription, entitlements?.plan ?? null, plans.plans);
+  // Not read yet, or not readable: they may already pay, and a new checkout would charge them twice.
+  const isCheckoutBlocked = subscription.isLoading || subscription.isError;
   const { closePlanChange, setIsCancelOpen, setIsEndNowOpen } = view;
   const freeCreditNotice = useFreeCreditNotice({
     planSlug: entitlements?.plan?.slug ?? null,
@@ -96,6 +98,9 @@ export function useBillingPage(): UseBillingPageReturn {
 
   const selectPlan = useCallback(
     (plan: BillingPlan) => {
+      if (isCheckoutBlocked) {
+        return;
+      }
       view.openPlanChange(plan);
       // An existing subscriber must see the prorated amount BEFORE anything is
       // charged, so selection only asks for a quote here. A user with no
@@ -105,11 +110,11 @@ export function useBillingPage(): UseBillingPageReturn {
         planChange.requestQuote({ targetPlanId: plan.id, billingInterval: view.interval });
       }
     },
-    [hasSubscription, planChange, view],
+    [hasSubscription, isCheckoutBlocked, planChange, view],
   );
 
   const confirmPlanSelection = useCallback(() => {
-    if (view.targetPlan === null) {
+    if (view.targetPlan === null || isCheckoutBlocked) {
       return;
     }
     if (hasSubscription) {
@@ -121,10 +126,11 @@ export function useBillingPage(): UseBillingPageReturn {
       billingInterval: view.interval,
       gateway: view.gateway,
     });
-  }, [checkout, hasSubscription, planChange, view]);
+  }, [checkout, hasSubscription, isCheckoutBlocked, planChange, view]);
 
   return {
     assignedPlan,
+    isCheckoutBlocked,
     ownPlanSlug: entitlements?.plan?.slug ?? null,
     planTerms: entitlements?.planTerms ?? null,
     subscription,

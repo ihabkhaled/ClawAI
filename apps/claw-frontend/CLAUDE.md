@@ -2543,3 +2543,10 @@ It also covers the three retry settings (`maxRefusalsInRow`, `retryBaseHours`, `
 The "Not available" card of `/features/files-from-chat` states what the Office edit engine cannot do
 (`claw-convert-worker/src/engines/office-edit`): no formatting change, and how a deleted workbook row behaves
 and when the edit is refused. Change the engine, change the 13 language files with it.
+
+## No checkout while the subscription is unread
+
+On `/billing`, `useBillingPage` returns `isCheckoutBlocked` (subscription loading or failed). The plan buttons are
+disabled and `selectPlan` and `confirmPlanSelection` do nothing: an unread subscription is not "no subscription".
+payment-service also refuses a second purchase (`SUBSCRIPTION_ALREADY_ACTIVE`), which is what covers
+`/billing/checkout`.

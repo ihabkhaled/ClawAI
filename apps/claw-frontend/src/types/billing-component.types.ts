@@ -60,12 +60,14 @@ export type PlanComparisonGridProps = {
   interval: BillingInterval;
   onSelect: (plan: BillingPlan) => void;
   pendingPlanId: string | null;
+  isCheckoutBlocked?: boolean;
   t: TranslateFunction;
 };
 
 export type BillingPlanCardProps = {
   plan: BillingPlan;
   interval: BillingInterval;
+  isCheckoutBlocked?: boolean;
   isCurrent: boolean;
   /**
    * Set only on the user's own plan: the monthly credit in force in micro-USD, or `null` when it is

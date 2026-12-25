@@ -41,6 +41,7 @@ export default function BillingPage(): ReactElement {
     selectPlan,
     confirmPlanSelection,
     isIntervalSwitchBlocked,
+    isCheckoutBlocked,
     t,
     locale,
   } = useBillingPage();
@@ -139,6 +140,12 @@ export default function BillingPage(): ReactElement {
           </p>
         ) : null}
 
+        {subscription.isError ? (
+          <p className="text-muted-foreground text-sm" role="status">
+            {t('billing.summary.loadError')}
+          </p>
+        ) : null}
+
         {plans.isLoading ? <Skeleton className="h-64 w-full" /> : null}
 
         {plans.isError ? (
@@ -161,6 +168,7 @@ export default function BillingPage(): ReactElement {
             interval={view.interval}
             onSelect={selectPlan}
             pendingPlanId={checkout.isPending ? (view.targetPlan?.id ?? null) : null}
+            isCheckoutBlocked={isCheckoutBlocked}
             t={t}
           />
         ) : null}

@@ -73,6 +73,7 @@ function baseHook(overrides: Partial<UseBillingPageReturn> = {}): UseBillingPage
   return {
     t: (key: string) => key,
     subscription: { subscription: null, isLoading: false, isError: false },
+    isCheckoutBlocked: false,
     usage: { usage: null, isLoading: false, isError: false },
     invoices: { invoices: [], isLoading: false, isError: false },
     gateways: {
@@ -201,6 +202,22 @@ describe('BillingPage', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('billing.summary.loadError');
     expect(screen.queryByText('billing.summary.freeTitle')).not.toBeInTheDocument();
     expect(screen.queryByText('billing.summary.freeDescription')).not.toBeInTheDocument();
+  });
+
+  it('disables plan purchase and says why while the subscription is not read', () => {
+    mockHook.mockReturnValue(
+      baseHook({
+        plans: { plans: [plan], isLoading: false, isError: false, error: null },
+        isCheckoutBlocked: true,
+        subscription: { subscription: null, isLoading: false, isError: true },
+      }),
+    );
+
+    render(<BillingPage />);
+
+    expect(screen.getByRole('button', { name: 'billing.plans.selectCta' })).toBeDisabled();
+    // Once on the summary card, once beside the buttons it explains.
+    expect(screen.getAllByText('billing.summary.loadError')).toHaveLength(2);
   });
 
   it('tells the credit card when the paid time ends before another reset', () => {

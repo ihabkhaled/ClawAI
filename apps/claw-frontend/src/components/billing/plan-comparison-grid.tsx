@@ -13,6 +13,7 @@ export function PlanComparisonGrid({
   interval,
   onSelect,
   pendingPlanId,
+  isCheckoutBlocked = false,
   t,
 }: PlanComparisonGridProps): ReactElement {
   const ordered = [...plans].sort((a, b) => a.displayOrder - b.displayOrder);
@@ -33,6 +34,7 @@ export function PlanComparisonGrid({
             )}
             onSelect={onSelect}
             isPending={pendingPlanId === plan.id}
+            isCheckoutBlocked={isCheckoutBlocked}
             t={t}
           />
         );

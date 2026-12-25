@@ -165,6 +165,8 @@ export type UseBillingPageReturn = {
   gateways: UseBillingGatewaysReturn;
   paymentMethods: UsePaymentMethodsReturn;
   planChange: UsePlanChangeReturn;
+  /** The subscription is unread, so no purchase may start. */
+  isCheckoutBlocked: boolean;
   isIntervalSwitchBlocked: boolean;
   plans: UseBillingPlansReturn;
   checkout: UseStartCheckoutReturn;
