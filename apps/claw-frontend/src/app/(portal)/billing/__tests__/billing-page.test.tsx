@@ -150,6 +150,8 @@ function baseHook(overrides: Partial<UseBillingPageReturn> = {}): UseBillingPage
     confirmPlanSelection: vi.fn(),
     // /billing renders the connector-credit balance and the ledger beside the
     // token usage card, so the controller now composes useCreditPage.
+    ownPlanSlug: null,
+    planTerms: null,
     credit: creditPageFixture(),
     ...overrides,
   } as UseBillingPageReturn;
@@ -158,6 +160,21 @@ function baseHook(overrides: Partial<UseBillingPageReturn> = {}): UseBillingPage
 describe('BillingPage', () => {
   beforeEach(() => {
     mockHook.mockReset();
+  });
+
+  it('shows a plan given without a subscription and offers no way to buy it again', () => {
+    mockHook.mockReturnValue(
+      baseHook({
+        plans: { plans: [plan], isLoading: false, isError: false, error: null },
+        assignedPlan: { slug: 'pro', name: 'Pro' } as UseBillingPageReturn['assignedPlan'],
+      }),
+    );
+    render(<BillingPage />);
+
+    expect(screen.queryByText('billing.summary.freeTitle')).not.toBeInTheDocument();
+    expect(screen.queryByText('billing.actions.cancel')).not.toBeInTheDocument();
+    expect(screen.queryByText('billing.plans.selectCta')).not.toBeInTheDocument();
+    expect(screen.getAllByText('billing.plans.current')).toHaveLength(2);
   });
 
   it('renders the free state rather than an error when there is no subscription', () => {

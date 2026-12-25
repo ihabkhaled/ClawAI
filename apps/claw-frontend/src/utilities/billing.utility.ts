@@ -1,6 +1,7 @@
 import {
   BILLING_GATEWAY_ORDER,
   BILLING_INTERVAL_MONTHS,
+  DEFAULT_PLAN_SLUG,
   USAGE_WARNING_THRESHOLD,
 } from '@/constants/billing.constants';
 import {
@@ -22,6 +23,8 @@ import type {
   UsageWindow,
 } from '@/types/billing.types';
 import type { TranslateFunction } from '@/types/i18n.types';
+import type { EntitlementPlan, PlanTerms } from '@/types/plan.types';
+import { isolateBidiAmount } from '@/utilities/bidi-amount.utility';
 
 // How many minor units make one major unit for a currency. Read from Intl
 // rather than hardcoded to 100: JPY has no minor unit at all, and dividing a
@@ -93,7 +96,9 @@ function isAsciiDigits(value: string): boolean {
 export function formatMinorAmount(amountMinor: number, currency: string, locale?: string): string {
   const major = amountMinor / resolveMinorUnitDivisor(currency);
   try {
-    return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(major);
+    return isolateBidiAmount(
+      new Intl.NumberFormat(locale, { style: 'currency', currency }).format(major),
+    );
   } catch {
     return `${major.toFixed(2)} ${currency}`;
   }
@@ -179,11 +184,38 @@ export function readCheckoutInterval(value: string | null): BillingInterval {
   }
 }
 
+/**
+ * The plan an account holds without paying a subscription for it (an administrator gave it), or null. The default
+ * plan and an ended trial are the free state.
+ */
+export function resolveAssignedPlan(
+  subscription: CurrentSubscription | null,
+  plan: EntitlementPlan | null,
+  plans: readonly BillingPlan[],
+): EntitlementPlan | null {
+  const defaultSlug = plans.find((item) => item.isDefault)?.slug ?? DEFAULT_PLAN_SLUG;
+  if (subscription !== null || plan === null || plan.isTrialExpired || plan.slug === defaultSlug) {
+    return null;
+  }
+  return plan;
+}
+
 export function isCurrentPlan(
   plan: BillingPlan,
   subscription: CurrentSubscription | null,
 ): boolean {
   return subscription !== null && subscription.planId === plan.id;
+}
+
+/** The credit a card must show for the user's own plan; `undefined` for any other plan. */
+export function resolveHeldCredit(
+  isOwnPlan: boolean,
+  planTerms: PlanTerms | null,
+): number | null | undefined {
+  if (!isOwnPlan) {
+    return undefined;
+  }
+  return planTerms === null ? null : Number(planTerms.monthlyCreditMicroUsd);
 }
 
 /** The three fields a plan price needs for a discount to be read off it. */

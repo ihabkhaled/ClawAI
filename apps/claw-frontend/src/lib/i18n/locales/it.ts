@@ -2770,7 +2770,10 @@ export const it: TranslationDictionary = {
     userSubscriptionPeriodLengthLabel: 'Periodo di fatturazione',
     userSubscriptionNoPeriodLength: 'Nessun abbonamento',
     userSubscriptionPeriodLengthValue: '{months} mesi',
-    userSubscriptionNextRenewalLabel: 'Prossimo pagamento',
+    userSubscriptionNextRenewalLabel: 'Pagato fino al',
+    userPlanTermsVersion: 'Versione del prezzo',
+    userPlanTermsCredit: 'Credito ogni mese',
+    userPlanTermsCostLimit: 'Limite di spesa ogni mese',
     userSubscriptionWillNotRenew: 'Non si rinnoverà',
     userSubscriptionWillNotRenewDescription: 'Per questo account non è previsto alcun addebito.',
     userSubscriptionPlanHeading: 'Piano, assegnazione e prova',
@@ -5371,6 +5374,7 @@ export const it: TranslationDictionary = {
     defaultBadge: 'Predefinito',
     privateBadge: 'Privato',
     statusActive: 'Attivo',
+    priceEffectiveFrom: 'In vigore dal',
     statusInactive: 'Inattivo',
     activate: 'Attiva',
     deactivate: 'Disattiva',
@@ -5408,10 +5412,22 @@ export const it: TranslationDictionary = {
       monthlyFairUseCeiling: 'Tetto mensile di uso corretto (micro-USD)',
       monthlyFairUseCeilingHelp:
         'Tetto mensile della spesa reale verso i provider di IA per un utente di questo piano, in micro-USD (1.000.000 = 1,00 $). Chi lo raggiunge viene fermato fino al mese successivo, anche se ha ancora token. Lascia vuoto per nessun tetto. Non è il credito connettori: quello si imposta sotto come quota del prezzo.',
-      paygCreditPercent: 'Tasso del credito connettori (punti base)',
+      paygCreditPercent: 'Quota del prezzo mensile come credito (%)',
       paygCreditPercentHelp:
-        'Quota del prezzo mensile di questo piano che diventa credito connettori. 3000 = 30%. Un piano da 0 $ non concede credito, qualunque sia il tasso.',
-      paygCreditPercentPreview: '≈ {credit} al mese con {price}',
+        'La parte del prezzo mensile che ogni mese diventa credito connettori, per qualsiasi durata. Un piano da 0 $ non concede credito.',
+      costLimitPercent: 'Quota del prezzo mensile come limite di spesa (%)',
+      costLimitPercentHelp:
+        'Il massimo che la piattaforma spende presso i provider per questo utente ogni mese, come parte del prezzo mensile. Lascia vuoto per usare il tetto fisso qui sotto. I clienti non lo vedono mai.',
+      shareInvalid: 'Inserisci una percentuale da 0 a 100 con al massimo due decimali.',
+      shareSumInvalid: 'Credito e limite di spesa insieme non possono superare il 100%.',
+      sharePreview:
+        'A {price} al mese: {credit} di credito e {limit} di limite di spesa ogni mese.',
+      shareNoLimit: 'nessuno',
+      shareKeepMonthly: 'Resta a uso completo, pagamento mensile: {amount} al mese.',
+      shareKeepYearly: 'Resta a uso completo, pagamento annuale: {amount} al mese.',
+      shareBeforeCosts: 'Prima di commissioni della carta e costi dei server.',
+      shareLossWarning:
+        'Questo piano andrebbe in perdita se un cliente usa tutto. Riduci una quota o aumenta il prezzo.',
       monthlyConnectorCredit: 'Credito connettori mensile (micro-USD)',
       monthlyConnectorCreditHelp:
         'Quota in dollari per i connettori cloud a pagamento, in micro-USD (1.000.000 = 1,00 $). 0 disattiva i connettori a pagamento su questo piano. Questo valore è mostrato agli utenti.',
@@ -5984,6 +6000,8 @@ export const it: TranslationDictionary = {
       CREDIT_PACKAGE_INACTIVE: 'Quel pacchetto di credito non è più in vendita.',
       CREDIT_ADJUSTMENT_REASON_REQUIRED:
         'È richiesta una motivazione per una rettifica manuale del credito.',
+      SUBSCRIPTION_ALREADY_ACTIVE:
+        'Hai già un piano. Resta attivo fino alla sua data di scadenza. Cambia piano ora oppure acquista di nuovo dopo quella data.',
       PLAN_NOT_PURCHASABLE: "Questo piano non è disponibile per l'acquisto.",
       PAYMENT_NOT_VERIFIED:
         'Non è stato possibile verificare il pagamento. Non ti è stato addebitato nulla.',
@@ -6039,9 +6057,8 @@ export const it: TranslationDictionary = {
     },
     banner: {
       pastDueTitle: 'Il tuo ultimo pagamento non è andato a buon fine',
-      pastDueDescription: 'Aggiorna il metodo di pagamento per mantenere attivo il tuo piano.',
-      pastDueWithGrace:
-        'Il tuo piano resta attivo fino al {date}. Aggiorna il metodo di pagamento entro tale data.',
+      pastDueDescription: 'Paga di nuovo il piano per mantenerlo attivo.',
+      pastDueWithGrace: 'Il tuo piano resta attivo fino al {date}. Paga di nuovo entro tale data.',
       suspendedTitle: 'Il tuo abbonamento è sospeso',
       suspendedDescription:
         'Le funzioni a pagamento non sono disponibili finché la fatturazione non viene risolta.',
@@ -6058,7 +6075,7 @@ export const it: TranslationDictionary = {
       freeDescription:
         'Stai usando il piano gratuito. Scegli qui sotto un piano a pagamento per alzare i tuoi limiti.',
       price: 'Prezzo',
-      renewsOn: 'Si rinnova il',
+      renewsOn: 'Pagato fino al',
     },
     status: {
       PENDING: 'In attesa',

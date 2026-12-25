@@ -38,12 +38,12 @@ export const EN_PUBLIC_COMMERCE_POLICY_CONTENT: PublicCommercePolicyLocaleConten
         {
           id: 'cancel',
           title: 'Cancel any time from your account',
-          body: 'You can cancel a paid subscription at any time from the billing settings in your account. Cancelling stops the subscription from renewing, so you are not charged for the next billing period. You do not need to email anyone or give a reason to cancel.',
+          body: 'Paid plans are not renewed automatically: we never charge you again on our own. You can cancel a paid subscription at any time from the billing settings in your account. You do not need to email anyone or give a reason.',
         },
         {
           id: 'access-after-cancel',
           title: 'Access continues until the end of the paid period',
-          body: 'After you cancel, the plan stays active until the end of the period you have already paid for, whether that is a month or a longer term. Your paid features remain available until that date, and the subscription then stops instead of renewing and charging you again.',
+          body: 'A plan stays active until the end of the period you have already paid for, whether that is a month or a longer term, also after you cancel. Your paid features remain available until that date. To continue after it, you pay again at checkout, at the price shown then.',
         },
         {
           id: 'refunds',

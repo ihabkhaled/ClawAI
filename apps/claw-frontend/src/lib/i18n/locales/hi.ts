@@ -2634,7 +2634,10 @@ export const hi: TranslationDictionary = {
     userSubscriptionPeriodLengthLabel: 'बिलिंग अवधि',
     userSubscriptionNoPeriodLength: 'कोई सदस्यता नहीं',
     userSubscriptionPeriodLengthValue: '{months} महीने',
-    userSubscriptionNextRenewalLabel: 'अगला भुगतान',
+    userSubscriptionNextRenewalLabel: 'भुगतान की अवधि',
+    userPlanTermsVersion: 'कीमत संस्करण',
+    userPlanTermsCredit: 'हर महीने क्रेडिट',
+    userPlanTermsCostLimit: 'हर महीने खर्च सीमा',
     userSubscriptionWillNotRenew: 'नवीनीकरण नहीं होगा',
     userSubscriptionWillNotRenewDescription: 'इस खाते के लिए आगे कोई शुल्क निर्धारित नहीं है।',
     userSubscriptionPlanHeading: 'योजना, अनुदान और परीक्षण',
@@ -5167,6 +5170,7 @@ export const hi: TranslationDictionary = {
     defaultBadge: 'डिफ़ॉल्ट',
     privateBadge: 'निजी',
     statusActive: 'सक्रिय',
+    priceEffectiveFrom: 'लागू होने की तारीख',
     statusInactive: 'निष्क्रिय',
     activate: 'सक्रिय करें',
     deactivate: 'निष्क्रिय करें',
@@ -5203,10 +5207,21 @@ export const hi: TranslationDictionary = {
       monthlyFairUseCeiling: 'मासिक उचित-उपयोग सीमा (माइक्रो-USD)',
       monthlyFairUseCeilingHelp:
         'इस प्लान के एक उपयोगकर्ता के लिए AI प्रदाताओं के वास्तविक खर्च की मासिक सीमा, माइक्रो-USD में (1,000,000 = $1.00)। सीमा तक पहुँचने वाला उपयोगकर्ता अगले महीने तक रोक दिया जाता है, चाहे टोकन बचे हों। कोई सीमा न रखने के लिए खाली छोड़ें। यह कनेक्टर क्रेडिट नहीं है — वह नीचे कीमत के हिस्से के रूप में तय होता है।',
-      paygCreditPercent: 'कनेक्टर क्रेडिट दर (बेसिस पॉइंट)',
+      paygCreditPercent: 'मासिक कीमत में क्रेडिट का हिस्सा (%)',
       paygCreditPercentHelp:
-        'इस प्लान की मासिक कीमत का वह हिस्सा जो कनेक्टर क्रेडिट बनता है। 3000 = 30%। $0 वाला प्लान किसी भी दर पर क्रेडिट नहीं देता।',
-      paygCreditPercentPreview: '{price} पर लगभग {credit} प्रति माह',
+        'मासिक कीमत का वह हिस्सा जो हर अवधि में हर महीने कनेक्टर क्रेडिट बनता है। $0 वाला प्लान कोई क्रेडिट नहीं देता।',
+      costLimitPercent: 'मासिक कीमत में खर्च सीमा का हिस्सा (%)',
+      costLimitPercentHelp:
+        'इस उपयोगकर्ता के लिए प्लेटफ़ॉर्म हर महीने प्रदाताओं पर अधिकतम जितना खर्च करता है, मासिक कीमत के हिस्से के रूप में। नीचे की तय सीमा के लिए खाली छोड़ें। ग्राहक इसे कभी नहीं देखते।',
+      shareInvalid: '0 से 100 के बीच अधिकतम दो दशमलव वाला प्रतिशत डालें।',
+      shareSumInvalid: 'क्रेडिट और खर्च सीमा मिलकर 100% से अधिक नहीं हो सकते।',
+      sharePreview: '{price} प्रति माह पर: हर महीने {credit} क्रेडिट और {limit} खर्च सीमा।',
+      shareNoLimit: 'कोई सीमा नहीं',
+      shareKeepMonthly: 'पूरे उपयोग पर, मासिक भुगतान में बचत: {amount} प्रति माह।',
+      shareKeepYearly: 'पूरे उपयोग पर, वार्षिक भुगतान में बचत: {amount} प्रति माह।',
+      shareBeforeCosts: 'कार्ड शुल्क और सर्वर लागत से पहले।',
+      shareLossWarning:
+        'ग्राहक सब कुछ इस्तेमाल करे तो यह प्लान घाटे में जाएगा। कोई हिस्सा घटाएँ या कीमत बढ़ाएँ।',
       monthlyConnectorCredit: 'मासिक कनेक्टर क्रेडिट (माइक्रो-USD)',
       monthlyConnectorCreditHelp:
         'सशुल्क क्लाउड कनेक्टरों के लिए डॉलर भत्ता, माइक्रो-USD में (1,000,000 = $1.00)। 0 इस प्लान पर सशुल्क कनेक्टर बंद कर देता है। यह आंकड़ा उपयोगकर्ताओं को दिखाया जाता है।',
@@ -5763,6 +5778,8 @@ export const hi: TranslationDictionary = {
       CREDIT_PACKAGE_NOT_FOUND: 'वह क्रेडिट पैकेज अब मौजूद नहीं है।',
       CREDIT_PACKAGE_INACTIVE: 'वह क्रेडिट पैकेज अब बिक्री पर नहीं है।',
       CREDIT_ADJUSTMENT_REASON_REQUIRED: 'मैन्युअल क्रेडिट समायोजन के लिए एक कारण आवश्यक है।',
+      SUBSCRIPTION_ALREADY_ACTIVE:
+        'आपके पास पहले से एक प्लान है। यह अपनी समाप्ति तारीख तक चलेगा। अभी प्लान बदलें, या उस तारीख के बाद दोबारा खरीदें।',
       PLAN_NOT_PURCHASABLE: 'यह प्लान खरीदने के लिए उपलब्ध नहीं है।',
       PAYMENT_NOT_VERIFIED: 'भुगतान सत्यापित नहीं किया जा सका। आपसे कोई राशि नहीं ली गई है।',
       PAYMENT_METHOD_UNAVAILABLE:
@@ -5812,8 +5829,8 @@ export const hi: TranslationDictionary = {
     },
     banner: {
       pastDueTitle: 'आपका पिछला भुगतान पूरा नहीं हुआ',
-      pastDueDescription: 'अपना प्लान सक्रिय रखने के लिए भुगतान विधि अपडेट करें।',
-      pastDueWithGrace: 'आपका प्लान {date} तक सक्रिय रहेगा। उससे पहले अपनी भुगतान विधि अपडेट करें।',
+      pastDueDescription: 'अपना प्लान सक्रिय रखने के लिए फिर से भुगतान करें।',
+      pastDueWithGrace: 'आपका प्लान {date} तक सक्रिय रहेगा। उससे पहले फिर से भुगतान करें।',
       suspendedTitle: 'आपकी सदस्यता निलंबित है',
       suspendedDescription: 'बिलिंग सुलझने तक सशुल्क सुविधाएँ उपलब्ध नहीं रहेंगी।',
       incompleteTitle: 'आपके भुगतान की पुष्टि अभी बाकी है',
@@ -5827,7 +5844,7 @@ export const hi: TranslationDictionary = {
       freeTitle: 'निःशुल्क प्लान',
       freeDescription: 'आप निःशुल्क प्लान पर हैं। अपनी सीमाएँ बढ़ाने के लिए नीचे कोई सशुल्क प्लान चुनें।',
       price: 'कीमत',
-      renewsOn: 'नवीनीकरण तिथि',
+      renewsOn: 'भुगतान की अवधि',
     },
     status: {
       PENDING: 'लंबित',

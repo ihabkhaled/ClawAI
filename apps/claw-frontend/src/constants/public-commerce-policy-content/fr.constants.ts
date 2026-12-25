@@ -37,12 +37,12 @@ export const FR_PUBLIC_COMMERCE_POLICY_CONTENT: PublicCommercePolicyLocaleConten
         {
           id: 'cancel',
           title: 'Résiliez à tout moment depuis votre compte',
-          body: 'Vous pouvez résilier un abonnement payant à tout moment depuis les paramètres de facturation de votre compte. La résiliation arrête le renouvellement de l’abonnement : la période de facturation suivante ne vous est donc pas facturée. Vous n’avez besoin d’écrire à personne ni de donner une raison pour résilier.',
+          body: 'Les forfaits payants ne sont pas renouvelés automatiquement : nous ne vous débitons jamais de nous-mêmes. Vous pouvez résilier un abonnement payant à tout moment depuis les paramètres de facturation, sans écrire à personne ni donner de raison.',
         },
         {
           id: 'access-after-cancel',
           title: 'L’accès continue jusqu’à la fin de la période payée',
-          body: 'Après la résiliation, l’offre reste active jusqu’à la fin de la période déjà payée, qu’il s’agisse d’un mois ou d’une durée plus longue. Vos fonctionnalités payantes restent disponibles jusqu’à cette date, puis l’abonnement s’arrête au lieu de se renouveler et de vous être facturé à nouveau.',
+          body: 'Le forfait reste actif jusqu’à la fin de la période déjà payée, un mois ou plus, même après résiliation. Vos fonctionnalités payantes restent disponibles jusqu’à cette date. Pour continuer ensuite, vous payez à nouveau lors du paiement, au prix alors affiché.',
         },
         {
           id: 'refunds',

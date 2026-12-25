@@ -51,7 +51,7 @@ export function HighlightProgress({ page, job }: HighlightProgressProps): React.
       </div>
       <Progress
         value={job.progressPercent}
-        className="h-2 rtl:-scale-x-100"
+        className="h-2"
         aria-label={t('highlights.job.progressLabel', { percent: job.progressPercent })}
       />
       <p className="text-muted-foreground text-xs">

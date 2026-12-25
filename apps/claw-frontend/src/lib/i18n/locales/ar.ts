@@ -2639,7 +2639,10 @@ export const ar: TranslationDictionary = {
     userSubscriptionPeriodLengthLabel: 'دورة الفوترة',
     userSubscriptionNoPeriodLength: 'لا يوجد اشتراك',
     userSubscriptionPeriodLengthValue: '{months} أشهر',
-    userSubscriptionNextRenewalLabel: 'الدفعة التالية',
+    userSubscriptionNextRenewalLabel: 'مدفوع حتى',
+    userPlanTermsVersion: 'إصدار السعر',
+    userPlanTermsCredit: 'الرصيد كل شهر',
+    userPlanTermsCostLimit: 'حد الإنفاق كل شهر',
     userSubscriptionWillNotRenew: 'لن يتم التجديد',
     userSubscriptionWillNotRenewDescription: 'لا توجد أي خصومات مجدولة لهذا الحساب.',
     userSubscriptionPlanHeading: 'الخطة والمنحة والفترة التجريبية',
@@ -5169,6 +5172,7 @@ export const ar: TranslationDictionary = {
     defaultBadge: 'افتراضية',
     privateBadge: 'خاصة',
     statusActive: 'نشطة',
+    priceEffectiveFrom: 'ساري منذ',
     statusInactive: 'غير نشطة',
     activate: 'تفعيل',
     deactivate: 'تعطيل',
@@ -5206,10 +5210,21 @@ export const ar: TranslationDictionary = {
       monthlyFairUseCeiling: 'سقف الاستخدام العادل الشهري (ميكرو دولار)',
       monthlyFairUseCeilingHelp:
         'سقف شهري للتكلفة الفعلية لمزوّدي الذكاء الاصطناعي لكل مستخدم في هذه الخطة، بوحدة الميكرو دولار (1,000,000 = 1.00 دولار). يتوقف المستخدم الذي يبلغه حتى الشهر المقبل، حتى لو تبقّت لديه رموز. اتركه فارغًا لعدم وضع سقف. هذا ليس رصيد الموصّلات؛ يُحدَّد ذلك أدناه كنسبة من السعر.',
-      paygCreditPercent: 'نسبة رصيد الموصّلات (نقاط أساس)',
+      paygCreditPercent: 'حصة الرصيد من السعر الشهري (%)',
       paygCreditPercentHelp:
-        'نسبة السعر الشهري لهذه الخطة التي تتحوّل إلى رصيد موصّلات. 3000 = 30%. الخطة المجانية لا تمنح رصيدًا مهما كانت النسبة.',
-      paygCreditPercentPreview: '≈ {credit} شهريًا عند {price}',
+        'الجزء من السعر الشهري الذي يتحوّل إلى رصيد موصّلات كل شهر، في جميع المدد. الخطة التي سعرها 0 دولار لا تمنح رصيدًا.',
+      costLimitPercent: 'حصة حد الإنفاق من السعر الشهري (%)',
+      costLimitPercentHelp:
+        'أقصى ما تنفقه المنصة على المزوّدين لهذا المستخدم كل شهر، كنسبة من السعر الشهري. اتركه فارغًا لاستخدام السقف الثابت أدناه. لا يراه العملاء أبدًا.',
+      shareInvalid: 'أدخل نسبة من 0 إلى 100 بمنزلتين عشريتين على الأكثر.',
+      shareSumInvalid: 'لا يمكن أن يتجاوز الرصيد وحد الإنفاق معًا 100%.',
+      sharePreview: 'بسعر {price} شهريًا: رصيد {credit} وحد إنفاق {limit} كل شهر.',
+      shareNoLimit: 'بلا حد',
+      shareKeepMonthly: 'ما يتبقى لنا عند الاستخدام الكامل مع الدفع الشهري: {amount} شهريًا.',
+      shareKeepYearly: 'ما يتبقى لنا عند الاستخدام الكامل مع الدفع السنوي: {amount} شهريًا.',
+      shareBeforeCosts: 'قبل رسوم البطاقة وتكاليف الخوادم.',
+      shareLossWarning:
+        'ستخسر هذه الخطة المال إذا استخدم العميل كل شيء. خفّض إحدى الحصتين أو ارفع السعر.',
       monthlyConnectorCredit: 'رصيد الموصّلات الشهري (ميكرو دولار)',
       monthlyConnectorCreditHelp:
         'المخصّص بالدولار لموصّلات السحابة المدفوعة، بوحدة الميكرو دولار (1,000,000 = 1.00 دولار). القيمة 0 تعطّل الموصّلات المدفوعة في هذه الخطة. يظهر هذا الرقم للمستخدمين.',
@@ -5764,6 +5779,8 @@ export const ar: TranslationDictionary = {
       CREDIT_PACKAGE_NOT_FOUND: 'لم تعد باقة الرصيد هذه موجودة.',
       CREDIT_PACKAGE_INACTIVE: 'لم تعد باقة الرصيد هذه معروضة للبيع.',
       CREDIT_ADJUSTMENT_REASON_REQUIRED: 'يلزم ذكر سبب لأي تعديل يدوي على الرصيد.',
+      SUBSCRIPTION_ALREADY_ACTIVE:
+        'لديك خطة بالفعل. تستمر حتى تاريخ انتهائها. يمكنك تغيير خطتك الآن، أو الشراء مرة أخرى بعد ذلك التاريخ.',
       PLAN_NOT_PURCHASABLE: 'هذه الخطة غير متاحة للشراء.',
       PAYMENT_NOT_VERIFIED: 'تعذر التحقق من الدفع. لم يتم خصم أي مبلغ منك.',
       PAYMENT_METHOD_UNAVAILABLE:
@@ -5813,8 +5830,8 @@ export const ar: TranslationDictionary = {
     },
     banner: {
       pastDueTitle: 'لم تتم عملية الدفع الأخيرة',
-      pastDueDescription: 'حدّث طريقة الدفع للحفاظ على خطتك نشطة.',
-      pastDueWithGrace: 'تظل خطتك نشطة حتى {date}. حدّث طريقة الدفع قبل ذلك.',
+      pastDueDescription: 'ادفع مقابل خطتك مرة أخرى لتبقى فعّالة.',
+      pastDueWithGrace: 'تظل خطتك فعّالة حتى {date}. ادفع مرة أخرى قبل ذلك.',
       suspendedTitle: 'اشتراكك موقوف',
       suspendedDescription: 'الميزات المدفوعة غير متاحة حتى تسوية الفوترة.',
       incompleteTitle: 'لا يزال تأكيد دفعتك جاريًا',
@@ -5828,7 +5845,7 @@ export const ar: TranslationDictionary = {
       freeTitle: 'الخطة المجانية',
       freeDescription: 'أنت على الخطة المجانية. اختر خطة مدفوعة أدناه لرفع حدودك.',
       price: 'السعر',
-      renewsOn: 'يتجدد في',
+      renewsOn: 'مدفوع حتى',
     },
     status: {
       PENDING: 'قيد الانتظار',

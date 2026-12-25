@@ -20,7 +20,7 @@ said so explicitly, and `billing-threat-model.md` listed "learn margins from an
 error" as a threat.
 
 [ADR-078](../13-adr/adr-078-payg-connector-credit.md) reverses that on purpose. The
-moment a customer reads "$5.00 of credit this month" on their billing page, that
+moment a customer reads "$6.00 of credit this month" on their billing page, that
 number stops being a knob and becomes **something we told them they were buying**.
 
 Everything on this page follows from that one sentence.
@@ -106,6 +106,21 @@ for their subscription, even though no allowance number changed. Treat it as a
 reduction and give the same notice. This is the case most likely to be missed,
 because it is an admin toggle rather than a plan edit — for example enabling
 metering on Ollama Cloud, which is unmetered by default today.
+
+## Price change: what a paying customer is told (decided 2026-12-25, email NOT built)
+
+1. Nothing renews by itself. No job charges anyone: a customer pays again at checkout, at the price active then
+   ([payment guide](../04-backend/service-guide-payment.md#renewal-is-by-hand)). No text may say or imply "we will charge you".
+2. A customer with a paid term is emailed before it ends: today's price, the new price, the end date, the new monthly credit,
+   and that nothing is taken unless they pay. The private money limit is never mentioned.
+3. Only a paid term gets it. Administrator grants and migrated accounts pay nothing and get no email.
+4. It is owned by auth-service (it has the address, the language, the pinned price version and the templates). Required shape:
+   - settings `billing.priceChangeNotice.enabled` (default `false`) and `billing.priceChangeNotice.daysBeforeEnd` (default 14, 1 to 60);
+   - recipients: active assignment, grant type `PAID_SUBSCRIPTION`, end date within the window, and the pinned version's price
+     differs from the active price of the same plan and term;
+   - once per subscription and end date: a unique row `(sourceSubscriptionId, periodEnd)` written before sending, kept as the audit
+     record with old price, new price, language, sent time and outcome;
+   - transactional (about the customer's own term), so no marketing opt-out applies; English when the language is unknown.
 
 ## Communications checklist
 

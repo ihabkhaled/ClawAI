@@ -37,12 +37,12 @@ export const ES_PUBLIC_COMMERCE_POLICY_CONTENT: PublicCommercePolicyLocaleConten
         {
           id: 'cancel',
           title: 'Cancela cuando quieras desde tu cuenta',
-          body: 'Puedes cancelar una suscripción de pago en cualquier momento desde la configuración de facturación de tu cuenta. La cancelación detiene la renovación de la suscripción, por lo que no se te cobra el siguiente periodo de facturación. No necesitas escribir a nadie ni dar un motivo para cancelar.',
+          body: 'Los planes de pago no se renuevan solos: nunca volvemos a cobrarte por nuestra cuenta. Puedes cancelar una suscripción de pago en cualquier momento desde la configuración de facturación, sin escribir a nadie ni dar un motivo.',
         },
         {
           id: 'access-after-cancel',
           title: 'El acceso continúa hasta el final del periodo pagado',
-          body: 'Después de cancelar, el plan sigue activo hasta el final del periodo que ya pagaste, ya sea un mes o un plazo más largo. Tus funciones de pago siguen disponibles hasta esa fecha y después la suscripción termina en lugar de renovarse y volver a cobrarte.',
+          body: 'El plan sigue activo hasta el final del periodo que ya pagaste, sea un mes o un plazo más largo, también después de cancelar. Las funciones de pago siguen disponibles hasta esa fecha. Para continuar después, vuelves a pagar en la caja, al precio que se muestre entonces.',
         },
         {
           id: 'refunds',

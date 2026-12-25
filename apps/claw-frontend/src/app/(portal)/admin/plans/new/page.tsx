@@ -13,7 +13,7 @@ export default function NewPlanPage(): ReactElement {
     t,
     user,
     form,
-    paygCreditPreview,
+    shareEconomics,
     deepResearchSizeFacts,
     isSubmitting,
     submitError,
@@ -35,7 +35,7 @@ export default function NewPlanPage(): ReactElement {
         state={form.state}
         fieldErrors={form.fieldErrors}
         setField={form.setField}
-        paygCreditPreview={paygCreditPreview}
+        shareEconomics={shareEconomics}
         deepResearchSizeFacts={deepResearchSizeFacts}
         onSubmit={onSubmit}
         onCancel={onCancel}

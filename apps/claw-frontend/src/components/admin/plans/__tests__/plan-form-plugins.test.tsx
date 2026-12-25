@@ -9,7 +9,7 @@ function makeProps(overrides: Partial<PlanFormProps> = {}): PlanFormProps {
   return {
     state: { ...PLAN_FORM_DEFAULTS, name: 'Free', slug: 'free' },
     fieldErrors: {},
-    paygCreditPreview: null,
+    shareEconomics: null,
     setField: vi.fn(),
     onSubmit: vi.fn(),
     onCancel: vi.fn(),

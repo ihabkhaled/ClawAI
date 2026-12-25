@@ -40,6 +40,12 @@ export const videoProjectDe: VideoProjectLocaleTranslation = {
     failed: 'Fehlgeschlagen',
     skipped: 'Nicht nötig',
   },
+  notices: {
+    voiceNotInFreeVideo:
+      'Ein kostenloses Video hat keine Sprecherstimme. In einem bezahlten Tarif kann es vertont werden.',
+    voiceNotMade:
+      'Dieses Video hat keine Stimme: Sie konnte nicht erstellt werden. Du kannst das Video erneut anfordern.',
+  },
   shots: {
     heading: 'Szenen',
     shot: 'Szene {number}',

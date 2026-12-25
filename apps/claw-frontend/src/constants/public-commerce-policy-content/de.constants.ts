@@ -37,12 +37,12 @@ export const DE_PUBLIC_COMMERCE_POLICY_CONTENT: PublicCommercePolicyLocaleConten
         {
           id: 'cancel',
           title: 'Jederzeit im Konto kündigen',
-          body: 'Sie können ein kostenpflichtiges Abonnement jederzeit in den Abrechnungseinstellungen Ihres Kontos kündigen. Die Kündigung beendet die Verlängerung des Abonnements, sodass Ihnen der nächste Abrechnungszeitraum nicht berechnet wird. Sie müssen dafür niemandem schreiben und keinen Grund angeben.',
+          body: 'Bezahlte Tarife werden nicht automatisch verlängert: Wir buchen von uns aus nie erneut ab. Sie können ein kostenpflichtiges Abonnement jederzeit in den Abrechnungseinstellungen Ihres Kontos kündigen, ohne jemandem zu schreiben oder einen Grund anzugeben.',
         },
         {
           id: 'access-after-cancel',
           title: 'Der Zugang bleibt bis zum Ende des bezahlten Zeitraums',
-          body: 'Nach der Kündigung bleibt der Tarif bis zum Ende des bereits bezahlten Zeitraums aktiv, ob das ein Monat oder eine längere Laufzeit ist. Ihre kostenpflichtigen Funktionen bleiben bis zu diesem Datum verfügbar, danach endet das Abonnement, statt sich zu verlängern und erneut abzurechnen.',
+          body: 'Ein Tarif bleibt bis zum Ende des bereits bezahlten Zeitraums aktiv, ob Monat oder längere Laufzeit, auch nach einer Kündigung. Ihre kostenpflichtigen Funktionen bleiben bis dahin verfügbar. Um danach weiterzumachen, bezahlen Sie erneut an der Kasse zum dann angezeigten Preis.',
         },
         {
           id: 'refunds',

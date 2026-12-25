@@ -111,3 +111,11 @@ are `BidiPlainText`, one direction per line. The same holds for the run details,
 Test: `components/chat/__tests__/research-transcript-panel.test.tsx`.
 
 Lists inside a sentence use the language's own separators (`formatLocalList`, `Intl.ListFormat`), not a Latin comma.
+
+## Money and progress bars (2026-12-25)
+
+- `utilities/bidi-amount.utility.ts` (`isolateBidiAmount`) keeps a signed or Arabic-formatted amount in reading
+  order with Unicode isolates. `formatMicroUsd`, `formatMicroUsdDelta`, `formatMinorAmount` and the billing
+  dashboard formatter go through it. A new money formatter must too. The display-currency formatter
+  (`useMoneyFormatter`, unsigned prices) is not covered.
+- `components/ui/progress.tsx` mirrors itself in RTL (`rtl:-scale-x-100`). A caller must not add its own flip.

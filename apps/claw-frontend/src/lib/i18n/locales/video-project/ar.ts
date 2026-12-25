@@ -40,6 +40,10 @@ export const videoProjectAr: VideoProjectLocaleTranslation = {
     failed: 'فشل',
     skipped: 'غير مطلوب',
   },
+  notices: {
+    voiceNotInFreeVideo: 'الفيديو المجاني بلا صوت. يمكن إضافة التعليق الصوتي في الخطط المدفوعة.',
+    voiceNotMade: 'هذا الفيديو بلا صوت لأنه تعذّر تسجيله. يمكنك طلب الفيديو مرة أخرى.',
+  },
   shots: {
     heading: 'المشاهد',
     shot: 'المشهد {number}',

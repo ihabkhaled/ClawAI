@@ -14,6 +14,7 @@ import type {
   UsageWindow,
 } from '@/types/billing.types';
 import type { TranslateFunction } from '@/types/i18n.types';
+import type { PlanTerms } from '@/types/plan.types';
 
 export type BillingStatusBannerProps = {
   subscription: CurrentSubscription | null;
@@ -28,6 +29,8 @@ export type BillingErrorBannerProps = {
 
 export type SubscriptionSummaryCardProps = {
   subscription: CurrentSubscription | null;
+  /** Plan held without a subscription (an administrator gave it); null for the free state. */
+  assignedPlanName: string | null;
   onCancel: () => void;
   onResume: () => void;
   onEndNow: () => void;
@@ -46,6 +49,10 @@ export type BillingIntervalToggleProps = {
 export type PlanComparisonGridProps = {
   plans: BillingPlan[];
   subscription: CurrentSubscription | null;
+  assignedPlanSlug: string | null;
+  /** The plan the user is on per auth, the default plan included. */
+  ownPlanSlug: string | null;
+  planTerms: PlanTerms | null;
   interval: BillingInterval;
   onSelect: (plan: BillingPlan) => void;
   pendingPlanId: string | null;
@@ -56,6 +63,11 @@ export type BillingPlanCardProps = {
   plan: BillingPlan;
   interval: BillingInterval;
   isCurrent: boolean;
+  /**
+   * Set only on the user's own plan: the monthly credit in force in micro-USD, or `null` when it is
+   * not known. Absent means another plan, which shows what its active price gives.
+   */
+  heldCreditMicroUsd?: number | null;
   onSelect: (plan: BillingPlan) => void;
   isPending: boolean;
   t: TranslateFunction;

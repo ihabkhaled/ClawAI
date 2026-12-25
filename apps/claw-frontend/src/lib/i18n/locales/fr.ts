@@ -2779,7 +2779,10 @@ export const fr: TranslationDictionary = {
     userSubscriptionPeriodLengthLabel: 'Période de facturation',
     userSubscriptionNoPeriodLength: 'Aucun abonnement',
     userSubscriptionPeriodLengthValue: '{months} mois',
-    userSubscriptionNextRenewalLabel: 'Prochain paiement',
+    userSubscriptionNextRenewalLabel: 'Payé jusqu’au',
+    userPlanTermsVersion: 'Version de prix',
+    userPlanTermsCredit: 'Crédit chaque mois',
+    userPlanTermsCostLimit: 'Plafond de dépense chaque mois',
     userSubscriptionWillNotRenew: 'Ne sera pas renouvelé',
     userSubscriptionWillNotRenewDescription: 'Aucun prélèvement n’est prévu pour ce compte.',
     userSubscriptionPlanHeading: 'Forfait, attribution et essai',
@@ -5395,6 +5398,7 @@ export const fr: TranslationDictionary = {
     defaultBadge: 'Par défaut',
     privateBadge: 'Privé',
     statusActive: 'Actif',
+    priceEffectiveFrom: 'En vigueur depuis',
     statusInactive: 'Inactif',
     activate: 'Activer',
     deactivate: 'Désactiver',
@@ -5432,10 +5436,23 @@ export const fr: TranslationDictionary = {
       monthlyFairUseCeiling: 'Plafond mensuel d’usage raisonnable (micro-USD)',
       monthlyFairUseCeilingHelp:
         'Plafond mensuel des dépenses réelles auprès des fournisseurs d’IA pour un utilisateur de ce forfait, en micro-USD (1 000 000 = 1,00 $). L’utilisateur qui l’atteint est bloqué jusqu’au mois suivant, même s’il lui reste des jetons. Laisser vide pour aucun plafond. Ce n’est pas le crédit connecteurs : celui-ci se définit ci-dessous comme une part du prix.',
-      paygCreditPercent: 'Taux de crédit connecteurs (points de base)',
+      paygCreditPercent: 'Part du prix mensuel en crédit (%)',
       paygCreditPercentHelp:
-        'Part du prix mensuel de ce forfait convertie en crédit connecteurs. 3000 = 30 %. Un forfait à 0 $ n’accorde aucun crédit, quel que soit le taux.',
-      paygCreditPercentPreview: '≈ {credit} par mois pour {price}',
+        'La part du prix mensuel qui devient du crédit connecteurs chaque mois, quelle que soit la durée. Un forfait à 0 $ n’accorde aucun crédit.',
+      costLimitPercent: 'Part du prix mensuel en plafond de dépense (%)',
+      costLimitPercentHelp:
+        'Le maximum que la plateforme dépense chez les fournisseurs pour cet utilisateur chaque mois, en part du prix mensuel. Laissez vide pour utiliser le plafond fixe ci-dessous. Les clients ne le voient jamais.',
+      shareInvalid: 'Saisissez un pourcentage de 0 à 100 avec deux décimales au plus.',
+      shareSumInvalid:
+        'Le crédit et le plafond de dépense ne peuvent pas dépasser 100 % à eux deux.',
+      sharePreview:
+        'À {price} par mois : {credit} de crédit et {limit} de plafond de dépense chaque mois.',
+      shareNoLimit: 'aucun',
+      shareKeepMonthly: 'Ce qui reste à usage complet, paiement mensuel : {amount} par mois.',
+      shareKeepYearly: 'Ce qui reste à usage complet, paiement annuel : {amount} par mois.',
+      shareBeforeCosts: 'Avant frais de carte et coûts de serveur.',
+      shareLossWarning:
+        'Ce forfait perdrait de l’argent si un client utilise tout. Baissez une part ou augmentez le prix.',
       monthlyConnectorCredit: 'Crédit connecteurs mensuel (micro-USD)',
       monthlyConnectorCreditHelp:
         'Allocation en dollars pour les connecteurs cloud payants, en micro-USD (1 000 000 = 1,00 $). 0 désactive les connecteurs payants sur ce forfait. Ce montant est affiché aux utilisateurs.',
@@ -6008,6 +6025,8 @@ export const fr: TranslationDictionary = {
       CREDIT_PACKAGE_NOT_FOUND: 'Ce pack de crédit n’existe plus.',
       CREDIT_PACKAGE_INACTIVE: 'Ce pack de crédit n’est plus proposé.',
       CREDIT_ADJUSTMENT_REASON_REQUIRED: 'Un motif est requis pour un ajustement manuel de crédit.',
+      SUBSCRIPTION_ALREADY_ACTIVE:
+        "Vous avez déjà un forfait. Il reste actif jusqu'à sa date de fin. Changez de forfait maintenant ou achetez de nouveau après cette date.",
       PLAN_NOT_PURCHASABLE: "Ce forfait n'est pas disponible à l'achat.",
       PAYMENT_NOT_VERIFIED:
         "Le paiement n'a pas pu être vérifié. Aucun montant ne vous a été débité.",
@@ -6062,9 +6081,9 @@ export const fr: TranslationDictionary = {
     },
     banner: {
       pastDueTitle: 'Votre dernier paiement n’a pas abouti',
-      pastDueDescription: 'Mettez à jour votre moyen de paiement pour garder votre forfait actif.',
+      pastDueDescription: 'Payez à nouveau votre forfait pour le garder actif.',
       pastDueWithGrace:
-        'Votre forfait reste actif jusqu’au {date}. Mettez à jour votre moyen de paiement d’ici là.',
+        'Votre forfait reste actif jusqu’au {date}. Payez à nouveau avant cette date.',
       suspendedTitle: 'Votre abonnement est suspendu',
       suspendedDescription:
         'Les fonctionnalités payantes sont indisponibles tant que la facturation n’est pas régularisée.',
@@ -6081,7 +6100,7 @@ export const fr: TranslationDictionary = {
       freeDescription:
         'Vous êtes sur le forfait gratuit. Choisissez un forfait payant ci-dessous pour relever vos limites.',
       price: 'Prix',
-      renewsOn: 'Renouvellement le',
+      renewsOn: 'Payé jusqu’au',
     },
     status: {
       PENDING: 'En attente',

@@ -33,6 +33,7 @@ export function BillingPlanCard({
   plan,
   interval,
   isCurrent,
+  heldCreditMicroUsd,
   onSelect,
   isPending,
   t,
@@ -44,10 +45,14 @@ export function BillingPlanCard({
   // charge comes from the server's own quote, never from anything here.
   const localizedPrice = useLocalizedMoney(price?.amountMinor ?? 0, price?.currency ?? 'USD');
   const localizedSaving = useLocalizedMoney(savingMinor, price?.currency ?? 'USD');
-  const creditMicroUsd = monthlyCreditFromPlan(
-    findPlanPrice(plan, BillingInterval.MONTHLY)?.amountMinor ?? 0,
-    plan.paygCreditPercentBps ?? 0,
-  );
+  // The user's own plan shows what their price version grants, never what today's price would.
+  const isOwnPlan = heldCreditMicroUsd !== undefined;
+  const creditMicroUsd = isOwnPlan
+    ? (heldCreditMicroUsd ?? 0)
+    : monthlyCreditFromPlan(
+        findPlanPrice(plan, BillingInterval.MONTHLY)?.amountMinor ?? 0,
+        plan.paygCreditPercentBps ?? 0,
+      );
   const creditRatePercent = formatCreditRatePercent(plan.paygCreditPercentBps ?? 0);
   // PRECISE_USAGE, not the COMMERCIAL_PRICE the price above uses. A price may
   // round to whatever reads naturally; an allowance is a promise, and rounding
@@ -124,9 +129,11 @@ export function BillingPlanCard({
                 )}
               </p>
             )}
-            <p className="text-muted-foreground text-xs">
-              {t('marketing.pricing.paygCreditRate', { percent: creditRatePercent })}
-            </p>
+            {isOwnPlan ? null : (
+              <p className="text-muted-foreground text-xs">
+                {t('marketing.pricing.paygCreditRate', { percent: creditRatePercent })}
+              </p>
+            )}
           </div>
         ) : null}
 

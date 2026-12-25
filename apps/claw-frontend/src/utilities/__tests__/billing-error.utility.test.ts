@@ -7,6 +7,7 @@ const t = (key: string): string => `translated:${key}`;
 
 describe('resolveBillingErrorMessage', () => {
   it.each([
+    'SUBSCRIPTION_ALREADY_ACTIVE',
     'PLAN_NOT_PURCHASABLE',
     'PAYMENT_NOT_VERIFIED',
     'PAYMENT_METHOD_UNAVAILABLE',

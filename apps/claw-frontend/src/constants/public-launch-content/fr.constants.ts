@@ -71,7 +71,7 @@ export const FR_PUBLIC_LAUNCH_PAGES: PublicLaunchCorePageDictionary = {
       {
         id: 'catalog',
         title: 'Sept points de départ, du gratuit au gros volume',
-        body: 'Le catalogue de base comprend les forfaits Free, Starter, Plus, Pro, Team, Scale et Unlimited. Les prix mensuels vont de zéro à deux cents dollars américains, et les prix annuels correspondent à dix mensualités lorsque la facturation annuelle est proposée. Le service de paiement détermine côté serveur le prix actif immuable avant de créer un paiement hébergé.',
+        body: 'Le catalogue de base comprend les forfaits Free, Starter, Plus, Pro, Team, Scale et Unlimited. Les cartes des forfaits affichent les prix mensuels et longue durée en vigueur, lus dans le catalogue en direct. Le service de paiement détermine côté serveur le prix actif immuable avant de créer un paiement hébergé.',
       },
       {
         id: 'allowances',

@@ -40,6 +40,11 @@ export const videoProjectRu: VideoProjectLocaleTranslation = {
     failed: 'Не удалось',
     skipped: 'Не нужно',
   },
+  notices: {
+    voiceNotInFreeVideo: 'В бесплатном видео нет озвучки. На платном тарифе её можно добавить.',
+    voiceNotMade:
+      'В этом видео нет голоса: создать его не удалось. Вы можете запросить видео ещё раз.',
+  },
   shots: {
     heading: 'Сцены',
     shot: 'Сцена {number}',

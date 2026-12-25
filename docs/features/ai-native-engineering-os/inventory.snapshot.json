@@ -11709,7 +11709,7 @@
           "file": "rules/46-token-quota-enforcement-and-window-integrity.md"
         },
         {
-          "bytes": 3588,
+          "bytes": 4442,
           "file": "rules/47-client-bundle-weight-and-barrel-boundaries.md"
         },
         {
@@ -12417,7 +12417,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6512
+        "value": 6526
       },
       "localeCount": 13,
       "locales": [
@@ -15773,7 +15773,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1557
+        "testFiles": 1569
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -16914,7 +16914,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5496,
+    "totalTestFiles": 5508,
     "workspaceCount": 36
   }
 }

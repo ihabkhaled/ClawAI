@@ -5,6 +5,7 @@ import { VideoProjectCard } from '@/components/video-project/video-project-card'
 import {
   VideoProjectErrorCode,
   VideoProjectKind,
+  VideoProjectNotice,
   VideoProjectStatus,
   VideoProjectStepKey,
   VideoProjectStepStatus,
@@ -266,5 +267,23 @@ describe('VideoProjectCard', () => {
     );
     expect(screen.getByRole('status').textContent).toContain('Getting your video ready');
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('VideoProjectCard voice notice', () => {
+  it.each(Object.values(VideoProjectNotice))(
+    'says in words why there is no voice: %s',
+    (notice) => {
+      const done = project({ status: VideoProjectStatus.COMPLETED, notice });
+      render(<VideoProjectCard project={done} actions={actions} />);
+      const text = screen.getByTestId('video-project-notice').textContent;
+      expect(text).toBe(translate(`videoProject.notices.${notice}`));
+      expect(text).not.toContain('MISSING');
+    },
+  );
+
+  it('shows no notice for a video that has what was asked', () => {
+    render(<VideoProjectCard project={project()} actions={actions} />);
+    expect(screen.queryByTestId('video-project-notice')).toBeNull();
   });
 });

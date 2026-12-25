@@ -46,6 +46,7 @@ export type VideoProjectWire = {
   queuePosition?: number | null;
   price?: VideoProjectPriceWire | null;
   errorCode?: string | null;
+  notice?: string | null;
   refund?: VideoProjectRefundWire | null;
   final?: VideoProjectFinalWire | null;
   captionsLanguage?: string | null;

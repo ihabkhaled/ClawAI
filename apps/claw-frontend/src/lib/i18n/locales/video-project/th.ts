@@ -40,6 +40,10 @@ export const videoProjectTh: VideoProjectLocaleTranslation = {
     failed: 'ล้มเหลว',
     skipped: 'ไม่จำเป็น',
   },
+  notices: {
+    voiceNotInFreeVideo: 'วิดีโอฟรีไม่มีเสียงบรรยาย แพ็กเกจแบบชำระเงินสามารถเพิ่มเสียงบรรยายได้',
+    voiceNotMade: 'วิดีโอนี้ไม่มีเสียง เพราะสร้างเสียงไม่สำเร็จ คุณขอวิดีโออีกครั้งได้',
+  },
   shots: {
     heading: 'ฉาก',
     shot: 'ฉากที่ {number}',

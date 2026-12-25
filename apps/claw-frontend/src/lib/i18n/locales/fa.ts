@@ -2700,7 +2700,10 @@ export const fa: TranslationDictionary = {
     userSubscriptionPeriodLengthLabel: 'دورهٔ صورت‌حساب',
     userSubscriptionNoPeriodLength: 'بدون اشتراک',
     userSubscriptionPeriodLengthValue: '{months} ماه',
-    userSubscriptionNextRenewalLabel: 'پرداخت بعدی',
+    userSubscriptionNextRenewalLabel: 'پرداخت‌شده تا',
+    userPlanTermsVersion: 'نسخهٔ قیمت',
+    userPlanTermsCredit: 'اعتبار هر ماه',
+    userPlanTermsCostLimit: 'سقف هزینهٔ هر ماه',
     userSubscriptionWillNotRenew: 'تمدید نخواهد شد',
     userSubscriptionWillNotRenewDescription: 'هیچ برداشت دیگری برای این حساب برنامه‌ریزی نشده است.',
     userSubscriptionPlanHeading: 'طرح، اعطا و دورهٔ آزمایشی',
@@ -5277,6 +5280,7 @@ export const fa: TranslationDictionary = {
     defaultBadge: 'پیش فرض',
     privateBadge: 'خصوصی',
     statusActive: 'فعال',
+    priceEffectiveFrom: 'معتبر از',
     statusInactive: 'غیر فعال',
     activate: 'فعال کنید',
     deactivate: 'غیر فعال کردن',
@@ -5314,10 +5318,21 @@ export const fa: TranslationDictionary = {
       monthlyFairUseCeiling: 'سقف ماهانهٔ استفادهٔ منصفانه (میکرو‌دلار)',
       monthlyFairUseCeilingHelp:
         'سقف ماهانهٔ هزینهٔ واقعی ارائه‌دهندگان هوش مصنوعی برای هر کاربر این طرح، به میکرو‌دلار (۱٬۰۰۰٬۰۰۰ = ۱٫۰۰ دلار). کاربری که به آن برسد تا ماه بعد متوقف می‌شود، حتی اگر توکن باقی داشته باشد. برای نداشتن سقف خالی بگذارید. این اعتبار رابط‌ها نیست؛ آن در پایین به‌صورت سهمی از قیمت تعیین می‌شود.',
-      paygCreditPercent: 'نرخ اعتبار رابط‌ها (پایهٔ نقطه)',
+      paygCreditPercent: 'سهم اعتبار از قیمت ماهانه (%)',
       paygCreditPercentHelp:
-        'سهمی از قیمت ماهانهٔ این پلن که به اعتبار رابط تبدیل می‌شود. ۳۰۰۰ = ۳۰٪. پلن رایگان با هر نرخی اعتباری نمی‌دهد.',
-      paygCreditPercentPreview: '≈ {credit} در ماه با {price}',
+        'بخشی از قیمت ماهانه که هر ماه، در همهٔ دوره‌ها، به اعتبار رابط تبدیل می‌شود. پلن با قیمت ۰ دلار اعتباری نمی‌دهد.',
+      costLimitPercent: 'سهم سقف هزینه از قیمت ماهانه (%)',
+      costLimitPercentHelp:
+        'بیشترین مبلغی که پلتفرم هر ماه برای این کاربر به ارائه‌دهندگان می‌پردازد، به‌صورت سهمی از قیمت ماهانه. برای استفاده از سقف ثابت پایین خالی بگذارید. مشتریان هرگز آن را نمی‌بینند.',
+      shareInvalid: 'درصدی از ۰ تا ۱۰۰ با حداکثر دو رقم اعشار وارد کنید.',
+      shareSumInvalid: 'اعتبار و سقف هزینه روی هم نمی‌توانند بیش از ۱۰۰٪ باشند.',
+      sharePreview: 'با قیمت ماهانهٔ {price}: هر ماه {credit} اعتبار و {limit} سقف هزینه.',
+      shareNoLimit: 'بدون سقف',
+      shareKeepMonthly: 'باقی‌مانده برای ما در استفادهٔ کامل با پرداخت ماهانه: ماهی {amount}.',
+      shareKeepYearly: 'باقی‌مانده برای ما در استفادهٔ کامل با پرداخت سالانه: ماهی {amount}.',
+      shareBeforeCosts: 'پیش از کارمزد کارت و هزینه‌های سرور.',
+      shareLossWarning:
+        'اگر مشتری همه‌چیز را مصرف کند این پلن ضرر می‌دهد. یکی از سهم‌ها را کم یا قیمت را زیاد کنید.',
       monthlyConnectorCredit: 'اعتبار ماهانهٔ رابط‌ها (میکرو‌دلار)',
       monthlyConnectorCreditHelp:
         'سهمیهٔ دلاری برای رابط‌های ابری پولی، به میکرو‌دلار (۱٬۰۰۰٬۰۰۰ = ۱٫۰۰ دلار). مقدار ۰ رابط‌های پولی را در این پلن غیرفعال می‌کند. این عدد به کاربران نمایش داده می‌شود.',
@@ -5881,6 +5896,8 @@ export const fa: TranslationDictionary = {
       CREDIT_PACKAGE_NOT_FOUND: 'این بستهٔ اعتبار دیگر وجود ندارد.',
       CREDIT_PACKAGE_INACTIVE: 'این بستهٔ اعتبار دیگر عرضه نمی‌شود.',
       CREDIT_ADJUSTMENT_REASON_REQUIRED: 'برای اصلاح دستی اعتبار، ذکر دلیل الزامی است.',
+      SUBSCRIPTION_ALREADY_ACTIVE:
+        'شما از قبل یک طرح دارید. این طرح تا تاریخ پایان خود فعال است. اکنون طرح خود را تغییر دهید یا پس از آن تاریخ دوباره خرید کنید.',
       PLAN_NOT_PURCHASABLE: 'این طرح برای خرید در دسترس نیست.',
       PAYMENT_NOT_VERIFIED: 'پرداخت تأیید نشد.شما اتهامی دریافت نکرده اید.',
       PAYMENT_METHOD_UNAVAILABLE:
@@ -5933,8 +5950,8 @@ export const fa: TranslationDictionary = {
     },
     banner: {
       pastDueTitle: 'آخرین پرداخت شما انجام نشد',
-      pastDueDescription: 'روش پرداخت خود را به‌روزرسانی کنید تا طرحتان فعال بماند.',
-      pastDueWithGrace: 'طرح شما تا {date} فعال می ماند.قبل از آن روش پرداخت خود را به روز کنید.',
+      pastDueDescription: 'برای فعال ماندن طرح، دوباره هزینهٔ آن را بپردازید.',
+      pastDueWithGrace: 'طرح شما تا {date} فعال می‌ماند. پیش از آن دوباره پرداخت کنید.',
       suspendedTitle: 'اشتراک شما به حالت تعلیق درآمده است',
       suspendedDescription: 'تا زمانی که صورت‌حساب حل نشود، ویژگی‌های پولی در دسترس نیستند.',
       incompleteTitle: 'پرداخت شما همچنان در حال تایید است',
@@ -5949,7 +5966,7 @@ export const fa: TranslationDictionary = {
       freeDescription:
         'شما در طرح رایگان هستید.برای افزایش محدودیت‌های خود، طرح پولی زیر را انتخاب کنید.',
       price: 'قیمت',
-      renewsOn: 'تمدید می شود',
+      renewsOn: 'پرداخت‌شده تا',
     },
     status: {
       PENDING: 'در انتظار',

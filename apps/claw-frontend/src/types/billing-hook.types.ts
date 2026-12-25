@@ -12,6 +12,7 @@ import type {
 } from '@/types/billing.types';
 import type { UseCreditPageReturn } from '@/types/credit-hook.types';
 import type { TranslateFunction } from '@/types/i18n.types';
+import type { EntitlementPlan, PlanTerms } from '@/types/plan.types';
 
 export type UseBillingPlansReturn = {
   plans: BillingPlan[];
@@ -154,6 +155,9 @@ export type UseBillingViewStateReturn = {
 };
 
 export type UseBillingPageReturn = {
+  assignedPlan: EntitlementPlan | null;
+  ownPlanSlug: string | null;
+  planTerms: PlanTerms | null;
   subscription: UseCurrentSubscriptionReturn;
   usage: UseBillingUsageReturn;
   invoices: UseBillingInvoicesReturn;

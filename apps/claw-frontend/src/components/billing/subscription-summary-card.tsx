@@ -12,6 +12,7 @@ import { formatDateTimeSafe } from '@/utilities/date.utility';
 
 export function SubscriptionSummaryCard({
   subscription,
+  assignedPlanName,
   onCancel,
   onResume,
   onEndNow,
@@ -23,6 +24,18 @@ export function SubscriptionSummaryCard({
   // Localized from the subscription's canonical amount. What the gateway will
   // actually charge on renewal is the server's business, not this card's.
   const formatMoney = useMoneyFormatter();
+
+  // A plan given by an administrator has nothing to cancel, renew or buy.
+  if (subscription === null && assignedPlanName !== null) {
+    return (
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
+          <CardTitle className="text-lg">{assignedPlanName}</CardTitle>
+          <Badge>{t('billing.plans.current')}</Badge>
+        </CardHeader>
+      </Card>
+    );
+  }
 
   // No subscription is a normal state, not an error: it is what every free
   // account looks like.

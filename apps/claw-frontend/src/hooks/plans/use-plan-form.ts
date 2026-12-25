@@ -17,6 +17,7 @@ import type {
 } from '@/types';
 import { microUsdToUsdInput } from '@/utilities/micro-usd-input.utility';
 import { fileCapToInput, resetFileCaps } from '@/utilities/plan-file-cap.utility';
+import { bpsToPercentText, percentTextToBps } from '@/utilities/plan-share.utility';
 
 const numToStr = (value: number | null): string => (value === null ? '' : String(value));
 
@@ -32,7 +33,9 @@ const fromPlan = (plan: PlanView): PlanFormState => ({
   weeklyTokenQuota: numToStr(plan.weeklyTokenQuota),
   monthlyTokenQuota: numToStr(plan.monthlyTokenQuota),
   monthlyProviderCostCeilingMicroUsd: numToStr(plan.monthlyProviderCostCeilingMicroUsd),
-  paygCreditPercentBps: String(plan.paygCreditPercentBps),
+  creditSharePercent: bpsToPercentText(plan.paygCreditPercentBps),
+  costLimitSharePercent:
+    plan.costLimitPercentBps === undefined ? null : bpsToPercentText(plan.costLimitPercentBps),
   maxChatsPerDay: numToStr(plan.maxChatsPerDay),
   maxMessagesPerDay: numToStr(plan.maxMessagesPerDay),
   maxWorkspaceConnections: numToStr(plan.maxWorkspaceConnections),
@@ -95,7 +98,10 @@ const buildPayload = (state: PlanFormState): Record<string, unknown> => ({
   weeklyTokenQuota: state.weeklyTokenQuota,
   monthlyTokenQuota: state.monthlyTokenQuota,
   monthlyProviderCostCeilingMicroUsd: state.monthlyProviderCostCeilingMicroUsd,
-  paygCreditPercentBps: state.paygCreditPercentBps,
+  paygCreditPercentBps: percentTextToBps(state.creditSharePercent),
+  ...(state.costLimitSharePercent === null
+    ? {}
+    : { costLimitPercentBps: percentTextToBps(state.costLimitSharePercent) }),
   maxChatsPerDay: state.maxChatsPerDay,
   maxMessagesPerDay: state.maxMessagesPerDay,
   maxWorkspaceConnections: state.maxWorkspaceConnections,

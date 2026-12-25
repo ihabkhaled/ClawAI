@@ -2741,7 +2741,10 @@ export const ru: TranslationDictionary = {
     userSubscriptionPeriodLengthLabel: 'Расчётный период',
     userSubscriptionNoPeriodLength: 'Нет подписки',
     userSubscriptionPeriodLengthValue: '{months} мес.',
-    userSubscriptionNextRenewalLabel: 'Следующий платёж',
+    userSubscriptionNextRenewalLabel: 'Оплачено до',
+    userPlanTermsVersion: 'Версия цены',
+    userPlanTermsCredit: 'Кредит в месяц',
+    userPlanTermsCostLimit: 'Лимит расходов в месяц',
     userSubscriptionWillNotRenew: 'Не будет продлена',
     userSubscriptionWillNotRenewDescription:
       'Дальнейших списаний по этой учётной записи не запланировано.',
@@ -5335,6 +5338,7 @@ export const ru: TranslationDictionary = {
     defaultBadge: 'По умолчанию',
     privateBadge: 'Приватный',
     statusActive: 'Активен',
+    priceEffectiveFrom: 'Действует с',
     statusInactive: 'Неактивен',
     activate: 'Активировать',
     deactivate: 'Деактивировать',
@@ -5372,10 +5376,22 @@ export const ru: TranslationDictionary = {
       monthlyFairUseCeiling: 'Месячный предел добросовестного использования (микро-USD)',
       monthlyFairUseCeilingHelp:
         'Месячный предел реальных расходов на провайдеров ИИ для одного пользователя этого тарифа, в микро-USD (1 000 000 = $1,00). Достигнув его, пользователь блокируется до следующего месяца, даже если токены остались. Оставьте пустым, чтобы предела не было. Это не кредит коннекторов — он задаётся ниже как доля от цены.',
-      paygCreditPercent: 'Ставка кредита коннекторов (базисные пункты)',
+      paygCreditPercent: 'Доля кредита от месячной цены (%)',
       paygCreditPercentHelp:
-        'Доля месячной цены тарифа, которая превращается в кредит коннекторов. 3000 = 30%. Тариф за $0 не даёт кредита при любой ставке.',
-      paygCreditPercentPreview: '≈ {credit} в месяц при {price}',
+        'Часть месячной цены, которая каждый месяц становится кредитом коннекторов при любом сроке оплаты. Тариф за 0 $ кредита не даёт.',
+      costLimitPercent: 'Доля лимита расходов от месячной цены (%)',
+      costLimitPercentHelp:
+        'Максимум, который платформа тратит на провайдеров для этого пользователя в месяц, как доля месячной цены. Оставьте пустым, чтобы действовал фиксированный потолок ниже. Клиенты его не видят.',
+      shareInvalid: 'Введите процент от 0 до 100 не более чем с двумя знаками после запятой.',
+      shareSumInvalid: 'Кредит и лимит расходов вместе не могут превышать 100 %.',
+      sharePreview:
+        'При цене {price} в месяц: ежемесячно кредит {credit} и лимит расходов {limit}.',
+      shareNoLimit: 'нет',
+      shareKeepMonthly: 'Остаётся при полном использовании и помесячной оплате: {amount} в месяц.',
+      shareKeepYearly: 'Остаётся при полном использовании и годовой оплате: {amount} в месяц.',
+      shareBeforeCosts: 'До комиссий за карту и расходов на серверы.',
+      shareLossWarning:
+        'Если клиент использует всё, этот тариф принесёт убыток. Уменьшите долю или поднимите цену.',
       monthlyConnectorCredit: 'Месячный кредит коннекторов (микро-USD)',
       monthlyConnectorCreditHelp:
         'Долларовый лимит для платных облачных коннекторов, в микро-USD (1 000 000 = $1,00). 0 отключает платные коннекторы на этом тарифе. Это значение видно пользователям.',
@@ -5942,6 +5958,8 @@ export const ru: TranslationDictionary = {
       CREDIT_PACKAGE_INACTIVE: 'Этот пакет кредита больше не продаётся.',
       CREDIT_ADJUSTMENT_REASON_REQUIRED:
         'Для ручной корректировки кредита требуется указать причину.',
+      SUBSCRIPTION_ALREADY_ACTIVE:
+        'У вас уже есть тариф. Он действует до даты окончания. Смените тариф сейчас или купите снова после этой даты.',
       PLAN_NOT_PURCHASABLE: 'Этот тариф сейчас недоступен для покупки.',
       PAYMENT_NOT_VERIFIED: 'Не удалось подтвердить платёж. Средства с вас не списывались.',
       PAYMENT_METHOD_UNAVAILABLE:
@@ -5994,8 +6012,8 @@ export const ru: TranslationDictionary = {
     },
     banner: {
       pastDueTitle: 'Последний платёж не прошёл',
-      pastDueDescription: 'Обновите способ оплаты, чтобы тариф остался активным.',
-      pastDueWithGrace: 'Тариф остаётся активным до {date}. Обновите способ оплаты до этой даты.',
+      pastDueDescription: 'Оплатите тариф снова, чтобы он остался активным.',
+      pastDueWithGrace: 'Тариф остаётся активным до {date}. Оплатите снова до этой даты.',
       suspendedTitle: 'Подписка приостановлена',
       suspendedDescription: 'Платные возможности недоступны, пока не решён вопрос с оплатой.',
       incompleteTitle: 'Платёж ещё подтверждается',
@@ -6011,7 +6029,7 @@ export const ru: TranslationDictionary = {
       freeDescription:
         'Вы на бесплатном тарифе. Выберите платный тариф ниже, чтобы поднять лимиты.',
       price: 'Стоимость',
-      renewsOn: 'Продление',
+      renewsOn: 'Оплачено до',
     },
     status: {
       PENDING: 'Ожидает',

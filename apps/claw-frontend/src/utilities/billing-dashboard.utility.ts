@@ -1,10 +1,12 @@
+import { isolateBidiAmount } from '@/utilities/bidi-amount.utility';
+
 export function formatMicroUsd(value: string): string {
   const amount = BigInt(value);
   const negative = amount < 0n;
   const absolute = negative ? -amount : amount;
   const whole = absolute / 1_000_000n;
   const fraction = (absolute % 1_000_000n).toString().padStart(6, '0');
-  return `${negative ? '-' : ''}USD ${whole.toString()}.${fraction}`;
+  return isolateBidiAmount(`${negative ? '-' : ''}USD ${whole.toString()}.${fraction}`);
 }
 
 export function formatBasisPoints(value: number): string {

@@ -71,7 +71,7 @@ export const IT_PUBLIC_LAUNCH_PAGES: PublicLaunchCorePageDictionary = {
       {
         id: 'catalog',
         title: 'Sette punti di partenza, dal gratuito all’alto volume',
-        body: 'Il catalogo di base comprende i piani Free, Starter, Plus, Pro, Team, Scale e Unlimited. I prezzi mensili vanno da zero a duecento dollari statunitensi, e i prezzi annuali corrispondono a dieci pagamenti mensili dove è disponibile la fatturazione annuale. Il servizio di checkout risolve sul server il prezzo attivo immutabile prima di creare un pagamento ospitato.',
+        body: 'Il catalogo di base comprende i piani Free, Starter, Plus, Pro, Team, Scale e Unlimited. Le schede dei piani mostrano i prezzi mensili e di lunga durata in vigore, letti dal catalogo in tempo reale. Il servizio di checkout risolve sul server il prezzo attivo immutabile prima di creare un pagamento ospitato.',
       },
       {
         id: 'allowances',

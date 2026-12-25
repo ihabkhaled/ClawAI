@@ -2752,7 +2752,10 @@ export const pt: TranslationDictionary = {
     userSubscriptionPeriodLengthLabel: 'Período de faturação',
     userSubscriptionNoPeriodLength: 'Sem subscrição',
     userSubscriptionPeriodLengthValue: '{months} meses',
-    userSubscriptionNextRenewalLabel: 'Próximo pagamento',
+    userSubscriptionNextRenewalLabel: 'Pago até',
+    userPlanTermsVersion: 'Versão do preço',
+    userPlanTermsCredit: 'Crédito por mês',
+    userPlanTermsCostLimit: 'Limite de gasto por mês',
     userSubscriptionWillNotRenew: 'Não será renovada',
     userSubscriptionWillNotRenewDescription: 'Não está previsto qualquer débito para esta conta.',
     userSubscriptionPlanHeading: 'Plano, atribuição e avaliação',
@@ -5338,6 +5341,7 @@ export const pt: TranslationDictionary = {
     defaultBadge: 'Padrão',
     privateBadge: 'Privado',
     statusActive: 'Ativo',
+    priceEffectiveFrom: 'Em vigor desde',
     statusInactive: 'Inativo',
     activate: 'Ativar',
     deactivate: 'Desativar',
@@ -5375,10 +5379,22 @@ export const pt: TranslationDictionary = {
       monthlyFairUseCeiling: 'Limite mensal de uso justo (micro-USD)',
       monthlyFairUseCeilingHelp:
         'Teto mensal do gasto real com provedores de IA para um usuário deste plano, em micro-USD (1.000.000 = US$ 1,00). Quem o atinge fica bloqueado até o mês seguinte, mesmo com tokens restantes. Deixe em branco para não ter teto. Isto não é o crédito de conectores — esse é definido abaixo como uma parcela do preço.',
-      paygCreditPercent: 'Taxa de crédito de conectores (pontos-base)',
+      paygCreditPercent: 'Parcela do preço mensal como crédito (%)',
       paygCreditPercentHelp:
-        'Parcela do preço mensal deste plano que vira crédito de conectores. 3000 = 30%. Um plano de US$ 0 não concede crédito, seja qual for a taxa.',
-      paygCreditPercentPreview: '≈ {credit} por mês a {price}',
+        'A parte do preço mensal que vira crédito de conectores a cada mês, em qualquer prazo. Um plano de US$ 0 não concede crédito.',
+      costLimitPercent: 'Parcela do preço mensal como limite de gasto (%)',
+      costLimitPercentHelp:
+        'O máximo que a plataforma gasta com provedores por este usuário a cada mês, como parte do preço mensal. Deixe em branco para usar o teto fixo abaixo. Os clientes nunca o veem.',
+      shareInvalid: 'Informe uma porcentagem de 0 a 100 com no máximo duas casas decimais.',
+      shareSumInvalid: 'Crédito e limite de gasto juntos não podem passar de 100%.',
+      sharePreview:
+        'Com {price} por mês: {credit} de crédito e {limit} de limite de gasto a cada mês.',
+      shareNoLimit: 'nenhum',
+      shareKeepMonthly: 'O que sobra com uso total, pagamento mensal: {amount} por mês.',
+      shareKeepYearly: 'O que sobra com uso total, pagamento anual: {amount} por mês.',
+      shareBeforeCosts: 'Antes das taxas de cartão e dos custos de servidor.',
+      shareLossWarning:
+        'Este plano daria prejuízo se um cliente usar tudo. Reduza uma parcela ou aumente o preço.',
       monthlyConnectorCredit: 'Crédito mensal de conectores (micro-USD)',
       monthlyConnectorCreditHelp:
         'Franquia em dólares para conectores em nuvem pagos, em micro-USD (1.000.000 = US$ 1,00). 0 desativa os conectores pagos neste plano. Este valor é exibido aos usuários.',
@@ -5946,6 +5962,8 @@ export const pt: TranslationDictionary = {
       CREDIT_PACKAGE_INACTIVE: 'Esse pacote de crédito não está mais à venda.',
       CREDIT_ADJUSTMENT_REASON_REQUIRED:
         'É necessário informar um motivo para um ajuste manual de crédito.',
+      SUBSCRIPTION_ALREADY_ACTIVE:
+        'Você já tem um plano. Ele vale até a data de término. Mude de plano agora ou compre novamente depois dessa data.',
       PLAN_NOT_PURCHASABLE: 'Este plano não está disponível para compra.',
       PAYMENT_NOT_VERIFIED:
         'Não foi possível verificar o pagamento. Nenhum valor foi cobrado de você.',
@@ -5999,9 +6017,8 @@ export const pt: TranslationDictionary = {
     },
     banner: {
       pastDueTitle: 'Seu último pagamento não foi concluído',
-      pastDueDescription: 'Atualize seu método de pagamento para manter seu plano ativo.',
-      pastDueWithGrace:
-        'Seu plano continua ativo até {date}. Atualize seu método de pagamento antes disso.',
+      pastDueDescription: 'Pague o plano novamente para mantê-lo ativo.',
+      pastDueWithGrace: 'Seu plano continua ativo até {date}. Pague novamente antes disso.',
       suspendedTitle: 'Sua assinatura está suspensa',
       suspendedDescription:
         'Os recursos pagos ficam indisponíveis até que o faturamento seja regularizado.',
@@ -6018,7 +6035,7 @@ export const pt: TranslationDictionary = {
       freeDescription:
         'Você está no plano gratuito. Escolha um plano pago abaixo para aumentar seus limites.',
       price: 'Preço',
-      renewsOn: 'Renova em',
+      renewsOn: 'Pago até',
     },
     status: {
       PENDING: 'Pendente',

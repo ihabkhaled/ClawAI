@@ -72,6 +72,12 @@ export type PlanView = {
    * priced at $0 grants $0 — intended, not a bug.
    */
   paygCreditPercentBps: number;
+  /**
+   * Share of the monthly price that is the monthly money limit, in basis points; `null` = the fixed
+   * ceiling above applies. Absent from an auth service that does not have it yet, and then the form
+   * neither shows nor sends it.
+   */
+  costLimitPercentBps?: number | null;
   maxChatsPerDay: number | null;
   maxMessagesPerDay: number | null;
   maxWorkspaceConnections: number | null;
@@ -186,6 +192,7 @@ export type CreatePlanRequest = {
   monthlyProviderCostCeilingMicroUsd?: number | null;
   /** Basis points, 0..10000. Omitted leaves the plan's current conversion rate untouched. */
   paygCreditPercentBps?: number;
+  costLimitPercentBps?: number | null;
   maxChatsPerDay?: number;
   maxMessagesPerDay?: number;
   maxWorkspaceConnections?: number;
@@ -333,12 +340,20 @@ export type EntitlementQuota = {
   adminBypass: boolean;
 };
 
+/** What the price version the user is on gives each month. Never holds the money limit. */
+export type PlanTerms = {
+  priceVersion: number;
+  monthlyCreditMicroUsd: string;
+};
+
 export type UserEntitlements = {
   userId: string;
   role: UserRole;
   isAdmin: boolean;
   permissions: string[];
   plan: EntitlementPlan | null;
+  /** Null or absent: not known, so the user's own plan card shows no credit amount. */
+  planTerms?: PlanTerms | null;
   /** The plan's state per product feature (ADR-242). Absent reads as HIDDEN. */
   featureAccess?: Partial<FeatureAccessMap>;
   modelAccessMode?: PlanModelAccessMode;
@@ -373,7 +388,10 @@ export type PlanFormState = {
   weeklyTokenQuota: string;
   monthlyTokenQuota: string;
   monthlyProviderCostCeilingMicroUsd: string;
-  paygCreditPercentBps: string;
+  /** The credit share as a percentage, as typed; sent as `paygCreditPercentBps`. */
+  creditSharePercent: string;
+  /** The limit share as a percentage, as typed; `null` when auth does not send the field. */
+  costLimitSharePercent: string | null;
   maxChatsPerDay: string;
   maxMessagesPerDay: string;
   maxWorkspaceConnections: string;
@@ -429,6 +447,8 @@ export type PlanFormAliasFields = {
   maxCostPerCallMicroUsd: string;
   deepResearchOveragePriceMicroUsd: string;
   deepResearchMaxCostMicroUsdPerJob: string;
+  paygCreditPercentBps: string;
+  costLimitPercentBps: string;
 };
 
 /** The plan form's two files-per-day fields. */
@@ -439,18 +459,25 @@ export type PlanFormFieldErrors = Partial<
 >;
 
 /**
- * What a basis-point rate means in money, for the plan form.
- *
- * Two pre-formatted strings rather than raw numbers: the component renders, it
- * does not compute, and the conversion is integer arithmetic that belongs beside
- * the rest of the money maths. `null` from the producer means the plan has no
- * active monthly price yet, in which case there is nothing honest to preview.
+ * What the shares mean in money each month, for the plan form. Every amount is already localized; the
+ * component renders and does not compute. `limit` is `null` when nothing bounds the spend,
+ * `keepYearly` when the plan has no yearly price.
  */
-export type PlanPaygCreditPreview = {
-  /** The derived monthly credit, already localized (e.g. "$6.00"). */
-  credit: string;
-  /** The active monthly price the credit was derived from (e.g. "$20.00"). */
+export type PlanShareEconomics = {
   price: string;
+  credit: string;
+  limit: string | null;
+  keepMonthly: string;
+  keepYearly: string | null;
+  losesMoney: boolean;
+};
+
+export type PlanShareFieldsProps = {
+  state: PlanFormState;
+  fieldErrors: PlanFormFieldErrors;
+  setField: PlanFormProps['setField'];
+  economics: PlanShareEconomics | null;
+  t: TranslateFunction;
 };
 
 export type UsePlanFormResult = {
@@ -506,7 +533,7 @@ export type UsePlanFormPageResult = {
   submitError: Error | null;
   form: UsePlanFormResult;
   /** `null` until the plan has an active monthly price to derive a credit from. */
-  paygCreditPreview: PlanPaygCreditPreview | null;
+  shareEconomics: PlanShareEconomics | null;
   deepResearchSizeFacts: DeepResearchSizeFacts | null;
   onSubmit: () => void;
   onCancel: () => void;
@@ -582,10 +609,10 @@ export type PlanFormProps = {
   fieldErrors: PlanFormFieldErrors;
   setField: <K extends keyof PlanFormState>(field: K, value: PlanFormState[K]) => void;
   /**
-   * What the current rate works out to in money. `null` hides the preview
-   * entirely — a guessed price would be worse than no preview at all.
+   * What the current shares work out to in money. `null` hides the preview
+   * entirely: a guessed price would be worse than no preview at all.
    */
-  paygCreditPreview: PlanPaygCreditPreview | null;
+  shareEconomics: PlanShareEconomics | null;
   onSubmit: () => void;
   onCancel: () => void;
   isSubmitting: boolean;

@@ -112,3 +112,6 @@ export const USAGE_TONE_BAR_CLASSES: Record<UsageTone, string> = {
   [UsageTone.WARNING]: 'bg-warning',
   [UsageTone.EXHAUSTED]: 'bg-destructive',
 };
+
+/** The free plan every account starts on, when the catalog does not mark one as default. */
+export const DEFAULT_PLAN_SLUG = 'free';

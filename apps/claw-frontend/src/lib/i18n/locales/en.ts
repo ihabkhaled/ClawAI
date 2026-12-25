@@ -2693,7 +2693,10 @@ export const en: TranslationDictionary = {
     userSubscriptionPeriodLengthLabel: 'Billing period',
     userSubscriptionNoPeriodLength: 'No subscription',
     userSubscriptionPeriodLengthValue: '{months} months',
-    userSubscriptionNextRenewalLabel: 'Next payment',
+    userSubscriptionNextRenewalLabel: 'Paid until',
+    userPlanTermsVersion: 'Price version',
+    userPlanTermsCredit: 'Credit each month',
+    userPlanTermsCostLimit: 'Money limit each month',
     userSubscriptionWillNotRenew: 'Will not renew',
     userSubscriptionWillNotRenewDescription: 'No further charge is scheduled for this account.',
     userSubscriptionPlanHeading: 'Plan, grant and trial',
@@ -5247,6 +5250,7 @@ export const en: TranslationDictionary = {
     defaultBadge: 'Default',
     privateBadge: 'Private',
     statusActive: 'Active',
+    priceEffectiveFrom: 'Effective from',
     statusInactive: 'Inactive',
     activate: 'Activate',
     deactivate: 'Deactivate',
@@ -5284,10 +5288,21 @@ export const en: TranslationDictionary = {
       monthlyFairUseCeiling: 'Monthly fair-use ceiling (micro-USD)',
       monthlyFairUseCeilingHelp:
         'Monthly cap on the real AI provider cost of one user on this plan, in micro-USD (1,000,000 = $1.00). A user who reaches it is stopped until next month, even with tokens left. Leave blank for no ceiling. This is not the connector credit — that is set below as a share of the price.',
-      paygCreditPercent: 'Connector credit rate (basis points)',
+      paygCreditPercent: 'Credit share of the monthly price (%)',
       paygCreditPercentHelp:
-        "Share of this plan's monthly price that becomes connector credit. 3000 = 30%. A plan priced at $0 grants no credit, whatever the rate.",
-      paygCreditPercentPreview: '≈ {credit} per month at {price}',
+        'The part of the monthly price that becomes connector credit each month, on every term. A plan priced at $0 grants no credit.',
+      costLimitPercent: 'Money limit share of the monthly price (%)',
+      costLimitPercentHelp:
+        'The most the platform spends on providers for this user each month, as a part of the monthly price. Leave empty to use the fixed ceiling below. Customers never see it.',
+      shareInvalid: 'Enter a percentage from 0 to 100 with at most two decimals.',
+      shareSumInvalid: 'Credit and money limit together cannot be more than 100%.',
+      sharePreview: 'At {price} a month: credit {credit} and money limit {limit} each month.',
+      shareNoLimit: 'none',
+      shareKeepMonthly: 'Kept at full use, paid monthly: {amount} a month.',
+      shareKeepYearly: 'Kept at full use, paid yearly: {amount} a month.',
+      shareBeforeCosts: 'Before card fees and server costs.',
+      shareLossWarning:
+        'This plan would lose money when a customer uses everything. Lower a share or raise the price.',
       monthlyConnectorCredit: 'Monthly connector credit (micro-USD)',
       monthlyConnectorCreditHelp:
         'Dollar allowance for paid cloud connectors, in micro-USD (1,000,000 = $1.00). 0 disables paid connectors on this plan. This figure is shown to users.',
@@ -5851,6 +5866,8 @@ export const en: TranslationDictionary = {
       CREDIT_PACKAGE_NOT_FOUND: 'That credit package no longer exists.',
       CREDIT_PACKAGE_INACTIVE: 'That credit package is no longer on sale.',
       CREDIT_ADJUSTMENT_REASON_REQUIRED: 'A reason is required for a manual credit adjustment.',
+      SUBSCRIPTION_ALREADY_ACTIVE:
+        'You already have a plan. It runs until its end date. Change your plan now, or buy again after that date.',
       PLAN_NOT_PURCHASABLE: 'This plan is not available for purchase.',
       PAYMENT_NOT_VERIFIED: 'The payment could not be verified. You have not been charged.',
       PAYMENT_METHOD_UNAVAILABLE:
@@ -5901,9 +5918,8 @@ export const en: TranslationDictionary = {
     },
     banner: {
       pastDueTitle: 'Your last payment did not go through',
-      pastDueDescription: 'Update your payment method to keep your plan active.',
-      pastDueWithGrace:
-        'Your plan stays active until {date}. Update your payment method before then.',
+      pastDueDescription: 'Pay for your plan again to keep it active.',
+      pastDueWithGrace: 'Your plan stays active until {date}. Pay again before then.',
       suspendedTitle: 'Your subscription is suspended',
       suspendedDescription: 'Paid features are unavailable until billing is resolved.',
       incompleteTitle: 'Your payment is still being confirmed',
@@ -5917,7 +5933,7 @@ export const en: TranslationDictionary = {
       freeTitle: 'Free plan',
       freeDescription: 'You are on the free plan. Choose a paid plan below to raise your limits.',
       price: 'Price',
-      renewsOn: 'Renews on',
+      renewsOn: 'Paid until',
     },
     status: {
       PENDING: 'Pending',

@@ -143,7 +143,7 @@ export function PlanPriceEditor(controller: UseAdminPlanPricesResult): ReactElem
               </div>
               <div>
                 <p className="text-muted-foreground text-xs">
-                  {controller.t('billing.summary.renewsOn')}
+                  {controller.t('adminPlans.priceEffectiveFrom')}
                 </p>
                 <p>{new Date(price.effectiveFrom).toLocaleString(controller.locale)}</p>
               </div>

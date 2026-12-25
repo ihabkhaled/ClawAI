@@ -2,6 +2,7 @@ import {
   VideoProjectActionFailure,
   VideoProjectErrorCode,
   VideoProjectKind,
+  VideoProjectNotice,
   VideoProjectReadFailure,
   VideoProjectStatus,
   VideoProjectStepKey,
@@ -107,6 +108,11 @@ export const VIDEO_PROJECT_WIRE_ERROR: Readonly<Record<string, VideoProjectError
   assemblefailed: VideoProjectErrorCode.ASSEMBLE_FAILED,
   unsafe: VideoProjectErrorCode.UNSAFE,
   planlimit: VideoProjectErrorCode.PLAN_LIMIT,
+};
+
+export const VIDEO_PROJECT_WIRE_NOTICE: Readonly<Record<string, VideoProjectNotice>> = {
+  voicenotinfreevideo: VideoProjectNotice.VOICE_NOT_IN_FREE_VIDEO,
+  voicenotmade: VideoProjectNotice.VOICE_NOT_MADE,
 };
 
 /** The `code` of a refused status read that will not fix itself by waiting. */

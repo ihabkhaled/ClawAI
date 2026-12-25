@@ -49,6 +49,12 @@ export enum VideoProjectErrorCode {
 }
 
 /** Why a Start, Stop or Retry did not go through; the value is the locale key under `videoProject.actionFailures`. */
+/** Why a video has no voice although one was asked for; `videoProject.notices.*`. */
+export enum VideoProjectNotice {
+  VOICE_NOT_IN_FREE_VIDEO = 'voiceNotInFreeVideo',
+  VOICE_NOT_MADE = 'voiceNotMade',
+}
+
 export enum VideoProjectActionFailure {
   GENERIC = 'generic',
   QUOTE_EXPIRED = 'quoteExpired',

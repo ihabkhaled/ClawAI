@@ -40,6 +40,10 @@ export const videoProjectEn: VideoProjectLocaleTranslation = {
     failed: 'Failed',
     skipped: 'Not needed',
   },
+  notices: {
+    voiceNotInFreeVideo: 'A free video has no voice. On a paid plan it can be read aloud.',
+    voiceNotMade: 'This video has no voice: it could not be made. You can ask for the video again.',
+  },
   shots: {
     heading: 'Shots',
     shot: 'Shot {number}',

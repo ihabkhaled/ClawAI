@@ -16,6 +16,7 @@ import type {
   ConfirmPasswordResetRequest,
   ConfirmPasswordResetResponse,
 } from '@/types';
+import { withValidPlanTerms } from '@/utilities/plan-terms.utility';
 
 export const authRepository = {
   /** The reply carries an access token; the refresh token arrives as an HttpOnly cookie. */
@@ -65,7 +66,7 @@ export const authRepository = {
 
   async entitlements(): Promise<UserEntitlements> {
     const response = await apiClient.get<UserEntitlements>('/auth/me/entitlements');
-    return response.data;
+    return withValidPlanTerms(response.data);
   },
 
   async updateOwnProfile(data: UpdateOwnProfileRequest): Promise<UserProfile> {

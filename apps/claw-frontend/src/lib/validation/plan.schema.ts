@@ -2,6 +2,10 @@ import { DeepResearchJobSize, FeatureAccessState } from '@claw/shared-types';
 import { z } from 'zod';
 
 import {
+  PLAN_SHARE_INVALID_KEY,
+  PLAN_SHARE_SUM_INVALID_KEY,
+} from '@/constants/plan-share.constants';
+import {
   PAYG_CREDIT_PERCENT_BPS_MAX,
   PLAN_CALL_TOKEN_LIMIT,
   PLAN_MONTHLY_COST_CEILING_LIMIT_MICRO_USD,
@@ -208,9 +212,11 @@ const filesPerDayField = z.preprocess(
     .optional(),
 );
 
+const shareError = { message: PLAN_SHARE_INVALID_KEY };
+
 const featureStateField = z.nativeEnum(FeatureAccessState);
 
-export const createPlanSchema = z.object({
+const planObjectSchema = z.object({
   featureAccess: z
     .object({
       LIVE_VIDEOS: featureStateField,
@@ -265,7 +271,24 @@ export const createPlanSchema = z.object({
   // can fix, while letting it through is a 500 they cannot.
   paygCreditPercentBps: z.preprocess(
     blankToUndefined,
-    z.coerce.number().int().min(0).max(PAYG_CREDIT_PERCENT_BPS_MAX).optional(),
+    z.coerce
+      .number(shareError)
+      .int(shareError)
+      .min(0, shareError)
+      .max(PAYG_CREDIT_PERCENT_BPS_MAX, shareError)
+      .optional(),
+  ),
+  // The share of the monthly price that is the monthly money limit. Blank is an explicit null (the
+  // fixed ceiling applies); omitted when the auth service does not send the field.
+  costLimitPercentBps: z.preprocess(
+    (value: unknown): unknown => (value === '' ? null : value),
+    z
+      .number(shareError)
+      .int(shareError)
+      .min(0, shareError)
+      .max(PAYG_CREDIT_PERCENT_BPS_MAX, shareError)
+      .nullable()
+      .optional(),
   ),
   maxChatsPerDay: optionalNonNegativeInt,
   maxMessagesPerDay: optionalNonNegativeInt,
@@ -354,8 +377,25 @@ export const createPlanSchema = z.object({
   allowPlugins: z.boolean().optional(),
 });
 
+/** Credit and money limit together may never be more than the whole price. */
+const checkShareSum = (
+  value: { paygCreditPercentBps?: number; costLimitPercentBps?: number | null },
+  context: z.RefinementCtx,
+): void => {
+  const total = (value.paygCreditPercentBps ?? 0) + (value.costLimitPercentBps ?? 0);
+  if (total > PAYG_CREDIT_PERCENT_BPS_MAX) {
+    context.addIssue({
+      code: 'custom',
+      path: ['costLimitPercentBps'],
+      message: PLAN_SHARE_SUM_INVALID_KEY,
+    });
+  }
+};
+
+export const createPlanSchema = planObjectSchema.superRefine(checkShareSum);
+
 export type CreatePlanForm = z.infer<typeof createPlanSchema>;
 
-export const updatePlanSchema = createPlanSchema.partial();
+export const updatePlanSchema = planObjectSchema.partial().superRefine(checkShareSum);
 
 export type UpdatePlanForm = z.infer<typeof updatePlanSchema>;

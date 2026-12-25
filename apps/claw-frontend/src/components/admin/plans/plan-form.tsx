@@ -7,7 +7,6 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import {
-  PAYG_CREDIT_PERCENT_BPS_MAX,
   PLAN_CREDIT_FREE_REQUESTS_LIMIT,
   PLAN_MAX_INSTALLED_PLUGINS_LIMIT,
   PLAN_MAX_PLUGIN_CALLS_PER_DAY_LIMIT,
@@ -22,12 +21,13 @@ import { PlanDeepResearchFields } from './plan-deep-research-fields';
 import { PlanFeatureAccessFields } from './plan-feature-access-fields';
 import { PlanFileAllowanceFields } from './plan-file-allowance-fields';
 import { PlanNullableLimitField } from './plan-nullable-limit-field';
+import { PlanShareFields } from './plan-share-fields';
 
 export function PlanForm({
   state,
   fieldErrors,
   setField,
-  paygCreditPreview,
+  shareEconomics,
   onSubmit,
   onCancel,
   isSubmitting,
@@ -154,36 +154,13 @@ export function PlanForm({
           The RATE decides what the customer is granted; the CEILING is an
           internal fair-use bound on total weighted spend and grants nothing.
           They sit together so the difference is read once rather than guessed. */}
-      <div className="grid grid-cols-1 gap-2">
-        <label htmlFor="plan-payg-credit-percent" className="text-sm font-medium">
-          {t('adminPlans.form.paygCreditPercent')}
-        </label>
-        <Input
-          id="plan-payg-credit-percent"
-          type="number"
-          min={0}
-          max={PAYG_CREDIT_PERCENT_BPS_MAX}
-          step={1}
-          value={state.paygCreditPercentBps}
-          onChange={(e) => setField('paygCreditPercentBps', e.target.value)}
-          aria-invalid={fieldErrors.paygCreditPercentBps !== undefined}
-          aria-describedby="plan-payg-credit-percent-help"
-        />
-        <p id="plan-payg-credit-percent-help" className="text-muted-foreground text-xs">
-          {t('adminPlans.form.paygCreditPercentHelp')}
-        </p>
-        {paygCreditPreview === null ? null : (
-          <p className="text-foreground text-xs font-medium">
-            {t('adminPlans.form.paygCreditPercentPreview', {
-              credit: paygCreditPreview.credit,
-              price: paygCreditPreview.price,
-            })}
-          </p>
-        )}
-        {fieldErrors.paygCreditPercentBps !== undefined ? (
-          <p className="text-destructive text-xs">{fieldErrors.paygCreditPercentBps}</p>
-        ) : null}
-      </div>
+      <PlanShareFields
+        state={state}
+        fieldErrors={fieldErrors}
+        setField={setField}
+        economics={shareEconomics}
+        t={t}
+      />
 
       <div className="grid grid-cols-1 gap-2">
         <label htmlFor="plan-fair-use-ceiling" className="text-sm font-medium">

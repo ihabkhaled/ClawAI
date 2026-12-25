@@ -40,6 +40,10 @@ export const videoProjectHi: VideoProjectLocaleTranslation = {
     failed: 'विफल',
     skipped: 'ज़रूरी नहीं',
   },
+  notices: {
+    voiceNotInFreeVideo: 'मुफ़्त वीडियो में आवाज़ नहीं होती। सशुल्क प्लान में इसमें आवाज़ जोड़ी जा सकती है।',
+    voiceNotMade: 'इस वीडियो में आवाज़ नहीं है क्योंकि वह बन नहीं सकी। आप वीडियो दोबारा माँग सकते हैं।',
+  },
   shots: {
     heading: 'दृश्य',
     shot: 'दृश्य {number}',

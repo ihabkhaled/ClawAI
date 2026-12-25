@@ -2,12 +2,12 @@ import { headers } from 'next/headers';
 
 import { AdSenseHead } from '@/components/adsense/adsense-head';
 import { SkipToContent } from '@/components/layout/skip-to-content';
+import { MarketingDisplayCurrencyProvider } from '@/components/marketing/marketing-display-currency-provider';
 import { MarketingFeedbackReporter } from '@/components/marketing/marketing-feedback-reporter';
 import { MarketingFooter } from '@/components/marketing/marketing-footer';
 import { MarketingHeader } from '@/components/marketing/marketing-header';
 import { LOCALE_REQUEST_HEADER } from '@/constants/locale-routing.constants';
 import { isDeepResearchPubliclyLaunched } from '@/lib/deep-research/deep-research-launch';
-import { DisplayCurrencyProvider } from '@/lib/display-currency/display-currency-context';
 import { fetchDisplayCurrencyContext } from '@/lib/display-currency/fetch-display-currency-context';
 import { DEFAULT_LOCALE } from '@/lib/i18n/i18n.constants';
 import { isSupportedLocale } from '@/utilities/locale.utility';
@@ -33,7 +33,7 @@ export default async function MarketingLayout({
   const footerData = buildMarketingFooterData(locale, await isDeepResearchPubliclyLaunched());
 
   return (
-    <DisplayCurrencyProvider initialContext={displayCurrency}>
+    <MarketingDisplayCurrencyProvider initialContext={displayCurrency}>
       <div className="flex min-h-dvh flex-col">
         {/* AdSense is mounted ONLY here — it can never appear in the (portal),
          * (auth) or (payment) trees, because they render through the root
@@ -53,6 +53,6 @@ export default async function MarketingLayout({
         <MarketingFooter {...footerData} />
         <MarketingFeedbackReporter />
       </div>
-    </DisplayCurrencyProvider>
+    </MarketingDisplayCurrencyProvider>
   );
 }

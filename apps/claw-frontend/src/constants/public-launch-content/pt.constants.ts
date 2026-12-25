@@ -70,7 +70,7 @@ export const PT_PUBLIC_LAUNCH_PAGES: PublicLaunchCorePageDictionary = {
       {
         id: 'catalog',
         title: 'Sete pontos de partida, do gratuito ao alto volume',
-        body: 'O catálogo base inclui os planos Free, Starter, Plus, Pro, Team, Scale e Unlimited. Os preços mensais vão de zero a duzentos dólares americanos, e os preços anuais equivalem a dez pagamentos mensais onde há cobrança anual. O serviço de checkout resolve no servidor o preço ativo imutável antes de criar um pagamento hospedado.',
+        body: 'O catálogo base inclui os planos Free, Starter, Plus, Pro, Team, Scale e Unlimited. Os cartões dos planos mostram os preços mensais e de prazos longos em vigor, lidos do catálogo ao vivo. O serviço de checkout resolve no servidor o preço ativo imutável antes de criar um pagamento hospedado.',
       },
       {
         id: 'allowances',

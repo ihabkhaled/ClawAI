@@ -2544,6 +2544,9 @@ export type TranslationDictionary = {
     userSubscriptionNoPeriodLength: string;
     userSubscriptionPeriodLengthValue: string;
     userSubscriptionNextRenewalLabel: string;
+    userPlanTermsVersion: string;
+    userPlanTermsCredit: string;
+    userPlanTermsCostLimit: string;
     userSubscriptionWillNotRenew: string;
     userSubscriptionWillNotRenewDescription: string;
     userSubscriptionPlanHeading: string;
@@ -5145,6 +5148,7 @@ export type TranslationDictionary = {
     defaultBadge: string;
     privateBadge: string;
     statusActive: string;
+    priceEffectiveFrom: string;
     statusInactive: string;
     activate: string;
     deactivate: string;
@@ -5182,7 +5186,16 @@ export type TranslationDictionary = {
       monthlyFairUseCeilingHelp: string;
       paygCreditPercent: string;
       paygCreditPercentHelp: string;
-      paygCreditPercentPreview: string;
+      costLimitPercent: string;
+      costLimitPercentHelp: string;
+      shareInvalid: string;
+      shareSumInvalid: string;
+      sharePreview: string;
+      shareNoLimit: string;
+      shareKeepMonthly: string;
+      shareKeepYearly: string;
+      shareBeforeCosts: string;
+      shareLossWarning: string;
       monthlyConnectorCredit: string;
       monthlyConnectorCreditHelp: string;
       name: string;
@@ -5708,6 +5721,7 @@ export type TranslationDictionary = {
       CREDIT_PACKAGE_NOT_FOUND: string;
       CREDIT_PACKAGE_INACTIVE: string;
       CREDIT_ADJUSTMENT_REASON_REQUIRED: string;
+      SUBSCRIPTION_ALREADY_ACTIVE: string;
       PLAN_NOT_PURCHASABLE: string;
       PAYMENT_NOT_VERIFIED: string;
       PAYMENT_METHOD_UNAVAILABLE: string;

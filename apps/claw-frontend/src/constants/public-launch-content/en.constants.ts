@@ -68,7 +68,7 @@ export const EN_PUBLIC_LAUNCH_PAGES: PublicLaunchCorePageDictionary = {
       {
         id: 'catalog',
         title: 'Seven starting points, from free to high-volume',
-        body: 'The baseline catalog includes Free, Starter, Plus, Pro, Team, Scale, and Unlimited plans. Monthly prices range from zero to two hundred US dollars, with yearly prices set to ten monthly payments where yearly billing is available. The checkout service resolves the immutable active price on the server before creating a hosted payment.',
+        body: 'The baseline catalog includes Free, Starter, Plus, Pro, Team, Scale, and Unlimited plans. The plan cards show the current monthly and longer-term prices, read from the live catalog. The checkout service resolves the immutable active price on the server before creating a hosted payment.',
       },
       {
         id: 'allowances',

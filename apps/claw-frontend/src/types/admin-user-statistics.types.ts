@@ -173,8 +173,19 @@ export type UserSubscriptionSummaryProps = {
   t: TranslateFunction;
 };
 
+/**
+ * The price version a user is on and what it gives each month. Admin only. Sent by auth-service once
+ * plans carry frozen shares; an older one omits it and the rows are not shown.
+ */
+export type AdminUserPlanTerms = {
+  priceVersion: number;
+  monthlyCreditMicroUsd: string;
+  /** `null` when nothing bounds the month's spend. */
+  monthlyCostLimitMicroUsd: string | null;
+};
+
 export type UserSubscriptionPlanDetailsProps = {
-  planOverview: AdminUserPlanOverview;
+  planOverview: AdminUserPlanOverview & { terms?: AdminUserPlanTerms | null };
   t: TranslateFunction;
 };
 

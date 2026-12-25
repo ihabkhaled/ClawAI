@@ -2,11 +2,14 @@ import type { ReactElement } from 'react';
 
 import { BillingPlanCard } from '@/components/billing/billing-plan-card';
 import type { PlanComparisonGridProps } from '@/types/billing-component.types';
-import { isCurrentPlan } from '@/utilities/billing.utility';
+import { isCurrentPlan, resolveHeldCredit } from '@/utilities/billing.utility';
 
 export function PlanComparisonGrid({
   plans,
   subscription,
+  assignedPlanSlug,
+  ownPlanSlug,
+  planTerms,
   interval,
   onSelect,
   pendingPlanId,
@@ -16,17 +19,24 @@ export function PlanComparisonGrid({
 
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-      {ordered.map((plan) => (
-        <BillingPlanCard
-          key={plan.id}
-          plan={plan}
-          interval={interval}
-          isCurrent={isCurrentPlan(plan, subscription)}
-          onSelect={onSelect}
-          isPending={pendingPlanId === plan.id}
-          t={t}
-        />
-      ))}
+      {ordered.map((plan) => {
+        const isCurrent = isCurrentPlan(plan, subscription) || plan.slug === assignedPlanSlug;
+        return (
+          <BillingPlanCard
+            key={plan.id}
+            plan={plan}
+            interval={interval}
+            isCurrent={isCurrent}
+            heldCreditMicroUsd={resolveHeldCredit(
+              isCurrent || plan.slug === ownPlanSlug,
+              planTerms,
+            )}
+            onSelect={onSelect}
+            isPending={pendingPlanId === plan.id}
+            t={t}
+          />
+        );
+      })}
     </div>
   );
 }

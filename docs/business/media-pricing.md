@@ -19,16 +19,21 @@ proposal: they change no live page until the slice that owns the page copies the
 
 ## 2. Who pays, per plan
 
-Credit is 50% of the plan price ([plan-allowances.md](plan-allowances.md)). A filmed minute can cost more than a whole
-Starter month, which is why the price is shown first.
+Credit is 50% of the plan's **live** monthly price (ADR-209). The live price decides, not the seed: an administrator set
+Starter $4, Plus $7, Pro $12, Team $20, Scale $35 and Unlimited $120 on 2026-09-15, so the credit is $2.00, $3.50, $6.00,
+$10.00, $17.50 and $60.00. The seed catalogue (`plan-catalog.json`: $5, $10, $20, $50, $100, $200) differs and only fills a
+fresh install. A filmed minute ($2.16 even on the cheapest rung) costs more than a whole Starter month of credit, which is
+why the price is shown first.
 
 | Plan                   | Drawn video                     | Filmed video     | Longest | Paid from                                                                                                                        |
 | ---------------------- | ------------------------------- | ---------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | Free                   | 1 a month, 15 s, 720p, end card | no               | 15 s    | the platform, at a fixed price with its own cap (`media.video.freeMaxCostCents` 15); never the wallet, never the token allowance |
-| Starter ($2.50 credit) | yes                             | yes, from credit | 60 s    | credit                                                                                                                           |
-| Plus ($5.00)           | yes                             | yes, from credit | 60 s    | credit                                                                                                                           |
-| Pro ($10.00)           | yes                             | yes, from credit | 60 s    | credit                                                                                                                           |
-| Team, Scale, Unlimited | yes                             | yes, from credit | 60 s    | credit                                                                                                                           |
+| Starter ($2.00 credit) | yes                             | yes, from credit | 60 s    | credit                                                                                                                           |
+| Plus ($3.50)           | yes                             | yes, from credit | 60 s    | credit                                                                                                                           |
+| Pro ($6.00)            | yes                             | yes, from credit | 60 s    | credit                                                                                                                           |
+| Team ($10.00)          | yes                             | yes, from credit | 60 s    | credit                                                                                                                           |
+| Scale ($17.50)         | yes                             | yes, from credit | 60 s    | credit                                                                                                                           |
+| Unlimited ($60.00)     | yes                             | yes, from credit | 60 s    | credit                                                                                                                           |
 
 - Free has $0.00 credit and the free allowance refuses every unit-priced surface (rule 37 item 22 and the Prohibited list), so
   the Free video is a platform-paid fixed-price admission (rule 37 item 25), the same pattern as an included deep research job. It
@@ -63,7 +68,7 @@ Filmed video with voice and music is the film row plus the voice and music amoun
 
 - A 15 s film on the first (Lite) rung is $0.54, below `media.video.confirmAboveCents` ($1), so it **starts without a question**. A 15 s
   film at best quality (Omni 720p, $1.25) is above $1, so it **asks for Start first**. The rule is a price rule, not a length rule.
-- Starter ($2.50) makes about four short Lite films or two Omni films a month if credit goes to nothing else. A request above
+- Starter ($2.00) pays for three 15 s Lite films ($0.54 each) or one 15 s Omni 720p film ($1.25) a month if credit goes to nothing else. A request above
   `media.video.maxCostCents` is refused with a plain reason.
 - The quote is the highest the video can cost. A later vendor of the ladder is used for a failed shot only if it costs no more than
   the quote for that shot; otherwise the shot is drawn and the user is told. If credit runs out mid-job, the unfilmed shots become drawn
@@ -139,3 +144,38 @@ Notes for the translator:
   on media; it does not remove that. Sign-off still **unassigned**.
 - The Free video platform cost needs a platform budget line; nobody owns it yet. Vendor cost of one Free 15 s drawn video is $0.003 with voice only and about $0.10 with voice and music; the cap is `media.video.freeMaxCostCents` 15 ($0.15) and the platform day cap `platformDailyCents` 2,000 ($20).
 - Vendor prices in section 3 are research-file figures, not invoices. The Grok per-second rows were corrected in seed v22 from the 480p price to the 720p price, the size the adapter sends; the first real xAI bill confirms them.
+
+## Every synced model has a price (2026-12-24)
+
+Owner order: every model is priced, by the vendor's list, or by an estimate when the vendor publishes nothing. On
+2026-12-24 the last 300 models without a price got one, and the admin list of unpriced models was empty. Each price row
+says in its note where the number comes from; an estimate starts with the word "Estimate".
+
+How OpenRouter's public list (`/api/v1/models?output_modalities=all`, `/api/v1/videos/models`) becomes our units:
+
+| Kind                                                  | Their unit                                                                                                  | Our field                                        |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Speech                                                | `prompt` per character, when `completion` is 0                                                              | `ttsPerCharacterMicroUsd`, rounded up            |
+| Transcription                                         | `prompt` per second of audio, when `completion` is 0. Microsoft's three are listed per hour: divide by 3600 | `audioPerUnitMicroUsd`, rounded up               |
+| Picture                                               | `image_output` per token; one 1-megapixel picture is 4,175 or 4,096 tokens                                  | `imagePerUnitMicroUsd`                           |
+| Picture from a token-priced model (Gemini, GPT Image) | tokens                                                                                                      | input rate, and the picture token rate as output |
+| Video                                                 | per second, the dearest price up to 1080p with sound                                                        | `videoPerUnitMicroUsd`                           |
+| Video priced in tokens (Seedance)                     | width x height x 24 / 1024 tokens a second                                                                  | `videoPerUnitMicroUsd`                           |
+| Decision                                              | tokens; output is free                                                                                      | input rate                                       |
+
+- One row holds one price, so a 4K clip or a large picture of these models costs more than the row says. None of the media
+  models is offered in chat; before one is switched on as a tool, give it rows per size (`model@1080p`), as Grok and Gemini have.
+- After a connector sync, open the unpriced list again: new models arrive without a price.
+
+## Live Intelligence and Highlight vendor calls: who pays and where the cost is kept (checked in code, 2026-12-25)
+
+| Call                                                                | The user pays                                                          | Vendor cost is kept in                                                     |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Live speech, translation, vision, council                           | By the minute (`LIVE_INTELLIGENCE` fixed price) after the free seconds | `live_provider_costs`, per processing run (a run is shared by its viewers) |
+| Highlight research, caption correction, OBSERVE sweep, clip re-hear | Paid plans: fixed price at the real cost (ADR-303); Free: nothing      | `highlight_provider_costs`, per job                                        |
+| Every other Highlight platform call                                 | Nothing of its own (the platform pays)                                 | `highlight_provider_costs`, per job                                        |
+| Speech answers nobody could use, or never delivered                 | Nothing                                                                | the caller's table above, or file-service `transcription_platform_costs`   |
+
+None of these tables reaches auth-service, so none counts toward a plan's monthly money limit. With
+`payg.credit.enabled` off, a fixed-price reserve answers `METERING_DISABLED`: no row and no limit check in auth.
+Open: auth has no way to record a platform-paid cost without debiting the user once the switch is on.

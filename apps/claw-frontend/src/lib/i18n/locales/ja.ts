@@ -2706,7 +2706,10 @@ export const ja: TranslationDictionary = {
     userSubscriptionPeriodLengthLabel: '請求期間',
     userSubscriptionNoPeriodLength: 'サブスクリプションなし',
     userSubscriptionPeriodLengthValue: '{months} か月',
-    userSubscriptionNextRenewalLabel: '次回の支払い',
+    userSubscriptionNextRenewalLabel: '支払い済み期限',
+    userPlanTermsVersion: '価格バージョン',
+    userPlanTermsCredit: '毎月のクレジット',
+    userPlanTermsCostLimit: '毎月の支出上限',
     userSubscriptionWillNotRenew: '更新されません',
     userSubscriptionWillNotRenewDescription: 'このアカウントに今後の請求予定はありません。',
     userSubscriptionPlanHeading: 'プラン、付与、トライアル',
@@ -5288,6 +5291,7 @@ export const ja: TranslationDictionary = {
     defaultBadge: 'デフォルト',
     privateBadge: 'プライベート',
     statusActive: 'アクティブ',
+    priceEffectiveFrom: '適用開始日',
     statusInactive: '非アクティブ',
     activate: 'アクティブ化',
     deactivate: '非アクティブ化',
@@ -5325,10 +5329,21 @@ export const ja: TranslationDictionary = {
       monthlyFairUseCeiling: '月間フェアユース上限（マイクロUSD）',
       monthlyFairUseCeilingHelp:
         'このプランのユーザー1人あたりの、AIプロバイダーへの実際の支出の月間上限。マイクロUSD 単位（1,000,000 = $1.00）。上限に達したユーザーは、トークンが残っていても翌月まで利用できません。上限なしにする場合は空欄にします。これはコネクタークレジットではありません。クレジットは下の「価格に対する割合」で決まります。',
-      paygCreditPercent: 'コネクタークレジット率（ベーシスポイント）',
+      paygCreditPercent: '月額に対するクレジットの割合 (%)',
       paygCreditPercentHelp:
-        'このプランの月額料金のうちコネクタークレジットに変換される割合。3000 = 30%。料金が $0 のプランは、率にかかわらずクレジットを付与しません。',
-      paygCreditPercentPreview: '{price} の場合、月あたり約 {credit}',
+        'どの契約期間でも、毎月コネクタークレジットになる月額の割合です。月額 0 ドルのプランにはクレジットがありません。',
+      costLimitPercent: '月額に対する支出上限の割合 (%)',
+      costLimitPercentHelp:
+        'このユーザーのために毎月プロバイダーへ支払う上限を、月額に対する割合で指定します。空欄なら下の固定上限を使います。お客様には表示されません。',
+      shareInvalid: '0 から 100 まで、小数点以下 2 桁以内の割合を入力してください。',
+      shareSumInvalid: 'クレジットと支出上限の合計は 100% を超えられません。',
+      sharePreview: '月額 {price} の場合: 毎月クレジット {credit}、支出上限 {limit}。',
+      shareNoLimit: 'なし',
+      shareKeepMonthly: '全部使われた場合の月払いの残り: 月 {amount}。',
+      shareKeepYearly: '全部使われた場合の年払いの残り: 月 {amount}。',
+      shareBeforeCosts: 'カード手数料とサーバー費用を差し引く前の金額です。',
+      shareLossWarning:
+        'お客様がすべて使うと、このプランは赤字になります。割合を下げるか価格を上げてください。',
       monthlyConnectorCredit: '月間コネクタークレジット（マイクロUSD）',
       monthlyConnectorCreditHelp:
         '有料クラウドコネクター向けのドル枠。マイクロUSD 単位（1,000,000 = $1.00）。0 にするとこのプランで有料コネクターを無効化します。この数値はユーザーに表示されます。',
@@ -5891,6 +5906,8 @@ export const ja: TranslationDictionary = {
       CREDIT_PACKAGE_NOT_FOUND: 'そのクレジットパッケージは存在しません。',
       CREDIT_PACKAGE_INACTIVE: 'そのクレジットパッケージは販売を終了しました。',
       CREDIT_ADJUSTMENT_REASON_REQUIRED: 'クレジットを手動で調整するには理由が必要です。',
+      SUBSCRIPTION_ALREADY_ACTIVE:
+        'すでにプランをご利用中です。プランは終了日まで有効です。今すぐプランを変更するか、終了日の後にもう一度購入してください。',
       PLAN_NOT_PURCHASABLE: 'このプランは購入できません。',
       PAYMENT_NOT_VERIFIED: '支払いを確認できませんでした。請求はされていません。',
       PAYMENT_METHOD_UNAVAILABLE:
@@ -5942,8 +5959,8 @@ export const ja: TranslationDictionary = {
     },
     banner: {
       pastDueTitle: '最後の支払いが完了しませんでした',
-      pastDueDescription: 'プランを有効にするには、支払い方法を更新してください。',
-      pastDueWithGrace: 'プランは {date} まで有効です。それまでにお支払い方法を更新してください。',
+      pastDueDescription: 'プランを有効にするには、もう一度お支払いください。',
+      pastDueWithGrace: 'プランは {date} まで有効です。それまでにもう一度お支払いください。',
       suspendedTitle: 'サブスクリプションは一時停止されています',
       suspendedDescription: '課金が解決されるまで、有料機能は利用できません。',
       incompleteTitle: 'お支払いはまだ確認中です',
@@ -5958,7 +5975,7 @@ export const ja: TranslationDictionary = {
       freeDescription:
         '無料プランをご利用中です。制限を上げるには、以下の有料プランを選択してください。',
       price: '価格',
-      renewsOn: 'の更新日',
+      renewsOn: '支払い済み期限',
     },
     status: {
       PENDING: '保留中',

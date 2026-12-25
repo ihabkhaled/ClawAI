@@ -190,6 +190,52 @@ describe('usePlanForm', () => {
     expect(sent('-1')).toBeUndefined();
   });
 
+  it('neither shows nor sends the limit share while auth does not send the field', () => {
+    const { result } = renderHook(() => usePlanForm(seedPlan));
+
+    expect(result.current.state.creditSharePercent).toBe('30');
+    expect(result.current.state.costLimitSharePercent).toBeNull();
+    expect(result.current.buildUpdateRequest()).not.toHaveProperty('costLimitPercentBps');
+  });
+
+  it('sends the typed shares as basis points, and a blank limit share as null', () => {
+    const plan = { ...seedPlan, costLimitPercentBps: null } satisfies PlanView;
+    const { result } = renderHook(() => usePlanForm(plan));
+    expect(result.current.state.costLimitSharePercent).toBe('');
+    expect(result.current.buildUpdateRequest()?.costLimitPercentBps).toBeNull();
+
+    act(() => {
+      result.current.setField('creditSharePercent', '40');
+      result.current.setField('costLimitSharePercent', '20');
+    });
+
+    expect(result.current.buildUpdateRequest()).toMatchObject({
+      paygCreditPercentBps: 4000,
+      costLimitPercentBps: 2000,
+    });
+  });
+
+  it('refuses shares that add up to more than the price, and clears the error on edit', () => {
+    const plan = { ...seedPlan, costLimitPercentBps: 2000 } satisfies PlanView;
+    const { result } = renderHook(() => usePlanForm(plan));
+    act(() => {
+      result.current.setField('creditSharePercent', '90');
+    });
+    act(() => {
+      expect(result.current.buildUpdateRequest()).toBeNull();
+    });
+    expect(result.current.fieldErrors.costLimitPercentBps).toBe('adminPlans.form.shareSumInvalid');
+
+    act(() => {
+      result.current.setField('costLimitSharePercent', '101');
+    });
+    expect(result.current.fieldErrors.costLimitPercentBps).toBeUndefined();
+    act(() => {
+      expect(result.current.buildUpdateRequest()).toBeNull();
+    });
+    expect(result.current.fieldErrors.costLimitPercentBps).toBe('adminPlans.form.shareInvalid');
+  });
+
   it('sends a blank video cap as null (unlimited) and keeps 0 as disabled', () => {
     const { result } = renderHook(() => usePlanForm(seedPlan));
     act(() => {

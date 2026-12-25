@@ -20,6 +20,7 @@ import {
   PAYG_SURFACE_LABEL_KEYS,
 } from '@/constants/credit.constants';
 import type { TranslateFunction } from '@/types/i18n.types';
+import { isolateBidiAmount } from '@/utilities/bidi-amount.utility';
 import { trimEndWhere } from '@/utilities/char-trim.utility';
 
 const MICRO_USD_PER_USD_BIG = BigInt(MICRO_USD_PER_USD);
@@ -76,6 +77,10 @@ function resolveFractionDigits(microUsd: number): number {
  * in deciding WHAT the number is — only in printing it.
  */
 export function formatMicroUsd(microUsd: number, locale?: string, fractionDigits?: number): string {
+  return isolateBidiAmount(formatMicroUsdRaw(microUsd, locale, fractionDigits));
+}
+
+function formatMicroUsdRaw(microUsd: number, locale?: string, fractionDigits?: number): string {
   const digits = fractionDigits ?? resolveFractionDigits(microUsd);
   const decimal = toDecimalString(microUsd, digits);
   try {
@@ -94,8 +99,8 @@ export function formatMicroUsd(microUsd: number, locale?: string, fractionDigits
 
 /** A signed ledger delta, with an explicit `+` so a credit reads as a credit. */
 export function formatMicroUsdDelta(microUsd: number, locale?: string): string {
-  const formatted = formatMicroUsd(microUsd, locale, CREDIT_LEDGER_FRACTION_DIGITS);
-  return microUsd > 0 ? `+${formatted}` : formatted;
+  const formatted = formatMicroUsdRaw(microUsd, locale, CREDIT_LEDGER_FRACTION_DIGITS);
+  return isolateBidiAmount(microUsd > 0 ? `+${formatted}` : formatted);
 }
 
 /**

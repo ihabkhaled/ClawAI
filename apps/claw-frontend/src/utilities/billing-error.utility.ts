@@ -11,6 +11,8 @@ export function resolveBillingErrorMessage(
   }
 
   switch (error.code) {
+    case 'SUBSCRIPTION_ALREADY_ACTIVE':
+      return t('billing.errors.SUBSCRIPTION_ALREADY_ACTIVE');
     case 'PLAN_NOT_PURCHASABLE':
       return t('billing.errors.PLAN_NOT_PURCHASABLE');
     case 'PAYMENT_NOT_VERIFIED':

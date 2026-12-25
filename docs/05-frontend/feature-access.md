@@ -93,3 +93,29 @@ Not a feature gate: a used-up allowance. `PROVIDER_COST_BUDGET_EXCEEDED`, or `qu
 shows the chat limit card `PLAN_USAGE` (`chat.limits.planUsage*`) with "See plans" only, also on opening a thread; toasts use
 `chat.errors.planUsageLimitReached`; Highlight screens and a translation job show the same sentence. No screen of a user shows
 a cost, an amount or the ceiling. The admin usage dialog shows this month's platform cost beside the plan ceiling.
+
+## A plan without a subscription (2026-12-25)
+
+An administrator can give a plan with no payment subscription. `/billing` reads it from the entitlements
+(`resolveAssignedPlan`), names it on the summary card, marks it current in the plan grid and offers no cancel or
+buy action for it.
+
+## Plan price shares on the admin screens (2026-12-25)
+
+- The plan form types the credit share and the money-limit share as **percentages**; the request still carries basis points
+  (`paygCreditPercentBps`, `costLimitPercentBps`), and the two together may not exceed 100%.
+- The limit-share field appears only when the loaded plan carries `costLimitPercentBps`. Without it the field is neither shown
+  nor sent, so a new plan gets it on its first edit.
+- A preview under the fields shows credit and limit per month and what is kept at full use for monthly and yearly payment, from
+  the plan's active price versions, with a warning when that goes below zero or nothing bounds the spend.
+- The admin user plan dialog shows price version, monthly credit and monthly money limit when the overview carries
+  `terms: { priceVersion, monthlyCreditMicroUsd, monthlyCostLimitMicroUsd }`; otherwise nothing.
+- The money limit is admin-only. No public page or customer text shows it.
+
+## Credit on the customer's own plan card
+
+On /billing the card of the plan the customer is on shows the credit in force,
+`planTerms.monthlyCreditMicroUsd` from `/auth/me/entitlements`, not what the active price would give.
+When `planTerms` is null or absent the card shows no credit amount. Every other card uses the active price.
+`planTerms`, the admin `terms` and `costLimitPercentBps` are validated in
+`utilities/plan-terms.utility.ts`; the money limit is never part of `planTerms`.

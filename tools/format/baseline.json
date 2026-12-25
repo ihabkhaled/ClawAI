@@ -243,7 +243,6 @@
     "apps/claw-frontend/src/components/search/search-result-card.tsx": "b37b6b202b57b94258747f0571176b12e44f9b7715fb5c167589bfdff6cd0d89",
     "apps/claw-frontend/src/components/ui/avatar.tsx": "57cec05f952cca3baf0259ad139bf943ab57cb05d8469c546defaea83d240520",
     "apps/claw-frontend/src/components/ui/card.tsx": "2a62e6cf41da8d503e0819181cbe000546b98e33dc5159a77415d62732c89507",
-    "apps/claw-frontend/src/components/ui/progress.tsx": "9246da0ed6810d0eef930e6eb593fd433a799d1d7e3531c4b79e6dbd5d03601d",
     "apps/claw-frontend/src/components/ui/separator.tsx": "f3200c2df28a54b3e09c78c64bc23b123e4313c402cd023b94d0599dacbd4be6",
     "apps/claw-frontend/src/components/ui/skeleton.tsx": "8913724bc2d578e429c2adf993f24bd132696e2c561d80d352706a947bc551d2",
     "apps/claw-frontend/src/components/workspace-providers/app-config-create-dialog.tsx": "364bd9fc895e563b74052958336900af0d6787caf53e6bb7173f8c44f42d0abd",

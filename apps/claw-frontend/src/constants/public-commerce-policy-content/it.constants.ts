@@ -37,12 +37,12 @@ export const IT_PUBLIC_COMMERCE_POLICY_CONTENT: PublicCommercePolicyLocaleConten
         {
           id: 'cancel',
           title: 'Disdici quando vuoi dal tuo account',
-          body: 'Puoi disdire un abbonamento a pagamento in qualsiasi momento dalle impostazioni di fatturazione del tuo account. La disdetta interrompe il rinnovo dell’abbonamento, quindi il periodo di fatturazione successivo non ti viene addebitato. Non devi scrivere a nessuno né indicare un motivo per disdire.',
+          body: 'I piani a pagamento non si rinnovano da soli: non ti addebitiamo mai nulla di nostra iniziativa. Puoi disdire un abbonamento a pagamento in qualsiasi momento dalle impostazioni di fatturazione, senza scrivere a nessuno né indicare un motivo.',
         },
         {
           id: 'access-after-cancel',
           title: 'L’accesso continua fino alla fine del periodo pagato',
-          body: 'Dopo la disdetta, il piano resta attivo fino alla fine del periodo che hai già pagato, che si tratti di un mese o di una durata più lunga. Le funzioni a pagamento restano disponibili fino a quella data, poi l’abbonamento termina invece di rinnovarsi e addebitarti di nuovo.',
+          body: 'Il piano resta attivo fino alla fine del periodo già pagato, un mese o più, anche dopo la disdetta. Le funzioni a pagamento restano disponibili fino a quella data. Per continuare dopo, paghi di nuovo al checkout al prezzo mostrato in quel momento.',
         },
         {
           id: 'refunds',

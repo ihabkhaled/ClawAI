@@ -2,6 +2,7 @@ import type { AdminUserPlanOverview, AdminUserSubscriptionStatistics } from '@cl
 
 import { apiClient } from '@/services/shared/api-client';
 import type { AdminUserUsageStatisticsView } from '@/types/admin-user-statistics.types';
+import { withValidAdminTerms } from '@/utilities/plan-terms.utility';
 
 /**
  * The three per-user panels the admin users page opens from a table row.
@@ -28,7 +29,7 @@ export const adminUserStatisticsRepository = {
     const response = await apiClient.get<AdminUserPlanOverview>(
       `/admin/users/${userId}/plan-overview`,
     );
-    return response.data;
+    return withValidAdminTerms(response.data);
   },
 
   /** Requires ADMIN_PLANS_MANAGE server-side. Served by payment-service. */

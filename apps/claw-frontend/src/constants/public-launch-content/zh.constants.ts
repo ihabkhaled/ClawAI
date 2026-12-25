@@ -65,7 +65,7 @@ export const ZH_PUBLIC_LAUNCH_PAGES: PublicLaunchCorePageDictionary = {
       {
         id: 'catalog',
         title: '七个起点，从免费到高用量',
-        body: '基准目录包括 Free、Starter、Plus、Pro、Team、Scale 和 Unlimited 套餐。月费从 0 美元到 200 美元不等；在提供年付的情况下，年费按十个月的月费计算。结账服务会在创建托管支付之前，在服务器端确定不可更改的当前生效价格。',
+        body: '基准目录包括 Free、Starter、Plus、Pro、Team、Scale 和 Unlimited 套餐。套餐卡片显示来自实时目录的当前月费与长期价格。结账服务会在创建托管支付之前，在服务器端确定不可更改的当前生效价格。',
       },
       {
         id: 'allowances',

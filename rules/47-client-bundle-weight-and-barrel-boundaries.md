@@ -67,3 +67,17 @@ the source map answered it in one run.
 | Desktop performance | —                      | 100     |
 
 Related: [`rules/38-adsense-eligibility-and-low-value-content.md`](38-adsense-eligibility-and-low-value-content.md)
+
+## Two server layouts never name the same client module (2026-12-25)
+
+A `'use client'` module imported by name from both `app/(marketing)/layout.tsx` and `app/(portal)/layout.tsx` ties
+the two together: `DisplayCurrencyProvider` alone made every public page load the portal layout's script (about half
+of its JavaScript). The public side imports its own wrapper,
+`components/marketing/marketing-display-currency-provider.tsx`. Guard:
+`app/__tests__/marketing-portal-client-boundary.test.ts`.
+
+| Compressed script, gzip | before              | after               |
+| ----------------------- | ------------------- | ------------------- |
+| `/en`                   | 765.0 KB, 63 chunks | 367.3 KB, 44 chunks |
+| `/en/pricing`           | 759.1 KB, 61 chunks | 361.5 KB, 42 chunks |
+| video page              | 734.4 KB, 57 chunks | 329.2 KB, 36 chunks |

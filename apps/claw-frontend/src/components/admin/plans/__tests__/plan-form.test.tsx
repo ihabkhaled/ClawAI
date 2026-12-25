@@ -11,7 +11,7 @@ function makeProps(overrides: Partial<PlanFormProps> = {}): PlanFormProps {
     state: { ...PLAN_FORM_DEFAULTS, name: 'Pro', slug: 'pro' },
     fieldErrors: {},
     // The live "= $6.00/month at $20.00" hint; null when the price is unknown.
-    paygCreditPreview: null,
+    shareEconomics: null,
     setField: vi.fn(),
     onSubmit: vi.fn(),
     onCancel: vi.fn(),
@@ -24,6 +24,37 @@ function makeProps(overrides: Partial<PlanFormProps> = {}): PlanFormProps {
 }
 
 describe('PlanForm', () => {
+  it('shows the limit share only when auth sends the field', () => {
+    const { rerender } = render(<PlanForm {...makeProps()} />);
+    expect(screen.queryByLabelText('adminPlans.form.costLimitPercent')).not.toBeInTheDocument();
+
+    rerender(
+      <PlanForm
+        {...makeProps({
+          state: { ...PLAN_FORM_DEFAULTS, costLimitSharePercent: '20' },
+        })}
+      />,
+    );
+    expect(screen.getByLabelText('adminPlans.form.costLimitPercent')).toHaveValue('20');
+  });
+
+  it('previews the money and warns only when the plan would lose it', () => {
+    const economics = {
+      price: '$7.00',
+      credit: '$2.80',
+      limit: '$1.40',
+      keepMonthly: '$2.80',
+      keepYearly: '$1.40',
+      losesMoney: false,
+    };
+    const { rerender } = render(<PlanForm {...makeProps({ shareEconomics: economics })} />);
+    expect(screen.getByText('adminPlans.form.shareKeepYearly')).toBeInTheDocument();
+    expect(screen.queryByText('adminPlans.form.shareLossWarning')).not.toBeInTheDocument();
+
+    rerender(<PlanForm {...makeProps({ shareEconomics: { ...economics, losesMoney: true } })} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('adminPlans.form.shareLossWarning');
+  });
+
   it('renders the create submit label and enables the submit button', () => {
     render(<PlanForm {...makeProps()} />);
     expect(screen.getByRole('button', { name: 'adminPlans.form.submitCreate' })).toBeEnabled();

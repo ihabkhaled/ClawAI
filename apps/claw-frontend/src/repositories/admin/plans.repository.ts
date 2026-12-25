@@ -15,18 +15,19 @@ import type {
   PublishAdminPlanPriceRequest,
   SetAdminPlanIntervalDiscountsRequest,
 } from '@/types/admin-plan-price.types';
+import { withValidCostLimit } from '@/utilities/plan-terms.utility';
 
 const PLANS_BASE = '/admin/plans';
 
 export const plansRepository = {
   async list(): Promise<PlanView[]> {
     const response = await apiClient.get<PlanView[]>(PLANS_BASE);
-    return response.data;
+    return response.data.map((plan) => withValidCostLimit(plan));
   },
 
   async get(id: string): Promise<PlanView> {
     const response = await apiClient.get<PlanView>(`${PLANS_BASE}/${encodeURIComponent(id)}`);
-    return response.data;
+    return withValidCostLimit(response.data);
   },
 
   async create(payload: CreatePlanRequest): Promise<PlanView> {

@@ -37,12 +37,12 @@ export const PT_PUBLIC_COMMERCE_POLICY_CONTENT: PublicCommercePolicyLocaleConten
         {
           id: 'cancel',
           title: 'Cancele quando quiser pela sua conta',
-          body: 'Você pode cancelar uma assinatura paga a qualquer momento nas configurações de faturamento da sua conta. O cancelamento interrompe a renovação da assinatura, então o próximo período de cobrança não é cobrado. Você não precisa escrever para ninguém nem dar um motivo para cancelar.',
+          body: 'Os planos pagos não são renovados automaticamente: nunca cobramos você de novo por conta própria. Você pode cancelar uma assinatura paga a qualquer momento nas configurações de faturamento, sem escrever para ninguém nem dar um motivo.',
         },
         {
           id: 'access-after-cancel',
           title: 'O acesso continua até o fim do período pago',
-          body: 'Depois do cancelamento, o plano continua ativo até o fim do período que você já pagou, seja um mês ou um prazo maior. Seus recursos pagos ficam disponíveis até essa data e, então, a assinatura termina em vez de ser renovada e cobrada novamente.',
+          body: 'O plano continua ativo até o fim do período já pago, um mês ou mais, mesmo após o cancelamento. Os recursos pagos ficam disponíveis até essa data. Para continuar depois, você paga novamente no checkout, pelo preço exibido na ocasião.',
         },
         {
           id: 'refunds',

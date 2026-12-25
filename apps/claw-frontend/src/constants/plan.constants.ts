@@ -7,13 +7,13 @@ import type { EntitlementFeatureGates, PlanFormState } from '@/types/plan.types'
 export const PAYG_CREDIT_PERCENT_BPS_MAX = BASIS_POINTS_DENOMINATOR;
 
 /**
- * 3000 bps = 30%, the rate every seeded entry-tier plan carries.
+ * 30% (3000 bps), the rate every seeded entry-tier plan carries.
  *
  * A default is safe here in a way a default credit AMOUNT never was: a rate
  * grants nothing on its own, and multiplied by a new plan's $0 price it stays
  * $0 until an operator publishes a price deliberately.
  */
-export const PAYG_CREDIT_PERCENT_BPS_DEFAULT = '3000';
+export const PAYG_CREDIT_PERCENT_DEFAULT = '30';
 
 // Default state for a brand-new plan in the PlanForm. Numeric inputs are kept
 // as strings (controlled inputs) and coerced by the Zod schema on submit.
@@ -51,7 +51,9 @@ export const PLAN_FORM_DEFAULTS: PlanFormState = {
   // Blank, not a number: a new plan carries no fair-use ceiling on total
   // weighted spend until an operator sets one deliberately.
   monthlyProviderCostCeilingMicroUsd: '',
-  paygCreditPercentBps: PAYG_CREDIT_PERCENT_BPS_DEFAULT,
+  creditSharePercent: PAYG_CREDIT_PERCENT_DEFAULT,
+  // Hidden until a loaded plan carries the field: see PlanView.costLimitPercentBps.
+  costLimitSharePercent: null,
   maxChatsPerDay: '',
   maxMessagesPerDay: '',
   maxWorkspaceConnections: '',
@@ -204,6 +206,8 @@ export const PLAN_FORM_ERROR_ALIASES: Readonly<Record<string, string>> = {
   creditConnectorFreeBudgetUsd: 'creditConnectorFreeBudgetMicroUsd',
   creditConnectorFreeMaxModelOutputUsd: 'creditConnectorFreeMaxModelOutputMicroUsd',
   maxCostPerCallUsd: 'maxCostPerCallMicroUsd',
+  creditSharePercent: 'paygCreditPercentBps',
+  costLimitSharePercent: 'costLimitPercentBps',
 };
 
 /** Upper bound on the per-call token caps, matching the auth-service DTOs. */

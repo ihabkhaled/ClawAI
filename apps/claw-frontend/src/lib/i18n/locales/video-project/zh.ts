@@ -40,6 +40,10 @@ export const videoProjectZh: VideoProjectLocaleTranslation = {
     failed: '失败',
     skipped: '无需',
   },
+  notices: {
+    voiceNotInFreeVideo: '免费视频不带配音。付费套餐可以添加旁白。',
+    voiceNotMade: '此视频没有配音，因为配音未能生成。您可以重新请求制作视频。',
+  },
   shots: {
     heading: '镜头',
     shot: '镜头 {number}',

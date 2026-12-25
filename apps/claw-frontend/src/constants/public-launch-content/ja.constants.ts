@@ -67,7 +67,7 @@ export const JA_PUBLIC_LAUNCH_PAGES: PublicLaunchCorePageDictionary = {
       {
         id: 'catalog',
         title: '無料から大量利用までの 7 つの出発点',
-        body: '基準カタログには、Free、Starter、Plus、Pro、Team、Scale、Unlimited の各プランがあります。月額は 0 米ドルから 200 米ドルまでで、年払いが利用できる場合の年額は月額 10 回分に設定されています。決済サービスは、ホスト型決済を作成する前に、変更不可の有効な価格をサーバー側で確定します。',
+        body: '基準カタログには、Free、Starter、Plus、Pro、Team、Scale、Unlimited の各プランがあります。現在の月額と長期の価格は、ライブカタログを読み込むプランカードに表示されます。決済サービスは、ホスト型決済を作成する前に、変更不可の有効な価格をサーバー側で確定します。',
       },
       {
         id: 'allowances',

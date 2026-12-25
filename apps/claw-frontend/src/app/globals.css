@@ -950,6 +950,12 @@
     padding-block-start: clamp(1.5rem, 4vw, 2.5rem);
   }
 
+  /* A heading must not sit against the video, screenshot or list under it. `:where` gives the rule no weight, so a
+     child with a margin of its own keeps it. */
+  :where(.editorial-comparison__section) > * + * {
+    margin-block-start: 1.5rem;
+  }
+
   .editorial-comparison__section-heading {
     color: var(--editorial-ink);
     font-family: var(--font-editorial-display), var(--font-sans);
@@ -2045,4 +2051,19 @@
     max-height: none !important;
     overflow: visible !important;
   }
+}
+
+/*
+ * Headings in scripts taller than Latin. The display line heights (0.98 to 1.2) and negative tracking are drawn for
+ * Latin capitals: Devanagari, Thai and Arabic-script marks ran into the line below them (the Hindi headline at 390 px,
+ * 2026-12-25), and tracking squeezes their letters together. Keyed on the `lang` of <html>, so every page and
+ * every heading follows. Outside every cascade layer on purpose: a `leading-*` or `text-5xl` utility must not win.
+ */
+:is(:lang(hi), :lang(th), :lang(ar), :lang(fa)) :is(h1, h2, h3, h4) {
+  line-height: 1.4;
+  letter-spacing: normal;
+}
+
+:is(:lang(ja), :lang(zh)) :is(h1, h2, h3, h4) {
+  line-height: 1.25;
 }

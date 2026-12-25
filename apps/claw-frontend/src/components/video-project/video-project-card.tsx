@@ -1,5 +1,6 @@
 import { VideoProjectError } from '@/components/video-project/video-project-error';
 import { VideoProjectHeader } from '@/components/video-project/video-project-header';
+import { VideoProjectNoticeLine } from '@/components/video-project/video-project-notice-line';
 import { VideoProjectPlayer } from '@/components/video-project/video-project-player';
 import { VideoProjectProgress } from '@/components/video-project/video-project-progress';
 import { VideoProjectShots } from '@/components/video-project/video-project-shots';
@@ -33,6 +34,7 @@ export function VideoProjectCard({
       data-testid="video-project-card"
     >
       <VideoProjectHeader project={project} />
+      {project.notice ? <VideoProjectNoticeLine notice={project.notice} /> : null}
       {project.status === VideoProjectStatus.AWAITING_START ? (
         <VideoProjectStartBar project={project} actions={actions} isBusy={isBusy} />
       ) : null}

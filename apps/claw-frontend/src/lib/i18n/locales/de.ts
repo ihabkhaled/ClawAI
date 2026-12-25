@@ -2788,7 +2788,10 @@ export const de: TranslationDictionary = {
     userSubscriptionPeriodLengthLabel: 'Abrechnungszeitraum',
     userSubscriptionNoPeriodLength: 'Kein Abonnement',
     userSubscriptionPeriodLengthValue: '{months} Monate',
-    userSubscriptionNextRenewalLabel: 'Nächste Zahlung',
+    userSubscriptionNextRenewalLabel: 'Bezahlt bis',
+    userPlanTermsVersion: 'Preisversion',
+    userPlanTermsCredit: 'Guthaben pro Monat',
+    userPlanTermsCostLimit: 'Ausgabenlimit pro Monat',
     userSubscriptionWillNotRenew: 'Wird nicht verlängert',
     userSubscriptionWillNotRenewDescription:
       'Für dieses Konto ist keine weitere Abbuchung vorgesehen.',
@@ -5402,6 +5405,7 @@ export const de: TranslationDictionary = {
     defaultBadge: 'Standard',
     privateBadge: 'Privat',
     statusActive: 'Aktiv',
+    priceEffectiveFrom: 'Gültig ab',
     statusInactive: 'Inaktiv',
     activate: 'Aktivieren',
     deactivate: 'Deaktivieren',
@@ -5439,10 +5443,21 @@ export const de: TranslationDictionary = {
       monthlyFairUseCeiling: 'Monatliche Fair-Use-Obergrenze (Mikro-USD)',
       monthlyFairUseCeilingHelp:
         'Monatliche Obergrenze für die tatsächlichen KI-Anbieterkosten eines Nutzers in diesem Tarif, in Mikro-USD (1.000.000 = 1,00 $). Wer sie erreicht, wird bis zum nächsten Monat gestoppt, auch wenn noch Tokens übrig sind. Leer lassen für keine Obergrenze. Dies ist nicht das Connector-Guthaben — das wird unten als Anteil am Preis festgelegt.',
-      paygCreditPercent: 'Connector-Guthabensatz (Basispunkte)',
+      paygCreditPercent: 'Guthabenanteil am Monatspreis (%)',
       paygCreditPercentHelp:
-        'Anteil des Monatspreises dieses Tarifs, der zu Connector-Guthaben wird. 3000 = 30 %. Ein Tarif für 0 $ gewährt kein Guthaben, unabhängig vom Satz.',
-      paygCreditPercentPreview: '≈ {credit} pro Monat bei {price}',
+        'Der Teil des Monatspreises, der jeden Monat zu Connector-Guthaben wird, bei jeder Laufzeit. Ein Tarif für 0 $ gewährt kein Guthaben.',
+      costLimitPercent: 'Anteil des Ausgabenlimits am Monatspreis (%)',
+      costLimitPercentHelp:
+        'Höchstbetrag, den die Plattform pro Monat für diesen Nutzer an Anbieter ausgibt, als Teil des Monatspreises. Leer lassen, um die feste Obergrenze unten zu verwenden. Kunden sehen ihn nie.',
+      shareInvalid: 'Gib einen Prozentsatz von 0 bis 100 mit höchstens zwei Nachkommastellen ein.',
+      shareSumInvalid: 'Guthaben und Ausgabenlimit dürfen zusammen 100 % nicht überschreiten.',
+      sharePreview: 'Bei {price} im Monat: {credit} Guthaben und {limit} Ausgabenlimit pro Monat.',
+      shareNoLimit: 'kein Limit',
+      shareKeepMonthly: 'Bei voller Nutzung bleiben bei Monatszahlung {amount} pro Monat.',
+      shareKeepYearly: 'Bei voller Nutzung bleiben bei Jahreszahlung {amount} pro Monat.',
+      shareBeforeCosts: 'Vor Kartengebühren und Serverkosten.',
+      shareLossWarning:
+        'Dieser Tarif macht Verlust, wenn ein Kunde alles nutzt. Senke einen Anteil oder erhöhe den Preis.',
       monthlyConnectorCredit: 'Monatliches Connector-Guthaben (Mikro-USD)',
       monthlyConnectorCreditHelp:
         'Dollar-Kontingent für kostenpflichtige Cloud-Connectoren, in Mikro-USD (1.000.000 = 1,00 $). 0 deaktiviert kostenpflichtige Connectoren in diesem Tarif. Dieser Wert wird Nutzern angezeigt.',
@@ -6014,6 +6029,8 @@ export const de: TranslationDictionary = {
       CREDIT_PACKAGE_INACTIVE: 'Dieses Guthaben-Paket wird nicht mehr angeboten.',
       CREDIT_ADJUSTMENT_REASON_REQUIRED:
         'Für eine manuelle Guthabenkorrektur ist eine Begründung erforderlich.',
+      SUBSCRIPTION_ALREADY_ACTIVE:
+        'Du hast bereits einen Tarif. Er läuft bis zu seinem Enddatum. Wechsle jetzt den Tarif oder kaufe nach diesem Datum erneut.',
       PLAN_NOT_PURCHASABLE: 'Dieser Tarif kann derzeit nicht gekauft werden.',
       PAYMENT_NOT_VERIFIED: 'Die Zahlung konnte nicht bestätigt werden. Es wurde nichts abgebucht.',
       PAYMENT_METHOD_UNAVAILABLE:
@@ -6067,9 +6084,8 @@ export const de: TranslationDictionary = {
     },
     banner: {
       pastDueTitle: 'Ihre letzte Zahlung ist fehlgeschlagen',
-      pastDueDescription: 'Aktualisieren Sie Ihre Zahlungsmethode, damit Ihr Tarif aktiv bleibt.',
-      pastDueWithGrace:
-        'Ihr Tarif bleibt bis zum {date} aktiv. Aktualisieren Sie bis dahin Ihre Zahlungsmethode.',
+      pastDueDescription: 'Bezahlen Sie Ihren Tarif erneut, damit er aktiv bleibt.',
+      pastDueWithGrace: 'Ihr Tarif bleibt bis zum {date} aktiv. Bezahlen Sie vorher erneut.',
       suspendedTitle: 'Ihr Abonnement ist gesperrt',
       suspendedDescription:
         'Kostenpflichtige Funktionen sind gesperrt, bis die Abrechnung geklärt ist.',
@@ -6086,7 +6102,7 @@ export const de: TranslationDictionary = {
       freeDescription:
         'Sie nutzen den kostenlosen Tarif. Wählen Sie unten einen bezahlten Tarif, um Ihre Limits zu erhöhen.',
       price: 'Preis',
-      renewsOn: 'Verlängert sich am',
+      renewsOn: 'Bezahlt bis',
     },
     status: {
       PENDING: 'Ausstehend',

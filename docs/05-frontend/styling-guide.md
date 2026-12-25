@@ -307,3 +307,22 @@ The panel is a wrapping flex row, not a viewport breakpoint: the buttons sit bes
 otherwise they drop below it. The old `minmax(0, 1fr) auto` grid from 48rem ignored the section navigation and left the
 copy 0px wide at 768 (Highlight Studio included).
 `components/marketing/__tests__/editorial-cta-panel-layout.test.tsx` pins the four panels and the layout rule.
+
+---
+
+## 12. Public page layout rules (2026-12-25)
+
+- **Tall scripts.** Display line heights (0.98 to 1.2) and negative tracking suit Latin only. The last rules of
+  `globals.css` give `h1` to `h4` a line height of 1.4 and normal tracking under `:lang(hi|th|ar|fa)`, and 1.25 under
+  `:lang(ja|zh)`, keyed on the `lang` of `<html>`. They sit outside every cascade layer, so a `leading-*` or `text-5xl`
+  utility does not win over them. Never add a per-page line height for a language.
+- **Editorial sections.** Whatever follows a section heading (video, screenshot, list) is spaced by
+  `:where(.editorial-comparison__section) > * + *`. It has no specificity, so a child's own margin wins.
+- **Billing-period switch.** `BillingIntervalToggle` is a 2 by 2 grid below `sm` and one row above it, and its labels
+  may wrap: four long labels in one row were wider than a phone in German and Russian.
+- Guards: `app/__tests__/public-page-layout-styles.test.ts`, `components/billing/__tests__/billing-interval-toggle.test.tsx`.
+
+## 13. Public page speed: no portal script (2026-12-25)
+
+A public page must not load the signed-in app's script. The public layout imports the currency provider through
+`MarketingDisplayCurrencyProvider`; rule 47 has the reason, the before and after numbers and the guard test.

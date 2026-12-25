@@ -7,6 +7,7 @@ import {
   resolveEntitlementValidUntilLabel,
   resolveTrialBadgeKey,
 } from '@/utilities/admin-user-statistics.utility';
+import { formatMicroUsd } from '@/utilities/billing-dashboard.utility';
 import { formatDateTimeSafe } from '@/utilities/date.utility';
 
 /**
@@ -82,6 +83,30 @@ export function UserSubscriptionPlanDetails({
           )}
         </dd>
       </div>
+      {planOverview.terms === undefined || planOverview.terms === null ? null : (
+        <>
+          <div className="flex items-baseline justify-between gap-2">
+            <dt className="text-muted-foreground">{t('admin.userPlanTermsVersion')}</dt>
+            <dd className="text-end font-medium">{planOverview.terms.priceVersion}</dd>
+          </div>
+          <div className="flex items-baseline justify-between gap-2">
+            <dt className="text-muted-foreground">{t('admin.userPlanTermsCredit')}</dt>
+            <dd className="text-end font-medium">
+              <bdi>{formatMicroUsd(planOverview.terms.monthlyCreditMicroUsd)}</bdi>
+            </dd>
+          </div>
+          <div className="flex items-baseline justify-between gap-2">
+            <dt className="text-muted-foreground">{t('admin.userPlanTermsCostLimit')}</dt>
+            <dd className="text-end font-medium">
+              {planOverview.terms.monthlyCostLimitMicroUsd === null ? (
+                t('adminPlans.form.shareNoLimit')
+              ) : (
+                <bdi>{formatMicroUsd(planOverview.terms.monthlyCostLimitMicroUsd)}</bdi>
+              )}
+            </dd>
+          </div>
+        </>
+      )}
       {planOverview.assignment?.grantReason === null ||
       planOverview.assignment?.grantReason === undefined ? null : (
         <div className="flex items-baseline justify-between gap-2 sm:col-span-2">

@@ -40,6 +40,12 @@ export const videoProjectJa: VideoProjectLocaleTranslation = {
     failed: '失敗',
     skipped: '不要',
   },
+  notices: {
+    voiceNotInFreeVideo:
+      '無料の動画にはナレーションが付きません。有料プランでは音声を付けられます。',
+    voiceNotMade:
+      '音声を作成できなかったため、この動画に音声はありません。もう一度動画をリクエストできます。',
+  },
   shots: {
     heading: 'シーン',
     shot: 'シーン {number}',

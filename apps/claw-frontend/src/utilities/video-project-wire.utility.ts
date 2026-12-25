@@ -6,6 +6,7 @@ import {
   VIDEO_PROJECT_PERCENT_MAX,
   VIDEO_PROJECT_WIRE_ERROR,
   VIDEO_PROJECT_WIRE_KIND,
+  VIDEO_PROJECT_WIRE_NOTICE,
   VIDEO_PROJECT_WIRE_STATUS,
   VIDEO_PROJECT_WIRE_STEP,
   VIDEO_PROJECT_WIRE_STEP_STATUS,
@@ -120,6 +121,7 @@ export function toVideoProjectRead(wire: VideoProjectWire): VideoProjectRead {
   const queuePosition = wholeNumber(wire.queuePosition);
   const final = toFinal(wire.final);
   const language = wire.captionsLanguage;
+  const notice = VIDEO_PROJECT_WIRE_NOTICE[wireWord(wire.notice)];
   return {
     view: {
       id: wire.id,
@@ -135,6 +137,7 @@ export function toVideoProjectRead(wire: VideoProjectWire): VideoProjectRead {
           ? null
           : { micros: priceMicros, isEstimate: wire.price?.isEstimate === true },
       errorCode: toErrorCode(status, wire.errorCode),
+      ...(notice === undefined ? {} : { notice }),
       refund: toRefund(wire.refund),
       final,
       ...(language ? { captionsLanguage: language } : {}),

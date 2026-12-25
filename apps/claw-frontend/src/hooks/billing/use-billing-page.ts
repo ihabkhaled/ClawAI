@@ -11,10 +11,11 @@ import { usePaymentMethods } from '@/hooks/billing/use-payment-methods';
 import { usePlanChange } from '@/hooks/billing/use-plan-change';
 import { useStartCheckout } from '@/hooks/billing/use-start-checkout';
 import { useCreditPage } from '@/hooks/credit/use-credit-page';
+import { useEntitlements } from '@/hooks/plans/use-entitlements';
 import { useTranslation } from '@/lib/i18n';
 import type { UseBillingPageReturn } from '@/types/billing-hook.types';
 import type { BillingPlan } from '@/types/billing.types';
-import { isSubscriptionEntitling } from '@/utilities/billing.utility';
+import { isSubscriptionEntitling, resolveAssignedPlan } from '@/utilities/billing.utility';
 
 // Controller hook for the billing page. It composes the focused hooks and owns
 // exactly one decision: whether picking a plan starts a fresh checkout or a
@@ -35,6 +36,12 @@ export function useBillingPage(): UseBillingPageReturn {
   const checkout = useStartCheckout();
   const cancellation = useCancelSubscription();
   const view = useBillingViewState();
+  const { entitlements } = useEntitlements();
+  // An unknown subscription is not "no subscription": claim nothing until it is read.
+  const assignedPlan =
+    subscription.isLoading || subscription.isError
+      ? null
+      : resolveAssignedPlan(subscription.subscription, entitlements?.plan ?? null, plans.plans);
   const { closePlanChange, setIsCancelOpen, setIsEndNowOpen } = view;
 
   useEffect(() => {
@@ -103,6 +110,9 @@ export function useBillingPage(): UseBillingPageReturn {
   }, [checkout, hasSubscription, planChange, view]);
 
   return {
+    assignedPlan,
+    ownPlanSlug: entitlements?.plan?.slug ?? null,
+    planTerms: entitlements?.planTerms ?? null,
     subscription,
     usage,
     invoices,

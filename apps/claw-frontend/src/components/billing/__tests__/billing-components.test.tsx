@@ -267,6 +267,7 @@ describe('SubscriptionSummaryCard', () => {
 
     render(
       <SubscriptionSummaryCard
+        assignedPlanName={null}
         subscription={cancellingSubscription}
         onCancel={vi.fn()}
         onResume={vi.fn()}

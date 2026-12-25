@@ -2,6 +2,7 @@ import type {
   VideoProjectActionFailure,
   VideoProjectErrorCode,
   VideoProjectKind,
+  VideoProjectNotice,
   VideoProjectReadFailure,
   VideoProjectStatus,
   VideoProjectStepKey,
@@ -55,6 +56,8 @@ export type VideoProjectView = {
   queuePosition: number | null;
   price: VideoProjectPriceView | null;
   errorCode: VideoProjectErrorCode | null;
+  /** Why there is no voice; absent when there is nothing to say. */
+  notice?: VideoProjectNotice;
   /** Set only on a failed or stopped project; absent on older servers. */
   refund?: VideoProjectRefundView | null;
   final: VideoProjectFinalView | null;
@@ -123,6 +126,7 @@ export type VideoProjectLocaleTranslation = {
   progress: { label: string; percent: string };
   steps: Record<VideoProjectStepKey, string>;
   stepStatus: Record<VideoProjectStepStatus, string>;
+  notices: Record<VideoProjectNotice, string>;
   shots: {
     heading: string;
     shot: string;

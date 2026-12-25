@@ -71,7 +71,7 @@ export const DE_PUBLIC_LAUNCH_PAGES: PublicLaunchCorePageDictionary = {
       {
         id: 'catalog',
         title: 'Sieben Einstiegspunkte, von kostenlos bis zu hohem Volumen',
-        body: 'Der Basiskatalog umfasst die Tarife Free, Starter, Plus, Pro, Team, Scale und Unlimited. Die Monatspreise reichen von null bis zweihundert US-Dollar, die Jahrespreise entsprechen zehn Monatszahlungen, sofern eine jährliche Abrechnung angeboten wird. Der Checkout-Dienst ermittelt den unveränderlichen aktiven Preis auf dem Server, bevor er eine gehostete Zahlung erstellt.',
+        body: 'Der Basiskatalog umfasst die Tarife Free, Starter, Plus, Pro, Team, Scale und Unlimited. Die Tarifkarten zeigen die aktuellen Monats- und Laufzeitpreise aus dem Live-Katalog. Der Checkout-Dienst ermittelt den unveränderlichen aktiven Preis auf dem Server, bevor er eine gehostete Zahlung erstellt.',
       },
       {
         id: 'allowances',

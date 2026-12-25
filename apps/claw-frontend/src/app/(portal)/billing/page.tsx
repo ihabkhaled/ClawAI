@@ -22,6 +22,9 @@ import { useBillingPage } from '@/hooks/billing/use-billing-page';
 
 export default function BillingPage(): ReactElement {
   const {
+    assignedPlan,
+    ownPlanSlug,
+    planTerms,
     subscription,
     usage,
     invoices,
@@ -72,6 +75,7 @@ export default function BillingPage(): ReactElement {
         ) : (
           <SubscriptionSummaryCard
             subscription={subscription.subscription}
+            assignedPlanName={assignedPlan?.name ?? null}
             onCancel={() => view.setIsCancelOpen(true)}
             onResume={cancellation.resume}
             onEndNow={() => view.setIsEndNowOpen(true)}
@@ -138,6 +142,9 @@ export default function BillingPage(): ReactElement {
           <PlanComparisonGrid
             plans={plans.plans}
             subscription={subscription.subscription}
+            assignedPlanSlug={assignedPlan?.slug ?? null}
+            ownPlanSlug={ownPlanSlug}
+            planTerms={planTerms}
             interval={view.interval}
             onSelect={selectPlan}
             pendingPlanId={checkout.isPending ? (view.targetPlan?.id ?? null) : null}

@@ -8,6 +8,8 @@ vi.mock('@/hooks/admin/use-registry-setting-text', () => ({
   useRegistrySettingText: (setting: { unit: string }) => ({ unit: setting.unit }),
 }));
 
+vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ locale: 'en' }) }));
+
 const t = (key: string): string => (key.endsWith('.on') ? 'On' : key);
 
 function facts(value: unknown, unit: string): string {
@@ -23,5 +25,13 @@ describe('RegistrySettingFacts', () => {
 
   it('keeps the unit of a number', () => {
     expect(facts(30, 'seconds')).toContain('30 seconds');
+  });
+
+  it('agrees with the number and gives a model id no unit', () => {
+    expect(facts(1, 'jobs')).toBe('1 job');
+  });
+
+  it('writes a model id without its unit', () => {
+    expect(facts('gemini-decision-2', 'model')).toBe('gemini-decision-2');
   });
 });

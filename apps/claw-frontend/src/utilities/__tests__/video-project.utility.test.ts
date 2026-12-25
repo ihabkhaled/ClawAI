@@ -8,6 +8,7 @@ import {
   VideoProjectStepStatus,
 } from '@/enums/video-project.enum';
 import type { VideoProjectView } from '@/types/video-project.types';
+import { toVideoProjectRead } from '@/utilities/video-project-wire.utility';
 import {
   canRetryVideoProject,
   formatVideoProjectDuration,
@@ -87,5 +88,15 @@ describe('video project utility', () => {
     expect(formatVideoProjectDuration(15)).toBe('0:15');
     expect(formatVideoProjectDuration(75)).toBe('1:15');
     expect(formatVideoProjectDuration(-3)).toBe('0:00');
+  });
+});
+
+describe('toVideoProjectRead notice', () => {
+  it('reads a known voice notice and drops an unknown word', () => {
+    const read = (notice?: string) => toVideoProjectRead({ id: 'v', notice }).view.notice;
+    expect(read('voiceNotInFreeVideo')).toBe('voiceNotInFreeVideo');
+    expect(read('voiceNotMade')).toBe('voiceNotMade');
+    expect(read('something')).toBeUndefined();
+    expect(read()).toBeUndefined();
   });
 });

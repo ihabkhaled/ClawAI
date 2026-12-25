@@ -40,6 +40,12 @@ export const videoProjectFa: VideoProjectLocaleTranslation = {
     failed: 'ناموفق',
     skipped: 'لازم نیست',
   },
+  notices: {
+    voiceNotInFreeVideo:
+      'ویدیوی رایگان صدای گوینده ندارد. در طرح‌های پولی می‌توان گفتار اضافه کرد.',
+    voiceNotMade:
+      'این ویدیو صدا ندارد، چون ساخت آن ممکن نشد. می‌توانید دوباره ویدیو را درخواست کنید.',
+  },
   shots: {
     heading: 'صحنه‌ها',
     shot: 'صحنه {number}',
