@@ -9,7 +9,7 @@ Verdict: PARTIAL
 | ---- | ----------------------------------------------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | L01  | Unit and integration tests (only the changed files)                     | PASS           | Red first. vitest chat-service modules/chat-messages 564 files 9108+ passed; memory-service modules/memory                  |
 | L02  | Typecheck, lint and build (touched workspaces)                          | PASS           | tsc --noEmit chat-service and memory-service; commit hooks                                                                  |
-| L03  | Manual API test (curl) with the log line proving the branch ran         | NOT_RUN        | One full turn across auth, routing and chat was not run; needs the deploy and charging on                                   |
+| L03  | Manual API test (curl) with the log line proving the branch ran         | PASS           | Full turns ran on a local stack (below); not on production, where charging is off                                           |
 | L04  | Manual browser test (Playwright against the real UI) with screenshots   | NOT_RUN        | Not looked at in a browser                                                                                                  |
 | L05  | Automation e2e (a committed or existing spec was run)                   | NOT_RUN        | No e2e spec covers an ended trial                                                                                           |
 | L06  | RBAC across roles and plan tiers (admin, paid, FREE)                    | PASS           | vitest access-control.ended-trial and chat-messages.credit-turn; a live trial never reaches the new branch                  |
@@ -43,6 +43,13 @@ r35i, full turn on a local stack (real auth, chat, routing; fake model; throwawa
 
 AUTO and regenerate, same day: 12 tests failed before the change. After it vitest chat-service modules/chat-messages
 passed. The mode is taken from the thread or the first answer, not only the request, and a local model reserve of an
-ended trial is refused even outside a carried turn (both found in review). No full-stack run of AUTO or regenerate
-with credit: the r35i "AUTO with credit: refused" line above is from before this change. A metered router call is held
-by routing-service.
+ended trial is refused even outside a carried turn (both found in review).
+
+Full turn on a local stack (auth, chat, routing, connector, file and image built from the fix; fake vendor allowed past
+the private-address guard in the harness build only; throwaway databases), `node m3turn.mjs`, 2026-12-25, ended trial
+with bought credit:
+
+- AUTO send: answered; held, then charged 403, 1469 and 5300 micro-USD; wallet down exactly 7172, reserved 0, grant 0.
+- Regenerate of that answer: answered and charged the same way, reserved 0.
+- Regenerate asking for LOCAL_ONLY: 400 by the request schema. Send with no mode on a LOCAL_ONLY thread, a research
+  send, and (charging off) an AUTO send and a regenerate: refused `PLAN_TRIAL_EXPIRED`, nothing charged.
