@@ -6138,6 +6138,7 @@ export const it: TranslationDictionary = {
       scheduledChangeDescription: 'Passerai a {plan} il {date}.',
     },
     summary: {
+      loadError: 'Impossibile caricare il tuo piano. Riprova tra un momento.',
       freeTitle: 'Piano gratuito',
       freeDescription:
         'Stai usando il piano gratuito. Scegli qui sotto un piano a pagamento per alzare i tuoi limiti.',

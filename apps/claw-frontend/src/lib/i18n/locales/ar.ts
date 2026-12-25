@@ -5904,6 +5904,7 @@ export const ar: TranslationDictionary = {
       scheduledChangeDescription: 'ستنتقل إلى {plan} في {date}.',
     },
     summary: {
+      loadError: 'تعذّر تحميل خطتك. أعد المحاولة بعد لحظات.',
       freeTitle: 'الخطة المجانية',
       freeDescription: 'أنت على الخطة المجانية. اختر خطة مدفوعة أدناه لرفع حدودك.',
       price: 'السعر',

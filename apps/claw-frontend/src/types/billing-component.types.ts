@@ -32,6 +32,8 @@ export type SubscriptionSummaryCardProps = {
   subscription: CurrentSubscription | null;
   /** Plan held without a subscription (an administrator gave it); null for the free state. */
   assignedPlanName: string | null;
+  /** The subscription could not be read: say so, never claim a plan. */
+  isError: boolean;
   onCancel: () => void;
   onResume: () => void;
   onEndNow: () => void;

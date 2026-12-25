@@ -13,6 +13,7 @@ import { formatAppDateTime } from '@/utilities/date.utility';
 export function SubscriptionSummaryCard({
   subscription,
   assignedPlanName,
+  isError,
   onCancel,
   onResume,
   onEndNow,
@@ -25,6 +26,19 @@ export function SubscriptionSummaryCard({
   // Localized from the subscription's canonical amount. What the gateway will
   // actually charge on renewal is the server's business, not this card's.
   const formatMoney = useMoneyFormatter();
+
+  // Unread is not free: a paying user must not be told they are on the free plan.
+  if (isError && subscription === null) {
+    return (
+      <Card>
+        <CardContent className="pt-6">
+          <p className="text-destructive text-sm" role="alert">
+            {t('billing.summary.loadError')}
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
 
   // A plan given by an administrator has nothing to cancel, renew or buy.
   if (subscription === null && assignedPlanName !== null) {

@@ -6089,6 +6089,7 @@ export const ru: TranslationDictionary = {
       scheduledChangeDescription: '{date} вы перейдёте на тариф «{plan}».',
     },
     summary: {
+      loadError: 'Не удалось загрузить ваш тариф. Повторите попытку чуть позже.',
       freeTitle: 'Бесплатный тариф',
       freeDescription:
         'Вы на бесплатном тарифе. Выберите платный тариф ниже, чтобы поднять лимиты.',

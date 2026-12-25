@@ -277,6 +277,7 @@ describe('SubscriptionSummaryCard', () => {
         isCancelPending={false}
         isResumePending={false}
         isEndNowPending={false}
+        isError={false}
         t={t}
       />,
     );

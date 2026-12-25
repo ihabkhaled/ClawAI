@@ -5829,6 +5829,7 @@ export type TranslationDictionary = {
       scheduledChangeDescription: string;
     };
     summary: {
+      loadError: string;
       freeTitle: string;
       freeDescription: string;
       price: string;

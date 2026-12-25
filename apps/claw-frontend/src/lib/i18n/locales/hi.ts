@@ -5902,6 +5902,7 @@ export const hi: TranslationDictionary = {
       scheduledChangeDescription: 'आप {date} को {plan} पर चले जाएँगे।',
     },
     summary: {
+      loadError: 'आपका प्लान लोड नहीं हो सका। थोड़ी देर में फिर कोशिश करें।',
       freeTitle: 'निःशुल्क प्लान',
       freeDescription: 'आप निःशुल्क प्लान पर हैं। अपनी सीमाएँ बढ़ाने के लिए नीचे कोई सशुल्क प्लान चुनें।',
       price: 'कीमत',

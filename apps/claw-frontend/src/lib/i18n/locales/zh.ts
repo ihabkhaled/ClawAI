@@ -5767,6 +5767,7 @@ export const zh: TranslationDictionary = {
       scheduledChangeDescription: '您移动到 ​​{date} 上的 {plan}。',
     },
     summary: {
+      loadError: '无法加载你的套餐。请稍后重试。',
       freeTitle: '免费计划',
       freeDescription: '您使用的是免费计划。选择下面的付费计划来提高您的限额。',
       price: '价格',

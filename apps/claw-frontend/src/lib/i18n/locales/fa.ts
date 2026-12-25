@@ -6027,6 +6027,7 @@ export const fa: TranslationDictionary = {
       scheduledChangeDescription: 'شما به {plan} در {date} حرکت می کنید.',
     },
     summary: {
+      loadError: 'طرح شما بارگیری نشد. کمی بعد دوباره تلاش کنید.',
       freeTitle: 'طرح رایگان',
       freeDescription:
         'شما در طرح رایگان هستید.برای افزایش محدودیت‌های خود، طرح پولی زیر را انتخاب کنید.',

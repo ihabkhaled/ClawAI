@@ -65,6 +65,11 @@ Every `PaygSurface` has a line on the usage page: add it to the surface label ma
 `constants/credit.constants.ts`, to `billing.credit.surface.*` in `types/i18n.types.ts` and in all
 13 locales. `LIVE_ENHANCE` (Live "Enhance") is the latest.
 
+## An unread subscription is not the free plan (2026-12-25)
+
+`/billing` says "could not be loaded" (`billing.summary.loadError`) when the subscription read fails and
+nothing is cached. `null` from a successful read still means a free account.
+
 ## Tokens given back show under their usage bar (ADR-319, 2026-12-23)
 
 `UsageWindowBar` shows `window.refunded` (tokens returned for a file we could not make) as a small line under the bar, only

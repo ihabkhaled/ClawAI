@@ -5810,6 +5810,7 @@ export const th: TranslationDictionary = {
       scheduledChangeDescription: 'คุณย้ายไปที่ {plan} บน {date}',
     },
     summary: {
+      loadError: 'โหลดแพ็กเกจของคุณไม่สำเร็จ โปรดลองอีกครั้งในอีกสักครู่',
       freeTitle: 'แผนฟรี',
       freeDescription: 'คุณอยู่ในแผนบริการฟรีเลือกแผนการชำระเงินด้านล่างเพื่อเพิ่มขีดจำกัดของคุณ',
       price: 'ราคา',

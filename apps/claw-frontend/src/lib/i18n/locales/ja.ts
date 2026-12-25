@@ -6035,6 +6035,7 @@ export const ja: TranslationDictionary = {
       scheduledChangeDescription: '{date} の {plan} に移動します。',
     },
     summary: {
+      loadError: 'プランを読み込めませんでした。しばらくしてからもう一度お試しください。',
       freeTitle: '無料プラン',
       freeDescription:
         '無料プランをご利用中です。制限を上げるには、以下の有料プランを選択してください。',

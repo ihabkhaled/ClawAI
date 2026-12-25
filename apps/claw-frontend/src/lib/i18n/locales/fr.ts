@@ -6162,6 +6162,7 @@ export const fr: TranslationDictionary = {
       scheduledChangeDescription: 'Vous passerez à {plan} le {date}.',
     },
     summary: {
+      loadError: 'Impossible de charger votre forfait. Réessayez dans un instant.',
       freeTitle: 'Forfait gratuit',
       freeDescription:
         'Vous êtes sur le forfait gratuit. Choisissez un forfait payant ci-dessous pour relever vos limites.',

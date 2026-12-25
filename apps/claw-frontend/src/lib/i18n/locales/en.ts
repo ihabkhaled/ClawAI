@@ -5993,6 +5993,7 @@ export const en: TranslationDictionary = {
       scheduledChangeDescription: 'You move to {plan} on {date}.',
     },
     summary: {
+      loadError: 'Your plan could not be loaded. Try again in a moment.',
       freeTitle: 'Free plan',
       freeDescription: 'You are on the free plan. Choose a paid plan below to raise your limits.',
       price: 'Price',

@@ -6167,6 +6167,7 @@ export const de: TranslationDictionary = {
       scheduledChangeDescription: 'Sie wechseln am {date} zu {plan}.',
     },
     summary: {
+      loadError: 'Dein Tarif konnte nicht geladen werden. Versuche es gleich noch einmal.',
       freeTitle: 'Kostenloser Tarif',
       freeDescription:
         'Sie nutzen den kostenlosen Tarif. Wählen Sie unten einen bezahlten Tarif, um Ihre Limits zu erhöhen.',

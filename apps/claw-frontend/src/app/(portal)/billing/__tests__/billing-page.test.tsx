@@ -193,6 +193,16 @@ describe('BillingPage', () => {
     expect(screen.getByText('billing.summary.freeTitle')).toBeInTheDocument();
   });
 
+  it('says the plan could not be loaded and claims no plan when the read fails', () => {
+    mockHook.mockReturnValue(
+      baseHook({ subscription: { subscription: null, isLoading: false, isError: true } }),
+    );
+    render(<BillingPage />);
+    expect(screen.getByRole('alert')).toHaveTextContent('billing.summary.loadError');
+    expect(screen.queryByText('billing.summary.freeTitle')).not.toBeInTheDocument();
+    expect(screen.queryByText('billing.summary.freeDescription')).not.toBeInTheDocument();
+  });
+
   it('tells the credit card when the paid time ends before another reset', () => {
     const ends = new Date(Date.now() + 10 * 86_400_000).toISOString();
     const credit = creditPageFixture({ planEndsAt: ends });
