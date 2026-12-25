@@ -1,5 +1,18 @@
 # Service Guide: claw-auth-service
 
+## Bought credit past a used-up token window (2026-12-25)
+
+A user with unspent **bought** credit, while credit charging applies to them, is no longer refused by a day,
+week or month token window, on any plan, Free included. A call the window has no room for (its prompt does not
+fit what is left) is held from the bought credit only, never the plan credit, and the windows keep counting.
+Only a model that credit pays for passes: a local or unpriced model stays refused. When the bought credit is
+used up, the answer in progress ends under the credit rules and the next one is refused. Unchanged: users
+without bought credit or without charging, and the monthly money limit rules.
+
+The entitlements quota carries `boughtCreditContinues: true` (absent otherwise); `internal/quota/reserve` takes a
+job hold past the day window; runtime admission skips the token window codes;
+`CreditPlanCeilingService.isTokenWindowShort` sends the hold to the bought bucket.
+
 ## Overview
 
 | Property    | Value                               |

@@ -2,15 +2,25 @@ import { HighlightErrorCode } from '@claw/shared-types';
 
 import { HIGHLIGHT_TOKEN_MIN_ROOM } from '../constants/highlight-token-quota.constants';
 import type { HighlightTokenCaller, HighlightTokenQuota } from '../types/highlight-token.types';
+import { isHighlightPlatformPaidPlan } from './highlight-platform-paid.utility';
 
 /** The plan's monthly usage limit (REQ-QUOTA-001). Absent means not reached; an administrator has none. */
 function isUsageLimitReached(quota: HighlightTokenQuota): boolean {
   return quota.providerCostReached === true && !quota.adminBypass;
 }
 
+/** The quota a job of this plan is judged by: one the platform pays costs no credit, so it keeps its windows. */
+export function highlightQuotaForPlan<T extends HighlightTokenQuota>(
+  planSlug: string | null | undefined,
+  quota: T,
+): T {
+  return isHighlightPlatformPaidPlan(planSlug) ? { ...quota, boughtCreditContinues: false } : quota;
+}
+
 /** The room left in the tightest enforced window, or null when nothing limits the user. */
 export function highlightTokenRoom(quota: HighlightTokenQuota): number | null {
-  if (quota.unlimited || quota.adminBypass) return null;
+  // Bought credit pays past the windows; each model call is checked and charged where it is made.
+  if (quota.unlimited || quota.adminBypass || quota.boughtCreditContinues === true) return null;
   const limited = (quota.windows ?? [])
     .filter((entry): entry is { window: typeof entry.window; limit: number; used: number } => {
       return entry.limit !== null;

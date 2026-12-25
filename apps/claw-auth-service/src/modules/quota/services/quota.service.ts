@@ -204,7 +204,10 @@ export class QuotaService {
       });
       return { ...this.exceeded(userId, dailyLimit, used), providerCostReached: true };
     }
-    return this.reserve(userId, limits.dailyLimit, estimate, holdId);
+    // With bought credit the hold is taken whatever is left and the day keeps counting.
+    const dailyLimit =
+      limits.boughtCreditContinues === true ? Number.MAX_SAFE_INTEGER : limits.dailyLimit;
+    return this.reserve(userId, dailyLimit, estimate, holdId);
   }
 
   private exceeded(

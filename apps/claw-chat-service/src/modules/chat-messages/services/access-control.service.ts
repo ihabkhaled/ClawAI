@@ -79,7 +79,11 @@ import {
 } from '../types/access-control.types';
 import { computeDefaultMaxTokensForProvider } from '../constants/output-token-bounds.constants';
 import type { PaygOrchestrationCall, PaygOrchestrationUsage } from '../types/payg.types';
-import { isPaygExemptProvider, normalizePaygProvider } from '../utilities/payg-metering.utility';
+import {
+  isCostFreeRuntimeProvider,
+  isPaygExemptProvider,
+  normalizePaygProvider,
+} from '../utilities/payg-metering.utility';
 import { isMediaPickLocked, priceProviderOf } from '../utilities/media-pick-access.utility';
 import { MIN_USEFUL_OUTPUT_TOKENS } from '../../../common/constants/quota-headroom.constants';
 import { LabModelRole } from '../../../common/enums/lab-model-role.enum';
@@ -153,6 +157,7 @@ export class AccessControlService {
    * "add credit" notice, not fifteen.
    */
   async reserveCredit(input: PaygReserveInput): Promise<PaygHold> {
+    await this.assertLocalCallStaysInWindow(input);
     const clientKind = currentClientKind();
     try {
       // The app goes along for the usage row (analytics only; auth never prices on it).
@@ -275,6 +280,22 @@ export class AccessControlService {
   // ADMIN / unlimited / unrestricted pass. Returns the resolved entitlements
   // (or null when failing open) so the caller can forward allowedModels to the
   // router for AUTO-mode gating.
+  /**
+   * A local model costs no credit, so bought credit never carries it past a token window: with the flag set it
+   * is checked here against the windows alone. Cloud calls are paid, and checked, by auth-service.
+   */
+  private async assertLocalCallStaysInWindow(input: PaygReserveInput): Promise<void> {
+    if (!isCostFreeRuntimeProvider(input.provider)) {
+      return;
+    }
+    // Auth unreachable: the gate that admitted this answer already failed closed, so this second look steps aside.
+    const ent = await this.resolve(input.userId).catch(() => null);
+    if (ent?.quota.boughtCreditContinues === true) {
+      const quota = { ...ent.quota, boughtCreditContinues: false };
+      this.assertQuotaRemaining({ ...ent, quota }, input.userId, input.promptTokens);
+    }
+  }
+
   async assertCanSendMessage(
     userId: string,
     opts: SendMessageAccessOptions = {},
@@ -1220,6 +1241,9 @@ export class AccessControlService {
    */
   async remainingTokensFor(userId: string): Promise<number | null> {
     const entitlements = await this.resolve(userId);
+    if (entitlements.quota.boughtCreditContinues === true) {
+      return null;
+    }
     const headroom = resolveQuotaHeadroom(entitlements.quota, 0);
     if (headroom.providerCostReached === true) {
       this.assertQuotaRemaining(entitlements, userId);

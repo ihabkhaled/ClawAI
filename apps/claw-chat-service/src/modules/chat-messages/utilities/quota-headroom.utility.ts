@@ -45,6 +45,12 @@ export function resolveQuotaHeadroom(quota: QuotaEntitlement, promptTokens: numb
   }
   const tightest = tightestWindow(quota);
   const remaining = tightest.limit - tightest.used;
+  // Bought credit pays a call the window has no room for: no token ceiling, the credit hold sizes the answer.
+  // A limit of 0 is a switched-off window and still refuses.
+  const short = remaining - promptTokens < MIN_USEFUL_OUTPUT_TOKENS;
+  if (short && tightest.limit > 0 && quota.boughtCreditContinues === true) {
+    return { allowed: true, maxOutputTokens: null };
+  }
   if (remaining <= 0) {
     return {
       allowed: false,

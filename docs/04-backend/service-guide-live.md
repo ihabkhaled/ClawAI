@@ -1,5 +1,10 @@
 # Service Guide: claw-live-service
 
+## Highlight jobs and bought credit (2026-12-25)
+
+With `boughtCreditContinues` in the quota a Highlight job starts, resumes and holds tokens past a short window;
+each model call is paid from bought credit.
+
 ## Overview
 
 | Property   | Value                                                                                                                                                    |

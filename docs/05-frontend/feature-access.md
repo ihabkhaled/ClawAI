@@ -3,6 +3,11 @@
 Live & Videos, Highlight Studio and Thread creation can be switched off per plan (HIDDEN, or LOCKED with an
 upgrade offer) and per role. The web app only shapes the interface; every service decides again on each request.
 
+## Limit notice with bought credit (2026-12-25)
+
+With `boughtCreditContinues` in the quota the standing token limit notice is not shown: the send goes through and
+bought credit pays.
+
 ## One hook
 
 `hooks/feature-access/use-feature-access.ts` (`useFeatureAccess(feature)`) combines:

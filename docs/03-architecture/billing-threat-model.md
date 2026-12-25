@@ -8,6 +8,13 @@ What an attacker would try against the payment path, and what stops them.
 
 ---
 
+## Bought credit past a token window (2026-12-25)
+
+Threat: a free run past the window through a call that costs no credit, or a long run that keeps going after the
+bought credit is spent. Held by: the bought-only hold at auth, refusal of an unpriced model, the local model check
+at `reserveCredit`, the window kept for platform-paid Highlight jobs, and a fresh check at every new step. Accepted:
+the rest of one answer may use plan credit (see plan-allowances).
+
 ## 1. Trust boundaries
 
 | Boundary               | Trusted?             | Why                                                                                  |

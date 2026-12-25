@@ -40,6 +40,8 @@ export type QuotaWindowLimits = {
 export type JobHoldLimits = {
   dailyLimit: number;
   providerCostCeilingMicroUsd: bigint | null;
+  /** The user's bought credit pays past the day window. */
+  boughtCreditContinues?: boolean;
 };
 
 export type ReserveResult =

@@ -118,7 +118,26 @@ export class EntitlementsService {
       }),
       this.isMoneyLimitBlocking(userId, planMoneyLimitMicroUsd(plan)),
     ]);
-    return { ...snapshot, providerCostReached, unlimited: false, adminBypass: false };
+    return {
+      ...snapshot,
+      providerCostReached,
+      ...(await this.boughtCreditFlag(userId, plan)),
+      unlimited: false,
+      adminBypass: false,
+    };
+  }
+
+  /**
+   * `boughtCreditContinues` when bought credit pays past the token windows, else nothing, so a user without
+   * charging or without bought credit reads exactly what they read before. The Free plan is included.
+   */
+  private async boughtCreditFlag(
+    userId: string,
+    plan: PlanWithAccess | null,
+  ): Promise<{ boughtCreditContinues?: true }> {
+    return plan !== null && (await this.hasBoughtCredit(userId))
+      ? { boughtCreditContinues: true }
+      : {};
   }
 
   /** The plan's monthly money limit is reached AND no bought credit can pay past it. */
@@ -313,13 +332,14 @@ export class EntitlementsService {
     const plan = user.activePlanId
       ? await this.plansRepository.findEffectiveForUser(userId, new Date())
       : null;
-    // Bought credit lifts the money limit of a long job's hold: each of its model calls is then paid from that
-    // credit at the credit reserve. The token limit stays.
+    // Bought credit lifts the money limit and the day window of a long job's hold: each of its model calls is then
+    // paid from that credit at the credit reserve.
     const ceiling = planMoneyLimitMicroUsd(plan);
     return {
       dailyLimit: plan?.dailyTokenQuota ?? 0,
       providerCostCeilingMicroUsd:
         ceiling !== null && (await this.hasBoughtCredit(userId)) ? null : ceiling,
+      ...(await this.boughtCreditFlag(userId, plan)),
       isAdmin: false,
     };
   }

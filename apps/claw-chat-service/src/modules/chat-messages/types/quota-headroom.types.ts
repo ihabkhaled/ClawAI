@@ -26,5 +26,7 @@ export type QuotaEntitlement = {
   adminBypass: boolean;
   // Optional: an older auth-service sends none, which reads as not reached.
   providerCostReached?: boolean;
+  // Bought credit pays past the token windows. Absent: a window that is short refuses.
+  boughtCreditContinues?: boolean;
   windows?: { window: QuotaWindow; limit: number | null; used: number }[];
 };

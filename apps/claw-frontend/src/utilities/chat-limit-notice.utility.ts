@@ -154,6 +154,9 @@ export function resolveExhaustedQuotaNotice(
   if (quota.providerCostReached === true) {
     return noticeOf(ChatLimitKind.PlanUsage);
   }
+  if (quota.boughtCreditContinues === true) {
+    return null;
+  }
   const windows =
     quota.windows && quota.windows.length > 0
       ? quota.windows

@@ -84,6 +84,8 @@ export type UserEntitlements = {
     // This month's real provider cost reached the plan's ceiling (REQ-QUOTA-001). The ceiling and the spent
     // amount are margin figures and never travel. Absent for an administrator.
     providerCostReached?: boolean;
+    // The user's bought credit pays past the token windows. Absent means a window that is short refuses.
+    boughtCreditContinues?: boolean;
   };
 };
 

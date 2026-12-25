@@ -4,6 +4,9 @@ import { BillingErrorCode, PaygSurface } from '@claw/shared-types';
 import { PaygRejectionException } from '../../../common/errors';
 import { PlansRepository } from '../../plans/repositories/plans.repository';
 import { QuotaService } from '../../quota/services/quota.service';
+import { isTokenWindowShort, planTokenLimits } from '../../quota/utilities/quota-window.utility';
+import { CREDIT_MIN_USEFUL_OUTPUT_TOKENS } from '../constants/credit-window.constants';
+import { type TokenWindowCall } from '../types/credit.types';
 import { isCostFreeProvider } from '../utilities/payg-classification.utility';
 import { planMoneyLimitMicroUsd } from '../utilities/plan-money-limit.utility';
 
@@ -36,6 +39,30 @@ export class CreditPlanCeilingService {
       (await this.plans.findEffectiveForUser(userId, new Date())) ??
       (await this.plans.findDefault());
     return this.quota.isProviderCostReached(userId, planMoneyLimitMicroUsd(plan));
+  }
+
+  /**
+   * Does this call no longer fit a token window of the plan? Then it is paid from BOUGHT credit only. Never for a
+   * provider on the operator's hardware, a Threads call or a call that uses no tokens.
+   */
+  async isTokenWindowShort(call: TokenWindowCall): Promise<boolean> {
+    const { userId, provider, surface, promptTokens, requestedMaxOutputTokens } = call;
+    if (
+      isCostFreeProvider(provider) ||
+      surface === PaygSurface.THREADS ||
+      promptTokens + requestedMaxOutputTokens <= 0
+    ) {
+      return false;
+    }
+    const plan =
+      (await this.plans.findEffectiveForUser(userId, new Date())) ??
+      (await this.plans.findDefault());
+    const limits = planTokenLimits(plan);
+    if (limits === null) {
+      return false;
+    }
+    const { windows } = await this.quota.getSnapshot(userId, limits);
+    return isTokenWindowShort(windows ?? [], promptTokens + CREDIT_MIN_USEFUL_OUTPUT_TOKENS);
   }
 
   async assertUnderCeiling(userId: string, provider: string, surface: PaygSurface): Promise<void> {

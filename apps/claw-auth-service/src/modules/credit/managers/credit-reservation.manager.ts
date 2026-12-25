@@ -242,10 +242,7 @@ export class CreditReservationManager {
     }
     const isExemptAdmin =
       isExemptProvider(input.provider) && (await this.isAdministrator(input.userId));
-    if (
-      !isExemptAdmin &&
-      (await this.planCeiling.isReached(input.userId, input.provider, input.surface))
-    ) {
+    if (!isExemptAdmin && (await this.paysFromBoughtCreditOnly(input))) {
       return this.continueOnBoughtCredit(input);
     }
     const limited = await this.withPlanCallLimits(input);
@@ -312,6 +309,25 @@ export class CreditReservationManager {
   // ── past the plan's monthly money limit (REQ-QUOTA-001) ───────────────────
 
   /**
+   * Past the money limit every call; a call a token window has no room for only when the user has bought credit,
+   * so everyone else is billed exactly as before. The wallet is read only when a window is short.
+   */
+  private async paysFromBoughtCreditOnly(
+    input: CreditReserveInput,
+    wallet?: UserCreditWallet,
+  ): Promise<boolean> {
+    const { userId, provider, surface } = input;
+    if (await this.planCeiling.isReached(userId, provider, surface)) {
+      return true;
+    }
+    if (!(await this.planCeiling.isTokenWindowShort(input))) {
+      return false;
+    }
+    const held = wallet ?? (await this.grants.ensureCurrentPeriod(userId)).wallet;
+    return boughtCreditMicroUsd(held) > 0n;
+  }
+
+  /**
    * A call the platform would have paid, made past the plan's monthly money limit: held on BOUGHT credit only,
    * settled and released like any other hold. The atomic Lua step orders concurrent calls, so together they can
    * never hold more than was bought. Ollama cloud without a published price is neither refused nor charged.
@@ -327,6 +343,9 @@ export class CreditReservationManager {
       throw this.planCeiling.refusal(input.userId);
     }
     const rate = await this.boughtCreditRate(input);
+    if (rate === null && (await this.planCeiling.isTokenWindowShort(input))) {
+      throw new PaygRejectionException(BillingErrorCode.PAYG_MODEL_UNPRICED, 0, null);
+    }
     if (rate === null) {
       this.logger.warn(
         `reserve: ${input.provider}/${input.model} has no published price - cost unknown, not charged`,
@@ -985,7 +1004,8 @@ export class CreditReservationManager {
     // job has not run yet.
     const balances = await this.grants.ensureCurrentPeriod(input.userId);
     // The plan's grant and its free requests are plan money: past the monthly limit only bought credit pays.
-    if (await this.planCeiling.isReached(input.userId, input.provider, input.surface)) {
+    // A call the token windows have no room for is held the same way, for a user who has bought credit.
+    if (await this.paysFromBoughtCreditOnly(input, balances.wallet)) {
       return this.holdBoughtCredit(input, balances.wallet, rate, spendCeilingMicroUsd);
     }
     const available = toSafeBalanceNumber(balances.availableMicroUsd);

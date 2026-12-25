@@ -204,6 +204,7 @@ export async function openStack(urls: StackUrls): Promise<MoneyStack> {
     {
       assertUnderCeiling: async () => Promise.resolve(),
       isReached: async () => Promise.resolve(false),
+      isTokenWindowShort: async () => Promise.resolve(false),
     } as never,
   );
   const credit = new DeepResearchCreditService(

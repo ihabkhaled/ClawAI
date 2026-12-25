@@ -8,3 +8,6 @@
 // the constant is what makes that obvious.
 export const CREDIT_GRANT_HOLD_KEY_INDEX = 7;
 export const CREDIT_PURCHASED_HOLD_KEY_INDEX = 8;
+
+// invariant(wire): equals chat-service's smallest useful reply, so both sides call the same window short.
+export const CREDIT_MIN_USEFUL_OUTPUT_TOKENS = 64;

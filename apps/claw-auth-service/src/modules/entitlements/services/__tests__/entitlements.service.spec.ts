@@ -1,6 +1,6 @@
 import { type Mocked, vi } from 'vitest';
 import { CreditFallbackMode } from '../../../../generated/prisma';
-import { PlanModelAccessMode, UserRole } from '@claw/shared-types';
+import { PlanModelAccessMode, QuotaWindow, UserRole } from '@claw/shared-types';
 import { EntitlementsService } from '../entitlements.service';
 import { type AuthRepository } from '../../../auth/repositories/auth.repository';
 import { type RolesService } from '../../../roles/services/roles.service';
@@ -726,6 +726,81 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
   });
 
   // REQ-QUOTA-001: only the yes/no leaves auth-service. The ceiling and the amount spent are margin figures.
+  describe('bought credit past a used-up token window', () => {
+    const paidPlan = {
+      ...freePlanWithNoModelAccess,
+      id: 'plan-pro',
+      slug: 'pro',
+      isDefault: false,
+      isTrial: false,
+      dailyTokenQuota: 50_000,
+      monthlyTokenQuota: 100_000,
+    };
+    const windows = (monthUsed: number) => [
+      { window: QuotaWindow.DAY, limit: 50_000, used: 10 },
+      { window: QuotaWindow.MONTH, limit: 100_000, used: monthUsed },
+    ];
+    const snapshot = (monthUsed: number) => ({
+      dailyLimit: 50_000,
+      used: 10,
+      remaining: 49_990,
+      windows: windows(monthUsed),
+    });
+    const wallet = (grant: bigint, purchased: bigint) =>
+      ({
+        availableMicroUsd: grant + purchased,
+        wallet: { grantMicroUsd: grant, purchasedMicroUsd: purchased, reservedMicroUsd: 0n },
+      }) as never;
+
+    beforeEach(() => {
+      plansRepoMock.findEffectiveForUser.mockResolvedValue(paidPlan);
+      quotaServiceMock.getSnapshot.mockResolvedValue(snapshot(120_000));
+      walletMock.getBalances.mockResolvedValue(wallet(0n, 1_000_000n));
+    });
+
+    it('says bought credit continues, and still shows what the window used', async () => {
+      const { quota } = await service.getForUser('u1');
+
+      expect(quota.boughtCreditContinues).toBe(true);
+      expect(quota.windows).toEqual(windows(120_000));
+      await expect(service.resolveDailyLimit('u1')).resolves.toMatchObject({
+        boughtCreditContinues: true,
+      });
+    });
+
+    it('changes nothing while credit charging is off', async () => {
+      settingsMock.isEnabled.mockResolvedValue(false);
+
+      const { quota } = await service.getForUser('u1');
+
+      expect(quota).not.toHaveProperty('boughtCreditContinues');
+      expect(await service.resolveDailyLimit('u1')).not.toHaveProperty('boughtCreditContinues');
+    });
+
+    it.each([
+      ['no credit', 0n],
+      ['only plan credit', 5_000_000n],
+    ])('stays refused with %s', async (_label, grant) => {
+      walletMock.getBalances.mockResolvedValue(wallet(grant, 0n));
+
+      expect((await service.getForUser('u1')).quota).not.toHaveProperty('boughtCreditContinues');
+    });
+
+    it('says it while the windows still have room, for a prompt that may not fit', async () => {
+      quotaServiceMock.getSnapshot.mockResolvedValue(snapshot(99_999));
+
+      expect((await service.getForUser('u1')).quota.boughtCreditContinues).toBe(true);
+    });
+
+    it('includes a Free user who bought credit, and no Free user without it', async () => {
+      plansRepoMock.findEffectiveForUser.mockResolvedValue({ ...paidPlan, isDefault: true });
+
+      expect((await service.getForUser('u1')).quota.boughtCreditContinues).toBe(true);
+      walletMock.getBalances.mockResolvedValue(wallet(5_000_000n, 0n));
+      expect((await service.getForUser('u1')).quota).not.toHaveProperty('boughtCreditContinues');
+    });
+  });
+
   describe('monthly provider cost limit in the quota payload', () => {
     const planWithCeiling = {
       ...freePlanWithNoModelAccess,

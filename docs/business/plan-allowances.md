@@ -28,6 +28,24 @@ installs) and the `plans` table (a running install an operator may have tuned).
 
 ---
 
+## Decision: where bought credit is checked past a token window (2026-12-25)
+
+1. The check is made at the START of an answer. When the bought credit runs out inside one answer, the rest of that
+   same answer may be held from the plan's own credit (capped, the user's own): an answer does not stop halfway.
+   The next answer is refused.
+2. A run with many calls (coding agent, jobs) is judged again at EVERY new step from fresh figures, so it cannot go
+   on past the window once the bought credit is spent.
+3. A call that costs no credit (local model, unpriced model, a job ClawAI pays) never passes a used-up window.
+
+## Bought credit continues past the token window (2026-12-25)
+
+A user with unspent **bought** credit, while credit charging applies to them, is no longer refused by a day,
+week or month token window, on any plan, Free included. A call the window has no room for (its prompt does not
+fit what is left) is held from the bought credit only, never the plan credit, and the windows keep counting.
+Only a model that credit pays for passes: a local or unpriced model stays refused. When the bought credit is
+used up, the answer in progress ends under the credit rules and the next one is refused. Unchanged: users
+without bought credit or without charging, and the monthly money limit rules.
+
 ## The number
 
 Each plan grants **one monthly dollar allowance** for paid cloud inference. It is

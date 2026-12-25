@@ -182,7 +182,11 @@ describe('CreditReservationManager', () => {
       planLimits as never,
       tunables,
       lateSettles as never,
-      { assertUnderCeiling: vi.fn(), isReached: vi.fn().mockResolvedValue(false) } as never,
+      {
+        assertUnderCeiling: vi.fn(),
+        isReached: vi.fn().mockResolvedValue(false),
+        isTokenWindowShort: vi.fn().mockResolvedValue(false),
+      } as never,
     );
 
   beforeEach(async () => {

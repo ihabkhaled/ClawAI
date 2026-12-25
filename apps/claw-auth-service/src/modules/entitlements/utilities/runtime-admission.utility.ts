@@ -87,7 +87,8 @@ export function runtimeAdmissionRefusal(quota: UserEntitlements['quota']): strin
   if (quota.providerCostReached === true && !quota.unlimited && !quota.adminBypass) {
     return BillingErrorCode.PROVIDER_COST_BUDGET_EXCEEDED;
   }
-  const usedUp = usedUpQuotaWindow(quota);
+  // Bought credit pays past the token windows; each model call of the run is then charged to it.
+  const usedUp = quota.boughtCreditContinues === true ? null : usedUpQuotaWindow(quota);
   return usedUp === null ? '' : (RUNTIME_ADMISSION_QUOTA_CODE.get(usedUp) ?? '');
 }
 

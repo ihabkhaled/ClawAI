@@ -24,3 +24,30 @@ export function limitForWindow(window: QuotaWindow, limits: QuotaWindowLimits): 
   }
   return limits.daily;
 }
+
+/** A plan's token limits, or null for no plan and a plan that limits no tokens. */
+export function planTokenLimits(
+  plan: {
+    dailyTokenQuota: number | null;
+    weeklyTokenQuota: number | null;
+    monthlyTokenQuota: number | null;
+  } | null,
+): { daily: number; weekly: number | null; monthly: number | null } | null {
+  if (plan === null) {
+    return null;
+  }
+  const daily = plan.dailyTokenQuota ?? 0;
+  const weekly = plan.weeklyTokenQuota ?? null;
+  const monthly = plan.monthlyTokenQuota ?? null;
+  return [daily, weekly, monthly].some((limit) => (limit ?? 0) > 0)
+    ? { daily, weekly, monthly }
+    : null;
+}
+
+/** Does a call of this size no longer fit what a switched-on window has left? */
+export function isTokenWindowShort(
+  windows: readonly { limit: number | null; used: number }[],
+  needed: number,
+): boolean {
+  return windows.some(({ limit, used }) => limit !== null && limit > 0 && limit - used < needed);
+}

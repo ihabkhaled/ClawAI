@@ -155,6 +155,8 @@ export type UserEntitlements = {
     // ceiling and the spent amount are never sent. Optional because an older
     // auth-service omits it, and it is absent for an administrator.
     providerCostReached?: boolean;
+    /** The user's bought credit pays past the token windows. Absent: a window that is short refuses. */
+    boughtCreditContinues?: boolean;
   };
 };
 

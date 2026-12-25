@@ -5,6 +5,7 @@ import type {
   HighlightTokenQuota,
   HighlightTokenUsage,
 } from '../../contracts/types/highlight-token.types';
+import { highlightQuotaForPlan } from '../../contracts/utilities/highlight-token-room.utility';
 import { HIGHLIGHT_ENTITLEMENTS_ADAPTER } from '../../models/constants/highlight-models-tokens.constants';
 
 /**
@@ -21,7 +22,7 @@ export class HighlightTokenQuotaClient {
   /** The user's windows as they stand now. An ended trial is not an outage (as at job start). */
   async windows(userId: string): Promise<HighlightTokenQuota> {
     const found = await this.entitlements.getEntitlements(userId, { enforceTrial: false });
-    return found.quota;
+    return highlightQuotaForPlan(found.plan?.slug, found.quota);
   }
 
   /**

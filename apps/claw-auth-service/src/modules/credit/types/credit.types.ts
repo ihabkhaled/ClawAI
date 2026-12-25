@@ -357,3 +357,9 @@ export type PlanPeriodGrant = {
 
 /** A paid month's grant; `changedPlan` when its subscription has been on more than one plan. */
 export type PaidPeriodGrant = PlanPeriodGrant & { changedPlan: boolean };
+
+/** What the token window check reads of a call. */
+export type TokenWindowCall = Pick<
+  CreditReserveInput,
+  'userId' | 'provider' | 'surface' | 'promptTokens' | 'requestedMaxOutputTokens'
+>;

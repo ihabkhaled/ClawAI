@@ -3,6 +3,9 @@
 `PaygReserveInput.audioPromptTokens` and `PaygFinalizeUsage.audioPromptTokens` are sent to auth only
 when positive, so calls without audio send the same body as before.
 
+`quota.boughtCreditContinues` (optional, 2026-12-25): the user's bought credit pays past the token windows.
+Set only when true.
+
 ## Settled holds and the client on the wire (ADR-238, 2026-11-30)
 
 `finalizeQuota` accepts `settledReservationIds`: auth then keeps the counters and daily ledger but writes no second

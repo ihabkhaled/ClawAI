@@ -91,3 +91,45 @@ describe('the job token hold and the monthly provider cost limit', () => {
     await expect(dayUsed()).resolves.toBe(0);
   });
 });
+
+describe('the job token hold with bought credit past the day', () => {
+  const paid = { ...limits, boughtCreditContinues: true };
+
+  it('holds past the day, and the day keeps counting', async () => {
+    const { service, dayUsed } = build(0n);
+    await service.reserveForJob('u1', limits, DAILY, 'job-1');
+
+    await expect(service.reserveForJob('u1', paid, 1_000, 'job-2')).resolves.toMatchObject({
+      ok: true,
+    });
+    await expect(dayUsed()).resolves.toBe(DAILY + 1_000);
+  });
+
+  it('refuses it without bought credit', async () => {
+    const { service } = build(0n);
+    await service.reserveForJob('u1', limits, DAILY, 'job-1');
+
+    await expect(service.reserveForJob('u1', limits, 1_000, 'job-2')).resolves.toMatchObject({
+      ok: false,
+    });
+  });
+
+  it('takes a hold larger than what is left of the day', async () => {
+    const { service } = build(0n);
+    await service.reserveForJob('u1', limits, DAILY - 10, 'job-1');
+
+    await expect(service.reserveForJob('u1', paid, 1_000, 'job-2')).resolves.toMatchObject({
+      ok: true,
+    });
+  });
+
+  it('refuses the next step of a job once the bought credit is spent', async () => {
+    const { service } = build(0n);
+    await service.reserveForJob('u1', limits, DAILY, 'job-1');
+    await service.reserveForJob('u1', paid, 1_000, 'job-2');
+
+    await expect(service.reserveForJob('u1', limits, 1_000, 'job-3')).resolves.toMatchObject({
+      ok: false,
+    });
+  });
+});

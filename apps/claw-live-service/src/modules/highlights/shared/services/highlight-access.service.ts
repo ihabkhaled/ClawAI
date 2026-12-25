@@ -15,6 +15,7 @@ import {
   featureAccessDenied,
   FeatureAccessUnavailableException,
 } from '../../../../common/errors/feature-access.exceptions';
+import { highlightQuotaForPlan } from '../../contracts/utilities/highlight-token-room.utility';
 import { HIGHLIGHT_ADMIN_PLAN_SLUG } from '../../contracts/constants/highlight-policy.constants';
 import { HIGHLIGHT_POLICY_PORT } from '../../contracts/constants/highlight-tokens.constants';
 import type { HighlightPolicyPort } from '../../contracts/ports/highlight-policy.port';
@@ -72,7 +73,7 @@ export class HighlightAccessService {
       planSlug,
       plan: this.policy.planPolicy(active.config, planSlug),
       isAdmin: found.isAdmin,
-      tokenQuota: found.quota ?? null,
+      tokenQuota: found.quota ? highlightQuotaForPlan(found.plan?.slug, found.quota) : null,
       decision: resolveEntitlementFeatureAccess(
         found,
         ProductFeature.HIGHLIGHTS,

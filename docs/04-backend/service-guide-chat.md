@@ -1,5 +1,10 @@
 # Service Guide: claw-chat-service
 
+## Token windows and bought credit (2026-12-25)
+
+`resolveQuotaHeadroom` admits a prompt a window has no room for, with no token ceiling, when auth says
+`boughtCreditContinues`. A local model is checked against the windows alone at `reserveCredit`.
+
 ## Overview
 
 | Property     | Value                                               |

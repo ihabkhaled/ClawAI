@@ -312,7 +312,11 @@ describe('CreditReservationManager — fixed-price surfaces', () => {
         { provide: CreditLateSettleService, useValue: { book: vi.fn().mockResolvedValue(null) } },
         {
           provide: CreditPlanCeilingService,
-          useValue: { assertUnderCeiling: vi.fn(), isReached: vi.fn().mockResolvedValue(false) },
+          useValue: {
+            assertUnderCeiling: vi.fn(),
+            isReached: vi.fn().mockResolvedValue(false),
+            isTokenWindowShort: vi.fn().mockResolvedValue(false),
+          },
         },
       ],
     }).compile();

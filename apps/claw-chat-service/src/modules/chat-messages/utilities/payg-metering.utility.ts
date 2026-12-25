@@ -69,6 +69,13 @@ export function isPaygExemptProvider(provider: string): boolean {
   return PAYG_EXEMPT_PROVIDERS.some((exempt) => exempt.toUpperCase() === normalized);
 }
 
+/** A runtime on the operator's own hardware. `OLLAMA` is the hosted connector, which credit can pay. */
+export function isCostFreeRuntimeProvider(provider: string): boolean {
+  return (
+    isPaygExemptProvider(provider) && normalizePaygProvider(provider).toUpperCase() !== 'OLLAMA'
+  );
+}
+
 /**
  * The hold a call carries when nothing was reserved for it.
  *
