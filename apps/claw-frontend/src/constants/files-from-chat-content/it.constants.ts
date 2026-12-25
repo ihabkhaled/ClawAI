@@ -184,7 +184,7 @@ export const IT_FILES_FROM_CHAT_CONTENT: FilesFromChatContent = {
           { title: 'Email e Drive', body: 'Fino a 10 MB per email e 15 MB verso Google Drive.' },
           {
             title: 'Non disponibile',
-            body: 'Non esiste una conversione da Word, Excel o PowerPoint a PDF che mantenga l’impaginazione. ClawAI non crea programmi né archivi RAR e non forza password o protezioni contro la copia. Non può cambiare grassetto, caratteri o colori in un file Office che hai già.',
+            body: 'Non esiste una conversione da Word, Excel o PowerPoint a PDF che mantenga l’impaginazione. ClawAI non crea programmi né archivi RAR e non forza password o protezioni contro la copia. Non può cambiare grassetto, caratteri, colori, bordi, formati numerici o altra formattazione in un file Office che hai già. Eliminare una riga di una cartella di lavoro non lascia una riga vuota: le righe sotto salgono e le formule le seguono. Se non si può fare in sicurezza non viene cambiato nulla, per esempio quando una formula legge da sola una cella di quella riga, o il foglio contiene una tabella di Excel, commenti o una tabella pivot.',
           },
         ],
       },

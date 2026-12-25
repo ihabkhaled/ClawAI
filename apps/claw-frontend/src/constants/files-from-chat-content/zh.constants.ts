@@ -158,7 +158,7 @@ export const ZH_FILES_FROM_CHAT_CONTENT: FilesFromChatContent = {
           { title: '邮件与 Drive', body: '邮件最大 10 MB，Google Drive 最大 15 MB。' },
           {
             title: '暂不支持',
-            body: '无法在保留页面版式的情况下把 Word、Excel 或 PowerPoint 文件转换为 PDF。ClawAI 不制作程序或 RAR 压缩包，也不破解密码或复制保护。它也无法更改现有 Office 文件中的粗体、字体或颜色。',
+            body: '无法在保留页面版式的情况下把 Word、Excel 或 PowerPoint 文件转换为 PDF。ClawAI 不制作程序或 RAR 压缩包，也不破解密码或复制保护。它也无法更改现有 Office 文件中的粗体、字体、颜色、边框、数字格式或其他格式。删除工作簿中的一行不会留下空行：下面的行会上移，公式随之调整。如果无法安全完成，则不做任何更改，例如某个公式单独引用了该行的单元格，或工作表含有 Excel 表格、批注或数据透视表。',
           },
         ],
       },

@@ -187,7 +187,7 @@ export const ES_FILES_FROM_CHAT_CONTENT: FilesFromChatContent = {
           { title: 'Correo y Drive', body: 'Hasta 10 MB por correo y 15 MB a Google Drive.' },
           {
             title: 'No disponible',
-            body: 'No hay conversión de archivos de Word, Excel o PowerPoint a PDF que conserve la maquetación. ClawAI no crea programas ni archivos RAR, y no rompe contraseñas ni protecciones contra copia. No puede cambiar la negrita, las fuentes ni los colores de un archivo de Office que ya tienes.',
+            body: 'No hay conversión de archivos de Word, Excel o PowerPoint a PDF que conserve la maquetación. ClawAI no crea programas ni archivos RAR, y no rompe contraseñas ni protecciones contra copia. No puede cambiar la negrita, las fuentes, los colores, los bordes, los formatos de número ni ningún otro formato de un archivo de Office que ya tienes. Eliminar una fila de un libro no deja una fila vacía: las filas de abajo suben y las fórmulas las siguen. Si no es seguro hacerlo, no se cambia nada, por ejemplo cuando una fórmula lee por sí sola una celda de esa fila, o la hoja tiene una tabla de Excel, comentarios o una tabla dinámica.',
           },
         ],
       },

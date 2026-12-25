@@ -2537,3 +2537,9 @@ It also covers the three retry settings (`maxRefusalsInRow`, `retryBaseHours`, `
 
 - **Admin Refunds cards (2026-12-25):** both cards take the app `locale` and pass it to `formatMinorAmount` and the
   captured date, so Arabic and German admins never read English dates or money.
+
+## Files-from-chat limits
+
+The "Not available" card of `/features/files-from-chat` states what the Office edit engine cannot do
+(`claw-convert-worker/src/engines/office-edit`): no formatting change, and how a deleted workbook row behaves
+and when the edit is refused. Change the engine, change the 13 language files with it.

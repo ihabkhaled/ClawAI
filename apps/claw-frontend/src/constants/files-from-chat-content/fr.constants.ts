@@ -187,7 +187,7 @@ export const FR_FILES_FROM_CHAT_CONTENT: FilesFromChatContent = {
           },
           {
             title: 'Non disponible',
-            body: 'Aucune conversion de fichiers Word, Excel ou PowerPoint en PDF ne garde la mise en page. ClawAI ne crée ni programmes ni archives RAR, et ne casse ni les mots de passe ni les protections contre la copie. Il ne peut pas modifier le gras, les polices ou les couleurs d’un fichier Office existant.',
+            body: 'Aucune conversion de fichiers Word, Excel ou PowerPoint en PDF ne garde la mise en page. ClawAI ne crée ni programmes ni archives RAR, et ne casse ni les mots de passe ni les protections contre la copie. Il ne peut pas modifier le gras, les polices, les couleurs, les bordures, les formats de nombre ni aucune autre mise en forme d’un fichier Office existant. Supprimer une ligne d’un classeur ne laisse pas de ligne vide : les lignes du dessous remontent et les formules suivent. Si ce n’est pas possible sans risque, rien n’est modifié, par exemple quand une formule lit à elle seule une cellule de cette ligne, ou que la feuille contient un tableau Excel, des commentaires ou un tableau croisé dynamique.',
           },
         ],
       },

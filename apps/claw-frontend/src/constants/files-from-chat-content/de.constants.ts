@@ -183,7 +183,7 @@ export const DE_FILES_FROM_CHAT_CONTENT: FilesFromChatContent = {
           },
           {
             title: 'Nicht verfügbar',
-            body: 'Es gibt keine Umwandlung von Word-, Excel- oder PowerPoint-Dateien in PDF, die das Seitenlayout erhält. ClawAI erstellt keine Programme und keine RAR-Archive und knackt weder Passwörter noch Kopierschutz. Fettdruck, Schriften und Farben in einer vorhandenen Office-Datei kann es nicht ändern.',
+            body: 'Es gibt keine Umwandlung von Word-, Excel- oder PowerPoint-Dateien in PDF, die das Seitenlayout erhält. ClawAI erstellt keine Programme und keine RAR-Archive und knackt weder Passwörter noch Kopierschutz. Fettdruck, Schriften, Farben, Rahmen, Zahlenformate und andere Formatierungen in einer vorhandenen Office-Datei kann es nicht ändern. Wird eine Zeile einer Arbeitsmappe gelöscht, bleibt keine Leerzeile: Die Zeilen darunter rücken nach oben und die Formeln gehen mit. Ist das nicht sicher möglich, wird nichts geändert, etwa wenn eine Formel eine Zelle dieser Zeile einzeln liest oder das Blatt eine Excel-Tabelle, Kommentare oder eine Pivot-Tabelle enthält.',
           },
         ],
       },
