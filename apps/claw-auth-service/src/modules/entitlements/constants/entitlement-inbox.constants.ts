@@ -36,3 +36,10 @@ export const RETURNED_PAYMENT_PATTERNS: ReadonlyArray<string> = [
 // The plan a revoked user falls back to. Leaving them plan-less would fail
 // closed on every gate and read as an outage to them.
 export const FREE_PLAN_SLUG = 'free';
+
+// Written to the inbox row and logged when a paid event is older than a plan nobody paid for.
+export const PAYMENT_NOT_APPLIED_ERROR =
+  'PAYMENT_NOT_APPLIED: a newer assignment that no payment made is in force';
+export const PAYMENT_NOT_APPLIED_ACTION = 'payment_not_applied';
+// How a revocation marks the free assignment it creates.
+export const REVOKED_GRANT_REASON_PREFIX = 'Revoked by ';

@@ -3,6 +3,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { Permission } from '@claw/shared-types';
 import { RabbitMQService, StructuredLogger } from '@claw/shared-rabbitmq';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { type Mock, vi } from 'vitest';
 
 import { AuthGuard } from '../../../../app/guards/auth.guard';
@@ -64,6 +65,7 @@ describe('PATCH admin/plans/:id paygCreditPercentBps', () => {
         { provide: RabbitMQService, useValue: { publish: vi.fn() } },
         { provide: PlanCatalogService, useValue: {} },
         { provide: PlanIntervalPricingService, useValue: pricing },
+        { provide: CachedSettingsReader, useValue: {} },
         { provide: RolesService, useValue: roles },
         { provide: APP_GUARD, useClass: AuthGuard },
         { provide: APP_GUARD, useClass: RolesGuard },

@@ -72,7 +72,7 @@ describe('auth settings registry', () => {
   });
 
   it('keeps every key under the auth scope with a unit, description, group and appliesAt', () => {
-    expect(authSettingsRegistry.definitions).toHaveLength(35);
+    expect(authSettingsRegistry.definitions).toHaveLength(36);
     for (const definition of authSettingsRegistry.definitions) {
       expect(definition.key.startsWith('auth.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);

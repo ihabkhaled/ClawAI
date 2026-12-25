@@ -30,6 +30,7 @@ import {
   type PendingPlanRetirementMigration,
   type PlanRetirementResult,
   type PlanWithAccess,
+  type RetirementMove,
 } from '../types/plans.types';
 import { onSalePriceVersionId } from '../utilities/on-sale-price-version.utility';
 import { type PaidWindow } from '../types/paid-period.types';
@@ -570,97 +571,140 @@ export class PlansRepository {
         });
   }
 
-  async retirePlan(sourcePlanId: string, replacementPlanId: string): Promise<PlanRetirementResult> {
-    return this.prisma.$transaction(async (tx) => {
-      const retiredAt = new Date();
-      const transition = await tx.plan.updateMany({
-        where: { id: sourcePlanId, lifecycleStatus: 'ACTIVE' },
-        data: {
-          lifecycleStatus: 'RETIRED',
-          replacementPlanId,
-          retiredAt,
-          isActive: false,
-          isPublic: false,
-        },
-      });
-      if (transition.count === 0) {
-        const persisted = await tx.plan.findUnique({
+  /**
+   * Retires a plan and moves its users in batches, one transaction each, so it works for any number of users.
+   * Calling it again moves whoever is still on the plan: that is also how a run that stopped is finished. Each
+   * moved assignment has one `plan_retirement_migrations` row.
+   */
+  async retirePlan(
+    sourcePlanId: string,
+    replacementPlanId: string,
+    batchSize: number,
+  ): Promise<PlanRetirementResult> {
+    const transition = await this.prisma.plan.updateMany({
+      where: { id: sourcePlanId, lifecycleStatus: 'ACTIVE' },
+      data: {
+        lifecycleStatus: 'RETIRED',
+        replacementPlanId,
+        retiredAt: new Date(),
+        isActive: false,
+        isPublic: false,
+      },
+    });
+    const alreadyRetired = transition.count === 0;
+    const persisted = alreadyRetired
+      ? await this.prisma.plan.findUnique({
           where: { id: sourcePlanId },
           select: { replacementPlanId: true },
-        });
-        const persistedReplacementId = persisted?.replacementPlanId ?? replacementPlanId;
-        const existing = await tx.planRetirementMigration.count({ where: { sourcePlanId } });
-        const pending = await tx.planRetirementMigration.count({
-          where: { sourcePlanId, status: 'BILLING_SCHEDULE_PENDING' },
-        });
-        return {
-          sourcePlanId,
-          replacementPlanId: persistedReplacementId,
-          migratedAssignments: existing,
-          billingPending: pending,
-          alreadyRetired: true,
-        };
-      }
+        })
+      : null;
+    const targetPlanId = persisted?.replacementPlanId ?? replacementPlanId;
+    const priceVersionId = await onSalePriceVersionId(this.prisma, targetPlanId);
+    let moved = true;
+    while (moved) {
+      moved = await this.moveRetiredBatch(sourcePlanId, targetPlanId, priceVersionId, batchSize);
+    }
+    return {
+      sourcePlanId,
+      replacementPlanId: targetPlanId,
+      migratedAssignments: await this.prisma.planRetirementMigration.count({
+        where: { sourcePlanId },
+      }),
+      billingPending: await this.prisma.planRetirementMigration.count({
+        where: { sourcePlanId, status: 'BILLING_SCHEDULE_PENDING' },
+      }),
+      alreadyRetired,
+    };
+  }
+
+  /** Moves one batch of users; false when nobody is left on the retired plan. */
+  private async moveRetiredBatch(
+    sourcePlanId: string,
+    replacementPlanId: string,
+    planPriceVersionId: string | null,
+    batchSize: number,
+  ): Promise<boolean> {
+    const onSource = { planId: sourcePlanId, status: 'ACTIVE' as const };
+    const candidates = await this.prisma.userPlanAssignment.findMany({
+      where: onSource,
+      select: { userId: true },
+      orderBy: { userId: 'asc' },
+      take: batchSize,
+    });
+    if (candidates.length === 0) {
+      return false;
+    }
+    const userIds = [...new Set(candidates.map((row) => row.userId))];
+    await this.prisma.$transaction(async (tx) => {
       // Locked BEFORE the rows are read, so a billing event cannot replace one in between.
-      await tx.$queryRaw`SELECT id FROM users WHERE id IN
-        (SELECT user_id FROM user_plan_assignments WHERE plan_id = ${sourcePlanId} AND status = 'ACTIVE')
-        ORDER BY id FOR NO KEY UPDATE`;
-      const assignments = await tx.userPlanAssignment.findMany({
-        where: { planId: sourcePlanId, status: 'ACTIVE' },
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ANY(${userIds}) ORDER BY id FOR NO KEY UPDATE`;
+      const rows = await tx.userPlanAssignment.findMany({
+        where: { ...onSource, userId: { in: userIds } },
+        orderBy: { startsAt: 'asc' },
       });
-      const replacementPriceVersionId = await onSalePriceVersionId(tx, replacementPlanId);
-      let billingPending = 0;
-      for (const assignment of assignments) {
-        await tx.userPlanAssignment.update({
-          where: { id: assignment.id },
-          data: { status: 'EXPIRED', endsAt: retiredAt },
-        });
-        const replacement = await tx.userPlanAssignment.create({
-          data: {
-            userId: assignment.userId,
-            planId: replacementPlanId,
-            planPriceVersionId: replacementPriceVersionId,
-            status: 'ACTIVE',
-            assignedByUserId: assignment.assignedByUserId,
-            grantType: assignment.grantType,
-            grantReason: assignment.grantReason,
-            entitlementValidUntil: assignment.entitlementValidUntil,
-            sourceSubscriptionId: assignment.sourceSubscriptionId,
-            sourceEventId: assignment.sourceEventId,
-            // The same payment, so the same paid months.
-            paidPeriodAnchorAt: assignment.paidPeriodAnchorAt,
-            paidThroughAt: assignment.paidThroughAt,
-            startsAt: retiredAt,
-          },
-        });
-        const paid = assignment.sourceSubscriptionId !== null;
-        if (paid) billingPending += 1;
-        await tx.planRetirementMigration.create({
-          data: {
-            sourceAssignmentId: assignment.id,
-            replacementAssignmentId: replacement.id,
-            userId: assignment.userId,
-            sourcePlanId,
-            replacementPlanId,
-            sourceSubscriptionId: assignment.sourceSubscriptionId,
-            status: paid ? 'BILLING_SCHEDULE_PENDING' : 'APPLIED',
-          },
-        });
-        // Super-administrator exemption, deliberate: retiring a plan is a
-        // system-driven migration, not an administrator acting on a row. See
-        // rules/35-super-administrator-and-privilege-boundaries.md rule 8.
-        await tx.user.update({
-          where: { id: assignment.userId },
-          data: { activePlanId: replacementPlanId },
-        });
-      }
-      return {
+      // One replacement per user: the newest row wins.
+      await this.replaceAssignments(
+        tx,
+        rows,
+        [...new Map(rows.map((row) => [row.userId, row])).values()],
+        { sourcePlanId, replacementPlanId, planPriceVersionId },
+      );
+    });
+    return true;
+  }
+
+  private async replaceAssignments(
+    tx: Prisma.TransactionClient,
+    expiring: UserPlanAssignment[],
+    carried: UserPlanAssignment[],
+    move: RetirementMove,
+  ): Promise<void> {
+    const { sourcePlanId, replacementPlanId, planPriceVersionId } = move;
+    const retiredAt = new Date();
+    await tx.userPlanAssignment.updateMany({
+      where: { id: { in: expiring.map((row) => row.id) } },
+      data: { status: 'EXPIRED', endsAt: retiredAt },
+    });
+    const created = await tx.userPlanAssignment.createManyAndReturn({
+      data: carried.map((assignment) => ({
+        userId: assignment.userId,
+        planId: replacementPlanId,
+        planPriceVersionId,
+        status: 'ACTIVE' as const,
+        assignedByUserId: assignment.assignedByUserId,
+        grantType: assignment.grantType,
+        grantReason: assignment.grantReason,
+        entitlementValidUntil: assignment.entitlementValidUntil,
+        sourceSubscriptionId: assignment.sourceSubscriptionId,
+        sourceEventId: assignment.sourceEventId,
+        // The same payment, so the same paid months.
+        paidPeriodAnchorAt: assignment.paidPeriodAnchorAt,
+        paidThroughAt: assignment.paidThroughAt,
+        startsAt: retiredAt,
+      })),
+      select: { id: true, userId: true },
+    });
+    const replacementIds = new Map(created.map((row) => [row.userId, row.id]));
+    await tx.planRetirementMigration.createMany({
+      data: carried.map((assignment) => ({
+        sourceAssignmentId: assignment.id,
+        replacementAssignmentId: replacementIds.get(assignment.userId) ?? '',
+        userId: assignment.userId,
         sourcePlanId,
         replacementPlanId,
-        migratedAssignments: assignments.length,
-        billingPending,
-        alreadyRetired: false,
-      };
+        sourceSubscriptionId: assignment.sourceSubscriptionId,
+        status:
+          assignment.sourceSubscriptionId === null
+            ? ('APPLIED' as const)
+            : ('BILLING_SCHEDULE_PENDING' as const),
+      })),
+    });
+    // Super-administrator exemption, deliberate: retiring a plan is a
+    // system-driven migration, not an administrator acting on a row. See
+    // rules/35-super-administrator-and-privilege-boundaries.md rule 8.
+    await tx.user.updateMany({
+      where: { id: { in: carried.map((row) => row.userId) } },
+      data: { activePlanId: replacementPlanId },
     });
   }
 

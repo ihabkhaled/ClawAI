@@ -169,6 +169,21 @@ export const authSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
     danger: SettingDanger.Caution,
     failMode: SettingFailMode.Default,
   }),
+  planRetirementBatchSize: defineSetting({
+    key: 'auth.plans.retirementBatchSize',
+    type: SettingType.Int,
+    default: 100,
+    min: 1,
+    max: 500,
+    step: 1,
+    unit: 'users',
+    description:
+      'How many users one database transaction moves when a plan is retired. Lower it if retiring a plan times out.',
+    group: 'Entitlements',
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
   captchaVerifyTimeoutMs: defineSetting({
     key: 'auth.captchaVerifyTimeoutMs',
     type: SettingType.Int,

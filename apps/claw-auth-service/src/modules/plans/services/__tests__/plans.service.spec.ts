@@ -103,6 +103,7 @@ describe('PlansService', () => {
       exposedModels as unknown as ExposedModelClient,
       rabbit as unknown as RabbitMQService,
       { publishShares: vi.fn() } as never,
+      { get: () => 100 } as never,
     );
   });
 
@@ -133,7 +134,7 @@ describe('PlansService', () => {
     const result = await service.retirePlan('plan-pro');
 
     expect(repo.findRetirementReplacement).toHaveBeenCalledWith('plan-pro');
-    expect(repo.retirePlan).toHaveBeenCalledWith('plan-pro', 'plan-team');
+    expect(repo.retirePlan).toHaveBeenCalledWith('plan-pro', 'plan-team', 100);
     expect(result.billingPending).toBe(2);
   });
 
@@ -164,7 +165,7 @@ describe('PlansService', () => {
     });
     const result = await service.retirePlan('plan-pro');
     expect(repo.findRetirementReplacement).not.toHaveBeenCalled();
-    expect(repo.retirePlan).toHaveBeenCalledWith('plan-pro', 'plan-persisted');
+    expect(repo.retirePlan).toHaveBeenCalledWith('plan-pro', 'plan-persisted', 100);
     expect(result.alreadyRetired).toBe(true);
   });
 

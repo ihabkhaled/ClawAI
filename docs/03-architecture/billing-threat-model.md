@@ -351,6 +351,10 @@ choice, never refused). A failed quota record is only logged, as in chat.
   almost nothing.
 - Every plan writer locks the user's row first, so events, admin writes and plan retirement neither deadlock nor
   leave two ACTIVE assignments.
+- A paid event that loses to a newer assignment nobody paid for is not dropped silently: the inbox row is marked
+  `PAYMENT_NOT_APPLIED` and an ERROR is logged. It still waits for an administrator.
+- A plan retirement writes an assignment with no billing event, so order is judged against the state it carried over:
+  a refund or plan change made before the move still applies, and an old grant of the retired plan does not.
 - A billing or top-up event that fails is retried and then dead-lettered, never acked and forgotten; its inbox row
   stays FAILED. The ledger's unique event id still stops a second credit. Residual: a dead-lettered event needs a
   person within 24 hours, or payment's reconciliation (subscriptions only).

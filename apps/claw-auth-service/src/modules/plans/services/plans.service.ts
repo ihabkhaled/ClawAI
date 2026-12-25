@@ -1,10 +1,12 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
 import { RabbitMQService, StructuredLogger } from '@claw/shared-rabbitmq';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { EventPattern, LogLevel } from '@claw/shared-types';
 import { addCalendarMonths } from '@claw/shared-utilities';
 import { BASIS_POINTS_DENOMINATOR } from '../constants/plan-interval-pricing.constants';
 import { PlanIntervalPricingService } from './plan-interval-pricing.service';
+import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
 import { PlansRepository } from '../repositories/plans.repository';
 import { ExposedModelClient } from '../clients/exposed-model.client';
 import { EXPOSED_MODEL_VALIDATION_MAX_PAIRS } from '../constants/exposed-model.constants';
@@ -81,6 +83,7 @@ export class PlansService {
     private readonly exposedModels: ExposedModelClient,
     private readonly rabbitMQService: RabbitMQService,
     private readonly intervalPricing: PlanIntervalPricingService,
+    private readonly settings: CachedSettingsReader,
   ) {
     this.structuredLogger = new StructuredLogger(
       this.rabbitMQService,
@@ -344,7 +347,7 @@ export class PlansService {
       source.lifecycleStatus === PlanLifecycleStatus.RETIRED &&
       source.replacementPlanId !== null
     ) {
-      return this.plansRepository.retirePlan(id, source.replacementPlanId);
+      return this.moveOffRetiredPlan(id, source.replacementPlanId);
     }
     const replacement = requestedReplacementId
       ? await this.plansRepository.findById(requestedReplacementId)
@@ -357,7 +360,12 @@ export class PlansService {
       );
     }
     this.logger.warn(`retirePlan: source=${id} replacement=${replacement.id}`);
-    return this.plansRepository.retirePlan(id, replacement.id);
+    return this.moveOffRetiredPlan(id, replacement.id);
+  }
+
+  private moveOffRetiredPlan(id: string, replacementId: string): Promise<PlanRetirementResult> {
+    const batchSize = this.settings.get(authSettingsRegistry.settings.planRetirementBatchSize);
+    return this.plansRepository.retirePlan(id, replacementId, batchSize);
   }
 
   async listPendingRetirementMigrations(limit: number): Promise<PendingPlanRetirementMigration[]> {

@@ -238,6 +238,13 @@ export type PlanRetirementResult = {
   alreadyRetired: boolean;
 };
 
+/** Where the users of a retired plan go. */
+export type RetirementMove = {
+  sourcePlanId: string;
+  replacementPlanId: string;
+  planPriceVersionId: string | null;
+};
+
 export type PendingPlanRetirementMigration = {
   id: string;
   userId: string;

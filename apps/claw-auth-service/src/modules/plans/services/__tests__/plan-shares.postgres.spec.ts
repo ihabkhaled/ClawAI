@@ -58,7 +58,7 @@ describe.skipIf(!ENABLED)('plan credit and limit shares, on a real PostgreSQL', 
     plans = new PlansRepository(p);
     billing = new PlanBillingRepository(p);
     pricing = new PlanIntervalPricingService(plans, billing);
-    applier = new EntitlementApplierService(p);
+    applier = new EntitlementApplierService(p, {} as never);
     grants = new CreditGrantService(stack.wallets, new CreditWalletRepository(p), plans, billing, {
       publishGrantRenewed: async () => Promise.resolve(),
     } as never);
@@ -407,6 +407,7 @@ describe.skipIf(!ENABLED)('plan credit and limit shares, on a real PostgreSQL', 
       {} as never,
       { publish: async () => Promise.resolve() } as never,
       pricing,
+      {} as never,
     );
 
   it('saves no share when its versions cannot be published', async () => {

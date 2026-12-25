@@ -123,10 +123,16 @@ optional `replacementPlanId`; otherwise the service deterministically chooses
 the nearest active plan with a higher display order. The default plan is
 protected until another default is selected.
 
-The retirement transaction hides the source plan, expires each active source
-assignment, creates a provenance-preserving replacement assignment, updates
-the user's active plan, and writes one idempotent migration row. Non-paid
-assignments are applied immediately. Paid assignments remain
+Retirement first hides the source plan, then moves its users in batches of
+`auth.plans.retirementBatchSize` (registry setting, default 100), one transaction
+per batch. A batch locks its users' rows, expires each active source assignment,
+creates a provenance-preserving replacement, updates the user's active plan and
+writes one migration row per moved assignment. So no user is ever left with no
+plan or two. Calling the endpoint again moves whoever is still on the plan and
+changes nothing else; that is also how a run that stopped half way is finished
+(nothing resumes it by itself). Before 2026-12-25 one transaction did everything
+and a plan with a few hundred users hit the 5 second transaction limit.
+Non-paid assignments are applied immediately. Paid assignments remain
 `BILLING_SCHEDULE_PENDING` until payment-service schedules the replacement
 price at the current subscription period end.
 
@@ -920,6 +926,12 @@ Before: the plan grant and the money limit followed the UTC calendar month for e
   a dead-lettered event by itself, and the dead-letter queue keeps it for 24 hours.
 - Every paid month is stamped on the wallet, also at zero credit, so its reset date matches the money limit's. A move to
   an admin grant takes the calendar grant when the paid month ends.
+- **A payment that was not applied is recorded and alerted.** A paid event older than an assignment no payment made
+  (an administrator's grant or downgrade, or a trial) does not replace it. When the paid time still runs, the
+  `entitlement_inbox_events` row gets `last_error` starting `PAYMENT_NOT_APPLIED` and the server logs get an ERROR
+  with action `payment_not_applied` (user, event, plan, subscription ids). Nothing is changed for the user: an
+  administrator decides. An old event after a refund or cancellation, or for time that has ended, is silent.
+  Proof: `plan-retirement.postgres.spec.ts` (`PLAN_RETIRE_PG=1`; CI skips it).
 - Proof on a real database: `paid-period.postgres.spec.ts` (`PAID_PERIOD_PG=1`; CI skips it).
 
 ## Admin usage analytics (2026-10-05)

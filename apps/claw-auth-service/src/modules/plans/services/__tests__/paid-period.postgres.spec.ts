@@ -41,7 +41,7 @@ describe.skipIf(!ENABLED)('paid months, on a real PostgreSQL', () => {
     stack = await openStack(urls);
     const p = stack.prisma as never;
     wallets = new CreditWalletRepository(p);
-    applier = new EntitlementApplierService(p);
+    applier = new EntitlementApplierService(p, {} as never);
     usage = new WeightedUsageRepository(p);
     grants = new CreditGrantService(
       stack.wallets,
@@ -504,7 +504,7 @@ describe.skipIf(!ENABLED)('paid months, on a real PostgreSQL', () => {
       await renew(users[index] as string);
     }
     clock('2028-05-02T00:00:00Z');
-    await Promise.all([plans.retirePlan(retiring.id, pro.id), ...users.map(renew)]);
+    await Promise.all([plans.retirePlan(retiring.id, pro.id, 5), ...users.map(renew)]);
     for (const userId of users) {
       await expect(
         stack.prisma.userPlanAssignment.count({ where: { userId, status: 'ACTIVE' } }),

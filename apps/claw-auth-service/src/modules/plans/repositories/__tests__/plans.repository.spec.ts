@@ -83,7 +83,6 @@ describe('PlansRepository retirement', () => {
   });
 
   it('tombstones a plan and preserves paid assignment provenance', async () => {
-    const planUpdateMany = vi.fn().mockResolvedValue({ count: 1 });
     const assignment = {
       id: 'assignment-old',
       userId: 'user-1',
@@ -95,25 +94,30 @@ describe('PlansRepository retirement', () => {
       sourceEventId: 'event-1',
     };
     const tx = {
-      $queryRaw: vi.fn().mockReturnValue('l'),
-      plan: { updateMany: planUpdateMany },
-      planRetirementMigration: { create: vi.fn(), count: vi.fn() },
-      planPriceVersion: { findUnique: vi.fn().mockResolvedValue(null) },
+      $queryRaw: vi.fn(),
       userPlanAssignment: {
         findMany: vi.fn().mockResolvedValue([assignment]),
-        update: vi.fn(),
-        create: vi.fn().mockResolvedValue({ id: 'assignment-new' }),
+        updateMany: vi.fn(),
+        createManyAndReturn: vi.fn().mockResolvedValue([{ id: 'new', userId: 'user-1' }]),
       },
-      user: { update: vi.fn() },
+      planRetirementMigration: { createMany: vi.fn() },
+      user: { updateMany: vi.fn() },
     };
+    const planUpdateMany = vi.fn().mockResolvedValue({ count: 1 });
     const prisma = {
-      $queryRaw: vi.fn().mockReturnValue('l'),
-      $transaction: vi.fn(async (callback: (client: typeof tx) => Promise<unknown>) =>
-        callback(tx),
-      ),
+      plan: { updateMany: planUpdateMany },
+      planPriceVersion: { findUnique: vi.fn().mockResolvedValue(null) },
+      userPlanAssignment: {
+        findMany: vi
+          .fn()
+          .mockResolvedValueOnce([{ userId: 'user-1' }])
+          .mockResolvedValue([]),
+      },
+      planRetirementMigration: { count: vi.fn().mockResolvedValue(1) },
+      $transaction: vi.fn((callback: (client: typeof tx) => Promise<unknown>) => callback(tx)),
     } as unknown as PrismaService;
 
-    const result = await new PlansRepository(prisma).retirePlan('plan-old', 'plan-upper');
+    const result = await new PlansRepository(prisma).retirePlan('plan-old', 'plan-upper', 100);
 
     expect(planUpdateMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -121,37 +125,37 @@ describe('PlansRepository retirement', () => {
         data: expect.objectContaining({ isActive: false, isPublic: false }),
       }),
     );
-    expect(tx.userPlanAssignment.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        planId: 'plan-upper',
-        sourceSubscriptionId: 'subscription-1',
-        entitlementValidUntil: assignment.entitlementValidUntil,
-      }),
+    expect(tx.userPlanAssignment.createManyAndReturn).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          planId: 'plan-upper',
+          sourceSubscriptionId: 'subscription-1',
+          entitlementValidUntil: assignment.entitlementValidUntil,
+        }),
+      ],
+      select: { id: true, userId: true },
     });
-    expect(tx.planRetirementMigration.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ status: 'BILLING_SCHEDULE_PENDING' }),
+    expect(tx.planRetirementMigration.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ status: 'BILLING_SCHEDULE_PENDING' })],
     });
     expect(result).toMatchObject({ migratedAssignments: 1, billingPending: 1 });
   });
 
   it('replays the persisted replacement on an idempotent second removal', async () => {
-    const tx = {
-      $queryRaw: vi.fn().mockReturnValue('l'),
+    const prisma = {
       plan: {
         updateMany: vi.fn().mockResolvedValue({ count: 0 }),
         findUnique: vi.fn().mockResolvedValue({ replacementPlanId: 'plan-persisted' }),
       },
-      planRetirementMigration: {
-        count: vi.fn().mockResolvedValueOnce(2).mockResolvedValueOnce(1),
-      },
-    };
-    const prisma = {
-      $queryRaw: vi.fn().mockReturnValue('l'),
-      $transaction: vi.fn(async (callback: (client: typeof tx) => Promise<unknown>) =>
-        callback(tx),
-      ),
+      planPriceVersion: { findUnique: vi.fn().mockResolvedValue(null) },
+      userPlanAssignment: { findMany: vi.fn().mockResolvedValue([]) },
+      planRetirementMigration: { count: vi.fn().mockResolvedValue(1) },
     } as unknown as PrismaService;
-    const result = await new PlansRepository(prisma).retirePlan('plan-old', 'plan-new-request');
+    const result = await new PlansRepository(prisma).retirePlan(
+      'plan-old',
+      'plan-new-request',
+      100,
+    );
     expect(result.replacementPlanId).toBe('plan-persisted');
     expect(result.alreadyRetired).toBe(true);
   });

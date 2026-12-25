@@ -29,7 +29,7 @@ function build(trialDurationDays: number | null) {
     plan: { findUnique: vi.fn().mockResolvedValue({ id: 'free', trialDurationDays }) },
     $transaction: vi.fn(async (fn: (client: typeof tx) => Promise<void>) => fn(tx)),
   } as unknown as PrismaService;
-  return { service: new EntitlementApplierService(prisma), redemptionCreate };
+  return { service: new EntitlementApplierService(prisma, {} as never), redemptionCreate };
 }
 
 const revoke = {
@@ -85,7 +85,7 @@ describe('EntitlementApplierService price version', () => {
     const prisma = {
       $transaction: vi.fn(async (fn: (client: typeof tx) => Promise<boolean>) => fn(tx)),
     } as unknown as PrismaService;
-    await new EntitlementApplierService(prisma).apply({
+    await new EntitlementApplierService(prisma, {} as never).apply({
       userId: 'u1',
       pattern: ENTITLEMENT_GRANTING_PATTERNS[0],
       planId: 'pro',

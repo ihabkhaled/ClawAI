@@ -1,4 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { RabbitMQService, StructuredLogger } from '@claw/shared-rabbitmq';
+import { EventPattern, LogLevel } from '@claw/shared-types';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import {
@@ -11,13 +13,21 @@ import {
   ENTITLEMENT_GRANTING_PATTERNS,
   ENTITLEMENT_REVOKING_PATTERNS,
   FREE_PLAN_SLUG,
+  PAYMENT_NOT_APPLIED_ACTION,
+  PAYMENT_NOT_APPLIED_ERROR,
   RETURNED_PAYMENT_PATTERNS,
+  REVOKED_GRANT_REASON_PREFIX,
 } from '../constants/entitlement-inbox.constants';
 import { PLAN_TRIAL_DEFAULT_DAYS } from '../../plans/constants/plan-trial.constants';
 import { onSalePriceVersionId } from '../../plans/utilities/on-sale-price-version.utility';
 import { addTrialDays } from '../../plans/utilities/trial-expiry.utility';
 import { type ApplyEntitlementInput } from '../types/entitlement-inbox.types';
-import { findPaidFields, markPaymentReturned } from '../utilities/paid-terms.utility';
+import {
+  findPaidFields,
+  isOlderThanApplied,
+  isUnappliedPayment,
+  markPaymentReturned,
+} from '../utilities/paid-terms.utility';
 
 // Applies a verified billing event to the user's plan.
 //
@@ -32,7 +42,19 @@ import { findPaidFields, markPaymentReturned } from '../utilities/paid-terms.uti
 export class EntitlementApplierService {
   private readonly logger = new Logger(EntitlementApplierService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly audit: StructuredLogger;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    rabbitMQ: RabbitMQService,
+  ) {
+    this.audit = new StructuredLogger(
+      rabbitMQ,
+      'auth-service',
+      EventPattern.LOG_SERVER,
+      EntitlementApplierService.name,
+    );
+  }
 
   // Returns false when the event is older than what has already been applied.
   async apply(input: ApplyEntitlementInput): Promise<boolean> {
@@ -52,10 +74,12 @@ export class EntitlementApplierService {
       return false;
     }
     const planId = input.planId;
+    let unapplied = false;
     const applied = await this.prisma.$transaction(async (tx) => {
       const current = await this.lockCurrentAssignment(tx, input.userId);
       // Out-of-order delivery: an older event must never overwrite newer state.
-      if (current && current.startsAt.getTime() > input.effectiveAtMs) {
+      if (current && (await isOlderThanApplied(tx, current, input))) {
+        unapplied = await this.recordIfUnapplied(tx, current, input);
         return false;
       }
       const planPriceVersionId = await this.priceVersionFor(tx, input, planId, current);
@@ -95,7 +119,38 @@ export class EntitlementApplierService {
     if (applied) {
       this.logger.log(`grant: user=${input.userId} plan=${planId}`);
     }
+    if (unapplied) {
+      this.alertUnapplied(input, planId);
+    }
     return applied;
+  }
+
+  /** Marks the inbox row of a paid event that lost to an assignment nobody paid for. */
+  private async recordIfUnapplied(
+    tx: Prisma.TransactionClient,
+    current: UserPlanAssignment,
+    input: ApplyEntitlementInput,
+  ): Promise<boolean> {
+    if (!isUnappliedPayment(current, input)) {
+      return false;
+    }
+    await tx.entitlementInboxEvent.updateMany({
+      where: { eventId: input.sourceEventId },
+      data: { lastError: PAYMENT_NOT_APPLIED_ERROR },
+    });
+    return true;
+  }
+
+  /** An error in the server logs, so an administrator can give the paid plan or refund it. */
+  private alertUnapplied(input: ApplyEntitlementInput, planId: string): void {
+    this.audit.logAction({
+      level: LogLevel.ERROR,
+      message: `A payment was not applied: user ${input.userId} stays on a newer assignment`,
+      action: PAYMENT_NOT_APPLIED_ACTION,
+      service: EntitlementApplierService.name,
+      userId: input.userId,
+      metadata: { eventId: input.sourceEventId, planId, subscriptionId: input.subscriptionId },
+    });
   }
 
   /**
@@ -161,7 +216,7 @@ export class EntitlementApplierService {
         await markPaymentReturned(tx, input, current);
       }
       // Out-of-order delivery: an older event must never overwrite newer state.
-      if (current && current.startsAt.getTime() > input.effectiveAtMs) {
+      if (current && (await isOlderThanApplied(tx, current, input))) {
         return false;
       }
       await this.moveToFree(tx, input, freePlan.id, current, { startedAt, expiresAt });
@@ -199,7 +254,7 @@ export class EntitlementApplierService {
         planPriceVersionId: await onSalePriceVersionId(tx, freePlanId),
         status: PlanAssignmentStatus.ACTIVE,
         grantType: EntitlementGrantType.FREE_DEFAULT,
-        grantReason: `Revoked by ${input.pattern}`,
+        grantReason: `${REVOKED_GRANT_REASON_PREFIX}${input.pattern}`,
         sourceEventId: input.sourceEventId,
         startsAt: new Date(input.effectiveAtMs),
         entitlementValidUntil,

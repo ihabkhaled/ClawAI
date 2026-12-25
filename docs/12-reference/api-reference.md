@@ -1842,6 +1842,8 @@ The default plan cannot be retired. Active assignments move immediately so
 users receive the replacement without a mid-period charge, while paid rows
 remain billing-pending until payment schedules the immutable replacement price
 at the existing period boundary.
+Users move in batches, so a repeat call finishes a run that stopped and is
+otherwise a no-op.
 
 ### Private internal contracts
 

@@ -3,6 +3,10 @@ import {
   type Prisma,
   type UserPlanAssignment,
 } from '../../../generated/prisma';
+import {
+  ENTITLEMENT_REVOKING_PATTERNS,
+  REVOKED_GRANT_REASON_PREFIX,
+} from '../constants/entitlement-inbox.constants';
 import { BILLING_INTERVAL_MONTHS } from '../../plans/constants/plan-interval-pricing.constants';
 import { type PaidAssignmentFields } from '../../plans/types/paid-period.types';
 import { addUtcMonths, wholeMonthsBetween } from '../../plans/utilities/paid-period.utility';
@@ -103,4 +107,49 @@ export async function markPaymentReturned(
     },
     data: { paidRefundedAt: new Date(input.effectiveAtMs) },
   });
+}
+
+/**
+ * Out-of-order delivery: is the event older than the billing state in force? Retiring a plan writes a new
+ * assignment with no billing event, so its start says nothing: the state it carried over is compared, and a
+ * refund or a plan change made before the move still applies. An old grant of the retired plan never does.
+ */
+export async function isOlderThanApplied(
+  prisma: Prisma.TransactionClient,
+  current: Pick<UserPlanAssignment, 'id' | 'startsAt'>,
+  input: Pick<ApplyEntitlementInput, 'effectiveAtMs' | 'planId' | 'pattern'>,
+): Promise<boolean> {
+  let state = current;
+  while (state.startsAt.getTime() > input.effectiveAtMs) {
+    const move = await prisma.planRetirementMigration.findUnique({
+      where: { replacementAssignmentId: state.id },
+    });
+    const restoresRetired =
+      !ENTITLEMENT_REVOKING_PATTERNS.includes(input.pattern) && input.planId === move?.sourcePlanId;
+    const carried =
+      move && !restoresRetired
+        ? await prisma.userPlanAssignment.findUnique({ where: { id: move.sourceAssignmentId } })
+        : null;
+    if (carried === null) {
+      return true;
+    }
+    state = carried;
+  }
+  return false;
+}
+
+/**
+ * A paid event that lost to a newer assignment although its time still runs: the newer one is not a payment and
+ * not a revocation (an administrator's assignment or downgrade, or a trial), so the customer is not on what
+ * they paid for.
+ */
+export function isUnappliedPayment(
+  current: Pick<UserPlanAssignment, 'grantType' | 'grantReason'>,
+  input: Pick<ApplyEntitlementInput, 'entitlementValidUntilMs'>,
+): boolean {
+  return (
+    current.grantType !== EntitlementGrantType.PAID_SUBSCRIPTION &&
+    !(current.grantReason ?? '').startsWith(REVOKED_GRANT_REASON_PREFIX) &&
+    input.entitlementValidUntilMs > Date.now()
+  );
 }
