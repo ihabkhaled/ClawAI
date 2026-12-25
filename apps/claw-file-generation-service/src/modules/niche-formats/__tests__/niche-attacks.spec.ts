@@ -6,6 +6,7 @@ import { FileErrorCode, FileFormat } from '@claw/shared-types';
 import { buildFromSpec } from '../utilities/niche-build.utility';
 import { buildNicheFile } from '../utilities/niche-file.utility';
 import { defaultNicheSettings } from './support-niche-settings';
+import { cpuMs } from '../../../common/utilities/__tests__/cpu-time.fixtures';
 
 const settings = { ...defaultNicheSettings(), epubEnabled: true, subtitlesEnabled: true };
 const FORGED_LINE = 'x\r\nBEGIN:VEVENT\r\nSUMMARY:pwn';
@@ -58,13 +59,13 @@ describe('a value in a calendar, a contact or a subtitle cannot add structure to
       timeZone: 'Africa/Cairo',
       recurrence: { frequency: 'WEEKLY' },
     });
-    const started = performance.now();
+    const started = cpuMs();
 
     const ics = await made(FileFormat.ICS, {
       events: [weekly('0001-01-03T10:00'), weekly('9999-12-01T10:00')],
     });
 
-    expect(performance.now() - started).toBeLessThan(5000);
+    expect(cpuMs() - started).toBeLessThan(5000);
     expect(ics).toContain('BEGIN:VTIMEZONE');
     expect(ics.match(/^BEGIN:VEVENT$/gmu)).toHaveLength(2);
   });
@@ -169,11 +170,11 @@ describe('an RTF file and a LaTeX text that are built to be slow', () => {
   ])(
     'reads %s soon',
     async (_name, body) => {
-      const started = performance.now();
+      const started = cpuMs();
 
       await rtf(body);
 
-      expect(performance.now() - started).toBeLessThan(SOON_MS);
+      expect(cpuMs() - started).toBeLessThan(SOON_MS);
     },
     30_000,
   );
@@ -185,7 +186,7 @@ describe('an RTF file and a LaTeX text that are built to be slow', () => {
   ])(
     'sets %s soon, in either direction',
     async (_name, text) => {
-      const started = performance.now();
+      const started = cpuMs();
 
       for (const language of ['ar', 'en']) {
         await made(FileFormat.TEX, {
@@ -194,7 +195,7 @@ describe('an RTF file and a LaTeX text that are built to be slow', () => {
         });
       }
 
-      expect(performance.now() - started).toBeLessThan(SOON_MS);
+      expect(cpuMs() - started).toBeLessThan(SOON_MS);
     },
     30_000,
   );

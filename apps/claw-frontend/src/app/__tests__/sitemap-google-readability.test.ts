@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PRIVATE_ROUTE_PREFIXES } from '@/constants';
 import { SITEMAP_URL_CHUNK_SIZE } from '@/constants/seo-discovery.constants';
 
-const DYNAMIC_IMPORT_TIMEOUT_MS = 20_000;
+// Not a speed limit. It covers compiling and loading the route's module graph on a busy machine; what the
+// tests prove is the content. The graph is loaded once per file and again only around a swapped constant.
+const DYNAMIC_IMPORT_TIMEOUT_MS = 120_000;
 const SITE = 'https://claw.example';
 const SITEMAP_NS = 'http://www.sitemaps.org/schemas/sitemap/0.9';
 const XHTML_NS = 'http://www.w3.org/1999/xhtml';
@@ -54,7 +56,6 @@ async function fetchChild(locale: string, document: string): Promise<Response> {
 // later. These assertions are the parts we can prove from here.
 describe('sitemaps are readable by Google', () => {
   beforeEach(() => {
-    vi.resetModules();
     mockChatSharePage.mockReset();
     mockChatSharePage.mockResolvedValue(null);
     vi.stubEnv('NODE_ENV', 'production');
@@ -202,6 +203,7 @@ describe('sitemaps are readable by Google', () => {
       // CHAT_SHARE_REVIEW_LOCKDOWN_ENABLED excludes chats-*.xml entirely today
       // (asserted in sitemap.test.ts); this test exercises the URL/lastmod
       // shape the chat half must have once that lockdown is lifted.
+      vi.resetModules();
       vi.doMock('@/constants/chat-share-review-lockdown.constants', () => ({
         CHAT_SHARE_REVIEW_LOCKDOWN_ENABLED: false,
       }));
@@ -226,6 +228,7 @@ describe('sitemaps are readable by Google', () => {
       expect(isW3cDatetime(stamp)).toBe(true);
 
       vi.doUnmock('@/constants/chat-share-review-lockdown.constants');
+      vi.resetModules();
     },
     DYNAMIC_IMPORT_TIMEOUT_MS,
   );

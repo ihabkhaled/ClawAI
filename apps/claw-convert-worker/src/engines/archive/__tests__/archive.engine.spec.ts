@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { verifyOutputs } from '../../../core/jobs/verify-outputs.utility';
 import { uniqueNames } from '../entry-name.utility';
 import { makeTar, makeTarGz, rawZip, runArchive, type RunOptions, unzipped } from './fixtures';
+import { cpuMs } from '../../../core/__tests__/cpu-time.fixtures';
 
 const disposers: (() => Promise<void>)[] = [];
 
@@ -498,9 +499,9 @@ describe('hostile and broken input', () => {
 
   it('stays quick on many deep names', () => {
     const names = Array.from({ length: 1000 }, (_, at) => `${String(at)}/${'a/'.repeat(2000)}f`);
-    const started = Date.now();
+    const started = cpuMs();
     expect(uniqueNames(names)).toEqual(names);
-    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(cpuMs() - started).toBeLessThan(10_000);
   });
 });
 
