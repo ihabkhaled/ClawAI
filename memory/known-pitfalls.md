@@ -361,3 +361,15 @@ longest legal values, and log a reply that fails the check as a contract error, 
 - **Lesson.** Skip that one case when `/.dockerenv` exists, and give the reason as the skip message. It still runs
   wherever the tests run outside a container. Never weaken the guard for a test.
 - **Related.** `tools/healing/__tests__/heal-rules.test.mjs`.
+
+## A container with no route puts IPv6 first, so a reader that pins one address fails (2026-12-25)
+
+- **Symptom.** The crawl4ai sidecar was healthy and opened IPv4-only sites, and failed every site that also has an
+  IPv6 address with `ERR_TUNNEL_CONNECTION_FAILED`. Nothing alerted: the fetch chain moved on to the next reader.
+- **Cause.** Its network is internal (no route, IPv4 or IPv6). glibc then cannot tell which addresses work and keeps
+  IPv6 first. crawl4ai pins the first address and asks `scraper-egress` to connect to it; nothing there reaches IPv6.
+  It dates from the network isolation, not from an image upgrade: 0.9.4 and 0.9.6 pin the same way.
+- **Lesson.** A health check says the sidecar listens, not that it reads a page. After a network or image change, fetch
+  one dual-stack page through each reader. A local Docker often gets no IPv6 answers at all, so give the proxy a public
+  resolver (`--dns`) to reproduce it.
+- **Related.** `infra/crawl4ai/gai.conf`, `tools/__tests__/crawl4ai-ipv4-first.test.mjs`.

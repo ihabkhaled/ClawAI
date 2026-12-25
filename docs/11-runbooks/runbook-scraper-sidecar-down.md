@@ -64,6 +64,13 @@ docker restart claw-scraper-egress
 
 A page on a port other than 80 or 443, or on a private address, is refused there on purpose.
 
+If only crawl4ai fails, only on some sites, with `ERR_TUNNEL_CONNECTION_FAILED`, check its address order (2026-12-25).
+The first line must be an IPv4 address; if not, `/etc/gai.conf` is not mounted and the container must be recreated:
+
+```bash
+docker exec claw-crawl4ai getent ahosts www.wikipedia.org | head -1
+```
+
 ## Firecrawl up, but it cannot reach its own stores
 
 `claw-firecrawl-api` logs `ENOTFOUND firecrawl-redis` (or `-rabbitmq`, `-postgres`). Its stores are on

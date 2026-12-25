@@ -543,6 +543,10 @@ instead of failing every fetch. The token is never logged.
 concurrent pages at 8 (reason and numbers: `docs/08-runtime-devops/docker-guide.md`). Its `/crawl` body also sends `text_mode` and `memory_saving_mode` (a 512 MB V8 heap cap per renderer; a body may not set `extra_args`), and the container has no swap, so one heavy page fails that page instead of thrashing the host. A
 `crawl4ai` container that is OOM-killed or recreated is retried by the normal fetch escalation.
 
+**IPv4 first in crawl4ai (2026-12-25).** It failed every site that has both IPv4 and IPv6 addresses, because it pinned
+the IPv6 one and nothing on its way out reaches IPv6. `infra/crawl4ai/gai.conf` now orders IPv4 first (details:
+`docs/08-runtime-devops/docker-guide.md`). The other readers were not affected, so research lost this one tier only.
+
 **A stopped helper is not a dead site (2026-12-22).** `ENOTFOUND`, `getaddrinfo` and `ECONNREFUSED` mean "dead page, archive
 only" only when the strategy connects to the site itself (`STRATEGIES_CONNECTING_TO_ORIGIN`: official API, plain fetch, TLS
 impersonation). From the headless browser, a sidecar, the reader or the archive the same words mean that helper is

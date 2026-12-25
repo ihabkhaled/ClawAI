@@ -459,6 +459,12 @@ start a new browser and speeds the janitor, it never kills a running one. The in
 third-party image (rule 76), not registry settings. `infra/crawl4ai` is in `CONFIG_DIR_SERVICES`, so a change recreates
 the container on deploy. Re-diff the file against the image's `/app/config.yml` when `crawl4ai` is upgraded.
 
+Address order of `crawl4ai` (2026-12-25): `infra/crawl4ai/gai.conf`, mounted read-only over `/etc/gai.conf`, puts IPv4
+first. Before: on its internal network glibc put IPv6 first, crawl4ai pinned that address, `scraper-egress` has no IPv6
+route, and every site with both address types failed. After: the IPv4 address is pinned. The private-address refusal is
+unchanged: crawl4ai still checks every address of a name, IPv6 included. A site with only IPv6 addresses still cannot be
+opened. The other sidecars hand the proxy a name, so they need no such file.
+
 Firecrawl's limits (2026-12-22). Restarting `firecrawl-api` on production once starved the host for about 30 minutes: it was
 allowed 8 GB plus 8 GB of swap on a 16 GB host, and its harness starts every worker process at once. Now:
 

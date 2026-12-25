@@ -1869,6 +1869,8 @@ services:
       # Read-only override of the image's /app/config.yml: browser pool recycle, idle TTL, memory gate.
       # Recreated (never restarted) on change through CONFIG_DIR_SERVICES in scripts/deploy-prod.sh.
       - ../infra/crawl4ai/config.yml:/app/config.yml:ro
+      # IPv4 first: the sidecar pins the first address of a name and no route here reaches IPv6.
+      - ../infra/crawl4ai/gai.conf:/etc/gai.conf:ro
     # No env_file on purpose: this container sees only its own settings.
     # CRAWL4AI_API_TOKEN is what makes 0.9.x bind 0.0.0.0 and require
     # `Authorization: Bearer` on every route but /health. Unset, it listens on
