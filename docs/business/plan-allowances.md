@@ -115,6 +115,10 @@ seeds the design values and only production carries the raised pace. Highlight S
 
 ---
 
+The plan cards name the credit share as "N% of the monthly price" on every term (2026-12-25): a longer
+term grants the same monthly credit, so "of your plan price" read as a share of what is paid. N comes from
+the plan's `paygCreditPercentBps`.
+
 ## Two limits: tokens and money, whichever comes first (REQ-QUOTA-001, 2026-12-24)
 
 Owner decision, effective from the release after 2026-12-24, with no trial period. A plan has **two separate limits**:

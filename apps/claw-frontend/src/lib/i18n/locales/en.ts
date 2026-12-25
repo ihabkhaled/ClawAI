@@ -6149,7 +6149,7 @@ export const en: TranslationDictionary = {
       modelAccessPaidOnly: 'Free, cost-efficient and standard models',
       modelAccessAllClasses: 'All model classes, including Premium and Ultra',
       modelAccessNone: 'No model classes',
-      paygCreditRate: '{percent}% of your plan price',
+      paygCreditRate: '{percent}% of the monthly price',
       paygCreditLabel: 'Monthly connector credit',
       paygCreditNone: 'No connector credit',
       sectionTitle: 'Plans that scale with you',

@@ -6060,7 +6060,7 @@ export const hi: TranslationDictionary = {
       modelAccessPaidOnly: 'मुफ़्त, किफ़ायती और मानक मॉडल',
       modelAccessAllClasses: 'Premium और Ultra सहित सभी मॉडल श्रेणियाँ',
       modelAccessNone: 'कोई मॉडल श्रेणी नहीं',
-      paygCreditRate: 'आपके प्लान की कीमत का {percent}%',
+      paygCreditRate: 'मासिक कीमत का {percent}%',
       paygCreditLabel: 'मासिक कनेक्टर क्रेडिट',
       paygCreditNone: 'कोई कनेक्टर क्रेडिट नहीं',
       sectionTitle: 'आपके साथ बढ़ने वाले प्लान',

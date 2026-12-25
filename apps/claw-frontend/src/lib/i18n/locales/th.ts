@@ -5969,7 +5969,7 @@ export const th: TranslationDictionary = {
       modelAccessPaidOnly: 'โมเดลฟรี ประหยัด และมาตรฐาน',
       modelAccessAllClasses: 'โมเดลทุกระดับ รวม Premium และ Ultra',
       modelAccessNone: 'ไม่มีระดับโมเดล',
-      paygCreditRate: '{percent}% ของราคาแพ็กเกจของคุณ',
+      paygCreditRate: '{percent}% ของราคารายเดือน',
       paygCreditLabel: 'เครดิตคอนเนกเตอร์รายเดือน',
       paygCreditNone: 'ไม่มีเครดิตคอนเนกเตอร์',
       sectionTitle: 'แผนที่มีขนาดที่เหมาะกับคุณ',

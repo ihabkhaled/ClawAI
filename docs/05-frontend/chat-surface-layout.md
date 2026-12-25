@@ -581,3 +581,8 @@ request and the chunked completion:
 cuts it to its own setting (`service-guide-file.md`).
 
 The context is left out for a local-only or privacy-first thread, and when the thread's mode is not known: its words never go to a cloud model.
+
+## Attachment tray height (2026-12-25)
+
+The composer tray is capped at `max-h-48` on phones (`sm:max-h-60` wider, `22dvh` on short viewports), so a
+five-line failure sentence under a voice note, such as the German money-limit one, is not cut.

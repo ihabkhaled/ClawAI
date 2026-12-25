@@ -6321,7 +6321,7 @@ export const de: TranslationDictionary = {
       modelAccessPaidOnly: 'Kostenlose, günstige und Standardmodelle',
       modelAccessAllClasses: 'Alle Modellklassen einschließlich Premium und Ultra',
       modelAccessNone: 'Keine Modellklassen',
-      paygCreditRate: '{percent} % Ihres Tarifpreises',
+      paygCreditRate: '{percent} % des Monatspreises',
       paygCreditLabel: 'Monatliches Connector-Guthaben',
       paygCreditNone: 'Kein Connector-Guthaben',
       sectionTitle: 'Tarife, die mit Ihnen wachsen',

@@ -6182,7 +6182,7 @@ export const fa: TranslationDictionary = {
       modelAccessPaidOnly: 'مدل‌های رایگان، کم‌هزینه و استاندارد',
       modelAccessAllClasses: 'همه رده‌های مدل، شامل Premium و Ultra',
       modelAccessNone: 'بدون رده مدل',
-      paygCreditRate: '{percent}٪ از قیمت پلن شما',
+      paygCreditRate: '{percent}٪ از قیمت ماهانه',
       paygCreditLabel: 'اعتبار ماهانهٔ رابط‌ها',
       paygCreditNone: 'بدون اعتبار رابط',
       sectionTitle: 'برنامه هایی که با شما مقیاس می شوند',

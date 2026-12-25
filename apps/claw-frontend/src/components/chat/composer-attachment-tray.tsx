@@ -34,7 +34,7 @@ export function ComposerAttachmentTray({
     <ul
       aria-label={t('chat.attachment.trayLabel')}
       aria-live="polite"
-      className="short-viewport:max-h-[22dvh] short-viewport:flex-nowrap short-viewport:overflow-x-auto flex max-h-36 flex-wrap gap-3 overflow-y-auto px-1 pt-2 pb-1 sm:max-h-60"
+      className="short-viewport:max-h-[22dvh] short-viewport:flex-nowrap short-viewport:overflow-x-auto flex max-h-48 flex-wrap gap-3 overflow-y-auto px-1 pt-2 pb-1 sm:max-h-60"
       data-testid="composer-attachment-tray"
     >
       {fileIds.map((fileId) => (

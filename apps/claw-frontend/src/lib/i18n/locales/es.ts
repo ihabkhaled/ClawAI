@@ -6281,7 +6281,7 @@ export const es: TranslationDictionary = {
       modelAccessPaidOnly: 'Modelos gratuitos, económicos y estándar',
       modelAccessAllClasses: 'Todas las clases de modelos, incluidas Premium y Ultra',
       modelAccessNone: 'Sin clases de modelos',
-      paygCreditRate: '{percent} % del precio de tu plan',
+      paygCreditRate: '{percent} % del precio mensual',
       paygCreditLabel: 'Crédito mensual de conectores',
       paygCreditNone: 'Sin crédito de conectores',
       sectionTitle: 'Planes que crecen con usted',

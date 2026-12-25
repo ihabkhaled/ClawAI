@@ -6193,7 +6193,7 @@ export const ja: TranslationDictionary = {
       modelAccessPaidOnly: '無料・低コスト・標準モデル',
       modelAccessAllClasses: 'Premium と Ultra を含むすべてのモデルクラス',
       modelAccessNone: 'モデルクラスなし',
-      paygCreditRate: 'プラン料金の {percent}%',
+      paygCreditRate: '月額料金の {percent}%',
       paygCreditLabel: '月間コネクタークレジット',
       paygCreditNone: 'コネクタークレジットなし',
       sectionTitle: 'お客様に合わせて拡張するプラン',

@@ -6060,7 +6060,7 @@ export const ar: TranslationDictionary = {
       modelAccessPaidOnly: 'النماذج المجانية والاقتصادية والقياسية',
       modelAccessAllClasses: 'جميع فئات النماذج، بما فيها Premium وUltra',
       modelAccessNone: 'لا توجد فئات نماذج',
-      paygCreditRate: '{percent}% من سعر خطتك',
+      paygCreditRate: '{percent}% من السعر الشهري',
       paygCreditLabel: 'رصيد الموصّلات الشهري',
       paygCreditNone: 'بدون رصيد موصّلات',
       sectionTitle: 'خطط تنمو معك',

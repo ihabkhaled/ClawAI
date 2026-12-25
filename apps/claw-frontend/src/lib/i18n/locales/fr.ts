@@ -6321,7 +6321,7 @@ export const fr: TranslationDictionary = {
       modelAccessPaidOnly: 'Modèles gratuits, économiques et standard',
       modelAccessAllClasses: 'Toutes les classes, Premium et Ultra inclus',
       modelAccessNone: 'Aucune classe de modèle',
-      paygCreditRate: '{percent} % du prix de votre forfait',
+      paygCreditRate: '{percent} % du prix mensuel',
       paygCreditLabel: 'Crédit connecteurs mensuel',
       paygCreditNone: 'Aucun crédit connecteurs',
       sectionTitle: 'Des forfaits qui évoluent avec vous',

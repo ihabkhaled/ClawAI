@@ -6252,7 +6252,7 @@ export const pt: TranslationDictionary = {
       modelAccessPaidOnly: 'Modelos gratuitos, econômicos e padrão',
       modelAccessAllClasses: 'Todas as classes de modelos, incluindo Premium e Ultra',
       modelAccessNone: 'Nenhuma classe de modelo',
-      paygCreditRate: '{percent}% do preço do seu plano',
+      paygCreditRate: '{percent}% do preço mensal',
       paygCreditLabel: 'Crédito mensal de conectores',
       paygCreditNone: 'Sem crédito de conectores',
       sectionTitle: 'Planos que crescem com você',

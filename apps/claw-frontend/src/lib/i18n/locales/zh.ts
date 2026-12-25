@@ -5922,7 +5922,7 @@ export const zh: TranslationDictionary = {
       modelAccessPaidOnly: '免费、经济型和标准模型',
       modelAccessAllClasses: '所有模型类别，包括 Premium 和 Ultra',
       modelAccessNone: '没有模型类别',
-      paygCreditRate: '您套餐价格的 {percent}%',
+      paygCreditRate: '月费价格的 {percent}%',
       paygCreditLabel: '每月连接器额度',
       paygCreditNone: '无连接器额度',
       sectionTitle: '适合您的计划',

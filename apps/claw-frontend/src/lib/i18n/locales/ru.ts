@@ -6247,7 +6247,7 @@ export const ru: TranslationDictionary = {
       modelAccessPaidOnly: 'Бесплатные, недорогие и стандартные модели',
       modelAccessAllClasses: 'Все классы моделей, включая Premium и Ultra',
       modelAccessNone: 'Нет классов моделей',
-      paygCreditRate: '{percent}% цены вашего тарифа',
+      paygCreditRate: '{percent}% месячной цены',
       paygCreditLabel: 'Месячный кредит коннекторов',
       paygCreditNone: 'Без кредита коннекторов',
       sectionTitle: 'Тарифы, которые растут вместе с вами',
