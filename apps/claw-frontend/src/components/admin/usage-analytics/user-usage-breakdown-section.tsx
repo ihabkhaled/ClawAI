@@ -60,6 +60,7 @@ export function UserUsageBreakdownSection({
               models={breakdown.models}
               truncated={breakdown.modelsTruncated}
               t={t}
+              locale={locale}
             />
           </div>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -74,7 +75,7 @@ export function UserUsageBreakdownSection({
               heading={t('usageAnalytics.workflowsHeading')}
             />
           </div>
-          <UserUsageCreditConnectorCard credit={breakdown.creditConnector} t={t} />
+          <UserUsageCreditConnectorCard credit={breakdown.creditConnector} t={t} locale={locale} />
         </div>
       )}
     </section>

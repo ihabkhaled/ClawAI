@@ -22,6 +22,7 @@ export function UserUsageModelsTable({
   models,
   truncated,
   t,
+  locale,
 }: UserUsageModelsTableProps): ReactElement {
   if (models.length === 0) {
     return <p className="text-muted-foreground text-xs">{t('usageAnalytics.modelsEmpty')}</p>;
@@ -56,7 +57,7 @@ export function UserUsageModelsTable({
                 <TableCell className="text-end">{line.inputTokens.toLocaleString()}</TableCell>
                 <TableCell className="text-end">{line.outputTokens.toLocaleString()}</TableCell>
                 <TableCell className="text-end whitespace-nowrap">
-                  {formatMicroUsd(line.costMicroUsd)}
+                  {formatMicroUsd(line.costMicroUsd, locale)}
                 </TableCell>
                 <TableCell className="text-end">{line.creditRequests.toLocaleString()}</TableCell>
                 <TableCell className="text-end">

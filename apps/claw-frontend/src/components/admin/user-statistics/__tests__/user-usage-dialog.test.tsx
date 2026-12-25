@@ -167,8 +167,8 @@ describe('UserUsageDialog', () => {
 
     // Micro-USD arrives as a decimal STRING and is moved through BigInt, never
     // parsed into a float: 125 micro-USD is $0.000125, not $0.00 and not 125.
-    expect(screen.getByText('USD 2.500000')).toBeInTheDocument();
-    expect(screen.getByText('USD 0.000125')).toBeInTheDocument();
+    expect(screen.getByText('$2.50')).toBeInTheDocument();
+    expect(screen.getByText('$0.000125')).toBeInTheDocument();
     expect(screen.queryByText('admin.userUsageNoCreditsTitle')).not.toBeInTheDocument();
   });
 
@@ -191,8 +191,8 @@ describe('UserUsageDialog', () => {
     render(<UserUsageDialog open user={makeUser()} onClose={vi.fn()} t={t} />);
 
     expect(screen.getByText('admin.userUsageCostHeading')).toBeInTheDocument();
-    expect(screen.getByText('USD 1.250000')).toBeInTheDocument();
-    expect(screen.getByText('USD 20.000000')).toBeInTheDocument();
+    expect(screen.getByText('$1.25')).toBeInTheDocument();
+    expect(screen.getByText('$20.00')).toBeInTheDocument();
     expect(screen.getByText('admin.userUsageCostPlan')).toBeInTheDocument();
   });
 
@@ -207,7 +207,7 @@ describe('UserUsageDialog', () => {
     render(<UserUsageDialog open user={makeUser()} onClose={vi.fn()} t={t} />);
 
     expect(screen.getByText('admin.userUsageCostNoCeiling')).toBeInTheDocument();
-    expect(screen.getAllByText('USD 0.000000')).toHaveLength(1);
+    expect(screen.getAllByText('$0.00')).toHaveLength(1);
   });
 
   it('says when no plan limits the account', () => {

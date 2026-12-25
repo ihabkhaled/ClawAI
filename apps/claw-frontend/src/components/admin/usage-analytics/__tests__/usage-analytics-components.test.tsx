@@ -45,15 +45,16 @@ function credit(overrides: Partial<AdminCreditConnectorUsage> = {}): AdminCredit
 
 describe('UserUsageModelsTable', () => {
   it('shows model, connector, counts and exact micro-USD cost', () => {
-    render(<UserUsageModelsTable models={[model()]} truncated={false} t={t} />);
+    render(<UserUsageModelsTable locale="en" models={[model()]} truncated={false} t={t} />);
     expect(screen.getByText('gpt-x')).toBeTruthy();
     expect(screen.getByText('OPENAI')).toBeTruthy();
-    expect(screen.getByText('USD 1.234567')).toBeTruthy();
+    expect(screen.getByText('$1.234567')).toBeTruthy();
   });
 
   it('says "File tools" for the platform file-tool lane, never CLAW or file-turn', () => {
     render(
       <UserUsageModelsTable
+        locale="en"
         models={[model({ provider: 'CLAW', model: 'file-turn' })]}
         truncated={false}
         t={t}
@@ -65,9 +66,11 @@ describe('UserUsageModelsTable', () => {
   });
 
   it('says so when nothing was used, and when the list was cut', () => {
-    const { rerender } = render(<UserUsageModelsTable models={[]} truncated={false} t={t} />);
+    const { rerender } = render(
+      <UserUsageModelsTable locale="en" models={[]} truncated={false} t={t} />,
+    );
     expect(screen.getByText('usageAnalytics.modelsEmpty')).toBeTruthy();
-    rerender(<UserUsageModelsTable models={[model()]} truncated t={t} />);
+    rerender(<UserUsageModelsTable locale="en" models={[model()]} truncated t={t} />);
     expect(screen.getByText(/usageAnalytics.modelsTruncated/u)).toBeTruthy();
   });
 });
@@ -93,16 +96,17 @@ describe('UsageToolsList', () => {
 
 describe('UserUsageCreditConnectorCard', () => {
   it('shows used versus remaining free allowance with a meter', () => {
-    render(<UserUsageCreditConnectorCard credit={credit()} t={t} />);
+    render(<UserUsageCreditConnectorCard locale="en" credit={credit()} t={t} />);
     expect(screen.getByText('usageAnalytics.creditUsedYes')).toBeTruthy();
     expect(screen.getByText(/usageAnalytics.freeUsage.*"remaining":6/u)).toBeTruthy();
     expect(screen.getByRole('progressbar')).toBeTruthy();
-    expect(screen.getByText('USD 0.500000')).toBeTruthy();
+    expect(screen.getByText('$0.50')).toBeTruthy();
   });
 
   it('keeps unlimited and disabled apart', () => {
     const { rerender } = render(
       <UserUsageCreditConnectorCard
+        locale="en"
         credit={credit({
           freeAllowance: {
             periodKey: '2026-10',
@@ -120,6 +124,7 @@ describe('UserUsageCreditConnectorCard', () => {
 
     rerender(
       <UserUsageCreditConnectorCard
+        locale="en"
         credit={credit({
           usedCreditConnectors: false,
           freeAllowance: {

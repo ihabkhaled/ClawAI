@@ -15,12 +15,12 @@ export function BillingDashboardContent({
     return null;
   }
   const cards = [
-    { label: t('adminBilling.revenue'), value: formatMicroUsd(dashboard.revenueMicroUsd) },
+    { label: t('adminBilling.revenue'), value: formatMicroUsd(dashboard.revenueMicroUsd, locale) },
     {
       label: t('adminBilling.providerCost'),
-      value: formatMicroUsd(dashboard.providerCostMicroUsd),
+      value: formatMicroUsd(dashboard.providerCostMicroUsd, locale),
     },
-    { label: t('adminBilling.margin'), value: formatMicroUsd(dashboard.marginMicroUsd) },
+    { label: t('adminBilling.margin'), value: formatMicroUsd(dashboard.marginMicroUsd, locale) },
     {
       label: t('adminBilling.churn'),
       value: formatBasisPoints(dashboard.churnBasisPoints),

@@ -16,6 +16,7 @@ import { formatMicroUsd } from '@/utilities/billing-dashboard.utility';
 export function UserUsageCreditConnectorCard({
   credit,
   t,
+  locale,
 }: UserUsageCreditConnectorCardProps): ReactElement {
   const allowance = credit.freeAllowance;
   const quota = allowance !== null && allowance.limit !== null && allowance.limit > 0;
@@ -46,7 +47,7 @@ export function UserUsageCreditConnectorCard({
           </div>
           <div>
             <dt className="text-muted-foreground text-xs">{t('usageAnalytics.creditWallet')}</dt>
-            <dd className="font-medium">{formatMicroUsd(credit.walletMicroUsd)}</dd>
+            <dd className="font-medium">{formatMicroUsd(credit.walletMicroUsd, locale)}</dd>
           </div>
         </dl>
 

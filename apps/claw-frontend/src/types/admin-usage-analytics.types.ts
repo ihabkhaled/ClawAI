@@ -90,6 +90,7 @@ export type UserUsageModelsTableProps = {
   models: AdminUsageModelLine[];
   truncated: boolean;
   t: TranslateFunction;
+  locale: string;
 };
 
 export type UsageToolsListProps = {
@@ -107,6 +108,7 @@ export type UsageWorkflowsListProps = {
 export type UserUsageCreditConnectorCardProps = {
   credit: AdminCreditConnectorUsage;
   t: TranslateFunction;
+  locale: string;
 };
 
 export type UsageAnalyticsFiltersProps = {
@@ -117,6 +119,7 @@ export type UsageAnalyticsFiltersProps = {
 export type UsageAnalyticsSummaryProps = {
   analytics: AdminUsageAnalytics;
   t: TranslateFunction;
+  locale: string;
 };
 
 export type UsageSeriesChartProps = {
@@ -133,4 +136,5 @@ export type UsageModelsTableProps = {
 export type UsageTopUsersTableProps = {
   users: AdminUsageUserLine[];
   t: TranslateFunction;
+  locale: string;
 };

@@ -59,7 +59,7 @@ export function ClientSplitTable({ lines, t, locale }: ClientSplitTableProps): R
                 </TableCell>
                 {showCost ? (
                   <TableCell className="text-end whitespace-nowrap">
-                    {formatMicroUsd(line.costMicroUsd ?? '0')}
+                    {formatMicroUsd(line.costMicroUsd ?? '0', locale)}
                   </TableCell>
                 ) : null}
               </TableRow>

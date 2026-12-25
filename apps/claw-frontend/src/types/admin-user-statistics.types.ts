@@ -112,11 +112,13 @@ export type UserUsageTokenWindowCardProps = {
 export type UserUsageProviderCostProps = {
   providerCost: AdminUserProviderCost;
   t: TranslateFunction;
+  locale: string;
 };
 
 export type UserUsageCreditsTableProps = {
   months: AdminCreditMonthConsumption[];
   t: TranslateFunction;
+  locale: string;
 };
 
 export type UserSubscriptionDialogProps = {
@@ -187,6 +189,7 @@ export type AdminUserPlanTerms = {
 export type UserSubscriptionPlanDetailsProps = {
   planOverview: AdminUserPlanOverview & { terms?: AdminUserPlanTerms | null };
   t: TranslateFunction;
+  locale: string;
 };
 
 export type UserSubscriptionCurrentProps = {

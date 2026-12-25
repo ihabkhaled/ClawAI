@@ -38,9 +38,9 @@ describe('signed amounts in Arabic and Persian', () => {
     expect(text.startsWith(isolated('-6.00'))).toBe(true);
   });
 
-  it('keeps a signed Latin amount whole for a caller that passes no locale', () => {
-    expect(formatDashboardMicroUsd('-1')).toBe(isolated('-USD 0.000001'));
-    expect(formatDashboardMicroUsd('1')).toBe('USD 0.000001');
+  it('keeps a signed Latin amount whole for a provider cost', () => {
+    expect(formatDashboardMicroUsd('-1', 'en')).toBe(isolated('-$0.000001'));
+    expect(formatDashboardMicroUsd('1', 'en')).toBe('$0.000001');
   });
 
   it('leaves an unsigned left-to-right amount exactly as it was', () => {

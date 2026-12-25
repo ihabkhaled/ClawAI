@@ -13,6 +13,7 @@ import { formatMicroUsd } from '@/utilities/billing-dashboard.utility';
 export function UserUsageProviderCost({
   providerCost,
   t,
+  locale,
 }: UserUsageProviderCostProps): ReactElement {
   const { spentMicroUsd, ceilingMicroUsd, planName } = providerCost;
 
@@ -23,7 +24,9 @@ export function UserUsageProviderCost({
         <Card>
           <CardHeader>
             <CardDescription>{t('admin.userUsageCostSpent')}</CardDescription>
-            <CardTitle className="text-2xl break-words">{formatMicroUsd(spentMicroUsd)}</CardTitle>
+            <CardTitle className="text-2xl break-words">
+              {formatMicroUsd(spentMicroUsd, locale)}
+            </CardTitle>
           </CardHeader>
         </Card>
         <Card>
@@ -32,7 +35,7 @@ export function UserUsageProviderCost({
             <CardTitle className="text-2xl break-words">
               {ceilingMicroUsd === null
                 ? t('admin.userUsageCostNoCeiling')
-                : formatMicroUsd(ceilingMicroUsd)}
+                : formatMicroUsd(ceilingMicroUsd, locale)}
             </CardTitle>
           </CardHeader>
           <CardContent>

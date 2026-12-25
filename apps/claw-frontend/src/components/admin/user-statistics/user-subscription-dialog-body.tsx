@@ -14,6 +14,7 @@ import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { EmptyStateVariant } from '@/enums/empty-state-variant.enum';
 import { useAdminUserSubscription } from '@/hooks/admin/use-admin-user-subscription';
+import { useTranslation } from '@/lib/i18n';
 import type { UserSubscriptionDialogBodyProps } from '@/types/admin-user-statistics.types';
 
 /**
@@ -30,6 +31,7 @@ export function UserSubscriptionDialogBody({
   userId,
   t,
 }: UserSubscriptionDialogBodyProps): ReactElement {
+  const { locale } = useTranslation();
   const { planOverview, subscriptionStatistics, isLoading, isError, refetch } =
     useAdminUserSubscription(userId);
 
@@ -63,7 +65,7 @@ export function UserSubscriptionDialogBody({
 
       <section className="space-y-2">
         <h3 className="text-sm font-semibold">{t('admin.userSubscriptionPlanHeading')}</h3>
-        <UserSubscriptionPlanDetails planOverview={planOverview} t={t} />
+        <UserSubscriptionPlanDetails planOverview={planOverview} t={t} locale={locale} />
       </section>
 
       <section className="space-y-2">

@@ -15,7 +15,7 @@ import { formatMicroUsd } from '@/utilities/billing-dashboard.utility';
  * Highest-spending users in the period. The email is masked by the server
  * (`ja***@example.com`); the user id is what to paste into the user filter.
  */
-export function UsageTopUsersTable({ users, t }: UsageTopUsersTableProps): ReactElement {
+export function UsageTopUsersTable({ users, t, locale }: UsageTopUsersTableProps): ReactElement {
   if (users.length === 0) {
     return <p className="text-muted-foreground text-sm">{t('usageAnalytics.empty')}</p>;
   }
@@ -44,7 +44,7 @@ export function UsageTopUsersTable({ users, t }: UsageTopUsersTableProps): React
                 {(user.inputTokens + user.outputTokens).toLocaleString()}
               </TableCell>
               <TableCell className="text-end whitespace-nowrap">
-                {formatMicroUsd(user.costMicroUsd)}
+                {formatMicroUsd(user.costMicroUsd, locale)}
               </TableCell>
             </TableRow>
           ))}

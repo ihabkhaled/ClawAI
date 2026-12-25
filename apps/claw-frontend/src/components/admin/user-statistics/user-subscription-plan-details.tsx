@@ -28,6 +28,7 @@ import { formatDateTimeSafe } from '@/utilities/date.utility';
 export function UserSubscriptionPlanDetails({
   planOverview,
   t,
+  locale,
 }: UserSubscriptionPlanDetailsProps): ReactElement {
   return (
     <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
@@ -92,7 +93,7 @@ export function UserSubscriptionPlanDetails({
           <div className="flex items-baseline justify-between gap-2">
             <dt className="text-muted-foreground">{t('admin.userPlanTermsCredit')}</dt>
             <dd className="text-end font-medium">
-              <bdi>{formatMicroUsd(planOverview.terms.monthlyCreditMicroUsd)}</bdi>
+              <bdi>{formatMicroUsd(planOverview.terms.monthlyCreditMicroUsd, locale)}</bdi>
             </dd>
           </div>
           <div className="flex items-baseline justify-between gap-2">
@@ -101,7 +102,7 @@ export function UserSubscriptionPlanDetails({
               {planOverview.terms.monthlyCostLimitMicroUsd === null ? (
                 t('adminPlans.form.shareNoLimit')
               ) : (
-                <bdi>{formatMicroUsd(planOverview.terms.monthlyCostLimitMicroUsd)}</bdi>
+                <bdi>{formatMicroUsd(planOverview.terms.monthlyCostLimitMicroUsd, locale)}</bdi>
               )}
             </dd>
           </div>

@@ -26,7 +26,11 @@ import { formatMicroUsd } from '@/utilities/billing-dashboard.utility';
  * `bigint`. `formatMicroUsd` moves the decimal point through `BigInt`; it is
  * never parsed into a float.
  */
-export function UserUsageCreditsTable({ months, t }: UserUsageCreditsTableProps): ReactElement {
+export function UserUsageCreditsTable({
+  months,
+  t,
+  locale,
+}: UserUsageCreditsTableProps): ReactElement {
   if (months.length === 0) {
     return (
       <EmptyState
@@ -52,7 +56,7 @@ export function UserUsageCreditsTable({ months, t }: UserUsageCreditsTableProps)
           {months.map((month) => (
             <TableRow key={month.monthKey}>
               <TableCell className="font-medium">{month.monthKey}</TableCell>
-              <TableCell>{formatMicroUsd(month.consumedMicroUsd)}</TableCell>
+              <TableCell>{formatMicroUsd(month.consumedMicroUsd, locale)}</TableCell>
               <TableCell>{month.entryCount.toLocaleString()}</TableCell>
             </TableRow>
           ))}

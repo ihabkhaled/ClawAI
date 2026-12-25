@@ -12,6 +12,7 @@ import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { EmptyStateVariant } from '@/enums/empty-state-variant.enum';
 import { useAdminUserUsage } from '@/hooks/admin/use-admin-user-usage';
+import { useTranslation } from '@/lib/i18n';
 import type { UserUsageDialogBodyProps } from '@/types/admin-user-statistics.types';
 
 /**
@@ -22,6 +23,7 @@ import type { UserUsageDialogBodyProps } from '@/types/admin-user-statistics.typ
  * the new ones load.
  */
 export function UserUsageDialogBody({ userId, t }: UserUsageDialogBodyProps): ReactElement {
+  const { locale } = useTranslation();
   const { statistics, hasTokenUsage, isLoading, isError, refetch } = useAdminUserUsage(userId);
 
   if (isLoading) {
@@ -71,12 +73,12 @@ export function UserUsageDialogBody({ userId, t }: UserUsageDialogBodyProps): Re
       </section>
 
       {statistics.providerCost ? (
-        <UserUsageProviderCost providerCost={statistics.providerCost} t={t} />
+        <UserUsageProviderCost providerCost={statistics.providerCost} t={t} locale={locale} />
       ) : null}
 
       <section className="space-y-2">
         <h3 className="text-sm font-semibold">{t('admin.userUsageCreditsHeading')}</h3>
-        <UserUsageCreditsTable months={statistics.creditsByMonth} t={t} />
+        <UserUsageCreditsTable months={statistics.creditsByMonth} t={t} locale={locale} />
       </section>
 
       <UserUsageBreakdownSection userId={userId} t={t} />

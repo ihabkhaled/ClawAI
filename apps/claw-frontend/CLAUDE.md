@@ -74,6 +74,11 @@ nothing is cached. `null` from a successful read still means a free account.
 
 `formatShortDateTime(date, locale)` takes the app locale; never format a shown time with the browser's.
 
+## Provider cost is money in the app language (2026-12-25)
+
+`formatMicroUsd(value, locale)` in `billing-dashboard.utility.ts` writes admin cost cells; never print a
+`USD` prefix by hand.
+
 ## Tokens given back show under their usage bar (ADR-319, 2026-12-23)
 
 `UsageWindowBar` shows `window.refunded` (tokens returned for a file we could not make) as a small line under the bar, only

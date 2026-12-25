@@ -15,7 +15,7 @@ const t = (key: string): string => key;
 
 describe('UserSubscriptionPlanDetails price version', () => {
   it('shows nothing about it while auth does not send it', () => {
-    render(<UserSubscriptionPlanDetails planOverview={overview} t={t} />);
+    render(<UserSubscriptionPlanDetails locale="en" planOverview={overview} t={t} />);
 
     expect(screen.queryByText('admin.userPlanTermsVersion')).not.toBeInTheDocument();
   });
@@ -23,6 +23,7 @@ describe('UserSubscriptionPlanDetails price version', () => {
   it('shows the version, the credit and the money limit in force', () => {
     render(
       <UserSubscriptionPlanDetails
+        locale="en"
         planOverview={{
           ...overview,
           terms: {

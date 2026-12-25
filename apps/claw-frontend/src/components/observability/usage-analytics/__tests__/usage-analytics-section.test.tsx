@@ -96,7 +96,7 @@ describe('UsageAnalyticsSection', () => {
   it('shows USD today, the models, top users and top tools', () => {
     mockHook.mockReturnValue(hookState());
     render(<UsageAnalyticsSection />);
-    expect(screen.getByText('USD 1.500000')).toBeTruthy();
+    expect(screen.getByText('$1.50')).toBeTruthy();
     expect(screen.getByText('gemini-x')).toBeTruthy();
     expect(screen.getByText('ja***@example.com')).toBeTruthy();
     expect(screen.getByText('usageAnalytics.tools.WEB_SEARCH')).toBeTruthy();

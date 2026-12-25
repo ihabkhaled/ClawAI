@@ -26,7 +26,7 @@ import { useTranslation } from '@/lib/i18n';
  * enforces it, so this is a courtesy, not the control.
  */
 export function UsageAnalyticsSection(): ReactElement | null {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const state = useUsageAnalytics();
   const { analytics } = state;
 
@@ -75,7 +75,7 @@ export function UsageAnalyticsSection(): ReactElement | null {
               ? null
               : ` ${t('usageAnalytics.userFiltered', { user: analytics.userId })}`}
           </p>
-          <UsageAnalyticsSummary analytics={analytics} t={t} />
+          <UsageAnalyticsSummary analytics={analytics} t={t} locale={locale} />
 
           <Card>
             <CardHeader>
@@ -91,7 +91,12 @@ export function UsageAnalyticsSection(): ReactElement | null {
               <CardTitle className="text-base">{t('usageAnalytics.modelsAllHeading')}</CardTitle>
             </CardHeader>
             <CardContent>
-              <UserUsageModelsTable models={analytics.models} truncated={false} t={t} />
+              <UserUsageModelsTable
+                models={analytics.models}
+                truncated={false}
+                t={t}
+                locale={locale}
+              />
             </CardContent>
           </Card>
 
@@ -102,7 +107,7 @@ export function UsageAnalyticsSection(): ReactElement | null {
                   <CardTitle className="text-base">{t('usageAnalytics.topUsersHeading')}</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <UsageTopUsersTable users={analytics.topUsers} t={t} />
+                  <UsageTopUsersTable users={analytics.topUsers} t={t} locale={locale} />
                 </CardContent>
               </Card>
             ) : null}

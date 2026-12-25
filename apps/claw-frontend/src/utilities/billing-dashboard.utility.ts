@@ -1,12 +1,23 @@
 import { isolateBidiAmount } from '@/utilities/bidi-amount.utility';
 
-export function formatMicroUsd(value: string): string {
+/**
+ * A provider cost as money in the app language, to the last micro-USD. The exact decimal
+ * string goes to `Intl` as it is, so no float ever decides what the number is.
+ */
+export function formatMicroUsd(value: string, locale: string): string {
   const amount = BigInt(value);
   const negative = amount < 0n;
   const absolute = negative ? -amount : amount;
   const whole = absolute / 1_000_000n;
   const fraction = (absolute % 1_000_000n).toString().padStart(6, '0');
-  return isolateBidiAmount(`${negative ? '-' : ''}USD ${whole.toString()}.${fraction}`);
+  const formatter = new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 6,
+  });
+  const decimal = `${negative ? '-' : ''}${whole.toString()}.${fraction}`;
+  return isolateBidiAmount(formatter.format(decimal as Intl.StringNumericLiteral));
 }
 
 export function formatBasisPoints(value: number): string {
