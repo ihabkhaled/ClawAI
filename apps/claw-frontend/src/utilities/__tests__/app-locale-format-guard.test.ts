@@ -181,10 +181,11 @@ describe('billing, pricing, plan and usage pages format in the app language', ()
   });
 
   // The invoice totals left an optional `locale` out and nothing noticed.
+  // Reads every frontend source file; CI shards need more than the default 5 s.
   it('passes the app language wherever a helper takes it as optional', () => {
     const optional = optionalLocaleArguments(files);
     expect(optional.size).toBeGreaterThan(0);
     const barrel = barrelExports();
     expect(files.flatMap((file) => callsWithoutLocale(file, optional, barrel))).toEqual([]);
-  });
+  }, 30_000);
 });
