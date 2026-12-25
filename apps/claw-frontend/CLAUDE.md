@@ -88,6 +88,10 @@ slugs to `publish-ready`. No select-all: the server refuses a missing or empty l
 
 `CompareResultCard` shows `compare.timeoutNotice` for a `timeout` lane, never the stored server text.
 
+## A picture lane in Compare is its card (2026-12-25)
+
+An `IMAGE_*` lane with a card shows no text of its own; the stored text is a server placeholder.
+
 ## Tokens given back show under their usage bar (ADR-319, 2026-12-23)
 
 `UsageWindowBar` shows `window.refunded` (tokens returned for a file we could not make) as a small line under the bar, only

@@ -24,7 +24,7 @@ change type needs (`rules/23-git-commits-hooks-and-release-gates.md`, gate matri
 - Database: postgresql
 - Prisma models: BackgroundRun, ChatDailyUsage, ChatMessage, ChatMessageContextReceipt, ChatShare, ChatShareMessage, ChatShareMessageAsset, ChatThread, FileDeliveryRecord, MessageAttachment, PaygPendingFinalize, PromptTemplate, TunableSetting, TunableSettingHistory, TurnCharge, VideoStoryRefund
 - API endpoints: 86 (see `.ai/manifests/api-endpoints.json`)
-- Test files: 745 (vitest)
+- Test files: 746 (vitest)
 - Depends on: @claw/shared-auth, @claw/shared-constants, @claw/shared-convert, @claw/shared-entitlements, @claw/shared-rabbitmq, @claw/shared-settings, @claw/shared-types, @claw/shared-utilities
 
 ## Before editing

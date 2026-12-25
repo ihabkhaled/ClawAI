@@ -1972,6 +1972,8 @@ Routing publishes `turnIntent` on `message.routed`; `turn-intent.utility.ts` par
   with fixed cases instead.
 - **Timed-out lane with a card (2026-12-25).** Its stored text is `MEDIA_LANE_TIMED_OUT_TEXT`, not the Stop text;
   the compare card shows `compare.timeoutNotice` (13 locales) for every `timeout` lane instead of the stored text.
+- **Picture lanes (2026-12-25).** An `IMAGE_*` lane stores the started picture as `mediaGenerations` (the card), and
+  has no lane clock: the image-service request has its own limit, and giving up early would lose the picture's id.
 - **Compare lane timeout.** The lane clock (`OLLAMA_GENERATE_TIMEOUT_MS`, 300 s) used to return "timed out" while the
   provider request kept streaming and the whole answer was settled afterwards. Each lane now owns an `AbortController`; the
   clock aborts it with `LaneTimeoutError`; `StreamContext.abortSignal` carries it to `streamModelForLane` and the

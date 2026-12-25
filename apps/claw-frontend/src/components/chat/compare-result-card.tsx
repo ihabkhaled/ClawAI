@@ -49,12 +49,15 @@ export function CompareResultCard({
   // The stored text of a refused lane is an English fallback: the translated notice replaces it.
   const refusal = readImageMaskRefusal(laneMetadata);
   // A timed-out lane's stored text is a server fallback: the translated line replaces it.
-  const hasContent = !isFailed && !isTimeout && refusal === null && response.content.length > 0;
+  const mediaGenerations = readLaneMediaGenerations(response);
+  // A picture model writes nothing of its own: its stored text is a server placeholder beside the card.
+  const isPictureLane = response.provider.startsWith('IMAGE_') && mediaGenerations.length > 0;
+  const hasContent =
+    !isFailed && !isTimeout && !isPictureLane && refusal === null && response.content.length > 0;
   const judgeMessage = response.message;
   const hasJudgeDetails =
     response.judgeReview?.judgeDialogAvailable === true && judgeMessage !== undefined;
   const isMarkdown = viewMode === CompareResultViewMode.MARKDOWN;
-  const mediaGenerations = readLaneMediaGenerations(response);
   const vendorTranscript = readLaneVendorToolTranscript(response);
 
   return (

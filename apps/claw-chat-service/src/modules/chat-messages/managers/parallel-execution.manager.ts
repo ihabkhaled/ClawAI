@@ -1,7 +1,11 @@
 import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import { PaygSurface, TokenLedgerContext } from '@claw/shared-types';
 import type { MediaGenerationRef } from '../types/media-tools.types';
-import { keepLaneMedia, runCollectingMedia } from '../utilities/lane-media.utility';
+import {
+  keepLaneMedia,
+  runCollectingMedia,
+  withPictureCard,
+} from '../utilities/lane-media.utility';
 import type { PaygHold } from '@claw/shared-entitlements';
 import { randomUUID } from 'node:crypto';
 import {
@@ -10,6 +14,7 @@ import {
   ResearchMode,
   StreamEventType,
 } from '../../../common/enums';
+import { IMAGE_PROVIDER_PREFIX } from '../../../common/constants';
 import { ChatExecutionManager } from './chat-execution.manager';
 import { runAsAnswerLane } from '../utilities/turn-charge.utility';
 import { pluginRefsMetadata } from '../utilities/plugin-refs.utility';
@@ -752,6 +757,9 @@ export class ParallelExecutionManager {
     const laneAbort = new AbortController();
     let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
     const timeoutPromise = new Promise<never>((_resolve, reject) => {
+      // A picture lane only asks image-service to start, under that request's own limit. Giving up on it
+      // here would lose the id of a picture that is being made and billed, and with it the card.
+      if (target.provider.startsWith(IMAGE_PROVIDER_PREFIX)) return;
       timeoutHandle = setTimeout(() => {
         reject(new Error(`Model execution timeout after ${String(this.timeoutMs)}ms`));
         laneAbort.abort(new LaneTimeoutError(this.timeoutMs));
@@ -959,7 +967,7 @@ export class ParallelExecutionManager {
       status: 'completed',
       errorMessage: null,
       attachmentDelivery,
-      ...this.laneExtras(llmResponse),
+      ...this.laneExtras(withPictureCard(llmResponse, latestUserPrompt)),
     };
   }
 

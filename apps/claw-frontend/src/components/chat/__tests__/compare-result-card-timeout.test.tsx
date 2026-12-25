@@ -32,4 +32,18 @@ describe('CompareResultCard, a lane that ran out of time', () => {
     expect(screen.queryByText('Generation stopped at your request.')).not.toBeInTheDocument();
     expect(screen.getByTestId('media-cards')).toBeInTheDocument();
   });
+
+  it('shows a picture lane as its card, without the server placeholder', () => {
+    const picture: ParallelModelResponse = {
+      ...lane,
+      provider: 'IMAGE_GEMINI',
+      content: 'Generating image\u2026',
+      status: ParallelModelStatus.COMPLETED,
+      errorMessage: null,
+    };
+    render(<CompareResultCard response={picture} isFastest={false} isBest={false} t={(k) => k} />);
+    expect(screen.getByTestId('media-cards')).toBeInTheDocument();
+    expect(screen.queryByText('Generating image\u2026')).not.toBeInTheDocument();
+    expect(screen.queryByText('compare.noContent')).not.toBeInTheDocument();
+  });
 });
