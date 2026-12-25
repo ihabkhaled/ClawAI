@@ -24,6 +24,8 @@ cover containers. An attacker planted an SSH key through the open Redis. Separat
    One exception: the Highlight worker gateway (`/api/v1/internal/highlight-worker/` in live-service) is guarded by its
    own guard and `HIGHLIGHT_WORKER_TOKEN`, so the container that runs untrusted media decoders never holds the shared
    token. It never trusts a user, price or surface from the caller ([ADR-237](../docs/13-adr/adr-237-highlight-studio.md)).
+   A caller of such a route writes the whole path, `/api/v1/internal/...`: without the prefix the call is a 404 that
+   mocked specs do not see, so the client spec asserts the full URL.
 5. **SSH takes keys only**, for the named deploy accounts, behind fail2ban.
 
 Mechanism:

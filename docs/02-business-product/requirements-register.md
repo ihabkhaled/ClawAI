@@ -575,7 +575,7 @@ These were decided but had no home, or only part of one. "Not live" and "not bui
 - **Status:** current · **Priority:** high
 - **Source:** owner answer, 2026-12-25. Rule: [credit refund and reversal](../business/credit-refund-and-reversal.md).
 - **Acceptance:** a larger refund is refused; a refund is also refused when the unspent balance cannot be read.
-- **Current state:** being built in payment-service.
+- **Current state:** built in payment-service; live from the release that carries it.
 - **History:** 2026-12-25 created. Answers the open question of who may return more than the unspent credit: nobody.
 
 ### REQ-CONNECT-004
@@ -633,6 +633,69 @@ These were decided but had no home, or only part of one. "Not live" and "not bui
   [ADR-328](../13-adr/adr-328-the-agent-run-start-carries-the-old-chat-engines-options.md).
 - **Acceptance:** every case is moved and tested, and use of the old path is shown to be zero before it is deleted.
 - **Current state:** cases are being moved; the old engine is still there.
+- **History:** 2026-12-25 recorded.
+
+## Trials, limits, media and purchases (added 2026-12-25)
+
+### REQ-TRIAL-001
+
+- **Statement:** An account whose trial is over, or was never granted, starts no new paid work anywhere. It gets the same answer as in chat.
+- **Why:** every surface that costs the platform money follows one rule.
+- **Status:** current · **Priority:** high
+- **Source:** lead decision, 2026-12-25.
+- **Acceptance:** new Live sessions, Highlight work, research, video projects and transcription are refused with `PLAN_TRIAL_EXPIRED`; work that is running finishes (with credit billing on, a later paid step of it needs bought credit), saved results stay readable, a scheduled post is still sent; paying accounts and administrators are unchanged.
+- **Current state:** built; live from the release that carries it. The live check needs an ended-trial account and has not run.
+- **History:** 2026-12-25 recorded.
+
+### REQ-TRIAL-002
+
+- **Statement:** Bought credit that is left carries an account past an ended or never granted trial, only for calls that credit pays.
+- **Why:** they paid for that credit.
+- **Status:** current · **Priority:** high
+- **Source:** lead decision, 2026-12-25.
+- **Acceptance:** with credit billing on, a call paid from bought credit runs; work the platform pays stays refused; with credit billing off nothing changes.
+- **Current state:** built for transcription, pictures, sound, clips and a plain chat message with a picked model; not built for
+  deep research. Highlight and Live stay refused (lead decision, 2026-12-25). Live from the release that carries it.
+- **History:** 2026-12-25 recorded.
+
+### REQ-QUOTA-008
+
+- **Statement:** Past the monthly money limit a web search or page read runs only when bought credit pays for it. Otherwise it stops with the limit message.
+- **Why:** the same rule as for model calls ([plan allowances](../business/plan-allowances.md)).
+- **Status:** current · **Priority:** high
+- **Source:** lead decision, 2026-12-25.
+- **Acceptance:** the cost is held and settled against bought credit; without bought credit the answer is `PROVIDER_COST_BUDGET_EXCEEDED` before the vendor is called.
+- **Current state:** to be checked live before credit billing is switched on.
+- **History:** 2026-12-25 recorded.
+
+### REQ-MEDIA-006
+
+- **Statement:** One request makes its media once. A video, picture or file that was made stays in the reply, even when the model then fails or says nothing.
+- **Why:** making it again costs money and the user would never see the first one.
+- **Status:** current · **Priority:** high
+- **Source:** lead decision, 2026-12-25.
+- **Acceptance:** after something was made, the turn keeps the cards and says so; it is not answered again on another model. When nothing was made the turn may still fail over.
+- **Current state:** built; live from the release that carries it ([chat guide](../04-backend/service-guide-chat.md)).
+- **History:** 2026-12-25 recorded.
+
+### REQ-CONNECT-005
+
+- **Statement:** A message that names an app attached to it is work for that app. It starts no image or file maker.
+- **Why:** asking a drawing app for a diagram must not start a billed picture.
+- **Status:** current · **Priority:** high
+- **Source:** lead decision, 2026-12-25.
+- **Acceptance:** the app is used and no media tool is offered; a maker the user picked by hand still runs; a word that only appears inside another request does not count as the app name.
+- **Current state:** built; live from the release that carries it ([event flow map](../../context/event-flow-map.md)).
+- **History:** 2026-12-25 recorded.
+
+### REQ-PLAN-BUY-001
+
+- **Statement:** A customer holds one paid plan at a time. With paid time left no second purchase is taken; after the period ends, grace days included, the same or another plan can be bought.
+- **Why:** nobody pays twice for the same days; grace is access, not paid time.
+- **Status:** current · **Priority:** high
+- **Source:** lead decision, 2026-12-25.
+- **Acceptance:** a second purchase is refused before any money is taken; in grace the new period starts at the payment.
+- **Current state:** built; live from the release that carries it ([payment guide](../04-backend/service-guide-payment.md)).
 - **History:** 2026-12-25 recorded.
 
 ## Dropped or parked by the owner: do not propose again

@@ -215,6 +215,17 @@ included Deep research job. A bought Deep research job is already paid and holds
 | Vendor priced 0                      | Continues, takes nothing                                                      |
 | Vendor with no stored price, past it | Refused: credit cannot pay an unknown price. Logged, so the price gets stored |
 
+### Ended trial, web searches and media (decisions, 2026-12-25)
+
+- An ended or never granted trial starts no new paid work (REQ-TRIAL-001). Bought credit left carries it for calls that
+  credit pays: built for transcription, pictures, sound, clips and a plain chat message with a picked model, not for deep
+  research. Highlight and Live stay refused (REQ-TRIAL-002).
+- Past the money limit a web search or page read runs only when bought credit pays for it (REQ-QUOTA-008).
+- One request makes its media once, and what was made is kept (REQ-MEDIA-006).
+- Naming an attached app gives the work to the app, not to the image or file maker (REQ-CONNECT-005).
+
+The requirements are in the [requirements register](../02-business-product/requirements-register.md).
+
 ### Pilot users, tool fees and unheld costs (2026-12-25)
 
 | Point                    | Rule                                                                                                                                                                                                                    |

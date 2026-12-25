@@ -24,6 +24,8 @@ Mongoose schemas (audit / client-logs / server-logs).
    and, if new default data is needed, a seed update. Migrations are additive/reversible.
 7. **No secrets returned in plain form** — encrypted columns (e.g. connector
    `encryptedConfig`) stay encrypted; decryption is a service/adapter concern.
+8. **One condition per group, never one per row.** A query over a catalogue (models, prices) asks `provider + model IN (...)`
+   once per provider; an `OR` with one branch per row passes on a small seed and times out on a synced catalogue.
 
 ## Prohibited patterns
 

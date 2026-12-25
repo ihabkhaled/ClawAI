@@ -33,6 +33,8 @@ end it.
    `npx vitest run src/lib/i18n` in `apps/claw-frontend`. Every flagged entry
    must be a real translation or a documented exempt loanword on the completeness
    test's allow-list.
+8. **A translation says everything the English says.** Every sentence, number and `{placeholder}` is there; when the
+   English text is made longer, all 12 translations are made longer in the same change. Key parity does not catch this.
 
 ## Prohibited patterns
 

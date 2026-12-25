@@ -138,7 +138,7 @@
       "file": "rules/09-refactor-rules.md"
     },
     {
-      "bytes": 2752,
+      "bytes": 2992,
       "file": "rules/10-repositories-and-persistence.md"
     },
     {
@@ -178,7 +178,7 @@
       "file": "rules/19-logging-observability-and-redaction.md"
     },
     {
-      "bytes": 4916,
+      "bytes": 5153,
       "file": "rules/20-i18n-and-user-facing-messages.md"
     },
     {
@@ -370,7 +370,7 @@
       "file": "rules/67-turn-intent-is-semantic-keywords-are-only-the-fallback.md"
     },
     {
-      "bytes": 3056,
+      "bytes": 3242,
       "file": "rules/68-internal-surfaces-stay-internal.md"
     },
     {
