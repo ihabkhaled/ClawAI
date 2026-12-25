@@ -8,7 +8,11 @@ import { type ChatStreamService } from '../services/chat-stream.service';
 import type { ExecutionOptions } from '../types/execution-options.types';
 import { mediaGenerationsField } from '../utilities/media-metadata.utility';
 import { isPickedModelTurn } from '../utilities/picked-model-fallback.utility';
-import { addReRouteMetadata, isGenerationResponse } from '../utilities/candidate-attempt.utility';
+import {
+  addReRouteMetadata,
+  hasMadeMedia,
+  isGenerationResponse,
+} from '../utilities/candidate-attempt.utility';
 import {
   buildExecutionMetadata,
   resolveMaxOutputTokens,
@@ -46,6 +50,7 @@ export class AnswerReviewManager {
     if (
       !executionOptions.fastPathEnabled ||
       isGenerationResponse(response) ||
+      hasMadeMedia(response) ||
       !(
         shouldEscalateFastPathResponse(response.content) ||
         // A reasoning model spends the 512-token fast-path cap thinking and

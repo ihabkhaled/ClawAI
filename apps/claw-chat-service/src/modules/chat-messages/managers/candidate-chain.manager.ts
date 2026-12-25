@@ -46,6 +46,7 @@ import { PROVIDER_REQUEST_FAILED_MESSAGE } from '../constants/provider-credit.co
 import { buildChainFailureError, failExecution } from '../utilities/chain-failure.utility';
 import {
   buildAttemptRecord,
+  hasMadeMedia,
   isGenerationResponse,
   stampWorkflowMetadata,
 } from '../utilities/candidate-attempt.utility';
@@ -424,7 +425,7 @@ export class CandidateChainManager {
       };
     }
 
-    if (isGenerationResponse(finalProviderResponse)) {
+    if (isGenerationResponse(finalProviderResponse) || hasMadeMedia(finalProviderResponse)) {
       return {
         kind: 'success',
         response: {

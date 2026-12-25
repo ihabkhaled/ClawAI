@@ -2343,6 +2343,11 @@ crawl ceiling `RESEARCH_PLANNER_MAX_PAGES` stays an `invariant(security)` consta
 (`providerBreakerOpenMs`: the skip window, the half-open probe key and the shared state key are all derived from it, probe = 1 x window, state = 3 x window, so the
 three can never disagree; read at each trip, admission and listing).
 
+**Made media is never thrown away (2026-12-25).** A model round that fails or returns nothing after the media loop made something does not fail
+the turn: the reply keeps the cards and says so (the planned-video sentence, or `MEDIA_MADE_TEXT`). Failing it over would answer again on another model,
+lose the card and leave a paid video the user never sees. Nothing made (or only failures) still fails over. A reply that carries made media is also never
+escalated or quality-checked (it is short by nature), and a plan refusal of a later call never replaces it.
+
 **Trade-off (2026-12-12, the five later keys).** A higher plugin, media or search number lets one prompt act or spend more, so all five are
 `caution`, bounded by the real limit (the hard caps above) and not by the default plus a margin. A lower number only refuses sooner. A breaker window changed
 while a breaker is open leaves that breaker's own `openUntil` as it was stored; the new window applies to the next trip, and the probe and state
@@ -2756,8 +2761,8 @@ the money goes through the same hold and settle as the model call. Files: `modul
 - **Sources and trust.** Vendor sources are sanitised (http/https only, bounded, control characters removed, deduped, capped by
   `chat.vendorToolMaxSources`) and stored in `metadata.vendorTools`. Page text the vendor fetched is outside text: the message
   gets `outsideTextUsed: true` and `vendorTools` is in `PLUGIN_OUTSIDE_TEXT_KEYS`, so the next turn starts tainted (no "Always" write).
-- **Charging off.** There is no hold, so after the answer the vendor's fee for the calls it reported is sent to auth
-  `platform-cost` and counts toward the monthly money limit. With charging on only the settlement counts it.
+- **A hold that takes no money** (charging off, or a connector not billed in credit). After the answer the vendor's fee for the calls it reported is sent to auth
+  `platform-cost` and counts toward the monthly money limit. With a metered hold only the settlement counts it.
 - **Settings** (group "Vendor tools"): `chat.vendorToolsEnabled`, `vendorToolsFreePlanEnabled`, `vendorWebSearchEnabled`,
   `vendorCodeExecutionEnabled`, `vendorWebSearchesPerAnswer` (3), `vendorCodeRunsPerAnswer` (2), `vendorToolResultTokensPerUse`,
   `vendorToolMaxSources`, `vendorWebFetchMaxContentTokens`.

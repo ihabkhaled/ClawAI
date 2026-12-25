@@ -484,13 +484,14 @@ describe('a vendor tool fee and the monthly money limit', () => {
     }));
   });
 
-  async function answer(charging: boolean): Promise<Mock> {
+  // `reason` null is a metered hold; otherwise the hold auth-service gives no money for, with its reason.
+  async function answer(reason: string | null): Promise<Mock> {
     const access = createFakePaygAccessControl();
-    if (!charging) {
+    if (reason !== null) {
       Object.assign(access.hold, {
         metered: false,
         reservationId: null,
-        reason: 'METERING_DISABLED',
+        reason,
       });
     }
     const record = vi.fn(async () => {});
@@ -509,8 +510,11 @@ describe('a vendor tool fee and the monthly money limit', () => {
     return record;
   }
 
-  it('records the fee of the calls the vendor reported, once, while charging is off', async () => {
-    const record = await answer(false);
+  it.each([
+    ['charging is off', 'METERING_DISABLED'],
+    ['charging is on but the connector is not billed in credit, pilot users too', 'NOT_PAYG'],
+  ])('records the fee of the calls the vendor reported, once, when %s', async (_state, reason) => {
+    const record = await answer(reason);
 
     expect(record).toHaveBeenCalledTimes(1);
     expect(record).toHaveBeenCalledWith(
@@ -518,7 +522,10 @@ describe('a vendor tool fee and the monthly money limit', () => {
     );
   });
 
-  it('records nothing of its own while charging is on', async () => {
-    expect(await answer(true)).not.toHaveBeenCalled();
+  it.each([
+    ['the settlement counts it (charging on, or a pilot user, billed connector)', null],
+    ['an administrator, who has no limit', 'ADMIN_BYPASS'],
+  ])('records nothing of its own when %s', async (_state, reason) => {
+    expect(await answer(reason)).not.toHaveBeenCalled();
   });
 });

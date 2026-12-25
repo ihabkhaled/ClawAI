@@ -1,3 +1,4 @@
+import { MediaGenerationState } from '../enums/media-generation-state.enum';
 import type { LlmResponse, MessageRoutedData } from '../types/execution.types';
 import type { CandidateOutcome } from '../types/execution-outcome.types';
 import type { AttemptRecord } from '../types/fallback-executor.types';
@@ -91,6 +92,13 @@ export function addReRouteMetadata(
     reRouteAttempts,
     reRouteReasons,
   };
+}
+
+/** The tool loop made something: a short reply beside it is complete, and answering again would pay twice. */
+export function hasMadeMedia(response: LlmResponse): boolean {
+  return (
+    response.mediaGenerations?.some((made) => made.status !== MediaGenerationState.FAILED) === true
+  );
 }
 
 export function isGenerationResponse(response: LlmResponse): boolean {

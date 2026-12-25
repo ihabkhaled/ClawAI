@@ -15,6 +15,7 @@ import { IMAGE_MASK_REFUSAL_TEXT_BY_CODE } from '../constants/image-mask-refusal
 import { MEDIA_TOOL_NAME } from '../constants/media-tools.constants';
 import { MediaKind } from '../enums/media-kind.enum';
 import { MediaToolLoopManager } from '../managers/media-tool-loop.manager';
+import type { VideoProjectDispatchManager } from '../managers/video-project-dispatch.manager';
 import type { AccessControlService } from '../services/access-control.service';
 import { StreamCancellationService } from '../services/stream-cancellation.service';
 import type { AssembledContext } from '../types/context.types';
@@ -1359,5 +1360,110 @@ describe('MediaToolLoopManager refusal after something was already made', () => 
     expect(result.imageMaskRefusal).toEqual({ code, afterResult: true });
     expect(result.content).not.toMatch(/nothing/iu);
     expect(result.content).not.toBe(IMAGE_MASK_REFUSAL_TEXT_BY_CODE.get(code));
+  });
+});
+
+/** Production, 2026-12-25: the video was made, the next round came back empty and the card was thrown away. */
+describe('MediaToolLoopManager: a later round that fails after something was made', () => {
+  const PROJECT = { kind: MediaKind.VIDEO_PROJECT, id: 'vp-1', status: 'in_progress', prompt: 'p' };
+  const videoProjects = {
+    fromToolCall: vi.fn((_context: unknown, args: { kind: MediaKind }) =>
+      Promise.resolve(
+        args.kind === MediaKind.VIDEO
+          ? { outcome: { content: 'planned', isError: false }, generations: [PROJECT] }
+          : undefined,
+      ),
+    ),
+  } as unknown as VideoProjectDispatchManager;
+
+  beforeEach(() => {
+    gateway.startMedia.mockReset().mockResolvedValue(STARTED);
+    gateway.awaitMedia.mockReset().mockResolvedValue(DONE);
+  });
+
+  function runWith(
+    callModel: ReturnType<typeof modelReplying>['callModel'],
+    text = 'make a drawn video about rain',
+  ) {
+    const { accessControl, planRefusal } = setup();
+    const manager = new MediaToolLoopManager(
+      accessControl,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      videoProjects,
+    );
+    return manager.run({
+      context: contextSaying(text),
+      executionOptions: undefined,
+      callModel,
+      planRefusal,
+    });
+  }
+
+  const asksForVideo = () =>
+    response('', [call(MediaKind.VIDEO, 'c1', { prompt: 'a video about rain' })]);
+
+  it('keeps the video card and says so when the next round is empty', async () => {
+    const { callModel } = modelReplying(asksForVideo(), response(''));
+    const result = await runWith(callModel);
+    expect(result.mediaGenerations).toEqual([PROJECT]);
+    expect(result.content.trim()).not.toBe('');
+  });
+
+  it('keeps the video card when the next round throws', async () => {
+    const callModel = vi
+      .fn()
+      .mockResolvedValueOnce(asksForVideo())
+      .mockRejectedValue(new Error('503'));
+    const result = await runWith(callModel);
+    expect(result.mediaGenerations).toEqual([PROJECT]);
+    expect(result.content.trim()).not.toBe('');
+    expect(callModel).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a made picture when the next round is empty', async () => {
+    const { callModel } = modelReplying(
+      response('', [call(MediaKind.IMAGE, 'c1', { prompt: 'fox' })]),
+      response(''),
+    );
+    const result = await runWith(callModel);
+    expect(result.mediaGenerations).toHaveLength(1);
+    expect(result.content.trim()).not.toBe('');
+  });
+
+  it('keeps a made picture when a second call is refused by the plan', async () => {
+    gateway.startMedia
+      .mockResolvedValueOnce(STARTED)
+      .mockResolvedValue({ ok: false, reason: 'PLAN', status: 403 });
+    const { callModel } = modelReplying(
+      response('', [call(MediaKind.IMAGE, 'c1', { prompt: 'fox' })]),
+      response('', [call(MediaKind.IMAGE, 'c2', { prompt: 'owl' })]),
+      response('Only the fox is in your plan.'),
+    );
+    const result = await runWith(callModel);
+    expect(result.mediaGenerations).toHaveLength(1);
+  });
+
+  it('says a made picture in the language of the request', async () => {
+    const { callModel } = modelReplying(
+      response('', [call(MediaKind.IMAGE, 'c1', { prompt: 'fox' })]),
+      response(''),
+    );
+    const result = await runWith(callModel, 'ارسم لي ثعلبا');
+    expect(result.content).toMatch(/[\u0600-\u06ff]/u);
+  });
+
+  it('still fails over when nothing was made', async () => {
+    gateway.awaitMedia.mockResolvedValue({
+      state: 'failed',
+      snapshot: { id: 'gen-1', status: 'FAILED', errorCode: 'GENERATION_FAILED' },
+    });
+    const callModel = vi
+      .fn()
+      .mockResolvedValueOnce(response('', [call(MediaKind.IMAGE, 'c1', { prompt: 'fox' })]))
+      .mockRejectedValue(new Error('503'));
+    await expect(runWith(callModel)).rejects.toThrow('503');
   });
 });

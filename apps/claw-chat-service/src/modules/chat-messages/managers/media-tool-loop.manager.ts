@@ -67,6 +67,7 @@ import type {
 import type { NormalizedToolCall } from '../types/provider-tool.types';
 import type { ToolTurn } from '../types/tool-turn.types';
 import { answerSegmentsField, keepAnswerSegment } from '../utilities/answer-segment.utility';
+import { MEDIA_MADE_NOTES } from '../constants/media-made-note.constants';
 import { MEDIA_REFUSAL_AFTER_RESULT_TEXT } from '../constants/image-mask-refusal.constants';
 import { imageMaskRefusalResponse } from '../utilities/image-mask-refusal.utility';
 import { claimsMedia, stripMediaClaims } from '../utilities/media-claim.utility';
@@ -88,6 +89,10 @@ import {
 } from '../utilities/media-tool-definition.utility';
 import { toToolTurnCall } from '../utilities/provider-tool-translation.utility';
 import { fencePluginResult, sanitizePluginText } from '../utilities/plugin-result-fence.utility';
+import { harnessLanguageOf } from '../utilities/harness-language.utility';
+import { linkReplyLocale } from '../utilities/link-file-reply.utility';
+import { isProviderErrorResponse } from '../utilities/provider-error-response.utility';
+import { videoProjectReply } from '../utilities/video-project-reply.utility';
 import { latestUserTurnText } from '../utilities/quoted-turn.utility';
 import { withAskedClipWishes } from '../utilities/video-project-need.utility';
 
@@ -296,6 +301,7 @@ export class MediaToolLoopManager {
   }): Promise<LlmResponse> {
     const { args, state, options, definitions, signal } = input;
     let toolChoice = ToolChoiceMode.AUTO;
+    let asked: LlmResponse | undefined;
     for (let round = 1; round <= MEDIA_TOOL_MAX_ROUNDS; round += 1) {
       // The deadline passed: the caller has already given up, so there is no answer to write.
       args.context.callAbortSignal?.throwIfAborted();
@@ -303,11 +309,12 @@ export class MediaToolLoopManager {
       if (isAbortedSignal(signal) || state.cancelled) {
         return this.stoppedAnswer(args.planRefusal(), state);
       }
+      const before = asked;
       const response = await this.modelRound(args, state, round, {
         ...options,
         toolCatalog: definitions,
         toolChoice,
-      });
+      }).catch((error: unknown) => this.keepMade(args, state, before, error));
       const outcome = classifyModelTurn(response);
       if (outcome.kind !== ModelTurnKind.TOOL_REQUEST) {
         // The model announced media no tool made: one retry that forces the tool; if it still
@@ -328,6 +335,7 @@ export class MediaToolLoopManager {
       toolChoice = ToolChoiceMode.AUTO;
       // Before the call runs: media can take minutes, and nothing it claims exists yet.
       this.keepSaid(args, state, response);
+      asked = response;
       const turn = await this.executeCalls(args, state, outcome.toolCalls, signal);
       args.context.callAbortSignal?.throwIfAborted();
       state.context = {
@@ -342,12 +350,49 @@ export class MediaToolLoopManager {
     }
     args.context.callAbortSignal?.throwIfAborted();
     // Still asking for tools after the cap: stop offering them and ask for the answer.
-    const finalResponse = await args.callModel({
-      round: MEDIA_TOOL_MAX_ROUNDS,
-      context: state.context,
-      options: { ...options, toolCatalog: definitions, toolChoice: ToolChoiceMode.NONE },
-    });
+    const finalResponse = await args
+      .callModel({
+        round: MEDIA_TOOL_MAX_ROUNDS,
+        context: state.context,
+        options: { ...options, toolCatalog: definitions, toolChoice: ToolChoiceMode.NONE },
+      })
+      .catch((error: unknown) => this.keepMade(args, state, asked, error));
     return this.finish(finalResponse, state);
+  }
+
+  /**
+   * A model round that failed. Once something was made the turn must not fail: the fallback chain
+   * would answer it again on another model and throw the card of a paid video away.
+   */
+  private keepMade(
+    args: MediaToolLoopArgs,
+    state: MediaLoopState,
+    asked: LlmResponse | undefined,
+    error: unknown,
+  ): LlmResponse {
+    if (isAbortedSignal(args.context.callAbortSignal)) throw error;
+    if (asked === undefined || !this.hasMade(state.generations)) throw error;
+    this.logger.warn(
+      `keepMade: the round after the media failed - ${error instanceof Error ? error.message : 'error'}`,
+    );
+    return { ...asked, content: '', toolCalls: undefined };
+  }
+
+  private hasMade(generations: readonly MediaGenerationRef[]): boolean {
+    return generations.some((made) => made.status !== MediaGenerationState.FAILED);
+  }
+
+  /** The reply of a turn that made something and then said nothing, in the user's language. */
+  private withMadeText(response: LlmResponse, state: MediaLoopState): LlmResponse {
+    if (!this.hasMade(state.generations) || !isProviderErrorResponse(response.content)) {
+      return response;
+    }
+    const text = latestUserTurnText(state.context.threadMessages) ?? '';
+    const locale = linkReplyLocale(harnessLanguageOf(text) ?? 'en', text);
+    const content = state.generations.some((made) => made.kind === MediaKind.VIDEO_PROJECT)
+      ? videoProjectReply(locale, 'planned', 0)
+      : (Reflect.get(MEDIA_MADE_NOTES, locale) as string);
+    return { ...response, content };
   }
 
   /** The answer that ends the loop right after a tool step, or undefined when the model gets the results. */
@@ -362,8 +407,9 @@ export class MediaToolLoopManager {
     if (state.contentRefusal !== undefined) {
       return this.refusedAnswer(response, state.contentRefusal, state);
     }
-    // A plan refusal on a clear single-lane request shows the existing upgrade notice.
-    return state.planDenied && this.showsPlanNotice(args)
+    // A plan refusal on a clear single-lane request shows the existing upgrade notice. After something was made
+    // the model says it instead: the notice alone would throw the card away.
+    return state.planDenied && !this.hasMade(state.generations) && this.showsPlanNotice(args)
       ? { ...args.planRefusal(), ...answerSegmentsField(state.segments) }
       : undefined;
   }
@@ -659,7 +705,7 @@ export class MediaToolLoopManager {
     code: ImageMaskRefusalCode,
     generations: readonly MediaGenerationRef[],
   ): Partial<LlmResponse> | undefined {
-    if (!generations.some((made) => made.status !== MediaGenerationState.FAILED)) return undefined;
+    if (!this.hasMade(generations)) return undefined;
     return {
       content: MEDIA_REFUSAL_AFTER_RESULT_TEXT.get(code) ?? '',
       imageMaskRefusal: { code, afterResult: true },
@@ -881,7 +927,10 @@ export class MediaToolLoopManager {
   }
 
   private finish(rawResponse: LlmResponse, state: MediaLoopState): LlmResponse {
-    const response = this.withoutFalseClaim(rawResponse, state.generations);
+    const response = this.withMadeText(
+      this.withoutFalseClaim(rawResponse, state.generations),
+      state,
+    );
     return {
       ...response,
       // Calls the last round asked for are never run: the answer is what is returned.

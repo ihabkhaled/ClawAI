@@ -3108,7 +3108,7 @@ from chat" and "Unconfirmed settles". When you change code here:
 - Research off (`NONE` or absent) means nothing searches, and a connected-app turn gets no automatic search and no vendor search. Ask `utilities/turn-web-search.utility.ts`; never read `researchRequested` alone. It reads the research choice on the USER message, so a surface that
   offers vendor tools must store it (Compare does) and mark `ownSearchRan` when its shared research searched.
 - A vendor tool fee is counted once: by the settlement when the hold is metered, else by `recordVendorToolFee`
-  (hold reason `METERING_DISABLED`).
+  (hold reason `METERING_DISABLED` or `NOT_PAYG`).
 - Only `resolveExecutionOptions` sets `vendorToolsOffer: true`. Labs, deep research, the coding agent and local-only turns never send one.
 - A vendor fee is held as money (`toolCostMicroUsd`, from `vendorToolsHoldMicroUsd`), never as prompt tokens; only result text is tokens.
   Settlement sends the fee through `searchCalls` / `codeRuns` only, never also as money.
