@@ -84,7 +84,7 @@ qa/test-memory-service.sh   # auth → endpoints → psql verify → log scan �
   went down.
 - **Unit test config** — `vitest.config.ts` `coverage.thresholds` (declared). Most services share one
   setup, [`tools/vitest/node-preset.mjs`](../tools/vitest/node-preset.mjs) (a few small suites keep their own, where
-  sharing gained nothing): a worker runs many spec files, and `isolation-hygiene.setup.mjs` puts environment, globals, timers, mocks and modules back after each.
+  sharing gained nothing): a worker runs many spec files, and `isolation-hygiene.setup.mjs` puts environment, globals, timers, mocks and modules back after each (not the globals that pdf.js and the Prisma client install once when they load).
   The frontend uses the same file and also gives every spec file a new jsdom window (`tests/jsdom-environment.ts`).
   A spec that passes alone and fails in the suite leaks something else: fix the leak or the hygiene file, never
   the assertion. The hygiene file does not stop real timers: an object that repeats work later (a credit meter, a retry

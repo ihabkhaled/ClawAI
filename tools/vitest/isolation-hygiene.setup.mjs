@@ -25,8 +25,16 @@ const loggerState = logger && {
   logLevels: logger.logLevels,
 };
 const isVitestInternal = (key) => /^(?:__vitest|\$\$)/iu.test(key);
-// pdf.js installs these once, when it loads. It stays loaded for the next file, so they stay too.
-const PDFJS_GLOBALS = new Set(['DOMMatrix', 'ImageData', 'Path2D', 'pdfjsLib', 'pdfjsWorker']);
+// pdf.js and the Prisma client install these once, when they load. They stay loaded for the next file, so
+// these stay too.
+const LOAD_ONCE_GLOBALS = new Set([
+  'DOMMatrix',
+  'ImageData',
+  'Path2D',
+  'pdfjsLib',
+  'pdfjsWorker',
+  'PRISMA_WASM_PANIC_REGISTRY',
+]);
 
 /** Undo direct writes such as `global.fetch = stub`, which vi.unstubAllGlobals does not know about. */
 function restoreGlobals() {
@@ -35,7 +43,7 @@ function restoreGlobals() {
     const before = globals[key];
     const now = Object.getOwnPropertyDescriptor(globalThis, key);
     if (!before) {
-      if (now.configurable && !PDFJS_GLOBALS.has(key)) delete globalThis[key];
+      if (now.configurable && !LOAD_ONCE_GLOBALS.has(key)) delete globalThis[key];
     } else if (now.value !== before.value || now.get !== before.get || now.set !== before.set) {
       Object.defineProperty(globalThis, key, before);
     }
