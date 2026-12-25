@@ -686,3 +686,9 @@ old image-service refuses a storyboard that carries `icon`, a new one accepts th
 - **Settles survive a restart (2026-12-24).** The service passes a database `PaygFinalizeStore` (`src/infrastructure/payg/payg-finalize.store.ts`, table `payg_pending_finalizes`, migration `..._payg_pending_finalizes`) to `EntitlementsModule.forRootAsync`: a settle auth-service has not confirmed is saved, reloaded at boot (`PaygMeter.onApplicationBootstrap`) and sent again, then deleted. Several replicas may replay one row; auth books a hold once. The `<service>.paygFinalizeRetry*` settings set the waits.
 - **A settle never waits for a restart (2026-12-24).** `PaygMeter.onApplicationBootstrap` also starts a periodic sweep of `payg_pending_finalizes`: every `<service>.paygFinalizeReplayIntervalMs` (default 60 s) it sends up to `<service>.paygFinalizeReplayBatchSize` (default 50) settles, oldest first, that no process of this service is retrying (the ones past `paygFinalizeRetryMaxPending`, or left by another replica). A sweep never overlaps itself and stops at shutdown. A booked or refused settle leaves the table; a refused one is not sent again. Replicas that sweep the same row both send it and auth books it once.
 - **A Stop never makes a vendor shot free (2026-12-24).** A cancel after the vendor made the output finalizes the hold on the measured units (`settleCancelledAfterVendor` for pictures; speech and music settle the same way; the audio that a cancel beat to the database is settled, not released). A Stop before the vendor call, a vendor failure with no output and a file we failed to store are released.
+
+## Ended trial on bought credit (2026-12-25)
+
+Picture, filmed clip and audio generation ask for entitlements with `creditPays`, so bought credit that is left carries
+an ended trial. The bare trial check (video projects) stays strict.
+Accepted: a local image server (none is deployed) takes no credit hold, so such a picture would run unpaid.

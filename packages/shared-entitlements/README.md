@@ -86,3 +86,5 @@ the two routes with 404):
   `{ allowed: true }` or `{ allowed: false, reason, code }`: `LIMIT_REACHED` (402), `TRY_AGAIN` (auth away, 401, 5xx,
   404 of an older auth: it FAILS CLOSED, never say "limit reached"), `INVALID_REQUEST` (400), `UNKNOWN_USER`.
   `LOCAL` and `LLAMACPP` pass without a call.
+
+`getEntitlements(userId, { creditPays: true })`: only for a call whose every paid step is held at the credit reserve.

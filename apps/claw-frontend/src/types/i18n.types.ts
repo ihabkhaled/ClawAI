@@ -5637,6 +5637,7 @@ export type TranslationDictionary = {
     };
     credit: {
       faceValueNote: string;
+      trialEnded: string;
       grantShareNote: string;
       surface: {
         CHAT: string;

@@ -5873,6 +5873,8 @@ export const pt: TranslationDictionary = {
       buyLink: 'Abrir Meu plano',
     },
     credit: {
+      trialEnded:
+        'A sua avaliação gratuita terminou. Comprar apenas crédito pode ainda não lhe permitir voltar a usar as funcionalidades pagas. Escolha primeiro um plano pago.',
       faceValueNote:
         'O crédito comprado é adicionado pelo valor de face: pague {price} e receba {price} de crédito.',
       grantShareNote: 'Parte do preço do seu plano vira crédito de conectores todo mês.',

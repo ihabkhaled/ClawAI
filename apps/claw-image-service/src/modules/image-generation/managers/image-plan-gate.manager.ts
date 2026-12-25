@@ -39,12 +39,12 @@ export class ImagePlanGateManager {
   constructor(@Inject(ENTITLEMENTS_ADAPTER) private readonly entitlements: EntitlementsAdapter) {}
 
   async assertCanGenerate(userId: string): Promise<void> {
-    this.assertMediaFeature(await this.resolve(userId), userId);
+    this.assertMediaFeature(await this.resolve(userId, { creditPays: true }), userId);
   }
 
   /** One filmed clip: the media feature, on a plan that may film at all. */
   async assertCanFilm(userId: string): Promise<void> {
-    const ent = await this.resolve(userId);
+    const ent = await this.resolve(userId, { creditPays: true });
     if (isFilmedVideoBlocked(ent)) {
       this.logger.warn(`assertCanFilm: filmed video is not on this plan user=${userId}`);
       throw this.notOnPlan();
@@ -75,9 +75,12 @@ export class ImagePlanGateManager {
     await this.resolve(userId);
   }
 
-  private async resolve(userId: string): Promise<UserEntitlements> {
+  private async resolve(
+    userId: string,
+    options: { creditPays?: boolean } = {},
+  ): Promise<UserEntitlements> {
     try {
-      return await this.entitlements.getEntitlements(userId);
+      return await this.entitlements.getEntitlements(userId, options);
     } catch (error: unknown) {
       if (error instanceof EntitlementsRequestError) {
         throw new BusinessException(error.message, error.errorCode, error.status as HttpStatus);

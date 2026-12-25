@@ -620,3 +620,11 @@ request's budget shrinks as the count grows.
 ## Free allowance meter and price limit (ADR-162)
 
 Free's credit-connector requests are also bounded by a **$0.25 monthly provider-cost meter** and a **$5.00 per million output tokens price limit** (`creditConnectorFreeBudgetMicroUsd`, `creditConnectorFreeMaxModelOutputMicroUsd`). The meter sits inside the plan's $0.30 provider-cost ceiling, so it can only tighten it. A dearer model is not covered and AUTO routing avoids it. Paid plans have neither (no free allowance). Edit both per plan in the admin plan form, in dollars.
+
+## Bought credit carries an ended trial (2026-12-25)
+
+With credit charging on for the user and bought credit left, an ended trial no longer refuses a picture, a filmed clip
+a generated sound or a new transcription: the call is held from the bought credit only and settled there, never from the plan grant. It is
+asked again on every new call. Work that credit does not pay stays refused: live sessions, Highlight jobs, searches,
+deep research, video projects, local and unpriced models. Chat is not covered yet and stays refused.
+With charging off nothing changes.

@@ -135,6 +135,7 @@ export default function PlanPage(): ReactElement {
         onConfirm={credit.confirmTopup}
         isConfirming={credit.topup.isPending}
         errorMessage={credit.topup.error}
+        isTrialEnded={entitlements?.plan?.isTrialExpired === true}
         t={t}
         locale={locale}
       />

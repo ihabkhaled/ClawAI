@@ -5940,6 +5940,8 @@ export const de: TranslationDictionary = {
       buyLink: '„Mein Tarif“ öffnen',
     },
     credit: {
+      trialEnded:
+        'Ihre kostenlose Testphase ist beendet. Nur Guthaben zu kaufen reicht möglicherweise noch nicht, um kostenpflichtige Funktionen wieder zu nutzen. Wählen Sie zuerst einen kostenpflichtigen Tarif.',
       faceValueNote:
         'Gekauftes Guthaben wird zum Nennwert gutgeschrieben — {price} zahlen, {price} Guthaben erhalten.',
       grantShareNote: 'Ein Teil Ihres Tarifpreises wird jeden Monat zu Connector-Guthaben.',

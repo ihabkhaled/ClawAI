@@ -208,7 +208,8 @@ export class EntitlementsAdapter {
     userId: string,
     options: EntitlementsLookupOptions = {},
   ): Promise<UserEntitlements> {
-    const query = options.enforceTrial === false ? '?enforceTrial=false' : '';
+    const carried = options.creditPays === true ? '?creditPays=true' : '';
+    const query = options.enforceTrial === false ? '?enforceTrial=false' : carried;
     return this.requestWithTransportRetry<UserEntitlements>(
       'GET',
       `/api/v1/internal/users/${encodeURIComponent(userId)}/entitlements${query}`,

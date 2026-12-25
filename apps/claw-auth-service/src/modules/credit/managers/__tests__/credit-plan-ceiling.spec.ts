@@ -21,7 +21,7 @@ describe('CreditReservationManager: plan monthly limit on calls with no credit h
   let settings: { isEnabled: Mock; get: Mock };
   let users: { findUserById: Mock };
   let policy: { getPolicy: Mock };
-  let plans: { findEffectiveForUser: Mock; findDefault: Mock };
+  let plans: { findEffectiveForUser: Mock; findDefault: Mock; findActiveTrialState: Mock };
   let quota: { isProviderCostReached: Mock };
   let usage: { findOpenPaygReservation: Mock; createReservation: Mock };
   let freeAllowance: { resolvePolicy: Mock };
@@ -53,6 +53,7 @@ describe('CreditReservationManager: plan monthly limit on calls with no credit h
     users = { findUserById: vi.fn().mockResolvedValue({ role: UserRole.USER }) };
     policy = { getPolicy: vi.fn() };
     plans = {
+      findActiveTrialState: vi.fn().mockResolvedValue(null),
       findEffectiveForUser: vi
         .fn()
         .mockResolvedValue({ monthlyProviderCostCeilingMicroUsd: BigInt(CEILING) }),
@@ -74,6 +75,7 @@ describe('CreditReservationManager: plan monthly limit on calls with no credit h
     const ceiling = new CreditPlanCeilingService(
       plans as unknown as PlansRepository,
       quota as unknown as QuotaService,
+      {} as never,
     );
     manager = new CreditReservationManager(
       {} as never,

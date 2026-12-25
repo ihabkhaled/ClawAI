@@ -5911,6 +5911,8 @@ export const it: TranslationDictionary = {
       buyLink: 'Apri Il mio piano',
     },
     credit: {
+      trialEnded:
+        'La tua prova gratuita è terminata. Acquistare solo credito potrebbe non bastare ancora per usare di nuovo le funzioni a pagamento. Scegli prima un piano a pagamento.',
       faceValueNote:
         'Il credito acquistato viene accreditato al valore nominale: paghi {price}, ricevi {price} di credito.',
       grantShareNote: 'Una parte del prezzo del tuo piano diventa credito connettori ogni mese.',

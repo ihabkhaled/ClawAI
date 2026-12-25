@@ -207,7 +207,7 @@ describe('image generation plan gate (ADR-122)', () => {
 
       expect(error.getStatus()).toBe(HttpStatus.FORBIDDEN);
       expect(error.code).toBe('PLAN_FEATURE_DISABLED');
-      expect(h.getEntitlements).toHaveBeenCalledWith('user-1');
+      expect(h.getEntitlements).toHaveBeenCalledWith('user-1', { creditPays: true });
       expect(h.create).not.toHaveBeenCalled();
       expect(h.execute).not.toHaveBeenCalled();
       expect(h.reserve).not.toHaveBeenCalled();

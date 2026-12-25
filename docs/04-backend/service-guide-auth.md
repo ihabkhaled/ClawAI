@@ -1744,3 +1744,9 @@ The plan column `deepResearchMaxCostMicroUsdPerJob` (migration `20261218100000`)
 `payg.credit.enabled` switch (never the pilot list) and the setting `auth.freeCreditNoticeDate` (YYYYMMDD, 0 = not set).
 The pricing page reads it server side and the Free user billing page from the browser. Business rule:
 [rollout and notice](../business/rollout-and-notice.md).
+
+## Ended trial on bought credit (2026-12-25)
+
+`GET /internal/users/:id/entitlements?creditPays=true` answers an ended trial when charging is on and bought credit is
+left; without the flag it still refuses. At the credit reserve every metered call of an ended trial is held on bought
+credit only, and a call with no published price is refused. With charging off the reserve treats it like any account. A caller sends the flag only when it reserves every paid step.

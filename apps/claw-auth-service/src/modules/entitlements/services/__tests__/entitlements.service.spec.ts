@@ -758,6 +758,29 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
       walletMock.getBalances.mockResolvedValue(wallet(0n, 1_000_000n));
     });
 
+    it.each([
+      ['refuses a plain read', false, 1_000_000n, false],
+      ['passes a credit-paid call with bought credit left', true, 1_000_000n, true],
+      ['refuses a credit-paid call with no bought credit', true, 0n, false],
+    ])('an ended trial %s', async (_label, creditPays, purchased, passes) => {
+      authRepoMock.findUserById.mockResolvedValue({
+        id: 'u1',
+        role: 'USER',
+        activePlanId: 'p',
+      } as never);
+      plansRepoMock.findActiveTrialState.mockResolvedValue({
+        isTrial: true,
+        expiresAt: new Date(0),
+      });
+      walletMock.getBalances.mockResolvedValue(wallet(5_000_000n, purchased));
+
+      const read = service.getEnforcedForUser('u1', { creditPays });
+
+      await (passes
+        ? expect(read).resolves.toBeDefined()
+        : expect(read).rejects.toMatchObject({ code: 'PLAN_TRIAL_EXPIRED' }));
+    });
+
     it('says bought credit continues, and still shows what the window used', async () => {
       const { quota } = await service.getForUser('u1');
 

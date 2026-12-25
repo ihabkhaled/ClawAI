@@ -31,7 +31,9 @@ import { CreditPlanCeilingService } from '../../services/credit-plan-ceiling.ser
 import { type CreditReserveInput } from '../../types/credit.types';
 import { CreditReservationManager } from '../credit-reservation.manager';
 
-const ENABLED = process.env['BOUGHT_CREDIT_PG'] === '1' && dockerAvailable();
+const ENABLED =
+  process.env['BOUGHT_CREDIT_PG'] === '1' &&
+  (process.env['DEEP_RESEARCH_MATRIX_PG_URL'] !== undefined || dockerAvailable());
 
 // $1 per million input, $10 per million output: 100_000 output tokens hold exactly $1.
 const rate = {
@@ -144,7 +146,7 @@ describe.skipIf(!ENABLED)('bought credit past the monthly money limit on real da
       { resolve: async () => Promise.resolve(null) } as never,
       { get: (s: { default: number }) => s.default } as never,
       { book: async () => Promise.resolve(null) } as never,
-      new CreditPlanCeilingService(new PlansRepository(p), quota),
+      new CreditPlanCeilingService(new PlansRepository(p), quota, settings),
     );
   }, 300_000);
 
@@ -205,6 +207,33 @@ describe.skipIf(!ENABLED)('bought credit past the monthly money limit on real da
         new Date(),
       ),
     ).resolves.toBe(before.monthlyProviderCostCeilingMicroUsd);
+  });
+
+  it('holds one of two calls of an ended trial with credit for one, and never the plan grant', async () => {
+    const userId = await createUser(stack);
+    await assignPlan(stack, userId, 'free');
+    await stack.prisma.userPlanAssignment.updateMany({
+      where: { userId, status: 'ACTIVE' },
+      data: { entitlementValidUntil: new Date(Date.now() - 1000) },
+    });
+    await stack.grants.ensureCurrentPeriod(userId);
+    await stack.prisma.userCreditWallet.update({
+      where: { userId },
+      data: { grantMicroUsd: 4n * DOLLAR },
+    });
+    await topUp(stack, userId, DOLLAR);
+    billedInCredit = true;
+
+    const outcomes = await Promise.allSettled([
+      manager.reserve(input(userId)),
+      manager.reserve(input(userId)),
+    ]);
+
+    const { held, codes, ledger } = await settled(userId, outcomes);
+    expect(held).toHaveLength(1);
+    expect(codes).toHaveLength(1);
+    expect(ledger.reserved).toBe(DOLLAR);
+    expect(ledger.wallet.grant).toBe(4n * DOLLAR);
   });
 
   it('refuses a user whose only credit came with the plan', async () => {

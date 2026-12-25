@@ -40,6 +40,7 @@ export function CreditTopupDialog({
   onConfirm,
   isConfirming,
   errorMessage,
+  isTrialEnded,
   t,
   locale,
 }: CreditTopupDialogProps): ReactElement {
@@ -52,6 +53,12 @@ export function CreditTopupDialog({
         </DialogHeader>
 
         <div className="grid grid-cols-1 gap-4">
+          {isTrialEnded === true ? (
+            <p role="note" className="text-destructive text-sm">
+              {t('billing.credit.trialEnded')}
+            </p>
+          ) : null}
+
           <CreditPackagePicker
             packages={packages}
             selectedPackageId={selectedPackageId}

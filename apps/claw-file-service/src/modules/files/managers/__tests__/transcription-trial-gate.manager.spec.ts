@@ -25,7 +25,7 @@ describe('TranscriptionTrialGateManager', () => {
     const { manager, getEntitlements } = gate(() => Promise.resolve(entitlements));
     await expect(manager.refusalFor('u1')).resolves.toBeNull();
     // Enforced: the read chat uses, never `enforceTrial: false`.
-    expect(getEntitlements).toHaveBeenCalledWith('u1');
+    expect(getEntitlements).toHaveBeenCalledWith('u1', { creditPays: true });
   });
 
   it('refuses an ended trial with the code chat gives', async () => {
@@ -45,5 +45,14 @@ describe('TranscriptionTrialGateManager', () => {
       status: HttpStatus.SERVICE_UNAVAILABLE,
       reasonCode: 'CREDIT_CHECK_UNAVAILABLE',
     });
+  });
+
+  it('says credit pays, since every transcription it lets through is held at the reserve', async () => {
+    const getEntitlements = vi.fn().mockResolvedValue({});
+    const manager = new TranscriptionTrialGateManager({ getEntitlements } as never);
+
+    await expect(manager.refusalFor('user-1')).resolves.toBeNull();
+
+    expect(getEntitlements).toHaveBeenCalledWith('user-1', { creditPays: true });
   });
 });

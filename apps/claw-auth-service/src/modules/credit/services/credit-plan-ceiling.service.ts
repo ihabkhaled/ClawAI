@@ -5,6 +5,9 @@ import { PaygRejectionException } from '../../../common/errors';
 import { PlansRepository } from '../../plans/repositories/plans.repository';
 import { QuotaService } from '../../quota/services/quota.service';
 import { isTokenWindowShort, planTokenLimits } from '../../quota/utilities/quota-window.utility';
+import { SystemSettingService } from '../../system-settings/services/system-setting.service';
+import { isCreditChargingOn } from '../utilities/credit-metering.utility';
+import { isTrialOver } from '../../plans/utilities/trial-over.utility';
 import { CREDIT_MIN_USEFUL_OUTPUT_TOKENS } from '../constants/credit-window.constants';
 import { type TokenWindowCall } from '../types/credit.types';
 import { isCostFreeProvider } from '../utilities/payg-classification.utility';
@@ -27,10 +30,15 @@ export class CreditPlanCeilingService {
   constructor(
     private readonly plans: PlansRepository,
     private readonly quota: QuotaService,
+    private readonly settings: SystemSettingService,
   ) {}
 
   /** A failed read throws: the call is refused, as the token windows do. */
   async isReached(userId: string, provider: string, surface: PaygSurface): Promise<boolean> {
+    // An ended trial has no plan money left: every call of it is paid from bought credit, or refused.
+    if (await this.hasEndedTrial(userId)) {
+      return true;
+    }
     if (isCostFreeProvider(provider) || surface === PaygSurface.THREADS) {
       return false;
     }
@@ -39,6 +47,14 @@ export class CreditPlanCeilingService {
       (await this.plans.findEffectiveForUser(userId, new Date())) ??
       (await this.plans.findDefault());
     return this.quota.isProviderCostReached(userId, planMoneyLimitMicroUsd(plan));
+  }
+
+  async hasEndedTrial(userId: string): Promise<boolean> {
+    // With charging off nobody pays from credit, so an ended trial changes nothing here.
+    return (
+      isTrialOver(await this.plans.findActiveTrialState(userId), new Date()) &&
+      (await isCreditChargingOn(this.settings, userId))
+    );
   }
 
   /**

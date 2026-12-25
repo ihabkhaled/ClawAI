@@ -118,6 +118,7 @@ describe('CreditReservationManager: bought credit past a used-up token window', 
     const plans = {
       findEffectiveForUser: vi.fn(async () => plan),
       findDefault: vi.fn(),
+      findActiveTrialState: vi.fn(async () => plan['trial'] ?? null),
     };
     const ledger = {
       findReservationAttribution: vi.fn().mockResolvedValue(null),
@@ -150,6 +151,7 @@ describe('CreditReservationManager: bought credit past a used-up token window', 
       new CreditPlanCeilingService(
         plans as unknown as PlansRepository,
         quota as unknown as QuotaService,
+        charging as never,
       ),
     );
   });
@@ -238,6 +240,46 @@ describe('CreditReservationManager: bought credit past a used-up token window', 
 
     await expect(manager.reserve(input({ provider: 'OLLAMA_CLOUD' }))).rejects.toMatchObject({
       code: 'PAYG_PRICING_UNAVAILABLE',
+    });
+  });
+
+  describe('a trial that is over', () => {
+    beforeEach(() => {
+      plan['trial'] = { isTrial: true, expiresAt: new Date(0) };
+    });
+
+    it('holds a paid call from bought credit only, though no window is short', async () => {
+      const outcome = await manager.reserve(input({ requestedMaxOutputTokens: 1_000 }));
+
+      expect(outcome).toMatchObject({ metered: true });
+      expect(heldFrom()).toMatchObject({ input: { creditGrantMicroUsd: 0n } });
+    });
+
+    it('refuses once no bought credit is left, whatever the plan grant holds', async () => {
+      wallet.purchasedMicroUsd = 0n;
+
+      await expect(manager.reserve(input())).rejects.toThrow();
+      expect(wallets.applyHold).not.toHaveBeenCalled();
+    });
+
+    it('refuses a connector credit does not pay', async () => {
+      rates.findRate.mockResolvedValue(
+        rateSnapshot({ isPriced: false, isLocalComputeFallback: true }),
+      );
+
+      await expect(
+        manager.reserve(input({ provider: 'OLLAMA_CLOUD', model: 'gpt-oss:120b' })),
+      ).rejects.toThrow();
+    });
+
+    it.each([
+      ['a cloud call', {}],
+      ['a local call', { provider: 'OLLAMA', model: 'llama3' }],
+      ['a Threads call', { surface: PaygSurface.THREADS }],
+    ])('changes nothing for %s while charging is off', async (_label, over) => {
+      charging.isEnabled.mockResolvedValue(false);
+
+      await expect(manager.reserve(input(over))).resolves.toMatchObject({ metered: false });
     });
   });
 });

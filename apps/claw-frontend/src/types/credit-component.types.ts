@@ -52,6 +52,8 @@ export type CreditTopupDialogProps = {
   onConfirm: () => void;
   isConfirming: boolean;
   errorMessage: string | null;
+  /** The buyer's free trial is over: warned before paying. */
+  isTrialEnded?: boolean;
   t: TranslateFunction;
   locale: string;
 };

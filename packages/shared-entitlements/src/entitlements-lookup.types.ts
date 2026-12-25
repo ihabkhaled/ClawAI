@@ -5,4 +5,6 @@ export interface EntitlementsLookupOptions {
    * False: return the fallback plan's entitlements (permission and feature checks).
    */
   enforceTrial?: boolean;
+  /** The caller holds every paid step at the credit reserve: bought credit left then carries an ended trial. */
+  creditPays?: boolean;
 }

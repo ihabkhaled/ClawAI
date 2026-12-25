@@ -5779,6 +5779,8 @@ export const en: TranslationDictionary = {
       buyLink: 'Open My plan',
     },
     credit: {
+      trialEnded:
+        'Your free trial has ended. Buying credit alone may not let you use paid features again yet. Choose a paid plan first.',
       faceValueNote:
         'Purchased credit is added at face value — pay {price}, get {price} of credit.',
       grantShareNote: 'Part of your plan price becomes connector credit each month.',

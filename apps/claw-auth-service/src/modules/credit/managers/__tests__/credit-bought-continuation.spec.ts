@@ -105,6 +105,7 @@ describe('CreditReservationManager: bought credit past the plan monthly money li
     threadBudgets = { spendCeilingMicroUsd: vi.fn().mockResolvedValue(undefined) };
     users = { findUserById: vi.fn().mockResolvedValue({ role: UserRole.USER }) };
     const plans = {
+      findActiveTrialState: vi.fn().mockResolvedValue(null),
       findEffectiveForUser: vi.fn().mockResolvedValue({ monthlyProviderCostCeilingMicroUsd: 1n }),
       findDefault: vi.fn(),
     };
@@ -139,6 +140,7 @@ describe('CreditReservationManager: bought credit past the plan monthly money li
       new CreditPlanCeilingService(
         plans as unknown as PlansRepository,
         quota as unknown as QuotaService,
+        {} as never,
       ),
     );
   });

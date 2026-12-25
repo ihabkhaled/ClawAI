@@ -249,6 +249,7 @@ describe.skipIf(!PG || !REDIS)('switching payg.credit.enabled on: proof on real 
     const ceiling = new CreditPlanCeilingService(
       plans,
       new QuotaService(redis, {} as never, usage, {} as never),
+      new SystemSettingService(new SystemSettingRepository(p)),
     );
     manager = new CreditReservationManager(
       redis,

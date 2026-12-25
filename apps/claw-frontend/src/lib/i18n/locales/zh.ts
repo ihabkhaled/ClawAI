@@ -5564,6 +5564,8 @@ export const zh: TranslationDictionary = {
       buyLink: '打开“我的套餐”',
     },
     credit: {
+      trialEnded:
+        '你的免费试用已结束。目前仅购买额度可能还无法让你重新使用付费功能。请先选择付费套餐。',
       faceValueNote: '已购额度按面值入账——支付 {price}，获得 {price} 额度。',
       grantShareNote: '您套餐价格的一部分每月转为连接器额度。',
       surface: {

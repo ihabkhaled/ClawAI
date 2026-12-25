@@ -9,9 +9,12 @@ import { type EntitlementsAdapter, EntitlementsRequestError } from './entitlemen
 export async function findTrialRefusal(
   entitlements: EntitlementsAdapter,
   userId: string,
+  options?: { creditPays?: boolean },
 ): Promise<EntitlementsRequestError | null> {
   try {
-    await entitlements.getEntitlements(userId);
+    await (options === undefined
+      ? entitlements.getEntitlements(userId)
+      : entitlements.getEntitlements(userId, options));
     return null;
   } catch (error: unknown) {
     if (error instanceof EntitlementsRequestError) return error;

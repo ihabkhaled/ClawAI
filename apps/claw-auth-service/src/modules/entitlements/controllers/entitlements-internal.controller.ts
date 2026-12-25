@@ -24,9 +24,13 @@ export class EntitlementsInternalController {
   async getEntitlements(
     @Param('id') id: string,
     @Query('enforceTrial') enforceTrial?: string,
+    @Query('creditPays') creditPays?: string,
   ): Promise<UserEntitlements> {
     return enforceTrial === 'false'
       ? this.entitlementsService.getForUser(id)
-      : this.entitlementsService.getEnforcedForUser(id);
+      : this.entitlementsService.getEnforcedForUser(
+          id,
+          ...(creditPays === 'true' ? [{ creditPays: true }] : []),
+        );
   }
 }

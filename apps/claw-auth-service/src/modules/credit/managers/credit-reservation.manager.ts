@@ -343,7 +343,11 @@ export class CreditReservationManager {
       throw this.planCeiling.refusal(input.userId);
     }
     const rate = await this.boughtCreditRate(input);
-    if (rate === null && (await this.planCeiling.isTokenWindowShort(input))) {
+    if (
+      rate === null &&
+      ((await this.planCeiling.hasEndedTrial(input.userId)) ||
+        (await this.planCeiling.isTokenWindowShort(input)))
+    ) {
       throw new PaygRejectionException(BillingErrorCode.PAYG_MODEL_UNPRICED, 0, null);
     }
     if (rate === null) {

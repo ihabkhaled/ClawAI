@@ -28,6 +28,7 @@ import {
   pickThreadAllowance,
   resolveFreeCreditCeiling,
 } from '../utilities/entitlement-projection.utility';
+import { isTrialOver } from '../../plans/utilities/trial-over.utility';
 import { isCreditChargingOn } from '../../credit/utilities/credit-metering.utility';
 import { planMoneyLimitMicroUsd } from '../../credit/utilities/plan-money-limit.utility';
 
@@ -189,12 +190,20 @@ export class EntitlementsService {
     }
   }
 
-  async getEnforcedForUser(userId: string): Promise<UserEntitlements> {
+  /**
+   * `creditPays`: the caller holds every paid step of this call at the credit reserve. Bought credit that is left
+   * then carries an ended trial; the reserve pays it from that credit only.
+   */
+  async getEnforcedForUser(
+    userId: string,
+    options: { creditPays?: boolean } = {},
+  ): Promise<UserEntitlements> {
     const user = await this.authRepository.findUserById(userId);
     if (!user) {
       throw new EntityNotFoundException('User', userId);
     }
-    if (user.role !== UserRole.ADMIN) {
+    const carried = options.creditPays === true && (await this.hasBoughtCredit(userId));
+    if (user.role !== UserRole.ADMIN && !carried) {
       await this.resolveTrialState(userId, new Date());
     }
     return this.getForUser(userId);
@@ -223,7 +232,7 @@ export class EntitlementsService {
 
   private async resolveTrialState(userId: string, now: Date): Promise<ActiveTrialState | null> {
     const trial = await this.plansRepository.findActiveTrialState(userId);
-    if (trial?.isTrial && trial.expiresAt !== null && now >= trial.expiresAt) {
+    if (isTrialOver(trial, now)) {
       throw new BusinessException('Plan trial expired', 'PLAN_TRIAL_EXPIRED', HttpStatus.FORBIDDEN);
     }
     return trial;

@@ -5819,6 +5819,8 @@ export const ja: TranslationDictionary = {
       buyLink: '「マイプラン」を開く',
     },
     credit: {
+      trialEnded:
+        '無料トライアルは終了しました。クレジットを購入するだけでは、まだ有料機能を再び利用できない場合があります。先に有料プランを選択してください。',
       faceValueNote:
         '購入したクレジットは額面どおり加算されます。{price} のお支払いで {price} 分のクレジット。',
       grantShareNote: 'プラン料金の一部が毎月コネクタークレジットになります。',

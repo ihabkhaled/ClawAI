@@ -24,7 +24,9 @@ export class TranscriptionTrialGateManager {
 
   async refusalFor(userId: string): Promise<TranscriptionTrialRefusal | null> {
     try {
-      const refusal = await findTrialRefusal(this.entitlements, userId);
+      const refusal = await findTrialRefusal(this.entitlements, userId, {
+        creditPays: true,
+      });
       if (refusal === null) return null;
       this.logger.log(`refusalFor: user=${userId} code=${refusal.errorCode}`);
       return {

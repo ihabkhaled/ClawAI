@@ -130,3 +130,5 @@ streams list (ADR-260), read by live-service and the frontend picker.
 `@claw/shared-entitlements` `findTrialRefusal` is the one read that says an account's trial is over or was never
 granted (the enforced entitlements read chat uses); a service decides what an unreachable account service means.
 `@claw/shared-types` `FileTranscribeFailureReasonCode` gained `PLAN_TRIAL_EXPIRED` for the upload transcription job.
+
+`findTrialRefusal(entitlements, userId, { creditPays: true })` passes an ended trial with bought credit; only for calls held at the reserve.

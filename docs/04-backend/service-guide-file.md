@@ -1718,3 +1718,5 @@ chat-service; the job is requested by file-service from the upload, so a hint mu
 - **A settle never waits for a restart (2026-12-24).** `PaygMeter.onApplicationBootstrap` also starts a periodic sweep of `payg_pending_finalizes`: every `<service>.paygFinalizeReplayIntervalMs` (default 60 s) it sends up to `<service>.paygFinalizeReplayBatchSize` (default 50) settles, oldest first, that no process of this service is retrying (the ones past `paygFinalizeRetryMaxPending`, or left by another replica). A sweep never overlaps itself and stops at shutdown. A booked or refused settle leaves the table; a refused one is not sent again. Replicas that sweep the same row both send it and auth books it once.
 
 A recording refused because the trial is over stores the code `PLAN_TRIAL_EXPIRED` in `extractionError`, never a sentence.
+
+The transcription trial check says credit pays: bought credit that is left carries an ended trial, held at the reserve.

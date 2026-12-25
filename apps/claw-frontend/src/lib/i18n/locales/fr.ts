@@ -5936,6 +5936,8 @@ export const fr: TranslationDictionary = {
       buyLink: 'Ouvrir Mon offre',
     },
     credit: {
+      trialEnded:
+        'Votre essai gratuit est terminé. Acheter seulement du crédit ne vous permettra peut-être pas encore d’utiliser à nouveau les fonctions payantes. Choisissez d’abord une offre payante.',
       faceValueNote:
         'Le crédit acheté est ajouté à sa valeur nominale : payez {price}, recevez {price} de crédit.',
       grantShareNote:
