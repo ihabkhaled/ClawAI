@@ -2,6 +2,7 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import {
   describeEntitlementsFailure,
   EntitlementsAdapter,
+  findTrialRefusal,
   type UserEntitlements,
 } from '@claw/shared-entitlements';
 import { AppConfig } from '../../app/config/app.config';
@@ -17,6 +18,18 @@ export class ResourceEntitlementService {
     serviceToken: AppConfig.get().INTER_SERVICE_AUTH_TOKEN,
     timeoutMs: ENTITLEMENTS_TIMEOUT_MS,
   });
+
+  /** True only when auth says the trial is over. Unreadable answers false: extraction runs as before. */
+  async isTrialOver(userId: string): Promise<boolean> {
+    try {
+      return (await findTrialRefusal(this.adapter, userId)) !== null;
+    } catch (error: unknown) {
+      this.logger.warn(
+        `isTrialOver: unreadable for user=${userId} — ${describeEntitlementsFailure(error, this.timeoutMs)}`,
+      );
+      return false;
+    }
+  }
 
   async resolve(userId: string): Promise<UserEntitlements> {
     try {

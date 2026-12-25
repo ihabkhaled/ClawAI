@@ -201,3 +201,4 @@ only and is returned with a retrieved memory. An edit does not change it.
 - Not yet: chat-service does not send `outsideText` or read `textOrigin`, so nothing changes for a user today.
 - Earlier rows stay empty; they leave only when the user deletes them or the account.
 - Context pack items and remembered images store no origin yet.
+  No memory is extracted for an account whose trial is over: extraction runs on our model and takes no credit hold.

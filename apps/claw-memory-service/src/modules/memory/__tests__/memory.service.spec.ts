@@ -71,6 +71,7 @@ describe('MemoryService (V2)', () => {
   let preferenceService: MemoryPreferenceService;
   let rabbit: { publish: ReturnType<typeof vi.fn>; subscribe: ReturnType<typeof vi.fn> };
   let service: MemoryService;
+  let entitlementStub: { resolve: Mock; isTrialOver: Mock };
 
   beforeEach(() => {
     memoryRepo = makeStub<MemoryRepository>();
@@ -81,6 +82,10 @@ describe('MemoryService (V2)', () => {
     auditService = makeStub<MemoryAuditService>();
     preferenceService = makeStub<MemoryPreferenceService>();
     rabbit = { publish: vi.fn(), subscribe: vi.fn() };
+    entitlementStub = {
+      resolve: vi.fn().mockResolvedValue({ isAdmin: true }),
+      isTrialOver: vi.fn().mockResolvedValue(false),
+    };
     service = new MemoryService(
       memoryRepo,
       extraction,
@@ -90,7 +95,7 @@ describe('MemoryService (V2)', () => {
       auditService,
       preferenceService,
       rabbit as unknown as ConstructorParameters<typeof MemoryService>[7],
-      { resolve: vi.fn().mockResolvedValue({ isAdmin: true }) } as never,
+      entitlementStub as never,
     );
   });
 
@@ -227,6 +232,15 @@ describe('MemoryService (V2)', () => {
       const handle = await completedHandler();
 
       await handle(payload({ useMemory: false }));
+
+      expect(extraction.extract).not.toHaveBeenCalled();
+    });
+
+    it('learns nothing for an account whose trial is over: extraction runs on our model', async () => {
+      const handle = await completedHandler();
+      entitlementStub.isTrialOver.mockResolvedValue(true);
+
+      await handle(payload({ useMemory: true }));
 
       expect(extraction.extract).not.toHaveBeenCalled();
     });

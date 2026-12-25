@@ -353,6 +353,10 @@ export class MemoryService implements OnModuleInit {
       );
       return;
     }
+    // Extraction runs on the platform's model and takes no credit hold.
+    if (await this.entitlementService.isTrialOver(turn.userId)) {
+      return;
+    }
     const extracted = await this.memoryExtractionManager.extract(
       turn.userContent,
       turn.assistantContent,

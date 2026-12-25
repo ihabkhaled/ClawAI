@@ -11,6 +11,7 @@ import {
 import {
   describeEntitlementsFailure,
   EntitlementsAdapter,
+  EntitlementsRequestError,
   type FeatureReservation,
   type FeatureSettlementDetails,
   type FeatureSettlementOutcome,
@@ -115,6 +116,7 @@ import { TurnChargeKind } from '../enums/turn-charge-kind.enum';
 import { currentLabRun, isLabRunStopped } from '../utilities/lab-run.utility';
 import { UnbilledThinkingClient } from '../clients/unbilled-thinking.client';
 import type { UnbilledThinkingCall } from '../types/unbilled-thinking.types';
+import { currentCreditTurn, withPlanFeaturesOff } from '../utilities/credit-turn.utility';
 
 // Backend enforcement of plan model-access + daily token quota + plan-level
 // feature gates at the chat entry point. Fail-OPEN on entitlement-service
@@ -290,9 +292,21 @@ export class AccessControlService {
     }
     // Auth unreachable: the gate that admitted this answer already failed closed, so this second look steps aside.
     const ent = await this.resolve(input.userId).catch(() => null);
+    // A local model takes no credit hold at all, so bought credit never carries an ended trial to one.
+    this.assertNotCarriedToLocal(input.provider);
     if (ent?.quota.boughtCreditContinues === true) {
       const quota = { ...ent.quota, boughtCreditContinues: false };
       this.assertQuotaRemaining({ ...ent, quota }, input.userId, input.promptTokens);
+    }
+  }
+
+  private assertNotCarriedToLocal(provider: string | undefined): void {
+    if (
+      provider !== undefined &&
+      currentCreditTurn()?.carried === true &&
+      isCostFreeRuntimeProvider(provider)
+    ) {
+      throw new BusinessException('Plan trial expired', 'PLAN_TRIAL_EXPIRED', HttpStatus.FORBIDDEN);
     }
   }
 
@@ -301,6 +315,7 @@ export class AccessControlService {
     opts: SendMessageAccessOptions = {},
   ): Promise<UserEntitlements> {
     const ent = await this.resolve(userId);
+    this.assertNotCarriedToLocal(opts.provider);
     if (opts.requireFeature !== undefined) {
       this.assertFeaturesEnabled(ent, opts.requireFeature, userId);
     }
@@ -1284,10 +1299,42 @@ export class AccessControlService {
     };
   }
 
+  /**
+   * An ended trial inside a turn bought credit pays: asked again on every read, so it stops once the credit is
+   * spent. Null when the turn may not use credit or auth refuses that too (no credit, or charging off).
+   */
+  private async resolveOnBoughtCredit(
+    userId: string,
+    refusal: unknown,
+  ): Promise<UserEntitlements | null> {
+    const turn = currentCreditTurn();
+    if (
+      turn === undefined ||
+      !(refusal instanceof EntitlementsRequestError) ||
+      refusal.errorCode !== 'PLAN_TRIAL_EXPIRED'
+    ) {
+      return null;
+    }
+    try {
+      const entitlements = await this.adapter.getEntitlements(userId, { creditPays: true });
+      turn.carried = true;
+      return withPlanFeaturesOff(entitlements);
+    } catch (error: unknown) {
+      this.logger.warn(
+        `resolveOnBoughtCredit: refused for user=${userId}: ${error instanceof Error ? error.message : 'unknown'}`,
+      );
+      return null;
+    }
+  }
+
   private async resolve(userId: string): Promise<UserEntitlements> {
     try {
       return await this.adapter.getEntitlements(userId);
     } catch (error: unknown) {
+      const carried = await this.resolveOnBoughtCredit(userId, error);
+      if (carried !== null) {
+        return carried;
+      }
       // Name the actual fault. "unavailable" alone cannot distinguish a
       // timeout from a refused connection from a 500 upstream, and those are
       // three different fixes.

@@ -453,6 +453,11 @@ import {
 } from '../../file-turn/utilities/file-turn-outcome.utility';
 import { fileTurnReply, fileTurnText } from '../../file-turn/utilities/file-turn-reply.utility';
 import { waitsForFilePassword } from '../../file-turn/utilities/file-turn-state.utility';
+import {
+  isCreditPayableAnswer,
+  isCreditPayableSend,
+  runInCreditTurn,
+} from '../utilities/credit-turn.utility';
 
 @Injectable()
 export class ChatMessagesService implements OnModuleInit {
@@ -574,6 +579,19 @@ export class ChatMessagesService implements OnModuleInit {
   }
 
   async createMessage(
+    userId: string,
+    dto: CreateMessageDto,
+    userToken: string,
+    zeroRetention?: boolean,
+  ): Promise<ChatMessage> {
+    const turn = async (): Promise<ChatMessage> =>
+      this.createTurn(userId, dto, userToken, zeroRetention);
+    return isCreditPayableSend(dto.provider, dto.model, dto.researchMode)
+      ? runInCreditTurn(turn)
+      : turn();
+  }
+
+  private async createTurn(
     userId: string,
     dto: CreateMessageDto,
     userToken: string,
@@ -2908,6 +2926,13 @@ export class ChatMessagesService implements OnModuleInit {
   }
 
   async handleMessageRouted(payload: MessageRoutedData): Promise<void> {
+    const turn = async (): Promise<void> => this.answerTurn(payload);
+    return isCreditPayableAnswer(payload.routingMode, payload.turnIntent?.kind)
+      ? runInCreditTurn(turn)
+      : turn();
+  }
+
+  private async answerTurn(payload: MessageRoutedData): Promise<void> {
     this.logger.log(
       `handleMessageRouted: starting for message ${payload.messageId} via ${payload.selectedProvider}/${payload.selectedModel}`,
     );

@@ -2887,3 +2887,13 @@ The web app is not counted: it keeps this path. A new way into the old engine mu
 
 The hint the model gets says that this kind of media needs a paid plan, that filmed video needs one even with bought
 credit, and that other media may still work. It never says that no media can be made.
+
+## Ended trial on bought credit (2026-12-25)
+
+With charging on and bought credit left, an ended trial may send a plain message with a model the user picked. The send
+and its answer are held from bought credit; every plan feature is off for that turn (research, modes, judge), a local
+model and AUTO routing stay refused, and so do regenerate, the labs, the coding agent and deep research. Auth is asked on
+every read, so the turn stops once the credit is spent. With charging off nothing changes. Known limit: picture and transcription gates outside chat still pass an ended trial
+with bought credit to a local provider, which takes no hold; content-safety and needs-web checks run before the hold.
+
+Opening or branching a chat asks auth the same way (`DailyLimitService`): a thread is a free row, and each paid call in it is held on its own.
