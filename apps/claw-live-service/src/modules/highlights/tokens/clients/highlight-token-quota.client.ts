@@ -5,7 +5,6 @@ import type {
   HighlightTokenQuota,
   HighlightTokenUsage,
 } from '../../contracts/types/highlight-token.types';
-import { highlightQuotaForPlan } from '../../contracts/utilities/highlight-token-room.utility';
 import { HIGHLIGHT_ENTITLEMENTS_ADAPTER } from '../../models/constants/highlight-models-tokens.constants';
 
 /**
@@ -19,10 +18,13 @@ export class HighlightTokenQuotaClient {
     @Inject(HIGHLIGHT_ENTITLEMENTS_ADAPTER) private readonly entitlements: EntitlementsAdapter,
   ) {}
 
-  /** The user's windows as they stand now. An ended trial is not an outage (as at job start). */
+  /**
+   * The user's windows as they stand now. An ended trial is not an outage (as at job start). Only calls the
+   * platform pays are metered here, so bought credit never lifts a window, whatever plan the user is on now.
+   */
   async windows(userId: string): Promise<HighlightTokenQuota> {
     const found = await this.entitlements.getEntitlements(userId, { enforceTrial: false });
-    return highlightQuotaForPlan(found.plan?.slug, found.quota);
+    return { ...found.quota, boughtCreditContinues: false };
   }
 
   /**

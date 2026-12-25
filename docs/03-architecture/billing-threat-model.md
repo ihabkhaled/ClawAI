@@ -12,7 +12,8 @@ What an attacker would try against the payment path, and what stops them.
 
 Threat: a free run past the window through a call that costs no credit, or a long run that keeps going after the
 bought credit is spent. Held by: the bought-only hold at auth, refusal of an unpriced model, the local model check
-at `reserveCredit`, the window kept for platform-paid Highlight jobs, and a fresh check at every new step. Accepted:
+at `reserveCredit`, the windows kept for platform-paid Highlight calls (the job hold never lifts the day or the money limit, and the meter drops the flag
+even when the user moves to a paid plan mid-job), and a fresh check at every new step. Accepted:
 the rest of one answer may use plan credit (see plan-allowances).
 
 ## 1. Trust boundaries
@@ -149,8 +150,8 @@ internal/credit/platform-cost`, below). Also unpriced media, a call admitted whi
 - A wallet read that fails, or credit billing switched off, unlocks nothing.
 - A model with no published price cannot be charged: Ollama cloud goes on uncharged (owner decision: unknown is never
   refused), so a user with any bought credit can use such a model without limit of money. The token windows still bound it.
-- A long job of a user with bought credit takes its token hold without the money limit; its model calls pay at the
-  credit hold.
+- A long job's token hold keeps the money limit also for a user with bought credit: its calls are paid by the
+  platform, so no credit holds or settles them. A hold already taken is answered again, so a running call finishes.
 - Ollama cloud arrives as `OLLAMA` (chat) and `OLLAMA_CLOUD` (router). Both names get one treatment at the hold, the
   settlement, the limit and the price lookup; a model the published list does not name is unknown under either name, never
   priced at another model's rate. `LOCAL` and `LLAMACPP` are free and never refused at the credit hold. The chat send gate

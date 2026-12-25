@@ -264,3 +264,129 @@ describe('an app is named by its own name, never by one common word of it', () =
     expect(asks('Canva', 'Make a Canva logo poster that says 你好')).toBe(true);
   });
 });
+
+// "In <app>" and "ask <app> to" hand the work over; the app's style, look or logo does not.
+const IN_OR_ASK = [
+  'Draw a cat in Canva',
+  'Ask Canva to draw a cat',
+  'ارسم قطة في Canva',
+  'اطلب من Canva رسم قطة',
+  'Zeichne eine Katze in Canva',
+  'Frag Canva, eine Katze zu zeichnen',
+  'Dibuja un gato en Canva',
+  'Pide a Canva un dibujo de un gato',
+  'در Canva یک گربه بکش',
+  'از Canva بخواه یک گربه بکشد',
+  'Dessine un chat dans Canva',
+  'Demande à Canva de dessiner un chat',
+  'Canva में एक बिल्ली बनाओ',
+  'Canva से एक बिल्ली बनाने को कहो',
+  'Disegna un gatto in Canva',
+  'Chiedi a Canva di disegnare un gatto',
+  'Canvaで猫を描いて',
+  'Canvaに猫の絵を頼んで',
+  'Faz um desenho de um gato no Canva',
+  'Peça ao Canva um desenho de um gato',
+  'Нарисуй кота в Canva',
+  'Попроси Canva нарисовать кота',
+  'วาดแมวใน Canva',
+  'ให้ Canva วาดแมว',
+  '在Canva里画一只猫',
+  '让Canva画一只猫',
+];
+
+const ABOUT_OR_LIKE_THE_APP = [
+  'Draw a cat in Canva style',
+  'Draw a cat in Canva colors',
+  'Draw a picture about Canva',
+  'Draw a cat, no Canva',
+  'Draw a cat but not in Canva',
+  'Do not ask Canva, draw a cat',
+  'ارسم صورة عن Canva',
+  'Zeichne ein Bild über Canva',
+  'Zeichne eine Katze im Canva-Stil',
+  'Dibuja una imagen sobre Canva',
+  'یک تصویر درباره Canva بساز',
+  'Dessine une image à propos de Canva',
+  'Canva के बारे में एक तस्वीर बनाओ',
+  'Canva स्टाइल में एक बिल्ली बनाओ',
+  "Disegna un'immagine su Canva",
+  'Canva風の猫を描いて',
+  'Canvaについての絵を描いて',
+  'Desenhe uma imagem sobre o Canva',
+  'Нарисуй картинку про Canva',
+  'วาดแมวสไตล์ Canva',
+  'วาดภาพเกี่ยวกับ Canva',
+  '画一张Canva风格的猫',
+  '画一张关于Canva的图',
+];
+
+describe('work asked "in" an app or by asking it goes to the app', () => {
+  const metadata = {
+    pluginRefs: [{ installId: APP.pluginRefs[0]?.installId, label: 'Canva' }],
+  };
+  const handed = (content: string): boolean =>
+    !turnAsksForMedia(
+      { turnIntent: model('IMAGE_GENERATE'), threadMessages: [user(content, metadata)] },
+      content,
+    );
+
+  it.each(IN_OR_ASK)('hands over: %s', (content) => {
+    expect(handed(content)).toBe(true);
+  });
+
+  it.each(ABOUT_OR_LIKE_THE_APP)('keeps the maker: %s', (content) => {
+    expect(handed(content)).toBe(false);
+  });
+});
+
+// The app named only to be refused: the picture stays with our maker.
+const REFUSED = [
+  'Make me a poster with no Canva',
+  'I have no Canva account, draw me a cat',
+  "Don't draw it in Canva",
+  'Do not make it with Canva, just draw a cat',
+  'Never use Canva, draw a cat',
+  'I do not want to use Canva, draw a cat',
+  'Zeichne eine Katze, aber kein Canva',
+  'Zeichne eine Katze und benutze kein Canva',
+  'No lo dibujes en Canva',
+  'Ne le dessine pas dans Canva',
+  'Não desenhe no Canva',
+  'Non disegnarlo in Canva',
+  'Не рисуй это в Canva',
+  'لا ترسمها في Canva',
+  'در Canva نکش، خودت یک گربه بکش',
+  '不要在Canva里画，画一只猫',
+  'Canvaでは描かないで、猫を描いて',
+  'Canva में मत बनाओ, एक बिल्ली बनाओ',
+  'อย่าวาดใน Canva วาดแมวให้หน่อย',
+];
+
+const STILL_THE_APP = [
+  'Draw a cat with no background in Canva',
+  'Not too dark, draw it in Canva',
+  'Draw a cat that does not look sad in Canva',
+  "Don't add text, draw it in Canva",
+  'Desenha um gato no Canva',
+  'Sem texto, desenha um gato no Canva',
+];
+
+describe('an app named only to be refused', () => {
+  const metadata = {
+    pluginRefs: [{ installId: APP.pluginRefs[0]?.installId, label: 'Canva' }],
+  };
+  const handed = (content: string): boolean =>
+    !turnAsksForMedia(
+      { turnIntent: model('IMAGE_GENERATE'), threadMessages: [user(content, metadata)] },
+      content,
+    );
+
+  it.each(REFUSED)('keeps the maker: %s', (content) => {
+    expect(handed(content)).toBe(false);
+  });
+
+  it.each(STILL_THE_APP)('still hands over: %s', (content) => {
+    expect(handed(content)).toBe(true);
+  });
+});

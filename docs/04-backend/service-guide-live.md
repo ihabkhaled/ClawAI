@@ -4,6 +4,8 @@
 
 With `boughtCreditContinues` in the quota a Highlight job starts, resumes and holds tokens past a short window;
 each model call is paid from bought credit.
+Calls the platform pays for (a Free job) are different: the live token meter keeps every window, also when the
+user moves to a paid plan in the middle of the job.
 
 ## Ended or never granted trial
 

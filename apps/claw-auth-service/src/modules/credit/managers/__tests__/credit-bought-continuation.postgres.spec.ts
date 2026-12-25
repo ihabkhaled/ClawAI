@@ -8,6 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { RedisService } from '../../../../infrastructure/redis/redis.service';
 import { AuthRepository } from '../../../auth/repositories/auth.repository';
+import { EntitlementsService } from '../../../entitlements/services/entitlements.service';
 import {
   assignPlan,
   createUser,
@@ -172,6 +173,88 @@ describe.skipIf(!ENABLED)('bought credit past the monthly money limit on real da
     expect(total).toBeLessThanOrEqual(3n * DOLLAR);
     expect(ledger.reserved).toBe(total);
     expect(new Set(codes)).toEqual(new Set([BillingErrorCode.PROVIDER_COST_BUDGET_EXCEEDED]));
+  });
+
+  it('lets parallel job holds take no more than the day, whatever credit was bought', async () => {
+    const userId = await userAtLimit(3n * DOLLAR);
+    const quota = new QuotaService(
+      new RedisService(stack.redis),
+      {} as never,
+      new WeightedUsageRepository(stack.prisma as never),
+      { get: (s: { default: number }) => s.default } as never,
+    );
+    const limits = {
+      dailyLimit: 3_000,
+      providerCostCeilingMicroUsd: null,
+      boughtCreditContinues: true,
+    };
+
+    const answers = await Promise.all(
+      Array.from({ length: 10 }, async (_unused, index) =>
+        quota.reserveForJob(userId, limits, 1_000, `${userId}-job-${String(index)}`),
+      ),
+    );
+
+    expect(answers.filter((answer) => answer.ok)).toHaveLength(3);
+  });
+
+  it('refuses a new job hold at the money limit whatever credit was bought, and answers a taken one', async () => {
+    const userId = await userAtLimit(3n * DOLLAR);
+    const p = stack.prisma as never;
+    const quota = new QuotaService(
+      new RedisService(stack.redis),
+      {} as never,
+      new WeightedUsageRepository(p),
+      { get: (s: { default: number }) => s.default } as never,
+    );
+    const entitlements = new EntitlementsService(
+      new AuthRepository(p),
+      {} as never,
+      new PlansRepository(p),
+      quota,
+      stack.wallets as never,
+      settings,
+      {} as never,
+    );
+    const onPlan = async (slug: string): Promise<bigint> => {
+      const planId = await assignPlan(stack, userId, slug);
+      await stack.prisma.user.update({ where: { id: userId }, data: { activePlanId: planId } });
+      const plan = await stack.prisma.plan.findUniqueOrThrow({ where: { id: planId } });
+      return plan.monthlyProviderCostCeilingMicroUsd ?? 0n;
+    };
+    const spend = async (actualCostMicroUsd: bigint): Promise<void> => {
+      await stack.prisma.weightedUsageRecord.updateMany({
+        where: { userId },
+        data: { actualCostMicroUsd },
+      });
+    };
+    const hold = async (holdId: string) => {
+      const { isAdmin: _isAdmin, ...limits } = await entitlements.resolveDailyLimit(userId);
+      return quota.reserveForJob(userId, limits, 10, `${userId}-${holdId}`);
+    };
+    const parallel = async (prefix: string) =>
+      Promise.all(
+        Array.from({ length: 10 }, async (_u, index) => hold(`${prefix}${String(index)}`)),
+      );
+
+    const starter = await onPlan('starter');
+    await spend(starter - 1n);
+    expect((await hold('started')).ok).toBe(true);
+    await spend(starter);
+
+    const refused = await parallel('late');
+    expect(refused.map((answer) => [answer.ok, 'providerCostReached' in answer])).toEqual(
+      Array.from({ length: 10 }, () => [false, true]),
+    );
+    // The call the job already holds is answered again, so running work finishes.
+    expect((await hold('started')).ok).toBe(true);
+
+    const pro = await onPlan('pro');
+    expect(pro).toBeGreaterThan(starter);
+    expect((await parallel('upgraded')).every((answer) => answer.ok)).toBe(true);
+    await spend(pro);
+    expect((await parallel('after')).some((answer) => answer.ok)).toBe(false);
+    expect((await hold('upgraded0')).ok).toBe(true);
   });
 
   it('charges the bought bucket only, leaves the grant, and releases the rest', async () => {

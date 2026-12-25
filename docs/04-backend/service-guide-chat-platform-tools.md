@@ -110,7 +110,7 @@ Jira and the rest) does in chat. Code: `apps/claw-chat-service/src/modules/chat-
 
 - **Before:** with an app attached and no tool named, "resize this address with ImageKit" or "draw a flowchart with
   draw.io" often went to the file maker (6 of 12 such wordings on claw-ai.co), which also read "draw.io" as a web link.
-- **After:** when with, using, use, via or through (in Arabic: باستخدام, بواسطة, عبر, استخدم and the like) stands right
+- **After:** when with, using, use, via, through, in or ask (in Arabic: باستخدام, بواسطة, عبر, استخدم, في, اطلب من and the like) stands right
   before the name of an app attached to the message, the app gets the turn
   (`file-turn/utilities/asks-with-attached-app.utility.ts`). No model call. Normal chat, Compare and the labs alike.
 - **File work stays** when the words ask for a PDF, Word, Excel, PowerPoint, zip or epub, when a file is attached or a
@@ -122,8 +122,11 @@ Jira and the rest) does in chat. Code: `apps/claw-chat-service/src/modules/chat-
   The cue words cover English, Arabic, Persian, French, Spanish, German, Italian, Portuguese and Russian. Hindi,
   Japanese, Thai and Chinese need no cue word: the app's name touching a letter of the script hands the work over,
   unless the words next to it say "about", "of" or "do not use".
-  Only these forms count: "in Canva", "ask Canva to ..." and "Canva, draw ..." still start our maker. "without",
-  "instead of using" and their French, Spanish, Italian, Portuguese and German words keep it too.
+  "In Canva" and "ask Canva to ..." hand the work over in all 13 languages. The app's style, colours, logo or look
+  ("in Canva style", `APP_LOOK_AFTER`) and a picture about the app keep our maker, as does "Canva, draw ...".
+  "without", "no Canva", "instead of using" and their French, Spanish, Italian, Portuguese and German words keep it too.
+  An app named only to be refused ("with no Canva", "don't draw it in Canva", and the same in the other languages)
+  keeps the maker (`APP_REFUSED_BEFORE`, `APP_REFUSED_AFTER`); a negation about something else does not.
   An app is named by its full label, a bracketed name, or its first word; a first word that is a vendor, a model or
   everyday English ("Google Drive", "Microsoft Teams", "Open ...") never counts on its own (`APP_SHARED_WORDS`).
   During a rollout an old routing-service ignores `attachedAppTurn` and can still start a maker; that lasts only the

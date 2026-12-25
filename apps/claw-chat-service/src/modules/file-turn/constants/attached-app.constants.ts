@@ -35,7 +35,45 @@ export const APP_CUE_WORDS: ReadonlySet<string> = new Set([
   'используй',
   // Persian.
   'با',
+  // "In <app>": en/de, es, fr, pt, ru, ar, fa. Italian "su" is left out: it also means "about".
+  'in',
+  'en',
+  'dans',
+  'no',
+  'na',
+  'em',
+  'в',
+  'في',
+  'در',
+  // "Ask <app> to".
+  'ask',
+  'frag',
+  'frage',
+  'попроси',
 ]);
+
+/** "Ask <app> to" in more than one word: the words right before the name. */
+export const APP_ASK_PHRASES: readonly string[] = [
+  'pide a',
+  'pídele a',
+  'demande à',
+  'chiedi a',
+  'peça ao',
+  'peça à',
+  'pede ao',
+  'اطلب من',
+];
+
+/** Persian asks with the verb after the name: "از <app> بخواه". */
+export const APP_ASK_AFTER = /^\s*بخواه/u;
+export const APP_ASK_AFTER_CUE = 'از';
+
+/** "no <app>" after a stop or "but" is a refusal in English; in Portuguese "no" means "in". */
+export const APP_NO_REFUSES = /(?:^|[.,;:!?(]|\bbut)\s*no\s*$/u;
+
+/** Right after the name: the app is what the picture looks like, not who makes it. */
+export const APP_LOOK_AFTER =
+  /^["'»”]?\s*(?:style\b|stil\b|colou?rs?\b|logo\b|look\b|风格|風|风|样式|スタイル|っぽい|みたい|สไตล์|स्टाइल|शैली|जैसा|जैसी|की तरह)/u;
 
 /** Words that may stand between the cue and the name ("with the ImageKit app"). */
 export const APP_CUE_FILLERS: ReadonlySet<string> = new Set([
@@ -193,3 +231,15 @@ export const APP_UNCUED_NOT_BEFORE =
 /** Right after the name: "of", "about", "do not use" (Japanese, Chinese, Hindi). */
 export const APP_UNCUED_NOT_AFTER =
   /^(?:の|について|ではなく|じゃなく|は使わ|を使わ|を使用せず|ではない|以外|之外|风格|風|スタイル|जैसा|जैसी|जैसे|शैली|स्टाइल|なしで|的|की |के बारे|के बिना|के अलावा|के सिवा|का (?!उपयोग|इस्तेमाल|प्रयोग)|(?:का )?(?:उपयोग|इस्तेमाल|प्रयोग) (?:न |मत|नहीं|किए बिना))/u;
+
+/**
+ * A clause that says not to make it in the app, read before its name: a negation on a making verb
+ * ("don't draw it in", "no lo dibujes en", "لا ترسمها في"), or English "with no", "have no". A negation
+ * about something else ("not too dark, ...", "does not look sad in") does not count.
+ */
+export const APP_REFUSED_BEFORE =
+  /(?:(?<!\p{L})(?:(?:don['’]?t|do not|never|not (?:want|need) to) (?:draw|make|create|design|use|open|generate|do|put|build|edit|paint)|no (?:lo |la |me )?(?:dibuj|hag|hac|cre|diseñ|us|gener|abr)\p{L}*|(?:não|nao) (?:o |a )?(?:desenh|faça|faz|cri|us|ger|abr)\p{L}*|non (?:lo |la )?(?:disegn|fare|farlo|fai|crea|usa|gener|apri)\p{L}*|не (?:рисуй|делай|создавай|используй|открывай|генерируй)\p{L}*|لا (?:ترسم|تصمم|تستخدم|تعمل|تنشئ|تصنع|تفتح)\p{L}*)(?!\p{L})[^.,;:!?()\n،؛。、！？，]*|(?<!\p{L})(?:with|have|has|got|need|want|use|using|there['’]?s) no\s*|(?:不要在|别在|別在)\s*|อย่า\S{0,12}ใน\s*)$/u;
+
+/** The same, said after the name: Persian, Japanese and Hindi put the negation there. */
+export const APP_REFUSED_AFTER =
+  /^\s*(?:(?:استفاده )?(?:نکن|نساز|نکش)|(?:では|で|は|を)[^、。]{0,8}ないで|(?:में|से|पर)\s*(?:मत|नहीं|न\s))/u;

@@ -786,9 +786,8 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
 
       expect(quota.boughtCreditContinues).toBe(true);
       expect(quota.windows).toEqual(windows(120_000));
-      await expect(service.resolveDailyLimit('u1')).resolves.toMatchObject({
-        boughtCreditContinues: true,
-      });
+      // The job hold is only for calls the platform pays: it keeps the day.
+      expect(await service.resolveDailyLimit('u1')).not.toHaveProperty('boughtCreditContinues');
     });
 
     it('changes nothing while credit charging is off', async () => {
@@ -880,7 +879,8 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
 
       expect((await service.getForUser('u1')).quota.providerCostReached).toBe(blocked);
       await expect(service.resolveDailyLimit('u1')).resolves.toMatchObject({
-        providerCostCeilingMicroUsd: blocked ? 300_000n : null,
+        // A job hold pays nothing from credit, so bought credit does not lift it.
+        providerCostCeilingMicroUsd: 300_000n,
       });
     });
 

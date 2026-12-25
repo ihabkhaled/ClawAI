@@ -45,9 +45,9 @@ describe('the token windows of a Highlight call', () => {
     });
   });
 
-  it('give way to bought credit on a paid plan', async () => {
+  it('stay when the user moved to a paid plan while a Free job runs', async () => {
     await expect(meterFor('pro').reserve(call)).resolves.toMatchObject({
-      kind: HighlightTokenReserveKind.HELD,
+      kind: HighlightTokenReserveKind.EMPTY,
     });
   });
 });

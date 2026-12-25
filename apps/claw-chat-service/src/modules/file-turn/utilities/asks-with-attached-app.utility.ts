@@ -1,11 +1,18 @@
 import { hasName } from '../../chat-messages/utilities/platform-names.utility';
 import { readPluginRefs } from '../../chat-messages/utilities/plugin-refs.utility';
 import {
+  APP_ASK_AFTER,
+  APP_ASK_AFTER_CUE,
+  APP_ASK_PHRASES,
   APP_CUE_FILLERS,
   APP_CUE_INSTEAD,
   APP_CUE_NEGATIONS,
   APP_CUE_WORDS,
+  APP_LOOK_AFTER,
   APP_NAME_MIN_LETTERS,
+  APP_NO_REFUSES,
+  APP_REFUSED_AFTER,
+  APP_REFUSED_BEFORE,
   APP_SHARED_WORDS,
   APP_UNCUED_NOT_AFTER,
   APP_UNCUED_NOT_BEFORE,
@@ -34,7 +41,7 @@ function namesOf(label: string): string[] {
 }
 
 /** Whether the words just before a name hand the work to it. */
-function cued(before: string): boolean {
+function cued(before: string, after: string): boolean {
   const words = before
     .split(/[\s,:;()]+/)
     .filter((word) => word !== '' && !APP_CUE_FILLERS.has(word));
@@ -42,7 +49,13 @@ function cued(before: string): boolean {
   const refused =
     APP_CUE_NEGATIONS.has(words.at(-2) ?? '') ||
     words.slice(-3, -1).join(' ') === APP_CUE_INSTEAD.join(' ');
-  return APP_CUE_WORDS.has(cue) && !refused;
+  if (refused || APP_NO_REFUSES.test(before)) return false;
+  const lastTwo = words.slice(-2).join(' ');
+  return (
+    APP_CUE_WORDS.has(cue) ||
+    APP_ASK_PHRASES.includes(lastTwo) ||
+    (before.trimEnd().endsWith(APP_ASK_AFTER_CUE) && APP_ASK_AFTER.test(after))
+  );
 }
 
 /** A language with no cue word before the name: see APP_UNCUED_SCRIPT_BEFORE. */
@@ -61,7 +74,10 @@ function handsWorkTo(text: string, name: string): boolean {
     hasName(text, name) &&
     parts.slice(1).some((_part, index) => {
       const before = parts.slice(0, index + 1).join(name);
-      return cued(before) || namedInUncuedScript(before, parts.slice(index + 1).join(name));
+      const after = parts.slice(index + 1).join(name);
+      if (APP_LOOK_AFTER.test(after.trimStart())) return false;
+      if (APP_REFUSED_BEFORE.test(before) || APP_REFUSED_AFTER.test(after)) return false;
+      return cued(before, after) || namedInUncuedScript(before, after);
     })
   );
 }

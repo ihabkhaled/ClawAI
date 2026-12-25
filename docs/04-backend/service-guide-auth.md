@@ -9,8 +9,9 @@ Only a model that credit pays for passes: a local or unpriced model stays refuse
 used up, the answer in progress ends under the credit rules and the next one is refused. Unchanged: users
 without bought credit or without charging, and the monthly money limit rules.
 
-The entitlements quota carries `boughtCreditContinues: true` (absent otherwise); `internal/quota/reserve` takes a
-job hold past the day window; runtime admission skips the token window codes;
+The entitlements quota carries `boughtCreditContinues: true` (absent otherwise); `internal/quota/reserve`
+(used only for platform-paid Highlight calls) keeps the day window and the
+monthly money limit; runtime admission skips the token window codes;
 `CreditPlanCeilingService.isTokenWindowShort` sends the hold to the bought bucket.
 
 ## Overview
@@ -852,8 +853,8 @@ nothing (`QuotaService.reserveWeighted`, which would check it, has no caller). A
   The plan is chosen as the entitlements read chooses it: the assignment in force, else the default plan.
 - **Bought credit continues (2026-12-24).** Before: every check above refused whatever the wallet held. Now the limit
   applies only when the user has no bought credit left (`boughtCreditMicroUsd`: the purchased bucket, net of holds; never
-  the plan grant). `quota.providerCostReached` is false and the long-job hold passes no ceiling while bought credit
-  remains; `POST internal/credit/reserve` holds the call on bought credit only and settles or releases it like any hold.
+  the plan grant). `quota.providerCostReached` is false while bought credit remains (the long-job hold is not lifted:
+  no credit pays its calls, so it refuses new holds at the ceiling); `POST internal/credit/reserve` holds the call on bought credit only and settles or releases it like any hold.
   A connector billed in credit follows the same path past the limit (`holdBoughtCredit`): the plan grant is not spent and
   no free allowance request is admitted. With the
   kill switch off the limit refuses, bought credit or not, because nothing would be debited.
@@ -1793,3 +1794,9 @@ more. It never charges anybody: no renewal is automatic. Off by default.
   prices still count.
 
 Runbook: [runbook-price-change-notice.md](../11-runbooks/runbook-price-change-notice.md).
+
+## Ended trial on bought credit (2026-12-25)
+
+`GET /internal/users/:id/entitlements?creditPays=true` answers an ended trial when charging is on and bought credit is
+left; without the flag it still refuses. At the credit reserve every metered call of an ended trial is held on bought
+credit only, and a call with no published price is refused. With charging off the reserve treats it like any account. A caller sends the flag only when it reserves every paid step.

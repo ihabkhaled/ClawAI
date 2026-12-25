@@ -341,14 +341,11 @@ export class EntitlementsService {
     const plan = user.activePlanId
       ? await this.plansRepository.findEffectiveForUser(userId, new Date())
       : null;
-    // Bought credit lifts the money limit and the day window of a long job's hold: each of its model calls is then
-    // paid from that credit at the credit reserve.
-    const ceiling = planMoneyLimitMicroUsd(plan);
+    // Neither limit is lifted by bought credit here: a long job's hold is for calls the platform pays
+    // (Highlight), so nothing is held or settled from the wallet for them.
     return {
       dailyLimit: plan?.dailyTokenQuota ?? 0,
-      providerCostCeilingMicroUsd:
-        ceiling !== null && (await this.hasBoughtCredit(userId)) ? null : ceiling,
-      ...(await this.boughtCreditFlag(userId, plan)),
+      providerCostCeilingMicroUsd: planMoneyLimitMicroUsd(plan),
       isAdmin: false,
     };
   }
