@@ -132,3 +132,5 @@ granted (the enforced entitlements read chat uses); a service decides what an un
 `@claw/shared-types` `FileTranscribeFailureReasonCode` gained `PLAN_TRIAL_EXPIRED` for the upload transcription job.
 
 `findTrialRefusal(entitlements, userId, { creditPays: true })` passes an ended trial with bought credit; only for calls held at the reserve.
+`@claw/shared-constants` `RESEARCH_UNPRICED_MODEL` is the ledger model name of a search vendor with no stored
+price; research-service sends it and auth-service refuses it past the monthly money limit.

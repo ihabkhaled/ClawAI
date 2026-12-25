@@ -219,6 +219,7 @@ describe('CreditReservationManager — fixed-price surfaces', () => {
   let freeAllowance: { tryAdmit: Mock; resolvePolicy: Mock };
   let isEnabled: Mock;
   let findUserById: Mock;
+  let isReached: Mock;
   let manager: CreditReservationManager;
 
   beforeEach(async () => {
@@ -230,6 +231,7 @@ describe('CreditReservationManager — fixed-price surfaces', () => {
     isEnabled = vi.fn().mockResolvedValue(true);
     findUserById = vi.fn().mockResolvedValue({ id: 'user-1', role: UserRole.USER });
     // A capped free allowance is in force: a fixed-price surface must never touch it.
+    isReached = vi.fn().mockResolvedValue(false);
     freeAllowance = {
       tryAdmit: vi.fn(),
       resolvePolicy: vi.fn().mockResolvedValue({ limit: 5, maxModelOutputMicroUsd: null }),
@@ -314,7 +316,8 @@ describe('CreditReservationManager — fixed-price surfaces', () => {
           provide: CreditPlanCeilingService,
           useValue: {
             assertUnderCeiling: vi.fn(),
-            isReached: vi.fn().mockResolvedValue(false),
+            refusal: () => new BusinessException('limit', 'PROVIDER_COST_BUDGET_EXCEEDED'),
+            isReached,
             isTokenWindowShort: vi.fn().mockResolvedValue(false),
           },
         },
@@ -437,6 +440,25 @@ describe('CreditReservationManager — fixed-price surfaces', () => {
       });
       expect(store.ledger).toHaveLength(0);
       expect(freeAllowance.tryAdmit).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['under the money limit', false, {}, 'NOT_PAYG'],
+      ['at the limit for a vendor priced 0', true, { fixedCostMicroUsd: 0 }, 'NOT_PAYG'],
+    ])('holds nothing for a search %s', async (_label, reached, over, reason) => {
+      isReached.mockResolvedValue(reached);
+      await expect(
+        manager.reserve(liveReserve({ surface: PaygSurface.RESEARCH, ...over })),
+      ).resolves.toMatchObject({ metered: false, reason });
+      expect(store.ledger).toHaveLength(0);
+    });
+
+    it('refuses a search past the limit while nobody is charged credit', async () => {
+      isReached.mockResolvedValue(true);
+      isEnabled.mockResolvedValue(false);
+      await expect(
+        manager.reserve(liveReserve({ surface: PaygSurface.RESEARCH })),
+      ).rejects.toMatchObject({ code: 'PROVIDER_COST_BUDGET_EXCEEDED' });
     });
 
     it('holds zero for a zero price instead of refusing', async () => {

@@ -5717,6 +5717,7 @@ export const ar: TranslationDictionary = {
         HIGHLIGHT_STUDIO: 'Highlight Studio (المعالجة والتصيير)',
         HIGHLIGHT_MODELS: 'Highlight Studio (النماذج التي اخترتها)',
         DEEP_RESEARCH: 'البحث المعمّق',
+        RESEARCH: 'البحث في الويب وقراءة الصفحات',
         VISION_HELPER: 'مساعد وصف الصور',
         THREADS: 'منشورات ثريدز',
         TTS: 'القراءة بصوت عالٍ (تحويل النص إلى كلام)',

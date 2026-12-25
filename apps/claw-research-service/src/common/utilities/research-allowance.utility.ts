@@ -1,4 +1,5 @@
 import { HttpStatus } from '@nestjs/common';
+import { BillingErrorCode } from '@claw/shared-types';
 
 import {
   RESEARCH_ALLOWANCE_REFUSAL_MESSAGES,
@@ -11,6 +12,11 @@ import type {
   ResearchAllowanceRefusal,
   ReservedResearchFeature,
 } from '../types/research-usage.types';
+
+const MONEY_REFUSAL_CODES: ReadonlySet<string> = new Set([
+  BillingErrorCode.PROVIDER_COST_BUDGET_EXCEEDED,
+  BillingErrorCode.PAYG_CREDIT_EXHAUSTED,
+]);
 
 /** The refusal a caller sees: the plan code the web already shows, with the numbers behind it. */
 export function researchAllowanceRefusal(
@@ -37,6 +43,7 @@ export function isAllowanceRefusal(error: unknown): error is BusinessException {
   return (
     error instanceof BusinessException &&
     (error.code === ResearchErrorCode.PLAN_FEATURE_DISABLED ||
-      TRIAL_REFUSAL_MESSAGES.has(error.code))
+      TRIAL_REFUSAL_MESSAGES.has(error.code) ||
+      MONEY_REFUSAL_CODES.has(error.code))
   );
 }

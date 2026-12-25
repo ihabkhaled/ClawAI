@@ -223,3 +223,4 @@ app. `RetrievalMemoryItem.textOrigin` is optional; absent or null means not know
 starts no image or file maker. Absent means false, so an older publisher changes nothing.
 `InternalSubscriptionStatus` (2026-12-25): `cancelAtPeriodEnd` (the customer cancelled), `currentPeriodEnd` (the paid
 end, without grace) and `gatewayRenews` (the gateway may still collect).
+`PaygSurface.RESEARCH`: one web search or page read, held from bought credit only past the monthly money limit.

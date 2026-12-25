@@ -5659,6 +5659,7 @@ export type TranslationDictionary = {
         HIGHLIGHT_STUDIO: string;
         HIGHLIGHT_MODELS: string;
         DEEP_RESEARCH: string;
+        RESEARCH: string;
         VISION_HELPER: string;
         TTS: string;
       };

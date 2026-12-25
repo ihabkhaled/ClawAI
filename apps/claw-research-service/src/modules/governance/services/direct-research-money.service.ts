@@ -66,14 +66,15 @@ export class DirectResearchMoneyService {
     try {
       const totals = await this.spend.totalsFor(scope.tally);
       void this.spend.addToDayRow(scope.userId, totals);
-      if (totals.costMicroUsd <= 0) return;
+      const unpaid = totals.costMicroUsd - (scope.paidMicroUsd ?? 0);
+      if (unpaid <= 0) return;
       const record: PaygPlatformCostInput = {
         userId: scope.userId,
         requestId: `research:direct:${randomUUID()}`,
         provider: 'RESEARCH',
         model: totals.searchCalls > 0 ? 'web-search' : 'page-read',
         surface: PaygSurface.CHAT,
-        costMicroUsd: totals.costMicroUsd,
+        costMicroUsd: unpaid,
         occurredAt: new Date(),
       };
       let sent = await this.payg.recordPlatformCost(record);

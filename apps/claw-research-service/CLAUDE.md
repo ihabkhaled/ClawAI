@@ -985,3 +985,10 @@ detail in the [service guide](../../docs/04-backend/service-guide-research.md)).
 - The job's cost cap comes from auth's admission (`maxCostMicroUsd`), then the bounds row; `effectiveCaps` in `deep-job-admission.utility.ts` is the one place. A budget purchase is the page or internal start body field `budgetMicroUsd` (a positive integer), consent is `confirmedPriceMicroUsd === budgetMicroUsd`, and `BUDGET_OUT_OF_RANGE` maps to 400.
 - `DeepJobSettlementService` sends `spentMicroUsd: job.costMicroUsd` on CONSUME and nothing on RELEASE.
 - A job that reaches its cost cap is COMPLETED with the report written from what it found (`deep-job-cost-cap.spec.ts`); it is FAILED only when nothing was found. Do not turn COST_CAP into a failure reason.
+
+## Money per search and page read
+
+- Every network call goes through `ResearchUsageService.reserve`/`settle`, which also takes the money
+  (`ResearchCallMoneyService`, surface `RESEARCH`). A new paid vendor path must go through it.
+- `runOnJobBudget(userId, work, included)`: pass `included` only for a plan-count job; a bought job is already paid.
+- A price of 0 asks nothing. A missing price is sent as `RESEARCH_UNPRICED_MODEL` and refused past the limit.

@@ -570,6 +570,7 @@ export class SearchExecutionService {
           provider.kind,
           provider.costMicroUsdPerCall ?? null,
         ),
+      { kind: provider.kind, costMicroUsdPerCall: provider.costMicroUsdPerCall },
     );
   }
 

@@ -105,11 +105,10 @@ export enum PaygSurface {
    * eligible.
    */
   DEEP_RESEARCH = 'DEEP_RESEARCH',
+  /**
+   * One web search or page read at its vendor price, held from BOUGHT credit only once the plan's
+   * monthly money limit is reached. Below the limit nothing is held: the plan covers it and the cost
+   * counts toward the limit. A fixed price (research-service states it).
+   */
+  RESEARCH = 'RESEARCH',
 }
-
-// Deliberately NOT a member: RESEARCH. Ordinary research enrichment reaches search SaaS
-// (Brave, Exa, Tavily, ...), never a paid model, and is metered separately
-// through FeatureUsageRecord's WEB_SEARCH / WEB_FETCH / WEB_EXTRACT allowances.
-// A member with no producer is worse than an absent one - it makes the enum
-// claim a spend path the system does not actually attribute, and it defeats the
-// exhaustiveness test that stops a NEW paid surface from shipping anonymously.

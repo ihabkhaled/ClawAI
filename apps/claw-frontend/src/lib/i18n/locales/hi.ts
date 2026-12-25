@@ -5714,6 +5714,7 @@ export const hi: TranslationDictionary = {
         HIGHLIGHT_STUDIO: 'Highlight Studio (प्रोसेसिंग और रेंडरिंग)',
         HIGHLIGHT_MODELS: 'Highlight Studio (आपके चुने हुए मॉडल)',
         DEEP_RESEARCH: 'गहन शोध',
+        RESEARCH: 'वेब खोज और पेज पढ़ना',
         VISION_HELPER: 'छवि विवरण सहायक',
         THREADS: 'थ्रेड्स पोस्ट',
         TTS: 'पढ़कर सुनाना (टेक्स्ट-टू-स्पीच)',

@@ -95,6 +95,8 @@ export type SpendScope = {
   tally: SpendUnit[];
   /** Set once the run's row is totalled: a later unit goes to the user's day row instead. */
   closed: boolean;
+  /** Paid from bought credit by its own hold: left out of the cost recorded toward the money limit. */
+  paidMicroUsd?: number;
 };
 
 export type SpendTotals = {

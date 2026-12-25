@@ -116,11 +116,13 @@ export const CREDIT_TTS_CHARACTERS_MAX = 100_000;
  * Studio's own work (source minutes, rendered clips), priced by live-service's versioned policy.
  * HIGHLIGHT_MODELS is NOT here: the user's picked models are priced per token like chat.
  * DEEP_RESEARCH is one job above the plan's monthly count, at an admin price (ADR-307).
+ * RESEARCH is one search or page read, held only past the monthly money limit.
  */
 export const FIXED_PRICE_SURFACES: readonly PaygSurface[] = Object.freeze([
   PaygSurface.LIVE_INTELLIGENCE,
   PaygSurface.HIGHLIGHT_STUDIO,
   PaygSurface.DEEP_RESEARCH,
+  PaygSurface.RESEARCH,
 ]);
 /** $100 in micro-USD: far above one 60-second Live block or one 10-minute analysis block. */
 export const CREDIT_FIXED_COST_MICRO_USD_MAX = 100_000_000;

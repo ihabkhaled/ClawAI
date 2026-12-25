@@ -200,6 +200,21 @@ the old one: wait for the next month or move to a larger plan. The Free plan may
 | Only the plan grant is left             | Refused                                                                                              |
 | Credit billing switched off (all users) | Refused, bought credit or not: nothing can be charged                                                |
 
+#### Web searches and page reads (2026-12-25)
+
+The same rule, per network call: asked again on every search and page read, in direct search, chat research and an
+included Deep research job. A bought Deep research job is already paid and holds nothing.
+
+| Case                                 | What happens                                                                  |
+| ------------------------------------ | ----------------------------------------------------------------------------- |
+| Under the money limit                | Nothing is held: the plan covers it                                           |
+| Past it, bought credit covers it     | The vendor price is held from bought credit, charged on delivery, else freed  |
+| Past it, no bought credit for it     | That call is not sent; the answer is written without it                       |
+| Past it, credit billing switched off | Refused                                                                       |
+| SearXNG or Ollama web, no price      | Counts as priced 0                                                            |
+| Vendor priced 0                      | Continues, takes nothing                                                      |
+| Vendor with no stored price, past it | Refused: credit cannot pay an unknown price. Logged, so the price gets stored |
+
 ### Pilot users, tool fees and unheld costs (2026-12-25)
 
 | Point                    | Rule                                                                                                                                                                                                                    |

@@ -6,11 +6,25 @@ import { AsyncLocalStorage } from 'node:async_hooks';
  * read allowance (ADR-307). Only the job worker enters this scope, for its owner. Nothing else does, so an
  * ordinary chat or API research call never sees it, and a call for any other user is not covered by it.
  */
-const scope = new AsyncLocalStorage<{ readonly userId: string }>();
+const scope = new AsyncLocalStorage<{ readonly userId: string; readonly included: boolean }>();
 
-/** Runs `work` so that this owner's metered calls inside it are the job's, not the allowance's. */
-export function runOnJobBudget<T>(userId: string, work: () => Promise<T>): Promise<T> {
-  return scope.run({ userId }, work);
+/**
+ * Runs `work` so that this owner's metered calls inside it are the job's, not the allowance's.
+ * `included` is a job from the plan's monthly count: nobody paid money for it, so each call is still asked
+ * whether the owner's money limit allows it. A bought job was paid when it started.
+ */
+export function runOnJobBudget<T>(
+  userId: string,
+  work: () => Promise<T>,
+  included = false,
+): Promise<T> {
+  return scope.run({ userId, included }, work);
+}
+
+/** True inside a job whose searches are already paid for. */
+export function isPaidByJob(userId: string): boolean {
+  const job = scope.getStore();
+  return job?.userId === userId && !job.included;
 }
 
 /** True only inside `runOnJobBudget` for exactly this user. */

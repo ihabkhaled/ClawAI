@@ -7,6 +7,7 @@ import { ResearchCostEntryRepository } from './repositories/research-cost-entry.
 import { ResearchGovernanceConfigRepository } from './repositories/research-governance-config.repository';
 import { ResearchPlanLimitRepository } from './repositories/research-plan-limit.repository';
 import { DirectResearchMoneyService } from './services/direct-research-money.service';
+import { ResearchCallMoneyService } from './services/research-call-money.service';
 import { ResearchAdmissionService } from './services/research-admission.service';
 import { ResearchGovernanceBootstrapService } from './services/research-governance-bootstrap.service';
 import { ResearchGovernanceSettingsService } from './services/research-governance-settings.service';
@@ -29,6 +30,7 @@ import { ResearchSpendService } from './services/research-spend.service';
         }),
     },
     DirectResearchMoneyService,
+    ResearchCallMoneyService,
     ResearchCostEntryRepository,
     ResearchGovernanceConfigRepository,
     ResearchPlanLimitRepository,
@@ -40,6 +42,7 @@ import { ResearchSpendService } from './services/research-spend.service';
   ],
   exports: [
     DirectResearchMoneyService,
+    ResearchCallMoneyService,
     ResearchCostEntryRepository,
     ResearchGovernanceSettingsService,
     ResearchSpendService,

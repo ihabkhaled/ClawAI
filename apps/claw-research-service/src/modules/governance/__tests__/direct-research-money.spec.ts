@@ -87,4 +87,13 @@ describe('money for a direct search or page read', () => {
     const [first, second] = payg.recordPlatformCost.mock.calls;
     expect(second?.[0]).toEqual(first?.[0]);
   });
+
+  it('leaves out of the record what bought credit already paid', async () => {
+    await money.run('u1', async () => {
+      await read(2);
+      spend.notePaid('u1', 700);
+    });
+    await vi.waitFor(() => expect(payg.recordPlatformCost).toHaveBeenCalledTimes(1));
+    expect(payg.recordPlatformCost.mock.calls[0]?.[0]).toMatchObject({ costMicroUsd: 700 });
+  });
 });

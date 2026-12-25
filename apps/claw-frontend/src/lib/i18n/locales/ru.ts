@@ -5893,6 +5893,7 @@ export const ru: TranslationDictionary = {
         HIGHLIGHT_STUDIO: 'Highlight Studio (обработка и рендеринг)',
         HIGHLIGHT_MODELS: 'Highlight Studio (выбранные модели)',
         DEEP_RESEARCH: 'Глубокое исследование',
+        RESEARCH: 'Веб-поиск и чтение страниц',
         VISION_HELPER: 'Помощник описания изображений',
         THREADS: 'Публикации Threads',
         TTS: 'Чтение вслух (синтез речи)',

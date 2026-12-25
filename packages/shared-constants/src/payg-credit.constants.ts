@@ -180,3 +180,9 @@ export const ADMIN_CREDIT_API_BASE = '/admin/credit';
 /** Ledger page size for the account UI. Bounded so a heavy user cannot pull a year in one request. */
 export const CREDIT_LEDGER_PAGE_SIZE = 25;
 export const CREDIT_LEDGER_MAX_PAGE_SIZE = 100;
+
+/**
+ * The ledger model name research-service sends for a search vendor with no stored price. Nothing can be
+ * held for it, so past the plan's monthly money limit auth-service refuses it.
+ */
+export const RESEARCH_UNPRICED_MODEL = 'unpriced-search';

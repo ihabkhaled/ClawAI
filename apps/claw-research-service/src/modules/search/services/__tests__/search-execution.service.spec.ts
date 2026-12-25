@@ -423,8 +423,18 @@ describe('SearchExecutionService', () => {
     expect(result.results[0]?.score).toBe(0.42);
     expect(result.results[0]?.providers).toBeUndefined();
     expect(recordUsage.mock.calls).toEqual([
-      ['user-1', 'WEB_SEARCH', 'run-1:provider-brave:1'],
-      ['user-1', 'WEB_SEARCH', 'run-1:provider-brave:2'],
+      [
+        'user-1',
+        'WEB_SEARCH',
+        'run-1:provider-brave:1',
+        expect.objectContaining({ kind: 'BRAVE' }),
+      ],
+      [
+        'user-1',
+        'WEB_SEARCH',
+        'run-1:provider-brave:2',
+        expect.objectContaining({ kind: 'BRAVE' }),
+      ],
     ]);
   });
 

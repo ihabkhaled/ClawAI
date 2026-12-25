@@ -5935,6 +5935,7 @@ export const it: TranslationDictionary = {
         HIGHLIGHT_STUDIO: 'Highlight Studio (elaborazione e rendering)',
         HIGHLIGHT_MODELS: 'Highlight Studio (modelli scelti)',
         DEEP_RESEARCH: 'Ricerca approfondita',
+        RESEARCH: 'Ricerca web e lettura di pagine',
         VISION_HELPER: 'Assistente descrizione immagini',
         THREADS: 'Pubblicazioni Threads',
         TTS: 'Lettura ad alta voce (sintesi vocale)',

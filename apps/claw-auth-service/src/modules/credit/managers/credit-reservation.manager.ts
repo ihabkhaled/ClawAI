@@ -1,13 +1,14 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { CachedSettingsReader } from '@claw/shared-settings';
-import { PAYG_MIN_VIABLE_OUTPUT_TOKENS } from '@claw/shared-constants';
+import { PAYG_MIN_VIABLE_OUTPUT_TOKENS, RESEARCH_UNPRICED_MODEL } from '@claw/shared-constants';
 import {
   BillingErrorCode,
   type ModelCostRates,
   PaygBillingMode,
   type PaygFinalizeOutcome,
   type PaygReservationOutcome,
+  PaygSurface,
   type RawTokenBreakdown,
   TokenUsageSource,
   UserRole,
@@ -774,6 +775,12 @@ export class CreditReservationManager {
     input: CreditReserveInput,
     fixedCostMicroUsd: number,
   ): Promise<PaygReservationOutcome> {
+    if (input.surface === PaygSurface.RESEARCH) {
+      const unheld = await this.researchWithoutHold(input, fixedCostMicroUsd);
+      if (unheld !== null) {
+        return unheld;
+      }
+    }
     if (!(await isCreditChargingOn(this.settings, input.userId))) {
       // The money limit is not read here: the unit may belong to a running job, which must not be cut off for
       // money nobody is charged. A caller that wants the limit asks `may-start` before the job.
@@ -820,6 +827,38 @@ export class CreditReservationManager {
       { maxOutputTokens: input.requestedMaxOutputTokens, clamped: false },
       pastLimit,
     );
+  }
+
+  /**
+   * A search or page read is held only once the monthly money limit is reached: below it the plan covers
+   * it. `null` means take the hold. A vendor priced 0 takes nothing; one with no stored price cannot be
+   * paid from credit, so past the limit it is refused, as is any search while nobody is charged credit.
+   */
+  private async researchWithoutHold(
+    input: CreditReserveInput,
+    priceMicroUsd: number,
+  ): Promise<PaygReservationOutcome | null> {
+    const unpriced = input.model === RESEARCH_UNPRICED_MODEL;
+    const unheld: PaygReservationOutcome = {
+      metered: false,
+      reason: 'NOT_PAYG',
+      maxOutputTokens: input.requestedMaxOutputTokens,
+    };
+    if (priceMicroUsd === 0 && !unpriced) {
+      return unheld;
+    }
+    const user = await this.users.findUserById(input.userId);
+    if (user !== null && user.role === UserRole.ADMIN) {
+      return { ...unheld, reason: 'ADMIN_BYPASS' };
+    }
+    if (!(await this.planCeiling.isReached(input.userId, input.provider, input.surface))) {
+      return unheld;
+    }
+    if (unpriced || !(await isCreditChargingOn(this.settings, input.userId))) {
+      this.logger.warn(`reserveFixedPrice: ${input.model} refused past the money limit`);
+      throw this.planCeiling.refusal(input.userId);
+    }
+    return null;
   }
 
   /**

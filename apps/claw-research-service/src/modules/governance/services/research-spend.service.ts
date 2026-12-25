@@ -77,6 +77,14 @@ export class ResearchSpendService {
     this.add(userId, { kind, units: 0, providerKind, costMicroUsd });
   }
 
+  /** A call of the running request that was paid from the user's credit. */
+  notePaid(userId: string, costMicroUsd: number): void {
+    const active = this.scope.getStore();
+    if (active?.userId === userId && !active.closed) {
+      active.paidMicroUsd = (active.paidMicroUsd ?? 0) + costMicroUsd;
+    }
+  }
+
   /** One speech-to-text job: the seconds read and what the provider billed the platform. */
   recordMedia(userId: string, seconds: number, costMicroUsd: number): void {
     this.add(userId, {

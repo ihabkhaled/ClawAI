@@ -5843,6 +5843,7 @@ export const ja: TranslationDictionary = {
         HIGHLIGHT_STUDIO: 'Highlight Studio（処理とレンダリング）',
         HIGHLIGHT_MODELS: 'Highlight Studio（選択したモデル）',
         DEEP_RESEARCH: 'ディープリサーチ',
+        RESEARCH: 'ウェブ検索とページ読み取り',
         VISION_HELPER: '画像説明ヘルパー',
         THREADS: 'Threads の投稿',
         TTS: '読み上げ（音声合成）',

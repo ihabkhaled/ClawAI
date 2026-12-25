@@ -1180,3 +1180,8 @@ written before the send. See the section in `docs/04-backend/service-guide-auth.
 
 The price change status answer also carries `lastRun` (kept in Redis; losing it loses nothing). Calls to
 payment-service carry `/api/v1` in the path constant, never in `PAYMENT_SERVICE_URL`.
+
+## Search holds (surface `RESEARCH`)
+
+`reserveFixedPrice` holds a `RESEARCH` unit only past the monthly money limit (bought credit only); see
+`researchWithoutHold` and the service guide. Keep `CreditPlanCeilingService.isReached` the one predicate.

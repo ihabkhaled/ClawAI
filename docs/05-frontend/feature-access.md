@@ -164,3 +164,5 @@ A failed attachment whose `extractionError` is `PLAN_TRIAL_EXPIRED` shows the tr
 
 The credit purchase dialog warns an account whose free trial has ended (`billing.credit.trialEnded`). It warns and does
 not refuse: the price route has no user, and the warning needs only the plan the page already reads.
+The billing page's spend list names surface `RESEARCH` "Web search and page reading"
+(`billing.credit.surface.RESEARCH`, 13 languages): searches paid from bought credit past the monthly limit.

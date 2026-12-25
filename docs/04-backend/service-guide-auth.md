@@ -1800,3 +1800,14 @@ Runbook: [runbook-price-change-notice.md](../11-runbooks/runbook-price-change-no
 `GET /internal/users/:id/entitlements?creditPays=true` answers an ended trial when charging is on and bought credit is
 left; without the flag it still refuses. At the credit reserve every metered call of an ended trial is held on bought
 credit only, and a call with no published price is refused. With charging off the reserve treats it like any account. A caller sends the flag only when it reserves every paid step.
+
+## Search and page read holds (`PaygSurface.RESEARCH`)
+
+`/internal/credit/reserve` with surface `RESEARCH` is a fixed price stated by research-service (provider `RESEARCH`),
+settled and released like every fixed price. It holds only past the plan's monthly money limit, from bought credit:
+
+- price 0, or under the limit: `{ metered: false, reason: 'NOT_PAYG' }`; administrator: `ADMIN_BYPASS`;
+- past the limit: the hold, or 402 (`PROVIDER_COST_BUDGET_EXCEEDED`) with too little bought credit or charging off;
+- model `unpriced-search` (`RESEARCH_UNPRICED_MODEL`): refused past the limit, unheld under it.
+
+auth-service must be live before research-service sends this surface: an older one refuses the value.

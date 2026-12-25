@@ -5803,6 +5803,7 @@ export const en: TranslationDictionary = {
         HIGHLIGHT_STUDIO: 'Highlight Studio (processing and rendering)',
         HIGHLIGHT_MODELS: 'Highlight Studio (your chosen models)',
         DEEP_RESEARCH: 'Deep research',
+        RESEARCH: 'Web search and page reading',
         VISION_HELPER: 'Image description helper',
         THREADS: 'Threads',
         TTS: 'Read aloud (text-to-speech)',

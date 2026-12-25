@@ -32,7 +32,7 @@ import { DeepWorkerLimitsService } from '../services/deep-worker-limits.service'
 import { DeepJobFinalizeManager } from './deep-job-finalize.manager';
 import { DeepJobHandoverManager } from './deep-job-handover.manager';
 import { DeepJobSliceManager } from './deep-job-slice.manager';
-import type { ResearchJob } from '../../../generated/prisma';
+import { type ResearchJob, ResearchJobBilling } from '../../../generated/prisma';
 import type { DeepJobSliceContext, DeepWorkerLimits } from '../types/deep-research.types';
 
 /**
@@ -273,8 +273,10 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
     limits: DeepWorkerLimits,
     prices: DeepJobSliceContext['prices'],
   ): ReturnType<DeepJobSliceManager['run']> {
-    return runOnJobBudget(job.userId, () =>
-      this.slices.run({ job, leaseToken, settings, limits, prices, startedAt: Date.now() }),
+    return runOnJobBudget(
+      job.userId,
+      () => this.slices.run({ job, leaseToken, settings, limits, prices, startedAt: Date.now() }),
+      job.billing === ResearchJobBilling.INCLUDED,
     );
   }
 

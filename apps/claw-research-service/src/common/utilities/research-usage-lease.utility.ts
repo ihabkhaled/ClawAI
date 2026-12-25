@@ -1,7 +1,7 @@
 import type { FeatureSettlementOutcome } from '@claw/shared-entitlements';
 
 import type { ResearchUsageService } from '../services/research-usage.service';
-import type { ReservedResearchFeature } from '../types/research-usage.types';
+import type { ResearchCallPrice, ReservedResearchFeature } from '../types/research-usage.types';
 
 /**
  * The units ONE provider or platform call holds: one per network request, all
@@ -21,13 +21,20 @@ export class ResearchUsageLease {
     private readonly requestIdPrefix: string,
     /** Told how many units were consumed (the research cost ledger, plan B8). */
     private readonly onConsumed?: (units: number) => void,
+    /** The vendor row a search goes to, for the money held on each request. */
+    private readonly provider?: ResearchCallPrice,
   ) {}
 
   /** Call right before a network request. Answers its request id; throws the plan refusal. */
   async take(): Promise<string> {
     this.requested += 1;
     const requestId = `${this.requestIdPrefix}:${String(this.requested)}`;
-    const reservationId = await this.usage.reserve(this.userId, this.feature, requestId);
+    const reservationId = await this.usage.reserve(
+      this.userId,
+      this.feature,
+      requestId,
+      this.provider,
+    );
     if (this.closed) {
       await this.usage.settle(reservationId, 'RELEASE');
       throw new Error('research.usage.call_already_settled');

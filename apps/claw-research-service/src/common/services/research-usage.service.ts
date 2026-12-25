@@ -5,13 +5,18 @@ import {
   type FeatureSettlementOutcome,
 } from '@claw/shared-entitlements';
 
+import { ResearchCallMoneyService } from '../../modules/governance/services/research-call-money.service';
 import { RESEARCH_USAGE_SETTLE_WAIT_MS } from '../constants/research-run-budget.constants';
 import { ResearchErrorCode } from '../enums/research-error-code.enum';
 import { BusinessException } from '../errors/business.exception';
 import { featureReservationSchema } from '../schemas/feature-reservation.schema';
-import type { ReservedResearchFeature } from '../types/research-usage.types';
+import type {
+  ResearchCallHold,
+  ResearchCallPrice,
+  ReservedResearchFeature,
+} from '../types/research-usage.types';
 import { researchAllowanceRefusal } from '../utilities/research-allowance.utility';
-import { isOnJobBudget } from '../utilities/deep-job-budget-scope.utility';
+import { isOnJobBudget, isPaidByJob } from '../utilities/deep-job-budget-scope.utility';
 import { trialRefusal } from '../utilities/trial-refusal.utility';
 import { waitAtMost } from '../utilities/wait-at-most.utility';
 
@@ -19,7 +24,49 @@ import { waitAtMost } from '../utilities/wait-at-most.utility';
 export class ResearchUsageService {
   private readonly logger = new Logger(ResearchUsageService.name);
 
-  constructor(@Inject(ENTITLEMENTS_ADAPTER) private readonly entitlements: EntitlementsAdapter) {}
+  /** Money holds waiting for their call to end, by the token `reserve` answered. */
+  private readonly held = new Map<string, ResearchCallHold>();
+
+  constructor(
+    @Inject(ENTITLEMENTS_ADAPTER) private readonly entitlements: EntitlementsAdapter,
+    private readonly money?: ResearchCallMoneyService,
+  ) {}
+
+  /**
+   * Before one search or page read: the plan's allowance unit, then its money. Answers the token to
+   * settle with, or null when nothing was taken. A money refusal gives the unit back and is thrown.
+   */
+  async reserve(
+    userId: string,
+    feature: ReservedResearchFeature,
+    requestId: string,
+    provider?: ResearchCallPrice,
+  ): Promise<string | null> {
+    if (isPaidByJob(userId)) {
+      // A bought Deep research job was paid from credit when it started (ADR-311).
+      return null;
+    }
+    const unit = await this.reserveUnit(userId, feature, requestId);
+    const hold = await this.holdMoney(unit, () =>
+      this.money?.hold(userId, feature, requestId, provider),
+    );
+    if (hold === null) return unit;
+    const token = unit ?? `money:${requestId}`;
+    this.held.set(token, hold);
+    return token;
+  }
+
+  private async holdMoney(
+    unit: string | null,
+    take: () => Promise<ResearchCallHold | null> | undefined,
+  ): Promise<ResearchCallHold | null> {
+    try {
+      return (await take()) ?? null;
+    } catch (error) {
+      await this.settle(unit, 'RELEASE');
+      throw error;
+    }
+  }
 
   /**
    * Holds one unit of the plan's allowance BEFORE the work. Throws the plan
@@ -28,13 +75,13 @@ export class ResearchUsageService {
    * limit is a business rule, so the work runs, ADR-110). An answer that cannot
    * be read is not a yes.
    */
-  async reserve(
+  private async reserveUnit(
     userId: string,
     feature: ReservedResearchFeature,
     requestId: string,
   ): Promise<string | null> {
     if (isOnJobBudget(userId)) {
-      // A Deep research job spends its own budget (ADR-307): nothing is held, so nothing is settled.
+      // An included Deep research job uses its own caps, not the allowance (ADR-307); its money is still asked.
       return null;
     }
     let answer: unknown;
@@ -76,7 +123,16 @@ export class ResearchUsageService {
     if (reservationId === null) {
       return;
     }
-    await waitAtMost(this.deliverSettlement(reservationId, outcome), RESEARCH_USAGE_SETTLE_WAIT_MS);
+    await waitAtMost(this.settleBoth(reservationId, outcome), RESEARCH_USAGE_SETTLE_WAIT_MS);
+  }
+
+  private async settleBoth(token: string, outcome: FeatureSettlementOutcome): Promise<void> {
+    const hold = this.held.get(token);
+    this.held.delete(token);
+    await Promise.all([
+      hold === undefined ? undefined : this.money?.settle(hold, outcome === 'CONSUME'),
+      token.startsWith('money:') ? undefined : this.deliverSettlement(token, outcome),
+    ]);
   }
 
   private async deliverSettlement(

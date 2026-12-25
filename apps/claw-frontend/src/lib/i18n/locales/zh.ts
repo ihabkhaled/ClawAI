@@ -5587,6 +5587,7 @@ export const zh: TranslationDictionary = {
         HIGHLIGHT_STUDIO: 'Highlight Studio（处理与渲染）',
         HIGHLIGHT_MODELS: 'Highlight Studio（所选模型）',
         DEEP_RESEARCH: '深度研究',
+        RESEARCH: '网页搜索和页面读取',
         VISION_HELPER: '图像描述助手',
         THREADS: 'Threads 文章',
         TTS: '朗读（文本转语音）',

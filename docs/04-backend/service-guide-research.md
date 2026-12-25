@@ -1718,3 +1718,17 @@ It is switched on in production since 2026-12-22 (500 sites a night). The shippe
 - `POST /research/search` and `POST /research/fetch` check the research allowance per network call, then the monthly money limit (auth `may-start`, before any vendor call): 402 `PROVIDER_COST_BUDGET_EXCEEDED` at the limit, 503 when auth cannot answer (`DirectResearchMoneyService`).
 - A priced vendor fee of such a request is reported to auth (`platform-cost`) as the user's cost. Chat's own web search uses these two routes with the user's token, so its fee is counted here.
 - An account that chat refuses for an ended or unused trial is refused new search, fetch and crawl too, with the same code and message. Saved results stay readable.
+
+## Money for one search or page read
+
+`ResearchCallMoneyService` runs on every network call, from `ResearchUsageService.reserve` and `settle`: price is the
+provider row's `costMicroUsdPerCall`, else `unitCosts.search[kind]` (platform call, page read and extraction use their
+own unit cost). auth-service holds it only past the user's monthly money limit
+([plan allowances](../business/plan-allowances.md)). Charged when the call delivered, released when it did not. What
+was paid this way is left out of the cost `DirectResearchMoneyService` records toward the limit. Inside an included
+Deep research job the call is asked too; inside a bought one it is not. A refused call is skipped like an allowance
+refusal. If auth-service does not answer, a priced call is not sent.
+
+SearXNG (the operator's own machine) and Ollama web search count as price 0 while none is stored. Every other
+vendor with no stored price is refused past the limit: after a release, store prices for SerpAPI, Brave, Serper and
+the other paid rows (seeded with none) in the admin settings.
