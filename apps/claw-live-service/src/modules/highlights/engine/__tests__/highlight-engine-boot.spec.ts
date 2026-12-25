@@ -194,10 +194,13 @@ describe('worker heartbeat file', () => {
     await waitFor(async () => Date.now() - ((await modifiedAt()) ?? 0) < 60_000, 'a fresh beat');
 
     await engine.reconciler.onModuleDestroy();
-    await new Promise((resolve) => setTimeout(resolve, 60));
-    await backdate(stale);
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    expect(Date.now() - ((await modifiedAt()) ?? 0)).toBeGreaterThan(60_000);
+    // A beat that was already being written may still land, late on a busy machine. After that the
+    // file must stay old; a heartbeat that keeps running never passes.
+    await waitFor(async () => {
+      await backdate(stale);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return Date.now() - ((await modifiedAt()) ?? 0) > 60_000;
+    }, 'the beats to stop');
   });
 
   it('logs an unwritable path once, not every beat', async () => {

@@ -1,35 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
-// (portal)/layout.tsx transitively imports the full portal shell (sidebar,
-// topbar, every hook), which is expensive to compile on first import —
-// generous timeouts here are about cold-compile cost, not slow logic.
-const DYNAMIC_IMPORT_TIMEOUT_MS = 60_000;
+// Imported here, not inside a test: compiling the portal shell (sidebar, topbar, every hook) is not
+// what these tests check, and on a busy machine it took longer than any test limit.
+import { metadata as authMetadata } from '@/app/(auth)/layout';
+import { metadata as portalMetadata } from '@/app/(portal)/layout';
+import { metadata as notFoundMetadata } from '@/app/not-found';
 
 describe('private route group metadata', () => {
-  it(
-    '(portal)/layout.tsx exports noindex robots metadata',
-    async () => {
-      const { metadata } = await import('@/app/(portal)/layout');
-      expect(metadata.robots).toMatchObject({ index: false, follow: false });
-    },
-    DYNAMIC_IMPORT_TIMEOUT_MS,
-  );
+  it('(portal)/layout.tsx exports noindex robots metadata', () => {
+    expect(portalMetadata.robots).toMatchObject({ index: false, follow: false });
+  });
 
-  it(
-    '(auth)/layout.tsx exports noindex robots metadata',
-    async () => {
-      const { metadata } = await import('@/app/(auth)/layout');
-      expect(metadata.robots).toMatchObject({ index: false, follow: false });
-    },
-    DYNAMIC_IMPORT_TIMEOUT_MS,
-  );
+  it('(auth)/layout.tsx exports noindex robots metadata', () => {
+    expect(authMetadata.robots).toMatchObject({ index: false, follow: false });
+  });
 
-  it(
-    'not-found.tsx exports noindex robots metadata',
-    async () => {
-      const { metadata } = await import('@/app/not-found');
-      expect(metadata.robots).toMatchObject({ index: false });
-    },
-    DYNAMIC_IMPORT_TIMEOUT_MS,
-  );
+  it('not-found.tsx exports noindex robots metadata', () => {
+    expect(notFoundMetadata.robots).toMatchObject({ index: false });
+  });
 });

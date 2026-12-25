@@ -6,18 +6,19 @@ import { referenceIssues } from '../utilities/reference-check.utility';
 import { syntaxProblem } from '../utilities/syntax-check.utility';
 import type { ProjectLimits } from '../types/project.types';
 import { request } from './project-fixtures';
+import { cpuMs } from '../../../common/utilities/__tests__/cpu-time.fixtures';
 
 // The files an admin may allow go up to 2 MB: the checks must stay near-linear on all of it.
 const SOON_MS = 3000;
 
 describe('a file made to use up the checks', () => {
   it('reads 56,000 imports in one script without growing with the square', () => {
-    const started = performance.now();
+    const started = cpuMs();
 
     const problem = syntaxProblem('a.js', 'import "./x";\n'.repeat(56_000));
 
     expect(problem).toBeNull();
-    expect(performance.now() - started).toBeLessThan(SOON_MS);
+    expect(cpuMs() - started).toBeLessThan(SOON_MS);
   });
 
   it('lists 200,000 addresses of one style rule without overflowing a call', () => {

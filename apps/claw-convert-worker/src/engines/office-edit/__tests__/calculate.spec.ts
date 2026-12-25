@@ -6,6 +6,7 @@ import { EditOpKind } from '../enums/office-edit.enum';
 import { createOfficeEditEngine, officeEditEngine } from '../office-edit.engine';
 import { readPackage, writePackage } from '../utilities/package.utility';
 import { edit, rels, xlsx, zipOf } from './office.fixture';
+import { cpuMs } from '../../../core/__tests__/cpu-time.fixtures';
 
 /** After an edit a formula shows the result Excel would give, or none at all. */
 const NS =
@@ -532,9 +533,9 @@ describe('a workbook that wants too much', () => {
         const text = at === 1 ? cell('A1', 1) : cell(`A${String(at)}`, 'ab'.repeat(200));
         return row(at, text, cell(`B${String(at)}`, 1, formula(at)));
       }).join('');
-      const started = Date.now();
+      const started = cpuMs();
       await editWith({ maxCalculationMs: 200, maxCalculatedFormulas: 5000 }, lines);
-      expect(Date.now() - started).toBeLessThan(15_000);
+      expect(cpuMs() - started).toBeLessThan(15_000);
     },
     20_000,
   );

@@ -27,6 +27,7 @@ import {
 import { parseMarkdownDocument } from '../utilities/markdown-document.utility';
 import { safeSheetName, sheetsFor } from '../utilities/xlsx-workbook.utility';
 import { trimChars, trimEndChars } from '../../../common/utilities/trim-chars.utility';
+import { cpuMs } from '../../../common/utilities/__tests__/cpu-time.fixtures';
 
 // The functions as they were before 2026-11-29, with their regex trims, as the parity oracle.
 function oldPlain(text: string): string {
@@ -166,9 +167,9 @@ describe('name and title trims match the old regexes', () => {
 
 describe('name and title trims stay linear on 200,000 hostile characters', () => {
   const within = (run: () => unknown): void => {
-    const started = performance.now();
+    const started = cpuMs();
     run();
-    expect(performance.now() - started).toBeLessThan(2000);
+    expect(cpuMs() - started).toBeLessThan(2000);
   };
 
   it('a prompt word of dots that does not end in a dot', () => {

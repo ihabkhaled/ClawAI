@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const DYNAMIC_IMPORT_TIMEOUT_MS = 20_000;
+// Not a speed limit. It covers compiling and loading the route's module graph on a busy machine; what the
+// tests prove is the content. The graph is loaded once per file and again only around a swapped constant.
+const DYNAMIC_IMPORT_TIMEOUT_MS = 120_000;
 
 // /llms.txt is a convenience index for an assistant that has landed on the
 // domain. It is generated from the content registry, never hand-maintained, so
@@ -8,9 +10,7 @@ const DYNAMIC_IMPORT_TIMEOUT_MS = 20_000;
 // indexable page, and a deployment that is not the canonical origin publishes
 // nothing at all rather than a map of a site it is not.
 describe('llms.txt', () => {
-  beforeEach(() => {
-    vi.resetModules();
-  });
+  beforeEach(() => {});
 
   afterEach(() => {
     vi.unstubAllEnvs();

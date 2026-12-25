@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LOCALE_REQUEST_HEADER } from '@/constants/locale-routing.constants';
 import { RssFeedKind } from '@/enums/rss-feed-kind.enum';
+import { buildLocalizedRssResponse } from '@/lib/discovery/rss.service';
 
 const { listPublicChatRssEntries, listPublicThreadFeedEntries } = vi.hoisted(() => ({
   listPublicChatRssEntries: vi.fn(),
@@ -37,7 +38,6 @@ describe('buildLocalizedRssResponse failure behavior', () => {
   });
 
   it('keeps topic feeds available without calling the chat service', async () => {
-    const { buildLocalizedRssResponse } = await import('@/lib/discovery/rss.service');
     const response = await buildLocalizedRssResponse(feedRequest(), RssFeedKind.TOPICS);
 
     expect(response.status).toBe(200);
@@ -48,7 +48,6 @@ describe('buildLocalizedRssResponse failure behavior', () => {
 
   it('returns a controlled temporary failure for an unavailable chat-only feed', async () => {
     listPublicChatRssEntries.mockResolvedValue(null);
-    const { buildLocalizedRssResponse } = await import('@/lib/discovery/rss.service');
     const response = await buildLocalizedRssResponse(feedRequest(), RssFeedKind.CHATS);
 
     expect(response.status).toBe(503);
@@ -59,7 +58,6 @@ describe('buildLocalizedRssResponse failure behavior', () => {
 
   it('serves bounded topic content with a short degraded cache for combined feeds', async () => {
     listPublicChatRssEntries.mockResolvedValue(null);
-    const { buildLocalizedRssResponse } = await import('@/lib/discovery/rss.service');
     const response = await buildLocalizedRssResponse(feedRequest(), RssFeedKind.COMBINED);
     const xml = await response.text();
 
@@ -80,7 +78,6 @@ describe('buildLocalizedRssResponse failure behavior', () => {
         updatedAt: new Date(Date.UTC(2026, 0, index + 1)).toISOString(),
       })),
     );
-    const { buildLocalizedRssResponse } = await import('@/lib/discovery/rss.service');
     const response = await buildLocalizedRssResponse(feedRequest(), RssFeedKind.CHATS);
     const xml = await response.text();
 
@@ -93,7 +90,6 @@ describe('buildLocalizedRssResponse failure behavior', () => {
 
   it('honors an exact ETag validator', async () => {
     listPublicChatRssEntries.mockResolvedValue([]);
-    const { buildLocalizedRssResponse } = await import('@/lib/discovery/rss.service');
     const first = await buildLocalizedRssResponse(feedRequest(), RssFeedKind.CHATS);
     const etag = first.headers.get('etag');
     expect(etag).not.toBeNull();
@@ -120,7 +116,6 @@ describe('buildLocalizedRssResponse failure behavior', () => {
         publishedAt: '2026-10-05T12:00:00.000Z',
       },
     ]);
-    const { buildLocalizedRssResponse } = await import('@/lib/discovery/rss.service');
     const response = await buildLocalizedRssResponse(feedRequest(), RssFeedKind.TOPICS);
     const xml = await response.text();
 

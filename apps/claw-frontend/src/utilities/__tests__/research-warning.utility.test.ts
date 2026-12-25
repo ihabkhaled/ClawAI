@@ -9,6 +9,8 @@ import {
   describeResearchWarnings,
 } from '@/utilities/research-warning.utility';
 
+import { cpuMs } from './cpu-time.fixtures';
+
 const t = (key: string, params?: Record<string, string | number>): string =>
   params === undefined ? key : `${key}${JSON.stringify(params)}`;
 
@@ -249,9 +251,9 @@ describe('describeResearchWarning', () => {
 
   it('stays fast on a very long hostile text', () => {
     const hostile = `Fetch failed for ${'a:'.repeat(100_000)} ${'HTTP '.repeat(20_000)}`;
-    const started = performance.now();
+    const started = cpuMs();
     describeResearchWarning(hostile, t);
-    expect(performance.now() - started).toBeLessThan(500);
+    expect(cpuMs() - started).toBeLessThan(500);
   });
 
   it('has a sentence for every research-service error code', () => {

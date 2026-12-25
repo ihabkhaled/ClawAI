@@ -7,6 +7,8 @@ import {
   tokenizeMentions,
 } from '@/utilities/thread-mention.utility';
 
+import { cpuMs } from './cpu-time.fixtures';
+
 /** Kind and value only; `start` is exercised by the key test below. */
 function parts(content: string): Array<{ kind: ThreadMentionTokenKind; value: string }> {
   return tokenizeMentions(content).map(({ kind, value }) => ({ kind, value }));
@@ -61,9 +63,9 @@ describe('tokenizeMentions', () => {
   });
 
   it('finishes quickly on adversarial repetition', () => {
-    const started = Date.now();
+    const started = cpuMs();
     parts(`${'@a'.repeat(50_000)} @${'.'.repeat(50_000)}`);
-    expect(Date.now() - started).toBeLessThan(2000);
+    expect(cpuMs() - started).toBeLessThan(2000);
   });
 
   it('gives every part a distinct start for use as a key', () => {

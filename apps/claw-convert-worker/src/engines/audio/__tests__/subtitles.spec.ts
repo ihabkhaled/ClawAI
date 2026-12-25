@@ -5,6 +5,7 @@ import { FileEngineId, FileErrorCode, FileFormat } from '@claw/shared-types';
 import { testJob } from '../../../core/testing/job.fixture';
 import { audioEngine } from '../audio.engine';
 import { parseClock, parseCues } from '../subtitle-parse.utility';
+import { cpuMs } from '../../../core/__tests__/cpu-time.fixtures';
 
 const disposers: (() => Promise<void>)[] = [];
 
@@ -117,14 +118,14 @@ describe('subtitles', () => {
   });
 
   it('stays quick on a transcript with one stamp and very many lines', () => {
-    const started = Date.now();
+    const started = cpuMs();
     const cues = parseCues(`[00:01]\n${'bc\n'.repeat(300_000)}`, FileFormat.TXT, 4);
     expect(cues?.map(({ text }) => text.length)).toEqual([899_999]);
-    expect(Date.now() - started).toBeLessThan(2000);
+    expect(cpuMs() - started).toBeLessThan(2000);
   });
 
   it('stays quick on a hostile line', () => {
-    const started = Date.now();
+    const started = cpuMs();
     expect(parseCues(`[${'1:'.repeat(200_000)}`, FileFormat.TXT, 4)).toBeNull();
     expect(parseClock('1'.repeat(200_000))).toBeNull();
     for (const part of ['<', '<font ', '{\\', '&a', '<a']) {
@@ -132,6 +133,6 @@ describe('subtitles', () => {
       expect(parseCues(cue, FileFormat.VTT, 4)).toHaveLength(1);
       expect(parseCues(cue, FileFormat.SRT, 4)).toHaveLength(1);
     }
-    expect(Date.now() - started).toBeLessThan(2000);
+    expect(cpuMs() - started).toBeLessThan(2000);
   });
 });

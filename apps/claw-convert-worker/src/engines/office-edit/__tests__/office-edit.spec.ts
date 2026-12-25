@@ -8,6 +8,7 @@ import { EditOpKind, EditReason } from '../enums/office-edit.enum';
 import { officeEditTranslations } from '../office-edit-translations';
 import { officeEditEngine } from '../office-edit.engine';
 import { docx, edit, pptx, rels, run, wordsOf, xlsx, zipOf } from './office.fixture';
+import { cpuMs } from '../../../core/__tests__/cpu-time.fixtures';
 
 const disposers: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -318,9 +319,9 @@ describe('spreadsheets', () => {
     });
 
     it('does not hang on a formula no program would write', async () => {
-      const started = Date.now();
+      const started = cpuMs();
       expect(await append(summary(`${'a'.repeat(400_000)}:1`))).toMatchObject(refused);
-      expect(Date.now() - started).toBeLessThan(5000);
+      expect(cpuMs() - started).toBeLessThan(5000);
     });
   });
 

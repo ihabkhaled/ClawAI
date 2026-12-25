@@ -31,6 +31,8 @@ function provider(count: number): PublicCatalogProvider {
   return { provider: 'OPENAI', displayName: 'OpenAI', modelCount: count, models };
 }
 
+const LAZY_DIALOG_TIMEOUT_MS = 30_000;
+
 describe('ModelFamilyCard', () => {
   it('opens the full model list, not just the six-name sample', async () => {
     // The card shows a sample. A visitor's actual question is "is MY model on
@@ -43,11 +45,12 @@ describe('ModelFamilyCard', () => {
 
     await user.click(screen.getByRole('button', { name: /showAllModels/u }));
 
-    const dialog = await screen.findByRole('dialog');
+    // The dialog code is fetched on the click, so the first run also compiles it.
+    const dialog = await screen.findByRole('dialog', {}, { timeout: LAZY_DIALOG_TIMEOUT_MS });
     for (let i = 1; i <= 9; i += 1) {
       expect(within(dialog).getByText(`Model ${i}`)).toBeInTheDocument();
     }
-  });
+  }, 60_000);
 
   it('counts every model in the button label, not the visible sample', async () => {
     render(<ModelFamilyCard provider={provider(42)} />);

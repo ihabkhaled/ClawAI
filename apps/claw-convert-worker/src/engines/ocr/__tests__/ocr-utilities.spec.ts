@@ -10,6 +10,7 @@ import { buildTable } from '../ocr-table.utility';
 import { cleanText, isRightToLeft } from '../ocr-text.utility';
 import { meanConfidence, parseTsv } from '../ocr-tsv.utility';
 import { tsvOf } from './fake-tools';
+import { cpuMs } from '../../../core/__tests__/cpu-time.fixtures';
 
 const word = (text: string, left: number, top: number) => ({
   text,
@@ -32,10 +33,10 @@ describe('ocr text', () => {
   it('drops blanks at the end of a line, and stays quick on very many inside one', () => {
     expect(cleanText('a \t \nb  c  ')).toBe('a\nb  c');
     const long = `a\u202A${' '.repeat(200_000)}b`;
-    const started = Date.now();
+    const started = cpuMs();
     expect(cleanText(long)).toBe(long);
     expect(readingOrder(long)).toBe(long.replace('\u202A', ''));
-    expect(Date.now() - started).toBeLessThan(4000);
+    expect(cpuMs() - started).toBeLessThan(4000);
   });
 
   it('knows right-to-left text', () => {
@@ -134,9 +135,9 @@ describe('ocr table and limits', () => {
         (Math.floor((index % width) / 8) + Math.floor(index / width / 8)) % 2 === 0 ? 90 : 220,
       ),
     );
-    const started = Date.now();
+    const started = cpuMs();
     cleanPaper({ data, width, height: width });
-    expect(Date.now() - started).toBeLessThan(8000);
+    expect(cpuMs() - started).toBeLessThan(8000);
   });
 
   it('registers one switch per language', () => {

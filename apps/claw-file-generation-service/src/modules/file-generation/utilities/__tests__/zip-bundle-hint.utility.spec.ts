@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { safeBundlePath } from '../zip-bundle.utility';
+import { cpuMs } from '../../../../common/utilities/__tests__/cpu-time.fixtures';
 
 const WINDOWS_HINT = ['C:', 'Windows', 'win.ini'].join(String.fromCharCode(92));
 
@@ -19,8 +20,8 @@ describe('safeBundlePath', () => {
   });
 
   it('stays fast on a long adversarial hint', () => {
-    const started = Date.now();
+    const started = cpuMs();
     safeBundlePath(`${'a/'.repeat(30_000)}!`);
-    expect(Date.now() - started).toBeLessThan(1000);
+    expect(cpuMs() - started).toBeLessThan(1000);
   });
 });

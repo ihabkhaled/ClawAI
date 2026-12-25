@@ -22,6 +22,7 @@ import { testJob } from '../../../core/testing/job.fixture';
 import { createImageEngine } from '../image.engine';
 import { decodeFailure } from '../image-failure';
 import { imageEngine } from '../index';
+import { cpuMs } from '../../../core/__tests__/cpu-time.fixtures';
 
 const disposers: (() => Promise<void>)[] = [];
 
@@ -609,10 +610,10 @@ describe('svg', () => {
   it('refuses an element with very many attributes before the slow reading of it', async () => {
     const many = (count: number): string =>
       `<rect width="9" height="9" ${Array.from({ length: count }, (_, at) => `a${String(at)}="1"`).join(' ')}/>`;
-    const started = Date.now();
+    const started = cpuMs();
     expect(await run(svg(many(80_000)))).toBe(FileErrorCode.LIMIT_EXCEEDED);
     expect(await run(svg(`<rect ${'a '.repeat(200_000)}/>`))).toBe(FileErrorCode.SOURCE_CORRUPT);
-    expect(Date.now() - started).toBeLessThan(2000);
+    expect(cpuMs() - started).toBeLessThan(2000);
     const ordinary = await convert([svg(many(60).repeat(20))], FileFormat.PNG);
     expect(ordinary.ok).toBe(true);
   });

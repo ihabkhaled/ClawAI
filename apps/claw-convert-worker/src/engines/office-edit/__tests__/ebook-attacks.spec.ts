@@ -5,6 +5,7 @@ import { testJob } from '../../../core/testing/job.fixture';
 import { officeEditEngine } from '../office-edit.engine';
 import { readPackage } from '../utilities/package.utility';
 import { docx, run, zipOf } from './office.fixture';
+import { cpuMs } from '../../../core/__tests__/cpu-time.fixtures';
 
 /** Small Word files that would take a book of gigabytes, or hours, to write. */
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -20,9 +21,9 @@ async function book(
     inputs: [{ format: FileFormat.DOCX, content: await zipOf(docx(body, extra)) }],
     outputFormat: FileFormat.EPUB,
   });
-  const start = Date.now();
+  const start = cpuMs();
   const result = await officeEditEngine.run(job);
-  const ms = Date.now() - start;
+  const ms = cpuMs() - start;
   let text = '';
   if (result.ok) {
     const parts = await readPackage(await readFile(result.outputs[0].path), {

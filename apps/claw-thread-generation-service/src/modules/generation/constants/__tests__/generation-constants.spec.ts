@@ -7,6 +7,7 @@ import {
   MIN_JUDGE_SCORE,
 } from '../generation.constants';
 import { UPSTREAM_STATUS_PATTERN } from '../step-recorder.constants';
+import { cpuMs } from '../../utilities/__tests__/linear-text.fixtures';
 
 describe('review stage specs', () => {
   it('pairs each reviewer with its stage and pass mark', () => {
@@ -35,8 +36,8 @@ describe('UPSTREAM_STATUS_PATTERN', () => {
 
   it('rejects malformed codes and does not hang on long input', () => {
     expect(UPSTREAM_STATUS_PATTERN.test('Chat model request failed (402: lower)')).toBe(false);
-    const started = Date.now();
+    const started = cpuMs();
     UPSTREAM_STATUS_PATTERN.test(`Chat model request failed (402: ${'A'.repeat(50_000)}`);
-    expect(Date.now() - started).toBeLessThan(500);
+    expect(cpuMs() - started).toBeLessThan(500);
   });
 });

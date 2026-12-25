@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { prepareLegacyDraft } from '../prepare-legacy-draft.utility';
+import { cpuMs } from './linear-text.fixtures';
 
 const citations = [{ evidenceId: 'efc2e342efd8b15e', url: 'https://example.com/a' }];
 
@@ -51,10 +52,10 @@ describe('prepareLegacyDraft marker scan', () => {
     ],
   ])('stays linear on %s', (_label, body) => {
     const draft = { markdown: `# T\n\n${body}`, citations };
-    const started = performance.now();
+    const started = cpuMs();
     const markdown = prepareLegacyDraft(draft, 'T').markdown;
 
-    expect(performance.now() - started).toBeLessThan(1000);
+    expect(cpuMs() - started).toBeLessThan(1000);
     expect(markdown).toBe(draft.markdown);
   });
 });

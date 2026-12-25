@@ -9,6 +9,7 @@ import { buildFromSpec } from '../utilities/niche-build.utility';
 import { zipDocumentText } from '../utilities/office-text.utility';
 import { rtfToText } from '../utilities/rtf.utility';
 import { convertCues, cueText } from '../utilities/subtitle.utility';
+import { cpuMs } from '../../../common/utilities/__tests__/cpu-time.fixtures';
 
 const settings = defaultNicheSettings();
 const bounds = {
@@ -38,10 +39,10 @@ describe('docx text', () => {
   it('reads nested paragraphs once, in linear time', async () => {
     const runs = '<w:r><w:t>0123456789</w:t></w:r>'.repeat(20_000);
     const body = `${'<w:p>'.repeat(400)}${runs}${'</w:p>'.repeat(400)}`;
-    const started = performance.now();
+    const started = cpuMs();
     const text = await word(body);
     expect(text.trim()).toHaveLength(200_000);
-    expect(performance.now() - started).toBeLessThan(4000);
+    expect(cpuMs() - started).toBeLessThan(4000);
   });
 
   it('reads a text box once, on its own line', async () => {

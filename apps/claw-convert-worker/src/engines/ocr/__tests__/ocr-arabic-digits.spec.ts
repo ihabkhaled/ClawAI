@@ -19,6 +19,7 @@ import { buildTable } from '../ocr-table.utility';
 import { digitPicture, writeWithout } from '../ocr-table-image.utility';
 import { defaultOcrSettings } from '../index';
 import type { OcrDigitReading, OcrGrayPicture, OcrTableCell, OcrWord } from '../ocr.types';
+import { cpuMs } from '../../../core/__tests__/cpu-time.fixtures';
 
 const directories: string[] = [];
 afterEach(async () => {
@@ -127,9 +128,9 @@ it('cuts a page of noise into lines quickly', () => {
     }
   }
   data.fill(0, 1500 * width, 1520 * width);
-  const started = Date.now();
+  const started = cpuMs();
   expect(textLines({ data, width, height }).length).toBeGreaterThan(0);
-  expect(Date.now() - started).toBeLessThan(5000);
+  expect(cpuMs() - started).toBeLessThan(5000);
 });
 
 describe('numbers in Arabic digits', () => {

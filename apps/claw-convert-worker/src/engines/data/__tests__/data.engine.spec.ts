@@ -17,6 +17,7 @@ import { testJob } from '../../../core/testing/job.fixture';
 import { verifyOutputs } from '../../../core/jobs/verify-outputs.utility';
 import { createDataEngine, DATA_REASON_MESSAGES, DATA_TRANSLATIONS } from '../index';
 import { readPackage, writeZip } from '../utilities/zip.utility';
+import { cpuMs } from '../../../core/__tests__/cpu-time.fixtures';
 
 type Input = { format: FileFormat; content: Buffer | string };
 
@@ -488,7 +489,7 @@ describe('data engine review findings', () => {
   });
 
   it('refuses a header that repeats one name 60,000 times at once', async () => {
-    const started = performance.now();
+    const started = cpuMs();
     const names = `${Array(60_000).fill('a').join(',')}\n1\n`;
     const { result } = await run([csv(names)], FileFormat.CSV);
     expect(result).toMatchObject({ errorParams: { limit: 'columns', got: 60_000, max: 500 } });
@@ -502,7 +503,7 @@ describe('data engine review findings', () => {
       'a_2_2',
       'column_6',
     ]);
-    expect(performance.now() - started).toBeLessThan(5000);
+    expect(cpuMs() - started).toBeLessThan(5000);
   });
 
   it('refuses a workbook whose sheet was changed without its checksum', async () => {

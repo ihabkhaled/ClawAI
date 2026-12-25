@@ -4,6 +4,7 @@ import type { CalculationLimits } from '../calculate/calculate.types';
 import { EditOpKind } from '../enums/office-edit.enum';
 import { settleFormulas } from '../utilities/stale-values.utility';
 import { edit, xlsx, zipOf } from './office.fixture';
+import { cpuMs } from '../../../core/__tests__/cpu-time.fixtures';
 
 /**
  * Small workbooks that ask for far too much. The edit is still made, soon after the time an admin allows,
@@ -52,7 +53,7 @@ function settle(cells: string): { ms: number; megabytes: number; size: number } 
   const pack = new Map(
     Object.entries(xlsx(cells)).map(([name, xml]) => [name, Buffer.from(xml, 'utf8')]),
   );
-  const start = Date.now();
+  const start = cpuMs();
   const before = process.memoryUsage().rss;
   settleFormulas(
     pack,
@@ -61,7 +62,7 @@ function settle(cells: string): { ms: number; megabytes: number; size: number } 
     LIMITS,
   );
   return {
-    ms: Date.now() - start,
+    ms: cpuMs() - start,
     megabytes: (process.memoryUsage().rss - before) / 1_048_576,
     size: pack.get('xl/worksheets/sheet1.xml')?.length ?? 0,
   };
@@ -163,15 +164,20 @@ it.each([
     ),
   ],
   ['thousands of percent signs', rows(1, () => `<c r="B1"><f>A1${'%'.repeat(8000)}</f></c>`)],
-])('still makes the edit beside %s', async (_, cells) => {
-  const { result, dispose } = await edit({
-    format: FileFormat.XLSX,
-    content: await zipOf(xlsx(cells)),
-    operations: [{ kind: EditOpKind.SET_CELL, cell: 'A1', value: 2 }],
-  });
-  await dispose();
-  expect(result).toMatchObject({ ok: true });
-});
+])(
+  'still makes the edit beside %s',
+  async (_, cells) => {
+    const { result, dispose } = await edit({
+      format: FileFormat.XLSX,
+      content: await zipOf(xlsx(cells)),
+      operations: [{ kind: EditOpKind.SET_CELL, cell: 'A1', value: 2 }],
+    });
+    await dispose();
+    expect(result).toMatchObject({ ok: true });
+    // Not a speed limit: what is proven is that the edit is made. 130,000 rows take a while.
+  },
+  120_000,
+);
 
 const PROTOTYPE_NAMES = [
   '__proto__',
@@ -236,7 +242,7 @@ describe('a formula nested far deeper than Excel allows', () => {
     ['unclosed', '('.repeat(500_000)],
   ])('is refused as not sure, without a stack overflow (%s)', async (_, formula) => {
     const cells = rows(1, () => `<c r="B1"><f>${formula}</f></c>`);
-    const start = Date.now();
+    const start = cpuMs();
     const { result, dispose } = await edit({
       format: FileFormat.XLSX,
       content: await zipOf(xlsx(cells)),
@@ -244,6 +250,6 @@ describe('a formula nested far deeper than Excel allows', () => {
     });
     await dispose();
     expect(result).toMatchObject({ ok: true });
-    expect(Date.now() - start).toBeLessThan(SOON_MS);
+    expect(cpuMs() - start).toBeLessThan(SOON_MS);
   });
 });

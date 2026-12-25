@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { repairPipeTables } from '../pipe-table.utility';
+import { cpuMs } from '../../../../common/utilities/__tests__/cpu-time.fixtures';
 
 describe('repairPipeTables', () => {
   it('adds the missing separator row under a header', () => {
@@ -23,10 +24,10 @@ describe('repairPipeTables', () => {
   // CodeQL js/polynomial-redos: the separator row is split on `|`, not matched by one regex.
   it('stays linear on a row of 50,000 tabs', () => {
     const row = `|${'\t'.repeat(50_000)}x|`;
-    const started = performance.now();
+    const started = cpuMs();
     const output = repairPipeTables(`| a |\n${row}`);
 
-    expect(performance.now() - started).toBeLessThan(1000);
+    expect(cpuMs() - started).toBeLessThan(1000);
     expect(output).toBe(`| a |\n| --- |\n${row}`);
   });
 });

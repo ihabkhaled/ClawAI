@@ -4,6 +4,8 @@ import { MARKDOWN_TABLE_LIMITS } from '@/constants/markdown-table.constants';
 import { tableMarker } from '@/utilities/markdown-table-cut.utility';
 import { shortenMarkdownTables } from '@/utilities/markdown-table-limit.utility';
 
+import { cpuMs } from './cpu-time.fixtures';
+
 const SMALL = { maxBodyRows: 3, maxColumns: 3, maxDocumentCost: 27, maxNotices: 2 };
 
 function row(columns: number, cell = 'c'): string {
@@ -216,9 +218,9 @@ describe('shortenMarkdownTables — hostile input stays fast', () => {
     ['a delimiter with a long tail', `a|b\n${' -'.repeat(100_000)}x`],
     ['many lazy lines', `> a\n${'b\n'.repeat(100_000)}`],
   ])('%s', (_name, markdown) => {
-    const started = performance.now();
+    const started = cpuMs();
     shortenMarkdownTables(markdown);
 
-    expect(performance.now() - started).toBeLessThan(BUDGET_MS);
+    expect(cpuMs() - started).toBeLessThan(BUDGET_MS);
   });
 });

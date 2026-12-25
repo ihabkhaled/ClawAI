@@ -6,14 +6,15 @@ import {
   headingsOf,
   parseHeadingLine,
 } from '../format-markdown-scan.utility';
+import { cpuMs } from './linear-text.fixtures';
 
 const CR = String.fromCodePoint(13);
 
 /** Runs `work` and fails when it takes a second or more. */
 function timed<T>(work: () => T): T {
-  const started = performance.now();
+  const started = cpuMs();
   const result = work();
-  expect(performance.now() - started).toBeLessThan(1000);
+  expect(cpuMs() - started).toBeLessThan(1000);
   return result;
 }
 

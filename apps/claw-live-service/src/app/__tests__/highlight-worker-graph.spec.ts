@@ -52,6 +52,10 @@ const instances: string[] = [];
 const providerNames: string[] = [];
 let controllers = 0;
 
+// Not a speed limit: the hook compiles and loads the whole worker module graph, which takes more than the
+// 10 s default on a busy machine. What the tests prove is what the graph holds.
+const HIGHLIGHT_GRAPH_LOAD_TIMEOUT_MS = 120_000;
+
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), 'claw-worker-graph-'));
   const env = highlightWorkerTestEnv();
@@ -82,7 +86,7 @@ beforeAll(async () => {
       }
     }
   }
-});
+}, HIGHLIGHT_GRAPH_LOAD_TIMEOUT_MS);
 
 afterAll(async () => {
   await moduleRef.close();

@@ -8,6 +8,8 @@ import { MarkdownRenderer } from '@/lib/markdown/markdown-renderer';
 import type { ThreadArticleLabels } from '@/types/thread-article.types';
 import { saveBlobDownload } from '@/utilities/file-download.utility';
 
+import { cpuMs } from '../../../utilities/__tests__/cpu-time.fixtures';
+
 vi.mock('@/utilities/file-download.utility', () => ({ saveBlobDownload: vi.fn() }));
 vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
@@ -177,14 +179,14 @@ describe('large tables on the server render', () => {
   ])(
     'renders a Thread article with %s quickly',
     (_name, markdown) => {
-      const started = performance.now();
+      const started = cpuMs();
       const html = renderToStaticMarkup(
         <ThreadArticleMarkdown markdown={markdown} labels={ARTICLE_LABELS} truncatedLabel="cut" />,
       );
 
       // Under coverage on a shared CI runner this took 5.06 s once (2026-11-30). Without the cut the
       // same input takes about 17 s on a desktop without coverage, so 10 s still catches a regression.
-      expect(performance.now() - started).toBeLessThan(10_000);
+      expect(cpuMs() - started).toBeLessThan(10_000);
       expect(html).toContain('data-testid="shortened-table-notice"');
       expect(html.split(/<t[hd][ >]/).length - 1).toBeLessThanOrEqual(5_000);
     },

@@ -152,6 +152,10 @@ self-healing repair container. If it is red, fix the container limits in `tools/
 7. **A flaky test is quarantined, not retried** — per
    [`testing/flaky-test-policy.md`](../testing/flaky-test-policy.md). The hooks
    never re-run a failing suite.
+   **A test must not fail because the machine is busy.** A speed test counts the thread's CPU time (`cpuMs()` in the
+   workspace's `cpu-time.fixtures.ts`) or compares n with 4n, never a wall clock, and is shown to fail with the slow
+   code put back. Work that is not being measured (compiling and loading a module, many simulated clicks, a real
+   pipeline) is loaded outside the test or gets a named limit whose comment says it is not a speed limit.
 8. **After the push, watch until green.** A push is not done when it returns: run `npm run ci:watch -- --sha <sha>`
    (the lead, or the slice tool, runs it; `--with-release` also waits for the release and deploy runs). Every GitHub
    check must end green. A red check is read from its failed log, fixed at the root and pushed again, with no limit on the

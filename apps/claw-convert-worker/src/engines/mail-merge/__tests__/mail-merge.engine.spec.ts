@@ -18,6 +18,7 @@ import { readPackage } from '../../office-edit/utilities/package.utility';
 import { createMailMergeEngine, mailMergeTranslations } from '../index';
 import { MailMergeReason } from '../mail-merge.enum';
 import type { MailMergeValues } from '../mail-merge.types';
+import { cpuMs } from '../../../core/__tests__/cpu-time.fixtures';
 
 const MERGE: FileOp = { type: FileOpType.MAIL_MERGE };
 const COMBINE: FileOp = { type: FileOpType.MERGE };
@@ -184,9 +185,9 @@ describe('mail merge of text templates', () => {
 
   it('checks a template full of unclosed tags quickly', async () => {
     const template = `{{Name}}${'<a b="'.repeat(20_000)}${'<!--'.repeat(20_000)}${' <a'.repeat(20_000)}`;
-    const started = performance.now();
+    const started = cpuMs();
     await merge({ format: FileFormat.HTML, template });
-    expect(performance.now() - started).toBeLessThan(2_000);
+    expect(cpuMs() - started).toBeLessThan(2_000);
   });
 
   it('lists a row with an empty value and delivers the rest', async () => {
@@ -516,7 +517,7 @@ describe('mail merge contract', () => {
   });
 
   it('refuses a JSON table that padding would blow up, before a row is built', async () => {
-    const started = performance.now();
+    const started = cpuMs();
     const wide = Array.from({ length: 400 }, (_, row) =>
       Object.fromEntries(Array.from({ length: 400 }, (_unused, at) => [`k${row}_${at}`, 1])),
     );
@@ -537,7 +538,7 @@ describe('mail merge contract', () => {
       settings: { maxRows: 10 },
     });
     expect(many).toMatchObject({ errorParams: { limit: 'rows', got: 50, max: 10 } });
-    expect(performance.now() - started).toBeLessThan(3000);
+    expect(cpuMs() - started).toBeLessThan(3000);
   });
 
   it('takes the column written exactly, then the first that reads the same', async () => {

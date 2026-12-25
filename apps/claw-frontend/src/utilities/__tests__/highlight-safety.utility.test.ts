@@ -25,6 +25,7 @@ import {
 } from '@/utilities/highlight-stream.utility';
 import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
+import { cpuMs } from './cpu-time.fixtures';
 import { highlightJob } from './highlight-ui.fixture';
 
 function frame(seq: number, type: HighlightEventType, data: unknown): HighlightStreamEvent {
@@ -202,7 +203,7 @@ describe('hostile input stays fast', () => {
   ];
 
   it('reads a megabyte of each pump through every parser in under two seconds', () => {
-    const started = performance.now();
+    const started = cpuMs();
     for (const pump of pumps) {
       parseHighlightStreamEvent(pump, 'job-1');
       resolveHighlightMediaUrl(pump);
@@ -212,14 +213,14 @@ describe('hostile input stays fast', () => {
       validateHighlightClipCopy({ title: pump, description: pump, tags: pump });
       readHighlightOauthCallback(new URLSearchParams([['code', pump]]));
     }
-    expect(performance.now() - started).toBeLessThan(2000);
+    expect(cpuMs() - started).toBeLessThan(2000);
   });
 
   it('resolves the direction of a very long model text quickly', () => {
-    const started = performance.now();
+    const started = cpuMs();
     for (const pump of pumps) {
       resolveTextDirection(pump.slice(0, 200_000));
     }
-    expect(performance.now() - started).toBeLessThan(2000);
+    expect(cpuMs() - started).toBeLessThan(2000);
   });
 });

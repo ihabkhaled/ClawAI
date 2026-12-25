@@ -12,6 +12,7 @@ import type {
   TranslationSettingValues,
   TranslationTokenMeterPort,
 } from '../types/document-translation.types';
+import { cpuMs } from '../../../common/utilities/__tests__/cpu-time.fixtures';
 
 const USAGE = { inputTokens: 10, outputTokens: 12, provider: 'GEMINI', model: 'flash' };
 
@@ -579,14 +580,14 @@ describe('failures', () => {
   it('refuses a small file that unpacks to millions of elements, before spending', async () => {
     const bomb = await word('<a/>'.repeat(3_000_000));
     expect(bomb.length).toBeLessThan(100_000);
-    const started = performance.now();
+    const started = cpuMs();
     const { result, tokens } = await refused(bomb, FileFormat.DOCX);
     expect(result).toMatchObject({
       errorCode: FileErrorCode.LIMIT_EXCEEDED,
       errorParams: { limit: defaultTranslationSettings().maxXmlElements },
     });
     expect(tokens.reserve).not.toHaveBeenCalled();
-    expect(performance.now() - started).toBeLessThan(10_000);
+    expect(cpuMs() - started).toBeLessThan(10_000);
   });
 
   it('counts the elements of every part together, and lets the output have more', async () => {

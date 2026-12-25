@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { testJob } from '../../../core/testing/job.fixture';
 import { createDataEngine } from '../index';
 import { readPackage, writeZip } from '../utilities/zip.utility';
+import { cpuMs } from '../../../core/__tests__/cpu-time.fixtures';
 
 const disposers: (() => Promise<void>)[] = [];
 
@@ -178,9 +179,9 @@ describe('data engine: the patterns that read a sheet stay linear on hostile tex
     ['type attribute scan', `<c ${'x '.repeat(2 * LONG_RUN)}t="`],
   ])('reads %s in a fraction of a second', async (_, hostile) => {
     const file = await workbook(`<f/>${hostile}`);
-    const start = performance.now();
+    const start = cpuMs();
     const answer = await limitOf(FileFormat.XLSX, file, FileFormat.CSV);
-    expect(performance.now() - start).toBeLessThan(4000);
+    expect(cpuMs() - start).toBeLessThan(4000);
     expect(answer).not.toMatchObject({ errorCode: FileErrorCode.CONVERSION_FAILED });
   });
 });
@@ -200,9 +201,9 @@ describe('data engine: one tag with millions of attributes', () => {
     const format = _ === 'an XLSX cell' ? FileFormat.XLSX : FileFormat.ODS;
     // Making the hostile file took half of the time on CI, and it is not what is measured.
     const file = await build();
-    const start = performance.now();
+    const start = cpuMs();
     expect(await limitOf(format, file, FileFormat.CSV)).toMatchObject(refused);
-    expect(performance.now() - start).toBeLessThan(4000);
+    expect(cpuMs() - start).toBeLessThan(4000);
   });
 });
 

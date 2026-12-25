@@ -7,6 +7,7 @@ import { defaultFileRenderLimits } from '../utilities/file-render-limits.utility
 import { parseLocaleNumber } from '../utilities/locale-number.utility';
 import { parseMarkdownDocument } from '../utilities/markdown-document.utility';
 import { bundleFiles } from '../utilities/zip-bundle.utility';
+import { cpuMs } from '../../../common/utilities/__tests__/cpu-time.fixtures';
 
 const limits = defaultFileRenderLimits();
 
@@ -15,14 +16,14 @@ describe('zip of many same-named code blocks', () => {
 
   it('refuses at the file limit before building the rest', () => {
     const blocks = parseMarkdownDocument(many);
-    const started = performance.now();
+    const started = cpuMs();
     expect(() => bundleFiles(many, blocks, limits)).toThrow(
       expect.objectContaining({
         code: FileRenderErrorCode.LIMIT_EXCEEDED,
         message: expect.stringContaining('at most 50 files'),
       }),
     );
-    expect(performance.now() - started).toBeLessThan(2000);
+    expect(cpuMs() - started).toBeLessThan(2000);
   });
 
   it('still numbers copies in order, and skips a name already taken', () => {

@@ -51,6 +51,9 @@ async function answerEverything(): Promise<void> {
   }
 }
 
+// Not a speed limit: many simulated clicks and typing are slow on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
+
 describe('scheduling uploads in the dialog', () => {
   it('previews every clip, locks the visibility to Public and sends the times', async () => {
     const Wrapper = createHighlightWrapper();

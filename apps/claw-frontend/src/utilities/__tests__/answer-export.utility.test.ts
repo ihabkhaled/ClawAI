@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { answerTitle, markdownToPlainText, safeFileBase } from '@/utilities/answer-export.utility';
 
+import { cpuMs } from './cpu-time.fixtures';
+
 const BACKSLASH = String.fromCharCode(92);
 const BELL = String.fromCharCode(7);
 
@@ -47,8 +49,8 @@ describe('answer export utility', () => {
   // quantifiers and could backtrack for a very long time).
   it('handles a long near-separator line quickly', () => {
     const line = `|${'-:'.repeat(5_000)}x`;
-    const started = performance.now();
+    const started = cpuMs();
     markdownToPlainText(line);
-    expect(performance.now() - started).toBeLessThan(200);
+    expect(cpuMs() - started).toBeLessThan(200);
   });
 });

@@ -54,6 +54,9 @@ function mount(overrides: Partial<React.ComponentProps<typeof HighlightClipCard>
   );
 }
 
+// Not a speed limit: many simulated clicks and typing are slow on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
+
 describe('HighlightClipCard', () => {
   it('always shows download, title, description and tags with copy buttons', () => {
     mount();

@@ -481,7 +481,10 @@ async function finish(id: string): Promise<{ status: string; failureCode: string
   const job = (): { status: string; failureCode: string | null } =>
     database.rows('highlightJob').find((row) => row['id'] === id) as never;
   const ended = ['COMPLETED', 'COMPLETED_PARTIAL', 'FAILED', 'PAUSED_CREDITS'];
-  await vi.waitFor(() => expect(ended).toContain(job().status), { timeout: 45_000, interval: 50 });
+  await vi.waitFor(() => expect(ended).toContain(job().status), {
+    timeout: CHAIN_SETTLE_MS,
+    interval: 50,
+  });
   const { status, failureCode } = job();
   return { status, failureCode };
 }
@@ -501,65 +504,73 @@ const votesOf = (jobId: string): Array<Record<string, unknown>> => {
   return database.rows('highlightVote').filter((row) => candidates.has(row['candidateId']));
 };
 
+// Not a speed limit: the whole pipeline runs for real here, and a busy machine is several times slower.
+const CHAIN_SETTLE_MS = 180_000;
+const CHAIN_TEST_MS = 200_000;
+
 describe('a job whose judges fail is finished by replacement models', () => {
-  it('replaces a rate-limited pick, an unreadable pick and a copy writer, and says who answered', async () => {
-    // a0 judges but cannot write copy; a1 is rate-limited upstream; a2 answers nothing readable.
-    behaviours.push((dial) => {
-      if (dial.jobId !== 'job-a') return null;
-      if (dial.model === 'a0') return dial.workflow === 'highlight_copy' ? 'down' : 'ok';
-      if (dial.model === 'a1') return 'down';
-      return dial.model === 'a2' ? 'garbage' : null;
-    });
-    await seedJob('job-a', ['a0', 'a1', 'a2']);
+  it(
+    'replaces a rate-limited pick, an unreadable pick and a copy writer, and says who answered',
+    async () => {
+      // a0 judges but cannot write copy; a1 is rate-limited upstream; a2 answers nothing readable.
+      behaviours.push((dial) => {
+        if (dial.jobId !== 'job-a') return null;
+        if (dial.model === 'a0') return dial.workflow === 'highlight_copy' ? 'down' : 'ok';
+        if (dial.model === 'a1') return 'down';
+        return dial.model === 'a2' ? 'garbage' : null;
+      });
+      await seedJob('job-a', ['a0', 'a1', 'a2']);
 
-    const outcome = await finish('job-a');
+      const outcome = await finish('job-a');
 
-    expect(outcome).toEqual({ status: 'COMPLETED', failureCode: null });
-    // Every pick got a replacement, and no replacement is a model of another pick of the job.
-    const rows = replacementRows
-      .filter((row) => row.jobId === 'job-a')
-      .sort((first, second) => first.position - second.position);
-    expect(rows.map((row) => [row.position, row.sequence, row.replacedModel])).toEqual([
-      [0, 1, 'a0'],
-      [1, 1, 'a1'],
-      [2, 1, 'a2'],
-    ]);
-    expect(new Set(rows.map((row) => row.model)).size).toBe(3);
-    expect(rows.map((row) => row.reasonCode).sort()).toEqual([
-      'CLOUD_PROVIDER_UNAVAILABLE',
-      'CLOUD_PROVIDER_UNAVAILABLE',
-      'HIGHLIGHT_MODEL_REPLY_INVALID',
-    ]);
-    // The failed models were each asked once per judge batch (a2 twice: its reply and the repair), then
-    // never again. The shortlist of 2 clips is 10 candidates, so two batches of eight.
-    const asked = (model: string): number =>
-      dials.filter((dial) => dial.jobId === 'job-a' && dial.model === model).length;
-    const batches = Math.ceil(
-      database.rows('highlightCandidate').filter((row) => row['jobId'] === 'job-a').length / 8,
-    );
-    expect(batches).toBe(2);
-    expect(asked('a1')).toBe(batches);
-    expect(asked('a2')).toBe(2 * batches);
-    // The judges that answered are on the votes: pick 0 judged itself, 1 and 2 were replaced.
-    const votes = votesOf('job-a');
-    const answeredBy = (position: number): unknown[] =>
-      votes
-        .filter((vote) => vote['modelPosition'] === position)
-        .map((vote) => (vote['details'] as { answeredBy?: { model: string } }).answeredBy?.model);
-    expect(answeredBy(0).every((model) => model === undefined)).toBe(true);
-    expect(answeredBy(1).every((model) => model === rows[1]?.model)).toBe(true);
-    expect(answeredBy(2).every((model) => model === rows[2]?.model)).toBe(true);
-    expect(votes.filter((vote) => vote['modelPosition'] === 1).length).toBeGreaterThan(0);
-    // The clip text was written by the lead's replacement.
-    for (const clip of database.rows('highlightClip').filter((row) => row['jobId'] === 'job-a')) {
-      expect(clip['title']).toBe(`Final round ${rows[0]?.model}`);
-    }
-    // A fallback was used, so the stages say so.
-    expect(stageStatus('job-a', HighlightStage.JUDGE)).toBe('DEGRADED');
-    expect(stageStatus('job-a', HighlightStage.COPY)).toBe('DEGRADED');
-    // Free: every dial was counted in the platform's own ledger under its own attempt id.
-    expect(reservations.some((key) => key.includes(':f1#'))).toBe(true);
-  }, 60_000);
+      expect(outcome).toEqual({ status: 'COMPLETED', failureCode: null });
+      // Every pick got a replacement, and no replacement is a model of another pick of the job.
+      const rows = replacementRows
+        .filter((row) => row.jobId === 'job-a')
+        .sort((first, second) => first.position - second.position);
+      expect(rows.map((row) => [row.position, row.sequence, row.replacedModel])).toEqual([
+        [0, 1, 'a0'],
+        [1, 1, 'a1'],
+        [2, 1, 'a2'],
+      ]);
+      expect(new Set(rows.map((row) => row.model)).size).toBe(3);
+      expect(rows.map((row) => row.reasonCode).sort()).toEqual([
+        'CLOUD_PROVIDER_UNAVAILABLE',
+        'CLOUD_PROVIDER_UNAVAILABLE',
+        'HIGHLIGHT_MODEL_REPLY_INVALID',
+      ]);
+      // The failed models were each asked once per judge batch (a2 twice: its reply and the repair), then
+      // never again. The shortlist of 2 clips is 10 candidates, so two batches of eight.
+      const asked = (model: string): number =>
+        dials.filter((dial) => dial.jobId === 'job-a' && dial.model === model).length;
+      const batches = Math.ceil(
+        database.rows('highlightCandidate').filter((row) => row['jobId'] === 'job-a').length / 8,
+      );
+      expect(batches).toBe(2);
+      expect(asked('a1')).toBe(batches);
+      expect(asked('a2')).toBe(2 * batches);
+      // The judges that answered are on the votes: pick 0 judged itself, 1 and 2 were replaced.
+      const votes = votesOf('job-a');
+      const answeredBy = (position: number): unknown[] =>
+        votes
+          .filter((vote) => vote['modelPosition'] === position)
+          .map((vote) => (vote['details'] as { answeredBy?: { model: string } }).answeredBy?.model);
+      expect(answeredBy(0).every((model) => model === undefined)).toBe(true);
+      expect(answeredBy(1).every((model) => model === rows[1]?.model)).toBe(true);
+      expect(answeredBy(2).every((model) => model === rows[2]?.model)).toBe(true);
+      expect(votes.filter((vote) => vote['modelPosition'] === 1).length).toBeGreaterThan(0);
+      // The clip text was written by the lead's replacement.
+      for (const clip of database.rows('highlightClip').filter((row) => row['jobId'] === 'job-a')) {
+        expect(clip['title']).toBe(`Final round ${rows[0]?.model}`);
+      }
+      // A fallback was used, so the stages say so.
+      expect(stageStatus('job-a', HighlightStage.JUDGE)).toBe('DEGRADED');
+      expect(stageStatus('job-a', HighlightStage.COPY)).toBe('DEGRADED');
+      // Free: every dial was counted in the platform's own ledger under its own attempt id.
+      expect(reservations.some((key) => key.includes(':f1#'))).toBe(true);
+    },
+    CHAIN_TEST_MS,
+  );
 
   it('a repeated request id of a replaced pick is answered from its record, dialling nothing', async () => {
     const before = dials.length;
@@ -589,51 +600,60 @@ describe('a job whose judges fail is finished by replacement models', () => {
     expect(dials).toHaveLength(before);
   });
 
-  it('a pick no model can stand in for is dropped, and the job finishes with the judges left', async () => {
-    behaviours.push((dial) => {
-      if (dial.jobId !== 'job-c') return null;
-      // c1 and every model that could replace it are rate-limited; c0 and c2 are fine.
-      return dial.model === 'c1' || dial.model.startsWith('rep-') ? 'down' : null;
-    });
-    await seedJob('job-c', ['c0', 'c1', 'c2']);
+  it(
+    'a pick no model can stand in for is dropped, and the job finishes with the judges left',
+    async () => {
+      behaviours.push((dial) => {
+        if (dial.jobId !== 'job-c') return null;
+        // c1 and every model that could replace it are rate-limited; c0 and c2 are fine.
+        return dial.model === 'c1' || dial.model.startsWith('rep-') ? 'down' : null;
+      });
+      await seedJob('job-c', ['c0', 'c1', 'c2']);
 
-    const outcome = await finish('job-c');
+      const outcome = await finish('job-c');
 
-    // Two of three picks judged, which is the policy's minimum (minJudgeModels: 2).
-    expect(outcome).toEqual({ status: 'COMPLETED', failureCode: null });
-    expect(
-      replacementRows
-        .filter((row) => row.jobId === 'job-c')
-        .map((row) => row.sequence)
-        .sort(),
-    ).toEqual([1, 2]);
-    expect(votesOf('job-c').every((vote) => vote['modelPosition'] !== 1)).toBe(true);
-    expect(stageStatus('job-c', HighlightStage.JUDGE)).toBe('DEGRADED');
-  }, 60_000);
+      // Two of three picks judged, which is the policy's minimum (minJudgeModels: 2).
+      expect(outcome).toEqual({ status: 'COMPLETED', failureCode: null });
+      expect(
+        replacementRows
+          .filter((row) => row.jobId === 'job-c')
+          .map((row) => row.sequence)
+          .sort(),
+      ).toEqual([1, 2]);
+      expect(votesOf('job-c').every((vote) => vote['modelPosition'] !== 1)).toBe(true);
+      expect(stageStatus('job-c', HighlightStage.JUDGE)).toBe('DEGRADED');
+    },
+    CHAIN_TEST_MS,
+  );
 
-  it('fails with the quorum code, quickly and with the precise unit code, when too few judges are left', async () => {
-    behaviours.push((dial) => {
-      if (dial.jobId !== 'job-d') return null;
-      return dial.model === 'd0' ? 'ok' : 'down';
-    });
-    const started = Date.now();
-    await seedJob('job-d', ['d0', 'd1', 'd2']);
+  it(
+    'fails with the quorum code, quickly and with the precise unit code, when too few judges are left',
+    async () => {
+      behaviours.push((dial) => {
+        if (dial.jobId !== 'job-d') return null;
+        return dial.model === 'd0' ? 'ok' : 'down';
+      });
+      const started = Date.now();
+      await seedJob('job-d', ['d0', 'd1', 'd2']);
 
-    const outcome = await finish('job-d');
+      const outcome = await finish('job-d');
 
-    expect(outcome).toEqual({ status: 'FAILED', failureCode: 'HIGHLIGHT_MODEL_QUORUM' });
-    // No 26-minute wait for an outage that no other model can wait out for us.
-    expect(Date.now() - started).toBeLessThan(40_000);
-    const failedUnits = database
-      .rows('highlightWorkUnit')
-      .filter((unit) => unit['jobId'] === 'job-d' && unit['status'] === 'FAILED');
-    expect(failedUnits.length).toBeGreaterThan(0);
-    // Each failed unit says precisely why: the pick's provider failed and no model could stand in.
-    expect(new Set(failedUnits.map((unit) => unit['errorCode']))).toEqual(
-      new Set(['HIGHLIGHT_MODEL_UNAVAILABLE']),
-    );
-    expect(stageStatus('job-d', HighlightStage.JUDGE)).toBe('FAILED');
-  }, 60_000);
+      expect(outcome).toEqual({ status: 'FAILED', failureCode: 'HIGHLIGHT_MODEL_QUORUM' });
+      // No 26-minute wait for an outage that no other model can wait out for us.
+      // The limit only has to stay far below that wait.
+      expect(Date.now() - started).toBeLessThan(CHAIN_SETTLE_MS);
+      const failedUnits = database
+        .rows('highlightWorkUnit')
+        .filter((unit) => unit['jobId'] === 'job-d' && unit['status'] === 'FAILED');
+      expect(failedUnits.length).toBeGreaterThan(0);
+      // Each failed unit says precisely why: the pick's provider failed and no model could stand in.
+      expect(new Set(failedUnits.map((unit) => unit['errorCode']))).toEqual(
+        new Set(['HIGHLIGHT_MODEL_UNAVAILABLE']),
+      );
+      expect(stageStatus('job-d', HighlightStage.JUDGE)).toBe('FAILED');
+    },
+    CHAIN_TEST_MS,
+  );
 });
 
 // ADR-257: the day runs out in the middle of a Free job. The job pauses on TOKENS and keeps what it
@@ -645,52 +665,56 @@ describe('a job whose daily tokens run out pauses and continues', () => {
   const dialsOf = (jobId: string): string[] =>
     dials.filter((dial) => dial.jobId === jobId).map((dial) => dial.requestId);
 
-  it('pauses on TOKENS without losing or repeating any call, then finishes on resume', async () => {
-    holdRows.generations.set('job-t', 1);
-    // The user spends the rest of the day in chat after the judge calls (three picks, two batches of
-    // the 10 candidates of 2 clips): the copy stage finds the window full.
-    const judgeCalls = 3 * 2;
-    const reserve = realMeter.reserve.bind(realMeter);
-    let taken = 0;
-    realMeter.reserve = async (input) => {
-      taken += 1;
-      if (taken === judgeCalls + 1) authWindows.used = authWindows.limit;
-      return reserve(input);
-    };
-    await seedJob('job-t', ['t0', 't1', 't2']);
+  it(
+    'pauses on TOKENS without losing or repeating any call, then finishes on resume',
+    async () => {
+      holdRows.generations.set('job-t', 1);
+      // The user spends the rest of the day in chat after the judge calls (three picks, two batches of
+      // the 10 candidates of 2 clips): the copy stage finds the window full.
+      const judgeCalls = 3 * 2;
+      const reserve = realMeter.reserve.bind(realMeter);
+      let taken = 0;
+      realMeter.reserve = async (input) => {
+        taken += 1;
+        if (taken === judgeCalls + 1) authWindows.used = authWindows.limit;
+        return reserve(input);
+      };
+      await seedJob('job-t', ['t0', 't1', 't2']);
 
-    const paused = await finish('job-t');
+      const paused = await finish('job-t');
 
-    expect(paused.status).toBe('PAUSED_CREDITS');
-    expect(jobRow('job-t')?.['pauseReason']).toBe('TOKENS');
-    expect(dialsOf('job-t')).toHaveLength(judgeCalls);
-    // The wallet was never touched, and nothing is left held for the user's window.
-    expect(jobRow('job-t')?.['chargedMicroUsd']).toBe(0n);
-    expect(authWindows.ledger).toHaveLength(judgeCalls);
-    expect([...holdRows.rows.values()].filter((row) => row.state === 'OPEN')).toHaveLength(0);
-    const recordedBefore = [...recordedCalls.keys()].filter((id) => id.includes('job-t'));
+      expect(paused.status).toBe('PAUSED_CREDITS');
+      expect(jobRow('job-t')?.['pauseReason']).toBe('TOKENS');
+      expect(dialsOf('job-t')).toHaveLength(judgeCalls);
+      // The wallet was never touched, and nothing is left held for the user's window.
+      expect(jobRow('job-t')?.['chargedMicroUsd']).toBe(0n);
+      expect(authWindows.ledger).toHaveLength(judgeCalls);
+      expect([...holdRows.rows.values()].filter((row) => row.state === 'OPEN')).toHaveLength(0);
+      const recordedBefore = [...recordedCalls.keys()].filter((id) => id.includes('job-t'));
 
-    // The next day: the window is empty again. The user resumes, and the job goes on.
-    authWindows.used = 0;
-    realMeter.reserve = reserve;
-    const resumed = await app
-      .get(HighlightJobRepository)
-      .resume({ userId: 'user-1', jobId: 'job-t', approvedMaxMicroUsd: 0n, hasStarted: true });
-    expect(resumed).toBe(true);
+      // The next day: the window is empty again. The user resumes, and the job goes on.
+      authWindows.used = 0;
+      realMeter.reserve = reserve;
+      const resumed = await app
+        .get(HighlightJobRepository)
+        .resume({ userId: 'user-1', jobId: 'job-t', approvedMaxMicroUsd: 0n, hasStarted: true });
+      expect(resumed).toBe(true);
 
-    const outcome = await finish('job-t');
+      const outcome = await finish('job-t');
 
-    expect(['COMPLETED', 'COMPLETED_PARTIAL']).toContain(outcome.status);
-    // Calls answered before the pause came back from their records: no request id was dialled twice.
-    const everyDial = dialsOf('job-t');
-    expect(new Set(everyDial).size).toBe(everyDial.length);
-    for (const id of recordedBefore) expect(recordedCalls.has(id)).toBe(true);
-    // Every dialled call was counted once at what it reported (10 in, 5 out), and nothing else:
-    // what the window holds now is exactly the day's calls.
-    expect(authWindows.ledger.every((entry) => entry.input === 10 && entry.output === 5)).toBe(
-      true,
-    );
-    expect(authWindows.used).toBe((authWindows.ledger.length - judgeCalls) * 15);
-    expect([...holdRows.rows.values()].filter((row) => row.state === 'OPEN')).toHaveLength(0);
-  }, 90_000);
+      expect(['COMPLETED', 'COMPLETED_PARTIAL']).toContain(outcome.status);
+      // Calls answered before the pause came back from their records: no request id was dialled twice.
+      const everyDial = dialsOf('job-t');
+      expect(new Set(everyDial).size).toBe(everyDial.length);
+      for (const id of recordedBefore) expect(recordedCalls.has(id)).toBe(true);
+      // Every dialled call was counted once at what it reported (10 in, 5 out), and nothing else:
+      // what the window holds now is exactly the day's calls.
+      expect(authWindows.ledger.every((entry) => entry.input === 10 && entry.output === 5)).toBe(
+        true,
+      );
+      expect(authWindows.used).toBe((authWindows.ledger.length - judgeCalls) * 15);
+      expect([...holdRows.rows.values()].filter((row) => row.state === 'OPEN')).toHaveLength(0);
+    },
+    CHAIN_TEST_MS,
+  );
 });

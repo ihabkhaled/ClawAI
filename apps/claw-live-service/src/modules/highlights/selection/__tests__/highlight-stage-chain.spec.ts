@@ -247,6 +247,10 @@ async function seedJob(seeing = 2, key = 'chain-1'): Promise<string> {
   return job.id;
 }
 
+// Not a speed limit: the whole pipeline runs for real here, and a busy machine is several times slower.
+const CHAIN_SETTLE_MS = 180_000;
+const CHAIN_TEST_MS = 200_000;
+
 describe('the Highlight stage chain', () => {
   it('has exactly one handler for every stage, and the engine is ready', async () => {
     await app.init();
@@ -269,72 +273,76 @@ describe('the Highlight stage chain', () => {
     expect(health.health()).toEqual({ state: HighlightEngineState.READY, missingStages: [] });
   });
 
-  it('runs one queued job through all eleven stages to COMPLETED', async () => {
-    const jobId = await seedJob();
-    const job = (): { status: string; failureCode: string | null; progressPercent: number } =>
-      database.rows('highlightJob').find((row) => row['id'] === jobId) as never;
-    const ended = ['COMPLETED', 'COMPLETED_PARTIAL', 'FAILED', 'PAUSED_CREDITS'];
-    await vi.waitFor(() => expect(ended).toContain(job().status), {
-      timeout: 45_000,
-      interval: 50,
-    });
+  it(
+    'runs one queued job through all eleven stages to COMPLETED',
+    async () => {
+      const jobId = await seedJob();
+      const job = (): { status: string; failureCode: string | null; progressPercent: number } =>
+        database.rows('highlightJob').find((row) => row['id'] === jobId) as never;
+      const ended = ['COMPLETED', 'COMPLETED_PARTIAL', 'FAILED', 'PAUSED_CREDITS'];
+      await vi.waitFor(() => expect(ended).toContain(job().status), {
+        timeout: CHAIN_SETTLE_MS,
+        interval: 50,
+      });
 
-    const stages = database
-      .rows('highlightStageRun')
-      .map((run) => [run['stage'], run['status'], run['errorCode']]);
-    expect({ status: job().status, failureCode: job().failureCode, stages }).toMatchObject({
-      status: 'COMPLETED',
-      failureCode: null,
-    });
-    expect(job().progressPercent).toBe(100);
-    expect(stages.map(([stage]) => stage).sort()).toEqual([...HIGHLIGHT_STAGE_ORDER].sort());
-    expect(stages.filter(([, status]) => status === 'FAILED')).toEqual([]);
+      const stages = database
+        .rows('highlightStageRun')
+        .map((run) => [run['stage'], run['status'], run['errorCode']]);
+      expect({ status: job().status, failureCode: job().failureCode, stages }).toMatchObject({
+        status: 'COMPLETED',
+        failureCode: null,
+      });
+      expect(job().progressPercent).toBe(100);
+      expect(stages.map(([stage]) => stage).sort()).toEqual([...HIGHLIGHT_STAGE_ORDER].sort());
+      expect(stages.filter(([, status]) => status === 'FAILED')).toEqual([]);
 
-    const clips = database.rows('highlightClip');
-    expect(clips).toHaveLength(2);
-    for (const clip of clips) {
-      expect(clip['status']).toBe('READY');
-      expect(clip['title']).toMatch(/^Final round/u);
-      expect(clip['tags']).toBe('final,clutch');
-      expect(clip['copyVersion']).toBe(2);
-      expect(clip['editedByUser']).toBe(false);
-      const explanation = highlightStoredExplanationSchema.parse(clip['explanation']);
-      expect(explanation).toMatchObject({ jurorCount: 3, proposedBy: 3, verification: 'PASS' });
-    }
-    expect(database.rows('highlightRendition').map((item) => item['status'])).toEqual([
-      'READY',
-      'READY',
-    ]);
-    for (const candidate of database.rows('highlightCandidate')) {
-      expect(highlightCandidateDetailsSchema.safeParse(candidate['details']).success).toBe(true);
-    }
+      const clips = database.rows('highlightClip');
+      expect(clips).toHaveLength(2);
+      for (const clip of clips) {
+        expect(clip['status']).toBe('READY');
+        expect(clip['title']).toMatch(/^Final round/u);
+        expect(clip['tags']).toBe('final,clutch');
+        expect(clip['copyVersion']).toBe(2);
+        expect(clip['editedByUser']).toBe(false);
+        const explanation = highlightStoredExplanationSchema.parse(clip['explanation']);
+        expect(explanation).toMatchObject({ jurorCount: 3, proposedBy: 3, verification: 'PASS' });
+      }
+      expect(database.rows('highlightRendition').map((item) => item['status'])).toEqual([
+        'READY',
+        'READY',
+      ]);
+      for (const candidate of database.rows('highlightCandidate')) {
+        expect(highlightCandidateDetailsSchema.safeParse(candidate['details']).success).toBe(true);
+      }
 
-    // The picked calls stay inside what the estimate priced: one per pick and batch, one per clip.
-    const batches = Math.ceil(database.rows('highlightCandidate').length / 8);
-    const judged = world.picked.filter((call) => call.stage === HighlightStage.JUDGE);
-    expect(database.rows('highlightCandidate').length).toBeLessThanOrEqual(
-      highlightShortlistSize(2),
-    );
-    expect(judged).toHaveLength(3 * batches);
-    expect(world.picked.filter((call) => call.stage === HighlightStage.COPY)).toHaveLength(2);
-    expect(new Set(world.picked.map((call) => call.requestId)).size).toBe(world.picked.length);
+      // The picked calls stay inside what the estimate priced: one per pick and batch, one per clip.
+      const batches = Math.ceil(database.rows('highlightCandidate').length / 8);
+      const judged = world.picked.filter((call) => call.stage === HighlightStage.JUDGE);
+      expect(database.rows('highlightCandidate').length).toBeLessThanOrEqual(
+        highlightShortlistSize(2),
+      );
+      expect(judged).toHaveLength(3 * batches);
+      expect(world.picked.filter((call) => call.stage === HighlightStage.COPY)).toHaveLength(2);
+      expect(new Set(world.picked.map((call) => call.requestId)).size).toBe(world.picked.length);
 
-    // The close look: every shortlisted candidate got its own sheet from the source, and each seeing judge
-    // was sent it beside the sweep sheet, for every candidate of its batch. The text judge saw nothing.
-    const candidates = database.rows('highlightCandidate').length;
-    expect(world.looks).toHaveLength(candidates);
-    for (const look of world.looks) {
-      expect(look.outputDirectory).toMatch(/[/\\]look-c\d+$/u);
-      expect(look.columns * look.rows).toBe(8);
-      expect(Number.isInteger(look.generation)).toBe(true);
-    }
-    for (const call of judged) {
-      const position = Reflect.get(call, 'position') as number;
-      const keys = [...call.prompt.user.matchAll(/CANDIDATE (c\d+):/gu)].length;
-      expect(call.images.length).toBe(position < 2 ? 2 * keys : 0);
-      expect(call.prompt.user.includes('a close look')).toBe(position < 2);
-    }
-  }, 60_000);
+      // The close look: every shortlisted candidate got its own sheet from the source, and each seeing judge
+      // was sent it beside the sweep sheet, for every candidate of its batch. The text judge saw nothing.
+      const candidates = database.rows('highlightCandidate').length;
+      expect(world.looks).toHaveLength(candidates);
+      for (const look of world.looks) {
+        expect(look.outputDirectory).toMatch(/[/\\]look-c\d+$/u);
+        expect(look.columns * look.rows).toBe(8);
+        expect(Number.isInteger(look.generation)).toBe(true);
+      }
+      for (const call of judged) {
+        const position = Reflect.get(call, 'position') as number;
+        const keys = [...call.prompt.user.matchAll(/CANDIDATE (c\d+):/gu)].length;
+        expect(call.images.length).toBe(position < 2 ? 2 * keys : 0);
+        expect(call.prompt.user.includes('a close look')).toBe(position < 2);
+      }
+    },
+    CHAIN_TEST_MS,
+  );
 
   // Owner decision 2026-12-01: any picks may start a job, so the engine must finish with fewer
   // seeing judges than the frame check needs. It then says the frames were not checked.
@@ -347,7 +355,7 @@ describe('the Highlight stage chain', () => {
         String(database.rows('highlightJob').find((row) => row['id'] === jobId)?.['status']);
       const ended = ['COMPLETED', 'COMPLETED_PARTIAL', 'FAILED', 'PAUSED_CREDITS'];
       await vi.waitFor(() => expect(ended).toContain(status()), {
-        timeout: 45_000,
+        timeout: CHAIN_SETTLE_MS,
         interval: 50,
       });
 
@@ -372,6 +380,6 @@ describe('the Highlight stage chain', () => {
       expect(judged.length).toBeGreaterThanOrEqual(3);
       expect(withImages.size).toBe(seeing);
     },
-    60_000,
+    CHAIN_TEST_MS,
   );
 });

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const DYNAMIC_IMPORT_TIMEOUT_MS = 20_000;
+// Not a speed limit. It covers compiling and loading the route's module graph on a busy machine; what the
+// tests prove is the content. The graph is loaded once per file and again only around a swapped constant.
+const DYNAMIC_IMPORT_TIMEOUT_MS = 120_000;
 const mockListPublicChatRssEntries = vi.fn();
 
 vi.mock('@/lib/chat-shares/public-chat-share.service', () => ({
@@ -16,7 +18,6 @@ vi.mock('@/lib/threads/public-thread-api', () => ({
 // every public page and every public chat, in every locale, at once.
 describe('global rss feed', () => {
   beforeEach(() => {
-    vi.resetModules();
     mockListPublicChatRssEntries.mockReset();
     mockListPublicChatRssEntries.mockResolvedValue([]);
     vi.stubEnv('NODE_ENV', 'production');
@@ -116,6 +117,7 @@ describe('global rss feed', () => {
   it(
     'resumes including public chat shares once the review lockdown is lifted',
     async () => {
+      vi.resetModules();
       vi.doMock('@/constants/chat-share-review-lockdown.constants', () => ({
         CHAT_SHARE_REVIEW_LOCKDOWN_ENABLED: false,
       }));
@@ -142,6 +144,7 @@ describe('global rss feed', () => {
       expect(xml).toContain('<category>public-chat</category>');
 
       vi.doUnmock('@/constants/chat-share-review-lockdown.constants');
+      vi.resetModules();
     },
     DYNAMIC_IMPORT_TIMEOUT_MS,
   );
@@ -153,6 +156,7 @@ describe('global rss feed', () => {
   it(
     'still serves every page when a locale chat feed is unavailable',
     async () => {
+      vi.resetModules();
       vi.doMock('@/constants/chat-share-review-lockdown.constants', () => ({
         CHAT_SHARE_REVIEW_LOCKDOWN_ENABLED: false,
       }));
@@ -169,6 +173,7 @@ describe('global rss feed', () => {
       expect(xml).toContain('https://claw.example/ja/about');
 
       vi.doUnmock('@/constants/chat-share-review-lockdown.constants');
+      vi.resetModules();
     },
     DYNAMIC_IMPORT_TIMEOUT_MS,
   );
@@ -203,6 +208,7 @@ describe('global rss feed', () => {
       // Ordering is a property of the merge logic, independent of the AdSense
       // review lockdown — verified here with the lockdown lifted so chat
       // entries actually reach the merge to be ordered.
+      vi.resetModules();
       vi.doMock('@/constants/chat-share-review-lockdown.constants', () => ({
         CHAT_SHARE_REVIEW_LOCKDOWN_ENABLED: false,
       }));
@@ -244,6 +250,7 @@ describe('global rss feed', () => {
       }
 
       vi.doUnmock('@/constants/chat-share-review-lockdown.constants');
+      vi.resetModules();
     },
     DYNAMIC_IMPORT_TIMEOUT_MS,
   );

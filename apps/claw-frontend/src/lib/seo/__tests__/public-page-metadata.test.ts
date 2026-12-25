@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { Locale } from '@/enums/locale.enum';
+import { buildPublicPageMetadata } from '@/lib/seo/public-page-metadata';
 
 vi.mock('@/lib/site/site-config', () => ({
   getSiteUrl: (): string => 'https://claw.example',
@@ -8,12 +9,7 @@ vi.mock('@/lib/site/site-config', () => ({
 }));
 
 describe('buildPublicPageMetadata', () => {
-  beforeEach(() => {
-    vi.resetModules();
-  });
-
   it('builds a localized canonical, reciprocal languages and x-default', async () => {
-    const { buildPublicPageMetadata } = await import('@/lib/seo/public-page-metadata');
     const metadata = buildPublicPageMetadata('features', Locale.EN);
 
     expect(metadata.alternates).toEqual({
@@ -60,7 +56,6 @@ describe('buildPublicPageMetadata', () => {
   });
 
   it('publishes canonical metadata for every supported locale', async () => {
-    const { buildPublicPageMetadata } = await import('@/lib/seo/public-page-metadata');
     const metadata = buildPublicPageMetadata('features', Locale.JA);
 
     expect(metadata.alternates).toEqual(
@@ -73,7 +68,6 @@ describe('buildPublicPageMetadata', () => {
   });
 
   it('registers the public Threads board as indexable with hreflang for all 13 locales', async () => {
-    const { buildPublicPageMetadata } = await import('@/lib/seo/public-page-metadata');
     const metadata = buildPublicPageMetadata('threads/board', Locale.DE);
     const alternates = metadata.alternates as {
       canonical: string;
@@ -92,7 +86,6 @@ describe('buildPublicPageMetadata', () => {
   });
 
   it('registers the public Threads hub with localized metadata and feed discovery', async () => {
-    const { buildPublicPageMetadata } = await import('@/lib/seo/public-page-metadata');
     const metadata = buildPublicPageMetadata('threads/discover', Locale.AR);
 
     expect(metadata.title).toContain('Threads');

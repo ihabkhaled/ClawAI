@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { stripUnresolvedSourceMarkers } from '../thread-source-marker.utility';
 
+import { cpuMs } from './cpu-time.fixtures';
+
 describe('stripUnresolvedSourceMarkers', () => {
   it('removes a single hex marker', () => {
     expect(stripUnresolvedSourceMarkers('النص [2f25f199712eec3d] هنا')).toBe('النص هنا');
@@ -28,9 +30,9 @@ describe('stripUnresolvedSourceMarkers', () => {
 
   it('is linear on a body of unclosed brackets', () => {
     const body = '['.repeat(50_000);
-    const started = Date.now();
+    const started = cpuMs();
     expect(stripUnresolvedSourceMarkers(body)).toBe(body);
-    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(cpuMs() - started).toBeLessThan(1_000);
   });
 
   it('removes ids written with Arabic-Indic digits and direction marks', () => {
@@ -61,10 +63,10 @@ describe('stripUnresolvedSourceMarkers', () => {
   });
 
   it('stays linear on bracket-and-address spam', () => {
-    const started = Date.now();
+    const started = cpuMs();
     stripUnresolvedSourceMarkers('[https://a'.repeat(50_000));
     stripUnresolvedSourceMarkers('[a'.repeat(100_000));
-    expect(Date.now() - started).toBeLessThan(1_500);
+    expect(cpuMs() - started).toBeLessThan(1_500);
   });
 
   describe('address plus evidence id in one bracket', () => {
