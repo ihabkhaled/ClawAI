@@ -363,3 +363,57 @@ describe('fallbackFileIntent leaves risky or pasted text to a model', () => {
     expect(performance.now() - started).toBeLessThan(4_000);
   });
 });
+
+describe('a file that is part of a screen, or is only read', () => {
+  it.each([
+    'write a css file upload button',
+    'make a dropdown with file types',
+    'give me 5 facts from the document',
+    'create a react component for file upload',
+    'build an html form with a file input field',
+    'give me the key points in this file',
+    'erstelle einen Button für den Datei-Upload',
+    'gib mir 5 Fakten aus dem Dokument',
+    'crée un bouton pour le téléversement de fichier',
+    'donne-moi 5 faits du document',
+    'crea un botón para subir un archivo',
+    'dame 5 datos del documento',
+    'crea un pulsante per caricare un file',
+    'dammi 5 fatti dal documento',
+    'crie um botão de upload de arquivo',
+    'me dê 5 fatos do documento',
+    'сделай кнопку загрузки файлов',
+    'дай 5 фактов из документа',
+    'اعمل زر رفع ملف',
+    'اعطني 5 حقائق من المستند',
+    'یک دکمه آپلود فایل بساز',
+    '۵ نکته از این سند بده',
+    'एक फ़ाइल अपलोड बटन बनाओ',
+    'दस्तावेज़ से 5 तथ्य दो',
+    'ファイルアップロードのボタンを作って',
+    '文書から事実を5つ教えて',
+    '做一个文件上传按钮',
+    '从这个文档中给我5个要点',
+    'สร้างปุ่มอัปโหลดไฟล์',
+    'ขอข้อเท็จจริง 5 ข้อจากเอกสาร',
+  ])('is chat: %s', (message) => {
+    expect(detectFileIntent(message).isFileRequest).toBe(false);
+  });
+
+  it.each([
+    'make a pdf from the document',
+    'create a file with the button labels',
+    'make a pdf that explains the file upload button',
+    'give me the data from the file as a csv',
+    'create a spreadsheet from this document',
+    'export the table in this document to excel',
+    'make slides from the document',
+    'create a file with the list of file types',
+    'erstelle eine PDF aus dem Dokument',
+    'اعمل ملف pdf من المستند',
+    'сделай pdf из документа',
+    '从这个文档做一个pdf',
+  ])('is still a file: %s', (message) => {
+    expect(detectFileIntent(message).isFileRequest).toBe(true);
+  });
+});

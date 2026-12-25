@@ -21,6 +21,7 @@ import { FILE_EXTRA_VERBS } from '../constants/file-format-aliases.constants';
 import type { FileIntentResult } from '../types/file-intent.types';
 import { describesItsContent, isOrdinaryChat } from './file-keyword-guard.utility';
 import { isFileMentionOnly } from './file-mention.utility';
+import { asksAboutAFile, asksForInterfacePiece } from './file-not-asked.utility';
 import { containsAny, findFormatMentions, hasTargetMarker } from './file-text.utility';
 import { normalizeFileText } from './file-normalize.utility';
 
@@ -51,7 +52,9 @@ export function detectFileIntent(message: string): FileIntentResult {
   const found = readKeywords(lower, text);
   // The word lists see a verb and a format; the word classes see that both belong to a script.
   const vetoed =
-    found.isFileRequest && !FILE_INTENT_CODE_EXTENSION.test(lower) && isOrdinaryChat(text);
+    found.isFileRequest &&
+    !FILE_INTENT_CODE_EXTENSION.test(lower) &&
+    (isOrdinaryChat(text) || asksForInterfacePiece(text) || asksAboutAFile(text));
   return vetoed ? { isFileRequest: false, reason: 'none' } : found;
 }
 

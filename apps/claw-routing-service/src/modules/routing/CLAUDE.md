@@ -18,6 +18,8 @@ Who reads a turn when no model answers (`fallbackFileRequest`):
 
 `detectFileIntent` stays for what the strict reading cannot judge: long messages and "export the report" with no format.
 `file-keyword-guard.utility.ts` gives it the same word classes, so code and talk about a format stay chat there too.
+`file-not-asked.utility.ts` keeps two more as chat there: a file that is part of a screen ("a file upload button") and a file
+that is only read ("5 facts from the document"), in the 13 languages.
 
 - The model picks handles, formats and typed ops only. `gateFileIntent` decides the rest: unknown
   handle = ask, unknown format = refuse by name, convert with no format = ask, never a TXT default,

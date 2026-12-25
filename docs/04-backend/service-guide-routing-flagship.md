@@ -190,3 +190,9 @@ repository; no automated lane runs them.
 - **Phase 15** — sales / marketing positioning doc
 
 See `plan-prompts/smart-router-flagship-implementation/` for the original 15-prompt plan and per-phase execution prompts.
+
+## Named, but not asked for (2026-12-25)
+
+The keyword file detector keeps two kinds of message as chat: a file that is part of a screen ("a file upload button",
+"a dropdown with file types") and a file that is only read ("5 facts from the document"). Both in the 13 app languages
+(`file-not-asked.utility.ts`). A document made from a document ("a PDF from this file") is still a file.
