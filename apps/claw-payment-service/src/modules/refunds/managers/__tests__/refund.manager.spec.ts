@@ -1,7 +1,11 @@
 import { vi } from 'vitest';
 import { BillingErrorCode, BillingGateway } from '@claw/shared-types';
 
+import { BillingException } from '../../../../common/errors';
 import { RefundManager } from '../refund.manager';
+
+const refused = (): BillingException =>
+  new BillingException(BillingErrorCode.PAYMENT_NOT_VERIFIED, 400, { gatewayRefused: true });
 
 describe('RefundManager', () => {
   const charge = {
@@ -45,8 +49,11 @@ describe('RefundManager', () => {
     findCapturedCharge: vi.fn(),
     listReservedAmounts: vi.fn(),
     listReservedProviderAmounts: vi.fn(),
-    reserve: vi.fn(),
+    reserveForCall: vi.fn(),
+    findOpenCall: vi.fn().mockResolvedValue(null),
+    staleCallBefore: vi.fn().mockReturnValue(new Date(0)),
     markFailed: vi.fn().mockResolvedValue(true),
+    markAnswerUnknown: vi.fn().mockResolvedValue(true),
     restoreAutomaticRefund: vi.fn(),
   };
   const paypal = { refundCapture: vi.fn() };
@@ -61,7 +68,7 @@ describe('RefundManager', () => {
     repository.findCapturedCharge.mockResolvedValue(charge);
     repository.listReservedAmounts.mockResolvedValue([1_000]);
     repository.listReservedProviderAmounts.mockResolvedValue([1_000]);
-    repository.reserve.mockResolvedValue(reservation);
+    repository.reserveForCall.mockResolvedValue(reservation);
     completion.recordAnswer.mockResolvedValue(reservation);
     paypal.refundCapture.mockResolvedValue({ refundId: 'provider-refund-1', status: 'COMPLETED' });
     completion.complete.mockResolvedValue({ ...reservation, status: 'SUCCEEDED' });
@@ -85,7 +92,7 @@ describe('RefundManager', () => {
       }),
     ).resolves.toEqual(expect.objectContaining({ status: 'SUCCEEDED' }));
 
-    expect(repository.reserve.mock.invocationCallOrder[0]).toBeLessThan(
+    expect(repository.reserveForCall.mock.invocationCallOrder[0]).toBeLessThan(
       paypal.refundCapture.mock.invocationCallOrder[0] ?? 0,
     );
     expect(paypal.refundCapture).toHaveBeenCalledWith('capture-1', 4_000, 'USD', 'provider-key-1');
@@ -140,7 +147,7 @@ describe('RefundManager', () => {
     ).rejects.toMatchObject({
       code: BillingErrorCode.REFUND_AMOUNT_EXCEEDS_REMAINING,
     });
-    expect(repository.reserve).not.toHaveBeenCalled();
+    expect(repository.reserveForCall).not.toHaveBeenCalled();
     expect(paypal.refundCapture).not.toHaveBeenCalled();
   });
 
@@ -158,11 +165,11 @@ describe('RefundManager', () => {
     ).rejects.toMatchObject({
       code: BillingErrorCode.REFUND_AMOUNT_EXCEEDS_REMAINING,
     });
-    expect(repository.reserve).not.toHaveBeenCalled();
+    expect(repository.reserveForCall).not.toHaveBeenCalled();
   });
 
   it('does not report success when an event closed the row and our own call failed', async () => {
-    paypal.refundCapture.mockRejectedValueOnce(new Error('timeout'));
+    paypal.refundCapture.mockRejectedValueOnce(refused());
     repository.markFailed.mockResolvedValueOnce(false);
 
     await expect(
@@ -178,7 +185,7 @@ describe('RefundManager', () => {
   });
 
   it('marks the reservation failed with a stable code when the provider refuses it', async () => {
-    paypal.refundCapture.mockRejectedValueOnce(new Error('private provider response'));
+    paypal.refundCapture.mockRejectedValueOnce(refused());
 
     await expect(
       manager.request({
@@ -221,7 +228,7 @@ describe('RefundManager', () => {
     };
     const paymobReservation = { ...reservation, gateway: BillingGateway.PAYMOB };
     repository.findCapturedCharge.mockResolvedValueOnce(paymobCharge);
-    repository.reserve.mockResolvedValueOnce(paymobReservation);
+    repository.reserveForCall.mockResolvedValueOnce(paymobReservation);
     paymob.refund.mockResolvedValueOnce({ refundId: 'paymob-refund-1' });
 
     await manager.request({
@@ -238,6 +245,23 @@ describe('RefundManager', () => {
       'paymob-refund-1',
       'refund-request-paymob',
     );
+  });
+
+  it('keeps the refund open, never failed, when the gateway does not answer', async () => {
+    paypal.refundCapture.mockRejectedValueOnce(new Error('timeout'));
+    repository.markFailed.mockClear();
+
+    await expect(
+      manager.request({
+        paymentTransactionId: 'tx-1',
+        amountMinor: 500,
+        reason: 'customer_request',
+        idempotencyKey: 'refund-key-9',
+        requestedByUserId: 'admin-1',
+      }),
+    ).rejects.toMatchObject({ code: BillingErrorCode.REFUND_OUTCOME_UNKNOWN });
+    expect(repository.markAnswerUnknown).toHaveBeenCalledWith(reservation.id);
+    expect(repository.markFailed).not.toHaveBeenCalled();
   });
 
   it('rejects fractional minor units before reading a charge', async () => {

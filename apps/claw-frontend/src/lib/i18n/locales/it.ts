@@ -5225,6 +5225,7 @@ export const it: TranslationDictionary = {
     confirm: 'Emetti rimborso',
     automaticPending: 'Rimborso automatico in corso',
     automaticNeedsAttention: 'Rimborso automatico non riuscito: rimborsa manualmente',
+    answerUnknown: 'Nessuna risposta dal gateway',
     invalidAmount: 'Inserisci un importo valido entro il saldo residuo e un motivo.',
     success: 'Rimborso richiesto.',
     failed: 'Impossibile emettere il rimborso.',
@@ -6043,6 +6044,12 @@ export const it: TranslationDictionary = {
         'Di questo acquisto di credito si possono rimborsare al massimo {amount}, nella valuta del pagamento. Il resto del credito acquistato è stato usato.',
       REFUND_CREDIT_BALANCE_UNAVAILABLE:
         'Non è stato possibile controllare il credito non usato, quindi non è stato rimborsato nulla. Riprova tra poco.',
+      REFUND_OUTCOME_UNKNOWN:
+        'PayPal non ha risposto, quindi il denaro potrebbe essere già in viaggio. Puoi richiedere di nuovo lo stesso importo senza rischi: non viene pagato due volte.',
+      REFUND_CHECK_GATEWAY_DASHBOARD:
+        'Questo rimborso non può essere risolto da qui. Controlla la dashboard del gateway prima di rimborsare di nuovo questo pagamento.',
+      REFUND_IN_PROGRESS:
+        'È in corso l’invio di un altro rimborso di questo pagamento. Riprova tra poco.',
       PLAN_CHANGE_INTERVAL_MISMATCH:
         'Potrai cambiare periodo di fatturazione, per esempio da mensile ad annuale, alla fine del periodo già pagato. Non è stato addebitato nulla. Per passare a un piano superiore ora, mantieni il periodo attuale.',
     },

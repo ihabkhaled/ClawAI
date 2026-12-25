@@ -2,7 +2,7 @@
 // Switched on like second-purchase.postgres.spec.ts: PAYMENT_RACE_PG_URL, a THROWAWAY database only.
 import { randomUUID } from 'node:crypto';
 import { vi } from 'vitest';
-import { BillingGateway, EventPattern } from '@claw/shared-types';
+import { BillingErrorCode, BillingGateway, EventPattern } from '@claw/shared-types';
 import { Logger } from '@nestjs/common';
 
 import {
@@ -16,6 +16,7 @@ import {
   PRICE_MINOR,
   type RealWorld,
 } from '../../../checkout/services/__tests__/support/real-database.harness';
+import { BillingException } from '../../../../common/errors';
 
 const URL = process.env['PAYMENT_RACE_PG_URL'];
 const ROUNDS = 40;
@@ -33,6 +34,10 @@ const refundEvent = (captureId: string, refundId: string, amount = '19.99'): str
   });
 
 type Bought = { userId: string; captureId: string; chargeId: string };
+
+// A plain error means "no answer"; only this means the gateway said no.
+const refusedByGateway = (): BillingException =>
+  new BillingException(BillingErrorCode.PAYMENT_NOT_VERIFIED, 400, { gatewayRefused: true });
 
 describe.skipIf(URL === undefined)('refunds on a real PostgreSQL', () => {
   let world: RealWorld;
@@ -204,7 +209,7 @@ describe.skipIf(URL === undefined)('refunds on a real PostgreSQL', () => {
         const bought = await refusedCapture();
         world.paypal.refundCapture.mockImplementationOnce(async () => {
           await compensate(bought);
-          throw new Error('down');
+          throw refusedByGateway();
         });
         await handRefund(bought).catch(() => undefined);
         const due = await world.refunds.listRetryableAutomaticCompensations(
@@ -320,53 +325,50 @@ describe.skipIf(URL === undefined)('refunds on a real PostgreSQL', () => {
     }, 120_000);
 
     // Two hand refunds of the same amount, both calls open until the test answers them.
-    const twoOpenCalls = async (bought: Bought) => {
-      const calls: { resolve: (answer: Answer) => void; reject: (error: Error) => void }[] = [];
-      world.paypal.refundCapture.mockImplementation(
-        () =>
-          new Promise<Answer>((resolve, reject) => {
-            calls.push({ resolve, reject });
-          }),
-      );
-      const open = async (count: number): Promise<Promise<{ status: string }>> => {
-        const request = handRefund(bought, 500);
-        request.catch(() => undefined);
-        while (calls.length < count) {
-          await pause(1);
-        }
-        return request;
-      };
-      const first = { request: open(1) };
-      await pause(0);
-      while (calls.length < 1) {
-        await pause(1);
-      }
-      const second = { request: open(2) };
-      while (calls.length < 2) {
-        await pause(1);
-      }
-      return { first, second, calls };
+    // One hand call per payment: a second one is refused until the first has its answer.
+    const deferred = <T>() => {
+      let resolve!: (value: T) => void;
+      let reject!: (reason: Error) => void;
+      const promise = new Promise<T>((ok, no) => {
+        resolve = ok;
+        reject = no;
+      });
+      return { promise, resolve, reject };
+    };
+    const openCall = async (bought: Bought) => {
+      const call = deferred<Answer>();
+      const reached = deferred<boolean>();
+      world.paypal.refundCapture.mockImplementationOnce(() => {
+        reached.resolve(true);
+        return call.promise;
+      });
+      const request = handRefund(bought, 500);
+      request.catch(() => undefined);
+      // A request that ends without reaching the gateway fails the test instead of hanging it.
+      await Promise.race([
+        reached.promise,
+        request.then(() => Promise.reject(new Error('no gateway call'))),
+      ]);
+      await expect(handRefund(bought, 500)).rejects.toMatchObject({ code: 'REFUND_IN_PROGRESS' });
+      return { call, request };
     };
 
     it('lets two equal partial hand refunds both succeed, events and answers crossed', async () => {
       let round = 0;
       await repeated(async () => {
         const bought = await topup();
-        const { first, second, calls } = await twoOpenCalls(bought);
-        const ids = [`rf-${randomUUID()}`, `rf-${randomUUID()}`] as const;
-        const event = (index: 0 | 1): Promise<unknown> => gatewayEvent(bought, ids[index], '5.00');
-        const answer = async (index: 0 | 1): Promise<void> => {
-          calls[index]?.resolve({ refundId: ids[index], status: 'COMPLETED' });
-          await expect(index === 0 ? first.request : second.request).resolves.toBeDefined();
-        };
-        const orders = [
-          [() => event(0), () => answer(0), () => answer(1), () => event(1)],
-          [() => event(1), () => answer(1), () => answer(0), () => event(0)],
-          [() => event(1), () => answer(0), () => event(0), () => answer(1)],
-          [() => event(0), () => answer(1), () => answer(0), () => event(1)],
-        ];
-        for (const step of orders[round++ % orders.length] ?? []) {
-          await step();
+        const eventFirst = round++ % 2 === 0;
+        for (let nth = 0; nth < 2; nth += 1) {
+          const { call, request } = await openCall(bought);
+          const refundId = `rf-${randomUUID()}`;
+          const event = (): Promise<unknown> => gatewayEvent(bought, refundId, '5.00');
+          const answer = async (): Promise<void> => {
+            call.resolve({ refundId, status: 'COMPLETED' });
+            await expect(request).resolves.toBeDefined();
+          };
+          for (const step of eventFirst ? [event, answer] : [answer, event]) {
+            await step();
+          }
         }
         return {
           bought,
@@ -379,17 +381,18 @@ describe.skipIf(URL === undefined)('refunds on a real PostgreSQL', () => {
       let round = 0;
       await repeated(async () => {
         const bought = await topup();
-        const { first, second, calls } = await twoOpenCalls(bought);
-        const refundId = `rf-${randomUUID()}`;
         const succeed = async (): Promise<void> => {
-          calls[0]?.resolve({ refundId, status: 'COMPLETED' });
-          await expect(first.request).resolves.toBeDefined();
+          const { call, request } = await openCall(bought);
+          const refundId = `rf-${randomUUID()}`;
+          await gatewayEvent(bought, refundId, '5.00');
+          call.resolve({ refundId, status: 'COMPLETED' });
+          await expect(request).resolves.toBeDefined();
         };
         const fail = async (): Promise<void> => {
-          calls[1]?.reject(new Error('refused'));
-          await expect(second.request).rejects.toMatchObject({ code: 'GATEWAY_UNAVAILABLE' });
+          const { call, request } = await openCall(bought);
+          call.reject(refusedByGateway());
+          await expect(request).rejects.toMatchObject({ code: 'GATEWAY_UNAVAILABLE' });
         };
-        await gatewayEvent(bought, refundId, '5.00');
         for (const step of round++ % 2 === 0 ? [succeed, fail] : [fail, succeed]) {
           await step();
         }
@@ -405,7 +408,7 @@ describe.skipIf(URL === undefined)('refunds on a real PostgreSQL', () => {
         const bought = await topup();
         world.paypal.refundCapture.mockImplementationOnce(async () => {
           await gatewayEvent(bought, `dashboard-${randomUUID()}`, '5.00');
-          throw new Error('refused');
+          throw refusedByGateway();
         });
         await expect(handRefund(bought, 500)).rejects.toMatchObject({
           code: 'GATEWAY_UNAVAILABLE',

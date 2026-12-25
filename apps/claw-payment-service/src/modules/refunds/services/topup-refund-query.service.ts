@@ -43,11 +43,18 @@ export class TopupRefundQueryService {
         users.map(async (userId) => [userId, await this.freeCreditMicroUsd(userId)] as const),
       ),
     );
+    const staleBefore = this.refunds.staleCallBefore();
     const data = charges.flatMap((charge) => {
       const { capturedAt } = charge;
       return capturedAt === null
         ? []
-        : [toAdminTopupTransaction({ ...charge, capturedAt }, free.get(charge.userId) ?? null)];
+        : [
+            toAdminTopupTransaction(
+              { ...charge, capturedAt },
+              free.get(charge.userId) ?? null,
+              staleBefore,
+            ),
+          ];
     });
     return { data, meta: { total, page, limit, totalPages: Math.ceil(total / limit) } };
   }

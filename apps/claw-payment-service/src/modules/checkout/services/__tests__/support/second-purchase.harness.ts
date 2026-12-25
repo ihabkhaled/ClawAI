@@ -38,6 +38,9 @@ function matches(row: Row, where: Row): boolean {
       if ('in' in filter) {
         return (filter['in'] as unknown[]).includes(Reflect.get(row, key));
       }
+      if ('notIn' in filter) {
+        return !(filter['notIn'] as unknown[]).includes(Reflect.get(row, key));
+      }
       if ('lte' in filter) {
         const value = Reflect.get(row, key) as Date | null | undefined;
         return (value ?? null) !== null && Number(value) <= Number(filter['lte']);

@@ -5257,6 +5257,7 @@ export const de: TranslationDictionary = {
     confirm: 'Rückerstattung auslösen',
     automaticPending: 'Automatische Rückerstattung läuft',
     automaticNeedsAttention: 'Automatische Rückerstattung fehlgeschlagen: manuell erstatten',
+    answerUnknown: 'Keine Antwort des Zahlungsanbieters',
     invalidAmount: 'Gültigen Betrag innerhalb des Restguthabens und einen Grund eingeben.',
     success: 'Rückerstattung angefordert.',
     failed: 'Rückerstattung konnte nicht ausgelöst werden.',
@@ -6071,6 +6072,12 @@ export const de: TranslationDictionary = {
         'Von diesem Guthabenkauf können höchstens {amount} in der Zahlungswährung erstattet werden. Das übrige gekaufte Guthaben wurde verbraucht.',
       REFUND_CREDIT_BALANCE_UNAVAILABLE:
         'Das unverbrauchte Guthaben konnte nicht geprüft werden, daher wurde nichts erstattet. Versuchen Sie es gleich noch einmal.',
+      REFUND_OUTCOME_UNKNOWN:
+        'PayPal hat nicht geantwortet, das Geld kann also bereits unterwegs sein. Du kannst denselben Betrag gefahrlos erneut anfordern: Er wird nicht zweimal ausgezahlt.',
+      REFUND_CHECK_GATEWAY_DASHBOARD:
+        'Diese Rückerstattung kann hier nicht geklärt werden. Prüfe das Dashboard des Zahlungsanbieters, bevor du für diese Zahlung erneut erstattest.',
+      REFUND_IN_PROGRESS:
+        'Für diese Zahlung wird gerade eine andere Rückerstattung gesendet. Versuche es gleich noch einmal.',
       PLAN_CHANGE_INTERVAL_MISMATCH:
         'Den Abrechnungszeitraum, etwa von monatlich auf jährlich, können Sie wechseln, wenn Ihr bezahlter Zeitraum endet. Es wurde nichts berechnet. Für ein Upgrade jetzt behalten Sie den heutigen Abrechnungszeitraum.',
     },

@@ -4909,6 +4909,7 @@ export const zh: TranslationDictionary = {
     confirm: '发出退款',
     automaticPending: '自动退款处理中',
     automaticNeedsAttention: '自动退款失败：请手动退款',
+    answerUnknown: '支付网关无回应',
     invalidAmount: '输入剩余余额中的有效金额和原因。',
     success: '要求退款。',
     failed: '无法退款。',
@@ -5686,6 +5687,10 @@ export const zh: TranslationDictionary = {
       REFUND_EXCEEDS_UNSPENT_CREDIT:
         '本次额度购买最多可退款 {amount}（按支付货币）。其余已购额度已经使用。',
       REFUND_CREDIT_BALANCE_UNAVAILABLE: '无法核实未使用的额度，因此未退款。请稍后重试。',
+      REFUND_OUTCOME_UNKNOWN:
+        'PayPal 未回应，款项可能已经发出。再次申请相同金额是安全的：不会重复支付。',
+      REFUND_CHECK_GATEWAY_DASHBOARD: '无法在此处理这笔退款。再次退款前，请先在支付网关后台核实。',
+      REFUND_IN_PROGRESS: '该笔付款的另一笔退款正在发送。请稍后再试。',
       PLAN_CHANGE_INTERVAL_MISMATCH:
         '当前已付费周期结束后，才能更改计费周期（例如从按月改为按年）。未扣取任何费用。如需现在升级，请保持目前的计费周期。',
     },

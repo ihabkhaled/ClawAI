@@ -34,8 +34,12 @@ export function RefundTransactionCard({
     (transaction.remainingAmountMinor / transaction.capturedAmountMinor) * 100,
   );
 
+  // An unanswered refund may be asked again even when it holds the whole balance.
+  const unansweredMinor = transaction.unansweredAmountMinor ?? 0;
+  const maximumMinor = Math.max(transaction.remainingAmountMinor, unansweredMinor);
+
   function openDialog(): void {
-    setAmount('');
+    setAmount(unansweredMinor > 0 ? (unansweredMinor / 100).toFixed(2) : '');
     setReason('');
     setValidationError(null);
     setIsOpen(true);
@@ -44,11 +48,7 @@ export function RefundTransactionCard({
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     const amountMinor = parseMajorAmountToMinor(amount, transaction.currency);
-    if (
-      amountMinor === null ||
-      amountMinor > transaction.remainingAmountMinor ||
-      reason.trim().length < 3
-    ) {
+    if (amountMinor === null || amountMinor > maximumMinor || reason.trim().length < 3) {
       setValidationError(t('adminRefunds.invalidAmount'));
       return;
     }
@@ -104,11 +104,7 @@ export function RefundTransactionCard({
               {t('adminRefunds.capturedOn')}: {new Date(transaction.capturedAt).toLocaleString()}
             </p>
           </div>
-          <Button
-            type="button"
-            onClick={openDialog}
-            disabled={isPending || transaction.remainingAmountMinor === 0}
-          >
+          <Button type="button" onClick={openDialog} disabled={isPending || maximumMinor === 0}>
             {isPending ? t('adminRefunds.refunding') : t('adminRefunds.refundAction')}
           </Button>
         </CardContent>
@@ -133,8 +129,7 @@ export function RefundTransactionCard({
                 onChange={(event) => setAmount(event.target.value)}
               />
               <p className="text-muted-foreground text-xs">
-                {t('adminRefunds.maximum')}:{' '}
-                {formatMinorAmount(transaction.remainingAmountMinor, transaction.currency)}
+                {t('adminRefunds.maximum')}: {formatMinorAmount(maximumMinor, transaction.currency)}
               </p>
             </div>
             <div className="space-y-2">

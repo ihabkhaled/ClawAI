@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { BillingErrorCode, BillingGateway, HttpMethod } from '@claw/shared-types';
 import { httpRequest } from '@claw/shared-utilities';
 import { type ZodType } from 'zod';
@@ -8,6 +8,7 @@ import { BillingException } from '../../../common/errors';
 import { trimTrailingSlashes } from '../../../common/utilities/trailing-slash.utility';
 import { GatewayRuntimeConfigService } from '../../gateway-config/services/gateway-runtime-config.service';
 import type { PaymobRuntimeConfig } from '../../gateway-config/types/gateway-config.types';
+import { refusalDetails } from '../utilities/gateway-refusal.utility';
 import {
   PAYMOB_BASE_URL,
   PAYMOB_MAX_RETRY_ATTEMPTS,
@@ -303,7 +304,12 @@ export class PaymobAdapter {
       { 'Idempotency-Key': idempotencyKey },
     );
     if (!refund.success) {
-      throw new BillingException(BillingErrorCode.PAYMENT_NOT_VERIFIED);
+      // Still pending is not a no: the money may yet move.
+      throw new BillingException(
+        BillingErrorCode.PAYMENT_NOT_VERIFIED,
+        HttpStatus.BAD_REQUEST,
+        refund.pending === true ? undefined : { gatewayRefused: true },
+      );
     }
     return { refundId: String(refund.id) };
   }
@@ -354,7 +360,11 @@ export class PaymobAdapter {
       }
     }
     this.logger.error(`send: ${method} ${path} failed status=${String(lastStatus)}`);
-    throw new BillingException(BillingErrorCode.GATEWAY_UNAVAILABLE);
+    throw new BillingException(
+      BillingErrorCode.GATEWAY_UNAVAILABLE,
+      HttpStatus.BAD_REQUEST,
+      refusalDetails(lastStatus),
+    );
   }
 
   private static async delay(ms: number): Promise<void> {

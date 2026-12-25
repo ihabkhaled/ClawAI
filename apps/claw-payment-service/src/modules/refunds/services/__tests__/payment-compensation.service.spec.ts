@@ -7,6 +7,7 @@ import { PaymentCompensationService } from '../payment-compensation.service';
 describe('PaymentCompensationService', () => {
   const repository = {
     markAutomaticAttemptFailed: vi.fn(),
+    claimAutomaticCall: vi.fn().mockResolvedValue(true),
     prepareAutomaticCompensation: vi.fn(),
   };
   const paypal = { refundCapture: vi.fn() };

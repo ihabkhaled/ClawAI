@@ -523,8 +523,12 @@ export class SubscriptionLifecycleService {
       `markPastDue: subscription=${subscriptionId} graceEndsAt=${gracePeriodEndsAt.toISOString()}`,
     );
     await this.prisma.$transaction(async (tx) => {
-      await tx.subscription.update({
-        where: { id: subscriptionId },
+      // Conditional: a late failure event never brings an ended or cancelled row back.
+      const written = await tx.subscription.updateMany({
+        where: {
+          id: subscriptionId,
+          status: { in: [SubscriptionStatus.ACTIVE, SubscriptionStatus.PAST_DUE] },
+        },
         data: {
           status: SubscriptionStatus.PAST_DUE,
           pastDueAt: new Date(),
@@ -535,6 +539,10 @@ export class SubscriptionLifecycleService {
           version: { increment: 1 },
         },
       });
+      if (written.count === 0) {
+        this.logger.warn(`markPastDue: subscription=${subscriptionId} is not running, left as is`);
+        return;
+      }
       await this.outbox.enqueue(tx, {
         pattern: EventPattern.BILLING_SUBSCRIPTION_PAST_DUE,
         eventId: randomUUID(),

@@ -2,4 +2,5 @@
 export enum AutomaticRefundState {
   PENDING = 'PENDING',
   NEEDS_ATTENTION = 'NEEDS_ATTENTION',
+  UNKNOWN = 'UNKNOWN',
 }

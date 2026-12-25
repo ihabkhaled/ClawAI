@@ -1,11 +1,12 @@
-import { type PaymentTransaction, type Refund } from '../../../generated/prisma';
+import { type PaymentTransaction } from '../../../generated/prisma';
 import { type AutomaticRefundState } from '../enums/automatic-refund-state.enum';
+import { type ListedRefund } from './refund.types';
 
 /** A captured bought-credit payment, as the operator list reads it. */
 export type BoughtCreditCharge = Pick<
   PaymentTransaction,
   'id' | 'userId' | 'gateway' | 'amountMinor' | 'currency' | 'capturedAt' | 'priceSnapshotJson'
-> & { refunds: Pick<Refund, 'amountMinor' | 'status' | 'automatic'>[] };
+> & { refunds: ListedRefund[] };
 
 /** One page of those payments, and how many there are in all. */
 export type BoughtCreditChargePage = { charges: BoughtCreditCharge[]; total: number };

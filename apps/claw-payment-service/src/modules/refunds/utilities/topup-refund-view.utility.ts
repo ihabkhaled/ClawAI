@@ -32,6 +32,7 @@ export function claimedCreditMicroUsd(
 export function toAdminTopupTransaction(
   charge: BoughtCreditCharge & { capturedAt: Date },
   freeMicroUsd: bigint | null,
+  staleBefore: Date,
 ): AdminTopupTransaction {
   const remaining = calculateRemainingRefundableMinor(
     charge.amountMinor,
@@ -63,6 +64,6 @@ export function toAdminTopupTransaction(
     remainingAmountMinor: remaining,
     unspentAmountMinor: unspent,
     refundableAmountMinor: unspent === null ? null : Math.min(remaining, unspent),
-    automaticRefund: toAutomaticRefundState(charge.refunds),
+    automaticRefund: toAutomaticRefundState(charge.refunds, staleBefore),
   };
 }

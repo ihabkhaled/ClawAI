@@ -27,7 +27,11 @@ function charge(id: string, over: Record<string, unknown> = {}): Record<string, 
 
 describe('TopupRefundQueryService', () => {
   const topups = { listBoughtCreditCharges: vi.fn() };
-  const refunds = { listOpenTopupRefunds: vi.fn(), listUnsettledReversalCredits: vi.fn() };
+  const refunds = {
+    listOpenTopupRefunds: vi.fn(),
+    listUnsettledReversalCredits: vi.fn(),
+    staleCallBefore: vi.fn(() => new Date(0)),
+  };
   const wallet = { read: vi.fn() };
   const settings = { get: vi.fn(() => 60_000) };
   const service = new TopupRefundQueryService(
@@ -140,6 +144,26 @@ describe('TopupRefundQueryService', () => {
       pendingAmountMinor: 300,
       remainingAmountMinor: 1800,
     });
+  });
+
+  it('says when the gateway answer to a refund is unknown', async () => {
+    page([
+      charge('charge-1', {
+        refunds: [
+          {
+            amountMinor: 300,
+            status: 'PENDING',
+            automatic: false,
+            providerRefundId: null,
+            failureCode: 'REFUND_ANSWER_UNKNOWN',
+          },
+        ],
+      }),
+    ]);
+
+    const [row] = await list();
+
+    expect(row?.automaticRefund).toBe('UNKNOWN');
   });
 
   it('asks for the wanted page and reports how many pages there are', async () => {

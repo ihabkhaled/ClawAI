@@ -57,6 +57,12 @@ export function resolveBillingErrorMessage(
       });
     case 'REFUND_CREDIT_BALANCE_UNAVAILABLE':
       return t('billing.errors.REFUND_CREDIT_BALANCE_UNAVAILABLE');
+    case 'REFUND_OUTCOME_UNKNOWN':
+      return t('billing.errors.REFUND_OUTCOME_UNKNOWN');
+    case 'REFUND_CHECK_GATEWAY_DASHBOARD':
+      return t('billing.errors.REFUND_CHECK_GATEWAY_DASHBOARD');
+    case 'REFUND_IN_PROGRESS':
+      return t('billing.errors.REFUND_IN_PROGRESS');
     default:
       return fallback;
   }

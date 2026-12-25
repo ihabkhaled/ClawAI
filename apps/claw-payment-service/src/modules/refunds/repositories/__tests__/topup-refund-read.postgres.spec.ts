@@ -79,7 +79,12 @@ describe.skipIf(URL === undefined)('bought-credit charges on a real PostgreSQL',
     expect(second.charges.map((charge) => charge.id)).toEqual([older]);
     // The fully refunded charge stays on the list, with its refund.
     expect(first.charges[0]?.refunds).toEqual([
-      { amountMinor: 3000, status: RefundStatus.SUCCEEDED, automatic: false },
+      expect.objectContaining({
+        amountMinor: 3000,
+        status: RefundStatus.SUCCEEDED,
+        automatic: false,
+        failureCode: null,
+      }),
     ]);
     expect(first.total).toBeGreaterThanOrEqual(3);
   });

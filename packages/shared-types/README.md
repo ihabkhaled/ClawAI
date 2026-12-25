@@ -231,3 +231,6 @@ end, without grace) and `gatewayRenews` (the gateway may still collect).
 `REFUND_CREDIT_BALANCE_UNAVAILABLE` (nothing is refunded when the balance cannot be read).
 
 `BillingErrorCode.PLAN_CHANGE_INTERVAL_MISMATCH`: an upgrade asked for a different billing period than the running one.
+
+`BillingErrorCode.REFUND_OUTCOME_UNKNOWN` and `REFUND_CHECK_GATEWAY_DASHBOARD`: the gateway did not answer a refund, so
+it may have happened. `REFUND_IN_PROGRESS`: another refund of the payment has a call open. The first is PayPal (asking again for the same amount is safe), the second Paymob (check there first).

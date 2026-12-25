@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { BillingErrorCode, HttpMethod } from '@claw/shared-types';
 import { httpRequest } from '@claw/shared-utilities';
 import { type ZodType } from 'zod';
@@ -6,6 +6,7 @@ import { type ZodType } from 'zod';
 import { AppConfig } from '../../../app/config/app.config';
 import { BillingException } from '../../../common/errors';
 import { GatewayRuntimeConfigService } from '../../gateway-config/services/gateway-runtime-config.service';
+import { refusalDetails } from '../utilities/gateway-refusal.utility';
 import {
   PAYPAL_ACTIVE_SUBSCRIPTION_STATUSES,
   PAYPAL_MAX_RETRY_ATTEMPTS,
@@ -323,6 +324,8 @@ export class PaypalAdapter {
       ? Math.min(PAYPAL_MAX_RETRY_ATTEMPTS, config.PAYMENT_GATEWAY_MAX_RETRIES)
       : 1;
     let lastStatus = 0;
+    // One undecided attempt means a later refusal does not speak for it.
+    let mayHaveActed = false;
 
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
       const token = await this.tokens.getAccessToken();
@@ -341,6 +344,7 @@ export class PaypalAdapter {
         return response.data;
       }
       lastStatus = response.status;
+      mayHaveActed ||= refusalDetails(lastStatus) === undefined;
 
       // A 401 usually means the cached token died early; drop it so the retry
       // re-authenticates instead of replaying the same dead token.
@@ -357,7 +361,11 @@ export class PaypalAdapter {
 
     // Status only. A PayPal error body can echo payer information.
     this.logger.error(`sendRaw: ${method} ${path} failed status=${String(lastStatus)}`);
-    throw new BillingException(BillingErrorCode.PAYMENT_NOT_VERIFIED);
+    throw new BillingException(
+      BillingErrorCode.PAYMENT_NOT_VERIFIED,
+      HttpStatus.BAD_REQUEST,
+      mayHaveActed ? undefined : refusalDetails(lastStatus),
+    );
   }
 
   private static async delay(ms: number): Promise<void> {

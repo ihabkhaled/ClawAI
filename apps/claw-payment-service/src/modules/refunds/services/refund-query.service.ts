@@ -17,7 +17,10 @@ export class RefundQueryService {
         charge.reservedAmounts,
       );
       // Nothing left to return, unless our own refund of it is still on its way.
-      if (remainingAmountMinor === 0 && charge.automaticRefund !== AutomaticRefundState.PENDING) {
+      const isOpen =
+        charge.automaticRefund === AutomaticRefundState.PENDING ||
+        charge.automaticRefund === AutomaticRefundState.UNKNOWN;
+      if (remainingAmountMinor === 0 && !isOpen) {
         return [];
       }
       return [
@@ -31,6 +34,7 @@ export class RefundQueryService {
           currency: charge.currency,
           capturedAt: charge.capturedAt.toISOString(),
           automaticRefund: charge.automaticRefund,
+          unansweredAmountMinor: charge.unansweredAmountMinor,
         },
       ];
     });

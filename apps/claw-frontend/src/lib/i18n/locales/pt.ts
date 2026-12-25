@@ -5193,6 +5193,7 @@ export const pt: TranslationDictionary = {
     confirm: 'Emitir reembolso',
     automaticPending: 'Reembolso automático em andamento',
     automaticNeedsAttention: 'O reembolso automático falhou: reembolse manualmente',
+    answerUnknown: 'Sem resposta do gateway',
     invalidAmount: 'Informe um valor válido dentro do saldo restante e um motivo.',
     success: 'Reembolso solicitado.',
     failed: 'Não foi possível emitir o reembolso.',
@@ -6004,6 +6005,12 @@ export const pt: TranslationDictionary = {
         'Desta compra de crédito podem ser reembolsados no máximo {amount}, na moeda do pagamento. O restante do crédito comprado já foi usado.',
       REFUND_CREDIT_BALANCE_UNAVAILABLE:
         'Não foi possível verificar o crédito não usado, por isso nada foi reembolsado. Tente novamente em instantes.',
+      REFUND_OUTCOME_UNKNOWN:
+        'O PayPal não respondeu, por isso o dinheiro pode já estar a caminho. É seguro pedir o mesmo valor novamente: ele não é pago duas vezes.',
+      REFUND_CHECK_GATEWAY_DASHBOARD:
+        'Este reembolso não pode ser resolvido por aqui. Verifique o painel do gateway antes de reembolsar este pagamento novamente.',
+      REFUND_IN_PROGRESS:
+        'Outro reembolso deste pagamento está sendo enviado. Tente novamente em instantes.',
       PLAN_CHANGE_INTERVAL_MISMATCH:
         'Você pode mudar o período de cobrança, por exemplo de mensal para anual, quando o período já pago terminar. Nada foi cobrado. Para fazer upgrade agora, mantenha o período que você paga hoje.',
     },

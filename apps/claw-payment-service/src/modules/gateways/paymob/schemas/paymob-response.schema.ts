@@ -42,6 +42,7 @@ export type PaymobTransaction = z.infer<typeof paymobTransactionSchema>;
 export const paymobRefundResponseSchema = z.object({
   id: z.union([z.string(), z.number()]),
   success: z.boolean(),
+  pending: z.boolean().optional(),
 });
 
 export type PaymobRefundResponse = z.infer<typeof paymobRefundResponseSchema>;

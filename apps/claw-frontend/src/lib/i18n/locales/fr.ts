@@ -5249,6 +5249,7 @@ export const fr: TranslationDictionary = {
     confirm: 'Émettre le remboursement',
     automaticPending: 'Remboursement automatique en cours',
     automaticNeedsAttention: 'Remboursement automatique échoué : remboursez manuellement',
+    answerUnknown: 'Aucune réponse de la passerelle',
     invalidAmount: 'Saisissez un montant valide dans la limite du solde restant et un motif.',
     success: 'Remboursement demandé.',
     failed: 'Impossible d’émettre le remboursement.',
@@ -6067,6 +6068,12 @@ export const fr: TranslationDictionary = {
         'Au maximum {amount} de cet achat de crédit peuvent être remboursés, dans la devise du paiement. Le reste du crédit acheté a été utilisé.',
       REFUND_CREDIT_BALANCE_UNAVAILABLE:
         "Le crédit non utilisé n'a pas pu être vérifié, rien n'a donc été remboursé. Réessayez dans un instant.",
+      REFUND_OUTCOME_UNKNOWN:
+        'PayPal n’a pas répondu, l’argent est peut-être déjà en route. Vous pouvez redemander le même montant sans risque : il n’est pas versé deux fois.',
+      REFUND_CHECK_GATEWAY_DASHBOARD:
+        'Ce remboursement ne peut pas être réglé d’ici. Vérifiez le tableau de bord de la passerelle avant de rembourser à nouveau ce paiement.',
+      REFUND_IN_PROGRESS:
+        'Un autre remboursement de ce paiement est en cours d’envoi. Réessayez dans un instant.',
       PLAN_CHANGE_INTERVAL_MISMATCH:
         'Vous pourrez changer de période de facturation, par exemple passer du mensuel à l’annuel, à la fin de votre période payée. Rien n’a été débité. Pour changer d’offre maintenant, gardez la période actuelle.',
     },

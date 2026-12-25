@@ -4854,6 +4854,7 @@ export type TranslationDictionary = {
     confirm: string;
     automaticPending: string;
     automaticNeedsAttention: string;
+    answerUnknown: string;
     invalidAmount: string;
     success: string;
     failed: string;
@@ -5751,6 +5752,9 @@ export type TranslationDictionary = {
       SUBSCRIPTION_NOT_FOUND: string;
       REFUND_EXCEEDS_UNSPENT_CREDIT: string;
       REFUND_CREDIT_BALANCE_UNAVAILABLE: string;
+      REFUND_OUTCOME_UNKNOWN: string;
+      REFUND_CHECK_GATEWAY_DASHBOARD: string;
+      REFUND_IN_PROGRESS: string;
       PLAN_CHANGE_INTERVAL_MISMATCH: string;
     };
     checkout: {

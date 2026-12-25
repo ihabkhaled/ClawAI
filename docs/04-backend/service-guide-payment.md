@@ -372,6 +372,17 @@ purchased credit ([rule](../business/credit-refund-and-reversal.md)).
 - **Which row an answer belongs to.** Gateway answers and events take the charge's row lock, so one refund never becomes two
   rows. Before refunding a failed refund again, check the gateway.
   The admin sees only the general gateway message.
+- **A refund the gateway did not answer** stays `PENDING` with `failure_code` `REFUND_ANSWER_UNKNOWN`, keeps its amount
+  reserved and shows **Answer unknown** on the Refunds page. Only an explicit refusal by the gateway makes it `FAILED`.
+  PayPal: asking again for the same amount resends under the same request id; anything else is `REFUND_OUTCOME_UNKNOWN` (409). Paymob: nothing is resent and the answer is `REFUND_CHECK_GATEWAY_DASHBOARD` (409).
+- A refund is marked open before the gateway is called, so no second one starts beside it (`REFUND_IN_PROGRESS`, 409) and
+  an automatic Paymob refund is sent by one caller only. A mark older than `payment.refundCallSettleMs` counts as
+  unanswered. A resend is checked against the unspent bought credit again, keeps the reservation whatever the answer,
+  and is offered for 30 days. An unanswered top-up refund appears on the Refunds page.
+- A second click with the same key returns the first refund. The Refunds page keeps one key per refund until it gets an
+  answer.
+- Every further successful Paymob payment on one checkout is returned on its own.
+- A payment-failed event moves only an `ACTIVE` or `PAST_DUE` subscription.
 - Known open points are recorded internally.
 
 The billing pages and public policies say "paid until" and "pay again", never "renews". What a price change tells a paying

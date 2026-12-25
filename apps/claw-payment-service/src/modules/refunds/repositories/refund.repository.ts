@@ -23,10 +23,16 @@ import {
   AUTOMATIC_REFUND_EXHAUSTED_CODE,
   AUTOMATIC_REFUND_REASON,
   HAND_CALL_FAILED_CODE,
+  REFUND_ANSWER_UNKNOWN_CODE,
+  REFUND_IN_FLIGHT_CODE,
 } from '../constants/payment-compensation.constants';
 import { REFUNDABLE_CHARGE_TYPES } from '../constants/refundable-charge.constants';
 import { reversalEventSchema } from '../schemas/credit-wallet.schema';
-import { toAutomaticRefundState } from '../utilities/automatic-refund-state.utility';
+import { AutomaticRefundState } from '../enums/automatic-refund-state.enum';
+import {
+  toAutomaticRefundState,
+  toResendableAmountMinor,
+} from '../utilities/automatic-refund-state.utility';
 import { toRefundableChargeType } from '../utilities/refundable-charge-type.utility';
 
 @Injectable()
@@ -126,17 +132,38 @@ export class RefundRepository {
     const [recent, unfinished] = await Promise.all([
       this.findListedCharges({}),
       this.findListedCharges({
-        refunds: {
-          some: { automatic: true, status: { in: [RefundStatus.PENDING, RefundStatus.FAILED] } },
-          none: { status: RefundStatus.SUCCEEDED },
-        },
+        AND: [
+          {
+            OR: [
+              {
+                refunds: {
+                  some: {
+                    automatic: true,
+                    status: { in: [RefundStatus.PENDING, RefundStatus.FAILED] },
+                  },
+                  none: { status: RefundStatus.SUCCEEDED },
+                },
+              },
+              {
+                refunds: {
+                  some: {
+                    status: RefundStatus.PENDING,
+                    failureCode: { in: [REFUND_ANSWER_UNKNOWN_CODE, REFUND_IN_FLIGHT_CODE] },
+                  },
+                },
+              },
+            ],
+          },
+        ],
       }),
     ]);
     const rows = new Map([...unfinished, ...recent].map((row) => [row.id, row]));
+    const staleBefore = this.staleCallBefore();
     return [...rows.values()].flatMap((row) => {
       // Without a subscription only a refused capture belongs here, and it carries a failure code.
+      const automaticRefund = toAutomaticRefundState(row.refunds, staleBefore);
       const isUnexplained = row.subscriptionId === null && !row.failureCode;
-      if (isUnexplained || row.capturedAt === null) {
+      if ((isUnexplained && automaticRefund !== AutomaticRefundState.UNKNOWN) || !row.capturedAt) {
         return [];
       }
       return [
@@ -154,7 +181,8 @@ export class RefundRepository {
           reservedAmounts: row.refunds
             .filter((refund) => refund.status !== RefundStatus.FAILED)
             .map((refund) => refund.amountMinor),
-          automaticRefund: toAutomaticRefundState(row.refunds),
+          automaticRefund,
+          unansweredAmountMinor: toResendableAmountMinor(row.gateway, row.refunds, staleBefore),
         },
       ];
     });
@@ -183,6 +211,17 @@ export class RefundRepository {
             subscriptionId: null,
             failureCode: { not: null },
           },
+          // A top-up is listed only while a refund of it has no answer, so it can be closed.
+          {
+            type: PaymentTransactionType.CREDIT_TOPUP,
+            refunds: {
+              some: {
+                status: RefundStatus.PENDING,
+                providerRefundId: null,
+                failureCode: { in: [REFUND_ANSWER_UNKNOWN_CODE, REFUND_IN_FLIGHT_CODE] },
+              },
+            },
+          },
         ],
         status: PaymentTransactionStatus.CAPTURED,
         capturedAt: { not: null },
@@ -201,7 +240,17 @@ export class RefundRepository {
         providerCurrency: true,
         capturedAt: true,
         failureCode: true,
-        refunds: { select: { amountMinor: true, status: true, automatic: true } },
+        refunds: {
+          select: {
+            amountMinor: true,
+            status: true,
+            automatic: true,
+            failureCode: true,
+            providerRefundId: true,
+            updatedAt: true,
+            createdAt: true,
+          },
+        },
       },
     });
   }
@@ -226,10 +275,12 @@ export class RefundRepository {
   async listReservedAmounts(
     paymentTransactionId: string,
     db: Prisma.TransactionClient = this.prisma,
+    excludingRefundId?: string,
   ): Promise<number[]> {
     const rows = await db.refund.findMany({
       where: {
         paymentTransactionId,
+        ...(excludingRefundId === undefined ? {} : { id: { not: excludingRefundId } }),
         status: { in: [RefundStatus.PENDING, RefundStatus.SUCCEEDED] },
       },
       select: { amountMinor: true },
@@ -269,8 +320,64 @@ export class RefundRepository {
         idempotencyKey: input.idempotencyKey,
         providerIdempotencyKey: input.providerIdempotencyKey,
         reason: input.reason,
+        ...(input.failureCode === undefined ? {} : { failureCode: input.failureCode }),
       },
     });
+  }
+
+  /** Reserves and marks the call open, unless this charge already has one open: then null. */
+  async reserveForCall(
+    input: ReserveRefundInput,
+    db?: Prisma.TransactionClient,
+  ): Promise<RefundRecord | null> {
+    const work = async (tx: Prisma.TransactionClient): Promise<RefundRecord | null> => {
+      await this.lockCharge(tx, input.paymentTransactionId);
+      const open = await this.findOpenCall(input.paymentTransactionId, tx);
+      return open === null
+        ? this.reserve({ ...input, failureCode: REFUND_IN_FLIGHT_CODE }, tx)
+        : null;
+    };
+    return db === undefined ? this.prisma.$transaction(work) : work(db);
+  }
+
+  // Before an automatic Paymob call: one caller wins, and a crash leaves the mark behind.
+  async claimAutomaticCall(id: string): Promise<boolean> {
+    const written = await this.prisma.refund.updateMany({
+      where: {
+        id,
+        status: RefundStatus.PENDING,
+        providerRefundId: null,
+        OR: [
+          { failureCode: null },
+          { failureCode: { notIn: [REFUND_ANSWER_UNKNOWN_CODE, REFUND_IN_FLIGHT_CODE] } },
+        ],
+      },
+      data: { failureCode: REFUND_IN_FLIGHT_CODE, nextAttemptAt: null },
+    });
+    return written.count === 1;
+  }
+
+  // Before asking PayPal again: only an unanswered row, and only one asker.
+  async claimResend(id: string, db: Prisma.TransactionClient = this.prisma): Promise<boolean> {
+    const written = await db.refund.updateMany({
+      where: {
+        id,
+        status: RefundStatus.PENDING,
+        providerRefundId: null,
+        OR: [
+          { failureCode: REFUND_ANSWER_UNKNOWN_CODE },
+          { failureCode: REFUND_IN_FLIGHT_CODE, updatedAt: { lte: this.staleCallBefore() } },
+        ],
+      },
+      data: { failureCode: REFUND_IN_FLIGHT_CODE },
+    });
+    return written.count === 1;
+  }
+
+  /** A call older than this cannot still be running. */
+  staleCallBefore(): Date {
+    const settleMs = this.settings.get(paymentSettingsRegistry.settings.refundCallSettleMs);
+    return new Date(Date.now() - settleMs);
   }
 
   // A finished refund is left as it is. One marked FAILED meanwhile is open again, because the
@@ -337,10 +444,12 @@ export class RefundRepository {
   async listOpenTopupRefunds(
     userId: string,
     db: Prisma.TransactionClient,
+    excludingRefundId?: string,
   ): Promise<OpenTopupRefund[]> {
     const rows = await db.refund.findMany({
       where: {
         userId,
+        ...(excludingRefundId === undefined ? {} : { id: { not: excludingRefundId } }),
         automatic: false,
         status: RefundStatus.PENDING,
         paymentTransaction: { type: PaymentTransactionType.CREDIT_TOPUP },
@@ -409,20 +518,15 @@ export class RefundRepository {
             providerCurrency: input.currency,
             providerTransactionId: input.providerTransactionId,
             providerOrderId: input.providerOrderId,
-            idempotencyKey: `compensation-charge:${input.checkoutSessionId}`,
+            idempotencyKey: `compensation-charge:${input.checkoutSessionId}:${input.providerTransactionId}`,
             failureCode: input.failureCode,
             capturedAt: new Date(),
           },
         }));
 
-      const idempotencyKey = `automatic:${input.checkoutSessionId}`;
-      const existingRefund = await tx.refund.findUnique({
-        where: {
-          requestedByUserId_idempotencyKey: {
-            requestedByUserId: AUTOMATIC_REFUND_ACTOR,
-            idempotencyKey,
-          },
-        },
+      // By charge, not by checkout: one checkout can take several payments.
+      const existingRefund = await tx.refund.findFirst({
+        where: { paymentTransactionId: charge.id, automatic: true },
       });
       // A refund already open on this charge reserves the money; a second one would be rejected
       // by the database on every delivery, for ever.
@@ -497,6 +601,16 @@ export class RefundRepository {
     charge: PaymentTransaction,
     source: AutomaticRefundSource,
   ): Promise<RefundRecord> {
+    // The first return of a checkout keeps the short gateway key; a further payment adds its charge.
+    const first = await tx.refund.findUnique({
+      where: {
+        requestedByUserId_idempotencyKey: {
+          requestedByUserId: AUTOMATIC_REFUND_ACTOR,
+          idempotencyKey: `automatic:${source.checkoutSessionId}`,
+        },
+      },
+    });
+    const suffix = first === null ? '' : `:${charge.id}`;
     return tx.refund.create({
       data: {
         paymentTransactionId: charge.id,
@@ -510,8 +624,8 @@ export class RefundRepository {
         currency: charge.currency,
         providerAmountMinor: charge.providerAmountMinor ?? charge.amountMinor,
         providerCurrency: charge.providerCurrency ?? charge.currency,
-        idempotencyKey: `automatic:${source.checkoutSessionId}`,
-        providerIdempotencyKey: `auto-refund:${source.checkoutSessionId}`,
+        idempotencyKey: `automatic:${source.checkoutSessionId}${suffix}`,
+        providerIdempotencyKey: `auto-refund:${source.checkoutSessionId}${suffix}`,
         reason: source.reason,
         failureCode: source.failureCode,
         automatic: true,
@@ -573,6 +687,44 @@ export class RefundRepository {
       return AutomaticAttemptOutcome.SETTLED;
     }
     return exhausted ? AutomaticAttemptOutcome.EXHAUSTED : AutomaticAttemptOutcome.DEFERRED;
+  }
+
+  /** The refund of this charge whose gateway call has no answer yet, or never got one. */
+  async findOpenCall(
+    chargeId: string,
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<RefundRecord | null> {
+    return db.refund.findFirst({
+      where: {
+        paymentTransactionId: chargeId,
+        status: RefundStatus.PENDING,
+        providerRefundId: null,
+        failureCode: { in: [REFUND_ANSWER_UNKNOWN_CODE, REFUND_IN_FLIGHT_CODE] },
+      },
+    });
+  }
+
+  // Kept PENDING, so the money stays reserved and no sweep resends it. False when a gateway event
+  // finished the row while our call was open.
+  async markAnswerUnknown(id: string): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockChargeOfRefund(tx, id);
+      const written = await tx.refund.updateMany({
+        where: { id, status: RefundStatus.PENDING, providerRefundId: null },
+        data: {
+          failureCode: REFUND_ANSWER_UNKNOWN_CODE,
+          nextAttemptAt: null,
+          attempts: { increment: 1 },
+        },
+      });
+      if (written.count === 0) {
+        await tx.refund.updateMany({
+          where: { id, status: RefundStatus.SUCCEEDED },
+          data: { failureCode: REFUND_ANSWER_UNKNOWN_CODE },
+        });
+      }
+      return written.count > 0;
+    });
   }
 
   // False when a gateway event finished the row while our call was failing. The failure is kept on

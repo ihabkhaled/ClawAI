@@ -5222,6 +5222,7 @@ export const es: TranslationDictionary = {
     confirm: 'Emitir reembolso',
     automaticPending: 'Reembolso automático en curso',
     automaticNeedsAttention: 'El reembolso automático falló: reembolsa a mano',
+    answerUnknown: 'Sin respuesta de la pasarela',
     invalidAmount: 'Introduce un importe válido dentro del saldo restante y un motivo.',
     success: 'Reembolso solicitado.',
     failed: 'No se pudo emitir el reembolso.',
@@ -6032,6 +6033,12 @@ export const es: TranslationDictionary = {
         'De esta compra de crédito se puede reembolsar como máximo {amount}, en la moneda del pago. El resto del crédito comprado ya se ha usado.',
       REFUND_CREDIT_BALANCE_UNAVAILABLE:
         'No se pudo comprobar el crédito sin usar, así que no se reembolsó nada. Inténtelo de nuevo en un momento.',
+      REFUND_OUTCOME_UNKNOWN:
+        'PayPal no respondió, así que el dinero puede estar ya en camino. Puedes volver a pedir el mismo importe sin riesgo: no se paga dos veces.',
+      REFUND_CHECK_GATEWAY_DASHBOARD:
+        'Este reembolso no se puede resolver desde aquí. Revisa el panel de la pasarela antes de volver a reembolsar este pago.',
+      REFUND_IN_PROGRESS:
+        'Se está enviando otro reembolso de este pago. Vuelve a intentarlo en un momento.',
       PLAN_CHANGE_INTERVAL_MISMATCH:
         'Puedes cambiar el periodo de facturación, por ejemplo de mensual a anual, cuando termine tu periodo pagado actual. No se ha cobrado nada. Para mejorar de plan ahora, mantén el periodo que pagas hoy.',
     },

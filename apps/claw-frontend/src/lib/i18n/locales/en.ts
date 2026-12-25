@@ -5102,6 +5102,7 @@ export const en: TranslationDictionary = {
     confirm: 'Issue refund',
     automaticPending: 'Automatic refund in progress',
     automaticNeedsAttention: 'Automatic refund failed: refund by hand',
+    answerUnknown: 'No answer from the gateway',
     invalidAmount: 'Enter a valid amount within the remaining balance and a reason.',
     success: 'Refund requested.',
     failed: 'Could not issue the refund.',
@@ -5907,6 +5908,11 @@ export const en: TranslationDictionary = {
         "At most {amount} of this credit purchase can be refunded, in the payment's currency. The rest of the bought credit has been used.",
       REFUND_CREDIT_BALANCE_UNAVAILABLE:
         'The unused credit could not be checked, so nothing was refunded. Try again in a moment.',
+      REFUND_OUTCOME_UNKNOWN:
+        'PayPal did not answer, so the money may already be on its way. It is safe to ask for the same amount again: it is not paid twice.',
+      REFUND_CHECK_GATEWAY_DASHBOARD:
+        'This refund cannot be settled from here. Check the gateway dashboard before refunding this payment again.',
+      REFUND_IN_PROGRESS: 'Another refund of this payment is being sent. Try again in a moment.',
       PLAN_CHANGE_INTERVAL_MISMATCH:
         'You can change the billing period, for example from monthly to yearly, when your current paid period ends. Nothing was charged. To upgrade now, keep the billing period you pay today.',
     },

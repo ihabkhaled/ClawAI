@@ -111,6 +111,21 @@ export const paymentSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
     danger: SettingDanger.Caution,
     failMode: SettingFailMode.Default,
   }),
+  refundCallSettleMs: defineSetting({
+    key: 'payment.refundCallSettleMs',
+    type: SettingType.Int,
+    default: 600_000,
+    min: 120_000,
+    max: 3_600_000,
+    step: 60_000,
+    unit: 'ms',
+    description:
+      'How long after a refund was sent to the gateway with no answer recorded it counts as lost (the server stopped during the call). Until then no second refund of that payment starts; after that the Refunds page shows Answer unknown. Keep it well above the gateway timeout times its retries. 600,000 is 10 minutes.',
+    group: 'Lifecycle',
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
   automaticRefundMaxAttempts: defineSetting({
     key: 'payment.automaticRefundMaxAttempts',
     type: SettingType.Int,

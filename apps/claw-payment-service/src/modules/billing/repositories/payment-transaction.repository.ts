@@ -71,7 +71,7 @@ export class PaymentTransactionRepository {
         status: PaymentTransactionStatus.CAPTURED,
         providerAmountMinor: input.amountMinor,
         providerCurrency: input.currency,
-        idempotencyKey: `compensation-charge:${input.checkoutSessionId}`,
+        idempotencyKey: `compensation-charge:${input.checkoutSessionId}:${input.providerTransactionId}`,
         capturedAt: new Date(),
       },
     });

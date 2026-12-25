@@ -68,6 +68,9 @@ A customer in grace can simply buy a plan again (the same or another one); the n
 purchase is refused with `SUBSCRIPTION_ALREADY_ACTIVE` although the period has ended, the row still carries a gateway
 subscription: cancel that subscription in the gateway dashboard first, then have the customer use "cancel now" and buy.
 
+**Answer unknown** on the Refunds page means the gateway did not answer a refund. Look it up in the gateway dashboard
+first. For PayPal you may then ask again for the same amount; it is not paid twice. For Paymob nothing can be resent.
+
 ---
 
 ## Entitlement drift

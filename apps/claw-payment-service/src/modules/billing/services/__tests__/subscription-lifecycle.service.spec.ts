@@ -116,13 +116,14 @@ describe('SubscriptionLifecycleService grace expiry', () => {
 describe('SubscriptionLifecycleService markPastDue grace window', () => {
   const NOW = Date.parse('2026-12-12T10:00:00.000Z');
   const DEFAULT_GRACE_MS = 259_200_000;
-  let update: Mock;
+  let updateMany: Mock;
   let outbox: { enqueue: Mock };
 
   const build = (settings: CachedSettingsReader): SubscriptionLifecycleService => {
     const prisma = {
-      $transaction: vi.fn(async (callback: (tx: { subscription: { update: Mock } }) => unknown) =>
-        callback({ subscription: { update } }),
+      $transaction: vi.fn(
+        async (callback: (tx: { subscription: { updateMany: Mock } }) => unknown) =>
+          callback({ subscription: { updateMany } }),
       ),
     };
     return new SubscriptionLifecycleService(
@@ -134,13 +135,13 @@ describe('SubscriptionLifecycleService markPastDue grace window', () => {
   };
 
   const storedDeadline = (call = 0): Date => {
-    const args = update.mock.calls[call]?.[0] as { data: { gracePeriodEndsAt: Date } };
+    const args = updateMany.mock.calls[call]?.[0] as { data: { gracePeriodEndsAt: Date } };
     return args.data.gracePeriodEndsAt;
   };
 
   beforeEach(() => {
     vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
-    update = vi.fn().mockResolvedValue({});
+    updateMany = vi.fn().mockResolvedValue({ count: 1 });
     outbox = { enqueue: vi.fn() };
   });
 
@@ -153,9 +154,9 @@ describe('SubscriptionLifecycleService markPastDue grace window', () => {
 
     await service.markPastDue('subscription-1', 'user-1', 'run-1');
 
-    expect(update).toHaveBeenCalledWith(
+    expect(updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'subscription-1' },
+        where: expect.objectContaining({ id: 'subscription-1' }),
         data: expect.objectContaining({
           status: SubscriptionStatus.PAST_DUE,
           gracePeriodEndsAt: new Date(NOW + DEFAULT_GRACE_MS),
@@ -206,7 +207,7 @@ describe('SubscriptionLifecycleService markPastDue grace window', () => {
     expect(storedDeadline(1)).toEqual(new Date(NOW + 172_800_000));
     // The retune wrote nothing by itself: one update per failed renewal, each on its own subscription.
     expect(
-      update.mock.calls.map((call) => (call[0] as { where: { id: string } }).where.id),
+      updateMany.mock.calls.map((call) => (call[0] as { where: { id: string } }).where.id),
     ).toEqual(['subscription-1', 'subscription-2']);
   });
 
@@ -245,7 +246,7 @@ describe('SubscriptionLifecycleService markPastDue grace window', () => {
         payloadJson: expect.objectContaining({ entitlementValidUntil: deadline.toISOString() }),
       }),
     );
-    const { data } = update.mock.calls[0]?.[0] as { data: Record<string, unknown> };
+    const { data } = updateMany.mock.calls[0]?.[0] as { data: Record<string, unknown> };
     expect(data['gracePeriodEndsAt']).toEqual(deadline);
     expect(Object.keys(data)).not.toContain('entitlementValidUntil');
   });

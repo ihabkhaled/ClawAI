@@ -6,6 +6,7 @@ import { RefundStatus } from '../../../generated/prisma';
 import { AutomaticAttemptOutcome } from '../enums/automatic-attempt-outcome.enum';
 import { PaymobAdapter } from '../../gateways/paymob/paymob.adapter';
 import { PaypalAdapter } from '../../gateways/paypal/paypal.adapter';
+import { isGatewayRefusal } from '../../gateways/utilities/gateway-refusal.utility';
 import { RefundRepository } from '../repositories/refund.repository';
 import {
   type AutomaticCompensationInput,
@@ -47,6 +48,11 @@ export class PaymentCompensationService {
     if (!isWaiting || refund.providerRefundId !== null) {
       return;
     }
+    // Paymob does not dedupe, so the call is claimed first: one caller, and none after a crash.
+    const isPaymob = refund.gateway === BillingGateway.PAYMOB;
+    if (isPaymob && !(await this.refunds.claimAutomaticCall(refund.id))) {
+      return;
+    }
 
     try {
       const provider = await this.callProvider(refund, prepared.providerTransactionId);
@@ -58,19 +64,40 @@ export class PaymentCompensationService {
           `compensation:${prepared.checkoutSessionId}`,
         );
       }
-    } catch {
-      const outcome = await this.refunds.markAutomaticAttemptFailed(
-        refund.id,
-        BillingErrorCode.GATEWAY_UNAVAILABLE,
-      );
-      if (outcome === AutomaticAttemptOutcome.SETTLED) {
-        this.logger.warn(`compensate: already answered by the gateway refund=${refund.id}`);
-        return;
-      }
+    } catch (error: unknown) {
+      await this.recordFailedAttempt(refund, error);
+    }
+  }
+
+  private async recordFailedAttempt(
+    refund: PreparedAutomaticCompensation['refund'],
+    error: unknown,
+  ): Promise<void> {
+    // Paymob has no key that makes a resend safe, so a lost answer waits for a person.
+    if (refund.gateway === BillingGateway.PAYMOB && !isGatewayRefusal(error)) {
+      await this.leaveUnanswered(refund.id, refund.paymentTransactionId);
+      return;
+    }
+    const outcome = await this.refunds.markAutomaticAttemptFailed(
+      refund.id,
+      BillingErrorCode.GATEWAY_UNAVAILABLE,
+    );
+    if (outcome === AutomaticAttemptOutcome.SETTLED) {
+      this.logger.warn(`compensate: already answered by the gateway refund=${refund.id}`);
+      return;
+    }
+    this.logger.error(
+      outcome === AutomaticAttemptOutcome.EXHAUSTED
+        ? `compensate: REFUND NEEDS A PERSON refund=${refund.id} transaction=${refund.paymentTransactionId}`
+        : `compensate: provider refund deferred refund=${refund.id}`,
+    );
+    throw new BillingException(BillingErrorCode.GATEWAY_UNAVAILABLE);
+  }
+
+  private async leaveUnanswered(refundId: string, transactionId: string): Promise<void> {
+    if (await this.refunds.markAnswerUnknown(refundId)) {
       this.logger.error(
-        outcome === AutomaticAttemptOutcome.EXHAUSTED
-          ? `compensate: REFUND NEEDS A PERSON refund=${refund.id} transaction=${refund.paymentTransactionId}`
-          : `compensate: provider refund deferred refund=${refund.id}`,
+        `compensate: REFUND NEEDS A PERSON, no answer refund=${refundId} transaction=${transactionId}`,
       );
       throw new BillingException(BillingErrorCode.GATEWAY_UNAVAILABLE);
     }

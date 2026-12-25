@@ -14,6 +14,7 @@ import { CreditWalletClient } from '../clients/credit-wallet.client';
 import { RefundRepository } from '../repositories/refund.repository';
 import {
   type CreditWalletBalance,
+  type RefundableCharge,
   type RefundRecord,
   type ReserveRefundInput,
 } from '../types/refund.types';
@@ -35,21 +36,44 @@ export class TopupRefundCapService {
     private readonly settings: CachedSettingsReader,
   ) {}
 
-  async reserveWithinUnspentCredit(input: ReserveRefundInput): Promise<RefundRecord> {
+  async reserveWithinUnspentCredit(input: ReserveRefundInput): Promise<RefundRecord | null> {
     const balance = await this.readBalance(input.charge.userId);
     return this.prisma.$transaction(async (tx) => {
       // One hand refund of bought credit per user at a time, so each one counts the others.
       await this.refunds.lockUserCredit(tx, input.charge.userId);
-      const maxMinor = await this.highestRefundMinor(tx, input, balance);
-      if (input.amountMinor > maxMinor) {
-        throw new BillingException(
-          BillingErrorCode.REFUND_EXCEEDS_UNSPENT_CREDIT,
-          HttpStatus.CONFLICT,
-          { max: maxMinor },
-        );
-      }
-      return this.refunds.reserve(input, tx);
+      await this.assertWithinUnspent(tx, input.charge, input.amountMinor, balance);
+      return this.refunds.reserveForCall(input, tx);
     });
+  }
+
+  /** The same limit again for a refund about to be asked a second time, its own row left out. */
+  async claimResendWithinUnspentCredit(
+    refund: RefundRecord,
+    charge: RefundableCharge,
+  ): Promise<boolean> {
+    const balance = await this.readBalance(charge.userId);
+    return this.prisma.$transaction(async (tx) => {
+      await this.refunds.lockUserCredit(tx, charge.userId);
+      await this.assertWithinUnspent(tx, charge, refund.amountMinor, balance, refund.id);
+      return this.refunds.claimResend(refund.id, tx);
+    });
+  }
+
+  private async assertWithinUnspent(
+    tx: Prisma.TransactionClient,
+    charge: RefundableCharge,
+    amountMinor: number,
+    balance: CreditWalletBalance,
+    excludingRefundId?: string,
+  ): Promise<void> {
+    const maxMinor = await this.highestRefundMinor(tx, charge, balance, excludingRefundId);
+    if (amountMinor > maxMinor) {
+      throw new BillingException(
+        BillingErrorCode.REFUND_EXCEEDS_UNSPENT_CREDIT,
+        HttpStatus.CONFLICT,
+        { max: maxMinor },
+      );
+    }
   }
 
   private async readBalance(userId: string): Promise<CreditWalletBalance> {
@@ -66,15 +90,17 @@ export class TopupRefundCapService {
 
   private async highestRefundMinor(
     tx: Prisma.TransactionClient,
-    { charge }: ReserveRefundInput,
+    charge: RefundableCharge,
     balance: CreditWalletBalance,
+    excludingRefundId?: string,
   ): Promise<number> {
     const granted = await this.grantedMicroUsd(tx, charge.id);
     const free =
-      unspentBoughtMicroUsd(balance) - (await this.pendingReversalMicroUsd(tx, charge.userId));
+      unspentBoughtMicroUsd(balance) -
+      (await this.pendingReversalMicroUsd(tx, charge.userId, excludingRefundId));
     const remaining = calculateRemainingRefundableMinor(
       charge.amountMinor,
-      await this.refunds.listReservedAmounts(charge.id, tx),
+      await this.refunds.listReservedAmounts(charge.id, tx, excludingRefundId),
     );
     return Math.min(remaining, moneyForCreditMinor(free, granted, charge.amountMinor));
   }
@@ -95,10 +121,11 @@ export class TopupRefundCapService {
   private async pendingReversalMicroUsd(
     tx: Prisma.TransactionClient,
     userId: string,
+    excludingRefundId?: string,
   ): Promise<bigint> {
     const settleMs = this.settings.get(paymentSettingsRegistry.settings.creditReversalSettleMs);
     let total = 0n;
-    for (const open of await this.refunds.listOpenTopupRefunds(userId, tx)) {
+    for (const open of await this.refunds.listOpenTopupRefunds(userId, tx, excludingRefundId)) {
       const snapshot = readCreditTopupSnapshot(open.priceSnapshot);
       total += proportionalCreditMicroUsd(
         BigInt(snapshot?.creditMicroUsd ?? 0),

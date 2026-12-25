@@ -83,7 +83,9 @@ not revoke the user. Automatic refunds stop at `payment.automaticRefundMaxAttemp
 Refund status writes are conditional: never write by id alone after a gateway call. A new charge type that can be refunded
 needs the `enforce_refund_balance` trigger updated too.
 A hand refund of a top-up is capped at unspent bought credit (`TopupRefundCapService`, owner 2026-12-25); gateway answers and
-events take the charge row lock. Subscription events carry `paidPeriodStart` / `paidPeriodEnd` (row period, no grace).
+events take the charge row lock. A refund with no gateway answer is never `FAILED` and never resent unless the gateway
+dedupes it (PayPal request id); adapters mark a refusal with `refusalDetails`. Every gateway refund call is marked open first
+(`reserveForCall`, `claimAutomaticCall`, `claimResend`); never call a gateway refund without one. Subscription events carry `paidPeriodStart` / `paidPeriodEnd` (row period, no grace).
 Grace is not paid time: only a future `current_period_end` (or a live gateway subscription) refuses a new purchase. Detail: `docs/04-backend/service-guide-payment.md`.
 
 ## Gateway adapters

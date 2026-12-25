@@ -33,7 +33,7 @@ describe('payment settings registry', () => {
   });
 
   it('keeps every key under the payment scope with a unit, description, group and appliesAt', () => {
-    expect(paymentSettingsRegistry.definitions).toHaveLength(11);
+    expect(paymentSettingsRegistry.definitions).toHaveLength(12);
     for (const definition of paymentSettingsRegistry.definitions) {
       expect(definition.key.startsWith('payment.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -59,6 +59,7 @@ describe('payment settings registry', () => {
       'planCatalogCacheTtlMs',
       'creditBalanceTimeoutMs',
       'creditReversalSettleMs',
+      'refundCallSettleMs',
     ] as const) {
       expect(settings[name].failMode).toBe(SettingFailMode.Default);
     }
@@ -163,6 +164,7 @@ describe('payment settings registry', () => {
       'payment.outboxDrainBatchSize',
       'payment.planCatalogCacheTtlMs',
       'payment.planCatalogTimeoutMs',
+      'payment.refundCallSettleMs',
     ]);
   });
 });
