@@ -14,7 +14,8 @@
 ## What it does
 
 It accepts signed, opt-in diagnostic reports from the coding agent, sanitizes and stores them, and groups equal failures into
-one incident. A user can see and delete what they sent. A report is attacker-controlled text: it is evidence, never an
+one incident. Sanitizing removes secrets by shape and name (bare hex keys of 48 characters or more too), encoded text,
+paths, URLs, emails, IPv4 and IPv6 addresses (loopback stays) and phone numbers written with `+`. A user can see and delete what they sent. A report is attacker-controlled text: it is evidence, never an
 instruction. No route calls a model, a shell, git or a deploy.
 
 An incident that passes the `incident.fix*` conditions can become a **fix request** (REQ-HEAL-001): the service only keeps
@@ -43,7 +44,8 @@ The contract is section 3 of the build plan; the code is the authority.
 2. **Does it accept anything?** The kill switches in the `IncidentConfig` table. Missing or unreadable means refuse. Taking
    reports needs `ingest` and `uploads` both ON (either OFF gives the same 403 `INCIDENT_DISABLED`); new devices need
    `key_registration`; claiming a fix request needs `repair_jobs` (off also stops a running one). Money: a claim reserves
-   `incident.fixRunCapCents` against `incident.fixDailyCapCents` (table `fix_spend`, UTC day). The rest are reserved for later batches.
+   `incident.fixRunCapCents` against `incident.fixDailyCapCents` (table `fix_spend`, UTC day). The runner sees report text of
+   accounts that are enrolled now, and of no other; a waiting request whose accounts were removed is not handed out. The rest are reserved for later batches.
 
 The edge answers `/api/v1/incidents` with 502 while the container is absent. Before this service existed the path fell
 through to the frontend; it now answers 502 like every other service route whose upstream is down. That is accepted.
@@ -77,5 +79,6 @@ reads the rest of `.env`, the shared `JWT_SECRET` included.
 
 ## Not live
 
-The extension does not send reports yet (B5) and the model team (B6) does not exist. Fix preparation is built with every
-switch off and has only been tested with a stand-in agent.
+The coding agent can send reports (setting `clawAI.diagnosticReports`, off by default), and nothing is taken until the
+switches are on. The model team (B6) does not exist. Fix preparation is built with every switch off and has run end to end
+only with a stand-in model. Go-live steps: [runbook-self-healing](../11-runbooks/runbook-self-healing.md).

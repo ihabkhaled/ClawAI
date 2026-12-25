@@ -25,6 +25,7 @@ import { incidentException } from '../../incidents/utilities/incident-error.util
 import { sha256Hex } from '../../incidents/utilities/incident-signature.utility';
 import { incidentSettingsRegistry } from '../../tunable-settings/settings/incident.settings';
 import { FixRequestRepository } from '../repositories/fix-request.repository';
+import type { EligibleFixRequest } from '../types/incident-fixes.types';
 import { newClaimToken, severitiesFrom } from '../utilities/fix-request.utility';
 
 /**
@@ -51,14 +52,14 @@ export class FixRunnerService {
     const maxAttempts = this.settings.get(keys.fixMaxAttempts);
     await this.repository.releaseExpired(new Date(), maxAttempts);
     await this.propose();
-    const next = await this.repository.findOldestProposed();
+    const next = await this.nextEligible();
     if (next === null) return { fix: null };
     const claimToken = newClaimToken();
     const leaseSeconds = this.settings.get(keys.fixLeaseSeconds);
     const limits = this.runLimits();
     const claimed = await this.repository.claim(
       {
-        id: next.id,
+        id: next.request.id,
         runnerId,
         claimTokenHash: sha256Hex(claimToken),
         claimExpiresAt: new Date(Date.now() + leaseSeconds * 1000),
@@ -82,7 +83,7 @@ export class FixRunnerService {
         attempt: claimed.attempts,
         maxAttempts,
         limits,
-        evidence: await this.evidence(claimed.incidentId),
+        evidence: await this.evidence(claimed.incidentId, next.reporters),
       },
     };
   }
@@ -150,19 +151,36 @@ export class FixRunnerService {
     });
     for (const incident of candidates) {
       if (room <= 0) return;
-      if ((await this.enrolledReporters(incident.id)) < minAccounts) continue;
+      if ((await this.enrolledReporters(incident.id)).length < minAccounts) continue;
       await this.repository.propose(incident.id);
       room -= 1;
     }
   }
 
-  private async enrolledReporters(incidentId: string): Promise<number> {
+  private async enrolledReporters(incidentId: string): Promise<string[]> {
     const reporters = await this.repository.findReporters(incidentId);
     const enrolled = await Promise.all(reporters.map((userId) => this.config.isEnrolled(userId)));
-    return enrolled.filter(Boolean).length;
+    return reporters.filter((_userId, index) => enrolled.at(index) === true);
   }
 
-  private async evidence(incidentId: string): Promise<ClaimedFixRequest['evidence']> {
+  /**
+   * The oldest waiting request whose group still has enough enrolled accounts. Enrolment may have been taken back,
+   * or the reports may have expired, since it was proposed: such a request waits and costs nothing.
+   */
+  private async nextEligible(): Promise<EligibleFixRequest | null> {
+    const keys = incidentSettingsRegistry.settings;
+    const minAccounts = this.settings.get(keys.fixMinAccounts);
+    for (const request of await this.repository.findProposed(this.settings.get(keys.fixMaxOpen))) {
+      const reporters = await this.enrolledReporters(request.incidentId);
+      if (reporters.length >= minAccounts) return { request, reporters };
+    }
+    return null;
+  }
+
+  private async evidence(
+    incidentId: string,
+    reporters: string[],
+  ): Promise<ClaimedFixRequest['evidence']> {
     const incident = await this.repository.findIncident(incidentId);
     if (incident === null) throw incidentException(IncidentErrorCode.NOT_FOUND);
     const take = this.settings.get(incidentSettingsRegistry.settings.fixSampleCount);
@@ -171,7 +189,7 @@ export class FixRunnerService {
       version: incident.version,
       severity: incident.severity,
       count: incident.count,
-      samples: await this.repository.findSamples(incidentId, take),
+      samples: await this.repository.findSamples(incidentId, reporters, take),
     };
   }
 }

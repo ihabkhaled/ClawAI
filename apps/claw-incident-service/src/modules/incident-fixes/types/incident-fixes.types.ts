@@ -1,3 +1,4 @@
+import type { FixRequest } from '../../../generated/prisma';
 import type { FixRequestState, IncidentSeverity } from '../../incidents/enums/incident-stored.enum';
 
 export type FixCandidateRules = {
@@ -36,3 +37,6 @@ export type FixReviewInput = {
   to: FixRequestState;
   reason: string;
 };
+
+/** A waiting request together with the enrolled accounts whose reports may be shown for it. */
+export type EligibleFixRequest = { request: FixRequest; reporters: string[] };

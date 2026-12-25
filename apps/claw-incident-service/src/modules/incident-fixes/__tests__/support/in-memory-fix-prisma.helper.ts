@@ -80,11 +80,13 @@ export function createFixPrisma(): FixPrismaDouble {
         if (incident !== undefined) incident['fixRequest'] = incidentId;
       }
     },
-    findFirst: async ({ where }: { where: FakeRow }) =>
-      requests.find((row) => matches(row, where)) ?? null,
     findUnique: async ({ where }: { where: FakeRow }) =>
       requests.find((row) => matches(row, where)) ?? null,
-    findMany: async () => [...requests].reverse(),
+    // With a filter: the waiting queue, oldest first. Without: the reviewer's page, newest first.
+    findMany: async ({ where, take }: { where: FakeRow; take?: number }) =>
+      where['state'] === undefined
+        ? [...requests].reverse()
+        : requests.filter((row) => matches(row, where)).slice(0, take),
   };
   const fixSpend = {
     createMany: async ({ data }: { data: { day: string }[] }) => {

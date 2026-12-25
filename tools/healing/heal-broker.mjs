@@ -23,6 +23,12 @@ const ROUTES = [
   ['POST', `/chat-messages/runtime/runs/${ID}/${ID}`],
 ].map(([method, path]) => ({ method, path: new RegExp(`^/api/v1${path}$`, 'u') }));
 
+// invariant(security): a hostile program can ask for ever; the report names only the first refusals
+const REFUSED_MAX = 100;
+
+// What comes from the container may be any JSON: an object here must never throw.
+const textOf = (value) => (typeof value === 'string' ? value : '?');
+
 const PASSED_HEADERS = [
   'content-type',
   'accept',
@@ -56,7 +62,7 @@ function cleanUrl(path, base) {
 export function refusalOf(request, config, state) {
   const url = cleanUrl(request.path, config.backendOrigin);
   if (url === null) return 'path';
-  const method = String(request.method);
+  const method = textOf(request.method);
   if (!ROUTES.some((route) => route.method === method && route.path.test(url.pathname))) {
     return 'route';
   }
@@ -102,9 +108,11 @@ export function createBroker(config, signal) {
     const { id } = request;
     const refusal = refusalOf(request, config, state);
     if (refusal !== null) {
-      state.refused.push(
-        `${String(request.method)} ${String(request.path).slice(0, 120)} (${refusal})`,
-      );
+      if (state.refused.length < REFUSED_MAX) {
+        state.refused.push(
+          `${textOf(request.method)} ${textOf(request.path).slice(0, 120)} (${refusal})`,
+        );
+      }
       return refuse(reply, id, 403, 'HEAL_BROKER_REFUSED');
     }
     try {

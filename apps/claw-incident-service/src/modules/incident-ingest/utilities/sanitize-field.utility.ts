@@ -12,6 +12,7 @@ import { stripInvisible, stripMarkup, stripTerminalSequences } from './hidden-co
 import {
   reducePosixPaths,
   reduceWindowsPaths,
+  removeContactDetails,
   removeEmails,
   removeUrls,
 } from './place-reduction.utility';
@@ -55,6 +56,7 @@ function redactPlaces(draft: SanitizerDraft): void {
   rewrite(draft, IncidentSanitizerFlag.PATH_REDUCED, reduceWindowsPaths);
   rewrite(draft, IncidentSanitizerFlag.URL_REMOVED, removeUrls);
   rewrite(draft, IncidentSanitizerFlag.SECRET_REDACTED, removeEmails);
+  rewrite(draft, IncidentSanitizerFlag.SECRET_REDACTED, removeContactDetails);
   rewrite(draft, IncidentSanitizerFlag.PATH_REDUCED, reducePosixPaths);
 }
 

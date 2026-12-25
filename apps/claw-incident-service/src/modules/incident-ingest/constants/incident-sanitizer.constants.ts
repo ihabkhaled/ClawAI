@@ -6,6 +6,8 @@ export const REMOVED_MARK = '[REMOVED]';
 export const URL_MARK = '[URL]';
 export const EMAIL_MARK = '[EMAIL]';
 export const PATH_MARK = '[PATH]';
+export const IP_MARK = '[IP]';
+export const PHONE_MARK = '[PHONE]';
 export const ENCODED_MARK = '[ENCODED]';
 
 // ── Characters ───────────────────────────────────────────────────────────────────────────────────
@@ -83,6 +85,12 @@ export const SECRET_RULES: readonly SecretRule[] = [
 export const OPAQUE_RUN = /[A-Za-z0-9_+=-]{32,}/gu;
 export const OPAQUE_RUN_CLASSES: readonly RegExp[] = [/[A-Z]/u, /[a-z]/u, /\d/u];
 
+/**
+ * A bare key, such as `openssl rand -hex 32` makes. Shorter hex stays: a commit hash is evidence, not a key.
+ * Runs after the encoded-text check, so hex that spells words is still quarantined.
+ */
+export const HEX_KEY_RUN = /[0-9A-Fa-f]{48,}/gu;
+
 // ── Encoded text ─────────────────────────────────────────────────────────────────────────────────
 /** 24 characters of base64 hold 18 bytes. The trailing `=` signs go with the run. */
 export const BASE64_RUN = /[A-Za-z0-9+/_-]{24,}={0,2}/gu;
@@ -118,6 +126,34 @@ export const FIRST_WORD = /^\S*/u;
 /** The only part of a file name that is kept. */
 export const FILE_EXTENSION =
   /\.(?:ts|tsx|js|jsx|mjs|cjs|json|css|scss|html|md|py|go|rs|java|kt|cs|cpp|c|h|rb|php|swift|sh|ps1|yml|yaml|toml|sql|vue|svelte|log|txt|exe|dll|node|wasm|vsix)$/iu;
+
+// ── Network addresses and phone numbers ────────────────────────────────────────────────────────
+// No reducer here has an upper length: a run that is too long is masked whole, never skipped. When in doubt, mask.
+/** A whole run of digits and dots; four parts in a row anywhere inside make it an address. */
+export const DOTTED_RUN = /\p{Nd}[\p{Nd}.]*\p{Nd}/gu;
+// invariant(wire): an IPv4 address has four parts
+export const IPV4_PARTS = 4;
+// invariant(wire): the largest number of one IPv4 part
+export const IPV4_PART_MAX = 255;
+/** Exactly one of this computer's own addresses, which names nobody and stays. */
+export const IPV4_LOCAL = /^(?:127\.\d{1,3}\.\d{1,3}\.\d{1,3}|0\.0\.0\.0)$/u;
+/** A whole run of hex digits and colons. A clock time or `Foo::add` has neither shape below. */
+export const COLON_RUN = /(?<![0-9A-Fa-f:])[0-9A-Fa-f:]+/gu;
+// invariant(wire): an IPv6 address written in full has eight groups (RFC 4291); more is one with a tail
+export const IPV6_GROUPS = 8;
+export const IPV6_SHORTENED = '::';
+export const IPV6_LOOPBACK = '::1';
+/** A colon that ends a phrase, as in `refused by <address>: timeout`. */
+export const TRAILING_COLON = /(?<!:):$/u;
+export const ANY_DIGIT = /\d/u;
+/**
+ * From a plus sign to the last digit reachable over digits, spaces, brackets, dots, slashes and dashes, so a date or
+ * a second number written after it goes too. A local form without `+` is not found.
+ */
+export const PHONE_CANDIDATE = /[+\uFF0B][\p{Nd}\p{Zs}\t()./\p{Pd}]*\p{Nd}/gu;
+export const NON_DIGITS = /\P{Nd}/gu;
+// invariant(wire): the shortest telephone number with its country code
+export const PHONE_DIGITS_MIN = 8;
 
 // ── Hidden markup ────────────────────────────────────────────────────────────────────────────────
 /** Sections a reader does not see. An unclosed one hides everything after it, so it is cut to the end. */

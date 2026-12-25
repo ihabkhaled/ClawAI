@@ -48,7 +48,7 @@ The intake still refuses everything: its kill switches in the database are off. 
 ## Turn it off
 
 There are two ways, and they are not the same. **A stopped service keeps personal data past its limit**: the retention sweep
-and the account-erasure consumer run inside the process. Events live 24 hours and a deleted account is erased from this
+and the account-erasure consumer run inside the process. Events live 30 days (`incident.eventRetentionDays`) and a deleted account is erased from this
 service only when auth's `user.deleted` message arrives (auth sends it at 0, 1 h and 24 h, then stops). So an account deleted
 early in a stop longer than about 48 hours is never erased here, and every expired event stays on disk.
 

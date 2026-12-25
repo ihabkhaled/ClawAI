@@ -67,7 +67,7 @@ function attach(name, job, broker) {
       } catch {
         return keep(line);
       }
-      if (message?.t === 'out') return keep(String(message.s));
+      if (message?.t === 'out') return keep(typeof message.s === 'string' ? message.s : '');
       if (message?.t === 'req' && broker !== null) void broker.handle(message, reply);
       return null;
     };
@@ -124,7 +124,26 @@ export async function runInBox({ source, job, limits, image, brokered, signal, c
   }
 }
 
+/** Containers of a runner that died are stopped but still there, with a copy of the code in each. */
+async function removeLeftovers() {
+  const stopped = ['created', 'exited', 'dead'].flatMap((status) => [
+    '--filter',
+    `status=${status}`,
+  ]);
+  const found = await docker([
+    'ps',
+    '--all',
+    '--quiet',
+    '--filter',
+    'name=^claw-heal-',
+    ...stopped,
+  ]);
+  const ids = found.toString('utf8').split(/\s+/u).filter(Boolean);
+  if (ids.length > 0) await docker(['rm', '--force', '--volumes', ...ids]);
+}
+
 /** Throws unless Docker answers and the image is already there. Nothing is ever pulled during a run. */
-export async function assertImage(image) {
+export async function prepareBoxes(image) {
   await docker(['image', 'inspect', '--format', '{{.Id}}', image]);
+  await removeLeftovers();
 }

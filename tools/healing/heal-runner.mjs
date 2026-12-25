@@ -20,7 +20,7 @@ import {
   WRITE_DENY,
   WRITE_SCOPE,
 } from './heal-config.mjs';
-import { assertImage, runInBox } from './heal-container.mjs';
+import { prepareBoxes, runInBox } from './heal-container.mjs';
 import { archiveHead } from './heal-git.mjs';
 import { compare, makePatch, readTar } from './heal-patch.mjs';
 import { buildPrompt } from './heal-prompt.mjs';
@@ -110,7 +110,11 @@ export function problemsOf({ stopped, agentCode, checkCode, changed, deleted, re
   return [
     stopped ? 'stopped by an admin, or the service could not be asked' : null,
     agentCode === 0 ? null : `the agent ended with exit code ${String(agentCode)}`,
-    checkCode === 0 ? null : `the checks in a clean container failed (${String(checkCode)})`,
+    checkCode === 0
+      ? null
+      : checkCode === null
+        ? 'the checks in a clean container did not run'
+        : `the checks in a clean container failed (${String(checkCode)})`,
     changed.length === 0 ? 'nothing was changed' : null,
     refused.length === 0
       ? null
@@ -192,7 +196,24 @@ async function attempt(config, fix, box, signal) {
   return { agent, checked, patch, changed: allowed, deleted, refused, maxUsd };
 }
 
-export async function runHeal(config, { box = runInBox, ready = assertImage } = {}) {
+/** A run that broke half way says so at once: a claim held until it runs out would stop every other one. */
+async function attemptOrGiveBack(config, fix, box, signal) {
+  try {
+    return await attempt(config, fix, box, signal);
+  } catch (error) {
+    const summary = `the runner broke before it could finish: ${error.message}`;
+    await post(config, `${fix.id}/result`, {
+      claimToken: fix.claimToken,
+      outcome: 'FAILED',
+      testsPassed: false,
+      summary: summary.slice(0, SUMMARY_MAX),
+      changedFiles: [],
+    }).catch(() => {});
+    throw error;
+  }
+}
+
+export async function runHeal(config, { box = runInBox, ready = prepareBoxes } = {}) {
   const release = takeLock(config.stateDir);
   try {
     // Before claiming: without Docker and the image nothing runs, on this computer or anywhere else.
@@ -209,7 +230,7 @@ export async function runHeal(config, { box = runInBox, ready = assertImage } = 
     const unwatch = watchForStop(config, fix, controller);
     let result;
     try {
-      result = await attempt(config, fix, box, controller.signal);
+      result = await attemptOrGiveBack(config, fix, box, controller.signal);
     } finally {
       unwatch();
     }

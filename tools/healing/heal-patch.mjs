@@ -9,6 +9,10 @@ import { WRITE_DENY, WRITE_SCOPE } from './heal-config.mjs';
 import { findGit, gitEnvironment } from './heal-git.mjs';
 
 const BLOCK = 512;
+// invariant(security): a repair is read by a person; a larger file is not one
+const PATCH_FILE_MAX_BYTES = 1_000_000;
+// Windows opens a device for these names, whatever the extension, and drops a trailing dot or space.
+const UNWRITABLE = /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)|[. ]$/iu;
 // Written by building and testing: never part of a change, never in the patch.
 const OUTPUTS = /^(?:node_modules|dist|coverage|test-results)(?:\/|$)/u;
 
@@ -55,7 +59,12 @@ export function readTar(tar) {
 
 const safeName = (path) =>
   !/[\p{Cc}\\:"]/u.test(path) &&
-  path.split('/').every((part) => part !== '' && !part.startsWith('.') && part !== 'node_modules');
+  path
+    .split('/')
+    .every(
+      (part) =>
+        part !== '' && !part.startsWith('.') && part !== 'node_modules' && !UNWRITABLE.test(part),
+    );
 
 export const insideScope = (path) =>
   safeName(path) &&
@@ -78,7 +87,8 @@ export function compare(before, after) {
     )
       continue;
     const plain = old?.type !== 'other' && now?.type !== 'other';
-    (plain && insideScope(path) ? allowed : refused).push(path);
+    const readable = (now?.data.length ?? 0) <= PATCH_FILE_MAX_BYTES;
+    (plain && readable && insideScope(path) ? allowed : refused).push(path);
   }
   return { allowed, refused };
 }

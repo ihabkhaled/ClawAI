@@ -221,6 +221,40 @@ describe('a repair run', { skip: hasDocker ? false : `docker or ${IMAGE} is miss
     assert.equal(sent().testsPassed, false);
   });
 
+  it('survives forged lines on the only way out of the container', async () => {
+    request('forge');
+
+    const outcome = await runHeal(config());
+
+    assert.equal(outcome.status, 'PREPARED');
+  });
+
+  it('gives the request back at once when something breaks half way', async () => {
+    request('good');
+    const broken = {
+      ready: async () => {},
+      box: async () => {
+        throw new Error('docker stopped');
+      },
+    };
+
+    await assert.rejects(runHeal(config(), broken), /docker stopped/);
+
+    assert.equal(sent().outcome, 'FAILED');
+    assert.match(sent().summary, /docker stopped/);
+  });
+
+  it('removes a container a runner that died left behind', async () => {
+    const left = `claw-heal-${'0'.repeat(16)}`;
+    const docker = (...args) => spawnSync('docker', args, { encoding: 'utf8', windowsHide: true });
+    assert.equal(docker('create', '--name', left, '--pull', 'never', IMAGE).status, 0);
+    claim = null;
+
+    await runHeal(config());
+
+    assert.equal(docker('ps', '-a', '--filter', `name=${left}`, '-q').stdout.trim(), '');
+  });
+
   it('kills a running container when an admin stops the request', async () => {
     request('sleep');
     stop = true;

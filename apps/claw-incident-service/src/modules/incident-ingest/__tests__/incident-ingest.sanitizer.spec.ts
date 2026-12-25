@@ -26,6 +26,102 @@ describe('IncidentSanitizerService (ADV-097 to ADV-155)', () => {
   const clean = (message: string | null, logTail: string | null = null): SanitizedIncidentText =>
     sanitizer.sanitize({ message, logTail });
 
+  describe('network addresses, phone numbers and unnamed hex keys', () => {
+    it.each([
+      ['an IPv4 address', 'refused by 203.0.113.77:5432', '203.0.113.77'],
+      ['a full IPv6 address', 'from 2001:db8:85a3:0:0:8a2e:370:7334 refused', '2001:db8'],
+      ['a short IPv6 address', 'from [2001:db8::8a2e:7334]:443 refused', '8a2e'],
+      ['an international phone number', 'call +20 100 555 0187 about it', '555'],
+      ['a phone number with brackets', 'call +1 (415) 555-0132 about it', '0132'],
+    ])('%s is not stored', (_name, text, part) => {
+      expect(clean(text).message).not.toContain(part);
+    });
+
+    it('does not store a bare 64 character hex key', () => {
+      const key = hex(32);
+
+      expect(clean(`INCIDENT_HEAL ${key} was refused`, `seen ${key}`)).toMatchObject({
+        message: 'INCIDENT_HEAL [REDACTED] was refused',
+        logTail: 'seen [REDACTED]',
+      });
+    });
+
+    it.each([
+      'listening on 127.0.0.1:4024',
+      'std::string and Foo::add failed at 12:30:45',
+      'version 1.105.0 then +12 lines, offset +1024',
+      `commit ${'0123456789abcdef'.repeat(2)}01234567 failed`,
+    ])('keeps what is not an address, a number to call or a key: %s', (text) => {
+      expect(clean(text).message).toBe(text);
+    });
+  });
+
+  describe('a longer run never skips the redaction', () => {
+    const digitsOf = (text: string): string => text.replaceAll(/\P{Nd}/gu, '');
+
+    it.each([
+      ['followed by a date', 'call +20 100 555 0187 2026-12-25 again'],
+      ['followed by a dated time', 'call +20 100 555 0187 25/12/2026 10 again'],
+      ['beside a second number', 'call +20 100 555 0187 +44 20 7946 0958 again'],
+      ['beside a local number', 'call +20 100 555 0187 / 0100 555 0188 again'],
+      ['with spaces', 'call +20  100  555  0187 again'],
+      ['with no-break spaces', 'call +20\u00A0100\u00A0555\u00A00187 again'],
+      ['with dots', 'call +20.100.555.0187 again'],
+      ['with dashes', 'call +20-100-555-0187 again'],
+      ['with long dashes', 'call +20\u2013100\u2013555\u20130187 again'],
+      ['with slashes', 'call +20/100/555/0187 again'],
+      ['with a space after the plus', 'call + 20 100 555 0187 again'],
+      ['glued to a word', 'call tel+201005550187 again'],
+      [
+        'in Arabic digits',
+        'call +\u0662\u0660 \u0661\u0660\u0660 \u0665\u0665\u0665 \u0660\u0661\u0668\u0667 again',
+      ],
+      ['very long', `call +${'1234567890 '.repeat(6)}again`],
+    ])('masks a phone number %s', (_name, text) => {
+      const stored = clean(text).message ?? '';
+
+      expect(stored).toContain('[PHONE]');
+      expect(digitsOf(stored)).toBe('');
+    });
+
+    it.each([
+      ['before a port', 'refused by 203.0.113.77.443 today'],
+      ['after a dot', 'refused by host.203.0.113.77 today'],
+      ['after another number', 'refused by 2026.203.0.113.77 today'],
+      ['before another number', 'refused by 203.0.113.77.2026 today'],
+    ])('masks an IPv4 address %s', (_name, text) => {
+      expect(clean(text).message).not.toContain('113.77');
+    });
+
+    it.each([
+      ['with a port written after it', 'at 2001:db8:0:0:0:0:8a2e:1:443 today'],
+      ['before a colon', 'at 2001:db8:85a3:0:0:8a2e:370:7334: refused'],
+      ['after a label', 'addr:2001:db8:85a3:0:0:8a2e:370:7334 refused'],
+      ['beside a second address', 'at 2001:db8::8a2e:1:2001:db8:85a3:0:0:8a2e:370:7334 today'],
+    ])('masks an IPv6 address %s', (_name, text) => {
+      const stored = clean(text).message ?? '';
+
+      expect(stored).toContain('[IP]');
+      expect(stored).not.toContain('db8');
+    });
+
+    it('masks a long hex key glued to a unit', () => {
+      const key = hex(32);
+
+      expect(clean(`seen ${key}ms later`).message).not.toContain(key);
+    });
+
+    it.each([
+      'at 2026-12-25T10:00:00+02:00 it failed',
+      'id 1735120000000000 took 1234567890123 ns',
+      'exit +12, offset +1024, code 0x80070005',
+      'version 1.105.0 and 10.20.300.4000 build',
+      'std::string, Foo::add and ::1 at 12:30:45',
+    ])('keeps what is surely not a number to call or an address: %s', (text) => {
+      expect(clean(text).message).toBe(text);
+    });
+  });
+
   describe('secrets and places (ADV-097 to ADV-101)', () => {
     const canaries: Array<[string, string, string]> = [];
     const add = (name: string, secret: string, text: (secret: string) => string): void => {

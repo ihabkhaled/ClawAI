@@ -41,6 +41,7 @@ describe('fix requests under abuse', () => {
     vi.spyOn(AppConfig, 'get').mockReturnValue({ INCIDENT_HEAL_TOKEN: RUNNER_SECRET } as never);
     store = createFixPrisma();
     flags.repairJobs = true;
+    flags.enrolled = ['tester-a', 'tester-b'];
     overrides.clear();
     const module = await Test.createTestingModule({
       controllers: [HealRunnerController],
@@ -153,6 +154,28 @@ describe('fix requests under abuse', () => {
 
     expect(fixOf(await claim())).toBeNull();
     expect(store.requests).toEqual([]);
+  });
+
+  it('gives the runner no report of an account that is not enrolled', async () => {
+    seed();
+    store.events.push(fakeReport('inc-1', 'stranger-1', 'sent by somebody else'));
+
+    const fix = fixOf(await claim());
+
+    expect(JSON.stringify(fix?.evidence)).toContain('line did not match');
+    expect(JSON.stringify(fix?.evidence)).not.toContain('sent by somebody else');
+  });
+
+  it('hands out nothing, and keeps no money, once the accounts of a waiting request left', async () => {
+    seed();
+    const fix = fixOf(await claim());
+    await send(`${fix?.id ?? ''}/result`, result(fix?.claimToken ?? '', { outcome: 'FAILED' }));
+    const spent = JSON.stringify(store.spend);
+    flags.enrolled = [];
+
+    expect(fixOf(await claim())).toBeNull();
+    expect(store.requests[0]?.['state']).toBe('PROPOSED');
+    expect(JSON.stringify(store.spend)).toBe(spent);
   });
 
   it('makes one request per group however often it is asked or reported', async () => {

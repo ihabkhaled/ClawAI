@@ -73,6 +73,16 @@ if (mode === 'escape') {
   symlinkSync('/etc/passwd', join(workspace, 'src/link.ts'));
   write('../../../tmp/outside', 'x\n');
 }
+if (mode === 'forge') {
+  // The box's own way out, written directly: what a hostile program inside can always do.
+  const notText = { toString: 1, valueOf: 1 };
+  const lines = [
+    { t: 'out', s: notText },
+    { t: 'req', id: 900, method: notText, path: notText },
+    null,
+  ];
+  writeFileSync('/proc/1/fd/1', `${lines.map((line) => JSON.stringify(line)).join('\n')}\n`);
+}
 if (mode === 'delete') rmSync(join(workspace, 'tests/unit/old.test.ts'));
 if (mode === 'sleep') await new Promise((done) => setTimeout(done, 120_000));
 process.stdout.write('{"summary":"fixed"}\n');

@@ -1,5 +1,6 @@
 import {
   DASH_RUN,
+  HEX_KEY_RUN,
   OPAQUE_RUN,
   OPAQUE_RUN_CLASSES,
   PRIVATE_KEY_BEGIN,
@@ -47,11 +48,13 @@ export function redactSecrets(text: string): string {
   );
 }
 
-/** Long mixed runs with no known shape. Runs after the encoded-text check, which wants to see them first. */
+/** Long hex and long mixed runs with no known shape. Runs after the encoded-text check, which wants to see them first. */
 export function redactOpaqueRuns(text: string): string {
-  return text.replace(OPAQUE_RUN, (run) =>
-    OPAQUE_RUN_CLASSES.every((characters) => characters.test(run)) ? REDACTED_MARK : run,
-  );
+  return text
+    .replace(HEX_KEY_RUN, REDACTED_MARK)
+    .replace(OPAQUE_RUN, (run) =>
+      OPAQUE_RUN_CLASSES.every((characters) => characters.test(run)) ? REDACTED_MARK : run,
+    );
 }
 
 export function containsSecret(text: string): boolean {

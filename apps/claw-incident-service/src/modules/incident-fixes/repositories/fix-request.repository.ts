@@ -89,10 +89,11 @@ export class FixRequestRepository {
     await this.prisma.fixRequest.createMany({ data: [{ incidentId }], skipDuplicates: true });
   }
 
-  async findOldestProposed(): Promise<FixRequest | null> {
-    return this.prisma.fixRequest.findFirst({
+  async findProposed(take: number): Promise<FixRequest[]> {
+    return this.prisma.fixRequest.findMany({
       where: { state: FixRequestState.PROPOSED },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take,
     });
   }
 
@@ -136,9 +137,14 @@ export class FixRequestRepository {
       .catch(nullOnUniqueViolation);
   }
 
-  async findSamples(incidentId: string, take: number): Promise<FixEvidenceSample[]> {
+  /** Report text of `userIds` only: the accounts that are enrolled now, not all that ever reported. */
+  async findSamples(
+    incidentId: string,
+    userIds: string[],
+    take: number,
+  ): Promise<FixEvidenceSample[]> {
     const rows = await this.prisma.incidentEvent.findMany({
-      where: { incidentId, trustStatus: IncidentTrustStatus.VALIDATED },
+      where: { incidentId, userId: { in: userIds }, trustStatus: IncidentTrustStatus.VALIDATED },
       select: FIX_EVIDENCE_SELECT,
       distinct: ['sanitizedMessage', 'logTail', 'errorCode'],
       orderBy: { receivedAt: 'desc' },

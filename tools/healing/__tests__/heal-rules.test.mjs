@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { createBroker, refusalOf } from '../heal-broker.mjs';
 import { readConfig } from '../heal-config.mjs';
 import { createArguments } from '../heal-container.mjs';
-import { insideScope } from '../heal-patch.mjs';
+import { compare, insideScope } from '../heal-patch.mjs';
 import { buildPrompt } from '../heal-prompt.mjs';
 
 const env = {
@@ -159,6 +159,30 @@ describe('the way out of the container', () => {
   });
 });
 
+describe('lines a hostile program forges on the way out', () => {
+  const config = { backendOrigin: 'https://claw-ai.co', model: 'm', maxModelRequests: 1 };
+  const notText = { toString: 1, valueOf: 1 };
+
+  it('refuses a request that is not text instead of ending the runner', async () => {
+    const broker = createBroker(config);
+    const replies = [];
+
+    await broker.handle({ id: 1, method: notText, path: notText }, (line) => replies.push(line));
+
+    assert.equal(replies[0].status, 403);
+  });
+
+  it('keeps a bounded list of what it refused', async () => {
+    const broker = createBroker(config);
+
+    for (let id = 0; id < 500; id += 1) {
+      await broker.handle({ id, method: 'GET', path: '/api/v1/files', body: '' }, () => {});
+    }
+
+    assert.equal(broker.state.refused.length, 100);
+  });
+});
+
 describe('the credential', () => {
   it('is obtained and added by the runner, and never sent back into the container', async () => {
     const seen = [];
@@ -196,6 +220,16 @@ describe('the credential', () => {
 });
 
 describe('what may reach the patch', () => {
+  it('refuses a file too large to review, and names Windows cannot hold', () => {
+    const big = new Map([['src/big.ts', { type: 'file', data: Buffer.alloc(2_000_000, 97) }]]);
+
+    assert.deepEqual(compare(new Map(), big), { allowed: [], refused: ['src/big.ts'] });
+    for (const path of ['src/nul.ts', 'src/con', 'src/a./b.ts', 'src/trailing ']) {
+      assert.equal(insideScope(path), false, path);
+    }
+    assert.equal(insideScope('src/console.ts'), true);
+  });
+
   it('keeps protected names closed inside the scope', () => {
     assert.equal(insideScope('src/core/edit-match.ts'), true);
     for (const path of [
