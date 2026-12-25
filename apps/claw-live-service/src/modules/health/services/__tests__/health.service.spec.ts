@@ -84,6 +84,22 @@ describe('HealthService', () => {
     expect(Object.hasOwn(result, 'services')).toBe(false);
   });
 
+  it('puts the process rows next to the scanner rows', async () => {
+    const prisma = { $queryRaw: vi.fn().mockResolvedValue([{ '?column?': 1 }]) };
+    const scanner = { report: vi.fn().mockResolvedValue({ services: { highlightClamav: 'up' } }) };
+    const processes = { report: vi.fn().mockResolvedValue({ videoDownloader: 'down' }) };
+    const result = await new HealthService(
+      prisma as never,
+      undefined,
+      scanner as never,
+      processes as never,
+    ).check();
+
+    expect(result.services).toEqual({ highlightClamav: 'up', videoDownloader: 'down' });
+    expect(result.status).toBe(HealthCheckStatus.OK);
+    expect(processes.report).toHaveBeenCalledWith(true);
+  });
+
   it('reports down when the owned database cannot be reached', async () => {
     const prisma = { $queryRaw: vi.fn().mockRejectedValue(new Error('unavailable')) };
     const result = await new HealthService(prisma as never).check();

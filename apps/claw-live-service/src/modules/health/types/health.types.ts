@@ -2,9 +2,11 @@ import type { HealthCheckStatus } from '@claw/shared-types';
 
 import type { HighlightEngineState } from '../../highlights/contracts/enums/highlight-engine-state.enum';
 import type { HighlightScannerHealthReport } from '../../highlights/upload-check/types/highlight-upload-check.types';
+import type { ProcessHealthState } from '../enums/process-health-state.enum';
 
-/** Plus the upload scanner's rows (`services`) and signature age, when the worker has reported them. */
-export type HealthStatus = HighlightScannerHealthReport & {
+/** `services` holds the upload scanner's rows and the process rows; the signature age is the scanner's. */
+export type HealthStatus = Omit<HighlightScannerHealthReport, 'services'> & {
+  services?: Record<string, 'up' | 'down' | 'disabled' | ProcessHealthState>;
   status: HealthCheckStatus;
   timestamp: string;
   service: string;

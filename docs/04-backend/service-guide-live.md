@@ -506,6 +506,10 @@ A deleted job keeps that fact in `highlight_tombstones.failure_code`. The list i
   stage has no handler) or `"off"` (this process does not run it). It is absent while no engine is installed, which is
   today, and it never lowers the overall status: Live captions and the Docker health check keep working. A duplicate
   stage handler fails boot; a missing one only disables the engine.
+- `GET /health` also reports the two containers only this service can see, for health-service's dashboard rows:
+  `services.videoDownloader` (`GET <YTDLP_RUNNER_URL>/health`, 2 s; `disabled` when unset) and `services.highlightWorker`
+  (`highlight_scanner_health.checked_at` younger than 5 minutes; `up` when this process runs the engine; left out when
+  the database is down). Neither changes this service's own status (`modules/health/services/process-health.service.ts`).
 - `GET /health` also carries the upload scanner, from the row `highlight_scanner_health` that the worker rewrites every
   minute (migration `20261203140000_highlight_scanner_health`; worker grant `SELECT, INSERT, UPDATE`, one row by CHECK):
   `services.highlightClamav` and `services.highlightClamavSignatures` (`up`, `down`, `disabled`; absent = not measured)

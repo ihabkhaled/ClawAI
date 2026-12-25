@@ -443,6 +443,10 @@ The scanner is still reachable only by the worker. Once a minute the worker asks
 and answers `services.highlightClamav`, `services.highlightClamavSignatures` and `scannerSignatureAgeSeconds`;
 health-service lifts the two into rows of their own. No new network, port, route or secret.
 
+The same row is the worker's heartbeat on the admin dashboard: `highlight-worker` reads DOWN when `checked_at` is older
+than 5 minutes (or there is no row). Check `docker ps` and `docker logs claw-highlight-worker`, then the database relay.
+A first deploy shows it DOWN until the worker's first write, about a minute after it starts.
+
 One failed or slow probe changes nothing: the worker writes "unreachable" only after two in a row. A heartbeat is stale
 when it is over 5 minutes old, or more than 1 minute ahead of live-service's clock.
 

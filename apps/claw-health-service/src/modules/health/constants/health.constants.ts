@@ -67,6 +67,11 @@ export const HEALTH_CHECK_TIMEOUT_MS = 5000;
  * `convertWorker`: the file conversion worker sits on a network only file-service reaches (no other service may send it
  * a job), so file-service reads its health and answers `up`/`down`. Down stops conversions, never uploads or chat.
  *
+ * `videoDownloader` / `highlightWorker`: live-service reports them. The downloader sits on a network only live-service
+ * shares; the highlight worker listens on nothing, so live-service reads the row it rewrites every minute.
+ *
+ * `researchBrowser`: the headless browser sits on research-service's own link, so research-service reports it.
+ *
  * A dependency reported `disabled` gets no row and no series (it is not an
  * outage), but is listed in `AggregatedHealth.disabledDependencies` so the
  * status page shows it as DISABLED instead of "unknown".
@@ -82,6 +87,9 @@ export const DEPENDENCY_PROBES: readonly DependencyProbe[] = [
   { name: 'research-worker', source: 'research-service', key: 'deepWorker' },
   // On a network only file-service is on, so file-service reports it.
   { name: 'convert-worker', source: 'file-service', key: 'convertWorker' },
+  { name: 'highlight-worker', source: 'live-service', key: 'highlightWorker' },
+  { name: 'video-downloader', source: 'live-service', key: 'videoDownloader' },
+  { name: 'research-browser', source: 'research-service', key: 'researchBrowser' },
 ];
 
 /** What a source service reports for a dependency it has switched off on purpose. */

@@ -15887,7 +15887,7 @@
       },
       "claw-health-service": {
         "runner": "vitest",
-        "testFiles": 20
+        "testFiles": 21
       },
       "claw-image-service": {
         "runner": "vitest",
@@ -15899,7 +15899,7 @@
       },
       "claw-live-service": {
         "runner": "vitest",
-        "testFiles": 371
+        "testFiles": 373
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
@@ -15923,7 +15923,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 356
+        "testFiles": 357
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -17029,7 +17029,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5694,
+    "totalTestFiles": 5698,
     "workspaceCount": 36
   }
 }

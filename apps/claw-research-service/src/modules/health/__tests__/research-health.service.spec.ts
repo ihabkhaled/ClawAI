@@ -11,13 +11,21 @@ import { ResearchHealthService } from '../services/research-health.service';
 describe('research-service /health', () => {
   let report: Mock;
   let getBounded: Mock;
+  let isListening: Mock;
   let controller: HealthController;
 
   beforeEach(() => {
     report = vi.fn();
     getBounded = vi.fn().mockResolvedValue('1700000000000');
+    isListening = vi.fn().mockResolvedValue(true);
     controller = new HealthController(
-      new ResearchHealthService({ report } as never, { getBounded } as never),
+      new ResearchHealthService(
+        { report } as never,
+        { getBounded } as never,
+        {
+          isListening,
+        } as never,
+      ),
     );
   });
 
@@ -36,6 +44,7 @@ describe('research-service /health', () => {
         flaresolverr: 'disabled',
         firecrawl: 'disabled',
         deepWorker: 'up',
+        researchBrowser: 'up',
       },
     });
   });
@@ -73,7 +82,17 @@ describe('research-service /health', () => {
     const body = await controller.check();
 
     expect(body.status).toBe(ResearchHealthStatus.DEGRADED);
-    expect(body.services).toEqual({ deepWorker: 'down' });
+    expect(body.services).toEqual({ deepWorker: 'down', researchBrowser: 'up' });
+  });
+
+  it('reports the headless browser down, and the service degraded, when its port is closed', async () => {
+    report.mockResolvedValue({});
+    isListening.mockResolvedValue(false);
+
+    const body = await controller.check();
+
+    expect(body.status).toBe(ResearchHealthStatus.DEGRADED);
+    expect(body.services).toEqual({ deepWorker: 'up', researchBrowser: 'down' });
   });
 
   it('leaves the worker row out, never down, when Redis does not answer', async () => {
@@ -83,6 +102,6 @@ describe('research-service /health', () => {
     const body = await controller.check();
 
     expect(body.status).toBe(ResearchHealthStatus.OK);
-    expect(body.services).toEqual({});
+    expect(body.services).toEqual({ researchBrowser: 'up' });
   });
 });

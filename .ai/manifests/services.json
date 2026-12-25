@@ -309,7 +309,7 @@
       "port": 4009,
       "portSource": "shared-constants",
       "prismaModels": [],
-      "testFiles": 20,
+      "testFiles": 21,
       "testRunner": "vitest"
     },
     {
@@ -459,7 +459,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 371,
+      "testFiles": 373,
       "testRunner": "vitest"
     },
     {
@@ -694,7 +694,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 356,
+      "testFiles": 357,
       "testRunner": "vitest"
     },
     {

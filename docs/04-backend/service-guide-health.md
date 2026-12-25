@@ -104,7 +104,7 @@ The health service is configured with URLs for all other services, typically via
 | file-gen-service  | http://file-generation-service:4013 |
 | ollama runtime    | http://ollama:11434                 |
 
-## Dependency rows (ClamAV, scraper sidecars)
+## Dependency rows (ClamAV, scraper sidecars, processes with no route from here)
 
 Some dependencies are checked by the service that uses them and reported in its
 `/health` body. `DEPENDENCY_PROBES` (`constants/health.constants.ts`) lifts them
@@ -114,12 +114,21 @@ into rows of their own in `checkAll()`:
 | ----------------------------- | ---------------- | ------------------------------------ | -------------------------------------------------------------------------- |
 | `clamav`                      | file-service     | `services.clamav`                    | `antivirus` — "Antivirus scanner (ClamAV)"                                 |
 | `convert-worker`              | file-service     | `services.convertWorker`             | `convert-worker` under the Files component                                 |
+| `highlight-worker`            | live-service     | `services.highlightWorker`           | `platform` (row the worker rewrites every minute; over 5 min = down)       |
+| `video-downloader`            | live-service     | `services.videoDownloader`           | `platform` (live-service asks its `/health` on `downloader-link`)          |
+| `research-browser`            | research-service | `services.researchBrowser`           | `research` (TCP connect to port 3300 on `research-browser-link`)           |
 | `highlight-clamav`            | live-service     | `services.highlightClamav`           | `highlight-antivirus` — "Video upload scanner (ClamAV)"                    |
 | `highlight-clamav-signatures` | live-service     | `services.highlightClamavSignatures` | `highlight-antivirus` (down alone reads Degraded)                          |
 | `crawl4ai`                    | research-service | `services.crawl4ai`                  | `web-scraper-crawl4ai` — "Web scraper: Crawl4AI"                           |
 | `flaresolverr`                | research-service | `services.flaresolverr`              | `web-scraper-flaresolverr` — "Web scraper: FlareSolverr"                   |
 | `research-worker`             | research-service | `services.deepWorker`                | `research-worker` under the Research component (Redis beat, absent = down) |
 | `firecrawl`                   | research-service | `services.firecrawl`                 | `web-scraper-firecrawl` — "Web scraper: Firecrawl"                         |
+
+The last three are containers health-service cannot reach, so the service that already shares a network with each one
+reports it. No network or port was added. `highlight-worker` listens on nothing: `highlight_scanner_health.checked_at`
+is its heartbeat (written whether or not clamd answers); with `LIVE_ROLE=all` (development) it runs inside live-service
+and reads `up`, and a non-production split that skips the scan writes no row and reads `disabled`. The admin
+dashboard's service list shows each row by name with Up or Down, like every other dependency.
 
 `up` → UP, `down` → DOWN (host-free `error`), anything else or the source down
 → no row (not measured). Each row gets a `claw_service_up` series and uptime

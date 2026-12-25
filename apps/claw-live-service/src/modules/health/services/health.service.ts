@@ -7,6 +7,8 @@ import { PrismaService } from '../../../infrastructure/database/prisma/prisma.se
 import { HIGHLIGHT_ENGINE_HEALTH_PORT } from '../../highlights/contracts/constants/highlight-tokens.constants';
 import type { HighlightEngineHealthPort } from '../../highlights/contracts/ports/highlight-engine-health.port';
 import type { HighlightScannerHealthReport } from '../../highlights/upload-check/types/highlight-upload-check.types';
+import type { ProcessHealthReport } from '../types/process-health.types';
+import { ProcessHealthService } from './process-health.service';
 import { ScannerHealthService } from './scanner-health.service';
 
 @Injectable()
@@ -19,6 +21,8 @@ export class HealthService {
     private readonly highlightEngine?: HighlightEngineHealthPort,
     @Optional()
     private readonly scanner?: ScannerHealthService,
+    @Optional()
+    private readonly processes?: ProcessHealthService,
   ) {}
 
   async check(): Promise<HealthStatus> {
@@ -39,6 +43,10 @@ export class HealthService {
       database === 'up'
         ? await this.scanner?.report().catch((): HighlightScannerHealthReport => ({}))
         : undefined;
+    const running = await this.processes
+      ?.report(database === 'up')
+      .catch((): ProcessHealthReport => ({}));
+    const services = { ...scanner?.services, ...running };
     return {
       status,
       timestamp: new Date().toISOString(),
@@ -46,6 +54,7 @@ export class HealthService {
       database,
       ...(highlights === undefined ? {} : { highlights }),
       ...scanner,
+      ...(Object.keys(services).length === 0 ? {} : { services }),
     };
   }
 }

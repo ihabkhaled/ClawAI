@@ -7,7 +7,8 @@ import {
 import { RedisService } from '../../../infrastructure/redis/redis.service';
 import { SidecarHealthState } from '../../fetch/enums/sidecar-health-state.enum';
 import { SidecarHealthService } from '../../fetch/services/sidecar-health.service';
-import { DEEP_WORKER_HEALTH_KEY } from '../constants/health.constants';
+import { ResearchBrowserProbeClient } from '../clients/research-browser-probe.client';
+import { DEEP_WORKER_HEALTH_KEY, RESEARCH_BROWSER_HEALTH_KEY } from '../constants/health.constants';
 import { ResearchHealthStatus } from '../enums/research-health-status.enum';
 import type { ResearchHealthResponse } from '../types/health.types';
 
@@ -15,6 +16,8 @@ import type { ResearchHealthResponse } from '../types/health.types';
  * Builds research-service `/health`: the service answering at all is "ok";
  * an enabled sidecar that does not answer makes it "degraded", never down —
  * research keeps working on the other tiers. A disabled sidecar changes nothing.
+ *
+ * `services.researchBrowser` is the headless browser container, which only this service reaches.
  *
  * `services.deepWorker` is the job worker container, which has no port of its own: it refreshes a short-lived Redis key
  * on every good tick (`up` while the key is there, `down` when it has lapsed, left out when Redis does not answer, so a
@@ -25,11 +28,20 @@ export class ResearchHealthService {
   constructor(
     private readonly sidecars: SidecarHealthService,
     private readonly redis: RedisService,
+    private readonly browser: ResearchBrowserProbeClient,
   ) {}
 
   async check(): Promise<ResearchHealthResponse> {
-    const [sidecars, worker] = await Promise.all([this.sidecars.report(), this.deepWorker()]);
-    const services = worker === null ? sidecars : { ...sidecars, [DEEP_WORKER_HEALTH_KEY]: worker };
+    const [sidecars, worker, listening] = await Promise.all([
+      this.sidecars.report(),
+      this.deepWorker(),
+      this.browser.isListening(),
+    ]);
+    const services = {
+      ...sidecars,
+      ...(worker === null ? {} : { [DEEP_WORKER_HEALTH_KEY]: worker }),
+      [RESEARCH_BROWSER_HEALTH_KEY]: listening ? SidecarHealthState.UP : SidecarHealthState.DOWN,
+    };
     const anyDown = Object.values(services).includes(SidecarHealthState.DOWN);
     return {
       status: anyDown ? ResearchHealthStatus.DEGRADED : ResearchHealthStatus.OK,

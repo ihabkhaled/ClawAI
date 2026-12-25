@@ -29,8 +29,11 @@ export const COMPONENT_MEMBERS: readonly ComponentMembers[] = [
     services: ['highlight-clamav', 'highlight-clamav-signatures'],
   },
   { component: StatusComponent.IMAGES, services: ['image-service'] },
-  // `research-worker` is a DEPENDENCY_PROBES row research-service reports (the job worker has no port).
-  { component: StatusComponent.RESEARCH, services: ['research-service', 'research-worker'] },
+  // `research-worker` and `research-browser` are DEPENDENCY_PROBES rows research-service reports.
+  {
+    component: StatusComponent.RESEARCH,
+    services: ['research-service', 'research-worker', 'research-browser'],
+  },
   // DEPENDENCY_PROBES rows reported by research-service (ADR-121 addendum).
   { component: StatusComponent.WEB_SCRAPER_CRAWL4AI, services: ['crawl4ai'] },
   { component: StatusComponent.WEB_SCRAPER_FLARESOLVERR, services: ['flaresolverr'] },
@@ -49,6 +52,9 @@ export const COMPONENT_MEMBERS: readonly ComponentMembers[] = [
       'thread-generation-service',
       'plugin-service',
       'live-service',
+      // DEPENDENCY_PROBES rows live-service reports.
+      'highlight-worker',
+      'video-downloader',
       'incident-service',
       'security-watchdog',
     ],
