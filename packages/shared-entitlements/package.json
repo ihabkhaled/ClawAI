@@ -18,8 +18,8 @@
     "@claw/shared-constants": "*"
   },
   "devDependencies": {
-    "@nestjs/common": "^12.7.4",
-    "@nestjs/core": "^12.7.4",
+    "@nestjs/common": "^12.7.6",
+    "@nestjs/core": "^12.7.6",
     "@swc/core": "^1.16.32",
     "babel-plugin-transform-import-meta": "^3.1.0",
     "tsc-alias": "^1.9.12",
