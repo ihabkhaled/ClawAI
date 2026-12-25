@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { CopyrightNotice } from '@/components/common/copyright-notice';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
-import { ROUTES } from '@/constants';
+import { APP_VERSION, ROUTES } from '@/constants';
 import { useDrawerLink } from '@/hooks/layout/use-drawer-link';
 import { useSidebarController } from '@/hooks/layout/use-sidebar-controller';
 import { useTranslation } from '@/lib/i18n';
@@ -85,7 +85,10 @@ export function Sidebar() {
           <SidebarFeedbackItem />
         </nav>
         <Separator />
-        <div className="safe-bottom safe-bottom-base-nav flex flex-wrap items-center justify-end gap-2 px-4 pt-3">
+        <div className="safe-bottom safe-bottom-base-nav flex flex-wrap items-center justify-between gap-2 px-4 pt-3">
+          <span className="bg-muted/60 text-muted-foreground touch:text-xs rounded-full px-2 py-0.5 text-[11px] font-medium">
+            {t('common.brandVersion', { version: APP_VERSION })}
+          </span>
           <GpuBadge />
         </div>
       </aside>

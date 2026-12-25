@@ -380,7 +380,7 @@ that same commit is handled correctly. Rules, in order:
   safe). The deploy log lists them under _Release-version-only manifest
   changes_. One exception: `apps/claw-frontend/package.json` still rebuilds the
   frontend, because Next inlines its version as `APP_VERSION` (beside the copyright
-  notice on every page); skipping it would show the previous release
+  notice on every page and at the bottom of the side menu); skipping it would show the previous release
   number. Before 2026-09-25 every release rebuilt all ~20 images; now a
   release rebuilds the frontend plus whatever its feature commits touched.
 - `docker-compose.prod.databases.yml`, `docker-compose.prod.ollama*.yml`, or a

@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { Sidebar } from '@/components/layout/sidebar';
+import { APP_VERSION } from '@/constants';
 
 vi.mock('@/lib/i18n', () => ({
   useTranslation: () => ({
@@ -43,7 +44,10 @@ describe('Sidebar footer (mobile bottom-nav overlap)', () => {
   it('keeps the version and the GPU badge on screen together', () => {
     render(<Sidebar />);
 
-    expect(screen.getByTestId('gpu-badge')).toBeInTheDocument();
+    const footer = screen.getByTestId('gpu-badge').parentElement;
+
+    // The owner wants the version here as well as beside the copyright notice. Keep both.
+    expect(footer).toHaveTextContent(`common.brandVersion:${APP_VERSION}`);
     expect(screen.getAllByTestId('app-version')).toHaveLength(1);
   });
 });

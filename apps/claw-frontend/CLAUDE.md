@@ -117,7 +117,8 @@ are constants in `@claw/shared-constants`, never a setting, env var or the site'
 `src/__tests__/copyright-notice-coverage.test.ts` fails when a surface lacks it. It must print too:
 `data-no-print` never wraps it, and `PortalShell` has a print-only line because its bars do not print.
 The notice shows the app version beside it (`APP_VERSION`, left to right, outside the link so it wraps
-instead of being cut). Do not add a second version label next to it.
+instead of being cut). The side menu also keeps its version pill at the bottom left (`common.brandVersion` in
+`sidebar.tsx`). The owner wants both: never remove it as a duplicate (`sidebar-footer.test.tsx` fails if it goes).
 
 ## No token in browser storage (ADR-279, 2026-12-11)
 
