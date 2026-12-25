@@ -83,6 +83,41 @@ The text below is the record as first written.
    was enough). Tools still ran on other models; the user's repository name goes to web search for nothing. Fix: skip
    `maybeRunSearchFirst` when the turn has platform references.
 
+## Re-test (2026-12-24, after the fixes were deployed)
+
+Chat through the API with the admin QA account, model OpenRouter `deepseek-v4.1-flash-1214` unless named. Writes went only
+to the throwaway repository and the `SCRUM` test project, and were confirmed at the vendor.
+
+| Fault of the first run                       | Result on production                                                                                                                                                                              |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. File wording drops the picked model       | PASS: the file-worded commit (`a93d418`) was answered by the picked model                                                                                                                         |
+| 2. No tools on OpenRouter                    | PASS: GitHub and Jira reads and writes ran                                                                                                                                                        |
+| 3. A change is claimed that never ran        | PASS for changes: refused, failed and allowed writes were reported truthfully; the "Nothing was changed" line shows on screen (headless browser). FAIL for a read: see new fault B                |
+| 4. Slack                                     | not tested (left to the lead)                                                                                                                                                                     |
+| 5. `gemini-2.5-flash-lite` silent after tool | PASS: two Jira turns, no fallback                                                                                                                                                                 |
+| 6. Web search on a platform turn             | FAIL: automatic research is skipped, but the search-first step still ran with the whole message (repository name included) on the file-worded commit; that half of the fix is not in this release |
+
+Permission: every write showed a card first; "deny" changed nothing at GitHub or Jira; "allow once" made one commit and one
+item (`SCRUM-5`). Compare with automatic research made no research run.
+
+New faults:
+
+- A. "Jira" alone does not name the app. The connected app is matched by its whole name ("Atlassian (Jira, Confluence,
+  Bitbucket)") or slug, so "Use Jira: ..." got no Jira tools and its words went to web research; the answer came from the web.
+  Places: `platform-need.utility.ts`, `private-work.utility.ts`, `platform-first.utility.ts` (chat-service).
+- B. A failed read is answered as fact: `getjiraissue` failed and the answer (`gemini-2.5-flash-lite`) still stated the status.
+  The only line under it says nothing was changed.
+- C. In Compare, one model mistyped the tool's `targetId` and its whole lane failed with the raw error
+  (`provider-tool-translation.utility.ts`).
+
+The 17 public apps with no sign-in: each vendor address was added as the QA account's own server, one small read ran in chat
+behind "allow once", and the server and thread were removed. All 17 PASS: astro-docs, aws-knowledge, cloudflare-docs,
+context7, deepwiki, discord-docs, docker-docs, drawio, excalidraw, imagekit-devtools, microsoft-learn, openai-docs,
+postgresql-docs, squarespace, structurizr, tldraw, twilio-docs. All 17 also read READY in a publish dry run. They are still
+drafts: nothing was published.
+
+Spend of the re-test: about 0.03 US dollars in usage records, no Claude model.
+
 ## Spend
 
 About 0.21 US dollars at list price (upper figure: every token priced as input): `gemini-3.5-flash` 113,467 tokens 0.17,
@@ -92,23 +127,23 @@ model ran.
 
 ## Lanes
 
-| Lane | What                                                                    | Status         | Evidence or reason                                                                                                     |
-| ---- | ----------------------------------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| L01  | Unit and integration tests (only the changed files)                     | NOT_APPLICABLE | Only documents changed                                                                                                 |
-| L02  | Typecheck, lint and build (touched workspaces)                          | NOT_APPLICABLE | Only documents changed                                                                                                 |
-| L03  | Manual API test (curl) with the log line proving the branch ran         | NOT_RUN        | Chat, consent and admin calls on claw-ai.co with results above (Node script, not curl); server log lines were not read |
-| L04  | Manual browser test (Playwright against the real UI) with screenshots   | NOT_RUN        | Only documents changed; the checks went through the API, so the cards were not seen on screen                          |
-| L05  | Automation e2e (a committed or existing spec was run)                   | NOT_RUN        | Only documents changed; no spec signs in to a real vendor                                                              |
-| L06  | RBAC across roles and plan tiers (admin, paid, FREE)                    | NOT_RUN        | Only the admin QA account holds connections; paid and free accounts have none                                          |
-| L07  | Device matrix (3+ widths, both orientations, RTL)                       | NOT_APPLICABLE | Only documents changed                                                                                                 |
-| L08  | UAT (acceptance criteria walked as the user would)                      | NOT_RUN        | The change wording was walked through the API for GitHub and Jira; the Arabic sentences and the screen were not        |
-| L09  | Product verification (it does what the owner asked, edge cases decided) | FAIL           | Read, write and refusal work, but faults 1 to 3 break the promise for some models and wordings                         |
-| L10  | Business verification (money, limits, copy and claims match the code)   | FAIL           | Faults 1 and 5 bill a model the user did not pick                                                                      |
-| L11  | Regression (neighbouring features still work)                           | NOT_RUN        | Only documents changed                                                                                                 |
-| L12  | Security (authz and IDOR, secrets, injection)                           | PASS           | Every change showed a card first; DENY changed nothing at GitHub; no secret or sign-in used or printed                 |
-| L13  | Performance and accessibility                                           | NOT_APPLICABLE | Only documents changed                                                                                                 |
-| L14  | i18n (13 locales, RTL)                                                  | NOT_APPLICABLE | Only documents changed                                                                                                 |
-| L15  | Docs, knowledge delta and GitHub gates read                             | PASS           | This record and the go-live runbook; GitHub checks are read by the landing                                             |
+| Lane | What                                                                    | Status         | Evidence or reason                                                                                              |
+| ---- | ----------------------------------------------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------- |
+| L01  | Unit and integration tests (only the changed files)                     | NOT_APPLICABLE | Only documents changed                                                                                          |
+| L02  | Typecheck, lint and build (touched workspaces)                          | NOT_APPLICABLE | Only documents changed                                                                                          |
+| L03  | Manual API test (curl) with the log line proving the branch ran         | PASS           | API calls on claw-ai.co (Node script); server log lines read for research and search-first                      |
+| L04  | Manual browser test (Playwright against the real UI) with screenshots   | PASS           | Headless browser on claw-ai.co: the "Nothing was changed" line shown; cards not driven on screen                |
+| L05  | Automation e2e (a committed or existing spec was run)                   | NOT_RUN        | Only documents changed; no spec signs in to a real vendor                                                       |
+| L06  | RBAC across roles and plan tiers (admin, paid, FREE)                    | NOT_RUN        | Only the admin QA account holds connections; paid and free accounts have none                                   |
+| L07  | Device matrix (3+ widths, both orientations, RTL)                       | NOT_APPLICABLE | Only documents changed                                                                                          |
+| L08  | UAT (acceptance criteria walked as the user would)                      | NOT_RUN        | The change wording was walked through the API for GitHub and Jira; the Arabic sentences and the screen were not |
+| L09  | Product verification (it does what the owner asked, edge cases decided) | FAIL           | Re-test: faults 1, 2, 5 fixed; search-first and new faults A to C remain                                        |
+| L10  | Business verification (money, limits, copy and claims match the code)   | PASS           | Re-test: the picked model answered every turn, no fallback                                                      |
+| L11  | Regression (neighbouring features still work)                           | NOT_RUN        | Only documents changed                                                                                          |
+| L12  | Security (authz and IDOR, secrets, injection)                           | PASS           | Every change showed a card first; DENY changed nothing at GitHub; no secret or sign-in used or printed          |
+| L13  | Performance and accessibility                                           | NOT_APPLICABLE | Only documents changed                                                                                          |
+| L14  | i18n (13 locales, RTL)                                                  | NOT_APPLICABLE | Only documents changed                                                                                          |
+| L15  | Docs, knowledge delta and GitHub gates read                             | PASS           | This record and the go-live runbook; GitHub checks are read by the landing                                      |
 
 ## Left behind on purpose (test data)
 
@@ -118,5 +153,4 @@ it was.
 
 ## Open gaps
 
-- L03, L04, L05, L06, L08, L11 (NOT_RUN) and L09, L10 (FAIL): owner of the fixes is the chat-service; re-run the GitHub proof
-  with an OpenRouter model and a file-worded request after faults 1 to 3 are fixed.
+- L05, L06, L08, L11 (NOT_RUN) and L09 (FAIL): owner of the fixes is the chat-service (search-first, faults A to C).

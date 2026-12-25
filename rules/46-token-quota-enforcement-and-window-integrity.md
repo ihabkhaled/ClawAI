@@ -53,6 +53,8 @@ carried that counter **forever**.
    passes the same windows and output ceiling as a web send, at the chokepoint,
    counting calls in flight (`admitAgentCall`, the lab seam). A gate at the
    start of a run does not cover the calls after it.
+   The same gate also refuses when auth-service reports `providerCostReached`: the plan's
+   monthly limit on real provider cost (`PROVIDER_COST_BUDGET_EXCEEDED`).
 8. **An admission never writes a counter it will not settle.** The agent's start
    added an estimate to the day key web chat uses and never took it back: one
    2,864-token run moved the day counter by 6,974.

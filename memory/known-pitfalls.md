@@ -342,3 +342,22 @@ longest legal values, and log a reply that fails the check as a contract error, 
 - **Lesson.** A spec that calls `httpRequest` passes `allowedHosts` itself. Before a push, run the tests with the same
   service addresses that `ci.yml` sets.
 - **Related.** `packages/shared-utilities/src/http-client/request-url.utility.ts`.
+
+## A push to main cancels the CI run before it, and the release is lost (2026-12-24)
+
+- **Symptom.** Three pushes to `main` in a row got no release of their own. Their changes shipped only with the next
+  push whose CI run was green.
+- **Cause.** `ci.yml` cancels the running run of the same branch (`cancel-in-progress`), and `release.yml` starts only
+  after a `CI` run that ended green.
+- **Lesson.** Before a push to `main`, wait until the CI run of the newest commit there has ended (about 7 to 10
+  minutes).
+- **Related.** [CI pipeline](../docs/08-runtime-devops/ci-cd-pipeline.md).
+
+## A test of a "refuses outside a container" guard cannot run in a container (2026-12-24)
+
+- **Symptom.** A spec expected the self-healing program to refuse to start on a normal computer. Run inside a container,
+  the guard lets the program start, so the refusal cannot be seen.
+- **Cause.** The guard looks for `/.dockerenv`, and the hooks are sometimes run inside a container.
+- **Lesson.** Skip that one case when `/.dockerenv` exists, and give the reason as the skip message. It still runs
+  wherever the tests run outside a container. Never weaken the guard for a test.
+- **Related.** `tools/healing/__tests__/heal-rules.test.mjs`.
