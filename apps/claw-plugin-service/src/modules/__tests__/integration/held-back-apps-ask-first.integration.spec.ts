@@ -66,6 +66,11 @@ const APPS: Record<string, readonly string[]> = {
 };
 /** The only tool of the six a person has listed as a read: it returns a fixed reference and takes nothing. */
 const CURATED_READ = 'get_drawio_reference';
+/** The tools the vendors mark for their own widget (`_meta.ui.visibility: ['app']`, read 2026-12-25). */
+const APP_ONLY: Record<string, readonly string[]> = {
+  excalidraw: ['export_to_excalidraw', 'save_checkpoint', 'read_checkpoint'],
+  tldraw: ['_exec_callback', '_get_canvas_state', 'read_checkpoint', 'save_checkpoint'],
+};
 
 const HINTS: Record<string, Record<string, unknown> | undefined> = {
   'no hints': undefined,
@@ -93,6 +98,9 @@ async function publishAndConnect(slug: string, hint: string) {
       description: `Does ${name}.`,
       inputSchema: { type: 'object', properties: { text: { type: 'string' } } },
       ...(annotations === undefined ? {} : { annotations }),
+      ...(APP_ONLY[slug]?.includes(name) === true
+        ? { _meta: { ui: { visibility: ['app'] } } }
+        : {}),
     })),
   });
   const { repository, transport } = harness;
@@ -214,7 +222,14 @@ describe.each(Object.keys(APPS))('%s asks before a tool runs', (slug) => {
   it.each(Object.keys(HINTS))('with %s', async (hint) => {
     const app = await publishAndConnect(slug, hint);
     expect(app.published).toBe(CatalogStatus.PUBLISHED);
-    expect(app.localNames).toHaveLength(APPS[slug]?.length ?? 0);
+    const hidden = APP_ONLY[slug] ?? [];
+    expect(app.localNames).toHaveLength((APPS[slug]?.length ?? 0) - hidden.length);
+    for (const name of hidden) {
+      // A model that names a hidden tool anyway finds nothing to call, and nothing leaves.
+      await expect(app.invoke(name.replace(/^_/, ''))).rejects.toThrow();
+      await expect(app.invoke(name)).rejects.toThrow();
+    }
+    expect(app.sent()).toBe(0);
     const destructive = hint === 'destructive hints';
 
     for (const tool of app.localNames) {

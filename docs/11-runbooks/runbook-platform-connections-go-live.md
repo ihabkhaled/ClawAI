@@ -238,3 +238,22 @@ Related: [runbook-platform-app-setup](runbook-platform-app-setup.md), [runbook-p
 
 The admin of each Atlassian organisation allows claw-ai.co in the domain settings of its MCP server. Until then connecting fails. A platform
 is published only after it is proven in chat (2026-12-24).
+
+## 10. Live state, 2026-12-25
+
+Proof, per-app state and code faults: [the live check record](../qa-evidence/2026-12-24-platform-live-checks.md).
+
+- **GitHub and Atlassian pass** one read and one write behind "allow once", and are already published. Nothing to apply.
+  Atlassian still works only for organisations whose admin allows claw-ai.co (above).
+- **Every app that needs a sign-in and has no connected test account stays a draft.**
+- **Go-live step once an app passes** (admin session):
+  `POST /api/v1/plugins/admin/curated/publish-ready` with `{"slugs": ["<slug>"], "dryRun": true}`, then the same without
+  `dryRun`. Check `GET /api/v1/plugins/admin/curated/<slug>` reads `PUBLISHED` and switched on.
+- **Prove it with a model that is offered tools.** OpenRouter models were not (fault 2 of the record). Check the answer at
+  the vendor, never by the reply's own words (fault 3).
+- **Six held-back apps, 2026-12-25** (each tried as the QA account's own server, because a draft cannot be installed).
+  drawio, imagekit-devtools, squarespace (read only, no tool buys) and structurizr passed and were published. excalidraw
+  and tldraw failed: their drawing only appears in the vendor's own widget, which chat does not show. Keep both drafts.
+  Never publish either on a release that still offers widget-only tools to the model.
+- **Slack cannot connect yet** (fault 4). Microsoft 365, Fabric IQ, HubSpot, Figma, Dropbox and Asana have no OAuth app.
+  Google waits for app verification.

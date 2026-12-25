@@ -26,6 +26,34 @@ describe('McpToolSnapshotManager', () => {
     expect(snapshot.skipped).toEqual([]);
   });
 
+  it('leaves out a tool the server marks for its own widget only', () => {
+    const app = { ...GOOD, name: '_exec_callback', _meta: { ui: { visibility: ['app'] } } };
+    const both = { ...GOOD, name: 'exec', _meta: { ui: { visibility: ['model', 'app'] } } };
+
+    const snapshot = manager.build([GOOD, app, both]);
+
+    expect(snapshot.tools.map((tool) => tool.name)).toEqual(['create_issue', 'exec']);
+    expect(snapshot.skipped).toEqual([]);
+    expect(snapshot.ignored).toBe(0);
+    expect(snapshot.toolsHash).toBe(manager.build([GOOD, both]).toolsHash);
+  });
+
+  it.each([
+    ['nobody', []],
+    ['only unknown audiences', ['widget']],
+    ['a mark that is not a list', 'app'],
+  ])('leaves out a tool whose visibility names %s', (_label, visibility) => {
+    const snapshot = manager.build([{ ...GOOD, _meta: { ui: { visibility } } }]);
+
+    expect(snapshot.tools).toEqual([]);
+  });
+
+  it('keeps a tool with a widget but no visibility mark', () => {
+    const snapshot = manager.build([{ ...GOOD, _meta: { ui: { resourceUri: 'ui://a' } } }]);
+
+    expect(snapshot.tools).toHaveLength(1);
+  });
+
   it('folds server names that are not valid native names into a safe local name', () => {
     const snapshot = manager.build([
       { ...GOOD, name: 'Create-Issue.v2' },

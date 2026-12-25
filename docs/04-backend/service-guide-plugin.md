@@ -227,6 +227,12 @@ characters of the id), what the model is offered; `remoteName` is the server's o
 - Registering resolves and checks the URL, performs `initialize` and the tool-list call (tools/list), vets the tools and stores everything in one
   transaction behind a per-user advisory lock (cap and duplicate URL are decided inside it). A cheap count runs first, so a
   user at the cap never makes us open a connection. Every tool starts as `WRITE` with no consent.
+- **Widget-only tools are never offered to a model (2026-12-25).** A server may mark a tool for its own widget
+  (`_meta.ui.visibility` without `model`; a mark that is not a list counts too). Such a tool is dropped before anything
+  else, for own servers, curated platforms and tools listed after sign-in: not listed, not reported as skipped, not
+  hashed, and a call that names it finds no tool. Before, excalidraw's `export_to_excalidraw` and checkpoint tools and
+  tldraw's `_exec_callback`, `_get_canvas_state` and checkpoint tools could be called by a model (behind the ask card).
+  A server stored before this shows a changed tool list on its next `refresh` and asks for review again.
 - `PATCH` tools: `riskLevel` may be any of READ, WRITE, DESTRUCTIVE (only the owner can lower it, and changing it clears the
   stored consent); `consent: true` stores a standing grant and is allowed only on a WRITE tool; `enabled` switches the tool
   off. The batch is validated whole before anything is written. `enabled` on the server switches an `APPROVED` server off and a

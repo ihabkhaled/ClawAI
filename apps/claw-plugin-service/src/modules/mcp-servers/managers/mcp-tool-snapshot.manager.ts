@@ -16,6 +16,7 @@ import {
   type SnapshotTool,
   type ToolSnapshot,
 } from '../types/mcp-tool-snapshot.types';
+import { isWidgetOnlyTool } from '../utilities/is-widget-only-tool.utility';
 import { stripHostileText } from '../utilities/strip-hostile-text.utility';
 import { toLocalToolName } from '../utilities/to-local-tool-name.utility';
 
@@ -23,7 +24,9 @@ import { toLocalToolName } from '../utilities/to-local-tool-name.utility';
  * Turns the tools a server listed into the snapshot the user reviews and the runtime pins.
  * Each entry is hostile until proven otherwise: the name must be plain, the text is cleaned
  * and capped, the input schema must sit inside the same safe subset manifests are held to, and
- * a tool that fails any check is skipped (and reported) rather than repaired. Risk is not
+ * a tool that fails any check is skipped (and reported) rather than repaired. A tool the server
+ * marks for its own widget only is left out before anything else: it is never listed, reported,
+ * hashed or offered to a model. Risk is not
  * decided here: every tool starts as WRITE, whatever hints the server attaches.
  */
 @Injectable()
@@ -34,7 +37,7 @@ export class McpToolSnapshotManager {
     const seenLocal = new Set<string>();
     const seenRemote = new Set<string>();
     let ignored = 0;
-    for (const raw of rawTools) {
+    for (const raw of rawTools.filter((tool) => !isWidgetOnlyTool(tool))) {
       if (tools.length >= MCP_MAX_TOOLS) {
         ignored += 1;
         continue;
