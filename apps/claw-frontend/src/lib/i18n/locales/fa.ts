@@ -3035,6 +3035,7 @@ export const fa: TranslationDictionary = {
     showMore: 'نمایش بیشتر',
     showLess: 'کمتر نشان دادن',
     timeout: 'زمان تمام شد',
+    timeoutNotice: 'زمان این مدل پیش از تمام‌شدن کار به پایان رسید.',
     noContent: 'هیچ محتوایی در دسترس نیست',
     noJudge: 'بدون قاضی',
     judgeAwaiting: 'در انتظار قاضی',

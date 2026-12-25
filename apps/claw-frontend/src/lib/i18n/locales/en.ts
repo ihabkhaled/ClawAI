@@ -3028,6 +3028,7 @@ export const en: TranslationDictionary = {
     showMore: 'Show more',
     showLess: 'Show less',
     timeout: 'Timed out',
+    timeoutNotice: 'This model ran out of time before it finished.',
     noContent: 'No content available',
     noJudge: 'No judge',
     judgeAwaiting: 'Awaiting judge',

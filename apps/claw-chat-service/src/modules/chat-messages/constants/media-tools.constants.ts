@@ -331,6 +331,8 @@ export const MEDIA_RESULT_HINT_UNKNOWN_TOOL =
   'That media tool is not offered. Continue without it.';
 /** Saved as the assistant message when Stop ends a media turn: an empty reply would be retried. */
 export const MEDIA_STOPPED_TEXT = 'Generation stopped at your request.';
+/** A Compare lane its deadline stopped, when it kept a card. The chat shows its own translated line instead. */
+export const MEDIA_LANE_TIMED_OUT_TEXT = 'This model ran out of time.';
 export const MEDIA_CANCELLED_TURN_TTL_MS = 20 * 1000;
 export const MEDIA_RESULT_HINT_ALREADY_MADE =
   'This was already made for this message and its card is shown. Do not call the tool again.';

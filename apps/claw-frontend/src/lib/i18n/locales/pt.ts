@@ -3090,6 +3090,7 @@ export const pt: TranslationDictionary = {
     showMore: 'Mostrar mais',
     showLess: 'Mostrar menos',
     timeout: 'Expirou',
+    timeoutNotice: 'O tempo deste modelo acabou antes de ele terminar.',
     noContent: 'Nenhum conteúdo disponível',
     noJudge: 'Sem juiz',
     judgeAwaiting: 'Aguardando juiz',

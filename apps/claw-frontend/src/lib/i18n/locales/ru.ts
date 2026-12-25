@@ -3082,6 +3082,7 @@ export const ru: TranslationDictionary = {
     showMore: 'Показать больше',
     showLess: 'Показать меньше',
     timeout: 'Таймаут',
+    timeoutNotice: 'У этой модели закончилось время, и она не успела завершить ответ.',
     noContent: 'Содержимое недоступно',
     noJudge: 'Без судьи',
     judgeAwaiting: 'Ожидание судьи',

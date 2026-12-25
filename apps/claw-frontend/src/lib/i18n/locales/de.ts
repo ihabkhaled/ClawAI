@@ -3133,6 +3133,7 @@ export const de: TranslationDictionary = {
     showMore: 'Mehr anzeigen',
     showLess: 'Weniger anzeigen',
     timeout: 'Zeitüberschreitung',
+    timeoutNotice: 'Diesem Modell ist die Zeit ausgegangen, bevor es fertig war.',
     noContent: 'Kein Inhalt verfügbar',
     noJudge: 'Kein Judge',
     judgeAwaiting: 'Warten auf Judge',

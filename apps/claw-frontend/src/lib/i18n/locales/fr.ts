@@ -3120,6 +3120,7 @@ export const fr: TranslationDictionary = {
     showMore: 'Afficher plus',
     showLess: 'Afficher moins',
     timeout: 'Expiré',
+    timeoutNotice: 'Ce modèle a manqué de temps avant d’avoir terminé.',
     noContent: 'Aucun contenu disponible',
     noJudge: 'Pas de juge',
     judgeAwaiting: 'En attente du juge',

@@ -2970,6 +2970,7 @@ export const ar: TranslationDictionary = {
     showMore: 'عرض المزيد',
     showLess: 'عرض أقل',
     timeout: 'انتهت المهلة',
+    timeoutNotice: 'انتهى وقت هذا النموذج قبل أن يُكمل.',
     noContent: 'لا يتوفر محتوى',
     noJudge: 'لا يوجد محكّم',
     judgeAwaiting: 'بانتظار المحكّم',

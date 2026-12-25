@@ -1970,6 +1970,8 @@ Routing publishes `turnIntent` on `message.routed`; `turn-intent.utility.ts` par
   3,422 to 1.7, Runtime V2 fence 11,716 to 0.3, trailing slashes 12,688 to 0.2, URL fragment 13,248 to 0.1, quote trim
   11,152 to 0.2, paragraph trim 12,223 to 0.1. The one pattern that must not be written down (an HTML tag filter) is pinned
   with fixed cases instead.
+- **Timed-out lane with a card (2026-12-25).** Its stored text is `MEDIA_LANE_TIMED_OUT_TEXT`, not the Stop text;
+  the compare card shows `compare.timeoutNotice` (13 locales) for every `timeout` lane instead of the stored text.
 - **Compare lane timeout.** The lane clock (`OLLAMA_GENERATE_TIMEOUT_MS`, 300 s) used to return "timed out" while the
   provider request kept streaming and the whole answer was settled afterwards. Each lane now owns an `AbortController`; the
   clock aborts it with `LaneTimeoutError`; `StreamContext.abortSignal` carries it to `streamModelForLane` and the

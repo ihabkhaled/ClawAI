@@ -2866,6 +2866,7 @@ export type TranslationDictionary = {
     showMore: string;
     showLess: string;
     timeout: string;
+    timeoutNotice: string;
     noContent: string;
     noJudge: string;
     judgeAwaiting: string;

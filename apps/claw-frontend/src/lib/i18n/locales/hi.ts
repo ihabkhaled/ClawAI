@@ -2965,6 +2965,7 @@ export const hi: TranslationDictionary = {
     showMore: 'अधिक दिखाएं',
     showLess: 'कम दिखाएं',
     timeout: 'समय समाप्त',
+    timeoutNotice: 'यह मॉडल पूरा करने से पहले ही समय से बाहर हो गया।',
     noContent: 'कोई सामग्री उपलब्ध नहीं',
     noJudge: 'कोई जज नहीं',
     judgeAwaiting: 'जज का इंतजार',

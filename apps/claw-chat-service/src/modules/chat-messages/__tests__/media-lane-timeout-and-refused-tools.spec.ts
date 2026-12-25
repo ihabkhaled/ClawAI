@@ -4,6 +4,7 @@ import { AppConfig } from '../../../app/config/app.config';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
 import {
   MEDIA_BESIDE_ANSWER_NOTE,
+  MEDIA_LANE_TIMED_OUT_TEXT,
   MEDIA_STOPPED_TEXT,
   MEDIA_TOOL_NAME,
 } from '../constants/media-tools.constants';
@@ -239,12 +240,14 @@ describe('a Compare lane that times out after its media was made', () => {
     return { lane, stored: inside.buildParallelMessageContent(lane) };
   }
 
-  it('keeps the finished card, marked as stopped, and starts it only once', async () => {
+  it('keeps the finished card, says the lane ran out of time, and starts it only once', async () => {
     const { lane, stored } = await timedOutLane(true);
     expect(lane.status).toBe('timeout');
     expect(lane.mediaGenerations).toHaveLength(1);
-    expect(lane.content).toBe(MEDIA_STOPPED_TEXT);
-    expect(stored).toBe(MEDIA_STOPPED_TEXT);
+    // A deadline is not a Stop: the user asked for nothing to stop.
+    expect(lane.content).not.toBe(MEDIA_STOPPED_TEXT);
+    expect(lane.content).toBe(MEDIA_LANE_TIMED_OUT_TEXT);
+    expect(stored).toBe(MEDIA_LANE_TIMED_OUT_TEXT);
     expect(gateway.startMedia).toHaveBeenCalledOnce();
     expect(gateway.cancelMedia).not.toHaveBeenCalled();
   });

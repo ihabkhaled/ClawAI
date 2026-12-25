@@ -2915,6 +2915,7 @@ export const th: TranslationDictionary = {
     showMore: 'แสดงเพิ่มเติม',
     showLess: 'แสดงน้อยลง',
     timeout: 'หมดเวลาแล้ว',
+    timeoutNotice: 'โมเดลนี้หมดเวลาก่อนทำเสร็จ',
     noContent: 'ไม่มีเนื้อหาที่มีอยู่',
     noJudge: 'ไม่มีผู้พิพากษา',
     judgeAwaiting: 'รอผู้พิพากษา',

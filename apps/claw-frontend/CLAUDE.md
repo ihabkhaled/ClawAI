@@ -84,6 +84,10 @@ nothing is cached. `null` from a successful read still means a free account.
 The Platform apps tab offers unproven drafts as checkboxes (`publishableDrafts`) and sends only the ticked
 slugs to `publish-ready`. No select-all: the server refuses a missing or empty list.
 
+## A timed-out Compare lane speaks the app language (2026-12-25)
+
+`CompareResultCard` shows `compare.timeoutNotice` for a `timeout` lane, never the stored server text.
+
 ## Tokens given back show under their usage bar (ADR-319, 2026-12-23)
 
 `UsageWindowBar` shows `window.refunded` (tokens returned for a file we could not make) as a small line under the bar, only

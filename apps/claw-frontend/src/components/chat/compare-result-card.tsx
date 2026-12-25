@@ -48,7 +48,8 @@ export function CompareResultCard({
   const laneMetadata = (response.message?.metadata ?? null) as Record<string, unknown> | null;
   // The stored text of a refused lane is an English fallback: the translated notice replaces it.
   const refusal = readImageMaskRefusal(laneMetadata);
-  const hasContent = !isFailed && refusal === null && response.content.length > 0;
+  // A timed-out lane's stored text is a server fallback: the translated line replaces it.
+  const hasContent = !isFailed && !isTimeout && refusal === null && response.content.length > 0;
   const judgeMessage = response.message;
   const hasJudgeDetails =
     response.judgeReview?.judgeDialogAvailable === true && judgeMessage !== undefined;
@@ -122,7 +123,10 @@ export function CompareResultCard({
         {isFailed && response.errorMessage ? (
           <p className="text-destructive text-sm">{response.errorMessage}</p>
         ) : null}
-        {!isFailed && response.content.length === 0 ? (
+        {isTimeout ? (
+          <p className="text-muted-foreground mb-2 text-sm">{t('compare.timeoutNotice')}</p>
+        ) : null}
+        {!isFailed && !isTimeout && response.content.length === 0 ? (
           <p className="text-muted-foreground text-sm italic">{t('compare.noContent')}</p>
         ) : null}
         {/* Same actions as the footer, repeated ABOVE the output. With two

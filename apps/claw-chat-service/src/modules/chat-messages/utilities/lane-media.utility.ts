@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
-import { MEDIA_STOPPED_TEXT } from '../constants/media-tools.constants';
+import { MEDIA_LANE_TIMED_OUT_TEXT } from '../constants/media-tools.constants';
 import type { MediaGenerationRef } from '../types/media-tools.types';
 import type { ParallelModelResponse } from '../types/parallel.types';
 
@@ -16,12 +16,12 @@ export function noteMadeMedia(refs: readonly MediaGenerationRef[]): void {
   made?.push(...refs.filter((ref) => made.every((known) => known.id !== ref.id)));
 }
 
-/** A lane that ran out of time keeps the cards of what it had already made, marked as stopped. */
+/** A lane that ran out of time keeps the cards of what it had already made, marked as out of time. */
 export function keepLaneMedia(
   response: ParallelModelResponse,
   made: readonly MediaGenerationRef[],
 ): ParallelModelResponse {
   return made.length === 0
     ? response
-    : { ...response, content: MEDIA_STOPPED_TEXT, mediaGenerations: [...made] };
+    : { ...response, content: MEDIA_LANE_TIMED_OUT_TEXT, mediaGenerations: [...made] };
 }

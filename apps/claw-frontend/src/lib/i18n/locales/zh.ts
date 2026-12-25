@@ -2902,6 +2902,7 @@ export const zh: TranslationDictionary = {
     showMore: '显示更多',
     showLess: '显示较少',
     timeout: '超时',
+    timeoutNotice: '该模型超时，未能完成。',
     noContent: '无可用内容',
     noJudge: '没有法官',
     judgeAwaiting: '等待法官',

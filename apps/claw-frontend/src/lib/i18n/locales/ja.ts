@@ -3039,6 +3039,7 @@ export const ja: TranslationDictionary = {
     showMore: 'もっと見る',
     showLess: '表示を少なくする',
     timeout: 'タイムアウトしました',
+    timeoutNotice: 'このモデルは完了する前に時間切れになりました。',
     noContent: '利用可能なコンテンツはありません',
     noJudge: '審査員なし',
     judgeAwaiting: '裁判官待ち',
