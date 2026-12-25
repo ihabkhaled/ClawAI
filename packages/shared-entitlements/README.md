@@ -64,3 +64,22 @@ reached. Only the yes/no travels; absent means not reached.
 ## Ollama reaches the credit meter (2026-12-25)
 
 Before: `PaygMeter` treated `OLLAMA` as free and never asked auth, so a buyer past the plan limit was not charged for hosted Ollama. Now: `OLLAMA` is sent to auth-service like every other connector, and auth decides from the published prices (`docs/business/plan-allowances.md`). Runtimes on our own hardware stay exempt under their own names, `LOCAL` and `LLAMACPP`; routing and chat must send those names for a local Ollama runtime. `exemptProviders` still overrides the list.
+
+## Tool fees, unheld costs and may-start (2026-12-25)
+
+Before: the meter had no money field for vendor tool fees (chat sent them as extra prompt tokens), and a paid call that
+took no hold could not be recorded or asked about. Now (auth-service first: an older one ignores the field and answers
+the two routes with 404):
+
+- `toolCostMicroUsd` on `reserve` (ALL expected vendor fees) and in the third argument of `finalize` (only fees that
+  `searchCalls` / `codeRuns` do not price: one fee never goes both ways). Rounded up, omitted when 0 or with a fixed
+  price. `finalize` clamps it to 100,000,000, because a refused settle would be lost.
+- `recordPlatformCost({ userId, requestId, provider, model, surface, costMicroUsd, occurredAt })`, for a call that took
+  NO hold. Never throws, never retries: `RECORDED`, `ALREADY_RECORDED`, `REFUSED` (conflict, out of period, validation,
+  unknown user: never send again) or `KEEP` (5xx, no answer, 401, any other status, 404 without `ENTITY_NOT_FOUND`):
+  the caller stores it and sends the same input again. Out of period in the first 5 minutes of the cost's month is
+  `KEEP` (clock difference). `requestId` must be unique across services and users.
+- `mayStart({ userId, provider?, surface?, expectedCostMicroUsd? })`, asked once before a job that takes no hold.
+  `{ allowed: true }` or `{ allowed: false, reason, code }`: `LIMIT_REACHED` (402), `TRY_AGAIN` (auth away, 401, 5xx,
+  404 of an older auth: it FAILS CLOSED, never say "limit reached"), `INVALID_REQUEST` (400), `UNKNOWN_USER`.
+  `LOCAL` and `LLAMACPP` pass without a call.

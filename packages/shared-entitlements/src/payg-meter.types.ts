@@ -49,6 +49,11 @@ export type PaygReserveInput = {
    */
   fixedCostMicroUsd?: number;
   /**
+   * Vendor tool fees expected beside the tokens, in micro-USD: ALL of them, searches and code runs included.
+   * Money, never tokens. Rounded up, sent only when positive, never together with a fixed price.
+   */
+  toolCostMicroUsd?: number;
+  /**
    * Which app asked (analytics only; auth stores it on the usage row and never
    * prices on it). Sent only when known, so an older auth-service sees nothing new.
    */
@@ -128,6 +133,12 @@ export type PaygFinalizeCalls = PaygUnitCounts & {
   codeRuns?: number;
   /** The settled price for a fixed-price hold; auth charges min(this, held). See PaygReserveInput. */
   fixedCostMicroUsd?: number;
+  /**
+   * Only vendor fees that `searchCalls` and `codeRuns` do NOT price: one fee sent both ways is charged twice.
+   * Rounded up and clamped to 0..100,000,000 (a refused settle would be lost), sent only when positive,
+   * never together with a fixed price.
+   */
+  toolCostMicroUsd?: number;
 };
 
 export type PaygReleaseReason = 'PROVIDER_ERROR' | 'CANCELLED' | 'TIMEOUT';
@@ -185,3 +196,50 @@ export type PaygMediaQuote = {
   totalMicroUsd: number;
   allPriced: boolean;
 };
+
+/** A vendor cost that took no hold. Send final costs only, once per paid call; never for a reserved call. */
+export type PaygPlatformCostInput = {
+  userId: string;
+  /** Unique across all services and users, forever: build it from service, job id and step. At most 128. */
+  requestId: string;
+  provider: string;
+  model: string;
+  surface: PaygSurface;
+  costMicroUsd: number;
+  /** When the money was spent; auth takes this UTC month or the previous one. */
+  occurredAt: Date;
+};
+
+export type PaygPlatformCostRefusal =
+  | 'PLATFORM_COST_CONFLICT'
+  | 'PLATFORM_COST_OUT_OF_PERIOD'
+  | 'VALIDATION_FAILED'
+  | 'ENTITY_NOT_FOUND';
+
+/**
+ * What the caller does with its stored cost: `RECORDED` / `ALREADY_RECORDED` done; `REFUSED` never send again
+ * (log or alert); `KEEP` send the SAME input again later. `httpStatus` is null when nothing answered.
+ */
+export type PaygPlatformCostResult =
+  | { status: 'RECORDED' }
+  | { status: 'ALREADY_RECORDED' }
+  | { status: 'REFUSED'; code: PaygPlatformCostRefusal }
+  | { status: 'KEEP'; httpStatus: number | null };
+
+export type PaygMayStartInput = {
+  userId: string;
+  provider?: string;
+  surface?: PaygSurface;
+  /** Past the plan limit, bought credit must cover this. */
+  expectedCostMicroUsd?: number;
+};
+
+/**
+ * `LIMIT_REACHED` show the plan limit text (or the text of `code`), with no figure. `TRY_AGAIN` auth is away:
+ * say "try again", never "limit reached". `INVALID_REQUEST` a caller fault: alert. `UNKNOWN_USER` do not start.
+ */
+export type PaygMayStartRefusal =
+  'LIMIT_REACHED' | 'TRY_AGAIN' | 'INVALID_REQUEST' | 'UNKNOWN_USER';
+
+export type PaygMayStartResult =
+  { allowed: true } | { allowed: false; reason: PaygMayStartRefusal; code: BillingErrorCode };

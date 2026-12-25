@@ -17,14 +17,25 @@ import type {
 } from './payg-finalize-retry.types';
 import { PaygMeterHttpError } from './payg-meter-http.error';
 import { readMediaQuote } from './payg-media-quote';
+import {
+  type PaygAnswer,
+  readMayStartAnswer,
+  readPlatformCostAnswer,
+  toolCostWire,
+} from './payg-money-answers';
+import { PAYG_TOOL_COST_MICRO_USD_MAX } from './payg-money.constants';
 import { readThreadCallVerdict } from './payg-thread-call-verdict';
 import {
   type PaygFinalizeCalls,
   type PaygFinalizeUsage,
   type PaygHold,
+  type PaygMayStartInput,
+  type PaygMayStartResult,
   type PaygMediaQuote,
   type PaygMediaQuoteItem,
   type PaygMeterOptions,
+  type PaygPlatformCostInput,
+  type PaygPlatformCostResult,
   type PaygReleaseReason,
   type PaygReserveInput,
   type PaygThreadCallVerdict,
@@ -245,6 +256,7 @@ export class PaygMeter {
         ...(input.clientKind === undefined ? {} : { clientKind: input.clientKind }),
         ...PaygMeter.unitWire(input),
         ...PaygMeter.fixedCostWire(input.fixedCostMicroUsd),
+        ...toolCostWire(input.toolCostMicroUsd, input.fixedCostMicroUsd),
       });
     } catch (error) {
       if (error instanceof PaygCreditExhaustedError) {
@@ -339,6 +351,11 @@ export class PaygMeter {
       ...PaygMeter.positiveField('codeRuns', Math.floor(calls.codeRuns ?? 0)),
       ...PaygMeter.unitWire(calls),
       ...PaygMeter.fixedCostWire(calls.fixedCostMicroUsd),
+      // Clamped here only: a 400 on finalize loses the settlement, while on reserve it rightly refuses the call.
+      ...toolCostWire(
+        Math.min(calls.toolCostMicroUsd ?? 0, PAYG_TOOL_COST_MICRO_USD_MAX),
+        calls.fixedCostMicroUsd,
+      ),
     };
     let outcome: PaygFinalizeOutcome | undefined;
     try {
@@ -373,6 +390,47 @@ export class PaygMeter {
       throw new Error('PAYG meter: media-quote answered an unexpected shape');
     }
     return quote;
+  }
+
+  /**
+   * Records what the platform paid for a call that took NO hold, so it counts toward the plan's money limit.
+   * Never for a reserved call: it would count twice. Never throws and never retries: on `KEEP` the caller
+   * stores the input and sends the same one again.
+   */
+  async recordPlatformCost(input: PaygPlatformCostInput): Promise<PaygPlatformCostResult> {
+    if (Number.isNaN(input.occurredAt.getTime())) {
+      return { status: 'REFUSED', code: 'VALIDATION_FAILED' };
+    }
+    const answer = await this.ask(`${CREDIT_INTERNAL_API_BASE}/platform-cost`, {
+      userId: input.userId,
+      requestId: input.requestId,
+      provider: input.provider,
+      model: input.model,
+      surface: input.surface,
+      costMicroUsd: Math.ceil(input.costMicroUsd),
+      occurredAt: input.occurredAt.toISOString(),
+    });
+    return readPlatformCostAnswer(answer, input.occurredAt);
+  }
+
+  /**
+   * "May this user start this job?" for work that takes no hold. Asked once, before the job; reserves nothing.
+   * FAILS CLOSED when auth-service is away or older than the route (deploy auth first). A runtime on our own
+   * hardware costs nothing and passes without asking. Never throws.
+   */
+  async mayStart(input: PaygMayStartInput): Promise<PaygMayStartResult> {
+    if (input.provider !== undefined && this.isExempt(input.provider)) {
+      return { allowed: true };
+    }
+    const expected = Math.ceil(input.expectedCostMicroUsd ?? 0);
+    return readMayStartAnswer(
+      await this.ask(`${CREDIT_INTERNAL_API_BASE}/may-start`, {
+        userId: input.userId,
+        ...(input.provider ? { provider: input.provider } : {}),
+        ...(input.surface === undefined ? {} : { surface: input.surface }),
+        ...PaygMeter.positiveField('expectedCostMicroUsd', expected),
+      }),
+    );
   }
 
   private async sendPendingFinalize(entry: PaygPendingFinalize): Promise<PaygFinalizeAttempt> {
@@ -580,7 +638,24 @@ export class PaygMeter {
     };
   }
 
-  private async request(path: string, body: unknown): Promise<unknown> {
+  /** The status and body of one call, or `null` when nothing answered. */
+  private async ask(path: string, body: unknown): Promise<PaygAnswer | null> {
+    try {
+      return await this.post(path, body, async (response) => ({
+        status: response.status,
+        payload:
+          response.status === 204 ? null : ((await response.json().catch(() => null)) as unknown),
+      }));
+    } catch {
+      return null;
+    }
+  }
+
+  private async post<T>(
+    path: string,
+    body: unknown,
+    read: (response: Response) => Promise<T>,
+  ): Promise<T> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
@@ -595,6 +670,14 @@ export class PaygMeter {
         body: JSON.stringify(body),
         signal: controller.signal,
       });
+      return await read(response);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private request(path: string, body: unknown): Promise<unknown> {
+    return this.post(path, body, async (response) => {
       if (response.status === 402) {
         const payload: unknown = await response.json().catch(() => null);
         throw new PaygCreditExhaustedError(
@@ -622,9 +705,7 @@ export class PaygMeter {
           response.status,
         );
       }
-      return response.status === 204 ? undefined : await response.json();
-    } finally {
-      clearTimeout(timer);
-    }
+      return response.status === 204 ? undefined : ((await response.json()) as unknown);
+    });
   }
 }

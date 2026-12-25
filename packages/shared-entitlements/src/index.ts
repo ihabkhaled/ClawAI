@@ -87,6 +87,14 @@ export type {
   PaygPendingFinalize,
 } from './payg-finalize-retry.types';
 export type { PaygMediaQuote, PaygMediaQuoteItem } from './payg-meter.types';
+export type {
+  PaygMayStartInput,
+  PaygMayStartRefusal,
+  PaygMayStartResult,
+  PaygPlatformCostInput,
+  PaygPlatformCostRefusal,
+  PaygPlatformCostResult,
+} from './payg-meter.types';
 export {
   paygFinalizeStoreOver,
   pendingFinalizeFromRow,

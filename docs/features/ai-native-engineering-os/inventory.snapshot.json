@@ -15734,7 +15734,7 @@
       },
       "@claw/shared-entitlements": {
         "runner": "vitest",
-        "testFiles": 19
+        "testFiles": 20
       },
       "@claw/shared-output-verify": {
         "runner": "vitest",
@@ -16942,7 +16942,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5530,
+    "totalTestFiles": 5531,
     "workspaceCount": 36
   }
 }
