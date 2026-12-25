@@ -1,5 +1,6 @@
 import { VideoProcessingFailureReason } from '@claw/shared-types';
 
+import { PLAN_LIMIT_MESSAGE_KEY } from '@/constants/plan-limit.constants';
 import { PdfExtractionFailureCode } from '@/enums/pdf-extraction-failure-code.enum';
 
 /**
@@ -76,5 +77,16 @@ export const EXTRACTION_ERROR_KEY_BY_PDF_CODE: ReadonlyMap<string, string> = new
   [
     PdfExtractionFailureCode.PASSWORD_PROTECTED,
     'mediaUi.attachmentState.failureDetail.pdfPassword',
+  ],
+]);
+
+/**
+ * A recording refused at the plan's monthly limit: file-service stores this exact sentence
+ * (`TRANSCRIPTION_PLAN_LIMIT_MESSAGE`) and no code, so the sentence is what names the reason.
+ */
+export const EXTRACTION_ERROR_KEY_BY_SENTENCE: ReadonlyMap<string, string> = new Map([
+  [
+    "You have reached this month's usage limit of your plan, so this recording was not transcribed.",
+    PLAN_LIMIT_MESSAGE_KEY,
   ],
 ]);

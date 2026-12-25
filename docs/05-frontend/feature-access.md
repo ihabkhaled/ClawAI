@@ -90,9 +90,26 @@ Every new sentence is in `lib/i18n/locales/feature-access/<locale>.ts`, typed by
 ## The plan's monthly usage limit on screen (REQ-QUOTA-001, 2026-12-24)
 
 Not a feature gate: a used-up allowance. `PROVIDER_COST_BUDGET_EXCEEDED`, or `quota.providerCostReached` in the entitlements,
-shows the chat limit card `PLAN_USAGE` (`chat.limits.planUsage*`) with "See plans" only, also on opening a thread; toasts use
-`chat.errors.planUsageLimitReached`; Highlight screens and a translation job show the same sentence. No screen of a user shows
-a cost, an amount or the ceiling. The admin usage dialog shows this month's platform cost beside the plan ceiling.
+shows the chat limit card `PLAN_USAGE` (`chat.limits.planUsage*`) with "See plans", also on opening a thread; toasts use
+`chat.errors.planUsageLimitReached`; Highlight screens and a translation job show the same sentence.
+
+**Buying credit (2026-12-25).** Bought credit continues past the limit
+([plan allowances](../business/plan-allowances.md#bought-credit-continues-past-the-money-limit-owner-decision-2026-12-24))
+only while credit is charged for the user, so only then may a screen offer it. `useCreditContinuesPastLimit` reads
+`meteringEnabled` from the wallet snapshot (auth sets it per user, pilot accounts included; an administrator never counts).
+Off, loading or failed all mean off.
+
+| Screen                                  | While charging is on                                                |
+| --------------------------------------- | ------------------------------------------------------------------- |
+| Chat limit card                         | `planUsageBodyCredit`, "Add credit" (`/plan?topup=open`), See plans |
+| Paused Highlight job                    | `planUsageBodyCredit`, "Add credit", See plans                      |
+| Picture and audio cards                 | `planUsageLimitReachedCredit`                                       |
+| Toasts, video cards, attachments, other | unchanged text (no credit sentence)                                 |
+
+A voice recording refused for this limit shows the limit sentence on its attachment: the row holds only file-service's
+English sentence, which `EXTRACTION_ERROR_KEY_BY_SENTENCE` maps (a test reads the sentence from file-service's source).
+
+No screen of a user shows a cost, an amount or the ceiling. The admin usage dialog shows this month's platform cost beside the plan ceiling.
 
 ## A plan without a subscription (2026-12-25)
 

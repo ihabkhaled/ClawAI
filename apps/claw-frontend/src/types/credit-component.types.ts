@@ -6,6 +6,7 @@ import type {
 } from '@claw/shared-types';
 
 import type { BillingGateway } from '@/enums/billing.enum';
+import type { PlanLimitMessageKey } from '@/enums/plan-limit-message-key.enum';
 import type { CheckoutGatewayView } from '@/types/billing.types';
 import type {
   CreditAdjustmentFormErrors,
@@ -137,3 +138,11 @@ export type FreeAllowanceMeterProps = {
   locale: string;
   t: TranslateFunction;
 };
+
+export type PlanLimitMessageProps = {
+  /** The text without the credit offer; its `<key>Credit` twin names it. */
+  messageKey: PlanLimitMessageKey;
+  t: TranslateFunction;
+};
+
+export type PlanLimitCreditLinkProps = { t: TranslateFunction };

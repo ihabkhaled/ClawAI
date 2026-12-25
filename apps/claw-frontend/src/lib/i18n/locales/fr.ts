@@ -757,6 +757,8 @@ export const fr: TranslationDictionary = {
       planUsageTitle: "Limite d'utilisation du mois atteinte",
       planUsageBody:
         "Vous avez atteint la limite d'utilisation mensuelle de votre forfait. Elle se réinitialise au début du mois prochain, ou vous pouvez passer à un forfait supérieur.",
+      planUsageBodyCredit:
+        "Vous avez atteint la limite d'utilisation mensuelle de votre forfait. Ajoutez du crédit pour continuer maintenant, passez à un forfait supérieur ou attendez : elle se réinitialise au début du mois prochain.",
       dailyChatsTitle: "Vous avez ouvert assez de conversations aujourd'hui",
       dailyChatsBody:
         'Votre forfait autorise un nombre défini de nouvelles conversations par jour. Continuez dans une conversation existante, ou passez à un forfait supérieur.',
@@ -1348,6 +1350,8 @@ export const fr: TranslationDictionary = {
       monthlyTokenLimitExceeded: 'Vous avez dépassé votre limite mensuelle de jetons.',
       planUsageLimitReached:
         "Vous avez atteint la limite d'utilisation mensuelle de votre forfait.",
+      planUsageLimitReachedCredit:
+        "Vous avez atteint la limite d'utilisation mensuelle de votre forfait. Vous pouvez ajouter du crédit pour continuer.",
       dailyChatLimitExceeded: 'Vous avez dépassé votre limite quotidienne de discussions.',
       dailyMessageLimitExceeded: 'Vous avez dépassé votre limite quotidienne de messages.',
       workspaceConnectionLimitExceeded:

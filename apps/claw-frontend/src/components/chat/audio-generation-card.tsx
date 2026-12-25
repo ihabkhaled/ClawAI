@@ -1,8 +1,9 @@
 import { Download, RefreshCw, XCircle } from 'lucide-react';
 
+import { PlanLimitMessage } from '@/components/billing/plan-limit-message';
 import { Button } from '@/components/ui/button';
-import { PLAN_LIMIT_MESSAGE_KEY } from '@/constants/plan-limit.constants';
 import { AudioGenerationStatus } from '@/enums/audio-generation-status.enum';
+import { PlanLimitMessageKey } from '@/enums/plan-limit-message-key.enum';
 import { useAudioGenerationState } from '@/hooks/chat/use-audio-generation-state';
 import { useAuthenticatedVideo } from '@/hooks/chat/use-authenticated-video';
 import { useTranslation } from '@/lib/i18n';
@@ -72,7 +73,7 @@ export function AudioGenerationCard({
           </div>
           <div className="text-muted-foreground mt-1 text-xs break-words">
             {loadFailed ? t('mediaUi.audio.loadFailedHint') : null}
-            {atPlanLimit ? t(PLAN_LIMIT_MESSAGE_KEY) : null}
+            {atPlanLimit ? <PlanLimitMessage messageKey={PlanLimitMessageKey.Short} t={t} /> : null}
             {isFailure && !atPlanLimit
               ? (generation?.errorMessage ?? t('chat.videoGenerationFailedRetry'))
               : null}

@@ -8,7 +8,9 @@ import { Button } from '@/components/ui/button';
 import { ROUTES } from '@/constants';
 import { CREDIT_TOPUP_QUERY_KEY, CREDIT_TOPUP_QUERY_VALUE } from '@/constants/credit.constants';
 import { ChatLimitAction } from '@/enums/chat-limit-action.enum';
+import { ChatLimitKind } from '@/enums/chat-limit-kind.enum';
 import { useChatLimitNoticeBody } from '@/hooks/chat/use-chat-limit-notice-body';
+import { useCreditContinuesPastLimit } from '@/hooks/credit/use-credit-continues-past-limit';
 import { useTranslation } from '@/lib/i18n';
 import type { ChatLimitNoticeCardProps } from '@/types/component.types';
 
@@ -29,7 +31,11 @@ export function ChatLimitNoticeCard({ notice }: ChatLimitNoticeCardProps): React
   const { t } = useTranslation();
   const body = useChatLimitNoticeBody(notice);
   const isAddCredit = notice.action === ChatLimitAction.AddCredit;
-  const isEither = notice.action === ChatLimitAction.UpgradeOrAddCredit;
+  // Bought credit goes on past the monthly limit, but only while credit is charged for this user.
+  const creditContinues = useCreditContinuesPastLimit();
+  const isEither =
+    notice.action === ChatLimitAction.UpgradeOrAddCredit ||
+    (notice.kind === ChatLimitKind.PlanUsage && creditContinues);
 
   return (
     <section

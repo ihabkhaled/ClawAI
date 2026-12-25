@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import { VideoProcessingFailureReason } from '@claw/shared-types';
 import { describe, expect, it } from 'vitest';
 
@@ -54,6 +57,23 @@ describe('extractionErrorDetailKey', () => {
     ],
   ])('maps the PDF code in %s to its own key, never the English sentence', (error, key) => {
     expect(extractionErrorDetailKey(failed({ extractionError: error }))).toBe(key);
+  });
+
+  it('shows the plan limit message for a recording refused at the monthly limit', () => {
+    // The exact sentence file-service stores, read from its source so the two cannot drift apart.
+    const source = readFileSync(
+      resolve(
+        __dirname,
+        '../../../../claw-file-service/src/modules/files/constants/transcription-payg.constants.ts',
+      ),
+      'utf8',
+    );
+    const sentence = /TRANSCRIPTION_PLAN_LIMIT_MESSAGE =\s*"([^"]+)";/u.exec(source)?.[1];
+
+    expect(sentence).toBeTruthy();
+    expect(extractionErrorDetailKey(failed({ extractionError: sentence }))).toBe(
+      'chat.errors.planUsageLimitReached',
+    );
   });
 
   it('keeps a PDF library sentence without a code on the generic key', () => {

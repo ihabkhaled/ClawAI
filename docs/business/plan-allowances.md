@@ -164,6 +164,12 @@ credit goes on, and each call the platform would have paid is taken from that bo
 credit grant is not bought credit: it never unlocks anything, and it is not spent past the limit either. The refusal (`PROVIDER_COST_BUDGET_EXCEEDED`) is sent only
 when plan money and bought credit are both used up. The token limit is unchanged.
 
+On screen (2026-12-25): the web app says that adding credit lets the user go on only while credit is charged for that
+user (`meteringEnabled` on the wallet snapshot, pilot accounts included). While it is off, or not yet known, the text is
+the old one: wait for the next month or move to a larger plan. The Free plan may buy credit too (the purchase needs
+`BILLING_CREDIT_TOPUP`, not a paid plan). A recording refused for this limit is published as
+`PROVIDER_COST_BUDGET_EXCEEDED`, not as missing credit.
+
 | Case past the limit                     | What happens                                                                                         |
 | --------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | Call that took no credit hold before    | Held and settled on bought credit only, at the model's list price                                    |

@@ -3,6 +3,7 @@ import { ChatLimitKind } from '@/enums/chat-limit-kind.enum';
 import { useCreditWallet } from '@/hooks/credit/use-credit-wallet';
 import { useTranslation } from '@/lib/i18n';
 import type { ChatLimitNotice } from '@/types/chat-limit-notice.types';
+import { isCreditMetered } from '@/utilities/credit.utility';
 
 /**
  * The body sentence of a limit notice.
@@ -20,6 +21,9 @@ export function useChatLimitNoticeBody(notice: ChatLimitNotice): string {
 
   if (notice.kind === ChatLimitKind.PaygFreeAllowanceExhausted && limit !== null) {
     return t(FREE_ALLOWANCE_BODY_WITH_LIMIT_KEY, { limit });
+  }
+  if (notice.kind === ChatLimitKind.PlanUsage && isCreditMetered(wallet)) {
+    return t(`${notice.bodyKey}Credit`);
   }
   return t(notice.bodyKey);
 }

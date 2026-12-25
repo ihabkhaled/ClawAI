@@ -747,6 +747,8 @@ export const en: TranslationDictionary = {
       planUsageTitle: "You have reached this month's usage limit",
       planUsageBody:
         "You have reached this month's usage limit of your plan. It resets at the start of next month, or you can move to a larger plan now.",
+      planUsageBodyCredit:
+        "You have reached this month's usage limit of your plan. Add credit to go on now, move to a larger plan, or wait: it resets at the start of next month.",
       dailyChatsTitle: 'You have started enough chats today',
       dailyChatsBody:
         'Your plan allows a set number of new conversations per day. Continue in an existing thread, or move to a larger plan.',
@@ -1299,6 +1301,8 @@ export const en: TranslationDictionary = {
       weeklyTokenLimitExceeded: 'You have exceeded your weekly token limit.',
       monthlyTokenLimitExceeded: 'You have exceeded your monthly token limit.',
       planUsageLimitReached: "You have reached this month's usage limit of your plan.",
+      planUsageLimitReachedCredit:
+        "You have reached this month's usage limit of your plan. You can add credit to go on.",
       dailyChatLimitExceeded: 'You have exceeded your daily chat thread limit.',
       dailyMessageLimitExceeded: 'You have exceeded your daily message limit.',
       workspaceConnectionLimitExceeded: 'You have reached your workspace connection limit.',

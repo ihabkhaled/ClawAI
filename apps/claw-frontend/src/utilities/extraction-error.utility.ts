@@ -2,6 +2,7 @@ import { ARCHIVE_REJECTION_MESSAGE_KEYS } from '@/constants/archive.constants';
 import {
   EXTRACTION_ERROR_GENERIC_KEY,
   EXTRACTION_ERROR_KEY_BY_PDF_CODE,
+  EXTRACTION_ERROR_KEY_BY_SENTENCE,
   EXTRACTION_ERROR_KEY_BY_VIDEO_REASON,
   EXTRACTION_ERROR_PDF_CODE_PATTERN,
 } from '@/constants/extraction-error.constants';
@@ -22,6 +23,10 @@ export function extractionErrorDetailKey(file: ComposerAttachmentFileStatus): st
     if (videoKey !== undefined) {
       return videoKey;
     }
+  }
+  const sentenceKey = EXTRACTION_ERROR_KEY_BY_SENTENCE.get(file.extractionError ?? '');
+  if (sentenceKey !== undefined) {
+    return sentenceKey;
   }
   const archive = getArchiveRejection(file.extractionError, FileIngestionStatus.FAILED);
   if (archive !== null) {

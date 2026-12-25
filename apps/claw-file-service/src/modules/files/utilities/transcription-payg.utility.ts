@@ -186,16 +186,18 @@ export function transcriptionRefusalCode(
 }
 
 /**
- * The readable refusal recorded on the row for `code`. A monthly plan limit keeps the balance reason code (the
- * event's wire union has no member for it) but says what happened; `transcriptionCreditRefusalOf` reads that
- * sentence back as the billing code.
+ * The readable refusal recorded on the row for `code`. A monthly plan limit is published under its own billing
+ * code; the row keeps only the sentence, which `transcriptionCreditRefusalOf` reads back as that code.
  */
 export function transcriptionRefusal(
   code: TranscriptionCreditRefusalCode,
   errorCode?: BillingErrorCode,
 ): TranscriptionCreditRefusal {
   if (errorCode === BillingErrorCode.PROVIDER_COST_BUDGET_EXCEEDED) {
-    return { reasonCode: code, reason: TRANSCRIPTION_PLAN_LIMIT_MESSAGE };
+    return {
+      reasonCode: TranscriptionCreditRefusalCode.PLAN_LIMIT_REACHED,
+      reason: TRANSCRIPTION_PLAN_LIMIT_MESSAGE,
+    };
   }
   return {
     reasonCode: code,

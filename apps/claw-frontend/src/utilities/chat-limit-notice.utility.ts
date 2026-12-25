@@ -64,7 +64,7 @@ const ACTION_BY_KIND: Record<ChatLimitKind, ChatLimitAction> = {
   [ChatLimitKind.DailyTokens]: ChatLimitAction.Upgrade,
   [ChatLimitKind.WeeklyTokens]: ChatLimitAction.Upgrade,
   [ChatLimitKind.MonthlyTokens]: ChatLimitAction.Upgrade,
-  // Same next step as a used-up token window: credit does not lift either.
+  // The card adds "Add credit" for this one while credit is charged for the user.
   [ChatLimitKind.PlanUsage]: ChatLimitAction.Upgrade,
   [ChatLimitKind.DailyChats]: ChatLimitAction.Upgrade,
   [ChatLimitKind.DailyMessages]: ChatLimitAction.Upgrade,

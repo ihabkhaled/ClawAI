@@ -1,10 +1,13 @@
 import { HighlightPauseReason } from '@claw/shared-types';
 import Link from 'next/link';
 
+import { PlanLimitCreditLink } from '@/components/billing/plan-limit-credit-link';
+import { PlanLimitMessage } from '@/components/billing/plan-limit-message';
 import { FeatureGateNotice } from '@/components/feature-access/feature-gate-notice';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ROUTES } from '@/constants/routes.constants';
+import { PlanLimitMessageKey } from '@/enums/plan-limit-message-key.enum';
 import type { HighlightProgressProps } from '@/types/highlight-component.types';
 import { formatMicroUsd } from '@/utilities/credit.utility';
 import { highlightPauseMessageKey } from '@/utilities/highlight-job.utility';
@@ -21,10 +24,10 @@ export function HighlightPausedPanel({ page, job }: HighlightProgressProps): Rea
     >
       <p className="text-sm font-semibold">{t('highlights.job.pausedTitle')}</p>
       <p className="text-sm">
-        {t(
-          isUsageLimitReached
-            ? 'chat.limits.planUsageBody'
-            : highlightPauseMessageKey(job.pauseReason),
+        {isUsageLimitReached ? (
+          <PlanLimitMessage messageKey={PlanLimitMessageKey.Card} t={t} />
+        ) : (
+          t(highlightPauseMessageKey(job.pauseReason))
         )}
       </p>
       {job.pauseReason === HighlightPauseReason.CREDITS && !isUsageLimitReached ? (
@@ -32,6 +35,7 @@ export function HighlightPausedPanel({ page, job }: HighlightProgressProps): Rea
           {t('highlights.job.addCredit')}
         </Link>
       ) : null}
+      {isUsageLimitReached ? <PlanLimitCreditLink t={t} /> : null}
       {isTokenPause || isUsageLimitReached ? (
         <Link className="text-sm underline" href={ROUTES.PLAN}>
           {t('highlights.job.seePlans')}

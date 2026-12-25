@@ -685,6 +685,7 @@ export type TranslationDictionary = {
       monthlyTokensBody: string;
       planUsageTitle: string;
       planUsageBody: string;
+      planUsageBodyCredit: string;
       dailyChatsTitle: string;
       dailyChatsBody: string;
       dailyMessagesTitle: string;
@@ -1186,6 +1187,7 @@ export type TranslationDictionary = {
       weeklyTokenLimitExceeded: string;
       monthlyTokenLimitExceeded: string;
       planUsageLimitReached: string;
+      planUsageLimitReachedCredit: string;
       dailyChatLimitExceeded: string;
       dailyMessageLimitExceeded: string;
       workspaceConnectionLimitExceeded: string;

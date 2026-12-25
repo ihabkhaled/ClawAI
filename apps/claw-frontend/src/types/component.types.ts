@@ -1356,7 +1356,7 @@ export type ImageCancelledStateProps = {
 
 export type ImageErrorStateProps = {
   status: string;
-  error?: string | null;
+  error?: React.ReactNode;
   provider?: string;
   model?: string;
   /** Absent when trying again cannot help. */

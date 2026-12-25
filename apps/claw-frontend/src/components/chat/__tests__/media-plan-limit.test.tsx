@@ -21,6 +21,9 @@ const failed = {
   asset: null,
 };
 
+vi.mock('@/hooks/credit/use-credit-wallet', () => ({
+  useCreditWallet: () => ({ wallet: null }),
+}));
 vi.mock('@/lib/i18n', () => ({
   useTranslation: () => ({ t: (key: string) => key, locale: 'en', dir: 'ltr' }),
 }));

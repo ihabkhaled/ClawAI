@@ -749,6 +749,8 @@ export const ja: TranslationDictionary = {
       planUsageTitle: '今月の利用上限に達しました',
       planUsageBody:
         'ご利用プランの今月の利用上限に達しました。翌月の開始時にリセットされます。今すぐ上位プランに変更することもできます。',
+      planUsageBodyCredit:
+        'ご利用プランの今月の利用上限に達しました。クレジットを追加すると今すぐ続けられます。上位プランに変更することもできます。上限は翌月の開始時にリセットされます。',
       dailyChatsTitle: '本日の新規チャット数の上限に達しました',
       dailyChatsBody:
         'ご利用のプランでは1日に開始できる会話数が決まっています。既存のスレッドで続けるか、上位プランに変更してください。',
@@ -1304,6 +1306,8 @@ export const ja: TranslationDictionary = {
       weeklyTokenLimitExceeded: '週間トークン上限を超えました。',
       monthlyTokenLimitExceeded: '月間トークン上限を超えました。',
       planUsageLimitReached: 'ご利用プランの月間利用上限に達しました。',
+      planUsageLimitReachedCredit:
+        'ご利用プランの月間利用上限に達しました。クレジットを追加すると続けられます。',
       dailyChatLimitExceeded: '1日のチャットスレッド上限を超えました。',
       dailyMessageLimitExceeded: '1日のメッセージ上限を超えました。',
       workspaceConnectionLimitExceeded: 'ワークスペース接続の上限に達しました。',

@@ -746,6 +746,8 @@ export const fa: TranslationDictionary = {
       planUsageTitle: 'به سقف استفاده این ماه رسیده‌اید',
       planUsageBody:
         'به سقف استفاده ماهانه طرح خود رسیده‌اید. ابتدای ماه آینده بازنشانی می‌شود، یا هم‌اکنون به طرح بزرگ‌تری بروید.',
+      planUsageBodyCredit:
+        'به سقف استفاده ماهانه طرح خود رسیده‌اید. برای ادامه همین حالا اعتبار اضافه کنید، به طرح بزرگ‌تری بروید، یا صبر کنید تا ابتدای ماه آینده بازنشانی شود.',
       dailyChatsTitle: 'امروز به اندازه کافی گفت‌وگو آغاز کرده‌اید',
       dailyChatsBody:
         'طرح شما تعداد مشخصی گفت‌وگوی تازه در روز اجازه می‌دهد. در گفت‌وگویی موجود ادامه دهید یا به طرح بزرگ‌تری بروید.',
@@ -1301,6 +1303,8 @@ export const fa: TranslationDictionary = {
       weeklyTokenLimitExceeded: 'از محدودیت هفتگی توکن عبور کرده‌اید.',
       monthlyTokenLimitExceeded: 'از محدودیت ماهانه توکن عبور کرده‌اید.',
       planUsageLimitReached: 'به سقف استفاده ماهانه طرح خود رسیده‌اید.',
+      planUsageLimitReachedCredit:
+        'به سقف استفاده ماهانه طرح خود رسیده‌اید. برای ادامه می‌توانید اعتبار اضافه کنید.',
       dailyChatLimitExceeded: 'از محدودیت روزانه رشته‌های گفتگو عبور کرده‌اید.',
       dailyMessageLimitExceeded: 'از محدودیت روزانه پیام‌ها عبور کرده‌اید.',
       workspaceConnectionLimitExceeded: 'به محدودیت اتصال‌های فضای کاری رسیده‌اید.',

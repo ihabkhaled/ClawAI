@@ -8,6 +8,8 @@
 export enum TranscriptionCreditRefusalCode {
   /** The uploader's credit cannot cover the clip (a 402, or a clamped hold). */
   INSUFFICIENT_CREDIT = 'INSUFFICIENT_CREDIT',
+  /** The plan's monthly usage limit is reached and no bought credit covers the clip. */
+  PLAN_LIMIT_REACHED = 'PROVIDER_COST_BUDGET_EXCEEDED',
   /** The check itself could not run — meter unreachable, model unpriced. Fails closed. */
   CREDIT_CHECK_UNAVAILABLE = 'CREDIT_CHECK_UNAVAILABLE',
 }

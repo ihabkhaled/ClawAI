@@ -1,9 +1,10 @@
+import { PlanLimitMessage } from '@/components/billing/plan-limit-message';
 import { ImageCancelledState } from '@/components/chat/image-cancelled-state';
 import { ImageCompletedState } from '@/components/chat/image-completed-state';
 import { ImageErrorState } from '@/components/chat/image-error-state';
 import { ImageLoadingState } from '@/components/chat/image-loading-state';
-import { PLAN_LIMIT_MESSAGE_KEY } from '@/constants/plan-limit.constants';
 import { ImageGenerationStatus } from '@/enums';
+import { PlanLimitMessageKey } from '@/enums/plan-limit-message-key.enum';
 import { useAuthenticatedImage } from '@/hooks/chat/use-authenticated-image';
 import { useImageGenerationBubbleState } from '@/hooks/chat/use-image-generation-bubble-state';
 import { useTranslation } from '@/lib/i18n';
@@ -56,7 +57,13 @@ export function ImageGenerationBubble({
       generation?.status === ImageGenerationStatus.TIMED_OUT ? (
         <ImageErrorState
           status={t(getImageStatusLabelKey(generation.status))}
-          error={atPlanLimit ? t(PLAN_LIMIT_MESSAGE_KEY) : generation.errorMessage}
+          error={
+            atPlanLimit ? (
+              <PlanLimitMessage messageKey={PlanLimitMessageKey.Short} t={t} />
+            ) : (
+              generation.errorMessage
+            )
+          }
           provider={generation.provider}
           model={generation.model}
           onRetry={atPlanLimit ? undefined : handleRetry}

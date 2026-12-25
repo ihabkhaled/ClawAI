@@ -715,6 +715,8 @@ export const zh: TranslationDictionary = {
         '你本月的 token 额度已用完，将在下月开始时重置，也可以现在升级到更大的套餐。',
       planUsageTitle: '本月用量已达上限',
       planUsageBody: '你已达到套餐的本月用量上限，将在下月开始时重置，也可以现在升级到更大的套餐。',
+      planUsageBodyCredit:
+        '你已达到套餐的本月用量上限。充值额度即可立即继续使用，也可以升级到更大的套餐，或等到下月开始时重置。',
       dailyChatsTitle: '今天开启的对话已达上限',
       dailyChatsBody:
         '你的套餐每天可开启的新对话数量有限。可以在已有对话中继续，或升级到更大的套餐。',
@@ -1224,6 +1226,7 @@ export const zh: TranslationDictionary = {
       weeklyTokenLimitExceeded: '您已超出每周令牌限制。',
       monthlyTokenLimitExceeded: '您已超出每月令牌限制。',
       planUsageLimitReached: '您已达到套餐的每月用量上限。',
+      planUsageLimitReachedCredit: '您已达到套餐的每月用量上限。充值额度即可继续使用。',
       dailyChatLimitExceeded: '您已超出每日聊天线程限制。',
       dailyMessageLimitExceeded: '您已超出每日消息限制。',
       workspaceConnectionLimitExceeded: '您已达到工作区连接限制。',

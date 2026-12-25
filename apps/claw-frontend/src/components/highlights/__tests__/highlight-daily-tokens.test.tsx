@@ -33,6 +33,11 @@ import {
 } from '@/utilities/highlight-format.utility';
 import { highlightPauseMessageKey } from '@/utilities/highlight-job.utility';
 
+// A reached monthly limit reads the wallet; unknown here, so no credit is offered.
+vi.mock('@/hooks/credit/use-credit-wallet', () => ({
+  useCreditWallet: () => ({ wallet: null }),
+}));
+
 function estimateCard(overrides: Parameters<typeof highlightEstimate>[0]): void {
   const wizard = {
     t: englishT,

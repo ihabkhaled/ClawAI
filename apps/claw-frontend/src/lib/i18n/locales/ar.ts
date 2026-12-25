@@ -733,6 +733,8 @@ export const ar: TranslationDictionary = {
       planUsageTitle: 'لقد بلغت حد استخدام هذا الشهر',
       planUsageBody:
         'لقد بلغت حد الاستخدام الشهري في خطتك. يُعاد ضبطه مع بداية الشهر المقبل، أو يمكنك الانتقال إلى خطة أكبر الآن.',
+      planUsageBodyCredit:
+        'لقد بلغت حد الاستخدام الشهري في خطتك. أضف رصيدًا للمتابعة الآن، أو انتقل إلى خطة أكبر، أو انتظر حتى يُعاد ضبط الحد مع بداية الشهر المقبل.',
       dailyChatsTitle: 'لقد بدأت عدداً كافياً من المحادثات اليوم',
       dailyChatsBody:
         'تسمح خطتك بعدد محدد من المحادثات الجديدة يومياً. تابع في محادثة قائمة، أو انتقل إلى خطة أكبر.',
@@ -1261,6 +1263,8 @@ export const ar: TranslationDictionary = {
       weeklyTokenLimitExceeded: 'لقد تجاوزت الحد الأسبوعي للرموز.',
       monthlyTokenLimitExceeded: 'لقد تجاوزت الحد الشهري للرموز.',
       planUsageLimitReached: 'لقد بلغت حد الاستخدام الشهري في خطتك.',
+      planUsageLimitReachedCredit:
+        'لقد بلغت حد الاستخدام الشهري في خطتك. يمكنك إضافة رصيد للمتابعة.',
       dailyChatLimitExceeded: 'لقد تجاوزت الحد اليومي لمحادثات الدردشة.',
       dailyMessageLimitExceeded: 'لقد تجاوزت الحد اليومي للرسائل.',
       workspaceConnectionLimitExceeded: 'لقد وصلت إلى حد اتصالات مساحة العمل.',

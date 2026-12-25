@@ -16,6 +16,23 @@ import { zh } from '@/lib/i18n/locales/zh';
 
 const LOCALES = { ar, de, en, es, fa, fr, hi, it: italian, ja, pt, ru, th, zh };
 
+/** The word each language uses for the credit a user buys. */
+const CREDIT_WORD: Record<keyof typeof LOCALES, RegExp> = {
+  ar: /رصيد/u,
+  de: /Guthaben/u,
+  en: /credit/iu,
+  es: /crédito/iu,
+  fa: /اعتبار/u,
+  fr: /crédit/iu,
+  hi: /क्रेडिट/u,
+  it: /credito/iu,
+  ja: /クレジット/u,
+  pt: /crédito/iu,
+  ru: /кредит/iu,
+  th: /เครดิต/u,
+  zh: /充值/u,
+};
+
 describe('plan usage limit copy', () => {
   it.each(Object.entries(LOCALES))('%s shows no cost, money or number', (_name, locale) => {
     const lines = [
@@ -27,6 +44,19 @@ describe('plan usage limit copy', () => {
     for (const line of lines) {
       expect(line.length).toBeGreaterThan(0);
       expect(line).not.toMatch(/\$|usd|dollar|cost|ceiling|\d/i);
+    }
+  });
+
+  it.each(Object.entries(LOCALES))('%s names credit only in the credit texts', (name, locale) => {
+    const word = CREDIT_WORD[name as keyof typeof LOCALES];
+    const pairs = [
+      [locale.chat.limits.planUsageBodyCredit, locale.chat.limits.planUsageBody],
+      [locale.chat.errors.planUsageLimitReachedCredit, locale.chat.errors.planUsageLimitReached],
+    ] as const;
+    for (const [withCredit, without] of pairs) {
+      expect(withCredit).toMatch(word);
+      expect(withCredit).not.toMatch(/\$|usd|dollar|cost|ceiling|\d/i);
+      expect(without).not.toMatch(word);
     }
   });
 });

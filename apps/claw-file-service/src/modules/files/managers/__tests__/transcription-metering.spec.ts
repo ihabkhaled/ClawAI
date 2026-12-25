@@ -475,6 +475,22 @@ describe('TranscriptionManager — PAYG metering', () => {
     expect(failedPayload(h).reasonCode).toBe('INSUFFICIENT_CREDIT');
   });
 
+  it('publishes the monthly plan limit under its own reason code, not as missing credit', async () => {
+    const h = await buildHarness(buildFile(), [GEMINI_TRANSCRIBE, GROQ], () =>
+      Promise.resolve(
+        jsonResponse(402, {
+          errorCode: BillingErrorCode.PROVIDER_COST_BUDGET_EXCEEDED,
+          availableMicroUsd: 0,
+        }),
+      ),
+    );
+
+    await h.manager.handleJob({ fileId: 'file-1', userId: 'uploader-1' });
+
+    expect(paths(h)).toEqual(['reserve']);
+    expect(failedPayload(h).reasonCode).toBe('PROVIDER_COST_BUDGET_EXCEEDED');
+  });
+
   it('Gemini: sends the GRANTED ceiling and finalizes on usageMetadata tokens', async () => {
     mockedGemini.mockResolvedValue({
       text: 'gemini words',
