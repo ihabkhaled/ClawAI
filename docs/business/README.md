@@ -22,8 +22,8 @@ worth to us?" should not have to open `plan-catalog.json` and do arithmetic.
 | [media-pricing.md](media-pricing.md)                           | Video from credit, the Free video, the 20% on media, vendor tools, and the proposed plan/billing wording |
 | [rollout-and-notice.md](rollout-and-notice.md)                 | How the feature is switched on, and what notice a future allowance change owes a customer                |
 
-**Decided on 2026-12-25 and NOT live:** new plan prices with 40% credit and a 20% money limit
-([REQ-PRICE-001](../02-business-product/requirements-register.md#req-price-001)); credit charging is OFF until its test passes
+**Live:** new plan prices with 40% credit and a 20% money limit
+([REQ-PRICE-001](../02-business-product/requirements-register.md#req-price-001)). Credit charging is OFF until its test passes
 ([REQ-CREDIT-ON-001](../02-business-product/requirements-register.md#req-credit-on-001)).
 
 ## The honesty rule for this directory

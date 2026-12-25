@@ -1,7 +1,6 @@
-// ADR-209: the monthly connector credit is 50% of the plan price on every paid plan.
-// The catalog feeds fresh installs; the migration moves existing rows. Both are checked here
-// because a catalog that says one thing and a migration that says another is how two installs of
-// one release end up granting different credit.
+// REQ-PRICE-001: a fresh install gives 40% of the monthly price as credit and limits platform cost to 20%.
+// ADR-209 (50%) is history: its seeder and migration still move an old install and are checked unchanged
+// below. An existing install gets 40% and 20% from the admin API, not from the catalog.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -9,11 +8,18 @@ import { join } from 'node:path';
 import catalogData from '../../../../prisma/seeders/plan-catalog.json';
 import { creditFromPayment } from '../../credit/utilities/credit-conversion.utility';
 
-type CatalogEntry = { slug: string; monthlyMinor: number; paygCreditPercentBps: number };
+type CatalogEntry = {
+  slug: string;
+  monthlyMinor: number;
+  paygCreditPercentBps: number;
+  costLimitPercentBps?: number;
+};
 
 const catalog = catalogData.plans as CatalogEntry[];
 const PAID_SLUGS = ['starter', 'plus', 'pro', 'team', 'scale', 'unlimited'];
 const FIFTY_PERCENT_BPS = 5000;
+const CREDIT_BPS = 4000;
+const COST_LIMIT_BPS = 2000;
 const MIGRATION_PATH = join(
   __dirname,
   '..',
@@ -32,21 +38,22 @@ const SQL = readFileSync(MIGRATION_PATH, 'utf8');
 // The credit in micro-USD each plan grants a month at its catalog price (1 cent = 10,000).
 const EXPECTED_CREDIT_MICRO_USD: Record<string, bigint> = {
   free: 0n,
-  starter: 2_500_000n,
-  plus: 5_000_000n,
+  starter: 2_800_000n,
+  plus: 6_000_000n,
   pro: 10_000_000n,
-  team: 25_000_000n,
-  scale: 50_000_000n,
+  team: 24_000_000n,
+  scale: 48_000_000n,
   unlimited: 100_000_000n,
 };
 
-describe('monthly connector credit is 50% of the plan price (ADR-209)', () => {
-  it.each(PAID_SLUGS)('catalog: %s converts 5000 bps (50%) of its price', (slug) => {
+describe('monthly connector credit and money limit are shares of the price', () => {
+  it.each(PAID_SLUGS)('catalog: %s gives 40% in credit and limits cost to 20%', (slug) => {
     const plan = catalog.find((entry) => entry.slug === slug);
-    expect(plan?.paygCreditPercentBps).toBe(FIFTY_PERCENT_BPS);
+    expect(plan?.paygCreditPercentBps).toBe(CREDIT_BPS);
+    expect(plan?.costLimitPercentBps).toBe(COST_LIMIT_BPS);
   });
 
-  it('catalog: grants each plan half of its monthly price in credit', () => {
+  it('catalog: grants each plan 40% of its monthly price in credit', () => {
     for (const plan of catalog) {
       expect(creditFromPayment(plan.monthlyMinor, plan.paygCreditPercentBps)).toBe(
         EXPECTED_CREDIT_MICRO_USD[plan.slug],

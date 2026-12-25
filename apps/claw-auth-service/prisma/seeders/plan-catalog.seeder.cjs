@@ -212,6 +212,8 @@ function planColumns(definition) {
     // dedicated plan-payg-percent seeder is what moves existing rows. Same
     // reasoning as the isPopular note above.
     paygCreditPercentBps: definition.paygCreditPercentBps,
+    // The money limit as a share of the monthly price (REQ-PRICE-001). Not in `payload`, like the line above.
+    costLimitPercentBps: definition.costLimitPercentBps ?? null,
     maxConcurrentRequests: definition.maxConcurrentRequests,
     maxChatsPerDay: definition.chatsPerDay,
     maxMessagesPerDay: definition.messagesPerDay,

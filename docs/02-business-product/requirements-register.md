@@ -538,7 +538,7 @@ These were decided but had no home, or only part of one. "Not live" and "not bui
 - **Statement:** New monthly prices: Free $0, Starter $7, Plus $15, Pro $25, Team $60, Scale $120, Unlimited $250. A customer may use
   up to 60% of the price in AI costs: 40% as credit and 20% as the monthly money limit.
 - **Why:** price, credit and limit follow each other, so every plan covers its own costs.
-- **Status:** current · **Priority:** high · **Decided, NOT live**
+- **Status:** current · **Priority:** high · **Live**
 - **Source:** owner answers, 2026-12-25.
 - **Acceptance:**
   - per month: Starter $2.80 credit and $1.40 limit; Plus $6 and $3; Pro $10 and $5; Team $24 and $12; Scale $48 and $24;
@@ -549,10 +549,10 @@ These were decided but had no home, or only part of one. "Not live" and "not bui
   - an existing paying customer gets the new price only when they pay again, after an email that tells them first; nobody's
     credit or limit changes on a release day; administrator grants keep the terms they were given with;
   - the plan pages say 40%, not 50%.
-- **Current state:** NOT live. No production price, share or limit has changed. The share mechanism is built separately; the
-  price-change email is not built ([rollout and notice](../business/rollout-and-notice.md)). Publish the new prices only after
-  the shares, the pages and the email are live.
-- **History:** 2026-12-25 created.
+- **Current state:** the new monthly prices and both shares are published on claw-ai.co, set through the admin API. A
+  customer who had paid before keeps their price version until they pay again. The price-change email is built and ships
+  switched off ([rollout and notice](../business/rollout-and-notice.md)).
+- **History:** 2026-12-25 created; prices published and the fresh-install seed brought in line the same day.
 
 ### REQ-CREDIT-ON-001
 

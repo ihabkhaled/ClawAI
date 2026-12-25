@@ -38,11 +38,10 @@
     "migration 20261001150000_credit_connector_free_allowance, and the seeder never",
     "rewrites a plan an administrator has edited.",
     "",
-    "paygCreditPercentBps (ADR-209): the monthly connector credit is 50% of the plan price,",
-    "so every PAID plan is 5000. Free stays 3000 and still grants $0 (a $0 price converts to",
-    "nothing). Existing installs are moved by migration",
-    "20261031150000_connector_credit_fifty_percent, which only rewrites rows still at the",
-    "old shipped value."
+    "paygCreditPercentBps and costLimitPercentBps (REQ-PRICE-001, 2026-12-25): every PAID plan gives 40% of its",
+    "monthly price as connector credit and has a money limit of 20% of it. Free stays 3000 of a $0 price and has no",
+    "limit share, so its fixed costCeilingMicroUsd applies. These are fresh-install values: an existing install",
+    "takes them from the admin API, never from this file, and the catalog version is not bumped for them."
   ],
   "plans": [
     {
@@ -180,8 +179,8 @@
       "isDefault": false,
       "isTrial": false,
       "trialDurationDays": null,
-      "monthlyMinor": 500,
-      "yearlyMinor": 4800,
+      "monthlyMinor": 700,
+      "yearlyMinor": 6720,
       "dailyTokens": 150000,
       "weeklyTokens": 600000,
       "monthlyTokens": 1500000,
@@ -295,7 +294,8 @@
       },
       "creditConnectorFreeRequestsPerMonth": 0,
       "isPopular": false,
-      "paygCreditPercentBps": 5000
+      "paygCreditPercentBps": 4000,
+      "costLimitPercentBps": 2000
     },
     {
       "slug": "plus",
@@ -305,8 +305,8 @@
       "isDefault": false,
       "isTrial": false,
       "trialDurationDays": null,
-      "monthlyMinor": 1000,
-      "yearlyMinor": 9600,
+      "monthlyMinor": 1500,
+      "yearlyMinor": 14400,
       "dailyTokens": 300000,
       "weeklyTokens": 1200000,
       "monthlyTokens": 3000000,
@@ -420,7 +420,8 @@
       },
       "creditConnectorFreeRequestsPerMonth": 0,
       "isPopular": false,
-      "paygCreditPercentBps": 5000
+      "paygCreditPercentBps": 4000,
+      "costLimitPercentBps": 2000
     },
     {
       "slug": "pro",
@@ -430,8 +431,8 @@
       "isDefault": false,
       "isTrial": false,
       "trialDurationDays": null,
-      "monthlyMinor": 2000,
-      "yearlyMinor": 19200,
+      "monthlyMinor": 2500,
+      "yearlyMinor": 24000,
       "dailyTokens": 500000,
       "weeklyTokens": 2000000,
       "monthlyTokens": 5000000,
@@ -545,7 +546,8 @@
       },
       "creditConnectorFreeRequestsPerMonth": 0,
       "isPopular": true,
-      "paygCreditPercentBps": 5000
+      "paygCreditPercentBps": 4000,
+      "costLimitPercentBps": 2000
     },
     {
       "slug": "team",
@@ -555,8 +557,8 @@
       "isDefault": false,
       "isTrial": false,
       "trialDurationDays": null,
-      "monthlyMinor": 5000,
-      "yearlyMinor": 48000,
+      "monthlyMinor": 6000,
+      "yearlyMinor": 57600,
       "dailyTokens": 1250000,
       "weeklyTokens": 5000000,
       "monthlyTokens": 12500000,
@@ -670,7 +672,8 @@
       },
       "creditConnectorFreeRequestsPerMonth": 0,
       "isPopular": false,
-      "paygCreditPercentBps": 5000
+      "paygCreditPercentBps": 4000,
+      "costLimitPercentBps": 2000
     },
     {
       "slug": "scale",
@@ -680,8 +683,8 @@
       "isDefault": false,
       "isTrial": false,
       "trialDurationDays": null,
-      "monthlyMinor": 10000,
-      "yearlyMinor": 96000,
+      "monthlyMinor": 12000,
+      "yearlyMinor": 115200,
       "dailyTokens": 2500000,
       "weeklyTokens": 10000000,
       "monthlyTokens": 25000000,
@@ -795,7 +798,8 @@
       },
       "creditConnectorFreeRequestsPerMonth": 0,
       "isPopular": false,
-      "paygCreditPercentBps": 5000
+      "paygCreditPercentBps": 4000,
+      "costLimitPercentBps": 2000
     },
     {
       "slug": "unlimited",
@@ -805,8 +809,8 @@
       "isDefault": false,
       "isTrial": false,
       "trialDurationDays": null,
-      "monthlyMinor": 20000,
-      "yearlyMinor": 192000,
+      "monthlyMinor": 25000,
+      "yearlyMinor": 240000,
       "dailyTokens": 5000000,
       "weeklyTokens": 20000000,
       "monthlyTokens": 50000000,
@@ -920,7 +924,8 @@
       },
       "creditConnectorFreeRequestsPerMonth": 0,
       "isPopular": false,
-      "paygCreditPercentBps": 5000
+      "paygCreditPercentBps": 4000,
+      "costLimitPercentBps": 2000
     }
   ]
 }

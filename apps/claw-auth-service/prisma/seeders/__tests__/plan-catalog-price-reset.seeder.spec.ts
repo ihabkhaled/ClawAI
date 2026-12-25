@@ -56,6 +56,6 @@ describe('plan-catalog on a plan that already has a price', () => {
     const report = await planCatalogSeeder.run(prisma);
 
     expect(report.upgraded).toContain('team');
-    expect(updates[0]?.data).toHaveProperty('priceMonthly', 50);
+    expect(updates[0]?.data).toHaveProperty('priceMonthly', 60);
   });
 });

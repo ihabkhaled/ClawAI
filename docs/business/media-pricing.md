@@ -22,21 +22,20 @@ place. A drawn video replaces a filmed scene that no vendor can make at the quot
 
 ## 2. Who pays, per plan
 
-Credit is 50% of the plan's **live** monthly price (ADR-209). The live price decides, not the seed: an administrator set
-Starter $4, Plus $7, Pro $12, Team $20, Scale $35 and Unlimited $120 on 2026-09-15, so the credit is $2.00, $3.50, $6.00,
-$10.00, $17.50 and $60.00. The seed catalogue (`plan-catalog.json`: $5, $10, $20, $50, $100, $200) differs and only fills a
-fresh install. A filmed minute ($2.16 even on the cheapest rung) costs more than a whole Starter month of credit, which is
-why the price is shown first.
+Credit is 40% of the monthly price on the customer's price version (REQ-PRICE-001): Starter $7, Plus $15, Pro $25, Team $60,
+Scale $120 and Unlimited $250 give $2.80, $6.00, $10.00, $24.00, $48.00 and $100.00 a month. A customer still on an older
+version keeps its credit until they pay again. A filmed minute ($2.16 even on the cheapest rung) takes most of a Starter
+month of credit, which is why the price is shown first.
 
 | Plan                   | Drawn video                     | Filmed video     | Longest | Paid from                                                                                                                        |
 | ---------------------- | ------------------------------- | ---------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | Free                   | 1 a month, 15 s, 720p, end card | no               | 15 s    | the platform, at a fixed price with its own cap (`media.video.freeMaxCostCents` 15); never the wallet, never the token allowance |
-| Starter ($2.00 credit) | yes                             | yes, from credit | 60 s    | credit                                                                                                                           |
-| Plus ($3.50)           | yes                             | yes, from credit | 60 s    | credit                                                                                                                           |
-| Pro ($6.00)            | yes                             | yes, from credit | 60 s    | credit                                                                                                                           |
-| Team ($10.00)          | yes                             | yes, from credit | 60 s    | credit                                                                                                                           |
-| Scale ($17.50)         | yes                             | yes, from credit | 60 s    | credit                                                                                                                           |
-| Unlimited ($60.00)     | yes                             | yes, from credit | 60 s    | credit                                                                                                                           |
+| Starter ($2.80 credit) | yes                             | yes, from credit | 60 s    | credit                                                                                                                           |
+| Plus ($6.00)           | yes                             | yes, from credit | 60 s    | credit                                                                                                                           |
+| Pro ($10.00)           | yes                             | yes, from credit | 60 s    | credit                                                                                                                           |
+| Team ($24.00)          | yes                             | yes, from credit | 60 s    | credit                                                                                                                           |
+| Scale ($48.00)         | yes                             | yes, from credit | 60 s    | credit                                                                                                                           |
+| Unlimited ($100.00)    | yes                             | yes, from credit | 60 s    | credit                                                                                                                           |
 
 - Free has $0.00 credit and the free allowance refuses every unit-priced surface (rule 37 item 22 and the Prohibited list), so
   the Free video is a platform-paid fixed-price admission (rule 37 item 25), the same pattern as an included deep research job. It
@@ -71,7 +70,7 @@ Filmed video with voice and music is the film row plus the voice and music amoun
 
 - A 15 s film on the first (Lite) rung is $0.54, below `media.video.confirmAboveCents` ($1), so it **starts without a question**. A 15 s
   film at best quality (Omni 720p, $1.25) is above $1, so it **asks for Start first**. The rule is a price rule, not a length rule.
-- Starter ($2.00) pays for three 15 s Lite films ($0.54 each) or one 15 s Omni 720p film ($1.25) a month if credit goes to nothing else. A request above
+- Starter ($2.80) pays for five 15 s Lite films ($0.54 each) or two 15 s Omni 720p films ($1.25 each) a month if credit goes to nothing else. A request above
   `media.video.maxCostCents` is refused with a plain reason.
 - The quote is the highest the video can cost. A later vendor of the ladder is used for a failed shot only if it costs no more than
   the quote for that shot; otherwise the shot is drawn and the user is told. If credit runs out mid-job, the unfilmed shots become drawn
@@ -143,8 +142,8 @@ Notes for the translator:
 
 ## 6. Open points
 
-- Margin: Starter and Plus on a yearly term already have zero margin at full draw ([margin-model.md](margin-model.md)). The 20% helps
-  on media; it does not remove that. Sign-off still **unassigned**.
+- Margin: at the new prices every paid plan keeps 25% (yearly) to 40% (monthly) at full draw, before fees
+  ([margin-model.md](margin-model.md)). Sign-off still **unassigned**.
 - The Free video platform cost needs a platform budget line; nobody owns it yet. Vendor cost of one Free 15 s drawn video is $0.003 with voice only and about $0.10 with voice and music; the cap is `media.video.freeMaxCostCents` 15 ($0.15) and the platform day cap `platformDailyCents` 2,000 ($20).
 - Vendor prices in section 3 are research-file figures, not invoices. The Grok per-second rows were corrected in seed v22 from the 480p price to the 720p price, the size the adapter sends; the first real xAI bill confirms them.
 

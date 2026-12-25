@@ -1,24 +1,7 @@
-> **AMENDED 2026-10-31 (ADR-209, owner order).** The monthly connector credit is
-> now **50% of the plan price on every paid plan** (`paygCreditPercentBps` = 5000;
-> it was 30% on Starter and Plus, 25% on Pro, Team, Scale and Unlimited). The
-> credit is therefore **no longer equal** to the cost ceiling in the tables
-> below: see "Monthly connector credit at 50%" right after the first table. Free
-> is unchanged (`3000` bps of a $0 price is still $0).
->
-> **AMENDED 2026-08-29 (ADR-078 amendment).** The connector-credit allowance is
-> no longer an absolute per-plan figure. It is
-> `monthlyPrice × Plan.paygCreditPercentBps / 10000` — a share of what the user
-> actually pays. Seeded rates: 30% (free, starter, plus) and 25% (pro, team,
-> scale, unlimited).
->
-> Those rates were chosen so every PAID plan grants exactly what the table below
-> already says. **Free is the exception: a $0 price converts to $0 of credit**,
-> where it previously carried $0.30. Free keeps its token allowance and local
-> models.
->
-> The `cost ceiling` column below is NOT the credit allowance any more. It is the
-> fair-use bound on total weighted spend across every provider, local included,
-> and a PAYG request does not check it — the wallet is the sole dollar bound.
+> **AMENDED by REQ-PRICE-001 (owner decision 2026-12-25).** New monthly prices; the connector credit is **40%** and the
+> money limit **20%** of the monthly price, both frozen on the price version the customer buys. Older amendments
+> (ADR-209: 50% credit; ADR-078: the allowance as PAYG credit) are history: they still describe customers who keep an
+> older price version until they pay again.
 
 # Plan Allowances — the one authoritative dollar figure per plan
 
@@ -46,64 +29,41 @@ Only a model that credit pays for passes: a local or unpriced model stays refuse
 used up, the answer in progress ends under the credit rules and the next one is refused. Unchanged: users
 without bought credit or without charging, and the monthly money limit rules.
 
-## The number
+## The numbers
 
-Each plan grants **one monthly dollar allowance** for paid cloud inference. It is
-`Plan.monthlyProviderCostCeilingMicroUsd`, and since
-[ADR-078](../13-adr/adr-078-payg-connector-credit.md) it is also the user's PAYG
-credit `GRANT`. It is **not** three numbers.
+Each paid plan grants, **every month**, two amounts that are shares of its monthly price:
 
-| Plan          | Price /mo | **Monthly allowance** | % of revenue | Daily | Weekly | Concurrency |
-| ------------- | --------: | --------------------: | -----------: | ----: | -----: | ----------: |
-| **Free**      |        $0 |             **$0.30** |            — | $0.05 |  $0.15 |           1 |
-| **Starter**   |        $5 |             **$1.50** |          30% | $0.15 |  $0.60 |           2 |
-| **Plus**      |       $10 |             **$3.00** |          30% | $0.30 |  $1.20 |           3 |
-| **Pro**       |       $20 |             **$5.00** |          25% | $0.50 |  $2.00 |           5 |
-| **Team**      |       $50 |            **$12.50** |          25% | $1.25 |  $5.00 |          10 |
-| **Scale**     |      $100 |            **$25.00** |          25% | $2.50 | $10.00 |          20 |
-| **Unlimited** |      $200 |            **$50.00** |          25% | $5.00 | $20.00 |          30 |
+- **connector credit**, 40% (`creditPercentBps` on the price version): spent by the user on paid cloud models;
+- **the monthly money limit**, 20% (`costLimitPercentBps`): what the platform pays providers for this user outside credit.
 
-The "Monthly allowance" and "% of revenue" columns above are the **provider-cost
-ceiling** (fair-use bound on non-credit spend and on the `MONTH` token window).
-Since ADR-209 they are not the connector credit.
+Free costs $0, so it has no credit; its money limit is the fixed `Plan.monthlyProviderCostCeilingMicroUsd` ($0.30), which is
+also what applies to a price version with no limit share.
 
-### Monthly connector credit at 50% (ADR-209, 2026-10-31)
+| Plan          | Price /mo | Price /year | **Credit /mo (40%)** | **Money limit /mo (20%)** | Daily tokens | Weekly tokens | Concurrency |
+| ------------- | --------: | ----------: | -------------------: | ------------------------: | -----------: | ------------: | ----------: |
+| **Free**      |        $0 |           - |            **$0.00** |                 **$0.30** |       50,000 |       150,000 |           1 |
+| **Starter**   |        $7 |      $67.20 |            **$2.80** |                 **$1.40** |      150,000 |       600,000 |           2 |
+| **Plus**      |       $15 |        $144 |            **$6.00** |                 **$3.00** |      300,000 |     1,200,000 |           3 |
+| **Pro**       |       $25 |        $240 |           **$10.00** |                 **$5.00** |      500,000 |     2,000,000 |           5 |
+| **Team**      |       $60 |        $576 |           **$24.00** |                **$12.00** |    1,250,000 |     5,000,000 |          10 |
+| **Scale**     |      $120 |      $1,152 |           **$48.00** |                **$24.00** |    2,500,000 |    10,000,000 |          20 |
+| **Unlimited** |      $250 |      $2,400 |          **$100.00** |                **$50.00** |    5,000,000 |    20,000,000 |          30 |
 
-Credit = `monthly price x 5000 / 10000`. Worst case is a user who spends the
-whole credit AND the whole ceiling every month (an upper bound: the ceiling covers
-spend that does not draw the wallet).
+The token figures are the catalog's (production pace may be higher, see below). There is no daily money cap.
 
-**The amounts below are examples at the seed prices.** An administrator can change a plan's price and its credit rate.
-What a user really gets is `active monthly price x the plan's own credit rate`, read when the grant is made
-(`CreditGrantService.resolvePeriodGrant`). Since 2026-12-25 both numbers are those frozen on the price version the user is on (see "Shares of the price" below). An administrator sees the real value
-on Admin > Plans > a plan, as the preview under "Connector credit rate"; users see it on the plan cards. The amount a
-user was granted is in the admin credit ledger (`PLAN_GRANT`).
+**Yearly is 20% cheaper and gives the same amounts per month.** Quarterly is 10% and semiannual 15% cheaper, the same way.
+The share of what is actually paid that a full user costs is 60% monthly, 66.7% quarterly, 70.6% semiannual and 75% yearly:
+see [margin-model.md](margin-model.md).
 
-| Plan          | Price /mo | Credit before | **Credit now** | Ceiling | Credit + ceiling | % of price |
-| ------------- | --------: | ------------: | -------------: | ------: | ---------------: | ---------: |
-| **Free**      |        $0 |         $0.00 |      **$0.00** |   $0.30 |            $0.30 |          - |
-| **Starter**   |        $5 |         $1.50 |      **$2.50** |   $1.50 |            $4.00 |        80% |
-| **Plus**      |       $10 |         $3.00 |      **$5.00** |   $3.00 |            $8.00 |        80% |
-| **Pro**       |       $20 |         $5.00 |     **$10.00** |   $5.00 |           $15.00 |        75% |
-| **Team**      |       $50 |        $12.50 |     **$25.00** |  $12.50 |           $37.50 |        75% |
-| **Scale**     |      $100 |        $25.00 |     **$50.00** |  $25.00 |           $75.00 |        75% |
-| **Unlimited** |      $200 |        $50.00 |    **$100.00** |  $50.00 |          $150.00 |        75% |
+**What a user really gets** is what is frozen on the price version they are on, not this table: an administrator can change
+prices and shares later. An administrator sees it in the user's plan overview; users see their credit on the billing page.
 
-No plan exceeds its monthly price. **Flag: on longer terms the credit is granted
-from the MONTHLY price, so the customer pays less for the same credit.** Credit
-alone is 55.6% (quarterly), 58.8% (semiannual) and 62.5% (yearly) of what is paid.
-Adding the ceiling, **Starter and Plus on a yearly term reach 100% of revenue at
-full draw (zero margin before gateway fees, i.e. a loss)**, and Pro and above reach
-93.75%. Details in [margin-model.md](margin-model.md). Free: the catalog price is
-$0 so the credit is $0 (a local dev database that gives Free a non-zero test price
-shows 30% of that price).
+**When a change reaches someone.** A new price or share publishes new versions. It applies to new purchases and to the next
+payment of an existing customer; a term already paid, and an administrator grant, keep their version (see "Shares of the
+price" below).
 
-**When users see it.** The grant is derived from the live plan, but a wallet only
-takes a new grant when it rolls into a new UTC month, or a new paid month for a paying user (`CreditGrantService`,
-`currentGrantPeriodKey`). Wallets already issued keep their balance, nothing is
-topped up retroactively, and the plan cards show "50% of your plan price"
-immediately. Deploy on 2026-10-31 UTC or earlier means every wallet gets the new
-amount at its first roll on or after 2026-11-01 00:00 UTC.
+A wallet takes its new grant when it rolls into a new UTC month, or a new paid month for a paying user
+(`CreditGrantService`, `currentGrantPeriodKey`).
 
 Longer terms are discounted (10% quarterly, 15% semiannual, 20% yearly by default; an admin can change them per plan — [ADR-135](../13-adr/adr-135-term-discounts-derive-price-versions.md)). The allowance does not
 change with the billing interval — it is granted per **period**, monthly either way.
@@ -111,7 +71,8 @@ change with the billing interval — it is granted per **period**, monthly eithe
 ### The same table in storage units
 
 Every figure is integer micro-USD, and `monthlyTokenQuota` is **byte-identical** to
-`monthlyProviderCostCeilingMicroUsd` by construction.
+`monthlyProviderCostCeilingMicroUsd` by construction in the catalog. The fixed column is not the money limit of a price
+version that has a limit share.
 
 | slug      | `dailyTokenQuota` | `weeklyTokenQuota` | `monthlyTokenQuota` | `monthlyProviderCostCeilingMicroUsd` |
 | --------- | ----------------: | -----------------: | ------------------: | -----------------------------------: |
@@ -390,7 +351,7 @@ Why each one is paid:
 
 - **Image generation / edit** (`allowImageGeneration`) — every generation is a
   real per-image provider charge (gpt-image-1 high 1024² is $0.167). Free has
-  no connector credit to pay it from (30% of $0 is $0), so it would only ever
+  no connector credit to pay it from (a share of $0 is $0), so it would only ever
   have been refused at the PAYG hold anyway; the plan gate says so honestly
   and earlier, before the vision prompt hop spends anything.
 - **Helper vision** (`allowHelperVision`) — a second paid model describing an
@@ -523,7 +484,7 @@ checkout), from each plan's own monthly price and its three discounts
 | `YEARLY`     | 12     | 20%              | `plans.yearly_discount_bps` = 2000     |
 | `MONTHLY`    | 1      | none             | —                                      |
 
-Yearly at 20% is exactly `monthly x 12 x 80 / 100` (Plus at $10 a month is $96.00
+Yearly at 20% is exactly `monthly x 12 x 80 / 100` (Plus at $15 a month is $144.00
 a year). `round()` is a single `Math.round` at the one minor-unit boundary —
 never truncated, never re-derived from a float at render time. An admin sets
 the monthly price (`POST /admin/plans/:id/price-versions`, MONTHLY only) and the
@@ -559,14 +520,14 @@ an install that skipped a step still ends on the 10 / 15 / 20% figures.
 
 **These figures need a named business owner and do not have one.**
 
-| Figure                                                 | Status                                                                                                                                                                             |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Connector credit = 50% of price                        | **Owner order 2026-10-31 (ADR-209).** Worst case incl. ceiling: see the table above.                                                                                               |
-| 25–30% of revenue as allowance (provider-cost ceiling) | **Unsigned.** Chosen during planning as a defensible band, not derived from measured usage. See [margin-model.md](margin-model.md).                                                |
-| Free at $0.30                                          | **Unsigned**, but low-risk: it is the current live figure, unchanged.                                                                                                              |
-| The daily/weekly split                                 | **Unsigned.** Derived to satisfy the widening invariant, not from a pacing study.                                                                                                  |
-| 10% / 15% / 20% term discounts                         | **Owner direction 2026-09-30** (product owner; the individual's name is not recorded in the repository). Not derived from a margin floor — see [margin-model.md](margin-model.md). |
-| Lowering any of these later                            | **Needs notice.** See [rollout-and-notice.md](rollout-and-notice.md) — the allowance is now customer-visible, so it is a commitment rather than an internal knob.                  |
+| Figure                                                | Status                                                                                                                                                                             |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Credit 40% and money limit 20% of the monthly price   | **Owner order 2026-12-25 (REQ-PRICE-001).** Worst case: see [margin-model.md](margin-model.md).                                                                                    |
+| Fixed money limit of Free and of older price versions | **Unsigned.** Chosen during planning as a defensible band, not derived from measured usage. See [margin-model.md](margin-model.md).                                                |
+| Free at $0.30                                         | **Unsigned**, but low-risk: it is the current live figure, unchanged.                                                                                                              |
+| The daily/weekly split                                | **Unsigned.** Derived to satisfy the widening invariant, not from a pacing study.                                                                                                  |
+| 10% / 15% / 20% term discounts                        | **Owner direction 2026-09-30** (product owner; the individual's name is not recorded in the repository). Not derived from a margin floor — see [margin-model.md](margin-model.md). |
+| Lowering any of these later                           | **Needs notice.** See [rollout-and-notice.md](rollout-and-notice.md) — the allowance is now customer-visible, so it is a commitment rather than an internal knob.                  |
 
 The right evidence is one full billing period of `credit_ledger_entries` data:
 median and p95 monthly spend per plan, and the fraction of users who hit each wall.

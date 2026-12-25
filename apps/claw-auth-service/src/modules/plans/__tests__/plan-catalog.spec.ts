@@ -85,12 +85,12 @@ describe('plan catalog', () => {
 
   it.each([
     ['free', 0, null],
-    ['starter', 500, 4_800],
-    ['plus', 1_000, 9_600],
-    ['pro', 2_000, 19_200],
-    ['team', 5_000, 48_000],
-    ['scale', 10_000, 96_000],
-    ['unlimited', 20_000, 192_000],
+    ['starter', 700, 6_720],
+    ['plus', 1_500, 14_400],
+    ['pro', 2_500, 24_000],
+    ['team', 6_000, 57_600],
+    ['scale', 12_000, 115_200],
+    ['unlimited', 25_000, 240_000],
   ])('prices %s at %d/%s minor units', (slug, monthly, yearly) => {
     const plan = bySlug(slug as string);
     expect(plan.monthlyMinor).toBe(monthly);

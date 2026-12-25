@@ -21,12 +21,12 @@ block adoption" (V2, target: Q3 2026).
 
 ## Target personas
 
-| Persona                 | Why they need ClawAgent                                                 | What they pay for              |
-| ----------------------- | ----------------------------------------------------------------------- | ------------------------------ |
-| **Solo developer**      | One-click recipes that browse + scrape + write code + commit            | Free tier (rate-limited)       |
-| **Power user / analyst**| Custom recipes that pull from Slack + Drive + the local filesystem      | Pro tier ($20/mo per device)   |
-| **Small team lead**     | Marketplace of vetted recipes + per-org policies + activity dashboard   | Team tier ($50/mo per device)  |
-| **Enterprise IT**       | SSO + device fleet matrix + cross-OS evidence + signed auto-updates     | Enterprise tier (annual SOW)   |
+| Persona                  | Why they need ClawAgent                                               | What they pay for             |
+| ------------------------ | --------------------------------------------------------------------- | ----------------------------- |
+| **Solo developer**       | One-click recipes that browse + scrape + write code + commit          | Free tier (rate-limited)      |
+| **Power user / analyst** | Custom recipes that pull from Slack + Drive + the local filesystem    | Pro tier ($25/mo per device)  |
+| **Small team lead**      | Marketplace of vetted recipes + per-org policies + activity dashboard | Team tier ($60/mo per device) |
+| **Enterprise IT**        | SSO + device fleet matrix + cross-OS evidence + signed auto-updates   | Enterprise tier (annual SOW)  |
 
 ## Roadmap (post-V2)
 
@@ -52,7 +52,7 @@ block adoption" (V2, target: Q3 2026).
 
 - **Multi-account context switcher** — same machine, multiple ClawAI
   workspaces, per-account capability queues. Required for consultants
-  + parents on shared machines.
+  - parents on shared machines.
 - **Agent-to-agent recipe imports** — sandbox a recipe from another
   user without going through the marketplace (link-share with sandbox
   re-verification per install).
@@ -67,19 +67,19 @@ block adoption" (V2, target: Q3 2026).
 ClawAgent itself is bundled into existing ClawAI subscription tiers
 (no separate price). The Pro/Team/Enterprise tiers differ by:
 
-| Limit / feature               | Free  | Pro    | Team    | Enterprise |
-| ----------------------------- | :---: | :----: | :-----: | :--------: |
-| Paired devices per user       |   1   |   3    |   10    | unlimited  |
-| Capability invocations / day  |  100  | 5,000  | 50,000  | unlimited  |
-| Cloud sync of activity-memory |   ✖   |   ✔    |    ✔    |     ✔      |
-| Marketplace installs          |   3   |   ∞    |    ∞    |     ∞      |
-| Org-scoped policies           |   ✖   |   ✖    |    ✔    |     ✔      |
-| SAML SSO                      |   ✖   |   ✖    |    ✔    |     ✔      |
-| Device fleet matrix UI        |   ✖   |   ✖    |    ✔    |     ✔      |
-| Signed auto-updates           |   ✔   |   ✔    |    ✔    |     ✔      |
-| Cross-OS evidence in support  |   ✖   |   ✖    |    ✖    |     ✔      |
-| Custom HARD_DENYLIST entries  |   ✖   |   ✖    |    ✖    |     ✔      |
-| Priority support / SLA        |   ✖   |   ✖    |    ✔    |     ✔      |
+| Limit / feature               | Free |  Pro  |  Team  | Enterprise |
+| ----------------------------- | :--: | :---: | :----: | :--------: |
+| Paired devices per user       |  1   |   3   |   10   | unlimited  |
+| Capability invocations / day  | 100  | 5,000 | 50,000 | unlimited  |
+| Cloud sync of activity-memory |  ✖   |   ✔   |   ✔    |     ✔      |
+| Marketplace installs          |  3   |   ∞   |   ∞    |     ∞      |
+| Org-scoped policies           |  ✖   |   ✖   |   ✔    |     ✔      |
+| SAML SSO                      |  ✖   |   ✖   |   ✔    |     ✔      |
+| Device fleet matrix UI        |  ✖   |   ✖   |   ✔    |     ✔      |
+| Signed auto-updates           |  ✔   |   ✔   |   ✔    |     ✔      |
+| Cross-OS evidence in support  |  ✖   |   ✖   |   ✖    |     ✔      |
+| Custom HARD_DENYLIST entries  |  ✖   |   ✖   |   ✖    |     ✔      |
+| Priority support / SLA        |  ✖   |   ✖   |   ✔    |     ✔      |
 
 Rate-limits enforced via the existing `@nestjs/throttler` per-tier
 config; daily invocation cap enforced by a new sweeper (deferred to
@@ -118,16 +118,16 @@ can ship across heterogeneous fleets.
 
 ## Success metrics
 
-| Metric                                         | V2 target          |
-| ---------------------------------------------- | ------------------ |
-| WAU paired devices per Pro subscriber          | 1.5                |
-| Marketplace installs per active recipe         | 4.0                |
-| Activity-suggestion accept rate                | 25%                |
-| % capability invocations auto-approved         | 70%                |
-| % capability invocations denied by hard list   | < 0.1%             |
-| Median time-to-first-capability after install  | < 5 minutes        |
-| Cross-OS evidence coverage at stable promotion | 100%               |
-| Mean time-to-rollback after bad release        | < 30 minutes       |
+| Metric                                         | V2 target    |
+| ---------------------------------------------- | ------------ |
+| WAU paired devices per Pro subscriber          | 1.5          |
+| Marketplace installs per active recipe         | 4.0          |
+| Activity-suggestion accept rate                | 25%          |
+| % capability invocations auto-approved         | 70%          |
+| % capability invocations denied by hard list   | < 0.1%       |
+| Median time-to-first-capability after install  | < 5 minutes  |
+| Cross-OS evidence coverage at stable promotion | 100%         |
+| Mean time-to-rollback after bad release        | < 30 minutes |
 
 ## Risks + open questions
 

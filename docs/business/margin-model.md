@@ -8,13 +8,14 @@ production usage of a metered wallet does not exist yet.
 
 ---
 
-> **Live prices, not seeds (2026-12-25).** Prices are the active monthly price versions an administrator set on
-> 2026-09-15; money limits are the live `monthlyProviderCostCeilingMicroUsd` rows. Credit is 50% of the price (ADR-209).
-> The seed catalogue (`plan-catalog.json`) still carries higher prices and only fills a fresh install.
+> **The new prices (REQ-PRICE-001, decided 2026-12-25).** Monthly: Starter $7, Plus $15, Pro $25, Team $60, Scale $120,
+> Unlimited $250. Credit is 40% and the money limit 20% of the monthly price, frozen on the price version the customer buys.
+> No paid plan loses money on inference at full use on any term.
 >
-> **With `payg.credit.enabled` on, Team and Scale lose money at full use on every term, and every other paid plan loses
-> money at full use on a yearly term.** The limits were set for the higher seed prices and were not lowered with them.
-> Unsigned: needs an owner decision (lower the limits, raise the prices or accept the risk) before the switch.
+> Anyone still on an older price version (a term paid before the switch, or an administrator grant) keeps that version's
+> credit and limit: 50% credit and the plan's fixed money limit, which can lose money at full use.
+
+---
 
 ## What the platform actually sells
 
@@ -39,36 +40,34 @@ mechanism designed for money.
 
 ## Worst case, per plan
 
-The worst case is a user who spends the **whole** credit and the **whole** money limit every month. With credit billing
+The worst case is a user who spends the **whole** credit and the **whole** money limit every month, bought credit aside. With credit billing
 on, the limit counts only calls the platform pays (free requests, providers not billed in credit), so the two add up.
 Both are hard stops before the provider call ([ADR-078](../13-adr/adr-078-payg-connector-credit.md) D6).
 
-| Plan      | Price /mo | Credit (50%) | Money limit | Cost at full use | Margin /mo | Margin % |
-| --------- | --------: | -----------: | ----------: | ---------------: | ---------: | -------: |
-| Free      |     $0.00 |        $0.00 |       $0.30 |            $0.30 |     −$0.30 |        - |
-| Starter   |     $4.00 |        $2.00 |       $1.50 |            $3.50 |      $0.50 |    12.5% |
-| Plus      |     $7.00 |        $3.50 |       $3.00 |            $6.50 |      $0.50 |     7.1% |
-| Pro       |    $12.00 |        $6.00 |       $5.00 |           $11.00 |      $1.00 |     8.3% |
-| Team      |    $20.00 |       $10.00 |      $12.50 |           $22.50 | **−$2.50** |   −12.5% |
-| Scale     |    $35.00 |       $17.50 |      $25.00 |           $42.50 | **−$7.50** |   −21.4% |
-| Unlimited |   $120.00 |       $60.00 |      $50.00 |          $110.00 |     $10.00 |     8.3% |
+| Plan      | Price /mo | Credit (40%) | Money limit (20%) | Cost at full use | Margin /mo | Margin % |
+| --------- | --------: | -----------: | ----------------: | ---------------: | ---------: | -------: |
+| Free      |     $0.00 |        $0.00 |             $0.30 |            $0.30 |     −$0.30 |        - |
+| Starter   |     $7.00 |        $2.80 |             $1.40 |            $4.20 |      $2.80 |    40.0% |
+| Plus      |    $15.00 |        $6.00 |             $3.00 |            $9.00 |      $6.00 |    40.0% |
+| Pro       |    $25.00 |       $10.00 |             $5.00 |           $15.00 |     $10.00 |    40.0% |
+| Team      |    $60.00 |       $24.00 |            $12.00 |           $36.00 |     $24.00 |    40.0% |
+| Scale     |   $120.00 |       $48.00 |            $24.00 |           $72.00 |     $48.00 |    40.0% |
+| Unlimited |   $250.00 |      $100.00 |            $50.00 |          $150.00 |    $100.00 |    40.0% |
 
-With credit billing **off** (the state today) no credit is charged or spent, so the cost is at most the money limit:
-margin at full use is 62.5% (Starter), 57.1% (Plus), 58.3% (Pro), 37.5% (Team), 28.6% (Scale) and 58.3% (Unlimited) on
-a monthly term, and no paid plan loses money on any term.
+With credit billing **off** no credit is charged or spent, so the cost is at most the money limit: margin at full use is
+80% on a monthly term and 75% on a yearly term.
 
-**By term** (ADR-135). Credit is granted each month from the MONTHLY price whatever the term, and the limit does not
-change, so a longer term pays less for the same cost. Margin per month with credit billing on, at the live discounts of
-10, 15 and 20%:
+**By term** (ADR-135). Credit and limit are given each month from the MONTHLY price whatever the term, so a longer term pays
+less for the same cost. Margin per month with credit billing on, at discounts of 10, 15 and 20%:
 
-| Plan      | Monthly         | Quarterly        | Semiannual       | Yearly           |
-| --------- | --------------- | ---------------- | ---------------- | ---------------- |
-| Starter   | $0.50 (12.5%)   | $0.10 (2.8%)     | −$0.10 (−2.9%)   | −$0.30 (−9.4%)   |
-| Plus      | $0.50 (7.1%)    | −$0.20 (−3.2%)   | −$0.55 (−9.2%)   | −$0.90 (−16.1%)  |
-| Pro       | $1.00 (8.3%)    | −$0.20 (−1.9%)   | −$0.80 (−7.8%)   | −$1.40 (−14.6%)  |
-| Team      | −$2.50 (−12.5%) | −$4.50 (−25.0%)  | −$5.50 (−32.4%)  | −$6.50 (−40.6%)  |
-| Scale     | −$7.50 (−21.4%) | −$11.00 (−34.9%) | −$12.75 (−42.9%) | −$14.50 (−51.8%) |
-| Unlimited | $10.00 (8.3%)   | −$2.00 (−1.9%)   | −$8.00 (−7.8%)   | −$14.00 (−14.6%) |
+| Plan      | Monthly         | Quarterly      | Semiannual     | Yearly       |
+| --------- | --------------- | -------------- | -------------- | ------------ |
+| Starter   | $2.80 (40.0%)   | $2.10 (33.3%)  | $1.75 (29.4%)  | $1.40 (25%)  |
+| Plus      | $6.00 (40.0%)   | $4.50 (33.3%)  | $3.75 (29.4%)  | $3.00 (25%)  |
+| Pro       | $10.00 (40.0%)  | $7.50 (33.3%)  | $6.25 (29.4%)  | $5.00 (25%)  |
+| Team      | $24.00 (40.0%)  | $18.00 (33.3%) | $15.00 (29.4%) | $12.00 (25%) |
+| Scale     | $48.00 (40.0%)  | $36.00 (33.3%) | $30.00 (29.4%) | $24.00 (25%) |
+| Unlimited | $100.00 (40.0%) | $75.00 (33.3%) | $62.50 (29.4%) | $50.00 (25%) |
 
 No discount floor is recorded.
 
@@ -88,7 +87,7 @@ Before payment-gateway fees and before every other cost of running the platform.
 
 ## The real margin driver: nobody draws the full allowance
 
-At full use the monthly margin runs from −21.4% to 12.5%. **Actual** margin will be higher,
+At full use the margin is 40% on a monthly term and 25% on a yearly one. **Actual** margin will be higher,
 because most users on most plans will not spend their entire allowance every month
 — that is how every allowance-based product works.
 
@@ -105,11 +104,11 @@ or leave.
 
 Three distinct margins, and they are easy to conflate:
 
-| Source           | Margin                                                                                                      |
-| ---------------- | ----------------------------------------------------------------------------------------------------------- |
-| **Subscription** | Revenue minus the cost actually drawn. −21.4% to 12.5% at worst case on a monthly term, higher in practice. |
-| **Top-up**       | The price→credit ratio, seeded at 0.60, minus gateway fees. See [topup-pricing.md](topup-pricing.md).       |
-| **Unused GRANT** | Swept at the period roll, no rollover. Not "revenue" — it is the worst case not materialising.              |
+| Source           | Margin                                                                                                  |
+| ---------------- | ------------------------------------------------------------------------------------------------------- |
+| **Subscription** | Revenue minus the cost actually drawn. 25% (yearly) to 40% (monthly) at worst case, higher in practice. |
+| **Top-up**       | The price→credit ratio, seeded at 0.60, minus gateway fees. See [topup-pricing.md](topup-pricing.md).   |
+| **Unused GRANT** | Swept at the period roll, no rollover. Not "revenue" — it is the worst case not materialising.          |
 
 **Unused GRANT is not breakage income and must not be modelled as such.** No
 rollover exists to bound the monthly liability, not to harvest unspent allowance.
@@ -148,7 +147,7 @@ estimate of an estimate.
 
 | Question                                                                | Owner          |
 | ----------------------------------------------------------------------- | -------------- |
-| Is 50% credit plus the current money limits acceptable?                 | **unassigned** |
+| Is a 25% to 40% worst-case margin, before fees, enough?                 | **unassigned** |
 | Are the seeded list prices close enough to real invoices? (Q6)          | **unassigned** |
 | Should the Free tier's $0.30 be treated as CAC, and what is the budget? | **unassigned** |
 | What margin floor triggers a repricing, and caps the term discounts?    | **unassigned** |
