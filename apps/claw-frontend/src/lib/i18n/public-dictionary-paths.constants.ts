@@ -48,6 +48,7 @@ export const PUBLIC_DICTIONARY_PATHS: readonly string[] = [
   'billing.credit.surface.LIVE_ENHANCE',
   'billing.credit.surface.LIVE_INTELLIGENCE',
   'billing.credit.surface.ORCHESTRATION',
+  'billing.credit.surface.RESEARCH',
   'billing.credit.surface.ROUTING',
   'billing.credit.surface.THREADS',
   'billing.credit.surface.TRANSCRIPTION',

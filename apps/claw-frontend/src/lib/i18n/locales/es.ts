@@ -5927,7 +5927,7 @@ export const es: TranslationDictionary = {
       trialEnded:
         'Tu prueba gratuita ha terminado. Puede que comprar solo crédito aún no te permita volver a usar las funciones de pago. Elige primero un plan de pago.',
       faceValueNote:
-        'El crédito comprado se abona a valor nominal: paga {price} y recibe {price} de crédito.',
+        'El crédito comprado se abona a valor nominal: recibes como crédito lo mismo que pagas.',
       grantShareNote:
         'Una parte del precio de tu plan se convierte en crédito de conectores cada mes.',
       surface: {

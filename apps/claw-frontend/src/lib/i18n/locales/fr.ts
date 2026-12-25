@@ -5962,7 +5962,7 @@ export const fr: TranslationDictionary = {
       trialEnded:
         'Votre essai gratuit est terminé. Acheter seulement du crédit ne vous permettra peut-être pas encore d’utiliser à nouveau les fonctions payantes. Choisissez d’abord une offre payante.',
       faceValueNote:
-        'Le crédit acheté est ajouté à sa valeur nominale : payez {price}, recevez {price} de crédit.',
+        'Le crédit acheté est ajouté à sa valeur nominale : le crédit reçu est égal au montant payé.',
       grantShareNote:
         'Une partie du prix de votre forfait devient du crédit connecteurs chaque mois.',
       surface: {

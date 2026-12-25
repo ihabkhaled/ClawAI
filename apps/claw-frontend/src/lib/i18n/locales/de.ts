@@ -5966,7 +5966,7 @@ export const de: TranslationDictionary = {
       trialEnded:
         'Ihre kostenlose Testphase ist beendet. Nur Guthaben zu kaufen reicht möglicherweise noch nicht, um kostenpflichtige Funktionen wieder zu nutzen. Wählen Sie zuerst einen kostenpflichtigen Tarif.',
       faceValueNote:
-        'Gekauftes Guthaben wird zum Nennwert gutgeschrieben — {price} zahlen, {price} Guthaben erhalten.',
+        'Gekauftes Guthaben wird zum Nennwert gutgeschrieben: Sie erhalten genau so viel Guthaben, wie Sie bezahlen.',
       grantShareNote: 'Ein Teil Ihres Tarifpreises wird jeden Monat zu Connector-Guthaben.',
       surface: {
         CHAT: 'Chat',

@@ -5898,7 +5898,7 @@ export const pt: TranslationDictionary = {
       trialEnded:
         'A sua avaliação gratuita terminou. Comprar apenas crédito pode ainda não lhe permitir voltar a usar as funcionalidades pagas. Escolha primeiro um plano pago.',
       faceValueNote:
-        'O crédito comprado é adicionado pelo valor de face: pague {price} e receba {price} de crédito.',
+        'O crédito comprado é adicionado pelo valor de face: você recebe em crédito o mesmo que paga.',
       grantShareNote: 'Parte do preço do seu plano vira crédito de conectores todo mês.',
       surface: {
         CHAT: 'Chat',

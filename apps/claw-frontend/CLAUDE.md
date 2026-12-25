@@ -2500,3 +2500,6 @@ It also covers the three retry settings (`maxRefusalsInRow`, `retryBaseHours`, `
 
 - `/admin/settings/connector` is the generic registry page for connector-service settings (scope `connector`).
 - Highlight link check: `probeSource` waits `HIGHLIGHT_PROBE_REQUEST_TIMEOUT_MS` (200 s), not the client default; an error with no code shows `highlights.errors.checkNotFinished`, never "check the link".
+
+- **Credit top-up note (2026-12-25):** `billing.credit.faceValueNote` takes no placeholder: the dialog shows it
+  before a package is picked, so it never names a price. `credit-face-value-note.test.ts` holds all 13 languages to it.

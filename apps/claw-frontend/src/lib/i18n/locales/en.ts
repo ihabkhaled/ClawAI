@@ -5803,8 +5803,7 @@ export const en: TranslationDictionary = {
     credit: {
       trialEnded:
         'Your free trial has ended. Buying credit alone may not let you use paid features again yet. Choose a paid plan first.',
-      faceValueNote:
-        'Purchased credit is added at face value — pay {price}, get {price} of credit.',
+      faceValueNote: 'Purchased credit is added at face value: what you pay is the credit you get.',
       grantShareNote: 'Part of your plan price becomes connector credit each month.',
       surface: {
         CHAT: 'Chat',
