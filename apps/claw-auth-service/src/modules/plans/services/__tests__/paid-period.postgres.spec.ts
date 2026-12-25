@@ -9,6 +9,7 @@ import { CreditLedgerKind } from '../../../../generated/prisma';
 import { CreditWalletRepository } from '../../../credit/repositories/credit-wallet.repository';
 import { CreditGrantService } from '../../../credit/services/credit-grant.service';
 import {
+  assignPlan,
   createUser,
   dockerAvailable,
   DOLLAR,
@@ -25,7 +26,10 @@ import { WeightedUsageRepository } from '../../../quota/repositories/weighted-us
 import { PlanBillingRepository } from '../../repositories/plan-billing.repository';
 import { PlansRepository } from '../../repositories/plans.repository';
 
-const ENABLED = process.env['PAID_PERIOD_PG'] === '1' && dockerAvailable();
+// Given throwaway URLs need no docker daemon.
+const ENABLED =
+  process.env['PAID_PERIOD_PG'] === '1' &&
+  (process.env['DEEP_RESEARCH_MATRIX_PG_URL'] !== undefined || dockerAvailable());
 const DAY = 86_400_000;
 
 describe.skipIf(!ENABLED)('paid months, on a real PostgreSQL', () => {
@@ -519,5 +523,106 @@ describe.skipIf(!ENABLED)('paid months, on a real PostgreSQL', () => {
     clock('2028-01-01T00:00:00Z');
     await expect(costNow(userId)).resolves.toBe(0n);
     expect((await walletOf(userId)).paidPeriodStartAt).toBeNull();
+  });
+
+  // A plan given by an admin has no paid month: it keeps the calendar month.
+  describe('a plan that left and came back within one month', () => {
+    const given = async (userId: string, slug: string) => {
+      await assignPlan(stack, userId, slug);
+      return walletOf(userId);
+    };
+    const onPro = async () => {
+      clock('2029-03-05T08:00:00Z');
+      const userId = await createUser(stack);
+      const allowance = (await given(userId, 'pro')).periodGrantMicroUsd;
+      return { userId, allowance };
+    };
+    const later = (day: string) => clock(`2029-03-${day}T08:00:00Z`);
+
+    it('gets the higher plan once across several moves, not the sum', async () => {
+      const { userId, allowance } = await onPro();
+      for (const slug of ['starter', 'free', 'pro', 'free', 'starter', 'free', 'pro']) {
+        await given(userId, slug);
+      }
+      expect((await walletOf(userId)).grantMicroUsd).toBe(allowance);
+    });
+
+    it('adds nothing when the same plan is taken away and given again', async () => {
+      const { userId, allowance } = await onPro();
+      later('09');
+      await given(userId, 'free');
+      expect((await given(userId, 'pro')).grantMicroUsd).toBe(allowance);
+      await given(userId, 'free');
+      expect((await given(userId, 'pro')).grantMicroUsd).toBe(allowance);
+    });
+
+    it('keeps spent credit spent', async () => {
+      const { userId, allowance } = await onPro();
+      await spend(userId, DOLLAR);
+      await given(userId, 'starter');
+      await given(userId, 'free');
+      expect((await given(userId, 'pro')).grantMicroUsd).toBe(allowance - DOLLAR);
+      await spend(userId, allowance - DOLLAR);
+      await given(userId, 'free');
+      expect((await given(userId, 'pro')).grantMicroUsd).toBe(0n);
+    });
+
+    it('gives a plan that has credit its month after a month without it', async () => {
+      const { userId, allowance } = await onPro();
+      clock('2029-04-02T08:00:00Z');
+      await given(userId, 'free');
+      expect((await given(userId, 'pro')).grantMicroUsd).toBe(allowance);
+    });
+
+    it('does not grant both a paid month and a plan given in the same month', async () => {
+      clock('2029-05-03T08:00:00Z');
+      const userId = await createUser(stack);
+      await send(userId, 'pro', { sub: `g-${userId}` });
+      const allowance = (await walletOf(userId)).periodGrantMicroUsd;
+      await spend(userId, DOLLAR);
+      clock('2029-05-10T08:00:00Z');
+      await send(userId, 'pro', {
+        sub: `g-${userId}`,
+        pattern: EventPattern.BILLING_SUBSCRIPTION_EXPIRED,
+      });
+      await walletOf(userId);
+      expect((await given(userId, 'pro')).grantMicroUsd).toBe(allowance - DOLLAR);
+    });
+
+    it('holds one allowance when a payment follows a plan given in the same month', async () => {
+      const { userId, allowance } = await onPro();
+      later('12');
+      await send(userId, 'pro', { sub: `p-${userId}` });
+      expect((await walletOf(userId)).grantMicroUsd).toBe(allowance);
+    });
+
+    it('gives a customer who lapsed and pays again on the same day the paid month', async () => {
+      clock('2029-07-05T08:00:00Z');
+      const userId = await createUser(stack);
+      await send(userId, 'pro', { sub: `l-${userId}` });
+      const allowance = (await walletOf(userId)).periodGrantMicroUsd;
+      clock('2029-07-09T08:00:00Z');
+      await send(userId, 'pro', {
+        sub: `l-${userId}`,
+        pattern: EventPattern.BILLING_SUBSCRIPTION_EXPIRED,
+      });
+      expect((await walletOf(userId)).grantMicroUsd).toBe(0n);
+      clock('2029-07-09T09:00:00Z');
+      await send(userId, 'pro', { sub: `m-${userId}` });
+      expect((await walletOf(userId)).grantMicroUsd).toBe(allowance);
+    });
+
+    it('grants once when many calls arrive together', async () => {
+      const { userId, allowance } = await onPro();
+      await spend(userId, DOLLAR);
+      await given(userId, 'free');
+      await assignPlan(stack, userId, 'pro');
+      const before = await grantRows(userId);
+      const seen = await Promise.all(Array.from({ length: 10 }, async () => walletOf(userId)));
+      for (const wallet of seen) {
+        expect(wallet.grantMicroUsd).toBe(allowance - DOLLAR);
+      }
+      await expect(grantRows(userId)).resolves.toBe(before + 1);
+    });
   });
 });

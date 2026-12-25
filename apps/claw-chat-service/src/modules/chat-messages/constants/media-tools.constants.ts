@@ -316,7 +316,7 @@ export const MEDIA_RESULT_HINT_PENDING =
 export const MEDIA_RESULT_HINT_FAILED =
   'The media was not made. Tell the user plainly and offer to try again with a changed prompt.';
 export const MEDIA_RESULT_HINT_PLAN =
-  'The media was not made because the current plan does not include media generation. Tell the user it needs an upgrade; do not retry.';
+  'The media was not made: the current plan does not allow this kind of media. Filmed video needs a paid plan, even with bought credit; other media may still work. Say only that this one needs a paid plan or an upgrade; do not retry.';
 export const MEDIA_RESULT_HINT_CREDIT =
   'The media was not made: credit exhausted. Tell the user their credit is used up and they can top up or switch plan; do not retry.';
 export const MEDIA_RESULT_HINT_PLAN_LIMIT =

@@ -18,6 +18,7 @@ export const queryKeys = {
     wallet: () => [...queryKeys.credit.all, 'wallet'] as const,
     ledger: () => [...queryKeys.credit.all, 'ledger'] as const,
     packages: () => [...queryKeys.credit.all, 'packages'] as const,
+    notice: () => [...queryKeys.credit.all, 'notice'] as const,
   },
   notifications: {
     all: ['notifications'] as const,

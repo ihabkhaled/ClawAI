@@ -152,6 +152,7 @@ function baseHook(overrides: Partial<UseBillingPageReturn> = {}): UseBillingPage
     // token usage card, so the controller now composes useCreditPage.
     ownPlanSlug: null,
     planTerms: null,
+    freeCreditNotice: null,
     credit: creditPageFixture(),
     ...overrides,
   } as UseBillingPageReturn;
@@ -175,6 +176,12 @@ describe('BillingPage', () => {
     expect(screen.queryByText('billing.actions.cancel')).not.toBeInTheDocument();
     expect(screen.queryByText('billing.plans.selectCta')).not.toBeInTheDocument();
     expect(screen.getAllByText('billing.plans.current')).toHaveLength(2);
+  });
+
+  it('shows the credit notice it is given', () => {
+    mockHook.mockReturnValue(baseHook({ freeCreditNotice: { charging: false, startDate: 0 } }));
+    render(<BillingPage />);
+    expect(screen.getByText('billing.creditNotice.soon')).toBeInTheDocument();
   });
 
   it('renders the free state rather than an error when there is no subscription', () => {

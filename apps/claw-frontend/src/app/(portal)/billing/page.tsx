@@ -8,6 +8,7 @@ import { BillingStatusBanner } from '@/components/billing/billing-status-banner'
 import { CreditBalanceCard } from '@/components/billing/credit-balance-card';
 import { CreditLedgerTable } from '@/components/billing/credit-ledger-table';
 import { DeepResearchBuyCard } from '@/components/billing/deep-research-buy-card';
+import { FreeCreditNotice } from '@/components/billing/free-credit-notice';
 import { GatewayCheckoutDialog } from '@/components/billing/gateway-checkout-dialog';
 import { InvoiceTable } from '@/components/billing/invoice-table';
 import { PaymentMethodList } from '@/components/billing/payment-method-list';
@@ -36,6 +37,7 @@ export default function BillingPage(): ReactElement {
     cancellation,
     view,
     credit,
+    freeCreditNotice,
     selectPlan,
     confirmPlanSelection,
     t,
@@ -47,6 +49,8 @@ export default function BillingPage(): ReactElement {
       <PageHeader title={t('billing.page.title')} description={t('billing.page.description')} />
 
       <BillingStatusBanner subscription={subscription.subscription} t={t} locale={locale} />
+
+      <FreeCreditNotice notice={freeCreditNotice} />
 
       {checkout.error !== null ? (
         <BillingErrorBanner message={checkout.error} onDismiss={checkout.clearError} t={t} />

@@ -948,6 +948,9 @@ Before: the plan grant and the money limit followed the UTC calendar month for e
   with action `payment_not_applied` (user, event, plan, subscription ids). Nothing is changed for the user: an
   administrator decides. An old event after a refund or cancellation, or for time that has ended, is silent.
   Proof: `plan-retirement.postgres.spec.ts` (`PLAN_RETIRE_PG=1`; CI skips it).
+
+- A calendar-month plan counts what the ledger shows was used since the 1st when its grant on the wallet is zero, so a
+  plan that has credit gets the rest of its month once.
 - Proof on a real database: `paid-period.postgres.spec.ts` (`PAID_PERIOD_PG=1`; CI skips it).
 
 ## Admin usage analytics (2026-10-05)
@@ -1721,3 +1724,10 @@ The plan column `deepResearchMaxCostMicroUsdPerJob` (migration `20261218100000`)
 - **Cost 0 fix.** The plain quota path (`QuotaInternalController`) prices the settled usage through `SettledUsagePricingService`, so `cost` is the real vendor cost or unknown (null), never 0 for a priced model.
 - **One transaction, token-price check, code runs (2026-12-24).** `markFinalized` (RESERVED to FINALIZED) and `markReleased` run as the `gate` of `CreditWalletRepository.applyMovements`: state change and wallet move commit together or not at all; a gate that matches no row writes nothing and `applySettlement`/`applyRelease` return null (replay or lost race). `usesTokensWithoutTokenPrice` refuses a chat call on a per-unit-only card at the hold and charges the hold at finalize. `codeRuns` (0 to 1000) settle at `codeRunPerUnitMicroUsd` from the routing row, no margin, capped at the hold; a null rate with runs charges the hold and logs, 0 is a known zero. Tests ran in Linux (check.mjs): `credit-wallet.repository.spec.ts`, `credit-reservation.manager.spec.ts`, `credit-unit-metering.spec.ts` (code runs).
 - **Tests (specs):** `credit-media-margin.spec.ts`, `media-margin.utility.spec.ts`, `credit-media-quote.service.spec.ts`, `credit-media-quote.dto.spec.ts`, `credit-late-settle.service.spec.ts`.
+
+## Free plan credit notice (2026-12-25)
+
+`GET /api/v1/credit/notice` is public and read only. It answers `{ charging, startDate }`: the global
+`payg.credit.enabled` switch (never the pilot list) and the setting `auth.freeCreditNoticeDate` (YYYYMMDD, 0 = not set).
+The pricing page reads it server side and the Free user billing page from the browser. Business rule:
+[rollout and notice](../business/rollout-and-notice.md).

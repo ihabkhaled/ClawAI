@@ -329,3 +329,9 @@ The search providers screen. Table: key state, one-click on/off, out of credit, 
 filters by vendor and sets a vendor key; edit has the engine and the folded mapping; Duplicate picks the engine; Test shows the fixed
 sentence and the first three results; Templates edits or switches off a template. Only administrators read the full list
 (`GET /research/search-providers`); chat pickers read `/choices`. Words: `researchProviderEdit.*` and `researchProviderTemplates.*` (13 languages).
+
+## Free plan credit notice
+
+`components/billing/free-credit-notice.tsx` is the one notice, used by `/pricing` (read server side by
+`lib/pricing/credit-notice-api.ts`) and by `/billing` for Free users (`hooks/billing/use-free-credit-notice.ts`).
+When auth-service cannot answer `GET /api/v1/credit/notice`, nothing is shown.

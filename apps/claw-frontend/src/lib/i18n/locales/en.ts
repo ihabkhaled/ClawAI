@@ -5765,6 +5765,19 @@ export const en: TranslationDictionary = {
     },
   },
   billing: {
+    creditNotice: {
+      title: 'Credit on the Free plan',
+      soon: 'Soon, from the start of credit charging, pictures, voice, songs and the more expensive models will need bought credit on the Free plan.',
+      dated:
+        'From {date}, pictures, voice, songs and the more expensive models will need bought credit on the Free plan.',
+      active:
+        'On the Free plan, pictures, voice, songs and the more expensive models need bought credit.',
+      staysFree: 'Free stays free for basic chat and one short drawn video a month.',
+      paidPlans: 'Filmed video stays a paid-plan feature, also with bought credit.',
+      buyLater: 'When this starts, you can buy credit on the My plan page.',
+      buyNow: 'You can buy credit on the My plan page.',
+      buyLink: 'Open My plan',
+    },
     credit: {
       faceValueNote:
         'Purchased credit is added at face value — pay {price}, get {price} of credit.',

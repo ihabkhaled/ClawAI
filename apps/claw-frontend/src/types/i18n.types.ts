@@ -5624,6 +5624,17 @@ export type TranslationDictionary = {
     };
   };
   billing: {
+    creditNotice: {
+      title: string;
+      soon: string;
+      dated: string;
+      active: string;
+      staysFree: string;
+      paidPlans: string;
+      buyLater: string;
+      buyNow: string;
+      buyLink: string;
+    };
     credit: {
       faceValueNote: string;
       grantShareNote: string;

@@ -1242,6 +1242,11 @@
       },
       {
         "method": "GET",
+        "route": "/credit/notice",
+        "source": "apps/claw-auth-service/src/modules/credit/controllers/credit-notice.controller.ts"
+      },
+      {
+        "method": "GET",
         "route": "/credit/packages",
         "source": "apps/claw-auth-service/src/modules/credit/controllers/credit.controller.ts"
       },
@@ -6498,5 +6503,5 @@
     ]
   },
   "generated": true,
-  "total": 1290
+  "total": 1291
 }

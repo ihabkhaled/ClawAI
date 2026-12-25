@@ -11,6 +11,7 @@ import type {
   GatewayCheckoutSession,
 } from '@/types/billing.types';
 import type { UseCreditPageReturn } from '@/types/credit-hook.types';
+import type { CreditNotice } from '@/types/credit-notice.types';
 import type { TranslateFunction } from '@/types/i18n.types';
 import type { EntitlementPlan, PlanTerms } from '@/types/plan.types';
 
@@ -172,6 +173,7 @@ export type UseBillingPageReturn = {
   // them; /plan owns the primary "Add credit" button. Both read the same query,
   // so the two pages cannot disagree about the balance.
   credit: UseCreditPageReturn;
+  freeCreditNotice: CreditNotice | null;
   // Chosen by the page controller: a user with no subscription starts a fresh
   // checkout, an existing subscriber goes through quote -> confirm.
   selectPlan: (plan: BillingPlan) => void;

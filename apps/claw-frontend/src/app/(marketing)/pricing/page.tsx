@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 
+import { FreeCreditNotice } from '@/components/billing/free-credit-notice';
 import { DeepResearchTeaser } from '@/components/marketing/deep-research/deep-research-teaser';
 import { FeaturePageTeaser } from '@/components/marketing/features/feature-page-teaser';
 import { HighlightStudioTeaser } from '@/components/marketing/highlight-studio/highlight-studio-teaser';
@@ -14,6 +15,7 @@ import { MarketingScenePage } from '@/enums/marketing-scene-page.enum';
 import { MarketingVideoPlacement } from '@/enums/marketing-video-placement.enum';
 import { fetchPublicHighlightPlanLimits } from '@/lib/highlights/public-highlight-plans-api';
 import { DEFAULT_LOCALE } from '@/lib/i18n/i18n.constants';
+import { fetchCreditNotice } from '@/lib/pricing/credit-notice-api';
 import { fetchPublicPricingCatalog } from '@/lib/pricing/public-pricing-api';
 import { buildRequestPublicPageMetadata } from '@/lib/seo/public-page-metadata';
 import { getSiteUrl } from '@/lib/site/site-config';
@@ -25,9 +27,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function PricingPage(): Promise<React.ReactElement> {
-  const [plans, highlightPlanLimits] = await Promise.all([
+  const [plans, highlightPlanLimits, creditNotice] = await Promise.all([
     fetchPublicPricingCatalog(),
     fetchPublicHighlightPlanLimits(),
+    fetchCreditNotice(),
   ]);
   const requestedLocale = (await headers()).get(LOCALE_REQUEST_HEADER);
   const locale = isSupportedLocale(requestedLocale) ? requestedLocale : DEFAULT_LOCALE;
@@ -39,6 +42,10 @@ export default async function PricingPage(): Promise<React.ReactElement> {
         {serializeJsonLd(buildPricingJsonLd(canonicalUrl, plans ?? []))}
       </script>
       <PricingSection initialPlans={plans} highlightPlanLimits={highlightPlanLimits} standalone />
+      {/* What Free keeps and what needs credit; nothing when auth cannot say. */}
+      <div className="px-4">
+        <FreeCreditNotice notice={creditNotice} />
+      </div>
       {/* Highlight Studio's limits are per plan; the page that explains them is linked here. */}
       <HighlightStudioTeaser locale={locale} />
       {/* Video in chat is paid from credit or is Free's monthly drawn video; the page that explains it. */}

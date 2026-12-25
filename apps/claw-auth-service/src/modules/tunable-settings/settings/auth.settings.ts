@@ -424,6 +424,21 @@ export const authSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
     danger: SettingDanger.None,
     failMode: SettingFailMode.Default,
   }),
+  freeCreditNoticeDate: defineSetting({
+    key: 'auth.freeCreditNoticeDate',
+    type: SettingType.Int,
+    default: 0,
+    min: 0,
+    max: 99_991_231,
+    step: 1,
+    unit: 'YYYYMMDD',
+    description:
+      'The day the Free plan notice names for credit charging to start, written as YYYYMMDD. 0, a passed day or a day that does not exist: the notice says soon. It only changes the text; it never turns charging on.',
+    group: 'Credit',
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
   // Daily file allowances for a plan with no rule of its own, and when an abandoned hold is freed.
   ...fileQuotaSettingDefinitions,
 });

@@ -151,3 +151,8 @@ export type UseCreditAdjustmentFormReturn = {
   buildRequest: () => AdjustCreditRequest | null;
   reset: () => void;
 };
+
+export type UseFreeCreditNoticeInput = {
+  planSlug: string | null;
+  wallet: PaygWalletSnapshot | null;
+};

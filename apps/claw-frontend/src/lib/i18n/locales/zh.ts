@@ -5552,6 +5552,17 @@ export const zh: TranslationDictionary = {
     },
   },
   billing: {
+    creditNotice: {
+      title: 'Free 套餐中的额度',
+      soon: '即将调整：开始按额度扣费后，Free 套餐中的图片、语音、歌曲和价格较高的模型将需要购买的额度。',
+      dated: '自 {date} 起，Free 套餐中的图片、语音、歌曲和价格较高的模型将需要购买的额度。',
+      active: '在 Free 套餐中，图片、语音、歌曲和价格较高的模型需要购买的额度。',
+      staysFree: '基础聊天和每月一个简短的绘制视频仍然免费。',
+      paidPlans: '即使购买了额度，实拍视频仍是付费套餐功能。',
+      buyLater: '开始后，您可以在“我的套餐”页面购买额度。',
+      buyNow: '您可以在“我的套餐”页面购买额度。',
+      buyLink: '打开“我的套餐”',
+    },
     credit: {
       faceValueNote: '已购额度按面值入账——支付 {price}，获得 {price} 额度。',
       grantShareNote: '您套餐价格的一部分每月转为连接器额度。',

@@ -107,6 +107,22 @@ reduction and give the same notice. This is the case most likely to be missed,
 because it is an admin toggle rather than a plan edit — for example enabling
 metering on Ollama Cloud, which is unmetered by default today.
 
+## Free plan notice (decided 2026-12-25)
+
+Owner: Free keeps basic chat and one short drawn video a month; pictures, voice, songs and the dearer models need bought
+credit. The notice goes live first, then one live account proof, then charging for everyone.
+
+- Shown on the public pricing page and on the billing page of Free users, in 13 languages.
+- Date: the registry setting `auth.freeCreditNoticeDate` (YYYYMMDD). 0 (default), a passed day or an impossible day: the
+  text says "soon" with no date.
+- Once `payg.credit.enabled` is on, the text states the current rule. The setting never turns charging on.
+- The text states the decision for after charging starts, as a coming change. It does not say what Free can do today,
+  because that follows the plan settings (production Free can make pictures today; the seed says it cannot).
+- Filmed video stays a paid-plan feature, also with bought credit. The code enforces it from batch r15, which goes out
+  before this notice or with it.
+- The free drawn video count and length are `media.video.freePerMonth` and `media.video.freeMaxSeconds`; the text says
+  one short video, so change the text if an administrator changes them.
+
 ## Price change: what a paying customer is told (decided 2026-12-25, email NOT built)
 
 1. Nothing renews by itself. No job charges anyone: a customer pays again at checkout, at the price active then

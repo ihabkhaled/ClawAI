@@ -1269,6 +1269,11 @@
         },
         {
           "method": "GET",
+          "route": "/credit/notice",
+          "source": "apps/claw-auth-service/src/modules/credit/controllers/credit-notice.controller.ts"
+        },
+        {
+          "method": "GET",
           "route": "/credit/packages",
           "source": "apps/claw-auth-service/src/modules/credit/controllers/credit.controller.ts"
         },
@@ -11694,7 +11699,7 @@
           "file": "rules/36-floating-ui-and-toast-clearance.md"
         },
         {
-          "bytes": 43093,
+          "bytes": 43235,
           "file": "rules/37-payg-credit-integrity.md"
         },
         {
@@ -12442,7 +12447,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6533
+        "value": 6543
       },
       "localeCount": 13,
       "locales": [
@@ -15780,11 +15785,11 @@
       },
       "claw-auth-service": {
         "runner": "vitest",
-        "testFiles": 383
+        "testFiles": 385
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 725
+        "testFiles": 726
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -15808,7 +15813,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1576
+        "testFiles": 1581
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -16940,7 +16945,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 74,
-    "endpointCount": 1290,
+    "endpointCount": 1291,
     "envVarCount": 439,
     "eventCount": 200,
     "frontendRouteCount": 230,
@@ -16952,7 +16957,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5588,
+    "totalTestFiles": 5596,
     "workspaceCount": 36
   }
 }

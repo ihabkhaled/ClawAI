@@ -2,11 +2,13 @@ import { CREDIT_API_BASE, CREDIT_LEDGER_PAGE_SIZE } from '@claw/shared-constants
 import type { CreditPackageView, PaygWalletSnapshot } from '@claw/shared-types';
 
 import { apiClient } from '@/services/shared/api-client';
+import type { CreditNotice } from '@/types/credit-notice.types';
 import type {
   CreditLedgerPage,
   CreditTopupRequest,
   CreditTopupSessionView,
 } from '@/types/credit.types';
+import { parseCreditNotice } from '@/utilities/credit-notice.utility';
 
 // The only place the browser talks to the credit API.
 //
@@ -24,6 +26,11 @@ class CreditRepository {
   async getWallet(): Promise<PaygWalletSnapshot> {
     const response = await apiClient.get<PaygWalletSnapshot>(`${CREDIT_API_BASE}/me`);
     return response.data;
+  }
+
+  async getNotice(): Promise<CreditNotice | null> {
+    const response = await apiClient.get<unknown>(`${CREDIT_API_BASE}/notice`);
+    return parseCreditNotice(response.data);
   }
 
   // `cursor` is an opaque row id from the previous page, never an offset: rows

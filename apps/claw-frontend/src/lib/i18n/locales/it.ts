@@ -5896,6 +5896,20 @@ export const it: TranslationDictionary = {
     },
   },
   billing: {
+    creditNotice: {
+      title: 'Il credito nel piano Free',
+      soon: "Presto, con l'avvio dell'addebito del credito, nel piano Free immagini, voce, canzoni e i modelli più costosi richiederanno credito acquistato.",
+      dated:
+        'Dal {date}, nel piano Free, immagini, voce, canzoni e i modelli più costosi richiederanno credito acquistato.',
+      active:
+        'Nel piano Free, immagini, voce, canzoni e i modelli più costosi richiedono credito acquistato.',
+      staysFree: 'Restano gratuiti la chat di base e un breve video disegnato al mese.',
+      paidPlans:
+        'Il video filmato resta riservato ai piani a pagamento, anche con credito acquistato.',
+      buyLater: 'Quando partirà, potrai acquistare credito nella pagina Il mio piano.',
+      buyNow: 'Puoi acquistare credito nella pagina Il mio piano.',
+      buyLink: 'Apri Il mio piano',
+    },
     credit: {
       faceValueNote:
         'Il credito acquistato viene accreditato al valore nominale: paghi {price}, ricevi {price} di credito.',

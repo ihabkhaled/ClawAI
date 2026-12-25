@@ -330,7 +330,7 @@ is a count per UTC day.
 Owner decision: **Free keeps the basics, paid gets everything.** Image
 understanding (a model that can see, or OCR + an honest note), voice notes
 (transcription, PAYG-metered on its own) and short video are on every plan.
-The four entitlements below are the paid half. Image generation and the single video clip on Free are unlocked by PAYG credit ([ADR-139](../13-adr/adr-139-credit-unlocks-media-generation.md)); audio generation (speech and music) uses the same `allowImageGeneration` unlock and the same metering ([ADR-215](../13-adr/adr-215-audio-generation-speech-and-music.md)). The multi-scene video is different on Free: one drawn 15 s video a month paid by the platform, never from credit, and no filmed video even with credit (see the paragraph under the table and [media-pricing.md](media-pricing.md)).
+The four entitlements below are the paid half. Image generation on Free is unlocked by PAYG credit ([ADR-139](../13-adr/adr-139-credit-unlocks-media-generation.md)); filmed video, the single clip included, needs a paid plan even with credit; audio generation (speech and music) uses the same `allowImageGeneration` unlock and the same metering ([ADR-215](../13-adr/adr-215-audio-generation-speech-and-music.md)). The multi-scene video is different on Free: one drawn 15 s video a month paid by the platform, never from credit, and no filmed video even with credit (see the paragraph under the table and [media-pricing.md](media-pricing.md)).
 
 | Plan      | Image generation / edit | Helper vision | Text-to-speech | Max video length analysed (`maxVideoSeconds`) |
 | --------- | :---------------------: | :-----------: | :------------: | --------------------------------------------: |

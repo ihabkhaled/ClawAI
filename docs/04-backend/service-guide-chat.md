@@ -2805,3 +2805,8 @@ A send, regenerate, edit or comparison from the coding agent on the old chat pat
 The web app is not counted: it keeps this path. A new way into the old engine must be added to
 `tools/old-engine-entries.mjs`, or its test fails. How to read the counters:
 [metrics and dashboards](../08-runtime-devops/metrics-and-dashboards.md).
+
+## A plan refusal of chat media (2026-12-25)
+
+The hint the model gets says that this kind of media needs a paid plan, that filmed video needs one even with bought
+credit, and that other media may still work. It never says that no media can be made.

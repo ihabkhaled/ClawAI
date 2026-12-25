@@ -16,12 +16,14 @@ import { AdminCreditController } from './controllers/admin-credit.controller';
 import { AdminCreditLateSettleController } from './controllers/admin-credit-late-settle.controller';
 import { CreditController } from './controllers/credit.controller';
 import { CreditInternalController } from './controllers/credit-internal.controller';
+import { CreditNoticeController } from './controllers/credit-notice.controller';
 import { CreditReservationManager } from './managers/credit-reservation.manager';
 import { CreditFreeAllowanceRepository } from './repositories/credit-free-allowance.repository';
 import { CreditLateSettleRepository } from './repositories/credit-late-settle.repository';
 import { CreditLedgerRepository } from './repositories/credit-ledger.repository';
 import { CreditPackageRepository } from './repositories/credit-package.repository';
 import { CreditWalletRepository } from './repositories/credit-wallet.repository';
+import { CreditNoticeService } from './services/credit-notice.service';
 import { CreditBillingModeService } from './services/credit-billing-mode.service';
 import { CreditAccountService } from './services/credit-account.service';
 import { CreditDebitLookupService } from './services/credit-debit-lookup.service';
@@ -66,10 +68,12 @@ import { ThreadJobBudgetCreditLinkService } from './services/thread-job-budget-c
   controllers: [
     CreditInternalController,
     CreditController,
+    CreditNoticeController,
     AdminCreditController,
     AdminCreditLateSettleController,
   ],
   providers: [
+    CreditNoticeService,
     CreditWalletRepository,
     CreditLedgerRepository,
     CreditLateSettleRepository,

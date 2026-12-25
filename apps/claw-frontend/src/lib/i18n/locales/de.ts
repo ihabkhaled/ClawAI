@@ -5925,6 +5925,20 @@ export const de: TranslationDictionary = {
     },
   },
   billing: {
+    creditNotice: {
+      title: 'Guthaben im Free-Tarif',
+      soon: 'Bald, mit dem Start der Guthabenabrechnung, brauchen Bilder, Sprache, Songs und die teureren Modelle im Free-Tarif gekauftes Guthaben.',
+      dated:
+        'Ab dem {date} brauchen Bilder, Sprache, Songs und die teureren Modelle im Free-Tarif gekauftes Guthaben.',
+      active:
+        'Im Free-Tarif brauchen Bilder, Sprache, Songs und die teureren Modelle gekauftes Guthaben.',
+      staysFree: 'Kostenlos bleiben der einfache Chat und ein kurzes gezeichnetes Video pro Monat.',
+      paidPlans:
+        'Gefilmte Videos bleiben den kostenpflichtigen Tarifen vorbehalten, auch mit gekauftem Guthaben.',
+      buyLater: 'Sobald das gilt, kannst du Guthaben auf der Seite „Mein Tarif“ kaufen.',
+      buyNow: 'Guthaben kaufst du auf der Seite „Mein Tarif“.',
+      buyLink: '„Mein Tarif“ öffnen',
+    },
     credit: {
       faceValueNote:
         'Gekauftes Guthaben wird zum Nennwert gutgeschrieben — {price} zahlen, {price} Guthaben erhalten.',

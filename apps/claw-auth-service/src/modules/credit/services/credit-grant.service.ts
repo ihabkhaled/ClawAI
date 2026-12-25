@@ -95,7 +95,7 @@ export class CreditGrantService {
     return CreditGrantService.toBalances(await this.wallets.ensure(userId));
   }
 
-  /** A new month, a first grant the plan really has, or a plan that shrank within the month. */
+  /** A new month, a plan with credit on a zero grant, or a plan that shrank within the month. */
   private async needsRoll(
     wallet: UserCreditWallet,
     paid: PaidWindow | null,
@@ -107,7 +107,7 @@ export class CreditGrantService {
     if (CreditGrantService.isCalendarRollDue(wallet, now)) {
       return true;
     }
-    return CreditGrantService.isUngranted(wallet)
+    return wallet.periodGrantMicroUsd === 0n
       ? (await this.resolvePeriodGrant(wallet.userId)).amountMicroUsd > 0n
       : this.isDowngraded(wallet);
   }
@@ -326,7 +326,14 @@ export class CreditGrantService {
     if (paid !== null) {
       spent = await this.walletRepository.sumGrantSpentSince(wallet.userId, paid.countFrom);
     } else if (samePeriod) {
-      spent = wallet.periodGrantMicroUsd - wallet.grantMicroUsd;
+      // A zero grant left nothing on the wallet to count from: the ledger has what the month already used.
+      spent =
+        wallet.periodGrantMicroUsd === 0n
+          ? await this.walletRepository.sumGrantSpentSince(
+              wallet.userId,
+              new Date(`${periodKey}-01T00:00:00.000Z`),
+            )
+          : wallet.periodGrantMicroUsd - wallet.grantMicroUsd;
     }
     const unspent = allowance - (spent > 0n ? spent : 0n);
     const floor = samePeriod ? CreditGrantService.heldFromGrant(wallet) : 0n;

@@ -5922,6 +5922,19 @@ export const fr: TranslationDictionary = {
     },
   },
   billing: {
+    creditNotice: {
+      title: "Le crédit dans l'offre Free",
+      soon: "Bientôt, au début de la facturation en crédit, les images, la voix, les chansons et les modèles les plus chers demanderont du crédit acheté dans l'offre Free.",
+      dated:
+        "À partir du {date}, dans l'offre Free, les images, la voix, les chansons et les modèles les plus chers demanderont du crédit acheté.",
+      active:
+        "Dans l'offre Free, les images, la voix, les chansons et les modèles les plus chers demandent du crédit acheté.",
+      staysFree: 'Restent gratuits : la discussion de base et une courte vidéo dessinée par mois.',
+      paidPlans: 'La vidéo filmée reste réservée aux offres payantes, même avec du crédit acheté.',
+      buyLater: 'Le moment venu, vous pourrez acheter du crédit sur la page Mon offre.',
+      buyNow: 'Vous pouvez acheter du crédit sur la page Mon offre.',
+      buyLink: 'Ouvrir Mon offre',
+    },
     credit: {
       faceValueNote:
         'Le crédit acheté est ajouté à sa valeur nominale : payez {price}, recevez {price} de crédit.',

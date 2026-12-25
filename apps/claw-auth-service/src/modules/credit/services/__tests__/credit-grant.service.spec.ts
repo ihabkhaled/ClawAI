@@ -26,7 +26,7 @@ function wallet(overrides: Partial<UserCreditWallet> = {}): UserCreditWallet {
 
 describe('CreditGrantService — mid-period plan changes', () => {
   const wallets = { ensure: vi.fn(), applyPeriodRoll: vi.fn() };
-  const walletRepository = { findStalePeriodWallets: vi.fn() };
+  const walletRepository = { findStalePeriodWallets: vi.fn(), sumGrantSpentSince: vi.fn() };
   const plans = { findEffectiveForUser: vi.fn(), findDefault: vi.fn(), findPaidWindow: vi.fn() };
   const planBilling = { findActivePrice: vi.fn() };
   const events = { publishGrantRenewed: vi.fn() };
@@ -180,6 +180,22 @@ describe('CreditGrantService — mid-period plan changes', () => {
 
     await expect(makeService().renewStalePeriods()).resolves.toBe(1);
     expect(events.publishGrantRenewed).toHaveBeenCalledTimes(1);
+  });
+
+  it('grants what is left of the month to a plan that returns after a zero grant', async () => {
+    wallets.ensure.mockResolvedValue(wallet({ grantMicroUsd: 0n, periodGrantMicroUsd: 0n }));
+    planBilling.findActivePrice.mockResolvedValue({ amountMinor: 1_000 });
+    walletRepository.sumGrantSpentSince.mockResolvedValue(1_000_000n);
+
+    await makeService().ensureCurrentPeriod('u1');
+
+    expect(walletRepository.sumGrantSpentSince).toHaveBeenCalledWith(
+      'u1',
+      new Date(`${currentGrantPeriodKey(new Date())}-01T00:00:00.000Z`),
+    );
+    expect(wallets.applyPeriodRoll).toHaveBeenCalledWith(
+      expect.objectContaining({ newGrantMicroUsd: 2_000_000n, periodGrantMicroUsd: 3_000_000n }),
+    );
   });
 
   it('does NOT roll on an upgrade — that would mint a second full allowance', async () => {

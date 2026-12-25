@@ -5859,6 +5859,19 @@ export const pt: TranslationDictionary = {
     },
   },
   billing: {
+    creditNotice: {
+      title: 'Crédito no plano Free',
+      soon: 'Em breve, com o início da cobrança de crédito, no plano Free imagens, voz, músicas e os modelos mais caros vão exigir crédito comprado.',
+      dated:
+        'A partir de {date}, no plano Free, imagens, voz, músicas e os modelos mais caros vão exigir crédito comprado.',
+      active:
+        'No plano Free, imagens, voz, músicas e os modelos mais caros exigem crédito comprado.',
+      staysFree: 'Continuam grátis o chat básico e um vídeo desenhado curto por mês.',
+      paidPlans: 'Vídeo filmado continua exclusivo dos planos pagos, mesmo com crédito comprado.',
+      buyLater: 'Quando começar, você poderá comprar crédito na página Meu plano.',
+      buyNow: 'Você pode comprar crédito na página Meu plano.',
+      buyLink: 'Abrir Meu plano',
+    },
     credit: {
       faceValueNote:
         'O crédito comprado é adicionado pelo valor de face: pague {price} e receba {price} de crédito.',

@@ -7,6 +7,7 @@ import { useBillingUsage } from '@/hooks/billing/use-billing-usage';
 import { useBillingViewState } from '@/hooks/billing/use-billing-view-state';
 import { useCancelSubscription } from '@/hooks/billing/use-cancel-subscription';
 import { useCurrentSubscription } from '@/hooks/billing/use-current-subscription';
+import { useFreeCreditNotice } from '@/hooks/billing/use-free-credit-notice';
 import { usePaymentMethods } from '@/hooks/billing/use-payment-methods';
 import { usePlanChange } from '@/hooks/billing/use-plan-change';
 import { useStartCheckout } from '@/hooks/billing/use-start-checkout';
@@ -43,6 +44,10 @@ export function useBillingPage(): UseBillingPageReturn {
       ? null
       : resolveAssignedPlan(subscription.subscription, entitlements?.plan ?? null, plans.plans);
   const { closePlanChange, setIsCancelOpen, setIsEndNowOpen } = view;
+  const freeCreditNotice = useFreeCreditNotice({
+    planSlug: entitlements?.plan?.slug ?? null,
+    wallet: credit.wallet.wallet,
+  });
 
   useEffect(() => {
     const first = gateways.gateways[0];
@@ -124,6 +129,7 @@ export function useBillingPage(): UseBillingPageReturn {
     cancellation,
     view,
     credit,
+    freeCreditNotice,
     selectPlan,
     confirmPlanSelection,
     t,

@@ -199,7 +199,8 @@ paid model, rule 1 applies to it like anything else.
     estimate plus the text produced), one that never left is released as `CANCELLED`, and a lane deadline with no text
     shown is released as `TIMEOUT` ([ADR-291](../docs/13-adr/adr-291-a-stopped-or-timed-out-call-bills-only-what-the-provider-had.md)).
 
-21. **Credit unlocks image and video generation; nothing else.** `hasPaygCredit`
+21. **Credit unlocks `allowImageGeneration` media (pictures, sound, drawn video), never filmed video; nothing else.**
+    A filmed clip needs a paid plan, with or without credit (image-service enforces it). `hasPaygCredit`
     (auth-service entitlements: metering on and `availableMicroUsd > 0`) makes
     `hasPlanFeature` true for the features in `CREDIT_UNLOCKABLE_FEATURES`, today only
     `allowImageGeneration`. Never add a second balance check at the gate: the PAYG
