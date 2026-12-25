@@ -3108,6 +3108,8 @@ from chat" and "Unconfirmed settles". When you change code here:
 - Research off (`NONE` or absent) means nothing searches, and a connected-app turn gets no automatic search and no vendor search. Ask `utilities/turn-web-search.utility.ts`; never read `researchRequested` alone. It reads the research choice on the USER message, so a surface that
   offers vendor tools must store it (Compare does) and mark `ownSearchRan` when its shared research searched.
 - Only `resolveExecutionOptions` sets `vendorToolsOffer: true`. Labs, deep research, the coding agent and local-only turns never send one.
+- A vendor fee is held as money (`toolCostMicroUsd`, from `vendorToolsHoldMicroUsd`), never as prompt tokens; only result text is tokens.
+  Settlement sends the fee through `searchCalls` / `codeRuns` only, never also as money.
 - A tool with no price row is not sent. A rate of 0 is a known zero; null means no price.
 - Count vendor runs from the vendor's own report, as `searchCalls` and `codeRuns`, never inside `toolCalls`.
 - What a vendor fetched is outside text: keep `outsideTextUsed`, or the next turn could write without asking.

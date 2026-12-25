@@ -6,7 +6,9 @@ import type {
 import type { ExecutionOptions } from '../../types/execution-options.types';
 import {
   buildVendorToolsTurn,
+  heldVendorToolCost,
   pickVendorToolsTurn,
+  vendorToolsHoldMicroUsd,
   vendorToolsHoldTokens,
 } from '../vendor-tools-turn.utility';
 
@@ -43,26 +45,41 @@ const SEARCH = allowed(VendorToolKind.WEB_SEARCH, 3, 10_000);
 const CODE = allowed(VendorToolKind.CODE_EXECUTION, 2, 5_000);
 
 describe('vendorToolsHoldTokens', () => {
-  it('turns each use into tokens at the input rate and adds its results', () => {
-    // 30_000 micro-USD at 3_000_000 per million tokens = 10_000 tokens, plus 3 x 6000.
-    expect(vendorToolsHoldTokens([SEARCH], SETTINGS, 3_000_000, false)).toBe(28_000);
+  it('counts the results of each use, never the fee', () => {
+    expect(vendorToolsHoldTokens([SEARCH], SETTINGS, false)).toBe(18_000);
+    expect(vendorToolsHoldTokens([SEARCH, CODE], SETTINGS, false)).toBe(30_000);
   });
 
   it('adds the page a fetch may read when fetch rides with the search', () => {
-    expect(vendorToolsHoldTokens([SEARCH], SETTINGS, 3_000_000, true)).toBe(58_000);
+    expect(vendorToolsHoldTokens([SEARCH], SETTINGS, true)).toBe(48_000);
+  });
+});
+
+describe('the vendor fees of a turn', () => {
+  it('adds the most every allowed tool may cost, as money', () => {
+    expect(vendorToolsHoldMicroUsd([SEARCH, CODE])).toBe(40_000);
+    const turn = buildVendorToolsTurn({
+      settings: SETTINGS,
+      nativeAnthropicBody: true,
+      provider: 'OPENAI',
+      allowed: [SEARCH, CODE],
+    });
+    expect(turn?.vendorToolsHoldMicroUsd).toBe(40_000);
   });
 
-  it('rounds up so the hold is never short', () => {
-    expect(
-      vendorToolsHoldTokens([allowed(VendorToolKind.WEB_SEARCH, 1, 1)], SETTINGS, 3_000_000, false),
-    ).toBe(6_001);
+  it('goes to the reserve input only when there is one', () => {
+    const options = { fastPathEnabled: false, applyShortResponseConstraint: false };
+    expect(heldVendorToolCost(undefined)).toEqual({});
+    expect(heldVendorToolCost({ ...options, vendorToolsHoldMicroUsd: 0 })).toEqual({});
+    expect(heldVendorToolCost({ ...options, vendorToolsHoldMicroUsd: 30_000 })).toEqual({
+      toolCostMicroUsd: 30_000,
+    });
   });
 });
 
 describe('buildVendorToolsTurn', () => {
   const base = {
     settings: SETTINGS,
-    inputPerMillionMicroUsd: 3_000_000,
     nativeAnthropicBody: true,
   };
 
@@ -79,7 +96,7 @@ describe('buildVendorToolsTurn', () => {
     });
     expect(turn?.anthropicVendorTools?.codeExecution).toBeUndefined();
     expect(turn?.anthropicVendorTools?.holdTokensPerUse).toBe(0);
-    expect(turn?.vendorToolsHoldTokens).toBe(58_000);
+    expect(turn?.vendorToolsHoldTokens).toBe(48_000);
   });
 
   it('puts Claude code on the native body, and carries that it is free next to a search', () => {
@@ -96,8 +113,9 @@ describe('buildVendorToolsTurn', () => {
     });
     expect(turn?.anthropicVendorTools?.codeExecution).toBe(true);
     expect(turn?.vendorToolsPlan?.codeBilling).toBe(VendorToolBilling.FREE_WITH_SEARCH);
-    // Search: 30_000 micro-USD = 10_000 tokens, 3 x 6000 results, 3 x 10000 fetched page; free code: 2 x 6000 results.
-    expect(turn?.vendorToolsHoldTokens).toBe(10_000 + 18_000 + 30_000 + 12_000);
+    // 3 x 6000 search results, 3 x 10000 fetched page; free code: 2 x 6000 results and no fee.
+    expect(turn?.vendorToolsHoldTokens).toBe(18_000 + 30_000 + 12_000);
+    expect(turn?.vendorToolsHoldMicroUsd).toBe(30_000);
   });
 
   it('sends no Claude tool when the call is not on the native body', () => {
@@ -142,7 +160,7 @@ describe('buildVendorToolsTurn', () => {
     });
     expect(both?.vendorToolsPlan?.codeMax).toBe(2);
     expect(both?.vendorToolsHoldTokens).toBe(
-      vendorToolsHoldTokens([SEARCH, CODE], SETTINGS, 3_000_000, false),
+      vendorToolsHoldTokens([SEARCH, CODE], SETTINGS, false),
     );
     const codeOnly = buildVendorToolsTurn({ ...base, provider: 'GEMINI', allowed: [CODE] });
     expect(codeOnly?.geminiServerTools).toEqual({
@@ -168,8 +186,7 @@ describe('pickVendorToolsTurn', () => {
       vendorToolsOffer: true,
     };
     expect(pickVendorToolsTurn(options)).toBeUndefined();
-    expect(pickVendorToolsTurn({ ...options, vendorToolsHoldTokens: 5 })).toEqual({
-      vendorToolsHoldTokens: 5,
-    });
+    const held = { vendorToolsHoldTokens: 5, vendorToolsHoldMicroUsd: 7 };
+    expect(pickVendorToolsTurn({ ...options, ...held })).toEqual(held);
   });
 });

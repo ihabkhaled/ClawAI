@@ -11,6 +11,7 @@ export type VendorToolsTurn = Pick<
   | 'vendorServerTools'
   | 'geminiServerTools'
   | 'vendorToolsHoldTokens'
+  | 'vendorToolsHoldMicroUsd'
   | 'vendorToolsPlan'
 >;
 
@@ -20,6 +21,4 @@ export interface VendorToolsTurnInput {
   nativeAnthropicBody: boolean;
   allowed: ReadonlyArray<VendorToolAllowed>;
   settings: VendorToolSettings;
-  /** Micro-USD per million input tokens of the model; the hold turns a tool's price into tokens with it. */
-  inputPerMillionMicroUsd: number;
 }

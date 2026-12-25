@@ -2698,8 +2698,13 @@ and the agent continuation share it (`utilities/plan-input-room.utility.ts`).
 - The own message is never cut to meet the plan. If it and the fixed text alone do not fit, nothing is applied and
   auth-service refuses as before. A limit of 0 is refused as before. The model's own window still protects itself: a
   typed message too long for it is shortened with a notice, as before (long-input reading covers files only).
+- A vendor tool that is left out is only logged (`withinPlanInput: ... off`); the user is not told.
 - No limit: administrators, local providers, a plan with none, or unreadable entitlements (auth-service still enforces).
   A call paid from the user's credit cannot be told apart here (auth decides per connector), so its prompt is sized too.
+- Before (live on 1.336.0): the credit hold counted a vendor tool's fee as prompt tokens, so OpenAI's 30,000 micro-USD
+  code container was 150,000 tokens on a 200,000 micro-USD-per-million model, over Pro's 128,000 by itself. Now the fee
+  is held as money (`toolCostMicroUsd`) and only the tool's result text counts against the limit, so such a plan gets
+  code execution back when the money allows it. `VendorToolsManager` still leaves out a tool whose results do not fit.
 - Not covered: a fallback from a local model to a cloud one keeps the unlimited prompt. Evidence added after assembly
   (Compare research, search-first) is not taken back out of history.
 
@@ -2741,8 +2746,9 @@ the money goes through the same hold and settle as the model call. Files: `modul
   runs, and the container size `memory_limit: "1g"` is named in the request), or free (Claude when its web search or fetch,
   20260209 or later, rides in the same request: held 0, settled 0). `VendorToolBilling` is carried in `vendorToolsPlan.codeBilling`
   and remembered per hold (`codeBillingByHold`) so `finalizePaygHold` counts the vendor's report that way.
-- **Hold and settle.** `reservePaygHold` adds `vendorToolsHoldTokens` (price x max uses, converted to prompt tokens at the model's
-  input rate, plus result tokens) to the prompt side; `finalizePaygHold` sends `searchCalls` and `codeRuns` (never inside
+- **Hold and settle.** `reservePaygHold` adds `vendorToolsHoldTokens` (the result text the uses may add) to the prompt
+  side and sends the fees (price x max uses, searches and code runs together) as money in `toolCostMicroUsd`; auth holds
+  model cost plus fees, so a full-length answer with two searches keeps both fees. `finalizePaygHold` sends no tool money, only `searchCalls` and `codeRuns` (never inside
   `toolCalls`, which stays plugin function turns) from the vendor's real report (Claude `server_tool_use`, OpenAI/Grok `server_tool_usage`, Gemini grounding evidence). Compare lanes size the
   caller-supplied lane hold the same way (`reserveCompareLane`).
 - **Vendor refuses a tool.** HTTP 400/403/404/422 naming a vendor tool = `ProviderVendorToolRejectedException`; the one retry

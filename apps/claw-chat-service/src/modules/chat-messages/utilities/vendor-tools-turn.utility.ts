@@ -3,30 +3,21 @@ import type {
   VendorToolAllowed,
   VendorToolSettings,
 } from '../../vendor-tools/types/vendor-tool.types';
-import { MICRO_USD_PER_MILLION_TOKENS } from '../constants/vendor-tools-turn.constants';
 import type { ExecutionOptions } from '../types/execution-options.types';
 import type { VendorToolsTurn, VendorToolsTurnInput } from '../types/vendor-tools-turn.types';
 import { vendorOfProvider } from './vendor-server-tools.utility';
 
-// The extra prompt tokens that hold `microUsd` at the model's input price. Rounded up: a hold is never short.
-function priceAsTokens(microUsd: number, inputPerMillionMicroUsd: number): number {
-  return Math.ceil((microUsd * MICRO_USD_PER_MILLION_TOKENS) / inputPerMillionMicroUsd);
-}
-
 /**
- * The tokens the credit hold adds for the tool uses a turn may make: each allowed use at its price (as input tokens
- * at the model's own input rate) plus the result text it may put in the prompt. The reservation has no field for tool
- * money, so the price rides as prompt tokens; the settlement is exact because the real count is sent at the end.
+ * The prompt tokens the credit hold adds for the tool uses a turn may make: the result text each use may put in the
+ * prompt. The fees are never tokens: they are held as money (`vendorToolsHoldMicroUsd`).
  */
 export function vendorToolsHoldTokens(
   allowed: ReadonlyArray<VendorToolAllowed>,
   settings: VendorToolSettings,
-  inputPerMillionMicroUsd: number,
   includesFetch: boolean,
 ): number {
   let tokens = 0;
   for (const tool of allowed) {
-    tokens += priceAsTokens(tool.holdMicroUsd, inputPerMillionMicroUsd);
     tokens += tool.maxUses * settings.resultTokensPerUse;
     if (includesFetch && tool.kind === VendorToolKind.WEB_SEARCH) {
       tokens += tool.maxUses * settings.webFetchMaxContentTokens;
@@ -35,12 +26,18 @@ export function vendorToolsHoldTokens(
   return tokens;
 }
 
+/** The vendor's fees for the most uses a turn may make, searches and code runs together, in micro-USD. */
+export function vendorToolsHoldMicroUsd(allowed: ReadonlyArray<VendorToolAllowed>): number {
+  return allowed.reduce((sum, tool) => sum + tool.holdMicroUsd, 0);
+}
+
 /** Which fields carry the allowed tools for this provider; undefined when the provider cannot carry them now. */
 export function buildVendorToolsTurn(input: VendorToolsTurnInput): VendorToolsTurn | undefined {
   const search = input.allowed.find((tool) => tool.kind === VendorToolKind.WEB_SEARCH);
   const code = input.allowed.find((tool) => tool.kind === VendorToolKind.CODE_EXECUTION);
   if (search === undefined && code === undefined) return undefined;
   const provider = input.provider.trim().toUpperCase();
+  const holdMicroUsd = vendorToolsHoldMicroUsd(input.allowed);
   const plan = {
     searchMax: search?.maxUses ?? 0,
     codeMax: code?.maxUses ?? 0,
@@ -69,18 +66,13 @@ export function buildVendorToolsTurn(input: VendorToolsTurnInput): VendorToolsTu
       vendorToolsHoldTokens: vendorToolsHoldTokens(
         input.allowed,
         input.settings,
-        input.inputPerMillionMicroUsd,
         search !== undefined,
       ),
+      vendorToolsHoldMicroUsd: holdMicroUsd,
       vendorToolsPlan: plan,
     };
   }
-  const holdTokens = vendorToolsHoldTokens(
-    input.allowed,
-    input.settings,
-    input.inputPerMillionMicroUsd,
-    false,
-  );
+  const holdTokens = vendorToolsHoldTokens(input.allowed, input.settings, false);
   const vendor = vendorOfProvider(provider);
   if (vendor !== undefined) {
     return {
@@ -92,6 +84,7 @@ export function buildVendorToolsTurn(input: VendorToolsTurnInput): VendorToolsTu
         },
       },
       vendorToolsHoldTokens: holdTokens,
+      vendorToolsHoldMicroUsd: holdMicroUsd,
       vendorToolsPlan: plan,
     };
   }
@@ -105,6 +98,7 @@ export function buildVendorToolsTurn(input: VendorToolsTurnInput): VendorToolsTu
         codeExecution: code !== undefined,
       },
       vendorToolsHoldTokens: holdTokens,
+      vendorToolsHoldMicroUsd: holdMicroUsd,
       vendorToolsPlan: plan,
     };
   }
@@ -114,6 +108,17 @@ export function buildVendorToolsTurn(input: VendorToolsTurnInput): VendorToolsTu
 /** The extra prompt tokens a call's vendor tools add to its hold; 0 when it carries none. */
 export function heldVendorToolTokens(options: ExecutionOptions | undefined): number {
   return options?.vendorToolsHoldTokens ?? 0;
+}
+
+/**
+ * The fee a call's vendor tools add to its hold, as the reserve input's field; empty when it carries none.
+ * The settlement sends none: `searchCalls` and `codeRuns` price every fee, and one fee never goes both ways.
+ */
+export function heldVendorToolCost(options: ExecutionOptions | undefined): {
+  toolCostMicroUsd?: number;
+} {
+  const cost = options?.vendorToolsHoldMicroUsd ?? 0;
+  return cost > 0 ? { toolCostMicroUsd: cost } : {};
 }
 
 /** The vendor-tool fields of a call's options, or undefined when the call carries none. */
@@ -134,6 +139,9 @@ export function pickVendorToolsTurn(
     ...(options.vendorToolsHoldTokens === undefined
       ? {}
       : { vendorToolsHoldTokens: options.vendorToolsHoldTokens }),
+    ...(options.vendorToolsHoldMicroUsd === undefined
+      ? {}
+      : { vendorToolsHoldMicroUsd: options.vendorToolsHoldMicroUsd }),
     ...(options.vendorToolsPlan === undefined ? {} : { vendorToolsPlan: options.vendorToolsPlan }),
   };
   return Object.keys(turn).length === 0 ? undefined : turn;

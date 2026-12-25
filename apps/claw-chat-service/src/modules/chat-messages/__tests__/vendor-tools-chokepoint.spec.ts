@@ -1,4 +1,5 @@
 import { type Mock, vi } from 'vitest';
+import type { PaygReserveInput } from '@claw/shared-entitlements';
 import { PaygSurface } from '@claw/shared-types';
 
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
@@ -218,14 +219,29 @@ describe('vendor tools at the chokepoint', () => {
     expect(JSON.stringify(sent?.['tools'])).toContain('web_search');
     // The row has no code-run rate, so no code tool goes out.
     expect(JSON.stringify(sent?.['tools'])).not.toContain('code_interpreter');
-    // 3 searches x 5_000 micro-USD at 3_000_000 per million tokens = 5_000 tokens, plus 3 x 6000 result tokens.
-    const reserved = access.reserveCredit.mock.calls[0]?.[0] as { promptTokens: number };
-    expect(reserved.promptTokens).toBeGreaterThanOrEqual(23_000);
+    // 3 searches x 5_000 micro-USD held as money; their 3 x 6000 result tokens are prompt.
+    const reserved = access.reserveCredit.mock.calls[0]?.[0] as PaygReserveInput;
+    expect(reserved.toolCostMicroUsd).toBe(15_000);
+    expect(reserved.promptTokens).toBeGreaterThanOrEqual(18_000);
+    expect(reserved.promptTokens).toBeLessThan(23_000);
+    // The settlement prices the fee through the counts alone: one fee never goes both ways.
+    expect(access.finalizeCredit.mock.calls[0]?.[2]).not.toHaveProperty('toolCostMicroUsd');
     expect(access.finalizeCredit).toHaveBeenCalledTimes(1);
     expect(access.finalizeCredit.mock.calls[0]?.[2]).toMatchObject({ searchCalls: 1 });
     expect(response.vendorToolUsage?.sources).toEqual([
       { url: 'https://news.example/a', title: 'News' },
     ]);
+  });
+
+  // `heldVendorToolCost` has one caller, the hold in chat-execution.manager.ts. Lose that line and a vendor's fee
+  // is charged neither as tokens nor as money.
+  it('never takes a hold that leaves the vendor fee out of the money', async () => {
+    const access = createFakePaygAccessControl();
+    withEntitlements(access);
+
+    await run(build(access), OFFER);
+
+    expect(access.reserveCredit.mock.calls[0]?.[0]).toMatchObject({ toolCostMicroUsd: 15_000 });
   });
 
   it('sends code with its own rate and settles it as code runs, apart from tool calls', async () => {
@@ -254,9 +270,10 @@ describe('vendor tools at the chokepoint', () => {
     await run(build(access), OFFER);
 
     expect(JSON.stringify(bodiesSent()[0]?.['tools'])).toContain('code_interpreter');
-    // The hold also covers 2 runs x 5_000 micro-USD (3_333 tokens) and 2 x 6000 result tokens more than search alone.
-    const reserved = access.reserveCredit.mock.calls[0]?.[0] as { promptTokens: number };
-    expect(reserved.promptTokens).toBeGreaterThanOrEqual(23_000 + 3_333 + 12_000);
+    // Both fees as money (3 searches and 2 code runs x 5_000), and 2 x 6000 result tokens more than search alone.
+    const reserved = access.reserveCredit.mock.calls[0]?.[0] as PaygReserveInput;
+    expect(reserved.toolCostMicroUsd).toBe(25_000);
+    expect(reserved.promptTokens).toBeGreaterThanOrEqual(30_000);
     const settled = access.finalizeCredit.mock.calls[0]?.[2] as Record<string, number>;
     expect(settled).toMatchObject({ searchCalls: 1, codeRuns: 1, toolCalls: 0 });
   });
@@ -424,8 +441,9 @@ describe('vendor tools at the chokepoint', () => {
       context: context({ platformSurface: ChatSurface.COMPARE }),
       requestId: 'group-1:lane:0',
     });
-    const reserved = access.reserveCredit.mock.calls[0]?.[0] as { promptTokens: number };
-    expect(reserved.promptTokens).toBeGreaterThanOrEqual(23_000);
+    const reserved = access.reserveCredit.mock.calls[0]?.[0] as PaygReserveInput;
+    expect(reserved.toolCostMicroUsd).toBe(15_000);
+    expect(reserved.promptTokens).toBeGreaterThanOrEqual(18_000);
 
     await manager.callProvider(
       'GROK',

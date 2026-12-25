@@ -5,7 +5,7 @@ import { PaygSurface } from '@claw/shared-types';
 
 import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
 import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
-import { VendorToolKind } from '../../vendor-tools/enums/vendor-tool.enums';
+import { VendorToolBilling, VendorToolKind } from '../../vendor-tools/enums/vendor-tool.enums';
 import type {
   VendorToolAllowed,
   VendorToolRates,
@@ -26,7 +26,12 @@ import {
   turnAlreadySearched,
   turnWebSearchOff,
 } from '../utilities/turn-web-search.utility';
-import { buildVendorToolsTurn } from '../utilities/vendor-tools-turn.utility';
+import {
+  buildVendorToolsTurn,
+  vendorToolsHoldTokens,
+} from '../utilities/vendor-tools-turn.utility';
+import { contextPromptTokens } from '../utilities/plan-input-room.utility';
+import { OUTPUT_BOUNDS_SAFETY_MARGIN } from '../constants/output-token-bounds.constants';
 import { walletCovers } from '../utilities/vendor-wallet.utility';
 import { currentLocalOnlyTurn } from '../utilities/local-only-turn.utility';
 import { normalizePaygProvider } from '../utilities/payg-metering.utility';
@@ -106,15 +111,55 @@ export class VendorToolsManager {
     if (inputRate === null || inputRate <= 0) return undefined;
     const plan = entitlements.plan;
     const paidPlan = plan !== null && plan.slug !== PLAN_SLUG_FREE && !plan.isTrialExpired;
-    const allowed = this.allowedTools(input, settings, paidPlan, priceRow.rates);
+    const offered = this.allowedTools(input, settings, paidPlan, priceRow.rates);
+    const allowed = await this.withinPlanInput(input, offered, settings);
     if (allowed.length === 0 || !walletCovers(entitlements, allowed)) return undefined;
     return buildVendorToolsTurn({
       provider: input.provider,
       nativeAnthropicBody: input.options?.anthropicPromptCache === true,
       allowed,
       settings,
-      inputPerMillionMicroUsd: inputRate,
     });
+  }
+
+  /**
+   * A tool's results count as prompt tokens in the hold, and auth-service compares those with the plan's per-call
+   * input limit (its fee is money and does not count). A tool is optional, so one that does not fit is left out instead of the whole call being refused.
+   */
+  private async withinPlanInput(
+    input: VendorToolsApplyInput,
+    offered: VendorToolAllowed[],
+    settings: VendorToolSettings,
+  ): Promise<VendorToolAllowed[]> {
+    const limit = offered.length === 0 ? null : await this.planInputLimit(input);
+    if (limit === null) return offered;
+    const room = limit - OUTPUT_BOUNDS_SAFETY_MARGIN - contextPromptTokens(input.context);
+    // Anthropic's fetch rides with its search and is held with it.
+    const includesFetch = input.provider.trim().toUpperCase() === 'ANTHROPIC';
+    const kept: VendorToolAllowed[] = [];
+    for (const tool of offered) {
+      const next = [...kept, tool];
+      const searches = next.some((entry) => entry.kind === VendorToolKind.WEB_SEARCH);
+      // Code is free only next to a search: with the search left out, the free code goes too.
+      const unpaid = tool.billing === VendorToolBilling.FREE_WITH_SEARCH && !searches;
+      if (!unpaid && vendorToolsHoldTokens(next, settings, includesFetch && searches) <= room) {
+        kept.push(tool);
+      } else {
+        this.logger.log(
+          `withinPlanInput: ${input.provider}/${input.model} ${tool.kind} off - over the plan input limit`,
+        );
+      }
+    }
+    return kept;
+  }
+
+  // Unreadable is no limit, as for the prompt budget: auth-service still enforces it.
+  private async planInputLimit(input: VendorToolsApplyInput): Promise<number | null> {
+    try {
+      return await this.accessControl.agentInputTokenLimit(input.context.userId, input.provider);
+    } catch {
+      return null;
+    }
   }
 
   // The pure policy, once per tool kind; the reason a tool is off goes to the debug log.

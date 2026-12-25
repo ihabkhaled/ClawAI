@@ -25,7 +25,11 @@ import { billedCodeRuns } from '../../vendor-tools/utilities/vendor-tool-price.u
 import { vendorToolReportOf } from '../../vendor-tools/utilities/vendor-tool-report.utility';
 import type { PaygHoldArgs, VendorFinalizeCalls } from '../types/vendor-tools-apply.types';
 import type { VendorToolsTurn } from '../types/vendor-tools-turn.types';
-import { heldVendorToolTokens, pickVendorToolsTurn } from '../utilities/vendor-tools-turn.utility';
+import {
+  heldVendorToolCost,
+  heldVendorToolTokens,
+  pickVendorToolsTurn,
+} from '../utilities/vendor-tools-turn.utility';
 import { VendorToolsManager } from './vendor-tools.manager';
 import { ModelAuthorizationDenialReason } from '../enums/model-authorization-denial-reason.enum';
 import { ModelAuthorizationMetricsService } from '../services/model-authorization-metrics.service';
@@ -1917,7 +1921,8 @@ export class ChatExecutionManager implements OnModuleInit {
           model: args.model,
           surface: args.paygCall?.surface ?? paygSurfaceForTokenContext(args.ledgerContext),
           workflow: args.paygCall?.workflow ?? paygWorkflowForTokenContext(args.ledgerContext),
-          // The vendor tools' price and results ride as prompt: the reservation has no field for tool money.
+          // The vendor tools' results are prompt; their fees are held as money, never as tokens.
+          ...heldVendorToolCost(args.executionOptions),
           promptTokens: textAndCatalogTokens + heldVendorToolTokens(args.executionOptions),
           cachedPromptTokens: 0,
           // Native audio is held at the model's audio rate when it has one.

@@ -84,8 +84,10 @@ export type ExecutionOptions = {
   vendorToolsOffer?: boolean;
   // Set once a vendor refused a tool: the retry carries none, so the answer is never lost to a tool.
   vendorToolsOff?: boolean;
-  // Input tokens the credit hold adds for the tool uses this turn may run (their price and their results).
+  // Input tokens the credit hold adds for the results of the tool uses this turn may run.
   vendorToolsHoldTokens?: number;
+  // The vendor's fees for those uses, held as money beside the tokens.
+  vendorToolsHoldMicroUsd?: number;
   // What was allowed, so the reply reader and the sources step know the caps.
   vendorToolsPlan?: VendorToolsPlan;
 };
