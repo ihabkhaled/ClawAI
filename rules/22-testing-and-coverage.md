@@ -87,7 +87,8 @@ qa/test-memory-service.sh   # auth → endpoints → psql verify → log scan �
   sharing gained nothing): a worker runs many spec files, and `isolation-hygiene.setup.mjs` puts environment, globals, timers, mocks and modules back after each.
   The frontend uses the same file and also gives every spec file a new jsdom window (`tests/jsdom-environment.ts`).
   A spec that passes alone and fails in the suite leaks something else: fix the leak or the hygiene file, never
-  the assertion. After a change to the shared setup, prove each suite unchanged with
+  the assertion. The hygiene file does not stop real timers: an object that repeats work later (a credit meter, a retry
+  queue, a poller) is stopped by the spec that made it, as `testPaygMeter` in claw-live-service does. After a change to the shared setup, prove each suite unchanged with
   `node tools/vitest/verify-suite.mjs --ws=<dir> --ref=<commit before>`.
 - **Tests** — `tools/__tests__/ci-gates.test.mjs`.
 - **Review checklist** — the batch's `docs/qa-evidence/` record (rules/60) carries

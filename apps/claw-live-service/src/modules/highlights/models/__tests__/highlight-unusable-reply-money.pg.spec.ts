@@ -1,7 +1,6 @@
 import 'reflect-metadata';
 
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PaygMeter } from '@claw/shared-entitlements';
 import { ModelCostClass } from '@claw/shared-types';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
@@ -17,6 +16,7 @@ import { HighlightSpendManager } from '../../billing/managers/highlight-spend.ma
 import { HighlightSpendRepository } from '../../billing/repositories/highlight-spend.repository';
 import { HighlightChargeService } from '../../billing/services/highlight-charge.service';
 import { highlightCallMaxMicroUsd } from '../../billing/utilities/highlight-call-cost.utility';
+import { testPaygMeter } from '../../../billing/__tests__/helpers/test-payg-meter.helper';
 import type { HighlightPickedModelRequest } from '../../contracts/types/highlight-model.types';
 import type { HighlightModelRate } from '../../contracts/types/highlight-pricing.types';
 import { seedJob } from '../../engine/__tests__/support/highlight-engine-world';
@@ -76,7 +76,7 @@ function replica(): {
 } {
   const db = prisma as never;
   const spendRepository = new HighlightSpendRepository(db);
-  const meter = new PaygMeter({ authServiceUrl: 'http://auth.test', interServiceToken: 't' });
+  const meter = testPaygMeter();
   const recovery = new HighlightSpendRecoveryManager(spendRepository, meter);
   const spend = new HighlightSpendManager(spendRepository, recovery);
   const billing = new HighlightChargeService(

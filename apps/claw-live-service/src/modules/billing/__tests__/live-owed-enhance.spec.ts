@@ -3,7 +3,6 @@
 // Enhance service, repository and chat client, the owed-charge collector and PaygMeter run here;
 // chat's route, auth's credit routes and the database are fakes.
 
-import { PaygMeter } from '@claw/shared-entitlements';
 import { PaygSurface } from '@claw/shared-types';
 import { httpRequest } from '@claw/shared-utilities';
 
@@ -17,6 +16,7 @@ import { LiveBillingRepository } from '../repositories/live-billing.repository';
 import { LiveOwedChargeRepository } from '../repositories/live-owed-charge.repository';
 import { LiveOwedCollectorService } from '../services/live-owed-collector.service';
 import { FakeLiveMoneyDb } from './support/fake-live-money-db';
+import { testPaygMeter } from './helpers/test-payg-meter.helper';
 
 vi.mock('../../../app/config/app.config', () => ({
   AppConfig: {
@@ -72,7 +72,7 @@ function world() {
   const sent: Array<Record<string, unknown>> = [];
   vi.stubGlobal('fetch', tokenPriced(auth, sent));
   const prisma = db.asPrisma();
-  const meter = new PaygMeter({ authServiceUrl: 'http://auth.test', interServiceToken: 'token' });
+  const meter = testPaygMeter();
   const chat = { disclosesCost: false };
   // chat-service `generate`: hold, answer, finalize; the cost only when it settled and is shown.
   vi.mocked(httpRequest).mockImplementation(async (options) => {

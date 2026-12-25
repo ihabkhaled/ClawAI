@@ -1,6 +1,7 @@
-import { PaygMeter } from '@claw/shared-entitlements';
+import type { PaygMeter } from '@claw/shared-entitlements';
 
 import { HighlightChargeKind } from '../../../../../generated/prisma';
+import { testPaygMeter } from '../../../../billing/__tests__/helpers/test-payg-meter.helper';
 import type { HighlightFixedCharge } from '../../../contracts/types/highlight-charge.types';
 import { HighlightFixedChargeManager } from '../../managers/highlight-fixed-charge.manager';
 import { HighlightFixedHoldManager } from '../../managers/highlight-fixed-hold.manager';
@@ -25,7 +26,7 @@ export function highlightBillingHarness(): {
 } {
   const db = new FakeHighlightMoneyDb();
   const auth = new FakeAuthCredit();
-  const meter = new PaygMeter({ authServiceUrl: FAKE_AUTH_URL, interServiceToken: 'token' });
+  const meter = testPaygMeter(FAKE_AUTH_URL);
   const repository = new HighlightSpendRepository(db.asPrisma());
   const recovery = new HighlightSpendRecoveryManager(repository, meter);
   const spend = new HighlightSpendManager(repository, recovery);

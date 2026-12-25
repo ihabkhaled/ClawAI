@@ -3,7 +3,6 @@
 // collect manager and PaygMeter run here over a fake auth and a fake database.
 
 import { Logger } from '@nestjs/common';
-import { PaygMeter } from '@claw/shared-entitlements';
 import { PaygSurface } from '@claw/shared-types';
 
 import { FakeAuthCredit } from '../../highlights/billing/__tests__/helpers/fake-auth-credit.helper';
@@ -11,6 +10,7 @@ import { LiveOwedCollectManager } from '../managers/live-owed-collect.manager';
 import { LiveOwedChargeRepository } from '../repositories/live-owed-charge.repository';
 import { LiveOwedCollectorService } from '../services/live-owed-collector.service';
 import { FakeLiveMoneyDb } from './support/fake-live-money-db';
+import { testPaygMeter } from './helpers/test-payg-meter.helper';
 
 vi.mock('../../../app/config/app.config', () => ({
   AppConfig: {
@@ -29,7 +29,7 @@ async function world() {
   const prisma = db.asPrisma();
   const owed = new LiveOwedChargeRepository(prisma);
   const debits = { debits: vi.fn(async () => (auth.down ? null : new Map([['owed', 0]]))) };
-  const meter = new PaygMeter({ authServiceUrl: 'http://auth.test', interServiceToken: 'token' });
+  const meter = testPaygMeter();
   const collect = new LiveOwedCollectManager(owed, {} as never, meter, debits as never);
   const collector = new LiveOwedCollectorService(owed, collect);
   await owed.add(prisma as never, {

@@ -3,7 +3,6 @@
 // run here; auth's credit routes and the database are fakes with auth's real rules (a hold is
 // reused only while open, finalize settles once, the sweeper releases after 15 minutes).
 
-import { PaygMeter } from '@claw/shared-entitlements';
 import { PaygSurface } from '@claw/shared-types';
 
 import { FeatureAccessUnavailableException } from '../../../common/errors/feature-access.exceptions';
@@ -20,6 +19,7 @@ import { BillingService } from '../services/billing.service';
 import { LiveOwedCollectorService } from '../services/live-owed-collector.service';
 import type { LiveBillableSession } from '../types/live-billing.types';
 import { FakeLiveMoneyDb } from './support/fake-live-money-db';
+import { testPaygMeter } from './helpers/test-payg-meter.helper';
 
 vi.mock('../../../app/config/app.config', () => ({
   AppConfig: {
@@ -37,7 +37,7 @@ function world(freeSecondsPerMonth = 0) {
   const prisma = db.asPrisma();
   const repository = new LiveBillingRepository(prisma);
   const owed = new LiveOwedChargeRepository(prisma);
-  const meter = new PaygMeter({ authServiceUrl: 'http://auth.test', interServiceToken: 'token' });
+  const meter = testPaygMeter();
   let failures = 0;
   const redis = {
     incr: vi.fn(async () => (failures += 1)),
