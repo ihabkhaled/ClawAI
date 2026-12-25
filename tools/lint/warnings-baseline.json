@@ -119,9 +119,6 @@
     "apps/claw-auth-service/src/modules/auth/services/email-change.service.ts": {
       "unicorn/prefer-ternary": 1
     },
-    "apps/claw-auth-service/src/modules/credit/services/__tests__/credit-topup-inbox.service.spec.ts": {
-      "sort-imports": 1
-    },
     "apps/claw-auth-service/src/modules/deployment/adapters/deployment-status-file.adapter.ts": {
       "security/detect-non-literal-fs-filename": 4
     },
@@ -132,9 +129,6 @@
       "unicorn/prefer-ternary": 2
     },
     "apps/claw-auth-service/src/modules/entitlements/__tests__/billing-entitlement.consumer.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-auth-service/src/modules/entitlements/__tests__/entitlement-inbox.service.spec.ts": {
       "sort-imports": 1
     },
     "apps/claw-auth-service/src/modules/health/services/__tests__/health.service.spec.ts": {

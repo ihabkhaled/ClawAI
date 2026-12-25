@@ -592,7 +592,7 @@ describe('CreditReservationManager', () => {
       ]);
       manager = build();
       await manager.reserve(makeInput());
-      expect(reserveArgv()).toHaveLength(21);
+      expect(reserveArgv()).toHaveLength(22);
       expect(reserveArgv()[HOLD_ARGV_INDEX]).toBe('2400');
       expect(reserveArgv()[SLOT_ARGV_INDEX]).toBe('5400');
     });
@@ -605,6 +605,38 @@ describe('CreditReservationManager', () => {
       await expect(manager.reserve(makeInput())).resolves.toMatchObject({ metered: true });
       expect(reserveArgv()[HOLD_ARGV_INDEX]).toBe('1800');
       expect(reserveArgv()[SLOT_ARGV_INDEX]).toBe('3600');
+    });
+  });
+
+  // REQ-PLAN-CREDIT-003: a paid month may start in one calendar month and end in the next.
+  describe('a hold inside a paid month', () => {
+    const START = new Date('2026-08-30T09:00:00.000Z');
+    const TEN_DAYS = 10 * 86_400;
+
+    const reserveWith = async (paidPeriodStartAt: Date | null): Promise<string[]> => {
+      const wallet = makeWallet({
+        paidPeriodStartAt,
+        grantResetsAt: new Date(Date.now() + 40 * 86_400_000),
+      });
+      grants.ensureCurrentPeriod.mockResolvedValue({ wallet, availableMicroUsd: 50_000n });
+      wallets['applyHold'].mockResolvedValue(wallet);
+      await manager.reserve(makeInput());
+      const call = client.eval.mock.calls.find((c: unknown[]) => c[0] === RESERVE_QUOTA_LUA);
+      return (call as unknown[]).slice(2) as string[];
+    };
+    const storedPeriod = (): unknown => usage['createReservation'].mock.calls[0]?.[0];
+
+    it('counts the plan credit hold against the paid month until that month ends', async () => {
+      const sent = await reserveWith(START);
+      expect(sent.some((value) => value.includes(START.toISOString()))).toBe(true);
+      expect(Number(sent.at(-1))).toBeGreaterThan(TEN_DAYS * 3);
+      expect(storedPeriod()).toMatchObject({ input: { billingPeriodKey: START.toISOString() } });
+    });
+
+    it('keeps the calendar month for a user with no paid month', async () => {
+      const sent = await reserveWith(null);
+      expect(sent.some((value) => value.includes(START.toISOString()))).toBe(false);
+      expect(storedPeriod()).toMatchObject({ input: { billingPeriodKey: null } });
     });
   });
 

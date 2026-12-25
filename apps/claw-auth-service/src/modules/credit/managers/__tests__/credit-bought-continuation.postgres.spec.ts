@@ -198,10 +198,12 @@ describe.skipIf(!ENABLED)('bought credit past the monthly money limit on real da
       [-300_000n, 0n],
     ]);
     // Paid from credit: the month's platform-paid sum did not move.
-    const month = new Date().toISOString().slice(0, 7);
     const before = await stack.prisma.plan.findUniqueOrThrow({ where: { slug: 'pro' } });
     await expect(
-      new WeightedUsageRepository(stack.prisma as never).sumPlatformCostMicroUsd(userId, month),
+      new WeightedUsageRepository(stack.prisma as never).sumPlatformCostMicroUsd(
+        userId,
+        new Date(),
+      ),
     ).resolves.toBe(before.monthlyProviderCostCeilingMicroUsd);
   });
 
@@ -262,10 +264,7 @@ describe.skipIf(!ENABLED)('bought credit past the monthly money limit on real da
   };
 
   const spent = async (userId: string): Promise<bigint> =>
-    new WeightedUsageRepository(stack.prisma as never).sumPlatformCostMicroUsd(
-      userId,
-      new Date().toISOString().slice(0, 7),
-    );
+    new WeightedUsageRepository(stack.prisma as never).sumPlatformCostMicroUsd(userId, new Date());
 
   /** A user with bought credit who has spent nothing yet. */
   const freshUser = async (): Promise<string> => {

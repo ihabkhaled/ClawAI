@@ -19,8 +19,7 @@ export type InboxApplyOutcome =
   | 'SKIPPED_STALE'
   | 'REJECTED_SCHEMA'
   | 'REJECTED_PRODUCER'
-  | 'REJECTED_VERSION'
-  | 'FAILED';
+  | 'REJECTED_VERSION';
 
 export type ApplyEntitlementInput = {
   pattern: string;
@@ -32,10 +31,16 @@ export type ApplyEntitlementInput = {
   effectiveAtMs: number;
   entitlementValidUntilMs: number;
   sourceEventId: string;
+  /** The paid period without grace, when the producer sends it. */
+  paidPeriodStartMs?: number;
+  paidPeriodEndMs?: number;
 };
 
+/** The paid period without grace as the payment service sends it; both absent from an older producer. */
+export type PaidPeriodWire = { paidPeriodStart?: string; paidPeriodEnd?: string };
+
 /** The fields of a claimed billing event that decide what is applied. */
-export type ClaimedBillingEvent = {
+export type ClaimedBillingEvent = PaidPeriodWire & {
   eventId: string;
   userId: string;
   effectiveAt: string;

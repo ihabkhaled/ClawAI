@@ -298,7 +298,7 @@ describe('QuotaService', () => {
       expect(client.eval).toHaveBeenCalledWith(
         expect.any(String),
         9,
-        ...Array(9 + 21).fill(expect.anything()),
+        ...Array(9 + 22).fill(expect.anything()),
       );
     });
 

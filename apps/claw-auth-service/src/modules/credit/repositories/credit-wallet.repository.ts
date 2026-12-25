@@ -3,6 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import {
   type CreditLedgerEntry,
+  CreditLedgerKind,
   type Prisma,
   type UserCreditWallet,
 } from '../../../generated/prisma';
@@ -143,6 +144,7 @@ export class CreditWalletRepository {
         periodKey: seen.periodKey,
         grantMicroUsd: seen.grantMicroUsd,
         periodGrantMicroUsd: seen.periodGrantMicroUsd,
+        paidPeriodStartAt: seen.paidPeriodStartAt,
         lifetimeGrantedMicroUsd: seen.lifetimeGrantedMicroUsd,
       },
       data: { grantMicroUsd: { increment: 0n } },
@@ -154,6 +156,8 @@ export class CreditWalletRepository {
    * Wallets whose stored period is before the current one (`YYYY-MM` sorts by time), so a server whose clock is behind
    * can never pull a wallet back into a finished month.
    *
+   * Also the paid wallets whose next paid month is due, which begins on any day of the month.
+   *
    * Driven by the stored period rather than by a reset timestamp so a renewal run
    * that was missed entirely — a node down over a month boundary — still
    * self-heals on the next tick instead of skipping the period forever.
@@ -161,13 +165,44 @@ export class CreditWalletRepository {
   async findStalePeriodWallets(
     currentPeriodKey: string,
     take: number,
+    now: Date,
   ): Promise<UserCreditWallet[]> {
     this.logger.debug(`findStalePeriodWallets: period=${currentPeriodKey}`);
     return this.prisma.userCreditWallet.findMany({
-      where: { periodKey: { lt: currentPeriodKey } },
+      where: {
+        OR: [
+          { periodKey: { lt: currentPeriodKey } },
+          { paidPeriodStartAt: { not: null }, grantResetsAt: { lte: now } },
+        ],
+      },
       orderBy: { updatedAt: 'asc' },
       take,
     });
+  }
+
+  /** Puts a wallet with nothing to do (grace days) at the back of the renewal queue. */
+  async touch(walletId: string): Promise<void> {
+    await this.prisma.userCreditWallet.updateMany({
+      where: { id: walletId },
+      data: { updatedAt: new Date() },
+    });
+  }
+
+  /**
+   * The plan credit used since an instant, net of what was given back. Read from the ledger, so it survives a
+   * plan change, a lapse and a restore that rewrote the wallet in between.
+   */
+  async sumGrantSpentSince(userId: string, since: Date): Promise<bigint> {
+    const result = await this.prisma.creditLedgerEntry.aggregate({
+      where: {
+        userId,
+        occurredAt: { gte: since },
+        kind: { notIn: [CreditLedgerKind.PLAN_GRANT, CreditLedgerKind.GRANT_EXPIRY] },
+      },
+      _sum: { grantDeltaMicroUsd: true },
+    });
+    const spent = -(result._sum.grantDeltaMicroUsd ?? 0n);
+    return spent > 0n ? spent : 0n;
   }
 
   /**

@@ -40,8 +40,8 @@ export class EntitlementInboxRepository {
     });
   }
 
-  // FAILED rather than deleted: the row is the record that we saw this event,
-  // and the reconciliation sweep retries it instead of losing it.
+  // FAILED rather than deleted. The consumer throws after this, so the broker delivers the event again a bounded
+  // number of times and then dead-letters it; the row stays FAILED, with its attempts and error, to be seen.
   async markFailed(eventId: string, lastError: string): Promise<void> {
     await this.prisma.entitlementInboxEvent.update({
       where: { eventId },
@@ -60,9 +60,16 @@ export class EntitlementInboxRepository {
     });
   }
 
-  async retryFailed(eventId: string): Promise<boolean> {
+  /**
+   * Gives a redelivery an event that never finished: FAILED, or still PENDING because the process stopped or the
+   * database went away between the claim and the apply. Appliers are safe to run twice.
+   */
+  async reopenUnfinished(eventId: string): Promise<boolean> {
     const result = await this.prisma.entitlementInboxEvent.updateMany({
-      where: { eventId, status: EntitlementInboxStatus.FAILED },
+      where: {
+        eventId,
+        status: { in: [EntitlementInboxStatus.FAILED, EntitlementInboxStatus.PENDING] },
+      },
       data: { status: EntitlementInboxStatus.PENDING },
     });
     return result.count === 1;

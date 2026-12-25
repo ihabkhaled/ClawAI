@@ -11,11 +11,13 @@ import {
   ENTITLEMENT_GRANTING_PATTERNS,
   ENTITLEMENT_REVOKING_PATTERNS,
   FREE_PLAN_SLUG,
+  RETURNED_PAYMENT_PATTERNS,
 } from '../constants/entitlement-inbox.constants';
 import { PLAN_TRIAL_DEFAULT_DAYS } from '../../plans/constants/plan-trial.constants';
 import { onSalePriceVersionId } from '../../plans/utilities/on-sale-price-version.utility';
 import { addTrialDays } from '../../plans/utilities/trial-expiry.utility';
 import { type ApplyEntitlementInput } from '../types/entitlement-inbox.types';
+import { findPaidFields, markPaymentReturned } from '../utilities/paid-terms.utility';
 
 // Applies a verified billing event to the user's plan.
 //
@@ -49,18 +51,15 @@ export class EntitlementApplierService {
       this.logger.error(`grant: ${input.pattern} carried no planId — refusing`);
       return false;
     }
-    const current = await this.prisma.userPlanAssignment.findFirst({
-      where: { userId: input.userId, status: PlanAssignmentStatus.ACTIVE },
-      orderBy: { startsAt: 'desc' },
-    });
-    // Out-of-order delivery: an older event must never overwrite newer state.
-    if (current && current.startsAt.getTime() > input.effectiveAtMs) {
-      return false;
-    }
-
     const planId = input.planId;
-    const planPriceVersionId = await this.priceVersionFor(input, planId, current);
-    await this.prisma.$transaction(async (tx) => {
+    const applied = await this.prisma.$transaction(async (tx) => {
+      const current = await this.lockCurrentAssignment(tx, input.userId);
+      // Out-of-order delivery: an older event must never overwrite newer state.
+      if (current && current.startsAt.getTime() > input.effectiveAtMs) {
+        return false;
+      }
+      const planPriceVersionId = await this.priceVersionFor(tx, input, planId, current);
+      const paidFields = await findPaidFields(tx, input, planPriceVersionId);
       if (current) {
         await tx.userPlanAssignment.update({
           where: { id: current.id },
@@ -72,6 +71,7 @@ export class EntitlementApplierService {
           userId: input.userId,
           planId,
           planPriceVersionId,
+          ...paidFields,
           status: PlanAssignmentStatus.ACTIVE,
           // Provenance is what keeps a paid entitlement distinguishable from an
           // admin grant forever.
@@ -90,9 +90,27 @@ export class EntitlementApplierService {
         where: { id: input.userId },
         data: { activePlanId: planId },
       });
+      return true;
     });
-    this.logger.log(`grant: user=${input.userId} plan=${planId}`);
-    return true;
+    if (applied) {
+      this.logger.log(`grant: user=${input.userId} plan=${planId}`);
+    }
+    return applied;
+  }
+
+  /**
+   * The assignment in force, read under a lock on the user's row. Events of one user that arrive together (an
+   * activation and its reconciliation) then apply one after the other and leave one ACTIVE assignment.
+   */
+  private async lockCurrentAssignment(
+    tx: Prisma.TransactionClient,
+    userId: string,
+  ): Promise<UserPlanAssignment | null> {
+    await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR NO KEY UPDATE`;
+    return tx.userPlanAssignment.findFirst({
+      where: { userId, status: PlanAssignmentStatus.ACTIVE },
+      orderBy: { startsAt: 'desc' },
+    });
   }
 
   /**
@@ -101,12 +119,13 @@ export class EntitlementApplierService {
    * holds on the same plan, else takes the version on sale.
    */
   private async priceVersionFor(
+    tx: Prisma.TransactionClient,
     input: ApplyEntitlementInput,
     planId: string,
     current: UserPlanAssignment | null,
   ): Promise<string | null> {
     if (input.planPriceVersionId !== null) {
-      const named = await this.prisma.planPriceVersion.findUnique({
+      const named = await tx.planPriceVersion.findUnique({
         where: { id: input.planPriceVersionId },
         select: { planId: true },
       });
@@ -119,7 +138,7 @@ export class EntitlementApplierService {
       current.grantType === EntitlementGrantType.PAID_SUBSCRIPTION &&
       current.planPriceVersionId !== null
       ? current.planPriceVersionId
-      : onSalePriceVersionId(this.prisma, planId);
+      : onSalePriceVersionId(tx, planId);
   }
 
   private async revoke(input: ApplyEntitlementInput): Promise<boolean> {
@@ -128,14 +147,6 @@ export class EntitlementApplierService {
       this.logger.error('revoke: no free plan configured — cannot downgrade safely');
       return false;
     }
-    const current = await this.prisma.userPlanAssignment.findFirst({
-      where: { userId: input.userId, status: PlanAssignmentStatus.ACTIVE },
-      orderBy: { startsAt: 'desc' },
-    });
-    if (current && current.startsAt.getTime() > input.effectiveAtMs) {
-      return false;
-    }
-
     const startedAt = new Date();
     // The free plan's own length (ADR-140). The default only covers a free plan
     // that is not flagged as a trial, which has no length to read.
@@ -143,11 +154,23 @@ export class EntitlementApplierService {
       startedAt,
       freePlan.trialDurationDays ?? PLAN_TRIAL_DEFAULT_DAYS,
     );
-    await this.prisma.$transaction((tx) =>
-      this.moveToFree(tx, input, freePlan.id, current, { startedAt, expiresAt }),
-    );
-    this.logger.warn(`revoke: user=${input.userId} downgraded to free by ${input.pattern}`);
-    return true;
+    const applied = await this.prisma.$transaction(async (tx) => {
+      const current = await this.lockCurrentAssignment(tx, input.userId);
+      // Before the order check: a returned payment counts even when a newer purchase arrived first.
+      if (RETURNED_PAYMENT_PATTERNS.includes(input.pattern)) {
+        await markPaymentReturned(tx, input, current);
+      }
+      // Out-of-order delivery: an older event must never overwrite newer state.
+      if (current && current.startsAt.getTime() > input.effectiveAtMs) {
+        return false;
+      }
+      await this.moveToFree(tx, input, freePlan.id, current, { startedAt, expiresAt });
+      return true;
+    });
+    if (applied) {
+      this.logger.warn(`revoke: user=${input.userId} downgraded to free by ${input.pattern}`);
+    }
+    return applied;
   }
 
   /** Ends the current assignment and starts the free plan; a trial already used keeps its own end date. */

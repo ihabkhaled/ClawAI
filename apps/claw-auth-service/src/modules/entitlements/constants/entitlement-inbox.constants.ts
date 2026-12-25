@@ -27,6 +27,12 @@ export const ENTITLEMENT_REVOKING_PATTERNS: ReadonlyArray<string> = [
   EventPattern.BILLING_PAYMENT_CHARGEBACK,
 ];
 
+// Revocations where the customer got the money back.
+export const RETURNED_PAYMENT_PATTERNS: ReadonlyArray<string> = [
+  EventPattern.BILLING_PAYMENT_REFUNDED,
+  EventPattern.BILLING_PAYMENT_CHARGEBACK,
+];
+
 // The plan a revoked user falls back to. Leaving them plan-less would fail
 // closed on every gate and read as an outage to them.
 export const FREE_PLAN_SLUG = 'free';

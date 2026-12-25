@@ -337,6 +337,27 @@ choice, never refused). A failed quota record is only logged, as in chat.
 
 ### Deep research allowance (2026-12-17, ADR-307; unit tests with an in-memory database, not run live)
 
+**Paid months (2026-12-25, REQ-PLAN-CREDIT-003).** Credit and the money limit of a paying user count from the payment.
+
+- One subscription has one start: a repeated, late or reordered event, a plan change and a reconciliation keep it, so
+  none of them can open a new month. The wallet's month only moves forward, inside the same locked gate as before.
+- Refund or chargeback then a new purchase: the use of the returned month is carried over, also across several refunds.
+  A partial refund changes nothing.
+- A hold belongs to the paid month it was taken in; its counters live until that month ends.
+- An older release writing during a deploy or rollback cannot grant inside a paid month: the stored period key is the
+  calendar month the paid month ends in.
+- Upgrade credit (default, not confirmed by the owner) is computed from the subscription's whole history, so a repeat,
+  a reconciliation or a second replica adds nothing, down-and-up cannot mint credit, and a last-second upgrade adds
+  almost nothing.
+- Every plan writer locks the user's row first, so events, admin writes and plan retirement neither deadlock nor
+  leave two ACTIVE assignments.
+- A billing or top-up event that fails is retried and then dead-lettered, never acked and forgotten; its inbox row
+  stays FAILED. The ledger's unique event id still stops a second credit. Residual: a dead-lettered event needs a
+  person within 24 hours, or payment's reconciliation (subscriptions only).
+- Accepted: paying again before the month ended, or cancelling without a refund and buying again, gives a new full
+  month, because it was paid for.
+- Open: a call that settles after its month ended is charged to the current month's grant, as at a month boundary before.
+
 - **Attack:** start the same job twice, in parallel or after it settled, to take two holds or two charges for one job.
   **Control:** one `deep_research_admissions` row per `(userId, requestId)` is the memory; the first caller claims it
   (unique key), a parallel caller waits and gets the same answer, a caller while ACTIVE or CONSUMED gets the same answer and

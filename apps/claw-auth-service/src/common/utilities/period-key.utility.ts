@@ -31,6 +31,18 @@ export function utcMonthKey(now: Date): string {
   return now.toISOString().slice(0, 7);
 }
 
+/** Every `YYYY-MM` from the month of `from` to the month of `to`. */
+export function utcMonthKeysBetween(from: Date, to: Date): string[] {
+  const keys: string[] = [];
+  const last = utcMonthKey(to);
+  const month = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), 1));
+  while (utcMonthKey(month) <= last) {
+    keys.push(utcMonthKey(month));
+    month.setUTCMonth(month.getUTCMonth() + 1);
+  }
+  return keys;
+}
+
 export function secondsUntilEndOfUtcDay(now: Date): number {
   const end = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
   return Math.max(1, Math.ceil((end - now.getTime()) / 1000));

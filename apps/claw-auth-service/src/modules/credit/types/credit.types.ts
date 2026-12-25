@@ -243,8 +243,7 @@ export type CreditInboxOutcome =
   | 'DUPLICATE'
   | 'REJECTED_SCHEMA'
   | 'REJECTED_PRODUCER'
-  | 'REJECTED_VERSION'
-  | 'FAILED';
+  | 'REJECTED_VERSION';
 
 /** One page of the user-facing ledger. */
 export type CreditLedgerPageQuery = {
@@ -355,3 +354,6 @@ export type PlanPeriodGrant = {
   planId: string | null;
   percentBps: number | null;
 };
+
+/** A paid month's grant; `changedPlan` when its subscription has been on more than one plan. */
+export type PaidPeriodGrant = PlanPeriodGrant & { changedPlan: boolean };

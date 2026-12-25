@@ -1,7 +1,17 @@
 import { utcMonthKey } from '../../../common/utilities/period-key.utility';
 
 /**
- * Which grant period an instant belongs to.
+ * The month key and reset instant of a paid month's grant. The key is the calendar month the paid month ends
+ * in, never a finished one, so the release before paid months (a rollback, a replica still running during a
+ * deploy) does not grant again while the paid month runs.
+ */
+export function paidGrantStamp(end: Date, now: Date): { periodKey: string; grantResetsAt: Date } {
+  const last = new Date(Math.max(end.getTime() - 1, now.getTime()));
+  return { periodKey: utcMonthKey(last), grantResetsAt: end };
+}
+
+/**
+ * Which calendar grant period an instant belongs to.
  *
  * The calendar UTC month, matching the `PROVIDER_COST` window the wallet
  * replaces. Deliberately NOT the subscription's anniversary date: the allowance

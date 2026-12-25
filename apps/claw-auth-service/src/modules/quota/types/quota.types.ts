@@ -137,6 +137,8 @@ export type WeightedReservationInput = {
 // UTC bucket identifiers a reservation is charged against, resolved once per
 // request so every window agrees on the same instant.
 export type QuotaPeriodKeys = {
+  /** The paid month a credit grant hold belongs to; absent = the calendar month. */
+  creditPeriodKey?: string;
   dayKey: string;
   weekKey: string;
   monthKey: string;
@@ -146,6 +148,8 @@ export type QuotaPeriodKeys = {
 // the settings registry once per reserve (`auth.concurrencySlotTtlSeconds`,
 // `auth.creditHoldTtlSeconds`).
 export type QuotaCounterTtls = {
+  /** Lifetime of the grant hold counter; absent = to the end of the calendar month. */
+  creditGrantSeconds?: number;
   concurrencySlotSeconds: number;
   creditHoldSeconds: number;
 };

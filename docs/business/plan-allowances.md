@@ -81,7 +81,7 @@ $0 so the credit is $0 (a local dev database that gives Free a non-zero test pri
 shows 30% of that price).
 
 **When users see it.** The grant is derived from the live plan, but a wallet only
-takes a new grant when it rolls into a new UTC month (`CreditGrantService`,
+takes a new grant when it rolls into a new UTC month, or a new paid month for a paying user (`CreditGrantService`,
 `currentGrantPeriodKey`). Wallets already issued keep their balance, nothing is
 topped up retroactively, and the plan cards show "50% of your plan price"
 immediately. Deploy on 2026-10-31 UTC or earlier means every wallet gets the new
@@ -121,7 +121,7 @@ Owner decision, effective from the release after 2026-12-24, with no trial perio
 
 1. The **token windows** (day, week, month). They count tokens, whatever the model costs.
 2. The **monthly money limit**, `Plan.monthlyProviderCostCeilingMicroUsd`: what the platform really paid the providers
-   for this user in the current UTC month.
+   for this user in the current UTC month (a paying user: the current paid month, see "Paid months").
 
 Whichever is reached first stops the user. Before this change only the token windows refused; the ceiling was stored and
 nothing enforced it. After it, some Free and cheap-plan users are stopped earlier than before (the owner was told).
@@ -195,15 +195,15 @@ Before: credit was the monthly price on sale times the plan's rate, read at each
 number per plan. So a price or rate change reached people who had already paid. Now every published price version keeps
 three numbers that never change: the credit share, the limit share (may be empty) and the plan's monthly price.
 
-| Point                             | Rule                                                                                                                                                          |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Each month, whatever the term     | Credit = monthly price x credit share; money limit = monthly price x limit share. No term discount, no daily cap                                              |
-| No limit share, or a $0 price     | The plan's fixed money limit, as before                                                                                                                       |
-| Who it applies to                 | The version bought, until a renewal or a new purchase. An admin grant keeps the version it was given with                                                     |
-| A price or share change           | Publishes new versions for every term at once                                                                                                                 |
-| Smaller plan inside a month       | Lowers the month's credit at once; what was already spent stays spent. Credit held by a running call stays until the call ends                                |
-| Larger plan inside a month        | The larger credit comes with the next month                                                                                                                   |
-| Paying again after the plan ended | No credit until the next month, unless it is paid within the grace days. The owner decided on 2026-12-25 to count from the payment day instead; not built yet |
+| Point                             | Rule                                                                                                                           |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Each month, whatever the term     | Credit = monthly price x credit share; money limit = monthly price x limit share. No term discount, no daily cap               |
+| No limit share, or a $0 price     | The plan's fixed money limit, as before                                                                                        |
+| Who it applies to                 | The version bought, until a renewal or a new purchase. An admin grant keeps the version it was given with                      |
+| A price or share change           | Publishes new versions for every term at once                                                                                  |
+| Smaller plan inside a month       | Lowers the month's credit at once; what was already spent stays spent. Credit held by a running call stays until the call ends |
+| Larger plan inside a month        | A paying user gets the difference for the time left at once (see "Paid months"); else the next month                           |
+| Paying again after the plan ended | A new full month from the payment (see "Paid months" below)                                                                    |
 
 The release that added this changes no price, share, credit or limit.
 
@@ -211,6 +211,26 @@ The release that added this changes no price, share, credit or limit.
 
 Before: Ollama cloud use was recorded without a cost. Now: it is priced from [ollama.com/pricing](https://ollama.com/pricing)
 (read 2026-12-24; rows under `OLLAMA_CLOUD` in the routing price registry, seed v24, editable like every price). Two models
+
+### Paid months: credit counts from the payment day (REQ-PLAN-CREDIT-003, 2026-12-25)
+
+Before: credit and the money limit followed the calendar month, for paying users too.
+
+- Only a paid subscription has paid months. Free, trial, admin grants and migrated users keep the calendar month.
+- Months start at the payment instant and step by calendar month, always counted from that instant (30 January, 28
+  February, 30 March). UTC.
+- A payment gives as many months as it bought: 1, 3, 6 or 12. Grace days stay in the last month and give nothing new.
+- A new purchase (first, again after a lapse, or before the old one ended) starts a new full month at once; what was
+  left of the old month expires. A plan change on the same subscription does not restart the month.
+- A refunded or charged-back payment followed by a new one inside the same month carries that month's use over, for
+  credit and for the money limit.
+- Upgrade inside a paid month (a default, **not yet confirmed by the owner**): the difference between the two monthly
+  credits, times the share of the paid month left, is added at once. It follows the prorated price paid. Repeated events
+  add nothing; going down and up again never gives more; the next paid month gives the full new credit.
+- The plan's credit and money limit use this month. Token windows, feature counters, the free-request count and admin
+  reports stay on the calendar.
+- A subscription bought before this release stays on the calendar month until the next purchase.
+
 have an off-peak price; the peak price is used, because the registry has no time of day. A cloud model without a
 published price (`clef`, `clef-2`, and any model not on that page) stays unknown: it adds no money, is never charged a
 stand-in price and is never refused for it. A local Ollama runtime stays free.

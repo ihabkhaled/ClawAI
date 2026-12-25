@@ -891,6 +891,37 @@ Both routes are under `internal/credit`, need the service token and are not rout
   paid version of the same plan, else gets the one on sale.
 - Proof on a real database: `plan-shares.postgres.spec.ts` (`PLAN_SHARES_PG=1`; CI skips it).
 
+### Paid months (REQ-PLAN-CREDIT-003, 2026-12-25)
+
+Before: the plan grant and the money limit followed the UTC calendar month for everyone.
+
+- Migration `20261225050000_paid_periods` adds nullable `user_plan_assignments.paid_period_anchor_at`,
+  `paid_through_at`, `paid_refunded_at` and `user_credit_wallets.paid_period_start_at`. All empty means calendar month.
+- `findPaidWindow` (`plans/utilities/paid-window.utility.ts`) is the one place that answers which paid month a user is
+  in; `paid-period.utility.ts` holds the date steps.
+- The applier sets the start on a subscription's first event (`paidPeriodStart`, else the event's effective time) and
+  keeps it afterwards. `paidPeriodStart` and `paidPeriodEnd` are optional on the billing events.
+- The grant roll, the money-limit sum and the plan grant hold counter use that month. A paid hold stores its start in
+  `billing_period_key`. The wallet's `periodKey` is the calendar month the paid month ends in, and `grantResetsAt` the
+  end of the paid month.
+- A subscription first seen with no start stays on the calendar month; nothing changes on release day.
+- **Upgrade inside a paid month** (a default the owner has not confirmed yet). Before: the larger credit waited for the
+  next month. Now `paidMonthAllowance` adds the difference between the two monthly credits, times the share of the paid
+  month left (payment's proration ratio), at once. It is computed from the subscription's assignment history
+  (`findPaidPlanChanges`), so repeats add nothing. A smaller plan lowers the month's credit at once, as before.
+- **One writer per user.** Billing events, admin and trial plan writes and plan retirement all lock the user's row
+  before the assignment rows, so they wait for each other, neither deadlocking nor leaving two ACTIVE assignments.
+  Before: two events at once could leave two.
+- **A failed billing or top-up event is delivered again.** Before: the consumer recorded FAILED and acked, and a
+  redelivery was dropped as a duplicate, so the event was lost. Now it throws: the shared broker rule retries it (3
+  times, a fixed invariant of `@claw/shared-rabbitmq`) and then dead-letters it. A redelivery reopens an event that is
+  FAILED or still PENDING. The `entitlement_inbox_events` row stays FAILED with its attempts and error until it
+  succeeds. A top-up whose ledger row already exists is closed without a second credit. Not covered: nothing re-sends
+  a dead-lettered event by itself, and the dead-letter queue keeps it for 24 hours.
+- Every paid month is stamped on the wallet, also at zero credit, so its reset date matches the money limit's. A move to
+  an admin grant takes the calendar grant when the paid month ends.
+- Proof on a real database: `paid-period.postgres.spec.ts` (`PAID_PERIOD_PG=1`; CI skips it).
+
 ## Admin usage analytics (2026-10-05)
 
 `modules/admin-statistics/` also serves per-user model/tool/credit-connector

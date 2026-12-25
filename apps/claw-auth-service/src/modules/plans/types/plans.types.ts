@@ -258,3 +258,6 @@ export type AddTrialDaysResult = {
 
 /** The parts of a plan's price given back as credit and allowed as provider cost, in basis points. */
 export type PlanPriceShares = Pick<PlanView, 'paygCreditPercentBps' | 'costLimitPercentBps'>;
+
+/** One plan a paid subscription has been on, from `at`. */
+export type PaidPlanChange = { at: Date; plan: PlanWithAccess };

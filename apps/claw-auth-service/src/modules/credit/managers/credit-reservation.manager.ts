@@ -26,10 +26,15 @@ import {
   type WeightedUsageRecord,
   WeightedUsageState,
 } from '../../../generated/prisma';
+import { secondsUntilEndOfUtcMonth } from '../../../common/utilities/period-key.utility';
 import { AuthRepository } from '../../auth/repositories/auth.repository';
 import { ADJUST_QUOTA_LUA, RESERVE_QUOTA_LUA } from '../../quota/constants/quota-redis.constants';
 import { WeightedUsageRepository } from '../../quota/repositories/weighted-usage.repository';
-import { type QuotaPeriodKeys, type WeightedFinalizeInput } from '../../quota/types/quota.types';
+import {
+  type QuotaCounterTtls,
+  type QuotaPeriodKeys,
+  type WeightedFinalizeInput,
+} from '../../quota/types/quota.types';
 import {
   buildAdjustArgv,
   buildPeriodKeys,
@@ -1336,7 +1341,8 @@ export class CreditReservationManager {
     boughtOnly = false,
   ): Promise<PaygReservationOutcome> {
     const now = new Date();
-    const periods = buildPeriodKeys(now);
+    const creditPeriodKey = wallet.paidPeriodStartAt?.toISOString();
+    const periods = { ...buildPeriodKeys(now), creditPeriodKey };
     const keys = buildQuotaKeys(input.userId, periods);
     const split = boughtOnly
       ? { grantMicroUsd: 0n, purchasedMicroUsd: holdMicroUsd }
@@ -1353,7 +1359,7 @@ export class CreditReservationManager {
           buildCreditLimits(wallet),
           buildCreditReservationInput(input, split),
           now,
-          readQuotaCounterTtls(this.tunables),
+          CreditReservationManager.holdTtls(readQuotaCounterTtls(this.tunables), wallet, now),
         ),
       );
     const outcome = parseReserveOutcome(raw);
@@ -1383,6 +1389,19 @@ export class CreditReservationManager {
     );
   }
 
+  /** A paid month's grant holds live until that month ends, also when that is in the next calendar month. */
+  private static holdTtls(
+    ttls: QuotaCounterTtls,
+    wallet: UserCreditWallet,
+    now: Date,
+  ): QuotaCounterTtls {
+    if (!wallet.paidPeriodStartAt) {
+      return ttls;
+    }
+    const left = Math.ceil((wallet.grantResetsAt.getTime() - now.getTime()) / 1000);
+    return { ...ttls, creditGrantSeconds: Math.max(left, secondsUntilEndOfUtcMonth(now)) };
+  }
+
   /**
    * The durable half. Redis has ALREADY moved by this point, so any failure
    * here has to give the counters back — otherwise a database blip would shrink
@@ -1400,7 +1419,11 @@ export class CreditReservationManager {
     try {
       await this.usage.createReservation({
         reservationId,
-        input: buildCreditReservationInput(input, split),
+        // The record names the paid month of its hold, so settle and release find the same counter.
+        input: {
+          ...buildCreditReservationInput(input, split),
+          billingPeriodKey: periods.creditPeriodKey ?? null,
+        },
         ...periods,
       });
       after = await this.wallets.applyHold({
@@ -1563,6 +1586,7 @@ export class CreditReservationManager {
       dayKey: record.dayKey,
       weekKey: record.weekKey,
       monthKey: record.monthKey,
+      creditPeriodKey: record.billingPeriodKey ?? undefined,
     });
     await this.adjustCounters(keys, CreditReservationManager.heldSplit(record));
   }

@@ -16,6 +16,9 @@ export const billingEventSchema = z.object({
   // overwrite newer entitlement state.
   effectiveAt: z.string().datetime(),
   entitlementValidUntil: z.string().datetime(),
+  // The paid period without grace. Optional: auth works the months out itself when they are absent.
+  paidPeriodStart: z.string().datetime().optional(),
+  paidPeriodEnd: z.string().datetime().optional(),
   correlationId: z.string().max(200).optional(),
   causationId: z.string().max(200).nullable().optional(),
   cancelAtPeriodEnd: z.boolean().optional(),

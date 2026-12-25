@@ -56,6 +56,7 @@ export function featureUsageKey(userId: string, feature: string, periodKey: stri
 // period the grant belongs to. Period-scoped because the grant itself resets:
 // a hold taken in one period must never be counted against the next one's
 // allowance, and the key simply ages out with its period.
+// A paid month is named by its start instant instead of the calendar month.
 export function creditGrantHoldKey(userId: string, periodKey: string): string {
   return `quota:credit:grant:${userId}:${periodKey}`;
 }
@@ -76,6 +77,7 @@ export function creditPurchasedHoldKey(userId: string): string {
 //       18..19 creditGrantAmount, creditPurchasedAmount
 //       20    creditHoldTtl (the PURCHASED holds key; GRANT holds use monthTtl)
 //       21    concurrencyAmount
+//       22    creditGrantTtl (a paid month can end after the calendar month does)
 // Returns { ok, window, current, limit } with the numbers as strings.
 //
 // The two credit windows are windows 8 and 9 rather than a second script
@@ -115,7 +117,7 @@ local names = {
 }
 local ttls = {
   tonumber(ARGV[12]), tonumber(ARGV[13]), tonumber(ARGV[14]), tonumber(ARGV[14]),
-  tonumber(ARGV[15]), tonumber(ARGV[12]), tonumber(ARGV[12]), tonumber(ARGV[14]),
+  tonumber(ARGV[15]), tonumber(ARGV[12]), tonumber(ARGV[12]), tonumber(ARGV[22]),
   tonumber(ARGV[20])
 }
 

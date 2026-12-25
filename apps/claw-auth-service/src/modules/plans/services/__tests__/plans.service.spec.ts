@@ -53,6 +53,8 @@ const mockRepo = (): Record<keyof PlansRepository, Mock> => ({
   findBySlug: vi.fn(),
   findDefault: vi.fn(),
   findEffectiveForUser: vi.fn(),
+  findPaidPlanChanges: vi.fn(),
+  findPaidWindow: vi.fn(),
   findEffectiveProvenance: vi.fn(),
   findActiveTrialState: vi.fn(),
   findLatestAssignmentForUser: vi.fn(),

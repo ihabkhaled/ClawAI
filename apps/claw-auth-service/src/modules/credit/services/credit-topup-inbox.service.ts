@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { BillingErrorCode, EventPattern } from '@claw/shared-types';
 
 import { CreditLedgerKind } from '../../../generated/prisma';
+import { PRISMA_UNIQUE_VIOLATION_CODE } from '../../entitlements/constants/thread-job-budget-retry.constants';
 import { EntitlementInboxRepository } from '../../entitlements/repositories/entitlement-inbox.repository';
 import {
   CREDIT_TOPUP_PRODUCER,
@@ -160,7 +161,7 @@ export class CreditTopupInboxService {
       occurredAt: string;
     },
   ): Promise<boolean> {
-    return this.inbox.claim({
+    const claimed = await this.inbox.claim({
       eventId: event.eventId,
       eventType: pattern,
       schemaVersion: event.schemaVersion,
@@ -173,15 +174,22 @@ export class CreditTopupInboxService {
       // ordering against entitlement state — it is money in, once.
       effectiveAt: new Date(event.occurredAt),
     });
+    return claimed || this.inbox.reopenUnfinished(event.eventId);
   }
 
+  /**
+   * The ledger's unique `sourceEventId` refusing a row means an earlier delivery already moved the money. Any
+   * other failure is recorded and thrown, so the broker delivers the top-up again and dead-letters it at last.
+   */
   private async recordFailure(eventId: string, error: unknown): Promise<CreditInboxOutcome> {
+    if ((error as { code?: unknown } | null)?.code === PRISMA_UNIQUE_VIOLATION_CODE) {
+      await this.inbox.markProcessed(eventId);
+      return 'DUPLICATE';
+    }
     const message = error instanceof Error ? error.message : 'unknown';
-    // FAILED, not deleted: the row is the record that we saw this event, and
-    // the reconciliation sweep retries it rather than losing the money.
     await this.inbox.markFailed(eventId, message.slice(0, 200));
     this.logger.error(`recordFailure: ${eventId} failed — ${message}`);
-    return 'FAILED';
+    throw error;
   }
 
   // Deliberately does NOT take the routing pattern: trust is decided by the

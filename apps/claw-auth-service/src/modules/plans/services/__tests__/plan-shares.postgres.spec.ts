@@ -105,10 +105,35 @@ describe.skipIf(!ENABLED)('plan credit and limit shares, on a real PostgreSQL', 
       reason: 'test: spend from the grant',
     });
   };
+  // Calendar users: the stored month falls behind. Paid users: the payment, the grant and the spending move a
+  // month and a day into the past, with the paid time still running.
   const newMonth = async (userId: string): Promise<void> => {
+    const paid = await stack.prisma.userPlanAssignment.findFirst({
+      where: { userId, status: 'ACTIVE', paidPeriodAnchorAt: { not: null } },
+    });
+    const earlier = (date: Date): Date => new Date(date.getTime() - 32 * 86_400_000);
+    if (paid?.paidPeriodAnchorAt) {
+      await stack.prisma.userPlanAssignment.update({
+        where: { id: paid.id },
+        data: {
+          paidPeriodAnchorAt: earlier(paid.paidPeriodAnchorAt),
+          paidThroughAt: new Date(Date.now() + 40 * 86_400_000),
+        },
+      });
+      for (const row of await stack.prisma.creditLedgerEntry.findMany({ where: { userId } })) {
+        await stack.prisma.creditLedgerEntry.update({
+          where: { id: row.id },
+          data: { occurredAt: earlier(row.occurredAt) },
+        });
+      }
+    }
+    const wallet = await stack.prisma.userCreditWallet.findUniqueOrThrow({ where: { userId } });
     await stack.prisma.userCreditWallet.update({
       where: { userId },
-      data: { periodKey: OLD_MONTH },
+      data: {
+        periodKey: OLD_MONTH,
+        paidPeriodStartAt: wallet.paidPeriodStartAt && earlier(wallet.paidPeriodStartAt),
+      },
     });
   };
   const planOf = async (userId: string) => plans.findEffectiveForUser(userId, new Date());
@@ -311,15 +336,19 @@ describe.skipIf(!ENABLED)('plan credit and limit shares, on a real PostgreSQL', 
     const starter = (await grants.resolvePeriodGrant(userId)).amountMicroUsd;
     expect((await walletOf(userId)).grantMicroUsd).toBe(starter - DOLLAR);
 
+    // Upgraded again moments later: the difference for the time left, so just under the first Pro month.
     await buy(userId, 'pro');
-    expect((await walletOf(userId)).grantMicroUsd).toBe(starter - DOLLAR);
+    const again = (await walletOf(userId)).grantMicroUsd;
+    expect(again).toBeLessThanOrEqual(pro - DOLLAR);
+    expect(again).toBeGreaterThan(pro - DOLLAR - DOLLAR / 10n);
 
     await applier.apply(
       await event(userId, 'pro', { pattern: EventPattern.BILLING_SUBSCRIPTION_CANCELLED }),
     );
     expect((await walletOf(userId)).grantMicroUsd).toBe(0n);
-    await buy(userId, 'pro');
-    expect((await walletOf(userId)).grantMicroUsd).toBe(0n);
+    // Paying again is a new subscription: it buys its own full month (REQ-PLAN-CREDIT-003).
+    await applier.apply(await event(userId, 'pro', { subscriptionId: `again-${userId}` }));
+    expect((await walletOf(userId)).grantMicroUsd).toBe(pro);
 
     await newMonth(userId);
     expect((await walletOf(userId)).grantMicroUsd).toBeGreaterThan(0n);

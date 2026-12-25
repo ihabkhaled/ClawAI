@@ -7,6 +7,8 @@ import {
   WeightedUsageState,
 } from '../../../generated/prisma';
 import { buildPeriodKeys } from '../utilities/quota-reservation.utility';
+import { utcMonthKey, utcMonthKeysBetween } from '../../../common/utilities/period-key.utility';
+import { findPaidWindow } from '../../plans/utilities/paid-window.utility';
 import { type ProviderCostAggregateRow } from '../types/provider-cost.types';
 import { randomUUID } from 'node:crypto';
 import { toStoredClientKind } from '../../../common/utilities/stored-client-kind.utility';
@@ -278,22 +280,31 @@ export class WeightedUsageRepository {
   }
 
   /**
-   * What the platform itself paid the providers for this user in one UTC month (REQ-QUOTA-001). Usage paid from the
+   * What the platform itself paid the providers for this user in the month the money limit counts
+   * (REQ-QUOTA-001): the paid month of a paying user (from the payment), else the UTC calendar month. Usage paid from the
    * user's own credit is left out; a free request on a credit connector is kept on that same path (`isPayg`) but the
    * platform paid it, so it counts. A settled row counts at its actual cost. A platform-paid call that is still
    * running, or whose settlement never came, counts at the cost expected at admission, so neither a burst of calls
    * nor a lost settlement is free; an open credit hold is bounded by the wallet and adds nothing.
    * Served by the (user_id, month_key) index: it runs on every message.
    */
-  async sumPlatformCostMicroUsd(userId: string, monthKey: string): Promise<bigint> {
+  async sumPlatformCostMicroUsd(userId: string, now: Date): Promise<bigint> {
+    const paid = await findPaidWindow(this.prisma, userId, now);
+    const month =
+      paid === null
+        ? { monthKey: utcMonthKey(now) }
+        : {
+            monthKey: { in: utcMonthKeysBetween(paid.countFrom, now) },
+            createdAt: { gte: paid.countFrom },
+          };
     const [settled, open] = await Promise.all([
       this.prisma.weightedUsageRecord.aggregate({
         _sum: { actualCostMicroUsd: true },
-        where: { userId, monthKey, OR: [{ isPayg: false }, { isFreeAllowance: true }] },
+        where: { userId, ...month, OR: [{ isPayg: false }, { isFreeAllowance: true }] },
       }),
       this.prisma.weightedUsageRecord.aggregate({
         _sum: { estimatedCostMicroUsd: true },
-        where: { userId, monthKey, isPayg: false, state: WeightedUsageState.RESERVED },
+        where: { userId, ...month, isPayg: false, state: WeightedUsageState.RESERVED },
       }),
     ]);
     return (settled._sum.actualCostMicroUsd ?? 0n) + (open._sum.estimatedCostMicroUsd ?? 0n);

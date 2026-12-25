@@ -11,6 +11,7 @@ import { WeightedUsageRepository } from '../repositories/weighted-usage.reposito
 
 const URL = process.env['PROVIDER_COST_PG_URL'];
 const MONTH = '2026-12';
+const NOW = new Date(`${MONTH}-24T12:00:00.000Z`);
 
 describe.skipIf(URL === undefined)('monthly provider cost on a real PostgreSQL', () => {
   let prisma: PrismaClient;
@@ -69,12 +70,12 @@ describe.skipIf(URL === undefined)('monthly provider cost on a real PostgreSQL',
   });
 
   it('adds only what the platform paid, as a BigInt', async () => {
-    await expect(repository.sumPlatformCostMicroUsd(user, MONTH)).resolves.toBe(3_000_000_912n);
+    await expect(repository.sumPlatformCostMicroUsd(user, NOW)).resolves.toBe(3_000_000_912n);
   });
 
   it('answers 0 for a user with no rows, and for rows with no cost', async () => {
-    await expect(repository.sumPlatformCostMicroUsd('nobody', MONTH)).resolves.toBe(0n);
-    await expect(repository.sumPlatformCostMicroUsd('filler-1', MONTH)).resolves.toBe(0n);
+    await expect(repository.sumPlatformCostMicroUsd('nobody', NOW)).resolves.toBe(0n);
+    await expect(repository.sumPlatformCostMicroUsd('filler-1', NOW)).resolves.toBe(0n);
   });
 
   it('is served by the user and month index', async () => {

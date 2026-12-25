@@ -465,8 +465,11 @@ Spec: [video-voice-and-vendor-tools-spec.md](video-voice-and-vendor-tools-spec.m
 - **Status:** current · **Priority:** high
 - **Source:** owner answer, 2026-12-25 ("From the payment day").
 - **Acceptance:** each monthly payment gives exactly one month of credit, at once; a yearly payment gives 12 monthly credits; a customer who pays again after the plan ended gets the credit with the payment; no payment gives credit twice.
-- **Current state:** not built. Before: credit follows calendar months, so one payment can give credit in two or three of them, and paying again after a lapse can give none until the next month. It must be built and reviewed before credit charging is switched on for everyone.
-- **History:** 2026-12-25 created.
+- **Current state:** built 2026-12-25 in auth-service ([plan allowances](../business/plan-allowances.md)); unit and
+  real-database tests passed; independent review done and its fixes applied; live check not run. An upgrade inside a
+  paid month adds the difference for the time left: a default, **not yet confirmed by the owner**. A subscription
+  bought before this release keeps the calendar month until the next purchase.
+- **History:** 2026-12-25 created. 2026-12-25 built.
 
 ### REQ-HEAL-001
 

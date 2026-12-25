@@ -1,4 +1,4 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { EventPattern } from '@claw/shared-types';
 
 import { CreditLedgerKind } from '../../../../generated/prisma';
@@ -31,7 +31,7 @@ const REVERSED = {
 };
 
 describe('CreditTopupInboxService', () => {
-  let inbox: { claim: Mock; markProcessed: Mock; markFailed: Mock };
+  let inbox: { claim: Mock; markProcessed: Mock; markFailed: Mock; reopenUnfinished: Mock };
   let wallets: {
     ensure: Mock;
     applyCredit: Mock;
@@ -44,6 +44,7 @@ describe('CreditTopupInboxService', () => {
       claim: vi.fn().mockResolvedValue(true),
       markProcessed: vi.fn().mockResolvedValue(undefined),
       markFailed: vi.fn().mockResolvedValue(undefined),
+      reopenUnfinished: vi.fn().mockResolvedValue(false),
     };
     wallets = {
       ensure: vi.fn().mockResolvedValue({ id: 'wallet-1' }),
@@ -142,14 +143,34 @@ describe('CreditTopupInboxService', () => {
       expect(wallets.applyCredit).toHaveBeenCalledTimes(1);
     });
 
-    it('records the event as FAILED rather than losing it when the wallet write throws', async () => {
+    it('records a failure and throws, so the broker delivers the top-up again', async () => {
       wallets.applyCredit.mockRejectedValue(new Error('deadlock detected'));
+
+      await expect(
+        service.handle(EventPattern.BILLING_CREDIT_TOPUP_SUCCEEDED, SUCCEEDED),
+      ).rejects.toThrow('deadlock detected');
+      expect(inbox.markFailed).toHaveBeenCalledWith('evt-1', 'deadlock detected');
+      expect(inbox.markProcessed).not.toHaveBeenCalled();
+    });
+
+    it('credits a redelivered top-up that never finished', async () => {
+      inbox.claim.mockResolvedValue(false);
+      inbox.reopenUnfinished.mockResolvedValue(true);
 
       const outcome = await service.handle(EventPattern.BILLING_CREDIT_TOPUP_SUCCEEDED, SUCCEEDED);
 
-      expect(outcome).toBe('FAILED');
-      expect(inbox.markFailed).toHaveBeenCalledWith('evt-1', 'deadlock detected');
-      expect(inbox.markProcessed).not.toHaveBeenCalled();
+      expect(outcome).toBe('APPLIED');
+      expect(wallets.applyCredit).toHaveBeenCalledTimes(1);
+    });
+
+    it('closes a redelivery whose credit is already in the ledger, without a second one', async () => {
+      wallets.applyCredit.mockRejectedValue(Object.assign(new Error('unique'), { code: 'P2002' }));
+
+      const outcome = await service.handle(EventPattern.BILLING_CREDIT_TOPUP_SUCCEEDED, SUCCEEDED);
+
+      expect(outcome).toBe('DUPLICATE');
+      expect(inbox.markProcessed).toHaveBeenCalledWith('evt-1');
+      expect(inbox.markFailed).not.toHaveBeenCalled();
     });
   });
 

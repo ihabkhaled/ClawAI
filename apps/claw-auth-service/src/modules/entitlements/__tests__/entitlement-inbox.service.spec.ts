@@ -1,4 +1,4 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { EntitlementInboxService } from '../services/entitlement-inbox.service';
 import { type EntitlementInboxRepository } from '../repositories/entitlement-inbox.repository';
 import { type EntitlementApplierService } from '../services/entitlement-applier.service';
@@ -24,6 +24,7 @@ describe('EntitlementInboxService', () => {
     markProcessed: Mock;
     markFailed: Mock;
     markSkipped: Mock;
+    reopenUnfinished: Mock;
   };
   let applier: { apply: Mock };
 
@@ -33,6 +34,7 @@ describe('EntitlementInboxService', () => {
       markProcessed: vi.fn(),
       markFailed: vi.fn(),
       markSkipped: vi.fn(),
+      reopenUnfinished: vi.fn().mockResolvedValue(false),
     };
     applier = { apply: vi.fn().mockResolvedValue(true) };
     service = new EntitlementInboxService(
@@ -108,15 +110,22 @@ describe('EntitlementInboxService', () => {
     expect(repository.markProcessed).toHaveBeenCalled();
   });
 
-  it('records a failure instead of losing the event', async () => {
-    applier.apply.mockRejectedValue(new Error('database unavailable'));
-    const outcome = await service.handle('billing.subscription.activated', validEvent());
-    expect(outcome).toBe('FAILED');
-    expect(repository.markFailed).toHaveBeenCalledWith(
-      'evt-1',
-      expect.stringContaining('database'),
+  it('records a failure and throws, so the broker delivers the event again', async () => {
+    applier.apply.mockRejectedValue(new Error('deadlock detected'));
+    await expect(service.handle('billing.subscription.activated', validEvent())).rejects.toThrow(
+      'deadlock',
     );
+    expect(repository.markFailed).toHaveBeenCalledWith('evt-1', expect.stringContaining('dead'));
     expect(repository.markProcessed).not.toHaveBeenCalled();
+  });
+
+  it('applies a redelivered event that never finished', async () => {
+    repository.claim.mockResolvedValue(false);
+    repository.reopenUnfinished.mockResolvedValue(true);
+    const outcome = await service.handle('billing.subscription.activated', validEvent());
+    expect(outcome).toBe('APPLIED');
+    expect(repository.reopenUnfinished).toHaveBeenCalledWith('evt-1');
+    expect(applier.apply).toHaveBeenCalledTimes(1);
   });
 
   it('claims the event before applying it, so a concurrent redelivery loses', async () => {

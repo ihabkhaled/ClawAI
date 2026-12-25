@@ -81,7 +81,7 @@ describe('AdminUserStatisticsService', () => {
 
       const result = await service.getUsageForUser('user-1');
 
-      expect(sum).toHaveBeenCalledWith('user-1', '2026-08');
+      expect(sum).toHaveBeenCalledWith('user-1', NOW);
       expect(result.providerCost).toEqual({
         spentMicroUsd: '9007199254740993',
         ceilingMicroUsd: '20000000',

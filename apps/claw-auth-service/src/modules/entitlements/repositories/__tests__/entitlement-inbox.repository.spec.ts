@@ -21,12 +21,12 @@ describe('EntitlementInboxRepository', () => {
     repository = module.get(EntitlementInboxRepository);
   });
 
-  it('atomically lets one delivery reclaim a failed event', async () => {
+  it('lets a redelivery reclaim an event that never finished', async () => {
     entitlementInboxEvent.updateMany.mockResolvedValue({ count: 1 });
 
-    await expect(repository.retryFailed('event-1')).resolves.toBe(true);
+    await expect(repository.reopenUnfinished('event-1')).resolves.toBe(true);
     expect(entitlementInboxEvent.updateMany).toHaveBeenCalledWith({
-      where: { eventId: 'event-1', status: 'FAILED' },
+      where: { eventId: 'event-1', status: { in: ['FAILED', 'PENDING'] } },
       data: { status: 'PENDING' },
     });
   });

@@ -17,11 +17,13 @@ const buildFake = (options: { failRuleWrite?: boolean; stored?: Store['plan'] } 
   const findUnique = vi.fn(async () => committed.plan);
 
   const prisma = {
+    $queryRaw: vi.fn().mockReturnValue('l'),
     plan: { findUnique },
     $transaction: async <T>(run: (tx: unknown) => Promise<T>): Promise<T> => {
       // Writes stage on a copy and only replace `committed` when the callback returns.
       const staged: Store = { ...committed };
       const tx = {
+        $queryRaw: vi.fn().mockReturnValue('l'),
         plan: {
           create: async ({ data }: { data: { maxPluginCallsPerDay?: number | null } }) => {
             staged.plan = { id: 'plan-new', maxPluginCallsPerDay: data.maxPluginCallsPerDay ?? 20 };

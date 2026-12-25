@@ -2,7 +2,6 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import { CachedSettingsReader } from '@claw/shared-settings';
 import { AuthMetricsService } from '../../metrics/services/auth-metrics.service';
 import { randomUUID } from 'node:crypto';
-import { utcMonthKey } from '../../../common/utilities/period-key.utility';
 import { QuotaRejectionWindow } from '../../../common/enums/quota-rejection-window.enum';
 import { RedisService } from '../../../infrastructure/redis/redis.service';
 import { TokenLedgerRepository } from '../repositories/token-ledger.repository';
@@ -98,7 +97,7 @@ export class QuotaService {
     if (ceilingMicroUsd <= 0n) {
       return true;
     }
-    const spent = await this.weightedUsage.sumPlatformCostMicroUsd(userId, utcMonthKey(now));
+    const spent = await this.weightedUsage.sumPlatformCostMicroUsd(userId, now);
     return spent >= ceilingMicroUsd;
   }
 

@@ -187,7 +187,7 @@ because it reads the token ledger (quota) and the credit ledger (credit)
 together, and neither module owns the pair.
 
 - `GET /api/v1/admin/users/:userId/usage-statistics` → tokens for the UTC day,
-  ISO week and calendar month, plus settled credit spend per month and `providerCost` (2026-12-24: this UTC month's platform cost against the plan ceiling; admin only).
+  ISO week and calendar month, plus settled credit spend per month and `providerCost` (2026-12-24: this month's platform cost against the plan ceiling, the paid month for a paying user; admin only).
 - `GET /api/v1/admin/users/:userId/plan-overview` → plan, entitlement grant and
   free-trial standing.
 - `GET /api/v1/admin/users/:userId/usage-breakdown?hours|from&to` → models

@@ -1,7 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { type AdminCreditMonthConsumption, type AdminUsageTokenWindow } from '@claw/shared-types';
 
-import { utcMonthKey } from '../../../common/utilities/period-key.utility';
 import { UserRole } from '../../../common/enums';
 import { AuthRepository } from '../../auth/repositories/auth.repository';
 import { planMoneyLimitMicroUsd } from '../../credit/utilities/plan-money-limit.utility';
@@ -75,10 +74,10 @@ export class AdminUserStatisticsService {
     };
   }
 
-  // The same month key and sum the gate uses, so the operator sees the number that refuses a request.
+  // The same month and sum the gate uses, so the operator sees the number that refuses a request.
   private async readProviderCost(userId: string, now: Date): Promise<AdminUserProviderCost> {
     const [spent, plan] = await Promise.all([
-      this.weightedUsage.sumPlatformCostMicroUsd(userId, utcMonthKey(now)),
+      this.weightedUsage.sumPlatformCostMicroUsd(userId, now),
       this.resolveLimitingPlan(userId, now),
     ]);
     return {

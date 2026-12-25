@@ -64,6 +64,8 @@ function build(rows: Row[]): { service: QuotaService; aggregate: ReturnType<type
   });
   const repository = new WeightedUsageRepository({
     weightedUsageRecord: { aggregate },
+    // No paid subscription: the calendar month.
+    userPlanAssignment: { findFirst: vi.fn(async () => null) },
   } as unknown as PrismaService);
   const service = new QuotaService(
     {} as RedisService,

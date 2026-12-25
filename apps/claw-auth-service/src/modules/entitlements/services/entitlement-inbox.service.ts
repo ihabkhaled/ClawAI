@@ -8,6 +8,7 @@ import {
 import { EntitlementInboxRepository } from '../repositories/entitlement-inbox.repository';
 import { EntitlementApplierService } from './entitlement-applier.service';
 import { billingEventSchema } from '../schemas/billing-event.schema';
+import { toPaidPeriodMs } from '../utilities/paid-terms.utility';
 import { type ClaimedBillingEvent, type InboxApplyOutcome } from '../types/entitlement-inbox.types';
 
 // Consumes billing events from the payment service.
@@ -66,7 +67,7 @@ export class EntitlementInboxService {
       payloadJson: { ...event },
       effectiveAt: new Date(event.effectiveAt),
     });
-    if (!claimed) {
+    if (!claimed && !(await this.repository.reopenUnfinished(event.eventId))) {
       this.logger.debug(`handle: duplicate ${event.eventId} ignored`);
       return 'DUPLICATE';
     }
@@ -101,6 +102,7 @@ export class EntitlementInboxService {
         effectiveAtMs: new Date(event.effectiveAt).getTime(),
         entitlementValidUntilMs: new Date(event.entitlementValidUntil).getTime(),
         sourceEventId: event.eventId,
+        ...toPaidPeriodMs(event),
       });
       await this.repository.markProcessed(event.eventId);
       if (!applied) {
@@ -110,11 +112,10 @@ export class EntitlementInboxService {
       this.logger.log(`applyClaimed: ${pattern} applied for user=${event.userId}`);
       return 'APPLIED';
     } catch (error) {
-      // FAILED, not deleted: the row is the record that we saw this event, and
-      // the reconciliation sweep retries it rather than losing it.
+      // Recorded, then thrown: the broker retries it and dead-letters it after the last try.
       await this.repository.markFailed(event.eventId, (error as Error).message.slice(0, 200));
       this.logger.error(`applyClaimed: ${event.eventId} failed — ${(error as Error).message}`);
-      return 'FAILED';
+      throw error;
     }
   }
 }

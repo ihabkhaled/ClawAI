@@ -10,7 +10,7 @@ import { EntitlementReconciliationService } from '../entitlement-reconciliation.
 describe('EntitlementReconciliationService', () => {
   const repository = {
     claim: vi.fn(),
-    retryFailed: vi.fn(),
+    reopenUnfinished: vi.fn(),
     markProcessed: vi.fn(),
     markFailed: vi.fn(),
   };
@@ -25,7 +25,7 @@ describe('EntitlementReconciliationService', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     repository.claim.mockResolvedValue(true);
-    repository.retryFailed.mockResolvedValue(false);
+    repository.reopenUnfinished.mockResolvedValue(false);
     repository.markProcessed.mockImplementation(async () => {});
     repository.markFailed.mockImplementation(async () => {});
     applier.apply.mockResolvedValue(true);
@@ -94,7 +94,7 @@ describe('EntitlementReconciliationService', () => {
 
   it('does not reapply a processed duplicate', async () => {
     repository.claim.mockResolvedValue(false);
-    repository.retryFailed.mockResolvedValue(false);
+    repository.reopenUnfinished.mockResolvedValue(false);
 
     await expect(service.handle(reconcileRequest())).resolves.toBe('DUPLICATE');
     expect(client.getAuthoritativeEntitlement).not.toHaveBeenCalled();
@@ -102,7 +102,7 @@ describe('EntitlementReconciliationService', () => {
 
   it('reclaims a failed event for a broker retry', async () => {
     repository.claim.mockResolvedValue(false);
-    repository.retryFailed.mockResolvedValue(true);
+    repository.reopenUnfinished.mockResolvedValue(true);
     client.getAuthoritativeEntitlement.mockResolvedValue(paidEntitlement());
 
     await expect(service.handle(reconcileRequest())).resolves.toBe('APPLIED');

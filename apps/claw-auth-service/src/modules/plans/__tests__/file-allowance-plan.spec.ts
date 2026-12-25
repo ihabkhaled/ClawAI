@@ -35,6 +35,7 @@ describe('plan file allowance', () => {
 
   it('DEFAULT removes the rule of that cap alone, so the platform default applies again', async () => {
     const tx = {
+      $queryRaw: vi.fn().mockReturnValue('l'),
       plan: { update: vi.fn().mockResolvedValue({ id: 'p1', maxPluginCallsPerDay: null }) },
       planFeatureRule: { upsert: vi.fn(), deleteMany: vi.fn() },
     };

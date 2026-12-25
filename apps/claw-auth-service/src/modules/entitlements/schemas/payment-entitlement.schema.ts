@@ -23,6 +23,8 @@ export const authoritativeBillingEntitlementSchema = z.discriminatedUnion('hasPa
       hasPaidEntitlement: z.literal(true),
       planId: boundedIdSchema,
       planPriceVersionId: boundedIdSchema,
+      paidPeriodStart: timestampSchema.optional(),
+      paidPeriodEnd: timestampSchema.optional(),
       subscriptionStatus: z.enum(SubscriptionStatus),
     })
     .strict(),

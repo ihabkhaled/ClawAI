@@ -8,6 +8,7 @@ import { buildInterServiceAuthHeader } from '../../../common/utilities';
 import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
 import { PAYMENT_ENTITLEMENT_PATH_PREFIX } from '../constants/payment-entitlement.constants';
 import { authoritativeBillingEntitlementSchema } from '../schemas/payment-entitlement.schema';
+import { type PaidPeriodWire } from '../types/entitlement-inbox.types';
 
 @Injectable()
 export class PaymentEntitlementClient {
@@ -15,7 +16,9 @@ export class PaymentEntitlementClient {
 
   constructor(private readonly settings: CachedSettingsReader) {}
 
-  async getAuthoritativeEntitlement(userId: string): Promise<AuthoritativeBillingEntitlement> {
+  async getAuthoritativeEntitlement(
+    userId: string,
+  ): Promise<AuthoritativeBillingEntitlement & PaidPeriodWire> {
     const path = `${PAYMENT_ENTITLEMENT_PATH_PREFIX}/${encodeURIComponent(userId)}/entitlement`;
     const response = await httpRequest<unknown>({
       url: `${AppConfig.get().PAYMENT_SERVICE_URL}${path}`,

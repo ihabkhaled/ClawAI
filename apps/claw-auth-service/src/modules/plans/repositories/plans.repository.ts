@@ -26,11 +26,14 @@ import {
 import {
   type ActiveTrialState,
   type EffectiveAssignmentProvenance,
+  type PaidPlanChange,
   type PendingPlanRetirementMigration,
   type PlanRetirementResult,
   type PlanWithAccess,
 } from '../types/plans.types';
 import { onSalePriceVersionId } from '../utilities/on-sale-price-version.utility';
+import { type PaidWindow } from '../types/paid-period.types';
+import { findPaidWindow } from '../utilities/paid-window.utility';
 
 @Injectable()
 export class PlansRepository {
@@ -60,6 +63,39 @@ export class PlansRepository {
       where: { isDefault: true, isActive: true },
       include: { modelAccess: true },
     });
+  }
+
+  /** The paid month the user is in; `null` = the calendar month. */
+  async findPaidWindow(userId: string, now: Date): Promise<PaidWindow | null> {
+    return findPaidWindow(this.prisma, userId, now);
+  }
+
+  /** Every plan the subscription in force has been on, oldest first; empty without one. */
+  async findPaidPlanChanges(userId: string, now: Date): Promise<PaidPlanChange[]> {
+    const current = await this.prisma.userPlanAssignment.findFirst({
+      where: {
+        userId,
+        status: 'ACTIVE',
+        OR: [{ entitlementValidUntil: null }, { entitlementValidUntil: { gt: now } }],
+      },
+      orderBy: { startsAt: 'desc' },
+    });
+    if (!current?.sourceSubscriptionId) {
+      return [];
+    }
+    const rows = await this.prisma.userPlanAssignment.findMany({
+      where: {
+        userId,
+        sourceSubscriptionId: current.sourceSubscriptionId,
+        grantType: 'PAID_SUBSCRIPTION',
+      },
+      orderBy: { startsAt: 'asc' },
+      include: { plan: { include: { modelAccess: true } }, planPriceVersion: true },
+    });
+    return rows.map((row) => ({
+      at: row.startsAt,
+      plan: { ...row.plan, pinnedPrice: row.planPriceVersion },
+    }));
   }
 
   async findEffectiveForUser(userId: string, now: Date): Promise<PlanWithAccess | null> {
@@ -318,6 +354,17 @@ export class PlansRepository {
    * `AuthManager.register` and `UsersService.assignSignupPlan`.
    */
   /**
+   * The lock a billing event takes first (`EntitlementApplierService`). Every plan write takes it before the
+   * assignment rows, so the two wait for each other instead of deadlocking.
+   */
+  private lockUser(
+    client: Prisma.TransactionClient,
+    userId: string,
+  ): Prisma.PrismaPromise<unknown> {
+    return client.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR NO KEY UPDATE`;
+  }
+
+  /**
    * Puts a user on the DEFAULT plan — a new signup, or an admin downgrade.
    *
    * No entitlementValidUntil and no trial redemption row: the baseline plan is
@@ -328,6 +375,7 @@ export class PlansRepository {
   async assignDefaultPlan(userId: string, planId: string): Promise<void> {
     const planPriceVersionId = await onSalePriceVersionId(this.prisma, planId);
     await this.prisma.$transaction([
+      this.lockUser(this.prisma, userId),
       this.prisma.userPlanAssignment.updateMany({
         where: { userId, status: 'ACTIVE' },
         data: { status: 'EXPIRED', endsAt: new Date() },
@@ -349,6 +397,7 @@ export class PlansRepository {
   ): Promise<void> {
     const planPriceVersionId = await onSalePriceVersionId(this.prisma, planId);
     await this.prisma.$transaction([
+      this.lockUser(this.prisma, userId),
       this.prisma.userPlanAssignment.updateMany({
         where: { userId, status: 'ACTIVE' },
         data: { status: 'EXPIRED', endsAt: now },
@@ -384,6 +433,7 @@ export class PlansRepository {
   ): Promise<UserPlanAssignment | null> {
     try {
       return await this.prisma.$transaction(async (tx) => {
+        await this.lockUser(tx, userId);
         const trialPlan = await tx.plan.findFirst({
           where: { id: planId, isActive: true, isTrial: true, trialDurationDays: { gte: 1 } },
           select: { id: true, trialDurationDays: true },
@@ -451,6 +501,7 @@ export class PlansRepository {
     now: Date,
   ): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
+      await this.lockUser(tx, userId);
       await tx.userPlanAssignment.updateMany({
         where: { userId, status: 'ACTIVE' },
         data: { status: 'EXPIRED', endsAt: now },
@@ -485,6 +536,7 @@ export class PlansRepository {
     expiresAt: Date,
   ): Promise<void> {
     await this.prisma.$transaction([
+      this.lockUser(this.prisma, userId),
       this.prisma.planTrialRedemption.update({ where: { userId }, data: { expiresAt } }),
       this.prisma.userPlanAssignment.update({
         where: { id: assignmentId },
@@ -549,6 +601,10 @@ export class PlansRepository {
           alreadyRetired: true,
         };
       }
+      // Locked BEFORE the rows are read, so a billing event cannot replace one in between.
+      await tx.$queryRaw`SELECT id FROM users WHERE id IN
+        (SELECT user_id FROM user_plan_assignments WHERE plan_id = ${sourcePlanId} AND status = 'ACTIVE')
+        ORDER BY id FOR NO KEY UPDATE`;
       const assignments = await tx.userPlanAssignment.findMany({
         where: { planId: sourcePlanId, status: 'ACTIVE' },
       });
@@ -571,6 +627,9 @@ export class PlansRepository {
             entitlementValidUntil: assignment.entitlementValidUntil,
             sourceSubscriptionId: assignment.sourceSubscriptionId,
             sourceEventId: assignment.sourceEventId,
+            // The same payment, so the same paid months.
+            paidPeriodAnchorAt: assignment.paidPeriodAnchorAt,
+            paidThroughAt: assignment.paidThroughAt,
             startsAt: retiredAt,
           },
         });

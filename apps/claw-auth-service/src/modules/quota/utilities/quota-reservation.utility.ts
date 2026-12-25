@@ -56,7 +56,7 @@ export function buildQuotaKeys(userId: string, periods: QuotaPeriodKeys): string
     concurrencyKey(userId),
     chatsKey(userId, periods.dayKey),
     messagesKey(userId, periods.dayKey),
-    creditGrantHoldKey(userId, periods.monthKey),
+    creditGrantHoldKey(userId, periods.creditPeriodKey ?? periods.monthKey),
     creditPurchasedHoldKey(userId),
   ];
 }
@@ -98,6 +98,7 @@ export function buildReserveArgv(
     input.creditPurchasedMicroUsd.toString(),
     String(ttls.creditHoldSeconds),
     String(input.concurrencyDelta),
+    String(ttls.creditGrantSeconds ?? secondsUntilEndOfUtcMonth(now)),
   ];
 }
 

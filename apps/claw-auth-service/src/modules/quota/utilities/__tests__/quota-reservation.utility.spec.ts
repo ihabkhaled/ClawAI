@@ -38,8 +38,8 @@ const TTLS = { concurrencySlotSeconds: 4500, creditHoldSeconds: 2100 };
 describe('buildReserveArgv', () => {
   const argv = buildReserveArgv(limits, input, NOW, TTLS);
 
-  it('keeps the 21 positions the Lua script reads', () => {
-    expect(argv).toHaveLength(21);
+  it('keeps the 22 positions the Lua script reads', () => {
+    expect(argv).toHaveLength(22);
   });
 
   it('carries the given lifetimes at ARGV 15 and 20', () => {

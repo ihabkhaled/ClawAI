@@ -13,6 +13,7 @@ import {
 } from '../schemas/payment-entitlement.schema';
 import type { InboxApplyOutcome } from '../types/entitlement-inbox.types';
 import { EntitlementApplierService } from './entitlement-applier.service';
+import { toPaidPeriodMs } from '../utilities/paid-terms.utility';
 
 @Injectable()
 export class EntitlementReconciliationService {
@@ -55,7 +56,7 @@ export class EntitlementReconciliationService {
       payloadJson: { ...event },
       effectiveAt: new Date(event.occurredAt),
     });
-    return created || this.repository.retryFailed(event.eventId);
+    return created || this.repository.reopenUnfinished(event.eventId);
   }
 
   private async apply(eventId: string, userId: string): Promise<InboxApplyOutcome> {
@@ -73,6 +74,7 @@ export class EntitlementReconciliationService {
         effectiveAtMs: new Date(state.effectiveAt).getTime(),
         entitlementValidUntilMs: new Date(state.entitlementValidUntil).getTime(),
         sourceEventId: eventId,
+        ...(state.hasPaidEntitlement ? toPaidPeriodMs(state) : {}),
       });
       await this.repository.markProcessed(eventId);
       return applied ? 'APPLIED' : 'SKIPPED_STALE';

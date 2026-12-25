@@ -397,6 +397,8 @@ export class CreditWalletService {
     periodGrantMicroUsd?: bigint;
     periodKey: string;
     grantResetsAt: Date;
+    /** Start of the paid month granted; absent for a calendar month. */
+    paidPeriodStartAt?: Date | null;
     gate: CreditStateGate;
   }): Promise<UserCreditWallet | null> {
     this.logger.log(`applyPeriodRoll: user=${params.userId} period=${params.periodKey}`);
@@ -601,6 +603,7 @@ export class CreditWalletService {
     periodGrantMicroUsd?: bigint;
     periodKey: string;
     grantResetsAt: Date;
+    paidPeriodStartAt?: Date | null;
   }): CreditMovementStep[] {
     return [
       {
@@ -613,6 +616,7 @@ export class CreditWalletService {
           periodGrantPercentBps: params.periodGrantPercentBps,
           periodKey: params.periodKey,
           grantResetsAt: params.grantResetsAt,
+          paidPeriodStartAt: params.paidPeriodStartAt ?? null,
         },
         ledger: {
           ...CreditWalletService.baseLedger(params.userId, params.walletId),

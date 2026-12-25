@@ -22,11 +22,11 @@ function build(trialDurationDays: number | null) {
       create: redemptionCreate,
     },
     user: { update: vi.fn().mockResolvedValue({}) },
+    $queryRaw: vi.fn().mockResolvedValue([]),
   };
+  Object.assign(tx.userPlanAssignment, { findFirst: vi.fn().mockResolvedValue(null) });
   const prisma = {
     plan: { findUnique: vi.fn().mockResolvedValue({ id: 'free', trialDurationDays }) },
-    planPriceVersion: { findUnique: vi.fn().mockResolvedValue(null) },
-    userPlanAssignment: { findFirst: vi.fn().mockResolvedValue(null) },
     $transaction: vi.fn(async (fn: (client: typeof tx) => Promise<void>) => fn(tx)),
   } as unknown as PrismaService;
   return { service: new EntitlementApplierService(prisma), redemptionCreate };
@@ -68,17 +68,22 @@ describe('EntitlementApplierService price version', () => {
 
   async function pinned(named: string | null, current: unknown, namedPlanId = 'pro') {
     const create = vi.fn().mockResolvedValue({ id: 'a1' });
-    const tx = {
-      userPlanAssignment: { update: vi.fn().mockResolvedValue({}), create },
-      user: { update: vi.fn().mockResolvedValue({}) },
-    };
     const findUnique = vi.fn(async ({ where }: { where: { id?: string } }) =>
       where.id === undefined ? { id: 'on-sale' } : { planId: namedPlanId },
     );
-    const prisma = {
+    const tx = {
       planPriceVersion: { findUnique },
-      userPlanAssignment: { findFirst: vi.fn().mockResolvedValue(current) },
-      $transaction: vi.fn(async (fn: (client: typeof tx) => Promise<void>) => fn(tx)),
+      userPlanAssignment: {
+        findFirst: vi.fn().mockResolvedValue(current),
+        findMany: vi.fn().mockResolvedValue([]),
+        update: vi.fn().mockResolvedValue({}),
+        create,
+      },
+      user: { update: vi.fn().mockResolvedValue({}) },
+      $queryRaw: vi.fn().mockResolvedValue([]),
+    };
+    const prisma = {
+      $transaction: vi.fn(async (fn: (client: typeof tx) => Promise<boolean>) => fn(tx)),
     } as unknown as PrismaService;
     await new EntitlementApplierService(prisma).apply({
       userId: 'u1',

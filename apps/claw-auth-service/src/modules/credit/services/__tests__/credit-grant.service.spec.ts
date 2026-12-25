@@ -27,7 +27,7 @@ function wallet(overrides: Partial<UserCreditWallet> = {}): UserCreditWallet {
 describe('CreditGrantService — mid-period plan changes', () => {
   const wallets = { ensure: vi.fn(), applyPeriodRoll: vi.fn() };
   const walletRepository = { findStalePeriodWallets: vi.fn() };
-  const plans = { findEffectiveForUser: vi.fn(), findDefault: vi.fn() };
+  const plans = { findEffectiveForUser: vi.fn(), findDefault: vi.fn(), findPaidWindow: vi.fn() };
   const planBilling = { findActivePrice: vi.fn() };
   const events = { publishGrantRenewed: vi.fn() };
 
@@ -43,6 +43,7 @@ describe('CreditGrantService — mid-period plan changes', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    plans.findPaidWindow.mockResolvedValue(null);
     plans.findEffectiveForUser.mockResolvedValue({
       id: 'free',
       slug: 'free',
