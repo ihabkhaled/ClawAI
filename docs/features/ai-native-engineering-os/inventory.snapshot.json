@@ -1384,6 +1384,11 @@
         },
         {
           "method": "GET",
+          "route": "/internal/plans/buyer-prices",
+          "source": "apps/claw-auth-service/src/modules/plans/controllers/plans-internal.controller.ts"
+        },
+        {
+          "method": "GET",
           "route": "/internal/plans/catalog",
           "source": "apps/claw-auth-service/src/modules/plans/controllers/plans-internal.controller.ts"
         },
@@ -11703,7 +11708,7 @@
           "file": "rules/27-engineering-mindsets.md"
         },
         {
-          "bytes": 8777,
+          "bytes": 8906,
           "file": "rules/28-billing-integrity-and-api-contracts.md"
         },
         {
@@ -11739,7 +11744,7 @@
           "file": "rules/36-floating-ui-and-toast-clearance.md"
         },
         {
-          "bytes": 43235,
+          "bytes": 43406,
           "file": "rules/37-payg-credit-integrity.md"
         },
         {
@@ -12487,7 +12492,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6587
+        "value": 6588
       },
       "localeCount": 13,
       "locales": [
@@ -15850,11 +15855,11 @@
       },
       "claw-auth-service": {
         "runner": "vitest",
-        "testFiles": 397
+        "testFiles": 399
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 745
+        "testFiles": 746
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -15878,7 +15883,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1599
+        "testFiles": 1602
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -17012,7 +17017,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 74,
-    "endpointCount": 1299,
+    "endpointCount": 1300,
     "envVarCount": 439,
     "eventCount": 200,
     "frontendRouteCount": 230,
@@ -17024,7 +17029,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5686,
+    "totalTestFiles": 5692,
     "workspaceCount": 36
   }
 }
