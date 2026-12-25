@@ -114,7 +114,8 @@
         "PromptTemplate",
         "TunableSetting",
         "TunableSettingHistory",
-        "TurnCharge"
+        "TurnCharge",
+        "VideoStoryRefund"
       ],
       "service": "claw-chat-service"
     },

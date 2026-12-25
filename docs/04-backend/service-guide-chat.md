@@ -2802,8 +2802,8 @@ said "I cannot generate video files" while the clip was being filmed.
 - **Who writes the storyboard.** `video-director` builds the prompt and checks the reply; the model is the user's own chat model
   (`buildDirectorModel`: the model picked for the thread in manual mode, `pickedModelPart`, from the first message on; else the thread's last
   chat answer, which is Auto's pick) through `ChatExecutionManager.callProvider`,
-  the same chokepoint and hold as a chat answer, one hold per call (`video-director:<uuid>:<n>`, a new uuid for every run, so a regenerate is
-  billed as its own; a redelivered turn is not billed twice, the turn's charge claims see to it).
+  the same chokepoint and hold as a chat answer, one hold per call (`video-director:<uuid>:<n>`, one per routed turn and Compare lane, so a regenerate is
+  billed as its own; a redelivered turn names the same hold and is not billed twice, the turn's charge claims see to it).
   Any provider (Claude, GPT, Gemini, Ollama) goes through the same call. An Auto thread with no chat answer yet, or a model that gives nothing
   usable, falls back to the admin planner chain (`ResearchGateService.askPlanner`). The director rules allow a real person but never sexual
   content, never anyone under 18 in a sexual or harmful way.
@@ -2811,8 +2811,24 @@ said "I cannot generate video files" while the clip was being filmed.
   `POST internal/video-projects/preflight` for each look. A refusal (plan, credit for the clips alone, the free video's limits) is
   answered at once: no storyboard, no charge. `ownWriter: false` (the longest video that could come out, with voice and music, is
   not surely covered) or no answer (an image-service without the route) hands the story to the admin planner, so a user never pays
-  for the plan of a video they do not get. Without a director nothing is asked. Still paid and lost: a story image-service then
-  rejects (invalid, or the content check on the written words), and a free drawn video whose unnamed length was written too long.
+  for the plan of a video they do not get. Without a director nothing is asked.
+- **A story that comes to nothing (2026-12-25).** The platform pays when the fault is ours: the reply could not be read
+  (`INVALID`, `UNAVAILABLE`), image-service refused the story by its schema, rules or limits (invalid storyboard, too long, a
+  wallet that moved), it failed, or the content check could not answer. Chat then asks `POST internal/credit/job-refund`
+  (reason `NO_FILE`) for the director's holds and never counts those calls on the plan (`director-charges.utility.ts`; plan
+  tokens are counted only after the outcome). The user pays, as for a refused chat answer, when the writer itself declines
+  (`REFUSED`) or the content check refuses the words (`CONTENT_NOT_ALLOWED`).
+- **The hourly limit on lost stories.** At most `chat.videoStoryRefundsPerHour` (default 3) lost stories per user are given
+  back in an hour, counted under one database lock per user (`video_story_refunds`). Past it, or when the count cannot be
+  read, nothing is refunded: the story is counted like an answer and the reply says so, with no single clip after it.
+- **A refund that gets no answer** stays `PENDING` in `video_story_refunds` and is sent again with the same hold ids every
+  `chat.videoStoryRefundRetryIntervalMs`, at most `chat.videoStoryRefundMaxAttempts` times; then it is `FAILED`, logged, and
+  settled by hand. auth-service books a hold once, so a repeat moves no money twice.
+- **A create that gets no answer.** The project may exist, so no single clip is made. Chat asks
+  `GET internal/video-projects/by-key?userId=&idempotencyKey=` and shows that card; if none is found the reply says it could
+  not confirm the video and the story is treated as lost.
+- **The writing is outside the card price.** When the user's own model wrote the story, the reply says it is charged like a
+  chat message on top of the video price.
 - **What the drawn-video prompt asks for.** Show the subject: name the concrete thing in each heading (the worker picks a picture from those
   words), use `steps`, `list`, `compare` and `quote` where they fit, a different `move` each scene, and, when the caller sent the default style,
   a style that fits the subject, and one emoji (`icon`) for what each scene is about, different for different subjects. With a voice
@@ -2822,8 +2838,9 @@ said "I cannot generate video files" while the clip was being filmed.
   subjects sharing an `icon` cost nothing: the first keeps it, the later scene is left without one. A missing `icon` is never re-asked.
 - **A plan without a voice (2026-12-25).** `director-limits?userId=` answers `voiceIncluded: false` for a Free account: no spoken lines
   are asked for and no repair is paid, while create still receives `voice: true` so image-service can say so.
-- **Refusals.** image-service creates the project (`POST internal/video-projects`, key `chat:<turn key>:<look>`: a redelivery finds its
-  project, a regenerate makes a new one; the two Compare lanes of one send still share one project); a Free plan that may not
+- **Refusals.** image-service creates the project (`POST internal/video-projects`, key
+  `chat:<turn key or message id>[:<lane>]:<look>`: a redelivery finds its project, a regenerate and each Compare lane make
+  their own; a lane also sends `confirmFirst`, so its card shows the price and waits for Start); a Free plan that may not
   film gets one drawn retry; refusals answer one sentence in the user's language (`video-project-replies.constants.ts`, 13 locales).
   `CONTENT_NOT_ALLOWED` and `CONTENT_CHECK_UNAVAILABLE` from the shared content gate are shown as the picture-refusal notices.
 - **Card.** `mediaGenerations: [{ kind: 'videoProject', id, ... }]`; the message is linked through `/api/v1/internal/video-projects/:id/assistant-message`.

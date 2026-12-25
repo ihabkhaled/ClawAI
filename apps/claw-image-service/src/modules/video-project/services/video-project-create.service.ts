@@ -32,6 +32,7 @@ import type {
   VideoExtras,
   VideoPreflightAnswer,
   VideoPreflightRequest,
+  VideoStartRequest,
 } from '../types/video-project-plan.types';
 import type {
   VideoProjectSettings,
@@ -111,6 +112,12 @@ export class VideoProjectCreateService {
       },
       bare.built,
     );
+  }
+
+  /** The project one create call made, if it made one; chat asks when that call got no answer. */
+  async findByKey(userId: string, key: string): Promise<{ projectId?: string }> {
+    const project = await this.store.findByKey(userId, key);
+    return project === null ? {} : { projectId: project.id };
   }
 
   /**
@@ -452,7 +459,8 @@ export class VideoProjectCreateService {
       settings,
     });
     const project = await this.store.create(data);
-    return this.afterCreate(project, settings.confirmAboveCents, input.userId);
+    const start = { userId: input.userId, confirmFirst: input.request?.confirmFirst };
+    return this.afterCreate(project, start, settings.confirmAboveCents);
   }
 
   /** The price of what is bought and what the account is, or the refusal that says why neither can be known. */
@@ -471,15 +479,16 @@ export class VideoProjectCreateService {
       : refuse('MONEY_UNAVAILABLE');
   }
 
-  /** A cheap or free video starts at once; a dear one waits for the user's Start. */
+  /** A cheap or free video starts at once; a dear one, or one asked to wait, waits for the user's Start. */
   private async afterCreate(
     project: VideoProjectWithShots,
+    { userId, confirmFirst }: VideoStartRequest,
     confirmAboveCents: number,
-    userId: string,
   ): Promise<CreateResult> {
     const waits =
-      project.payer !== 'PLAN_FREE_COUNT' &&
-      needsStartPress(project.quotedMicroUsd, confirmAboveCents);
+      confirmFirst === true ||
+      (project.payer !== 'PLAN_FREE_COUNT' &&
+        needsStartPress(project.quotedMicroUsd, confirmAboveCents));
     if (project.status === VideoProjectStatus.DRAFT && !waits) {
       try {
         return {

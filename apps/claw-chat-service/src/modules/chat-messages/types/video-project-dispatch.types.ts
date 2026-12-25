@@ -70,7 +70,9 @@ export type VideoProjectCreateOutcome =
   | { ok: false; refusal: VideoProjectRefusal }
   /** The shared content gate refused (CONTENT_NOT_ALLOWED) or could not answer (CONTENT_CHECK_UNAVAILABLE). */
   | { ok: false; contentRefusal: ImageMaskRefusalCode }
-  | { ok: false; unavailable: true };
+  | { ok: false; unavailable: true }
+  /** The create got no answer and no project was found: it may still be made. */
+  | { ok: false; unconfirmed: true };
 
 /** The look a project takes, with the storyboard kind the director writes for it. */
 export interface VideoProjectLook {

@@ -14,6 +14,12 @@ export type ListVideoProjectsQueryDto = z.infer<typeof listVideoProjectsQuerySch
 export const ownerQuerySchema = z.object({ userId: z.string().min(1).max(ID_MAX) });
 export type OwnerQueryDto = z.infer<typeof ownerQuerySchema>;
 
+// chat-service asks after a create that got no answer.
+export const projectByKeyQuerySchema = ownerQuerySchema.extend({
+  idempotencyKey: z.string().min(1).max(128),
+});
+export type ProjectByKeyQueryDto = z.infer<typeof projectByKeyQuerySchema>;
+
 // An older chat-service names no user.
 export const directorLimitsQuerySchema = ownerQuerySchema.partial();
 
@@ -46,6 +52,8 @@ export const createVideoProjectSchema = z.object({
   captions: z.boolean().default(false),
   storyboard: z.unknown(),
   assetIds: z.array(z.string().min(1).max(64)).max(ASSET_IDS_MAX).optional(),
+  /** Wait for Start at any price: several answers to one message each show theirs first. */
+  confirmFirst: z.boolean().optional(),
 });
 export type CreateVideoProjectDto = z.infer<typeof createVideoProjectSchema>;
 

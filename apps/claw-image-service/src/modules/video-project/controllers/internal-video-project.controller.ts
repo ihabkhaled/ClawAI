@@ -23,6 +23,8 @@ import {
   ownerQuerySchema,
   type PreflightVideoProjectDto,
   preflightVideoProjectSchema,
+  type ProjectByKeyQueryDto,
+  projectByKeyQuerySchema,
   videoProjectIdParamSchema,
 } from '../dto/video-project.dto';
 import { VideoDirectorLimitsService } from '../services/video-director-limits.service';
@@ -74,6 +76,14 @@ export class InternalVideoProjectController {
     return result.ok
       ? { projectId: result.projectId, view: result.view }
       : { refusal: result.refusal };
+  }
+
+  @Public()
+  @Get('by-key')
+  byKey(
+    @Query(new ZodValidationPipe(projectByKeyQuerySchema)) query: ProjectByKeyQueryDto,
+  ): Promise<{ projectId?: string }> {
+    return this.creator.findByKey(query.userId, query.idempotencyKey);
   }
 
   @Public()

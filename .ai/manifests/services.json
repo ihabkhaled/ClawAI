@@ -174,7 +174,8 @@
         "PromptTemplate",
         "TunableSetting",
         "TunableSettingHistory",
-        "TurnCharge"
+        "TurnCharge",
+        "VideoStoryRefund"
       ],
       "testFiles": 732,
       "testRunner": "vitest"
@@ -309,7 +310,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-image-service",
-      "endpointCount": 44,
+      "endpointCount": 45,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",

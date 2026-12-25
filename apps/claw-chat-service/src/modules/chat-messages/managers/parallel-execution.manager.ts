@@ -9,6 +9,7 @@ import {
   StreamEventType,
 } from '../../../common/enums';
 import { ChatExecutionManager } from './chat-execution.manager';
+import { runAsAnswerLane } from '../utilities/turn-charge.utility';
 import { pluginRefsMetadata } from '../utilities/plugin-refs.utility';
 import type { PluginRef } from '../types/plugin-tools.types';
 import { ChatContextGatewayManager } from './chat-context-gateway.manager';
@@ -754,17 +755,20 @@ export class ParallelExecutionManager {
         laneAbort.abort(new LaneTimeoutError(this.timeoutMs));
       }, this.timeoutMs);
     });
-    const modelPromise = this.executeSingleModel(
-      target,
-      context,
-      threadSettings,
-      parallelGroupId,
-      threadId,
-      laneHold,
-      read,
-      () => clearTimeout(timeoutHandle),
-      laneAbort.signal,
-      slot?.searchRun,
+    // Each lane is its own answer: what it bills and makes (a video project) is not shared with the others.
+    const modelPromise = runAsAnswerLane(`L${String(slot?.index ?? 0)}`, () =>
+      this.executeSingleModel(
+        target,
+        context,
+        threadSettings,
+        parallelGroupId,
+        threadId,
+        laneHold,
+        read,
+        () => clearTimeout(timeoutHandle),
+        laneAbort.signal,
+        slot?.searchRun,
+      ),
     );
 
     try {

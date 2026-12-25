@@ -103,7 +103,7 @@ export class VideoProjectRepository implements VideoProjectStore {
     }
   }
 
-  private async findByKey(userId: string, key: string): Promise<VideoProjectWithShots | null> {
+  async findByKey(userId: string, key: string): Promise<VideoProjectWithShots | null> {
     return this.prisma.videoProject.findUnique({
       where: { userId_idempotencyKey: { userId, idempotencyKey: key } },
       include: SHOTS_IN_ORDER,

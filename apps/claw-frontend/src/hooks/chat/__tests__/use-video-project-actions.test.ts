@@ -1,6 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { AxiosError, type AxiosResponse } from 'axios';
 import type { ReactElement, ReactNode } from 'react';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { VideoProjectActionFailure } from '@/enums/video-project.enum';
 import { useVideoProjectActions } from '@/hooks/chat/use-video-project-actions';
 import { queryKeys } from '@/repositories/shared/query-keys';
+import { ApiClientError } from '@/services/shared/api-client';
 
 const { start, stop, retry, retryShot } = vi.hoisted(() => ({
   start: vi.fn(),
@@ -91,10 +91,7 @@ describe('useVideoProjectActions', () => {
 
   it('reads the server code of a refused Start into its own reason', async () => {
     start.mockRejectedValue(
-      new AxiosError('conflict', '409', undefined, undefined, {
-        status: 409,
-        data: { code: 'VIDEO_QUOTE_EXPIRED' },
-      } as AxiosResponse),
+      new ApiClientError({ message: 'conflict', status: 409, code: 'VIDEO_QUOTE_EXPIRED' }),
     );
     const { result } = renderHook(() => useVideoProjectActions('vp-1', onFollow), { wrapper });
     act(() => {

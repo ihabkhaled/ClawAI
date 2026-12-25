@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { readVideoLength } from '@claw/shared-utilities';
 
 import { AppConfig } from '../../../app/config/app.config';
-import type { ImageMaskRefusalCode } from '../../../common/enums';
+import { ImageMaskRefusalCode } from '../../../common/enums';
 import { buildInterServiceAuthHeader, httpRequest } from '../../../common/utilities';
 import {
   type DirectorComplete,
@@ -34,6 +34,7 @@ import { MediaKind } from '../enums/media-kind.enum';
 import { VideoProjectLookKind } from '../enums/video-project-look.enum';
 import { ResearchGateService } from '../services/research-gate.service';
 import type { AssembledContext } from '../types/context.types';
+import type { DirectorCharges } from '../types/director-charges.types';
 import type { LlmResponse } from '../types/execution.types';
 import type {
   MediaGenerationRef,
@@ -54,6 +55,11 @@ import type {
 } from '../types/video-project-dispatch.types';
 import { readContentPrecheckRefusal } from '../utilities/content-precheck.utility';
 import {
+  countKeptStory,
+  holdDirectorCharges,
+  newDirectorCharges,
+} from '../utilities/director-charges.utility';
+import {
   imageMaskRefusalResponse,
   readImageMaskRefusalCode,
 } from '../utilities/image-mask-refusal.utility';
@@ -61,7 +67,7 @@ import { harnessLanguageOf } from '../utilities/harness-language.utility';
 import { linkReplyLocale } from '../utilities/link-file-reply.utility';
 import { labRunIdOf } from '../utilities/plugin-refs.utility';
 import { latestUserTurnText } from '../utilities/quoted-turn.utility';
-import { currentTurnKey } from '../utilities/turn-charge.utility';
+import { currentAnswerLane, currentTurnKey } from '../utilities/turn-charge.utility';
 import { authoritativeTurnIntent } from '../utilities/turn-intent.utility';
 import { toolCallNeedsProject } from '../utilities/video-project-need.utility';
 import {
@@ -70,6 +76,7 @@ import {
   videoToolProject,
 } from '../utilities/video-project-reply.utility';
 import { fitStoryboardSeconds } from '../utilities/video-storyboard-length.utility';
+import { VideoStoryRefundManager } from './video-story-refund.manager';
 
 /**
  * "Make a video about X" in chat: a model-decided VIDEO turn becomes a video project (storyboard, price
@@ -82,7 +89,10 @@ import { fitStoryboardSeconds } from '../utilities/video-storyboard-length.utili
 export class VideoProjectDispatchManager {
   private readonly logger = new Logger(VideoProjectDispatchManager.name);
 
-  constructor(private readonly planner: ResearchGateService) {}
+  constructor(
+    private readonly planner: ResearchGateService,
+    @Optional() private readonly stories?: VideoStoryRefundManager,
+  ) {}
 
   async dispatch(input: VideoProjectDispatchInput): Promise<LlmResponse | undefined> {
     const turn = await this.openTurn(input);
@@ -174,24 +184,82 @@ export class VideoProjectDispatchManager {
     if (clearance.refusal !== undefined) {
       return this.declined(turn, look, askedFilmed, clearance.refusal);
     }
-    const written = await this.write(turn, look, clearance.ownWriter === true);
+    const charges = newDirectorCharges();
+    let result: VideoProjectAttempt | undefined;
+    let notGivenBack = false;
+    try {
+      result = await this.story(turn, look, askedFilmed, clearance.ownWriter === true, charges);
+    } finally {
+      notGivenBack = await this.settle(turn.input.userId, charges);
+    }
+    return notGivenBack ? this.chargedAnyway(turn, result) : result;
+  }
+
+  /**
+   * Counts a kept story, or gives a lost one back. Only so many are given back per user and hour; past that it is
+   * charged and counted like any answer, and true says the reply must say so.
+   */
+  private async settle(userId: string, charges: DirectorCharges): Promise<boolean> {
+    const givenBack = charges.keep || (await this.stories?.refund(userId, charges.requestIds));
+    const notGivenBack = givenBack === false;
+    if (notGivenBack) charges.keep = true;
+    await countKeptStory(charges);
+    return notGivenBack;
+  }
+
+  /** The same end, saying the writing was charged. No single clip follows a story that was charged this way. */
+  private chargedAnyway(turn: VideoProjectTurn, result: VideoProjectAttempt): VideoProjectAttempt {
+    if (result.retryDrawn) return result;
+    const content = this.say(turn, 'chargedOverLimit');
+    return {
+      retryDrawn: false,
+      response: { ...(result.response ?? this.answer(turn.input, content)), content },
+    };
+  }
+
+  /**
+   * Writes the story and hands it over. `charges.keep` stays false for every end that is our fault (unreadable,
+   * refused by our rules or limits, a service down), so the user does not pay for it.
+   */
+  private async story(
+    turn: VideoProjectTurn,
+    look: VideoProjectLookKind,
+    askedFilmed: boolean,
+    ownWriter: boolean,
+    charges: DirectorCharges,
+  ): Promise<VideoProjectAttempt> {
+    const written = await holdDirectorCharges(charges, () => this.write(turn, look, ownWriter));
     if (!written.ok) {
+      // A writer declining the request is an answer, charged like a refused chat answer.
+      charges.keep = written.refused;
       const key = written.refused ? 'refused' : 'couldNotWrite';
       return { retryDrawn: false, response: this.answer(turn.input, this.say(turn, key)) };
     }
     const fitted = this.fit(turn, written.storyboard);
     const outcome = await this.create(turn, look, fitted.storyboard);
     if ('projectId' in outcome) {
-      const content = `${this.say(turn, 'planned')}${this.lengthNote(turn, fitted.seconds)}`;
+      charges.keep = true;
+      // The user's own model wrote it: that is charged like a chat message and is not in the card's price.
+      const cost = charges.counts.length > 0 ? ` ${this.say(turn, 'storyCost')}` : '';
+      const content = `${this.say(turn, 'planned')}${this.lengthNote(turn, fitted.seconds)}${cost}`;
       return {
         retryDrawn: false,
         response: this.planned(turn.input, outcome.projectId, turn.userText, content),
       };
     }
     if ('contentRefusal' in outcome) {
+      // Refused for what was asked is charged; a check that could not answer is our fault.
+      charges.keep = outcome.contentRefusal === ImageMaskRefusalCode.CONTENT_NOT_ALLOWED;
       return {
         retryDrawn: false,
         response: this.contentRefused(turn.input, outcome.contentRefusal),
+      };
+    }
+    if ('unconfirmed' in outcome) {
+      // It may still be made and charged, so no single clip is made for the same request.
+      return {
+        retryDrawn: false,
+        response: this.answer(turn.input, this.say(turn, 'unconfirmed')),
       };
     }
     if ('unavailable' in outcome) {
@@ -387,6 +455,14 @@ export class VideoProjectDispatchManager {
     const media = intent.media ?? {};
     const lastUser = [...input.context.threadMessages].reverse().find((m) => m.role === 'USER');
     const voice = media.voice ?? false;
+    const lane = currentAnswerLane();
+    // One answer makes one project: a redelivery finds it, a regenerate and each Compare lane get their own.
+    const idempotencyKey =
+      lastUser === undefined
+        ? `chat:${randomUUID()}`
+        : ['chat', currentTurnKey() ?? labRunIdOf(lastUser.id), lane, look]
+            .filter(Boolean)
+            .join(':');
     try {
       const response = await httpRequest<VideoProjectCreateAnswer>({
         url: `${AppConfig.get().IMAGE_SERVICE_URL}${VIDEO_PROJECT_INTERNAL_PATH}`,
@@ -395,12 +471,9 @@ export class VideoProjectDispatchManager {
         body: {
           userId: input.userId,
           requestText: turn.userText.slice(0, turn.limits.limits.maxMaterialChars),
-          // One chat turn makes one project, also when the turn is answered again after a restart.
-          idempotencyKey:
-            // The run, not only the message: a redelivery finds its project, a regenerate makes its own.
-            lastUser === undefined
-              ? `chat:${randomUUID()}`
-              : `chat:${currentTurnKey() ?? labRunIdOf(lastUser.id)}:${look}`,
+          idempotencyKey,
+          // Several answers to one message could start several videos: each shows its price and waits.
+          ...(lane === undefined ? {} : { confirmFirst: true }),
           ...(lastUser === undefined
             ? {}
             : { threadId: lastUser.threadId, userMessageId: lastUser.id }),
@@ -427,8 +500,26 @@ export class VideoProjectDispatchManager {
       if (projectId !== undefined) return { ok: true, projectId };
       return refusal === undefined ? { ok: false, unavailable: true } : { ok: false, refusal };
     } catch {
-      return { ok: false, unavailable: true };
+      // No answer is not a no: the project may exist.
+      return this.lookUp(input.userId, idempotencyKey);
     }
+  }
+
+  private async lookUp(userId: string, idempotencyKey: string): Promise<VideoProjectCreateOutcome> {
+    const query = new URLSearchParams({ userId, idempotencyKey }).toString();
+    try {
+      const response = await httpRequest<VideoProjectCreateAnswer>({
+        url: `${AppConfig.get().IMAGE_SERVICE_URL}${VIDEO_PROJECT_INTERNAL_PATH}/by-key?${query}`,
+        method: 'GET',
+        headers: { Authorization: buildInterServiceAuthHeader() },
+        timeoutMs: MEDIA_READ_TIMEOUT_MS,
+      });
+      const projectId = response.ok ? response.data.projectId : undefined;
+      if (projectId !== undefined) return { ok: true, projectId };
+    } catch {
+      this.logger.warn('dispatch: the project could not be looked up');
+    }
+    return { ok: false, unconfirmed: true };
   }
 
   private planned(

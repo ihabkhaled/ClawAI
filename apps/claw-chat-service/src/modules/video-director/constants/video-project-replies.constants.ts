@@ -18,6 +18,12 @@ export const VIDEO_PROJECT_REPLIES: Readonly<Record<ConfirmationLocale, VideoPro
     couldNotWrite: 'I could not plan that video. Try describing it in a different way.',
     refused: 'I cannot help with that video request.',
     failed: 'The video could not be started. Nothing was charged.',
+    chargedOverLimit:
+      'I could not make that video. Too many videos failed this hour, so the writing of this one was charged.',
+    storyCost:
+      'Writing the story used your chosen model and is charged like a chat message, on top of the video price.',
+    unconfirmed:
+      'I could not confirm that your video was created, so I did not start another one. Please wait a minute before asking again.',
   },
   ar: {
     planned: 'تم تخطيط الفيديو. تابع البطاقة أدناه.',
@@ -31,6 +37,12 @@ export const VIDEO_PROJECT_REPLIES: Readonly<Record<ConfirmationLocale, VideoPro
     couldNotWrite: 'لم أستطع تخطيط هذا الفيديو. جرّب وصفه بطريقة مختلفة.',
     refused: 'لا أستطيع المساعدة في طلب الفيديو هذا.',
     failed: 'تعذّر بدء الفيديو. لم يتم خصم أي مبلغ.',
+    chargedOverLimit:
+      'لم أستطع إنشاء هذا الفيديو. فشلت فيديوهات كثيرة خلال هذه الساعة، لذلك تم خصم تكلفة كتابة هذا الفيديو.',
+    storyCost:
+      'تمت كتابة القصة بالنموذج الذي اخترته، وتُحتسب تكلفتها مثل رسالة دردشة، إضافةً إلى سعر الفيديو.',
+    unconfirmed:
+      'لم أتمكن من التأكد من إنشاء الفيديو، لذلك لم أبدأ فيديو آخر. انتظر دقيقة قبل أن تطلبه مرة أخرى.',
   },
   de: {
     planned: 'Dein Video ist geplant. Sieh dir die Karte unten an.',
@@ -45,6 +57,12 @@ export const VIDEO_PROJECT_REPLIES: Readonly<Record<ConfirmationLocale, VideoPro
     couldNotWrite: 'Ich konnte das Video nicht planen. Beschreibe es bitte anders.',
     refused: 'Bei dieser Videoanfrage kann ich nicht helfen.',
     failed: 'Das Video konnte nicht gestartet werden. Es wurde nichts berechnet.',
+    chargedOverLimit:
+      'Ich konnte das Video nicht erstellen. In dieser Stunde sind zu viele Videos fehlgeschlagen, daher wurde das Schreiben dieses Videos berechnet.',
+    storyCost:
+      'Die Geschichte wurde mit deinem gewählten Modell geschrieben und wird wie eine Chatnachricht berechnet, zusätzlich zum Videopreis.',
+    unconfirmed:
+      'Ich konnte nicht bestätigen, dass dein Video angelegt wurde, deshalb habe ich kein zweites gestartet. Bitte warte eine Minute, bevor du erneut fragst.',
   },
   es: {
     planned: 'Tu vídeo está planeado. Mira la tarjeta de abajo.',
@@ -59,6 +77,12 @@ export const VIDEO_PROJECT_REPLIES: Readonly<Record<ConfirmationLocale, VideoPro
     couldNotWrite: 'No pude planear ese vídeo. Prueba a describirlo de otra forma.',
     refused: 'No puedo ayudar con esa petición de vídeo.',
     failed: 'No se pudo iniciar el vídeo. No se cobró nada.',
+    chargedOverLimit:
+      'No pude crear ese vídeo. En esta hora han fallado demasiados vídeos, así que se cobró la escritura de este.',
+    storyCost:
+      'La historia se escribió con el modelo que elegiste y se cobra como un mensaje de chat, además del precio del vídeo.',
+    unconfirmed:
+      'No pude confirmar que tu vídeo se haya creado, así que no inicié otro. Espera un minuto antes de pedirlo de nuevo.',
   },
   fa: {
     planned: 'ویدیوی شما برنامه‌ریزی شد. کارت زیر را ببینید.',
@@ -73,6 +97,12 @@ export const VIDEO_PROJECT_REPLIES: Readonly<Record<ConfirmationLocale, VideoPro
     couldNotWrite: 'نتوانستم این ویدیو را برنامه‌ریزی کنم. آن را به شکل دیگری توضیح دهید.',
     refused: 'نمی‌توانم در این درخواست ویدیو کمک کنم.',
     failed: 'ویدیو شروع نشد. هیچ مبلغی کسر نشد.',
+    chargedOverLimit:
+      'نتوانستم این ویدیو را بسازم. در این ساعت ویدیوهای زیادی ناموفق شدند، بنابراین هزینه نوشتن این ویدیو کسر شد.',
+    storyCost:
+      'داستان با مدل انتخابی شما نوشته شد و هزینه‌اش مانند یک پیام گفتگو، جدا از قیمت ویدیو، حساب می‌شود.',
+    unconfirmed:
+      'نتوانستم مطمئن شوم که ویدیو ساخته شده است، بنابراین ویدیوی دیگری شروع نکردم. لطفاً یک دقیقه صبر کنید و دوباره درخواست دهید.',
   },
   fr: {
     planned: 'Votre vidéo est planifiée. Regardez la carte ci-dessous.',
@@ -87,6 +117,12 @@ export const VIDEO_PROJECT_REPLIES: Readonly<Record<ConfirmationLocale, VideoPro
     couldNotWrite: "Je n'ai pas pu planifier cette vidéo. Essayez de la décrire autrement.",
     refused: 'Je ne peux pas aider pour cette demande de vidéo.',
     failed: "La vidéo n'a pas pu démarrer. Rien n'a été facturé.",
+    chargedOverLimit:
+      'Je n’ai pas pu créer cette vidéo. Trop de vidéos ont échoué cette heure-ci, l’écriture de celle-ci a donc été facturée.',
+    storyCost:
+      "L'histoire a été écrite par le modèle que vous avez choisi et elle est facturée comme un message de chat, en plus du prix de la vidéo.",
+    unconfirmed:
+      "Je n'ai pas pu confirmer que votre vidéo a été créée, je n'en ai donc pas lancé une autre. Attendez une minute avant de la redemander.",
   },
   hi: {
     planned: 'आपका वीडियो तैयार किया गया है। नीचे का कार्ड देखें।',
@@ -101,6 +137,12 @@ export const VIDEO_PROJECT_REPLIES: Readonly<Record<ConfirmationLocale, VideoPro
     couldNotWrite: 'मैं इस वीडियो की योजना नहीं बना सका। इसे किसी और तरह से बताएं।',
     refused: 'मैं इस वीडियो अनुरोध में मदद नहीं कर सकता।',
     failed: 'वीडियो शुरू नहीं हो सका। कुछ भी चार्ज नहीं हुआ।',
+    chargedOverLimit:
+      'मैं वह वीडियो नहीं बना सका। इस घंटे बहुत सारे वीडियो विफल हुए, इसलिए इस वीडियो की कहानी लिखने का शुल्क लिया गया।',
+    storyCost:
+      'कहानी आपके चुने हुए मॉडल ने लिखी है और उसका शुल्क चैट संदेश की तरह लगता है, जो वीडियो की कीमत से अलग है।',
+    unconfirmed:
+      'मैं पक्का नहीं कर सका कि आपका वीडियो बना है, इसलिए मैंने दूसरा शुरू नहीं किया। दोबारा माँगने से पहले एक मिनट रुकें।',
   },
   it: {
     planned: 'Il tuo video è pianificato. Guarda la scheda qui sotto.',
@@ -116,6 +158,12 @@ export const VIDEO_PROJECT_REPLIES: Readonly<Record<ConfirmationLocale, VideoPro
       'Non sono riuscito a pianificare quel video. Prova a descriverlo in un altro modo.',
     refused: 'Non posso aiutarti con questa richiesta di video.',
     failed: 'Non è stato possibile avviare il video. Non è stato addebitato nulla.',
+    chargedOverLimit:
+      'Non sono riuscito a creare quel video. In quest’ora sono falliti troppi video, quindi la scrittura di questo è stata addebitata.',
+    storyCost:
+      'La storia è stata scritta con il modello che hai scelto ed è addebitata come un messaggio di chat, oltre al prezzo del video.',
+    unconfirmed:
+      'Non ho potuto confermare che il video sia stato creato, quindi non ne ho avviato un altro. Attendi un minuto prima di richiederlo.',
   },
   ja: {
     planned: '動画の構成ができました。下のカードをご覧ください。',
@@ -130,6 +178,12 @@ export const VIDEO_PROJECT_REPLIES: Readonly<Record<ConfirmationLocale, VideoPro
     couldNotWrite: 'その動画を構成できませんでした。別の言い方でお試しください。',
     refused: 'この動画のご依頼にはお応えできません。',
     failed: '動画を開始できませんでした。料金は請求されていません。',
+    chargedOverLimit:
+      'その動画を作成できませんでした。この1時間に失敗した動画が多すぎるため、今回の台本作成は課金されました。',
+    storyCost:
+      'ストーリーは選択中のモデルで作成され、動画の料金とは別にチャットメッセージと同じように課金されます。',
+    unconfirmed:
+      '動画が作成されたか確認できなかったため、別の動画は開始していません。1分ほど待ってからもう一度お試しください。',
   },
   pt: {
     planned: 'Seu vídeo está planejado. Veja o cartão abaixo.',
@@ -144,6 +198,12 @@ export const VIDEO_PROJECT_REPLIES: Readonly<Record<ConfirmationLocale, VideoPro
     couldNotWrite: 'Não consegui planejar esse vídeo. Tente descrevê-lo de outra forma.',
     refused: 'Não posso ajudar com esse pedido de vídeo.',
     failed: 'Não foi possível iniciar o vídeo. Nada foi cobrado.',
+    chargedOverLimit:
+      'Não consegui criar esse vídeo. Muitos vídeos falharam nesta hora, por isso a escrita deste foi cobrada.',
+    storyCost:
+      'A história foi escrita pelo modelo que você escolheu e é cobrada como uma mensagem de chat, além do preço do vídeo.',
+    unconfirmed:
+      'Não consegui confirmar que o seu vídeo foi criado, por isso não iniciei outro. Aguarde um minuto antes de pedir novamente.',
   },
   ru: {
     planned: 'Видео спланировано. Смотрите карточку ниже.',
@@ -158,6 +218,12 @@ export const VIDEO_PROJECT_REPLIES: Readonly<Record<ConfirmationLocale, VideoPro
     couldNotWrite: 'Не удалось спланировать это видео. Опишите его иначе.',
     refused: 'Я не могу помочь с этим запросом на видео.',
     failed: 'Не удалось запустить видео. Ничего не списано.',
+    chargedOverLimit:
+      'Не удалось создать это видео. За этот час было слишком много неудачных видео, поэтому написание сценария этого видео оплачено.',
+    storyCost:
+      'Сценарий написан выбранной вами моделью и оплачивается как сообщение в чате, дополнительно к цене видео.',
+    unconfirmed:
+      'Не удалось подтвердить, что видео создано, поэтому новое я не запускал. Подождите минуту, прежде чем просить снова.',
   },
   th: {
     planned: 'วางแผนวิดีโอของคุณแล้ว ดูการ์ดด้านล่าง',
@@ -171,6 +237,9 @@ export const VIDEO_PROJECT_REPLIES: Readonly<Record<ConfirmationLocale, VideoPro
     couldNotWrite: 'ฉันวางแผนวิดีโอนี้ไม่ได้ ลองอธิบายด้วยวิธีอื่น',
     refused: 'ฉันช่วยคำขอวิดีโอนี้ไม่ได้',
     failed: 'เริ่มวิดีโอไม่สำเร็จ ไม่มีการเรียกเก็บเงิน',
+    chargedOverLimit: 'ฉันสร้างวิดีโอนั้นไม่ได้ ชั่วโมงนี้มีวิดีโอที่ล้มเหลวมากเกินไป จึงคิดค่าเขียนเนื้อเรื่องของวิดีโอนี้',
+    storyCost: 'เนื้อเรื่องเขียนโดยโมเดลที่คุณเลือก และคิดค่าบริการเหมือนข้อความแชต แยกจากราคาวิดีโอ',
+    unconfirmed: 'ฉันยืนยันไม่ได้ว่าวิดีโอถูกสร้างแล้ว จึงไม่ได้เริ่มวิดีโออีกอัน โปรดรอสักครู่ก่อนขออีกครั้ง',
   },
   zh: {
     planned: '视频已规划好，请查看下方卡片。',
@@ -184,5 +253,8 @@ export const VIDEO_PROJECT_REPLIES: Readonly<Record<ConfirmationLocale, VideoPro
     couldNotWrite: '我无法规划这个视频，请换一种方式描述。',
     refused: '我无法协助这个视频请求。',
     failed: '视频无法开始，未扣任何费用。',
+    chargedOverLimit: '无法制作该视频。本小时内失败的视频过多，因此本次脚本编写已收费。',
+    storyCost: '脚本由你选择的模型撰写，按聊天消息计费，不包含在视频价格内。',
+    unconfirmed: '无法确认视频是否已创建，因此没有再生成一个。请等一分钟后再提出请求。',
   },
 };

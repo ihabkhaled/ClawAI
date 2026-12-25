@@ -90,7 +90,8 @@
       "PromptTemplate",
       "TunableSetting",
       "TunableSettingHistory",
-      "TurnCharge"
+      "TurnCharge",
+      "VideoStoryRefund"
     ],
     "claw-connector-service": [
       "Connector",

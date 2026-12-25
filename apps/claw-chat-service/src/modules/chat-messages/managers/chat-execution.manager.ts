@@ -143,6 +143,7 @@ import {
   currentLocalOnlyTurn,
   isLocalOnlyMode,
 } from '../utilities/local-only-turn.utility';
+import { countOrHold } from '../utilities/director-charges.utility';
 import { buildDirectorModel, toolDirectorModel } from '../utilities/video-director-model.utility';
 import { VideoGenerationManager } from './video-generation.manager';
 import { InternalGenerateSettlementManager } from './internal-generate-settlement.manager';
@@ -2133,17 +2134,21 @@ export class ChatExecutionManager implements OnModuleInit {
     try {
       outcome = await this.finalizePaygHold(hold, response);
     } finally {
-      recorded = this.recordChokepointUsage(
-        userId,
-        response,
-        settledHoldIds(hold, outcome),
-        chargeId,
-      );
-      this.recordUnbilledThinking(
-        userId,
-        response,
-        response.tokenContext ?? TokenLedgerContext.CHAT,
-      );
+      // A video storyboard is counted only once it has come to something (director-charges).
+      recorded = countOrHold(() => {
+        const counted = this.recordChokepointUsage(
+          userId,
+          response,
+          settledHoldIds(hold, outcome),
+          chargeId,
+        );
+        this.recordUnbilledThinking(
+          userId,
+          response,
+          response.tokenContext ?? TokenLedgerContext.CHAT,
+        );
+        return counted;
+      });
     }
     this.emitPaygClampedNotice(hold, threadId);
     return { settledCost: this.disclosableCostOf(hold, outcome), recorded };

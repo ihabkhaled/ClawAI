@@ -68,7 +68,11 @@ export interface CreateVideoRequest {
   captions: boolean;
   storyboard: unknown;
   assetIds?: string[];
+  confirmFirst?: boolean;
 }
+
+/** What starting a new project reads of its request. */
+export type VideoStartRequest = Pick<CreateVideoRequest, 'userId' | 'confirmFirst'>;
 
 /** What deciding who may make a video reads of a request: no story yet. */
 /** The paid audio of a video, priced on its own. */

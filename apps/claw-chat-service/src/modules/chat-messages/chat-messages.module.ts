@@ -84,6 +84,8 @@ import { SpeechFileStoreClient } from './clients/speech-file-store.client';
 import { ImageGenerationLinkClient } from './clients/image-generation-link.client';
 import { VideoGenerationManager } from './managers/video-generation.manager';
 import { VideoProjectDispatchManager } from './managers/video-project-dispatch.manager';
+import { VideoStoryRefundManager } from './managers/video-story-refund.manager';
+import { VideoStoryRefundRepository } from './repositories/video-story-refund.repository';
 import { AttachmentInfoClient } from './clients/attachment-info.client';
 import { ChatContextGatewayManager } from './managers/chat-context-gateway.manager';
 import { ModeExecutionGatewayManager } from './managers/mode-execution-gateway.manager';
@@ -309,6 +311,8 @@ import { FileDeleteAnswerService } from '../file-turn/services/file-delete-answe
     ImageGenerationLinkClient,
     VideoGenerationManager,
     VideoProjectDispatchManager,
+    VideoStoryRefundManager,
+    VideoStoryRefundRepository,
     SpeechSynthesisManager,
     SpeechJobManager,
     SpeechJobLockStore,

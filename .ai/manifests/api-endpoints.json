@@ -2806,6 +2806,11 @@
       },
       {
         "method": "GET",
+        "route": "/internal/video-projects/by-key",
+        "source": "apps/claw-image-service/src/modules/video-project/controllers/internal-video-project.controller.ts"
+      },
+      {
+        "method": "GET",
         "route": "/internal/video-projects/director-limits",
         "source": "apps/claw-image-service/src/modules/video-project/controllers/internal-video-project.controller.ts"
       },
@@ -6508,5 +6513,5 @@
     ]
   },
   "generated": true,
-  "total": 1292
+  "total": 1293
 }

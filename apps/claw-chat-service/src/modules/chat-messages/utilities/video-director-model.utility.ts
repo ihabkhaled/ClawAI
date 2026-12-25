@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 import { type ChatMessage, type ChatThread, RoutingMode } from '../../../generated/prisma';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
@@ -6,8 +6,10 @@ import { VIDEO_DIRECTOR_WORKFLOW } from '../constants/video-project-dispatch.con
 import type { DirectorModelArgs, ToolDirectorModelArgs } from '../types/video-director-model.types';
 import type { ThreadSettings } from '../types/execution.types';
 import type { DirectorModelAsk, DirectorModelTarget } from '../types/video-project-dispatch.types';
+import { noteDirectorRequest } from './director-charges.utility';
 import { isGenerationProvider } from './generation-provider.utility';
 import { readingContext } from './long-input.utility';
+import { currentAnswerLane, currentTurnKey } from './turn-charge.utility';
 
 /**
  * The chat model that answered this thread last: the one the user picked, or the one Auto chose for them. A
@@ -35,11 +37,22 @@ export function pickedModelPart(
   return isGenerationProvider(provider) ? {} : { pickedModel: { provider, model } };
 }
 
+/** One per routed turn and lane, short enough for auth; random where no turn is being charged. */
+function directorRun(): string {
+  const turn = currentTurnKey();
+  return turn === undefined
+    ? randomUUID()
+    : createHash('sha256')
+        .update(`${turn}:${currentAnswerLane() ?? ''}`)
+        .digest('hex')
+        .slice(0, 32);
+}
+
 /**
  * Lets the user's own chat model write the storyboard. It goes through the same chokepoint as a chat answer
  * (`callProvider`), so the user's token cost is held and settled once per call, under an id of this run: a
- * regenerate is never answered by the first one's ids (a redelivery is not billed twice by the turn's charge
- * claims). Whatever the provider is
+ * regenerate and each Compare lane have their own; a redelivery names the same hold, so a turn restarted after
+ * paying can still give it back (it is not billed twice, by the turn's charge claims). Whatever the provider is
  * (Claude, GPT, Gemini, Ollama), the call is the same. No model, or no usable reply, is `null` and the admin
  * planner chain takes over. Nothing of the prompt or the reply is logged.
  */
@@ -49,10 +62,11 @@ export function buildDirectorModel(args: DirectorModelArgs): DirectorModelAsk | 
   const anchor = context.threadMessages.at(-1);
   if (target === undefined || anchor === undefined) return undefined;
   let calls = 0;
-  // One per director: a regenerate and each Compare lane are their own paid requests. Short enough for auth.
-  const run = randomUUID();
+  const run = directorRun();
   return async (call) => {
     calls += 1;
+    const requestId = `${VIDEO_DIRECTOR_WORKFLOW}:${run}:${String(calls)}`;
+    noteDirectorRequest(requestId);
     const turn: ChatMessage = {
       ...anchor,
       id: `${anchor.id}:director:${String(calls)}`,
@@ -72,7 +86,7 @@ export function buildDirectorModel(args: DirectorModelArgs): DirectorModelAsk | 
         undefined,
         undefined,
         {
-          requestId: `${VIDEO_DIRECTOR_WORKFLOW}:${run}:${String(calls)}`,
+          requestId,
           threadId: anchor.threadId,
           workflow: VIDEO_DIRECTOR_WORKFLOW,
         },

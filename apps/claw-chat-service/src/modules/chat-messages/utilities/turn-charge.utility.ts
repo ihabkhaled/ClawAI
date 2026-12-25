@@ -12,6 +12,19 @@ import type { LiveTurn } from '../types/turn-shutdown.types';
 /** The routed turn the current async chain belongs to. */
 const turnStorage = new AsyncLocalStorage<TurnChargeScope>();
 
+/** Which of several answers to one message the current async chain belongs to (a Compare lane). */
+const laneStorage = new AsyncLocalStorage<string>();
+
+/** Runs one answer of many, so what it bills and makes is its own and not shared with its neighbours. */
+export function runAsAnswerLane<T>(lane: string, work: () => T): T {
+  return laneStorage.run(lane, work);
+}
+
+/** The lane of the current answer, or undefined for the single answer of a chat turn. */
+export function currentAnswerLane(): string | undefined {
+  return laneStorage.getStore();
+}
+
 /**
  * Thrown when the process hands a delivery back while it is shutting down and the turn has not started
  * its generation: another replica answers it from the start, so this one must start and write nothing.

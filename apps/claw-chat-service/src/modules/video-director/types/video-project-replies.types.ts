@@ -11,6 +11,12 @@ export interface VideoProjectReplies {
   couldNotWrite: string;
   refused: string;
   failed: string;
+  /** A story lost through our fault, past the hourly give-back limit: charged, and said. */
+  chargedOverLimit: string;
+  /** Added to `planned` when the user's own model wrote the story. */
+  storyCost: string;
+  /** The create got no answer, so it is not known whether the project exists. */
+  unconfirmed: string;
 }
 
 export type VideoProjectReplyKey = keyof VideoProjectReplies;

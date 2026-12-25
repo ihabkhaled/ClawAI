@@ -1,5 +1,3 @@
-import axios from 'axios';
-
 import {
   VIDEO_PROJECT_ACTION_FAILURE_BY_CODE,
   VIDEO_PROJECT_API_PATHS,
@@ -18,6 +16,7 @@ import {
   VideoProjectStatus,
   VideoProjectStepStatus,
 } from '@/enums/video-project.enum';
+import { ApiClientError } from '@/services/shared/api-client';
 import type {
   VideoProjectFinalWire,
   VideoProjectRead,
@@ -184,10 +183,10 @@ export function getVideoProjectPollDelay(input: {
 
 /** The plain reason of a failed write: the server's `code` when it is one the card has a line for, else generic. */
 export function readVideoProjectActionFailure(error: unknown): VideoProjectActionFailure {
-  const data: unknown = axios.isAxiosError(error) ? error.response?.data : undefined;
-  const code = typeof data === 'object' && data !== null ? Reflect.get(data, 'code') : undefined;
+  // `apiClient` throws `ApiClientError` only, never the axios error under it.
+  const code = error instanceof ApiClientError ? error.code : undefined;
   return (
-    (typeof code === 'string' ? VIDEO_PROJECT_ACTION_FAILURE_BY_CODE[code] : undefined) ??
+    (code === undefined ? undefined : VIDEO_PROJECT_ACTION_FAILURE_BY_CODE[code]) ??
     VideoProjectActionFailure.GENERIC
   );
 }

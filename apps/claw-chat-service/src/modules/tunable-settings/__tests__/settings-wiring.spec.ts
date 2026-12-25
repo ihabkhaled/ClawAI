@@ -4,6 +4,7 @@ import { CachedSettingsReader } from '@claw/shared-settings';
 import { ChatExecutionManager } from '../../chat-messages/managers/chat-execution.manager';
 import { MediaToolLoopManager } from '../../chat-messages/managers/media-tool-loop.manager';
 import { RuntimeV2LoopManager } from '../../chat-messages/managers/runtime-v2-loop.manager';
+import { VideoStoryRefundManager } from '../../chat-messages/managers/video-story-refund.manager';
 import { GenerationConcurrencyService } from '../../chat-messages/services/generation-concurrency.service';
 import { ChatMessagesModule } from '../../chat-messages/chat-messages.module';
 import { PromptLibraryService } from '../../prompt-library/services/prompt-library.service';
@@ -25,6 +26,7 @@ describe('the settings reader is wired into every service that reads a chat key'
     ['MediaToolLoopManager', MediaToolLoopManager, 4],
     ['RuntimeV2LoopManager', RuntimeV2LoopManager, 8],
     ['ChatExecutionManager', ChatExecutionManager, 22],
+    ['VideoStoryRefundManager', VideoStoryRefundManager, 1],
   ])('%s takes CachedSettingsReader as a class token at parameter %i', (_name, target, index) => {
     expect(paramTypes(target)[index]).toBe(CachedSettingsReader);
   });

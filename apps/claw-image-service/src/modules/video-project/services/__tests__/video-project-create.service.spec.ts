@@ -379,6 +379,28 @@ describe('VideoProjectCreateService, the price', () => {
     // Above $1: the card waits for the user's Start, nothing starts by itself.
     expect(parts.lifecycle.start).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['starts a cheap video at once', {}, 1],
+    ['waits for Start when asked to, however cheap', { confirmFirst: true }, 0],
+  ])('%s', async (_name, asked, starts) => {
+    const parts = build({ free: false });
+    parts.money.account.mockResolvedValue({ isFreePlan: false, canBuy: true });
+    parts.money.quote.mockImplementation(async () => ({
+      ok: true,
+      priceMicroUsd: 1_000,
+      lines: [
+        { ref: 'a', chargeMicroUsd: 500 },
+        { ref: 'b', chargeMicroUsd: 500 },
+      ],
+    }));
+
+    await parts.service.create(
+      request({ look: 'FILMED', storyboard: filmed, seconds: 10, voice: false, ...asked }),
+    );
+
+    expect(parts.lifecycle.start).toHaveBeenCalledTimes(starts);
+  });
 });
 
 describe('VideoProjectCreateService, the plan, checked here and not only in chat', () => {
@@ -568,5 +590,19 @@ describe('VideoProjectCreateService, asked before the story is written', () => {
     const { service } = build({ usedThisMonth: 1 });
     const answer = await service.preflight(ask({ look: 'DRAWN', longestSeconds: 8 }));
     expect(answer).toMatchObject({ refusal: { code: 'FREE_USED' } });
+  });
+});
+
+describe('VideoProjectCreateService, the lookup after a create that got no answer', () => {
+  it("names the caller's project for that key, or says there is none", async () => {
+    const { service, store } = build();
+    const findByKey = vi.fn(async (_userId: string, key: string) =>
+      key === 'made' ? { id: 'project-9' } : null,
+    );
+    Object.assign(store, { findByKey });
+
+    await expect(service.findByKey('user-1', 'made')).resolves.toEqual({ projectId: 'project-9' });
+    await expect(service.findByKey('user-1', 'lost')).resolves.toEqual({});
+    expect(findByKey).toHaveBeenCalledWith('user-1', 'made');
   });
 });

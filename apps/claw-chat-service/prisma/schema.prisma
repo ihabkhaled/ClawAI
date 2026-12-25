@@ -127,6 +127,28 @@ model ChatDailyUsage {
   @@map("chat_daily_usage")
 }
 
+/// The refund of a video story that came to nothing through our fault: kept until auth-service books it, so a
+/// restart or an outage cannot lose it. FAILED rows are settled by hand. Keyed by the first request id.
+model VideoStoryRefund {
+  id         String                @id @db.VarChar(128)
+  userId     String                @map("user_id") @db.VarChar(64)
+  requestIds String[]              @map("request_ids")
+  state      VideoStoryRefundState @default(PENDING)
+  attempts   Int                   @default(0)
+  createdAt  DateTime              @default(now()) @map("created_at")
+  updatedAt  DateTime              @updatedAt @map("updated_at")
+
+  @@index([state, createdAt])
+  @@index([userId, createdAt])
+  @@map("video_story_refunds")
+}
+
+enum VideoStoryRefundState {
+  PENDING
+  DONE
+  FAILED
+}
+
 /// One billed effect of one routed turn (ADR-286). A turn delivered again after a
 /// restart finds the row and does not bill that effect a second time.
 model TurnCharge {

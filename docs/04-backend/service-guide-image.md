@@ -658,10 +658,16 @@ asked on the Free video. `voiceNotMade`: a voice was asked and there is nothing 
 chat-service release, or no voice maker). No voice row, hold or charge. A speech call that fails still shows the voice step as `failed`.
 `GET internal/video-projects/director-limits` takes an optional `userId` and answers `voiceIncluded`.
 
+`GET internal/video-projects/by-key?userId=&idempotencyKey=` (service token) answers `{ projectId? }`: chat asks it when a
+create call got no answer.
+
 **Preflight (2026-12-25).** `POST internal/video-projects/preflight` (service token) takes `userId`, `look`, `shape`, `height?`,
 `seconds`, `longestSeconds`, `voice`, `music` and saves nothing. `refusal`: the create refusals that need no story, priced on the
 clips alone (a drawn video: nothing). Otherwise `ownWriter`: whether clips of `longestSeconds` plus voice and music are covered,
 which is when chat lets the user's own (paid) model write the storyboard. Pictures are left out of both: unaffordable ones are dropped.
+
+**Waiting for Start (2026-12-25).** Create takes `confirmFirst: true`: the project stays a draft whatever its price, free videos
+included, until the user presses Start. Chat sends it for Compare lanes, where one message can plan several videos.
 
 **Release order.** convert-worker, file-service, image-service and the frontend (all with `shared-convert`) first, then chat-service: an
 old image-service refuses a storyboard that carries `icon`, a new one accepts the old storyboard.

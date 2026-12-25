@@ -1,4 +1,3 @@
-import { AxiosError, type AxiosResponse } from 'axios';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -9,6 +8,7 @@ import {
   VideoProjectStepKey,
   VideoProjectStepStatus,
 } from '@/enums/video-project.enum';
+import { ApiClientError } from '@/services/shared/api-client';
 import type { VideoProjectWire } from '@/types/video-project-api.types';
 
 import {
@@ -181,11 +181,9 @@ describe('isTerminalVideoProjectStatus', () => {
 });
 
 describe('readVideoProjectActionFailure', () => {
-  const refused = (code: unknown): AxiosError =>
-    new AxiosError('refused', '409', undefined, undefined, {
-      status: 409,
-      data: { code },
-    } as AxiosResponse);
+  // What `apiClient` really throws: the server's `code` is on the error itself.
+  const refused = (code?: string): ApiClientError =>
+    new ApiClientError({ message: 'refused', status: 409, code });
 
   it('gives the three Start refusals their own reason', () => {
     expect(readVideoProjectActionFailure(refused('VIDEO_QUOTE_EXPIRED'))).toBe(
@@ -203,7 +201,7 @@ describe('readVideoProjectActionFailure', () => {
     expect(readVideoProjectActionFailure(refused('VIDEO_NOT_ON_PLAN'))).toBe(
       VideoProjectActionFailure.GENERIC,
     );
-    expect(readVideoProjectActionFailure(refused(42))).toBe(VideoProjectActionFailure.GENERIC);
+    expect(readVideoProjectActionFailure(refused())).toBe(VideoProjectActionFailure.GENERIC);
     expect(readVideoProjectActionFailure(new Error('network'))).toBe(
       VideoProjectActionFailure.GENERIC,
     );

@@ -2440,6 +2440,9 @@ so refresh it and never show a "models are processing" toast or wait for a run.
 
 ## The video card in chat, and the Video in chat launch key (2026-12-24)
 
+A refused Start or retry is read from `ApiClientError.code` (`readVideoProjectActionFailure`): `apiClient` never throws
+the axios error, so reading that showed one general line for no credit, an expired price and a running video.
+
 1. **One card, every chat surface.** A message whose stored `mediaGenerations` has `{kind: 'videoProject', id}` renders
    `VideoProjectBubble` through `MediaGenerationCards` (normal chat, Compare, threads, labs: the same path as the image
    and audio cards). The card (`components/video-project/*`) is data-driven by one hook, `useVideoProject`

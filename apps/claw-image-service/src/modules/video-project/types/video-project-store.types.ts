@@ -85,6 +85,7 @@ export interface VideoProjectStore {
   create(data: NewProject): Promise<VideoProjectWithShots>;
   findByIdForUser(id: string, userId: string): Promise<VideoProjectWithShots | null>;
   findById(id: string): Promise<VideoProjectWithShots | null>;
+  findByKey(userId: string, key: string): Promise<VideoProjectWithShots | null>;
   listForUser(userId: string, take: number, afterId?: string): Promise<VideoProject[]>;
   confirmStart(id: string, userId: string, now: Date): Promise<boolean>;
   requestStop(id: string, userId: string, now: Date): Promise<boolean>;
