@@ -33,6 +33,11 @@ In the same commit, the author — person or agent — must:
    A commit may carry both: `updated` for the docs it changed and `none — <reason>`
    for an area it touched that no document describes.
 
+A pull request states the same line in its **body**: a squash merge commits the title and body, and the
+branch's own trailers do not reach `main`. CI reads them as that one commit and fails the pull request
+when the line is missing or wrong (on `main` it could only warn). Dependency upgrades that change pins
+only need no line; it is derived. After correcting the body, re-run the job.
+
 Stale docs you find while working on anything else are fixed in that change, or
 recorded as a tracked follow-up (an entry in
 [`docs/14-risk-debt/`](../docs/14-risk-debt/) or the PR's follow-up list). They are

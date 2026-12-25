@@ -328,7 +328,15 @@ success. On a push to main three of its checks only warn: the `Docs:` line, the 
 snapshot and knowledge integrity. A commit on main cannot be edited, and a missing line
 says nothing about the product, so it must not stop a release (owner decision 2026-12-25;
 a squash merge had dropped the line and turned main red). The same three still fail a
-pull request, where they can be fixed. QA evidence and workspace pins fail in both. Version-only declarations follow [rule 63](../../rules/63-docs-move-with-code.md).
+pull request, where they can be fixed. QA evidence and workspace pins fail in both.
+
+Since 2026-12-25 the same job also checks, on a pull request only, the message a squash merge would
+write. Before: only the branch's commits were checked, so a pull request could pass and still put a
+commit without a `Docs:` line on `main`. After: the title and body are read live from GitHub (job
+permission `pull-requests: read`) and judged as one commit over the pull request's files; a pins-only
+upgrade has its line derived. Limits: the text typed into the merge box is not seen, the repository
+must be set to use the pull request title and body as the squash message for the two to match, and a
+body edited after a green run is not re-checked until the job runs again. Version-only declarations follow [rule 63](../../rules/63-docs-move-with-code.md).
 The release and dependency repair workflows validate their generated commit before
 publishing it, including dependency direction. The parent CI run covers the release
 source. A generated commit does not start another release cycle.

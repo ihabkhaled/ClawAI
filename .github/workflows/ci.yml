@@ -109,6 +109,9 @@ jobs:
   commit-quality:
     name: Commit quality (docs, QA, generated files and workspace pins)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -127,6 +130,20 @@ jobs:
           set -euo pipefail
           if [[ "$BASE" =~ ^0+$ ]]; then BASE="$(git rev-parse HEAD^)"; fi
           node tools/gates/commit-quality.mjs "$BASE" "$HEAD_SHA" ${MODE:+"$MODE"}
+      # A squash merge commits the title and body, not the branch's own messages. The text is read
+      # now, so a corrected body passes on "re-run", and goes to a file, never into the script.
+      - name: Check the squash merge message of the pull request
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.title + "\n" + (.body // "")' \
+            > "$RUNNER_TEMP/squash-message"
+          node tools/knowledge/docs-impact.mjs --squash "$BASE" "$HEAD_SHA" "$RUNNER_TEMP/squash-message"
 
   # A job of its own, not a step of `changes`: every other job waits for that one,
   # so a refused downgrade would have hidden all of them. Needs no install: the

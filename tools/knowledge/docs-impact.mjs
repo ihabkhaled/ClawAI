@@ -7,6 +7,8 @@
 //
 //   node tools/knowledge/docs-impact.mjs --commit-msg <file>   (.husky/commit-msg, staged files)
 //   node tools/knowledge/docs-impact.mjs --range <a>..<b>      (CI, every commit in a pull request)
+//   node tools/knowledge/docs-impact.mjs --squash <base> <head> <message-file>
+//                              (CI, the pull request's title and body: what a squash merge commits)
 //
 // The map from code to docs is built from the workspace list (each workspace's
 // own CLAUDE.md, README.md and service guide) plus the static entries below.
@@ -165,6 +167,25 @@ export function impactProblems(message, files, areas = impactAreas()) {
   return problems;
 }
 
+/**
+ * Problems for the commit a squash merge would write from a pull request's title and body. The commits
+ * of the branch are not on main after a squash, so their trailers do not count there.
+ */
+export function squashProblems(title, body, files, areas = impactAreas()) {
+  return impactProblems(`${title}\n\n${body ?? ''}`, files, areas);
+}
+
+function checkSquash(base, head, messageFile) {
+  const from = git(['merge-base', base, head]).trim();
+  const files = gitPaths(['diff', '--name-only', from, head]);
+  const [title, ...body] = readFileSync(messageFile, 'utf8').split('\n');
+  const message = versionDeclaration(`${title}\n\n${body.join('\n')}`, files, head, from);
+  const ok = report(impactProblems(message, files), ' for the pull request title and body');
+  if (ok) console.log('docs:impact OK — the squash message declares its docs impact');
+  else console.error('Add the line to the pull request body, then re-run this job.');
+  return ok;
+}
+
 function commitHasChecker(sha) {
   try {
     git(['cat-file', '-e', `${sha}:tools/knowledge/docs-impact.mjs`]);
@@ -192,6 +213,8 @@ function main() {
       appendFileSync(args[msgIndex + 1], declared.slice(message.length) + '\n');
     process.exit(report(impactProblems(declared, files), '') ? 0 : 1);
   }
+  const squashIndex = args.indexOf('--squash');
+  if (squashIndex >= 0) process.exit(checkSquash(...args.slice(squashIndex + 1)) ? 0 : 1);
   const rangeIndex = args.indexOf('--range');
   if (rangeIndex >= 0) {
     const range = args[rangeIndex + 1];
@@ -211,7 +234,9 @@ function main() {
     if (ok) console.log(`docs:impact OK — every commit in ${range} declares its docs impact`);
     process.exit(ok ? 0 : 1);
   }
-  console.error('usage: docs-impact.mjs --commit-msg <file> | --range <a>..<b>');
+  console.error(
+    'usage: docs-impact.mjs --commit-msg <file> | --range <a>..<b> | --squash <base> <head> <file>',
+  );
   process.exit(2);
 }
 

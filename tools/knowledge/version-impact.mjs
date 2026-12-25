@@ -74,9 +74,9 @@ export function versionFile(file, before, after) {
   return pinShape(before, action) === pinShape(after, action);
 }
 
-export function versionDeclaration(message, files, sha) {
+export function versionDeclaration(message, files, sha, from = sha && sha + '^') {
   if (!files.length || /^\s*Docs:/mu.test(message)) return message;
-  const base = sha ? sha + '^' : 'HEAD';
+  const base = sha ? from : 'HEAD';
   const args = sha ? [base, sha] : ['--cached', base];
   // Reject additions, renames, deletes and file-mode changes.
   if (git(['diff', '--summary', ...args])) return message;

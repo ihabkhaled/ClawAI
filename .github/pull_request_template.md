@@ -13,10 +13,12 @@ What changed and why (three bullets at most).
 
 ## Docs impact (required — rules/63)
 
-<!-- Mirror of the commits' `Docs:` trailers. One of: -->
+<!--
+A squash merge commits this title and body, so the line below is what lands on main and CI checks it.
+Complete it as `Docs: updated <what>` or `Docs: none — <specific reason>`.
+-->
 
-- Updated: <the docs this change made stale, and that it fixed>
-- None, because: <the specific reason no document describes this change>
+Docs:
 
 ## QA evidence (rules/60)
 

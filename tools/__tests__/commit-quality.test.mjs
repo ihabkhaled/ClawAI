@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { checks, runChecks } from '../gates/commit-quality.mjs';
+import { squashProblems } from '../knowledge/docs-impact.mjs';
 
 test('the automation gate checks the exact candidate and keeps independent failures visible', () => {
   const base = 'a'.repeat(40),
@@ -63,4 +64,25 @@ test('CI requires commit quality, internal writers validate candidates before pu
     reporter,
     /contents: write|pull_request_target|download-artifact|npm (?:ci|install)/u,
   );
+});
+
+test('a pull request whose title and body carry no Docs: line fails before the squash merge', () => {
+  const files = ['rules/63-docs-move-with-code.md'];
+  assert.match(
+    squashProblems('chore(deps): bump a', 'Bumps a.', files).join(),
+    /no `Docs:` trailer/u,
+  );
+  assert.match(squashProblems('fix: x', null, files).join(), /no `Docs:` trailer/u);
+  assert.match(squashProblems('fix: x', 'Docs:\r\n', files).join(), /not a valid trailer/u);
+  assert.deepEqual(squashProblems('fix: x', 'Why.\r\n\r\nDocs: updated rules/63\r\n', files), []);
+});
+
+test('CI checks the squash message of a pull request, read live, never from the event text', () => {
+  const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
+  const job = ci.slice(ci.indexOf('  commit-quality:'), ci.indexOf('  dependency-direction:'));
+  assert.match(job, /pull-requests: read/u);
+  assert.match(job, /github\.event_name == 'pull_request'/u);
+  assert.match(job, /gh api "repos\/\$GITHUB_REPOSITORY\/pulls\/\$PR"/u);
+  assert.match(job, /docs-impact\.mjs --squash "\$BASE" "\$HEAD_SHA"/u);
+  assert.doesNotMatch(job, /github\.event\.pull_request\.(?:title|body)/u);
 });
