@@ -134,7 +134,7 @@ tells the model to respond to the attachment (rule 42).
   not know.
 - **Menu links** use `use-drawer-link.ts`: while the drawer is open they _replace_ its entry, so no dead Back press is
   left, and a link to the current page only closes the drawer. Give any new link inside the drawer the same hook.
-- **The version** sits in the top bar next to the copyright notice at every width (`topbar-version`). On a narrow bar
+- **The version** sits in the top bar next to the copyright notice at every width (`app-version`). On a narrow bar
   it wraps under the notice; it is never hidden or cut.
 
 Proved in a real browser by `tests/e2e/mobile-menu.spec.ts`:

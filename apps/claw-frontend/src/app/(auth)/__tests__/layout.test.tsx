@@ -22,6 +22,7 @@ describe('AuthLayout', () => {
       </LocaleProvider>,
     );
 
-    expect(screen.getByText(`ClawAI v${APP_VERSION}`)).toBeInTheDocument();
+    expect(screen.getByTestId('app-version')).toHaveTextContent(`v${APP_VERSION}`);
+    expect(screen.getByTestId('app-version')).toHaveAttribute('title', `ClawAI v${APP_VERSION}`);
   });
 });

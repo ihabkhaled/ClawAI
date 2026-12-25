@@ -33,7 +33,8 @@ covers the component/hook layer between the page and the repository.
    [LICENSE](../LICENSE) requires
    ([ADR-316](../docs/13-adr/adr-316-source-available-licence-and-visible-copyright.md)). The guard
    `apps/claw-frontend/src/__tests__/copyright-notice-coverage.test.ts` fails for a new surface
-   that lacks it.
+   that lacks it. The notice also shows the running app version (`APP_VERSION`, read from the app's
+   `package.json` at build time); never print the version a second time beside it.
 
 ## Prohibited patterns
 

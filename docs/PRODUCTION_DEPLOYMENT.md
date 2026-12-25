@@ -379,8 +379,8 @@ that same commit is handled correctly. Rules, in order:
   the two JSON documents; without it every manifest counts as changed (fail
   safe). The deploy log lists them under _Release-version-only manifest
   changes_. One exception: `apps/claw-frontend/package.json` still rebuilds the
-  frontend, because Next inlines its version as `APP_VERSION` (sidebar, auth
-  pages, marketing footer); skipping it would show the previous release
+  frontend, because Next inlines its version as `APP_VERSION` (beside the copyright
+  notice on every page); skipping it would show the previous release
   number. Before 2026-09-25 every release rebuilt all ~20 images; now a
   release rebuilds the frontend plus whatever its feature commits touched.
 - `docker-compose.prod.databases.yml`, `docker-compose.prod.ollama*.yml`, or a

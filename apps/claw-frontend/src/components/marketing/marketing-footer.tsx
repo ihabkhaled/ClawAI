@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { CopyrightNotice } from '@/components/common/copyright-notice';
 import { MarketingLocaleSwitcher } from '@/components/marketing/marketing-locale-switcher';
 import { Button } from '@/components/ui/button';
-import { APP_VERSION, MARKETING_GITHUB_URL, ROUTES } from '@/constants';
+import { MARKETING_GITHUB_URL, ROUTES } from '@/constants';
 import { COMPARISON_HUB_PATH } from '@/constants/public-comparison.constants';
 import {
   PUBLIC_COMPANY_ADDRESS,
@@ -190,9 +190,6 @@ export function MarketingFooter({
         <div className="border-border mt-10 flex flex-col items-start gap-4 border-t pt-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CopyrightNotice />
-            <p className="text-muted-foreground text-xs">
-              {t('common.brandVersion', { version: APP_VERSION })}
-            </p>
           </div>
           <div data-no-print className="flex items-center gap-3">
             {socialLinks.map((social) => (

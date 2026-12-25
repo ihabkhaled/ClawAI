@@ -3328,4 +3328,5 @@ export type CopyrightNoticeProps = {
 
 export type CopyrightNoticeLinkProps = CopyrightNoticeProps & {
   rightsLabel: string;
+  versionTitle?: string;
 };

@@ -63,7 +63,7 @@ describe('PortalShell (regression: behavior-preserving extraction from the old c
     );
     const notice = container.querySelector('[data-copyright-notice]');
 
-    expect(notice).toHaveClass('hidden', 'print:block');
+    expect(notice?.parentElement).toHaveClass('hidden', 'print:block');
     expect(notice?.closest('main, [data-no-print], [data-top-obstacle], aside, nav')).toBeNull();
   });
 

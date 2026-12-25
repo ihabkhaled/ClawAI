@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CopyrightNotice } from '@/components/common/copyright-notice';
+import { APP_VERSION } from '@/constants';
 import { CopyrightNoticeVariant } from '@/enums/copyright-notice-variant.enum';
 
 vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
@@ -26,6 +27,20 @@ describe('CopyrightNotice', () => {
     expect(link).toHaveClass('min-h-6');
     expect(link).toHaveAttribute('title', '© 2026 ClawAI (claw-ai.co). common.allRightsReserved');
   });
+
+  it.each(Object.values(CopyrightNoticeVariant))(
+    'shows the released version beside the %s notice, left to right and never cut',
+    (variant) => {
+      render(<CopyrightNotice variant={variant} />);
+      const version = screen.getByTestId('app-version');
+
+      expect(version).toHaveTextContent(`v${APP_VERSION}`);
+      expect(version).toHaveAttribute('dir', 'ltr');
+      expect(version.previousElementSibling).toBe(screen.getByRole('link'));
+      expect(version.className).not.toMatch(/hidden|truncate/);
+      expect(version.parentElement).toHaveClass('flex-wrap', 'max-w-full');
+    },
+  );
 
   it('reads the holder line left to right in a right-to-left page', () => {
     const { container } = render(

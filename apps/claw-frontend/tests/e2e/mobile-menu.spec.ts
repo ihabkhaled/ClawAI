@@ -146,7 +146,7 @@ test.describe('Mobile menu and version', () => {
       }) => {
         const page = await open(browser, screen, '/files', language);
         const bar = page.getByRole('banner');
-        const label = page.getByTestId('topbar-version');
+        const label = page.getByTestId('app-version');
 
         await expect(label).toBeVisible();
         await expect(label).toHaveText(`v${version}`);

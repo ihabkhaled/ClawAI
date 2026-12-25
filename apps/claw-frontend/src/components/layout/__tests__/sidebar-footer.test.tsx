@@ -28,7 +28,7 @@ vi.mock('@/components/layout/theme-switcher', () => ({
 describe('Sidebar footer (mobile bottom-nav overlap)', () => {
   // Regression: on mobile the sidebar is a bottom sheet pinned to bottom-0 and
   // the mobile bottom nav is fixed at bottom-0 with the SAME z-50. The nav
-  // painted over this row, hiding the version pill and the CPU/GPU badge.
+  // painted over this row, hiding the version and the CPU/GPU badge.
   it('reserves space for the mobile bottom nav under the footer row', () => {
     render(<Sidebar />);
 
@@ -40,10 +40,10 @@ describe('Sidebar footer (mobile bottom-nav overlap)', () => {
     expect(footer?.className).toContain('safe-bottom-base-nav');
   });
 
-  it('keeps the version pill and the GPU badge on screen together', () => {
+  it('keeps the version and the GPU badge on screen together', () => {
     render(<Sidebar />);
 
     expect(screen.getByTestId('gpu-badge')).toBeInTheDocument();
-    expect(screen.getByText(/common\.brandVersion/)).toBeInTheDocument();
+    expect(screen.getAllByTestId('app-version')).toHaveLength(1);
   });
 });

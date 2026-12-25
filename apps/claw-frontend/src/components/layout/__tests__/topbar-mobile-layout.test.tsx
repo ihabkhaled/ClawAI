@@ -35,7 +35,7 @@ describe('Topbar mobile layout', () => {
   it('shows the whole version at every width', () => {
     render(<Topbar />);
 
-    const version = screen.getByTestId('topbar-version');
+    const version = screen.getByTestId('app-version');
     expect(version).toHaveTextContent(`v${APP_VERSION}`);
     expect(version.className).not.toMatch(/hidden|truncate/);
   });

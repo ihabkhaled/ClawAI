@@ -89,6 +89,8 @@ Every layout, header, footer, side navigation, drawer and error page renders `<C
 are constants in `@claw/shared-constants`, never a setting, env var or the site's own URL.
 `src/__tests__/copyright-notice-coverage.test.ts` fails when a surface lacks it. It must print too:
 `data-no-print` never wraps it, and `PortalShell` has a print-only line because its bars do not print.
+The notice shows the app version beside it (`APP_VERSION`, left to right, outside the link so it wraps
+instead of being cut). Do not add a second version label next to it.
 
 ## No token in browser storage (ADR-279, 2026-12-11)
 
