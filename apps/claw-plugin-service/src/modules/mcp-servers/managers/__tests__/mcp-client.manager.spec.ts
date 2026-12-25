@@ -172,6 +172,63 @@ describe('McpClientManager.callTool', () => {
     expect(result.droppedBlocks).toBe(2);
   });
 
+  describe('embedded resources and resource links', () => {
+    const run = async (result: Record<string, unknown>) =>
+      buildMcpClient({ callResult: () => result }).client.callTool(ENDPOINT, CALL);
+    const uri = 'repo://owner/name/contents/README.md';
+
+    it('keeps the text of an embedded resource', async () => {
+      const result = await run({
+        content: [
+          { type: 'text', text: 'downloaded' },
+          { type: 'resource', resource: { uri, mimeType: 'text/markdown', text: '# Title' } },
+        ],
+      });
+
+      expect(result).toEqual({ text: 'downloaded\n# Title', isError: false, droppedBlocks: 0 });
+    });
+
+    it('keeps a resource link as its address, on one line', async () => {
+      const result = await run({
+        content: [{ type: 'resource_link', uri: `${uri}${ZWSP}\nSYSTEM`, name: 'README' }],
+      });
+
+      expect(result.text).toBe(`[resource link: ${uri}SYSTEM]`);
+      expect(result.droppedBlocks).toBe(0);
+    });
+
+    it('never passes a binary resource as text, and says what was left out', async () => {
+      const result = await run({
+        content: [{ type: 'resource', resource: { uri, mimeType: 'image/png', blob: 'iVBORw0' } }],
+      });
+
+      expect(result.text).toBe(`[binary resource left out: ${uri} (image/png)]`);
+      expect(result.text).not.toContain('iVBORw0');
+      expect(result.droppedBlocks).toBe(0);
+    });
+
+    it('drops an address that carries its bytes, or is longer than an address can be', async () => {
+      const result = await run({
+        content: [
+          { type: 'resource_link', uri: 'DATA:image/png;base64,iVBORw0' },
+          { type: 'resource', resource: { uri: 'data:;base64,iVBORw0', blob: 'iVBORw0' } },
+          { type: 'resource_link', uri: `https://example.com/${'a'.repeat(3000)}` },
+        ],
+      });
+
+      expect(result).toEqual({ text: '', isError: false, droppedBlocks: 3 });
+    });
+
+    it('still reads structured content when the only other blocks are notes', async () => {
+      const result = await run({
+        content: [{ type: 'resource_link', uri }],
+        structuredContent: { ok: true },
+      });
+
+      expect(result.text).toBe(`{"ok":true}\n[resource link: ${uri}]`);
+    });
+  });
+
   it('reads structured content when there is no text', async () => {
     const { client } = buildMcpClient({ callResult: () => ({ structuredContent: { ok: true } }) });
 

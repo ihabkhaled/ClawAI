@@ -33,11 +33,15 @@ export type McpCallParams = {
 };
 
 export type McpCallResult = {
-  /** The text blocks joined; everything else was dropped. */
+  /** Text blocks and embedded resource text, joined; then a line per link or binary resource. */
   text: string;
   isError: boolean;
+  /** Blocks that left no trace in `text` (images, audio, unreadable blocks). */
   droppedBlocks: number;
 };
+
+/** One content block read: `content` is the server's own text, `note` is our line about the block. */
+export type McpContentBlock = { content: string } | { note: string };
 
 export type JsonRpcResponse = {
   id: number | string;

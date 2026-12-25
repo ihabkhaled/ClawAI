@@ -58,5 +58,9 @@ export const SERVER_ERROR_DETAIL_MAX = 200;
 export const MCP_HANDSHAKE_BYTES = 65_536;
 export const MCP_NOTIFICATION_MAX_BYTES = 16_384;
 export const MCP_ERROR_TEXT_MAX = 1000;
+// invariant(wire): a longer resource address is not an address the model can use; it is left out.
+export const MCP_RESOURCE_ADDRESS_MAX = 2048;
+/** A `data:` address carries the bytes themselves, so it is never passed on as text. */
+export const MCP_INLINE_DATA_ADDRESS = /^data:/i;
 
 export const SERVER_OUTBOUND_THROTTLE = { limit: 10, ttl: 60_000 } as const;

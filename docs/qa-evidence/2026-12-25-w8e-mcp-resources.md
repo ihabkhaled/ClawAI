@@ -1,0 +1,36 @@
+# QA evidence - w8e-mcp-resources
+
+Batch: w8e-mcp-resources
+Date: 2026-12-25
+Commits: (fill in after committing)
+Verdict: PARTIAL
+
+Every lane is filled in. PASS needs the command and its real output (or a path, a count, a
+screenshot name). NOT_RUN and NOT_APPLICABLE need a reason. Verdict DONE is allowed only when no
+lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (rules/60, rules/49).
+
+| Lane | What                                                                    | Status         | Evidence or reason                                                                                                                                                                                                                                                                              |
+| ---- | ----------------------------------------------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| L01  | Unit and integration tests (only the changed files)                     | PASS           | `vitest run src/modules/mcp-servers src/modules/runtime --maxWorkers=2`: 30 files, 701 tests passed; the new tests failed (4) before the fix. Run with a temporary config without SWC (removed after), because Windows Application Control blocks the SWC binary; CI runs the committed config. |
+| L02  | Typecheck, lint and build (touched workspaces)                          | PASS           | plugin-service `run-ts7.mjs --noEmit` clean; `oxlint --type-aware --max-warnings 0` on the six changed source files clean. Build not run.                                                                                                                                                       |
+| L03  | Manual API test (curl) with the log line proving the branch ran         | NOT_RUN        | The local plugin container is paused (quiet mode); not unpaused.                                                                                                                                                                                                                                |
+| L04  | Manual browser test (Playwright against the real UI) with screenshots   | NOT_RUN        | Backend only; no stack running for this change.                                                                                                                                                                                                                                                 |
+| L05  | Automation e2e (a committed or existing spec was run)                   | NOT_RUN        | No committed spec covers an MCP embedded resource.                                                                                                                                                                                                                                              |
+| L06  | RBAC across roles and plan tiers (admin, paid, FREE)                    | NOT_APPLICABLE | No permission, role or plan check changed.                                                                                                                                                                                                                                                      |
+| L07  | Device matrix (3+ widths, both orientations, RTL)                       | NOT_APPLICABLE | No screen changed.                                                                                                                                                                                                                                                                              |
+| L08  | UAT (acceptance criteria walked as the user would)                      | NOT_RUN        | GitHub get_file_contents not re-walked; needs the change deployed.                                                                                                                                                                                                                              |
+| L09  | Product verification (it does what the owner asked, edge cases decided) | PASS           | Unit level: embedded text kept, link kept as address, binary named and never passed as text, data address and overlong address left out, structured content still read.                                                                                                                         |
+| L10  | Business verification (money, limits, copy and claims match the code)   | NOT_APPLICABLE | No money, limit or claim changed; the existing result cap still applies.                                                                                                                                                                                                                        |
+| L11  | Regression (neighbouring features still work)                           | PASS           | All mcp-servers and runtime tests in the L01 run.                                                                                                                                                                                                                                               |
+| L12  | Security (authz and IDOR, secrets, injection)                           | PASS           | New text goes through the same fence (invisible characters stripped, fence tag escaped, byte cap). Addresses are folded to one line; blobs and data addresses never become text. `npm run security:check`: 7 PASS, 0 FAIL, 0 SKIPPED.                                                           |
+| L13  | Performance and accessibility                                           | NOT_APPLICABLE | One bounded pass over the blocks of an already size-capped response; no screen.                                                                                                                                                                                                                 |
+| L14  | i18n (13 locales, RTL)                                                  | NOT_APPLICABLE | The notes are model-facing English, like the existing omitted-blocks note.                                                                                                                                                                                                                      |
+| L15  | Docs, knowledge delta and GitHub gates read                             | NOT_RUN        | Service guide updated; GitHub gates are read by the lead after the commit.                                                                                                                                                                                                                      |
+
+## Findings
+
+Fixes finding 1 of `2026-12-25-w8d-live-proofs.md`: an MCP embedded resource was dropped by `toCallResult`.
+
+## Open gaps
+
+L03, L04, L08: live GitHub file read after the next deployment (lead). L05: no spec exists. L15: lead at commit time.

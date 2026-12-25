@@ -288,6 +288,14 @@ Response `200` (every runtime outcome is a 200; client mistakes are 4xx):
 instructions: chat-service must keep it inside the fence and must not let it add a tool call. `errorCode` carries the
 reason for anything but `OK`.
 
+**What of an MCP result reaches `content`** (2026-12-25). Text blocks and the text of embedded resources, joined;
+then one line per resource link (`[resource link: <address>]`) and per binary resource
+(`[binary resource left out: <address> (<mime type>)]`). Binary bytes are never passed as text, and a `data:` address or
+one over 2048 characters is not passed on. Images, audio and unreadable blocks are counted in
+`[N non-text content block(s) omitted]`. `structuredContent` is used only when there is no text. Before this date an
+embedded resource was dropped, so GitHub `get_file_contents` gave the model no file text. All of it is inside the same
+untrusted fence and result cap.
+
 | `status`           | When                                                                                                                                     | `errorCode` / extra                                                                                                                                                                                                                                                                                              |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `OK`               | The tool ran and delivered a result. One `PLUGIN_CALLS` run was consumed.                                                                |                                                                                                                                                                                                                                                                                                                  |

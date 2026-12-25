@@ -28,3 +28,18 @@ export const toolCallResultSchema = z.object({
 });
 
 export const textBlockSchema = z.object({ type: z.literal('text'), text: z.string() });
+
+export const embeddedResourceBlockSchema = z.object({
+  type: z.literal('resource'),
+  resource: z.object({
+    uri: z.string(),
+    mimeType: z.string().max(200).optional(),
+    text: z.string().optional(),
+    blob: z.string().optional(),
+  }),
+});
+
+export const resourceLinkBlockSchema = z.object({
+  type: z.literal('resource_link'),
+  uri: z.string(),
+});

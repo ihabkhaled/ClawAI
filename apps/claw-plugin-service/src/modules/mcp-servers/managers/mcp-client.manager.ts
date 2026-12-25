@@ -24,7 +24,6 @@ import {
 import { McpFailure } from '../errors/mcp-failure.error';
 import {
   initializeResultSchema,
-  textBlockSchema,
   toolCallResultSchema,
   toolsListResultSchema,
 } from '../schemas/json-rpc.schema';
@@ -41,6 +40,7 @@ import {
 import { createDeadline } from '../utilities/create-deadline.utility';
 import { extractJsonRpcResponse } from '../utilities/extract-json-rpc-response.utility';
 import { mcpFailureFromEgress } from '../utilities/mcp-failure-from-egress.utility';
+import { readContentBlock } from '../utilities/read-content-block.utility';
 import { stripHostileText } from '../utilities/strip-hostile-text.utility';
 
 /**
@@ -274,17 +274,19 @@ export class McpClientManager {
       );
     }
     const texts: string[] = [];
+    const notes: string[] = [];
     let dropped = 0;
-    for (const block of parsed.data.content ?? []) {
-      const text = textBlockSchema.safeParse(block);
-      if (text.success) texts.push(text.data.text);
-      else dropped += 1;
+    for (const entry of parsed.data.content ?? []) {
+      const block = readContentBlock(entry);
+      if (block === null) dropped += 1;
+      else if ('content' in block) texts.push(block.content);
+      else notes.push(block.note);
     }
     if (texts.length === 0 && parsed.data.structuredContent !== undefined) {
       texts.push(JSON.stringify(parsed.data.structuredContent));
     }
     return {
-      text: texts.join('\n'),
+      text: [...texts, ...notes].join('\n'),
       isError: parsed.data.isError === true,
       droppedBlocks: dropped,
     };
