@@ -50,6 +50,7 @@ const INHERITS: Record<string, string> = {
   'components/layout/mobile-bottom-nav.tsx':
     'a fixed-height tab bar; the top bar on the same screen carries it',
   'components/admin/registry-settings/registry-settings-scope-nav.tsx': PAGE_PART,
+  'components/admin/feedback/admin-feedback-sort-header.tsx': PAGE_PART,
   'components/admin/watchdog/watchdog-sort-header.tsx':
     'a table column header, inside the signed-in shell',
   'components/chat/chat-thread-shell.tsx': IN_PORTAL,
