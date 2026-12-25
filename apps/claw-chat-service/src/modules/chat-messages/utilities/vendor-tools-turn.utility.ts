@@ -43,6 +43,10 @@ export function buildVendorToolsTurn(input: VendorToolsTurnInput): VendorToolsTu
     codeMax: code?.maxUses ?? 0,
     maxSources: input.settings.maxSources,
     codeBilling: code?.billing ?? VendorToolBilling.PER_USE,
+    rates: {
+      searchCallMicroUsd: search?.unitPriceMicroUsd ?? null,
+      codeRunMicroUsd: code?.unitPriceMicroUsd ?? null,
+    },
   };
   if (provider === 'ANTHROPIC') {
     if (!input.nativeAnthropicBody) return undefined;

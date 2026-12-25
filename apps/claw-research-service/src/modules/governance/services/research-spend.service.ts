@@ -99,6 +99,11 @@ export class ResearchSpendService {
     void this.count(unit);
   }
 
+  /** What a set of units comes to at today's prices. */
+  async totalsFor(units: readonly SpendUnit[]): Promise<SpendTotals> {
+    return totalsOf(units, await this.prices());
+  }
+
   /** Adds spend that has no run row to the user's row for the day. Never throws. */
   async addToDayRow(userId: string, totals: SpendTotals): Promise<void> {
     try {

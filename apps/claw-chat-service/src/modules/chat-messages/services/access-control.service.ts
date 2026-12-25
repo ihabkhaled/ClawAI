@@ -26,6 +26,7 @@ import {
   type PaygFinalizeUsage,
   type PaygHold,
   PaygMeter,
+  type PaygPlatformCostInput,
   type PaygReleaseReason,
   type PaygReserveInput,
   type PlanFeature,
@@ -227,6 +228,20 @@ export class AccessControlService {
       return undefined;
     }
     return this.payg.finalize(hold, usage, calls);
+  }
+
+  /**
+   * Records a vendor tool fee toward the user's monthly money limit when no hold carries it (charging off).
+   * Never throws; the same record is sent once more when auth-service did not answer.
+   */
+  async recordVendorToolFee(fee: PaygPlatformCostInput): Promise<void> {
+    let result = await this.payg.recordPlatformCost(fee);
+    if (result.status === 'KEEP') {
+      result = await this.payg.recordPlatformCost(fee);
+    }
+    if (result.status !== 'RECORDED' && result.status !== 'ALREADY_RECORDED') {
+      this.logger.warn(`recordVendorToolFee: not recorded status=${result.status}`);
+    }
   }
 
   /** Gives a hold back when the user never received anything for it. */

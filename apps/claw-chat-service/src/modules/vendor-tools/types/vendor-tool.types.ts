@@ -1,4 +1,4 @@
-import type { RoutingMode } from '@claw/shared-types';
+import type { PaygSurface, RoutingMode } from '@claw/shared-types';
 
 import type { ChatSurface } from '../../../common/enums/chat-surface.enum';
 import type {
@@ -62,6 +62,8 @@ export interface VendorToolsPlan {
   maxSources: number;
   /** How code runs are counted into money; the settlement counts what the vendor reported this way. */
   codeBilling: VendorToolBilling;
+  /** The unit prices of the allowed tools, for a fee recorded while charging is off. */
+  rates: VendorToolRates;
 }
 
 export interface VendorToolAllowed {
@@ -86,6 +88,15 @@ export type VendorToolDecision = VendorToolAllowed | VendorToolDenied;
 export interface VendorToolUsage {
   searchCalls: number;
   codeRuns: number;
+}
+
+/** Who a vendor fee belongs to and the prices it is counted at, kept from the hold until the answer. */
+export interface VendorFeeOwner {
+  userId: string;
+  provider: string;
+  model: string;
+  surface: PaygSurface;
+  plan: VendorToolsPlan;
 }
 
 export interface ChargeInput {

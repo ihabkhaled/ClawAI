@@ -14,6 +14,7 @@ import { RequirePermissions } from '@claw/shared-entitlements';
 import { Permission } from '@claw/shared-types';
 
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
+import { DirectResearchMoneyService } from '../../governance/services/direct-research-money.service';
 import { ResearchAccessGuard } from '../../runtime-crawl/guards/research-access.guard';
 import { type FetchRequestDto, fetchRequestSchema } from '../dto/fetch-request.dto';
 import { FetchService } from '../services/fetch.service';
@@ -34,7 +35,10 @@ import type { FetchResult } from '../types/fetch.types';
 @Controller('research/fetch')
 @RequirePermissions(Permission.RESEARCH_USE)
 export class FetchController {
-  constructor(private readonly service: FetchService) {}
+  constructor(
+    private readonly service: FetchService,
+    private readonly money: DirectResearchMoneyService,
+  ) {}
 
   @Post()
   @UseGuards(ResearchAccessGuard)
@@ -43,7 +47,7 @@ export class FetchController {
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(fetchRequestSchema)) dto: FetchRequestDto,
   ): Promise<FetchResult> {
-    return this.service.fetchPage(user.id, dto);
+    return this.money.run(user.id, () => this.service.fetchPage(user.id, dto));
   }
 
   @Get('jobs')

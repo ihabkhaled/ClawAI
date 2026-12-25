@@ -21,6 +21,8 @@ import { ModelExposureClient } from '../clients/model-exposure.client';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
 import { VENDOR_TOOL_SOURCES_STORE_MAX } from '../../vendor-tools/constants/vendor-tool.constants';
 import { VendorToolBilling } from '../../vendor-tools/enums/vendor-tool.enums';
+import { unmeteredVendorFee } from '../../vendor-tools/utilities/vendor-tool-fee.utility';
+import type { VendorFeeOwner } from '../../vendor-tools/types/vendor-tool.types';
 import { billedCodeRuns } from '../../vendor-tools/utilities/vendor-tool-price.utility';
 import { vendorToolReportOf } from '../../vendor-tools/utilities/vendor-tool-report.utility';
 import type { PaygHoldArgs, VendorFinalizeCalls } from '../types/vendor-tools-apply.types';
@@ -200,6 +202,7 @@ export class ChatExecutionManager implements OnModuleInit {
   private readonly compareLaneVendorTools = new WeakMap<PaygHold, VendorToolsTurn>();
   // How a hold's code runs are counted at settlement (per run, per container session, or free next to a search).
   private readonly codeBillingByHold = new WeakMap<PaygHold, VendorToolBilling>();
+  private readonly vendorFeeByHold = new WeakMap<PaygHold, VendorFeeOwner>();
 
   // Caller-taken holds already handed to a paid pass or given back (see `withCallerHold`).
   private readonly takenCallerHolds = new WeakSet<PaygHold>();
@@ -1875,6 +1878,16 @@ export class ChatExecutionManager implements OnModuleInit {
     if (billing !== undefined) {
       this.codeBillingByHold.set(hold, billing);
     }
+    const plan = args.executionOptions?.vendorToolsPlan;
+    if (plan !== undefined) {
+      this.vendorFeeByHold.set(hold, {
+        userId: args.context.userId,
+        provider: normalizePaygProvider(args.provider),
+        model: args.model,
+        surface: args.paygCall?.surface ?? paygSurfaceForTokenContext(args.ledgerContext),
+        plan,
+      });
+    }
     return hold;
   }
 
@@ -2220,6 +2233,13 @@ export class ChatExecutionManager implements OnModuleInit {
       ...(vendor.searchCalls > 0 ? { searchCalls: vendor.searchCalls } : {}),
       ...(codeRuns > 0 ? { codeRuns } : {}),
     };
+    const owner = this.vendorFeeByHold.get(hold);
+    this.vendorFeeByHold.delete(hold);
+    const fee =
+      owner && unmeteredVendorFee(hold, owner, { searchCalls: vendor.searchCalls, codeRuns });
+    if (fee) {
+      void this.accessControlService.recordVendorToolFee(fee);
+    }
     return this.accessControlService.finalizeCredit(hold, this.paygUsageOf(response), calls);
   }
 

@@ -1,8 +1,12 @@
 import { Global, Module } from '@nestjs/common';
+import { PaygMeter } from '@claw/shared-entitlements';
+
+import { AppConfig } from '../../app/config/app.config';
 
 import { ResearchCostEntryRepository } from './repositories/research-cost-entry.repository';
 import { ResearchGovernanceConfigRepository } from './repositories/research-governance-config.repository';
 import { ResearchPlanLimitRepository } from './repositories/research-plan-limit.repository';
+import { DirectResearchMoneyService } from './services/direct-research-money.service';
 import { ResearchAdmissionService } from './services/research-admission.service';
 import { ResearchGovernanceBootstrapService } from './services/research-governance-bootstrap.service';
 import { ResearchGovernanceSettingsService } from './services/research-governance-settings.service';
@@ -16,6 +20,15 @@ import { ResearchSpendService } from './services/research-spend.service';
 @Global()
 @Module({
   providers: [
+    {
+      provide: PaygMeter,
+      useFactory: (): PaygMeter =>
+        new PaygMeter({
+          authServiceUrl: AppConfig.get().AUTH_SERVICE_URL,
+          interServiceToken: AppConfig.get().INTER_SERVICE_AUTH_TOKEN,
+        }),
+    },
+    DirectResearchMoneyService,
     ResearchCostEntryRepository,
     ResearchGovernanceConfigRepository,
     ResearchPlanLimitRepository,
@@ -26,6 +39,7 @@ import { ResearchSpendService } from './services/research-spend.service';
     ResearchGovernanceBootstrapService,
   ],
   exports: [
+    DirectResearchMoneyService,
     ResearchCostEntryRepository,
     ResearchGovernanceSettingsService,
     ResearchSpendService,

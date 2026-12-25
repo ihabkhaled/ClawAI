@@ -1706,3 +1706,9 @@ Production QA found a chat-started Deep research job on an Unlimited plan that r
 ## The nightly check of the source catalogue
 
 It is switched on in production since 2026-12-22 (500 sites a night). The shipped default stays off.
+
+## Direct search, fetch and crawl follow chat's rules (2026-12-25)
+
+- `POST /research/search` and `POST /research/fetch` check the research allowance per network call, then the monthly money limit (auth `may-start`, before any vendor call): 402 `PROVIDER_COST_BUDGET_EXCEEDED` at the limit, 503 when auth cannot answer (`DirectResearchMoneyService`).
+- A priced vendor fee of such a request is reported to auth (`platform-cost`) as the user's cost. Chat's own web search uses these two routes with the user's token, so its fee is counted here.
+- An account that chat refuses for an ended or unused trial is refused new search, fetch and crawl too, with the same code and message. Saved results stay readable.

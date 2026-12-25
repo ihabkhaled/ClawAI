@@ -10,3 +10,9 @@ export const RESEARCH_ALLOWANCE_REFUSAL_MESSAGES: ReadonlyMap<ReservedResearchFe
     ['WEB_FETCH', 'The web page reading allowance of your plan does not cover this page.'],
     ['WEB_EXTRACT', 'The web extraction allowance of your plan does not cover this page.'],
   ]);
+
+/** Auth's trial refusals, with the sentences it sends itself. */
+export const TRIAL_REFUSAL_MESSAGES: ReadonlyMap<string, string> = new Map([
+  ['PLAN_TRIAL_EXPIRED', 'Plan trial expired'],
+  ['PLAN_TRIAL_ALREADY_USED', 'Plan trial already used'],
+]);

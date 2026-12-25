@@ -463,3 +463,62 @@ describe('vendor tools at the chokepoint', () => {
     expect(access.finalizeCredit.mock.calls[0]?.[2]).toMatchObject({ searchCalls: 1 });
   });
 });
+
+// With charging off the hold is unmetered and the settlement sends nothing, so the vendor's fee is reported as a
+// cost the platform paid. With charging on auth-service counts it from the settlement, so nothing is reported.
+describe('a vendor tool fee and the monthly money limit', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    price.read.mockResolvedValue(PRICED_ROW);
+    appConfigGet.mockReturnValue({
+      CONNECTOR_SERVICE_URL: 'http://connector:4011',
+      OLLAMA_GENERATE_TIMEOUT_MS: 10_000,
+      CHAT_NATIVE_TOOL_CALLING_ENABLED: false,
+    });
+    httpRequest.mockImplementation(async (options: { url: string }) => ({
+      ok: true,
+      status: 200,
+      data: options.url.includes('/internal/connectors/config')
+        ? { baseUrl: 'https://api.x.ai/v1', apiKey: 'k' }
+        : searchedReply,
+    }));
+  });
+
+  async function answer(charging: boolean): Promise<Mock> {
+    const access = createFakePaygAccessControl();
+    if (!charging) {
+      Object.assign(access.hold, {
+        metered: false,
+        reservationId: null,
+        reason: 'METERING_DISABLED',
+      });
+    }
+    const record = vi.fn(async () => {});
+    Object.assign(access, { recordVendorToolFee: record });
+    withEntitlements(access);
+    await build(access).callProvider(
+      'GROK',
+      'grok-4',
+      context(),
+      Date.now(),
+      false,
+      undefined,
+      undefined,
+      OFFER,
+    );
+    return record;
+  }
+
+  it('records the fee of the calls the vendor reported, once, while charging is off', async () => {
+    const record = await answer(false);
+
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'user-1', provider: 'GROK', costMicroUsd: 5_000 }),
+    );
+  });
+
+  it('records nothing of its own while charging is on', async () => {
+    expect(await answer(true)).not.toHaveBeenCalled();
+  });
+});

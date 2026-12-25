@@ -80,5 +80,6 @@ export type RuntimeCrawlPageBounds = {
 };
 
 export type GuardedRuntimeRequest = {
+  method?: string;
   user?: { id?: string; sub?: string };
 };

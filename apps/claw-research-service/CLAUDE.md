@@ -37,6 +37,11 @@ Controller → Service → Repository (data access)
 - `ResearchPlatform` — the platform registry (research engine B3, see below).
 - `ResearchCatalogSource`, `ResearchCatalogProbe` — the source catalogue (see "Source catalogue" below).
 
+## Who pays for a direct search or fetch
+
+- The two public routes run inside `DirectResearchMoneyService.run`: money limit first, priced vendor fee reported after.
+- A trial refusal from auth is never swallowed by the allowance catch; other auth failures behave as before.
+
 ## Fetch invariants (ADR-121 — every fetch, every tier)
 
 - `FetchService.fetchPage` is the only fetch path: domain policy → robots.txt

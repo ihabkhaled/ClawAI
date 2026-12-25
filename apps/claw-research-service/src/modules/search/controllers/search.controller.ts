@@ -14,6 +14,7 @@ import { RequirePermissions } from '@claw/shared-entitlements';
 import { Permission } from '@claw/shared-types';
 
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
+import { DirectResearchMoneyService } from '../../governance/services/direct-research-money.service';
 import { ResearchAccessGuard } from '../../runtime-crawl/guards/research-access.guard';
 import { type ExecuteSearchDto, executeSearchSchema } from '../dto/execute-search.dto';
 import { SearchExecutionService } from '../services/search-execution.service';
@@ -33,7 +34,10 @@ import type { SearchExecutionResult } from '../types/search-execution-result.typ
 @Controller('research/search')
 @RequirePermissions(Permission.RESEARCH_USE)
 export class SearchController {
-  constructor(private readonly service: SearchExecutionService) {}
+  constructor(
+    private readonly service: SearchExecutionService,
+    private readonly money: DirectResearchMoneyService,
+  ) {}
 
   @Post()
   @UseGuards(ResearchAccessGuard)
@@ -42,7 +46,7 @@ export class SearchController {
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(executeSearchSchema)) dto: ExecuteSearchDto,
   ): Promise<SearchExecutionResult> {
-    return this.service.execute(user.id, dto);
+    return this.money.run(user.id, () => this.service.execute(user.id, dto));
   }
 
   @Get('runs')

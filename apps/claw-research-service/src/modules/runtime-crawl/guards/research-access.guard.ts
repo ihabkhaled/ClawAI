@@ -14,6 +14,7 @@ import {
 
 import { ResearchErrorCode } from '../../../common/enums/research-error-code.enum';
 import { BusinessException } from '../../../common/errors/business.exception';
+import { trialRefusal } from '../../../common/utilities/trial-refusal.utility';
 import { RUNTIME_CRAWL_PLAN_FEATURE } from '../constants/runtime-crawl.constants';
 import type { GuardedRuntimeRequest } from '../types/runtime-crawl.types';
 
@@ -46,9 +47,13 @@ export class ResearchAccessGuard implements CanActivate {
         HttpStatus.UNAUTHORIZED,
       );
     }
+    // New work asks the way chat does, so an ended trial is refused. Reading saved results does not.
+    const lookup = request.method === 'POST' ? {} : { enforceTrial: false };
     const entitlements = await this.adapter
-      .getEntitlements(userId, { enforceTrial: false })
+      .getEntitlements(userId, lookup)
       .catch((error: unknown) => {
+        const refused = trialRefusal(error);
+        if (refused !== null) throw refused;
         this.logger.warn(
           `research_access.unavailable user=${userId}: ${error instanceof Error ? error.message : 'unknown'}`,
         );

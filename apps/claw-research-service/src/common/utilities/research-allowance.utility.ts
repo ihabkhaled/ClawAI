@@ -3,6 +3,7 @@ import { HttpStatus } from '@nestjs/common';
 import {
   RESEARCH_ALLOWANCE_REFUSAL_MESSAGES,
   RESEARCH_PLAN_REFUSAL_MESSAGE_KEY,
+  TRIAL_REFUSAL_MESSAGES,
 } from '../constants/research-usage.constants';
 import { ResearchErrorCode } from '../enums/research-error-code.enum';
 import { BusinessException } from '../errors/business.exception';
@@ -34,6 +35,8 @@ export function researchAllowanceRefusal(
 /** True for a plan refusal: the user's allowance, never a provider's fault. */
 export function isAllowanceRefusal(error: unknown): error is BusinessException {
   return (
-    error instanceof BusinessException && error.code === ResearchErrorCode.PLAN_FEATURE_DISABLED
+    error instanceof BusinessException &&
+    (error.code === ResearchErrorCode.PLAN_FEATURE_DISABLED ||
+      TRIAL_REFUSAL_MESSAGES.has(error.code))
   );
 }

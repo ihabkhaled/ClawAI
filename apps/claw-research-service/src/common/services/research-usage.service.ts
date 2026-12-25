@@ -12,6 +12,7 @@ import { featureReservationSchema } from '../schemas/feature-reservation.schema'
 import type { ReservedResearchFeature } from '../types/research-usage.types';
 import { researchAllowanceRefusal } from '../utilities/research-allowance.utility';
 import { isOnJobBudget } from '../utilities/deep-job-budget-scope.utility';
+import { trialRefusal } from '../utilities/trial-refusal.utility';
 import { waitAtMost } from '../utilities/wait-at-most.utility';
 
 @Injectable()
@@ -40,6 +41,8 @@ export class ResearchUsageService {
     try {
       answer = await this.entitlements.reserveFeatureUsage({ userId, feature, requestId });
     } catch (error) {
+      const refused = trialRefusal(error);
+      if (refused !== null) throw refused;
       this.logger.warn(
         `reserve: feature=${feature} request=${requestId} unavailable, allowing: ${(error as Error).message}`,
       );

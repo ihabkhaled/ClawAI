@@ -11,6 +11,7 @@ import { Permission } from '@claw/shared-types';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GlobalExceptionFilter } from '../../../app/filters/global-exception.filter';
+import { DirectResearchMoneyService } from '../../governance/services/direct-research-money.service';
 import { FetchController } from '../../fetch/controllers/fetch.controller';
 import { FetchInternalController } from '../../fetch/controllers/fetch-internal.controller';
 import { FetchService } from '../../fetch/services/fetch.service';
@@ -41,6 +42,7 @@ const fetcher = {
   getJob: vi.fn(),
 };
 const manager = { run: vi.fn() };
+const money = { run: vi.fn((_userId: string, work: () => Promise<unknown>) => work()) };
 
 /** Stands in for the JWT guard: any bearer token is the user `u1`. */
 class FakeUserGuard implements CanActivate {
@@ -67,6 +69,7 @@ class FakeUserGuard implements CanActivate {
     { provide: SearchExecutionService, useValue: search },
     { provide: FetchService, useValue: fetcher },
     { provide: ResearchManager, useValue: manager },
+    { provide: DirectResearchMoneyService, useValue: money },
     { provide: ENTITLEMENTS_ADAPTER, useValue: adapter },
     Reflector,
     { provide: APP_GUARD, useClass: FakeUserGuard },
