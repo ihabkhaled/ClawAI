@@ -13,7 +13,12 @@ import { pluralText } from '@/utilities/plural-text.utility';
 
 const KEY = 'highlights.wizard.modelsHintExact';
 
-function renderHint(minModels: number, maxModels: number, minVisionModels = 0): void {
+function renderHint(
+  minModels: number,
+  maxModels: number,
+  minVisionModels = 0,
+  isError = false,
+): void {
   const wizard = {
     t: englishT,
     locale: 'en',
@@ -32,7 +37,7 @@ function renderHint(minModels: number, maxModels: number, minVisionModels = 0): 
       seeingOnly: false,
       toggleSeeingOnly: vi.fn(),
       isLoading: false,
-      isError: false,
+      isError,
       retry: vi.fn(),
       itemContent: () => null,
       remove: vi.fn(),
@@ -59,6 +64,13 @@ describe('the model count hint on the AI judges step', () => {
     renderHint(3, 5);
 
     expect(screen.getByText('Pick 3 to 5 AI models.')).toBeInTheDocument();
+  });
+
+  it('does not say "no results" under the error text', () => {
+    renderHint(3, 3, 0, true);
+
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByText(englishT('common.noResults'))).not.toBeInTheDocument();
   });
 
   it('keeps the seeing-picks sentence after the exact number', () => {

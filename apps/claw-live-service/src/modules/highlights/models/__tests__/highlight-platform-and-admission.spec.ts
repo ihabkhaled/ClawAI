@@ -371,6 +371,6 @@ describe('admitPicks', () => {
     ['a price cannot be read', () => rates.set('one', null)],
   ])('fails closed when %s', async (_label, breakIt) => {
     breakIt();
-    await expect(refusals([['A', 'one']])).rejects.toThrow('HIGHLIGHT_MODEL_UNAVAILABLE');
+    await expect(refusals([['A', 'one']])).rejects.toThrow('HIGHLIGHT_MODEL_CHECK_UNAVAILABLE');
   });
 });

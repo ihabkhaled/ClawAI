@@ -36,7 +36,9 @@ export class HighlightEstimateService implements EstimatePort {
   private async rateOf(pick: HighlightModelAdmissionView): Promise<HighlightModelRate> {
     if (pick.refusal !== null) throw new HighlightError(pick.refusal);
     const rate = await this.pricing.rateFor(pick.provider, pick.model);
-    if (rate === null) throw new HighlightError(HighlightErrorCode.HIGHLIGHT_MODEL_UNAVAILABLE);
+    if (rate === null) {
+      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_MODEL_CHECK_UNAVAILABLE);
+    }
     if (!rate.isPriced || rate.isFallbackRate) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_MODEL_NOT_PRICED);
     }

@@ -121,16 +121,24 @@ export const highlightRepository = {
   async checkModelEligibility(
     models: readonly HighlightModelRef[],
   ): Promise<HighlightModelAdmissionView[]> {
-    const answers = await Promise.all(
-      chunkHighlightModelRefs(models).map(async (chunk) => {
+    // One part that fails must not empty the list: it is asked once more, then left out.
+    const ask = async (chunk: HighlightModelRef[]): Promise<HighlightModelAdmissionView[]> => {
+      const send = async (): Promise<HighlightModelAdmissionView[]> => {
         const response = await apiClient.post<HighlightModelEligibilityResponse>(
           HIGHLIGHT_API.MODEL_ELIGIBILITY,
           { models: chunk },
         );
         return response.data.models;
-      }),
-    );
-    return answers.flat();
+      };
+      return send().catch(send);
+    };
+    const parts = await Promise.allSettled(chunkHighlightModelRefs(models).map(ask));
+    const answered = parts.flatMap((part) => (part.status === 'fulfilled' ? [part.value] : []));
+    const failed = parts.find((part) => part.status === 'rejected');
+    if (failed !== undefined && answered.length === 0) {
+      throw failed.reason;
+    }
+    return answered.flat();
   },
 
   async createJob(

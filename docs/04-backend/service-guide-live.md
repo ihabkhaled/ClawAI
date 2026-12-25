@@ -586,6 +586,11 @@ dictionaries); and a word for "uploaded file" (`sourceKind = UPLOAD`). A part of
 - A unit that throws a Highlight error is retried (10 and 60 s; three attempts); a lost lease aborts. Five claims with
   no committed write fail the job as `HIGHLIGHT_POISON`. A unit that used a fallback leaves its stage DEGRADED; a stage
   shows an error code only when it FAILED.
+- **A model check we cannot make is a 503.** When connector-service (or the plan or price read)
+  does not answer, the judge list, the estimate and the create call answer
+  `HIGHLIGHT_MODEL_CHECK_UNAVAILABLE` (503), so monitoring counts it as our fault. The web app asks
+  the judge list in parts of 200, asks a failed part once more, and shows the parts that answered; a
+  model without an answer is not offered.
 - **An unreachable dependency is waited for (ADR-250).** `HIGHLIGHT_MODEL_UNAVAILABLE`,
   `HIGHLIGHT_BILLING_UNAVAILABLE`, `HIGHLIGHT_TRANSCRIPTION_FAILED`, a network failure and an unreachable worker
   gateway get 8 tries (10, 60, then five times 300 s: about 26 minutes), then the unit fails and the job ends as

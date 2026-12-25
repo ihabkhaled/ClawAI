@@ -560,7 +560,7 @@ describe('HighlightEstimateService', () => {
   it.each([
     ['an unpriced pick', rate(1, 1, { isPriced: false }), 'HIGHLIGHT_MODEL_NOT_PRICED'],
     ['a stand-in price', rate(1, 1, { isFallbackRate: true }), 'HIGHLIGHT_MODEL_NOT_PRICED'],
-    ['an unreachable price list', null, 'HIGHLIGHT_MODEL_UNAVAILABLE'],
+    ['an unreachable price list', null, 'HIGHLIGHT_MODEL_CHECK_UNAVAILABLE'],
   ])('refuses %s instead of estimating it as free', async (_label, answer, code) => {
     await expect(service(answer).estimate(INPUT)).rejects.toThrow(code);
   });

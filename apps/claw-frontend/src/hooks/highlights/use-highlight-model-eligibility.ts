@@ -35,7 +35,8 @@ export function useHighlightModelEligibility(
   return {
     groups: useMemo(() => applyHighlightEligibility(candidates, data ?? []), [candidates, data]),
     isLoading: refs.length > 0 && query.isLoading,
-    isError: query.isError,
+    // A refresh that fails keeps the list already answered, and says nothing.
+    isError: query.isError && data === undefined,
     retry: useCallback((): void => void refetch(), [refetch]),
   };
 }

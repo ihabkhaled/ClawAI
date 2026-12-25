@@ -91,6 +91,7 @@ export const HIGHLIGHT_ERROR_MESSAGES: Readonly<Record<HighlightErrorCode, Highl
     [HighlightErrorCode.HIGHLIGHT_TOO_MANY_GAPS]: HighlightErrorMessage.TOO_MANY_GAPS,
     [HighlightErrorCode.HIGHLIGHT_MODEL_QUORUM]: HighlightErrorMessage.MODEL_QUORUM,
     [HighlightErrorCode.HIGHLIGHT_MODEL_UNAVAILABLE]: HighlightErrorMessage.MODEL_UNAVAILABLE,
+    [HighlightErrorCode.HIGHLIGHT_MODEL_CHECK_UNAVAILABLE]: HighlightErrorMessage.MODEL_UNAVAILABLE,
     [HighlightErrorCode.HIGHLIGHT_MODEL_REPLY_INVALID]: HighlightErrorMessage.MODEL_REPLY_INVALID,
     [HighlightErrorCode.HIGHLIGHT_MODEL_REPLY_CUT_OFF]: HighlightErrorMessage.MODEL_REPLY_CUT_OFF,
     [HighlightErrorCode.HIGHLIGHT_UNPAID_LIMIT_REACHED]: HighlightErrorMessage.UNPAID_LIMIT_REACHED,

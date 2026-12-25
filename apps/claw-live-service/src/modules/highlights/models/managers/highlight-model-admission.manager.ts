@@ -129,6 +129,6 @@ export class HighlightModelAdmissionManager {
   }
 
   private unavailable(): HighlightError {
-    return new HighlightError(HighlightErrorCode.HIGHLIGHT_MODEL_UNAVAILABLE);
+    return new HighlightError(HighlightErrorCode.HIGHLIGHT_MODEL_CHECK_UNAVAILABLE);
   }
 }

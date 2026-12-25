@@ -20,6 +20,7 @@ export const HIGHLIGHT_MAX_UNIT_OUTAGE_ATTEMPTS = 8;
  */
 export const HIGHLIGHT_OUTAGE_ERROR_CODES: readonly HighlightErrorCode[] = [
   HighlightErrorCode.HIGHLIGHT_MODEL_UNAVAILABLE,
+  HighlightErrorCode.HIGHLIGHT_MODEL_CHECK_UNAVAILABLE,
   HighlightErrorCode.HIGHLIGHT_BILLING_UNAVAILABLE,
   HighlightErrorCode.HIGHLIGHT_TRANSCRIPTION_FAILED,
   /** The virus scanner of a link download (G3): a restarting scanner needs minutes, not seconds. */

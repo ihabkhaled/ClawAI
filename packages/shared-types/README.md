@@ -20,6 +20,8 @@ The shared half of Highlight Studio (live-service `highlights` module, routes `/
   clips, media tokens, publications, YouTube accounts, config, admin), the versioned policy shape
   (`HighlightPolicyConfig`, `HighlightPlanPolicy`) and the SSE frames (`HighlightStreamEvent`). Money is an
   integer number of micro-USD; offsets are integer milliseconds.
+- **A check we could not make (2026-12-25):** `HighlightErrorCode.HIGHLIGHT_MODEL_CHECK_UNAVAILABLE` is a 503,
+  used when a service of ours does not answer while a model pick is checked.
 - **Paid fetch admin card (ADR-302):** `HighlightSourceFetchTestStatus` (the result of the admin "Test" button),
   `HighlightSourceFetchQuality` (360/480/720/1080) and the `HighlightAdminSourceFetch*` view and update types. The
   key is write-only: no type here carries it back, only whether one is saved.

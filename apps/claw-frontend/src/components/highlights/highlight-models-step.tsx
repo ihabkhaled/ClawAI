@@ -125,9 +125,10 @@ export function HighlightModelsStep({
       {!models.isLoading && total > 0 && total < limits.minModels ? (
         <p className="text-muted-foreground text-xs">{t('highlights.wizard.modelsNotEnough')}</p>
       ) : null}
-      {models.rows.length === 0 ? (
+      {models.rows.length === 0 && !models.isError ? (
         <p className="text-muted-foreground text-sm">{t('common.noResults')}</p>
-      ) : (
+      ) : null}
+      {models.rows.length > 0 ? (
         <div className="touch-pan-y overflow-x-hidden rounded-md border p-2">
           <Virtuoso
             style={{ height: PARALLEL_MODEL_LIST_HEIGHT }}
@@ -136,7 +137,7 @@ export function HighlightModelsStep({
             itemContent={models.itemContent}
           />
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

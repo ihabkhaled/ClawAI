@@ -89,6 +89,8 @@ export enum HighlightErrorCode {
   HIGHLIGHT_TOO_MANY_GAPS = 'HIGHLIGHT_TOO_MANY_GAPS',
   HIGHLIGHT_MODEL_QUORUM = 'HIGHLIGHT_MODEL_QUORUM',
   HIGHLIGHT_MODEL_UNAVAILABLE = 'HIGHLIGHT_MODEL_UNAVAILABLE',
+  /** A pick could not be checked because a service of ours did not answer: a 503. */
+  HIGHLIGHT_MODEL_CHECK_UNAVAILABLE = 'HIGHLIGHT_MODEL_CHECK_UNAVAILABLE',
   HIGHLIGHT_MODEL_REPLY_INVALID = 'HIGHLIGHT_MODEL_REPLY_INVALID',
   /**
    * A model's JSON reply ran into the output limit and was cut off, also after one retry with a larger limit. Ours, never the

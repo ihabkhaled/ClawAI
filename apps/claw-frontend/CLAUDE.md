@@ -2475,3 +2475,6 @@ so refresh it and never show a "models are processing" toast or wait for a run.
    (`constants/plan-description-translations.constants.ts`); an admin's own text is shown as written with `dir="auto"`.
    Used by `plan-tier-card.tsx` (pricing) and `billing-plan-card.tsx` (billing).
 10. No public picture of the dashboard: it is an admin screen. Retake rules: `public/marketing/app/README.md`.
+
+- The Highlight judge list is asked in parts of 200: a failed part is retried once and then left
+  out, the error shows only when no part answered, and a model without an answer is never offered.
