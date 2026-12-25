@@ -6175,6 +6175,8 @@ export const de: TranslationDictionary = {
         'Sie nutzen den kostenlosen Tarif. Wählen Sie unten einen bezahlten Tarif, um Ihre Limits zu erhöhen.',
       price: 'Preis',
       renewsOn: 'Bezahlt bis',
+      assignedDescription:
+        'Ihr Konto hat diesen Tarif ohne Abonnement, hier gibt es also nichts zu bezahlen, zu verlängern oder zu kündigen.',
     },
     status: {
       PENDING: 'Ausstehend',

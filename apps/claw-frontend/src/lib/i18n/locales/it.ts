@@ -6145,6 +6145,8 @@ export const it: TranslationDictionary = {
         'Stai usando il piano gratuito. Scegli qui sotto un piano a pagamento per alzare i tuoi limiti.',
       price: 'Prezzo',
       renewsOn: 'Pagato fino al',
+      assignedDescription:
+        'Il tuo account ha questo piano senza abbonamento, quindi qui non c’è nulla da pagare, rinnovare o annullare.',
     },
     status: {
       PENDING: 'In attesa',

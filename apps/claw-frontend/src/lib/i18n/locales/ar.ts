@@ -5910,6 +5910,8 @@ export const ar: TranslationDictionary = {
       freeDescription: 'أنت على الخطة المجانية. اختر خطة مدفوعة أدناه لرفع حدودك.',
       price: 'السعر',
       renewsOn: 'مدفوع حتى',
+      assignedDescription:
+        'حسابك على هذه الخطة دون اشتراك، لذلك لا يوجد هنا ما تدفعه أو تجدده أو تلغيه.',
     },
     status: {
       PENDING: 'قيد الانتظار',

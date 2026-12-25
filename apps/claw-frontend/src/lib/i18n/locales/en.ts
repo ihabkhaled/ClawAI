@@ -5999,6 +5999,8 @@ export const en: TranslationDictionary = {
       freeDescription: 'You are on the free plan. Choose a paid plan below to raise your limits.',
       price: 'Price',
       renewsOn: 'Paid until',
+      assignedDescription:
+        'Your account has this plan without a subscription, so there is nothing to pay, renew or cancel here.',
     },
     status: {
       PENDING: 'Pending',

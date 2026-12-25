@@ -81,7 +81,7 @@ export default function BillingPage(): ReactElement {
         ) : (
           <SubscriptionSummaryCard
             subscription={subscription.subscription}
-            assignedPlanName={assignedPlan?.name ?? null}
+            assignedPlan={assignedPlan}
             isError={subscription.isError}
             onCancel={() => view.setIsCancelOpen(true)}
             onResume={cancellation.resume}

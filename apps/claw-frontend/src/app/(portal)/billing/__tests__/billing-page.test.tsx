@@ -73,6 +73,7 @@ function baseHook(overrides: Partial<UseBillingPageReturn> = {}): UseBillingPage
   return {
     t: (key: string) => key,
     subscription: { subscription: null, isLoading: false, isError: false },
+    assignedPlan: null,
     isCheckoutBlocked: false,
     usage: { usage: null, isLoading: false, isError: false },
     invoices: { invoices: [], isLoading: false, isError: false },
@@ -169,7 +170,11 @@ describe('BillingPage', () => {
     mockHook.mockReturnValue(
       baseHook({
         plans: { plans: [plan], isLoading: false, isError: false, error: null },
-        assignedPlan: { slug: 'pro', name: 'Pro' } as UseBillingPageReturn['assignedPlan'],
+        assignedPlan: {
+          slug: 'pro',
+          name: 'Pro',
+          limits: {},
+        } as UseBillingPageReturn['assignedPlan'],
       }),
     );
     render(<BillingPage />);

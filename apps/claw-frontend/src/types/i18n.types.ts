@@ -5835,6 +5835,7 @@ export type TranslationDictionary = {
       freeDescription: string;
       price: string;
       renewsOn: string;
+      assignedDescription: string;
     };
     // Keyed by SubscriptionStatus. A missing member renders the raw key, so the
     // billing-i18n test asserts the enum and this record stay in step.

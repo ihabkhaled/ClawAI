@@ -6042,6 +6042,8 @@ export const ja: TranslationDictionary = {
         '無料プランをご利用中です。制限を上げるには、以下の有料プランを選択してください。',
       price: '価格',
       renewsOn: '支払い済み期限',
+      assignedDescription:
+        'このアカウントはサブスクリプションなしでこのプランを利用しているため、ここで支払い、更新、解約するものはありません。',
     },
     status: {
       PENDING: '保留中',

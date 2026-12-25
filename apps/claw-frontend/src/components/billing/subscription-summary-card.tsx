@@ -2,6 +2,7 @@
 
 import type { ReactElement } from 'react';
 
+import { PlanLimits } from '@/components/account/plan-limits';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -12,7 +13,7 @@ import { formatAppDateTime } from '@/utilities/date.utility';
 
 export function SubscriptionSummaryCard({
   subscription,
-  assignedPlanName,
+  assignedPlan,
   isError,
   onCancel,
   onResume,
@@ -41,13 +42,19 @@ export function SubscriptionSummaryCard({
   }
 
   // A plan given by an administrator has nothing to cancel, renew or buy.
-  if (subscription === null && assignedPlanName !== null) {
+  if (subscription === null && assignedPlan !== null) {
     return (
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
-          <CardTitle className="text-lg">{assignedPlanName}</CardTitle>
+          <CardTitle className="text-lg">{assignedPlan.name}</CardTitle>
           <Badge>{t('billing.plans.current')}</Badge>
         </CardHeader>
+        <CardContent className="grid grid-cols-1 gap-4">
+          <p className="text-muted-foreground text-sm">
+            {t('billing.summary.assignedDescription')}
+          </p>
+          <PlanLimits limits={assignedPlan.limits} t={t} locale={locale} />
+        </CardContent>
       </Card>
     );
   }

@@ -5908,6 +5908,8 @@ export const hi: TranslationDictionary = {
       freeDescription: 'आप निःशुल्क प्लान पर हैं। अपनी सीमाएँ बढ़ाने के लिए नीचे कोई सशुल्क प्लान चुनें।',
       price: 'कीमत',
       renewsOn: 'भुगतान की अवधि',
+      assignedDescription:
+        'आपके खाते में यह प्लान बिना सदस्यता के है, इसलिए यहाँ भुगतान, नवीनीकरण या रद्द करने के लिए कुछ नहीं है।',
     },
     status: {
       PENDING: 'लंबित',

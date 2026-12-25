@@ -2552,3 +2552,9 @@ On `/billing`, `useBillingPage` returns `isCheckoutBlocked` (subscription loadin
 disabled and `selectPlan` and `confirmPlanSelection` do nothing: an unread subscription is not "no subscription".
 payment-service also refuses a second purchase (`SUBSCRIPTION_ALREADY_ACTIVE`), which is what covers
 `/billing/checkout`.
+
+## The current-plan card for a plan without a subscription
+
+`SubscriptionSummaryCard` with no subscription and an assigned plan shows why there is nothing to pay
+(`billing.summary.assignedDescription`) and the plan's limits (`PlanLimits`, from entitlements). Never leave it at the
+name: the card is stretched beside the usage card, so a bare header reads as a broken page.

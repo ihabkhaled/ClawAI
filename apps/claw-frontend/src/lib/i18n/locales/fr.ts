@@ -6170,6 +6170,8 @@ export const fr: TranslationDictionary = {
         'Vous êtes sur le forfait gratuit. Choisissez un forfait payant ci-dessous pour relever vos limites.',
       price: 'Prix',
       renewsOn: 'Payé jusqu’au',
+      assignedDescription:
+        'Votre compte dispose de cette offre sans abonnement : il n’y a donc rien à payer, renouveler ou résilier ici.',
     },
     status: {
       PENDING: 'En attente',

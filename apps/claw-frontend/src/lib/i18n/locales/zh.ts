@@ -5773,6 +5773,8 @@ export const zh: TranslationDictionary = {
       freeDescription: '您使用的是免费计划。选择下面的付费计划来提高您的限额。',
       price: '价格',
       renewsOn: '已付费至',
+      assignedDescription:
+        '你的账户无需订阅即可使用此套餐，因此这里没有需要支付、续订或取消的内容。',
     },
     status: {
       PENDING: '待办的',

@@ -269,7 +269,7 @@ describe('SubscriptionSummaryCard', () => {
     render(
       <SubscriptionSummaryCard
         locale="en"
-        assignedPlanName={null}
+        assignedPlan={null}
         subscription={cancellingSubscription}
         onCancel={vi.fn()}
         onResume={vi.fn()}
@@ -571,5 +571,42 @@ describe('InvoiceTable', () => {
 
     await userEvent.click(downloadButton as HTMLElement);
     expect(onDownload).toHaveBeenCalledWith('invoice-1', 'CLAW-00000001');
+  });
+});
+
+describe('SubscriptionSummaryCard for a plan without a subscription', () => {
+  it('says why there is nothing to pay and shows what the plan allows', () => {
+    render(
+      <SubscriptionSummaryCard
+        subscription={null}
+        assignedPlan={{
+          name: 'Pro',
+          limits: {
+            dailyTokens: 1000,
+            weeklyTokens: null,
+            monthlyTokens: 30000,
+            chatsPerDay: null,
+            messagesPerDay: null,
+            workspaceConnections: 3,
+            contextPacks: 4,
+            memoryItems: 5,
+          },
+        }}
+        isError={false}
+        onCancel={vi.fn()}
+        onResume={vi.fn()}
+        onEndNow={vi.fn()}
+        isCancelPending={false}
+        isResumePending={false}
+        isEndNowPending={false}
+        t={t}
+        locale="en"
+      />,
+    );
+
+    expect(screen.getByText('Pro')).toBeInTheDocument();
+    expect(screen.getByText('billing.summary.assignedDescription')).toBeInTheDocument();
+    expect(screen.getByText('userPlan.planLimits')).toBeInTheDocument();
+    expect(screen.getByText('30,000')).toBeInTheDocument();
   });
 });

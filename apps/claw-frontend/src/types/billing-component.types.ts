@@ -14,7 +14,7 @@ import type {
   UsageWindow,
 } from '@/types/billing.types';
 import type { TranslateFunction } from '@/types/i18n.types';
-import type { PlanTerms } from '@/types/plan.types';
+import type { EntitlementPlanLimits, PlanTerms } from '@/types/plan.types';
 
 export type BillingStatusBannerProps = {
   subscription: CurrentSubscription | null;
@@ -31,7 +31,7 @@ export type BillingErrorBannerProps = {
 export type SubscriptionSummaryCardProps = {
   subscription: CurrentSubscription | null;
   /** Plan held without a subscription (an administrator gave it); null for the free state. */
-  assignedPlanName: string | null;
+  assignedPlan: { name: string; limits: EntitlementPlanLimits } | null;
   /** The subscription could not be read: say so, never claim a plan. */
   isError: boolean;
   onCancel: () => void;
