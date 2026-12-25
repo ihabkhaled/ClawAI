@@ -105,6 +105,16 @@ summary, hand-off, SDK image reading) send no flag and are unchanged. Deploy cha
     the thread count as text the user did not write, so even an "always allow" change asks again.
   - Stop ends the wait on the server too (the run's Stop arrives on the call's own signal), and nothing runs after it.
   - Private runs: see below.
+- **The answer says it holds outside text (2026-12-25).** Before: the stored answer carried `outsideTextUsed` only when
+  an app, a tool or research had raised the run's flag, so an answer made from an attached file, a linked video or a
+  memory looked clean to the client. After: it is decided as chat decides it (`outsideTextMetaPart`: `startsTainted` of
+  the context, or what the answer's own tools brought), on the first answer, a written file and an answer that follows
+  a tool step. Why: the client keeps the marker and asks before every later change. An agent run's TOOL rows are judged
+  by the client's own rule (`toolRowsHoldOutsideText`, over the whole thread): the user's own reads, edits and commands
+  do not mark; a web search, pull request thread, MCP server call, other-host command or link does, and so does a row
+  whose origin cannot be told. A file, also a tool's screenshot, still marks. Where a memory's text came from is not
+  stored yet, so a memory, context pack item or other chat does not mark by itself here; storing the origin follows.
+  Normal chat is unchanged (any TOOL row marks). Runs that are not chat questions are unchanged.
 - **Web search (AUTO).** A question that names a connected app, the user's own work in it, or follows an answer that
   used one is not searched. Unlike chat, a link in such a question is not opened either.
 - The answer is stored with the same keys chat uses (`pluginCalls`, `pluginNotices`, `outsideTextUsed`,

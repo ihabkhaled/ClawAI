@@ -63,6 +63,9 @@ type Setup = {
   intent?: Record<string, unknown>;
   connected?: unknown[];
   response?: Record<string, unknown>;
+  context?: Record<string, unknown>;
+  /** The thread's stored TOOL rows, as the repository returns them. */
+  toolRows?: unknown[];
 };
 
 function setup(options: Setup = {}) {
@@ -78,6 +81,7 @@ function setup(options: Setup = {}) {
     findById: vi.fn().mockResolvedValue(message),
     findRecentByThreadId: vi.fn().mockResolvedValue([message]),
     updateMetadata: vi.fn(),
+    findToolRowsByThreadId: vi.fn().mockResolvedValue(options.toolRows ?? []),
   };
   const callProvider: Mock = vi.fn().mockResolvedValue({ ...answer, ...options.response });
   const execute: Mock = vi.fn().mockResolvedValue({
@@ -129,6 +133,7 @@ function setup(options: Setup = {}) {
         systemPrompt: `base\n\n${request.personaInstruction}`,
         threadMessages: [message],
         pluginTaint: { tainted: false, calls: [] },
+        ...options.context,
       },
     })),
   };
@@ -157,6 +162,7 @@ function setup(options: Setup = {}) {
     messages.create.mock.calls.at(-1)?.[0] as Record<string, unknown>;
   return {
     run,
+    manager,
     previews,
     store,
     messages,
@@ -422,5 +428,227 @@ describe('a change in a connected app asked about on the new engine', () => {
     await harness.run();
     expect(contextOf(harness.callProvider).approvalListener).toBeUndefined();
     expect(contextOf(harness.callProvider).platformCards).toBeUndefined();
+  });
+});
+
+/** The stored answer tells the next turn, and the client, that it holds text the user did not write. */
+describe('the outside-text marker on a new-engine chat answer', () => {
+  const marker = async (options: Setup): Promise<unknown> => {
+    const harness = setup(options);
+    await harness.run();
+    return (harness.stored().metadata as Record<string, unknown>).outsideTextUsed;
+  };
+
+  const earlier = { id: 'a-0', role: 'ASSISTANT', content: 'x', metadata: { pluginCalls: [{}] } };
+
+  it.each([
+    ['an attached file', { fileContents: [{ filename: 'a.pdf' }] }],
+    ['a file that was asked for and not delivered', { requestedAttachmentCount: 1 }],
+    ['a file of an earlier turn', { earlierFileIds: ['f-1'] }],
+    ['a file too large to send whole', { oversizedFiles: [{ filename: 'a.pdf' }] }],
+    ['a linked video file', { linkedMediaFileIds: ['f-2'] }],
+    ['a linked video transcript', { mediaLinkEvidence: 'transcript' }],
+    ['a remembered image', { rememberedImages: [{ fileId: 'f-3' }] }],
+    ['a connected workspace source', { workspaceCitations: [{ id: 'c-1' }] }],
+    ['search evidence', { researchEvidence: [{ url: 'https://example.com' }] }],
+    ['an earlier answer that used an app', { threadMessages: [earlier] }],
+    ['a run already flagged', { pluginTaint: { tainted: true, calls: [] } }],
+  ])('is stored when the answer had %s', async (_label, context) => {
+    await expect(marker({ context })).resolves.toBe(true);
+  });
+
+  it.each([
+    ['a connected app ran', { pluginCalls: [{ callId: 'c-1' }] }],
+    ['search went first', { searchFirst: { applied: true } }],
+    ['the provider searched the web itself', { vendorToolUsage: { web_search_calls: 1 } }],
+  ])('is stored when %s', async (_label, response) => {
+    const usage = { code_execution_calls: 0, sources: [] };
+    const full =
+      'vendorToolUsage' in response
+        ? { vendorToolUsage: { ...usage, ...response.vendorToolUsage } }
+        : response;
+    await expect(marker({ response: full })).resolves.toBe(true);
+  });
+
+  const saved: [string, Record<string, unknown>][] = [
+    ['a memory', { memories: [{ id: 'm-1' }] }],
+    ['a context pack item', { contextPackItems: [{ id: 'p-1' }] }],
+    ['another chat', { crossThread: { selections: [{ threadId: 't-9' }] } }],
+  ];
+
+  it.each(saved)('is not set by %s alone', async (_label, context) => {
+    await expect(marker({ context })).resolves.toBeUndefined();
+  });
+
+  it.each(
+    saved.flatMap(([label, context]) =>
+      (
+        [
+          ['web results', { context: { ...context, researchEvidence: [{ url: 'x' }] } }],
+          ['an app call', { context, response: { pluginCalls: [{ callId: 'c-1' }] } }],
+          ['a linked transcript', { context: { ...context, mediaLinkEvidence: 'transcript' } }],
+          ['a file', { context: { ...context, fileContents: [{ filename: 'a.pdf' }] } }],
+          ['a web search record', { context, toolRows: exchange('x', 'workspace.web', 'search') }],
+        ] as [string, Setup][]
+      ).map(([other, options]) => [label, other, options] as const),
+    ),
+  )('is set by %s with %s', async (_label, _other, options) => {
+    await expect(marker(options)).resolves.toBe(true);
+  });
+
+  it('is stored on a file written from such text', async () => {
+    await expect(
+      marker({
+        context: { fileContents: [{ filename: 'a.pdf' }] },
+        intent: { kind: 'FILE', source: 'MODEL' },
+        file: { kind: FileTurnOutcomeKind.WORK, work: { request: 'pdf' }, fileIds: [] },
+      }),
+    ).resolves.toBe(true);
+  });
+
+  it('is left off a plain answer', async () => {
+    await expect(marker({})).resolves.toBeUndefined();
+  });
+
+  it('is left to the client on a run that is not a chat question', async () => {
+    await expect(
+      marker({ metadata: { readOnly: true }, context: { fileContents: [{ filename: 'a.pdf' }] } }),
+    ).resolves.toBeUndefined();
+  });
+
+  const afterTool = async (options: Setup): Promise<unknown> => {
+    const harness = setup(options);
+    await harness.manager.continueAfterResult(
+      { ...binding, claimId: 'claim-1' } as never,
+      {
+        idempotencyKey: 'k-1',
+        result: {
+          invocationId: 'inv-1',
+          status: 'succeeded',
+          structured: {},
+          modelText: 'done',
+          continuation: { nextTurnId: 'turn-2' },
+        },
+      } as never,
+    );
+    return (harness.stored().metadata as Record<string, unknown>).outsideTextUsed;
+  };
+
+  it('is stored on an answer that follows a tool step', async () => {
+    const context = { fileContents: [{ filename: 'a.pdf' }] };
+    await expect(afterTool({ context })).resolves.toBe(true);
+  });
+
+  it('is left off a continued run that is not a chat question', async () => {
+    await expect(
+      afterTool({
+        metadata: { readOnly: true },
+        context: { fileContents: [{ filename: 'a.pdf' }] },
+      }),
+    ).resolves.toBeUndefined();
+  });
+});
+
+/** The two stored rows of one tool call of an agent run. */
+function exchange(
+  id: string,
+  toolName: string,
+  operation: string,
+  args: Record<string, unknown> = {},
+  structured: unknown = {},
+): { content: string; metadata: unknown }[] {
+  const row = (kind: string, body: unknown): { content: string; metadata: unknown } => ({
+    content: JSON.stringify(body),
+    metadata: { runtimeV2: { invocationId: id, kind } },
+  });
+  return [
+    row('tool-request', { kind: 'tool', toolName, operation, arguments: args }),
+    row('tool-result', { status: 'succeeded', structured }),
+  ];
+}
+
+/** An ordinary coding conversation: the user's own reads, edits and commands. */
+const ownWork = Array.from({ length: 100 }, (_unused, index) => {
+  const [tool, operation] = [
+    ['workspace.read', 'inspect'],
+    ['workspace.apply', 'apply'],
+    ['terminal.run', 'run'],
+    ['runtime.mcp', 'servers'],
+  ][index % 4] as [string, string];
+  return exchange(`own-${String(index)}`, tool, operation, { path: 'src/a.ts' });
+}).flat();
+
+describe('agent tool records and the outside-text marker', () => {
+  const history = (rows: { content: string; metadata: unknown }[]): unknown[] =>
+    rows.map((row, index) => ({ id: `t-${String(index)}`, role: 'TOOL', ...row }));
+  const marker = async (rows: { content: string; metadata: unknown }[]): Promise<unknown> => {
+    const harness = setup({ toolRows: rows, context: { threadMessages: history(rows) } });
+    await harness.run();
+    return (harness.stored().metadata as Record<string, unknown>).outsideTextUsed;
+  };
+  const web = 'https://example.com/a';
+
+  it("leaves a chat question after 100 of the user's own tool calls unmarked", async () => {
+    await expect(marker(ownWork)).resolves.toBeUndefined();
+  });
+
+  it.each([
+    ['a browser page on this machine', 'browser.page', 'open', { url: 'http://localhost:3000' }],
+    ['a request to this machine', 'http.request', 'send', { url: 'http://127.0.0.1/health' }],
+    ['the list of SSH hosts', 'ssh.read', 'hosts', {}],
+  ])('leaves it unmarked with %s', async (_label, tool, operation, args) => {
+    await expect(
+      marker([...ownWork, ...exchange('x', tool, operation, args)]),
+    ).resolves.toBeUndefined();
+  });
+
+  it.each([
+    ['a web search', exchange('x', 'workspace.web', 'search')],
+    ['a pull request thread', exchange('x', 'workspace.pr', 'view')],
+    ['an MCP server call', exchange('x', 'runtime.mcp', 'call')],
+    ['a command on another host', exchange('x', 'ssh.read', 'run')],
+    ['a link', exchange('x', 'http.request', 'send', { url: web })],
+    [
+      'a page that redirected off this machine',
+      exchange('x', 'browser.page', 'open', { url: 'http://localhost' }, { finalUrl: web }),
+    ],
+    ['a request that has no result yet', exchange('x', 'workspace.web', 'search').slice(0, 1)],
+    ['a result whose request is gone', exchange('x', 'workspace.read', 'inspect').slice(1)],
+    ['a row of unknown origin', [{ content: 'x', metadata: {} }]],
+    [
+      'a record that cannot be read',
+      [{ content: 'cut', metadata: { runtimeV2: { invocationId: 'x', kind: 'tool-request' } } }],
+    ],
+  ])('marks it with %s among 100 own calls', async (_label, extra) => {
+    await expect(marker([...ownWork.slice(0, 100), ...extra, ...ownWork.slice(100)])).resolves.toBe(
+      true,
+    );
+  });
+
+  it('marks it for a row older than the history the model was sent', async () => {
+    const harness = setup({ toolRows: exchange('x', 'workspace.web', 'search') });
+    await harness.run();
+    expect(harness.stored().metadata).toMatchObject({ outsideTextUsed: true });
+  });
+
+  it.each([
+    ['unmarked', ownWork, undefined],
+    ['marked', exchange('x', 'workspace.web', 'search'), true],
+  ])('decides the same after a tool step: %s', async (_label, rows, expected) => {
+    const harness = setup({ toolRows: rows, context: { threadMessages: history(rows) } });
+    await harness.manager.continueAfterResult(
+      { ...binding, claimId: 'claim-1' } as never,
+      {
+        idempotencyKey: 'k-1',
+        result: {
+          invocationId: 'inv-1',
+          status: 'succeeded',
+          structured: {},
+          modelText: 'done',
+          continuation: { nextTurnId: 'turn-2' },
+        },
+      } as never,
+    );
+    expect((harness.stored().metadata as Record<string, unknown>).outsideTextUsed).toBe(expected);
   });
 });

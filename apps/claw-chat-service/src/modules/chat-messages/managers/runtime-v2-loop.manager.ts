@@ -285,7 +285,17 @@ export class RuntimeV2LoopManager {
       await this.admitOrEndExhaustedRun(binding, command, invocation, claimId);
       return;
     }
-    await this.finishContinuation(binding, command, output.content, response, claimId);
+    const chat = (await this.chatTurn?.open(binding)) ?? null;
+    await this.finishContinuation(
+      binding,
+      command,
+      output.content,
+      response,
+      claimId,
+      chat === null
+        ? undefined
+        : await this.chatTurn?.metadataOf(binding.threadId, response, runtimeContext),
+    );
   }
 
   /** How many of the newest rows one coding-agent step reads (a tunable setting). */
@@ -380,6 +390,7 @@ export class RuntimeV2LoopManager {
     content: string,
     response: Awaited<ReturnType<ChatExecutionManager['callProvider']>>,
     claimId: string,
+    extra: Record<string, unknown> = {},
   ): Promise<void> {
     // The continuation path is the one a coding agent actually finishes on:
     // the model called tools, got results, and is now answering. Its answer
@@ -403,7 +414,7 @@ export class RuntimeV2LoopManager {
       ...(response.outputTokens === undefined ? {} : { outputTokens: response.outputTokens }),
       latencyMs: response.latencyMs,
       usedFallback: false,
-      metadata: await this.answerMetadata(binding),
+      metadata: { ...extra, ...(await this.answerMetadata(binding)) } as Prisma.InputJsonObject,
     });
     await this.store.terminalize({
       ...binding,
@@ -1304,7 +1315,7 @@ export class RuntimeV2LoopManager {
         files.step,
         files.turnIntent,
       );
-      const metadata = this.chatTurn.metadataOf(written, runtimeContext);
+      const metadata = await this.chatTurn.metadataOf(binding.threadId, written, runtimeContext);
       await this.finishFirstTurn(binding, written.content, written, claimId, metadata);
       return null;
     }
@@ -1383,7 +1394,9 @@ export class RuntimeV2LoopManager {
         output.content,
         response,
         claim.claimId,
-        isChat ? this.chatTurn?.metadataOf(response, runtimeContext) : undefined,
+        isChat
+          ? await this.chatTurn?.metadataOf(binding.threadId, response, runtimeContext)
+          : undefined,
       );
     } catch (error: unknown) {
       if (await this.endedByStop(binding, error)) return;

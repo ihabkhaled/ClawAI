@@ -2667,6 +2667,8 @@ A message that needs a platform no longer needs an `@`. `PlatformNeedManager.pre
   (`deepResearchMetadata`), an archive reply carries it, and `usedOutsideText` also reads an assistant message with
   non-empty `fileIds`, a `deepResearch` job or `type: deep_research_summary` (rows written before the marker). A file past
   the 12 an earlier-files turn re-reads, or one that was not delivered, therefore still taints the next turn.
+  A chat question answered on the agent engine follows the same rule (`outsideTextMetaPart`; agent TOOL rows by the client's rule,
+  [Runtime V2 cases](service-guide-chat-runtime-v2-cases.md)).
 - **Unknown outcome (N4, chat half).** A `PLUGIN_RUN_OUTCOME_UNKNOWN` answer, or a thrown call, timeout or cut connection on
   a non-READ tool, is told to the model as: the result is not known, it may have happened, it was not repeated, check on the
   platform, never say it was done. A READ keeps `PLUGIN_SERVICE_UNAVAILABLE`. Never "The tool did not run" for these.

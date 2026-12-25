@@ -96,6 +96,30 @@ export function taintedByResponse(response: LlmResponse): boolean {
   return hasItems(response.pluginCalls) || appliedSearchFirst(response.searchFirst);
 }
 
+/**
+ * The marker for one stored chat answer on the agent engine, which the client keeps: the turn started with text the
+ * user did not write (files, links, search, apps, an earlier such answer), or the answer's own tools brought some.
+ * An agent run's TOOL rows are judged by the client's rule (`toolRowsHoldOutsideText`, over the whole thread), so the
+ * user's own reads, edits and commands do not mark. A memory's origin is not stored yet, so memories, context pack
+ * items and other chats do not mark by themselves. Empty for a clean answer.
+ */
+export function outsideTextMetaPart(
+  context: AssembledContext,
+  response: LlmResponse,
+  toolRowsOutside: boolean,
+): Record<string, unknown> {
+  const judged: AssembledContext = {
+    ...context,
+    threadMessages: (context.threadMessages ?? []).filter((message) => message.role !== 'TOOL'),
+    memories: [],
+    contextPackItems: [],
+    crossThread: { ...context.crossThread, selections: [] },
+  };
+  return toolRowsOutside || startsTainted(judged) || taintedByResponse(response)
+    ? { [PLUGIN_TAINT_METADATA_KEY]: true }
+    : {};
+}
+
 /** The stored part a lab adds to its answer: what ran, and the marker the next turn reads. Empty for a clean run. */
 export function taintMetaPart(context: AssembledContext | undefined): Record<string, unknown> {
   const flag = context?.pluginTaint;

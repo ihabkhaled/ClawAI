@@ -90,6 +90,7 @@ const mockMessagesRepository = (): Record<keyof ChatMessagesRepository, Mock> =>
   deleteByThreadId: vi.fn(),
   deleteCreatedAfter: vi.fn().mockResolvedValue(0),
   deleteAfterMessage: vi.fn().mockResolvedValue(0),
+  findToolRowsByThreadId: vi.fn().mockResolvedValue([]),
   replaceContent: vi.fn().mockResolvedValue(undefined),
 });
 

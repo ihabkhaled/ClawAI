@@ -9,6 +9,7 @@ import {
 import { toPostgresSafeJson } from '../../../common/utilities/postgres-safe-text.utility';
 import { toPostgresSafeMessage } from '../utilities/postgres-safe-message.utility';
 import { type CreateMessageData } from '../types/chat-messages.types';
+import type { RuntimeV2ToolRow } from '../types/runtime-v2-outside-rows.types';
 import { type QuotableMessage } from '../types/message-quote.types';
 import { DEEP_RESEARCH_SURFACE_METADATA_KEY } from '../constants/deep-research-surface.constants';
 import type { DeepResearchSurfaceScope } from '../types/deep-research-surface.types';
@@ -163,6 +164,15 @@ export class ChatMessagesRepository {
       where: { threadId },
       orderBy: { createdAt: 'asc' },
       take,
+    });
+  }
+
+  /** Every agent run record of a thread, oldest first: what the outside-text rule reads. */
+  async findToolRowsByThreadId(threadId: string): Promise<RuntimeV2ToolRow[]> {
+    return this.prisma.chatMessage.findMany({
+      where: { threadId, role: 'TOOL' },
+      orderBy: { createdAt: 'asc' },
+      select: { content: true, metadata: true },
     });
   }
 

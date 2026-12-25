@@ -30,14 +30,16 @@ import type { RuntimeV2BoundInput } from '../types/runtime-v2-store.types';
 import { buildGenerationMetaPart } from '../utilities/answer-outcome-metadata.utility';
 import { withArchiveFileIds } from '../utilities/archive-history.utility';
 import { localOnlyTurnOf, runInLocalOnlyScope } from '../utilities/local-only-turn.utility';
+import { buildVendorToolsMetaPart } from '../utilities/assistant-metadata.utility';
 import { labToolMetaPart } from '../utilities/media-metadata.utility';
 import { turnAsksForMedia } from '../utilities/media-tool-eligibility.utility';
 import { lastTurnUsedPlatform } from '../utilities/platform-first.utility';
 import { latestTurnTexts } from '../utilities/platform-need.utility';
 import { buildPluginMetaPart } from '../utilities/plugin-metadata.utility';
 import { needsPluginLoop, runIdOf } from '../utilities/plugin-refs.utility';
-import { markTainted } from '../utilities/plugin-taint.utility';
+import { markTainted, outsideTextMetaPart } from '../utilities/plugin-taint.utility';
 import { namesPrivateWork } from '../utilities/private-work.utility';
+import { toolRowsHoldOutsideText } from '../utilities/runtime-v2-outside-rows.utility';
 import { readRunCarriers } from '../utilities/runtime-v2-run-carriers.utility';
 import { ChatExecutionManager } from './chat-execution.manager';
 import { PlatformNeedManager } from './platform-need.manager';
@@ -231,11 +233,18 @@ export class RuntimeV2ChatTurnManager {
   }
 
   /** What chat stores beside an answer: what ran in a connected app, media, a file, and the taint marker. */
-  metadataOf(response: LlmResponse, context: AssembledContext): Record<string, unknown> {
+  async metadataOf(
+    threadId: string,
+    response: LlmResponse,
+    context: AssembledContext,
+  ): Promise<Record<string, unknown>> {
+    const rows = await this.messages.findToolRowsByThreadId(threadId);
     return {
+      ...buildVendorToolsMetaPart(response),
       ...labToolMetaPart(response, context),
       ...buildPluginMetaPart(response),
       ...buildGenerationMetaPart(response),
+      ...outsideTextMetaPart(context, response, toolRowsHoldOutsideText(rows)),
     };
   }
 
