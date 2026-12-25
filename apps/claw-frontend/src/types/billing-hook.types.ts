@@ -165,6 +165,7 @@ export type UseBillingPageReturn = {
   gateways: UseBillingGatewaysReturn;
   paymentMethods: UsePaymentMethodsReturn;
   planChange: UsePlanChangeReturn;
+  isIntervalSwitchBlocked: boolean;
   plans: UseBillingPlansReturn;
   checkout: UseStartCheckoutReturn;
   cancellation: UseCancelSubscriptionReturn;

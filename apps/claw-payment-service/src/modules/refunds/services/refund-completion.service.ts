@@ -12,6 +12,7 @@ import {
 import { BillingException } from '../../../common/errors';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { BillingRecordService } from '../../billing/services/billing-record.service';
+import { isReplacedSubscription } from '../../billing/utilities/replaced-subscription.utility';
 import { CreditTopupLifecycleService } from '../../billing/services/credit-topup-lifecycle.service';
 import {
   proportionalCreditMicroUsd,
@@ -24,6 +25,11 @@ import {
 import { OutboxRepository } from '../../outbox/repositories/outbox.repository';
 import { type Prisma, RefundStatus } from '../../../generated/prisma';
 import { RefundRepository } from '../repositories/refund.repository';
+import {
+  PROVIDER_ACTOR_PREFIX,
+  PROVIDER_REFUND_REASON,
+} from '../constants/payment-compensation.constants';
+import { calculateRemainingRefundableMinor } from '../utilities/refund-balance.utility';
 import { type RefundCompletionContext, type RefundRecord } from '../types/refund.types';
 
 @Injectable()
@@ -43,12 +49,42 @@ export class RefundCompletionService {
     providerRefundId: string,
     correlationId: string,
   ): Promise<RefundRecord> {
-    return this.prisma.$transaction(async (tx) =>
-      this.completeTransaction(tx, refundId, providerRefundId, correlationId),
-    );
+    return this.prisma.$transaction(async (tx) => {
+      await this.refunds.lockChargeOfRefund(tx, refundId);
+      return this.completeInTransaction(tx, refundId, providerRefundId, correlationId);
+    });
   }
 
-  private async completeTransaction(
+  async withChargeLock<T>(
+    chargeId: string,
+    work: (tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    return this.prisma.$transaction(async (tx) => {
+      await this.refunds.lockCharge(tx, chargeId);
+      return work(tx);
+    });
+  }
+
+  // Records the id our gateway call returned, on the row it belongs to. A gateway event for the
+  // same refund may have got here first, on this row or on an equal one.
+  async recordAnswer(refundId: string, providerRefundId: string): Promise<RefundRecord> {
+    return this.prisma.$transaction(async (tx) => {
+      await this.refunds.lockChargeOfRefund(tx, refundId);
+      const own = await this.refunds.findById(tx, refundId);
+      const holder = await this.refunds.findByProviderRefundId(own.gateway, providerRefundId, tx);
+      if (holder !== null && holder.id !== own.id) {
+        return this.settleHeldAnswer(tx, own, holder);
+      }
+      if (own.status !== RefundStatus.SUCCEEDED) {
+        return this.refunds.markProviderAccepted(tx, own.id, providerRefundId);
+      }
+      return own.providerRefundId === providerRefundId
+        ? own
+        : this.recordClosedRowAnswer(tx, own, providerRefundId);
+    });
+  }
+
+  async completeInTransaction(
     tx: Prisma.TransactionClient,
     refundId: string,
     providerRefundId: string,
@@ -87,6 +123,58 @@ export class RefundCompletionService {
     const isFullRefund = await this.applyEntitlementPolicy(tx, context);
     await this.enqueueEvent(tx, context, reversalId, correlationId, completedAt, isFullRefund);
     return completed;
+  }
+
+  private async settleHeldAnswer(
+    tx: Prisma.TransactionClient,
+    own: RefundRecord,
+    holder: RefundRecord,
+  ): Promise<RefundRecord> {
+    const isCrossed =
+      own.status === RefundStatus.PENDING &&
+      own.providerRefundId === null &&
+      holder.paymentTransactionId === own.paymentTransactionId &&
+      holder.amountMinor === own.amountMinor &&
+      !holder.requestedByUserId.startsWith(PROVIDER_ACTOR_PREFIX);
+    return isCrossed ? this.refunds.moveAnswer(tx, holder, own) : holder;
+  }
+
+  // An event for a different refund closed our row, so this answer is money of its own: it goes to
+  // the equal refund still waiting, or gets a row.
+  private async recordClosedRowAnswer(
+    tx: Prisma.TransactionClient,
+    own: RefundRecord,
+    providerRefundId: string,
+  ): Promise<RefundRecord> {
+    const { paymentTransactionId, amountMinor } = own;
+    const twin = await this.refunds.findUnaccepted(paymentTransactionId, amountMinor, tx);
+    if (twin !== null) {
+      return this.refunds.markProviderAccepted(tx, twin.id, providerRefundId);
+    }
+    const charge = await this.refunds.findCapturedCharge(paymentTransactionId, tx);
+    const reserved = await this.refunds.listReservedAmounts(paymentTransactionId, tx);
+    if (
+      charge === null ||
+      amountMinor > calculateRemainingRefundableMinor(charge.amountMinor, reserved)
+    ) {
+      this.logger.error(`recordClosedRowAnswer: no balance left to record refund=${own.id}`);
+      return own;
+    }
+    const row = await this.refunds.reserve(
+      {
+        requestedByUserId: `${PROVIDER_ACTOR_PREFIX}${own.gateway}`,
+        paymentTransactionId,
+        amountMinor,
+        idempotencyKey: `webhook:${providerRefundId}`,
+        providerIdempotencyKey: providerRefundId,
+        reason: PROVIDER_REFUND_REASON,
+        charge,
+        providerAmountMinor: own.providerAmountMinor,
+        providerCurrency: own.providerCurrency,
+      },
+      tx,
+    );
+    return this.refunds.markProviderAccepted(tx, row.id, providerRefundId);
   }
 
   /**
@@ -182,7 +270,8 @@ export class RefundCompletionService {
       providerAmountMinor: context.refund.providerAmountMinor,
       providerCurrency: context.refund.providerCurrency,
       providerTransactionId: providerRefundId,
-      idempotencyKey: `refund:${context.refund.id}`,
+      // Per gateway refund, not per row: a row can be given back after an event closed it.
+      idempotencyKey: `refund:${providerRefundId}`,
       reversesTransactionId: context.charge.id,
       invoiceId: context.refund.invoiceId,
     });
@@ -197,6 +286,12 @@ export class RefundCompletionService {
     isFullRefund: boolean,
   ): Promise<void> {
     if (context.subscription === null) {
+      return;
+    }
+    // Auth revokes by USER: a full refund of a replaced subscription must not take the newer plan.
+    const { userId } = context.refund;
+    if (isFullRefund && (await isReplacedSubscription(tx, userId, context.subscription.id))) {
+      this.logger.warn(`enqueueEvent: replaced subscription=${context.subscription.id}, kept`);
       return;
     }
     const eventId = randomUUID();

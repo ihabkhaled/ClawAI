@@ -5222,6 +5222,8 @@ export const it: TranslationDictionary = {
     maximum: 'Massimo',
     reason: 'Motivo',
     confirm: 'Emetti rimborso',
+    automaticPending: 'Rimborso automatico in corso',
+    automaticNeedsAttention: 'Rimborso automatico non riuscito: rimborsa manualmente',
     invalidAmount: 'Inserisci un importo valido entro il saldo residuo e un motivo.',
     success: 'Rimborso richiesto.',
     failed: 'Impossibile emettere il rimborso.',
@@ -6035,6 +6037,12 @@ export const it: TranslationDictionary = {
       PAYMENT_METHOD_UNAVAILABLE:
         'Questo metodo di pagamento non è al momento disponibile. Scegline un altro o riprova più tardi.',
       SUBSCRIPTION_NOT_FOUND: 'Non hai un abbonamento attivo.',
+      REFUND_EXCEEDS_UNSPENT_CREDIT:
+        'Di questo acquisto di credito si possono rimborsare al massimo {amount}, nella valuta del pagamento. Il resto del credito acquistato è stato usato.',
+      REFUND_CREDIT_BALANCE_UNAVAILABLE:
+        'Non è stato possibile controllare il credito non usato, quindi non è stato rimborsato nulla. Riprova tra poco.',
+      PLAN_CHANGE_INTERVAL_MISMATCH:
+        'Potrai cambiare periodo di fatturazione, per esempio da mensile ad annuale, alla fine del periodo già pagato. Non è stato addebitato nulla. Per passare a un piano superiore ora, mantieni il periodo attuale.',
     },
     checkout: {
       chargedExactly: 'Ti verranno addebitati {amount}.',
@@ -6123,6 +6131,8 @@ export const it: TranslationDictionary = {
       SEMIANNUAL: 'Semestrale',
       YEARLY: 'Annuale',
       toggleLabel: 'Periodo di fatturazione',
+      changeAfterPeriod:
+        'Potrai cambiare periodo di fatturazione, per esempio da mensile ad annuale, alla fine del periodo già pagato. Per passare a un piano superiore ora, mantieni il periodo attuale.',
     },
     actions: {
       cancel: 'Annulla abbonamento',

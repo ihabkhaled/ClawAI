@@ -5,6 +5,7 @@ import { PrismaService } from '../../../infrastructure/database/prisma/prisma.se
 import { type PaymentTransaction, type Prisma } from '../../../generated/prisma';
 import { type RecordTransactionInput } from '../types/billing-record.types';
 import { type ReconciliationTransactionCandidate } from '../types/billing-reconciliation.types';
+import { type RecordRefusedCaptureInput } from '../types/refused-capture.types';
 
 /**
  * Data access for payment transactions. Append-only: a correction is a new
@@ -46,6 +47,32 @@ export class PaymentTransactionRepository {
         capturedAt: input.capturedAt,
         refundedAt: input.refundedAt,
         reversesTransactionId: input.reversesTransactionId,
+      },
+    });
+  }
+
+  /**
+   * A captured payment that bought nothing. Its own key matches the one automatic compensation
+   * uses, so compensation finds this row and reuses it. Writing it twice changes nothing.
+   */
+  async recordRefusedCapture(input: RecordRefusedCaptureInput): Promise<PaymentTransaction> {
+    return this.prisma.paymentTransaction.upsert({
+      where: {
+        gateway_providerTransactionId: {
+          gateway: input.gateway,
+          providerTransactionId: input.providerTransactionId,
+        },
+      },
+      update: {},
+      create: {
+        ...input,
+        subscriptionId: null,
+        type: PaymentTransactionType.CHARGE,
+        status: PaymentTransactionStatus.CAPTURED,
+        providerAmountMinor: input.amountMinor,
+        providerCurrency: input.currency,
+        idempotencyKey: `compensation-charge:${input.checkoutSessionId}`,
+        capturedAt: new Date(),
       },
     });
   }

@@ -249,6 +249,14 @@ describe('PaymobAdapter', () => {
       });
     });
 
+    // The callback of a refund or a void is its own transaction: successful, but no money came in.
+    it.each([['is_refund'], ['is_void']])('rejects a transaction with %s', async (flag) => {
+      const payload = transaction({ [flag]: true });
+      await expect(
+        adapter.verifyCallback(payload, signed(payload), EXPECTED),
+      ).resolves.toMatchObject({ verified: false, mismatchReason: 'REVERSED' });
+    });
+
     it('rejects a pending transaction', async () => {
       const payload = transaction({ pending: true });
       await expect(

@@ -61,6 +61,10 @@ deletion request, and destroying data mid-dispute removes your own evidence.
    risks double-charging.
 4. At grace expiry: downgrade to `free`.
 
+A customer in grace can simply buy a plan again (the same or another one); the new period starts at the payment. If the
+purchase is refused with `SUBSCRIPTION_ALREADY_ACTIVE` although the period has ended, the row still carries a gateway
+subscription: cancel that subscription in the gateway dashboard first, then have the customer use "cancel now" and buy.
+
 ---
 
 ## Entitlement drift

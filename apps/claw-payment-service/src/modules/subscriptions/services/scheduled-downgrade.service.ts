@@ -13,6 +13,8 @@ import {
   BILLING_EVENT_SCHEMA_VERSION,
   PAYMENT_PRODUCER,
 } from '../../billing/constants/billing.constants';
+import { type PaidPeriodFields } from '../../billing/types/subscription-lifecycle.types';
+import { toPaidPeriodFields } from '../../billing/utilities/paid-period.utility';
 import { type ProrationQuoteView } from '../../billing/types/proration.types';
 import { type Prisma, type Subscription } from '../../../generated/prisma';
 import { ScheduledPlanChangeReason } from '../enums/scheduled-plan-change-reason.enum';
@@ -92,7 +94,7 @@ export class ScheduledDowngradeService {
     this.logger.debug(`applyImmediately: subscription=${subscription.id}`);
 
     await this.prisma.$transaction(async (tx) => {
-      await tx.subscription.update({
+      const written = await tx.subscription.update({
         where: { id: subscription.id },
         data: {
           planId: quote.targetPlanId,
@@ -123,6 +125,7 @@ export class ScheduledDowngradeService {
           planId: quote.targetPlanId,
           planPriceVersionId: quote.targetPriceVersionId,
           effectiveAt: new Date().toISOString(),
+          ...toPaidPeriodFields(written),
           entitlementValidUntil: subscription.entitlementValidUntil.toISOString(),
           correlationId: quote.quoteId,
           causationId: subscription.id,
@@ -152,6 +155,8 @@ export class ScheduledDowngradeService {
         where: {
           id: subscription.id,
           version: subscription.version,
+          // A row that no longer holds the plan has nothing to change.
+          uniqueActiveKey: { not: null },
           scheduledEffectiveAt: { not: null, lte: now },
         },
         data: {
@@ -200,7 +205,7 @@ export class ScheduledDowngradeService {
   ): Promise<void> {
     const eventId = randomUUID();
     const effectiveAt = now.toISOString();
-    const payload: BillingSubscriptionUpgradedPayload = {
+    const payload: BillingSubscriptionUpgradedPayload & PaidPeriodFields = {
       ...this.appliedPayload(subscription, eventId, effectiveAt, correlationId),
       prorationAmountMinor: 0,
       currency: subscription.currency,
@@ -222,7 +227,7 @@ export class ScheduledDowngradeService {
   ): Promise<void> {
     const eventId = randomUUID();
     const effectiveAt = now.toISOString();
-    const payload: BillingSubscriptionDowngradedPayload = {
+    const payload: BillingSubscriptionDowngradedPayload & PaidPeriodFields = {
       ...this.appliedPayload(subscription, eventId, effectiveAt, correlationId),
     };
     await this.outbox.enqueue(tx, {
@@ -239,8 +244,10 @@ export class ScheduledDowngradeService {
     eventId: string,
     effectiveAt: string,
     correlationId: string,
-  ): BillingSubscriptionDowngradedPayload {
+  ): BillingSubscriptionDowngradedPayload & PaidPeriodFields {
     return {
+      // The change keeps the period; the version guard of applyDue means this is the row as it is.
+      ...toPaidPeriodFields(subscription),
       eventId,
       schemaVersion: BILLING_EVENT_SCHEMA_VERSION,
       producer: PAYMENT_PRODUCER,

@@ -7,12 +7,11 @@ import { PaymentCompensationService } from '../payment-compensation.service';
 describe('PaymentCompensationService', () => {
   const repository = {
     markAutomaticAttemptFailed: vi.fn(),
-    markProviderAccepted: vi.fn(),
     prepareAutomaticCompensation: vi.fn(),
   };
   const paypal = { refundCapture: vi.fn() };
   const paymob = { refund: vi.fn() };
-  const completion = { complete: vi.fn() };
+  const completion = { complete: vi.fn(), recordAnswer: vi.fn() };
   const baseRefund = {
     id: 'refund-1',
     status: RefundStatus.PENDING,
@@ -21,6 +20,8 @@ describe('PaymentCompensationService', () => {
     providerCurrency: 'USD',
     providerIdempotencyKey: 'auto-refund:checkout-1',
     providerRefundId: null,
+    automatic: true,
+    paymentTransactionId: 'charge-1',
   };
   const input = {
     checkoutSessionId: 'checkout-1',
@@ -42,12 +43,7 @@ describe('PaymentCompensationService', () => {
       providerTransactionId: 'capture-1',
       checkoutSessionId: 'checkout-1',
     });
-    repository.markProviderAccepted.mockImplementation(
-      async (_id: string, providerRefundId: string) => ({
-        ...baseRefund,
-        providerRefundId,
-      }),
-    );
+    completion.recordAnswer.mockResolvedValue(baseRefund);
     paypal.refundCapture.mockResolvedValue({ refundId: 'paypal-refund-1', status: 'COMPLETED' });
     paymob.refund.mockResolvedValue({ refundId: 'paymob-refund-1' });
     completion.complete.mockResolvedValue({ ...baseRefund, status: RefundStatus.SUCCEEDED });
@@ -125,5 +121,15 @@ describe('PaymentCompensationService', () => {
 
     expect(paypal.refundCapture).not.toHaveBeenCalled();
     expect(paymob.refund).not.toHaveBeenCalled();
+  });
+
+  it('refuses when the repository finds the payment bought something', async () => {
+    repository.prepareAutomaticCompensation.mockResolvedValueOnce(null);
+    paypal.refundCapture.mockClear();
+
+    await expect(
+      service.compensate({ checkoutSessionId: 'session-1' } as never),
+    ).rejects.toMatchObject({ code: 'SUBSCRIPTION_CHANGE_CONFLICT' });
+    expect(paypal.refundCapture).not.toHaveBeenCalled();
   });
 });

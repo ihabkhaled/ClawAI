@@ -1,12 +1,18 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { BillingErrorCode, BillingGateway, type RefundView } from '@claw/shared-types';
+import {
+  BillingErrorCode,
+  BillingGateway,
+  PaymentTransactionType,
+  type RefundView,
+} from '@claw/shared-types';
 
 import { BillingException } from '../../../common/errors';
 import { PaymobAdapter } from '../../gateways/paymob/paymob.adapter';
 import { PaypalAdapter } from '../../gateways/paypal/paypal.adapter';
 import { RefundRepository } from '../repositories/refund.repository';
 import { RefundCompletionService } from '../services/refund-completion.service';
+import { TopupRefundCapService } from '../services/topup-refund-cap.service';
 import { type RefundRecord, type RequestRefundInput } from '../types/refund.types';
 import {
   calculateProviderRefundMinor,
@@ -23,6 +29,7 @@ export class RefundManager {
     private readonly paypal: PaypalAdapter,
     private readonly paymob: PaymobAdapter,
     private readonly completion: RefundCompletionService,
+    private readonly topupCap: TopupRefundCapService,
   ) {}
 
   async request(input: RequestRefundInput): Promise<RefundView> {
@@ -60,21 +67,24 @@ export class RefundManager {
       reservedProvider,
     );
 
-    const reservation = await this.refunds.reserve({
+    const reserveInput = {
       ...input,
       charge,
       providerAmountMinor,
       providerCurrency: charge.providerCurrency,
       providerIdempotencyKey: `refund:${randomUUID()}`,
-    });
+    };
+    const reservation =
+      charge.type === PaymentTransactionType.CREDIT_TOPUP
+        ? await this.topupCap.reserveWithinUnspentCredit(reserveInput)
+        : await this.refunds.reserve(reserveInput);
     const providerResult = await this.callProvider(reservation, charge.providerTransactionId);
-    if (!providerResult.completed) {
-      return toRefundView(
-        await this.refunds.markProviderAccepted(reservation.id, providerResult.refundId),
-      );
-    }
+    // Saved first, under the charge's lock, so the answer lands on the right row.
+    const row = await this.completion.recordAnswer(reservation.id, providerResult.refundId);
     return toRefundView(
-      await this.completion.complete(reservation.id, providerResult.refundId, input.idempotencyKey),
+      providerResult.completed
+        ? await this.completion.complete(row.id, providerResult.refundId, input.idempotencyKey)
+        : row,
     );
   }
 
@@ -102,7 +112,15 @@ export class RefundManager {
       }
       throw new BillingException(BillingErrorCode.GATEWAY_NOT_CONFIGURED);
     } catch {
-      await this.refunds.markFailed(refund.id, BillingErrorCode.GATEWAY_UNAVAILABLE);
+      if (!(await this.refunds.markFailed(refund.id, BillingErrorCode.GATEWAY_UNAVAILABLE))) {
+        // An event recorded a refund of this amount, ours or one made at the gateway. Which one is
+        // not known, so this call is not reported as done.
+        this.logger.error(`callProvider: failed, but an event closed refund=${refund.id}`);
+        throw new BillingException(BillingErrorCode.GATEWAY_UNAVAILABLE, HttpStatus.CONFLICT, {
+          recordedByGatewayEvent: true,
+        });
+      }
+      await this.refunds.restoreAutomaticRefund(refund.paymentTransactionId);
       this.logger.error(`callProvider: failed refund=${refund.id}`);
       throw new BillingException(BillingErrorCode.GATEWAY_UNAVAILABLE, HttpStatus.BAD_GATEWAY);
     }

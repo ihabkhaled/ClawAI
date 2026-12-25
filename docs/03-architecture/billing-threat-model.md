@@ -69,16 +69,17 @@ Model price book (2026-11-30):
 
 ### Concurrency and idempotency
 
-| Attack                          | Control                                                                                      |
-| ------------------------------- | -------------------------------------------------------------------------------------------- |
-| Double-submit checkout          | Idempotency key scoped `(user, key)`; the replay returns the original session                |
-| Race two upgrades               | Conditional update on the quote's status — exactly one confirm wins                          |
-| Race two subscriptions          | `unique_active_key` — the **database** rejects a second entitlement-bearing row              |
-| Retry a capture after a timeout | Captures are never retried; the order is read back instead                                   |
-| Redeliver an entitlement event  | `createMany({skipDuplicates})` on the inbox's unique `eventId`                               |
-| Deliver events out of order     | `effectiveAt` comparison — a stale event is skipped, never applied                           |
-| Replay entitlement reconcile    | Durable inbox claim; only one failed-event retry claimant can proceed                        |
-| Retry an ambiguous refund       | The local reservation is returned for the same operator key; the gateway is not called again |
+| Attack                             | Control                                                                                                                                                                                                                                                |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Double-submit checkout             | Idempotency key scoped `(user, key)`; the replay returns the original session                                                                                                                                                                          |
+| Race two upgrades                  | Conditional update on the quote's status — exactly one confirm wins                                                                                                                                                                                    |
+| Race two subscriptions             | Refused before an order and before PayPal capture; `unique_active_key` — the **database** rejects a second row; a capture that gets through (Paymob) is recorded and compensated, with a bounded, visible retry; no write leaves a `COMPLETED` session |
+| Refund bought credit already spent | A hand top-up refund is capped at the unspent bought credit, one per user at a time; no balance answer means no refund.                                                                                                                                |
+| Retry a capture after a timeout    | Captures are never retried; the order is read back instead                                                                                                                                                                                             |
+| Redeliver an entitlement event     | `createMany({skipDuplicates})` on the inbox's unique `eventId`                                                                                                                                                                                         |
+| Deliver events out of order        | `effectiveAt` comparison — a stale event is skipped, never applied                                                                                                                                                                                     |
+| Replay entitlement reconcile       | Durable inbox claim; only one failed-event retry claimant can proceed                                                                                                                                                                                  |
+| Retry an ambiguous refund          | The local reservation is returned for the same operator key; the gateway is not called again                                                                                                                                                           |
 
 ### Internal endpoint abuse
 

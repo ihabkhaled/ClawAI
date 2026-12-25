@@ -44,6 +44,8 @@ export class ApiClientError extends Error {
   // (`DAY`, or `HOUR` for too many failed files).
   used?: number;
   window?: string;
+  // REFUND_EXCEEDS_UNSPENT_CREDIT only: the highest refund, in the payment's minor units.
+  max?: number;
 
   constructor(params: {
     message: string;
@@ -59,6 +61,7 @@ export class ApiClientError extends Error {
     limit?: number;
     used?: number;
     window?: string;
+    max?: number;
   }) {
     super(params.message);
     this.name = 'ApiClientError';
@@ -74,6 +77,7 @@ export class ApiClientError extends Error {
     this.limit = params.limit;
     this.used = params.used;
     this.window = params.window;
+    this.max = params.max;
   }
 }
 
@@ -240,6 +244,7 @@ function toApiClientError(error: unknown): ApiClientError {
           limit?: unknown;
           used?: unknown;
           window?: unknown;
+          max?: unknown;
         };
       };
     };
@@ -290,6 +295,10 @@ function toApiClientError(error: unknown): ApiClientError {
       window:
         !isServerError && typeof axiosError.response?.data?.window === 'string'
           ? axiosError.response.data.window
+          : undefined,
+      max:
+        !isServerError && typeof axiosError.response?.data?.max === 'number'
+          ? axiosError.response.data.max
           : undefined,
     });
   }

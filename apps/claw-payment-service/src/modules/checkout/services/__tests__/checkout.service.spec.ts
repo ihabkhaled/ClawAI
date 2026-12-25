@@ -19,6 +19,7 @@ import type { CheckoutSessionRepository } from '../../../billing/repositories/ch
 import type { ChargeResolverService } from '../charge-resolver.service';
 import type { PaymobAdapter } from '../../../gateways/paymob/paymob.adapter';
 import type { PaypalAdapter } from '../../../gateways/paypal/paypal.adapter';
+import type { SubscriptionRepository } from '../../../subscriptions/repositories/subscription.repository';
 
 const INPUT = {
   userId: 'user-1',
@@ -28,6 +29,11 @@ const INPUT = {
   gateway: BillingGateway.PAYPAL,
   idempotencyKey: 'idem-abcdefgh',
 };
+
+// No subscription holds paid time: the refusals are covered in second-purchase.spec.ts.
+const NO_HOLDER = {
+  findActiveByUserId: () => Promise.resolve(null),
+} as unknown as SubscriptionRepository;
 
 const CHARGE = {
   planPriceVersionId: 'ppv-1',
@@ -117,6 +123,7 @@ describe('CheckoutService', () => {
       paymob as unknown as PaymobAdapter,
       runtimeConfig as never,
       await createLoadedSettingsReader(),
+      NO_HOLDER,
     );
   });
 
@@ -165,6 +172,7 @@ describe('CheckoutService', () => {
       await createLoadedSettingsReader(async () => [
         storedRow('payment.checkoutSessionTtlMs', '900000'),
       ]),
+      NO_HOLDER,
     );
 
     await tuned.start(INPUT);
@@ -183,6 +191,7 @@ describe('CheckoutService', () => {
       paymob as unknown as PaymobAdapter,
       { getPaymobCheckout: vi.fn() } as never,
       createSettingsReader(),
+      NO_HOLDER,
     );
 
     await expect(cold.start(INPUT)).rejects.toThrow();

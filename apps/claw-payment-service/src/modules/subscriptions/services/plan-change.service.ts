@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { BillingErrorCode, type BillingInterval, SubscriptionStatus } from '@claw/shared-types';
 
 import { BillingException } from '../../../common/errors';
@@ -12,6 +12,7 @@ import { ScheduledDowngradeService } from './scheduled-downgrade.service';
 import { type ConfirmPlanChangeInput } from '../types/plan-change.types';
 import { type ProrationQuoteResponse } from '../types/subscription-view.types';
 import { toProrationQuoteResponse } from '../utilities/subscription-view.utility';
+import { type ProrationQuoteView } from '../../billing/types/proration.types';
 import { type Subscription } from '../../../generated/prisma';
 
 /**
@@ -78,6 +79,7 @@ export class PlanChangeService {
       periodEndMs: subscription.currentPeriodEnd.getTime(),
     });
 
+    this.requireSameInterval(quote, subscription);
     return toProrationQuoteResponse(quote);
   }
 
@@ -96,6 +98,8 @@ export class PlanChangeService {
     // consume() is conditional on the quote still being ACTIVE, so two
     // concurrent confirms race there and exactly one wins.
     const quote = await this.proration.consume(input.quoteId, subscription.id);
+    // Checked again here: a saved quote may predate the rule.
+    this.requireSameInterval(quote, subscription);
 
     // null means "already done, nothing to pay". Both branches below have
     // applied the change; there is no gateway step to redirect to.
@@ -148,6 +152,26 @@ export class PlanChangeService {
       this.logger.warn(`requireChangeable: status ${subscription.status} cannot change plan`);
       throw new BillingException(BillingErrorCode.SUBSCRIPTION_CHANGE_CONFLICT);
     }
+    // A change prorates paid time: in grace the row is still ACTIVE but the plan is bought again.
+    if (subscription.currentPeriodEnd.getTime() <= Date.now()) {
+      this.logger.warn(`requireChangeable: subscription=${subscription.id} has no paid time left`);
+      throw new BillingException(BillingErrorCode.SUBSCRIPTION_CHANGE_CONFLICT);
+    }
     return subscription;
+  }
+
+  // An upgrade keeps the current period, so another interval's price would buy only what is left.
+  // A change scheduled for the period end starts its own period and may switch interval.
+  private requireSameInterval(quote: ProrationQuoteView, subscription: Subscription): void {
+    if (
+      !quote.isScheduledForPeriodEnd &&
+      quote.targetBillingInterval !== subscription.billingInterval
+    ) {
+      this.logger.warn(`requireSameInterval: subscription=${subscription.id} upgrade refused`);
+      throw new BillingException(
+        BillingErrorCode.PLAN_CHANGE_INTERVAL_MISMATCH,
+        HttpStatus.CONFLICT,
+      );
+    }
   }
 }

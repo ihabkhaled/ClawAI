@@ -1,4 +1,4 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { BillingErrorCode, EventPattern, PaymentTransactionType } from '@claw/shared-types';
 
 import { CreditTopupLifecycleService } from '../credit-topup-lifecycle.service';
@@ -43,7 +43,7 @@ const REVERSAL = {
 };
 
 describe('CreditTopupLifecycleService', () => {
-  let tx: { checkoutSession: { update: Mock }; subscription: { update: Mock } };
+  let tx: { checkoutSession: { updateMany: Mock }; subscription: { update: Mock } };
   let prisma: { $transaction: Mock };
   let outbox: { enqueue: Mock };
   let records: { recordCharge: Mock; recordReversal: Mock };
@@ -51,7 +51,7 @@ describe('CreditTopupLifecycleService', () => {
 
   beforeEach(() => {
     tx = {
-      checkoutSession: { update: vi.fn().mockResolvedValue({}) },
+      checkoutSession: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
       subscription: { update: vi.fn().mockResolvedValue({}) },
     };
     prisma = {
@@ -169,9 +169,9 @@ describe('CreditTopupLifecycleService', () => {
   it('completes the checkout session so a replay short-circuits', async () => {
     await service.activateFromVerifiedPayment(ACTIVATION);
 
-    expect(tx.checkoutSession.update).toHaveBeenCalledWith(
+    expect(tx.checkoutSession.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'sess-1' },
+        where: { id: 'sess-1', status: { not: 'COMPLETED' } },
         data: expect.objectContaining({ status: 'COMPLETED' }),
       }),
     );

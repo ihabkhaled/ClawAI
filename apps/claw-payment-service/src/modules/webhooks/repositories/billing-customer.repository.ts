@@ -25,10 +25,17 @@ export class BillingCustomerRepository {
    */
   async ensureForUser(userId: string, gateway: string): Promise<BillingCustomer> {
     this.logger.debug(`ensureForUser: user=${userId} gateway=${gateway}`);
-    return this.prisma.billingCustomer.upsert({
-      where: { userId_gateway: { userId, gateway } },
-      update: {},
-      create: { userId, gateway },
-    });
+    try {
+      return await this.prisma.billingCustomer.upsert({
+        where: { userId_gateway: { userId, gateway } },
+        update: {},
+        create: { userId, gateway },
+      });
+    } catch (error: unknown) {
+      // Prisma reads then inserts, so a first-time buyer's two activations can both insert. The
+      // loser takes the winner's row instead of failing a paid activation.
+      const winner = await this.findByUserAndGateway(userId, gateway);
+      return winner ?? Promise.reject(error);
+    }
   }
 }

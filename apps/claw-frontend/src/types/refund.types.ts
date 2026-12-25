@@ -1,3 +1,5 @@
+import type { AutomaticRefundState } from '@/enums/automatic-refund-state.enum';
+
 import type { TranslateFunction } from './i18n.types';
 
 export type AdminRefundableTransaction = {
@@ -9,6 +11,7 @@ export type AdminRefundableTransaction = {
   remainingAmountMinor: number;
   currency: string;
   capturedAt: string;
+  automaticRefund: AutomaticRefundState | null;
 };
 
 export type CreateAdminRefundRequest = {

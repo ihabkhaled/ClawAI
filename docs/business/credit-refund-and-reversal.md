@@ -114,6 +114,19 @@ arrived, and finance will read it that way.
 | Reversal of an `ADMIN_ADJUSTMENT`                     | A second, opposite `ADMIN_ADJUSTMENT` with its own reason. There is no undo.                |
 | Fraud monitoring on top-up-then-spend-then-chargeback | **Not built.** The signal exists in the ledger; nothing watches it yet.                     |
 
+## The payment side (2026-12-25)
+
+The payment database accepts a top-up refund ([payment guide](../04-backend/service-guide-payment.md)). One difference from
+the text above, as built: auth takes what is left and logs the shortfall (it does not refuse). A hand refund is capped
+before that (below).
+
+## Hand refunds stop at the unspent part (owner decision, 2026-12-25)
+
+An administrator may refund at most the money that the unspent bought credit of this purchase is worth: buys $30, spends $20,
+at most $10 comes back. Money follows credit in proportion, rounded down. Refunds of a payment whose credit was never given stay
+full. A refund made in the PayPal dashboard is recorded, not capped. Known open points are recorded internally.
+How it works: [payment service guide](../04-backend/service-guide-payment.md).
+
 ## Open questions
 
 | #   | Question                                                                                   | Owner          |

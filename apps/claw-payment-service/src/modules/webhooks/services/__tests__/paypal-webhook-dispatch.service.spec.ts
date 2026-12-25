@@ -1,4 +1,4 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { BillingGateway } from '@claw/shared-types';
 
 import { PaypalWebhookService } from '../paypal-webhook.service';
@@ -110,6 +110,7 @@ describe('PaypalWebhookService — event dispatch', () => {
       transactions as unknown as PaymentTransactionRepository,
       subscriptions as unknown as SubscriptionRepository,
       lifecycle as unknown as SubscriptionLifecycleService,
+      { compensate: vi.fn() } as never,
     );
   });
 

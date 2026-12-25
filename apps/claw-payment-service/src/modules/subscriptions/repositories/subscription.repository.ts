@@ -138,7 +138,7 @@ export class SubscriptionRepository {
   async findDueScheduledChanges(now: Date, limit: number): Promise<Subscription[]> {
     this.logger.debug(`findDueScheduledChanges: before=${now.toISOString()}`);
     return this.prisma.subscription.findMany({
-      where: { scheduledEffectiveAt: { not: null, lte: now } },
+      where: { uniqueActiveKey: { not: null }, scheduledEffectiveAt: { not: null, lte: now } },
       orderBy: { scheduledEffectiveAt: 'asc' },
       take: limit,
     });
@@ -146,7 +146,7 @@ export class SubscriptionRepository {
 
   async countDueScheduledChanges(now: Date): Promise<number> {
     return this.prisma.subscription.count({
-      where: { scheduledEffectiveAt: { not: null, lte: now } },
+      where: { uniqueActiveKey: { not: null }, scheduledEffectiveAt: { not: null, lte: now } },
     });
   }
 

@@ -1,4 +1,4 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import {
   BillingErrorCode,
   BillingGateway,
@@ -23,9 +23,10 @@ function makeSubscription(overrides: Record<string, unknown> = {}): Record<strin
     planSlug: 'starter',
     planPriceVersionId: 'ppv-old',
     currentPeriodStart: new Date('2026-07-01T00:00:00.000Z'),
-    currentPeriodEnd: new Date('2026-08-01T00:00:00.000Z'),
+    currentPeriodEnd: new Date('2099-08-01T00:00:00.000Z'),
+    billingInterval: BillingInterval.MONTHLY,
     cancelAtPeriodEnd: false,
-    entitlementValidUntil: new Date('2026-08-04T00:00:00.000Z'),
+    entitlementValidUntil: new Date('2099-08-04T00:00:00.000Z'),
     ...overrides,
   };
 }
@@ -93,6 +94,32 @@ describe('PlanChangeService', () => {
   });
 
   describe('quote', () => {
+    it('refuses a change once the paid period is over, so grace gives no free upgrade', async () => {
+      subscriptions.findActiveByUserId.mockResolvedValue(
+        makeSubscription({ currentPeriodEnd: new Date(Date.now() - 1_000) }),
+      );
+
+      await expect(
+        service.quote('user-1', 'plan-pro', BillingInterval.MONTHLY),
+      ).rejects.toMatchObject({ code: BillingErrorCode.SUBSCRIPTION_CHANGE_CONFLICT });
+      // A quote made while the period still ran cannot be confirmed afterwards either.
+      await expect(
+        service.confirm({ userId: 'user-1', quoteId: 'q-1' } as never),
+      ).rejects.toMatchObject({ code: BillingErrorCode.SUBSCRIPTION_CHANGE_CONFLICT });
+      expect(proration.consume).not.toHaveBeenCalled();
+      expect(downgrades.applyImmediately).not.toHaveBeenCalled();
+    });
+
+    it('refuses an upgrade to another billing interval with its own code', async () => {
+      proration.quote.mockResolvedValue(
+        makeQuote({ targetBillingInterval: BillingInterval.YEARLY }),
+      );
+
+      await expect(
+        service.quote('user-1', 'plan-pro', BillingInterval.YEARLY),
+      ).rejects.toMatchObject({ code: BillingErrorCode.PLAN_CHANGE_INTERVAL_MISMATCH });
+    });
+
     it("prices the current side from the version actually purchased, not today's price", async () => {
       // If we read the current plan's ACTIVE price instead, a repricing since
       // the customer subscribed would silently change the credit they are owed
@@ -154,6 +181,21 @@ describe('PlanChangeService', () => {
   });
 
   describe('confirm', () => {
+    it.each([
+      ['a payable upgrade', { amountDueMinor: 500 }],
+      ['a zero-amount upgrade', { amountDueMinor: 0 }],
+    ])('refuses a saved quote for %s to another interval', async (_name, amounts) => {
+      proration.consume.mockResolvedValue(
+        makeQuote({ targetBillingInterval: BillingInterval.YEARLY, ...amounts }),
+      );
+
+      await expect(
+        service.confirm({ userId: 'user-1', quoteId: 'q-1' } as never),
+      ).rejects.toMatchObject({ code: BillingErrorCode.PLAN_CHANGE_INTERVAL_MISMATCH });
+      expect(checkout.startPlanChange).not.toHaveBeenCalled();
+      expect(downgrades.applyImmediately).not.toHaveBeenCalled();
+    });
+
     it('consumes the quote by id rather than re-deriving the amount', async () => {
       // The user agreed to a specific number. Re-deriving here would let the
       // price move between quote and confirm.

@@ -1,4 +1,4 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { SubscriptionStatus } from '@claw/shared-types';
 
 import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
@@ -207,7 +207,7 @@ describe('SubscriptionRepository', () => {
       const now = new Date('2026-07-25T00:00:00.000Z');
       await repository.findDueScheduledChanges(now, 25);
       expect(subscription.findMany).toHaveBeenCalledWith({
-        where: { scheduledEffectiveAt: { not: null, lte: now } },
+        where: { uniqueActiveKey: { not: null }, scheduledEffectiveAt: { not: null, lte: now } },
         orderBy: { scheduledEffectiveAt: 'asc' },
         take: 25,
       });
@@ -226,7 +226,7 @@ describe('SubscriptionRepository', () => {
         },
       });
       expect(subscription.count).toHaveBeenNthCalledWith(2, {
-        where: { scheduledEffectiveAt: { not: null, lte: now } },
+        where: { uniqueActiveKey: { not: null }, scheduledEffectiveAt: { not: null, lte: now } },
       });
     });
 

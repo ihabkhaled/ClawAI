@@ -5099,6 +5099,8 @@ export const en: TranslationDictionary = {
     maximum: 'Maximum',
     reason: 'Reason',
     confirm: 'Issue refund',
+    automaticPending: 'Automatic refund in progress',
+    automaticNeedsAttention: 'Automatic refund failed: refund by hand',
     invalidAmount: 'Enter a valid amount within the remaining balance and a reason.',
     success: 'Refund requested.',
     failed: 'Could not issue the refund.',
@@ -5899,6 +5901,12 @@ export const en: TranslationDictionary = {
       PAYMENT_METHOD_UNAVAILABLE:
         'This payment method is currently unavailable. Choose another method or try again later.',
       SUBSCRIPTION_NOT_FOUND: 'You do not have an active subscription.',
+      REFUND_EXCEEDS_UNSPENT_CREDIT:
+        "At most {amount} of this credit purchase can be refunded, in the payment's currency. The rest of the bought credit has been used.",
+      REFUND_CREDIT_BALANCE_UNAVAILABLE:
+        'The unused credit could not be checked, so nothing was refunded. Try again in a moment.',
+      PLAN_CHANGE_INTERVAL_MISMATCH:
+        'You can change the billing period, for example from monthly to yearly, when your current paid period ends. Nothing was charged. To upgrade now, keep the billing period you pay today.',
     },
     checkout: {
       chargedExactly: 'You will be charged {amount}.',
@@ -5980,6 +5988,8 @@ export const en: TranslationDictionary = {
       SEMIANNUAL: 'Every 6 months',
       YEARLY: 'Yearly',
       toggleLabel: 'Billing period',
+      changeAfterPeriod:
+        'You can change the billing period, for example from monthly to yearly, when your current paid period ends. To upgrade now, keep the billing period you pay today.',
     },
     actions: {
       cancel: 'Cancel subscription',

@@ -87,3 +87,12 @@ export type ReverseSubscriptionInput = {
   pattern: EventPattern;
   correlationId: string;
 };
+
+/**
+ * The paid period on the row after the change, ISO-8601 UTC, without the grace time. Added to the
+ * activated, upgraded and downgraded events; auth counts plan credit from the payment day.
+ */
+export type PaidPeriodFields = {
+  paidPeriodStart: string;
+  paidPeriodEnd: string;
+};

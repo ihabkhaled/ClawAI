@@ -7,6 +7,7 @@ import {
   SubscriptionStatus,
 } from '@claw/shared-types';
 
+import { type PaymentTransaction } from '../../../generated/prisma';
 import { CheckoutSessionRepository } from '../../billing/repositories/checkout-session.repository';
 import { PaymentTransactionRepository } from '../../billing/repositories/payment-transaction.repository';
 import { SubscriptionLifecycleService } from '../../billing/services/subscription-lifecycle.service';
@@ -33,6 +34,9 @@ import {
   WebhookOutcome,
 } from '../types/webhook.types';
 import { PaymentActivationService } from './payment-activation.service';
+import { PaymentCompensationService } from '../../refunds/services/payment-compensation.service';
+import { AUTOMATIC_REFUND_REASON } from '../../refunds/constants/payment-compensation.constants';
+import { type ReversalRequest } from '../types/reversal.types';
 
 /**
  * Handles PayPal webhooks.
@@ -62,6 +66,7 @@ export class PaypalWebhookService {
     private readonly transactions: PaymentTransactionRepository,
     private readonly subscriptions: SubscriptionRepository,
     private readonly lifecycle: SubscriptionLifecycleService,
+    private readonly compensation: PaymentCompensationService,
   ) {}
 
   async handle(rawBody: string, headers: PaypalWebhookHeaders): Promise<WebhookHandlingResult> {
@@ -97,11 +102,9 @@ export class PaypalWebhookService {
       payloadHash,
       signatureValid: true,
     });
-    if (claimed === null) {
-      return PaypalWebhookService.result(WebhookOutcome.DUPLICATE);
-    }
-
-    return this.dispatch(eventType, claimed.id, payload, providerEventId);
+    return claimed === null
+      ? PaypalWebhookService.result(WebhookOutcome.DUPLICATE)
+      : this.dispatch(eventType, claimed.id, payload, providerEventId);
   }
 
   /**
@@ -197,11 +200,7 @@ export class PaypalWebhookService {
             subject.captureId,
           );
 
-    // A CREDIT_TOPUP charge legitimately has NO subscription — it bought a
-    // wallet balance. Requiring one here would have refused every top-up
-    // reversal and left the credit spendable after the money went back.
-    const isCreditTopup = original?.type === PaymentTransactionType.CREDIT_TOPUP;
-    if (original === null || (original.subscriptionId === null && !isCreditTopup)) {
+    if (original === null || !PaypalWebhookService.isReversible(original)) {
       // We cannot tie the reversal to a charge we recorded. Failing loudly is
       // right: silently succeeding would leave a reversal with no effect on
       // entitlement, which is the worst of both outcomes.
@@ -209,24 +208,10 @@ export class PaypalWebhookService {
       return this.fail(eventRowId, BillingErrorCode.PAYMENT_REFERENCE_MISMATCH);
     }
 
-    const request = {
-      originalTransactionId: original.id,
-      subscriptionId: original.subscriptionId,
-      userId: original.userId,
-      gateway: BillingGateway.PAYPAL,
-      // Falls back to the full original charge: a reversal we cannot size is
-      // treated as complete, because under-recording a reversal would leave
-      // entitlement standing on money we no longer have.
-      amountMinor: subject.amountMinor ?? original.amountMinor,
-      currency: subject.currency ?? original.currency,
-      providerAmountMinor: subject.amountMinor,
-      providerCurrency: subject.currency,
-      providerTransactionId: subject.reversalId,
-      invoiceId: null,
-      correlationId,
-    };
-
-    const isChargeback = eventType === PAYPAL_HANDLED_EVENTS.CAPTURE_REVERSED;
+    const request = PaypalWebhookService.toReversalRequest(original, subject, correlationId);
+    const isChargeback =
+      eventType === PAYPAL_HANDLED_EVENTS.CAPTURE_REVERSED &&
+      !PaypalWebhookService.isRefusedCapture(original);
     const applied = isChargeback
       ? await this.reversals.chargeback(request)
       : await this.reversals.refund(request);
@@ -243,6 +228,48 @@ export class PaypalWebhookService {
       subscriptionId: original.subscriptionId,
       transactionId: subject.reversalId,
     });
+  }
+
+  // A refused capture bought nothing: its reversal only has to close our own pending refund.
+  private static isRefusedCapture(original: PaymentTransaction): boolean {
+    return (
+      original.type === PaymentTransactionType.CHARGE &&
+      original.subscriptionId === null &&
+      original.failureCode !== null
+    );
+  }
+
+  // A CREDIT_TOPUP charge legitimately has NO subscription: it bought a wallet balance. Requiring
+  // one would refuse every top-up reversal and leave the credit spendable after the money went back.
+  private static isReversible(original: PaymentTransaction): boolean {
+    return (
+      original.subscriptionId !== null ||
+      original.type === PaymentTransactionType.CREDIT_TOPUP ||
+      PaypalWebhookService.isRefusedCapture(original)
+    );
+  }
+
+  private static toReversalRequest(
+    original: PaymentTransaction,
+    subject: ReturnType<typeof readReversalSubject>,
+    correlationId: string,
+  ): ReversalRequest {
+    return {
+      originalTransactionId: original.id,
+      subscriptionId: original.subscriptionId,
+      userId: original.userId,
+      gateway: BillingGateway.PAYPAL,
+      // Falls back to the full original charge: a reversal we cannot size is
+      // treated as complete, because under-recording a reversal would leave
+      // entitlement standing on money we no longer have.
+      amountMinor: subject.amountMinor ?? original.amountMinor,
+      currency: subject.currency ?? original.currency,
+      providerAmountMinor: subject.amountMinor,
+      providerCurrency: subject.currency,
+      providerTransactionId: subject.reversalId,
+      invoiceId: null,
+      correlationId,
+    };
   }
 
   /**
@@ -349,19 +376,59 @@ export class PaypalWebhookService {
       return this.fail(eventRowId, BillingErrorCode.PAYMENT_NOT_VERIFIED);
     }
 
-    const subscriptionId = await this.activation.activate({
-      checkoutSessionId: session.id,
-      providerTransactionId: verification.captureId,
-      amountMinor: verification.amountMinor ?? 0,
-      currency: verification.currency ?? session.chargeCurrency,
-      correlationId,
-    });
+    let subscriptionId: string | null;
+    try {
+      subscriptionId = await this.activation.activate({
+        checkoutSessionId: session.id,
+        providerTransactionId: verification.captureId,
+        amountMinor: verification.amountMinor ?? 0,
+        currency: verification.currency ?? session.chargeCurrency,
+        correlationId,
+      });
+    } catch (error: unknown) {
+      // The money is captured: the event must not stay PROCESSING with nothing written down. The
+      // session is left as it is, so the checkout reconciliation still settles it.
+      await this.events.markFailed(eventRowId, BillingErrorCode.PAYMENT_NOT_VERIFIED);
+      this.logger.error(`processCapture: captured but not activated session=${session.id}`);
+      await this.returnRefusedCapture(session.id, session.providerOrderId, verification.captureId);
+      throw error;
+    }
 
     await this.events.markProcessed(eventRowId, subscriptionId, verification.captureId);
     return PaypalWebhookService.result(WebhookOutcome.PROCESSED, {
       subscriptionId,
       transactionId: verification.captureId,
     });
+  }
+
+  // Activation wrote the refused capture down; a redelivery is a DUPLICATE, so return it now.
+  private async returnRefusedCapture(
+    checkoutSessionId: string,
+    providerOrderId: string,
+    captureId: string,
+  ): Promise<void> {
+    try {
+      const charge = await this.transactions.findByProviderTransactionId(
+        BillingGateway.PAYPAL,
+        captureId,
+      );
+      if (charge === null || !PaypalWebhookService.isRefusedCapture(charge)) {
+        return;
+      }
+      await this.compensation.compensate({
+        checkoutSessionId,
+        userId: charge.userId,
+        gateway: BillingGateway.PAYPAL,
+        providerTransactionId: captureId,
+        providerOrderId,
+        amountMinor: charge.amountMinor,
+        currency: charge.currency,
+        failureCode: charge.failureCode ?? BillingErrorCode.SUBSCRIPTION_ALREADY_ACTIVE,
+        reason: AUTOMATIC_REFUND_REASON,
+      });
+    } catch {
+      this.logger.error(`returnRefusedCapture: not returned yet session=${checkoutSessionId}`);
+    }
   }
 
   // Resolves the capture to one of our sessions that actually reached a

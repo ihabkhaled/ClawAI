@@ -5022,6 +5022,8 @@ export const ar: TranslationDictionary = {
     maximum: 'الحد الأقصى',
     reason: 'السبب',
     confirm: 'إصدار الاسترداد',
+    automaticPending: 'الاسترداد التلقائي قيد التنفيذ',
+    automaticNeedsAttention: 'فشل الاسترداد التلقائي: يلزم الاسترداد يدويًا',
     invalidAmount: 'أدخل مبلغًا صالحًا ضمن الرصيد المتبقي واذكر السبب.',
     success: 'تم طلب الاسترداد.',
     failed: 'تعذر إصدار الاسترداد.',
@@ -5812,6 +5814,12 @@ export const ar: TranslationDictionary = {
       PAYMENT_METHOD_UNAVAILABLE:
         'طريقة الدفع هذه غير متاحة حاليًا. اختر طريقة أخرى أو حاول مرة أخرى لاحقًا.',
       SUBSCRIPTION_NOT_FOUND: 'ليس لديك اشتراك نشط.',
+      REFUND_EXCEEDS_UNSPENT_CREDIT:
+        'يمكن رد {amount} كحد أقصى من عملية شراء الرصيد هذه بعملة الدفع. باقي الرصيد المشترى قد استُخدم.',
+      REFUND_CREDIT_BALANCE_UNAVAILABLE:
+        'تعذّر التحقق من الرصيد غير المستخدم، لذلك لم يُرد أي مبلغ. أعد المحاولة بعد قليل.',
+      PLAN_CHANGE_INTERVAL_MISMATCH:
+        'يمكنك تغيير مدة الفوترة، من شهرية إلى سنوية مثلًا، عند انتهاء مدتك المدفوعة الحالية. لم يتم خصم أي مبلغ. للترقية الآن، أبقِ مدة الفوترة التي تدفع بها اليوم.',
     },
     checkout: {
       chargedExactly: 'سيتم تحصيل {amount}.',
@@ -5892,6 +5900,8 @@ export const ar: TranslationDictionary = {
       SEMIANNUAL: 'كل 6 أشهر',
       YEARLY: 'سنويًا',
       toggleLabel: 'فترة الفوترة',
+      changeAfterPeriod:
+        'يمكنك تغيير مدة الفوترة، من شهرية إلى سنوية مثلًا، عند انتهاء مدتك المدفوعة الحالية. للترقية الآن، أبقِ مدة الفوترة التي تدفع بها اليوم.',
     },
     actions: {
       cancel: 'إلغاء الاشتراك',

@@ -251,6 +251,10 @@ delivery safe.
 `billing.payment.{refunded,chargeback}`,
 `billing.entitlement.reconcile_requested`.
 
+`activated`, `upgraded` and `downgraded` also carry `paidPeriodStart` / `paidPeriodEnd` (ISO-8601 UTC): the row's current
+period after the change, without grace. Before 2026-12-25 only `entitlementValidUntil` (with grace) was sent. The
+entitlement response of the internal API is unchanged.
+
 Every payload carries `eventId`, `schemaVersion`, `producer`, `causationId`,
 `correlationId`, `occurredAt` and `entitlementValidUntil`. Auth rejects unknown
 schema versions, duplicate event ids, non-payment-service producers for paid
@@ -294,6 +298,79 @@ intended, so reconciliation has something to match the money against.
 
 `ChargeResolverService` is the only place a charge is derived, and it reads
 nothing from the request body.
+
+## Renewal is by hand
+
+There is **no automatic renewal** (state on 2026-12-25). Nothing creates a gateway subscription (`encryptedGatewaySubscriptionId`
+is written as `null` on activation) and no job charges anyone. A term ends at `entitlementValidUntil` (period end plus the grace
+setting), the lifecycle reconciliation expires it, and the customer buys again at the price active then. A subscription keeps its
+own `planPriceVersionId` and `amountMinor` for the whole term, so publishing a new price changes nothing already paid.
+The billing page offers no button for the plan a customer is already on, and "pay again early" is not a supported path.
+
+### A second purchase is refused before money moves (2026-12-25)
+
+| Path                                    | What happens while another subscription still has paid time                                                                                                                           |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CheckoutService.start`                 | `SUBSCRIPTION_ALREADY_ACTIVE` (409); no session, no gateway call. An idempotent replay still returns the original session                                                             |
+| `startPlanChange`                       | The upgrade path, with the two conditions below                                                                                                                                       |
+| PayPal return / SDK                     | Refused after the capture claim and **before** capture; the session is `FAILED` with that code                                                                                        |
+| Paymob (captures on its own side)       | Activation is refused; the capture is written as a `CHARGE` row (`CAPTURED`, no subscription, `failure_code`), logged as an error, and the existing automatic compensation refunds it |
+| PayPal webhook, checkout reconciliation | Same row and error log; the webhook event is `FAILED` and sends no money back itself; reconciliation settles the session as before                                                    |
+
+"Paid time" (`holdsPaidTime`) means `current_period_end` is in the future. **Grace is access, not paid time:** a customer in
+grace (`ACTIVE` with an ended period, or `PAST_DUE`) may buy the same or another plan; the new period starts at the payment and
+the old row is marked `EXPIRED` in the activation transaction (no `EXPIRED` event; `ACTIVATED` replaces the assignment).
+One exception: a row still tied to a gateway subscription (older rows only) is refused until that subscription is ended, so
+nothing is collected twice. Activating one session twice at once returns the winner's subscription.
+
+A plan change (quote and confirm) needs paid time left: in grace the plan is bought again. An upgrade keeps the running
+period, so it must keep the same billing period; another one is refused with `PLAN_CHANGE_INTERVAL_MISMATCH` (409) and
+can be bought once the current period ends. A downgrade is scheduled for the period end and may change it.
+
+Finding a refused capture: it is listed in admin **Refunds** while money can still be returned or its automatic refund is
+unfinished, and `POST /api/v1/admin/billing/refunds` (`ADMIN_PLANS_MANAGE`) refunds it by transaction id. No invoice is issued and
+no refund message is sent to the customer.
+
+### Rules around one payment (2026-12-25)
+
+| Rule                                                                                                                                                                   |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No session status write may leave `COMPLETED`; activation claims completion first, with one conditional update                                                         |
+| A simultaneous first purchase reads the customer row the winner inserted                                                                                               |
+| A paid top-up that loses its activation race is not marked `FAILED`                                                                                                    |
+| An ended subscription is replaced by one conditional write (no retry), which clears its downgrade; the downgrade job skips rows that no longer hold the user's key     |
+| A full refund or chargeback of a replaced subscription sends no entitlement event (auth revokes by user), so auth also logs no `BILLING_PAYMENT_REFUNDED` audit for it |
+| A gateway reversal of a refused capture completes our pending refund and is never counted as a chargeback                                                              |
+| An automatic refund stops after `payment.automaticRefundMaxAttempts` (default 12): status `FAILED`, an error log with ids only, and the Refunds page asks for a person |
+
+The Refunds page shows the state as a badge (`PENDING`, `NEEDS_ATTENTION`) and disables the button when nothing is left to return.
+The races are proven against a real Postgres by `second-purchase.postgres.spec.ts`, switched on with `PAYMENT_RACE_PG_URL`
+(a throwaway database with `prisma migrate deploy` applied). CI does not set it.
+
+### Refund status writes and credit top-up refunds (2026-12-25)
+
+Every write of a refund status after a gateway call is one conditional statement. A late timeout cannot reopen a finished or
+accepted refund; a gateway event that arrives while our own call (automatic or by hand) is still open completes that row instead
+of recording a second one; and a hand refund of a refused capture that fails opens the automatic one, so the retry stays alive.
+
+Migration `20261225000000_allow_credit_topup_refunds` lets a `CREDIT_TOPUP` charge be refunded under the same balance
+protection as a plan charge, and auth receives `billing.credit.topup_reversed`. Auth takes back at most the unspent
+purchased credit ([rule](../business/credit-refund-and-reversal.md)).
+
+- Events that failed before this change are **not** replayed; a redelivery is still a duplicate.
+- An administrator refunds a top-up by transaction id; top-ups are not in the Refunds list.
+- **Hand refunds of bought credit stop at the unspent part** (owner decision, 2026-12-25). Only `CREDIT_TOPUP` charges; plan refunds and automatic refunds are unchanged, and a dashboard refund is still
+  only recorded. Payment reads `GET /api/v1/internal/credit/wallet/:userId`, takes `min(purchased, available)`, subtracts the
+  user's open hand refunds of top-ups and the reversals unsent or sent within `payment.creditReversalSettleMs`, converts to
+  money (rounded down) and reserves under a per-user advisory lock. Refusals: `REFUND_EXCEEDS_UNSPENT_CREDIT` (409, `max` in
+  minor units) and `REFUND_CREDIT_BALANCE_UNAVAILABLE` (503, `payment.creditBalanceTimeoutMs`).
+- **Which row an answer belongs to.** Gateway answers and events take the charge's row lock, so one refund never becomes two
+  rows. Before refunding a failed refund again, check the gateway.
+  The admin sees only the general gateway message.
+- Known open points are recorded internally.
+
+The billing pages and public policies say "paid until" and "pay again", never "renews". What a price change tells a paying
+customer: [rollout and notice](../business/rollout-and-notice.md).
 
 ## How a payment becomes an entitlement
 

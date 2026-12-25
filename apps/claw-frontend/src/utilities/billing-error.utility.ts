@@ -1,6 +1,9 @@
 import { ApiClientError } from '@/services/shared/api-client';
 import type { TranslateFunction } from '@/types/i18n.types';
 
+// invariant(unit): refundable charges are priced in currencies with two decimal places.
+const REFUND_MINOR_UNITS_PER_MAJOR = 100;
+
 export function resolveBillingErrorMessage(
   error: unknown,
   t: TranslateFunction,
@@ -13,6 +16,8 @@ export function resolveBillingErrorMessage(
   switch (error.code) {
     case 'SUBSCRIPTION_ALREADY_ACTIVE':
       return t('billing.errors.SUBSCRIPTION_ALREADY_ACTIVE');
+    case 'PLAN_CHANGE_INTERVAL_MISMATCH':
+      return t('billing.errors.PLAN_CHANGE_INTERVAL_MISMATCH');
     case 'PLAN_NOT_PURCHASABLE':
       return t('billing.errors.PLAN_NOT_PURCHASABLE');
     case 'PAYMENT_NOT_VERIFIED':
@@ -45,6 +50,13 @@ export function resolveBillingErrorMessage(
       return t('billing.errors.CREDIT_PACKAGE_INACTIVE');
     case 'CREDIT_ADJUSTMENT_REASON_REQUIRED':
       return t('billing.errors.CREDIT_ADJUSTMENT_REASON_REQUIRED');
+    case 'REFUND_EXCEEDS_UNSPENT_CREDIT':
+      // Minor units of the payment's currency; the screen that asked already shows which one.
+      return t('billing.errors.REFUND_EXCEEDS_UNSPENT_CREDIT', {
+        amount: ((error.max ?? 0) / REFUND_MINOR_UNITS_PER_MAJOR).toFixed(2),
+      });
+    case 'REFUND_CREDIT_BALANCE_UNAVAILABLE':
+      return t('billing.errors.REFUND_CREDIT_BALANCE_UNAVAILABLE');
     default:
       return fallback;
   }

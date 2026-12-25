@@ -36,8 +36,15 @@ describe('RefundWebhookService', () => {
     findByProviderRefundId: vi.fn(),
     findCapturedCharge: vi.fn(),
     reserve: vi.fn(),
+    findUnaccepted: vi.fn(),
   };
-  const completion = { complete: vi.fn() };
+  const tx = {};
+  const completion = {
+    completeInTransaction: vi.fn(),
+    withChargeLock: vi.fn(async (_chargeId: string, work: (client: object) => Promise<boolean>) =>
+      work(tx),
+    ),
+  };
   let service: RefundWebhookService;
 
   beforeEach(() => {
@@ -45,7 +52,11 @@ describe('RefundWebhookService', () => {
     repository.findByProviderRefundId.mockResolvedValue(null);
     repository.findCapturedCharge.mockResolvedValue(charge);
     repository.reserve.mockResolvedValue(reservation);
-    completion.complete.mockResolvedValue({ ...reservation, status: RefundStatus.SUCCEEDED });
+    repository.findUnaccepted.mockResolvedValue(null);
+    completion.completeInTransaction.mockResolvedValue({
+      ...reservation,
+      status: RefundStatus.SUCCEEDED,
+    });
     service = new RefundWebhookService(repository as never, completion as never);
   });
 
@@ -58,8 +69,10 @@ describe('RefundWebhookService', () => {
         amountMinor: 2_500,
         providerIdempotencyKey: 'provider-refund-1',
       }),
+      tx,
     );
-    expect(completion.complete).toHaveBeenCalledWith(
+    expect(completion.completeInTransaction).toHaveBeenCalledWith(
+      tx,
       'refund-1',
       'provider-refund-1',
       'webhook-event-1',
@@ -75,7 +88,7 @@ describe('RefundWebhookService', () => {
 
     await expect(service.apply(request)).resolves.toBe(false);
     expect(repository.reserve).not.toHaveBeenCalled();
-    expect(completion.complete).not.toHaveBeenCalled();
+    expect(completion.completeInTransaction).not.toHaveBeenCalled();
   });
 
   it('rejects a provider currency that does not match the captured charge', async () => {
@@ -83,7 +96,7 @@ describe('RefundWebhookService', () => {
       code: BillingErrorCode.PAYMENT_REFERENCE_MISMATCH,
     });
     expect(repository.reserve).not.toHaveBeenCalled();
-    expect(completion.complete).not.toHaveBeenCalled();
+    expect(completion.completeInTransaction).not.toHaveBeenCalled();
   });
 
   it('resumes an existing pending refund without reserving a second row', async () => {
@@ -94,7 +107,8 @@ describe('RefundWebhookService', () => {
 
     await expect(service.apply(request)).resolves.toBe(true);
     expect(repository.reserve).not.toHaveBeenCalled();
-    expect(completion.complete).toHaveBeenCalledWith(
+    expect(completion.completeInTransaction).toHaveBeenCalledWith(
+      tx,
       'refund-1',
       'provider-refund-1',
       'webhook-event-1',
@@ -107,14 +121,17 @@ describe('RefundWebhookService', () => {
     expect(repository.findByProviderRefundId).toHaveBeenCalledWith(
       BillingGateway.PAYPAL,
       'webhook-event-1',
+      tx,
     );
     expect(repository.reserve).toHaveBeenCalledWith(
       expect.objectContaining({
         idempotencyKey: 'webhook:webhook-event-1',
         providerIdempotencyKey: 'webhook-event-1',
       }),
+      tx,
     );
-    expect(completion.complete).toHaveBeenCalledWith(
+    expect(completion.completeInTransaction).toHaveBeenCalledWith(
+      tx,
       'refund-1',
       'webhook-event-1',
       'webhook-event-1',
@@ -128,7 +145,7 @@ describe('RefundWebhookService', () => {
       code: BillingErrorCode.PAYMENT_REFERENCE_MISMATCH,
     });
     expect(repository.reserve).not.toHaveBeenCalled();
-    expect(completion.complete).not.toHaveBeenCalled();
+    expect(completion.completeInTransaction).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -140,6 +157,6 @@ describe('RefundWebhookService', () => {
       code: BillingErrorCode.PAYMENT_REFERENCE_MISMATCH,
     });
     expect(repository.reserve).not.toHaveBeenCalled();
-    expect(completion.complete).not.toHaveBeenCalled();
+    expect(completion.completeInTransaction).not.toHaveBeenCalled();
   });
 });

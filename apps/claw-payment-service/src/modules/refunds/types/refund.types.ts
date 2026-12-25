@@ -1,6 +1,11 @@
-import { type BillingGateway, type PaymentTransactionType } from '@claw/shared-types';
+import {
+  type BillingGateway,
+  type PaymentTransactionType,
+  type RefundableTransactionView,
+} from '@claw/shared-types';
 
 import { type PaymentTransaction, type Refund, type Subscription } from '../../../generated/prisma';
+import { type AutomaticRefundState } from '../enums/automatic-refund-state.enum';
 
 export type RequestRefundInput = {
   requestedByUserId: string;
@@ -26,12 +31,9 @@ export type RefundableCharge = {
 };
 
 /**
- * A refundable SUBSCRIPTION charge, for the operator list.
- *
- * `subscriptionId` is non-null here and nullable on `RefundableCharge` on
- * purpose: the admin refundable-transactions list is deliberately still
- * subscription-only, because `RefundableTransactionView` is a frontend contract
- * and widening it is a separate, user-visible change.
+ * A charge for the operator list: subscription charges, and captured payments
+ * that bought nothing (their `subscriptionId` is an empty string, because
+ * `RefundableTransactionView` carries a string). Credit top-ups are not listed.
  */
 export type RefundableChargeSummary = Omit<
   RefundableCharge,
@@ -40,6 +42,26 @@ export type RefundableChargeSummary = Omit<
   subscriptionId: string;
   capturedAt: Date;
   reservedAmounts: number[];
+  automaticRefund: AutomaticRefundState | null;
+};
+
+// The row the operator list reads, before it is turned into a summary.
+export type ListedCharge = Pick<
+  PaymentTransaction,
+  | 'id'
+  | 'userId'
+  | 'subscriptionId'
+  | 'gateway'
+  | 'amountMinor'
+  | 'currency'
+  | 'providerAmountMinor'
+  | 'providerCurrency'
+  | 'capturedAt'
+  | 'failureCode'
+> & { refunds: Pick<Refund, 'amountMinor' | 'status' | 'automatic'>[] };
+
+export type AdminRefundableTransaction = RefundableTransactionView & {
+  automaticRefund: AutomaticRefundState | null;
 };
 
 export type ReserveRefundInput = RequestRefundInput & {
@@ -50,6 +72,12 @@ export type ReserveRefundInput = RequestRefundInput & {
 };
 
 export type RefundRecord = Refund;
+
+export type AutomaticRefundSource = {
+  checkoutSessionId: string;
+  reason: string;
+  failureCode: string | null;
+};
 
 export type RefundCompletionContext = {
   refund: Refund;
@@ -73,4 +101,15 @@ export type PreparedAutomaticCompensation = {
   refund: Refund;
   providerTransactionId: string;
   checkoutSessionId: string;
+};
+
+export type CreditWalletBalance = {
+  purchasedMicroUsd: number;
+  availableMicroUsd: number;
+};
+
+export type OpenTopupRefund = {
+  amountMinor: number;
+  chargedMinor: number;
+  priceSnapshot: unknown;
 };

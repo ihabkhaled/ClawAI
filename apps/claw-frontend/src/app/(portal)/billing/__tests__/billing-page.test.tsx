@@ -100,6 +100,7 @@ function baseHook(overrides: Partial<UseBillingPageReturn> = {}): UseBillingPage
       closeGateway: vi.fn(),
       completeGateway: vi.fn(),
     },
+    isIntervalSwitchBlocked: false,
     planChange: {
       quote: null,
       requestQuote: vi.fn(),
@@ -206,6 +207,13 @@ describe('BillingPage', () => {
     render(<BillingPage />);
 
     expect(screen.getByText('billing.credit.planEndsOn')).toBeInTheDocument();
+  });
+
+  it('says before any click that the billing period cannot be switched yet', () => {
+    mockHook.mockReturnValue(baseHook({ isIntervalSwitchBlocked: true }));
+    render(<BillingPage />);
+
+    expect(screen.getByText('billing.interval.changeAfterPeriod')).toBeInTheDocument();
   });
 
   it('renders the empty plan state', () => {

@@ -16,7 +16,12 @@ import { useEntitlements } from '@/hooks/plans/use-entitlements';
 import { useTranslation } from '@/lib/i18n';
 import type { UseBillingPageReturn } from '@/types/billing-hook.types';
 import type { BillingPlan } from '@/types/billing.types';
-import { isSubscriptionEntitling, resolveAssignedPlan } from '@/utilities/billing.utility';
+import {
+  isIntervalSwitchBlocked,
+  isPaidPeriodOver,
+  isSubscriptionEntitling,
+  resolveAssignedPlan,
+} from '@/utilities/billing.utility';
 
 // Controller hook for the billing page. It composes the focused hooks and owns
 // exactly one decision: whether picking a plan starts a fresh checkout or a
@@ -56,7 +61,11 @@ export function useBillingPage(): UseBillingPageReturn {
     }
   }, [gateways.gateways, view]);
 
-  const hasSubscription = isSubscriptionEntitling(subscription.subscription);
+  // In grace the plan is bought again; a plan change needs paid time left to prorate.
+  const hasSubscription =
+    isSubscriptionEntitling(subscription.subscription) &&
+    subscription.subscription !== null &&
+    !isPaidPeriodOver(subscription.subscription);
 
   useEffect(() => {
     if (
@@ -124,6 +133,7 @@ export function useBillingPage(): UseBillingPageReturn {
     gateways,
     paymentMethods,
     planChange,
+    isIntervalSwitchBlocked: isIntervalSwitchBlocked(subscription.subscription, view.interval),
     plans,
     checkout,
     cancellation,

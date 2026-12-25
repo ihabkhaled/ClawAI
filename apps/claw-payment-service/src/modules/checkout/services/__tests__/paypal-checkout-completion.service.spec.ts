@@ -6,6 +6,7 @@ import type { CheckoutSessionRepository } from '../../../billing/repositories/ch
 import type { PaypalAdapter } from '../../../gateways/paypal/paypal.adapter';
 import type { PaymentCompensationService } from '../../../refunds/services/payment-compensation.service';
 import type { PaymentActivationService } from '../../../webhooks/services/payment-activation.service';
+import type { SubscriptionRepository } from '../../../subscriptions/repositories/subscription.repository';
 
 const SESSION_ID = 'checkout-1';
 const USER_ID = 'user-1';
@@ -79,6 +80,7 @@ describe('PaypalCheckoutCompletionService', () => {
       paypal as unknown as PaypalAdapter,
       activation as unknown as PaymentActivationService,
       compensation as unknown as PaymentCompensationService,
+      { findActiveByUserId: () => Promise.resolve(null) } as unknown as SubscriptionRepository,
     );
   });
 

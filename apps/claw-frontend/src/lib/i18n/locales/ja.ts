@@ -5141,6 +5141,8 @@ export const ja: TranslationDictionary = {
     maximum: '最大値',
     reason: '理由',
     confirm: '払い戻しの発行',
+    automaticPending: '自動返金を処理中',
+    automaticNeedsAttention: '自動返金に失敗しました。手動で返金してください',
     invalidAmount: '残高の範囲内で有効な金額と理由を入力してください。',
     success: '返金がリクエストされました。',
     failed: '払い戻しを行うことができませんでした。',
@@ -5938,6 +5940,12 @@ export const ja: TranslationDictionary = {
       PAYMENT_METHOD_UNAVAILABLE:
         'このお支払い方法は現在ご利用いただけません。別の方法を選択するか、後でもう一度試してください。',
       SUBSCRIPTION_NOT_FOUND: 'アクティブなサブスクリプションがありません。',
+      REFUND_EXCEEDS_UNSPENT_CREDIT:
+        'このクレジット購入で返金できるのは、支払い通貨で最大 {amount} です。残りの購入クレジットは使用済みです。',
+      REFUND_CREDIT_BALANCE_UNAVAILABLE:
+        '未使用クレジットを確認できなかったため、返金していません。少し待ってからもう一度お試しください。',
+      PLAN_CHANGE_INTERVAL_MISMATCH:
+        '請求期間の変更（月払いから年払いなど）は、現在の支払い済み期間の終了後にできます。料金は請求されていません。今すぐアップグレードする場合は、現在の請求期間のまま選んでください。',
     },
     checkout: {
       chargedExactly: '{amount} が請求されます。',
@@ -6021,6 +6029,8 @@ export const ja: TranslationDictionary = {
       SEMIANNUAL: '半年ごと',
       YEARLY: '毎年',
       toggleLabel: '請求期間',
+      changeAfterPeriod:
+        '請求期間の変更（月払いから年払いなど）は、現在の支払い済み期間の終了後にできます。今すぐアップグレードする場合は、現在の請求期間のまま選んでください。',
     },
     actions: {
       cancel: 'サブスクリプションをキャンセルする',

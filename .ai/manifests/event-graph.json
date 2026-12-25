@@ -377,12 +377,13 @@
     {
       "consumers": [
         "claw-audit-service",
-        "claw-auth-service",
-        "claw-payment-service"
+        "claw-auth-service"
       ],
       "key": "BILLING_CREDIT_TOPUP_REVERSED",
       "pattern": "billing.credit.topup_reversed",
-      "producers": []
+      "producers": [
+        "claw-payment-service"
+      ]
     },
     {
       "consumers": [

@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { CachedSettingsReader } from '@claw/shared-settings';
-import { BillingErrorCode, CheckoutSessionStatus } from '@claw/shared-types';
+import { BillingErrorCode, BillingGateway, CheckoutSessionStatus } from '@claw/shared-types';
 
 import { BillingException } from '../../../common/errors';
 import { CheckoutSessionRepository } from '../../billing/repositories/checkout-session.repository';
@@ -16,12 +16,17 @@ import {
   type PayableCheckoutSession,
   type SubscriptionCheckoutSession,
 } from '../../billing/utilities/checkout-session-purpose.utility';
+import { PaymentTransactionRepository } from '../../billing/repositories/payment-transaction.repository';
+import { isRefusedSecondPurchase } from '../../billing/utilities/paid-time.utility';
+import { SubscriptionRepository } from '../../subscriptions/repositories/subscription.repository';
 import { CreditTopupLifecycleService } from '../../billing/services/credit-topup-lifecycle.service';
 import { paymentSettingsRegistry } from '../../tunable-settings/settings/payment.settings';
+import { PaymentCompensationService } from '../../refunds/services/payment-compensation.service';
+import { AUTOMATIC_REFUND_REASON } from '../../refunds/constants/payment-compensation.constants';
 import { BillingCustomerRepository } from '../repositories/billing-customer.repository';
 import { resolvePeriodEndMs } from '../utilities/billing-period.utility';
 import { type VerifiedPayment } from '../types/verified-payment.types';
-import { CheckoutSessionPurpose } from '../../../generated/prisma';
+import { type CheckoutSession, CheckoutSessionPurpose } from '../../../generated/prisma';
 
 /**
  * The single door between "a gateway says money moved" and "this user has a
@@ -43,6 +48,9 @@ export class PaymentActivationService {
     private readonly lifecycle: SubscriptionLifecycleService,
     private readonly creditTopups: CreditTopupLifecycleService,
     private readonly settings: CachedSettingsReader,
+    private readonly subscriptions: SubscriptionRepository,
+    private readonly transactions: PaymentTransactionRepository,
+    private readonly compensation: PaymentCompensationService,
   ) {}
 
   async activate(payment: VerifiedPayment): Promise<string | null> {
@@ -58,6 +66,7 @@ export class PaymentActivationService {
     // if the webhook-event unique index were somehow bypassed.
     if (session.status === CheckoutSessionStatus.COMPLETED) {
       this.logger.warn(`activate: session=${session.id} already completed — ignoring replay`);
+      await this.returnSecondCharge(session, payment);
       return session.subscriptionId;
     }
     // A credit top-up is a real purchase with a real invoice and NO plan. It is
@@ -67,7 +76,11 @@ export class PaymentActivationService {
     // nobody bought.
     if (isCreditTopupCheckoutSession(session)) {
       await this.assertPaymentMatchesSession(session, payment);
-      await this.activateCreditTopup(session, payment);
+      try {
+        await this.activateCreditTopup(session, payment);
+      } catch (error: unknown) {
+        return this.settleFailedActivation(session, payment, error);
+      }
       return null;
     }
     if (!isSubscriptionCheckoutSession(session)) {
@@ -77,14 +90,101 @@ export class PaymentActivationService {
 
     await this.assertPaymentMatchesSession(session, payment);
     this.assertUpgradeBinding(session);
-    const customer = await this.customers.ensureForUser(session.userId, session.gateway);
-    const activation = await this.activateMatchedSession(session, payment, customer.id);
+    let activation: ActivationResult;
+    try {
+      const customer = await this.customers.ensureForUser(session.userId, session.gateway);
+      activation = await this.activateMatchedSession(session, payment, customer.id);
+    } catch (error: unknown) {
+      return this.settleFailedActivation(session, payment, error);
+    }
 
     this.logger.log(
       `activate: subscription=${activation.subscriptionId} invoice=${activation.invoiceNumber} ` +
         `from session=${session.id}`,
     );
     return activation.subscriptionId;
+  }
+
+  /**
+   * The webhook and the browser return can activate one session at the same moment. The loser must
+   * see the winner and succeed, or its caller would refund a payment that bought a plan.
+   */
+  private async settleFailedActivation(
+    session: PayableCheckoutSession,
+    payment: VerifiedPayment,
+    error: unknown,
+  ): Promise<string | null> {
+    const current = await this.sessions.findById(session.id);
+    if (current?.status === CheckoutSessionStatus.COMPLETED) {
+      this.logger.warn(`activate: session=${session.id} completed concurrently`);
+      return current.subscriptionId;
+    }
+    await this.recordRefusedCapture(session, payment);
+    throw error;
+  }
+
+  /**
+   * Money was taken and no plan can be given, because another subscription holds paid time. The
+   * capture is written down so it can be found and refunded. Any other failure records nothing: a
+   * retry can still activate it, and a row for this transaction would block that retry.
+   */
+  private async recordRefusedCapture(
+    session: PayableCheckoutSession,
+    payment: VerifiedPayment,
+  ): Promise<void> {
+    try {
+      const holder = await this.subscriptions.findActiveByUserId(session.userId);
+      if (!isRefusedSecondPurchase(session.purpose, holder, Date.now())) {
+        return;
+      }
+      const row = await this.transactions.recordRefusedCapture({
+        userId: session.userId,
+        checkoutSessionId: session.id,
+        gateway: session.gateway,
+        amountMinor: payment.amountMinor,
+        currency: payment.currency,
+        providerTransactionId: payment.providerTransactionId,
+        providerOrderId: session.providerOrderId,
+        failureCode: BillingErrorCode.SUBSCRIPTION_ALREADY_ACTIVE,
+      });
+      this.logger.error(
+        `recordRefusedCapture: CAPTURED PAYMENT WITHOUT A PLAN transaction=${row.id} ` +
+          `session=${session.id} code=${BillingErrorCode.SUBSCRIPTION_ALREADY_ACTIVE}`,
+      );
+    } catch {
+      this.logger.error(`recordRefusedCapture: could not record session=${session.id}`);
+    }
+  }
+
+  // Paymob can take two successful payments on one intention. The second bought nothing.
+  private async returnSecondCharge(
+    session: CheckoutSession,
+    payment: VerifiedPayment,
+  ): Promise<void> {
+    if (session.gateway !== BillingGateway.PAYMOB) {
+      return;
+    }
+    const known = await this.transactions.findByProviderTransactionId(
+      session.gateway,
+      payment.providerTransactionId,
+    );
+    if (known === null) {
+      await this.returnMoney(session, payment);
+    }
+  }
+
+  private async returnMoney(session: CheckoutSession, payment: VerifiedPayment): Promise<void> {
+    await this.compensation.compensate({
+      checkoutSessionId: session.id,
+      userId: session.userId,
+      gateway: session.gateway as BillingGateway,
+      providerTransactionId: payment.providerTransactionId,
+      providerOrderId: session.providerOrderId,
+      amountMinor: payment.amountMinor,
+      currency: payment.currency,
+      failureCode: BillingErrorCode.SUBSCRIPTION_ALREADY_ACTIVE,
+      reason: AUTOMATIC_REFUND_REASON,
+    });
   }
 
   /**

@@ -491,9 +491,6 @@
     "apps/claw-payment-service/src/modules/billing/__tests__/proration.service.spec.ts": {
       "sort-imports": 1
     },
-    "apps/claw-payment-service/src/modules/billing/services/__tests__/credit-topup-lifecycle.service.spec.ts": {
-      "sort-imports": 1
-    },
     "apps/claw-payment-service/src/modules/checkout/services/__tests__/charge-resolver.service.spec.ts": {
       "sort-imports": 1
     },
@@ -567,9 +564,6 @@
     "apps/claw-payment-service/src/modules/reconciliation/repositories/__tests__/reconciliation.repository.spec.ts": {
       "sort-imports": 1
     },
-    "apps/claw-payment-service/src/modules/reconciliation/services/__tests__/gateway-reconciliation.service.spec.ts": {
-      "sort-imports": 1
-    },
     "apps/claw-payment-service/src/modules/reconciliation/services/__tests__/lifecycle-reconciliation.service.spec.ts": {
       "sort-imports": 1
     },
@@ -582,27 +576,11 @@
     "apps/claw-payment-service/src/modules/reconciliation/services/__tests__/transaction-reconciliation.service.spec.ts": {
       "sort-imports": 1
     },
-    "apps/claw-payment-service/src/modules/reconciliation/services/gateway-reconciliation.service.ts": {
-      "max-lines-per-function": 1,
-      "unicorn/prefer-ternary": 1
-    },
     "apps/claw-payment-service/src/modules/reconciliation/services/plan-retirement-reconciliation.service.ts": {
       "unicorn/prefer-ternary": 1
     },
-    "apps/claw-payment-service/src/modules/refunds/managers/refund.manager.ts": {
-      "unicorn/prefer-ternary": 1
-    },
-    "apps/claw-payment-service/src/modules/refunds/services/refund-webhook.service.ts": {
-      "complexity": 1
-    },
     "apps/claw-payment-service/src/modules/subscriptions/repositories/__tests__/scheduled-plan-change-reason-migration.spec.ts": {
       "security/detect-non-literal-fs-filename": 1
-    },
-    "apps/claw-payment-service/src/modules/subscriptions/repositories/__tests__/subscription.repository.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-payment-service/src/modules/subscriptions/services/__tests__/plan-change.service.spec.ts": {
-      "sort-imports": 1
     },
     "apps/claw-payment-service/src/modules/subscriptions/services/__tests__/subscription-cancel.service.spec.ts": {
       "sort-imports": 1
@@ -611,12 +589,6 @@
       "sort-imports": 1
     },
     "apps/claw-payment-service/src/modules/webhooks/services/__tests__/paymob-card-token.service.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-payment-service/src/modules/webhooks/services/__tests__/paypal-webhook-dispatch.service.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-payment-service/src/modules/webhooks/services/__tests__/paypal-webhook.service.spec.ts": {
       "sort-imports": 1
     },
     "apps/claw-payment-service/src/modules/webhooks/services/payment-reversal.service.ts": {
@@ -629,9 +601,6 @@
       "max-lines-per-function": 1
     },
     "apps/claw-payment-service/src/modules/webhooks/services/paymob-webhook.service.ts": {
-      "unicorn/prefer-ternary": 1
-    },
-    "apps/claw-payment-service/src/modules/webhooks/services/paypal-webhook.service.ts": {
       "unicorn/prefer-ternary": 1
     },
     "apps/claw-payment-service/src/modules/webhooks/utilities/paymob-payload.utility.ts": {

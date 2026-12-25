@@ -8,6 +8,7 @@ import {
   type Prisma,
 } from '../../../generated/prisma';
 import { CHECKOUT_CAPTURING_STATUS } from '../../checkout/constants/checkout.constants';
+import { NOT_COMPLETED } from '../constants/checkout-session.constants';
 
 @Injectable()
 export class CheckoutSessionRepository {
@@ -60,15 +61,15 @@ export class CheckoutSessionRepository {
     status: CheckoutSessionStatus | typeof CHECKOUT_CAPTURING_STATUS,
     completedAt: Date | null = null,
   ): Promise<void> {
-    await this.prisma.checkoutSession.update({
-      where: { id },
+    await this.prisma.checkoutSession.updateMany({
+      where: { id, status: NOT_COMPLETED },
       data: { status, completedAt },
     });
   }
 
   async markVerified(id: string, providerOrderId: string): Promise<void> {
-    await this.prisma.checkoutSession.update({
-      where: { id },
+    await this.prisma.checkoutSession.updateMany({
+      where: { id, status: NOT_COMPLETED },
       data: {
         status: CheckoutSessionStatus.COMPLETED,
         providerOrderId,
@@ -81,8 +82,8 @@ export class CheckoutSessionRepository {
   // Stable machine code only — never a provider error body, which can carry
   // payer details.
   async markFailed(id: string, failureCode: string): Promise<void> {
-    await this.prisma.checkoutSession.update({
-      where: { id },
+    await this.prisma.checkoutSession.updateMany({
+      where: { id, status: NOT_COMPLETED },
       data: { status: CheckoutSessionStatus.FAILED, failureCode },
     });
   }
@@ -92,8 +93,8 @@ export class CheckoutSessionRepository {
     providerOrderId: string,
     hostedUrl: string | null,
   ): Promise<void> {
-    await this.prisma.checkoutSession.update({
-      where: { id },
+    await this.prisma.checkoutSession.updateMany({
+      where: { id, status: NOT_COMPLETED },
       data: {
         providerOrderId,
         hostedCheckoutUrl: hostedUrl,
@@ -117,8 +118,8 @@ export class CheckoutSessionRepository {
   }
 
   async markPaymentMethodSetupCompleted(id: string): Promise<void> {
-    await this.prisma.checkoutSession.update({
-      where: { id },
+    await this.prisma.checkoutSession.updateMany({
+      where: { id, status: NOT_COMPLETED },
       data: {
         status: CheckoutSessionStatus.COMPLETED,
         verifiedAt: new Date(),
@@ -149,8 +150,16 @@ export class CheckoutSessionRepository {
         ],
         expiresAt: { lt: new Date(nowMs) },
       },
-      orderBy: { createdAt: 'asc' },
+      orderBy: { updatedAt: 'asc' },
       take: limit,
+    });
+  }
+
+  // Puts a session that could not be repaired at the back of the queue, so it cannot starve others.
+  async touch(id: string): Promise<void> {
+    await this.prisma.checkoutSession.updateMany({
+      where: { id },
+      data: { updatedAt: new Date() },
     });
   }
 

@@ -40,6 +40,7 @@ export default function BillingPage(): ReactElement {
     freeCreditNotice,
     selectPlan,
     confirmPlanSelection,
+    isIntervalSwitchBlocked,
     t,
     locale,
   } = useBillingPage();
@@ -131,6 +132,11 @@ export default function BillingPage(): ReactElement {
           <h2 className="text-lg font-semibold">{t('billing.plans.title')}</h2>
           <BillingIntervalToggle value={view.interval} onChange={view.setInterval} t={t} />
         </div>
+        {isIntervalSwitchBlocked ? (
+          <p className="text-muted-foreground text-sm" role="status">
+            {t('billing.interval.changeAfterPeriod')}
+          </p>
+        ) : null}
 
         {plans.isLoading ? <Skeleton className="h-64 w-full" /> : null}
 

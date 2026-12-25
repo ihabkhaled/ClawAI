@@ -4,7 +4,6 @@ import {
   type BillingCreditTopupReversedPayload,
   type BillingCreditTopupSucceededPayload,
   BillingErrorCode,
-  CheckoutSessionStatus,
   EventPattern,
   PaymentTransactionType,
 } from '@claw/shared-types';
@@ -14,6 +13,7 @@ import { PrismaService } from '../../../infrastructure/database/prisma/prisma.se
 import { OutboxRepository } from '../../outbox/repositories/outbox.repository';
 import { BILLING_EVENT_SCHEMA_VERSION, PAYMENT_PRODUCER } from '../constants/billing.constants';
 import { BillingRecordService } from './billing-record.service';
+import { claimSessionCompletion } from '../utilities/claim-session-completion.utility';
 import {
   type ActivateCreditTopupInput,
   type CreditTopupActivationResult,
@@ -57,14 +57,7 @@ export class CreditTopupLifecycleService {
     }
 
     return this.prisma.$transaction(async (tx) => {
-      await tx.checkoutSession.update({
-        where: { id: input.checkoutSessionId },
-        data: {
-          status: CheckoutSessionStatus.COMPLETED,
-          verifiedAt: new Date(),
-          completedAt: new Date(),
-        },
-      });
+      await claimSessionCompletion(tx, input.checkoutSessionId);
 
       const charge = await this.recordTopupCharge(tx, input);
       const outboxEventId = await this.enqueueGrant(tx, input, charge.transactionId);

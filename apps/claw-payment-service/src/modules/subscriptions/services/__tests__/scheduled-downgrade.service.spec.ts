@@ -73,7 +73,7 @@ describe('ScheduledDowngradeService', () => {
   let service: ScheduledDowngradeService;
 
   beforeEach(() => {
-    update = vi.fn();
+    update = vi.fn().mockResolvedValue(subscription());
     updateMany = vi.fn().mockResolvedValue({ count: 1 });
     const transaction = vi.fn(
       async (
@@ -120,6 +120,7 @@ describe('ScheduledDowngradeService', () => {
       where: {
         id: 'subscription-1',
         version: 4,
+        uniqueActiveKey: { not: null },
         scheduledEffectiveAt: { not: null, lte: now },
       },
       data: expect.objectContaining({
@@ -197,5 +198,38 @@ describe('ScheduledDowngradeService', () => {
     ).resolves.toBe(false);
     expect(updateMany).not.toHaveBeenCalled();
     expect(outbox.enqueue).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a scheduled downgrade', ScheduledPlanChangeReason.USER_REQUESTED_DOWNGRADE],
+    ['a retired plan replacement', ScheduledPlanChangeReason.PLAN_RETIREMENT],
+  ])('puts the paid period of the row on the event of %s', async (_name, reason) => {
+    await service.applyDue(
+      subscription({ scheduledChangeReason: reason }),
+      new Date('2026-08-01T00:00:00.000Z'),
+      'run-1',
+    );
+
+    expect(outbox.enqueue.mock.calls[0]?.[1]).toMatchObject({
+      payloadJson: {
+        paidPeriodStart: '2026-07-01T00:00:00.000Z',
+        paidPeriodEnd: '2026-08-01T00:00:00.000Z',
+      },
+    });
+  });
+
+  it('puts the period of the row just written on an immediate change', async () => {
+    update.mockResolvedValue(
+      subscription({ currentPeriodEnd: new Date('2027-07-01T00:00:00.000Z') }),
+    );
+
+    await service.applyImmediately(subscription(), quote());
+
+    expect(outbox.enqueue.mock.calls[0]?.[1]).toMatchObject({
+      payloadJson: {
+        paidPeriodStart: '2026-07-01T00:00:00.000Z',
+        paidPeriodEnd: '2027-07-01T00:00:00.000Z',
+      },
+    });
   });
 });

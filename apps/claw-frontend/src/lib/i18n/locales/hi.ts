@@ -5020,6 +5020,8 @@ export const hi: TranslationDictionary = {
     maximum: 'अधिकतम',
     reason: 'कारण',
     confirm: 'रिफ़ंड जारी करें',
+    automaticPending: 'स्वचालित रिफ़ंड जारी है',
+    automaticNeedsAttention: 'स्वचालित रिफ़ंड विफल: हाथ से रिफ़ंड करें',
     invalidAmount: 'शेष राशि के भीतर मान्य राशि और कारण दर्ज करें।',
     success: 'रिफ़ंड का अनुरोध किया गया।',
     failed: 'रिफ़ंड जारी नहीं किया जा सका।',
@@ -5809,6 +5811,12 @@ export const hi: TranslationDictionary = {
       PAYMENT_METHOD_UNAVAILABLE:
         'यह भुगतान विधि अभी उपलब्ध नहीं है। दूसरी विधि चुनें या बाद में फिर प्रयास करें।',
       SUBSCRIPTION_NOT_FOUND: 'आपके पास कोई सक्रिय सदस्यता नहीं है।',
+      REFUND_EXCEEDS_UNSPENT_CREDIT:
+        'इस क्रेडिट ख़रीद में से भुगतान की मुद्रा में अधिकतम {amount} वापस किए जा सकते हैं। ख़रीदा गया बाकी क्रेडिट इस्तेमाल हो चुका है।',
+      REFUND_CREDIT_BALANCE_UNAVAILABLE:
+        'बचा हुआ क्रेडिट जाँचा नहीं जा सका, इसलिए कुछ वापस नहीं किया गया। थोड़ी देर में फिर कोशिश करें।',
+      PLAN_CHANGE_INTERVAL_MISMATCH:
+        'बिलिंग अवधि, जैसे मासिक से वार्षिक, आपकी मौजूदा भुगतान अवधि ख़त्म होने पर बदली जा सकती है। कोई शुल्क नहीं लिया गया। अभी अपग्रेड करने के लिए आज वाली बिलिंग अवधि ही रखें।',
     },
     checkout: {
       chargedExactly: 'आपसे {amount} लिया जाएगा।',
@@ -5889,6 +5897,8 @@ export const hi: TranslationDictionary = {
       SEMIANNUAL: 'अर्धवार्षिक',
       YEARLY: 'वार्षिक',
       toggleLabel: 'बिलिंग अवधि',
+      changeAfterPeriod:
+        'बिलिंग अवधि, जैसे मासिक से वार्षिक, आपकी मौजूदा भुगतान अवधि ख़त्म होने पर बदली जा सकती है। अभी अपग्रेड करने के लिए आज वाली बिलिंग अवधि ही रखें।',
     },
     actions: {
       cancel: 'सदस्यता रद्द करें',

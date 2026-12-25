@@ -5219,6 +5219,8 @@ export const es: TranslationDictionary = {
     maximum: 'Máximo',
     reason: 'Motivo',
     confirm: 'Emitir reembolso',
+    automaticPending: 'Reembolso automático en curso',
+    automaticNeedsAttention: 'El reembolso automático falló: reembolsa a mano',
     invalidAmount: 'Introduce un importe válido dentro del saldo restante y un motivo.',
     success: 'Reembolso solicitado.',
     failed: 'No se pudo emitir el reembolso.',
@@ -6024,6 +6026,12 @@ export const es: TranslationDictionary = {
       PAYMENT_METHOD_UNAVAILABLE:
         'Este método de pago no está disponible en este momento. Elija otro o inténtelo más tarde.',
       SUBSCRIPTION_NOT_FOUND: 'No tiene una suscripción activa.',
+      REFUND_EXCEEDS_UNSPENT_CREDIT:
+        'De esta compra de crédito se puede reembolsar como máximo {amount}, en la moneda del pago. El resto del crédito comprado ya se ha usado.',
+      REFUND_CREDIT_BALANCE_UNAVAILABLE:
+        'No se pudo comprobar el crédito sin usar, así que no se reembolsó nada. Inténtelo de nuevo en un momento.',
+      PLAN_CHANGE_INTERVAL_MISMATCH:
+        'Puedes cambiar el periodo de facturación, por ejemplo de mensual a anual, cuando termine tu periodo pagado actual. No se ha cobrado nada. Para mejorar de plan ahora, mantén el periodo que pagas hoy.',
     },
     checkout: {
       chargedExactly: 'Se te cobrará {amount}.',
@@ -6110,6 +6118,8 @@ export const es: TranslationDictionary = {
       SEMIANNUAL: 'Semestral',
       YEARLY: 'Anual',
       toggleLabel: 'Periodo de facturación',
+      changeAfterPeriod:
+        'Puedes cambiar el periodo de facturación, por ejemplo de mensual a anual, cuando termine tu periodo pagado actual. Para mejorar de plan ahora, mantén el periodo que pagas hoy.',
     },
     actions: {
       cancel: 'Cancelar suscripción',

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { RefundTransactionCard } from '@/components/admin/refunds/refund-transaction-card';
+import { AutomaticRefundState } from '@/enums/automatic-refund-state.enum';
 import type { AdminRefundableTransaction } from '@/types';
 
 const transaction: AdminRefundableTransaction = {
@@ -14,6 +15,7 @@ const transaction: AdminRefundableTransaction = {
   remainingAmountMinor: 7_500,
   currency: 'USD',
   capturedAt: '2026-07-27T10:00:00.000Z',
+  automaticRefund: null,
 };
 
 describe('RefundTransactionCard', () => {
@@ -30,6 +32,35 @@ describe('RefundTransactionCard', () => {
     expect(screen.getByText('$100.00')).toBeInTheDocument();
     expect(screen.getByText('$75.00')).toBeInTheDocument();
     expect(screen.getByText('user-1')).toBeInTheDocument();
+  });
+
+  it.each([
+    [AutomaticRefundState.PENDING, 'adminRefunds.automaticPending'],
+    [AutomaticRefundState.NEEDS_ATTENTION, 'adminRefunds.automaticNeedsAttention'],
+  ])('says what became of an automatic refund: %s', (automaticRefund, label) => {
+    render(
+      <RefundTransactionCard
+        transaction={{ ...transaction, automaticRefund }}
+        isPending={false}
+        onRefund={vi.fn()}
+        t={(key) => key}
+      />,
+    );
+
+    expect(screen.getByText(label)).toBeInTheDocument();
+  });
+
+  it('offers no refund when nothing is left to return', () => {
+    render(
+      <RefundTransactionCard
+        transaction={{ ...transaction, remainingAmountMinor: 0 }}
+        isPending={false}
+        onRefund={vi.fn()}
+        t={(key) => key}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'adminRefunds.refundAction' })).toBeDisabled();
   });
 
   it('submits an exact minor-unit amount and server contract', async () => {

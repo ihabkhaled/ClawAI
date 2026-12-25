@@ -5254,6 +5254,8 @@ export const de: TranslationDictionary = {
     maximum: 'Maximum',
     reason: 'Grund',
     confirm: 'Rückerstattung auslösen',
+    automaticPending: 'Automatische Rückerstattung läuft',
+    automaticNeedsAttention: 'Automatische Rückerstattung fehlgeschlagen: manuell erstatten',
     invalidAmount: 'Gültigen Betrag innerhalb des Restguthabens und einen Grund eingeben.',
     success: 'Rückerstattung angefordert.',
     failed: 'Rückerstattung konnte nicht ausgelöst werden.',
@@ -6063,6 +6065,12 @@ export const de: TranslationDictionary = {
       PAYMENT_METHOD_UNAVAILABLE:
         'Diese Zahlungsmethode ist derzeit nicht verfügbar. Wählen Sie eine andere oder versuchen Sie es später erneut.',
       SUBSCRIPTION_NOT_FOUND: 'Sie haben kein aktives Abonnement.',
+      REFUND_EXCEEDS_UNSPENT_CREDIT:
+        'Von diesem Guthabenkauf können höchstens {amount} in der Zahlungswährung erstattet werden. Das übrige gekaufte Guthaben wurde verbraucht.',
+      REFUND_CREDIT_BALANCE_UNAVAILABLE:
+        'Das unverbrauchte Guthaben konnte nicht geprüft werden, daher wurde nichts erstattet. Versuchen Sie es gleich noch einmal.',
+      PLAN_CHANGE_INTERVAL_MISMATCH:
+        'Den Abrechnungszeitraum, etwa von monatlich auf jährlich, können Sie wechseln, wenn Ihr bezahlter Zeitraum endet. Es wurde nichts berechnet. Für ein Upgrade jetzt behalten Sie den heutigen Abrechnungszeitraum.',
     },
     checkout: {
       chargedExactly: 'Ihnen werden {amount} berechnet.',
@@ -6150,6 +6158,8 @@ export const de: TranslationDictionary = {
       SEMIANNUAL: 'Halbjährlich',
       YEARLY: 'Jährlich',
       toggleLabel: 'Abrechnungszeitraum',
+      changeAfterPeriod:
+        'Den Abrechnungszeitraum, etwa von monatlich auf jährlich, können Sie wechseln, wenn Ihr bezahlter Zeitraum endet. Für ein Upgrade jetzt behalten Sie den heutigen Abrechnungszeitraum.',
     },
     actions: {
       cancel: 'Abonnement kündigen',

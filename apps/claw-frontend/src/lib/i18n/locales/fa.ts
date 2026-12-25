@@ -5130,6 +5130,8 @@ export const fa: TranslationDictionary = {
     maximum: 'حداکثر',
     reason: 'دلیل',
     confirm: 'صدور بازپرداخت',
+    automaticPending: 'بازپرداخت خودکار در حال انجام است',
+    automaticNeedsAttention: 'بازپرداخت خودکار ناموفق بود: دستی بازپرداخت کنید',
     invalidAmount: 'مقدار معتبری را در موجودی باقیمانده و یک دلیل وارد کنید.',
     success: 'بازپرداخت درخواست شد.',
     failed: 'بازپرداخت صادر نشد.',
@@ -5928,6 +5930,12 @@ export const fa: TranslationDictionary = {
       PAYMENT_METHOD_UNAVAILABLE:
         'این روش پرداخت در حال حاضر در دسترس نیست.روش دیگری را انتخاب کنید یا بعداً دوباره امتحان کنید.',
       SUBSCRIPTION_NOT_FOUND: 'شما اشتراک فعال ندارید.',
+      REFUND_EXCEEDS_UNSPENT_CREDIT:
+        'از این خرید اعتبار حداکثر {amount} به ارز پرداخت قابل بازپرداخت است. بقیه اعتبار خریداری‌شده مصرف شده است.',
+      REFUND_CREDIT_BALANCE_UNAVAILABLE:
+        'بررسی اعتبار مصرف‌نشده ممکن نشد، بنابراین چیزی بازپرداخت نشد. کمی بعد دوباره تلاش کنید.',
+      PLAN_CHANGE_INTERVAL_MISMATCH:
+        'تغییر دوره پرداخت، مثلاً از ماهانه به سالانه، پس از پایان دوره پرداخت‌شده فعلی ممکن است. مبلغی دریافت نشد. برای ارتقا همین حالا، همان دوره پرداخت فعلی را نگه دارید.',
     },
     checkout: {
       chargedExactly: 'مبلغ {amount} از شما دریافت خواهد شد.',
@@ -6012,6 +6020,8 @@ export const fa: TranslationDictionary = {
       SEMIANNUAL: 'شش ماهه',
       YEARLY: 'سالانه',
       toggleLabel: 'دوره صورتحساب',
+      changeAfterPeriod:
+        'تغییر دوره پرداخت، مثلاً از ماهانه به سالانه، پس از پایان دوره پرداخت‌شده فعلی ممکن است. برای ارتقا همین حالا، همان دوره پرداخت فعلی را نگه دارید.',
     },
     actions: {
       cancel: 'لغو اشتراک',

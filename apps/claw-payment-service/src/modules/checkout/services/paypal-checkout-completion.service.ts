@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { timingSafeEqual } from 'node:crypto';
 import { BillingErrorCode, BillingGateway, CheckoutSessionStatus } from '@claw/shared-types';
 
@@ -8,8 +8,10 @@ import {
   isPayableCheckoutSession,
   type PayableCheckoutSession,
 } from '../../billing/utilities/checkout-session-purpose.utility';
+import { isRefusedSecondPurchase } from '../../billing/utilities/paid-time.utility';
 import { PaypalAdapter } from '../../gateways/paypal/paypal.adapter';
 import { PaymentCompensationService } from '../../refunds/services/payment-compensation.service';
+import { SubscriptionRepository } from '../../subscriptions/repositories/subscription.repository';
 import { PaymentActivationService } from '../../webhooks/services/payment-activation.service';
 import {
   type CheckoutSessionView,
@@ -40,6 +42,7 @@ export class PaypalCheckoutCompletionService {
     private readonly paypal: PaypalAdapter,
     private readonly activation: PaymentActivationService,
     private readonly compensation: PaymentCompensationService,
+    private readonly subscriptions: SubscriptionRepository,
   ) {}
 
   async complete(input: CompletePaypalCheckoutInput): Promise<CheckoutSessionView> {
@@ -72,6 +75,7 @@ export class PaypalCheckoutCompletionService {
     if (!claimed) {
       return toCheckoutSessionView(session);
     }
+    await this.refuseSecondPurchase(session);
 
     const verification = await this.captureOrResolve(session);
     if (
@@ -96,6 +100,23 @@ export class PaypalCheckoutCompletionService {
       ...session,
       status: CheckoutSessionStatus.COMPLETED,
     });
+  }
+
+  // Another tab can have paid since this order was opened. Checked after the claim, so this session
+  // cannot be activating elsewhere, and before capture, so no money moves.
+  private async refuseSecondPurchase(session: PayableCheckoutSession): Promise<void> {
+    const holder = await this.subscriptions.findActiveByUserId(session.userId);
+    if (!isRefusedSecondPurchase(session.purpose, holder, Date.now())) {
+      return;
+    }
+    // The subscription just read may be the one THIS session bought a moment ago.
+    const current = await this.sessions.findById(session.id);
+    if (current?.status === CheckoutSessionStatus.COMPLETED) {
+      return;
+    }
+    await this.sessions.markFailed(session.id, BillingErrorCode.SUBSCRIPTION_ALREADY_ACTIVE);
+    this.logger.warn(`refuseSecondPurchase: not captured session=${session.id}`);
+    throw new BillingException(BillingErrorCode.SUBSCRIPTION_ALREADY_ACTIVE, HttpStatus.CONFLICT);
   }
 
   private async activateOrCompensate(

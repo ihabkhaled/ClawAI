@@ -2,10 +2,15 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { BillingErrorCode } from '@claw/shared-types';
 
 import { BillingException } from '../../../common/errors';
-import { RefundStatus } from '../../../generated/prisma';
+import { type Prisma, RefundStatus } from '../../../generated/prisma';
 import { type ReversalRequest } from '../../webhooks/types/reversal.types';
 import { RefundRepository } from '../repositories/refund.repository';
 import { RefundCompletionService } from './refund-completion.service';
+import {
+  PROVIDER_ACTOR_PREFIX,
+  PROVIDER_REFUND_REASON,
+} from '../constants/payment-compensation.constants';
+import { type RefundableCharge } from '../types/refund.types';
 
 @Injectable()
 export class RefundWebhookService {
@@ -16,16 +21,69 @@ export class RefundWebhookService {
 
   async apply(request: ReversalRequest): Promise<boolean> {
     const providerRefundId = request.providerTransactionId ?? request.correlationId;
-    const existing = await this.refunds.findByProviderRefundId(request.gateway, providerRefundId);
+    return this.completion.withChargeLock(request.originalTransactionId, (tx) =>
+      this.applyLocked(tx, providerRefundId, request),
+    );
+  }
+
+  // Looked up and written under the charge's lock, so our own call's answer cannot land between.
+  private async applyLocked(
+    tx: Prisma.TransactionClient,
+    providerRefundId: string,
+    request: ReversalRequest,
+  ): Promise<boolean> {
+    const existing = await this.refunds.findByProviderRefundId(
+      request.gateway,
+      providerRefundId,
+      tx,
+    );
     if (existing?.status === RefundStatus.SUCCEEDED) {
       return false;
     }
-    if (existing) {
-      await this.completion.complete(existing.id, providerRefundId, request.correlationId);
-      return true;
-    }
+    const refundId = existing?.id ?? (await this.rowForEvent(tx, providerRefundId, request));
+    await this.completion.completeInTransaction(
+      tx,
+      refundId,
+      providerRefundId,
+      request.correlationId,
+    );
+    return true;
+  }
 
-    const charge = await this.refunds.findCapturedCharge(request.originalTransactionId);
+  // Our own refund can still be waiting (its call is open, failed or lost its answer). It already
+  // reserves this money, so the gateway's event completes it instead of recording a second one.
+  private async rowForEvent(
+    tx: Prisma.TransactionClient,
+    providerRefundId: string,
+    request: ReversalRequest,
+  ): Promise<string> {
+    const charge = await this.requireMatchingCharge(tx, request);
+    const pending = await this.refunds.findUnaccepted(charge.id, request.amountMinor, tx);
+    if (pending !== null) {
+      return pending.id;
+    }
+    const reservation = await this.refunds.reserve(
+      {
+        requestedByUserId: `${PROVIDER_ACTOR_PREFIX}${request.gateway}`,
+        paymentTransactionId: charge.id,
+        amountMinor: request.amountMinor,
+        idempotencyKey: `webhook:${providerRefundId}`,
+        providerIdempotencyKey: providerRefundId,
+        reason: PROVIDER_REFUND_REASON,
+        charge,
+        providerAmountMinor: request.providerAmountMinor ?? request.amountMinor,
+        providerCurrency: request.providerCurrency ?? request.currency,
+      },
+      tx,
+    );
+    return reservation.id;
+  }
+
+  private async requireMatchingCharge(
+    tx: Prisma.TransactionClient,
+    request: ReversalRequest,
+  ): Promise<RefundableCharge> {
+    const charge = await this.refunds.findCapturedCharge(request.originalTransactionId, tx);
     if (charge === null) {
       throw new BillingException(BillingErrorCode.PAYMENT_REFERENCE_MISMATCH, HttpStatus.CONFLICT);
     }
@@ -37,18 +95,6 @@ export class RefundWebhookService {
     ) {
       throw new BillingException(BillingErrorCode.PAYMENT_REFERENCE_MISMATCH, HttpStatus.CONFLICT);
     }
-    const reservation = await this.refunds.reserve({
-      requestedByUserId: `provider:${request.gateway}`,
-      paymentTransactionId: charge.id,
-      amountMinor: request.amountMinor,
-      idempotencyKey: `webhook:${providerRefundId}`,
-      providerIdempotencyKey: providerRefundId,
-      reason: 'PROVIDER_CONFIRMED_REFUND',
-      charge,
-      providerAmountMinor: request.providerAmountMinor ?? request.amountMinor,
-      providerCurrency: request.providerCurrency ?? request.currency,
-    });
-    await this.completion.complete(reservation.id, providerRefundId, request.correlationId);
-    return true;
+    return charge;
   }
 }

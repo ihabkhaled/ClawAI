@@ -33,7 +33,7 @@ describe('payment settings registry', () => {
   });
 
   it('keeps every key under the payment scope with a unit, description, group and appliesAt', () => {
-    expect(paymentSettingsRegistry.definitions).toHaveLength(8);
+    expect(paymentSettingsRegistry.definitions).toHaveLength(11);
     for (const definition of paymentSettingsRegistry.definitions) {
       expect(definition.key.startsWith('payment.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -55,7 +55,10 @@ describe('payment settings registry', () => {
       'adminUserRecentInvoiceLimit',
       'billingGracePeriodMs',
       'automaticRefundRetryBaseMs',
+      'automaticRefundMaxAttempts',
       'planCatalogCacheTtlMs',
+      'creditBalanceTimeoutMs',
+      'creditReversalSettleMs',
     ] as const) {
       expect(settings[name].failMode).toBe(SettingFailMode.Default);
     }
@@ -150,9 +153,12 @@ describe('payment settings registry', () => {
   it('holds no key outside the keys a production reader exists for', () => {
     expect([...paymentSettingsRegistry.keys()].sort()).toEqual([
       'payment.adminUserRecentInvoiceLimit',
+      'payment.automaticRefundMaxAttempts',
       'payment.automaticRefundRetryBaseMs',
       'payment.billingGracePeriodMs',
       'payment.checkoutSessionTtlMs',
+      'payment.creditBalanceTimeoutMs',
+      'payment.creditReversalSettleMs',
       'payment.invoiceDeliveryBatchSize',
       'payment.outboxDrainBatchSize',
       'payment.planCatalogCacheTtlMs',

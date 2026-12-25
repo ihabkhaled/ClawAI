@@ -1,4 +1,4 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { BillingGateway } from '@claw/shared-types';
 
 import { PaypalWebhookService } from '../paypal-webhook.service';
@@ -48,6 +48,7 @@ describe('PaypalWebhookService', () => {
   };
   let subscriptions: { findByGatewayLookupHash: Mock };
   let lifecycle: { revokeEntitlement: Mock; markPastDue: Mock };
+  const compensation = { compensate: vi.fn() };
   let service: PaypalWebhookService;
 
   beforeEach(() => {
@@ -101,6 +102,7 @@ describe('PaypalWebhookService', () => {
       transactions as unknown as PaymentTransactionRepository,
       subscriptions as unknown as SubscriptionRepository,
       lifecycle as unknown as SubscriptionLifecycleService,
+      compensation as never,
     );
   });
 
@@ -237,5 +239,24 @@ describe('PaypalWebhookService', () => {
     // A SHA-256 hex digest, and nothing resembling the payer-bearing body.
     expect(recorded.payloadHash).toMatch(/^[a-f0-9]{64}$/);
     expect(JSON.stringify(recorded)).not.toContain('custom_id');
+  });
+
+  it('returns a capture whose activation recorded a refusal', async () => {
+    compensation.compensate.mockClear();
+    activation.activate.mockRejectedValueOnce(new Error('refused'));
+    transactions.findByProviderTransactionId.mockResolvedValue({
+      type: 'CHARGE',
+      subscriptionId: null,
+      failureCode: 'SUBSCRIPTION_ALREADY_ACTIVE',
+      userId: 'user-1',
+      amountMinor: 1999,
+      currency: 'USD',
+    });
+
+    await expect(service.handle(captureBody(), HEADERS)).rejects.toThrow('refused');
+
+    expect(compensation.compensate).toHaveBeenCalledWith(
+      expect.objectContaining({ providerTransactionId: 'CAP-1', amountMinor: 1999 }),
+    );
   });
 });

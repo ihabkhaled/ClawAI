@@ -110,7 +110,7 @@
     },
     "claw-payment-service": {
       "runner": "vitest",
-      "testFiles": 138
+      "testFiles": 147
     },
     "claw-plugin-service": {
       "runner": "vitest",
@@ -146,5 +146,5 @@
     }
   },
   "generated": true,
-  "total": 5641
+  "total": 5650
 }

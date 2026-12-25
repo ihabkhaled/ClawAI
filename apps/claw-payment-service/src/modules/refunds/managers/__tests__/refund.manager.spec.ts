@@ -46,12 +46,13 @@ describe('RefundManager', () => {
     listReservedAmounts: vi.fn(),
     listReservedProviderAmounts: vi.fn(),
     reserve: vi.fn(),
-    markProviderAccepted: vi.fn(),
-    markFailed: vi.fn(),
+    markFailed: vi.fn().mockResolvedValue(true),
+    restoreAutomaticRefund: vi.fn(),
   };
   const paypal = { refundCapture: vi.fn() };
   const paymob = { refund: vi.fn() };
-  const completion = { complete: vi.fn() };
+  const completion = { complete: vi.fn(), recordAnswer: vi.fn() };
+  const topupCap = { reserveWithinUnspentCredit: vi.fn() };
   let manager: RefundManager;
 
   beforeEach(() => {
@@ -61,7 +62,7 @@ describe('RefundManager', () => {
     repository.listReservedAmounts.mockResolvedValue([1_000]);
     repository.listReservedProviderAmounts.mockResolvedValue([1_000]);
     repository.reserve.mockResolvedValue(reservation);
-    repository.markProviderAccepted.mockResolvedValue(reservation);
+    completion.recordAnswer.mockResolvedValue(reservation);
     paypal.refundCapture.mockResolvedValue({ refundId: 'provider-refund-1', status: 'COMPLETED' });
     completion.complete.mockResolvedValue({ ...reservation, status: 'SUCCEEDED' });
     manager = new RefundManager(
@@ -69,6 +70,7 @@ describe('RefundManager', () => {
       paypal as never,
       paymob as never,
       completion as never,
+      topupCap as never,
     );
   });
 
@@ -159,6 +161,22 @@ describe('RefundManager', () => {
     expect(repository.reserve).not.toHaveBeenCalled();
   });
 
+  it('does not report success when an event closed the row and our own call failed', async () => {
+    paypal.refundCapture.mockRejectedValueOnce(new Error('timeout'));
+    repository.markFailed.mockResolvedValueOnce(false);
+
+    await expect(
+      manager.request({
+        requestedByUserId: 'admin-1',
+        paymentTransactionId: charge.id,
+        amountMinor: 4_000,
+        idempotencyKey: 'refund-request-4',
+        reason: 'Customer request',
+      }),
+    ).rejects.toMatchObject({ code: BillingErrorCode.GATEWAY_UNAVAILABLE });
+    expect(repository.restoreAutomaticRefund).not.toHaveBeenCalled();
+  });
+
   it('marks the reservation failed with a stable code when the provider refuses it', async () => {
     paypal.refundCapture.mockRejectedValueOnce(new Error('private provider response'));
 
@@ -191,10 +209,7 @@ describe('RefundManager', () => {
       reason: 'Customer request',
     });
 
-    expect(repository.markProviderAccepted).toHaveBeenCalledWith(
-      'refund-1',
-      'provider-refund-pending',
-    );
+    expect(completion.recordAnswer).toHaveBeenCalledWith('refund-1', 'provider-refund-pending');
     expect(completion.complete).not.toHaveBeenCalled();
   });
 

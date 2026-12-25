@@ -3,6 +3,7 @@ import { BillingErrorCode, BillingGateway } from '@claw/shared-types';
 
 import { BillingException } from '../../../common/errors';
 import { RefundStatus } from '../../../generated/prisma';
+import { AutomaticAttemptOutcome } from '../enums/automatic-attempt-outcome.enum';
 import { PaymobAdapter } from '../../gateways/paymob/paymob.adapter';
 import { PaypalAdapter } from '../../gateways/paypal/paypal.adapter';
 import { RefundRepository } from '../repositories/refund.repository';
@@ -25,6 +26,12 @@ export class PaymentCompensationService {
 
   async compensate(input: AutomaticCompensationInput): Promise<void> {
     const prepared = await this.refunds.prepareAutomaticCompensation(input);
+    if (prepared === null) {
+      this.logger.error(
+        `compensate: refused, the payment bought something session=${input.checkoutSessionId}`,
+      );
+      throw new BillingException(BillingErrorCode.SUBSCRIPTION_CHANGE_CONFLICT);
+    }
     await this.execute(prepared);
   }
 
@@ -34,26 +41,37 @@ export class PaymentCompensationService {
 
   private async execute(prepared: PreparedAutomaticCompensation): Promise<void> {
     const refund = prepared.refund;
-    if (refund.status === RefundStatus.SUCCEEDED || refund.providerRefundId !== null) {
+    // Only an automatic refund that is still waiting is driven here. A FAILED one needs a person,
+    // and a refund someone else opened on this charge is theirs.
+    const isWaiting = refund.automatic && refund.status === RefundStatus.PENDING;
+    if (!isWaiting || refund.providerRefundId !== null) {
       return;
     }
 
     try {
       const provider = await this.callProvider(refund, prepared.providerTransactionId);
-      await this.refunds.markProviderAccepted(refund.id, provider.refundId);
+      const row = await this.completion.recordAnswer(refund.id, provider.refundId);
       if (provider.completed) {
         await this.completion.complete(
-          refund.id,
+          row.id,
           provider.refundId,
           `compensation:${prepared.checkoutSessionId}`,
         );
       }
     } catch {
-      await this.refunds.markAutomaticAttemptFailed(
+      const outcome = await this.refunds.markAutomaticAttemptFailed(
         refund.id,
         BillingErrorCode.GATEWAY_UNAVAILABLE,
       );
-      this.logger.error(`compensate: provider refund deferred refund=${refund.id}`);
+      if (outcome === AutomaticAttemptOutcome.SETTLED) {
+        this.logger.warn(`compensate: already answered by the gateway refund=${refund.id}`);
+        return;
+      }
+      this.logger.error(
+        outcome === AutomaticAttemptOutcome.EXHAUSTED
+          ? `compensate: REFUND NEEDS A PERSON refund=${refund.id} transaction=${refund.paymentTransactionId}`
+          : `compensate: provider refund deferred refund=${refund.id}`,
+      );
       throw new BillingException(BillingErrorCode.GATEWAY_UNAVAILABLE);
     }
   }

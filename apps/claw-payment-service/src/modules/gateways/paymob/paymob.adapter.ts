@@ -216,6 +216,8 @@ export class PaymobAdapter {
     }
     if (
       transaction.is_refunded === true ||
+      transaction.is_refund === true ||
+      transaction.is_void === true ||
       transaction.is_voided === true ||
       transaction.error_occured === true
     ) {

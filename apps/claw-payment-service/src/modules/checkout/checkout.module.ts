@@ -5,6 +5,7 @@ import { FxModule } from '../fx/fx.module';
 import { GatewaysModule } from '../gateways/gateways.module';
 import { PlanCatalogModule } from '../plan-catalog/plan-catalog.module';
 import { RefundsModule } from '../refunds/refunds.module';
+import { SubscriptionRepository } from '../subscriptions/repositories/subscription.repository';
 import { TunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { WebhooksModule } from '../webhooks/webhooks.module';
 import { GatewayConfigModule } from '../gateway-config/gateway-config.module';
@@ -38,6 +39,7 @@ import { PaypalCheckoutCompletionService } from './services/paypal-checkout-comp
     PaymentMethodSetupService,
     PaymobCheckoutCompletionService,
     PaypalCheckoutCompletionService,
+    SubscriptionRepository,
   ],
   exports: [CheckoutService, ChargeResolverService, CreditTopupCheckoutService],
 })

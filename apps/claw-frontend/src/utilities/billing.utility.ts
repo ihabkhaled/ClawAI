@@ -209,7 +209,27 @@ export function isCurrentPlan(
   plan: BillingPlan,
   subscription: CurrentSubscription | null,
 ): boolean {
-  return subscription !== null && subscription.planId === plan.id;
+  return (
+    subscription !== null && subscription.planId === plan.id && !isPaidPeriodOver(subscription)
+  );
+}
+
+/** An upgrade keeps the running period, so another billing period waits until that one ends. */
+export function isIntervalSwitchBlocked(
+  subscription: CurrentSubscription | null,
+  interval: BillingInterval,
+): boolean {
+  return (
+    isSubscriptionEntitling(subscription) &&
+    subscription !== null &&
+    !isPaidPeriodOver(subscription) &&
+    subscription.billingInterval !== interval
+  );
+}
+
+/** Grace is access, not paid time: once the period has ended, plans are bought again. */
+export function isPaidPeriodOver(subscription: CurrentSubscription): boolean {
+  return new Date(subscription.currentPeriodEnd).getTime() <= Date.now();
 }
 
 /** The credit a card must show for the user's own plan; `undefined` for any other plan. */

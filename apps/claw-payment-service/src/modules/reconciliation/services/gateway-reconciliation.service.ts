@@ -88,10 +88,9 @@ export class GatewayReconciliationService {
     }
     try {
       const result = await this.readGateway(session);
-      if (!result.repairable) {
-        return await this.quarantine(runId, session, result.classification, result.providerStatus);
-      }
-      return await this.repair(runId, session, result);
+      return result.repairable
+        ? await this.repair(runId, session, result)
+        : await this.quarantine(runId, session, result.classification, result.providerStatus);
     } catch {
       this.logger.error(`reconcileOne: gateway read failed session=${session.id}`);
       return this.quarantine(
@@ -153,19 +152,10 @@ export class GatewayReconciliationService {
         correlationId: `reconcile:${runId}:${session.id}`,
       });
     } catch {
-      await this.sessions.markFailed(session.id, 'RECONCILIATION_ACTIVATION_FAILURE');
-      const gateway =
-        session.gateway === BillingGateway.PAYPAL ? BillingGateway.PAYPAL : BillingGateway.PAYMOB;
-      await this.compensation.compensate({
-        checkoutSessionId: session.id,
-        userId: session.userId,
-        gateway,
+      await this.returnUnactivated(session, {
         providerTransactionId: result.providerTransactionId,
-        providerOrderId: session.providerOrderId,
         amountMinor: result.amountMinor,
         currency: result.currency,
-        failureCode: 'RECONCILIATION_ACTIVATION_FAILURE',
-        reason: 'RECONCILIATION_ACTIVATION_FAILURE',
       });
     }
     await this.record(
@@ -182,6 +172,24 @@ export class GatewayReconciliationService {
     };
   }
 
+  private async returnUnactivated(
+    session: CheckoutSession,
+    paid: { providerTransactionId: string; amountMinor: number; currency: string },
+  ): Promise<void> {
+    await this.sessions.markFailed(session.id, 'RECONCILIATION_ACTIVATION_FAILURE');
+    const gateway =
+      session.gateway === BillingGateway.PAYPAL ? BillingGateway.PAYPAL : BillingGateway.PAYMOB;
+    await this.compensation.compensate({
+      checkoutSessionId: session.id,
+      userId: session.userId,
+      gateway,
+      providerOrderId: session.providerOrderId,
+      ...paid,
+      failureCode: 'RECONCILIATION_ACTIVATION_FAILURE',
+      reason: 'RECONCILIATION_ACTIVATION_FAILURE',
+    });
+  }
+
   private async quarantine(
     runId: string,
     session: CheckoutSession,
@@ -195,6 +203,7 @@ export class GatewayReconciliationService {
       providerStatus,
       ReconciliationResolution.QUARANTINED,
     );
+    await this.sessions.touch(session.id);
     return { repaired: false, classification, providerStatus };
   }
 

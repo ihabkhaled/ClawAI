@@ -68,6 +68,9 @@ describe('PaymentActivationService', () => {
       lifecycle as unknown as SubscriptionLifecycleService,
       creditTopups as unknown as CreditTopupLifecycleService,
       settings,
+      { findActiveByUserId: () => Promise.resolve(null) } as never,
+      {} as never,
+      { compensate: vi.fn() } as never,
     );
 
   const grantedWindowMs = async (): Promise<{ periodEndMs: number; graceMs: number }> => {
@@ -344,6 +347,9 @@ describe('PaymentActivationService — credit top-up', () => {
       lifecycle as unknown as SubscriptionLifecycleService,
       creditTopups as unknown as CreditTopupLifecycleService,
       await createLoadedSettingsReader(),
+      { findActiveByUserId: () => Promise.resolve(null) } as never,
+      {} as never,
+      { compensate: vi.fn() } as never,
     );
   });
 
@@ -427,5 +433,30 @@ describe('PaymentActivationService — credit top-up', () => {
       code: BillingErrorCode.PAYMENT_REFERENCE_MISMATCH,
     });
     expect(creditTopups.activateFromVerifiedPayment).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an unknown Paymob transaction', 'PAYMOB', null, 1],
+    ['the Paymob transaction already recorded', 'PAYMOB', { id: 'charge-1' }, 0],
+    ['a PayPal replay', 'PAYPAL', null, 0],
+  ])('on a completed checkout, %s', async (_name, gateway, known, refunds) => {
+    const compensate = vi.fn();
+    const completed = new PaymentActivationService(
+      sessions as unknown as CheckoutSessionRepository,
+      customers as unknown as BillingCustomerRepository,
+      lifecycle as unknown as SubscriptionLifecycleService,
+      creditTopups as unknown as CreditTopupLifecycleService,
+      await createLoadedSettingsReader(),
+      {} as never,
+      { findByProviderTransactionId: vi.fn().mockResolvedValue(known) } as never,
+      { compensate } as never,
+    );
+    sessions.findById.mockResolvedValue(
+      makeSession({ status: CheckoutSessionStatus.COMPLETED, gateway }),
+    );
+
+    await completed.activate(PAYMENT);
+
+    expect(compensate).toHaveBeenCalledTimes(refunds);
   });
 });

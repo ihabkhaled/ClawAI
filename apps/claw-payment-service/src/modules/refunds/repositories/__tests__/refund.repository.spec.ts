@@ -26,7 +26,13 @@ describe('RefundRepository', () => {
       findMany: vi.fn(),
       findUnique: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findUniqueOrThrow: vi.fn(),
     },
+    $queryRaw: vi.fn(),
+    $transaction: vi.fn(async (work: (client: unknown) => Promise<unknown>): Promise<unknown> =>
+      work(prisma),
+    ),
   };
   const repository = new RefundRepository(prisma as never, createSettingsReader());
   const capturedCharge = {
@@ -160,9 +166,10 @@ describe('RefundRepository', () => {
         providerAmountMinor: 10_000,
         providerCurrency: 'USD',
         capturedAt,
-        refunds: [{ amountMinor: 2_500 }],
+        refunds: [{ amountMinor: 2_500, status: RefundStatus.PENDING, automatic: false }],
       },
     ]);
+    prisma.paymentTransaction.findMany.mockResolvedValueOnce([]);
 
     await expect(repository.listRefundableCharges()).resolves.toEqual([
       {
@@ -176,6 +183,7 @@ describe('RefundRepository', () => {
         providerCurrency: 'USD',
         capturedAt,
         reservedAmounts: [2_500],
+        automaticRefund: null,
       },
     ]);
     expect(prisma.paymentTransaction.findMany).toHaveBeenCalledWith(
@@ -201,6 +209,7 @@ describe('RefundRepository', () => {
         refunds: [],
       },
     ]);
+    prisma.paymentTransaction.findMany.mockResolvedValueOnce([]);
 
     await expect(repository.listRefundableCharges()).resolves.toEqual([]);
   });
@@ -255,16 +264,17 @@ describe('RefundRepository', () => {
   });
 
   it('records provider acceptance and stable provider failure state', async () => {
-    prisma.refund.update.mockResolvedValueOnce({
+    prisma.refund.findUniqueOrThrow.mockResolvedValueOnce({
       ...refund,
       providerRefundId: 'provider-refund-1',
     });
-    await expect(repository.markProviderAccepted('refund-1', 'provider-refund-1')).resolves.toEqual(
-      expect.objectContaining({ providerRefundId: 'provider-refund-1' }),
-    );
-    expect(prisma.refund.update).toHaveBeenNthCalledWith(1, {
-      where: { id: 'refund-1' },
+    await expect(
+      repository.markProviderAccepted(prisma as never, 'refund-1', 'provider-refund-1'),
+    ).resolves.toEqual(expect.objectContaining({ providerRefundId: 'provider-refund-1' }));
+    expect(prisma.refund.updateMany).toHaveBeenNthCalledWith(1, {
+      where: { id: 'refund-1', status: { not: RefundStatus.SUCCEEDED } },
       data: {
+        status: RefundStatus.PENDING,
         providerRefundId: 'provider-refund-1',
         failureCode: null,
         nextAttemptAt: null,
@@ -272,16 +282,22 @@ describe('RefundRepository', () => {
       },
     });
 
-    prisma.refund.update.mockResolvedValueOnce({
-      ...refund,
-      status: RefundStatus.FAILED,
-      failureCode: 'PROVIDER_REJECTED',
-    });
-    await expect(repository.markFailed('refund-1', 'PROVIDER_REJECTED')).resolves.toBeUndefined();
-    expect(prisma.refund.update).toHaveBeenNthCalledWith(2, {
-      where: { id: 'refund-1' },
+    await expect(repository.markFailed('refund-1', 'PROVIDER_REJECTED')).resolves.toBe(true);
+    expect(prisma.refund.updateMany).toHaveBeenNthCalledWith(2, {
+      where: { id: 'refund-1', status: RefundStatus.PENDING, providerRefundId: null },
       data: { status: RefundStatus.FAILED, failureCode: 'PROVIDER_REJECTED' },
     });
+  });
+
+  it('writes nothing on a late failure of a refund that is already settled', async () => {
+    prisma.refund.updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(repository.markFailed('refund-1', 'PROVIDER_REJECTED')).resolves.toBe(false);
+
+    prisma.refund.findUnique.mockResolvedValueOnce({ ...refund, attempts: 11 });
+    prisma.refund.updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(repository.markAutomaticAttemptFailed('refund-1', 'GATEWAY_DOWN')).resolves.toBe(
+      'SETTLED',
+    );
   });
 
   it('hydrates the locked completion context and preserves a missing result', async () => {
@@ -367,9 +383,8 @@ describe('RefundRepository', () => {
 
     async function nextAttemptAfter(repo: RefundRepository, attempts: number): Promise<number> {
       prisma.refund.findUnique.mockResolvedValueOnce({ ...refund, attempts });
-      prisma.refund.update.mockResolvedValueOnce(refund);
       await repo.markAutomaticAttemptFailed('refund-1', 'GATEWAY_DOWN');
-      const data = prisma.refund.update.mock.calls[0]?.[0].data as { nextAttemptAt: Date };
+      const data = prisma.refund.updateMany.mock.calls[0]?.[0].data as { nextAttemptAt: Date };
       return data.nextAttemptAt.getTime() - now.getTime();
     }
 
@@ -380,17 +395,34 @@ describe('RefundRepository', () => {
       vi.clearAllMocks();
       await expect(nextAttemptAfter(repository, 6)).resolves.toBe(60_000 * 64);
       vi.clearAllMocks();
-      await expect(nextAttemptAfter(repository, 20)).resolves.toBe(60_000 * 64);
+      await expect(nextAttemptAfter(repository, 9)).resolves.toBe(60_000 * 64);
+    });
+
+    it('marks the last allowed attempt FAILED so a person takes over', async () => {
+      prisma.refund.findUnique.mockResolvedValueOnce({ ...refund, attempts: 11 });
+
+      await expect(repository.markAutomaticAttemptFailed('refund-1', 'GATEWAY_DOWN')).resolves.toBe(
+        'EXHAUSTED',
+      );
+
+      expect(prisma.refund.updateMany).toHaveBeenCalledWith({
+        where: { id: 'refund-1', status: RefundStatus.PENDING, providerRefundId: null },
+        data: {
+          status: RefundStatus.FAILED,
+          failureCode: 'AUTOMATIC_REFUND_EXHAUSTED',
+          attempts: { increment: 1 },
+          nextAttemptAt: null,
+        },
+      });
     });
 
     it('records the failure and counts the attempt', async () => {
       prisma.refund.findUnique.mockResolvedValueOnce({ ...refund, attempts: 0 });
-      prisma.refund.update.mockResolvedValueOnce(refund);
 
       await repository.markAutomaticAttemptFailed('refund-1', 'GATEWAY_DOWN');
 
-      expect(prisma.refund.update).toHaveBeenCalledWith({
-        where: { id: 'refund-1' },
+      expect(prisma.refund.updateMany).toHaveBeenCalledWith({
+        where: { id: 'refund-1', status: RefundStatus.PENDING, providerRefundId: null },
         data: {
           status: RefundStatus.PENDING,
           failureCode: 'GATEWAY_DOWN',
@@ -402,11 +434,10 @@ describe('RefundRepository', () => {
 
     it('treats a missing row as the first attempt', async () => {
       prisma.refund.findUnique.mockResolvedValueOnce(null);
-      prisma.refund.update.mockResolvedValueOnce(refund);
 
       await repository.markAutomaticAttemptFailed('refund-1', 'GATEWAY_DOWN');
 
-      const data = prisma.refund.update.mock.calls[0]?.[0].data as { nextAttemptAt: Date };
+      const data = prisma.refund.updateMany.mock.calls[0]?.[0].data as { nextAttemptAt: Date };
       expect(data.nextAttemptAt.getTime() - now.getTime()).toBe(60_000);
     });
 
@@ -440,5 +471,33 @@ describe('RefundRepository', () => {
         nextAttemptAfter(new RefundRepository(prisma as never, settings), 0),
       ).resolves.toBe(60_000);
     });
+  });
+
+  it.each([
+    ['bought a plan', { subscriptionId: 'subscription-1', type: PaymentTransactionType.CHARGE }],
+    ['bought credit', { subscriptionId: null, type: PaymentTransactionType.CREDIT_TOPUP }],
+  ])('never refunds by itself a payment that %s', async (_name, existing) => {
+    const create = vi.fn();
+    prisma.$transaction.mockImplementationOnce(async (work) =>
+      work({
+        paymentTransaction: { findUnique: vi.fn().mockResolvedValue(existing), create },
+        refund: { create },
+      }),
+    );
+
+    await expect(
+      repository.prepareAutomaticCompensation({
+        checkoutSessionId: 'session-1',
+        userId: 'user-1',
+        gateway: BillingGateway.PAYMOB,
+        providerTransactionId: 'capture-1',
+        providerOrderId: null,
+        amountMinor: 1999,
+        currency: 'USD',
+        failureCode: 'PAYMENT_NOT_VERIFIED',
+        reason: 'POST_CAPTURE_ACTIVATION_FAILURE',
+      }),
+    ).resolves.toBeNull();
+    expect(create).not.toHaveBeenCalled();
   });
 });

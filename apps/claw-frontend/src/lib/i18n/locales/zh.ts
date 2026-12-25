@@ -4906,6 +4906,8 @@ export const zh: TranslationDictionary = {
     maximum: '最大限度',
     reason: '原因',
     confirm: '发出退款',
+    automaticPending: '自动退款处理中',
+    automaticNeedsAttention: '自动退款失败：请手动退款',
     invalidAmount: '输入剩余余额中的有效金额和原因。',
     success: '要求退款。',
     failed: '无法退款。',
@@ -5679,6 +5681,11 @@ export const zh: TranslationDictionary = {
       PAYMENT_NOT_VERIFIED: '无法验证付款。您尚未被指控。',
       PAYMENT_METHOD_UNAVAILABLE: '此付款方式目前不可用。选择其他方法或稍后重试。',
       SUBSCRIPTION_NOT_FOUND: '您没有有效的订阅。',
+      REFUND_EXCEEDS_UNSPENT_CREDIT:
+        '本次额度购买最多可退款 {amount}（按支付货币）。其余已购额度已经使用。',
+      REFUND_CREDIT_BALANCE_UNAVAILABLE: '无法核实未使用的额度，因此未退款。请稍后重试。',
+      PLAN_CHANGE_INTERVAL_MISMATCH:
+        '当前已付费周期结束后，才能更改计费周期（例如从按月改为按年）。未扣取任何费用。如需现在升级，请保持目前的计费周期。',
     },
     checkout: {
       chargedExactly: '将向您收取 {amount}。',
@@ -5758,6 +5765,8 @@ export const zh: TranslationDictionary = {
       SEMIANNUAL: '每半年',
       YEARLY: '每年',
       toggleLabel: '计费周期',
+      changeAfterPeriod:
+        '当前已付费周期结束后，才能更改计费周期（例如从按月改为按年）。如需现在升级，请保持目前的计费周期。',
     },
     actions: {
       cancel: '取消订阅',

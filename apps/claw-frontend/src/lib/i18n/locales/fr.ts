@@ -5246,6 +5246,8 @@ export const fr: TranslationDictionary = {
     maximum: 'Maximum',
     reason: 'Motif',
     confirm: 'Émettre le remboursement',
+    automaticPending: 'Remboursement automatique en cours',
+    automaticNeedsAttention: 'Remboursement automatique échoué : remboursez manuellement',
     invalidAmount: 'Saisissez un montant valide dans la limite du solde restant et un motif.',
     success: 'Remboursement demandé.',
     failed: 'Impossible d’émettre le remboursement.',
@@ -6059,6 +6061,12 @@ export const fr: TranslationDictionary = {
       PAYMENT_METHOD_UNAVAILABLE:
         'Ce mode de paiement est actuellement indisponible. Choisissez-en un autre ou réessayez plus tard.',
       SUBSCRIPTION_NOT_FOUND: "Vous n'avez aucun abonnement actif.",
+      REFUND_EXCEEDS_UNSPENT_CREDIT:
+        'Au maximum {amount} de cet achat de crédit peuvent être remboursés, dans la devise du paiement. Le reste du crédit acheté a été utilisé.',
+      REFUND_CREDIT_BALANCE_UNAVAILABLE:
+        "Le crédit non utilisé n'a pas pu être vérifié, rien n'a donc été remboursé. Réessayez dans un instant.",
+      PLAN_CHANGE_INTERVAL_MISMATCH:
+        'Vous pourrez changer de période de facturation, par exemple passer du mensuel à l’annuel, à la fin de votre période payée. Rien n’a été débité. Pour changer d’offre maintenant, gardez la période actuelle.',
     },
     checkout: {
       chargedExactly: 'Vous serez débité de {amount}.',
@@ -6147,6 +6155,8 @@ export const fr: TranslationDictionary = {
       SEMIANNUAL: 'Semestriel',
       YEARLY: 'Annuel',
       toggleLabel: 'Période de facturation',
+      changeAfterPeriod:
+        'Vous pourrez changer de période de facturation, par exemple passer du mensuel à l’annuel, à la fin de votre période payée. Pour changer d’offre maintenant, gardez la période actuelle.',
     },
     actions: {
       cancel: 'Résilier l’abonnement',

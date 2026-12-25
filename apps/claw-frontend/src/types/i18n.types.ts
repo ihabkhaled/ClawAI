@@ -4850,6 +4850,8 @@ export type TranslationDictionary = {
     maximum: string;
     reason: string;
     confirm: string;
+    automaticPending: string;
+    automaticNeedsAttention: string;
     invalidAmount: string;
     success: string;
     failed: string;
@@ -5745,6 +5747,9 @@ export type TranslationDictionary = {
       PAYMENT_NOT_VERIFIED: string;
       PAYMENT_METHOD_UNAVAILABLE: string;
       SUBSCRIPTION_NOT_FOUND: string;
+      REFUND_EXCEEDS_UNSPENT_CREDIT: string;
+      REFUND_CREDIT_BALANCE_UNAVAILABLE: string;
+      PLAN_CHANGE_INTERVAL_MISMATCH: string;
     };
     checkout: {
       chargedExactly: string;
@@ -5826,6 +5831,7 @@ export type TranslationDictionary = {
       SEMIANNUAL: string;
       YEARLY: string;
       toggleLabel: string;
+      changeAfterPeriod: string;
     };
     actions: {
       cancel: string;

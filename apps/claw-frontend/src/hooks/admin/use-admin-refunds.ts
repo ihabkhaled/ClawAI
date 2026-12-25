@@ -6,6 +6,7 @@ import { refundsRepository } from '@/repositories/admin/refunds.repository';
 import { queryKeys } from '@/repositories/shared/query-keys';
 import type { CreateAdminRefundRequest, UseAdminRefundsPageResult } from '@/types';
 import { showToast } from '@/utilities';
+import { resolveBillingErrorMessage } from '@/utilities/billing-error.utility';
 
 export function useAdminRefunds(): UseAdminRefundsPageResult {
   const { t } = useTranslation();
@@ -29,6 +30,12 @@ export function useAdminRefunds(): UseAdminRefundsPageResult {
     },
     onError: (error: Error) => {
       setMutationError(error);
+      // A refusal with its own sentence (and highest amount) is shown as that sentence.
+      const refusal = resolveBillingErrorMessage(error, t, '');
+      if (refusal) {
+        showToast.error({ description: refusal });
+        return;
+      }
       showToast.apiError(error, t('adminRefunds.failed'));
     },
     onSettled: () => setPendingId(null),

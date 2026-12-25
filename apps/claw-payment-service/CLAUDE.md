@@ -71,6 +71,21 @@ masked metadata (brand, last4, expiry month/year).
 Tokenization existing does **not** make ClawAI PCI compliant. See
 `docs/03-architecture/billing-threat-model.md` for the real obligations.
 
+## One paid subscription at a time (2026-12-25)
+
+Never take money the database will refuse to turn into a plan. `CheckoutService.start` and the PayPal pre-capture step refuse
+while `holdsPaidTime` (`billing/utilities/paid-time.utility.ts`) is true; a row whose paid time is over is replaced inside the
+activation transaction. A capture that cannot be activated is written down (`recordRefusedCapture`) and never silently dropped.
+A new payment path must do the same. No checkout-session status write may leave `COMPLETED`; activation claims it first
+(`claimSessionCompletion`). Superseding a subscription clears its scheduled change, and a later refund of the replaced row must
+not revoke the user. Automatic refunds stop at `payment.automaticRefundMaxAttempts`. Race proof:
+`second-purchase.postgres.spec.ts` and `refund-races.postgres.spec.ts` (`PAYMENT_RACE_PG_URL`, throwaway database only).
+Refund status writes are conditional: never write by id alone after a gateway call. A new charge type that can be refunded
+needs the `enforce_refund_balance` trigger updated too.
+A hand refund of a top-up is capped at unspent bought credit (`TopupRefundCapService`, owner 2026-12-25); gateway answers and
+events take the charge row lock. Subscription events carry `paidPeriodStart` / `paidPeriodEnd` (row period, no grace).
+Grace is not paid time: only a future `current_period_end` (or a live gateway subscription) refuses a new purchase. Detail: `docs/04-backend/service-guide-payment.md`.
+
 ## Gateway adapters
 
 `PaypalAdapter` and `PaymobAdapter` are the **only** files permitted to make

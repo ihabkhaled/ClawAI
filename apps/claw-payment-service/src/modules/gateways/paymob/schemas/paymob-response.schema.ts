@@ -23,6 +23,8 @@ export const paymobTransactionSchema = z.object({
   success: z.boolean(),
   pending: z.boolean().optional(),
   is_refunded: z.boolean().optional(),
+  is_refund: z.boolean().optional(),
+  is_void: z.boolean().optional(),
   is_voided: z.boolean().optional(),
   error_occured: z.boolean().optional(),
   amount_cents: z.union([z.string(), z.number()]),

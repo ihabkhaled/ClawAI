@@ -1,4 +1,4 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { BillingGateway, CheckoutSessionStatus } from '@claw/shared-types';
 
 import {
@@ -55,6 +55,7 @@ function checkout(id: string, overrides: Partial<CheckoutSession> = {}): Checkou
 describe('GatewayReconciliationService', () => {
   let sessions: {
     countExpiredPending: Mock;
+    touch: Mock;
     listExpiredPending: Mock;
     markFailed: Mock;
   };
@@ -68,6 +69,7 @@ describe('GatewayReconciliationService', () => {
   beforeEach(() => {
     sessions = {
       countExpiredPending: vi.fn().mockResolvedValue(1),
+      touch: vi.fn(),
       listExpiredPending: vi.fn().mockResolvedValue([checkout('checkout-1')]),
       markFailed: vi.fn(),
     };
@@ -149,6 +151,8 @@ describe('GatewayReconciliationService', () => {
 
     expect(result).toMatchObject({ repairedCount: 0, quarantinedCount: 1 });
     expect(activation.activate).not.toHaveBeenCalled();
+    // Moved to the back of the queue, so it cannot keep newer paid checkouts from being read.
+    expect(sessions.touch).toHaveBeenCalledWith('checkout-1');
     expect(reconciliation.recordFinding).toHaveBeenCalledWith(
       expect.objectContaining({
         classification: ReconciliationClassification.GATEWAY_UNAVAILABLE,

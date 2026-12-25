@@ -19,6 +19,7 @@ import {
   parseMajorAmountToMinor,
   formatQuotaLimit,
   isCurrentPlan,
+  isIntervalSwitchBlocked,
   isSubscriptionEntitling,
   parseBillingGateway,
   readCheckoutInterval,
@@ -288,7 +289,7 @@ describe('isCurrentPlan / isSubscriptionEntitling', () => {
     currency: 'USD',
     amountMinor: 1000,
     currentPeriodStart: '2026-07-01T00:00:00.000Z',
-    currentPeriodEnd: '2026-08-01T00:00:00.000Z',
+    currentPeriodEnd: '2099-08-01T00:00:00.000Z',
     cancelAtPeriodEnd: false,
     gracePeriodEndsAt: null,
     scheduledPlanSlug: null,
@@ -298,6 +299,19 @@ describe('isCurrentPlan / isSubscriptionEntitling', () => {
   it('matches on plan id', () => {
     expect(isCurrentPlan(makePlan(), subscription)).toBe(true);
     expect(isCurrentPlan(makePlan({ id: 'other' }), subscription)).toBe(false);
+  });
+
+  it('offers the plan again once its paid period has ended, grace or not', () => {
+    const ended = { ...subscription, currentPeriodEnd: '2026-01-01T00:00:00.000Z' };
+    expect(isCurrentPlan(makePlan(), ended)).toBe(false);
+  });
+
+  it('blocks another billing period only while paid time is running', () => {
+    const ended = { ...subscription, currentPeriodEnd: '2026-01-01T00:00:00.000Z' };
+    expect(isIntervalSwitchBlocked(subscription, BillingInterval.YEARLY)).toBe(true);
+    expect(isIntervalSwitchBlocked(subscription, BillingInterval.MONTHLY)).toBe(false);
+    expect(isIntervalSwitchBlocked(ended, BillingInterval.YEARLY)).toBe(false);
+    expect(isIntervalSwitchBlocked(null, BillingInterval.YEARLY)).toBe(false);
   });
 
   it('treats no subscription as no current plan', () => {

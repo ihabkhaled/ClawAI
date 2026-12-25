@@ -48,13 +48,22 @@ describe('RefundCompletionService', () => {
     entitlementValidUntil: new Date('2026-08-27T00:00:00.000Z'),
   };
   const tx = {
-    subscription: { update: vi.fn() },
+    subscription: { update: vi.fn(), findUnique: vi.fn().mockResolvedValue(null) },
   };
   const prisma = {
     $transaction: vi.fn(async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx)),
   };
   const repository = {
     findForCompletion: vi.fn(),
+    lockChargeOfRefund: vi.fn(),
+    findById: vi.fn(),
+    findByProviderRefundId: vi.fn(),
+    findUnaccepted: vi.fn(),
+    findCapturedCharge: vi.fn(),
+    listReservedAmounts: vi.fn(),
+    markProviderAccepted: vi.fn(),
+    moveAnswer: vi.fn(),
+    reserve: vi.fn(),
     markSucceeded: vi.fn(),
     sumSucceededAmount: vi.fn(),
   };
@@ -262,5 +271,63 @@ describe('RefundCompletionService', () => {
     expect(repository.sumSucceededAmount).not.toHaveBeenCalled();
     expect(tx.subscription.update).not.toHaveBeenCalled();
     expect(outbox.enqueue).not.toHaveBeenCalled();
+  });
+  describe('recordAnswer', () => {
+    const own = { ...refund, amountMinor: 4_000, providerRefundId: null };
+    const holder = { ...own, id: 'refund-2', status: RefundStatus.SUCCEEDED };
+
+    beforeEach(() => {
+      repository.findById.mockResolvedValue(own);
+      repository.findByProviderRefundId.mockResolvedValue(null);
+      repository.findUnaccepted.mockResolvedValue(null);
+      repository.findCapturedCharge.mockResolvedValue(charge);
+      repository.listReservedAmounts.mockResolvedValue([]);
+      repository.reserve.mockResolvedValue({ ...own, id: 'refund-3' });
+    });
+
+    it('saves the id on its own row under the charge lock', async () => {
+      await service.recordAnswer('refund-1', 'gw-1');
+
+      expect(repository.lockChargeOfRefund).toHaveBeenCalledWith(tx, 'refund-1');
+      expect(repository.markProviderAccepted).toHaveBeenCalledWith(tx, 'refund-1', 'gw-1');
+    });
+
+    it('takes the result back from the equal refund an event closed with our id', async () => {
+      repository.findByProviderRefundId.mockResolvedValueOnce(holder);
+
+      await service.recordAnswer('refund-1', 'gw-1');
+
+      expect(repository.moveAnswer).toHaveBeenCalledWith(tx, holder, own);
+      expect(repository.markProviderAccepted).not.toHaveBeenCalled();
+    });
+
+    it('leaves an id recorded on a row the gateway event created', async () => {
+      const reported = { ...holder, requestedByUserId: 'provider:PAYPAL' };
+      repository.findByProviderRefundId.mockResolvedValueOnce(reported);
+
+      await expect(service.recordAnswer('refund-1', 'gw-1')).resolves.toBe(reported);
+      expect(repository.moveAnswer).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['the equal refund still waiting', { ...own, id: 'refund-9' }, 'refund-9'],
+      ['a new row', null, 'refund-3'],
+    ])('gives a second refund to %s when another closed our row', async (_name, twin, id) => {
+      repository.findById.mockResolvedValue({ ...holder, id: 'refund-1', providerRefundId: 'x' });
+      repository.findUnaccepted.mockResolvedValueOnce(twin);
+
+      await service.recordAnswer('refund-1', 'gw-1');
+
+      expect(repository.markProviderAccepted).toHaveBeenCalledWith(tx, id, 'gw-1');
+    });
+
+    it('records nothing when no balance is left for a second refund', async () => {
+      const closed = { ...holder, id: 'refund-1', providerRefundId: 'x' };
+      repository.findById.mockResolvedValue(closed);
+      repository.listReservedAmounts.mockResolvedValueOnce([charge.amountMinor]);
+
+      await expect(service.recordAnswer('refund-1', 'gw-1')).resolves.toBe(closed);
+      expect(repository.reserve).not.toHaveBeenCalled();
+    });
   });
 });

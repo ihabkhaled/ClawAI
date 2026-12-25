@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { ApiClientError } from '@/services/shared/api-client';
 import { resolveBillingErrorMessage } from '@/utilities/billing-error.utility';
@@ -12,6 +12,7 @@ describe('resolveBillingErrorMessage', () => {
     'PAYMENT_NOT_VERIFIED',
     'PAYMENT_METHOD_UNAVAILABLE',
     'SUBSCRIPTION_NOT_FOUND',
+    'PLAN_CHANGE_INTERVAL_MISMATCH',
   ])('translates the public billing code %s', (code) => {
     const error = new ApiClientError({
       status: 400,
@@ -32,5 +33,23 @@ describe('resolveBillingErrorMessage', () => {
     });
 
     expect(resolveBillingErrorMessage(error, t, 'fallback')).toBe('fallback');
+  });
+});
+
+describe('refunds of bought credit', () => {
+  it('names the highest amount that can still be refunded', () => {
+    const t = vi.fn((key: string) => key);
+    const error = new ApiClientError({
+      message: 'x',
+      status: 409,
+      code: 'REFUND_EXCEEDS_UNSPENT_CREDIT',
+      max: 399,
+    });
+
+    resolveBillingErrorMessage(error, t, 'fallback');
+
+    expect(t).toHaveBeenCalledWith('billing.errors.REFUND_EXCEEDS_UNSPENT_CREDIT', {
+      amount: '3.99',
+    });
   });
 });

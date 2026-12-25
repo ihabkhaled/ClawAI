@@ -1,17 +1,13 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { CurrentUser } from '@claw/shared-auth';
 import { RequirePermissions } from '@claw/shared-entitlements';
-import {
-  type AuthenticatedUser,
-  Permission,
-  type RefundableTransactionView,
-  type RefundView,
-} from '@claw/shared-types';
+import { type AuthenticatedUser, Permission, type RefundView } from '@claw/shared-types';
 
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
 import { type CreateRefundDto, createRefundSchema } from '../dto/refund.dto';
 import { RefundManager } from '../managers/refund.manager';
 import { RefundQueryService } from '../services/refund-query.service';
+import { type AdminRefundableTransaction } from '../types/refund.types';
 
 @Controller('admin/billing/refunds')
 @RequirePermissions(Permission.ADMIN_PLANS_MANAGE)
@@ -22,7 +18,7 @@ export class RefundController {
   ) {}
 
   @Get('refundable-transactions')
-  async listRefundableTransactions(): Promise<RefundableTransactionView[]> {
+  async listRefundableTransactions(): Promise<AdminRefundableTransaction[]> {
     return this.queries.listRefundableTransactions();
   }
 

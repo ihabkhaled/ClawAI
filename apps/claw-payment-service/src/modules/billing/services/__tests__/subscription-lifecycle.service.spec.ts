@@ -271,7 +271,10 @@ describe('SubscriptionLifecycleService paid plan change activation', () => {
       findUnique: vi.fn().mockResolvedValue(source),
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     };
-    const checkoutSession = { update: vi.fn() };
+    const checkoutSession = {
+      update: vi.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+    };
     const prorationQuote = {
       findUnique: vi.fn().mockResolvedValue({
         id: 'quote-1',

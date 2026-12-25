@@ -16,6 +16,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { Textarea } from '@/components/ui/textarea';
+import { AUTOMATIC_REFUND_STATE_LABEL_KEYS } from '@/constants/admin-refunds.constants';
 import type { RefundTransactionCardProps } from '@/types';
 import { formatMinorAmount, parseMajorAmountToMinor } from '@/utilities';
 
@@ -70,6 +71,11 @@ export function RefundTransactionCard({
               <span className="border-border rounded-full border px-2 py-0.5 text-xs">
                 {transaction.gateway}
               </span>
+              {transaction.automaticRefund === null ? null : (
+                <span className="border-destructive text-destructive rounded-full border px-2 py-0.5 text-xs">
+                  {t(AUTOMATIC_REFUND_STATE_LABEL_KEYS[transaction.automaticRefund])}
+                </span>
+              )}
             </div>
             <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
               <div>
@@ -98,7 +104,11 @@ export function RefundTransactionCard({
               {t('adminRefunds.capturedOn')}: {new Date(transaction.capturedAt).toLocaleString()}
             </p>
           </div>
-          <Button type="button" onClick={openDialog} disabled={isPending}>
+          <Button
+            type="button"
+            onClick={openDialog}
+            disabled={isPending || transaction.remainingAmountMinor === 0}
+          >
             {isPending ? t('adminRefunds.refunding') : t('adminRefunds.refundAction')}
           </Button>
         </CardContent>

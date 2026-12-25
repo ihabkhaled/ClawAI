@@ -1,21 +1,23 @@
 import { Injectable } from '@nestjs/common';
-import { type RefundableTransactionView } from '@claw/shared-types';
 
+import { AutomaticRefundState } from '../enums/automatic-refund-state.enum';
 import { RefundRepository } from '../repositories/refund.repository';
+import { type AdminRefundableTransaction } from '../types/refund.types';
 import { calculateRemainingRefundableMinor } from '../utilities/refund-balance.utility';
 
 @Injectable()
 export class RefundQueryService {
   constructor(private readonly refunds: RefundRepository) {}
 
-  async listRefundableTransactions(): Promise<RefundableTransactionView[]> {
+  async listRefundableTransactions(): Promise<AdminRefundableTransaction[]> {
     const charges = await this.refunds.listRefundableCharges();
     return charges.flatMap((charge) => {
       const remainingAmountMinor = calculateRemainingRefundableMinor(
         charge.amountMinor,
         charge.reservedAmounts,
       );
-      if (remainingAmountMinor === 0) {
+      // Nothing left to return, unless our own refund of it is still on its way.
+      if (remainingAmountMinor === 0 && charge.automaticRefund !== AutomaticRefundState.PENDING) {
         return [];
       }
       return [
@@ -28,6 +30,7 @@ export class RefundQueryService {
           remainingAmountMinor,
           currency: charge.currency,
           capturedAt: charge.capturedAt.toISOString(),
+          automaticRefund: charge.automaticRefund,
         },
       ];
     });

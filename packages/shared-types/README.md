@@ -224,3 +224,10 @@ starts no image or file maker. Absent means false, so an older publisher changes
 `InternalSubscriptionStatus` (2026-12-25): `cancelAtPeriodEnd` (the customer cancelled), `currentPeriodEnd` (the paid
 end, without grace) and `gatewayRenews` (the gateway may still collect).
 `PaygSurface.RESEARCH`: one web search or page read, held from bought credit only past the monthly money limit.
+
+## Hand refunds of bought credit (2026-12-25)
+
+`BillingErrorCode.REFUND_EXCEEDS_UNSPENT_CREDIT` (the refusal carries `max`, in the payment's minor units) and
+`REFUND_CREDIT_BALANCE_UNAVAILABLE` (nothing is refunded when the balance cannot be read).
+
+`BillingErrorCode.PLAN_CHANGE_INTERVAL_MISMATCH`: an upgrade asked for a different billing period than the running one.

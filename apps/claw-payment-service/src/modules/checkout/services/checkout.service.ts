@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { CachedSettingsReader } from '@claw/shared-settings';
 import {
@@ -16,9 +16,11 @@ import {
   isSubscriptionCheckoutSession,
   type SubscriptionCheckoutSession,
 } from '../../billing/utilities/checkout-session-purpose.utility';
+import { holdsPaidTime } from '../../billing/utilities/paid-time.utility';
 import { PaymobAdapter } from '../../gateways/paymob/paymob.adapter';
 import { PaypalAdapter } from '../../gateways/paypal/paypal.adapter';
 import { GatewayRuntimeConfigService } from '../../gateway-config/services/gateway-runtime-config.service';
+import { SubscriptionRepository } from '../../subscriptions/repositories/subscription.repository';
 import {
   CHECKOUT_CANCEL_PATH,
   CHECKOUT_DESCRIPTION_PREFIX,
@@ -55,6 +57,7 @@ export class CheckoutService {
     private readonly paymob: PaymobAdapter,
     private readonly runtimeConfig: GatewayRuntimeConfigService,
     private readonly settings: CachedSettingsReader,
+    private readonly subscriptions: SubscriptionRepository,
   ) {}
 
   async start(input: StartCheckoutInput): Promise<CheckoutSessionView> {
@@ -71,6 +74,8 @@ export class CheckoutService {
       return toCheckoutSessionView(existing);
     }
 
+    // Refused before any order exists: activation would be rejected AFTER the money was taken.
+    await this.assertNoPaidTimeLeft(input.userId);
     const charge = await this.charges.resolve(input.planId, input.billingInterval, input.gateway);
     const session = await this.createSession(input, charge);
 
@@ -144,6 +149,15 @@ export class CheckoutService {
       throw new BillingException(BillingErrorCode.CHECKOUT_SESSION_NOT_FOUND);
     }
     return toCheckoutSessionView(session);
+  }
+
+  // A plan change is the way up while time is left, and `startPlanChange` never comes here.
+  private async assertNoPaidTimeLeft(userId: string): Promise<void> {
+    const holder = await this.subscriptions.findActiveByUserId(userId);
+    if (holder !== null && holdsPaidTime(holder, Date.now())) {
+      this.logger.warn(`start: refused, subscription=${holder.id} still has paid time`);
+      throw new BillingException(BillingErrorCode.SUBSCRIPTION_ALREADY_ACTIVE, HttpStatus.CONFLICT);
+    }
   }
 
   private async createSession(
