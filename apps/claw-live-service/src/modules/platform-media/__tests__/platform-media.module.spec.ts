@@ -113,12 +113,12 @@ describe('PlatformMediaModule with its stored settings (a real Nest app)', () =>
   const deliver = (headers = { authorization: `Service ${TOKEN}` }) =>
     send('POST', '/internal/platform-media/deliver', DELIVERY, headers);
 
-  it('seeds the switch ON and lists the twelve settings', async () => {
+  it('seeds the switch ON and lists its twelve settings and the four of the cost records', async () => {
     expect(prisma.settings.get(ENABLED)?.value).toBe('true');
     const { status, body } = await send('GET', SETTINGS);
     expect(status).toBe(200);
     expect(body['scope']).toBe('platform-media');
-    expect(body['items']).toHaveLength(12);
+    expect(body['items']).toHaveLength(16);
   });
 
   it('refuses a caller without the service token', async () => {

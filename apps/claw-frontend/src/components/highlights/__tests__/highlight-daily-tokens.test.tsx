@@ -201,6 +201,16 @@ describe('the monthly usage limit is never called tokens (REQ-QUOTA-001)', () =>
     expect(planUsage).not.toMatch(/token/iu);
   });
 
+  it('says the same for the refusal a new job or a picked clip gets', () => {
+    expect(
+      highlightRequestErrorMessage(
+        { code: 'PROVIDER_COST_BUDGET_EXCEEDED' },
+        englishT,
+        'highlights.errors.unknown',
+      ),
+    ).toBe(planUsage);
+  });
+
   it.each([HighlightPauseReason.TOKENS, HighlightPauseReason.CREDITS])(
     'says it on a job paused on %s, with the plans and no credit offer',
     (reason) => {

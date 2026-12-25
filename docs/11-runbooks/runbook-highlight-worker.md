@@ -760,3 +760,18 @@ later). With the order fixed the log says `Clamd successfully notified about the
 The wait gives up after 330 s (`CLAMD_WAIT_SECONDS`: the 180 s start period plus five retries), and at once when `clamd`
 exits; either way the container exits and the restart policy starts it again. Check:
 `docker logs claw-highlight-clamav | grep -E 'notified|NotifyClamd|correctly reloaded'`.
+
+## Highlight costs and the plan money limit (API side)
+
+live-service sends finished jobs' vendor costs to auth (see the
+[service guide](../04-backend/service-guide-live.md)). Log lines carry ids only (`costId`, `jobId`).
+
+| Log line                                | Meaning                          | Action                                                               |
+| --------------------------------------- | -------------------------------- | -------------------------------------------------------------------- |
+| `platform cost unknown, not sent`       | a call with no final cost        | check the provider's bill if these are many                          |
+| `platform cost refused code=...`        | auth will never take this row    | `PLATFORM_COST_CONFLICT` or `VALIDATION_FAILED` is a fault to report |
+| `platform cost kept httpStatus=401`     | the inter-service token is wrong | make auth and live read the same `INTER_SERVICE_AUTH_TOKEN`          |
+| `platform cost kept httpStatus=404/5xx` | auth is away or older            | deploy or restore auth; rows are sent again by themselves            |
+
+A row waiting: `platform_record_due = true`. A row not sent: its `platform_record_skip`. Do not set rows back to due by
+hand unless auth never received them (a repeat of the same request id is harmless).

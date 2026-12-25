@@ -71,7 +71,9 @@ export function highlightRequestErrorMessage(
   const code = highlightErrorCodeOf(error);
   const isKnown =
     code !== null &&
-    (FEATURE_ERROR_MESSAGE_KEYS.has(code) || Object.hasOwn(HIGHLIGHT_ERROR_MESSAGES, code));
+    (FEATURE_ERROR_MESSAGE_KEYS.has(code) ||
+      HIGHLIGHT_SHARED_ERROR_MESSAGE_KEYS.has(code) ||
+      Object.hasOwn(HIGHLIGHT_ERROR_MESSAGES, code));
   if (!isKnown) {
     return t(fallbackKey);
   }

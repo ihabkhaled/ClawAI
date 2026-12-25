@@ -179,6 +179,8 @@ How OpenRouter's public list (`/api/v1/models?output_modalities=all`, `/api/v1/v
 | Every other Highlight platform call                                 | Nothing of its own (the platform pays)                                 | `highlight_provider_costs`, per job                                        |
 | Speech answers nobody could use, or never delivered                 | Nothing                                                                | the caller's table above, or file-service `transcription_platform_costs`   |
 
-None of these tables reaches auth-service, so none counts toward a plan's monthly money limit. With
-`payg.credit.enabled` off, a fixed-price reserve answers `METERING_DISABLED`: no row and no limit check in auth.
-Open: auth has no way to record a platform-paid cost without debiting the user once the switch is on.
+Since 2026-12-25 (not deployed) the cost of a finished Highlight job is sent to auth and counts toward the user's
+monthly money limit, less the part the job's credit debits paid, unless it failed through our fault, or the row is a successful
+platform pick or has no known cost. New jobs and Live sessions ask auth whether they may start. The platform's daily budget
+bounds Live's run costs; a known open point about them is tracked internally. Details:
+[service guide](../04-backend/service-guide-live.md).

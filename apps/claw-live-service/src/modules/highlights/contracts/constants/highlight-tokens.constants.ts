@@ -71,3 +71,4 @@ export const HIGHLIGHT_PLATFORM_CHARGE_PORT = Symbol('HIGHLIGHT_PLATFORM_CHARGE_
 export const HIGHLIGHT_PULL_MEDIA_PORT = Symbol('HIGHLIGHT_PULL_MEDIA_PORT');
 /** tiktok: HighlightTiktokPort (optional dependency of clip and job delete, job and user purge). */
 export const HIGHLIGHT_TIKTOK_PORT = Symbol('HIGHLIGHT_TIKTOK_PORT');
+export const HIGHLIGHT_START_GATE_PORT = Symbol('HIGHLIGHT_START_GATE_PORT');

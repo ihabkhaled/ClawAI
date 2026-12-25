@@ -65,6 +65,7 @@ function setup(
       switchRun: vi.fn(),
       findStreamCapability: vi.fn().mockResolvedValue(capability),
       createWithinLimit: vi.fn(),
+      isStillWatching: vi.fn().mockResolvedValue(false),
     },
     admission: {
       limitReached: vi.fn(),
@@ -72,6 +73,7 @@ function setup(
       assertAttestation: vi.fn(),
       assertLimits: vi.fn(),
       assertCapacity: vi.fn(),
+      assertMayStart: vi.fn(),
     },
     heartbeats: { beat: vi.fn().mockResolvedValue({ state: LiveSessionState.ACTIVE }) },
     presence: { touch: vi.fn(), remove: vi.fn() },
@@ -122,6 +124,25 @@ const body = {
 };
 
 describe('LiveSessionsService', () => {
+  it('asks the money limit once for a new watch', async () => {
+    const { service, admission, sessions } = setup();
+    await service.create('u1', body);
+    expect(sessions.isStillWatching).toHaveBeenCalledWith('u1', 'stream1', expect.any(Date));
+    expect(admission.assertMayStart).toHaveBeenCalledWith('u1');
+  });
+
+  it('never asks again when a running watch is reloaded', async () => {
+    const { service, admission, sessions } = setup();
+    sessions.isStillWatching.mockResolvedValue(true);
+    admission.assertMayStart.mockRejectedValue(new Error('limit reached'));
+    await expect(service.create('u1', body)).resolves.toMatchObject({
+      sessionId: 'sess1',
+    });
+    expect(admission.assertMayStart).not.toHaveBeenCalled();
+    const since = sessions.isStillWatching.mock.calls[0]?.[2] as Date;
+    expect(Date.now() - since.getTime()).toBeLessThan(31_000);
+  });
+
   it('resolve never echoes the (possibly private) URL', async () => {
     const { service } = setup();
     const view = await service.resolve('https://x/live.m3u8?token=secret', 'u1');

@@ -20,11 +20,14 @@ function setup() {
   const sessions = { countOpen: vi.fn().mockResolvedValue(0) };
   const presence = { countHourlyStart: vi.fn().mockResolvedValue(1) };
   const coordinator = { admissionRefusal: vi.fn().mockResolvedValue(null) };
+  const startGate = { assertMayStart: vi.fn().mockResolvedValue(undefined) };
   return {
+    startGate,
     manager: new LiveSessionAdmissionManager(
       sessions as never,
       presence as never,
       coordinator as never,
+      startGate as never,
     ),
     sessions,
     presence,
@@ -95,5 +98,15 @@ describe('LiveSessionAdmissionManager', () => {
     expect(error.getResponse().errorCode).toBe(LiveErrorCode.CAPACITY);
     coordinator.admissionRefusal.mockResolvedValue(null);
     await expect(manager.assertCapacity()).resolves.toBeUndefined();
+  });
+});
+
+describe('the plan money limit', () => {
+  it('asks the start gate for the user and passes its refusal on', async () => {
+    const world = setup();
+    await world.manager.assertMayStart('u1');
+    expect(world.startGate.assertMayStart).toHaveBeenCalledWith('u1');
+    world.startGate.assertMayStart.mockRejectedValue(new Error('limit'));
+    await expect(world.manager.assertMayStart('u1')).rejects.toThrow('limit');
   });
 });

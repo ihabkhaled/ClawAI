@@ -31,6 +31,7 @@ import {
   HIGHLIGHT_PUBLICATION_PORT,
   HIGHLIGHT_SOURCE_PROBE_PORT,
   HIGHLIGHT_STAGE_REGISTRY,
+  HIGHLIGHT_START_GATE_PORT,
   HIGHLIGHT_TIKTOK_PORT,
   HIGHLIGHT_TOKEN_METER_PORT,
   HIGHLIGHT_UPLOAD_PORT,
@@ -103,6 +104,9 @@ export class HighlightWorld {
   /** The token windows auth reports per user; a user not listed answers none (ADR-257). */
   readonly quotas = new Map<string, unknown>();
   /** The token meter's one call the control routes make: giving back a deleted job's holds. */
+  readonly startGate = {
+    assertMayStart: vi.fn<(userId: string) => Promise<void>>(() => Promise.resolve()),
+  };
   readonly tokenMeter = { releaseForJob: vi.fn((): Promise<number> => Promise.resolve(0)) };
   /** The upload package: no job has an uploaded file unless a spec says so. */
   readonly uploads = {
@@ -185,6 +189,7 @@ export class HighlightWorld {
       { provide: HIGHLIGHT_EVENT_PORT, useValue: this.ports.events },
       { provide: HIGHLIGHT_STAGE_REGISTRY, useValue: this.ports.registry },
       { provide: HIGHLIGHT_TOKEN_METER_PORT, useValue: this.tokenMeter },
+      { provide: HIGHLIGHT_START_GATE_PORT, useValue: this.startGate },
       { provide: HIGHLIGHT_UPLOAD_PORT, useValue: this.uploads },
     ];
   }

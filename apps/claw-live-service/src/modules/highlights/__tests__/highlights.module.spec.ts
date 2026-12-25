@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { HighlightAdminModule } from '../admin/highlight-admin.module';
 import { HighlightAnalysisModule } from '../analysis/highlight-analysis.module';
 import { HighlightBillingModule } from '../billing/highlight-billing.module';
+import { HighlightCostRecordModule } from '../billing/highlight-cost-record.module';
 import { HighlightCopyModule } from '../copy/highlight-copy.module';
 import { HighlightDeliveryModule } from '../delivery/highlight-delivery.module';
 import { HighlightEngineModule } from '../engine/highlight-engine.module';
@@ -34,6 +35,7 @@ const SUB_MODULES = [
   HighlightAdminModule,
   HighlightRetentionModule,
   HighlightBillingModule,
+  HighlightCostRecordModule,
   HighlightModelsModule,
   HighlightTokensModule,
   HighlightMediaModule,
@@ -58,7 +60,8 @@ describe('HighlightsModule', () => {
   });
 
   it('makes every sub-module global, so a port needs no import between modules', () => {
-    for (const module of SUB_MODULES) {
+    // The cost-record sweep provides no port.
+    for (const module of SUB_MODULES.filter((entry) => entry !== HighlightCostRecordModule)) {
       expect(Reflect.getMetadata('__module:global__', module)).toBe(true);
     }
   });

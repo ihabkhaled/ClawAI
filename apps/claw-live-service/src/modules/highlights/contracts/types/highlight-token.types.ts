@@ -48,3 +48,9 @@ export type HighlightTokenUsage = {
   provider: string;
   model: string;
 };
+
+/** What the start gates read of a caller. */
+export type HighlightTokenCaller = {
+  isAdmin: boolean;
+  tokenQuota: HighlightTokenQuota | null;
+};

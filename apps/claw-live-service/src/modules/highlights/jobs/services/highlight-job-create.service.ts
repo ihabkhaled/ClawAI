@@ -1,8 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { HighlightErrorCode, type HighlightJobDetail } from '@claw/shared-types';
 
+import { HIGHLIGHT_START_GATE_PORT } from '../../contracts/constants/highlight-tokens.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
-import { highlightTokenGateError } from '../../contracts/utilities/highlight-token-room.utility';
+import type { HighlightStartGatePort } from '../../contracts/ports/highlight-start-gate.port';
+import { highlightTokenRoomError } from '../../contracts/utilities/highlight-token-room.utility';
 import { HIGHLIGHT_IDEMPOTENCY_KEY_PATTERN } from '../constants/highlight-job.constants';
 import { HighlightAdmissionKind } from '../enums/highlight-admission-kind.enum';
 import { HighlightJobRepository } from '../repositories/highlight-job.repository';
@@ -46,6 +48,10 @@ export class HighlightJobCreateService {
     private readonly rights: HighlightRightsService,
     private readonly jobs: HighlightJobRepository,
     private readonly views: HighlightJobViewService,
+    // Optional only so the control modules boot alone; without it no job is created.
+    @Optional()
+    @Inject(HIGHLIGHT_START_GATE_PORT)
+    private readonly startGate?: HighlightStartGatePort,
   ) {}
 
   async create(command: HighlightCreateCommand): Promise<HighlightJobDetail> {
@@ -64,6 +70,11 @@ export class HighlightJobCreateService {
           caller.policy.config,
         ),
     );
+    // Last, before the job exists and so before its first vendor call (never asked again).
+    if (this.startGate === undefined) {
+      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_BILLING_UNAVAILABLE);
+    }
+    await this.startGate.assertMayStart(command.userId);
     const result = await this.admit(command, caller, quote, { idempotencyKey, requestHash });
     if (result.kind === HighlightAdmissionKind.REFUSED) {
       throw new HighlightError(result.errorCode);
@@ -84,8 +95,8 @@ export class HighlightJobCreateService {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_PLAN_NOT_ALLOWED);
     }
     this.refuse(highlightRightsVersionError(command.body.rights));
-    // A job cannot start on an empty daily token window (ADR-257).
-    this.refuse(highlightTokenGateError(caller));
+    // A job cannot start on an empty daily token window (ADR-257). The money limit is `may-start`'s.
+    this.refuse(highlightTokenRoomError(caller));
     return caller;
   }
 

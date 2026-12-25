@@ -5,6 +5,7 @@ import { AppConfig } from '../../app/config/app.config';
 import { AccessModule } from '../access/access.module';
 import { HighlightAuthDebitClient } from '../highlights/billing/clients/highlight-auth-debit.client';
 import { RealtimeModule } from '../realtime/realtime.module';
+import { LiveStartGateManager } from './managers/live-start-gate.manager';
 import { LiveBlockSettlementManager } from './managers/live-block-settlement.manager';
 import { LiveOwedCollectManager } from './managers/live-owed-collect.manager';
 import { LiveOwedPricingManager } from './managers/live-owed-pricing.manager';
@@ -37,12 +38,13 @@ import { LiveOwedCollectorService } from './services/live-owed-collector.service
     LivePaidBlockManager,
     LiveBlockSettlementManager,
     BillingService,
+    LiveStartGateManager,
     HighlightAuthDebitClient,
     LiveOwedChargeRepository,
     LiveOwedPricingManager,
     LiveOwedCollectManager,
     LiveOwedCollectorService,
   ],
-  exports: [BillingService],
+  exports: [BillingService, LiveStartGateManager],
 })
 export class BillingModule {}

@@ -1,10 +1,16 @@
 import { HighlightErrorCode } from '@claw/shared-types';
 
+import { ApiErrorCode } from '@/enums/api-error-code.enum';
 import { HighlightErrorMessage } from '@/enums/highlight.enum';
 
 /** Codes whose sentence another screen already owns: the plan's usage limit reads as chat says it. */
-export const HIGHLIGHT_SHARED_ERROR_MESSAGE_KEYS: ReadonlyMap<string, string> = new Map([
+export const HIGHLIGHT_SHARED_ERROR_MESSAGE_KEYS: ReadonlyMap<string, string> = new Map<
+  string,
+  string
+>([
   [HighlightErrorCode.HIGHLIGHT_PLAN_USAGE_LIMIT_REACHED, 'chat.limits.planUsageBody'],
+  // The same limit as auth's `may-start` names it, on a new job or a picked clip.
+  [ApiErrorCode.PROVIDER_COST_BUDGET_EXCEEDED, 'chat.limits.planUsageBody'],
 ]);
 
 /** Every stable server code to its translated message. Typed so a new code fails the typecheck. */

@@ -4,6 +4,7 @@
 // only RENDER and FINALIZE open. The owner check, the wrong states, idempotency, the clip ceiling and
 // the money edge (the approved maximum) are proven here.
 
+import { HttpException } from '@nestjs/common';
 import { ALICE, BOB, HighlightWorld } from './fixtures/highlight-world.fixture';
 
 vi.mock('../../../../common/utilities/live-role.utility', () => ({
@@ -525,6 +526,43 @@ describe('picking a maybe', () => {
     const answer = await pick(jobId, ids.best, ALICE, { price: 1 });
 
     expect(answer.status).toBe(400);
+  });
+});
+
+describe('a pick is new paid work', () => {
+  it('asks the money limit once, and the replay of the same pick does not ask again', async () => {
+    const { jobId, ids } = await finishedJob();
+    world.startGate.assertMayStart.mockClear();
+
+    await pick(jobId, ids.best);
+    await pick(jobId, ids.best);
+
+    expect(world.startGate.assertMayStart.mock.calls).toEqual([[ALICE]]);
+  });
+
+  it('refuses at the limit and changes nothing', async () => {
+    const { jobId, ids } = await finishedJob();
+    world.startGate.assertMayStart.mockRejectedValueOnce(
+      new HttpException({ errorCode: 'PROVIDER_COST_BUDGET_EXCEEDED' }, 402),
+    );
+
+    const refused = await pick(jobId, ids.best);
+
+    expect([refused.status, refused.body['errorCode']]).toEqual([
+      402,
+      'PROVIDER_COST_BUDGET_EXCEEDED',
+    ]);
+    expect(world.prisma.highlightClip.rows).toHaveLength(1);
+    expect(jobRow(jobId)['status']).toBe('COMPLETED_PARTIAL');
+  });
+
+  it('does not ask for a job that is still running', async () => {
+    const { jobId, ids } = await finishedJob();
+    jobRow(jobId)['status'] = 'RUNNING';
+    world.startGate.assertMayStart.mockClear();
+
+    expect((await pick(jobId, ids.best)).status).toBe(409);
+    expect(world.startGate.assertMayStart).not.toHaveBeenCalled();
   });
 });
 

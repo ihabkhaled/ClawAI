@@ -5,7 +5,7 @@ import { HighlightError } from '../../contracts/errors/highlight.error';
 import { HighlightAccessService } from '../../shared/services/highlight-access.service';
 import { HighlightJobContinueRepository } from '../repositories/highlight-job-continue.repository';
 import { HighlightJobRepository } from '../repositories/highlight-job.repository';
-import { highlightTokenGateError } from '../../contracts/utilities/highlight-token-room.utility';
+import { highlightTokenRoomError } from '../../contracts/utilities/highlight-token-room.utility';
 import {
   highlightContinueLimitError,
   highlightPlanAllowsCreate,
@@ -17,7 +17,8 @@ import { HighlightLiveUpdatesService } from './highlight-live-updates.service';
 /**
  * `POST /highlights/jobs/:id/continue` (ADR-270 amendment): the same FAILED job goes back to QUEUED
  * and the engine resumes it. Every finished unit, the downloaded source and every charge are kept;
- * nothing is charged here. It is new work, so the gate is the one of creating a job. The repository
+ * nothing is charged here. The plan, job-count and token checks of creating a job apply; the
+ * monthly money limit does not. The repository
  * decides whether the job may be continued, in one transaction.
  */
 @Injectable()
@@ -40,8 +41,9 @@ export class HighlightJobContinueService {
     if (!highlightPlanAllowsCreate(caller)) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_PLAN_NOT_ALLOWED);
     }
-    // A job cannot start on an empty daily token window (ADR-257), continued or new.
-    const tokens = highlightTokenGateError(caller);
+    // A job cannot start on an empty daily token window (ADR-257). The money limit is not asked: this
+    // job was started, and only our own fault leaves a job that can be continued.
+    const tokens = highlightTokenRoomError(caller);
     if (tokens !== null) throw new HighlightError(tokens);
     const refusal = await this.reopening.reopen({
       userId,

@@ -122,7 +122,9 @@ const SCOPES: readonly ScopeRow[] = [
     files: [],
     declared: [
       'apps/claw-live-service/src/modules/tunable-settings/settings/platform-media.settings.ts',
+      'apps/claw-live-service/src/modules/tunable-settings/settings/highlight-cost.settings.ts',
     ],
+    prefixes: ['highlight-cost.'],
   },
   {
     scope: 'incident',

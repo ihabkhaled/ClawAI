@@ -8,6 +8,7 @@ import {
 
 import { LiveErrorCode } from '../../../common/enums/live-error-code.enum';
 import { LiveSourceKind } from '../../../generated/prisma';
+import { LiveStartGateManager } from '../../billing/managers/live-start-gate.manager';
 import { RunCoordinatorService } from '../../processing/services/run-coordinator.service';
 import type { ActiveLivePolicy } from '../../policy/types/live-policy.types';
 import type { SourceResolution } from '../../sources/types/source-resolution.types';
@@ -21,7 +22,13 @@ export class LiveSessionAdmissionManager {
     private readonly sessions: LiveSessionRepository,
     private readonly presence: LivePresenceManager,
     private readonly coordinator: RunCoordinatorService,
+    private readonly startGate: LiveStartGateManager,
   ) {}
+
+  /** The plan's monthly money limit, asked once before a run is attached. 402 or 503. */
+  assertMayStart(userId: string): Promise<void> {
+    return this.startGate.assertMayStart(userId);
+  }
 
   assertProcessingAllowed(policy: ActiveLivePolicy): void {
     if (policy.config.killSwitch) {

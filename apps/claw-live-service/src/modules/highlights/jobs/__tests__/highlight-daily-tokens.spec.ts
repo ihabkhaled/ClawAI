@@ -1,9 +1,12 @@
 // ADR-257 through the real routes: a user's token allowance decides whether a job starts and whether
 // a job paused on it continues. The control modules run for real over HTTP; only auth's answer
 // (the user's windows) and the token meter are faked.
-import { QuotaWindow } from '@claw/shared-types';
+import { HttpException } from '@nestjs/common';
+import type { PaygMayStartResult, PaygMeter } from '@claw/shared-entitlements';
+import { BillingErrorCode, QuotaWindow } from '@claw/shared-types';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { HighlightStartGateManager } from '../../billing/managers/highlight-start-gate.manager';
 import { ALICE, BOB, HighlightWorld } from './fixtures/highlight-world.fixture';
 
 vi.mock('../../../../common/utilities/live-role.utility', () => ({
@@ -118,6 +121,20 @@ describe('a new job needs room in the daily token window', () => {
     expect((await create(ALICE, 'key-none')).status).toBe(201);
   });
 
+  it('asks the money limit once for a new job, and creates nothing when it refuses', async () => {
+    world.startGate.assertMayStart.mockRejectedValueOnce(
+      new HttpException({ errorCode: 'PROVIDER_COST_BUDGET_EXCEEDED' }, 402),
+    );
+    const refused = await create(ALICE, 'key-money');
+    expect(refused.status).toBe(402);
+    expect(refused.body['errorCode']).toBe('PROVIDER_COST_BUDGET_EXCEEDED');
+    expect(world.prisma.highlightJob.rows).toHaveLength(0);
+    expect((await create(ALICE, 'key-money')).status).toBe(201);
+    expect((await create(ALICE, 'key-money')).status).toBe(201);
+    // The repeat of an accepted request returns its job without asking again.
+    expect(world.startGate.assertMayStart.mock.calls).toEqual([[ALICE], [ALICE]]);
+  });
+
   it('lets a repeat of an accepted request return its job even when the day has since run out', async () => {
     world.quotas.set(ALICE, quota(0));
     const first = await create(ALICE, 'key-replay');
@@ -190,18 +207,60 @@ describe('the monthly money limit (REQ-QUOTA-001)', () => {
   const reached = quota(10, { providerCostReached: true });
   const code = 'HIGHLIGHT_PLAN_USAGE_LIMIT_REACHED';
 
-  it('refuses the estimate and the start, with its own code and nothing created', async () => {
-    world.quotas.set(ALICE, reached);
-
-    const estimate = await world.call('POST', '/highlights/estimates', {
+  const estimate = () =>
+    world.call('POST', '/highlights/estimates', {
       user: ALICE,
       body: { probeToken: `probe-of-${ALICE}`, settings: SETTINGS, models: MODELS },
     });
+
+  /** The real start gate over auth's answer, the one thing faked. */
+  const authAnswers = (answer: PaygMayStartResult) => {
+    const gate = new HighlightStartGateManager({
+      mayStart: () => Promise.resolve(answer),
+    } as unknown as PaygMeter);
+    world.startGate.assertMayStart.mockImplementation((userId: string) =>
+      gate.assertMayStart(userId),
+    );
+  };
+
+  it('refuses the start at the limit with the plan limit error, nothing created', async () => {
+    world.quotas.set(ALICE, reached);
+    authAnswers({
+      allowed: false,
+      reason: 'LIMIT_REACHED',
+      code: BillingErrorCode.PROVIDER_COST_BUDGET_EXCEEDED,
+    });
+
+    const shown = await estimate();
     const refused = await create(ALICE, 'key-money');
 
-    expect([estimate.status, estimate.body['errorCode']]).toEqual([409, code]);
-    expect([refused.status, refused.body['errorCode']]).toEqual([409, code]);
+    expect([shown.status, shown.body['errorCode']]).toEqual([409, code]);
+    expect([refused.status, refused.body['errorCode']]).toEqual([
+      402,
+      BillingErrorCode.PROVIDER_COST_BUDGET_EXCEEDED,
+    ]);
     expect(world.prisma.highlightJob.rows).toHaveLength(0);
+  });
+
+  // Auth publishes the limit as not reached for a user whose bought credit carries on.
+  it.each([
+    ['below the limit', quota(10, { providerCostReached: false })],
+    ['at the limit with bought credit', quota(10, { providerCostReached: false })],
+    ['for an administrator', quota(10, { providerCostReached: true, adminBypass: true })],
+  ])('starts %s', async (_name, figures) => {
+    world.quotas.set(ALICE, figures);
+    authAnswers({ allowed: true });
+
+    expect((await estimate()).status).toBe(200);
+    expect((await create(ALICE, 'key-money-ok')).status).toBe(201);
+    expect(world.startGate.assertMayStart).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts when auth allows it although the figures were read as reached', async () => {
+    world.quotas.set(ALICE, reached);
+    authAnswers({ allowed: true });
+
+    expect((await create(ALICE, 'key-money-race')).status).toBe(201);
   });
 
   it.each(['TOKENS', 'CREDITS'])(

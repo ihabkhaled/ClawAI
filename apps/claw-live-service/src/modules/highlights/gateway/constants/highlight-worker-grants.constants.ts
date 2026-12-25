@@ -144,6 +144,9 @@ BEGIN
   IF current_user = '${HIGHLIGHT_WORKER_DB_ROLE}' AND (
     NEW.stage IS DISTINCT FROM 'TRANSCRIBE' OR NEW.cost_micro_usd < 0
     OR NEW.absorbed_user_id IS NOT NULL OR NEW.unusable_reply
+    OR NEW.platform_record_due IS NOT TRUE OR NEW.platform_recorded_at IS NOT NULL
+    OR NEW.platform_record_claimed_until IS NOT NULL OR NEW.platform_record_skip IS NOT NULL
+    OR NEW.platform_credit_covered_micro_usd IS NOT NULL
   ) THEN
     RAISE EXCEPTION 'the highlight worker records only a speech cost, never a negative one' USING ERRCODE = '42501';
   END IF;

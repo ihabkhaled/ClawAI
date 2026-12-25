@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { HighlightAdminModule } from './admin/highlight-admin.module';
 import { HighlightAnalysisModule } from './analysis/highlight-analysis.module';
 import { HighlightBillingModule } from './billing/highlight-billing.module';
+import { HighlightCostRecordModule } from './billing/highlight-cost-record.module';
 import { HighlightCopyModule } from './copy/highlight-copy.module';
 import { HighlightDeliveryModule } from './delivery/highlight-delivery.module';
 import { HighlightEngineModule } from './engine/highlight-engine.module';
@@ -41,6 +42,7 @@ import { HighlightYoutubeModule } from './youtube/highlight-youtube.module';
     HighlightAdminModule,
     HighlightRetentionModule,
     HighlightBillingModule,
+    HighlightCostRecordModule,
     HighlightModelsModule,
     HighlightTokensModule,
     HighlightMediaModule,

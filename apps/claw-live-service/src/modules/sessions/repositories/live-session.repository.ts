@@ -40,6 +40,18 @@ export class LiveSessionRepository {
     });
   }
 
+  /**
+   * True while this viewer's watch of the stream is still running: an analysed session of theirs sent a
+   * heartbeat since `since`. A reload has just closed it, so a closed one counts too.
+   */
+  async isStillWatching(userId: string, streamId: string, since: Date): Promise<boolean> {
+    const found = await this.prisma.liveViewerSession.findFirst({
+      where: { userId, streamId, runId: { not: null }, lastHeartbeatAt: { gte: since } },
+      select: { id: true },
+    });
+    return found !== null;
+  }
+
   findOwned(sessionId: string, userId: string): Promise<LiveViewerSession | null> {
     return this.prisma.liveViewerSession.findFirst({ where: { id: sessionId, userId } });
   }

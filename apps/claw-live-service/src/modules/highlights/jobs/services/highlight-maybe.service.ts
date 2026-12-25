@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import {
   type HighlightClipView,
   HighlightErrorCode,
@@ -8,9 +8,13 @@ import {
 } from '@claw/shared-types';
 
 import { HighlightClipStatus } from '../../../../generated/prisma';
-import { HIGHLIGHT_POLICY_PORT } from '../../contracts/constants/highlight-tokens.constants';
+import {
+  HIGHLIGHT_POLICY_PORT,
+  HIGHLIGHT_START_GATE_PORT,
+} from '../../contracts/constants/highlight-tokens.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import type { HighlightPolicyPort } from '../../contracts/ports/highlight-policy.port';
+import type { HighlightStartGatePort } from '../../contracts/ports/highlight-start-gate.port';
 import { highlightResearchBriefSchema } from '../../contracts/schemas/highlight-research-brief.schema';
 import { isHighlightResultsExpired } from '../../contracts/utilities/highlight-result-retention.utility';
 import { HighlightAccessService } from '../../shared/services/highlight-access.service';
@@ -52,6 +56,10 @@ export class HighlightMaybeService {
     private readonly views: HighlightJobViewService,
     private readonly updates: HighlightLiveUpdatesService,
     @Inject(HIGHLIGHT_POLICY_PORT) private readonly policy: HighlightPolicyPort,
+    // Optional only so the control modules boot alone; without it nothing is picked.
+    @Optional()
+    @Inject(HIGHLIGHT_START_GATE_PORT)
+    private readonly startGate?: HighlightStartGatePort,
   ) {}
 
   /** Open to the owner: a foreign id is a 404. Empty while the job has nothing to offer. */
@@ -112,6 +120,7 @@ export class HighlightMaybeService {
     if (!highlightPlanAllowsCreate(caller)) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_PLAN_NOT_ALLOWED);
     }
+    await this.assertMayBuyClip(userId, job);
     const cost = await this.costOf(job);
     const requested =
       body.approvedMaxMicroUsd === undefined ? null : BigInt(body.approvedMaxMicroUsd);
@@ -143,6 +152,18 @@ export class HighlightMaybeService {
     const view = await this.clipView(userId, result.clipId);
     if (result.created) await this.announce(userId, jobId, view);
     return view;
+  }
+
+  /**
+   * A pick is new paid work on a finished job, so it asks `may-start` once. A job that cannot take a
+   * pick is not asked: the pick itself answers with why.
+   */
+  private async assertMayBuyClip(userId: string, job: HighlightMaybeJobRow): Promise<void> {
+    if (highlightMaybeStateError(job, new Date()) !== null) return;
+    if (this.startGate === undefined) {
+      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_BILLING_UNAVAILABLE);
+    }
+    await this.startGate.assertMayStart(userId);
   }
 
   private async owned(userId: string, jobId: string): Promise<HighlightMaybeJobRow> {

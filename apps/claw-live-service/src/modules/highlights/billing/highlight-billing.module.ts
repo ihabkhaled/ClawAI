@@ -9,6 +9,7 @@ import {
   HIGHLIGHT_MODEL_SPEND_PORT,
   HIGHLIGHT_PLATFORM_CHARGE_PORT,
   HIGHLIGHT_SPLIT_CHARGE_PORT,
+  HIGHLIGHT_START_GATE_PORT,
   HIGHLIGHT_WALLET_CHARGE_PORT,
 } from '../contracts/constants/highlight-tokens.constants';
 import { HighlightKeyedQueueService } from '../shared/services/highlight-keyed-queue.service';
@@ -18,6 +19,7 @@ import { HighlightModelRateClient } from './clients/highlight-model-rate.client'
 import { HIGHLIGHT_PAYG_METER } from './constants/highlight-billing-tokens.constants';
 import { HighlightFixedChargeManager } from './managers/highlight-fixed-charge.manager';
 import { HighlightFixedHoldManager } from './managers/highlight-fixed-hold.manager';
+import { HighlightStartGateManager } from './managers/highlight-start-gate.manager';
 import { HighlightSpendRecoveryManager } from './managers/highlight-spend-recovery.manager';
 import { HighlightSpendManager } from './managers/highlight-spend.manager';
 import { HighlightSplitChargeManager } from './managers/highlight-split-charge.manager';
@@ -62,6 +64,8 @@ import { HighlightWalletChargeService } from './services/highlight-wallet-charge
     HighlightFixedHoldManager,
     HighlightFixedChargeManager,
     HighlightChargeService,
+    HighlightStartGateManager,
+    { provide: HIGHLIGHT_START_GATE_PORT, useExisting: HighlightStartGateManager },
     HighlightPlatformChargeService,
     HighlightCallPricingService,
     HighlightEstimateService,
@@ -86,6 +90,8 @@ import { HighlightWalletChargeService } from './services/highlight-wallet-charge
     HIGHLIGHT_CALL_PRICING_PORT,
     HIGHLIGHT_SPLIT_CHARGE_PORT,
     HIGHLIGHT_WALLET_CHARGE_PORT,
+    HIGHLIGHT_START_GATE_PORT,
+    HIGHLIGHT_PAYG_METER,
   ],
 })
 export class HighlightBillingModule {}

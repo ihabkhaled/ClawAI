@@ -1015,9 +1015,40 @@ error body), apart from `costMicroUsd`.
 
 No user charge changes: Live bills viewers by the minute and Highlight by the viewed analysis block.
 
-**Not in the plan's money limit (2026-12-25).** `live_provider_costs` and `highlight_provider_costs` stay in this
-service. auth-service never sees them, and Live does not check the monthly money limit before a block. Who pays each
-call: [media pricing](../business/media-pricing.md).
+**The plan's monthly money limit (2026-12-25, not deployed; deploy auth first).**
+
+- **Start check.** auth's `may-start` is asked once: before a new Highlight job is stored (surface `HIGHLIGHT_STUDIO`),
+  before a maybe clip is picked on a finished job, and before a viewer's new analysed Live session attaches its run
+  (`LIVE_INTELLIGENCE`). At the limit: 402 `PROVIDER_COST_BUDGET_EXCEEDED`, no amount. Auth away or unclear: asked once
+  more, then 503 "try again" (Highlight: `HIGHLIGHT_BILLING_UNAVAILABLE`; up to 10 s when auth hangs). A running job or session, Continue, a mode switch and an
+  approval are never asked, and neither is
+  a reload of a running watch. Only auth's 204 starts work. Auth decides who
+  passes (admins, own hardware, bought credit).
+- **Older Highlight gate.** Entitlements publishes the money limit as reached only when bought credit does not carry
+  the user on, so the gate agrees with `may-start`. It still answers 409 on the estimate and on Resume of a paused job.
+  It no longer decides the money limit on create (`may-start` does) or on Continue; their token-window check stays.
+  At the limit without bought credit, a running or continued job can still pause on `TOKENS` at its next model pick.
+- **Highlight cost records.** A sweep (API and `all` roles, safe on several replicas) sends each settled
+  `highlight_provider_costs` row of a finished or deleted job (and of a paused job once the row's month has ended,
+  because auth takes only this month and the previous one) with `platform-cost`, requestId `live:hl:<row key>`
+  (hashed past 128), `occurredAt` the row's time. Columns: `platform_record_due`, `platform_recorded_at`,
+  `platform_record_claimed_until`, `platform_record_skip`, `platform_credit_covered_micro_usd`. Rows older than the migration are never sent. Settings:
+  `highlight-cost.batchSize`, `intervalSeconds`, `settleSeconds`, `retrySeconds`.
+- **Credit is subtracted, not doubled.** What the job's credit debits paid (plan fees and every charged platform step,
+  `hlx:`: research, caption correction, speech re-hear, sweep; never a picked-model charge) is taken off its rows,
+  oldest first, decided once per row. Only the rest is sent. A new ledger kind must be decided in
+  `HIGHLIGHT_COST_CHARGE_KIND_PAID` before it compiles.
+- **Too old to send.** A row older than the previous month is refused by auth: logged as an error
+  (`PLATFORM_COST_OUT_OF_PERIOD`) and kept with that code.
+- **Not sent** (code in `platform_record_skip`): credit paid the whole cost (`PAID_BY_CREDIT`); it failed through
+  our fault or our limit cut a reply off (`OUR_FAULT`); a successful platform pick, already in auth
+  (`SUCCESSFUL_PICK`); an unknown or estimated cost, logged as an error (`COST_UNKNOWN`); zero (`NO_COST`); no account
+  (`NO_USER`); or auth's permanent refusal code.
+- **Live runs.** Live is held to the money limit at the start of a session, and the platform's daily budget
+  bounds the spend.
+- Known open points about what the limit covers are tracked internally.
+
+Who pays each call: [media pricing](../business/media-pricing.md).
 
 **Language, context and models (2026-12-13).** The API role sends file-service `languageHint` (the title's own script, never the user's output language), `context` ("Title: x. Terms: a, b", at most 600 characters, cleaned, never logged) and `models` (the policy's optional `platformModelChains.speech`, GEMINI/OPENAI only, at most 3, tried first). The worker's transcription client sends none of them. `speechClip` is a second optional chain for `HighlightGatewaySourceManager.transcribeClip`, used when a chosen clip is heard again for its captions (next paragraph). Both chains are optional policy keys, never seeded, saved through `PlatformModelChoiceService` with an audio check. **Rollback:** an older live-service refuses a policy version that holds them, so roll the policy back first. **Deploy:** file-service before live-service (an older file-service answers 400 to the new fields). **Limits:** a non-audio model is refused as `UNKNOWN_MODEL` (no `NOT_AUDIO` code); OpenAI's `prompt` can be echoed on silent audio; the hints help, they do not guarantee the language. Decision: ADR-303. Admin steps: runbook-highlight-speech-chains. Deploy file-service, then chat, then live; roll the policy back before an older live image.
 

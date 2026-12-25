@@ -1,7 +1,7 @@
 import { HighlightErrorCode } from '@claw/shared-types';
 
 import { HIGHLIGHT_TOKEN_MIN_ROOM } from '../constants/highlight-token-quota.constants';
-import type { HighlightTokenQuota } from '../types/highlight-token.types';
+import type { HighlightTokenCaller, HighlightTokenQuota } from '../types/highlight-token.types';
 
 /** The plan's monthly usage limit (REQ-QUOTA-001). Absent means not reached; an administrator has none. */
 function isUsageLimitReached(quota: HighlightTokenQuota): boolean {
@@ -39,20 +39,26 @@ export function highlightTokenHoldFits(quota: HighlightTokenQuota, tokens: numbe
 }
 
 /**
- * Why a caller may not start or resume a job on the plan allowance, or null (ADR-257). The monthly
- * usage limit is named first, as chat names it: waiting for a token window would not help. An
+ * The token windows alone, for new work whose money limit is not this gate's to answer (ADR-257):
+ * a new job asks auth `may-start` instead, and a continued job was already started. An
  * administrator is never refused, and an answer without quota figures does not refuse either: the
  * hold taken before every call still decides.
  */
-export function highlightTokenGateError(caller: {
-  isAdmin: boolean;
-  tokenQuota: HighlightTokenQuota | null;
-}): HighlightErrorCode | null {
+export function highlightTokenRoomError(caller: HighlightTokenCaller): HighlightErrorCode | null {
   if (caller.isAdmin || caller.tokenQuota === null) return null;
-  if (isUsageLimitReached(caller.tokenQuota)) {
-    return HighlightErrorCode.HIGHLIGHT_PLAN_USAGE_LIMIT_REACHED;
-  }
   return hasHighlightTokenRoom(caller.tokenQuota)
     ? null
     : HighlightErrorCode.HIGHLIGHT_DAILY_TOKENS_EXHAUSTED;
+}
+
+/**
+ * The same, with the monthly usage limit named first, as chat names it: waiting for a token window
+ * would not help. Auth publishes the limit as reached only when nothing lets the user through, so a
+ * user with bought credit is not refused here.
+ */
+export function highlightTokenGateError(caller: HighlightTokenCaller): HighlightErrorCode | null {
+  if (caller.isAdmin || caller.tokenQuota === null) return null;
+  return isUsageLimitReached(caller.tokenQuota)
+    ? HighlightErrorCode.HIGHLIGHT_PLAN_USAGE_LIMIT_REACHED
+    : highlightTokenRoomError(caller);
 }

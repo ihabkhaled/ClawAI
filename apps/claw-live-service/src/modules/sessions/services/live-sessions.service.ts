@@ -25,6 +25,7 @@ import {
   LIVE_CLOSED_SESSION_STATES,
   LIVE_PLAYBACK_PATH_PREFIX,
   LIVE_PLAYBACK_PATH_SUFFIX,
+  LIVE_PRESENCE_STALE_MS,
 } from '../constants/live-session.constants';
 import type {
   ApproveCreditsBody,
@@ -190,9 +191,11 @@ export class LiveSessionsService {
     const maxSessions = grant.limits.maxConcurrentSessions;
     this.admission.assertProcessingAllowed(policy);
     this.admission.assertAttestation(resolution, body.attestRights);
+
     await this.admission.assertLimits(userId, policy, maxSessions);
     await this.admission.assertCapacity();
     const stream = await this.sources.upsertStream(resolution);
+    await this.assertMayStartWatch(userId, stream.id);
     // Tab audio carries no frames: a capture session always runs AUDIO.
     const capture = resolution.capability === LiveCapability.BROWSER_CAPTURE;
     const mode = capture ? LiveMode.AUDIO : body.mode;
@@ -226,6 +229,16 @@ export class LiveSessionsService {
     if (capture) await this.coordinator.assignCaptureSession(runId, session.id);
     await this.presence.touch(runId, session.id, now.getTime());
     return this.created(session, stream, resolution);
+  }
+
+  /**
+   * The money limit is asked for a new watch only, never for a running one: a reload of it creates a
+   * new session, and a mode switch and an approval never come here.
+   */
+  private async assertMayStartWatch(userId: string, streamId: string): Promise<void> {
+    const since = new Date(Date.now() - LIVE_PRESENCE_STALE_MS);
+    if (await this.sessions.isStillWatching(userId, streamId, since)) return;
+    await this.admission.assertMayStart(userId);
   }
 
   /** Mode change = leave the old run (settling what it owes) and attach the run of the new mode. */

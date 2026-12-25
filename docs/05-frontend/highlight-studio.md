@@ -215,6 +215,10 @@ a number into the app's strings.
   the day's AI tokens are used, that nothing is lost, links to `/plan` ("See plans") and offers Resume **without an amount**
   (the approval is unchanged). `highlightPauseMessageKey` picks the sentence. A Free job pauses only on `TOKENS`.
 - A paused job never says that work continues.
+- A new job or a picked maybe clip refused at the plan's monthly money limit (402 `PROVIDER_COST_BUDGET_EXCEEDED`)
+  reads the chat usage-limit sentence, never a token or an amount (`highlightRequestErrorMessage`). When the server
+  cannot ask about the limit it answers `HIGHLIGHT_BILLING_UNAVAILABLE` ("try again later"). The `highlight-cost.*`
+  admin settings have their names in all 13 locales.
 
 ### Daily tokens (ADR-257)
 

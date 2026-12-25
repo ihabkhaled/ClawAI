@@ -101,6 +101,7 @@ function setup(config: Record<string, unknown> = {}) {
     coordinator: { attach: vi.fn().mockResolvedValue({ runId: 'run1' }) },
     sessions: {
       create: vi.fn(),
+      isStillWatching: vi.fn().mockResolvedValue(false),
       createWithinLimit: vi.fn(async (data: object) => ({ ...open, ...data })),
       findOwned: vi.fn().mockResolvedValue(open),
       approve: vi.fn(),
@@ -113,6 +114,7 @@ function setup(config: Record<string, unknown> = {}) {
       assertAttestation: vi.fn(),
       assertLimits: vi.fn(),
       assertCapacity: vi.fn(),
+      assertMayStart: vi.fn(),
       limitReached: vi.fn(() => new Error('LIVE_SESSION_LIMIT')),
     },
     heartbeats: {
@@ -414,5 +416,26 @@ describe('GET /live/config', () => {
     await expect(world.access.config('u1')).rejects.toMatchObject({
       status: HttpStatus.SERVICE_UNAVAILABLE,
     });
+  });
+});
+
+describe('the plan money limit of a new Live session', () => {
+  it('starts nothing when refused', async () => {
+    const world = setup();
+    world.admission.assertMayStart.mockRejectedValue(new Error('limit'));
+
+    await expect(world.service.create('u1', createBody)).rejects.toThrow('limit');
+    expect(world.coordinator.attach).not.toHaveBeenCalled();
+    expect(world.sessions.createWithinLimit).not.toHaveBeenCalled();
+  });
+
+  it('asks once on create, and never for a running session', async () => {
+    const world = setup();
+    await world.service.create('u1', createBody);
+    await world.service.heartbeat('sess1', 'u1', beat);
+    await world.service.approveCredits('sess1', 'u1', {});
+    await world.service.update('sess1', 'u1', { mode: LiveMode.AUDIO_VISION });
+
+    expect(world.admission.assertMayStart.mock.calls).toEqual([['u1']]);
   });
 });

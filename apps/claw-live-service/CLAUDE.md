@@ -1028,7 +1028,13 @@ fake edges; keep it green when a stage's inputs or ports change.
 
 - `modules/platform-media` hands back the audio or video of a public link. Rules:
   [its CLAUDE.md](src/modules/platform-media/CLAUDE.md). It imports `MediaLinksModule`, so slots, quotas and gates are shared.
-- `modules/tunable-settings` hosts scope `platform-media` (`@claw/shared-settings`, tables `TunableSetting` and
+- **Plan money limit (2026-12-25).** New work asks `PaygMeter.mayStart` once (`HighlightStartGateManager` in job create,
+  `LiveStartGateManager` in session create, and the maybe pick of a finished job); never ask between the steps of running
+  work or on Continue (`highlightTokenRoomError`, tokens only). Highlight's finished-job costs
+  go to auth through `highlights/billing` `HighlightCostRecordService` (`highlight-cost.*` settings; rules in
+  `planHighlightCostRecord`). A new kind of `highlight_provider_costs` row must be classified there. Known open
+  points are tracked internally.
+- `modules/tunable-settings` hosts scopes `highlight-cost` and `platform-media` (`@claw/shared-settings`, tables `TunableSetting` and
   `TunableSettingHistory`) at `live/admin/tunable-settings`. Live has no global `PermissionGuard`, so the module adds it to
   this route. The highlight worker's database role has no grant on these tables. A new scope adds a file under `settings/`.
 - `GET /api/v1/metrics` (public, `claw_live_*`) reports settings health.

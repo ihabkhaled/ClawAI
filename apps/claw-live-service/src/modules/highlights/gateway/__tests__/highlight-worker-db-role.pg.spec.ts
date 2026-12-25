@@ -505,6 +505,13 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
        VALUES ('${randomUUID()}', '${randomUUID()}', '${jobId}', '${stage}', 'p', 1, ${String(amount)}, true)`;
     await expect(sql(cost('OBSERVE', 1))).rejects.toThrow(/speech cost/u);
     await expect(sql(cost('TRANSCRIBE', -1_000_000))).rejects.toThrow(/speech cost/u);
+    // Whether a cost reaches the user's money limit is the API's to say, never the worker's.
+    await expect(
+      sql(
+        `INSERT INTO highlight_provider_costs (id, idempotency_key, job_id, stage, provider, platform_record_due)
+         VALUES ('${randomUUID()}', '${randomUUID()}', '${jobId}', 'TRANSCRIBE', 'p', false)`,
+      ),
+    ).rejects.toThrow(/speech cost/u);
     // The owner (the API) is never held back by the guards.
     await owner.highlightJob.update({ where: { id: jobId }, data: { status: 'DELETING' } });
     await owner.highlightJob.delete({ where: { id: jobId } });

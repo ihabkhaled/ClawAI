@@ -184,14 +184,16 @@ the old one: wait for the next month or move to a larger plan. The Free plan may
 
 ### Pilot users, tool fees and unheld costs (2026-12-25)
 
-| Point                    | Rule                                                                                                          |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| Pilot users              | Listed accounts are charged credit while credit billing is off for everyone else. Empty by default            |
-| Vendor tool fees         | Search and code-run fees are money in the hold and the money limit. They use no tokens. Counted once reported |
-| Cost with no hold        | Can be recorded against the month it happened. It never takes credit and is never refused                     |
-| Work that takes no hold  | Can be asked first; it stops at the money limit, unless bought credit covers it for a user charged credit     |
-| Expected cost            | A guess. It never refuses a user who has room left under the limit                                            |
-| Live and Highlight units | Not stopped at the money limit while nobody is charged credit; a charged user pays them from bought credit    |
+| Point                    | Rule                                                                                                                                                                                                                    |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pilot users              | Listed accounts are charged credit while credit billing is off for everyone else. Empty by default                                                                                                                      |
+| Vendor tool fees         | Search and code-run fees are money in the hold and the money limit. They use no tokens. Counted once reported                                                                                                           |
+| Cost with no hold        | Can be recorded against the month it happened. It never takes credit and is never refused                                                                                                                               |
+| Work that takes no hold  | Can be asked first; it stops at the money limit, unless bought credit covers it for a user charged credit                                                                                                               |
+| Expected cost            | A guess. It never refuses a user who has room left under the limit                                                                                                                                                      |
+| Live and Highlight units | A new Highlight job or Live session is refused at the limit unless bought credit covers a user charged credit. Running work is not cut off while nobody is charged credit; a charged user pays units from bought credit |
+| Finished Highlight costs | Count toward the money limit, except the part credit paid, a failure through our fault, a successful platform pick, or a cost that is not known                                                                         |
+| Live run costs           | Live is held to the limit at session start; the platform's daily budget bounds the spend. A known open point is tracked internally                                                                                      |
 
 ### Shares of the price (owner decision, 2026-12-25)
 

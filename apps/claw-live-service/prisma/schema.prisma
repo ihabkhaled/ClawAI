@@ -1797,8 +1797,20 @@ model HighlightProviderCost {
   /// ADR-250: that call's reply could not be used (unreadable, empty, blocked or cut off).
   unusableReply  Boolean         @default(false) @map("unusable_reply")
   createdAt      DateTime        @default(now()) @map("created_at")
+  /// True while the row still has to be looked at for the user's monthly money limit. Rows older than
+  /// that feature are false (no backfill).
+  platformRecordDue          Boolean   @default(true) @map("platform_record_due")
+  /// When auth-service confirmed it holds this cost.
+  platformRecordedAt         DateTime? @map("platform_recorded_at")
+  /// Lease of the replica sending it, and the wait before an unanswered one is sent again.
+  platformRecordClaimedUntil DateTime? @map("platform_record_claimed_until")
+  /// Why it was never sent or was refused for good (a code, never a free text).
+  platformRecordSkip         String?   @map("platform_record_skip")
+  /// The part of the cost the job's credit debits paid, decided once: a row is always sent with one amount.
+  platformCreditCoveredMicroUsd BigInt? @map("platform_credit_covered_micro_usd")
 
   @@index([createdAt])
+  @@index([platformRecordDue, createdAt])
   @@index([jobId])
   @@index([freeJob, createdAt])
   @@index([absorbedUserId, createdAt])

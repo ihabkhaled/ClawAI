@@ -328,6 +328,22 @@ describe('the refund of a failed job', () => {
 });
 
 describe('the gate and the plan limits', () => {
+  it('continues at the monthly money limit: the job was started and failed through us', async () => {
+    const jobId = await failedJob();
+    world.startGate.assertMayStart.mockClear();
+    world.quotas.set(ALICE, {
+      dailyLimit: 100_000,
+      used: 0,
+      remaining: 100_000,
+      unlimited: false,
+      adminBypass: false,
+      providerCostReached: true,
+    });
+
+    expect((await doContinue(jobId)).status).toBe(200);
+    expect(world.startGate.assertMayStart).not.toHaveBeenCalled();
+  });
+
   it('refuses with 429 when the plan already runs its limit of jobs, and changes nothing', async () => {
     const jobId = await failedJob();
     // Pro runs one job at a time: a second new job is queued meanwhile.
