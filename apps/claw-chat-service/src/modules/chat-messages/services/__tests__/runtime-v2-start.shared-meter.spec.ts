@@ -254,6 +254,7 @@ describe('RuntimeV2AccessService admission codes', () => {
     [429, 'QUOTA_DAILY_EXCEEDED'],
     [429, 'QUOTA_WEEKLY_EXCEEDED'],
     [429, 'QUOTA_MONTHLY_EXCEEDED'],
+    [429, 'PROVIDER_COST_BUDGET_EXCEEDED'],
     [403, 'PLAN_TRIAL_EXPIRED'],
   ])('keeps auth status %s code %s', async (status, code) => {
     answer(status, code);

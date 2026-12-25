@@ -3,6 +3,11 @@ import { HighlightErrorCode } from '@claw/shared-types';
 import { HIGHLIGHT_TOKEN_MIN_ROOM } from '../constants/highlight-token-quota.constants';
 import type { HighlightTokenQuota } from '../types/highlight-token.types';
 
+/** The plan's monthly usage limit (REQ-QUOTA-001). Absent means not reached; an administrator has none. */
+function isUsageLimitReached(quota: HighlightTokenQuota): boolean {
+  return quota.providerCostReached === true && !quota.adminBypass;
+}
+
 /** The room left in the tightest enforced window, or null when nothing limits the user. */
 export function highlightTokenRoom(quota: HighlightTokenQuota): number | null {
   if (quota.unlimited || quota.adminBypass) return null;
@@ -26,8 +31,16 @@ export function hasHighlightTokenRoom(quota: HighlightTokenQuota): boolean {
   return room === null || room >= HIGHLIGHT_TOKEN_MIN_ROOM;
 }
 
+/** True when every enforced window can take the whole estimate and the monthly limit is not reached. */
+export function highlightTokenHoldFits(quota: HighlightTokenQuota, tokens: number): boolean {
+  if (isUsageLimitReached(quota)) return false;
+  const room = highlightTokenRoom(quota);
+  return room === null || room >= tokens;
+}
+
 /**
- * Why a caller may not start or resume a job on the token allowance, or null (ADR-257). An
+ * Why a caller may not start or resume a job on the plan allowance, or null (ADR-257). The monthly
+ * usage limit is named first, as chat names it: waiting for a token window would not help. An
  * administrator is never refused, and an answer without quota figures does not refuse either: the
  * hold taken before every call still decides.
  */
@@ -36,13 +49,10 @@ export function highlightTokenGateError(caller: {
   tokenQuota: HighlightTokenQuota | null;
 }): HighlightErrorCode | null {
   if (caller.isAdmin || caller.tokenQuota === null) return null;
+  if (isUsageLimitReached(caller.tokenQuota)) {
+    return HighlightErrorCode.HIGHLIGHT_PLAN_USAGE_LIMIT_REACHED;
+  }
   return hasHighlightTokenRoom(caller.tokenQuota)
     ? null
     : HighlightErrorCode.HIGHLIGHT_DAILY_TOKENS_EXHAUSTED;
-}
-
-/** Whether a hold of `tokens` fits every enforced window (what the atomic day check also does). */
-export function highlightTokenHoldFits(quota: HighlightTokenQuota, tokens: number): boolean {
-  const room = highlightTokenRoom(quota);
-  return room === null || room >= tokens;
 }

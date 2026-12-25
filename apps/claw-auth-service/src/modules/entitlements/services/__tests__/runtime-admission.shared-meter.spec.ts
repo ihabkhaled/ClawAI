@@ -191,6 +191,50 @@ describe('RuntimeAdmissionService on the shared meter', () => {
       await expect(service.reserve(input)).rejects.toMatchObject({ code: 'QUOTA_DAILY_EXCEEDED' });
     });
 
+    it('refuses when the monthly provider cost is reached, with its own code', async () => {
+      entitlements.getEnforcedForUser.mockResolvedValue(
+        entitlement({
+          quota: { ...quota(windows(100, 100, 100)), providerCostReached: true },
+        }),
+      );
+
+      await expect(service.reserve(input)).rejects.toMatchObject({
+        code: 'PROVIDER_COST_BUDGET_EXCEEDED',
+        status: 429,
+        message: 'Monthly usage limit of your plan reached',
+      });
+      expect(redis.records.size).toBe(0);
+    });
+
+    it('names the money limit first when both are reached, as the web chat does', async () => {
+      entitlements.getEnforcedForUser.mockResolvedValue(
+        entitlement({
+          quota: { ...quota(windows(20_000, 100, 100)), providerCostReached: true },
+        }),
+      );
+
+      await expect(service.reserve(input)).rejects.toMatchObject({
+        code: 'PROVIDER_COST_BUDGET_EXCEEDED',
+      });
+    });
+
+    it('does not apply the money limit to an administrator', async () => {
+      entitlements.getEnforcedForUser.mockResolvedValue(
+        entitlement({
+          isAdmin: true,
+          role: UserRole.ADMIN,
+          quota: {
+            ...quota(windows(100, 100, 100)),
+            unlimited: true,
+            adminBypass: true,
+            providerCostReached: true,
+          },
+        }),
+      );
+
+      await expect(service.reserve(input)).resolves.toMatchObject({ adminBypass: true });
+    });
+
     it('never refuses an administrator, whatever the counters say', async () => {
       entitlements.getEnforcedForUser.mockResolvedValue(
         entitlement({

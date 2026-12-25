@@ -267,7 +267,12 @@ export class DocumentTranslator {
       );
     }
     if (!decision.ok) {
-      throw new TranslationError(FileErrorCode.PLAN_LIMIT, TranslationReason.NO_ALLOWANCE);
+      throw new TranslationError(
+        FileErrorCode.PLAN_LIMIT,
+        decision.providerCostReached === true
+          ? TranslationReason.USAGE_LIMIT
+          : TranslationReason.NO_ALLOWANCE,
+      );
     }
     return { tokens: decision.estimate ?? tokens, reservationId: decision.reservationId };
   }

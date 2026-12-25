@@ -1,4 +1,4 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { buildPeriodKeys } from '../../../quota/utilities/quota-reservation.utility';
 import { AdminUserStatisticsService } from '../admin-user-statistics.service';
 
@@ -38,10 +38,122 @@ describe('AdminUserStatisticsService', () => {
     };
   }
 
+  function buildService(
+    tokens: object,
+    credits: object,
+    money: {
+      user?: { role: string; activePlanId: string | null } | null;
+      spent?: bigint;
+      plan?: { name: string; monthlyProviderCostCeilingMicroUsd: bigint | null } | null;
+      fallback?: { name: string; monthlyProviderCostCeilingMicroUsd: bigint | null } | null;
+    } = {},
+    spies: { sum?: Mock; effective?: Mock } = {},
+  ): AdminUserStatisticsService {
+    const user = money.user === undefined ? { role: 'USER', activePlanId: 'p1' } : money.user;
+    const sum = spies.sum ?? vi.fn();
+    sum.mockResolvedValue(money.spent ?? 0n);
+    const effective = spies.effective ?? vi.fn();
+    effective.mockResolvedValue(money.plan ?? null);
+    return new AdminUserStatisticsService(
+      tokens as never,
+      credits as never,
+      { sumPlatformCostMicroUsd: sum } as never,
+      {
+        findEffectiveForUser: effective,
+        findDefault: vi.fn().mockResolvedValue(money.fallback ?? null),
+      } as never,
+      { findUserById: vi.fn().mockResolvedValue(user) } as never,
+    );
+  }
+
+  const noCredits = { aggregateMonthlyConsumption: vi.fn().mockResolvedValue([]) };
+  const pro = { name: 'Pro', monthlyProviderCostCeilingMicroUsd: 20_000_000n };
+
+  describe('provider cost this month', () => {
+    it('reports the month real cost and the plan ceiling as exact strings', async () => {
+      const sum = vi.fn();
+      const service = buildService(
+        buildTokens(),
+        noCredits,
+        { spent: 9_007_199_254_740_993n, plan: pro },
+        { sum },
+      );
+
+      const result = await service.getUsageForUser('user-1');
+
+      expect(sum).toHaveBeenCalledWith('user-1', '2026-08');
+      expect(result.providerCost).toEqual({
+        spentMicroUsd: '9007199254740993',
+        ceilingMicroUsd: '20000000',
+        planName: 'Pro',
+      });
+    });
+
+    it('says a plan with no ceiling has none, not zero', async () => {
+      const service = buildService(buildTokens(), noCredits, {
+        spent: 5n,
+        plan: { name: 'Unlimited', monthlyProviderCostCeilingMicroUsd: null },
+      });
+
+      const result = await service.getUsageForUser('user-1');
+
+      expect(result.providerCost).toEqual({
+        spentMicroUsd: '5',
+        ceilingMicroUsd: null,
+        planName: 'Unlimited',
+      });
+    });
+
+    it('keeps a zero ceiling as zero, which blocks', async () => {
+      const service = buildService(buildTokens(), noCredits, {
+        plan: { name: 'Off', monthlyProviderCostCeilingMicroUsd: 0n },
+      });
+
+      const result = await service.getUsageForUser('user-1');
+
+      expect(result.providerCost.ceilingMicroUsd).toBe('0');
+    });
+
+    it('falls back to the default plan when the assignment is no longer in force', async () => {
+      const service = buildService(buildTokens(), noCredits, {
+        plan: null,
+        fallback: { name: 'Free', monthlyProviderCostCeilingMicroUsd: 1_000_000n },
+      });
+
+      const result = await service.getUsageForUser('user-1');
+
+      expect(result.providerCost.planName).toBe('Free');
+      expect(result.providerCost.ceilingMicroUsd).toBe('1000000');
+    });
+
+    it.each([
+      ['a user without a plan', { role: 'USER', activePlanId: null }],
+      ['an administrator, who is not limited', { role: 'ADMIN', activePlanId: 'p1' }],
+      ['an unknown id', null],
+    ])('reports no plan and no ceiling for %s', async (_label, user) => {
+      const effective = vi.fn();
+      const service = buildService(
+        buildTokens(),
+        noCredits,
+        { user, spent: 7n, plan: pro },
+        { effective },
+      );
+
+      const result = await service.getUsageForUser('user-1');
+
+      expect(effective).not.toHaveBeenCalled();
+      expect(result.providerCost).toEqual({
+        spentMicroUsd: '7',
+        ceilingMicroUsd: null,
+        planName: null,
+      });
+    });
+  });
+
   it('sums each token window over the UTC day, ISO week and calendar month to date', async () => {
     const tokens = buildTokens();
     const credits = { aggregateMonthlyConsumption: vi.fn().mockResolvedValue([]) };
-    const service = new AdminUserStatisticsService(tokens as never, credits as never);
+    const service = buildService(tokens, credits);
 
     const result = await service.getUsageForUser('user-1');
 
@@ -76,7 +188,7 @@ describe('AdminUserStatisticsService', () => {
   it('labels each window with the period key its own calendar unit uses', async () => {
     const tokens = buildTokens();
     const credits = { aggregateMonthlyConsumption: vi.fn().mockResolvedValue([]) };
-    const service = new AdminUserStatisticsService(tokens as never, credits as never);
+    const service = buildService(tokens, credits);
 
     const result = await service.getUsageForUser('user-1');
     const expected = buildPeriodKeys(NOW);
@@ -94,7 +206,7 @@ describe('AdminUserStatisticsService', () => {
   it('asks for credit consumption from the first of the twelfth month back', async () => {
     const tokens = buildTokens();
     const credits = { aggregateMonthlyConsumption: vi.fn().mockResolvedValue([]) };
-    const service = new AdminUserStatisticsService(tokens as never, credits as never);
+    const service = buildService(tokens, credits);
 
     await service.getUsageForUser('user-1');
 
@@ -112,7 +224,7 @@ describe('AdminUserStatisticsService', () => {
         { monthKey: '2026-07', consumedMicroUsd: 4_100_000n, entryCount: 912n },
       ]),
     };
-    const service = new AdminUserStatisticsService(tokens as never, credits as never);
+    const service = buildService(tokens, credits);
 
     const result = await service.getUsageForUser('user-1');
 
@@ -130,7 +242,7 @@ describe('AdminUserStatisticsService', () => {
   it('reports a user with no settled spend as an empty series, not zeroed months', async () => {
     const tokens = buildTokens();
     const credits = { aggregateMonthlyConsumption: vi.fn().mockResolvedValue([]) };
-    const service = new AdminUserStatisticsService(tokens as never, credits as never);
+    const service = buildService(tokens, credits);
 
     const result = await service.getUsageForUser('user-1');
 

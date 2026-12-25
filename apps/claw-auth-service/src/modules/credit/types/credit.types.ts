@@ -341,3 +341,10 @@ export type CreditFreeAllowanceAttempt =
 export type CreditFreeAllowanceSizing =
   | { refusal: CreditFreeAllowanceAttempt }
   | { refusal: null; ceiling: CreditFreeAllowanceAffordableClamp | null };
+
+/** What a plan grants per period, with the plan and share rate it was computed from. */
+export type PlanPeriodGrant = {
+  amountMicroUsd: bigint;
+  planId: string | null;
+  percentBps: number | null;
+};

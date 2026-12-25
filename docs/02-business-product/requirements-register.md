@@ -380,8 +380,38 @@ Spec: [video-voice-and-vendor-tools-spec.md](video-voice-and-vendor-tools-spec.m
   cheap-plan users will be stopped earlier than today.
 - **Acceptance:** a user at the monthly cost ceiling of their plan is refused before the provider is called, with a message that names the
   limit; a user under both limits is never refused; the admin sees both numbers.
-- **Current state:** not built. Only the token windows refuse. The plan's monthly cost ceiling is stored, and no caller of the check that
-  would enforce it was found ([DRIFT-008](drift-log.md)).
+- **Current state:** built 2026-12-24, waiting for its live check. auth-service compares the month's platform-paid cost (settled, plus
+  media and router calls still running at their expected cost) with the plan's ceiling; chat, agent starts, long-job holds and calls that take no credit hold refuse at it; administrators see both
+  numbers ([plan allowances](../business/plan-allowances.md), [DRIFT-008](drift-log.md)). Usage paid from credit is not in
+  the sum. Credit billing is off today, so every priced call counts, media included.
+- **History:** 2026-12-24 created; built the same day.
+
+### REQ-QUOTA-002
+
+- **Statement:** A user at the plan's monthly money limit who still has bought credit continues on that credit and stops when it runs out.
+- **Why:** they paid for that credit.
+- **Status:** current · **Priority:** high
+- **Source:** owner answer, 2026-12-24.
+- **Acceptance:** refused only when plan money and bought credit are both used up; the monthly grant does not count and is not spent past the limit; no double charge; parallel requests cannot spend more than was bought.
+- **Current state:** built 2026-12-24 in auth-service; unit and real-database concurrency tests passed; live check not run. It has no effect while credit billing is off. Ollama cloud is charged only after the credit meter sends it.
+- **History:** 2026-12-24 created.
+
+### REQ-QUOTA-003
+
+- **Statement:** Ollama cloud use counts toward the monthly money limit at Ollama's own published prices. Local models stay free.
+- **Status:** current · **Priority:** high
+- **Source:** owner answer, 2026-12-24.
+- **Acceptance:** a listed model's use is recorded with its cost; a model without a published price is recorded as unknown, never refused and never charged a made-up price.
+- **Current state:** built 2026-12-24 (price seed v24); live check not run.
+- **History:** 2026-12-24 created.
+
+### REQ-PLAN-CREDIT-001
+
+- **Statement:** The plan form's connector credit rate saves.
+- **Status:** current · **Priority:** medium
+- **Source:** owner answer, 2026-12-24.
+- **Acceptance:** an administrator's new rate is stored, audited and applies from the next grant; existing plans and granted credit do not change.
+- **Current state:** built 2026-12-24; live check not run.
 - **History:** 2026-12-24 created.
 
 ### REQ-HEAL-001
@@ -426,6 +456,18 @@ Spec: [video-voice-and-vendor-tools-spec.md](video-voice-and-vendor-tools-spec.m
   any other written version.
 - **Current state:** built 2026-12-24; not yet proven on a release.
 - **History:** 2026-12-24 created from the order.
+
+### REQ-OPS-004
+
+- **Statement:** Docker disk clean-up removes only the build cache and unused images.
+- **Why:** the disk is shared with other projects and holds databases that cannot be made again.
+- **Status:** current · **Priority:** high
+- **Source:** owner answer, 2026-12-24. Rule: [rules/34](../../rules/34-gate-economy-and-machine-resources.md) item 13.
+- **Acceptance:** no clean-up removes another project's images or containers, any volume or any database. Test databases and package
+  caches are not approved for removal. The server keeps its stricter list (dangling images only,
+  [runbook](../11-runbooks/runbook-production-disk-cleanup.md)).
+- **Current state:** a rule for people and agents; no automatic check.
+- **History:** 2026-12-24 created.
 
 ## Dropped or parked by the owner: do not propose again
 

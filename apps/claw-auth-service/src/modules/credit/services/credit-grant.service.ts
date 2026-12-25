@@ -6,11 +6,14 @@ import { PlansRepository } from '../../plans/repositories/plans.repository';
 import { CreditWalletRepository } from '../repositories/credit-wallet.repository';
 import { CreditEventService } from './credit-event.service';
 import { CreditWalletService } from './credit-wallet.service';
-import { type CreditBalances } from '../types/credit.types';
+import { type CreditBalances, type PlanPeriodGrant } from '../types/credit.types';
 import { availableMicroUsd } from '../utilities/credit-bucket.utility';
 import { creditFromPayment } from '../utilities/credit-conversion.utility';
 import { currentGrantPeriodKey, nextGrantResetAt } from '../utilities/credit-period.utility';
-import { CREDIT_GRANT_RENEWAL_BATCH_SIZE } from '../constants/credit.constants';
+import {
+  CREDIT_GRANT_RENEWAL_BATCH_SIZE,
+  CREDIT_GRANT_ROLL_TRIES,
+} from '../constants/credit.constants';
 
 /**
  * Owns the perishable half of the wallet: what a plan grants each period, and
@@ -55,18 +58,35 @@ export class CreditGrantService {
    * must not be told they have no credit until a background job happens to run.
    * The scheduler remains the backstop for users who are not making requests,
    * so the balance on their billing page is right too.
+   *
+   * Many callers may arrive together. A roll that finds the wallet moved writes nothing; the caller reads the wallet
+   * again and decides again, so it gets the winner's wallet and never a second grant.
    */
   async ensureCurrentPeriod(userId: string): Promise<CreditBalances> {
-    const wallet = await this.wallets.ensure(userId);
-    const now = new Date();
-    const periodKey = currentGrantPeriodKey(now);
-    const needsRoll = wallet.periodKey !== periodKey || CreditGrantService.isUngranted(wallet);
-    if (needsRoll) {
-      return CreditGrantService.toBalances(await this.roll(wallet, periodKey, now));
+    for (let attempt = 1; attempt <= CREDIT_GRANT_ROLL_TRIES; attempt += 1) {
+      const wallet = await this.wallets.ensure(userId);
+      const now = new Date();
+      const current = (await this.needsRoll(wallet, currentGrantPeriodKey(now)))
+        ? await this.roll(wallet, now)
+        : wallet;
+      if (current !== null) {
+        return CreditGrantService.toBalances(current);
+      }
     }
-    return (await this.isDowngraded(wallet))
-      ? CreditGrantService.toBalances(await this.roll(wallet, periodKey, now))
-      : CreditGrantService.toBalances(wallet);
+    this.logger.warn(
+      `ensureCurrentPeriod: wallet of user=${userId} kept moving, period not rolled`,
+    );
+    return CreditGrantService.toBalances(await this.wallets.ensure(userId));
+  }
+
+  /** A new month, a first grant the plan really has, or a plan that shrank within the month. */
+  private async needsRoll(wallet: UserCreditWallet, periodKey: string): Promise<boolean> {
+    if (wallet.periodKey < periodKey) {
+      return true;
+    }
+    return CreditGrantService.isUngranted(wallet)
+      ? (await this.resolvePeriodGrant(wallet.userId)).amountMicroUsd > 0n
+      : this.isDowngraded(wallet);
   }
 
   /**
@@ -80,16 +100,18 @@ export class CreditGrantService {
    * rolling on a larger grant would expire what the user has and hand them a
    * fresh full allowance, so flipping plans twice in a month would mint credit.
    * Shrinking can only ever take money back, never create it.
+   *
+   * A rate an admin edits on the SAME plan is not a downgrade: it applies from the next grant.
    */
   private async isDowngraded(wallet: UserCreditWallet): Promise<boolean> {
-    const current = await this.resolvePeriodGrant(wallet.userId);
-    return current < wallet.periodGrantMicroUsd;
+    const current = await this.resolvePeriodGrant(wallet.userId, wallet);
+    return current.amountMicroUsd < wallet.periodGrantMicroUsd;
   }
 
   /**
    * The scheduled backstop. Bounded per tick; whatever is left is picked up on
-   * the next one, because the work is idempotent by construction — a wallet
-   * whose period already matches is not selected.
+   * the next one: a wallet whose period already matches is not selected, and
+   * one a request rolls at the same moment is rolled by only one of the two.
    */
   async renewStalePeriods(): Promise<number> {
     const now = new Date();
@@ -101,8 +123,8 @@ export class CreditGrantService {
     this.logger.log(`renewStalePeriods: period=${periodKey} candidates=${String(stale.length)}`);
     let renewed = 0;
     for (const wallet of stale) {
-      await this.roll(wallet, periodKey, now);
-      renewed += 1;
+      // `null`: a request started this wallet's period first, or moved it; the next tick takes what is left.
+      renewed += (await this.roll(wallet, now)) === null ? 0 : 1;
     }
     return renewed;
   }
@@ -123,44 +145,58 @@ export class CreditGrantService {
    * A plan with no active monthly price, or a price of zero, grants nothing:
    * thirty percent of nothing is nothing. Logged with the slug, because the fix
    * is an operator publishing a price, not code inventing one.
+   *
+   * `granted` is this period's grant: on the same plan it keeps the rate it was made at.
    */
-  async resolvePeriodGrant(userId: string): Promise<bigint> {
+  async resolvePeriodGrant(userId: string, granted?: UserCreditWallet): Promise<PlanPeriodGrant> {
     const plan =
       (await this.plans.findEffectiveForUser(userId, new Date())) ??
       (await this.plans.findDefault());
     if (plan === null) {
       this.logger.warn(`resolvePeriodGrant: no plan resolved for user=${userId}`);
-      return 0n;
+      return { amountMicroUsd: 0n, planId: null, percentBps: null };
     }
+    const percentBps =
+      granted?.periodGrantPlanId === plan.id
+        ? (granted.periodGrantPercentBps ?? plan.paygCreditPercentBps)
+        : plan.paygCreditPercentBps;
     const price = await this.planBilling.findActivePrice(plan.id, BillingIntervalKind.MONTHLY);
     if (price === null || price.amountMinor <= 0) {
       this.logger.log(
         `resolvePeriodGrant: plan ${plan.slug} has no priced monthly version — no PAYG grant`,
       );
-      return 0n;
+      return { amountMicroUsd: 0n, planId: plan.id, percentBps };
     }
-    return creditFromPayment(price.amountMinor, plan.paygCreditPercentBps);
+    return {
+      amountMicroUsd: creditFromPayment(price.amountMinor, percentBps),
+      planId: plan.id,
+      percentBps,
+    };
   }
 
-  private async roll(
-    wallet: UserCreditWallet,
-    periodKey: string,
-    now: Date,
-  ): Promise<UserCreditWallet> {
-    const newGrant = await this.resolvePeriodGrant(wallet.userId);
+  /** Starts the period on the wallet that was read; `null` when it moved since, and then nothing was written. */
+  private async roll(wallet: UserCreditWallet, now: Date): Promise<UserCreditWallet | null> {
+    const periodKey = currentGrantPeriodKey(now);
+    const grant = await this.resolvePeriodGrant(wallet.userId);
     this.logger.log(`roll: user=${wallet.userId} period=${periodKey}`);
     const rolled = await this.wallets.applyPeriodRoll({
       userId: wallet.userId,
       walletId: wallet.id,
       expiringMicroUsd: wallet.grantMicroUsd,
-      newGrantMicroUsd: newGrant,
+      newGrantMicroUsd: grant.amountMicroUsd,
+      periodGrantPlanId: grant.planId,
+      periodGrantPercentBps: grant.percentBps,
       periodKey,
       grantResetsAt: nextGrantResetAt(now),
+      gate: async (tx) => this.walletRepository.lockForPeriodRoll(tx, wallet),
     });
+    if (rolled === null) {
+      return null;
+    }
     // Fire-and-forget, and deliberately AFTER the transaction: an event that
     // announced a grant the database had not committed would be a lie the
     // audit trail could not support.
-    void this.events.publishGrantRenewed(wallet.userId, periodKey, newGrant);
+    void this.events.publishGrantRenewed(wallet.userId, periodKey, grant.amountMicroUsd);
     return rolled;
   }
 

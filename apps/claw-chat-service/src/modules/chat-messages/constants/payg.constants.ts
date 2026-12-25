@@ -73,6 +73,7 @@ export const PAYG_CREDIT_ERROR_MESSAGES: Readonly<Record<string, string>> = Obje
     'Your free requests do not cover this model because it costs more than the free plan allows. Choose a lower-cost or included model, add credit, or upgrade your plan.',
   [BillingErrorCode.PAYG_PRICING_UNAVAILABLE]:
     'Credit checks are temporarily unavailable, so paid models are paused. Local models still work.',
+  [BillingErrorCode.PROVIDER_COST_BUDGET_EXCEEDED]: 'Monthly plan usage limit reached',
 });
 
 /** Fallback sentence when the meter returns a code this build does not know. */

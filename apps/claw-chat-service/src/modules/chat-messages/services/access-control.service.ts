@@ -3,6 +3,8 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { resolveQuotaHeadroom } from '../utilities/quota-headroom.utility';
 import { tokenDetails } from '../utilities/token-details.utility';
 import {
+  PROVIDER_COST_ERROR_CODE,
+  PROVIDER_COST_ERROR_MESSAGE,
   QUOTA_WINDOW_ERROR_CODE,
   QUOTA_WINDOW_MESSAGE,
 } from '../constants/quota-window-error.constants';
@@ -42,7 +44,7 @@ import {
   PlanModelAccessMode,
   QuotaWindow,
 } from '@claw/shared-types';
-import { estimateTextTokens } from '@claw/shared-utilities';
+import { estimateTextTokens, mediaPriceConnector } from '@claw/shared-utilities';
 import { ModelCapabilityClient } from '../clients/model-capability.client';
 import { ModelExposureClient } from '../clients/model-exposure.client';
 import type { LocalModelsAvailability } from '../types/local-models-availability.types';
@@ -77,8 +79,10 @@ import {
 import { computeDefaultMaxTokensForProvider } from '../constants/output-token-bounds.constants';
 import type { PaygOrchestrationCall, PaygOrchestrationUsage } from '../types/payg.types';
 import { isPaygExemptProvider, normalizePaygProvider } from '../utilities/payg-metering.utility';
+import { isMediaPickLocked, priceProviderOf } from '../utilities/media-pick-access.utility';
 import { MIN_USEFUL_OUTPUT_TOKENS } from '../../../common/constants/quota-headroom.constants';
 import { LabModelRole } from '../../../common/enums/lab-model-role.enum';
+import type { PlanCallInputLimits } from '../types/plan-call-input-limits.types';
 import {
   LAB_MODEL_NOT_ALLOWED_CODE,
   LAB_MODEL_NOT_ALLOWED_MESSAGE,
@@ -252,7 +256,7 @@ export class AccessControlService {
   }
 
   // Throws 403 if a manually-selected model is not in the user's plan, 403 if
-  // a required plan feature is locked, or 429 if the daily quota is exhausted.
+  // a required plan feature is locked, or 429 if a token window or the plan's monthly usage limit is used up.
   // ADMIN / unlimited / unrestricted pass. Returns the resolved entitlements
   // (or null when failing open) so the caller can forward allowedModels to the
   // router for AUTO-mode gating.
@@ -340,9 +344,12 @@ export class AccessControlService {
     const { provider, model, hasImages } = pick;
     const costClass =
       ent.modelAccessMode === PlanModelAccessMode.ALLOW_COST_CLASSES
-        ? ((await this.exposure.getCostClass(provider, model)) ?? undefined)
+        ? ((await this.exposure.getCostClass(mediaPriceConnector(provider), model)) ?? undefined)
         : undefined;
-    if (!isModelAllowedForUsage(ent, provider, model, ModelUsageType.COMPARE, costClass)) {
+    if (
+      isMediaPickLocked(ent, provider) ||
+      !isModelAllowedForUsage(ent, provider, model, ModelUsageType.COMPARE, costClass)
+    ) {
       throw this.highlightPickRefusal(HIGHLIGHT_PICK_NOT_ALLOWED_CODE, userId, provider, model);
     }
     if (!(await this.exposure.hasPublishedPrice(provider, model))) {
@@ -482,9 +489,12 @@ export class AccessControlService {
     const { provider, model } = target;
     const costClass =
       ent.modelAccessMode === PlanModelAccessMode.ALLOW_COST_CLASSES
-        ? ((await this.exposure.getCostClass(normalizePaygProvider(provider), model)) ?? undefined)
+        ? ((await this.exposure.getCostClass(priceProviderOf(provider), model)) ?? undefined)
         : undefined;
-    if (isModelAllowedForUsage(ent, provider, model, usage, costClass)) {
+    if (
+      !isMediaPickLocked(ent, provider) &&
+      isModelAllowedForUsage(ent, provider, model, usage, costClass)
+    ) {
       return;
     }
     this.logger.warn(`model not on plan user=${ent.userId} ${provider}/${model} usage=${usage}`);
@@ -634,6 +644,23 @@ export class AccessControlService {
     }
     this.assertQuotaRemaining(entitlements, userId, promptTokens);
     return resolveQuotaHeadroom(entitlements.quota, promptTokens).maxOutputTokens;
+  }
+
+  /**
+   * The most input tokens the plan accepts in one agent call, or null for no
+   * limit: an administrator, a free local provider, or a server that reports
+   * none. A failed read is also null, because auth still enforces the limit.
+   */
+  async agentInputTokenLimit(userId: string, provider: string): Promise<number | null> {
+    if (isPaygExemptProvider(provider)) return null;
+    try {
+      const entitlements = await this.resolve(userId);
+      const limits: PlanCallInputLimits | undefined = entitlements.plan?.limits;
+      const limit = limits?.maxInputTokensPerCall ?? 0;
+      return entitlements.isAdmin || limit <= 0 ? null : limit;
+    } catch {
+      return null;
+    }
   }
 
   // The output tokens this run may still ask for; unlimited outside a run.
@@ -993,7 +1020,8 @@ export class AccessControlService {
   ): boolean {
     const hasAllowedCostClass =
       ent.modelAccessMode !== PlanModelAccessMode.ALLOW_COST_CLASSES ||
-      (costClass !== null &&
+      (!isMediaPickLocked(ent, provider) &&
+        costClass !== null &&
         costClass !== undefined &&
         (ent.allowedCostClasses ?? []).includes(costClass));
     return (
@@ -1015,7 +1043,7 @@ export class AccessControlService {
     const ent = await this.resolve(userId);
     // A local pick is priced (and classed) under its catalog name, exactly as the send gate asks it.
     const priced = models.map(({ provider, model }) => ({
-      provider: normalizePaygProvider(provider),
+      provider: priceProviderOf(provider),
       model,
     }));
     const notInstalled = await this.notInstalledLocalPicks(models);
@@ -1035,7 +1063,7 @@ export class AccessControlService {
           })
         : new Set<string>();
     return models.map(({ provider, model }) => {
-      const key = costClassKey(normalizePaygProvider(provider), model);
+      const key = costClassKey(priceProviderOf(provider), model);
       const costClass = classes.get(key);
       // A local model the runtime does not have would be refused on send, whatever the plan says.
       const allowed =
@@ -1071,7 +1099,7 @@ export class AccessControlService {
     provider: string,
     model: string,
     userId: string,
-    costProvider: string = normalizePaygProvider(provider),
+    costProvider: string = priceProviderOf(provider),
   ): Promise<void> {
     const costClass =
       ent.modelAccessMode === PlanModelAccessMode.ALLOW_COST_CLASSES
@@ -1134,6 +1162,14 @@ export class AccessControlService {
     if (headroom.allowed) {
       return;
     }
+    if (headroom.providerCostReached === true) {
+      this.logger.warn(`assertQuotaRemaining: plan usage limit reached user=${userId}`);
+      throw new BusinessException(
+        PROVIDER_COST_ERROR_MESSAGE,
+        PROVIDER_COST_ERROR_CODE,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
     const window = headroom.window ?? QuotaWindow.DAY;
     this.logger.warn(`assertCanSendMessage: quota exceeded user=${userId} window=${window}`);
     // The code has to be the stable machine value the frontend maps, not a
@@ -1164,10 +1200,15 @@ export class AccessControlService {
   /**
    * What the user can still spend of the tightest token window (day, week or month), or null when no window
    * limits them. Asked before a Deep research job starts, so a report that cannot be paid for is refused before
-   * anything is spent. Throws what every plan gate throws when entitlements cannot be read.
+   * anything is spent. Throws what every plan gate throws when entitlements cannot be read, and the plan usage
+   * limit refusal when the month's provider cost limit is reached: a token figure of 0 would name the wrong limit.
    */
   async remainingTokensFor(userId: string): Promise<number | null> {
-    const headroom = resolveQuotaHeadroom((await this.resolve(userId)).quota, 0);
+    const entitlements = await this.resolve(userId);
+    const headroom = resolveQuotaHeadroom(entitlements.quota, 0);
+    if (headroom.providerCostReached === true) {
+      this.assertQuotaRemaining(entitlements, userId);
+    }
     return headroom.maxOutputTokens === null ? null : (headroom.remaining ?? 0);
   }
 

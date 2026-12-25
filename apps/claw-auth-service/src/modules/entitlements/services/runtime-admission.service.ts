@@ -4,7 +4,6 @@ import { ModelCostClass, Permission, PlanModelAccessMode } from '@claw/shared-ty
 import { BusinessException } from '../../../common/errors';
 import { RedisService } from '../../../infrastructure/redis/redis.service';
 import {
-  RUNTIME_ADMISSION_QUOTA_CODE,
   RUNTIME_ADMISSION_QUOTA_MESSAGE,
   RUNTIME_ADMISSION_RESERVE_LUA,
 } from '../constants/runtime-admission.constants';
@@ -24,8 +23,8 @@ import {
   runtimeAdmissionAck,
   runtimeAdmissionFingerprint,
   runtimeAdmissionKey,
+  runtimeAdmissionRefusal,
   runtimeAdmissionTtl,
-  usedUpQuotaWindow,
 } from '../utilities/runtime-admission.utility';
 import { EntitlementsService } from './entitlements.service';
 import { ModelRateClient } from '../../credit/clients/model-rate.client';
@@ -43,7 +42,8 @@ export class RuntimeAdmissionService {
   /**
    * May this run start? It only reads (shared-meter M1.1): it refuses when any
    * quota window is already used up, with the code the web chat send answers
-   * with, and adds nothing to any counter. The tokens a run really uses are
+   * with, or when the month's provider cost reached the plan's ceiling
+   * (REQ-QUOTA-001), and adds nothing to any counter. The tokens a run really uses are
    * counted per model call by chat-service, which also gates each call.
    */
   async reserve(
@@ -55,17 +55,13 @@ export class RuntimeAdmissionService {
     this.assertPermission(entitlement.isAdmin, entitlement.permissions, Permission.CHAT_USE);
     await this.assertRouteAllowed(entitlement, input, options);
 
-    const usedUp = usedUpQuotaWindow(entitlement.quota);
+    const refusal = runtimeAdmissionRefusal(entitlement.quota);
     const acknowledgement = runtimeAdmissionAck(
       input,
       entitlement.plan?.id ?? null,
       entitlement.isAdmin,
     );
-    const reply = await this.reserveInRedis(
-      input,
-      (usedUp === null ? undefined : RUNTIME_ADMISSION_QUOTA_CODE.get(usedUp)) ?? '',
-      acknowledgement,
-    );
+    const reply = await this.reserveInRedis(input, refusal, acknowledgement);
 
     if (reply[0] === 'CONFLICT') {
       throw new BusinessException(

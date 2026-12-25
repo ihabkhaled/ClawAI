@@ -1371,6 +1371,7 @@ At the start, as the HTTP answer of `POST /chat-messages/runtime/runs`; no run i
 | Status | Code                                                                      | When                                                                              |
 | ------ | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | 429    | `QUOTA_DAILY_EXCEEDED`, `QUOTA_WEEKLY_EXCEEDED`, `QUOTA_MONTHLY_EXCEEDED` | A window is used up                                                               |
+| 429    | `PROVIDER_COST_BUDGET_EXCEEDED`                                           | The plan's monthly usage limit on real provider cost is reached                   |
 | 429    | `PLAN_DAILY_MESSAGE_LIMIT_EXCEEDED`                                       | The daily message limit. Only a start can raise it: a run stores one user message |
 | 403    | `PLAN_TRIAL_EXPIRED`                                                      | The trial is over                                                                 |
 | 403    | `RUNTIME_ADMISSION_DENIED`                                                | Permission or model not allowed                                                   |
@@ -1378,10 +1379,18 @@ At the start, as the HTTP answer of `POST /chat-messages/runtime/runs`; no run i
 
 Once the run exists, as its terminal event, with `payload.reason = { code, message }`:
 
-| Event        | Codes                                                                                                                                                                                                 |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `run.paused` | Any credit refusal (HTTP 402 family), for example `PAYG_CREDIT_EXHAUSTED`, `PAYG_FREE_ALLOWANCE_EXHAUSTED`. Read the code: not every 402 is solved by adding credit                                   |
-| `run.failed` | `QUOTA_DAILY_EXCEEDED`, `QUOTA_WEEKLY_EXCEEDED`, `QUOTA_MONTHLY_EXCEEDED`, `PLAN_TRIAL_EXPIRED`, `MODEL_NOT_ALLOWED_FOR_PLAN`, `MODEL_NOT_EXPOSED`, `ENTITLEMENTS_UNAVAILABLE`, and every other fault |
+| Event        | Codes                                                                                                                                                                                                                                  |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run.paused` | Any credit refusal (HTTP 402 family), for example `PAYG_CREDIT_EXHAUSTED`, `PAYG_FREE_ALLOWANCE_EXHAUSTED`. Read the code: not every 402 is solved by adding credit                                                                    |
+| `run.failed` | `QUOTA_DAILY_EXCEEDED`, `QUOTA_WEEKLY_EXCEEDED`, `QUOTA_MONTHLY_EXCEEDED`, `PROVIDER_COST_BUDGET_EXCEEDED`, `PLAN_TRIAL_EXPIRED`, `MODEL_NOT_ALLOWED_FOR_PLAN`, `MODEL_NOT_EXPOSED`, `ENTITLEMENTS_UNAVAILABLE`, and every other fault |
+
+**Plan usage limit (2026-12-24, REQ-QUOTA-001).** A plan is limited by tokens and by real provider cost, whichever comes
+first. Before: only token windows refused. After: when auth-service sends `quota.providerCostReached: true`, every place
+that uses `resolveQuotaHeadroom` refuses before a provider is called with 429 `PROVIDER_COST_BUDGET_EXCEEDED`; an absent
+field means not reached; admin and unlimited accounts bypass. It is checked before the token windows because its wait is a
+month. It stops every model, local ones included. A user who still holds bought credit goes on with it while credit
+billing is on (REQ-QUOTA-002); the monthly grant does not count. The refusal and the UI never show a cost, amount or
+ceiling.
 
 **Both events end the run.** There is no resume route, and the journal answers `RUN_TERMINAL` to any later command. A
 client must close the stream on either. When the refused call is a continuation, the `POST .../results` that

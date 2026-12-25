@@ -147,6 +147,7 @@ describe('CreditReservationManager', () => {
   let settings: { isEnabled: Mock };
   let usage: {
     findOpenPaygReservation: Mock;
+    findOpenPlatformReservation: Mock;
     createReservation: Mock;
     findByReservationId: Mock;
     markFinalized: Mock;
@@ -181,6 +182,7 @@ describe('CreditReservationManager', () => {
       planLimits as never,
       tunables,
       lateSettles as never,
+      { assertUnderCeiling: vi.fn(), isReached: vi.fn().mockResolvedValue(false) } as never,
     );
 
   beforeEach(async () => {
@@ -226,6 +228,7 @@ describe('CreditReservationManager', () => {
     settings = { isEnabled: vi.fn().mockResolvedValue(true) };
     usage = {
       findOpenPaygReservation: vi.fn().mockResolvedValue(null),
+      findOpenPlatformReservation: vi.fn().mockResolvedValue(null),
       createReservation: vi.fn().mockResolvedValue(makeRecord()),
       findByReservationId: vi.fn().mockResolvedValue(makeRecord()),
       markFinalized: vi.fn().mockResolvedValue(1),
@@ -1593,10 +1596,11 @@ describe('CreditReservationManager', () => {
         ).rejects.toMatchObject({ code: BillingErrorCode.PAYG_FREE_ALLOWANCE_EXHAUSTED });
       });
 
+      // No free request is taken and no money is held; the platform's cost is still recorded.
       it('never counts a per-unit surface', async () => {
         await expect(
           manager.reserve(makeInput({ surface: PaygSurface.VIDEO, videoSeconds: 8 })),
-        ).resolves.toMatchObject({ metered: false });
+        ).resolves.toMatchObject({ metered: true, heldMicroUsd: 0 });
         expect(freeAllowance.tryAdmit).not.toHaveBeenCalled();
       });
 

@@ -28,6 +28,7 @@ export const ADMIN_ENTITLEMENT_PLAN: NonNullable<UserEntitlements['plan']> = {
     monthlyTokens: null,
     chatsPerDay: null,
     messagesPerDay: null,
+    maxInputTokensPerCall: null,
     workspaceConnections: null,
     contextPacks: null,
     memoryItems: null,

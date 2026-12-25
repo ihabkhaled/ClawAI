@@ -18,6 +18,7 @@ import {
 } from '../schemas/model-cost-response.schema';
 import { type PaygRateSnapshot } from '../types/credit.types';
 import { canonicalRateModelId, rateModelFamily } from '../utilities/model-rate-cache-key.utility';
+import { hasPublishedPriceList, priceListProvider } from '../utilities/payg-classification.utility';
 
 /**
  * What one model costs, learned from routing-service over cached internal HTTP
@@ -40,7 +41,24 @@ export class ModelRateClient {
 
   constructor(private readonly redis: RedisService) {}
 
-  async findRate(provider: string, requestedModel: string): Promise<PaygRateSnapshot | null> {
+  /**
+   * A provider priced from a published list (Ollama cloud) is read under that list, and a stand-in rate there is
+   * answered as UNPRICED: its cost is recorded as unknown, never as another model's price.
+   */
+  async findRate(
+    requestedProvider: string,
+    requestedModel: string,
+  ): Promise<PaygRateSnapshot | null> {
+    const provider = priceListProvider(requestedProvider);
+    const rate = await this.findListedRate(provider, requestedModel);
+    const mustBeListed = hasPublishedPriceList(requestedProvider) || provider !== requestedProvider;
+    return mustBeListed && rate?.isFallbackRate === true ? { ...rate, isPriced: false } : rate;
+  }
+
+  private async findListedRate(
+    provider: string,
+    requestedModel: string,
+  ): Promise<PaygRateSnapshot | null> {
     // One id for the cache AND the fetch, so a `models/x`, `x:batch` or `x~latest`
     // request shares one entry with `x` and one published price busts them all.
     const model = canonicalRateModelId(requestedModel);

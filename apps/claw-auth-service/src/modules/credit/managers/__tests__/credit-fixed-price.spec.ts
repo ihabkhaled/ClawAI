@@ -30,6 +30,7 @@ import { CreditEventService } from '../../services/credit-event.service';
 import { CreditFreeAllowanceService } from '../../services/credit-free-allowance.service';
 import { CreditGrantService } from '../../services/credit-grant.service';
 import { CreditLateSettleService } from '../../services/credit-late-settle.service';
+import { CreditPlanCeilingService } from '../../services/credit-plan-ceiling.service';
 import { CreditWalletService } from '../../services/credit-wallet.service';
 import { PlanCallLimitService } from '../../services/plan-call-limit.service';
 import { ThreadJobBudgetCreditLinkService } from '../../services/thread-job-budget-credit-link.service';
@@ -77,6 +78,8 @@ class FakeWalletStore {
     purchasedMicroUsd: 0n,
     reservedMicroUsd: 0n,
     periodGrantMicroUsd: BALANCE,
+    periodGrantPlanId: null,
+    periodGrantPercentBps: null,
     periodKey: '2026-11',
     grantResetsAt: new Date('2026-12-01T00:00:00.000Z'),
     lifetimeGrantedMicroUsd: BALANCE,
@@ -304,6 +307,10 @@ describe('CreditReservationManager — fixed-price surfaces', () => {
         { provide: CreditFreeAllowanceService, useValue: freeAllowance },
         { provide: CachedSettingsReader, useValue: createDefaultSettingsReader() },
         { provide: CreditLateSettleService, useValue: { book: vi.fn().mockResolvedValue(null) } },
+        {
+          provide: CreditPlanCeilingService,
+          useValue: { assertUnderCeiling: vi.fn(), isReached: vi.fn().mockResolvedValue(false) },
+        },
       ],
     }).compile();
 

@@ -1,7 +1,23 @@
 import { PAYG_RESERVATION_SWEEP_INTERVAL_MS } from '@claw/shared-constants';
 import { PaygSurface } from '@claw/shared-types';
 
+// invariant(contract): surfaces whose caller writes no usage row of its own, so a call the platform pays gets its
+// cost row from the credit hold (REQ-QUOTA-001). Text surfaces are recorded by the quota finalize.
+export const PLATFORM_COST_SURFACES: ReadonlySet<PaygSurface> = new Set([
+  PaygSurface.IMAGE,
+  PaygSurface.VIDEO,
+  PaygSurface.TTS,
+  PaygSurface.TRANSCRIPTION,
+  PaygSurface.TRANSCRIPTION_READ,
+  PaygSurface.ROUTING,
+]);
+
 // ── Internal HTTP: routing-service model prices (ADR-079) ───────────────────
+
+// invariant(contract): the registry name a hosted connector's published prices live under (routing seed v24).
+export const PRICE_LIST_PROVIDERS: ReadonlyMap<string, string> = new Map([
+  ['OLLAMA', 'OLLAMA_CLOUD'],
+]);
 
 // The INTERNAL route, guarded by routing-service's ServiceTokenGuard.
 //
@@ -49,6 +65,10 @@ export const CREDIT_JOB_LOCK_TTL_SECONDS = 120;
 // is left over is picked up by the next tick — the work is idempotent.
 export const CREDIT_SWEEP_BATCH_SIZE = 200;
 export const CREDIT_GRANT_RENEWAL_BATCH_SIZE = 200;
+
+// invariant(math): tries to start a period on a wallet other requests keep moving, before the caller is answered with
+// the wallet as it stands and the next call or the scheduler starts the period.
+export const CREDIT_GRANT_ROLL_TRIES = 5;
 
 // ── Ledger / API bounds ─────────────────────────────────────────────────────
 

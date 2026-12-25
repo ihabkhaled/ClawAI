@@ -118,3 +118,38 @@ describe('highlightCallTokenBound', () => {
     ).toBe(10_000_000);
   });
 });
+
+describe('the monthly money limit (REQ-QUOTA-001)', () => {
+  it.each([
+    ['token windows with room', {}],
+    ['an unlimited plan', { unlimited: true }],
+  ])('leaves no room on %s, under its own code', (_label, extra) => {
+    const reached = quota({ ...extra, providerCostReached: true });
+
+    expect(highlightTokenGateError({ isAdmin: false, tokenQuota: reached })).toBe(
+      HighlightErrorCode.HIGHLIGHT_PLAN_USAGE_LIMIT_REACHED,
+    );
+    expect(highlightTokenHoldFits(reached, 1)).toBe(false);
+  });
+
+  it('is named before a used-up day, as chat names it', () => {
+    const both = quota({ ...EMPTY_DAY, providerCostReached: true });
+
+    expect(highlightTokenGateError({ isAdmin: false, tokenQuota: both })).toBe(
+      HighlightErrorCode.HIGHLIGHT_PLAN_USAGE_LIMIT_REACHED,
+    );
+  });
+
+  it('never applies to an administrator', () => {
+    const reached = quota({ providerCostReached: true, adminBypass: true });
+
+    expect(highlightTokenGateError({ isAdmin: true, tokenQuota: reached })).toBeNull();
+    expect(highlightTokenGateError({ isAdmin: false, tokenQuota: reached })).toBeNull();
+    expect(highlightTokenHoldFits(reached, 1)).toBe(true);
+  });
+
+  it('is not reached when the answer says nothing', () => {
+    expect(highlightTokenGateError({ isAdmin: false, tokenQuota: quota() })).toBeNull();
+    expect(highlightTokenHoldFits(quota(), 1)).toBe(true);
+  });
+});

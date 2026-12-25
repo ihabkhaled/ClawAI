@@ -121,3 +121,30 @@ describe('resolveQuotaHeadroom across windows', () => {
     expect(resolveQuotaHeadroom(limited(20_000), 10).allowed).toBe(false);
   });
 });
+
+describe('resolveQuotaHeadroom - plan usage limit (provider cost)', () => {
+  const quota = { dailyLimit: 20_000, used: 0, unlimited: false, adminBypass: false };
+
+  it('refuses when the monthly provider cost limit is reached, however many tokens are left', () => {
+    const headroom = resolveQuotaHeadroom({ ...quota, providerCostReached: true }, 5);
+
+    expect(headroom).toMatchObject({
+      allowed: false,
+      maxOutputTokens: 0,
+      providerCostReached: true,
+    });
+  });
+
+  it('reads an absent or false field as not reached', () => {
+    expect(resolveQuotaHeadroom(quota, 5).allowed).toBe(true);
+    expect(resolveQuotaHeadroom({ ...quota, providerCostReached: false }, 5).allowed).toBe(true);
+  });
+
+  it('never stops an unlimited or admin account', () => {
+    for (const bypass of [{ unlimited: true }, { adminBypass: true }]) {
+      const headroom = resolveQuotaHeadroom({ ...quota, ...bypass, providerCostReached: true }, 5);
+
+      expect(headroom).toEqual({ allowed: true, maxOutputTokens: null });
+    }
+  });
+});

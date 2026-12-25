@@ -2,7 +2,6 @@ import { Controller, Get, Param, Query } from '@nestjs/common';
 import {
   type AdminUserPlanOverview,
   type AdminUserUsageBreakdown,
-  type AdminUserUsageStatistics,
   Permission,
 } from '@claw/shared-types';
 
@@ -21,6 +20,7 @@ import {
 import { AdminUsageAnalyticsService } from '../services/admin-usage-analytics.service';
 import { AdminUserPlanService } from '../services/admin-user-plan.service';
 import { AdminUserStatisticsService } from '../services/admin-user-statistics.service';
+import { type AdminUserUsageStatisticsView } from '../types/admin-user-statistics.types';
 
 /**
  * Per-user consumption for the admin users page.
@@ -49,7 +49,7 @@ export class AdminUserStatisticsController {
   async getUsageStatistics(
     @Param(new ZodValidationPipe(adminUserStatisticsParamSchema))
     params: AdminUserStatisticsParamDto,
-  ): Promise<AdminUserUsageStatistics> {
+  ): Promise<AdminUserUsageStatisticsView> {
     return this.statistics.getUsageForUser(params.userId);
   }
 

@@ -2,6 +2,7 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import { CachedSettingsReader } from '@claw/shared-settings';
 import { AuthMetricsService } from '../../metrics/services/auth-metrics.service';
 import { randomUUID } from 'node:crypto';
+import { utcMonthKey } from '../../../common/utilities/period-key.utility';
 import { QuotaRejectionWindow } from '../../../common/enums/quota-rejection-window.enum';
 import { RedisService } from '../../../infrastructure/redis/redis.service';
 import { TokenLedgerRepository } from '../repositories/token-ledger.repository';
@@ -39,6 +40,7 @@ import { type ChargeToGiveBack } from '../types/file-try-refund.types';
 import { splitSettledPrompt } from '../utilities/settled-usage-slices.utility';
 import {
   type FinalizeInput,
+  type JobHoldLimits,
   type QuotaAdjustmentDeltas,
   type QuotaLimits,
   type QuotaSnapshot,
@@ -78,6 +80,26 @@ export class QuotaService {
       remaining: Math.max(0, limits.daily - dayUsed),
       windows,
     };
+  }
+
+  /**
+   * The money limit, beside the token windows (REQ-QUOTA-001): has this month's real provider cost reached the
+   * plan's ceiling? `null` = no limit, `0` = blocked. A failed read throws, as a token window read does, so the
+   * request is refused rather than let through. A platform-paid call still running is in it at its expected cost.
+   */
+  async isProviderCostReached(
+    userId: string,
+    ceilingMicroUsd: bigint | null,
+    now: Date = new Date(),
+  ): Promise<boolean> {
+    if (ceilingMicroUsd === null) {
+      return false;
+    }
+    if (ceilingMicroUsd <= 0n) {
+      return true;
+    }
+    const spent = await this.weightedUsage.sumPlatformCostMicroUsd(userId, utcMonthKey(now));
+    return spent >= ceilingMicroUsd;
   }
 
   private async readWindow(
@@ -161,7 +183,36 @@ export class QuotaService {
     return { ok: true, reservationId: randomUUID(), estimate };
   }
 
-  private exceeded(userId: string, dailyLimit: number, used: number): ReserveResult {
+  /**
+   * The hold of a long job: the plan's money limit (REQ-QUOTA-001), then the day window. A refusal has the shape
+   * of a used-up day, which every caller already handles. A hold this id already took is answered again whatever
+   * was spent since: refusing the retry would make the caller forget a hold that still counts.
+   */
+  async reserveForJob(
+    userId: string,
+    limits: JobHoldLimits,
+    estimate: number,
+    holdId?: string,
+  ): Promise<ReserveResult> {
+    const taken = holdId !== undefined && (await this.redis.get(tokenHoldKey(holdId))) !== null;
+    if (!taken && (await this.isProviderCostReached(userId, limits.providerCostCeilingMicroUsd))) {
+      this.logger.warn(`reserveForJob: monthly usage limit reached user=${userId}`);
+      const { dailyLimit } = limits;
+      const { used } = await this.getSnapshot(userId, {
+        daily: dailyLimit,
+        weekly: null,
+        monthly: null,
+      });
+      return { ...this.exceeded(userId, dailyLimit, used), providerCostReached: true };
+    }
+    return this.reserve(userId, limits.dailyLimit, estimate, holdId);
+  }
+
+  private exceeded(
+    userId: string,
+    dailyLimit: number,
+    used: number,
+  ): Extract<ReserveResult, { ok: false }> {
     this.logger.warn(`reserve: quota exceeded user=${userId} used=${used} limit=${dailyLimit}`);
     return {
       ok: false,

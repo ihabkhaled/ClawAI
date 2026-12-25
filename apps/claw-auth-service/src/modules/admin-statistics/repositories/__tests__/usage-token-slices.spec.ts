@@ -99,7 +99,7 @@ describe('the usage explorer and observability pages count the same whole tokens
 });
 
 describe('WeightedUsageRepository.countSettledHolds', () => {
-  it('counts only FINALIZED credit or free-allowance rows of this user', async () => {
+  it('counts only FINALIZED rows of this user, platform-paid holds included', async () => {
     const count = vi.fn().mockResolvedValue(2);
     const repo = new WeightedUsageRepository({
       weightedUsageRecord: { count },
@@ -112,7 +112,6 @@ describe('WeightedUsageRepository.countSettledHolds', () => {
         userId: 'u1',
         reservationId: { in: ['a', 'b'] },
         state: WeightedUsageState.FINALIZED,
-        OR: [{ isPayg: true }, { isFreeAllowance: true }],
       },
     });
   });

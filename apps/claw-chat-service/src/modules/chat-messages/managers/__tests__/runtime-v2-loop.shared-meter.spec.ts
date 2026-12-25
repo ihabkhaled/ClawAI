@@ -155,6 +155,7 @@ describe('RuntimeV2LoopManager on the shared meter', () => {
       ['QUOTA_DAILY_EXCEEDED', HttpStatus.TOO_MANY_REQUESTS],
       ['QUOTA_WEEKLY_EXCEEDED', HttpStatus.TOO_MANY_REQUESTS],
       ['QUOTA_MONTHLY_EXCEEDED', HttpStatus.TOO_MANY_REQUESTS],
+      ['PROVIDER_COST_BUDGET_EXCEEDED', HttpStatus.TOO_MANY_REQUESTS],
       ['PLAN_TRIAL_EXPIRED', HttpStatus.FORBIDDEN],
     ])('ends as run.failed carrying %s', async (code, status) => {
       callProvider.mockRejectedValue(refusal(code, status));
@@ -182,6 +183,7 @@ describe('RuntimeV2LoopManager on the shared meter', () => {
 
     it.each([
       ['QUOTA_DAILY_EXCEEDED', HttpStatus.TOO_MANY_REQUESTS],
+      ['PROVIDER_COST_BUDGET_EXCEEDED', HttpStatus.TOO_MANY_REQUESTS],
       ['PAYG_CREDIT_EXHAUSTED', HttpStatus.PAYMENT_REQUIRED],
       ['PLAN_TRIAL_EXPIRED', HttpStatus.FORBIDDEN],
     ])('is never swallowed by an intent correction (%s)', async (code, status) => {

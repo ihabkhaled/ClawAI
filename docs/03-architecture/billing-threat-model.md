@@ -97,16 +97,71 @@ Model price book (2026-11-30):
 
 ### Quota and cost abuse
 
-| Attack                                                | Control                                                                                                                                                                                                                                                                                                                                                      |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Race the last quota slot                              | All windows checked and incremented in **one Lua script**                                                                                                                                                                                                                                                                                                    |
-| Farm free lifetime trials                             | Durable `FeatureUsageRecord` keyed to the user, not the browser                                                                                                                                                                                                                                                                                              |
-| Drive unbounded provider spend                        | Monthly provider-cost ceiling, enforced in the same atomic reservation                                                                                                                                                                                                                                                                                       |
-| Exploit an unpriced model                             | An unpriced model is **unsafe**, not free — reservations fail closed                                                                                                                                                                                                                                                                                         |
-| Free transcription through the read endpoint          | `POST /files/transcribe-text` reserves, finalizes on measured units and releases on failure under `PaygSurface.TRANSCRIPTION_READ` (ADR-216); never free-allowance eligible; every 400/401/413/422 refuses before any hold. Not counted against token windows (chat tokens). Not run live; no per-endpoint ffmpeg concurrency limit                          |
-| Be moved to an included model against the user's wish | `User.creditFallbackMode = STOP` ends the turn with the original 402; no credit moves either way (ADR-161 amendment, 2026-11-02). In AUTO, `STOP` also refuses a paid pick that would reach purchased credit, and `ASK` / `FALLBACK` set it aside for an included model first (ADR-161 amendment, 2026-12-12). A provider outage still falls to a substitute |
-| Double-release to gain quota                          | Release clamps at zero                                                                                                                                                                                                                                                                                                                                       |
-| Rollover abuse across periods                         | `EXISTS` guard: a rolled-over window is not charged or credited                                                                                                                                                                                                                                                                                              |
+| Attack                                                | Control                                                                                                                                                                                                                                                                                                                                                                     |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Race the last quota slot                              | All windows checked and incremented in **one Lua script**                                                                                                                                                                                                                                                                                                                   |
+| Farm free lifetime trials                             | Durable `FeatureUsageRecord` keyed to the user, not the browser                                                                                                                                                                                                                                                                                                             |
+| Drive unbounded provider spend                        | Two limits, the first reached refuses (REQ-QUOTA-001): the token windows, and the plan's monthly provider-cost ceiling checked against settled cost that was not paid from the user's credit. auth publishes `quota.providerCostReached`, refuses a coding-agent start and a long job's token hold; the chat path refuses on that flag. See "The monthly money limit" below |
+| Exploit an unpriced model                             | An unpriced model is **unsafe**, not free — reservations fail closed                                                                                                                                                                                                                                                                                                        |
+| Free transcription through the read endpoint          | `POST /files/transcribe-text` reserves, finalizes on measured units and releases on failure under `PaygSurface.TRANSCRIPTION_READ` (ADR-216); never free-allowance eligible; every 400/401/413/422 refuses before any hold. Not counted against token windows (chat tokens). Not run live; no per-endpoint ffmpeg concurrency limit                                         |
+| Be moved to an included model against the user's wish | `User.creditFallbackMode = STOP` ends the turn with the original 402; no credit moves either way (ADR-161 amendment, 2026-11-02). In AUTO, `STOP` also refuses a paid pick that would reach purchased credit, and `ASK` / `FALLBACK` set it aside for an included model first (ADR-161 amendment, 2026-12-12). A provider outage still falls to a substitute                |
+| Double-release to gain quota                          | Release clamps at zero                                                                                                                                                                                                                                                                                                                                                      |
+| Rollover abuse across periods                         | `EXISTS` guard: a rolled-over window is not charged or credited                                                                                                                                                                                                                                                                                                             |
+
+**The monthly money limit (2026-12-24).** It is a check, not a reservation, so the limits of it are:
+
+- A picture, clip, voice, transcription or router call counts at its expected cost from the moment it is admitted, so a
+  burst of them stops at the ceiling, and one that is never settled keeps counting (a lost settlement is not a free call;
+  the user may be stopped early by at most that expected cost). Only calls admitted in the same instant can pass together.
+- Text answers that run at the same time are not in the sum yet. A burst can pass the ceiling by the cost of the calls in
+  flight; the next call is refused. Token windows and the per-call limits (ADR-197) still bound each call.
+- A call with no usable price adds no money (its tokens still count), so an unpriced model is bounded by tokens only.
+- A failed usage read refuses the request (the entitlements read fails), as a token window read does.
+- The user's own usage breakdown shows the tokens of a platform-paid call, never its cost.
+- The ceiling and the spent amount stay inside auth-service. Only a yes/no leaves it, and the refusal names no figure.
+- A direct retry or a reading that skips the chat send gate is checked at the credit hold itself
+  (`POST internal/credit/reserve`, only for calls that take no hold). Fixed-price holds are not checked there.
+- The sum holds only what the platform paid. With credit billing off (the default and today's state) that is every priced
+  call, text and media; no user is charged credit. With it on, a credit-paid call is bounded by the wallet and is not in
+  the sum; free credit-connector requests are. Turning it on mid-month keeps earlier rows and counts nothing twice.
+- A media or router call records its cost at the credit reserve and finalize (a zero-money `is_payg = false` row).
+  A settlement with the price lookup down, or with no measured amount, records the expected cost, never 0.
+- Open: platform-paid transcription chunks and vendor calls with no credit hold, fixed-price holds, unpriced media, a call
+  admitted while the price lookup is down, and a text answer whose usage row could not be written do not raise the sum. Token windows and per-call limits still bound them.
+- A credit-paid call whose credit-hold check fails at settlement keeps a second, platform-side row, so it counts once
+  against the ceiling (it errs toward refusing).
+- A long job checks the money limit when it takes its token hold (`POST internal/quota/reserve`), not again while it
+  runs.
+
+**Bought credit past the limit (2026-12-24).** Every call past the limit, also on a connector billed in credit, is held on the
+`PURCHASED` bucket only: the plan grant and the free requests are plan money.
+
+- The same atomic Redis step as every credit hold orders parallel requests, so together they cannot hold more than was
+  bought; a repeated request id reuses its hold.
+- A held call is credit-paid, so it is not counted in the platform sum and is not charged twice.
+- A wallet read that fails, or credit billing switched off, unlocks nothing.
+- A model with no published price cannot be charged: Ollama cloud goes on uncharged (owner decision: unknown is never
+  refused), so a user with any bought credit can use such a model without limit of money. The token windows still bound it.
+- A long job of a user with bought credit takes its token hold without the money limit; its model calls pay at the
+  credit hold.
+- Ollama cloud arrives as `OLLAMA` (chat) and `OLLAMA_CLOUD` (router). Both names get one treatment at the hold, the
+  settlement, the limit and the price lookup; a model the published list does not name is unknown under either name, never
+  priced at another model's rate. `LOCAL` and `LLAMACPP` are free and never refused at the credit hold. The chat send gate
+  is for the whole plan: past the limit it stops local models too, as a used-up token window does.
+- Late settlement of a swept hold still takes the plan grant first, as for every credit hold. Fixed-price holds do not read
+  the limit and also take the grant first.
+
+**The monthly grant is given once (2026-12-24).** The wallet was read, then the period was started without checking it
+again, so a period could be started more than once.
+
+- The start of a period now locks the wallet row inside its transaction and goes on only while the period, the grant
+  balance, the period's grant and the lifetime grant are still what the decision was based on. A loser writes nothing,
+  reads the wallet again and decides again (five tries), then answers with the wallet as it stands, never an error.
+- It covers a new month, a first grant and a downgrade, and the scheduler racing a request. A top-up, a hold or a spend
+  landing in between is kept, and only the unused part expires. The renewal event is published by the winner only.
+- A wallet never goes back to an earlier month, so one server with a slow clock cannot start a finished month again.
+- No unique key on wallet and month: a downgrade month rightly has two grant rows. Grants doubled before the fix are not
+  corrected by it. Open: a downgrade while a grant hold is open can leave the grant bucket below zero at settlement.
 
 ### Data exposure
 

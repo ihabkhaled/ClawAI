@@ -1,7 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import { type CreditLedgerEntry, type UserCreditWallet } from '../../../generated/prisma';
+import {
+  type CreditLedgerEntry,
+  type Prisma,
+  type UserCreditWallet,
+} from '../../../generated/prisma';
 import { type CreditMovementStep, type CreditStateGate } from '../types/credit.types';
 import { availableMicroUsd } from '../utilities/credit-bucket.utility';
 
@@ -127,9 +131,30 @@ export class CreditWalletRepository {
   }
 
   /**
-   * Wallets whose stored period no longer matches the current one.
+   * The gate of a period roll: locks the wallet row and counts it only while its grant is still the one the caller
+   * decided on. Of two callers that read the same wallet, the second waits for the first and then matches no row, so
+   * one decision grants once. Bought credit and holds are left out: they move by increments the roll never touches.
+   */
+  async lockForPeriodRoll(tx: Prisma.TransactionClient, seen: UserCreditWallet): Promise<number> {
+    this.logger.debug(`lockForPeriodRoll: wallet=${seen.id} period=${seen.periodKey}`);
+    const { count } = await tx.userCreditWallet.updateMany({
+      where: {
+        id: seen.id,
+        periodKey: seen.periodKey,
+        grantMicroUsd: seen.grantMicroUsd,
+        periodGrantMicroUsd: seen.periodGrantMicroUsd,
+        lifetimeGrantedMicroUsd: seen.lifetimeGrantedMicroUsd,
+      },
+      data: { grantMicroUsd: { increment: 0n } },
+    });
+    return count;
+  }
+
+  /**
+   * Wallets whose stored period is before the current one (`YYYY-MM` sorts by time), so a server whose clock is behind
+   * can never pull a wallet back into a finished month.
    *
-   * Driven by a MISMATCH rather than by a timestamp comparison so a renewal run
+   * Driven by the stored period rather than by a reset timestamp so a renewal run
    * that was missed entirely — a node down over a month boundary — still
    * self-heals on the next tick instead of skipping the period forever.
    */
@@ -139,7 +164,7 @@ export class CreditWalletRepository {
   ): Promise<UserCreditWallet[]> {
     this.logger.debug(`findStalePeriodWallets: period=${currentPeriodKey}`);
     return this.prisma.userCreditWallet.findMany({
-      where: { periodKey: { not: currentPeriodKey } },
+      where: { periodKey: { lt: currentPeriodKey } },
       orderBy: { updatedAt: 'asc' },
       take,
     });

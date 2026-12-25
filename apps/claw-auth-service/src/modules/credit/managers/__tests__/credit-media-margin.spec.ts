@@ -161,6 +161,7 @@ const build = async (
     { resolve: vi.fn().mockResolvedValue(null) } as never,
     settings,
     lateSettles as never,
+    { assertUnderCeiling: vi.fn(), isReached: vi.fn().mockResolvedValue(false) } as never,
   );
   return { manager, wallets, usage, lateSettles };
 };

@@ -138,6 +138,7 @@ const build = (): {
     { resolve: vi.fn().mockResolvedValue(null) } as never,
     createDefaultSettingsReader(),
     { book: vi.fn().mockResolvedValue(null) } as never,
+    { assertUnderCeiling: vi.fn(), isReached: vi.fn().mockResolvedValue(false) } as never,
   );
   return { manager, wallets, usage };
 };

@@ -7,3 +7,5 @@ export const PLAN_GRANT_REASON_REQUIRED = 'PLAN_GRANT_REASON_REQUIRED';
 export const PLAN_GRANT_MAX_DURATION_MONTHS = 60;
 /** Ceiling on an admin grant given in days. Ten years, matching the trial-length ceiling. */
 export const PLAN_GRANT_MAX_DURATION_DAYS = 3650;
+
+export const PLAN_CREDIT_RATE_CHANGED_ACTION = 'plan_credit_rate_changed';

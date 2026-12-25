@@ -18,6 +18,10 @@ export function highlightResumeError(check: HighlightResumeCheck): HighlightErro
   if (job.sourceExpiresAt !== null && job.sourceExpiresAt.getTime() <= check.now.getTime()) {
     return HighlightErrorCode.HIGHLIGHT_SOURCE_EXPIRED;
   }
+  // At the monthly usage limit no job resumes, whatever paused it: its next step would be refused.
+  if (check.tokenGateError === HighlightErrorCode.HIGHLIGHT_PLAN_USAGE_LIMIT_REACHED) {
+    return check.tokenGateError;
+  }
   // A job paused on the token allowance waits for room, and only that reason does (ADR-257).
   if (job.pauseReason === HighlightPauseReason.TOKENS && check.tokenGateError !== null) {
     return check.tokenGateError;

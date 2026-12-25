@@ -29,10 +29,19 @@ import type { QuotaEntitlement, QuotaHeadroom } from '../types/quota-headroom.ty
  * `0` means disabled and blocks. Entitlements from an older auth-service carry
  * no `windows` array — that falls back to the day figures rather than to "no
  * limits".
+ *
+ * The plan is also limited by real provider cost (REQ-QUOTA-001): auth-service
+ * says so with `providerCostReached`, and that refuses whatever tokens are left.
+ * It is checked first because its wait is a month, so naming a shorter token
+ * window would send the user back to fail again. Absent (an older auth-service)
+ * means not reached.
  */
 export function resolveQuotaHeadroom(quota: QuotaEntitlement, promptTokens: number): QuotaHeadroom {
   if (quota.unlimited || quota.adminBypass) {
     return { allowed: true, maxOutputTokens: null };
+  }
+  if (quota.providerCostReached === true) {
+    return { allowed: false, maxOutputTokens: 0, promptTokens, providerCostReached: true };
   }
   const tightest = tightestWindow(quota);
   const remaining = tightest.limit - tightest.used;

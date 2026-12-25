@@ -1363,6 +1363,10 @@ model UserCreditWallet {
   /// of the low-balance thresholds. Not derivable from `grantMicroUsd`, which
   /// has already been spent down.
   periodGrantMicroUsd BigInt   @default(0) @map("period_grant_micro_usd")
+  /// The plan and share rate this period's grant was made at, so a rate an admin edits mid-period neither
+  /// takes back nor adds to credit already granted.
+  periodGrantPlanId     String? @map("period_grant_plan_id")
+  periodGrantPercentBps Int?    @map("period_grant_percent_bps")
   /// UTC `YYYY-MM`. Renewal is driven off a MISMATCH with the current key, so a
   /// missed run self-heals on the next tick instead of skipping a period.
   periodKey           String   @map("period_key")

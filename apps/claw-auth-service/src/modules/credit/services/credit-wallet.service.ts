@@ -381,20 +381,27 @@ export class CreditWalletService {
     return { wallet: updated, reversedMicroUsd: reversed, shortfallMicroUsd: shortfall };
   }
 
-  /** Sweeps the unused grant and credits the new period in ONE transaction. */
+  /**
+   * Sweeps the unused grant and credits the new period in ONE transaction, or returns `null` and writes nothing when
+   * the gate says the wallet is no longer the one the caller decided on.
+   */
   async applyPeriodRoll(params: {
     userId: string;
     walletId: string;
     expiringMicroUsd: bigint;
     newGrantMicroUsd: bigint;
+    periodGrantPlanId: string | null;
+    periodGrantPercentBps: number | null;
     periodKey: string;
     grantResetsAt: Date;
-  }): Promise<UserCreditWallet> {
+    gate: CreditStateGate;
+  }): Promise<UserCreditWallet | null> {
     this.logger.log(`applyPeriodRoll: user=${params.userId} period=${params.periodKey}`);
-    return this.commit(params.walletId, [
-      ...CreditWalletService.expiryStep(params),
-      ...CreditWalletService.grantStep(params),
-    ]);
+    return this.commitGated(
+      params.walletId,
+      [...CreditWalletService.expiryStep(params), ...CreditWalletService.grantStep(params)],
+      params.gate,
+    );
   }
 
   /**
@@ -585,6 +592,8 @@ export class CreditWalletService {
     userId: string;
     walletId: string;
     newGrantMicroUsd: bigint;
+    periodGrantPlanId: string | null;
+    periodGrantPercentBps: number | null;
     periodKey: string;
     grantResetsAt: Date;
   }): CreditMovementStep[] {
@@ -594,6 +603,8 @@ export class CreditWalletService {
           grantMicroUsd: { increment: params.newGrantMicroUsd },
           lifetimeGrantedMicroUsd: { increment: params.newGrantMicroUsd },
           periodGrantMicroUsd: params.newGrantMicroUsd,
+          periodGrantPlanId: params.periodGrantPlanId,
+          periodGrantPercentBps: params.periodGrantPercentBps,
           periodKey: params.periodKey,
           grantResetsAt: params.grantResetsAt,
         },

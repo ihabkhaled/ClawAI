@@ -425,8 +425,8 @@ describe('MODEL_COST_SEED_ENTRIES', () => {
   });
 
   it('is version 23, so installs that ran v22 pick up the gpt-5.6-sol price', () => {
-    expect(MODEL_COST_SEED_VERSION).toBe(23);
-    expect(MODEL_COST_SEED_NAME).toBe('model-cost-list-prices-2026-v23');
+    expect(MODEL_COST_SEED_VERSION).toBe(24);
+    expect(MODEL_COST_SEED_NAME).toBe('model-cost-list-prices-2026-v24');
   });
 
   it.each([

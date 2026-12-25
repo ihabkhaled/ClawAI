@@ -78,6 +78,8 @@ export type UserEntitlements = {
       monthlyTokens: number | null;
       chatsPerDay: number | null;
       messagesPerDay: number | null;
+      // Longest prompt of one call the platform pays for. `null` = no cap; absent = an older auth-service.
+      maxInputTokensPerCall?: number | null;
       workspaceConnections: number | null;
       contextPacks: number | null;
       memoryItems: number | null;

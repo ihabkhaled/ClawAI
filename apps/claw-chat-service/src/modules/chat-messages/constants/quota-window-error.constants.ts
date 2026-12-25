@@ -17,3 +17,8 @@ export const QUOTA_WINDOW_MESSAGE: Readonly<Record<QuotaWindow, string>> = {
   [QuotaWindow.MONTH]: 'Monthly token quota exceeded',
   [QuotaWindow.BILLING_PERIOD]: 'Monthly token quota exceeded',
 };
+
+// The plan's monthly usage limit on real provider cost. The sentence must never name a cost, an amount or a
+// ceiling: the user is only told that the plan's usage for the month is used up.
+export const PROVIDER_COST_ERROR_CODE = BillingErrorCode.PROVIDER_COST_BUDGET_EXCEEDED;
+export const PROVIDER_COST_ERROR_MESSAGE = 'Monthly plan usage limit reached';

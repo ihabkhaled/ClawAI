@@ -110,14 +110,13 @@ export class WeightedUsageRepository {
     });
   }
 
-  /** How many of these ids are settled credit (or free-allowance) holds of this user. */
+  /** How many of these ids are settled holds of this user: credit, free allowance or platform-paid. */
   async countSettledHolds(userId: string, reservationIds: string[]): Promise<number> {
     return this.prisma.weightedUsageRecord.count({
       where: {
         userId,
         reservationId: { in: reservationIds },
         state: WeightedUsageState.FINALIZED,
-        OR: [{ isPayg: true }, { isFreeAllowance: true }],
       },
     });
   }
@@ -211,6 +210,16 @@ export class WeightedUsageRepository {
     });
   }
 
+  /** The open cost record of a platform-paid call, so a repeated request id writes one. */
+  async findOpenPlatformReservation(
+    userId: string,
+    requestId: string,
+  ): Promise<WeightedUsageRecord | null> {
+    return this.prisma.weightedUsageRecord.findFirst({
+      where: { userId, requestId, isPayg: false, state: WeightedUsageState.RESERVED },
+    });
+  }
+
   async deleteByReservationId(reservationId: string): Promise<void> {
     await this.prisma.weightedUsageRecord.deleteMany({ where: { reservationId } });
   }
@@ -231,6 +240,28 @@ export class WeightedUsageRepository {
       },
     });
     return result._sum.weightedTokens ?? 0;
+  }
+
+  /**
+   * What the platform itself paid the providers for this user in one UTC month (REQ-QUOTA-001). Usage paid from the
+   * user's own credit is left out; a free request on a credit connector is kept on that same path (`isPayg`) but the
+   * platform paid it, so it counts. A settled row counts at its actual cost. A platform-paid call that is still
+   * running, or whose settlement never came, counts at the cost expected at admission, so neither a burst of calls
+   * nor a lost settlement is free; an open credit hold is bounded by the wallet and adds nothing.
+   * Served by the (user_id, month_key) index: it runs on every message.
+   */
+  async sumPlatformCostMicroUsd(userId: string, monthKey: string): Promise<bigint> {
+    const [settled, open] = await Promise.all([
+      this.prisma.weightedUsageRecord.aggregate({
+        _sum: { actualCostMicroUsd: true },
+        where: { userId, monthKey, OR: [{ isPayg: false }, { isFreeAllowance: true }] },
+      }),
+      this.prisma.weightedUsageRecord.aggregate({
+        _sum: { estimatedCostMicroUsd: true },
+        where: { userId, monthKey, isPayg: false, state: WeightedUsageState.RESERVED },
+      }),
+    ]);
+    return (settled._sum.actualCostMicroUsd ?? 0n) + (open._sum.estimatedCostMicroUsd ?? 0n);
   }
 
   async aggregateProviderCosts(from: Date): Promise<ProviderCostAggregateRow[]> {

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BASIS_POINTS_DENOMINATOR } from '@claw/shared-constants';
 import { planFilesPerDaySchema } from './plan-file-allowance.dto';
 import { trialDaysSchema } from './plan-trial.dto';
 import {
@@ -98,10 +99,22 @@ export const createPlanSchema = z
       .max(1_000_000_000)
       .nullable()
       .optional(),
+    // The share of the plan's monthly price granted as AI credit, in basis points (10000 = all of it). Omitted
+    // on create = the column default; on update = unchanged. It applies from the next grant.
+    paygCreditPercentBps: z.number().int().min(0).max(BASIS_POINTS_DENOMINATOR).optional(),
     // Per-call limits on a platform-paid call (ADR-197). null = no cap, 0 = refuse every call.
     maxInputTokensPerCall: z.number().int().min(0).max(10_000_000).nullable().optional(),
     maxOutputTokensPerCall: z.number().int().min(0).max(10_000_000).nullable().optional(),
     maxCostPerCallMicroUsd: z.number().int().min(0).max(1_000_000_000).nullable().optional(),
+    // The most one user may cost the platform in a UTC month, micro-USD (REQ-QUOTA-001). null = no ceiling,
+    // 0 = every platform-paid call is refused.
+    monthlyProviderCostCeilingMicroUsd: z
+      .number()
+      .int()
+      .min(0)
+      .max(1_000_000_000)
+      .nullable()
+      .optional(),
   })
   .refine(
     (value) =>

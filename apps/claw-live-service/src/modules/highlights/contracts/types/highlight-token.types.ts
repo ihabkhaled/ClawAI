@@ -11,6 +11,8 @@ export type HighlightTokenQuota = {
   used: number;
   unlimited: boolean;
   adminBypass: boolean;
+  /** The plan's monthly usage limit (REQ-QUOTA-001). Absent means not reached. */
+  providerCostReached?: boolean;
   /** Every enforced window. Absent (an older auth-service) means the day only. */
   windows?: ReadonlyArray<{ window: QuotaWindow; limit: number | null; used: number }>;
 };

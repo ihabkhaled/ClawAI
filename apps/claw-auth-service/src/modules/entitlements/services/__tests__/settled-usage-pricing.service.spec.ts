@@ -56,6 +56,29 @@ const CALL = {
 };
 
 describe('SettledUsagePricingService', () => {
+  it('records a per-second model as unknown, never as 0, when only tokens arrive', async () => {
+    const video = snapshot({
+      rates: {
+        ...RATES,
+        inputPerMillionMicroUsd: null,
+        outputPerMillionMicroUsd: null,
+        videoPerUnitMicroUsd: 50_000,
+      },
+    });
+    const service = build(video);
+    const warn = vi.spyOn(service['logger'], 'warn');
+
+    await expect(
+      service.price({
+        provider: 'VIDEO_GROK',
+        model: 'grok-video',
+        inputTokens: 0,
+        outputTokens: 0,
+      }),
+    ).resolves.toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('VIDEO_GROK/grok-video'));
+  });
+
   it('prices fresh input, output and the cache slices at their own rates', async () => {
     const cost = await build(snapshot()).price({
       ...CALL,

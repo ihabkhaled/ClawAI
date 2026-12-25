@@ -9,8 +9,10 @@ import { RolesService } from '../../roles/services/roles.service';
 import { PlansRepository } from '../../plans/repositories/plans.repository';
 import { type ActiveTrialState, type PlanWithAccess } from '../../plans/types/plans.types';
 import { CreditWalletService } from '../../credit/services/credit-wallet.service';
+import { boughtCreditMicroUsd } from '../../credit/utilities/bought-credit.utility';
 import { SystemSettingService } from '../../system-settings/services/system-setting.service';
 import { QuotaService } from '../../quota/services/quota.service';
+import { type JobHoldLimits } from '../../quota/types/quota.types';
 import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
 import { type PaygWalletFacts, type UserEntitlements } from '../types/entitlements.types';
 import { NO_PAYG_WALLET } from '../constants/payg-wallet.constants';
@@ -105,12 +107,40 @@ export class EntitlementsService {
         adminBypass: true,
       };
     }
-    const snapshot = await this.quotaService.getSnapshot(userId, {
-      daily: plan?.dailyTokenQuota ?? 0,
-      weekly: plan?.weeklyTokenQuota ?? null,
-      monthly: plan?.monthlyTokenQuota ?? null,
-    });
-    return { ...snapshot, unlimited: false, adminBypass: false };
+    // Two limits, whichever comes first (REQ-QUOTA-001). Only the yes/no of the money one is published, and
+    // it is yes only when the user has no bought credit left to continue on.
+    const [snapshot, providerCostReached] = await Promise.all([
+      this.quotaService.getSnapshot(userId, {
+        daily: plan?.dailyTokenQuota ?? 0,
+        weekly: plan?.weeklyTokenQuota ?? null,
+        monthly: plan?.monthlyTokenQuota ?? null,
+      }),
+      this.isMoneyLimitBlocking(userId, plan?.monthlyProviderCostCeilingMicroUsd ?? null),
+    ]);
+    return { ...snapshot, providerCostReached, unlimited: false, adminBypass: false };
+  }
+
+  /** The plan's monthly money limit is reached AND no bought credit can pay past it. */
+  private async isMoneyLimitBlocking(userId: string, ceiling: bigint | null): Promise<boolean> {
+    return (await this.quotaService.isProviderCostReached(userId, ceiling))
+      ? !(await this.hasBoughtCredit(userId))
+      : false;
+  }
+
+  // Fails closed: with metering off nothing can be charged, and an unreadable wallet unlocks nothing.
+  private async hasBoughtCredit(userId: string): Promise<boolean> {
+    try {
+      if (!(await this.settings.isEnabled(PAYG_ENABLED_SETTING_KEY, false))) {
+        return false;
+      }
+      const { wallet } = await this.creditWallets.getBalances(userId);
+      return boughtCreditMicroUsd(wallet) > 0n;
+    } catch (error) {
+      this.logger.warn(
+        `hasBoughtCredit: wallet unavailable for ${userId}: ${error instanceof Error ? error.message : 'unknown'}`,
+      );
+      return false;
+    }
   }
 
   // Spendable PAYG credit with metering on, and the two wallet figures the AUTO credit guard reads
@@ -236,6 +266,7 @@ export class EntitlementsService {
       monthlyTokens: plan.monthlyTokenQuota ?? null,
       chatsPerDay: plan.maxChatsPerDay ?? null,
       messagesPerDay: plan.maxMessagesPerDay ?? null,
+      maxInputTokensPerCall: plan.maxInputTokensPerCall,
       workspaceConnections: plan.maxWorkspaceConnections ?? null,
       contextPacks: plan.maxContextPacks ?? null,
       memoryItems: plan.maxMemoryItems ?? null,
@@ -268,18 +299,27 @@ export class EntitlementsService {
 
   // Resolves the user's daily token limit for quota reservation (0 = ADMIN /
   // unlimited handled by caller).
-  async resolveDailyLimit(userId: string): Promise<{ dailyLimit: number; isAdmin: boolean }> {
+  /** The two limits of a long job's token hold, or the administrator bypass. */
+  async resolveDailyLimit(userId: string): Promise<JobHoldLimits & { isAdmin: boolean }> {
     const user = await this.authRepository.findUserById(userId);
     if (!user) {
       throw new EntityNotFoundException('User', userId);
     }
     if (user.role === UserRole.ADMIN) {
-      return { dailyLimit: 0, isAdmin: true };
+      return { dailyLimit: 0, providerCostCeilingMicroUsd: null, isAdmin: true };
     }
     await this.resolveTrialState(userId, new Date());
     const plan = user.activePlanId
       ? await this.plansRepository.findEffectiveForUser(userId, new Date())
       : null;
-    return { dailyLimit: plan?.dailyTokenQuota ?? 0, isAdmin: false };
+    // Bought credit lifts the money limit of a long job's hold: each of its model calls is then paid from that
+    // credit at the credit reserve. The token limit stays.
+    const ceiling = plan?.monthlyProviderCostCeilingMicroUsd ?? null;
+    return {
+      dailyLimit: plan?.dailyTokenQuota ?? 0,
+      providerCostCeilingMicroUsd:
+        ceiling !== null && (await this.hasBoughtCredit(userId)) ? null : ceiling,
+      isAdmin: false,
+    };
   }
 }

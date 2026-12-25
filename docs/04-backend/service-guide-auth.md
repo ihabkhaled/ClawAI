@@ -782,6 +782,67 @@ to routing with the plan), AUTO is admitted when the plan grants routing somethi
 class, or at least one primary model on an allow list. `DENY_ALL` and empty grants answer `RUNTIME_MODEL_DENIED`.
 Without the header AUTO is judged like a named model, as before. The header never widens a named model.
 
+## The monthly money limit (REQ-QUOTA-001, 2026-12-24)
+
+Beside the token windows, a plan's `monthlyProviderCostCeilingMicroUsd` now limits a user. Before: stored, enforced by
+nothing (`QuotaService.reserveWeighted`, which would check it, has no caller). After:
+
+- `QuotaService.isProviderCostReached(userId, ceiling)`: `null` = false, `0` = true, else
+  `SUM(actual_cost_micro_usd)` of `weighted_usage_records` for the user, the current UTC month and `is_payg = false`,
+  plus `SUM(estimated_cost_micro_usd)` of its platform-paid rows still `RESERVED` (running, or never settled),
+  compared with `>=`. Open credit holds and unpriced calls add nothing. Free
+  credit-connector requests count (the platform paid them). It runs on every entitlements read of a non-admin and uses
+  the `(user_id, month_key)` index; there is no Redis counter, so nothing can drift and a new month starts empty.
+- The entitlements payload `quota` has the optional `providerCostReached: boolean` (absent for an administrator, and from
+  an older auth-service). The ceiling and the spent amount are never sent.
+- `POST internal/runtime/admissions` refuses with 429 `PROVIDER_COST_BUDGET_EXCEEDED` ("Monthly usage limit of your plan
+  reached"). When a token window is used up too, the money limit is named (its wait is a month), as the web chat does.
+- `POST internal/quota/reserve` (file translation and Highlight job holds) refuses at the ceiling with the answer it
+  already gives for a used-up day (`ok: false`, `QUOTA_EXCEEDED`) plus `providerCostReached: true`, so those callers
+  stop as before and name the usage limit, not tokens. A retry of a hold already taken is answered as taken. Before: tokens only.
+- A failed read fails the entitlements read, the same way a token window read fails: the request is refused.
+- `POST internal/credit/reserve` refuses at the ceiling too, for a call that takes **no** credit hold (the kill switch
+  off, or a connector not billed in credit): 402 `PROVIDER_COST_BUDGET_EXCEEDED`, so `PaygMeter` passes the code on
+  instead of reading an outage. Before: no check, so read aloud and a picture or video retry ran past the limit.
+  `CreditPlanCeilingService` reads the plan and `QuotaService` (not `EntitlementsService`, which would close an import
+  cycle). Never refused: administrators, an exempt provider, a `THREADS` call. A call billed in credit reads the limit too.
+  Not covered: fixed-price surfaces (`reserveFixedPrice`).
+- **Media cost is recorded (2026-12-24).** Before: a picture, video, sound, transcription or router call that took no
+  credit hold wrote no usage row. Now reserve answers a zero-money hold (`heldMicroUsd` 0) stored as a
+  `weighted_usage_records` row with `is_payg = false` and the expected cost, and finalize writes the vendor cost (the
+  expected cost when there is no price or no measured amount); no wallet or ledger entry. `weighted_tokens` of that row
+  holds tokens, never the cost: the user's usage breakdown shows it.
+  This is every such call while `payg.credit.enabled` is off (the default and today's state: nobody is charged credit).
+  Still open: transcription chunks and vendor calls paid by the platform with no credit hold.
+  The plan is chosen as the entitlements read chooses it: the assignment in force, else the default plan.
+- **Bought credit continues (2026-12-24).** Before: every check above refused whatever the wallet held. Now the limit
+  applies only when the user has no bought credit left (`boughtCreditMicroUsd`: the purchased bucket, net of holds; never
+  the plan grant). `quota.providerCostReached` is false and the long-job hold passes no ceiling while bought credit
+  remains; `POST internal/credit/reserve` holds the call on bought credit only and settles or releases it like any hold.
+  A connector billed in credit follows the same path past the limit (`holdBoughtCredit`): the plan grant is not spent and
+  no free allowance request is admitted. With the
+  kill switch off the limit refuses, bought credit or not, because nothing would be debited.
+- **Per-call input cap.** Entitlement limits now include `maxInputTokensPerCall` from the plan (`null` = none), so
+  chat-service can fit agent calls to it. Before: not sent.
+- **One grant per month.** `CreditGrantService.ensureCurrentPeriod` rolls the wallet through a gate
+  (`CreditWalletRepository.lockForPeriodRoll`): the transaction goes on only while the wallet is the one that was read. A
+  lost race returns `null`, and the caller reads and decides again, at most `CREDIT_GRANT_ROLL_TRIES` times. Before,
+  parallel first calls each added a grant. Real-database proof: `credit-grant-roll.postgres.spec.ts` (`GRANT_ROLL_PG=1`).
+- **Ollama cloud.** It arrives as `OLLAMA` or `OLLAMA_CLOUD`; `payg-classification.utility.ts` reads both as one
+  connector. Its calls are priced from the `OLLAMA_CLOUD` rows of routing's registry
+  (`priceListProvider`), so settled use counts toward the limit. A model not listed is unpriced: no cost, no charge, no
+  refusal. `PaygMeter` must send `OLLAMA` to the credit reserve for a buyer past the limit to be charged for it.
+- **Media adapter names.** Before: `VIDEO_GROK`, `IMAGE_GEMINI` and the like found no price, so a row got no cost and
+  chat refused the pick on cost-class plans. Now `mediaPriceConnector` (`@claw/shared-utilities`) reads them under
+  their connector in auth pricing and in the chat plan check, which still requires the plan's media gate. A per-second
+  or per-image model that arrives on the token-only finalize is logged and recorded as unknown, never 0.
+- **Plan credit rate.** `paygCreditPercentBps` is accepted by plan create and update (0 to 10000), audited as
+  `plan_credit_rate_changed`. The wallet stores the plan and rate of the current grant (`period_grant_plan_id`,
+  `period_grant_percent_bps`, migration `20261224150000_period_grant_rate`), so editing a rate never moves credit already
+  granted. Before: the field was silently dropped.
+- Tests: `quota/services/__tests__/provider-cost-limit.spec.ts`, `entitlements.service.spec.ts`,
+  `runtime-admission.shared-meter.spec.ts`, `provider-cost-job-hold.spec.ts`, `provider-cost-reserve.spec.ts`, `credit-plan-ceiling.spec.ts`.
+
 ## Admin usage analytics (2026-10-05)
 
 `modules/admin-statistics/` also serves per-user model/tool/credit-connector
@@ -795,6 +856,11 @@ stored; migration `20261005090000` adds indexes only. Range cap 90 days, hourly 
 to 7 days, daily beyond, `limit` max 50. Missing dimension: per-tool names for
 in-turn tool calls (only a count) and image generation as a named tool; the
 `workflow` column is the closest proxy.
+
+`GET /admin/users/:userId/usage-statistics` also returns `providerCost` (2026-12-24, REQ-QUOTA-001): `spentMicroUsd`
+(this UTC month's settled platform cost, own-credit calls left out), `ceilingMicroUsd` (`null` = none, `"0"` = blocked),
+`planName` (`null` = no plan limits the account, including administrators). Strings. Admin only with
+`ADMIN_USAGE_VIEW`; no user-facing route carries these figures. Before: tokens and credit spend only.
 
 ## Free allowance meter (ADR-162)
 

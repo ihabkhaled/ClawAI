@@ -236,3 +236,82 @@ describe('ModelRateClient — alias-aware cache', () => {
     expect(redis.del).toHaveBeenCalledWith('claw:payg:rate:GEMINI:gemini-2.5-flash');
   });
 });
+
+// Ollama cloud's published prices are listed under OLLAMA_CLOUD (seed v24); `OLLAMA` there is the local runtime.
+describe('ModelRateClient - Ollama cloud price list', () => {
+  let client: ModelRateClient;
+
+  beforeEach(async () => {
+    vi.mocked(httpRequest).mockReset();
+    const module = await Test.createTestingModule({
+      providers: [
+        ModelRateClient,
+        {
+          provide: RedisService,
+          useValue: { get: vi.fn().mockResolvedValue(null), set: vi.fn() },
+        },
+      ],
+    }).compile();
+    client = module.get(ModelRateClient);
+  });
+
+  const answer = (overrides: Record<string, unknown>): void => {
+    vi.mocked(httpRequest).mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: costPayload({ provider: 'OLLAMA_CLOUD', model: 'gpt-oss:120b', ...overrides }),
+    });
+  };
+
+  describe.each(['OLLAMA', 'OLLAMA_CLOUD', 'ollama', ' ollama_cloud '])('named %s', (provider) => {
+    it('is read under the published list', async () => {
+      answer({ inputPerMillionMicroUsd: 150_000, outputPerMillionMicroUsd: 600_000 });
+
+      await expect(client.findRate(provider, 'gpt-oss:120b')).resolves.toMatchObject({
+        isPriced: true,
+      });
+      expect(vi.mocked(httpRequest).mock.calls[0]?.[0].url).toContain('/OLLAMA_CLOUD/');
+    });
+
+    it('answers a stand-in rate there as unpriced, so the cost stays unknown', async () => {
+      answer({ isFallbackRate: true });
+
+      await expect(client.findRate(provider, 'unlisted')).resolves.toMatchObject({
+        isPriced: false,
+      });
+    });
+  });
+
+  // What chat names a local answer when it records its tokens: never the cloud price of the same model name.
+  it.each(['local-ollama', 'local-llamacpp', 'LLAMACPP', 'LOCAL'])(
+    'never reads %s under the cloud price list',
+    async (provider) => {
+      answer({ provider, isPriced: false });
+
+      await client.findRate(provider, 'gpt-oss:120b');
+
+      expect(vi.mocked(httpRequest).mock.calls[0]?.[0].url).toContain(`/${provider}/`);
+    },
+  );
+
+  it.each([
+    ['VIDEO_GROK', 'GROK'],
+    ['VIDEO_GEMINI', 'GEMINI'],
+    ['IMAGE_GROK', 'GROK'],
+    ['IMAGE_GEMINI', 'GEMINI'],
+    ['IMAGE_OPENAI', 'OPENAI'],
+  ])('reads %s under its connector %s', async (adapter, connector) => {
+    answer({ provider: connector });
+
+    await client.findRate(adapter, 'some-model');
+
+    expect(vi.mocked(httpRequest).mock.calls[0]?.[0].url).toContain(`/${connector}/`);
+  });
+
+  it('leaves every other provider as it was', async () => {
+    answer({ provider: 'OPENAI', isFallbackRate: true });
+
+    await expect(client.findRate('OPENAI', 'gpt-new')).resolves.toMatchObject({ isPriced: true });
+    expect(vi.mocked(httpRequest).mock.calls[0]?.[0].url).toContain('/OPENAI/');
+  });
+});

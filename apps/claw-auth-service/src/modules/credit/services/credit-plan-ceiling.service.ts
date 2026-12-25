@@ -1,0 +1,53 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { BillingErrorCode, PaygSurface } from '@claw/shared-types';
+
+import { PaygRejectionException } from '../../../common/errors';
+import { PlansRepository } from '../../plans/repositories/plans.repository';
+import { QuotaService } from '../../quota/services/quota.service';
+import { isCostFreeProvider } from '../utilities/payg-classification.utility';
+
+/**
+ * The plan's monthly usage limit (REQ-QUOTA-001) on a call the platform would pay: a call that takes NO credit
+ * hold (read aloud, a picture or video retry, any direct route) or one admitted on the free allowance.
+ *
+ * Free on purpose, so never asked: a provider on the operator's own hardware, and a Threads call (the plan's
+ * Threads allowance and the job's spend cap limit it). The caller skips administrators, and decides whether the
+ * user's bought credit pays past the limit.
+ *
+ * Reads the plan here rather than through `EntitlementsService`: that module imports the credit module.
+ */
+@Injectable()
+export class CreditPlanCeilingService {
+  private readonly logger = new Logger(CreditPlanCeilingService.name);
+
+  constructor(
+    private readonly plans: PlansRepository,
+    private readonly quota: QuotaService,
+  ) {}
+
+  /** A failed read throws: the call is refused, as the token windows do. */
+  async isReached(userId: string, provider: string, surface: PaygSurface): Promise<boolean> {
+    if (isCostFreeProvider(provider) || surface === PaygSurface.THREADS) {
+      return false;
+    }
+    // The same plan the entitlements read limits the user by: the assignment in force, else the default plan.
+    const plan =
+      (await this.plans.findEffectiveForUser(userId, new Date())) ??
+      (await this.plans.findDefault());
+    const ceiling = plan?.monthlyProviderCostCeilingMicroUsd ?? null;
+    return this.quota.isProviderCostReached(userId, ceiling);
+  }
+
+  async assertUnderCeiling(userId: string, provider: string, surface: PaygSurface): Promise<void> {
+    if (await this.isReached(userId, provider, surface)) {
+      throw this.refusal(userId);
+    }
+  }
+
+  /** Plan money and bought credit are both used up. The one refusal the clients read as "limit reached". */
+  refusal(userId: string): PaygRejectionException {
+    this.logger.warn(`refusal: monthly usage limit reached user=${userId}`);
+    // 402: PaygMeter reads every other status as an outage and would lose the code.
+    return new PaygRejectionException(BillingErrorCode.PROVIDER_COST_BUDGET_EXCEEDED, 0, null);
+  }
+}

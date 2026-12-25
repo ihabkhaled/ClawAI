@@ -1,4 +1,4 @@
-import { HighlightErrorCode, HighlightPauseReason } from '@claw/shared-types';
+import { BillingErrorCode, HighlightErrorCode, HighlightPauseReason } from '@claw/shared-types';
 
 import { HighlightModelResultKind } from '../../contracts/enums/highlight-model-result-kind.enum';
 import type {
@@ -145,9 +145,13 @@ export function highlightRejectionResult(
   if (code === HIGHLIGHT_CHAT_UNPRICED_CODE) {
     return highlightRefused(HighlightErrorCode.HIGHLIGHT_MODEL_NOT_PRICED);
   }
-  // A token window is not the wallet: its own reason, its own way back (ADR-257).
-  if (code?.startsWith(HIGHLIGHT_CHAT_QUOTA_CODE_PREFIX) === true)
+  // A plan limit (a token window, or the month's usage) is not the wallet: its own reason (ADR-257).
+  if (
+    code === BillingErrorCode.PROVIDER_COST_BUDGET_EXCEEDED ||
+    code?.startsWith(HIGHLIGHT_CHAT_QUOTA_CODE_PREFIX) === true
+  ) {
     return highlightPausedForTokens();
+  }
   if (code === HIGHLIGHT_CHAT_PLAN_CALL_LIMIT_CODE) {
     return highlightRefused(HighlightErrorCode.HIGHLIGHT_MODEL_NOT_ALLOWED);
   }

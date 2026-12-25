@@ -3,7 +3,10 @@ import { TokenUsageSource } from '@claw/shared-types';
 import { calculateCostMicroUsd, toRawTokenBreakdown } from '@claw/shared-utilities';
 
 import { ModelRateClient } from '../../credit/clients/model-rate.client';
-import { isUsablePaygRate } from '../../credit/utilities/payg-classification.utility';
+import {
+  isPricedPerUnit,
+  isUsablePaygRate,
+} from '../../credit/utilities/payg-classification.utility';
 import { type SettledUsagePriceInput } from '../../quota/types/quota.types';
 
 /**
@@ -37,7 +40,16 @@ export class SettledUsagePricingService {
         estimated: false,
         source: TokenUsageSource.NATIVE,
       });
-      return BigInt(calculateCostMicroUsd(breakdown, rate.rates));
+      const cost = BigInt(calculateCostMicroUsd(breakdown, rate.rates));
+      if (cost === 0n && isPricedPerUnit(rate.rates)) {
+        // This path carries tokens only. A per-second, per-image or per-character model costs money that the
+        // media hold records; writing 0 here would read as "free".
+        this.logger.warn(
+          `price: ${input.provider}/${input.model} is priced per unit and no units arrive here - cost unknown`,
+        );
+        return null;
+      }
+      return cost;
     } catch (error) {
       this.logger.warn(
         `price: failed for ${input.provider}/${input.model} - ${(error as Error).message}`,

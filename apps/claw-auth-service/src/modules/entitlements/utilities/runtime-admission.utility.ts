@@ -1,9 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { QuotaWindow } from '@claw/shared-types';
+import { BillingErrorCode, QuotaWindow } from '@claw/shared-types';
 
 import { PlanModelAccessMode } from '../../../generated/prisma';
 import { secondsUntilEndOfUtcDay } from '../../quota/constants/quota.constants';
-import { RUNTIME_ADMISSION_AUTO_ROUTE_SENTINEL } from '../constants/runtime-admission.constants';
+import {
+  RUNTIME_ADMISSION_AUTO_ROUTE_SENTINEL,
+  RUNTIME_ADMISSION_QUOTA_CODE,
+} from '../constants/runtime-admission.constants';
 import type { RuntimeAdmissionDto } from '../dto/runtime-admission.dto';
 import type { UserEntitlements } from '../types/entitlements.types';
 import type { RuntimeAdmissionAck } from '../types/runtime-admission.types';
@@ -73,6 +76,19 @@ export function usedUpQuotaWindow(quota: UserEntitlements['quota']): QuotaWindow
       : [{ window: QuotaWindow.DAY, left: quota.dailyLimit - quota.used }];
   const tightest = candidates.reduce((tight, next) => (next.left < tight.left ? next : tight));
   return tightest.left <= 0 ? tightest.window : null;
+}
+
+/**
+ * The code a run start is refused with, or '' to admit it. The month's provider cost (REQ-QUOTA-001) is named first,
+ * as the web chat names it: its wait is a month, so naming a shorter token window would send the user back to fail
+ * again. Then a used-up token window, with its own code. An administrator has neither limit.
+ */
+export function runtimeAdmissionRefusal(quota: UserEntitlements['quota']): string {
+  if (quota.providerCostReached === true && !quota.unlimited && !quota.adminBypass) {
+    return BillingErrorCode.PROVIDER_COST_BUDGET_EXCEEDED;
+  }
+  const usedUp = usedUpQuotaWindow(quota);
+  return usedUp === null ? '' : (RUNTIME_ADMISSION_QUOTA_CODE.get(usedUp) ?? '');
 }
 
 /** Whether the plan gives routing anything at all to choose from. */

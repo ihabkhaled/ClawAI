@@ -187,7 +187,7 @@ because it reads the token ledger (quota) and the credit ledger (credit)
 together, and neither module owns the pair.
 
 - `GET /api/v1/admin/users/:userId/usage-statistics` → tokens for the UTC day,
-  ISO week and calendar month, plus settled credit spend per month.
+  ISO week and calendar month, plus settled credit spend per month and `providerCost` (2026-12-24: this UTC month's platform cost against the plan ceiling; admin only).
 - `GET /api/v1/admin/users/:userId/plan-overview` → plan, entitlement grant and
   free-trial standing.
 - `GET /api/v1/admin/users/:userId/usage-breakdown?hours|from&to` → models
@@ -619,8 +619,8 @@ a throwaway database). The first migration ships one release before the second, 
 ## Free credit-connector requests (ADR-142, 2026-10-01)
 
 `Plan.creditConnectorFreeRequestsPerMonth` (`Int? DEFAULT 0`; `null` unlimited, `0` none) lets a user
-make N requests per UTC month in TOTAL across all credit connectors (one counter row `(user, '*', month)`), absorbed by the platform. Amended 2026-10-02: a finite N is counted FIRST for a user with no purchased credit and is enforced even with `payg.credit.enabled` off or missing (count only, no wallet charge); a spent cap is 402 `PAYG_FREE_ALLOWANCE_EXHAUSTED`. Free = 2,
-every other plan = 0. Create/update plan DTOs take `0..1,000,000` or `null`; the admin plan view and
+make N requests per UTC month in TOTAL across all credit connectors (one counter row `(user, '*', month)`), absorbed by the platform. Amended 2026-10-02: a finite N is counted FIRST for a user with no purchased credit and is enforced even with `payg.credit.enabled` off or missing (count only, no wallet charge); a spent cap is 402 `PAYG_FREE_ALLOWANCE_EXHAUSTED`. The catalogue seeds Free = 10 (fresh installs only; upgraded installs
+got 2 from the migration below); production gives Free 1 a month (checked 2026-12-24). Every other plan = 0. Create/update plan DTOs take `0..1,000,000` or `null`; the admin plan view and
 the public catalog return it. Fresh installs: `creditAllowanceProjection` in
 `plan-catalog.seeder.cjs` (NOT in the checksummed payload; an administrator-edited row is never
 rewritten). Existing installs: migration `20261001150000_credit_connector_free_allowance`, which seeds

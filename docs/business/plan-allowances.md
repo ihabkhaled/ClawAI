@@ -55,6 +55,12 @@ Credit = `monthly price x 5000 / 10000`. Worst case is a user who spends the
 whole credit AND the whole ceiling every month (an upper bound: the ceiling covers
 spend that does not draw the wallet).
 
+**The amounts below are examples at the seed prices.** An administrator can change a plan's price and its credit rate.
+What a user really gets is `active monthly price x the plan's own credit rate`, read when the grant is made
+(`CreditGrantService.resolvePeriodGrant`); a new rate applies from the next grant. An administrator sees the real value
+on Admin > Plans > a plan, as the preview under "Connector credit rate"; users see it on the plan cards. The amount a
+user was granted is in the admin credit ledger (`PLAN_GRANT`).
+
 | Plan          | Price /mo | Credit before | **Credit now** | Ceiling | Credit + ceiling | % of price |
 | ------------- | --------: | ------------: | -------------: | ------: | ---------------: | ---------: |
 | **Free**      |        $0 |         $0.00 |      **$0.00** |   $0.30 |            $0.30 |          - |
@@ -108,6 +114,82 @@ change. The catalog file keeps the design numbers above (its specs tie monthly t
 seeds the design values and only production carries the raised pace. Highlight Studio jobs use this daily pace (ADR-257).
 
 ---
+
+## Two limits: tokens and money, whichever comes first (REQ-QUOTA-001, 2026-12-24)
+
+Owner decision, effective from the release after 2026-12-24, with no trial period. A plan has **two separate limits**:
+
+1. The **token windows** (day, week, month). They count tokens, whatever the model costs.
+2. The **monthly money limit**, `Plan.monthlyProviderCostCeilingMicroUsd`: what the platform really paid the providers
+   for this user in the current UTC month.
+
+Whichever is reached first stops the user. Before this change only the token windows refused; the ceiling was stored and
+nothing enforced it. After it, some Free and cheap-plan users are stopped earlier than before (the owner was told).
+
+| Point             | Rule                                                                                                                                                            |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What counts       | The real cost of the month's calls the platform paid, free credit-connector requests included; a media or router call still running counts at its expected cost |
+| What does not     | Calls paid from the user's credit (only while credit billing is on), text answers still running                                                                 |
+| Unknown price     | Counts as no money; its tokens still count                                                                                                                      |
+| Ceiling `null`    | No money limit                                                                                                                                                  |
+| Ceiling `0`       | Blocked                                                                                                                                                         |
+| Administrators    | Neither limit                                                                                                                                                   |
+| What users see    | That the monthly usage limit of the plan was reached. Never the ceiling or the amount spent                                                                     |
+| Raised token pace | Plans whose token pace was raised in production kept their ceiling, so the money limit binds there                                                              |
+
+**How much is in the sum.** It depends on whether the user really pays the call from credit.
+
+| Credit billing (`payg.credit.enabled`) | What counts toward the money limit                                                                                     |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Off (the default, and the state today) | Every priced call: text and media (picture, video, sound, read aloud, transcription, router). Nobody is charged credit |
+| On                                     | Calls the platform pays: free credit-connector requests and providers not billed in credit. Credit-paid calls do not   |
+| Turned on in the middle of a month     | What was recorded before still counts; nothing is counted twice                                                        |
+
+Media calls whose caller writes no usage row (picture, video, sound, transcription, router) are recorded by the credit
+reserve and finalize as a platform-cost row (`is_payg = false`, no wallet or ledger entry). The row carries the expected cost
+from the start and the real cost once settled; a call that is never settled, or settled without any measured amount, keeps the
+expected cost, so it is never free. Local providers cost nothing.
+Still not counted: live-intelligence and Highlight transcription chunks and vendor calls paid by the platform with no
+credit hold, fixed-price holds, a media call with no published price, and a call made while the price lookup is down.
+
+**Changing the ceiling.** An administrator changes it in the plan form (micro-USD; blank = no money limit, 0 = blocked). Until
+2026-12-24 the form showed the field but the plan create and update API dropped it without an error, so a typed change was never
+saved. The upper bound is 1,000,000,000 micro-USD ($1,000), in the form and in the API.
+
+### Bought credit continues past the money limit (owner decision, 2026-12-24)
+
+Before: the limit stopped the user even with money left in the wallet. Now: a user at the limit who has **bought**
+credit goes on, and each call the platform would have paid is taken from that bought credit. The plan's monthly
+credit grant is not bought credit: it never unlocks anything, and it is not spent past the limit either. The refusal (`PROVIDER_COST_BUDGET_EXCEEDED`) is sent only
+when plan money and bought credit are both used up. The token limit is unchanged.
+
+| Case past the limit                     | What happens                                                                                         |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Call that took no credit hold before    | Held and settled on bought credit only, at the model's list price                                    |
+| Connector billed in credit              | Bought credit only: the plan grant and the free requests are plan money, and wait for the next month |
+| Model with no published price           | Ollama cloud: not refused, not charged. Every other model, media included: refused as unpriced       |
+| Only the plan grant is left             | Refused                                                                                              |
+| Credit billing switched off (all users) | Refused, bought credit or not: nothing can be charged                                                |
+
+### Ollama cloud counts at Ollama's published prices (owner decision, 2026-12-24)
+
+Before: Ollama cloud use was recorded without a cost. Now: it is priced from [ollama.com/pricing](https://ollama.com/pricing)
+(read 2026-12-24; rows under `OLLAMA_CLOUD` in the routing price registry, seed v24, editable like every price). Two models
+have an off-peak price; the peak price is used, because the registry has no time of day. A cloud model without a
+published price (`clef`, `clef-2`, and any model not on that page) stays unknown: it adds no money, is never charged a
+stand-in price and is never refused for it. A local Ollama runtime stays free.
+
+### The connector credit rate saves (owner decision, 2026-12-24)
+
+Before: the plan form showed `paygCreditPercentBps` and the API dropped it. Now: it saves (0 to 10,000 basis points),
+with an audit record of who changed it, before and after. It applies from the next grant: credit already granted this
+period is neither taken back nor topped up. Existing plans keep their rate until an administrator saves a new one.
+
+**One grant per month (2026-12-24).** The month's credit is given once however many requests arrive together. Before,
+several first requests of a month at the same moment could each add a full grant. A move to a smaller plan within the
+month still replaces the grant once, so that month rightly shows two grant rows and one expiry.
+
+Highlight jobs and document translations refuse at the money limit too, with the usage-limit message rather than a token one; a running Highlight job pauses and can resume the next month.
 
 ## AI-written files per day (ADR-110, 2026-09-19)
 
@@ -221,7 +303,7 @@ Why each one is paid:
   Unlimited included — never `null`.** Revisit only if ffmpeg CPU becomes a
   PAYG-metered surface.
 
-**Video from credit, and the Free video (owner decisions 2026-12-24; built in code and switched off, never run end to end):** every paid plan makes drawn and
+**Video from credit, and the Free video (owner decisions 2026-12-24; on for users since that evening, after live tests of a filmed, a drawn and a Free plan video):** every paid plan makes drawn and
 filmed video from its credit; Free gets one drawn 15 s video a month, paid by the platform at a fixed price, never from the wallet or
 the free allowance. Longest video 60 s by default (an admin setting). Filmed video, music and pictures carry a 20% margin. Details,
 prices and wording: [media-pricing.md](media-pricing.md). The 60 s in the Free row above is the analysis cap, not the length of a made video. The longest made video is the admin setting `media.video.maxSeconds` (60 by default), the same for every plan; the per-plan fields for filmed and drawn video that were proposed are **not built**.
@@ -398,7 +480,9 @@ catalogue, never typed into copy.
 | Pro       | 20             | Standard |
 | Team      | 25             | Large    |
 | Scale     | 30             | Large    |
-| Unlimited | no cap         | Large    |
+| Unlimited | 50             | Large    |
+
+Unlimited had no cap at the launch; the money-cap change of 2026-12-18 (below) set it to 50.
 
 A custom plan starts at 0 (none) and Standard until an administrator decides. Deep research is public (`deep_research.public`
 is on and the main switch is Everyone); the allowance service enforces the count and the price of a job past it. Platform side
@@ -445,15 +529,14 @@ refund, and cancelling before the first search is free. Free's 2 per month is se
 
 ## Free requests on credit connectors (ADR-142, 2026-10-01)
 
-A user with no credit may still try the cloud providers: **Free gets 10 requests per UTC month, one
-total across all credit connectors (amended 2026-10-02, ADR-142); every paid plan gets 0** (they pay
-with credit). The window is monthly, never daily. The platform absorbs the
-provider cost, bounded per request by `min($0.15, monthlyProviderCostCeiling / allowance)`, so
-Free's worst case across all providers is $0.30 a month. `null` = unlimited, `0` = none. Only token-priced
-surfaces qualify; image, video, transcription and speech never do. Edit it per plan in the admin plan
-form (`creditConnectorFreeRequestsPerMonth`); raise the plan's provider-cost ceiling with it, because
-each request's budget shrinks as the count grows.
+A user with no credit may still try the cloud providers: the live **Free plan gives 1 request per UTC month** (read on
+2026-12-24; an administrator sets the number, and it was 10 when ADR-142 was written), one total across all credit
+connectors; **every paid plan gets 0** (they pay with credit). The window is monthly, never daily. The platform absorbs
+the provider cost, bounded per request by `min($0.15, monthlyProviderCostCeiling / allowance)`. `null` = unlimited,
+`0` = none. Only token-priced surfaces qualify; image, video, transcription and speech never do. Edit it per plan in the
+admin plan form (`creditConnectorFreeRequestsPerMonth`); raise the plan's provider-cost ceiling with it, because each
+request's budget shrinks as the count grows.
 
 ## Free allowance meter and price limit (ADR-162)
 
-Free's 10 credit-connector requests a month are also bounded by a **$0.25 monthly provider-cost meter** and a **$5.00 per million output tokens price limit** (`creditConnectorFreeBudgetMicroUsd`, `creditConnectorFreeMaxModelOutputMicroUsd`). The meter sits inside the plan's $0.30 provider-cost ceiling, so it can only tighten it. A dearer model is not covered and AUTO routing avoids it. Paid plans have neither (no free allowance). Edit both per plan in the admin plan form, in dollars.
+Free's credit-connector requests are also bounded by a **$0.25 monthly provider-cost meter** and a **$5.00 per million output tokens price limit** (`creditConnectorFreeBudgetMicroUsd`, `creditConnectorFreeMaxModelOutputMicroUsd`). The meter sits inside the plan's $0.30 provider-cost ceiling, so it can only tighten it. A dearer model is not covered and AUTO routing avoids it. Paid plans have neither (no free allowance). Edit both per plan in the admin plan form, in dollars.

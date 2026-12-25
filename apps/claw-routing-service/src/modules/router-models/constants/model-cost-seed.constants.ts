@@ -12,6 +12,7 @@ import {
   MODEL_COST_NEW_ENTRIES_V22,
 } from './model-cost-seed-media.constants';
 import { MODEL_COST_NEW_ENTRIES_V22_IMAGE } from './model-cost-seed-image.constants';
+import { OLLAMA_CLOUD_COST_ROWS } from './model-cost-seed-ollama.constants';
 
 /// Identity of the first-install price bootstrap. Bumping the version re-runs
 /// the seed; changing the payload without bumping it is a checksum mismatch,
@@ -123,8 +124,8 @@ import { MODEL_COST_NEW_ENTRIES_V22_IMAGE } from './model-cost-seed-image.consta
 /// v23 (2026-12-24): `gpt-5.6-sol` was seeded below OpenAI's price. Now $5 in, $0.50 cached, $6.25 cache
 /// write, $30 out per M; above 272K input $10 / $1 / $45 (developers.openai.com/api/docs/pricing and
 /// /models/gpt-5.6-sol, read 2026-12-24). The seeded row is superseded; an administrator's price stays.
-export const MODEL_COST_SEED_NAME = 'model-cost-list-prices-2026-v23';
-export const MODEL_COST_SEED_VERSION = 23;
+export const MODEL_COST_SEED_NAME = 'model-cost-list-prices-2026-v24';
+export const MODEL_COST_SEED_VERSION = 24;
 
 /// Next in routing-service's 740_040_00N advisory-lock block (001 = deployment
 /// backfill, 002 = router chain). Distinct from payment-service's 740_018_001
@@ -1795,4 +1796,5 @@ export const MODEL_COST_SEED_ENTRIES: readonly ModelCostSeedEntry[] = Object.fre
   ...MODEL_COST_NEW_ENTRIES_V20,
   ...MODEL_COST_NEW_ENTRIES_V22,
   ...MODEL_COST_NEW_ENTRIES_V22_IMAGE,
+  ...buildAggregatorCostSeedEntries(OLLAMA_CLOUD_COST_ROWS),
 ]);

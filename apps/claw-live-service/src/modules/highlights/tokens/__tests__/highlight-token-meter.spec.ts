@@ -282,3 +282,28 @@ describe('the sweep', () => {
     expect(auth.calls.filter((call) => call !== 'windows' && call !== 'reserve')).toEqual([]);
   });
 });
+
+describe('the monthly money limit reached while a job runs (REQ-QUOTA-001)', () => {
+  it('pauses once, charges nothing twice, and holds again in the next month', async () => {
+    const first = await held();
+    await meter.settle(first, USAGE);
+    const next = { holdKey: 'hlm:job1:b', requestId: 'hlm:job1:b' };
+    auth.moneyReached = true;
+
+    expect((await meter.reserve(input(next))).kind).toBe(HighlightTokenReserveKind.EMPTY);
+    await meter.sweep(new Date(Date.now() + HIGHLIGHT_TOKEN_HOLD_STALE_MS + 1_000));
+
+    // The finished call stays counted once; the refused one was never held or counted.
+    expect(auth.calls.filter((call) => call === 'reserve')).toHaveLength(1);
+    expect(auth.ledger).toHaveLength(1);
+    expect(auth.used).toBe(USAGE.inputTokens + USAGE.outputTokens);
+
+    auth.moneyReached = false;
+    holds.generations.set('job1', 2);
+    const again = await held(next);
+    await meter.settle(again, USAGE);
+
+    expect(auth.ledger).toHaveLength(2);
+    expect(auth.used).toBe(2 * (USAGE.inputTokens + USAGE.outputTokens));
+  });
+});

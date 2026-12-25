@@ -186,6 +186,51 @@ describe('a job paused on the token window resumes only when there is room', () 
   });
 });
 
+describe('the monthly money limit (REQ-QUOTA-001)', () => {
+  const reached = quota(10, { providerCostReached: true });
+  const code = 'HIGHLIGHT_PLAN_USAGE_LIMIT_REACHED';
+
+  it('refuses the estimate and the start, with its own code and nothing created', async () => {
+    world.quotas.set(ALICE, reached);
+
+    const estimate = await world.call('POST', '/highlights/estimates', {
+      user: ALICE,
+      body: { probeToken: `probe-of-${ALICE}`, settings: SETTINGS, models: MODELS },
+    });
+    const refused = await create(ALICE, 'key-money');
+
+    expect([estimate.status, estimate.body['errorCode']]).toEqual([409, code]);
+    expect([refused.status, refused.body['errorCode']]).toEqual([409, code]);
+    expect(world.prisma.highlightJob.rows).toHaveLength(0);
+  });
+
+  it.each(['TOKENS', 'CREDITS'])(
+    'keeps a job paused on %s until the next month, then resumes it unchanged',
+    async (reason) => {
+      world.quotas.set(ALICE, quota(0));
+      const created = await create(ALICE, 'key-month');
+      const job = world.prisma.highlightJob.rows[0]!;
+      job['status'] = 'PAUSED_CREDITS';
+      job['pauseReason'] = reason;
+      const charged = job['chargedMicroUsd'];
+      const resume = () =>
+        world.call('POST', `/highlights/jobs/${String(created.body['id'])}/resume`, {
+          user: ALICE,
+          body: { approvedMaxMicroUsd: 2_000_000, policyVersion: 1 },
+        });
+
+      world.quotas.set(ALICE, reached);
+      const refused = await resume();
+      expect([refused.status, refused.body['errorCode']]).toEqual([409, code]);
+      expect(world.prisma.highlightJob.rows[0]!['status']).toBe('PAUSED_CREDITS');
+
+      world.quotas.set(ALICE, quota(0, { providerCostReached: false }));
+      expect((await resume()).status).toBe(200);
+      expect(world.prisma.highlightJob.rows[0]!['chargedMicroUsd']).toBe(charged);
+    },
+  );
+});
+
 describe('deleting a job gives its token holds back', () => {
   it('asks the meter to release them before the job is marked for deletion', async () => {
     world.quotas.set(ALICE, quota(0));

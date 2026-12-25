@@ -30,7 +30,7 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
       'findById' | 'findDefault' | 'findEffectiveForUser' | 'findActiveTrialState'
     >
   >;
-  let quotaServiceMock: Mocked<Pick<QuotaService, 'getSnapshot'>>;
+  let quotaServiceMock: Mocked<Pick<QuotaService, 'getSnapshot' | 'isProviderCostReached'>>;
   let walletMock: Mocked<Pick<CreditWalletService, 'getBalances'>>;
   let settingsMock: Mocked<Pick<SystemSettingService, 'isEnabled'>>;
   let tunables: ReturnType<typeof createSettingsReader>;
@@ -93,7 +93,10 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
       findEffectiveForUser: vi.fn(),
       findActiveTrialState: vi.fn().mockResolvedValue(null),
     };
-    quotaServiceMock = { getSnapshot: vi.fn() };
+    quotaServiceMock = {
+      getSnapshot: vi.fn(),
+      isProviderCostReached: vi.fn().mockResolvedValue(false),
+    };
     walletMock = { getBalances: vi.fn() };
     settingsMock = { isEnabled: vi.fn().mockResolvedValue(true) };
 
@@ -166,6 +169,18 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
     );
     // null stays null — it must never be coalesced into 0 (disabled).
     expect(result.plan?.limits.maxVideoSeconds).toBeNull();
+  });
+
+  // chat-service fits an agent call to this; null (or a missing field) means no limit.
+  it.each([64_000, null])('publishes maxInputTokensPerCall %s in the limits', async (limit) => {
+    plansRepoMock.findEffectiveForUser.mockResolvedValue({
+      ...freePlanWithNoModelAccess,
+      maxInputTokensPerCall: limit,
+    } as unknown as PlanWithAccess);
+
+    const result = await service.getForUser('u1');
+
+    expect(result.plan?.limits.maxInputTokensPerCall).toBe(limit);
   });
 
   // Plugins are on for every plan including Free; the two caps ride limits and keep
@@ -655,6 +670,7 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
         monthlyTokens: null,
         chatsPerDay: null,
         messagesPerDay: null,
+        maxInputTokensPerCall: null,
         workspaceConnections: null,
         contextPacks: null,
         memoryItems: null,
@@ -704,5 +720,84 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
     });
     expect(plansRepoMock.findEffectiveForUser).not.toHaveBeenCalled();
     expect(quotaServiceMock.getSnapshot).not.toHaveBeenCalled();
+  });
+
+  // REQ-QUOTA-001: only the yes/no leaves auth-service. The ceiling and the amount spent are margin figures.
+  describe('monthly provider cost limit in the quota payload', () => {
+    const planWithCeiling = {
+      ...freePlanWithNoModelAccess,
+      monthlyProviderCostCeilingMicroUsd: 300_000n,
+    } as unknown as PlanWithAccess;
+
+    it.each([true, false])('publishes providerCostReached %s and no figure', async (reached) => {
+      plansRepoMock.findEffectiveForUser.mockResolvedValue(planWithCeiling);
+      quotaServiceMock.isProviderCostReached.mockResolvedValue(reached);
+
+      const result = await service.getForUser('u1');
+
+      expect(result.quota.providerCostReached).toBe(reached);
+      expect(quotaServiceMock.isProviderCostReached).toHaveBeenCalledWith('u1', 300_000n);
+      expect(JSON.stringify(result)).not.toMatch(/300000|CostCeiling|spent/u);
+    });
+
+    it('asks with no ceiling when the plan has none', async () => {
+      plansRepoMock.findEffectiveForUser.mockResolvedValue(freePlanWithNoModelAccess);
+
+      await service.getForUser('u1');
+
+      expect(quotaServiceMock.isProviderCostReached).toHaveBeenCalledWith('u1', null);
+    });
+
+    it('never asks for an administrator', async () => {
+      authRepoMock.findUserById.mockResolvedValue({
+        ...baseUser,
+        role: UserRole.ADMIN,
+      } as unknown as Awaited<ReturnType<AuthRepository['findUserById']>>);
+
+      const result = await service.getForUser('u1');
+
+      expect(result.quota.providerCostReached).toBeUndefined();
+      expect(quotaServiceMock.isProviderCostReached).not.toHaveBeenCalled();
+    });
+
+    // Bought credit continues past the limit: only the wallet's purchased half counts, and it fails closed.
+    it.each([
+      ['bought credit left', 0n, 1_000_000n, 0n, false],
+      ['only the plan grant left', 400_000n, 0n, 0n, true],
+      ['bought credit all held', 0n, 1_000_000n, 1_000_000n, true],
+    ])('at the limit with %s', async (_label, grant, purchased, reserved, blocked) => {
+      plansRepoMock.findEffectiveForUser.mockResolvedValue(planWithCeiling);
+      quotaServiceMock.isProviderCostReached.mockResolvedValue(true);
+      walletMock.getBalances.mockResolvedValue({
+        availableMicroUsd: grant + purchased - reserved,
+        wallet: {
+          grantMicroUsd: grant,
+          purchasedMicroUsd: purchased,
+          reservedMicroUsd: reserved,
+        },
+      } as never);
+
+      expect((await service.getForUser('u1')).quota.providerCostReached).toBe(blocked);
+      await expect(service.resolveDailyLimit('u1')).resolves.toMatchObject({
+        providerCostCeilingMicroUsd: blocked ? 300_000n : null,
+      });
+    });
+
+    it('stays blocked when the wallet cannot be read or credit billing is off', async () => {
+      plansRepoMock.findEffectiveForUser.mockResolvedValue(planWithCeiling);
+      quotaServiceMock.isProviderCostReached.mockResolvedValue(true);
+      walletMock.getBalances.mockRejectedValue(new Error('db down'));
+      expect((await service.getForUser('u1')).quota.providerCostReached).toBe(true);
+
+      settingsMock.isEnabled.mockResolvedValue(false);
+      expect((await service.getForUser('u1')).quota.providerCostReached).toBe(true);
+    });
+
+    it('fails the read, as a token window read does, when the cost cannot be read', async () => {
+      plansRepoMock.findEffectiveForUser.mockResolvedValue(planWithCeiling);
+      quotaServiceMock.isProviderCostReached.mockRejectedValue(new Error('database away'));
+
+      await expect(service.getForUser('u1')).rejects.toThrow('database away');
+    });
   });
 });

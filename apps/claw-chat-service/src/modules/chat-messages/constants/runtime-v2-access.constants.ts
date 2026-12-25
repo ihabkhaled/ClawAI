@@ -32,5 +32,10 @@ export const RUNTIME_V2_ADMISSION_PASSTHROUGH: ReadonlyMap<
     BillingErrorCode.QUOTA_MONTHLY_EXCEEDED,
     { status: HttpStatus.TOO_MANY_REQUESTS, message: 'Monthly token quota exceeded' },
   ],
+  // The plan's monthly usage limit; no figure, the ceiling is never shown.
+  [
+    BillingErrorCode.PROVIDER_COST_BUDGET_EXCEEDED,
+    { status: HttpStatus.TOO_MANY_REQUESTS, message: 'Monthly usage limit of your plan reached' },
+  ],
   ['PLAN_TRIAL_EXPIRED', { status: HttpStatus.FORBIDDEN, message: 'Plan trial expired' }],
 ]);

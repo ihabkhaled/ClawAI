@@ -155,3 +155,30 @@ page the entry names. This log is the history between them.
 - **Impact:** cheap models use up a plan too fast; a costly model's output counts for less than it costs. The coding agent's `--max-spend` stops too early on cheap models.
 - **Also found:** the plan's monthly cost ceiling is stored but no caller of the check that enforces it was found, and live daily token limits (Free 1,000,000) differ from the documented daily amounts (Free $0.05).
 - **Touched:** nothing changed yet; the change is planned for the next release.
+- **Update 2026-12-24:** built, waiting for its live check. Tokens still count raw; the plan's monthly cost ceiling now refuses
+  beside them ([REQ-QUOTA-001](requirements-register.md)). The "Impact" line stays true for the token windows. The sum holds only
+  what the platform paid: calls paid from the user's credit are bounded by the wallet instead. The daily-limit difference in
+  "Also found" is still open.
+
+---
+
+## DRIFT-009 — Bought credit continues past the plan's monthly money limit (2026-12-24)
+
+- **Area:** business, money.
+- **Before:** the plan's monthly money limit on real provider cost refused the user, also one who still held bought credit; Ollama cloud use had no price in that sum.
+- **After:** a user with bought credit continues on it and stops when it runs out; the monthly grant does not count. Ollama cloud counts at Ollama's published prices; local models stay free.
+- **Why:** the user paid for that credit; a provider cost that is counted nowhere cannot be limited.
+- **Decided by:** the owner, 2026-12-24.
+- **Also settled:** past the limit a connector billed in credit takes bought credit only too; the plan grant waits (it was spent first in the first build of the same day).
+- **Impact:** changes what [REQ-QUOTA-001](requirements-register.md) refuses. Built and unit tested; no live check yet.
+- **Touched:** [REQ-QUOTA-002](requirements-register.md), REQ-QUOTA-003.
+
+## DRIFT-010 — The monthly credit grant is given once (2026-12-24)
+
+- **Area:** money.
+- **Before:** the documents said one grant a month; the code could start a period more than once, because the wallet was not checked again.
+- **After:** the code matches the documents: one grant per decision, whatever arrives together. A downgrade within the month still makes a second, smaller grant row.
+- **Why:** each extra grant is credit nobody paid for. It did not depend on the credit billing switch.
+- **Decided by:** a defect against a settled rule, no new decision. Old wallets are not corrected; that is a separate choice.
+- **Impact:** proven on a real database with ten parallel callers; no live check yet.
+- **Touched:** [billing threat model](../03-architecture/billing-threat-model.md), [plan allowances](../business/plan-allowances.md).

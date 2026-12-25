@@ -86,4 +86,13 @@ describe('PlansService per-call limits', () => {
     expect(repo.update).toHaveBeenCalledWith('plan-x', { maxInputTokensPerCall: null });
     expect(updated.maxInputTokensPerCall).toBeNull();
   });
+
+  it('saves a new monthly cost ceiling and shows it as a plain number', async () => {
+    repo.findById.mockResolvedValue(row({ monthlyProviderCostCeilingMicroUsd: 300_000n }));
+    repo.update.mockResolvedValue(row({ monthlyProviderCostCeilingMicroUsd: 500_000n }));
+    const change = { monthlyProviderCostCeilingMicroUsd: 500_000 };
+    const updated = await service.updatePlan('plan-x', change, 'admin-1');
+    expect(repo.update).toHaveBeenCalledWith('plan-x', change);
+    expect(updated.monthlyProviderCostCeilingMicroUsd).toBe(500_000);
+  });
 });

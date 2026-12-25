@@ -17,12 +17,17 @@ async function post<T>(action: TokenMeterAction, body: unknown): Promise<T> {
 export function createQuotaTokenMeter(): TranslationTokenMeterPort {
   return {
     reserve: async (userId, estimatedTokens, requestId) => {
-      const { ok, estimate, reservationId } = await post<TokenReservation>(
+      const { ok, estimate, reservationId, providerCostReached } = await post<TokenReservation>(
         TokenMeterAction.RESERVE,
         { userId, estimatedTokens, requestId },
       );
       // An auth-service that does not know named reservations answers an id nobody can use.
-      return { ok, estimate, ...(reservationId === requestId ? { reservationId } : {}) };
+      return {
+        ok,
+        estimate,
+        ...(reservationId === requestId ? { reservationId } : {}),
+        ...(providerCostReached === true ? { providerCostReached } : {}),
+      };
     },
     finalize: (usage) => post<TokenSettlement>(TokenMeterAction.FINALIZE, usage),
     release: (userId, estimatedTokens, _holdId, reservationId) =>

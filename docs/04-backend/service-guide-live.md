@@ -537,6 +537,19 @@ A deleted job keeps that fact in `highlight_tombstones.failure_code`. The list i
   idempotent). audit-service opens one system feedback ticket, key `highlights-generation:<jobId>`. It is published here
   and not from the engine because the worker role holds no RabbitMQ client (ADR-237).
 
+### The plan's monthly usage limit (REQ-QUOTA-001, 2026-12-24)
+
+Auth's entitlements carry `quota.providerCostReached`; absent means not reached, and an administrator never has it.
+
+- **Why:** before, estimate, create, continue and resume accepted a job at the limit and it paused at its first hold.
+- **Now:** they refuse first, with 409 `HIGHLIGHT_PLAN_USAGE_LIMIT_REACHED`, before any row, hold or charge. It is named
+  before a used-up token window and applies to unlimited-token plans too. Resume refuses whatever paused the job.
+- **A running job:** the next pick's hold is refused, so it pauses once (`TOKENS`, the plan-allowance reason; there is no
+  new pause reason and no migration). Chat's 429 `PROVIDER_COST_BUDGET_EXCEEDED` on a pick pauses it the same way
+  (before: retried as an outage). Finished work and charges stay; after the month turns it resumes.
+- **Screens** show chat's usage-limit sentence (`chat.limits.planUsageBody`), also on the paused panel, never a token one
+  and never a cost or the ceiling.
+
 ### Rules the contracts set for the next packages
 
 - Money: every priced call first reserves spend against the job's approved maximum (`reserveSpend`, atomic per job:
@@ -1001,6 +1014,10 @@ error body), apart from `costMicroUsd`.
 | Permanent refusal  | 400, 413, 422: no retry, the chunk is a GAP                | `BLOCKED` skips the piece; other 400, 413, 422 fail the chunk     |
 
 No user charge changes: Live bills viewers by the minute and Highlight by the viewed analysis block.
+
+**Not in the plan's money limit (2026-12-25).** `live_provider_costs` and `highlight_provider_costs` stay in this
+service. auth-service never sees them, and Live does not check the monthly money limit before a block. Who pays each
+call: [media pricing](../business/media-pricing.md).
 
 **Language, context and models (2026-12-13).** The API role sends file-service `languageHint` (the title's own script, never the user's output language), `context` ("Title: x. Terms: a, b", at most 600 characters, cleaned, never logged) and `models` (the policy's optional `platformModelChains.speech`, GEMINI/OPENAI only, at most 3, tried first). The worker's transcription client sends none of them. `speechClip` is a second optional chain for `HighlightGatewaySourceManager.transcribeClip`, used when a chosen clip is heard again for its captions (next paragraph). Both chains are optional policy keys, never seeded, saved through `PlatformModelChoiceService` with an audio check. **Rollback:** an older live-service refuses a policy version that holds them, so roll the policy back first. **Deploy:** file-service before live-service (an older file-service answers 400 to the new fields). **Limits:** a non-audio model is refused as `UNKNOWN_MODEL` (no `NOT_AUDIO` code); OpenAI's `prompt` can be echoed on silent audio; the hints help, they do not guarantee the language. Decision: ADR-303. Admin steps: runbook-highlight-speech-chains. Deploy file-service, then chat, then live; roll the policy back before an older live image.
 

@@ -1,17 +1,59 @@
 import { PAYG_EXEMPT_PROVIDERS } from '@claw/shared-constants';
-import { hasUsablePricing } from '@claw/shared-utilities';
+import { type ModelCostRates } from '@claw/shared-types';
+import {
+  hasUsablePricing,
+  isMediaAdapterProvider,
+  mediaPriceConnector,
+} from '@claw/shared-utilities';
+
+import { PRICE_LIST_PROVIDERS } from '../constants/credit.constants';
 
 import { type PaygRateSnapshot } from '../types/credit.types';
 
 /**
- * Providers that run on hardware the operator or the user already owns.
+ * One spelling per provider. Ollama cloud reaches this service under two names: `OLLAMA` from chat and `OLLAMA_CLOUD`
+ * from the router. Both are the one connector, so every rule below reads the connector's name.
+ */
+function connectorNameOf(provider: string): string {
+  const name = provider.trim().toUpperCase();
+  const connector = [...PRICE_LIST_PROVIDERS].find(([, listed]) => listed === name);
+  return connector === undefined ? name : connector[0];
+}
+
+/**
+ * Providers that take no credit hold: the operator's or the user's own hardware, and Ollama cloud.
  *
  * Compared case-insensitively because a provider reaches this function as free
  * text from an HTTP body; `ollama` and `OLLAMA` must not classify differently.
  */
 export function isExemptProvider(provider: string): boolean {
-  const normalized = provider.trim().toUpperCase();
+  const normalized = connectorNameOf(provider);
   return PAYG_EXEMPT_PROVIDERS.some((exempt) => exempt.toUpperCase() === normalized);
+}
+
+/**
+ * The provider name the price registry lists this provider's prices under. `OLLAMA` at this service is the Ollama
+ * connector (hosted; a local runtime reports `local-ollama` and is never priced), and its published prices live
+ * under `OLLAMA_CLOUD`, so the local `OLLAMA` rows of routing stay free.
+ */
+export function priceListProvider(provider: string): string {
+  const name = connectorNameOf(provider);
+  const listed = PRICE_LIST_PROVIDERS.get(name);
+  if (listed !== undefined) return listed;
+  return isMediaAdapterProvider(name) ? mediaPriceConnector(name) : provider;
+}
+
+/** True for a provider priced from a published list: a model the list does not name has an unknown cost, never a stand-in. */
+export function hasPublishedPriceList(provider: string): boolean {
+  return PRICE_LIST_PROVIDERS.has(connectorNameOf(provider));
+}
+
+/**
+ * True when a call costs the platform nothing, so the plan's monthly money limit never applies to it. An exempt
+ * provider with a published price list (Ollama cloud) takes no credit hold but does count toward the limit.
+ */
+export function isCostFreeProvider(provider: string): boolean {
+  return isExemptProvider(provider) && !hasPublishedPriceList(provider);
 }
 
 /**
@@ -31,10 +73,7 @@ export function isExemptProvider(provider: string): boolean {
  * re-reads this file.
  */
 export function isUsablePaygRate(rate: PaygRateSnapshot): boolean {
-  if (rate.isLocalComputeFallback) {
-    return false;
-  }
-  return rate.isPriced && hasUsablePricing(rate.rates);
+  return rate.isLocalComputeFallback ? false : rate.isPriced && hasUsablePricing(rate.rates);
 }
 
 /**
@@ -58,7 +97,17 @@ export function isMeteredProvider(
   if (isExemptProvider(provider)) {
     return false;
   }
-  const normalized = provider.trim().toUpperCase();
+  const normalized = connectorNameOf(provider);
   const declared = Object.entries(policy).find(([key]) => key.trim().toUpperCase() === normalized);
   return declared === undefined ? defaultIsPayg : declared[1];
+}
+
+/** True when the price row charges per second, image or character, which a token count cannot price. */
+export function isPricedPerUnit(rates: ModelCostRates): boolean {
+  return [
+    rates.imagePerUnitMicroUsd,
+    rates.audioPerUnitMicroUsd,
+    rates.videoPerUnitMicroUsd,
+    rates.ttsPerCharacterMicroUsd,
+  ].some((price) => (price ?? 0) > 0);
 }

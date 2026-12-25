@@ -55,6 +55,8 @@ export const AGGREGATOR_COST_PROVIDERS: ReadonlyArray<string> = [
   'NVIDIANIM',
   'POLLINATIONS',
   'AI_HORDE',
+  // Ollama's hosted catalog (seed v24): a model without a published price is unknown, never another's price.
+  'OLLAMA_CLOUD',
 ];
 
 /** Every operator-defined provider is an aggregator of unknown pricing. */

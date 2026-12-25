@@ -14,6 +14,8 @@ export type QuotaHeadroom = {
   promptTokens?: number;
   // Which window is the binding constraint — the one a refusal is reported as.
   window?: QuotaWindow;
+  // The plan's monthly provider cost limit is what refused; no token window did.
+  providerCostReached?: boolean;
 };
 
 // The quota slice of the entitlements payload this gate reads.
@@ -22,5 +24,7 @@ export type QuotaEntitlement = {
   used: number;
   unlimited: boolean;
   adminBypass: boolean;
+  // Optional: an older auth-service sends none, which reads as not reached.
+  providerCostReached?: boolean;
   windows?: { window: QuotaWindow; limit: number | null; used: number }[];
 };

@@ -54,6 +54,8 @@ export type TokenFinalize = TranslationUsage & {
 
 export type TokenReservation = {
   ok: boolean;
+  /** A refusal for the month's usage limit, not the tokens. An older auth-service never sends it. */
+  providerCostReached?: boolean | undefined;
   /** Set when auth-service keeps the reservation under the caller's id and settles it once. */
   reservationId?: string | undefined;
   /** What was really taken: 0 for an administrator. */

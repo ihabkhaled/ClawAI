@@ -95,9 +95,6 @@
     "apps/claw-auth-service/src/modules/admin-statistics/dto/admin-usage-explorer.dto.ts": {
       "@typescript-eslint/explicit-function-return-type": 1
     },
-    "apps/claw-auth-service/src/modules/admin-statistics/services/__tests__/admin-user-statistics.service.spec.ts": {
-      "sort-imports": 1
-    },
     "apps/claw-auth-service/src/modules/auth/managers/__tests__/device-authorization.manager.spec.ts": {
       "sort-imports": 1
     },
@@ -124,9 +121,6 @@
     },
     "apps/claw-auth-service/src/modules/credit/services/__tests__/credit-topup-inbox.service.spec.ts": {
       "sort-imports": 1
-    },
-    "apps/claw-auth-service/src/modules/credit/utilities/payg-classification.utility.ts": {
-      "unicorn/prefer-ternary": 1
     },
     "apps/claw-auth-service/src/modules/deployment/adapters/deployment-status-file.adapter.ts": {
       "security/detect-non-literal-fs-filename": 4

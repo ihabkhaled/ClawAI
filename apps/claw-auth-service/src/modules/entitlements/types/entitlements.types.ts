@@ -28,6 +28,8 @@ export type UserEntitlements = {
       monthlyTokens: number | null;
       chatsPerDay: number | null;
       messagesPerDay: number | null;
+      // Longest prompt of one call the platform pays for; `null` = no cap.
+      maxInputTokensPerCall: number | null;
       workspaceConnections: number | null;
       contextPacks: number | null;
       memoryItems: number | null;
@@ -79,6 +81,9 @@ export type UserEntitlements = {
     // ADMIN bypasses quota entirely.
     unlimited: boolean;
     adminBypass: boolean;
+    // This month's real provider cost reached the plan's ceiling (REQ-QUOTA-001). The ceiling and the spent
+    // amount are margin figures and never travel. Absent for an administrator.
+    providerCostReached?: boolean;
   };
 };
 

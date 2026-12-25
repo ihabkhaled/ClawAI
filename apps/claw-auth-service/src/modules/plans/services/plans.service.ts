@@ -8,6 +8,7 @@ import { ExposedModelClient } from '../clients/exposed-model.client';
 import { EXPOSED_MODEL_VALIDATION_MAX_PAIRS } from '../constants/exposed-model.constants';
 import { PLAN_QUOTA_WINDOWS_INCOHERENT } from '../constants/quota-window.constants';
 import {
+  PLAN_CREDIT_RATE_CHANGED_ACTION,
   PLAN_GRANT_DURATION_INVALID,
   PLAN_GRANT_MAX_DURATION_DAYS,
   PLAN_GRANT_MAX_DURATION_MONTHS,
@@ -145,6 +146,7 @@ export class PlansService {
     const view = this.toView(await this.plansRepository.create(toPlanWriteData(dto)));
     this.auditFeatureAccess(view.id, actorId, null, toFeatureAccessSnapshot(view));
     this.auditFileAllowance(view.id, actorId, dto);
+    this.auditCreditRate(view.id, actorId, null, view.paygCreditPercentBps);
     return view;
   }
 
@@ -171,7 +173,25 @@ export class PlansService {
       toFeatureAccessSnapshot(view),
     );
     this.auditFileAllowance(id, actorId, dto);
+    this.auditCreditRate(id, actorId, current.paygCreditPercentBps, view.paygCreditPercentBps);
     return view;
+  }
+
+  /** Who changed the share of a plan's price granted as AI credit. Silent when it did not move. */
+  private auditCreditRate(
+    planId: string,
+    actorId: string,
+    before: number | null,
+    after: number,
+  ): void {
+    if (before === after) return;
+    this.structuredLogger.logAction({
+      level: LogLevel.INFO,
+      message: `Plan credit rate set on plan ${planId}`,
+      action: PLAN_CREDIT_RATE_CHANGED_ACTION,
+      service: PlansService.name,
+      metadata: { planId, actorId, before, after },
+    });
   }
 
   /** Who changed which feature of a plan, before and after. Silent when neither moved. */

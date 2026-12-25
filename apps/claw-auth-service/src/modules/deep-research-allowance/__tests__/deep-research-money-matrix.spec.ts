@@ -51,13 +51,13 @@ type Subject = {
 
 // The plan numbers are asserted against the seeded catalogue below, so a ladder change fails loudly here.
 const LADDER: [slug: string, cap: number | null][] = [
-  ['free', 5],
+  ['free', 2],
   ['starter', 10],
   ['plus', 15],
   ['pro', 20],
   ['team', 25],
   ['scale', 30],
-  ['unlimited', null],
+  ['unlimited', 50],
 ];
 const planSubject = (slug: string, cap: number | null, index: number): Subject => ({
   label: slug[0]!.toUpperCase() + slug.slice(1),
@@ -69,7 +69,7 @@ const planSubject = (slug: string, cap: number | null, index: number): Subject =
 });
 const SUBJECTS: Subject[] = [
   ...LADDER.map(([slug, cap], index) => planSubject(slug, cap, index)),
-  { label: 'Trial (of Pro)', slug: 'pro-trial', cap: 5, kind: 'trial', up: 'pro', down: null },
+  { label: 'Trial (of Pro)', slug: 'pro-trial', cap: 2, kind: 'trial', up: 'pro', down: null },
   { label: 'Admin', slug: null, cap: null, kind: 'admin', up: null, down: null },
 ];
 

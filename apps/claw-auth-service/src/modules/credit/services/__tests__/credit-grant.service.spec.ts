@@ -79,6 +79,81 @@ describe('CreditGrantService — mid-period plan changes', () => {
     expect(wallets.applyPeriodRoll).not.toHaveBeenCalled();
   });
 
+  // A rate an admin saves later applies from the next grant: credit already granted never moves.
+  it('keeps this period grant when the plan rate is lowered mid-period', async () => {
+    wallets.ensure.mockResolvedValue(
+      wallet({ periodGrantPlanId: 'free', periodGrantPercentBps: 3000 }),
+    );
+    plans.findEffectiveForUser.mockResolvedValue({
+      id: 'free',
+      slug: 'free',
+      paygCreditPercentBps: 1000,
+    });
+    planBilling.findActivePrice.mockResolvedValue({ amountMinor: 1_667 });
+
+    await makeService().ensureCurrentPeriod('u1');
+
+    expect(wallets.applyPeriodRoll).not.toHaveBeenCalled();
+  });
+
+  it('still takes credit back when the plan is reprised lower at the granted rate', async () => {
+    wallets.ensure.mockResolvedValue(
+      wallet({ periodGrantPlanId: 'free', periodGrantPercentBps: 3000 }),
+    );
+    planBilling.findActivePrice.mockResolvedValue({ amountMinor: 500 });
+
+    await makeService().ensureCurrentPeriod('u1');
+
+    expect(wallets.applyPeriodRoll).toHaveBeenCalled();
+  });
+
+  it('records the plan and rate a new grant was made at', async () => {
+    wallets.ensure.mockResolvedValue(wallet({ periodKey: '2000-01' }));
+    planBilling.findActivePrice.mockResolvedValue({ amountMinor: 1_667 });
+
+    await makeService().ensureCurrentPeriod('u1');
+
+    expect(wallets.applyPeriodRoll).toHaveBeenCalledWith(
+      expect.objectContaining({ periodGrantPlanId: 'free', periodGrantPercentBps: 3000 }),
+    );
+  });
+
+  it('answers with the wallet the winner rolled when another caller was first', async () => {
+    wallets.ensure
+      .mockResolvedValueOnce(wallet({ periodKey: '2000-01' }))
+      .mockResolvedValue(wallet({ grantMicroUsd: 7n }));
+    wallets.applyPeriodRoll.mockResolvedValue(null);
+    planBilling.findActivePrice.mockResolvedValue({ amountMinor: 1_667 });
+
+    const balances = await makeService().ensureCurrentPeriod('u1');
+
+    expect(balances.availableMicroUsd).toBe(7n);
+    expect(wallets.applyPeriodRoll).toHaveBeenCalledTimes(1);
+    expect(events.publishGrantRenewed).not.toHaveBeenCalled();
+  });
+
+  it('stops trying after five lost races and answers with the wallet as it stands', async () => {
+    wallets.ensure.mockResolvedValue(wallet({ periodKey: '2000-01' }));
+    wallets.applyPeriodRoll.mockResolvedValue(null);
+    planBilling.findActivePrice.mockResolvedValue({ amountMinor: 1_667 });
+
+    const balances = await makeService().ensureCurrentPeriod('u1');
+
+    expect(balances.availableMicroUsd).toBe(PRO_GRANT_MICRO_USD);
+    expect(wallets.applyPeriodRoll).toHaveBeenCalledTimes(5);
+    expect(events.publishGrantRenewed).not.toHaveBeenCalled();
+  });
+
+  it('counts and announces only the wallets the scheduler rolled itself', async () => {
+    const stale = [wallet({ periodKey: '2000-01' }), wallet({ id: 'w2', periodKey: '2000-01' })];
+    walletRepository.findStalePeriodWallets.mockResolvedValue(stale);
+    wallets.applyPeriodRoll.mockResolvedValueOnce(null).mockResolvedValueOnce(wallet());
+    planBilling.findActivePrice.mockResolvedValue({ amountMinor: 1_667 });
+
+    await expect(makeService().renewStalePeriods()).resolves.toBe(1);
+    expect(events.publishGrantRenewed).toHaveBeenCalledTimes(1);
+  });
+
   it('does NOT roll on an upgrade — that would mint a second full allowance', async () => {
     wallets.ensure.mockResolvedValue(wallet());
     planBilling.findActivePrice.mockResolvedValue({ amountMinor: 100_000 });

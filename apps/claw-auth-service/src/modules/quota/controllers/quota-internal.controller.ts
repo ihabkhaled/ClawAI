@@ -55,10 +55,10 @@ export class QuotaInternalController {
   async reserve(
     @Body(new ZodValidationPipe(reserveQuotaSchema)) dto: ReserveQuotaDto,
   ): Promise<ReserveResult> {
-    const { dailyLimit, isAdmin } = await this.entitlementsService.resolveDailyLimit(dto.userId);
+    const { isAdmin, ...limits } = await this.entitlementsService.resolveDailyLimit(dto.userId);
     return isAdmin
       ? { ok: true, reservationId: 'admin-bypass', estimate: 0 }
-      : this.quotaService.reserve(dto.userId, dailyLimit, dto.estimatedTokens, dto.requestId);
+      : this.quotaService.reserveForJob(dto.userId, limits, dto.estimatedTokens, dto.requestId);
   }
 
   /** `settled` is false when the reservation was settled before, so nothing changed. */

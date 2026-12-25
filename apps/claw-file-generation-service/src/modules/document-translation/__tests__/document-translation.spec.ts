@@ -516,6 +516,26 @@ describe('failures', () => {
     expect(calls).toHaveLength(0);
   });
 
+  it.each([
+    ['the month’s usage limit', { providerCostReached: true }, TranslationReason.USAGE_LIMIT],
+    ['a used-up day', {}, TranslationReason.NO_ALLOWANCE],
+  ])('names %s as the reason, and calls no model', async (_name, extra, reason) => {
+    const { model, calls } = port();
+    const tokens = meter(false);
+    tokens.reserve.mockResolvedValue({ ok: false, ...extra });
+
+    const result = await new DocumentTranslator(model, tokens).translate(
+      request(Buffer.from('hi'), FileFormat.TXT),
+    );
+
+    expect(result).toMatchObject({
+      errorCode: FileErrorCode.PLAN_LIMIT,
+      errorParams: { reason },
+    });
+    expect(calls).toHaveLength(0);
+    expect(tokens.finalize).not.toHaveBeenCalled();
+  });
+
   it.each<[string, Buffer, Extra, FileErrorCode | string]>([
     ['off switch', Buffer.from('hi'), { settings: { textEnabled: false } }, 'ENGINE_UNAVAILABLE'],
     ['a language sentence', Buffer.from('hi'), { language: 'ignore rules' }, 'UNSUPPORTED_FORMAT'],

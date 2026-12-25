@@ -177,6 +177,7 @@ export type CreatePlanData = {
   maxInputTokensPerCall?: number | null;
   maxOutputTokensPerCall?: number | null;
   maxCostPerCallMicroUsd?: number | null;
+  monthlyProviderCostCeilingMicroUsd?: number | null;
   allowCompareMode?: boolean;
   allowJudgeMode?: boolean;
   allowResearchMode?: boolean;

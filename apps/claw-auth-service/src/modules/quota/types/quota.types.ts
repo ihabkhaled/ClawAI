@@ -36,9 +36,21 @@ export type QuotaWindowLimits = {
   monthly: number | null;
 };
 
+/** What the token hold of a long job is checked against. A `null` ceiling is no money limit. */
+export type JobHoldLimits = {
+  dailyLimit: number;
+  providerCostCeilingMicroUsd: bigint | null;
+};
+
 export type ReserveResult =
   | { ok: true; reservationId: string; estimate: number }
-  | { ok: false; reason: 'QUOTA_EXCEEDED'; snapshot: QuotaSnapshot };
+  | {
+      ok: false;
+      reason: 'QUOTA_EXCEEDED';
+      /** Set when the month's usage limit refused, not a token window. Absent otherwise. */
+      providerCostReached?: true;
+      snapshot: QuotaSnapshot;
+    };
 
 export type FinalizeInput = {
   userId: string;

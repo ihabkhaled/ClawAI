@@ -4,6 +4,7 @@ import { CachedSettingsReader } from '@claw/shared-settings';
 import { PAYG_ENABLED_SETTING_KEY, PAYG_MIN_VIABLE_OUTPUT_TOKENS } from '@claw/shared-constants';
 import {
   BillingErrorCode,
+  type ModelCostRates,
   PaygBillingMode,
   type PaygFinalizeOutcome,
   type PaygReservationOutcome,
@@ -23,6 +24,7 @@ import {
   CreditLedgerKind,
   type UserCreditWallet,
   type WeightedUsageRecord,
+  WeightedUsageState,
 } from '../../../generated/prisma';
 import { AuthRepository } from '../../auth/repositories/auth.repository';
 import { ADJUST_QUOTA_LUA, RESERVE_QUOTA_LUA } from '../../quota/constants/quota-redis.constants';
@@ -48,6 +50,8 @@ import { CreditGrantService } from '../services/credit-grant.service';
 import { CreditLateSettleService } from '../services/credit-late-settle.service';
 import { ThreadJobBudgetCreditLinkService } from '../services/thread-job-budget-credit-link.service';
 import { PlanCallLimitService } from '../services/plan-call-limit.service';
+import { CreditPlanCeilingService } from '../services/credit-plan-ceiling.service';
+import { boughtCreditMicroUsd } from '../utilities/bought-credit.utility';
 import { applyPlanCallLimits } from '../utilities/plan-call-limits.utility';
 import { CreditWalletService } from '../services/credit-wallet.service';
 import {
@@ -55,6 +59,7 @@ import {
   FREE_ALLOWANCE_LEDGER_REASON_USED,
   FREE_ALLOWANCE_LEDGER_REASON_USED_UNCOUNTED,
 } from '../constants/credit-free-allowance.constants';
+import { PLATFORM_COST_SURFACES } from '../constants/credit.constants';
 import {
   type CreditBucketSplit,
   type CreditFinalizeInput,
@@ -97,6 +102,8 @@ import {
   usesTokensWithoutTokenPrice,
 } from '../utilities/token-call-price.utility';
 import {
+  hasPublishedPriceList,
+  isCostFreeProvider,
   isExemptProvider,
   isMeteredProvider,
   isUsablePaygRate,
@@ -124,6 +131,16 @@ import {
  *        and the allowance is the fallback when 7/8 refused;
  *      - with the kill switch OFF the cap is still enforced (count only), because
  *        it is the plan's promise, not wallet metering.
+ *
+ * PAST THE PLAN'S MONTHLY MONEY LIMIT (REQ-QUOTA-001) every call is taken from the user's BOUGHT credit only
+ * (never the plan's grant), whether or not its connector is billed in credit, with the same atomic hold and
+ * settlement, and no free request is admitted any more. It is refused with `PROVIDER_COST_BUDGET_EXCEEDED` once the bought credit is
+ * used up too. With the kill switch off nothing can be charged, so the limit simply refuses.
+ *
+ * A picture, clip, voice, transcription or router call the PLATFORM pays (kill switch off, or a connector not
+ * billed in credit) takes a hold of zero money whose row carries the expected cost: it counts toward the monthly
+ * limit at once, and settling it replaces the expected cost by the real one. Nothing moves in the wallet.
+ * A call that is never settled keeps the expected cost: a lost settlement is not a free call.
  *
  * Steps 1–4 short-circuit before the wallet is read: a local chat must not pay
  * for a Postgres round trip it does not need.
@@ -154,6 +171,7 @@ export class CreditReservationManager {
     private readonly planLimits: PlanCallLimitService,
     private readonly tunables: CachedSettingsReader,
     private readonly lateSettles: CreditLateSettleService,
+    private readonly planCeiling: CreditPlanCeilingService,
   ) {}
 
   async reserve(input: CreditReserveInput): Promise<PaygReservationOutcome> {
@@ -165,47 +183,10 @@ export class CreditReservationManager {
       return this.reserveFixedPrice(input, input.fixedCostMicroUsd);
     }
     const classification = await this.classify(input.userId, input.provider, input.model);
-    if (!classification.isPayg && classification.reason === 'METERING_DISABLED') {
-      // The kill switch is read before the role, so an administrator must be exempted here too:
-      // with the switch off (production's default) an admin on no plan fell back to the Free
-      // plan's per-call limits and every large Highlight Studio step was refused as "needs credit".
-      const limited = (await this.isAdministrator(input.userId))
-        ? input
-        : await this.withPlanCallLimits(input);
-      return this.enforceCapWhileUnmetered(limited);
-    }
     if (!classification.isPayg) {
-      // Echo the ceiling the caller asked for. An unmetered request has no
-      // balance to clamp against, so the requested maximum IS the answer — and
-      // the contract says every reserve reply carries `maxOutputTokens`, so a
-      // caller can always send `hold.maxOutputTokens` without first asking
-      // whether it was metered. Omitting it here made every unmetered reply
-      // look malformed to PaygMeter, which then failed closed and blocked every
-      // paid model on any install with the kill switch off.
-      const limited =
-        classification.reason === 'ADMIN_BYPASS' ? input : await this.withPlanCallLimits(input);
-      return {
-        metered: false,
-        reason: classification.reason,
-        maxOutputTokens: limited.requestedMaxOutputTokens,
-      };
+      return this.reserveUnmetered(input, classification.reason);
     }
-    // A row priced only per picture, second or character cannot price a call that uses tokens: refused, never 0.
-    if (
-      usesTokensWithoutTokenPrice(
-        {
-          ...input,
-          tokens:
-            input.promptTokens + input.requestedMaxOutputTokens + (input.audioPromptTokens ?? 0),
-        },
-        classification.rate.rates,
-      )
-    ) {
-      this.logger.error(
-        `reserve: ${input.provider}/${input.model} has no token price and the call uses tokens - refused`,
-      );
-      throw new PaygRejectionException(BillingErrorCode.PAYG_MODEL_UNPRICED, 0, null);
-    }
+    this.assertTokenPrice(input, classification.rate);
     const existing = await this.usage.findOpenPaygReservation(input.userId, input.requestId);
     if (existing !== null) {
       this.logger.warn(`reserve: reusing hold for repeated request=${input.requestId}`);
@@ -226,6 +207,229 @@ export class CreditReservationManager {
       classification.rate,
       await this.threadBudgets.spendCeilingMicroUsd(input.threadJobBudgetId),
     );
+  }
+
+  // ── calls that take no credit ─────────────────────────────────────────────
+
+  /**
+   * The plan's limits on a call that moves no credit, and the cost record of a platform-paid one. Echoes the
+   * ceiling asked for: every reply carries `maxOutputTokens`, or PaygMeter reads it as malformed and refuses.
+   */
+  private async reserveUnmetered(
+    input: CreditReserveInput,
+    reason: Extract<PaygReservationOutcome, { metered: false }>['reason'],
+  ): Promise<PaygReservationOutcome> {
+    if (reason === 'METERING_DISABLED') {
+      // The kill switch is read before the role, so an administrator must be exempted here too:
+      // with the switch off (production's default) an admin on no plan fell back to the Free
+      // plan's per-call limits and every large Highlight Studio step was refused as "needs credit".
+      const isAdmin = await this.isAdministrator(input.userId);
+      const limited = isAdmin ? input : await this.withinPlan(input);
+      const outcome = await this.enforceCapWhileUnmetered(limited);
+      return outcome.metered || isAdmin ? outcome : this.recordPlatformCall(limited, outcome);
+    }
+    if (reason === 'ADMIN_BYPASS') {
+      return { metered: false, reason, maxOutputTokens: input.requestedMaxOutputTokens };
+    }
+    const isExemptAdmin =
+      isExemptProvider(input.provider) && (await this.isAdministrator(input.userId));
+    if (
+      !isExemptAdmin &&
+      (await this.planCeiling.isReached(input.userId, input.provider, input.surface))
+    ) {
+      return this.continueOnBoughtCredit(input);
+    }
+    const limited = await this.withPlanCallLimits(input);
+    return this.recordPlatformCall(limited, {
+      metered: false,
+      reason,
+      maxOutputTokens: limited.requestedMaxOutputTokens,
+    });
+  }
+
+  /**
+   * The cost record of a call the platform pays. A model with no usable price stays unrecorded and allowed:
+   * unknown is never refused and never given a made-up figure.
+   */
+  private async recordPlatformCall(
+    input: CreditReserveInput,
+    unmetered: PaygReservationOutcome,
+  ): Promise<PaygReservationOutcome> {
+    if (!PLATFORM_COST_SURFACES.has(input.surface) || isCostFreeProvider(input.provider)) {
+      return unmetered;
+    }
+    const rate = await this.rates.findRate(input.provider, input.model);
+    if (rate === null || !isUsablePaygRate(rate)) {
+      this.logger.warn(
+        `reserve: ${input.provider}/${input.model} has no usable price - platform cost unknown`,
+      );
+      return unmetered;
+    }
+    const existing = await this.usage.findOpenPlatformReservation(input.userId, input.requestId);
+    const reservationId = existing?.reservationId ?? randomUUID();
+    if (existing === null) {
+      await this.usage.createReservation({
+        reservationId,
+        input: {
+          ...buildCreditReservationInput(input, { grantMicroUsd: 0n, purchasedMicroUsd: 0n }),
+          estimatedCostMicroUsd: CreditReservationManager.expectedCostMicroUsd(input, rate),
+          isPayg: false,
+        },
+        ...buildPeriodKeys(new Date()),
+      });
+    }
+    return {
+      metered: true,
+      reservationId,
+      maxOutputTokens: input.requestedMaxOutputTokens,
+      clamped: false,
+      heldMicroUsd: 0,
+      availableAfterMicroUsd: 0,
+    };
+  }
+
+  /** A row priced only per picture, second or character cannot price a call that uses tokens: refused, never 0. */
+  private assertTokenPrice(input: CreditReserveInput, rate: PaygRateSnapshot): void {
+    const tokens =
+      input.promptTokens + input.requestedMaxOutputTokens + (input.audioPromptTokens ?? 0);
+    if (usesTokensWithoutTokenPrice({ ...input, tokens }, rate.rates)) {
+      this.logger.error(
+        `reserve: ${input.provider}/${input.model} has no token price and the call uses tokens - refused`,
+      );
+      throw new PaygRejectionException(BillingErrorCode.PAYG_MODEL_UNPRICED, 0, null);
+    }
+  }
+
+  // ── past the plan's monthly money limit (REQ-QUOTA-001) ───────────────────
+
+  /**
+   * A call the platform would have paid, made past the plan's monthly money limit: held on BOUGHT credit only,
+   * settled and released like any other hold. The atomic Lua step orders concurrent calls, so together they can
+   * never hold more than was bought. Ollama cloud without a published price is neither refused nor charged.
+   */
+  private async continueOnBoughtCredit(input: CreditReserveInput): Promise<PaygReservationOutcome> {
+    const existing = await this.usage.findOpenPaygReservation(input.userId, input.requestId);
+    if (existing !== null) {
+      this.logger.warn(`reserve: reusing hold for repeated request=${input.requestId}`);
+      return this.reuseHold(existing, input.requestedMaxOutputTokens);
+    }
+    const balances = await this.grants.ensureCurrentPeriod(input.userId);
+    if (boughtCreditMicroUsd(balances.wallet) <= 0n) {
+      throw this.planCeiling.refusal(input.userId);
+    }
+    const rate = await this.boughtCreditRate(input);
+    if (rate === null) {
+      this.logger.warn(
+        `reserve: ${input.provider}/${input.model} has no published price - cost unknown, not charged`,
+      );
+      return {
+        metered: false,
+        reason: 'NOT_PAYG',
+        maxOutputTokens: input.requestedMaxOutputTokens,
+      };
+    }
+    this.assertTokenPrice(input, rate);
+    return this.holdBoughtCredit(input, balances.wallet, rate);
+  }
+
+  /** The hold of every call past the money limit: the BOUGHT bucket pays, the plan's grant is never touched. */
+  private async holdBoughtCredit(
+    input: CreditReserveInput,
+    wallet: UserCreditWallet,
+    rate: PaygRateSnapshot,
+    spendCeilingMicroUsd?: number,
+  ): Promise<PaygReservationOutcome> {
+    const bought = toSafeBalanceNumber(boughtCreditMicroUsd(wallet));
+    if (bought <= 0) {
+      throw this.planCeiling.refusal(input.userId);
+    }
+    const { spendable, capIsBinding } = CreditReservationManager.spendableWithin(
+      bought,
+      spendCeilingMicroUsd,
+    );
+    const clamp = this.clampToBalance(input, rate, spendable);
+    if (clamp.status !== 'AFFORDABLE') {
+      throw CreditReservationManager.refusalFor(clamp, spendable, capIsBinding);
+    }
+    try {
+      return await this.commitHold(input, wallet, BigInt(clamp.worstCaseCostMicroUsd), clamp, true);
+    } catch (error) {
+      // A concurrent call took the last of the bought credit: both are used up.
+      throw error instanceof PaygRejectionException
+        ? this.planCeiling.refusal(input.userId)
+        : error;
+    }
+  }
+
+  /** `null` only for a published price list that does not name the model; every other gap refuses as usual. */
+  private async boughtCreditRate(input: CreditReserveInput): Promise<PaygRateSnapshot | null> {
+    if (!hasPublishedPriceList(input.provider)) {
+      return this.requireRate(input.provider, input.model);
+    }
+    const rate = await this.rates.findRate(input.provider, input.model);
+    if (rate === null) {
+      throw new PaygRejectionException(BillingErrorCode.PAYG_PRICING_UNAVAILABLE, 0, null);
+    }
+    return isUsablePaygRate(rate) ? rate : null;
+  }
+
+  /** A Threads call is also bounded by what is left of its job's cap, so its hold is sized to FIT the cap. */
+  private static spendableWithin(
+    available: number,
+    spendCeilingMicroUsd: number | undefined,
+  ): { spendable: number; capIsBinding: boolean } {
+    return {
+      spendable:
+        spendCeilingMicroUsd === undefined ? available : Math.min(available, spendCeilingMicroUsd),
+      // True when the job's cap, not the wallet, is what stops this call (D-L2-06).
+      capIsBinding:
+        spendCeilingMicroUsd !== undefined &&
+        spendCeilingMicroUsd > 0 &&
+        spendCeilingMicroUsd < available,
+    };
+  }
+
+  /** What a platform-paid call is expected to cost the platform at most: list price, no media margin. */
+  private static expectedCostMicroUsd(input: CreditReserveInput, rate: PaygRateSnapshot): bigint {
+    const clamp = CreditReservationManager.clampAtRates(input, rate.rates, Number.MAX_SAFE_INTEGER);
+    return clamp.status === 'AFFORDABLE' ? BigInt(clamp.worstCaseCostMicroUsd) : 0n;
+  }
+
+  private clampToBalance(
+    input: CreditReserveInput,
+    rate: PaygRateSnapshot,
+    balanceMicroUsd: number,
+  ): ReturnType<typeof clampOutputTokensToBalance> {
+    // A media call is held at the vendor price plus the margin, rounded up, so the settlement
+    // (`priceUsage`, same utility) can never exceed the hold.
+    const rates = isMediaMarginCall(input)
+      ? ratesWithMediaMargin(rate.rates, this.mediaMarginBps())
+      : rate.rates;
+    return CreditReservationManager.clampAtRates(input, rates, balanceMicroUsd);
+  }
+
+  private static clampAtRates(
+    input: CreditReserveInput,
+    rates: ModelCostRates,
+    balanceMicroUsd: number,
+  ): ReturnType<typeof clampOutputTokensToBalance> {
+    return clampOutputTokensToBalance({
+      rates,
+      balanceMicroUsd,
+      promptTokens: input.promptTokens,
+      cachedPromptTokens: input.cachedPromptTokens,
+      // F093: held at the write rate, because settlement is capped at the hold.
+      cacheWritePromptTokens: input.cacheWritePromptTokens,
+      audioPromptTokens: input.audioPromptTokens,
+      requestedMaxOutputTokens: input.requestedMaxOutputTokens,
+      minViableOutputTokens: PAYG_MIN_VIABLE_OUTPUT_TOKENS,
+      // EXPECTED units, fixed before the call: held up front like the prompt,
+      // so a per-image generation reserves its real price instead of $0.
+      imageUnits: input.imageUnits,
+      audioSeconds: input.audioSeconds,
+      ttsCharacters: input.ttsCharacters,
+      videoSeconds: input.videoSeconds,
+    });
   }
 
   /**
@@ -259,7 +463,17 @@ export class CreditReservationManager {
     // actualMicroUsd (priced.vendorMicroUsd) is the VENDOR cost and stays on the usage row as such. What the
     // user pays is priced.chargedMicroUsd: the same figure on every call but a media call, which adds the margin.
     const priced = await this.pricedFor(record, input, breakdown, attribution?.surface ?? null);
-    const row = CreditReservationManager.finalizedRow(input.reservationId, breakdown, priced);
+    const row = CreditReservationManager.finalizedRow(
+      input.reservationId,
+      breakdown,
+      priced,
+      !record.isPayg,
+    );
+    if (!record.isPayg) {
+      // A platform-paid call: only its cost is written. No wallet, no ledger, nothing disclosed to the user.
+      const moved = await this.usage.markFinalized(row);
+      return { settled: moved > 0, billingMode: PaygBillingMode.UNKNOWN };
+    }
     if (record.isFreeAllowance) {
       return (await this.usage.markFinalized(row)) === 0
         ? this.lateOrNotSettled(record, priced, attribution)
@@ -343,11 +557,15 @@ export class CreditReservationManager {
         );
   }
 
-  /** The usage row's settled figures: vendor cost always, margin and charge only for a media call. */
+  /**
+   * The usage row's settled figures: vendor cost always, margin and charge only for a media call. The user's own
+   * usage breakdown shows the weighted column, so a platform-paid call puts its tokens there, never its cost.
+   */
   private static finalizedRow(
     reservationId: string,
     breakdown: ReturnType<typeof toRawTokenBreakdown>,
     priced: PricedUsage,
+    isPlatformPaid: boolean,
   ): WeightedFinalizeInput {
     return {
       reservationId,
@@ -358,12 +576,26 @@ export class CreditReservationManager {
       rawReasoningTokens: breakdown.reasoningTokens,
       rawOutputTokens: breakdown.outputTokens,
       toolCallCount: breakdown.toolCalls,
-      actualWeightedTokens: toSafeBalanceNumber(priced.vendorMicroUsd),
+      actualWeightedTokens: isPlatformPaid
+        ? CreditReservationManager.tokensOf(breakdown)
+        : toSafeBalanceNumber(priced.vendorMicroUsd),
       actualCostMicroUsd: priced.vendorMicroUsd,
       ...(priced.isMediaCall
         ? { mediaMarginBps: priced.marginBps, chargedMicroUsd: priced.chargedMicroUsd }
         : {}),
     };
+  }
+
+  private static tokensOf(breakdown: ReturnType<typeof toRawTokenBreakdown>): number {
+    return (
+      breakdown.inputTokens +
+      (breakdown.audioInputTokens ?? 0) +
+      breakdown.cachedInputTokens +
+      (breakdown.cachedAudioInputTokens ?? 0) +
+      (breakdown.cacheWriteInputTokens ?? 0) +
+      breakdown.outputTokens +
+      breakdown.reasoningTokens
+    );
   }
 
   /**
@@ -525,17 +757,17 @@ export class CreditReservationManager {
     call: MediaMarginCall,
   ): Promise<PricedUsage> {
     const held = record.creditGrantMicroUsd + record.creditPurchasedMicroUsd;
+    // A call that held no money has the cost expected at admission instead, so an outage cannot record it as free.
+    const worstCase =
+      record.isFreeAllowance || !record.isPayg ? record.estimatedCostMicroUsd : held;
     const rate = await this.rates.findRate(record.provider, record.model);
     if (rate === null || !isUsablePaygRate(rate)) {
       this.logger.error(
         `priceUsage: no price for ${record.provider}/${record.model} at finalize — charging the hold`,
       );
-      // An allowance call holds nothing; its worst case is the estimate taken at
-      // admission, so a pricing outage cannot record it as free. A media hold already carries the
-      // margin, and the vendor cost is unknown here, so no margin is recorded for this row.
-      return CreditReservationManager.pricedAtCost(
-        record.isFreeAllowance ? record.estimatedCostMicroUsd : held,
-      );
+      // A media hold already carries the margin, and the vendor cost is unknown here, so no margin is
+      // recorded for this row.
+      return CreditReservationManager.pricedAtCost(worstCase);
     }
     if (
       usesTokensWithoutTokenPrice(
@@ -548,21 +780,23 @@ export class CreditReservationManager {
       this.logger.error(
         `priceUsage: ${record.provider}/${record.model} has no token price but the call used tokens — charging the hold`,
       );
-      return CreditReservationManager.pricedAtCost(
-        record.isFreeAllowance ? record.estimatedCostMicroUsd : held,
-      );
+      return CreditReservationManager.pricedAtCost(worstCase);
     }
     if (codeRunsWithoutRate(breakdown.codeRuns ?? 0, rate.rates)) {
       // The vendor ran code but the rate card publishes no code-run price: unknown is never free.
       this.logger.error(
         `priceUsage: ${record.provider}/${record.model} ran code but has no code-run rate — charging the hold`,
       );
-      return CreditReservationManager.pricedAtCost(
-        record.isFreeAllowance ? record.estimatedCostMicroUsd : held,
-      );
+      return CreditReservationManager.pricedAtCost(worstCase);
     }
     const vendorMicroUsd = BigInt(calculateCostMicroUsd(breakdown, rate.rates));
-    if (record.isFreeAllowance || !isMediaMarginCall(call)) {
+    if (!record.isPayg && vendorMicroUsd === 0n && worstCase > 0n) {
+      this.logger.warn(
+        `priceUsage: ${record.provider}/${record.model} was settled with no usage — recording the expected cost`,
+      );
+      return CreditReservationManager.pricedAtCost(worstCase);
+    }
+    if (record.isFreeAllowance || !record.isPayg || !isMediaMarginCall(call)) {
       return CreditReservationManager.pricedAtCost(vendorMicroUsd);
     }
     const marginBps = this.mediaMarginBps();
@@ -601,6 +835,10 @@ export class CreditReservationManager {
   async release(reservationId: string, reason: string): Promise<void> {
     const record = await this.claimRecord(reservationId, 'release');
     if (record === null) {
+      return;
+    }
+    if (!record.isPayg) {
+      await this.usage.markReleased(reservationId);
       return;
     }
     if (record.isFreeAllowance) {
@@ -684,16 +922,15 @@ export class CreditReservationManager {
     // a minute ago must not be told they are out of credit because a background
     // job has not run yet.
     const balances = await this.grants.ensureCurrentPeriod(input.userId);
+    // The plan's grant and its free requests are plan money: past the monthly limit only bought credit pays.
+    if (await this.planCeiling.isReached(input.userId, input.provider, input.surface)) {
+      return this.holdBoughtCredit(input, balances.wallet, rate, spendCeilingMicroUsd);
+    }
     const available = toSafeBalanceNumber(balances.availableMicroUsd);
-    // A Threads call is also bounded by what is left of its job's cap, so the hold is
-    // sized to FIT the cap (a shorter answer) instead of being refused for exceeding it.
-    const spendable =
-      spendCeilingMicroUsd === undefined ? available : Math.min(available, spendCeilingMicroUsd);
-    // True when the job's cap, not the wallet, is what stops this call (D-L2-06).
-    const capIsBinding =
-      spendCeilingMicroUsd !== undefined &&
-      spendCeilingMicroUsd > 0 &&
-      spendCeilingMicroUsd < available;
+    const { spendable, capIsBinding } = CreditReservationManager.spendableWithin(
+      available,
+      spendCeilingMicroUsd,
+    );
     const allowance = await this.freeAllowance.resolvePolicy(input.userId);
     if (
       allowance !== null &&
@@ -705,28 +942,7 @@ export class CreditReservationManager {
         return capped;
       }
     }
-    // A media call is held at the vendor price plus the margin, rounded up, so the settlement
-    // (`priceUsage`, same utility) can never exceed the hold.
-    const holdRates = isMediaMarginCall(input)
-      ? ratesWithMediaMargin(rate.rates, this.mediaMarginBps())
-      : rate.rates;
-    const clamp = clampOutputTokensToBalance({
-      rates: holdRates,
-      balanceMicroUsd: spendable,
-      promptTokens: input.promptTokens,
-      cachedPromptTokens: input.cachedPromptTokens,
-      // F093: held at the write rate, because settlement is capped at the hold.
-      cacheWritePromptTokens: input.cacheWritePromptTokens,
-      audioPromptTokens: input.audioPromptTokens,
-      requestedMaxOutputTokens: input.requestedMaxOutputTokens,
-      minViableOutputTokens: PAYG_MIN_VIABLE_OUTPUT_TOKENS,
-      // EXPECTED units, fixed before the call: held up front like the prompt,
-      // so a per-image generation reserves its real price instead of $0.
-      imageUnits: input.imageUnits,
-      audioSeconds: input.audioSeconds,
-      ttsCharacters: input.ttsCharacters,
-      videoSeconds: input.videoSeconds,
-    });
+    const clamp = this.clampToBalance(input, rate, spendable);
     if (clamp.status !== 'AFFORDABLE') {
       return this.admitOnFreeAllowanceOr(
         input,
@@ -876,6 +1092,15 @@ export class CreditReservationManager {
       throw new PaygRejectionException(BillingErrorCode.PLAN_CALL_LIMIT_EXCEEDED, 0, null);
     }
     return { ...input, requestedMaxOutputTokens: outcome.maxOutputTokens };
+  }
+
+  /**
+   * A call the platform pays, by a user who is not an administrator: refused once the plan's monthly usage limit
+   * is reached, otherwise held to the plan's per-call limits. A call billed in credit never comes here.
+   */
+  private async withinPlan(input: CreditReserveInput): Promise<CreditReserveInput> {
+    await this.planCeiling.assertUnderCeiling(input.userId, input.provider, input.surface);
+    return this.withPlanCallLimits(input);
   }
 
   private async enforceCapWhileUnmetered(
@@ -1051,11 +1276,14 @@ export class CreditReservationManager {
     wallet: UserCreditWallet,
     holdMicroUsd: bigint,
     ceiling: { maxOutputTokens: number; clamped: boolean },
+    boughtOnly = false,
   ): Promise<PaygReservationOutcome> {
     const now = new Date();
     const periods = buildPeriodKeys(now);
     const keys = buildQuotaKeys(input.userId, periods);
-    const split = splitHoldAcrossBuckets(holdMicroUsd, wallet, await this.readOutstanding(keys));
+    const split = boughtOnly
+      ? { grantMicroUsd: 0n, purchasedMicroUsd: holdMicroUsd }
+      : splitHoldAcrossBuckets(holdMicroUsd, wallet, await this.readOutstanding(keys));
     const reservationId = randomUUID();
 
     const raw = await this.redis
@@ -1181,8 +1409,9 @@ export class CreditReservationManager {
     operation: string,
   ): Promise<WeightedUsageRecord | null> {
     const record = await this.usage.findByReservationId(reservationId);
-    if (!record?.isPayg) {
-      this.logger.warn(`${operation}: unknown or non-PAYG reservation ${reservationId}`);
+    // An open hold that is not PAYG is a platform-paid cost record; a settled one is left alone.
+    if (record === null || (!record.isPayg && record.state !== WeightedUsageState.RESERVED)) {
+      this.logger.warn(`${operation}: unknown or closed non-PAYG reservation ${reservationId}`);
       return null;
     }
     return record;

@@ -27,6 +27,8 @@ export const RUNTIME_ADMISSION_QUOTA_MESSAGE: ReadonlyMap<string, string> = new 
   [BillingErrorCode.QUOTA_DAILY_EXCEEDED, 'Daily token quota exceeded'],
   [BillingErrorCode.QUOTA_WEEKLY_EXCEEDED, 'Weekly token quota exceeded'],
   [BillingErrorCode.QUOTA_MONTHLY_EXCEEDED, 'Monthly token quota exceeded'],
+  // Names the limit and gives no figure: the plan's ceiling is a margin number.
+  [BillingErrorCode.PROVIDER_COST_BUDGET_EXCEEDED, 'Monthly usage limit of your plan reached'],
 ]);
 
 /**

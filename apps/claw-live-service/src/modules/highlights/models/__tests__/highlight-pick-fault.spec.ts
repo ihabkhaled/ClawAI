@@ -1,4 +1,4 @@
-import { HighlightErrorCode } from '@claw/shared-types';
+import { HighlightErrorCode, HighlightPauseReason } from '@claw/shared-types';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { HighlightModelResultKind } from '../../contracts/enums/highlight-model-result-kind.enum';
@@ -166,5 +166,14 @@ describe('the catalog of models that may stand in', () => {
     ]);
     expect([...(catalog?.downProviders ?? [])]).toEqual(['DOWN']);
     vi.doUnmock('@claw/shared-utilities');
+  });
+});
+
+describe('chat refuses a pick at the monthly usage limit (REQ-QUOTA-001)', () => {
+  it('pauses on the plan allowance, never retried until the job fails', () => {
+    expect(highlightRejectionResult(429, 'PROVIDER_COST_BUDGET_EXCEEDED')).toEqual({
+      kind: HighlightModelResultKind.PAUSED,
+      reason: HighlightPauseReason.TOKENS,
+    });
   });
 });

@@ -2,6 +2,7 @@ import { ModelCostClass, type ModelCostRates } from '@claw/shared-types';
 
 import { type PaygRateSnapshot } from '../../types/credit.types';
 import {
+  isCostFreeProvider,
   isExemptProvider,
   isMeteredProvider,
   isUsablePaygRate,
@@ -50,6 +51,24 @@ describe('PAYG classification', () => {
 
     it('does meter a paid cloud provider', () => {
       expect(isExemptProvider('OPENAI')).toBe(false);
+    });
+  });
+
+  describe('the two names of Ollama cloud', () => {
+    const NAMES = ['OLLAMA', 'OLLAMA_CLOUD', ' ollama_cloud '];
+
+    it('are classified alike, whatever the connector policy says', () => {
+      const policies: Record<string, boolean>[] = [{}, { OLLAMA: true }, { OLLAMA: false }];
+      for (const policy of policies) {
+        const answers = NAMES.map((name) => isMeteredProvider(name, policy, false));
+        expect(new Set(answers).size).toBe(1);
+      }
+      expect(new Set(NAMES.map((name) => isExemptProvider(name))).size).toBe(1);
+    });
+
+    it('both cost the platform money, while our own hardware does not', () => {
+      expect(NAMES.map((name) => isCostFreeProvider(name))).toEqual([false, false, false]);
+      expect(['LOCAL', 'LLAMACPP'].map((name) => isCostFreeProvider(name))).toEqual([true, true]);
     });
   });
 

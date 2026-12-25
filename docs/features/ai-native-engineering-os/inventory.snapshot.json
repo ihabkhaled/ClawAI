@@ -15733,7 +15733,7 @@
       },
       "@claw/shared-utilities": {
         "runner": "vitest",
-        "testFiles": 74
+        "testFiles": 75
       },
       "claw-agent-service": {
         "runner": "vitest",
@@ -15745,11 +15745,11 @@
       },
       "claw-auth-service": {
         "runner": "vitest",
-        "testFiles": 359
+        "testFiles": 370
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 703
+        "testFiles": 707
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -15765,7 +15765,7 @@
       },
       "claw-file-generation-service": {
         "runner": "vitest",
-        "testFiles": 63
+        "testFiles": 64
       },
       "claw-file-service": {
         "runner": "vitest",
@@ -15817,7 +15817,7 @@
       },
       "claw-routing-service": {
         "runner": "vitest",
-        "testFiles": 185
+        "testFiles": 186
       },
       "claw-security-watchdog": {
         "runner": "vitest",
@@ -16914,7 +16914,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5477,
+    "totalTestFiles": 5495,
     "workspaceCount": 36
   }
 }

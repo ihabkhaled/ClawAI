@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { AuthRepository } from '../auth/repositories/auth.repository';
 import { CreditModule } from '../credit/credit.module';
 import { PlansModule } from '../plans/plans.module';
 import { QuotaModule } from '../quota/quota.module';
@@ -35,6 +36,7 @@ import { AdminUserStatisticsService } from './services/admin-user-statistics.ser
     AdminObservabilityController,
   ],
   providers: [
+    AuthRepository,
     AdminUserStatisticsService,
     AdminUserPlanService,
     AdminUsageAnalyticsService,

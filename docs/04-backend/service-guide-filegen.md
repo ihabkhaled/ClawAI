@@ -52,6 +52,13 @@ and output verifier, and judges them with outside readers and drawn pages.
 The other kinds have their own notes beside the code: `modules/niche-formats`, `modules/visuals`,
 `modules/project-bundle` and `modules/document-translation`.
 
+## The plan's usage limit on a translation (REQ-QUOTA-001, 2026-12-24)
+
+A translation holds tokens at auth before any model call. Auth refuses both a used-up day and the month's usage limit
+with `reason: 'QUOTA_EXCEEDED'`; the second also carries `providerCostReached: true`. The job fails `PLAN_LIMIT` with
+`errorParams.reason` `USAGE_LIMIT` (the screen shows the plan's usage-limit sentence) instead of `NO_ALLOWANCE` (tokens).
+Before, both read as tokens. An older auth-service sends no flag and reads as `NO_ALLOWANCE`.
+
 ## API Endpoints
 
 All under `/api/v1/file-generations` (checked against the controllers

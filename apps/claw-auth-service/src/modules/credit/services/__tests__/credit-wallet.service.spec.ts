@@ -408,8 +408,11 @@ describe('CreditWalletService', () => {
       walletId: 'wallet-1',
       expiringMicroUsd: 3_000n,
       newGrantMicroUsd: 12_500_000n,
+      periodGrantPlanId: null,
+      periodGrantPercentBps: null,
       periodKey: '2026-09',
       grantResetsAt: new Date('2026-10-01T00:00:00.000Z'),
+      gate: async () => 1,
     });
 
     expect(fake.wallet['grantMicroUsd']).toBe(12_500_000n);
@@ -418,6 +421,27 @@ describe('CreditWalletService', () => {
     // The sweep is its OWN row, not a silent overwrite, so the ledger still
     // sums to the wallet across a period boundary.
     expect(fake.ledger.some((row) => row['kind'] === CreditLedgerKind.GRANT_EXPIRY)).toBe(true);
+    expectLedgerReconciles(fake);
+  });
+
+  it('moves nothing when the wallet is no longer the one the roll was decided on', async () => {
+    await seedGrant(3_000n);
+
+    await expect(
+      service.applyPeriodRoll({
+        userId: 'user-1',
+        walletId: 'wallet-1',
+        expiringMicroUsd: 3_000n,
+        newGrantMicroUsd: 12_500_000n,
+        periodGrantPlanId: null,
+        periodGrantPercentBps: null,
+        periodKey: '2026-09',
+        grantResetsAt: new Date('2026-10-01T00:00:00.000Z'),
+        gate: async () => 0,
+      }),
+    ).resolves.toBeNull();
+
+    expect(fake.wallet['grantMicroUsd']).toBe(3_000n);
     expectLedgerReconciles(fake);
   });
 

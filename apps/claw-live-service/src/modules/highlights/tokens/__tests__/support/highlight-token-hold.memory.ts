@@ -177,6 +177,7 @@ export class FakeAuthWindows {
   limit = 100_000;
   week: { limit: number; used: number } | null = null;
   admin = false;
+  moneyReached = false;
   readReason: Error | null = null;
   reserveFails: Error | null = null;
   readonly calls: string[] = [];
@@ -195,6 +196,7 @@ export class FakeAuthWindows {
       used: snapshot,
       unlimited: false,
       adminBypass: this.admin,
+      providerCostReached: this.moneyReached,
       windows: [
         { window: QuotaWindow.DAY, limit: this.limit, used: snapshot },
         ...(this.week === null
