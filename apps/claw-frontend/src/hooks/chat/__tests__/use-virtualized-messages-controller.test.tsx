@@ -41,6 +41,7 @@ function makeParams(
     isFetchingPreviousPage: false,
     hasPreviousPage: false,
     firstItemIndex: 0,
+    conversationId: 'thread-1',
     isWaitingForResponse: false,
     fallbackAttempts: [],
     limitNotice: null,
@@ -77,6 +78,7 @@ describe('useVirtualizedMessagesController', () => {
       ({ narrationCount }: { narrationCount: number }) =>
         useVirtualizedMessagesController(
           makeParams({
+            conversationId: 'thread-1',
             isWaitingForResponse: true,
             narration: Array.from({ length: narrationCount }, (_, index) => ({
               id: `n${String(index)}`,

@@ -202,6 +202,7 @@ export function useVirtualizedMessagesController(
   );
   const footerContext = useMemo<VirtualizedMessagesFooterProps>(
     () => ({
+      conversationId: params.conversationId,
       isWaitingForResponse: params.isWaitingForResponse,
       fallbackAttempts: params.fallbackAttempts,
       streamError: params.streamError,
@@ -218,6 +219,7 @@ export function useVirtualizedMessagesController(
       isCancellingStream: params.isCancellingStream,
     }),
     [
+      params.conversationId,
       params.isWaitingForResponse,
       params.fallbackAttempts,
       params.streamError,

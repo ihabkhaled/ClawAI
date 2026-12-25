@@ -11,8 +11,11 @@ import type {
 
 /** The only place the browser talks to the in-chat consent API. Every call is the signed-in user's own. */
 export const pluginConsentRequestsRepository = {
-  async listPending(): Promise<PluginConsentRequestView[]> {
-    const response = await apiClient.get<PluginConsentRequestView[]>(PLUGIN_CONSENT_BASE_PATH);
+  /** The open questions of one conversation: a chat never shows another chat's card. */
+  async listPending(conversationId: string): Promise<PluginConsentRequestView[]> {
+    const response = await apiClient.get<PluginConsentRequestView[]>(PLUGIN_CONSENT_BASE_PATH, {
+      conversationId,
+    });
     return response.data;
   },
 

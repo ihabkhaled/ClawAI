@@ -87,6 +87,7 @@ export function useDecomposePage(): UseDecomposePageReturn {
   const hasProgress = stages.length > 0;
 
   return {
+    threadId,
     t,
     content,
     setContent,

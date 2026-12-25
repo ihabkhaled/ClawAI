@@ -103,6 +103,23 @@ describe('ConsentRequestsRepository (binding and atomicity)', () => {
     expect(ok).toBe(false);
   });
 
+  it('listPending of a conversation stays scoped to the owner', async () => {
+    const { prisma, repository } = build();
+
+    await repository.listPending(OWNER, NOW, 20, 'thread-1');
+
+    expect(prisma.pluginConsentRequest.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          userId: OWNER,
+          status: 'PENDING',
+          expiresAt: { gt: NOW },
+          conversationId: 'thread-1',
+        },
+      }),
+    );
+  });
+
   it('decide writes the status change and the chat grant in one transaction', async () => {
     const { tx, repository } = build();
     const won = await repository.decide({

@@ -96,11 +96,13 @@ export type PluginConnectActionsProps = {
 };
 
 export type PluginPromptsHostProps = {
-  /** The conversation the cards belong to; null on a lab, which has no thread before it runs. */
-  conversationId?: string | null;
+  /** The conversation the cards belong to; null while a new run has no thread yet. */
+  conversationId: string | null;
 };
 
-export type UsePluginConnectPromptsArgs = { conversationId: string | null };
+export type PluginPromptListProps = { conversationId: string };
+
+export type UsePluginConnectPromptsArgs = { conversationId: string };
 
 export type PluginConnectTranslateProps = { t: PluginsTranslate };
 

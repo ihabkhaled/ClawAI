@@ -63,6 +63,7 @@ const shownSegments = (): (string | null)[] =>
 
 const footer = (isWaitingForResponse: boolean): React.ReactElement => (
   <VirtualizedMessagesFooter
+    conversationId="thread-1"
     isWaitingForResponse={isWaitingForResponse}
     fallbackAttempts={[]}
     streamError="stopped"

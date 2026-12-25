@@ -169,6 +169,7 @@ export const useThreadDataController = ({
   }, [threadId, deleteThread]);
 
   const virtualizedParams: UseVirtualizedMessagesControllerParams = {
+    conversationId: threadId,
     limitNotice,
     messages: detail.messages,
     isLoading: detail.isLoadingThread || detail.isLoadingMessages,

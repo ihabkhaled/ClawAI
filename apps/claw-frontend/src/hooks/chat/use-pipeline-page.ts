@@ -104,6 +104,7 @@ export function usePipelinePage(): UsePipelinePageReturn {
   }, [canSubmit, mutate, trimmedContent, template, selectedModel, composer]);
 
   return {
+    threadId,
     t,
     content,
     setContent,

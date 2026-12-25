@@ -53,6 +53,7 @@ const lines: NarrationEntry[] = [
 
 function renderShell(extra: Partial<OrchestrationPageShellProps>): void {
   const props: OrchestrationPageShellProps = {
+    conversationId: 'thread-1',
     headerIcon: Sparkles,
     headerTitle: 'Lab',
     headerDescription: 'Lab description',

@@ -84,6 +84,7 @@ export function useRepairPage(): UseRepairPageReturn {
   const errorMessage = isAnyError ? t('repair.sendFailed') : null;
 
   return {
+    threadId,
     t,
     content,
     setContent,

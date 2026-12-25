@@ -37,6 +37,7 @@ export default function VerifyPage(): React.ReactElement {
     narration,
     hasProgress,
     composer,
+    threadId,
   } = useVerifyPage();
 
   const submitLabel = isRunning ? t('verify.running') : t('verify.sendPrompt');
@@ -90,6 +91,7 @@ export default function VerifyPage(): React.ReactElement {
 
   return (
     <OrchestrationPageShell
+      conversationId={threadId}
       headerIcon={ShieldCheck}
       headerTitle={t('nav.verifierLab')}
       headerDescription={t('verify.description')}

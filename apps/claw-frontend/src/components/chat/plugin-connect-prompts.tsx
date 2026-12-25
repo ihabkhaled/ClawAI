@@ -3,7 +3,7 @@
 import { PluginConnectCard } from '@/components/chat/plugin-connect-card';
 import { usePluginConnectPrompts } from '@/hooks/plugins/use-plugin-connect-prompts';
 import { useTranslation } from '@/lib/i18n';
-import type { PluginPromptsHostProps } from '@/types/plugin-connect.types';
+import type { PluginPromptListProps } from '@/types/plugin-connect.types';
 
 /**
  * The connect cards waiting in the conversation. Mounted while a reply is in flight; it finds the
@@ -11,8 +11,8 @@ import type { PluginPromptsHostProps } from '@/types/plugin-connect.types';
  * nothing when nothing is waiting.
  */
 export function PluginConnectPrompts({
-  conversationId = null,
-}: PluginPromptsHostProps): React.ReactElement | null {
+  conversationId,
+}: PluginPromptListProps): React.ReactElement | null {
   const { t } = useTranslation();
   const prompts = usePluginConnectPrompts({ conversationId });
   if (prompts.cards.length === 0) {

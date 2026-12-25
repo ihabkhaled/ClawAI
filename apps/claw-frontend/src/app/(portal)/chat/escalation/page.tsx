@@ -43,6 +43,7 @@ export default function EscalationPage(): React.ReactElement {
     handleViewInThread,
     errorMessage,
     composer,
+    threadId,
   } = useEscalationPage();
 
   const isRunning = isPending || isPolling;
@@ -85,6 +86,7 @@ export default function EscalationPage(): React.ReactElement {
 
   return (
     <OrchestrationPageShell
+      conversationId={threadId}
       headerIcon={GitFork}
       headerTitle={t('nav.escalationChain')}
       headerDescription={t('escalation.description')}

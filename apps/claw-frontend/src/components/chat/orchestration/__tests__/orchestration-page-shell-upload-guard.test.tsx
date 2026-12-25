@@ -81,6 +81,7 @@ function buildComposer(
 
 function renderShell(composer: UseOrchestrationComposerReturn, prompt = 'a real prompt'): void {
   const props: OrchestrationPageShellProps = {
+    conversationId: 'thread-1',
     headerIcon: Sparkles,
     headerTitle: 'Lab',
     headerDescription: 'Lab description',

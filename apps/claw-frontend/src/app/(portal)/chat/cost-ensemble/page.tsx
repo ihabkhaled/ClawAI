@@ -27,6 +27,7 @@ export default function CostEnsemblePage(): React.ReactElement {
     narration,
     hasProgress,
     composer,
+    threadId,
   } = useCostEnsemblePage();
 
   const hasAnyError = isError || isCostEnsembleError;
@@ -62,6 +63,7 @@ export default function CostEnsemblePage(): React.ReactElement {
 
   return (
     <OrchestrationPageShell
+      conversationId={threadId}
       headerIcon={Coins}
       headerTitle={t('nav.costEnsemble')}
       headerDescription={t('costEnsemble.description')}

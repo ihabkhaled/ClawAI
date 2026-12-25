@@ -54,6 +54,8 @@ export type UseRepairPollResult = {
 };
 
 export type UseRepairPageReturn = {
+  /** The run's thread; null until the server has made it. */
+  threadId: string | null;
   t: TranslateFunction;
   content: string;
   setContent: (value: string) => void;

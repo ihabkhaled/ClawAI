@@ -70,6 +70,8 @@ export type UseConsensusPollResult = {
 };
 
 export type UseConsensusPageReturn = {
+  /** The run's thread; null until the server has made it. */
+  threadId: string | null;
   t: (key: string, params?: Record<string, string | number>) => string;
   selectedModels: Array<{ provider: string; model: string }>;
   prompt: string;

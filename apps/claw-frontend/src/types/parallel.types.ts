@@ -114,6 +114,8 @@ export type UseParallelCompareReturn = {
 };
 
 export type UseParallelComparePageReturn = {
+  /** The run's thread; null until the server has made it. */
+  threadId: string | null;
   t: (key: string, params?: Record<string, string | number>) => string;
   /** The `@` plugin picker's chips; sent as `pluginRefs` with the run. */
   pluginMentions: UsePluginMentionSelectionReturn;

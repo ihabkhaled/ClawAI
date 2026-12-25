@@ -9,7 +9,11 @@ import type { VisibleProgressStage } from '@/types/chat.types';
 
 vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
-vi.mock('@/components/chat/plugin-prompts-host', () => ({ PluginPromptsHost: () => null }));
+vi.mock('@/components/chat/plugin-prompts-host', () => ({
+  PluginPromptsHost: ({ conversationId }: { conversationId: string | null }) => (
+    <div data-testid="plugin-prompts-host" data-conversation={conversationId ?? ''} />
+  ),
+}));
 vi.mock('@/components/chat/runtime-progress', () => ({
   RuntimeProgressPanel: ({ streamError }: { streamError?: string | null }) => (
     <div data-testid="runtime-progress-panel">{streamError}</div>
@@ -17,9 +21,28 @@ vi.mock('@/components/chat/runtime-progress', () => ({
 }));
 
 describe('VirtualizedMessagesFooter', () => {
+  it('asks only for the questions of the thread on screen', () => {
+    render(
+      <VirtualizedMessagesFooter
+        conversationId="thread-7"
+        isWaitingForResponse
+        fallbackAttempts={[]}
+        streamError={null}
+        limitNotice={null}
+        progressStages={[]}
+        currentStageLabel={null}
+      />,
+    );
+    expect(screen.getByTestId('plugin-prompts-host')).toHaveAttribute(
+      'data-conversation',
+      'thread-7',
+    );
+  });
+
   it('renders the runtime progress panel when waiting for a response', () => {
     render(
       <VirtualizedMessagesFooter
+        conversationId="thread-1"
         isWaitingForResponse
         fallbackAttempts={[]}
         streamError={null}
@@ -34,6 +57,7 @@ describe('VirtualizedMessagesFooter', () => {
   it('renders nothing when not waiting for a response', () => {
     const { container } = render(
       <VirtualizedMessagesFooter
+        conversationId="thread-1"
         isWaitingForResponse={false}
         fallbackAttempts={[]}
         streamError={null}
@@ -48,6 +72,7 @@ describe('VirtualizedMessagesFooter', () => {
   it('keeps a send error visible after the waiting state stops', () => {
     render(
       <VirtualizedMessagesFooter
+        conversationId="thread-1"
         isWaitingForResponse={false}
         fallbackAttempts={[]}
         streamError="Your trial ended"
@@ -64,6 +89,7 @@ describe('VirtualizedMessagesFooter', () => {
   it('shows the live work log while a turn is running', () => {
     render(
       <VirtualizedMessagesFooter
+        conversationId="thread-1"
         isWaitingForResponse
         fallbackAttempts={[]}
         streamError={null}
@@ -97,6 +123,7 @@ describe('VirtualizedMessagesFooter', () => {
     function footer(progressStages: VisibleProgressStage[]) {
       return (
         <VirtualizedMessagesFooter
+          conversationId="thread-1"
           isWaitingForResponse
           fallbackAttempts={[]}
           streamError={null}
@@ -117,6 +144,7 @@ describe('VirtualizedMessagesFooter', () => {
     it('hides the whole log when the planner line was the only one', () => {
       render(
         <VirtualizedMessagesFooter
+          conversationId="thread-1"
           isWaitingForResponse
           fallbackAttempts={[]}
           streamError={null}

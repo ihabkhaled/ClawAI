@@ -70,6 +70,7 @@ export function useCostEnsemblePage(): UseCostEnsemblePageReturn {
   }, [canSend, send, trimmedContent, selectedModel, composer]);
 
   return {
+    threadId,
     t,
     content,
     setContent,

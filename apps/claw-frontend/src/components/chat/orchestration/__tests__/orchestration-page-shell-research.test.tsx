@@ -84,6 +84,7 @@ function buildComposer(
 
 function renderShell(composer: UseOrchestrationComposerReturn | undefined): void {
   const props: OrchestrationPageShellProps = {
+    conversationId: 'thread-1',
     headerIcon: Sparkles,
     headerTitle: 'Lab',
     headerDescription: 'Lab description',

@@ -69,7 +69,7 @@ describe('hasOpenPluginPrompt', () => {
 
   it('is true for an open approval card', () => {
     const client = new QueryClient();
-    client.setQueryData(queryKeys.plugins.consentPending(), [consentRequest({})]);
+    client.setQueryData(queryKeys.plugins.consentPending('thread-1'), [consentRequest({})]);
     expect(hasOpenPluginPrompt(client, NOW)).toBe(true);
   });
 
@@ -78,7 +78,9 @@ describe('hasOpenPluginPrompt', () => {
     client.setQueryData(queryKeys.plugins.connectPending(null), [
       connectRequest({ expiresAt: PAST }),
     ]);
-    client.setQueryData(queryKeys.plugins.consentPending(), [consentRequest({ expiresAt: PAST })]);
+    client.setQueryData(queryKeys.plugins.consentPending('thread-1'), [
+      consentRequest({ expiresAt: PAST }),
+    ]);
     expect(hasOpenPluginPrompt(client, NOW)).toBe(false);
   });
 
@@ -87,7 +89,7 @@ describe('hasOpenPluginPrompt', () => {
     client.setQueryData(queryKeys.plugins.connectPending(null), [
       connectRequest({ status: PluginConnectStatus.Declined }),
     ]);
-    client.setQueryData(queryKeys.plugins.consentPending(), [
+    client.setQueryData(queryKeys.plugins.consentPending('thread-1'), [
       consentRequest({ status: PluginConsentStatus.Denied }),
     ]);
     expect(hasOpenPluginPrompt(client, NOW)).toBe(false);

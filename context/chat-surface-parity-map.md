@@ -93,7 +93,8 @@ Service entry points that create threads for Compare/Consensus/Escalation: `chat
   (normal chat) and in `ChatContextGatewayManager.build` (every other mode), once per message, so the decision is shared. State per
   surface: **CHAT, COMPARE, CONSENSUS, ESCALATION, DECOMPOSE, BEST_OF_N, PIPELINE, COST_ENSEMBLE, ROLE_PACK** get connected-platform
   tools and the connect card (one card and one write per fan-out run); **REPAIR, VERIFY, CRITIC, JUDGE, AGENT (coding agent, Runtime V2)
-  and DEEP_RESEARCH** get no tools and no card; a local-only turn gets none on any surface. Guards: `plugin-surfaces.parity.spec.ts`
+  and DEEP_RESEARCH** get no tools and no card; a local-only turn gets none on any surface. Each surface shows only the cards of its
+  own thread (2026-12-25): `PluginPromptsHost` requires a `conversationId` and asks nothing without one (`plugin-prompts-host.test.tsx`). Guards: `plugin-surfaces.parity.spec.ts`
   (the real loop on every surface), `platform-need.manager.spec.ts` (every `PLUGIN_TOOL_SURFACES` entry and every no-tools surface),
   `chat-context-gateway-platform.spec.ts`. Open: the real-model path is not proven (QA record, lane NOT_RUN); a notice-only turn does not stream.
 

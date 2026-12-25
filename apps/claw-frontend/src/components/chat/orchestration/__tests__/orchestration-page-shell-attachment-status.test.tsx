@@ -108,6 +108,7 @@ function buildComposer(onCancelUpload: (key: string) => void): UseOrchestrationC
 
 function renderShell(composer: UseOrchestrationComposerReturn): void {
   const props: OrchestrationPageShellProps = {
+    conversationId: 'thread-1',
     headerIcon: Sparkles,
     headerTitle: 'Lab',
     headerDescription: 'Lab description',

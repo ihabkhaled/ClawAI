@@ -39,10 +39,12 @@ export default function ConsensusPage(): React.ReactElement {
     hasProgress,
     errorMessage,
     composer,
+    threadId,
   } = useConsensusPage();
 
   return (
     <OrchestrationPageShell
+      conversationId={threadId}
       headerIcon={Layers}
       headerTitle={t('nav.consensusMode')}
       headerDescription={t('consensus.description')}

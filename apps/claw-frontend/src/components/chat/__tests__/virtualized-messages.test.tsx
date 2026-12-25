@@ -76,6 +76,7 @@ function makeProps(overrides: Partial<VirtualizedMessagesProps> = {}): Virtualiz
     headerContent: renderNull,
     footerContent: renderNull,
     footerContext: {
+      conversationId: 'thread-1',
       isWaitingForResponse: false,
       fallbackAttempts: [],
       streamError: null,

@@ -68,6 +68,7 @@ export function useRolePackPage(): UseRolePackPageReturn {
   }, [isError, isRolePackError, sendError, t]);
 
   return {
+    threadId,
     t,
     content,
     setContent,

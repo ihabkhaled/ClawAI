@@ -37,6 +37,7 @@ export default function RolePackPage(): React.ReactElement {
     narration,
     errorMessage,
     composer,
+    threadId,
   } = useRolePackPage();
 
   const isRunning = isPending || isPolling;
@@ -89,6 +90,7 @@ export default function RolePackPage(): React.ReactElement {
 
   return (
     <OrchestrationPageShell
+      conversationId={threadId}
       headerIcon={Users}
       headerTitle={t('nav.rolePackLab')}
       headerDescription={t('rolePack.description')}

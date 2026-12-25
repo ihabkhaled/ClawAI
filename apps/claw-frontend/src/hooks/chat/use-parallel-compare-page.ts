@@ -153,6 +153,7 @@ export function useParallelComparePage(): UseParallelComparePageReturn {
 
   return {
     t,
+    threadId,
     contextPackIds,
     setContextPackIds,
     selectedModels,

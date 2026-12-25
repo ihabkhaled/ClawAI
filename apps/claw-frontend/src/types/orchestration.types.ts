@@ -130,6 +130,8 @@ export type OrchestrationSingleModelSelectProps = {
 // `overflow-y-auto` so long results scroll inside the page instead of
 // pushing the parent layout.
 export type OrchestrationPageShellProps = {
+  /** The run's thread, null before the server has made one. Scopes the connect and approval cards. */
+  conversationId: string | null;
   // ─── Header ────────────────────────────────────────────────
   headerIcon: LucideIcon;
   headerTitle: string;

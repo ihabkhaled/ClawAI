@@ -22,10 +22,11 @@ export function hasOpenPluginPrompt(client: QueryClient, now: number): boolean {
   if (connect) {
     return true;
   }
-  const consent = client.getQueryData<readonly PluginConsentRequestView[]>(
-    queryKeys.plugins.consentPending(),
-  );
-  return (consent ?? []).some((request) => isOpenRequest(request, now));
+  return client
+    .getQueriesData<readonly PluginConsentRequestView[]>({
+      queryKey: queryKeys.plugins.consentPendingRoot(),
+    })
+    .some(([, requests]) => (requests ?? []).some((request) => isOpenRequest(request, now)));
 }
 
 /**

@@ -3,15 +3,18 @@
 import { PluginConsentCard } from '@/components/chat/plugin-consent-card';
 import { usePluginConsentPrompts } from '@/hooks/plugins/use-plugin-consent-prompts';
 import { useTranslation } from '@/lib/i18n';
+import type { PluginPromptListProps } from '@/types/plugin-connect.types';
 
 /**
  * The consent cards waiting in the conversation. Mounted while a reply is in flight; it finds the
  * open questions on the server, so a reload or a reconnected stream shows the same cards. Renders
  * nothing when nothing is waiting.
  */
-export function PluginConsentPrompts(): React.ReactElement | null {
+export function PluginConsentPrompts({
+  conversationId,
+}: PluginPromptListProps): React.ReactElement | null {
   const { t } = useTranslation();
-  const prompts = usePluginConsentPrompts();
+  const prompts = usePluginConsentPrompts(conversationId);
   if (prompts.requests.length === 0) {
     return null;
   }

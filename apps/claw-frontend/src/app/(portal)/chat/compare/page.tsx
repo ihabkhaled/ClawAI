@@ -77,6 +77,7 @@ export default function ComparePage() {
     pluginMentions,
     upgradeFeature,
     clearUpgradeFeature,
+    threadId,
   } = useParallelComparePage();
 
   // Recorder gating is model-independent: see useModelMediaCapabilities. The
@@ -234,7 +235,7 @@ export default function ComparePage() {
 
       {/* A platform tool can ask here too (connect it, allow this action): the lanes wait for the
           answer, and the same cards chat shows appear above them. One question for the whole run. */}
-      {isPending || isPolling ? <PluginPromptsHost /> : null}
+      {isPending || isPolling ? <PluginPromptsHost conversationId={threadId} /> : null}
 
       {showLoading ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">

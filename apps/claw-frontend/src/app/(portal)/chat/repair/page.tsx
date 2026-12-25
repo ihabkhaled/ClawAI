@@ -30,6 +30,7 @@ export default function RepairPage(): React.ReactElement {
     hasProgress,
     errorMessage,
     composer,
+    threadId,
   } = useRepairPage();
 
   // The orchestration shell handles model+prompt gating itself. We
@@ -42,6 +43,7 @@ export default function RepairPage(): React.ReactElement {
 
   return (
     <OrchestrationPageShell
+      conversationId={threadId}
       headerIcon={Wrench}
       headerTitle={t('nav.repairLab')}
       headerDescription={t('repair.description')}

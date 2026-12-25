@@ -737,7 +737,9 @@ export const queryKeys = {
     servers: () => ['plugins', 'servers', 'list'] as const,
     mentionsRoot: () => ['plugins', 'mentions'] as const,
     mentions: (locale: string) => ['plugins', 'mentions', locale] as const,
-    consentPending: () => ['plugins', 'consent', 'pending'] as const,
+    consentPending: (conversationId: string) =>
+      ['plugins', 'consent', 'pending', conversationId] as const,
+    consentPendingRoot: () => ['plugins', 'consent', 'pending'] as const,
     chatGrants: () => ['plugins', 'consent', 'chat-grants'] as const,
     connectPending: (conversationId: string | null) =>
       ['plugins', 'connect', 'pending', conversationId ?? 'all'] as const,

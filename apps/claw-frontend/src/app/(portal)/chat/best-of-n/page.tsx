@@ -30,6 +30,7 @@ export default function BestOfNPage(): React.ReactElement {
     bestOfNResult,
     handleViewInThread,
     composer,
+    threadId,
   } = useBestOfNPage();
 
   const isRunning = isPending || isPolling;
@@ -40,6 +41,7 @@ export default function BestOfNPage(): React.ReactElement {
 
   return (
     <OrchestrationPageShell
+      conversationId={threadId}
       headerIcon={Trophy}
       headerTitle={t('nav.bestOfNLab')}
       headerDescription={t('bestOfN.description')}

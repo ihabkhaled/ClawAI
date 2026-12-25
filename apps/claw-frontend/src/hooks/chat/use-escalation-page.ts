@@ -161,6 +161,7 @@ export function useEscalationPage(): UseEscalationPageReturn {
   }, [canSubmit, send, prompt, selectedModel, additionalChainModels, composer]);
 
   return {
+    threadId,
     t,
     selectedModel,
     setSelectedModel,

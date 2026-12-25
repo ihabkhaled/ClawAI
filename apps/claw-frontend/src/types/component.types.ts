@@ -1497,6 +1497,8 @@ export type VirtualizedMessagesHeaderProps = {
 
 // Pure-render props for the footer wrapper around ThinkingIndicator.
 export type VirtualizedMessagesFooterProps = {
+  /** The thread on screen: its own connect and approval cards only. */
+  conversationId: string;
   /** Null unless the last send was refused by a plan limit. */
   limitNotice: ChatLimitNotice | null;
   isWaitingForResponse: boolean;

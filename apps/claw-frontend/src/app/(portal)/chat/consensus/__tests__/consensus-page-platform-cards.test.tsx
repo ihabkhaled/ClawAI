@@ -19,7 +19,9 @@ const pollState = vi.hoisted(() => ({ isPolling: false, ready: false, failed: fa
 
 vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('@/components/chat/plugin-prompts-host', () => ({
-  PluginPromptsHost: () => <div data-testid="plugin-prompts-host" />,
+  PluginPromptsHost: ({ conversationId }: { conversationId: string | null }) => (
+    <div data-testid="plugin-prompts-host" data-conversation={conversationId ?? ''} />
+  ),
 }));
 vi.mock('@/hooks/chat/use-send-consensus', () => ({
   useSendConsensus: () => ({
@@ -131,7 +133,10 @@ describe('Consensus page: the connect and approval cards stay mounted while the 
     sendState.result = { threadId: 'thread-1' };
     pollState.isPolling = true;
     render(<ConsensusPage />);
-    expect(screen.getByTestId('plugin-prompts-host')).toBeInTheDocument();
+    expect(screen.getByTestId('plugin-prompts-host')).toHaveAttribute(
+      'data-conversation',
+      'thread-1',
+    );
     expect(screen.getByText('consensus.running')).toBeInTheDocument();
   });
 

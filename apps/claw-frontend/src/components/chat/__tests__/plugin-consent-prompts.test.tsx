@@ -51,7 +51,7 @@ function mount() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <PluginConsentPrompts />
+      <PluginConsentPrompts conversationId="thread-1" />
     </QueryClientProvider>,
   );
 }

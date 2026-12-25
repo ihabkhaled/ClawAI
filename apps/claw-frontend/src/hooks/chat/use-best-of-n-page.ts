@@ -86,6 +86,7 @@ export function useBestOfNPage(): UseBestOfNPageReturn {
   }, []);
 
   return {
+    threadId,
     t,
     content,
     setContent,

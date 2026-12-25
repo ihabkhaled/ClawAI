@@ -1130,8 +1130,8 @@ Full note: [`docs/05-frontend/plugins-installs.md`](../../docs/05-frontend/plugi
 ## Plugins: the in-chat consent card
 
 `PluginConsentPrompts` (mounted through `PluginPromptsHost`, see the next section) lists
-`GET /plugins/consent-requests` (2 s, capped at 3 minutes, never open-ended) and renders a `PluginConsentCard`
-per open request: Allow once, Allow for this chat, Always allow this tool, Deny. A DESTRUCTIVE tool asks every time:
+`GET /plugins/consent-requests?conversationId=` (2 s, capped at 3 minutes, never open-ended) and renders a `PluginConsentCard`
+per open request of that conversation only: Allow once, Allow for this chat, Always allow this tool, Deny. A DESTRUCTIVE tool asks every time:
 the server sends `options.always` false for it, so only Allow once and Deny show, and `SCOPE_NOT_ALLOWED` (a refused
 choice) reads as `pluginConsent.card.scopeRefused`, never a raw code. Deny takes first focus, Escape denies, the
 arguments are scrubbed server-side and shown as `dir="ltr"` plain text. The buttons shown come from the
@@ -1145,6 +1145,8 @@ card does not depend on them. Decision: [ADR-185](../../docs/13-adr/adr-185-the-
 1. **One host, every surface.** `PluginPromptsHost` renders `PluginConnectPrompts` (connect card) and `PluginConsentPrompts`
    (allow card). It is mounted by the chat footer, the Compare page, the in-thread Compare panel and
    `OrchestrationPageShell` (all nine labs), each only while a run is pending. A new surface that runs a model mounts it too.
+   `conversationId` is required (2026-12-25): a chat shows only its own cards, never another chat's of the same user. While a
+   new run has no thread yet (`null`) the host asks nothing; both lists are asked and cached per conversation.
 2. **Connect card** (`PluginConnectCard`, same look as the consent card): polls `GET /plugins/connect-requests` at the admin timings it reads once from `GET /plugins/connect-requests/timing`
    (defaults: 2 s for 180 s, then 5 s, stops at 660 s; nothing polls before the timings arrive), so a reload brings a waiting card back; the stream events are a hint only. Connect
    opens `about:blank` inside the click, then `location.replace(authorizeUrl)` after `POST .../decision` (https only);

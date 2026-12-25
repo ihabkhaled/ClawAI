@@ -1257,6 +1257,7 @@ export type UseResearchProvidersPageReturn = {
 // useFollowStreamingTokens with the Virtuoso wiring callbacks and produces
 // the flat prop bag (`VirtualizedMessagesProps`) the .tsx spreads.
 export type UseVirtualizedMessagesControllerParams = {
+  conversationId: string;
   /** Null unless the last send was refused by a plan limit. */
   limitNotice: ChatLimitNotice | null;
   messages: ChatMessage[];

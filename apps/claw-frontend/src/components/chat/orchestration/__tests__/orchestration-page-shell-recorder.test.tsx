@@ -88,6 +88,7 @@ beforeEach(() => {
 
 function renderShell(ingestFiles: (files: File[] | FileList) => void): void {
   const props: OrchestrationPageShellProps = {
+    conversationId: 'thread-1',
     headerIcon: Sparkles,
     headerTitle: 'Lab',
     headerDescription: 'Lab description',

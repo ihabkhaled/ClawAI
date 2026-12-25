@@ -63,6 +63,7 @@ export function useVerifyPage(): UseVerifyPageReturn {
   }, [canSend, send, trimmedContent, maxRevisions, selectedModel, composer]);
 
   return {
+    threadId,
     t,
     content,
     setContent,

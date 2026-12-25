@@ -30,6 +30,7 @@ export default function DecomposePage(): React.ReactElement {
     hasProgress,
     errorMessage,
     composer,
+    threadId,
   } = useDecomposePage();
 
   const isRunning = isPending || isPolling;
@@ -61,6 +62,7 @@ export default function DecomposePage(): React.ReactElement {
 
   return (
     <OrchestrationPageShell
+      conversationId={threadId}
       headerIcon={Layers}
       headerTitle={t('nav.decomposeLab')}
       headerDescription={t('decompose.description')}

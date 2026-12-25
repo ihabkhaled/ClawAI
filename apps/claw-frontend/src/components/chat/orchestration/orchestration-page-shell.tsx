@@ -53,6 +53,7 @@ import { appendToDraft } from '@/utilities/prompt-template.utility';
 // on the scrolling body, which fixes the scroll-overflow class of bug
 // that has bitten the orchestration pages historically.
 export function OrchestrationPageShell({
+  conversationId,
   headerIcon,
   headerTitle,
   headerDescription,
@@ -309,7 +310,7 @@ export function OrchestrationPageShell({
             <NarrationLog entries={narration ?? []} isLive={isPending} t={t} />
 
             {/* A platform tool can ask while the run waits: connect it, or allow this action. */}
-            {isPending ? <PluginPromptsHost /> : null}
+            {isPending ? <PluginPromptsHost conversationId={conversationId} /> : null}
 
             {hasError ? (
               <Alert

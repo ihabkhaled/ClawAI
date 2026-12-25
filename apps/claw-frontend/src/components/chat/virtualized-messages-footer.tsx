@@ -15,6 +15,7 @@ import { hasFileTurnStage, withoutPlannerLine } from '@/utilities/narration.util
 // Returns null when no response is in flight so the bottom of the list does
 // not gain phantom padding.
 export function VirtualizedMessagesFooter({
+  conversationId,
   isWaitingForResponse,
   fallbackAttempts,
   streamError,
@@ -57,7 +58,7 @@ export function VirtualizedMessagesFooter({
       {isWaitingForResponse && answerSegments !== undefined ? (
         <AnswerSegments segments={answerSegments} />
       ) : null}
-      {isWaitingForResponse ? <PluginPromptsHost /> : null}
+      {isWaitingForResponse ? <PluginPromptsHost conversationId={conversationId} /> : null}
       {!isWaitingForResponse && !streamError ? null : (
         <RuntimeProgressPanel
           fallbackAttempts={fallbackAttempts}

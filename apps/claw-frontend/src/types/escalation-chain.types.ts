@@ -82,6 +82,8 @@ export type UseEscalationPollResult = {
 };
 
 export type UseEscalationPageReturn = {
+  /** The run's thread; null until the server has made it. */
+  threadId: string | null;
   t: TranslateFunction;
   // The PRIMARY model (step 1 of the escalation chain). Surfaced through
   // <OrchestrationSingleModelSelect> in the shared orchestration shell.

@@ -23,9 +23,11 @@ describe('pluginConsentRequestsRepository', () => {
     mocks.delete.mockResolvedValue({ data: undefined });
   });
 
-  it('lists the open questions of the signed-in user', async () => {
-    await pluginConsentRequestsRepository.listPending();
-    expect(mocks.get).toHaveBeenCalledWith('/plugins/consent-requests');
+  it('lists the open questions of one conversation', async () => {
+    await pluginConsentRequestsRepository.listPending('thread-1');
+    expect(mocks.get).toHaveBeenCalledWith('/plugins/consent-requests', {
+      conversationId: 'thread-1',
+    });
   });
 
   it('posts a decision to the request id, encoded', async () => {

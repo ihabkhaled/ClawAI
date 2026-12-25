@@ -37,6 +37,7 @@ export default function PipelinePage(): React.ReactElement {
     errorMessage,
     handleViewInThread,
     composer,
+    threadId,
   } = usePipelinePage();
 
   const shellIsPending = isPending || (isPolling && !isPipelineReady);
@@ -84,6 +85,7 @@ export default function PipelinePage(): React.ReactElement {
 
   return (
     <OrchestrationPageShell
+      conversationId={threadId}
       headerIcon={GitBranch}
       headerTitle={t('nav.pipelineLab')}
       headerDescription={t('pipeline.description')}

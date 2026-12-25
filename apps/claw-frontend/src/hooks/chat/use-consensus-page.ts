@@ -150,6 +150,7 @@ export function useConsensusPage(): UseConsensusPageReturn {
   }
 
   return {
+    threadId,
     t,
     selectedModel,
     setSelectedModel,
