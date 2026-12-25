@@ -1,10 +1,14 @@
 {
   "entries": {
+    "apps/claw-payment-service/src/common/constants/token-vault.constants.ts::TOKEN_VAULT_AUTH_TAG_BYTES": "16",
+    "apps/claw-payment-service/src/common/constants/token-vault.constants.ts::TOKEN_VAULT_NONCE_BYTES": "12",
     "apps/claw-payment-service/src/modules/account-deletion/constants/account-deletion.constants.ts::ACCOUNT_DELETION_BATCH_SIZE": "500",
     "apps/claw-payment-service/src/modules/account-deletion/constants/account-deletion.constants.ts::ACCOUNT_DELETION_MAX_BATCHES": "400",
     "apps/claw-payment-service/src/modules/account-deletion/constants/account-deletion.constants.ts::ACCOUNT_DELETION_MAX_GATEWAY_CANCELS": "500",
     "apps/claw-payment-service/src/modules/account-deletion/constants/account-deletion.constants.ts::ACCOUNT_ERASURE_TRANSACTION_TIMEOUT_MS": "30000",
+    "apps/claw-payment-service/src/modules/admin-user-billing/constants/admin-user-billing.constants.ts::ADMIN_USER_ID_MAX_LENGTH": "64",
     "apps/claw-payment-service/src/modules/billing-dashboard/constants/billing-dashboard.constants.ts::BILLING_DASHBOARD_DAY_MS": "86400000",
+    "apps/claw-payment-service/src/modules/checkout/constants/checkout.constants.ts::CHECKOUT_STATE_NONCE_BYTES": "32",
     "apps/claw-payment-service/src/modules/display-fx/constants/display-fx.constants.ts::DISPLAY_FX_LOCK_POLL_MS": "60",
     "apps/claw-payment-service/src/modules/display-fx/constants/display-fx.constants.ts::DISPLAY_FX_LOCK_TTL_S": "10",
     "apps/claw-payment-service/src/modules/display-fx/constants/display-fx.constants.ts::DISPLAY_FX_LOCK_WAIT_MS": "1200",
@@ -15,6 +19,9 @@
     "apps/claw-payment-service/src/modules/gateways/paypal/constants/paypal.constants.ts::PAYPAL_MAX_RETRY_ATTEMPTS": "3",
     "apps/claw-payment-service/src/modules/gateways/paypal/constants/paypal.constants.ts::PAYPAL_RETRY_BASE_DELAY_MS": "250",
     "apps/claw-payment-service/src/modules/gateways/paypal/constants/paypal.constants.ts::PAYPAL_TOKEN_EXPIRY_MARGIN_SECONDS": "60",
+    "apps/claw-payment-service/src/modules/internal-payments/constants/internal-payments.constants.ts::INTERNAL_PAYMENTS_DATE_LENGTH": "40",
+    "apps/claw-payment-service/src/modules/internal-payments/constants/internal-payments.constants.ts::INTERNAL_PAYMENTS_MAX_ID_LENGTH": "100",
+    "apps/claw-payment-service/src/modules/internal-payments/constants/internal-payments.constants.ts::INTERNAL_PAYMENTS_MAX_REASON_LENGTH": "128",
     "apps/claw-payment-service/src/modules/invoice-documents/constants/invoice-delivery.constants.ts::INVOICE_DELIVERY_LOCK_TTL_SECONDS": "30",
     "apps/claw-payment-service/src/modules/invoice-documents/constants/invoice-delivery.constants.ts::INVOICE_DELIVERY_POLL_INTERVAL_MS": "10000",
     "apps/claw-payment-service/src/modules/invoice-documents/constants/invoice-delivery.constants.ts::INVOICE_DELIVERY_RETRY_BASE_DELAY_MS": "30000",
@@ -29,7 +36,10 @@
     "apps/claw-payment-service/src/modules/refunds/constants/payment-compensation.constants.ts::AUTOMATIC_COMPENSATION_BATCH_SIZE": "25",
     "apps/claw-payment-service/src/modules/refunds/constants/payment-compensation.constants.ts::AUTOMATIC_COMPENSATION_LOCK_TTL_SECONDS": "55",
     "apps/claw-payment-service/src/modules/subscriptions/constants/subscriptions.constants.ts::INVOICE_LIST_LIMIT": "100",
-    "apps/claw-payment-service/src/modules/subscriptions/constants/subscriptions.constants.ts::PAID_INVOICE_SCAN_LIMIT": "600"
+    "apps/claw-payment-service/src/modules/subscriptions/constants/subscriptions.constants.ts::PAID_INVOICE_SCAN_LIMIT": "600",
+    "apps/claw-payment-service/src/modules/webhooks/constants/webhook.constants.ts::CARD_LAST4_LENGTH": "4",
+    "apps/claw-payment-service/src/modules/webhooks/constants/webhook.constants.ts::WEBHOOK_EVENT_ID_MAX_LENGTH": "128",
+    "apps/claw-payment-service/src/modules/webhooks/constants/webhook.constants.ts::WEBHOOK_EVENT_TYPE_MAX_LENGTH": "128"
   },
   "generatedBy": "node tools/tunables/ratchet.mjs bootstrap",
   "instructions": "Frozen legacy numeric constants. Never edit by hand: autosync prunes entries whose constant is gone; only bootstrap adds.",

@@ -1,0 +1,11 @@
+{
+  "entries": {
+    "packages/shared-output-verify/src/pictures/png.verifier.ts::HEADER_BYTES": "13",
+    "packages/shared-output-verify/src/utilities/zip-reader.utility.ts::CENTRAL_SIZE": "46",
+    "packages/shared-output-verify/src/utilities/zip-reader.utility.ts::END_SIZE": "22",
+    "packages/shared-output-verify/src/utilities/zip-reader.utility.ts::LOCAL_SIZE": "30"
+  },
+  "generatedBy": "node tools/tunables/ratchet.mjs bootstrap",
+  "instructions": "Frozen legacy numeric constants. Never edit by hand: autosync prunes entries whose constant is gone; only bootstrap adds.",
+  "schemaVersion": 1
+}

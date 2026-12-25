@@ -1,0 +1,15 @@
+{
+  "entries": {
+    "packages/shared-settings/src/constants/setting.constants.ts::FLOAT_TEXT_MAX_LENGTH": "64",
+    "packages/shared-settings/src/constants/setting.constants.ts::INTEGER_TEXT_MAX_LENGTH": "40",
+    "packages/shared-settings/src/constants/setting.constants.ts::MODEL_ID_MAX_LENGTH": "200",
+    "packages/shared-settings/src/constants/setting.constants.ts::SETTING_DESCRIPTION_MAX_LENGTH": "500",
+    "packages/shared-settings/src/constants/setting.constants.ts::SETTING_KEY_MAX_LENGTH": "128",
+    "packages/shared-settings/src/constants/setting.constants.ts::SETTING_REASON_MAX_LENGTH": "500",
+    "packages/shared-settings/src/constants/setting.constants.ts::SETTING_REASON_MIN_LENGTH_DANGEROUS": "10",
+    "packages/shared-settings/src/utilities/setting-hash.utility.ts::HASH_HEX_LENGTH": "16"
+  },
+  "generatedBy": "node tools/tunables/ratchet.mjs bootstrap",
+  "instructions": "Frozen legacy numeric constants. Never edit by hand: autosync prunes entries whose constant is gone; only bootstrap adds.",
+  "schemaVersion": 1
+}

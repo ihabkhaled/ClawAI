@@ -109,10 +109,10 @@ test('defineSetting arguments and *.settings.ts files are never judged', () => {
   assert.equal(isCandidatePath('apps/claw-x/src/chat.settings.ts'), false);
 });
 
-test('exemptions: lengths, digits, unit tables, status and code names, test-ish names', () => {
+test('exemptions: indexes, digits, unit tables, status and code names, test-ish names', () => {
   const exempt = [
-    'MAX_NAME_LENGTH',
-    'maxTitleLength',
+    'BAD_SAMPLE_RATE_INDEX',
+    'maxRetryIdx',
     'MAX_OTP_DIGITS',
     'MS_PER_DAY',
     'maxBytesPerMb',
@@ -241,7 +241,7 @@ test('classify: new, legacy, changed, noted, exempt', () => {
     'MAX_ROWS',
   );
   assert.equal(classify(noted, {}), 'noted');
-  assert.equal(classify(byName('const MAX_NAME_LENGTH = 5;', 'MAX_NAME_LENGTH'), {}), 'exempt');
+  assert.equal(classify(byName('const MAX_OTP_DIGITS = 5;', 'MAX_OTP_DIGITS'), {}), 'exempt');
 });
 
 test('evaluate names file:line, constant, value and the fix for each failure', () => {
@@ -294,7 +294,7 @@ test('a limit in characters is judged like any other limit', () => {
 });
 
 test('an unknown note category never passes because of the name', () => {
-  for (const name of ['MAX_NAME_LENGTH', 'MS_PER_DAY', 'HTTP_STATUS_MAX', 'MAX_OTP_DIGITS']) {
+  for (const name of ['MAX_RATE_INDEX', 'MS_PER_DAY', 'HTTP_STATUS_MAX', 'MAX_OTP_DIGITS']) {
     const source = `// invariant(display): the widest line a card can show\nconst ${name} = 5;`;
     const finding = byName(source, name);
     assert.equal(classify(finding, {}), 'invalid-note', name);
@@ -318,4 +318,32 @@ test('a status, code or test-like word never hides a duration, a byte size or an
   }
   assert.ok(exemptionReason('MPEG_BAD_SAMPLE_RATE_INDEX'));
   assert.ok(exemptionReason('MS_PER_SECOND'));
+});
+
+test('a name with LENGTH, LIMITS, THRESHOLDS, SIZE, BYTES or COUNT is judged', () => {
+  for (const name of [
+    'MAX_NAME_LENGTH',
+    'previewLength',
+    'RETRY_LIMITS',
+    'SCORE_THRESHOLDS',
+    'PAGE_SIZE',
+    'headerBytes',
+    'SOURCE_COUNT',
+    'WORKER_CONCURRENCY',
+    'TREE_DEPTH',
+  ]) {
+    assert.equal(exemptionReason(name), null, name);
+    assert.equal(classify(byName(`const ${name} = 5;`, name), {}), 'new', name);
+  }
+});
+
+test('a property of an object named LIMITS is judged', () => {
+  const source = 'export const PLAN_LIMITS = { free: 3, pro: 30 };';
+  assert.deepEqual(names(source), ['PLAN_LIMITS.free', 'PLAN_LIMITS.pro']);
+});
+
+test('a label word never hides a length, a size or a count', () => {
+  for (const name of ['CODE_LENGTH', 'MAX_CODE_SIZE', 'STATUS_COUNT', 'MAX_TEST_LIMITS']) {
+    assert.equal(exemptionReason(name), null, name);
+  }
 });

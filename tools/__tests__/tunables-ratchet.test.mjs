@@ -127,7 +127,7 @@ test('notes and exempt names need no baseline entry', () => {
     [
       '// invariant(wire): the upstream protocol fixes this frame size',
       'export const MAX_FRAME = 4096;',
-      'export const MAX_NAME_LENGTH = 80;',
+      'export const MAX_OTP_DIGITS = 80;',
       'export const MS_PER_DAY = 86_400_000;',
     ].join('\n'),
   );
@@ -145,7 +145,7 @@ test('a characters limit and an unknown category fail the check until bootstrap 
     [
       'export const MAX_REPLY_CHARS = 800;',
       '// invariant(display): the widest title a result card can show',
-      'export const MAX_TITLE_LENGTH = 80;',
+      'export const MAX_TITLE_INDEX = 80;',
     ].join('\n'),
   );
   git(root, 'add', '-A');
@@ -153,7 +153,7 @@ test('a characters limit and an unknown category fail the check until bootstrap 
     checkFull(root, quiet).failures.map((f) => [f.finding.name, f.state]),
     [
       ['MAX_REPLY_CHARS', 'new'],
-      ['MAX_TITLE_LENGTH', 'invalid-note'],
+      ['MAX_TITLE_INDEX', 'invalid-note'],
     ],
   );
   assert.equal(checkStaged(root, quiet).ok, false);
@@ -267,7 +267,7 @@ test('buildBaseline only ever freezes what is not exempt and not noted', () => {
     'apps/claw-x/src/a.ts',
     [
       'export const MAX_ROWS = 5;',
-      'export const MAX_NAME_LENGTH = 5;',
+      'export const MAX_OTP_DIGITS = 5;',
       '// invariant(unit): seconds in a day never change',
       'export const DAY_SECONDS = 86400;',
     ].join('\n'),

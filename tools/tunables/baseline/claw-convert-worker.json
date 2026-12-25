@@ -1,6 +1,10 @@
 {
   "entries": {
+    "apps/claw-convert-worker/src/engines/archive/archive.constants.ts::TAR_SUM_BYTES": "8",
+    "apps/claw-convert-worker/src/engines/assemble/assemble-caption.constants.ts::DEFAULT_LIMITS.landscape": "42",
+    "apps/claw-convert-worker/src/engines/assemble/assemble-caption.constants.ts::DEFAULT_LIMITS.portrait": "26",
     "apps/claw-convert-worker/src/engines/mail-merge/mail-merge.constants.ts::NAME_MAX_CHARS": "60",
+    "apps/claw-convert-worker/src/engines/motion/scenes/scene-internal.constants.ts::COUNT_UP_EASING": "3",
     "apps/claw-convert-worker/src/engines/motion/scenes/scene.constants.ts::MAX_DRAWN_TEXT_CHARS": "2000"
   },
   "generatedBy": "node tools/tunables/ratchet.mjs bootstrap",

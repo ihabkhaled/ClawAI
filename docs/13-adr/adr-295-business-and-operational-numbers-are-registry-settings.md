@@ -62,8 +62,11 @@ already drifted.
 - **Some names still pass without a note.** `CHARS` passed from the first version with no recorded reason, so limits in
   characters were never judged; that was removed on 2026-12-25 and the existing ones were frozen. An unknown note
   category now fails whatever the name, and a label word (`STATUS`, `CODE`, `TEST`, ...) no longer hides a duration, a
-  byte size or an item count. `LENGTH`, `DIGITS`, `INDEX` and unit tables still pass by name (rule 76 lists them).
-- **A baseline of about 3,300 entries.** That is the amount of existing code the ratchet freezes rather than converts. It is large on
+  byte size or an item count. Later the same day the `LENGTH` exemption was removed too, and `LENGTH`, `SIZE`, `BYTES`,
+  `COUNT`, `LIMITS`, `THRESHOLDS`, `CONCURRENCY` and `DEPTH` became words that make a constant judged; the existing ones
+  were frozen (702 entries added, none removed or changed). `DIGITS`, `INDEX` and unit tables still pass by name, and a
+  name with none of the trigger words is still not judged (rule 76 lists the lists).
+- **A baseline of about 4,600 entries.** That is the amount of existing code the ratchet freezes rather than converts. It is large on
   purpose (a ratchet that fails on day one is switched off), and it only shrinks; converting is a long, ordered program, money and limits first.
 - **The registry is a new runtime read.** A setting is read through a cache of 30 to 60 seconds with jitter with last-known-good and a per-key fail
   mode; a cold start with an unreadable registry fails money keys closed and others to their default. The note per key answers "what if the

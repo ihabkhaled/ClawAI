@@ -78,11 +78,12 @@ Categories: `wire-format`, `db-column` (a column size), `provider-limit` (the pr
 says **why** the value cannot be a business choice. A note that says only "constant" or "do not change" is rejected in
 review. The ratchet rejects any other category name, also on a constant whose name would need no note.
 
-**Names that need no note.** A name with `LENGTH`, `DIGIT(S)` or `INDEX`/`IDX`, a unit table (`X_PER_Y`), and a label word
-(`STATUS`, `CODE`, `TEST`, `SPEC`, `MOCK`, `FAKE`, `STUB`, `FIXTURE`, `ARRAY`, `E2E`) pass by name. A label word stops
-passing when the name also has a duration, `BYTES` or `ITEMS` (`DEVICE_CODE_TTL_SECONDS` is judged). A limit in
-characters (`CHARS`) is judged like any other limit. The lists are in `tools/tunables/config.json`. A name that passes
-is still under this rule: review reads it.
+**Names that need no note.** Only a name with `DIGIT(S)` or `INDEX`/`IDX`, a unit table (`X_PER_Y`), and a label word
+(`STATUS`, `CODE`, `TEST`, `SPEC`, `MOCK`, `FAKE`, `STUB`, `FIXTURE`, `ARR`, `ARRAY`, `E2E`) pass by name. A label word
+stops passing when the name also has a duration, `BYTES`, `ITEMS`, a length, a size, a count, a limit, a threshold, a
+concurrency or a depth (`DEVICE_CODE_TTL_SECONDS` and `CODE_LENGTH` are judged). `LENGTH`, `SIZE`, `BYTES`, `COUNT`,
+`LIMITS`, `THRESHOLDS`, `CONCURRENCY`, `DEPTH` and `CHARS` limits are judged like any other limit. The lists are in
+`tools/tunables/config.json`. A name that passes is still under this rule: review reads it.
 
 ## The decision rule
 
