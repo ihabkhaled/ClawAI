@@ -6001,6 +6001,7 @@ export type TranslationDictionary = {
       modelAccessNone: string;
       paygCreditRate: string;
       paygCreditLabel: string;
+      tokenCeiling: string;
       paygCreditNone: string;
       sectionTitle: string;
       sectionSubtitle: string;

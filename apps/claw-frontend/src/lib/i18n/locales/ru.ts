@@ -6255,6 +6255,8 @@ export const ru: TranslationDictionary = {
       modelAccessNone: 'Нет классов моделей',
       paygCreditRate: '{percent}% месячной цены',
       paygCreditLabel: 'Месячный кредит коннекторов',
+      tokenCeiling:
+        'Число токенов — это верхняя граница. Действует и месячный лимит использования: применяется тот, что достигнут раньше.',
       paygCreditNone: 'Без кредита коннекторов',
       sectionTitle: 'Тарифы, которые растут вместе с вами',
       sectionSubtitle:

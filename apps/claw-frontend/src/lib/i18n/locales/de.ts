@@ -6329,6 +6329,8 @@ export const de: TranslationDictionary = {
       modelAccessNone: 'Keine Modellklassen',
       paygCreditRate: '{percent} % des Monatspreises',
       paygCreditLabel: 'Monatliches Connector-Guthaben',
+      tokenCeiling:
+        'Die Token-Zahlen sind die Obergrenze. Außerdem gilt ein monatliches Nutzungslimit: Es zählt, was Sie zuerst erreichen.',
       paygCreditNone: 'Kein Connector-Guthaben',
       sectionTitle: 'Tarife, die mit Ihnen wachsen',
       sectionSubtitle:

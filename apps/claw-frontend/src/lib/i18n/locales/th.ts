@@ -5977,6 +5977,7 @@ export const th: TranslationDictionary = {
       modelAccessNone: 'ไม่มีระดับโมเดล',
       paygCreditRate: '{percent}% ของราคารายเดือน',
       paygCreditLabel: 'เครดิตคอนเนกเตอร์รายเดือน',
+      tokenCeiling: 'จำนวนโทเค็นคือปริมาณสูงสุดที่ใช้ได้ และยังมีขีดจำกัดการใช้งานรายเดือนด้วย โดยใช้ขีดจำกัดที่ถึงก่อน',
       paygCreditNone: 'ไม่มีเครดิตคอนเนกเตอร์',
       sectionTitle: 'แผนที่มีขนาดที่เหมาะกับคุณ',
       sectionSubtitle:

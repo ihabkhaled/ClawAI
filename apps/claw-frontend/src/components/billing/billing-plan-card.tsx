@@ -5,6 +5,7 @@ import { Check } from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import { PlanFeatureGates } from '@/components/account/plan-feature-gates';
+import { PlanUsageNote } from '@/components/billing/plan-usage-note';
 import { PlanDeepResearchLine } from '@/components/feature-access/plan-deep-research-line';
 import { PlanFeatureRowList } from '@/components/feature-access/plan-feature-rows';
 import { PlanVideoLine } from '@/components/feature-access/plan-video-line';
@@ -204,6 +205,8 @@ export function BillingPlanCard({
             </span>
           </li>
         </ul>
+
+        <PlanUsageNote t={t} />
 
         <PlanFeatureRowList
           rows={planFeatureRows({

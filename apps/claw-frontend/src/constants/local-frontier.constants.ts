@@ -51,3 +51,6 @@ export const FALLBACK_COMPAT: CompatChipMeta = Object.freeze({
   chip: HardwareCompat.WARNS,
   reasons: [],
 }) as CompatChipMeta;
+
+/** The provider name of a model that llama.cpp on this server can run. */
+export const LOCAL_LLAMACPP_PROVIDER = 'local-llamacpp';

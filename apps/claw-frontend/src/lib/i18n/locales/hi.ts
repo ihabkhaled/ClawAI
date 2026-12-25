@@ -6068,6 +6068,8 @@ export const hi: TranslationDictionary = {
       modelAccessNone: 'कोई मॉडल श्रेणी नहीं',
       paygCreditRate: 'मासिक कीमत का {percent}%',
       paygCreditLabel: 'मासिक कनेक्टर क्रेडिट',
+      tokenCeiling:
+        'टोकन की संख्या अधिकतम सीमा है। मासिक उपयोग सीमा भी लागू होती है: जो पहले पूरी हो, वही मान्य होगी।',
       paygCreditNone: 'कोई कनेक्टर क्रेडिट नहीं',
       sectionTitle: 'आपके साथ बढ़ने वाले प्लान',
       sectionSubtitle:

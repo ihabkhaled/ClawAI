@@ -6157,6 +6157,8 @@ export const en: TranslationDictionary = {
       modelAccessNone: 'No model classes',
       paygCreditRate: '{percent}% of the monthly price',
       paygCreditLabel: 'Monthly connector credit',
+      tokenCeiling:
+        'Token numbers are the most you can use. A monthly usage limit applies too: whichever you reach first counts.',
       paygCreditNone: 'No connector credit',
       sectionTitle: 'Plans that scale with you',
       sectionSubtitle:

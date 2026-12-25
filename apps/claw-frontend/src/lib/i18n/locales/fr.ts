@@ -6329,6 +6329,8 @@ export const fr: TranslationDictionary = {
       modelAccessNone: 'Aucune classe de modèle',
       paygCreditRate: '{percent} % du prix mensuel',
       paygCreditLabel: 'Crédit connecteurs mensuel',
+      tokenCeiling:
+        'Les nombres de jetons sont un maximum. Une limite d’utilisation mensuelle s’applique aussi : la première atteinte compte.',
       paygCreditNone: 'Aucun crédit connecteurs',
       sectionTitle: 'Des forfaits qui évoluent avec vous',
       sectionSubtitle:

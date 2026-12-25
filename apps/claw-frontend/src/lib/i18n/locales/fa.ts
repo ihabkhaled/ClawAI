@@ -6190,6 +6190,8 @@ export const fa: TranslationDictionary = {
       modelAccessNone: 'بدون رده مدل',
       paygCreditRate: '{percent}٪ از قیمت ماهانه',
       paygCreditLabel: 'اعتبار ماهانهٔ رابط‌ها',
+      tokenCeiling:
+        'عددهای توکن بیشترین مقدار قابل استفاده است. سقف استفادهٔ ماهانه هم اعمال می‌شود: هر کدام زودتر برسد ملاک است.',
       paygCreditNone: 'بدون اعتبار رابط',
       sectionTitle: 'برنامه هایی که با شما مقیاس می شوند',
       sectionSubtitle:

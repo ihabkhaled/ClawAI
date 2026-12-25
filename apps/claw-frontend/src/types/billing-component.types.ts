@@ -162,3 +162,7 @@ export type GatewayCheckoutDialogProps = {
   onComplete: () => Promise<void>;
   t: TranslateFunction;
 };
+
+export type PlanUsageNoteProps = {
+  t: TranslateFunction;
+};

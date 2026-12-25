@@ -20,13 +20,15 @@ export function HeroSection({ lastReviewed }: HomeHeroProps): React.ReactElement
     <section className="mx-auto max-w-7xl px-4 py-16 text-center sm:px-6 sm:py-24 lg:px-8">
       {/* Decorative: the headline immediately below says the same thing in
           words, so an empty alt keeps a screen reader from reading the brand
-          twice. `priority` because this is the LCP element above the fold. */}
+          twice. This is the LCP element above the fold: `priority` only preloads it,
+          and Next 16 no longer raises its priority, so `fetchPriority` says it too. */}
       <Image
         src="/claw-hero.png"
         alt=""
         width={250}
         height={250}
         priority
+        fetchPriority="high"
         aria-hidden="true"
         className="mx-auto mb-8 h-[250px] w-[250px]"
       />

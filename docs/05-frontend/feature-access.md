@@ -149,3 +149,9 @@ On /billing the card of the plan the customer is on shows the credit in force,
 When `planTerms` is null or absent the card shows no credit amount. Every other card uses the active price.
 `planTerms`, the admin `terms` and `costLimitPercentBps` are validated in
 `utilities/plan-terms.utility.ts`; the money limit is never part of `planTerms`.
+
+## What the token numbers on a plan card mean (2026-12-25)
+
+`PlanUsageNote` (billing plan cards, pricing and home cards) says that the token numbers are an upper bound and that the
+monthly usage limit applies too, whichever is reached first. It names no amount: only administrators see the limit's
+amount, and the plan catalogue does not publish it.

@@ -460,6 +460,13 @@ Route: `/models/local-frontier`. Sidebar nav entry: `nav.modelLocalFrontier`. Pa
 - Chat ModelSelector (`useAvailableModels`) shows `local-llamacpp` group with READY frontier models, sorted right after `local-ollama` group.
 - All ~80 new strings added to all 13 locales (`en/ar/de/es/fa/fr/hi/it/ja/pt/ru/th/zh`).
 
+The sidebar GPU badge (`useGpuBadge`) asks `/llamacpp/hardware` only when `GET /chat-messages/model-access/local`
+lists a `local-llamacpp` model, so a server without llama.cpp sees no 502 on admin pages. With llama.cpp running and no
+model installed yet the badge reads "CPU only" until the Local Frontier page has been opened.
+
+**Next 16 `priority` only preloads an image.** The largest element above the fold also needs
+`fetchPriority="high"`, or the browser fetches it at low priority behind the scripts.
+
 ## A run that starts without announcing itself is invisible (2026-08-28)
 
 Reported as "sometimes the answer doesn't show until I refresh". Reproduced and

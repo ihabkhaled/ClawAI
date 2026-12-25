@@ -6260,6 +6260,8 @@ export const pt: TranslationDictionary = {
       modelAccessNone: 'Nenhuma classe de modelo',
       paygCreditRate: '{percent}% do preço mensal',
       paygCreditLabel: 'Crédito mensal de conectores',
+      tokenCeiling:
+        'Os números de tokens são o máximo que pode usar. Também há um limite de utilização mensal: conta o que atingir primeiro.',
       paygCreditNone: 'Sem crédito de conectores',
       sectionTitle: 'Planos que crescem com você',
       sectionSubtitle:

@@ -4,6 +4,7 @@ import { DisplayRoundingPolicy } from '@claw/shared-types';
 import Link from 'next/link';
 
 import { PlanFeatureGates } from '@/components/account/plan-feature-gates';
+import { PlanUsageNote } from '@/components/billing/plan-usage-note';
 import { ScrollRegion } from '@/components/common/scroll-region';
 import { PlanDeepResearchLine } from '@/components/feature-access/plan-deep-research-line';
 import { PlanFeatureRowList } from '@/components/feature-access/plan-feature-rows';
@@ -204,6 +205,10 @@ export function PlanTierCard({
           </dd>
         </div>
       </dl>
+
+      <div className="mt-3">
+        <PlanUsageNote t={t} />
+      </div>
 
       <div className="border-border/60 mt-6 space-y-2 border-t pt-5">
         <PlanHighlightLine limits={highlightLimits} />

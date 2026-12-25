@@ -6068,6 +6068,8 @@ export const ar: TranslationDictionary = {
       modelAccessNone: 'لا توجد فئات نماذج',
       paygCreditRate: '{percent}% من السعر الشهري',
       paygCreditLabel: 'رصيد الموصّلات الشهري',
+      tokenCeiling:
+        'أعداد الرموز هي أقصى ما يمكنك استخدامه. ويسري أيضًا حد استخدام شهري: يُطبَّق ما تبلغه أولًا.',
       paygCreditNone: 'بدون رصيد موصّلات',
       sectionTitle: 'خطط تنمو معك',
       sectionSubtitle:

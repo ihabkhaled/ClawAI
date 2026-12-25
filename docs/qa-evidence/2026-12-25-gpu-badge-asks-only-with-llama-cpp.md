@@ -1,0 +1,24 @@
+# QA evidence - gpu-badge-asks-only-with-llama-cpp
+
+Batch: r16 - the sidebar GPU badge asks llama.cpp for hardware only where the server lists one of its models; the home hero picture is fetched at high priority
+Date: 2026-12-25
+Commits: (fill in after committing)
+Verdict: PARTIAL
+
+| Lane | What                                                                    | Status         | Evidence or reason                                                                                                                                                           |
+| ---- | ----------------------------------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| L01  | Unit and integration tests (only the changed files)                     | PASS           | use-gpu-badge.test.ts: 2 of 4 failed first; after the change 4 passed; device-findings.test.tsx run with it; hero-section.test.tsx: the new case failed first, then 2 passed |
+| L02  | Typecheck, lint and build (touched workspaces)                          | PASS           | frontend tsc --noEmit 0; lint and tests by the commit hooks of the rehearsal; build not run here                                                                             |
+| L03  | Manual API test (curl) with the log line proving the branch ran         | NOT_APPLICABLE | frontend only, no API changed                                                                                                                                                |
+| L04  | Manual browser test (Playwright against the real UI) with screenshots   | NOT_RUN        | the change is not deployed and was not opened in a browser                                                                                                                   |
+| L05  | Automation e2e (a committed or existing spec was run)                   | NOT_RUN        | no e2e spec covers the sidebar badge                                                                                                                                         |
+| L06  | RBAC across roles and plan tiers (admin, paid, FREE)                    | PASS           | unit specs: a user without ADMIN_SYSTEM_VIEW asks neither the local model list nor the hardware                                                                              |
+| L07  | Device matrix (3+ widths, both orientations, RTL)                       | NOT_APPLICABLE | one attribute, no layout                                                                                                                                                     |
+| L08  | UAT (acceptance criteria walked as the user would)                      | NOT_RUN        | needs the deployed build: open an admin page and read the console                                                                                                            |
+| L09  | Product verification (it does what the owner asked, edge cases decided) | PASS           | no llama.cpp model listed: no hardware request. Running llama.cpp with no model reads CPU only until the Local Frontier page is opened                                       |
+| L10  | Business verification (money, limits, copy and claims match the code)   | NOT_APPLICABLE | no money, limit or text                                                                                                                                                      |
+| L11  | Regression (neighbouring features still work)                           | PASS           | badge and sidebar device specs passed; the Local Frontier page keeps its own hardware request                                                                                |
+| L12  | Security (authz and IDOR, secrets, injection)                           | NOT_APPLICABLE | no new route, permission or input; the list asked for is the user's own existing endpoint                                                                                    |
+| L13  | Performance and accessibility                                           | NOT_RUN        | hero: live phone loads with the attribute injected showed a gain inside the noise; not measured after deploy                                                                 |
+| L14  | i18n (13 locales, RTL)                                                  | NOT_APPLICABLE | no text changed                                                                                                                                                              |
+| L15  | Docs, knowledge delta and GitHub gates read                             | NOT_RUN        | frontend notes updated; nothing pushed                                                                                                                                       |

@@ -5933,6 +5933,7 @@ export const zh: TranslationDictionary = {
       modelAccessNone: '没有模型类别',
       paygCreditRate: '月费价格的 {percent}%',
       paygCreditLabel: '每月连接器额度',
+      tokenCeiling: '代币数量是可用上限。同时还有每月用量上限：以先达到的为准。',
       paygCreditNone: '无连接器额度',
       sectionTitle: '适合您的计划',
       sectionSubtitle:

@@ -11,7 +11,9 @@ vi.mock('next/link', () => ({
   ),
 }));
 vi.mock('next/image', () => ({
-  default: () => <span data-testid="hero-image" />,
+  default: ({ fetchPriority }: { fetchPriority?: string }) => (
+    <span data-testid="hero-image" data-fetch-priority={fetchPriority} />
+  ),
 }));
 vi.mock('@/hooks/common/use-localized-href', () => ({
   useLocalizedHref: () => (path: string) => `/ar${path}`,
@@ -21,6 +23,12 @@ vi.mock('@/lib/i18n', () => ({
 }));
 
 describe('HeroSection', () => {
+  it('asks the browser for the hero picture at high priority, as the largest element', () => {
+    render(<HeroSection lastReviewed="2026-11-02" />);
+
+    expect(screen.getByTestId('hero-image')).toHaveAttribute('data-fetch-priority', 'high');
+  });
+
   it('shows the Public Threads entry right under the logo, ahead of the headline', () => {
     render(<HeroSection lastReviewed="2026-11-02" />);
 

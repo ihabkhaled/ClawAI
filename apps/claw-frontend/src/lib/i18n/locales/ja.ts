@@ -6201,6 +6201,8 @@ export const ja: TranslationDictionary = {
       modelAccessNone: 'モデルクラスなし',
       paygCreditRate: '月額料金の {percent}%',
       paygCreditLabel: '月間コネクタークレジット',
+      tokenCeiling:
+        'トークン数は利用できる上限です。月間の利用上限もあり、先に達した方が適用されます。',
       paygCreditNone: 'コネクタークレジットなし',
       sectionTitle: 'お客様に合わせて拡張するプラン',
       sectionSubtitle:
