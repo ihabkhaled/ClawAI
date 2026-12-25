@@ -41,7 +41,8 @@ no Docker socket, `WATCHDOG_AUTO_ACTION_ENABLED` off (the 24-hour block of ADR-2
   (when `CONTACT_EMAIL_ENABLED=true`).
 - **Fed by the host (ADR-276):** the network, container, host-health and fail2ban watchers read snapshots written every 15 s by
   `claw-watchdog-collector.service` (read-only mount `/host-collector`). Without a fresh snapshot they say `host-collector-missing`
-  or `host-collector-stale`, never "all fine".
+  or `host-collector-stale`, never "all fine". A container counts as missing only after it was seen running
+  (one that was created, never started and removed is not reported).
 - **Needs credentials:** the Postgres, Redis and Mongo watchers read through read-only identities provisioned by
   `infra/watchdog-db-provision/provision.sh`; the MCP watcher polls plugin-service's metadata-only activity feed. Unset = idle
   `source-not-configured` / `feed-not-wired`, said on the dashboard.

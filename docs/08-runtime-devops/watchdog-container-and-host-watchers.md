@@ -39,7 +39,7 @@ Events: domain `container`, source = container name, `rawEvidence.kind` = the fi
 | `oom-killed`           | suspicious       | `oomKilled`                                                                                            |
 | `unhealthy`            | suspicious       | `health` is `unhealthy`                                                                                |
 | `not-running`          | suspicious       | known container `exited` with non-zero code, `dead` or `paused` (clean exit 0 = one-shot job, ignored) |
-| `container-missing`    | suspicious       | known container absent from 3 consecutive new snapshots                                                |
+| `container-missing`    | suspicious       | known container, seen running before, absent from 3 consecutive new snapshots                          |
 
 A sustained finding is reported once and again only after it cleared. CPU/memory spike detection
 was removed: `docker.json` carries no usage figures.

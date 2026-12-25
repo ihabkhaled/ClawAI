@@ -1205,7 +1205,7 @@ The system or its monitoring is unwell. No attacker is implied.
 
 - Watcher: container
 - Dashboard severity: stored as confirmed-threat: high; stored as suspicious: medium; stored as info: low.
-- What it means: A known container was absent from 3 checks in a row.
+- What it means: A known container that had been seen running was absent from 3 checks in a row. One that was never seen running here is not reported.
 - Common false alarms: A deployment that removed or replaced it, or a service you retired.
 - What to check: See whether a deployment ran. List the containers on the server.
 - When to act: When nobody removed it.

@@ -134,6 +134,54 @@ describe('ContainerWatcher (reads docker.json from the collector dir)', () => {
     expect(kinds).toEqual(['container-missing']);
   });
 
+  it('does not report a known container that was never seen at all', async () => {
+    const clock = { now: NOW };
+    const { watcher, emit } = make(clock);
+    for (const at of ['2026-12-06T11:59:50Z', '2026-12-06T12:00:05Z', '2026-12-06T12:00:20Z']) {
+      clock.now += 15_000;
+      await collector.write('docker.json', snapshot([], at));
+      await watcher.poll();
+    }
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it('does not report a container that was only ever seen not running (never started)', async () => {
+    const clock = { now: NOW };
+    const { watcher, emit } = make(clock);
+    await collector.write(
+      'docker.json',
+      snapshot([rawContainer({ state: 'created', health: null })], '2026-12-06T11:59:50Z'),
+    );
+    await watcher.poll();
+    for (const at of ['2026-12-06T12:00:05Z', '2026-12-06T12:00:20Z', '2026-12-06T12:00:35Z']) {
+      clock.now += 15_000;
+      await collector.write('docker.json', snapshot([], at));
+      await watcher.poll();
+    }
+    const kinds = emit.mock.calls.map((call) => call[0].rawEvidence.kind);
+    expect(kinds).not.toContain('container-missing');
+  });
+
+  it('reports a container that was seen running, stopped, and then vanished', async () => {
+    const clock = { now: NOW };
+    const { watcher, emit } = make(clock);
+    await collector.write('docker.json', snapshot([rawContainer()], '2026-12-06T11:59:50Z'));
+    await watcher.poll();
+    clock.now += 15_000;
+    await collector.write(
+      'docker.json',
+      snapshot([rawContainer({ state: 'exited', exitCode: 0 })], '2026-12-06T12:00:05Z'),
+    );
+    await watcher.poll();
+    for (const at of ['2026-12-06T12:00:20Z', '2026-12-06T12:00:35Z']) {
+      clock.now += 15_000;
+      await collector.write('docker.json', snapshot([], at));
+      await watcher.poll();
+    }
+    const kinds = emit.mock.calls.map((call) => call[0].rawEvidence.kind);
+    expect(kinds).toContain('container-missing');
+  });
+
   it('does not count the same snapshot twice', async () => {
     await collector.write('docker.json', snapshot([], '2026-12-06T11:59:50Z'));
     const { watcher } = make({ now: NOW });

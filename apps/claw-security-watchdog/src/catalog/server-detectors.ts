@@ -118,7 +118,8 @@ export const SERVER_DETECTORS: Readonly<Record<string, DetectorCatalogEntry>> = 
   'container-missing': {
     watcher: 'container',
     title: 'A service disappeared',
-    meaning: 'A known container was absent from 3 checks in a row.',
+    meaning:
+      'A known container that had been seen running was absent from 3 checks in a row. One that was never seen running here is not reported.',
     falsePositives: 'A deployment that removed or replaced it, or a service you retired.',
     check: 'See whether a deployment ran. List the containers on the server.',
     escalate: 'When nobody removed it.',
