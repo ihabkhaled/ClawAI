@@ -638,6 +638,10 @@ on a file that was attached or made (`isWorkOnFile`), that work is done; "what i
 need no question:** a reading that names no file takes all of them. When the reading holds no password while it asks, it stays a question,
 so an open zip is never handed over as the locked one.
 
+`message.created.attachedAppTurn` (the message hands the work to an app attached to it) makes the generation gates
+of AUTO and of the explicit modes start no image or file maker, and a router answer naming one is rejected. A maker
+the user picked by hand, or named in the message, stands. Such a turn is not classified by the gates.
+
 When `message.created` carries `fileManifest` (the names and types of the chat's files, links and last answer, under handles
 such as `ATT1`), the same classifier call also fills `turnIntent.file`. There is no second call.
 

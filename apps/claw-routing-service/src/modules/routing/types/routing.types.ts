@@ -35,6 +35,8 @@ export interface RoutingContext {
    * ADR-218), so "regenerate" re-does that kind. Absent = unknown.
    */
   previousTurnKind?: PreviousTurnKind;
+  /** The user handed the work to an app attached to the message: no image, video or file maker. */
+  attachedAppTurn?: boolean;
   threadId?: string;
   threadHistory?: string[];
   memory?: string[];

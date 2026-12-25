@@ -219,3 +219,5 @@ month, credit and money limit, in micro-USD as text. It is for admin screens onl
 
 `MemoryTextOrigin` (`enums/memory-text-origin.enum.ts`): `OWN` is the user's own words, `OUTSIDE` is text from a file, page or
 app. `RetrievalMemoryItem.textOrigin` is optional; absent or null means not known, which is not the same as `OWN`.
+`message.created` may carry `attachedAppTurn`: the message hands the work to an attached app, so routing
+starts no image or file maker. Absent means false, so an older publisher changes nothing.

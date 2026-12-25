@@ -113,3 +113,6 @@ export type FileTurnFailure = {
   errorCode: FileErrorCode;
   errorParams?: Record<string, string | number>;
 };
+
+/** The two things the attached-app rule reads; publish time has the message but no reading yet. */
+export type AppTurnRequest = Pick<FileTurnRequest, 'messages' | 'turnIntent'>;

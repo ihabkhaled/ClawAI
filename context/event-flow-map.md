@@ -158,6 +158,14 @@ No new event. Two payloads carry more:
 workspace-service publishes `audit.event` for each confirmed delivery (channel, size, origin, outcome; no address, no name).
 audit-service stores it, as above. File jobs themselves are HTTP calls and one database table, not events.
 
+## A request handed to an attached app (2026-12-25)
+
+No new pattern. `message.created.attachedAppTurn` (chat → routing, optional boolean): the message names an app attached
+to it as the one to do the work, so routing starts no image or file maker. Absent reads as false. Either service may be
+old during a rollout: an old routing-service ignores the field (the maker can still be picked, as before, only for the minutes of a
+rollout; accepted), an old
+chat-service never sends it. Agent runs take no attachment and do not send it.
+
 ## Video, voice and vendor tools (2026-12-24)
 
 No new RabbitMQ pattern. Built, never run end to end. One payload carries more:

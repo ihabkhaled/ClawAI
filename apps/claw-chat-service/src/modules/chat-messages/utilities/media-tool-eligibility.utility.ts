@@ -6,6 +6,7 @@ import {
   MultimodalImageIntent,
 } from '@claw/shared-utilities';
 
+import { asksWithAttachedApp } from '../../file-turn/utilities/asks-with-attached-app.utility';
 import { MediaKind } from '../enums/media-kind.enum';
 import {
   MEDIA_AUDIO_REQUEST_MARKERS,
@@ -70,9 +71,11 @@ export function wantsMediaTools(
  * (ADR-218): TEXT and FILE turns are answers, never media. Without one, the keyword reading.
  */
 export function turnAsksForMedia(
-  context: Pick<AssembledContext, 'turnIntent'>,
+  context: Pick<AssembledContext, 'turnIntent'> & Partial<Pick<AssembledContext, 'threadMessages'>>,
   text: string | undefined,
 ): boolean {
+  // Work handed to an attached app is that app's, whatever the words ask to make.
+  if (asksWithAttachedApp({ messages: context.threadMessages ?? [] })) return false;
   const intent = authoritativeTurnIntent(context.turnIntent);
   return intent === undefined
     ? text !== undefined && asksToCreateMedia(text)

@@ -6,6 +6,8 @@ import type { AttachmentModalityFields } from './attachment-modality.types';
 export type CreatedTurnFields = AttachmentModalityFields & {
   previousTurnKind?: PreviousTurnKind;
   fileManifest?: FileManifestPayload;
+  /** The work was handed to an app attached to the message: routing starts no generator. */
+  attachedAppTurn?: true;
 };
 
 /** What the latest assistant answer in the thread was; routing reads it as `previousTurnKind` (ADR-218). */

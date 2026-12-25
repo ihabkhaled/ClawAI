@@ -172,6 +172,11 @@ export interface MessageCreatedPayload extends BaseEventPayload {
   transformableModalities?: RequiredModality[];
   /** The files and links this turn can act on. Absent = no file dispatch on the publisher's side. */
   fileManifest?: FileManifestPayload;
+  /**
+   * The message hands the work to an app attached to it ("draw it with draw.io"): routing starts no
+   * image or file maker. Absent = false, so an older publisher changes nothing.
+   */
+  attachedAppTurn?: boolean;
 }
 
 /** Why a model the user named in the prompt ("use grok") could not answer it. */

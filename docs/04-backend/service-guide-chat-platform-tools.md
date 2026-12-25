@@ -116,6 +116,18 @@ Jira and the rest) does in chat. Code: `apps/claw-chat-service/src/modules/chat-
 - **File work stays** when the words ask for a PDF, Word, Excel, PowerPoint, zip or epub, when a file is attached or a
   stored file is meant, when the message says not to use the app, or when no app is attached. A picture or a text
   format goes to the app when it is named this way.
+- **Picture, diagram, video and audio makers follow the same rule** (attached-app-turn): chat sends
+  `attachedAppTurn` on `message.created`, routing then starts no image or file maker, and the chat model is offered
+  no media tool and gets no keyword re-route to a video or image maker. A maker the user picked by hand stands.
+  The cue words cover English, Arabic, Persian, French, Spanish, German, Italian, Portuguese and Russian. Hindi,
+  Japanese, Thai and Chinese need no cue word: the app's name touching a letter of the script hands the work over,
+  unless the words next to it say "about", "of" or "do not use".
+  Only these forms count: "in Canva", "ask Canva to ..." and "Canva, draw ..." still start our maker. "without",
+  "instead of using" and their French, Spanish, Italian, Portuguese and German words keep it too.
+  An app is named by its full label, a bracketed name, or its first word; a first word that is a vendor, a model or
+  everyday English ("Google Drive", "Microsoft Teams", "Open ...") never counts on its own (`APP_SHARED_WORDS`).
+  During a rollout an old routing-service ignores `attachedAppTurn` and can still start a maker; that lasts only the
+  minutes of the rollout and is accepted.
 
 ## How to check
 

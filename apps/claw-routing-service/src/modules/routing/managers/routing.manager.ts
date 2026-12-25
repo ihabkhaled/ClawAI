@@ -418,6 +418,7 @@ export class RoutingManager {
     context: RoutingContext,
     localOnly: boolean,
   ): Promise<RoutingDecisionResult | null> {
+    if (context.attachedAppTurn === true) return null;
     const pickedKind = context.forcedModel === undefined ? undefined : 'CHAT';
     const answer = localOnly ? null : await this.resolveTurnIntent(context, pickedKind);
     if (answer === null) {
@@ -531,6 +532,7 @@ export class RoutingManager {
    * video and audio). Only a null answer runs today's keyword detectors.
    */
   private async tryGenerationGate(context: RoutingContext): Promise<RoutingDecisionResult | null> {
+    if (context.attachedAppTurn === true) return null;
     const answer = await this.resolveTurnIntent(context, undefined);
     if (answer === null) {
       return this.withHeuristicIntent(context, this.tryImageOrFileGeneration(context));
@@ -2367,6 +2369,13 @@ export class RoutingManager {
     decision: RouterDecisionSnapshot,
   ): boolean {
     const { message } = context;
+    // The router model must not hand an app's work to a generator either.
+    if (
+      context.attachedAppTurn === true &&
+      (decision.provider.startsWith('IMAGE_') || decision.provider === FILE_GENERATION_PROVIDER)
+    ) {
+      return true;
+    }
     if (decision.provider === FILE_GENERATION_PROVIDER) {
       return (
         context.runtimeV2 === true ||

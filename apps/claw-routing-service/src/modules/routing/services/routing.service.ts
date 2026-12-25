@@ -571,6 +571,7 @@ export class RoutingService implements OnModuleInit {
       // re-does that kind. Unknown values read as absent (older publisher).
       previousTurnKind: parsePreviousTurnKind(payload['previousTurnKind']),
       fileManifest: parseFileManifest(payload['fileManifest']),
+      attachedAppTurn: payload['attachedAppTurn'] === true,
       pickedModelSupportsTools: await this.pickedModelSupportsTools(parsed),
       ...attachments,
     };

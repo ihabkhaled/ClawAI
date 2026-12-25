@@ -50,6 +50,7 @@ import {
   attachmentModalityFields,
   buildAttachmentDigest,
 } from '../utilities/attachment-modality.utility';
+import { asksWithAttachedApp } from '../../file-turn/utilities/asks-with-attached-app.utility';
 import { spokenResearchIntent } from '../utilities/spoken-research-intent.utility';
 import { ResearchMode } from '../../../common/enums/research-mode.enum';
 import { CachedSettingsReader } from '@claw/shared-settings';
@@ -968,7 +969,13 @@ export class ChatMessagesService implements OnModuleInit {
         ...modality,
         ...previous,
         ...files,
+        ...this.attachedAppField(message),
       });
+  }
+
+  /** `{ attachedAppTurn }` for message.created: routing sees only the words, not the attached app. */
+  private attachedAppField(turn: ChatMessage): { attachedAppTurn?: true } {
+    return asksWithAttachedApp({ messages: [turn] }) ? { attachedAppTurn: true } : {};
   }
 
   /**
@@ -2591,6 +2598,7 @@ export class ChatMessagesService implements OnModuleInit {
       ...modality,
       ...(await this.previousTurnKindField(turn)),
       ...(await this.fileManifestField(userId, turn)),
+      ...this.attachedAppField(turn),
     };
   }
 
@@ -3362,6 +3370,8 @@ export class ChatMessagesService implements OnModuleInit {
     thread: ChatThread | null,
     chronologicalMessages: ChatMessage[],
   ): Promise<MessageRoutedData> {
+    // Work handed to an attached app stays with the chat model: no keyword re-route to a generator.
+    const isAppTurn = asksWithAttachedApp({ messages: chronologicalMessages });
     // Routing already swapped a picked generation model for a chat model because the
     // turn is TEXT (ADR-218): redirecting it back to the generator would undo that.
     const pickOverridden = authoritativeTurnIntent(payload.turnIntent)?.pickOverridden;
@@ -3369,22 +3379,13 @@ export class ChatMessagesService implements OnModuleInit {
       pickOverridden === undefined
         ? this.detectVideoOutputModel(this.detectImageOutputModel(payload))
         : payload;
-    effectivePayload = await this.detectVideoRequest(
-      effectivePayload,
-      chronologicalMessages,
-      thread?.userId,
-    );
-    effectivePayload = this.detectImageFollowUp(effectivePayload, thread, chronologicalMessages);
-    effectivePayload = this.detectFileGenerationFollowUp(
-      effectivePayload,
-      thread,
-      chronologicalMessages,
-    );
-    effectivePayload = await this.detectImageFromAttachment(
-      effectivePayload,
-      chronologicalMessages,
-      thread?.userId,
-    );
+    if (!isAppTurn) {
+      effectivePayload = await this.applyGeneratorFollowUps(
+        effectivePayload,
+        thread,
+        chronologicalMessages,
+      );
+    }
     if (thread?.judgeEnabled) {
       effectivePayload = {
         ...effectivePayload,
@@ -3394,6 +3395,26 @@ export class ChatMessagesService implements OnModuleInit {
       };
     }
     return effectivePayload;
+  }
+
+  /** The re-routes of a follow-up turn to a video, image or file generator. */
+  private async applyGeneratorFollowUps(
+    payload: MessageRoutedData,
+    thread: ChatThread | null,
+    chronologicalMessages: ChatMessage[],
+  ): Promise<MessageRoutedData> {
+    let effectivePayload = await this.detectVideoRequest(
+      payload,
+      chronologicalMessages,
+      thread?.userId,
+    );
+    effectivePayload = this.detectImageFollowUp(effectivePayload, thread, chronologicalMessages);
+    effectivePayload = this.detectFileGenerationFollowUp(
+      effectivePayload,
+      thread,
+      chronologicalMessages,
+    );
+    return this.detectImageFromAttachment(effectivePayload, chronologicalMessages, thread?.userId);
   }
 
   private async runLlmAndStore(
