@@ -176,6 +176,85 @@ describe('hashArguments and buildArgsPreview', () => {
     );
   });
 
+  const driveId = '1Aa0Bb1Cc2Dd3Ee4Ff5Gg6Hh7Ii8_Jj9Kk-LlMm0Nn1';
+  const tasksId = 'MDAwMDAwMDAwMDAwMDAwMDAwMDA6MDow';
+  const driveNames = [
+    'fileId',
+    'parentId',
+    'documentId',
+    'spreadsheetId',
+    'destinationSpreadsheetId',
+    'presentationId',
+  ];
+  const objectIdNames = [
+    ...driveNames,
+    'eventId',
+    'taskId',
+    'precedingTaskId',
+    'taskListId',
+    'destinationTaskListId',
+  ];
+
+  it.each(driveNames)('shows the Drive file id under %s', (name) => {
+    expect(buildArgsPreview({ [name]: driveId })).toBe(JSON.stringify({ [name]: driveId }));
+  });
+
+  it('shows the other object ids of the connected apps', () => {
+    const long = {
+      eventId: 'abcdefghij0123456789klmnop_20271230T100000Z',
+      taskId: tasksId,
+      precedingTaskId: tasksId,
+      taskListId: tasksId,
+      destinationTaskListId: tasksId,
+    };
+    const short = {
+      messageId: '0000000000abcdef',
+      threadId: '0000000000abcdef',
+      draftId: 'r1234567890123456789',
+      task_id: '86abc1def',
+      list_id: '901200000000',
+    };
+
+    expect(buildArgsPreview(long)).toBe(JSON.stringify(long));
+    expect(buildArgsPreview(short)).toBe(JSON.stringify(short));
+  });
+
+  // Assembled here so no secret-shaped literal sits in the repository.
+  const filler = 'a1B2c3D4'.repeat(6);
+  const secrets = [
+    ['JWT', [`eyJ${filler}`, filler, filler].join('.')],
+    ['OpenAI-style key', ['sk', 'proj', filler].join('-')],
+    ['GitHub token', ['ghp', filler].join('_')],
+    ['GitLab token', ['glpat', filler].join('-')],
+    ['Slack token', ['xoxb', filler].join('-')],
+    ['Google API key', ['AI', 'za', filler].join('')],
+    ['Google access token', ['ya29', filler].join('.')],
+    ['Google refresh token', ['1', '', `0${filler}`].join('/')],
+    ['hex key', '0123456789abcdef'.repeat(3)],
+  ] as const;
+
+  it.each(secrets)('keeps a %s hidden under every object-id name', (_kind, secret) => {
+    for (const name of objectIdNames) {
+      const preview = buildArgsPreview({ [name]: secret });
+      expect(preview).toContain('[redacted]');
+      expect(preview).not.toContain(filler);
+      expect(preview).not.toContain('0123456789abcdef'.repeat(2));
+    }
+  });
+
+  it('matches the name exactly and keeps a long id hidden under any other name', () => {
+    const preview = buildArgsPreview({ FileId: driveId, file_id: driveId, id: driveId });
+
+    expect(preview).not.toContain(driveId);
+  });
+
+  it('cannot tell an unmarked token from an id when it has that id shape', () => {
+    const unmarked = `1${'Zz9'.repeat(14)}`;
+
+    expect(buildArgsPreview({ fileId: unmarked })).toContain(unmarked);
+    expect(buildArgsPreview({ note: unmarked })).not.toContain(unmarked);
+  });
+
   it('caps the preview at 512 characters and long strings at 120', () => {
     const preview = buildArgsPreview({
       body: 'x'.repeat(5000),

@@ -20,6 +20,14 @@ export const ARGS_PREVIEW_MAX_ITEMS = 10;
 export const REDACTED = '[redacted]';
 export const SENSITIVE_KEY_PATTERN = /pass|secret|token|key|auth|credential|cookie|session/i;
 export const LONG_TOKEN_PATTERN = /[A-Za-z0-9_-]{32,}/g;
+// Object ids of the connected Google apps that are long enough for the long-token rule; names read from each app's
+// `tools/list` (2026-12-25). Every shape refuses a dot, a slash and an all-hex value, so a JWT, a Google access or
+// refresh token and a hex key stay hidden. Gmail and ClickUp ids are under 32 characters and need no entry.
+const DRIVE_ID_PATTERN = /^(?![0-9a-f]+$)[01][A-Za-z0-9_-]{27,127}$/i;
+const CALENDAR_EVENT_ID_PATTERN = /^(?![0-9a-f]+(?:_|$))_?[a-v0-9]{5,128}_?[0-9TZ]{0,16}$/;
+// base64 of a digit string, so the first character is M, N or O.
+const TASKS_ID_PATTERN = /^(?![0-9a-f]+$)[MNO][A-Za-z0-9]{31,127}$/;
+
 // invariant(security): the only argument names the consent card shows despite the two rules above, so a person can
 // see what they approve. A name is matched exactly and the whole value must have the identifier's shape.
 export const VISIBLE_IDENTIFIER_ARGS: ReadonlyMap<string, RegExp> = new Map([
@@ -28,6 +36,17 @@ export const VISIBLE_IDENTIFIER_ARGS: ReadonlyMap<string, RegExp> = new Map([
   ['projectIdOrKey', /^(?:[A-Z][A-Z0-9_]{1,9}|\d{1,18})$/],
   ['projectKey', /^[A-Z][A-Z0-9_]{1,9}$/],
   ['cloudId', /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i],
+  ['fileId', DRIVE_ID_PATTERN],
+  ['parentId', DRIVE_ID_PATTERN],
+  ['documentId', DRIVE_ID_PATTERN],
+  ['spreadsheetId', DRIVE_ID_PATTERN],
+  ['destinationSpreadsheetId', DRIVE_ID_PATTERN],
+  ['presentationId', DRIVE_ID_PATTERN],
+  ['eventId', CALENDAR_EVENT_ID_PATTERN],
+  ['taskId', TASKS_ID_PATTERN],
+  ['precedingTaskId', TASKS_ID_PATTERN],
+  ['taskListId', TASKS_ID_PATTERN],
+  ['destinationTaskListId', TASKS_ID_PATTERN],
 ]);
 
 export const RESULT_FENCE_TAG = 'tool_result';
