@@ -8,7 +8,7 @@ a search through many files ([ADR-330](../docs/13-adr/adr-330-the-node-version-l
 ## Applies to
 
 `.nvmrc`, every `Dockerfile*`, every file in `docker/`, `.github/workflows/`, `scripts/` and any tool or test that starts a
-`node:` image.
+`node:` image, and every other script or configuration file that could pick a Node version.
 
 ## Mandatory rules
 
@@ -22,14 +22,18 @@ a search through many files ([ADR-330](../docs/13-adr/adr-330-the-node-version-l
 
 ## Prohibited patterns
 
-- A Node version written in a Dockerfile, compose file, workflow or script.
+- A Node version written in a Dockerfile, compose file, workflow, script or configuration file, including a version
+  manager command such as `nvm install <number>`.
 - A default value on `ARG NODE_VERSION`.
 - Lowering a floor, or removing the guard, to make a build pass.
 
 ## Enforcement
 
 `tools/__tests__/node-runtime-floor.test.mjs` (tools tests and CI) and `npm run node:check`. The weekly
-`security-scan.yml` run checks for a newer security release of the same major.
+`security-scan.yml` run checks for a newer security release of the same major. A change of `.nvmrc` or
+`docker/node-runtime.yml` makes CI's `image-scan` job build and scan every production image
+(`changedDockerfiles` in `tools/affected/index.mjs`), so the server is never the first to build one. The version
+guard does not read documentation, tests or `src/`.
 
 ## Related
 

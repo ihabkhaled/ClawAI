@@ -68,6 +68,23 @@ docker exec claw-firecrawl-api node -e "fetch('http://localhost:3002/v2/scrape',
 Upstream `2.11.946` has no `/v1` routes (they answer 404) and `/v2/scrape` answers 400 to a body key
 it does not know, `maxAge` included. research-service calls `/v2/scrape` only.
 
+### Checked 2026-12-24
+
+- Firecrawl: upstream `latest` of both images still ships Node 22.23.5. Nothing newer to repin to; the pins stay.
+- ClamAV `1.5.5`: repinned to the rebuilt index `sha256:cae7b04f62d6...` (11 fixable HIGH findings before, none after,
+  trivy 0.77.0). Proof: [runbook-clamav-unreachable](runbook-clamav-unreachable.md).
+- Crawl4AI `0.9.4` to `0.9.6` (released 2026-11-20): fixable CRITICAL/HIGH findings 66/891 to 42/546, none new. Run on a
+  throwaway internal network behind our egress proxy (development image of `scraper-egress`) with our `config.yml`:
+  health ok, two public pages scraped, 401 without the token, internal and metadata addresses refused, no route out
+  without the proxy. The compose files pin the index digest that was run. The image is larger (8.3 GB on disk, was 6.1 GB): check free disk before a release pulls it.
+  The upstream default `config.yml` differs from 0.9.4 only in the unused LLM provider and one comment. `0.9.7` was not
+  taken: it was released on the day of the check.
+- Prometheus `v3.5.0` to `v3.5.5`: started on a volume written by `v3.5.0`; a stored block and the samples from before
+  the upgrade are still returned, no error or warning in its log.
+- Grafana `grafana-oss:12.1.1` to `grafana:12.1.10-security-01`: started on a volume written by `12.1.1`; a folder and a
+  dashboard made before are still there, health `ok`. Line 12.1 gets no newer patch.
+- Not checked: any of these on the running stack or in production, and arm64.
+
 ## 5. A recreated container must not lose work
 
 Recreating chat-service interrupts live streams. Do it at low traffic; the stream bus replays from

@@ -126,7 +126,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$BASE" =~ ^0+$ ]]; then BASE="$(git rev-parse HEAD^)"; fi
-          node tools/gates/commit-quality.mjs "$BASE" "$HEAD_SHA" $MODE
+          node tools/gates/commit-quality.mjs "$BASE" "$HEAD_SHA" ${MODE:+"$MODE"}
 
   # A job of its own, not a step of `changes`: every other job waits for that one,
   # so a refused downgrade would have hidden all of them. Needs no install: the
@@ -635,6 +635,8 @@ jobs:
     name: Image scan (${{ matrix.dockerfile }})
     needs: changes
     if: needs.changes.outputs.has_dockerfiles == 'true'
+    # A hung build must not hold every later push for GitHub's default 6 hours. Recorded jobs took 2 to 4 minutes.
+    timeout-minutes: 45
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

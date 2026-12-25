@@ -8,6 +8,7 @@ import {
   createCiMergeMatrix,
   createCiMatrix,
   createCiTestMatrix,
+  loadWorkspaces,
   TEST_SHARDS,
   touchesDeploy,
 } from '../affected/index.mjs';
@@ -145,6 +146,30 @@ test('a change to conversion code builds the worker image, so its engines run wi
     ]),
     [],
   );
+});
+
+// `npm run node:bump` touches no Dockerfile, so without this the new base image was first built on the server.
+test('a Node version change builds and scans every production image', () => {
+  for (const file of ['.nvmrc', 'docker/node-runtime.yml']) {
+    const selected = changedDockerfiles([file]);
+    const apps = loadWorkspaces()
+      .map(({ dir }) => `${dir}/Dockerfile`)
+      .filter((path) => existsSync(repoPath(path)));
+    assert.ok(apps.length >= 26, `found ${String(apps.length)} service images`);
+    for (const image of [...apps, 'tools/healing/Dockerfile']) {
+      assert.ok(selected.includes(image), `${file}: ${image} is not built`);
+    }
+    assert.ok(
+      selected.every((path) => path.endsWith('/Dockerfile') && !path.startsWith('scripts/qa/')),
+    );
+    assert.equal(new Set(selected).size, selected.length);
+  }
+  // Only those two files: another compose or hidden file builds nothing by itself.
+  assert.deepEqual(changedDockerfiles(['docker/docker-compose.dev.yml', '.npmrc']), []);
+});
+
+test('a hand edit of .nvmrc alone runs every workspace and the tools tests', () => {
+  assert.equal(computeAffectedFromFiles(['.nvmrc'], workspaces).rootInvariant, true);
 });
 
 // The frontend's ~3,600 tests were the longest job in CI; vitest --shard

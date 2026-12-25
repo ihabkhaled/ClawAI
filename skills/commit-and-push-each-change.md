@@ -38,6 +38,10 @@ task, until the commit you just made is on the remote.
 
 ## Steps
 
+0. **Before anything, bring the main folder up to date** (owner order, 2026-12-24): `git pull --rebase` when nothing is unsaved,
+   `npm run main:pull` when something is. A refusal names the clashing files and changes nothing: agree with whoever owns them, never
+   stash, reset or check out. Before the push, wait until the CI run of the newest `main` commit has ended
+   ([rules/77](../rules/77-work-lands-in-small-slices.md) items 7 and 18).
 1. Determine the touched workspaces (`npm run affected:list`).
 2. Do **not** run typecheck, lint, test and build by hand. The hooks run the
    gates for the change type, scoped to what changed — see the

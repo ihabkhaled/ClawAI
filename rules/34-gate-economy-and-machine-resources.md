@@ -85,6 +85,12 @@ runs, and the git hooks in `.husky/`.
     every slice go through `npm run slice:queue -- <command>` (4 slots; the rest
     wait), and live tests share one dev stack through `npm run slice:lease`
     ([rules/77](77-work-lands-in-small-slices.md)).
+12. **Quiet mode (owner, 2026-12-24).** When the owner says he is playing, or that the PC is slow, heavy work drops at once: pause the
+    local containers, run at idle priority on a small share of the cores, start no image build or browser. Light work goes on. Quiet mode
+    ends only when he says he is done ([runbook](../skills/run-gates-once-and-land.md#quiet-mode-the-owner-is-playing-or-the-pc-is-slow)).
+13. **Docker disk clean-up removes only the build cache and unused images** (owner, 2026-12-24,
+    [REQ-OPS-004](../docs/02-business-product/requirements-register.md)). Other projects' images and containers, volumes and databases
+    are never removed.
 
 ## Prohibited patterns
 

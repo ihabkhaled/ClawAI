@@ -13,6 +13,7 @@ const LINT_CONFIG =
   /^(?:\.lintstagedrc\.cjs$|(?:(?:apps|packages)\/[^/]+\/)?(?:oxlint\.config\.(?:mts|ts|mjs|js)|\.oxlintrc\.jsonc?|oxlint-[^/]+\.mjs)$|tools\/lint\/(?:oxlint\/|architecture\/|lint-files\.mjs$))/u;
 const ROOT_TSCONFIG = /^tsconfig[^/]*\.json$/u;
 const TOOLING = /^(?:tools\/|scripts\/|\.husky\/)/u;
+const WORKFLOW = /^\.github\/workflows\//u;
 
 /** Paths under these trees are lintable by the workspaces' Oxlint configs. */
 const LINTABLE = /^(?:apps|packages)\/[^/]+\/src\/.*\.(?:ts|tsx)$/u;
@@ -87,6 +88,16 @@ export function planRootChecks(files, workspaces, { includeTooling = false } = {
   if (includeTooling && files.some((f) => TOOLING.test(f))) {
     reasons.push('tools/scripts/hooks changed → tooling tests (deploy rehearsal runs in CI)');
     npmTask('tooling-tests', ['run', 'knowledge:test:fast']);
+  }
+
+  if (includeTooling && files.some((f) => WORKFLOW.test(f))) {
+    reasons.push('workflow changed → actionlint with shellcheck');
+    tasks.push({
+      name: 'workflow-lint',
+      command: process.execPath,
+      args: ['tools/gates/workflow-lint.mjs'],
+      options: {},
+    });
   }
 
   // Two classes can schedule the same check; run it once.

@@ -263,6 +263,11 @@ true }` the only pass, 422 a refusal, **503 and every other answer (an older fil
     (priced plans keep the other half) until the uploads expire. The check of item 16 (`diskBudgetBytes` for priced
     creates) is still read without a lock.
 
+## Amendment 2026-12-24: the scanner digest moved
+
+Upstream rebuilt the `1.5.5` tag. Both scanners are now pinned to `1.5.5@sha256:cae7b04f62d6...`; the digest in the
+decision above is the one of 2026-12-03. Version, configuration and behaviour are unchanged.
+
 ## Amendment 2026-12-05: timeouts
 
 The 60 s idle timeout and 10 minute whole-scan deadline of decision 6, and the times of decision 7, are replaced: see

@@ -39,7 +39,7 @@ test('on main a paperwork problem warns, and a mandatory one still fails', () =>
 test('only a push to main uses the warning mode', () => {
   const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
   assert.match(ci, /MODE: \$\{\{ github\.event_name == 'push' && '--main' \|\| '' \}\}/u);
-  assert.match(ci, /commit-quality\.mjs "\$BASE" "\$HEAD_SHA" \$MODE/u);
+  assert.match(ci, /commit-quality\.mjs "\$BASE" "\$HEAD_SHA" \$\{MODE:\+"\$MODE"\}/u);
 });
 
 test('CI requires commit quality, internal writers validate candidates before publication', () => {

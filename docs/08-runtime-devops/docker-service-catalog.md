@@ -10,17 +10,17 @@
 
 All PostgreSQL instances use the `pgvector/pgvector:pg16-bookworm` image, which includes the pgvector extension for embedding storage. The `-bookworm` suffix is required: the data was initialised on Debian 12, and the plain `pg16` tag has moved to a newer Debian ([why](../11-runbooks/runbook-database-recovery.md#image-versions-and-planned-updates)).
 
-| Container                  | Host Port | Database Name           | Env Vars                                                  |
-| -------------------------- | --------- | ----------------------- | --------------------------------------------------------- |
-| `claw-pg-auth`             | 5441      | `claw_auth`             | PG_AUTH_USER, PG_AUTH_PASSWORD, PG_AUTH_DB                |
-| `claw-pg-chat`             | 5442      | `claw_chat`             | PG_CHAT_USER, PG_CHAT_PASSWORD, PG_CHAT_DB                |
-| `claw-pg-connector`        | 5443      | `claw_connectors`       | PG_CONNECTOR_USER, PG_CONNECTOR_PASSWORD, PG_CONNECTOR_DB |
-| `claw-pg-routing`          | 5444      | `claw_routing`          | PG_ROUTING_USER, PG_ROUTING_PASSWORD, PG_ROUTING_DB       |
-| `claw-pg-memory`           | 5445      | `claw_memory`           | PG_MEMORY_USER, PG_MEMORY_PASSWORD, PG_MEMORY_DB          |
-| `claw-pg-files`            | 5446      | `claw_files`            | PG_FILES_USER, PG_FILES_PASSWORD, PG_FILES_DB             |
-| `claw-pg-ollama`           | 5447      | `claw_ollama`           | PG_OLLAMA_USER, PG_OLLAMA_PASSWORD, PG_OLLAMA_DB          |
-| `claw-pg-images`           | 5448      | `claw_images`           | PG_IMAGES_USER, PG_IMAGES_PASSWORD, PG_IMAGES_DB          |
-| `claw-pg-file-generations` | 5449      | `claw_file_generations` | PG_FILE_GEN_USER, PG_FILE_GEN_PASSWORD, PG_FILE_GEN_DB    |
+| Container                  | Host Port | Database Name           | Env Vars                                                                       |
+| -------------------------- | --------- | ----------------------- | ------------------------------------------------------------------------------ |
+| `claw-pg-auth`             | 5441      | `claw_auth`             | PG_AUTH_USER, PG_AUTH_PASSWORD, PG_AUTH_DB                                     |
+| `claw-pg-chat`             | 5442      | `claw_chat`             | PG_CHAT_USER, PG_CHAT_PASSWORD, PG_CHAT_DB                                     |
+| `claw-pg-connector`        | 5443      | `claw_connectors`       | PG_CONNECTOR_USER, PG_CONNECTOR_PASSWORD, PG_CONNECTOR_DB                      |
+| `claw-pg-routing`          | 5444      | `claw_routing`          | PG_ROUTING_USER, PG_ROUTING_PASSWORD, PG_ROUTING_DB                            |
+| `claw-pg-memory`           | 5445      | `claw_memory`           | PG_MEMORY_USER, PG_MEMORY_PASSWORD, PG_MEMORY_DB                               |
+| `claw-pg-files`            | 5446      | `claw_files`            | PG_FILES_USER, PG_FILES_PASSWORD, PG_FILES_DB                                  |
+| `claw-pg-ollama`           | 5447      | `claw_ollama`           | PG_OLLAMA_USER, PG_OLLAMA_PASSWORD, PG_OLLAMA_DB                               |
+| `claw-pg-images`           | 5448      | `claw_images`           | PG_IMAGES_USER, PG_IMAGES_PASSWORD, PG_IMAGES_DB                               |
+| `claw-pg-file-generations` | 5449      | `claw_file_generations` | PG_FILE_GENERATIONS_USER, PG_FILE_GENERATIONS_PASSWORD, PG_FILE_GENERATIONS_DB |
 
 **Volume**: Each has a named volume mapped to `/var/lib/postgresql/data`
 **Health check**: `pg_isready -U $USER -d $DB` (interval: 10s, retries: 5)

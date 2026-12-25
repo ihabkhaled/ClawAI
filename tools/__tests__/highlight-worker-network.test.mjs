@@ -50,7 +50,7 @@ const ATTACHMENTS = {
 };
 /** The scanner image: the official one, pinned by version AND digest (they move together, in the compose files). */
 const CLAMAV_IMAGE =
-  'clamav/clamav-debian:1.5.5@sha256:5d5e5c417136d53eb326985c8cb7b39427e8cd70f1d8d1ab039622d80322e7cf';
+  'clamav/clamav-debian:1.5.5@sha256:cae7b04f62d66416f2355847b4b300df1d6c18244a15cc6ec1733665eafac9a4';
 const INTERNAL_OPTIONS = {
   // Docker 28 and later: the bridge gets no host address at all.
   'com.docker.network.bridge.gateway_mode_ipv4': 'isolated',

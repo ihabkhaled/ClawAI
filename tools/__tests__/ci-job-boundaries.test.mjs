@@ -67,6 +67,15 @@ test('one failing matrix member never cancels the others', () => {
   }
 });
 
+// A Node version change starts about 27 of these. Without a limit one hung build runs for GitHub's 6 hours, and
+// nobody may push while the run is still going (rules/77 item 7).
+test('an image build that hangs ends in under an hour, after the scanner has had its own time', () => {
+  const job = jobs['image-scan'];
+  const scan = job.steps.find((step) => step.with?.['scan-type'] === 'image');
+  assert.ok(job['timeout-minutes'] <= 60, 'image-scan has no short limit');
+  assert.ok(job['timeout-minutes'] >= Number.parseInt(scan.with.timeout, 10) + 20);
+});
+
 test('every suite has a job of its own', () => {
   for (const job of ['test', 'test-shard']) {
     assert.ok(

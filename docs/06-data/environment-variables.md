@@ -109,11 +109,11 @@ That blocked the 2026-11-27 release until two hand-edited production values were
 | `PG_CHAT_USER`                  | Yes      | `claw`                     | Chat database username                 |
 | `PG_CHAT_PASSWORD`              | Yes      | `claw_secret`              | Chat database password                 |
 | `PG_CHAT_DB`                    | Yes      | `claw_chat`                | Chat database name                     |
-| `PG_CONNECTORS_HOST`            | Yes      | `claw-pg-connector`        | Connector database host                |
-| `PG_CONNECTORS_PORT`            | Yes      | `5432`                     | Connector database port                |
-| `PG_CONNECTORS_USER`            | Yes      | `claw`                     | Connector database username            |
-| `PG_CONNECTORS_PASSWORD`        | Yes      | `claw_secret`              | Connector database password            |
-| `PG_CONNECTORS_DB`              | Yes      | `claw_connectors`          | Connector database name                |
+| `PG_CONNECTOR_HOST`             | Yes      | `claw-pg-connector`        | Connector database host                |
+| `PG_CONNECTOR_PORT`             | Yes      | `5432`                     | Connector database port                |
+| `PG_CONNECTOR_USER`             | Yes      | `claw`                     | Connector database username            |
+| `PG_CONNECTOR_PASSWORD`         | Yes      | `claw_secret`              | Connector database password            |
+| `PG_CONNECTOR_DB`               | Yes      | `claw_connectors`          | Connector database name                |
 | `PG_ROUTING_HOST`               | Yes      | `claw-pg-routing`          | Routing database host                  |
 | `PG_ROUTING_PORT`               | Yes      | `5432`                     | Routing database port                  |
 | `PG_ROUTING_USER`               | Yes      | `claw`                     | Routing database username              |

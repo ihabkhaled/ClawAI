@@ -14,11 +14,14 @@ Rule: [rules/80](../rules/80-the-node-version-lives-in-one-place.md).
    `package-lock.json`. Update the floors in `tools/__tests__/node-runtime-floor.test.mjs` and in the
    [runbook](../docs/11-runbooks/runbook-node-runtime-floor.md), section 3.
 5. Run `npm run node:check`.
-6. Commit and push. The deploy rebuilds every service.
+6. Commit and push. CI builds and scans every production image (`image-scan`); a failed build or a fixable
+   HIGH/CRITICAL finding in any one of them stops the release. Fix it in that Dockerfile. The deploy then rebuilds
+   every service.
 7. After the deploy, check what really runs: [runbook, section 1](../docs/11-runbooks/runbook-node-runtime-floor.md).
 
 ## Traps
 
 - Never edit `docker/node-runtime.yml` or write a version in a Dockerfile.
+- CI does not build the `Dockerfile.dev` images; the `-alpine` tag of step 2 is checked by hand only.
 - A new major also needs a floor entry, and the whole CI run is the proof that it works.
 - Firecrawl's two images are not ours; a bump does not change them (runbook section 4).

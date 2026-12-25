@@ -98,6 +98,17 @@ you did not create it, leave it alone.
 Prefer `docker restart <container>` for a code-only change. Only a dependency or
 Prisma-schema change earns the full stop → rm → rmi → build cycle.
 
+## Quiet mode: the owner is playing or the PC is slow
+
+[Rule 34](../rules/34-gate-economy-and-machine-resources.md) item 12. Start it at once, and keep it until he says he is done.
+
+1. `docker ps` first. Pause the local stack containers (`docker pause <name>`), and cap a container that must stay up
+   (`docker update --cpus 1 <name>`). Write down what you paused or capped.
+2. Run heavy commands at idle priority on a few cores (PowerShell: `$p.PriorityClass = 'Idle'; $p.ProcessorAffinity = 0x3`; child
+   processes inherit both), one at a time, with `--maxWorkers=1`. Start no image build and no browser.
+3. Keep doing light work: reading, writing, single-file tests. Stopping the whole team is as unwelcome as a slow game.
+4. When he says done, `docker unpause` and restore the caps of exactly what you wrote down, then run what had to wait and report it.
+
 ## Definition of done
 
 - [ ] Gates ran once, at the end, scoped to the touched workspaces.
@@ -108,7 +119,7 @@ Prisma-schema change earns the full stop → rm → rmi → build cycle.
 
 ## Landing a big batch cheaply (added 2026-10-03)
 
-1. `git pull --rebase --autostash`, then rebuild shared `dist` and run `prisma generate`
+1. `npm run main:pull` (no stash, [rules/23](../rules/23-git-commits-hooks-and-release-gates.md) item 10), then rebuild shared `dist` and run `prisma generate`
    in any service that fails typecheck ([rules/48](../rules/48-lint-and-test-only-what-changed.md) item 8).
 2. `git diff --name-only HEAD` -> `node tools/lint/lint-files.mjs <changed files>` and `npx vitest run <matching spec>`;
    `npm run typecheck` only in touched workspaces. No root-level gates.

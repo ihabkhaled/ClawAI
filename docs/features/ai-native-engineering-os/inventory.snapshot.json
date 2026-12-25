@@ -11429,7 +11429,7 @@
           "file": "CLAUDE.md"
         },
         {
-          "bytes": 7050,
+          "bytes": 7065,
           "file": "CODEX.md"
         },
         {
@@ -11437,7 +11437,7 @@
           "file": "cursor.md"
         },
         {
-          "bytes": 6098,
+          "bytes": 6113,
           "file": "AGENTS.md"
         },
         {
@@ -11613,7 +11613,7 @@
           "file": "rules/22-testing-and-coverage.md"
         },
         {
-          "bytes": 19983,
+          "bytes": 21281,
           "file": "rules/23-git-commits-hooks-and-release-gates.md"
         },
         {
@@ -11657,7 +11657,7 @@
           "file": "rules/33-knowledge-compounding-and-context-velocity.md"
         },
         {
-          "bytes": 9336,
+          "bytes": 10002,
           "file": "rules/34-gate-economy-and-machine-resources.md"
         },
         {
@@ -11829,7 +11829,7 @@
           "file": "rules/76-business-and-operational-numbers-are-registry-settings.md"
         },
         {
-          "bytes": 13817,
+          "bytes": 14326,
           "file": "rules/77-work-lands-in-small-slices.md"
         },
         {
@@ -11841,11 +11841,11 @@
           "file": "rules/79-every-progress-answer-shows-the-board.md"
         },
         {
-          "bytes": 1852,
+          "bytes": 2300,
           "file": "rules/80-the-node-version-lives-in-one-place.md"
         },
         {
-          "bytes": 14568,
+          "bytes": 14697,
           "file": "rules/README.md"
         }
       ],
@@ -12059,7 +12059,7 @@
           "file": "skills/blocker-validation.md"
         },
         {
-          "bytes": 1390,
+          "bytes": 1677,
           "file": "skills/bump-the-node-version.md"
         },
         {
@@ -12075,7 +12075,7 @@
           "file": "skills/choose-the-subagent-model.md"
         },
         {
-          "bytes": 8146,
+          "bytes": 8591,
           "file": "skills/commit-and-push-each-change.md"
         },
         {
@@ -12291,7 +12291,7 @@
           "file": "skills/run-coding-agent-release-rounds.md"
         },
         {
-          "bytes": 5771,
+          "bytes": 6704,
           "file": "skills/run-gates-once-and-land.md"
         },
         {
@@ -12331,7 +12331,7 @@
           "file": "skills/ship-a-feature-marketing-page.md"
         },
         {
-          "bytes": 3087,
+          "bytes": 3294,
           "file": "skills/show-the-progress-board.md"
         },
         {

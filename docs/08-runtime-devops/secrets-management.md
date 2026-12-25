@@ -117,7 +117,7 @@ PG_MEMORY_PASSWORD=claw_secret      # Memory database
 PG_FILES_PASSWORD=claw_secret       # Files database
 PG_OLLAMA_PASSWORD=claw_secret      # Ollama database
 PG_IMAGES_PASSWORD=claw_secret      # Images database
-PG_FILE_GEN_PASSWORD=claw_secret    # File generations database
+PG_FILE_GENERATIONS_PASSWORD=claw_secret # File generations database
 ```
 
 **Production**: Each database should have a unique, strong password.

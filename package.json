@@ -52,6 +52,7 @@
     "format:baseline": "node tools/format/ratchet.mjs baseline",
     "format:check": "node tools/format/ratchet.mjs check",
     "progress:board": "node tools/progress/board.mjs",
+    "main:pull": "node tools/slice/pull-main.mjs",
     "slice:start": "node tools/slice/ledger.mjs start",
     "slice:set": "node tools/slice/ledger.mjs set",
     "slice:list": "node tools/slice/ledger.mjs list",

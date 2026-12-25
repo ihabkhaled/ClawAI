@@ -32,14 +32,18 @@ export const GATES = [
     local: { point: 'commit-msg', via: '.husky/commit-msg', invokes: 'docs-impact.mjs' },
     failable: 'yes-needs-judgment',
     autofix: { kind: 'none', how: '' },
-    human: 'version metadata is derived, but changes to behavior need real documentation and evidence',
+    human:
+      'version metadata is derived, but changes to behavior need real documentation and evidence',
   },
   {
     id: 'pr-feedback',
     what: 'report failing jobs on the matching open pull request',
     ci: [{ workflow: 'pr-feedback.yml', job: 'comment' }],
     advisory: true,
-    local: { point: 'ci-only', reason: 'requires the completed GitHub run and current PR revision' },
+    local: {
+      point: 'ci-only',
+      reason: 'requires the completed GitHub run and current PR revision',
+    },
     failable: 'external-state',
     autofix: { kind: 'auto', how: 'update the workflow comment when the next run completes' },
   },
@@ -253,9 +257,9 @@ export const GATES = [
     ci: [{ workflow: CI, job: 'policy', step: 'actionlint (pinned release, pinned checksum)' }],
     advisory: true,
     local: {
-      point: 'ci-only',
-      reason:
-        'actionlint is a Go binary that developer machines do not carry; pinned action SHAs are bumped by Dependabot PRs',
+      point: 'pre-push',
+      via: 'tools/affected/root-checks.mjs',
+      invokes: 'tools/gates/workflow-lint.mjs',
     },
     failable: 'yes-needs-judgment',
     autofix: { kind: 'none', how: '' },

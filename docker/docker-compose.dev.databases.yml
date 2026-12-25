@@ -762,7 +762,7 @@ services:
     # Pinned by version and digest, the same image as highlight-clamav (a floating tag moves between two pulls:
     # production ran 1.5.3 while the registry's stable was 1.5.5). Bump both together;
     # tools/__tests__/clamav-fileservice-config.test.mjs fails when they differ.
-    image: clamav/clamav-debian:1.5.5@sha256:5d5e5c417136d53eb326985c8cb7b39427e8cd70f1d8d1ab039622d80322e7cf
+    image: clamav/clamav-debian:1.5.5@sha256:cae7b04f62d66416f2355847b4b300df1d6c18244a15cc6ec1733665eafac9a4
     container_name: claw-clamav
     restart: unless-stopped
     security_opt:

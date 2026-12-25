@@ -128,8 +128,27 @@ export function servicesWithoutRuntime(compose, isNodeDockerfile) {
 // Files that decide which Node runs. Tests are left out: they hold image names as sample data.
 const RUNTIME_FILE =
   /(^|\/)Dockerfile[^/]*$|^(?:docker|scripts|infra|\.github)\/.*\.(?:ya?ml|sh|mjs)$|^tools\/(?!.*__tests__\/).*(?:\.mjs|\.sh)$|^scripts\/.*\.ps1$/u;
-const OWN_VERSION =
-  /\bnode:(?:\d|(?:lts|current|latest|slim|alpine|bookworm)\b)|\bnode-version:[ \t]*['"]?\d|\bNODE_VERSION['"]?[ \t]*[:=][ \t]*['"]?\d/u;
+// Scripts and configuration anywhere else. Product code (src/), docs and history hold versions as data.
+const SCRIPT_OR_CONFIG =
+  /(^|\/)(?:Makefile|package\.json)$|\.(?:sh|bash|ps1|ya?ml|toml|conf|mjs|cjs|js|mts|ts)$/u;
+const NOT_RUNNABLE = /(^|\/)(?:docs|src|__tests__|tests?|e2e|\.ai)\/|\.(?:spec|test|e2e)\.[a-z]+$/u;
+
+/** True when a file can decide which Node runs, so it must not name a version of its own. */
+export const isRuntimeFile = (file) =>
+  RUNTIME_FILE.test(file) || (SCRIPT_OR_CONFIG.test(file) && !NOT_RUNNABLE.test(file));
+
+const OWN_VERSION = new RegExp(
+  [
+    String.raw`\bnode:(?:\d|(?:lts|current|latest|slim|alpine|bookworm)\b)`,
+    String.raw`\bnode-version:[ \t]*['"]?\d`,
+    String.raw`\bNODE_VERSION['"]?[ \t]*[:=][ \t]*['"]?\d`,
+    // A version manager or an installer that is told a release: `nvm install 24`, `volta pin node@24`.
+    String.raw`\b(?:nvm|fnm)[ \t]+(?:install|use|exec|run|alias[ \t]+default)[ \t]+['"]?(?:v?\d|--lts\b)`,
+    String.raw`\bvolta[ \t]+(?:install|pin)[ \t]+node@\d`,
+    String.raw`\bsetup_\d+\.x\b`,
+  ].join('|'),
+  'u',
+);
 const SELF = 'tools/security/node-runtime-floor.mjs';
 
 /** True when a file names its own Node version instead of taking it from `.nvmrc`. */
@@ -162,7 +181,7 @@ export function driftProblems() {
     }
   }
   for (const file of files.filter(
-    (name) => name !== SELF && name !== COMPOSE_FILE && RUNTIME_FILE.test(name),
+    (name) => name !== SELF && name !== COMPOSE_FILE && isRuntimeFile(name),
   )) {
     if (namesOwnVersion(read(file))) problems.push(`${file} names its own Node version`);
   }

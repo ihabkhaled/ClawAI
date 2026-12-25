@@ -126,12 +126,19 @@ Where it shows up without a shell:
 ## The image and the configuration (2026-12-03, ADR-262)
 
 The `clamav` service is no longer the floating `clamav/clamav-debian:stable` with the image's defaults. It runs
-`clamav/clamav-debian:1.5.5@sha256:5d5e5c417136...` (ClamAV 1.5.5, the multi-arch index digest; production ran 1.5.3; the same image as `highlight-clamav`; a test fails when the two
+`clamav/clamav-debian:1.5.5@sha256:cae7b04f62d6...` (ClamAV 1.5.5, the multi-arch index digest; production ran 1.5.3; the same image as `highlight-clamav`; a test fails when the two
 differ) and reads `infra/clamav-fileservice/clamd.conf`, mounted as a read-only DIRECTORY at `/etc/claw-clamd` and copied
 over `/etc/clamav/clamd.conf` by the container's command before `/init` starts. The file raises the three size limits to
 2147483647, sets `AlertExceedsMax yes` and `MaxScanTime 600000`: without them clamd answers `OK` for an archive member it
 skipped (a member above 100 MiB), and file-service reads `OK` as clean. The healthcheck, watchdog, `oom_score_adj` and the
 signature volume are unchanged.
+
+**Repinned 2026-12-24.** Upstream rebuilt tag `1.5.5` (the same ClamAV 1.5.5, a rebuilt Debian base: the trivy 0.77.0
+scan went from 11 fixable HIGH findings to none). The pin moved from index `5d5e5c417136...` to `cae7b04f62d6...` in all
+compose files. Proven first on throwaway containers with both configurations, each on an empty volume and on a copy of an
+existing signature volume: ready in about 20 s, `PONG`, EICAR `FOUND`, a clean stream `OK`, and after `kill -9` of clamd
+the ping fails and the container stops (so the restart policy starts it again). A release with this change recreates both
+scanners.
 
 - **A release applies it.** When a release changes the `clamav` block of the databases compose file (or a top-level `x-`
   anchor) or anything under `infra/clamav-fileservice/`, `scripts/deploy-prod.sh` runs

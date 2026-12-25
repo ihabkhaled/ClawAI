@@ -29,7 +29,7 @@ costs it one command.
 1. **A slice is one concern, worked in the main folder (owner order, 2026-12-24).** All work for ClawAI, the coding agent and the watchdog
    sits in the main folder of its repository, on `main`, where the owner sees it in Source Control. It replaces the branch and worktree per
    slice of 2026-12-12. One session owns each folder and is the only one that runs git there. Sessions and subagents agree who writes each
-   file before writing, and nobody runs stash, reset, checkout or pull while work is unsaved. A side copy (`npm run slice:start`) is used
+   file before writing, and nobody runs stash, reset, checkout or a plain pull while work is unsaved (bringing the folder up to date is item 18). A side copy (`npm run slice:start`) is used
    only when it cannot be avoided, and is landed and removed the same day. Why: work held in side copies was invisible to the owner.
 2. **There is no file cap.** `npm run slice:check` **warns** above 80 files (advisory) and says what to split. A slice that
    changes the lockfile runs **alone**: only the `package.json` manifests that explain it ride with it.
@@ -48,7 +48,8 @@ costs it one command.
    in): rebase, run every commit and push hook, check changed-lines coverage locally (`tools/coverage/changed-lines.mjs`, because
    GitHub runs that check only on pull requests), push fast-forward only, then read **every** GitHub check with
    `npm run ci:watch -- --sha <sha>` before the next landing. A second push too early cancels the first commit's CI and leaves it
-   without a green result. Agents never push: they hand the finished worktree to the lead. `slice:land` still opens a pull request; use it
+   without a green result. **Before a push, wait until the CI run of the newest commit on `main` has ended:** a new push cancels that
+   run, and only a green run releases. Agents never push: they hand the finished worktree to the lead. `slice:land` still opens a pull request; use it
    only when the owner asks for one.
    **Size:** 2 to 3 related slices per commit, about one landing an hour. Never a commit every few minutes, never a bulk one.
 8. **A red CI is fixed by the same agent, with no retry limit** on the fixing, because a slice is small and the cause is in
@@ -89,6 +90,9 @@ costs it one command.
 17. **The ClawAI coding agent does the work (owner, 2026-12-24).** It writes, tests, commits and pushes, with its own subagents. The Claude
     sessions brief it, watch, review and lead. When it fails, fix it, release it, install it and give it the same task again. Why: our
     product is proven and improved by real work. Its runs stay under the spend limit of [rules/44](44-live-verification-before-done.md).
+18. **`git pull` before doing anything (owner, 2026-12-24).** The session that owns a main folder brings it up to date with origin before
+    work starts. With unsaved work it runs `npm run main:pull`, never stash, `reset --hard` or checkout
+    ([rules/23](23-git-commits-hooks-and-release-gates.md) item 10).
 
 ## Prohibited patterns
 

@@ -75,7 +75,7 @@ function reverseDeps(workspaces) {
 }
 
 const ROOT_INVARIANT =
-  /^(package\.json|package-lock\.json|\.npmrc|\.lintstagedrc\.cjs|[^/]+\.config\.(?:js|mjs|cjs|ts|mts)|\.oxlintrc|tsconfig|\.github\/|\.husky\/|docker\/|infra\/|tools\/|scripts\/|rules\/|skills\/|context\/|\.env)/u;
+  /^(package\.json|package-lock\.json|\.npmrc|\.lintstagedrc\.cjs|[^/]+\.config\.(?:js|mjs|cjs|ts|mts)|\.oxlintrc|tsconfig|\.github\/|\.husky\/|\.nvmrc$|docker\/|infra\/|tools\/|scripts\/|rules\/|skills\/|context\/|\.env)/u;
 
 /**
  * Markdown never feeds a compiler, a test or a bundle, so a documentation edit
@@ -262,8 +262,20 @@ const IMAGE_SMOKE = {
   dockerfile: 'apps/claw-convert-worker/Dockerfile',
 };
 
-/** Production Dockerfiles the CI image job builds and scans: the changed ones, and one whose smoke run is due. */
-export function changedDockerfiles(files) {
+/**
+ * `npm run node:bump` changes the base image of every Dockerfile without touching one, so these two files select
+ * them all: each image has its own system and native packages, and the server would otherwise build it first.
+ */
+const NODE_RUNTIME = /^(?:\.nvmrc|docker\/node-runtime\.yml)$/u;
+
+/**
+ * Production Dockerfiles the CI image job builds and scans: the changed ones, one whose smoke run is due, and
+ * every one after a Node version change.
+ */
+export function changedDockerfiles(changed) {
+  const files = changed.some((file) => NODE_RUNTIME.test(file))
+    ? [...changed, ...gitPaths(['ls-files'])]
+    : changed;
   const smoke = files.some((file) => IMAGE_SMOKE.code.test(file)) ? [IMAGE_SMOKE.dockerfile] : [];
   return [...new Set([...files.filter((file) => PRODUCTION_DOCKERFILE.test(file)), ...smoke])]
     .filter((file) => existsSync(repoPath(file)))

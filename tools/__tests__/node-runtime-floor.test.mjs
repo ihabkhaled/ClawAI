@@ -11,6 +11,7 @@ import {
   driftProblems,
   ENGINES_RANGE,
   FLOORS,
+  isRuntimeFile,
   meetsFloor,
   namesOwnVersion,
   newerSecurityReleases,
@@ -137,6 +138,57 @@ test('a hand-written version and a service without extends are both found', () =
     servicesWithoutRuntime(compose, () => true),
     ['forgotten'],
   );
+});
+
+test('a version manager naming a release is found, and reading .nvmrc is not', () => {
+  for (const line of [
+    'nvm install 24',
+    'nvm use v26.15.1',
+    'nvm alias default 24',
+    'nvm install --lts',
+    'fnm use 24',
+    'volta install node@24',
+    'curl -fsSL https://deb.nodesource.com/setup_24.x | bash -',
+  ]) {
+    assert.equal(namesOwnVersion(line), true, line);
+  }
+  for (const line of [
+    'nvm install',
+    'nvm use',
+    'nvm install "$(cat .nvmrc)"',
+    'fnm use --install-if-missing',
+  ]) {
+    assert.equal(namesOwnVersion(line), false, line);
+  }
+});
+
+test('the version guard reads scripts and config everywhere, not docs, tests or product code', () => {
+  for (const file of [
+    'install.sh',
+    'claw.sh',
+    'install.ps1',
+    'package.json',
+    'apps/claw-convert-worker/scripts/smoke.mjs',
+    'agent-cli/scripts/release.sh',
+    'netlify.toml',
+    'deploy/stack.yml',
+    'Makefile',
+  ]) {
+    assert.equal(isRuntimeFile(file), true, file);
+  }
+  for (const file of [
+    'README.md',
+    'docs/08-runtime-devops/docker-guide.md',
+    'docs/13-adr/example.yml',
+    'tools/__tests__/ci-parity.test.mjs',
+    'apps/claw-security-watchdog/src/watchers/container/__tests__/false-positives.spec.ts',
+    'apps/claw-frontend/e2e/node.spec.ts',
+    'apps/claw-security-watchdog/src/constants/images.constants.ts',
+    'package-lock.json',
+    '.ai/inventory.json',
+  ]) {
+    assert.equal(isRuntimeFile(file), false, file);
+  }
 });
 
 test('only newer security releases of the pinned major are reported', () => {

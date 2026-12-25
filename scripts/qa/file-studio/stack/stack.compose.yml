@@ -104,7 +104,7 @@ services:
 
   # Real clamd with the signatures the image ships, and the scan limits production mounts. No updates are fetched.
   clamav:
-    image: clamav/clamav-debian:1.5.5@sha256:5d5e5c417136d53eb326985c8cb7b39427e8cd70f1d8d1ab039622d80322e7cf
+    image: clamav/clamav-debian:1.5.5@sha256:cae7b04f62d66416f2355847b4b300df1d6c18244a15cc6ec1733665eafac9a4
     container_name: fstudio-clamav
     restart: unless-stopped
     environment:

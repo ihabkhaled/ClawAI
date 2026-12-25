@@ -47,6 +47,9 @@ npm run progress:board -- board.json --watch --every 30 --out PROGRESS.md
 
 ## 3. Send it
 
+Every status update about work with two or more parts **opens with the board**, asked or not, in every window
+([rules/79](../rules/79-every-progress-answer-shows-the-board.md) item 1). Words come after it.
+
 Paste the output in a `text` block, then at most 5 short lines in English: finished, blocked, his decision.
 
     14 of 36 finished, 22 left. Not combined or released yet.

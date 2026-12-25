@@ -161,7 +161,7 @@ Decision and numbers: [ADR-259](../13-adr/adr-259-highlight-upload-is-checked-in
 | Item      | Value                                                                                                                                   |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | Container | `claw-highlight-clamav`, service `highlight-clamav`, in `docker/docker-compose.prod.services.yml` (dev: profile `highlight-scan`)       |
-| Image     | `clamav/clamav-debian:1.5.5@sha256:5d5e5c417136d53eb326985c8cb7b39427e8cd70f1d8d1ab039622d80322e7cf` (version and digest move together) |
+| Image     | `clamav/clamav-debian:1.5.5@sha256:cae7b04f62d66416f2355847b4b300df1d6c18244a15cc6ec1733665eafac9a4` (version and digest move together) |
 | Runs as   | uid 1000, read-only root, `cap_drop: ALL`, `no-new-privileges`, 2 CPUs, 3 GiB no swap, 128 processes, no port, no `.env`                |
 | Config    | `infra/clamav/{clamd.conf,freshclam.conf,entrypoint.sh}` mounted as a directory; LF only (`.gitattributes`)                             |
 | Volume    | `highlight-clamav-data` at `/var/lib/clamav`: signatures and the `scratch` folder (emptied at each start)                               |
@@ -187,6 +187,9 @@ longer than the old 10 min `MaxScanTime`.
 
 The worker logs one line when a check ends, with the upload id only (no file name, no signature):
 `upload check <id>: passed` or `upload check <id>: refused (<HIGHLIGHT_ code>)`. A retry logs nothing there.
+
+The digest was repinned on 2026-12-24 (upstream rebuilt `1.5.5`); see
+[runbook-clamav-unreachable](runbook-clamav-unreachable.md) for what was proven before the repin.
 
 ### Deploy order for the scanner
 

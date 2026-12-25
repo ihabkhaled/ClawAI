@@ -210,20 +210,111 @@ results or miss duplicates. Every compose file, the restore scripts and the QA s
 a newer Debian is a separate, planned change: dump and restore, or `REINDEX` every database and then
 `ALTER DATABASE <name> REFRESH COLLATION VERSION`.
 
-### Steps for every update
+### Update one store with the script
 
-1. Take a backup and prove it restores into a throwaway container ([runbook-backups.md](runbook-backups.md)).
-2. Choose a quiet window and update one service at a time, from the repository root:
-   `docker compose --env-file .env -p claw -f docker/docker-compose.prod.databases.yml pull <service>`, then
-   `... up -d --no-deps <service>`.
-3. Check the version, the health check and the logs of the services that use it before the next one.
+Before 2026-12-24 this was a manual `pull` and `up -d --no-deps`, with no checks and no way back. That loses the whole
+RabbitMQ broker (see below), so use `scripts/ops/update-datastore.sh`. It takes one compose service at a time:
+`pg-<name>`, `mongodb`, `mongo-security-watchdog`, `redis` or `rabbitmq`. It is a dry run unless `--apply` is given.
 
-| Store      | Newest of the same line | What the update needs                                                                                                                                                         |
-| ---------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PostgreSQL | 16.16 (`pg16-bookworm`) | Services `pg-*`. Same major, no dump and restore. Then in each database compare `pg_extension.extversion` for `vector` with the image's, and `ALTER EXTENSION vector UPDATE`. |
-| MongoDB    | 7.0.50                  | Services `mongodb` and `mongo-security-watchdog`. Pin `mongo:7.0.50` or pull `mongo:7`. Same feature compatibility version. One node each, so a short outage.                 |
-| Redis      | 7.4.12                  | Service `redis`. The data volume carries over. Clients reconnect; live streams are interrupted.                                                                               |
-| RabbitMQ   | 3.13.7 (last 3.x)       | No patch left on 3.x. The move to 4.x is its own change: see below.                                                                                                           |
+1. Prove the latest backup restores into a throwaway container ([runbook-backups.md](runbook-backups.md)). The script
+   cannot do this: the private key is not on the server.
+2. Choose a quiet window. On the server, from the repository root:
+
+```bash
+sudo bash scripts/ops/update-datastore.sh pg-chat                    # dry run: versions, backup, definition drift
+sudo bash scripts/backup/claw-backup.sh --no-prune                   # must end GOOD
+sudo bash scripts/ops/update-datastore.sh pg-chat --apply
+sudo bash scripts/ops/update-datastore.sh pg-chat --extensions       # PostgreSQL only; lists what would change
+sudo bash scripts/ops/update-datastore.sh pg-chat --extensions --apply
+```
+
+3. Read the logs of the services that use the store before the next one.
+
+**What `--apply` does.** Checks the backup, pulls, keeps the old image as `claw-previous/<service>`, records what the
+store holds, stops the container (120 s allowed), makes the new one, starts it only when it has the same volume, waits for
+its health check and compares:
+
+| Store      | Stops with an error when                                                                                        |
+| ---------- | --------------------------------------------------------------------------------------------------------------- |
+| PostgreSQL | a database, table or sequence is gone or smaller, an index is invalid, or a collation version no longer matches |
+| MongoDB    | a collection or index is gone, a collection became empty, or the feature compatibility version changed          |
+| Redis      | the database became empty                                                                                       |
+| RabbitMQ   | a vhost, durable queue, user or feature flag is gone                                                            |
+
+Every store also has to use the same volume and networks as before. Other differences (a queue that was consumed,
+expired keys) are printed as `note`.
+
+**It refuses, and changes nothing (exit 3), when:** there is no good backup of that container younger than 120 minutes
+(`--max-backup-age`), its time lies in the future, or a PostgreSQL database was made after it; the new image is another major line (PostgreSQL: major; others: major.minor) or older; a
+PostgreSQL image is built for another Debian release; Redis has no persistence; the compose file names another volume than
+the container uses; an index is already invalid or a collation already differs; a PostgreSQL database has a name with
+characters other than letters, digits, `_` and `-` (it is never skipped: comparing its rows is the proof).
+
+**It never runs beside a deploy or a backup** (exit 75): it holds their locks until it ends, so a deploy that starts meanwhile
+waits.
+
+**When it is cut short.** If the new container cannot be made, or the SSH session closes between the stop and the start, the
+old container is started again. A run that ended before its checks passed stays recorded as open: the next `--apply` compares
+the data again and does not say "nothing to do".
+
+**Recreating also applies the current definition** of the compose file. The dry run prints a `NOTE` when the running
+container was made from an older one: read what differs before `--apply`.
+
+### The way back
+
+```bash
+sudo bash scripts/ops/update-datastore.sh <service> --rollback            # dry run
+sudo bash scripts/ops/update-datastore.sh <service> --rollback --apply
+```
+
+It works when the store is down too. The next `--apply` moves forward again. A later `claw.sh db:up` also uses the
+compose tag, so it moves a rolled-back container forward.
+
+| Store      | Way back                                                                                                                                                       |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PostgreSQL | old image, same volume. **Closed once `--extensions --apply` ran** and the old image has an older `vector`: then restore from the backup                       |
+| MongoDB    | old image, same volume (same feature compatibility version)                                                                                                    |
+| Redis      | old image, same volume                                                                                                                                         |
+| RabbitMQ   | the older patch **cannot read** what the newer one wrote and crash-loops. The script puts back the data copy it took before the update; anything newer is lost |
+
+After a RabbitMQ `--rollback` the broker is compared with what it held before the update. When the copy is older than
+`--max-backup-age` the way back is refused, because everything newer would be lost; the message names the value that accepts
+that. The newest data is copied first, under a new name each time, so a second try never replaces it.
+
+The RabbitMQ copy is `/var/lib/claw-datastore-update/rabbitmq.data.tar` (root only, holds password hashes). Delete it
+and every `rabbitmq.data.tar.before-rollback.*` once the update is accepted.
+
+**RabbitMQ node name.** A node is named after the container's host name, which the compose file does not set. A plain
+recreate gets a new name and starts an **empty broker**; the old data stays on the volume, unused. The script carries
+the old host name over. Never recreate `claw-rabbitmq` by hand without it.
+
+### What was rehearsed
+
+2026-12-24, on throwaway containers with made-up data, built from the production compose definitions: an old patch of
+each line to the newest one and back, on the same volume.
+
+| Store      | Rehearsed        | Unavailable to a client | Until healthy | Note                                                                      |
+| ---------- | ---------------- | ----------------------- | ------------- | ------------------------------------------------------------------------- |
+| PostgreSQL | 16.3 to 16.16    | about 2 s               | about 13 s    | same Debian, same collation; index, text and vector results identical     |
+| MongoDB    | 7.0.14 to 7.0.50 | 5 to 10 s               | about 14 s    | feature compatibility stays 7.0                                           |
+| Redis      | 7.4.0 to 7.4.12  | about 2 s               | about 13 s    | non-persistent messages in flight are lost, as at any restart             |
+| RabbitMQ   | 3.13.1 to 3.13.7 | about 45 s              | about 45 s    | persistent messages kept; a non-persistent message is lost at any restart |
+
+2026-12-25, after a second review changed the script: Redis (7.4.0 to 7.4.12) and RabbitMQ (3.13.1 to 3.13.7) went forward and
+back again, a compose file with another volume was refused, and a run killed after the stop started the old broker again.
+PostgreSQL and MongoDB were not run again with the changed script; its tests cover them with a stand-in for docker.
+
+The sample data was small (under a million rows). Larger stores take longer to stop and start, and services need a few
+seconds more to reconnect.
+
+### What each store needs afterwards
+
+- **PostgreSQL.** The image can ship a newer `vector` than the databases use. The old version keeps working with the new
+  image until `--extensions --apply` runs. Read the [16.x release notes](https://www.postgresql.org/docs/16/release.html)
+  between the two versions for indexes to rebuild: the notes of 16.15 and 16.16 name `pg_trgm` GiST, `btree_gist`,
+  `ltree` and unbounded `bpchar` indexes (ClawAI's migrations create none), and GIN indexes if corruption is suspected.
+- **MongoDB, Redis.** Nothing.
+- **RabbitMQ.** Nothing on 3.x. 3.13.7 is its last patch; the move to 4.x is its own change.
 
 ### RabbitMQ 3.13 to 4.x
 
@@ -231,7 +322,8 @@ a newer Debian is a separate, planned change: dump and restore, or `REINDEX` eve
 2. `rabbitmqctl enable_feature_flag all` on the running 3.13 and confirm with `rabbitmqctl list_feature_flags`.
 3. Restore a copy into a throwaway broker on the target version and run our publishers and consumers against it. 4.x removes
    classic queue mirroring and restricts transient non-exclusive queues.
-4. Change the tag in the compose files, then follow the steps above. Downgrade is not supported: the way back is the backup.
+4. Change the tag in the compose files and recreate the broker under its old host name. The script refuses another line, so
+   this hop needs its own plan. Downgrade is not supported: the way back is a copy of the data folder or the backup.
 
 Firecrawl's own Redis, RabbitMQ and PostgreSQL are in the **services** file, so a broad deploy does recreate them
 ([runbook-node-runtime-floor.md](runbook-node-runtime-floor.md) covers Firecrawl's images).

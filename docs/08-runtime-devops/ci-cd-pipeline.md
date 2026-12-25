@@ -88,6 +88,13 @@ comparison base selects every workspace.
 The conversion worker's image is also built when `apps/claw-convert-worker` or `packages/shared-convert` changes, and
 the job then runs every engine inside it with the production limits (`scripts/qa/convert-worker-smoke.sh`).
 
+A change of `.nvmrc` or `docker/node-runtime.yml` selects **every** production Dockerfile (27 on 2026-12-24), because
+`npm run node:bump` changes the base image of all of them without touching one. All of them, not a sample: each image
+installs its own system packages and native modules and is scanned on its own. The jobs run side by side and the
+recorded ones took about 1.5 to 3.5 minutes each; a version change is rare. `Dockerfile.dev` images are not built. Each job ends after 45 minutes at the latest, so a build
+that hangs cannot hold every later push. If GitHub cancels a run because a newer push arrived, that push does not select
+these images again: wait for the run, as [rules/77](../../rules/77-work-lands-in-small-slices.md) item 7 says.
+
 `image-scan` runs once per changed production Dockerfile. Every image is built from the repository root,
 except `tools/healing/Dockerfile`: it is built from the coding agent submodule, which the job fetches first, and it
 carries no `npm`, like the service images ([ADR-246](../13-adr/adr-246-production-images-install-from-the-lockfile.md)).
@@ -288,9 +295,11 @@ production `.env` manifest, health): the whole list is
 ## Node.js version and security floor (ADR-330, ADR-196)
 
 `tools/__tests__/node-runtime-floor.test.mjs` runs with the tools tests. It fails when a tracked Dockerfile, compose file,
-workflow or script names its own Node version, when a compose service builds a Node image without the `node-runtime`
+workflow, script or config file names its own Node version (`nvm install <number>` included; documentation, tests and
+`src/` are not read), when a compose service builds a Node image without the `node-runtime`
 `extends`, when a node stage has no guard, when `engines` differs from the generated range, or when the production build
-drops `--pull`. A new service is covered without editing the test. CI's image scan passes
+drops `--pull`. A new service is covered without editing the test. A version change builds and scans every production
+image (above), and CI's image scan passes
 `--build-arg NODE_VERSION=$(cat .nvmrc)`, and the weekly `security-scan.yml` run fails when a newer security release of the
 same major exists.
 

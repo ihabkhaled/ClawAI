@@ -118,6 +118,11 @@ report "clean" in production, and a service that held bytes of its own had no wa
   (`UNEXPECTED`, refused). Not done: a future streaming endpoint must lift `CLAMAV_SCAN_SOCKET_TIMEOUT_MS` (30 s of silence)
   for its long scans.
 
+## Addendum 2026-12-24: the scanner digest moved
+
+Upstream rebuilt the `1.5.5` tag. `clamav` and `highlight-clamav` are now pinned to `1.5.5@sha256:cae7b04f62d6...`; the
+digest in Consequences above is the one of 2026-12-03. Version, configuration and behaviour are unchanged.
+
 ## Addendum 2026-12-03 (Track F2): what a stored or shared file may do once it is scanned
 
 An audit found four things the scan does not cover, all fixed in file-service, the chat-service public share route and the
