@@ -3,6 +3,21 @@ import { registryLabel as row } from '@/utilities/registry-setting-label.utility
 
 /** The name of each settings area in the admin menu, by scope (a key of REGISTRY_SETTINGS_API_BASES). A guard test fails until a new scope has one. */
 export const REGISTRY_SETTING_SCOPE_TRANSLATIONS: RegistrySettingLabelDictionary = {
+  connector: row(
+    'AI connectors',
+    'موصلات الذكاء الاصطناعي',
+    'KI-Connectoren',
+    'Conectores de IA',
+    'اتصال‌های هوش مصنوعی',
+    'Connecteurs IA',
+    'AI कनेक्टर',
+    'Connettori IA',
+    'AI コネクタ',
+    'Conectores de IA',
+    'ИИ-коннекторы',
+    'ตัวเชื่อมต่อ AI',
+    'AI 连接器',
+  ),
   auth: row(
     'Accounts and sign-in',
     'الحسابات وتسجيل الدخول',

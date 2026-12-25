@@ -205,12 +205,14 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-connector-service",
-      "endpointCount": 33,
+      "endpointCount": 34,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
         "@claw/shared-entitlements",
         "@claw/shared-rabbitmq",
+        "@claw/shared-settings",
+        "@claw/shared-settings-nest",
         "@claw/shared-types",
         "@claw/shared-utilities"
       ],
@@ -224,9 +226,11 @@
         "ConnectorModel",
         "ConnectorModelEvent",
         "ConnectorProviderDefinition",
-        "ModelSyncRun"
+        "ModelSyncRun",
+        "TunableSetting",
+        "TunableSettingHistory"
       ],
-      "testFiles": 86,
+      "testFiles": 87,
       "testRunner": "vitest"
     },
     {

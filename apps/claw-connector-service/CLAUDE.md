@@ -447,3 +447,9 @@ A sync writes one statement per model in one transaction. The Prisma transaction
 `GET /internal/connectors/models-snapshot?view=capability|media|audio|exposed|highlight` answers only what that
 caller reads (`SNAPSHOT_VIEWS`); no view, or an unknown one, answers everything, so services roll in any order.
 A new field a caller reads goes into its view in the same change. A cut Ollama catalogue is logged as a warning.
+
+## Settings registry
+
+`modules/tunable-settings` (rule 76, ADR-300), API `/api/v1/connectors/admin/tunable-settings`, admin page
+`/admin/settings/connector`. `connector.ollamaCatalogMaxModels` (250, 50 to 3000) is the most models an Ollama sync keeps;
+what is left out is logged as a warning. `GET /api/v1/metrics` serves the registry's counters inside the network.

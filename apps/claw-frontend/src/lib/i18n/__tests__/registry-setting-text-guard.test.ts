@@ -78,6 +78,7 @@ const SCOPES: readonly ScopeRow[] = [
     ],
   },
   { scope: 'chat', service: 'claw-chat-service', files: ['chat.settings.ts'] },
+  { scope: 'connector', service: 'claw-connector-service', files: ['connector.settings.ts'] },
   { scope: 'threads', service: 'claw-threads-service', files: ['threads.settings.ts'] },
   {
     scope: 'thread-generation',

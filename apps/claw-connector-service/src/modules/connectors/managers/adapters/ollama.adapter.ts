@@ -18,7 +18,6 @@ import { resolveOllamaCloudModelMetadata } from '../../constants/ollama-cloud-mo
 import {
   OLLAMA_CATALOG_CLOUD_URL,
   OLLAMA_CATALOG_LIBRARY_LINK_REGEX,
-  OLLAMA_CATALOG_MAX_MODELS,
   OLLAMA_CATALOG_POPULAR_URL,
   OLLAMA_CATALOG_USER_AGENT,
   OLLAMA_CLOUD_API_BASE_URL,
@@ -30,6 +29,7 @@ import {
   OLLAMA_SHOW_SYNC_BUDGET_MS,
   OLLAMA_SHOW_TIMEOUT_MS,
 } from '../../constants/ollama.constants';
+import { connectorSettingsRegistry } from '../../../tunable-settings/settings/connector.settings';
 import { mapWithConcurrency } from '../../utilities/bounded-concurrency.utility';
 import {
   ollamaVisionFields,
@@ -110,7 +110,9 @@ export class OllamaAdapter implements ProviderAdapter {
       config.apiKey,
       await this.fetchCloudModels(baseUrl, config.apiKey),
     );
-    const publicModels = await this.fetchPublicCatalog(cloudModels);
+    const maxModels =
+      config.catalogMaxModels ?? connectorSettingsRegistry.settings.ollamaCatalogMaxModels.default;
+    const publicModels = await this.fetchPublicCatalog(cloudModels, maxModels);
 
     const merged: NormalizedModel[] = [];
     const seenKeys = new Set<string>();
@@ -124,12 +126,12 @@ export class OllamaAdapter implements ProviderAdapter {
     this.logger.log(
       `syncModels: cloud=${String(cloudModels.length)} public=${String(publicModels.length)} total=${String(merged.length)}`,
     );
-    if (merged.length > OLLAMA_CATALOG_MAX_MODELS) {
+    if (merged.length > maxModels) {
       this.logger.warn(
-        `syncModels: catalogue cut, keeping ${String(OLLAMA_CATALOG_MAX_MODELS)} of ${String(merged.length)} models`,
+        `syncModels: ${String(merged.length - maxModels)} of ${String(merged.length)} models left out, the limit is ${String(maxModels)} (setting connector.ollamaCatalogMaxModels)`,
       );
     }
-    return merged.slice(0, OLLAMA_CATALOG_MAX_MODELS);
+    return merged.slice(0, maxModels);
   }
 
   private async fetchCloudModels(baseUrl: string, apiKey: string): Promise<NormalizedModel[]> {
@@ -486,7 +488,10 @@ export class OllamaAdapter implements ProviderAdapter {
     }
   }
 
-  private async fetchPublicCatalog(cloudModels: NormalizedModel[]): Promise<NormalizedModel[]> {
+  private async fetchPublicCatalog(
+    cloudModels: NormalizedModel[],
+    maxModels: number,
+  ): Promise<NormalizedModel[]> {
     const [cloudSlugs, popularSlugs] = await Promise.all([
       this.fetchSlugs(OLLAMA_CATALOG_CLOUD_URL),
       this.fetchSlugs(OLLAMA_CATALOG_POPULAR_URL),
@@ -497,16 +502,16 @@ export class OllamaAdapter implements ProviderAdapter {
     const taggedModelsBySlug = this.groupModelsBySlug(cloudModels);
 
     for (const slug of [...popularSlugs, ...cloudSlugs]) {
-      if (models.length >= OLLAMA_CATALOG_MAX_MODELS) {
+      if (models.length >= maxModels) {
         this.logger.warn(
-          `fetchPublicCatalog: cut at ${String(OLLAMA_CATALOG_MAX_MODELS)} models, the rest of the listing is not read`,
+          `fetchPublicCatalog: stopped at ${String(maxModels)} models, the rest of the listing is left out (setting connector.ollamaCatalogMaxModels)`,
         );
         break;
       }
 
       const taggedModels = taggedModelsBySlug.get(slug) ?? [];
       for (const model of taggedModels) {
-        if (models.length >= OLLAMA_CATALOG_MAX_MODELS) {
+        if (models.length >= maxModels) {
           break;
         }
         if (!seenKeys.has(model.modelKey)) {
@@ -519,7 +524,7 @@ export class OllamaAdapter implements ProviderAdapter {
     this.logger.log(
       `fetchPublicCatalog: cloud=${String(cloudSlugs.length)} popular=${String(popularSlugs.length)} merged=${String(models.length)}`,
     );
-    return models.slice(0, OLLAMA_CATALOG_MAX_MODELS);
+    return models.slice(0, maxModels);
   }
 
   private groupModelsBySlug(models: NormalizedModel[]): Map<string, NormalizedModel[]> {

@@ -100,7 +100,9 @@
       "ConnectorModel",
       "ConnectorModelEvent",
       "ConnectorProviderDefinition",
-      "ModelSyncRun"
+      "ModelSyncRun",
+      "TunableSetting",
+      "TunableSettingHistory"
     ],
     "claw-file-generation-service": [
       "FileGeneration",

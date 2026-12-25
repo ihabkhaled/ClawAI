@@ -1,5 +1,6 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import type { ModelBehaviorProbeResult } from '@claw/shared-types';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { getConnectorPreset, resolvePresetBaseUrl } from '@claw/shared-utilities';
 import {
   type Connector,
@@ -24,6 +25,7 @@ import { parseGatewayHeaders } from '../utilities/gateway-headers.utility';
 import { getAdapter } from './adapters/adapter-factory';
 import { OpenAICompatibleAdapter } from './adapters/openai-compatible.adapter';
 import { ProviderDefinitionsService } from '../services/provider-definitions.service';
+import { connectorSettingsRegistry } from '../../tunable-settings/settings/connector.settings';
 import { chatBaseUrlWithPrefix } from '../utilities/chat-path.utility';
 import { withCustomAuthHeader } from '../utilities/provider-auth-header.utility';
 import {
@@ -49,6 +51,7 @@ export class ConnectorsManager {
     private readonly syncRunsRepository: SyncRunsRepository,
     @Optional() private readonly providerDefinitionsService?: ProviderDefinitionsService,
     @Optional() private readonly modelEventsRepository?: ModelEventsRepository,
+    @Optional() private readonly settings?: CachedSettingsReader,
   ) {}
 
   /**
@@ -127,7 +130,15 @@ export class ConnectorsManager {
       this.logger.debug('syncModels: fetching models from provider');
       const existingModels = await this.connectorModelsRepository.findByConnectorId(connector.id);
       const existingKeys = new Set(existingModels.map((model) => model.modelKey));
-      const models = withKnownContextWindows(connector.provider, await adapter.syncModels(config));
+      const models = withKnownContextWindows(
+        connector.provider,
+        await adapter.syncModels({
+          ...config,
+          catalogMaxModels: this.settings?.get(
+            connectorSettingsRegistry.settings.ollamaCatalogMaxModels,
+          ),
+        }),
+      );
       this.logger.debug(`syncModels: provider returned ${String(models.length)} models`);
       const nextKeys = new Set(models.map((model) => model.modelKey));
 

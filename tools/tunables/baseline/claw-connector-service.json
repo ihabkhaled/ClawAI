@@ -27,7 +27,6 @@
     "apps/claw-connector-service/src/modules/connectors/constants/ollama-tool-probe.constants.ts::OLLAMA_TOOL_PROBE_TTL_MS": "604800000",
     "apps/claw-connector-service/src/modules/connectors/constants/ollama.constants.ts::OLLAMA_CAPABILITY_MAX_CHARS": "40",
     "apps/claw-connector-service/src/modules/connectors/constants/ollama.constants.ts::OLLAMA_CAPABILITY_MAX_ITEMS": "32",
-    "apps/claw-connector-service/src/modules/connectors/constants/ollama.constants.ts::OLLAMA_CATALOG_MAX_MODELS": "250",
     "apps/claw-connector-service/src/modules/connectors/constants/ollama.constants.ts::OLLAMA_SHOW_CACHE_TTL_MS": "86400000",
     "apps/claw-connector-service/src/modules/connectors/constants/ollama.constants.ts::OLLAMA_SHOW_CONCURRENCY": "4",
     "apps/claw-connector-service/src/modules/connectors/constants/ollama.constants.ts::OLLAMA_SHOW_FAILURE_RETRY_MS": "3600000",

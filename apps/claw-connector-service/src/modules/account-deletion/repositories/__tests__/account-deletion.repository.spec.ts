@@ -5,8 +5,19 @@ function build(created = 1, updated = 2) {
     .fn()
     .mockResolvedValueOnce({ count: created })
     .mockResolvedValueOnce({ count: updated });
-  const prisma = { connectorProviderDefinition: { updateMany } };
-  return { updateMany, repository: new AccountDeletionRepository(prisma as never) };
+  const history = vi.fn().mockResolvedValue({ count: 0 });
+  const setting = vi.fn().mockResolvedValue({ count: 0 });
+  const prisma = {
+    connectorProviderDefinition: { updateMany },
+    tunableSettingHistory: { updateMany: history },
+    tunableSetting: { updateMany: setting },
+  };
+  return {
+    updateMany,
+    history,
+    setting,
+    repository: new AccountDeletionRepository(prisma as never),
+  };
 }
 
 describe('Connector AccountDeletionRepository', () => {
@@ -29,6 +40,21 @@ describe('Connector AccountDeletionRepository', () => {
     const { repository } = build(0, 0);
 
     await expect(repository.detachProviderDefinitionAuthor('user-1')).resolves.toBe(0);
+  });
+
+  it('takes the deleted admin off the settings and their history', async () => {
+    const { repository, history, setting } = build();
+
+    await repository.detachProviderDefinitionAuthor('user-1');
+
+    expect(history).toHaveBeenCalledWith({
+      where: { actorUserId: 'user-1' },
+      data: { actorUserId: null },
+    });
+    expect(setting).toHaveBeenCalledWith({
+      where: { updatedByUserId: 'user-1' },
+      data: { updatedByUserId: null },
+    });
   });
 
   it('propagates a database failure', async () => {

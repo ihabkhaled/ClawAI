@@ -3,6 +3,21 @@ import { registryLabel as row } from '@/utilities/registry-setting-label.utility
 
 /** Unit words the server registries use, keyed by the server's English text. A new unit adds one row here (a guard test fails until it does). */
 export const REGISTRY_SETTING_UNIT_TRANSLATIONS: RegistrySettingLabelDictionary = {
+  models: row(
+    'models',
+    'نماذج',
+    'Modelle',
+    'modelos',
+    'مدل',
+    'modèles',
+    'मॉडल',
+    'modelli',
+    'モデル',
+    'modelos',
+    'моделей',
+    'โมเดล',
+    '个模型',
+  ),
   ms: row(
     'ms',
     'مللي ثانية',

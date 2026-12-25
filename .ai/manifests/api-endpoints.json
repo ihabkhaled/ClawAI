@@ -2315,6 +2315,11 @@
         "method": "GET",
         "route": "/internal/connectors/public-catalog",
         "source": "apps/claw-connector-service/src/modules/connectors/controllers/public-model-catalog.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/metrics",
+        "source": "apps/claw-connector-service/src/modules/metrics/controllers/metrics.controller.ts"
       }
     ],
     "claw-file-generation-service": [
@@ -6533,5 +6538,5 @@
     ]
   },
   "generated": true,
-  "total": 1297
+  "total": 1298
 }

@@ -8,6 +8,7 @@ import { CHAT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat
 import { CHAT_DEEP_RESEARCH_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat-deep-research';
 import { CHAT_LINK_FILES_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat-link-files';
 import { CHAT_PLATFORM_CONNECT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat-platform-connect';
+import { CONNECTOR_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/connector';
 import { CONVERT_COMPOSE_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/convert-compose';
 import { CONVERT_OCR_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/convert-ocr';
 import { CONVERT_VIDEO_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/convert-video';
@@ -58,6 +59,7 @@ export const REGISTRY_SETTING_TEXT: RegistrySettingTextDictionary = {
   ...PAYMENT_SETTING_TEXT,
   ...ROUTING_SETTING_TEXT,
   ...CHAT_SETTING_TEXT,
+  ...CONNECTOR_SETTING_TEXT,
   ...CHAT_DEEP_RESEARCH_SETTING_TEXT,
   ...CHAT_LINK_FILES_SETTING_TEXT,
   ...CHAT_PLATFORM_CONNECT_SETTING_TEXT,

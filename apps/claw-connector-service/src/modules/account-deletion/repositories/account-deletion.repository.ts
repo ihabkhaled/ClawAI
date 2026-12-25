@@ -21,6 +21,15 @@ export class AccountDeletionRepository {
       where: { updatedBy: userId },
       data: { updatedBy: null },
     });
+    // The settings history keeps the change and loses the person; no foreign key does it for us.
+    await this.prisma.tunableSettingHistory.updateMany({
+      where: { actorUserId: userId },
+      data: { actorUserId: null },
+    });
+    await this.prisma.tunableSetting.updateMany({
+      where: { updatedByUserId: userId },
+      data: { updatedByUserId: null },
+    });
     return created.count + updated.count;
   }
 }

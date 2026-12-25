@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { TunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { ConnectorsController } from './controllers/connectors.controller';
 import { ConnectorsInternalController } from './controllers/connectors-internal.controller';
 import { PublicModelCatalogController } from './controllers/public-model-catalog.controller';
@@ -26,6 +27,7 @@ import { ModelVisibilityService } from './services/model-visibility.service';
 import { RoutingVisibilityManager } from './managers/routing-visibility.manager';
 
 @Module({
+  imports: [TunableSettingsModule],
   controllers: [
     ProviderDefinitionsController,
     ConnectorsController,

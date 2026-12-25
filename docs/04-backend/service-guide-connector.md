@@ -518,3 +518,9 @@ idempotent, and a failure throws so the broker retries and then dead-letters.
 - `context_length: 0` means "not published". Before this change it failed the check and the model was silently dropped.
 - They arrive because the preset asks for `?output_modalities=all` (`packages/shared-utilities`). Without it OpenRouter lists text
   models only. That line landed after the kinds above on purpose: the other way round those models would arrive as chat models.
+
+## Ollama catalogue limit is a setting
+
+`connector.ollamaCatalogMaxModels` (default 250, 50 to 3000) is the most models one Ollama sync keeps.
+Models above it are left out and `syncModels` logs how many. Admins change it on `/admin/settings/connector`
+(API `/api/v1/connectors/admin/tunable-settings`, ADMIN only, audited, with history).

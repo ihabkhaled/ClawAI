@@ -29,7 +29,7 @@ lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (
 
 ## Findings
 
-Slow reads and row-by-row writes fixed. Open: the Ollama 250-model cap is logged but is not a setting and is not shown to the admin; price publishing is still per model.
+Slow reads and row-by-row writes fixed. The Ollama 250-model cap is now the admin setting connector.ollamaCatalogMaxModels (default 250, 50 to 3000; a changed value is used, tests); connector vitest 1099 passed after the erasure spec fix, registry and i18n frontend tests pass. Open: Prometheus does not scrape connector-service yet; price publishing is still per model.
 
 ## Open gaps
 

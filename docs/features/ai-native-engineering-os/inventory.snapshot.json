@@ -2342,6 +2342,11 @@
           "method": "GET",
           "route": "/internal/connectors/public-catalog",
           "source": "apps/claw-connector-service/src/modules/connectors/controllers/public-model-catalog.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/metrics",
+          "source": "apps/claw-connector-service/src/modules/metrics/controllers/metrics.controller.ts"
         }
       ],
       "claw-file-generation-service": [
@@ -14215,6 +14220,16 @@
             "confidence": "verified",
             "source": "apps/claw-connector-service/prisma/schema.prisma",
             "value": "ModelSyncRun"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-connector-service/prisma/schema.prisma",
+            "value": "TunableSetting"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-connector-service/prisma/schema.prisma",
+            "value": "TunableSettingHistory"
           }
         ],
         "provider": {
@@ -15842,7 +15857,7 @@
       },
       "claw-connector-service": {
         "runner": "vitest",
-        "testFiles": 86
+        "testFiles": 87
       },
       "claw-convert-worker": {
         "runner": "vitest",
@@ -16105,6 +16120,8 @@
           "@claw/shared-constants",
           "@claw/shared-entitlements",
           "@claw/shared-rabbitmq",
+          "@claw/shared-settings",
+          "@claw/shared-settings-nest",
           "@claw/shared-types",
           "@claw/shared-utilities"
         ],
@@ -16990,7 +17007,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 74,
-    "endpointCount": 1297,
+    "endpointCount": 1298,
     "envVarCount": 439,
     "eventCount": 200,
     "frontendRouteCount": 230,
@@ -17002,7 +17019,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5668,
+    "totalTestFiles": 5669,
     "workspaceCount": 36
   }
 }

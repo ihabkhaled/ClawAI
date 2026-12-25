@@ -3,6 +3,21 @@ import { registryLabel as row } from '@/utilities/registry-setting-label.utility
 
 /** Group headings the server registries use, keyed by the server's English text. A new group adds one row here (a guard test fails until it does). */
 export const REGISTRY_SETTING_GROUP_TRANSLATIONS: RegistrySettingLabelDictionary = {
+  'Model catalogue': row(
+    'Model catalogue',
+    'فهرس النماذج',
+    'Modellkatalog',
+    'Catálogo de modelos',
+    'کاتالوگ مدل‌ها',
+    'Catalogue des modèles',
+    'मॉडल कैटलॉग',
+    'Catalogo dei modelli',
+    'モデルカタログ',
+    'Catálogo de modelos',
+    'Каталог моделей',
+    'แค็ตตาล็อกโมเดล',
+    '模型目录',
+  ),
   Archives: row(
     'Archives',
     'الأرشيفات',

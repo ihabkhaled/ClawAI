@@ -28,6 +28,7 @@ export const REGISTRY_SETTINGS_API_BASES: Readonly<Record<string, string>> = {
   incident: '/incidents/admin/tunable-settings',
   media: '/admin/media/tunable-settings',
   agent: '/agent/admin/tunable-settings',
+  connector: '/connectors/admin/tunable-settings',
 };
 
 /** A scope is the first part of a setting key, a service name (`auth`). Same shape the server accepts. */

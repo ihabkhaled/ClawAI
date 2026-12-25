@@ -18,6 +18,7 @@ import { LoggingInterceptor } from './interceptors/logging.interceptor';
 
 import { HealthModule } from '../modules/health/health.module';
 import { ConnectorsModule } from '../modules/connectors/connectors.module';
+import { TunableSettingsModule } from '../modules/tunable-settings/tunable-settings.module';
 import { AccountDeletionModule } from '../modules/account-deletion/account-deletion.module';
 
 @Module({
@@ -68,6 +69,7 @@ import { AccountDeletionModule } from '../modules/account-deletion/account-delet
     HealthModule,
     ConnectorsModule,
     AccountDeletionModule,
+    TunableSettingsModule,
     EntitlementsModule.forRoot({
       authServiceUrl: AppConfig.get().AUTH_SERVICE_URL,
       interServiceToken: AppConfig.get().INTER_SERVICE_AUTH_TOKEN,

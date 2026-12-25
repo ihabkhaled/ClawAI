@@ -1,5 +1,6 @@
 import { type Mock, vi } from 'vitest';
 import { BusinessException } from '../../../common/errors';
+import { getAdapter } from '../managers/adapters/adapter-factory';
 import { ConnectorsManager } from '../managers/connectors.manager';
 import { type ConnectorsRepository } from '../repositories/connectors.repository';
 import { type ConnectorModelsRepository } from '../repositories/connector-models.repository';
@@ -177,6 +178,23 @@ describe('ConnectorsManager', () => {
   });
 
   describe('syncModels', () => {
+    it('hands the adapter the catalogue limit an admin set', async () => {
+      const adapterSync = vi.spyOn(getAdapter(ConnectorProvider.OPENAI), 'syncModels');
+      const limited = new ConnectorsManager(
+        connectorsRepo as unknown as ConnectorsRepository,
+        modelsRepo as unknown as ConnectorModelsRepository,
+        healthEventsRepo as unknown as HealthEventsRepository,
+        syncRunsRepo as unknown as SyncRunsRepository,
+        providerDefinitions as unknown as ProviderDefinitionsService,
+        undefined,
+        { get: () => 100 } as never,
+      );
+
+      await limited.syncModels(mockConnector);
+
+      expect(adapterSync).toHaveBeenCalledWith(expect.objectContaining({ catalogMaxModels: 100 }));
+    });
+
     it('should sync models and create sync run record', async () => {
       const result = await manager.syncModels(mockConnector);
 

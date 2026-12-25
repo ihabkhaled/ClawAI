@@ -137,7 +137,9 @@
         "ConnectorModel",
         "ConnectorModelEvent",
         "ConnectorProviderDefinition",
-        "ModelSyncRun"
+        "ModelSyncRun",
+        "TunableSetting",
+        "TunableSettingHistory"
       ],
       "service": "claw-connector-service"
     },

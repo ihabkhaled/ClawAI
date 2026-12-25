@@ -218,6 +218,14 @@
     },
     {
       "from": "claw-connector-service",
+      "to": "@claw/shared-settings"
+    },
+    {
+      "from": "claw-connector-service",
+      "to": "@claw/shared-settings-nest"
+    },
+    {
+      "from": "claw-connector-service",
       "to": "@claw/shared-types"
     },
     {
