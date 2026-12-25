@@ -53,19 +53,26 @@ describe('asking payment-service whether a subscription will go on', () => {
     ['one the gateway still collects for', { ...answer, gatewayRenews: true }],
     ['another user', { ...answer, userId: 'u-2' }],
     ['another subscription', { ...answer, subscriptionId: 'sub-2' }],
-    ['an older payment-service without the field', { ...answer, cancelAtPeriodEnd: undefined }],
-    ['an answer without the paid end', { ...answer, currentPeriodEnd: undefined }],
   ])('says nothing for %s', async (_name, data) => {
     reply(data);
 
     expect(await client.findTerm('sub-1', 'u-1')).toBeNull();
   });
 
+  it.each([
+    ['an older payment-service without the field', { ...answer, cancelAtPeriodEnd: undefined }],
+    ['an answer without the paid end', { ...answer, currentPeriodEnd: undefined }],
+  ])('counts %s as unanswered', async (_name, data) => {
+    reply(data);
+
+    await expect(client.findTerm('sub-1', 'u-1')).rejects.toThrow('unusable answer');
+  });
+
   it('says nothing when payment-service fails or cannot be reached', async () => {
     reply(answer, false);
-    expect(await client.findTerm('sub-1', 'u-1')).toBeNull();
+    await expect(client.findTerm('sub-1', 'u-1')).rejects.toThrow('unusable answer');
 
     request.mockRejectedValue(new Error('down'));
-    expect(await client.findTerm('sub-1', 'u-1')).toBeNull();
+    await expect(client.findTerm('sub-1', 'u-1')).rejects.toThrow('down');
   });
 });

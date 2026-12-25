@@ -915,6 +915,8 @@ model PriceChangeNotice {
   attempts          Int                     @default(1)
   failureCode       String?                 @map("failure_code")
   sentAt            DateTime?               @map("sent_at")
+  /// When the last try was claimed: the wait before a retry and the age of a stuck one start here.
+  attemptedAt       DateTime                @default(now()) @map("attempted_at")
   createdAt         DateTime                @default(now()) @map("created_at")
 
   @@unique([userId, newPriceVersionId])

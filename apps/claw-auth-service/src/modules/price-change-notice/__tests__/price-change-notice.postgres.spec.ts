@@ -29,6 +29,10 @@ function loadFreshClient(): { PrismaClient: typeof PrismaClient } {
   return load('../../../generated/prisma') as { PrismaClient: typeof PrismaClient };
 }
 
+const RULES = { maxAttempts: 3, retryBaseHours: 6, retryMaxHours: 24 };
+const AT = new Date('2027-01-01T00:00:00.000Z');
+const hours = (n: number): Date => new Date(AT.getTime() + n * 3_600_000);
+
 describe.skipIf(!URL)('price change notice claims, on a real PostgreSQL', () => {
   let prisma: PrismaClient;
   let repository: PriceChangeNoticeRepository;
@@ -58,7 +62,9 @@ describe.skipIf(!URL)('price change notice claims, on a real PostgreSQL', () => 
   it('gives one of ten parallel runs the right to send', async () => {
     const one = claim();
 
-    const ids = await Promise.all(Array.from({ length: 10 }, () => repository.claim(one, 3)));
+    const ids = await Promise.all(
+      Array.from({ length: 10 }, () => repository.claim(one, RULES, AT)),
+    );
 
     expect(ids.filter((id) => id !== null)).toHaveLength(1);
     expect(await prisma.priceChangeNotice.count({ where: { userId: one.userId } })).toBe(1);
@@ -66,33 +72,69 @@ describe.skipIf(!URL)('price change notice claims, on a real PostgreSQL', () => 
 
   it('never gives it again after a send, or while a run that died holds it', async () => {
     const sent = claim();
-    const id = await repository.claim(sent, 3);
-    expect(await repository.claim(sent, 3)).toBeNull();
+    const id = await repository.claim(sent, RULES, AT);
+    expect(await repository.claim(sent, RULES, AT)).toBeNull();
     await repository.markSent(id ?? '', new Date());
 
-    expect(await repository.claim(sent, 3)).toBeNull();
+    expect(await repository.claim(sent, RULES, AT)).toBeNull();
   });
 
   it('sends no second mail when the same price is published again for the same term', async () => {
     const first = claim();
-    await repository.claim(first, 3);
+    await repository.claim(first, RULES, AT);
 
-    expect(await repository.claim({ ...first, newPriceVersionId: 'v-shares' }, 3)).toBeNull();
+    expect(
+      await repository.claim({ ...first, newPriceVersionId: 'v-shares' }, RULES, AT),
+    ).toBeNull();
   });
 
-  it('retries a refused send up to the limit, once per parallel round', async () => {
+  it('retries a refused send only after the wait, once per parallel round, up to the limit', async () => {
     const one = claim();
-    const id = (await repository.claim(one, 2)) ?? '';
+    const two = { ...RULES, maxAttempts: 2 };
+    const id = (await repository.claim(one, two, AT)) ?? '';
     await repository.markFailed(id, 'Error');
 
-    const retries = await Promise.all([repository.claim(one, 2), repository.claim(one, 2)]);
+    expect(await repository.claim(one, two, hours(5))).toBeNull();
+    const retries = await Promise.all([
+      repository.claim(one, two, hours(6)),
+      repository.claim(one, two, hours(6)),
+    ]);
     expect(retries.filter((value) => value !== null)).toEqual([id]);
     await repository.markFailed(id, 'Error');
 
-    expect(await repository.claim(one, 2)).toBeNull();
+    expect(await repository.claim(one, two, hours(100))).toBeNull();
     const row = await prisma.priceChangeNotice.findUnique({ where: { id } });
     expect(row?.status).toBe(PriceChangeNoticeStatus.FAILED);
     expect(row?.attempts).toBe(2);
+  });
+
+  it('retries a failed mail at once when the same price is published again, with fresh attempts', async () => {
+    const one = claim();
+    const id = (await repository.claim(one, { ...RULES, maxAttempts: 1 }, AT)) ?? '';
+    await repository.markFailed(id, 'Error');
+    const again = { ...one, newPriceVersionId: 'v-again' };
+
+    const ids = await Promise.all([
+      repository.claim(again, RULES, hours(1)),
+      repository.claim(again, RULES, hours(1)),
+    ]);
+
+    expect(ids.filter((value) => value !== null)).toEqual([id]);
+    const row = await prisma.priceChangeNotice.findUnique({ where: { id } });
+    expect([row?.attempts, row?.newPriceVersionId]).toEqual([1, 'v-again']);
+  });
+
+  it('counts a claim nobody finished as stuck, and tells who was told when', async () => {
+    const stuck = claim();
+    const before = await repository.countStuck(hours(1));
+    const id = (await repository.claim(stuck, RULES, AT)) ?? '';
+
+    expect(await repository.countStuck(hours(1))).toBe(before + 1);
+    expect(await repository.toldSince([stuck.userId])).toEqual([]);
+    await repository.markSent(id, hours(2));
+    expect(await repository.toldSince([stuck.userId])).toEqual([
+      { userId: stuck.userId, sentAt: hours(2) },
+    ]);
   });
 
   it('reads only running paid terms of payers, with the version on sale and the one paid', async () => {

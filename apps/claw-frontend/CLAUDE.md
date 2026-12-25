@@ -2495,3 +2495,4 @@ the axios error, so reading that showed one general line for no credit, an expir
 
 The 13-language titles and descriptions of `auth.billing.priceChangeNotice.*` live in
 `src/lib/i18n/locales/registry-setting-text/auth-price-notice.ts`, checked by the registry setting text guard.
+It also covers the three retry settings (`maxRefusalsInRow`, `retryBaseHours`, `retryMaxHours`).

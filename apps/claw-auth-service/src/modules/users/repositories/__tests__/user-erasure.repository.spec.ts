@@ -110,6 +110,16 @@ describe('UserErasureRepository', () => {
     });
   });
 
+  it('keeps a published price marked as published by a person', async () => {
+    const tx = fakeTransaction();
+    await new UserErasureRepository().erase(tx as never, 'user-1', PLACEHOLDER, ERASED_AT);
+
+    expect(tx.planPriceVersion.updateMany).toHaveBeenCalledWith({
+      where: { createdByUserId: 'user-1' },
+      data: { createdByUserId: PLACEHOLDER },
+    });
+  });
+
   it('never writes a where clause that could match anybody else', async () => {
     const tx = fakeTransaction();
     await new UserErasureRepository().erase(tx as never, 'user-1', PLACEHOLDER, ERASED_AT);

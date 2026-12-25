@@ -3,6 +3,7 @@ import { UserLanguagePreference } from '../../../generated/prisma';
 // invariant(math): bound by @Interval at boot; how many days before the end the mail goes is the setting.
 export const PRICE_CHANGE_NOTICE_INTERVAL_MS = 60 * 60 * 1000;
 export const PRICE_CHANGE_NOTICE_LOCK_KEY = 'auth:price-change-notice:lock';
+export const PRICE_CHANGE_NOTICE_LAST_RUN_KEY = 'auth:price-change-notice:last-run';
 // invariant(math): longer than one run; the unique rows, not this lock, are what stop a second mail.
 export const PRICE_CHANGE_NOTICE_LOCK_TTL_SECONDS = 15 * 60;
 // invariant(math): rows read per query; how many mails one run sends is the setting.
@@ -29,5 +30,7 @@ export const PRICE_CHANGE_FORMAT_LOCALES: Record<UserLanguagePreference, string>
   [UserLanguagePreference.ZH]: 'zh-CN',
 };
 
+// invariant(math): later than any term, so a count covers every running one.
+export const PRICE_CHANGE_ANY_END = new Date('9999-12-31T00:00:00.000Z');
 // Payment serves every route under /api/v1, and PAYMENT_SERVICE_URL carries no path.
 export const PAYMENT_SUBSCRIPTION_PATH_PREFIX = '/api/v1/internal/payments/subscriptions';

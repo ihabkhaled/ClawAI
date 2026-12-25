@@ -1779,4 +1779,17 @@ more. It never charges anybody: no renewal is automatic. Off by default.
 | `batchSize`                                 | 200     | 1 to 2000 |
 | `maxAttempts`                               | 3       | 1 to 10   |
 
+**Follow-up (2026-12-25, after review).**
+
+- `maxRefusalsInRow` (3, 1 to 50) stops a run; `retryBaseHours` (6) doubles after each refusal up to
+  `retryMaxHours` (24). Column `attempted_at` holds the last try.
+- The same price published again retries a `FAILED` row at once, with fresh tries.
+- `SENDING` older than the run lock (15 minutes) is never resent: the run logs a warning and the admin read
+  answers `stuck`.
+- The admin read also answers `notTold`: running bought terms (any end date, cancelled ones included,
+  payment-service is not asked) with no mail sent since the term started.
+- Every mail says that another currency is charged as the converted amount at that day's rate.
+- Erasing an administrator now leaves a placeholder, not null, on the plan prices they published, so those
+  prices still count.
+
 Runbook: [runbook-price-change-notice.md](../11-runbooks/runbook-price-change-notice.md).

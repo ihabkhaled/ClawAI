@@ -53,3 +53,28 @@ describe('the price change email', () => {
     );
   });
 });
+
+describe('a payment in another currency', () => {
+  it.each(Object.values(UserLanguagePreference))('is announced in %s', (locale) => {
+    const note = PRICE_CHANGE_COPY[locale].currencyNote;
+    const mail = renderPriceChangeEmail({
+      locale,
+      firstName: null,
+      planName: 'Starter',
+      endsAt: new Date('2027-01-20T00:00:00.000Z'),
+      oldAmountMinor: 500,
+      newAmountMinor: 700,
+      currency: 'USD',
+      creditMicroUsd: 2_800_000n,
+      interval: 'MONTHLY',
+      siteUrl: 'https://example.test',
+    });
+
+    expect(note.length).toBeGreaterThan(10);
+    if (locale !== UserLanguagePreference.EN) {
+      expect(note).not.toBe(PRICE_CHANGE_COPY.EN.currencyNote);
+    }
+    expect(mail.text).toContain(note);
+    expect(mail.html).toContain(note.replaceAll("'", '&#39;'));
+  });
+});

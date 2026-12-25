@@ -8,20 +8,28 @@ import { BillingIntervalKind } from '../../../generated/prisma';
 import { PriceChangeMailer } from '../adapters/price-change-mailer.adapter';
 import { SubscriptionRenewalClient } from '../clients/subscription-renewal.client';
 import {
+  PRICE_CHANGE_ANY_END,
   PRICE_CHANGE_GRACE_CEILING_DAYS,
   PRICE_CHANGE_NOTICE_INTERVAL_MS,
+  PRICE_CHANGE_NOTICE_LAST_RUN_KEY,
   PRICE_CHANGE_NOTICE_LOCK_KEY,
   PRICE_CHANGE_NOTICE_LOCK_TTL_SECONDS,
 } from '../constants/price-change-notice.constants';
 import { PriceChangeNoticeRepository } from '../repositories/price-change-notice.repository';
+import { priceChangeLastRunSchema } from '../schemas/price-change-last-run.schema';
 import { priceChangeNoticeSettingDefinitions as settings } from '../settings/price-change-notice.settings';
 import type {
   DueNotice,
   NoticeCandidate,
+  NoticeRunCounts,
   NoticeRunLimits,
+  NoticeRunTally,
+  PaidTerm,
   PriceChange,
+  PriceChangeLastRun,
   PriceChangeNoticeStatusView,
   RenderedPriceChangeEmail,
+  RetryRules,
 } from '../types/price-change-notice.types';
 import { decidePriceChange } from '../utilities/price-change-decision.utility';
 import { renderPriceChangeEmail } from '../utilities/price-change-email-render.utility';
@@ -64,13 +72,20 @@ export class PriceChangeNoticeService {
     try {
       if (!(await this.mailer.isReachable())) {
         this.logger.warn('run: the mail server cannot be reached; nobody was claimed');
+        await this.keepLastRun(now, { sent: 0, refused: 0 }, false);
         return 0;
       }
-      return await this.sendDue(now, {
+      await this.warnAboutStuck(now);
+      const counts = await this.sendDue(now, {
         days: this.reader.get(settings.priceChangeNoticeDaysBeforeEnd),
         batchSize: this.reader.get(settings.priceChangeNoticeBatchSize),
         maxAttempts: this.reader.get(settings.priceChangeNoticeMaxAttempts),
+        maxRefusalsInRow: this.reader.get(settings.priceChangeNoticeMaxRefusalsInRow),
+        retryBaseHours: this.reader.get(settings.priceChangeNoticeRetryBaseHours),
+        retryMaxHours: this.reader.get(settings.priceChangeNoticeRetryMaxHours),
       });
+      await this.keepLastRun(now, counts, true);
+      return counts.sent;
     } finally {
       await this.redis.releaseLock(PRICE_CHANGE_NOTICE_LOCK_KEY, ownerToken).catch(() => false);
     }
@@ -79,8 +94,9 @@ export class PriceChangeNoticeService {
   /** Who would be told now. Reads only: nothing is claimed or sent, so it also answers while off. */
   async status(now: Date): Promise<PriceChangeNoticeStatusView> {
     const days = this.reader.get(settings.priceChangeNoticeDaysBeforeEnd);
+    const tally: NoticeRunTally = { unanswered: 0 };
     let recipients = 0;
-    for await (const _due of this.due(now, days)) {
+    for await (const _due of this.due(now, days, tally)) {
       recipients += 1;
     }
     return {
@@ -88,31 +104,118 @@ export class PriceChangeNoticeService {
       mailConfigured: this.mailer.isAvailable(),
       daysBeforeEnd: days,
       recipients,
+      unanswered: tally.unanswered,
+      notTold: await this.countNotTold(now),
+      stuck: await this.countStuck(now),
+      lastRun: await this.readLastRun(),
     };
   }
 
-  private async sendDue(now: Date, limits: NoticeRunLimits): Promise<number> {
+  /**
+   * For the admin card only: losing it loses nothing about who was mailed. An hourly run with nothing to do
+   * does not replace the last run that mailed or was refused.
+   */
+  private async keepLastRun(
+    now: Date,
+    counts: NoticeRunCounts,
+    mailReached: boolean,
+  ): Promise<void> {
+    if (mailReached && counts.sent + counts.refused === 0) {
+      const previous = await this.readLastRun();
+      if (previous?.mailReached === true && previous.sent + previous.refused > 0) {
+        return;
+      }
+    }
+    const lastRun: PriceChangeLastRun = { at: now.toISOString(), ...counts, mailReached };
+    try {
+      await this.redis.set(PRICE_CHANGE_NOTICE_LAST_RUN_KEY, JSON.stringify(lastRun));
+    } catch {
+      this.logger.warn('run: the run result could not be kept');
+    }
+  }
+
+  private async readLastRun(): Promise<PriceChangeLastRun | null> {
+    try {
+      const stored = await this.redis.get(PRICE_CHANGE_NOTICE_LAST_RUN_KEY);
+      return priceChangeLastRunSchema.parse(JSON.parse(stored ?? 'null'));
+    } catch {
+      return null;
+    }
+  }
+
+  /** Older than the run lock lives: no run can still be sending it. */
+  private countStuck(now: Date): Promise<number> {
+    const before = new Date(now.getTime() - PRICE_CHANGE_NOTICE_LOCK_TTL_SECONDS * 1000);
+    return this.repository.countStuck(before);
+  }
+
+  private async warnAboutStuck(now: Date): Promise<void> {
+    const stuck = await this.countStuck(now);
+    if (stuck > 0) {
+      this.logger.warn(`run: ${String(stuck)} price mail(s) stuck in SENDING are not sent again`);
+    }
+  }
+
+  /** Every running bought term, however far its end, with no price mail sent since it started. */
+  private async countNotTold(now: Date): Promise<number> {
+    let notTold = 0;
+    let after: string | null = null;
+    for (;;) {
+      const page: NoticeCandidate[] = await this.repository.findCandidates(
+        now,
+        PRICE_CHANGE_ANY_END,
+        after,
+      );
+      const last = page.at(-1);
+      if (last === undefined) {
+        return notTold;
+      }
+      const told = await this.repository.toldSince(page.map((candidate) => candidate.userId));
+      notTold += page.filter(
+        (candidate) =>
+          !told.some((row) => row.userId === candidate.userId && row.sentAt >= candidate.startsAt),
+      ).length;
+      after = last.assignmentId;
+    }
+  }
+
+  private async sendDue(now: Date, limits: NoticeRunLimits): Promise<NoticeRunCounts> {
     let sent = 0;
+    let refused = 0;
+    let inRow = 0;
     for await (const due of this.due(now, limits.days)) {
-      const delivered = await this.notify(due, now, limits.maxAttempts);
+      const delivered = await this.notify(due, now, limits);
       sent += delivered === true ? 1 : 0;
+      // Nobody to send to (null) says nothing about the mail server.
+      if (delivered !== null) {
+        refused += delivered ? 0 : 1;
+        inRow = delivered ? 0 : inRow + 1;
+      }
+      if (inRow >= limits.maxRefusalsInRow) {
+        this.logger.warn('run: stopped, the mail server refused too many sends in a row');
+        break;
+      }
       // A refused send with the server gone: stop, so the others keep their attempts.
       const serverGone = delivered === false && !(await this.mailer.isReachable());
       if (serverGone || sent >= limits.batchSize) {
         break;
       }
     }
-    return sent;
+    return { sent, refused };
   }
 
-  private async *due(now: Date, days: number): AsyncGenerator<DueNotice> {
+  private async *due(
+    now: Date,
+    days: number,
+    tally: NoticeRunTally = { unanswered: 0 },
+  ): AsyncGenerator<DueNotice> {
     const until = new Date(now.getTime() + days * 86_400_000);
     const graceUntil = new Date(until.getTime() + PRICE_CHANGE_GRACE_CEILING_DAYS * 86_400_000);
     let after: string | null = null;
     for (;;) {
       const page: NoticeCandidate[] = await this.repository.findCandidates(now, graceUntil, after);
       for (const candidate of page) {
-        const due = await this.dueFor(candidate, now, until);
+        const due = await this.dueFor(candidate, now, until, tally);
         if (due !== null) {
           yield due;
         }
@@ -129,9 +232,20 @@ export class PriceChangeNoticeService {
     candidate: NoticeCandidate,
     now: Date,
     until: Date,
+    tally: NoticeRunTally,
   ): Promise<DueNotice | null> {
     // Asked at send time, so a cancellation is obeyed and a resumed subscription is due again.
-    const term = await this.renewals.findTerm(candidate.subscriptionId, candidate.userId);
+    let term: PaidTerm | null;
+    try {
+      term = await this.renewals.findTerm(candidate.subscriptionId, candidate.userId);
+    } catch (error) {
+      // No mail on any doubt; the next run asks again.
+      this.logger.warn(
+        `dueFor: no usable answer from payment-service - ${(error as Error).message}`,
+      );
+      tally.unanswered += 1;
+      return null;
+    }
     if (term === null || term.endsAt <= now || term.endsAt > until) {
       return null;
     }
@@ -151,9 +265,9 @@ export class PriceChangeNoticeService {
   private async notify(
     { candidate, change, interval }: DueNotice,
     now: Date,
-    maxAttempts: number,
+    rules: RetryRules,
   ): Promise<boolean | null> {
-    const id = await this.claim(candidate, change, maxAttempts);
+    const id = await this.claim(candidate, change, rules, now);
     // null = nothing to send: told already, or another run holds it.
     return id === null ? null : this.deliver(candidate, change, interval, id, now);
   }
@@ -161,7 +275,8 @@ export class PriceChangeNoticeService {
   private claim(
     candidate: NoticeCandidate,
     change: PriceChange,
-    maxAttempts: number,
+    { maxAttempts, retryBaseHours, retryMaxHours }: RetryRules,
+    now: Date,
   ): Promise<string | null> {
     return this.repository.claim(
       {
@@ -174,7 +289,8 @@ export class PriceChangeNoticeService {
         currency: change.newPrice.currency,
         periodEnd: candidate.validUntil,
       },
-      maxAttempts,
+      { maxAttempts, retryBaseHours, retryMaxHours },
+      now,
     );
   }
 

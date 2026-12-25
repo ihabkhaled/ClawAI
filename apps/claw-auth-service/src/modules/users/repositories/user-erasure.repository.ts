@@ -88,9 +88,10 @@ export class UserErasureRepository {
       where: { updatedByUserId: userId },
       data: { updatedByUserId: null },
     });
+    // Not null: a price a person published must stay one (the price change email requires it).
     await transaction.planPriceVersion.updateMany({
       where: { createdByUserId: userId },
-      data: { createdByUserId: null },
+      data: { createdByUserId: placeholder },
     });
     await transaction.creditPackageVersion.updateMany({
       where: { createdByUserId: userId },

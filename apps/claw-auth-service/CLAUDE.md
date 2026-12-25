@@ -1177,3 +1177,6 @@ the translated `chrome.rightsReserved`. The address never comes from `PUBLIC_SIT
 
 `modules/price-change-notice`: off by default, never charges. Only bought terms that will renew; the claim row is
 written before the send. See the section in `docs/04-backend/service-guide-auth.md`.
+
+The price change status answer also carries `lastRun` (kept in Redis; losing it loses nothing). Calls to
+payment-service carry `/api/v1` in the path constant, never in `PAYMENT_SERVICE_URL`.

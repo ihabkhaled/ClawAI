@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { CachedSettingsReader } from '@claw/shared-settings';
 import { HttpMethod, SubscriptionStatus } from '@claw/shared-types';
 import { httpRequest } from '@claw/shared-utilities';
@@ -16,37 +16,29 @@ import type { PaidTerm } from '../types/price-change-notice.types';
  */
 @Injectable()
 export class SubscriptionRenewalClient {
-  private readonly logger = new Logger(SubscriptionRenewalClient.name);
-
   constructor(private readonly settings: CachedSettingsReader) {}
 
-  /** `null` on any doubt: no answer means no mail now, and the next run asks again. */
+  /** `null` = no term to tell about. Throws when payment-service gave no usable answer: ask again later. */
   async findTerm(subscriptionId: string, userId: string): Promise<PaidTerm | null> {
-    try {
-      const response = await httpRequest<unknown>({
-        url: `${AppConfig.get().PAYMENT_SERVICE_URL}${PAYMENT_SUBSCRIPTION_PATH_PREFIX}/${encodeURIComponent(subscriptionId)}/status`,
-        method: HttpMethod.GET,
-        headers: { Authorization: buildInterServiceAuthHeader() },
-        timeoutMs: this.settings.get(authSettingsRegistry.settings.paymentEntitlementTimeoutMs),
-      });
-      const parsed = subscriptionRenewalSchema.safeParse(response.data);
-      if (!response.ok || !parsed.success) {
-        this.logger.warn(`findTerm: unusable answer, status=${String(response.status)}`);
-        return null;
-      }
-      const term = parsed.data;
-      const endsByItself =
-        term.subscriptionId === subscriptionId &&
-        term.userId === userId &&
-        term.status === SubscriptionStatus.ACTIVE &&
-        !term.cancelAtPeriodEnd &&
-        !term.gatewayRenews;
-      return endsByItself
-        ? { interval: term.billingInterval, endsAt: new Date(term.currentPeriodEnd) }
-        : null;
-    } catch {
-      this.logger.warn('findTerm: payment-service could not be reached');
-      return null;
+    const response = await httpRequest<unknown>({
+      url: `${AppConfig.get().PAYMENT_SERVICE_URL}${PAYMENT_SUBSCRIPTION_PATH_PREFIX}/${encodeURIComponent(subscriptionId)}/status`,
+      method: HttpMethod.GET,
+      headers: { Authorization: buildInterServiceAuthHeader() },
+      timeoutMs: this.settings.get(authSettingsRegistry.settings.paymentEntitlementTimeoutMs),
+    });
+    const parsed = subscriptionRenewalSchema.safeParse(response.data);
+    if (!response.ok || !parsed.success) {
+      throw new Error(`unusable answer, status=${String(response.status)}`);
     }
+    const term = parsed.data;
+    const endsByItself =
+      term.subscriptionId === subscriptionId &&
+      term.userId === userId &&
+      term.status === SubscriptionStatus.ACTIVE &&
+      !term.cancelAtPeriodEnd &&
+      !term.gatewayRenews;
+    return endsByItself
+      ? { interval: term.billingInterval, endsAt: new Date(term.currentPeriodEnd) }
+      : null;
   }
 }

@@ -5,7 +5,7 @@ import { PriceChangeNoticeService } from '../services/price-change-notice.servic
 import { candidate, daysFromNow, NOW, raised, version } from './price-change-notice.fixtures';
 
 const values = new Map<string, number | boolean>();
-const redis = { acquireLock: vi.fn(), releaseLock: vi.fn() };
+const redis = { acquireLock: vi.fn(), releaseLock: vi.fn(), get: vi.fn(), set: vi.fn() };
 const reader = { get: (definition: { key: string }) => values.get(definition.key) };
 const repository = {
   findCandidates: vi.fn(),
@@ -14,6 +14,8 @@ const repository = {
   claim: vi.fn(),
   markSent: vi.fn(),
   markFailed: vi.fn(),
+  countStuck: vi.fn(),
+  toldSince: vi.fn(),
 };
 const renewals = { findTerm: vi.fn() };
 const monthly = { interval: 'MONTHLY', endsAt: daysFromNow(10) };
@@ -39,6 +41,11 @@ beforeEach(() => {
   values.set(settings.priceChangeNoticeDaysBeforeEnd.key, 14);
   values.set(settings.priceChangeNoticeBatchSize.key, 100);
   values.set(settings.priceChangeNoticeMaxAttempts.key, 3);
+  values.set(settings.priceChangeNoticeMaxRefusalsInRow.key, 3);
+  values.set(settings.priceChangeNoticeRetryBaseHours.key, 6);
+  values.set(settings.priceChangeNoticeRetryMaxHours.key, 24);
+  repository.countStuck.mockResolvedValue(0);
+  repository.toldSince.mockResolvedValue([]);
   redis.acquireLock.mockResolvedValue(true);
   redis.releaseLock.mockResolvedValue(true);
   mailer.isAvailable.mockReturnValue(true);
@@ -97,7 +104,8 @@ describe('the daily price change notice', () => {
         currency: 'USD',
         periodEnd: daysFromNow(10),
       },
-      3,
+      { maxAttempts: 3, retryBaseHours: 6, retryMaxHours: 24 },
+      NOW,
     );
     expect(mailer.send.mock.calls[0]?.[0]).toBe('person@example.test');
     expect(mailer.send.mock.calls[0]?.[1].text).toContain('$2.80');
@@ -230,10 +238,14 @@ describe('the daily price change notice', () => {
 
     await expect(service.run(NOW)).resolves.toBe(0);
     await expect(service.status(NOW)).resolves.toEqual({
+      lastRun: null,
       enabled: true,
       mailConfigured: true,
       daysBeforeEnd: 14,
       recipients: 0,
+      notTold: 0,
+      stuck: 0,
+      unanswered: 0,
     });
     expect(repository.claim).not.toHaveBeenCalled();
     expect(renewals.findTerm).not.toHaveBeenCalled();
@@ -248,6 +260,67 @@ describe('the daily price change notice', () => {
     expect(mailer.send).not.toHaveBeenCalled();
   });
 
+  const people = (count: number) =>
+    Array.from({ length: count }, (_, i) =>
+      candidate({ assignmentId: `a-${i}`, userId: `u-${i}` }),
+    );
+
+  it('stops after the set number of refusals in a row, so the others keep their attempts', async () => {
+    repository.findCandidates.mockReset().mockResolvedValueOnce(people(6)).mockResolvedValue([]);
+    mailer.send.mockRejectedValue(new Error('quota'));
+
+    expect(await service.run(NOW)).toBe(0);
+    expect(repository.claim).toHaveBeenCalledTimes(3);
+    expect(repository.markFailed).toHaveBeenCalledTimes(3);
+  });
+
+  it('counts refusals in a row only: a delivery starts the count again', async () => {
+    values.set(settings.priceChangeNoticeMaxRefusalsInRow.key, 2);
+    repository.findCandidates.mockReset().mockResolvedValueOnce(people(5)).mockResolvedValue([]);
+    mailer.send
+      .mockRejectedValueOnce(new Error('one'))
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValue(new Error('always'));
+
+    expect(await service.run(NOW)).toBe(1);
+    expect(repository.claim).toHaveBeenCalledTimes(4);
+  });
+
+  it('gives the claim the retry rules from the settings and the time of the run', async () => {
+    await service.run(NOW);
+
+    expect(repository.claim).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'u-1' }),
+      { maxAttempts: 3, retryBaseHours: 6, retryMaxHours: 24 },
+      NOW,
+    );
+  });
+
+  it('reports mail stuck in SENDING and does not send it again', async () => {
+    repository.countStuck.mockResolvedValue(2);
+    repository.claim.mockResolvedValue(null);
+
+    await expect(service.status(NOW)).resolves.toMatchObject({ stuck: 2 });
+    expect(await service.run(NOW)).toBe(0);
+    expect(mailer.send).not.toHaveBeenCalled();
+    expect(repository.countStuck).toHaveBeenCalledWith(new Date(NOW.getTime() - 15 * 60_000));
+  });
+
+  it('counts the paying customers who have not been told, whether or not a price has risen', async () => {
+    repository.findOnSale.mockResolvedValue(version());
+    repository.findCandidates
+      .mockReset()
+      .mockImplementation(async (_now, _until, after) => (after === null ? people(3) : []));
+    // One was told during this term, one only during an earlier term.
+    repository.toldSince.mockResolvedValue([
+      { userId: 'u-0', sentAt: daysFromNow(-1) },
+      { userId: 'u-1', sentAt: daysFromNow(-400) },
+    ]);
+
+    await expect(service.status(NOW)).resolves.toMatchObject({ recipients: 0, notTold: 2 });
+    expect(repository.toldSince).toHaveBeenCalledWith(['u-0', 'u-1', 'u-2']);
+  });
+
   it('lets only one replica run', async () => {
     redis.acquireLock.mockResolvedValue(false);
 
@@ -255,5 +328,83 @@ describe('the daily price change notice', () => {
 
     expect(repository.findCandidates).not.toHaveBeenCalled();
     expect(redis.releaseLock).not.toHaveBeenCalled();
+  });
+});
+
+describe('what the last run did', () => {
+  const stored = () => JSON.parse(String(redis.set.mock.calls.at(-1)?.[1]));
+
+  it('keeps the counts of a run for the admin', async () => {
+    mailer.send.mockResolvedValue(undefined);
+
+    await service.run(NOW);
+
+    expect(stored()).toEqual({ at: NOW.toISOString(), sent: 1, refused: 0, mailReached: true });
+  });
+
+  it('counts a refused mail', async () => {
+    mailer.send.mockRejectedValue(new Error('no'));
+
+    await service.run(NOW);
+
+    expect(stored()).toMatchObject({ sent: 0, refused: 1 });
+  });
+
+  it('says so when the mail server could not be reached', async () => {
+    mailer.isReachable.mockResolvedValue(false);
+
+    await service.run(NOW);
+
+    expect(stored()).toEqual({ at: NOW.toISOString(), sent: 0, refused: 0, mailReached: false });
+  });
+
+  it('still sends when the result cannot be kept', async () => {
+    mailer.send.mockResolvedValue(undefined);
+    redis.set.mockRejectedValue(new Error('redis down'));
+
+    await expect(service.run(NOW)).resolves.toBe(1);
+  });
+
+  it('keeps nothing while the mail is off', async () => {
+    values.set(settings.priceChangeNoticeEnabled.key, false);
+
+    await service.run(NOW);
+
+    expect(redis.set).not.toHaveBeenCalled();
+  });
+
+  it('tells an unanswered payment-service apart from nobody to tell', async () => {
+    renewals.findTerm.mockRejectedValue(new Error('down'));
+
+    await expect(service.status(NOW)).resolves.toMatchObject({ recipients: 0, unanswered: 1 });
+    await expect(service.run(NOW)).resolves.toBe(0);
+  });
+
+  it.each([
+    ['keeps the last run that did something', { sent: 2, refused: 0, mailReached: true }, false],
+    [
+      'replaces a run that could not reach the server',
+      { sent: 0, refused: 0, mailReached: false },
+      true,
+    ],
+    ['replaces an earlier empty run', { sent: 0, refused: 0, mailReached: true }, true],
+  ])('a run with nothing to do %s', async (_name, previous, written) => {
+    repository.findCandidates.mockReset().mockResolvedValue([]);
+    redis.get.mockResolvedValueOnce(JSON.stringify({ at: NOW.toISOString(), ...previous }));
+
+    await service.run(NOW);
+
+    expect(redis.set.mock.calls.length > 0).toBe(written);
+  });
+
+  it('answers the last run, or null when there is none or it is unreadable', async () => {
+    const lastRun = { at: NOW.toISOString(), sent: 2, refused: 1, mailReached: true };
+    redis.get.mockResolvedValueOnce(JSON.stringify(lastRun));
+    await expect(service.status(NOW)).resolves.toMatchObject({ lastRun });
+
+    for (const bad of [null, 'not json', '{"sent":"x"}']) {
+      redis.get.mockResolvedValueOnce(bad);
+      await expect(service.status(NOW)).resolves.toMatchObject({ lastRun: null });
+    }
   });
 });

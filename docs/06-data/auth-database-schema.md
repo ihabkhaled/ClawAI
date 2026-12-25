@@ -368,3 +368,6 @@ Migration `20261225060000_price_change_notices`, additive. One row per price cha
 No address and no text. Unique (`user_id`, `new_price_version_id`) and (`user_id`, `period_end`,
 `new_amount_minor`). No foreign key, so account deletion removes the rows (`UserErasureRepository`).
 Rollback: an older auth image ignores the table.
+
+Migration `20261225070000_price_change_notice_attempted_at` (additive) adds `attempted_at`, the time of the last
+claimed try. Retry spacing and the age of a stuck row are measured from it.

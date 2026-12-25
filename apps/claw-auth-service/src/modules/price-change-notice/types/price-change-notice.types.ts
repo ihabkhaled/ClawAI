@@ -57,14 +57,45 @@ export type PriceChangeNoticeStatusView = {
   daysBeforeEnd: number;
   /** Paying users the price change concerns now, those already told included. Zero is a normal answer. */
   recipients: number;
+  /** Terms payment-service gave no usable answer for. Above zero, `recipients` is not the whole picture. */
+  unanswered: number;
+  /** Paying customers with a running bought term and no price mail sent during it. */
+  notTold: number;
+  /** Mails claimed and never finished. They are not sent again: somebody has to look. */
+  stuck: number;
+  /** The last run with the mail switched on. null = none yet. */
+  lastRun: PriceChangeLastRun | null;
 };
 
-export type NoticeRunLimits = { days: number; batchSize: number; maxAttempts: number };
+export type PriceChangeLastRun = {
+  at: string;
+  sent: number;
+  refused: number;
+  /** false = the mail server could not be reached, so nobody was tried. */
+  mailReached: boolean;
+};
+
+export type NoticeRunTally = { unanswered: number };
+
+export type NoticeRunCounts = { sent: number; refused: number };
+
+/** How often, and how far apart, a refused mail is tried again. */
+export type RetryRules = { maxAttempts: number; retryBaseHours: number; retryMaxHours: number };
+
+export type NoticeRunLimits = RetryRules & {
+  days: number;
+  batchSize: number;
+  maxRefusalsInRow: number;
+};
+
+export type ToldNotice = { userId: string; sentAt: Date };
 
 export type PriceChangeCopy = {
   subject: string;
   body: string;
   actionLabel: string;
+  /** Said to everybody: a gateway that settles in another currency converts at checkout. */
+  currencyNote: string;
   terms: Record<BillingIntervalKind, string>;
 };
 
