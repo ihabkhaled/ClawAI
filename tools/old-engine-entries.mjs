@@ -29,7 +29,8 @@ const SKIPPED_DIRS = new Set([
  */
 export const ENTRIES = {
   // HTTP: every POST under /chat-messages that starts a turn.
-  [`route POST chat-messages ${CONTROLLER}`]: { who: 'agent', counted: 'createMessage' },
+  // createMessage only opens the credit turn; createTurn, its one private step, sends and counts.
+  [`route POST chat-messages ${CONTROLLER}`]: { who: 'agent', counted: 'createTurn' },
   [`route POST chat-messages/parallel ${CONTROLLER}`]: {
     who: 'agent',
     counted: 'createParallelMessage',

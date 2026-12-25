@@ -1,7 +1,7 @@
 -- chat-service: refunds of video stories lost through our fault, kept until auth-service books them.
 -- Additive and idempotent: one new type and table, nothing existing is touched. Ids and counts only.
 DO $$ BEGIN
-    CREATE TYPE "VideoStoryRefundState" AS ENUM ('PENDING', 'DONE', 'FAILED');
+    CREATE TYPE "VideoStoryRefundState" AS ENUM ('OPEN', 'PENDING', 'DONE', 'FAILED');
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 

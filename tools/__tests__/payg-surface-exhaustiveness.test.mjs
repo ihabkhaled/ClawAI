@@ -42,6 +42,7 @@ const PRODUCERS = [
   'apps/claw-live-service/src/modules/highlights/models/clients/highlight-chat-generate.client.ts',
   'apps/claw-auth-service/src/modules/deep-research-allowance/services/deep-research-credit.service.ts',
   'apps/claw-image-service/src/modules/video-generation/managers/video-execution.manager.ts',
+  'apps/claw-research-service/src/modules/governance/services/research-call-money.service.ts',
   'apps/claw-routing-service/src/modules/routing/managers/router-inference-coordinator.manager.ts',
   'apps/claw-workspace-service/src/modules/ai-actions/managers/ai-action-execution.manager.ts',
 ];
@@ -85,6 +86,11 @@ test('every PaygSurface member has a user-facing ledger label', () => {
   );
 });
 
-test('RESEARCH is absent — it reaches search SaaS, not a paid model', () => {
-  assert.ok(!paygSurfaceMembers().includes('RESEARCH'));
+// RESEARCH was once a member nothing emitted, and was removed. It is real now: past the monthly money limit a search
+// or page read is held from bought credit at its vendor price, by research-service only.
+test('RESEARCH is emitted by research-service, which holds the vendor price', () => {
+  assert.match(
+    read('apps/claw-research-service/src/modules/governance/services/research-call-money.service.ts'),
+    /surface: PaygSurface\.RESEARCH,/u,
+  );
 });
