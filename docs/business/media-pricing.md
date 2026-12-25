@@ -102,7 +102,7 @@ where genuinely identical). "ClawAI" is a brand and stays.
 
 Corrected 2026-12-24 to promise only what the code does: a quote above `media.video.confirmAboveCents` waits for Start (`video-project-create.service.ts` `afterCreate`), a cheaper one starts at once; the user is charged for what was used, so no "you pay the price you see"; the 15-second length is the setting `media.video.freeMaxSeconds`, so no number in the text.
 
-- **T1** Filmed AI video, paid from your monthly credit. Larger videos show the price and wait for you to press Start.
+- **T1** Filmed AI video, paid from your credit. Larger videos show the price and wait for you to press Start.
 - **T2** A free drawn video each month, with a small ClawAI end card.
 - **T3** Prices for filmed video, pictures and music already include our service fee.
 - **T4** Web search and code tools from the AI provider are optional and charged per use from your credit. They are never used inside Research.

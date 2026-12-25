@@ -116,6 +116,7 @@ export const highlightsZh: HighlightsLocaleTranslation = {
     narratedNote:
       '剪辑在解说类视频上效果最好。在访谈、播客或直播这类没有脚本的对话中，片段可能从一句话的中间开始或结束。',
     modelsError: '无法加载您可使用的模型列表。',
+    modelsPartial: '部分模型无法检查。',
   },
   upload: {
     tabsLabel: '视频来源',

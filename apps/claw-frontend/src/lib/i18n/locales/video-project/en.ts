@@ -118,7 +118,7 @@ export const videoProjectEn: VideoProjectLocaleTranslation = {
   loading: 'Loading your video…',
   pricing: {
     videoCredit:
-      'Filmed AI video, paid from your monthly credit. Larger videos show the price and wait for you to press Start.',
+      'Filmed AI video, paid from your credit. Larger videos show the price and wait for you to press Start.',
     freeVideo: 'A free drawn video each month, with a small ClawAI end card.',
     mediaNote:
       'Read aloud, pictures, short video clips and music are paid from your credit, by use.',
@@ -127,6 +127,6 @@ export const videoProjectEn: VideoProjectLocaleTranslation = {
       'On paid plans, some answers use the AI provider’s own web search or code tools, and each use is charged from your credit.',
     faqQuestion: 'What does a video cost?',
     faqAnswer:
-      'Filmed AI video, paid from your monthly credit. Larger videos show the price and wait for you to press Start. Prices for filmed video, pictures and music already include our service fee.',
+      'Filmed AI video, paid from your credit. Larger videos show the price and wait for you to press Start. Prices for filmed video, pictures and music already include our service fee.',
   },
 };

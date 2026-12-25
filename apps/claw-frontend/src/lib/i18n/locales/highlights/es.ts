@@ -127,6 +127,7 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     narratedNote:
       'Los clips funcionan mejor en videos narrados. En conversaciones sin guion, como entrevistas, pódcast o programas en directo, un clip puede empezar o terminar a mitad de una frase.',
     modelsError: 'No se pudo cargar la lista de modelos que puedes usar.',
+    modelsPartial: 'No se pudieron comprobar algunos modelos.',
   },
   upload: {
     tabsLabel: 'De dónde viene tu vídeo',

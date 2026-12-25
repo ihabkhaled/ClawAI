@@ -127,6 +127,7 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     narratedNote:
       'Os clipes funcionam melhor em vídeos narrados. Em falas sem roteiro, como entrevistas, podcasts ou programas ao vivo, um clipe pode começar ou terminar no meio de uma frase.',
     modelsError: 'Não foi possível carregar a lista de modelos que você pode usar.',
+    modelsPartial: 'Não foi possível verificar alguns modelos.',
   },
   upload: {
     tabsLabel: 'De onde vem o seu vídeo',

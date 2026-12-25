@@ -122,6 +122,7 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     narratedNote:
       'Clips work best on narrated video. In unscripted talk, such as interviews, podcasts or live shows, a clip can start or end in the middle of a sentence.',
     modelsError: 'The list of models you can use could not be loaded.',
+    modelsPartial: 'Some models could not be checked.',
   },
   upload: {
     tabsLabel: 'Where your video comes from',

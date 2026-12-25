@@ -65,6 +65,7 @@ export function useHighlightModelStep(
     groups,
     isLoading: available.isLoading || eligibility.isLoading,
     isError: eligibility.isError,
+    isPartial: eligibility.isPartial,
     retry: eligibility.retry,
     query: list.query,
     setQuery: list.setQuery,

@@ -37,6 +37,8 @@ export function useHighlightModelEligibility(
     isLoading: refs.length > 0 && query.isLoading,
     // A refresh that fails keeps the list already answered, and says nothing.
     isError: query.isError && data === undefined,
+    // One answer per model asked about: fewer means a part of the list was not checked.
+    isPartial: data !== undefined && data.length < refs.length,
     retry: useCallback((): void => void refetch(), [refetch]),
   };
 }

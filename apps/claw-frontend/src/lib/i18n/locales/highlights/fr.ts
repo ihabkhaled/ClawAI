@@ -126,6 +126,7 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     narratedNote:
       'Les extraits sont les meilleurs sur une vidéo narrée. Dans une parole non écrite, comme une interview, un podcast ou une émission en direct, un extrait peut commencer ou finir au milieu d’une phrase.',
     modelsError: 'Impossible de charger la liste des modèles disponibles.',
+    modelsPartial: 'Certains modèles n’ont pas pu être vérifiés.',
   },
   upload: {
     tabsLabel: 'D’où vient votre vidéo',

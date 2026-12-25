@@ -1,5 +1,5 @@
 // A plan whose fewest and most picks are the same (Free: 3) must not read "Pick 3 to 3 AI models".
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { HighlightModelsStep } from '@/components/highlights/highlight-models-step';
@@ -17,7 +17,13 @@ function renderHint(
   minModels: number,
   maxModels: number,
   minVisionModels = 0,
-  { isLoading = false, isError = false, modelCount = 0 }: ListState = {},
+  {
+    isLoading = false,
+    isError = false,
+    modelCount = 0,
+    isPartial = false,
+    retry = vi.fn(),
+  }: ListState = {},
 ): void {
   const wizard = {
     t: englishT,
@@ -38,7 +44,8 @@ function renderHint(
       toggleSeeingOnly: vi.fn(),
       isLoading,
       isError,
-      retry: vi.fn(),
+      retry,
+      isPartial,
       itemContent: () => null,
       remove: vi.fn(),
     },
@@ -46,7 +53,13 @@ function renderHint(
   render(<HighlightModelsStep wizard={wizard} />);
 }
 
-type ListState = { isLoading?: boolean; isError?: boolean; modelCount?: number };
+type ListState = {
+  isLoading?: boolean;
+  isError?: boolean;
+  modelCount?: number;
+  isPartial?: boolean;
+  retry?: () => void;
+};
 
 describe('the empty model list on the AI judges step', () => {
   const noResults = englishT('common.noResults');
@@ -92,6 +105,30 @@ describe('the model count hint on the AI judges step', () => {
 
     expect(screen.getByRole('alert')).toBeInTheDocument();
     expect(screen.queryByText(englishT('common.noResults'))).not.toBeInTheDocument();
+  });
+
+  it('says when only part of the list could be checked, with a way to try again', () => {
+    const retry = vi.fn();
+    renderHint(3, 3, 0, { isPartial: true, retry });
+
+    expect(screen.getByText('Some models could not be checked.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: englishT('common.retry') }));
+    expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it('says nothing about checking when every model was answered', () => {
+    renderHint(3, 3);
+
+    expect(screen.queryByText('Some models could not be checked.')).not.toBeInTheDocument();
+  });
+
+  it.each(Object.values(Locale))('%s words the partial list itself', (locale) => {
+    const text = HIGHLIGHTS_BY_LOCALE[locale].wizard.modelsPartial;
+
+    expect(text).toBeTruthy();
+    if (locale !== Locale.EN) {
+      expect(text).not.toBe(HIGHLIGHTS_BY_LOCALE[Locale.EN].wizard.modelsPartial);
+    }
   });
 
   it('keeps the seeing-picks sentence after the exact number', () => {

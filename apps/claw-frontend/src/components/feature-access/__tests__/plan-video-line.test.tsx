@@ -39,11 +39,11 @@ describe('plan video lines and the media billing notice', () => {
     expect(text).toContain(en.videoProject.pricing.vendorSearchNote);
   });
 
-  it('says a paid plan films from its monthly credit once launched', () => {
+  it('says a paid plan films from its credit once launched', () => {
     flag.launched = true;
     render(<PlanVideoLine isFree={false} t={t} />);
     expect(screen.getByTestId('plan-video-line').textContent).toContain(
-      'Filmed AI video, paid from your monthly credit',
+      'Filmed AI video, paid from your credit',
     );
   });
 

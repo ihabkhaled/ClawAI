@@ -121,7 +121,7 @@ export const videoProjectEs: VideoProjectLocaleTranslation = {
   loading: 'Cargando tu vídeo…',
   pricing: {
     videoCredit:
-      'Vídeo filmado con IA, pagado con tu crédito mensual. Los vídeos más grandes muestran el precio y esperan a que pulses Iniciar.',
+      'Vídeo filmado con IA, pagado con tu crédito. Los vídeos más grandes muestran el precio y esperan a que pulses Iniciar.',
     freeVideo: 'Cada mes, un vídeo dibujado gratis, con una pequeña tarjeta final de ClawAI.',
     mediaNote:
       'La lectura en voz alta, las imágenes, los clips de vídeo cortos y la música se pagan con tu crédito, según el uso.',
@@ -131,6 +131,6 @@ export const videoProjectEs: VideoProjectLocaleTranslation = {
       'En los planes de pago, algunas respuestas usan la búsqueda web o las herramientas de código del propio proveedor de IA, y cada uso se cobra de tu crédito.',
     faqQuestion: '¿Cuánto cuesta un vídeo?',
     faqAnswer:
-      'Vídeo filmado con IA, pagado con tu crédito mensual. Los vídeos más grandes muestran el precio y esperan a que pulses Iniciar. Los precios del vídeo filmado, las imágenes y la música ya incluyen nuestra tarifa de servicio.',
+      'Vídeo filmado con IA, pagado con tu crédito. Los vídeos más grandes muestran el precio y esperan a que pulses Iniciar. Los precios del vídeo filmado, las imágenes y la música ya incluyen nuestra tarifa de servicio.',
   },
 };

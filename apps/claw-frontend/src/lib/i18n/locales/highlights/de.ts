@@ -126,6 +126,7 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     narratedNote:
       'Clips gelingen am besten bei gesprochenen Erklärvideos. Bei freier Rede, etwa Interviews, Podcasts oder Livesendungen, kann ein Clip mitten im Satz beginnen oder enden.',
     modelsError: 'Die Liste der nutzbaren Modelle konnte nicht geladen werden.',
+    modelsPartial: 'Einige Modelle konnten nicht geprüft werden.',
   },
   upload: {
     tabsLabel: 'Woher dein Video kommt',

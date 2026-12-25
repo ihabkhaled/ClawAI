@@ -135,6 +135,7 @@ export type HighlightsLocaleTranslation = {
     invalidModels: string;
     narratedNote: string;
     modelsError: string;
+    modelsPartial: string;
   };
   /** The video-file source of a new job (ADR-254). */
   upload: {

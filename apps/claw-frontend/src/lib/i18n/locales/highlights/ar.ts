@@ -129,6 +129,7 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     narratedNote:
       'تعطي المقاطع أفضل النتائج في الفيديو المروي. في الحديث العفوي، مثل المقابلات أو البودكاست أو البث المباشر، قد يبدأ المقطع أو ينتهي في منتصف جملة.',
     modelsError: 'تعذّر تحميل قائمة النماذج المتاحة لك.',
+    modelsPartial: 'تعذّر التحقق من بعض النماذج.',
   },
   upload: {
     tabsLabel: 'مصدر الفيديو',

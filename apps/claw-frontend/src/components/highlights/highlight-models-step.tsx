@@ -119,6 +119,14 @@ export function HighlightModelsStep({
           </Button>
         </div>
       ) : null}
+      {models.isPartial ? (
+        <div role="status" className="flex flex-wrap items-center gap-3">
+          <p className="text-muted-foreground text-sm">{t('highlights.wizard.modelsPartial')}</p>
+          <Button variant="outline" size="sm" onClick={models.retry}>
+            {t('common.retry')}
+          </Button>
+        </div>
+      ) : null}
       {!models.isLoading && !models.isError && total === 0 ? (
         <p className="text-sm">{t('highlights.wizard.modelsEmpty')}</p>
       ) : null}

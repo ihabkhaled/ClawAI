@@ -248,11 +248,14 @@ export type UseHighlightModelEligibilityResult = {
   groups: GroupedModels[];
   isLoading: boolean;
   isError: boolean;
+  /** Some models got no answer, so they are not listed. */
+  isPartial: boolean;
   retry: () => void;
 };
 
 export type UseHighlightModelStepResult = {
   isError: boolean;
+  isPartial: boolean;
   retry: () => void;
   groups: GroupedModels[];
   isLoading: boolean;

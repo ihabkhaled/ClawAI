@@ -126,6 +126,7 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     narratedNote:
       'Le clip riescono meglio con i video narrati. Nel parlato senza copione, come interviste, podcast o dirette, un clip può iniziare o finire a metà frase.',
     modelsError: 'Impossibile caricare l’elenco dei modelli che puoi usare.',
+    modelsPartial: 'Non è stato possibile controllare alcuni modelli.',
   },
   upload: {
     tabsLabel: 'Da dove arriva il tuo video',

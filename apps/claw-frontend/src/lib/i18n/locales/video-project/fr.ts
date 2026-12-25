@@ -123,7 +123,7 @@ export const videoProjectFr: VideoProjectLocaleTranslation = {
   loading: 'Chargement de votre vidéo…',
   pricing: {
     videoCredit:
-      'Vidéo filmée par IA, payée avec votre crédit mensuel. Les vidéos plus importantes affichent le prix et attendent que vous appuyiez sur Démarrer.',
+      'Vidéo filmée par IA, payée avec votre crédit. Les vidéos plus importantes affichent le prix et attendent que vous appuyiez sur Démarrer.',
     freeVideo: 'Chaque mois, une vidéo dessinée gratuite, avec une petite carte de fin ClawAI.',
     mediaNote:
       'La lecture à voix haute, les images, les courts clips vidéo et la musique sont payés avec votre crédit, à l’usage.',
@@ -133,6 +133,6 @@ export const videoProjectFr: VideoProjectLocaleTranslation = {
       'Avec les offres payantes, certaines réponses utilisent la recherche web ou les outils de code du fournisseur d’IA, et chaque utilisation est prélevée sur votre crédit.',
     faqQuestion: 'Combien coûte une vidéo ?',
     faqAnswer:
-      'Vidéo filmée par IA, payée avec votre crédit mensuel. Les vidéos plus importantes affichent le prix et attendent que vous appuyiez sur Démarrer. Les prix de la vidéo filmée, des images et de la musique incluent déjà nos frais de service.',
+      'Vidéo filmée par IA, payée avec votre crédit. Les vidéos plus importantes affichent le prix et attendent que vous appuyiez sur Démarrer. Les prix de la vidéo filmée, des images et de la musique incluent déjà nos frais de service.',
   },
 };

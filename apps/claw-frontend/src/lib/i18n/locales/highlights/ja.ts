@@ -120,6 +120,7 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     narratedNote:
       'クリップはナレーション動画で最もうまく作れます。インタビュー、ポッドキャスト、ライブ番組のような台本のない会話では、クリップが文の途中で始まったり終わったりすることがあります。',
     modelsError: '利用できるモデルの一覧を読み込めませんでした。',
+    modelsPartial: '一部のモデルを確認できませんでした。',
   },
   upload: {
     tabsLabel: '動画の入手元',

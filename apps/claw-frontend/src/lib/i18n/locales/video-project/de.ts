@@ -123,7 +123,7 @@ export const videoProjectDe: VideoProjectLocaleTranslation = {
   loading: 'Dein Video wird geladen …',
   pricing: {
     videoCredit:
-      'KI-Videos mit echten Aufnahmen, bezahlt aus Ihrem Monatsguthaben. Größere Videos zeigen den Preis und warten, bis Sie auf Start drücken.',
+      'KI-Videos mit echten Aufnahmen, bezahlt aus Ihrem Guthaben. Größere Videos zeigen den Preis und warten, bis Sie auf Start drücken.',
     freeVideo: 'Jeden Monat ein kostenloses gezeichnetes Video, mit einer kleinen ClawAI-Endkarte.',
     mediaNote:
       'Vorlesen, Bilder, kurze Videoclips und Musik werden nach Nutzung aus Ihrem Guthaben bezahlt.',
@@ -132,6 +132,6 @@ export const videoProjectDe: VideoProjectLocaleTranslation = {
       'In bezahlten Tarifen nutzen manche Antworten die eigene Websuche oder die Code-Werkzeuge des KI-Anbieters; jede Nutzung wird von Ihrem Guthaben abgebucht.',
     faqQuestion: 'Was kostet ein Video?',
     faqAnswer:
-      'KI-Videos mit echten Aufnahmen, bezahlt aus Ihrem Monatsguthaben. Größere Videos zeigen den Preis und warten, bis Sie auf Start drücken. Die Preise für gefilmte Videos, Bilder und Musik enthalten bereits unsere Servicegebühr.',
+      'KI-Videos mit echten Aufnahmen, bezahlt aus Ihrem Guthaben. Größere Videos zeigen den Preis und warten, bis Sie auf Start drücken. Die Preise für gefilmte Videos, Bilder und Musik enthalten bereits unsere Servicegebühr.',
   },
 };

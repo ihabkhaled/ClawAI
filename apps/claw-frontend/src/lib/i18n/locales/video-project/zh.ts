@@ -116,8 +116,7 @@ export const videoProjectZh: VideoProjectLocaleTranslation = {
   },
   loading: '正在加载您的视频…',
   pricing: {
-    videoCredit:
-      '由 AI 实拍生成的视频,从您的每月额度中扣费。较大的视频会显示价格,并等您点击“开始”。',
+    videoCredit: '由 AI 实拍生成的视频,从您的额度中扣费。较大的视频会显示价格,并等您点击“开始”。',
     freeVideo: '每月免费生成一条绘制视频,片尾带有小型 ClawAI 结束卡。',
     mediaNote: '朗读、图片、短视频片段和音乐按实际用量从你的额度中支付。',
     serviceFee: '视频、图片和音乐的价格已包含我们的服务费。',
@@ -125,6 +124,6 @@ export const videoProjectZh: VideoProjectLocaleTranslation = {
       '在付费套餐中，部分回答会使用 AI 提供商自带的网页搜索或代码工具，每次使用从你的额度中扣费。',
     faqQuestion: '一条视频多少钱?',
     faqAnswer:
-      '由 AI 实拍生成的视频,从您的每月额度中扣费。较大的视频会显示价格,并等您点击“开始”。实拍视频、图片和音乐的价格已包含我们的服务费。',
+      '由 AI 实拍生成的视频,从您的额度中扣费。较大的视频会显示价格,并等您点击“开始”。实拍视频、图片和音乐的价格已包含我们的服务费。',
   },
 };
