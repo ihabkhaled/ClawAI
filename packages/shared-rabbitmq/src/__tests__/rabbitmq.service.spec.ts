@@ -82,6 +82,7 @@ describe('RabbitMQService', () => {
   ) {
     const service = new RabbitMQService({ url: 'amqp://broker', serviceName: 'chat', ...options });
     await service.onModuleInit();
+    service.onApplicationBootstrap();
     return service;
   }
 

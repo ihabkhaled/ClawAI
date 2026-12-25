@@ -17,9 +17,12 @@ export interface RabbitMQModuleOptions {
   prefetchCount?: number;
 }
 
+export type MessageHandler = (data: unknown) => Promise<void>;
+
+/** One queue and its handlers, in the order the service registered them. */
 export type PendingSubscription = {
   pattern: string;
-  handler: (data: unknown) => Promise<void>;
+  handlers: MessageHandler[];
 };
 
 /** One consumed message with the channel and queue it came from. Internal: not exported by the index. */
@@ -28,6 +31,8 @@ export type Delivery = {
   channel: Channel;
   queueName: string;
   pattern: string;
+  /** Positions of the handlers that already succeeded for this message. */
+  done: number[];
 };
 
 export const RABBITMQ_MODULE_OPTIONS = 'RABBITMQ_MODULE_OPTIONS';

@@ -353,6 +353,19 @@ platform? }` (`runnerHeartbeatSchema`; a missing body is an empty report, so
 - `.claude/Integrations/04_desktop_agent__A_auth_replatform__0[1-4]*.md`
 - `qa/test-agent-phase-a.sh`
 
+## Recipe runner: a step is claimed before it is proposed (2026-12-25)
+
+Two terminal events for one run can be handled at the same time (parallel steps, or two replicas), and both passes then
+read the next step as `PENDING`. An auto-approved proposal runs on the person's device, so before proposing,
+`RecipeRunnerManager` takes the step with `RecipeRunRepository.claimPendingStep`: one conditional `UPDATE` from
+`PENDING` to `RUNNING` with a null `invocationId`. Only the pass that changed the row proposes. No migration.
+
+- A proposal that fails or is denied goes through the step's `on_error` as before (retry returns it to `PENDING`), and
+  the same pass looks at the run again, because no terminal event will come for that step.
+- A process that stops between the claim and the proposal leaves `RUNNING` with no invocation. The run's wall-clock
+  timeout then marks that step `FAILED`. It is not proposed again.
+- A new path that proposes a step claims it first.
+
 ## Organization guardrails, prompt routines, runner tokens (2026-09-30)
 
 - **Policy guardrails:** `OrganizationPolicy` stores `rules`, `trust` and

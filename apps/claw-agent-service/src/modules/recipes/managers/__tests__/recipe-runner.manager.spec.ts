@@ -104,6 +104,7 @@ function fakeRunRepo(): Mocked<RecipeRunRepository> {
     updateRun: vi.fn(),
     updateStep: vi.fn(),
     updateStepMetadata: vi.fn(),
+    claimPendingStep: vi.fn().mockResolvedValue(true),
     listRunsForRecipe: vi.fn(),
   } as unknown as Mocked<RecipeRunRepository>;
 }

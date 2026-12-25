@@ -317,6 +317,8 @@ The `RabbitMQService.subscribe()` method:
 3. Binds queue to exchange with pattern routing key
 4. Sets up consumer with retry logic
 
+A second `subscribe` for the same pattern in the same service adds a handler to the same consumer: each message runs all of them, and a retry runs only those that have not succeeded. Handling starts once the application has finished starting.
+
 ---
 
 ## Retry and DLQ Behavior

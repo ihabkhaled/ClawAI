@@ -22,7 +22,7 @@
     },
     "@claw/shared-rabbitmq": {
       "runner": "vitest",
-      "testFiles": 2
+      "testFiles": 3
     },
     "@claw/shared-settings": {
       "runner": "vitest",
@@ -42,7 +42,7 @@
     },
     "claw-agent-service": {
       "runner": "vitest",
-      "testFiles": 98
+      "testFiles": 100
     },
     "claw-audit-service": {
       "runner": "vitest",
@@ -142,9 +142,9 @@
     },
     "claw-workspace-service": {
       "runner": "vitest",
-      "testFiles": 148
+      "testFiles": 149
     }
   },
   "generated": true,
-  "total": 5688
+  "total": 5692
 }

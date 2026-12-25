@@ -1,10 +1,18 @@
-import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  OnApplicationBootstrap,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
 import amqplib from 'amqplib';
 import { EXCHANGE_NAME, RABBITMQ_QUEUE_PREFIX } from '@claw/shared-constants';
 import { type EventPattern } from '@claw/shared-types';
 import { DeferDeliveryError } from './defer-delivery.error';
 import {
   type Delivery,
+  type MessageHandler,
   type PendingSubscription,
   RABBITMQ_MODULE_OPTIONS,
   type RabbitMQModuleOptions,
@@ -16,7 +24,7 @@ const MESSAGE_TTL_MS = 86_400_000; // 24 hours
 const DEFAULT_PREFETCH_COUNT = 50;
 
 @Injectable()
-export class RabbitMQService implements OnModuleInit, OnModuleDestroy {
+export class RabbitMQService implements OnModuleInit, OnApplicationBootstrap, OnModuleDestroy {
   private connection: amqplib.ChannelModel | null = null;
   private channel: amqplib.Channel | null = null;
   private confirmChannel: amqplib.ConfirmChannel | null = null;
@@ -29,6 +37,14 @@ export class RabbitMQService implements OnModuleInit, OnModuleDestroy {
   private closing = false;
   /** True once `stopConsuming` ran: nothing is subscribed again, not even after a reconnect. */
   private consumingStopped = false;
+  private openDeliveries: () => void = () => {};
+  /**
+   * Resolves once every module has subscribed. A message that arrives earlier waits, unacked: run at
+   * once, it would miss the handlers that a later module adds to the same pattern.
+   */
+  private readonly allSubscribed = new Promise<void>((resolve) => {
+    this.openDeliveries = resolve;
+  });
 
   constructor(
     @Inject(RABBITMQ_MODULE_OPTIONS)
@@ -40,6 +56,10 @@ export class RabbitMQService implements OnModuleInit, OnModuleDestroy {
 
   async onModuleInit(): Promise<void> {
     await this.connect();
+  }
+
+  onApplicationBootstrap(): void {
+    this.openDeliveries();
   }
 
   async onModuleDestroy(): Promise<void> {
@@ -180,11 +200,18 @@ export class RabbitMQService implements OnModuleInit, OnModuleDestroy {
     this.logger.debug(`Confirmed event: ${pattern}`);
   }
 
-  async subscribe(
-    pattern: EventPattern | string,
-    handler: (data: unknown) => Promise<void>,
-  ): Promise<void> {
-    this.storePendingSubscription(pattern, handler);
+  /**
+   * One queue and one consumer per pattern, however many handlers this service registers for it: each
+   * message runs all of them. A second consumer on the queue would share the messages out instead.
+   */
+  async subscribe(pattern: EventPattern | string, handler: MessageHandler): Promise<void> {
+    const existing = this.pendingSubscriptions.find((s) => s.pattern === pattern);
+    if (existing) {
+      existing.handlers.push(handler);
+      return;
+    }
+    const subscription: PendingSubscription = { pattern, handlers: [handler] };
+    this.pendingSubscriptions.push(subscription);
 
     if (!this.channel) {
       this.logger.warn(
@@ -193,7 +220,7 @@ export class RabbitMQService implements OnModuleInit, OnModuleDestroy {
       return;
     }
 
-    await this.subscribeInternal(pattern, handler);
+    await this.subscribeInternal(subscription);
   }
 
   private getRetryCount(msg: amqplib.ConsumeMessage): number {
@@ -201,13 +228,35 @@ export class RabbitMQService implements OnModuleInit, OnModuleDestroy {
     return typeof headers?.['x-retry-count'] === 'number' ? headers['x-retry-count'] : 0;
   }
 
-  private storePendingSubscription(
-    pattern: EventPattern | string,
-    handler: (data: unknown) => Promise<void>,
-  ): void {
-    const alreadyPending = this.pendingSubscriptions.some((s) => s.pattern === pattern);
-    if (!alreadyPending) {
-      this.pendingSubscriptions.push({ pattern, handler });
+  private getDoneHandlers(msg: amqplib.ConsumeMessage): number[] {
+    const headers = msg.properties.headers as Record<string, unknown> | undefined;
+    const done = headers?.['x-done-handlers'];
+    return Array.isArray(done) ? done.filter((i): i is number => typeof i === 'number') : [];
+  }
+
+  /**
+   * Runs every handler of the pattern that has not succeeded on an earlier attempt and records the
+   * ones that succeed now, so one handler's retry does not repeat another's work. A real failure
+   * wins over a hand-back, so it stays counted and ends in the dead-letter queue.
+   */
+  private async runHandlers(
+    { msg, done }: Delivery,
+    handlers: readonly MessageHandler[],
+  ): Promise<void> {
+    const content = JSON.parse(msg.content.toString()) as Record<string, unknown>;
+    const data = content['data'] ?? content;
+    const results = await Promise.allSettled(
+      handlers.map(async (handler, index) => {
+        if (done.includes(index)) {
+          return;
+        }
+        await handler(data);
+        done.push(index);
+      }),
+    );
+    const failures = results.flatMap((r) => (r.status === 'rejected' ? [r.reason as unknown] : []));
+    if (failures.length > 0) {
+      throw failures.find((f) => !(f instanceof DeferDeliveryError)) ?? failures[0];
     }
   }
 
@@ -221,14 +270,11 @@ export class RabbitMQService implements OnModuleInit, OnModuleDestroy {
     );
 
     for (const sub of this.pendingSubscriptions) {
-      await this.subscribeInternal(sub.pattern, sub.handler);
+      await this.subscribeInternal(sub);
     }
   }
 
-  private async subscribeInternal(
-    pattern: string,
-    handler: (data: unknown) => Promise<void>,
-  ): Promise<void> {
+  private async subscribeInternal({ pattern, handlers }: PendingSubscription): Promise<void> {
     // Delivery tags belong to this channel: acking them on a later one would close that one.
     const channel = this.channel;
     if (!channel || this.consumingStopped) {
@@ -256,7 +302,8 @@ export class RabbitMQService implements OnModuleInit, OnModuleDestroy {
       if (!msg) {
         return;
       }
-      void this.handleConsumedMessage({ msg, channel, queueName, pattern }, handler);
+      const done = this.getDoneHandlers(msg);
+      void this.handleConsumedMessage({ msg, channel, queueName, pattern, done }, handlers);
     });
     // A test double may answer nothing; a real broker always names the consumer.
     const consumerTag = (consumer as { consumerTag?: string } | undefined)?.consumerTag;
@@ -269,14 +316,19 @@ export class RabbitMQService implements OnModuleInit, OnModuleDestroy {
 
   private async handleConsumedMessage(
     delivery: Delivery,
-    handler: (data: unknown) => Promise<void>,
+    handlers: readonly MessageHandler[],
   ): Promise<void> {
     const { msg, channel, pattern } = delivery;
     const retryCount = this.getRetryCount(msg);
 
+    await this.allSubscribed;
+    // The connection dropped while this was held: the broker redelivers it, so running it would
+    // run the message twice.
+    if (this.channel !== channel) {
+      return;
+    }
     try {
-      const content = JSON.parse(msg.content.toString()) as Record<string, unknown>;
-      await handler(content['data'] ?? content);
+      await this.runHandlers(delivery, handlers);
       channel.ack(msg);
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : 'Unknown error';
@@ -342,7 +394,10 @@ export class RabbitMQService implements OnModuleInit, OnModuleDestroy {
    * delay is part of the name, so a changed delay declares a new queue instead of clashing with the
    * arguments of an existing one.
    */
-  private async publishToDelayQueue({ msg, queueName }: Delivery, attempt: number): Promise<void> {
+  private async publishToDelayQueue(
+    { msg, queueName, done }: Delivery,
+    attempt: number,
+  ): Promise<void> {
     const confirmChannel = this.confirmChannel;
     if (!confirmChannel) {
       throw new Error('RabbitMQ confirmed publisher is unavailable');
@@ -366,7 +421,10 @@ export class RabbitMQService implements OnModuleInit, OnModuleDestroy {
         {
           persistent: true,
           contentType: 'application/json',
-          headers: { 'x-retry-count': attempt },
+          headers: {
+            'x-retry-count': attempt,
+            ...(done.length > 0 ? { 'x-done-handlers': done } : {}),
+          },
         },
         (err: unknown) => {
           if (err) {

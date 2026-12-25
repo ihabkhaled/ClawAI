@@ -155,11 +155,13 @@ export class RecipeRunnerManager {
       completedAt: new Date(),
       errorMessage: 'wall-clock timeout exceeded',
     });
-    const pendingSteps = (await this.runRepo.findStepsForRun(runId)).filter(
-      (s) => s.status === 'PENDING',
-    );
-    for (const s of pendingSteps) {
+    const steps = await this.runRepo.findStepsForRun(runId);
+    for (const s of steps.filter((step) => step.status === 'PENDING')) {
       await this.runRepo.updateStep(s.id, { status: 'SKIPPED', completedAt: new Date() });
+    }
+    // Claimed, but the process stopped before the proposal was recorded.
+    for (const s of steps.filter((x) => x.status === 'RUNNING' && x.invocationId === null)) {
+      await this.markStepFailed(s, 'proposal was never recorded');
     }
     this.logger.warn(`timeOut: run ${runId} hit wall-clock cap`);
   }
@@ -275,11 +277,7 @@ export class RecipeRunnerManager {
       this.logger.debug(`processStep: stepId=${dslStep.id} when=false → SKIPPED`);
       return ProcessStepResult.SKIPPED;
     }
-    await this.proposeStep(run, recipe, ctx, stepRow, dslStep, budget);
-    // Dry-run synchronously completes the step inside proposeStep —
-    // return SKIPPED so the outer advance() loop re-checks readiness
-    // and propagates the synthesised output to downstream steps.
-    return run.dryRun ? ProcessStepResult.SKIPPED : ProcessStepResult.PROPOSED;
+    return this.proposeStep(run, recipe, ctx, stepRow, dslStep, budget);
   }
 
   private async completeDryRunStep(
@@ -329,12 +327,20 @@ export class RecipeRunnerManager {
     stepRow: RecipeRunStep,
     dslStep: RecipeStep,
     budget: PatternBudget,
-  ): Promise<void> {
+  ): Promise<ProcessStepResult> {
     const target = resolvePlaceholders(dslStep.target, ctx) as Record<string, unknown>;
     const payload = resolvePlaceholders(dslStep.payload ?? {}, ctx) as Record<string, unknown>;
     if (run.dryRun) {
       await this.completeDryRunStep(stepRow, target, payload);
-      return;
+      // Already complete: the outer advance() loop re-checks readiness and
+      // propagates the synthesised output to downstream steps.
+      return ProcessStepResult.SKIPPED;
+    }
+    // Claimed before proposing: an auto-approved proposal runs on the device,
+    // so a second pass that also read this step as PENDING must not propose it.
+    if (!(await this.runRepo.claimPendingStep(stepRow.id))) {
+      this.logger.debug(`proposeStep: stepId=${dslStep.id} already claimed by another pass`);
+      return ProcessStepResult.PROPOSED;
     }
     try {
       const proposal = await this.approvalManager.propose(
@@ -355,9 +361,7 @@ export class RecipeRunnerManager {
       );
       const md = this.metadata(stepRow);
       await this.runRepo.updateStep(stepRow.id, {
-        status: 'RUNNING',
         invocationId: proposal.id,
-        startedAt: new Date(),
         // clear any prior retry timer
         ...(md.retryScheduledFor !== undefined ? { errorMessage: null } : {}),
       });
@@ -374,7 +378,9 @@ export class RecipeRunnerManager {
           stepRow,
           `capability denied by policy: ${proposal.matchedPolicyName ?? 'unknown'}`,
         );
+        return ProcessStepResult.FAILED;
       }
+      return ProcessStepResult.PROPOSED;
     } catch (error) {
       this.logger.error(
         `proposeStep: failed to propose stepId=${dslStep.id}: ${(error as Error).message}`,
@@ -382,6 +388,8 @@ export class RecipeRunnerManager {
       const refused = error instanceof PolicyCheckRefusedException;
       const reason = refused ? error.code : (error as Error).message;
       await this.handleStepFailure(stepRow, reason, !refused);
+      // No terminal event will come for this step, so this pass looks at the run again.
+      return ProcessStepResult.FAILED;
     }
   }
 

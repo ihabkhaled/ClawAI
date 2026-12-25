@@ -419,6 +419,8 @@ Strategy: Linear backoff; the delay waits on the broker
    c. If retry count >= 3: route to the DLQ
 3. The DLQ (`claw.events.dlq.<service-name>`) holds failed messages for manual inspection
 
+A service has one queue per pattern. Several handlers for it inside one service all receive every message; the retry copy records the ones that succeeded (`x-done-handlers`) so that only the others run again.
+
 ### Dead-Letter Exchange
 
 ```

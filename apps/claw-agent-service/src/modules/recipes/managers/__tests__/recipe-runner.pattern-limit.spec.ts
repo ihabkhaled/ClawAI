@@ -81,6 +81,7 @@ async function runGuarded(
     ),
     findStepByInvocationId: vi.fn().mockResolvedValue(row('first', 'RUNNING')),
     findStepsForRun: vi.fn(() => Promise.resolve(rows.map((r) => ({ ...r })))),
+    claimPendingStep: vi.fn().mockResolvedValue(true),
     updateStep: vi.fn(update),
     updateStepMetadata: vi.fn().mockResolvedValue(undefined),
     updateRun: vi.fn((_id: string, data: { status: string }) => {

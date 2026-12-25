@@ -21,9 +21,7 @@ export class RecipeRunRepository {
     return this.prisma.recipeRun.create({ data });
   }
 
-  async createSteps(
-    rows: Prisma.RecipeRunStepCreateManyInput[],
-  ): Promise<{ count: number }> {
+  async createSteps(rows: Prisma.RecipeRunStepCreateManyInput[]): Promise<{ count: number }> {
     return this.prisma.recipeRunStep.createMany({ data: rows });
   }
 
@@ -60,24 +58,27 @@ export class RecipeRunRepository {
     });
   }
 
-  async updateRun(
-    id: string,
-    data: Prisma.RecipeRunUpdateInput,
-  ): Promise<RecipeRun> {
+  async updateRun(id: string, data: Prisma.RecipeRunUpdateInput): Promise<RecipeRun> {
     return this.prisma.recipeRun.update({ where: { id }, data });
   }
 
-  async updateStep(
-    id: string,
-    data: Prisma.RecipeRunStepUpdateInput,
-  ): Promise<RecipeRunStep> {
+  async updateStep(id: string, data: Prisma.RecipeRunStepUpdateInput): Promise<RecipeRunStep> {
     return this.prisma.recipeRunStep.update({ where: { id }, data });
   }
 
-  async updateStepMetadata(
-    id: string,
-    metadata: Record<string, unknown>,
-  ): Promise<RecipeRunStep> {
+  /**
+   * Takes a PENDING step for one caller, in a single conditional UPDATE, so two passes over a run
+   * (in this process or another replica) cannot both act on it. False: somebody else has it.
+   */
+  async claimPendingStep(id: string): Promise<boolean> {
+    const { count } = await this.prisma.recipeRunStep.updateMany({
+      where: { id, status: 'PENDING' },
+      data: { status: 'RUNNING', invocationId: null, startedAt: new Date() },
+    });
+    return count === 1;
+  }
+
+  async updateStepMetadata(id: string, metadata: Record<string, unknown>): Promise<RecipeRunStep> {
     return this.prisma.recipeRunStep.update({
       where: { id },
       data: { metadata: metadata as Prisma.InputJsonValue },

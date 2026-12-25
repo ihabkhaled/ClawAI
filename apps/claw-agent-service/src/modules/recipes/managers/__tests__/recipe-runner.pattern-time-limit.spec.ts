@@ -116,6 +116,11 @@ async function startRun(
     createSteps: vi.fn().mockResolvedValue({ count }),
     findRunByIdInternal: vi.fn(() => Promise.resolve({ ...run, steps: snapshot() })),
     findStepsForRun: vi.fn(() => Promise.resolve(snapshot())),
+    claimPendingStep: vi.fn((id: string) => {
+      Object.assign(rows.find((row) => row.id === id) ?? {}, { status: 'RUNNING' });
+      touch();
+      return Promise.resolve(true);
+    }),
     updateStep: vi.fn((id: string, data: Record<string, unknown>) => {
       Object.assign(rows.find((row) => row.id === id) ?? {}, data);
       touch();

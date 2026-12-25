@@ -330,6 +330,12 @@ Subscription creates:
 2. **Main queue** (`{prefix}.{service}.{pattern}`) -- Durable, dead-letter routing to DLQ
 3. **Binding** -- Main queue bound to exchange with pattern as routing key
 
+**Several handlers for one pattern** (in one service):
+
+- The service has one queue and one consumer for the pattern, and each message runs every registered handler, side by side. The message is acked when all of them succeeded
+- When one fails, the retry copy lists the handlers that succeeded in the `x-done-handlers` header (their registration positions), and they are not run again. A real failure wins over a `DeferDeliveryError`. A deferred or redelivered message can still run a finished handler again, so handlers stay idempotent
+- A consumed message waits, unacked, until `onApplicationBootstrap`, so a handler registered by a later module misses nothing from a backlog. A Nest application calls it by itself; code that builds `RabbitMQService` by hand must call it. A message held this way whose channel is lost before bootstrap is dropped, not run: the broker redelivers it on the new one
+
 **Retry Behavior**:
 
 - On handler failure, a copy with the `x-retry-count` header raised is published, with a broker confirm, to the delay queue `{main queue}.retry.{delay}ms`; the original is acked only after that confirm, so a crash or restart during the delay keeps the retry

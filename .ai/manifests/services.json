@@ -46,7 +46,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 98,
+      "testFiles": 100,
       "testRunner": "vitest"
     },
     {
@@ -892,7 +892,7 @@
         "WorkspaceProviderDefinition",
         "WorkspaceSyncRun"
       ],
-      "testFiles": 148,
+      "testFiles": 149,
       "testRunner": "vitest"
     }
   ]

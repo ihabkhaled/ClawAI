@@ -7,5 +7,8 @@ the copy, so a pending retry survives a restart. A retried message no longer exp
 and a crash between confirm and ack can deliver it twice: consumers must stay idempotent.
 Changing a delay queue argument needs a new queue name.
 
+Subscribing twice to one pattern in one service gives one queue and one consumer, and every
+message runs both handlers. Deliveries wait until every module has started.
+
 See [shared packages](../../docs/04-backend/shared-packages.md) and
 [the event bus](../../docs/03-architecture/event-bus.md).
