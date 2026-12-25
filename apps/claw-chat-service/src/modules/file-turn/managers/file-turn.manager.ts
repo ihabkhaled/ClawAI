@@ -53,6 +53,7 @@ import {
   outsideArchive,
   worksInsideArchive,
 } from '../utilities/archived-source.utility';
+import { asksWithAttachedApp } from '../utilities/asks-with-attached-app.utility';
 import { latestUserMessage } from '../utilities/file-candidates.utility';
 import {
   completePending,
@@ -158,12 +159,12 @@ export class FileTurnManager {
     return this.act(request, turn);
   }
 
-  /** A tool of an attached app named by the user, or file work that is a connected platform's job. */
+  /** An attached app or one of its tools named by the user, or file work that is a connected platform's job. */
   private async belongsToAnApp(
     request: FileTurnRequest,
     intent: FileIntent | undefined,
   ): Promise<boolean> {
-    return (await namesAttachedAppTool(this.plugins, request))
+    return asksWithAttachedApp(request) || (await namesAttachedAppTool(this.plugins, request))
       ? true
       : intent !== undefined && (await this.platformFirst?.stepsAside(request, intent)) === true;
   }

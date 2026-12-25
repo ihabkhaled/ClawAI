@@ -106,6 +106,17 @@ Jira and the rest) does in chat. Code: `apps/claw-chat-service/src/modules/chat-
   it. plugin-service is asked only when an app is attached and such a word is there; if it does not answer, file work
   goes on as before.
 
+## An attached app named with "with" or "using" keeps the turn (2026-12-25)
+
+- **Before:** with an app attached and no tool named, "resize this address with ImageKit" or "draw a flowchart with
+  draw.io" often went to the file maker (6 of 12 such wordings on claw-ai.co), which also read "draw.io" as a web link.
+- **After:** when with, using, use, via or through (in Arabic: باستخدام, بواسطة, عبر, استخدم and the like) stands right
+  before the name of an app attached to the message, the app gets the turn
+  (`file-turn/utilities/asks-with-attached-app.utility.ts`). No model call. Normal chat, Compare and the labs alike.
+- **File work stays** when the words ask for a PDF, Word, Excel, PowerPoint, zip or epub, when a file is attached or a
+  stored file is meant, when the message says not to use the app, or when no app is attached. A picture or a text
+  format goes to the app when it is named this way.
+
 ## How to check
 
 - Specs: `plugin-tool-loop.failed-calls`, `lab-plugin-card-stop.chokepoint`, `research-orchestrator.manager`, `platform-app-names`, `plugin-tool-loop.platform-truth`, `platform-turn-model-pick`, `connected-app-auto-research`,
