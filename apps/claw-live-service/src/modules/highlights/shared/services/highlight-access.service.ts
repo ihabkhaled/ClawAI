@@ -11,6 +11,7 @@ import {
   ProductFeature,
 } from '@claw/shared-types';
 
+import { assertTrialLive } from '../../../../common/utilities/assert-trial-live.utility';
 import {
   featureAccessDenied,
   FeatureAccessUnavailableException,
@@ -48,7 +49,10 @@ export class HighlightAccessService {
   }
 
   /** New work: the caller with their plan, or a 403 with the contract's code. */
-  async requireNewWork(userId: string): Promise<HighlightCallerAccess> {
+  async requireNewWork(
+    userId: string,
+    options: { alreadyQueued?: boolean } = {},
+  ): Promise<HighlightCallerAccess> {
     const active = await this.requireActivePolicy();
     // Closed for everyone, administrators included: no need to ask about the caller.
     if (!this.featureAvailable(active.config)) {
@@ -58,6 +62,8 @@ export class HighlightAccessService {
     if (!caller.decision.allowed) {
       throw featureAccessDenied(caller.decision.reason ?? FeatureDenialReason.PLAN_HIDDEN);
     }
+    // Something scheduled before the trial ended still goes out.
+    if (options.alreadyQueued !== true) await assertTrialLive(this.entitlements, userId);
     return caller;
   }
 

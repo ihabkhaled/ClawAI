@@ -106,7 +106,10 @@ function build(parts: Parts = {}) {
     start: vi.fn(async () => ({ status: 'queued' })),
     view: vi.fn(async () => ({ status: 'awaitingStart' })),
   };
-  const planGate = { assertCanGenerate: vi.fn(async (_userId: string) => undefined) };
+  const planGate = {
+    assertTrialLive: vi.fn(async () => undefined),
+    assertCanGenerate: vi.fn(async (_userId: string) => undefined),
+  };
   const safety = parts.safety ?? contentSafetyStub();
   const voiceMaker = { available: vi.fn(() => true) };
   const musicMaker = { available: vi.fn(() => true) };
@@ -420,6 +423,13 @@ describe('VideoProjectCreateService, the plan, checked here and not only in chat
       request({ look: 'FILMED', storyboard: filmed, seconds: 5, voice: false, music: false }),
     );
     expect(result).toMatchObject({ ok: false, refusal: { code: 'FREE_NOT_ALLOWED' } });
+    expect(parts.store.create).not.toHaveBeenCalled();
+  });
+
+  it('makes nothing, not even the free drawn video, for an account whose trial is over', async () => {
+    const parts = build({ free: true });
+    parts.planGate.assertTrialLive.mockRejectedValueOnce(new Error('PLAN_TRIAL_EXPIRED'));
+    await expect(parts.service.create(request())).rejects.toThrow('PLAN_TRIAL_EXPIRED');
     expect(parts.store.create).not.toHaveBeenCalled();
   });
 

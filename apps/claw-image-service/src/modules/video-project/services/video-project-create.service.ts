@@ -204,6 +204,7 @@ export class VideoProjectCreateService {
     const early = earlyRefusal(request, settings);
     if (early !== null) return early;
     if (!(await this.composeReady())) return refuse('NOT_AVAILABLE');
+    await this.planGate.assertTrialLive(request.userId);
     const account = await this.accountOf(request.userId);
     if (account === null) return refuse('MONEY_UNAVAILABLE');
     // Rule: Free has no filmed video; every other plan needs the media plan feature, here and not only in chat.
@@ -340,6 +341,7 @@ export class VideoProjectCreateService {
     source: VideoProjectWithShots,
     redoSceneId: string | undefined,
   ): Promise<VideoProjectView> {
+    await this.planGate.assertTrialLive(source.userId);
     const account = await this.accountOf(source.userId);
     if (account !== null && !account.isFreePlan)
       await this.planGate.assertCanGenerate(source.userId);

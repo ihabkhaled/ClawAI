@@ -1,5 +1,11 @@
 # Service Guide: Research Service
 
+## Ended or never granted trial
+
+An account that chat refuses with `PLAN_TRIAL_EXPIRED` also starts no new Deep research job here. The check is the entitlements
+read chat uses (without `enforceTrial=false`), so administrators and admin-given plans pass, bought credit changes
+nothing, and the answer carries the same code. Running work finishes and saved results stay readable. An unreachable auth-service answers 503 and starts nothing.
+
 ## What It Is
 
 `claw-research-service` (port **4016**, DB `claw_research`) owns the dynamic search/fetch/scrape/clone/evidence layer described in `.claude/clawai_full_search_orchestration_prompt_pack/`. Phase 1 lands the **dynamic search provider registry** and **search execution**; later phases layer fetch, evidence bundles, workflows, and chat/router integration on top.

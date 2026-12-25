@@ -41,7 +41,10 @@ function build(row: ReturnType<typeof projectRow> | null = projectRow(), setting
   };
   const money = { account: vi.fn(async () => ({ isFreePlan: false, canBuy: true })) };
   const worker = { kick: vi.fn() };
-  const planGate = { assertCanGenerate: vi.fn(async (_userId: string) => undefined) };
+  const planGate = {
+    assertTrialLive: vi.fn(async () => undefined),
+    assertCanGenerate: vi.fn(async (_userId: string) => undefined),
+  };
   const service = new VideoProjectLifecycleService(
     store as never,
     { read: () => settings } as never,
@@ -208,6 +211,15 @@ describe('VideoProjectLifecycleService', () => {
         message: 'A filmed video is not part of the free plan',
       });
       expect(planGate.assertCanGenerate).not.toHaveBeenCalled();
+      expect(store.confirmStart).not.toHaveBeenCalled();
+    }
+  });
+
+  it('starts no draft, free or paid, for an account whose trial is over', async () => {
+    for (const payer of ['PLAN_FREE_COUNT', 'USER_CREDIT']) {
+      const { service, planGate, store } = build(projectRow({ payer, kind: 'DRAWN' }));
+      planGate.assertTrialLive.mockRejectedValueOnce(new Error('PLAN_TRIAL_EXPIRED'));
+      await expect(service.start('owner', 'p1')).rejects.toThrow('PLAN_TRIAL_EXPIRED');
       expect(store.confirmStart).not.toHaveBeenCalled();
     }
   });

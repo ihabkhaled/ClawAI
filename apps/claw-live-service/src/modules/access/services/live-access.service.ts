@@ -41,6 +41,7 @@ export class LiveAccessService {
       throw featureAccessDenied(FeatureDenialReason.PLATFORM_CLOSED);
     const snapshot = await this.entitlements.fresh(userId);
     this.assertAllowed(this.decide(snapshot, policy));
+    await this.entitlements.assertTrialLive(userId);
     const plan = this.policies.planPolicy(policy, snapshot.planSlug);
     return {
       planSlug: snapshot.planSlug,

@@ -126,7 +126,7 @@ function partsFor(
     { capabilities: vi.fn(async () => ({ enabled: true, maxWaitMs: 1 })) } as never,
     () => NOW,
     lifecycle as never,
-    { assertCanGenerate: vi.fn() } as never,
+    { assertTrialLive: vi.fn(async () => undefined), assertCanGenerate: vi.fn() } as never,
     contentSafetyStub() as never,
   );
   return { service, store, lifecycle };

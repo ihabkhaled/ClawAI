@@ -208,6 +208,7 @@ export class DeepResearchAdmissionService {
     if (known !== null) {
       return this.resolveKnown(known, request, now, limits, retryIfGone);
     }
+    await this.facts.assertTrialLive(request.userId);
     await this.assertReportAffordable(request);
     const input = this.openInput(request, context, limits, now);
     const opened = await this.jobs.openPending(

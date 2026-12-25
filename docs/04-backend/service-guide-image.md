@@ -1,5 +1,11 @@
 # Service Guide: claw-image-service
 
+## Ended or never granted trial
+
+An account that chat refuses with `PLAN_TRIAL_EXPIRED` also starts no new video project (the free drawn one included) or draft start here. The check is the entitlements
+read chat uses (without `enforceTrial=false`), so administrators and admin-given plans pass, bought credit changes
+nothing, and the answer carries the same code. Running work finishes and saved results stay readable. Pictures, songs and single clips already asked this way.
+
 ## Overview
 
 | Property    | Value                      |

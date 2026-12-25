@@ -70,6 +70,11 @@ export class ImagePlanGateManager {
     );
   }
 
+  /** The check chat uses, for plans without the media feature: throws for an ended or never granted trial. */
+  async assertTrialLive(userId: string): Promise<void> {
+    await this.resolve(userId);
+  }
+
   private async resolve(userId: string): Promise<UserEntitlements> {
     try {
       return await this.entitlements.getEntitlements(userId);

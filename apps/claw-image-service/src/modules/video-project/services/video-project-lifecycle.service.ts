@@ -135,6 +135,7 @@ export class VideoProjectLifecycleService {
    * since the quote. The free drawn video is the plan's own allowance; a filmed video is never the free one.
    */
   private async assertPayerAllows(userId: string, project: VideoProjectWithShots): Promise<void> {
+    await this.planGate.assertTrialLive(userId);
     const isFilmed = project.kind === VideoProjectKind.FILMED;
     if (project.payer === 'PLAN_FREE_COUNT') {
       if (isFilmed) throw this.filmedNotOnPlan();

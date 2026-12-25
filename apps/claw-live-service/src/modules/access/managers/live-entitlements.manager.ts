@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { EntitlementsAdapter } from '@claw/shared-entitlements';
 
+import { assertTrialLive } from '../../../common/utilities/assert-trial-live.utility';
 import { FeatureAccessUnavailableException } from '../../../common/errors/feature-access.exceptions';
 import {
   LIVE_ACCESS_CACHE_MAX_ENTRIES,
@@ -29,6 +30,10 @@ export class LiveEntitlementsManager {
     if (this.answers.size >= LIVE_ACCESS_CACHE_MAX_ENTRIES) this.answers.clear();
     this.answers.set(userId, snapshot);
     return snapshot;
+  }
+
+  assertTrialLive(userId: string): Promise<void> {
+    return assertTrialLive(this.entitlements, userId);
   }
 
   /**

@@ -458,7 +458,7 @@ export function makeAdmission(): AdmissionRig {
   limits.current = () => ({ ...registryLimits(), pendingWaitMs: wait.ms });
   const service = new DeepResearchAdmissionService(
     { current: async () => ({ settings: state.settings, plans: state.plans }) } as never,
-    { of: async () => state.facts } as never,
+    { of: async () => state.facts, assertTrialLive: async () => {} } as never,
     {
       current: async () => ({ settings: { unitCosts: { ...NO_UNIT_COSTS } }, plans: [] }),
     } as never,

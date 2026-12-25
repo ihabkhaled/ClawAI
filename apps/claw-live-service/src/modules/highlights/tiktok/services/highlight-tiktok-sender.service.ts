@@ -129,7 +129,7 @@ export class HighlightTiktokSenderService {
   /** The owner may still post. A refusal because the feature is switched off only holds the post. */
   private async allowed(context: HighlightTiktokSendContext): Promise<boolean> {
     try {
-      await this.access.requireNewWork(context.post.userId);
+      await this.access.requireNewWork(context.post.userId, { alreadyQueued: true });
       return true;
     } catch (error: unknown) {
       if (!(error instanceof ForbiddenException)) await this.later(context);
