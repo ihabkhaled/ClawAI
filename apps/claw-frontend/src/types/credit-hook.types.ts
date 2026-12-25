@@ -77,6 +77,7 @@ export type UseCreditPageReturn = {
   dialog: UseCreditTopupDialogReturn;
   gateways: CheckoutGatewayView[];
   confirmTopup: () => void;
+  planEndsAt: string | null;
   t: TranslateFunction;
   locale: string;
 };

@@ -106,10 +106,23 @@ Off, loading or failed all mean off.
 | Picture and audio cards                 | `planUsageLimitReachedCredit`                                       |
 | Toasts, video cards, attachments, other | unchanged text (no credit sentence)                                 |
 
+**The reset day (2026-12-25).** A paid plan's month runs from the payment, not the 1st
+([paid months](../business/plan-allowances.md#paid-months-credit-counts-from-the-payment-day-req-plan-credit-003-2026-12-25)).
+The chat limit card and a paused Highlight job show "It resets on {date}" from the wallet's `grantResetsAt`
+(`planLimitBody`); with no wallet, an unreadable date or a date already past they say "when your next plan month
+starts". The other screens that use `planUsageBody` show that sentence without a date. Token windows stay on the calendar.
+
 A voice recording refused for this limit shows the limit sentence on its attachment: the row holds only file-service's
 English sentence, which `EXTRACTION_ERROR_KEY_BY_SENTENCE` maps (a test reads the sentence from file-service's source).
 
 No screen of a user shows a cost, an amount or the ceiling. The admin usage dialog shows this month's platform cost beside the plan ceiling.
+
+The credit card's line (`formatGrantReset`): a reset day in the past (the grace days) is never shown, the
+line says new credit comes with the next payment. When no reset comes before the subscription's
+`currentPeriodEnd` (the last paid month, so every month of a monthly purchase) it says the plan ends on that
+day. A row still auto-collected by a gateway cannot be told apart: the API sends no field for that. The
+"end now" confirmation says the plan credit left over is lost and bought credit stays, and the pricing FAQ
+separates token windows (calendar month) from the plan month.
 
 ## A plan without a subscription (2026-12-25)
 

@@ -685,7 +685,9 @@ export type TranslationDictionary = {
       monthlyTokensBody: string;
       planUsageTitle: string;
       planUsageBody: string;
+      planUsageBodyDated: string;
       planUsageBodyCredit: string;
+      planUsageBodyCreditDated: string;
       dailyChatsTitle: string;
       dailyChatsBody: string;
       dailyMessagesTitle: string;
@@ -5668,6 +5670,8 @@ export type TranslationDictionary = {
       reserved: string;
       reservedHint: string;
       resetsOn: string;
+      planEndsOn: string;
+      nextWithPayment: string;
       neverExpires: string;
       freeMeter: {
         title: string;

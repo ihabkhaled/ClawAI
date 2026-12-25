@@ -746,9 +746,13 @@ export const en: TranslationDictionary = {
         'Your monthly token allowance is spent. It resets at the start of next month, or you can move to a larger plan now.',
       planUsageTitle: "You have reached this month's usage limit",
       planUsageBody:
-        "You have reached this month's usage limit of your plan. It resets at the start of next month, or you can move to a larger plan now.",
+        "You have reached this month's usage limit of your plan. It resets when your next plan month starts, or you can move to a larger plan now.",
+      planUsageBodyDated:
+        "You have reached this month's usage limit of your plan. It resets on {date}, or you can move to a larger plan now.",
       planUsageBodyCredit:
-        "You have reached this month's usage limit of your plan. Add credit to go on now, move to a larger plan, or wait: it resets at the start of next month.",
+        "You have reached this month's usage limit of your plan. Add credit to go on now, move to a larger plan, or wait: it resets when your next plan month starts.",
+      planUsageBodyCreditDated:
+        "You have reached this month's usage limit of your plan. Add credit to go on now, move to a larger plan, or wait: it resets on {date}.",
       dailyChatsTitle: 'You have started enough chats today',
       dailyChatsBody:
         'Your plan allows a set number of new conversations per day. Continue in an existing thread, or move to a larger plan.',
@@ -2679,7 +2683,7 @@ export const en: TranslationDictionary = {
     userUsageCostPlan: 'Plan: {plan}',
     userUsageCostNoPlan: 'No plan limit applies to this account.',
     userUsageCostNote:
-      'Settled provider calls since the 1st of the month (UTC). Calls paid from the user’s own credit are not counted.',
+      'Settled provider calls in the current plan month: from the payment day for a paid subscription, otherwise from the 1st (UTC). Calls paid from the user’s own credit are not counted.',
     userStatisticsGeneratedAt: 'Measured at {timestamp}',
     userSubscriptionAction: 'Subscription & billing',
     userSubscriptionDialogTitle: 'Subscription and billing',
@@ -5291,7 +5295,7 @@ export const en: TranslationDictionary = {
     form: {
       monthlyFairUseCeiling: 'Monthly fair-use ceiling (micro-USD)',
       monthlyFairUseCeilingHelp:
-        'Monthly cap on the real AI provider cost of one user on this plan, in micro-USD (1,000,000 = $1.00). A user who reaches it is stopped until next month, even with tokens left. Leave blank for no ceiling. This is not the connector credit — that is set below as a share of the price.',
+        'Monthly cap on the real AI provider cost of one user on this plan, in micro-USD (1,000,000 = $1.00). A user who reaches it is stopped until the next plan month starts (for a paid subscription one month after the payment day, otherwise on the 1st), even with tokens left. Leave blank for no ceiling. This is not the connector credit — that is set below as a share of the price.',
       paygCreditPercent: 'Credit share of the monthly price (%)',
       paygCreditPercentHelp:
         'The part of the monthly price that becomes connector credit each month, on every term. A plan priced at $0 grants no credit.',
@@ -5808,6 +5812,8 @@ export const en: TranslationDictionary = {
       reserved: 'On hold',
       reservedHint: 'Held for requests still running. Released when they finish.',
       resetsOn: 'Resets on {date}',
+      planEndsOn: 'Your plan ends on {date}',
+      nextWithPayment: 'New credit comes with your next payment',
       neverExpires: 'Never expires',
       freeMeter: {
         title: 'Free credit this month',
@@ -6058,7 +6064,7 @@ export const en: TranslationDictionary = {
     remove: {
       title: 'Remove your subscription now?',
       description:
-        'Your paid access ends immediately. This cannot be undone. Your invoices and payment history remain available.',
+        'Your paid access ends immediately. This cannot be undone. Your invoices and payment history remain available. The plan credit you have left is lost. Credit you bought stays.',
       confirm: 'Remove subscription',
       done: 'Your subscription has ended.',
       failed: 'We could not remove your subscription.',
@@ -7388,7 +7394,7 @@ export const en: TranslationDictionary = {
           'In cost-normalized tokens. A token from an expensive frontier model draws down more of your allowance than one from a cheap, fast model, in proportion to what it actually costs. That keeps a single number fair across models whose prices differ by more than an order of magnitude. Plans also carry daily conversation and message counts.',
         limitReachedQ: 'What happens when I hit a limit?',
         limitReachedA:
-          'You are told which limit you reached, how much is left on the other windows and when it resets. Daily allowances reset every 24 hours; monthly ones reset with your billing period. You can upgrade for the higher allowance immediately or wait for the reset. Nothing is deleted, and nothing stops silently.',
+          "You are told which limit you reached, how much is left on the other windows and when it resets. Daily token allowances reset every 24 hours; monthly token allowances reset on the 1st of each month (UTC). On a paid subscription, the plan's monthly credit and usage limit start again each month counted from the payment day. You can upgrade for the higher allowance immediately or wait for the reset. Nothing is deleted, and nothing stops silently.",
       },
       dataPrivacy: {
         title: 'Data and privacy',

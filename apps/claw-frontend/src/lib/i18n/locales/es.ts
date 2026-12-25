@@ -755,9 +755,13 @@ export const es: TranslationDictionary = {
         'Tu asignación mensual de tokens se ha agotado. Se restablece al empezar el próximo mes, o puedes pasar a un plan mayor ahora.',
       planUsageTitle: 'Has alcanzado el límite de uso de este mes',
       planUsageBody:
-        'Has alcanzado el límite de uso mensual de tu plan. Se restablece al empezar el próximo mes, o puedes pasar a un plan mayor ahora.',
+        'Has alcanzado el límite de uso mensual de tu plan. Se restablece cuando empiece tu próximo mes de plan, o puedes pasar a un plan mayor ahora.',
+      planUsageBodyDated:
+        'Has alcanzado el límite de uso mensual de tu plan. Se restablece el {date}, o puedes pasar a un plan mayor ahora.',
       planUsageBodyCredit:
-        'Has alcanzado el límite de uso mensual de tu plan. Añade crédito para seguir ahora, pasa a un plan mayor o espera: se restablece al empezar el próximo mes.',
+        'Has alcanzado el límite de uso mensual de tu plan. Añade crédito para seguir ahora, pasa a un plan mayor o espera: se restablece cuando empiece tu próximo mes de plan.',
+      planUsageBodyCreditDated:
+        'Has alcanzado el límite de uso mensual de tu plan. Añade crédito para seguir ahora, pasa a un plan mayor o espera: se restablece el {date}.',
       dailyChatsTitle: 'Has iniciado suficientes chats hoy',
       dailyChatsBody:
         'Tu plan permite un número determinado de conversaciones nuevas al día. Continúa en una existente, o pasa a un plan mayor.',
@@ -2748,7 +2752,7 @@ export const es: TranslationDictionary = {
     userUsageCostPlan: 'Plan: {plan}',
     userUsageCostNoPlan: 'A esta cuenta no se le aplica ningún límite de plan.',
     userUsageCostNote:
-      'Llamadas a proveedores liquidadas desde el día 1 del mes (UTC). No se cuentan las llamadas pagadas con el crédito propio del usuario.',
+      'Llamadas a proveedores liquidadas en el mes de plan actual: desde el día del pago en una suscripción de pago; si no, desde el día 1 (UTC). No se cuentan las llamadas pagadas con el crédito propio del usuario.',
     userStatisticsGeneratedAt: 'Medido el {timestamp}',
     userSubscriptionAction: 'Suscripción y facturación',
     userSubscriptionDialogTitle: 'Suscripción y facturación',
@@ -5411,7 +5415,7 @@ export const es: TranslationDictionary = {
     form: {
       monthlyFairUseCeiling: 'Límite mensual de uso razonable (micro-USD)',
       monthlyFairUseCeilingHelp:
-        'Tope mensual del coste real de los proveedores de IA para un usuario de este plan, en micro-USD (1.000.000 = 1,00 $). Quien lo alcanza queda detenido hasta el mes siguiente, aunque le queden tokens. Déjalo en blanco para no poner tope. Esto no es el crédito de conectores: eso se define abajo como una parte del precio.',
+        'Tope mensual del coste real de los proveedores de IA para un usuario de este plan, en micro-USD (1.000.000 = 1,00 $). Quien lo alcanza queda detenido hasta que empiece el siguiente mes del plan (en una suscripción de pago, un mes después del día del pago; si no, el día 1), aunque le queden tokens. Déjalo en blanco para no poner tope. Esto no es el crédito de conectores: eso se define abajo como una parte del precio.',
       paygCreditPercent: 'Parte del precio mensual como crédito (%)',
       paygCreditPercentHelp:
         'La parte del precio mensual que cada mes se convierte en crédito de conectores, en cualquier plazo. Un plan de 0 $ no otorga crédito.',
@@ -5931,6 +5935,8 @@ export const es: TranslationDictionary = {
       reserved: 'Retenido',
       reservedHint: 'Retenido para solicitudes aún en curso. Se libera al terminar.',
       resetsOn: 'Se restablece el {date}',
+      planEndsOn: 'Tu plan termina el {date}',
+      nextWithPayment: 'El crédito nuevo llega con tu próximo pago',
       neverExpires: 'Nunca caduca',
       freeMeter: {
         title: 'Crédito gratuito de este mes',
@@ -6187,7 +6193,7 @@ export const es: TranslationDictionary = {
     remove: {
       title: '¿Eliminar su suscripción ahora?',
       description:
-        'Su acceso de pago termina de inmediato. Esta acción no se puede deshacer. Sus facturas y el historial de pagos seguirán disponibles.',
+        'Su acceso de pago termina de inmediato. Esta acción no se puede deshacer. Sus facturas y el historial de pagos seguirán disponibles. El crédito del plan que te quede se pierde. El crédito que compraste se conserva.',
       confirm: 'Eliminar suscripción',
       done: 'Su suscripción ha finalizado.',
       failed: 'No pudimos eliminar su suscripción.',
@@ -7533,7 +7539,7 @@ export const es: TranslationDictionary = {
           'En tokens normalizados por costo. Un token de un modelo de frontera caro consume más de su cupo que uno de un modelo económico y rápido, en proporción a lo que realmente cuesta. Eso mantiene una sola cifra justa entre modelos cuyos precios difieren en más de un orden de magnitud. Los planes también tienen recuentos diarios de conversaciones y mensajes.',
         limitReachedQ: '¿Qué ocurre cuando alcanzo un límite?',
         limitReachedA:
-          'Se le indica qué límite alcanzó, cuánto queda en las demás ventanas y cuándo se restablece. Los cupos diarios se restablecen cada 24 horas; los mensuales se restablecen con su periodo de facturación. Puede actualizar el plan para el cupo más alto de inmediato o esperar al restablecimiento. Nada se elimina, y nada se detiene en silencio.',
+          'Se le indica qué límite alcanzó, cuánto queda en las demás ventanas y cuándo se restablece. Los cupos diarios de tokens se restablecen cada 24 horas; los cupos mensuales de tokens, el día 1 de cada mes (UTC). En una suscripción de pago, el crédito mensual y el límite de uso del plan vuelven a empezar cada mes contado desde el día del pago. Puede actualizar el plan para el cupo más alto de inmediato o esperar al restablecimiento. Nada se elimina, y nada se detiene en silencio.',
       },
       dataPrivacy: {
         title: 'Datos y privacidad',

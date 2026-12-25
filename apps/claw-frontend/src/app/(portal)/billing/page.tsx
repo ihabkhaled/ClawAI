@@ -107,6 +107,7 @@ export default function BillingPage(): ReactElement {
           isError={credit.wallet.isError}
           t={t}
           locale={locale}
+          planEndsAt={credit.planEndsAt}
         />
         <DeepResearchBuyCard />
         <CreditLedgerTable

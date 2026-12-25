@@ -12,7 +12,13 @@ import { resolveChatLimitNoticeFromCode } from '@/utilities/chat-limit-notice.ut
 
 const state: { wallet: Record<string, unknown> | null } = { wallet: null };
 
-vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('@/lib/i18n', () => ({
+  useTranslation: () => ({
+    locale: 'en',
+    t: (key: string, params?: Record<string, string>) =>
+      params === undefined ? key : `${key}:${String(params['date'])}`,
+  }),
+}));
 vi.mock('@/hooks/credit/use-credit-wallet', () => ({
   useCreditWallet: () => ({ wallet: state.wallet }),
 }));
@@ -80,5 +86,51 @@ describe('the monthly limit and buying credit', () => {
     expect(screen.getByText('chat.errors.planUsageLimitReached')).toBeInTheDocument();
     expect(screen.getAllByRole('link')).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'chat.limits.upgradeCta' })).toBeInTheDocument();
+  });
+});
+
+describe('the day the monthly limit resets', () => {
+  const inDays = (days: number): string => new Date(Date.now() + days * 86_400_000).toISOString();
+  const shown = (iso: string): string =>
+    new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(iso));
+  const translate = (key: string, params?: Record<string, string | number>): string =>
+    params === undefined ? key : `${key}:${String(params['date'])}`;
+
+  function both(): void {
+    const notice = resolveChatLimitNoticeFromCode(ApiErrorCode.PROVIDER_COST_BUDGET_EXCEEDED);
+    if (notice === null) {
+      throw new Error('expected a notice');
+    }
+    render(
+      <>
+        <ChatLimitNoticeCard notice={notice} />
+        <p data-testid="paused">
+          <PlanLimitMessage messageKey={PlanLimitMessageKey.Card} t={translate} locale="en" />
+        </p>
+      </>,
+    );
+  }
+
+  it.each([
+    ['charging is off', false, 'chat.limits.planUsageBodyDated'],
+    ['charging is on', true, 'chat.limits.planUsageBodyCreditDated'],
+  ])('names the date the wallet carries while %s', (_name, meteringEnabled, key) => {
+    const grantResetsAt = inDays(12);
+    state.wallet = wallet({ meteringEnabled, grantResetsAt });
+    both();
+
+    expect(screen.getAllByText(`${key}:${shown(grantResetsAt)}`)).toHaveLength(2);
+  });
+
+  it.each([
+    ['there is no wallet', null],
+    ['the wallet carries no date', wallet({ meteringEnabled: false })],
+    ['the date cannot be read', wallet({ meteringEnabled: false, grantResetsAt: 'soon' })],
+    ['the date has passed', wallet({ meteringEnabled: false, grantResetsAt: inDays(-1) })],
+  ])('says "next plan month" when %s', (_name, value) => {
+    state.wallet = value;
+    both();
+
+    expect(screen.getAllByText('chat.limits.planUsageBody')).toHaveLength(2);
   });
 });

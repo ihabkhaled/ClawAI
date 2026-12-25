@@ -3,7 +3,7 @@ import { ChatLimitKind } from '@/enums/chat-limit-kind.enum';
 import { useCreditWallet } from '@/hooks/credit/use-credit-wallet';
 import { useTranslation } from '@/lib/i18n';
 import type { ChatLimitNotice } from '@/types/chat-limit-notice.types';
-import { isCreditMetered } from '@/utilities/credit.utility';
+import { planLimitBody } from '@/utilities/credit.utility';
 
 /**
  * The body sentence of a limit notice.
@@ -15,15 +15,15 @@ import { isCreditMetered } from '@/utilities/credit.utility';
  * one the composer's credit indicator already keeps warm, so this adds no request.
  */
 export function useChatLimitNoticeBody(notice: ChatLimitNotice): string {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const { wallet } = useCreditWallet();
   const limit = wallet?.freeAllowance?.limit ?? null;
 
   if (notice.kind === ChatLimitKind.PaygFreeAllowanceExhausted && limit !== null) {
     return t(FREE_ALLOWANCE_BODY_WITH_LIMIT_KEY, { limit });
   }
-  if (notice.kind === ChatLimitKind.PlanUsage && isCreditMetered(wallet)) {
-    return t(`${notice.bodyKey}Credit`);
+  if (notice.kind === ChatLimitKind.PlanUsage) {
+    return planLimitBody(notice.bodyKey, wallet, locale, t);
   }
   return t(notice.bodyKey);
 }

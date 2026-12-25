@@ -25,7 +25,7 @@ export function HighlightPausedPanel({ page, job }: HighlightProgressProps): Rea
       <p className="text-sm font-semibold">{t('highlights.job.pausedTitle')}</p>
       <p className="text-sm">
         {isUsageLimitReached ? (
-          <PlanLimitMessage messageKey={PlanLimitMessageKey.Card} t={t} />
+          <PlanLimitMessage messageKey={PlanLimitMessageKey.Card} t={t} locale={locale} />
         ) : (
           t(highlightPauseMessageKey(job.pauseReason))
         )}

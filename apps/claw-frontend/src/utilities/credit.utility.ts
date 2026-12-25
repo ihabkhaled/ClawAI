@@ -19,6 +19,7 @@ import {
   PAYG_BADGE_PROVIDERS,
   PAYG_SURFACE_LABEL_KEYS,
 } from '@/constants/credit.constants';
+import { MS_PER_DAY } from '@/constants/usage-analytics.constants';
 import type { TranslateFunction } from '@/types/i18n.types';
 import { isolateBidiAmount } from '@/utilities/bidi-amount.utility';
 import { trimEndWhere } from '@/utilities/char-trim.utility';
@@ -213,22 +214,62 @@ export function hasNoCreditAllowance(wallet: PaygWalletSnapshot): boolean {
   return wallet.periodGrantMicroUsd <= 0 && wallet.purchasedMicroUsd <= 0;
 }
 
-/** Purchased credit never expires, so the reset date is about the grant only. */
+/**
+ * The line under the credit bar. Purchased credit never expires, so it is about the grant only. A day that is
+ * past (the grace days) is never shown, and when no reset comes before the paid time ends the line says that.
+ */
 export function formatGrantReset(
   wallet: PaygWalletSnapshot,
   locale: string,
   t: TranslateFunction,
+  planEndsAt?: string | null,
 ): string {
   if (wallet.periodGrantMicroUsd <= 0) {
     return t('billing.credit.neverExpires');
   }
-  const parsed = new Date(wallet.grantResetsAt);
-  if (Number.isNaN(parsed.getTime())) {
+  const resets = new Date(wallet.grantResetsAt).getTime();
+  if (Number.isNaN(resets)) {
     return t('billing.credit.neverExpires');
   }
-  return t('billing.credit.resetsOn', {
-    date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(parsed),
-  });
+  if (resets <= Date.now()) {
+    return t('billing.credit.nextWithPayment');
+  }
+  const ends = new Date(planEndsAt ?? '').getTime();
+  const isLastMonth = ends > Date.now() && resets >= ends - MS_PER_DAY;
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(
+    isLastMonth ? ends : resets,
+  );
+  return t(isLastMonth ? 'billing.credit.planEndsOn' : 'billing.credit.resetsOn', { date });
+}
+
+/**
+ * The day the user's plan month starts again, or null when it is not known. A paid plan's month runs from
+ * the payment, so only the wallet knows it; a day already past is a stale wallet, not an answer.
+ */
+export function formatPlanMonthReset(
+  wallet: PaygWalletSnapshot | null,
+  locale: string,
+): string | null {
+  const parsed = new Date(wallet?.grantResetsAt ?? '');
+  if (Number.isNaN(parsed.getTime()) || parsed.getTime() <= Date.now()) {
+    return null;
+  }
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(parsed);
+}
+
+/**
+ * The body of the reached monthly limit: it names buying credit only while credit would lift the limit, and
+ * the reset day only when it is known (`<key>Credit`, `<key>Dated`, `<key>CreditDated`).
+ */
+export function planLimitBody(
+  key: string,
+  wallet: PaygWalletSnapshot | null,
+  locale: string,
+  t: TranslateFunction,
+): string {
+  const offer = isCreditMetered(wallet) ? `${key}Credit` : key;
+  const date = formatPlanMonthReset(wallet, locale);
+  return date === null ? t(offer) : t(`${offer}Dated`, { date });
 }
 
 export function resolveLedgerKindLabelKey(entry: PaygLedgerEntryView): string {

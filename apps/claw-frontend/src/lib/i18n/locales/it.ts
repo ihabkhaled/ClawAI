@@ -756,9 +756,13 @@ export const it: TranslationDictionary = {
         "Il tuo budget mensile di token è esaurito. Si azzera all'inizio del prossimo mese, oppure puoi passare subito a un piano più ampio.",
       planUsageTitle: 'Hai raggiunto il limite di utilizzo del mese',
       planUsageBody:
-        "Hai raggiunto il limite di utilizzo mensile del tuo piano. Si azzera all'inizio del prossimo mese, oppure puoi passare subito a un piano più ampio.",
+        'Hai raggiunto il limite di utilizzo mensile del tuo piano. Si azzera quando inizia il tuo prossimo mese di piano, oppure puoi passare subito a un piano più ampio.',
+      planUsageBodyDated:
+        'Hai raggiunto il limite di utilizzo mensile del tuo piano. Si azzera il {date}, oppure puoi passare subito a un piano più ampio.',
       planUsageBodyCredit:
-        "Hai raggiunto il limite di utilizzo mensile del tuo piano. Aggiungi credito per continuare subito, passa a un piano più ampio oppure aspetta: si azzera all'inizio del prossimo mese.",
+        'Hai raggiunto il limite di utilizzo mensile del tuo piano. Aggiungi credito per continuare subito, passa a un piano più ampio oppure aspetta: si azzera quando inizia il tuo prossimo mese di piano.',
+      planUsageBodyCreditDated:
+        'Hai raggiunto il limite di utilizzo mensile del tuo piano. Aggiungi credito per continuare subito, passa a un piano più ampio oppure aspetta: si azzera il {date}.',
       dailyChatsTitle: 'Hai avviato abbastanza chat oggi',
       dailyChatsBody:
         'Il tuo piano consente un numero definito di nuove conversazioni al giorno. Prosegui in una conversazione esistente, o passa a un piano più ampio.',
@@ -2754,7 +2758,7 @@ export const it: TranslationDictionary = {
     userUsageCostPlan: 'Piano: {plan}',
     userUsageCostNoPlan: 'A questo account non si applica alcun limite di piano.',
     userUsageCostNote:
-      'Chiamate ai fornitori contabilizzate dal 1° del mese (UTC). Le chiamate pagate con il credito dell’utente non sono conteggiate.',
+      'Chiamate ai fornitori contabilizzate nel mese di piano in corso: dal giorno del pagamento per un abbonamento a pagamento, altrimenti dal 1° (UTC). Le chiamate pagate con il credito dell’utente non sono conteggiate.',
     userStatisticsGeneratedAt: 'Rilevato il {timestamp}',
     userSubscriptionAction: 'Abbonamento e fatturazione',
     userSubscriptionDialogTitle: 'Abbonamento e fatturazione',
@@ -5415,7 +5419,7 @@ export const it: TranslationDictionary = {
     form: {
       monthlyFairUseCeiling: 'Tetto mensile di uso corretto (micro-USD)',
       monthlyFairUseCeilingHelp:
-        'Tetto mensile della spesa reale verso i provider di IA per un utente di questo piano, in micro-USD (1.000.000 = 1,00 $). Chi lo raggiunge viene fermato fino al mese successivo, anche se ha ancora token. Lascia vuoto per nessun tetto. Non è il credito connettori: quello si imposta sotto come quota del prezzo.',
+        'Tetto mensile della spesa reale verso i provider di IA per un utente di questo piano, in micro-USD (1.000.000 = 1,00 $). Chi lo raggiunge viene fermato fino all’inizio del mese di piano successivo (per un abbonamento a pagamento un mese dopo il giorno del pagamento, altrimenti il 1°), anche se ha ancora token. Lascia vuoto per nessun tetto. Non è il credito connettori: quello si imposta sotto come quota del prezzo.',
       paygCreditPercent: 'Quota del prezzo mensile come credito (%)',
       paygCreditPercentHelp:
         'La parte del prezzo mensile che ogni mese diventa credito connettori, per qualsiasi durata. Un piano da 0 $ non concede credito.',
@@ -5939,6 +5943,8 @@ export const it: TranslationDictionary = {
       reserved: 'Bloccato',
       reservedHint: 'Bloccato per richieste ancora in corso. Rilasciato al loro termine.',
       resetsOn: 'Si azzera il {date}',
+      planEndsOn: 'Il tuo piano termina il {date}',
+      nextWithPayment: 'Il nuovo credito arriva con il tuo prossimo pagamento',
       neverExpires: 'Non scade mai',
       freeMeter: {
         title: 'Credito gratuito di questo mese',
@@ -6201,7 +6207,7 @@ export const it: TranslationDictionary = {
     remove: {
       title: 'Rimuovere subito il tuo abbonamento?',
       description:
-        'Il tuo accesso a pagamento termina immediatamente. Questa azione non può essere annullata. Le fatture e la cronologia dei pagamenti resteranno disponibili.',
+        'Il tuo accesso a pagamento termina immediatamente. Questa azione non può essere annullata. Le fatture e la cronologia dei pagamenti resteranno disponibili. Il credito del piano rimasto va perso. Il credito che hai acquistato resta.',
       confirm: 'Rimuovi abbonamento',
       done: 'Il tuo abbonamento è terminato.',
       failed: 'Non è stato possibile rimuovere il tuo abbonamento.',
@@ -7548,7 +7554,7 @@ export const it: TranslationDictionary = {
           'In token normalizzati sul costo. Un token di un costoso modello di frontiera consuma più plafond di uno di un modello economico e veloce, in proporzione a quanto costa davvero. Così un unico numero resta equo tra modelli i cui prezzi differiscono di oltre un ordine di grandezza. I piani prevedono anche un numero massimo giornaliero di conversazioni e messaggi.',
         limitReachedQ: 'Cosa succede quando raggiungo un limite?',
         limitReachedA:
-          'Ti viene detto quale limite hai raggiunto, quanto resta sulle altre finestre e quando si azzera. I plafond giornalieri si azzerano ogni 24 ore; quelli mensili si azzerano con il ciclo di fatturazione. Puoi passare subito a un piano superiore per avere più plafond oppure attendere l’azzeramento. Nulla viene eliminato e nulla si interrompe in silenzio.',
+          'Ti viene detto quale limite hai raggiunto, quanto resta sulle altre finestre e quando si azzera. I plafond giornalieri di token si azzerano ogni 24 ore; quelli mensili di token il 1° di ogni mese (UTC). Con un abbonamento a pagamento, il credito mensile e il limite di utilizzo del piano ripartono ogni mese a contare dal giorno del pagamento. Puoi passare subito a un piano superiore per avere più plafond oppure attendere l’azzeramento. Nulla viene eliminato e nulla si interrompe in silenzio.',
       },
       dataPrivacy: {
         title: 'Dati e privacy',

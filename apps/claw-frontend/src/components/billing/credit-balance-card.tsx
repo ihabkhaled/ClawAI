@@ -45,6 +45,7 @@ export function CreditBalanceCard({
   onAddCredit,
   t,
   locale,
+  planEndsAt,
 }: CreditBalanceCardProps): ReactElement {
   const availableMinor = microUsdToMinor(wallet?.availableMicroUsd ?? 0);
   const localised = useLocalizedMoney(availableMinor, 'USD', DisplayRoundingPolicy.PRECISE_USAGE);
@@ -143,7 +144,7 @@ export function CreditBalanceCard({
                   <bdi>{formatMicroUsd(wallet.grantMicroUsd, locale)}</bdi>
                 </dd>
                 <dd className="text-muted-foreground text-xs">
-                  {formatGrantReset(wallet, locale, t)}
+                  {formatGrantReset(wallet, locale, t, planEndsAt)}
                 </dd>
                 {/* Why this number is this number. The grant is a SHARE of what
                     the plan costs, not a figure an operator picked, so a user

@@ -714,9 +714,14 @@ export const zh: TranslationDictionary = {
       monthlyTokensBody:
         '你本月的 token 额度已用完，将在下月开始时重置，也可以现在升级到更大的套餐。',
       planUsageTitle: '本月用量已达上限',
-      planUsageBody: '你已达到套餐的本月用量上限，将在下月开始时重置，也可以现在升级到更大的套餐。',
+      planUsageBody:
+        '你已达到套餐的本月用量上限，将在你的下一个套餐月开始时重置，也可以现在升级到更大的套餐。',
+      planUsageBodyDated:
+        '你已达到套餐的本月用量上限，将于 {date} 重置，也可以现在升级到更大的套餐。',
       planUsageBodyCredit:
-        '你已达到套餐的本月用量上限。充值额度即可立即继续使用，也可以升级到更大的套餐，或等到下月开始时重置。',
+        '你已达到套餐的本月用量上限。充值额度即可立即继续使用，也可以升级到更大的套餐，或等到下一个套餐月开始时重置。',
+      planUsageBodyCreditDated:
+        '你已达到套餐的本月用量上限。充值额度即可立即继续使用，也可以升级到更大的套餐，或等到 {date} 重置。',
       dailyChatsTitle: '今天开启的对话已达上限',
       dailyChatsBody:
         '你的套餐每天可开启的新对话数量有限。可以在已有对话中继续，或升级到更大的套餐。',
@@ -2559,7 +2564,8 @@ export const zh: TranslationDictionary = {
     userUsageCostNoCeiling: '无上限',
     userUsageCostPlan: '套餐：{plan}',
     userUsageCostNoPlan: '此账户不受任何套餐上限限制。',
-    userUsageCostNote: '自本月 1 日（UTC）起已结算的提供商调用。使用用户自有额度支付的调用不计入。',
+    userUsageCostNote:
+      '当前套餐月内已结算的提供商调用：付费订阅从付款日起算，其他情况从 1 日（UTC）起算。使用用户自有额度支付的调用不计入。',
     userStatisticsGeneratedAt: '统计时间：{timestamp}',
     userSubscriptionAction: '订阅与账单',
     userSubscriptionDialogTitle: '订阅与账单',
@@ -5094,7 +5100,7 @@ export const zh: TranslationDictionary = {
     form: {
       monthlyFairUseCeiling: '每月合理使用上限（微美元）',
       monthlyFairUseCeilingHelp:
-        '此套餐中单个用户的每月 AI 服务商实际支出上限，单位为微美元（1,000,000 = $1.00）。达到上限的用户即使还有 token 也会被停用到下月。留空表示不设上限。此项不是连接器额度——额度在下方按价格比例设定。',
+        '此套餐中单个用户的每月 AI 服务商实际支出上限，单位为微美元（1,000,000 = $1.00）。达到上限的用户即使还有 token 也会被停用到下一个套餐月开始（付费订阅为付款日一个月后，其他情况为 1 日）。留空表示不设上限。此项不是连接器额度——额度在下方按价格比例设定。',
       paygCreditPercent: '额度占月费的比例 (%)',
       paygCreditPercentHelp:
         '无论订阅期长短，每月从月费中转为连接器额度的部分。价格为 $0 的套餐不获得额度。',
@@ -5592,6 +5598,8 @@ export const zh: TranslationDictionary = {
       reserved: '冻结中',
       reservedHint: '为正在执行的请求预留，完成后自动释放。',
       resetsOn: '{date} 重置',
+      planEndsOn: '您的套餐将于 {date} 结束',
+      nextWithPayment: '新额度将在您下次付款时发放',
       neverExpires: '永不过期',
       freeMeter: {
         title: '本月免费额度',
@@ -5834,7 +5842,8 @@ export const zh: TranslationDictionary = {
     },
     remove: {
       title: '现在删除您的订阅吗？',
-      description: '您的付费访问立即结束。此操作无法撤消。您的发票和付款历史记录仍然可用。',
+      description:
+        '您的付费访问立即结束。此操作无法撤消。您的发票和付款历史记录仍然可用。套餐剩余额度将作废。您购买的额度会保留。',
       confirm: '删除订阅',
       done: '您的订阅已结束。',
       failed: '我们无法删除您的订阅。',
@@ -7015,7 +7024,7 @@ export const zh: TranslationDictionary = {
           '在成本标准化代币中。来自昂贵前沿模型的代币比来自廉价、快速模型的代币会消耗更多的津贴，与实际成本成比例。这使得单个数字在价格相差超过一个数量级的型号之间保持公平。计划还包含每日对话和消息计数。',
         limitReachedQ: '当我达到极限时会发生什么？',
         limitReachedA:
-          '您会被告知已达到哪个限制、其他窗口还剩下多少以及何时重置。每日津贴每 24 小时重置一次；每月的费用会根据您的计费周期重置。您可以立即升级以获得更高的限额或等待重置。没有什么被删除，也没有什么悄然停止。',
+          '您会被告知已达到哪个限制、其他窗口还剩下多少以及何时重置。每日 token 额度每 24 小时重置一次；每月 token 额度在每月 1 日（UTC）重置。付费订阅的套餐月度额度和用量上限从付款日起按月重新开始。您可以立即升级以获得更高的限额或等待重置。没有什么被删除，也没有什么悄然停止。',
       },
       dataPrivacy: {
         title: '数据和隐私',

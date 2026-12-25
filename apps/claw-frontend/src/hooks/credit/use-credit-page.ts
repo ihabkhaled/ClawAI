@@ -1,6 +1,7 @@
 import { useCallback, useEffect } from 'react';
 
 import { useBillingGateways } from '@/hooks/billing/use-billing-gateways';
+import { useCurrentSubscription } from '@/hooks/billing/use-current-subscription';
 import { useCreditLedger } from '@/hooks/credit/use-credit-ledger';
 import { useCreditPackages } from '@/hooks/credit/use-credit-packages';
 import { useCreditTopup } from '@/hooks/credit/use-credit-topup';
@@ -23,6 +24,8 @@ export function useCreditPage(): UseCreditPageReturn {
   const topup = useCreditTopup();
   const dialog = useCreditTopupDialog();
   const { gateways } = useBillingGateways();
+  const { subscription } = useCurrentSubscription();
+  const planEndsAt = subscription?.currentPeriodEnd ?? null;
   const { selectedPackageId, selectPackage, close } = dialog;
 
   // Preselect the first package so the dialog is never a list with no default
@@ -49,5 +52,16 @@ export function useCreditPage(): UseCreditPageReturn {
     topup.startTopup({ packageId: dialog.selectedPackageId, gateway: dialog.gateway });
   }, [dialog.gateway, dialog.selectedPackageId, topup]);
 
-  return { wallet, ledger, packages, topup, dialog, gateways, confirmTopup, t, locale };
+  return {
+    wallet,
+    ledger,
+    packages,
+    topup,
+    dialog,
+    gateways,
+    confirmTopup,
+    planEndsAt,
+    t,
+    locale,
+  };
 }

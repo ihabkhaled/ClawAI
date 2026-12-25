@@ -98,6 +98,7 @@ export default function PlanPage(): ReactElement {
               onAddCredit={credit.dialog.open}
               t={t}
               locale={locale}
+              planEndsAt={credit.planEndsAt}
             />
           </div>
 

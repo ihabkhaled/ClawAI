@@ -750,9 +750,13 @@ export const pt: TranslationDictionary = {
         'A sua quota mensal de tokens esgotou. É reposta no início do próximo mês, ou pode mudar já para um plano maior.',
       planUsageTitle: 'Atingiu o limite de utilização deste mês',
       planUsageBody:
-        'Atingiu o limite de utilização mensal do seu plano. É reposto no início do próximo mês, ou pode mudar já para um plano maior.',
+        'Atingiu o limite de utilização mensal do seu plano. É reposto quando começar o seu próximo mês de plano, ou pode mudar já para um plano maior.',
+      planUsageBodyDated:
+        'Atingiu o limite de utilização mensal do seu plano. É reposto em {date}, ou pode mudar já para um plano maior.',
       planUsageBodyCredit:
-        'Atingiu o limite de utilização mensal do seu plano. Adicione crédito para continuar já, mude para um plano maior ou aguarde: é reposto no início do próximo mês.',
+        'Atingiu o limite de utilização mensal do seu plano. Adicione crédito para continuar já, mude para um plano maior ou aguarde: é reposto quando começar o seu próximo mês de plano.',
+      planUsageBodyCreditDated:
+        'Atingiu o limite de utilização mensal do seu plano. Adicione crédito para continuar já, mude para um plano maior ou aguarde: é reposto em {date}.',
       dailyChatsTitle: 'Já iniciou conversas suficientes hoje',
       dailyChatsBody:
         'O seu plano permite um número definido de novas conversas por dia. Continue numa conversa existente, ou mude para um plano maior.',
@@ -2736,7 +2740,7 @@ export const pt: TranslationDictionary = {
     userUsageCostPlan: 'Plano: {plan}',
     userUsageCostNoPlan: 'Nenhum limite de plano se aplica a esta conta.',
     userUsageCostNote:
-      'Chamadas a provedores liquidadas desde o dia 1 do mês (UTC). Chamadas pagas com o crédito do próprio usuário não são contadas.',
+      'Chamadas a provedores liquidadas no mês de plano atual: desde o dia do pagamento numa assinatura paga; caso contrário, desde o dia 1 (UTC). Chamadas pagas com o crédito do próprio usuário não são contadas.',
     userStatisticsGeneratedAt: 'Medido em {timestamp}',
     userSubscriptionAction: 'Subscrição e faturação',
     userSubscriptionDialogTitle: 'Subscrição e faturação',
@@ -5382,7 +5386,7 @@ export const pt: TranslationDictionary = {
     form: {
       monthlyFairUseCeiling: 'Limite mensal de uso justo (micro-USD)',
       monthlyFairUseCeilingHelp:
-        'Teto mensal do gasto real com provedores de IA para um usuário deste plano, em micro-USD (1.000.000 = US$ 1,00). Quem o atinge fica bloqueado até o mês seguinte, mesmo com tokens restantes. Deixe em branco para não ter teto. Isto não é o crédito de conectores — esse é definido abaixo como uma parcela do preço.',
+        'Teto mensal do gasto real com provedores de IA para um usuário deste plano, em micro-USD (1.000.000 = US$ 1,00). Quem o atinge fica bloqueado até começar o mês de plano seguinte (numa assinatura paga, um mês após o dia do pagamento; caso contrário, no dia 1), mesmo com tokens restantes. Deixe em branco para não ter teto. Isto não é o crédito de conectores — esse é definido abaixo como uma parcela do preço.',
       paygCreditPercent: 'Parcela do preço mensal como crédito (%)',
       paygCreditPercentHelp:
         'A parte do preço mensal que vira crédito de conectores a cada mês, em qualquer prazo. Um plano de US$ 0 não concede crédito.',
@@ -5902,6 +5906,8 @@ export const pt: TranslationDictionary = {
       reserved: 'Retido',
       reservedHint: 'Retido para solicitações ainda em execução. Liberado quando terminarem.',
       resetsOn: 'Renova em {date}',
+      planEndsOn: 'O seu plano termina em {date}',
+      nextWithPayment: 'O novo crédito chega com o seu próximo pagamento',
       neverExpires: 'Nunca expira',
       freeMeter: {
         title: 'Crédito grátis deste mês',
@@ -6160,7 +6166,7 @@ export const pt: TranslationDictionary = {
     remove: {
       title: 'Remover sua assinatura agora?',
       description:
-        'Seu acesso pago termina imediatamente. Esta ação não pode ser desfeita. Suas faturas e seu histórico de pagamentos continuarão disponíveis.',
+        'Seu acesso pago termina imediatamente. Esta ação não pode ser desfeita. Suas faturas e seu histórico de pagamentos continuarão disponíveis. O crédito do plano que restar é perdido. O crédito que você comprou permanece.',
       confirm: 'Remover assinatura',
       done: 'Sua assinatura foi encerrada.',
       failed: 'Não foi possível remover sua assinatura.',
@@ -7500,7 +7506,7 @@ export const pt: TranslationDictionary = {
           'Em tokens normalizados por custo. Um token de um modelo de fronteira caro consome mais da sua cota do que um de um modelo barato e rápido, na proporção do que ele realmente custa. Isso mantém um único número justo entre modelos cujos preços diferem em mais de uma ordem de grandeza. Os planos também têm contagens diárias de conversas e mensagens.',
         limitReachedQ: 'O que acontece quando atinjo um limite?',
         limitReachedA:
-          'Você é informado sobre qual limite atingiu, quanto resta nas outras janelas e quando ele reinicia. As cotas diárias reiniciam a cada 24 horas; as mensais reiniciam com o seu período de faturamento. Você pode fazer upgrade para a cota maior imediatamente ou esperar o reinício. Nada é excluído, e nada para silenciosamente.',
+          'Você é informado sobre qual limite atingiu, quanto resta nas outras janelas e quando ele reinicia. As cotas diárias de tokens reiniciam a cada 24 horas; as cotas mensais de tokens, no dia 1 de cada mês (UTC). Numa assinatura paga, o crédito mensal e o limite de uso do plano recomeçam a cada mês contado a partir do dia do pagamento. Você pode fazer upgrade para a cota maior imediatamente ou esperar o reinício. Nada é excluído, e nada para silenciosamente.',
       },
       dataPrivacy: {
         title: 'Dados e privacidade',

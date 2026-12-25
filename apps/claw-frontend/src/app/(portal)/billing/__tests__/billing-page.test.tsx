@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import BillingPage from '@/app/(portal)/billing/page';
 import { BillingGateway, BillingInterval, SubscriptionStatus } from '@/enums/billing.enum';
 import type * as I18nModule from '@/lib/i18n';
-import { creditPageFixture } from '@/test/fixtures/credit-page.fixture';
+import { creditPageFixture, creditWalletFixture } from '@/test/fixtures/credit-page.fixture';
 import type { UseBillingPageReturn } from '@/types/billing-hook.types';
 import type { BillingPlan, CurrentSubscription } from '@/types/billing.types';
 
@@ -183,6 +183,22 @@ describe('BillingPage', () => {
     // A free user has no subscription row. That is the normal state for most
     // accounts and must never look like a failure.
     expect(screen.getByText('billing.summary.freeTitle')).toBeInTheDocument();
+  });
+
+  it('tells the credit card when the paid time ends before another reset', () => {
+    const ends = new Date(Date.now() + 10 * 86_400_000).toISOString();
+    const credit = creditPageFixture({ planEndsAt: ends });
+    mockHook.mockReturnValue(
+      baseHook({
+        credit: {
+          ...credit,
+          wallet: { ...credit.wallet, wallet: creditWalletFixture({ grantResetsAt: ends }) },
+        },
+      }),
+    );
+    render(<BillingPage />);
+
+    expect(screen.getByText('billing.credit.planEndsOn')).toBeInTheDocument();
   });
 
   it('renders the empty plan state', () => {

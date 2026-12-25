@@ -756,9 +756,13 @@ export const fr: TranslationDictionary = {
         'Votre quota mensuel de jetons est épuisé. Il se réinitialise au début du mois prochain, ou vous pouvez passer à un forfait supérieur.',
       planUsageTitle: "Limite d'utilisation du mois atteinte",
       planUsageBody:
-        "Vous avez atteint la limite d'utilisation mensuelle de votre forfait. Elle se réinitialise au début du mois prochain, ou vous pouvez passer à un forfait supérieur.",
+        "Vous avez atteint la limite d'utilisation mensuelle de votre forfait. Elle se réinitialise au début de votre prochain mois de forfait, ou vous pouvez passer à un forfait supérieur.",
+      planUsageBodyDated:
+        "Vous avez atteint la limite d'utilisation mensuelle de votre forfait. Elle se réinitialise le {date}, ou vous pouvez passer à un forfait supérieur.",
       planUsageBodyCredit:
-        "Vous avez atteint la limite d'utilisation mensuelle de votre forfait. Ajoutez du crédit pour continuer maintenant, passez à un forfait supérieur ou attendez : elle se réinitialise au début du mois prochain.",
+        "Vous avez atteint la limite d'utilisation mensuelle de votre forfait. Ajoutez du crédit pour continuer maintenant, passez à un forfait supérieur ou attendez : elle se réinitialise au début de votre prochain mois de forfait.",
+      planUsageBodyCreditDated:
+        "Vous avez atteint la limite d'utilisation mensuelle de votre forfait. Ajoutez du crédit pour continuer maintenant, passez à un forfait supérieur ou attendez : elle se réinitialise le {date}.",
       dailyChatsTitle: "Vous avez ouvert assez de conversations aujourd'hui",
       dailyChatsBody:
         'Votre forfait autorise un nombre défini de nouvelles conversations par jour. Continuez dans une conversation existante, ou passez à un forfait supérieur.',
@@ -2763,7 +2767,7 @@ export const fr: TranslationDictionary = {
     userUsageCostPlan: 'Forfait : {plan}',
     userUsageCostNoPlan: 'Aucune limite de forfait ne s’applique à ce compte.',
     userUsageCostNote:
-      'Appels fournisseurs réglés depuis le 1er du mois (UTC). Les appels payés avec le crédit propre de l’utilisateur ne sont pas comptés.',
+      'Appels fournisseurs réglés sur le mois de forfait en cours : à partir du jour du paiement pour un abonnement payant, sinon à partir du 1er (UTC). Les appels payés avec le crédit propre de l’utilisateur ne sont pas comptés.',
     userStatisticsGeneratedAt: 'Mesuré le {timestamp}',
     userSubscriptionAction: 'Abonnement et facturation',
     userSubscriptionDialogTitle: 'Abonnement et facturation',
@@ -5439,7 +5443,7 @@ export const fr: TranslationDictionary = {
     form: {
       monthlyFairUseCeiling: 'Plafond mensuel d’usage raisonnable (micro-USD)',
       monthlyFairUseCeilingHelp:
-        'Plafond mensuel des dépenses réelles auprès des fournisseurs d’IA pour un utilisateur de ce forfait, en micro-USD (1 000 000 = 1,00 $). L’utilisateur qui l’atteint est bloqué jusqu’au mois suivant, même s’il lui reste des jetons. Laisser vide pour aucun plafond. Ce n’est pas le crédit connecteurs : celui-ci se définit ci-dessous comme une part du prix.',
+        'Plafond mensuel des dépenses réelles auprès des fournisseurs d’IA pour un utilisateur de ce forfait, en micro-USD (1 000 000 = 1,00 $). L’utilisateur qui l’atteint est bloqué jusqu’au début du mois de forfait suivant (un mois après le jour du paiement pour un abonnement payant, sinon le 1er), même s’il lui reste des jetons. Laisser vide pour aucun plafond. Ce n’est pas le crédit connecteurs : celui-ci se définit ci-dessous comme une part du prix.',
       paygCreditPercent: 'Part du prix mensuel en crédit (%)',
       paygCreditPercentHelp:
         'La part du prix mensuel qui devient du crédit connecteurs chaque mois, quelle que soit la durée. Un forfait à 0 $ n’accorde aucun crédit.',
@@ -5966,6 +5970,8 @@ export const fr: TranslationDictionary = {
       reserved: 'Réservé',
       reservedHint: 'Réservé pour des requêtes en cours. Libéré à leur terme.',
       resetsOn: 'Réinitialisé le {date}',
+      planEndsOn: 'Votre forfait se termine le {date}',
+      nextWithPayment: 'De nouveaux crédits arrivent avec votre prochain paiement',
       neverExpires: 'N’expire jamais',
       freeMeter: {
         title: 'Crédit gratuit ce mois-ci',
@@ -6226,7 +6232,7 @@ export const fr: TranslationDictionary = {
     remove: {
       title: 'Supprimer votre abonnement maintenant ?',
       description:
-        'Votre accès payant prend fin immédiatement. Cette action est irréversible. Vos factures et votre historique de paiement restent disponibles.',
+        'Votre accès payant prend fin immédiatement. Cette action est irréversible. Vos factures et votre historique de paiement restent disponibles. Le crédit du forfait restant est perdu. Le crédit que vous avez acheté est conservé.',
       confirm: 'Supprimer l’abonnement',
       done: 'Votre abonnement a pris fin.',
       failed: 'Nous n’avons pas pu supprimer votre abonnement.',
@@ -7581,7 +7587,7 @@ export const fr: TranslationDictionary = {
           "En jetons pondérés selon le coût. Un jeton d'un modèle de pointe coûteux consomme davantage votre quota qu'un jeton d'un modèle bon marché et rapide, proportionnellement à ce qu'il coûte réellement. Cela garde un seul chiffre équitable entre des modèles dont les prix diffèrent de plus d'un ordre de grandeur. Les forfaits comportent aussi des nombres quotidiens de conversations et de messages.",
         limitReachedQ: "Que se passe-t-il quand j'atteins une limite ?",
         limitReachedA:
-          "On vous indique quelle limite vous avez atteinte, combien il reste sur les autres fenêtres et quand elle se réinitialise. Les quotas quotidiens se réinitialisent toutes les 24 heures ; les mensuels se réinitialisent avec votre période de facturation. Vous pouvez passer à un forfait supérieur pour un quota plus élevé immédiatement ou attendre la réinitialisation. Rien n'est supprimé, et rien ne s'arrête silencieusement.",
+          "On vous indique quelle limite vous avez atteinte, combien il reste sur les autres fenêtres et quand elle se réinitialise. Les quotas quotidiens de jetons se réinitialisent toutes les 24 heures ; les quotas mensuels de jetons, le 1er de chaque mois (UTC). Avec un abonnement payant, le crédit mensuel et la limite d'utilisation du forfait repartent chaque mois à compter du jour du paiement. Vous pouvez passer à un forfait supérieur pour un quota plus élevé immédiatement ou attendre la réinitialisation. Rien n'est supprimé, et rien ne s'arrête silencieusement.",
       },
       dataPrivacy: {
         title: 'Données et confidentialité',

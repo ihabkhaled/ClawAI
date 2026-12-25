@@ -760,9 +760,13 @@ export const de: TranslationDictionary = {
         'Ihr Monatsbudget an Tokens ist verbraucht. Es wird zu Monatsbeginn zurückgesetzt, oder Sie wechseln jetzt zu einem größeren Tarif.',
       planUsageTitle: 'Monatliches Nutzungslimit erreicht',
       planUsageBody:
-        'Sie haben das Nutzungslimit Ihres Tarifs für diesen Monat erreicht. Es wird zu Monatsbeginn zurückgesetzt, oder Sie wechseln jetzt zu einem größeren Tarif.',
+        'Sie haben das Nutzungslimit Ihres Tarifs für diesen Monat erreicht. Es wird zurückgesetzt, wenn Ihr nächster Tarifmonat beginnt, oder Sie wechseln jetzt zu einem größeren Tarif.',
+      planUsageBodyDated:
+        'Sie haben das Nutzungslimit Ihres Tarifs für diesen Monat erreicht. Es wird am {date} zurückgesetzt, oder Sie wechseln jetzt zu einem größeren Tarif.',
       planUsageBodyCredit:
-        'Sie haben das Nutzungslimit Ihres Tarifs für diesen Monat erreicht. Laden Sie Guthaben auf, um sofort weiterzumachen, wechseln Sie zu einem größeren Tarif oder warten Sie: Zu Monatsbeginn wird das Limit zurückgesetzt.',
+        'Sie haben das Nutzungslimit Ihres Tarifs für diesen Monat erreicht. Laden Sie Guthaben auf, um sofort weiterzumachen, wechseln Sie zu einem größeren Tarif oder warten Sie: Das Limit wird zurückgesetzt, wenn Ihr nächster Tarifmonat beginnt.',
+      planUsageBodyCreditDated:
+        'Sie haben das Nutzungslimit Ihres Tarifs für diesen Monat erreicht. Laden Sie Guthaben auf, um sofort weiterzumachen, wechseln Sie zu einem größeren Tarif oder warten Sie: Das Limit wird am {date} zurückgesetzt.',
       dailyChatsTitle: 'Sie haben heute genug Unterhaltungen begonnen',
       dailyChatsBody:
         'Ihr Tarif erlaubt eine bestimmte Anzahl neuer Unterhaltungen pro Tag. Schreiben Sie in einer bestehenden weiter, oder wechseln Sie zu einem größeren Tarif.',
@@ -2774,7 +2778,7 @@ export const de: TranslationDictionary = {
     userUsageCostPlan: 'Tarif: {plan}',
     userUsageCostNoPlan: 'Für dieses Konto gilt kein Tariflimit.',
     userUsageCostNote:
-      'Abgerechnete Anbieteraufrufe seit dem 1. des Monats (UTC). Aus eigenem Guthaben bezahlte Aufrufe werden nicht mitgezählt.',
+      'Abgerechnete Anbieteraufrufe im laufenden Tarifmonat: bei einem bezahlten Abo ab dem Zahlungstag, sonst ab dem 1. (UTC). Aus eigenem Guthaben bezahlte Aufrufe werden nicht mitgezählt.',
     userStatisticsGeneratedAt: 'Gemessen am {timestamp}',
     userSubscriptionAction: 'Abo & Abrechnung',
     userSubscriptionDialogTitle: 'Abonnement und Abrechnung',
@@ -5446,7 +5450,7 @@ export const de: TranslationDictionary = {
     form: {
       monthlyFairUseCeiling: 'Monatliche Fair-Use-Obergrenze (Mikro-USD)',
       monthlyFairUseCeilingHelp:
-        'Monatliche Obergrenze für die tatsächlichen KI-Anbieterkosten eines Nutzers in diesem Tarif, in Mikro-USD (1.000.000 = 1,00 $). Wer sie erreicht, wird bis zum nächsten Monat gestoppt, auch wenn noch Tokens übrig sind. Leer lassen für keine Obergrenze. Dies ist nicht das Connector-Guthaben — das wird unten als Anteil am Preis festgelegt.',
+        'Monatliche Obergrenze für die tatsächlichen KI-Anbieterkosten eines Nutzers in diesem Tarif, in Mikro-USD (1.000.000 = 1,00 $). Wer sie erreicht, wird bis zum Beginn des nächsten Tarifmonats (bei einem bezahlten Abo einen Monat nach dem Zahlungstag, sonst am 1.) gestoppt, auch wenn noch Tokens übrig sind. Leer lassen für keine Obergrenze. Dies ist nicht das Connector-Guthaben — das wird unten als Anteil am Preis festgelegt.',
       paygCreditPercent: 'Guthabenanteil am Monatspreis (%)',
       paygCreditPercentHelp:
         'Der Teil des Monatspreises, der jeden Monat zu Connector-Guthaben wird, bei jeder Laufzeit. Ein Tarif für 0 $ gewährt kein Guthaben.',
@@ -5968,6 +5972,8 @@ export const de: TranslationDictionary = {
       reserved: 'Reserviert',
       reservedHint: 'Für laufende Anfragen reserviert. Wird nach deren Abschluss freigegeben.',
       resetsOn: 'Wird am {date} zurückgesetzt',
+      planEndsOn: 'Ihr Tarif endet am {date}',
+      nextWithPayment: 'Neues Guthaben kommt mit Ihrer nächsten Zahlung',
       neverExpires: 'Verfällt nie',
       freeMeter: {
         title: 'Kostenloses Guthaben in diesem Monat',
@@ -6228,7 +6234,7 @@ export const de: TranslationDictionary = {
     remove: {
       title: 'Abonnement jetzt entfernen?',
       description:
-        'Ihr bezahlter Zugang endet sofort. Dies kann nicht rückgängig gemacht werden. Rechnungen und Zahlungsverlauf bleiben verfügbar.',
+        'Ihr bezahlter Zugang endet sofort. Dies kann nicht rückgängig gemacht werden. Rechnungen und Zahlungsverlauf bleiben verfügbar. Das verbleibende Tarifguthaben verfällt. Gekauftes Guthaben bleibt erhalten.',
       confirm: 'Abonnement entfernen',
       done: 'Ihr Abonnement wurde beendet.',
       failed: 'Ihr Abonnement konnte nicht entfernt werden.',
@@ -7582,7 +7588,7 @@ export const de: TranslationDictionary = {
           'In kostennormalisierten Token. Ein Token von einem teuren Spitzenmodell zehrt Ihr Kontingent stärker an als eines von einem günstigen, schnellen Modell, im Verhältnis zu dem, was es tatsächlich kostet. Das hält eine einzige Zahl fair über Modelle hinweg, deren Preise sich um mehr als eine Größenordnung unterscheiden. Tarife tragen auch tägliche Unterhaltungs- und Nachrichtenzahlen.',
         limitReachedQ: 'Was passiert, wenn ich ein Limit erreiche?',
         limitReachedA:
-          'Ihnen wird mitgeteilt, welches Limit Sie erreicht haben, wie viel auf den anderen Zeitfenstern übrig ist und wann es zurückgesetzt wird. Tägliche Kontingente setzen sich alle 24 Stunden zurück; monatliche mit Ihrem Abrechnungszeitraum. Sie können sofort für das höhere Kontingent upgraden oder auf die Zurücksetzung warten. Nichts wird gelöscht, und nichts stoppt stillschweigend.',
+          'Ihnen wird mitgeteilt, welches Limit Sie erreicht haben, wie viel auf den anderen Zeitfenstern übrig ist und wann es zurückgesetzt wird. Tägliche Token-Kontingente setzen sich alle 24 Stunden zurück, monatliche Token-Kontingente am 1. jedes Monats (UTC). Bei einem bezahlten Abo beginnen das monatliche Guthaben und das Nutzungslimit des Tarifs jeden Monat ab dem Zahlungstag neu. Sie können sofort für das höhere Kontingent upgraden oder auf die Zurücksetzung warten. Nichts wird gelöscht, und nichts stoppt stillschweigend.',
       },
       dataPrivacy: {
         title: 'Daten und Datenschutz',

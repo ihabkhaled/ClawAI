@@ -74,6 +74,7 @@ export function creditPageFixture(
     },
     gateways: [],
     confirmTopup: (): void => undefined,
+    planEndsAt: null,
     t: (key: string): string => key,
     locale: 'en',
     ...overrides,

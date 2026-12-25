@@ -39,6 +39,7 @@ describe('plan usage limit copy', () => {
       locale.chat.limits.planUsageTitle,
       locale.chat.limits.planUsageBody,
       locale.chat.errors.planUsageLimitReached,
+      locale.chat.limits.planUsageBodyDated,
     ];
 
     for (const line of lines) {
@@ -51,6 +52,7 @@ describe('plan usage limit copy', () => {
     const word = CREDIT_WORD[name as keyof typeof LOCALES];
     const pairs = [
       [locale.chat.limits.planUsageBodyCredit, locale.chat.limits.planUsageBody],
+      [locale.chat.limits.planUsageBodyCreditDated, locale.chat.limits.planUsageBodyDated],
       [locale.chat.errors.planUsageLimitReachedCredit, locale.chat.errors.planUsageLimitReached],
     ] as const;
     for (const [withCredit, without] of pairs) {
@@ -58,5 +60,15 @@ describe('plan usage limit copy', () => {
       expect(withCredit).not.toMatch(/\$|usd|dollar|cost|ceiling|\d/i);
       expect(without).not.toMatch(word);
     }
+  });
+});
+
+describe('the month the limit resets in', () => {
+  it.each(Object.entries(LOCALES))('%s puts the date only in the dated texts', (_name, locale) => {
+    const { limits } = locale.chat;
+    expect(limits.planUsageBodyDated).toContain('{date}');
+    expect(limits.planUsageBodyCreditDated).toContain('{date}');
+    expect(limits.planUsageBody).not.toContain('{date}');
+    expect(limits.planUsageBodyCredit).not.toContain('{date}');
   });
 });

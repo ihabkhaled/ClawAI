@@ -24,6 +24,8 @@ export type CreditBalanceCardProps = {
   onAddCredit?: () => void;
   t: TranslateFunction;
   locale: string;
+  /** End of the paid time, when the user has a subscription. */
+  planEndsAt?: string | null;
 };
 
 export type CreditPackagePickerProps = {
@@ -143,6 +145,8 @@ export type PlanLimitMessageProps = {
   /** The text without the credit offer; its `<key>Credit` twin names it. */
   messageKey: PlanLimitMessageKey;
   t: TranslateFunction;
+  /** Given where the reset day can be shown. */
+  locale?: string;
 };
 
 export type PlanLimitCreditLinkProps = { t: TranslateFunction };
