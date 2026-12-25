@@ -190,7 +190,7 @@
       "file": "rules/22-testing-and-coverage.md"
     },
     {
-      "bytes": 21281,
+      "bytes": 21368,
       "file": "rules/23-git-commits-hooks-and-release-gates.md"
     },
     {
@@ -274,7 +274,7 @@
       "file": "rules/43-account-state-disclosure-and-transactional-email.md"
     },
     {
-      "bytes": 7384,
+      "bytes": 7589,
       "file": "rules/44-live-verification-before-done.md"
     },
     {

@@ -1,0 +1,94 @@
+# Starts service images against throwaway stores until their health command answers (rules/44 section 7).
+# ADVISORY: it is its own workflow, so `CI success` does not need it and release.yml does not wait for it.
+# A service that does not start is a warning on the run, never a blocked release.
+name: Start check
+
+on:
+  push:
+    branches: [main]
+    paths:
+      ['apps/claw-*-service/**', 'apps/claw-convert-worker/**', 'apps/claw-security-watchdog/**']
+  schedule:
+    - cron: '53 1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: start-check-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  select:
+    name: Choose the services
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      services: ${{ steps.select.outputs.services }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Changed services on a push, every service otherwise
+        id: select
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "push" ]; then
+            services="$(node tools/qa/start-check-services.mjs "$BEFORE" "$AFTER")"
+          else
+            services="$(node tools/qa/start-check-services.mjs --all)"
+          fi
+          echo "services=$services" >> "$GITHUB_OUTPUT"
+
+  start:
+    name: Start ${{ matrix.service }}
+    needs: select
+    if: needs.select.outputs.services != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        service: ${{ fromJSON(needs.select.outputs.services) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare
+        with:
+          build-outputs: 'false'
+      # Without a certificate a service answers plain HTTP and its health command fails. World readable, because
+      # the container runs as another user. It lives only on this runner.
+      - name: Make a throwaway certificate
+        run: |
+          set -euo pipefail
+          mkdir -p certs
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
+            -keyout certs/claw.key -out certs/claw.crt
+          cp certs/claw.crt certs/rootCA.pem
+          chmod 644 certs/claw.key certs/claw.crt certs/rootCA.pem
+      - name: Start the service image
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: |
+          set -uo pipefail
+          # Required variables the script cannot make up.
+          extra=()
+          case "$SERVICE" in
+            ollama-service) extra=(--env OLLAMA_BASE_URL=http://not-running.invalid:9) ;;
+            llamacpp-service) extra=(--env LLAMACPP_DATA_PATH=/tmp) ;;
+          esac
+          if ! timeout 25m node tools/qa/start-service-image.mjs "$SERVICE" --timeout 300 "${extra[@]}"; then
+            echo "::warning title=Start check::$SERVICE did not start from its image (advisory, see the log)"
+            echo "$SERVICE did not start from its image (advisory)." >> "$GITHUB_STEP_SUMMARY"
+          fi

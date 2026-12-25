@@ -541,4 +541,22 @@ export const GATES = [
       how: 'version bump, release notes and wiki pages are generated in CI, never hand-maintained',
     },
   },
+  {
+    id: 'service-image-start',
+    what: 'advisory: the production image of a changed service (nightly, of every service) starts against throwaway stores',
+    ci: [
+      { workflow: 'start-check.yml', job: 'select' },
+      { workflow: 'start-check.yml', job: 'start' },
+    ],
+    advisory: true,
+    local: {
+      point: 'ci-only',
+      reason:
+        'an image build takes minutes and needs Docker; node tools/qa/start-service-image.mjs <service> runs the same check by hand (rules/44 section 7)',
+    },
+    failable: 'yes-needs-judgment',
+    autofix: { kind: 'none', how: '' },
+    human:
+      'the start error in the log names a module, variable or migration that has to be repaired',
+  },
 ];

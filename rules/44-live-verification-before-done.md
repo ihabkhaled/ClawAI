@@ -132,6 +132,10 @@ package, does both:
    `node tools/qa/start-service-image.mjs <service>`
    ([steps](../skills/verify-a-batch-live.md#4-start-the-built-service-image-once-before-the-push)).
 
+GitHub repeats item 2 after the push and nightly, as a warning only
+([start check](../docs/08-runtime-devops/ci-cd-pipeline.md#service-start-check-advisory)). It does not replace the run
+before the push.
+
 Why: typecheck, unit tests and CI were all green for a service that could not start, because a guard's module was never
 registered. Only the deployment found it, and the release was rolled back.
 
