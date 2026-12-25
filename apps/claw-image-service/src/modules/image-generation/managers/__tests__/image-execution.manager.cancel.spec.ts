@@ -73,6 +73,7 @@ const harness = (): Harness => {
     payg as PaygMeter,
     sd as StableDiffusionWebuiProgressAdapter,
     mediaSettingsStub(),
+    { assertTrialLive: vi.fn() } as never,
   );
   return { manager, reserve, finalize, release, comfyCancel, streamGenerate, sdCancel };
 };
@@ -297,7 +298,8 @@ describe('ImageExecutionManager — user cancellation', () => {
     it('ComfyUI with a known prompt id: TARGETED interrupt carrying that prompt_id', async () => {
       const h = harness();
       const job = comfyInFlight(h, 'gen-comfy');
-      await Promise.resolve();
+      // The plan is checked before our own server is called, so the run is a few ticks further on.
+      await new Promise((resolve) => setImmediate(resolve));
 
       expect(await h.manager.requestProviderCancel('gen-comfy', IMAGE_PROVIDER_LOCAL_COMFYUI)).toBe(
         ImageProviderCancel.REQUESTED,

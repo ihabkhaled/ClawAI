@@ -38,6 +38,7 @@ function build(): ImageExecutionManager {
     meter as PaygMeter,
     {} as StableDiffusionWebuiProgressAdapter,
     mediaSettingsStub(),
+    { assertTrialLive: vi.fn() } as never,
   );
 }
 

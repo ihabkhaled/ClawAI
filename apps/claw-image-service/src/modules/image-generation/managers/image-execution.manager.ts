@@ -22,6 +22,7 @@ import {
   IMAGE_STALE_RELEASE_REASON,
 } from '../constants/image-stale-recovery.constants';
 import { isImageModelPriced, meteredImageModelKey } from '../utilities/image-price-key.utility';
+import { ImagePlanGateManager } from './image-plan-gate.manager';
 import { providerImageDownloadHosts } from '../utilities/provider-image-download.utility';
 import { downloadProviderMedia } from '../utilities/provider-media-download.utility';
 import { PROVIDER_IMAGE_DOWNLOAD_TIMEOUT_MS } from '../constants/provider-media-download.constants';
@@ -74,6 +75,7 @@ import { ComfyUIProgressAdapter } from '../../runtime-progress/adapters/comfyui-
 import { StableDiffusionWebuiProgressAdapter } from '../../runtime-progress/adapters/stable-diffusion-webui-progress.adapter';
 import { buildSd15MinimalWorkflow } from '../../runtime-progress/workflows/sd15-minimal.workflow';
 import {
+  IMAGE_LOCAL_PROVIDERS,
   IMAGE_PROVIDER_CONNECTORS,
   IMAGE_PROVIDER_GROK,
   IMAGE_PROVIDER_LOCAL,
@@ -98,6 +100,7 @@ export class ImageExecutionManager {
     private readonly sdProgressAdapter: StableDiffusionWebuiProgressAdapter,
     // The admin numbers a picture obeys (`media.image.maxSide`, `media.image.referenceMax`).
     private readonly settings: MediaSettingsService,
+    private readonly planGate: ImagePlanGateManager,
   ) {}
 
   async execute(params: ExecuteImageInput): Promise<GenerateImageResult> {
@@ -288,6 +291,11 @@ export class ImageExecutionManager {
     );
     const w = asked.width ?? 1024;
     const h = asked.height ?? 1024;
+
+    // Our own servers take no credit hold, so bought credit must not carry an ended trial to them (as chat).
+    if (IMAGE_LOCAL_PROVIDERS.includes(provider)) {
+      await this.planGate.assertTrialLive(params.userId);
+    }
 
     if (provider === IMAGE_PROVIDER_LOCAL) {
       this.logger.debug(

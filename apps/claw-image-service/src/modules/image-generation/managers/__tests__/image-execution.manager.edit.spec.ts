@@ -73,6 +73,7 @@ const build = (payg: MeterMock): ImageExecutionManager =>
     payg as never,
     {} as never,
     mediaSettingsStub(),
+    { assertTrialLive: vi.fn() } as never,
   );
 
 describe('ImageExecutionManager — image edits (pack §10/§81)', () => {

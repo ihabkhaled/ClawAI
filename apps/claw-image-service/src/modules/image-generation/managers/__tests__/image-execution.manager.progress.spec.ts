@@ -96,6 +96,7 @@ describe('ImageExecutionManager — runtime progress and stored references', () 
       {} as PaygMeter,
       { start: sdStart } as unknown as StableDiffusionWebuiProgressAdapter,
       mediaSettingsStub(),
+      { assertTrialLive: vi.fn() } as never,
     );
   });
 

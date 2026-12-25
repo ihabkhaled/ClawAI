@@ -2912,7 +2912,8 @@ credit, and that other media may still work. It never says that no media can be 
 With charging on and bought credit left, an ended trial may send or regenerate a plain message, on AUTO or a picked model. The send
 and its answer are held from bought credit; every plan feature is off for that turn (research, modes, judge), a local
 model and the other routing modes stay refused (also when the thread or the first answer sets the mode), and so do the labs, the coding agent and deep research. Auth is asked on
-every read, so the turn stops once the credit is spent. With charging off nothing changes. Known limit: picture and transcription gates outside chat still pass an ended trial
-with bought credit to a local provider, which takes no hold; content-safety and needs-web checks run before the hold.
+every read, so the turn stops once the credit is spent. With charging off nothing changes. Pictures and transcription
+outside chat follow the same rule: nothing on our own servers for an ended trial. Known limit: content-safety and
+needs-web checks run before the hold.
 
 Opening or branching a chat asks auth the same way (`DailyLimitService`): a thread is a free row, and each paid call in it is held on its own.

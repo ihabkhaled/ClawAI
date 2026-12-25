@@ -50,6 +50,7 @@ import { recordingScanTarget } from '../utilities/transcribe-scan.utility';
 import { FileSecurityManager } from './file-security.manager';
 import { TranscriptionManager } from './transcription.manager';
 import { TranscriptionTrialGateManager } from './transcription-trial-gate.manager';
+import { TRANSCRIPTION_TRIAL_OVER_MESSAGE } from '../constants/transcription-trial-gate.constants';
 import { VideoMediaManager } from './video-media.manager';
 import { VideoPlanLimitManager } from './video-plan-limit.manager';
 
@@ -296,6 +297,13 @@ export class TranscriptionReadManager {
 
   private toResult(outcome: TranscriptionRunOutcome, audio: ReadAudio): TranscribeReadResult {
     if (outcome.status === TranscriptionAttemptStatus.REFUSED) {
+      if (outcome.reasonCode === TranscriptionCreditRefusalCode.TRIAL_EXPIRED) {
+        throw new BusinessException(
+          TRANSCRIPTION_TRIAL_OVER_MESSAGE,
+          outcome.reasonCode,
+          HttpStatus.FORBIDDEN,
+        );
+      }
       throw outcome.reasonCode === TranscriptionCreditRefusalCode.CREDIT_CHECK_UNAVAILABLE
         ? this.refuse(
             TranscribeReadErrorCode.CREDIT_CHECK_UNAVAILABLE,

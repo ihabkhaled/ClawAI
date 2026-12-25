@@ -108,7 +108,7 @@ const buildFile = (overrides: Partial<File> = {}): File =>
   }) as File;
 
 interface Harness {
-  trialGate: { refusalFor: Mock };
+  trialGate: { refusalFor: Mock; unheldRefusalFor: Mock };
   manager: TranscriptionManager;
   filesRepository: { findById: Mock; saveExtractionResult: Mock };
   rabbit: { publish: Mock; publishConfirmed: Mock; subscribe: Mock };
@@ -159,7 +159,10 @@ const buildHarness = (
     }),
   );
   const metrics = new FileMediaMetricsService();
-  const trialGate = { refusalFor: vi.fn().mockResolvedValue(null) };
+  const trialGate = {
+    refusalFor: vi.fn().mockResolvedValue(null),
+    unheldRefusalFor: vi.fn().mockResolvedValue(null),
+  };
   const manager = new TranscriptionManager(
     filesRepository as unknown as FilesRepository,
     rabbit as unknown as RabbitMQService,
@@ -227,6 +230,69 @@ describe('TranscriptionManager', () => {
       } as never),
     ).resolves.toEqual({ status: 'FAILED', reason: 'Plan trial expired' });
     expect(harness.payg.reserve).not.toHaveBeenCalled();
+  });
+
+  // The free local container takes no hold, so bought credit must not carry an ended trial to it.
+  const derived = {
+    fileId: 'file-1',
+    userId: 'user-1',
+    audioBase64: 'YQ==',
+    mimeType: 'audio/wav',
+    sizeBytes: 1,
+  } as never;
+  const trialOver = {
+    code: 'PLAN_TRIAL_EXPIRED',
+    message: 'Plan trial expired',
+    status: 403,
+    reasonCode: 'PLAN_TRIAL_EXPIRED',
+  };
+
+  it('never sends the audio of an ended trial to the local container', async () => {
+    const harness = buildHarness(buildFile());
+    harness.capability.findCapableModels.mockResolvedValue([
+      { provider: 'LOCAL', model: 'whisper' },
+    ]);
+    harness.trialGate.unheldRefusalFor.mockResolvedValue(trialOver);
+
+    await harness.manager.handleJob({ fileId: 'file-1', userId: 'user-1' });
+
+    expect(mockedOpenAi).not.toHaveBeenCalled();
+    expect(harness.payg.reserve).not.toHaveBeenCalled();
+    expect(harness.filesRepository.saveExtractionResult).toHaveBeenCalledWith(
+      'file-1',
+      expect.objectContaining({ extractionError: 'PLAN_TRIAL_EXPIRED' }),
+    );
+    expect(publishedPayload(harness.rabbit, EventPattern.FILE_TRANSCRIBE_FAILED)).toMatchObject({
+      reasonCode: 'PLAN_TRIAL_EXPIRED',
+    });
+  });
+
+  it('does not fall back to the local container when the held vendor of an ended trial fails', async () => {
+    const harness = buildHarness(buildFile());
+    harness.capability.findCapableModels.mockResolvedValue([
+      { provider: 'GEMINI', model: 'gemini-2.5-flash' },
+      { provider: 'LOCAL', model: 'whisper' },
+    ]);
+    harness.trialGate.unheldRefusalFor.mockResolvedValue(trialOver);
+    mockedGemini.mockRejectedValue(providerError(404, {}));
+
+    await expect(harness.manager.transcribeDerivedAudio(derived)).resolves.toMatchObject({
+      status: 'FAILED',
+    });
+
+    expect(mockedOpenAi).not.toHaveBeenCalled();
+  });
+
+  it('still uses the local container for a live account', async () => {
+    const harness = buildHarness(buildFile());
+    harness.capability.findCapableModels.mockResolvedValue([
+      { provider: 'LOCAL', model: 'whisper' },
+    ]);
+    mockedOpenAi.mockResolvedValue({ text: 'hello', durationSeconds: 12 });
+
+    await expect(harness.manager.transcribeDerivedAudio(derived)).resolves.toMatchObject({
+      status: 'TRANSCRIBED',
+    });
   });
 
   it('subscribes to file.transcribe_requested at module init', async () => {

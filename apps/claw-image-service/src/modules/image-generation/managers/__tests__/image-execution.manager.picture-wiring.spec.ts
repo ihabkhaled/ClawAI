@@ -47,6 +47,7 @@ const build = (
     payg as never,
     {} as never,
     mediaSettingsStub(settings),
+    { assertTrialLive: vi.fn() } as never,
   );
 
 const input = (overrides: Partial<ExecuteImageInput> = {}): ExecuteImageInput => ({

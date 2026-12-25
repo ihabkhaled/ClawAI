@@ -139,6 +139,7 @@ const build = (
     { reserve } as never,
     {} as never,
     settings,
+    { assertTrialLive: vi.fn() } as never,
   );
   const execute = vi.spyOn(executionManager, 'execute');
   const create = vi.fn().mockResolvedValue(record({ status: ImageGenerationStatus.QUEUED }));

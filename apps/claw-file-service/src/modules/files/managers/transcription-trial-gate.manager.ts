@@ -23,10 +23,20 @@ export class TranscriptionTrialGateManager {
   constructor(@Inject(ENTITLEMENTS_ADAPTER) private readonly entitlements: EntitlementsAdapter) {}
 
   async refusalFor(userId: string): Promise<TranscriptionTrialRefusal | null> {
+    return this.ask(userId, { creditPays: true });
+  }
+
+  /** Before a call that takes no credit hold (our own speech container): bought credit does not count. */
+  async unheldRefusalFor(userId: string): Promise<TranscriptionTrialRefusal | null> {
+    return this.ask(userId);
+  }
+
+  private async ask(
+    userId: string,
+    options?: { creditPays: boolean },
+  ): Promise<TranscriptionTrialRefusal | null> {
     try {
-      const refusal = await findTrialRefusal(this.entitlements, userId, {
-        creditPays: true,
-      });
+      const refusal = await findTrialRefusal(this.entitlements, userId, options);
       if (refusal === null) return null;
       this.logger.log(`refusalFor: user=${userId} code=${refusal.errorCode}`);
       return {

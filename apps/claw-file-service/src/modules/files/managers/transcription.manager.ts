@@ -21,6 +21,7 @@ import {
   DerivedTranscriptionStatus,
   MediaJobKind,
   TranscriptionAttemptStatus,
+  TranscriptionCreditRefusalCode,
   TranscriptionFailureKind,
   TranscriptionMetricOutcome,
   TranscriptionMetricSource,
@@ -545,7 +546,41 @@ export class TranscriptionManager implements OnModuleInit {
         unusableCalls: [],
       };
     }
-    return this.walkServing(context, rankForSegments(measurable, context));
+    return this.walkHeld(context, rankForSegments(measurable, context));
+  }
+
+  /**
+   * Our own speech container takes no credit hold, so bought credit must not carry an ended trial to it (as
+   * chat): it leaves the walk, and a walk left empty is refused. Platform-paid walks are refused earlier.
+   */
+  private async walkHeld(
+    context: TranscriptionRequestContext,
+    candidates: TranscriptionCapability[],
+  ): Promise<TranscriptionRunOutcome | null> {
+    const local = candidates.find((each) => each.provider === LOCAL_TRANSCRIPTION_PROVIDER);
+    if (local === undefined || context.platformPaid === true) {
+      return this.walkServing(context, candidates);
+    }
+    const refusal = await this.trialGate.unheldRefusalFor(context.userId);
+    if (refusal === null) {
+      return this.walkServing(context, candidates);
+    }
+    const held = candidates.filter((each) => each.provider !== LOCAL_TRANSCRIPTION_PROVIDER);
+    if (held.length > 0) {
+      return this.walkServing(context, held);
+    }
+    return {
+      status: TranscriptionAttemptStatus.REFUSED,
+      reasonCode:
+        refusal.reasonCode === TranscriptionCreditRefusalCode.TRIAL_EXPIRED
+          ? TranscriptionCreditRefusalCode.TRIAL_EXPIRED
+          : TranscriptionCreditRefusalCode.CREDIT_CHECK_UNAVAILABLE,
+      // Stored on the file as the code: the app shows it in the reader's language.
+      reason: refusal.code,
+      capability: local,
+      model: this.effectiveModel(local),
+      unusableCalls: [],
+    };
   }
 
   /**

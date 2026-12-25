@@ -80,6 +80,7 @@ const build = (payg: MeterMock): ImageExecutionManager =>
     payg as unknown as PaygMeter,
     {} as never,
     mediaSettingsStub(),
+    { assertTrialLive: vi.fn() } as never,
   );
 
 describe('ImageExecutionManager — PAYG metering (U3)', () => {

@@ -12,4 +12,6 @@ export enum TranscriptionCreditRefusalCode {
   PLAN_LIMIT_REACHED = 'PROVIDER_COST_BUDGET_EXCEEDED',
   /** The check itself could not run — meter unreachable, model unpriced. Fails closed. */
   CREDIT_CHECK_UNAVAILABLE = 'CREDIT_CHECK_UNAVAILABLE',
+  /** The trial is over and only a call that takes no hold was left to make. */
+  TRIAL_EXPIRED = 'PLAN_TRIAL_EXPIRED',
 }

@@ -104,7 +104,7 @@ interface WireCall {
   body: Record<string, unknown>;
 }
 interface Harness {
-  trialGate: { refusalFor: Mock };
+  trialGate: { refusalFor: Mock; unheldRefusalFor: Mock };
   reader: TranscriptionReadManager;
   service: TranscriptionReadService;
   capability: { findCapableModels: Mock; fetchConnectorConfig: Mock };
@@ -146,7 +146,10 @@ const buildHarness = async (
     url.endsWith('/reserve') ? reserveReply() : Promise.resolve(jsonResponse(200, {})),
   );
   vi.stubGlobal('fetch', fetchMock);
-  const trialGate = { refusalFor: vi.fn().mockResolvedValue(null) };
+  const trialGate = {
+    refusalFor: vi.fn().mockResolvedValue(null),
+    unheldRefusalFor: vi.fn().mockResolvedValue(null),
+  };
   const moduleRef = await Test.createTestingModule({
     providers: [
       TranscriptionManager,
@@ -223,6 +226,22 @@ const audioDto = { fileName: 'memo.mp3', contentBase64: AUDIO_B64 };
 const videoDto = { fileName: 'clip.mp4', contentBase64: AUDIO_B64 };
 
 describe('TranscriptionReadManager after a trial is over', () => {
+  it('answers 403 when an ended trial has only the local container left', async () => {
+    const harness = await buildAudioHarness([{ provider: 'LOCAL', model: 'whisper' }]);
+    harness.trialGate.unheldRefusalFor.mockResolvedValue({
+      code: 'PLAN_TRIAL_EXPIRED',
+      message: 'Plan trial expired',
+      status: 403,
+      reasonCode: 'PLAN_TRIAL_EXPIRED',
+    });
+
+    await expect(harness.service.transcribeText('user-1', audioDto)).rejects.toMatchObject({
+      code: 'PLAN_TRIAL_EXPIRED',
+      status: 403,
+    });
+    expect(harness.wire()).toEqual([]);
+  });
+
   it('reads nothing paid for a caller whose trial is over', async () => {
     const harness = await buildAudioHarness([GEMINI]);
     harness.trialGate.refusalFor.mockResolvedValue({

@@ -55,4 +55,15 @@ describe('TranscriptionTrialGateManager', () => {
 
     expect(getEntitlements).toHaveBeenCalledWith('user-1', { creditPays: true });
   });
+
+  it('asks without the credit read before a call that takes no hold', async () => {
+    const { manager, getEntitlements } = gate(() =>
+      Promise.reject(new EntitlementsRequestError(HttpStatus.FORBIDDEN, 'PLAN_TRIAL_EXPIRED')),
+    );
+
+    await expect(manager.unheldRefusalFor('u1')).resolves.toMatchObject({
+      reasonCode: 'PLAN_TRIAL_EXPIRED',
+    });
+    expect(getEntitlements).toHaveBeenCalledWith('u1');
+  });
 });

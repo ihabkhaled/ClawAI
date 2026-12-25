@@ -1724,3 +1724,7 @@ chat-service; the job is requested by file-service from the upload, so a hint mu
 A recording refused because the trial is over stores the code `PLAN_TRIAL_EXPIRED` in `extractionError`, never a sentence.
 
 The transcription trial check says credit pays: bought credit that is left carries an ended trial, held at the reserve.
+The `LOCAL` speech container takes no hold, so before a user-paid walk that includes it the plan is read again without
+that flag (`unheldRefusalFor`). An ended trial loses the local candidate; when nothing else is left the walk answers
+`PLAN_TRIAL_EXPIRED` (403 on `/files/transcribe-text`). An unreadable account drops it too (fails closed).
+Platform-paid walks are refused where their own work starts.

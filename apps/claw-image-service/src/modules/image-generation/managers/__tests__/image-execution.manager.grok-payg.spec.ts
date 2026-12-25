@@ -66,6 +66,7 @@ const build = (payg: MeterMock): ImageExecutionManager =>
     payg as unknown as PaygMeter,
     {} as never,
     mediaSettingsStub(),
+    { assertTrialLive: vi.fn() } as never,
   );
 
 // The routing model-cost seed v8 row for `GROK:grok-imagine-image`, as auth

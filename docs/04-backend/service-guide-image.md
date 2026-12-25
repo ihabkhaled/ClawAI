@@ -691,4 +691,6 @@ old image-service refuses a storyboard that carries `icon`, a new one accepts th
 
 Picture, filmed clip and audio generation ask for entitlements with `creditPays`, so bought credit that is left carries
 an ended trial. The bare trial check (video projects) stays strict.
-Accepted: a local image server (none is deployed) takes no credit hold, so such a picture would run unpaid.
+A local image server (`IMAGE_LOCAL`, `IMAGE_LOCAL_COMFYUI`) takes no credit hold, so `ImageExecutionManager` asks
+the bare trial check before calling one: an ended trial is refused there with `PLAN_TRIAL_EXPIRED`, bought credit or
+not, as chat refuses a local model. If auth-service does not answer, the local call does not start.
