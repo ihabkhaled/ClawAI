@@ -2489,6 +2489,8 @@ the axios error, so reading that showed one general line for no credit, an expir
 - The Highlight judge list is asked in parts of 200: a failed part is retried once and then left
   out, the error shows only when no part answered, and a model without an answer is never offered.
   A partly checked list says so, with a Retry button.
+  The admin Plans page shows the price change mail status (`PriceNoticeCard`). It names no money limit.
+
 - A new registry setting or unit needs its 13-language text in `src/lib/i18n/locales/registry-setting-*`;
   `registry-setting-text-guard.test.ts` fails without it, and a backend-only push does not run it.
 

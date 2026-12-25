@@ -12,6 +12,7 @@ import type {
 import type {
   AdminPlanIntervalPricing,
   AdminPlanPriceVersion,
+  PriceNoticeStatus,
   PublishAdminPlanPriceRequest,
   SetAdminPlanIntervalDiscountsRequest,
 } from '@/types/admin-plan-price.types';
@@ -28,6 +29,13 @@ export const plansRepository = {
   async get(id: string): Promise<PlanView> {
     const response = await apiClient.get<PlanView>(`${PLANS_BASE}/${encodeURIComponent(id)}`);
     return withValidCostLimit(response.data);
+  },
+
+  async priceNoticeStatus(): Promise<PriceNoticeStatus> {
+    const response = await apiClient.get<PriceNoticeStatus>(
+      `${PLANS_BASE}/price-change-notice/status`,
+    );
+    return response.data;
   },
 
   async create(payload: CreatePlanRequest): Promise<PlanView> {

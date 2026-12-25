@@ -1404,3 +1404,4 @@ export type {
   UseModelScaleFormatterResult,
   UseModelSizesResult,
 } from './model-scale.types';
+export type { PriceNoticeLine, PriceNoticeStatus } from './admin-plan-price.types';

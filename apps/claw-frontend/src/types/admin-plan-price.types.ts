@@ -76,3 +76,18 @@ export type UseAdminPlanPricesResult = {
   publish: () => void;
   retry: () => void;
 };
+
+/** auth-service's answer about the price change mail. It never carries money. */
+export type PriceNoticeStatus = {
+  enabled: boolean;
+  mailConfigured: boolean;
+  daysBeforeEnd: number;
+  recipients: number;
+  /** Absent on an older auth-service. */
+  unanswered?: number;
+  notTold: number;
+  stuck: number;
+  lastRun?: { at: string; sent: number; refused: number; mailReached: boolean } | null;
+};
+
+export type PriceNoticeLine = { id: string; text: string; isWarning: boolean };

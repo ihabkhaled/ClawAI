@@ -6,6 +6,7 @@ import type { ReactElement } from 'react';
 
 import { AccessDenied } from '@/components/admin/access-denied';
 import { PlanRow } from '@/components/admin/plans/plan-row';
+import { PriceNoticeCard } from '@/components/admin/plans/price-notice-card';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { PageHeader } from '@/components/common/page-header';
 import { Button } from '@/components/ui/button';
@@ -54,6 +55,8 @@ export default function AdminPlansPage(): ReactElement {
           </Button>
         }
       />
+
+      <PriceNoticeCard t={t} />
 
       {isLoading ? (
         <p className="text-muted-foreground text-sm">{t('adminPlans.loading')}</p>

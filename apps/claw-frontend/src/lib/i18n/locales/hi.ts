@@ -1,8 +1,10 @@
+import { Locale } from '@/enums/locale.enum';
 import type { TranslationDictionary } from '@/types/i18n.types';
 
 import { ABUSE_DEFENSE_TRANSLATIONS } from './abuse-defense-translations';
 import { ADMIN_CREDIT_TRANSLATIONS } from './admin-credit-translations';
 import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations';
+import { ADMIN_PRICE_NOTICE_TRANSLATIONS } from './admin-price-notice-translations';
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ADMIN_TOPUP_REFUNDS_TRANSLATIONS } from './admin-topup-refunds-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
@@ -5173,6 +5175,7 @@ export const hi: TranslationDictionary = {
     visibility: MODEL_VISIBILITY_TRANSLATIONS.hi,
   },
   adminPlans: {
+    priceNotice: ADMIN_PRICE_NOTICE_TRANSLATIONS[Locale.HI],
     intervalDiscounts: {
       title: 'अवधि छूट',
       description:

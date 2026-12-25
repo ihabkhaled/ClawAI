@@ -11,6 +11,10 @@ vi.mock('@/hooks/plans/use-plans-page', () => ({
   usePlansPage: () => mockHook(),
 }));
 
+vi.mock('@/components/admin/plans/price-notice-card', () => ({
+  PriceNoticeCard: () => <div data-testid="price-notice-card" />,
+}));
+
 const samplePlan = {
   id: 'pl1',
   name: 'Pro',

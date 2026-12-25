@@ -8,6 +8,7 @@ import type {
   SignupUnavailableTranslation,
 } from '@/types/abuse-defense-i18n.types';
 import type { AdminCreditTranslation } from '@/types/admin-credit-i18n.types';
+import type { AdminPriceNoticeTranslation } from '@/types/admin-price-notice-i18n.types';
 import type { AdminSessionsSectionTranslation } from '@/types/admin-sessions-i18n.types';
 import type { AdminTopupRefundsTranslation } from '@/types/admin-topup-refunds-i18n.types';
 import type {
@@ -5147,6 +5148,7 @@ export type TranslationDictionary = {
     visibility: ModelVisibilityLocaleTranslation;
   };
   adminPlans: {
+    priceNotice: AdminPriceNoticeTranslation;
     intervalDiscounts: {
       title: string;
       description: string;
