@@ -315,7 +315,11 @@ file-service lint also checks filesystem paths in the 7-Zip utility and the arch
 The required commit-quality job checks the PR commit range for documentation and QA
 evidence and the proposed merged tree for the inventory, knowledge and workspace
 versions, dependency records and test environment. A skipped or failed job fails CI
-success. Version-only declarations follow [rule 63](../../rules/63-docs-move-with-code.md).
+success. On a push to main three of its checks only warn: the `Docs:` line, the audit
+snapshot and knowledge integrity. A commit on main cannot be edited, and a missing line
+says nothing about the product, so it must not stop a release (owner decision 2026-12-25;
+a squash merge had dropped the line and turned main red). The same three still fail a
+pull request, where they can be fixed. QA evidence and workspace pins fail in both. Version-only declarations follow [rule 63](../../rules/63-docs-move-with-code.md).
 The release and dependency repair workflows validate their generated commit before
 publishing it, including dependency direction. The parent CI run covers the release
 source. A generated commit does not start another release cycle.

@@ -121,10 +121,12 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          # On main the paperwork checks warn; in a pull request they fail.
+          MODE: ${{ github.event_name == 'push' && '--main' || '' }}
         run: |
           set -euo pipefail
           if [[ "$BASE" =~ ^0+$ ]]; then BASE="$(git rev-parse HEAD^)"; fi
-          node tools/gates/commit-quality.mjs "$BASE" "$HEAD_SHA"
+          node tools/gates/commit-quality.mjs "$BASE" "$HEAD_SHA" $MODE
 
   # A job of its own, not a step of `changes`: every other job waits for that one,
   # so a refused downgrade would have hidden all of them. Needs no install: the

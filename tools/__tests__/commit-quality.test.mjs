@@ -19,6 +19,29 @@ test('the automation gate checks the exact candidate and keeps independent failu
   assert.equal(called, jobs.length);
 });
 
+test('on main a paperwork problem warns, and a mandatory one still fails', () => {
+  const jobs = checks('a'.repeat(40), 'b'.repeat(40));
+  const failing =
+    (...labels) =>
+    (args) =>
+      jobs.some(([label, ...rest]) => labels.includes(label) && rest.join() === args.join())
+        ? 1
+        : 0;
+  const paperwork = ['docs:impact', 'audit snapshot', 'knowledge integrity'];
+  assert.deepEqual(runChecks(jobs, failing(...paperwork), { onMain: true }), paperwork);
+  for (const label of ['QA evidence', 'workspace pins'])
+    assert.throws(() => runChecks(jobs, failing(label), { onMain: true }), new RegExp(label, 'u'));
+  // Before a merge, and for a commit a workflow writes, everything still fails.
+  for (const label of paperwork)
+    assert.throws(() => runChecks(jobs, failing(label)), new RegExp(label, 'u'));
+});
+
+test('only a push to main uses the warning mode', () => {
+  const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
+  assert.match(ci, /MODE: \$\{\{ github\.event_name == 'push' && '--main' \|\| '' \}\}/u);
+  assert.match(ci, /commit-quality\.mjs "\$BASE" "\$HEAD_SHA" \$MODE/u);
+});
+
 test('CI requires commit quality, internal writers validate candidates before publication', () => {
   const load = (name) => readFileSync('.github/workflows/' + name + '.yml', 'utf8');
   const ci = load('ci');

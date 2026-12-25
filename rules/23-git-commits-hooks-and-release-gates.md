@@ -219,5 +219,9 @@ candidate before pushing, including after a remediation rebase. See the
 [CI pipeline](../docs/08-runtime-devops/ci-cd-pipeline.md#automated-change-diagnostics)
 for ownership and failure handling.
 
+On main, a missing `Docs:` line, a stale audit snapshot or a knowledge problem is a warning and
+never stops a release; in a pull request it fails. A new check that says nothing about the
+product, its safety or its tests gets the same split. Fix a warning in the next commit.
+
 The gate registry tracks commit-quality separately from pr-feedback. The feedback
 job only reports a result and cannot turn a failed check into a pass.
