@@ -524,3 +524,9 @@ idempotent, and a failure throws so the broker retries and then dead-letters.
 `connector.ollamaCatalogMaxModels` (default 250, 50 to 3000) is the most models one Ollama sync keeps.
 Models above it are left out and `syncModels` logs how many. Admins change it on `/admin/settings/connector`
 (API `/api/v1/connectors/admin/tunable-settings`, ADMIN only, audited, with history).
+
+## Metrics
+
+`GET /api/v1/metrics` (internal only, no nginx route) serves the settings registry series `claw_connector_settings_*`.
+Prometheus scrapes it as `claw-connector-settings` (`connector-service:4003`); alerts are in
+`infra/prometheus/rules/connector-settings.rules.yml` ([metrics](../08-runtime-devops/metrics-and-dashboards.md)).

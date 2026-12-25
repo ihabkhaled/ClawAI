@@ -259,7 +259,7 @@ label rules (a registry key, its danger level or the table fingerprint, never a 
 
 ### Settings registry: threads, thread-generation, file and research (ADR-295 addendum, ADR-300, 2026-12-12)
 
-Eight more services write the same settings series through the shared `TunableSettingsMetricsExporter`
+Nine more services write the same settings series through the shared `TunableSettingsMetricsExporter`
 (`packages/shared-settings-nest`). Series, labels (a registry key, its danger level or the table fingerprint, never a value) and the five
 registry alerts match the payment section above; only the prefix, the scrape job and the alert names differ. All are internal only
 (no nginx route for `/api/v1/metrics`) and each runs one instance, so the rules do not aggregate over replicas.
@@ -270,6 +270,7 @@ registry alerts match the payment section above; only the prefix, the scrape job
 | thread-generation-service (`:4020`)        | `claw-threadgen-settings`       | `claw_threadgen_settings_` | `infra/prometheus/rules/thread-generation-settings.rules.yml`  | `ClawThreadGenSettings...` (same five) and `ClawThreadGenClaimsDeferredSustained`                   |
 | live-service (`:4022`)                     | `claw-live-settings`            | `claw_live_settings_`      | `infra/prometheus/rules/live-settings.rules.yml`               | `ClawLiveSettings...` (same five)                                                                   |
 | workspace-service (`:4014`)                | `claw-workspace-settings`       | `claw_workspace_settings_` | `infra/prometheus/rules/workspace-settings.rules.yml`          | `ClawWorkspaceSettings...` (same five)                                                              |
+| connector-service (`:4003`)                | `claw-connector-settings`       | `claw_connector_settings_` | `infra/prometheus/rules/connector-settings.rules.yml`          | `ClawConnectorSettings...` (same five)                                                              |
 | incident-service (`:4024`, optional)       | `claw-incident`                 | `claw_incident_settings_`  | `infra/prometheus/rules/incident-settings.rules.yml`           | `ClawIncidentSettings...` (same five)                                                               |
 | file-generation-service (`:4013`)          | `claw-file-generation-settings` | `claw_filegen_settings_`   | `infra/prometheus/rules/file-generation-settings.rules.yml`    | `ClawFileGenSettings...` (same five)                                                                |
 | file-service (`file-service:4006`)         | `claw-file-media` (existing)    | `claw_file_settings_`      | `infra/prometheus/rules/file-settings.rules.yml`               | `ClawFileSettings...` (same five) and `ClawFileChunkedUploadSessionCapHit`                          |

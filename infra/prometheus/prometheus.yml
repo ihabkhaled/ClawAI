@@ -184,6 +184,16 @@ scrape_configs:
     static_configs:
       - targets: ['workspace-service:4014']
 
+  # connector-service settings registry (claw_connector_settings_*), GET /api/v1/metrics, internal only.
+  - job_name: claw-connector-settings
+    metrics_path: /api/v1/metrics
+    scheme: https
+    tls_config:
+      ca_file: /certs/rootCA.pem
+      server_name: connector-service
+    static_configs:
+      - targets: ['connector-service:4003']
+
   - job_name: claw-file-generation-settings
     metrics_path: /api/v1/metrics
     scheme: https
