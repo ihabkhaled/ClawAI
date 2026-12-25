@@ -17,7 +17,7 @@ export const DE_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'Die Recherche arbeitet in Runden und sagt, wonach sie gesucht hat.',
     },
     [MarketingSceneId.CHAT_RESEARCH]: {
-      alt: 'Das Eingabefeld mit eingeschalteter Websuche und sichtbarer Auswahl des Suchanbieters.',
+      alt: 'Das Eingabefeld mit geöffnetem Menü zur Websuche und den Arten, vor der Antwort zu suchen.',
       caption: 'Schalte die Websuche ein und wähle, wie gesucht wird.',
     },
     [MarketingSceneId.CHAT_CONTEXT_MENU]: {
@@ -49,8 +49,8 @@ export const DE_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'Wiederverwendbare Kontextpakete für Arbeit, die sich wiederholt.',
     },
     [MarketingSceneId.CONNECTORS]: {
-      alt: 'Die Konnektoren-Seite mit den Diensten, die du mit deinem Arbeitsbereich verbinden kannst.',
-      caption: 'Verbinde deine Tools, damit die KI mit ihnen arbeiten kann.',
+      alt: 'Die Konnektoren-Seite mit den KI-Anbietern samt Zustand und Anzahl ihrer Modelle.',
+      caption: 'Sieh alle KI-Anbieter und ihren Zustand an einem Ort.',
     },
     [MarketingSceneId.SETTINGS]: {
       alt: 'Die Einstellungsseite, bis zur Karte für Benachrichtigungen mit ihren Schaltern gescrollt.',
@@ -65,7 +65,7 @@ export const DE_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'Prüfe einen Entwurf, bevor etwas öffentlich wird.',
     },
     [MarketingSceneId.NOTIFICATIONS_PANEL]: {
-      alt: 'Das über die Glocke geöffnete Benachrichtigungsfeld mit einigen aktuellen Benachrichtigungen.',
+      alt: 'Das über die Glocke geöffnete Benachrichtigungsfeld mit dem Hinweis, dass eine Tiefenrecherche fertig ist.',
       caption: 'Erfahre sofort, wenn etwas fertig ist.',
     },
     [MarketingSceneId.TOUR_CARD]: {

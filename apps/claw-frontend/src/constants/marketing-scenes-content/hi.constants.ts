@@ -17,7 +17,7 @@ export const HI_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'शोध कई दौर में चलता है और बताता है कि उसने क्या खोजा।',
     },
     [MarketingSceneId.CHAT_RESEARCH]: {
-      alt: 'संदेश बॉक्स, जिसमें वेब रिसर्च चालू है और सर्च प्रदाता चुनने का विकल्प दिख रहा है।',
+      alt: 'संदेश बॉक्स, जिसमें वेब रिसर्च मेनू खुला है और जवाब से पहले खोजने के तरीके दिख रहे हैं।',
       caption: 'वेब रिसर्च चालू करें और चुनें कि वह कैसे खोजे।',
     },
     [MarketingSceneId.CHAT_CONTEXT_MENU]: {
@@ -49,8 +49,8 @@ export const HI_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'बार-बार होने वाले काम के लिए दोबारा इस्तेमाल होने वाले कॉन्टेक्स्ट पैक।',
     },
     [MarketingSceneId.CONNECTORS]: {
-      alt: 'कनेक्टर पेज, जिसमें वे सेवाएँ सूचीबद्ध हैं जिन्हें आप अपने वर्कस्पेस से जोड़ सकते हैं।',
-      caption: 'अपने टूल जोड़ें ताकि AI उनके साथ काम कर सके।',
+      alt: 'कनेक्टर पेज, जिसमें AI प्रदाता, उनकी स्थिति और मॉडलों की संख्या सूचीबद्ध है।',
+      caption: 'हर AI प्रदाता और उसकी स्थिति एक ही जगह देखें।',
     },
     [MarketingSceneId.SETTINGS]: {
       alt: 'सेटिंग्स पेज, जो नीचे स्क्रॉल होकर सूचनाओं वाले कार्ड और उसके स्विच तक पहुँचा है।',
@@ -65,7 +65,7 @@ export const HI_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'कुछ भी सार्वजनिक होने से पहले ड्राफ़्ट की समीक्षा करें।',
     },
     [MarketingSceneId.NOTIFICATIONS_PANEL]: {
-      alt: 'घंटी से खुला सूचना पैनल, जिसमें कुछ हाल की सूचनाएँ हैं।',
+      alt: 'घंटी से खुला सूचना पैनल, जो बताता है कि एक गहन रिसर्च तैयार है।',
       caption: 'कुछ तैयार होते ही जान जाएँ।',
     },
     [MarketingSceneId.TOUR_CARD]: {

@@ -3,7 +3,7 @@ import { ChatLimitKind } from '@/enums/chat-limit-kind.enum';
 import { useCreditWallet } from '@/hooks/credit/use-credit-wallet';
 import { useTranslation } from '@/lib/i18n';
 import type { ChatLimitNotice } from '@/types/chat-limit-notice.types';
-import { planLimitBody } from '@/utilities/credit.utility';
+import { planLimitBody } from '@/utilities/plan-limit-body.utility';
 
 /**
  * The body sentence of a limit notice.

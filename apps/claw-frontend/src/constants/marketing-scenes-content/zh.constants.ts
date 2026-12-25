@@ -17,7 +17,7 @@ export const ZH_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: '研究分轮次进行，并说明搜索了什么。',
     },
     [MarketingSceneId.CHAT_RESEARCH]: {
-      alt: '已开启网络研究的消息输入框，并显示了搜索提供方的选择项。',
+      alt: '打开了网络研究菜单的消息输入框，列出回答前的几种搜索方式。',
       caption: '开启网络研究，并选择搜索方式。',
     },
     [MarketingSceneId.CHAT_CONTEXT_MENU]: {
@@ -49,8 +49,8 @@ export const ZH_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: '为重复性工作准备的可复用上下文包。',
     },
     [MarketingSceneId.CONNECTORS]: {
-      alt: '连接器页面，列出了可以关联到你的工作区的服务。',
-      caption: '连接你的工具，让 AI 能够配合使用。',
+      alt: '连接器页面，列出各个 AI 提供方及其状态和模型数量。',
+      caption: '在一处查看每个 AI 提供方及其状态。',
     },
     [MarketingSceneId.SETTINGS]: {
       alt: '设置页面，已滚动到带有开关的通知卡片。',
@@ -65,7 +65,7 @@ export const ZH_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: '在任何内容公开之前先审阅草稿。',
     },
     [MarketingSceneId.NOTIFICATIONS_PANEL]: {
-      alt: '从铃铛图标打开的通知面板，显示几条最近的通知。',
+      alt: '从铃铛图标打开的通知面板，提示一项深度研究已完成。',
       caption: '一有结果就第一时间知道。',
     },
     [MarketingSceneId.TOUR_CARD]: {

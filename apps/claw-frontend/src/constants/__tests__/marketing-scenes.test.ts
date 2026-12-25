@@ -57,9 +57,7 @@ const FEATURE_SHOTS: Partial<Record<MarketingSceneId, object>> = {
 /** App captures cut down so that no price, credit amount or plan limit is in the picture. */
 const CROPPED_SCENES: Partial<Record<MarketingSceneId, object>> = {
   [MarketingSceneId.CHAT_RESEARCH_ROUNDS]: { width: 1440, height: 770 },
-  [MarketingSceneId.COMPARE_SETUP]: { width: 1161, height: 488 },
   [MarketingSceneId.SETTINGS]: { width: 1184, height: 448 },
-  [MarketingSceneId.NOTIFICATIONS_PANEL]: { width: 628, height: 640 },
 };
 const APP_SCENE_IDS = SCENE_IDS.filter((id) => FEATURE_SHOTS[id] === undefined);
 

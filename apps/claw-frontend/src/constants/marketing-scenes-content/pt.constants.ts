@@ -17,7 +17,7 @@ export const PT_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'A pesquisa trabalha em rodadas e diz o que buscou.',
     },
     [MarketingSceneId.CHAT_RESEARCH]: {
-      alt: 'A caixa de mensagem com a pesquisa na web ativada e o seletor do provedor de busca à mostra.',
+      alt: 'A caixa de mensagem com o menu de pesquisa na web aberto, listando as formas de buscar antes de responder.',
       caption: 'Ative a pesquisa na web e escolha como ela busca.',
     },
     [MarketingSceneId.CHAT_CONTEXT_MENU]: {
@@ -49,8 +49,8 @@ export const PT_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'Pacotes de contexto reutilizáveis para o trabalho que você repete.',
     },
     [MarketingSceneId.CONNECTORS]: {
-      alt: 'A página Conectores listando os serviços que você pode vincular ao seu espaço de trabalho.',
-      caption: 'Conecte suas ferramentas para a IA trabalhar com elas.',
+      alt: 'A página Conectores listando os provedores de IA, cada um com seu estado e número de modelos.',
+      caption: 'Veja cada provedor de IA e seu estado em um só lugar.',
     },
     [MarketingSceneId.SETTINGS]: {
       alt: 'A página Configurações rolada até o cartão de notificações, com seus interruptores.',
@@ -65,7 +65,7 @@ export const PT_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'Revise um rascunho antes de qualquer coisa se tornar pública.',
     },
     [MarketingSceneId.NOTIFICATIONS_PANEL]: {
-      alt: 'O painel de notificações aberto pelo sino, com algumas notificações recentes.',
+      alt: 'O painel de notificações aberto pelo sino, avisando que uma pesquisa aprofundada está pronta.',
       caption: 'Saiba no momento em que algo estiver pronto.',
     },
     [MarketingSceneId.TOUR_CARD]: {

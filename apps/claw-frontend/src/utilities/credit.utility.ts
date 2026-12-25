@@ -257,21 +257,6 @@ export function formatPlanMonthReset(
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(parsed);
 }
 
-/**
- * The body of the reached monthly limit: it names buying credit only while credit would lift the limit, and
- * the reset day only when it is known (`<key>Credit`, `<key>Dated`, `<key>CreditDated`).
- */
-export function planLimitBody(
-  key: string,
-  wallet: PaygWalletSnapshot | null,
-  locale: string,
-  t: TranslateFunction,
-): string {
-  const offer = isCreditMetered(wallet) ? `${key}Credit` : key;
-  const date = formatPlanMonthReset(wallet, locale);
-  return date === null ? t(offer) : t(`${offer}Dated`, { date });
-}
-
 export function resolveLedgerKindLabelKey(entry: PaygLedgerEntryView): string {
   return CREDIT_LEDGER_KIND_LABEL_KEYS[entry.kind];
 }

@@ -17,7 +17,7 @@ export const FA_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'پژوهش مرحله‌به‌مرحله پیش می‌رود و می‌گوید چه چیزی را جستجو کرده است.',
     },
     [MarketingSceneId.CHAT_RESEARCH]: {
-      alt: 'کادر پیام با پژوهش وب روشن و انتخابگر ارائه‌دهنده جست‌وجو در حال نمایش.',
+      alt: 'کادر پیام با منوی باز پژوهش وب که شیوه‌های جست‌وجو پیش از پاسخ را نشان می‌دهد.',
       caption: 'پژوهش وب را روشن کنید و شیوه جست‌وجو را برگزینید.',
     },
     [MarketingSceneId.CHAT_CONTEXT_MENU]: {
@@ -49,8 +49,8 @@ export const FA_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'بسته‌های زمینه قابل استفاده مجدد برای کارهای تکراری.',
     },
     [MarketingSceneId.CONNECTORS]: {
-      alt: 'صفحه اتصال‌دهنده‌ها با فهرست سرویس‌هایی که می‌توانید به فضای کاری خود وصل کنید.',
-      caption: 'ابزارهایتان را وصل کنید تا هوش مصنوعی با آن‌ها کار کند.',
+      alt: 'صفحه اتصال‌دهنده‌ها با فهرست ارائه‌دهندگان هوش مصنوعی، همراه با وضعیت و تعداد مدل‌های هر کدام.',
+      caption: 'همه ارائه‌دهندگان هوش مصنوعی و وضعیتشان را یک‌جا ببینید.',
     },
     [MarketingSceneId.SETTINGS]: {
       alt: 'صفحه تنظیمات که تا کارت اعلان‌ها و کلیدهای آن پایین رفته است.',
@@ -65,7 +65,7 @@ export const FA_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'پیش از آنکه چیزی عمومی شود، پیش‌نویس را بازبینی کنید.',
     },
     [MarketingSceneId.NOTIFICATIONS_PANEL]: {
-      alt: 'پانل اعلان‌ها که از زنگ باز شده و چند اعلان اخیر را نشان می‌دهد.',
+      alt: 'پانل اعلان‌ها که از زنگ باز شده و می‌گوید یک پژوهش عمیق آماده است.',
       caption: 'همان لحظه که چیزی آماده شد باخبر شوید.',
     },
     [MarketingSceneId.TOUR_CARD]: {

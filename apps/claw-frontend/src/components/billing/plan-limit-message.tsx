@@ -3,7 +3,8 @@
 import { PlanLimitMessageKey } from '@/enums/plan-limit-message-key.enum';
 import { useCreditWallet } from '@/hooks/credit/use-credit-wallet';
 import type { PlanLimitMessageProps } from '@/types/credit-component.types';
-import { isCreditMetered, planLimitBody } from '@/utilities/credit.utility';
+import { isCreditMetered } from '@/utilities/credit.utility';
+import { planLimitBody } from '@/utilities/plan-limit-body.utility';
 
 /** The monthly limit sentence: credit only while credit would really help, the reset day when it is known. */
 export function PlanLimitMessage({

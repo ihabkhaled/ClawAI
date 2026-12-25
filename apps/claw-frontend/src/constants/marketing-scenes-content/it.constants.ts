@@ -17,7 +17,7 @@ export const IT_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'La ricerca procede a giri e dice che cosa ha cercato.',
     },
     [MarketingSceneId.CHAT_RESEARCH]: {
-      alt: 'La casella di messaggio con la ricerca web attiva e il selettore del provider di ricerca visibile.',
+      alt: 'La casella di messaggio con il menu della ricerca web aperto e i modi di cercare prima di rispondere.',
       caption: 'Attiva la ricerca web e scegli come cercare.',
     },
     [MarketingSceneId.CHAT_CONTEXT_MENU]: {
@@ -49,8 +49,8 @@ export const IT_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'Pacchetti di contesto riutilizzabili per il lavoro che ripeti.',
     },
     [MarketingSceneId.CONNECTORS]: {
-      alt: 'La pagina Connettori con i servizi che puoi collegare al tuo spazio di lavoro.',
-      caption: 'Collega i tuoi strumenti perché l’IA possa lavorarci.',
+      alt: 'La pagina Connettori con i provider di IA, ciascuno con stato e numero di modelli.',
+      caption: 'Controlla ogni provider di IA e il suo stato in un unico posto.',
     },
     [MarketingSceneId.SETTINGS]: {
       alt: 'La pagina Impostazioni scorsa fino alla scheda delle notifiche, con i suoi interruttori.',
@@ -65,7 +65,7 @@ export const IT_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'Rivedi una bozza prima che qualcosa diventi pubblico.',
     },
     [MarketingSceneId.NOTIFICATIONS_PANEL]: {
-      alt: 'Il pannello delle notifiche aperto dalla campanella, con alcune notifiche recenti.',
+      alt: 'Il pannello delle notifiche aperto dalla campanella, che avvisa che una ricerca approfondita è pronta.',
       caption: 'Scopri subito quando qualcosa è pronto.',
     },
     [MarketingSceneId.TOUR_CARD]: {

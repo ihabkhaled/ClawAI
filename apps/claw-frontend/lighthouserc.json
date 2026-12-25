@@ -153,6 +153,7 @@
     },
     "assert": {
       "assertions": {
+        "resource-summary:document:size": ["error", { "maxNumericValue": 100000 }],
         "categories:performance": [
           "warn",
           {

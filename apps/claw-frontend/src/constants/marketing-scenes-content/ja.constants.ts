@@ -17,7 +17,7 @@ export const JA_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: '調査はラウンドごとに進み、何を検索したかを示します。',
     },
     [MarketingSceneId.CHAT_RESEARCH]: {
-      alt: 'Webリサーチをオンにし、検索プロバイダーの選択が表示されているメッセージ欄。',
+      alt: 'Webリサーチのメニューを開き、回答前の検索方法が並んでいるメッセージ欄。',
       caption: 'Webリサーチをオンにして、検索方法を選べます。',
     },
     [MarketingSceneId.CHAT_CONTEXT_MENU]: {
@@ -49,8 +49,8 @@ export const JA_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: '繰り返す作業のための、再利用できるコンテキストパック。',
     },
     [MarketingSceneId.CONNECTORS]: {
-      alt: 'ワークスペースに連携できるサービスを一覧にしたコネクターページ。',
-      caption: 'ツールを連携して、AIがそれらを使えるようにします。',
+      alt: 'AIプロバイダーを状態とモデル数とともに一覧にしたコネクターページ。',
+      caption: 'すべてのAIプロバイダーとその状態を一か所で確認できます。',
     },
     [MarketingSceneId.SETTINGS]: {
       alt: '通知カードとそのスイッチまでスクロールした設定ページ。',
@@ -65,7 +65,7 @@ export const JA_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: '何かを公開する前に、下書きを確認できます。',
     },
     [MarketingSceneId.NOTIFICATIONS_PANEL]: {
-      alt: 'ベルから開いた通知パネルと、最近の通知がいくつか。',
+      alt: 'ベルから開いた通知パネル。詳細リサーチの完了が表示されています。',
       caption: '準備ができた瞬間にわかります。',
     },
     [MarketingSceneId.TOUR_CARD]: {

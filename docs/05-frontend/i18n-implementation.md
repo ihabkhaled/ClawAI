@@ -64,6 +64,25 @@ The `LocaleProvider` wraps the entire application in `src/app/providers.tsx`:
 </LocaleProvider>
 ```
 
+### What the browser receives
+
+The root layout hands `Providers` only the paths in `lib/i18n/public-dictionary-paths.constants.ts`: what public pages
+name. `(auth)`, `(payment)` and `(portal)` layouts wrap their pages in `SignedInDictionary`, which adds the rest through
+`DictionaryExtension`, so those pages receive the same words as before. A new top-level route group that needs more
+than the public words must do the same.
+
+The list is generated, never edited. `lib/i18n/__tests__/public-dictionary.test.ts` reads the source behind every
+`(marketing)` page and the root files, and fails when the list and the source differ, when a `t()` key cannot be read
+from the source, when one of the 13 languages lacks a listed path, or when the public part passes 60,000 bytes gzip.
+After adding a key that a public page reads, run:
+
+```
+UPDATE_PUBLIC_DICTIONARY=1 npx vitest run src/lib/i18n/__tests__/public-dictionary.test.ts
+```
+
+Write keys in the source as whole strings (`'marketing.x.title'`) or templates that start with the namespace
+(`` `billing.interval.${interval}` ``). A key that arrives only from a server response would not be listed.
+
 ### Translation Dictionary Structure
 
 Each locale file exports a typed dictionary object:

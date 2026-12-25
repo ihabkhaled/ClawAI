@@ -17,7 +17,7 @@ export const FR_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'La recherche avance par tours et dit ce qu’elle a cherché.',
     },
     [MarketingSceneId.CHAT_RESEARCH]: {
-      alt: 'La zone de message avec la recherche web activée et le sélecteur du fournisseur de recherche affiché.',
+      alt: 'La zone de message avec le menu de recherche web ouvert, listant les façons de chercher avant de répondre.',
       caption: 'Activez la recherche web et choisissez comment elle cherche.',
     },
     [MarketingSceneId.CHAT_CONTEXT_MENU]: {
@@ -49,8 +49,8 @@ export const FR_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'Des packs de contexte réutilisables pour le travail que vous répétez.',
     },
     [MarketingSceneId.CONNECTORS]: {
-      alt: 'La page Connecteurs listant les services que vous pouvez relier à votre espace de travail.',
-      caption: 'Connectez vos outils pour que l’IA travaille avec eux.',
+      alt: 'La page Connecteurs listant les fournisseurs d’IA, avec l’état et le nombre de modèles de chacun.',
+      caption: 'Voyez chaque fournisseur d’IA et son état au même endroit.',
     },
     [MarketingSceneId.SETTINGS]: {
       alt: 'La page Paramètres défilée jusqu’à la carte des notifications, avec ses interrupteurs.',
@@ -65,7 +65,7 @@ export const FR_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'Relisez un brouillon avant que quoi que ce soit devienne public.',
     },
     [MarketingSceneId.NOTIFICATIONS_PANEL]: {
-      alt: 'Le panneau de notifications ouvert depuis la cloche, avec quelques notifications récentes.',
+      alt: 'Le panneau de notifications ouvert depuis la cloche, annonçant qu’une recherche approfondie est prête.',
       caption: 'Sachez dès que quelque chose est prêt.',
     },
     [MarketingSceneId.TOUR_CARD]: {

@@ -17,7 +17,7 @@ export const TH_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'การค้นคว้าทำเป็นรอบและบอกว่าค้นอะไรไปบ้าง',
     },
     [MarketingSceneId.CHAT_RESEARCH]: {
-      alt: 'ช่องพิมพ์ข้อความที่เปิดการค้นคว้าบนเว็บ และมีตัวเลือกผู้ให้บริการค้นหาแสดงอยู่',
+      alt: 'ช่องพิมพ์ข้อความที่เปิดเมนูค้นคว้าบนเว็บ แสดงวิธีค้นหาก่อนตอบ',
       caption: 'เปิดการค้นคว้าบนเว็บและเลือกวิธีค้นหา',
     },
     [MarketingSceneId.CHAT_CONTEXT_MENU]: {
@@ -49,8 +49,8 @@ export const TH_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'ชุดบริบทที่ใช้ซ้ำได้ สำหรับงานที่ทำเป็นประจำ',
     },
     [MarketingSceneId.CONNECTORS]: {
-      alt: 'หน้าตัวเชื่อมต่อที่แสดงบริการที่คุณเชื่อมกับพื้นที่ทำงานได้',
-      caption: 'เชื่อมต่อเครื่องมือของคุณเพื่อให้ AI ทำงานกับมันได้',
+      alt: 'หน้าตัวเชื่อมต่อที่แสดงผู้ให้บริการ AI พร้อมสถานะและจำนวนโมเดลของแต่ละราย',
+      caption: 'ดูผู้ให้บริการ AI ทุกรายและสถานะได้ในที่เดียว',
     },
     [MarketingSceneId.SETTINGS]: {
       alt: 'หน้าการตั้งค่าที่เลื่อนลงมาถึงการ์ดการแจ้งเตือนพร้อมสวิตช์ต่าง ๆ',
@@ -65,7 +65,7 @@ export const TH_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'ตรวจทานฉบับร่างก่อนที่อะไรจะเผยแพร่สู่สาธารณะ',
     },
     [MarketingSceneId.NOTIFICATIONS_PANEL]: {
-      alt: 'แผงการแจ้งเตือนที่เปิดจากไอคอนระฆัง พร้อมการแจ้งเตือนล่าสุดไม่กี่รายการ',
+      alt: 'แผงการแจ้งเตือนที่เปิดจากไอคอนระฆัง แจ้งว่างานค้นคว้าเชิงลึกพร้อมแล้ว',
       caption: 'รู้ทันทีที่มีบางอย่างพร้อม',
     },
     [MarketingSceneId.TOUR_CARD]: {

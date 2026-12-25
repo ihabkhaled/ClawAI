@@ -4,12 +4,11 @@ import Script from 'next/script';
 
 import { AnalyticsHead } from '@/components/analytics/analytics-head';
 import { AnalyticsNoscript } from '@/components/analytics/analytics-noscript';
-import { LOCALE_REQUEST_HEADER } from '@/constants/locale-routing.constants';
 import { THEME_INIT_SCRIPT } from '@/constants/theme.constants';
-import { loadDictionary } from '@/lib/i18n/dictionary-loader';
-import { DEFAULT_LOCALE } from '@/lib/i18n/i18n.constants';
+import { loadRequestDictionary } from '@/lib/i18n/request-dictionary';
 import { buildRootMetadata } from '@/lib/seo/root-metadata';
-import { getDirection, getHtmlLanguage, isSupportedLocale } from '@/utilities/locale.utility';
+import type { TranslationDictionary } from '@/types/i18n.types';
+import { getDirection, getHtmlLanguage } from '@/utilities/locale.utility';
 
 import { editorialDisplay, editorialMono, inter } from './fonts';
 import '@/styles/animations.css';
@@ -36,9 +35,8 @@ export default async function RootLayout({
 }): Promise<React.ReactElement> {
   const requestHeaders = await headers();
   const nonce = requestHeaders.get('x-nonce') ?? undefined;
-  const requestedLocale = requestHeaders.get(LOCALE_REQUEST_HEADER);
-  const locale = isSupportedLocale(requestedLocale) ? requestedLocale : DEFAULT_LOCALE;
-  const dictionary = await loadDictionary(locale);
+  // Public words only: (auth), (payment) and (portal) add the rest themselves.
+  const { locale, listed } = await loadRequestDictionary();
 
   return (
     <html
@@ -67,7 +65,7 @@ export default async function RootLayout({
         <Script id="theme-init" strategy="beforeInteractive" nonce={nonce}>
           {THEME_INIT_SCRIPT}
         </Script>
-        <Providers initialLocale={locale} initialDictionary={dictionary}>
+        <Providers initialLocale={locale} initialDictionary={listed as TranslationDictionary}>
           {children}
         </Providers>
       </body>

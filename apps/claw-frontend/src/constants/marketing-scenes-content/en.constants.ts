@@ -17,7 +17,7 @@ export const EN_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'Research works in rounds and says what it searched.',
     },
     [MarketingSceneId.CHAT_RESEARCH]: {
-      alt: 'The message box with web research switched on and the chooser for the search provider showing.',
+      alt: 'The message box with the web research menu open, listing the ways to search before answering.',
       caption: 'Turn on web research and choose how it searches.',
     },
     [MarketingSceneId.CHAT_CONTEXT_MENU]: {
@@ -49,8 +49,8 @@ export const EN_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'Reusable context packs for the work you repeat.',
     },
     [MarketingSceneId.CONNECTORS]: {
-      alt: 'The Connectors page listing the services you can link to your workspace.',
-      caption: 'Connect your tools so the AI can work with them.',
+      alt: 'The Connectors page listing AI providers, each with its health and number of models.',
+      caption: 'See every AI provider and its health in one place.',
     },
     [MarketingSceneId.SETTINGS]: {
       alt: 'The Settings page scrolled down to the notifications card, with its switches.',
@@ -65,7 +65,7 @@ export const EN_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'Review a draft before anything goes public.',
     },
     [MarketingSceneId.NOTIFICATIONS_PANEL]: {
-      alt: 'The notifications panel opened from the bell, with a few recent notifications.',
+      alt: 'The notifications panel opened from the bell, saying a deep research job is ready.',
       caption: 'Know the moment something is ready.',
     },
     [MarketingSceneId.TOUR_CARD]: {

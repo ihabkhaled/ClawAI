@@ -17,7 +17,7 @@ export const AR_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'يعمل البحث على جولات ويوضّح ما الذي بحث عنه.',
     },
     [MarketingSceneId.CHAT_RESEARCH]: {
-      alt: 'مربع الرسالة مع تفعيل البحث على الويب وظهور أداة اختيار مزوّد البحث.',
+      alt: 'مربع الرسالة مع فتح قائمة البحث على الويب وتعرض طرق البحث قبل الإجابة.',
       caption: 'فعّل البحث على الويب واختر طريقة البحث.',
     },
     [MarketingSceneId.CHAT_CONTEXT_MENU]: {
@@ -49,8 +49,8 @@ export const AR_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'حزم سياق قابلة لإعادة الاستخدام للأعمال التي تكررها.',
     },
     [MarketingSceneId.CONNECTORS]: {
-      alt: 'صفحة الموصّلات وتعرض الخدمات التي يمكنك ربطها بمساحة عملك.',
-      caption: 'اربط أدواتك ليتمكن الذكاء الاصطناعي من العمل معها.',
+      alt: 'صفحة الموصّلات وتعرض مزوّدي الذكاء الاصطناعي مع حالة كل منهم وعدد نماذجه.',
+      caption: 'اطّلع على كل مزوّد ذكاء اصطناعي وحالته في مكان واحد.',
     },
     [MarketingSceneId.SETTINGS]: {
       alt: 'صفحة الإعدادات بعد التمرير إلى بطاقة الإشعارات مع مفاتيح التحكم فيها.',
@@ -65,7 +65,7 @@ export const AR_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'راجع المسودة قبل أن يُنشر أي شيء للعامة.',
     },
     [MarketingSceneId.NOTIFICATIONS_PANEL]: {
-      alt: 'لوحة الإشعارات مفتوحة من أيقونة الجرس مع عدد من الإشعارات الأخيرة.',
+      alt: 'لوحة الإشعارات مفتوحة من أيقونة الجرس وتفيد بأن مهمة بحث معمّق جاهزة.',
       caption: 'اعرف في اللحظة التي يصبح فيها شيء جاهزاً.',
     },
     [MarketingSceneId.TOUR_CARD]: {

@@ -1027,13 +1027,14 @@ catalogue. The billing, plan, usage and observability pictures were removed for 
 **No typed trial counts either.** The pages used to promise "one trial run each of Compare, Judge and Research"; the
 production Free plan has Compare switched off, so the sentence is gone in all 13 languages.
 
-**Home page largest content (measured, not fixed).** The largest content is the 250 px hero picture. The HTML is about
-814 KB (224 KB gzip), and 629 KB of it (194 KB gzip) is the whole translation dictionary that `app/layout.tsx` hands to
-`Providers`; the admin namespaces travel to every public visitor. The dictionary shares the connection with the hero
-picture. With scripts blocked on a throttled phone connection (150 ms, 1.6 Mbps, local production build), the hero picture
-appears at about 2.2 s with the dictionary and about 1.35 s without it. `fetchPriority="high"` on the hero was tried and
-made no measurable difference. The fix is a root layout that sends public pages only the namespaces they read, with the
-full dictionary provided by the portal and auth layouts; it touches every `useTranslation` caller and is its own change.
+**Home page speed: the translation dictionary.** Public pages carried the whole dictionary inside their HTML (194 to
+257 KB gzip). The root layout now sends only what public pages name (39 to 54 KB); see
+[i18n-implementation](i18n-implementation.md). Measured on a local production build, before and after: home HTML 226 to
+68 KB gzip, Arabic 264 to 78 KB. Lighthouse mobile, home, 8 and 9 runs: median largest paint 4.7 s to 3.7 s (ranges 4.0
+to 6.6 and 3.1 to 4.7), first paint 2.3 s to 1.4 s. On a throttled phone connection, 12 loads each, the document finished
+about 3 s earlier; the hero picture median moved 2.49 to 2.26 s with overlapping ranges, and the pricing page's text paint
+did not get faster. The machine was heavily loaded. Guards: the byte budget in `public-dictionary.test.ts` and the
+document size assertion in `lighthouserc*.json`. `fetchPriority="high"` on the hero made no measurable difference.
 
 ## Steps only the domain owner can do
 

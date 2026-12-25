@@ -17,7 +17,7 @@ export const ES_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'La investigación trabaja por rondas y dice qué buscó.',
     },
     [MarketingSceneId.CHAT_RESEARCH]: {
-      alt: 'El cuadro de mensaje con la investigación web activada y el selector del proveedor de búsqueda visible.',
+      alt: 'El cuadro de mensaje con el menú de investigación web abierto y las formas de buscar antes de responder.',
       caption: 'Activa la investigación web y elige cómo busca.',
     },
     [MarketingSceneId.CHAT_CONTEXT_MENU]: {
@@ -49,8 +49,8 @@ export const ES_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'Paquetes de contexto reutilizables para el trabajo que repites.',
     },
     [MarketingSceneId.CONNECTORS]: {
-      alt: 'La página Conectores con los servicios que puedes vincular a tu espacio de trabajo.',
-      caption: 'Conecta tus herramientas para que la IA trabaje con ellas.',
+      alt: 'La página Conectores con los proveedores de IA, cada uno con su estado y número de modelos.',
+      caption: 'Consulta cada proveedor de IA y su estado en un solo lugar.',
     },
     [MarketingSceneId.SETTINGS]: {
       alt: 'La página Ajustes desplazada hasta la tarjeta de notificaciones, con sus interruptores.',
@@ -65,7 +65,7 @@ export const ES_MARKETING_SCENES_CONTENT: MarketingScenesLocaleContent = {
       caption: 'Revisa un borrador antes de que algo se haga público.',
     },
     [MarketingSceneId.NOTIFICATIONS_PANEL]: {
-      alt: 'El panel de notificaciones abierto desde la campana, con algunas notificaciones recientes.',
+      alt: 'El panel de notificaciones abierto desde la campana, que avisa de que una investigación profunda está lista.',
       caption: 'Entérate en cuanto algo esté listo.',
     },
     [MarketingSceneId.TOUR_CARD]: {

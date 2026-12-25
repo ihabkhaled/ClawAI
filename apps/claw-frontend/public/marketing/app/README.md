@@ -30,10 +30,20 @@ production shows it "degraded" because the local-model services are not run ther
 
 Before committing a picture, look at it: no error text, no "Missing permission", no degraded banner, no e-mail.
 
-Replaced on 2026-12-25 (lossless WebP, account name shown as "User"): every picture here except `compare-setup` and
-`mobile-chat`, which were only re-encoded. Cut to keep the rule above: `compare-setup` (1161x488), `settings`
-(1184x448), `notifications-panel` (628x640), `chat-research-rounds` (1440x770). Removed for it: `billing-plans`,
-`plan-overview`, `usage`, `observability-consumption`.
+Replaced on 2026-12-25 (lossless WebP, account name shown as "User"). `settings` (cropped to 1184x448) and
+`chat-research-rounds` (1440x770) are cut to keep the rule above. Removed for it: `billing-plans`, `plan-overview`,
+`usage`, `observability-consumption`.
+
+Retaken on 2026-12-25 from production (QA Pro account, headless Chromium, English, dark, 1440x900; phone 390x844), with
+no message sent: `chat-conversation`, `chat-model-picker`, `chat-research`, `chat-context-menu`, `chat-share-dialog`,
+`compare-setup`, `notifications-panel`, `tour-card`, `mobile-chat`.
+
+What was edited in the page before the shot, and nothing else: the account name reads "User" and the currency "USD";
+the test thread has a readable title; hidden are the daily token card on Compare, the note under the model picker, the
+monthly job count under Deep research, the search provider list, the recent files in the "+" menu and two failed-job
+notifications (the bell badge still counts them).
+
+The research video and its poster (`../videos/research-rounds*`) had the credit chip and the account name painted out.
 
 Video in chat pictures and videos (`../video-in-chat/`, `../videos/video-in-chat-*`): the video card is an element
 screenshot of `[data-testid="video-project-card"]` with the player seeked to 2 seconds, so no sidebar or account

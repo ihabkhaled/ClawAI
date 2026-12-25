@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 
+import { SignedInDictionary } from '@/components/common/signed-in-dictionary';
 import { PortalShell } from '@/components/layout/portal-shell';
 import { DisplayCurrencyProvider } from '@/lib/display-currency/display-currency-context';
 import { fetchDisplayCurrencyContext } from '@/lib/display-currency/fetch-display-currency-context';
@@ -31,8 +32,10 @@ export default async function PortalLayout({
   const displayCurrency = await fetchDisplayCurrencyContext(await headers());
 
   return (
-    <DisplayCurrencyProvider initialContext={displayCurrency}>
-      <PortalShell>{children}</PortalShell>
-    </DisplayCurrencyProvider>
+    <SignedInDictionary>
+      <DisplayCurrencyProvider initialContext={displayCurrency}>
+        <PortalShell>{children}</PortalShell>
+      </DisplayCurrencyProvider>
+    </SignedInDictionary>
   );
 }
