@@ -240,6 +240,8 @@ export const queryKeys = {
   },
   adminRefunds: {
     all: ['adminRefunds'] as const,
+    gatewayState: (refundId: string) =>
+      [...queryKeys.adminRefunds.all, 'gateway-state', refundId] as const,
     refundableTransactions: () =>
       [...queryKeys.adminRefunds.all, 'refundable-transactions'] as const,
     topupTransactions: (page: number, limit: number) =>

@@ -5194,6 +5194,23 @@ export const pt: TranslationDictionary = {
     automaticPending: 'Reembolso automático em andamento',
     automaticNeedsAttention: 'O reembolso automático falhou: reembolse manualmente',
     answerUnknown: 'Sem resposta do gateway',
+    resolveAction: 'Registrar o que aconteceu',
+    resolveTitle: 'Registrar o que houve com este reembolso',
+    resolveDescription:
+      'Veja primeiro o painel do gateway. Isto apenas registra o que você encontrou; nunca envia dinheiro.',
+    resolveRefunded: 'Foi reembolsado',
+    resolveNotRefunded: 'Não foi reembolsado',
+    resolveReference: 'Referência do reembolso no gateway',
+    resolveNote: 'Nota (quem verificou o quê)',
+    resolveConfirm: 'Salvar',
+    resolveInvalid:
+      'Escolha o que aconteceu, adicione uma nota e, em caso de reembolso, a referência.',
+    resolveSuccess: 'Registrado.',
+    gatewayChecking: 'Consultando o gateway...',
+    gatewayRefundShown: 'O gateway mostra um reembolso neste pagamento. Confira o valor no painel.',
+    gatewayNoRefundShown:
+      'O gateway não mostra reembolso neste pagamento. Confira o painel para ter certeza.',
+    gatewayNotAvailable: 'Não foi possível consultar o gateway. Verifique o painel.',
     invalidAmount: 'Informe um valor válido dentro do saldo restante e um motivo.',
     success: 'Reembolso solicitado.',
     failed: 'Não foi possível emitir o reembolso.',
@@ -6011,6 +6028,8 @@ export const pt: TranslationDictionary = {
         'Este reembolso não pode ser resolvido por aqui. Verifique o painel do gateway antes de reembolsar este pagamento novamente.',
       REFUND_IN_PROGRESS:
         'Outro reembolso deste pagamento está sendo enviado. Tente novamente em instantes.',
+      REFUND_NOT_UNKNOWN: 'Este reembolso não está mais aguardando resposta. Recarregue a página.',
+      REFUND_REFERENCE_IN_USE: 'Essa referência já está registrada em outro reembolso.',
       PLAN_CHANGE_INTERVAL_MISMATCH:
         'Você pode mudar o período de cobrança, por exemplo de mensal para anual, quando o período já pago terminar. Nada foi cobrado. Para fazer upgrade agora, mantenha o período que você paga hoje.',
     },

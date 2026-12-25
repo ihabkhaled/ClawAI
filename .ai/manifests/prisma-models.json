@@ -256,6 +256,7 @@
       "ReconciliationDivergence",
       "ReconciliationRun",
       "Refund",
+      "RefundResolution",
       "SeedExecution",
       "Subscription",
       "TunableSetting",

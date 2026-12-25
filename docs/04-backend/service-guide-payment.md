@@ -379,6 +379,11 @@ purchased credit ([rule](../business/credit-refund-and-reversal.md)).
   an automatic Paymob refund is sent by one caller only. A mark older than `payment.refundCallSettleMs` counts as
   unanswered. A resend is checked against the unspent bought credit again, keeps the reservation whatever the answer,
   and is offered for 30 days. An unanswered top-up refund appears on the Refunds page.
+- **Closing an unanswered refund** (`ADMIN_PLANS_MANAGE`): `POST /api/v1/admin/billing/refunds/:refundId/resolution`
+  with `outcome` `REFUNDED` (needs `providerReference`) or `NOT_REFUNDED`, and a `note`. Only for an unanswered refund
+  (`REFUND_NOT_UNKNOWN` otherwise), under the charge's lock, so one of two admins counts. `REFUNDED` books it once like a
+  gateway answer (ledger row, credit reversal or entitlement); `NOT_REFUNDED` marks it `FAILED`. No gateway refund call is
+  made. `GET .../:refundId/gateway-state` shows Paymob's read-only order inquiry next to the choice.
 - A second click with the same key returns the first refund. The Refunds page keeps one key per refund until it gets an
   answer.
 - Every further successful Paymob payment on one checkout is returned on its own.

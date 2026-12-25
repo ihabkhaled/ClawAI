@@ -396,6 +396,7 @@ model Refund {
   paymentTransaction PaymentTransaction @relation(fields: [paymentTransactionId], references: [id], onDelete: Restrict)
   subscription       Subscription?      @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
   invoice            Invoice?           @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  resolution         RefundResolution?
 
   @@unique([requestedByUserId, idempotencyKey])
   @@unique([gateway, providerRefundId])
@@ -406,6 +407,20 @@ model Refund {
   @@index([automatic, status, nextAttemptAt])
   @@index([createdAt])
   @@map("refunds")
+}
+
+model RefundResolution {
+  id                String   @id @default(cuid())
+  refundId          String   @unique @map("refund_id")
+  resolvedByUserId  String   @map("resolved_by_user_id")
+  outcome           String
+  providerReference String?  @map("provider_reference")
+  note              String   @db.VarChar(500)
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  refund Refund @relation(fields: [refundId], references: [id], onDelete: Restrict)
+
+  @@map("refund_resolutions")
 }
 
 /// A short-lived, server-computed price promise for a plan change. Expires so a

@@ -5103,6 +5103,23 @@ export const en: TranslationDictionary = {
     automaticPending: 'Automatic refund in progress',
     automaticNeedsAttention: 'Automatic refund failed: refund by hand',
     answerUnknown: 'No answer from the gateway',
+    resolveAction: 'Record what happened',
+    resolveTitle: 'Record what happened to this refund',
+    resolveDescription:
+      'Look in the payment gateway dashboard first. This only records what you found; it never sends money.',
+    resolveRefunded: 'It was refunded',
+    resolveNotRefunded: 'It was not refunded',
+    resolveReference: 'Refund reference from the gateway',
+    resolveNote: 'Note (who checked what)',
+    resolveConfirm: 'Save',
+    resolveInvalid: 'Choose what happened, add a note, and for a refund its reference.',
+    resolveSuccess: 'Recorded.',
+    gatewayChecking: 'Asking the gateway...',
+    gatewayRefundShown:
+      'The gateway shows a refund on this payment. Check the amount in the dashboard.',
+    gatewayNoRefundShown:
+      'The gateway shows no refund on this payment. Check the dashboard to be sure.',
+    gatewayNotAvailable: 'The gateway could not be asked. Check the dashboard.',
     invalidAmount: 'Enter a valid amount within the remaining balance and a reason.',
     success: 'Refund requested.',
     failed: 'Could not issue the refund.',
@@ -5913,6 +5930,8 @@ export const en: TranslationDictionary = {
       REFUND_CHECK_GATEWAY_DASHBOARD:
         'This refund cannot be settled from here. Check the gateway dashboard before refunding this payment again.',
       REFUND_IN_PROGRESS: 'Another refund of this payment is being sent. Try again in a moment.',
+      REFUND_NOT_UNKNOWN: 'This refund is no longer waiting for an answer. Reload the page.',
+      REFUND_REFERENCE_IN_USE: 'That reference is already recorded on another refund.',
       PLAN_CHANGE_INTERVAL_MISMATCH:
         'You can change the billing period, for example from monthly to yearly, when your current paid period ends. Nothing was charged. To upgrade now, keep the billing period you pay today.',
     },

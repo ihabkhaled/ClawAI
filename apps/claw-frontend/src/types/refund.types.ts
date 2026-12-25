@@ -13,6 +13,7 @@ export type AdminRefundableTransaction = {
   capturedAt: string;
   automaticRefund: AutomaticRefundState | null;
   unansweredAmountMinor?: number | null;
+  unansweredRefundId?: string | null;
 };
 
 export type CreateAdminRefundRequest = {

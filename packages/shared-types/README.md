@@ -234,3 +234,6 @@ end, without grace) and `gatewayRenews` (the gateway may still collect).
 
 `BillingErrorCode.REFUND_OUTCOME_UNKNOWN` and `REFUND_CHECK_GATEWAY_DASHBOARD`: the gateway did not answer a refund, so
 it may have happened. `REFUND_IN_PROGRESS`: another refund of the payment has a call open. The first is PayPal (asking again for the same amount is safe), the second Paymob (check there first).
+
+`REFUND_NOT_UNKNOWN` and `REFUND_REFERENCE_IN_USE`: refusals of the admin action that records what became of an
+unanswered refund.

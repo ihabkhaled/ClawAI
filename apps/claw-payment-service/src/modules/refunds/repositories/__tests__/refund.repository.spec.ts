@@ -185,6 +185,7 @@ describe('RefundRepository', () => {
         reservedAmounts: [2_500],
         automaticRefund: null,
         unansweredAmountMinor: null,
+        unansweredRefundId: null,
       },
     ]);
     expect(prisma.paymentTransaction.findMany).toHaveBeenCalledWith(

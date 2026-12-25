@@ -11,6 +11,8 @@ import { AutomaticCompensationManager } from './managers/automatic-compensation.
 import { RefundRepository } from './repositories/refund.repository';
 import { TopupRefundReadRepository } from './repositories/topup-refund-read.repository';
 import { RefundCompletionService } from './services/refund-completion.service';
+import { RefundResolutionAuditService } from './services/refund-resolution-audit.service';
+import { RefundResolutionService } from './services/refund-resolution.service';
 import { PaymentCompensationService } from './services/payment-compensation.service';
 import { RefundQueryService } from './services/refund-query.service';
 import { RefundWebhookService } from './services/refund-webhook.service';
@@ -36,6 +38,8 @@ import { TunableSettingsModule } from '../tunable-settings/tunable-settings.modu
     TopupRefundQueryService,
     TopupRefundReadRepository,
     CreditWalletClient,
+    RefundResolutionService,
+    RefundResolutionAuditService,
     RefundQueryService,
     RefundWebhookService,
     PaymentCompensationService,

@@ -8,6 +8,7 @@ import { BillingException } from '../../../common/errors';
 import { trimTrailingSlashes } from '../../../common/utilities/trailing-slash.utility';
 import { GatewayRuntimeConfigService } from '../../gateway-config/services/gateway-runtime-config.service';
 import type { PaymobRuntimeConfig } from '../../gateway-config/types/gateway-config.types';
+import { GatewayRefundState } from '../../refunds/enums/gateway-refund-state.enum';
 import { refusalDetails } from '../utilities/gateway-refusal.utility';
 import {
   PAYMOB_BASE_URL,
@@ -199,6 +200,33 @@ export class PaymobAdapter {
       false,
     );
     return PaymobAdapter.verifyTransaction(transaction, expected);
+  }
+
+  /**
+   * Read-only: what the order inquiry says about one captured transaction. A hint for a person who
+   * also looks in the dashboard; it never decides anything by itself.
+   */
+  async readRefundState(
+    merchantOrderId: string,
+    transactionId: string,
+  ): Promise<GatewayRefundState> {
+    const accessToken = await this.tokens.getAccessToken();
+    const transaction = await this.send(
+      HttpMethod.POST,
+      PAYMOB_PATHS.TRANSACTION_INQUIRY,
+      paymobTransactionSchema,
+      { auth_token: accessToken, merchant_order_id: merchantOrderId },
+      true,
+      {},
+      false,
+    );
+    // The inquiry answers with one transaction of the order, which may be another attempt.
+    if (String(transaction.id) !== transactionId) {
+      return GatewayRefundState.NOT_AVAILABLE;
+    }
+    return transaction.is_refunded === true
+      ? GatewayRefundState.REFUND_SHOWN
+      : GatewayRefundState.NO_REFUND_SHOWN;
   }
 
   // Every check must pass. `success` alone is not enough: a transaction can be

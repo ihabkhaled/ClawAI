@@ -4133,6 +4133,16 @@
       },
       {
         "method": "GET",
+        "route": "/admin/billing/refunds/:refundId/gateway-state",
+        "source": "apps/claw-payment-service/src/modules/refunds/controllers/refund.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/admin/billing/refunds/:refundId/resolution",
+        "source": "apps/claw-payment-service/src/modules/refunds/controllers/refund.controller.ts"
+      },
+      {
+        "method": "GET",
         "route": "/admin/billing/refunds/refundable-transactions",
         "source": "apps/claw-payment-service/src/modules/refunds/controllers/refund.controller.ts"
       },
@@ -6523,5 +6533,5 @@
     ]
   },
   "generated": true,
-  "total": 1295
+  "total": 1297
 }

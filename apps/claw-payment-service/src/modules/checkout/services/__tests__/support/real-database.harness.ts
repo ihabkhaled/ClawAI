@@ -50,6 +50,7 @@ export async function buildRealWorld(url: string): Promise<RealWorld> {
   };
   const paymob = {
     fetchTransactionByReference: vi.fn(),
+    readRefundState: vi.fn(),
     refund: vi.fn(async () => ({ refundId: `ref-${randomUUID()}` })),
   };
   const wallet = {
@@ -142,7 +143,7 @@ export type RealWorld = {
     verifyWebhookSignature: Mock;
     refundCapture: Mock;
   };
-  paymob: { fetchTransactionByReference: Mock; refund: Mock };
+  paymob: { fetchTransactionByReference: Mock; readRefundState: Mock; refund: Mock };
   refunds: RefundRepository;
   subscriptions: SubscriptionRepository;
   lifecycle: SubscriptionLifecycleService;

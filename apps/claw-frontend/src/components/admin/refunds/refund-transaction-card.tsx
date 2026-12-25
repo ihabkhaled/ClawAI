@@ -3,6 +3,7 @@
 import type { FormEvent, ReactElement } from 'react';
 import { useState } from 'react';
 
+import { RefundResolutionDialog } from '@/components/admin/refunds/refund-resolution-dialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
@@ -104,9 +105,14 @@ export function RefundTransactionCard({
               {t('adminRefunds.capturedOn')}: {new Date(transaction.capturedAt).toLocaleString()}
             </p>
           </div>
-          <Button type="button" onClick={openDialog} disabled={isPending || maximumMinor === 0}>
-            {isPending ? t('adminRefunds.refunding') : t('adminRefunds.refundAction')}
-          </Button>
+          <div className="flex flex-col gap-2">
+            <Button type="button" onClick={openDialog} disabled={isPending || maximumMinor === 0}>
+              {isPending ? t('adminRefunds.refunding') : t('adminRefunds.refundAction')}
+            </Button>
+            {transaction.unansweredRefundId ? (
+              <RefundResolutionDialog refundId={transaction.unansweredRefundId} t={t} />
+            ) : null}
+          </div>
         </CardContent>
       </Card>
 

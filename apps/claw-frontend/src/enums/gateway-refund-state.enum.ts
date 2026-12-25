@@ -1,0 +1,5 @@
+export enum GatewayRefundState {
+  REFUND_SHOWN = 'REFUND_SHOWN',
+  NO_REFUND_SHOWN = 'NO_REFUND_SHOWN',
+  NOT_AVAILABLE = 'NOT_AVAILABLE',
+}

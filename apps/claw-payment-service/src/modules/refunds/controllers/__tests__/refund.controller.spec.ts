@@ -21,7 +21,7 @@ describe('RefundController', () => {
   });
 
   it('derives the operator identity from the authenticated principal', async () => {
-    const controller = new RefundController(manager as never, queries as never);
+    const controller = new RefundController(manager as never, queries as never, {} as never);
     const dto = {
       paymentTransactionId: 'charge-1',
       amountMinor: 2_500,
@@ -39,7 +39,7 @@ describe('RefundController', () => {
 
   it('lists refundable transactions for the admin workflow', async () => {
     queries.listRefundableTransactions.mockResolvedValueOnce([]);
-    const controller = new RefundController(manager as never, queries as never);
+    const controller = new RefundController(manager as never, queries as never, {} as never);
 
     await expect(controller.listRefundableTransactions()).resolves.toEqual([]);
   });

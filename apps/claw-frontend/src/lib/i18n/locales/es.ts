@@ -5223,6 +5223,23 @@ export const es: TranslationDictionary = {
     automaticPending: 'Reembolso automático en curso',
     automaticNeedsAttention: 'El reembolso automático falló: reembolsa a mano',
     answerUnknown: 'Sin respuesta de la pasarela',
+    resolveAction: 'Registrar lo ocurrido',
+    resolveTitle: 'Registrar qué pasó con este reembolso',
+    resolveDescription:
+      'Mira primero el panel de la pasarela. Esto solo registra lo que encontraste; nunca envía dinero.',
+    resolveRefunded: 'Se reembolsó',
+    resolveNotRefunded: 'No se reembolsó',
+    resolveReference: 'Referencia del reembolso de la pasarela',
+    resolveNote: 'Nota (quién comprobó qué)',
+    resolveConfirm: 'Guardar',
+    resolveInvalid: 'Elige qué pasó, añade una nota y, si hubo reembolso, su referencia.',
+    resolveSuccess: 'Registrado.',
+    gatewayChecking: 'Consultando la pasarela...',
+    gatewayRefundShown:
+      'La pasarela muestra un reembolso en este pago. Comprueba el importe en el panel.',
+    gatewayNoRefundShown:
+      'La pasarela no muestra ningún reembolso en este pago. Revisa el panel para asegurarte.',
+    gatewayNotAvailable: 'No se pudo consultar la pasarela. Revisa el panel.',
     invalidAmount: 'Introduce un importe válido dentro del saldo restante y un motivo.',
     success: 'Reembolso solicitado.',
     failed: 'No se pudo emitir el reembolso.',
@@ -6039,6 +6056,8 @@ export const es: TranslationDictionary = {
         'Este reembolso no se puede resolver desde aquí. Revisa el panel de la pasarela antes de volver a reembolsar este pago.',
       REFUND_IN_PROGRESS:
         'Se está enviando otro reembolso de este pago. Vuelve a intentarlo en un momento.',
+      REFUND_NOT_UNKNOWN: 'Este reembolso ya no espera respuesta. Recarga la página.',
+      REFUND_REFERENCE_IN_USE: 'Esa referencia ya está registrada en otro reembolso.',
       PLAN_CHANGE_INTERVAL_MISMATCH:
         'Puedes cambiar el periodo de facturación, por ejemplo de mensual a anual, cuando termine tu periodo pagado actual. No se ha cobrado nada. Para mejorar de plan ahora, mantén el periodo que pagas hoy.',
     },

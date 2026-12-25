@@ -71,6 +71,11 @@ subscription: cancel that subscription in the gateway dashboard first, then have
 **Answer unknown** on the Refunds page means the gateway did not answer a refund. Look it up in the gateway dashboard
 first. For PayPal you may then ask again for the same amount; it is not paid twice. For Paymob nothing can be resent.
 
+Then record what you found with **Record what happened** on that row: _It was refunded_ needs the gateway's refund
+reference and books it once, as if the answer had arrived; _It was not refunded_ lifts the hold so a new refund can be
+started. Both need a note. The action never sends money, is kept in `refund_resolutions` and writes the audit line
+`refund.unanswered.closed`.
+
 ---
 
 ## Entitlement drift

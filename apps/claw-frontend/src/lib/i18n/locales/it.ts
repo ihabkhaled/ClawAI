@@ -5226,6 +5226,24 @@ export const it: TranslationDictionary = {
     automaticPending: 'Rimborso automatico in corso',
     automaticNeedsAttention: 'Rimborso automatico non riuscito: rimborsa manualmente',
     answerUnknown: 'Nessuna risposta dal gateway',
+    resolveAction: 'Registra cosa è successo',
+    resolveTitle: 'Registra che fine ha fatto questo rimborso',
+    resolveDescription:
+      'Guarda prima la dashboard del gateway. Qui si registra solo ciò che hai trovato; non viene inviato denaro.',
+    resolveRefunded: 'È stato rimborsato',
+    resolveNotRefunded: 'Non è stato rimborsato',
+    resolveReference: 'Riferimento del rimborso nel gateway',
+    resolveNote: 'Nota (chi ha controllato cosa)',
+    resolveConfirm: 'Salva',
+    resolveInvalid:
+      'Scegli cosa è successo, aggiungi una nota e, per un rimborso, il suo riferimento.',
+    resolveSuccess: 'Registrato.',
+    gatewayChecking: 'Interrogazione del gateway...',
+    gatewayRefundShown:
+      'Il gateway mostra un rimborso su questo pagamento. Controlla l’importo nella dashboard.',
+    gatewayNoRefundShown:
+      'Il gateway non mostra rimborsi su questo pagamento. Controlla la dashboard per sicurezza.',
+    gatewayNotAvailable: 'Non è stato possibile interrogare il gateway. Controlla la dashboard.',
     invalidAmount: 'Inserisci un importo valido entro il saldo residuo e un motivo.',
     success: 'Rimborso richiesto.',
     failed: 'Impossibile emettere il rimborso.',
@@ -6050,6 +6068,8 @@ export const it: TranslationDictionary = {
         'Questo rimborso non può essere risolto da qui. Controlla la dashboard del gateway prima di rimborsare di nuovo questo pagamento.',
       REFUND_IN_PROGRESS:
         'È in corso l’invio di un altro rimborso di questo pagamento. Riprova tra poco.',
+      REFUND_NOT_UNKNOWN: 'Questo rimborso non è più in attesa di risposta. Ricarica la pagina.',
+      REFUND_REFERENCE_IN_USE: 'Quel riferimento è già registrato su un altro rimborso.',
       PLAN_CHANGE_INTERVAL_MISMATCH:
         'Potrai cambiare periodo di fatturazione, per esempio da mensile ad annuale, alla fine del periodo già pagato. Non è stato addebitato nulla. Per passare a un piano superiore ora, mantieni il periodo attuale.',
     },

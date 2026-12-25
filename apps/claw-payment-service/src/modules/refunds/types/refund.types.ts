@@ -44,6 +44,7 @@ export type RefundableChargeSummary = Omit<
   reservedAmounts: number[];
   automaticRefund: AutomaticRefundState | null;
   unansweredAmountMinor: number | null;
+  unansweredRefundId: string | null;
 };
 
 // The row the operator list reads, before it is turned into a summary.
@@ -64,12 +65,15 @@ export type ListedCharge = Pick<
 // What says whether a gateway call for a refund is still open.
 export type OpenCallRow = Pick<Refund, 'status' | 'providerRefundId' | 'failureCode' | 'updatedAt'>;
 
-export type ListedRefund = OpenCallRow & Pick<Refund, 'amountMinor' | 'automatic' | 'createdAt'>;
+export type ListedRefund = OpenCallRow &
+  Pick<Refund, 'id' | 'amountMinor' | 'automatic' | 'createdAt'>;
 
 export type AdminRefundableTransaction = RefundableTransactionView & {
   automaticRefund: AutomaticRefundState | null;
   // A PayPal hand refund with no answer: asking again for exactly this amount is safe.
   unansweredAmountMinor: number | null;
+  // The refund an admin may close after looking in the gateway dashboard.
+  unansweredRefundId: string | null;
 };
 
 export type ReserveRefundInput = RequestRefundInput & {
@@ -81,6 +85,22 @@ export type ReserveRefundInput = RequestRefundInput & {
 };
 
 export type RefundRecord = Refund;
+
+export type NewRefundResolution = {
+  refundId: string;
+  resolvedByUserId: string;
+  outcome: string;
+  providerReference: string | null;
+  note: string;
+};
+
+export type RefundResolutionAudit = {
+  actorUserId: string;
+  refundId: string;
+  outcome: string;
+  providerReference: string | null;
+  note: string;
+};
 
 export type AutomaticRefundSource = {
   checkoutSessionId: string;

@@ -10,6 +10,7 @@ import {
   type AutomaticCompensationInput,
   type AutomaticRefundSource,
   type ListedCharge,
+  type NewRefundResolution,
   type OpenTopupRefund,
   type PreparedAutomaticCompensation,
   type RefundableCharge,
@@ -25,10 +26,12 @@ import {
   HAND_CALL_FAILED_CODE,
   REFUND_ANSWER_UNKNOWN_CODE,
   REFUND_IN_FLIGHT_CODE,
+  REFUND_NOT_PAID_CODE,
 } from '../constants/payment-compensation.constants';
 import { REFUNDABLE_CHARGE_TYPES } from '../constants/refundable-charge.constants';
 import { reversalEventSchema } from '../schemas/credit-wallet.schema';
 import { AutomaticRefundState } from '../enums/automatic-refund-state.enum';
+import { isUnanswered } from '../utilities/unanswered-refund.utility';
 import {
   toAutomaticRefundState,
   toResendableAmountMinor,
@@ -183,6 +186,7 @@ export class RefundRepository {
             .map((refund) => refund.amountMinor),
           automaticRefund,
           unansweredAmountMinor: toResendableAmountMinor(row.gateway, row.refunds, staleBefore),
+          unansweredRefundId: row.refunds.find((r) => isUnanswered(r, staleBefore))?.id ?? null,
         },
       ];
     });
@@ -242,6 +246,7 @@ export class RefundRepository {
         failureCode: true,
         refunds: {
           select: {
+            id: true,
             amountMinor: true,
             status: true,
             automatic: true,
@@ -342,36 +347,68 @@ export class RefundRepository {
 
   // Before an automatic Paymob call: one caller wins, and a crash leaves the mark behind.
   async claimAutomaticCall(id: string): Promise<boolean> {
-    const written = await this.prisma.refund.updateMany({
-      where: {
-        id,
-        status: RefundStatus.PENDING,
-        providerRefundId: null,
-        OR: [
-          { failureCode: null },
-          { failureCode: { notIn: [REFUND_ANSWER_UNKNOWN_CODE, REFUND_IN_FLIGHT_CODE] } },
-        ],
-      },
-      data: { failureCode: REFUND_IN_FLIGHT_CODE, nextAttemptAt: null },
-    });
-    return written.count === 1;
+    const work = async (tx: Prisma.TransactionClient): Promise<boolean> => {
+      await this.lockChargeOfRefund(tx, id);
+      const written = await tx.refund.updateMany({
+        where: {
+          id,
+          status: RefundStatus.PENDING,
+          providerRefundId: null,
+          OR: [
+            { failureCode: null },
+            { failureCode: { notIn: [REFUND_ANSWER_UNKNOWN_CODE, REFUND_IN_FLIGHT_CODE] } },
+          ],
+        },
+        data: { failureCode: REFUND_IN_FLIGHT_CODE, nextAttemptAt: null },
+      });
+      return written.count === 1;
+    };
+    return this.prisma.$transaction(work);
   }
 
   // Before asking PayPal again: only an unanswered row, and only one asker.
-  async claimResend(id: string, db: Prisma.TransactionClient = this.prisma): Promise<boolean> {
-    const written = await db.refund.updateMany({
-      where: {
-        id,
-        status: RefundStatus.PENDING,
-        providerRefundId: null,
-        OR: [
-          { failureCode: REFUND_ANSWER_UNKNOWN_CODE },
-          { failureCode: REFUND_IN_FLIGHT_CODE, updatedAt: { lte: this.staleCallBefore() } },
-        ],
-      },
-      data: { failureCode: REFUND_IN_FLIGHT_CODE },
+  async claimResend(id: string, db?: Prisma.TransactionClient): Promise<boolean> {
+    const work = async (tx: Prisma.TransactionClient): Promise<boolean> => {
+      await this.lockChargeOfRefund(tx, id);
+      const written = await tx.refund.updateMany({
+        where: {
+          id,
+          status: RefundStatus.PENDING,
+          providerRefundId: null,
+          OR: [
+            { failureCode: REFUND_ANSWER_UNKNOWN_CODE },
+            { failureCode: REFUND_IN_FLIGHT_CODE, updatedAt: { lte: this.staleCallBefore() } },
+          ],
+        },
+        data: { failureCode: REFUND_IN_FLIGHT_CODE },
+      });
+      return written.count === 1;
+    };
+    return db === undefined ? this.prisma.$transaction(work) : work(db);
+  }
+
+  async findForResolution(id: string, tx: Prisma.TransactionClient): Promise<RefundRecord | null> {
+    // The row is locked too: nothing changes it between this read and the record.
+    await tx.$queryRaw`SELECT "id" FROM "refunds" WHERE "id" = ${id} FOR UPDATE`;
+    return tx.refund.findUnique({ where: { id } });
+  }
+
+  async findWithCharge(
+    id: string,
+  ): Promise<(RefundRecord & { paymentTransaction: PaymentTransaction }) | null> {
+    return this.prisma.refund.findUnique({ where: { id }, include: { paymentTransaction: true } });
+  }
+
+  // Frees the reserved amount. Nothing is reopened or resent by this.
+  async markConfirmedNotRefunded(id: string, tx: Prisma.TransactionClient): Promise<void> {
+    await tx.refund.update({
+      where: { id },
+      data: { status: RefundStatus.FAILED, failureCode: REFUND_NOT_PAID_CODE, nextAttemptAt: null },
     });
-    return written.count === 1;
+  }
+
+  async createResolution(data: NewRefundResolution, tx: Prisma.TransactionClient): Promise<void> {
+    await tx.refundResolution.create({ data });
   }
 
   /** A call older than this cannot still be running. */

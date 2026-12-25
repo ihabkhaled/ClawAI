@@ -4160,6 +4160,16 @@
         },
         {
           "method": "GET",
+          "route": "/admin/billing/refunds/:refundId/gateway-state",
+          "source": "apps/claw-payment-service/src/modules/refunds/controllers/refund.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/admin/billing/refunds/:refundId/resolution",
+          "source": "apps/claw-payment-service/src/modules/refunds/controllers/refund.controller.ts"
+        },
+        {
+          "method": "GET",
           "route": "/admin/billing/refunds/refundable-transactions",
           "source": "apps/claw-payment-service/src/modules/refunds/controllers/refund.controller.ts"
         },
@@ -12467,7 +12477,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6556
+        "value": 6572
       },
       "localeCount": 13,
       "locales": [
@@ -14975,6 +14985,11 @@
           {
             "confidence": "verified",
             "source": "apps/claw-payment-service/prisma/schema.prisma",
+            "value": "RefundResolution"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-payment-service/prisma/schema.prisma",
             "value": "SeedExecution"
           },
           {
@@ -15843,7 +15858,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1588
+        "testFiles": 1589
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -15875,7 +15890,7 @@
       },
       "claw-payment-service": {
         "runner": "vitest",
-        "testFiles": 153
+        "testFiles": 155
       },
       "claw-plugin-service": {
         "runner": "vitest",
@@ -16975,7 +16990,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 74,
-    "endpointCount": 1295,
+    "endpointCount": 1297,
     "envVarCount": 439,
     "eventCount": 200,
     "frontendRouteCount": 230,
@@ -16987,7 +17002,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5659,
+    "totalTestFiles": 5662,
     "workspaceCount": 36
   }
 }

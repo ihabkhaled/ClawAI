@@ -5145,6 +5145,23 @@ export const ja: TranslationDictionary = {
     automaticPending: '自動返金を処理中',
     automaticNeedsAttention: '自動返金に失敗しました。手動で返金してください',
     answerUnknown: '決済ゲートウェイから応答なし',
+    resolveAction: '結果を記録する',
+    resolveTitle: 'この返金がどうなったかを記録',
+    resolveDescription:
+      'まず決済ゲートウェイのダッシュボードを確認してください。確認した内容を記録するだけで、送金は一切行いません。',
+    resolveRefunded: '返金された',
+    resolveNotRefunded: '返金されていない',
+    resolveReference: 'ゲートウェイの返金参照番号',
+    resolveNote: 'メモ（誰が何を確認したか）',
+    resolveConfirm: '保存',
+    resolveInvalid: '結果を選び、メモを入力してください。返金された場合は参照番号も必要です。',
+    resolveSuccess: '記録しました。',
+    gatewayChecking: 'ゲートウェイに照会中...',
+    gatewayRefundShown:
+      'ゲートウェイではこの支払いに返金があります。金額はダッシュボードで確認してください。',
+    gatewayNoRefundShown:
+      'ゲートウェイではこの支払いに返金がありません。念のためダッシュボードを確認してください。',
+    gatewayNotAvailable: 'ゲートウェイに照会できませんでした。ダッシュボードを確認してください。',
     invalidAmount: '残高の範囲内で有効な金額と理由を入力してください。',
     success: '返金がリクエストされました。',
     failed: '払い戻しを行うことができませんでした。',
@@ -5953,6 +5970,8 @@ export const ja: TranslationDictionary = {
         'この返金はここでは確定できません。この支払いを再度返金する前に、決済ゲートウェイのダッシュボードを確認してください。',
       REFUND_IN_PROGRESS:
         'この支払いの別の返金を送信中です。少し待ってからもう一度お試しください。',
+      REFUND_NOT_UNKNOWN: 'この返金はもう応答待ちではありません。ページを再読み込みしてください。',
+      REFUND_REFERENCE_IN_USE: 'その参照番号は別の返金にすでに記録されています。',
       PLAN_CHANGE_INTERVAL_MISMATCH:
         '請求期間の変更（月払いから年払いなど）は、現在の支払い済み期間の終了後にできます。料金は請求されていません。今すぐアップグレードする場合は、現在の請求期間のまま選んでください。',
     },

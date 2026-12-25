@@ -5250,6 +5250,24 @@ export const fr: TranslationDictionary = {
     automaticPending: 'Remboursement automatique en cours',
     automaticNeedsAttention: 'Remboursement automatique échoué : remboursez manuellement',
     answerUnknown: 'Aucune réponse de la passerelle',
+    resolveAction: 'Noter ce qui s’est passé',
+    resolveTitle: 'Noter ce qu’est devenu ce remboursement',
+    resolveDescription:
+      'Consultez d’abord le tableau de bord de la passerelle. Ceci enregistre seulement ce que vous avez constaté ; aucun argent n’est envoyé.',
+    resolveRefunded: 'Il a été remboursé',
+    resolveNotRefunded: 'Il n’a pas été remboursé',
+    resolveReference: 'Référence du remboursement chez la passerelle',
+    resolveNote: 'Note (qui a vérifié quoi)',
+    resolveConfirm: 'Enregistrer',
+    resolveInvalid:
+      'Choisissez ce qui s’est passé, ajoutez une note et, pour un remboursement, sa référence.',
+    resolveSuccess: 'Enregistré.',
+    gatewayChecking: 'Interrogation de la passerelle...',
+    gatewayRefundShown:
+      'La passerelle affiche un remboursement sur ce paiement. Vérifiez le montant dans le tableau de bord.',
+    gatewayNoRefundShown:
+      'La passerelle n’affiche aucun remboursement sur ce paiement. Vérifiez le tableau de bord pour en être sûr.',
+    gatewayNotAvailable: 'La passerelle n’a pas pu être interrogée. Vérifiez le tableau de bord.',
     invalidAmount: 'Saisissez un montant valide dans la limite du solde restant et un motif.',
     success: 'Remboursement demandé.',
     failed: 'Impossible d’émettre le remboursement.',
@@ -6074,6 +6092,8 @@ export const fr: TranslationDictionary = {
         'Ce remboursement ne peut pas être réglé d’ici. Vérifiez le tableau de bord de la passerelle avant de rembourser à nouveau ce paiement.',
       REFUND_IN_PROGRESS:
         'Un autre remboursement de ce paiement est en cours d’envoi. Réessayez dans un instant.',
+      REFUND_NOT_UNKNOWN: 'Ce remboursement n’attend plus de réponse. Rechargez la page.',
+      REFUND_REFERENCE_IN_USE: 'Cette référence est déjà enregistrée sur un autre remboursement.',
       PLAN_CHANGE_INTERVAL_MISMATCH:
         'Vous pourrez changer de période de facturation, par exemple passer du mensuel à l’annuel, à la fin de votre période payée. Rien n’a été débité. Pour changer d’offre maintenant, gardez la période actuelle.',
     },

@@ -5258,6 +5258,24 @@ export const de: TranslationDictionary = {
     automaticPending: 'Automatische Rückerstattung läuft',
     automaticNeedsAttention: 'Automatische Rückerstattung fehlgeschlagen: manuell erstatten',
     answerUnknown: 'Keine Antwort des Zahlungsanbieters',
+    resolveAction: 'Ergebnis erfassen',
+    resolveTitle: 'Erfassen, was aus dieser Rückerstattung wurde',
+    resolveDescription:
+      'Sieh zuerst im Dashboard des Zahlungsanbieters nach. Hier wird nur erfasst, was du gefunden hast; es wird kein Geld gesendet.',
+    resolveRefunded: 'Sie wurde erstattet',
+    resolveNotRefunded: 'Sie wurde nicht erstattet',
+    resolveReference: 'Rückerstattungsreferenz des Anbieters',
+    resolveNote: 'Notiz (wer was geprüft hat)',
+    resolveConfirm: 'Speichern',
+    resolveInvalid:
+      'Wähle, was passiert ist, füge eine Notiz hinzu und bei einer Rückerstattung deren Referenz.',
+    resolveSuccess: 'Erfasst.',
+    gatewayChecking: 'Anbieter wird abgefragt...',
+    gatewayRefundShown:
+      'Der Anbieter zeigt eine Rückerstattung zu dieser Zahlung. Prüfe den Betrag im Dashboard.',
+    gatewayNoRefundShown:
+      'Der Anbieter zeigt keine Rückerstattung zu dieser Zahlung. Zur Sicherheit im Dashboard prüfen.',
+    gatewayNotAvailable: 'Der Anbieter konnte nicht abgefragt werden. Prüfe das Dashboard.',
     invalidAmount: 'Gültigen Betrag innerhalb des Restguthabens und einen Grund eingeben.',
     success: 'Rückerstattung angefordert.',
     failed: 'Rückerstattung konnte nicht ausgelöst werden.',
@@ -6078,6 +6096,10 @@ export const de: TranslationDictionary = {
         'Diese Rückerstattung kann hier nicht geklärt werden. Prüfe das Dashboard des Zahlungsanbieters, bevor du für diese Zahlung erneut erstattest.',
       REFUND_IN_PROGRESS:
         'Für diese Zahlung wird gerade eine andere Rückerstattung gesendet. Versuche es gleich noch einmal.',
+      REFUND_NOT_UNKNOWN:
+        'Diese Rückerstattung wartet nicht mehr auf eine Antwort. Lade die Seite neu.',
+      REFUND_REFERENCE_IN_USE:
+        'Diese Referenz ist bereits bei einer anderen Rückerstattung erfasst.',
       PLAN_CHANGE_INTERVAL_MISMATCH:
         'Den Abrechnungszeitraum, etwa von monatlich auf jährlich, können Sie wechseln, wenn Ihr bezahlter Zeitraum endet. Es wurde nichts berechnet. Für ein Upgrade jetzt behalten Sie den heutigen Abrechnungszeitraum.',
     },

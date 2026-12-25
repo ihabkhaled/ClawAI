@@ -4855,6 +4855,20 @@ export type TranslationDictionary = {
     automaticPending: string;
     automaticNeedsAttention: string;
     answerUnknown: string;
+    resolveAction: string;
+    resolveTitle: string;
+    resolveDescription: string;
+    resolveRefunded: string;
+    resolveNotRefunded: string;
+    resolveReference: string;
+    resolveNote: string;
+    resolveConfirm: string;
+    resolveInvalid: string;
+    resolveSuccess: string;
+    gatewayChecking: string;
+    gatewayRefundShown: string;
+    gatewayNoRefundShown: string;
+    gatewayNotAvailable: string;
     invalidAmount: string;
     success: string;
     failed: string;
@@ -5755,6 +5769,8 @@ export type TranslationDictionary = {
       REFUND_OUTCOME_UNKNOWN: string;
       REFUND_CHECK_GATEWAY_DASHBOARD: string;
       REFUND_IN_PROGRESS: string;
+      REFUND_NOT_UNKNOWN: string;
+      REFUND_REFERENCE_IN_USE: string;
       PLAN_CHANGE_INTERVAL_MISMATCH: string;
     };
     checkout: {

@@ -13,6 +13,9 @@ export const HAND_CALL_FAILED_CODE = 'HAND_CALL_FAILED';
 export const REFUND_ANSWER_UNKNOWN_CODE = 'REFUND_ANSWER_UNKNOWN';
 // Written before the gateway is called. Left there past the settle time, the caller died.
 export const REFUND_IN_FLIGHT_CODE = 'REFUND_CALL_IN_FLIGHT';
+export const REFUND_NOT_PAID_CODE = 'CONFIRMED_NOT_REFUNDED';
+export const REFUND_RESOLUTION_AUDIT_ACTION = 'refund.unanswered.closed';
+export const REFUND_RESOLUTION_AUDIT_SERVICE_NAME = 'claw-payment-service';
 // invariant(provider-limit): PayPal keeps a refund's request id about 45 days; a later resend pays again.
 export const PAYPAL_RESEND_WINDOW_MS = 2_592_000_000;
 // Who reserves a refund the gateway reports and we did not ask for, and why.

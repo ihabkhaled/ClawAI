@@ -341,3 +341,5 @@ sentence and the first three results; Templates edits or switches off a template
 `components/billing/free-credit-notice.tsx` is the one notice, used by `/pricing` (read server side by
 `lib/pricing/credit-notice-api.ts`) and by `/billing` for Free users (`hooks/billing/use-free-credit-notice.ts`).
 When auth-service cannot answer `GET /api/v1/credit/notice`, nothing is shown.
+A refund with no answer from the gateway shows **Record what happened** on its row (`RefundResolutionDialog`): the
+admin records what the gateway dashboard shows. It sends no money.

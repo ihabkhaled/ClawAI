@@ -1,3 +1,4 @@
+import type { GatewayRefundState } from '@/enums/gateway-refund-state.enum';
 import { apiClient } from '@/services/shared/api-client';
 import type {
   AdminRefundableTransaction,
@@ -5,6 +6,7 @@ import type {
   AdminTopupTransactionPage,
   CreateAdminRefundRequest,
 } from '@/types';
+import type { RefundResolutionRequest } from '@/types/refund-resolution.types';
 
 const REFUNDS_BASE = '/admin/billing/refunds';
 
@@ -22,6 +24,17 @@ export const refundsRepository = {
       { page: String(page), limit: String(limit) },
     );
     return response.data;
+  },
+
+  async getGatewayState(refundId: string): Promise<{ state: GatewayRefundState }> {
+    const response = await apiClient.get<{ state: GatewayRefundState }>(
+      `${REFUNDS_BASE}/${refundId}/gateway-state`,
+    );
+    return response.data;
+  },
+
+  async resolve(refundId: string, input: RefundResolutionRequest): Promise<void> {
+    await apiClient.post(`${REFUNDS_BASE}/${refundId}/resolution`, input);
   },
 
   async create(input: CreateAdminRefundRequest): Promise<AdminRefundView> {

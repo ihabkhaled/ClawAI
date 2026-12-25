@@ -35,6 +35,7 @@ export class RefundQueryService {
           capturedAt: charge.capturedAt.toISOString(),
           automaticRefund: charge.automaticRefund,
           unansweredAmountMinor: charge.unansweredAmountMinor,
+          unansweredRefundId: charge.unansweredRefundId,
         },
       ];
     });

@@ -63,6 +63,10 @@ export function resolveBillingErrorMessage(
       return t('billing.errors.REFUND_CHECK_GATEWAY_DASHBOARD');
     case 'REFUND_IN_PROGRESS':
       return t('billing.errors.REFUND_IN_PROGRESS');
+    case 'REFUND_NOT_UNKNOWN':
+      return t('billing.errors.REFUND_NOT_UNKNOWN');
+    case 'REFUND_REFERENCE_IN_USE':
+      return t('billing.errors.REFUND_REFERENCE_IN_USE');
     default:
       return fallback;
   }
