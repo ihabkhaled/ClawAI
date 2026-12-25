@@ -1,6 +1,7 @@
 import type { OversizedFile } from '../types/oversized-file.types';
 import { randomUUID } from 'node:crypto';
 import { DeepResearchFollowUpManager } from './deep-research-follow-up.manager';
+import { textOriginPart } from '../utilities/memory-origin.utility';
 import { wantsFileOfPlatformLink } from '../utilities/platform-file-request.utility';
 import {
   hasGithubRepositoryEvidence,
@@ -1685,6 +1686,7 @@ ${reminder}`;
         // the same statement in its vocabulary, and the composer's standing-vs-
         // topical split depends on knowing it.
         pinned: String(memory.reason) === 'PINNED',
+        ...textOriginPart(memory),
       }));
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : 'Unknown error';

@@ -56,6 +56,7 @@ describe('SaveToContextManager (owner feature 11)', () => {
       content: 'always answer in British English.',
       sourceThreadId: 't1',
       sourceMessageId: 'm1',
+      outsideText: false,
     });
     expect(result).toMatchObject({ kind: 'MEMORY', memoryId: 'mem-1', created: true });
   });

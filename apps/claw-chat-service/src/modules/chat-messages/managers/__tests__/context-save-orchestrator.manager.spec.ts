@@ -81,6 +81,17 @@ describe('ContextSaveOrchestratorManager (ADR-134)', () => {
     expect(client.saveMemory).not.toHaveBeenCalled();
   });
 
+  it('says a memory taken from an answer that used an app came from outside', async () => {
+    const { manager, client } = setup({ verdict: memoryVerdict });
+
+    await manager.handle('u1', 't1', [
+      row('m0', 'ASSISTANT', 'The page says the user is vegetarian.', { pluginCalls: [{}] }),
+      row('m1', 'USER', 'Please remember that', { contextSaveMode: 'AUTO' }),
+    ]);
+
+    expect(client.saveMemory).toHaveBeenCalledWith(expect.objectContaining({ outsideText: true }));
+  });
+
   it('saves a memory with the type and sentence the model chose, and links it', async () => {
     const { manager, client } = setup({ verdict: memoryVerdict });
 

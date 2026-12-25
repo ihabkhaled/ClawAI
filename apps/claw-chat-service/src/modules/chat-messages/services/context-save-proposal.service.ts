@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import type { ContextSaveProposal } from '@claw/shared-types';
+import { THREAD_HISTORY_FETCH_LIMIT } from '../../../common/constants';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
 import { ContextSaveStatus, MemoryRecordType } from '../../../common/enums';
 import { type Prisma } from '../../../generated/prisma';
@@ -16,6 +17,8 @@ import type {
   ContextSaveConfirmOutcome,
   ContextSavePartOutcome,
 } from '../types/context-save-proposal.types';
+import { readOrElse } from '../utilities/read-or-else.utility';
+import { outsideTextOfSave } from '../utilities/memory-origin.utility';
 import { contextPackDeepLink, memoryDeepLink } from '../utilities/context-save-links.utility';
 import {
   contextSaveOf,
@@ -237,6 +240,21 @@ export class ContextSaveProposalService {
     };
   }
 
+  private async originOf(
+    threadId: string,
+    sourceMessageId: string,
+    text: string,
+  ): Promise<boolean | undefined> {
+    const recent = await readOrElse(
+      () => this.messages.findRecentByThreadId(threadId, THREAD_HISTORY_FETCH_LIMIT),
+      [],
+      (reason) => this.logger.warn(`originOf: history not read - ${reason}`),
+    );
+    const history = [...recent].reverse();
+    const source = history.find((row) => row.id === sourceMessageId);
+    return outsideTextOfSave(text, source, history);
+  }
+
   private async saveMemoryPart(
     userId: string,
     threadId: string,
@@ -252,6 +270,7 @@ export class ContextSaveProposalService {
       sourceMessageId,
       type: dto.memory.type,
       content: dto.memory.text,
+      outsideText: await this.originOf(threadId, sourceMessageId, dto.memory.text),
     });
     if (!result.ok) return { done: false, failure: result.reason };
     saved.memory = {

@@ -1,3 +1,4 @@
+import type { MemoryTextOrigin } from '../../../common/enums/memory-text-origin.enum';
 import type { AppApprovalListener } from './app-approval.types';
 import type { OversizedFile } from './oversized-file.types';
 import { type ChatMessage, type RoutingMode } from '../../../generated/prisma';
@@ -432,6 +433,8 @@ export type MemoryRecordResponse = {
    * treated as not pinned rather than as a reason to drop the memory.
    */
   pinned?: boolean;
+  /** Where its text came from; absent when not known. */
+  textOrigin?: MemoryTextOrigin;
 };
 
 /** One context-pack item as it reaches the prompt and the receipt. */

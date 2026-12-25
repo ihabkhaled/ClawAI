@@ -42,6 +42,7 @@ type Stored = { contextSave?: Record<string, unknown>; other?: number };
 function setup(options: {
   record?: Record<string, unknown>;
   owner?: string;
+  historyFails?: boolean;
   memoryOk?: boolean;
   packOk?: boolean;
 }): {
@@ -74,6 +75,12 @@ function setup(options: {
       role: 'ASSISTANT',
       metadata,
     })),
+    findRecentByThreadId: vi.fn().mockImplementation(async () => {
+      if (options.historyFails === true) throw new Error('database away');
+      return [
+        { id: 'u-msg', role: 'USER', content: 'remember that I am vegetarian', metadata: {} },
+      ];
+    }),
     transitionContextSave: transition,
     updateMetadata,
   } as unknown as ChatMessagesRepository;
@@ -111,6 +118,29 @@ function setup(options: {
 }
 
 describe('ContextSaveProposalService.confirm (ADR-168)', () => {
+  it('still saves the memory, with no origin, when the history cannot be read', async () => {
+    const { service, client } = setup({ historyFails: true });
+
+    await service.confirm('u1', 'a-msg', {
+      memory: { type: 'PREFERENCE', text: 'I am vegetarian' },
+      pack: null,
+    });
+
+    expect(client.saveMemory).toHaveBeenCalledTimes(1);
+    expect(client.saveMemory.mock.calls[0]?.[0]?.outsideText).toBeUndefined();
+  });
+
+  it('says a memory in the user’s own words is theirs', async () => {
+    const { service, client } = setup({});
+
+    await service.confirm('u1', 'a-msg', {
+      memory: { type: 'PREFERENCE', text: 'I am vegetarian' },
+      pack: null,
+    });
+
+    expect(client.saveMemory).toHaveBeenCalledWith(expect.objectContaining({ outsideText: false }));
+  });
+
   it('saves the memory and a new pack, writes SAVED and drops the proposal', async () => {
     const { service, stored, client } = setup({});
 

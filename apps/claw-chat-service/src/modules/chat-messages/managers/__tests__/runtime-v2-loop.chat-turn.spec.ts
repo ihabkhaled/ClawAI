@@ -476,6 +476,15 @@ describe('the outside-text marker on a new-engine chat answer', () => {
     ['another chat', { crossThread: { selections: [{ threadId: 't-9' }] } }],
   ];
 
+  it.each([
+    ['OUTSIDE', true],
+    ['OWN', undefined],
+  ])('follows a memory known to be %s', async (textOrigin, expected) => {
+    await expect(marker({ context: { memories: [{ id: 'm-1', textOrigin }] } })).resolves.toBe(
+      expected,
+    );
+  });
+
   it.each(saved)('is not set by %s alone', async (_label, context) => {
     await expect(marker({ context })).resolves.toBeUndefined();
   });
@@ -622,6 +631,16 @@ describe('agent tool records and the outside-text marker', () => {
   ])('marks it with %s among 100 own calls', async (_label, extra) => {
     await expect(marker([...ownWork.slice(0, 100), ...extra, ...ownWork.slice(100)])).resolves.toBe(
       true,
+    );
+  });
+
+  it('keeps the answer and marks it when the records cannot be read', async () => {
+    const harness = setup();
+    harness.messages.findToolRowsByThreadId.mockRejectedValue(new Error('database away'));
+    await harness.run();
+    expect(harness.stored().metadata).toMatchObject({ outsideTextUsed: true });
+    expect(harness.store.terminalize).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'completed' }),
     );
   });
 

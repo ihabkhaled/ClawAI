@@ -9,4 +9,6 @@ export type MessageCompletedEventInput = {
   thread: ChatThread | null;
   messages: ChatMessage[];
   outcomeOverrides?: MessageCompletedOutcomeOverrides;
+  /** Whether the turn held text from outside; absent when that cannot be told. */
+  outsideText?: boolean | undefined;
 };

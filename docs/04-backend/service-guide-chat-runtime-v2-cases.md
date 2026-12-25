@@ -112,8 +112,11 @@ summary, hand-off, SDK image reading) send no flag and are unchanged. Deploy cha
   a tool step. Why: the client keeps the marker and asks before every later change. An agent run's TOOL rows are judged
   by the client's own rule (`toolRowsHoldOutsideText`, over the whole thread): the user's own reads, edits and commands
   do not mark; a web search, pull request thread, MCP server call, other-host command or link does, and so does a row
-  whose origin cannot be told. A file, also a tool's screenshot, still marks. Where a memory's text came from is not
-  stored yet, so a memory, context pack item or other chat does not mark by itself here; storing the origin follows.
+  whose origin cannot be told. A file, also a tool's screenshot, still marks. Of the memories only one
+  stored as coming from outside marks; one of unknown origin, a context pack item or another chat does not mark by
+  itself. What chat sends when a memory is made: after a turn and on a save from a chat it says outside, the user's own,
+  or nothing when that cannot be told (`memory-origin.utility.ts`); a stored marker of normal chat never decides it. A failed read of
+  these records never loses an answer or a save: the origin is left unsaid, and an engine answer is marked.
   Normal chat is unchanged (any TOOL row marks). Runs that are not chat questions are unchanged.
 - **Web search (AUTO).** A question that names a connected app, the user's own work in it, or follows an answer that
   used one is not searched. Unlike chat, a link in such a question is not opened either.

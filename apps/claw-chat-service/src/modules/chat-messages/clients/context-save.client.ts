@@ -38,6 +38,8 @@ export class ContextSaveClient {
     sourceMessageId: string;
     type: string;
     content: string;
+    /** Whether the text came from outside; absent when that cannot be told. */
+    outsideText?: boolean | undefined;
   }): Promise<ContextSaveCallResult<{ id: string; content: string; created: boolean }>> {
     const response = await this.post<SaveMemoryFromChatResponse>(SAVE_MEMORY_FROM_CHAT_PATH, {
       userId: args.userId,
@@ -45,6 +47,7 @@ export class ContextSaveClient {
       content: args.content,
       sourceThreadId: args.threadId,
       sourceMessageId: args.sourceMessageId,
+      ...(args.outsideText === undefined ? {} : { outsideText: args.outsideText }),
     });
     const memory = response.data.memory;
     return response.ok && memory !== undefined

@@ -39,6 +39,7 @@ import { buildPluginMetaPart } from '../utilities/plugin-metadata.utility';
 import { needsPluginLoop, runIdOf } from '../utilities/plugin-refs.utility';
 import { markTainted, outsideTextMetaPart } from '../utilities/plugin-taint.utility';
 import { namesPrivateWork } from '../utilities/private-work.utility';
+import { readOrElse } from '../utilities/read-or-else.utility';
 import { toolRowsHoldOutsideText } from '../utilities/runtime-v2-outside-rows.utility';
 import { readRunCarriers } from '../utilities/runtime-v2-run-carriers.utility';
 import { ChatExecutionManager } from './chat-execution.manager';
@@ -238,13 +239,18 @@ export class RuntimeV2ChatTurnManager {
     response: LlmResponse,
     context: AssembledContext,
   ): Promise<Record<string, unknown>> {
-    const rows = await this.messages.findToolRowsByThreadId(threadId);
+    // A record that cannot be read cannot be told apart from outside text, and the answer is never lost to it.
+    const toolRowsOutside = await readOrElse(
+      async () => toolRowsHoldOutsideText(await this.messages.findToolRowsByThreadId(threadId)),
+      true,
+      (reason) => this.logger.warn(`metadataOf: agent records not read - ${reason}`),
+    );
     return {
       ...buildVendorToolsMetaPart(response),
       ...labToolMetaPart(response, context),
       ...buildPluginMetaPart(response),
       ...buildGenerationMetaPart(response),
-      ...outsideTextMetaPart(context, response, toolRowsHoldOutsideText(rows)),
+      ...outsideTextMetaPart(context, response, toolRowsOutside),
     };
   }
 

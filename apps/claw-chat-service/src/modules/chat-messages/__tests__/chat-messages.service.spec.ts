@@ -2043,6 +2043,32 @@ describe('ChatMessagesService', () => {
       expect(completed).toMatchObject({ userContent: undefined });
     });
 
+    it('keeps the one answer when the agent records cannot be read, and says no origin', async () => {
+      Object.assign(service, { saveToContext: { trySave: vi.fn().mockResolvedValue(null) } });
+      messagesRepo.findRecentByThreadId.mockResolvedValue([mockMessage]);
+      messagesRepo.findToolRowsByThreadId.mockRejectedValueOnce(new Error('database away'));
+      messagesRepo.create.mockResolvedValue({ ...mockMessage, id: 'a-1', role: 'ASSISTANT' });
+      executionManager.execute!.mockResolvedValue({
+        content: 'Paris.',
+        provider: 'GEMINI',
+        model: 'gemini-2.5-flash',
+        latencyMs: 5,
+        usedFallback: false,
+      });
+      vi.mocked(messagesRepo.create).mockClear();
+      vi.mocked(rabbitMQ.publish)?.mockClear();
+
+      await service.handleMessageRouted(payload);
+
+      expect(messagesRepo.create).toHaveBeenCalledTimes(1);
+      const [, completed] =
+        (vi.mocked(rabbitMQ.publish)?.mock.calls ?? []).find(
+          ([pattern]) => pattern === EventPattern.MESSAGE_COMPLETED,
+        ) ?? [];
+      expect(completed).toMatchObject({ messageId: expect.any(String) });
+      expect(completed).not.toHaveProperty('outsideText');
+    });
+
     it('stores the sources exactly as the prompt numbered them, for inline [n] links', async () => {
       Object.assign(service, { saveToContext: { trySave: vi.fn().mockResolvedValue(null) } });
       messagesRepo.findRecentByThreadId.mockResolvedValue([

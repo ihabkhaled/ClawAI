@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { HttpStatus, Inject, Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
 
+import { readOrElse } from '../utilities/read-or-else.utility';
+import { toolRowsHoldOutsideText } from '../utilities/runtime-v2-outside-rows.utility';
 import { estimateTokensFromText } from '../utilities/token-estimator.utility';
 import {
   classifyImageIntent,
@@ -346,6 +348,7 @@ import { buildSearchSnippet } from '../utilities/search-snippet.utility';
 import { pickedModelSubstitutesField } from '../utilities/picked-model-fallback.utility';
 import { pickedModelPart } from '../utilities/video-director-model.utility';
 import { MediaKind } from '../enums/media-kind.enum';
+import { outsideTextOfTurn } from '../utilities/memory-origin.utility';
 import { linkMedia } from '../utilities/media-gateway.utility';
 import {
   buildToolMetaPart,
@@ -3574,12 +3577,19 @@ export class ChatMessagesService implements OnModuleInit {
       llmResponse.model,
     );
     this.logAssistantResponse(originalPayload, llmResponse);
+    const outsideText = await this.memoryOriginOf(
+      originalPayload.threadId,
+      answer.context,
+      llmResponse,
+    );
     this.publishMessageCompleted(
       originalPayload,
       assistantMessage,
       llmResponse,
       thread,
       turn.chronologicalMessages,
+      undefined,
+      outsideText,
     );
   }
 
@@ -4617,6 +4627,22 @@ export class ChatMessagesService implements OnModuleInit {
     });
   }
 
+  /** What is said about the answer's text for a memory made from it. It is stored and shown by now. */
+  private memoryOriginOf(
+    threadId: string,
+    context: AssembledContext,
+    response: LlmResponse,
+  ): Promise<boolean | undefined> {
+    return readOrElse(
+      async () => {
+        const rows = await this.chatMessagesRepository.findToolRowsByThreadId(threadId);
+        return outsideTextOfTurn(context, response, toolRowsHoldOutsideText(rows));
+      },
+      undefined,
+      (reason) => this.logger.warn(`memoryOriginOf: not told - ${reason}`),
+    );
+  }
+
   private publishMessageCompleted(
     payload: MessageRoutedData,
     assistantMessage: ChatMessage,
@@ -4624,6 +4650,7 @@ export class ChatMessagesService implements OnModuleInit {
     thread: ChatThread | null,
     messages: ChatMessage[],
     outcomeOverrides?: MessageCompletedOutcomeOverrides,
+    outsideText?: boolean,
   ): void {
     void this.rabbitMQService.publish(
       EventPattern.MESSAGE_COMPLETED,
@@ -4634,6 +4661,7 @@ export class ChatMessagesService implements OnModuleInit {
         thread,
         messages,
         outcomeOverrides,
+        outsideText,
       }),
     );
     // Token deduction is NOT done here. It happens universally at the

@@ -22,6 +22,7 @@ export function buildMessageCompletedEvent(
   args: MessageCompletedEventInput,
 ): Record<string, unknown> {
   const { payload, assistantMessage, llmResponse, thread, messages, outcomeOverrides } = args;
+  const { outsideText } = args;
   const lastUserMsg = [...messages].reverse().find((m) => m.role === 'USER');
   return {
     messageId: payload.messageId,
@@ -39,6 +40,8 @@ export function buildMessageCompletedEvent(
     routingMode: payload.routingMode as RoutingMode,
     detectedCategory: payload.detectedCategory,
     ...buildPublishContentPart(payload, assistantMessage, lastUserMsg),
+    // memory-service stores it as the origin of a memory it learns from this turn.
+    ...(outsideText === undefined ? {} : { outsideText }),
     timestamp: new Date().toISOString(),
     ...buildPublishOutcomePart(outcomeOverrides, llmResponse),
     ...buildPublishTokenPart(llmResponse),

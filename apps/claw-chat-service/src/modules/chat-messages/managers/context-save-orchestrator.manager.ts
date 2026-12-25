@@ -16,6 +16,7 @@ import type {
   ContextSaveDecision,
   ContextSaveRecord,
 } from '../types/context-save.types';
+import { outsideTextOfSave } from '../utilities/memory-origin.utility';
 import { contextPackDeepLink, memoryDeepLink } from '../utilities/context-save-links.utility';
 import { previewOf, savedPackName } from '../utilities/save-confirmation.utility';
 import {
@@ -131,6 +132,7 @@ export class ContextSaveOrchestratorManager {
     const record = await this.execute({
       userId,
       threadId,
+      messages,
       lastUser,
       previousText,
       packs,
@@ -190,6 +192,7 @@ export class ContextSaveOrchestratorManager {
   private async execute(args: {
     userId: string;
     threadId: string;
+    messages: readonly ChatMessage[];
     lastUser: ChatMessage;
     previousText: string;
     packs: ChatPackOptionResponse[];
@@ -205,6 +208,7 @@ export class ContextSaveOrchestratorManager {
         args.lastUser.id,
         memory.type,
         memory.text,
+        outsideTextOfSave(memory.text, args.lastUser, args.messages),
       );
     }
     const pack = args.verdict.contextPack ?? null;
@@ -230,6 +234,7 @@ export class ContextSaveOrchestratorManager {
     sourceMessageId: string,
     type: MemoryRecordType,
     text: string,
+    outsideText: boolean | undefined,
   ): Promise<void> {
     const result = await this.client.saveMemory({
       userId,
@@ -237,6 +242,7 @@ export class ContextSaveOrchestratorManager {
       sourceMessageId,
       type,
       content: text,
+      outsideText,
     });
     if (!result.ok) {
       record.memoryFailure = result.reason;

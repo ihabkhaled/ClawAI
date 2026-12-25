@@ -9,11 +9,22 @@ import { MessageSaveToContextService } from '../message-save-to-context.service'
 
 type ClientMocks = Record<'saveMemory' | 'createPack' | 'addToPack', Mock>;
 
-function setup(options: { content?: string; owner?: string; found?: boolean; fail?: boolean }): {
+function setup(options: {
+  content?: string;
+  owner?: string;
+  found?: boolean;
+  fail?: boolean;
+  metadata?: object;
+  historyFails?: boolean;
+}): {
   service: MessageSaveToContextService;
   client: ClientMocks;
 } {
   const messages = {
+    findRecentByThreadId:
+      options.historyFails === true
+        ? vi.fn().mockRejectedValue(new Error('database away'))
+        : vi.fn().mockResolvedValue([]),
     findById: vi.fn().mockResolvedValue(
       options.found === false
         ? null
@@ -22,6 +33,7 @@ function setup(options: { content?: string; owner?: string; found?: boolean; fai
             threadId: 't1',
             role: 'ASSISTANT',
             content: options.content ?? '# ClawAI\nEvery AI, one workspace.',
+            metadata: options.metadata ?? {},
           },
     ),
   } as unknown as ChatMessagesRepository;
@@ -59,6 +71,27 @@ function setup(options: { content?: string; owner?: string; found?: boolean; fai
 }
 
 describe('MessageSaveToContextService', () => {
+  it('still saves the memory when the history cannot be read', async () => {
+    const { service, client } = setup({ historyFails: true });
+
+    const record = await service.save('u1', 'a-msg', { target: SaveIntentTarget.MEMORY });
+
+    expect(record).toMatchObject({ status: ContextSaveStatus.SAVED });
+    expect(client.saveMemory).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [{ citations: [{}] }, true],
+    [{}, undefined],
+  ])('sends the origin of an answer saved as memory (%o)', async (metadata, outsideText) => {
+    const { service, client } = setup({ metadata });
+
+    await service.save('u1', 'a-msg', { target: SaveIntentTarget.MEMORY });
+
+    expect(client.saveMemory.mock.calls[0]?.[0]).toMatchObject({ sourceMessageId: 'a-msg' });
+    expect(client.saveMemory.mock.calls[0]?.[0]?.outsideText).toBe(outsideText);
+  });
+
   it('creates a new pack named from the heading, keyed on the message id', async () => {
     const { service, client } = setup({});
 

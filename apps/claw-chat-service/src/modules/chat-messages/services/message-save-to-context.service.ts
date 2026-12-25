@@ -1,8 +1,10 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { SaveIntentTarget } from '@claw/shared-utilities';
+import { THREAD_HISTORY_FETCH_LIMIT } from '../../../common/constants';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
 import { ContextSaveStatus, MemoryRecordType } from '../../../common/enums';
 import { ChatThreadsRepository } from '../../chat-threads/repositories/chat-threads.repository';
+import type { ChatMessage } from '../../../generated/prisma';
 import { ContextSaveClient } from '../clients/context-save.client';
 import {
   CONTEXT_SAVE_FAILURE_ERRORS,
@@ -12,6 +14,8 @@ import type { SaveMessageToContextDto } from '../dto/save-message-to-context.dto
 import { ChatMessagesRepository } from '../repositories/chat-messages.repository';
 import type { ContextSaveRecord } from '../types/context-save.types';
 import type { SaveFailureReason } from '../types/save-to-context.types';
+import { readOrElse } from '../utilities/read-or-else.utility';
+import { outsideTextOfSave } from '../utilities/memory-origin.utility';
 import { contextPackDeepLink, memoryDeepLink } from '../utilities/context-save-links.utility';
 import { previewOf, savedPackName } from '../utilities/save-confirmation.utility';
 
@@ -61,22 +65,28 @@ export class MessageSaveToContextService {
       `save: message=${messageId} target=${dto.target} pack=${dto.packId ?? 'new'} chars=${String(content.length)}`,
     );
     return dto.target === SaveIntentTarget.MEMORY
-      ? this.saveMemory(userId, message.threadId, messageId, content)
+      ? this.saveMemory(userId, message, content)
       : this.savePack(userId, messageId, content, dto.packId);
   }
 
   private async saveMemory(
     userId: string,
-    threadId: string,
-    messageId: string,
+    message: ChatMessage,
     content: string,
   ): Promise<ContextSaveRecord> {
+    const { id: messageId, threadId } = message;
+    const recent = await readOrElse(
+      () => this.messages.findRecentByThreadId(threadId, THREAD_HISTORY_FETCH_LIMIT),
+      [],
+      (reason) => this.logger.warn(`saveMemory: history not read - ${reason}`),
+    );
     const result = await this.client.saveMemory({
       userId,
       threadId,
       sourceMessageId: messageId,
       type: MemoryRecordType.SUMMARY,
       content,
+      outsideText: outsideTextOfSave(content, message, [...recent].reverse()),
     });
     if (!result.ok) throw this.failure(result.reason);
     return {
@@ -118,7 +128,10 @@ export class MessageSaveToContextService {
   }
 
   private failure(reason: SaveFailureReason): BusinessException {
-    const error = CONTEXT_SAVE_FAILURE_ERRORS[reason];
+    const error = Reflect.get(
+      CONTEXT_SAVE_FAILURE_ERRORS,
+      reason,
+    ) as (typeof CONTEXT_SAVE_FAILURE_ERRORS)[SaveFailureReason];
     return new BusinessException('The message could not be saved', error.code, error.status);
   }
 }

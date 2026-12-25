@@ -1,3 +1,4 @@
+import { MemoryTextOrigin } from '../../../common/enums/memory-text-origin.enum';
 import {
   DEEP_RESEARCH_METADATA_KEY,
   DEEP_RESEARCH_SUMMARY_MESSAGE_TYPE,
@@ -100,8 +101,8 @@ export function taintedByResponse(response: LlmResponse): boolean {
  * The marker for one stored chat answer on the agent engine, which the client keeps: the turn started with text the
  * user did not write (files, links, search, apps, an earlier such answer), or the answer's own tools brought some.
  * An agent run's TOOL rows are judged by the client's rule (`toolRowsHoldOutsideText`, over the whole thread), so the
- * user's own reads, edits and commands do not mark. A memory's origin is not stored yet, so memories, context pack
- * items and other chats do not mark by themselves. Empty for a clean answer.
+ * user's own reads, edits and commands do not mark. Of the memories only one stored as `OUTSIDE` marks; one of
+ * unknown origin, a context pack item or another chat does not mark by itself. Empty for a clean answer.
  */
 export function outsideTextMetaPart(
   context: AssembledContext,
@@ -111,7 +112,10 @@ export function outsideTextMetaPart(
   const judged: AssembledContext = {
     ...context,
     threadMessages: (context.threadMessages ?? []).filter((message) => message.role !== 'TOOL'),
-    memories: [],
+    // Only a memory known to come from outside counts: unknown stays unknown.
+    memories: (context.memories ?? []).filter(
+      (memory) => memory.textOrigin === MemoryTextOrigin.OUTSIDE,
+    ),
     contextPackItems: [],
     crossThread: { ...context.crossThread, selections: [] },
   };

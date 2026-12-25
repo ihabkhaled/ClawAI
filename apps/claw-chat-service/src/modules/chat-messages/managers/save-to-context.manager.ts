@@ -8,6 +8,7 @@ import type { ChatMessage } from '../../../generated/prisma';
 import { ContextSaveClient } from '../clients/context-save.client';
 import type { SaveToContextOutcome } from '../types/save-to-context.types';
 import { previewOf, savedPackName } from '../utilities/save-confirmation.utility';
+import { outsideTextOfSave } from '../utilities/memory-origin.utility';
 import { previousMessageText } from '../utilities/save-intent.utility';
 
 /**
@@ -46,7 +47,14 @@ export class SaveToContextManager {
     );
     return intent.target === SaveIntentTarget.CONTEXT_PACK
       ? this.savePack(userId, lastUser.id, content)
-      : this.saveMemory(userId, threadId, lastUser.id, intent.memoryType, content);
+      : this.saveMemory(
+          userId,
+          threadId,
+          lastUser.id,
+          intent.memoryType,
+          content,
+          outsideTextOfSave(content, lastUser, messages),
+        );
   }
 
   private async saveMemory(
@@ -55,6 +63,7 @@ export class SaveToContextManager {
     messageId: string,
     memoryType: SaveIntentMemoryType,
     content: string,
+    outsideText: boolean | undefined,
   ): Promise<SaveToContextOutcome> {
     const result = await this.client.saveMemory({
       userId,
@@ -62,6 +71,7 @@ export class SaveToContextManager {
       sourceMessageId: messageId,
       type: memoryType,
       content,
+      outsideText,
     });
     return result.ok
       ? {
