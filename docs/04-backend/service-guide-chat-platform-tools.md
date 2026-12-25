@@ -95,6 +95,17 @@ Jira and the rest) does in chat. Code: `apps/claw-chat-service/src/modules/chat-
   counts as connected and the rule does not apply. An app whose name is an everyday word (Make, Monday, Lucid) keeps `AUTO` research off for a user who connected it whenever that word is used. A project named only
   by its own name is not recognised.
 
+## A named tool of an attached app keeps the turn (2026-12-25)
+
+- **Before:** with an app attached, "use create_diagram and give me the edit link" or "use transformation_builder on
+  `<address>`" went to the file maker, which answered about a file ("Which file should I use?") and called no tool.
+- **After:** when the message holds the identifier of a tool of an attached app, the file step steps aside and the app's
+  tools get the turn (`file-turn/utilities/named-app-tool.utility.ts`). A hyphen counts as an underscore.
+- **Why it is narrow:** only names with an underscore count ("validate" and "search" are everyday words), a word with a
+  file extension is a file, and a message whose words ask for a document ("a PDF about create_diagram") still makes
+  it. plugin-service is asked only when an app is attached and such a word is there; if it does not answer, file work
+  goes on as before.
+
 ## How to check
 
 - Specs: `plugin-tool-loop.failed-calls`, `lab-plugin-card-stop.chokepoint`, `research-orchestrator.manager`, `platform-app-names`, `plugin-tool-loop.platform-truth`, `platform-turn-model-pick`, `connected-app-auto-research`,

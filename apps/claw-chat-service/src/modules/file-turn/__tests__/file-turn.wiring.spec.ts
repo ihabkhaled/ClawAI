@@ -52,7 +52,11 @@ describe('the file turn is wired into the chat module', () => {
     LinkFileTurnManager,
     AttachmentInfoClient,
   ])('%o and everything it needs is a provider', (target) => {
-    const providers = new Set([...listed('providers'), ...ELSEWHERE]);
+    // A port is listed as `{ provide, useClass }`: what can be injected is its token.
+    const tokens = listed('providers').map((entry) =>
+      typeof entry === 'object' && entry !== null ? Reflect.get(entry, 'provide') : entry,
+    );
+    const providers = new Set([...tokens, ...ELSEWHERE]);
 
     expect(providers.has(target)).toBe(true);
     for (const need of needs(target)) {

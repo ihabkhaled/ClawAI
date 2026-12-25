@@ -5,7 +5,8 @@ When to use it: the platform-connections work (connect GitHub, Google, Slack and
 way back. It sits on top of [runbook-platform-app-setup](runbook-platform-app-setup.md) (what an app is and the per-vendor
 console steps) and [runbook-plugin-admin](runbook-plugin-admin.md) (curation, audit).
 
-**Honest state.** Nothing here has been run against production or a real vendor. The deploy facts were read from
+**Honest state.** GitHub, Atlassian, draw.io, ImageKit developer tools, Squarespace and Structurizr were proven in
+chat on claw-ai.co (section 10); no other vendor has been. The deploy facts were read from
 `scripts/deploy-prod.sh`, `scripts/docker-entrypoint.prod.sh`, `scripts/prod-required-env.manifest` and the code on the branch.
 Vendor screens change: read each vendor's own current page the first time. The public marketing page ships dark
 (`PLATFORM_CONNECTIONS_PUBLIC_PAGE_LAUNCHED = false`, [launch gate test](../../apps/claw-frontend/src/app/__tests__/platform-connections-launch-gate.test.ts)):

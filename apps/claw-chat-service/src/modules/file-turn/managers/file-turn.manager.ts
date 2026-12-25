@@ -25,6 +25,7 @@ import {
   askedForAPassword,
   lastArchiveResult,
 } from '../../chat-messages/utilities/archive-turn.utility';
+import { PluginInvokePort } from '../../chat-messages/clients/plugin-invoke.port';
 import { fileSlotOf } from '../../chat-messages/utilities/file-allowance.utility';
 import { PlatformFirstManager } from '../../chat-messages/managers/platform-first.manager';
 import { bringsItsOwnSource } from '../../chat-messages/utilities/link-file-source.utility';
@@ -72,6 +73,7 @@ import {
 } from '../utilities/file-turn-reply.utility';
 import { openDelete, pendingOf } from '../utilities/file-turn-state.utility';
 import { withSamePassword } from '../utilities/known-password.utility';
+import { namesAttachedAppTool } from '../utilities/named-app-tool.utility';
 import { packingFormats, withWholeUnpacking } from '../utilities/packed-again.utility';
 import { askedPasswordOp, saysMoreThanAPassword } from '../utilities/password-answer.utility';
 import { earlierPaste, pastedText } from '../utilities/pasted-material.utility';
@@ -98,6 +100,7 @@ export class FileTurnManager {
     private readonly library: FileLibraryManager,
     @Optional() private readonly tunables?: CachedSettingsReader,
     @Optional() private readonly platformFirst?: PlatformFirstManager,
+    @Optional() private readonly plugins?: PluginInvokePort,
   ) {}
 
   /**
@@ -127,11 +130,11 @@ export class FileTurnManager {
       return answered;
     }
     const intent = request.turnIntent?.file;
+    if (await this.belongsToAnApp(request, intent)) {
+      return { kind: FileTurnOutcomeKind.NONE, fileIds: [], platformFirst: true };
+    }
     if (intent === undefined) {
       return this.withoutReading(request);
-    }
-    if ((await this.platformFirst?.stepsAside(request, intent)) === true) {
-      return { kind: FileTurnOutcomeKind.NONE, fileIds: [], platformFirst: true };
     }
     if (
       askedForAPassword(lastArchiveResult(request.messages)) &&
@@ -153,6 +156,16 @@ export class FileTurnManager {
       `handle: thread=${request.threadId} action=${intent.action} formats=${intent.outputFormats.join(',')} sources=${intent.sources.join(',')}`,
     );
     return this.act(request, turn);
+  }
+
+  /** A tool of an attached app named by the user, or file work that is a connected platform's job. */
+  private async belongsToAnApp(
+    request: FileTurnRequest,
+    intent: FileIntent | undefined,
+  ): Promise<boolean> {
+    return (await namesAttachedAppTool(this.plugins, request))
+      ? true
+      : intent !== undefined && (await this.platformFirst?.stepsAside(request, intent)) === true;
   }
 
   /** "and lock this one with ..." after "what is its password?": other work, not the answer. */

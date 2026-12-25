@@ -9,6 +9,7 @@ import {
 import { type Mock, vi } from 'vitest';
 
 import { type ChatMessage, MessageRole } from '../../../../generated/prisma';
+import type { PluginInvokePort } from '../../../chat-messages/clients/plugin-invoke.port';
 import { ArchiveTurnManager } from '../../../chat-messages/managers/archive-turn.manager';
 import { LinkFileTurnManager } from '../../../chat-messages/managers/link-file-turn.manager';
 import type { PlatformFirstManager } from '../../../chat-messages/managers/platform-first.manager';
@@ -71,6 +72,8 @@ export type HarnessOptions = {
   jobs?: FileTransformResult[][];
   /** The step that hands a turn to a connected platform; absent when no platform is wired. */
   platformFirst?: PlatformFirstManager;
+  /** The plugin-service port, for what the tools of an attached app are called. */
+  plugins?: PluginInvokePort;
 };
 
 export function file(id: string, filename: string): FileLibraryItem {
@@ -324,6 +327,7 @@ export function buildHarness(
     fileLibrary,
     undefined,
     options.platformFirst,
+    options.plugins,
   );
 
   const say = (role: MessageRole, content: string, metadata: object | null = null): ChatMessage => {
