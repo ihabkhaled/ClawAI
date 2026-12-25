@@ -893,6 +893,35 @@ enum PlanFeatureWindow {
   BILLING_PERIOD
 }
 
+enum PriceChangeNoticeStatus {
+  SENDING
+  SENT
+  FAILED
+}
+
+// One price change email per user and price version (and per term and amount, so publishing the same price
+// again sends nothing). The row is written BEFORE the send; it holds no address and no text.
+model PriceChangeNotice {
+  id                String                  @id @default(cuid())
+  userId            String                  @map("user_id")
+  assignmentId      String                  @map("assignment_id")
+  newPriceVersionId String                  @map("new_price_version_id")
+  oldPriceVersionId String                  @map("old_price_version_id")
+  oldAmountMinor    Int                     @map("old_amount_minor")
+  newAmountMinor    Int                     @map("new_amount_minor")
+  currency          String
+  periodEnd         DateTime                @map("period_end")
+  status            PriceChangeNoticeStatus @default(SENDING)
+  attempts          Int                     @default(1)
+  failureCode       String?                 @map("failure_code")
+  sentAt            DateTime?               @map("sent_at")
+  createdAt         DateTime                @default(now()) @map("created_at")
+
+  @@unique([userId, newPriceVersionId])
+  @@unique([userId, periodEnd, newAmountMinor])
+  @@map("price_change_notices")
+}
+
 enum EntitlementGrantType {
   PAID_SUBSCRIPTION
   ADMIN_GRANT

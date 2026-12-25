@@ -1,7 +1,11 @@
 import { vi } from 'vitest';
 import nodemailer from 'nodemailer';
 
-import { buildSmtpTransportOptions, createSmtpEmailTransport } from '../smtp-email.utility';
+import {
+  buildSmtpTransportOptions,
+  createSmtpEmailTransport,
+  isSmtpReachable,
+} from '../smtp-email.utility';
 
 vi.mock('nodemailer', () => ({
   __esModule: true,
@@ -40,6 +44,14 @@ describe('SMTP email utility', () => {
       secure: true,
       requireTLS: false,
     });
+  });
+
+  it('says whether the server answers and takes the login, without sending', async () => {
+    const verify = vi.fn().mockResolvedValueOnce(true).mockRejectedValueOnce(new Error('refused'));
+    vi.mocked(nodemailer.createTransport).mockReturnValue({ verify } as never);
+
+    expect(await isSmtpReachable(smtp)).toBe(true);
+    expect(await isSmtpReachable(smtp)).toBe(false);
   });
 
   it('sends an in-memory PDF attachment with a stable message id', async () => {

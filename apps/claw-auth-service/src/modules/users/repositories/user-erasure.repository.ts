@@ -28,6 +28,7 @@ export class UserErasureRepository {
     await transaction.entitlementInboxEvent.deleteMany({ where: { userId } });
     await transaction.creditFreeAllowanceUsage.deleteMany({ where: { userId } });
     await transaction.planRetirementMigration.deleteMany({ where: { userId } });
+    await transaction.priceChangeNotice.deleteMany({ where: { userId } });
 
     await transaction.weightedUsageRecord.updateMany({
       where: { userId },

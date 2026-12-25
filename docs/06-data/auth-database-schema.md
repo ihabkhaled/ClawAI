@@ -359,3 +359,12 @@ No foreign key reaches these tables, so `UserErasureRepository` handles them: `t
 `unbilled_thinking_records`, `user_credit_wallets`, `credit_ledger_entries` (user and actor), `session_admin_audit`,
 `banned_device_marks` are kept with `user_id` replaced by `deleted:<random uuid>`. Everything with a cascading foreign key to
 `users` is deleted with the user.
+
+## price_change_notices (2026-12-25)
+
+Migration `20261225060000_price_change_notices`, additive. One row per price change email: `user_id`,
+`assignment_id`, `old_price_version_id`, `new_price_version_id`, both amounts in minor units, `currency`,
+`period_end`, `status` (`SENDING`, `SENT`, `FAILED`), `attempts`, `failure_code`, `sent_at`, `created_at`.
+No address and no text. Unique (`user_id`, `new_price_version_id`) and (`user_id`, `period_end`,
+`new_amount_minor`). No foreign key, so account deletion removes the rows (`UserErasureRepository`).
+Rollback: an older auth image ignores the table.

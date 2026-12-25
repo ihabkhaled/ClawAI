@@ -149,3 +149,6 @@ temp folder that holds bytes of a user: a `finally` does not run in a killed pro
   answer must still be JSON.
 - `connector-presets`: OpenRouter is asked for `?output_modalities=all`. Without it the list holds text models only.
   connector-service gives each media model its own kind and keeps it hidden until an admin shows it.
+
+`isSmtpReachable` (email): asks whether the mail server answers and takes the login, so a batch sender claims nobody
+while it is down.

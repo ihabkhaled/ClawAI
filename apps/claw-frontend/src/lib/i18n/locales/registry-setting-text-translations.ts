@@ -2,6 +2,7 @@ import { CONVERT_AUDIO_SETTING_TEXT } from '@/lib/i18n/locales/convert-audio-tra
 import { AGENT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/agent';
 import { AUTH_ABUSE_ACCOUNTS_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-abuse-accounts';
 import { AUTH_FILE_QUOTA_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-file-quota';
+import { AUTH_PRICE_NOTICE_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-price-notice';
 import { AUTH_SESSIONS_CREDIT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-sessions-credit';
 import { CHAT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat';
 import { CHAT_DEEP_RESEARCH_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat-deep-research';
@@ -77,6 +78,7 @@ export const REGISTRY_SETTING_TEXT: RegistrySettingTextDictionary = {
   ...RESEARCH_HEADLESS_SETTING_TEXT,
   ...CONVERT_AUDIO_SETTING_TEXT,
   ...AUTH_FILE_QUOTA_SETTING_TEXT,
+  ...AUTH_PRICE_NOTICE_SETTING_TEXT,
   ...CONVERT_WORKER_SETTING_TEXT,
   ...CONVERT_VIDEO_SETTING_TEXT,
   ...CONVERT_COMPOSE_SETTING_TEXT,

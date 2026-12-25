@@ -1750,3 +1750,33 @@ The pricing page reads it server side and the Free user billing page from the br
 `GET /internal/users/:id/entitlements?creditPays=true` answers an ended trial when charging is on and bought credit is
 left; without the flag it still refuses. At the credit reserve every metered call of an ended trial is held on bought
 credit only, and a call with no published price is refused. With charging off the reserve treats it like any account. A caller sends the flag only when it reserves every paid step.
+
+## Price change email (2026-12-25)
+
+Module `src/modules/price-change-notice/`. It tells a paying user, before the term ends, that the next term costs
+more. It never charges anybody: no renewal is automatic. Off by default.
+
+- **Job.** Hourly, one replica (Redis lock). It does nothing while the setting is off or mail is not configured.
+- **Who gets it.** An ACTIVE `PAID_SUBSCRIPTION` assignment with a payment-service subscription id, ending inside the
+  window, on a plan still on sale, for an active account that is not banned, whose price for the same term rose after
+  the one paid. A grant, a promotion, a migration, a free plan and a trial pay nothing and get nothing.
+- **The term.** Asked from payment-service at send time (`GET /internal/payments/subscriptions/:id/status`): the
+  length bought, the paid end (`currentPeriodEnd`, without grace; the date in the mail) and whether it was cancelled.
+  Cancelled, or still collected by a gateway, gets no mail; resumed before the date is due again. No answer means no
+  mail now.
+- **Once.** A row in `price_change_notices` is written before the send. A run that dies between the two leaves
+  `SENDING`, never retried: that person gets no mail rather than two. A refused send is retried.
+- **Mail server down.** The run first asks whether the server answers and takes the login; if not, nobody is claimed
+  and no attempt is used. A send that fails with the server gone stops the run.
+- **Admin read.** `GET /api/v1/admin/plans/price-change-notice/status` (ADMIN and `ADMIN_PLANS_MANAGE`) answers
+  `{ enabled, mailConfigured, daysBeforeEnd, recipients }`. It claims and sends nothing and works while off.
+  `recipients: 0` is a normal answer. It also reads 0 when payment-service cannot be reached.
+
+| Setting (`auth.billing.priceChangeNotice.`) | Default | Range     |
+| ------------------------------------------- | ------- | --------- |
+| `enabled`                                   | off     | on, off   |
+| `daysBeforeEnd`                             | 14      | 1 to 60   |
+| `batchSize`                                 | 200     | 1 to 2000 |
+| `maxAttempts`                               | 3       | 1 to 10   |
+
+Runbook: [runbook-price-change-notice.md](../11-runbooks/runbook-price-change-notice.md).

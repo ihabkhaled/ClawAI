@@ -36,6 +36,7 @@ import { GrafanaAccessModule } from '../modules/grafana-access/grafana-access.mo
 import { UsageAttributionModule } from '../modules/usage-attribution/usage-attribution.module';
 import { TunableSettingsModule } from '../modules/tunable-settings/tunable-settings.module';
 import { DeepResearchAllowanceModule } from '../modules/deep-research-allowance/deep-research-allowance.module';
+import { PriceChangeNoticeModule } from '../modules/price-change-notice/price-change-notice.module';
 
 @Module({
   imports: [
@@ -109,6 +110,7 @@ import { DeepResearchAllowanceModule } from '../modules/deep-research-allowance/
     UsageAttributionModule,
     TunableSettingsModule,
     DeepResearchAllowanceModule,
+    PriceChangeNoticeModule,
     ThrottlerModule.forRoot(
       buildThrottlerOptions({
         ttl: Number(process.env['THROTTLE_TTL'] ?? 60000),

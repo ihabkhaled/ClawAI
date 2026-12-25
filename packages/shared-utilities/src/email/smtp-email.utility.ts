@@ -29,6 +29,16 @@ export function buildSmtpTransportOptions(config: SmtpConfig): {
   };
 }
 
+/** Whether the server can be reached and accepts the login. Sends nothing. */
+export async function isSmtpReachable(config: SmtpConfig): Promise<boolean> {
+  try {
+    await nodemailer.createTransport(buildSmtpTransportOptions(config)).verify();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function createSmtpEmailTransport(config: SmtpConfig): EmailTransport {
   const transporter = nodemailer.createTransport(buildSmtpTransportOptions(config));
   return {

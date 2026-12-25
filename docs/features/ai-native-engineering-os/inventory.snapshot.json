@@ -968,6 +968,11 @@
           "source": "apps/claw-auth-service/src/modules/plans/controllers/plans.controller.ts"
         },
         {
+          "method": "GET",
+          "route": "/admin/plans/price-change-notice/status",
+          "source": "apps/claw-auth-service/src/modules/price-change-notice/controllers/price-change-notice.controller.ts"
+        },
+        {
           "method": "POST",
           "route": "/admin/plans/reorder",
           "source": "apps/claw-auth-service/src/modules/plans/controllers/plans.controller.ts"
@@ -13951,6 +13956,11 @@
           {
             "confidence": "verified",
             "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "value": "PriceChangeNotice"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-auth-service/prisma/schema.prisma",
             "value": "PushSubscription"
           },
           {
@@ -15800,7 +15810,7 @@
       },
       "claw-auth-service": {
         "runner": "vitest",
-        "testFiles": 387
+        "testFiles": 394
       },
       "claw-chat-service": {
         "runner": "vitest",
@@ -16960,7 +16970,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 74,
-    "endpointCount": 1293,
+    "endpointCount": 1294,
     "envVarCount": 439,
     "eventCount": 200,
     "frontendRouteCount": 230,
@@ -16972,7 +16982,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5628,
+    "totalTestFiles": 5635,
     "workspaceCount": 36
   }
 }

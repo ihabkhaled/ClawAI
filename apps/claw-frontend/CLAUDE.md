@@ -2490,3 +2490,8 @@ the axios error, so reading that showed one general line for no credit, an expir
   out, the error shows only when no part answered, and a model without an answer is never offered.
 - A new registry setting or unit needs its 13-language text in `src/lib/i18n/locales/registry-setting-*`;
   `registry-setting-text-guard.test.ts` fails without it, and a backend-only push does not run it.
+
+## Settings labels of the price change email (2026-12-25)
+
+The 13-language titles and descriptions of `auth.billing.priceChangeNotice.*` live in
+`src/lib/i18n/locales/registry-setting-text/auth-price-notice.ts`, checked by the registry setting text guard.

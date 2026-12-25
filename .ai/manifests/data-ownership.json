@@ -70,6 +70,7 @@
         "PlanPriceVersion",
         "PlanRetirementMigration",
         "PlanTrialRedemption",
+        "PriceChangeNotice",
         "PushSubscription",
         "Role",
         "RolePermission",

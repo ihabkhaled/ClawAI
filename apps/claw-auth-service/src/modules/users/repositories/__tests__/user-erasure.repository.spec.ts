@@ -16,6 +16,7 @@ function fakeTransaction() {
     entitlementInboxEvent: model(),
     creditFreeAllowanceUsage: model(),
     planRetirementMigration: model(),
+    priceChangeNotice: model(),
     weightedUsageRecord: model(),
     unbilledThinkingRecord: model(),
     userCreditWallet: model(),
@@ -46,6 +47,7 @@ describe('UserErasureRepository', () => {
       tx.entitlementInboxEvent,
       tx.creditFreeAllowanceUsage,
       tx.planRetirementMigration,
+      tx.priceChangeNotice,
     ]) {
       expect(table.deleteMany).toHaveBeenCalledTimes(1);
       expect(table.deleteMany).toHaveBeenCalledWith({ where: { userId: 'user-1' } });

@@ -221,3 +221,5 @@ month, credit and money limit, in micro-USD as text. It is for admin screens onl
 app. `RetrievalMemoryItem.textOrigin` is optional; absent or null means not known, which is not the same as `OWN`.
 `message.created` may carry `attachedAppTurn`: the message hands the work to an attached app, so routing
 starts no image or file maker. Absent means false, so an older publisher changes nothing.
+`InternalSubscriptionStatus` (2026-12-25): `cancelAtPeriodEnd` (the customer cancelled), `currentPeriodEnd` (the paid
+end, without grace) and `gatewayRenews` (the gateway may still collect).

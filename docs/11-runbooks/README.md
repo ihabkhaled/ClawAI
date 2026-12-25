@@ -147,6 +147,7 @@
 - [runbook-billing-reconciliation.md](runbook-billing-reconciliation.md)
 - [runbook-display-fx-outage.md](runbook-display-fx-outage.md)
 - [runbook-failed-billing-sweep.md](runbook-failed-billing-sweep.md)
+- [runbook-price-change-notice.md](runbook-price-change-notice.md): switch the price change email on, read it, stop it
 - [runbook-payg-credit.md](runbook-payg-credit.md) — deploying, verifying and killing PAYG connector credit
 - [runbook-video-generation-failure.md](runbook-video-generation-failure.md) — a video job stuck, timed out or failed
 - [runbook-media-job-stuck-or-vendor-down.md](runbook-media-job-stuck-or-vendor-down.md) — a multi-scene video, voice, music or picture job stuck, a vendor down, where the money hold is, switches, migration order

@@ -56,7 +56,21 @@ describe('InternalPaymentsService', () => {
       subscriptionId: 'subscription-1',
       userId: 'user-1',
       status: SubscriptionStatus.ACTIVE,
+      cancelAtPeriodEnd: false,
+      currentPeriodEnd: '2026-08-23T12:00:00.000Z',
+      gatewayRenews: false,
       entitlementValidUntil: '2026-08-26T12:00:00.000Z',
+    });
+  });
+
+  it('says a subscription the gateway may still collect for renews by itself', async () => {
+    repository.findSubscriptionById.mockResolvedValue({
+      ...subscriptionFixture(),
+      gatewaySubscriptionLookupHash: 'lookup-hash',
+    });
+
+    await expect(service.getSubscriptionStatus('subscription-1')).resolves.toMatchObject({
+      gatewayRenews: true,
     });
   });
 
@@ -149,6 +163,10 @@ function subscriptionFixture(overrides: Record<string, unknown> = {}) {
     gateway: BillingGateway.PAYPAL,
     status: SubscriptionStatus.ACTIVE,
     billingInterval: BillingInterval.MONTHLY,
+    cancelAtPeriodEnd: false,
+    currentPeriodEnd: new Date('2026-08-23T12:00:00.000Z'),
+    encryptedGatewaySubscriptionId: null,
+    gatewaySubscriptionLookupHash: null,
     entitlementValidUntil: new Date('2026-08-26T12:00:00.000Z'),
     gracePeriodEndsAt: null,
     updatedAt: new Date('2026-07-26T10:00:00.000Z'),

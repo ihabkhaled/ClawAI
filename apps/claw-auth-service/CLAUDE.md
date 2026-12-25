@@ -1172,3 +1172,8 @@ the translated `chrome.rightsReserved`. The address never comes from `PUBLIC_SIT
 - **Cost 0 fix.** The plain quota path (`QuotaInternalController`) prices the settled usage through `SettledUsagePricingService`, so `cost` is the real vendor cost or unknown (null), never 0 for a priced model.
 - **One transaction, token-price check, code runs (2026-12-24).** `markFinalized` (RESERVED to FINALIZED) and `markReleased` run as the `gate` of `CreditWalletRepository.applyMovements`: state change and wallet move commit together or not at all; a gate that matches no row writes nothing and `applySettlement`/`applyRelease` return null (replay or lost race). `usesTokensWithoutTokenPrice` refuses a chat call on a per-unit-only card at the hold and charges the hold at finalize. `codeRuns` (0 to 1000) settle at `codeRunPerUnitMicroUsd` from the routing row, no margin, capped at the hold; a null rate with runs charges the hold and logs, 0 is a known zero. Tests ran in Linux (check.mjs): `credit-wallet.repository.spec.ts`, `credit-reservation.manager.spec.ts`, `credit-unit-metering.spec.ts` (code runs).
 - **Tests (specs):** `credit-media-margin.spec.ts`, `media-margin.utility.spec.ts`, `credit-media-quote.service.spec.ts`, `credit-media-quote.dto.spec.ts`, `credit-late-settle.service.spec.ts`.
+
+## Price change email
+
+`modules/price-change-notice`: off by default, never charges. Only bought terms that will renew; the claim row is
+written before the send. See the section in `docs/04-backend/service-guide-auth.md`.

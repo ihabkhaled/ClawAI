@@ -19,6 +19,12 @@ export type InternalPaymentStatus = {
 };
 
 export type InternalSubscriptionStatus = {
+  /** The customer cancelled: the term ends and nothing follows it. */
+  cancelAtPeriodEnd: boolean;
+  /** The end of the paid term, without the grace window of `entitlementValidUntil`. */
+  currentPeriodEnd: string;
+  /** An older subscription the gateway itself may still collect for. */
+  gatewayRenews: boolean;
   subscriptionId: string;
   userId: string;
   planId: string;

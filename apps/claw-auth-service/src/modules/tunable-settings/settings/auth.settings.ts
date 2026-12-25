@@ -7,6 +7,7 @@ import {
   SettingType,
 } from '@claw/shared-settings';
 
+import { priceChangeNoticeSettingDefinitions } from '../../price-change-notice/settings/price-change-notice.settings';
 import { fileQuotaSettingDefinitions } from '../../quota/settings/file-quota.settings';
 import { TUNABLE_SETTINGS_SCOPE } from '../constants/tunable-settings.constants';
 
@@ -441,4 +442,5 @@ export const authSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
   }),
   // Daily file allowances for a plan with no rule of its own, and when an abandoned hold is freed.
   ...fileQuotaSettingDefinitions,
+  ...priceChangeNoticeSettingDefinitions,
 });

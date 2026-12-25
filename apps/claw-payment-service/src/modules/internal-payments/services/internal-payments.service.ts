@@ -56,6 +56,12 @@ export class InternalPaymentsService {
       gateway: subscription.gateway,
       status: subscription.status,
       billingInterval: subscription.billingInterval,
+      cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
+      currentPeriodEnd: subscription.currentPeriodEnd.toISOString(),
+      // Only rows from before one-time payments: the gateway may still collect on its own.
+      gatewayRenews: Boolean(
+        subscription.encryptedGatewaySubscriptionId ?? subscription.gatewaySubscriptionLookupHash,
+      ),
       entitlementValidUntil: subscription.entitlementValidUntil.toISOString(),
       gracePeriodEndsAt: subscription.gracePeriodEndsAt?.toISOString() ?? null,
       updatedAt: subscription.updatedAt.toISOString(),
