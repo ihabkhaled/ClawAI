@@ -125,7 +125,8 @@ export function HighlightModelsStep({
       {!models.isLoading && total > 0 && total < limits.minModels ? (
         <p className="text-muted-foreground text-xs">{t('highlights.wizard.modelsNotEnough')}</p>
       ) : null}
-      {models.rows.length === 0 && !models.isError ? (
+      {/* "No results" only when the search or filter hid them; loading, error and no models say their own. */}
+      {models.rows.length === 0 && !models.isLoading && !models.isError && total > 0 ? (
         <p className="text-muted-foreground text-sm">{t('common.noResults')}</p>
       ) : null}
       {models.rows.length > 0 ? (

@@ -250,6 +250,8 @@ Any picks may start a job. The screens say who reads images and what it changes:
 - Every row that reads images shows an eye and the words "Sees images" under the name (`ModelSeesImagesLabel` in the
   shared `ParallelModelRowView`, so chat Compare and Consensus show it too). Picked chips show it, and their spoken
   name includes it. A "Sees images" toggle (44px, `aria-pressed`) narrows the list only; picks and counts stay.
+- On the models step, "No results" means the search or filter hid every model. Loading, a failed load and an
+  account with no suitable model show only their own line.
 - With fewer than 2 seeing picks (`HIGHLIGHT_FRAME_CHECK_MIN_SEEING`) the models step and the price step show a plain
   note (`HighlightFramesNotice`, not an alert): clips are chosen from the speech and ClawAI's frame notes, and the
   pictures are not double-checked. With automatic upload on it adds that nothing uploads by itself. The job view shows

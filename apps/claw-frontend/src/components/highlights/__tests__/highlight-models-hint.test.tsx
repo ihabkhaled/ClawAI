@@ -17,7 +17,7 @@ function renderHint(
   minModels: number,
   maxModels: number,
   minVisionModels = 0,
-  isError = false,
+  { isLoading = false, isError = false, modelCount = 0 }: ListState = {},
 ): void {
   const wizard = {
     t: englishT,
@@ -28,7 +28,7 @@ function renderHint(
       }),
     },
     models: {
-      groups: [],
+      groups: modelCount === 0 ? [] : [{ models: new Array<null>(modelCount).fill(null) }],
       rows: [],
       selected: [],
       visionCount: 0,
@@ -36,7 +36,7 @@ function renderHint(
       setQuery: vi.fn(),
       seeingOnly: false,
       toggleSeeingOnly: vi.fn(),
-      isLoading: false,
+      isLoading,
       isError,
       retry: vi.fn(),
       itemContent: () => null,
@@ -45,6 +45,27 @@ function renderHint(
   } as unknown as HighlightWizardStepProps['wizard'];
   render(<HighlightModelsStep wizard={wizard} />);
 }
+
+type ListState = { isLoading?: boolean; isError?: boolean; modelCount?: number };
+
+describe('the empty model list on the AI judges step', () => {
+  const noResults = englishT('common.noResults');
+
+  it.each<[string, ListState]>([
+    ['while loading', { isLoading: true }],
+    ['with no models at all', {}],
+  ])('does not say "No results" %s', (_name, state) => {
+    renderHint(3, 5, 0, state);
+
+    expect(screen.queryByText(noResults)).not.toBeInTheDocument();
+  });
+
+  it('says "No results" when the search or filter hid every model', () => {
+    renderHint(3, 5, 0, { modelCount: 4 });
+
+    expect(screen.getByText(noResults)).toBeInTheDocument();
+  });
+});
 
 describe('the model count hint on the AI judges step', () => {
   it('says one number when the fewest and the most picks are equal', () => {
@@ -67,7 +88,7 @@ describe('the model count hint on the AI judges step', () => {
   });
 
   it('does not say "no results" under the error text', () => {
-    renderHint(3, 3, 0, true);
+    renderHint(3, 3, 0, { isError: true });
 
     expect(screen.getByRole('alert')).toBeInTheDocument();
     expect(screen.queryByText(englishT('common.noResults'))).not.toBeInTheDocument();
