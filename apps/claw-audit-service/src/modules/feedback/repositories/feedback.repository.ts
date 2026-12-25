@@ -10,6 +10,11 @@ import {
   FEEDBACK_REGEX_SPECIALS_PATTERN,
   FEEDBACK_TICKET_NUMBER_PATTERN,
 } from '../constants/feedback-sanitizer.constants';
+import {
+  LEGACY_SYSTEM_REPORTER_EMAIL,
+  SYSTEM_REPORTER_EMAIL,
+  SYSTEM_REPORTER_NAME,
+} from '../constants/system-ticket.constants';
 import type {
   FeedbackListParams,
   FeedbackPaginatedTickets,
@@ -131,6 +136,32 @@ export class FeedbackRepository {
       .exec();
     await this.ticketModel
       .updateMany({ reporterName: { $exists: false } }, { $set: { reporterName: null } })
+      .exec();
+    return result.modifiedCount;
+  }
+
+  /**
+   * Gives every platform-raised ticket the system account's address. Only rows
+   * the platform created are matched, so a person's ticket keeps their identity.
+   * Idempotent. `timestamps: false` keeps the "updated" column truthful.
+   */
+  async adoptSystemReporter(): Promise<number> {
+    const raisedByPlatform = {
+      $or: [{ source: FeedbackSource.SYSTEM }, { externalKey: { $type: 'string' as const } }],
+    };
+    const result = await this.ticketModel
+      .updateMany(
+        { ...raisedByPlatform, reporterEmail: { $ne: SYSTEM_REPORTER_EMAIL } },
+        { $set: { reporterEmail: SYSTEM_REPORTER_EMAIL, reporterName: SYSTEM_REPORTER_NAME } },
+        { timestamps: false },
+      )
+      .exec();
+    await this.ticketModel
+      .updateMany(
+        { 'history.actorEmail': LEGACY_SYSTEM_REPORTER_EMAIL },
+        { $set: { 'history.$[entry].actorEmail': SYSTEM_REPORTER_EMAIL } },
+        { arrayFilters: [{ 'entry.actorEmail': LEGACY_SYSTEM_REPORTER_EMAIL }], timestamps: false },
+      )
       .exec();
     return result.modifiedCount;
   }

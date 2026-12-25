@@ -146,6 +146,10 @@ The admin list without a status filter ("All") leaves `ARCHIVED` tickets out; `?
 an escaped, case-insensitive substring match over ticket number, title, reporter email, reporter name and text (a full
 ticket number is still matched exactly). A user's own list is unchanged (it keeps archived tickets and the text index).
 
+Tickets the platform raises (`source=SYSTEM`) show the reporter `ClawAI system <system@claw-ai.co>`. The boot migration
+`SystemReporterEmailMigration` rewrites older `system@claw.local` rows and history entries without touching `updatedAt`;
+it never changes a person's ticket. audit-service has no mailer, so feedback sends no mail to anyone.
+
 ## Mobile device token audit (F097, 2026-10-01)
 
 Subscribes to `agent.mobile_action`: one `AGENT_MOBILE_ACTION` row (`agent_command` or `agent_capability` entity) per

@@ -8,6 +8,7 @@ import { FeedbackRateLimitRepository } from './repositories/feedback-rate-limit.
 import { UserIdentityClient } from './clients/user-identity.client';
 import { FeedbackPublicManager } from './managers/feedback-public.manager';
 import { FeedbackSourceBackfillMigration } from './migrations/feedback-source-backfill.migration';
+import { SystemReporterEmailMigration } from './migrations/system-reporter-email.migration';
 import { FeedbackPublicController } from './controllers/feedback-public.controller';
 import { ThreadGenerationFailedConsumer } from './consumers/thread-generation-failed.consumer';
 import { HighlightJobFailedConsumer } from './consumers/highlight-job-failed.consumer';
@@ -34,6 +35,7 @@ import { FeedbackAdminController } from './controllers/feedback-admin.controller
     FeedbackPublicManager,
     FeedbackService,
     FeedbackSourceBackfillMigration,
+    SystemReporterEmailMigration,
   ],
   exports: [FeedbackService],
 })

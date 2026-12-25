@@ -40,7 +40,7 @@ describe('FeedbackManager system tickets', () => {
         source: FeedbackSource.SYSTEM,
         status: FeedbackStatus.OPEN,
         userId: null,
-        reporterEmail: 'system@claw.local',
+        reporterEmail: 'system@claw-ai.co',
         attachments: [],
       }),
     );
