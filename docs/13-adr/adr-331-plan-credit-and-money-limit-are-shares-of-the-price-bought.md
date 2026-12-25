@@ -24,3 +24,11 @@ change publishes new versions for every term.
 The numbers, and which of them are live, are not kept here: see
 [plan allowances](../business/plan-allowances.md#shares-of-the-price-owner-decision-2026-12-25) and
 [REQ-PLAN-CREDIT-002](../02-business-product/requirements-register.md#req-plan-credit-002).
+
+## Follow-up: what an existing customer pays when buying again
+
+A new price reaches an existing customer only after they were told. While their bought term of the plan is running
+(grace included), checkout charges the price they paid until the price change mail was sent to them, then the price
+that mail named. New buyers, granted plans and terms that ran out pay the price on sale. auth-service decides it
+(it owns prices and the record of sent mails); payment-service only names the buyer. A lapsed customer is not
+tracked further, because no mail can reach a term that has ended.

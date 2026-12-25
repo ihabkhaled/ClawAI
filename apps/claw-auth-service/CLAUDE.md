@@ -1188,6 +1188,9 @@ the translated `chrome.rightsReserved`. The address never comes from `PUBLIC_SIT
 `modules/price-change-notice`: off by default, never charges. Only bought terms that will renew; the claim row is
 written before the send. See the section in `docs/04-backend/service-guide-auth.md`.
 
+`BuyerPriceService` (`modules/plans`) answers checkout: a subscriber with a running bought term pays their old price
+until a `SENT` notice names the new one. Never answer a checkout price from `findActivePrice` for a buyer.
+
 The price change status answer also carries `lastRun` (kept in Redis; losing it loses nothing). Calls to
 payment-service carry `/api/v1` in the path constant, never in `PAYMENT_SERVICE_URL`.
 

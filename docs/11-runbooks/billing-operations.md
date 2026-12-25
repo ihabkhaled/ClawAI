@@ -164,6 +164,9 @@ ORDER BY p.slug, q.billing_interval;
 ```
 
 This retires the current version and inserts the next in one transaction.
+A subscriber whose term is running also buys again at their old price until the price change mail was sent to them
+([runbook](runbook-price-change-notice.md#what-an-existing-customer-is-charged)).
+
 Existing subscriptions keep charging the version they purchased, and historical
 invoices keep reconciling. Editing the old row instead would silently reprice
 history and make every past invoice wrong.

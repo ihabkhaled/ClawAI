@@ -76,7 +76,12 @@ export class CheckoutService {
 
     // Refused before any order exists: activation would be rejected AFTER the money was taken.
     await this.assertNoPaidTimeLeft(input.userId);
-    const charge = await this.charges.resolve(input.planId, input.billingInterval, input.gateway);
+    const charge = await this.charges.resolve(
+      input.planId,
+      input.billingInterval,
+      input.gateway,
+      input.userId,
+    );
     const session = await this.createSession(input, charge);
 
     try {

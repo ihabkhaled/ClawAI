@@ -123,9 +123,10 @@ credit. The notice goes live first, then one live account proof, then charging f
 - The free drawn video count and length are `media.video.freePerMonth` and `media.video.freeMaxSeconds`; the text says
   one short video, so change the text if an administrator changes them.
 
-## Price change: what a paying customer is told (decided 2026-12-25, email NOT built)
+## Price change: what a paying customer is told (decided 2026-12-25; email built, switched off)
 
-1. Nothing renews by itself. No job charges anyone: a customer pays again at checkout, at the price active then
+1. Nothing renews by itself. No job charges anyone: a customer pays again at checkout. While the term is still running they pay their old price until the mail was sent to them
+   ([what a buyer is charged](../04-backend/service-guide-auth.md#what-a-buyer-is-charged-2026-12-25)); otherwise the price on sale
    ([payment guide](../04-backend/service-guide-payment.md#renewal-is-by-hand)). No text may say or imply "we will charge you".
 2. A customer with a paid term is emailed before it ends: today's price, the new price, the end date, the new monthly credit,
    and that nothing is taken unless they pay. The private money limit is never mentioned.

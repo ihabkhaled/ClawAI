@@ -1,4 +1,4 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { BillingErrorCode, BillingGateway } from '@claw/shared-types';
 
 import { BillingException } from '../../../../common/errors';
@@ -41,7 +41,7 @@ describe('ChargeResolverService', () => {
   it('charges the price version amount verbatim for a same-currency gateway', async () => {
     catalog.requireActivePrice.mockResolvedValue(USD_PRICE);
 
-    const charge = await service.resolve('plan-pro', 'MONTHLY', BillingGateway.PAYPAL);
+    const charge = await service.resolve('plan-pro', 'MONTHLY', BillingGateway.PAYPAL, 'user-1');
 
     expect(charge.baseAmountMinor).toBe(1999);
     expect(charge.chargeAmountMinor).toBe(1999);
@@ -52,10 +52,18 @@ describe('ChargeResolverService', () => {
     expect(fx.quote).not.toHaveBeenCalled();
   });
 
+  it('asks what this buyer pays, so an existing subscriber keeps their price', async () => {
+    catalog.requireActivePrice.mockResolvedValue(USD_PRICE);
+
+    await service.resolve('plan-pro', 'MONTHLY', BillingGateway.PAYPAL, 'user-1');
+
+    expect(catalog.requireActivePrice).toHaveBeenCalledWith('plan-pro', 'MONTHLY', 'user-1');
+  });
+
   it('binds the price version id so the charge can be re-derived later', async () => {
     catalog.requireActivePrice.mockResolvedValue(USD_PRICE);
 
-    const charge = await service.resolve('plan-pro', 'MONTHLY', BillingGateway.PAYPAL);
+    const charge = await service.resolve('plan-pro', 'MONTHLY', BillingGateway.PAYPAL, 'user-1');
 
     expect(charge.planPriceVersionId).toBe('ppv-1');
     expect(charge.planSlug).toBe('pro');
@@ -66,7 +74,7 @@ describe('ChargeResolverService', () => {
     catalog.listCatalog.mockResolvedValue([]);
 
     await expect(
-      service.resolve('plan-pro', 'MONTHLY', BillingGateway.PAYPAL),
+      service.resolve('plan-pro', 'MONTHLY', BillingGateway.PAYPAL, 'user-1'),
     ).rejects.toMatchObject({ code: BillingErrorCode.PLAN_NOT_PURCHASABLE });
   });
 
@@ -84,7 +92,7 @@ describe('ChargeResolverService', () => {
       source: 'API',
     });
 
-    const charge = await service.resolve('plan-pro', 'MONTHLY', BillingGateway.PAYMOB);
+    const charge = await service.resolve('plan-pro', 'MONTHLY', BillingGateway.PAYMOB, 'user-1');
 
     expect(fx.quote).toHaveBeenCalledWith(1999, 'USD', 'EGP');
     // The base stays canonical USD; only the charge is EGP. Losing the base
@@ -102,16 +110,16 @@ describe('ChargeResolverService', () => {
     // would hand out a paid plan for nothing.
     catalog.requireActivePrice.mockResolvedValue({ ...USD_PRICE, amountMinor: 0 });
 
-    await expect(service.resolve('plan-pro', 'MONTHLY', BillingGateway.PAYPAL)).rejects.toThrow(
-      BillingException,
-    );
+    await expect(
+      service.resolve('plan-pro', 'MONTHLY', BillingGateway.PAYPAL, 'user-1'),
+    ).rejects.toThrow(BillingException);
   });
 
   it('refuses a negative price', async () => {
     catalog.requireActivePrice.mockResolvedValue({ ...USD_PRICE, amountMinor: -100 });
 
     await expect(
-      service.resolve('plan-pro', 'MONTHLY', BillingGateway.PAYPAL),
+      service.resolve('plan-pro', 'MONTHLY', BillingGateway.PAYPAL, 'user-1'),
     ).rejects.toMatchObject({ code: BillingErrorCode.PLAN_NOT_PURCHASABLE });
   });
 
@@ -121,14 +129,14 @@ describe('ChargeResolverService', () => {
     );
 
     await expect(
-      service.resolve('plan-pro', 'MONTHLY', BillingGateway.PAYPAL),
+      service.resolve('plan-pro', 'MONTHLY', BillingGateway.PAYPAL, 'user-1'),
     ).rejects.toMatchObject({ code: BillingErrorCode.PLAN_CATALOG_UNAVAILABLE });
   });
 
   it('skips conversion when the plan is already priced in the settlement currency', async () => {
     catalog.requireActivePrice.mockResolvedValue({ ...USD_PRICE, currency: 'EGP' });
 
-    const charge = await service.resolve('plan-pro', 'MONTHLY', BillingGateway.PAYMOB);
+    const charge = await service.resolve('plan-pro', 'MONTHLY', BillingGateway.PAYMOB, 'user-1');
 
     expect(fx.quote).not.toHaveBeenCalled();
     expect(charge.chargeCurrency).toBe('EGP');

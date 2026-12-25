@@ -1750,6 +1750,29 @@ The plan column `deepResearchMaxCostMicroUsdPerJob` (migration `20261218100000`)
 The pricing page reads it server side and the Free user billing page from the browser. Business rule:
 [rollout and notice](../business/rollout-and-notice.md).
 
+## What a buyer is charged (2026-12-25)
+
+`GET /api/v1/internal/plans/price?planId&billingInterval&buyerUserId` (service token) answers the price version one
+buyer pays. payment-service names the buyer at checkout; `BuyerPriceService` in `modules/plans` decides.
+
+| Buyer                                                                                 | Version answered               |
+| ------------------------------------------------------------------------------------- | ------------------------------ |
+| No bought term of this plan still running (new, granted, trial, refunded, grace over) | On sale                        |
+| Bought term running, price not higher now, or another currency                        | On sale                        |
+| Bought term running, price higher now, no `SENT` notice for this plan and length      | The one the term was bought at |
+| Same, and a `SENT` notice named a price between the two                               | The one the mail named         |
+| Same, and a `SENT` notice named the price on sale or more                             | On sale                        |
+
+- "Running" is `entitlementValidUntil` in the future, so it includes grace. No setting widens it.
+- For another length than the one bought no mail named a price: it is the lowest that length had on sale since the
+  buyer's version was published.
+- The answered version may be retired. Activation already pins a retired version of the plan, with its own credit
+  and limit shares.
+- Not gated: an upgrade to another plan (a new purchase at the price on sale, prorated from the version held) and
+  credit top-ups.
+- The catalogue and pricing pages show the price on sale; the gateway page shows the amount charged.
+- Deploy order does not matter: the old auth-service ignores `buyerUserId`.
+
 ## Ended trial on bought credit (2026-12-25)
 
 `GET /internal/users/:id/entitlements?creditPays=true` answers an ended trial when charging is on and bought credit is

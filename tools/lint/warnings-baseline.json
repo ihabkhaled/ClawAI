@@ -484,9 +484,6 @@
     "apps/claw-payment-service/src/modules/billing/__tests__/proration.service.spec.ts": {
       "sort-imports": 1
     },
-    "apps/claw-payment-service/src/modules/checkout/services/__tests__/charge-resolver.service.spec.ts": {
-      "sort-imports": 1
-    },
     "apps/claw-payment-service/src/modules/checkout/services/__tests__/credit-charge-resolver.service.spec.ts": {
       "sort-imports": 1
     },
@@ -495,9 +492,6 @@
     },
     "apps/claw-payment-service/src/modules/checkout/services/__tests__/payment-method-setup-migration.spec.ts": {
       "security/detect-non-literal-fs-filename": 2
-    },
-    "apps/claw-payment-service/src/modules/checkout/services/charge-resolver.service.ts": {
-      "unicorn/prefer-ternary": 2
     },
     "apps/claw-payment-service/src/modules/checkout/services/credit-charge-resolver.service.ts": {
       "unicorn/prefer-ternary": 1

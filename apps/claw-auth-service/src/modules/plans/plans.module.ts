@@ -9,6 +9,8 @@ import { PlanCatalogService } from './services/plan-catalog.service';
 import { PlanIntervalPricingService } from './services/plan-interval-pricing.service';
 import { PlansRepository } from './repositories/plans.repository';
 import { PlanBillingRepository } from './repositories/plan-billing.repository';
+import { BuyerPriceRepository } from './repositories/buyer-price.repository';
+import { BuyerPriceService } from './services/buyer-price.service';
 import { ExposedModelClient } from './clients/exposed-model.client';
 
 @Module({
@@ -17,6 +19,8 @@ import { ExposedModelClient } from './clients/exposed-model.client';
   providers: [
     PlansService,
     PlanCatalogService,
+    BuyerPriceService,
+    BuyerPriceRepository,
     PlanIntervalPricingService,
     PlanTermsService,
     PlansRepository,

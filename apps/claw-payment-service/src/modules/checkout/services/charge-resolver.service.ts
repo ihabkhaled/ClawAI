@@ -29,10 +29,11 @@ export class ChargeResolverService {
     planId: string,
     billingInterval: string,
     gateway: BillingGateway,
+    buyerUserId: string,
   ): Promise<ResolvedCharge> {
     this.logger.debug(`resolve: plan=${planId} interval=${billingInterval} gateway=${gateway}`);
     const [price, catalog] = await Promise.all([
-      this.catalog.requireActivePrice(planId, billingInterval),
+      this.catalog.requireActivePrice(planId, billingInterval, buyerUserId),
       this.catalog.listCatalog(),
     ]);
     const plan = catalog.find((entry) => entry.id === planId);
@@ -48,10 +49,9 @@ export class ChargeResolverService {
     }
 
     const settlementCurrency = resolveSettlementCurrency(gateway);
-    if (settlementCurrency === null || settlementCurrency === price.currency) {
-      return ChargeResolverService.sameCurrency(price, plan.slug);
-    }
-    return this.converted(price, settlementCurrency, plan.slug);
+    return settlementCurrency === null || settlementCurrency === price.currency
+      ? ChargeResolverService.sameCurrency(price, plan.slug)
+      : this.converted(price, settlementCurrency, plan.slug);
   }
 
   /**
@@ -78,10 +78,9 @@ export class ChargeResolverService {
     }
     const price = { id: planPriceVersionId, amountMinor: amountDueMinor, currency };
     const settlementCurrency = resolveSettlementCurrency(gateway);
-    if (settlementCurrency === null || settlementCurrency === currency) {
-      return ChargeResolverService.sameCurrency(price, planSlug);
-    }
-    return this.converted(price, settlementCurrency, planSlug);
+    return settlementCurrency === null || settlementCurrency === currency
+      ? ChargeResolverService.sameCurrency(price, planSlug)
+      : this.converted(price, settlementCurrency, planSlug);
   }
 
   private static sameCurrency(

@@ -9,6 +9,7 @@ import {
   type PriceVersionParamDto,
   priceVersionParamSchema,
 } from '../dto/plan-catalog.dto';
+import { BuyerPriceService } from '../services/buyer-price.service';
 import { PlanCatalogService } from '../services/plan-catalog.service';
 import { type PlanCatalogEntry, type PlanPriceVersionView } from '../types/plan-catalog.types';
 import {
@@ -35,6 +36,7 @@ export class PlansInternalController {
   constructor(
     private readonly catalog: PlanCatalogService,
     private readonly plans: PlansService,
+    private readonly buyerPrices: BuyerPriceService,
   ) {}
 
   @Get('catalog')
@@ -46,7 +48,7 @@ export class PlansInternalController {
   async findActivePrice(
     @Query(new ZodValidationPipe(activePriceQuerySchema)) query: ActivePriceQueryDto,
   ): Promise<PlanPriceVersionView | null> {
-    return this.catalog.findActivePrice(query.planId, query.billingInterval);
+    return this.buyerPrices.findPrice(query.planId, query.billingInterval, query.buyerUserId);
   }
 
   @Get('price-versions/:id')

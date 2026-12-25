@@ -2,6 +2,13 @@
 
 Sends real mail to paying customers. Off by default.
 
+## What an existing customer is charged
+
+A customer whose bought term of the plan is still running (grace included) pays what they paid until this mail was
+sent to them; then they pay the price the mail named, never more than the price on sale. Everybody else pays the
+price on sale. **While the mail is off, no existing customer is charged more.** A term that ran out (grace over)
+makes the customer a new buyer. Details: [auth guide](../04-backend/service-guide-auth.md#what-a-buyer-is-charged-2026-12-25).
+
 ## Before switching it on
 
 1. The new prices are published by an administrator. A price nobody published sends nothing.

@@ -66,15 +66,24 @@ export class PlanCatalogClient {
   }
 
   /**
-   * Resolves the active price for a plan and interval.
+   * Resolves the active price for a plan and interval. With a buyer, auth answers what that buyer pays:
+   * an existing subscriber keeps their price until the price change mail was sent to them.
    *
    * Throws rather than returning null when the plan has no such price: reaching
    * checkout for an interval we do not sell is a caller bug, and continuing
    * would mean choosing an amount ourselves.
    */
-  async requireActivePrice(planId: string, billingInterval: string): Promise<PlanPriceVersionView> {
+  async requireActivePrice(
+    planId: string,
+    billingInterval: string,
+    buyerUserId?: string,
+  ): Promise<PlanPriceVersionView> {
     this.logger.debug(`requireActivePrice: plan=${planId} interval=${billingInterval}`);
-    const query = new URLSearchParams({ planId, billingInterval }).toString();
+    const query = new URLSearchParams({
+      planId,
+      billingInterval,
+      ...(buyerUserId === undefined ? {} : { buyerUserId }),
+    }).toString();
     const body = await this.fetch(`${PLAN_CATALOG_PATHS.PRICE}?${query}`);
     const parsed = planPriceVersionResponseSchema.safeParse(body);
     if (!parsed.success || parsed.data === null) {

@@ -7,6 +7,8 @@ import { BillingIntervalKind } from '../../../generated/prisma';
 export const activePriceQuerySchema = z.object({
   planId: z.string().min(1).max(64),
   billingInterval: z.nativeEnum(BillingIntervalKind),
+  /** Who is buying: an existing subscriber keeps their price until told of a new one. */
+  buyerUserId: z.string().min(1).max(64).optional(),
 });
 
 export type ActivePriceQueryDto = z.infer<typeof activePriceQuerySchema>;
