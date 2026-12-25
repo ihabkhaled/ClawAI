@@ -88,6 +88,18 @@ async function monthsPaid(
   return version ? BILLING_INTERVAL_MONTHS[version.billingInterval] : Math.max(1, whole);
 }
 
+/** Did this very subscription buy the plan in force? Never for a granted plan or a missing record. */
+export function isBoughtBy(
+  current: Pick<UserPlanAssignment, 'grantType' | 'sourceSubscriptionId'> | null,
+  subscriptionId: string | null,
+): boolean {
+  return (
+    subscriptionId !== null &&
+    current?.grantType === EntitlementGrantType.PAID_SUBSCRIPTION &&
+    current.sourceSubscriptionId === subscriptionId
+  );
+}
+
 /** Marks the returned subscription, so buying again in the same month cannot give its credit twice. */
 export async function markPaymentReturned(
   prisma: Prisma.TransactionClient,

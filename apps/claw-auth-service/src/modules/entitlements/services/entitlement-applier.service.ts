@@ -24,6 +24,7 @@ import { addTrialDays } from '../../plans/utilities/trial-expiry.utility';
 import { type ApplyEntitlementInput } from '../types/entitlement-inbox.types';
 import {
   findPaidFields,
+  isBoughtBy,
   isOlderThanApplied,
   isUnappliedPayment,
   markPaymentReturned,
@@ -211,6 +212,9 @@ export class EntitlementApplierService {
     );
     const applied = await this.prisma.$transaction(async (tx) => {
       const current = await this.lockCurrentAssignment(tx, input.userId);
+      if (input.onlyEndsOwnSubscription && !isBoughtBy(current, input.subscriptionId)) {
+        return false;
+      }
       // Before the order check: a returned payment counts even when a newer purchase arrived first.
       if (RETURNED_PAYMENT_PATTERNS.includes(input.pattern)) {
         await markPaymentReturned(tx, input, current);

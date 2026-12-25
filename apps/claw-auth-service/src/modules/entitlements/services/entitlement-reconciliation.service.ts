@@ -74,7 +74,8 @@ export class EntitlementReconciliationService {
         effectiveAtMs: new Date(state.effectiveAt).getTime(),
         entitlementValidUntilMs: new Date(state.entitlementValidUntil).getTime(),
         sourceEventId: eventId,
-        ...(state.hasPaidEntitlement ? toPaidPeriodMs(state) : {}),
+        // "Not paid" is also the answer for a user payment never heard of, who may hold a granted plan.
+        ...(state.hasPaidEntitlement ? toPaidPeriodMs(state) : { onlyEndsOwnSubscription: true }),
       });
       await this.repository.markProcessed(eventId);
       return applied ? 'APPLIED' : 'SKIPPED_STALE';

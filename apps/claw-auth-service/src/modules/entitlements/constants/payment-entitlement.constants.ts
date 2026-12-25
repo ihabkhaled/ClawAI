@@ -1,4 +1,4 @@
-export const PAYMENT_ENTITLEMENT_PATH_PREFIX = '/internal/payments/users';
+export const PAYMENT_ENTITLEMENT_PATH_PREFIX = '/api/v1/internal/payments/users';
 export const PAYMENT_ENTITLEMENT_MAX_ID_LENGTH = 100;
 export const PAYMENT_ENTITLEMENT_MAX_REASON_LENGTH = 128;
 export const PAYMENT_ENTITLEMENT_DATE_LENGTH = 40;

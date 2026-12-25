@@ -75,6 +75,7 @@ describe('EntitlementReconciliationService', () => {
       expect.objectContaining({
         pattern: EventPattern.BILLING_SUBSCRIPTION_EXPIRED,
         planId: null,
+        onlyEndsOwnSubscription: true,
       }),
     );
   });

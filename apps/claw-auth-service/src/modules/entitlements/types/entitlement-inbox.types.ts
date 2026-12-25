@@ -31,6 +31,8 @@ export type ApplyEntitlementInput = {
   effectiveAtMs: number;
   entitlementValidUntilMs: number;
   sourceEventId: string;
+  /** Set by reconciliation: a revocation then ends only the plan that `subscriptionId` itself bought. */
+  onlyEndsOwnSubscription?: boolean;
   /** The paid period without grace, when the producer sends it. */
   paidPeriodStartMs?: number;
   paidPeriodEndMs?: number;

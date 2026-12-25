@@ -165,7 +165,8 @@ recoverable.
 
 The payment service exposes three service-authenticated read routes. They are
 reachable only on the internal service network and are deliberately absent from
-nginx:
+nginx. Like every route they sit under the global prefix `/api/v1`; a caller that
+leaves it out gets a 404:
 
 | Route                                              | Purpose                                         |
 | -------------------------------------------------- | ----------------------------------------------- |
@@ -182,7 +183,10 @@ token, or card metadata crosses this boundary.
 Auth consumes `billing.entitlement.reconcile_requested`, calls the user-scoped
 entitlement route with the shared service-token wrapper, validates that the
 response belongs to the requested user, and applies the current payment truth
-through its durable inbox and canonical entitlement applier. A failed lookup is
+through its durable inbox and canonical entitlement applier. No service publishes that event today: the repair runs only
+when someone publishes the message by hand. A "not paid" answer ends only a plan that the same subscription
+bought: a granted plan, a trial or a user payment has no record of is left as it is, and so is
+everything when payment cannot be asked. A failed lookup is
 marked failed and rethrown for broker retry; one retry claimant wins
 atomically.
 

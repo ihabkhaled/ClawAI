@@ -288,6 +288,11 @@ npm run seed:permissions # Reconcile system-role permissions ONLY (no users/plan
 npm run prisma:generate  # Regenerate Prisma client
 ```
 
+## Calling another service
+
+- `*_SERVICE_URL` holds only scheme, host and port. Every path constant carries the global prefix
+  `/api/v1`, and the client spec asserts the whole address (the payment entitlement read missed it).
+
 ## Role-Permissions Auto-Sync (drift correction)
 
 `PermissionsSeederService` (`src/modules/roles/services/permissions-seeder.service.ts`) runs on every auth-service boot via `OnModuleInit`. It diffs the canonical `SYSTEM_ROLE_SEED` in `src/common/constants/rbac.constants.ts` against the in-DB `role_permissions` rows for the two system roles (ADMIN, USER) and reconciles drift:

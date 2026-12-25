@@ -64,7 +64,7 @@ describe('PaymentEntitlementClient', () => {
       planId: 'plan-1',
     });
     expect(httpRequest).toHaveBeenCalledWith({
-      url: 'http://payment-service:4018/internal/payments/users/user-1/entitlement',
+      url: 'http://payment-service:4018/api/v1/internal/payments/users/user-1/entitlement',
       method: HttpMethod.GET,
       headers: {
         Authorization: 'Service service-token-with-at-least-32-characters',
