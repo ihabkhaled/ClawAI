@@ -35,3 +35,9 @@ lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (
 ## Open gaps
 
 - L08 and L15: lead, after the release. L02 and L12: proven by the hooks of this commit.
+
+## Live check after the release (2026-12-25)
+
+Read-only: the Team plan's monthly and yearly display columns still differ from its price versions on sale; every
+other plan agrees, and the public pricing page shows the versions. The fix stops new overwrites only. L08 stays open
+until an admin saves the plan's term discounts (or publishes a price).

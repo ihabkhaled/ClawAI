@@ -13,7 +13,7 @@ lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (
 | ---- | ----------------------------------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | L01  | Unit and integration tests (only the changed files)                     | PASS           | claw-auth-service vitest (credit entitlements quota plans system-settings deep-research admin-statistics prisma): 178 files and 2311 tests passed, 8 files and 299 tests skipped (opt-in database specs). After the last edits, plans and entitlement specs again: 58 files, 714 passed. |
 | L02  | Typecheck, lint and build (touched workspaces)                          | PASS           | `npm run typecheck` in claw-auth-service: 0 errors; shared-types build: 0 errors. Prettier, oxlint without errors on changed files, `tunables:check` OK.                                                                                                                                 |
-| L03  | Manual API test (curl) with the log line proving the branch ran         | NOT_RUN        | No running stack with the new migration was used.                                                                                                                                                                                                                                        |
+| L03  | Manual API test (curl) with the log line proving the branch ran         | PASS           | Live, own test accounts: entitlements, usage and credit answered 200 and name no money limit. Read-only database reads in place of a log line, see below.                                                                                                                                |
 | L04  | Manual browser test (Playwright against the real UI) with screenshots   | NOT_APPLICABLE | No screen changes; the screens are another change.                                                                                                                                                                                                                                       |
 | L05  | Automation e2e (a committed or existing spec was run)                   | PASS           | On real PostgreSQL and Redis containers: `plan-shares.postgres.spec.ts` 8 passed, grant roll and bought credit specs passed with it (33 at that run), `credit-switch-on-proof.postgres.spec.ts` 110 passed. `prisma migrate diff` after all migrations: empty.                           |
 | L06  | RBAC across roles and plan tiers (admin, paid, FREE)                    | PASS           | Release-day spec covers every seeded plan with admin grant, migration, trial, monthly and yearly paid. Administrator gets no plan terms; the plan save route refuses a normal user.                                                                                                      |
@@ -45,3 +45,9 @@ after a lapse can give none until the next month. The owner decided to count fro
 - L03, L08: the lead, after release.
 - L13: not measured.
 - L15: the lead, after the push.
+
+## Live check after the release (2026-12-25)
+
+Read-only: the migration is applied; every price version on sale carries its credit rate and monthly price, equal to
+the plan's; no active assignment on a priced plan is without a version; each plan on sale has a token quota and a money
+limit. Public pricing shows no limit. Not seen: a user at the money limit, a purchase.
