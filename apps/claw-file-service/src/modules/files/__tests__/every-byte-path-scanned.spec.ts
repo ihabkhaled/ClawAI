@@ -158,6 +158,7 @@ beforeAll(async () => {
       {} as never,
       metrics as never,
       security,
+      createDefaultSettingsReader(),
     ),
   );
   const chunkService = new TranscriptionChunkService(
@@ -177,6 +178,7 @@ beforeAll(async () => {
       costs as never,
       metrics as never,
       security,
+      createDefaultSettingsReader(),
     ),
   );
   const artifactsService = new ArtifactsService(

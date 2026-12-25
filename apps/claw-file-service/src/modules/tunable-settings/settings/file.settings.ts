@@ -226,6 +226,21 @@ const sttSettings = {
     danger: SettingDanger.Caution,
     failMode: SettingFailMode.Default,
   }),
+  sttSilencePeakDb: defineSetting({
+    key: 'file.stt.silencePeakDb',
+    type: SettingType.Int,
+    default: -50,
+    min: -91,
+    max: -40,
+    step: 1,
+    unit: 'dB',
+    description:
+      'A recording or video track whose loudest point is under this level (dBFS) is not sent to speech to text: nothing is charged and it is read as no speech. A recording whose level cannot be measured is always sent. Lower it (towards -91) if quiet recordings are lost; raise it (towards -40) if faint noise is still being sent.',
+    group: STT_GROUP,
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
   sttFaintAudioPeakDb: defineSetting({
     key: 'file.stt.faintAudioPeakDb',
     type: SettingType.Int,

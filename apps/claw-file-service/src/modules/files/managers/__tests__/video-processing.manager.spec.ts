@@ -30,6 +30,7 @@ import {
   VIDEO_TRANSCRIPTION_INSTRUCTION,
 } from '../../constants/video-processing.constants';
 import { type MediaProcessResult } from '../../types/video-processing.types';
+import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 
 vi.mock('../../adapters/media-tool.adapter', () => ({
   detectAudioVolume: vi.fn(),
@@ -196,6 +197,7 @@ const buildHarness = (file: File | null): Harness => {
     transcription as never,
     cancellation,
     metrics,
+    createDefaultSettingsReader(),
   );
   return {
     manager,
@@ -401,6 +403,17 @@ describe('VideoProcessingManager', () => {
       await harness.manager.handleJob(JOB);
       expect(harness.transcription.transcribeDerivedAudio).toHaveBeenCalledTimes(1);
       expect(media(theWrite(harness)).audioStatus).toBe(VideoAudioStatus.TRANSCRIBED);
+    });
+
+    it.each([
+      ['-52.0', 0],
+      ['-50.0', 1],
+      ['-48.0', 1],
+    ])('a track peaking at %s dB at the default level is sent %s time(s)', async (peak, calls) => {
+      const harness = buildHarness(buildFile());
+      mockedVolume.mockResolvedValue(volumedetect(peak));
+      await harness.manager.handleJob(JOB);
+      expect(harness.transcription.transcribeDerivedAudio).toHaveBeenCalledTimes(calls);
     });
 
     it('no max_volume line in the output → fails open to transcription', async () => {

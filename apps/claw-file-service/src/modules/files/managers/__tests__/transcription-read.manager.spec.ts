@@ -7,7 +7,10 @@
 // auth-service would receive: surface, requestId and units.
 
 import { CachedSettingsReader } from '@claw/shared-settings';
-import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
+import {
+  createLoadedSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { HttpStatus, UnauthorizedException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
@@ -39,12 +42,16 @@ import {
   TRANSCRIBE_READ_MAX_CONCURRENT,
   TRANSCRIBE_READ_MAX_TEXT_CHARS,
 } from '../../constants/transcribe-read.constants';
+import { probePeakVolumeDb } from '../../utilities/audio-level.utility';
 import { classifyReadMedia } from '../../utilities/transcribe-read-media.utility';
 import { transcribeTextSchema } from '../../dto/transcribe-text.dto';
 
 vi.mock('../../adapters/gemini-transcription.adapter', () => ({ transcribeWithGemini: vi.fn() }));
 vi.mock('../../adapters/openai-transcription.adapter', () => ({ transcribeWithOpenAi: vi.fn() }));
 vi.mock('../../utilities/audio-duration.utility', () => ({ probeAudioSeconds: vi.fn() }));
+vi.mock('../../utilities/audio-level.utility', () => ({
+  probePeakVolumeDb: vi.fn(() => Promise.resolve(-12)),
+}));
 
 const mockedProbe = vi.mocked(probeAudioSeconds);
 const mockedGemini = vi.mocked(transcribeWithGemini);
@@ -109,6 +116,11 @@ interface Harness {
   wire: () => WireCall[];
 }
 
+let settingRows: ReturnType<typeof storedRow>[] = [];
+beforeEach(() => {
+  settingRows = [];
+});
+
 const buildHarness = async (
   candidates: { provider: string; model: string }[],
   reserveReply: () => Promise<Response> = () => Promise.resolve(jsonResponse(200, heldReply(900))),
@@ -137,7 +149,10 @@ const buildHarness = async (
       TranscriptionManager,
       TranscriptionMeterManager,
       TranscriptionCostManager,
-      { provide: CachedSettingsReader, useValue: createDefaultSettingsReader() },
+      {
+        provide: CachedSettingsReader,
+        useValue: await createLoadedSettingsReader(async () => settingRows),
+      },
       {
         provide: TranscriptionRateClient,
         useValue: { findRates: vi.fn().mockResolvedValue(null) },
@@ -201,6 +216,20 @@ const refusal = async (promise: Promise<unknown>): Promise<TranscribeReadExcepti
 const paths = (h: Harness): string[] => h.wire().map((c) => c.path);
 const audioDto = { fileName: 'memo.mp3', contentBase64: AUDIO_B64 };
 const videoDto = { fileName: 'clip.mp4', contentBase64: AUDIO_B64 };
+
+describe('TranscriptionReadManager silent audio', () => {
+  it('refuses a measured silent file as no speech, before any hold or provider call', async () => {
+    vi.clearAllMocks();
+    vi.mocked(probePeakVolumeDb).mockResolvedValueOnce(-91);
+    const h = await buildAudioHarness([{ provider: 'GEMINI', model: 'gemini-2.5-flash' }]);
+
+    const error = await refusal(h.reader.read(USER, audioDto));
+
+    expect(error.code).toBe(TranscribeReadErrorCode.NO_SPEECH);
+    expect(h.wire()).toEqual([]);
+    expect(vi.mocked(transcribeWithGemini)).not.toHaveBeenCalled();
+  });
+});
 
 describe('TranscriptionReadManager (POST /files/transcribe-text)', () => {
   beforeEach(() => {
@@ -382,13 +411,14 @@ describe('TranscriptionReadManager (POST /files/transcribe-text)', () => {
       expect(paths(h)).toEqual(['reserve', 'release']);
     });
 
-    it('an empty provider answer releases the hold and is a 502', async () => {
+    it('an empty provider answer releases the hold and is a 422 no speech', async () => {
       mockedGemini.mockResolvedValue({ text: '   ' });
       const h = await buildAudioHarness([GEMINI]);
 
       const error = await refusal(h.reader.read(USER, audioDto));
 
-      expect(error.code).toBe(TranscribeReadErrorCode.FAILED);
+      expect(error.code).toBe(TranscribeReadErrorCode.NO_SPEECH);
+      expect(mockedGemini).toHaveBeenCalledTimes(1);
       expect(paths(h)).not.toContain('finalize');
       expect(paths(h).filter((p) => p === 'release').length).toBe(
         paths(h).filter((p) => p === 'reserve').length,
@@ -595,6 +625,33 @@ describe('TranscriptionReadManager (POST /files/transcribe-text)', () => {
       const error = await refusal(h.reader.read(USER, videoDto));
       expect(error.code).toBe(TranscribeReadErrorCode.ENTITLEMENTS_UNAVAILABLE);
       expect(error.getStatus()).toBe(HttpStatus.SERVICE_UNAVAILABLE);
+    });
+
+    it.each([
+      [-52, false],
+      [-50, true],
+      [-48, true],
+      [null, true],
+    ])(
+      'a video track peaking at %s dB at the default level is sent: %s',
+      async (peakDb, isSent) => {
+        const h = await buildHarness([GEMINI]);
+        h.media.measurePeakVolume.mockResolvedValue(peakDb);
+
+        await h.reader.read(USER, videoDto).catch(() => undefined);
+
+        expect(mockedGemini.mock.calls.length > 0).toBe(isSent);
+      },
+    );
+
+    it('sends a -52 dB track once an admin lowers the silence level', async () => {
+      settingRows = [storedRow('file.stt.silencePeakDb', '-60')];
+      const h = await buildHarness([GEMINI]);
+      h.media.measurePeakVolume.mockResolvedValue(-52);
+
+      await h.reader.read(USER, videoDto).catch(() => undefined);
+
+      expect(mockedGemini).toHaveBeenCalled();
     });
 
     it('a silent track, a missing track and a corrupt container spend nothing', async () => {

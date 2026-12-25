@@ -5,7 +5,10 @@
 // test if it is ever called: no user is ever charged for this route.
 
 import { CachedSettingsReader } from '@claw/shared-settings';
-import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
+import {
+  createLoadedSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { Test } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PaygMeter } from '@claw/shared-entitlements';
@@ -21,6 +24,7 @@ import { TRANSCRIBE_MEDIA_MAX_BYTES } from '../../constants/transcribe-media.con
 import { type TranscribeMediaDto, transcribeMediaSchema } from '../../dto/transcribe-media.dto';
 import { FilesRepository } from '../../repositories/files.repository';
 import { TranscriptionPlatformCostRepository } from '../../repositories/transcription-platform-cost.repository';
+import { probePeakVolumeDb } from '../../utilities/audio-level.utility';
 import { probeAudioSeconds } from '../../utilities/audio-duration.utility';
 import { TranscriptionCostManager } from '../transcription-cost.manager';
 import { TranscriptionMediaManager } from '../transcription-media.manager';
@@ -82,6 +86,11 @@ const staying = { hasLeft: () => false, onUndelivered: (): void => {} };
 
 type Probe = { durationMs: number; hasVideo: boolean; hasAudio: boolean };
 
+let settingRows: ReturnType<typeof storedRow>[] = [];
+beforeEach(() => {
+  settingRows = [];
+});
+
 async function harness(
   candidates: { provider: string; model: string }[] = [GEMINI],
   rateFor: (model: string) => ModelCostRates | null = () => rates(),
@@ -109,7 +118,10 @@ async function harness(
       TranscriptionManager,
       TranscriptionMeterManager,
       TranscriptionCostManager,
-      { provide: CachedSettingsReader, useValue: createDefaultSettingsReader() },
+      {
+        provide: CachedSettingsReader,
+        useValue: await createLoadedSettingsReader(async () => settingRows),
+      },
       TranscriptionMediaManager,
       FileMediaMetricsService,
       // ADR-262: the scan itself is proved in every-byte-path-scanned.spec.ts; here the bytes are clean.
@@ -276,6 +288,40 @@ describe('TranscriptionMediaManager (ADR-251 platform-paid linked recording)', (
     );
 
     expect(result).toMatchObject({ outcome: TranscribeMediaOutcome.NO_SPEECH, costMicroUsd: 0 });
+    expect(mockedGemini).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [-52, false],
+    [-50, true],
+    [-48, true],
+    [null, true],
+  ])('a peak of %s dB at the default level is sent: %s', async (peakDb, isSent) => {
+    vi.mocked(probePeakVolumeDb).mockResolvedValueOnce(peakDb);
+    const h = await harness();
+
+    await h.manager.transcribe(dto(), staying).catch(() => undefined);
+
+    expect(mockedGemini.mock.calls.length > 0).toBe(isSent);
+  });
+
+  it('sends a -52 dB recording once an admin lowers the silence level', async () => {
+    settingRows = [storedRow('file.stt.silencePeakDb', '-60')];
+    vi.mocked(probePeakVolumeDb).mockResolvedValueOnce(-52);
+    const h = await harness();
+
+    await h.manager.transcribe(dto(), staying).catch(() => undefined);
+
+    expect(mockedGemini).toHaveBeenCalled();
+  });
+
+  it('spends nothing on a silent audio file', async () => {
+    vi.mocked(probePeakVolumeDb).mockResolvedValueOnce(-91);
+    const h = await harness();
+
+    const result = await h.manager.transcribe(dto(), staying);
+
+    expect(result).toMatchObject({ outcome: 'NO_SPEECH', costMicroUsd: 0 });
     expect(mockedGemini).not.toHaveBeenCalled();
   });
 

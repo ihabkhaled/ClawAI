@@ -336,8 +336,8 @@ export interface TranscriptionWalkState {
   calls: number;
   /** Whether the one backoff this job may take has been taken. */
   backoffUsed: boolean;
-  /** Whether the one same-model retry after an empty 200 has been taken. */
-  emptyRetryUsed: boolean;
+  /** The first answer that held no words. A second one, or nobody else to ask, makes it "no speech". */
+  wordless: (TranscriptionRunTarget & TranscriptionAttemptCompleted) | null;
   /** Providers that must not be called again (quota gone, or rate-limited twice). */
   blockedProviders: Set<string>;
   /** Calls made per provider, for the request-id suffix. */

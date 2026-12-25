@@ -185,7 +185,7 @@ Full reasoning:
     naming the limit, never silently truncated; a video with no audio track
     or an untranscribed one says so in the document. A track ffmpeg
     `volumedetect` measures as silent (peak below -50 dBFS,
-    `VIDEO_SILENCE_MAX_VOLUME_DB`) is `VideoAudioStatus.NO_SPEECH` — "No speech
+    the default of the setting `file.stt.silencePeakDb`) is `VideoAudioStatus.NO_SPEECH` — "No speech
     detected in the audio track.", checked BEFORE the paid step, so no
     transcription call and no hold; a failed measurement fails open to
     transcription, and an empty transcript of audible audio stays
@@ -325,8 +325,11 @@ Full reasoning:
     its own PAYG hold (`…:PROVIDER`, then `…:PROVIDER:2`), and a 5xx /
     network error / content-policy block (Gemini `SAFETY`, `RECITATION`, …)
     still stops the walk. A 200 with no transcript text (empty, or only
-    `thought: true` parts) gets ONE same-model retry per job under the next
-    request id, then the next model; a `MAX_TOKENS` cut-off goes straight to
+    `thought: true` parts) is a result, not an error (2026-12-25): the same
+    model is never asked again, ONE other model gives a second opinion, and a
+    second blank answer means "no speech was detected". An audio file whose
+    measured peak is below the silence limit makes no paid call at all, as the
+    video path already does. A `MAX_TOKENS` cut-off goes straight to
     the next model. Gemini transcription is sent `temperature: 0` and, only
     for models that accept it (2.5 Flash-Lite; not 2.5 Flash since 2026-11-29, which
     Google serves with a model that rejects 0), `thinkingBudget: 0`

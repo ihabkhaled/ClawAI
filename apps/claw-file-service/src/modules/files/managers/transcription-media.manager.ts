@@ -1,4 +1,6 @@
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { Injectable, Logger } from '@nestjs/common';
+import { fileSettingsRegistry } from '../../tunable-settings/settings/file.settings';
 import {
   TranscribeMediaOutcome,
   TranscribeMediaRefusal,
@@ -46,6 +48,7 @@ import {
 } from '../types/transcription.types';
 import { type MediaWorkspace } from '../types/video-processing.types';
 import { probeAudioSeconds } from '../utilities/audio-duration.utility';
+import { probePeakVolumeDb } from '../utilities/audio-level.utility';
 import {
   pricedModelOf,
   refusedRecording,
@@ -78,7 +81,12 @@ export class TranscriptionMediaManager {
     private readonly costs: TranscriptionCostManager,
     private readonly metrics: FileMediaMetricsService,
     private readonly security: FileSecurityManager,
+    private readonly settings: CachedSettingsReader,
   ) {}
+
+  private silenceBelowDb(): number {
+    return Number(this.settings.get(fileSettingsRegistry.settings.sttSilencePeakDb.key));
+  }
 
   async transcribe(
     dto: TranscribeMediaDto,
@@ -163,8 +171,12 @@ export class TranscriptionMediaManager {
     if (seconds === undefined) {
       return this.notReady(TranscribeMediaRefusal.UNREADABLE);
     }
-    return seconds > maxSeconds
-      ? this.notReady(TranscribeMediaRefusal.TOO_LONG, seconds)
+    if (seconds > maxSeconds) {
+      return this.notReady(TranscribeMediaRefusal.TOO_LONG, seconds);
+    }
+    const peakDb = await probePeakVolumeDb(base64);
+    return isSilentPeak(peakDb, this.silenceBelowDb())
+      ? { ready: false, result: silentRecording(seconds) }
       : { ready: true, audio: { base64, mimeType, sizeBytes: bytes.length, seconds } };
   }
 
@@ -193,7 +205,7 @@ export class TranscriptionMediaManager {
       return this.notReady(TranscribeMediaRefusal.UNREADABLE, seconds);
     }
     const peakDb = await this.media.measurePeakVolume(workspace);
-    if (peakDb !== null && isSilentPeak(peakDb)) {
+    if (isSilentPeak(peakDb, this.silenceBelowDb())) {
       return { ready: false, result: silentRecording(seconds) };
     }
     const audio = {

@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { isPaygCreditExhaustedError, PaygMeter } from '@claw/shared-entitlements';
 import { BillingErrorCode, PaygSurface } from '@claw/shared-types';
 import { TranscriptionCreditRefusalCode, TranscriptionReserveStatus } from '../../../common/enums';
+import { TranscriptionResponseError } from '../../../common/errors';
 import {
   TRANSCRIPTION_PAYG_UNIT_PRICED_OUTPUT_TOKENS,
   TRANSCRIPTION_READ_PAYG_REQUEST_ID_PREFIX,
@@ -25,6 +26,7 @@ import {
   transcriptionReleaseReason,
   transcriptionRequestId,
 } from '../utilities/transcription-payg.utility';
+import { unusableReasonOf } from '../utilities/transcription-unusable.utility';
 
 /**
  * PAYG metering for one transcription attempt (multimodal batch 4).
@@ -178,8 +180,11 @@ export class TranscriptionMeterManager {
   async release(meterHold: TranscriptionMeterHold, error: unknown): Promise<void> {
     const reason = transcriptionReleaseReason(error);
     await this.payg.release(meterHold.hold, reason);
+    // The wallet knows three reasons; the log names what really happened to an answered call.
+    const logged =
+      error instanceof TranscriptionResponseError ? unusableReasonOf(error.issue) : reason;
     this.logger.warn(
-      `release: requestId=${meterHold.requestId} reservationId=${String(meterHold.hold.reservationId)} surface=${meterHold.surface} outcome=RELEASED reason=${reason}`,
+      `release: requestId=${meterHold.requestId} reservationId=${String(meterHold.hold.reservationId)} surface=${meterHold.surface} outcome=RELEASED reason=${logged}`,
     );
   }
 

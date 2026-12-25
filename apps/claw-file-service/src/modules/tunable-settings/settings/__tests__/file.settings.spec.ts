@@ -45,8 +45,19 @@ describe('file settings registry', () => {
     expect(validateValue(level, -24).ok).toBe(false);
   });
 
+  it('seeds the silence level at the old -50 dB, bounded on both sides', () => {
+    const level = settings.sttSilencePeakDb;
+    expect(level.key).toBe('file.stt.silencePeakDb');
+    expect(level.default).toBe(-50);
+    expect(validateValue(level, -91).ok).toBe(true);
+    expect(validateValue(level, -40).ok).toBe(true);
+    expect(validateValue(level, -92).ok).toBe(false);
+    expect(validateValue(level, -39).ok).toBe(false);
+    expect(validateValue(level, -50.5).ok).toBe(false);
+  });
+
   it('keeps every key under the file scope with a unit, description and group', () => {
-    expect(fileSettingsRegistry.definitions).toHaveLength(64);
+    expect(fileSettingsRegistry.definitions).toHaveLength(65);
     for (const definition of fileSettingsRegistry.definitions) {
       expect(definition.key.startsWith('file.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -119,6 +130,7 @@ describe('file settings registry', () => {
         'file.transform.maxWaitMs',
         'file.transform.platformSourcesEnabled',
         'file.transform.replayMinutes',
+        'file.stt.silencePeakDb',
         'file.stt.faintAudioPeakDb',
         'file.stt.callsPerCandidate',
         'file.stt.contextMaxChars',

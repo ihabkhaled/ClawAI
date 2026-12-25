@@ -87,16 +87,6 @@ export const VIDEO_AUDIO_FORMAT = 'mp3';
  */
 export const MEDIA_DERIVED_AUDIO_FORMAT_WHITELIST = 'mp3';
 
-/**
- * Silence threshold for the derived track, in dBFS. `volumedetect` reports the
- * PEAK (`max_volume`); a track whose loudest sample is below -50 dB carries no
- * audible speech (room tone sits around -60 dB; quiet speech peaks well above
- * -30 dB; pure digital silence reads -91 dB). Below it the video is recorded
- * `NO_SPEECH` and the paid transcription is never called. Quiet-but-not-silent
- * audio (at or above this) is still transcribed, and an empty answer there keeps
- * the `TRANSCRIPTION_FAILED` path.
- */
-export const VIDEO_SILENCE_MAX_VOLUME_DB = -50;
 /** The `volumedetect` result line's label, e.g. `max_volume: -91.0 dB`. */
 export const VOLUME_DETECT_MAX_VOLUME_LABEL = 'max_volume:';
 /** The unit after the value on that line. */

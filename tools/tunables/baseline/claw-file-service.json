@@ -121,7 +121,6 @@
     "apps/claw-file-service/src/modules/files/constants/video-processing.constants.ts::VIDEO_MAX_PIXELS": "8294400",
     "apps/claw-file-service/src/modules/files/constants/video-processing.constants.ts::VIDEO_PROCESSING_LOCK_TTL_SECONDS": "900",
     "apps/claw-file-service/src/modules/files/constants/video-processing.constants.ts::VIDEO_PROCESSING_STALE_MS": "600000",
-    "apps/claw-file-service/src/modules/files/constants/video-processing.constants.ts::VIDEO_SILENCE_MAX_VOLUME_DB": "-50",
     "apps/claw-file-service/src/modules/files/constants/video-processing.constants.ts::VIDEO_STALE_ATTEMPTS_TTL_SECONDS": "86400",
     "apps/claw-file-service/src/modules/files/constants/video-processing.constants.ts::VIDEO_STALE_BOOT_GRACE_MS": "5000",
     "apps/claw-file-service/src/modules/files/constants/video-processing.constants.ts::VIDEO_STALE_MAX_REQUEUES": "3",

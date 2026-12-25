@@ -835,7 +835,7 @@ Tests replace `transcriptionResolution` (`constants/transcription-outbound.const
 | Model refused (modality 400, 404)                                                | `classifyTranscriptionFailure` → `MODEL_REJECTED` | Next candidate — the same provider's next model first                                                                                                                                                                     |
 | Transient 429                                                                    | `RATE_LIMITED`                                    | One `TRANSCRIPTION_RATE_LIMIT_BACKOFF_MS` retry per job; a second 429 skips the provider                                                                                                                                  |
 | 402, or OpenAI `insufficient_quota`; 401 or 403                                  | `QUOTA_EXHAUSTED`; `KEY_REFUSED`                  | Skip the provider, no retry; not called again for 60 s, with the same error                                                                                                                                               |
-| 200, no text / reasoning-only                                                    | `EMPTY_RESPONSE`                                  | ONE same-model retry per job under the next request id (`…:GEMINI:2`), then the next candidate; provider not skipped                                                                                                      |
+| 200, no text / reasoning-only                                                    | `EMPTY_RESPONSE`                                  | An answer, not an error: no same-model retry, ONE second opinion by the next model; wordless again = no speech                                                                                                            |
 | 200 cut off at `MAX_TOKENS`                                                      | `INCOMPLETE_RESPONSE`                             | Next candidate, no same-model retry (same ceiling, same cut)                                                                                                                                                              |
 | 200, text is a model refusing audio ("I cannot process audio files", 2026-11-23) | `MODEL_REJECTED` (issue `REFUSAL`)                | Next candidate; never returned as a transcript or a Live caption (`isModelAudioRefusal`, ≤ 400 chars, patterns in `transcription.constants.ts`)                                                                           |
 | 5xx, network, content-policy block                                               | `TERMINAL`                                        | Stop; a block records `TRANSCRIPTION_CONTENT_BLOCKED_MESSAGE` and is permanent (422 on the chunk and read routes)                                                                                                         |
@@ -863,6 +863,9 @@ A block counts as permanent only when no rate-limited or out-of-quota provider w
 On the user-metered paths (uploads, video audio, `transcribe-text`) the same calls release the user's hold as
 before and are written to `transcription_platform_costs` (what the platform paid; no user, file or text). A
 blocked `transcribe-text` read is now 422 `TRANSCRIBE_READ_BLOCKED`.
+
+These rows and the `transcribe-chunk` costs a caller books do not reach auth-service, so they are outside the
+plan's monthly money limit ([media pricing](../business/media-pricing.md)).
 
 **Calls that never answer, and callers that leave (2026-12-01).** A chunk caller sends `x-caller-timeout-ms`; the
 walk gives each provider call what is left of it less 3 s, and starts none with under 3 s left.
@@ -897,9 +900,10 @@ Speech hints (2026-12-13, [ADR-303](../13-adr/adr-303-highlight-quality-speech-m
 `extractionError` is always a fixed `TRANSCRIPTION_*_MESSAGE` sentence
 (busy / temporarily unavailable / no model accepted it / service error); the
 raw provider text is logged as `runCandidates: … kind=<KIND> — <raw>`. When
-the walk runs dry after empty answers the sentence is "Audio transcription
-failed: The provider returned an empty transcript." (event `EMPTY_TRANSCRIPT`);
-after cut-offs, `TRANSCRIPTION_INCOMPLETE_MESSAGE`.
+the second opinion on a wordless answer fails for a real reason (cut off,
+refused, busy) and nobody else answers, the walk keeps that failure ("The
+provider returned an empty transcript.", `EMPTY_TRANSCRIPT`, or the busy
+sentence). Real errors keep their retries and fallbacks. After cut-offs, `TRANSCRIPTION_INCOMPLETE_MESSAGE`.
 
 ### Gemini request and response (2026-09-25)
 
@@ -913,11 +917,12 @@ after cut-offs, `TRANSCRIPTION_INCOMPLETE_MESSAGE`.
   counts, never with transcript text. A block, a `MAX_TOKENS` cut-off or a
   reasoning-only answer throws `TranscriptionResponseError` with a typed
   `TranscriptionResponseIssue`, classified per the table above.
-- Silent video track (2026-09-25): ffmpeg `volumedetect` runs on the derived
-  MP3 before any paid step; peak < -50 dBFS (`VIDEO_SILENCE_MAX_VOLUME_DB`) →
-  `VideoAudioStatus.NO_SPEECH`, "No speech detected in the audio track.", no
-  transcription call, no hold. A failed measurement fails open to transcription;
-  an empty transcript of quiet-but-audible audio stays `TRANSCRIPTION_FAILED`.
+- Silent track (video 2026-09-25, audio files 2026-12-25): ffmpeg `volumedetect`
+  runs before any paid step on a video's derived MP3, an audio upload, a
+  `transcribe-text` audio file and a linked recording; peak < -50 dBFS
+  (the setting `file.stt.silencePeakDb`, default -50 dB) → no speech, no transcription call, no hold
+  (the upload's `file.transcribe_completed` names no provider or model). A failed
+  measurement fails open to transcription. The live chunk route does not measure.
 
 Runbook: [`runbook-voice-note-transcription-failed.md`](../11-runbooks/runbook-voice-note-transcription-failed.md).
 
@@ -940,8 +945,10 @@ image-service's `callMeteredCloudProvider`); `PaygMeter` comes from the global
   before the next is taken.
 - Gemini is sent `hold.maxOutputTokens`, the GRANTED ceiling (rule 37 item 2).
 - Release on a provider throw (`PROVIDER_ERROR`), an axios timeout
-  (`TIMEOUT`) or an empty / blocked / cut-off answer — the empty-answer retry
-  is a fresh hold under the next `providerAttempt`, released the same way.
+  (`TIMEOUT`) or a wordless / blocked / cut-off answer. The wallet knows only
+  those reasons and `CANCELLED`, so an answered call is still sent as
+  `PROVIDER_ERROR`; the service log names it (`reason=EMPTY`, `THOUGHT_ONLY`,
+  `TRUNCATED`, `BLOCKED`, `REFUSAL`).
 - Refusals are results, not throws, and stop the candidate loop. They are
   recorded in `extractionError` with a readable message and published as
   `file.transcribe_failed` with `reasonCode` `INSUFFICIENT_CREDIT` (402, or a
@@ -972,8 +979,13 @@ words. GROQ and OpenAI were never asked: the walk stops at the first answer with
 | is two or more clock stamps (`00:02 00:04`)             | no speech                                                        |
 | other digits, in any digit script                       | no speech only when the peak is under the faint level; else kept |
 
+- The silence level is the admin setting `file.stt.silencePeakDb` (default -50 dB, -91 to -40). A peak
+  strictly under it is not sent on any path (upload, `transcribe-text`, linked recording, video track); a
+  peak that cannot be measured is always sent.
 - The faint level is the admin setting `file.stt.faintAudioPeakDb` (default -35 dB, -60 to -25).
-- No speech ends the walk: another model would be paid to invent words over the same sound.
+- Stamps or tags end the walk: another model would be paid to invent words over the same sound.
+- A blank or reasoning-only answer (2026-12-25) gets ONE second opinion by another model, never the same one again.
+  Blank again, or no other model to ask, is no speech. It is logged `heard no words`.
 - The user is charged nothing (the hold is released, as for any empty answer) and the call is booked as a platform cost
   with reason `EMPTY`.
 - An audio upload stores `No speech was detected in this audio file.`; a video is `NO_SPEECH`; the read route answers

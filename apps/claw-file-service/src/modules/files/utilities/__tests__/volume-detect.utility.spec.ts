@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { VIDEO_SILENCE_MAX_VOLUME_DB } from '../../constants/video-processing.constants';
 import { isSilentPeak, parseMaxVolumeDb } from '../volume-detect.utility';
 
 const STDERR = [
@@ -41,13 +40,17 @@ describe('parseMaxVolumeDb', () => {
 });
 
 describe('isSilentPeak', () => {
-  it('is silent strictly below the threshold, not at it', () => {
-    expect(VIDEO_SILENCE_MAX_VOLUME_DB).toBe(-50);
-    expect(isSilentPeak(-91)).toBe(true);
-    expect(isSilentPeak(Number.NEGATIVE_INFINITY)).toBe(true);
-    expect(isSilentPeak(-50.1)).toBe(true);
-    expect(isSilentPeak(-50)).toBe(false);
-    expect(isSilentPeak(-42)).toBe(false);
-    expect(isSilentPeak(-3)).toBe(false);
+  it('is silent strictly below the level it is given, not at it', () => {
+    expect(isSilentPeak(-91, -50)).toBe(true);
+    expect(isSilentPeak(Number.NEGATIVE_INFINITY, -50)).toBe(true);
+    expect(isSilentPeak(-52, -50)).toBe(true);
+    expect(isSilentPeak(-50.1, -50)).toBe(true);
+    expect(isSilentPeak(-50, -50)).toBe(false);
+    expect(isSilentPeak(-48, -50)).toBe(false);
+    expect(isSilentPeak(-52, -60)).toBe(false);
+  });
+
+  it('never calls an unmeasured peak silent', () => {
+    expect(isSilentPeak(null, -40)).toBe(false);
   });
 });

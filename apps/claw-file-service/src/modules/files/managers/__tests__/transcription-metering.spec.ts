@@ -554,7 +554,7 @@ describe('TranscriptionManager — PAYG metering', () => {
     expect(h.wire()[1]?.body).toEqual({ reservationId: 'res-1', reason: 'TIMEOUT' });
   });
 
-  it('an empty transcript releases the hold instead of charging for silence — retry included', async () => {
+  it('an empty transcript releases the hold instead of charging for silence', async () => {
     mockedGemini.mockResolvedValue({ text: '  ' });
     const h = await buildHarness(buildFile(), [GEMINI], () =>
       Promise.resolve(jsonResponse(200, heldReply(1_048))),
@@ -562,18 +562,12 @@ describe('TranscriptionManager — PAYG metering', () => {
 
     await h.manager.handleJob({ fileId: 'file-1', userId: 'uploader-1' });
 
-    // One same-model retry after an empty 200, under its own request id; both
-    // holds go back.
-    expect(paths(h)).toEqual(['reserve', 'release', 'reserve', 'release']);
-    const reserveIds = h
-      .wire()
-      .filter((c) => c.path === 'reserve')
-      .map((c) => c.body.requestId);
-    expect(reserveIds).toEqual(['transcription:file-1:GEMINI', 'transcription:file-1:GEMINI:2']);
-    expect(failedPayload(h).reasonCode).toBe('EMPTY_TRANSCRIPT');
+    // No other model to ask: one call, its hold goes back, and silence is the result.
+    expect(paths(h)).toEqual(['reserve', 'release']);
+    expect(mockedGemini).toHaveBeenCalledTimes(1);
   });
 
-  it('a credit refusal on the empty-answer retry still ends the walk (rule 37 item 18)', async () => {
+  it('a credit refusal on the second opinion still ends the walk (rule 37 item 18)', async () => {
     mockedGemini.mockResolvedValue({ text: '' });
     mockedOpenAi.mockResolvedValue({ text: 'must never be called', durationSeconds: 1 });
     let n = 0;

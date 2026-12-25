@@ -1,6 +1,8 @@
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { PaygSurface, VideoProcessingFailureReason } from '@claw/shared-types';
+import { fileSettingsRegistry } from '../../tunable-settings/settings/file.settings';
 import {
   TranscribeReadErrorCode,
   TranscriptionAttemptStatus,
@@ -40,6 +42,7 @@ import {
 } from '../types/transcription.types';
 import { type MediaWorkspace, type VideoProbeSummary } from '../types/video-processing.types';
 import { probeAudioSeconds } from '../utilities/audio-duration.utility';
+import { probePeakVolumeDb } from '../utilities/audio-level.utility';
 import { boundReadText, classifyReadMedia } from '../utilities/transcribe-read-media.utility';
 import { isSilentPeak } from '../utilities/volume-detect.utility';
 import { recordingScanTarget } from '../utilities/transcribe-scan.utility';
@@ -71,7 +74,12 @@ export class TranscriptionReadManager {
     private readonly planLimit: VideoPlanLimitManager,
     private readonly metrics: FileMediaMetricsService,
     private readonly security: FileSecurityManager,
+    private readonly settings: CachedSettingsReader,
   ) {}
+
+  private silenceBelowDb(): number {
+    return Number(this.settings.get(fileSettingsRegistry.settings.sttSilencePeakDb.key));
+  }
 
   async read(userId: string, dto: TranscribeTextDto): Promise<TranscribeReadResult> {
     const classification = classifyReadMedia(dto.fileName, dto.mimeType);
@@ -130,10 +138,22 @@ export class TranscriptionReadManager {
       return this.readVideo(userId, bytes);
     }
     const base64 = bytes.toString('base64');
+    this.assertAudible(await probePeakVolumeDb(base64));
     // Fails open to the byte-derived estimate, exactly like the upload path:
     // the hold is never sized to zero.
     const seconds = await probeAudioSeconds(base64);
     return this.transcribe(userId, { base64, mimeType, sizeBytes: bytes.length, seconds });
+  }
+
+  /** A measured silent track is refused before any hold or call; unmeasured (null) fails open. */
+  private assertAudible(peakDb: number | null): void {
+    if (isSilentPeak(peakDb, this.silenceBelowDb())) {
+      throw this.refuse(
+        TranscribeReadErrorCode.NO_SPEECH,
+        TRANSCRIBE_READ_NO_SPEECH_MESSAGE,
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
+    }
   }
 
   /** Fails open: a probe that cannot read the bytes leaves them on the audio path. */
@@ -197,13 +217,7 @@ export class TranscriptionReadManager {
     // Silence gate BEFORE the paid step: no hold, no provider call. An
     // unmeasurable track (null) fails open to transcription.
     const peakDb = await this.media.measurePeakVolume(workspace);
-    if (peakDb !== null && isSilentPeak(peakDb)) {
-      throw this.refuse(
-        TranscribeReadErrorCode.NO_SPEECH,
-        TRANSCRIBE_READ_NO_SPEECH_MESSAGE,
-        HttpStatus.UNPROCESSABLE_ENTITY,
-      );
-    }
+    this.assertAudible(peakDb);
     return {
       base64: track.toString('base64'),
       mimeType: VIDEO_AUDIO_MIME_TYPE,

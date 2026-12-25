@@ -315,16 +315,16 @@ describe('platform-paid chunk: every billed attempt reaches the caller once', ()
     expect(error.code).toBe(TranscribeChunkErrorCode.FAILED);
   });
 
-  it('prices reasoning-only replies, each retry its own entry', async () => {
+  it('prices a reasoning-only reply once, as a chunk with no speech and no retry', async () => {
     const harness = await buildHarness([FLASH_LITE]);
     httpPost.mockResolvedValue(thoughtOnly());
 
-    const error = await chunkRefusal(harness);
+    const result = await harness.chunk.transcribe(dto);
 
-    expect(error.failedAttempts).toHaveLength(2);
-    expect(error.failedAttempts[0]).toMatchObject({
-      reason: TranscriptionUnusableReason.THOUGHT_ONLY,
-      outputTokens: 100,
+    expect(httpPost).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({
+      noSpeech: true,
+      failedAttempts: [],
       costMicroUsd: 278 + 100 * 2,
     });
   });
@@ -426,10 +426,10 @@ describe('user-metered paths: the user is never charged, the platform books the 
   });
 
   it('books both empty answers and settles nothing', async () => {
-    const harness = await buildHarness([FLASH_LITE]);
+    const harness = await buildHarness([FLASH_LITE, FLASH]);
     httpPost.mockResolvedValue(said(' '));
 
-    await harness.walk.runCandidates(context, [FLASH_LITE]);
+    await harness.walk.runCandidates(context, [FLASH_LITE, FLASH]);
 
     expect(harness.wire().map((call) => call.path)).not.toContain('finalize');
     expect(harness.ledger.create.mock.calls.map((call) => call[0].reason)).toEqual([

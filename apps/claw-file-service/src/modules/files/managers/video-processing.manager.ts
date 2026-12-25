@@ -1,3 +1,4 @@
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
@@ -9,6 +10,7 @@ import {
   VideoAudioStatus,
   VideoProcessingFailureReason,
 } from '@claw/shared-types';
+import { fileSettingsRegistry } from '../../tunable-settings/settings/file.settings';
 import { type File, FileIngestionStatus } from '../../../generated/prisma';
 import {
   DerivedTranscriptionStatus,
@@ -111,7 +113,12 @@ export class VideoProcessingManager implements OnModuleInit {
     private readonly transcription: TranscriptionManager,
     private readonly cancellation: VideoCancellationManager,
     private readonly metrics: FileMediaMetricsService,
+    private readonly settings: CachedSettingsReader,
   ) {}
+
+  private silenceBelowDb(): number {
+    return Number(this.settings.get(fileSettingsRegistry.settings.sttSilencePeakDb.key));
+  }
 
   /**
    * Subscribing at module init is load-bearing: the topic exchange drops a
@@ -341,7 +348,7 @@ export class VideoProcessingManager implements OnModuleInit {
     if (await this.cancellation.checkpoint(watch, VideoProcessingStep.TRANSCRIPTION)) {
       return null;
     }
-    if (peakDb !== null && isSilentPeak(peakDb)) {
+    if (isSilentPeak(peakDb, this.silenceBelowDb())) {
       this.logger.log(
         `transcribeTrack: fileId=${file.id} silent track (max_volume=${String(peakDb)} dB) — NO_SPEECH, transcription skipped`,
       );

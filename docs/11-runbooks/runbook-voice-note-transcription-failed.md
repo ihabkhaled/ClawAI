@@ -34,7 +34,8 @@ Each job prints, in order:
 | `kind=QUOTA_EXHAUSTED` (402) or `kind=KEY_REFUSED` (401, 403)          | That provider's account has no credit or refuses the key | Top up or replace the key; Highlight jobs fail with `HIGHLIGHT_MODEL_UNAVAILABLE`     |
 | `kind=RATE_LIMITED` twice, then the next provider                      | Transient limit; the walk already did its one backoff    | Nothing, unless it persists — then raise the provider's quota                         |
 | `no audio-capable connector configured`                                | No GEMINI/OPENAI row claims audio after the heuristic    | Enable a Gemini `flash` / `flash-lite` model or an OpenAI connector                   |
-| `failed — …` (5xx, ECONNRESET, empty transcript)                       | Terminal; the walk stops on purpose                      | Provider outage, or a silent recording                                                |
+| `failed — …` (5xx, ECONNRESET)                                         | Terminal; the walk stops on purpose                      | Provider outage                                                                       |
+| Empty or reasoning-only transcript                                     | Not terminal: one other model, then "no speech"          | No words in the recording                                                             |
 
 ## 3. Check the connector catalog (read-only)
 

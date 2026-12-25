@@ -463,24 +463,19 @@ first try.
    `MAX_TOKENS` → `TRUNCATED` → `INCOMPLETE_RESPONSE`: next model, no
    same-model retry (same ceiling, same cut). Reasoning-only → `THOUGHT_ONLY`
    → treated as empty.
-3. **One retry on an empty answer.** `EMPTY_RESPONSE` gets ONE same-model
-   retry per JOB (`walk.emptyRetryUsed`, like `backoffUsed`, no delay). The
-   retry is the next `providerAttempt`, so its request id is `…:GEMINI:2` —
-   the existing per-call suffix, not a new scheme — and a fresh hold; the
-   empty one was already released in `attemptCandidate`'s catch. Then the
-   walk moves to the next candidate (provider NOT blocked). All inside
-   `TRANSCRIPTION_MAX_PROVIDER_CALLS`. A credit refusal on the retry still
-   ends the walk (rule 37 item 18).
+3. **An empty answer is never retried on the same model.** A blank or
+   reasoning-only answer gets ONE second opinion from another model. Wordless
+   again, or no other model, is COMPLETED "no speech". A real failure keeps the
+   failure.
 
 Classification lives in ONE place: `classifyTranscriptionFailure` reads the
 typed `issue`, never the message. A plain `Error` with the empty-transcript
-text stays `TERMINAL` — only the typed error retries.
+text stays `TERMINAL`.
 
-**Deliberately not done — silence detection for video.** `volumedetect` is
-cheap, but the honest outcome needs a new `VideoAudioStatus` in
-`@claw/shared-types` (every service affected), and reusing `TRANSCRIBED`
-with no provider would mislead the UI and the model. A silent track still ends
-`TRANSCRIPTION_FAILED` after two released holds.
+**Silence is measured before any paid call.** A peak under the admin setting
+`file.stt.silencePeakDb` (default -50 dBFS) is "no speech": no hold, no call, on
+uploads, `transcribe-text`, linked recordings and video tracks. A peak that
+cannot be measured is always sent.
 
 Tests: `gemini-transcription.adapter.spec.ts` (config per model, parts,
 finish reasons), `gemini-transcription-response.utility.spec.ts`,

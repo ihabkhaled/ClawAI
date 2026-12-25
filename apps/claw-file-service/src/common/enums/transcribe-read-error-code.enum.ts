@@ -20,7 +20,7 @@ export enum TranscribeReadErrorCode {
   NO_AUDIO_TRACK = 'TRANSCRIBE_READ_NO_AUDIO_TRACK',
   /** ffmpeg could not pull the audio track out. */
   AUDIO_EXTRACTION_FAILED = 'TRANSCRIBE_READ_AUDIO_EXTRACTION_FAILED',
-  /** The audio track is silent: no provider call, nothing billed. */
+  /** The audio is silent (no provider call, nothing billed), or two models heard no words in it. */
   NO_SPEECH = 'TRANSCRIBE_READ_NO_SPEECH',
   /** The caller's credit cannot cover the read (402). */
   INSUFFICIENT_CREDIT = 'TRANSCRIBE_READ_INSUFFICIENT_CREDIT',
@@ -34,7 +34,7 @@ export enum TranscribeReadErrorCode {
   TOOL_UNAVAILABLE = 'TRANSCRIBE_READ_TOOL_UNAVAILABLE',
   /** No connector can transcribe audio right now (503). */
   UNAVAILABLE = 'TRANSCRIBE_READ_UNAVAILABLE',
-  /** Every provider attempt failed or answered empty (502). Holds were released. */
+  /** Every provider attempt failed (502). Holds were released. */
   FAILED = 'TRANSCRIBE_READ_FAILED',
   /** The provider's content policy refused this audio (422, permanent). Holds were released. */
   BLOCKED = 'TRANSCRIBE_READ_BLOCKED',

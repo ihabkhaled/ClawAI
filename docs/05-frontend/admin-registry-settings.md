@@ -128,3 +128,10 @@ Research headless-browser text (2026-12-18): `registry-setting-text/research-hea
 `registry-setting-text-translations.ts`, carries `research.headless.recycleAfterPages` (40), `research.headless.recycleRssMb` (1200) and
 `research.headless.closeTimeoutSeconds` (5), group "Pages", in 13 languages. They say when research-service asks the research browser to restart
 Chromium (after that many pages or past that memory size) and how long a page close may take before a restart is asked for instead.
+
+## A value and its unit (2026-12-25)
+
+`registryValueWithUnit` writes the unit so it agrees with the number (`Intl.PluralRules`); a text value such as a
+model id has no unit. The plural (general) word stays in `registry-setting-unit-translations.ts`; the other forms
+are in `setting-unit-plural-translations.ts`. A new counted unit needs a row in both. The forms were written by a
+model; native review is pending.

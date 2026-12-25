@@ -94,6 +94,7 @@ import { isInstructionFollower, rankForSegments } from '../utilities/transcripti
 import { openAiTranscriptionModel } from '../utilities/transcription-model.utility';
 import { probeAudioSeconds } from '../utilities/audio-duration.utility';
 import { probePeakVolumeDb } from '../utilities/audio-level.utility';
+import { isSilentPeak } from '../utilities/volume-detect.utility';
 import { isNoSpeechTranscript } from '../utilities/transcript-speech.utility';
 import {
   estimateTranscriptOutputTokens,
@@ -276,6 +277,16 @@ export class TranscriptionManager implements OnModuleInit {
       return;
     }
 
+    // A measured silent track is never sent: no hold, no provider call. Unmeasured fails open.
+    const peakDb = await probePeakVolumeDb(base64);
+    if (
+      peakDb !== null &&
+      isSilentPeak(peakDb, this.num(fileSettingsRegistry.settings.sttSilencePeakDb))
+    ) {
+      await this.recordSilence(file, userId, startedAt, peakDb);
+      return;
+    }
+
     // gpt-transcribe and gemini-transcribe-1 report no duration, and both are priced per second,
     // so the billed seconds are measured here. undefined (probe failed / no per-second candidate)
     // sizes the hold on the byte-derived worst case, never zero, and is never settled on it.
@@ -306,6 +317,33 @@ export class TranscriptionManager implements OnModuleInit {
       );
       await this.applyUploadOutcome(file, userId, outcome, startedAt);
     }
+  }
+
+  /** "No speech" for an upload no provider was asked about, so the event names none. */
+  private async recordSilence(
+    file: File,
+    userId: string,
+    startedAt: number,
+    peakDb: number,
+  ): Promise<void> {
+    this.logger.log(
+      `runTranscription: fileId=${file.id} silent track (max_volume=${String(peakDb)} dB) — NO_SPEECH, transcription skipped`,
+    );
+    await this.filesRepository.saveExtractionResult(file.id, {
+      extractedText: TRANSCRIPT_NO_SPEECH_FILE_LINE,
+      extractionError: null,
+      status: FileIngestionStatus.COMPLETED,
+    });
+    const payload: FileTranscribeCompletedPayload = {
+      fileId: file.id,
+      userId,
+      provider: '',
+      model: '',
+      characters: 0,
+      durationMs: Date.now() - startedAt,
+      timestamp: new Date().toISOString(),
+    };
+    void this.rabbitMQService.publish(EventPattern.FILE_TRANSCRIBE_COMPLETED, payload);
   }
 
   /** The single write + event for an audio upload, whichever way the loop ended. */
@@ -463,10 +501,10 @@ export class TranscriptionManager implements OnModuleInit {
    *    KEY_REFUSED (401, 403): that key cannot be used. Skip the provider
    *    without retrying. When every provider answered one of these the
    *    outcome says `isEveryProviderRefused`.
-   *  - EMPTY_RESPONSE (a 200 with no text, or reasoning-only parts): one
-   *    retry of the same model, once per JOB, under the next request id
-   *    (`…:GEMINI:2`); after that the next candidate. The provider is not
-   *    blocked — another of its models may hear the audio.
+   *  - EMPTY_RESPONSE (a 200 with no text, or reasoning-only parts): an
+   *    answer, not an error. The same model is never asked again; ONE other
+   *    model gives a second opinion. If it has no words either, or there is no
+   *    other model to ask, the result is COMPLETED with '' (no speech).
    *  - INCOMPLETE_RESPONSE (a 200 cut off at MAX_TOKENS): the next candidate,
    *    no same-model retry — the same ceiling would cut at the same place.
    *  - TERMINAL (5xx, network, a SAFETY/RECITATION block): stop. It may have
@@ -536,7 +574,7 @@ export class TranscriptionManager implements OnModuleInit {
     const walk: TranscriptionWalkState = {
       calls: 0,
       backoffUsed: false,
-      emptyRetryUsed: false,
+      wordless: null,
       blockedProviders: new Set<string>(),
       providerCalls: new Map<string, number>(),
       seen: new Set<TranscriptionFailureKind>(),
@@ -568,6 +606,9 @@ export class TranscriptionManager implements OnModuleInit {
         return { ...outcome, unusableCalls: walk.unusable };
       }
     }
+    if (walk.wordless !== null && this.onlyWordlessSeen(walk)) {
+      return this.noWords(walk.wordless, walk);
+    }
     if (walk.unpriced !== null) {
       // Nobody answered, and a vendor was passed over for having no price: that is the reason to give.
       return { ...walk.unpriced, unusableCalls: walk.unusable };
@@ -581,6 +622,19 @@ export class TranscriptionManager implements OnModuleInit {
       model: this.effectiveModel(walk.last),
       unusableCalls: walk.unusable,
     };
+  }
+
+  /** No real failure stood between the wordless answer and a second opinion. */
+  private onlyWordlessSeen(walk: TranscriptionWalkState): boolean {
+    return [...walk.seen].every((kind) => kind === TranscriptionFailureKind.EMPTY_RESPONSE);
+  }
+
+  /** The answering call is the result, so it is not also listed among the calls that gave nothing. */
+  private noWords(
+    answer: NonNullable<TranscriptionWalkState['wordless']>,
+    walk: TranscriptionWalkState,
+  ): TranscriptionRunOutcome {
+    return { ...answer, unusableCalls: walk.unusable.filter((c) => c.result !== answer.result) };
   }
 
   /**
@@ -620,8 +674,7 @@ export class TranscriptionManager implements OnModuleInit {
 
   /**
    * At most `TRANSCRIPTION_CALLS_PER_CANDIDATE` calls on one candidate: the
-   * first, plus one retry (the job-wide 429 retry or the job-wide empty-answer
-   * retry). Each call takes the next `providerAttempt`, so a retry is its own
+   * first, plus one retry (the job-wide 429 retry). Each call takes the next `providerAttempt`, so a retry is its own
    * hold under its own request id. Returns the final outcome, or null when the
    * walk should move to the next candidate.
    */
@@ -749,6 +802,9 @@ export class TranscriptionManager implements OnModuleInit {
       return { retry: false, outcome };
     }
     walk.seen.add(kind);
+    if (kind === TranscriptionFailureKind.EMPTY_RESPONSE) {
+      return this.settleWordless(context, capability, walk, error);
+    }
     this.logger.warn(
       `runCandidates: fileId=${context.fileId} provider=${provider} model=${model} kind=${kind} — ${raw}`,
     );
@@ -757,6 +813,31 @@ export class TranscriptionManager implements OnModuleInit {
     }
     this.blockProvider(provider, kind, walk);
     return { retry: false, outcome: null };
+  }
+
+  /** The first wordless answer asks one other model; the second one ends the walk as "no speech". */
+  private settleWordless(
+    context: TranscriptionRequestContext,
+    capability: TranscriptionCapability,
+    walk: TranscriptionWalkState,
+    error: unknown,
+  ): { retry: boolean; outcome: TranscriptionCandidateOutcome | null } {
+    const model = this.effectiveModel(capability);
+    const billed = error instanceof TranscriptionResponseError ? error.billed : undefined;
+    const answer: NonNullable<TranscriptionWalkState['wordless']> = {
+      status: TranscriptionAttemptStatus.COMPLETED,
+      transcript: '',
+      result: billed ?? { text: '' },
+      capability,
+      model,
+    };
+    const isSecond = walk.wordless !== null;
+    this.logger.log(
+      `runCandidates: fileId=${context.fileId} provider=${capability.provider} model=${model} heard no words (${isSecond ? 'second opinion, no speech' : 'asking one other model'})`,
+    );
+    walk.wordless ??= answer;
+    // The text is emptied only here: the billed object stays the one the cost ledger holds.
+    return { retry: false, outcome: isSecond ? this.noWords(answer, walk) : null };
   }
 
   /** Out of this walk when the kind says so; a refused account also sits out the next minute. */
@@ -859,8 +940,8 @@ export class TranscriptionManager implements OnModuleInit {
 
   /**
    * Whether the SAME candidate gets one more call: the job's one backoff
-   * retry after a transient 429, or its one retry after an empty 200. Both
-   * are once per job, so the walk can never spin on one model.
+   * retry after a transient 429, once per job, so the walk can never spin on
+   * one model.
    */
   private async retrySameCandidate(
     context: TranscriptionRequestContext,
@@ -874,11 +955,6 @@ export class TranscriptionManager implements OnModuleInit {
     ) {
       walk.backoffUsed = true;
       await waitForTranscriptionBackoff(this.backoffMs());
-      return true;
-    }
-    if (kind === TranscriptionFailureKind.EMPTY_RESPONSE && !walk.emptyRetryUsed) {
-      // No delay: an empty answer is not a rate signal.
-      walk.emptyRetryUsed = true;
       return true;
     }
     return false;

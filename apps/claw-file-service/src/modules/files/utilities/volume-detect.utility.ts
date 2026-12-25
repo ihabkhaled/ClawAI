@@ -1,5 +1,4 @@
 import {
-  VIDEO_SILENCE_MAX_VOLUME_DB,
   VOLUME_DETECT_MAX_VOLUME_LABEL,
   VOLUME_DETECT_NEGATIVE_INFINITY,
   VOLUME_DETECT_UNIT_SUFFIX,
@@ -32,7 +31,10 @@ export function parseMaxVolumeDb(stderr: string): number | null {
   return value.length === 0 || !Number.isFinite(parsed) ? null : parsed;
 }
 
-/** Below the silence threshold: no audible speech, so nothing to transcribe (or charge). */
-export function isSilentPeak(maxVolumeDb: number): boolean {
-  return maxVolumeDb < VIDEO_SILENCE_MAX_VOLUME_DB;
+/**
+ * Under the admin's silence level (file.stt.silencePeakDb): no audible speech, so
+ * nothing to transcribe or charge. A peak that could not be measured is never silent.
+ */
+export function isSilentPeak(maxVolumeDb: number | null, silentBelowDb: number): boolean {
+  return maxVolumeDb !== null && maxVolumeDb < silentBelowDb;
 }

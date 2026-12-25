@@ -37,10 +37,14 @@ import {
   TRANSCRIPTION_RATE_LIMIT_BACKOFF_MS,
   TRANSCRIPTION_TOO_LARGE_MESSAGE,
 } from '../../constants/transcription.constants';
+import { TRANSCRIPT_NO_SPEECH_FILE_LINE } from '../../constants/transcript-speech.constants';
 import { waitForTranscriptionBackoff } from '../../utilities/transcription-backoff.utility';
 import { probeAudioSeconds } from '../../utilities/audio-duration.utility';
 import { probePeakVolumeDb } from '../../utilities/audio-level.utility';
-import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
+import {
+  createSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 
 vi.mock('../../adapters/gemini-transcription.adapter', () => ({
   transcribeWithGemini: vi.fn(),
@@ -69,6 +73,7 @@ const mockedOpenAi = transcribeWithOpenAi as Mock;
 const mockedProbe = probeAudioSeconds as Mock;
 const mockedBackoff = waitForTranscriptionBackoff as Mock;
 const mockedPeak = probePeakVolumeDb as Mock;
+let settingRows: ReturnType<typeof storedRow>[] = [];
 
 /** An axios error carrying a provider body, the shape `httpPost` re-throws. */
 const providerError = (status: number, data: unknown): Error => {
@@ -111,7 +116,10 @@ interface Harness {
   metrics: FileMediaMetricsService;
 }
 
-const buildHarness = (file: File | null): Harness => {
+const buildHarness = (
+  file: File | null,
+  reader = createSettingsReader(async () => settingRows),
+): Harness => {
   const filesRepository = {
     findById: vi.fn().mockResolvedValue(file),
     saveExtractionResult: vi.fn().mockResolvedValue(file),
@@ -159,7 +167,7 @@ const buildHarness = (file: File | null): Harness => {
     {
       recordPlatformCost: vi.fn().mockResolvedValue(undefined),
     } as unknown as TranscriptionCostManager,
-    createDefaultSettingsReader(),
+    reader,
   );
   return { manager, filesRepository, rabbit, capability, payg, metrics };
 };
@@ -416,18 +424,15 @@ describe('TranscriptionManager', () => {
     expect(publishedPatterns(harness.rabbit)).not.toContain(EventPattern.FILE_TRANSCRIBE_COMPLETED);
   });
 
-  it('treats an empty provider response as a failure, not a transcript', async () => {
+  it('stores an empty provider response as "no speech", not a failure or a transcript', async () => {
     mockedGemini.mockResolvedValue({ text: '   ' });
     const harness = buildHarness(buildFile());
 
     await harness.manager.handleJob({ fileId: 'file-1', userId: 'user-1' });
 
-    expect(publishedPayload(harness.rabbit, EventPattern.FILE_TRANSCRIBE_FAILED).reasonCode).toBe(
-      'EMPTY_TRANSCRIPT',
-    );
     expect(harness.filesRepository.saveExtractionResult).toHaveBeenCalledWith(
       'file-1',
-      expect.objectContaining({ extractedText: AUDIO_PLACEHOLDER }),
+      expect.objectContaining({ extractedText: TRANSCRIPT_NO_SPEECH_FILE_LINE }),
     );
   });
 
@@ -846,10 +851,13 @@ describe('TranscriptionManager', () => {
         { provider: 'OPENAI', model: 'gpt-4o-audio' },
       ];
 
-      it('retries an empty answer ONCE on the same model under a new request id, then walks on', async () => {
+      const savedText = (harness: Harness): unknown =>
+        harness.filesRepository.saveExtractionResult.mock.calls[0]?.[1]?.extractedText;
+      const calledModels = (): unknown[] => mockedGemini.mock.calls.map((call) => call[4]);
+
+      it('asks ONE other model after a wordless answer, never the same model again', async () => {
         mockedGemini
           .mockResolvedValueOnce({ text: '' })
-          .mockResolvedValueOnce({ text: '   ' })
           .mockResolvedValueOnce({ text: 'the next model heard it' });
         const harness = buildHarness(buildFile());
         spyRelease(harness);
@@ -857,85 +865,122 @@ describe('TranscriptionManager', () => {
 
         await harness.manager.handleJob({ fileId: 'file-1', userId: 'user-1' });
 
-        expect(mockedGemini.mock.calls.map((call) => call[4])).toEqual([
-          'models/gemini-2.5-flash-lite',
-          'models/gemini-2.5-flash-lite',
-          'models/gemini-2.5-flash',
-        ]);
-        expect(reserveIds(harness)).toEqual([
-          'transcription:file-1:GEMINI',
-          'transcription:file-1:GEMINI:2',
-          'transcription:file-1:GEMINI:3',
-        ]);
-        // Both empty holds went back; the third was settled.
-        expect(releaseCount(harness)).toBe(2);
+        expect(calledModels()).toEqual(['models/gemini-2.5-flash-lite', 'models/gemini-2.5-flash']);
+        expect(releaseCount(harness)).toBe(1);
         expect(mockedBackoff).not.toHaveBeenCalled();
-        expect(mockedOpenAi).not.toHaveBeenCalled();
-        expect(publishedPayload(harness.rabbit, EventPattern.FILE_TRANSCRIBE_COMPLETED).model).toBe(
-          'models/gemini-2.5-flash',
-        );
+        expect(savedText(harness)).toBe('the next model heard it');
       });
 
-      it('takes the empty retry once per JOB, not once per model', async () => {
+      it('stores "no speech" when the second opinion is wordless too, with no third call', async () => {
         mockedGemini.mockResolvedValue({ text: '' });
-        mockedOpenAi.mockResolvedValue({ text: '' });
+        mockedOpenAi.mockResolvedValue({ text: 'must never be called' });
         const harness = buildHarness(buildFile());
         spyRelease(harness);
         harness.capability.findCapableModels.mockResolvedValue(twoGeminiThenOpenAi);
 
         await harness.manager.handleJob({ fileId: 'file-1', userId: 'user-1' });
 
-        // lite, lite (the retry), flash, whisper: four calls, four released holds.
-        expect(mockedGemini).toHaveBeenCalledTimes(3);
-        expect(mockedOpenAi).toHaveBeenCalledTimes(1);
-        expect(releaseCount(harness)).toBe(TRANSCRIPTION_MAX_PROVIDER_CALLS);
+        expect(mockedGemini).toHaveBeenCalledTimes(2);
+        expect(mockedOpenAi).not.toHaveBeenCalled();
+        expect(releaseCount(harness)).toBe(2);
+        expect(savedText(harness)).toBe(TRANSCRIPT_NO_SPEECH_FILE_LINE);
+        expect(publishedPatterns(harness.rabbit)).not.toContain(
+          EventPattern.FILE_TRANSCRIBE_FAILED,
+        );
+      });
+
+      it('stores "no speech" after one call when there is no other model to ask', async () => {
+        mockedGemini.mockResolvedValue({ text: '  ' });
+        const harness = buildHarness(buildFile());
+        spyRelease(harness);
+
+        await harness.manager.handleJob({ fileId: 'file-1', userId: 'user-1' });
+
+        expect(mockedGemini).toHaveBeenCalledTimes(1);
+        expect(savedText(harness)).toBe(TRANSCRIPT_NO_SPEECH_FILE_LINE);
+      });
+
+      it('keeps the fallbacks when the second opinion fails for a real reason', async () => {
+        mockedGemini
+          .mockResolvedValueOnce({ text: '' })
+          .mockRejectedValueOnce(responseError(TranscriptionResponseIssue.TRUNCATED));
+        mockedOpenAi.mockResolvedValue({ text: 'the third one heard it' });
+        const harness = buildHarness(buildFile());
+        spyRelease(harness);
+        harness.capability.findCapableModels.mockResolvedValue(twoGeminiThenOpenAi);
+
+        await harness.manager.handleJob({ fileId: 'file-1', userId: 'user-1' });
+
+        expect(savedText(harness)).toBe('the third one heard it');
+      });
+
+      it('does not call silence what nobody else could answer for because of real errors', async () => {
+        mockedGemini
+          .mockResolvedValueOnce({ text: '' })
+          .mockRejectedValueOnce(responseError(TranscriptionResponseIssue.TRUNCATED));
+        const harness = buildHarness(buildFile());
+        spyRelease(harness);
+        harness.capability.findCapableModels.mockResolvedValue(twoGeminiThenOpenAi.slice(0, 2));
+
+        await harness.manager.handleJob({ fileId: 'file-1', userId: 'user-1' });
+
         const failed = publishedPayload(harness.rabbit, EventPattern.FILE_TRANSCRIBE_FAILED);
         expect(failed.reason).toBe(EMPTY_REASON);
         expect(failed.reasonCode).toBe('EMPTY_TRANSCRIPT');
       });
 
-      it('stays within TRANSCRIPTION_MAX_PROVIDER_CALLS when every model answers empty', async () => {
-        mockedGemini.mockResolvedValue({ text: '' });
-        const harness = buildHarness(buildFile());
-        spyRelease(harness);
-        harness.capability.findCapableModels.mockResolvedValue(
-          ['a', 'b', 'c', 'd', 'e', 'f'].map((suffix) => ({
-            provider: 'GEMINI',
-            model: `models/gemini-2.5-flash-${suffix}`,
-          })),
-        );
-
-        await harness.manager.handleJob({ fileId: 'file-1', userId: 'user-1' });
-
-        expect(mockedGemini).toHaveBeenCalledTimes(TRANSCRIPTION_MAX_PROVIDER_CALLS);
-        expect(reserveIds(harness)).toHaveLength(TRANSCRIPTION_MAX_PROVIDER_CALLS);
-        expect(new Set(reserveIds(harness)).size).toBe(TRANSCRIPTION_MAX_PROVIDER_CALLS);
-        expect(releaseCount(harness)).toBe(TRANSCRIPTION_MAX_PROVIDER_CALLS);
-        expect(publishedPayload(harness.rabbit, EventPattern.FILE_TRANSCRIBE_FAILED).reason).toBe(
-          EMPTY_REASON,
-        );
-      });
-
-      it('treats a reasoning-only answer like an empty one: same-model retry', async () => {
+      it('treats a reasoning-only answer like a wordless one: the next model', async () => {
         mockedGemini
           .mockRejectedValueOnce(responseError(TranscriptionResponseIssue.THOUGHT_ONLY))
-          .mockResolvedValueOnce({ text: 'heard on the retry' });
+          .mockResolvedValueOnce({ text: 'heard by the next model' });
         const harness = buildHarness(buildFile());
         spyRelease(harness);
         harness.capability.findCapableModels.mockResolvedValue(twoGeminiThenOpenAi);
 
         await harness.manager.handleJob({ fileId: 'file-1', userId: 'user-1' });
 
-        expect(mockedGemini.mock.calls.map((call) => call[4])).toEqual([
-          'models/gemini-2.5-flash-lite',
-          'models/gemini-2.5-flash-lite',
-        ]);
-        expect(reserveIds(harness)).toEqual([
-          'transcription:file-1:GEMINI',
-          'transcription:file-1:GEMINI:2',
-        ]);
-        expect(releaseCount(harness)).toBe(1);
-        expect(publishedPatterns(harness.rabbit)).toContain(EventPattern.FILE_TRANSCRIBE_COMPLETED);
+        expect(calledModels()).toEqual(['models/gemini-2.5-flash-lite', 'models/gemini-2.5-flash']);
+        expect(savedText(harness)).toBe('heard by the next model');
+      });
+
+      it('makes no provider call and no hold for a measured silent track', async () => {
+        mockedPeak.mockResolvedValueOnce(-91);
+        const harness = buildHarness(buildFile());
+
+        await harness.manager.handleJob({ fileId: 'file-1', userId: 'user-1' });
+
+        expect(mockedGemini).not.toHaveBeenCalled();
+        expect(harness.capability.fetchConnectorConfig).not.toHaveBeenCalled();
+        expect(savedText(harness)).toBe(TRANSCRIPT_NO_SPEECH_FILE_LINE);
+      });
+
+      it.each([
+        [-52, false],
+        [-50, true],
+        [-48, true],
+        [null, true],
+      ])('a peak of %s dB at the default level is sent: %s', async (peakDb, isSent) => {
+        mockedPeak.mockResolvedValueOnce(peakDb);
+        mockedGemini.mockResolvedValue({ text: 'a quiet voice' });
+        const harness = buildHarness(buildFile());
+
+        await harness.manager.handleJob({ fileId: 'file-1', userId: 'user-1' });
+
+        expect(mockedGemini.mock.calls.length > 0).toBe(isSent);
+      });
+
+      it('sends a -52 dB recording once an admin lowers the silence level', async () => {
+        settingRows = [storedRow('file.stt.silencePeakDb', '-60')];
+        mockedPeak.mockResolvedValueOnce(-52);
+        mockedGemini.mockResolvedValue({ text: 'a quiet voice' });
+        const reader = createSettingsReader(async () => settingRows);
+        await reader.refresh();
+        const harness = buildHarness(buildFile(), reader);
+        settingRows = [];
+
+        await harness.manager.handleJob({ fileId: 'file-1', userId: 'user-1' });
+
+        expect(mockedGemini).toHaveBeenCalledTimes(1);
       });
 
       it('moves a MAX_TOKENS cut-off to the NEXT model without a same-model retry', async () => {
@@ -989,7 +1034,7 @@ describe('TranscriptionManager', () => {
         });
       });
 
-      it("hands a video's derived track the honest empty reason after the retry", async () => {
+      it("hands a video's wordless track back as no words, after one call", async () => {
         mockedGemini.mockResolvedValue({ text: '' });
         const harness = buildHarness(buildFile());
         spyRelease(harness);
@@ -1005,12 +1050,8 @@ describe('TranscriptionManager', () => {
           instruction: 'timestamped',
         });
 
-        expect(mockedGemini).toHaveBeenCalledTimes(2);
-        expect(reserveIds(harness)).toEqual([
-          'transcription:video-1:video-audio:GEMINI',
-          'transcription:video-1:video-audio:GEMINI:2',
-        ]);
-        expect(outcome).toEqual({ status: 'FAILED', reason: EMPTY_REASON });
+        expect(mockedGemini).toHaveBeenCalledTimes(1);
+        expect(outcome).toMatchObject({ status: 'TRANSCRIBED', text: '', segments: [] });
       });
     });
   });
@@ -1043,9 +1084,13 @@ describe('TranscriptionManager metrics (pack §67)', () => {
     expect(text).not.toContain('user-1');
   });
 
-  it('counts an empty answer as empty, then the retry', async () => {
+  it('counts an empty answer as empty, then the second opinion', async () => {
     mockedGemini.mockResolvedValueOnce({ text: '  ' }).mockResolvedValueOnce({ text: 'Heard.' });
     const harness = buildHarness(buildFile());
+    harness.capability.findCapableModels.mockResolvedValue([
+      { provider: 'GEMINI', model: 'models/gemini-2.5-flash-lite' },
+      { provider: 'GEMINI', model: 'models/gemini-2.5-flash' },
+    ]);
     await harness.manager.handleJob({ fileId: 'file-1', userId: 'user-1' });
     const text = harness.metrics.render();
     expect(text).toContain(

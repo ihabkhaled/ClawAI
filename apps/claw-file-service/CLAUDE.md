@@ -490,8 +490,10 @@ Three behaviours worth knowing before changing it:
   → one backoff retry per job, then skip the provider; no credit (402, or
   OpenAI `insufficient_quota`) or a refused key (401, 403) → skip the provider,
   no retry; a 200 with no text (`EMPTY_RESPONSE`:
-  whitespace, or only `thought: true` parts) → ONE same-model retry per job
-  under the next request id (`…:GEMINI:2`), then the next model; a
+  whitespace, or only `thought: true` parts) is an answer, not an error: no
+  same-model retry, ONE second opinion by another model, and wordless again (or
+  no other model) is "no speech" (2026-12-25); a measured silent track calls
+  nobody, for audio files as for video; a
   `MAX_TOKENS` cut-off (`INCOMPLETE_RESPONSE`) → next model, no same-model
   retry; a 200 whose text is a text-only model refusing audio ("I'm sorry, but I cannot process
   audio files", `isModelAudioRefusal`, `TranscriptionResponseIssue.REFUSAL`, 2026-11-23: it reached Live
@@ -516,12 +518,12 @@ Three behaviours worth knowing before changing it:
   (2026-09-25).** After `extractAudio`, `VideoMediaManager.measurePeakVolume`
   runs ffmpeg `volumedetect` on the DERIVED MP3 through the same bounded
   `runMediaProcess` wrapper (`detectAudioVolume`, format whitelist `mp3` only,
-  60 s budget, 64 KB stderr head). A peak below `VIDEO_SILENCE_MAX_VOLUME_DB`
+  60 s budget, 64 KB stderr head). A peak below the setting `file.stt.silencePeakDb`
   (-50 dBFS) → `VideoAudioStatus.NO_SPEECH`, document line "No speech detected
   in the audio track.", **no transcription call and no hold**. A failed or
   unparseable measurement fails OPEN (logged, transcribed as before).
-  Quiet-but-not-silent audio (≥ -50 dB) is still transcribed, and an empty
-  answer there keeps the `TRANSCRIPTION_FAILED` path. Tests:
+  Quiet-but-not-silent audio (at or above the level) is still transcribed; an
+  empty answer there gets the one second opinion like any recording. Tests:
   `video-processing.manager.spec.ts` "silence gate",
   `volume-detect.utility.spec.ts`.
 

@@ -84,8 +84,8 @@ function isQuotaExhausted(error: unknown): boolean {
 }
 
 /**
- * A 200 that carried no usable transcript. Empty and reasoning-only answers
- * earn the one same-model retry; a MAX_TOKENS cut-off moves to the next
+ * A 200 that carried no usable transcript. Empty and reasoning-only answers are
+ * an answer without words (one second opinion, no retry); a MAX_TOKENS cut-off moves to the next
  * candidate (the same ceiling would cut again); a content-policy block is
  * terminal (another model under the same policy would block again).
  */
