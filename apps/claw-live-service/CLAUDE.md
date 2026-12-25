@@ -1263,3 +1263,10 @@ shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pic
 
 Highlight model choice asks connector-service for `?view=highlight`. A field read from the snapshot must be listed
 in that view (connector `SNAPSHOT_VIEWS`), or it arrives empty.
+
+## Paid fetch plan limit (ADR-302 amendment, 2026-12-25)
+
+- A facts answer of only `noResults` items is checked against the actor's newest run: a plan refusal is `PLAN_LIMIT`.
+- `HighlightSourceFetchPauseService` stops that call kind until the next UTC day (or an admin Save/Test) and tells the
+  admins once. Never add a retry around a paid call: a refused run is billed too.
+- `POST highlights/sources/probe` may take up to 200 s; the browser and both nginx edges allow it.

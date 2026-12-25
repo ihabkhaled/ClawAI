@@ -2498,3 +2498,4 @@ The 13-language titles and descriptions of `auth.billing.priceChangeNotice.*` li
 It also covers the three retry settings (`maxRefusalsInRow`, `retryBaseHours`, `retryMaxHours`).
 
 - `/admin/settings/connector` is the generic registry page for connector-service settings (scope `connector`).
+- Highlight link check: `probeSource` waits `HIGHLIGHT_PROBE_REQUEST_TIMEOUT_MS` (200 s), not the client default; an error with no code shows `highlights.errors.checkNotFinished`, never "check the link".

@@ -64,3 +64,8 @@ export const highlightSourceFetchLimitsSchema = z.object({
     current: z.object({ monthlyUsageUsd: optionalNumber }).nullish().catch(null),
   }),
 });
+
+/** An actor run: only its status text is read. */
+export const highlightSourceFetchRunSchema = z.object({
+  data: z.object({ statusMessage: z.string().max(2000).nullish().catch(null) }),
+});

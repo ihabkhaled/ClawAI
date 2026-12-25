@@ -859,10 +859,12 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     sourceNotFinished: 'O vídeo está ao vivo, agendado ou em processamento. Use um já finalizado.',
     sourceNotFound: 'Vídeo não encontrado.',
     sourcePrivate: 'O vídeo é privado, protegido ou exige login.',
-    sourceBlocked: 'O site do vídeo bloqueou nosso servidor. Tente depois ou use outro link.',
+    sourceBlocked:
+      'O site do vídeo bloqueou nosso servidor e não foi possível obtê-lo de outra forma. Envie o arquivo de vídeo ou tente depois.',
     sourceTooLong: 'O vídeo é longo demais para o seu plano.',
     sourceTooLarge: 'O arquivo de vídeo é grande demais.',
     sourceUnreadable: 'Não foi possível ler o vídeo. Confira o link e tente de novo.',
+    checkNotFinished: 'A verificação não terminou a tempo. Tente de novo em um minuto.',
     sourceExpired: 'Os arquivos do vídeo já foram removidos. Inicie um novo trabalho.',
     resultsExpired:
       'O prazo de transferência terminou e estes resultados foram eliminados. Inicie um novo trabalho para os criar de novo.',

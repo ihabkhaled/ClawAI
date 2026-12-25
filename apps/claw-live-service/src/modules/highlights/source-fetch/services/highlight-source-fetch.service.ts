@@ -20,11 +20,12 @@ import {
   highlightSourceFetchVideoIdOf,
 } from '../utilities/highlight-source-fetch-quality.utility';
 import { HighlightSourceFetchConfigService } from './highlight-source-fetch-config.service';
+import { HighlightSourceFetchPauseService } from './highlight-source-fetch-pause.service';
 
 /**
  * The paid fetch service for YouTube links our own server was refused on (ADR-302), API role only.
  * Every method answers null when the service is off, has no key, the policy forbids YouTube
- * downloads, the daily cap is spent or the vendor gave nothing usable: the caller then keeps its own
+ * downloads, the vendor refused the plan today, the daily cap is spent or the vendor gave nothing usable: the caller then keeps its own
  * original error. A log line carries a failure kind only, never the link, the token or an answer.
  */
 @Injectable()
@@ -35,6 +36,7 @@ export class HighlightSourceFetchService implements HighlightSourceFactsFallback
     private readonly config: HighlightSourceFetchConfigService,
     private readonly client: HighlightSourceFetchClient,
     @Inject(HIGHLIGHT_POLICY_PORT) private readonly policy: HighlightPolicyPort,
+    private readonly pauses: HighlightSourceFetchPauseService,
   ) {}
 
   /** The worker's PREFLIGHT asks this before it goes to the gateway: on, with a key, YouTube allowed. */
@@ -54,7 +56,7 @@ export class HighlightSourceFetchService implements HighlightSourceFactsFallback
     const videoId = isYoutubeWatchUrl(watchUrl) ? highlightSourceFetchVideoIdOf(watchUrl) : null;
     const gate = videoId === null ? null : await this.gate('facts', Number.POSITIVE_INFINITY);
     if (videoId === null || gate === null) return null;
-    const facts = await this.guarded(() =>
+    const facts = await this.guarded('facts', () =>
       this.client.facts(
         gate.settings.apiToken,
         watchUrl,
@@ -97,7 +99,7 @@ export class HighlightSourceFetchService implements HighlightSourceFactsFallback
     const gate = await this.gate('link', maxHeight);
     return gate === null
       ? null
-      : this.guarded(() =>
+      : this.guarded('link', () =>
           this.client.downloadLink(
             gate.settings.apiToken,
             watchUrl,
@@ -122,6 +124,7 @@ export class HighlightSourceFetchService implements HighlightSourceFactsFallback
     kind: HighlightSourceFetchCallKind,
     maxHeight: number,
   ): Promise<HighlightSourceFetchGate | null> {
+    if (this.pauses.isPaused(kind)) return null;
     const policy = await this.allowedPolicy();
     if (policy === null) return null;
     const settings = await this.config.settings();
@@ -143,11 +146,17 @@ export class HighlightSourceFetchService implements HighlightSourceFactsFallback
   }
 
   /** A vendor failure is a null answer; its kind is logged by the client. */
-  private async guarded<TResult>(call: () => Promise<TResult>): Promise<TResult | null> {
+  private async guarded<TResult>(
+    kind: HighlightSourceFetchCallKind,
+    call: () => Promise<TResult>,
+  ): Promise<TResult | null> {
     try {
       return await call();
     } catch (error: unknown) {
-      if (error instanceof HighlightSourceFetchError) return null;
+      if (error instanceof HighlightSourceFetchError) {
+        if (error.failure === 'PLAN_LIMIT') await this.pauses.pause(kind);
+        return null;
+      }
       this.logger.warn('source fetch failed: UNEXPECTED');
       return null;
     }

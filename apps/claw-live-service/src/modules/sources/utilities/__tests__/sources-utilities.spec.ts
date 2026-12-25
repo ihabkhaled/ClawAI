@@ -147,3 +147,15 @@ describe('YouTube channel and handle links', () => {
     expect(isYoutubeHandleUrl(new URL('https://example.com/@someone'))).toBe(false);
   });
 });
+
+describe('extractYoutubeId: every way a person pastes a YouTube video', () => {
+  it.each([
+    'https://www.youtube.com/live/K-QWFxFqJn8?si=IHpWvs-lEYMYzaOy',
+    'https://www.youtube.com/shorts/K-QWFxFqJn8?si=IHpWvs-lEYMYzaOy',
+    'https://youtu.be/K-QWFxFqJn8?si=IHpWvs-lEYMYzaOy',
+    'https://www.youtube.com/watch?v=K-QWFxFqJn8&si=IHpWvs-lEYMYzaOy',
+    'https://m.youtube.com/watch?v=K-QWFxFqJn8',
+  ])('reads %s', (link) => {
+    expect(extractYoutubeId(new URL(link))).toBe('K-QWFxFqJn8');
+  });
+});

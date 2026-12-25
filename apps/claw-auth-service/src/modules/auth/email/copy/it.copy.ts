@@ -376,5 +376,20 @@ export const IT_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'Ricevi questo messaggio perché sei un amministratore su ClawAI. Puoi disattivare queste e-mail nelle impostazioni delle notifiche.',
     },
+    [AuthEmailKind.HIGHLIGHT_SOURCE_FETCH_LIMITED]: {
+      subject: 'Recupero video: limite mensile di esecuzioni raggiunto',
+      preheader: 'Aggiorna il piano per riattivare i link di YouTube.',
+      heading: 'Recupero video: limite mensile di esecuzioni raggiunto',
+      intro:
+        "Apify ha rifiutato il recupero a pagamento perché il piano dell'account ha raggiunto il limite mensile di esecuzioni.",
+      bodyLines: [
+        "Il recupero è in pausa fino a domani (UTC). Dopo l'aggiornamento del piano, premi Prova nella scheda di recupero Highlight per riprendere subito.",
+      ],
+      actionLabel: 'Apri le impostazioni Highlight',
+      fallbackNote: 'Se il pulsante non funziona, copia il seguente indirizzo nel tuo browser:',
+      expiryNote: null,
+      securityNote:
+        'Ricevi questo messaggio perché sei un amministratore su ClawAI. Puoi disattivare queste e-mail nelle impostazioni delle notifiche.',
+    },
   },
 };

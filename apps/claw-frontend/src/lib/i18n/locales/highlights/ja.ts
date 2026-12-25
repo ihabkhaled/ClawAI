@@ -847,10 +847,12 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     sourceNotFinished: '配信中、配信予定、または処理中の動画です。完成した動画を使ってください。',
     sourceNotFound: '動画が見つかりませんでした。',
     sourcePrivate: '非公開または保護された動画か、ログインが必要です。',
-    sourceBlocked: '動画サイトがサーバーを拒否しました。後で試すか別のリンクを使ってください。',
+    sourceBlocked:
+      '動画サイトがサーバーを拒否し、別の方法でも取得できませんでした。動画ファイルをアップロードするか、後で試してください。',
     sourceTooLong: '動画がプランの上限より長すぎます。',
     sourceTooLarge: '動画ファイルが大きすぎます。',
     sourceUnreadable: '動画を読み込めませんでした。リンクを確認してやり直してください。',
+    checkNotFinished: '確認が時間内に終わりませんでした。1分ほど待ってやり直してください。',
     sourceExpired: '動画ファイルはすでに削除されています。新しいジョブを開始してください。',
     resultsExpired:
       'ダウンロード期限が過ぎ、この結果は削除されました。作り直すには新しいジョブを開始してください。',

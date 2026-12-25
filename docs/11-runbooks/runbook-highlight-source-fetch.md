@@ -102,3 +102,13 @@ Do not add a log line that does.
 ## Not verified
 
 A long video's length against the file, age-restricted, members-only and region-locked videos, and 1080p files.
+
+## "The backup video fetch hit its plan limit"
+
+1. **Meaning.** Apify ran the actor but refused this account's plan ("Monthly run limit exceeded per user"). Credit on
+   the account can be almost full. Refused links keep failing with the blocked message.
+2. **Confirm.** Log line `source fetch apidojo~youtube-scraper: PLAN_LIMIT`; in the Apify console the run's log says the
+   same.
+3. **Fix.** Subscribe the Apify account to a paid plan, then press **Test** on the Highlight fetch card. That ends the
+   pause; otherwise it ends at the next UTC day.
+4. **Do not** retry links to check: every refused run is billed.

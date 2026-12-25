@@ -405,5 +405,21 @@ export const DE_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'Sie erhalten dies, weil Sie Administrator bei ClawAI sind. Diese E-Mails können Sie in den Benachrichtigungseinstellungen ausschalten.',
     },
+    [AuthEmailKind.HIGHLIGHT_SOURCE_FETCH_LIMITED]: {
+      subject: 'Videoabruf: monatliches Laufzeitlimit erreicht',
+      preheader: 'Wechseln Sie den Tarif, damit YouTube-Links wieder gehen.',
+      heading: 'Videoabruf: monatliches Laufzeitlimit erreicht',
+      intro:
+        'Apify hat den bezahlten Videoabruf abgelehnt, weil der Tarif des Kontos sein monatliches Laufzeitlimit erreicht hat.',
+      bodyLines: [
+        'Der Abruf ruht bis morgen (UTC). Nach dem Tarifwechsel drücken Sie auf der Highlight-Abrufkarte auf „Testen“, um sofort fortzufahren.',
+      ],
+      actionLabel: 'Highlight-Einstellungen öffnen',
+      fallbackNote:
+        'Falls die Schaltfläche nicht funktioniert, kopieren Sie die untenstehende Adresse in Ihren Browser:',
+      expiryNote: null,
+      securityNote:
+        'Sie erhalten dies, weil Sie Administrator bei ClawAI sind. Diese E-Mails können Sie in den Benachrichtigungseinstellungen ausschalten.',
+    },
   },
 };

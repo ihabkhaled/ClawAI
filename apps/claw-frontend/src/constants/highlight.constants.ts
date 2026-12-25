@@ -257,3 +257,7 @@ export const HIGHLIGHT_PICKER_CHANNEL_ERROR_CODES: ReadonlySet<string> = new Set
   HighlightErrorCode.HIGHLIGHT_YOUTUBE_REAUTH_REQUIRED,
   HighlightErrorCode.HIGHLIGHT_YOUTUBE_ACCOUNT_NOT_FOUND,
 ]);
+
+/** How long the browser waits for a link check: our own attempts and then the paid service's answer. */
+// invariant(wire): must outlast the server's 55 s plus the paid service's wait; nginx allows the same 200 s.
+export const HIGHLIGHT_PROBE_REQUEST_TIMEOUT_MS = 200_000;

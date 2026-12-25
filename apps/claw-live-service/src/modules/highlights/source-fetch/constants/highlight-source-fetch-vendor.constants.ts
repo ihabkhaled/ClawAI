@@ -65,3 +65,13 @@ export const HIGHLIGHT_SOURCE_FETCH_PLAN_MAX_CHARS = 64;
 // invariant(unit): seconds to milliseconds, and the 4-decimal rounding of a USD figure shown to an admin.
 export const HIGHLIGHT_SOURCE_FETCH_MS_PER_SECOND = 1000;
 export const HIGHLIGHT_SOURCE_FETCH_USD_ROUNDING = 10_000;
+
+/** The actor's last run, read only when its answer held nothing but `noResults` placeholders. */
+// invariant(provider-limit): the vendor's path of an actor's newest run; reading it costs nothing.
+export const HIGHLIGHT_SOURCE_FETCH_LAST_RUN_PATH = '/v2/acts/{actor}/runs/last';
+/** The key of the placeholder items an actor returns instead of an answer. */
+// invariant(provider-limit): measured on 2026-12-25: ten `{ "noResults": "True" }` items, still billed.
+export const HIGHLIGHT_SOURCE_FETCH_EMPTY_ITEM_KEY = 'noResults';
+/** The run status of an actor that refuses the account's plan. */
+// invariant(provider-limit): the vendor's own status text, measured on 2026-12-25.
+export const HIGHLIGHT_SOURCE_FETCH_PLAN_LIMIT_STATUS = /paid plan|monthly run limit/iu;

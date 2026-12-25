@@ -104,6 +104,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'A search provider is out of credit',
         body: 'It is skipped until you top it up and clear the flag.',
       },
+      HIGHLIGHT_SOURCE_FETCH_LIMITED: {
+        title: 'Video fetch: monthly run limit reached',
+        body: 'Fetching is paused until tomorrow (UTC). Upgrade the Apify plan.',
+      },
     },
     preferences: {
       title: 'Notifications',
@@ -214,6 +218,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'نفد رصيد أحد مزوّدي البحث',
         body: 'يتم تخطيه حتى تشحن الرصيد وتزيل العلامة.',
       },
+      HIGHLIGHT_SOURCE_FETCH_LIMITED: {
+        title: 'جلب الفيديو: بلغ حد التشغيل الشهري',
+        body: 'الجلب متوقف حتى الغد (UTC). رقِّ خطة Apify.',
+      },
     },
     preferences: {
       title: 'الإشعارات',
@@ -323,6 +331,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       SEARCH_PROVIDER_OUT_OF_CREDIT: {
         title: 'Un fournisseur de recherche n’a plus de crédit',
         body: 'Il est ignoré jusqu’à ce que vous le rechargiez et retiriez la marque.',
+      },
+      HIGHLIGHT_SOURCE_FETCH_LIMITED: {
+        title: "Récupération vidéo : limite mensuelle d'exécutions atteinte",
+        body: "La récupération est suspendue jusqu'à demain (UTC). Changez d'offre Apify.",
       },
     },
     preferences: {
@@ -436,6 +448,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'Un provider di ricerca ha esaurito il credito',
         body: 'Viene saltato finché non lo ricarichi e rimuovi il segno.',
       },
+      HIGHLIGHT_SOURCE_FETCH_LIMITED: {
+        title: 'Recupero video: limite mensile di esecuzioni raggiunto',
+        body: 'Il recupero è in pausa fino a domani (UTC). Aggiorna il piano Apify.',
+      },
     },
     preferences: {
       title: 'Notifiche',
@@ -547,6 +563,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       SEARCH_PROVIDER_OUT_OF_CREDIT: {
         title: 'Bei einem Suchanbieter ist das Guthaben aufgebraucht',
         body: 'Er wird übersprungen, bis Sie aufladen und die Markierung entfernen.',
+      },
+      HIGHLIGHT_SOURCE_FETCH_LIMITED: {
+        title: 'Videoabruf: monatliches Laufzeitlimit erreicht',
+        body: 'Der Abruf ruht bis morgen (UTC). Wechsle den Apify-Tarif.',
       },
     },
     preferences: {
@@ -661,6 +681,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'Un proveedor de búsqueda se quedó sin crédito',
         body: 'Se omite hasta que lo recargues y quites la marca.',
       },
+      HIGHLIGHT_SOURCE_FETCH_LIMITED: {
+        title: 'Obtención de vídeo: límite mensual de ejecuciones alcanzado',
+        body: 'La obtención queda en pausa hasta mañana (UTC). Mejora el plan de Apify.',
+      },
     },
     preferences: {
       title: 'Notificaciones',
@@ -771,6 +795,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       SEARCH_PROVIDER_OUT_OF_CREDIT: {
         title: 'Um provedor de pesquisa ficou sem crédito',
         body: 'É ignorado até você recarregar e remover a marca.',
+      },
+      HIGHLIGHT_SOURCE_FETCH_LIMITED: {
+        title: 'Busca de vídeo: limite mensal de execuções atingido',
+        body: 'A busca fica pausada até amanhã (UTC). Atualize o plano da Apify.',
       },
     },
     preferences: {
@@ -884,6 +912,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'У поискового провайдера закончился кредит',
         body: 'Он пропускается, пока вы не пополните счёт и не снимете отметку.',
       },
+      HIGHLIGHT_SOURCE_FETCH_LIMITED: {
+        title: 'Загрузка видео: исчерпан месячный лимит запусков',
+        body: 'Загрузка приостановлена до завтра (UTC). Повысьте тариф Apify.',
+      },
     },
     preferences: {
       title: 'Уведомления',
@@ -993,6 +1025,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       SEARCH_PROVIDER_OUT_OF_CREDIT: {
         title: '某个搜索提供商的额度已用完',
         body: '在你充值并清除标记之前，它会被跳过。',
+      },
+      HIGHLIGHT_SOURCE_FETCH_LIMITED: {
+        title: '视频抓取：已达每月运行次数上限',
+        body: '抓取暂停至明天（UTC）。请升级 Apify 套餐。',
       },
     },
     preferences: {
@@ -1104,6 +1140,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: '検索プロバイダーのクレジットが尽きました',
         body: 'チャージして印を解除するまでスキップされます。',
       },
+      HIGHLIGHT_SOURCE_FETCH_LIMITED: {
+        title: '動画取得：月間の実行回数の上限に達しました',
+        body: '取得は明日（UTC）まで停止します。Apify のプランを上げてください。',
+      },
     },
     preferences: {
       title: '通知',
@@ -1214,6 +1254,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'एक सर्च प्रोवाइडर का क्रेडिट खत्म हो गया',
         body: 'रीचार्ज करके निशान हटाने तक इसे छोड़ दिया जाएगा।',
       },
+      HIGHLIGHT_SOURCE_FETCH_LIMITED: {
+        title: 'वीडियो फ़ेच: मासिक रन सीमा पूरी हो गई',
+        body: 'फ़ेच कल (UTC) तक रुका है। Apify प्लान अपग्रेड करें।',
+      },
     },
     preferences: {
       title: 'सूचनाएँ',
@@ -1322,6 +1366,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       SEARCH_PROVIDER_OUT_OF_CREDIT: {
         title: 'ผู้ให้บริการค้นหารายหนึ่งเครดิตหมด',
         body: 'ระบบจะข้ามไปจนกว่าคุณจะเติมเครดิตและล้างเครื่องหมาย',
+      },
+      HIGHLIGHT_SOURCE_FETCH_LIMITED: {
+        title: 'การดึงวิดีโอ: ถึงขีดจำกัดการรันรายเดือนแล้ว',
+        body: 'หยุดดึงชั่วคราวถึงพรุ่งนี้ (UTC) โปรดอัปเกรดแพ็กเกจ Apify',
       },
     },
     preferences: {
@@ -1432,6 +1480,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       SEARCH_PROVIDER_OUT_OF_CREDIT: {
         title: 'اعتبار یکی از ارائه‌دهندگان جستجو تمام شد',
         body: 'تا زمانی که شارژ نکنید و نشانه را پاک نکنید، رد می‌شود.',
+      },
+      HIGHLIGHT_SOURCE_FETCH_LIMITED: {
+        title: 'دریافت ویدیو: سقف اجرای ماهانه پر شد',
+        body: 'دریافت تا فردا (UTC) متوقف است. طرح Apify را ارتقا دهید.',
       },
     },
     preferences: {

@@ -175,6 +175,8 @@ export enum HighlightErrorMessage {
   SOURCE_TOO_LONG = 'sourceTooLong',
   SOURCE_TOO_LARGE = 'sourceTooLarge',
   SOURCE_UNREADABLE = 'sourceUnreadable',
+  /** No answer came back from the link check: nothing is known about the link. */
+  CHECK_NOT_FINISHED = 'checkNotFinished',
   SOURCE_EXPIRED = 'sourceExpired',
   PROCESSING_FAILED = 'processingFailed',
   AI_FAILED = 'aiFailed',

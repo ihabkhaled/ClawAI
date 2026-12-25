@@ -346,5 +346,18 @@ export const ZH_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       expiryNote: null,
       securityNote: '你收到此邮件是因为你是 ClawAI 的管理员。你可以在通知设置中关闭这些邮件。',
     },
+    [AuthEmailKind.HIGHLIGHT_SOURCE_FETCH_LIMITED]: {
+      subject: '视频抓取：已达每月运行次数上限',
+      preheader: '升级套餐即可恢复 YouTube 链接。',
+      heading: '视频抓取：已达每月运行次数上限',
+      intro: '账户套餐已达每月运行次数上限，Apify 拒绝了付费视频抓取。',
+      bodyLines: [
+        '抓取暂停至明天（UTC）。升级套餐后，在 Highlight 抓取卡片上点击“测试”即可立即恢复。',
+      ],
+      actionLabel: '打开 Highlight 设置',
+      fallbackNote: '如果按钮无法使用，请复制下方地址并粘贴至你的浏览器中打开。',
+      expiryNote: null,
+      securityNote: '你收到此邮件是因为你是 ClawAI 的管理员。你可以在通知设置中关闭这些邮件。',
+    },
   },
 };

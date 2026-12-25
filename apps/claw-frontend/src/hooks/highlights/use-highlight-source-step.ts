@@ -58,7 +58,14 @@ export function useHighlightSourceStep(
   const linkProbe = isCurrent ? (probe.data ?? null) : null;
   const linkError =
     isCurrent && probe.isError
-      ? highlightRequestErrorMessage(probe.error, t, 'highlights.errors.sourceUnreadable')
+      ? highlightRequestErrorMessage(
+          probe.error,
+          t,
+          // No code means no answer came back: nothing is known about the link.
+          failedCode === null
+            ? 'highlights.errors.checkNotFinished'
+            : 'highlights.errors.sourceUnreadable',
+        )
       : null;
 
   return {

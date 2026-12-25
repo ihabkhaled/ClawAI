@@ -397,5 +397,20 @@ export const ES_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'Recibes esto porque eres administrador en ClawAI. Puedes desactivar estos correos en tus ajustes de notificaciones.',
     },
+    [AuthEmailKind.HIGHLIGHT_SOURCE_FETCH_LIMITED]: {
+      subject: 'Obtención de vídeo: límite mensual de ejecuciones alcanzado',
+      preheader: 'Mejora el plan para recuperar los enlaces de YouTube.',
+      heading: 'Obtención de vídeo: límite mensual de ejecuciones alcanzado',
+      intro:
+        'Apify rechazó la obtención de pago porque el plan de la cuenta llegó a su límite mensual de ejecuciones.',
+      bodyLines: [
+        'La obtención queda en pausa hasta mañana (UTC). Tras mejorar el plan, pulsa Probar en la tarjeta de obtención de Highlight para reanudar al momento.',
+      ],
+      actionLabel: 'Abrir los ajustes de Highlight',
+      fallbackNote: 'Si el botón no funciona, copia la dirección de abajo en tu navegador:',
+      expiryNote: null,
+      securityNote:
+        'Recibes esto porque eres administrador en ClawAI. Puedes desactivar estos correos en tus ajustes de notificaciones.',
+    },
   },
 };

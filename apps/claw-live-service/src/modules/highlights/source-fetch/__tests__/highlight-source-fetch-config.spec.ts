@@ -74,10 +74,12 @@ let account: ReturnType<typeof vi.fn>;
 let policy: { active: ReturnType<typeof vi.fn> };
 let service: HighlightSourceFetchConfigService;
 let logged: string[];
+let pauses: { clear: ReturnType<typeof vi.fn> };
 
 beforeEach(() => {
   configs = new FakeConfigs();
   days = new FakeDays();
+  pauses = { clear: vi.fn() };
   sealer = new FakeSealer();
   account = vi.fn();
   policy = { active: vi.fn(async () => ({ version: 3, config: { maxSourceHeight: 1080 } })) };
@@ -94,6 +96,7 @@ beforeEach(() => {
     sealer as never,
     { account } as never,
     policy as never,
+    pauses as never,
   );
 });
 
@@ -397,5 +400,12 @@ describe('test', () => {
     });
     expect(JSON.stringify(result)).not.toContain(TOKEN);
     expect(logged.join('\n')).not.toContain(TOKEN);
+  });
+});
+
+describe('a paused paid call', () => {
+  it('is asked again after an administrator saves the card', async () => {
+    await service.update('admin-1', request());
+    expect(pauses.clear).toHaveBeenCalledTimes(1);
   });
 });

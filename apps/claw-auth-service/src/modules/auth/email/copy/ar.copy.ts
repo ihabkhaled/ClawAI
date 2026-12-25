@@ -361,5 +361,19 @@ export const AR_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'تصلك هذه الرسالة لأنك مسؤول في ClawAI. يمكنك إيقاف هذه الرسائل من إعدادات الإشعارات.',
     },
+    [AuthEmailKind.HIGHLIGHT_SOURCE_FETCH_LIMITED]: {
+      subject: 'جلب الفيديو: بلغ حد التشغيل الشهري',
+      preheader: 'رقِّ الخطة لتعود روابط YouTube إلى العمل.',
+      heading: 'جلب الفيديو: بلغ حد التشغيل الشهري',
+      intro: 'رفض Apify جلب الفيديو المدفوع لأن خطة الحساب بلغت حد التشغيل الشهري.',
+      bodyLines: [
+        'الجلب متوقف حتى الغد (UTC). بعد ترقية الخطة اضغط «اختبار» في بطاقة الجلب في Highlight للاستئناف فورًا.',
+      ],
+      actionLabel: 'فتح إعدادات Highlight',
+      fallbackNote: 'إذا لم يعمل الزر، يُرجى نسخ العنوان التالي ولصقه في متصفحك:',
+      expiryNote: null,
+      securityNote:
+        'تصلك هذه الرسالة لأنك مسؤول في ClawAI. يمكنك إيقاف هذه الرسائل من إعدادات الإشعارات.',
+    },
   },
 };

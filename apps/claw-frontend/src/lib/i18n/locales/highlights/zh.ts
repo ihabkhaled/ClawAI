@@ -800,10 +800,12 @@ export const highlightsZh: HighlightsLocaleTranslation = {
     sourceNotFinished: '视频正在直播、尚未开始或仍在处理中，请使用已结束的视频。',
     sourceNotFound: '未找到视频。',
     sourcePrivate: '视频为私享、受保护或需要登录。',
-    sourceBlocked: '视频网站拦截了我们的服务器，请稍后再试或换个链接。',
+    sourceBlocked:
+      '视频网站拦截了我们的服务器，也无法用其他方式获取该视频。请上传视频文件，或稍后再试。',
     sourceTooLong: '视频超过你套餐的时长限制。',
     sourceTooLarge: '视频文件过大。',
     sourceUnreadable: '无法读取视频，请检查链接后重试。',
+    checkNotFinished: '检查未能及时完成，请一分钟后重试。',
     sourceExpired: '视频文件已被删除，请新建任务。',
     resultsExpired: '下载期限已结束，这些结果已被删除。请创建新任务重新生成。',
     processingFailed: '视频处理失败。',

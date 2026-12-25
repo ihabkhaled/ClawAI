@@ -171,3 +171,14 @@ describe('the tab after an upload is cleared', () => {
     expect(result.current.tab).toBe(HighlightSourceTab.FILE);
   });
 });
+
+describe('useHighlightSourceStep when the check gets no answer', () => {
+  it('says the check did not finish, not that the link is wrong', async () => {
+    vi.mocked(highlightRepository.probeSource).mockRejectedValue(new Error('timeout'));
+    const { result } = mount();
+    act(() => result.current.check());
+    await waitFor(() =>
+      expect(result.current.error).toBe(englishT('highlights.errors.checkNotFinished')),
+    );
+  });
+});

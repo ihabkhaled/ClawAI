@@ -368,5 +368,20 @@ export const EN_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'You are getting this because you are an administrator on ClawAI. You can turn these emails off in your notification settings.',
     },
+    [AuthEmailKind.HIGHLIGHT_SOURCE_FETCH_LIMITED]: {
+      subject: 'Video fetch: monthly run limit reached',
+      preheader: 'Upgrade the plan to restore YouTube links.',
+      heading: 'Video fetch: monthly run limit reached',
+      intro:
+        "Apify refused the paid video fetch because the account's plan reached its monthly run limit.",
+      bodyLines: [
+        'Fetching is paused until tomorrow (UTC). After upgrading the plan, press Test on the Highlight fetch card to resume at once.',
+      ],
+      actionLabel: 'Open Highlight settings',
+      fallbackNote: 'If the button does not work, copy the address below into your browser:',
+      expiryNote: null,
+      securityNote:
+        'You are getting this because you are an administrator on ClawAI. You can turn these emails off in your notification settings.',
+    },
   },
 };

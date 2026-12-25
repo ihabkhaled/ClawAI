@@ -12,6 +12,21 @@
 - Plan: [2026-12-13-highlight-youtube-fetch-fallback](../superpowers/plans/2026-12-13-highlight-youtube-fetch-fallback.md).
   Runbook: [runbook-highlight-source-fetch](../11-runbooks/runbook-highlight-source-fetch.md).
 
+## Amendment 2026-12-25: a refused plan is paused, named and reported
+
+- **What happened.** Every refused YouTube link failed in production from at least 2026-12-23. The facts actor
+  (`apidojo/youtube-scraper`) runs a free Apify account in demo mode only, a few runs a month; past that its run
+  succeeds, returns ten `{"noResults":"True"}` items and bills them (0.005 USD a run). Its status message asks for a
+  paid plan. The account had 4.73 of 5 USD credit left, so credit was not the cause.
+- **Why the user saw "check the link".** The browser gave up after 30 s while the server was still working, and a
+  failure with no code showed the "could not be read" sentence.
+- **Decision.** An all-placeholder answer whose newest run asks for a paid plan is `PLAN_LIMIT`. That call kind is not
+  paid for again until the next UTC day, or until an admin saves or tests the card (in memory: a restart costs at most
+  one more refused run). Every admin is told once per kind per day (`HIGHLIGHT_SOURCE_FETCH_LIMITED`). The link check
+  may now take 200 s (browser and both nginx edges), a check with no answer says so, and the blocked message suggests
+  uploading the file. The error code is unchanged (decision 10).
+- **Owner decision (2026-12-25).** Apify and the current actor stay. The actor states that a paid plan removes its limit (not tested).
+
 ## Context
 
 - **Production is blocked at times.** ADR-237's addendum of 2026-12-02 counted, over 12 hours, link checks answered

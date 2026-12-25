@@ -35,6 +35,7 @@ import {
   HIGHLIGHT_API,
   HIGHLIGHT_IDEMPOTENCY_HEADER,
   HIGHLIGHT_JOB_PAGE_SIZE,
+  HIGHLIGHT_PROBE_REQUEST_TIMEOUT_MS,
 } from '@/constants/highlight.constants';
 import type { HighlightsPageTab } from '@/enums/highlights-page-tab.enum';
 import { apiClient } from '@/services/shared/api-client';
@@ -49,7 +50,9 @@ export const highlightRepository = {
   },
 
   async probeSource(input: HighlightProbeRequest): Promise<HighlightProbeResponse> {
-    const response = await apiClient.post<HighlightProbeResponse>(HIGHLIGHT_API.PROBE, input);
+    const response = await apiClient.post<HighlightProbeResponse>(HIGHLIGHT_API.PROBE, input, {
+      timeout: HIGHLIGHT_PROBE_REQUEST_TIMEOUT_MS,
+    });
     return response.data;
   },
 

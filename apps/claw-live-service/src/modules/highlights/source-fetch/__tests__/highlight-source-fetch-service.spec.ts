@@ -2,6 +2,7 @@ import { HighlightErrorCode } from '@claw/shared-types';
 import { Logger } from '@nestjs/common';
 
 import { HighlightSourceFetchError } from '../errors/highlight-source-fetch.error';
+import { HighlightSourceFetchPauseService } from '../services/highlight-source-fetch-pause.service';
 import { HighlightSourceFetchService } from '../services/highlight-source-fetch.service';
 import type { HighlightSourceFetchFacts } from '../types/highlight-source-fetch.types';
 import {
@@ -58,12 +59,15 @@ function build({ config = {}, policy = {} }: Setup = {}) {
           : Promise.resolve({ version: 1, config: { maxSourceHeight: 1080, ...policy } }),
       ),
   };
+  const rabbit = { publishConfirmed: vi.fn().mockResolvedValue(undefined) };
+  const pauses = new HighlightSourceFetchPauseService(rabbit as never);
   const service = new HighlightSourceFetchService(
     fakeConfig as never,
     client as never,
     fakePolicy as never,
+    pauses,
   );
-  return { service, fakeConfig, client };
+  return { service, fakeConfig, client, pauses, rabbit };
 }
 
 beforeEach(() => {
@@ -247,5 +251,49 @@ describe('linkFor', () => {
     const { service, client } = build();
     client.downloadLink.mockRejectedValue(new HighlightSourceFetchError('NO_RESULT'));
     expect(await service.linkFor(WATCH_URL, 720)).toBeNull();
+  });
+});
+
+describe('a vendor plan limit', () => {
+  const ask = (service: HighlightSourceFetchService) => service.factsFor(WATCH_URL, 3600);
+
+  it('stops paying for that call kind until tomorrow and tells the admins once', async () => {
+    const { service, client, fakeConfig, rabbit } = build();
+    client.facts.mockRejectedValue(new HighlightSourceFetchError('PLAN_LIMIT'));
+    expect(await ask(service)).toBeNull();
+    expect(await ask(service)).toBeNull();
+    expect(client.facts).toHaveBeenCalledTimes(1);
+    expect(fakeConfig.admitCall).toHaveBeenCalledTimes(1);
+    expect(rabbit.publishConfirmed).toHaveBeenCalledTimes(1);
+    expect(rabbit.publishConfirmed.mock.calls[0]![1]).toMatchObject({
+      audience: 'ADMINS',
+      kind: 'HIGHLIGHT_SOURCE_FETCH_LIMITED',
+      userId: '',
+    });
+    // The other actor has its own limit.
+    expect(await service.linkFor(WATCH_URL, 1080)).toEqual(LINK);
+  });
+
+  it('asks again on the next UTC day and after an admin clears it', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-25T10:00:00Z') });
+    const { service, client, pauses } = build();
+    client.facts.mockRejectedValueOnce(new HighlightSourceFetchError('PLAN_LIMIT'));
+    await ask(service);
+    pauses.clear();
+    expect(await ask(service)).not.toBeNull();
+    client.facts.mockRejectedValueOnce(new HighlightSourceFetchError('PLAN_LIMIT'));
+    await ask(service);
+    vi.setSystemTime(new Date('2026-12-26T00:00:01Z'));
+    expect(await ask(service)).not.toBeNull();
+    vi.useRealTimers();
+  });
+
+  it('still pauses when the notice cannot be sent', async () => {
+    const { service, client, rabbit } = build();
+    rabbit.publishConfirmed.mockRejectedValue(new Error('down'));
+    client.facts.mockRejectedValue(new HighlightSourceFetchError('PLAN_LIMIT'));
+    expect(await ask(service)).toBeNull();
+    expect(await ask(service)).toBeNull();
+    expect(client.facts).toHaveBeenCalledTimes(1);
   });
 });

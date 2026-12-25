@@ -1185,3 +1185,5 @@ payment-service carry `/api/v1` in the path constant, never in `PAYMENT_SERVICE_
 
 `reserveFixedPrice` holds a `RESEARCH` unit only past the monthly money limit (bought credit only); see
 `researchWithoutHold` and the service guide. Keep `CreditPlanCeilingService.isReached` the one predicate.
+
+- `HIGHLIGHT_SOURCE_FETCH_LIMITED` (ADMINS audience, from live-service) is emailed like any other notification kind.

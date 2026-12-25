@@ -404,5 +404,21 @@ export const FR_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'Vous recevez ceci parce que vous êtes administrateur sur ClawAI. Vous pouvez désactiver ces e-mails dans vos paramètres de notification.',
     },
+    [AuthEmailKind.HIGHLIGHT_SOURCE_FETCH_LIMITED]: {
+      subject: "Récupération vidéo : limite mensuelle d'exécutions atteinte",
+      preheader: "Changez d'offre pour rétablir les liens YouTube.",
+      heading: "Récupération vidéo : limite mensuelle d'exécutions atteinte",
+      intro:
+        "Apify a refusé la récupération payante car l'offre du compte a atteint sa limite mensuelle d'exécutions.",
+      bodyLines: [
+        "La récupération est suspendue jusqu'à demain (UTC). Après le changement d'offre, appuyez sur Tester dans la carte de récupération Highlight pour reprendre aussitôt.",
+      ],
+      actionLabel: 'Ouvrir les réglages Highlight',
+      fallbackNote:
+        "Si le bouton ne fonctionne pas, copiez l'adresse ci-dessous dans votre navigateur :",
+      expiryNote: null,
+      securityNote:
+        'Vous recevez ceci parce que vous êtes administrateur sur ClawAI. Vous pouvez désactiver ces e-mails dans vos paramètres de notification.',
+    },
   },
 };

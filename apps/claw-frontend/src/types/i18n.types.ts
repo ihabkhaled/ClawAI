@@ -8263,6 +8263,7 @@ export type NotificationsLocaleTranslation = {
     DEEP_RESEARCH_READY: NotificationKindTranslation;
     DEEP_RESEARCH_FAILED: NotificationKindTranslation;
     SEARCH_PROVIDER_OUT_OF_CREDIT: NotificationKindTranslation;
+    HIGHLIGHT_SOURCE_FETCH_LIMITED: NotificationKindTranslation;
   };
   preferences: {
     title: string;

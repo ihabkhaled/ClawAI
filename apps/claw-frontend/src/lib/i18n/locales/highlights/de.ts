@@ -874,11 +874,13 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     sourceNotFound: 'Das Video wurde nicht gefunden.',
     sourcePrivate: 'Das Video ist privat, geschützt oder erfordert eine Anmeldung.',
     sourceBlocked:
-      'Die Videoseite hat unseren Server blockiert. Versuche es später oder nimm einen anderen Link.',
+      'Die Videoseite hat unseren Server blockiert und das Video ließ sich nicht anders abrufen. Lade die Videodatei hoch oder versuche es später.',
     sourceTooLong: 'Das Video ist für deinen Tarif zu lang.',
     sourceTooLarge: 'Die Videodatei ist zu groß.',
     sourceUnreadable:
       'Das Video konnte nicht gelesen werden. Prüfe den Link und versuche es erneut.',
+    checkNotFinished:
+      'Die Prüfung wurde nicht rechtzeitig fertig. Versuche es in einer Minute erneut.',
     sourceExpired: 'Die Videodateien wurden bereits entfernt. Starte einen neuen Auftrag.',
     resultsExpired:
       'Die Downloadzeit ist abgelaufen und diese Ergebnisse wurden gelöscht. Starten Sie einen neuen Auftrag, um sie erneut zu erstellen.',

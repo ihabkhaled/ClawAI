@@ -900,6 +900,14 @@ http {
             proxy_read_timeout 120;
         }
 
+        # The link check, the same as in locations.conf: it may wait for the paid fetch service (ADR-302).
+        location = /api/v1/highlights/sources/probe {
+            set $backend https://$origin_live;
+            proxy_pass $backend;
+            client_max_body_size 256k;
+            proxy_read_timeout 200s;
+        }
+
         location /api/v1/highlights/ {
             set $backend https://$origin_live;
             proxy_pass $backend;

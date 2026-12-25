@@ -2,11 +2,13 @@ import type { HighlightSourceFetchQuality } from '@claw/shared-types';
 
 import { cleanHighlightTitle } from '../../media/utilities/highlight-probe-parse.utility';
 import {
+  HIGHLIGHT_SOURCE_FETCH_EMPTY_ITEM_KEY,
   HIGHLIGHT_SOURCE_FETCH_EXTENSIONS,
   HIGHLIGHT_SOURCE_FETCH_LINK_HOST_SUFFIXES,
   HIGHLIGHT_SOURCE_FETCH_LINK_MAX_CHARS,
   HIGHLIGHT_SOURCE_FETCH_LINK_PORT,
   HIGHLIGHT_SOURCE_FETCH_MS_PER_SECOND,
+  HIGHLIGHT_SOURCE_FETCH_PLAN_LIMIT_STATUS,
   HIGHLIGHT_SOURCE_FETCH_USD_ROUNDING,
 } from '../constants/highlight-source-fetch-vendor.constants';
 import { HighlightSourceFetchError } from '../errors/highlight-source-fetch.error';
@@ -15,6 +17,7 @@ import {
   highlightSourceFetchFactsItemSchema,
   highlightSourceFetchLimitsSchema,
   highlightSourceFetchLinkItemSchema,
+  highlightSourceFetchRunSchema,
 } from '../schemas/highlight-source-fetch-answer.schema';
 import type {
   HighlightSourceFetchFactsItem,
@@ -150,4 +153,23 @@ export function parseHighlightSourceFetchCreditLeft(body: unknown): number | nul
     ? null
     : Math.round(Math.max(0, cap - used) * HIGHLIGHT_SOURCE_FETCH_USD_ROUNDING) /
         HIGHLIGHT_SOURCE_FETCH_USD_ROUNDING;
+}
+
+/** True when every item is the actor's "no results" placeholder. */
+export function isHighlightSourceFetchPlaceholderOnly(items: readonly unknown[]): boolean {
+  return items.every(
+    (item) =>
+      typeof item === 'object' &&
+      item !== null &&
+      Object.hasOwn(item, HIGHLIGHT_SOURCE_FETCH_EMPTY_ITEM_KEY),
+  );
+}
+
+/** True when a run's status says the account's plan is refused. */
+export function isHighlightSourceFetchPlanLimit(body: unknown): boolean {
+  const parsed = highlightSourceFetchRunSchema.safeParse(body);
+  return (
+    parsed.success &&
+    HIGHLIGHT_SOURCE_FETCH_PLAN_LIMIT_STATUS.test(parsed.data.data.statusMessage ?? '')
+  );
 }

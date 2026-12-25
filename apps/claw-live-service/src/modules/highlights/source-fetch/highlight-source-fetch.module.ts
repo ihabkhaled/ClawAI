@@ -7,6 +7,7 @@ import { HighlightSourceFetchAdminController } from './controllers/highlight-sou
 import { HighlightSourceFetchConfigRepository } from './repositories/highlight-source-fetch-config.repository';
 import { HighlightSourceFetchDayRepository } from './repositories/highlight-source-fetch-day.repository';
 import { HighlightSourceFetchConfigService } from './services/highlight-source-fetch-config.service';
+import { HighlightSourceFetchPauseService } from './services/highlight-source-fetch-pause.service';
 import { HighlightSourceFetchService } from './services/highlight-source-fetch.service';
 
 /**
@@ -27,6 +28,7 @@ import { HighlightSourceFetchService } from './services/highlight-source-fetch.s
     HighlightSourceFetchDayRepository,
     HighlightSourceFetchConfigService,
     HighlightSourceFetchClient,
+    HighlightSourceFetchPauseService,
     HighlightSourceFetchService,
     { provide: HIGHLIGHT_SOURCE_FACTS_FALLBACK_PORT, useExisting: HighlightSourceFetchService },
   ],

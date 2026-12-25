@@ -37,4 +37,6 @@ export enum UserNotificationKind {
   DEEP_RESEARCH_FAILED = 'DEEP_RESEARCH_FAILED',
   /** A search provider ran out of credit and is skipped (to every administrator, once per vendor per outage). */
   SEARCH_PROVIDER_OUT_OF_CREDIT = 'SEARCH_PROVIDER_OUT_OF_CREDIT',
+  /** The paid fetch service refuses the account's plan and is paused (to every administrator, once a day). */
+  HIGHLIGHT_SOURCE_FETCH_LIMITED = 'HIGHLIGHT_SOURCE_FETCH_LIMITED',
 }

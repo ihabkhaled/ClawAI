@@ -266,3 +266,29 @@ describe('the default origin', () => {
     expect(calls()[0]!.url.startsWith('https://api.apify.com/v2/acts/')).toBe(true);
   });
 });
+
+describe('a vendor plan limit', () => {
+  const noResults = () => jsonResponse(Array.from({ length: 10 }, () => ({ noResults: 'True' })));
+  const lastRun = (statusMessage: string) => jsonResponse({ data: { statusMessage } }, 200);
+
+  it('is told apart from a missing video by the last run status', async () => {
+    fetchMock
+      .mockResolvedValueOnce(noResults())
+      .mockResolvedValueOnce(
+        lastRun('Your run has finished. Please subscribe to a paid plan on Apify.'),
+      );
+    await rejectsWith(client.facts(FETCH_TOKEN, WATCH_URL, 60_000), 'PLAN_LIMIT');
+    expect(calls()[1]!.url).toBe(`${ORIGIN}/v2/acts/apidojo~youtube-scraper/runs/last`);
+    expect(calls()[1]!.init.method).toBe('GET');
+  });
+
+  it('stays NO_RESULT when the last run does not ask for a plan', async () => {
+    fetchMock.mockResolvedValueOnce(noResults()).mockResolvedValueOnce(lastRun('Finished.'));
+    await rejectsWith(client.facts(FETCH_TOKEN, WATCH_URL, 60_000), 'NO_RESULT');
+  });
+
+  it('stays NO_RESULT when the last run cannot be read', async () => {
+    fetchMock.mockResolvedValueOnce(noResults()).mockResolvedValueOnce(jsonResponse({}, 500));
+    await rejectsWith(client.facts(FETCH_TOKEN, WATCH_URL, 60_000), 'NO_RESULT');
+  });
+});

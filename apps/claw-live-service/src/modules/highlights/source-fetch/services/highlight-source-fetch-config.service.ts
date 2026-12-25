@@ -24,6 +24,7 @@ import type {
 } from '../types/highlight-source-fetch.types';
 import { highlightSourceFetchTokenAad } from '../utilities/highlight-source-fetch-aad.utility';
 import { highlightSourceFetchDay } from '../utilities/highlight-source-fetch-day.utility';
+import { HighlightSourceFetchPauseService } from './highlight-source-fetch-pause.service';
 
 /**
  * The paid fetch service's admin settings (ADR-302). The API token is sealed with ENCRYPTION_KEY, bound
@@ -40,6 +41,7 @@ export class HighlightSourceFetchConfigService {
     private readonly sealer: HighlightSecretSealerService,
     private readonly client: HighlightSourceFetchClient,
     @Inject(HIGHLIGHT_POLICY_PORT) private readonly policy: HighlightPolicyPort,
+    private readonly pauses: HighlightSourceFetchPauseService,
   ) {}
 
   async view(): Promise<HighlightAdminSourceFetchView> {
@@ -67,6 +69,8 @@ export class HighlightSourceFetchConfigService {
       requestTimeoutSeconds: request.requestTimeoutSeconds,
       updatedBy: adminId,
     });
+    // The administrator may have changed the plan or the key: ask the vendor again.
+    this.pauses.clear();
     this.logger.log(
       `source fetch settings updated by admin ${adminId}: enabled=${String(request.enabled)} tokenReplaced=${String(request.apiToken !== undefined)} tokenCleared=${String(request.clearToken === true)} quality=${request.quality} attempts=${request.maxAttemptsPerJob} perDay=${request.maxCallsPerDay} timeout=${request.requestTimeoutSeconds}`,
     );
@@ -78,6 +82,7 @@ export class HighlightSourceFetchConfigService {
     const stored = await this.configs.find();
     const apiToken = this.openToken(stored);
     if (apiToken === null) return this.testResult(HighlightSourceFetchTestStatus.NO_TOKEN);
+    this.pauses.clear();
     const timeoutMs =
       (stored?.requestTimeoutSeconds ?? HIGHLIGHT_SOURCE_FETCH_DEFAULTS.requestTimeoutSeconds) *
       1000;

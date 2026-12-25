@@ -394,5 +394,21 @@ export const JA_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'このメールは、あなたが ClawAI の管理者であるため送信されています。通知設定でこのメールをオフにできます。',
     },
+    [AuthEmailKind.HIGHLIGHT_SOURCE_FETCH_LIMITED]: {
+      subject: '動画取得：月間の実行回数の上限に達しました',
+      preheader: 'YouTube リンクを再開するにはプランを上げてください。',
+      heading: '動画取得：月間の実行回数の上限に達しました',
+      intro:
+        'アカウントのプランが月間の実行回数の上限に達したため、Apify が有料の動画取得を拒否しました。',
+      bodyLines: [
+        '取得は明日（UTC）まで停止します。プランを上げた後、Highlight の取得カードで「テスト」を押すとすぐに再開します。',
+      ],
+      actionLabel: 'Highlight の設定を開く',
+      fallbackNote:
+        'ボタンが機能しない場合は、下記のアドレスをコピーしてブラウザーに貼り付けてください。',
+      expiryNote: null,
+      securityNote:
+        'このメールは、あなたが ClawAI の管理者であるため送信されています。通知設定でこのメールをオフにできます。',
+    },
   },
 };

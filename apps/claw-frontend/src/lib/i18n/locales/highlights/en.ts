@@ -840,10 +840,11 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     sourceNotFound: 'The video was not found.',
     sourcePrivate: 'The video is private, protected or needs a sign-in.',
     sourceBlocked:
-      'The video site blocked access from our server. Try again later or use another link.',
+      'The video site blocked our server and the video could not be fetched another way. Upload the video file, or try again later.',
     sourceTooLong: 'The video is too long for your plan.',
     sourceTooLarge: 'The video file is too large.',
     sourceUnreadable: 'The video could not be read. Check the link and try again.',
+    checkNotFinished: 'The check did not finish in time. Try again in a minute.',
     sourceExpired: 'The video files were already removed. Start a new job.',
     resultsExpired:
       'The download time ended and these results were deleted. Start a new job to make them again.',

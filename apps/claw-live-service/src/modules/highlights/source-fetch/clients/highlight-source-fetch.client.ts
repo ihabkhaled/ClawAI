@@ -12,6 +12,7 @@ import {
 import {
   HIGHLIGHT_SOURCE_FETCH_ACTOR_MARGIN_SECONDS,
   HIGHLIGHT_SOURCE_FETCH_ACTOR_MIN_SECONDS,
+  HIGHLIGHT_SOURCE_FETCH_LAST_RUN_PATH,
   HIGHLIGHT_SOURCE_FETCH_LIMITS_PATH,
   HIGHLIGHT_SOURCE_FETCH_MAX_BODY_BYTES,
   HIGHLIGHT_SOURCE_FETCH_MS_PER_SECOND,
@@ -31,6 +32,8 @@ import type {
   HighlightSourceFetchLink,
 } from '../types/highlight-source-fetch.types';
 import {
+  isHighlightSourceFetchPlaceholderOnly,
+  isHighlightSourceFetchPlanLimit,
   parseHighlightSourceFetchCreditLeft,
   parseHighlightSourceFetchFacts,
   parseHighlightSourceFetchLink,
@@ -168,7 +171,20 @@ export class HighlightSourceFetchClient {
       },
     );
     if (!Array.isArray(parsed) || parsed.length === 0) throw this.failure(actor, 'NO_RESULT');
-    return parsed as readonly unknown[];
+    const items = parsed as readonly unknown[];
+    if (isHighlightSourceFetchPlaceholderOnly(items)) {
+      const limited = await this.isPlanLimited(actor, apiToken, timeoutMs);
+      throw this.failure(actor, limited ? 'PLAN_LIMIT' : 'NO_RESULT');
+    }
+    return items;
+  }
+
+  /** Whether the actor's newest run says it refuses this account's plan. A free read; false if unread. */
+  private isPlanLimited(actor: string, apiToken: string, timeoutMs: number): Promise<boolean> {
+    const path = HIGHLIGHT_SOURCE_FETCH_LAST_RUN_PATH.replace('{actor}', actor);
+    return this.get(actor, path, apiToken, timeoutMs)
+      .then(isHighlightSourceFetchPlanLimit)
+      .catch(() => false);
   }
 
   private get(actor: string, path: string, apiToken: string, timeoutMs: number): Promise<unknown> {
