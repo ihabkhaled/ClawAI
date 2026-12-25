@@ -129,3 +129,8 @@ export function readStoredContentRefusal(metadata: unknown): {
     ? { contentRefusal: code, contentRefusalAfterResult: true }
     : { contentRefusal: code };
 }
+
+/** A video and a video project are one thing the user asked for. */
+export function mediaFamily(kind: MediaKind): MediaKind {
+  return kind === MediaKind.VIDEO_PROJECT ? MediaKind.VIDEO : kind;
+}

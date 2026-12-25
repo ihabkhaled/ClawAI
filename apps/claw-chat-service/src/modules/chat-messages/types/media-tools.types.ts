@@ -1,3 +1,4 @@
+import type { ConfirmationLocale } from './save-to-context.types';
 import type { DirectorModelAsk } from './video-project-dispatch.types';
 import type { ImageMaskRefusalCode } from '../../../common/enums';
 import type { MediaGenerationState } from '../enums/media-generation-state.enum';
@@ -158,6 +159,31 @@ export type MediaFinalStepResult = {
   contentRefusalAfterResult?: boolean;
 };
 
+/** A turn whose backup model gets no media tools: the platform makes the media itself. */
+export type MediaWithoutToolsInput = {
+  context: AssembledContext;
+  provider: string;
+  model: string;
+  startTime: number;
+  directorModel?: DirectorModelAsk;
+  /** Set by a running tool loop, which already owns Stop. */
+  stopSignal?: AbortSignal | undefined;
+};
+
+export type MediaWithoutToolsTurn = {
+  handled: AssembledContext;
+  kind: MediaKind;
+  locale: ConfirmationLocale;
+  answer: (content: string) => LlmResponse;
+  directorModel: DirectorModelAsk | undefined;
+};
+
+/** The part of the loop's state that says what a turn made. */
+export type MadeMediaState = {
+  context: AssembledContext;
+  generations: MediaGenerationRef[];
+};
+
 /** The loop's running state for one answer. */
 export type MediaLoopState = {
   context: AssembledContext;
@@ -172,6 +198,10 @@ export type MediaLoopState = {
   contentRefusal?: ImageMaskRefusalCode;
   turnKey: string;
   claimRetried: boolean;
+  /** What an earlier run of this same turn made: attached to the answer and never made again. */
+  earlier?: readonly MediaGenerationRef[];
+  /** Why the last call made nothing, for an answer no model writes. */
+  refusedCode?: string;
 };
 
 /** One media model of the catalog snapshot (exposed, typed by `mediaKind`). */

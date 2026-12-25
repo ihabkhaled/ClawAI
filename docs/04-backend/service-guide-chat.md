@@ -2353,6 +2353,21 @@ the turn: the reply keeps the cards and says so (the planned-video sentence, or 
 lose the card and leave a paid video the user never sees. Nothing made (or only failures) still fails over. A reply that carries made media is also never
 escalated or quality-checked (it is short by nature), and a plan refusal of a later call never replaces it.
 
+**A backup without media tools makes the media itself (2026-12-25).** When a turn falls back to a model that gets no media tools (Ollama) and the
+user clearly asked for a picture, a video, speech or a song, the platform makes it (`MediaToolLoopManager.answerWithoutTools`): the same plan gate,
+budget and Stop, and a video goes through the same project dispatch as a picked video model, so the price, Start and Free rules hold. A refusal is
+said in the user's language. Only single-lane chat; a local-only conversation makes nothing.
+
+The backup still writes the text of the request beside the cards (a plan with a picture keeps its plan); a plan or content refusal is the
+whole answer. A turn with an attached app or a running tool step is left to the model.
+
+**No tools, no card lost (2026-12-25).** A model that takes the request only without its tools writes the rest of it, and the platform makes the
+media beside that text (same gates). A Compare lane that runs out of time after its media was made keeps the card, stored as "Generation stopped
+at your request." instead of an error; its text hold is still released as a timeout and the media is charged once.
+
+**Media is made at most once per turn.** A turn that is run again (fallback) attaches what it already made; a restarted service does not make a
+picture or a sound again (`TurnChargeKind.MEDIA`); a video turn makes no separate voice-over. A regenerate is a new turn.
+
 **Trade-off (2026-12-12, the five later keys).** A higher plugin, media or search number lets one prompt act or spend more, so all five are
 `caution`, bounded by the real limit (the hard caps above) and not by the default plus a margin. A lower number only refuses sooner. A breaker window changed
 while a breaker is open leaves that breaker's own `openUntil` as it was stored; the new window applies to the next trip, and the probe and state

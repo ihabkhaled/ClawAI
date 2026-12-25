@@ -1,3 +1,4 @@
+import { modelCanCallMediaTools } from '@claw/shared-utilities';
 import { type Logger } from '@nestjs/common';
 import {
   BusinessException,
@@ -5,6 +6,7 @@ import {
   PickedModelFailedException,
 } from '../../../common/errors';
 import type { LlmResponse, MessageRoutedData, ThreadSettings } from '../types/execution.types';
+import { isGenerationProvider } from '../utilities/generation-provider.utility';
 import type {
   CandidateChainState,
   CandidateOutcome,
@@ -45,16 +47,20 @@ import {
 import { PROVIDER_REQUEST_FAILED_MESSAGE } from '../constants/provider-credit.constants';
 import { buildChainFailureError, failExecution } from '../utilities/chain-failure.utility';
 import {
+  besideMediaContext,
   buildAttemptRecord,
   hasMadeMedia,
   isGenerationResponse,
+  joinMediaAnswer,
   stampWorkflowMetadata,
+  takesTextBesideMedia,
 } from '../utilities/candidate-attempt.utility';
 import { buildExecutionMetadata } from '../utilities/execution-options.utility';
 import { isPaygRefusal } from '../utilities/payg-refusal.utility';
 import type {
   CandidateChainDependencies,
   CandidateInvoker,
+  MediaWithoutToolsCaller,
 } from '../types/chat-execution-collaborators.types';
 import { AnswerReviewManager } from './answer-review.manager';
 import { CreditGuardManager } from './credit-guard.manager';
@@ -72,12 +78,14 @@ export class CandidateChainManager {
   private readonly chatStreamService: ChatStreamService;
   private readonly accessControlService: AccessControlService;
   private readonly invokeProviderWithProgress: CandidateInvoker;
+  private readonly mediaWithoutTools: MediaWithoutToolsCaller;
 
   constructor(deps: CandidateChainDependencies) {
     this.logger = deps.logger;
     this.chatStreamService = deps.chatStreamService;
     this.accessControlService = deps.accessControlService;
     this.invokeProviderWithProgress = deps.invokeProviderWithProgress;
+    this.mediaWithoutTools = deps.mediaWithoutTools;
     this.creditGuard = new CreditGuardManager(deps.logger, deps.accessControlService);
     this.preparation = new ExecutionPreparationManager(
       deps.logger,
@@ -360,7 +368,10 @@ export class CandidateChainManager {
 
   private async runCandidate(args: RunCandidateArgs): Promise<CandidateOutcome> {
     try {
-      return await this.runCandidateInner(args);
+      const made = await this.madeWithoutTools(args);
+      return made === undefined
+        ? await this.runCandidateInner(args)
+        : await this.answerBesideMedia(args, made);
     } catch (error: unknown) {
       const isWaiting = error instanceof FileStillRunningError;
       if (isWaiting || (error instanceof BusinessException && error.code === 'STREAM_CANCELLED')) {
@@ -374,6 +385,49 @@ export class CandidateChainManager {
         args.payload,
       );
       return { kind: 'failure', error };
+    }
+  }
+
+  /** A backup that cannot be handed the media tools must not improvise "I have no tool". */
+  private async madeWithoutTools(args: RunCandidateArgs): Promise<LlmResponse | undefined> {
+    const { provider, model } = args.candidate;
+    if (args.candidateIndex === 0 || modelCanCallMediaTools(provider, model)) return undefined;
+    if (isGenerationProvider(provider)) return undefined;
+    return this.mediaWithoutTools(
+      args.candidate,
+      args.executionContext,
+      args.startTime,
+      args.payload.routingMode,
+    );
+  }
+
+  /**
+   * The request may ask for more than the media ("a plan with a picture"), so the backup still writes it and the
+   * cards go beside its text. Once the media exists, nothing the model does can lose it.
+   */
+  private async answerBesideMedia(
+    args: RunCandidateArgs,
+    made: LlmResponse,
+  ): Promise<CandidateOutcome> {
+    const alone: CandidateOutcome = {
+      kind: 'success',
+      response: { ...made, ...buildExecutionMetadata(args.executionOptions, false) },
+    };
+    if (!takesTextBesideMedia(made)) return alone;
+    try {
+      const text = await this.runCandidateInner({
+        ...args,
+        executionContext: besideMediaContext(args.executionContext),
+      });
+      return text.kind === 'success'
+        ? { kind: 'success', response: joinMediaAnswer(made, text.response) }
+        : alone;
+    } catch (error: unknown) {
+      if (error instanceof BusinessException && error.code === 'STREAM_CANCELLED') throw error;
+      this.logger.warn(
+        `answerBesideMedia: the text call failed, keeping the media - ${error instanceof Error ? error.message : 'error'}`,
+      );
+      return alone;
     }
   }
 

@@ -141,6 +141,14 @@ export type CandidateInvoker = (
   executionOptions: ExecutionOptions,
 ) => Promise<LlmResponse>;
 
+/** A backup model without media tools: the platform makes the asked media, or answers `undefined`. */
+export type MediaWithoutToolsCaller = (
+  candidate: { provider: string; model: string },
+  context: AssembledContext,
+  startTime: number,
+  routingMode: string | undefined,
+) => Promise<LlmResponse | undefined>;
+
 /** `ChatExecutionManager.runJudgeRefereePipeline`: null when no review applies. */
 export type JudgeRefereeRunner = (
   response: LlmResponse,
@@ -163,4 +171,6 @@ export type CandidateChainDependencies = {
   invokeProviderWithProgress: CandidateInvoker;
   runJudgeRefereePipeline: JudgeRefereeRunner;
   withSearchedVideos: SearchedVideosAdder;
+  /** Makes the asked media for a backup model that gets no media tools; `undefined` = the model answers. */
+  mediaWithoutTools: MediaWithoutToolsCaller;
 };

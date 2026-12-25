@@ -465,7 +465,9 @@ describe('MediaToolLoopManager', () => {
       callModel,
       planRefusal,
     });
-    expect(result.content).toBe('Plain answer.');
+    // The request asked for a picture, so the platform makes it beside the plain answer.
+    expect(result.content).toContain('Plain answer.');
+    expect(result.mediaGenerations).toHaveLength(1);
     const retry = callModel.mock.calls[1]?.[0] as PluginModelRound;
     expect(retry.options.toolCatalog).toBeUndefined();
   });

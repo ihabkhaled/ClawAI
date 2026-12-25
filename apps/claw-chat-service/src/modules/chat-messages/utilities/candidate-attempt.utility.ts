@@ -1,3 +1,5 @@
+import { MEDIA_BESIDE_ANSWER_NOTE, MEDIA_STOPPED_TEXT } from '../constants/media-tools.constants';
+import type { AssembledContext } from '../types/context.types';
 import { MediaGenerationState } from '../enums/media-generation-state.enum';
 import type { LlmResponse, MessageRoutedData } from '../types/execution.types';
 import type { CandidateOutcome } from '../types/execution-outcome.types';
@@ -107,4 +109,33 @@ export function isGenerationResponse(response: LlmResponse): boolean {
     response.videoGenerationId !== undefined ||
     response.fileGenerationId !== undefined
   );
+}
+
+/** The backup's context once the platform took the media: it writes the rest of the request only. */
+export function besideMediaContext(context: AssembledContext): AssembledContext {
+  const prompt = context.systemPrompt;
+  return {
+    ...context,
+    // The platform took the media: a fast-path escalation must not hand tools to another model and pay twice.
+    mediaToolsHandled: true,
+    systemPrompt: prompt ? `${prompt}\n\n${MEDIA_BESIDE_ANSWER_NOTE}` : MEDIA_BESIDE_ANSWER_NOTE,
+  };
+}
+
+/** A refusal or a Stop is the whole answer; anything else may have more asked of it than the media. */
+export function takesTextBesideMedia(made: LlmResponse): boolean {
+  return (
+    made.planFeatureRefusal === undefined &&
+    made.imageMaskRefusal === undefined &&
+    made.content !== MEDIA_STOPPED_TEXT
+  );
+}
+
+/** What the platform said about the media, then the model's text, with the cards. */
+export function joinMediaAnswer(made: LlmResponse, text: LlmResponse): LlmResponse {
+  return {
+    ...text,
+    content: [made.content, text.content].filter((part) => part.trim() !== '').join('\n\n'),
+    ...(made.mediaGenerations === undefined ? {} : { mediaGenerations: made.mediaGenerations }),
+  };
 }

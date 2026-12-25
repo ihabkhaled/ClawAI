@@ -6,4 +6,6 @@ export enum TurnChargeKind {
   USAGE = 'usage',
   /** An image, video, audio or file generation, which its own service bills. */
   GENERATION = 'generation',
+  /** A picture or a sound the media tools made, so a delivery after a restart does not make it again. */
+  MEDIA = 'media',
 }

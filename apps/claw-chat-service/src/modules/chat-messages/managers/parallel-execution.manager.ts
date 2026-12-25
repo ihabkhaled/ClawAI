@@ -1,5 +1,7 @@
 import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import { PaygSurface, TokenLedgerContext } from '@claw/shared-types';
+import type { MediaGenerationRef } from '../types/media-tools.types';
+import { keepLaneMedia, runCollectingMedia } from '../utilities/lane-media.utility';
 import type { PaygHold } from '@claw/shared-entitlements';
 import { randomUUID } from 'node:crypto';
 import {
@@ -756,18 +758,21 @@ export class ParallelExecutionManager {
       }, this.timeoutMs);
     });
     // Each lane is its own answer: what it bills and makes (a video project) is not shared with the others.
-    const modelPromise = runAsAnswerLane(`L${String(slot?.index ?? 0)}`, () =>
-      this.executeSingleModel(
-        target,
-        context,
-        threadSettings,
-        parallelGroupId,
-        threadId,
-        laneHold,
-        read,
-        () => clearTimeout(timeoutHandle),
-        laneAbort.signal,
-        slot?.searchRun,
+    const made: MediaGenerationRef[] = [];
+    const modelPromise = runCollectingMedia(made, () =>
+      runAsAnswerLane(`L${String(slot?.index ?? 0)}`, () =>
+        this.executeSingleModel(
+          target,
+          context,
+          threadSettings,
+          parallelGroupId,
+          threadId,
+          laneHold,
+          read,
+          () => clearTimeout(timeoutHandle),
+          laneAbort.signal,
+          slot?.searchRun,
+        ),
       ),
     );
 
@@ -780,7 +785,7 @@ export class ParallelExecutionManager {
         this.logger.warn(
           `executeWithTimeout: ${target.provider}/${target.model} timed out after ${String(this.timeoutMs)}ms`,
         );
-        return this.buildTimedOutResponse(target.provider, target.model);
+        return keepLaneMedia(this.buildTimedOutResponse(target.provider, target.model), made);
       }
 
       throw error;
@@ -1182,7 +1187,8 @@ export class ParallelExecutionManager {
   }
 
   private buildParallelMessageContent(response: ParallelModelResponse): string {
-    return response.status === 'completed'
+    // A timed-out lane that kept a card says so in its own words, not as an error.
+    return response.status === 'completed' || response.mediaGenerations !== undefined
       ? response.content
       : `Error: ${response.errorMessage ?? 'Unknown error'}`;
   }

@@ -376,6 +376,28 @@ export class ChatExecutionManager implements OnModuleInit {
       invokeProviderWithProgress: (...args) => this.invokeProviderWithProgress(...args),
       runJudgeRefereePipeline: (...args) => this.runJudgeRefereePipeline(...args),
       withSearchedVideos: (...args) => this.withSearchedVideos(...args),
+      mediaWithoutTools: (...args) => this.makeMediaWithoutTools(...args),
+    });
+  }
+
+  private async makeMediaWithoutTools(
+    candidate: { provider: string; model: string },
+    context: AssembledContext,
+    startTime: number,
+    routingMode: string | undefined,
+  ): Promise<LlmResponse | undefined> {
+    const directorModel = toolDirectorModel({
+      context,
+      ...candidate,
+      routingMode,
+      usedFallback: true,
+      callProvider: (...args) => this.callProvider(...args),
+    });
+    return this.mediaToolLoop?.answerWithoutTools({
+      context,
+      ...candidate,
+      startTime,
+      ...(directorModel === undefined ? {} : { directorModel }),
     });
   }
 

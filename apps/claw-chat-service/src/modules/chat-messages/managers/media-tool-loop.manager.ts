@@ -16,12 +16,14 @@ import {
   MEDIA_POLL,
   MEDIA_PROMPT_CARD_CHARS,
   MEDIA_PROMPT_MAX_CHARS,
+  MEDIA_RESULT_HINT_ALREADY_MADE,
   MEDIA_RESULT_HINT_BUDGET,
   MEDIA_RESULT_HINT_CANCELLED,
   MEDIA_RESULT_HINT_CREDIT,
   MEDIA_RESULT_HINT_FAILED,
   MEDIA_RESULT_HINT_MODEL_DENIED,
   MEDIA_RESULT_HINT_NO_MODEL,
+  MEDIA_RESULT_HINT_PART_OF_VIDEO,
   MEDIA_RESULT_HINT_PENDING,
   MEDIA_RESULT_HINT_PLAN,
   MEDIA_RESULT_HINT_PLAN_LIMIT,
@@ -54,6 +56,7 @@ import type { AssembledContext } from '../types/context.types';
 import type { ExecutionOptions } from '../types/execution-options.types';
 import type { LlmResponse } from '../types/execution.types';
 import type {
+  MadeMediaState,
   MediaAwaitOutcome,
   MediaCallOutcome,
   MediaGenerationRef,
@@ -63,20 +66,43 @@ import type {
   MediaTarget,
   MediaToolArgs,
   MediaToolLoopArgs,
+  MediaWithoutToolsInput,
+  MediaWithoutToolsTurn,
 } from '../types/media-tools.types';
 import type { NormalizedToolCall } from '../types/provider-tool.types';
 import type { ToolTurn } from '../types/tool-turn.types';
 import { answerSegmentsField, keepAnswerSegment } from '../utilities/answer-segment.utility';
 import { MEDIA_MADE_NOTES } from '../constants/media-made-note.constants';
+import {
+  MEDIA_NOT_MADE_NOTES,
+  MEDIA_NOT_MADE_REASON_BY_CODE,
+} from '../constants/media-not-made-note.constants';
+import { MediaNotMadeReason } from '../enums/media-not-made-reason.enum';
+import { TurnChargeKind } from '../enums/turn-charge-kind.enum';
+import { imagePlanRefusalResponse } from '../utilities/plan-feature-refusal.utility';
+import { currentLocalOnlyTurn } from '../utilities/local-only-turn.utility';
+import {
+  claimTurnCharge,
+  currentAnswerLane,
+  currentTurnKey,
+} from '../utilities/turn-charge.utility';
+import { authoritativeTurnIntent } from '../utilities/turn-intent.utility';
 import { MEDIA_REFUSAL_AFTER_RESULT_TEXT } from '../constants/image-mask-refusal.constants';
 import { imageMaskRefusalResponse } from '../utilities/image-mask-refusal.utility';
+import {
+  besideMediaContext,
+  joinMediaAnswer,
+  takesTextBesideMedia,
+} from '../utilities/candidate-attempt.utility';
+import { noteMadeMedia } from '../utilities/lane-media.utility';
 import { claimsMedia, stripMediaClaims } from '../utilities/media-claim.utility';
-import { isAbortedSignal } from '../utilities/media-metadata.utility';
+import { isAbortedSignal, mediaFamily } from '../utilities/media-metadata.utility';
 import { classifyModelTurn } from '../utilities/model-turn.utility';
 import {
   detectTurnAudioKind,
   detectTurnMediaKind,
   isClearMediaRequest,
+  turnAsksForMedia,
 } from '../utilities/media-tool-eligibility.utility';
 import { awaitMedia, cancelMedia, startMedia } from '../utilities/media-gateway.utility';
 import {
@@ -93,6 +119,7 @@ import { harnessLanguageOf } from '../utilities/harness-language.utility';
 import { linkReplyLocale } from '../utilities/link-file-reply.utility';
 import { isProviderErrorResponse } from '../utilities/provider-error-response.utility';
 import { videoProjectReply } from '../utilities/video-project-reply.utility';
+import { needsPluginLoop } from '../utilities/plugin-refs.utility';
 import { latestUserTurnText } from '../utilities/quoted-turn.utility';
 import { withAskedClipWishes } from '../utilities/video-project-need.utility';
 
@@ -117,6 +144,10 @@ export class MediaToolLoopManager {
   private readonly turnUsage = new Map<string, { used: number; expiresAt: number }>();
   /** Turns the user stopped: no loop for the same user message may start again (an upstream retry). */
   private readonly cancelledTurns = new Map<string, number>();
+  private readonly madeByTurn = new Map<
+    string,
+    { refs: MediaGenerationRef[]; expiresAt: number }
+  >();
 
   constructor(
     private readonly accessControl: AccessControlService,
@@ -144,7 +175,7 @@ export class MediaToolLoopManager {
     const lastUser = this.lastRealUser(args.context);
     const state: MediaLoopState = {
       context: this.withInstructions(base),
-      generations: [],
+      ...this.startingWith(lastUser?.id),
       segments: [],
       callsMade: 0,
       planDenied: false,
@@ -221,6 +252,7 @@ export class MediaToolLoopManager {
     generations: MediaGenerationRef[];
     cancelled: boolean;
     contentRefusal?: ImageMaskRefusalCode;
+    refusedCode?: string;
   }> {
     const text = latestUserTurnText(context.threadMessages) ?? '';
     // A MODEL intent from routing names the kind in any language (ADR-218); else keywords.
@@ -236,7 +268,7 @@ export class MediaToolLoopManager {
     }
     const state: MediaLoopState = {
       context,
-      generations: [],
+      ...this.startingWith(lastUser?.id),
       segments: [],
       callsMade: 1,
       planDenied: false,
@@ -265,8 +297,151 @@ export class MediaToolLoopManager {
     return {
       generations: state.generations,
       cancelled: state.cancelled,
+      ...(state.refusedCode === undefined ? {} : { refusedCode: state.refusedCode }),
       ...(state.contentRefusal === undefined ? {} : { contentRefusal: state.contentRefusal }),
     };
+  }
+
+  /** The media earlier runs of this turn made. A regenerate or an edit is a new turn and starts empty. */
+  private startingWith(messageId: string | undefined): {
+    generations: MediaGenerationRef[];
+    earlier: readonly MediaGenerationRef[];
+  } {
+    const key = this.turnMediaKey(messageId);
+    const earlier = key === undefined ? [] : (this.madeByTurn.get(key)?.refs ?? []);
+    return { generations: [...earlier], earlier };
+  }
+
+  private turnMediaKey(messageId: string | undefined): string | undefined {
+    const turn = currentTurnKey();
+    return turn === undefined
+      ? undefined
+      : `${turn}|${currentAnswerLane() ?? ''}|${messageId ?? ''}`;
+  }
+
+  private remember(state: MadeMediaState): void {
+    const key = this.turnMediaKey(this.lastRealUser(state.context)?.id);
+    const refs = state.generations.filter((made) => made.status !== MediaGenerationState.FAILED);
+    noteMadeMedia(refs);
+    if (key === undefined || refs.length === 0) return;
+    const now = Date.now();
+    for (const [stored, entry] of this.madeByTurn) {
+      if (entry.expiresAt <= now) this.madeByTurn.delete(stored);
+    }
+    this.madeByTurn.set(key, { refs, expiresAt: now + MEDIA_TOOL_TURN_BUDGET_TTL_MS });
+  }
+
+  /**
+   * A backup model that gets no media tools: the asked media is made here, under the same plan, credit,
+   * price and Start rules, instead of letting the model say it has no tool. `undefined` = the model answers.
+   */
+  async answerWithoutTools(input: MediaWithoutToolsInput): Promise<LlmResponse | undefined> {
+    const { context, provider, model, startTime, directorModel } = input;
+    const text = latestUserTurnText(context.threadMessages) ?? '';
+    const kind = this.directKind(context, text);
+    if (kind === undefined) return undefined;
+    const answer = (content: string): LlmResponse => ({
+      content,
+      provider,
+      model,
+      latencyMs: Date.now() - startTime,
+      finishReason: 'stop',
+      usedFallback: true,
+    });
+    const locale = linkReplyLocale(harnessLanguageOf(text) ?? 'en', text);
+    const lastUser = this.lastRealUser(context);
+    const { earlier } = this.startingWith(lastUser?.id);
+    if (earlier.length > 0) {
+      return this.withMadeText(
+        { ...answer(''), mediaGenerations: [...earlier] },
+        { context, generations: [...earlier] },
+      );
+    }
+    if (!(await this.planAllows(context.userId))) {
+      return imagePlanRefusalResponse(
+        IMAGE_GENERATION_PLAN_FEATURE,
+        provider,
+        model,
+        startTime,
+        true,
+      );
+    }
+    const handled: AssembledContext = { ...context, mediaToolsHandled: true };
+    const threadId = lastUser?.threadId;
+    // Inside a running tool loop the turn already owns Stop: registering again would abort it.
+    const stop =
+      input.stopSignal === undefined
+        ? this.registerStop(handled, threadId)
+        : { controller: undefined, owned: false };
+    try {
+      const signal = input.stopSignal ?? this.waitSignal(stop.controller, context.callAbortSignal);
+      return await this.makeWithoutModel({ handled, kind, locale, answer, directorModel }, signal, {
+        provider,
+        model,
+        startTime,
+      });
+    } finally {
+      if (stop.owned && threadId !== undefined) this.cancellation?.release(threadId);
+    }
+  }
+
+  /** The kind a normal chat turn clearly asks to have made; never in a local-only conversation. */
+  private directKind(context: AssembledContext, text: string): MediaKind | undefined {
+    const eligible =
+      (context.platformSurface ?? ChatSurface.CHAT) === ChatSurface.CHAT &&
+      currentLocalOnlyTurn() === undefined &&
+      // An attached app or a running tool step has its own loop: the media is one step of it, not the answer.
+      !needsPluginLoop(context) &&
+      (context.toolTurns?.length ?? 0) === 0 &&
+      turnAsksForMedia(context, text) &&
+      isClearMediaRequest(context, text);
+    return eligible ? detectTurnMediaKind(context, text) : undefined;
+  }
+
+  private async makeWithoutModel(
+    turn: MediaWithoutToolsTurn,
+    signal: AbortSignal | undefined,
+    target: { provider: string; model: string; startTime: number },
+  ): Promise<LlmResponse> {
+    const { handled, kind, locale, answer, directorModel } = turn;
+    // A video goes the way a picked video model goes: one project with its price, Start and Free rules.
+    if (kind === MediaKind.VIDEO) {
+      const project = await this.videoProjects?.dispatch({
+        ...target,
+        context: handled,
+        usedFallback: true,
+        userId: handled.userId,
+        ...(directorModel === undefined ? {} : { directorModel }),
+      });
+      if (project !== undefined) {
+        this.remember({
+          context: handled,
+          generations: [...(project.mediaGenerations ?? [])],
+        });
+        return project;
+      }
+    }
+    const made = await this.generateDirect(handled, signal, directorModel);
+    if (made.cancelled) return answer(MEDIA_STOPPED_TEXT);
+    if (made.contentRefusal !== undefined) {
+      return imageMaskRefusalResponse(
+        made.contentRefusal,
+        target.provider,
+        target.model,
+        target.startTime,
+        true,
+      );
+    }
+    if (made.generations.length > 0) {
+      return this.withMadeText(
+        { ...answer(''), mediaGenerations: made.generations },
+        { context: handled, generations: made.generations },
+      );
+    }
+    const note =
+      MEDIA_NOT_MADE_REASON_BY_CODE.get(made.refusedCode ?? '') ?? MediaNotMadeReason.FAILED;
+    const notes = Reflect.get(MEDIA_NOT_MADE_NOTES, note) as object;
+    return answer(Reflect.get(notes, locale) as string);
   }
 
   private async planAllows(userId: string): Promise<boolean> {
@@ -310,7 +485,7 @@ export class MediaToolLoopManager {
         return this.stoppedAnswer(args.planRefusal(), state);
       }
       const before = asked;
-      const response = await this.modelRound(args, state, round, {
+      const response = await this.modelRound(args, state, round, signal, {
         ...options,
         toolCatalog: definitions,
         toolChoice,
@@ -383,7 +558,7 @@ export class MediaToolLoopManager {
   }
 
   /** The reply of a turn that made something and then said nothing, in the user's language. */
-  private withMadeText(response: LlmResponse, state: MediaLoopState): LlmResponse {
+  private withMadeText(response: LlmResponse, state: MadeMediaState): LlmResponse {
     if (!this.hasMade(state.generations) || !isProviderErrorResponse(response.content)) {
       return response;
     }
@@ -423,6 +598,7 @@ export class MediaToolLoopManager {
     args: MediaToolLoopArgs,
     state: MediaLoopState,
     round: number,
+    signal: AbortSignal | undefined,
     options: ExecutionOptions,
   ): Promise<LlmResponse> {
     try {
@@ -434,12 +610,45 @@ export class MediaToolLoopManager {
         `modelRound: first round with media tools failed, answering without them - ${error instanceof Error ? error.message : 'error'}`,
       );
       const { toolCatalog: _catalog, toolChoice: _choice, ...plain } = options;
-      return args.callModel({
-        round: 0,
-        context: { ...state.context, systemPrompt: args.context.systemPrompt },
-        options: plain,
-      });
+      return this.answerWithoutToolRound(args, state, plain, signal);
     }
+  }
+
+  /**
+   * The model took the request only without tools, so it cannot make what was asked and tends to say it has no
+   * tool. It writes the rest of the request, and the direct make puts the media beside it under its own gates.
+   */
+  private async answerWithoutToolRound(
+    args: MediaToolLoopArgs,
+    state: MediaLoopState,
+    options: ExecutionOptions,
+    signal: AbortSignal | undefined,
+  ): Promise<LlmResponse> {
+    const context = { ...state.context, systemPrompt: args.context.systemPrompt };
+    const text = latestUserTurnText(args.context.threadMessages) ?? '';
+    const asksMedia = this.directKind(args.context, text) !== undefined;
+    const answer = await args.callModel({
+      round: 0,
+      context: asksMedia ? besideMediaContext(context) : context,
+      options,
+    });
+    if (!asksMedia || answer.finishReason === 'cancelled') return answer;
+    const made = await this.answerWithoutTools({
+      context: args.context,
+      provider: answer.provider,
+      model: answer.model,
+      startTime: Date.now(),
+      stopSignal: signal,
+      ...(args.directorModel === undefined ? {} : { directorModel: args.directorModel }),
+    });
+    if (made === undefined) return answer;
+    state.generations.splice(0, state.generations.length, ...(made.mediaGenerations ?? []));
+    if (takesTextBesideMedia(made)) return joinMediaAnswer(made, answer);
+    return {
+      ...answer,
+      content: made.content,
+      ...(made.imageMaskRefusal === undefined ? {} : { imageMaskRefusal: made.imageMaskRefusal }),
+    };
   }
 
   private async executeCalls(
@@ -509,6 +718,32 @@ export class MediaToolLoopManager {
     requested: MediaToolArgs,
     signal: AbortSignal | undefined,
   ): Promise<MediaCallOutcome> {
+    const family = mediaFamily(requested.kind);
+    if (state.earlier?.some((made) => mediaFamily(made.kind) === family) === true) {
+      return {
+        isError: false,
+        content: JSON.stringify({ status: 'completed', hint: MEDIA_RESULT_HINT_ALREADY_MADE }),
+      };
+    }
+    // The video carries its own voice: a second, separate voice-over would be charged for nothing.
+    if (
+      requested.kind === MediaKind.AUDIO &&
+      requested.audioKind !== 'MUSIC' &&
+      authoritativeTurnIntent(args.context.turnIntent)?.kind === 'VIDEO'
+    ) {
+      return this.failure('PART_OF_VIDEO', MEDIA_RESULT_HINT_PART_OF_VIDEO);
+    }
+    const outcome = await this.make(args, state, requested, signal);
+    this.remember(state);
+    return outcome;
+  }
+
+  private async make(
+    args: MediaToolLoopArgs,
+    state: MediaLoopState,
+    requested: MediaToolArgs,
+    signal: AbortSignal | undefined,
+  ): Promise<MediaCallOutcome> {
     const toolArgs = withAskedClipWishes(requested, args.context);
     const project = await this.videoProjects?.fromToolCall(
       args.context,
@@ -516,6 +751,11 @@ export class MediaToolLoopManager {
       state.generations,
       args.directorModel,
     );
+    // A video project is one per turn by its own key; everything else is claimed for this delivery.
+    if (project === undefined && (await claimTurnCharge(TurnChargeKind.MEDIA)) === false) {
+      state.refusedCode = 'ALREADY_STARTED';
+      return this.failure('ALREADY_STARTED', MEDIA_RESULT_HINT_ALREADY_MADE);
+    }
     if (project !== undefined) {
       state.generations.push(...project.generations);
       state.contentRefusal ??= project.contentRefusal;
@@ -738,6 +978,7 @@ export class MediaToolLoopManager {
       state.planDenied = true;
       return this.failure('PLAN', MEDIA_RESULT_HINT_PLAN);
     }
+    state.refusedCode = started.reason;
     if (started.reason === 'PLAN_LIMIT') return this.planLimitOutcome(state);
     if (started.reason === 'PAYMENT') {
       return this.failure(

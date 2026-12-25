@@ -332,6 +332,10 @@ export const MEDIA_RESULT_HINT_UNKNOWN_TOOL =
 /** Saved as the assistant message when Stop ends a media turn: an empty reply would be retried. */
 export const MEDIA_STOPPED_TEXT = 'Generation stopped at your request.';
 export const MEDIA_CANCELLED_TURN_TTL_MS = 20 * 1000;
+export const MEDIA_RESULT_HINT_ALREADY_MADE =
+  'This was already made for this message and its card is shown. Do not call the tool again.';
+export const MEDIA_RESULT_HINT_PART_OF_VIDEO =
+  'The video carries its own voice-over. Do not make a separate one.';
 export const MEDIA_RESULT_HINT_CANCELLED = 'The user stopped the request. Do not retry.';
 
 /** Options for a media-loop model call when the caller passed none (no fast-path trimming). */
@@ -723,3 +727,7 @@ export const MEDIA_AUDIO_REQUEST_MARKERS: ReadonlySet<string> = new Set([
   'song',
   'music',
 ]);
+
+/** Told to a backup model that gets no media tools, once the platform has taken the media of the request. */
+export const MEDIA_BESIDE_ANSWER_NOTE =
+  'The platform itself handles the picture, video, speech or song asked for in this message and shows it with your reply. Write only the rest of what was asked, as text. Never say you cannot make media or have no tool. If nothing else was asked, reply with one short sentence.';
