@@ -7780,6 +7780,21 @@ export const fa: TranslationDictionary = {
       searchPlaceholder: 'شماره تیکت، عنوان یا گزارش‌دهنده',
       hasAttachments: 'دارای پیوست',
       updated: 'به‌روزرسانی',
+      bulk: {
+        selectAll: 'انتخاب همه در این صفحه',
+        selectRow: 'انتخاب تیکت {ticket}',
+        selected: '{count} مورد انتخاب شد',
+        status: 'تغییر وضعیت به',
+        apply: 'اعمال',
+        clear: 'لغو انتخاب',
+        changed: '{changed} تیکت به‌روزرسانی شد',
+        partial: '{changed} مورد به‌روزرسانی شد و {failed} مورد از وضعیت فعلی قابل تغییر نبود',
+        failed: 'تغییر وضعیت ناموفق بود',
+      },
+      list: {
+        empty: 'بازخوردی با این فیلترها یافت نشد',
+        loadFailed: 'بارگذاری بازخورد ناموفق بود',
+      },
       type: { all: 'همه انواع', placeholder: 'فیلتر بر اساس نوع' },
       source: {
         all: 'همه منابع',

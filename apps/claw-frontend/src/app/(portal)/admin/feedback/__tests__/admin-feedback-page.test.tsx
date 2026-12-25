@@ -26,6 +26,10 @@ vi.mock('@/components/admin/feedback/admin-feedback-detail-dialog', () => ({
   AdminFeedbackDetailDialog: () => null,
 }));
 
+vi.mock('@/hooks/admin/feedback/use-admin-feedback-bulk', () => ({
+  useAdminFeedbackBulk: () => ({}),
+}));
+
 const setPage = vi.fn();
 const setPageSize = vi.fn();
 
@@ -45,6 +49,7 @@ vi.mock('@/hooks/admin/feedback/use-admin-feedback-list', () => ({
     search: '',
     setSearch: vi.fn(),
     counts: {},
+    sort: {},
     isLoading: false,
     isError: false,
     refetch: vi.fn(),

@@ -48,6 +48,9 @@ export type FeedbackTicketDocument = HydratedDocument<FeedbackTicket>;
 
 export const FeedbackTicketSchema = SchemaFactory.createForClass(FeedbackTicket);
 FeedbackTicketSchema.index({ status: 1, createdAt: -1 });
+// The admin "All" list sorts across statuses.
+FeedbackTicketSchema.index({ createdAt: -1 });
+FeedbackTicketSchema.index({ updatedAt: -1 });
 FeedbackTicketSchema.index({ userId: 1, createdAt: -1 });
 FeedbackTicketSchema.index({ type: 1, createdAt: -1 });
 FeedbackTicketSchema.index({ source: 1, createdAt: -1 });

@@ -1277,6 +1277,7 @@ export type {
   CreateFeedbackRequest,
   CreateFeedbackResponse,
   FeedbackListQuery,
+  FeedbackBulkStatusResult,
   FeedbackStatusCounts,
 } from './feedback.types';
 export type {

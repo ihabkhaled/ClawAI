@@ -107,3 +107,8 @@ export type CreatePublicFeedbackRequest = {
 export type CreatePublicFeedbackResponse = {
   id: string;
 };
+
+export type FeedbackBulkStatusResult = {
+  changed: number;
+  failed: { id: string; code: string }[];
+};

@@ -23,12 +23,17 @@ import {
   toSearchText,
 } from '../sanitizers/feedback-markdown.sanitizer';
 import { type CreateFeedbackDto } from '../dto/create-feedback.dto';
+import { type BulkUpdateFeedbackStatusDto } from '../dto/bulk-update-feedback-status.dto';
 import { fileMetadataResponseSchema } from '../dto/file-metadata-response.dto';
 import { type ListFeedbackQueryDto } from '../dto/list-feedback-query.dto';
 import { type UpdateFeedbackStatusDto } from '../dto/update-feedback-status.dto';
+import { type FeedbackTicketDocument } from '../schemas/feedback-ticket.schema';
 import {
   type FeedbackAttachment,
+  type FeedbackBulkStatusFailure,
+  type FeedbackBulkStatusResult,
   type FeedbackHistoryEntry,
+  type FeedbackPaginatedTickets,
   type FileMetadataResponse,
 } from '../types/feedback.types';
 
@@ -198,11 +203,41 @@ export class FeedbackManager {
     await this.repository.applyStatusChange(id, { set: patch, history: historyEntry });
   }
 
-  async listForAdmin(query: ListFeedbackQueryDto) {
-    return this.repository.findPaginated({ ...query, page: query.page, limit: query.limit });
+  /**
+   * The single change, once per id: same transition rules, same history entry.
+   * One refused ticket does not stop the rest; it is reported back instead.
+   */
+  async bulkChangeStatus(
+    actorId: string,
+    actorEmail: string,
+    dto: BulkUpdateFeedbackStatusDto,
+  ): Promise<FeedbackBulkStatusResult> {
+    const failed: FeedbackBulkStatusFailure[] = [];
+    let changed = 0;
+    for (const id of new Set(dto.ids)) {
+      try {
+        await this.changeStatus(actorId, actorEmail, id, { status: dto.status, note: dto.note });
+        changed += 1;
+      } catch (error: unknown) {
+        if (!(error instanceof BusinessException)) {
+          this.logger.error(`bulk status change failed for ticket ${id}`);
+        }
+        failed.push({
+          id,
+          code: error instanceof BusinessException ? error.code : 'FEEDBACK_UPDATE_FAILED',
+        });
+      }
+    }
+    return { changed, failed };
   }
 
-  async getForAdmin(id: string) {
+  async listForAdmin(
+    query: ListFeedbackQueryDto,
+  ): Promise<FeedbackPaginatedTickets<FeedbackTicketDocument>> {
+    return this.repository.findPaginated({ ...query, isAdminList: true });
+  }
+
+  async getForAdmin(id: string): Promise<FeedbackTicketDocument> {
     const ticket = await this.repository.findById(id);
     if (!ticket) {
       throw new BusinessException(
@@ -214,7 +249,10 @@ export class FeedbackManager {
     return ticket;
   }
 
-  async listOwn(userId: string, query: ListFeedbackQueryDto) {
+  async listOwn(
+    userId: string,
+    query: ListFeedbackQueryDto,
+  ): Promise<FeedbackPaginatedTickets<FeedbackTicketDocument>> {
     return this.repository.findPaginated({
       ...query,
       page: query.page,
@@ -223,7 +261,7 @@ export class FeedbackManager {
     });
   }
 
-  async getOwn(userId: string, id: string) {
+  async getOwn(userId: string, id: string): Promise<FeedbackTicketDocument> {
     const ticket = await this.repository.findByIdForUser(id, userId);
     if (!ticket) {
       throw new BusinessException(
@@ -235,7 +273,7 @@ export class FeedbackManager {
     return ticket;
   }
 
-  async statusCounts() {
+  async statusCounts(): Promise<Record<string, number>> {
     return this.repository.countsByStatus();
   }
 

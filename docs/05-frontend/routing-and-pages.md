@@ -343,3 +343,10 @@ sentence and the first three results; Templates edits or switches off a template
 When auth-service cannot answer `GET /api/v1/credit/notice`, nothing is shown.
 A refund with no answer from the gateway shows **Record what happened** on its row (`RefundResolutionDialog`): the
 admin records what the gateway dashboard shows. It sends no money.
+
+## Admin feedback list (2026-12-25)
+
+`/admin/feedback`. "All" counts and lists every status except archived. Rows on the current page can be ticked (or all at
+once) and moved to any status through `PATCH /feedback/admin/status`; refused tickets are counted in the toast.
+`useAdminFeedbackSelection` counts only rows on screen, so a filter or page change never leaves a hidden ticket selected.
+Search is debounced and server-side; ticket, created and updated columns sort on the server.

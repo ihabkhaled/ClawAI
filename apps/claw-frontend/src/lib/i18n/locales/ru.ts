@@ -7878,6 +7878,18 @@ export const ru: TranslationDictionary = {
       searchPlaceholder: 'Номер тикета, заголовок или автор',
       hasAttachments: 'Есть вложения',
       updated: 'Обновлён',
+      bulk: {
+        selectAll: 'Выбрать все на этой странице',
+        selectRow: 'Выбрать обращение {ticket}',
+        selected: 'Выбрано: {count}',
+        status: 'Изменить статус на',
+        apply: 'Применить',
+        clear: 'Снять выделение',
+        changed: 'Обновлено обращений: {changed}',
+        partial: 'Обновлено: {changed}, не удалось изменить из текущего статуса: {failed}',
+        failed: 'Не удалось изменить статус',
+      },
+      list: { empty: 'Нет отзывов по этим фильтрам', loadFailed: 'Не удалось загрузить отзывы' },
       type: { all: 'Все типы', placeholder: 'Фильтр по типу' },
       source: {
         all: 'Все источники',

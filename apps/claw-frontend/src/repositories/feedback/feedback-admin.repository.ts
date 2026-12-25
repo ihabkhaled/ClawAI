@@ -1,5 +1,6 @@
 import { apiClient } from '@/services/shared/api-client';
 import type {
+  FeedbackBulkStatusResult,
   FeedbackListQuery,
   FeedbackListResponse,
   FeedbackStatusCounts,
@@ -39,6 +40,14 @@ export const feedbackAdminRepository = {
     const response = await apiClient.patch<FeedbackTicket>(`/feedback/admin/${id}/status`, {
       status,
       note,
+    });
+    return response.data;
+  },
+
+  async bulkUpdateStatus(ids: string[], status: string): Promise<FeedbackBulkStatusResult> {
+    const response = await apiClient.patch<FeedbackBulkStatusResult>('/feedback/admin/status', {
+      ids,
+      status,
     });
     return response.data;
   },

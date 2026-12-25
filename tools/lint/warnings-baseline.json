@@ -70,13 +70,6 @@
       "complexity": 3,
       "max-lines-per-function": 1
     },
-    "apps/claw-audit-service/src/modules/feedback/managers/feedback.manager.ts": {
-      "@typescript-eslint/explicit-function-return-type": 5
-    },
-    "apps/claw-audit-service/src/modules/feedback/repositories/feedback.repository.ts": {
-      "@typescript-eslint/explicit-function-return-type": 7,
-      "@typescript-eslint/prefer-nullish-coalescing": 1
-    },
     "apps/claw-audit-service/src/modules/feedback/utilities/client-ip.utility.ts": {
       "security/detect-object-injection": 1
     },

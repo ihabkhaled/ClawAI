@@ -51,6 +51,9 @@ Never echo the email, never read a client-sent user id/role, never reveal accoun
 public ones, so any `userId`-scoped code must tolerate that. nginx zone `public_feedback`
 lives in `nginx.conf` and `nginx.distributed.conf.template`.
 
+Admin (2026-12-25): the "All" list excludes `ARCHIVED`; search is an escaped substring match (`isAdminList`).
+`PATCH /feedback/admin/status` changes up to 100 tickets through `changeStatus` itself, so rules and history stay the same.
+
 ## Feedback text is read in linear time (2026-11-29, rules/69)
 
 Public feedback is anonymous (up to 20,000 characters) and `toSearchText` runs on every ticket, public or signed in. Its

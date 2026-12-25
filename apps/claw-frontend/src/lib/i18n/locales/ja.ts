@@ -7806,6 +7806,21 @@ export const ja: TranslationDictionary = {
       searchPlaceholder: 'チケット番号・タイトル・報告者',
       hasAttachments: '添付あり',
       updated: '更新日',
+      bulk: {
+        selectAll: 'このページをすべて選択',
+        selectRow: 'チケット {ticket} を選択',
+        selected: '{count} 件を選択中',
+        status: 'ステータスを変更',
+        apply: '適用',
+        clear: '選択を解除',
+        changed: '{changed} 件のチケットを更新しました',
+        partial: '{changed} 件を更新、{failed} 件は現在のステータスから変更できませんでした',
+        failed: 'ステータスを変更できませんでした',
+      },
+      list: {
+        empty: '条件に一致するフィードバックはありません',
+        loadFailed: 'フィードバックを読み込めませんでした',
+      },
       type: { all: 'すべての種類', placeholder: '種類で絞り込む' },
       source: {
         all: 'すべてのソース',

@@ -7938,6 +7938,21 @@ export const it: TranslationDictionary = {
       searchPlaceholder: 'Numero ticket, titolo o autore',
       hasAttachments: 'Con allegati',
       updated: 'Aggiornato',
+      bulk: {
+        selectAll: 'Seleziona tutto in questa pagina',
+        selectRow: 'Seleziona il ticket {ticket}',
+        selected: '{count} selezionati',
+        status: 'Cambia stato in',
+        apply: 'Applica',
+        clear: 'Annulla selezione',
+        changed: 'Ticket aggiornati: {changed}',
+        partial: '{changed} aggiornati, {failed} non modificabili dallo stato attuale',
+        failed: 'Modifica dello stato non riuscita',
+      },
+      list: {
+        empty: 'Nessun feedback corrisponde a questi filtri',
+        loadFailed: 'Impossibile caricare i feedback',
+      },
       type: { all: 'Tutti i tipi', placeholder: 'Filtra per tipo' },
       source: {
         all: 'Tutte le fonti',

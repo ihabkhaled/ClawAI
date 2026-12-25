@@ -3,6 +3,7 @@ import { type Response } from 'express';
 import { FeedbackManager } from '../managers/feedback.manager';
 import { FeedbackPublicManager } from '../managers/feedback-public.manager';
 import { type CreatePublicFeedbackDto } from '../dto/create-public-feedback.dto';
+import { type BulkUpdateFeedbackStatusDto } from '../dto/bulk-update-feedback-status.dto';
 import { type CreateFeedbackDto } from '../dto/create-feedback.dto';
 import { type ListFeedbackQueryDto } from '../dto/list-feedback-query.dto';
 import { type UpdateFeedbackStatusDto } from '../dto/update-feedback-status.dto';
@@ -10,6 +11,7 @@ import { type FeedbackTicketDocument } from '../schemas/feedback-ticket.schema';
 import {
   type CreateFeedbackResult,
   type CreatePublicFeedbackResult,
+  type FeedbackBulkStatusResult,
   type FeedbackPaginatedTickets,
 } from '../types/feedback.types';
 
@@ -42,6 +44,14 @@ export class FeedbackService {
     dto: UpdateFeedbackStatusDto,
   ): Promise<void> {
     return this.feedbackManager.changeStatus(userId, userEmail, id, dto);
+  }
+
+  bulkChangeStatus(
+    userId: string,
+    userEmail: string,
+    dto: BulkUpdateFeedbackStatusDto,
+  ): Promise<FeedbackBulkStatusResult> {
+    return this.feedbackManager.bulkChangeStatus(userId, userEmail, dto);
   }
 
   listForAdmin(

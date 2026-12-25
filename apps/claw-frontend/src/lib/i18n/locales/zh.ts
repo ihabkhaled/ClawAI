@@ -7354,6 +7354,18 @@ export const zh: TranslationDictionary = {
       searchPlaceholder: '工单编号、标题或提交人',
       hasAttachments: '含附件',
       updated: '更新时间',
+      bulk: {
+        selectAll: '全选本页',
+        selectRow: '选择工单 {ticket}',
+        selected: '已选 {count} 项',
+        status: '将状态改为',
+        apply: '应用',
+        clear: '清除选择',
+        changed: '已更新 {changed} 个工单',
+        partial: '已更新 {changed} 个，{failed} 个无法从当前状态更改',
+        failed: '状态更改失败',
+      },
+      list: { empty: '没有符合筛选条件的反馈', loadFailed: '无法加载反馈' },
       type: { all: '所有类型', placeholder: '按类型筛选' },
       source: {
         all: '所有来源',

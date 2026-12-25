@@ -696,6 +696,11 @@
           "source": "apps/claw-audit-service/src/modules/feedback/controllers/feedback-admin.controller.ts"
         },
         {
+          "method": "PATCH",
+          "route": "/feedback/admin/status",
+          "source": "apps/claw-audit-service/src/modules/feedback/controllers/feedback-admin.controller.ts"
+        },
+        {
           "method": "GET",
           "route": "/feedback/mine",
           "source": "apps/claw-audit-service/src/modules/feedback/controllers/feedback.controller.ts"
@@ -12482,7 +12487,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6573
+        "value": 6586
       },
       "localeCount": 13,
       "locales": [
@@ -15841,7 +15846,7 @@
       },
       "claw-audit-service": {
         "runner": "vitest",
-        "testFiles": 53
+        "testFiles": 54
       },
       "claw-auth-service": {
         "runner": "vitest",
@@ -15873,7 +15878,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1596
+        "testFiles": 1597
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -17007,7 +17012,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 74,
-    "endpointCount": 1298,
+    "endpointCount": 1299,
     "envVarCount": 439,
     "eventCount": 200,
     "frontendRouteCount": 230,
@@ -17019,7 +17024,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5677,
+    "totalTestFiles": 5679,
     "workspaceCount": 36
   }
 }

@@ -7622,6 +7622,18 @@ export const hi: TranslationDictionary = {
       searchPlaceholder: 'टिकट नंबर, शीर्षक या रिपोर्टर',
       hasAttachments: 'अनुलग्नक हैं',
       updated: 'अपडेट किया गया',
+      bulk: {
+        selectAll: 'इस पेज पर सभी चुनें',
+        selectRow: 'टिकट {ticket} चुनें',
+        selected: '{count} चुने गए',
+        status: 'स्थिति बदलें',
+        apply: 'लागू करें',
+        clear: 'चयन हटाएँ',
+        changed: '{changed} टिकट अपडेट हुए',
+        partial: '{changed} अपडेट हुए, {failed} को उनकी मौजूदा स्थिति से बदला नहीं जा सका',
+        failed: 'स्थिति बदली नहीं जा सकी',
+      },
+      list: { empty: 'इन फ़िल्टर से कोई फ़ीडबैक मेल नहीं खाता', loadFailed: 'फ़ीडबैक लोड नहीं हो सका' },
       type: { all: 'सभी प्रकार', placeholder: 'प्रकार से फ़िल्टर करें' },
       source: {
         all: 'सभी स्रोत',

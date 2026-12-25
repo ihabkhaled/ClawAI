@@ -7970,6 +7970,21 @@ export const fr: TranslationDictionary = {
       searchPlaceholder: 'Numéro de ticket, titre ou auteur',
       hasAttachments: 'Avec pièces jointes',
       updated: 'Mis à jour',
+      bulk: {
+        selectAll: 'Tout sélectionner sur cette page',
+        selectRow: 'Sélectionner le ticket {ticket}',
+        selected: 'Sélection : {count}',
+        status: 'Changer le statut en',
+        apply: 'Appliquer',
+        clear: 'Effacer la sélection',
+        changed: 'Tickets mis à jour : {changed}',
+        partial: '{changed} mis à jour, {failed} impossibles à modifier depuis leur statut actuel',
+        failed: 'Le changement de statut a échoué',
+      },
+      list: {
+        empty: 'Aucun retour ne correspond à ces filtres',
+        loadFailed: 'Impossible de charger les retours',
+      },
       type: { all: 'Tous les types', placeholder: 'Filtrer par type' },
       source: {
         all: 'Toutes les sources',

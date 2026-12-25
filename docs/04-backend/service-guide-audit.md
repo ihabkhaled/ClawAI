@@ -130,16 +130,21 @@ MongoDB was chosen for audit/usage data because:
 
 `src/modules/feedback`, collection `feedback_tickets`.
 
-| Route                         | Auth                    | Writes                                                                                                                                  |
-| ----------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /feedback`              | JWT + `FEEDBACK_SUBMIT` | `source=AUTHENTICATED`, `userId`, `reporterName` (full-name snapshot from auth-service `/internal/users/:id/identity`), `reporterEmail` |
-| `POST /feedback/public`       | none (`@Public`)        | `source=PUBLIC`, `userId=null`, `reporterName`, `reporterEmail`                                                                         |
-| `GET /feedback/admin?source=` | `ADMIN_FEEDBACK_MANAGE` | read, filter by source                                                                                                                  |
+| Route                          | Auth                    | Writes                                                                                                                                  |
+| ------------------------------ | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /feedback`               | JWT + `FEEDBACK_SUBMIT` | `source=AUTHENTICATED`, `userId`, `reporterName` (full-name snapshot from auth-service `/internal/users/:id/identity`), `reporterEmail` |
+| `POST /feedback/public`        | none (`@Public`)        | `source=PUBLIC`, `userId=null`, `reporterName`, `reporterEmail`                                                                         |
+| `GET /feedback/admin?source=`  | `ADMIN_FEEDBACK_MANAGE` | read, filter by source                                                                                                                  |
+| `PATCH /feedback/admin/status` | `ADMIN_FEEDBACK_MANAGE` | `{ids (1-100), status, note?}`; each ticket takes the single-change rules and history; `{changed, failed[{id, code}]}`                  |
 
 Public path: honeypot `website` -> Redis limits (5/h per IP, 3/h per email, fails open)
 -> store. Always `201 {id}`; over the cap `429 FEEDBACK_RATE_LIMITED`. nginx adds
 `limit_req zone=public_feedback` and a 16k body cap. Backfill: `FeedbackSourceBackfillMigration`.
 Spam handling: [runbook-public-feedback-spam.md](../11-runbooks/runbook-public-feedback-spam.md).
+
+The admin list without a status filter ("All") leaves `ARCHIVED` tickets out; `?status=ARCHIVED` shows them. Its search is
+an escaped, case-insensitive substring match over ticket number, title, reporter email, reporter name and text (a full
+ticket number is still matched exactly). A user's own list is unchanged (it keeps archived tickets and the text index).
 
 ## Mobile device token audit (F097, 2026-10-01)
 

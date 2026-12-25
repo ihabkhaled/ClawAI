@@ -15,6 +15,7 @@ function models(): {
 } {
   const captured: unknown[] = [];
   const chain = {
+    select: vi.fn().mockReturnThis(),
     sort: vi.fn().mockReturnThis(),
     skip: vi.fn().mockReturnThis(),
     limit: vi.fn().mockReturnThis(),
@@ -173,5 +174,42 @@ describe('source filter and backfill', () => {
       { reporterName: { $exists: false } },
       { $set: { reporterName: null } },
     );
+  });
+});
+
+describe('the admin list', () => {
+  it('leaves archived tickets out of "All"', async () => {
+    const { repo, lastFilter } = repository();
+
+    await repo.findPaginated({ ...base, isAdminList: true });
+
+    expect(lastFilter()).toMatchObject({ status: { $ne: 'ARCHIVED' } });
+  });
+
+  it('shows archived tickets under their own filter', async () => {
+    const { repo, lastFilter } = repository();
+
+    await repo.findPaginated({ ...base, isAdminList: true, status: 'ARCHIVED' });
+
+    expect(lastFilter()).toMatchObject({ status: 'ARCHIVED' });
+  });
+
+  it("keeps archived tickets in a user's own list", async () => {
+    const { repo, lastFilter } = repository();
+
+    await repo.findPaginated({ ...base, userId: 'user-a' });
+
+    expect(lastFilter()).not.toHaveProperty('status');
+  });
+
+  it('searches substrings with every regex character taken literally', async () => {
+    const { repo, lastFilter } = repository();
+
+    await repo.findPaginated({ ...base, isAdminList: true, search: 'a.b(' });
+
+    const filter = lastFilter() as { $or: Array<Record<string, { $regex: string }>> };
+    expect(filter.$or).toContainEqual({
+      reporterEmail: { $regex: String.raw`a\.b\(`, $options: 'i' },
+    });
   });
 });

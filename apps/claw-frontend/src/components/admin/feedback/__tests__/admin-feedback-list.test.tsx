@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { AdminFeedbackCards } from '@/components/admin/feedback/admin-feedback-cards';
 import { AdminFeedbackFilters } from '@/components/admin/feedback/admin-feedback-filters';
 import { AdminFeedbackTable } from '@/components/admin/feedback/admin-feedback-table';
-import { FeedbackSource } from '@/enums';
+import { FeedbackSortDirection, FeedbackSortField, FeedbackSource } from '@/enums';
 import type { FeedbackTicket } from '@/types/feedback.types';
 
 vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
@@ -31,6 +31,20 @@ function makeTicket(overrides: Partial<FeedbackTicket>): FeedbackTicket {
   };
 }
 
+const selection = {
+  selectedIds: [],
+  allSelected: false,
+  toggle: vi.fn(),
+  toggleAll: vi.fn(),
+  clear: vi.fn(),
+};
+const sort = {
+  sortBy: FeedbackSortField.CREATED_AT,
+  sortDir: FeedbackSortDirection.DESC,
+  toggle: vi.fn(),
+};
+const rows = { onSelect: vi.fn(), selection, sort };
+
 const visitor = makeTicket({});
 const member = makeTicket({
   id: 't2',
@@ -53,7 +67,7 @@ describe.each([
   ['cards', AdminFeedbackCards],
 ])('Admin feedback %s', (_label, List) => {
   it('shows reporter name, email and a translated source badge per row', () => {
-    render(<List items={[visitor, member]} onSelect={vi.fn()} />);
+    render(<List items={[visitor, member]} {...rows} />);
 
     expect(screen.getAllByTestId('feedback-reporter-name').map((n) => n.textContent)).toEqual([
       'QA Visitor',
@@ -67,7 +81,7 @@ describe.each([
   });
 
   it('omits the name line for a row with no name and treats a missing source as signed in', () => {
-    render(<List items={[legacy]} onSelect={vi.fn()} />);
+    render(<List items={[legacy]} {...rows} />);
 
     expect(screen.queryByTestId('feedback-reporter-name')).not.toBeInTheDocument();
     expect(screen.getByText('old@example.com')).toBeInTheDocument();
@@ -78,7 +92,7 @@ describe.each([
 
   it('renders a message-borne script tag nowhere and email as plain text', () => {
     const hostile = makeTicket({ reporterEmail: '<img src=x onerror=alert(1)>@x.io' });
-    const { container } = render(<List items={[hostile]} onSelect={vi.fn()} />);
+    const { container } = render(<List items={[hostile]} {...rows} />);
 
     expect(container.querySelector('img')).toBeNull();
     expect(container.querySelector('a[href^="mailto:"]')).toBeNull();
@@ -87,7 +101,7 @@ describe.each([
 
 describe('AdminFeedbackTable header', () => {
   it('has a Source column', () => {
-    render(<AdminFeedbackTable items={[visitor]} onSelect={vi.fn()} />);
+    render(<AdminFeedbackTable items={[visitor]} {...rows} />);
     expect(screen.getByText('feedback.admin.table.source')).toBeInTheDocument();
   });
 });
@@ -103,7 +117,6 @@ describe('AdminFeedbackFilters source filter', () => {
     search: '',
     onSearchChange: vi.fn(),
     counts: {},
-    totalCount: 0,
   };
 
   it('offers all sources, signed in, visitor and system, and reports the chosen value', async () => {
@@ -125,5 +138,18 @@ describe('AdminFeedbackFilters source filter', () => {
 
     await userEvent.click(within(listbox).getByText('feedback.admin.source.public'));
     expect(onSourceChange).toHaveBeenCalledWith(FeedbackSource.PUBLIC);
+  });
+});
+
+describe.each([
+  ['table', AdminFeedbackTable],
+  ['cards', AdminFeedbackCards],
+])('Admin feedback %s selection', (_label, List) => {
+  it('reports the ticked row', async () => {
+    render(<List items={[visitor]} {...rows} />);
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'feedback.admin.bulk.selectRow' }));
+
+    expect(selection.toggle).toHaveBeenCalledWith('t1');
   });
 });

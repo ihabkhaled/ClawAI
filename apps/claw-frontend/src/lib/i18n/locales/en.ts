@@ -7766,6 +7766,21 @@ export const en: TranslationDictionary = {
       searchPlaceholder: 'Ticket number, title or reporter',
       hasAttachments: 'Has attachments',
       updated: 'Updated',
+      bulk: {
+        selectAll: 'Select all on this page',
+        selectRow: 'Select ticket {ticket}',
+        selected: '{count} selected',
+        status: 'Change status to',
+        apply: 'Apply',
+        clear: 'Clear selection',
+        changed: '{changed} tickets updated',
+        partial: '{changed} updated, {failed} could not be changed from their current status',
+        failed: 'The status change failed',
+      },
+      list: {
+        empty: 'No feedback matches these filters',
+        loadFailed: 'Feedback could not be loaded',
+      },
       type: { all: 'All types', placeholder: 'Filter by type' },
       source: {
         all: 'All sources',

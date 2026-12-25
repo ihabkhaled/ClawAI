@@ -140,6 +140,18 @@ export type FeedbackAdminTranslation = {
   searchPlaceholder: string;
   hasAttachments: string;
   updated: string;
+  bulk: {
+    selectAll: string;
+    selectRow: string;
+    selected: string;
+    status: string;
+    apply: string;
+    clear: string;
+    changed: string;
+    partial: string;
+    failed: string;
+  };
+  list: { empty: string; loadFailed: string };
   type: { all: string; placeholder: string };
   source: FeedbackAdminSourceTranslation;
   status: FeedbackAdminStatusTranslation;

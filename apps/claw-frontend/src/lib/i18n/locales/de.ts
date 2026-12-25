@@ -7973,6 +7973,22 @@ export const de: TranslationDictionary = {
       searchPlaceholder: 'Ticketnummer, Titel oder Melder',
       hasAttachments: 'Hat Anhänge',
       updated: 'Aktualisiert',
+      bulk: {
+        selectAll: 'Alle auf dieser Seite auswählen',
+        selectRow: 'Ticket {ticket} auswählen',
+        selected: '{count} ausgewählt',
+        status: 'Status ändern in',
+        apply: 'Anwenden',
+        clear: 'Auswahl aufheben',
+        changed: '{changed} Tickets aktualisiert',
+        partial:
+          '{changed} aktualisiert, {failed} konnten aus ihrem aktuellen Status nicht geändert werden',
+        failed: 'Die Statusänderung ist fehlgeschlagen',
+      },
+      list: {
+        empty: 'Kein Feedback passt zu diesen Filtern',
+        loadFailed: 'Feedback konnte nicht geladen werden',
+      },
       type: { all: 'Alle Typen', placeholder: 'Nach Typ filtern' },
       source: {
         all: 'Alle Quellen',

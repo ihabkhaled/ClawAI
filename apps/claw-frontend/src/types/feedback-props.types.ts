@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import type { FeedbackSource } from '@/enums';
+import type { FeedbackSortDirection, FeedbackSortField, FeedbackSource } from '@/enums';
 import type {
   FeedbackAttachment,
   FeedbackHistoryEntry,
@@ -54,6 +54,40 @@ export type AdminFeedbackRow = FeedbackTicket;
 export type AdminFeedbackListProps = {
   items: AdminFeedbackRow[];
   onSelect: (id: string) => void;
+  selection: AdminFeedbackSelection;
+  sort: AdminFeedbackSort;
+};
+
+export type AdminFeedbackSelection = {
+  selectedIds: string[];
+  allSelected: boolean;
+  toggle: (id: string) => void;
+  toggleAll: () => void;
+  clear: () => void;
+};
+
+export type AdminFeedbackSort = {
+  sortBy: FeedbackSortField;
+  sortDir: FeedbackSortDirection;
+  toggle: (field: FeedbackSortField) => void;
+};
+
+export type AdminFeedbackBulkBarProps = {
+  selection: AdminFeedbackSelection;
+  targetStatus: string;
+  onTargetStatusChange: (status: string) => void;
+  onApply: () => void;
+  isApplying: boolean;
+};
+
+export type AdminFeedbackStatusBadgeProps = {
+  status: string;
+};
+
+export type AdminFeedbackSortHeaderProps = {
+  field: FeedbackSortField;
+  label: string;
+  sort: AdminFeedbackSort;
 };
 
 export type AdminFeedbackSourceBadgeProps = {
@@ -81,7 +115,6 @@ export type AdminFeedbackFiltersProps = {
   search: string;
   onSearchChange: (search: string) => void;
   counts: FeedbackStatusCounts;
-  totalCount: number;
 };
 
 export type AdminFeedbackImagePreview = {

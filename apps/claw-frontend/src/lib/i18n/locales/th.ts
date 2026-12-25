@@ -7469,6 +7469,18 @@ export const th: TranslationDictionary = {
       searchPlaceholder: 'หมายเลขทิกเก็ต ชื่อเรื่อง หรือผู้แจ้ง',
       hasAttachments: 'มีไฟล์แนบ',
       updated: 'อัปเดตแล้ว',
+      bulk: {
+        selectAll: 'เลือกทั้งหมดในหน้านี้',
+        selectRow: 'เลือกตั๋ว {ticket}',
+        selected: 'เลือกแล้ว {count} รายการ',
+        status: 'เปลี่ยนสถานะเป็น',
+        apply: 'นำไปใช้',
+        clear: 'ล้างการเลือก',
+        changed: 'อัปเดตแล้ว {changed} รายการ',
+        partial: 'อัปเดตแล้ว {changed} รายการ และเปลี่ยนจากสถานะปัจจุบันไม่ได้ {failed} รายการ',
+        failed: 'เปลี่ยนสถานะไม่สำเร็จ',
+      },
+      list: { empty: 'ไม่มีความคิดเห็นที่ตรงกับตัวกรอง', loadFailed: 'โหลดความคิดเห็นไม่สำเร็จ' },
       type: { all: 'ทุกประเภท', placeholder: 'กรองตามประเภท' },
       source: {
         all: 'ทุกแหล่งที่มา',

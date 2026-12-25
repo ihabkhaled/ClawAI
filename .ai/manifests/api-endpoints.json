@@ -669,6 +669,11 @@
         "source": "apps/claw-audit-service/src/modules/feedback/controllers/feedback-admin.controller.ts"
       },
       {
+        "method": "PATCH",
+        "route": "/feedback/admin/status",
+        "source": "apps/claw-audit-service/src/modules/feedback/controllers/feedback-admin.controller.ts"
+      },
+      {
         "method": "GET",
         "route": "/feedback/mine",
         "source": "apps/claw-audit-service/src/modules/feedback/controllers/feedback.controller.ts"
@@ -6538,5 +6543,5 @@
     ]
   },
   "generated": true,
-  "total": 1298
+  "total": 1299
 }

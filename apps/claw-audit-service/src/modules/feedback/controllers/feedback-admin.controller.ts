@@ -11,8 +11,15 @@ import {
   type UpdateFeedbackStatusDto,
   updateFeedbackStatusSchema,
 } from '../dto/update-feedback-status.dto';
+import {
+  type BulkUpdateFeedbackStatusDto,
+  bulkUpdateFeedbackStatusSchema,
+} from '../dto/bulk-update-feedback-status.dto';
 import { type FeedbackTicketDocument } from '../schemas/feedback-ticket.schema';
-import { type FeedbackPaginatedTickets } from '../types/feedback.types';
+import {
+  type FeedbackBulkStatusResult,
+  type FeedbackPaginatedTickets,
+} from '../types/feedback.types';
 
 @Controller('feedback/admin')
 @RequirePermissions(Permission.ADMIN_FEEDBACK_MANAGE)
@@ -34,6 +41,14 @@ export class FeedbackAdminController {
   @Get(':id')
   detail(@Param('id') id: string): Promise<FeedbackTicketDocument> {
     return this.feedbackService.getForAdmin(id);
+  }
+
+  @Patch('status')
+  bulkChangeStatus(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(bulkUpdateFeedbackStatusSchema)) dto: BulkUpdateFeedbackStatusDto,
+  ): Promise<FeedbackBulkStatusResult> {
+    return this.feedbackService.bulkChangeStatus(user.id, user.email, dto);
   }
 
   @Patch(':id/status')

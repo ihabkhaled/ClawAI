@@ -30,6 +30,8 @@ export interface FeedbackHistoryEntry {
 }
 
 export interface FeedbackListParams {
+  /** The admin list: hides archived unless asked for, and searches substrings. */
+  isAdminList?: boolean;
   userId?: string;
   source?: FeedbackSource;
   status?: string;
@@ -83,3 +85,10 @@ export interface RateLimitHit {
   count: number;
   limit: number;
 }
+
+export type FeedbackBulkStatusFailure = { id: string; code: string };
+
+export type FeedbackBulkStatusResult = {
+  changed: number;
+  failed: FeedbackBulkStatusFailure[];
+};

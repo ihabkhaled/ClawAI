@@ -33,3 +33,17 @@ export const FEEDBACK_REPLACEMENT_CHARACTER = String.fromCodePoint(0xff_fd);
 // tokenises the hyphen in a $text search, so `FDB` matched every ticket and a
 // number search returned the whole table.
 export const FEEDBACK_TICKET_NUMBER_PATTERN = /^FDB-\d{1,12}$/i;
+
+export const MONGO_OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i;
+
+/** Characters that mean something to a regular expression and must be matched literally. */
+export const FEEDBACK_REGEX_SPECIALS_PATTERN = /[$()*+.?[\\\]^{|}]/g;
+
+/** What the admin search box looks through, so a partial word or a reporter address matches. */
+export const FEEDBACK_ADMIN_SEARCH_FIELDS = [
+  'ticketNumber',
+  'title',
+  'reporterEmail',
+  'reporterName',
+  'searchText',
+] as const;

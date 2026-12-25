@@ -7918,6 +7918,21 @@ export const es: TranslationDictionary = {
       searchPlaceholder: 'Número de ticket, título o autor',
       hasAttachments: 'Con adjuntos',
       updated: 'Actualizado',
+      bulk: {
+        selectAll: 'Seleccionar todo en esta página',
+        selectRow: 'Seleccionar el ticket {ticket}',
+        selected: '{count} seleccionados',
+        status: 'Cambiar estado a',
+        apply: 'Aplicar',
+        clear: 'Quitar selección',
+        changed: 'Tickets actualizados: {changed}',
+        partial: '{changed} actualizados; {failed} no se pudieron cambiar desde su estado actual',
+        failed: 'No se pudo cambiar el estado',
+      },
+      list: {
+        empty: 'Ningún comentario coincide con estos filtros',
+        loadFailed: 'No se pudieron cargar los comentarios',
+      },
       type: { all: 'Todos los tipos', placeholder: 'Filtrar por tipo' },
       source: {
         all: 'Todas las fuentes',

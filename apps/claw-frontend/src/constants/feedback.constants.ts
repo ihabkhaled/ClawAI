@@ -49,6 +49,16 @@ export const FEEDBACK_STATUS_TABS: readonly { value: string; labelKey: string }[
   { value: FeedbackStatus.ARCHIVED, labelKey: 'feedback.admin.status.archived' },
 ];
 
+export const FEEDBACK_STATUS_BADGE_CLASSES: Readonly<Record<string, string>> = {
+  [FeedbackStatus.OPEN]: 'border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-300',
+  [FeedbackStatus.IN_PROGRESS]:
+    'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+  [FeedbackStatus.RESOLVED]:
+    'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+  [FeedbackStatus.CLOSED]: 'border-border bg-muted text-muted-foreground',
+  [FeedbackStatus.ARCHIVED]: 'border-dashed text-muted-foreground',
+};
+
 /**
  * Message key per capture outcome.
  *

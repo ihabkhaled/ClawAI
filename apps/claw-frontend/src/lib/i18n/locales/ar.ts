@@ -7614,6 +7614,18 @@ export const ar: TranslationDictionary = {
       searchPlaceholder: 'رقم التذكرة أو العنوان أو المُبلِّغ',
       hasAttachments: 'يحتوي مرفقات',
       updated: 'آخر تحديث',
+      bulk: {
+        selectAll: 'تحديد كل ما في هذه الصفحة',
+        selectRow: 'تحديد التذكرة {ticket}',
+        selected: 'المحدد: {count}',
+        status: 'تغيير الحالة إلى',
+        apply: 'تطبيق',
+        clear: 'إلغاء التحديد',
+        changed: 'تم تحديث التذاكر: {changed}',
+        partial: 'تم تحديث {changed}، وتعذر تغيير {failed} من حالتها الحالية',
+        failed: 'تعذر تغيير الحالة',
+      },
+      list: { empty: 'لا توجد ملاحظات تطابق عوامل التصفية', loadFailed: 'تعذر تحميل الملاحظات' },
       type: { all: 'كل الأنواع', placeholder: 'تصفية حسب النوع' },
       source: {
         all: 'كل المصادر',

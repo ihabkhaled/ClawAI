@@ -3,9 +3,11 @@
 import { Paperclip } from 'lucide-react';
 
 import { AdminFeedbackReporter } from '@/components/admin/feedback/admin-feedback-reporter';
+import { AdminFeedbackSortHeader } from '@/components/admin/feedback/admin-feedback-sort-header';
 import { AdminFeedbackSourceBadge } from '@/components/admin/feedback/admin-feedback-source-badge';
-import { Badge } from '@/components/ui/badge';
+import { AdminFeedbackStatusBadge } from '@/components/admin/feedback/admin-feedback-status-badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Table,
   TableBody,
@@ -14,17 +16,14 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { FeedbackSortField } from '@/enums';
 import { useTranslation } from '@/lib/i18n';
 import type { AdminFeedbackListProps } from '@/types/feedback-props.types';
 import { formatDateTimeSafe } from '@/utilities/date.utility';
-import { feedbackStatusLabelKey, feedbackTypeLabelKey } from '@/utilities/feedback-label.utility';
+import { feedbackTypeLabelKey } from '@/utilities/feedback-label.utility';
 
-export function AdminFeedbackTable({ items, onSelect }: AdminFeedbackListProps) {
+export function AdminFeedbackTable({ items, onSelect, selection, sort }: AdminFeedbackListProps) {
   const { t } = useTranslation();
-
-  const getStatusLabel = (status: string) => {
-    return t(feedbackStatusLabelKey(status));
-  };
 
   const getTypeLabel = (type: string) => {
     return t(feedbackTypeLabelKey(type));
@@ -35,32 +34,71 @@ export function AdminFeedbackTable({ items, onSelect }: AdminFeedbackListProps) 
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>{t('feedback.admin.table.ticket')}</TableHead>
-            <TableHead>{t('feedback.admin.table.type')}</TableHead>
+            <TableHead className="w-10">
+              <Checkbox
+                checked={selection.allSelected}
+                onCheckedChange={selection.toggleAll}
+                aria-label={t('feedback.admin.bulk.selectAll')}
+              />
+            </TableHead>
+            <AdminFeedbackSortHeader
+              field={FeedbackSortField.TICKET_NUMBER}
+              label={t('feedback.admin.table.ticket')}
+              sort={sort}
+            />
             <TableHead>{t('feedback.admin.table.title')}</TableHead>
             <TableHead>{t('feedback.admin.table.reporter')}</TableHead>
             <TableHead>{t('feedback.admin.table.source')}</TableHead>
             <TableHead>{t('feedback.admin.table.status')}</TableHead>
-            <TableHead>{t('feedback.admin.table.created')}</TableHead>
-            <TableHead>{t('feedback.admin.table.updated')}</TableHead>
-            <TableHead>{t('feedback.admin.table.attachments')}</TableHead>
+            <AdminFeedbackSortHeader
+              field={FeedbackSortField.CREATED_AT}
+              label={t('feedback.admin.table.created')}
+              sort={sort}
+            />
+            <AdminFeedbackSortHeader
+              field={FeedbackSortField.UPDATED_AT}
+              label={t('feedback.admin.table.updated')}
+              sort={sort}
+            />
           </TableRow>
         </TableHeader>
         <TableBody>
           {items.map((item) => (
-            <TableRow key={item.id}>
+            <TableRow
+              key={item.id}
+              data-state={selection.selectedIds.includes(item.id) ? 'selected' : undefined}
+            >
+              <TableCell>
+                <Checkbox
+                  checked={selection.selectedIds.includes(item.id)}
+                  onCheckedChange={() => selection.toggle(item.id)}
+                  aria-label={t('feedback.admin.bulk.selectRow', { ticket: item.ticketNumber })}
+                />
+              </TableCell>
               <TableCell>
                 <Button
                   type="button"
                   variant="link"
                   onClick={() => onSelect(item.id)}
-                  className="h-auto p-0 font-medium text-blue-600 hover:underline"
+                  className="h-auto p-0 font-medium whitespace-nowrap"
                 >
-                  {item.ticketNumber}
+                  <bdi>{item.ticketNumber}</bdi>
                 </Button>
               </TableCell>
-              <TableCell>{getTypeLabel(item.type)}</TableCell>
-              <TableCell>{item.title}</TableCell>
+              <TableCell className="min-w-[14rem]">
+                <div className="flex items-center gap-2">
+                  <span dir="auto" className="line-clamp-2 font-medium break-words">
+                    {item.title}
+                  </span>
+                  {item.attachments.length > 0 && (
+                    <Paperclip
+                      className="text-muted-foreground h-4 w-4 shrink-0"
+                      aria-label={t('feedback.admin.hasAttachments')}
+                    />
+                  )}
+                </div>
+                <div className="text-muted-foreground text-xs">{getTypeLabel(item.type)}</div>
+              </TableCell>
               <TableCell className="min-w-[13rem]">
                 <AdminFeedbackReporter name={item.reporterName} email={item.reporterEmail} />
               </TableCell>
@@ -68,18 +106,10 @@ export function AdminFeedbackTable({ items, onSelect }: AdminFeedbackListProps) 
                 <AdminFeedbackSourceBadge source={item.source} />
               </TableCell>
               <TableCell>
-                <Badge variant="outline">{getStatusLabel(item.status)}</Badge>
+                <AdminFeedbackStatusBadge status={item.status} />
               </TableCell>
-              <TableCell>{formatDateTimeSafe(item.createdAt)}</TableCell>
-              <TableCell>{formatDateTimeSafe(item.updatedAt)}</TableCell>
-              <TableCell>
-                {item.attachments.length > 0 && (
-                  <Paperclip
-                    className="h-4 w-4 text-gray-500"
-                    aria-label={t('feedback.admin.hasAttachments')}
-                  />
-                )}
-              </TableCell>
+              <TableCell className="text-xs">{formatDateTimeSafe(item.createdAt)}</TableCell>
+              <TableCell className="text-xs">{formatDateTimeSafe(item.updatedAt)}</TableCell>
             </TableRow>
           ))}
         </TableBody>

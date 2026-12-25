@@ -1,26 +1,12 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState, useEffect, useMemo } from 'react';
 
-import { FeedbackSortDirection } from '@/enums';
+import { SEARCH_DEBOUNCE_MS } from '@/constants/observability-explorer.constants';
+import { FeedbackSortDirection, FeedbackSortField } from '@/enums';
+import { useDebounce } from '@/hooks/common/use-debounce';
 import { usePagination } from '@/hooks/use-pagination';
 import { feedbackAdminRepository } from '@/repositories/feedback/feedback-admin.repository';
 import type { FeedbackListQuery, FeedbackStatusCounts } from '@/types';
-
-function useDebouncedValue<T>(value: T, delay: number): T {
-  const [debouncedValue, setDebouncedValue] = useState<T>(value);
-
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      setDebouncedValue(value);
-    }, delay);
-
-    return () => {
-      clearTimeout(handler);
-    };
-  }, [value, delay]);
-
-  return debouncedValue;
-}
 
 export function useAdminFeedbackList() {
   const [status, setStatus] = useState<string | undefined>(undefined);
@@ -34,10 +20,10 @@ export function useAdminFeedbackList() {
   // The API validates sortBy against an allowlist and takes direction
   // separately. Sending '-createdAt' was rejected with a 400, so the admin list
   // silently rendered empty.
-  const sortBy = 'createdAt';
-  const sortDir = FeedbackSortDirection.DESC;
+  const [sortBy, setSortBy] = useState(FeedbackSortField.CREATED_AT);
+  const [sortDir, setSortDir] = useState(FeedbackSortDirection.DESC);
 
-  const debouncedSearch = useDebouncedValue(search, 400);
+  const debouncedSearch = useDebounce(search.trim(), SEARCH_DEBOUNCE_MS);
 
   const queryFilters: FeedbackListQuery = useMemo(() => {
     const filters: FeedbackListQuery = { page, limit: pageSize, sortBy, sortDir };
@@ -64,6 +50,8 @@ export function useAdminFeedbackList() {
   } = useQuery({
     queryKey: ['admin-feedback-list', queryFilters],
     queryFn: () => feedbackAdminRepository.list(queryFilters),
+    // The old rows stay up while the next page or search loads.
+    placeholderData: keepPreviousData,
   });
 
   const { data: statsData } = useQuery({
@@ -74,6 +62,21 @@ export function useAdminFeedbackList() {
   const items = listData?.items ?? [];
   const total = listData?.total ?? 0;
   const counts = statsData as FeedbackStatusCounts | undefined;
+
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  // A bulk change can empty the last page; step back to one that has rows.
+  useEffect(() => {
+    if (listData !== undefined && page > totalPages) {
+      goToPage(totalPages);
+    }
+  }, [listData, page, totalPages, goToPage]);
+
+  const toggleSort = (field: FeedbackSortField): void => {
+    const flip = field === sortBy && sortDir === FeedbackSortDirection.DESC;
+    setSortBy(field);
+    setSortDir(flip ? FeedbackSortDirection.ASC : FeedbackSortDirection.DESC);
+    reset();
+  };
 
   const updateStatus = (value: string | undefined): void => {
     setStatus(value);
@@ -95,7 +98,8 @@ export function useAdminFeedbackList() {
   return {
     items,
     total,
-    totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    totalPages,
+    sort: { sortBy, sortDir, toggle: toggleSort },
     page,
     pageSize,
     setPage: goToPage,

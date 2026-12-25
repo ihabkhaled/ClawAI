@@ -1,5 +1,7 @@
 'use client';
 
+import { FeedbackStatus } from '@claw/shared-types';
+
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -27,20 +29,25 @@ export function AdminFeedbackFilters({
   search,
   onSearchChange,
   counts,
-  totalCount,
 }: AdminFeedbackFiltersProps) {
   const { t } = useTranslation();
+
+  // "All" is every status except archived, counted from the stats so it does
+  // not change with the tab, search or page on screen.
+  const openCount = Object.entries(counts)
+    .filter(([key]) => key !== FeedbackStatus.ARCHIVED)
+    .reduce((sum, [, count]) => sum + count, 0);
 
   const statusTabs = FEEDBACK_STATUS_TABS.map((tab) => ({
     value: tab.value,
     label: t(tab.labelKey),
-    count: tab.value === 'all' ? totalCount : (counts[tab.value] ?? 0),
+    count: tab.value === 'all' ? openCount : (counts[tab.value] ?? 0),
   }));
 
   return (
     <div className="space-y-4">
       <Tabs value={status} onValueChange={onStatusChange}>
-        <TabsList>
+        <TabsList className="h-auto max-w-full flex-wrap justify-start">
           {statusTabs.map((tab) => (
             <TabsTrigger key={tab.value} value={tab.value}>
               {tab.label} ({tab.count})
